@@ -44,6 +44,13 @@
 //                     own wss origin, and the desk opens there (2001); shots tapped on the screen (the touch listener given its camera:
 //                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked. With E2E_FISH_RELEASED=1 the
 //                     listener is given nothing: the step D-CAM demands the build gave it its camera
+//   E2E_PHASE=fish4   room 4 of Bắn Cá 2400, "Đón Lộc Thần Tiền" (Bắn Cá step P4e; HOP-DONG-BAN-CA.md §2.1, §2.2, §5.1), on the site of the
+//                     phase fish: the lobby's 1001 with jpifn, then 1012 golden and silver before 1007, its two gods' labels numbers; room 4
+//                     at a desk the run opens as the host does, its seed pinned so its first god is the golden one (fish4Phase): 2034 twice,
+//                     never 2033; 2044 then the god in 2006 within 60 s of the desk's opening; shots tapped where the page draws it, its
+//                     items (2042) awards in the books; the admin's order of its pop placed from the admin's page (the admin host runs:
+//                     E2E_ADMIN_*), then 2043 to this seat — the pop in the books carrying out the order — the page's win popup and the
+//                     admin's page showing both
 // Every phase demands: no CSP violation (the page's securitypolicyviolation and the browser's own issues, CDP), no uncaught error, no request
 // to another origin, no HTTP 5xx, every REST answer HTTP 200 (the client reads no body otherwise, §2.7). The first three excuse only the
 // known defects of the one build KNOWN_DEFECTS names, by their exact signature, each only when it comes whole.
@@ -78,8 +85,11 @@ const second = { username: env.E2E_USERNAME2, password: env.E2E_PASSWORD2 };
 const third = { username: env.E2E_USERNAME3, password: env.E2E_PASSWORD3 };
 const fourth = { username: env.E2E_USERNAME4, password: env.E2E_PASSWORD4 };
 const seatsOf = { cards: cfg.gid === 6 ? [second, third] : [second], cards4: [second, third, fourth] };
-if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4', 'fish'].includes(cfg.phase)
-  || (seatsOf[cfg.phase] ?? []).some((p) => !p.username || !p.password) || (cfg.phase === 'cards4' && cfg.gid !== 11)) {
+// The admin of the phase fish4 (genb-local.mjs makes it for the run: its password and TOTP key in this environment alone, never written).
+const admin = { url: env.E2E_ADMIN_URL, username: env.E2E_ADMIN_USER, password: env.E2E_ADMIN_PASSWORD, otpauth: env.E2E_ADMIN_OTPAUTH };
+if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4', 'fish', 'fish4'].includes(cfg.phase)
+  || (seatsOf[cfg.phase] ?? []).some((p) => !p.username || !p.password) || (cfg.phase === 'cards4' && cfg.gid !== 11)
+  || (cfg.phase === 'fish4' && Object.values(admin).some((v) => !v))) {
   console.error('genb-flow.mjs is run by e2e/genb-local.mjs');
   process.exit(2);
 }
@@ -606,6 +616,55 @@ function installHelpers() {
       const button = popup && popup.btnClose && popup.btnClose.getComponent(cc.Button);
       return button && this.press(button) ? 'closed' : 'no close button on the history popup';
     },
+    // ---- The phase fish4: room 4, "Đón Lộc Thần Tiền". The lobby's two gods' jackpots (LobbyJackpotHandler1999: each label runs to its
+    // jackpot over 3 s, gfAnimateNumberLabel.onUpdateValueByCurrency, the value it holds its currentValue) and the room's button
+    // (BtnGoldenRoom: onRoomClick "4").
+    fishGodLobby() {
+      const h = this.live('LobbyJackpotHandler1999');
+      const label = (l) => {
+        if (!l) return null;
+        const animated = l.getComponent('gfAnimateNumberLabel');
+        return { text: String(l.string), value: animated && typeof animated.currentValue === 'number' ? animated.currentValue : null, seen: this.seen(l.node) };
+      };
+      return { golden: label(h && h.txtGoldenGodJackpot), silver: label(h && h.txtSilverGodJackpot), room4: Boolean(this.buttonWith('onRoomClick', '4')) };
+    },
+    fishRoom(kind) {
+      const button = this.buttonWith('onRoomClick', kind);
+      return button ? this.press(button) : false;
+    },
+    // The god on the desk (GodManager1999 puts it in gfFishManager's listFish: GoldenGod1999 or SilverGod1999, FishGod1999's _FishID,
+    // _FishKind) and where a tap lands on it: the centre of each of its box colliders, taken from the world to the page through the
+    // touch listener's camera — the engine's own touch path run backwards (CCView.convertToLocationInView, then _convertPointWithScale,
+    // then the camera's getScreenToWorldPoint as gfTouchListener._updateTouchPos does) — and each checked by running that path forward
+    // from the point found: inside, the tap's world point lies in that collider (cc.Intersection.pointInPolygon, as getFishByPoint).
+    fishGod() {
+      const god = [...this.all('GoldenGod1999'), ...this.all('SilverGod1999')].find((g) => g.node.activeInHierarchy && !g._isDie && g._FishID);
+      if (!god) return null;
+      const listener = this.all('gfTouchListener').find((l) => l.enabledInHierarchy);
+      const camera = (listener && listener._camera) || cc.Camera.main;
+      const view = cc.view;
+      const rect = cc.game.canvas.getBoundingClientRect();
+      const dpr = view._devicePixelRatio || 1;
+      const viewport = view._viewportRect;
+      const targets = camera ? god.getComponents(cc.BoxCollider).filter((b) => b.world && b.world.points && b.world.points.length > 0).map((b) => {
+        const points = b.world.points;
+        const world = points.reduce((sum, p) => cc.v2(sum.x + p.x / points.length, sum.y + p.y / points.length), cc.v2(0, 0));
+        const screen = camera.getWorldToScreenPoint(world, cc.v2());
+        const x = rect.left + (screen.x * view._scaleX + viewport.x) / dpr;
+        const y = rect.top + rect.height - (screen.y * view._scaleY + viewport.y) / dpr;
+        const back = view.convertToLocationInView(x, y, { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, cc.v2());
+        view._convertPointWithScale(back);
+        const landed = camera.getScreenToWorldPoint(back, cc.v2());
+        return { x, y, inside: cc.Intersection.pointInPolygon(landed, points), onScreen: x > rect.left && x < rect.right && y > rect.top && y < rect.bottom };
+      }) : [];
+      return { fishId: god._FishID, kind: god._FishKind, camera: Boolean(camera), targets };
+    },
+    // The golden god's jackpot won by this seat, on screen (GoldenGod1999.onCompletedEffectDie ⇒ GodJackpotWinPopup1999.extendShow: its
+    // winValue the 2043's wam).
+    fishGodWon() {
+      const popup = this.all('GodJackpotWinPopup1999').find((p) => this.seen(p.node));
+      return popup ? { winValue: popup.winValue, text: popup.txtCoin ? String(popup.txtCoin.string) : null } : null;
+    },
     // A card of the hand tapped (the card prefab's button: GameCardSprite.onCardClicked, which lifts it; GCS:433-441).
     pickCard(code) {
       const c = this.live('SamLocRemakeController');
@@ -679,8 +738,11 @@ function redact(value) {
 const FISH = fishFrames();
 const FISH_SOCKET = '/ws/banca';
 const FISH_HISTORY = '/jackpothistory/fish';
-// 1031 / 1001 the lobby's login, 1006 the room's address, 2001 the desk's, 1002 / 2029 / 2500 / 3000 what the server refuses with.
-const FISH_KEPT = new Set([1031, 1001, 1006, 2001, 1002, 2029, 2500, 3000]);
+// 1031 / 1001 the lobby's login, 1006 the room's address, 2001 the desk's, 1002 / 2029 / 2500 / 3000 what the server refuses with; the
+// phase fish4's too: 1007 / 2033 the dragon's jackpot, 1012 / 2034 the gods', 2044 a god's warning, 2042 its items, 2043 its pop, 2057
+// its leaving — and 2006 (a fish, the god among them) and 2007 (a hit sent, a catch told), there alone: the world's own elsewhere.
+const FISH_KEPT = new Set([1031, 1001, 1006, 2001, 1002, 2029, 2500, 3000, 1007, 2033, 1012, 2034, 2044, 2042, 2043, 2057,
+  ...(cfg.phase === 'fish4' ? [2006, 2007] : [])]);
 // The fish's frames redacted as every other: 1031's token, 1006's desk token (tok) never kept.
 const FISH_SECRET_KEYS = new Set(['tok', 'tk', 'tkn']);
 function redactFish(value) {
@@ -2322,7 +2384,9 @@ const FISH_RELEASED = env.E2E_FISH_RELEASED === '1';
 const fishAfter = (rec, mark, test, timeoutMs = 30_000) => until(() => rec.fish.find((f, i) => i >= mark && test(f)), timeoutMs);
 const fishCount = (rec, mark, test) => rec.fish.filter((f, i) => i >= mark && test(f)).length;
 
-async function fishPhase(browser, rec, shots) {
+// The fish phases' way in (fish, fish4): the page logged in at the lobby, then the fish tile — the bundle's lobby, its socket at IPMaster1
+// on the site, 1031 with gmId "1999", 1001 told. Its context, its page, the run's record and where in rec.fish the tile was pressed.
+async function fishIn(browser, rec, shots) {
   const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
   await attach(context, rec);
   const page = await context.newPage();
@@ -2358,6 +2422,34 @@ async function fishPhase(browser, rec, shots) {
     tile.ok && fishLobby.ok && opened?.url === `wss://${cfg.host}${FISH_SOCKET}` && login?.content?.gmId === '1999' && Boolean(told),
     { tapped: tile.opened ?? tile.last, lobby: fishLobby.f ?? fishLobby.last, socket: opened?.url ?? null, sent1031: login?.content ?? null, told1001: told ? Object.keys(told.content ?? {}) : null });
   await page.screenshot({ path: path.join(cfg.artifacts, `fish-lobby-${shots.tag}.png`) });
+  return { context, page, run, fromTile };
+}
+
+// The desk on screen made ready as a player's is (fish, fish4): its popups (the tutorial on a first visit) closed by their own close
+// buttons, then the touch listener's camera as the build leaves it, given where it has none (D-CAM) — the taps then reach the server as
+// they will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless it has one.
+async function fishDeskReady(page, rec) {
+  await waitFor(page, () => ({ ok: window.__genb.fish().desk }), null, 60_000, 'the desk\'s layer');
+  await page.waitForTimeout(3_000);
+  const popupsClosed = [];
+  for (let i = 0; i < 10; i++) {
+    const closedNow = await page.evaluate(() => window.__genb.fishPopupsClose());
+    if (closedNow.length === 0) break;
+    popupsClosed.push(...closedNow);
+    await page.waitForTimeout(1_000);
+  }
+  const camera = await page.evaluate(() => window.__genb.fishCamera());
+  if (FISH_RELEASED) {
+    rec.step('D-CAM: the desk\'s touch listener has a camera, as the build gives it (the page gives none)',
+      camera.listeners.length > 0 && camera.listeners.every((l) => l.active && l.camera !== null), { camera });
+  }
+  const cameraGiven = FISH_RELEASED ? 0 : await page.evaluate(() => window.__genb.fishCameraGive());
+  return { popupsClosed, camera, cameraGiven };
+}
+
+async function fishPhase(browser, rec, shots) {
+  const { context, page, run } = await fishIn(browser, rec, shots);
+  const { ledgerBefore } = run;
 
   // 3. The jackpot history: the bundle's request, as it builds it, answered 200 — the dragon's rows, typed GRAND, their names strings — and
   // shown by the popup (its rows, or "no jackpot yet" with none).
@@ -2399,23 +2491,7 @@ async function fishPhase(browser, rec, shots) {
   // 5. Shots tapped on the water, as a player taps (the bundle's tutorial closed first, as a player closes it): 2005 sent, and the session
   // of 2400 holds them — the main balance its buy-in, every shot a bullet staked.
   const board = await fishAfter(rec, fromRoom, (f) => f.direction === 'received' && f.socket > 1 && f.requestId === 2002, 60_000);
-  await waitFor(page, () => ({ ok: window.__genb.fish().desk }), null, 60_000, 'the desk\'s layer');
-  await page.waitForTimeout(3_000);
-  const popupsClosed = [];
-  for (let i = 0; i < 10; i++) {
-    const closedNow = await page.evaluate(() => window.__genb.fishPopupsClose());
-    if (closedNow.length === 0) break;
-    popupsClosed.push(...closedNow);
-    await page.waitForTimeout(1_000);
-  }
-  // The listener's camera as the build leaves it, then given where it has none (D-CAM): the taps below then reach the server as they
-  // will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless it has one.
-  const camera = await page.evaluate(() => window.__genb.fishCamera());
-  if (FISH_RELEASED) {
-    rec.step('D-CAM: the desk\'s touch listener has a camera, as the build gives it (the page gives none)',
-      camera.listeners.length > 0 && camera.listeners.every((l) => l.active && l.camera !== null), { camera });
-  }
-  const cameraGiven = FISH_RELEASED ? 0 : await page.evaluate(() => window.__genb.fishCameraGive());
+  const { popupsClosed, camera, cameraGiven } = await fishDeskReady(page, rec);
   const fromShots = rec.fish.length;
   const view = page.viewportSize();
   for (let i = 0; i < 25; i++) {
@@ -2443,6 +2519,249 @@ async function fishPhase(browser, rec, shots) {
     Boolean(board) && fired >= 5 && session.gameId === 2400 && session.status === 1 && session.buyIn === ledgerBefore.gold && ledgerAfter.gold === 0
       && session.bullets >= fired && session.staked > 0,
     { board: Boolean(board), popupsClosed, camera, cameraGiven, fired, hits, caught, session, ledgerBefore, ledgerAfter });
+  await context.close();
+}
+
+// ---- E2E_PHASE=fish4 (Bắn Cá step P4e; docs/cong/go88/HOP-DONG-BAN-CA.md §2.1, §2.2, §5.1; docs/THIET-KE-BAN-CA.md §2.9, §11.4): room 4
+// of 2400, "Đón Lộc Thần Tiền", through the site of the phase fish. The desk the page sits at is opened by the run as the game host opens
+// one (BanCaSessionStore.OpenDeskAsync: the same row, its world started GOD_PRE_ROLL_MS — BanCaOptions.PreRoll — before it opened), with
+// its seed pinned: seed 7's first normal phase brings the golden god (BanCaHaiThanRules.Rules.WorldOf(7, RoomKind.Frog).Phase(0).God:
+// kind 79, path 6, 60 000 to 126 333 ms into its world; computed 15/12), so its items are seen on every run. Which god comes stays the
+// server's — the step of the god is red if the seed brings another — and so does every draw of every hit.
+const GOD_SEED = 7;
+const GOD_PRE_ROLL_MS = 30_000;
+// Gods.ArrivesAtMs: a god comes this far into a normal phase.
+const GOD_ARRIVES_MS = 60_000;
+// The admin's order is placed at the first item (2042), or with this much of the god's visit left at the latest: the desk reads its
+// levers every 10 s (BanCaDesk.LeversEvery), and the next hit on the god then pops it.
+const GOD_ORDER_LEFT_MS = 30_000;
+// The items' multipliers by ItemID (GoldenGod.Items).
+const GOD_ITEM_MULTIPLIERS = [2, 4, 10, 20, 40, 60, 100];
+// A god's jackpot held in the ledger: kind 40 (AccountKind.JackpotReal), its owner game·10^9 + pot·1000 + room (BanCaGame.JackpotOwnerOf).
+const godJackpot = (pot) => Number(query(`SELECT balance FROM ledger.account WHERE kind = 40 AND owner_id = ${2400 * 1e9 + pot * 1000 + 4}`));
+// The god in a 2006 (a bare array of fish, BanCaFrames.CreateFish): the one of kind 79 or 39.
+const godIn = (content) => (Array.isArray(content) ? content.find((x) => x && (x.fkd === 79 || x.fkd === 39)) ?? null : null);
+
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise): txmd5-admin.mjs's own, the same.
+function totp(uri, at = Date.now()) {
+  const q = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of q.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(q.get('period') ?? 30);
+  const digitCount = Number(q.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((q.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digitCount).padStart(digitCount, '0');
+}
+
+// The admin's page "Bắn Cá › Hũ & cài đặt" (Platform.Admin's SPA, BanCa.tsx) in a context of its own — none of its requests is the site's:
+// signed in with the run's admin and a TOTP code as txmd5-admin.mjs signs in, then version 2400.
+async function adminBanCa(browser) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  await page.goto(admin.url, { waitUntil: 'load', timeout: 60_000 });
+  const signedIn = await page.evaluate(async (body) => {
+    const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    return res.status;
+  }, { username: admin.username, password: admin.password, totp: totp(admin.otpauth) });
+  await page.reload({ waitUntil: 'load' });
+  await page.locator('.nav-item', { hasText: 'Hũ & cài đặt' }).first().click({ timeout: 20_000 });
+  await page.locator('button.bca-version', { hasText: '2400' }).first().click({ timeout: 20_000 });
+  return { context, page, signedIn, card: page.locator('.bca-card', { hasText: 'Lệnh nổ hũ' }) };
+}
+
+async function fish4Phase(browser, rec, shots) {
+  const { context, page, fromTile } = await fishIn(browser, rec, shots);
+  const me = Number(playerId(cfg.username));
+
+  // 2. The lobby (§2.1, §2.2): 1031 answered by 1001 with jpifn — the gods' ceilings, full_at of their rows —, then 1012 golden and 1012
+  // silver, a frame each, an object each, their am the jackpots held, both before 1007; the lobby's two labels run to them: numbers.
+  // The socket is the jackpots' listener from its opening (BanCaLobby.Jackpots, since B4.3, 400's too), so news of them — 1012 before
+  // 1007 there too — may come before 1001 (seen on Hitclub's first run, 15/12): the bundle only keeps the amounts it reads
+  // (MainController1999.onUpdateJackpotInfo ⇒ DataStore1999.updateJackpotInfo), and the answer to 1031 then tells them again. Kept
+  // in the step's detail; nothing but jackpot news may come before 1001.
+  const lobbySocket = rec.fish.find((f, i) => i >= fromTile && f.direction === 'opened')?.socket;
+  await fishAfter(rec, fromTile, (f) => f.socket === lobbySocket && f.direction === 'received' && f.requestId === 1001);
+  await until(() => {
+    const at = rec.fish.findIndex((f, i) => i >= fromTile && f.socket === lobbySocket && f.direction === 'received' && f.requestId === 1001);
+    return rec.fish.some((f, i) => i > at && f.socket === lobbySocket && f.direction === 'received' && f.requestId === 1007);
+  }, 30_000);
+  const lobbyTold = rec.fish.filter((f, i) => i >= fromTile && f.socket === lobbySocket && f.direction === 'received' && [1001, 1012, 1007].includes(f.requestId));
+  const told = lobbyTold.map((f) => (f.requestId === 1012 ? `1012:${f.content?.kind}` : String(f.requestId)));
+  const at1001 = told.indexOf('1001');
+  const answer = lobbyTold.slice(at1001, at1001 + 4);
+  const before1001 = told.slice(0, Math.max(at1001, 0));
+  const otherBefore = rec.fish.filter((f, i) => i >= fromTile && f.socket === lobbySocket && f.direction === 'received'
+    && f.atMs <= (lobbyTold[at1001]?.atMs ?? Infinity) && ![1001, 1012, 1007, 1008].includes(f.requestId)).map((f) => f.requestId);
+  const jpifn = answer[0]?.content?.jpifn ?? null;
+  const ceilings = Object.fromEntries(query('SELECT pot_kind, full_at FROM game.banca_jackpot WHERE game_id = 2400 AND room_kind = 4 ORDER BY pot_kind')
+    .split('\n').map((l) => l.split('|').map(Number)));
+  const held = { 79: godJackpot(79), 39: godJackpot(39) };
+  const lobbyAm = (kind) => answer.find((f) => f.requestId === 1012 && f.content?.kind === kind)?.content?.am;
+  rec.step('the lobby: 1031 answered by 1001 with jpifn the gods\' ceilings (full_at), then 1012 golden and 1012 silver — a frame each, their am the jackpots held — both before 1007; only jackpot news before 1001',
+    at1001 >= 0 && told.slice(at1001, at1001 + 4).join(' ') === '1001 1012:79 1012:39 1007' && jpifn?.['79'] === ceilings[79] && jpifn?.['39'] === ceilings[39]
+      && lobbyAm(79) === held[79] && lobbyAm(39) === held[39] && otherBefore.length === 0,
+    { told, newsBefore1001: before1001, otherBefore, jpifn, ceilings, am: { 79: lobbyAm(79), 39: lobbyAm(39) }, held });
+  const labels = await waitFor(page, (am) => {
+    const l = window.__genb.fishGodLobby();
+    const shows = (x, v) => Boolean(x && x.seen && x.value === v && /\d/.test(x.text) && !/NaN|undefined/.test(x.text));
+    return { ok: l.room4 && shows(l.golden, am[0]) && shows(l.silver, am[1]), l };
+  }, [held[79], held[39]], 15_000, 'the lobby\'s gods\' labels');
+  const labelOf = labels.l ?? labels.last?.l;
+  rec.step('the lobby\'s two gods\' labels are numbers: each runs to its 1012 (its value) and shows its digits; room 4\'s button',
+    labels.ok && digits(labelOf.golden.text).startsWith(String(held[79])) && digits(labelOf.silver.text).startsWith(String(held[39])), labelOf ?? labels);
+  await page.screenshot({ path: path.join(cfg.artifacts, `fish4-lobby-${shots.tag}.png`) });
+
+  // 3. Room 4: the run's desk opened (the only open one of the room), then the room's button — 1006 {kind:"4"}, its url the site's own wss
+  // origin, the desk there, 2001 told; the page seated at that desk; 2034 golden then silver as it opens, never 2033 (no dragon in room 4).
+  const desksBefore = query('SELECT count(*) FROM game.banca_desk WHERE game_id = 2400 AND room_kind = 4 AND closed_at IS NULL');
+  const deskId = Number(query(`WITH opened AS (INSERT INTO game.banca_desk (id, game_id, room_kind, seed, world_started_at, opened_at)
+      SELECT nextval('game.banca_desk_id_seq'), 2400, 4, ${GOD_SEED}, clock.at - ${GOD_PRE_ROLL_MS} * interval '1 millisecond', clock.at
+        FROM (SELECT clock_timestamp() AS at) AS clock RETURNING id) SELECT id FROM opened`));
+  const deskOpenedAt = rec.now();
+  const fromRoom = rec.fish.length;
+  const pressedRoom = await page.evaluate(() => window.__genb.fishRoom('4'));
+  const asked1006 = await fishAfter(rec, fromRoom, (f) => f.direction === 'sent' && f.requestId === 1006);
+  const told1006 = await fishAfter(rec, fromRoom, (f) => f.direction === 'received' && f.requestId === 1006);
+  const desk = await fishAfter(rec, fromRoom, (f) => f.direction === 'opened' && f.socket > lobbySocket, 30_000);
+  const deskSocket = desk?.socket ?? -1;
+  const onDesk = (requestId, direction = 'received') => (f) => f.socket === deskSocket && f.direction === direction && f.requestId === requestId;
+  const seated = await fishAfter(rec, fromRoom, onDesk(2001), 60_000);
+  const [sessionId, sessionDesk, seat] = (query(`SELECT id, desk_id, seat FROM game.banca_session WHERE player_id = ${me} AND status = 1 ORDER BY id DESC LIMIT 1`) || '0|0|-1').split('|').map(Number);
+  rec.step('room 4: the run\'s desk the only open one; 1006 {kind:"4"}, its url the site\'s own wss origin, the desk there, 2001 told; the page seated at the run\'s desk',
+    desksBefore === '0' && pressedRoom && asked1006?.content?.kind === '4' && told1006?.content?.url === `wss://${cfg.host}${FISH_SOCKET}` && desk?.url === told1006.content.url
+      && Boolean(seated) && sessionDesk === deskId,
+    { desksBefore, deskId, pressed: pressedRoom, sent1006: asked1006?.content ?? null, url1006: told1006?.content?.url ?? null, desk: desk?.url ?? null, seated: Boolean(seated), session: { sessionId, sessionDesk, seat } });
+  const opened2034 = await until(() => {
+    const l = rec.fish.filter((f, i) => i >= fromRoom && onDesk(2034)(f));
+    return l.length >= 2 ? l : null;
+  }, 20_000) ?? rec.fish.filter((f, i) => i >= fromRoom && onDesk(2034)(f));
+  rec.step('room 4: 2034 golden then silver as the desk opens, a frame each, their am the jackpots held; no 2033',
+    opened2034.slice(0, 2).map((f) => f.content?.kind).join(' ') === '79 39' && opened2034[0].content.am === held[79] && opened2034[1].content.am === held[39]
+      && fishCount(rec, fromRoom, onDesk(2033)) === 0,
+    { told: opened2034.slice(0, 4).map((f) => f.content), held, told2033: fishCount(rec, fromRoom, onDesk(2033)) });
+
+  // 4. The desk ready as a player's (its popups, D-CAM), then the admin's page — signed in, its levers on, room 4's golden jackpot and
+  // the page's player (a seat it lists) chosen for an order — made ready while the god is awaited.
+  await fishAfter(rec, fromRoom, onDesk(2002), 60_000);
+  const ready = await fishDeskReady(page, rec);
+  const adminSide = await adminBanCa(browser);
+  const leversOn = await adminSide.page.locator('.bca-chip', { hasText: 'Cần gạt BẬT' }).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
+  const potChosen = await adminSide.card.locator('select').first().selectOption('4:79', { timeout: 20_000 }).then(() => true, () => false);
+  const playerChosen = await adminSide.card.locator('select').nth(1).selectOption(String(me), { timeout: 30_000 }).then(() => true, () => false);
+  rec.step('the admin\'s page "Bắn Cá › Hũ & cài đặt", version 2400: signed in, levers on, the order of "Hũ Thần Vàng · Phòng 4" for the page\'s player, listed seated',
+    adminSide.signedIn === 200 && leversOn && potChosen && playerChosen,
+    { signedIn: adminSide.signedIn, leversOn, potChosen, playerChosen, deskReady: ready });
+
+  // 5. The god (§5.1): 2044 then the golden god in 2006 — kind 79, its path ip and its dur — at most 60 s from the desk's opening; the
+  // page draws it, by its id.
+  const warned = await fishAfter(rec, fromRoom, onDesk(2044), GOD_ARRIVES_MS + 10_000);
+  const arrived = await fishAfter(rec, fromRoom, (f) => onDesk(2006)(f) && godIn(f.content) !== null, GOD_ARRIVES_MS + 10_000);
+  const god = godIn(arrived?.content) ?? {};
+  const drawn = await waitFor(page, (fid) => {
+    const g = window.__genb.fishGod();
+    return { ok: Boolean(g && g.fishId === fid), g };
+  }, god.fid ?? -1, 15_000, 'the god on the desk');
+  rec.step('the golden god: 2044, then 2006 with kind 79, its path (ip) and its time (dur), at most 60 s from the desk\'s opening; the page draws it (GoldenGod1999, its id)',
+    Boolean(warned) && Boolean(arrived) && fishCount(rec, fromRoom, onDesk(2044)) >= 1 && rec.fish.indexOf(warned) < rec.fish.indexOf(arrived)
+      && god.fkd === 79 && god.ip >= 1 && god.ip <= 12 && god.dur > 0 && arrived.atMs - deskOpenedAt <= GOD_ARRIVES_MS && drawn.ok && drawn.g.kind === 79,
+    { god: { fid: god.fid, fkd: god.fkd, ip: god.ip, dur: god.dur }, afterOpeningMs: arrived ? arrived.atMs - deskOpenedAt : null, drawn: drawn.g ?? drawn.last });
+
+  // 6. Shots at it, tapped where the page draws it — one of its colliders a tap, each checked to land inside it — until it pops or swims
+  // out. At its first item (2042), or with GOD_ORDER_LEFT_MS of its visit left at the latest, the admin orders its pop from the page.
+  const fromGod = rec.fish.indexOf(arrived);
+  const visitEnds = arrived.atMs + god.dur;
+  const itemFrames = () => rec.fish.filter((f, i) => i > fromGod && onDesk(2042)(f));
+  const popFrame = () => rec.fish.find((f, i) => i > fromGod && onDesk(2043)(f));
+  const aim = { loops: 0, taps: 0, notDrawn: 0, noTarget: 0, outside: 0 };
+  let ordered = null;
+  while (rec.now() < visitEnds && !popFrame()) {
+    aim.loops += 1;
+    const seen = await page.evaluate(() => window.__genb.fishGod());
+    if (!seen || seen.fishId !== god.fid) {
+      aim.notDrawn += 1;
+    } else {
+      const targets = seen.targets.filter((t) => t.inside && t.onScreen);
+      aim.outside += seen.targets.length - targets.length;
+      if (targets.length === 0) {
+        aim.noTarget += 1;
+      } else {
+        const t = targets[aim.loops % targets.length];
+        await page.touchscreen.tap(Math.round(t.x), Math.round(t.y));
+        aim.taps += 1;
+      }
+    }
+    if (!ordered && (itemFrames().length > 0 || rec.now() >= visitEnds - GOD_ORDER_LEFT_MS)) {
+      const at = rec.now();
+      await adminSide.card.locator('input[placeholder="ghi chú"]').fill('e2e fish4');
+      await adminSide.card.locator('button', { hasText: 'Đặt lệnh' }).click();
+      const notice = await adminSide.page.locator('[role=status]').first().textContent({ timeout: 10_000 }).catch(() => null);
+      ordered = { at, itemsBefore: itemFrames().length, notice };
+    }
+    await page.waitForTimeout(150);
+  }
+  // The items told to this seat while it swam: 2042 a bare array [{iid, staId, grw}] (§5.1), each a kind 5 award of the session in the
+  // books — its ordinal the item, its won the grw, the bullet's bet times the item's multiplier.
+  const hitsSent = fishCount(rec, fromGod, (f) => onDesk(2007, 'sent')(f) && f.content?.fid === god.fid);
+  const told2042 = itemFrames();
+  const items = told2042.flatMap((f) => (Array.isArray(f.content) ? f.content : [{ notAnArray: true }]));
+  const awards = query(`SELECT ordinal, bet, multiplier, won FROM game.banca_award WHERE session_id = ${sessionId} AND kind = 5 AND boss_fish_id = ${god.fid} ORDER BY ordinal, won`)
+    .split('\n').filter(Boolean).map((l) => l.split('|').map(Number));
+  const unmatched = [...awards];
+  const itemsInBooks = items.every((item) => {
+    const at = unmatched.findIndex(([ordinal, bet, multiplier, won]) => ordinal === item.iid && won === item.grw && multiplier === GOD_ITEM_MULTIPLIERS[item.iid - 1] && won === bet * multiplier);
+    if (at < 0) return false;
+    unmatched.splice(at, 1);
+    return true;
+  });
+  rec.step('shots tapped on the golden god: hits sent on its id (2007), its items told by 2042 — a bare array [{iid, staId, grw}] of this seat — each a kind 5 award of the session in the books',
+    hitsSent >= 1 && told2042.length >= 1 && (ordered?.itemsBefore ?? 0) >= 1 && items.every((item) => item.staId === seat && item.iid >= 1 && item.iid <= 7 && item.grw > 0) && itemsInBooks,
+    { aim, hitsSent, items, awards, itemsBeforeOrder: ordered?.itemsBefore ?? null });
+
+  // 7. The admin's order (V605, step P4d), pending in the books once placed — then the next hits pop the golden jackpot: 2043 {w:true,
+  // r:[{staId, wam}]} to this desk, this seat the winner; in the books the order taken by the session, the pop of cause 4 on pot 79 —
+  // the god's, carrying out the order — its amount the wam, the session's winnings holding it and the items.
+  const orderRow = (query(`SELECT id, status, player_id, pot_kind, room_kind, created_by, coalesce(session_id, 0), note FROM game.banca_pop_order
+                             WHERE game_id = 2400 ORDER BY id DESC LIMIT 1`) || '').split('|');
+  const [orderId, orderStatus, orderPlayer, orderPot, orderRoom] = orderRow.slice(0, 5).map(Number);
+  rec.step('the admin orders the golden jackpot\'s pop from its page: "Đã đặt lệnh nổ Hũ Thần Vàng.", the order in the books for room 4\'s pot 79 and the page\'s player, by this admin',
+    ordered?.notice === 'Đã đặt lệnh nổ Hũ Thần Vàng.' && orderPlayer === me && orderPot === 79 && orderRoom === 4 && orderRow[5] === `admin:${admin.username}` && orderRow[7] === 'e2e fish4',
+    { ordered, order: orderRow });
+  const popped = popFrame();
+  const popRow = await until(() => query(`SELECT id, cause, pot_kind, session_id, amount, boss_fish_id, coalesce(pop_order, 0), desk_id FROM game.banca_pop
+                                            WHERE game_id = 2400 AND room_kind = 4 ORDER BY id DESC LIMIT 1`) || null, 10_000);
+  const [popId, cause, popPot, popSession, amount, popFish, popOrder, popDesk] = (popRow ?? '0|0|0|0|0|0|0|0').split('|').map(Number);
+  const orderAfter = query(`SELECT status, coalesce(session_id, 0) FROM game.banca_pop_order WHERE id = ${orderId}`);
+  const won = Number(query(`SELECT won FROM game.banca_session WHERE id = ${sessionId}`));
+  const winner = popped?.content?.r?.[0];
+  rec.step('the order pops the golden god on its next hits: 2043 {w:true, r:[{staId, wam}]}, this seat the winner; the order taken by the session, the pop cause 4 on pot 79 of the god for it, its amount the wam',
+    Boolean(popped) && popped.content.w === true && popped.content.r.length === 1 && winner.staId === seat && winner.wam === amount
+      && orderAfter === `2|${sessionId}` && cause === 4 && popPot === 79 && popSession === sessionId && popFish === god.fid && popOrder === orderId && popDesk === deskId
+      && amount >= held[79] && won >= amount + awards.reduce((sum, a) => sum + a[3], 0),
+    { told2043: popped?.content ?? null, pop: { popId, cause, popPot, popSession, amount, popFish, popOrder, popDesk }, order: orderAfter, sessionWon: won, aim });
+  const shown = await waitFor(page, (wam) => {
+    const w = window.__genb.fishGodWon();
+    return { ok: Boolean(w && w.winValue === wam), w };
+  }, amount, 30_000, 'the golden jackpot\'s popup');
+  await page.screenshot({ path: path.join(cfg.artifacts, `fish4-won-${shots.tag}.png`) });
+  rec.step('the page shows the win: the golden jackpot\'s popup (GodJackpotWinPopup1999), its value the wam', shown.ok, shown.w ?? shown.last);
+
+  // 8. The admin's page shows it: the order "Đã nổ", the pop "theo lệnh" of "Thần Vàng" on "Hũ Thần Vàng".
+  const pageRows = await waitFor(adminSide.page, () => {
+    const card = (title) => [...document.querySelectorAll('.bca-card')].find((c) => c.textContent.includes(title));
+    const first = (title) => card(title)?.querySelector('tbody tr')?.textContent ?? '';
+    const order = first('Lệnh nổ hũ');
+    const pop = first('Lần nổ hũ thật');
+    return { ok: order.includes('Hũ Thần Vàng') && order.includes('Đã nổ') && pop.includes('theo lệnh') && pop.includes('Hũ Thần Vàng') && pop.includes('Thần Vàng'), order, pop };
+  }, null, 20_000, 'the admin page\'s order and pop');
+  await adminSide.page.screenshot({ path: path.join(cfg.artifacts, `fish4-admin-${shots.tag}.png`), fullPage: true });
+  rec.step('the admin\'s page shows the order "Đã nổ" and the pop "theo lệnh", "Thần Vàng" on "Hũ Thần Vàng"', pageRows.ok, { order: pageRows.order ?? pageRows.last?.order, pop: pageRows.pop ?? pageRows.last?.pop });
+  rec.step('room 4\'s desk never told 2033 (no dragon there)', fishCount(rec, fromRoom, onDesk(2033)) === 0, { told2033: fishCount(rec, fromRoom, onDesk(2033)) });
+  await adminSide.context.close();
   await context.close();
 }
 
@@ -2978,7 +3297,7 @@ async function main() {
   });
   let ok = true;
   try {
-    await ({ closed: closedPhase, open: openPhase, cards: { 2: cardsPhase, 6: env.E2E_CLIENT_ROLE === 'served' ? pokerServedPhase : pokerCardsPhase }[cfg.gid] ?? tienLenCardsPhase, cards4: tienLenFourPhase, fish: fishPhase }[cfg.phase])(browser, rec, shots);
+    await ({ closed: closedPhase, open: openPhase, cards: { 2: cardsPhase, 6: env.E2E_CLIENT_ROLE === 'served' ? pokerServedPhase : pokerCardsPhase }[cfg.gid] ?? tienLenCardsPhase, cards4: tienLenFourPhase, fish: fishPhase, fish4: fish4Phase }[cfg.phase])(browser, rec, shots);
   } catch (error) {
     ok = false;
     await rec.page?.screenshot({ path: path.join(cfg.artifacts, `failed-${tag}.png`) }).catch(() => {});

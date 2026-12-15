@@ -13,7 +13,7 @@
 //   E2E_CLIENT_ROOT     the portal client's web build (required; read only): H:/clients/go88-m1/build/web-mobile, H:/clients/hitclub/build/web-mobile
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
-//   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the txmd5-admin phase)
+//   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the phases txmd5-admin and fish4)
 //   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate (the door's site is https behind Sunwin's Caddy)
@@ -35,7 +35,9 @@
 //                       through the site as production fronts it — Sunwin's Caddy then the portal's door, both real, in Docker
 //                       (genb-caddy-front.mjs) — with the release's /app-config.json given IPMaster1 "/ws/banca" there when it has none;
 //                       2400's switch is opened on this run's own database by the worker's game-switch, and closed again once the phases
-//                       are over
+//                       are over; fish4 is genb-flow.mjs's room 4 of Bắn Cá 2400, "Đón Lộc Thần Tiền" (Bắn Cá step P4e): the same site and
+//                       switch, the lobby's two gods' jackpots, the golden god shot until it drops its items, then an admin's order to pop
+//                       its jackpot placed from the admin page (the admin host runs too, as for txmd5-admin: npm run build its SPA first)
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
@@ -90,7 +92,7 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
 const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
-  cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs',
+  cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -158,13 +160,17 @@ const HOST_PORT = 18702;
 // The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
 // relay — no balance would reach a socket (cmd 317) after a transfer.
 const WORKER_PORT = 18703;
-// The admin host and the https origin in front of it (the txmd5-admin phase; Poker's cardswire, for its set hand).
+// The admin host and the https origin in front of it (the phases txmd5-admin and fish4: the admin's order of a god's pop; Poker's
+// cardswire, for its set hand).
 const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
+const ADMIN_PHASES = ['txmd5-admin', 'fish4'];
 // Poker's round without a browser (E2E_CARD_GID 6) sets a hand through it too, by its API alone (no SPA).
-const ADMIN = phases.includes('txmd5-admin') || (cardGid === 6 && phases.includes('cardswire'));
-// The site as production fronts it (the fish phase alone): Sunwin's Caddy in Docker on 127.0.0.1, then the portal's door.
-const FISH = phases.includes('fish');
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || (cardGid === 6 && phases.includes('cardswire'));
+// The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
+// portal's door.
+const FISH_PHASES = ['fish', 'fish4'];
+const FISH = phases.some((p) => FISH_PHASES.includes(p));
 const FISH_SITE_PORT = 18706;
 // Its origin: Sunwin's site <portal>.<PLATFORM_SITE_HOST>, the edge run with PLATFORM_SITE_HOST=test (genb-caddy-front.mjs). The api builds
 // the profile from it (Platform:PublicOrigin), as a portal's api from its own domain.
@@ -536,7 +542,7 @@ let otpauth = '';
 let adminSite = null;
 if (ADMIN) {
   const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
-  if (phases.includes('txmd5-admin') && !fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
+  if (phases.some((p) => ADMIN_PHASES.includes(p)) && !fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
   const adminEnv = {
     ...process.env,
     ...common,
@@ -587,7 +593,7 @@ if (code === 0 && TABLES) {
 for (const phase of code === 0 ? phases : []) {
   const open = phase === 'open';
   await stop('api');
-  start('Platform.Api', { ...apiEnv(open), ...(phase === 'fish' ? { Platform__PublicOrigin: FISH_ORIGIN } : {}) }, 'api');
+  start('Platform.Api', { ...apiEnv(open), ...(FISH_PHASES.includes(phase) ? { Platform__PublicOrigin: FISH_ORIGIN } : {}) }, 'api');
   if (!await ready(API_PORT, '/health/live')) {
     console.error(`FAIL the api did not come up (${phase}): see ${artifacts}`);
     code = 1;
@@ -601,13 +607,14 @@ for (const phase of code === 0 ? phases : []) {
       cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
       fish: `---- ${portal}: Bắn Cá through Sunwin's Caddy and the portal's door`,
+      fish4: `---- ${portal}: Bắn Cá's room 4, its gods, their items and an admin's order, through Sunwin's Caddy and the portal's door`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
   // lane's B5.3 writes it into the release; until then the run's own file stands in for it, there alone) — never with E2E_FISH_RELEASED,
   // where a release without it is D-IPM, red, and the flow still runs to show what a player then sees.
   let front = null;
-  if (phase === 'fish') {
+  if (FISH_PHASES.includes(phase)) {
     const released = JSON.parse(fs.readFileSync(path.join(clientRoot, 'app-config.json'), 'utf8'));
     if (FISH_RELEASED) {
       const named = released.IPMaster1 === FISH_IP_MASTER;
@@ -657,7 +664,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
-      ...(phase === 'txmd5-admin' || (phase === 'cardswire' && ADMIN)
+      ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN)
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
         : {}),
     },

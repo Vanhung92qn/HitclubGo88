@@ -128,6 +128,10 @@ vẫn là `BanCaFrames.RoomJackpot`, cùng hình ở hai bản.
 (`F9/T337/NetworkParser1999.js:25-26`; như 1007, handler đọc `kind` và `amount` của một đối tượng). Server (P4c):
 - `BanCaJackpots` đọc hai hũ Thần cùng lượt với hũ Rồng (`ReadGodJackpotsAsync`), chỉ khi bản có phòng Thần (`BanCaRules.RoomOf(Gods)`).
 - Sảnh: lúc đăng nhập `1001` (có `jpifn`) ⇒ `1012` Vàng ⇒ `1012` Bạc ⇒ `1007`; sau đó gửi `1012` khi hũ Thần đổi, `1007` khi hũ Rồng đổi.
+  - Socket sảnh nghe tin hũ ngay từ lúc mở (`BanCaLobby.Jackpots`, có từ B4.3, chung với 400), nên tin hũ có thể tới **trước** `1001`.
+    Đo ở e2e `fish4` của Hitclub, 15/12: `1012` Vàng, `1012` Bạc, `1007`, rồi mới tới câu trả lời `1031`.
+  - Client không hỏng: handler chỉ lưu số rồi phát sự kiện (`F9/T337/MainController1999.js:24, 30-33`;
+    `F9/T336/DataStore1999.js:42-46`), và câu trả lời `1031` gửi lại đủ các hũ. Trong mỗi lô tin, `1012` vẫn đi trước `1007`.
 - Phòng 4: `2034` Vàng rồi Bạc ngay khi vào bàn và mỗi khi hai hũ đổi. **Không bao giờ có 2033 ở phòng 4** (phòng 4 không có hũ Rồng);
   phòng 3 không có 2034.
 
@@ -349,6 +353,40 @@ Luật và lịch: `docs/THIET-KE-BAN-CA.md` §2.9. Server (`BanCaDesk`, `BanCaN
 - **Tia laser và cá kéo theo không chạm Thần** (Q8; store kiểm bằng `GodHitStands`). Phòng 4 của Hải Thần không có ếch: phát vào id của
   ếch là trượt (M10).
 
+### 5.2 Đo trên client thật (P4e, 15/12)
+
+Pha `fish4` của `e2e/genb-local.mjs` chạy `fish4Phase` trong `e2e/genb-flow.mjs`. Site và công tắc 2400 dùng chung với pha `fish`
+(hai tầng Caddy thật, mục 7.1); host admin chạy kèm như pha `txmd5-admin`.
+
+**Cách dựng lượt Thần.** Bàn phòng 4 do lượt chạy tự mở, đúng như `BanCaSessionStore.OpenDeskAsync`: cùng dòng, thế giới bắt đầu 30 s
+trước lúc mở. Chỉ hạt giống được ghim: hạt 7 cho Thần Vàng ở pha thường đầu (đường 6, mốc 60 000 → 126 333 ms của thế giới; tính bằng
+`BanCaHaiThanRules.Rules.WorldOf(7, RoomKind.Frog).Phase(0).God`). Server vẫn quyết Thần nào tới (khác thì bước Thần đỏ) và mọi lượt
+rút của từng phát.
+
+**Kiểm**, theo thứ tự:
+1. Sảnh như mục 2.1 và 2.2. Hai nhãn hũ Thần của sảnh (`LobbyJackpotHandler1999`) chạy tới đúng `am` và hiện chữ số.
+2. Nút phòng 4 (`onRoomClick` `"4"`, `F9/T225/gfLobbyLayer.js:153`): `1006 {kind:"4"}`, url là origin wss của site, trang ngồi đúng
+   bàn đã mở. `2034` Vàng rồi Bạc; không có `2033`.
+3. `2044`, rồi Thần trong `2006` (`fkd` 79, `ip`, `dur`), không quá 60 s từ lúc mở bàn. Trang vẽ Thần với đúng id.
+4. Chạm vào chỗ trang vẽ Thần (tâm từng collider, đổi từ thế giới sang trang rồi kiểm ngược theo đường chạm của engine). `2007` gửi lên
+   với id Thần. `2042` là mảng trần `[{iid, staId, grw}]` của ghế mình; mỗi món là một dòng thưởng loại 5 trong sổ.
+5. Lệnh nổ đặt từ trang admin ("Bắn Cá › Hũ & cài đặt", bản 2400, "Hũ Thần Vàng · Phòng 4", người đang ngồi) khi có món đầu tiên, muộn
+   nhất khi lượt Thần còn 30 s. Kết quả phải có:
+   - `2043 {w:true, r:[{staId, wam}]}` cho ghế mình;
+   - lệnh trạng thái 2 với phiên của mình;
+   - lần nổ nguyên nhân 4, pot 79, `pop_order` = lệnh, số tiền = `wam`;
+   - popup thắng (`GodJackpotWinPopup1999`, `winValue` = `wam`);
+   - trang admin hiện "Đã nổ" và "theo lệnh".
+6. Đối soát của worker sạch khi lượt chạy xong.
+
+**Kết quả** (bản ứng viên 15/12; `wam` = mầm 10 000 000 cộng phần góp 1 % của các phát; đối soát của worker sạch ở cả ba lượt):
+
+| Lượt | Thần tới sau khi mở bàn | Chạm / trúng Thần | Món (iid = grw) | `wam` |
+|---|---|---|---|---|
+| Go88 6c6370ff7, lượt đầu | 30,1 s | 72 / 11 | 1 = 2 000, 4 = 20 000 | 10 000 670 |
+| Hitclub 7c84fc633 | 30,4 s | 72 / 9 | 2 = 4 000, 1 = 2 000 | 10 000 650 |
+| Go88 6c6370ff7, trên mã cuối (sau đột biến) | 30,6 s | 73 / 9 | 2 = 4 000 | 10 000 630 |
+
 ## 6. Hũ và thông báo
 
 `1008` (sảnh) / `2036` (phòng), typ 1: **`data = [tên, tiền, loại]`** (HĐ §12.3: `[tên, 32|64, tiền]`) [ĐỌC]:
@@ -504,7 +542,7 @@ Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.Auto
 
 | Thứ | Client khi không có |
 |---|---|
-| Phòng 4: e2e trên bản build — P4e (P4d xong: trang admin theo pot, lệnh nổ Thần, nổ ảo FORTUNE / MAJOR, bài khách không nhắm Thần) | client chạy đủ; 2400 vẫn đóng tới P4e và bản phát hành có D-CAM / IPMaster1 |
+| Mở 2400 trên cổng: phòng 4 đã đủ, có e2e `fish4` PASS ở hai cổng trên bản ứng viên (P4e, mục 5.2) | 2400 vẫn đóng tới khi bản phát hành có D-CAM / IPMaster1 và e2e trên bản đó PASS với `E2E_FISH_RELEASED=1` |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

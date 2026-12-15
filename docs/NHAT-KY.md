@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, P4e: e2e phòng 4 "Đón Lộc Thần Tiền" trên client thật của hai cổng (nhánh `wip/p4`)
+
+- **Việc** (bước 5/5 của P4): pha `fish4` của `e2e/genb-local.mjs` chạy client thật của hai cổng qua hai tầng Caddy thật, cùng site và
+  công tắc với pha `fish`. Pha này kiểm hai Thần, món, lệnh nổ admin và đối soát. Mô tả đủ: `cong/go88/HOP-DONG-BAN-CA.md` §5.2.
+  Công tắc 2400 vẫn đóng tới khi bản phát hành có D-CAM / IPMaster1 và e2e trên bản đó PASS với `E2E_FISH_RELEASED=1`. Không đổi mã
+  backend.
+- **Tệp**:
+  - `e2e/genb-local.mjs`: pha `fish4`. `FISH_PHASES` (mặt trước Caddy, `PublicOrigin`, công tắc 2400) và `ADMIN_PHASES` (host admin +
+    origin https riêng, cùng cách của `txmd5-admin`) thay cho so sánh với một pha.
+  - `e2e/genb-flow.mjs`:
+    - `fish4Phase`;
+    - hàm trong trang `fishGodLobby`, `fishRoom`, `fishGod`, `fishGodWon`;
+    - `totp` (bản sao của `txmd5-admin.mjs`), `adminBanCa`;
+    - phần vào game và chuẩn bị bàn của `fishPhase` tách thành `fishIn` / `fishDeskReady`, dùng chung, hành vi không đổi;
+    - `FISH_KEPT` thêm 1007, 2033, 1012, 2034, 2044, 2042, 2043, 2057; 2006 và 2007 chỉ ở `fish4`.
+- **Quyết định của làn** (đưa lead soát):
+  1. Bàn phòng 4 do lượt chạy tự mở, đúng như `OpenDeskAsync` (cùng dòng, thế giới bắt đầu 30 s trước). Chỉ hạt giống được ghim:
+     hạt 7 cho Thần Vàng ở pha đầu, tính từ `BanCaHaiThanRules` ngày 15/12. Thần nào tới vẫn do server (khác thì bước Thần đỏ), và
+     mọi lượt rút của phát bắn cũng vậy. Không ghim thì một nửa số lượt gặp Thần Bạc, không bao giờ có 2042.
+  2. Bắn bằng chạm thật vào chỗ trang vẽ Thần: tâm từng collider, đổi từ thế giới sang trang theo đường chạm của engine chạy ngược, rồi
+     kiểm xuôi rằng điểm chạm rơi trong collider.
+  3. Lệnh nổ đặt **từ trang admin** (chọn hũ, chọn người đang ngồi, "Đặt lệnh"), không gọi thẳng hàm SQL. Thời điểm: món đầu tiên, muộn
+     nhất khi lượt Thần còn 30 s (bàn đọc cần gạt mỗi 10 s).
+  4. Tin hũ trước 1001: lượt Hitclub đầu nhận 1012 Vàng, 1012 Bạc, 1007 **trước** 1001 (đầu câu trả lời 1031). Socket sảnh nghe tin hũ từ lúc mở
+     (`BanCaLobby.Jackpots`, có từ B4.3, chung với 400); đây là đua thời gian, lượt thứ hai không gặp. Client chỉ lưu số
+     (`MainController1999.js:24, 30-33`), và câu trả lời 1031 gửi lại đủ các hũ. Bước sảnh vì thế kiểm thứ tự **trong** câu trả lời
+     (1001 ⇒ 1012 Vàng ⇒ 1012 Bạc ⇒ 1007) và chỉ cho tin hũ tới trước 1001. Ghi vào HĐ-B §2.2. Không sửa server; có muốn chặn tin
+     trước 1001 không là việc lead quyết.
+- **Đột biến** (e2e Go88; khôi phục bằng ghi tệp mới, sha256 khớp, build `--no-incremental`, rồi chạy lại xanh):
+  - E2: sảnh gửi 1007 trước hai 1012 ⇒ ĐỎ ở bước "the lobby: 1031 answered by 1001 …" (thứ tự `1001 1007 1012:79 1012:39`).
+  - E1: bàn bỏ qua lệnh nổ Thần ⇒ ĐỎ ở bước "the order pops the golden god …": lệnh vẫn chờ, không có 2043.
+- **Cạm bẫy**:
+  - `psql -At` với `INSERT … RETURNING` in thêm dòng `INSERT 0 1`; bọc trong CTE rồi `SELECT`.
+  - Popup thắng còn đang chạy số khi đọc (`txtCoin` "0"), nên kiểm `winValue`, không kiểm chữ.
+- **Kiểm** (PG 55453; bản ứng viên `H:\clients\_build\*-1512`, chỉ đọc):
+  - Go88 6c6370ff7: PASS trên mã cuối (lượt chạy lại sau đột biến): 73 lần chạm, 9 lần trúng Thần, 1 món, `wam` 10 000 630. Lượt
+    đầu (trước khi sửa bước sảnh) cũng PASS: 72 lần chạm, 11 lần trúng, 2 món, `wam` 10 000 670.
+  - Hitclub 7c84fc633: PASS. 72 lần chạm, 9 lần trúng, 2 món, `wam` 10 000 650.
+  - Cả hai: Thần tới ~30 s sau khi mở bàn; 7 phép kiểm chung xanh; đối soát của worker sạch; công tắc 2400 đóng lại như lúc vào.
+  - Caddyfile Sunwin không đổi (sha256 `0c0e7cfa…`).
+
 ## 2026-12-15 — Bắn Cá đời B, P4d: cần gạt theo hũ của phòng Thần — lệnh nổ Thần, nổ ảo FORTUNE / MAJOR, trang admin hai hũ (nhánh `wip/p4`)
 
 - **Việc** (bước 4/5 của P4; lead cổng Q10): admin thấy và điều khiển từng hũ của phòng 4 Hải Thần theo pot (79 Thần Vàng, 39 Thần Bạc).

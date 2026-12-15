@@ -939,6 +939,8 @@ Sunwin, câu đối soát của 400).
 - **Kiểm**:
   - `BanCaGodsTests`, 11 bài không DB, gồm M10–M14 (P4d thêm 3, §11.4);
   - bài socket `A_generation_B_room_4_tells_its_gods_as_Hai_Than_reads_them`: hai bàn, chạy trên PG thật, mọi lượt rút đặt trước.
+  - e2e `fish4` (P4e; `cong/go88/HOP-DONG-BAN-CA.md` §5.2): client thật của hai cổng qua hai tầng Caddy, bàn hạt giống 7 (Thần
+    Vàng ở pha đầu), bắn tới món, lệnh nổ đặt từ trang admin, rồi 2043, lần nổ theo lệnh trong sổ, popup thắng; đối soát sạch.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 
