@@ -75,7 +75,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Tiến Lên StakeMultiples (3001, V584), closed too.
         // And Liêng ThreeBettingRounds (2005, V604), closed too.
         // And Xì Tố UncappedThreeStreets (2007, V607), closed too.
-        Assert.Equal(73L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Thần Tài WildPops (2204, V608), closed too.
+        Assert.Equal(74L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -176,6 +177,13 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V607", uncappedThreeStreets.ChangedBy);
         Assert.Equal(2L, await db.ScalarAsync<long>("SELECT money_model::bigint FROM game.card_game WHERE game_id = 2007"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2007"));
+
+        // Thần Tài WildPops (V608), Thần Tài of the gen-B portals, comes in closed the same way: its three pools, no lease.
+        var wildPops = (await switches.ReadAsync(2204, Ct))!;
+        Assert.False(wildPops.Open);
+        Assert.Equal("migration V608", wildPops.ChangedBy);
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_pool WHERE game_id = 2204"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2204"));
 
         // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
         foreach (short game in new short[] { 2305, 2306 })
@@ -324,7 +332,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Tiến Lên StakeMultiples' (V584).
         // And Liêng ThreeBettingRounds' (V604).
         // And Xì Tố UncappedThreeStreets' (V607).
-        Assert.Equal(73L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Thần Tài WildPops' (V608).
+        Assert.Equal(74L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

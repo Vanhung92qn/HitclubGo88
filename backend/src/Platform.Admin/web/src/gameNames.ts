@@ -63,6 +63,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   507: 'Rồng Hổ',
   508: 'Kỳ Lân',
   2202: 'Kim Cương AnyTwo',
+  2204: 'Thần Tài WildPops',
   2400: 'Bắn Cá Hải Thần',
 }
 

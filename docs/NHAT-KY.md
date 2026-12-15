@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Thần Tài bản Hitclub/Go88 `WildPops` (mã chuẩn 2204): tách họ, máy, quyết toán "hũ hoặc giải" trên mọi host, công tắc đóng (nhánh `portal/thantai-2204`)
+
+- **Việc**: plan Thần Tài 2204, lead cổng duyệt 2026-12-15 kèm điều kiện Q1–Q7 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §22,
+  mục "Mã và phép kiểm bản 2204"). Bốn commit T0–T3. Dây đời B và `HistorySymbols` của 2204: làn Phương ngữ cổng.
+- **T0, riêng, trước mọi sửa mã**: `SlotMachinesGoldenTests` băm lượt quay của 8 bản slot (199, 202, 204, 205, 217, 218, 219, 2202).
+  - Mỗi bản: 3.000 lượt mỗi mức, hạt cố định; ít dòng hơn chỉ ở bản nhận ít dòng; lệnh nổ mỗi 500 lượt; vòng thưởng; chuỗi miễn phí Hải Tặc.
+  - Hai lần chạy cùng băm. Đột biến 5 J của 204 từ 10 lên 11 ⇒ chỉ 204 đỏ.
+- **T1, tách họ (không đổi hành vi)**: tầng họ `ThanTaiGrid`; bản Sunwin `Classic/ThanTaiClassicMachine` (204) và
+  `Classic/ThanTaiClassicWire`. Băm vàng không đổi; khoảng 20 tệp test đổi tên; grep chuỗi "ThanTai" ngoài C# chỉ ra tên client / admin.
+- **T2, luật thuần**:
+  - `LinePays(…, wildStandsForJackpot: true)`: Wild thay ký hiệu hũ chỉ khi bảng bật tường minh.
+  - `SpinOutcome.PoolOrPay` và `AgainstPool(poolPays)`: dòng 5 Wild nhận hũ thay giải 8.000 khi hũ trả hơn hẳn.
+  - `ThanTaiWildPopsMachine`: Wild 83 · Jackpot 19 · J 261, còn lại như 204; 5 Wild 8.000.
+  - `ThanTaiWildPopsRtpTests` tính chính xác ra đúng bảng §22: 93,582%, nổ 1/5.769, 4,8% do 5 Wild, 90,6% thời gian dưới giải.
+- **T3, host và đường tiền**:
+  - `SlotMachines` đăng ký 2204 (`ThanTaiWildPopsGid`). Bot hũ đếm 2204: kế hoạch bot 27 hũ.
+  - `SlotSpinStore.TakeAsync`: lượt người chơi gọi `AgainstPool(hũ + bù mầm + phần góp)`. Hũ là `balances[jackpot]` mà
+    `PostWithinLockedAsync` đọc dưới khoá, cùng giao dịch với bút toán (quy tắc 11). Lượt bot không gọi: 5 Wild của bot nhận 8.000 từ nhà.
+  - `SlotSpinStore.ReadTakenAsync`: lượt đọc lại cũng qua `AgainstPool(jackpot_won)`. Thiếu bước này thì lệnh gửi lại của một lượt đã
+    nhận hũ trả về dòng 8.000, không cờ hũ. Lỗi này chỉ lộ khi viết bài (g).
+  - V608 + EF `20261215109000_ThanTaiWildPops`: ba hũ (mầm 5.000 × cược dòng, góp 1%), công tắc ĐÓNG. Chỉ chèn dòng.
+  - Admin: `gameNames.ts` có 2204. Trang Auto thua thêm 2202 và 2204, nhãn "(Hitclub/Go88)", 2204 là slot lớn. Chưa lọc theo cổng
+    (lead: việc riêng).
+- **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi; `tsc` web admin sạch):
+  - `Games.Slots.Tests` 583/583 (2204 vào mọi bài lặp `SlotMachines.All`: trả số nguyên, auto thua trắng, bot không nổ). Architecture
+    98/98. GameHost `SlotBotPlanTests` 5/5, `SlotWireTableTests` 3/3, `SlotBotDriverTests` 7/7.
+- **PostgreSQL, lead chạy** (ở đây chỉ build):
+  - `ThanTaiWildPopsSpinStoreTests` (mới, 3 bài):
+    - (a) hũ mới, 5 Wild trả 800.000; (b) hũ đúng biên trả 800.000; (c) trên biên nổ 800.001, hũ về mầm;
+    - (g) gửi lại cùng lệnh: cùng dòng, cờ hũ, tiền một lần; (e) lệnh nổ của admin;
+    - (d) bot qua nguồn ngẫu nhiên toàn Wild, hũ trên biên: 800.000, không nổ;
+    - (f) đua: giữ khoá hũ bằng giao dịch khác, chờ hai lượt cùng xếp hàng rồi thả. Đúng một lượt nổ, lượt kia trả 800.000, hũ = mầm + 1,
+      sổ cân, đối soát sạch. Giữ khoá để cuộc đua chắc chắn xảy ra: đột biến đọc hũ trước khoá luôn đỏ, không nhờ may.
+  - `ThanTaiWildPopsSchemaTests` (mới): V608 đóng, ba hũ, không tài khoản (lượt đầu mở một), không bot, không bảng ảo; `game-status 2204`;
+    danh sách game của bộ dò deploy có 2204.
+  - `GameSwitchTests` 74 ở CẢ HAI chỗ và khối 2204. `LiveMigrationTests`: hằng và sáu danh sách.
+  - `SlotAdminTests`: bài auto thua thành Theory 202 / 204 / 2204 (mở công tắc, 10 lượt trắng `outcome_from` 3, tắt thì lượt thường); ô
+    2204 ở bảng game. `SlotSectionAdminTests`: 19 ô.
+- **Đột biến**:
+  - T2, đã chạy, cả 7 đỏ: Wild không thay Jackpot; 5 Wild 5.000; nổ khi bằng; `PoolOrPay` cả khi có dòng nổ; trọng số 90/12; bỏ chặn Q5
+    (chỉ bài bảng 2204 đỏ, bài 204 và băm vàng xanh); bỏ chặn của `AgainstPool`.
+  - T3, cần PostgreSQL, gửi lead dạng bản vá: không gọi `AgainstPool`; gọi cả cho bot; đọc hũ trước khoá; đọc lại không qua `AgainstPool`;
+    V608 mở công tắc.
+- **Cạm bẫy**:
+  - Chỗ nào đọc lại lượt từ ký hiệu (`ReadTakenAsync`) phải đi đúng đường quyết toán. Lịch sử (`HistoryRounds`) và đối soát chuỗi chỉ đọc
+    `FreeSpinMultiplier`, không đọc dòng, nên không cần sửa.
+  - Bài đua đếm phiên đang chờ khoá trong DB thử (`pg_stat_activity`). Chờ ít nhất 2: lượt thứ nhất chờ hũ, lượt thứ hai có thể chờ nhà
+    hoặc hũ (khoá theo id tăng dần).
+
 ## 2026-12-15 — Bắn Cá đời B, P4c: bàn và dây của phòng 4 "Đón Lộc Thần Tiền" — hai Thần, hai hũ, 1012/2034, `jpifn`, 2042/2043/2057 (nhánh `wip/p4`)
 
 - **Việc** (bước 3/5 của P4; lead cổng duyệt plan 15/12, Q7–Q9, Q11): 2400 có phòng 4 trong luật (`BanCaHaiThanRules`: `[Frog] = Core with

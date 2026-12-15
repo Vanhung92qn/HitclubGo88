@@ -84,24 +84,35 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(0L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_lever"));
     }
 
-    [Fact]
-    public async Task The_auto_lose_is_set_within_its_range_and_a_spin_obeys_it()
+    /// <summary>
+    /// Kim Cương, and both versions of Thần Tài: the auto-lose the page sets for a game's id is the one its spins obey, Sunwin's 204 and
+    /// the gen-B portals' 2204 each by its own (the lead, 2026-12-15: the page lists 2204 beside 204).
+    /// </summary>
+    [Theory]
+    [InlineData(KimCuongClassicMachine.Gid)]
+    [InlineData(ThanTaiClassicMachine.Gid)]
+    [InlineData(SlotMachines.ThanTaiWildPopsGid)]
+    public async Task The_auto_lose_is_set_within_its_range_and_a_spin_obeys_it(short game)
     {
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        await h.OpenAsync(game);
         var actor = await h.InsertAdminAsync();
         var player = await h.PlayerAsync();
 
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_001, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_000, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(10_000, await h.Db.ScalarAsync<int>($"SELECT auto_lose_bp FROM game.slot_lever WHERE game_id = {KimCuongClassicMachine.Gid}"));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetAutoLoseAsync(game, 10_001, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(game, 10_000, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(10_000, await h.Db.ScalarAsync<int>($"SELECT auto_lose_bp FROM game.slot_lever WHERE game_id = {game}"));
 
         for (var i = 0; i < 10; i++)
         {
-            Assert.Equal(0, (await h.SpinAsync(player, KimCuongClassicMachine.Gid)).Taken!.Paid);
+            var lost = (await h.SpinAsync(player, game)).Taken!;
+            Assert.Equal(game, lost.GameId);
+            Assert.Equal(0, lost.Paid);
+            Assert.Equal((short)3, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.slot_spin WHERE id = {lost.SpinId}"));
         }
 
-        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 0, actor, "smokeadmin", Ip, Ct));
-        var plain = (await h.SpinAsync(player, KimCuongClassicMachine.Gid)).Taken!;
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(game, 0, actor, "smokeadmin", Ip, Ct));
+        var plain = (await h.SpinAsync(player, game)).Taken!;
         Assert.Equal((short)1, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.slot_spin WHERE id = {plain.SpinId}"));
     }
 
@@ -280,7 +291,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // The tiles: every slot of the family, by gid, its switch, its jackpots.
         var games = root.GetProperty("games").EnumerateArray().ToList();
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid], games.Select(g => g.GetProperty("gameId").GetInt16()));
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid], games.Select(g => g.GetProperty("gameId").GetInt16()));
         Assert.True(games[0].GetProperty("open").GetBoolean());
         Assert.False(games[4].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[4].GetProperty("jackpots").GetArrayLength());
@@ -292,6 +303,10 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         // Kim Cương AnyTwo (2202) as V571 brings it to every database: closed, its three jackpots (V571_kimcuong_anytwo.sql:22-24).
         Assert.False(games[7].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[7].GetProperty("jackpots").GetArrayLength());
+
+        // Thần Tài WildPops (2204) as V608 brings it to every database: closed, its three jackpots (V608_thantai_wild_pops.sql:25-27).
+        Assert.False(games[8].GetProperty("open").GetBoolean());
+        Assert.Equal(3, games[8].GetProperty("jackpots").GetArrayLength());
 
         // The readers are admin_board_reader's, run by the backoffice and by no runtime role.
         Assert.Equal(
@@ -410,6 +425,10 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
             await switches.SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct);
             return harness;
         }
+
+        /// <summary>Opens a game the migrations leave closed (a big slot's switch closes with the migration that brings it).</summary>
+        public async Task OpenAsync(short game) =>
+            Assert.NotNull(await new GameSwitchStore(Db.App).SetAsync(game, open: true, "the tests", null, Ct));
 
         public async Task<Player> PlayerAsync()
         {

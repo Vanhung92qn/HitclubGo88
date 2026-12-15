@@ -45,7 +45,7 @@ Nhãn của từng khẳng định:
 | 12 | Sicbo | gid 12 là hằng còn sót: không bundle, không ô sảnh. Sicbo của sảnh là game Ktek `R3998` (Hitclub thêm `R3932`), có bundle ở cả hai client [ĐO] | — | Không mở gid 12; Sicbo Ktek thuộc mục 2.3 của kế hoạch (§21) |
 | 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ: lead duyệt, bốn điều kiện (§18) |
 | 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | A16 [CHỦ 2026-12-14] "Agent đề xuất, RTP 97 %": chủ duyệt bảng ô thưởng, rồi bản `Games.BauCua/Bonus/` |
-| 204 | Thần Tài | **KHÁC** hai chỗ: giải 5 Wild 8.000 (Sunwin 5.000), chủ chốt 2026-12-13 (A19); Wild thay cả Jackpot theo ảnh (Sunwin Q5 không thay), lead chốt 14/12 | — | Bản 2204; trọng số phương án B, lead chốt 14/12 (§22); plan 2204 gửi lead cổng |
+| 204 | Thần Tài | **KHÁC** hai chỗ: giải 5 Wild 8.000 (Sunwin 5.000), chủ chốt 2026-12-13 (A19); Wild thay cả Jackpot theo ảnh (Sunwin Q5 không thay), lead chốt 14/12 | — | Bản 2204; trọng số phương án B, lead chốt 14/12 (§22); máy và quyết toán trên mọi host, V608 đóng (15/12); chưa có dây đời B |
 | 221 | Aviator | **KHÁC** — cùng họ với Sun Phụng 506: đường cong khác, không có lông vũ; hũ sáng khi hệ số vượt `mOdd`, không có luật chia | — | `RateCurve` theo bản; tách tên bản; hũ theo A20 [CHỦ 2026-12-14]: nổ ở 1.000× (`mOdd`), chia như Sun Phụng |
 | 1005 | Lô Đề · Lô Đề Siêu Tốc | Lô Đề **KHỚP** 302 (cùng mã loại cược, tỉ lệ là dữ liệu server). Siêu Tốc **KHÁC** 303: kỳ có MD5. Cả hai có **Nuôi số** (một lệnh, nhiều kỳ) | — | A21 [CHỦ 2026-12-14] "Làm cả hai": plan Nuôi số và Siêu Tốc MD5 |
 | 129873 | Keno | **KHÁC** — game khác Keno 415: 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé. Client nói thẳng với nhà cung cấp ngoài | Xác suất chính xác và tỉ lệ ~96%, chủ duyệt 2026-12-14 (§25) | A22 [CHỦ 2026-12-14] "RNG, 1 bàn trước", rồi bản mới của họ `Keno` |
@@ -2217,7 +2217,8 @@ Việc phải làm:
   5 Wild = 8.000, Wild thay cả Jackpot, trọng số mới giữ RTP ~93,5% (Q2).
 - Tính lại bảng trọng số theo luật này: xong 2026-12-14, lead cổng chốt phương án B (mục dưới).
 - Plan bản 2204 gửi lead cổng, rồi `ThanTaiRtpTests` cho bản mới. Bản Sunwin không đổi. Mã chuẩn của bản mới: 2204 (lead cổng cấp
-  2026-12-14; dòng §5 vào cùng commit migration của bản đó, V574).
+  2026-12-14; dòng §5 vào cùng commit migration của bản đó). Xong 15/12: lead cổng duyệt plan (Q1–Q7), cấp V608; mã ở mục "Mã và phép
+  kiểm bản 2204" dưới.
 
 #### Trọng số bản 2204 theo ảnh [lead chốt 14/12: phương án B]
 
@@ -2286,8 +2287,44 @@ Soát bằng mô phỏng (máy chạy hũ thật: mầm, góp, nổ về mầm; 
 
 Bản đầu của công cụ tính tần suất nổ bằng 25 × một dòng; mô phỏng lệch (1/15.231 so với 1/15.773 ở A) nên đã sửa sang "ít nhất một
 dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 từng ghim 1/72.631 và 93,577% (25 × một
-dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiClassicMachine.cs:86-104`, `SlotSpinStore.cs:339`), nên
+dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiClassicMachine.cs:86-104`, `SlotSpinStore.cs:348`), nên
 bài 204 giờ tính hũ theo lưới (`PopReckoning`) và ghim 1/75.627, 93,566%. Hành vi Sunwin không đổi.
+
+#### Mã và phép kiểm bản 2204 [lead cổng duyệt plan 15/12, Q1–Q7; nhánh `portal/thantai-2204`]
+
+Mã:
+- Tách họ trước khi thêm bản (CLAUDE.md §2): tầng họ `ThanTaiGrid` (ký hiệu, 25 dòng, lượt miễn phí, vòng thưởng, X2, mức cược); bản
+  Sunwin `Classic/ThanTaiClassicMachine` (204) và dây `ThanTaiClassicWire`; bản mới `WildPops/ThanTaiWildPopsMachine`.
+- Trước khi tách: bài vàng `SlotMachinesGoldenTests` băm 3.000 lượt mỗi mức của cả 8 bản slot (199 … 2202). Tách và thêm bản xong, băm
+  không đổi.
+- Đọc dòng: `LinePays(…, wildStandsForJackpot: true)`. Chỉ bảng bật tường minh mới cho Wild thay ký hiệu hũ; bảng 204 vẫn bị chặn (Q5).
+- Máy 2204 đọc mọi dòng theo id tăng dần. Dòng nổ đầu tiên nổ; dòng nổ sau trả giá đọc khi không nổ. Không dòng nào nổ thì dòng 5 Wild
+  có id nhỏ nhất là `SpinOutcome.PoolOrPay`, trả 8.000; các dòng 5 Wild khác trả 8.000.
+- Quyết toán trong `SlotSpinStore`, cùng giao dịch với bút toán: `AgainstPool(hũ + bù mầm + phần góp của lượt)` (`SlotSpinStore.cs:345`).
+  - Hũ là số dư đọc DƯỚI KHOÁ trong giao dịch (quy tắc 11).
+  - Nổ khi lớn hơn hẳn 8.000 × cược dòng; bằng thì dòng giữ 8.000.
+  - Bot không gọi: dòng 5 Wild của bot nhận 8.000 từ nhà, hũ không bao giờ nổ cho bot.
+- Gửi lại cùng lệnh: lượt đã quyết được đọc lại qua `AgainstPool(jackpot_won)` (`SlotSpinStore.cs:557`). Dòng đã nhận hũ vẫn hiện là
+  dòng hũ, không phải dòng 8.000.
+- V608 (EF `20261215109000_ThanTaiWildPops`): ba hũ (100 / 1.000 / 10.000; mầm 5.000 × cược dòng; góp 1%), công tắc ĐÓNG. Không tài khoản
+  nào trước lượt đầu.
+- Chưa có dây: `HistorySymbols` và dây đời B của 2204 là việc làn Phương ngữ cổng. Dây Sunwin không phục vụ 2204.
+- Admin: trang Auto thua có 2202 và 2204 (nhãn "(Hitclub/Go88)"), chưa lọc theo cổng.
+
+Phép kiểm:
+- `ThanTaiWildPopsMachineTests` 24 bài: đọc dòng theo ảnh, một lần nổ, `PoolOrPay`, `AgainstPool` ở biên.
+- `ThanTaiWildPopsRtpTests`: tính chính xác (liệt kê 11⁵ cách bày một dòng, đi lưới 27 trạng thái mỗi cột, vòng làm mới) ra đúng bảng
+  trên: 93,582%, nổ 1/5.769, 4,8% do 5 Wild, 90,6% thời gian dưới giải. Mô phỏng 400.000 lượt nằm trong sai số.
+- PostgreSQL (`ThanTaiWildPopsSpinStoreTests`):
+  - hũ mới: 5 Wild trả 800.000 từ nhà;
+  - hũ đúng biên (một lần nổ trả 800.000): trả 800.000;
+  - hũ trên biên: nổ 800.001, hũ về mầm;
+  - gửi lại cùng lệnh: cùng dòng, tiền đi một lần;
+  - lệnh nổ của admin vẫn nổ;
+  - bot: 5 Wild trả 800.000, không nổ;
+  - hai lượt 5 Wild xếp hàng trên cùng khoá hũ: đúng một lượt nổ, lượt kia thấy hũ đã về mầm và trả 800.000. Sổ cân, đối soát sạch.
+- `ThanTaiWildPopsSchemaTests`, `GameSwitchTests` (74), `LiveMigrationTests`. Auto thua 202 / 204 / 2204 qua đường của trang admin
+  (`SlotAdminTests`).
 
 #### Đề xuất trọng số cho 5 Wild = 8.000 [SUY: tính chính xác theo Q5 — ĐÃ THAY, lead cổng giữ, không chuyển chủ]
 

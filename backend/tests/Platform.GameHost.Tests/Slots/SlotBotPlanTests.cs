@@ -48,8 +48,9 @@ public sealed class SlotBotPlanTests
             }
         }
 
-        // Eight versions, three stakes each: the mini slots, since their second batch the big slots, and Kim Cương AnyTwo (2202).
-        Assert.Equal(24, checkedPools);
+        // Nine versions, three stakes each: the mini slots, since their second batch the big slots, Kim Cương AnyTwo (2202) and Thần Tài
+        // WildPops (2204).
+        Assert.Equal(27, checkedPools);
     }
 
     [Fact]

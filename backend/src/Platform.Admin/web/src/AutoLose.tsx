@@ -35,8 +35,18 @@ const PORTAL_SUPPORTED: readonly number[] = [2100]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
-const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 205: 'Thủy Cung', 218: 'Avenger', 219: 'Dragon Ball' }
-const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 218, 219]
+// The gen-B portals' versions (2202, 2204) beside Sunwin's, each its own lever; a row for every portal until rows follow the portal.
+const SLOTS: Record<number, string> = {
+  199: 'Mini Poker',
+  202: 'Kim Cương',
+  2202: 'Kim Cương AnyTwo (Hitclub/Go88)',
+  204: 'Thần Tài',
+  2204: 'Thần Tài WildPops (Hitclub/Go88)',
+  205: 'Thủy Cung',
+  218: 'Avenger',
+  219: 'Dragon Ball',
+}
+const SLOT_IDS: readonly number[] = [199, 202, 2202, 204, 2204, 205, 218, 219]
 // The cc30 slot family keeps its own (game.cc30_slot_lever, parts of ten thousand; docs/THIET-KE-SLOT-CC30.md §9): a paid spin is
 // drawn again until it opens nothing. Read from the family's board, written by its endpoint.
 const CC30: Record<number, string> = { 421: 'Na Tra', 418: 'Ông Đồ', 429: 'Bí Ngô Ma Quái', 411: 'Tứ Thần Thú', 330: 'Lân Sinh Phú Quý', 433: 'Frankenstein', 412: 'Tây Du', 431: 'Santa Hậu Đậu', 432: 'Momotaro', 333: 'Lộc Mã Như Ý' }
@@ -187,7 +197,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                       <span className="av"><Icon name="dice" /></span>
                       <div>
                         <div className="nm">{GAMES[id] ?? SLOTS[id] ?? CC30[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 205 || id === 218 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30[id] ? ' · Slot cc30 (lượt quay trả tiền)' : ''}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 2204 || id === 205 || id === 218 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30[id] ? ' · Slot cc30 (lượt quay trả tiền)' : ''}</div>
                       </div>
                     </div>
                   </td>

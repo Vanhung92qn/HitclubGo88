@@ -336,6 +336,15 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         var contribution = order.Bot?.Contribution ?? totalBet * pool.ContributionBp / PayRates.Scale;
         var inPool = balances[jackpot];
         var topUp = Math.Max(0, pool.Seed - inPool);
+
+        // A line that takes the jackpot in place of its pay when the jackpot pays more (Thần Tài WildPops' five Wilds, docs/cong/SO-LUAT-NHOM-A.md
+        // §22) is settled here, against what a pop pays now: the pool as this transaction locked it (CLAUDE.md rule 11), its seed at the least,
+        // this spin's contribution with it. A bot never takes the jackpot (owner, 2026-11-05): its line keeps its pay.
+        if (order.Bot is null)
+        {
+            outcome = outcome.AgainstPool(checked(inPool + topUp + contribution));
+        }
+
         var jackpotWon = outcome.Jackpot ? inPool + topUp + contribution : 0;
         if (outcome.Jackpot)
         {
@@ -542,9 +551,10 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         int[] lines = [.. reader.GetFieldValue<short[]>(2).Select(line => (int)line)];
         var symbols = reader.GetFieldValue<short[]>(4);
         var round = reader.IsDBNull(10) ? null : new PickBonusRound(reader.GetInt16(10), reader.GetFieldValue<short[]>(11));
+        // Read again as the spin settled: a line that took the jackpot in place of its pay did so for the jackpot it was paid.
         var paidLines = reader.GetBoolean(7) && machine.Chain is { } chain
             ? chain.EvaluateFree(symbols, stake, lines, reader.GetInt16(13)).Lines
-            : machine.Evaluate(symbols, stake, lines).Lines;
+            : machine.Evaluate(symbols, stake, lines).AgainstPool(reader.GetInt64(6)).Lines;
         return new SlotSpinTaken(
             reader.GetInt64(0), machine.GameId, stake, reader.GetInt64(3), symbols, paidLines, reader.GetInt64(5), reader.GetInt64(6))
         {

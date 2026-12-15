@@ -149,6 +149,7 @@ public static class SlotMachines
         new Avenger.AvengerMachine(),
         new HaiTac.HaiTacMachine(),
         new KimCuong.AnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
+        new ThanTai.WildPops.ThanTaiWildPopsMachine(ThanTaiWildPopsGid),
     ];
 
     /// <summary>
@@ -156,6 +157,12 @@ public static class SlotMachines
     /// send 202, which their wire maps to this id; the Sunwin wire serves no such game.
     /// </summary>
     public const short KimCuongAnyTwoGid = 2202;
+
+    /// <summary>
+    /// Thần Tài as the Hitclub and Go88 clients play it (docs/cong/SO-LUAT-NHOM-A.md §22): the canonical id the lead registered (docs/cong/README.md
+    /// §5). No wire serves it yet: the generation-B big slots are the dialect's to wire; the Sunwin wire serves no such game.
+    /// </summary>
+    public const short ThanTaiWildPopsGid = 2204;
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>
     public static ISlotMachine? Of(long gameId) => All.FirstOrDefault(machine => machine.GameId == gameId);
