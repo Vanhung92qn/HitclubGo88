@@ -55,7 +55,7 @@ Mã của ta: **VO/** = `backend/src/Platform.GameHost/Games/Volta/` · **VCR** 
 | Ghép URL | `expose` + `voltaConfig` của hồ sơ, ghép đè lên mặc định (RVC:3-21; VCM:108-122) | nhóm REST `/volta` (VCR:37-52) | Trùng đường, trừ hai chỗ. **get-live-link** ra `/volta/volta/streaming/…` ⇒ hồ sơ đè `urlGetLivestream`. **socket** ra `…/ws/volta/ws?…` ⇒ hồ sơ đè `urlWebSocket` (V6) |
 | Xác thực | Chỉ có token sảnh `GamePlayManager.token` = chữ ký `sg_`: header `token` và query `token` (VHM:195-198, 283-289), và `?token=` trên URL socket (RVC:16). Token lạ ở `getUserByToken` ⇒ "Xác thực tài khoản thất bại!" rồi về sảnh (VLS:69-89) | vé agent qua `LiveAgentTickets` (VPG:17-21, 43) | `sg_` ⇒ `AuthenticateSocketAsync`. Lạ ⇒ 401 (V1) |
 | Mã HTTP | **GET**: 500 ⇒ báo lỗi; ≥ 418 (cả 503 và 429) ⇒ popup bảo trì rồi về sảnh; 404–417 ⇒ chữ bảo trì; 400–403 ⇒ báo lỗi (VHM:151-169). **POST**: 2xx có thân ⇒ xử lý; ≥ 500 ⇒ lỗi; 418–499 ⇒ bảo trì; còn lại (kể cả 2xx rỗng) ⇒ báo lỗi bằng `message` (VHM:236-258) | 503 khi không đọc được vé, khi không có tài khoản chính (VPG:26; VCR:66-75); 503 + `{errorCode:418}` cho setting lúc bảo trì (VCR:57-60) | Lỗi tạm ⇒ 500. Bảo trì giữ 503 + 418 (V1) |
-| Người chơi | đọc `cust_login`, `uid`, `balance`. `balance` phải là CHUỖI vì client gọi `indexOf` (VUI:47-52, 93-95) | `balance` là số (VCB:103-116) | `balance` chuỗi (V3) |
+| Người chơi | đọc `cust_login`, `uid`, `balance`. `balance` phải là CHUỖI vì client gọi `indexOf` (VUI:47-52, 93-95) | `balance` là số (VCB:103-116) | `balance` chuỗi, nghìn bằng dấu chấm (V3: chuỗi không có dấu chấm thì client giữ nguyên chuỗi, rồi hoạt ảnh số dư cộng bằng `+=` ⇒ nối chuỗi, VU:263-270) |
 | Socket trận | lên `ping_N` mỗi 5 s, N từ 0; quá 1 nhịp không có pong thì nối lại (VWH:39-41, 103-110); chữ `userbal:…` (VWH:46-48) bị bỏ qua. Xuống `{pong}`, `{t:"current"}`, `{t:"user_bal"}` (VWH:74-95) | `current` mỗi 1 s; chỉ đáp `ping_N` khi N > 0 (VCF:41-45) | Giữ nguyên. Không đáp `ping_0` vẫn ổn: `ping_1` được đáp trong 5 s |
 | Trận trong khung | đọc ô `0 1 2 3 7 8 19 20 24 25 29 30` (VVC:268-310). Thiếu ô `29` ⇒ TypeError (`T762/VoMD5.ts:37, 48`). Kết quả chỉ hiện khi ô `30` khác rỗng và có ô `25` (`T761/VoDataObject.ts:25-27`) | gửi `0 1 2 3 7 8 19 20 24`, có kết quả thì thêm `25 28`; không có `29 30` (VCF:51-75) | Ô `29` luôn có (`""` khi chưa có mã băm). Ô `30` chỉ khi trận đã có kết quả (V2) |
 | Kèo, lệnh cược | tách `[7][16][0]`, thiếu thì 1.98. POST `place-bet` `{displayOdds, selectionId, stake, winnings}` (VVC:408-416). Tự khoá khi còn ≤ 3,1 s hoặc khi trận đã bắt đầu (VVC:126-133) | đọc `selectionId`, `stake`; chỉ nhận trận của ván đang mở (VCR:144-188) | Dùng lại |
@@ -63,7 +63,7 @@ Mã của ta: **VO/** = `backend/src/Platform.GameHost/Games/Volta/` · **VCR** 
 | Thống kê | `[0]` dãy, `[1]/[2]` % Nhà/Khách, `[3]/[4]` số trận thắng (VVC:312-321) | `[1]/[2]` số trận, `[3]/[4]` % (VCB:118-131) | Đổi thứ tự (V3) |
 | Tiền của người chơi trên trận | `[3]/[4]` tiền đặt Nhà/Khách (VVC:96-113) | cùng ô (VCB:170-177) | Dùng lại |
 | Lịch sử trận | `?check-total=true&fromDate=&index=&matchType=&size=&timezoneOffset=` (VPHM:15); `size` = 8 (`resources/VO/prefabs/UI/PopupHistoryMatches.prefab:1327`); cần `"0"` = tổng (VLV:59-98) | `Twice({"1":…})`, không `"0"`, ô `[1]` null (VCB:179-208) | Thêm `"0"`, phân trang theo `index` (số trang, từ 0) × `size`, ô `[1]` = tên giải (V3) |
-| Lịch sử cược | `?check-total=true&index=&size=&status=Active&status=Settled` (VLV:145); `size` = 5 (`resources/VO/prefabs/UI/PopupLSC.prefab:1450`). Đọc ô `0 1 3 4 9 12 13`: `[3]` phải là chuỗi, `[12]` `"Active"` ⇒ "-" (VLI:24-60). `[1]` đi qua `new Date()` theo giờ máy (VU:80-85) | JSON thường, không `"0"`, `[3]` null, chỉ ván đã quyết toán, 50 dòng; `[1]` giờ Việt Nam không ghi múi (VCB:210-257) | `"0"`, phân trang, `[3]` chuỗi, có cả ván đang chơi (`Active`), `[1]` ISO UTC có `Z` (V3) |
+| Lịch sử cược | `?check-total=true&index=&size=&status=Active&status=Settled` (VLV:145); `size` = 5 (`resources/VO/prefabs/UI/PopupLSC.prefab:1450`). Đọc ô `0 1 3 4 9 12 13`: `[3]` phải là chuỗi, `[12]` `"Active"` ⇒ "-" (VLI:24-60). `[1]` đi qua `new Date()` theo giờ máy (VU:80-85) | JSON thường, không `"0"`, `[3]` null, chỉ ván đã quyết toán, 50 dòng; `[1]` giờ Việt Nam không ghi múi (VCB:210-257) | Chuỗi JSON đọc hai lần như lịch sử trận (VLV:59 `JSON.parse` lần hai), `"0"`, phân trang, `[3]` chuỗi, có cả ván đang chơi (`Active`), bỏ ván hoàn, `[1]` ISO UTC có `Z` (V3) |
 | Video | gọi get-live-link MỘT lần khi ô `1` bật (`subgames/vo/scripts/T764/VoMatchLiveCurrentInfo.ts:27-31`). Iframe = `urlVideoJS?link=<h5Link>&skip=&sound=on&token=<sg_>` (`subgames/vo/scripts/T760/VoLivestreamUtils.ts:38-50`) | 302 sang trang player của nhà cung cấp, mang NGUYÊN query (VCR:247-250) | Bỏ `token` khỏi query (V1). Ô `1`: §8 câu 3 |
 | Chat | trên socket MINI. Lên `["6","MiniGame","voltaChatPlugin",{cmd}]`: 1805 đăng ký, 1806 huỷ, 1811 / 1812 gửi `mgs` (VPL:31-82; enum MCGH G:38-43 / H:38-43). Chuyển cho VPL ở MGN G:896 / H:891; lỗi `cmd:1` ⇒ popup `mgs` (MGN G:943-967 / H:938-962) | socket `/ws/sport`, phòng `"volta"` (`VO/Classic/VoltaClassicHosting.cs:25`) | Lệnh mới trên socket mini đời B (V5) |
 | Chat (xuống) | 1805 `{cH:[{fu, mgs, tst, c, uid}]}`, 1811 / 1812 `{mgs, fu, c, tst}` (VCC:402-416). `c == 0` = người chơi, khác 0 = hệ thống (VCC:449-462). `fu` trùng `cust_login` ⇒ màu "của mình" (VCC:582-584). **Bỏ dòng có `tst` trùng dòng trước** (VCC:440-445) | — | `tst` (ms) tăng ngặt theo từng người nghe |
@@ -110,11 +110,11 @@ Hôm nay bản 313 chạy giống nhau trên mọi host. Chỗ khác của đờ
 |---|---|---|---|
 | W1 | xác thực REST + socket trận | vé agent (VPG:17-21) | `sg_` ⇒ `AuthenticateSocketAsync`; lạ ⇒ 401 |
 | W2 | lỗi tạm | 503 | 500 (503 đẩy người chơi về sảnh). Setting lúc bảo trì vẫn 503 + 418 |
-| W3 | `balance` | số | chuỗi |
+| W3 | `balance` | số | chuỗi, nghìn bằng `.` |
 | W4 | khung `current` | không `29` / `30` | `29` luôn có; `30` chỉ khi đã có kết quả |
 | W5 | thống kê | `[1..4]` = số trận, % | `[1..4]` = %, số trận |
 | W6 | lịch sử trận | `{"1"}`, `[1]` null | `{"0","1"}`, phân trang, `[1]` tên giải |
-| W7 | lịch sử cược | `{"1"}`, đã quyết toán, 50 dòng | `{"0","1"}`, phân trang, có `Active`, `[3]` chuỗi, `[1]` có `Z` |
+| W7 | lịch sử cược | `{"1"}`, đã quyết toán, 50 dòng | `Twice({"0","1"})`, phân trang, có `Active`, bỏ ván hoàn, `[3]` chuỗi, `[1]` có `Z` |
 | W8 | trả lời cược | `{}` / `Pending` / `Active` | `errorCode` + `message`; nhận thì thêm `stake` |
 | W9 | chat | `/ws/sport` | `voltaChatPlugin` trên socket mini |
 
@@ -211,7 +211,9 @@ theo §8 câu 3.
   - `VoltaMatchShown` mang thêm `Hash`, `ResultCode`, `VideoLink` của dòng feed (tham số tuỳ chọn ở cuối; 325 không đọc).
   - Một khung tính ở MỘT thời điểm (trước: hai lần `GetUtcNow` cách nhau vài µs cho khách ảo và ô `1`).
   - Giới hạn đã biết: trận đã quyết mà feed không có mã thì không gửi `30` ⇒ trang không hiện kết quả trận đó (tiền vẫn quyết toán, số dư vẫn
-    cập nhật). Feed ghi `30` cùng khung với `25` của nhà cung cấp (`backend/src/Platform.Infrastructure/Games/Live/Volta/VoltaFeedFrames.cs:7-10`); tỉ lệ trận đã quyết thiếu mã: xin lead đo.
+    cập nhật). Feed ghi `30` cùng khung với `25` của nhà cung cấp (`backend/src/Platform.Infrastructure/Games/Live/Volta/VoltaFeedFrames.cs:7-10`). Lead cổng đo 15/12 (DB hai cổng, chỉ đọc,
+    `game.volta_match` game 313, kết thúc quá 5 phút): Hitclub 3.242 trận từ 12/12, Go88 3.239 — `result_code`, `hash`, `video_link` rỗng
+    hoặc NULL: 0 cả ba, cả hai cổng (24 giờ qua 1.188 trận, cũng 0). Giới hạn gần như không xảy ra; giữ cách này.
   - Bài:
     - `VoltaClassicSimmsJsonFramesTests` (đơn vị, cả hai dây): `29` mọi khung; `30` không có khi feed có mã mà gương chưa có kết quả; `30` có khi
       đã quyết; ô `1` trước / đúng mốc (có clip từ giờ bắt đầu; clip đến +3 s; không clip +10 s); Sunwin không `29` / `30`, trùng byte
@@ -245,6 +247,62 @@ theo §8 câu 3.
   - cược vào trận đang mở ⇒ một dòng `Active`;
   - `balance` = số dư đọc từ DB, dạng chuỗi.
 - Đột biến: `"0"` đếm cả ván người khác ⇒ đỏ; `balance` thành số ⇒ đỏ.
+- **Trận nguồn không trả kết quả** (lead cổng đo 15/12, DB hai cổng, chỉ đọc; hai cổng ra giống hệt): 29 trận 313 bắt đầu quá 1 giờ mà
+  `game.volta_match.finishes_at` vẫn NULL, từ 12/12 14:59Z tới 15/12 05:25Z — theo ngày VN 12/12: 1, 13/12: 8, 14/12: 11, 15/12: 9. Cả 29 có
+  dòng `game.live_round` phase 1, `result_raw` NULL: nguồn không bao giờ gửi kết quả (trận huỷ hoặc hoãn ở upstream), không phải chỉ thiếu
+  giờ kết thúc. `game.live_bet_round`: 0 dòng (313 đóng trên cổng, không ai cược) ⇒ hôm nay không có tiền treo.
+  - Khi 313 mở, trận như vậy đi đường có sẵn: tiền không đọc `finishes_at`; ván đóng ở giờ đóng của gương, không có kết quả 10 phút sau đó ⇒
+    đóng băng `NoResultInTime` ⇒ hoàn (`backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:186-229`; `VoidAfter` mặc định 10
+    phút, `backend/src/Platform.Infrastructure/Games/Live/Money/LiveMoneyRecords.cs:72`). Mỗi ngày 8–11 trận như vậy ⇒ chừng ấy ván được hoàn.
+  - Sunwin cùng nguồn nên cùng tỉ lệ hoàn (chưa đo DB Sunwin; cần thì nhờ lead gốc).
+  - Trang đời B: trận kẹt chỉ hiện ở khung `current` khi còn là trận mới nhất (ô `1` bật sau start + 10 s, không bao giờ `25` / `30`); không có
+    trong lịch sử trận (dựng từ kết quả của gương); ván cược trên nó hiện `Active` tối đa ~10 phút rồi không hiện nữa (ván hoàn không liệt kê).
+    Không sửa V3 vì những trận này (lead cổng đồng ý).
+- **Xong 15/12** (nhánh `portal/live-genb`, trên main `340bf443` — V2 đã gộp và deploy): `b2bf2479` bài 325 chờ đúng khung `51_000` (chỉ test, lead cổng yêu
+  cầu ở đầu V3) · `197670d2` mã + bài · commit docs.
+  - Dây thêm `User`, `Statistics`, `History`, `BetReportingAsync`. Sunwin: `VoltaClassicBodies` như cũ (lịch sử cược đọc 50 ván đã kết thúc,
+    liệt kê ván đã quyết toán); bài byte Sunwin không sửa dòng nào, xanh. Đời B: `VoltaClassicSimmsJsonBodies`. Hai bản dùng chung
+    `VoltaClassicBodies.HistoryRow` / `TicketRow` / `Strip` (tách từ thân Sunwin, byte không đổi).
+  - `VoltaClassicPage` đọc `index` (từ 0) và `size` (1–50) của query; thiếu hoặc sai thì trang đầu của cả danh sách.
+  - Đính chính plan, theo mã client:
+    - **Lịch sử cược cũng đọc hai lần.** Cửa HTTP của trang parse mọi trả lời một lần (`T753/VoGameHTTPManager.ts:136-145`), rồi
+      `VoLSCView.showData` gọi `JSON.parse` lần nữa cho CẢ HAI lịch sử (VLV:59). JSON thường ⇒ `JSON.parse(object)` ném lỗi, popup kẹt
+      vòng tải. ⇒ `Twice({"0","1"})` như lịch sử trận.
+    - **`balance` có dấu chấm nghìn** (`"9.979.400"`). Chuỗi có dấu chấm: trang bỏ dấu chấm, `parseInt` ⇒ số (VUI:47-52, 93-95). Chuỗi không
+      dấu chấm: trang giữ nguyên chuỗi, và hoạt ảnh số dư cộng `e += …` (VU:263-270) ⇒ nối chuỗi thay vì cộng.
+    - **Ván hoàn không liệt kê, không đếm** (cả ván đang hoàn). Trang không vẽ được ván hoàn: `[13]` = tiền cược trả lại ⇒ "+tiền cược" màu
+      xanh như thắng; `[13]` = 0 ⇒ "−tiền cược" như thua (VLI:46-60). Nguồn cũng chỉ trả hai trạng thái trang hỏi (`status=Active&status=Settled`).
+    - Lịch sử trận bỏ kết quả mà bảng trận không còn giữ trận (không có giờ bắt đầu, trang vẽ "NaN"). Bảng giữ 60 trận, lịch sử 50 ⇒ hiếm.
+    - Lịch sử cược đọc 100 ván mới nhất của người chơi (`LiveBetStore.MostPlayerRoundsPerPage`, gồm cả ván đang chơi), liệt kê tối đa 50 ⇒
+      `"0"` ≤ 50, đúng mức cắt của plan. Đếm ván của người khác không xảy ra ở tầng thân: câu đọc lọc theo người chơi trong SQL
+      (`LivePlayerRoundReader`); đột biến n2 bỏ lọc đó ⇒ e2e đỏ.
+  - Bài:
+    - `Volta/VoltaClassicSimmsJsonBodiesTests` (đơn vị): số dư (0, 999, 1.000, 9.979.400, 2^53 − 1) và cách trang đọc lại thành số; dải kết quả
+      hai bản; lịch sử trận trang 1 / 2 / 3, `"0"` = 11, bản Sunwin 12 dòng không `"0"`; lịch sử cược (đang mở, đang hoàn, đã đóng, đã hoàn,
+      năm ván đã quyết toán) ⇒ 7 dòng, trang 0 / 1, cắt ở 50; đọc `index` / `size`.
+    - `SocketGatewayTests.VoltaGenerationBLists.cs` (host hitclub, PG): ván dựng trước khi host chạy bằng chính `LiveBetStore` và hợp đồng thuê
+      của nó (6 ván quyết toán, 1 ván hoàn, 1 ván chỉ người khác), nhả hợp đồng; ván của host trên trận 20 s nữa, cược qua desk. `balance`
+      = số dư sổ cái dạng chuỗi có dấu chấm; lịch sử cược `size=5` ⇒ 5 + 2 dòng, `"0"` = 7, ván đang chơi `Active` đầu tiên, không có ván hoàn
+      và ván người khác, `[13]` = `returned` của DB, `[1]` = `first_bet_at` của DB có `Z`; dải kết quả `[57, 43, 4, 3]`; lịch sử trận `size=4`
+      ⇒ 4 + 3 dòng, `"0"` = 7, mỗi dòng có giải, giờ bắt đầu, MD5, mã.
+  - Đột biến (mỗi phép dựng `--no-incremental`, khôi phục bằng ghi lại bản sao):
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | n1 | `"0"` = mọi ván đọc được (cả ván hoàn, đang hoàn) | đơn vị 9 ≠ 7; e2e 8 ≠ 7 |
+    | n2 | câu đọc ván của người chơi bỏ lọc `player_id` (đếm cả ván người khác) | e2e 9 ≠ 7 |
+    | n3 | dây đời B trả người chơi kiểu Sunwin (`balance` số) | đơn vị và e2e: mong String, ra Number |
+    | n4 | `balance` không dấu chấm | đơn vị `"1.000"` ≠ `"1000"`; e2e: không có `.` |
+    | n5 | dây đời B dùng dải kết quả Sunwin | đơn vị `[67,33,2,1]` ≠ `[2,1,67,33]`; e2e `(57,43,4,3)` ≠ `(4,3,57,43)` |
+    | n6 | lịch sử trận không phân trang | đơn vị trang 1 ra từ đầu; e2e `(4,3)` ≠ `(7,7)` |
+    | n7 | ván hoàn và đang hoàn liệt kê `Active` | đơn vị 9 ≠ 7; e2e 8 ≠ 7 |
+    | n8 | `[1]` giờ Việt Nam không `Z` | đơn vị và e2e: thiếu `Z`, lệch 7 giờ |
+    | n9 | lịch sử cược JSON thường, không `Twice` | đơn vị và e2e: phần tử là Object, không phải String |
+    | n10 | dây Sunwin trả người chơi kiểu đời B | đơn vị Sunwin (mong Number); bài byte Sunwin đỏ ở dòng 157 |
+    | n11 | dây đời B đọc ván không gồm ván đang chơi | e2e 6 ≠ 7 (mất dòng `Active`) |
+  - Ứng viên vá client (V7, chờ lead): số dư dưới 1 000 không có dấu chấm ⇒ trang vẫn giữ chuỗi ⇒ hoạt ảnh số dư nối chuỗi khi số dư CŨ là
+    chuỗi. Vá một dòng ở VUI:47-52 và 93-95: đọc `Number(String(t.balance).replace(/\./g, ""))`. Người chơi dưới 1 000 xu không cược được
+    (tối thiểu 1 000), nên chỉ nhãn số dư bị ảnh hưởng.
 
 **V4 — trả lời cược (W8).** Chữ theo loại từ chối của `LiveBetRefusal`, đề xuất ở §8 câu 2.
 - → verify, trên PG thật:

@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V3: thân REST 313 trên dây đời B — số dư chuỗi có dấu chấm, dải kết quả % trước, hai lịch sử phân trang có tổng, cược đang chơi "Active", ván hoàn không liệt kê (nhánh `portal/live-genb`)
+
+- **Việc**: bước V3 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên main `340bf443`. Commit: `b2bf2479` bài 325 chập chờn chờ đúng khung
+  `51_000` (chỉ test, lead cổng yêu cầu ở đầu V3) · `197670d2` mã + bài · commit docs. Tệp chính:
+  - `Games/Volta/Classic/VoltaClassicSimmsJsonBodies.cs` (mới): thân đời B + `VoltaClassicPage` (`index` × `size`);
+  - `IVoltaClassicWire` thêm `User`, `Statistics`, `History`, `BetReportingAsync`; hai dây; `VoltaClassicRoutes.cs` gọi qua dây;
+  - `VoltaClassicBodies.cs`: tách `HistoryRow` / `TicketRow` / `Strip` dùng chung, byte Sunwin không đổi (bài byte V1 xanh).
+- **Nghiệp vụ** (chỉ đời B):
+  - `balance` là chuỗi, nghìn bằng dấu chấm (`"9.979.400"`): trang bỏ dấu chấm rồi giữ SỐ; chuỗi không dấu chấm trang giữ chuỗi, và hoạt ảnh
+    số dư `+=` nối chuỗi (VU:263-270);
+  - dải kết quả `[dãy, %Nhà, %Khách, số Nhà, số Khách]`;
+  - lịch sử trận và lịch sử cược: chuỗi JSON đọc hai lần, `{"0": tổng để phân trang, "1": trang}`, tối đa 50. Plan ghi lịch sử cược là JSON
+    thường — sai: `VoLSCView.showData` parse lần hai cho cả hai (VLV:59), JSON thường làm popup kẹt vòng tải. Đã đính chính §2, §5, §7;
+  - lịch sử cược có ván đang chơi (`Active`, trang hiện "-"), KHÔNG có ván hoàn / đang hoàn: trang chỉ vẽ được thắng hoặc thua, ván hoàn sẽ
+    hiện "+tiền cược" như thắng (VLI:46-60). `[1]` UTC có `Z`; `[3]` tên giải.
+- **29 trận nguồn không trả kết quả** (lead cổng đo, hai cổng giống hệt): `live_round` phase 1, `result_raw` NULL, 8–11 trận mỗi ngày; 0 ván
+  của ta (313 đóng). Khi mở: đóng băng `NoResultInTime` ⇒ hoàn sau 10 phút; trang đời B không có chúng trong lịch sử. Không sửa V3. Ghi ở §7 V3.
+- **Số đo V2** (lead cổng): 3.242 / 3.239 trận đã kết thúc, `result_code` / `hash` / `video_link` rỗng: 0 ⇒ giới hạn "không mã thì không `30`"
+  gần như không xảy ra. Ghi ở §7 V2.
+- **Cạm bẫy**:
+  - Kết quả Volta là bàn thắng vàng: chỉ `1–0` / `0–1` hợp lệ (`VoltaResult.Read`). Bài đầu tiên ghi `2–1` ⇒ gương nhận nhưng tiền không
+    quyết toán được (đóng băng) — bài đỏ đúng chỗ `SettleAsync`.
+  - Dựng ván cũ cho e2e: chạm `host.Server` là host chạy và giữ hợp đồng thuê 313. Dựng TRƯỚC (đăng ký người chơi đi qua Identity, không qua
+    server), bằng chính `LiveBetStore` + hợp đồng thuê riêng, rồi `OfferLeaseAsync` để driver của host nhận lại.
+  - CA1861 cấm mảng hằng làm đối số ⇒ dùng biểu thức tập hợp `[...]` trong `Assert.Equal`.
+- **Đột biến**: mười một phép, đều đỏ đúng chỗ (bảng ở §7 V3): `"0"` đếm ván hoàn (n1); câu đọc bỏ lọc `player_id` (n2, e2e 9 ≠ 7);
+  `balance` số (n3) / không dấu chấm (n4); dải kết quả kiểu Sunwin (n5); lịch sử trận không phân trang (n6); ván hoàn liệt kê (n7); `[1]`
+  không `Z` (n8); lịch sử cược không `Twice` (n9); dây Sunwin trả người chơi kiểu đời B (n10, bài byte Sunwin đỏ dòng 157); không đọc ván
+  đang chơi (n11).
+- **Kiểm**: dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi; GameHost `--filter-method '*olta*'` 109/109 (gồm bài 325 vừa sửa);
+  Architecture 98/98. Lượt xanh chạy trên mã của `1118b23f` trước khi xếp lại lên main; cây `backend/` của `197670d2` giống hệt.
+  `tools/service_tags.py`: chỉ GAMEHOST đổi. Không migration.
+- **Ứng viên vá client** (V7, chờ lead): số dư dưới 1 000 không có dấu chấm ⇒ trang giữ chuỗi ⇒ nhãn số dư nối chuỗi khi hoạt ảnh. Vá một dòng
+  đọc `Number(String(t.balance).replace(/\./g, ""))` (VUI:47-52, 93-95).
+- **Tải máy**: trước đột biến CPU 62 % / RAM trống 4,9 GB; trước lượt xanh CPU 23 % / 5,3 GB.
+
 ## 2026-12-15 — Lead: ba lượt deploy Sunwin riêng — Xì Tố X2 (V607), Poker P2 (315/316 đời B), công tắc đọc cũ ⇒ đóng
 
 - **Chuỗi** (fast-forward `340bf443` → `d3bd4987`, lead cổng chồng sẵn):
