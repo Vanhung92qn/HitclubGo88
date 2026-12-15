@@ -509,15 +509,25 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): ĐÃ ĐO ở M3d — bấm sau 1 s không gửi, sau 3,3 s gửi lại; client tự mở lại ⇒ không
    vá. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi thấy gì khác"), không cần hỏi chủ.
 6. **Cửa sổ đối soát quá rộng thì lượt hỏng mãi** (việc sau của M5b; lead cổng nhận rủi ro cho gói M5b ngày 15/12, kèm điều kiện ghi việc
-   này; CHƯA làm). Xem mục 12, phần Đối soát.
+   này). **ĐÃ LÀM ở M5c** (lead cổng duyệt plan 15/12, phương án (a)). Xem mục 12, phần Đối soát; cách chạy: `docs/VAN-HANH.md` §6.
    - Rủi ro: worker tắt nhiều ngày, hoặc bảng lượt rỗng (đọc tới 30 ngày P7b giữ) ⇒ câu kiểm có thể vượt 2 phút
      (`LedgerReconciler.StatementTimeout`) ⇒ lượt hỏng. Lượt hỏng không dời cửa sổ ⇒ mọi lượt sau cũng hỏng. Không ván nào bị bỏ qua trong
      im lặng (lượt hỏng hiện trên trang Vận hành), nhưng đối soát định kỳ ngừng kiểm cho tới khi có người gỡ.
-   - Cách gỡ, chọn một:
-     - (a) đường cho người vận hành: lệnh `reconcile` một lần của worker, chạy với thời hạn dài hơn cho riêng lần đó. Lệnh hiện tại
-       (`ReconcileCommand`) KHÔNG ghi `report.reconcile_run` và dùng cùng giới hạn 2 phút ⇒ phải thêm cả hai, nếu không chạy xong vẫn
-       không dời được cửa sổ;
-     - (b) đọc bù theo đoạn: mỗi lượt chỉ đọc một đoạn giới hạn, tính từ lượt chạy xong cuối, rồi ghi tới đâu đã đọc; đoạn sau ở lượt kế.
+   - Đã chọn (a), đường cho người vận hành: lệnh mới `reconcile-catch-up` của worker (`CatchUpReconciliation`).
+     - Một lượt cùng các phép kiểm, cùng cửa sổ. Cả lượt và mỗi câu được 100 phút (`LedgerReconciler.CatchUpLimit`, một con số: H2 của lead).
+     - Ghi `report.reconcile_run` như lượt định kỳ: chạy xong ⇒ dời cửa sổ; hết hạn hay hỏng ⇒ một hàng "Không chạy được", không dời gì.
+     - Hàng mang thêm ghi chú `run by the worker's reconcile-catch-up, …` (H4). Câu chữ không có cụm của ghi chú cửa sổ, không có chữ "slot".
+     - Mã thoát 0 / 1 / 2 như `reconcile`, thêm 3: lượt chạy xong nhưng KHÔNG BIẾT hàng đã ghi chưa (CLAUDE.md §3.2 mục 10).
+     - Lệnh `reconcile` cũ (đo tải, diễn tập nén) và lượt định kỳ KHÔNG đổi: không ghi hàng / vẫn 2 phút. Sunwin chỉ khác khi có người gõ
+       lệnh mới. Không migration.
+   - Bất biến mọi chuyện dựa vào (`LedgerReconciler.Window.cs`): hàng "chạy xong" được ghi trong vòng một cửa sổ ngắn nhất kể từ snapshot của
+     lượt, tức `ran_at − snapshot < 2 giờ`. Nếu không, ván kết thúc trong `(snapshot, ran_at − 2 giờ)` không lượt nào đọc.
+     - Lượt chạy tay giữ bất biến bằng giới hạn cả lượt 100 phút. Hàng ghi sau đó tối đa 30 s, nên còn dư hơn 15 phút.
+     - Lượt định kỳ giữ được vì ngắn (61–91 s trên prod). Bất biến KHÔNG được ép bằng phép kiểm ở lượt định kỳ (H3 của lead), chỉ ghi ở đây
+       và trong chú thích.
+     - Với bất biến đó, thứ tự commit của hai lượt không gây khe hở: một lượt không thấy hàng commit sau snapshot của nó ⇒ cửa sổ chỉ rộng
+       hơn, không hẹp hơn.
+   - (b) đọc bù theo đoạn KHÔNG làm. Nó cần lưu "đã đọc tới đâu" (migration), sửa 6 câu cửa sổ và đổi lượt định kỳ trên mọi cổng.
    - Hai ghi chú Live cùng hình dạng cửa sổ (`LedgerReconciler.Live.cs`, hai ghi chú cược sau kết quả hoàn và sau khi Dealer khoá) để
      ngoài M5b theo lead: chúng chỉ đo độ trễ relay, không có tiền.
 
@@ -563,4 +573,5 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
       chạy xong cuối, không bỏ sót ván nào;
     - không còn lượt chạy xong nào (DB mới, hoặc quá 7 ngày) ⇒ đọc mọi ván;
     - khi cửa sổ lùi quá 2 giờ: một ghi chú (không phải vi phạm) trên trang Vận hành.
+  - Cửa sổ rộng tới mức lượt định kỳ không đọc kịp: lệnh `reconcile-catch-up` của người vận hành (M5c, mục 11.6; `docs/VAN-HANH.md` §6).
 - **e2e**: pha `txmd5-admin` của `e2e/genb-local.mjs` (`e2e/txmd5-admin.mjs`).

@@ -3,6 +3,63 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M5c: lệnh `reconcile-catch-up` gỡ đối soát kẹt vì cửa sổ quá rộng (nhánh `portal/tx-md5-m5c`)
+
+- **Việc:** trả nợ M5b, hợp đồng MD5 §11 mục 6. Lead cổng duyệt plan ngày 15/12, chọn phương án (a): một lệnh cho người vận hành, không migration.
+  Lead trả lời bốn câu hỏi của plan:
+  - H1: tên lệnh `reconcile-catch-up`;
+  - H2: một con số 100 phút, dùng cho cả lượt lẫn mỗi câu;
+  - H3: KHÔNG ép bất biến ở lượt định kỳ;
+  - H4: CÓ ghi chú "chạy bằng reconcile-catch-up", câu chữ không chứa cụm của ghi chú cửa sổ.
+- **Tệp:**
+  - `CatchUpReconciliation.cs` (mới, Infrastructure): chạy lượt, hẹn giờ cả lượt bằng `TimeProvider`, ghi hàng qua `ReconcileRunStore` kể cả
+    khi lượt hỏng, thêm ghi chú `RunByNotice`, mã thoát `KeptNotKnown` = 3.
+  - `ReconcileCatchUpCommand.cs` (mới, Worker), `Program.cs`, nhãn `platform.worker.commands` trong `backend/Dockerfile`,
+    `tools/test_worker_commands.py` (29 lệnh; lệnh mới nói tên ở hai chỗ, bài giữ hai chỗ khớp nhau).
+  - `LedgerReconciler`: tham số constructor `statementTimeout` (mặc định 2 phút), thuộc tính `StatementLimit`; `TransactionSettingsSql` thành
+    theo instance. Với 2 phút, chuỗi SET y hệt từng byte như trước.
+  - `ReconciliationServiceCollectionExtensions`: thêm `AddLedgerCatchUp` và bản `ReconciliationConnectionString(…, thời hạn)`. Thời hạn dưới
+    1 giây hoặc không tròn giây bị từ chối: thời hạn lệnh 0 nghĩa là vô hạn với Npgsql.
+  - `LedgerReconciler.Window.cs`: hằng `CatchUpLimit` = 100 phút, kèm chú thích bất biến `ran_at − snapshot < cửa sổ ngắn nhất`.
+  - `OneShotReconciliation`: tách phần in kết quả ra `SayAsync`; vẫn không ghi hàng.
+  - `e2e/genb-local.mjs`: cuối mỗi lượt e2e, chạy `reconcile` rồi `reconcile-catch-up` và đếm hàng: lệnh cũ +0, lệnh mới +1 (chạy xong, có ghi
+    chú của nó).
+- **Nghiệp vụ:** không đổi. Lượt định kỳ và `reconcile` cũ giữ nguyên hành vi (Sunwin không khác, trừ khi có người gõ lệnh mới). Hàng của lượt
+  chạy tay dời cửa sổ đúng như hàng của lượt định kỳ.
+- **Bất biến** (chú thích ở `Window.cs`, hợp đồng §11 mục 6): hàng "chạy xong" phải được ghi trong vòng 2 giờ kể từ snapshot của lượt.
+  - Lượt chạy tay giữ được nhờ giới hạn cả lượt 100 phút; ghi hàng thêm tối đa 30 s, còn dư hơn 15 phút.
+  - Giới hạn mỗi câu KHÔNG đủ: có khoảng 235 câu, mỗi câu được 100 phút. Vì vậy có hẹn giờ riêng cho cả lượt, và có đột biến riêng cho nó (m7).
+  - Lượt định kỳ giữ được vì ngắn (61–91 s); không ép bằng phép kiểm (H3).
+- **Cạm bẫy:**
+  - Bài "hết hạn" làm tất định: kết nối chủ giữ `LOCK TABLE ledger.account` (câu đầu của lượt đọc bảng này), câu được 100 phút, đồng hồ ảo vượt
+    100 phút ngay lập tức. Lượt dừng vì giới hạn của chính nó, trước khi `lock_timeout` 5 s của vai runtime kịp dừng nó theo cách khác (cách
+    đó ghi `PostgresException`). Thiếu hẹn giờ cả lượt thì bài đỏ ở đúng chỗ đó.
+  - Dàn chạy đột biến: mẫu `<tên>b.json` bắt nhầm `m2b.json` khi chạy `m2`. Đổi tên thành mA/mB.
+- **Rủi ro còn lại:**
+  - Lượt chạy tay giữ snapshot tối đa 100 phút (autovacuum chờ) và giữ khoá đọc (DDL chờ). Đã ghi ở VAN-HANH: không chạy lúc deploy, lúc B10,
+    lúc khung nén P7b.
+  - (b) đọc bù theo đoạn không làm.
+- **Đã kiểm** (mọi lần build / test đều chờ CPU < 50 %, `-nodeReuse:false`). Viết trên nền `a7042ca9`, rebase lên `ca977158`. Phía main
+  trong khoảng đó chỉ đổi Bắn Cá ở Infrastructure; nhật ký và bảng thuật ngữ xung đột, đã giữ cả hai phía. Mọi phép kiểm dưới đây đã chạy
+  lại trên cây sau rebase (`4bfd3e30`, cây backend `02d9081d`):
+  - build `Platform.slnx --no-incremental` 0 cảnh báo / 0 lỗi;
+  - Ledger `--filter-class '*Reconcil*'` TRỌN: 37 lớp, 350/350, 3 phút; có cả `ReconciliationTimingTests` 6/6 (chạy riêng một lượt trước
+    đó). Không có câu SQL mới, nên enum và `NotChecks` không đổi;
+  - Architecture 98/98; `python -B tools/test_worker_commands.py` OK; `python -B tools/doc_refs.py` OK;
+  - e2e Go88 `txmd5-wire` PASS. Bước mới cuối lượt: `reconcile` thêm 0 hàng; `reconcile-catch-up` exit 0, thêm 1 hàng (chạy xong, mang
+    ghi chú của nó).
+  - Đột biến, mỗi cái đều đỏ:
+    - m1 bỏ ghi hàng ⇒ C1, C3;
+    - m3 hạn 110 phút ⇒ C5 (và C1, vì câu ghi chú ghim `01:40:00`);
+    - m4 lỗi ghi hàng mà trả mã 0 ⇒ C3;
+    - m6 lượt hỏng không ghi hàng ⇒ C2;
+    - m7 bỏ hẹn giờ cả lượt ⇒ C2: hàng ghi `PostgresException` (`lock_timeout`) thay vì lỗi huỷ;
+    - m8 không thêm ghi chú ⇒ C1, C3;
+    - mA `AddLedgerCatchUp` truyền 2 phút ⇒ C6;
+    - mB giao dịch đặt 2 phút trên máy chủ ⇒ C6 (`2min` thay `100min`).
+  - Bài ghim, không đột biến: lượt định kỳ vẫn (120, 2min) (`ReconciliationTimingTests`, không sửa); `reconcile` cũ không ghi hàng (C4:
+    `OneShotReconciliationTests` và bước e2e). Lệnh cũ không có đường nào tới kho ghi, nên không có chỗ để đột biến.
+
 ## 2026-12-15 — Lead: gộp và deploy Bắn Cá B4.4; B4.5 + B4.6 + B5.1 cùng Live đời B C7b; Bàn game bài `nR` 3001 — ba lượt; gộp hợp đồng Game bài 2
 
 - **Hai cổng ở `1cead4e9`** (lead cổng, 01:51–01:54Z): cả 6 ảnh `cb9005ca`; PASS 71; đối soát sạch; C7a kiểm trên cổng thật — profile `/ahit` và

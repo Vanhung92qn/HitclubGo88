@@ -261,6 +261,11 @@ chụp (`CardOperationsAdmin`):
 - Từ M5b (15/12) các lượt sau đọc bảng này cho đúng một việc: lượt chạy xong cuối (`failed IS NULL`) là nơi mở cửa sổ của các bài theo ván
   (`LedgerReconciler.Window.cs`). Dòng không ghi được chỉ làm cửa sổ lượt sau rộng hơn, không bao giờ hẹp hơn. Đầu tệp V212 vẫn nói
   "Nothing reads it to decide anything": V212 đã chạy, không sửa; chú thích ở `ReconcileRunStore.cs`.
+- Từ M5c (15/12) có thêm người ghi thứ hai: lệnh `reconcile-catch-up` của người vận hành (`CatchUpReconciliation`; `docs/VAN-HANH.md` §6).
+  - Hàng của nó mang ghi chú `run by the worker's reconcile-catch-up, …`. Trang Vận hành hiện ghi chú đó thành một dòng "Ghi chú"; trang Bảo
+    trì chỉ đếm nó vào số "thông báo" của ô Đối soát.
+  - Không cảnh báo nào đọc ghi chú (`MaintenanceVerdict` chỉ xét lượt hỏng, lượt bẩn, lượt cũ), và trang slot chỉ hiện ghi chú có chữ "slot".
+  - Lệnh `reconcile` cũ vẫn không ghi bảng này.
 - Kho ghi là tham số tuỳ chọn của `ReconciliationService`, nên các bài test đang dựng nó không phải đổi.
 
 **Đã kiểm**:

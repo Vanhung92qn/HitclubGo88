@@ -603,6 +603,43 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     2 × một lượt (9 phút — lượt dài nhất đo được 449 s, kể cả lúc deploy dừng máy). Khoảng trống dài nhất khi job vẫn chạy là lúc deploy
     rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 5 · lượt bị cắt · dừng máy · hoãn 2 · cả một lượt — ~23 phút với lượt 449 s. Ngưỡng
     cũ 15 phút sẽ báo đỏ giả đúng lúc đó. Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng KHÔNG đổi theo (nó đọc mặc định).
+- **Đối soát kẹt vì cửa sổ quá rộng: `reconcile-catch-up`** (TX MD5 bước M5c, 15/12; hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §11
+  mục 6). Từ M5b, cửa sổ của các phép kiểm theo ván mở từ lượt chạy xong cuối (`failed IS NULL`) − 2 giờ. Khi worker dừng, hoặc các lượt
+  hỏng nhiều giờ, cửa sổ rộng ra. Có câu không đọc kịp trong 2 phút thì lượt hỏng, lượt hỏng không dời cửa sổ, và mọi lượt sau hỏng theo.
+  - **Dấu hiệu:**
+    - trang Vận hành / Bảo trì: các lượt "Không chạy được" nối nhau;
+    - log `worker`: `Reconciliation could not run …` mỗi ~7 phút, dòng `Reconciliation timing: the run stopped in <câu> …` thường chỉ
+      `CrowdShownAsItBet` hoặc một câu quỹ nhà cái;
+    - lượt chạy xong cuối cũ hơn 2 giờ: nó mang ghi chú `the windows of the round checks open 2 hours before run <id> …`, hoặc 7 ngày qua
+      không còn lượt chạy xong nào.
+  - **Lệnh:** một lượt cùng các phép kiểm và cùng cửa sổ, cho cả lượt và mỗi câu **100 phút** (`LedgerReconciler.CatchUpLimit`). Chạy xong
+    thì ghi `report.reconcile_run` như lượt định kỳ, nên lượt định kỳ kế đó về lại 2 giờ. Chạy tách khỏi phiên SSH (`nohup`, hoặc trong
+    `tmux`). Container `worker` của stack: Sunwin là `platform-worker-1`, cổng khác là `<project>-worker-1`.
+    ```bash
+    nohup sh -c 'docker exec platform-worker-1 dotnet Platform.Worker.dll reconcile-catch-up > ~/catch-up.out 2>&1; echo "exit $?" >> ~/catch-up.out' > /dev/null 2>&1 &
+    cat ~/catch-up.out    # sau đó: một dòng kết luận (+ một dòng nữa khi mã 3), "exit <mã>" ở cuối; vi phạm và ghi chú cũng ở đây
+    ```
+    Rớt phiên SSH, hay lượt bị giết giữa chừng: lượt chết, không ghi hàng nào, cửa sổ không dời. An toàn, chạy lại được.
+  - **Đọc kết quả:** hàng mới nhất của `report.reconcile_run` (trang Vận hành) mang ghi chú `run by the worker's reconcile-catch-up, an
+    operator's one run: it, and each of its statements, allowed 01:40:00 …`. Ghi chú này hiện ở trang Vận hành (một dòng "Ghi chú") và
+    trong số "thông báo" của ô Đối soát trang Bảo trì; nó không đổi màu ô, không có cảnh báo nào đọc ghi chú, và trang slot không hiện nó.
+    Mã thoát:
+    - **0** sạch, **1** có vi phạm (hai mã này: hàng đã ghi, cửa sổ đã dời);
+    - **2** không chạy được, hay hết 100 phút: ghi một hàng "Không chạy được", cửa sổ KHÔNG dời;
+    - **3** — nguyên văn: "lượt đã chạy xong, nhưng KHÔNG BIẾT `report.reconcile_run` đã giữ hàng của nó hay chưa: ghi hàng gặp lỗi, mà lỗi
+      lúc ghi có thể đến sau khi máy chủ đã commit. Cửa sổ có thể đã dời, có thể chưa: tìm hàng của nó (mới nhất, mang ghi chú trên) hoặc
+      chạy lại; thêm một hàng là vô hại." Dòng in ra: `Reconciliation catch-up: whether report.reconcile_run kept this run is NOT known
+      (…): the round checks' windows may not have moved — look for its row, or run it again`. Mã 3 đứng trước mã 1: việc đầu tiên là
+      biết hàng đã được ghi chưa; lượt sạch hay có vi phạm thì dòng kết luận ngay trước đã nói.
+  - **Không chạy:**
+    - trong lúc deploy: khoá đọc của lượt giữ tới hết lượt, migration phải chờ;
+    - trong lịch bảo trì B10;
+    - trong khung nén P7b (~21:30Z).
+    Trong lúc chạy, lượt giữ một snapshot (tối đa 100 phút), autovacuum không dọn được dòng chết mới hơn nó.
+  - **Đua với lượt định kỳ:** không sao. Lượt định kỳ vẫn chạy, câu chậm bị cắt ở 2 phút, nó ghi "Không chạy được" và không dời gì. Lượt
+    nào bắt đầu sau khi hàng của lượt chạy tay đã ghi thì đọc 2 giờ. Một lượt không thấy hàng commit sau snapshot của nó, nên cửa sổ chỉ
+    có thể rộng hơn, không bao giờ hẹp hơn. Hai người cùng chạy lượt tay: vẫn đúng, chỉ gấp đôi tải. Lệnh `reconcile` cũ (công cụ đo tải,
+    diễn tập nén) KHÔNG ghi hàng, nên không dời cửa sổ.
 
 ## 7. Sinh mã trên Windows
 
