@@ -544,6 +544,11 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
 - **Đối soát**: các bài theo ván của game nhà cái ăn đọc ván đang sống và ván kết thúc trong 2 giờ gần nhất (`HouseFundCheckWindow`,
   M4 N1). Bài tiền quỹ theo ván đọc thêm mọi ván có bút toán quỹ trong 2 giờ đó.
   - Không đọc lại ván kết thúc quá 2 giờ là an toàn nhờ V603 (M5): sổ và cam kết của ván đã kết thúc không đổi được nữa, với mọi vai.
-  - Còn hở: worker tắt quá 2 giờ ⇒ lượt đầu lúc khởi động bỏ qua những ván kết thúc trong lúc tắt. Việc kế M5b: lượt đầu đọc cửa sổ từ
-    lần chạy SẠCH cuối.
+  - Cửa sổ mở ở `least(now, lượt chạy xong cuối) − 2 giờ` (M5b, phương án C lead cổng duyệt 15/12; `LedgerReconciler.Window.cs`), cho cả
+    bài đám đông, ván game nhà cái ăn và bút toán quỹ:
+    - "chạy xong" = dòng `report.reconcile_run` có `failed IS NULL`, kể cả lượt có vi phạm; lượt hỏng không tính;
+    - chạy đều 5 phút ⇒ cửa sổ ~2 giờ 5 phút như cũ; worker tắt lâu, hoặc mọi lượt hỏng, ⇒ lượt chạy xong đầu tiên sau đó đọc lùi tới lượt
+      chạy xong cuối, không bỏ sót ván nào;
+    - không còn lượt chạy xong nào (DB mới, hoặc quá 7 ngày) ⇒ đọc mọi ván;
+    - khi cửa sổ lùi quá 2 giờ: một ghi chú (không phải vi phạm) trên trang Vận hành.
 - **e2e**: pha `txmd5-admin` của `e2e/genb-local.mjs` (`e2e/txmd5-admin.mjs`).

@@ -3,6 +3,73 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M5b: cửa sổ đối soát theo ván mở từ lượt chạy xong cuối (nhánh `portal/tx-md5-m5b`)
+
+- **Việc:** lead cổng duyệt plan M5b ngày 15/12 theo **phương án C** (không phải A "chỉ lượt đầu"):
+  - MỌI lượt mở cửa sổ ở `least(now, max(ran_at) của lượt có failed IS NULL) − 2 giờ`; lượt có vi phạm vẫn là lượt chạy xong; dịch vụ
+    không giữ trạng thái "lượt đầu";
+  - Q2: áp cho cả hai cửa sổ: bài đám đông (`CrowdShownAsItBet`) và game nhà cái ăn (ván + bút toán quỹ theo `created_at`).
+- **Tệp:**
+  - `LedgerReconciler.Window.cs` (mới):
+    - `LastCompletedRun` = `coalesce((SELECT max(ran_at) … WHERE failed IS NULL), '-infinity')`. Bọc coalesce vì `least()` bỏ qua NULL:
+      thiếu nó thì bảng rỗng ra 2 giờ (điểm 1 của lead);
+    - `CrowdWindowOpens` / `HouseFundWindowOpens` = `least(clock_timestamp(), LastCompletedRun) − cửa sổ`;
+    - `WindowNoticeSql`: ghi chú (không phải vi phạm) khi cửa sổ lùi quá độ dài của nó.
+  - `LedgerReconciler.Crowd.cs`, `LedgerReconciler.HouseFund.cs`: bốn chỗ `clock_timestamp() - interval '2 hours'` đổi sang hai biểu
+    thức trên (ván đám đông theo `opens_at`; ván nhà cái theo `settled_at`/`voided_at`; hai chỗ bút toán quỹ theo `created_at`).
+  - `LedgerReconciler.cs`: gọi `WindowNoticeSql` sau các ghi chú có sẵn.
+  - `ReconcileRunStore.cs`: chú thích. Đầu tệp V212 nói "Nothing reads it to decide anything", nay sai. V212 đã chạy nên không sửa; sửa
+    chú thích mã và `docs/THIET-KE-ADMIN-GAME-BAI.md` §8 (điểm 5).
+  - Test: `ReconciliationWindowTests` (mới), `ReconcileRunRows` (mới, seed dòng lượt bằng vai chủ DB, `clock_timestamp() - interval`,
+    không ghim ngày; điểm 6); hai bài cửa sổ có sẵn seed thêm một lượt chạy xong 5 phút trước.
+  - Docs: hợp đồng MD5 mục Đối soát; THIET-KE-ADMIN-GAME-BAI §8; THUAT-NGU một dòng.
+- **Nghiệp vụ:**
+  - chạy đều 5 phút ⇒ cửa sổ ~2 giờ 5 phút như trước;
+  - worker tắt lâu, hoặc mọi lượt hỏng ⇒ lượt chạy xong đầu tiên sau đó đọc lùi tới lượt chạy xong cuối;
+  - DB mới hoặc không còn lượt nào (dòng giữ 7 ngày) ⇒ đọc mọi ván.
+  - `ran_at` = `clock_timestamp()` lúc INSERT, SAU lượt ⇒ `ran_at − 2 giờ` vẫn chồng lên cửa sổ của lượt đó, về phía an toàn (điểm 2).
+  - Đọc `report.reconcile_run` lỗi ⇒ cả lượt ném lỗi, thành lượt hỏng (luật 20; điểm 3): biểu thức nằm trong chính câu kiểm, không có
+    đường đọc riêng để nuốt lỗi.
+- **Ghi chú (điểm 4; lead cổng đồng ý cách hiểu này 15/12):** chỉ ghi khi CÓ lượt chạy xong cuối và lượt đó cũ hơn cửa sổ (2 giờ).
+  - Lý do: theo phương án C, lượt nào cũng mở cửa sổ ~2 giờ + khoảng nghỉ. Ghi mỗi lượt thì trang Vận hành có ghi chú thường trực.
+  - Ngưỡng này không tuỳ chọn: lượt cuối còn trong 2 giờ thì cửa sổ 2 giờ đã chồng lên cửa sổ của lượt đó, không ván nào lọt giữa.
+    Lượt cuối cũ hơn 2 giờ mới có khoảng hở phải nới, và ghi chú báo đúng lúc đó (ghi trong chú thích `WindowNoticeSql`).
+  - Nội dung: "the windows of the round checks open 2 hours before run <id>, the last that completed (at <ran_at>, more than 2 hours ago):
+    this run reads what no run read since"; subject = id lượt đó.
+  - Không còn lượt chạy xong nào ⇒ vẫn đọc mọi ván, nhưng không ghi chú: không có mốc T để nêu. Hơn nữa, mọi DB test đều rỗng bảng
+    lượt, nên một ghi chú cho ca này sẽ làm đỏ 7 chỗ `Assert.Empty(report.Notices)` trong `RoundReconciliationTests`. Production thì
+    không bao giờ rỗng bảng này (5 phút một dòng, giữ 7 ngày).
+- **Test** (PG 55461 của làn, mỗi lúc một tiến trình test; build và test lúc CPU 25–46 %):
+  - `ReconciliationWindowTests` (Theory 5 ca, trên một DB có một ván đám đông và một ván MD5, mỗi ván một chỗ hỏng thật, cả hai đẩy lùi 3 giờ;
+    bút toán quỹ của ván MD5 lùi theo):
+    - (b) bảng rỗng ⇒ cả hai bị báo, không ghi chú;
+    - (a) lượt chạy xong 4 giờ trước ⇒ cả hai bị báo, ghi chú nêu id lượt đó; thêm lượt chạy xong 5 phút trước ⇒ không báo, không ghi chú;
+    - (c) thêm lượt HỎNG 5 phút trước ⇒ vẫn báo (lượt hỏng không thu hẹp cửa sổ);
+    - (d) thêm lượt chạy xong CÓ VI PHẠM 5 phút trước ⇒ không báo (cửa sổ tính từ lượt đó);
+    - mỗi ca kiểm trước rằng hai ván bị báo khi còn mới: thứ các ca đọc lùi là có thật để đọc.
+  - Hai bài cửa sổ có sẵn (`A_round_opened_before_the_window_is_not_read_again`, `A_round_that_ended_before_the_window_is_not_read_again…`)
+    seed một lượt chạy xong 5 phút trước: không có nó thì bảng rỗng ⇒ đọc mọi ván, đúng thiết kế mới.
+  - Lượt xanh sau đột biến: build `--no-incremental` cả `Platform.slnx` 0 cảnh báo 0 lỗi; 17 lớp Ledger (đối soát, nén, Tài Xỉu, MD5,
+    quỹ nhà cái, `TableStackStatisticsTests` chạy dịch vụ ghi lượt thật) 292/292 trong 3 phút 32 giây; Architecture 96/96.
+  - e2e Go88 `txmd5-wire` (`e2e/genb-local.mjs`) trên cây đã commit: PASS, 17 bước. Đối soát của worker sạch (26 tài khoản, 4 giao dịch,
+    9 bút toán; số giống M5); DB mới ⇒ đọc mọi ván, không ghi chú cửa sổ.
+  - Cổng 18700 của e2e ghi cứng; làn khác đang chạy e2e của nó (`timeout 40m`) ⇒ phải chờ khoảng 33 phút. Không dừng tiến trình nào của làn khác.
+- **Đột biến** (lớp `ReconciliationWindowTests`, 5 ca; sửa `LastCompletedRun`; mỗi phép đỏ rồi khôi phục bằng ghi tệp mới; CPU trước mỗi phép
+  25–46 %):
+  - w1, hằng 2 giờ (`clock_timestamp()`) ⇒ 3/5 đỏ: None, CompletedHoursAgo, CompletedThenFailedNow;
+  - w2, bỏ `WHERE rr.failed IS NULL` ⇒ 1/5 đỏ: CompletedThenFailedNow;
+  - w3, bỏ coalesce ⇒ 1/5 đỏ: None. Ca bảng rỗng không có ghi chú nên tự kiểm bằng hai ván hỏng thật bị báo (yêu cầu của lead).
+  - Cả ba đỏ cùng một lý do: hai ván hỏng không bị báo, Expected `(True, True)`, Actual `(False, False)`.
+- **Rủi ro còn lại:** lượt đầu đọc cửa sổ rất rộng (worker tắt nhiều ngày, hoặc không còn lượt nào ⇒ tới 30 ngày P7b giữ) có thể vượt
+  giới hạn 2 phút mỗi câu của lượt (`LedgerReconciler.StatementTimeout`) và hỏng.
+  - Dòng lượt chỉ bị xoá khi một lượt mới được ghi (cùng câu lệnh xoá dòng cũ hơn 7 ngày) ⇒ worker tắt 10 ngày thì dòng cuối vẫn còn, cửa
+    sổ lùi đúng 10 ngày. Nếu lượt đầu đó hỏng, việc ghi nó xoá luôn dòng 10 ngày ⇒ lượt sau không còn lượt nào ⇒ đọc mọi ván: rộng hơn, không
+    hẹp hơn.
+  - Production và hai cổng đều có lượt 5 phút một ⇒ lượt đầu sau deploy M5b đọc ~2 giờ như cũ.
+  - Lượt hỏng không dời cửa sổ ⇒ mọi lượt sau cũng đọc rộng như vậy và cũng hỏng, cho tới khi có người xử lý.
+  - Lượt hỏng vẫn hiện trên trang Vận hành; không có ván nào bị bỏ qua trong im lặng.
+- 🔴 2100 vẫn ĐÓNG.
+
 ## 2026-12-15 — Live đời B: bài *Guests* C5 không còn phụ thuộc giờ chạy (nhánh `portal/live-genb`, chỉ sửa test)
 
 - **Việc**: lead cổng duyệt hướng 2 kèm 5 điều kiện (15/12). Hai commit chỉ sửa test: `cd4ec441` chờ khách theo đồng hồ (2 phút, ba lần liền) thay vì 30 lần

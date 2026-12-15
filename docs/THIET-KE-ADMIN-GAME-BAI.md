@@ -257,7 +257,10 @@ chụp (`CardOperationsAdmin`):
 - Sau mỗi lượt đối soát (5 phút), `ReconciliationService` ghi một dòng qua `ReconcileRunStore`: số đếm, vi phạm, ghi chú.
   Lượt không chạy được cũng được ghi, chỉ kèm **loại** lỗi, không kèm nội dung lỗi.
 - Cùng câu lệnh đó xoá các dòng cũ hơn 7 ngày.
-- Không gì đọc bảng này để ra quyết định. Ghi không được thì chỉ có một dòng log Warning; việc đối soát không bị ảnh hưởng.
+- Ghi không được thì chỉ có một dòng log Warning; lượt đối soát đó không bị ảnh hưởng.
+- Từ M5b (15/12) các lượt sau đọc bảng này cho đúng một việc: lượt chạy xong cuối (`failed IS NULL`) là nơi mở cửa sổ của các bài theo ván
+  (`LedgerReconciler.Window.cs`). Dòng không ghi được chỉ làm cửa sổ lượt sau rộng hơn, không bao giờ hẹp hơn. Đầu tệp V212 vẫn nói
+  "Nothing reads it to decide anything": V212 đã chạy, không sửa; chú thích ở `ReconcileRunStore.cs`.
 - Kho ghi là tham số tuỳ chọn của `ReconciliationService`, nên các bài test đang dựng nó không phải đổi.
 
 **Đã kiểm**:
