@@ -391,8 +391,9 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
 - Đột biến: xem `NHAT-KY.md`.
 - e2e hai cổng (15/12, cùng hai bản ứng viên, có vá V1): E2 qua dây (gid 11), E3 bàn bốn qua dây (`e2e/genb-cards-places.mjs`, 20 ván), E4
   qua trang và E4b bàn bốn trang tự tạo (pha `cards4`: người về, ghế cóng) ĐẠT ở hai cổng. E4b thấy vá V1 chỉ thôi đoán ở 251 có `nR` ⇒
-  server gửi `nR` trên mọi 251 của 3001 (lựa chọn (A) của lead cổng). Sau khi (A) lên Sunwin và hai cổng: chạy lại E2 gid 11, E4 gid 11 và
-  E4b ở hai cổng. Công tắc 3001 vẫn ĐÓNG; mở cùng lúc chủ phát hành bản ứng viên của cổng.
+  server gửi `nR` trên mọi 251 của 3001 (lựa chọn (A) của lead cổng). (A) lên Sunwin và hai cổng 15/12; chạy lại E2 gid 11, E4 gid 11 và
+  E4b ĐẠT ở hai cổng (ca trang chặn nước cuối của người về nay đi với `nR: false`). Công tắc 3001 vẫn ĐÓNG; mở cùng lúc chủ phát hành bản
+  ứng viên của cổng.
 
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 

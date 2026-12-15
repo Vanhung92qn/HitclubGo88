@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài đời B: chạy lại e2e Miền Nam 3001 sau khi `nR` trên mọi 251 lên Sunwin và hai cổng (nhánh `portal/card-table-e2e-live`)
+
+- **Việc**: phần "Còn lại" của mục e2e hai cổng (bên dưới), lead cổng giao. Gói (A) LIVE: Sunwin 02:40Z (gamehost `62a1a45c`), Hitclub + Go88
+  02:51Z (main `7f0bafc8`). Chạy lại E2 gid 11, E4 gid 11 và E4b trên bản ứng viên hai cổng, cục bộ trên build `--no-incremental` của
+  `7f0bafc8` (mã e2e và Tiến Lên trùng nhánh làn).
+- **Kết quả** (Go88 `6c6370ff7`, bảng `cab7c117…c4bc289e`; Hitclub `7c84fc633`, bảng `d5e7a35c…492f9c77`):
+
+  | Lượt | Go88 | Hitclub |
+  |---|---|---|
+  | E2 gid 11, qua dây | ĐẠT, 36 PASS: 3 ván, ghế chủ thắng 1 thua 2, 77 nước, 12 `nR: true`, `nR` có mặt ở mọi 251 | ĐẠT, 36 PASS: 3 ván, thắng 2 thua 1, 81 nước, 14 `nR: true` |
+  | E4 gid 11, qua trang | ĐẠT, 31 PASS: "TIẾN LÊN MIỀN NAM", "200K"; 2 ván, 5 lượt tự do `nR: true` hiện đúng | ĐẠT, 24 PASS: cùng tên và mức; 1 ván, 3 lượt tự do hiện đúng |
+  | E4b, bàn bốn trang tạo | ĐẠT, 43 PASS: 2 ván; (a) 1, (b) 1, (c) 2; D buộc đánh 0 ván | ĐẠT, 96 PASS: 8 ván; (a) 1, (b) 1, (c) 5; D buộc đánh 3 ván |
+
+  - Ca (b) (trang chặn nước cuối của người về) nay đi với `nR: false`, trước (A) là khung không có `nR`: ở cả hai cổng trang hiện "Bỏ lượt",
+    bài còn trên bàn, không vòng mới.
+  - Mọi lượt: chỉ công tắc 3001 mở trên DB của lượt, cuối lượt f→f; đối soát sạch. E4b: 308 thật `pwd:""`, bàn đóng, số bàn 3001 đang mở 0→0.
+- **Tải** (CPU đầu → cuối lượt; mỗi lượt qua cổng chờ CPU trung bình 30 s dưới 70 %): Go88 E2 55→100 %, E4 100→85 %, E4b 74→63 %; Hitclub
+  E2 6→94 %, E4 55→97 %, E4b 46→46 %.
+- **Cạm bẫy**: cổng của `e2e/genb-local.mjs` là hằng số (18700–18705) ⇒ hai làn chạy cùng lúc thì lượt khởi động sau chết `EADDRINUSE` khi
+  mở site. Hôm nay ba làn đụng nhau (Bàn game bài; Phương ngữ cổng với e2e Bắn Cá B6; Tài Xỉu MD5): ba lượt của làn này chết ngay khi khởi
+  động, chạy lại đạt sau khi hai làn kia nhường. Chuỗi của làn chờ cổng trống, rồi kiểm lại NGAY trước khi chạy (cổng chờ CPU mất vài
+  phút, làn khác khởi động được trong lúc đó), và khi đụng thì ghi tiến trình đang giữ cổng.
+- **Còn lại**: 2001 / 3001 vẫn ĐÓNG; mở trên mỗi cổng cùng lúc chủ phát hành bản ứng viên của cổng đó.
+
 ## 2026-12-15 — Lead: gộp và deploy Live đời B, đồng hồ hũ sảnh 324 (THIET-KE-C5-DOI-B §2.12)
 
 - **Hai cổng ở `179e4c9c`** (lead cổng, 03:39–03:41Z): api / worker `22314203`, gamehost / admin `4ecab4e6`; PASS 71; đối soát sạch; nhãn worker có
