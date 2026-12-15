@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: deploy Volta V3 (danh sách REST của 313 trên dây đời B); hai cổng ở 47c795cd, mở Poker 6; giao bài đỏ chốt plan câu đối soát
+
+- **Hai cổng ở `47c795cd`** (lead cổng): Hitclub 08:05:20 → 08:07:09Z, Go88 08:07:09 → 08:09:03Z, exit 0, PASS 73.
+  - V607 áp 08:05:31Z / 08:07:20Z; DB hai cổng: 2007 đóng, `card_game` 2007 = 2.
+  - gamehost `9515288c`; 0 dòng SwitchStale / SwitchReadAgain; 0 dòng Error/Critical; đối soát sạch.
+  - Lead cổng mở công tắc 6 (Poker) trên hai cổng 08:12Z (HOP-DONG-POKER §18).
+  - 315 thật trên production chưa thử: thử phải tạo tài khoản người chơi trên cổng, tức là ghi DB production, mà chưa có lời chủ. Đường 315 đã đo
+    đầu–cuối trên stack local hai cổng.
+- **Volta V3** (fast-forward `47c795cd` → `e08860bc`, lead cổng chép từ `b2bf2479` · `197670d2` · `37c04355`, không migration):
+  `5aef8517` test Volta-S (chờ khung cược mang đủ 51 000) · `6a4171e4` · `e08860bc`.
+  - Đời B:
+    - số dư là chuỗi, phần nghìn bằng dấu chấm;
+    - dải kết quả có phần trăm trước số đếm;
+    - hai lịch sử phân trang kèm tổng;
+    - có danh sách cược đang chạy.
+  - Sunwin: bodies chỉ tách thành hàm dùng chung (`Strip`, `HistoryRow`, `TicketRow`); bài byte trang 313 Sunwin của V1 vẫn xanh.
+  - Kiểm của lead: build 0/0; Architecture 98/98; GameHost `*olta*` 109/109 (có PG).
+  - **Deploy**: 08:13:35Z → 08:22:26Z, exit 0.
+    - Chỉ gamehost `6a4171e4`; `/health/version` = `e08860bc`.
+    - 313 trên Sunwin vẫn chạy; PASS 73; 0 dòng Error/Critical từ 08:13:30Z; đối soát sạch 08:24:50Z (lượt đầu sau khi đổi host).
+  - Hai cổng không deploy riêng cho V3 (313 đóng, cửa `/volta` là V6).
+- **Bài đỏ có sẵn trên main** (lead cổng bắt khi chạy `*Reconcil*` cho P4b):
+  - Bài: Ledger `CardSittingPaidBackCheckTests.The_check_reads_the_sittings_own_entries_however_many_the_rounds_post_to_the_stacks`, điều 4
+    (`MostLoops("Aggregate", "Materialize") != 1`).
+  - Đỏ trên X2 + P2, có hay không có P4b. Sáng nay `*Reconcil*` trên `7f0bafc8` còn xanh 350/350.
+  - Plan mới quét `game.card_game` hai lần; số buffer vẫn đạt.
+  - Giả thuyết: V604 và V607 mỗi cái chèn một dòng `game.card_game`, làm planner đổi cách nối.
+  - Production: đối soát ba stack vẫn sạch, không chậm.
+  - Giao làn vòng đời dữ liệu (chủ câu đối soát): bisect, sửa CÂU SQL (không nới chốt), chạy `*Reconcil*` trọn, deploy Sunwin lượt riêng.
+  - Lead gốc bỏ sót vì không chạy `*Reconcil*` cho L2 / X2 (không chạm `Reconciliation/**`). Từ nay migration chèn dòng `game.card_game` /
+    `game.game_switch` cũng chạy `*Reconcil*` trọn.
+
 ## 2026-12-15 — Live đời B, Volta V3: thân REST 313 trên dây đời B — số dư chuỗi có dấu chấm, dải kết quả % trước, hai lịch sử phân trang có tổng, cược đang chơi "Active", ván hoàn không liệt kê (nhánh `portal/live-genb`)
 
 - **Việc**: bước V3 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên main `340bf443`. Commit: `b2bf2479` bài 325 chập chờn chờ đúng khung
