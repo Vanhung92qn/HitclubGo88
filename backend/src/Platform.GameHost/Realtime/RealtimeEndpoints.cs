@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
-using Platform.GameHost.Games.Slots;
-using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Lobby;
@@ -25,27 +23,14 @@ internal static partial class RealtimeEndpoints
 
     private const string AddressPolicy = "realtime-address";
 
-    /// <summary>Reads <see cref="RealtimeOptions"/> NOW: a host with an invalid setting dies at startup.</summary>
+    /// <summary>
+    /// The realtime frame: what every socket of the host shares (<see cref="RealtimeModule"/>, the host's first block). The games inside it
+    /// come next as blocks of their own, then its second half (<see cref="AddRealtimeGateways"/>). Reads <see cref="RealtimeOptions"/>
+    /// NOW: a host with an invalid setting dies at startup.
+    /// </summary>
     public static IServiceCollection AddRealtimeEndpoints(this IServiceCollection services, IConfiguration configuration)
     {
         var options = RealtimeOptions.FromConfiguration(configuration);
-        if (Tables.TableHostOptions.FromConfiguration(configuration).Slot is { } slot)
-        {
-            // The lobby's side of the card tables, behind the tables' own switch (Tables:Slot; steps P6.L and P6.6): the
-            // table list, the tiles and the new tables. What it reads through — the games, the slots, the rooms and the
-            // slot's door — is what CardTableHosting.AddCardTables registers under that same switch.
-            services.AddSingleton(provider => new LobbyTables(
-                slot,
-                provider.GetRequiredService<Platform.Infrastructure.Tables.ITableSlots>(),
-                provider.GetRequiredService<RoomServices>(),
-                provider.GetServices<Tables.ITableGame>(),
-                provider.GetRequiredService<DatabaseWork>(),
-                provider.GetRequiredService<RealtimeMetrics>(),
-                provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<ILoggerFactory>().CreateLogger<LobbyTables>(),
-                provider.GetRequiredService<TableWireTable>()));
-        }
-
         return services
             .AddMetrics()
             .AddSingleton(options)
@@ -86,10 +71,36 @@ internal static partial class RealtimeEndpoints
                 host.ServicesStopConcurrently = true;
                 host.ShutdownTimeout = SocketDrain.ShutdownTimeout;
             })
-            .AddHostedService<RealtimeMetricsLog>()
-            // Tài Xỉu (docs/THIET-KE-P5.md): its store, the round as this host reads it, the bet writer, its requests.
-            .AddTaiXiu(configuration)
-            .AddMiniSlots()
+            .AddHostedService<RealtimeMetricsLog>();
+    }
+
+    /// <summary>
+    /// The lobby's side of the card tables (steps P6.L and P6.6): the table list, the tiles and the new tables of slot
+    /// <paramref name="slot"/>. What it reads through — the games, the slots, the rooms and the slot's door — is what
+    /// CardTableHosting.AddCardTables registers: both come with the card tables' block, under the tables' one switch (Tables:Slot,
+    /// read where the host's blocks are listed: CardTableModules.Of).
+    /// </summary>
+    public static IServiceCollection AddLobbyTables(this IServiceCollection services, int slot) =>
+        services.AddSingleton(provider => new LobbyTables(
+            slot,
+            provider.GetRequiredService<Platform.Infrastructure.Tables.ITableSlots>(),
+            provider.GetRequiredService<RoomServices>(),
+            provider.GetServices<Tables.ITableGame>(),
+            provider.GetRequiredService<DatabaseWork>(),
+            provider.GetRequiredService<RealtimeMetrics>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger<LobbyTables>(),
+            provider.GetRequiredService<TableWireTable>()));
+
+    /// <summary>
+    /// The realtime frame's second half (<see cref="RealtimeGatewaysModule"/>), after the games inside the frame (Tài Xỉu, the mini
+    /// slots): the gateways whose requests the games register from their own folders, the sweeps and pushes every socket shares, and
+    /// the openings' rate limit. Reads <see cref="RealtimeOptions"/> as <see cref="AddRealtimeEndpoints"/> does: the same values.
+    /// </summary>
+    public static IServiceCollection AddRealtimeGateways(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = RealtimeOptions.FromConfiguration(configuration);
+        return services
             // The Dual socket's gateway (docs/HOP-DONG-DUAL.md): the requests of the games each registers from its own folder.
             .AddDualGateway()
             // The house-banked games' rooms on zone "Simms" (docs/HOP-DONG-PHONG-NHA.md), each game from its own folder.

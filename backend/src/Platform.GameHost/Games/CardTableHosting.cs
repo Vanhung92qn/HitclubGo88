@@ -1,17 +1,8 @@
-using Games.SamLoc;
-using Games.TienLen;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.CardBots;
-using Platform.GameHost.Games.Lieng;
-using Platform.GameHost.Games.MauBinh;
-using Platform.GameHost.Games.Phom;
-using Platform.GameHost.Games.Poker;
-using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
-using Platform.GameHost.Games.TienLen;
-using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
@@ -21,10 +12,6 @@ using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Tables;
-using LiengVariants = Games.Lieng.LiengVariants;
-using MauBinhVariants = Games.MauBinh.MauBinhVariants;
-using PhomVariants = Games.Phom.PhomVariants;
-using XiToVariants = Games.XiTo.XiToVariants;
 
 namespace Platform.GameHost.Games;
 
@@ -61,21 +48,24 @@ internal static class CardTableHosting
     internal const string SeatBookKey = "card-tables:seat-book";
 
     /// <summary>
-    /// The card tables in the game host (docs/THIET-KE-P6.md §5.16; the thin slice, step P6.L) — behind ONE switch,
-    /// <see cref="TableHostOptions.SlotKey"/>, OFF unless set. A host without it gets NOTHING from here: no service, no
-    /// loop, no room frame served — it is the host it was before the tables came. Reads the option NOW: a host with an
-    /// invalid slot dies at startup.
+    /// The card tables in the game host (docs/THIET-KE-P6.md §5.16; the thin slice, step P6.L): their frame, composed by the card
+    /// tables' block (<see cref="CardTablesModule"/>) behind ONE switch, <see cref="TableHostOptions.SlotKey"/>, OFF unless set — read
+    /// where the host's blocks are listed (<see cref="CardTableModules.Of"/>): a host without it gets no block of the tables, no service,
+    /// no loop, no room frame served — it is the host it was before the tables came. Here without the switch is a composition error:
+    /// refused. Reads the option NOW: a host with an invalid slot dies at startup.
     /// </summary>
     /// <remarks>
-    /// <para>With the switch on, in this order: the store behind seam 1 (<see cref="CardTableStore"/>) over two pools of
+    /// <para>In this order: the store behind seam 1 (<see cref="CardTableStore"/>) over two pools of
     /// its own — a round's money and the slot's statements (<see cref="MoneyConnections"/>), the tables' seat book
-    /// (<see cref="SeatBookConnections"/>) — and over the platform's pool for where a player stands; the games' switches as game #1 already reads them; the games this host's tables serve
-    /// (Tiến Lên); what every table shares — its policy, its meters, its clock, the pool of round ids, the source of
+    /// (<see cref="SeatBookConnections"/>) — and over the platform's pool for where a player stands; the games' switches as game #1
+    /// already reads them; what every table shares — its policy, its meters, its clock, the pool of round ids, the source of
     /// its shuffles, the host's reading of the switches, the registry writer; <see cref="TableServices"/> with the two
     /// things only the host can hand a table (the platform's rule for a chat line, and whether a game is open as the
     /// host last read it); the host of the slot — a hosted service whose loops are supervised (a fault stops the host),
     /// and a participant of the host's drain; and what the socket gateway reaches the tables through
-    /// (<see cref="RoomServices"/>: the rooms, the seat registry, the door).</para>
+    /// (<see cref="RoomServices"/>: the rooms, the seat registry, the door). The games the tables serve, and their bots, are blocks of
+    /// their own after it (Tiến Lên, Sâm Lốc, Mậu Binh, Liêng, Phỏm, Poker, Xì Tố: <see cref="CardTableModules.Of"/>), read from the
+    /// container when the tables are built.</para>
     /// <para>Requires the platform's database and ledger, a <see cref="TimeProvider"/> and the realtime services
     /// (<see cref="RetryJitter"/>); call it after <c>AddRealtimeEndpoints</c>.</para>
     /// </remarks>
@@ -84,7 +74,8 @@ internal static class CardTableHosting
         var options = TableHostOptions.FromConfiguration(configuration);
         if (options.Slot is not { } slot)
         {
-            return services;
+            throw new InvalidOperationException(
+                $"The card tables are composed without {TableHostOptions.SlotKey}: their blocks come only under it (CardTableModules.Of). Refusing to start.");
         }
 
         services.AddSingleton(options);
@@ -110,50 +101,6 @@ internal static class CardTableHosting
         services.AddSingleton<ITableSlots>(provider => provider.GetRequiredKeyedService<CardTableStore>(MoneyKey));
         services.AddSingleton<ISeatRegistry>(provider => provider.GetRequiredKeyedService<CardTableStore>(SeatBookKey));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        foreach (var variant in TienLenVariants.All)
-        {
-            // Every version on every host (Sunwin's 1, Hitclub's and Go88's Đếm Lá 2001 and Miền Nam 3001), as Sâm Lốc's below: a lobby
-            // answers only the game its wire names (TableWireTable), and a version without an open switch stays closed (2001 and 3001
-            // have none before V583 / V584). Bots sit at Sunwin's 1 alone: TienLenBotGame is 1's, and the director passes a game with no
-            // bot game by (CardBots/CardBotDirector.cs).
-            services.AddSingleton<ITableGame>(new TienLenGame(variant.GameId, wire));
-        }
-
-        foreach (var variant in SamLocVariants.All)
-        {
-            // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game its wire names
-            // (TableWireTable), and a version no portal opens stays closed (its switch, V051 / V572). Its frames are drawn for the
-            // host's wire.
-            services.AddSingleton<ITableGame>(new SamLocGame(variant.GameId, wire));
-        }
-
-        foreach (var variant in MauBinhVariants.All)
-        {
-            // Sunwin's 4, Hitclub's and Go88's 2004 on every host, as Sâm Lốc's versions above (its switch, V080 / V580).
-            services.AddSingleton<ITableGame>(new MauBinhGame(variant.GameId));
-        }
-
-        foreach (var variant in LiengVariants.All)
-        {
-            // Sunwin's 5, Hitclub's and Go88's 2005 on every host, as Sâm Lốc's versions above (its switch, V060 / V604). Its frames
-            // are drawn for the host's wire.
-            services.AddSingleton<ITableGame>(new LiengGame(variant.GameId, wire));
-        }
-
-        foreach (var variant in PhomVariants.All)
-        {
-            // Sunwin's 8, Hitclub's and Go88's 2008 on every host, as Sâm Lốc's versions above (its switch, V070 / V579).
-            services.AddSingleton<ITableGame>(new PhomGame(variant.GameId));
-        }
-
-        // Sunwin's 6, and Hitclub's and Go88's 6 (the same rules: docs/cong/SO-LUAT-NHOM-A.md §15), its frames drawn for the host's wire.
-        services.AddSingleton<ITableGame>(new PokerGame(wire));
-        foreach (var variant in XiToVariants.All)
-        {
-            // Sunwin's 7, Hitclub's and Go88's 2007 on every host, as Sâm Lốc's versions above (its switch, V120 / V607).
-            services.AddSingleton<ITableGame>(new XiToGame(variant.GameId, wire));
-        }
-
         services.AddSingleton(TablePolicy.Default);
         services.AddSingleton<TableMetrics>();
         services.AddSingleton<TableClock>();
@@ -246,33 +193,6 @@ internal static class CardTableHosting
         // page without a socket, joining through the rooms the sockets use.
         services.AddSingleton<ICardBotSettings>(provider => new CardBotSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<ICardBotGame, TienLenBotGame>();
-        foreach (var variant in SamLocVariants.All)
-        {
-            services.AddSingleton<ICardBotGame>(new SamLocBotGame(variant.GameId));
-        }
-
-        foreach (var variant in MauBinhVariants.All)
-        {
-            services.AddSingleton<ICardBotGame>(new MauBinhBotGame(variant.GameId));
-        }
-
-        foreach (var variant in LiengVariants.All)
-        {
-            services.AddSingleton<ICardBotGame>(new LiengBotGame(variant.GameId));
-        }
-
-        foreach (var variant in PhomVariants.All)
-        {
-            services.AddSingleton<ICardBotGame>(new PhomBotGame(variant.GameId));
-        }
-
-        services.AddSingleton<ICardBotGame, PokerBotGame>();
-        foreach (var variant in XiToVariants.All)
-        {
-            services.AddSingleton<ICardBotGame>(new XiToBotGame(variant.GameId));
-        }
-
         // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the
         // host's slot takes new seats, and only for a game its switch leaves open.
         services.AddSingleton(provider => new CardBotDirector(

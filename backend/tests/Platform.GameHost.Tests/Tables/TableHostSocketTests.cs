@@ -40,7 +40,7 @@ public sealed class TableHostSocketTests
     [Fact]
     public async Task A_host_without_the_switch_holds_nothing_of_the_tables()
     {
-        // The program calls AddCardTables on every host; without Tables:Slot it adds nothing. (What such a host does
+        // The program lists the card tables' blocks only under Tables:Slot (CardTableModules.Of); without it, none. (What such a host does
         // with a room frame — ignores it, as before the tables came — is the gateway's test, on this same program.)
         await using var host = await RoomHost.StartAsync(tables: false);
 

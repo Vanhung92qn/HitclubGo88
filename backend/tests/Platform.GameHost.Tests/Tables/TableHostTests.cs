@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games;
@@ -8,6 +9,7 @@ using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Hosting.Modules;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol;
 using Platform.Protocol.Tables;
@@ -35,15 +37,25 @@ public sealed class TableHostTests
     [Fact]
     public void A_host_without_the_switch_gets_nothing_of_the_tables_not_one_service()
     {
-        // OFF unless set: the host is, service for service, the host it was before the tables came.
-        var services = new ServiceCollection();
-        services.AddSingleton(TimeProvider.System);
-        var before = services.ToArray();
+        // OFF unless set: the host is, service for service, the host it was before the tables came — no block of the tables is listed
+        // (CardTableModules.Of, the one place the switch is read).
+        foreach (var settings in new[] { new Dictionary<string, string?>(), new Dictionary<string, string?> { [TableHostOptions.SlotKey] = "  " } })
+        {
+            var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+            builder.Configuration.AddInMemoryCollection(settings);
+            builder.Services.AddSingleton(TimeProvider.System);
+            var before = builder.Services.ToArray();
 
-        services.AddCardTables(new ConfigurationBuilder().Build());
-        services.AddCardTables(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [TableHostOptions.SlotKey] = "  " }).Build());
+            var blocks = CardTableModules.Of(builder.Configuration);
+            builder.AddModules(blocks);
 
-        Assert.Equal(before, services);
+            Assert.Empty(blocks);
+            Assert.Equal(before, builder.Services);
+        }
+
+        // The tables' frame, composed without the switch anyway, refuses: a composition error, never a host with half the tables.
+        var refused = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddCardTables(new ConfigurationBuilder().Build()));
+        Assert.Contains(TableHostOptions.SlotKey, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -84,12 +96,11 @@ public sealed class TableHostTests
     [Fact]
     public void With_the_switch_the_host_registers_its_tables_the_loop_that_runs_them_its_part_of_the_drain_and_the_gateways_way_in()
     {
-        var services = new ServiceCollection();
-        services.AddCardTables(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var services = TableBlocks(new Dictionary<string, string?>
         {
             [TableHostOptions.SlotKey] = "2",
             ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
-        }).Build());
+        });
 
         Assert.Equal(2, Assert.IsType<TableHostOptions>(Assert.Single(services, service => service.ServiceType == typeof(TableHostOptions)).ImplementationInstance).Slot);
         Type[] expected =
@@ -110,12 +121,13 @@ public sealed class TableHostTests
     [Fact]
     public async Task With_the_switch_every_version_of_a_card_game_and_its_bots_is_on_the_host_each_once()
     {
-        var services = new ServiceCollection().AddLogging().AddMetrics().AddSingleton(TimeProvider.System);
-        services.AddCardTables(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            [TableHostOptions.SlotKey] = "1",
-            ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
-        }).Build());
+        var services = TableBlocks(
+            new Dictionary<string, string?>
+            {
+                [TableHostOptions.SlotKey] = "1",
+                ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
+            },
+            first => first.AddLogging().AddMetrics().AddSingleton(TimeProvider.System));
         await using var provider = services.BuildServiceProvider();
 
         var games = provider.GetServices<ITableGame>().Select(game => game.GameId).ToList();
@@ -166,6 +178,19 @@ public sealed class TableHostTests
         Assert.Equal(wire, Platform.GameHost.Realtime.Dialects.SocketDialects.TablesOf(Platform.Infrastructure.Hosting.WireDialects.From(configuration)).Kind);
     }
 
+    /// <summary>
+    /// The card tables' blocks as the game host composes them (Program.cs: <see cref="CardTableModules.Of"/>, then AddModules) on a host
+    /// configured with <paramref name="settings"/>, over what <paramref name="first"/> registers: the frame and every game's block.
+    /// </summary>
+    private static IServiceCollection TableBlocks(Dictionary<string, string?> settings, Action<IServiceCollection>? first = null)
+    {
+        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+        builder.Configuration.AddInMemoryCollection(settings);
+        first?.Invoke(builder.Services);
+        builder.AddModules(CardTableModules.Of(builder.Configuration));
+        return builder.Services;
+    }
+
     [Theory]
     [InlineData("1", 1)]
     [InlineData("9", 9)]
@@ -183,7 +208,8 @@ public sealed class TableHostTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [TableHostOptions.SlotKey] = text }).Build();
 
-        var refused = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddCardTables(configuration));
+        // Where the host lists its blocks: it reads the switch there, before anything is composed.
+        var refused = Assert.Throws<InvalidOperationException>(() => CardTableModules.Of(configuration));
         Assert.Contains(TableHostOptions.SlotKey, refused.Message, StringComparison.Ordinal);
     }
 

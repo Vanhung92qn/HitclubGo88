@@ -24,10 +24,13 @@ using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
+using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.Slots.Cc30;
+using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Hosting.Modules;
 using Platform.Infrastructure.Identity;
 
 if (HealthProbe.IsRequested(args))
@@ -41,68 +44,57 @@ builder.AddPlatformDefaults();
 builder.Services.AddBotSettings();
 builder.Services.AddBotChatTails();
 builder.Services.AddPlatformIdentity(builder.Configuration);
-builder.Services.AddRealtimeEndpoints(builder.Configuration);
-builder.Services.AddCardTables(builder.Configuration);
-builder.Services.AddSicbo(builder.Configuration);
-builder.Services.AddSicboBots(builder.Configuration);
-builder.Services.AddSicboRest();
-builder.Services.AddBaccarat(builder.Configuration);
-builder.Services.AddBaccaratRest();
-builder.Services.AddRoulette(builder.Configuration);
-builder.Services.AddRouletteRest();
-builder.Services.AddXeng(builder.Configuration);
-builder.Services.AddXengRest();
-builder.Services.AddKeno(builder.Configuration);
-builder.Services.AddKenoRest();
-builder.Services.AddXiDach();
-builder.Services.AddCoUp();
-builder.Services.AddXiDachRest();
-builder.Services.AddCc30Slots();
-builder.Services.AddPokerAof();
-builder.Services.AddChan();
-// The nine live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
-builder.Services.AddLiveMoney(builder.Configuration);
-// The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.
-builder.Services.AddC5Live(builder.Configuration);
-// After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
-builder.Services.AddCc30(builder.Configuration);
-builder.Services.AddCc30Rest();
-builder.Services.AddBauCuaLocThu(builder.Configuration);
-builder.Services.AddBauCuaClassic(builder.Configuration);
-builder.Services.AddXocDiaTuLinh();
-builder.Services.AddXocDiaClassic(XocDiaClassicVersion.Classic);
-builder.Services.AddRongHo(builder.Configuration);
-builder.Services.AddAviator(builder.Configuration);
-builder.Services.AddSunRong(builder.Configuration);
-builder.Services.AddQilin(builder.Configuration);
-builder.Services.AddBlackjack();
-builder.Services.AddLoDeSieuToc(builder.Configuration);
-builder.Services.AddLoDeClassic(builder.Configuration);
-builder.Services.AddTrenDuoi(builder.Configuration);
-builder.Services.AddBanCa(builder.Configuration);
+
+// The host's blocks (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3): their services added in this order, then their endpoints mapped in this order.
+// The order is the services' order: a hosted service starts in it, a drain participant drains in it, a game is listed in its registry
+// (the cc30 games, the card tables, the Dual and house games) in it.
+IGameHostModule[] modules =
+[
+    // The realtime frame FIRST: its map is the only one that adds middleware (the rate limiter, the WebSockets), which every endpoint
+    // must stand behind, and every game is composed over its services.
+    new RealtimeModule(),
+    // Inside the frame, before its second half: Tài Xỉu (docs/THIET-KE-P5.md) and the mini slots.
+    new TaiXiuModule(),
+    new MiniSlotsModule(),
+    new RealtimeGatewaysModule(),
+    // The card tables, behind their one switch (Tables:Slot): none of their blocks without it.
+    .. CardTableModules.Of(builder.Configuration),
+    new SicboModule(),
+    new BaccaratModule(),
+    new RouletteModule(),
+    new XengModule(),
+    new KenoModule(),
+    new XiDachModule(),
+    new CoUpModule(),
+    new Cc30SlotsModule(),
+    new PokerAofModule(),
+    new ChanModule(),
+    // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
+    new LiveModule(),
+    // The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.
+    new C5LiveModule(),
+    // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
+    new Cc30Module(),
+    new BauCuaLocThuModule(),
+    new BauCuaClassicModule(),
+    new XocDiaTuLinhModule(),
+    new XocDiaClassicModule(),
+    new RongHoModule(),
+    new AviatorModule(),
+    new SunRongModule(),
+    new QilinModule(),
+    new BlackjackModule(),
+    new LoDeSieuTocModule(),
+    new LoDeClassicModule(),
+    new TrenDuoiModule(),
+    new BanCaModule(),
+];
+builder.AddModules(modules);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
 app.MapPlatformHealth();
-app.MapRealtimeEndpoints();
-app.MapCc30();
-app.MapC5Live();
-// The live lanes' own routes (ILiveRoutes, live-core-12): each registered by its game's line in LiveGameCatalog.
-app.MapLiveRoutes();
-app.MapCc30Rest();
-app.MapSicboRest();
-app.MapLoDeSieuToc();
-app.MapLoDeClassic();
-app.MapBaccaratRest();
-app.MapRouletteRest();
-app.MapXengRest();
-app.MapKenoRest();
-app.MapXiDachRest();
-app.MapChanRest();
-app.MapCoUpRest();
-app.MapCc30SlotRest();
-app.MapPokerAofRest();
-app.MapBanCa();
+app.MapModules(modules);
 
 await app.RunAsync();
 return 0;
