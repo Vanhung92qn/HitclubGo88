@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tái cấu trúc B1: GameHost, Api, Worker ghép từ khối — mỗi game một dòng trong danh sách (nhánh `restructure/b1`)
+
+- **Việc** (bước B1 của `docs/KE-HOACH-TAI-CAU-TRUC.md`; plan lead gốc duyệt 15/12): ba host dựng từ một danh sách khối, TẠI CHỖ — không
+  dời tệp, hành vi không đổi. Giao diện khối (`IHostModule`, `HostModules`, đóng băng ở FrozenSeams) đã gộp main sớm (`4ad37c34`), B3 dùng chung.
+- **Nghiệp vụ đổi**: không. Không chạm tiền, giao thức, dây, lược đồ, migration.
+- **Tệp chính**:
+  - Chốt kiểm (B0): `backend/tests/Platform.GameHost.Tests/Composition/` (`HostComposition.cs`, `GameHostCompositionTests.cs`, golden
+    `gamehost.{sunwin,hitclub}{,-slot1}.txt`) và `backend/tests/Platform.Api.Tests/Composition/` (`ApiCompositionTests.cs`,
+    `WorkerCompositionTests.cs`, golden `api.*`, `worker.*`). Mỗi tệp: dịch vụ theo kiểu (trong kiểu giữ thứ tự), dịch vụ nền theo thứ tự
+    khởi động, endpoint; GameHost thêm bảng zone, đường phòng nhà, các registry theo thứ tự; Worker thêm 29 lệnh. Ghi lại:
+    `HOST_COMPOSITION_RECORD=<thư mục>`. Platform.Api.Tests nay tham chiếu Platform.Worker (`Aliases="worker"`).
+  - GameHost: `Program.cs` (mảng `IGameHostModule[]`), 30 tệp `*Module.cs` trong thư mục từng game/bản; `Realtime/RealtimeEndpoints.cs` (khung
+    tách đôi `AddRealtimeEndpoints` + `AddRealtimeGateways`, Tài Xỉu và mini slot thành khối đứng giữa; `AddLobbyTables` ra riêng);
+    `Games/CardTableHosting.cs` (bỏ 7 họ) + `Games/CardTableModules.cs` (mới: đọc `Tables:Slot` MỘT chỗ; khối bàn bài + 7 khối họ).
+  - Api: `Program.cs` (`ApiFrameModule` → khối REST theo dây → `LiveRelayApiModule`), `Dialects/RestDialects.cs` (`RestModules` trả danh sách
+    khối), 8 tệp khối; `UseRateLimiter` dời từ map của `/id` và REST đời B sang `ApiFrameModule`.
+  - Worker: `Program.cs` (bảng lệnh = lệnh nền + lệnh của khối, `Add` ném khi trùng), `ChanWorkerModule.cs` (chan-void),
+    `SlotsWorkerModule.cs` (`AddSlotDayBuilder`, vẫn cuối); `tools/test_worker_commands.py` đọc thêm `*WorkerModule.cs`.
+- **Kiểm** (PG 55481, nền `4e4c7721`):
+  - 8 tệp golden chụp ở B0 trên mã main: sau B2–B4 khác 0 dòng.
+  - Build 0 cảnh báo; Platform.Architecture.Tests 106/106; Platform.Api.Tests 138/138; GameHost chọn lọc (socket, Dual, phòng, cc30, Live,
+    bàn bài, đời B, composition) 895/896; `test_worker_commands.py` 6/6.
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, xanh lại):
+    - B0: bỏ Keno · đảo `AddLiveMoney`/`AddC5Live` · map trùng một tuyến · bỏ live relay (Api) + chan-void (Worker) ⇒ đều ĐỎ.
+    - GameHost: bỏ `KenoModule` · `LiveModule` sau `C5LiveModule` · `TaiXiuModule` sau `RealtimeGatewaysModule` ⇒ 4/4 golden ĐỎ; bỏ
+      `TienLenModule` ⇒ 2 golden có slot + `TableHostTests` ĐỎ.
+    - Api: bỏ `LiveRelayApiModule` ⇒ 2 golden + `RestDialectTests` ĐỎ · bỏ `LobbyApiModule` ⇒ golden Sunwin ĐỎ · bỏ `ApiFrameModule` ⇒
+      `IdEndpointGuardTests` (giới hạn 120/phút) ĐỎ.
+    - Worker: bỏ `ChanWorkerModule` ⇒ 2 golden ĐỎ và `test_worker_commands.py` ĐỎ.
+  - `tools/sunwin_frozen.py 4e4c7721..HEAD` exit 1: 15 tệp của Sunwin, đều là tệp khối MỚI một lớp gọi lại extension cũ (14 khối GameHost
+    của game chỉ Sunwin có, `ChanWorkerModule.cs`); không tệp Sunwin có sẵn nào bị sửa — trình lead.
+- **Cạm bẫy và đánh đổi**:
+  - Golden không thấy middleware và thân factory (handler/factory in bằng kiểu khai báo + tên phương thức hay "lambda"). Khung API chỉ có
+    `IdEndpointGuardTests` giữ, và chỉ trên dây Sunwin.
+  - Middleware chỉ ở khối khung đứng ĐẦU: GameHost `RealtimeModule` (rate limiter, WebSockets), Api `ApiFrameModule` (rate limiter). Thứ tự
+    middleware của `WebApplication` chỉ theo các lệnh `Use…` nên dời `UseRateLimiter` không đổi pipeline.
+  - 7 khối họ bàn bài nằm ở `Games/CardTableModules.cs`, không ở thư mục họ: `*PlugInTests` cấm thư mục họ nhắc `Platform.Infrastructure`.
+    `AddCardTables` không có slot nay ném (trước: không đăng ký gì) — chỉ khối bàn bài gọi nó, dưới công tắc.
+  - Bài `A_sunwin_host_has_no_dem_la_or_mien_nam` trả "bận" khi máy tải nặng (chính bài đã ghi điều này); chạy riêng 3/3 xanh.
+  - Để bước C/D: `LiveGameCatalog` (13 game Live) vẫn gọi ở cuối `AddLiveMoney`; phần game bên trong REST của dòng (`/gw/sa/` slot, Trên
+    Dưới; bảng xếp hạng, lịch sử đời B) chưa tách theo game; `ZoneCommands.ForHost`/`ForGenerationB` ở khung Realtime nhưng tham chiếu lệnh
+    game (Tài Xỉu, slot, Trên Dưới, Live đời B, MD5, Volta) ⇒ phải dời vào dòng hoặc thành đường nối "khối nộp tuyến zone".
+
 ## 2026-12-15 — Tái cấu trúc B4: ba luồng migration — luồng nền rồi luồng dòng, mỗi luồng một bảng lịch sử (nhánh `restructure/b4`)
 
 - **Việc** (bước B4 của `docs/KE-HOACH-TAI-CAU-TRUC.md` §2.5; plan lead gốc duyệt 15/12: Q1 dời thân migrator vào thư viện, Q2 schema `game`
