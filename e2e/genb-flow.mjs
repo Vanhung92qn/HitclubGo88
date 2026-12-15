@@ -29,7 +29,10 @@
 //                     300 of gid 2 (K8), quick play, the start button once the other seat is ready, "Không Sâm", cards picked and played or
 //                     passed; halfway the page is reloaded and comes back to its seat by cmd 100's lr (202 re:true); the 701 on screen = the
 //                     ledger, the round Settled, on the ledger only the two seats and the rake moved; no frame told the page a card of the
-//                     other seat (K3)
+//                     other seat (K3). With E2E_CARD_GID 1 or 11, rounds of Tiến Lên instead (tienLenCardsPhase): the table's name and stake
+//                     before the start, the free tricks the page leads shown as free (Miền Nam: told by nR, three demanded), the 252s on the ledger
+//   E2E_PHASE=cards4  Miền Nam (gid 11) at a table of four the page makes through its "create a table" popup, against three seats on node's
+//                     sockets (E2E_USERNAME2..4), one of them knocked out: what the page shows when a seat goes out (tienLenFourPhase)
 // Every phase demands: no CSP violation (the page's securitypolicyviolation and the browser's own issues, CDP), no uncaught error, no request
 // to another origin, no HTTP 5xx, every REST answer HTTP 200 (the client reads no body otherwise, §2.7). The first three excuse only the
 // known defects of the one build KNOWN_DEFECTS names, by their exact signature, each only when it comes whole.
@@ -40,6 +43,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, devices } from 'playwright';
 import { cmd, genbSite, ledgerAccounts, movedAccounts, roundMoved, roundNet } from './genb-socket.mjs';
+import { DEAL, FINISH, MOVE, PLAY, TIEN_LEN, TO_ACT, chooseMove, sameCards } from './genb-tienlen.mjs';
 
 const env = process.env;
 const cfg = {
@@ -55,9 +59,15 @@ const cfg = {
   workerDll: env.E2E_WORKER_DLL,
   appConnection: env.E2E_APP_CONNECTION,
 };
-// The second seat of the phase cards, on node's socket.
+// The card game of the phase cards, by the client's gid (genb-local.mjs, E2E_CARD_GID): 2 Sâm, 1 Đếm Lá, 11 Miền Nam.
+cfg.gid = Number(env.E2E_CARD_GID ?? '2');
+// The second seat of the phase cards, on node's socket; the phase cards4 seats a third and a fourth too.
 const second = { username: env.E2E_USERNAME2, password: env.E2E_PASSWORD2 };
-if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards'].includes(cfg.phase) || (cfg.phase === 'cards' && (!second.username || !second.password))) {
+const third = { username: env.E2E_USERNAME3, password: env.E2E_PASSWORD3 };
+const fourth = { username: env.E2E_USERNAME4, password: env.E2E_PASSWORD4 };
+const seatsOf = { cards: [second], cards4: [second, third, fourth] };
+if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4'].includes(cfg.phase)
+  || (seatsOf[cfg.phase] ?? []).some((p) => !p.username || !p.password) || (cfg.phase === 'cards4' && cfg.gid !== 11)) {
   console.error('genb-flow.mjs is run by e2e/genb-local.mjs');
   process.exit(2);
 }
@@ -388,6 +398,85 @@ function installHelpers() {
       const button = node.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable);
       return button && this.press(button) ? 'pressed' : `the ${what} button cannot be pressed`;
     },
+    // ---- The phase cards at Tiến Lên (E2E_CARD_GID 1: TLDLController, 11: TLMNRemakeController): the same reading of a table, and what a
+    // player sees of a free trick — the pass button hidden, the table cleared (isNewRound, listCardOnTable: TLMN:745-751, 1023-1053) —, and
+    // the table's own words: the game's name (CardGameTableController.init ← getNameGame, GC:147; CGTC:85-87) and the stake
+    // (setGameConfig: StringUtil.formatMoneyNumber(b), CGTC:171-172).
+    tl(name) {
+      const c = this.live(name);
+      const gp = this.manager('GamePlayManager');
+      const table = c && c.cardGameTableController;
+      const shown = (n) => Boolean(n && this.seen(n));
+      const label = (l) => (l && l.node && this.seen(l.node) ? l.string : null);
+      const me = c && c._thisPlayerView;
+      const cards = c && c.myCardSet ? c.myCardSet.listCardNodes.filter((x) => x && x.isValid && x.node && x.node.activeInHierarchy) : [];
+      return {
+        scene: (this.scene() || {}).name || null,
+        table: Boolean(c),
+        quickPlay: Boolean(this.quickPlayButton()),
+        roomId: gp ? gp.roomID : null,
+        myTurn: Boolean(c && c.isMyTurn),
+        newRound: Boolean(c && c.isNewRound),
+        onTable: c && Array.isArray(c.listCardOnTable) ? c.listCardOnTable.length : null,
+        play: shown(c && c.btnDanhBai),
+        pass: shown(c && c.btnBoLuot),
+        start: shown(table && table.startBtn),
+        hand: cards.map((x) => x.serverCode),
+        picked: cards.filter((x) => x.isSelected).map((x) => x.serverCode),
+        money: me ? me._money : null,
+        name: table ? label(table.lbNameGame) : null,
+        nameImage: Boolean(table && table.imageNameGame && this.seen(table.imageNameGame.node) && table.imageNameGame.spriteFrame),
+        stake: table ? label(table.lbMucCuoc) : null,
+      };
+    },
+    // The "create a table" popup (TaoBanViewController, T631): its sizes (initUser: 2 and 4 at Tiến Lên), which is checked, whether its
+    // password field shows (patch V2 hides it), its stakes (loadData: 311's b) and the one under the middle of its scroll, as btnOKPress
+    // picks it (an item every 120 px).
+    createPopup() {
+      const p = this.live('TaoBanViewController');
+      if (!p || !this.seen(p.node)) return { shown: false };
+      const x = Math.abs(p.scrollView.getScrollOffset().x);
+      let index = Math.floor(x / 120);
+      if (x - 120 * index > 60) index++;
+      const items = p.listBetItem.filter((i) => i.node.active);
+      return {
+        shown: true, sizes: [p.maxPlayer1, p.maxPlayer2, p.maxPlayer3], two: p.checkBoxPlayer1.isChecked, four: p.checkBoxPlayer2.isChecked,
+        password: p.edtPassword.node.activeInHierarchy, stakes: items.map((i) => i.value), index, stake: items[index] ? items[index].value : null,
+        moving: p.scrollView.isAutoScrolling(),
+      };
+    },
+    // A tap in the popup: "four" its "4 Người" box (a cc.Toggle turns on its click; its container turns "2 Người" off), "previous" its "−"
+    // arrow (onClickPrevius: one stake down, scrolled in 0.2 s).
+    createPopupTap(what) {
+      const p = this.live('TaoBanViewController');
+      if (!p || !this.seen(p.node)) return 'no popup';
+      if (what === 'four') return this.press(p.checkBoxPlayer2) ? 'pressed' : 'the box cannot be pressed';
+      return this.pressIn(p.node, 'onClickPrevius') ? 'pressed' : 'the arrow cannot be pressed';
+    },
+    // The client's own formatting of an amount (StringUtil.formatMoneyNumber), as the table writes its stake.
+    formatMoney(amount) {
+      try {
+        const m = window.__require('StringUtil');
+        const util = (m && m.default) || m;
+        return util && typeof util.formatMoneyNumber === 'function' ? util.formatMoneyNumber(amount) : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    tlPress(name, what) {
+      const c = this.live(name);
+      const table = c && c.cardGameTableController;
+      const node = { play: c && c.btnDanhBai, pass: c && c.btnBoLuot, start: table && table.startBtn }[what];
+      if (!node || !this.seen(node)) return `no ${what} button on screen`;
+      const button = node.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable);
+      return button && this.press(button) ? 'pressed' : `the ${what} button cannot be pressed`;
+    },
+    tlPick(name, code) {
+      const c = this.live(name);
+      const card = c && c.myCardSet && c.myCardSet.listCardNodes.find((x) => x && x.serverCode === code);
+      if (!card) return 'no such card in the hand';
+      return this.pressIn(card.node, 'onCardClicked') ? 'pressed' : 'the card cannot be pressed';
+    },
     // A card of the hand tapped (the card prefab's button: GameCardSprite.onCardClicked, which lifts it; GCS:433-441).
     pickCard(code) {
       const c = this.live('SamLocRemakeController');
@@ -450,9 +539,10 @@ function installHelpers() {
 
 // ------------------------------------------------------------------------------------------------ the recorder
 const SECRET_KEYS = new Set(['accessToken', 'token', 'token2', 'signature', 'session_id', 'sessionId', 'password', 'pwd', 'jwt', 'handle', 'captcha', 'fg', 'fg_id']);
+// An empty value hides nothing and is kept: a check may need to see that a password went out empty (308's pwd, lr's).
 function redact(value) {
   if (Array.isArray(value)) return value.map(redact);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SECRET_KEYS.has(k) ? '…' : redact(v)]));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SECRET_KEYS.has(k) ? (v === '' ? '' : '…') : redact(v)]));
   if (typeof value === 'string' && /^[A-Za-z0-9._~+/=-]{24,}$/.test(value)) return '…';
   return value;
 }
@@ -1157,6 +1247,312 @@ async function cardsPhase(browser, rec, shots) {
   await context.close();
 }
 
+// ---- E2E_PHASE=cards at Tiến Lên (E2E_CARD_GID 1: Đếm Lá 2001, 11: Miền Nam 3001; card-table steps B4, B5; e2e plan E4): the page plays
+// rounds through its own buttons against a second seat on node's socket, as the Sâm round above. Before the first start the table must
+// show the game's name and its stake (300 and 307 under the client's gid); every free trick the page leads is one it was told: the pass
+// button hidden, the table cleared — on Miền Nam within the 251 that says nR true (the patched client V1 follows nR, TLMN:625-661, 685-711),
+// and three of them are demanded (MIN_FREE_TO_PAGE); Đếm Lá's frames never say nR. Halfway through the first round the page is reloaded and
+// comes back to its seat by cmd 100's lr. Each 252: every m the ledger's balance, the page's seat showing its own.
+const TL_CONTROLLERS = { 1: 'TLDLController', 11: 'TLMNRemakeController' };
+// The game's scene (its bundle's config: tldl/TLDL/TLDLScene.fire, tlmnremake/TLMNRemake/TLMNRemakeScene.fire): the room list shows in it
+// while the table's controller still sleeps.
+const TL_SCENES = { 1: 'TLDLScene', 11: 'TLMNRemakeScene' };
+const TL_NAMES = { 1: 'TIẾN LÊN ĐẾM LÁ', 11: 'TIẾN LÊN MIỀN NAM' };   // getNameGame (TLDLController.ts:174-176; TLMNRemakeController.ts:183-185)
+const MIN_FREE_TO_PAGE = 3;
+const TL_MOST_ROUNDS = 4;
+const TL_RESULT_MS = 8_000;
+
+// The page's move on its turn, through its own buttons: the move's cards lifted, and no other (a tap toggles a card; the hand takes taps
+// only once it is dealt, TLMN/TLDL callbackCardSetReady), then "Đánh"; or "Bỏ lượt".
+async function pagePlays(page, ctl, move) {
+  if (move.cmd !== 253) return { by: 'page', pass: await page.evaluate((name) => window.__genb.tlPress(name, 'pass'), ctl) };
+  const now = await page.evaluate((name) => window.__genb.tl(name), ctl);
+  const picks = [];
+  for (const card of [...now.picked.filter((c) => !move.cs.includes(c)), ...move.cs.filter((c) => !now.picked.includes(c))]) {
+    picks.push(await page.evaluate(([name, c]) => window.__genb.tlPick(name, c), [ctl, card]));
+    await sleep(250);
+  }
+  const lifted = (await page.evaluate((name) => window.__genb.tl(name), ctl)).picked;
+  return {
+    by: 'page', cards: move.cs, picks, lifted,
+    play: sameCards(lifted, move.cs) ? await page.evaluate((name) => window.__genb.tlPress(name, 'play'), ctl) : 'not pressed: other cards lifted',
+  };
+}
+const taken = (action) => action.pass === 'pressed' || action.play === 'pressed';
+// The moves a seat made in a round, as a socket was told them: its 251s, and the 252's fP when its play ended the round.
+const madeBy = (frames, id) => frames.filter(cmd(MOVE)).filter((f) => f[1].fP?.uid === id).length
+  + frames.filter(cmd(FINISH)).filter((f) => f[1].fP?.uid === id && f[1].fP.dCs?.length > 0).length;
+
+async function tienLenCardsPhase(browser, rec, shots) {
+  const gid = cfg.gid;
+  const game = TIEN_LEN[gid];
+  const ctl = TL_CONTROLLERS[gid];
+  const mienNam = gid === 11;
+  const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ownerId = playerId(cfg.username);
+  const guestId = playerId(second.username);
+  const ledgerBefore = { owner: ledger(cfg.username), guest: ledger(second.username) };
+  const tl = () => page.evaluate((name) => window.__genb.tl(name), ctl);
+
+  // 1. In, with auto-login on.
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
+  const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
+  rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
+
+  // 2. The game's tile (vgcg_1, vgcg_11: LobbyConstants.ts:9, 18): its scene, its room list, a 300 of its gid.
+  const fromTile = rec.frames.length;
+  const tile = await waitFor(page, (id) => {
+    const opened = window.__genb.openGame(id);
+    return { ok: opened !== 'no tile', opened, tiles: window.__genb.tiles() };
+  }, `vgcg_${gid}`, 30_000, `the tile vgcg_${gid}`);
+  const listed = await waitFor(page, ([name, scene]) => {
+    const s = window.__genb.tl(name);
+    return { ok: s.scene === scene && s.quickPlay, s };
+  }, [ctl, TL_SCENES[gid]], 120_000, `the room list of ${game.name}`);
+  const list300 = await frameAfter(rec, fromTile, onCard('sent', (f) => f.cmd === 300), 20_000);
+  rec.step(`the ${game.name} tile: its scene, its room list, a 300 of gid ${gid} sent`, listed.ok && bodyOf(list300)?.gid === gid,
+    { tapped: tile.ok ? tile.opened : tile.last, sent300: bodyOf(list300) ?? null, scene: listed.s?.scene ?? listed.last?.s?.scene });
+  await page.screenshot({ path: path.join(cfg.artifacts, `rooms-${shots.tag}.png`) });
+
+  // 3. Quick play: 307 of the gid, its ri, the join, the table — and on it the game's name and the stake of ri, before anything starts.
+  let from = rec.frames.length;
+  const pressed = await page.evaluate(() => {
+    const b = window.__genb.quickPlayButton();
+    return b ? window.__genb.press(b) : false;
+  });
+  const asked = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 307));
+  const ticket = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 307));
+  const joinSent = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3));
+  const joined = await frameAfter(rec, from, onCard('received', (f) => f.type === 3));
+  const snapshot = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202));
+  const ri = bodyOf(ticket)?.ri;
+  const tableId = joined?.frame?.[3];
+  const stakeWords = await page.evaluate((b) => window.__genb.formatMoney(b), ri?.b ?? 0);
+  const seated = await waitFor(page, ([name, words]) => {
+    const s = window.__genb.tl(name);
+    return { ok: s.table && !s.quickPlay && s.money !== null && s.stake === words, s };
+  }, [ctl, stakeWords], 20_000, 'the table on screen');
+  rec.step(`quick play: 307 gid ${gid} inc false sent; ri a pool under gid ${gid}; [3,"Simms",rid,""]; [3,true,0,table,""]; 202 gS 1, each row As, pi and a; the table on screen`,
+    pressed && bodyOf(asked)?.gid === gid && bodyOf(asked)?.inc === false && ri?.gid === gid && ri.rid >= 2_000_000_000
+    && JSON.stringify(joinSent?.frame) === JSON.stringify([3, 'Simms', ri.rid, '']) && joined?.frame?.[1] === true && tableId > 0
+    && bodyOf(snapshot)?.gS === 1 && bodyOf(snapshot).ps.every((row) => row.As && typeof row.pi === 'boolean' && row.a === '') && seated.ok,
+    { ri: ri ?? null, joined: joined?.frame ?? null, money: seated.s?.money ?? seated.last?.s?.money });
+  const onScreen = seated.s ?? seated.last?.s ?? {};
+  await page.screenshot({ path: path.join(cfg.artifacts, `table-${shots.tag}.png`) });
+  rec.step(`before the start, the table shows the game's name (${TL_NAMES[gid]}, or its image) and the stake of ri (${ri?.b}: "${stakeWords}")`,
+    typeof stakeWords === 'string' && onScreen.stake === stakeWords && (onScreen.name === TL_NAMES[gid] || (onScreen.name === null && onScreen.nameImage)),
+    { name: onScreen.name, nameImage: onScreen.nameImage, stake: onScreen.stake, stakeWords, b: ri?.b, scene: onScreen.scene, screenshot: `table-${shots.tag}.png` });
+
+  // 4. The second seat, on node's socket: the same pool, the same table.
+  const guestSession = await site.logIn(cfg.profilePath, second.username, second.password);
+  const guest = await site.cardSocket(cfg.profilePath, guestSession);
+  const lobbyFrame = (command, extra) => [6, 'Simms', 'channelPlugin', { cmd: command, aid: '1', gid, ...extra }];
+  let at = guest.card.frames.length;
+  guest.card.send(lobbyFrame(307, { aid: 1, inc: false }));
+  const guestTicket = await guest.card.next(cmd(307), 15_000, at);
+  at = guest.card.frames.length;
+  guest.card.send([3, 'Simms', guestTicket?.[1]?.ri?.rid, '']);
+  const guestJoined = await guest.card.next((f) => Array.isArray(f) && f[0] === 3, 15_000, at);
+  rec.step('the second seat (node) is sent to the same pool and lands at the same table', guestTicket?.[1]?.ri?.rid === ri.rid && guestJoined?.[1] === true && guestJoined[3] === tableId);
+  await sleep(1_000);
+
+  const freeToPage = [];
+  const runs = [];
+  let reload = null;
+  let pageHand = [];
+  // Kept as it grows: a run that fails still leaves every round's actions in the artifact.
+  rec.cardsRun = { gid, book: game.book, tableId, runs, freeToPage };
+  for (let number = 1; number <= TL_MOST_ROUNDS; number++) {
+    const played = runs.filter((r) => !r.instant).length;
+    if (reload && played >= 1 && freeToPage.filter((f) => f.ok).length >= (mienNam ? MIN_FREE_TO_PAGE : 1)) break;
+    if (number > 1) await sleep(TL_RESULT_MS);
+    const accountsBefore = ledgerAccounts(query);
+    const roundFrom = rec.frames.length;
+    const startGuest = guest.card.frames.length;
+    // The other seat ready (once the table waits again: a ready during the result is dropped), then the page's start button.
+    let startShown = { ok: false };
+    for (let attempt = 0; attempt < 10 && !startShown.ok; attempt++) {
+      guest.card.send([5, 'Simms', tableId, { cmd: 5 }]);
+      startShown = await waitFor(page, (name) => ({ ok: window.__genb.tl(name).start }), ctl, 2_500, 'the start button').catch(() => ({ ok: false }));
+    }
+    from = rec.frames.length;
+    const started = startShown.ok ? await page.evaluate((name) => window.__genb.tlPress(name, 'start'), ctl) : 'no start button';
+    const startSent = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 5));
+    const first = await frameAfter(rec, from, onCard('received', (f) => f.cmd === DEAL || f.cmd === FINISH));
+    rec.step(`round ${number}: the start pressed, {cmd:5} sent, a 250 (or a win at the deal, a 252)`, started === 'pressed' && Boolean(startSent) && Boolean(first), { started });
+    const round = query(`SELECT id FROM game.card_round WHERE table_id = ${tableId} ORDER BY id DESC LIMIT 1`);
+    const run = { number, round, instant: first.cmd === FINISH, actions: [], untaken: [], free: [] };
+    runs.push(run);
+    let otherHand = [];
+    if (!run.instant) {
+      const guestDeal = await guest.card.next(cmd(DEAL), 20_000, startGuest);
+      const shown = await waitFor(page, ([name, n]) => {
+        const s = window.__genb.tl(name);
+        return { ok: s.hand.length === n, s };
+      }, [ctl, 13], 15_000, 'the hand on screen');
+      pageHand = bodyOf(first)?.cs ?? [];
+      otherHand = guestDeal?.[1]?.cs ?? [];
+      rec.step(`round ${number}: 250 with lpi of both and thirteen cards, the thirteen on screen; the other seat's none of them`,
+        [ownerId, guestId].every((id) => bodyOf(first)?.lpi?.includes(id)) && pageHand.length === 13 && otherHand.length === 13
+        && pageHand.every((c) => !otherHand.includes(c)) && shown.ok && sameCards(shown.s.hand, pageHand), { onScreen: shown.s?.hand?.length ?? shown.last?.s?.hand?.length });
+      if (number === 1) await page.screenshot({ path: path.join(cfg.artifacts, `dealt-${shots.tag}.png`) });
+      run.dealt = { page: [...pageHand], other: [...otherHand] };
+
+      // The play: the other seat's socket is the clock (every 251, in order).
+      let pageActedOn = -1;
+      let guestActedOn = -1;
+      let hold = false;
+      const finishAt = Date.now() + 240_000;
+      const finished = () => guest.card.frames.slice(startGuest).find(cmd(FINISH));
+      while (!finished() && Date.now() < finishAt) {
+        const turns = guest.card.frames.slice(startGuest).filter(cmd(MOVE));
+        const last = turns.at(-1)?.[1];
+        const plays = turns.map((t) => t[1].fP).filter((fP) => fP?.dCs?.length);
+        const lastPlay = plays.at(-1) ?? null;
+        const down = plays.reduce((n, fP) => n + fP.dCs.length, 0);
+        const toAct = last ? last.tP?.uid : bodyOf(first)?.tP?.uid;
+        // A free trick as each client reads it: Miền Nam the 251's nR (V1), Đếm Lá its own last play or none (TLDL).
+        const freeFor = (id) => (mienNam ? (last ? last.nR === true : true) : lastPlay === null || lastPlay.uid === id);
+        if (toAct === guestId && guestActedOn !== turns.length && !hold) {
+          if (!reload && number === 1 && down >= 8) {
+            hold = true;
+          } else {
+            guestActedOn = turns.length;
+            const hand = otherHand.filter((c) => !plays.some((fP) => fP.uid === guestId && fP.dCs.includes(c)));
+            const free = freeFor(guestId);
+            const move = chooseMove(hand, free ? null : lastPlay?.dCs, free);
+            guest.card.send([5, 'Simms', tableId, move]);
+            run.actions.push({ by: 'node', move });
+          }
+        }
+        if (hold && !reload) {
+          const before = await tl();
+          from = rec.frames.length;
+          await page.reload();
+          const lobbyBack = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 100), 90_000);
+          const rejoin = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3), 90_000);
+          const answer = await frameAfter(rec, from, onCard('received', (f) => f.type === 3), 30_000);
+          const resume = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202), 30_000);
+          const back = await waitFor(page, ([name, n]) => {
+            const s = window.__genb.tl(name);
+            return { ok: s.table && s.hand.length === n, s };
+          }, [ctl, before.hand.length], 60_000, 'the table back on screen');
+          const lr = bodyOf(lobbyBack)?.lr;
+          const ownRow = bodyOf(resume)?.ps?.find((row) => row.uid === ownerId);
+          const otherRows = bodyOf(resume)?.ps?.filter((row) => row.uid !== ownerId) ?? [];
+          reload = { cardsBefore: before.hand.length, lr: lr ? { gid: lr.gid, rid: lr.rid } : null, rejoin: rejoin?.frame ?? null, answer: answer?.frame ?? null, re: bodyOf(resume)?.re, gS: bodyOf(resume)?.gS };
+          rec.step(`the page reloaded mid-round: cmd 100 lr under gid ${gid} names the table; [3,"Simms",rid,"",true]; [3,true,0,rid,""]; 202 re:true gS 4 with its own hand on its own row, no other's cs; the same hand on screen`,
+            lr?.gid === gid && lr.rid === tableId && JSON.stringify(rejoin?.frame) === JSON.stringify([3, 'Simms', tableId, '', true]) && answer?.frame?.[1] === true
+            && bodyOf(resume)?.re === true && bodyOf(resume)?.gS === 4 && sameCards(ownRow?.cs, before.hand) && otherRows.every((row) => !('cs' in row))
+            && back.ok && sameCards(back.s.hand, before.hand), reload);
+          await page.screenshot({ path: path.join(cfg.artifacts, `resumed-${shots.tag}.png`) });
+          hold = false;
+          continue;
+        }
+        if (toAct === ownerId && pageActedOn !== turns.length) {
+          const free = freeFor(ownerId);
+          // What the page shows on its turn; on a free trick, once the client has cleared the table (forceResetNewRound, 0.7 s after the play).
+          // "Đánh" shows on a free trick; on a play to beat only when a card of the hand beats it (danhBai hides it otherwise).
+          const ready = await waitFor(page, ([name, f]) => {
+            const s = window.__genb.tl(name);
+            return { ok: s.myTurn && (f ? s.play && !s.pass && s.onTable === 0 : s.play || s.pass), s };
+          }, [ctl, free], 5_000, 'the page\'s turn').catch((e) => ({ ok: false, last: { s: String(e).slice(0, 200) } }));
+          const s = ready.s ?? ready.last?.s;
+          if (!ready.ok && !(s && s.myTurn)) {
+            await sleep(300);
+            continue;
+          }
+          const move = chooseMove(s.hand, free ? null : lastPlay?.dCs, free);
+          const action = await pagePlays(page, ctl, move);
+          if (!taken(action)) {
+            // Not taken (the hand takes no tap while it is dealt): looked at again, the turn still the page's.
+            run.untaken.push(action);
+            await sleep(300);
+            continue;
+          }
+          pageActedOn = turns.length;
+          run.actions.push(action);
+          if (free && last) {
+            const entry = { round: number, turn: turns.length, nR: last.nR ?? null, passHidden: s ? !s.pass : null, tableCleared: s ? s.onTable === 0 : null };
+            entry.ok = ready.ok && (mienNam ? last.nR === true : last.nR === undefined);
+            freeToPage.push(entry);
+            run.free.push(entry);
+          }
+        }
+        await sleep(300);
+      }
+      const pageActions = run.actions.filter((x) => x.by === 'page');
+      const pageTold = Boolean(await frameAfter(rec, roundFrom, onCard('received', (f) => f.cmd === FINISH), 15_000));
+      // Every move of the page's seat on the wire came from a press of the page that took — none from the server's clock.
+      const wire = guest.card.frames.slice(startGuest);
+      const pageMoves = madeBy(wire, ownerId);
+      rec.step(`round ${number}: it ends, a 252 to both seats; every move of the page's seat on the wire is a press of the page that took`,
+        Boolean(finished()) && pageTold && pageMoves === pageActions.length && pageActions.some((x) => x.play === 'pressed'),
+        { actions: run.actions.length, pageMoves, pagePresses: pageActions.length, untaken: run.untaken.length, finished: Boolean(finished()), pageTold, lastPresses: pageActions.slice(-3), lastUntaken: run.untaken.slice(-2) });
+    }
+
+    // Every 251 of the round, as the page was told it: its seat to act, pS 3; Miền Nam's nR on every one, true exactly after a pass (two
+    // seats), Đếm Lá none.
+    const pageFrames = rec.frames.slice(roundFrom).filter((f) => f.path === '/ws/card' && f.direction === 'received');
+    const moves = pageFrames.filter((f) => f.cmd === MOVE).map((f) => bodyOf(f));
+    const badMoves = moves.filter((m) => m.tP?.pS !== 3 || (mienNam ? typeof m.nR !== 'boolean' || m.nR !== !(m.fP?.dCs?.length > 0) : m.nR !== undefined));
+    rec.step(`round ${number}: every 251 the page was told names the seat to act with pS 3, ${mienNam ? 'nR on every one, true exactly on the free tricks' : 'no nR'}`, badMoves.length === 0,
+      { moves: moves.length, bad: badMoves.slice(0, 3) });
+
+    // The books: the 252's m = the ledger, the page's seat shows its own; Settled under the game; only the two seats and the rake moved.
+    await sleep(1_500);
+    const finish = guest.card.frames.slice(startGuest).find(cmd(FINISH));
+    const ledgerAfter = { owner: ledger(cfg.username), guest: ledger(second.username) };
+    const told = [...(finish[1].fP ? [finish[1].fP] : []), ...finish[1].ps].map((p) => ({ uid: p.uid, m: p.m, mX: p.mX }));
+    const gold = { [ownerId]: ledgerAfter.owner.gold, [guestId]: ledgerAfter.guest.gold };
+    const money = await waitFor(page, ([name, g]) => {
+      const s = window.__genb.tl(name);
+      return { ok: s.money === g, s };
+    }, [ctl, ledgerAfter.owner.gold], 15_000, 'the seat\'s money on screen');
+    const moved = movedAccounts(accountsBefore, ledgerAccounts(query));
+    const net = roundNet(query, round);
+    rec.step(`round ${number}: 252 — every m the ledger's balance, the page's seat shows its own; Settled under ${game.book}; on the ledger only the two seats and one rake account moved`,
+      told.length === 2 && told.every((p) => p.m === gold[p.uid]) && money.ok && query(`SELECT game_id || ':' || status FROM game.card_round WHERE id = ${round}`) === `${game.book}:2`
+      && roundMoved(net, moved, [ownerId, guestId]), { told, ledgerAfter, round: net, onScreen: money.s?.money ?? money.last?.s?.money });
+    await page.screenshot({ path: path.join(cfg.artifacts, `finished-${shots.tag}-${number}.png`) });
+
+    // K3: before the 252, no frame told the page a card the other seat was dealt; it was told its own.
+    if (!run.instant) {
+      const end = pageFrames.findIndex((f) => f.cmd === FINISH);
+      let ownTold = 0;
+      const leaks = [];
+      for (const f of pageFrames.slice(0, end < 0 ? undefined : end)) {
+        for (const holder of holders(f.frame)) {
+          if ((holder.cmd === DEAL || holder.uid === ownerId) && holder.cs.every((c) => !otherHand.includes(c))) ownTold++;
+          else leaks.push({ cmd: f.cmd, uid: holder.uid ?? null });
+        }
+      }
+      rec.step(`round ${number}: no frame before the 252 told the page a card of the other seat, and it was told its own hand`, leaks.length === 0 && ownTold >= 1, { ownTold, leaks: leaks.slice(0, 5) });
+    }
+  }
+  const good = freeToPage.filter((f) => f.ok);
+  rec.step(mienNam
+    ? `the page led ${MIN_FREE_TO_PAGE} free tricks or more, each told by nR true and shown as one (no pass button, the table cleared)`
+    : 'every free trick the page led was shown as one (no pass button, the table cleared), none told by nR',
+  (mienNam ? good.length >= MIN_FREE_TO_PAGE : good.length >= 1) && good.length === freeToPage.length && Boolean(reload),
+  { freeToPage, rounds: runs.length, reloaded: Boolean(reload) });
+
+  // K8: every 300 the page sent from the tile on names the gid.
+  const lists = rec.frames.slice(fromTile).filter(onCard('sent', (f) => f.cmd === 300)).map((f) => bodyOf(f)?.gid);
+  rec.step(`K8: every 300 the page sent in the scene names gid ${gid}`, lists.length > 0 && lists.every((g) => g === gid), { gids: lists });
+  rec.cardsRun = { gid, book: game.book, tableId, runs, freeToPage, reload, otherSeatFrames: guest.card.frames.filter((f) => !cmd(100)(f)) };
+  guest.card.socket.close();
+  await context.close();
+}
+
 // What the three common checks see once this build's known defects are taken out — only when each comes whole, as the defect makes it: C1
 // one page violation (connect-src, that URL), one browser issue and one request to that origin for each, C2 one page error and one
 // cc._throw, both at sortTab, for each, each at most once per lobby the page opened (cmd 100); C3 one page error and one cc._throw, both at
@@ -1247,9 +1643,440 @@ function finalChecks(rec) {
   return ok;
 }
 
+// ---- E2E_PHASE=cards4 (e2e plan E4b; card-table step B5, client patch V1): a table of FOUR of Tiến Lên Miền Nam (gid 11, 3001 in the
+// books), made by the page through its "create a table" popup (TaoBanViewController: "4 Người", the lowest stake; no password field —
+// patch V2) and played through its buttons against three seats on node's sockets that join from the table list (300). The page, B and C
+// play singles (genb-tienlen.mjs); D passes whenever it may and leads only when it must (the first lead of a round), so a round it does
+// not lead knocks it out (cóng). What happens is counted, never arranged — the deal is the server's — and each case is demanded at least
+// once (lead 15/12), every time it comes shown right:
+//   (a) a free trick the page leads right after a seat went out — the trick the seat went out in is over, nR true told the page —: the page
+//       shows a new trick (no pass button, the table cleared);
+//   (b) the page answers the last play of a seat that went out: nR false, the pass button shown, the cards still on the table, no new trick;
+//   (c) a round D is knocked out of without having led: its 252 row lT 1, its m the ledger's.
+// Rounds until the three are met, at most FOUR_MOST_ROUNDS or FOUR_BUDGET_MS; a case not met is reported with the counts and the phase
+// fails. Each round is checked as E3 checks it (places, lT, m and mX on the ledger, two transactions, the same 252 to every seat), the
+// page's seat moved by its presses alone, and K3 on every socket. At the end the page leaves through its back button, the others leave,
+// and the table closes: 3001's open tables as many as before.
+const FOUR_MOST_ROUNDS = 12;
+const FOUR_BUDGET_MS = 33 * 60_000;
+const either = (...commands) => (f) => commands.some((c) => cmd(c)(f));
+
+async function tienLenFourPhase(browser, rec, shots) {
+  const gid = cfg.gid;
+  const game = TIEN_LEN[gid];
+  const ctl = TL_CONTROLLERS[gid];
+  const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ownerId = playerId(cfg.username);
+  const players = [second, third, fourth];
+  const nodeIds = players.map((p) => playerId(p.username));
+  const ids = [ownerId, ...nodeIds];
+  const labels = ['page', 'B', 'C', 'D'];
+  const labelOf = Object.fromEntries(ids.map((id, i) => [id, labels[i]]));
+  const D = nodeIds[2];
+  const openTables = () => Number(query(`SELECT count(*) FROM game.card_table WHERE game_id = ${game.book} AND status = 1`));
+  const openBefore = openTables();
+  const counts = {
+    rounds: 0, instantWins: 0, moves: 0, chops: 0, outs: 0, roundsDForced: 0, roundsDKnockedOut: 0,
+    freeToPage: 0, freeToPageAfterAnOut: 0, freeToPageRightAfterAnOut: 0, pageAnswersAnOut: 0, untakenPresses: 0,
+  };
+  const runs = [];
+  rec.cardsRun = { gid, book: game.book, seats: 4, counts, runs };
+
+  // 1. In, the game's tile, its room list (as tienLenCardsPhase).
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
+  const ledgerBefore = ledger(cfg.username);
+  const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);
+  rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore });
+  const fromTile = rec.frames.length;
+  const tile = await waitFor(page, (id) => {
+    const opened = window.__genb.openGame(id);
+    return { ok: opened !== 'no tile', opened, tiles: window.__genb.tiles() };
+  }, `vgcg_${gid}`, 30_000, `the tile vgcg_${gid}`);
+  const listed = await waitFor(page, ([name, scene]) => {
+    const s = window.__genb.tl(name);
+    return { ok: s.scene === scene && s.quickPlay, s };
+  }, [ctl, TL_SCENES[gid]], 120_000, `the room list of ${game.name}`);
+  const list300 = await frameAfter(rec, fromTile, onCard('sent', (f) => f.cmd === 300), 20_000);
+  rec.step(`the ${game.name} tile: its scene, its room list, a 300 of gid ${gid} sent`, listed.ok && bodyOf(list300)?.gid === gid,
+    { tapped: tile.ok ? tile.opened : tile.last, sent300: bodyOf(list300) ?? null, scene: listed.s?.scene ?? listed.last?.s?.scene });
+
+  // 2. "Tạo bàn" (RoomController.onClickTaoBan, RC:181-190): 311, the popup; "4 Người" and the lowest stake; its OK (btnOKPress, T631:125-150).
+  let from = rec.frames.length;
+  const tapped = await page.evaluate(() => window.__genb.pressAnywhere('onClickTaoBan'));
+  const asked311 = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 311));
+  const told311 = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 311));
+  const shown = await waitFor(page, () => {
+    const p = window.__genb.createPopup();
+    return { ok: p.shown && p.stakes.length > 0, p };
+  }, null, 20_000, 'the create-a-table popup');
+  // The popup scrolls itself to its middle stake 0.1 s after it loads, for 0.5 s, and snaps back onto a stake each time a scroll ends
+  // (its SCROLL_ENDED: never quite at rest): tapped once that first scroll is over — "4 Người", then "−" down to the lowest stake, the
+  // stake read under the middle as btnOKPress reads it.
+  await sleep(1_200);
+  const taps = [await page.evaluate(() => window.__genb.createPopupTap('four'))];
+  for (let i = 0; i < 15; i++) {
+    const p = await page.evaluate(() => window.__genb.createPopup());
+    if (!p.shown || p.index === 0) break;
+    taps.push(await page.evaluate(() => window.__genb.createPopupTap('previous')));
+    await sleep(500);
+  }
+  await sleep(600);
+  const chosen = await waitFor(page, () => {
+    const p = window.__genb.createPopup();
+    return { ok: p.shown && p.four && !p.two && p.index === 0, p };
+  }, null, 10_000, 'four seats and the lowest stake');
+  const popup = chosen.p ?? chosen.last?.p ?? shown.p ?? shown.last?.p;
+  await page.screenshot({ path: path.join(cfg.artifacts, `create-${shots.tag}.png`) });
+  const offered = bodyOf(told311)?.b;
+  rec.step('"Tạo bàn": 311 of gid 11 sent and answered; the popup offers 2 or 4 Người and the stakes of 311, no password field; set to 4 Người and the lowest stake',
+    tapped === true && bodyOf(asked311)?.gid === gid && Array.isArray(offered) && shown.ok && taps.every((t) => t === 'pressed') && chosen.ok
+    && JSON.stringify(popup.stakes) === JSON.stringify(offered) && popup.sizes[0] === 2 && popup.sizes[1] === 4 && !popup.password,
+    { offered, popup, taps: taps.length, screenshot: `create-${shots.tag}.png` });
+  const stake = popup.stake;
+  from = rec.frames.length;
+  const okPressed = await page.evaluate(() => {
+    const p = window.__genb.live('TaoBanViewController');
+    return Boolean(p) && window.__genb.pressIn(p.node, 'btnOKPress');
+  });
+  const sent308 = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 308));
+  const told308 = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 308));
+  const asked = bodyOf(sent308);
+  rec.step('OK: the page sends 308 {cmd:308, aid:1, gid:11, b:<the stake chosen>, Mu:4, iJ:true, inc:false, pwd:""}',
+    okPressed === true && asked?.cmd === 308 && asked.aid === 1 && asked.gid === gid && asked.b === stake && asked.Mu === 4 && asked.iJ === true
+    && asked.inc === false && asked.pwd === '' && Object.keys(asked).length === 8, { sent: sent308?.frame ?? null });
+  const ri = bodyOf(told308)?.ri;
+  // A 308 the server refuses stops the phase here (lead 15/12: reported, never turned into a join from the list).
+  rec.step('308 answered with a ri: gid 11, four seats, the stake, a pool to make a table', ri?.gid === gid && ri.Mu === 4 && ri.b === stake && ri.rid >= 2_000_000_000,
+    { answer: told308?.frame ?? null });
+  const joinSent = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3));
+  const joined = await frameAfter(rec, from, onCard('received', (f) => f.type === 3));
+  const snapshot = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202));
+  const tableId = joined?.frame?.[3];
+  rec.cardsRun.tableId = tableId;
+  const stakeWords = await page.evaluate((b) => window.__genb.formatMoney(b), stake);
+  const seated = await waitFor(page, ([name, words]) => {
+    const s = window.__genb.tl(name);
+    return { ok: s.table && !s.quickPlay && s.money !== null && s.stake === words, s };
+  }, [ctl, stakeWords], 20_000, 'the table on screen');
+  const onScreen = seated.s ?? seated.last?.s ?? {};
+  await page.screenshot({ path: path.join(cfg.artifacts, `table-${shots.tag}.png`) });
+  rec.step(`the page joins its table: [3,"Simms",rid,""]; [3,true,0,table,""]; 202 gS 1 Mu 4; ${game.book} with four seats in the books; on screen the game's name and the stake ("${stakeWords}")`,
+    JSON.stringify(joinSent?.frame) === JSON.stringify([3, 'Simms', ri.rid, '']) && joined?.frame?.[1] === true && tableId > 0
+    && bodyOf(snapshot)?.gS === 1 && bodyOf(snapshot)?.Mu === 4 && query(`SELECT game_id || ':' || seats FROM game.card_table WHERE id = ${tableId}`) === `${game.book}:4`
+    && seated.ok && (onScreen.name === TL_NAMES[gid] || (onScreen.name === null && onScreen.nameImage)),
+    { table: tableId, name: onScreen.name, stake: onScreen.stake, stakeWords, screenshot: `table-${shots.tag}.png` });
+
+  // 3. B, C, D on node's sockets, from the table list: the row of gid 11 at that stake and four seats.
+  const lobbyFrame = (command, extra) => [6, 'Simms', 'channelPlugin', { cmd: command, aid: '1', gid, ...extra }];
+  const sockets = [];
+  for (const [i, p] of players.entries()) {
+    const session = await site.logIn(cfg.profilePath, p.username, p.password);
+    const sock = await site.cardSocket(cfg.profilePath, session);
+    sockets.push(sock);
+    // The table list is read at most once every 2 s a game (LobbyTables.PoolsFor), and the page's own room list asked it moments ago:
+    // asked again, as a player refreshes the list, until the new table shows.
+    let rows = [];
+    let row = null;
+    let lists = 0;
+    for (; lists < 8 && !row; lists++) {
+      if (lists > 0) await sleep(1_500);
+      const at = sock.card.frames.length;
+      sock.card.send(lobbyFrame(300));
+      rows = (await sock.card.next(cmd(300), 15_000, at))?.[1]?.rs ?? [];
+      row = rows.find((r) => r.gid === gid && r.b === stake && r.Mu === 4) ?? null;
+    }
+    const at = sock.card.frames.length;
+    if (row) sock.card.send([3, 'Simms', row.rid, '']);
+    const answer = row ? await sock.card.next((f) => Array.isArray(f) && f[0] === 3, 15_000, at) : null;
+    rec.step(`${labels[i + 1]} (node) joins from 300: the row of gid 11 at that stake and four seats lands at the page's table`,
+      row?.uC >= 1 && answer?.[1] === true && answer[3] === tableId, { row, lists, answer: answer ?? null, rows: row ? undefined : rows.slice(0, 6) });
+  }
+  rec.step('four seated at the table in the books', query(`SELECT count(*) FROM game.card_seat WHERE table_id = ${tableId} AND left_at IS NULL`) === '4');
+  const socketOf = Object.fromEntries(nodeIds.map((id, i) => [id, sockets[i]]));
+  const clock = sockets[0];
+  await sleep(1_000);
+
+  // 4. Rounds, until the three cases are met.
+  const began = Date.now();
+  const met = () => counts.freeToPageRightAfterAnOut >= 1 && counts.pageAnswersAnOut >= 1 && counts.roundsDKnockedOut >= 1;
+  let lastWasInstant = false;
+  for (let number = 1; number <= FOUR_MOST_ROUNDS && !met() && Date.now() - began < FOUR_BUDGET_MS; number++) {
+    if (number > 1) await sleep(lastWasInstant ? 12_500 : 8_000);
+    const accountsBefore = ledgerAccounts(query);
+    const roundsBefore = Number(query(`SELECT count(*) FROM game.card_round WHERE table_id = ${tableId}`));
+    const roundFrom = rec.frames.length;
+    const starts = new Map(sockets.map((s) => [s, s.card.frames.length]));
+    // B, C, D ready, each told to the page (a ready while the table still shows a result is dropped: asked again); then the page's start.
+    for (const [i, sock] of sockets.entries()) {
+      let told = null;
+      for (let attempt = 0; attempt < 8 && !told; attempt++) {
+        const at = rec.frames.length;
+        sock.card.send([5, 'Simms', tableId, { cmd: 5 }]);
+        told = await frameAfter(rec, at, onCard('received', (f) => f.cmd === 5 && bodyOf(f)?.uid === nodeIds[i]), 2_000);
+      }
+      if (!told) rec.step(`round ${number}: ${labels[i + 1]}'s ready is told to the page`, false);
+    }
+    const startShown = await waitFor(page, (name) => ({ ok: window.__genb.tl(name).start }), ctl, 10_000, 'the start button');
+    from = rec.frames.length;
+    const pressed = startShown.ok ? await page.evaluate((name) => window.__genb.tlPress(name, 'start'), ctl) : 'no start button';
+    const startSent = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 5));
+    const firstFrame = await frameAfter(rec, from, onCard('received', (f) => f.cmd === DEAL || f.cmd === FINISH));
+    rec.step(`round ${number}: the start pressed, {cmd:5} sent, a 250 (or a win at the deal, a 252)`, pressed === 'pressed' && Boolean(startSent) && Boolean(firstFrame), { pressed });
+    const first = bodyOf(firstFrame);
+    const rowSeen = await until(() => Number(query(`SELECT count(*) FROM game.card_round WHERE table_id = ${tableId}`)) === roundsBefore + 1, 15_000);
+    if (!rowSeen) rec.step(`round ${number}: the round's row`, false);
+    const round = query(`SELECT max(id) FROM game.card_round WHERE table_id = ${tableId}`);
+    const held = query(`SELECT game_id || ':' || dealt || ':' || hold FROM game.card_round WHERE id = ${round}`);
+    if (held !== `${game.book}:4:${game.holdStakes * stake}`) rec.step(`round ${number}: held under ${game.book}, four dealt, ${game.holdStakes} stakes a seat`, false, { held });
+
+    const record = { number, round, instant: first.cmd === FINISH, outs: [], knockedOut: [], dForced: false, free: [], answers: [], presses: [], untaken: [] };
+    runs.push(record);
+    let finish = null;
+    const dealt = {};
+    const hands = {};
+    if (record.instant) {
+      counts.instantWins++;
+      finish = first;
+    } else {
+      dealt[ownerId] = [...first.cs];
+      for (const [i, id] of nodeIds.entries()) {
+        const deal = await sockets[i].card.next(cmd(DEAL), 15_000, starts.get(sockets[i]));
+        if (deal?.[1]?.cs?.length !== 13) rec.step(`round ${number}: 250 to ${labels[i + 1]}, thirteen cards`, false);
+        dealt[id] = [...deal[1].cs];
+      }
+      for (const id of ids) hands[id] = [...dealt[id]];
+      const handShown = await waitFor(page, ([name, n]) => {
+        const s = window.__genb.tl(name);
+        return { ok: s.hand.length === n, s };
+      }, [ctl, 13], 15_000, 'the hand on screen');
+      const all = ids.flatMap((id) => dealt[id]);
+      rec.step(`round ${number}: 250 to each seat, thirteen cards, no card in two hands; the page shows its thirteen`,
+        first.cs.length === 13 && new Set(all).size === 52 && handShown.ok && sameCards(handShown.s.hand, dealt[ownerId]));
+
+      // The play: the clock is B's socket (every 251, in order); each seat acts once on each 251 that names it.
+      let cursor = starts.get(clock);
+      let toAct = first.tP.uid;
+      let onTable = null;
+      let lastPlayBy = null;
+      let freeNext = false;
+      let outInTrick = false;
+      let trickEndedWithOut = false;
+      let last = null;
+      let turn = 0;
+      let acted = -1;
+      const placed = [];
+      let knocked = null;
+      const absorb = () => {
+        while (!finish && cursor < clock.card.frames.length) {
+          const f = clock.card.frames[cursor++];
+          if (!either(MOVE, FINISH)(f)) continue;
+          const body = f[1];
+          const { fP } = body;
+          const played = Array.isArray(fP?.dCs) && fP.dCs.length > 0;
+          let wentOut = false;
+          if (played) {
+            hands[fP.uid] = hands[fP.uid].filter((c) => !fP.dCs.includes(c));
+            onTable = fP.dCs;
+            lastPlayBy = fP.uid;
+            if (fP.mX !== undefined) counts.chops++;
+            if (hands[fP.uid].length === 0) {
+              wentOut = true;
+              if (placed.length === 0) knocked = ids.filter((id) => hands[id].length === 13);
+              placed.push(fP.uid);
+              outInTrick = true;
+              counts.outs++;
+              record.outs.push({ seat: labelOf[fP.uid], place: placed.length, roundGoesOn: cmd(MOVE)(f) });
+            }
+          }
+          if (cmd(FINISH)(f)) {
+            finish = body;
+            return;
+          }
+          counts.moves++;
+          turn++;
+          const { tP, nR } = body;
+          if (tP?.pS !== TO_ACT || !ids.includes(tP.uid) || typeof nR !== 'boolean') rec.step(`round ${number}: a 251 as the contract says`, false, { frame: body });
+          trickEndedWithOut = nR === true ? outInTrick : false;
+          if (nR === true) outInTrick = false;
+          freeNext = nR === true;
+          toAct = tP.uid;
+          last = { body, wentOut };
+        }
+      };
+      const deadline = Date.now() + 300_000;
+      while (Date.now() < deadline) {
+        absorb();
+        if (finish) break;
+        const free = freeNext || lastPlayBy === null;
+        if (acted === turn) {
+          await sleep(200);
+          continue;
+        }
+        if (toAct !== ownerId) {
+          // A seat of node's: D passes whenever it may; on a free trick it must lead.
+          const move = toAct === D && !free ? { cmd: 254 } : chooseMove(hands[toAct], free ? null : onTable, free);
+          if (toAct === D && move.cmd === PLAY) record.dForced = true;
+          acted = turn;
+          socketOf[toAct].card.send([5, 'Simms', tableId, move]);
+          continue;
+        }
+        // The page's turn, as it shows it: a free trick after a 251 (nR true) a new trick; the last play of a seat that went out, to answer.
+        const kind = free ? (turn > 0 ? 'free' : 'lead') : last?.wentOut ? 'answer' : 'beat';
+        const ready = await waitFor(page, ([name, k]) => {
+          const s = window.__genb.tl(name);
+          // "Đánh" shows on a free trick; on a play to answer only when a card of the hand beats it (danhBai: no recommended cards ⇒
+          // btnDanhBai hidden), "Bỏ lượt" alone otherwise.
+          const shows = k === 'free' ? s.play && !s.pass && s.onTable === 0 : k === 'answer' ? s.pass && s.onTable > 0 && !s.newRound : s.play || s.pass;
+          return { ok: s.myTurn && shows, s };
+        }, [ctl, kind], 5_000, 'the page\'s turn');
+        const s = ready.s ?? ready.last?.s;
+        if (!ready.ok && !(s && s.myTurn)) {
+          await sleep(300);
+          continue;
+        }
+        const action = await pagePlays(page, ctl, chooseMove(s.hand, free ? null : onTable, free));
+        if (!taken(action)) {
+          record.untaken.push(action);
+          counts.untakenPresses++;
+          await sleep(300);
+          continue;
+        }
+        acted = turn;
+        record.presses.push(action);
+        if (kind === 'free') {
+          const entry = { turn, nR: last.body.nR ?? null, afterAnOut: placed.length > 0, rightAfterAnOut: trickEndedWithOut, passHidden: !s.pass, tableCleared: s.onTable === 0 };
+          entry.ok = ready.ok && last.body.nR === true;
+          record.free.push(entry);
+          counts.freeToPage++;
+          if (entry.ok && entry.afterAnOut) counts.freeToPageAfterAnOut++;
+          if (entry.ok && entry.rightAfterAnOut) counts.freeToPageRightAfterAnOut++;
+        }
+        if (kind === 'answer') {
+          const entry = { turn, to: labelOf[lastPlayBy], nR: last.body.nR ?? null, passShown: s.pass, onTable: s.onTable, newRound: s.newRound };
+          entry.ok = ready.ok && last.body.nR === false;
+          record.answers.push(entry);
+          if (entry.ok) counts.pageAnswersAnOut++;
+        }
+      }
+      if (!finish) rec.step(`round ${number}: the round ends`, false, { outs: record.outs, turn });
+      record.knockedOut = (knocked ?? []).map((id) => labelOf[id]);
+      if (record.dForced) counts.roundsDForced++;
+
+      // The 252 against what the run saw (as E3): places in the order of the outs, the seat left playing next, the knocked out last.
+      const rows = [finish.fP, ...finish.ps];
+      const byUid = Object.fromEntries(rows.map((r) => [r.uid, r]));
+      const stillPlaying = ids.filter((id) => !placed.includes(id) && !(knocked ?? []).includes(id));
+      const placesOk = rows.length === 4 && placed.every((id, i) => byUid[id]?.wI === i + 1) && stillPlaying.length <= 1
+        && stillPlaying.every((id) => byUid[id]?.wI === placed.length + 1)
+        && (knocked ?? []).every((id) => byUid[id]?.wI > placed.length + stillPlaying.length && byUid[id]?.lT === 1)
+        && ids.filter((id) => !(knocked ?? []).includes(id)).every((id) => byUid[id]?.lT !== 1);
+      rec.step(`round ${number}: 252 — places in the order the seats went out, the seat left playing next, the knocked out last with lT 1, no other lT 1`,
+        placesOk, { places: Object.fromEntries(ids.map((id) => [labelOf[id], byUid[id]?.wI])), lT: Object.fromEntries(ids.map((id) => [labelOf[id], byUid[id]?.lT])),
+          outs: record.outs, knockedOut: record.knockedOut });
+      const pageMoves = madeBy(clock.card.frames.slice(starts.get(clock)), ownerId);
+      rec.step(`round ${number}: every move of the page's seat on the wire is a press of the page that took`, pageMoves === record.presses.length && record.presses.length > 0,
+        { pageMoves, presses: record.presses.length, untaken: record.untaken.length, lastUntaken: record.untaken.slice(-2) });
+      const shownWrong = [...record.free, ...record.answers].filter((e) => !e.ok);
+      rec.step(`round ${number}: every free trick the page led was told by nR and shown as one; every last play of a seat out it answered was shown as one to answer`,
+        shownWrong.length === 0, { free: record.free, answers: record.answers });
+    }
+    if (record.instant) {
+      rec.step(`round ${number}: a win at the deal — one 252 without fP, four rows of thirteen cards, one whR`,
+        !finish.fP && finish.ps?.length === 4 && finish.ps.every((p) => p.cs?.length === 13) && finish.ps.filter((p) => p.whR !== undefined).length === 1);
+    }
+
+    // The books (as E3), and the page's seat shows its own.
+    await sleep(1_500);
+    const settled = query(`SELECT game_id || ':' || status FROM game.card_round WHERE id = ${round}`);
+    const net = roundNet(query, round);
+    const moved = movedAccounts(accountsBefore, ledgerAccounts(query));
+    const told = [...(finish.fP ? [finish.fP] : []), ...finish.ps].map((p) => ({ uid: p.uid, m: p.m, mX: p.mX }));
+    const seatDelta = (id) => net.net.find((a) => a.kind === 'player_main' && a.owner === id)?.delta ?? 0;
+    const rake = net.net.filter((a) => a.kind === 'house_rake_pending');
+    const goldOf = (id) => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${id} AND kind = 1`));
+    const money = await waitFor(page, ([name, g]) => {
+      const s = window.__genb.tl(name);
+      return { ok: s.money === g, s };
+    }, [ctl, goldOf(ownerId)], 15_000, 'the seat\'s money on screen');
+    const booksOk = settled === `${game.book}:2` && told.length === 4 && told.every((p) => p.m === goldOf(p.uid) && p.mX === seatDelta(p.uid))
+      && net.transactions === 2 && net.net.every((a) => a.kind === 'player_main' || a.kind === 'house_rake_pending') && rake.length <= 1
+      && ids.reduce((sum, id) => sum + seatDelta(id), 0) + (rake[0]?.delta ?? 0) === 0
+      && moved.filter((a) => a.kind === 'player_main').every((a) => ids.includes(a.owner) && a.delta === seatDelta(a.owner));
+    rec.step(`round ${number}: every m the ledger's balance, every mX the seat's move on the ledger, the page's seat shows its own; Settled under ${game.book}; only the four seats and the rake moved`,
+      booksOk && money.ok, { told, settled, round: net, onScreen: money.s?.money ?? money.last?.s?.money });
+    if (!record.instant && record.knockedOut.includes('D') && !record.dForced) counts.roundsDKnockedOut++;
+    // The same 252 to every seat; K3 on every socket: before it, no frame told a seat a card of another.
+    const pageFinish = rec.frames.slice(roundFrom).find(onCard('received', (f) => f.cmd === FINISH));
+    const same = [bodyOf(pageFinish), ...await Promise.all(sockets.map((s) => s.card.next(cmd(FINISH), 15_000, starts.get(s)).then((f) => f?.[1])))]
+      .every((b) => JSON.stringify(b) === JSON.stringify(finish));
+    rec.step(`round ${number}: the page and the three seats were told the same 252`, same);
+    if (!record.instant) {
+      const leaks = [];
+      const pageFrames = rec.frames.slice(roundFrom).filter((f) => f.path === '/ws/card' && f.direction === 'received');
+      const views = [[ownerId, pageFrames.slice(0, pageFrames.findIndex((f) => f.cmd === FINISH)).map((f) => f.frame)]];
+      for (const [i, s] of sockets.entries()) {
+        const frames = s.card.frames.slice(starts.get(s));
+        views.push([nodeIds[i], frames.slice(0, frames.findIndex(cmd(FINISH)))]);
+      }
+      let own = 0;
+      for (const [id, frames] of views) {
+        for (const frame of frames) {
+          for (const holder of holders(frame)) {
+            if ((holder.cmd === DEAL || holder.uid === id) && holder.cs.every((c) => dealt[id].includes(c))) own++;
+            else leaks.push({ seat: labelOf[id], cmd: holder.cmd ?? null, uid: holder.uid ?? null });
+          }
+        }
+      }
+      rec.step(`round ${number}: K3 — no frame before the 252 told a seat a card of another, and each seat was told its own hand`, leaks.length === 0 && own >= 4, { own, leaks: leaks.slice(0, 5) });
+    }
+    const refused = [rec.frames.slice(roundFrom).filter(onCard('received', (f) => f.cmd === 1)).map((f) => bodyOf(f)),
+      ...sockets.map((s) => s.card.frames.slice(starts.get(s)).filter(cmd(1)).map((f) => f[1]))].flat();
+    rec.step(`round ${number}: the server refused no move of any seat`, refused.length === 0, { refused: refused.slice(0, 3) });
+    await page.screenshot({ path: path.join(cfg.artifacts, `finished-${shots.tag}-${number}.png`) });
+    counts.rounds++;
+    lastWasInstant = record.instant;
+  }
+  rec.step(`the three cases met: (a) a free trick the page led right after a seat went out ${counts.freeToPageRightAfterAnOut}, (b) the last play of a seat out the page answered ${counts.pageAnswersAnOut}, (c) rounds D was knocked out of without leading ${counts.roundsDKnockedOut}`,
+    met(), counts);
+
+  // 5. Out: the page through its back button and the popup's exit (CardGameTableController.onBackClick, InGameBackPopup.onClickExit), the
+  //    three seats by [4,"Simms",table]; the table closes, 3001's open tables as many as before.
+  await sleep(lastWasInstant ? 12_500 : 8_000);
+  from = rec.frames.length;
+  const back = await page.evaluate(() => window.__genb.pressAnywhere('onBackClick'));
+  const exitShown = await waitFor(page, () => {
+    const p = window.__genb.live('InGameBackPopup');
+    return { ok: Boolean(p) && window.__genb.pressIn(p.node, 'onClickExit') === true };
+  }, null, 10_000, 'the exit of the back popup');
+  const pageLeft = await until(() => query(`SELECT count(*) FROM game.card_seat WHERE table_id = ${tableId} AND player_id = ${ownerId} AND left_at IS NULL`) === '0', 20_000);
+  const listBack = await waitFor(page, ([name, scene]) => {
+    const s = window.__genb.tl(name);
+    return { ok: s.scene === scene && s.quickPlay, s };
+  }, [ctl, TL_SCENES[gid]], 30_000, 'the room list again');
+  rec.step('the page leaves through its back button and the popup\'s exit: its seat left in the books, the room list on screen', back === true && exitShown.ok && Boolean(pageLeft) && listBack.ok,
+    { sent: rec.frames.slice(from).filter(onCard('sent', () => true)).map((f) => f.frame).slice(0, 4) });
+  for (const s of sockets) s.card.send([4, 'Simms', tableId]);
+  const closed = await until(() => query(`SELECT status FROM game.card_table WHERE id = ${tableId}`) === '2', 30_000);
+  const openAfter = openTables();
+  rec.step(`the table the page made closes once every seat left: ${game.book}'s open tables ${openBefore} before, ${openAfter} after`, Boolean(closed) && openAfter === openBefore,
+    { table: tableId, status: query(`SELECT status FROM game.card_table WHERE id = ${tableId}`) });
+  const lists = rec.frames.slice(fromTile).filter(onCard('sent', (f) => f.cmd === 300)).map((f) => bodyOf(f)?.gid);
+  rec.step(`K8: every 300 the page sent in the scene names gid ${gid}`, lists.length > 0 && lists.every((g) => g === gid), { gids: lists });
+  for (const s of sockets) s.card.socket.close();
+  await context.close();
+}
+
 async function main() {
   const rec = new Recorder();
-  const tag = `${cfg.portal}-${cfg.phase}`;
+  const tag = (cfg.phase === 'cards' && cfg.gid !== 2) || cfg.phase === 'cards4' ? `${cfg.portal}-${cfg.phase}-${cfg.gid}` : `${cfg.portal}-${cfg.phase}`;
   const shots = { tag, captcha: `captcha-${tag}.png`, lobby: `lobby-${tag}.png`, condition12: `condition12-${tag}.png` };
   const browser = await chromium.launch({
     headless: process.env.E2E_HEADED !== '1',
@@ -1258,7 +2085,7 @@ async function main() {
   });
   let ok = true;
   try {
-    await ({ closed: closedPhase, open: openPhase, cards: cardsPhase }[cfg.phase])(browser, rec, shots);
+    await ({ closed: closedPhase, open: openPhase, cards: cfg.gid === 2 ? cardsPhase : tienLenCardsPhase, cards4: tienLenFourPhase }[cfg.phase])(browser, rec, shots);
   } catch (error) {
     ok = false;
     await rec.page?.screenshot({ path: path.join(cfg.artifacts, `failed-${tag}.png`) }).catch(() => {});
@@ -1270,7 +2097,8 @@ async function main() {
     ok = finalChecks(rec) && ok;
     await browser.close();
     const { profiles, page: _page, ...kept } = rec;
-    fs.writeFileSync(path.join(cfg.artifacts, `genb-${tag}.json`), JSON.stringify({ portal: cfg.portal, phase: cfg.phase, ok, profileAnswers: profiles.map((p) => p.http), ...kept }, null, 1));
+    const client = { commit: cfg.clientCommit, table: cfg.clientTable, role: env.E2E_CLIENT_ROLE ?? '' };
+    fs.writeFileSync(path.join(cfg.artifacts, `genb-${tag}.json`), JSON.stringify({ portal: cfg.portal, phase: cfg.phase, gid: cfg.gid, client, ok, profileAnswers: profiles.map((p) => p.http), ...kept }, null, 1));
   }
   console.log(`${ok ? 'PASS' : 'FAIL'} genb ${tag}`);
   process.exit(ok ? 0 : 1);

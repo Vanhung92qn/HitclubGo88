@@ -26,7 +26,16 @@
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
-//                       on this run's own database by the worker's game-switch (the portal's stays as the owner sets it)
+//                       on this run's own database by the worker's game-switch (the portal's stays as the owner sets it);
+//                       cardsplaces is genb-cards-places.mjs (no browser: four players at a table of Tiến Lên Miền Nam 3001, places and
+//                       knock-outs counted over up to 20 rounds); cards4 is genb-flow.mjs's table of four of Miền Nam: the page makes it
+//                       through its "create a table" popup and plays against three seats on node's sockets, one of them knocked out
+//                       (tienLenFourPhase). Once the phases are over the game's switch is closed again, as it came in, and read back
+//   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
+//                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001). Its switch is the one opened on this run's database;
+//                       with 1 or 11 cardswire is genb-tienlen-wire.mjs. cardsplaces and cards4 are 11's alone
+//   E2E_CLIENT_ROLE     served | candidate: whether the build at E2E_CLIENT_ROOT is the one the portal serves or a candidate for release,
+//                       written into every artifact of the run beside its commit and its table (required with a card phase)
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
 //   E2E_SITE_HOST       the site's name (default genb.test), mapped to 127.0.0.1 for the browser (Chrome's --host-resolver-rules) and
 //                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
@@ -63,8 +72,29 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
 // Each phase's script (the phases closed and open are the browser's flow, with sign-up closed then open; cards is the browser's flow too).
 const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
-  'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs',
+  'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
+  cards4: 'genb-flow.mjs',
 };
+// The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
+// stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
+// Đếm Lá holds 112 stakes (5,000,000: 20,000), Miền Nam 16 (7,000,000: 200,000).
+const CARD_GAMES = { 2: { book: 2002, coins: '5000000' }, 1: { book: 2001, coins: '5000000' }, 11: { book: 3001, coins: '7000000' } };
+const cardGid = Number(process.env.E2E_CARD_GID ?? '2');
+const cardGame = CARD_GAMES[cardGid];
+const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4'];
+// The phases that seat four players: the three others are made too.
+const FOUR_SEATS = ['cardsplaces', 'cards4'];
+const clientRole = process.env.E2E_CLIENT_ROLE ?? '';
+if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)) {
+  console.error(`E2E_CARD_GID is 2, 1 or 11 (cardsplaces, cards4: 11 alone), got ${process.env.E2E_CARD_GID}`);
+  process.exit(2);
+}
+if (phases.some((p) => CARD_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
+  console.error('E2E_CLIENT_ROLE (served | candidate) is required with a card phase: the artifacts say which build they ran');
+  process.exit(2);
+}
+// Tiến Lên's round without a browser is a script of its own; Sâm's stays genb-cards-wire.mjs.
+if (cardGid !== 2) SCRIPTS.cardswire = 'genb-tienlen-wire.mjs';
 if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
   console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
   process.exit(2);
@@ -156,7 +186,7 @@ const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: appConn
 const dll = (project) => path.join(backend, 'src', project, 'bin', 'Debug', 'net10.0', `${project}.dll`);
 const children = new Map();
 // The card tables: on for a phase that sits at one (Tables:Slot, as a portal's game host holds them), off otherwise as before them.
-const TABLES = phases.some((p) => p === 'cardswire' || p === 'cards');
+const TABLES = phases.some((p) => CARD_PHASES.includes(p));
 const TABLE_SLOT = '1';
 fs.mkdirSync(artifacts, { recursive: true });
 let stopping = false;
@@ -214,22 +244,38 @@ const password = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-
 const worker = (...args) => spawnSync('dotnet', [dll('Platform.Worker'), ...args], {
   encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
 });
-const made = worker('create-account', username, password, `Genb${portal}`, '5000000', '--owner-account');
+const made = worker('create-account', username, password, `Genb${portal}`, TABLES ? cardGame.coins : '5000000', '--owner-account');
 if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);
 }
-// A table's second seat (cardswire), made alike.
-const username2 = `e2e${crypto.randomInt(100000000, 999999999)}`;
-const password2 = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
+// A table's other seats (cardswire: the second; cardsplaces: three more), made alike.
+const extraName = () => `e2e${crypto.randomInt(100000000, 999999999)}`;
+const extraPassword = () => `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
+const others = [2, 3, 4].map(() => [extraName(), extraPassword()]);
+const [[username2, password2], [username3, password3], [username4, password4]] = others;
+let switchBefore = null;
 if (TABLES) {
-  const second = worker('create-account', username2, password2, `Genb${portal}2`, '5000000', '--owner-account');
-  // Sâm 2002 comes in closed (V572): opened here on this run's database alone, as an operator opens it.
-  const opened = second.status === 0 ? worker('game-switch', '2002', 'open', '--by', 'e2e', '--note', 'genb-local cardswire') : second;
+  const seats = phases.some((p) => FOUR_SEATS.includes(p)) ? others : others.slice(0, 1);
+  let made2 = { status: 0 };
+  for (const [i, [name, secret]] of seats.entries()) {
+    if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, cardGame.coins, '--owner-account');
+  }
+  // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584) come in closed: the run's game is opened here on this run's database
+  // alone, as an operator opens it — and closed again once the phases are over.
+  switchBefore = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
+  const opened = made2.status === 0 ? worker('game-switch', String(cardGame.book), 'open', '--by', 'e2e', '--note', `genb-local gid ${cardGid}`) : made2;
   if (opened.status !== 0) {
-    console.error(`FAIL the second player or 2002's switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
+    console.error(`FAIL the other players or ${cardGame.book}'s switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
     process.exit(1);
   }
+  const books = Object.values(CARD_GAMES).map((g) => g.book);
+  const openNow = sql(DATABASE, `SELECT coalesce(string_agg(game_id::text, ',' ORDER BY game_id), '') FROM game.game_switch WHERE open AND game_id IN (${books.join(', ')})`);
+  if (openNow !== String(cardGame.book)) {
+    console.error(`FAIL of the card games ${books.join(', ')} the run's database has open ${openNow || 'none'}, not ${cardGame.book} alone`);
+    process.exit(1);
+  }
+  console.log(`ok   of the card games ${books.join(', ')} the run's database has ${cardGame.book}'s switch open alone`);
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
@@ -439,7 +485,12 @@ for (const phase of code === 0 ? phases : []) {
   }
   console.log(phase === 'closed' || phase === 'open'
     ? `---- ${portal}: the flow with sign-up ${phase}`
-    : { cardswire: `---- ${portal}: a round of Sâm at a card table without a browser`, cards: `---- ${portal}: a round of Sâm through the page` }[phase]
+    : {
+      cardswire: `---- ${portal}: ${cardGid === 2 ? 'a round of Sâm' : `rounds of ${cardGame.book}`} at a card table without a browser`,
+      cards: `---- ${portal}: a round of ${cardGid === 2 ? 'Sâm' : cardGame.book} through the page`,
+      cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
+      cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
+    }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   const flow = spawn('node', [path.join(here, SCRIPTS[phase])], {
     stdio: 'inherit',
@@ -453,6 +504,8 @@ for (const phase of code === 0 ? phases : []) {
       E2E_SITE_ADDRESS: SITE_ADDRESS,
       E2E_CLIENT_COMMIT: buildInfo.commit ?? '',
       E2E_CLIENT_TABLE: clientTable.sha256,
+      E2E_CLIENT_ROLE: clientRole,
+      E2E_CARD_GID: String(cardGid),
       E2E_PHASE: phase,
       E2E_PORTAL: portal,
       E2E_PROFILE_PATH: PROFILE_PATHS[portal],
@@ -462,6 +515,10 @@ for (const phase of code === 0 ? phases : []) {
       E2E_PASSWORD: password,
       E2E_USERNAME2: username2,
       E2E_PASSWORD2: password2,
+      E2E_USERNAME3: username3,
+      E2E_PASSWORD3: password3,
+      E2E_USERNAME4: username4,
+      E2E_PASSWORD4: password4,
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
@@ -479,6 +536,15 @@ if (process.env.E2E_KEEP !== '1') {
   // and the reconciliation, a process of its own, then found no slot (53300) once in a while.
   stopping = true;
   for (const label of [...children.keys()]) await stop(label);
+}
+if (TABLES && process.env.E2E_KEEP !== '1') {
+  // The game's switch as it came in: closed (an operator's command, as it was opened), read back from the database. A run that keeps
+  // its hosts (E2E_KEEP) keeps the game open for them.
+  const closed = worker('game-switch', String(cardGame.book), 'close', '--by', 'e2e', '--note', `genb-local gid ${cardGid} over`);
+  const after = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
+  const back = closed.status === 0 && switchBefore === 'f' && after === 'f';
+  console.log(`${back ? 'ok  ' : 'FAIL'} ${cardGame.book}'s switch closed again, as it came in: before ${switchBefore}, after ${after}`);
+  if (!back) code = 1;
 }
 if (code === 0 || phases.length > 0) {
   // The books, as the worker's job reads them.

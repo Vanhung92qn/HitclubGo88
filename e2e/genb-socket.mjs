@@ -90,13 +90,21 @@ export function genbSite({ base, siteAddress, query }) {
     return session;
   }
 
-  // The card socket logged in: [1,true] and cmd 100 read (its body is `info`).
+  // The card socket logged in: [1,true] and cmd 100 read (its body is `info`). Then it pings as the page does, every 5 s, in the page's
+  // exact text (WSCardGameHandle.ts:63 CMD_PING_SIMMS; WSHandlerBase.ts:481-489): a table takes "ready" only from a seat whose socket
+  // pinged within TablePolicy.AliveWithin (12 s), so a seat that never pings is dropped from its second round on.
   async function cardSocket(profilePath, session) {
     const card = await open(new URL((await profileOf(profilePath)).server_vg.card_game.uri).pathname, session.token2);
     card.send([1, 'Simms', '', '', { agentId: '1', accessToken: session.token, reconnect: false }]);
     const logged = await card.next((f) => Array.isArray(f) && f[0] === 1);
     const info = await card.next(cmd(100));
     if (logged?.[1] !== true || !info) throw new Error(`the card socket's LogIn: ${JSON.stringify(logged)}`);
+    let pings = 0;
+    const pinger = setInterval(() => {
+      if (card.socket.readyState === WebSocket.OPEN) card.socket.send(`["7", "Simms", "1",${++pings}]`);
+    }, 5_000);
+    pinger.unref();
+    card.socket.addEventListener('close', () => clearInterval(pinger));
     return { card, info: info[1] };
   }
 
