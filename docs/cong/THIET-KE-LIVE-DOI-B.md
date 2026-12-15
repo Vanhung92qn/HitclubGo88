@@ -310,7 +310,13 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     cổng. Làn Client đời B đã làm (Go88 `638326123`, Hitclub `5e696be41`, Preview ĐẠT 14/12); vá ô lịch sử XĐ (L2) BỎ (câu 7 đã đổi).
   - Sau L4 — tip ảo người chia (15017 / 14017, `tDC`; AK 74 / RK 33): bước riêng, sau L5 cũng được (câu 4).
     - **15/12: lead cổng giao làm NGAY** (trong lúc L5 chờ đo 8). Đường tiền: điểm chưa chốt gửi lead trước khi mã; đột biến đủ (ký quỹ, trùng
-      khoá, sổ cân, chặn khi công tắc đóng / bị cấm); chạm đối soát thì chạy trọn `Ledger *Reconcil*`. Trạng thái: mới đọc nguồn, CHƯA mã.
+      khoá, sổ cân, chặn khi công tắc đóng / bị cấm); chạm đối soát thì chạy trọn `Ledger *Reconcil*`.
+    - **Xong 15/12** (nhánh `portal/live-genb` trên main `025e2089`, commit `252cd9f0` + bài `62cc5b5d`; lead cổng duyệt cả 6 điểm). Dây và chốt:
+      hợp đồng `go88/HOP-DONG-LIVE.md` §2.4. Tóm: 13 món theo atlas, giá 1K…10M mỗi giá một món (đọc ngược số tiền → `iId`); `tDC` trong
+      15000 / 14000; mỗi cú bấm một tip, nhịp 3 lệnh / 2 s theo người chơi; không đọc `sid` / `dN` / `dI` — người chia của bàn, mọi pha; nhận
+      thì im + dòng `c` 999 cho cả phòng (cả người tip) + 317 qua outbox; từ chối 3000 kèm chữ; món lạ im; `Unknown` không gửi gì; `cH` có dòng tip
+      với `dlN` và `dN` (XĐ thêm `iB` 0); tên người chia bỏ `<` `>`. Không migration, không đổi lõi tip của Sunwin, host Sunwin không nhận
+      15017 / 14017. Đột biến và số: `docs/NHAT-KY.md` mục "tip người chia".
     - Lõi tiền có sẵn, dùng chung 13 game Live: `ILiveBetDesk.TipAsync` (`Games/Live/Shell/LiveBetDesk.cs:201-234`: số tiền 1…20M, cấm, bàn,
       bận) → `LiveTipStore.TipAsync` (một giao dịch: AK chính → AK 74 `LiveTips`, RK 33, khoá `live:tip:<request>`; phiên còn sống, công tắc mở,
       số dư dưới khoá; dòng chat `kind = 2` + `tip_id` ghi cùng giao dịch). Dòng chat của tip mang `TipAmount`, `DealerName`
@@ -331,14 +337,15 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
       - Thấy tip: CHỈ qua 15008 / 14008 `c: 999` `{tst, tU, dlN, iId, r?, rW?}` (G :993-1030, XĐ :629-671) → `T099/ItemChatLive.SetTip`
         (:51-67): "`tU` đã tip [icon `chatTipItem_<iId>`] cho `dlN`", không có số tiền; thiếu `tU` / `dlN` ⇒ "undefined"; tên chèn thẳng
         vào RichText (cần thoát `<`, `>`). `tst` trùng dòng trước ⇒ bỏ. Lịch sử `cH`: XĐ dòng có `iB` đọc `dN`, không có đọc `dlN`.
-      - Số dư: client không tự trừ; `gold` chỉ đổi qua 317 `As.gold` trên socket card (`MiniGameNode` G :872-884 / H :867-879). [SUY] sổ
-        cái đổi số dư thì 317 tự đi — phải kiểm cho AK 74.
+      - Số dư: client không tự trừ; `gold` chỉ đổi qua 317 `As.gold` trên socket card (`MiniGameNode` G :872-884 / H :867-879). Sổ cái đổi số
+        dư thì 317 tự đi qua outbox — đã kiểm bằng bài đầu–cuối (317 mang vàng sau tip).
       - Lỗi: `[5, {cmd: 1, c, mgs}]` → popup `mgs` (`MiniGameNode` G :931-968); `c` 3001 / 3010 ⇒ im; XĐ `c` 3006 / 3007 ⇒ rời bàn / đăng ký
         lại (:620-626) — KHÔNG dùng cho tip. Server im ⇒ người chơi không thấy gì.
       - Socket mini `taiXiuLiveTipPlugin` (7511 / 7513 / 7515) và nút REST tip XĐ: không ai gọi ⇒ ngoài phạm vi. 15018 / 14018 top tip: không
         ai gọi. Bong bóng tip vẽ trong iframe TV (TV đã ẩn ⇒ không có); băng "tip trên cùng" cần `configLivestream.listTipOnTop` (chưa gửi).
-    - Điểm sẽ hỏi lead trước khi mã (nháp): danh mục món (iId 1..13, giá; mỗi giá một món để đổi ngược số tiền → iId cho dòng chat, hay lưu
-      iId); chống bấm đúp (giới hạn nhịp / dùng `dT`); tip khi `sid` là ván đã đóng; chữ từ chối; có gửi `listTipOnTop` không.
+    - Sáu điểm đã hỏi và lead cổng DUYỆT (15/12): bảng món và giá; đổi ngược giá → `iId` (bài: giá đôi một khác nhau); một cú bấm một tip +
+      nhịp; bỏ `sid` / `dN` / `dI` (bài: `dI` giả, tiền vẫn về người chia của bàn); nhận im + dòng 999 + 317, từ chối 3000; `tDC` có, không
+      15019 / `listTipOnTop`, `cH` mang cả `dlN` và `dN`, lọc `<` `>`.
 
 ### L5 — hũ theo ảnh luật (bước riêng sau L2; công tắc 2305 / 2306 KHÔNG mở trước khi xong)
 

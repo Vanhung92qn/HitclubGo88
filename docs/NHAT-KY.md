@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B: tip người chia ở Tài Xỉu Live và Xóc Đĩa Live (15017 / 14017) — 13 món, dòng tip `c` 999, tiền đi lõi tip có sẵn (nhánh `portal/live-genb`)
+
+- **Việc:** bước "sau L4 — tip ảo" của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4; lead cổng giao làm ngay trong lúc L5 chờ đo 8 và duyệt cả 6 điểm
+  (15/12). Dây và chốt: `docs/cong/go88/HOP-DONG-LIVE.md` §2.4. Nền: main `025e2089` (đổi nền hai lần trong ngày: `38fef27d` rồi `025e2089`).
+- **Tệp chính** (dưới `backend/src/`): `Platform.Protocol/Live/LiveGenerationBGifts.cs` (mới: 13 món, `ById`, `ByPrice`, `Desk` = `tDC`);
+  `Platform.Protocol/Live/LiveGenerationBTable.cs` (`LiveGenerationBTip`, `ILiveGenerationBWire.TipCommand`, `LiveGenerationBFrame.ChatLine` cho dòng tip,
+  `HistoryLine`); `LiveGenerationBWire.TipLine` = 999; hai tệp dây game (hằng `Tip`, `tDC` trong 15000 / 14000, `cH` qua `HistoryLine`);
+  `Platform.GameHost/Games/Live/GenerationB/LiveGenerationBCommands.cs` (`TipCommand`, ngân sách `Tips`); `LiveGenerationBNarration.ChatLineOf`
+  (dòng tip → món theo giá, người chia bỏ `<` `>`, trống ⇒ "Dealer"); `LiveGenerationBNarrator.Heard` (bỏ qua dòng không kể được).
+- **Nghiệp vụ:**
+  - Một cú bấm một tip; ta chỉ đọc `eIds` (một món, `q` 1, món có trong bảng; khác ⇒ im). Không đọc `sid` / `dN` / `dI`: lõi
+    `ILiveBetDesk.TipAsync` (không đổi) đưa tiền cho người chia của BÀN, ở mọi pha.
+  - Nhận: không trả gì (client bỏ qua trả lời); dòng tip `{fu, mgs:"", c:999, tU, dlN, dN, iId, tst}` tới mọi trang đang xem, cả người tip; 317
+    đi qua outbox. Từ chối: cmd 1 mã 3000 kèm chữ (thiếu tiền dùng chữ của client "Bạn không đủ tiền để tip"; cấm; bảo trì; phiên hết; bận; quá
+    nhịp). `Unknown`: không gửi gì (`CLAUDE.md` §3.2 luật 10).
+  - Nhịp 3 lệnh một lúc, thêm 1 mỗi 2 s, theo NGƯỜI CHƠI (như tip TX Live Sunwin); hàng `Ordered`; cổng cấm G1 như lệnh cược.
+  - Không migration (`ck_live_tip_game` có 2305 / 2306 từ V587); không chạm đối soát; không đổi tệp nào của Sunwin (`tools/sunwin_frozen.py
+    025e2089..HEAD`: 4 commit, 14 tệp, 0 của Sunwin). Thêm 15017 / 14017 vào bài "host Sunwin không phục vụ game đời B" (0 dòng `live_tip`).
+- **Kiểm** (PG thật 55464, bản dựng `--no-incremental` trên `025e2089`):
+  - build 0 cảnh báo / 0 lỗi; kiến trúc 104/104 (có `LineBoundaryTests`);
+  - bài khung `LiveGenerationBTipFrameTests` 5 + `LiveGenerationBLobbyFrameTests` 2;
+  - đầu–cuối: TX 15017 (bảng món, món lạ / `q` 2 / hai món ⇒ im, tip món 3 với `dN` / `dI` giả ⇒ `live_tip` 5 000 "Fake" đúng phiên, dòng 999 tới hai
+    trang, không cmd 1 / 15017 trước lệnh dò, 317 đúng vàng, `cH` của trang tới sau có dòng tip, vương miện 10M ⇒ "Bạn không đủ tiền để tip", 5
+    hoa hồng liền ⇒ 2–4 lệnh "quá nhanh", số `live_tip` và số dư khớp); XĐ 14017 (dòng 999, `cH` có `iB` 0 + `dN`, đóng công tắc ⇒ 3000 chữ bảo
+    trì, sổ không đổi); "không rõ số phận" (desk bọc trả `Unknown` sau khi tip đã ghi ⇒ không trả gì, dòng 999 vẫn tới, sổ một tip);
+  - bài cũ chạy lại xanh: cược TX / XĐ Live đời B, ảnh chụp bảo trì, host Sunwin.
+- **Đột biến** (mỗi phép: sửa, dựng, chạy đúng bài, khôi phục bằng ghi tệp mới), cả 7 ĐỎ:
+  1. bỏ ngân sách tip ⇒ bài TX đỏ (0 lệnh "quá nhanh", cần 2–4);
+  2. tin `dI` của client (khác −2 ⇒ bỏ tip) ⇒ bài TX đỏ (không có dòng tip);
+  3. món lạ trả 3000 thay vì im ⇒ bài TX đỏ (`DoesNotContain` bắt cmd 1);
+  4. `ById` lệch một ⇒ bài bảng món và bài TX đỏ;
+  5. người kể không gửi dòng tip cho chính người tip ⇒ bài TX đỏ;
+  6. `Unknown` trả "bận" ⇒ bài "không rõ số phận" đỏ;
+  7. không bỏ `<` `>` ở tên người chia ⇒ bài khung đỏ.
+  Xanh sau đột biến: bản dựng `--no-incremental`, cùng bộ bài.
+- **Cạm bẫy:**
+  - `--filter-class` trộn `--filter-method` trong một lệnh `dotnet test` = GIAO ⇒ 0 bài, exit 8: chạy hai lượt riêng.
+  - Ngân sách tính cả lệnh sai (món lạ): kiểm "im" bằng lệnh của người chơi KHÁC, để ngân sách của người tip còn nguyên cho phần sau.
+  - `JsonNode.ToJsonString()` mặc định thoát chữ Việt; bài khung so bằng `JavaScriptEncoder.UnsafeRelaxedJsonEscaping` như dây.
+  - Dòng tip có `fu` + `mgs` rỗng: client giữ khung trong `rawChatData` và vẽ lại như lịch sử khi ẩn spam (`T097/ChatController.ts:210-224`), lịch sử
+    bỏ dòng không có `fu`.
+- **Đánh đổi:** giá → món bằng tra ngược (dòng tip lõi chỉ giữ số tiền) thay vì thêm cột `iId` (khỏi migration, khỏi đổi lõi Sunwin dùng); cái giá
+  là bảng món phải giữ mỗi giá một món (có bài). Tip nhận ở mọi pha và khi bàn không có người chia (client tự chặn khi `dlN` rỗng; dòng ghi
+  "Dealer").
+
 ## 2026-12-15 — Lead: chủ duyệt kế hoạch tái cấu trúc (6/6); bước A xong — ba khối, bài ranh giới, lệnh gác Sunwin, `CLAUDE.md` §2/§9
 
 - **Chủ duyệt** cả sáu điểm ở `docs/KE-HOACH-TAI-CAU-TRUC.md` §8 theo đề xuất: đích và thứ tự A→E; ba khối ở `backend/`; luật thuần cũng chép theo dòng; Sunwin chỉ deploy từ tag chủ chọn; Caddy cửa ngõ ở bước D; văn bản `CLAUDE.md`.
