@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Live đời B C6a (lịch sử cược đời B của 8 bàn C5, mỗi dòng một cửa của một ván)
+
+- **Gộp** (fast-forward `15a99010` → `b7bd8aab`, nhánh `portal/live-c6a-on-main`, không migration): `cb384d83` docs đề xuất C6 · `330fae3b` mã +
+  test · `b7bd8aab` docs. Lead soát:
+  - `GateReturns` chuyển từ 7 khung ghế C5 vào `LiveSettlement` (Platform.Core), thân hàm chép nguyên; ghế chỉ gọi lại.
+  - `LivePlayerRoundReader.ReadGatesAsync` chỉ đọc. Nén V357 xoá cược, vị thế và ván cùng lúc ⇒ không có vị thế mồ côi; lịch sử theo cửa
+    thấy đúng các ván `ReadAsync` thấy.
+  - REST chỉ dây đời B. `current_result` / `game_id` bỏ khi null ⇒ trang `vgmn_*` không đổi byte; Sunwin không đổi.
+- **Kiểm của lead** trên `b7bd8aab`: build `--no-incremental` 0/0; Architecture 96/96; `GenBBetHistoryTests` + `GenBTaiXiuRankingTests` 16/16;
+  `*LivePlayerReads*` + `*LiveCompaction*` 5/5.
+- **Deploy** (cả 6 service): 00:35:42Z → 00:42:07Z, exit 0. Cả 6 ảnh `330fae3b`. "Pending migrations: 0". game-probe PASS 71. 0 dòng
+  Error/Critical từ 00:35:30Z. Đối soát sạch 00:42:16Z (235 phép, 77 s; chỉ thông báo thường trực "subject 666").
+- **Hai cổng** ở `15a99010` (lead cổng, 00:31–00:34Z): cả 6 ảnh `27dbefcb`; lượt đối soát đầu của worker M5b sạch trên cả hai (run 712), không
+  thông báo cửa sổ; Bắn Cá 400 / 2400, 2001, 3001, 2100 vẫn đóng.
+- **Kế:** lead cổng deploy lại hai cổng ở commit của mục này; B4.3, C5b, C6 phần còn lại, Volta đời B, Bàn game bài E3/E4.
+
 ## 2026-12-15 — Live đời B, C5 bước C6a: lịch sử cược đời B của 8 bàn C5, một cửa của một ván mỗi dòng (nhánh `portal/live-genb`)
 
 - **Việc**: `GET /api/history/bets/?game_id=lctp_*` theo 6 câu lead cổng chốt 15/12 (Q1 A, Q2 để C6c, Q3 trang rỗng). Chi tiết + bảng chữ từng ô:
