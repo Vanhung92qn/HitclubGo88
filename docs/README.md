@@ -25,6 +25,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`THUAT-NGU.md`](THUAT-NGU.md) | Bảng thuật ngữ: khái niệm game → tên trong mã |
 | [`KE-HOACH-NEN-TANG.md`](KE-HOACH-NEN-TANG.md) | Kiến trúc nền, lộ trình P0→P8, lược đồ tiền |
 | [`KE-HOACH-TAI-CAU-TRUC.md`](KE-HOACH-TAI-CAU-TRUC.md) | Tái cấu trúc: nền tảng chung + dòng Sunwin + dòng HitclubGo88, game là khối cắm, chép rồi sửa, migration và triển khai theo dòng, các bước A–E |
+| [`KE-HOACH-BUOC-D.md`](KE-HOACH-BUOC-D.md) | Tái cấu trúc bước D: luồng migration của dòng, image và CI theo dòng, compose cổng đứng riêng, Sunwin deploy từ tag, Caddy cửa ngõ giữ 80/443 |
 | [`BAI-HOC-TU-HE-CU.md`](BAI-HOC-TU-HE-CU.md) · [`KIEM-CHUNG-HE-CU.md`](KIEM-CHUNG-HE-CU.md) | Sáu bảo đảm đường tiền và bài học hệ cũ: bản tóm tắt, bản kiểm chứng có `file:dòng` |
 | [`NHAT-KY.md`](NHAT-KY.md) | Nhật ký tháng hiện tại: việc đã làm, quyết định đã chốt. Các tháng trước ở `nhat-ky/` |
 | [`VAN-HANH.md`](VAN-HANH.md) | Sổ tay vận hành: VPS, triển khai, chạy test, lệnh worker |

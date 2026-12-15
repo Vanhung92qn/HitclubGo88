@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Tái cấu trúc: kế hoạch bước D (migration, image, triển khai theo dòng, cửa ngõ 80/443)
+
+- **Việc** (phiếu `tai-cau-truc-plan-D`, lead gốc duyệt dàn ý 16/12): `docs/KE-HOACH-BUOC-D.md`. Chỉ tài liệu, không sửa mã hay kịch bản,
+  không chạm VPS; số đo VPS do lead gốc chạy (lệnh chỉ đọc, mục 10 của kế hoạch).
+- **Ranh giới với bước C**: host mỗi dòng, phương ngữ cố định, bài giới hạn tần suất Api đời B sang C0 (bước đầu của C). Bảng 18 dòng do
+  phiên plan D và phiên plan C cùng viết, lead gốc duyệt; hai kế hoạch chép cùng một bảng.
+- **Phát hiện từ số đo** (16/12): Caddy Sunwin phục vụ 10 tên, hai tên `aesexy.`, `aesexy-vnc.` chỉ sống nhờ một sửa tại chỗ trên VPS mà
+  mỗi lần deploy Sunwin xoá; mạng `platform-edge` thuộc project `platform`; ba Caddy cùng trả lời tên `caddy` trên mạng đó; không có
+  container casino trên daemon này; `deploy.sh` của Sunwin tự xoá image `platform/*` cũ.
+- **Hướng chốt**: luồng `sunwin`, `hitclubgo88`, mỗi luồng mở bằng một migration rỗng; image `sunwin/*`, `hitclubgo88/*` (`platform/*`
+  là đích quay lui); compose cổng đứng riêng; Sunwin deploy từ tag có chú thích, chạy kịch bản của tag, từ chối cây bẩn; cửa ngõ E1 giữ
+  TLS mọi tên, Caddy Sunwin thành cửa HTTP, mỗi `reverse_proxy` trao host đúng địa chỉ trình duyệt.
+- **Chờ chủ**: Q4 (cắt bằng bản phát hành chỉ-đổi-deploy R2, hay cùng lần cập nhật Sunwin đầu tiên), Q7 (chép hay cấp lại chứng chỉ).
+  Chờ lead: P1 (tag trên nhánh phát hành từ tag), P2 (bước xoá image trong `deploy.sh` khi chạy R1, R2), P3, P4.
+
 ## 2026-12-16 — Tái cấu trúc B2: đối soát cắm được — bộ phép kiểm, danh sách trung tâm, hai phép kiểm "loại không ai nhận"
 
 - **Việc** (phiếu `tai-cau-truc-B2`, plan lead gốc duyệt 15/12): 37 tệp `partial` của `LedgerReconciler` thành **bộ phép kiểm**
