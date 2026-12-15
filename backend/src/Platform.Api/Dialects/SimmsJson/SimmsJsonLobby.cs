@@ -8,7 +8,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// The generation-B profile's <c>configLobby</c> (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11). The client builds its lobby from
 /// the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent, its packed lobby replaced whole
 /// (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382 and :577-581). So each client is
-/// sent its own packed lobby, byte for byte, the C5 tables' tiles added — chosen by the configName it asks, never by the portal.
+/// sent its own packed lobby, byte for byte, the C5 tables' tiles added, and Volta's (Volta V6) where its lobby packs none — chosen by the
+/// configName it asks, never by the portal.
 /// <para>
 /// From now on the copy here IS the client's lobby: a client patch that changes the lobby changes this copy, not the client's file
 /// (VA-CLIENT.md of both portals).
@@ -53,6 +54,10 @@ internal static class SimmsJsonLobby
     /// The tables whose tile shows its jackpot, by gid: where the label goes on the tile (docs/cong/THIET-KE-C5-DOI-B.md §2.12). Only 324's
     /// tile reads one (JackpotConfigManager.ts:158-161), told by the game host's 10000 (SlotFrames.LobbyKeyedJackpots).
     /// </param>
+    /// <param name="VoltaSpine">
+    /// The spine of its lobby (<c>spinesLobby</c>, looked up by name: LobbyViewController.ts Go88 :313-315, :353-364) that draws Volta's tile,
+    /// when its packed lobby has no such tile; null when it has (docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6).
+    /// </param>
     private sealed record ClientLobby(
         string[] ConfigPaths,
         string Lobby,
@@ -61,7 +66,13 @@ internal static class SimmsJsonLobby
         string SortSha256,
         IReadOnlyDictionary<short, string> Icons,
         bool DrawsDefaultTile,
-        IReadOnlyDictionary<short, (int X, int Y)> JackpotClocks);
+        IReadOnlyDictionary<short, (int X, int Y)> JackpotClocks,
+        string? VoltaSpine);
+
+    /// <summary>Volta's tile (GAMEID.VOLTA: LobbyConstants.ts:71, both clients) and the Sportsbook tile it stands right before (:58).</summary>
+    private const string Volta = "sb_volta";
+
+    private const string Sportsbook = "sbt_1004";
 
     /// <summary>
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
@@ -88,7 +99,10 @@ internal static class SimmsJsonLobby
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
             DrawsDefaultTile: true,
             // None: 324 is a default tile here, with no "$" box — a bare number sits on its frame. A clock waits for Go88-style art (lead, Q2).
-            JackpotClocks: new Dictionary<short, (int X, int Y)>()),
+            JackpotClocks: new Dictionary<short, (int X, int Y)>(),
+            // Spines/icon lobby 2/icon lobby 2.json, in NewLobby.prefab's spinesLobby of the candidate and of the release, its animation
+            // "volta" among its seven.
+            VoltaSpine: "icon lobby 2"),
         new(
             ["/ahit", "/ahitdemo"],
             "hitclub.configLobby.json",
@@ -106,7 +120,9 @@ internal static class SimmsJsonLobby
             },
             DrawsDefaultTile: HitclubReleaseDrawsDefaultTile,
             // icon_tp_baccaratBigWin_big has its "$" box at the bottom: the packed kts_9985's place puts the label in it (e2e, §2.12).
-            JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) }),
+            JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) },
+            // Its packed lobby has Volta's tile, in every tab.
+            VoltaSpine: null),
     ];
 
     /// <summary>
@@ -137,11 +153,25 @@ internal static class SimmsJsonLobby
                 client.JackpotClocks.TryGetValue(gameId, out var clock) ? clock : null));
         }
 
+        if (client.VoltaSpine is { } spine)
+        {
+            tiles.Add(VoltaTileOf(spine));
+        }
+
         var sort = JsonNode.Parse(Read(client.Sort, client.SortSha256))!.AsObject();
         var block = shown.Select(table => PageIdOf(table.GameId)).ToList();
         foreach (var tab in Tabs)
         {
             var ids = sort[tab]?.AsArray() ?? throw new InvalidOperationException($"The packed lobby order {client.Sort} has no tab {tab}.");
+            if (client.VoltaSpine is not null)
+            {
+                // Right before Sportsbook, as Hitclub packs it in four of its six tabs.
+                var sportsbook = ids.Select(id => (string?)id).ToList().IndexOf(Sportsbook);
+                ids.Insert(
+                    sportsbook >= 0 ? sportsbook : throw new InvalidOperationException($"The packed lobby order {client.Sort} has no {Sportsbook} in its tab {tab}."),
+                    Volta);
+            }
+
             var firstLine = ids.Select(id => (string?)id).ToList().IndexOf(Line);
             if (TabsWithTheBlockAfterTheFirst.Contains(tab) && firstLine >= 0)
             {
@@ -204,6 +234,30 @@ internal static class SimmsJsonLobby
         tile["live"] = true;
         return tile;
     }
+
+    /// <summary>
+    /// Volta's tile where the packed lobby has none: Hitclub's packed tile (its configLobby.json, the tile <c>sb_volta</c>), field for field,
+    /// drawn with this lobby's own <paramref name="spine"/>. Its animation "volta" is the one Hitclub's names; the tile opens VoMainScene, the
+    /// bundle "vo" (GameBundleConfig.ts:86), after the network check alone ("None", LobbyGameLaunchHandler.ts:124-132). Neither lobby reads
+    /// <c>posYBonus</c>: kept as packed.
+    /// </summary>
+    private static JsonObject VoltaTileOf(string spine) => new()
+    {
+        ["id"] = Volta,
+        ["name"] = "Volta",
+        ["sceneName"] = "VoMainScene",
+        ["type"] = "None",
+        ["icon"] = spine,
+        ["anim"] = "volta",
+        ["nodeType"] = "NodeSpine",
+        ["new"] = false,
+        ["comingSoon"] = false,
+        ["lsc"] = false,
+        ["live"] = false,
+        ["checkDownload"] = false,
+        ["jackPotType"] = "",
+        ["posYBonus"] = 40,
+    };
 
     private static string PageIdOf(short gameId) => C5GenerationBTables.All.Single(table => table.GameId == gameId).PageId;
 

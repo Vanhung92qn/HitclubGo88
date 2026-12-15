@@ -90,6 +90,19 @@ public sealed class GenerationBLobbyTests
             ],
         };
 
+    /// <summary>
+    /// The spine each lobby draws Volta's tile with (Volta V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6), copied by hand: one of the
+    /// <c>spinesLobby</c> of its NewLobby.prefab, which the lobby looks up by name (LobbyViewController.ts Go88 :313-315, :353-364), with the
+    /// animation "volta". Go88: <c>Spines/icon lobby 2/icon lobby 2.json</c> (uuid b0115bb9, in the candidate's and the release's
+    /// spinesLobby; animations XDST, batmon, daovang, hachong, plinko, sicbo, volta). Hitclub: <c>Spines/icon lobby2/icon lobby2.json</c>
+    /// (baucua, md5, sicbo, tai xiu, volta, xocdia), the one its packed tile names.
+    /// </summary>
+    private static readonly Dictionary<string, string> VoltaSpines = new(StringComparer.Ordinal)
+    {
+        ["go88"] = "icon lobby 2",
+        ["hitclub"] = "icon lobby2",
+    };
+
     /// <summary>The configName decides the lobby, never the portal: both portals serve both clients' configNames.</summary>
     public static TheoryData<string, string, string> PortalsPathsAndClients => new()
     {
@@ -104,7 +117,8 @@ public sealed class GenerationBLobbyTests
         var packed = JsonNode.Parse(Embedded($"{client}.configLobby.json", Packed[client].Lobby))!["lobbyInfo"]!.AsArray();
         var served = lobby["lobbyInfo"]!.AsArray();
 
-        Assert.Equal(packed.Count + Tiles[client].Length, served.Count);
+        // Then Volta's, where the packed lobby has none (Go88): its own test's.
+        Assert.Equal(packed.Count + Tiles[client].Length + (client == "go88" ? 1 : 0), served.Count);
         for (var i = 0; i < packed.Count; i++)
         {
             Assert.True(JsonNode.DeepEquals(packed[i], served[i]), $"Tile {i} is not the packed {packed[i]!["id"]}: {served[i]!.ToJsonString()}");
@@ -119,7 +133,7 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(client == "go88" ? "NodeSpriteLarge" : "NodeSpine", (string?)fish["nodeType"]);
         Assert.Equal(1, packed.Count(tile => (string?)tile!["id"] == "ktf_1999"));
 
-        var tables = served.Skip(packed.Count).ToList();
+        var tables = served.Skip(packed.Count).Take(Tiles[client].Length).ToList();
         Assert.Equal(Tiles[client].Length, tables.Count);
         for (var i = 0; i < tables.Count; i++)
         {
@@ -176,6 +190,15 @@ public sealed class GenerationBLobbyTests
         foreach (var tab in tabs)
         {
             List<string> before = [.. packed[tab]!.AsArray().Select(id => (string)id!)];
+            if (client == "go88")
+            {
+                // Volta's tile, which Go88's lobby does not pack, right before Sportsbook's (Volta V6), as Hitclub packs it in four tabs.
+                Assert.DoesNotContain("sb_volta", before);
+                var sportsbook = before.IndexOf("sbt_1004");
+                Assert.True(sportsbook >= 0, $"{client}'s {tab} tab has no Sportsbook tile.");
+                before.Insert(sportsbook, "sb_volta");
+            }
+
             List<string> expected;
             if (tab is "live" or "allGame")
             {
@@ -191,6 +214,41 @@ public sealed class GenerationBLobbyTests
             }
 
             Assert.Equal(expected, served[tab]!.AsArray().Select(id => (string)id!));
+        }
+    }
+
+    /// <summary>
+    /// Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): Hitclub packs its tile, Go88 does not. Each lobby gets exactly one, opening
+    /// VoMainScene with a spine of its own lobby that has the animation "volta" — Go88's is Hitclub's packed tile, field for field, but for its
+    /// spine — and in each tab one place, Go88's right before Sportsbook.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Each_lobby_gets_one_volta_tile_drawn_with_its_own_spine_go88_s_before_sportsbook_in_every_tab(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var packed = JsonNode.Parse(Embedded("hitclub.configLobby.json", Packed["hitclub"].Lobby))!["lobbyInfo"]!.AsArray();
+        var hitclubs = packed.Single(tile => (string?)tile!["id"] == "sb_volta")!;
+
+        var volta = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == "sb_volta")!;
+        var expected = hitclubs.DeepClone().AsObject();
+        expected["icon"] = VoltaSpines[client];
+        Assert.True(JsonNode.DeepEquals(expected, volta), $"{client}'s Volta tile: {volta.ToJsonString()}");
+        Assert.Equal("VoMainScene", (string?)volta["sceneName"]);
+        Assert.Equal("NodeSpine", (string?)volta["nodeType"]);
+        Assert.Equal("volta", (string?)volta["anim"]);
+
+        var sort = lobby["sortLobby"]!.AsObject();
+        Assert.Equal(6, sort.Count);
+        foreach (var (tab, ids) in sort)
+        {
+            List<string> order = [.. ids!.AsArray().Select(id => (string)id!)];
+            var at = order.IndexOf("sb_volta");
+            Assert.True(at >= 0 && order.LastIndexOf("sb_volta") == at, $"{client}'s {tab} tab has Volta's tile {order.Count(id => id == "sb_volta")} times.");
+            if (client == "go88")
+            {
+                Assert.Equal("sbt_1004", order[at + 1]);
+            }
         }
     }
 

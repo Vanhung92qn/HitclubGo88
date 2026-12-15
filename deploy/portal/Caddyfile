@@ -2,7 +2,7 @@
 # which holds 80/443 for the machine and terminates TLS for the portal's domains (deploy/caddy/Caddyfile, the portals' sites) — reaches it
 # as <portal>-door. Plain HTTP, no certificate of its own, every header of the portal's sites set here:
 #   :8080  the game site, <portal>.<host>: the api's public health, the gen B client's REST (the api) and sockets (the game host), Bắn Cá's
-#          socket and jackpot history (the game host), then the portal's client release
+#          socket and jackpot history, Volta's REST and socket (the game host), then the portal's client release
 #   :8081  the admin site, admin<portal>.<host>: the admin host
 # Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
 # from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
@@ -102,6 +102,27 @@ http://:8080 {
 	# writes 1006's url from the Host it is asked with, which no proxy on the way rewrites. Its own block: @genbSockets holds the profile's.
 	@genbFish path /ws/banca /jackpothistory/fish
 	handle @genbFish {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): its page's REST (/volta/*: the setting, asked on this origin, then every URL
+	# the page writes after the setting's domains) and its match socket (/ws/volta, the setting's domains.socket), the game host's, to
+	# whichever game host colour runs, as @genbFish: the socket settings apply to the socket only. The game host writes the setting's
+	# domains from the Host it is asked with, which no proxy on the way rewrites. Its own block: @genbSockets holds the profile's.
+	@genbVolta path /volta/* /ws/volta
+	handle @genbVolta {
 		reverse_proxy {
 			header_up X-Forwarded-For {client_ip}
 			dynamic a {

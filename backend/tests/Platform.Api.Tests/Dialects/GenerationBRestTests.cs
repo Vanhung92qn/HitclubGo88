@@ -53,6 +53,9 @@ public sealed class GenerationBRestTests
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
     ];
 
+    /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
+    private const string EscapedAmpersand = @"\u0026";
+
     /// <summary>What is no client's, on every wire: health, the live relay.</summary>
     private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version", "GET /gw/live-relay/v1/changes"];
 
@@ -66,7 +69,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twelve_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_thirteen_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -85,18 +88,20 @@ public sealed class GenerationBRestTests
         // (The_profile_gives_the_eight_c5_bundles_every_field_their_config_reads_on_the_portals_origin), here only its eight tables.
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
         // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b: its tiles and order are their own test's
-        // (GenerationBLobbyTests), here only that the configName chose it, never the portal — Go88's 47 tiles and 8 tables', Hitclub's 64 and 5.
+        // (GenerationBLobbyTests), here only that the configName chose it, never the portal — Go88's 47 tiles, 8 tables' and Volta's (V6),
+        // Hitclub's 64 and 5.
         var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
         Assert.Equal(["lobbyInfo", "sortLobby"], lobby.Select(field => field.Key));
-        Assert.Equal(path.StartsWith("/8go88", StringComparison.Ordinal) ? 47 + 8 : 64 + 5, lobby["lobbyInfo"]!.AsArray().Count);
+        Assert.Equal(path.StartsWith("/8go88", StringComparison.Ordinal) ? 47 + 8 + 1 : 64 + 5, lobby["lobbyInfo"]!.AsArray().Count);
         var differences = served.Keys.Union(temporary.Keys)
             .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The ten others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
-        // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a.
+        // The eleven others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
+        // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests).
         // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
         // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
         Assert.Equal(
@@ -117,8 +122,17 @@ public sealed class GenerationBRestTests
                 "server_vg.card_game.isSubProtocol: false -> true",
                 "server_vg.mini_game.isSubProtocol: false -> true",
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
+                "voltaConfig.urlGetLivestream: (absent) -> \"/streaming/get-live-link/@event-id?brand=@brand-id\"",
+                "voltaConfig.urlWebSocket: (absent) -> \"?clientId=@client-id" + EscapedAmpersand + "token=@token-id\"",
             ],
             differences);
+        // voltaConfig byte for byte, its two keys spelled as the page reads them (RMCVoltaConfig.ts:10, :16), its ampersand escaped (any JSON
+        // reader takes it back).
+        Assert.Contains(
+            "\"voltaConfig\":{\"urlGetLivestream\":\"/streaming/get-live-link/@event-id?brand=@brand-id\",\"urlWebSocket\":\"?clientId=@client-id"
+                + EscapedAmpersand + "token=@token-id\"}",
+            Encoding.UTF8.GetString(bytes),
+            StringComparison.Ordinal);
         // Byte for byte, as the client reads them (JSON only: the profile is REST). cfWeb whole — the client takes the object as it
         // comes, a switch left out undefined (Hitclub GCM:815, Go88 GCM:803), its own defaults a sign-up that throws (PopupDangKy.ts:221)
         // —; configLobby an object, never null (JackpotsNode.ts:40-41 reads it unchecked), above.

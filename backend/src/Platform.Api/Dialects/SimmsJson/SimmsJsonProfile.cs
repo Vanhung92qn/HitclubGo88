@@ -18,7 +18,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history; and (C7b) two:
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
 /// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
-/// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
+/// V6) <c>voltaConfig</c>, two of Volta's URLs. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -112,6 +113,16 @@ internal static class SimmsJsonProfile
             // The eight C5 tables (C7a; docs/cong/THIET-KE-C5-DOI-B.md §2.10): the client installs this object in place of its own fallback,
             // never merged with it (GCM:1302-1307 in Go88, :1322-1327 in Hitclub; C5GameAdapter.tableSet), so every table is named.
             ["c5Config"] = C5Config(origin),
+            // Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): the page merges this over its own URL defaults (T607/RMCVoltaConfig.ts:3-21,
+            // both clients) and writes each after a domain of the game host's /volta/setting (T768/VoConfigManager.ts:106-120), which names
+            // https://<host>/volta and wss://<host>/ws/volta. Two defaults miss the game host's routes: the live link's starts with /volta again
+            // (/volta/volta/streaming/…) and the socket's adds /ws (/ws/volta/ws?…). Only those two are sent; the others are the paths the game
+            // host maps under /volta. DeployConsistencyTests writes every URL the page asks as it does and finds each route.
+            ["voltaConfig"] = new JsonObject
+            {
+                ["urlGetLivestream"] = "/streaming/get-live-link/@event-id?brand=@brand-id",
+                ["urlWebSocket"] = "?clientId=@client-id&token=@token-id",
+            },
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
