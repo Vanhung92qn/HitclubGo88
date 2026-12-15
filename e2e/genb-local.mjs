@@ -39,7 +39,12 @@
 //                       2400's switch is opened on this run's own database by the worker's game-switch, and closed again once the phases
 //                       are over; fish4 is genb-flow.mjs's room 4 of Bắn Cá 2400, "Đón Lộc Thần Tiền" (Bắn Cá step P4e): the same site and
 //                       switch, the lobby's two gods' jackpots, the golden god shot until it drops its items, then an admin's order to pop
-//                       its jackpot placed from the admin page (the admin host runs too, as for txmd5-admin: npm run build its SPA first)
+//                       its jackpot placed from the admin page (the admin host runs too, as for txmd5-admin: npm run build its SPA first);
+//                       xocdia-wire is genb-xocdia-wire.mjs (no browser: Xóc Đĩa 2009, the client's gid 9, at a house room —
+//                       docs/cong/go88/HOP-DONG-XOC-DIA.md, step XC3): the game host holds the card tables' slot as for cardswire (the
+//                       gen B lobby is theirs), 2009's switch is opened on this run's own database alone and closed again once the
+//                       phases are over, and the run's own admin host sets the room's next result by its API (no SPA). A run's phases
+//                       are card games' or Xóc Đĩa's, never both
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
@@ -100,6 +105,7 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
+  'xocdia-wire': 'genb-xocdia-wire.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -123,8 +129,19 @@ if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
   console.error(`E2E_CARD_GID is 2, 1, 11, 6, 5, 7, 4 or 8 (cardsplaces, cards4: 11 alone; 4, 5, 7, 8: cardswire alone), got ${process.env.E2E_CARD_GID}`);
   process.exit(2);
 }
-if (phases.some((p) => CARD_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
-  console.error('E2E_CLIENT_ROLE (served | candidate) is required with a card phase: the artifacts say which build they ran');
+// Xóc Đĩa 2009 (the client's gid 9; V585 brings its switch in closed): its phases sit at a house room, each player made with coins enough
+// for the bets of its script at the 1,000 table and a refused rebet of more than it holds.
+const XOCDIA_PHASES = ['xocdia-wire'];
+const XOCDIA = phases.some((p) => XOCDIA_PHASES.includes(p));
+const XOCDIA_GAME = { book: 2009, coins: '5000000' };
+if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
+  console.error('E2E_PHASES: a run\'s phases are card games\' or Xóc Đĩa\'s, never both (one game\'s switch is opened on the run\'s database)');
+  process.exit(2);
+}
+// The game whose switch the run opens: Xóc Đĩa's, or the card game's.
+const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
+if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
+  console.error('E2E_CLIENT_ROLE (served | candidate) is required with a card or Xóc Đĩa phase: the artifacts say which build they ran');
   process.exit(2);
 }
 // Tiến Lên's round, Poker's, Liêng's, Xì Tố's, Mậu Binh's and Phỏm's without a browser are scripts of their own; Sâm's stays genb-cards-wire.mjs.
@@ -177,8 +194,8 @@ const WORKER_PORT = 18703;
 const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
 const ADMIN_PHASES = ['txmd5-admin', 'fish4'];
-// Poker's round without a browser (E2E_CARD_GID 6) sets a hand through it too, by its API alone (no SPA).
-const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || (cardGid === 6 && phases.includes('cardswire'));
+// Poker's round without a browser (E2E_CARD_GID 6) sets a hand through it too, by its API alone (no SPA); Xóc Đĩa's sets a room's result.
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || (cardGid === 6 && phases.includes('cardswire')) || phases.includes('xocdia-wire');
 // The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
 // portal's door.
 const FISH_PHASES = ['fish', 'fish4'];
@@ -295,8 +312,9 @@ const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: appConn
 
 const dll = (project) => path.join(backend, 'src', project, 'bin', 'Debug', 'net10.0', `${project}.dll`);
 const children = new Map();
-// The card tables: on for a phase that sits at one (Tables:Slot, as a portal's game host holds them), off otherwise as before them.
-const TABLES = phases.some((p) => CARD_PHASES.includes(p));
+// The card tables: on for a phase that sits at one (Tables:Slot, as a portal's game host holds them), off otherwise as before them. Xóc
+// Đĩa's phases need them too: the gen B lobby's 300, 307 and 308 are the card tables' commands, a house game's gid handed to its game.
+const TABLES = phases.some((p) => CARD_PHASES.includes(p)) || XOCDIA;
 const TABLE_SLOT = '1';
 fs.mkdirSync(artifacts, { recursive: true });
 let stopping = false;
@@ -354,38 +372,40 @@ const password = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-
 const worker = (...args) => spawnSync('dotnet', [dll('Platform.Worker'), ...args], {
   encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
 });
-const made = worker('create-account', username, password, `Genb${portal}`, TABLES ? cardGame.coins : '5000000', '--owner-account');
+const made = worker('create-account', username, password, `Genb${portal}`, TABLES ? runGame.coins : '5000000', '--owner-account');
 if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);
 }
-// A table's other seats (cardswire: the second — Poker's: three more, Liêng's: two more —; cardsplaces: three more), made alike.
+// A table's other seats (cardswire: the second — Poker's: three more, Liêng's: two more —; cardsplaces: three more; Xóc Đĩa's room: three more), made alike.
 const extraName = () => `e2e${crypto.randomInt(100000000, 999999999)}`;
 const extraPassword = () => `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
 const others = [2, 3, 4].map(() => [extraName(), extraPassword()]);
 const [[username2, password2], [username3, password3], [username4, password4]] = others;
 let switchBefore = null;
 if (TABLES) {
-  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 ? others : others.slice(0, [4, 5, 7, 8].includes(cardGid) ? 2 : 1);
+  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 || XOCDIA ? others : others.slice(0, [4, 5, 7, 8].includes(cardGid) ? 2 : 1);
   let made2 = { status: 0 };
   for (const [i, [name, secret]] of seats.entries()) {
-    if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, cardGame.coins, '--owner-account');
+    if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, runGame.coins, '--owner-account');
   }
-  // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584), Poker 6 (V110), Liêng 2005 (V604), Xì Tố 2007 (V607), Mậu Binh 2004 (V580), Phỏm 2008 (V579) come in closed: the run's game is opened here on this run's database
-  // alone, as an operator opens it — and closed again once the phases are over.
-  switchBefore = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
-  const opened = made2.status === 0 ? worker('game-switch', String(cardGame.book), 'open', '--by', 'e2e', '--note', `genb-local gid ${cardGid}`) : made2;
+  // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584), Poker 6 (V110), Liêng 2005 (V604), Xì Tố 2007 (V607), Mậu Binh 2004 (V580), Phỏm 2008 (V579),
+  // Xóc Đĩa 2009 (V585) come in closed: the run's game is opened here on this run's database alone, as an operator opens it — and closed
+  // again once the phases are over.
+  const gameNote = XOCDIA ? 'genb-local xocdia 2009' : `genb-local gid ${cardGid}`;
+  switchBefore = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${runGame.book}`);
+  const opened = made2.status === 0 ? worker('game-switch', String(runGame.book), 'open', '--by', 'e2e', '--note', gameNote) : made2;
   if (opened.status !== 0) {
-    console.error(`FAIL the other players or ${cardGame.book}'s switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
+    console.error(`FAIL the other players or ${runGame.book}'s switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
     process.exit(1);
   }
-  const books = Object.values(CARD_GAMES).map((g) => g.book);
+  const books = [...Object.values(CARD_GAMES).map((g) => g.book), XOCDIA_GAME.book];
   const openNow = sql(DATABASE, `SELECT coalesce(string_agg(game_id::text, ',' ORDER BY game_id), '') FROM game.game_switch WHERE open AND game_id IN (${books.join(', ')})`);
-  if (openNow !== String(cardGame.book)) {
-    console.error(`FAIL of the card games ${books.join(', ')} the run's database has open ${openNow || 'none'}, not ${cardGame.book} alone`);
+  if (openNow !== String(runGame.book)) {
+    console.error(`FAIL of the games ${books.join(', ')} the run's database has open ${openNow || 'none'}, not ${runGame.book} alone`);
     process.exit(1);
   }
-  console.log(`ok   of the card games ${books.join(', ')} the run's database has ${cardGame.book}'s switch open alone`);
+  console.log(`ok   of the games ${books.join(', ')} the run's database has ${runGame.book}'s switch open alone`);
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
@@ -620,6 +640,7 @@ for (const phase of code === 0 ? phases : []) {
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
       fish: `---- ${portal}: Bắn Cá through Sunwin's Caddy and the portal's door`,
       fish4: `---- ${portal}: Bắn Cá's room 4, its gods, their items and an admin's order, through Sunwin's Caddy and the portal's door`,
+      'xocdia-wire': `---- ${portal}: a round of Xóc Đĩa 2009 (gid 9) at a house room without a browser, its result set by the run's admin`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -676,7 +697,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
-      ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN)
+      ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
         : {}),
     },
@@ -700,10 +721,10 @@ if (process.env.E2E_KEEP !== '1') {
 if (TABLES && process.env.E2E_KEEP !== '1') {
   // The game's switch as it came in: closed (an operator's command, as it was opened), read back from the database. A run that keeps
   // its hosts (E2E_KEEP) keeps the game open for them.
-  const closed = worker('game-switch', String(cardGame.book), 'close', '--by', 'e2e', '--note', `genb-local gid ${cardGid} over`);
-  const after = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
+  const closed = worker('game-switch', String(runGame.book), 'close', '--by', 'e2e', '--note', `${XOCDIA ? 'genb-local xocdia 2009' : `genb-local gid ${cardGid}`} over`);
+  const after = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${runGame.book}`);
   const back = closed.status === 0 && switchBefore === 'f' && after === 'f';
-  console.log(`${back ? 'ok  ' : 'FAIL'} ${cardGame.book}'s switch closed again, as it came in: before ${switchBefore}, after ${after}`);
+  console.log(`${back ? 'ok  ' : 'FAIL'} ${runGame.book}'s switch closed again, as it came in: before ${switchBefore}, after ${after}`);
   if (!back) code = 1;
 }
 if (FISH && process.env.E2E_KEEP !== '1') {
