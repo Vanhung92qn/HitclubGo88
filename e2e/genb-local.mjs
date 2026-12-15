@@ -40,8 +40,10 @@
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
 //   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
-//                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001). Its switch is the one opened on this run's database;
-//                       with 1 or 11 cardswire is genb-tienlen-wire.mjs. cardsplaces and cards4 are 11's alone
+//                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001), 6 Poker (6, Sunwin's own: chips bought at the join).
+//                       Its switch is the one opened on this run's database; with 1 or 11 cardswire is genb-tienlen-wire.mjs, with 6
+//                       genb-poker-wire.mjs (four players: three seats and one who sits down to watch) — 6 runs cardswire alone.
+//                       cardsplaces and cards4 are 11's alone
 //   E2E_CLIENT_ROLE     served | candidate: whether the build at E2E_CLIENT_ROOT is the one the portal serves or a candidate for release,
 //                       written into every artifact of the run beside its commit and its table (required with a card phase)
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
@@ -91,24 +93,28 @@ const SCRIPTS = {
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
-// Đếm Lá holds 112 stakes (5,000,000: 20,000), Miền Nam 16 (7,000,000: 200,000).
-const CARD_GAMES = { 2: { book: 2002, coins: '5000000' }, 1: { book: 2001, coins: '5000000' }, 11: { book: 3001, coins: '7000000' } };
+// Đếm Lá holds 112 stakes (5,000,000: 20,000), Miền Nam 16 (7,000,000: 200,000). Poker buys forty stakes at the least as it joins
+// (10,000,000: 200,000), and its long stack buys all of it.
+const CARD_GAMES = {
+  2: { book: 2002, coins: '5000000' }, 1: { book: 2001, coins: '5000000' }, 11: { book: 3001, coins: '7000000' }, 6: { book: 6, coins: '10000000' },
+};
 const cardGid = Number(process.env.E2E_CARD_GID ?? '2');
 const cardGame = CARD_GAMES[cardGid];
 const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4'];
 // The phases that seat four players: the three others are made too.
 const FOUR_SEATS = ['cardsplaces', 'cards4'];
 const clientRole = process.env.E2E_CLIENT_ROLE ?? '';
-if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)) {
-  console.error(`E2E_CARD_GID is 2, 1 or 11 (cardsplaces, cards4: 11 alone), got ${process.env.E2E_CARD_GID}`);
+if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
+  || (cardGid === 6 && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire'))) {
+  console.error(`E2E_CARD_GID is 2, 1, 11 or 6 (cardsplaces, cards4: 11 alone; 6: cardswire alone), got ${process.env.E2E_CARD_GID}`);
   process.exit(2);
 }
 if (phases.some((p) => CARD_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
   console.error('E2E_CLIENT_ROLE (served | candidate) is required with a card phase: the artifacts say which build they ran');
   process.exit(2);
 }
-// Tiến Lên's round without a browser is a script of its own; Sâm's stays genb-cards-wire.mjs.
-if (cardGid !== 2) SCRIPTS.cardswire = 'genb-tienlen-wire.mjs';
+// Tiến Lên's round and Poker's without a browser are scripts of their own; Sâm's stays genb-cards-wire.mjs.
+if (cardGid !== 2) SCRIPTS.cardswire = cardGid === 6 ? 'genb-poker-wire.mjs' : 'genb-tienlen-wire.mjs';
 if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
   console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
   process.exit(2);
@@ -334,19 +340,19 @@ if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);
 }
-// A table's other seats (cardswire: the second; cardsplaces: three more), made alike.
+// A table's other seats (cardswire: the second — Poker's: three more —; cardsplaces: three more), made alike.
 const extraName = () => `e2e${crypto.randomInt(100000000, 999999999)}`;
 const extraPassword = () => `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
 const others = [2, 3, 4].map(() => [extraName(), extraPassword()]);
 const [[username2, password2], [username3, password3], [username4, password4]] = others;
 let switchBefore = null;
 if (TABLES) {
-  const seats = phases.some((p) => FOUR_SEATS.includes(p)) ? others : others.slice(0, 1);
+  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 ? others : others.slice(0, 1);
   let made2 = { status: 0 };
   for (const [i, [name, secret]] of seats.entries()) {
     if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, cardGame.coins, '--owner-account');
   }
-  // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584) come in closed: the run's game is opened here on this run's database
+  // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584), Poker 6 (V110) come in closed: the run's game is opened here on this run's database
   // alone, as an operator opens it — and closed again once the phases are over.
   switchBefore = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
   const opened = made2.status === 0 ? worker('game-switch', String(cardGame.book), 'open', '--by', 'e2e', '--note', `genb-local gid ${cardGid}`) : made2;
@@ -589,7 +595,7 @@ for (const phase of code === 0 ? phases : []) {
   console.log(phase === 'closed' || phase === 'open'
     ? `---- ${portal}: the flow with sign-up ${phase}`
     : {
-      cardswire: `---- ${portal}: ${cardGid === 2 ? 'a round of Sâm' : `rounds of ${cardGame.book}`} at a card table without a browser`,
+      cardswire: `---- ${portal}: ${{ 2: 'a round of Sâm', 6: 'a round of Poker 6' }[cardGid] ?? `rounds of ${cardGame.book}`} at a card table without a browser`,
       cards: `---- ${portal}: a round of ${cardGid === 2 ? 'Sâm' : cardGame.book} through the page`,
       cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
