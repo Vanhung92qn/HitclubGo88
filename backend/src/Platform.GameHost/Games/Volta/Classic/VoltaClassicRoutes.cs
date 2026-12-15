@@ -10,7 +10,6 @@ using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
-using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Volta;
 
@@ -22,7 +21,9 @@ namespace Platform.GameHost.Games.Volta.Classic;
 /// money's desk (<see cref="ILiveBetDesk"/>), its fate is read back by the desk's own round and request ids. Every REST body is a 200 — any
 /// other status makes the page log in again 10 s later (r004/VoltaHttpManager.ts:582-606) — except where that is the point: a ticket that
 /// stands for nobody (401: the page logs in again, and a login that ended goes back to the lobby) and the setting of a game in maintenance
-/// (the one error the page reads, r004/VoltaHttpManager.ts:87-94).
+/// (the one error the page reads, r004/VoltaHttpManager.ts:87-94). Who the page's token stands for, and the status of an answer the host
+/// cannot give now, are the wire's of the host's portal (<see cref="IVoltaClassicWire"/>, docs/cong/THIET-KE-VOLTA-DOI-B.md §5 B): Sunwin's
+/// agent ticket and 503, or the generation-B lobby's signature and 500.
 /// </summary>
 internal sealed partial class VoltaClassicRoutes : ILiveRoutes
 {
@@ -34,6 +35,10 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     public void Map(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        // The page's wire, registered with the host's socket dialect: none, and the host does not start — no page answered on a wire it does
+        // not speak.
+        _ = app.Services.GetRequiredService<IVoltaClassicWire>();
         var rest = app.MapGroup(VoltaClassicPaths.Rest).RequireRateLimiting(LiveRoutes.AddressPolicy);
         rest.MapGet("/setting", Setting);
         rest.MapGet("/sbconfig", () => Json(VoltaClassicBodies.SbConfig()));
@@ -61,18 +66,19 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
 
     /// <summary><c>/user/getUserByToken</c>, <c>/user/getBalanceUser</c>: the player, the balance read from the ledger (display only).</summary>
     private static async Task<IResult> UserAsync(
-        HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, ILedgerAccounts ledger, TimeProvider time, ILoggerFactory loggers)
+        HttpContext http, IVoltaClassicWire wire, DatabaseGate gate, ILedgerAccounts ledger, TimeProvider time, ILoggerFactory loggers)
     {
-        if (await PlayerAsync(http, tickets, gate, time, loggers) is not { } player)
+        if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
 
-        // No main account is no balance to show, never a 0 (CLAUDE.md rule 20): a 503, and the page asks again.
+        // No main account is no balance to show, never a 0 (CLAUDE.md rule 20): the wire's status of an answer not given now, and the page
+        // asks again.
         var balance = await ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, http.RequestAborted);
         return balance is { } coins
             ? Json(VoltaClassicBodies.User(player.PlayerId, player.DisplayName, coins))
-            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            : Results.StatusCode(wire.UnreadStatus);
     }
 
     /// <summary><c>/volta</c>: the leagues with the match shown, as the socket tells them (a plain array).</summary>
@@ -91,10 +97,10 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
 
     /// <summary><c>/volta/statistics/player?eventId=</c>: what the player holds on the match, when our round is on it.</summary>
     private static async Task<IResult> PlayerStatisticsAsync(
-        long eventId, HttpContext http, VoltaBoard board, ILiveBetDesk desk, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time,
+        long eventId, HttpContext http, VoltaBoard board, ILiveBetDesk desk, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time,
         ILoggerFactory loggers)
     {
-        if (await PlayerAsync(http, tickets, gate, time, loggers) is not { } player)
+        if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
@@ -123,10 +129,10 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
 
     /// <summary><c>/volta/bet/groupReporting</c>: the player's settled rounds, newest first.</summary>
     private static async Task<IResult> BetReportingAsync(
-        HttpContext http, ILiveBetDesk desk, BusinessCalendar calendar, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time,
+        HttpContext http, ILiveBetDesk desk, BusinessCalendar calendar, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time,
         ILoggerFactory loggers)
     {
-        if (await PlayerAsync(http, tickets, gate, time, loggers) is not { } player)
+        if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
@@ -142,9 +148,9 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     /// sent ⇒ no ticket ("Đặt cược thất bại!"); its fate unknown ⇒ a ticket the page asks about, never "Declined".
     /// </summary>
     private static async Task<IResult> PlaceBetAsync(
-        HttpContext http, ILiveBetDesk desk, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
+        HttpContext http, ILiveBetDesk desk, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
     {
-        if (await PlayerAsync(http, tickets, gate, time, loggers) is not { } player)
+        if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
@@ -191,9 +197,9 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     /// the session's player. Unknown — or a read that failed — is "Pending" again: the page asks once more in 3 s, never told "Declined".
     /// </summary>
     private static async Task<IResult> TicketStatusAsync(
-        string? ticketId, HttpContext http, ILiveBetDesk desk, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
+        string? ticketId, HttpContext http, ILiveBetDesk desk, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
     {
-        if (await PlayerAsync(http, tickets, gate, time, loggers) is not { } player)
+        if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
@@ -241,20 +247,22 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     public const int RankingRows = 10;
 
     /// <summary>
-    /// <c>/volta/player</c>: the page's iframe sent on, query and all, to the provider's own player page (its setting's urlVideoJS, as the feed
-    /// last read it). The clip plays there as the provider serves it — nothing is fetched, kept or relayed here (docs/THIET-KE-VOLTA.md §B.3.9).
+    /// <c>/volta/player</c>: the page's iframe sent on, its query but its token (<see cref="VoltaPages.ForwardedQuery"/>; step V1), to the
+    /// provider's own player page (its setting's urlVideoJS, as the feed last read it). The clip plays there as the provider serves it — nothing is
+    /// fetched, kept or relayed here (docs/THIET-KE-VOLTA.md §B.3.9).
     /// </summary>
     private static IResult Player(HttpContext http, VoltaBoard board) =>
         board.ReadOf(Game).Feed?.VideoBase is { Length: > 0 } video
-            ? Results.Redirect(video.TrimEnd('/') + "/" + http.Request.QueryString.Value)
+            ? Results.Redirect(video.TrimEnd('/') + "/" + VoltaPages.ForwardedQuery(http.Request.QueryString))
             : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
     /// <summary>
-    /// The match socket (<c>/ws/volta?token=</c>): told the board's frame once a second, its pings answered. Its ticket is read before the
-    /// upgrade: one that stands for nobody is 401 (the page logs in again; a login that ended goes back to the lobby).
+    /// The match socket (<c>/ws/volta?token=</c>): told the board's frame once a second, its pings answered. Its token is read before the
+    /// upgrade, as the wire reads one: one that stands for nobody is 401 (the page logs in again; a login that ended goes back to the lobby),
+    /// one that could not be read the wire's status.
     /// </summary>
     private static async Task ServeSocketAsync(
-        HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, SocketCapacity capacity, SocketDrain drain, C5LiveSockets sockets,
+        HttpContext http, IVoltaClassicWire wire, DatabaseGate gate, SocketCapacity capacity, SocketDrain drain, C5LiveSockets sockets,
         VoltaBoard board, VoltaVirtualTable guests, TimeProvider time, ILoggerFactory loggers)
     {
         if (!http.WebSockets.IsWebSocketRequest)
@@ -270,7 +278,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             return;
         }
 
-        var (read, player) = await ResolveAsync(http, http.Request.Query["token"].ToString(), tickets, gate, time, loggers);
+        var (read, player) = await ResolveAsync(http, http.Request.Query["token"].ToString(), wire, gate, time, loggers);
         if (!read)
         {
             return;
@@ -325,14 +333,14 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         return null;
     }
 
-    /// <summary>The session behind the page's ticket (the family's: <see cref="VoltaPages.PlayerAsync"/>).</summary>
+    /// <summary>The session behind the page's token, as the wire reads one (the family's: <see cref="VoltaPages"/>).</summary>
     private static Task<Session?> PlayerAsync(
-        HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
-        VoltaPages.PlayerAsync(http, tickets, gate, time, loggers);
+        HttpContext http, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
+        VoltaPages.PlayerAsync(http, wire.PlayerOfAsync, wire.UnreadStatus, gate, time, loggers);
 
     private static Task<(bool Read, Session? Player)> ResolveAsync(
-        HttpContext http, string ticket, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
-        VoltaPages.ResolveAsync(http, ticket, tickets, gate, time, loggers);
+        HttpContext http, string token, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
+        VoltaPages.ResolveAsync(http, token, wire.PlayerOfAsync, wire.UnreadStatus, gate, time, loggers);
 
     private static IResult Json(JsonNode body, int status = StatusCodes.Status200OK) =>
         Results.Text(body.ToJsonString(), "application/json", statusCode: status);
