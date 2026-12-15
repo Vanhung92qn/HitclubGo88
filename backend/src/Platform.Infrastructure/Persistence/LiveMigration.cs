@@ -80,22 +80,39 @@ public static partial class LiveMigration
     private static readonly string SetLockTimeout =
         $"SET lock_timeout = '{((long)LockTimeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture)}ms'";
 
-    /// <summary>Applies every pending migration; returns how many attempts it took (0: nothing was pending).</summary>
+    /// <summary>Applies every pending migration of the base stream; returns how many attempts it took (0: nothing was pending).</summary>
     /// <exception cref="InvalidOperationException">The migration gave way <see cref="Attempts"/> times.</exception>
     public static Task<int> ApplyAsync(IServiceScopeFactory scopes, TimeProvider time, ILogger logger, CancellationToken cancellationToken) =>
         ApplyAsync(scopes, time, logger, Attempts, cancellationToken);
 
+    /// <summary>
+    /// Applies every pending migration of a line's stream (<see cref="LineMigrations"/>), the same way: under the lock timeout, giving
+    /// way and trying again, <see cref="Attempts"/> times its own; returns how many attempts it took (0: nothing was pending).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The migration gave way <see cref="Attempts"/> times.</exception>
+    public static Task<int> ApplyAsync(IServiceScopeFactory scopes, LineMigrations line, TimeProvider time, ILogger logger, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return ApplyAsync(scopes, line.ContextType, time, logger, Attempts, cancellationToken);
+    }
+
     /// <param name="attempts">How many attempts at most: <see cref="Attempts"/>, but for the tests of giving up.</param>
-    internal static async Task<int> ApplyAsync(IServiceScopeFactory scopes, TimeProvider time, ILogger logger, int attempts, CancellationToken cancellationToken)
+    internal static Task<int> ApplyAsync(IServiceScopeFactory scopes, TimeProvider time, ILogger logger, int attempts, CancellationToken cancellationToken) =>
+        ApplyAsync(scopes, typeof(PlatformDbContext), time, logger, attempts, cancellationToken);
+
+    /// <param name="context">The stream's context: <see cref="PlatformDbContext"/> for the base stream, a line's for its stream.</param>
+    /// <param name="attempts">How many attempts at most: <see cref="Attempts"/>, but for the tests of giving up.</param>
+    internal static async Task<int> ApplyAsync(IServiceScopeFactory scopes, Type context, TimeProvider time, ILogger logger, int attempts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await ApplyOnceAsync(scopes, cancellationToken).ConfigureAwait(false) ? attempt : 0;
+                return await ApplyOnceAsync(scopes, context, cancellationToken).ConfigureAwait(false) ? attempt : 0;
             }
             catch (Exception ex) when (GaveWay(ex) is { } why)
             {
@@ -138,12 +155,12 @@ public static partial class LiveMigration
     }
 
     /// <summary>One attempt, on a context of its own: false when nothing was pending.</summary>
-    private static async Task<bool> ApplyOnceAsync(IServiceScopeFactory scopes, CancellationToken cancellationToken)
+    private static async Task<bool> ApplyOnceAsync(IServiceScopeFactory scopes, Type context, CancellationToken cancellationToken)
     {
         var scope = scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var db = (DbContext)scope.ServiceProvider.GetRequiredService(context);
             if (!(await db.Database.GetPendingMigrationsAsync(cancellationToken).ConfigureAwait(false)).Any())
             {
                 return false;

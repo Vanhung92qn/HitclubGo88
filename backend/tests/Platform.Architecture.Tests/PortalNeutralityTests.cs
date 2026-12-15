@@ -32,6 +32,7 @@ public sealed partial class PortalNeutralityTests
         "backend/src/Platform.Infrastructure/Hosting/WireDialect.cs",
         "backend/src/Platform.Infrastructure/Hosting/PlatformHostingExtensions.cs",
         "backend/src/Platform.Infrastructure/Persistence/PortalStamp.cs",
+        "backend/src/Platform.Infrastructure/Persistence/PlatformMigrator.cs",
         "backend/src/Platform.Migrator/Program.cs",
     ];
 
