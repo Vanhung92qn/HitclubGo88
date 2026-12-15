@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Bắn Cá B4.4; B4.5 + B4.6 + B5.1 cùng Live đời B C7b; Bàn game bài `nR` 3001 — ba lượt; gộp hợp đồng Game bài 2
+
+- **Hai cổng ở `1cead4e9`** (lead cổng, 01:51–01:54Z): cả 6 ảnh `cb9005ca`; PASS 71; đối soát sạch; C7a kiểm trên cổng thật — profile `/ahit` và
+  `/8go88` có `c5Config` đủ 8 khoá, `/ws/c5-live` lên 101 rồi 198 (trước deploy 404), `/ws/c5-chat` 401 với token giả; 2100 "moves: open".
+- **Gộp 1** (fast-forward `1cead4e9` → `22b2e6af`, không migration): B4.4 — khung bàn Hải Thần (`mnbi` trùm nhỏ, `lItm`, `mul` cá may mắn, `ip`
+  rồng, `lpf` luôn có, avatar ghế). Lead soát: `BanCaSessionStore` chỉ đọc thêm `p.avatar_id` (`platform_app` có `SELECT` cả bảng
+  `identity.player`, V003); `mul` / `ip` / `lItm` chỉ ghi khi có; `Board` của Thiềm Thừ giữ khung cũ ⇒ Sunwin không đổi byte.
+  - Kiểm của lead: build `--no-incremental` 0/0; Architecture 97/97; `Games.BanCa.Tests` 161 + 2 bỏ qua; GameHost `BanCaGateway` / `HaiThanFrames`
+    / `Narration` / `GuestTable` / `DeskDecision` / `HaiThanDesk` 117/117.
+- **Deploy 1**: 02:06:03Z → 02:13:24Z, exit 0. Cả 6 ảnh `22b2e6af`; "Pending migrations: 0"; game-probe PASS 71; 0 dòng Error/Critical; đối
+  soát sạch 02:19:48Z.
+- **Gộp 2** (fast-forward `22b2e6af` → `bbc4e658`, không migration, không chạm đường tiền):
+  - `29f68f79` B4.5 — lịch sử hũ Hải Thần ở đường và yêu cầu bundle 1999 gửi; Thiềm Thừ giữ `…/jackpothistory/fish/v2` với `roomType` /
+    `betIDs`, `jpType` chỉ ghi khi có. `6c4fce0a` B4.6 docs. `77c2e546` B5.1 — cửa cổng: khối `@genbFish` (`/ws/banca`,
+    `/jackpothistory/fish`) tới gamehost; Caddyfile Sunwin không đổi.
+  - `1ba2e693` · `03a9c92c` · `bbc4e658` C7b — `configLobby` của profile đời B theo configName: sảnh đóng gói của từng client chép nguyên byte
+    (4 tài nguyên nhúng, ghim sha256, sai ⇒ API không khởi động) cộng ô 8 bàn C5. Lead soát: 4 tệp `eol=lf`, sha blob trên commit = hằng ghim.
+  - Kiểm của lead: trên `77c2e546` build 0/0, Architecture 98/98, `BanCaGatewayTests` + `PortalGuardHostTests` 43/43; trên `bbc4e658` build
+    0/0, Architecture 98/98, `Platform.Api.Tests` TRỌN 127/127.
+- **Deploy 2**: 02:23:30Z → 02:30:09Z, exit 0. gamehost `29f68f79`, api `03a9c92c`; worker / admin giữ `22b2e6af`. "Pending migrations: 0";
+  game-probe PASS 71; 0 dòng Error/Critical; đối soát sạch 02:33:06Z.
+- **Gộp 3** (fast-forward `bbc4e658` → `ca977158`, nhánh `portal/cards-nr-on-c7b`, không migration): `62a1a45c` — Miền Nam 3001 gắn `nR` trên MỌI 251
+  (true trước vòng tự do, false trên các 251 khác; null ở ván kết thúc khi người đầu tiên hết bài ⇒ không có `nR`), vì client ứng viên thiếu `nR`
+  thì quay về đoán cũ (e2e E4b của làn: trang không hiện "Bỏ lượt"). `a912cf40` · `5e08eeec` e2e; `a3965898` bài kiến trúc; `ca977158` docs.
+  Lead soát: `RoundEnding.AllPlaced` chỉ đến từ `PlacePrices`, chỉ `StakeMultiplesRules` (3001) dùng ⇒ Đếm Lá 2001 và Sunwin không đổi byte.
+  - Kiểm của lead: build 0/0; Architecture 98/98; GameHost `StakeMultiplesFrames` / `TienLenFrames` / `GenerationBTableFrames` /
+    `StakeMultiplesRound` / `TienLenGame` / `GenerationBTablesOnPostgres` 106/106.
+- **Deploy 3** (chỉ gamehost): 02:34:51Z → 02:40:18Z, exit 0. gamehost `62a1a45c`. "Pending migrations: 0"; game-probe PASS 71; 0 dòng
+  Error/Critical; đối soát sạch 02:45:44Z. 2001 / 3001 vẫn đóng.
+- **Gộp 4, chỉ docs** (fast-forward `ca977158` → `683ec7a3`, nhánh `portal/cards2-docs`): hợp đồng dây đời B Pha 1 của bảy game (Poker, Xóc Đĩa,
+  Bầu Cua, Mậu Binh, Liêng, Xì Tố, Phỏm) và quyết định 14/12 "trần tố không kẹp, server từ chối như Sunwin". Lead kiểm: chỉ tệp dưới `docs/`.
+- **Kế:** lead cổng deploy lại hai cổng ở commit của mục này (gồm bbc4e658 và `nR`); TX MD5 M5c (chạm Reconciliation ⇒ `*Reconcil*` trọn),
+  Poker / Liêng / Xì Tố đời B, Live C7 phần còn lại.
+
 ## 2026-12-15 — Làn Game bài 2, Pha 1: hợp đồng dây đời B của bảy game (Poker, Xóc Đĩa, Bầu Cua, Mậu Binh, Liêng, Xì Tố, Phỏm), lead cổng duyệt
 
 - **Việc**: bảy hợp đồng [`POKER`](cong/go88/HOP-DONG-POKER.md), [`XOC-DIA`](cong/go88/HOP-DONG-XOC-DIA.md),
