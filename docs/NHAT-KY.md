@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tái cấu trúc B3: admin cắm được — endpoint, dịch vụ và trang web của game đến từ khối (nhánh `restructure/b3`)
+
+- **Việc** (bước B3 của `docs/KE-HOACH-TAI-CAU-TRUC.md`; plan lead gốc duyệt 15/12): vỏ admin nhận phần của từng game từ một danh sách
+  khối, TẠI CHỖ — không dời tệp, hành vi và giao diện không đổi. Kiểu khối là giao diện của B1 (`IAdminModule`, `HostModules`).
+- **Nghiệp vụ đổi**: không. Không chạm tiền, giao thức, lược đồ, migration.
+- **Tệp chính**:
+  - Backend: `backend/src/Platform.Admin/AdminGameEndpoints.cs` (vỏ còn danh sách game, công tắc, auto thua, nổ hũ; thêm 12 hàm map
+    theo họ + 12 lớp khối), 9 tệp `Admin*Endpoints.cs` khác thêm lớp khối ở cuối, `backend/src/Platform.Admin/Program.cs`
+    (mảng `games` 21 khối: `AddModules` rồi `MapModules`).
+  - `backend/src/Platform.Infrastructure/Backoffice/BackofficeServiceCollectionExtensions.cs`: bỏ 29 dịch vụ game; mỗi khối tự đăng ký.
+  - Web: `backend/src/Platform.Admin/web/src/gamePages.tsx` (mới: `GAME_BLOCKS`, 21 khối, mỗi trang có ô Chỉnh cầu và/hoặc mục
+    menu), `App.tsx` (menu và thanh Chỉnh cầu dựng từ sổ; 42 nhánh vẽ trang game thay bằng một lần tra sổ; `slotJump` thành
+    `PageContext.carried` / `carry`).
+  - Chốt kiểm: `backend/tests/Platform.Admin.Tests/AdminHostListingTests.cs` + `Listings/*.frozen.txt`; `tools/admin_web_snapshot.py`.
+- **Kiểm** (nền `4ad37c34`):
+  - Bản chụp endpoint của host Admin (Production, như production): 255 dòng, 251 tuyến `/api/admin`, mọi tuyến Order 0, không trùng
+    METHOD + mẫu tuyến. Trước/sau chỉ khác đúng 3 dòng dời: GET/POST auto thua và POST nổ hũ lên ngay sau công tắc (lead chọn A).
+    Sắp xếp rồi so: 0 dòng khác.
+  - Bản chụp dịch vụ (78 dòng; kiểu đăng ký nhiều lần in theo thứ tự đăng ký): trước/sau giống hệt.
+  - Web: `npm ci` theo lock, `npm run build` xanh; bản chụp (43 mục menu, 21 ô Chỉnh cầu, 126 lần vẽ trang × cổng) `8372e1f0` ↔ sau và
+    `4ad37c34` ↔ `HEAD`: giống từng byte.
+  - Platform.Admin.Tests 74/74; Platform.Architecture.Tests 106/106; `doc_refs` sạch.
+  - Đột biến (mỗi lần build `--no-incremental`, khôi phục bằng `git checkout`, xanh lại):
+    - bước 1: bỏ một dòng map (Sicbo) · bỏ một `RequireRateLimiting` · đổi vòng đời một dịch vụ · đảo hai lần đăng ký `IHostedService` ⇒ đều ĐỎ;
+    - bước 2: bỏ khối Sicbo khỏi `games` ⇒ hai bài ĐỎ · đảo hai khối ⇒ bài endpoint ĐỎ, bài dịch vụ xanh · khối không đăng ký
+      dịch vụ ⇒ hai bài ĐỎ (host không dựng nổi danh sách endpoint: thiếu dịch vụ thì minimal API suy tham số thành body của GET);
+    - web: bỏ khối Keno · đổi một nhãn · trang vẽ nhầm thành phần · đảo hai khối ⇒ exit 1; chỗ vá không khớp ⇒ exit 2.
+  - `tools/sunwin_frozen.py 4ad37c34..HEAD` exit 1: 3 tệp của Sunwin (`AdminChanEndpoints.cs`, `AdminCoUpEndpoints.cs`,
+    `AdminSicboEndpoints.cs`), chỉ thêm lớp khối ở cuối tệp — trình lead.
+- **Cạm bẫy và đánh đổi**:
+  - Ba endpoint vỏ đổi thứ tự trong `EndpointDataSource`. Định tuyến không đổi vì mọi tuyến Order 0 và không trùng mẫu — bài chụp
+    khẳng định cả hai điều đó.
+  - Chụp web bằng SSR (`renderToStaticMarkup`): chỉ thấy lần vẽ đầu. Bước nhảy Slot sang lịch sử (`carry`) chưa được phủ.
+  - `CardTables` và `Slots` là khối NHÓM (nhiều game một khối, như trước). Tách hay không: bước C quyết.
+  - Để nguyên cho bước C: `AutoLose.tsx`, `gameNames.ts`, `cardGames.ts`, `api.ts`. Thứ tự khối web là thứ tự menu, khác thứ tự khối backend.
+
 ## 2026-12-15 — Lead cổng: lượt gộp cuối trước tái cấu trúc — tip Live, slot lớn 2204 bước 1, Liêng 2005 + Xì Tố 2007; XB 2009 KHÔNG vào
 
 - **Bối cảnh**: chủ quyết DỪNG mọi làn xây game tới hết bước D của `docs/KE-HOACH-TAI-CAU-TRUC.md`. Gói đã xong và đã soát thì gộp; gói dở thì để WIP trên nhánh làn.
