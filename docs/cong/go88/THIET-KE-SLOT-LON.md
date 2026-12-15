@@ -1,13 +1,14 @@
 # Thiết kế — Nối Thần Tài 2204 vào host đời B (Go88, Hitclub)
 
-Ngày: 2026-12-15 · Trạng thái: ĐỀ XUẤT — plan gửi lead cổng duyệt. Chưa có mã.
+Ngày: 2026-12-15 · Trạng thái: DUYỆT 15/12 — lead cổng duyệt plan (`a56c21b1`); các câu mục 5 đã chốt. Mã viết theo bước 1 → 5, mỗi bước
+một commit; bước 1 gửi thành gói riêng, bước 2–5 là gói thứ hai.
 
 Mục lục:
 - 1 Mục tiêu, phạm vi, điều kiện trước
 - 2 Quyết định thiết kế
 - 3 Các bước (verify + đột biến)
 - 4 Tệp sẽ chạm
-- 5 Chưa chốt, cần lead
+- 5 Câu đã chốt (lead cổng 15/12)
 - 6 Ý kiến các làn (nguyên văn tóm tắt)
 
 Hợp đồng dây: [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) (viết tắt HĐ). Hợp đồng và thiết kế Sunwin cùng họ: `../../HOP-DONG-SLOT-LON.md`,
@@ -34,12 +35,14 @@ Ngoài phạm vi:
 - các móc mới trên `IBigSlotWire` có thân mặc định, trả đúng hành vi hôm nay.
 
 Điều kiện trước:
-- Gói 2204 của làn So luật A đã vào main, gồm:
+- Mã dựa trên gói 2204 của làn So luật A, gồm:
   - máy `ThanTaiWildPopsMachine`;
   - V608 (2204 có trên mọi host, đóng);
   - `f5a7b30f` (bảng dòng theo client);
   - `e007a507` (trần X2 = 3).
-- Làn này rebase lên main sau đó. Plan không cần số V hay EF mới (HĐ mục 9 câu 6, nếu lead duyệt đề xuất).
+- Nền (lead cổng 15/12): gói đó đang ở chuỗi chờ gộp main e08860bc → P4b → gói bot → P4c → Thần Tài T0–T5, nhánh
+  `portal/thantai-on-chain` = `4748470d`. Mã của làn đặt lên `4748470d`; khi chuỗi vào main, lead cổng chép gói lên main.
+- Không cần số V hay EF mới (mục 5 câu 3); V609 và dải EF `20261215110000`–`115959` đã trả lại lead.
 
 ## 2. Quyết định thiết kế
 
@@ -96,7 +99,7 @@ Cách điền:
 - Tiền không đi theo khung này: thu xong thì `317` đẩy số dư sau COMMIT (`LedgerBalancePublisher` đẩy mọi loại tham chiếu X2 ở mọi cổng,
   LBP:46).
 - Thu không được thì ký quỹ vẫn của người chơi, lượt kế hoặc máy quét 2 phút trả về ví (Sunwin Q11).
-- Chờ lead chốt cách hiểu quy tắc 19 (mục 5 câu 1).
+- Lead cổng chốt 15/12: trả lời ở mọi nhánh, kèm hai bài kiểm ở bước 3 (mục 5 câu 1).
 
 **D6 — REST.**
 - `SimmsJsonRest.History`: nhánh `vgs_204` → lịch sử của 2204. `game_your_bet` = `{symbols, betlines, paylines, wls, jpWL?, mnrws?, hFS?,
@@ -126,6 +129,9 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
      - 1306 trả `iid` / `crd` với gid 204;
      - 1304 / 10000 mang 204, không bao giờ 2204;
      - host Sunwin không phục vụ 2204 (như bài 2202 hôm nay).
+   - Thêm nếu rẻ (lead cổng 15/12): nếu client Tây Du Ký (218), Bóng Đá (205), Mèo Tài Lộc (224) đọc cùng hình từ chối `{cmd, gid, mgs}`
+     cho lệnh quay thì host đời B trả "Game đang tạm dừng…" cho các gid đó thay vì im lặng. Mỗi game một hình khác nhau thì bỏ, ghi vào HĐ
+     là việc sau.
    - Verify Sunwin: chín bài Thần Tài Sunwin trong `SocketGatewayTests.BigSlots.cs` (cả hai mã hoá) xanh, không sửa dòng nào; băm vàng của
      các máy không đổi.
    - Đột biến, mỗi phép phải làm một bài đỏ:
@@ -146,6 +152,8 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
 3. **1309 có trả lời** (D3 `Stopped`, D5).
    - Verify (test có DB):
      - chọn một lần thắng rồi gửi 1309 ⇒ nhận `{cmd:1309, gid:204}`; lúc nhận, ký quỹ X2 đọc trong DB đã về 0 (trả lời đi **sau** COMMIT);
+     - nhánh lỗi (ép lỗi sổ cái lúc thu) ⇒ vẫn nhận `{cmd:1309, gid:204}`, ký quỹ X2 còn nguyên; rồi máy quét hoặc lượt quay kế trả đủ về ví
+       (đếm trên DB: ký quỹ về 0, ví tăng đúng số đó, đúng một lần) — điều kiện của lead cổng 15/12;
      - 1309 lúc chưa chọn lần nào ⇒ vẫn được trả lời, sổ không đổi;
      - ba lần thắng liền (chạm trần 3, máy tự trả) rồi 1309 ⇒ vẫn được trả lời, sổ không đổi thêm;
      - Sunwin: bài `An_x2_pick_answers_iid_and_crd_and_a_stop_pays_the_wallet_and_answers_nothing` xanh, không sửa.
@@ -197,17 +205,22 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
 
 Không chạm: `BigSlotFrames.cs`, các dây Sunwin, migration, Caddy, client.
 
-## 5. Chưa chốt, cần lead
+## 5. Câu đã chốt (lead cổng 15/12)
 
-1. **1309 và quy tắc 19** (HĐ 9 câu 3). Đề xuất D5: trả lời ở mọi nhánh. Khung không mang tiền, nhưng popup "chúc mừng" của client in `crd`
-   ngay cả khi lần thu chưa COMMIT.
-2. **Đã chốt** (lead cổng 15/12): trần X2 2204 = 3 (So luật A `e007a507`; HĐ 3.7). Chạm trần thì máy tự trả vào ví; 1309 sau đó là "không
-   có gì để thu" và vẫn được trả lời (bước 3 kiểm cả nhánh này).
-3. **`wls` / `jpWL` tính lại hay lưu** (HĐ 9 câu 6). Đề xuất tính lại, không cần V609.
-4. **Ngưỡng `bw`** (HĐ 9 câu 5). Đề xuất `mX ≥ 100 ×` cược dòng, không nổ hũ.
-5. **1302 gửi lại** (HĐ 3.10): theo quyết định của HDMS §10 câu 2 cho Mini Slot.
-6. **Thứ tự các bước**: 1 → 2 → 3 → 4 → 5, mỗi bước một commit. Bước 1 đóng luôn lỗi "máy quay mãi" hôm nay (HĐ mục 2), kể cả khi công tắc
-   đóng. Có thể gửi riêng bước 1 nếu lead muốn đóng lỗi đó sớm.
+1. **1309 trả lời ở MỌI nhánh (D5): đồng ý.** Lý do của lead: quy tắc 19 cấm báo "thành công" khi tiền có thể mất vì bên kia ngừng gửi lại.
+   Ở đây 1309 không mang tiền và client không gửi lại gì. Thu không được thì ký quỹ X2 vẫn là của người chơi, máy quét chắc chắn trả về ví
+   ⇒ popup không nói dối về tiền. Điều kiện, ở bước 3:
+   - (a) nhánh thành công trả lời SAU COMMIT: bài "ký quỹ = 0 lúc nhận";
+   - (b) bài nhánh lỗi: ép lỗi sổ cái ⇒ vẫn trả 1309, ký quỹ còn nguyên, rồi máy quét / lượt kế trả đủ về ví (đếm DB).
+2. **Trần X2 2204 = 3** (So luật A `e007a507`; HĐ 3.7). Chạm trần thì máy tự trả vào ví; 1309 sau đó là "không có gì để thu" và vẫn được
+   trả lời (bước 3 kiểm cả nhánh này).
+3. **`wls` / `jpWL` tính lại** từ `symbols` + `paid_lines` bằng bảng dòng của chính bản 2204; không lưu, không V609. Đột biến bước 4 (d) giữ.
+4. **Ngưỡng `bw`**: ô chỉ để hiển thị, không đụng tiền. Lead: dây Sunwin của 204 đã có luật thắng lớn thì dùng ĐÚNG luật đó.
+   - **Nhánh đã chọn: luật của Sunwin.** Client Sunwin Thần Tài tự tính "thắng lớn khi `mX ≥ 100 × b` và không nổ hũ" (`TT:531`, HDSL
+     dòng 90); backend dùng cùng ngưỡng ở `TrialSpins.BigWinStakes` = 100. Host đời B gửi `bw` truthy đúng khi điều kiện đó đúng.
+5. **1302 gửi lại**: theo HDMS §10 câu 2, như Mini Slot.
+6. **Thứ tự 1 → 5**, mỗi bước một commit. Gói bước 1 gửi RIÊNG để đóng sớm lỗi "quay mãi" của 204 (HĐ mục 2); bước 2–5 là gói thứ hai.
+   Docs này đi cùng gói bước 1.
 
 ## 6. Ý kiến các làn (nguyên văn tóm tắt)
 

@@ -684,19 +684,19 @@ Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` 
 2. **Đã chốt** (lead cổng 15/12; So luật A `e007a507`): **trần X2 2204 = 3**, khớp client (mục 3.7). Câu hỏi gốc: server để 5 theo
    lưới họ, client dừng ở 3 — giữ 5 hay đổi 3?
    - Bộ hệ số khi ≥ 6 Bonus: **đã chốt** giữ {3,4,5} (So luật A, 15/12; mục 3.6).
-3. **Trả lời 1309 và quy tắc 19.** Trả lời đóng màn X2, nhưng không mang tiền; số dư đi bằng `317` sau COMMIT.
+3. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 1): trả lời ở mọi nhánh. **Trả lời 1309 và quy tắc 19.** Trả lời đóng màn X2, nhưng không mang tiền; số dư đi bằng `317` sau COMMIT.
    - Đề xuất: trả `{cmd:1309, gid:204}` sau lần thử thu, ở mọi nhánh: đã thu, không có gì để thu, không rõ / lỗi sau 3 lần thử.
    - Nhánh không rõ / lỗi: tiền vẫn nằm trong ký quỹ của người chơi; lượt quay kế hoặc máy quét 2 phút trả về ví (Q11).
    - Ở nhánh này, popup "chúc mừng" in `crd` đang giữ: là tiền của người chơi, nhưng chưa vào ví. Cần lead chốt.
 4. **Nhiều khung trong một trả lời** (1310 rồi 1302).
    - Lối: `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` dùng `SocketConnection.Encode(codec, params JsonArray[])` + `Enqueue`, cả cụm hay
      không gì.
-   - Làn Phương ngữ đồng ý seam (15/12), kèm điều kiện: một bài kiểm 1310 tới trước 1302 trên socket thật (plan bước 3).
-5. **Ngưỡng `bw`.** Đề xuất như client Sunwin (TT:531, HDSL §4): `mX ≥ 100 ×` cược dòng và không nổ hũ.
-6. **`wls` / `jpWL` của REST.** Đề xuất: tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột, không cần V609.
+   - Làn Phương ngữ đồng ý seam (15/12), kèm điều kiện: một bài kiểm 1310 tới trước 1302 trên socket thật (plan bước 2).
+5. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 4): luật của Sunwin. **Ngưỡng `bw`.** Như client Sunwin (TT:531, HDSL §4): `mX ≥ 100 ×` cược dòng và không nổ hũ.
+6. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 3): tính lại. **`wls` / `jpWL` của REST.** Tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột, không cần V609.
    - `jpWL` = dòng nổ của lượt có `jackpot_won > 0`; mỗi lượt nổ tối đa một lần (Q3).
    - Test kiểm: tổng tiền tính lại = `won − bonus_won` trên mọi lượt mẫu.
-7. **1302 gửi lại** (mục 3.10): như HDMS §10 câu 2. Slot lớn theo đúng quyết định của Mini Slot, không tách riêng.
+7. **Đã chốt** (lead cổng 15/12). **1302 gửi lại** (mục 3.10): như HDMS §10 câu 2. Slot lớn theo đúng quyết định của Mini Slot, không tách riêng.
 8. **Tây Du Ký, Bóng Đá, Mèo Tài Lộc**: cần So luật A so luật (bảng trả trong ảnh trợ giúp) trước khi có plan dây.
    - Thứ tự đề xuất: Tây Du Ký (vào được từ sảnh, gần Avenger) → Mèo Tài Lộc (họ máy mới) → Bóng Đá (không vào được từ sảnh).
 9. **Ktek**: giao thức thứ tư. Có làm không, và khi nào? Việc của chủ và lead.
