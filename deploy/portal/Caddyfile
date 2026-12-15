@@ -1,8 +1,8 @@
 # A portal's door (deploy/compose.portal.yml): this portal's own Caddy, on its stack's network and on platform-edge, where Sunwin's Caddy —
 # which holds 80/443 for the machine and terminates TLS for the portal's domains (deploy/caddy/Caddyfile, the portals' sites) — reaches it
 # as <portal>-door. Plain HTTP, no certificate of its own, every header of the portal's sites set here:
-#   :8080  the game site, <portal>.<host>: the api's public health, the gen B client's REST (the api) and sockets (the game host), then the
-#          portal's client release
+#   :8080  the game site, <portal>.<host>: the api's public health, the gen B client's REST (the api) and sockets (the game host), Bắn Cá's
+#          socket and jackpot history (the game host), then the portal's client release
 #   :8081  the admin site, admin<portal>.<host>: the admin host
 # Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
 # from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
@@ -80,6 +80,27 @@ http://:8080 {
 	# on another for up to 5 s, sockets kept 5 min past a reload, 4 KiB copy buffers.
 	@genbSockets path /ws/card /ws/mini /ws/live /ws/c5-live /ws/c5-chat
 	handle @genbSockets {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Bắn Cá 2400 (B5.1; docs/cong/go88/HOP-DONG-BAN-CA.md §1.1, §7): its one socket — the lobby at /app-config.json's IPMaster1, the desks
+	# at the url 1006 names (BanCaWire.Path) — and its jackpot history, which the bundle asks under the page's root (BanCaHaiThanWire's
+	# JackpotHistoryPath), to whichever game host colour runs, as @genbSockets: the socket settings apply to the socket only. The game host
+	# writes 1006's url from the Host it is asked with, which no proxy on the way rewrites. Its own block: @genbSockets holds the profile's.
+	@genbFish path /ws/banca /jackpothistory/fish
+	handle @genbFish {
 		reverse_proxy {
 			header_up X-Forwarded-For {client_ip}
 			dynamic a {

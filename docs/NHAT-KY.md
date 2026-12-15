@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B5.1: cửa cổng đưa socket và REST lịch sử hũ của Bắn Cá tới game host (nhánh `wip/b4`)
+
+- **Việc**: bước 1 của B5 (plan B5 lead cổng duyệt 15/12, ba điều kiện). Công tắc 2400 vẫn đóng; `IPMaster1` của `/app-config.json` là của
+  làn Client (B5.3, chờ gói).
+- **Tệp**:
+  - `deploy/portal/Caddyfile`: khối mới `@genbFish path /ws/banca /jackpothistory/fish`, đặt sau `@genbSockets`, trước khối phát hành.
+    Tới game host như `@genbSockets` (`dynamic a` tên `gamehost`, cổng 8080, `lb_try_duration 5s`, `stream_close_delay 5m`,
+    `stream_buffer_size 4KiB`, `X-Forwarded-For {client_ip}`). Khối riêng vì bài cũ ghim `@genbSockets` đúng các socket hồ sơ nêu.
+    `/ws/banca` là sảnh (`IPMaster1`) và bàn (`url` của 1006). `/jackpothistory/fish` là REST lịch sử hũ (B4.5).
+  - `DeployConsistencyTests.PortalDoor.cs`, bài mới `The_portal_door_sends_the_fishs_socket_and_jackpot_history_to_the_game_host_and_no_handle_before_takes_them`:
+    - hai đường đọc từ mã (`BanCaWire.Path`, `BanCaHaiThanWire.JackpotHistoryPath`); `BanCaHosting` map đúng hai đường; `url` của 1006
+      viết từ `Request.Host`;
+    - khối có các cài đặt trên, không `api:8080`, không `header_up Host`;
+    - ĐK 1: mọi khối `handle` viết trước `@genbFish`, đọc theo thứ tự trong tệp, không bắt được hai đường. Bài so khớp như Caddy: chính xác,
+      `*` đầu / cuối, không phân biệt hoa thường; `*` ở giữa thì bài báo không đọc được. Khối không matcher, hoặc matcher loại khác, cũng
+      làm bài đỏ. Bài phải thấy đúng 4 khối đứng trước.
+- **Thứ tự của Caddy, đo bằng `caddy adapt`** (caddy:2 v2.11.9): route ra đúng thứ tự trong tệp. Thêm SAU `@genbFish` một khối một đường
+  (`@probe path /ws/*`, `handle /jackpothistory/* {`): hai khối đó chỉ sắp với nhau, không nhảy lên trước khối nhiều đường. Vậy đọc theo thứ
+  tự trong tệp là đúng, không cần kiểm khối viết sau.
+- **ĐK 2**: `deploy/caddy/Caddyfile` (Sunwin) không đổi byte nào, sha256 `0c0e7cfa05d4a709b3b7ddcac605623c46bf8ed0e9e73ff3c4d941f7b31a78d6`.
+- **Đột biến** (bài đọc tệp lúc chạy, không cần build lại; khôi phục bằng ghi tệp mới, md5 khớp 2/2):
+
+  | # | Đột biến | Bài đỏ |
+  |---|---|---|
+  | M1 | `@genbFish` bỏ `/jackpothistory/fish` | bài mới (hai đường khác nhau ở vị trí 1) |
+  | M2 | wire đổi đường thành `/jackpothistory/fish2` | bài mới (đường đọc từ mã khác đường đã ghim) |
+  | M3 | `@genbRest` thêm `/ws/*` | bài mới ("handle @genbRest { takes the fish's paths") + bài REST cũ |
+  | M4 | khối `@probe path /JackpotHistory/*` tới api, đặt trước | bài mới (hoa thường vẫn bắt) |
+  | M5 | khối `handle {` đặt trước | bài mới ("cannot read") |
+  | M6 | `@genbFish` bỏ `stream_close_delay 5m` | bài mới |
+  | M7 | `@genbFish` thêm `header_up Host {upstream_hostport}` | bài mới |
+- **E2E Caddy local** (kiểu C6b / C7a):
+  - Dựng: `caddy:2`; Caddyfile cửa đúng như commit (sha256 `b01f427d3e666bfd…`); hai upstream giả (caddy:2 trả tên và Host nhận được);
+    chỉ 127.0.0.1, `--memory`; xoá hết container và mạng sau chạy (0 / 0). `caddy validate` hợp lệ.
+  - 19 lời gọi:
+    - `/ws/banca` (trần và có tham số), `/jackpothistory/fish` (có tham số của bundle, trần, viết hoa) ⇒ gamehost, Host giữ nguyên;
+    - `/jackpothistory/fish/` và đường Sunwin `/cc30/jackpothistory/fish/v2` ⇒ 404;
+    - 5 socket cũ và xếp hạng C5 ⇒ gamehost; REST và hồ sơ ⇒ api.
+  - Đột biến e2e: Caddyfile trước B5.1 (`6c4fce0a`, sha256 `a873c0e4…`, cùng tệp C7a đã đo) ⇒ đúng 5 lời gọi cá ra 404, 14 lời gọi
+    còn lại không đổi.
+- **Kiểm** (cây `wip/b4` trên `6c4fce0a`): build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi (1 phút); Architecture 98/98 (97 + bài
+  mới), trong đó `DeployConsistencyTests` 24/24. Tải máy CPU 59 %, RAM trống 6,2 GB, 2 tiến trình dotnet. Không chạm mã GameHost: không
+  chạy lại bộ GameHost.
+
 ## 2026-12-15 — Bắn Cá đời B, B4.6: tài liệu — chỉ MessagePack, `sg_` của sảnh cá, dòng "Token cho game" của bảng đối chiếu (nhánh `wip/b4`)
 
 - **Việc**: bước 6 của B4, chỉ tài liệu (plan B4.6; ĐK 2 của lead cổng 15/12). Công tắc 2400 vẫn đóng.

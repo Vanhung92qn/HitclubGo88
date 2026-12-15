@@ -52,6 +52,10 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
 - Vá client V17: giá trị bắt đầu bằng "/" thì nối `wss://` (hoặc `ws://`) + host của trang ([`VA-CLIENT.md`](VA-CLIENT.md) V17; có trong
   bản Hitclub phát hành 14/12, Go88 chờ lần build sau).
 - Cổng ghi `"IPMaster1": "/ws/banca"` vào `/app-config.json` (bước B5, qua làn Client).
+- Cửa cổng (B5.1): khối `@genbFish` của `deploy/portal/Caddyfile` đưa `/ws/banca` (sảnh, và bàn theo `url` của 1006) cùng REST §7 tới
+  game host đang chạy, cài đặt socket như `@genbSockets`, Host giữ nguyên (game host viết `url` của 1006 từ Host). Bài
+  `DeployConsistencyTests` đọc hai đường từ mã (`BanCaWire.Path`, `BanCaHaiThanWire.JackpotHistoryPath`) và kiểm không khối nào viết
+  trước nó bắt được hai đường này.
 
 ### 1.2 `1031` (lên)
 `{promC, lang, gmId:"1999"}` [ĐỌC]:
@@ -306,7 +310,7 @@ phòng 3, và bundle cũng sẽ bỏ tin đó.
 | Đường | `API_URL` của cổng là "" ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục tệp `/app-config.json`) ⇒ URL tương đối theo trang [SUY]; đo đường thật ở bước B5 |
 
 Server (B4.5): đường và cách đọc yêu cầu nằm trong wire của bản (`IBanCaWire.JackpotHistoryPath` / `JackpotAsk`); bước đọc trang và trộn
-lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [SUY], B5 đo rồi nối Caddy), không phục vụ
+lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [SUY]; cửa cổng nối ở B5.1, B5.2 đo), không phục vụ
 `/cc30/jackpothistory/fish/v2` của Sunwin:
 - không xác thực, không `roomType`: luôn là hũ Rồng phòng 3, hũ duy nhất của 2400;
 - `type` thiếu, hoặc có `GRAND` trong các loại nối bằng "-" ⇒ có trang; không có `GRAND` ⇒ `{"total":0,"data":[]}`;

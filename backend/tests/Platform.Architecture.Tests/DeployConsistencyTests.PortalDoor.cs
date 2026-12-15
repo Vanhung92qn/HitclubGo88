@@ -137,6 +137,84 @@ public sealed partial class DeployConsistencyTests
         Assert.True(door.IndexOf("handle @c5Ranking {") < door.IndexOf("handle @genbRest {"), "The door asks @genbRest before the C5 ranking.");
     }
 
+    /// <summary>
+    /// Bắn Cá 2400 (B5.1; docs/cong/go88/HOP-DONG-BAN-CA.md §1.1, §7): its one socket — the lobby and the desks — and its jackpot history go to
+    /// the game host, which maps them, and no handle the door asks before them takes either path.
+    /// </summary>
+    [Fact]
+    public void The_portal_door_sends_the_fishs_socket_and_jackpot_history_to_the_game_host_and_no_handle_before_takes_them()
+    {
+        // The two paths, from the code that serves them: the socket's (BanCaWire.Path: the lobby's, and 1006's url for the desks, written
+        // from the Host the game host is asked with) and the gen B version's jackpot history (the wire the game host's dialect hands it).
+        var wire = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Protocol/BanCa/BanCaWire.cs"));
+        var version = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/BanCa/HaiThan/BanCaHaiThanWire.cs"));
+        List<string> fish =
+        [
+            Regex.Match(wire, @"public const string Path = ""(/[^""]+)"";").Groups[1].Value,
+            Regex.Match(version, @"public string JackpotHistoryPath => ""(/[^""]+)"";").Groups[1].Value,
+        ];
+        Assert.Equal(["/ws/banca", "/jackpothistory/fish"], fish);
+        var hosting = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/BanCa/BanCaHosting.cs"));
+        Assert.Contains("app.Map(BanCaWire.Path, ServeAsync)", hosting, StringComparison.Ordinal);
+        Assert.Contains("app.MapGet(app.Services.GetRequiredService<IBanCaDialect>().Wire.JackpotHistoryPath, BanCaRest.JackpotsAsync)", hosting, StringComparison.Ordinal);
+        Assert.Contains("var deskUrl = $\"wss://{http.Request.Host.ToUriComponent()}{BanCaWire.Path}\";", hosting, StringComparison.Ordinal);
+
+        var door = ReadLines("deploy/portal/Caddyfile");
+        var routed = Assert.Single(door, l => l.StartsWith("@genbFish path ", StringComparison.Ordinal))["@genbFish path ".Length..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(fish, routed);
+        // As the profile's sockets: the colours' shared alias, sockets kept past a reload, small copy buffers, the browser's address alone.
+        var at = door.IndexOf("handle @genbFish {");
+        var block = BlockAt(door, at);
+        Assert.Contains("name gamehost", block);
+        Assert.Contains("port 8080", block);
+        Assert.Contains("stream_close_delay 5m", block);
+        Assert.Contains("stream_buffer_size 4KiB", block);
+        Assert.Contains("header_up X-Forwarded-For {client_ip}", block);
+        Assert.DoesNotContain(block, l => l.Contains("api:8080", StringComparison.Ordinal));
+        // The game host writes 1006's url from the Host: a proxy that rewrote it would hand the client the container's name.
+        Assert.DoesNotContain(block, l => l.StartsWith("header_up Host", StringComparison.Ordinal));
+
+        // The door serves the first handle that matches, in the order the file writes them (caddy adapt of this Caddyfile keeps it, B5.1):
+        // no handle written before this one may take either path — a prefix in @genbRest's (/ws/*, /jackpothistory/*) would send them to
+        // the api. A handle the reading cannot place (no matcher, a matcher of another kind) fails it.
+        var site = door.IndexOf("http://:8080 {");
+        Assert.True(site >= 0 && site < at, "@genbFish is not in the game site.");
+        var matchers = BlockAt(door, site).Select(l => Regex.Match(l, @"^(@\w+) path (.+)$")).Where(m => m.Success)
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var before = new List<string>();
+        foreach (var line in door.Skip(site + 1).Take(at - site - 1).Where(l => Regex.IsMatch(l, @"^(handle|handle_path|route)\b")))
+        {
+            var named = Regex.Match(line, @"^handle (@\w+) \{$");
+            var inline = Regex.Match(line, @"^(?:handle|handle_path|route) (/\S*) \{$");
+            var routes = named.Success && matchers.TryGetValue(named.Groups[1].Value, out var paths) ? paths
+                : inline.Success ? [inline.Groups[1].Value] : null;
+            Assert.True(routes is not null, $"The door asks a handle it cannot read before @genbFish: {line}");
+            Assert.False(routes.Any(route => fish.Any(path => Takes(route, path))), $"{line} takes the fish's paths before @genbFish.");
+            before.Add(line);
+        }
+
+        // The reading saw the handles the file writes before it.
+        Assert.Equal(["handle @publicHealth {", "handle @c5Ranking {", "handle @genbRest {", "handle @genbSockets {"], before);
+    }
+
+    /// <summary>
+    /// Whether a Caddy path matcher <paramref name="route"/> takes <paramref name="path"/>, as Caddy reads one, whatever the case: the same path, a
+    /// prefix ending in <c>*</c>, a suffix after one, a part between two; a <c>*</c> elsewhere fails the reading.
+    /// </summary>
+    private static bool Takes(string route, string path)
+    {
+        var inner = route.Trim('*');
+        Assert.False(inner.Contains('*', StringComparison.Ordinal), $"The door's {route} is a pattern this reading does not place.");
+        return (route.StartsWith('*'), route.EndsWith('*')) switch
+        {
+            (true, true) => path.Contains(inner, StringComparison.OrdinalIgnoreCase),
+            (false, true) => path.StartsWith(inner, StringComparison.OrdinalIgnoreCase),
+            (true, false) => path.EndsWith(inner, StringComparison.OrdinalIgnoreCase),
+            _ => string.Equals(route, path, StringComparison.OrdinalIgnoreCase),
+        };
+    }
+
     [Fact]
     public void A_portal_keeps_sign_up_closed_as_production_does_and_its_env_file_cannot_open_it()
     {
