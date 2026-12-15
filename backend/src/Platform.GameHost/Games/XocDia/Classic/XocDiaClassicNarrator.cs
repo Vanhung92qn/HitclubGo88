@@ -13,7 +13,7 @@ using Platform.Protocol.XocDia.Classic;
 namespace Platform.GameHost.Games.XocDia.Classic;
 
 /// <summary>
-/// Tells each of the classic game's six tables what happens at it (docs/THIET-KE-XOC-DIA.md §12; frames: docs/HOP-DONG-XOC-DIA.md
+/// Tells each of a classic version's six tables what happens at it (docs/THIET-KE-XOC-DIA.md §12; frames: docs/HOP-DONG-XOC-DIA.md
 /// §11.6), as Tứ Linh's narrator tells its rooms. Every game host runs one — whichever host drives the rounds, the database is the
 /// truth — and every <see cref="Tick"/> it reads each table's newest round with the database's clock, and tells the sockets
 /// bound to the table on THIS host:
@@ -21,7 +21,7 @@ namespace Platform.GameHost.Games.XocDia.Classic;
 /// <item>a new round: 904. The client shakes 3 s and counts the betting down itself. A socket that joined during the shake was
 ///   told to wait: at the start of betting it gets the round in play.</item>
 /// <item>while bets are taken: 901 every <see cref="BettingEvery"/> when bets came in — each bettor with what it now holds on the
-///   gates it bet on since, and its gold, and the six gates' totals — and once more after the close, for the last ones.</item>
+///   gates it bet on since, and its gold, and the totals of the version's gates — and once more after the close, for the last ones.</item>
 /// <item>the round settled: ONE 907 — the result and the payment; the client opens the bowl on it (no 908: it would write the
 ///   soi cầu twice).</item>
 /// <item>the round refunded: every socket a fresh snapshot (the client has no frame for a refund).</item>
@@ -37,7 +37,7 @@ namespace Platform.GameHost.Games.XocDia.Classic;
 /// A round first seen in its middle (this host started then, or a read came late) is not told as news: its bets are read and the
 /// sockets are shown the round as it stands. One table's step that fails holds no other table back, the chat's read that fails
 /// holds no table back, and a read that fails is tried at the next tick. Its loop ending while the host runs fails the host
-/// (<see cref="BackgroundLoops"/>). It also tells whether game 9 plays (<see cref="IsOpen"/>), which the lobby and the joins answer from.
+/// (<see cref="BackgroundLoops"/>). It also tells whether its version plays (<see cref="IsOpen"/>), which the lobby and the joins answer from.
 /// </summary>
 internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncDisposable
 {
@@ -55,6 +55,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     /// <summary>A table's newest round ended this long ago: nothing plays there.</summary>
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(5);
 
+    private readonly XocDiaClassicOptions _options;
     private readonly IXocDiaRoundStore _store;
     private readonly IXocDiaChat _chat;
     private readonly DatabaseWork _database;
@@ -88,8 +89,8 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     private int _open;
 
     public XocDiaClassicNarrator(
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] IXocDiaRoundStore store,
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] IXocDiaChat chat,
+        IXocDiaRoundStore store,
+        IXocDiaChat chat,
         DatabaseWork database,
         BalanceReader balances,
         IGameSwitches switches,
@@ -105,10 +106,13 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(virtualTable);
         ArgumentNullException.ThrowIfNull(chatter);
+        options.Owns(store.GameId, "round store");
+        options.Owns(chat.GameId, "chat");
+        _options = options;
         _store = store;
         _chat = chat;
         _database = database;
-        _switch = new(switches, [XocDiaClassicOptions.GameId], time, logger);
+        _switch = new(switches, [options.GameId], time, logger);
         _balances = balances;
         _time = time;
         _metrics = metrics;
@@ -120,11 +124,11 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         _virtual = virtualTable;
         _chatter = chatter;
         _knobs = knobs;
-        _tables = [.. options.Tables.Select((table, index) => new Table(index, table, XocDiaRoomChat.Keep(tails, time, XocDiaClassicOptions.GameId, index)))];
+        _tables = [.. options.Tables.Select((table, index) => new Table(index, table, options.GateCount, XocDiaRoomChat.Keep(tails, time, options.GameId, index)))];
     }
 
     /// <summary>
-    /// Whether game 9 plays, as this host last read its tables: a table's newest round live, or ended within the last few seconds
+    /// Whether the version plays, as this host last read its tables: a table's newest round live, or ended within the last few seconds
     /// — as it always is while the game's switch is open, a round following the last — and never while it is closed, the driver
     /// opening none. The lobby lists and joins by it; false until a read shows a round, and as it was while a read fails. Read
     /// from the tick's own statement: no read of its own, and none of a database a host without one does not have. Never what
@@ -136,7 +140,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     {
         _loop = NarrateAsync(_stop.Token);
         _switching = _switch.RunAsync(_stop.Token);
-        _supervised = BackgroundLoops.SuperviseAsync("Xóc Đĩa (classic)'s narrator", _stop.Token, _loop, _switching);
+        _supervised = BackgroundLoops.SuperviseAsync($"{_options.Version.Name}'s narrator", _stop.Token, _loop, _switching);
         return base.StartAsync(cancellationToken);
     }
 
@@ -176,7 +180,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         lock (_gate)
         {
             // The table's last lines after its first snapshot — those kept up to now: a line told from now on reaches it as any line.
-            watcher.Recall([.. state.Chat.Last(_knobs.Now(XocDiaClassicOptions.GameId)?.HistoryLines ?? 0)
+            watcher.Recall([.. state.Chat.Last(_knobs.Now(_options.GameId)?.HistoryLines ?? 0)
                 .Select(line => new XocDiaTold(XocDiaClassicFrames.Chat(line.PlayerId, line.Text)))]);
             state.Watchers.Add(watcher);
             state.PeopleChanged = true;
@@ -245,7 +249,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     {
         if (_snapshotFailures.TryWrite(out var heldBack))
         {
-            Log.SnapshotFailed(_logger, exception, heldBack);
+            Log.SnapshotFailed(_logger, exception, _options.Version.Name, heldBack);
         }
     }
 
@@ -392,7 +396,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
                 {
                     if (_failures.TryWrite(out var heldBack))
                     {
-                        Log.ReadFailed(_logger, ex, heldBack);
+                        Log.ReadFailed(_logger, ex, _options.Version.Name, heldBack);
                     }
                 }
 
@@ -454,7 +458,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
             _rosterDue = _time.GetTimestamp() + (long)(IdleEvery.TotalSeconds * 5 * _time.TimestampFrequency);
             if (_failures.TryWrite(out var heldBack))
             {
-                Log.RosterFailed(_logger, ex, heldBack);
+                Log.RosterFailed(_logger, ex, _options.Version.Name, heldBack);
             }
         }
     }
@@ -476,7 +480,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
             {
                 if (_failures.TryWrite(out var heldBack))
                 {
-                    Log.StepFailed(_logger, ex, table.Name, heldBack);
+                    Log.StepFailed(_logger, ex, _options.Version.Name, table.Name, heldBack);
                 }
             }
         }
@@ -494,7 +498,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         {
             if (_failures.TryWrite(out var heldBack))
             {
-                Log.ChatFailed(_logger, failure, heldBack);
+                Log.ChatFailed(_logger, failure, _options.Version.Name, heldBack);
             }
 
             return;
@@ -526,7 +530,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
             _metrics.ChatSkipped(turn.Skipped);
             if (_chatSkips.TryWrite(out var heldBack))
             {
-                Log.ChatSkipped(_logger, turn.Skipped, XocDiaLiveChat.ReadBound, heldBack);
+                Log.ChatSkipped(_logger, _options.Version.Name, turn.Skipped, XocDiaLiveChat.ReadBound, heldBack);
             }
         }
     }
@@ -559,7 +563,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         {
             if (fresh)
             {
-                table.Totals = new long[XocDiaClassicWire.Gates];
+                table.Totals = new long[_options.GateCount];
                 table.PlayerTotals = new Dictionary<int, long>();
                 table.Stakes.Clear();
             }
@@ -648,14 +652,14 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
         // snapshot) and no next round has opened for a while — the game stopped, not a pause between rounds — the sockets
         // at the table are told the game is closing and the client leaves. Told once per round per table. The switch is
         // read OFF this loop (GameSwitchCache, ~2 s), never in the tick; until the cache has read it once the game is
-        // taken as open, so a host that just started never closes a live table on a stale snapshot. gid 9 has no 908, so
+        // taken as open, so a host that just started never closes a live table on a stale snapshot. The game has no 908, so
         // this follows the 907.
         var resultShown = round.Status == XocDiaRoundStatus.Settled
             ? table.PaidTold == round.Id
             : round.Status == XocDiaRoundStatus.Voided && table.VoidTold == round.Id;
         if (resultShown && table.ClosingToldFor != round.Id && clock > round.Times.Ends + IdleAfter && Watched(table))
         {
-            var open = !_switch.ReadClosed(XocDiaClassicOptions.GameId);
+            var open = !_switch.ReadClosed(_options.GameId);
             if (!open)
             {
                 table.ClosingToldFor = round.Id;
@@ -711,7 +715,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     /// 901: the bettors since the last one told, each with what it now holds on each gate it bet on since — the client flies the
     /// difference with what it drew for a player it shows, and a chip for each gate listed for one it does not — and its gold;
     /// the virtual table's guests that clicked since, as the players, their money its own; the crowd's money, when it bet, as a
-    /// last row of nobody's (<see cref="XocDiaClassicFrames.CrowdUid"/>: the hidden players fly each gate's rise); and the six
+    /// last row of nobody's (<see cref="XocDiaClassicFrames.CrowdUid"/>: the hidden players fly each gate's rise); and the version's
     /// gates' totals, the players' and the table's. At <paramref name="lastCall"/> (betting over), every frame of the table left.
     /// The database is read first; a read that fails leaves the bets — and the table's frames — for the next tick.
     /// </summary>
@@ -772,7 +776,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
                 [.. guest.Select(click => click.GateId).Distinct().Order().Select(gate => new XocDiaClassicStake(gate, clicks[guest.Key].GetValueOrDefault(gate)))])));
 
         var merged = _virtual.Totals(table.Index, totals);
-        long[] shownTotals = [.. Enumerable.Range(0, XocDiaClassicWire.Gates).Select(gate => merged.GetValueOrDefault(gate))];
+        long[] shownTotals = [.. Enumerable.Range(0, _options.GateCount).Select(gate => merged.GetValueOrDefault(gate))];
         if (fresh.Count > 0)
         {
             table.LastBetId = fresh[^1].BetId;
@@ -810,7 +814,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
             .Select(outcome => new XocDiaClassicPayee(names[outcome.PlayerId].Guest.DisplayName, names[outcome.PlayerId].Money, outcome.Returned)));
 
         var winners = Gates.Winning(round.Draw.Coins)
-            .Where(gate => gate < XocDiaClassicWire.Gates)
+            .Where(gate => _options.Takes(gate))
             .Select(gate => new XocDiaClassicWinningGate(
                 gate,
                 [
@@ -1123,7 +1127,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
     /// One table as the narrator knows it. What a snapshot reads — the round, the clock, the version, the totals, the stakes,
     /// the soi cầu, the sockets, the lists — under the narrator's lock; the rest is the narrator's loop's alone.
     /// </summary>
-    private sealed class Table(int index, XocDiaClassicTableOptions options, KeptChat<XocDiaRoomLine> chat)
+    private sealed class Table(int index, XocDiaClassicTableOptions options, int gates, KeptChat<XocDiaRoomLine> chat)
     {
         public int Index { get; } = index;
 
@@ -1143,8 +1147,8 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
 
         public long Version { get; set; }
 
-        /// <summary>The six gates' totals as last told: the players' and the virtual table's.</summary>
-        public long[] Totals { get; set; } = new long[XocDiaClassicWire.Gates];
+        /// <summary>The totals of the version's gates as last told, by eid: the players' and the virtual table's.</summary>
+        public long[] Totals { get; set; } = new long[gates];
 
         /// <summary>The players' totals by gate as last read: what a 901 the virtual table tells alone merges with.</summary>
         public IReadOnlyDictionary<int, long> PlayerTotals { get; set; } = new Dictionary<int, long>();
@@ -1183,28 +1187,28 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
 
         public long VoidTold { get; set; }
 
-        /// <summary>The round this table told its closing notice for: once game 9 is closed, the sockets are told once.</summary>
+        /// <summary>The round this table told its closing notice for: once the version is closed, the sockets are told once.</summary>
         public long ClosingToldFor { get; set; }
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s narrator: the tables could not be read; tried again at the next tick; {HeldBack} more since the last line")]
-        public static partial void ReadFailed(ILogger logger, Exception exception, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: the tables could not be read; tried again at the next tick; {HeldBack} more since the last line")]
+        public static partial void ReadFailed(ILogger logger, Exception exception, string game, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s narrator: what {Table} tells could not be read; tried again at the next tick; {HeldBack} more since the last line")]
-        public static partial void StepFailed(ILogger logger, Exception exception, string table, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: what {Table} tells could not be read; tried again at the next tick; {HeldBack} more since the last line")]
+        public static partial void StepFailed(ILogger logger, Exception exception, string game, string table, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s narrator: a socket's snapshot could not be read; tried again after a pause; {HeldBack} more since the last line")]
-        public static partial void SnapshotFailed(ILogger logger, Exception exception, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: a socket's snapshot could not be read; tried again after a pause; {HeldBack} more since the last line")]
+        public static partial void SnapshotFailed(ILogger logger, Exception exception, string game, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s narrator: the chat could not be read; tried again at the next tick; {HeldBack} more since the last line")]
-        public static partial void ChatFailed(ILogger logger, Exception exception, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: the chat could not be read; tried again at the next tick; {HeldBack} more since the last line")]
+        public static partial void ChatFailed(ILogger logger, Exception exception, string game, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s chat is written faster than it can be read: {Skipped} lines were skipped unread to take the newest {Taken}; {HeldBack} more such skips since the last line")]
-        public static partial void ChatSkipped(ILogger logger, long skipped, int taken, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s chat is written faster than it can be read: {Skipped} lines were skipped unread to take the newest {Taken}; {HeldBack} more such skips since the last line")]
+        public static partial void ChatSkipped(ILogger logger, string game, long skipped, int taken, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Xóc Đĩa (classic)'s narrator: the virtual table's crowd names could not be read; the roster stays as it was and is read again soon; {HeldBack} more since the last line")]
-        public static partial void RosterFailed(ILogger logger, Exception exception, long heldBack);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: the virtual table's crowd names could not be read; the roster stays as it was and is read again soon; {HeldBack} more since the last line")]
+        public static partial void RosterFailed(ILogger logger, Exception exception, string game, long heldBack);
     }
 }

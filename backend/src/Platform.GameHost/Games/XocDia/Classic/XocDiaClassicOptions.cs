@@ -12,14 +12,59 @@ namespace Platform.GameHost.Games.XocDia.Classic;
 internal sealed record XocDiaClassicTableOptions(long Stake, long MinimumMoney, long MinimumStake, IReadOnlyList<long> Chips);
 
 /// <summary>
-/// What the classic game's rounds are played under (docs/THIET-KE-XOC-DIA.md §12): its own schedule
-/// (<see cref="XocDiaClassicOptions.Rounds"/>) and each table's options. The rules, the paytable and how a result is drawn are
-/// the family's, as Tứ Linh's: a table differs only in what it takes and offers. Not configurable: a change is a decision.
+/// A version played at the classic tables, as the host knows it: its variant — its gid and the gates its tables take
+/// (<see cref="XocDiaVariants"/>) —, the name its logs say it by, the migration that brought its rows in (game.lease,
+/// game.game_switch), and its virtual table's own settings: no version's switch turns another's table or chat on.
 /// </summary>
-internal sealed record XocDiaClassicOptions(RoundSchedule Schedule, IReadOnlyList<XocDiaClassicTableOptions> Tables)
+internal sealed record XocDiaClassicVersion(
+    XocDiaVariant Variant,
+    string Name,
+    string Migration,
+    string VirtualEnabledKey,
+    string VirtualChatEnabledKey,
+    string VirtualChatPerMinuteKey)
 {
-    /// <summary>The classic game, the client's gid 9: its rounds' game_id, its rows in game.lease and game.game_switch (V027).</summary>
-    public const short GameId = (short)XocDiaClassicWire.GameId;
+    /// <summary>Sunwin's classic game, the client's gid 9: six gates, its rows brought in by V027.</summary>
+    public static XocDiaClassicVersion Classic { get; } = new(
+        XocDiaVariants.Classic,
+        "Xóc Đĩa (classic)",
+        "V027",
+        XocDiaClassicHosting.VirtualEnabledKey,
+        XocDiaClassicHosting.VirtualChatEnabledKey,
+        XocDiaClassicHosting.VirtualChatPerMinuteKey);
+
+    /// <summary>The version's canonical gid: its rounds' game_id, its rows in game.lease and game.game_switch, the key of its parts.</summary>
+    public short GameId => (short)Variant.GameId;
+}
+
+/// <summary>
+/// What a version's rounds at the classic tables are played under (docs/THIET-KE-XOC-DIA.md §12): its version, its own schedule
+/// (<see cref="XocDiaClassicOptions.Rounds"/>) and each table's options. The rules, the paytable and how a result is drawn are
+/// the family's, as Tứ Linh's: a table differs only in what it takes and offers, and a version only in the gates it takes. Not
+/// configurable: a change is a decision.
+/// </summary>
+internal sealed record XocDiaClassicOptions(XocDiaClassicVersion Version, RoundSchedule Schedule, IReadOnlyList<XocDiaClassicTableOptions> Tables)
+{
+    /// <summary>The version's canonical gid (<see cref="XocDiaClassicVersion.GameId"/>).</summary>
+    public short GameId => Version.GameId;
+
+    /// <summary>Whether the version's tables take a bet on <paramref name="eid"/> (<see cref="XocDiaVariant.Takes"/>).</summary>
+    public bool Takes(long eid) => Version.Variant.Takes(eid);
+
+    /// <summary>The number of gates the version's tables take: the length of its totals, by eid.</summary>
+    public int GateCount => Version.Variant.Layout.Count;
+
+    /// <summary>
+    /// Checks a part handed to the version — its round store, chat or bet writer — is the version's own: one of another game
+    /// THROWS, and the host does not start, rather than open, take or tell one version's rounds under another's gid.
+    /// </summary>
+    public void Owns(short partGameId, string part)
+    {
+        if (partGameId != GameId)
+        {
+            throw new ArgumentException($"{Version.Name} (game {GameId}) was handed the {part} of game {partGameId}.", nameof(partGameId));
+        }
+    }
 
     /// <summary>
     /// The classic game's schedule (owner, 2026-10-17): the bowl opens 0.5 s after the client's bar runs out — the family's
@@ -38,12 +83,16 @@ internal sealed record XocDiaClassicOptions(RoundSchedule Schedule, IReadOnlyLis
         finish: TimeSpan.FromMilliseconds(7_500));
 
     /// <summary>
-    /// The six tables, one per stake of the create-table popup and in its order (owner, 2026-10-16: fixed tables, "Tạo bàn" and
+    /// Sunwin's classic game (<see cref="XocDiaClassicVersion.Classic"/>) at the six tables, one per stake of the create-table popup and in its order (owner, 2026-10-16: fixed tables, "Tạo bàn" and
     /// "Chơi nhanh" join one). The numbers are the owner's (2026-10-17, docs/HOP-DONG-XOC-DIA.md §11.8): the least money the
     /// stake itself ("bàn 100 thì có 100 là thỏa mãn"), the least bet the stake (no cap, as Tứ Linh), chips 1 / 5 / 10 / 50 / 100 ×
     /// the stake — each table's first chip its own, as the chip panel needs (XocDiaClassicWire.ChipSlots).
     /// </summary>
-    public static XocDiaClassicOptions Production { get; } = new(
+    public static XocDiaClassicOptions Production { get; } = For(XocDiaClassicVersion.Classic);
+
+    /// <summary>A version's options: the classic tables, stakes and schedule, every version alike (docs/cong/go88/HOP-DONG-XOC-DIA.md §18 H1).</summary>
+    public static XocDiaClassicOptions For(XocDiaClassicVersion version) => new(
+        version,
         Rounds,
         [.. XocDiaClassicWire.Stakes.Select(stake => new XocDiaClassicTableOptions(
             Stake: stake,

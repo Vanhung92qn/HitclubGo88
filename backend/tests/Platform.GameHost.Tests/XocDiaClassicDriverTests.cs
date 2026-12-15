@@ -21,14 +21,15 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     private const int Odd = 5;
 
     /// <summary>About three seconds a round: 0.3 shaking, 1.5 betting, 0.2 locked, 0.5 revealing, 0.4 finish.</summary>
-    private static readonly XocDiaClassicOptions Short = new(
-        new RoundSchedule(
+    private static readonly XocDiaClassicOptions Short = XocDiaClassicOptions.Production with
+    {
+        Schedule = new RoundSchedule(
             shaking: TimeSpan.FromMilliseconds(300),
             betting: TimeSpan.FromMilliseconds(1_500),
             locked: TimeSpan.FromMilliseconds(200),
             revealing: TimeSpan.FromMilliseconds(500),
             finish: TimeSpan.FromMilliseconds(400)),
-        XocDiaClassicOptions.Production.Tables);
+    };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -66,7 +67,7 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     public async Task While_game_9s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaClassicOptions.GameId, (short)XocDiaClassicOptions.Production.Tables.Count);
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaClassicOptions.Production.GameId, (short)XocDiaClassicOptions.Production.Tables.Count);
         await using var driver = new XocDiaClassicDriver(
             store, Short, new CryptoRandomSource(), TimeProvider.System, XocDiaMetrics.Unread, new RoundDriverHarness.DriverLog("host-a"), "host-a",
             RoundDriverHarness.Fast, new GameSwitchStore(db.App));

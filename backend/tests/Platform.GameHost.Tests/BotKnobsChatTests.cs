@@ -62,7 +62,7 @@ public sealed class BotKnobsChatTests
     [Fact]
     public void Xoc_dia_guests_chat_by_the_settings_switch_and_rate_and_icon_share()
     {
-        var game = XocDiaClassicOptions.GameId;
+        var game = XocDiaClassicOptions.Production.GameId;
         Assert.True(Classic(Settings(game) with { ChatOn = true }, chatOn: false).Enabled);
         Assert.False(Classic(Settings(game) with { ChatOn = false }, chatOn: true).Enabled);
         Assert.False(Classic(Settings(game, visible: false), chatOn: true).Enabled);
@@ -90,7 +90,7 @@ public sealed class BotKnobsChatTests
             ["Crowd:Uses:9:Seats:Size"] = "120",
             ["Crowd:Uses:9:Guests:Size"] = "63",
         }).Build());
-        var game = XocDiaClassicOptions.GameId;
+        var game = XocDiaClassicOptions.Production.GameId;
         var seed = new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, uses, Calendar);
         Assert.Equal(BotAudience.Count(game, Evening, Calendar.TimeZone), seed.Audience(Evening));
 
@@ -282,8 +282,8 @@ public sealed class BotKnobsChatTests
     private static List<string> XocDiaLines(bool? talkUnwatched, bool watched, bool plays, BotGameSettings? settings = null, int minutes = 2)
     {
         var clock = new FakeTimeProvider(Evening);
-        settings ??= talkUnwatched is null ? null : Settings(XocDiaClassicOptions.GameId) with { TalkUnwatched = talkUnwatched };
-        var chatter = new XocDiaClassicBotChatter(true, 600, clock, NullLogger.Instance, new Random(3), settings is null ? null : new TestKnobs(settings));
+        settings ??= talkUnwatched is null ? null : Settings(XocDiaClassicOptions.Production.GameId) with { TalkUnwatched = talkUnwatched };
+        var chatter = new XocDiaClassicBotChatter(XocDiaClassicOptions.Production.GameId, true, 600, clock, NullLogger.Instance, new Random(3), settings is null ? null : new TestKnobs(settings));
         List<long> listed = [.. Enumerable.Range(0, 6).Select(i => 9_000L + i)];
         var said = new List<string>();
         for (var round = 1L; round <= minutes * 6; round++)
@@ -304,7 +304,7 @@ public sealed class BotKnobsChatTests
     }
 
     private static XocDiaClassicBotChatter Classic(BotGameSettings? settings, bool chatOn) =>
-        new(() => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaClassicBotChatter>.Instance, new TestKnobs(settings));
+        new(XocDiaClassicOptions.Production.GameId, () => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaClassicBotChatter>.Instance, new TestKnobs(settings));
 
     private static List<string> BauCuaLines(BotGameSettings? settings, bool anyViewer)
     {

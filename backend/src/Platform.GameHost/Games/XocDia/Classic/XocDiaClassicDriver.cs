@@ -6,14 +6,15 @@ using Platform.Infrastructure.Games.XocDia;
 namespace Platform.GameHost.Games.XocDia.Classic;
 
 /// <summary>
-/// The classic game's round driver: the family's (<see cref="XocDiaDriver"/>) over game 9's six tables — one lease for the six,
-/// each table's round opened at its stake's minimum, the tables named by their stake in the logs and tagged by it in the numbers.
-/// While game 9's switch is closed — as V027 brought it in — it opens nothing.
+/// A classic version's round driver: the family's (<see cref="XocDiaDriver"/>) over the version's six tables — one lease for the
+/// six, under the version's gid, each table's round opened at its stake's minimum, the tables named by their stake in the logs and
+/// tagged by it in the numbers. While the version's switch is closed — as its migration brought it in (V027 for game 9) — it opens
+/// nothing.
 /// </summary>
 internal sealed class XocDiaClassicDriver : XocDiaDriver
 {
     public XocDiaClassicDriver(
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] IXocDiaRoundStore store,
+        IXocDiaRoundStore store,
         IGameSwitches switches,
         XocDiaClassicOptions options,
         IRandomSource random,
@@ -46,6 +47,7 @@ internal sealed class XocDiaClassicDriver : XocDiaDriver
         IGameSwitches? switches = null)
         : base(store, DriverOptions(options), random, time, metrics, logger, host, timing, switches)
     {
+        options.Owns(store.GameId, "round store");
     }
 
     /// <summary>The six tables in the order a turn steps them — their index — each with its minimum, its name and its tag.</summary>
@@ -53,9 +55,9 @@ internal sealed class XocDiaClassicDriver : XocDiaDriver
     {
         ArgumentNullException.ThrowIfNull(options);
         return new XocDiaDriverOptions(
-            Game: "Xóc Đĩa (classic)",
+            Game: options.Version.Name,
             RoomsWord: "the six tables",
-            Migration: "V027",
+            Migration: options.Version.Migration,
             options.Schedule,
             [.. options.Tables.Select((table, index) => new XocDiaDriverRoom((short)index, table.MinimumStake, XocDiaClassicTables.Name(table.Stake), XocDiaClassicTables.Tag(table.Stake)))]);
     }

@@ -13,11 +13,12 @@ using Platform.Protocol.XocDia.Classic;
 namespace Platform.GameHost.Games.XocDia.Classic;
 
 /// <summary>
-/// The classic Xóc Đĩa on zone "Simms" (docs/HOP-DONG-XOC-DIA.md §11; docs/HOP-DONG-PHONG-NHA.md): gid 9, its six tables house
-/// rooms of the lobby's socket. The lobby's 300 lists the tables, 307 and 308 answer one of them (owner, 2026-10-16: fixed
-/// tables, none made); a join binds the socket to a table, whose narrator tells it the rounds (<see cref="XocDiaClassicNarrator"/>);
-/// a bet (900) goes through the family's bet writer, a chat line (102) to the table's chat. The words a player reads are the card
-/// tables' where the thing said is the same (<see cref="TableWords"/>), the family's for a bet (<see cref="XocDiaMessages"/>).
+/// A version of the classic Xóc Đĩa on zone "Simms" (docs/HOP-DONG-XOC-DIA.md §11; docs/HOP-DONG-PHONG-NHA.md): its six tables house
+/// rooms of the lobby's socket, of the version's gid's range (gid 9's for Sunwin's). The lobby's 300 lists the tables, 307 and 308
+/// answer one of them (owner, 2026-10-16: fixed tables, none made); a join binds the socket to a table, whose narrator tells it the
+/// rounds (<see cref="XocDiaClassicNarrator"/>); a bet (900) on one of the version's gates goes through the family's bet writer, a
+/// chat line (102) to the table's chat. The words a player reads are the card tables' where the thing said is the same
+/// (<see cref="TableWords"/>), the family's for a bet (<see cref="XocDiaMessages"/>).
 /// </summary>
 internal sealed class XocDiaClassicGame : IHouseRoomGame
 {
@@ -42,14 +43,18 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
 
     public XocDiaClassicGame(
         XocDiaClassicNarrator narrator,
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] XocDiaBetWriter writer,
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] IXocDiaRoundStore store,
-        [FromKeyedServices(XocDiaClassicOptions.GameId)] IXocDiaChat chat,
+        XocDiaBetWriter writer,
+        IXocDiaRoundStore store,
+        IXocDiaChat chat,
         DatabaseWork database,
         BalanceReader balances,
         XocDiaClassicOptions options,
         TimeProvider time)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Owns(writer.GameId, "bet writer");
+        options.Owns(store.GameId, "round store");
+        options.Owns(chat.GameId, "chat");
         _narrator = narrator;
         _store = store;
         _database = database;
@@ -69,14 +74,15 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         ];
     }
 
-    public long GameId => XocDiaClassicWire.GameId;
+    /// <summary>The version's canonical gid: its rooms are of its range (docs/HOP-DONG-PHONG-NHA.md §2).</summary>
+    public long GameId => _options.GameId;
 
     public IReadOnlyList<HouseLobbyCommand> Lobby { get; }
 
     public IReadOnlyList<HouseRoomCommand> Commands { get; }
 
     /// <summary>
-    /// A join of one of the six tables: refused while game 9 is closed, or for a player whose gold is below the table's least
+    /// A join of one of the six tables: refused while the version is closed, or for a player whose gold is below the table's least
     /// money (<c>mM</c> of its row) — the card tables' words — unless it joins back the table its page lost the socket at
     /// (<see cref="XocDiaClassicAway"/>); otherwise the socket watches the table, its first turn the snapshot.
     /// </summary>
@@ -155,9 +161,9 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         }
     }
 
-    /// <summary>The table the player's page lost its socket at, in time — while game 9 plays: cmd 100 sends the page back to it.</summary>
+    /// <summary>The table the player's page lost its socket at, in time — while the version plays: cmd 100 sends the page back to it.</summary>
     public long? AwayRoom(long playerId) =>
-        _narrator.IsOpen && _away.TableOf(playerId) is { } table ? XocDiaClassicWire.RoomOf(table) : null;
+        _narrator.IsOpen && _away.TableOf(playerId) is { } table ? HouseRoomId.Of(_options.GameId, table) : null;
 
     private HouseLeave Left(HouseRoomBinding binding)
     {
@@ -165,9 +171,9 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         return HouseLeave.Left;
     }
 
-    /// <summary>The table of a rid of gid 9's range, or null for one past the six.</summary>
+    /// <summary>The table of a rid of the version's range, or null for one past the six.</summary>
     internal int? TableOf(long roomId) =>
-        HouseRoomId.Is(roomId) && HouseRoomId.GameOf(roomId) == XocDiaClassicWire.GameId && HouseRoomId.IndexOf(roomId) is var index && index < _options.Tables.Count
+        HouseRoomId.Is(roomId) && HouseRoomId.GameOf(roomId) == _options.GameId && HouseRoomId.IndexOf(roomId) is var index && index < _options.Tables.Count
             ? index
             : null;
 }
@@ -176,8 +182,8 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
 /// 300, the tables (TableListView.ts:298-313): a row each, as the card tables' rows are spelled (<see cref="ServerFrames.TableList"/>)
 /// — <c>b</c> its stake, <c>mM</c> its least money, <c>Mu</c> 50, <c>uC</c> who is at it — the players on this host and the virtual
 /// table's guests, 50 at the most: the client shows it as "uC/Mu" and a bar (TableItemView.ts:120-127) — <c>sid</c> the asking
-/// socket's server, no password. The client adds a "create" row for each stake itself (TableListView.ts:353-387). While game 9 is
-/// closed, none: as the lobby answers a game without tables — the game's icon is in the client's list already, and a closed game
+/// socket's server, no password. The client adds a "create" row for each stake itself (TableListView.ts:353-387). While the version
+/// is closed, none: as the lobby answers a game without tables — the game's icon is in the client's list already, and a closed game
 /// shows no table.
 /// </summary>
 internal sealed class XocDiaClassicTablesCommand(XocDiaClassicNarrator narrator, XocDiaClassicOptions options) : IHouseLobbyHandler
@@ -185,8 +191,9 @@ internal sealed class XocDiaClassicTablesCommand(XocDiaClassicNarrator narrator,
     public Task<Closing?> HandleAsync(HouseLobbyRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(request.Request.Reply(ServerFrames.TableList(!narrator.IsOpen ? [] : options.Tables.Select((table, index) => new TableRow(
             Inc: 0,
+            // The client's gid on Sunwin's wire, the room of the version's range.
             GameId: XocDiaClassicWire.GameId,
-            RoomId: XocDiaClassicWire.RoomOf(index),
+            RoomId: HouseRoomId.Of(options.GameId, index),
             Bet: table.Stake,
             ServerId: request.ServerId,
             MaxUsers: XocDiaClassicWire.Seats,
@@ -279,8 +286,9 @@ internal sealed class XocDiaClassicTableCommand(long command, XocDiaClassicNarra
 /// <summary>
 /// 900, <c>{eid, v}</c> — one chip, <c>v</c> the amount ADDED (as Tứ Linh's) — on the round its table takes bets in, through the
 /// family's bet writer. Answered with the bettor's own 900, or the family's words (cmd 1). A <c>v</c> of 0 — "đặt lại" and "x2"
-/// send one for every gate of the last round, 0 included — and anything the client never sends is answered "Cược không hợp lệ",
-/// the one error the client does not toast.
+/// send one for every gate of the last round, 0 included —, a gate the version's tables do not take (<see cref="XocDiaVariant.Takes"/>:
+/// Sấp Đôi, eid 6, at Sunwin's six-gate tables) and anything the client never sends are answered "Cược không hợp lệ", the one
+/// error the client does not toast.
 /// </summary>
 internal sealed class XocDiaClassicBetCommand(XocDiaClassicNarrator narrator, XocDiaBetWriter writer, DatabaseWork database, XocDiaClassicOptions options)
     : IHouseRoomCommandHandler, IHouseRoomCommandRefusal
@@ -288,7 +296,7 @@ internal sealed class XocDiaClassicBetCommand(XocDiaClassicNarrator narrator, Xo
     public async Task<Closing?> HandleAsync(HouseRoomRequest request, CancellationToken cancellationToken)
     {
         var table = HouseRoomId.IndexOf(request.Binding.RoomId);
-        if (!FrameValues.TryInteger(request.Body["eid"], out var gate) || gate is < 0 or >= XocDiaClassicWire.Gates
+        if (!FrameValues.TryInteger(request.Body["eid"], out var gate) || !options.Takes(gate)
             || !FrameValues.TryInteger(request.Body["v"], out var amount) || amount <= 0)
         {
             return request.Reply(XocDiaClassicFrames.InvalidBet());

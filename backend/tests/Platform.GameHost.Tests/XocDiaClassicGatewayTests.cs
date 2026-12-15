@@ -33,14 +33,15 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
     private const long Grant = 10_000_000;
 
     /// <summary>About eight seconds a round: 1 s shaking, 4 s betting, 0.5 s locked, 1 s revealing, 1 s finish.</summary>
-    private static readonly XocDiaClassicOptions Short = new(
-        new RoundSchedule(
+    private static readonly XocDiaClassicOptions Short = XocDiaClassicOptions.Production with
+    {
+        Schedule = new RoundSchedule(
             shaking: TimeSpan.FromSeconds(1),
             betting: TimeSpan.FromSeconds(4),
             locked: TimeSpan.FromMilliseconds(500),
             revealing: TimeSpan.FromSeconds(1),
             finish: TimeSpan.FromSeconds(1)),
-        XocDiaClassicOptions.Production.Tables);
+    };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -152,6 +153,11 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
 
         // "Đặt lại" sends 0 for a gate of the last round: answered with the one error the client hides.
         await a.SendAsync(ClientFrames.Room(room, XocDiaClassicWire.SelfBet, new JsonObject { ["eid"] = 5, ["v"] = 0 }));
+        Assert.Equal(XocDiaClassicWire.InvalidBet, (string)(await a.NextAsync(TableWire.Error))["mgs"]!);
+
+        // Sấp Đôi (eid 6): a gate of the seven-gate version (2009), never of Sunwin's six-gate tables (XocDiaVariants.Classic) —
+        // refused as a gate the client never sends, before any money is asked.
+        await a.SendAsync(ClientFrames.Room(room, XocDiaClassicWire.SelfBet, new JsonObject { ["eid"] = (int)Gate.DoublePair, ["v"] = 1_000 }));
         Assert.Equal(XocDiaClassicWire.InvalidBet, (string)(await a.NextAsync(TableWire.Error))["mgs"]!);
 
         // The neighbour is told the bettor's chips — in one 901 or two, as the beats fall: what it holds IN ALL on each gate it
@@ -315,7 +321,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
 
         // The operator closes the game: the running round still settles, then — once the table has sat idle past IdleAfter
         // (the game stopped, no next round opened) — the seated socket is told the game is closing and the client leaves.
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaClassicOptions.GameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: false, "the tests", "closed for the tests", Ct));
 
         var closing = await client.NextAsync(XocDiaClassicWire.MessageInGame, within: TimeSpan.FromSeconds(25));
         Assert.Equal((3L, TableWords.GameClosed), ((long)closing["t"]!, (string)closing["message"]!));
@@ -336,7 +342,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         if (open)
         {
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.GameId, open: true, "the tests", "open for the tests", Ct));
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: true, "the tests", "open for the tests", Ct));
         }
 
         var host = new ClassicHost(db, grant, knobs: knobs);
@@ -387,7 +393,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
         /// <summary>Until the narrator has seen a round played: within the driver's first opening and a tick.</summary>
         public async Task PlaysAsync()
         {
-            var narrator = Services.GetRequiredService<XocDiaClassicNarrator>();
+            var narrator = Services.GetRequiredKeyedService<XocDiaClassicNarrator>(Short.GameId);
             var patience = System.Diagnostics.Stopwatch.StartNew();
             while (!narrator.IsOpen)
             {
@@ -410,7 +416,8 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
 
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton(Short);
+                // The version's options under its gid, in place of the host's own (the last registration is the one resolved).
+                services.AddKeyedSingleton(Short.GameId, Short);
                 virtualTable?.Watch(services);
                 if (knobs is not null)
                 {

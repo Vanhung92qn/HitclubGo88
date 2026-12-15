@@ -1,11 +1,15 @@
+using Games.XocDia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -98,6 +102,86 @@ public sealed class XocDiaClassicHostingTests
         }
     }
 
+    [Fact]
+    public void Two_versions_side_by_side_each_run_their_own_parts_under_their_own_switches_and_names()
+    {
+        // A second version as the host registers one (2009's own comes with its wire): its own gid, switches and migration.
+        var second = new XocDiaClassicVersion(
+            XocDiaVariants.SevenGates,
+            "Xóc Đĩa (second)",
+            "V-test",
+            "Test:Second:Virtual:Enabled",
+            "Test:Second:Virtual:ChatEnabled",
+            "Test:Second:Virtual:ChatPerMinute");
+        // Seat names only: standing guests scale by an audience curve of the game's own (CrowdDay), which 2009 has none of yet.
+        (string Key, string? Value)[] namesForSecond = [("Crowd:Uses:2009:Seats:Size", "120"), ("Crowd:Uses:2009:Seats:StayMinutes", "5")];
+
+        var one = Compose([]);
+        var both = Compose([second]);
+
+        // Every part of each started: its driver, its writer and its narrator — none dropped, as AddHostedService drops a second
+        // of one type —, its drain and its house game.
+        Assert.Equal(Count<IHostedService>(one) + 3, Count<IHostedService>(both));
+        Assert.Equal(Count<IDrainParticipant>(one) + 1, Count<IDrainParticipant>(both));
+        Assert.Equal(Count<IHouseRoomGame>(one) + 1, Count<IHouseRoomGame>(both));
+
+        // The second's switches and names turn its table and chat on, never game 9's; game 9's never the second's.
+        using (var provider = Provider(both, [(second.VirtualEnabledKey, "true"), (second.VirtualChatEnabledKey, "true"), (CrowdUses.ReserveKey, "15000"), .. namesForSecond]))
+        {
+            Assert.True(provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(second.GameId).Enabled);
+            Assert.True(provider.GetRequiredKeyedService<XocDiaClassicBotChatter>(second.GameId).Enabled);
+            Assert.False(provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(XocDiaClassicVersion.Classic.GameId).Enabled);
+            Assert.False(provider.GetRequiredKeyedService<XocDiaClassicBotChatter>(XocDiaClassicVersion.Classic.GameId).Enabled);
+            Assert.Equal(second.GameId, provider.GetRequiredKeyedService<XocDiaClassicOptions>(second.GameId).GameId);
+        }
+
+        using (var provider = Provider(both, [(XocDiaClassicHosting.VirtualEnabledKey, "true"), (second.VirtualEnabledKey, "true"), .. NamesForClassic]))
+        {
+            // Game 9's names only: the second's table has none of its own, and shows none of game 9's.
+            Assert.True(provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(XocDiaClassicVersion.Classic.GameId).Enabled);
+            Assert.False(provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(second.GameId).Enabled);
+        }
+
+        static ServiceCollection Compose(IReadOnlyList<XocDiaClassicVersion> more)
+        {
+            var services = new ServiceCollection();
+            services.AddXocDiaClassic(XocDiaClassicVersion.Classic);
+            foreach (var version in more)
+            {
+                services.AddXocDiaClassic(version);
+            }
+
+            return services;
+        }
+
+        static int Count<T>(ServiceCollection services) => services.Count(descriptor => descriptor.ServiceType == typeof(T) && !descriptor.IsKeyedService);
+
+        static ServiceProvider Provider(ServiceCollection versions, (string Key, string? Value)[] settings)
+        {
+            var services = new ServiceCollection()
+                .AddSingleton<IConfiguration>(new ConfigurationBuilder()
+                    .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)))
+                    .Build())
+                .AddSingleton(TimeProvider.System)
+                .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
+                .AddLogging();
+            foreach (var descriptor in versions)
+            {
+                services.Add(descriptor);
+            }
+
+            return services.BuildServiceProvider();
+        }
+    }
+
+    [Fact]
+    public void A_version_handed_another_games_part_refuses_it()
+    {
+        XocDiaClassicOptions.Production.Owns(XocDiaClassicVersion.Classic.GameId, "round store");
+        var refused = Assert.Throws<ArgumentException>(() => XocDiaClassicOptions.Production.Owns(XocDiaTuLinhOptions.GameId, "round store"));
+        Assert.Contains("round store of game 14", refused.Message, StringComparison.Ordinal);
+    }
+
     private static (XocDiaClassicVirtualTable Table, XocDiaClassicBotChatter Chatter, XocDiaTuLinhVirtualTable TuLinh) Read(params (string Key, string? Value)[] settings) =>
         Read(new RoomLogs(), settings);
 
@@ -119,8 +203,9 @@ public sealed class XocDiaClassicHostingTests
             .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
             .AddLogging(logging => logging.AddProvider(logs))
             .AddXocDiaTuLinh()
-            .AddXocDiaClassic()
+            .AddXocDiaClassic(XocDiaClassicVersion.Classic)
             .BuildServiceProvider();
-        return (provider.GetRequiredService<XocDiaClassicVirtualTable>(), provider.GetRequiredService<XocDiaClassicBotChatter>(), provider.GetRequiredService<XocDiaTuLinhVirtualTable>());
+        var game = XocDiaClassicVersion.Classic.GameId;
+        return (provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(game), provider.GetRequiredKeyedService<XocDiaClassicBotChatter>(game), provider.GetRequiredService<XocDiaTuLinhVirtualTable>());
     }
 }

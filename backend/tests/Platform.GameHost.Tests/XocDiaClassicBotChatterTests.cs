@@ -18,7 +18,7 @@ public sealed class XocDiaClassicBotChatterTests
     public void A_guest_says_only_the_classic_clients_words_and_emotions()
     {
         var clock = new FakeTimeProvider(Evening);
-        var chatter = new XocDiaClassicBotChatter(true, 600, clock, NullLogger.Instance, new Random(3));
+        var chatter = new XocDiaClassicBotChatter(XocDiaClassicOptions.Production.GameId, true, 600, clock, NullLogger.Instance, new Random(3));
         string[] calls = ["Chẵn đê 😎", "Chẵn", "Chẵn đi anh em", "Lẻ nào 😀", "Lẻ", "Theo Lẻ", "4 đỏ!", "Đỏ hết đi", "4 trắng!", "Trắng hết đi", "3 đỏ 1 trắng", "3 trắng 1 đỏ"];
         var words = XocDiaClassicChatComposer.IdleLines.Concat(XocDiaClassicChatComposer.WonLines).Concat(XocDiaClassicChatComposer.LostLines).Concat(calls)
             .Concat(Enumerable.Range(1, XocDiaClassicChatComposer.EmotionCount).Select(n => $"emo_{n}"))
@@ -66,7 +66,7 @@ public sealed class XocDiaClassicBotChatterTests
     public void Off_it_says_nothing()
     {
         var clock = new FakeTimeProvider(Evening);
-        var chatter = new XocDiaClassicBotChatter(false, 600, clock, NullLogger.Instance, new Random(3));
+        var chatter = new XocDiaClassicBotChatter(XocDiaClassicOptions.Production.GameId, false, 600, clock, NullLogger.Instance, new Random(3));
         chatter.Betting(0, 1, [new PlacedBet(1, 9_000, 2, 100)]);
         clock.Advance(TimeSpan.FromSeconds(10));
         Assert.False(chatter.Enabled);

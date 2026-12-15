@@ -14,21 +14,23 @@ namespace Platform.GameHost.Games.XocDia.Classic;
 /// </summary>
 internal sealed class XocDiaClassicBotChatter : XocDiaBotChatter
 {
+    /// <param name="gameId">The version's gid: the bot settings its guests talk by.</param>
     /// <param name="tableOn">Whether the classic virtual table is on.</param>
     /// <param name="chatOn">Whether its chat is on, as configured: the bot settings' switch stands in for it.</param>
     /// <param name="perMinute">The lines a table's guests may say a minute, all together, as configured.</param>
     /// <param name="knobs">The game's bot settings in force: where they say nothing, the options.</param>
-    public XocDiaClassicBotChatter(Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaClassicBotChatter> logger, IBotKnobs knobs)
-        : base(tableOn, chatOn, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, Random.Shared, knobs, XocDiaClassicOptions.GameId)
+    public XocDiaClassicBotChatter(short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaClassicBotChatter> logger, IBotKnobs knobs)
+        : base(tableOn, chatOn, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
     {
     }
 
+    /// <param name="gameId">The version's gid: the bot settings its guests talk by.</param>
     /// <param name="enabled">Whether the guests talk: the classic virtual table's switch and its chat's, both.</param>
     /// <param name="perMinute">The lines a table's guests may say a minute, all together.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     /// <param name="knobs">The game's bot settings in force, if any.</param>
-    internal XocDiaClassicBotChatter(bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
-        : base(() => enabled, enabled, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, random, knobs, XocDiaClassicOptions.GameId)
+    internal XocDiaClassicBotChatter(short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
+        : base(() => enabled, enabled, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, random, knobs, gameId)
     {
     }
 }

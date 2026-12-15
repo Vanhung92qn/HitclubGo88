@@ -193,7 +193,7 @@ public sealed partial class XocDiaClassicGatewayTests
     private async Task<(ClassicHost Host, IReadOnlyList<long> Guests)> VirtualHostAsync(bool chat)
     {
         var db = await fixture.CreateDatabaseAsync();
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: true, "the tests", "open for the tests", Ct));
         var identity = new PostgresIdentityService(
             db.App,
             db.Ledger,

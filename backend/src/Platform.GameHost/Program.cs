@@ -70,7 +70,7 @@ builder.Services.AddCc30Rest();
 builder.Services.AddBauCuaLocThu(builder.Configuration);
 builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
-builder.Services.AddXocDiaClassic();
+builder.Services.AddXocDiaClassic(XocDiaClassicVersion.Classic);
 builder.Services.AddRongHo(builder.Configuration);
 builder.Services.AddAviator(builder.Configuration);
 builder.Services.AddSunRong(builder.Configuration);

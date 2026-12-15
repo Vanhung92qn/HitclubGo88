@@ -6,10 +6,10 @@ using Platform.Protocol.XocDia.Classic;
 namespace Platform.GameHost.Games.XocDia.Classic;
 
 /// <summary>
-/// The classic game's virtual table (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the family's
-/// (<see cref="XocDiaVirtualTable"/>) at each of the six tables — the crowd's names game 9 holds as the table's guests
-/// (<c>Crowd:Uses:9</c>: one name in one place at a time; ten regulars a table among them), the table's numbers
-/// (<see cref="XocDiaClassicVirtualShape"/>), its chips, its six gates and the classic game's own salts: nothing of it is Tứ Linh's
+/// A classic version's virtual table (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the family's
+/// (<see cref="XocDiaVirtualTable"/>) at each of the six tables — the crowd's names the version's gid holds as the table's guests
+/// (<c>Crowd:Uses:9</c> for game 9: one name in one place at a time; ten regulars a table among them), the table's numbers
+/// (<see cref="XocDiaClassicVirtualShape"/>), its chips, the version's gates and the classic game's own salts: nothing of it is Tứ Linh's
 /// (owner, 2026-10-17: the two versions are independent). No bet, no row, no ledger entry, no money: what its guests and its crowd
 /// bet is told, never written. A guest comes with money drawn from its id and the table (<see cref="GuestMoney"/>), a regular
 /// and a standing guest alike. The narrator's loop is its one caller.
@@ -27,14 +27,14 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
     private readonly XocDiaClassicOptions _options;
 
     /// <param name="enabled">
-    /// Whether the tables have guests and a crowd: off — or no crowd name set aside for game 9 (<c>Crowd:Uses:9</c>,
-    /// <see cref="CrowdUses"/>) — every table is only its players.
+    /// Whether the tables have guests and a crowd: off — or no crowd name set aside for the version's gid (<c>Crowd:Uses:9</c> for
+    /// game 9, <see cref="CrowdUses"/>) — every table is only its players.
     /// </param>
-    /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 9's are its guests.</param>
+    /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): the version's gid's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
     /// <param name="knobs">The game's bot settings in force: where they say nothing, the code's (<see cref="XocDiaVirtualTable"/>).</param>
     public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
-        : base(XocDiaClassicWire.GameId, (options ?? throw new ArgumentNullException(nameof(options))).Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar, knobs)
+        : base((options ?? throw new ArgumentNullException(nameof(options))).GameId, options.Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar, knobs)
     {
         if (options.Tables.Count != XocDiaClassicWire.Stakes.Length)
         {
@@ -67,7 +67,7 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
             identities,
             uses,
             calendar,
-            XocDiaClassicWire.GameId,
+            _options.GameId,
             _options.Tables.Count,
             _ => (long)XocDiaClassicVirtualShape.RegularsPerTable,
             table => XocDiaClassicVirtualShape.StandingAtPeakOf(table),
@@ -79,7 +79,7 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
         XocDiaVirtualPlan.ForRound(
             roundId,
             XocDiaClassicVirtualShape.Of(room),
-            gate => gate >= 0 && gate < XocDiaClassicWire.Gates,
+            gate => _options.Takes(gate),
             XocDiaClassicVirtualShape.ChipsOf(_options.Of(room)),
             new XocDiaPlanSalts(SeatSalt, CrowdSalt),
             window,
