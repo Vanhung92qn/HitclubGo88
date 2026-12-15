@@ -188,7 +188,7 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'XiDach',
-    pages: [{ view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage onExpired={page.onExpired} /> }],
+    pages: [{ view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage gameId={422} onExpired={page.onExpired} /> }],
   },
   {
     name: 'PokerAof',

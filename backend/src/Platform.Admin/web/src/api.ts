@@ -4093,30 +4093,32 @@ export interface XiDachRoundDetail extends XiDachRound {
   moves: { playerId: number; name: string; kind: number; handNo: number; madeAt: string }[]
 }
 
-export async function getXiDachTable(): Promise<Result<XiDachTable>> {
-  const res = await fetch('/api/admin/games/422/xidach-table', { headers: { Accept: 'application/json' } })
+// Each call names the version by its gid (a version of Games.XiDach.XiDachVariants: 422 Xì Hoàng Gia); any other id answers 404.
+export async function getXiDachTable(gameId: number): Promise<Result<XiDachTable>> {
+  const res = await fetch(`/api/admin/games/${gameId}/xidach-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as XiDachTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getXiDachDay(): Promise<Result<XiDachDay>> {
-  const res = await fetch('/api/admin/games/422/xidach-day', { headers: { Accept: 'application/json' } })
+export async function getXiDachDay(gameId: number): Promise<Result<XiDachDay>> {
+  const res = await fetch(`/api/admin/games/${gameId}/xidach-day`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as XiDachDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getXiDachRound(gn: number): Promise<Result<XiDachRoundDetail>> {
-  const res = await fetch(`/api/admin/games/422/xidach-round/${gn}`, { headers: { Accept: 'application/json' } })
+export async function getXiDachRound(gameId: number, gn: number): Promise<Result<XiDachRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${gameId}/xidach-round/${gn}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as XiDachRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // A table's set result for its next deal: refused 409 "disabled" while sign-up is open, "table" for a table of no such game.
 export async function setXiDachResult(
+  gameId: number,
   tableId: number,
   kind: number,
   points: number | null,
   pair: boolean,
   note: string | null,
 ): Promise<Result<{ id: number }>> {
-  const res = await fetch('/api/admin/games/422/xidach-result', {
+  const res = await fetch(`/api/admin/games/${gameId}/xidach-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ tableId, kind, points, pair, note }),
@@ -4126,8 +4128,8 @@ export async function setXiDachResult(
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function clearXiDachResult(tableId: number): Promise<Result<boolean>> {
-  const res = await fetch(`/api/admin/games/422/xidach-result?table=${tableId}`, {
+export async function clearXiDachResult(gameId: number, tableId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${gameId}/xidach-result?table=${tableId}`, {
     method: 'DELETE',
     headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
   })

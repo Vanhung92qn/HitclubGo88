@@ -1221,7 +1221,17 @@ function PlayersToday({ players }: { players: api.XiDachDay['players'] }): React
 // A round, opened from the history, the stage or the log
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-function RoundDrawer({ gn, onClose, onExpired }: { gn: number; onClose: () => void; onExpired: () => void }): ReactNode {
+function RoundDrawer({
+  gameId,
+  gn,
+  onClose,
+  onExpired,
+}: {
+  gameId: number
+  gn: number
+  onClose: () => void
+  onExpired: () => void
+}): ReactNode {
   const [detail, setDetail] = useState<api.XiDachRoundDetail | null>(null)
   const [missing, setMissing] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -1231,7 +1241,7 @@ function RoundDrawer({ gn, onClose, onExpired }: { gn: number; onClose: () => vo
     setDetail(null)
     setMissing(false)
     void (async () => {
-      const r = await api.getXiDachRound(gn)
+      const r = await api.getXiDachRound(gameId, gn)
       if (!alive) return
       if (r.ok) setDetail(r.value)
       else if (r.status === 401) onExpired()
@@ -1240,7 +1250,7 @@ function RoundDrawer({ gn, onClose, onExpired }: { gn: number; onClose: () => vo
     return () => {
       alive = false
     }
-  }, [gn, onExpired])
+  }, [gameId, gn, onExpired])
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -1414,7 +1424,8 @@ const HISTORY_FILTERS: Array<[HistoryFilter, string]> = [
 ]
 const ORDER_STATES: Record<number, string> = { 1: 'Chờ lần chia', 2: 'Đã áp', 3: 'Đã huỷ' }
 
-export default function XiDach({ onExpired }: { onExpired: () => void }): ReactNode {
+// gameId: the version shown — a gid of Games.XiDach.XiDachVariants (422 Xì Hoàng Gia).
+export default function XiDach({ gameId, onExpired }: { gameId: number; onExpired: () => void }): ReactNode {
   const [board, setBoard] = useState<api.XiDachTable | null>(null)
   const [day, setDay] = useState<api.XiDachDay | null>(null)
   const [stale, setStale] = useState(false)
@@ -1436,7 +1447,7 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
     let alive = true
     async function tick(): Promise<void> {
       const sent = Date.now()
-      const r = await api.getXiDachTable()
+      const r = await api.getXiDachTable(gameId)
       if (!alive) return
       if (r.ok) {
         setBoard(r.value)
@@ -1452,14 +1463,14 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
       alive = false
       window.clearInterval(h)
     }
-  }, [reload, onExpired])
+  }, [gameId, reload, onExpired])
 
   // The day: every 15 s, and again as soon as a new round has been paid.
   const newestEnded = board?.history[0]?.gn ?? null
   useEffect(() => {
     let alive = true
     async function read(): Promise<void> {
-      const d = await api.getXiDachDay()
+      const d = await api.getXiDachDay(gameId)
       if (!alive) return
       if (d.ok) setDay(d.value)
       else if (d.status === 401) onExpired()
@@ -1470,7 +1481,7 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
       alive = false
       window.clearInterval(h)
     }
-  }, [newestEnded, onExpired])
+  }, [gameId, newestEnded, onExpired])
 
   useEffect(() => {
     const h = window.setInterval(() => setNow(Date.now()), TICK_MS)
@@ -1507,7 +1518,7 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
   async function setResult(target: Target, pair: boolean, note: string | null): Promise<boolean> {
     if (!chosen) return false
     setBusy(true)
-    const r = await api.setXiDachResult(chosen.id, target.kind, target.points, pair, note)
+    const r = await api.setXiDachResult(gameId, chosen.id, target.kind, target.points, pair, note)
     setBusy(false)
     if (r.ok) {
       toast('ok', `Đã đặt cho ${tableName(chosen, chosen.id)}: nhà cái ${targetName(target.kind, target.points, pair)} — áp ở lần chia kế tiếp có tụ chính.`)
@@ -1525,7 +1536,7 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
 
   async function clearResult(id: number): Promise<void> {
     setBusy(true)
-    const r = await api.clearXiDachResult(id)
+    const r = await api.clearXiDachResult(gameId, id)
     setBusy(false)
     if (r.ok) {
       toast('info', r.value ? 'Đã huỷ lệnh chờ.' : 'Không còn lệnh nào chờ.')
@@ -1982,7 +1993,7 @@ export default function XiDach({ onExpired }: { onExpired: () => void }): ReactN
         </ul>
       </section>
 
-      {drawer !== null ? <RoundDrawer gn={drawer} onClose={closeDrawer} onExpired={onExpired} /> : null}
+      {drawer !== null ? <RoundDrawer gameId={gameId} gn={drawer} onClose={closeDrawer} onExpired={onExpired} /> : null}
 
       <div className="xh-toasts" aria-live="polite">
         {toasts.map((t) => (

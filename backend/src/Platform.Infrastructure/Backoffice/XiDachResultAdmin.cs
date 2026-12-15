@@ -26,7 +26,8 @@ public enum XiDachResultSetResult
 public sealed record XiDachResultSetOutcome(XiDachResultSetResult Result, long? Id = null);
 
 /// <summary>
-/// The admin panel's set result (chỉnh cầu, P8) for Xì Hoàng Gia (gid 422; docs/THIET-KE-XI-HOANG-GIA.md §18), connected as backoffice_app.
+/// The admin panel's set result (chỉnh cầu, P8) for a Xì Dách version (a gid of <see cref="XiDachVariants.All"/>, the caller's to check;
+/// docs/THIET-KE-XI-HOANG-GIA.md §18, docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2), connected as backoffice_app.
 /// A set result is one table's: the dealer's hand at the end of its turn and its pair (<see cref="DealerTarget"/>, the owner's Q22), taken by
 /// the table's next deal with a main stake — game.admin_set_xidach_result (V262) writes it, replacing the table's pending one. Its target is
 /// checked by the game's own rules before anything is written. Refused while public sign-up is open (the lab gate). Clearing cancels a table's
@@ -35,19 +36,16 @@ public sealed record XiDachResultSetOutcome(XiDachResultSetResult Result, long? 
 /// </summary>
 public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
-    /// <summary>The client's gid: Xì Hoàng Gia, the family's one version.</summary>
-    public const short GameId = 422;
-
     /// <summary>
     /// The board (docs/THIET-KE-XI-HOANG-GIA.md §18.6, §18.7): V266's game.xidach_admin_table, and, worked out here by the game's own rules
     /// (one copy of them): for each table's newest round and the round that ended before it, what <see cref="DescribeRound"/> adds; for each
     /// settled round of the history, the dealer's hand and what the house kept.
     /// </summary>
-    public async Task<string> TableAsync(CancellationToken cancellationToken)
+    public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.xidach_admin_table($1)::text", connection);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         var text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("game.xidach_admin_table answered NULL.");
         var board = JsonNode.Parse(text)?.AsObject() ?? throw new InvalidOperationException("game.xidach_admin_table answered no object.");
@@ -80,11 +78,11 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     /// with the business calendar (CLAUDE.md rule 14) — as V266's game.xidach_admin_day builds them, with, worked out here by the rules: each
     /// round's dealer hand and what the house kept, and how often the dealer ended on each outcome and what the house kept on it.
     /// </summary>
-    public async Task<string> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    public async Task<string> DayAsync(short gameId, DateTimeOffset since, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.xidach_admin_day($1, $2)::text", connection);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
         var text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("game.xidach_admin_day answered NULL.");
@@ -117,11 +115,11 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     }
 
     /// <summary>Round <paramref name="gn"/> as the page opens it (V266): its body worked out as the board's, its table, its people and its moves; null when there is none.</summary>
-    public async Task<string?> RoundAsync(long gn, CancellationToken cancellationToken)
+    public async Task<string?> RoundAsync(short gameId, long gn, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.xidach_admin_round($1, $2)::text", connection);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
         if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not string text)
         {
@@ -138,7 +136,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     /// that is not the game's (<see cref="XiDachResultSetResult.NoTable"/>).
     /// </summary>
     public async Task<XiDachResultSetOutcome> SetAsync(
-        long tableId, DealerTarget target, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
+        short gameId, long tableId, DealerTarget target, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         var by = $"admin:{actorUsername}";
@@ -149,7 +147,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         if (!IdentityOptions.RegistrationClosed(configuration))
         {
             await BackofficeAudit.WriteAsync(
-                connection, transaction, actorUserId, "xidach.result.set.refused", $"game:{GameId}",
+                connection, transaction, actorUserId, "xidach.result.set.refused", $"game:{gameId}",
                 $"{{{detail},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             return new XiDachResultSetOutcome(XiDachResultSetResult.Disabled);
@@ -158,7 +156,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         JsonElement answer;
         await using (var set = new NpgsqlCommand("SELECT game.admin_set_xidach_result($1, $2, $3, $4, $5, $6, $7)::text", connection, transaction))
         {
-            set.Parameters.Add(Smallint(GameId));
+            set.Parameters.Add(Smallint(gameId));
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = tableId });
             set.Parameters.Add(Smallint((short)target.Kind));
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = target.Points is { } points ? (short)points : DBNull.Value });
@@ -174,7 +172,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         if (answer.TryGetProperty("refused", out _))
         {
             await BackofficeAudit.WriteAsync(
-                connection, transaction, actorUserId, "xidach.result.set.refused", $"game:{GameId}",
+                connection, transaction, actorUserId, "xidach.result.set.refused", $"game:{gameId}",
                 $"{{{detail},\"reason\":\"table\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             return new XiDachResultSetOutcome(XiDachResultSetResult.NoTable);
@@ -182,14 +180,19 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
 
         var id = answer.GetProperty("id").GetInt64();
         await BackofficeAudit.WriteAsync(
-            connection, transaction, actorUserId, "xidach.result.set", $"game:{GameId}",
+            connection, transaction, actorUserId, "xidach.result.set", $"game:{gameId}",
             $"{{{detail},\"id\":{id.ToString(CultureInfo.InvariantCulture)}}}", ip, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return new XiDachResultSetOutcome(XiDachResultSetResult.Ok, id);
     }
 
-    /// <summary>Cancels a table's pending set result, if any: a brake, allowed whether sign-up is open or not.</summary>
-    public async Task<bool> ClearAsync(long tableId, long actorUserId, IPAddress? ip, CancellationToken cancellationToken)
+    /// <summary>
+    /// Cancels a table's pending set result, if any: a brake, allowed whether sign-up is open or not. The audit names
+    /// <paramref name="gameId"/>; the cancel itself goes by the table alone — backoffice_app may not read game.xidach_table, and while
+    /// <see cref="XiDachVariants.All"/> holds 422 alone every Xì Dách table is 422's. 🔴 Before a second version joins it, V594
+    /// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §10) grants that read and this cancel names the game.
+    /// </summary>
+    public async Task<bool> ClearAsync(short gameId, long tableId, long actorUserId, IPAddress? ip, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
@@ -204,7 +207,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         if (cancelled > 0)
         {
             await BackofficeAudit.WriteAsync(
-                connection, transaction, actorUserId, "xidach.result.clear", $"game:{GameId}",
+                connection, transaction, actorUserId, "xidach.result.clear", $"game:{gameId}",
                 $"{{\"table\":{tableId.ToString(CultureInfo.InvariantCulture)}}}", ip, cancellationToken).ConfigureAwait(false);
         }
 

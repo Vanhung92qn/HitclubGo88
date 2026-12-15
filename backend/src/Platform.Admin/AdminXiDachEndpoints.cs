@@ -8,21 +8,22 @@ using Platform.Infrastructure.Hosting.Modules;
 namespace Platform.Admin;
 
 /// <summary>
-/// The admin panel's Xì Hoàng Gia page, "Chỉnh cầu → Xì Hoàng Gia" (gid 422; docs/THIET-KE-XI-HOANG-GIA.md §18):
+/// The admin panel's Xì Dách page, "Chỉnh cầu → Xì Hoàng Gia" (docs/THIET-KE-XI-HOANG-GIA.md §18), for each version of
+/// <see cref="XiDachVariants.All"/> by its gid — Xì Hoàng Gia's is 422 (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2):
 /// <list type="bullet">
-/// <item><c>GET /api/admin/games/422/xidach-table</c> — the board: every public table and every solo table in use, each with its newest
+/// <item><c>GET /api/admin/games/{id}/xidach-table</c> — the board: every public table and every solo table in use, each with its newest
 ///   round (the dealer's cards, the hands, the bets), its pending set result; the people; the newest set results; sixty settled rounds.
 ///   Needs a session.</item>
-/// <item><c>GET /api/admin/games/422/xidach-day</c> — the business day so far (from 00:00 Asia/Ho_Chi_Minh, the business calendar): the
+/// <item><c>GET /api/admin/games/{id}/xidach-day</c> — the business day so far (from 00:00 Asia/Ho_Chi_Minh, the business calendar): the
 ///   rounds real money was in, their totals, each gate's stake, the levers, each player's, the dealer's outcomes. Needs a session.</item>
-/// <item><c>GET /api/admin/games/422/xidach-round/{gn}</c> — one round by its number, as the page opens it from the history: the dealer, every
+/// <item><c>GET /api/admin/games/{id}/xidach-round/{gn}</c> — one round by its number, as the page opens it from the history: the dealer, every
 ///   hand with its result, the bets with their returns, the people, the moves; 404 when there is none (or P7b compacted it).</item>
-/// <item><c>POST /api/admin/games/422/xidach-result</c> — {tableId, kind, points?, pair, note?}: the dealer's hand at the end of its turn
+/// <item><c>POST /api/admin/games/{id}/xidach-result</c> — {tableId, kind, points?, pair, note?}: the dealer's hand at the end of its turn
 ///   (Games.XiDach.HandKind: 0 a plain hand of <c>points</c> 15–21, 1 a bust, 3 a Ngũ Linh, 4 a Xì Dách, 5 a Xì Bàng) and its pair, for
 ///   the table's next deal. <c>DELETE …?table=</c> cancels the table's pending one.</item>
 /// </list>
-/// Writes need a superadmin and the CSRF token and are audited; a set is refused while public sign-up is open. Any other game id is 404:
-/// the page is Xì Hoàng Gia's alone.
+/// Writes need a superadmin and the CSRF token and are audited; a set is refused while public sign-up is open. Any game id that names no
+/// version of Xì Dách is 404.
 /// </summary>
 public static class AdminXiDachEndpoints
 {
@@ -52,8 +53,8 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return id == XiDachResultAdmin.GameId
-            ? Results.Content(await xiDach.TableAsync(ct).ConfigureAwait(false), "application/json")
+        return XiDachVariants.Find(id) is { } variant
+            ? Results.Content(await xiDach.TableAsync(variant.GameId, ct).ConfigureAwait(false), "application/json")
             : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
 
@@ -66,13 +67,13 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (id != XiDachResultAdmin.GameId)
+        if (XiDachVariants.Find(id) is not { } variant)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
-        return Results.Content(await xiDach.DayAsync(since, ct).ConfigureAwait(false), "application/json");
+        return Results.Content(await xiDach.DayAsync(variant.GameId, since, ct).ConfigureAwait(false), "application/json");
     }
 
     // One round by its number, as the page opens it from the history.
@@ -83,7 +84,7 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        var round = id == XiDachResultAdmin.GameId && gn >= 1 ? await xiDach.RoundAsync(gn, ct).ConfigureAwait(false) : null;
+        var round = XiDachVariants.Find(id) is { } variant && gn >= 1 ? await xiDach.RoundAsync(variant.GameId, gn, ct).ConfigureAwait(false) : null;
         return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
@@ -95,6 +96,7 @@ public static class AdminXiDachEndpoints
             return refused;
         }
 
+        var gameId = XiDachVariants.Of(id).GameId;
         SetXiDachResultRequest? request;
         try
         {
@@ -110,7 +112,7 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        var outcome = await xiDach.SetAsync(tableId, target, session!.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        var outcome = await xiDach.SetAsync(gameId, tableId, target, session!.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return outcome.Result switch
         {
             XiDachResultSetResult.Ok => TypedResults.Ok(new XiDachResultResponse(outcome.Id!.Value)),
@@ -132,11 +134,11 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        var cleared = await xiDach.ClearAsync(tableId, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        var cleared = await xiDach.ClearAsync(XiDachVariants.Of(id).GameId, tableId, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return TypedResults.Ok(new AdminGameEndpoints.ClearResultResponse(cleared));
     }
 
-    /// <summary>A write's gate: a session, a superadmin, the CSRF token, Xì Hoàng Gia's id. Null when it may go on.</summary>
+    /// <summary>A write's gate: a session, a superadmin, the CSRF token, the id of a version of Xì Dách. Null when it may go on.</summary>
     private static JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(int id, HttpContext http, AdminSession? session)
     {
         if (session is null)
@@ -154,7 +156,7 @@ public static class AdminXiDachEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
         }
 
-        return id == XiDachResultAdmin.GameId ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        return XiDachVariants.Find(id) is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
     }
 
     /// <summary>The request as the game's rules take it (<see cref="DealerTarget.Of"/>): null for anything they refuse.</summary>

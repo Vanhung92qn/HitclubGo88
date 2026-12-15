@@ -25,8 +25,8 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var table = await h.PublicTableAsync();
 
-        var first = await h.Admin.SetAsync(table, DealerTarget.Of(HandKind.Point, 20, true), actor, "smokeadmin", "đôi mười", Ip, Ct);
-        var second = await h.Admin.SetAsync(table, DealerTarget.Of(HandKind.FiveCards, null, false), actor, "smokeadmin", null, Ip, Ct);
+        var first = await h.Admin.SetAsync(XiDachVariants.HoangGiaGameId, table, DealerTarget.Of(HandKind.Point, 20, true), actor, "smokeadmin", "đôi mười", Ip, Ct);
+        var second = await h.Admin.SetAsync(XiDachVariants.HoangGiaGameId, table, DealerTarget.Of(HandKind.FiveCards, null, false), actor, "smokeadmin", null, Ip, Ct);
 
         Assert.Equal(XiDachResultSetResult.Ok, first.Result);
         Assert.Equal(XiDachResultSetResult.Ok, second.Result);
@@ -42,7 +42,7 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
         await using (var open = await Harness.CreateAsync(fixture, signUpOpen: true))
         {
             var actor = await open.InsertAdminAsync();
-            var outcome = await open.Admin.SetAsync(await open.PublicTableAsync(), DealerTarget.Of(HandKind.DoubleAces, null, true), actor, "smokeadmin", null, Ip, Ct);
+            var outcome = await open.Admin.SetAsync(XiDachVariants.HoangGiaGameId, await open.PublicTableAsync(), DealerTarget.Of(HandKind.DoubleAces, null, true), actor, "smokeadmin", null, Ip, Ct);
             Assert.Equal(new XiDachResultSetOutcome(XiDachResultSetResult.Disabled), outcome);
             Assert.Equal(0, await open.CountAsync("SELECT count(*) FROM game.xidach_result_override"));
             Assert.Equal(1, await open.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'xidach.result.set.refused' AND detail->>'reason' = 'sign_up_open'"));
@@ -50,10 +50,28 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
 
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var admin = await h.InsertAdminAsync();
-        var none = await h.Admin.SetAsync(-1, DealerTarget.Of(HandKind.Busted, null, false), admin, "smokeadmin", null, Ip, Ct);
+        var none = await h.Admin.SetAsync(XiDachVariants.HoangGiaGameId, -1, DealerTarget.Of(HandKind.Busted, null, false), admin, "smokeadmin", null, Ip, Ct);
         Assert.Equal(new XiDachResultSetOutcome(XiDachResultSetResult.NoTable), none);
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.xidach_result_override"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'xidach.result.set.refused' AND detail->>'reason' = 'table'"));
+    }
+
+    [Fact]
+    public async Task Another_versions_id_never_sets_nor_shows_a_table_of_422()
+    {
+        // 2422: the family's second version (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.1). The id goes to V262's and V263's functions, which
+        // hold a table to its game.
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var table = await h.PublicTableAsync();
+
+        var outcome = await h.Admin.SetAsync(2422, table, DealerTarget.Of(HandKind.Blackjack, null, false), actor, "smokeadmin", null, Ip, Ct);
+
+        Assert.Equal(new XiDachResultSetOutcome(XiDachResultSetResult.NoTable), outcome);
+        Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.xidach_result_override"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'xidach.result.set.refused' AND target = 'game:2422'"));
+        Assert.Empty(TablesOf(await h.Admin.TableAsync(2422, Ct)));
+        Assert.Contains(TablesOf(await h.Admin.TableAsync(XiDachVariants.HoangGiaGameId, Ct)), id => id == table);
     }
 
     [Fact]
@@ -62,10 +80,10 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
         var table = await h.PublicTableAsync();
-        await h.Admin.SetAsync(table, DealerTarget.Of(HandKind.Blackjack, null, false), actor, "smokeadmin", null, Ip, Ct);
+        await h.Admin.SetAsync(XiDachVariants.HoangGiaGameId, table, DealerTarget.Of(HandKind.Blackjack, null, false), actor, "smokeadmin", null, Ip, Ct);
 
-        Assert.True(await h.Admin.ClearAsync(table, actor, Ip, Ct));
-        Assert.False(await h.Admin.ClearAsync(table, actor, Ip, Ct));
+        Assert.True(await h.Admin.ClearAsync(XiDachVariants.HoangGiaGameId, table, actor, Ip, Ct));
+        Assert.False(await h.Admin.ClearAsync(XiDachVariants.HoangGiaGameId, table, actor, Ip, Ct));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM game.xidach_result_override WHERE status = 3 AND reason = 'Admin huỷ lệnh.'"));
         Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM audit.event WHERE action = 'xidach.result.clear' AND detail->>'table' = '{table}'"));
 
@@ -75,6 +93,10 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
         await using var read = h.Backoffice.CreateCommand("SELECT dealer_cards FROM game.xidach_round");
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => read.ExecuteScalarAsync(Ct))).SqlState);
     }
+
+    // The ids of the board's tables.
+    private static long[] TablesOf(string board) =>
+        [.. (System.Text.Json.Nodes.JsonNode.Parse(board)!["tables"]?.AsArray() ?? []).Select(row => (long)row!["id"]!)];
 
     private sealed class Harness : IAsyncDisposable
     {
