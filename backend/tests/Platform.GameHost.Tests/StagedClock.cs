@@ -39,8 +39,39 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
     /// <summary>How far ahead the timer set last was due.</summary>
     public TimeSpan LastDue => new(Interlocked.Read(ref _lastDue));
 
+    /// <summary>
+    /// Set to be told of each sleep on this clock as it begins, on the flow that sleeps (Tables.SliceBudgets): what it returns is
+    /// disposed when the sleep is over. Null by default.
+    /// </summary>
+    public Func<IDisposable?>? SleepWithin { get; set; }
+
+    /// <summary>
+    /// Set to count every BUDGET made on this clock — a CancellationTokenSource's timer — by the platform frames that made it, and
+    /// whether a counting view of the clock made it (<see cref="Counted"/>): a maker nobody counts shows up here. Null by default.
+    /// </summary>
+    public ConcurrentDictionary<string, long>? BudgetMakers { get; set; }
+
+    [ThreadStatic]
+    private static bool t_counted;
+
+    /// <summary>While the returned scope lasts, a budget made on this thread is one a counting view of the clock made.</summary>
+    public static IDisposable Counted()
+    {
+        t_counted = true;
+        return new CountedScope();
+    }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
+        if (state is CancellationTokenSource && BudgetMakers is { } makers)
+        {
+            var maker = string.Concat(
+                t_counted ? "counted     " : "not counted ",
+                dueTime > TimeSpan.Zero && dueTime < NeverDue ? "" : "(armed later) ",
+                Maker(new StackTrace(1, false)));
+            makers.AddOrUpdate(maker, 1, (_, count) => count + 1);
+        }
+
         var timer = base.CreateTimer(callback, state, dueTime, period);
         Interlocked.Exchange(ref _lastDue, dueTime.Ticks);
         Interlocked.Increment(ref _set);
@@ -52,7 +83,7 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
         }
 
         Interlocked.Increment(ref _asleep);
-        return new Sleep(timer, this);
+        return new Sleep(timer, this, SleepWithin?.Invoke());
     }
 
     /// <summary>
@@ -79,8 +110,46 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
             () => Asleep == loops || done?.Invoke() == true,
             () => $"Never got to where {loops} loop(s) wait for the clock ({Asleep} asleep).{Environment.NewLine}{describe?.Invoke()}");
 
+    // The platform's frames that made a budget, innermost first (an async method's state machine named as its method): for a
+    // report of who makes budgets, never to decide anything — an inlined frame renames its maker.
+    private static string Maker(StackTrace trace)
+    {
+        var frames = new List<string>();
+        foreach (var frame in trace.GetFrames())
+        {
+            if (frame.GetMethod() is not { DeclaringType: { } type } method)
+            {
+                continue;
+            }
+
+            var owner = type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false) && type.DeclaringType is { } outer ? outer : type;
+            if (owner.Namespace is not { } space || !space.StartsWith("Platform.", StringComparison.Ordinal) || space.StartsWith("Platform.GameHost.Tests", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var line = $"{owner.Name}.{(type == owner ? method.Name : type.Name.Split('>')[0].TrimStart('<'))}";
+            if (frames.Count == 0 || frames[^1] != line)
+            {
+                frames.Add(line);
+            }
+
+            if (frames.Count == 2)
+            {
+                break;
+            }
+        }
+
+        return frames.Count == 0 ? "(no platform frame)" : string.Join(" < ", frames);
+    }
+
+    private sealed class CountedScope : IDisposable
+    {
+        public void Dispose() => t_counted = false;
+    }
+
     /// <summary>A sleep is over when its timer is disposed: a delay disposes it when it comes due and when it is cancelled.</summary>
-    private sealed class Sleep(ITimer timer, StagedClock clock) : ITimer
+    private sealed class Sleep(ITimer timer, StagedClock clock, IDisposable? within) : ITimer
     {
         private int _over;
 
@@ -104,6 +173,7 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
             {
                 Interlocked.Decrement(ref clock._asleep);
                 Interlocked.Increment(ref clock._woken);
+                within?.Dispose();
             }
         }
     }
