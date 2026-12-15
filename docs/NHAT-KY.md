@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B5.2: e2e qua hai tầng Caddy thật — Host giữ tới `url` của 1006; lỗi client D-CAM (nhánh `wip/b52`)
+
+- **Việc**: bước 2 của B5 (lead cổng duyệt 15/12: Docker Desktop cục bộ, chỉ 127.0.0.1, tên `genb-fish-*`, xoá hết khi xong; ĐK 3: ghi
+  nguyên văn `url` của 1006 cùng lệnh dựng vào HĐ-B §7). Công tắc 2400 trên cổng vẫn đóng; chỉ mở trên DB riêng của lượt chạy, rồi đóng lại.
+- **Tệp** (chỉ e2e và tài liệu, không đổi mã host):
+  - `e2e/genb-caddy-front.mjs` (mới): dựng site như production.
+    - Edge: `deploy/caddy/Caddyfile` nguyên văn với `local_certs` và `PLATFORM_SITE_HOST=test`. Trước khi chạy, `caddy adapt` phải cho
+      mọi chính sách TLS chỉ có issuer `internal`, nếu không thì dừng; đo được một chính sách `["internal"]`, không ACME.
+    - Cửa cổng: `deploy/portal/Caddyfile` nguyên văn. `/app-config.json` của bản phát hành được thêm `IPMaster1` khi chưa có (thay B5.3).
+    - Hai relay `gamehost` / `api` đưa nguyên Host tới host trên máy (`host.docker.internal`).
+    - `stopFront` đếm lại phần còn sót.
+  - `e2e/genb-fish-frames.mjs` (+ bài `node --test`, 3/3): đọc MessagePack `{requestId, content}` của `/ws/banca`. Chỉ giữ nội dung của 8
+    lệnh, bỏ `tok`.
+  - `e2e/genb-local.mjs`, pha `fish`:
+    - mở 2400 trên DB của lượt bằng `game-switch`, khi xong đóng và đọc lại;
+    - api nhận `Platform:PublicOrigin` = origin của site;
+    - cửa Node cũng chuyển `@genbFish`.
+  - `e2e/genb-flow.mjs`, `fishPhase`, năm bước:
+    - đăng nhập;
+    - ô cá: socket sảnh ở `IPMaster1`, 1031 `gmId` "1999", có 1001;
+    - popup lịch sử hũ: GET đúng như bundle dựng, 200, DB mới nên popup hiện "chưa có hũ nổ";
+    - phòng 1: 1006 `{kind:"1"}`; `url` phải là `wss://<site>/ws/banca`; bàn mở ở đó, có 2001;
+    - đóng popup hướng dẫn, chạm 25 lần: có 2005; phiên 2400 giữ cả số dư chính làm vốn, có ≥ số viên đạn và `staked` > 0.
+  - `HOP-DONG-BAN-CA.md`: §3.3 thêm lỗi D-CAM; §7 bỏ [SUY] của đường REST; §7.1 mới: cách dựng, lệnh, nguyên văn URL.
+- **Nguyên văn nhận được**:
+  - `url` của 1006 = `wss://hitclub.test:18706/ws/banca` (Go88: `wss://go88.test:18706/ws/banca`). Host giữ qua edge, cửa cổng và relay.
+  - REST: `/jackpothistory/fish?serviceId=ktf_1999&from=0&size=4&type=GRAND-MAJOR-FORTUNE&betIds=1000-2000-5000-10000-20000-50000-100000&c=VND`,
+    tương đối theo trang.
+- **Lỗi client D-CAM** (ghi ở HĐ-B §3.3):
+  - Hiện tượng: trên mọi bản build đời B (engine 2.4.15), chạm ở bàn cá ném `getScreenToWorldPoint` của null, không bắn được viên nào.
+  - Cơ chế: bộ nghe chạm lấy `cc.Camera.main` ở `onEnable`, mà nút của nó được bật ngay trong `onLoad` của cảnh bàn. Engine 2.4.15 gán
+    `Camera.main` ở `onEnable` của camera, tức là sau mọi `onLoad`; camera của cảnh cũ khi bị huỷ còn xoá nó về null. Engine 2.1.3 gốc gán
+    trong `Canvas.__preload`, nên không lỗi.
+  - Đo trên trang: `renderType` 1 (WebGL), `Camera.main` = "Main Camera", camera của bộ nghe = null.
+  - Thử bật swiftshader: không đổi gì, vẫn WebGL. Giả thuyết "chế độ canvas" bị loại.
+  - Việc của làn Client (vá chờ gói). Tới lúc đó e2e gán camera cho bộ nghe rồi mới chạm, và tên bước ghi rõ D-CAM.
+- **Bản client**:
+  - Hitclub: ứng viên `7c84fc633` (bảng `d5e7a35c…`). Bản đang phục vụ `a4589828e` có 0 ô sảnh (lỗi C2 làn Bàn game bài đã ghi), nên không
+    tới được ô cá.
+  - Go88: ứng viên `6c6370ff7` (bảng `cab7c117…`). LD1 được miễn đúng như `a912cf40` (1 lỗi, 1 câu trả lời HTML, 1 cmd 100).
+- **Kết quả** (nền main `7f0bafc8`):
+  - Hitclub PASS và Go88 PASS: mọi bước và mọi chốt chung (CSP trang và CDP, không lỗi chưa bắt, không origin lạ, không 5xx, REST đều 200,
+    socket đều trên site).
+  - Phiên 2400 của mỗi cổng: `buy_in` 5 000 000, 25 viên đạn, `staked` 2 500; số dư chính về 0 (ký quỹ của phiên).
+  - Đối soát của worker sạch (Hitclub 29 giao dịch / 58 bút toán; Go88 25 / 50). Container và mạng còn lại 0 / 0. 2400 đóng lại như lúc vào.
+  - Hai lượt đầu trên nền main: Hitclub một lần ĐỎ ở bước khởi động (popup đăng nhập hiện sau hạn chờ, CPU 100 %, 22 dotnet của các làn khác).
+    Chạy lại thì PASS; không đổi gì.
+- **Đột biến**:
+  - Cửa cổng thêm `header_up Host {upstream_hostport}` vào `@genbFish`: `url` của 1006 thành `wss://172.28.0.2:8080/ws/banca` (relay).
+    CSP chặn hai lần, bàn không mở, bước phòng 1 và hai chốt CSP ĐỎ. Khôi phục bằng ghi tệp mới, md5 `33634f12…` khớp.
+  - Không gán camera (lượt trước khi có `fishCameraGive`): bước bắn ĐỎ (0 viên, 0 đạn), chốt "không lỗi chưa bắt" ĐỎ (5 TypeError).
+- **Kiểm**:
+  - Build cả solution `--no-incremental` 0 / 0. Architecture 98/98. `doc_refs` OK.
+  - `deploy/caddy/Caddyfile` sha256 `0c0e7cfa…` không đổi; `deploy/portal/Caddyfile` không đổi (`b01f427d…`).
+  - Tải máy lúc chạy: CPU 97–100 %, RAM trống ~6 GB, 22 dotnet (đa số của làn khác).
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M5c: lệnh `reconcile-catch-up` gỡ đối soát kẹt vì cửa sổ quá rộng (nhánh `portal/tx-md5-m5c`)
 
 - **Việc:** trả nợ M5b, hợp đồng MD5 §11 mục 6. Lead cổng duyệt plan ngày 15/12, chọn phương án (a): một lệnh cho người vận hành, không migration.

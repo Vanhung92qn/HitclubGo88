@@ -33,6 +33,13 @@
 //                     before the start, the free tricks the page leads shown as free (Miền Nam: told by nR, three demanded), the 252s on the ledger
 //   E2E_PHASE=cards4  Miền Nam (gid 11) at a table of four the page makes through its "create a table" popup, against three seats on node's
 //                     sockets (E2E_USERNAME2..4), one of them knocked out: what the page shows when a seat goes out (tienLenFourPhase)
+//   E2E_PHASE=fish    Bắn Cá 2400 (the bundle ktek_fish_1999; Bắn Cá step B5.2, docs/cong/go88/HOP-DONG-BAN-CA.md §1, §2.3, §7) on the site
+//                     as production fronts it (genb-local.mjs: Sunwin's Caddy, then the portal's door, both real): the lobby's fish tile,
+//                     the bundle's lobby socket at IPMaster1 on the site (1031 with gmId "1999", 1001); the jackpot history popup — its
+//                     request as the bundle builds it, answered 200 with the dragon's rows (none on a new database: the popup's "no
+//                     jackpot"); room 1 — 1006's url, as the game host wrote it from the Host the two tiers handed on, must be the site's
+//                     own wss origin, and the desk opens there (2001); shots tapped on the screen (the touch listener given its camera:
+//                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked
 // Every phase demands: no CSP violation (the page's securitypolicyviolation and the browser's own issues, CDP), no uncaught error, no request
 // to another origin, no HTTP 5xx, every REST answer HTTP 200 (the client reads no body otherwise, §2.7). The first three excuse only the
 // known defects of the one build KNOWN_DEFECTS names, by their exact signature, each only when it comes whole.
@@ -42,6 +49,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, devices } from 'playwright';
+import { fishFrames } from './genb-fish-frames.mjs';
 import { cmd, genbSite, ledgerAccounts, movedAccounts, roundMoved, roundNet } from './genb-socket.mjs';
 import { DEAL, FINISH, MOVE, PLAY, TIEN_LEN, TO_ACT, chooseMove, sameCards } from './genb-tienlen.mjs';
 
@@ -66,7 +74,7 @@ const second = { username: env.E2E_USERNAME2, password: env.E2E_PASSWORD2 };
 const third = { username: env.E2E_USERNAME3, password: env.E2E_PASSWORD3 };
 const fourth = { username: env.E2E_USERNAME4, password: env.E2E_PASSWORD4 };
 const seatsOf = { cards: [second], cards4: [second, third, fourth] };
-if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4'].includes(cfg.phase)
+if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4', 'fish'].includes(cfg.phase)
   || (seatsOf[cfg.phase] ?? []).some((p) => !p.username || !p.password) || (cfg.phase === 'cards4' && cfg.gid !== 11)) {
   console.error('genb-flow.mjs is run by e2e/genb-local.mjs');
   process.exit(2);
@@ -334,6 +342,13 @@ function installHelpers() {
         gp.dataLobby.onClickIConGame(null, id);
         return 'opened as a banner opens it (no tile on screen)';
       }
+      // The lobby itself, as its banners hold it (BannerController.lobbyController), when GamePlayManager was not told of it yet.
+      const lobby = this.cls('LobbyViewController');
+      const lvc = lobby && lobby.Instance;
+      if (lvc && lvc.mapClickLobby && lvc.mapClickLobby.get(id) && typeof lvc.onClickIConGame === 'function') {
+        lvc.onClickIConGame(null, id);
+        return 'opened as a banner opens it (the lobby\'s own tile)';
+      }
       return 'no tile';
     },
     // Every lobby tile the scene holds (shown or not): its id, whether shown — what openGame found nothing in.
@@ -354,6 +369,7 @@ function installHelpers() {
         lobby: lvc ? {
           tiles: read(() => lvc.mapClickLobby.size),
           sam: read(() => Boolean(lvc.mapClickLobby.get('vgcg_2'))),
+          fish: read(() => Boolean(lvc.mapClickLobby.get('ktf_1999'))),
           prefabs: read(() => lvc.prefabsLobby.map((x) => (x ? x.name : null))),
           kinds: read(() => [...new Set(lvc.configLobbyInfo.map((x) => x.nodeType))]),
           infos: read(() => lvc.configLobbyInfo.length),
@@ -477,6 +493,53 @@ function installHelpers() {
       if (!card) return 'no such card in the hand';
       return this.pressIn(card.node, 'onCardClicked') ? 'pressed' : 'the card cannot be pressed';
     },
+    // ---- The phase fish: the bundle's lobby (gfLobbyLayer), its jackpot history popup (PopupJackpotHistory1999 over gfJackpotHistory) and
+    // a desk (gfGameLayer), as a player sees them.
+    fish() {
+      const popup = this.live('PopupJackpotHistory1999');
+      const history = popup && popup.node.getComponent('gfJackpotHistory');
+      const shown = (node) => Boolean(node && this.seen(node));
+      return {
+        scene: (this.scene() || {}).name || null,
+        lobby: Boolean(this.buttonWith('onRoomNormalClick')),
+        historyButton: Boolean(this.buttonWith('onBtnJPHistoryClick')),
+        history: popup && this.seen(popup.node) ? {
+          noJackpot: shown(history && history.noJackpotText),
+          // What its table shows: every label under it, shown (a row's time, name, bet, amount).
+          labels: history && history.table ? history.table.getComponentsInChildren(cc.Label).filter((l) => this.seen(l.node) && l.string).map((l) => l.string).slice(0, 40) : [],
+        } : null,
+        desk: Boolean(this.live('gfGameLayer')),
+      };
+    },
+    // Every popup of the bundle shown over the desk (gfPopupBase: its tutorial on a first visit), closed by its own close button.
+    fishPopupsClose() {
+      const shown = this.all('gfPopupBase').filter((p) => this.seen(p.node) && p.btnClose && this.seen(p.btnClose));
+      return shown.map((p) => (this.press(p.btnClose.getComponent(cc.Button)) ? p.node.name : `${p.node.name} (cannot be pressed)`));
+    },
+    // The desk's cameras as its touch listener (gfTouchListener: _camera = cc.Camera.main at its onEnable, T224/gfTouchListener.js:43-45)
+    // sees them: the render type, the main camera, every camera and each listener's own.
+    fishCamera() {
+      const name = (c) => (c && c.node ? c.node.name : null);
+      return {
+        renderType: cc.game.renderType,
+        main: name(cc.Camera.main),
+        cameras: (cc.Camera.cameras || []).map(name),
+        listeners: this.all('gfTouchListener').map((l) => ({ node: l.node.name, active: l.enabledInHierarchy, camera: name(l._camera) })),
+      };
+    },
+    // Client defect D-CAM (HĐ-B §3.3): on engine 2.4.15 cc.Camera.main is set only by a camera's onEnable, and the desk's layer (with its
+    // touch listener) is shown from gfGameScene.onLoad, before the scene's camera is enabled ⇒ the listener keeps a null camera and every
+    // tap throws. What the fix will do, done by the page until the build carries it: each listener without a camera is given the main one.
+    fishCameraGive() {
+      const given = this.all('gfTouchListener').filter((l) => !l._camera && cc.Camera.main);
+      given.forEach((l) => { l._camera = cc.Camera.main; });
+      return given.length;
+    },
+    fishHistoryClose() {
+      const popup = this.live('PopupJackpotHistory1999');
+      const button = popup && popup.btnClose && popup.btnClose.getComponent(cc.Button);
+      return button && this.press(button) ? 'closed' : 'no close button on the history popup';
+    },
     // A card of the hand tapped (the card prefab's button: GameCardSprite.onCardClicked, which lifts it; GCS:433-441).
     pickCard(code) {
       const c = this.live('SamLocRemakeController');
@@ -546,6 +609,21 @@ function redact(value) {
   if (typeof value === 'string' && /^[A-Za-z0-9._~+/=-]{24,}$/.test(value)) return '…';
   return value;
 }
+// Bắn Cá's frames (genb-fish-frames.mjs): its socket's path and its jackpot history's (BanCaWire.Path, BanCaHaiThanWire.JackpotHistoryPath).
+const FISH = fishFrames();
+const FISH_SOCKET = '/ws/banca';
+const FISH_HISTORY = '/jackpothistory/fish';
+// 1031 / 1001 the lobby's login, 1006 the room's address, 2001 the desk's, 1002 / 2029 / 2500 / 3000 what the server refuses with.
+const FISH_KEPT = new Set([1031, 1001, 1006, 2001, 1002, 2029, 2500, 3000]);
+// The fish's frames redacted as every other: 1031's token, 1006's desk token (tok) never kept.
+const FISH_SECRET_KEYS = new Set(['tok', 'tk', 'tkn']);
+function redactFish(value) {
+  if (Array.isArray(value)) return value.map(redactFish);
+  if (value && typeof value === 'object' && !(value instanceof Uint8Array)) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, FISH_SECRET_KEYS.has(k) ? '…' : redactFish(v)]));
+  }
+  return redact(value);
+}
 function parseFrame(payload) {
   if (typeof payload !== 'string') return { binary: true };
   try {
@@ -584,6 +662,8 @@ class Recorder {
     this.toasts = [];
     this.userPopups = []; // when each user popup was made (its onLoad)
     this.htmlAnswers = []; // HTML answered under another path than the page's
+    this.fish = [];        // Bắn Cá's frames (/ws/banca, MessagePack {requestId, content}), decoded: which socket, which way, redacted
+    this.fishRest = [];    // its jackpot history's answers: the request as sent, the answer's shape
   }
 
   now() { return Date.now() - this.startedAt; }
@@ -611,6 +691,28 @@ async function attach(context, rec) {
       rec.htmlAnswers.push({ atMs: rec.now(), path: url.pathname, query: url.search.slice(0, 80), type: response.request().resourceType(), status: response.status() });
     }
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), path: url.pathname, status: response.status() });
+    // Bắn Cá's jackpot history (HĐ-B §7): the request as the bundle built it, and what it was answered.
+    if (url.pathname.toLowerCase() === FISH_HISTORY) {
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        body = undefined;
+      }
+      const rows = Array.isArray(body?.data) ? body.data : null;
+      rec.fishRest.push({
+        atMs: rec.now(),
+        asked: `${url.pathname}${url.search}`,
+        http: response.status(),
+        total: body?.total ?? null,
+        rows: rows ? rows.length : null,
+        keys: rows && rows[0] ? Object.keys(rows[0]) : null,
+        jpTypes: rows ? [...new Set(rows.map((r) => r.jpType))] : null,
+        dnStrings: rows ? rows.every((r) => typeof r.dn === 'string') : null,
+      });
+      rec.rest.push({ atMs: rec.now(), path: url.pathname, method: response.request().method(), http: response.status(), status: null, code: null, auth: null, message: null, data: rows ? rows.length : null });
+      return;
+    }
     const api = url.pathname.startsWith('/api/');
     if (!api && url.pathname !== cfg.profilePath) return;
     let body = null;
@@ -650,7 +752,18 @@ async function attach(context, rec) {
   context.on('page', (page) => {
     page.on('websocket', (ws) => {
       const socketPath = new URL(ws.url()).pathname;
-      const record = (direction) => (frame) => rec.frames.push({ atMs: rec.now(), path: socketPath, host: new URL(ws.url()).host, direction, ...parseFrame(frame.payload) });
+      // Bắn Cá's sockets: the lobby's, then each desk's, numbered as they open.
+      const fishSocket = socketPath === FISH_SOCKET ? rec.fish.filter((f) => f.direction === 'opened').length + 1 : null;
+      if (fishSocket) rec.fish.push({ atMs: rec.now(), socket: fishSocket, direction: 'opened', url: ws.url() });
+      const record = (direction) => (frame) => {
+        rec.frames.push({ atMs: rec.now(), path: socketPath, host: new URL(ws.url()).host, direction, ...parseFrame(frame.payload) });
+        if (!fishSocket) return;
+        const decoded = typeof frame.payload === 'string' ? null : FISH.decode(frame.payload);
+        const requestId = decoded?.requestId ?? null;
+        // The content of the frames a step reads; the world's own (fish, shots of others) by their id alone.
+        const content = !decoded ? '(not a gf frame)' : FISH_KEPT.has(requestId) ? redactFish(decoded.content) : undefined;
+        rec.fish.push({ atMs: rec.now(), socket: fishSocket, direction, requestId, content });
+      };
       ws.on('framesent', record('sent'));
       ws.on('framereceived', record('received'));
       ws.on('close', () => rec.frames.push({ atMs: rec.now(), path: socketPath, direction: 'closed' }));
@@ -1553,6 +1666,130 @@ async function tienLenCardsPhase(browser, rec, shots) {
   await context.close();
 }
 
+// ------------------------------------------------------------------------------------------------ the phase fish
+const fishAfter = (rec, mark, test, timeoutMs = 30_000) => until(() => rec.fish.find((f, i) => i >= mark && test(f)), timeoutMs);
+const fishCount = (rec, mark, test) => rec.fish.filter((f, i) => i >= mark && test(f)).length;
+
+async function fishPhase(browser, rec, shots) {
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ledgerBefore = ledger(cfg.username);
+  const run = { site: cfg.origin, ledgerBefore };
+  rec.fishRun = run;
+
+  // 1. In.
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, false);
+  const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);
+  rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore });
+
+  // 2. The fish tile: the bundle loads, opens its lobby socket at IPMaster1 on the site, logs in (1031, gmId "1999") and is told 1001.
+  const fromTile = rec.fish.length;
+  const tile = await waitFor(page, () => {
+    const opened = window.__genb.openGame('ktf_1999');
+    return { ok: opened !== 'no tile', opened, tiles: window.__genb.tiles() };
+  }, null, 30_000, 'the fish tile');
+  const fishLobby = await waitFor(page, () => {
+    const f = window.__genb.fish();
+    return { ok: f.lobby && f.historyButton, f };
+  }, null, 180_000, 'the fish lobby');
+  const opened = rec.fish.find((f, i) => i >= fromTile && f.direction === 'opened');
+  const login = rec.fish.find((f, i) => i >= fromTile && f.direction === 'sent' && f.requestId === 1031);
+  const told = rec.fish.find((f, i) => i >= fromTile && f.direction === 'received' && f.requestId === 1001);
+  run.lobbySocket = opened?.url ?? null;
+  rec.step('the fish tile: the bundle\'s lobby, its socket at IPMaster1 on the site, 1031 with gmId "1999", 1001 told',
+    tile.ok && fishLobby.ok && opened?.url === `wss://${cfg.host}${FISH_SOCKET}` && login?.content?.gmId === '1999' && Boolean(told),
+    { tapped: tile.opened ?? tile.last, lobby: fishLobby.f ?? fishLobby.last, socket: opened?.url ?? null, sent1031: login?.content ?? null, told1001: told ? Object.keys(told.content ?? {}) : null });
+  await page.screenshot({ path: path.join(cfg.artifacts, `fish-lobby-${shots.tag}.png`) });
+
+  // 3. The jackpot history: the bundle's request, as it builds it, answered 200 — the dragon's rows, typed GRAND, their names strings — and
+  // shown by the popup (its rows, or "no jackpot yet" with none).
+  const fromHistory = rec.fishRest.length;
+  const pressedHistory = await page.evaluate(() => window.__genb.pressAnywhere('onBtnJPHistoryClick'));
+  const answered = await until(() => rec.fishRest.find((r, i) => i >= fromHistory), 20_000);
+  const shown = await waitFor(page, () => {
+    const f = window.__genb.fish();
+    return { ok: Boolean(f.history && (f.history.noJackpot || f.history.labels.length > 0)), f };
+  }, null, 20_000, 'the history popup with its rows');
+  run.history = answered ?? null;
+  const asked = answered ? new URL(answered.asked, cfg.origin) : null;
+  // A new database has no jackpot yet: then the popup must say so (the rows' shape is pinned by the host's tests).
+  const none = answered?.rows === 0;
+  rec.step(`the jackpot history: GET /jackpothistory/fish as the bundle builds it, 200, ${none ? 'no row yet and the popup says "no jackpot"' : 'the dragon\'s rows typed GRAND, shown'}`,
+    pressedHistory && answered?.http === 200 && asked?.searchParams.get('serviceId') === 'ktf_1999' && asked?.searchParams.get('type') === 'GRAND-MAJOR-FORTUNE'
+      && (asked?.searchParams.get('betIds') ?? '').length > 0 && typeof answered.total === 'number'
+      && (none ? answered.total === 0 && shown.f?.history?.noJackpot === true
+        : answered.jpTypes.length === 1 && answered.jpTypes[0] === 'GRAND' && answered.dnStrings && shown.f?.history?.labels.length > 0) && shown.ok,
+    { pressed: pressedHistory, answered: answered ?? null, shown: shown.f?.history ?? shown.last });
+  await page.screenshot({ path: path.join(cfg.artifacts, `fish-history-${shots.tag}.png`) });
+  const closed = await page.evaluate(() => window.__genb.fishHistoryClose());
+  await waitFor(page, () => ({ ok: !window.__genb.fish().history }), null, 10_000, 'the history popup closed');
+
+  // 4. Room 1: 1006 asked, its url — written by the game host from the Host the two tiers handed on — the site's own wss origin, and the
+  // desk opened at it (2001).
+  const fromRoom = rec.fish.length;
+  const pressedRoom = await page.evaluate(() => window.__genb.pressAnywhere('onRoomNormalClick'));
+  const asked1006 = await fishAfter(rec, fromRoom, (f) => f.direction === 'sent' && f.requestId === 1006);
+  const told1006 = await fishAfter(rec, fromRoom, (f) => f.direction === 'received' && f.requestId === 1006);
+  const desk = await fishAfter(rec, fromRoom, (f) => f.direction === 'opened' && f.socket > 1, 30_000);
+  const seated = await fishAfter(rec, fromRoom, (f) => f.direction === 'received' && f.socket > 1 && f.requestId === 2001, 60_000);
+  run.url1006 = told1006?.content?.url ?? null;
+  run.deskSocket = desk?.url ?? null;
+  rec.step('room 1: 1006 {kind:"1"}, its url the site\'s own wss origin (not a container\'s name), the desk there, 2001 told',
+    pressedRoom && closed === 'closed' && asked1006?.content?.kind === '1' && run.url1006 === `wss://${cfg.host}${FISH_SOCKET}` && desk?.url === run.url1006 && Boolean(seated),
+    { closedHistory: closed, sent1006: asked1006?.content ?? null, told1006: told1006?.content ?? null, desk: desk?.url ?? null, seated: Boolean(seated) });
+
+  // 5. Shots tapped on the water, as a player taps (the bundle's tutorial closed first, as a player closes it): 2005 sent, and the session
+  // of 2400 holds them — the main balance its buy-in, every shot a bullet staked.
+  const board = await fishAfter(rec, fromRoom, (f) => f.direction === 'received' && f.socket > 1 && f.requestId === 2002, 60_000);
+  await waitFor(page, () => ({ ok: window.__genb.fish().desk }), null, 60_000, 'the desk\'s layer');
+  await page.waitForTimeout(3_000);
+  const popupsClosed = [];
+  for (let i = 0; i < 10; i++) {
+    const closedNow = await page.evaluate(() => window.__genb.fishPopupsClose());
+    if (closedNow.length === 0) break;
+    popupsClosed.push(...closedNow);
+    await page.waitForTimeout(1_000);
+  }
+  // The listener's camera as the build leaves it, then given where it has none (D-CAM): the taps below then reach the server as they
+  // will once the client is patched.
+  const camera = await page.evaluate(() => window.__genb.fishCamera());
+  const cameraGiven = await page.evaluate(() => window.__genb.fishCameraGive());
+  const fromShots = rec.fish.length;
+  const view = page.viewportSize();
+  for (let i = 0; i < 25; i++) {
+    await page.touchscreen.tap(Math.round(view.width * (0.35 + 0.3 * ((i % 5) / 4))), Math.round(view.height * 0.4));
+    await page.waitForTimeout(400);
+  }
+  await page.waitForTimeout(5_000);
+  const fired = fishCount(rec, fromShots, (f) => f.direction === 'sent' && f.requestId === 2005);
+  const hits = fishCount(rec, fromShots, (f) => f.direction === 'sent' && f.requestId === 2007);
+  const caught = fishCount(rec, fromShots, (f) => f.direction === 'received' && f.requestId === 2007);
+  await page.screenshot({ path: path.join(cfg.artifacts, `fish-desk-${shots.tag}.png`) });
+  // The desk writes its bullets by lots: waited for, as many as the page fired.
+  const sessionOf = () => {
+    const [gameId, status, buyIn, staked, won, bullets] = query(`SELECT s.game_id, s.status, s.buy_in, s.staked, s.won, (SELECT count(*) FROM game.banca_bullet b WHERE b.session_id = s.id)
+      FROM game.banca_session s WHERE s.player_id = ${playerId(cfg.username)} ORDER BY s.id DESC LIMIT 1`).split('|').map(Number);
+    return { gameId, status, buyIn, staked, won, bullets };
+  };
+  const session = await until(() => {
+    const s = sessionOf();
+    return s.bullets >= fired && s.staked > 0 ? s : null;
+  }, 20_000) ?? sessionOf();
+  const ledgerAfter = ledger(cfg.username);
+  Object.assign(run, { popupsClosed, camera, cameraGiven, fired, hits, caught, session, ledgerAfter });
+  rec.step(`shots tapped${cameraGiven ? ' (the touch listener given its camera: client defect D-CAM)' : ''}: 2005 sent; the session of 2400 holds the main balance and every shot as a bullet staked`,
+    Boolean(board) && fired >= 5 && session.gameId === 2400 && session.status === 1 && session.buyIn === ledgerBefore.gold && ledgerAfter.gold === 0
+      && session.bullets >= fired && session.staked > 0,
+    { board: Boolean(board), popupsClosed, camera, cameraGiven, fired, hits, caught, session, ledgerBefore, ledgerAfter });
+  await context.close();
+}
+
 // What the three common checks see once this build's known defects are taken out — only when each comes whole, as the defect makes it: C1
 // one page violation (connect-src, that URL), one browser issue and one request to that origin for each, C2 one page error and one
 // cc._throw, both at sortTab, for each, each at most once per lobby the page opened (cmd 100); C3 one page error and one cc._throw, both at
@@ -2085,7 +2322,7 @@ async function main() {
   });
   let ok = true;
   try {
-    await ({ closed: closedPhase, open: openPhase, cards: cfg.gid === 2 ? cardsPhase : tienLenCardsPhase, cards4: tienLenFourPhase }[cfg.phase])(browser, rec, shots);
+    await ({ closed: closedPhase, open: openPhase, cards: cfg.gid === 2 ? cardsPhase : tienLenCardsPhase, cards4: tienLenFourPhase, fish: fishPhase }[cfg.phase])(browser, rec, shots);
   } catch (error) {
     ok = false;
     await rec.page?.screenshot({ path: path.join(cfg.artifacts, `failed-${tag}.png`) }).catch(() => {});

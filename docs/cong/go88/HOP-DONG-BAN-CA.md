@@ -149,6 +149,24 @@ Như HĐ §6.1. `fty` ∈ {0, 1, 2, 3, 5} (bảng `FIRE_TYPE_MAPPING`, `F9/T224/
 `F9/T224/gfGameLayer.js:107, 125-133`); lúc tự bắn chạy, 2005 mang `fty` 0 (bật bot phát `IDLE_AUTO_FIRE`,
 `F9/T334/PopupAutoBotSetting1999.js:205`).
 
+🔴 **Lỗi client D-CAM: chạm màn hình không bắn được, ở mọi bản build đời B hiện có** [ĐO B5.2]
+- Hiện tượng: mỗi lần chạm ném `TypeError: Cannot read properties of null (reading 'getScreenToWorldPoint')`, không gửi 2005 nào.
+- Cơ chế:
+  - Bộ nghe chạm lấy `this._camera = cc.Camera.main` ở `onEnable` (`F9/T224/gfTouchListener.js:43-44`), rồi dùng nó không kiểm ở
+    `_updateTouchPos` (`:125-128`).
+  - Nút `TouchListener` nằm trong `GameLayer` (`LD:1093`, `LD:692`) của nút bền `RoomCommonController` (`LD:520`;
+    `F9/T217/gfCommonRoomController.js:19`).
+  - `GameLayer` được bật ngay trong `onLoad` của cảnh bàn (`F9/T224/gfGameScene.js:10` → `F9/T217/gfCommonRoomController.js:36-38`).
+- Vì sao engine 2.4.15 hỏng mà 2.1.3 không:
+  - Engine 2.1.3 (bản gốc của client) gán `Camera.main` trong `__preload` của `cc.Canvas`, tức là trước mọi `onLoad`.
+  - Engine 2.4.15 (mọi bản ta build: Hitclub a4589828e, 7c84fc633; Go88 b29a73f3, 6c6370ff7) chỉ gán `Camera.main` trong `onEnable`
+    của camera. `onEnable` chạy sau mọi `onLoad` của cảnh. Lúc cảnh cũ bị huỷ, camera của nó cũng xoá `Camera.main` về null.
+  - Đo trên trang sau khi vào bàn: `renderType` 1 (WebGL); `cc.Camera.main` = "Main Camera"; `_camera` của `TouchListener` = null.
+- Sửa ở client (làn Client, gói vá chờ build): bộ nghe lấy camera lúc dùng (`this._camera || cc.Camera.main`), hoặc engine gán
+  `Camera.main` sớm như 2.1.3. Server không làm gì được.
+- e2e B5.2 làm thay bản vá đó trên trang: gán `cc.Camera.main` cho bộ nghe chưa có camera (`fishCameraGive` trong `e2e/genb-flow.mjs`),
+  rồi mới chạm, để đo đường server. Bước bắn ghi rõ "client defect D-CAM".
+
 ### 3.4 `2007` trúng (lên / xuống)
 - Lên: `{fid, mult, bid, fty, sid?}` (`F9/T217/gfMainController.js:670-674`; `F9/T236/gfNetworkParser.js:938-949`):
   - **`sid` bị bỏ khi bằng 0** (HĐ §7.1: gửi `sid` 0). Server đã nhận `sid` thiếu như 0 (`BanCaDeskSocket.cs:65`).
@@ -307,10 +325,10 @@ phòng 3, và bundle cũng sẽ bỏ tin đó.
 | Khác HĐ §13 | không `/v2`, không `roomType`; `betIds` (I hoa; HĐ `betIDs`); `size` 4; thêm `type`; mỗi lần mở chỉ gọi một lần |
 | Trả lời | `{data:[{time, dn, betAmt, jpAmt, jpType}], total, error?}`; `error`, rỗng hoặc thiếu `data` ⇒ "Chưa có hũ nổ"; số trang ceil(total/4) (`F9/T226/gfJackpotHistory.js:80-93`) |
 | Hiển thị | `time` → "DD/MM hh:mm:ss"; `dn` dài hơn 18 ký tự thì lấy 15 ký tự + "...", `dn` không phải chuỗi ⇒ ném lỗi ở `.trim()` (`G/T249/utils.js:728-734`, gọi từ `G/T244/BaseCellHistory.js:31`); `jpType` GRAND (rồng) · MAJOR (bạc) · FORTUNE (vàng) (`P/JackpotCellHistory1999_e341dc50.prefab:279-301`) |
-| Đường | `API_URL` của cổng là "" ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục tệp `/app-config.json`) ⇒ URL tương đối theo trang [SUY]; đo đường thật ở bước B5 |
+| Đường | `API_URL` của cổng là "" ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục tệp `/app-config.json`) ⇒ URL tương đối theo trang [ĐO B5.2, mục 7.1] |
 
 Server (B4.5): đường và cách đọc yêu cầu nằm trong wire của bản (`IBanCaWire.JackpotHistoryPath` / `JackpotAsk`); bước đọc trang và trộn
-lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [SUY]; cửa cổng nối ở B5.1, B5.2 đo), không phục vụ
+lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [ĐO B5.2]; cửa cổng nối ở B5.1), không phục vụ
 `/cc30/jackpothistory/fish/v2` của Sunwin:
 - không xác thực, không `roomType`: luôn là hũ Rồng phòng 3, hũ duy nhất của 2400;
 - `type` thiếu, hoặc có `GRAND` trong các loại nối bằng "-" ⇒ có trang; không có `GRAND` ⇒ `{"total":0,"data":[]}`;
@@ -320,6 +338,38 @@ lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothist
 - DB không trả lời ⇒ 503 không thân, như Sunwin.
 
 Dòng của Sunwin giữ đúng bốn tên, không có `jpType` (bài ghim).
+
+### 7.1 Đo qua hai tầng Caddy thật (B5.2, 15/12)
+
+Dựng: `e2e/genb-local.mjs`, pha `fish`, với `e2e/genb-caddy-front.mjs`. Cả hai bản đều chạy trong Docker cục bộ, chỉ trên 127.0.0.1;
+mọi tệp đọc thẳng từ cây mã, không chép.
+- **Tầng 1, edge**: `deploy/caddy/Caddyfile` của Sunwin, nguyên văn, chạy với `PLATFORM_CADDY_GLOBAL=local_certs` và
+  `PLATFORM_SITE_HOST=test`.
+  - Trước khi chạy: `caddy adapt` phải cho mọi chính sách TLS chỉ có issuer `internal`, nếu không thì dừng. Đo được: một chính sách,
+    `["internal"]`, nên không gọi ACME.
+  - Site `<cổng>.test` đi tới `<cổng>-door:8080` như trên VPS.
+- **Tầng 2, cửa cổng**: `deploy/portal/Caddyfile`, nguyên văn (mount cả thư mục như production), `PLATFORM_SITE_HOST=<cổng>.test:18706`.
+  - Bản client chỉ đọc ở `/srv/client/current`.
+  - `/app-config.json` của bản phát hành được thêm `"IPMaster1": "/ws/banca"` khi chưa có. Việc này thay cho B5.3 của làn Client
+    cho tới khi bản phát hành mang khoá đó.
+- **Relay**: hai Caddy mang tên `gamehost` / `api` (alias trong mạng `genb-fish-net`), chuyển nguyên Host tới host .NET chạy trên máy
+  qua `host.docker.internal`. Container `genb-fish-*` bị xoá khi xong; đếm lại còn 0 container và 0 mạng.
+
+Lệnh (biến mật khẩu của cụm test không ghi ở đây):
+```
+E2E_PORTAL=hitclub E2E_PHASES=fish E2E_CLIENT_ROLE=candidate \
+E2E_CLIENT_ROOT=H:/clients/_build/hitclub-1512/web-mobile E2E_ARTIFACTS_DIR=<thư mục> \
+E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… node e2e/genb-local.mjs
+```
+
+Nhận được, nguyên văn (Hitclub 7c84fc633, bảng d5e7a35c…; Go88 6c6370ff7, bảng cab7c117…):
+- Socket sảnh mở ở `wss://hitclub.test:18706/ws/banca` (Go88: `wss://go88.test:18706/ws/banca`).
+- REST: `GET https://hitclub.test:18706/jackpothistory/fish?serviceId=ktf_1999&from=0&size=4&type=GRAND-MAJOR-FORTUNE&betIds=1000-2000-5000-10000-20000-50000-100000&c=VND`,
+  trả 200 `total` 0. Popup hiện "chưa có hũ nổ".
+- **`url` của 1006: `wss://hitclub.test:18706/ws/banca`** (Go88: `wss://go88.test:18706/ws/banca`); `kind` 1. Bàn mở ở đúng url đó, có 2001.
+  Host giữ nguyên qua edge, cửa cổng và relay: là tên miền của site, không phải tên container.
+- Đột biến: thêm `header_up Host {upstream_hostport}` vào khối `@genbFish` thì `url` thành `wss://172.28.0.2:8080/ws/banca` (địa chỉ của
+  relay). CSP chặn, bàn không mở, bước phòng 1 ĐỎ.
 
 ## 8. Mã lỗi (`1002` / `2029` / `2500`)
 

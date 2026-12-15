@@ -31,6 +31,11 @@
 //                       knock-outs counted over up to 20 rounds); cards4 is genb-flow.mjs's table of four of Miền Nam: the page makes it
 //                       through its "create a table" popup and plays against three seats on node's sockets, one of them knocked out
 //                       (tienLenFourPhase). Once the phases are over the game's switch is closed again, as it came in, and read back
+//                       fish is genb-flow.mjs's Bắn Cá (2400, the bundle ktek_fish_1999; Bắn Cá step B5.2, docs/cong/go88/HOP-DONG-BAN-CA.md)
+//                       through the site as production fronts it — Sunwin's Caddy then the portal's door, both real, in Docker
+//                       (genb-caddy-front.mjs) — with the release's /app-config.json given IPMaster1 "/ws/banca" there when it has none;
+//                       2400's switch is opened on this run's own database by the worker's game-switch, and closed again once the phases
+//                       are over
 //   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
 //                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001). Its switch is the one opened on this run's database;
 //                       with 1 or 11 cardswire is genb-tienlen-wire.mjs. cardsplaces and cards4 are 11's alone
@@ -52,6 +57,7 @@ import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startFront, stopFront } from './genb-caddy-front.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const backend = path.join(here, '..', 'backend');
@@ -73,7 +79,7 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
 const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
-  cards4: 'genb-flow.mjs',
+  cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -142,6 +148,12 @@ const WORKER_PORT = 18703;
 const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
 const ADMIN = phases.includes('txmd5-admin');
+// The site as production fronts it (the fish phase alone): Sunwin's Caddy in Docker on 127.0.0.1, then the portal's door.
+const FISH = phases.includes('fish');
+const FISH_SITE_PORT = 18706;
+// Its origin: Sunwin's site <portal>.<PLATFORM_SITE_HOST>, the edge run with PLATFORM_SITE_HOST=test (genb-caddy-front.mjs). The api builds
+// the profile from it (Platform:PublicOrigin), as a portal's api from its own domain.
+const FISH_ORIGIN = `https://${portal}.test:${FISH_SITE_PORT}`;
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
@@ -294,6 +306,8 @@ const matcher = (name) => {
 const HEALTH = matcher('publicHealth');
 const REST = matcher('genbRest');
 const SOCKETS = matcher('genbSockets');
+// Bắn Cá's socket and its jackpot history (B5.1): to the game host.
+const FISHES = matcher('genbFish');
 // Caddy's path matcher: exact, or a prefix when the pattern ends in *.
 const matches = (patterns, pathname) => patterns.some((p) => (p.endsWith('*') ? pathname.startsWith(p.slice(0, -1)) : pathname === p));
 const DOOR_HEADERS = (() => {
@@ -347,6 +361,10 @@ const site = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSy
     proxyTo(API_PORT, request, response);
     return;
   }
+  if (matches(FISHES, pathname) && request.headers.upgrade === undefined) {
+    proxyTo(HOST_PORT, request, response);
+    return;
+  }
   // A socket's path asked without an upgrade, or any other path: the release's files (the door's last handle), no-cache.
   let decoded;
   try {
@@ -375,7 +393,7 @@ const site = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSy
 });
 site.on('upgrade', (request, socket, head) => {
   const pathname = new URL(request.url, 'http://x').pathname;
-  if (!matches(SOCKETS, pathname)) {
+  if (!matches(SOCKETS, pathname) && !matches(FISHES, pathname)) {
     socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
     return;
   }
@@ -408,6 +426,18 @@ async function ready(port, pathname) {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return false;
+}
+
+// Bắn Cá 2400 comes in closed: opened here on this run's own database alone, as an operator opens it — and closed again once the phases
+// are over.
+let fishSwitchBefore = null;
+if (FISH) {
+  fishSwitchBefore = sql(DATABASE, 'SELECT open FROM game.game_switch WHERE game_id = 2400');
+  const opened = worker('game-switch', '2400', 'open', '--by', 'e2e', '--note', 'genb-local fish');
+  if (opened.status !== 0) {
+    console.error(`FAIL 2400's switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
+    process.exit(1);
+  }
 }
 
 // ---- The hosts. The game host sweeps its logins every 2 s (production: 30 s), so a login ended in the database reaches its sockets
@@ -477,7 +507,7 @@ if (code === 0 && TABLES) {
 for (const phase of code === 0 ? phases : []) {
   const open = phase === 'open';
   await stop('api');
-  start('Platform.Api', apiEnv(open), 'api');
+  start('Platform.Api', { ...apiEnv(open), ...(phase === 'fish' ? { Platform__PublicOrigin: FISH_ORIGIN } : {}) }, 'api');
   if (!await ready(API_PORT, '/health/live')) {
     console.error(`FAIL the api did not come up (${phase}): see ${artifacts}`);
     code = 1;
@@ -490,8 +520,27 @@ for (const phase of code === 0 ? phases : []) {
       cards: `---- ${portal}: a round of ${cardGid === 2 ? 'Sâm' : cardGame.book} through the page`,
       cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
+      fish: `---- ${portal}: Bắn Cá through Sunwin's Caddy and the portal's door`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
+  // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
+  // lane's B5.3 writes it into the release; until then the run's own file stands in for it, there alone).
+  let front = null;
+  if (phase === 'fish') {
+    const released = JSON.parse(fs.readFileSync(path.join(clientRoot, 'app-config.json'), 'utf8'));
+    const appConfig = released.IPMaster1 === undefined ? { ...released, IPMaster1: '/ws/banca' } : null;
+    try {
+      front = await startFront({ portal, port: FISH_SITE_PORT, clientRoot, appConfig, apiPort: API_PORT, hostPort: HOST_PORT, artifacts });
+      if (front.origin !== FISH_ORIGIN) throw new Error(`the front serves ${front.origin}, the api names ${FISH_ORIGIN}`);
+      console.log(`ok   the front: ${front.origin} (edge certificates: ${front.issuers.join(', ')}; /app-config.json ${appConfig ? 'given IPMaster1 "/ws/banca"' : 'the release\'s own'})`);
+    } catch (error) {
+      console.error(`FAIL the front: ${String(error.message ?? error).slice(0, 800)}`);
+      const left = stopFront();
+      if (left.containers.length || left.networks.length) console.error(`FAIL the front left ${JSON.stringify(left)}`);
+      code = 1;
+      break;
+    }
+  }
   const flow = spawn('node', [path.join(here, SCRIPTS[phase])], {
     stdio: 'inherit',
     cwd: here,
@@ -499,9 +548,9 @@ for (const phase of code === 0 ? phases : []) {
       ...process.env,
       // The site's throwaway certificate, trusted by node's own fetch and WebSocket (genb-wire.mjs); the browser ignores it (its context).
       NODE_EXTRA_CA_CERTS: certificate,
-      BASE_URL: `${SITE}/`,
+      BASE_URL: front ? `${front.origin}/` : `${SITE}/`,
       // The browser maps the site's name to the address (genb-flow.mjs); node connects to the address with the site's Origin (genb-wire.mjs).
-      E2E_SITE_ADDRESS: SITE_ADDRESS,
+      E2E_SITE_ADDRESS: front ? `https://127.0.0.1:${FISH_SITE_PORT}` : SITE_ADDRESS,
       E2E_CLIENT_COMMIT: buildInfo.commit ?? '',
       E2E_CLIENT_TABLE: clientTable.sha256,
       E2E_CLIENT_ROLE: clientRole,
@@ -529,6 +578,12 @@ for (const phase of code === 0 ? phases : []) {
   });
   const flowCode = await new Promise((resolve) => flow.on('exit', resolve));
   if (flowCode !== 0) code = 1;
+  if (front) {
+    const left = stopFront();
+    const clean = left.containers.length === 0 && left.networks.length === 0;
+    console.log(`${clean ? 'ok  ' : 'FAIL'} the front removed: ${JSON.stringify(left)}`);
+    if (!clean) code = 1;
+  }
 }
 
 if (process.env.E2E_KEEP !== '1') {
@@ -544,6 +599,13 @@ if (TABLES && process.env.E2E_KEEP !== '1') {
   const after = sql(DATABASE, `SELECT open FROM game.game_switch WHERE game_id = ${cardGame.book}`);
   const back = closed.status === 0 && switchBefore === 'f' && after === 'f';
   console.log(`${back ? 'ok  ' : 'FAIL'} ${cardGame.book}'s switch closed again, as it came in: before ${switchBefore}, after ${after}`);
+  if (!back) code = 1;
+}
+if (FISH && process.env.E2E_KEEP !== '1') {
+  const closed = worker('game-switch', '2400', 'close', '--by', 'e2e', '--note', 'genb-local fish over');
+  const after = sql(DATABASE, 'SELECT open FROM game.game_switch WHERE game_id = 2400');
+  const back = closed.status === 0 && fishSwitchBefore === 'f' && after === 'f';
+  console.log(`${back ? 'ok  ' : 'FAIL'} 2400's switch closed again, as it came in: before ${fishSwitchBefore}, after ${after}`);
   if (!back) code = 1;
 }
 if (code === 0 || phases.length > 0) {
