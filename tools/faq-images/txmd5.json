@@ -1,0 +1,302 @@
+{
+  "about": "Tai Xiu MD5 (game 2100, client gid 101): the text of its two remote FAQ popups (taiXiuMD5, taiXiuMD5GuideCheck) and every number in them. render.mjs draws the images from it; Platform.GameHost.Tests TaiXiuMd5RulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike).",
+  "numbers": {
+    "taiFrom": {
+      "value": 11,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "taiTo": {
+      "value": 18,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "xiuFrom": {
+      "value": 3,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "xiuTo": {
+      "value": 10,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "returnBasisPoints": {
+      "value": 19800,
+      "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Settlement.cs:50"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Settlement.cs:53"
+    },
+    "exampleReturn": {
+      "value": 19800,
+      "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Settlement.cs:53"
+    },
+    "minimumStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:30"
+    },
+    "betCap": {
+      "value": 500000000,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/Md5/TaiXiuMd5Options.cs:25"
+    },
+    "roundCap": {
+      "value": 1000000000,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/Md5/TaiXiuMd5Options.cs:27"
+    },
+    "keyLength": {
+      "value": 32,
+      "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:32"
+    },
+    "md5Length": {
+      "value": 32,
+      "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:76"
+    }
+  },
+  "example": {
+    "about": "An illustration made for these images, never a round of any portal: the key was drawn once with Python's secrets.choice over Md5Commitment.KeyAlphabet (2026-12-15), drawn again while it held a character easily misread (I, l, 1, O, 0, o); the test pins rs and md5 to Md5Commitment.",
+    "sid": 123456,
+    "dice": [
+      3,
+      4,
+      5
+    ],
+    "key": "34tuF98dPZMzJTkczyeNdwiVnsnYb9tg",
+    "rs": "#123456{3-4-5}34tuF98dPZMzJTkczyeNdwiVnsnYb9tg",
+    "md5": "40e0ae047724535f8e4a2afbac544579",
+    "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:41-49"
+  },
+  "sections": {
+    "intro": {
+      "label": "GIỚI THIỆU",
+      "lines": [
+        {
+          "text": "Ba xúc xắc: tổng **${taiFrom}–${taiTo}** là **Tài**, **${xiuFrom}–${xiuTo}** là **Xỉu**.",
+          "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+        },
+        {
+          "text": "Kết quả có trước khi mở cược: đầu phiên hiện **Chuỗi Hash** (mã MD5 của chuỗi kết quả), hết phiên hiện **Chuỗi Kết Quả** để tự kiểm.",
+          "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/Md5/TaiXiuMd5SimmsJsonWire.cs:131,149"
+        }
+      ]
+    },
+    "payout": {
+      "label": "TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Thắng nhận **${returnBasisPoints|ratio} lần** tiền cược, đã gồm tiền gốc, làm tròn xuống. Ví dụ: cược ${exampleStake}, thắng nhận **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Settlement.cs:50-53"
+        },
+        {
+          "text": "**Không cân cửa**: mọi lệnh cược được nhận đủ, không hoàn phần chênh giữa hai cửa.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Settlement.cs:34-40"
+        },
+        {
+          "text": "**Không có hũ.**",
+          "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/Md5/TaiXiuMd5SimmsJsonWire.cs:19-20"
+        }
+      ]
+    },
+    "limits": {
+      "label": "GIỚI HẠN",
+      "lines": [
+        {
+          "text": "Mỗi phiên chỉ đặt **một cửa**.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:175-178"
+        },
+        {
+          "text": "Tối thiểu **${minimumStake}**. Tối đa **${betCap}** mỗi lần đặt và **${roundCap}** mỗi phiên.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:170-188"
+        },
+        {
+          "text": "**Tất tay** vượt mức tối đa: chỉ nhận phần còn được đặt.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:152-163"
+        },
+        {
+          "text": "Mỗi phiên có **hạn mức nhận cược** theo quỹ; đạt hạn mức thì lệnh mới bị từ chối.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:194-200"
+        },
+        {
+          "text": "**Phiên lỗi**: hoàn toàn bộ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/Md5/TaiXiuMd5RoundStore.cs:604-607"
+        }
+      ]
+    },
+    "check": {
+      "label": "CÁCH KIỂM TRA",
+      "lines": [
+        {
+          "text": "Trong phiên: bấm vào **mã MD5** trên bàn để sao chép **Chuỗi Hash**.",
+          "source": "client:T105/TaiXiuMd5Controller.ts:1750-1761"
+        },
+        {
+          "text": "Khi có kết quả: bấm lần nữa để sao chép **Chuỗi Kết Quả**; hoặc mở **Thống kê phiên**, nơi có cả hai chuỗi, mỗi chuỗi một nút sao chép.",
+          "source": "client:T105/TaiXiuMd5Controller.ts:494-503,1750-1761; client:T106/TKPTXMD5.ts:404-413"
+        },
+        {
+          "text": "Chuỗi Kết Quả có dạng **#phiên{xúc xắc}khoá**: ba số là ba xúc xắc, khoá là ${keyLength} ký tự ngẫu nhiên giữ kín kết quả tới lúc mở.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:20-32"
+        },
+        {
+          "text": "Dán Chuỗi Kết Quả vào một công cụ tính MD5 bất kỳ, rồi so với Chuỗi Hash (${md5Length} ký tự, chữ thường).",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:73-76"
+        }
+      ]
+    },
+    "verdict": {
+      "label": "KẾT LUẬN",
+      "lines": [
+        {
+          "text": "**Khớp**: kết quả đã cố định từ lúc công bố mã MD5.",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:20-24"
+        },
+        {
+          "text": "**Không khớp**: kết quả phiên đó đã đổi sau khi công bố.",
+          "source": "repo:docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md:535"
+        }
+      ]
+    },
+    "example": {
+      "label": "VÍ DỤ MINH HOẠ",
+      "lines": [
+        {
+          "text": "Chuỗi Kết Quả:\n**${rs}**",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:41-49"
+        },
+        {
+          "text": "Chuỗi Hash:\n**${md5}**",
+          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5Commitment.cs:73-76"
+        },
+        {
+          "text": "Một chuỗi dựng để minh hoạ, không phải phiên thật.",
+          "source": "repo:tools/faq-images/txmd5.json:1"
+        }
+      ]
+    }
+  },
+  "guide": {
+    "text": "HƯỚNG DẪN KIỂM TRA KẾT QUẢ",
+    "source": "client:T107/TaiXiuMD5FAQ.ts:11-19; client:resources/PopupFAQ/PopupFAQRemoteTXMD5.prefab btnGuideMd5 764x105"
+  },
+  "images": [
+    {
+      "name": "txmd5-rules-landscape",
+      "key": "taiXiuMD5",
+      "width": 1130,
+      "height": 530,
+      "fontSize": 17,
+      "lineHeight": 1.28,
+      "lineGap": 3,
+      "zones": [
+        {
+          "x": 8,
+          "y": 4,
+          "width": 548,
+          "height": 296,
+          "sections": [
+            "intro",
+            "payout"
+          ]
+        },
+        {
+          "x": 574,
+          "y": 4,
+          "width": 548,
+          "height": 296,
+          "sections": [
+            "limits"
+          ]
+        }
+      ],
+      "guideAt": {
+        "x": 193,
+        "y": 306,
+        "width": 764,
+        "height": 105
+      },
+      "about": "PopupFAQRemoteTXMD5: view 1130x530, the image RAW and centred, not scrolled; btnGuideMd5 (popup 10,-118, view at popup 0,-24.474) lies at x 193-957, y 306-411 of it. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 915x412 and 1280x720: the image fills the view, btnGuideMd5 at x 193-957, y 306-411 of it"
+    },
+    {
+      "name": "txmd5-rules-portrait",
+      "key": "taiXiuMD5",
+      "width": 588,
+      "height": 1584,
+      "visibleHeight": 1161,
+      "zones": [
+        {
+          "x": 14,
+          "y": 6,
+          "width": 560,
+          "height": 162,
+          "sections": [
+            "intro"
+          ]
+        },
+        {
+          "x": 14,
+          "y": 290,
+          "width": 560,
+          "height": 860,
+          "sections": [
+            "payout",
+            "limits"
+          ]
+        }
+      ],
+      "guideAt": {
+        "x": 0,
+        "y": 173,
+        "width": 588,
+        "height": 105
+      },
+      "about": "PopupFAQRemoteTXMD5_portrait: content 588x1584 top-aligned by its Widget, view 626x1161.54; btnGuideMd5 (popup 10,331.252) lies at y 173-278 from the view's top. The image is the content's own height, so its Widget moves nothing. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 412x915, 375x667, 360x800 and 430x932: btnGuideMd5 at y 173-278 of the image at each"
+    },
+    {
+      "name": "txmd5-check-landscape",
+      "key": "taiXiuMD5GuideCheck",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 22,
+      "zones": [
+        {
+          "x": 8,
+          "y": 6,
+          "width": 600,
+          "height": 508,
+          "sections": [
+            "check"
+          ]
+        },
+        {
+          "x": 628,
+          "y": 6,
+          "width": 564,
+          "height": 508,
+          "sections": [
+            "verdict",
+            "example"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote: view 1230x530, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 1200x460): centred, the whole image shown"
+    },
+    {
+      "name": "txmd5-check-portrait",
+      "key": "taiXiuMD5GuideCheck",
+      "width": 588,
+      "height": 1120,
+      "fontSize": 23,
+      "zones": [
+        {
+          "x": 14,
+          "y": 6,
+          "width": 560,
+          "height": 1108,
+          "sections": [
+            "check",
+            "verdict",
+            "example"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 588x1040): centred, the whole image shown"
+    }
+  ]
+}

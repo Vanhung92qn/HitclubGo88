@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<!--
+  The page render.mjs draws one remote FAQ image of Tai Xiu MD5 from: its size, its zones (each a box of sections), and the button drawn
+  under the client's own clickable btnGuideMd5. Only the text: the popup's frame and its title come from the client's prefab, so the page
+  is transparent and the panel behind it shows through. The look follows the client's own rules image of Tai Xiu 100
+  (resources/Help/luatCHoiTaiXiu.png): gold-ringed section labels, yellow dots, white text, its key words bold.
+  render.mjs fills the marks: the fonts (data: URLs of fonts/), the image's size, its text's size and spacing, and the body.
+-->
+<style>
+@font-face { font-family: "FAQ"; font-weight: 400; src: url("/*FONT_REGULAR*/") format("truetype"); }
+@font-face { font-family: "FAQ"; font-weight: 700; src: url("/*FONT_BOLD*/") format("truetype"); }
+html, body { margin: 0; padding: 0; background: transparent; }
+body {
+  position: relative; overflow: hidden; width: /*WIDTH*/px; height: /*HEIGHT*/px;
+  font-family: "FAQ"; font-size: /*FONT_SIZE*/px; line-height: /*LINE_HEIGHT*/; color: #ececec;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+.zone { position: absolute; overflow: hidden; }
+.section + .section { margin-top: 12px; }
+.label {
+  display: inline-block; margin: 0 0 7px 2px; padding: 2px 22px 3px;
+  border: 2px solid #e2bd5f; border-radius: 18px; background: linear-gradient(#2b1e05, #0f0a01);
+  color: #ffe7a3; font-weight: 700; font-size: 16px; letter-spacing: 1px;
+}
+.line { position: relative; margin: 0 0 /*LINE_GAP*/px; padding-left: 22px; }
+.line::before {
+  content: ""; position: absolute; left: 5px; top: 0.52em; width: 8px; height: 8px; border-radius: 50%; background: #ffd200;
+}
+b { font-weight: 700; color: #ffffff; }
+.example b { color: #ffe7a3; font-size: 0.8em; white-space: nowrap; }
+.guide {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+}
+.guide span {
+  display: inline-flex; align-items: center; gap: 14px; padding: 12px 34px;
+  border: 2px solid #f0cf73; border-radius: 40px; background: linear-gradient(#5a3d06, #2a1b02);
+  box-shadow: 0 0 10px rgba(255, 200, 70, 0.35);
+  color: #ffe9a6; font-weight: 700; font-size: 23px; letter-spacing: 1px;
+}
+.guide span::after {
+  content: ""; width: 0; height: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent;
+  border-left: 14px solid #ffd200;
+}
+</style>
+</head>
+<body>
+/*BODY*/
+</body>
+</html>

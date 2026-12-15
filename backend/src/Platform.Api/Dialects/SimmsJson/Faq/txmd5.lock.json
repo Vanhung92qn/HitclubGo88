@@ -1,0 +1,42 @@
+{
+  "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
+  "browser": "159.0.8154.58",
+  "sources": {
+    "tools/faq-images/txmd5.json": "242f1fdb68d30b259d63b6a5b626e625b1252395122956e52e41627fc188eb8a",
+    "tools/faq-images/template.html": "faf7cf1f2708b664bfa9a1dc8e1ee066842cc3a50e6956f06e2c9b34325601c5",
+    "tools/faq-images/render.mjs": "623075fa220ceafd0f1700e3b6b805ff997ce62c2e4e8b9c543821db2995e03d",
+    "tools/faq-images/fonts/BeVietnamPro-Regular.ttf": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
+    "tools/faq-images/fonts/BeVietnamPro-Bold.ttf": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847",
+    "tools/faq-images/fonts/OFL.txt": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"
+  },
+  "images": {
+    "txmd5-rules-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-rules-landscape.png",
+      "key": "taiXiuMD5",
+      "width": 1130,
+      "height": 530,
+      "sha256": "14965a409ee8375183e06b575e764826eadef3398b4275318e0daa738f9246a4"
+    },
+    "txmd5-rules-portrait": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-rules-portrait.png",
+      "key": "taiXiuMD5",
+      "width": 588,
+      "height": 1584,
+      "sha256": "ec693e5856dc419c290e737a3623181a4a065147095cdc8b0b806799e902fe13"
+    },
+    "txmd5-check-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-check-landscape.png",
+      "key": "taiXiuMD5GuideCheck",
+      "width": 1200,
+      "height": 520,
+      "sha256": "23fe6ea151a1c0d05bab60b0652d80bff43b9ea1602fbeed99c3da67c8b2f36c"
+    },
+    "txmd5-check-portrait": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-check-portrait.png",
+      "key": "taiXiuMD5GuideCheck",
+      "width": 588,
+      "height": 1120,
+      "sha256": "4bc3f94d347ce07fe17165279e2b4bcbc9dade012f40f1226de8c6b8d2ffc905"
+    }
+  }
+}
