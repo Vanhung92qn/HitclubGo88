@@ -10,26 +10,7 @@ import GiftcodePage from './Giftcode'
 import NewsMail from './NewsMail'
 import Banners from './Banners'
 import Games from './Games'
-import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
-import BauCuaPage from './BauCua'
-import RongHoPage from './RongHo'
-import TrenDuoiPage from './TrenDuoi'
-import BanCaPage from './BanCa'
-import BanCaOverviewPage from './BanCaOverview'
-import BanCaDesksPage from './BanCaDesks'
-import BanCaSessionsPage from './BanCaSessions'
-import BanCaStatsPage from './BanCaStats'
-import BanCaPlayersPage from './BanCaPlayers'
-import XocDiaPage from './XocDia'
-import BaccaratPage from './Baccarat'
-import RoulettePage from './Roulette'
-import XengPage from './Xeng'
-import SicboPage from './Sicbo'
-import XiDachPage from './XiDach'
-import PokerAofPage from './PokerAof'
-import ChanPage from './Chan'
-import CoUpPage from './CoUp'
 import BotsPage from './Bots'
 import TelegramBotPage from './TelegramBot'
 import OpsAlertsPage from './OpsAlerts'
@@ -39,30 +20,8 @@ import MaintenanceSchedulePage from './MaintenanceSchedule'
 import MaintenancePage from './Maintenance'
 import ServerPage from './Server'
 import StepUpDialog from './StepUp'
-import KenoPage from './Keno'
-import AviatorPage from './Aviator'
-import SunRongPage from './SunRong'
-import TaiXiuMd5Page from './TaiXiuMd5'
-import QilinPage from './Qilin'
-import LoDeClassicPage from './LoDeClassic'
-import LoDeSieuTocPage from './LoDeSieuToc'
-import MiniSlotPage from './MiniSlot'
-import SlotOverviewPage from './SlotOverview'
-import SlotLivePage from './SlotLive'
-import SlotHistoryPage from './SlotHistory'
-import type { SlotJump } from './SlotHistory'
-import SlotStatsPage from './SlotStats'
-import SlotPlayersPage from './SlotPlayers'
-import SlotJackpotsPage from './SlotJackpots'
-import SlotOpsPage from './SlotOps'
-import CardDealPage from './CardDeal'
-import CardBotsPage from './CardBots'
-import CardOverviewPage from './CardOverview'
-import CardTablesPage from './CardTables'
-import CardRoundsPage from './CardRounds'
-import CardStatsPage from './CardStats'
-import CardPlayersPage from './CardPlayers'
-import CardOperationsPage from './CardOperations'
+import { GAME_BLOCKS } from './gamePages'
+import type { GamePage, PageContext } from './gamePages'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -323,33 +282,18 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'taixiumd5' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'banners' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'opsalerts' | 'backgroundtasks' | 'maintenanceschedule' | 'audit' | 'settings'
+// A view: one of the shell's own pages, or a game's page from its block (gamePages.tsx).
+type View = string
 
-// The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls. portalGame: a game
-// only some portals serve (docs/cong/README.md §6) — its page shows only where /api/admin/portal-games names it.
-const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string; portalGame?: number }> = [
-  { view: 'result', label: 'Tài Xỉu', icon: 'dice' },
-  { view: 'taixiumd5', label: 'Tài Xỉu MD5', icon: 'dice', portalGame: 2100 },
-  { view: 'baucua', label: 'Bầu Cua', icon: 'bug' },
-  { view: 'xocdia', label: 'Xóc Đĩa', icon: 'disc' },
-  { view: 'rongho', label: 'Rồng Hổ', icon: 'target' },
-  { view: 'trenduoi', label: 'Trên Dưới', icon: 'target' },
-  { view: 'banca', label: 'Bắn Cá', icon: 'target' },
-  { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
-  { view: 'xidach', label: 'Xì Hoàng Gia', icon: 'cube' },
-  { view: 'pokeraof', label: 'Poker AOF', icon: 'cube' },
-  { view: 'chan', label: 'Chắn', icon: 'cube' },
-  { view: 'coup', label: 'Cờ Úp', icon: 'cube' },
-  { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
-  { view: 'roulette', label: 'Roulette', icon: 'target' },
-  { view: 'xeng', label: 'Xèng', icon: 'cube' },
-  { view: 'keno', label: 'Keno', icon: 'target' },
-  { view: 'aviator', label: 'Aviator', icon: 'bolt' },
-  { view: 'sunrong', label: 'Sun Rồng', icon: 'target' },
-  { view: 'qilin', label: 'Kỳ Lân', icon: 'target' },
-  { view: 'lode', label: 'Lô Đề', icon: 'chart' },
-  { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
-]
+// The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls, from the games'
+// blocks in their order (gamePages.tsx). portalGame: a game only some portals serve (docs/cong/README.md §6) — its page shows only where
+// /api/admin/portal-games names it.
+const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string; portalGame?: number }> = GAME_BLOCKS.flatMap((block) =>
+  block.pages.flatMap((page) => (page.control ? [{ view: page.view, ...page.control }] : [])),
+)
+
+// The games' pages by view, for the shell to draw.
+const GAME_PAGES: ReadonlyMap<string, GamePage> = new Map(GAME_BLOCKS.flatMap((block) => block.pages.map((page) => [page.view, page] as const)))
 
 interface NavItem {
   view: View
@@ -372,31 +316,10 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'newsmail', icon: 'bell', label: 'Tin tức & Thư', group: 'Quản lý' },
   { view: 'banners', icon: 'image', label: 'Banner & CSKH', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
-  // The card games' own section (docs/THIET-KE-ADMIN-GAME-BAI.md): everything about the tables in one place.
-  { view: 'cardoverview', icon: 'grid', label: 'Tổng quan', group: 'Game bài' },
-  { view: 'cardtables', icon: 'play', label: 'Bàn & ván dở', group: 'Game bài' },
-  { view: 'cardrounds', icon: 'search', label: 'Lịch sử ván', group: 'Game bài' },
-  { view: 'cardstats', icon: 'chart', label: 'Thống kê', group: 'Game bài' },
-  { view: 'cardplayers', icon: 'users', label: 'Người chơi', group: 'Game bài' },
-  { view: 'cardops', icon: 'cog', label: 'Vận hành', group: 'Game bài' },
-  { view: 'cardbots', icon: 'bot', label: 'Bot game bài', group: 'Game bài' },
-  { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Game bài' },
-  // Bắn Cá's own section (docs/THIET-KE-BAN-CA.md §11.2): its day, desks, sessions, statistics, players, and its jackpots and levers —
-  // the same page "Chỉnh cầu → Bắn Cá" opens.
-  { view: 'slotoverview', icon: 'grid', label: 'Tổng quan', group: 'Slot' },
-  { view: 'slotlive', icon: 'play', label: 'Đang chơi', group: 'Slot' },
-  { view: 'slothistory', icon: 'search', label: 'Lịch sử lượt / phiên', group: 'Slot' },
-  { view: 'slotstats', icon: 'chart', label: 'Thống kê', group: 'Slot' },
-  { view: 'slotplayers', icon: 'users', label: 'Người chơi', group: 'Slot' },
-  { view: 'slotjackpots', icon: 'trophy', label: 'Hũ', group: 'Slot' },
-  { view: 'slotops', icon: 'cog', label: 'Vận hành', group: 'Slot' },
-  { view: 'minislot', icon: 'trophy', label: 'Chỉnh cầu & cài đặt', group: 'Slot' },
-  { view: 'bancaoverview', icon: 'grid', label: 'Tổng quan', group: 'Bắn Cá' },
-  { view: 'bancadesks', icon: 'play', label: 'Bàn đang chơi', group: 'Bắn Cá' },
-  { view: 'bancasessions', icon: 'search', label: 'Lịch sử phiên', group: 'Bắn Cá' },
-  { view: 'bancastats', icon: 'chart', label: 'Thống kê', group: 'Bắn Cá' },
-  { view: 'bancaplayers', icon: 'users', label: 'Người chơi', group: 'Bắn Cá' },
-  { view: 'banca', icon: 'trophy', label: 'Hũ & cài đặt', group: 'Bắn Cá' },
+  // The games' own sections (Game bài, Slot, Bắn Cá), from their blocks (gamePages.tsx).
+  ...GAME_BLOCKS.flatMap((block) =>
+    block.pages.flatMap((page) => (page.section ? [{ view: page.view, icon: page.section.icon, label: page.section.label, group: page.section.group }] : [])),
+  ),
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
   { view: 'telegrambot', icon: 'bell', label: 'Bot Telegram', group: 'Hệ thống' },
   { view: 'maintenance', icon: 'monitor', label: 'Bảo trì', group: 'Hệ thống' },
@@ -415,8 +338,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [collapsed, setCollapsed] = useState(false)
   const [menu, setMenu] = useState<'theme' | 'user' | null>(null)
   const [ctrlOpen, setCtrlOpen] = useState(false)
-  // Where a Slot page sends the history: a player, a game, a play to open.
-  const [slotJump, setSlotJump] = useState<SlotJump | null>(null)
+  // What a game's page left for another page of its block (the Slot pages' jump into the history: gamePages.tsx).
+  const [carried, setCarried] = useState<Readonly<Record<string, unknown>>>({})
   // The games only this kind of portal serves (docs/cong/README.md §6): their pages show only when named here.
   const [portalGames, setPortalGames] = useState<readonly number[]>([])
   useEffect(() => {
@@ -489,6 +412,13 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   }
 
   const current = NAV.find((item) => item.view === view) ?? NAV[0]
+  const page = GAME_PAGES.get(view)
+  const context: PageContext = {
+    onExpired: onSignedOut,
+    go,
+    carried,
+    carry: (key, value) => setCarried((kept) => ({ ...kept, [key]: value })),
+  }
   const groups = [...new Set(NAV.map((item) => item.group))]
   const role = user.isSuperadmin ? 'Super Admin' : 'Quản trị viên'
 
@@ -646,92 +576,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <Players onExpired={onSignedOut} />
           ) : view === 'games' ? (
             <Games onExpired={onSignedOut} />
-          ) : view === 'result' ? (
-            <GameResultPage onExpired={onSignedOut} />
-          ) : view === 'taixiumd5' ? (
-            <TaiXiuMd5Page onExpired={onSignedOut} />
           ) : view === 'autolose' ? (
             <AutoLosePage onExpired={onSignedOut} />
-          ) : view === 'cardoverview' ? (
-            <CardOverviewPage onExpired={onSignedOut} />
-          ) : view === 'cardtables' ? (
-            <CardTablesPage onExpired={onSignedOut} />
-          ) : view === 'cardrounds' ? (
-            <CardRoundsPage onExpired={onSignedOut} />
-          ) : view === 'cardstats' ? (
-            <CardStatsPage onExpired={onSignedOut} />
-          ) : view === 'cardplayers' ? (
-            <CardPlayersPage onExpired={onSignedOut} />
-          ) : view === 'cardops' ? (
-            <CardOperationsPage onExpired={onSignedOut} />
-          ) : view === 'carddeal' ? (
-            <CardDealPage onExpired={onSignedOut} />
-          ) : view === 'cardbots' ? (
-            <CardBotsPage onExpired={onSignedOut} />
-          ) : view === 'baucua' ? (
-            <BauCuaPage onExpired={onSignedOut} />
-          ) : view === 'xocdia' ? (
-            <XocDiaPage onExpired={onSignedOut} />
-          ) : view === 'rongho' ? (
-            <RongHoPage onExpired={onSignedOut} />
-          ) : view === 'trenduoi' ? (
-            <TrenDuoiPage onExpired={onSignedOut} />
-          ) : view === 'banca' ? (
-            <BanCaPage onExpired={onSignedOut} />
-          ) : view === 'bancaoverview' ? (
-            <BanCaOverviewPage onExpired={onSignedOut} />
-          ) : view === 'bancadesks' ? (
-            <BanCaDesksPage onExpired={onSignedOut} />
-          ) : view === 'bancasessions' ? (
-            <BanCaSessionsPage onExpired={onSignedOut} />
-          ) : view === 'bancastats' ? (
-            <BanCaStatsPage onExpired={onSignedOut} />
-          ) : view === 'bancaplayers' ? (
-            <BanCaPlayersPage onExpired={onSignedOut} />
-          ) : view === 'baccarat' ? (
-            <BaccaratPage onExpired={onSignedOut} />
-          ) : view === 'roulette' ? (
-            <RoulettePage onExpired={onSignedOut} />
-          ) : view === 'xeng' ? (
-            <XengPage onExpired={onSignedOut} />
-          ) : view === 'keno' ? (
-            <KenoPage onExpired={onSignedOut} />
-          ) : view === 'aviator' ? (
-            <AviatorPage onExpired={onSignedOut} />
-          ) : view === 'sunrong' ? (
-            <SunRongPage onExpired={onSignedOut} />
-          ) : view === 'qilin' ? (
-            <QilinPage onExpired={onSignedOut} />
-          ) : view === 'lode' ? (
-            <LoDeClassicPage onExpired={onSignedOut} />
-          ) : view === 'lodesieutoc' ? (
-            <LoDeSieuTocPage onExpired={onSignedOut} />
-          ) : view === 'slotoverview' ? (
-            <SlotOverviewPage onExpired={onSignedOut} />
-          ) : view === 'slotlive' ? (
-            <SlotLivePage onExpired={onSignedOut} onJump={(jump) => { setSlotJump(jump); go('slothistory') }} />
-          ) : view === 'slotjackpots' ? (
-            <SlotJackpotsPage onExpired={onSignedOut} />
-          ) : view === 'slotops' ? (
-            <SlotOpsPage onExpired={onSignedOut} />
-          ) : view === 'slotstats' ? (
-            <SlotStatsPage onExpired={onSignedOut} />
-          ) : view === 'slotplayers' ? (
-            <SlotPlayersPage onExpired={onSignedOut} onJump={(jump) => { setSlotJump(jump); go('slothistory') }} />
-          ) : view === 'slothistory' ? (
-            <SlotHistoryPage key={JSON.stringify(slotJump)} onExpired={onSignedOut} jump={slotJump} />
-          ) : view === 'minislot' ? (
-            <MiniSlotPage onExpired={onSignedOut} />
-          ) : view === 'sicbo' ? (
-            <SicboPage onExpired={onSignedOut} />
-          ) : view === 'xidach' ? (
-            <XiDachPage onExpired={onSignedOut} />
-          ) : view === 'pokeraof' ? (
-            <PokerAofPage onExpired={onSignedOut} />
-          ) : view === 'chan' ? (
-            <ChanPage onExpired={onSignedOut} />
-          ) : view === 'coup' ? (
-            <CoUpPage onExpired={onSignedOut} />
           ) : view === 'bots' ? (
             <BotsPage onExpired={onSignedOut} />
           ) : view === 'telegrambot' ? (
@@ -762,6 +608,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <NewsMail onExpired={onSignedOut} />
           ) : view === 'banners' ? (
             <Banners onExpired={onSignedOut} />
+          ) : page ? (
+            page.render(context)
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

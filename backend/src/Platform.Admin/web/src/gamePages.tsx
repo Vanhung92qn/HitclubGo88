@@ -1,0 +1,239 @@
+import type { ReactNode } from 'react'
+import GameResultPage from './GameResult'
+import TaiXiuMd5Page from './TaiXiuMd5'
+import BauCuaPage from './BauCua'
+import XocDiaPage from './XocDia'
+import RongHoPage from './RongHo'
+import TrenDuoiPage from './TrenDuoi'
+import CardOverviewPage from './CardOverview'
+import CardTablesPage from './CardTables'
+import CardRoundsPage from './CardRounds'
+import CardStatsPage from './CardStats'
+import CardPlayersPage from './CardPlayers'
+import CardOperationsPage from './CardOperations'
+import CardBotsPage from './CardBots'
+import CardDealPage from './CardDeal'
+import SlotOverviewPage from './SlotOverview'
+import SlotLivePage from './SlotLive'
+import SlotHistoryPage from './SlotHistory'
+import type { SlotJump } from './SlotHistory'
+import SlotStatsPage from './SlotStats'
+import SlotPlayersPage from './SlotPlayers'
+import SlotJackpotsPage from './SlotJackpots'
+import SlotOpsPage from './SlotOps'
+import MiniSlotPage from './MiniSlot'
+import BanCaOverviewPage from './BanCaOverview'
+import BanCaDesksPage from './BanCaDesks'
+import BanCaSessionsPage from './BanCaSessions'
+import BanCaStatsPage from './BanCaStats'
+import BanCaPlayersPage from './BanCaPlayers'
+import BanCaPage from './BanCa'
+import SicboPage from './Sicbo'
+import XiDachPage from './XiDach'
+import PokerAofPage from './PokerAof'
+import ChanPage from './Chan'
+import CoUpPage from './CoUp'
+import BaccaratPage from './Baccarat'
+import RoulettePage from './Roulette'
+import XengPage from './Xeng'
+import KenoPage from './Keno'
+import AviatorPage from './Aviator'
+import SunRongPage from './SunRong'
+import QilinPage from './Qilin'
+import LoDeClassicPage from './LoDeClassic'
+import LoDeSieuTocPage from './LoDeSieuToc'
+
+/* ---------------------------------------------------------------------------
+   The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
+   pages, where each shows in the menu, and how the shell draws it. The shell (App.tsx) keeps its own pages — players, money, giftcodes,
+   news and mail, banners, bots, maintenance, the server… — and takes the games' from here: "Chỉnh cầu" lists the blocks' control items
+   in the blocks' order, and a block's section (Game bài, Slot, Bắn Cá) sits in the menu between "Quản lý" and "Hệ thống". The
+   blocks are named as the admin host's blocks (Platform.Admin, IAdminModule). Auto-lose stays on its own page, AutoLose.tsx.
+   --------------------------------------------------------------------------- */
+
+/** What the shell gives a game's page. */
+export interface PageContext {
+  /** The session is gone: the shell shows the login. */
+  onExpired: () => void
+  /** Opens another view. */
+  go: (view: string) => void
+  /** What a page left for another page of its block (the Slot pages' jump into the history), kept by the shell while signed in. */
+  carried: Readonly<Record<string, unknown>>
+  carry: (key: string, value: unknown) => void
+}
+
+export interface GamePage {
+  view: string
+  /**
+   * Its item under "Chỉnh cầu": the game's set-result / auto-lose / jackpot controls. portalGame: a game only some portals serve
+   * (docs/cong/README.md §6) — its item shows only where /api/admin/portal-games names it.
+   */
+  control?: { label: string; icon: string; portalGame?: number }
+  /** Its item in a section of the menu of the block's own. */
+  section?: { group: string; label: string; icon: string }
+  render: (page: PageContext) => ReactNode
+}
+
+export interface GameBlock {
+  name: string
+  pages: readonly GamePage[]
+}
+
+// Where a Slot page sends the history: a player, a game, a play to open.
+const SLOT_JUMP = 'slotJump'
+
+function slotJumpOf(page: PageContext): SlotJump | null {
+  return (page.carried[SLOT_JUMP] as SlotJump | undefined) ?? null
+}
+
+function jumpToSlotHistory(page: PageContext): (jump: SlotJump) => void {
+  return (jump) => {
+    page.carry(SLOT_JUMP, jump)
+    page.go('slothistory')
+  }
+}
+
+export const GAME_BLOCKS: readonly GameBlock[] = [
+  {
+    name: 'TaiXiu',
+    pages: [
+      { view: 'result', control: { label: 'Tài Xỉu', icon: 'dice' }, render: (page) => <GameResultPage onExpired={page.onExpired} /> },
+      {
+        view: 'taixiumd5',
+        control: { label: 'Tài Xỉu MD5', icon: 'dice', portalGame: 2100 },
+        render: (page) => <TaiXiuMd5Page onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'BauCua',
+    pages: [{ view: 'baucua', control: { label: 'Bầu Cua', icon: 'bug' }, render: (page) => <BauCuaPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'XocDia',
+    pages: [{ view: 'xocdia', control: { label: 'Xóc Đĩa', icon: 'disc' }, render: (page) => <XocDiaPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'RongHo',
+    pages: [{ view: 'rongho', control: { label: 'Rồng Hổ', icon: 'target' }, render: (page) => <RongHoPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'TrenDuoi',
+    pages: [
+      { view: 'trenduoi', control: { label: 'Trên Dưới', icon: 'target' }, render: (page) => <TrenDuoiPage onExpired={page.onExpired} /> },
+    ],
+  },
+  // The card games' own section (docs/THIET-KE-ADMIN-GAME-BAI.md): everything about the tables in one place.
+  {
+    name: 'CardTables',
+    pages: [
+      { view: 'cardoverview', section: { group: 'Game bài', label: 'Tổng quan', icon: 'grid' }, render: (page) => <CardOverviewPage onExpired={page.onExpired} /> },
+      { view: 'cardtables', section: { group: 'Game bài', label: 'Bàn & ván dở', icon: 'play' }, render: (page) => <CardTablesPage onExpired={page.onExpired} /> },
+      { view: 'cardrounds', section: { group: 'Game bài', label: 'Lịch sử ván', icon: 'search' }, render: (page) => <CardRoundsPage onExpired={page.onExpired} /> },
+      { view: 'cardstats', section: { group: 'Game bài', label: 'Thống kê', icon: 'chart' }, render: (page) => <CardStatsPage onExpired={page.onExpired} /> },
+      { view: 'cardplayers', section: { group: 'Game bài', label: 'Người chơi', icon: 'users' }, render: (page) => <CardPlayersPage onExpired={page.onExpired} /> },
+      { view: 'cardops', section: { group: 'Game bài', label: 'Vận hành', icon: 'cog' }, render: (page) => <CardOperationsPage onExpired={page.onExpired} /> },
+      { view: 'cardbots', section: { group: 'Game bài', label: 'Bot game bài', icon: 'bot' }, render: (page) => <CardBotsPage onExpired={page.onExpired} /> },
+      { view: 'carddeal', section: { group: 'Game bài', label: 'Can thiệp game bài', icon: 'trophy' }, render: (page) => <CardDealPage onExpired={page.onExpired} /> },
+    ],
+  },
+  // The slots' own section (docs/THIET-KE-ADMIN-SLOT.md): the seventeen slot games' day, plays, statistics, players, jackpots and levers.
+  {
+    name: 'Slots',
+    pages: [
+      { view: 'slotoverview', section: { group: 'Slot', label: 'Tổng quan', icon: 'grid' }, render: (page) => <SlotOverviewPage onExpired={page.onExpired} /> },
+      {
+        view: 'slotlive',
+        section: { group: 'Slot', label: 'Đang chơi', icon: 'play' },
+        render: (page) => <SlotLivePage onExpired={page.onExpired} onJump={jumpToSlotHistory(page)} />,
+      },
+      {
+        view: 'slothistory',
+        section: { group: 'Slot', label: 'Lịch sử lượt / phiên', icon: 'search' },
+        render: (page) => <SlotHistoryPage key={JSON.stringify(slotJumpOf(page))} onExpired={page.onExpired} jump={slotJumpOf(page)} />,
+      },
+      { view: 'slotstats', section: { group: 'Slot', label: 'Thống kê', icon: 'chart' }, render: (page) => <SlotStatsPage onExpired={page.onExpired} /> },
+      {
+        view: 'slotplayers',
+        section: { group: 'Slot', label: 'Người chơi', icon: 'users' },
+        render: (page) => <SlotPlayersPage onExpired={page.onExpired} onJump={jumpToSlotHistory(page)} />,
+      },
+      { view: 'slotjackpots', section: { group: 'Slot', label: 'Hũ', icon: 'trophy' }, render: (page) => <SlotJackpotsPage onExpired={page.onExpired} /> },
+      { view: 'slotops', section: { group: 'Slot', label: 'Vận hành', icon: 'cog' }, render: (page) => <SlotOpsPage onExpired={page.onExpired} /> },
+      { view: 'minislot', section: { group: 'Slot', label: 'Chỉnh cầu & cài đặt', icon: 'trophy' }, render: (page) => <MiniSlotPage onExpired={page.onExpired} /> },
+    ],
+  },
+  // Bắn Cá's own section (docs/THIET-KE-BAN-CA.md §11.2): its day, desks, sessions, statistics, players, and its jackpots and levers —
+  // the same page "Chỉnh cầu → Bắn Cá" opens.
+  {
+    name: 'BanCa',
+    pages: [
+      { view: 'bancaoverview', section: { group: 'Bắn Cá', label: 'Tổng quan', icon: 'grid' }, render: (page) => <BanCaOverviewPage onExpired={page.onExpired} /> },
+      { view: 'bancadesks', section: { group: 'Bắn Cá', label: 'Bàn đang chơi', icon: 'play' }, render: (page) => <BanCaDesksPage onExpired={page.onExpired} /> },
+      { view: 'bancasessions', section: { group: 'Bắn Cá', label: 'Lịch sử phiên', icon: 'search' }, render: (page) => <BanCaSessionsPage onExpired={page.onExpired} /> },
+      { view: 'bancastats', section: { group: 'Bắn Cá', label: 'Thống kê', icon: 'chart' }, render: (page) => <BanCaStatsPage onExpired={page.onExpired} /> },
+      { view: 'bancaplayers', section: { group: 'Bắn Cá', label: 'Người chơi', icon: 'users' }, render: (page) => <BanCaPlayersPage onExpired={page.onExpired} /> },
+      {
+        view: 'banca',
+        control: { label: 'Bắn Cá', icon: 'target' },
+        section: { group: 'Bắn Cá', label: 'Hũ & cài đặt', icon: 'trophy' },
+        render: (page) => <BanCaPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'Sicbo',
+    pages: [{ view: 'sicbo', control: { label: 'Sicbo', icon: 'cube' }, render: (page) => <SicboPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'XiDach',
+    pages: [{ view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'PokerAof',
+    pages: [{ view: 'pokeraof', control: { label: 'Poker AOF', icon: 'cube' }, render: (page) => <PokerAofPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Chan',
+    pages: [{ view: 'chan', control: { label: 'Chắn', icon: 'cube' }, render: (page) => <ChanPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'CoUp',
+    pages: [{ view: 'coup', control: { label: 'Cờ Úp', icon: 'cube' }, render: (page) => <CoUpPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Baccarat',
+    pages: [{ view: 'baccarat', control: { label: 'Baccarat', icon: 'cube' }, render: (page) => <BaccaratPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Roulette',
+    pages: [{ view: 'roulette', control: { label: 'Roulette', icon: 'target' }, render: (page) => <RoulettePage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Xeng',
+    pages: [{ view: 'xeng', control: { label: 'Xèng', icon: 'cube' }, render: (page) => <XengPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Keno',
+    pages: [{ view: 'keno', control: { label: 'Keno', icon: 'target' }, render: (page) => <KenoPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Aviator',
+    pages: [{ view: 'aviator', control: { label: 'Aviator', icon: 'bolt' }, render: (page) => <AviatorPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'SunRong',
+    pages: [{ view: 'sunrong', control: { label: 'Sun Rồng', icon: 'target' }, render: (page) => <SunRongPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'Qilin',
+    pages: [{ view: 'qilin', control: { label: 'Kỳ Lân', icon: 'target' }, render: (page) => <QilinPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'LoDe',
+    pages: [
+      { view: 'lode', control: { label: 'Lô Đề', icon: 'chart' }, render: (page) => <LoDeClassicPage onExpired={page.onExpired} /> },
+      { view: 'lodesieutoc', control: { label: 'Lô Đề Nhanh', icon: 'bolt' }, render: (page) => <LoDeSieuTocPage onExpired={page.onExpired} /> },
+    ],
+  },
+]
