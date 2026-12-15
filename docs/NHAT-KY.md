@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Bắn Cá B4.1 + B4.2, bài *Guests* C5 không phụ thuộc giờ, và TX MD5 M5b (cửa sổ đối soát từ lượt chạy xong cuối) — hai lượt
+
+- **Gộp 1** (fast-forward `dc320897` → `dcd0ea9b`, nhánh `portal/guests-on-b41`, không migration):
+  - `353de0a6` B4.1 · `27783a4f` B4.2 — mỗi host phục vụ bản Bắn Cá của cổng mình qua `IBanCaDialect` (Sunwin: Thiềm Thừ, `GameTag` = `null`,
+    vào sảnh bằng `AuthenticateAccessTokenAsync` như cũ; đời B: Hải Thần, `"1999"`, chữ ký socket). Lead soát: phòng Sunwin lấy từ
+    `BanCaRules.Of(ThiemThu).Rooms` = {Normal, Dragon, Frog} — đúng tập cố định cũ ⇒ Sunwin không đổi hành vi.
+  - `6c2136f9` · `4c47844e` · `dcd0ea9b` — bài *Guests* C5 (chỉ test, 0 dòng mã nguồn). Mục nhật ký của làn bên dưới ghi mã trước rebase
+    `cd4ec441` / `d451d1be`: trên main là `6c2136f9` / `4c47844e`.
+  - Kiểm của lead: trên `27783a4f` build `--no-incremental` 0/0, Architecture 96/96, `Games.BanCa.Tests` 160 + 2 bỏ qua, `*BanCaGatewayTests`
+    37/37, `*PortalGuardHostTests` 1/1; trên `dcd0ea9b` build `Platform.GameHost.Tests` 0/0, 6 bài khách ảo (Baccarat, Long Bảo, Bầu Cua, Rồng
+    Hổ, Roulette, XĐ C5) 6/6 lúc 07:0x VN.
+- **Deploy 1** (chỉ gamehost): 00:06Z → 00:12:28Z, exit 0. gamehost `27783a4f`; api / admin / worker giữ `df752622`. "Pending migrations: 0".
+  game-probe PASS 71. 0 dòng Error/Critical ở mọi container không phải casino từ 00:06Z. Đối soát sạch 00:16:38Z. Công tắc 2400 vẫn đóng.
+- **Gộp 2** (fast-forward `dcd0ea9b` → `b6a71a0a`, nhánh `portal/tx-md5-m5b-on-main`, không migration): `27dbefcb` M5b · `6e3a7f3e` ·
+  `b6a71a0a` docs. Cửa sổ hai phép đối soát ván (đám đông TX; game có quỹ nhà cái) mở từ `least(now, lượt chạy xong cuối) − 2 giờ` thay vì
+  `now − 2 giờ`. Lead soát: lượt đối soát chạy bằng `platform_app` (không `SET ROLE`), V212 cấp `SELECT` trên `report.reconcile_run` cho vai đó.
+  - Kiểm của lead trên `6e3a7f3e`: build 0/0; Architecture 96/96; `ReconciliationWindowTests` / `CrowdReconciliationTests` /
+    `RoundReconciliationTests` / `TaiXiuMd5RoundStoreTests` 119/119.
+  - Đọc prod trước deploy (chỉ đọc): lượt chạy xong cuối 00:22:38Z (cách 13 s) ⇒ lượt đầu sau deploy đọc ~2 giờ như cũ; 2 lượt hỏng trong 24 giờ,
+    đều hôm qua (07:57Z, 08:46Z, `NpgsqlException`).
+- **Deploy 2** (cả 6 service, chỉ worker đổi hành vi): 00:23:05Z → 00:28:32Z, exit 0. Cả 6 ảnh `27dbefcb`. "Pending migrations: 0". game-probe
+  PASS 71. 0 dòng Error/Critical từ 00:23Z. Lượt đối soát đầu của worker mới 00:28:51Z sạch: 235 phép (thêm `WindowNoticeSql`, 0 dòng),
+  `CrowdShownAsItBet` 1986 ms / 0 dòng, cả lượt 78 s; chỉ thông báo thường trực "subject 666".
+- **Kế:** lead cổng deploy lại hai cổng ở `b6a71a0a` (một lần cho cả hai lượt); B4.3 (avatar `av` / 1007 / tin hũ 2048), C5b, C6, Volta
+  đời B, Bàn game bài E3/E4.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M5b: cửa sổ đối soát theo ván mở từ lượt chạy xong cuối (nhánh `portal/tx-md5-m5b`)
 
 - **Việc:** lead cổng duyệt plan M5b ngày 15/12 theo **phương án C** (không phải A "chỉ lượt đầu"):
