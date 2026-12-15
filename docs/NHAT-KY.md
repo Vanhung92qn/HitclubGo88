@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Test đồng hồ đời B: lớp bàn đời B chỉ dời đồng hồ khi việc DB của host đã yên
+
+- **Việc** (phiếu `test-dong-ho-doi-b`, phiên TC, plan lead gốc duyệt 16/12): bài chập chờn `A_sunwin_host_has_no_dem_la_or_mien_nam` và
+  cả lớp `GenerationBTablesOnPostgresTests` (27 bài). Chỉ mã test, `backend/src` không đổi một dòng.
+- **Gốc lỗi** (lượt đỏ b01 trên main b0dffbbb, có tải CPU giả): "Hệ thống đang bận" ở 307 của game 1.
+  - Làn nền của `DatabaseGate` có 2 chỗ (`DatabaseGate.cs:16`). Hơn 20 người kể / bản xem ván của các game khác trong slice xếp hàng ở đó,
+    cùng lần đọc lệnh cấm (`PlayerRestrictions.cs:236`).
+  - Ngân sách `DatabaseWork` (5 s) chạy trên đồng hồ ẢO và tính cả lúc chờ chỗ. Test dời ~12 s ảo trong ~1 s thật ⇒ lần đọc bị cắt.
+  - Ảnh chụp lệnh cấm quá `StaleAfter` 10 s ảo ⇒ `GameAccessKind.Unknown` ⇒ mọi cửa bàn trả "bận" (`PlayerRestrictions.cs:128`,
+    `CardTableHosting.cs:156`, `TableRooms.cs:450`). Mã chạy đúng (hỏng thì đóng); chính đồng hồ của test cắt truy vấn.
+- **Cách sửa** (tệp chính `backend/tests/Platform.GameHost.Tests/Tables/SliceBudgets.cs`, `…/Tables/SliceCalls.cs`):
+  - `GenerationBSlice.StepAsync` là lối duy nhất dời đồng hồ của lớp. Thứ tự: chờ lượt đọc công tắc xong (như cũ); chờ tới khi không còn
+    NGÂN SÁCH DB nào sống và không lời gọi kho bàn nào đang bay; rồi mới `Advance`. Quá 30 s thật ⇒ lỗi to, ghi tên ngân sách / lời gọi còn
+    sống; không treo, không lặng lẽ đi tiếp.
+  - Ngân sách đếm theo DỊCH VỤ, không theo stack trace (Release inline đổi tên khung). `DatabaseWork`, `CardTableStore` (cả các bản có khoá
+    `ITableSlots` / `ISeatRegistry`) và `LobbyTables` được dựng lại trong `ConfigureTestServices` với một khung nhìn của đồng hồ slice.
+    Khung nhìn đếm mỗi `CancellationTokenSource` chúng tạo cho tới khi dispose.
+  - Một ngân sách mà chính luồng của nó đang ngủ trên đồng hồ thì không được chờ (vd. kho tạm dừng trước khi gửi lại cùng khoá). Cách nhận
+    ra: `StagedClock.SleepWithin` và một `AsyncLocal`.
+  - `SliceCalls` là proxy đếm lời gọi `ITableMoney` / `ITableSlots` / `ISeatRegistry` đang bay. Một lượt có ~1.470 lời gọi kho; chỉ 56 lời
+    gọi có ngân sách đồng hồ riêng (mua chip, giữ, quyết toán). Phần còn lại (nhịp slot, ghi ghế) không ngân sách nào đếm được.
+  - Mọi `Clock.Advance` / `PastQuiet()` thô của lớp đổi sang `StepAsync` / `PastQuietAsync`. Không bài nào cần bước thô cố ý.
+  - Chứng minh đã thấy dữ liệu: sau `ServeAsync` khẳng định có ≥ 1 ngân sách `DatabaseWork` và ≥ 1 lời gọi kho. Cuối mỗi bài, đầu ra test
+    in bảng ngân sách theo nơi tạo, cả nơi KHÔNG đếm (nơi mới hiện ra ở đó).
+- **Đánh đổi, cạm bẫy**:
+  - Không đếm (vẫn hiện trong bảng): lease của driver các game vòng (không phục vụ bàn bài); ngân sách nhận socket
+    (`RealtimeEndpoints.cs:218`), xong trước khi socket nâng cấp, tức trước khi test đi tiếp.
+  - Một ngân sách đang ngủ mà vẫn giữ chỗ của cổng DB thì ai chờ chỗ đó cũng bị chờ theo, tới 30 s rồi lỗi to. Chỉ xảy ra khi sổ cái trả
+    "không rõ"; số lần ngủ trong ngân sách ở mọi lượt đo: 0.
+  - `FakeTimeProvider.Advance` (10.10.0) đặt giờ tới đích TRƯỚC rồi mới bắn timer. Continuation của `Task.Delay(…, clock)` chạy ngay trên
+    luồng test.
+  - Đột biến "đọc lệnh cấm chậm 300 ms" chưa đủ làm bài đỏ khi tắt cổng: lần đọc xong trong quãng thời gian thật của bước đăng ký / mở
+    socket. Phải 1 s mới đỏ.
+- **Kiểm**:
+  - Nền main b0dffbbb, 8 lượt có tải giả: 1 đỏ (b01, dạng trên).
+  - Có cổng, 3 lượt cả lớp: 27/27 Debug máy rảnh, 27/27 Release, 27/27 Debug có tải giả 12 tiến trình.
+    `Platform.Architecture.Tests` 106/106; `*Composition*` của GameHost 4/4, golden không đổi.
+  - Debug và Release (cấu hình CI, `deploy/compose.test.yml:43`) đếm cùng tập dịch vụ: CardTableStore 56 = 56, LobbyTables 20 = 20.
+  - Đột biến (mức chậm 1 s thật ở mỗi lần đọc lệnh cấm):
+
+    | Đột biến | Kết quả |
+    |---|---|
+    | M1: chậm, tắt cổng | ĐỎ 3/3 "Hệ thống đang bận" |
+    | M2: chậm, bật cổng | XANH 2/2 |
+    | M5: chậm, bỏ đếm `DatabaseWork` | ĐỎ |
+    | M4: bỏ proxy | ĐỎ ở khẳng định "No call…" |
+    | M5a: bỏ đếm `DatabaseWork` | ĐỎ ở khẳng định "No budget…" |
+    | U1: bỏ `SleepWithin` | ĐỎ ở bài đơn vị |
+
 ## 2026-12-16 — Tái cấu trúc: kế hoạch bước C (chia từng họ game về dòng)
 
 - **Việc** (phiếu `tai-cau-truc-plan-C`, lead gốc duyệt dàn ý và trả lời Q1–Q8 ngày 16/12): `docs/KE-HOACH-BUOC-C.md`, cùng công cụ

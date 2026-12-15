@@ -182,7 +182,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal(tableId, await JoinAsync(guest, pool));
         Assert.Equal((short)TienLenVariants.HeavyBombsGameId, await host.Db.ScalarAsync<short>($"SELECT game_id FROM game.card_table WHERE id = {tableId}"));
 
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await guest.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
         await host.SettleAsync(tableId, guest, owner);
         await owner.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));

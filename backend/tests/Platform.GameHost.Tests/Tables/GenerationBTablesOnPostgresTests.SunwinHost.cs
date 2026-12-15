@@ -52,12 +52,12 @@ public sealed partial class GenerationBTablesOnPostgresTests
         foreach (var gid in named)
         {
             // A second between two requests: the lobby's budget (TableTileCommand.Budget) is not what answers.
-            sunwin.Clock.Advance(TimeSpan.FromSeconds(1));
+            await sunwin.StepAsync(TimeSpan.FromSeconds(1));
             await client.SendAsync(SunwinLobby(TableWire.TableList, gid));
             Assert.Empty(Assert.IsType<JsonArray>((await client.NextAsync(TableWire.TableList))["rs"]));
             foreach (var command in new[] { TableWire.QuickPlay, TableWire.CreateTable })
             {
-                sunwin.Clock.Advance(TimeSpan.FromSeconds(1));
+                await sunwin.StepAsync(TimeSpan.FromSeconds(1));
                 await client.SendAsync(SunwinLobby(command, gid));
                 var answer = await client.NextAsync(command);
                 Assert.Equal(ZoneCommands.NoTableYetMessage, (string?)answer["mgs"]);
@@ -71,7 +71,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         // Seen: game 1 on the same host, the same socket, has its table and its player's seat. First the slot alive as the lobby reads
         // it: the test's clock ran ahead of the host's beats, each a write a loaded machine may lag behind, and the lobby answers
         // "busy" for a slot whose beat is stale (LobbyTables.SlotForNewSeats).
-        sunwin.Clock.Advance(TimeSpan.FromSeconds(1));
+        await sunwin.StepAsync(TimeSpan.FromSeconds(1));
         await sunwin.AdvanceUntilAsync(
             async () => await lobby.ServingAsync(Ct) is { } serving && LobbyTables.SlotForNewSeats(serving) is not null,
             TableHost.BeatEvery * 3,
@@ -89,7 +89,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var through = CardBotDirector.ReserveEvery * 2 + TimeSpan.FromMinutes(1) + TableHost.ResolveEvery;
         for (var moved = TimeSpan.Zero; moved < through; moved += TimeSpan.FromMilliseconds(250))
         {
-            sunwin.Clock.Advance(TimeSpan.FromMilliseconds(250));
+            await sunwin.StepAsync(TimeSpan.FromMilliseconds(250));
             await Task.Delay(5, Ct);
         }
 

@@ -320,7 +320,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
     /// <summary>Ready, the countdown, the deal of the table's <paramref name="round"/>-th round: its id, a round of 2005 of the table stack.</summary>
     private static async Task<long> DealLiengAsync(GenerationBSlice host, Platform.Ledger.Tests.Infrastructure.TestDatabase db, long tableId, RoomClient[] seats, int round = 1)
     {
-        host.PastQuiet();
+        await host.PastQuietAsync();
         if (round > 1)
         {
             // The result phase (LiengClock: 8.5 s) is over: the table waits again.

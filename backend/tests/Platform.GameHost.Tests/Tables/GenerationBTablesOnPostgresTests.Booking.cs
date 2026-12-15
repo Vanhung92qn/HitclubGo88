@@ -131,7 +131,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var tableId = await JoinBuyingAsync(host, ca, pool, 40 * PokerStake);
         Assert.Equal(tableId, await JoinBuyingAsync(host, cb, pool, 40 * PokerStake));
         RoomClient[] seats = [ca, cb];
-        host.PastQuiet();
+        await host.PastQuietAsync();
         foreach (var seat in seats)
         {
             await seat.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
@@ -147,10 +147,10 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var rows = await LedgerRowsAsync(db);
 
         // Nobody new: the table's own id and its pool, booked; the pool, joined.
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await cl.SendAsync(Booking(TableWire.BookRoom, tableId));
         Assert.Equal(TableFrames.Error(TableWords.GameClosed).ToJsonString(), (await cl.NextAsync()).ToJsonString());
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await cl.SendAsync(Booking(TableWire.BookRoom, pool));
         Assert.Equal(TableFrames.Error(TableWords.GameClosed).ToJsonString(), (await cl.NextAsync()).ToJsonString());
         await cl.SendAsync([3, TableWire.Zone, pool, "", null, new JsonObject { ["m"] = 40 * PokerStake }]);
@@ -161,7 +161,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal((Grant, 0L), await host.MoneyAsync(late));
 
         // The seated player's booking of its own table: "booked" as it is, nothing kept.
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await ca.SendAsync(Booking(TableWire.BookRoom, tableId));
         Assert.Equal(tableId, (long)(await ca.NextAsync(TableWire.BookRoom))["rid"]!);
         Assert.Empty(Glance(host, tableId).Reserved);

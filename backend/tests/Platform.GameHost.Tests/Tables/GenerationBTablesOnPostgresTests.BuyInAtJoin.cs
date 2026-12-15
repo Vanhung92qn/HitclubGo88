@@ -110,7 +110,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         // The same join again with an amount the table takes: the sitting's first was asked — it reads its chips, none.
         var (first, firstClient) = (players[0], clients[0]);
         await host.SettleAsync(tableId, [.. clients]);
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await JoinBuyingAsync(host, firstClient, tableId, 10 * stake);
         Assert.Equal([(firstClient.Uid, 0L)], BoughtIn(firstClient));
         Assert.Equal(0, await db.ScalarAsync<long>(BuyIns));
@@ -147,15 +147,15 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var tableId = await JoinBuyingAsync(host, client, pool, bad[0]);
         foreach (var amount in bad[1..])
         {
-            host.Clock.Advance(TimeSpan.FromSeconds(1));
+            await host.StepAsync(TimeSpan.FromSeconds(1));
             Assert.Equal(tableId, await JoinBuyingAsync(host, client, tableId, amount));
         }
 
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await client.SendAsync([3, TableWire.Zone, tableId, "", null, 10 * stake]);
         Assert.Equal($"[3,true,0,{tableId},\"\"]", (await client.NextAsync()).ToJsonString());
         await client.NextAsync(TableWire.Snapshot);
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await host.SettleAsync(tableId, client);
 
         Assert.Equal(Enumerable.Repeat(TableWords.Busy, bad.Length), Told(client));
@@ -163,7 +163,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal(0, await db.ScalarAsync<long>(BuyIns));
         Assert.Equal((Grant, 0L), await host.MoneyAsync(player));
 
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         await JoinBuyingAsync(host, client, tableId, 10 * stake);
         var row = await SeatRowAsync(db, tableId, player);
         Assert.Equal([(client.Uid, 10 * stake)], BoughtIn(client));
@@ -187,7 +187,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var (client, _) = await host.CardAsync(player);
         var (pool, stake) = await LiengTicketAsync(client);
         var tableId = await JoinAsync(client, pool);
-        host.PastQuiet();
+        await host.PastQuietAsync();
 
         await client.SendAsync(ClientFrames.Room(tableId, TableCommands.BuyInAtJoin, new JsonObject { ["m"] = 10 * stake }));
         await client.SendAsync([5, TableWire.Zone, tableId, new JsonObject { ["cmd"] = $"{TableCommands.BuyInAtJoin}", ["m"] = 10 * stake }]);
@@ -230,7 +230,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         await plain.SendAsync(ClientFrames.Join(pool));
         Assert.Equal(answer.ToJsonString(), (await plain.NextAsync()).ToJsonString());
         var tableId = (long)answer[3]!;
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await host.SettleAsync(tableId, carrying, plain);
 
         Assert.Empty(carrying.Of(TableWire.BuyIn));
@@ -261,7 +261,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var tableId = (long)answer[3]!;
         await client.NextAsync(TableWire.Snapshot);
         var behind = client.Seen.Count;
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await host.SettleAsync(tableId, client);
 
         // The table's answer to the chips — its 699, or its words — may be told within the quiet of the 202, and then waits for a
@@ -269,7 +269,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         await GenerationBSlice.UntilAsync(
             async () =>
             {
-                host.Clock.Advance(SocketConnection.FrameInterval);
+                await host.StepAsync(SocketConnection.FrameInterval);
                 await client.FlushAsync();
                 return client.Seen.Skip(behind).Any(frame => RoomClient.CommandOf(frame) is TableWire.BuyIn or TableWire.Error);
             },

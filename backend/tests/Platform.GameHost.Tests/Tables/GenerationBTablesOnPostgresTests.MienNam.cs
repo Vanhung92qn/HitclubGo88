@@ -82,7 +82,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal((short)TienLenVariants.StakeMultiplesGameId, await db.ScalarAsync<short>($"SELECT game_id FROM game.card_table WHERE id = {tableId}"));
 
         // Ready, the owner last: dealt and held under 3001 at 16 stakes a seat.
-        host.PastQuiet();
+        await host.PastQuietAsync();
         foreach (var client in clients[1..])
         {
             await client.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));

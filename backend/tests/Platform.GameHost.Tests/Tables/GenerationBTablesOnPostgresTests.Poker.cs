@@ -82,7 +82,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
 
         // Ready, the countdown (754), the deal: to each its own two cards; the button acts first, three-handed.
         RoomClient[] seats = [ca, cb, cc];
-        host.PastQuiet();
+        await host.PastQuietAsync();
         foreach (var seat in seats)
         {
             await seat.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
@@ -123,7 +123,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal(
             [true, true, true, false],
             watching["ps"]!.AsArray().OrderBy(row => (long)row!["sit"]!).Select(row => (bool)row!["pi"]!));
-        host.PastQuiet();
+        await host.PastQuietAsync();
 
         // The flop: the small blind checks; the short stack raises above the most it may (its 7,200,000 chips): refused, to its socket
         // alone, nothing written, the turn still its own (docs/cong/go88/HOP-DONG-POKER.md §11.4).
@@ -154,7 +154,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.All(rows.Values.Where(row => (string)row["uid"]! != ub), row => Assert.False(row.ContainsKey("cs")));
         Assert.Equal((5L, 7_200_000L, 2L, 7_200_000L), ((long)rows[uc]["pS"]!, (long)rows[uc]["cb"]!, (long)rows[ua]["pS"]!, (long)rows[ua]["cb"]!));
         RoomClient[] now = [ca, back, cc, cw];
-        host.PastQuiet();
+        await host.PastQuietAsync();
 
         // All in for its 1,000,000 above the call; the button calls and closes the flop. Nobody can bet: the board runs out.
         await SayAsync(host, tableId, now, back, PokerWire.Raise, 1_000_000);
@@ -277,8 +277,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
     /// </summary>
     private static async Task BeatAsync(GenerationBSlice host, long tableId, RoomClient[] everybody)
     {
-        await host.SwitchesAtRestAsync();
-        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.StepAsync(TimeSpan.FromSeconds(1));
         foreach (var socket in everybody)
         {
             await socket.SendAsync(["7", TableWire.Zone, "1", 0]);
@@ -298,7 +297,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
                     $"SELECT coalesce(string_agg(id || ':' || status, ','), '-') FROM game.card_round WHERE table_id = {tableId}");
                 Assert.Fail(
                     $"{command} was never told {count} times: {string.Join(" || ", everybody.Select(socket => socket.Trail))} | plan left {host.PokerDealing.Left}"
-                    + $" | errors {string.Join(" / ", host.Logs.Errors)} | rounds {rounds}");
+                    + $" | errors {string.Join(" / ", host.Logs.Errors)} | rounds {rounds} | {host.Describe()}");
             }
 
             await BeatAsync(host, tableId, everybody);

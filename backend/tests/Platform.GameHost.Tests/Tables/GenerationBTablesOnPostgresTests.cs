@@ -134,7 +134,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         await ResumesAsync(back, info, tableId, second, ownHand: ChopperHand, otherHand: LeaderHand[3..]);
 
         // And plays on, on the new socket, to the round's end — past the quiet that follows the 202 of a join.
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await back.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("7s 7c 7d 7h")));
         await host.SettleAsync(tableId, owner, back);
         await PlayTheRestAsync(host, tableId, owner, back);
@@ -246,8 +246,8 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
                 return;
             }
 
-            blue.Clock.Advance(TimeSpan.FromMilliseconds(250));
-            green.Clock.Advance(TimeSpan.FromMilliseconds(250));
+            await blue.StepAsync(TimeSpan.FromMilliseconds(250));
+            await green.StepAsync(TimeSpan.FromMilliseconds(250));
             await Task.Delay(25, Ct);
         }
 
@@ -300,7 +300,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
     /// <summary>Both ready, the owner last: the round is dealt and held. Both answer "Không Sâm"; the deal animation runs out.</summary>
     private static async Task<long> DealAsync(GenerationBSlice host, long tableId, RoomClient owner, RoomClient guest)
     {
-        host.PastQuiet();
+        await host.PastQuietAsync();
         await guest.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
         await host.SettleAsync(tableId, guest, owner);
         await owner.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
@@ -313,7 +313,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             await host.SettleAsync(tableId, owner, guest);
         }
 
-        host.Clock.Advance(SamLocClock.DealAnimation);
+        await host.StepAsync(SamLocClock.DealAnimation);
         await host.SettleAsync(tableId, owner, guest);
         return await host.Db.ScalarAsync<long>($"SELECT id FROM game.card_round WHERE table_id = {tableId}");
     }
@@ -387,6 +387,15 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         public RoomLogs Logs { get; } = new();
 
+        /// <summary>The database budgets of the host, counted: the clock moves on only once none is alive (<see cref="StepAsync"/>).</summary>
+        public SliceBudgets Budgets => _budgets ??= new SliceBudgets(Clock);
+
+        /// <summary>The calls of the tables' store, counted while they are under way: the clock waits for them too.</summary>
+        public SliceCalls Calls => _calls ??= new SliceCalls(Clock);
+
+        private SliceBudgets? _budgets;
+        private SliceCalls? _calls;
+
         /// <summary>The LogIn of the card socket (LS:615-620): the access token is the credential.</summary>
         public static JsonArray LogIn(SignedIn player) =>
             [1, TableWire.Zone, "", "", new JsonObject { ["agentId"] = "1", ["accessToken"] = player.Tokens.Signature, ["reconnect"] = false }];
@@ -398,7 +407,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             var patience = System.Diagnostics.Stopwatch.StartNew();
             while (tables.Serving is null && tables.ExecuteTask is not { IsCompleted: true } && patience.Elapsed < TimeSpan.FromSeconds(20))
             {
-                Clock.Advance(TimeSpan.FromMilliseconds(250));
+                await StepAsync(TimeSpan.FromMilliseconds(250));
                 await Task.Delay(25, Ct);
             }
 
@@ -426,8 +435,11 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             await AdvanceUntilAsync(() => Task.FromResult(host.TakesNewSeats), TableHost.BeatEvery * 2, $"Slot {slot} never served.");
             await ReadSwitchAsync(gameId, open);
 
-            // The clock's pacing sees the tables' passes: the switch just read was read in one (SwitchesAtRestAsync).
+            // The clock's pacing sees the tables' passes: the switch just read was read in one (SwitchesAtRestAsync). And it sees
+            // the host's database work: budgets of DatabaseWork were counted, calls of the tables' store were watched.
             Assert.True(((PacedSwitches)Services.GetRequiredService<IGameSwitches>()).Passes > 0, "No pass of the tables' switch reads was seen: the clock's pacing would wait on nothing.");
+            Assert.True(Budgets.Armed.GetValueOrDefault("DatabaseWork") > 0, "No budget of DatabaseWork was counted: the clock's wait would wait on nothing.");
+            Assert.True(Calls.Seen > 0, "No call of the tables' store was watched: the clock's wait would wait on nothing.");
         }
 
         /// <summary>Until the host's own read of <paramref name="gameId"/>'s switch (<see cref="GameSwitchCache"/>, every 2 s) says <paramref name="open"/>.</summary>
@@ -487,8 +499,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             var step = TimeSpan.FromMilliseconds(250);
             for (var moved = TimeSpan.Zero; !await there() && moved < limit; moved += step)
             {
-                await SwitchesAtRestAsync();
-                Clock.Advance(step);
+                await StepAsync(step);
                 await Task.Delay(10, Ct);
             }
 
@@ -512,7 +523,37 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             return (standing.Balances.Gold, standing.TableStack);
         }
 
-        public void PastQuiet() => Clock.Advance(TablePolicy.Default.SnapshotQuiet + TimeSpan.FromMilliseconds(2));
+        public Task PastQuietAsync() => StepAsync(TablePolicy.Default.SnapshotQuiet + TimeSpan.FromMilliseconds(2));
+
+        /// <summary>
+        /// The clock moved on by <paramref name="by"/> — the only way a test moves it — once the tables' read of the switches is over
+        /// and nothing the host asked the database is under way (<see cref="QuietAsync"/>). Every step of these tests is shorter
+        /// than a budget (5 s; the longest step is a deal's animation, 2.5 s): a query begun after the wait ends — or within the
+        /// step itself, by a loop the step woke — is older than the step by less than its budget, and the next step waits for it.
+        /// </summary>
+        public async Task StepAsync(TimeSpan by)
+        {
+            await SwitchesAtRestAsync();
+            await QuietAsync();
+            Clock.Advance(by);
+        }
+
+        /// <summary>
+        /// Until no budget of the host is alive but those asleep on the clock themselves (<see cref="SliceBudgets"/>), and no call of
+        /// the tables' store is under way (<see cref="SliceCalls"/>): in real time, <see cref="SliceBudgets.QuietWithin"/> at the
+        /// most — past it, a failure that names what never ended, never a test that hangs or moves on.
+        /// </summary>
+        public Task QuietAsync() =>
+            SliceBudgets.QuietAsync(
+                () => Budgets.Awake == 0 && Calls.InFlight == 0,
+                () => $"The host's database work never came to rest within {SliceBudgets.QuietWithin.TotalSeconds:0} s of real time — the clock would cut it short. "
+                    + $"Budgets alive: {string.Join("; ", Budgets.Alive)} | calls of the tables' store under way: {string.Join("; ", Calls.Flying)}",
+                SliceBudgets.QuietWithin);
+
+        /// <summary>The host's work as the clock's wait sees it: for a test that waited in vain.</summary>
+        public string Describe() =>
+            $"budgets alive: {string.Join("; ", Budgets.Alive)} | calls of the tables' store under way: {string.Join("; ", Calls.Flying)}"
+            + $" | the tables' deadlines {Services.GetRequiredService<TableServices>().Clock.Pending}";
 
         /// <summary>
         /// Until the tables' read of the switches is over (<see cref="PacedSwitches"/>): then the clock may move on.
@@ -538,7 +579,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             await SwitchesAtRestAsync();
             foreach (var client in clients)
             {
-                Clock.Advance(SocketConnection.FrameInterval);
+                await StepAsync(SocketConnection.FrameInterval);
                 await client.FlushAsync();
             }
 
@@ -546,12 +587,26 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             await StagedClock.InRealTimeAsync(() => directory.Find(tableId) is null or { Idle: true }, () => "The table never came to rest.");
             foreach (var client in clients)
             {
-                Clock.Advance(SocketConnection.FrameInterval);
+                await StepAsync(SocketConnection.FrameInterval);
                 await client.FlushAsync();
             }
         }
 
         protected override FakeTimeProvider StoppingClock => Clock;
+
+        public override async ValueTask DisposeAsync()
+        {
+            // Who made budgets on this clock, counted or not — a maker nobody counts shows up here —, before the stop moves the clock.
+            if (Clock.BudgetMakers is { } makers)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(
+                    $"Budgets counted, by service: {string.Join(", ", Budgets.Armed.Select(pair => $"{pair.Key} {pair.Value}"))}; asleep on the clock within: {Budgets.Slept}; calls of the tables' store watched: {Calls.Seen}."
+                    + Environment.NewLine + "Budgets made on the slice's clock, by maker:" + Environment.NewLine
+                    + string.Join(Environment.NewLine, makers.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Value,6} {pair.Key}")));
+            }
+
+            await base.DisposeAsync();
+        }
 
         /// <summary>
         /// The switches as the host reads them, the real store's, and whether the tables' pass of them is under way: from the read of
@@ -622,6 +677,23 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 logging.AddProvider(Logs);
                 logging.AddFilter<RoomLogs>(null, LogLevel.Error);
+            });
+            Clock.SleepWithin = Budgets.SleepWithin;
+            Clock.BudgetMakers = new(StringComparer.Ordinal);
+            builder.ConfigureTestServices(services =>
+            {
+                // The services that bound a query on the clock, each read for (a) its budget disposed with the query and (b) no wait on
+                // the clock within it: DatabaseWork.cs:32/44/55, CardTableStore.Money.cs:1103, LobbyTables.cs:213. The keyed slot beats
+                // and standing reads are stores of their own (CardTableHosting.cs:94-97). Not counted, and shown as such when the slice
+                // is disposed: the leases of the round games' drivers, and a socket's admission, over before its upgrade answers.
+                Budgets.Count<DatabaseWork>(services, "DatabaseWork");
+                Budgets.Count<CardTableStore>(services, "CardTableStore");
+                Budgets.Count<ITableSlots>(services, "CardTableStore");
+                Budgets.Count<ISeatRegistry>(services, "CardTableStore");
+                Budgets.Count<LobbyTables>(services, "LobbyTables");
+                Calls.WatchAll<ITableMoney>(services, "money");
+                Calls.WatchAll<ITableSlots>(services, "slots");
+                Calls.WatchAll<ISeatRegistry>(services, "seats");
             });
             builder.ConfigureServices(services =>
             {
