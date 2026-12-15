@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Live đời B, đồng hồ hũ sảnh 324 (THIET-KE-C5-DOI-B §2.12)
+
+- **Hai cổng ở `179e4c9c`** (lead cổng, 03:39–03:41Z): api / worker `22314203`, gamehost / admin `4ecab4e6`; PASS 71; đối soát sạch; nhãn worker có
+  `reconcile-catch-up` (không chạy); 2100 mở, 126 ván MD5, quỹ vẫn 0.
+- **Gộp** (fast-forward `179e4c9c` → `2a2a2d9c`, nhánh `portal/live-324-on-179e`, không migration): `27635bf0` plan · `e3c39002` mã · `1a4af142` ·
+  `2a2a2d9c` docs. Lead cổng re-pick từ chuỗi trên `211e006b` vì main đã có nhật ký `179e4c9c`; lead kiểm cây backend `c3a167bb` trùng, md5 diff
+  ngoài NHAT-KY trùng. Nội dung: sảnh đời B nhận một 10000 RIÊNG mang hũ của 324 (`JsKt`) khi công tắc 324 mở và ván có hũ; ô 324 của Hitclub có
+  nhãn hũ (`jackPotType` "SingleLarge"), Go88 không đổi.
+  - Lead soát: `ILobbyJackpotRows.ReadKeyedAsync` — Sunwin trả `[]` (không thêm câu SQL); `LobbyFrames()` trả đúng khung cũ khi không có mục khoá,
+    và mọi lời gọi đều sau `AnyForTheLobby` ⇒ không gửi khung rỗng; `request.Reply(f)` ≡ `Connection.Enqueue(Encode(…))` (SocketConnection.cs:158).
+  - Kiểm của lead: build 0/0; Architecture 98/98; Api `GenerationBLobbyTests` + `GenerationBRestTests` 21/21; GameHost `LobbyKeyedJackpotTests` 4/4;
+    hai bài gateway (đời B có khung riêng, Sunwin không) 3/3. Bẫy: mẫu lọc có `*` ở giữa (`*lobby*jackpot*`) chạy 0 bài, exit 5.
+- **Deploy** (api + gamehost): 03:43:37Z → 03:50:00Z, exit 0. api / gamehost `e3c39002`; admin `4ecab4e6`, worker `22314203`. "Pending migrations: 0";
+  game-probe PASS 71; 0 dòng Error/Critical; đối soát sạch 03:52:24Z.
+- **Kế:** lead cổng deploy lại hai cổng ở commit của mục này. 324 đang đóng trên hai cổng ⇒ chưa có khung mới; ô sảnh chỉ thấy rõ khi chủ phát hành bản
+  client ứng viên (hai bản đang phát hành có sảnh trống, lỗi C2/C3).
+
 ## 2026-12-15 — Live đời B, C5: đồng hồ hũ sảnh của 324 trên ô Hitclub — khung 10000 riêng, `Js` rỗng, `JsKt` là chuỗi (nhánh `portal/live-genb`)
 
 - **Việc**: plan `docs/cong/THIET-KE-C5-DOI-B.md` §2.12, lead cổng duyệt kèm 5 điều kiện. Q1: chưa có số thì để nhãn của prefab. Q2: Go88 không
