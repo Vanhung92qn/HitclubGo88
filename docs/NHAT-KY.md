@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy TX MD5 M5c (lệnh `reconcile-catch-up`) cùng Bắn Cá B5.2 (e2e), rồi Liêng 2005 bước L1 (luật thuần ba vòng) — hai lượt
+
+- **Hai cổng ở `7f0bafc8`** (lead cổng, 02:48–02:51Z): gamehost `62a1a45c`, api `03a9c92c`; PASS 71; đối soát sạch. Bắn Cá: `/ws/banca` lên 101,
+  `/jackpothistory/fish?…type=GRAND-…` 200 (trước đều 404). C7b: `/ahit` 69 ô, `/8go88` 55 ô, 6 tab. **Đính chính**: bản client ĐANG PHÁT HÀNH trên
+  hai cổng là Go88 `41bdc9a86` và Hitclub `a4589828e` (symlink `current` trên VPS, VA-CLIENT); `b29a73f3` / `d92db989` là bản dựng làn dùng cho e2e,
+  chưa phát hành. Lead cổng kiểm: tệp sảnh của hai bản đang chạy trùng byte 4 tệp nhúng của C7b. Dòng `THIET-KE-C5-DOI-B.md:445` gọi sai "bản
+  đang chạy" — làn Live sửa trong gói kế.
+- **Gộp 1** (fast-forward `7f0bafc8` → `9a5d008f`, không migration):
+  - `22314203` · `6ad81eb0` M5c — lệnh worker `reconcile-catch-up`: một lượt đối soát cùng `LedgerReconciler`, hạn 100 phút cho cả lượt và mỗi câu,
+    GHI vào `report.reconcile_run` ⇒ cửa sổ M5b dời được khi worker nghỉ lâu; mã thoát thêm 3 = "chạy xong, không biết đã giữ hàng chưa". Lead
+    soát: đường định kỳ giữ 2 phút ⇒ chuỗi `SET LOCAL` như cũ; lượt bắt kịp chỉ chạy khi người gõ lệnh; nhãn ảnh worker thêm lệnh mới.
+  - `9a5d008f` Bắn Cá B5.2 — chỉ e2e + docs (hai tầng Caddy thật trong Docker: url 1006 giữ Host qua cả hai tầng). Phát hiện lỗi client D-CAM
+    (bàn cá đời B ném `getScreenToWorldPoint` của null khi chạm) ⇒ 2400 trên cổng chỉ mở khi bản phát hành có vá D-CAM + IPMaster1.
+  - Kiểm của lead trên `6ad81eb0`: build 0/0; Architecture 98/98; Ledger `*Reconcil*` TRỌN 350/350; `tools/test_worker_commands.py` OK. B5.2:
+    `node --test e2e/genb-fish-frames.test.mjs` 3/3; không đụng `backend/` hay `deploy/`.
+- **Deploy 1**: 03:12:50Z → 03:20:13Z, exit 0. Cả 6 ảnh `22314203`; "Pending migrations: 0"; game-probe PASS 71; 0 dòng Error/Critical; nhãn
+  `platform.worker.commands` có `reconcile-catch-up` (không chạy lệnh trên prod); đối soát sạch 03:25:44Z.
+- **Gộp 2** (fast-forward `9a5d008f` → `4ecab4e6`, không migration): `0879179d` bản ghi vàng Sunwin (20.000 ván, SHA-256 cố định, commit riêng
+  chạy trên mã CŨ) · `4ecab4e6` L1 — `LiengVariants` (gid 5 một vòng, gid 2005 ba vòng), `RoundSetup` nhận `LiengRuleSet`. Lead soát: gid 5 có
+  `BettingRounds` = 1 ⇒ nhánh "mở vòng mới" không chạy, bản ghi vàng khớp từng byte; host cổng chưa có 2005 (bước L2).
+  - Kiểm của lead: build 0/0; Architecture 98/98; `Games.Lieng.Tests` 98/98; GameHost `*Lieng*` 44/44 (có PG); Admin `*CardReplay*` 4/4.
+- **Deploy 2** (gamehost + admin): 03:26:16Z → 03:32:36Z, exit 0. gamehost / admin `4ecab4e6`; api / worker giữ `22314203`. "Pending migrations: 0";
+  game-probe PASS 71; 0 dòng Error/Critical. game-probe không xét bàn chơi nên lead đọc `game.card_round` (chỉ đọc): Liêng gid 5 trên host mới giữ
+  16 ván từ 03:30:21Z, ván đầu kết thúc 03:36:37Z (status 2, như 6.328 ván 3 ngày qua) — ván bài có bot kéo vài phút, các game bài khác cùng nhịp.
+- **Gộp 3, chỉ e2e + docs** (fast-forward `4ecab4e6` → `211e006b`): Bắn Cá B5.2b — cờ `E2E_FISH_RELEASED=1` biến điều kiện mở 2400 trên cổng (vá D-IPM
+  `IPMaster1` + vá D-CAM) thành một phép đỏ / xanh trên bản phát hành. Lead kiểm: `node --check` hai tệp e2e; cây backend không đổi. Ghi chú phối hợp:
+  cổng của `genb-local` (18700–18706) là hằng ⇒ cả máy chỉ chạy một lượt e2e mỗi lúc.
+- **Kế:** lead cổng deploy lại hai cổng ở commit của mục này (M5c + L1); Liêng L2, Poker / Xì Tố đời B, Live C7 phần còn lại.
+
 ## 2026-12-15 — Bắn Cá đời B, B5.2b: cờ `E2E_FISH_RELEASED` — điều kiện mở 2400 thành một phép kiểm đỏ/xanh (nhánh `wip/b52`)
 
 - **Việc** (lead cổng duyệt 15/12): mở 2400 trên một cổng khi bản client phát hành có vá D-CAM và `IPMaster1`, VÀ pha `fish` chạy với
