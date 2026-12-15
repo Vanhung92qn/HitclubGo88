@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Việc chung, làn TX MD5: hợp đồng dây slot lớn đời B (Thần Tài trước) và plan nối 2204 — chỉ tài liệu (nhánh `portal/slot-lon-genb`)
+
+- **Việc**: lead cổng giao: đọc client Go88 (đối chiếu Hitclub) cho các slot lớn, viết hợp đồng dây, và plan nối Thần Tài 2204 vào host. Chưa
+  viết mã. Tệp:
+  - `docs/cong/go88/HOP-DONG-SLOT-LON.md` (mới), gồm:
+    - Thần Tài: đọc đủ, mọi ô kèm `file:dòng`;
+    - Tây Du Ký, Bóng Đá, Mèo Tài Lộc: khảo sát;
+    - Ktek: điểm vào;
+    - Hitclub khác gì; Phụ lục A gồm lệnh kèm kết quả.
+  - `docs/cong/go88/THIET-KE-SLOT-LON.md` (mới): plan 6 bước, mỗi bước có verify và đột biến; danh sách tệp sẽ chạm. Gửi lead duyệt.
+  - `docs/cong/go88/README.md` §3: hai dòng.
+- **Phát hiện chính** (client Go88 `fd806d6ac`, Hitclub `3af144a63`):
+  - Bảng dòng: client ghi cứng 25 dòng và không đọc `ls` của 1300. So với Sunwin, lid 3↔4 và 9↔10 đổi chỗ.
+    - Báo làn So luật A ⇒ máy 2204 đánh số theo client (`f5a7b30f`). Dây không hoán vị lid.
+  - Ô Sunwin không có mà dây đời B phải có:
+    - `fss` của 1300 đủ 3 mức theo thứ tự, vì nhãn mức tra theo vị trí;
+    - `iJ`, `bw`, `hFS` ở cấp ngoài của 1302;
+    - vật kết thúc vòng thưởng mang `id: −1` (máy giữ đèn ở item 0);
+    - 1310 `J` tới trước 1302 của lượt nổ;
+    - **1309 phải có trả lời**, không thì màn X2 nằm im.
+  - Hôm nay host đời B không trả lời 1300 / 1302 của gid 204 và 218, mà ô sảnh vẫn hiện ⇒ người chơi mở game thấy máy quay mãi. Plan bước 1
+    đóng lỗi này.
+  - Gid của Go88 không phải game Sunwin cùng số:
+    - 205 là Bóng Đá (sinh đôi Thần Tài, **không có ô sảnh** ở cả hai client);
+    - 218 là Tây Du Ký (vẽ lại Avenger, lid 0↔1 đổi chỗ; X2 chết: scene không có thành phần X2).
+  - 224 Mèo Tài Lộc là họ máy mới: 6×5 rơi tầng, trả theo số lượng.
+  - Ktek là giao thức thứ tư (REST + socket.io v2 + XOR). `/app-config.json` của cổng để `API_URL` rỗng.
+- **Quyết định đã có** (ghi trong HĐ mục 9 và plan mục 6):
+  - So luật A: bảng dòng riêng; bộ hệ số ≥ 6 Bonus giữ {3,4,5}; `−1` đổi ở tầng dây.
+  - Lead cổng chốt trần X2 2204 = 3 (`e007a507`).
+  - Phương ngữ đồng ý seam: hai móc mặc định trên `IBigSlotWire`; lớp ở `Games/Slots/ThanTai/WildPops`; tệp nóng thêm khối riêng.
+- **Chờ lead**: trả lời 1309 ở mọi nhánh (quy tắc 19); tính lại `wls` / `jpWL` thay vì lưu (không cần V609); ngưỡng `bw`; duyệt plan.
+- **Cách làm, đánh đổi**:
+  - Hai lượt trinh sát chỉ-đọc (Tây Du Ký + Bóng Đá; Mèo Tài Lộc + Ktek), trong khi người lập đọc Thần Tài.
+  - Mọi dòng Thần Tài, và các dòng then chốt của lượt trinh sát, được mở lại trước khi ghi ([ĐỌC]); phần còn lại gắn [AGENT].
+  - Hai chỗ nháp sai, đã sửa trước commit: `RC.setResult` ở :259-270 (không phải :233-245); socket mini rớt thì về sảnh (BS `WS_CLOSE`), không
+    gửi lại lượt.
+  - Bảng trả Mèo Tài Lộc mới đọc bằng mắt từ ảnh xoay ⇒ phải đọc lại trước khi dùng.
+- **Việc chờ** (lead chung, 15/12, không chặn; ghi theo yêu cầu, chưa làm):
+  - `GameSwitchCache.ReadAsync` đọc tuần tự, mỗi game một câu, trong khi `DoubtSince` đặt ở đầu lượt.
+  - Với N game trong bộ đệm của `CardTableHosting`, mỗi câu chậm cỡ 10 s / N là đủ để các game cuối bị coi là "cũ", dù DB vẫn trả lời.
+  - Khi thêm game vào bộ đệm đó, đổi sang một câu cho cả lô (`WHERE game_id = ANY(...)`).
+
 ## 2026-12-15 — Live đời B: tip người chia ở Tài Xỉu Live và Xóc Đĩa Live (15017 / 14017) — 13 món, dòng tip `c` 999, tiền đi lõi tip có sẵn (nhánh `portal/live-genb`)
 
 - **Việc:** bước "sau L4 — tip ảo" của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4; lead cổng giao làm ngay trong lúc L5 chờ đo 8 và duyệt cả 6 điểm

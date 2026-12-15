@@ -1,0 +1,717 @@
+# Hợp đồng dây — Slot lớn đời B (Go88, Hitclub): Thần Tài (204), Tây Du Ký (218), Bóng Đá (205), Mèo Tài Lộc (224), slot Ktek
+
+Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — những gì client đời B trao đổi với server ở các slot lớn của sảnh.
+- Thần Tài: đọc đủ, mã chuẩn 2204.
+- Tây Du Ký, Bóng Đá, Mèo Tài Lộc: mới khảo sát dây.
+- Slot Ktek: chỉ điểm vào và socket.
+
+Mục lục:
+- 1 Phạm vi, nguồn, ký hiệu
+- 2 Chung cho slot lớn đời B
+- 3 Thần Tài (204 → 2204)
+- 4 Tây Du Ký (218)
+- 5 Bóng Đá (205)
+- 6 Mèo Tài Lộc (224)
+- 7 Slot Ktek: điểm vào
+- 8 Hitclub khác gì
+- 9 Câu hỏi mở
+- Phụ lục A: lệnh cho khẳng định "không có"
+
+Plan nối Thần Tài 2204 vào host: [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md), cùng thư mục.
+
+## 1. Phạm vi, nguồn, ký hiệu
+
+**Nguồn** (HEAD lúc đọc):
+- Go88 `H:\clients\go88-m1`, nhánh `portal/go88-m1`, HEAD `fd806d6ac`. Đường dẫn tính từ `assets/scripts/`, trừ khi ghi khác.
+  - Các tệp slot dẫn dưới đây không đổi so với bản gốc `e50fabe2a`.
+  - Hai chỗ vá của cổng chạm vùng này: JN:85-91 (mục 3.8), và tệp sảnh đổi tên thành `_frompack/configLobby.json` (bản gốc
+    `configLobby_3b7c5b6e.json`).
+- Hitclub `H:\clients\hitclub`, nhánh `portal/hitclub-m1`, HEAD `3af144a63`: mục 8.
+- Backend main `e08860bc`, đường dẫn tính từ `backend/src/`. Các tệp dẫn đọc ở `7a0793e0`; `git diff 7a0793e0 e08860bc` không chạm tệp nào
+  trong số đó.
+- Máy 2204: nhánh `portal/thantai-2204` của làn So luật A, HEAD `e007a507`.
+
+Tài liệu cùng họ, tệp này không lặp lại:
+- **HDSL** — hợp đồng slot lớn Sunwin, `../../HOP-DONG-SLOT-LON.md`.
+- **HDMS** — khung chung slot đời B: phong bì, mã lỗi, cmd 10000, `317`, REST. Ở [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md).
+- **HDDN** — đăng nhập và cấu hình: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md).
+
+Tệp này chỉ ghi chỗ slot lớn khác.
+
+Ký hiệu:
+- **[ĐỌC]** — người lập mở đúng dòng đó ngày 2026-12-15. Mục 3 toàn bộ là [ĐỌC], trừ chỗ có nhãn khác.
+- **[ĐO]** — đo trên tệp: đọc scene/prefab bằng `json`, cắt atlas bằng PIL, `diff` sau khi chuẩn hoá `T###`.
+- **[AGENT]** — một lượt trinh sát chỉ-đọc cùng ngày mở dòng đó. Mục 4–7 dùng nhãn này; dòng nào người lập đã tự mở lại thì ghi [ĐỌC].
+- **[SUY]** — suy luận, chưa kiểm.
+
+Viết tắt — client Go88, dưới `assets/scripts/`:
+
+| Viết tắt | Tệp | Viết tắt | Tệp |
+|---|---|---|---|
+| TTC | `T750/ThanTaiController.ts` | SRH | `T075/SlotRequestHandle.ts` |
+| X2C | `T750/X2Controller.ts` | SM | `T075/SlotMessage.ts` |
+| MGC | `T750/MinigameController.ts` | LBC | `T075/LinesBgController.ts` |
+| LSCT | `T750/LSCView_ThanTai.ts` | RC | `T075/RollerController.ts` |
+| LSHT | `T750/LSHView_ThanTai.ts` | SLC | `T075/SlotLSCView.ts` |
+| PST | `T749/PopUpSettingThanTai.ts` | SLH | `T074/SlotLSHView.ts` |
+| CC | `T073/ColumnController.ts` | TCLH | `T074/TableCellLSH.ts` |
+| DLC | `T073/DrawLineController.ts` | TCLS | `T073/TableCellLSC_Slot.ts` |
+| MGN | `T589/MiniGameNode.ts` | MCH | `T642/MessageCardGameHandler.ts` |
+| LGLH | `T589/LobbyGameLaunchHandler.ts` | MGD | `T606/MiniGameData.ts` |
+| JN | `T588/JackpotsNode.ts` | JI | `T588/JackpotItem.ts` |
+| BS | `T070/BaseScene.ts` | GBC | `_bundle/GameBundleConfig.ts` |
+| SU | `T639/StringUtil.ts` | AVG | `T682/AVGController.ts` (Tây Du Ký) |
+| SFC | `T679/SFController.ts` (Bóng Đá) | SCC | `T676/SlotCandyController.ts` (Mèo Tài Lộc) |
+| CL | `assets/_frompack/configLobby.json` | TTF | `assets/subgames/thantai/ThanTai/ThanTai.fire` |
+
+Mã của ta, dưới `backend/src/`:
+
+| Viết tắt | Tệp |
+|---|---|
+| SC | `Platform.GameHost/Games/Slots/SlotCommands.cs` |
+| SW | `Platform.GameHost/Games/Slots/SlotWires.cs` |
+| SB | `Platform.GameHost/Games/Slots/SlotBoard.cs` |
+| SD | `Platform.GameHost/Realtime/Dialects/SocketDialects.cs` |
+| BSF | `Platform.Protocol/Slots/BigSlotFrames.cs` |
+| SSS | `Platform.Infrastructure/Games/Slots/SlotSpinStore.cs` |
+| SJH · SJB | `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs` · `SimmsJsonRest.Boards.cs` |
+
+## 2. Chung cho slot lớn đời B
+
+**Socket**
+- Socket mini, zone `"MiniGame"`, plugin `"slotMachinePlugin"`. Cùng lớp gửi với Mini Poker / Kim Cương (HDMS §1; SRH:14-26).
+- Chỉ JSON văn bản (HDMS §8 dòng 1).
+- `WSMiniGamesHandle.sendData` **bỏ im lặng** khung gửi khi socket chưa mở hoặc chưa đăng nhập (`T642/WSMiniGamesHandle.ts:101-111`) [AGENT].
+
+**Khung lên**: `JSON.stringify([6,"MiniGame","slotMachinePlugin",{cmd,gid,…}])`. `[0]` là số 6; mọi ô thân là số (SRH:20-103).
+
+**Khung xuống**: `[5,{cmd,…}]` → `MGN.onReceiveMessageMiniGame` → `cc.director.emit(WS_RECIEVE_MINIGAME_MESSAGE, cmd, frame, body)`
+(MGN:894-911).
+- MiniGameNode là nút gốc giữ qua mọi cảnh (MGN:385).
+- Phát khung chỉ khi `isActiveMiniGame` bật (MGN:895). Ô này là `@property`, mặc định `true` (MGN:338-339), và không chỗ nào trong mã gán lại
+  (Phụ lục A).
+- Mini Poker / Kim Cương đang chạy thật trên cổng qua đúng nhánh này ⇒ nhánh có bật.
+
+**Cảnh**
+- Slot lớn là **cảnh riêng**, mở từ ô sảnh có `sceneName` (LGLH:100-101).
+- LGLH chặn trong các trường hợp sau (LGLH:107-160):
+  - `isDenyGame`, `comingSoon`, chưa có token;
+  - `isMaintenance`: id của ô nằm trong `listMaintenance` của cấu hình;
+  - ô kiểu `"Mini"` mà socket mini chưa mở;
+  - ô kiểu `"None"`/`"Ktek"` chỉ kiểm mạng.
+- Server hôm nay **không gửi** `listMaintenance` (Phụ lục A). Game đóng được báo bằng lời từ chối lượt quay (mục 2 cuối).
+
+**Lệnh dùng chung**: số ở SM:1-14 — 1300, 1301, 1304, 1303, 1305, 1308, 1302, 1307, 310, 1306, 1309, 1310.
+
+**Rời cảnh khi socket rớt**: socket mini đóng sau khi đã đăng nhập ⇒ BS:960-964 phát `WS_CLOSE` (MGN:1134-1139) ⇒ cảnh slot về sảnh (Thần Tài
+TTC:1022-1026; Mèo Tài Lộc SCC:1093-1097 [AGENT]).
+
+**Số dư**: như HDMS §6 — client không hỏi số dư, server đẩy `317` trên socket card sau mỗi thay đổi đã COMMIT. Slot lớn có thêm vài điểm,
+ở mục 3.11.
+
+**Phía ta hôm nay** (main `e08860bc`):
+- Bảng dây đời B chỉ có Mini Poker 199 và Kim Cương AnyTwo 202→2202 (SD:90-94).
+- 1300 hay 1302 mang gid 204 / 205 / 218 / 224 tra `SimmsJsonSlots.Of(gid)` ra null ⇒ **không trả lời**: SC:98-102 cho 1302, SC:284-287 cho
+  1300.
+- Ô sảnh `vgs_204`, `vgs_218` (kiểu `"Mini"`) và `vgmn_224` (kiểu `"None"`) đang hiện.
+  - Bản sảnh server gửi trùng từng ô với CL [ĐO: so JSON đã chuẩn hoá], ở `Platform.Api/Dialects/SimmsJson/Lobby/go88.configLobby.json`.
+  - Người chơi mở Thần Tài hay Tây Du Ký: 1300 không được trả lời, và 1302 làm **máy quay mãi** (client không có đồng hồ cho lượt quay:
+    TTC:477-528).
+  - Lỗi này có từ trước; plan đóng nó ở bước 1.
+- Khi đã có dây, game đóng công tắc vẫn được trả lời đủ:
+  - 1300 trả hũ; lượt quay bị từ chối với lời "Game đang tạm dừng để bảo trì. Vui lòng quay lại sau." (SC:20, 249, 275-278);
+  - chơi thử cũng bị từ chối như vậy (SC:401).
+
+## 3. Thần Tài (204 → 2204)
+
+Mã chuẩn **2204** = bản `WildPops`:
+- luật ở `../SO-LUAT-NHOM-A.md` §22;
+- máy ở `Games.Slots/ThanTai/WildPops/ThanTaiWildPopsMachine.cs`, của làn So luật A (nhánh `portal/thantai-2204`).
+
+Client gọi **204**: `GAME.THAN_TAI = 204` (MCH:95), `GAMEID.THAN_TAI = "vgs_204"` (MCH:160). Như Kim Cương (HDMS §1), dây ánh xạ hai chiều:
+vào 204 → 2204, ra 2204 → 204.
+
+### 3.1 Vào game
+
+| Bước | Dây / hành vi | Nguồn |
+|---|---|---|
+| Ô sảnh | `{id:"vgs_204", sceneName:"ThanTai", type:"Mini", cayHu:true, comingSoon:false, checkDownload:true, jackPotType:"Mini", jackPotDefault:["5,000,000","100,000,000","3,000,000,000"]}` | CL:444-469 |
+| Bundle | `"ThanTai": "thantai"`, phụ thuộc `game_chung`. Mã của cảnh nằm ở mã chính, bundle không có tệp mã | GBC:84, 206; `../SO-LUAT-NHOM-A.md` §22 [ĐO] |
+| Mở cảnh | `GamePlayManager.gameID = 204` (TTC:157). `start()` gửi 1300 (TTC:286); mỗi lần trang lấy lại tiêu điểm cũng gửi 1300 (TTC:345) | |
+| Lọc khung | `t.gid == GAME.THAN_TAI \|\| cmd == 310` (TTC:387). So **lỏng** `==` ⇒ `gid` là số 204 (chuỗi `"204"` cũng qua). Khung mang 2204 bị bỏ im lặng | |
+| Rời game | Gửi 1301 rồi về sảnh (TTC:793-812). Đang ở vòng thưởng thì không cho rời: "Đang trong game Lì Xì Hái Lộc" (TTC:794-795) | |
+
+### 3.2 Lệnh client gửi
+
+| cmd | Thân (đúng từng ký tự) | Gửi khi nào | Nguồn |
+|---|---|---|---|
+| 1300 | `{cmd:1300, gid:204}` | Mở cảnh, lấy lại tiêu điểm, vòng nối lại (mục 3.10) | SRH:20-26; TTC:286, 345, 372 |
+| 1301 | `{cmd:1301, gid:204}` | Rời game; bước đầu vòng nối lại | SRH:27-33; TTC:377, 800 |
+| 1302 | `{cmd:1302, aid:1, b, gid:204, ls:[0,1,…,n−1]}` | Bấm quay, tự quay, lượt miễn phí | SRH:34-46; TTC:525 |
+| 1302 gửi lại | như trên, với `currentBet` và `currentLine` | Trả lời 1300 tới khi máy còn quay (mục 3.10) | TTC:409 |
+| 1307 | `{cmd:1307, aid:1, b:10000, gid:204, ls:[0..24]}` | Bấm quay khi đang chơi thử | SRH:67-79; TTC:516-520 |
+| 1306 | `{cmd:1306, aid:1, gid:204}` | Chọn một bao lì xì X2 | SRH:80-87; X2C:177-186 |
+| 1309 | `{cmd:1309, aid:1, gid:204}` | Xem dưới bảng | SRH:96-103 |
+
+1309 được gửi khi:
+- bấm "Dừng", kể cả khi vừa mở màn X2 mà chưa chọn lần nào: nút "Dừng" hiện ngay từ đầu (X2C:73, 127-137);
+- 2 s sau một lần thua (X2C:104-106);
+- ngay sau lần chọn thứ 3 (X2C:122-125);
+- khi 1302 bị từ chối kèm `c === 1309` (TTC:419-421).
+
+Ghi chú:
+- **`ls` luôn là tiền tố** `0..n−1`, với `n` là số dòng từ 1 tới 25 (SRH:35-37).
+  - Nút dòng tăng 1→25 rồi về 1 (TTC:542-547).
+  - Nút này bị khoá khi đang quay, chơi thử, còn lượt miễn phí, hay tự quay (TTC:530-556).
+  - Số dòng và mức cược được nhớ ở `localStorage` (TTC:551, 579-580, 978-1003). Mặc định 25 dòng, mức 100 (TTC:88-89, 980, 985).
+- **`b`** = `jackpotInfor[i].b` (TTC:574), tức `Js[i].b` của 1304.
+  - Nút mức chỉ chạy khi `jackpotInfor.length == 3` (TTC:564).
+  - Nhãn mức tra theo `betTexts = ["100","1K","10K"]` (TTC:93, 565) ⇒ ba dòng `Js` phải theo thứ tự 100, 1.000, 10.000.
+- Client **không gửi** 1303, 1305, 1308, 1311 cho 204 (Phụ lục A).
+
+### 3.3 Khung server gửi mà client xử lý (TTC:385-451)
+
+| cmd | Ô client đọc | Bắt buộc / thiếu thì sao | Nguồn |
+|---|---|---|---|
+| 1300 | `lss[0].{m, ex2, gs}`; `fss[i].{fs, b, ls}` | Xem ngay dưới bảng. **Không đọc** `ls`, `Js`, `taxes`, `as*` | TTC:389-410 |
+| 1304 | `Js[i].{b, J}` | Cần đủ 3 dòng theo thứ tự mức (TTC:611-613; nút mức TTC:564). Không đọc `gid` trên dòng | TTC:411-413, 606-625 |
+| 1302 · 1307 lỗi | `mgs`, `c` | Xem ngay dưới bảng | TTC:416-423, 596-601 |
+| 1302 · 1307 kết quả | `wls`, `mX`, `sbs`, `sid`, `fss`, `iJ`, `bw`, `hFS`, `hMG`; `MG` và `lsp` kiểm bằng `in` | Xem ngay dưới bảng | TTC:424-436, 648-670 |
+| 1306 | `iid`, `crd`, `mgs` | `iid` null hay thiếu ⇒ popup `mgs` nếu có, màn X2 vẫn mở. Có `iid` ⇒ `initDataGameX2`, nhãn thắng = `crd` | TTC:438-440; X2C:85-126 |
+| 1309 | — | Đóng màn X2, tắt nút X2, vẽ lại số dư. **Màn X2 chỉ đóng khi nhận khung này** (mục 3.7) | TTC:441-446 |
+| 1310 | `J` | `jackpotWonMoney = J`: số in trên màn nổ hũ (TTC:619). Ô này khởi đầu 0 và không được đặt lại giữa các lượt (TTC:135; `resetAllData` TTC:766-784) ⇒ thiếu 1310 thì màn hiện 0 hoặc số của lần nổ trước | TTC:447-448 |
+| 310 | — | Lọt qua bộ lọc (TTC:387), nhưng không có `case` nào | TTC:388-449 |
+
+Ô của 1300:
+- **`lss`**: chỉ đọc `lss[0]`.
+  - `m` → `moneyExchange` và nhãn thắng.
+  - `ex2` truthy ⇒ bật nút X2. Có thêm `gs` truthy ⇒ mở lại màn X2 với `m`.
+  - Thiếu hay rỗng ⇒ bỏ qua.
+- **`fss`**: được đọc dù `lss` có hay không. Client lặp mọi phần tử; phần tử thứ `i` có `fs > 0` ⇒ `freeSpins = fs`, `currentBet = b`,
+  `currentLine = ls.length`, nhãn mức = `betTexts[i]` (TTC:391-398).
+  - 🔴 Nhãn mức lấy theo **vị trí `i`**, không theo `b`. ⇒ `fss` phải có đủ ba mức theo thứ tự 100, 1.000, 10.000; mức không còn lượt thì
+    để `fs: 0`.
+  - Server Sunwin chỉ gửi mức còn lượt: `remaining > 0` ở SSS:115, rồi BSF:65-69. Gửi như vậy cho Go88 thì nhãn ghi "100" mà lượt quay đi ở
+    mức 10.000.
+- Sau đó, nếu máy còn quay và không ở giữa vòng huỷ đăng ký ⇒ gửi lại 1302 (TTC:409).
+
+1302 / 1307 lỗi:
+- **Có khoá `mgs`** là lỗi (`"mgs" in t`), kể cả khi giá trị là `null` hay `""`.
+- Máy đang quay ⇒ popup `mgs`, rồi dừng máy (TTC:596-601).
+- `c === 1309` ⇒ client gửi 1309.
+- ⇒ Khung thành công **không được có khoá `mgs`**.
+
+Ô của 1302 / 1307 kết quả (`showResult`, TTC:648-670):
+- **`sbs`** bắt buộc: 15 mã, `sbs[hàng × 5 + cuộn]`, hàng 0 = **dưới** (mục 3.4). `RC.setResult` đọc `t.length` (RC:259-270).
+- **`wls`** bắt buộc là mảng, rỗng được: `LBC.setResult` đọc `t.length` và `t[e].lid` (LBC:140-145).
+  - Chỉ đọc `lid`, phải là **số**: chuỗi `"3"` cộng 1 thành `"31"`.
+  - `crd` và `iJ` trên từng dòng không đọc.
+- **`mX`** = tổng tiền của lượt (dòng + vòng thưởng + hũ):
+  - nhãn thắng (TTC:626-641) và màn thắng lớn (TTC:717);
+  - lúc mở vòng thưởng nhãn hiện `mX − MG.m` (MGC:59), lúc vòng thưởng xong hiện `mX` (MGC:223).
+- **`fss`** là **số**: lượt miễn phí còn lại sau lượt này, gán thẳng vào `freeSpins` (TTC:649). Khác Sunwin, nơi client tự tính hiệu (HDSL §5).
+- **`iJ`** ở **cấp ngoài**, truthy ⇒ màn nổ hũ (TTC:429, 730-745). Sunwin chỉ có `iJ` trong `wls` (BSF:121).
+- **`bw`** truthy ⇒ màn thắng lớn, in `mX` (TTC:430, 707-729). Sunwin không có ô này; client Sunwin tự tính `mX ≥ 100 × b` (HDSL §4).
+- **`hFS`** truthy ⇒ hoạt cảnh FREE 4 s trước khi hiện số lượt (TTC:431, 684-706).
+- **`hMG`** truthy và `MG` khác null ⇒ vòng thưởng (mục 3.6).
+- **`lsp.ex2`** truthy và không tự quay ⇒ bật nút X2 khi máy dừng (TTC:677-683). Không đọc `lsp.m` và `lsp.gs`: màn X2 lấy `moneyExchange` =
+  `mX` (TTC:757-760).
+- **`sid`** được gán vào `sessionID` rồi không dùng (TTC:649; Phụ lục A).
+
+Khi `hasMiniGame`, `hasBigWin` hay `hasJackPot` còn bật, bấm quay **không làm gì** (TTC:500-502). Tự quay chờ các màn đó đóng (TTC:584-595).
+
+### 3.4 Lưới, ký hiệu, dòng
+
+**Lưới**: 5 cuộn × 3 hàng.
+- `sbs[i]` vào cuộn `i % 5` (RC:259-270).
+- Trong một cuộn, ô con 0 ở **dưới** (CC:93-105: `y` tăng từ `−h/2`) và nhận `sbs[cuộn]`. Sau khi dừng, ba ô con 0..2 hiện ba mã của cuộn
+  (CC:166-168).
+- ⇒ `sbs[hàng × 5 + cuộn]`, **hàng 0 = dưới**, như Sunwin (HDSL §1).
+- Màn chi tiết lịch sử theo cùng thứ tự: ô `p` ở hàng `⌊p/5⌋`; hàng 0 mang id 2, hàng 2 mang id 0 (LSCT:56-64; LSHT:53-61).
+
+**Ký hiệu**: atlas `assets/_atlas/slots_thantai.plist`, khung `thantai_symbol_1_<mã>` (LSCT:54); hình cắt bằng PIL [ĐO].
+
+| Mã | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hình Go88 | Wild (vàng thỏi) | Jackpot (Thần Tài) | chữ "Tài" | Bao lì xì | Đào | A | K | Q | J | Scatter (lân) | Bonus (em bé) |
+| Sunwin, cùng mã | Wild | Jackpot | Cóc vàng | Tiền xu | Pháo | A | K | Q | J | Scatter | Bonus |
+
+- Thứ tự mã trùng Sunwin.
+- Bảng trả trên ảnh (`slots_thantai_bangthuong`, khung `_2`): "Tài" 20/75/500, lì xì 16/60/375, đào 12/45/275 — đúng giá của mã 2, 3, 4 bên
+  Sunwin [ĐO]. `../SO-LUAT-NHOM-A.md` §22 ghi "KHỚP (khác hình)".
+- Client coi mã 10 là Bonus (`getBonusCount`, TTC:785-792; MGC:143) và mã 9 là Scatter (LSCT:117-133).
+
+**Dòng** — 🔴 **client giữ bảng 25 dòng của riêng nó**, không đọc `ls` của 1300.
+- Bảng là `linesData` ở LBC:10, chép nguyên văn ở LSCT:33 và LSHT:33.
+- `wls[].lid` = k được vẽ theo `linesData[k]`: `setResult` đẩy `lid + 1` (LBC:143), và nhãn số `n` gắn `linesData[n − 1]` (LBC:52, 82).
+- Trong bảng này **0 = hàng TRÊN**:
+  - đường vẽ: `y = h/2 − h/6 − v·h/3` (DLC:33, 38, 47);
+  - ô được làm sáng: tìm ô con có `id === v` (RC:272-283; LBC:104-105), mà ô con 0 (dưới) mang id 2 (CC:100).
+- ⇒ Đường đi theo hàng của `sbs` (0 = dưới) là `2 − v`.
+
+| lid | `linesData` (0 = trên) | theo hàng `sbs` (0 = dưới) | lid | `linesData` | theo `sbs` |
+|---|---|---|---|---|---|
+| 0 | 1 1 1 1 1 | 1 1 1 1 1 | 13 | 0 1 0 1 0 | 2 1 2 1 2 |
+| 1 | 0 0 0 0 0 | 2 2 2 2 2 | 14 | 2 1 2 1 2 | 0 1 0 1 0 |
+| 2 | 2 2 2 2 2 | 0 0 0 0 0 | 15 | 1 1 0 1 1 | 1 1 2 1 1 |
+| **3** | 2 1 0 1 2 | **0 1 2 1 0** | 16 | 1 1 2 1 1 | 1 1 0 1 1 |
+| **4** | 0 1 2 1 0 | **2 1 0 1 2** | 17 | 0 0 2 0 0 | 2 2 0 2 2 |
+| 5 | 1 0 0 0 1 | 1 2 2 2 1 | 18 | 2 2 0 2 2 | 0 0 2 0 0 |
+| 6 | 1 2 2 2 1 | 1 0 0 0 1 | 19 | 0 2 2 2 0 | 2 0 0 0 2 |
+| 7 | 0 0 1 2 2 | 2 2 1 0 0 | 20 | 2 0 0 0 2 | 0 2 2 2 0 |
+| 8 | 2 2 1 0 0 | 0 0 1 2 2 | 21 | 1 0 2 0 1 | 1 2 0 2 1 |
+| **9** | 1 2 1 0 1 | **1 0 1 2 1** | 22 | 1 2 0 2 1 | 1 0 2 0 1 |
+| **10** | 1 0 1 2 1 | **1 2 1 0 1** | 23 | 0 2 0 2 0 | 2 0 2 0 2 |
+| 11 | 0 1 1 1 0 | 2 1 1 1 2 | 24 | 2 0 2 0 2 | 0 2 0 2 0 |
+| 12 | 2 1 1 1 2 | 0 1 1 1 0 | | | |
+
+So với dòng của máy Thần Tài Sunwin (HDSL §10.3):
+- 21 dòng trùng. Hai cặp **đổi chỗ** (in đậm): lid 3 ↔ 4 và lid 9 ↔ 10 [ĐO: so từng dòng].
+- Làn So luật A soát lại và thấy bảng này trùng bảng Hải Tặc Sunwin (`HaiTacMachine`): một nguồn thứ hai xác nhận.
+- Giữ dòng Sunwin cho 2204 thì sinh hai lỗi:
+  - (a) dòng trúng mang lid 3/4/9/10 bị vẽ qua sai ô;
+  - (b) người chơi chọn 4 hay 10 dòng (vì `ls` là tiền tố) được tính trên một đường mà client không vẽ.
+- Ảnh luật (`thantai_bangthuong`, khung `_3`) chỉ vẽ các nhóm dòng chồng lên nhau, không ghi số dòng ⇒ không phân xử được [ĐO]. Bảng trong mã
+  client là thứ người chơi thấy.
+
+**Đã sửa ở máy** (So luật A, `f5a7b30f`, 15/12; gửi lead cổng cùng gói T0–T4):
+- `ThanTaiWildPopsMachine` chép nguyên bảng client vào `ClientLines` và đọc ngược hàng (`2 − v`) (`ThanTaiWildPopsMachine.cs:61, 74`).
+- Bảng Sunwin chuyển sang `ThanTaiClassicMachine`; băm vàng của 204 không đổi. RTP 2204 giữ 93,582%, nổ 1/5.769.
+- ⇒ **Dây không hoán vị lid.** `lid` trong `ls`, `wls`, `paylines`, `jpWL` và `game.slot_spin.paid_lines` của 2204 chính là lid của client.
+
+### 3.5 Quay miễn phí
+
+- Client không có lệnh quay miễn phí. Khi `freeSpins > 0`, nó gửi 1302 thường với `currentBet` và `currentLine` (TTC:522-525), và không trừ
+  tiền trên nhãn. Server quyết lượt nào miễn phí, như Sunwin (HDSL §5).
+- Khi còn lượt thì nút mức, nút dòng và nút chơi thử bị khoá (TTC:537-538, 562-563, 873-876).
+- Cách đếm: `fss` của 1302 gán thẳng (TTC:649); `hFS` chỉ quyết có hoạt cảnh hay không (TTC:690-704).
+- Mở lại game khi còn lượt: 1300 `fss` (mục 3.3).
+  - Lượt miễn phí gắn với mức cược và **số** dòng (`ls.length`, TTC:396). Dòng của lượt miễn phí là tiền tố, như lượt đã trao nó.
+  - Máy Sunwin lưu dòng của chuỗi miễn phí (`game.slot_free_spin.lines`, SSS:115) ⇒ đủ để dựng `ls`.
+- Thoát chơi thử thì `freeSpins = 0` (TTC:901-903). Số lượt thật hiện lại ở 1300 lần sau.
+
+### 3.6 Vòng thưởng "Lì Xì Hái Lộc" rồi "Phú Tài Lộc" (MGC)
+
+`MG = {rate, m, items, stg:[{id, b2}]}`. `showResult` ghép từng `items[h]` với `stg[f].b2` có `id` bằng nó (so lỏng); không có thì dùng 0
+(TTC:652-665).
+
+| Bước | Hành vi | Nguồn |
+|---|---|---|
+| Mở | Sau hoạt cảnh 3,67 s. Nhãn thắng = `mX − m` | MGC:57-68 |
+| Hái lộc | 12 bao trên cây (TTF: `lixiBagsOnTree` 12 phần tử [ĐO]). Mỗi lần bấm lấy vật kế tiếp **theo thứ tự `items`**; bao nào hiện vật nào là việc của client | MGC:69-123 |
+| Kết thúc | Xem ngay dưới bảng | MGC:82-91 |
+| Giá một bao | `b2 × currentBet × currentLine` (tức `b2` × tổng cược). Chơi thử: `250.000 × b2` | MGC:106-109 |
+| Hệ số | 3 cửa "Phú / Tài / Lộc" (TTF: `outDoorItemsNode` 3 [ĐO]). Cửa được bấm hiện `rate`. Hai cửa kia hiện hai số còn lại của bộ theo số Bonus trên lưới: đúng 4 ⇒ {2,3,4}; đúng 5 ⇒ {3,4,5}; mọi số khác (3, hay ≥ 6) ⇒ {1,2,3} | MGC:139-190 |
+| Đếm giờ | Mỗi lần bấm: chờ 3 s rồi đếm 10 s; hết giờ ⇒ `finishedMinigame` (bỏ phần còn lại, vẫn in tổng) | MGC:191-209 |
+| Tổng | In `m / rate` "x" `rate` "=" `m`; nhãn thắng = `mX`; nhãn số dư về `gold` | MGC:215-230 |
+
+Kết thúc hái lộc:
+- 🔴 Vật có **`id = −1`** là bao rách: `0 == ++c` (MGC:84-85) ⇒ khoá các bao còn lại, sang bước hệ số. Vật sau nó không bao giờ hiện.
+- Không có vật `−1` ⇒ hết `items` thì bấm không làm gì, tới khi hết giờ đếm (MGC:82-83).
+
+Ghi chú:
+- Thứ tự giống Sunwin (HDSL §6): kết quả đã chốt trong 1302, client chỉ mở ra xem.
+- Dây khác Sunwin đúng một chỗ. Máy giữ đèn vỡ là **item 0** (`LuckyCatTreasure`, `lamp: 0`; giải là item 1–5) ⇒ dây đời B đổi item 0 thành
+  `id: −1`, ở cả `items` lẫn `stg`. So luật A đồng ý: luật giữ đèn ở item 0, việc đổi thuộc tầng dây (15/12).
+- Với ≥ 6 Bonus, luật giữ bộ {3,4,5} như họ (So luật A, 15/12). Hai cửa không chọn hiện số khác là tật hiển thị của client; cửa được chọn
+  vẫn đúng `rate`, tiền không lệch.
+- `m` phải chia hết cho `rate`, không thì dòng in bị lẻ. Máy tính `m` = Σ giải × tổng cược × `rate` nên luôn chia hết [SUY].
+
+### 3.7 X2 "Minigame X2" (X2C)
+
+| Bước | Hành vi | Nguồn |
+|---|---|---|
+| Mở | Nút X2 (bật bởi `lsp.ex2` hay `lss[0].ex2`) ⇒ màn 4 bao (TTF: `btnItems` 4 [ĐO]), in `m` và `2m − 0,02m`. Phí 0,02 ghi cứng, **không đọc `taxes`**. Nút "Dừng" hiện ngay | X2C:64-84; TTC:757-760 |
+| Chọn | Bấm một bao ⇒ khoá cả 4 bao, gửi 1306 | X2C:177-186 |
+| Thắng | `iid === 0` (so **chặt** ⇒ phải là số 0) ⇒ `crd` là tiền đang giữ; hiện "Tiếp" và "Dừng". "Tiếp" mở lại 4 bao, in `crd` và `round(1,98 × crd)` | X2C:90-97, 163-176 |
+| Thua | `iid ≠ 0` ⇒ 2 s sau tự "Dừng" ⇒ gửi 1309 | X2C:98-107 |
+| Trần | Sau **3** lần chọn (tính cả lần thua) ⇒ tự "Dừng" | X2C:122-125 |
+| Dừng | Gửi 1309 sau 0,2 s; `isClick` khoá nút tới khi **nhận trả lời 1309**. Có lần chọn và `crd ≠ 0` thì hiện popup chúc mừng với `crd` của 1306 cuối | X2C:127-162; TTC:441-446 |
+| Đóng bằng X | `hideX2Click` chỉ đóng khi chưa có lần chọn nào được trả lời (`!isMiniGameX2`), và không gửi gì | TTC:761-765; TTC:439 |
+
+- 🔴 **1309 phải được trả lời** `{cmd:1309, gid:204}`, kể cả khi người chơi bấm "Dừng" lúc chưa chọn lần nào.
+  - Không có trả lời thì màn X2 nằm im: "Dừng" đã khoá vì `isClick`, nút X không đóng vì `isMiniGameX2`.
+  - Cách gỡ duy nhất là nhánh nối lại trên điện thoại (TTC:365 đặt `isClick = false`), hoặc tải lại trang.
+- Sunwin khác: client không đọc trả lời 1309, và server hôm nay không trả lời (SC:543-587, mọi nhánh `return null`). Trả lời lúc nào để
+  không trái quy tắc 19: mục 9 câu 3.
+- Tiền nằm ở đâu (Sunwin Q10/Q11, `../../THIET-KE-SLOT-LON.md` §5.2):
+  - tiền thắng của lượt đã vào ví;
+  - lần lật đầu mở ký quỹ;
+  - 1309 thu ký quỹ về ví; X2 treo thì tự về ví ở lượt quay kế, hoặc sau 2 phút.
+  - ⇒ Một 1309 không kèm lần lật nào chỉ là "không có gì để thu".
+- Mở lại khi còn X2 dở: 1300 `lss[0].gs` (mục 3.3); màn hiện `m` và chờ chọn.
+- **Trần X2 2204: 3** (`ThanTaiWildPopsMachine.X2 = new Gamble(mostPicks: 3)`, So luật A `e007a507`), khớp việc client tự dừng sau 3 lần
+  chọn. Lead cổng chốt 15/12; ảnh không ghi trần. Bản Sunwin 204 giữ 5.
+  - Chạm trần thì server tự trả vào ví.
+  - 1309 mà client gửi ngay sau lần chọn thứ 3 khi đó là "không có gì để thu", vẫn phải được trả lời.
+
+### 3.8 Hũ
+
+**1304** — `{cmd:1304, gid:204, Js:[{b, J}…]}`:
+- ba dòng theo thứ tự 100, 1.000, 10.000;
+- nhãn hũ tra `Js[betTexts.indexOf(nhãn mức)].J` (TTC:610-625);
+- Sunwin ghi thêm `gid` trên từng dòng (BSF:177). Đời B không đọc ô này; nếu gửi thì phải là 204, không phải 2204.
+
+**1310** — `{cmd:1310, gid:204, J}`, với `J` là số in trên màn nổ hũ:
+- Màn này hiện sau khi máy dừng, mờ dần vào trong 1 s, rồi chạy số tới `jackpotWonMoney` (TTC:730-741, 619).
+- ⇒ 1310 phải tới **trước** 1302 của lượt nổ, hoặc cùng lúc. Đề xuất: hai khung trong một lần trả lời, 1310 đi trước.
+- Chơi thử in `Js[mức].J` (TTC:616-617) ⇒ không cần 1310.
+- Sunwin không gửi 1310 (HDMS §3.3).
+
+**Sảnh** (cmd 10000) — các dòng `{gid:204, b, aid:1, J}` như HDMS §3.3:
+- `MGD.addListJackPot` gom theo `gid` (MGD:110-135).
+- Khi đã có dòng 204, JN chạy nhánh hũ mini của sảnh (JN:84-92). Vá cổng ở JN:85-91 chỉ thêm phép kiểm `t[204]`: hết cần khi server gửi dòng
+  204, nhưng giữ cũng vô hại.
+- Phía ta: dòng 10000 của một game có trong bảng dây tự đi dưới `ClientGameId` (SB:32-34).
+
+Bấm ô hũ ở sảnh với mức `b`:
+- JI ghi `currentBet = b` và `betText = formatMoneyNumber(b)` vào `localStorage`, rồi mới mở cảnh (JI:84-87).
+- `formatMoneyNumber` ra "100", "1K", "10K" cho ba mức (SU:12-35) ⇒ khớp `betTexts`.
+
+### 3.9 Chơi thử
+
+- Bật nút "Chơi thử" ⇒ số dư giả 79.797.979, 25 dòng, mức 10K (TTC:865-910).
+- Bấm quay ⇒ client trừ 250.000 trên nhãn và gửi 1307 với `b:10000`, `ls:[0..24]` (TTC:516-520).
+- Không cho tự quay (TTC:235-238), không cho chọn dòng hay mức (TTC:534-535, 560-561).
+- Trả lời được đọc như 1302 (TTC:414-415). Vòng thưởng in theo 250.000 (MGC:107-109); màn nổ hũ in `Js[mức].J` (TTC:616-617).
+- Server Sunwin đã có 1307 cho slot lớn (`SlotTrialCommand`, SC:371-449): không tiền, không dòng sổ, không X2. Bản 2204 dùng lại, với khung
+  theo mục 3.3.
+
+### 3.10 Nhịp, nối lại
+
+- 🔴 **Mỗi 1302 / 1307 phải được trả lời**, bằng kết quả hoặc `{cmd, gid:204, mgs}`: máy không có đồng hồ (TTC:477-528; RC:163-168).
+- Socket mini đóng ⇒ về sảnh (mục 2, TTC:1022-1026).
+- Trên điện thoại, máy quay quá 20 s ⇒ `isResendBet` (TTC:361-366), rồi:
+  1. gửi 1301;
+  2. 0,5 s sau, gửi 1300 (TTC:367-380);
+  3. trả lời 1300 tới mà máy còn quay ⇒ **gửi lại 1302** (TTC:409).
+- `currentDateTime` được gán lại mỗi khung hình (TTC:361) ⇒ nhánh 20 s có chạy thật, khác Mini Poker / Kim Cương (HDMS §4).
+- Mỗi 1300 do lấy lại tiêu điểm (TTC:345) mà tới lúc máy còn quay cũng kéo theo 1302 gửi lại.
+- Trên điện thoại, lấy lại tiêu điểm sau hơn 5 (đơn vị do `BaseScene` truyền) ⇒ về sảnh (TTC:343-356).
+- 🔴 1302 gửi lại là một lượt **mới**: server không phân biệt được, nên trừ tiền lần nữa nếu lượt trước đã được ghi. Đây là câu 2 của
+  HDMS §10, áp cho slot lớn.
+- Sau lượt thắng, vòng thưởng, X2 hay nổ hũ, tự quay chờ các màn đóng (TTC:584-595, 696-700, 721-724, 746-755).
+
+### 3.11 Số dư
+
+Như HDMS §6, thêm ba chỗ:
+- Bấm quay chỉ trừ trên **nhãn** của cảnh: `updateMoneyInfor(userMoney − tổng cược)` (TTC:522-523), không trừ `GamePlayManager.gold`, và tắt
+  `isCanGetREFRESH_MONEY` (TTC:503). Phép chặn "Bạn không đủ số dư" đọc `gold` (TTC:268, 495).
+- Máy dừng ⇒ `refreshMoneyUI()` (TTC:305).
+  - Có vòng thưởng thì nhãn = `gold − MG.m`, tới khi vòng xong (TTC:332-333; MGC:227-229).
+  - Vậy `317` đẩy sau lượt phải đã gồm cả tiền vòng thưởng. Máy trả cả lượt trong một giao dịch sổ cái (SSS) nên đúng như vậy.
+- `update()` vẽ lại nhãn theo `gold` khi `isCanGetREFRESH_MONEY` bật, không chơi thử, không ở vòng thưởng (TTC:358-360).
+  - X2: nhận 1309 ⇒ vẽ theo `gold` (TTC:445).
+  - `317` của lần thu X2 tới sau đó thì `update()` tự vẽ lại.
+
+### 3.12 REST
+
+- Mọi tuyến dùng khoá profile của HDMS §7.
+- Thần Tài **không** mở bảng xếp hạng: không có lời gọi `showPopupXepHangGame` nào ở T749/T750 (Phụ lục A). Nút "Rank" trong cài đặt mở lịch
+  sử nổ hũ (PST:72-87).
+
+**Lịch sử cược (LSC)**
+- Gọi: `GET {bet_history_url}/?from=<(trang−1)×6>&size=6&game_id=vgs_204`, header `X-TOKEN` (SLC:57-75; PST:56-71).
+  - `bet_history_url` là `getSlotsTransactionURL` của HDMS §7.
+  - `numItemPerPage` = 6, ở `assets/resources/Slots/LSCView_ThanTai.prefab:7613` [ĐO].
+- Trả về `{data:[{_source, result}], total}`, như HDMS §7.1. `data` null ⇒ popup lỗi (SLC:85-93).
+- Ô của `_source` mà SLC:111-123 và TCLS:44-117 đọc:
+
+| Ô | Đọc thế nào | Bắt buộc |
+|---|---|---|
+| `id` | → `sessionId` (SLC:114), cột phiên | có |
+| `created_time_ts` | `convertTimeToString`, epoch mili giây | có |
+| `game_stake` | Tổng cược; 0 ⇒ lượt miễn phí (TCLS:99-101) | có |
+| `game_winlost` | Thắng **ròng**. Cột tiền = `game_winlost + game_stake`, tức tiền về; có `iFS` thì = `game_winlost` | có |
+| `game_your_bet` | **Chuỗi** JSON. Client gọi `indexOf("symbols")` trên mọi dòng ⇒ thiếu hay null là TypeError. Không chứa chữ `symbols` ⇒ dòng "Game X2", không có nút chi tiết | có |
+| ↳ `symbols` | 15 mã, thứ tự `sbs` | có |
+| ↳ `betlines` | Mảng các dòng đặt. Cột "số dòng" = `betlines.length`; mức dòng = `game_stake / betlines.length` (TCLS:55, 60). Thiếu ⇒ TypeError | **có** |
+| ↳ `paylines` | Mảng `lid` trúng. Màn chi tiết đọc `.length` và vẽ `listLines[lid]` (LSCT:68-74) ⇒ thiếu là TypeError khi bấm | **có** |
+| ↳ `wls` | Mảng tiền từng dòng trúng, cùng thứ tự `paylines` ⇒ chữ "Dòng N - Thắng X" (LSCT:101-102). Thiếu ⇒ bỏ chữ đó | không |
+| ↳ `jpWL` | Mảng `lid` nổ hũ. Có ô (kể cả `[]`) ⇒ cột chi tiết ghi "Nổ Hũ" (TCLS:67-72) ⇒ **chỉ gửi ở lượt nổ** | không |
+| ↳ `mnrws` | Tiền vòng thưởng ⇒ "Kích Hoạt Bonus Game" (TCLS:73-78) | không |
+| ↳ `hFS` / `iFS` | Lượt trao lượt miễn phí / lượt miễn phí ⇒ chữ ở cột chi tiết (TCLS:79-90) | không |
+| `game_ticket_status` | `"Running"` ⇒ "-" và "Chưa có kết quả" (TCLS:110-115) | không |
+
+**Lịch sử nổ hũ (LSH)**
+- Gọi: `GET {jackpot_history_url}?game_id=204&offset=<(trang−1)×6>&limit=6`, **không** token (SLH:34-49; TTC:831-849; PST:72-87).
+  Trang 6 dòng, ở `LSHView_ThanTai.prefab:7320` [ĐO].
+- Như HDMS §7.2, thêm các ô mà TCLH:37-74 đọc:
+  - `timestamp`;
+  - `content.displayName`, `content.betting`;
+  - `content.jackpot`, không có thì `content.jackpotCredit`, không có nữa thì "-";
+  - khi `content.gameId === 204` (so **chặt** ⇒ số): `content.sessionId`, `content.symbols` (15 mã), `content.iFS`;
+  - `content.jpWL` (mảng `lid`), không có thì `content.paylines`. 🔴 Phải có một trong hai: màn chi tiết đọc `lines.length` (LSHT:66) ⇒
+    thiếu cả hai là TypeError khi bấm.
+
+**Phía ta hôm nay**
+- LSC chỉ nhận `vgmn_199`, `vgmn_202` và các game không phải slot (SJH:87-107); LSH chỉ nhận 199 / 202 / 206 (SJB:43-57).
+- Gọi với 204 ⇒ trang rỗng, `total` 0, không hỏng.
+- Cột có sẵn để dựng các ô trên (SSS:364-367):
+  - `game.slot_spin.lines` → `betlines`; `paid_lines` → `paylines`;
+  - `bonus_won` → `mnrws`; `free_spins_won > 0` → `hFS`; `free_spin` → `iFS`.
+- Sổ **không** giữ tiền từng dòng và dòng nổ hũ ⇒ `wls` / `jpWL`: mục 9 câu 6.
+
+### 3.13 So với Sunwin (HDSL)
+
+| # | Điểm | Sunwin 204 | Đời B 204 → 2204 |
+|---|---|---|---|
+| 1 | gid trên dây | 204 = mã chuẩn | 204 trên dây, 2204 trong sổ (ánh xạ hai chiều) |
+| 2 | Dòng | Server gửi `ls` trong 1300 (HDSL §3) | Client ghi cứng (LBC:10), khác Sunwin hai cặp lid; máy 2204 đánh số theo client (mục 3.4) |
+| 3 | 1300 | `ls`, `Js`, `fss` (chỉ mức còn lượt), `lss`, `taxes` | Chỉ đọc `lss[0]` và `fss` — `fss` **đủ 3 mức theo thứ tự** |
+| 4 | 1302 | `wls{lid,iJ,crd}`, `mX`, `sbs`, `fss`, `hMG`/`MG`, `lsp` | Thêm `iJ` cấp ngoài, `bw`, `hFS`; không đọc `crd` |
+| 5 | Ô kết thúc vòng thưởng | Vật cuối của `items` (đèn, hiện 0) | Vật có `id: −1` |
+| 6 | Bộ hệ số khi ≥ 6 Bonus | {3,4,5} (HDSL §6) | Luật vẫn {3,4,5}; client vẽ hai cửa kia từ {1,2,3} (MGC:146-152) |
+| 7 | X2 | Không trần phía client; nút X đóng màn mà không gửi 1309 | Trần 3 lần; tự gửi 1309 sau một lần thua; **cần trả lời 1309** |
+| 8 | Phí X2 | Đọc `taxes` | Ghi cứng 0,02 |
+| 9 | Nổ hũ | Không có 1310 | 1310 `J` đi trước 1302 |
+| 10 | Thắng lớn | Client tự tính | Server gửi `bw` |
+| 11 | REST | `/gw/sa/?command=fetchSlotMachineHistory…` (HDSL §9) | `bet_history_url` + `jackpot_history_url` của đời B, ô khác hẳn (mục 3.12) |
+| 12 | Mã hoá | MessagePack và JSON | Chỉ JSON |
+
+### 3.14 Chỗ server hiện có chưa làm được
+
+- Không có dây đời B cho 204: không trả lời gì (mục 2).
+- `BigSlotWires.Spun` / `Subscribed` ghi gid của máy (`spin.GameId`, `machine.GameId`: SW:114-134), và `Js` ghi `jackpot.GameId` (BSF:177).
+  Dùng nguyên cho 2204 thì ra 2204, và client bỏ khung.
+- 1300 của Sunwin chỉ gửi `fss` cho mức còn lượt (SSS:115; BSF:65-69) ⇒ sai nhãn mức ở đời B.
+- Không có `iJ` cấp ngoài, `bw`, `hFS` (BSF:106-158); không có 1310; 1309 không được trả lời (SC:543-587).
+- `ZoneRequest.Reply` chỉ gửi một khung. Muốn 1310 + 1302 trong một lần trả lời thì cần một lối mới (plan bước 3).
+- REST: mục 3.12.
+
+### 3.15 Tật của client (server sống được, không vá)
+
+- Nhãn hũ và nút mức chỉ chạy khi đã có 1304 (TTC:564, 611). 1300 không mang hũ ⇒ vừa vào game có thể chưa thấy nhãn hũ, tới lượt bơm 1304
+  kế (phía ta bơm 2 s một lần; HDMS §4).
+- 1302 gửi lại sau 1300 là lượt mới (mục 3.10).
+- Với ≥ 6 Bonus, hai cửa không được chọn hiện bộ số sai (mục 3.6). Cửa được chọn vẫn đúng `rate`.
+- `onClickBack` gửi 1301 mà server không trả lời (SC:33-34). Vô hại.
+
+## 4. Tây Du Ký (218)
+
+Nguồn: lượt trinh sát [AGENT] trên `T682/AVGController.ts` (AVG), `AVGChooseRooms`, `AVGMinigameController`,
+`subgames/slottayduky/scripts/T682/AVGLinesBgController.ts`, cùng scene và prefab. Các dòng có [ĐỌC] là dòng người lập đã mở lại.
+
+**Không phải Avenger của Sunwin**: cùng gid 218 nhưng là client khác, luật chưa so (mục 9 câu 8). Vai ký hiệu thì trùng Avenger (HDSL §13):
+- 0 và 1 là Wild (Wild mở rộng);
+- 2 là Jackpot, 13 Bonus, 14 Free;
+- mã 0–14 [AGENT].
+
+Cờ trong mã tên là `isInGameAvenger` ⇒ đây là bản vẽ lại [SUY: bảng trả chưa đọc, ảnh trợ giúp `trang1`…`trang5`].
+
+**Vào game**
+- Ô sảnh `{id:"vgs_218", sceneName:"SlotTayDuKy", type:"Mini"}` (CL:286 [ĐỌC]). Hitclub để kiểu `"Ktek"` (mục 8).
+- Bundle `slottayduky` (GBC:76).
+- Bộ lọc `t.gid == GAME.TAYDUKY || cmd == 310` (AVG:374 [ĐỌC]).
+- Ba phòng `"100"`, `"1K"`, `"10K"`, và một phòng chơi thử. Vào phòng ⇒ `b = Js[chỉ số].b` (AVG:507-526).
+
+**Lệnh** (giống Thần Tài ngoài các điểm sau):
+- 1302 `{cmd:1302, aid:1, b, gid:218, ls:[0..19]}`: **luôn 20 dòng**, không chọn dòng ("Game không hỗ trợ chế độ chọn dòng", AVG:504-506).
+- 1307 `b:10000`, `ls:[0..19]`.
+- 1309 chỉ được gửi khi 1302 bị từ chối kèm `c === 1309` (AVG:390-392).
+- X2 không mở được (dưới), nên client không bao giờ gửi 1306 cho 218. Mã X2 chết của client gửi 1306 / 1309 với **gid 205** (`AVGX2Controller.ts:142,
+  190` [ĐỌC]).
+
+**Khung xuống, khác Thần Tài**:
+
+| Ô | Tây Du Ký | Nguồn |
+|---|---|---|
+| 1300 `Js` | **Đúng 3 dòng**: thiếu ⇒ TypeError ở `AVGChooseRooms.ts:52-59`; thừa ⇒ nút mức chết | AVG:379, 511, 552 |
+| 1300 `fss` | Mảng `{b, fs}`, khớp **chặt** `currentBet === fss[e].b`; chỉ áp khi người chơi bấm vào phòng, không áp lúc khung tới | AVG:894-916 |
+| 1300 `lss` | 🔴 Có `fss` thì `lss` phải là **mảng**, vì lượt quay kế đọc `dataSubcribe.lss[0]` không kiểm (`[]` thì được) | AVG:407 [ĐỌC] |
+| 1300 `lss[0]` | 🔴 **Không bao giờ** gửi `ex2` và `gs` cùng truthy: scene không có thành phần X2 ⇒ `miniGameX2Controller` null ⇒ TypeError, phần sau của trình xử lý (hũ) không chạy | AVG:378 [ĐỌC]; scene [ĐO] |
+| 1302 | Cùng ô với Thần Tài (`sbs`, `wls[].lid`, `mX`, `fss` số, `iJ`, `bw`, `hFS`, `hMG`/`MG`, `lsp`, `sid`). **Cộng `b`** (số): client dùng `100 === t.b`, `1e3 === t.b` để ghi số lượt miễn phí vào phòng đúng | AVG:385-409; :407 [ĐỌC] |
+| 1302 tới trước 1300 | TypeError (`dataSubcribe` chưa có) ⇒ máy quay mãi | AVG:407 [ĐỌC] |
+| `wls[].lid` | Số 0..19; ngoài khoảng ⇒ TypeError | LBC:102-103 |
+| `MG` | 6 vật, **dừng sau 3 lần mở**; mỗi vật `b2 ×` cược dòng (chơi thử `10.000 × b2`); không dùng `rate`; tổng in `MG.m`; không có vật kết thúc | `AVGMinigameController.ts:42-137` |
+| Nổ hũ | Màn nổ hũ in `Js[phòng].J` **lúc màn hiện**, không in `mX` ⇒ 1304 đặt lại hũ mà tới trước khi máy dừng sẽ làm màn in mầm | AVG:671-686, 551-560 [SUY về nhịp] |
+| 1306 / 1309 / 1310 | 1306, 1309 trả lời ⇒ TypeError (không có thành phần X2) ⇒ **không trả lời**; 1310 không có `case` | AVG:410-418 |
+
+**Lưới**: 5×3, `sbs[hàng × 5 + cuộn]`, hàng 0 = dưới (cùng RC, CC).
+
+**Dòng**: 20 dòng ghi cứng ở `AVGLinesBgController.ts:10` (chép ở `LSCView_TayDuKy.ts:33`, `LSHView_TayDuKy.ts:33`), 0 = trên.
+- Lật sang `poss` của Sunwin thì trùng bảng Avenger (HDSL §13.4), **trừ lid 0 ↔ 1 đổi chỗ**: lid 0 của Go88 là hàng giữa.
+- Cùng bài học với Thần Tài: bản Tây Du Ký sẽ đánh số dòng theo client.
+- Bảng: `[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[1,0,1,0,1],[1,2,1,2,1],[0,1,0,1,0],[2,1,2,1,2],[1,0,0,0,1],[1,2,2,2,1],[2,2,1,2,2],[0,0,1,0,0],[2,1,1,1,2],[0,1,1,1,0],[0,2,0,2,0],[2,0,2,0,2],[1,1,0,1,1],[1,1,2,1,1],[2,2,0,2,2]]`.
+
+**REST**: như Thần Tài, với `game_id=vgs_218` (LSC) và `game_id=218` (LSH; `content.gameId === 218`, TCLH:52 [ĐỌC]).
+
+**Tật**: như Thần Tài mục 3.10 (1302 gửi lại sau 1300, cả khi lượt đang bay là lượt chơi thử).
+
+## 5. Bóng Đá (205)
+
+Nguồn: [AGENT] trên `T679/SFController.ts` (SFC), `SFMinigameController`, `T677/PopupChonDongSF.ts`, cùng scene.
+
+🔴 **Không vào được từ sảnh**:
+- `vgs_205` không có trong CL của Go88, cũng không có trong CL của Hitclub [ĐỌC: Phụ lục A].
+- Bản sảnh server gửi trùng CL (mục 2) ⇒ cũng không có.
+- Lối khác duy nhất là ô hũ sảnh (`JI` nhánh `FOOT_BALL`, JI:88-90 [ĐỌC]), mà `configJackpotsNode.json` không có dòng 205 [AGENT].
+- ⇒ Ưu tiên thấp nhất.
+
+**Không phải Thủy Cung của Sunwin** (Sunwin 205, HDSL §11): khác hẳn — mã 0–10, 25 dòng.
+
+**Bản sinh đôi của Thần Tài**:
+- Cùng bảng 25 dòng: dùng thẳng lớp `T075/LinesBgController.ts`, nên có cùng đánh số với 2204.
+- Vai ký hiệu như Thần Tài: 0 Wild, 1 Jackpot [SUY], 9 Scatter, 10 Bonus.
+- Vòng thưởng giống MGC: 12 ô, vật `id −1` là ô thua, ba cửa theo số Bonus, giá ô = `b2 ×` tổng cược (`SFMinigameController.ts:61-161`).
+
+Khác Thần Tài:
+- **Chọn dòng tuỳ ý**: popup 25 ô bật/tắt, ít nhất 1 dòng (`PopupChonDongSF.ts:27-80`).
+  - 1302 gửi `ls` là **danh sách các dòng đã chọn**, không phải tiền tố (`sendBettingSF`, SRH:47-56 [ĐỌC]).
+  - Dòng chọn được nhớ ở `localStorage` (`line<i><userID>`).
+- 1300 `fss[k].ls` bắt buộc là mảng khi `fs > 0`: client gán `listActive = fss[e].ls` (SFC:890-892).
+- X2 chết như Tây Du Ký (không có thành phần X2; `SFX2Controller.ts:143, 191` gửi gid 205). Ràng buộc `lss` / `fss` như mục 4.
+- Không có 1310.
+
+## 6. Mèo Tài Lộc (224)
+
+Nguồn: [AGENT] trên `T676/SlotCandyController.ts` (SCC, ở mã chính), `RollerCandy`, `T675/ColumnCandy.ts`, `ItemCandy`, `ItemBubble`,
+scene `subgames/slotcandy/SlotCandy/MeoTaiLoc.fire`.
+
+**Một họ máy mới**: lưới 6×5 rơi tầng (cascade), trả theo số lượng (≥ 8 ký hiệu giống nhau ở bất kỳ ô nào), không có dòng. Không có máy
+nào của ta giống.
+
+**Vào game**
+- Ô sảnh `{id:"vgmn_224", sceneName:"MeoTaiLoc", type:"None", new:true}` (CL:908-918). Kiểu `"None"` ⇒ chỉ kiểm mạng, không kiểm socket mini
+  (LGLH:124-132).
+- Bundle `slotcandy` (GBC:45).
+- `GAME.MEOTAILOC = 224`, `GAMEID.MEOTAILOC = "vgmn_224"` (MCH:110, 176 [ĐỌC]).
+- Bộ lọc `n.gid == GAME.MEOTAILOC || cmd == 310` (SCC:408 [ĐỌC]).
+
+**Lệnh**
+
+| cmd | Thân | Khi nào | Nguồn |
+|---|---|---|---|
+| 1300 | `{cmd:1300, gid:224}` | Mở cảnh; nối lại | SCC:222, 1013-1015 |
+| 1301 | `{cmd:1301, gid:224}` | `onDestroy`; nối lại | SCC:1107, 1017-1020 |
+| 1302 | `{cmd:1302, aid:1, b, gid:224, ls:[0]}` | Quay, lượt miễn phí; gửi lại khi 1300 tới lúc máy còn quay | SCC:915 [ĐỌC], 559 |
+| 1307 | `{cmd:1307, aid:1, b:<mức cuối của Js>, gid:224, ls:[0]}` | Chơi thử | SCC:910 [ĐỌC] |
+| 1311 | `{cmd:1311, b, gid:224}` | Quà sự kiện, nhưng sự kiện đang tắt ⇒ coi như không gửi | SRH:143-150; SCC:1164 |
+
+**Khung xuống**
+
+1300:
+- `Js` **bắt buộc**, không rỗng, `{b, J}`. Mức cược lấy từ `Js[].b` theo thứ tự (SCC:954-981).
+- `fss` là mảng `{fs, b}`. `nfs` chỉ dùng ở chế độ webcc. `eSC` bị bỏ (cờ sự kiện tắt).
+
+1304: `Js` thay cả danh sách.
+
+1302 / 1307 (SCC:567-590 [ĐỌC]):
+- `mgs` **khác rỗng** là lỗi (`isNullOrEmpty`). Khác Thần Tài: ở Mèo, `""` không phải lỗi.
+- Ô kết quả:
+  - `rssbs`: `int[][]`, các lưới qua từng tầng;
+  - `rwls`: `[[{sbId, crd, sbC}]]`, ô thắng của từng tầng;
+  - `mX`;
+  - `fss`: **số**, bắt buộc;
+  - `hFS`, `iJ`, `bw`, `hMG`;
+  - `MG.rate`: hệ số của lượt miễn phí; `rate` 0 ⇒ chia cho 0.
+
+Không có X2, không có 1306 / 1309 / 1310. Màn nổ hũ in `mX`.
+
+**Lưới**
+- `rssbs[k][6 × hàng + cột]`, hàng 0 = dưới.
+- Ô thắng bị xoá **theo mã ký hiệu**, không theo vị trí (`ColumnCandy.ts:120-153`). Ô mới lấy từ `rssbs[k+1]`.
+- `−1` là ô trống.
+- Mã 0 = JACKPOT, 1 = SCATTER: không bao giờ bị xoá. Mã 2–10 là ký hiệu thường.
+
+**Tiền**
+- Tổng cược = `30 × b`, ghi cứng (SCC:879, 913).
+- Bảng trả **chỉ có trong ảnh trợ giúp** (`_atlas/popupFAQ.png`, 4 trang). Lượt trinh sát đọc ảnh bằng mắt, ảnh bị xoay ⇒ phải đọc lại trước
+  khi dùng.
+- Dòng hũ sảnh của 224 chỉ giữ `b ∈ {1000, 5000, 10000}` (MGD:119 [ĐỌC]).
+
+**REST**
+- LSC: `game_id=vgmn_224`. Chế độ chi tiết cần `game_your_bet` chứa `respinSymbols` và `game_id === "vgmn_224"` (TCLS:53, 62-66 [ĐỌC]); đọc
+  thêm `rwls`, `MG.rate`.
+- LSH: `game_id=224`, đọc `content.respinSymbols` và `content.rwls` (TCLH:60-62 [ĐỌC]).
+
+## 7. Slot Ktek: điểm vào
+
+Sáu game Ktek không dùng socket nào của họ Simms (card, mini, TechPlay). Mỗi game có máy chủ riêng theo giao thức Ktek:
+- REST đăng nhập;
+- socket.io v2;
+- thân khung mã hoá XOR.
+
+Đây là một giao thức thứ tư. Nguồn [AGENT]; dòng có [ĐỌC] đã mở lại.
+
+| Bước | Dây | Nguồn |
+|---|---|---|
+| Sảnh | Ô kiểu `"Ktek"` ⇒ chỉ kiểm mạng (LGLH:126-131). BS ghi token cổng vào `localStorage` `"user_token"`, `"token"` và đặt `iskteckgame` | BS:561-565, 735-737 |
+| Cảnh | Bundle `g####` có `LoadingScreen` (`T250/LoadingScreen.js`), tải cảnh bản **L** (bản H chỉ khi URL có `?history`). Mã của game ở thư viện KTek trong mã chính (`T240`, `T241`, `T310`, `T321`); `ktek_slot_core` chỉ có tài nguyên | |
+| Cấu hình | `window.dataConfigM`, không có thì `GET origin + "/app-config.json"` ⇒ `API_URL`, `SOCKET_URL` (`T256/loadConfigAsync.js:36-57`; `T583/appConfig.js`) | |
+| Đăng nhập | `POST API_URL + "auth/token/login?v=4"`, thân form `token`, `device` (JSON) | `T241/globalNetworkV3.js:37`; `T240/game-network.js:1116-1131` [ĐỌC] |
+| Socket | socket.io v2 riêng, chỉ WebSocket, `{url}/?token=&stkn=&sv=v5&env=portal&games=all&ssid=`. Khoá XOR = `socket-info.sId.substring(9,13)`. Khung lên qua sự kiện `"q52"` | `T240/game-network.js:1628-1648, 1885-1893, 2083` [ĐỌC :1885, :2083] |
+| Vào bàn, quay | `"client-join-game-request"` `{code, env, token, serviceId:"<gid>", commandId}`; `"client-normal-spin-request"` `{betId, l, betLines?, token, serviceId, commandId}`; `"client-free-spin-request"` | `T321/gameStateSlot.js:48, 62` [ĐỌC], 426-537, 1003-1009 |
+
+| Game | Id sảnh | CL Go88 | Cảnh (GBC) | Mã | `serviceId` |
+|---|---|---|---|---|---|
+| Cung Hỷ Phát Tài | `kts_9968` | :571 | g9968 | `T531/Director9968.js` | "9968" |
+| Ăn Khế Trả Vàng | `kts_9998` | :471 | g9998b | `T523/Director9998b.js` | "9998" |
+| Sơn Tinh Thuỷ Tinh | `kts_9999` | :521 | g9999b | `T537/Director9999b.js` | "9999" |
+| Tứ Linh | `kts_9991` | :4 | g9991 | `T557/Director9991.js` | "9991" |
+| 5 Dragon | `kts_9987` | :546 | g9987 | `T503/Director9987.js` | "9987" |
+| The Witcher | `kts_9985` | :56 | g9985 | `T552/Director9985.js` | "9985" |
+
+Phía ta hôm nay:
+- Cổng phục vụ `/app-config.json` với `API_URL` `""` và `SOCKET_URL` `[]` (vá client 2, `VA-CLIENT.md` dòng 2).
+- ⇒ Cảnh Ktek sẽ POST tới đường dẫn tương đối `auth/token/login?v=4`, mà không ai phục vụ [SUY: chưa đo trên trang].
+- Nối Ktek là một máy chủ giao thức mới (socket.io v2 + XOR + REST). Nằm ngoài plan này.
+
+## 8. Hitclub khác gì
+
+Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` [ĐO]:
+- trùng hẳn: TTC, X2C, MGC, LSCT, LSHT, PST, SRH, LBC, RC, CC, TCLS, SLC, SLH, JI, MGD, LGLH;
+- MCH: 204 ở :95 và :158.
+
+| Điểm | Go88 | Hitclub | Ảnh hưởng dây |
+|---|---|---|---|
+| Thư mục | TTC, X2C, MGC, LSCT, LSHT ở `T750`; PST ở `T749`; MCH, `WSMiniGamesHandle` ở `T642`; SU ở `T639` | `T751`; `T750`; `T643`; `T640` | không |
+| `TableCellLSH.ts` | — | Thêm tiếng bấm nút ở `clickButtonDetail` (khác 3 dòng) | không |
+| JN:87 | comment trỏ `docs/cong/go88/VA-CLIENT.md` | trỏ `docs/cong/hitclub/VA-CLIENT.md` | không |
+| Ô sảnh `vgs_204` | CL:444-469, `cayHu: true` | CL:464, `cayHu: false` | không (hình ô sảnh) |
+| Ô sảnh `vgs_218` | kiểu `"Mini"` | kiểu `"Ktek"` (CL:291-294 [ĐỌC]) ⇒ vào cảnh không kiểm socket mini, nên 1300 đầu có thể bị bỏ tới vòng nối lại | có, chỉ về nhịp |
+| `vgmn_224` | CL:908, `new: true` | CL:941, `new: false`, thêm `posY` | không |
+| `REFRESH_MONEY` 310 | `As.{vip,gold,chip,safe}` | `As.{vip,gold,safe}` (BS:300-311) [AGENT] | không (đời B dùng 317) |
+| cmd 10000 | — | Phát thêm `GetJackpotData` (`T643/WSMiniGamesHandle.ts:151`) [AGENT] | không |
+| Ktek | 6 bundle + `ktek_slot_core` | trùng từng byte (`diff -rq`, bỏ `.meta`) [AGENT] | không |
+
+⇒ **Một dây cho cả hai cổng**, như Mini Slot (HDMS §9).
+
+## 9. Câu hỏi mở
+
+1. **Đã sửa** (So luật A, `f5a7b30f`, 15/12; gửi lead cổng cùng gói T0–T4): **bảng dòng của 2204** là bảng client (mục 3.4). Dây không hoán vị
+   lid. Câu hỏi gốc: bảng riêng cho 2204, hay hoán lid trên dây?
+2. **Đã chốt** (lead cổng 15/12; So luật A `e007a507`): **trần X2 2204 = 3**, khớp client (mục 3.7). Câu hỏi gốc: server để 5 theo
+   lưới họ, client dừng ở 3 — giữ 5 hay đổi 3?
+   - Bộ hệ số khi ≥ 6 Bonus: **đã chốt** giữ {3,4,5} (So luật A, 15/12; mục 3.6).
+3. **Trả lời 1309 và quy tắc 19.** Trả lời đóng màn X2, nhưng không mang tiền; số dư đi bằng `317` sau COMMIT.
+   - Đề xuất: trả `{cmd:1309, gid:204}` sau lần thử thu, ở mọi nhánh: đã thu, không có gì để thu, không rõ / lỗi sau 3 lần thử.
+   - Nhánh không rõ / lỗi: tiền vẫn nằm trong ký quỹ của người chơi; lượt quay kế hoặc máy quét 2 phút trả về ví (Q11).
+   - Ở nhánh này, popup "chúc mừng" in `crd` đang giữ: là tiền của người chơi, nhưng chưa vào ví. Cần lead chốt.
+4. **Nhiều khung trong một trả lời** (1310 rồi 1302).
+   - Lối: `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` dùng `SocketConnection.Encode(codec, params JsonArray[])` + `Enqueue`, cả cụm hay
+     không gì.
+   - Làn Phương ngữ đồng ý seam (15/12), kèm điều kiện: một bài kiểm 1310 tới trước 1302 trên socket thật (plan bước 3).
+5. **Ngưỡng `bw`.** Đề xuất như client Sunwin (TT:531, HDSL §4): `mX ≥ 100 ×` cược dòng và không nổ hũ.
+6. **`wls` / `jpWL` của REST.** Đề xuất: tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột, không cần V609.
+   - `jpWL` = dòng nổ của lượt có `jackpot_won > 0`; mỗi lượt nổ tối đa một lần (Q3).
+   - Test kiểm: tổng tiền tính lại = `won − bonus_won` trên mọi lượt mẫu.
+7. **1302 gửi lại** (mục 3.10): như HDMS §10 câu 2. Slot lớn theo đúng quyết định của Mini Slot, không tách riêng.
+8. **Tây Du Ký, Bóng Đá, Mèo Tài Lộc**: cần So luật A so luật (bảng trả trong ảnh trợ giúp) trước khi có plan dây.
+   - Thứ tự đề xuất: Tây Du Ký (vào được từ sảnh, gần Avenger) → Mèo Tài Lộc (họ máy mới) → Bóng Đá (không vào được từ sảnh).
+9. **Ktek**: giao thức thứ tư. Có làm không, và khi nào? Việc của chủ và lead.
+
+## Phụ lục A: lệnh cho khẳng định "không có"
+
+Chạy trong `H:\clients\go88-m1\assets\scripts` (Git Bash), trừ khi ghi khác. Mỗi lệnh kèm một mẫu biết trước có mặt, để chứng minh lệnh nhìn
+thấy dữ liệu.
+
+| Khẳng định | Lệnh | Kết quả 15/12 |
+|---|---|---|
+| `isActiveMiniGame` không bị gán lại | `grep -rn "isActiveMiniGame" --include=*.ts .` | 4 dòng, đều ở MGN (:339 khai báo; :895, :922, :932 đọc) |
+| Thần Tài không gửi 1303/1305/1308/1311 | `grep -n "sendAutoPin\|sendFreeSpin\|sendGetPriceEvent" T750/*.ts T749/*.ts` | 0 dòng. Mẫu có mặt: `grep -c "sendBetting(" T750/ThanTaiController.ts` = 2 |
+| `sid` không được dùng | `grep -n "sessionID" T750/ThanTaiController.ts` | 3 dòng: :95 khởi tạo, :649 gán, :768 đặt lại |
+| Thần Tài không mở bảng xếp hạng | `grep -rn "showPopupXepHangGame" T750 T749` | 0 dòng |
+| Server không gửi `listMaintenance` | `grep -rln "listMaintenance" backend/src` (chạy trong worktree backend) | 0 tệp. Mẫu có mặt: `grep -c "comingSoon" backend/src/Platform.Api/Dialects/SimmsJson/Lobby/go88.configLobby.json` > 0 |
+| `vgs_205` không có trong sảnh | `grep -n '"vgs_205"' ../_frompack/configLobby.json /h/clients/hitclub/assets/_frompack/configLobby.json` | 0 dòng. Mẫu có mặt: `grep -n '"vgs_218"' …` = Go88 :286, Hitclub :291 |
+| Scene Tây Du Ký / Bóng Đá không có thành phần X2 | Python: tìm tiền tố 5 ký tự của uuid `AVGX2Controller.ts.meta` (`a2bd3`) và `SFX2Controller.ts.meta` (`5c155`) trong hai tệp `.fire`; in `_active` của nút `btn_x2` | không thấy uuid; `btn_x2` `_active` = false ở cả hai |
