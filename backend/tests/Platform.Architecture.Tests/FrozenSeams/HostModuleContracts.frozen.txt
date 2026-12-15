@@ -1,0 +1,25 @@
+// FROZEN at step B1 of the restructure (docs/KE-HOACH-TAI-CAU-TRUC.md section 2.3, the lead's decision of 2026-12-15): the host's blocks.
+// The code of backend/src/Platform.Infrastructure/Hosting/Modules/HostModuleContracts.cs without its comments.
+// Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
+// lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
+using Microsoft.AspNetCore.Builder;
+namespace Platform.Infrastructure.Hosting.Modules;
+public interface IHostModule
+{
+    void AddServices(WebApplicationBuilder builder);
+    void MapEndpoints(WebApplication app);
+}
+public interface IGameHostModule : IHostModule
+{
+}
+public interface IApiModule : IHostModule
+{
+}
+public interface IAdminModule : IHostModule
+{
+}
+public interface IWorkerModule : IHostModule
+{
+    IReadOnlyList<WorkerCommand> Commands { get; }
+}
+public sealed record WorkerCommand(string Name, Func<string[], Task<int>> RunAsync);

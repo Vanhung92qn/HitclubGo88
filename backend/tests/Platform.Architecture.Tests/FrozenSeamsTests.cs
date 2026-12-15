@@ -5,7 +5,8 @@ namespace Platform.Architecture.Tests;
 /// <summary>
 /// The three seams of the card-table frame are FROZEN (docs/THIET-KE-P6.md §9 P6.0c, V2): the store's contract, what a
 /// game implements, and where the socket gateway meets the tables. Four streams build against them in parallel, so a
-/// signature that moves under one of them breaks the others silently. Each seam file must say, token for token, what its
+/// signature that moves under one of them breaks the others silently. So is the seam of the hosts' blocks (step B1 of
+/// docs/KE-HOACH-TAI-CAU-TRUC.md §2.3): the hosts and every line's games are built against it. Each seam file must say, token for token, what its
 /// frozen listing under FrozenSeams/ says — comments and layout apart: a doc comment may be made clearer, a signature may
 /// not change. A change here is the lead's decision: the listing is updated in the SAME commit as the seam, on purpose.
 /// </summary>
@@ -13,35 +14,45 @@ public sealed class FrozenSeamsTests
 {
     private const string ListingFolder = "backend/tests/Platform.Architecture.Tests/FrozenSeams";
 
-    public static TheoryData<string, string, string> Seams => new()
+    public static TheoryData<string, string, string, int> Seams => new()
     {
-        // Seam, frozen listing, a signature the listing must contain: a check that looked at nothing proves nothing.
+        // Seam, frozen listing, a signature the listing must contain, and the least characters of code it holds: a check that looked at
+        // nothing proves nothing.
         {
             "backend/src/Platform.Infrastructure/Tables/TableStoreContract.cs",
             "TableStoreContract.frozen.txt",
-            "Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken);"
+            "Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken);",
+            1_000
         },
         {
             "backend/src/Platform.GameHost/Tables/Abstractions/TableGame.cs",
             "TableGame.frozen.txt",
-            "RoundStep Handle(int seat, long command, JsonObject body);"
+            "RoundStep Handle(int seat, long command, JsonObject body);",
+            1_000
         },
         {
             "backend/src/Platform.GameHost/Tables/Abstractions/RoomGateway.cs",
             "RoomGateway.frozen.txt",
-            "bool Tell(RoomBinding to, WireFrame frame);"
+            "bool Tell(RoomBinding to, WireFrame frame);",
+            1_000
+        },
+        {
+            "backend/src/Platform.Infrastructure/Hosting/Modules/HostModuleContracts.cs",
+            "HostModuleContracts.frozen.txt",
+            "void MapEndpoints(WebApplication app);",
+            400
         },
     };
 
     [Theory]
     [MemberData(nameof(Seams))]
-    public void A_seam_says_token_for_token_what_its_frozen_listing_says(string seamPath, string listingName, string knownSignature)
+    public void A_seam_says_token_for_token_what_its_frozen_listing_says(string seamPath, string listingName, string knownSignature, int leastCharacters)
     {
         var seam = Tokens(Read(seamPath));
         var frozen = Tokens(Read($"{ListingFolder}/{listingName}"));
 
         Assert.Contains(Tokens(knownSignature), frozen, StringComparison.Ordinal);
-        Assert.True(frozen.Length > 1_000, $"{listingName} holds {frozen.Length} characters of code: the listing itself is broken.");
+        Assert.True(frozen.Length > leastCharacters, $"{listingName} holds {frozen.Length} characters of code: the listing itself is broken.");
         if (seam != frozen)
         {
             var at = Enumerable.Range(0, Math.Min(seam.Length, frozen.Length)).FirstOrDefault(i => seam[i] != frozen[i], Math.Min(seam.Length, frozen.Length));
@@ -58,11 +69,12 @@ public sealed class FrozenSeamsTests
     /// </summary>
     [Theory]
     [MemberData(nameof(Seams))]
-    public void A_seam_holds_no_logic(string seamPath, string listingName, string knownSignature)
+    public void A_seam_holds_no_logic(string seamPath, string listingName, string knownSignature, int leastCharacters)
     {
         var code = WithoutComments(Read(seamPath));
 
         Assert.Contains(Tokens(knownSignature), Tokens(code), StringComparison.Ordinal);
+        Assert.True(Tokens(code).Length > leastCharacters, $"{seamPath} holds {Tokens(code).Length} characters of code: the check read the wrong file.");
         Assert.NotEmpty(listingName);
         var found = Logic.Where(word => code.Contains(word, StringComparison.Ordinal)).ToList();
         Assert.True(found.Count == 0, $"{seamPath} holds logic ({string.Join(", ", found)}): a seam has no bodies.");
