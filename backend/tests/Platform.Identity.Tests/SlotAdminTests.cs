@@ -280,7 +280,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // Today game by game: the people's spins, the bot's left out; every mini slot listed, those nobody spun too.
         var today = root.GetProperty("todayByGame").EnumerateArray().ToDictionary(g => g.GetProperty("gameId").GetInt16());
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid], today.Keys);
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid], today.Keys);
         Assert.Equal(4, today[MiniPokerMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(2, today[MiniPokerMachine.Gid].GetProperty("players").GetInt32());
         Assert.Equal(
@@ -288,6 +288,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
             today[MiniPokerMachine.Gid].GetProperty("houseNet").GetInt64());
         Assert.Equal(1, today[KimCuongClassicMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(0, today[DragonBallMachine.Gid].GetProperty("spins").GetInt32());
+        Assert.Equal(0, today[SlotMachines.ThanTaiWildPopsGid].GetProperty("spins").GetInt32());
 
         // The tiles: every slot of the family, by gid, its switch, its jackpots.
         var games = root.GetProperty("games").EnumerateArray().ToList();
