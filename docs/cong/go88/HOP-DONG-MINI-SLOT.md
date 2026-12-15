@@ -573,6 +573,10 @@ nối đến máy chủ. Xin Thử lại!" (vá client 13). Lý do [ĐO trên pr
 **Đề xuất cho chủ, chưa làm** (người chơi thấy khác ⇒ chủ duyệt): vá client để màn dọc của MP, KC và Trên Dưới mở popup ảnh có sẵn
 (`showPopupHelpImage`) như màn ngang. Lead cổng sẽ nhờ làn Client đo xem prefab ảnh ngang hiện ở màn dọc ra sao rồi mới đưa chủ.
 
+**Đo sau (TX MD5 M6, 15/12):** dù có phục vụ ảnh, hai bản client đời B đang chạy cũng không vẽ được ảnh FAQ từ xa nào:
+`PopupFAQRemote.fetchImg` đọc `getContent`, mà Cocos 2.4.15 không có ⇒ TypeError, khung rỗng. Vá FAQ-1 ở hàng chờ gói của hai cổng
+(`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3).
+
 ## 8. So với Sunwin
 
 | # | Mục | Sunwin | Đời B | Kết luận |

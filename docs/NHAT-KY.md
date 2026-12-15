@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 đời B, M6.4: tài liệu của ảnh luật FAQ — hợp đồng MD5 §0, §8, §11 mục 3; đăng nhập §1.5; Mini Slot §7.4 (nhánh `portal/tx-md5-m6-docs`)
+
+- **Việc**: ghi M6.1 + M6.2 phần 1 (đã gộp) vào hợp đồng.
+  - `HOP-DONG-TAI-XIU-MD5.md` §11 mục 3, nay là bước M6:
+    - ai quyết; nội dung và nguồn; cách vẽ;
+    - bảng bốn ảnh (khoá, prefab, cỡ, chỗ đặt đo được); số đo Q1;
+    - vá FAQ-1 (dòng đúng có `.url`); đường `/faq/`;
+    - việc còn lại: phần 2 với đủ 12 ô mỗi khoá và bảng khoá trên mã của bản phát hành; M6.3.
+  - §0 và hàng FAQ của §8 trỏ về đó.
+  - `HOP-DONG-DANG-NHAP.md`: cửa cổng thêm `/faq/*`; `popupFAQRemoteConfig` vẫn `{}`, lý do FAQ-1.
+  - `HOP-DONG-MINI-SLOT.md` §7.4: thêm một đoạn — dù phục vụ ảnh, bản đang chạy cũng không vẽ được (FAQ-1).
+- **Nghiệp vụ**: không đổi. Chỉ tài liệu.
+- **Kiểm**: `doc_refs` OK.
+
 ## 2026-12-15 — Tài Xỉu MD5 đời B, M6.1 + M6.2 phần 1: ảnh luật FAQ của 101 và đường `/faq/` (nhánh `portal/tx-md5-m6`)
 
 - **Việc**: ảnh luật cho hai popup FAQ từ xa của MD5. Hợp đồng MD5 §11 mục 3. Chủ giao 14/12 "ảnh luật không có thì theo ý lead"; lead cổng

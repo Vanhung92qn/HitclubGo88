@@ -233,7 +233,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
-- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load` và (Pha 3 C7a) `/api/history/*` tới api; `/ws/card`, `/ws/mini` tới
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load`, (Pha 3 C7a) `/api/history/*` và (TX MD5 M6) `/faq/*` tới api; `/ws/card`, `/ws/mini` tới
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
@@ -259,6 +259,9 @@ mục 2.1):
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
   `popupFAQRemoteConfig` vẫn rỗng sau C7b (lead cổng, 14/12): ảnh luật có sẵn bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
+  Từ TX MD5 M6 (15/12), api phục vụ ảnh luật MD5 ở `/faq/<ảnh>-<sha8>.png` (chỉ tên băm; tên lạ 404) nhưng config vẫn rỗng: hai bản client
+  đời B đang chạy không vẽ được ảnh FAQ từ xa nào. Config chỉ gửi sau khi chủ phát hành bản có vá FAQ-1 (`HOP-DONG-TAI-XIU-MD5.md` §11
+  mục 3).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
   `inbox.count`, `quest.count`, `gameStatusConfig` (chưa phục vụ). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
   `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
