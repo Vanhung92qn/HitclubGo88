@@ -1,7 +1,9 @@
 using Games.TaiXiu;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using Games.TaiXiu.Classic;
@@ -15,6 +17,12 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// </summary>
 public sealed class GameSwitchTests(PostgresFixture fixture)
 {
+    /// <summary>
+    /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
+    /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
+    /// </summary>
+    internal const long BaseStreamSwitches = 75;
+
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
 
@@ -77,7 +85,19 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Tố UncappedThreeStreets (2007, V607), closed too.
         // And Thần Tài WildPops (2204, V608), closed too.
         // And Xóc Đĩa SevenGates (2009, V585), closed too, with its lease row.
-        Assert.Equal(75L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+
+        // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
+        // holds every migration of the base stream and nothing else.
+        Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch WHERE changed_by LIKE 'migration V%'"));
+        Assert.Equal(
+            "__EFMigrationsHistory",
+            await db.ScalarAsync<string>("SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE tablename LIKE '\\_\\_EFMigrationsHistory%'"));
+        await using (var context = new PlatformDbContext(new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql(db.Admin).Options))
+        {
+            Assert.Equal(context.Database.GetMigrations().LongCount(), await db.ScalarAsync<long>("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        }
+
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -342,7 +362,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Tố UncappedThreeStreets' (V607).
         // And Thần Tài WildPops' (V608).
         // And Xóc Đĩa SevenGates' (V585).
-        Assert.Equal(75L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
