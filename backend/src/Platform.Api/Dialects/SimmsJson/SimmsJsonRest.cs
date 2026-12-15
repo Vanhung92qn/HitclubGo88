@@ -147,6 +147,7 @@ internal static partial class SimmsJsonRest
         app.MapGet(RankingJackpotsPath + "/{gid}/{period}", (HttpContext http, string gid, string period) =>
                 ReplyAsync(http, logger, RankingJackpotsAsync(http, identity, gid, period, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
+        app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         return app;
     }
 

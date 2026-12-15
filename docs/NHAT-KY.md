@@ -3,6 +3,65 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 đời B, M6.1 + M6.2 phần 1: ảnh luật FAQ của 101 và đường `/faq/` (nhánh `portal/tx-md5-m6`)
+
+- **Việc**: ảnh luật cho hai popup FAQ từ xa của MD5. Hợp đồng MD5 §11 mục 3. Chủ giao 14/12 "ảnh luật không có thì theo ý lead"; lead cổng
+  duyệt nội dung và Q1–Q5.
+  - `taiXiuMD5` (nút "?" của bàn) mở prefab `PopupFAQRemoteTXMD5` / `_portrait`.
+  - `taiXiuMD5GuideCheck` (vùng bấm `btnGuideMd5` của ảnh luật, nút FAQ MD5, nút trợ giúp của Thống kê phiên) mở prefab `PopupFAQRemote` /
+    `_portrait`.
+  - Bốn ảnh: luật ngang 1130×530, luật dọc 588×1584, kiểm tra ngang 1200×520, kiểm tra dọc 588×1120.
+- **Tệp chính**:
+  - `tools/faq-images/`: `txmd5.json` (manifest: số, câu, nguồn `file:dòng` từng câu, ví dụ, vùng chữ), `template.html`, `render.mjs`,
+    `fonts/` (Be Vietnam Pro Regular + Bold, SIL OFL 1.1, kèm `OFL.txt`).
+  - `backend/src/Platform.Api/Dialects/SimmsJson/Faq/*.png` + `txmd5.lock.json`, nhúng vào api.
+  - `SimmsJsonRest.Faq.cs`, `deploy/portal/Caddyfile` (`@genbRest` thêm `/faq/*`).
+  - Test: `TaiXiuMd5RulesImageTests` (GameHost.Tests), `GenerationBFaqTests` (Api.Tests).
+- **Nghiệp vụ**: chưa đổi gì người chơi thấy.
+  - `/faq/<ảnh>-<sha8>.png`: GET, chỉ trên dây đời B; tên khác ⇒ 404, phương thức khác ⇒ 405, Sunwin ⇒ 404.
+  - `popupFAQRemoteConfig` VẪN `{}` ở mọi hồ sơ.
+  - Phần 2 (dòng config) chỉ gửi sau khi CHỦ phát hành bản client có vá FAQ-1, và sau một lượt đo trên đúng bản đó (lead chốt 15/12).
+- 🔴 **FAQ-1 — lỗi chặn ở client**. Hai bản prod (Go88 41bdc9a86, Hitclub a4589828e; Cocos 2.4.15, cùng một `cocos2d-js-min.46407.js`)
+  không vẽ được ảnh FAQ từ xa nào.
+  - `PopupFAQRemote.fetchImg` đọc `n.getContent(a)` trên kết quả `cc.loader.load`. Engine trả Texture2D trần (một URL) hoặc
+    `{isCompleted,_map}` (nhiều URL); không dạng nào có `getContent`.
+  - Lượt đo trên bản phục vụ Hitclub: 8 lần mở, 8 TypeError, khung rỗng.
+  - Không có đường chỉ-server. Gửi config trước khi vá thì TỆ hơn toast hôm nay.
+  - Vá đúng (làn Client đo trên Preview): `s = cc.assetManager.assets.get("string" == typeof a ? a : a.url)`.
+    - Engine đổi mỗi chuỗi thành `{url, __isNative__}` NGAY trong mảng được truyền (`deprecated.js:122`), và cất texture theo URL (`:166`).
+    - Lời vá đầu của làn TX MD5 (`assets.get(a)`) thiếu `.url` ⇒ 0 ảnh, 0 lỗi. Làn Client bắt được.
+  - Vá vào hàng CHỜ GÓI của hai cổng; làn Client đời B viết.
+- **Đo (Q1)**: bản phục vụ Hitclub a4589828e, config + ảnh tiêm qua trang, FAQ-1 giả bằng shim trong trang.
+  - Ngang 915×412 và 1280×720: ảnh luật lấp đúng khung xem; `btnGuideMd5` rơi đúng x 193–957, y 306–411 của ảnh (khớp số tính từ prefab).
+  - Dọc 412×915, 375×667, 360×800, 430×932: `btnGuideMd5` ở y 173–278 của ảnh ở cả bốn cỡ. Ảnh cao đúng bằng content của prefab (1584) nên
+    Widget không dời gì ⇒ màn dọc cũng dùng (A).
+  - Ảnh kiểm tra: căn giữa, hiện trọn ảnh. Bấm vùng nút của ảnh luật mở `taiXiuMD5GuideCheck` ở mọi cỡ.
+- **Chốt kiểm và đột biến**:
+  - `TaiXiuMd5RulesImageTests` (4 bài) bắt từng loại lệch:
+    - mọi số trong ảnh = mã: 216 bộ xúc xắc cho Tài/Xỉu; `WinReturnBasisPoints`, `ReturnOf`; mức tối thiểu và trần mặc định qua
+      `TaiXiuMd5Options.FromConfiguration`; độ dài khoá và MD5;
+    - ví dụ là cam kết của chính nó (`ResultString`, `Md5Of`);
+    - mỗi câu có nguồn `repo:` (tệp có thật, đủ dòng) hoặc `client:`;
+    - ảnh = khoá = nguồn (sha256 từng tệp của `tools/faq-images`, từng PNG, kích thước IHDR).
+  - Đột biến, đều đỏ: (a) `DefaultBetCap` 500M → 400M; (b) sửa một câu, không vẽ lại; (c) lật một byte PNG; (d) sửa md5 của ví dụ;
+    (p1) đường `/faq/` nhận tên lỏng; (p2) bỏ `/faq/*` khỏi cửa cổng.
+  - Xanh: GameHost image 4/4; Api `GenerationBFaqTests` + `GenerationBRestTests` 15/15; Architecture 98/98.
+- **Cạm bẫy**:
+  - Hằng `const` (như `DefaultBetCap`) được nhúng vào DLL test. Khôi phục đột biến rồi chạy `--no-build` vẫn ĐỎ theo bản đột biến. Lượt
+    xanh phải chạy trên build `--no-incremental`.
+  - Be Vietnam Pro thiếu ⌊ ⌋ ▶: chấm đầu dòng và mũi tên vẽ bằng CSS. Bộ vẽ dừng nếu có chữ nào không từ font kèm theo (CDP
+    `CSS.getPlatformFontsForNode`).
+  - `getBoundingBoxToWorld` của Cocos 2.x gộp cả con: khung xem đo được cao 1584, nhưng mask vẫn cắt ở 1161. Phần chữ nhìn thấy được giới
+    hạn bằng `visibleHeight` của manifest.
+  - Cổng e2e 18699–18706 dùng chung với làn Bàn game bài và Phương ngữ. Một lượt đo chết vì EADDRINUSE; kịch bản chờ cổng trống có thể chen
+    vào khe giữa hai lượt của làn khác ⇒ nhắn trước khi chạy.
+- **Đánh đổi**:
+  - Font OFL commit vào repo (2 tệp + `OFL.txt`), không gói npm: vẽ lại được y hệt từng byte. Mỗi ảnh vẽ hai lần, phải trùng byte.
+  - Ảnh nhúng trong api, tên có băm ⇒ cache mãi, ảnh đổi là tên đổi.
+  - Ảnh dựng ngoài tuyến bằng Chrome của máy (bản ghi trong khoá); CI chỉ so khoá, không vẽ.
+- **Tải**: CPU 23–47 % lúc build. Build GameHost.Tests 39 s, Api.Tests 12 s, Architecture.Tests 17 s; test ảnh 14 s, Architecture 30 s. Hai
+  lượt e2e đo khoảng 6 phút mỗi lượt.
+
 ## 2026-12-15 — Liêng bước L2: bàn bản ba vòng cược `ThreeBettingRounds` (mã chuẩn 2005) trên mọi host, công tắc đóng (nhánh `portal/lieng-2005-l2`)
 
 - **Việc:** bước L2 của plan Liêng 2005 (lead cổng duyệt 15/12; SO-LUAT-NHOM-A §14.5). Chỉ có ghế 2005 trên host. Dây đời B (5 ↔ 2005),

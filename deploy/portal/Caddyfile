@@ -66,9 +66,10 @@ http://:8080 {
 	# The gen B client's REST (Pha 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7), the api's: the profile the client reads at boot —
 	# Go88 /8go88, Hitclub /ahit, each with ?key=<now>, the demo overlay adding "demo" —, /api/user/* (auth: the captcha; login, register,
 	# verify, logout), the safe's balance, and Pha 3's mini games' history (/api/history/*: the client asks /api/history/bets/?from=…, its
-	# slash included — a path matcher is exact). The api builds the profile from the portal's origin (Platform:PublicOrigin). No other path
-	# of the api is public here: its live relay and its readiness stay inside.
-	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/history/*
+	# slash included — a path matcher is exact), and the remote FAQ's images (/faq/<image>-<sha8>.png, Tai Xiu MD5 step M6: the api's
+	# own names alone, any other a 404). The api builds the profile from the portal's origin (Platform:PublicOrigin). No other path of the
+	# api is public here: its live relay and its readiness stay inside.
+	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/history/* /faq/*
 	handle @genbRest {
 		import upstream api:8080
 	}

@@ -50,7 +50,7 @@ public sealed class GenerationBRestTests
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
         "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
-        "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}",
+        "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
     ];
 
     /// <summary>What is no client's, on every wire: health, the live relay.</summary>
@@ -97,7 +97,8 @@ public sealed class GenerationBRestTests
 
         // The ten others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a.
-        // popupFAQRemoteConfig stays the empty object the door sent: no remote FAQ is served (C7b).
+        // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
+        // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
         Assert.Equal(
             [
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
