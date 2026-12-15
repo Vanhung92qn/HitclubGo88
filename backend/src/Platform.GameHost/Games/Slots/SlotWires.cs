@@ -48,6 +48,12 @@ internal interface IBigSlotWire : ISlotWire
     /// </summary>
     IReadOnlyList<JsonArray> SpunFrames(SlotSpinTaken spin) => [Spun(spin)];
 
+    /// <summary>
+    /// The answer to X2's stop (1309), told on every way out of it; null when this version's client reads none (Sunwin's). The
+    /// generation-B Thần Tài's X2 stays on screen until it is answered (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.7).
+    /// </summary>
+    JsonArray? Stopped() => null;
+
     JsonArray Trial(SlotTrialSpin spin);
 
     JsonArray Picked(SlotGamblePicked picked);

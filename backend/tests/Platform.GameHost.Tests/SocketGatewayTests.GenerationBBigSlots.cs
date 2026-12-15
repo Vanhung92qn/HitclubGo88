@@ -2,19 +2,24 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Slots;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Slots;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Ledger;
 using Platform.Protocol.Slots;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The generation-B Thần Tài on the real database (docs/cong/go88/HOP-DONG-SLOT-LON.md §3; THIET-KE-SLOT-LON.md steps 1–2): a host of a
+/// The generation-B Thần Tài on the real database (docs/cong/go88/HOP-DONG-SLOT-LON.md §3; THIET-KE-SLOT-LON.md steps 1–3): a host of a
 /// generation-B portal plays the gid 204 its client sends on the WildPops machine, 2204 — the row the store writes says so — and tells
 /// every frame of it under 204, in the shape that client reads: 1300 with a free spins row for every stake and then the jackpots, a spin
-/// with its lines by id and the screens it opens, a pop's sum in 1310 before its spin, a bonus round ending on −1, X2's pick. Closed, it
-/// is still answered: its spin is told why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's
+/// with its lines by id and the screens it opens, a pop's sum in 1310 before its spin, a bonus round ending on −1, X2's pick, and its
+/// stop answered on every way out. Closed, it is still answered: its spin is told why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's
 /// host serves no 2204.
 /// </summary>
 public sealed partial class SocketGatewayTests
@@ -201,6 +206,113 @@ public sealed partial class SocketGatewayTests
     }
 
     [Fact]
+    public async Task A_generation_b_than_tai_stop_is_answered_once_its_escrow_is_paid_and_when_there_is_nothing_left_to_pay()
+    {
+        await using var host = await WildPopsHostEveryPickWinsAsync();
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("genbtt06", "genbttshow6");
+        using var mini = await GenerationBMiniAsync(host, player);
+        var credit = await WildPopsWinAPickAsync(host, mini, player.PlayerId);
+        var gamble = await host.Db.ScalarAsync<long>($"SELECT id FROM game.slot_gamble WHERE player_id = {player.PlayerId}");
+        var wallet = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(credit, await host.Db.Ledger.FindBalanceAsync(AccountKind.SlotGambleEscrow, gamble, Ct));
+
+        // A stop that must wait on its gamble's row is not answered while it waits, its escrow untouched; it is answered once it has
+        // paid, the escrow then in the wallet (THIET-KE-SLOT-LON.md D5: after the COMMIT).
+        await using (var connection = await host.Db.Admin.OpenConnectionAsync(Ct))
+        await using (var hold = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var row = new NpgsqlCommand($"SELECT 1 FROM game.slot_gamble WHERE id = {gamble} FOR UPDATE", connection, hold))
+            {
+                await row.ExecuteScalarAsync(Ct);
+            }
+
+            await Task.Delay(SlotCommands.Spins.Interval, Ct);
+            await SendTextAsync(mini, WildPopsStop);
+            var answer = GenerationBSlotAnswerAsync(mini);
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            Assert.False(answer.IsCompleted, "The stop was answered before it paid.");
+            Assert.Equal(credit, await host.Db.Ledger.FindBalanceAsync(AccountKind.SlotGambleEscrow, gamble, Ct));
+            await hold.RollbackAsync(Ct);
+            Assert.Equal(Stopped, await answer);
+        }
+
+        Assert.Equal(0, await host.Db.Ledger.FindBalanceAsync(AccountKind.SlotGambleEscrow, gamble, Ct));
+        Assert.Equal(wallet + credit, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(
+            (short)SlotGambleCollector.Player,
+            await host.Db.ScalarAsync<short>($"SELECT collected_by FROM game.slot_gamble WHERE id = {gamble} AND status = 3"));
+
+        // Stopped with nothing left to pay (the client's "Dừng" before any pick, or twice): answered all the same, nothing moves.
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, WildPopsStop);
+        Assert.Equal(Stopped, await GenerationBSlotAnswerAsync(mini));
+        Assert.Equal(wallet + credit, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+
+        // Three winning picks: the version pays the escrow into the wallet on its own, and the client stops then (X2Controller.ts:122-125);
+        // that stop is answered too, and pays nothing more.
+        var before = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        var held = await WildPopsWinAPickAsync(host, mini, player.PlayerId);
+        for (var pick = 2; pick <= 3; pick++)
+        {
+            // A pick within a second of the last is dropped (SlotGambleStore's click window).
+            await Task.Delay(TimeSpan.FromMilliseconds(1_100), Ct);
+            await SendTextAsync(mini, WildPopsPick);
+            var won = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!;
+            Assert.Equal(0, won["iid"]!.GetValue<long>());
+            held = won["crd"]!.GetValue<long>();
+        }
+
+        var ceiling = await host.Db.ScalarAsync<long>($"SELECT id FROM game.slot_gamble WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_gamble WHERE id = {ceiling} AND status = 3"));
+        // The spin's 15,000 went into the wallet and out with the first pick; what the third pick held came back.
+        var afterCeiling = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(before - 2_500 + held, afterCeiling);
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, WildPopsStop);
+        Assert.Equal(Stopped, await GenerationBSlotAnswerAsync(mini));
+        Assert.Equal(afterCeiling, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+    }
+
+    [Fact]
+    public async Task A_generation_b_than_tai_stop_that_cannot_pay_is_answered_all_the_same_and_the_next_spin_pays_its_escrow_once()
+    {
+        await using var host = await WildPopsHostEveryPickWinsAsync();
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("genbtt07", "genbttshow7");
+        using var mini = await GenerationBMiniAsync(host, player);
+        var credit = await WildPopsWinAPickAsync(host, mini, player.PlayerId);
+        var gamble = await host.Db.ScalarAsync<long>($"SELECT id FROM game.slot_gamble WHERE player_id = {player.PlayerId}");
+        var wallet = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+
+        // The stop's transaction is refused (the runtime role may not end a gamble for now: 42501, an error nobody expected): the
+        // stop is answered all the same, and its escrow is still the player's, untouched (THIET-KE-SLOT-LON.md D5).
+        await AdminAsync(host, "REVOKE UPDATE (status) ON game.slot_gamble FROM platform_app");
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, WildPopsStop);
+        Assert.Equal(Stopped, await GenerationBSlotAnswerAsync(mini));
+        Assert.Equal(credit, await host.Db.Ledger.FindBalanceAsync(AccountKind.SlotGambleEscrow, gamble, Ct));
+        Assert.Equal(wallet, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_gamble WHERE id = {gamble} AND status = 2"));
+        await AdminAsync(host, "GRANT UPDATE (status) ON game.slot_gamble TO platform_app");
+
+        // The next spin pays it into the wallet first, once: the escrow empty, the wallet up by the credit, the gamble ended by that spin.
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, ThanTaiBlank);
+        await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+        var spin = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!;
+        Assert.Equal(1302, spin["cmd"]!.GetValue<long>());
+        var paid = await host.Db.ScalarAsync<long>(
+            $"SELECT won + bonus_won + jackpot_won FROM game.slot_spin WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
+        Assert.Equal(paid, spin["mX"]!.GetValue<long>());
+        Assert.Equal(0, await host.Db.Ledger.FindBalanceAsync(AccountKind.SlotGambleEscrow, gamble, Ct));
+        Assert.Equal(wallet + credit - 2_500 + paid, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(
+            (short)SlotGambleCollector.NextSpin,
+            await host.Db.ScalarAsync<short>($"SELECT collected_by FROM game.slot_gamble WHERE id = {gamble} AND status = 3"));
+    }
+
+    [Fact]
     public async Task A_generation_b_than_tai_trial_answers_as_1307_under_204_with_its_screens_and_moves_nothing()
     {
         await using var host = await GenerationBHostAsync(settings: LeversOn);
@@ -266,6 +378,43 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
     }
 
+    /// <summary>X2's stop as X2Controller.ts:127-162 sends it (SlotRequestHandle.ts:96-103).</summary>
+    private const string WildPopsStop = """[6,"MiniGame","slotMachinePlugin",{"cmd":1309,"aid":1,"gid":204}]""";
+
+    private const string WildPopsPick = """[6,"MiniGame","slotMachinePlugin",{"cmd":1306,"aid":1,"gid":204}]""";
+
+    /// <summary>1309's answer: X2's screen closes on it (ThanTaiController.ts:441-446).</summary>
+    private const string Stopped = """[5,{"cmd":1309,"gid":204}]""";
+
+    /// <summary>A generation-B host whose X2 picks all win (<see cref="Gamble.Wins"/> draws 0 of 2): its ceiling reached at will.</summary>
+    private Task<GameHostOverDatabase> WildPopsHostEveryPickWinsAsync() =>
+        GenerationBHostAsync(settings: LeversOn, services: registered => registered.AddSingleton(provider => new SlotGambleStore(
+            provider.GetRequiredService<NpgsqlDataSource>(),
+            provider.GetRequiredService<PostgresLedger>(),
+            provider.GetRequiredService<TimeProvider>(),
+            new EveryPickWins(),
+            provider.GetRequiredService<IConfiguration>())));
+
+    /// <summary>Five Aces on 25 lines at 100 (15,000), then a pick that wins: the gamble's credit, its escrow.</summary>
+    private static async Task<long> WildPopsWinAPickAsync(GameHostOverDatabase host, WebSocket mini, long playerId)
+    {
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SlotOrderAsync(host, playerId, ThanTaiWildPops, ThanTaiAces);
+        await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+        Assert.Equal(15_000, JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!["mX"]!.GetValue<long>());
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, WildPopsPick);
+        var pick = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!;
+        Assert.Equal((1306L, 0L), (pick["cmd"]!.GetValue<long>(), pick["iid"]!.GetValue<long>()));
+        return pick["crd"]!.GetValue<long>();
+    }
+
+    private static async Task AdminAsync(GameHostOverDatabase host, string sql)
+    {
+        await using var command = host.Db.Admin.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
     private static async Task OpenWildPopsAsync(GameHostOverDatabase host) =>
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ThanTaiWildPops, open: true, "the tests", "open for the tests", Ct));
 
@@ -311,5 +460,10 @@ public sealed partial class SocketGatewayTests
                 return frame;
             }
         }
+    }
+
+    private sealed class EveryPickWins : IRandomSource
+    {
+        public int NextBelow(int exclusiveMax) => 0;
     }
 }

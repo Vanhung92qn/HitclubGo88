@@ -62,6 +62,12 @@ internal sealed class ThanTaiWildPopsWire : IBigSlotWire
         return spin.Jackpot ? [SimmsJsonBigSlotFrames.Popped(ClientGid, spin.JackpotWon), Spun(spin)] : [Spun(spin)];
     }
 
+    /// <summary>
+    /// 1309 answered under 204, whatever became of the stop: its X2 screen closes only on it, its stop locked till then
+    /// (ThanTaiController.ts:441-446; X2Controller.ts:127-162).
+    /// </summary>
+    public JsonArray? Stopped() => SimmsJsonBigSlotFrames.Stopped(ClientGid);
+
     public JsonArray Spun(SlotSpinTaken spin)
     {
         ArgumentNullException.ThrowIfNull(spin);

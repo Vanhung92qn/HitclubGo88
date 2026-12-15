@@ -559,8 +559,11 @@ internal sealed partial class SlotGambleCommand(SlotWireTable wires, SlotGambleS
 }
 
 /// <summary>
-/// X2 STOP 1309, [6,"MiniGame","slotMachinePlugin",{cmd:1309,gid,aid}] (ASX2View.ts:213-223): the escrow into the wallet. The
-/// client reads no answer and refreshes its balance itself; what cannot be settled now, the next spin or the sweeper settles.
+/// X2 STOP 1309, [6,"MiniGame","slotMachinePlugin",{cmd:1309,gid,aid}] (ASX2View.ts:213-223): the escrow into the wallet; what cannot
+/// be settled now, the next spin or the sweeper settles. Sunwin's client reads no answer and refreshes its balance itself. A version
+/// whose client waits for one (<see cref="IBigSlotWire.Stopped"/>: the generation-B Thần Tài, docs/cong/go88/THIET-KE-SLOT-LON.md D5)
+/// is told on every way out: after the COMMIT that paid the escrow, or there was none to pay; or once the stop could not pay it, the
+/// escrow still the player's. The answer tells no money; the wallet's balance is pushed after the COMMIT.
 /// </summary>
 internal sealed partial class SlotGambleStopCommand(SlotWireTable wires, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
@@ -581,28 +584,37 @@ internal sealed partial class SlotGambleStopCommand(SlotWireTable wires, SlotGam
             try
             {
                 await gambles.CollectAsync(player, wire.Machine.GameId, SlotGambleCollector.Player, cancellationToken);
-                return null;
+                return Told(request, wire);
             }
             catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || (ex is not OperationCanceledException && DatabaseErrors.IsTransient(ex)))
             {
                 if (attempt == Attempts)
                 {
                     Log.StopNotSettled(request.Logger, game, ex);
-                    return null;
+                    return Told(request, wire);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 Log.StopFailed(request.Logger, game, ex);
-                return null;
+                return Told(request, wire);
             }
 
             await Task.Delay(Pause, time, cancellationToken);
         }
     }
 
-    /// <summary>Dropped: the client reads no answer, and the next spin or the sweeper pays the gamble out.</summary>
-    public Closing? Refuse(ZoneRequest request, Unserved why) => null;
+    /// <summary>
+    /// Not served (over the budget, not logged in): the next spin or the sweeper pays the gamble out. Dropped for a client that reads no
+    /// answer; one that waits for it is told all the same.
+    /// </summary>
+    public Closing? Refuse(ZoneRequest request, Unserved why) =>
+        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is IBigSlotWire { Machine.Gamble: not null } wire
+            ? Told(request, wire)
+            : null;
+
+    /// <summary>The version's answer to a stop; nothing for a client that reads none.</summary>
+    private static Closing? Told(ZoneRequest request, IBigSlotWire wire) => wire.Stopped() is { } frame ? request.Reply(frame) : null;
 
     private static partial class Log
     {

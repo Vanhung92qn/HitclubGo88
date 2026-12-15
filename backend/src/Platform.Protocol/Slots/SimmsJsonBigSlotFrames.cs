@@ -52,6 +52,13 @@ public static class SimmsJsonBigSlotFrames
         Extension(new JsonObject { ["cmd"] = Int(JackpotWon), ["gid"] = Int(gameId), ["J"] = Int(jackpot) });
 
     /// <summary>
+    /// 1309's answer (ThanTaiController.ts:441-446): X2's screen closes, its button goes off, the balance is drawn again. The client waits
+    /// for it — its stop is locked until it comes (X2Controller.ts:127-162) — and reads nothing in it: no money is told here.
+    /// </summary>
+    public static JsonArray Stopped(short gameId) =>
+        Extension(new JsonObject { ["cmd"] = Int(BigSlotWire.GambleStop), ["gid"] = Int(gameId) });
+
+    /// <summary>
     /// 1300 (ThanTaiController.ts:389-410): <c>lss</c> the gamble that plays, reopened at once (<c>gs</c>), or none; <c>fss</c> one row
     /// a stake, every stake in order, for the client names the stake by the row's place (<c>betTexts[i]</c>, ThanTaiController.ts:391-398):
     /// a stake with none left says <c>fs: 0</c>.
