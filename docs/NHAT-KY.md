@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: chủ đóng băng Sunwin; gộp chuỗi của lead cổng KHÔNG deploy Sunwin (21 commit: Volta V4, Bắn Cá P4b + P4c với V605 / V606, bot bài, Thần Tài 2204 với V608, đồng hồ bàn)
+
+- **Quyết định của chủ (15/12, ~19:00 VN)**:
+  - Đóng băng Sunwin: production Sunwin đứng ở `f7abb04e` (mọi image), không deploy Sunwin cho việc Hitclub/Go88 nữa; main chỉ deploy ra hai cổng.
+  - Hai mốc sao lưu (tag có chú thích): `sunwin-truoc-cong` = `6a3d41fa` (12/12 15:50, ngay trước commit Hitclub/Go88 đầu tiên `12b4a5c2`) và `sunwin-prod-2026-12-15` = `f7abb04e` (bản Sunwin đang chạy).
+  - Lead gốc viết kế hoạch tái cấu trúc: `platform` dùng chung (sổ cái, admin khung, bảo trì, Live, khung chạy game) + `sunwin` + `hitclubgo88`, mỗi game là một khối cắm, game hai thương hiệu chép rồi sửa (thay quy tắc "tách ngay" ở CLAUDE.md §2); chủ duyệt rồi mới làm. Lý do: thêm bản Hitclub/Go88 cứ phải cắt mã Sunwin, ghim, kiểm và deploy lại Sunwin.
+  - Từ mốc này main có V605 / V606 / V608 mà DB Sunwin CHƯA chạy.
+- **Gộp**: fast-forward `be7ffac2` → `bad3e4a5` (lead cổng chép và kiểm ở `portal/chain-be7f`). Gói A của Game bài 2 (315/[3] đọc công tắc) đã rút
+  khỏi chuỗi, đi riêng sau.
+  - Volta V4 (`be5b958f` · `604095e0`): trả lời `/volta/place-bet` theo dây. Sunwin giữ thân cũ (`VoltaClassicSunwinWire.Bet`).
+  - Bắn Cá P4b (`aa1d9acf` … `133362cb`): phòng 4 Hải Thần "Đón Lộc Thần Tiền". V605: `pot_kind` + `full_at` trên `game.banca_jackpot`, hai hũ thần
+    (vàng seed 10 000 000 đầy ở 80 000 000, bạc seed 2 000 000 đầy ở 10 000 000, mỗi hũ 1 % viên đạn), khoá ba cột trên bảng ảo, đơn nổ và lần
+    nổ, `ck_banca_award_kind` thêm loại 5 (vật phẩm thần vàng) NOT VALID. V606: VALIDATE + `ix_banca_award_god_item` CONCURRENTLY. Đối soát:
+    `BanCaBatchMovedAsItSays` có nhánh phòng thần (R2–R4), `BanCaJackpotHoldsItsSeed` thêm "không vượt `full_at`" (R1), kiểm mới
+    `BanCaGodItemOfItsRoom`. 2400 vẫn ĐÓNG.
+  - Bắn Cá P4c (`7d5470c1`): bàn phòng 4 xử lý thần trên dây bundle 1999.
+  - Bot bài (`39e6ec8f` … `b2f584e4`): ghế ngủ ít nhất 1 ms; bot Tiến Lên đếm ván thắng trắng lúc chia là ván thắng (đổi hành vi trên Sunwin);
+    đồng hồ test bàn chỉ bước khi bàn và bot nghỉ.
+  - Thần Tài WildPops 2204 (`06a37384` … `eac0bd31`, `bad3e4a5`): luật Hitclub/Go88, năm Wild ăn 8 000 lần cược dòng hoặc hũ khi hũ lớn hơn
+    (`SlotSpinStore` đối chiếu hũ đã khoá; bot không ăn hũ). V608: ba `slot_pool` (100 / 1 000 / 10 000) + công tắc 2204 ĐÓNG. Dây Sunwin
+    không có 2204.
+  - Đồng hồ bàn (`6d6134a9` · `71a96f48`): `TableClock` và `RegistryWriter` ngủ tròn LÊN mili giây (`TimeProvider` cắt xuống ⇒ vòng quay rỗng).
+  - Kiểm của lead cổng (cùng mã): build 0/0; Arch 98; `*Reconcil*` 349/350 (bài đỏ chạy lại riêng đạt); bảng bài 223/225; CardBot 56/56; đột biến
+    Thần Tài MT1–MT5 đỏ. Bài Poker `A_round_of_poker_bought_into_at_the_join…_as_6` chập chờn CÓ SẴN trên main (main 2/10 đỏ; xen kẽ 6/15 cả hai):
+    `GameSwitchCache` cũ × đồng hồ ảo; Game bài 2 sửa trong bài cùng gói A.
+  - Kiểm của lead: build 0/0; Architecture 98/98; Ledger `*Reconcil*` + `*LiveMigration*` + `*GameSwitch*` 401/401 (PG 55433).
+- **Đo Sunwin trước deploy** (chỉ đọc, 11:02Z): không có bàn 2400 phòng 4, không có tài khoản hũ thần; `banca_pop` 1 dòng (phòng 3, cause 1),
+  0 đơn nổ chờ; `banca_award` 8 kB, `banca_pop` 8 kB ⇒ V605 / V606 quét tức thì. 2204 chưa có `slot_pool` hay công tắc.
+- **Deploy**: KHÔNG deploy Sunwin (đóng băng). Lead cổng deploy hai cổng ở commit nhật ký này.
+
 ## 2026-12-15 — Bàn game bài: đồng hồ bàn và bộ ghi sổ ghế ngủ tròn mili giây, làm tròn LÊN (nhánh `portal/table-clock-least-sleep`, mã sản phẩm + test)
 
 - **Việc** (lead cổng giao 15/12, gói nhỏ riêng sau gói đồng hồ bot ở mục dưới): hai chỗ cùng hình dạng với `CardBotSeat` mà gói đó để
