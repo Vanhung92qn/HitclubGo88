@@ -3,6 +3,108 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài: ghế bot ngủ ít nhất 1 ms; bot Tiến Lên đếm ván thắng trắng; World của test bot chỉ "nghỉ" khi từng ghế ngủ đúng giấc của nó (nhánh `portal/cardbot-least-sleep`, mã sản phẩm + test)
+
+- **Việc** (lead cổng giao 15/12, gộp với gói bài bot Xì Tố ở mục dưới thành MỘT gói, nền X2 `dde12516`):
+  - (1) Sửa gốc vòng quay mục dưới tìm ra. `Task.Delay(TimeSpan, TimeProvider)` tính mili giây nguyên ⇒ wait trong (0, 1 ms) là
+    `Task.CompletedTask` ⇒ `CardBotSeat.WaitAsync` trả về ngay, ghế quay vòng hỏi bot tới khi đồng hồ nhích. Nay ghế ngủ ít nhất
+    `CardBotSeat.LeastSleep` = 1 ms (`SleepAsync` làm tròn lên).
+  - (2) Lead gốc giữ gói mục dưới vì World mới đỏ chập chờn khi chạy cả lớp. Số đo của lead gốc: 5 lượt, 2 đỏ — "Never: the bots
+    gone" sau 119 ms; bot mua chip mà không được chia. Việc (1) chạy một mình cũng đỏ 1/3 lượt: "Collection was modified" ngay
+    trong `done()`.
+  - (3) Sau khi sửa World, 5 lượt còn 2 đỏ, mỗi lượt một bài. Dò bằng cần gạt `instant_win` của admin: cả hai là ván **thắng trắng**.
+    Lượt "Never: the bots gone" là lỗi thật của bot (mục "Thắng trắng" dưới). Lượt "Never: a round held for a person" là bài test chờ
+    sai điều kiện (mục "Bài chờ ván held").
+- **Gốc của (2)**: `AtRest` xét BÀN trước rồi mới xét GHẾ.
+  - Một ghế vừa được bước đồng hồ trước đánh thức chạy chen vào giữa hai lần xét: gửi lệnh (`TryPost` đồng bộ ⇒ bàn bận) rồi ngủ
+    lại. Lần xét ghế thấy nó ngủ nên báo nghỉ trong khi bàn đang làm. `InRealTimeAsync` thăm dò hàng nghìn lần mỗi bước, nên khe
+    hẹp này dưới tải vẫn trúng.
+  - Khớp cả ba ca: bàn ghi vào watch mà test đang đọc; bàn chia bài trước khi xử lý lệnh mua chip; đồng hồ chạy trong lúc ghế
+    `LeaveAsync` ⇒ `TableAsk` hết `AskPatience` ⇒ ghế bị thả như socket chết, bot vẫn ngồi bàn ⇒ không còn ghế sống nên bước nào
+    cũng "nghỉ" ⇒ hết 10 phút ảo trong 119 ms.
+  - So TỔNG (số delay đang ngủ = số ghế sống) chỉ thủng khi còn `WatchedPlayer`: một ghế vừa "quay vòng" vừa đang ngủ bị đếm hai
+    lần, đủ che một ghế đang join hay leave. Bỏ `WatchedPlayer` thì mỗi ghế có tối đa một delay chờ, nên so tổng và so từng ghế ra
+    cùng kết quả.
+- **Cách làm (World)**:
+  - `CardBotSeat` ghi dấu ngủ internal `Asleep` (số thứ tự giấc, tới khi nào): đặt ngay trước `await` trong `WaitAsync`, xoá
+    ngay sau, bằng `Volatile`. Chỉ test đọc; hành vi bot không đổi (không thêm chờ, không thêm khoá). Thêm `QueuedFrames`
+    (số khung chưa đọc), thay reflection vào `_frames`.
+  - `World.AtRest` theo thứ tự: ghế (mọi ghế sống có hàng khung 0 và đang ngủ một giấc chưa tới hạn) → bàn (mọi bàn rảnh) →
+    `Clock.FireDue()` → ghế lần hai (đúng các giấc ấy, cùng số thứ tự). Bỏ `BotClock`, `WatchedBots`, `WatchedPlayer`.
+  - Thông báo "Never" in thêm: giới hạn nào bị chạm, số phút ảo và giây thật đã trôi, và `Restless()` (bàn chưa rảnh; từng ghế
+    sống: hàng khung, giấc hay "awake"; bot ngồi bàn mà ghế đã Gone; số ván và trạng thái ván cuối theo bàn; số hạn đang chờ).
+- **Thắng trắng (lỗi thật, sửa ở mã sản phẩm, commit riêng)**:
+  - Dây: ván Tiến Lên thắng trắng là MỘT khung 252, không `fP`, không 250 trước; mỗi ghế được chia có một hàng `uid/m/mX/cs`, hàng
+    thắng có `whR` (`TienLenFrames.InstantWin`, `backend/src/Platform.Protocol/TienLen/TienLenFrames.cs:192-233`; Miền Nam 3001 dựng
+    trên nó và thêm `lT`, `StakeMultiplesFrames.InstantWin`). Client tlmn (`TienLenFullScreenGameView.ts:783-789`) duyệt `t.ps`, lấy
+    `cs` từ hàng có `uid` của mình khi đang WAITING rồi `startGame`.
+  - Bot Tiến Lên chỉ bật `_dealt` ở 250 ⇒ ván thắng trắng không tăng `RoundsPlayed`. Ở bàn có người, director chỉ cho bot đi khi
+    `RoundsPlayed` đủ hạn (`CardBotDirector.cs:211`) ⇒ sau một ván thắng trắng bot ngồi tiếp, về lý có thể ngồi mãi.
+  - Sửa: `TienLenBotPlayer` đếm 252 không `fP` là đã chơi khi có hàng mang `uid` của bot; bot không có hàng (ngồi bàn mà không được
+    chia) không đếm. `CardBotSeat.CountRound` (chung mọi game): ván bắt đầu và kết thúc trong một khung khi chỉ có bot ngồi được tính
+    là ván bot một mình (`_alone`), như ván đánh hết; thiếu nhánh này thì ván dựng thắng trắng làm ghế "đã chơi" một ván ở bàn có người.
+  - Sâm đã đúng sẵn: `SamLocBotPlayer.cs:151-154` đếm 701 không `fP` cho ghế có tên trong hàng (`Rows`, `:678-679`); bài ghim
+    `SamLocBotPlayerTests.cs:183-203`. Không game bài nào khác có thắng lúc chia mà thiếu khung chia:
+    `git grep -n "InstantWin\|instant win\|win at the deal" -- backend/src/Platform.Protocol backend/src/Platform.GameHost/Games`
+    chỉ ra TienLen và SamLoc.
+- **Bài chờ ván held (chỉ test, commit riêng)**: `The_bots_a_person_leaves_go_on_playing_among_themselves_…` chờ "một ván held cho
+  người" để biết ván dựng đầu của bể đã tới (ván kế cách 30 phút). Ván dựng thắng trắng xong ngay ở 252, không bao giờ held (máy xin
+  giữ đồng hồ gần cuối một ván ĐANG chơi, `OnHold`), mà ván dựng kế vẫn cách stagePause (`CardBotDirector.cs:282`, `StageRoundsAsync`
+  không đọc `RoundsPlayed`) ⇒ quá trần 10 phút ảo. Nên (A) không sửa được lượt này. Lead chọn sửa test, không đổi director: thắng trắng
+  là một ván thật. Điều chờ nay là "có bàn giữ ván cho người, HOẶC có ván đã quyết toán"; điều bài khẳng định khi người rời giữ nguyên.
+  Thêm bài ép thắng trắng ở ván dựng đầu. Các bài khác chờ held dùng stagePause 1 phút của World nên chỉ trễ một phút
+  (grep `stagePause:` trong dự án test chỉ ra bài này).
+- **Nghiệp vụ đổi** (mọi cổng: Sunwin, Hitclub, Go88; lead gốc quyết deploy):
+  - Bot rời bàn có người đúng hẹn sau ván thắng trắng mà nó được chia (trước: không đếm ván ấy, ngồi tiếp).
+  - Bot của mọi bàn game bài: nước đi tới hạn sau dưới 1 ms thì đi muộn thêm tối đa 1 ms, thay vì ghế quay vòng dưới 1 ms.
+  - Người chơi không thấy khác ngoài việc bot đi đúng hẹn; tiền không đổi.
+- **Tệp**:
+  - `backend/src/Platform.GameHost/CardBots/CardBotSeat.cs`: `LeastSleep`, `SleepAsync`, `QueuedFrames`, `Asleep` / `Sleep`, nhánh
+    mới của `CountRound`.
+  - `backend/src/Platform.GameHost/Games/TienLen/TienLenBotPlayer.cs`: đếm ván thắng trắng, `Rows`.
+  - `backend/tests/Platform.GameHost.Tests/CardBots/CardBotSeatSleepTests.cs` (mới); `TienLenBotPlayerTests.cs`: bài có hàng / không hàng.
+  - `backend/tests/Platform.GameHost.Tests/CardBots/CardBotTableTests.cs`: World; hai bài World
+    (`The_world_is_not_at_rest_while_a_bot_waits_for_its_seat_to_be_written` giữ join của bot bằng `SeatGate`;
+    `The_world_is_not_at_rest_when_a_bot_woke_between_the_look_at_the_tables_and_the_look_at_the_seats` móc PHÍA TEST giữa lượt bàn và
+    lượt ghế hai: khách nói "ready", bot thức, đọc, ngủ lại); hai bài thắng trắng
+    (`Bots_at_a_persons_table_leave_once_they_played_a_round_won_at_the_deal`,
+    `A_staged_round_won_at_the_deal_among_bots_alone_counts_for_no_seat`) và bài ép thắng trắng ở ván dựng đầu
+    (`The_bots_a_person_leaves_go_on_playing_among_themselves_after_a_first_staged_round_won_at_the_deal`), cùng cần gạt `WinAtTheDeal`.
+- **Cạm bẫy / để ngỏ**:
+  - Cùng hình dạng (delay trên `TimeProvider` với hạn tính ra, có thể dưới 1 ms, trong một vòng lặp) còn ở `TableClock.RunAsync`
+    (`UntilNearest`), `RegistryWriter.RunAsync` và vòng chờ của các driver game (Aviator, Baccarat, Tài Xỉu…). Ở production
+    chúng quay dưới 1 ms. Không sửa (ngoài việc giao), đã báo lead.
+  - Chủ bàn Tiến Lên nói "ready" là bắt đầu chia (`OwnerStarts`); chưa ai sẵn sàng thì chỉ chủ bàn nhận lỗi. Muốn đánh thức bot
+    bằng một khung thì cho KHÁCH nói "ready".
+  - Thắng trắng ở Tiến Lên khoảng một ván chia trong trăm. Bài bàn nào chờ một trạng thái chỉ có ở ván ĐANG chơi (held, lượt, chia bài)
+    phải tính tới ván kết thúc ngay ở khung kết quả. Ép đường ấy bằng cần gạt `SetHand` "instant_win" qua `TableDealer`.
+- **Kiểm** (build `--no-incremental`; khôi phục sau đột biến bằng ghi tệp mới):
+  - Bài đơn vị giấc ngủ: đồng hồ giả, wait 0,5 ms ⇒ chưa xong; tiến 0,5 ms ⇒ vẫn chưa xong; tới 1 ms ⇒ xong. Đột biến bỏ làm tròn
+    (`Task.Delay(wait, …)`) ⇒ ĐỎ ("Half a millisecond was no sleep…").
+  - Đột biến M-a (ghế không có dấu ngủ tính là nghỉ) ⇒ bài giữ join ĐỎ ("At rest while a bot waits for its seat to be written").
+  - Đột biến M-b (logic cũ: xét bàn rồi xét ghế một lần, không nhớ giấc) ⇒ bài móc ĐỎ ("woke from sleep 2 and slept again (3)").
+    Bài giữ join vẫn xanh dưới M-b. So tổng mà không có `WatchedPlayer` thì bài giữ join cũng không đỏ: không còn delay thừa nào để che.
+  - Đột biến bỏ nhánh thắng trắng (`dealtIn: _dealt`) ⇒ bài đơn vị ĐỎ ("Expected (1, False) Actual (0, False)") và bài bàn có người
+    ĐỎ ("Never: the bots gone … rounds by table: [48211: 1, the last Settled]"). Tắt nhánh mới của `CountRound` ⇒ bài ván dựng ĐỎ
+    ("Expected 0 Actual 1", 3/4 ghế).
+  - Đột biến trả điều chờ về "held" ⇒ bài ép thắng trắng ĐỎ ("Never: the pool's first staged round held for a person, or over …
+    rounds by table: [48212: 1, the last Settled]"); bài thường vẫn xanh.
+  - Bài dò tạm (đã xoá) trước khi sửa: lượt "the bots gone" tái hiện y hệt khi ép thắng trắng ở bàn có người; lượt "held" tái hiện y
+    hệt khi ép thắng trắng ở ván dựng đầu, cả trên build đã có sửa thắng trắng.
+  - Bài bot mọi game có bàn, một lượt, 95/95 xanh: `TienLenBotPlayerTests` 9, `SamLocBotPlayerTests` 12, `PhomBotPlayerTests` 13,
+    `MauBinhBotPlayerTests` 7, `LiengBotPlayerTests` 10, `XiToBotPlayerTests` 12, `PokerBotPlayerTests` 14; `CardBotSeatSleepTests` 1,
+    `CardBotThinkingTests` 6, `CardBotPresenceTests` 11.
+  - `Platform.Architecture.Tests` 98/98 xanh.
+  - `CardBotTableTests` (56 bài) 5 lượt LIỀN trên build cuối:
+    - Lượt 1: xanh, 52 s. Đầu lượt CPU 93 %, RAM trống 3,8 GB, 23 tiến trình dotnet; cuối lượt CPU 100 %, 3,1 GB, 42 dotnet.
+    - Lượt 2: xanh, 67 s. Đầu lượt CPU 27 %, 3,1 GB, 42 dotnet; cuối lượt CPU 59 %, 3,3 GB, 23 dotnet.
+    - Lượt 3: xanh, 50 s. Đầu lượt CPU 96 %, 3,2 GB, 23 dotnet; cuối lượt CPU 59 %, 6,5 GB, 4 dotnet.
+    - Lượt 4: xanh, 39 s. Đầu lượt CPU 70 %, 6,7 GB, 4 dotnet; cuối lượt CPU 49 %, 7,4 GB, 2 dotnet.
+    - Lượt 5: xanh, 38 s. Đầu lượt CPU 37 %, 7,5 GB, 1 dotnet; cuối lượt CPU 48 %, 7,0 GB, 1 dotnet.
+    - Lượt 1–3 chạy khi máy quá tải (CPU 93–100 %, tới 42 tiến trình dotnet của các làn khác); không chờ máy rảnh.
+    - Trước khi sửa thắng trắng và bài chờ (53 bài, build có World mới): 5 lượt, 2 đỏ. Lượt 2 "Never: a round held for a person"
+      (CPU 22 %), lượt 5 "Never: the bots gone" (CPU 97 %). Cả hai do ván thắng trắng, như mục trên.
+
 ## 2026-12-15 — Bàn game bài: bài test bot Xì Tố "chậm nhất" làm cứng — đồng hồ của test chỉ bước khi bàn và bot đã nghỉ (nhánh `portal/xito-bot-clock-test`, chỉ test)
 
 - **Việc**: `CardBotTableTests.At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends` đỏ khi máy tải, từ commit
