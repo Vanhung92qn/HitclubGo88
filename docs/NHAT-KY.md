@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V2: trận 313 trên dây đời B — mã MD5 mọi khung, mã kết quả chỉ khi tiền đã có kết quả, "đang đá" khi đã có clip (nhánh `portal/live-genb`)
+
+- **Việc**: bước V2 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V1 lead đã xếp (`e1c53942`). Commit: `70d2b7aa` mã + bài · commit
+  docs. Tệp chính:
+  - `Games/Volta/Classic/VoltaClassicSimmsJsonFrames.cs` (mới): trận đời B;
+  - `IVoltaClassicWire.MatchOf` + hai dây; `VoltaClassicFrames`: `Current` / `Leagues` nhận trận đã dựng;
+  - `VoltaClassicRoutes.cs`: socket `/ws/volta` và `/volta` lấy trận qua dây;
+  - `Games/Volta/VoltaMatches.cs`: `VoltaMatchShown` thêm `Hash`, `ResultCode`, `VideoLink` (tuỳ chọn, ở cuối).
+- **Nghiệp vụ** (chỉ đời B; Sunwin y byte, bài byte V1 xanh):
+  - ô `29` = mã MD5 của trận, mọi khung; `""` khi feed chưa có (thiếu ô này trang ném lỗi);
+  - ô `30` = mã kết quả, chỉ khi gương ván có người thắng VÀ feed có mã. Trang chỉ hiện kết quả khi `30` khác rỗng và có `25`;
+  - ô `1` = đã bắt đầu VÀ (có clip HOẶC quá 10 s). Trang hỏi clip MỘT lần, lúc ô `1` bật (lead chốt §8.1 câu 3).
+- **Giới hạn đã biết**: trận đã quyết mà feed không có mã ⇒ không `30` ⇒ trang không hiện kết quả trận đó; tiền vẫn quyết toán. Xin lead
+  đo tỉ lệ trên DB Hitclub.
+- **Cạm bẫy**:
+  - Chứng minh "không lộ mã" phải chứng minh khung ĐÃ thấy dòng có mã. Khung không mang gì của dòng đó trước khi có kết quả, trừ ô `1`: bài ghi
+    clip và mã trong MỘT lần ghi, rồi đòi khung "đang đá" tới trước +10 s (chỉ clip bật ô `1` sớm như vậy).
+  - CA1859 đòi trường kiểu cụ thể khi gọi thẳng `MatchOf` ⇒ trường là lớp dây, hàm đọc nhận `IVoltaClassicWire`.
+- **Đột biến**: bảy phép, đều đỏ đúng chỗ (bảng ở `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7 V2). 🔴 m1 (gửi `30` khi chỉ feed có mã)
+  đỏ ở bài đơn vị và ở dòng khẳng định khung "đang đá" của e2e không có `30`; m2 bỏ `29`; m3 bỏ điều kiện clip; m4 bỏ trần 10 s; m5 dây Sunwin
+  dùng trận đời B (bài byte đỏ ở dòng 13); m6 không chép `Hash`; m7 `/volta` không qua dây.
+- **Kiểm**: dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi.
+
+  | Lượt | Kết quả |
+  |---|---|
+  | GameHost `--filter-method '*olta*'` (bộ Volta 313 + 325 + chat, bài byte Sunwin, 3 bài đơn vị + 1 e2e mới) | 102/103; bài đỏ chạy riêng 2/2 xanh |
+  | Architecture | 98/98 |
+
+  Bài đỏ là bài 325 có sẵn (`SocketGatewayTests.VoltaBalance.cs:102-104`): điều kiện `[24][1] > 0` nhận khung ĐỆM sau cược 50 000, trước
+  cược HTTP 1 000. V2 không đổi gì của 325. Sửa một dòng (chờ khung `== 51_000`) nếu lead muốn. `tools/service_tags.py`: chỉ GAMEHOST
+  `70d2b7aa`. Không migration.
+- **Tải máy**: trước đột biến CPU 69 % / RAM trống 4,4 GB; trước lượt xanh CPU 37 % / 6,4 GB; lúc chạy lại bài đỏ CPU 91 %.
+
 ## 2026-12-15 — Lead: gộp docs làn Client, deploy Xì Tố X1 (luật 2007 bên cạnh luật Sunwin) rồi Volta V1 (trang 313 theo dây của cổng); duyệt plan công tắc cũ ⇒ đóng
 
 - **Hai cổng ở `e6f4be22`** (lead cổng): Hitclub 05:41:28–05:43:23Z, Go88 05:43:23–05:45:11Z, rc 0.

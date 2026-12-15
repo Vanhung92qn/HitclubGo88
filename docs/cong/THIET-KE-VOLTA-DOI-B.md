@@ -194,6 +194,8 @@ Luật chạy cho mọi bước:
     | g | `getStatusByTicketId` trả `application/json` thay `text/plain` | bài byte Sunwin, dòng 28 |
   - Kiểm: solution dựng `--no-incremental`, 0 cảnh báo, 0 lỗi; GameHost `--filter-method '*olta*'` 99/99 (bộ Volta Sunwin 313 + 325 +
     chat, không sửa dòng nào, cùng bài byte và ba bài mới); Architecture 98/98. `tools/service_tags.py`: chỉ GameHost dựng lại.
+  - **Việc chờ** (lead cổng 15/12): `/volta-s/player` của 325 (`backend/src/Platform.GameHost/Games/Volta/Balance/VoltaBalanceRoutes.cs:165`)
+    vẫn gửi nguyên query. Trang Sunwin 325 chỉ gửi `link` nên hôm nay không rò gì. Khi có 325 đời B: một dòng gọi `ForwardedQuery` ở đó.
 
 **V2 — khung `current` (W4, ô `1`).** Ô `29` = mã băm, hoặc `""`. Ô `30` = mã gốc, chỉ khi trận đã có người thắng trong gương ván. Ô `1`
 theo §8 câu 3.
@@ -201,6 +203,36 @@ theo §8 câu 3.
   - đời B: trận chưa quyết ⇒ có `29`, không `30`; đã quyết ⇒ `25` và `30`;
   - Sunwin: không `29` / `30` (bài khẳng định).
 - 🔴 Đột biến: gửi `30` trước kết quả (lộ kết quả sớm) ⇒ đỏ; bỏ `29` ⇒ đỏ.
+- **Xong 15/12** (nhánh `portal/live-genb`, trên V1 `e1c53942`): `70d2b7aa` mã + bài · commit docs.
+  - Dây thêm `IVoltaClassicWire.MatchOf`: trận của khung `current` và của danh sách `/volta`.
+    - Sunwin: `VoltaClassicFrames.Match` như cũ (không `29` / `30`, ô `1` từ giờ bắt đầu). Bài byte Sunwin không sửa dòng nào, xanh.
+    - Đời B: `VoltaClassicSimmsJsonFrames.Match` = trận Sunwin + ô `29` (`""` khi feed chưa có) + ô `30` khi gương ván có người thắng VÀ feed có
+      mã (rỗng thì không gửi) + ô `1` = đã bắt đầu VÀ (có clip HOẶC quá `ClipWait` = 10 s).
+  - `VoltaMatchShown` mang thêm `Hash`, `ResultCode`, `VideoLink` của dòng feed (tham số tuỳ chọn ở cuối; 325 không đọc).
+  - Một khung tính ở MỘT thời điểm (trước: hai lần `GetUtcNow` cách nhau vài µs cho khách ảo và ô `1`).
+  - Giới hạn đã biết: trận đã quyết mà feed không có mã thì không gửi `30` ⇒ trang không hiện kết quả trận đó (tiền vẫn quyết toán, số dư vẫn
+    cập nhật). Feed ghi `30` cùng khung với `25` của nhà cung cấp (`backend/src/Platform.Infrastructure/Games/Live/Volta/VoltaFeedFrames.cs:7-10`); tỉ lệ trận đã quyết thiếu mã: xin lead đo.
+  - Bài:
+    - `VoltaClassicSimmsJsonFramesTests` (đơn vị, cả hai dây): `29` mọi khung; `30` không có khi feed có mã mà gương chưa có kết quả; `30` có khi
+      đã quyết; ô `1` trước / đúng mốc (có clip từ giờ bắt đầu; clip đến +3 s; không clip +10 s); Sunwin không `29` / `30`, trùng byte
+      `VoltaClassicFrames.Match`.
+    - `SocketGatewayTests.VoltaGenerationBMatch.cs` (host hitclub, PG): socket + `/volta`. Feed ghi clip và mã trong MỘT lần ghi khi gương chưa
+      có kết quả; khung "đang đá" nhận trước +10 s chứng minh khung đó dựng từ dòng có mã (chỉ clip bật ô `1` sớm thế) ⇒ không `30`. Sau quyết
+      toán gương: `25`, `28`, `30`, `29`.
+  - Đột biến:
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | m1 🔴 | gửi `30` khi feed có mã, bỏ điều kiện gương có người thắng (lộ kết quả sớm) | đơn vị (ca "chỉ feed có mã"); e2e ở chỗ khẳng định khung "đang đá" không có `30` |
+    | m2 | bỏ ô `29` | đơn vị; e2e (`29` không có) |
+    | m3 | ô `1` = đã bắt đầu, bỏ điều kiện clip | đơn vị: +2 s không clip mong false, ra true |
+    | m4 | ô `1` chỉ khi có clip, bỏ trần 10 s | đơn vị: +10 s không clip mong true, ra false |
+    | m5 | dây Sunwin dùng trận đời B | đơn vị Sunwin (`29` có); bài byte Sunwin đỏ ở dòng 13 (`/volta`) |
+    | m6 | `VoltaMatches.Current` không chép `Hash` | đơn vị và e2e: `29` mong mã, ra `""` |
+    | m7 | `/volta` dựng trận kiểu Sunwin, không qua dây | e2e: `/volta` không có `29` |
+  - Kiểm: solution dựng `--no-incremental`, 0 cảnh báo, 0 lỗi; GameHost `--filter-method '*olta*'` 102/103 rồi bài đỏ chạy riêng 2/2 xanh
+    (bài 325 `A_volta_s_page_is_told_the_match_bets_on_its_bet_socket…` đọc khung ĐỆM cũ: điều kiện `[24][1] > 0` nhận khung 50 000 trước
+    khung 51 000 — có sẵn, không do V2); Architecture 98/98. `tools/service_tags.py`: chỉ GameHost dựng lại.
 
 **V3 — thân REST (W3, W5–W7).** Gồm:
 - `balance` dạng chuỗi;
