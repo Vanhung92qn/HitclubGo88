@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, Pha 1: hợp đồng dây đời B của bảy game (Poker, Xóc Đĩa, Bầu Cua, Mậu Binh, Liêng, Xì Tố, Phỏm), lead cổng duyệt
+
+- **Việc**: bảy hợp đồng [`POKER`](cong/go88/HOP-DONG-POKER.md), [`XOC-DIA`](cong/go88/HOP-DONG-XOC-DIA.md),
+  [`BAU-CUA`](cong/go88/HOP-DONG-BAU-CUA.md), [`MAU-BINH`](cong/go88/HOP-DONG-MAU-BINH.md), [`LIENG`](cong/go88/HOP-DONG-LIENG.md),
+  [`XI-TO`](cong/go88/HOP-DONG-XI-TO.md), [`PHOM`](cong/go88/HOP-DONG-PHOM.md) (`docs/cong/go88/`). Viết 14/12 trên nhánh làn, gộp thành
+  một gói tài liệu trên main 15/12. Chỉ docs, không mã. Kèm: dòng bảng ở `docs/cong/go88/README.md` và `docs/cong/README.md`; sửa
+  `SO-LUAT-NHOM-A.md` §7, §14.3 (bỏ kẹp mức tố). Mỗi hợp đồng ghi mọi khung, mọi ô kèm `file:dòng` Go88 và Hitclub, so với hợp đồng Sunwin,
+  việc host / dây / client, câu hỏi và câu trả lời của lead.
+- **Nguồn**: bundle của bảy game giống hệt giữa Go88 và Hitclub sau khi bỏ số thư mục, trừ `PhomController` (Hitclub là một bản dịch ngược
+  khác, dòng lệch theo đoạn) và `GameController` (Hitclub lệch −2 từ dòng 289). Prefab và ảnh luật trùng từng byte ⇒ một bảng dây cho cả
+  hai cổng.
+- **Mã chuẩn** (lead chung xác nhận 14/12): Poker 6 (luật khớp, không bản mới); Xóc Đĩa 2009 (7 cửa); Bầu Cua 2012 `FourReels` (hũ bốn ô
+  slot); Mậu Binh 2004 (đã trên main); Liêng 2005 (ba vòng); Xì Tố 2007 (tố từ lá thứ ba); Phỏm 2008 `RisingEats` (trên main 15/12).
+- **Quyết định chung**:
+  - Mức tố KHÔNG kẹp (đổi 14/12 theo định hướng chủ): server từ chối như Sunwin, vá client chỗ client tính sai; khuôn ở hợp đồng Poker §11.
+    Vá client: VP-1 (Poker, gói vá 14/12), VL-1 (Liêng), VXT-1 + VXT-2 (Xì Tố); ba vá sau làn Client đã làm 14/12, chờ build gộp kế.
+  - Client đời B không bắt lỗi quanh bộ xử lý khung: ô nào đọc không kiểm là ô bắt buộc. Vì vậy `tP` / `fP` luôn là object (chỗ giữ
+    `{uid:""}` ở Poker, Xì Tố; Liêng không dùng được, client dùng kết quả `getPlayer` không kiểm), `pots[].id` từ 1 (Poker, Xì Tố), `cs` là
+    mảng ở mọi dòng `202` (Liêng, Xì Tố), `pi` tường minh.
+  - Luật theo ảnh luật của client (chủ 14/12); ảnh không ghi thì lead chốt theo Sunwin (mức bàn, mua chip, phế, đồng hồ).
+- **Theo game** (chi tiết và câu trả lời của lead ở mục cuối từng hợp đồng):
+  - Poker: `752` thêm `iw` (L1); `202` khi không có ván: `cmc:[]`, mọi `pi:false` (L3).
+  - Xóc Đĩa: lệnh mới `909` (đặt lại / x2, nhận hoặc từ chối trọn) và `915`; `Mu` 1001 bật bàn chung; đóng bàn bằng `910`; giữ nhãn và phí
+    1% chủ chốt 16/10. Bốn điều kiện của lead chung, trong đó bài vàng gid 9 hai codec phải commit TRƯỚC khi tách host. V585, EF
+    20261215102000–102959.
+  - Bầu Cua: thứ tự `eid` đời B khác `Animal` của họ ⇒ bảng đổi ở dây; hũ bản 2, công tắc hũ ĐÓNG tới khi chủ bật; cột `reel3` / `reel4`,
+    CHECK `NOT VALID` ở V586 (EF 20261215103000–103959), `VALIDATE` ở V589 (EF 20261215104000–104959, chạy sau V586); không lộ bốn ô trong
+    pha cược.
+  - Mậu Binh: dây gần trùng Sunwin; từ chối Báo Binh gửi `mgs` và `603 {iar:false}` cho riêng người báo (L-M1); bỏ qua `608` / `10` / `11`
+    (L-M3); vá V2 bỏ bắt buộc mật khẩu khi tạo bàn (L-M4).
+  - Liêng: `700` thêm `ps`; `702.fP` bắt buộc; client gửi THEO hai lần cho một `701` ⇒ R1 + R2 ở `LiengRound.Handle`, chỉ dây đời B (L-L1).
+  - Xì Tố: `802` không `tP`, cùng bước một `803` mở vòng đầu với `fP:{uid:""}` (L-X1); `rh` 9 gửi 8, server vẫn so hạng 9 (L-X2); `202`
+    có `fc:-1` khi chưa chọn tẩy.
+  - Phỏm: `851.fP.pS` 4; `853` thêm `fP.m` (cùng nguồn với dòng ghế, không đọc sổ giữa ván) và `fP.lm`; `202` thêm `tft`, `sAMC` ở cấp
+    ngoài, `pi:false` ở mọi `202` không phải ảnh chụp ván; `855` bỏ `ps[].mes`; Ù gửi / hạ còn một lá do server tự kết, dãy khung dừng ở
+    `855`; máy đánh hộ không bao giờ ù bằng nước hạ (§11.2); `sMs` ≥ 9 lá ⇔ ù được, vì client tự báo ù.
+- **Bẫy**: bản nháp Mậu Binh ghi số dòng theo trí nhớ, soát lại lệch ở khoảng 50 chỗ ⇒ chỉ dẫn `file:dòng` sau khi đã in đúng dòng đó. Hai
+  tệp Hitclub dịch ngược khác bản Go88 (Phỏm, `GameController`): hợp đồng ghi bảng lệch dòng. SO-LUAT từng ghi [SUY] "thanh tố Poker /
+  Xì Tố tính cả ghế ngồi chờ": đọc lại thì sai (chỉ ghế được chia), đã sửa.
+- **Giai đoạn 2**: Poker → Xóc Đĩa → Bầu Cua → Mậu Binh → Liêng → Xì Tố → Phỏm; Liêng và Xì Tố chờ luật mới của làn So luật A.
+
 ## 2026-12-15 — Bàn game bài đời B: e2e hai cổng cho 2001 / 3001 trên bản client ứng viên; 3001 gửi `nR` trên mọi 251 (nhánh `portal/card-table-e2e`)
 
 - **Việc**: plan e2e E1–E5 cộng E4b (lead cổng duyệt 15/12) cho Tiến Lên Đếm Lá 2001 (gid 1) và Miền Nam 3001 (gid 11), điều kiện để mở

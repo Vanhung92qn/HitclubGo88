@@ -32,6 +32,13 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Tài Xỉu MD5 (101, mã chuẩn 2100) trên socket mini | [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
 | Trên Dưới (206) trên socket mini | [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
+| Poker (6) trên socket game bài — phần riêng Poker; mục 11: mức tố không kẹp (server từ chối như Sunwin) | [`HOP-DONG-POKER.md`](HOP-DONG-POKER.md) (lead soát ĐẠT mức nháp 14/12) |
+| Xóc Đĩa (9) trên socket game bài — phòng nhà cái 7 cửa, bàn chung, `909` đặt lại, `915` danh sách người | [`HOP-DONG-XOC-DIA.md`](HOP-DONG-XOC-DIA.md) (lead soát ĐẠT mức nháp 14/12; mã chuẩn 2009) |
+| Bầu Cua (14) trên socket game bài — phòng nhà cái, tự vào một phòng, `eid` khác họ, hũ bốn ô slot (bản 2), `1409` đặt lại, `1415` lịch sử hũ | [`HOP-DONG-BAU-CUA.md`](HOP-DONG-BAU-CUA.md) (lead soát ĐẠT hướng 14/12; mã chuẩn 2012, bản `FourReels`) |
+| Mậu Binh (4) trên socket game bài — luật bản 2004 đã có (M4), dây gần trùng Sunwin; Báo Binh bị từ chối, chế độ "xếp bài mới" (`608`, plugin `10` / `11`), ẩn danh | [`HOP-DONG-MAU-BINH.md`](HOP-DONG-MAU-BINH.md) (lead soát ĐẠT hướng 14/12; mã chuẩn 2004) |
+| Liêng (5) trên socket game bài — luật bài khớp, ba vòng cược (bản mới chờ làn So luật A); `700` thêm `ps`, `702.fP` bắt buộc, lệnh trùng của client, danh sách Tố tính trần sai (vá VL-1) | [`HOP-DONG-LIENG.md`](HOP-DONG-LIENG.md) (lead duyệt 14/12, L-L1–L-L5 đã trả lời; mã chuẩn 2005, lead chung xác nhận 14/12) |
+| Xì Tố (7) trên socket game bài — tố từ lá thứ ba, không trần 20 × (bản mới chờ làn So luật A): `802` không `tP` rồi `803` mở vòng cùng bước, `pots[].id` từ 1, `803` / `804` luôn có `fP`, `202` có `cs` mọi dòng và `fc:-1`; nút khoá sau lời từ chối (vá VXT-1) | [`HOP-DONG-XI-TO.md`](HOP-DONG-XI-TO.md) (lead duyệt 14/12, L-X1–L-X6 đã trả lời; mã chuẩn 2007, lead chung xác nhận 14/12) |
+| Phỏm (8) trên socket game bài — bản mới `RisingEats` theo ảnh (giá ăn 1 / 2 / chốt 4, Ù gửi, đền theo ảnh 1, ù tròn 10; luật và host 2008 trên main, chưa có dây đời B): `851.fP.pS` 4, `853` thêm `fP.m` / `fP.lm`, `202` thêm `tft` và `sAMC` cấp ngoài, `855` không `ps[].mes`, Ù gửi do server tự kết; client tự báo ù khi `sMs` ≥ 9 lá | [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) (lead duyệt 14/12, L-P1–L-P6 đã trả lời; mã chuẩn 2008, lead chung xác nhận 14/12) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -71,16 +78,16 @@ Cột **Vào được**:
 |---|---|---|---|---|---|
 | 1 | Cào Rùa (PIJR:73) | BACAY=15 (MCGH:81) · vgcg_15 (:127) | bacay (GBC:6) · BaCayScene | Ô `comingSoon` (CL:680); mở được qua lời mời (PIJR:178-179) | Mới |
 | 2 | Catte (PIJR:79) | CATTE=18 (:82) · vgcg_18 (:128) | catte (GBC:22) · CatteScene | Có (CL:248) | Mới |
-| 3 | Xì Tố (PIJR:88) | XITO=7 (:83) · vgcg_7 (:129) | xito (GBC:43) · MainXiTo | Có (CL:638) | XiTo (7) |
-| 4 | Mậu Binh (PIJR:76) | BINH=4 (:84) · vgcg_4 (:130) | maubinh (GBC:41) · MainMauBinh | Có (CL:220) | MauBinh (4) |
+| 3 | Xì Tố (PIJR:88) | XITO=7 (:83) · vgcg_7 (:129) | xito (GBC:43) · MainXiTo | Có (CL:638) | XiTo (7) — luật khác Sunwin: tố từ lá thứ ba, không trần 20 × (A14) ⇒ bản mới (SO-LUAT §16, chưa có trên main; mã chuẩn 2007, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-XI-TO.md`](HOP-DONG-XI-TO.md) |
+| 4 | Mậu Binh (PIJR:76) | BINH=4 (:84) · vgcg_4 (:130) | maubinh (GBC:41) · MainMauBinh | Có (CL:220) | MauBinh (4) — luật khác Sunwin ⇒ bản 2004 `ScaledScoops` (M4, SO-LUAT §13.4 trên main); hợp đồng: [`HOP-DONG-MAU-BINH.md`](HOP-DONG-MAU-BINH.md) |
 | 5 | Tiến Lên Đếm Lá (PIJR:64) | TIENLEN=1 (:85) · vgcg_1 (:131) | tldl (GBC:77) · TLDLScene | Có (CL:206) | TienLen, luật Đếm Lá — Mới [SUY] |
-| 6 | Poker (PIJR:85) | POKER=6 (:86) · vgcg_6 (:132) | poker (GBC:42) · MainPoker | Có (CL:652) | Poker (6) |
-| 7 | Liêng (PIJR:82) | LIENG=5 (:87) · vgcg_5 (:133) | lieng (GBC:33) · LiengScene | Có (CL:596) | Lieng (5) |
+| 6 | Poker (PIJR:85) | POKER=6 (:86) · vgcg_6 (:132) | poker (GBC:42) · MainPoker | Có (CL:652) | Poker (6) — hợp đồng: [`HOP-DONG-POKER.md`](HOP-DONG-POKER.md) |
+| 7 | Liêng (PIJR:82) | LIENG=5 (:87) · vgcg_5 (:133) | lieng (GBC:33) · LiengScene | Có (CL:596) | Lieng (5) — luật khác Sunwin ở số vòng cược ⇒ bản ba vòng (SO-LUAT §14.2, chưa có trên main; mã chuẩn 2005, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-LIENG.md`](HOP-DONG-LIENG.md) |
 | 8 | Sâm Lốc (PIJR:70) | SAM=2 (:88) · vgcg_2 (:134) | samlocremake (GBC:63) · SamLocRemake | Có (CL:666) | SamLoc (2) |
-| 9 | Xóc Đĩa (PIJR:94) | XOCDIA=9 (:89) · vgcg_9 (:135) | xocdia (GBC:44) · MainXocDia | Có (CL:263) | XocDia `Classic` (9) |
-| 10 | Phỏm (PIJR:91) | PHOM=8 (:90) · vgcg_8 (:136) | phom (GBC:48) · PhomScene | Có (CL:234) | Phom (8) |
+| 9 | Xóc Đĩa (PIJR:94) | XOCDIA=9 (:89) · vgcg_9 (:135) | xocdia (GBC:44) · MainXocDia | Có (CL:263) | XocDia `Classic` (9) — 7 cửa ⇒ bản mới 2009 (lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-XOC-DIA.md`](HOP-DONG-XOC-DIA.md) |
+| 10 | Phỏm (PIJR:91) | PHOM=8 (:90) · vgcg_8 (:136) | phom (GBC:48) · PhomScene | Có (CL:234) | Phom (8) — luật khác Sunwin: giá ăn, Ù gửi, đền, ù tròn / ù khan ⇒ bản `RisingEats` (SO-LUAT §17.1, trên main từ 15/12, V579 đóng; mã chuẩn 2008, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) |
 | 11 | Tiến Lên MN (PIJR:67) | TLMN=11 (:91) · vgcg_11 (:137) | tlmnremake (GBC:78) · TLMNRemakeScene | Có (CL:192) | TienLen (1) |
-| 12 | Bầu Cua (PIJR:97) | BAU_CUA=14 (:103) · vgcg_14 (:155) | baucua (GBC:40) · MainBauCua | Có (CL:371) | BauCua |
+| 12 | Bầu Cua (PIJR:97) | BAU_CUA=14 (:103) · vgcg_14 (:155) | baucua (GBC:40) · MainBauCua | Có (CL:371) | BauCua `Classic` (12) — hũ bốn ô slot ⇒ bản mới 2012 `FourReels` (lead chốt 14/12); hợp đồng: [`HOP-DONG-BAU-CUA.md`](HOP-DONG-BAU-CUA.md) |
 | 13 | Sicbo | SICBO=12 (:92) · vgcg_12 (:138) | không có | Không | — |
 | 14 | Chắn (PIJR:101) | CHAN_GTS=20 (:93) · vgcg_20 (:139) | không có trong GBC; ô `comingSoon` "ChanScene" (CL:817) không có `.fire` | Không | Chan (408) |
 | 15 | Xì Dách nhà cái (nhãn analytics) | BLACK_JACK=10 (:94) · ktcg_100 (:140) | không có | Không | — |

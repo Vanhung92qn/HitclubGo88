@@ -1,0 +1,402 @@
+# Hợp đồng dây — Xóc Đĩa đời B (gid client 9; Go88, Hitclub)
+
+Ngày: 2026-12-14 · Trạng thái: lead cổng soát **ĐẠT mức nháp** 2026-12-14; L-X1–L-X3 đã trả lời, lead chung xác nhận mã 2009 kèm bốn
+điều kiện (§18). Giai đoạn 1 của làn Game bài 2. Nội dung: dây của phòng Xóc Đĩa trong client
+đời B, và chỗ khác bản thường Sunwin gid 9 (hợp đồng Sunwin `../../HOP-DONG-XOC-DIA.md` §11).
+
+Xóc Đĩa là **phòng nhà cái** (trên Sunwin là `IHouseRoomGame`, `../../HOP-DONG-PHONG-NHA.md`), không phải bàn ngồi ghế. Phần riêng của
+phòng nhà cái đời B viết ở đây: dòng sảnh, chơi nhanh, các khung trong phòng. Những khung dùng y hệt bàn bài thì dẫn sang hợp đồng khung
+bàn đời B `HOP-DONG-BAN-CHOI` của làn Bàn game bài (cùng thư mục; nhánh `portal/card-table`, `5f38f499`): đường vào §2.2–§2.5, trả lời
+`[3,…]` §2.8, trả lời `[4,…]` §2.9, phần chung của `202` §3.2, lỗi `1` / chat `102` / `200` / `206` / `205` / `310` / `317` §3.4,
+vào lại §4.
+
+Mục lục: 0 Tóm tắt, nguồn luật · 1 Vận chuyển, gid, mã chuẩn · 2 Sảnh và vào phòng · 3 Cửa, kết quả · 4 `202` · 5 `904` · 6 Lệnh cược
+`900`, `909` · 7 `901` · 8 `907` · 9 `915` · 10 Đóng bàn `910` · 11 Khung chung · 12 Không lộ · 13 Tiền, phỉnh · 14 Thời gian ·
+15 Hành vi sẵn của client · 16 So với Sunwin · 17 Hitclub · 18 Việc phải làm
+
+**Nguồn:** mã client Go88 `H:\out\go88_moi_PROJECT` (HEAD `e50fabe2a`) và Hitclub `H:\out\hitclub_PROJECT` (HEAD `a2227eca9`), gốc
+`assets/`; phía ta: main `88fdc610`. Ký hiệu: **[ĐỌC]** người lập mở dòng đó 2026-12-14; **[ĐO]** đo bằng lệnh (diff, sha256, đọc prefab);
+**[SUY]** rút ra, chưa kiểm; **[ĐỊNH NGHĨA]** client không quy định, server chọn. Mọi dòng dẫn dưới đây là [ĐỌC] trừ khi ghi khác.
+
+Viết tắt (dòng của Go88; Hitclub ở §17):
+
+| Viết tắt | Tệp |
+|---|---|
+| XDC | `subgames/xocdia/scripts/T773/XocDiaController.ts` |
+| XRH · XRQ · XDT | `subgames/xocdia/scripts/T773/XocDiaResponseHandler.ts` · `…/XocDiaRequestHandler.ts` · `…/XocDiaDragonTail.ts` |
+| XVM · XEB | `subgames/xocdia/scripts/T772/MainGameXocDiaViewModel.ts` · `…/XocDiaEntryButton.ts` |
+| XM | `scripts/T773/XocDiaMessage.ts` |
+| PUM | `scripts/T009/PopupUserBauCuaMoreNew.ts` |
+| TCX · TLR · RC | `scripts/T638/TableCellRoomXocDia.ts` · `…/TableListRoomChongQuayNew.ts` · `…/RoomController.ts` |
+| GC · GPM · GCM | `scripts/T606/GameController.ts` · `…/GamePlayManager.ts` · `…/GameConfigManager.ts` |
+| WCH · MCH | `scripts/T642/WSCardGameHandle.ts` · `…/MessageCardGameHandler.ts` |
+| CPM · GD | `scripts/T641/CommonPrefabsManager.ts` · `scripts/T063/GameDefine.ts` |
+| PF | `subgames/xocdia/_frompack/XocDiaViewModel_d85f81f5.prefab` (tên theo mã dịch ngược) |
+| XA | atlas `_atlas/xd.png` + `_atlas/xd.plist` |
+
+## 0. Tóm tắt
+
+Luật ván KHỚP họ `Games.XocDia` (SO-LUAT §20). Chủ chốt 13/12 (A17): **7 cửa, không MD5, không hũ**. Bản thường Sunwin (gid 9) chỉ có
+6 cửa ⇒ bàn đời B là một **bản** của họ: bàn cố định của bản thường + bố cục 7 cửa của Tứ Linh (§1, câu L-X1). Chỗ dây khác Sunwin:
+
+1. **`907.ps[]` tra người theo `uid`**, không theo `dn` (XDC:610-640). Thiếu `uid` thì không ai được trả trên màn (không lỗi, chỉ im).
+2. **Soi cầu `tr` là mảng boolean** (`true` = Chẵn), thêm **`trd`** là mảng `rt` 0…4 cho bảng "đuôi rồng" (XDC:1328-1364, XDT:8-28).
+   Sunwin gửi `tr` là số `rt` — trên đời B `rt` 0 thành Lẻ, `rt` 1 và 3 thành Chẵn (ô tô theo truthy, XDC:1352-1358).
+3. **Lệnh `909` ĐẶT LẠI / ĐẶT X2**: một lệnh, nhiều cửa (`{b:[{eid,v}]}`, XDC:1236-1306), trả lời `{m, ets:[{eid,b,teb}]}` (XDC:1003-1018).
+   Sunwin gid 9 không có. Họ `XocDia` đã có `BetRequest` nhiều cửa nhận/từ chối TRỌN (Tứ Linh `BET_MULTI`).
+4. **Lệnh `915` danh sách người chơi** có phân trang (`{pS, pI}` ⇒ `{ps, tC}`; XRQ:31-41, PUM:161-197). Sunwin: popup tự dựng ở client.
+5. **Chế độ "bàn chung"** khi `Mu > 1000` (XDC:377, :1531-1546): mình + 7 người giàu nhất ngồi ghế, còn lại gom vào nút "người khác" có
+   bộ đếm `tTU`. Đó đúng là cách bàn 50 chỗ của bản thường Sunwin (8 người giàu nhất ngồi ghế, `../../HOP-DONG-XOC-DIA.md` §11.10). Lead
+   chọn 14/12: giữ bàn 50 chỗ đã có, dây gửi `Mu` bật chế độ này, vá dòng danh sách bàn (§2.1).
+6. **`202` bắt buộc `coins` và `tr` là mảng** (XDC:1536, :1330); đang cược thì `ps` cũng bắt buộc (XDC:469). Thêm `b` (mức bàn, cho câu
+   đóng bàn §10), `tTU`, `rsB` (§4).
+7. **Đóng bàn** là `910` (XRH:43-45). Khung `7 {message, t:3}` của Sunwin trên đời B là `SERVER_MESSAGE` loại 3 = tải hộp thư (§10).
+8. Không gửi: `md5`, `rs`, `rsmd5`, `iJPG`, `iJP`, `jpa`, `jSRs`, `jPRId`, `917`, `916` (A17 b, c); `ruc` / `1105`, `ew[].wns` (đời B không
+   đọc).
+
+### 0.1 Nguồn của từng luật
+
+Chủ chốt 14/12 (phiếu chung `hitgo-CHUNG.md` §9): "Luật thì theo ảnh client go88 , hitclub , còn nếu trong ảnh luật nó không có thì theo ý
+của bạn , còn nó có bất buộc theo nó không tự sửa".
+- **Ảnh luật**: không có. Nút trợ giúp mở `Help/PopupHelpXocDia` (CPM:713, :778), prefab này không có ở cả hai client [ĐO: `resources/Help/`
+  của cả hai chỉ có `PopupHelpXocDiaLive.prefab`] (SO-LUAT §20). Nút MD5 / hũ mở FAQ từ xa (XDC:1698-1710), không dùng.
+- **Ảnh cửa** (XA; G = H từng byte [ĐO: `cmp`]): mỗi cửa mang nhãn — Chẵn "1:2", Lẻ "1:2", 3 Đỏ "1:4", 3 Trắng "1:4", 4 Đỏ "1:16",
+  4 Trắng "1:16", Sấp Đôi "1:2.65" [ĐỌC: ảnh atlas, khung `khungdatcuoc_xocdia0`…`6` của bảy nút cửa trong PF]. `XEB.labelTyLeAnThua` có
+  khai báo (XEB:12-13) nhưng PF không nối nhãn nào [ĐO] ⇒ nhãn chỉ là ảnh, server không đổi được.
+
+| Luật | Nguồn | Theo |
+|---|---|---|
+| 4 xu; `rt` = số xu trắng 0…4; cửa thắng theo `rt` | hình cửa (số xu đỏ / trắng), cách client sáng cửa (XDC:1192-1229) | ảnh = họ `XocDia` (`Gate.cs`): khớp |
+| 7 cửa, có Sấp Đôi | ảnh: 7 nút cửa; chủ chốt A17 a (13/12) | ảnh |
+| **Tỉ lệ trả** | nhãn cửa `xd.png` (G = H): "1:2", "1:4", "1:16", "1:2.65"; không có ảnh luật, nhãn không nói gì về phí. Đây ĐÚNG bộ nhãn chủ đã xét ngày 2026-10-16 (`../../THIET-KE-XOC-DIA.md` §0): đọc kiểu gồm vốn; giữ nhãn, và giữ phí 1% mọi cửa: trả 1,98 / 3,96 / 15,84 / 2,64 gồm vốn (`Paytable.cs:40-46`), "đừng mở lại" | phí theo chủ 16/10 + chủ 14/12 "ảnh không ghi ⇒ lead chốt"; lead cổng và lead chung giữ 14/12 (L-X2) |
+| Không MD5, không hũ | chủ chốt A17 b, c (13/12) | chủ |
+| Đặt cược 20 s | ảnh không ghi; client đếm `timeForBettingXD` 20 (GCM:342) | Sunwin bản thường: 20 s |
+| Mức bàn, phỉnh, cược tối thiểu, không trần | ảnh không ghi | lead chốt 14/12: theo Sunwin bản thường (`XocDiaClassicOptions.Production`; `../../HOP-DONG-XOC-DIA.md` §11.8) |
+
+## 1. Vận chuyển, gid, mã chuẩn
+
+- Socket card, zone `"Simms"`, chỉ JSON. Client chỉ mở socket Xóc Đĩa riêng khi `canUseSocketXD()` (GCM:1430), tức cmd 100 có `gC.sXD`
+  và hồ sơ có `urlSocketXD` (XVM:24-27). Ta không gửi cả hai (`HOP-DONG-DANG-NHAP.md`, bảng `gC`, dòng `gC.sXD`) ⇒ mọi khung đi socket card.
+- gid client **9** (`GAME.XOCDIA = 9`, MCH:89; `"vgcg_9"`, MCH:135); màn đặt `gameID = GAME.XOCDIA` (XVM:28). Sunwin gid 9 cũng là Xóc Đĩa
+  (bản thường, 6 cửa): **không trùng khác game**, nhưng khác luật (7 cửa).
+- **Mã chuẩn — câu L-X1** (§18). Theo bảng mã chuẩn (`../README.md` §5): bản chỉ có ở cổng, cùng họ, luật khác ⇒ 2000 + gid Sunwin của họ.
+  Bản thường Sunwin là gid 9 ⇒ **2009** "Xóc Đĩa · bản Hitclub/Go88" (lead cổng đồng ý, lead chung xác nhận 14/12): bàn của bản thường,
+  bố cục 7 cửa (`Gates.All`), không MD5, không hũ. Tên bản **`SevenGates`**, chỗ chọn `XocDiaVariants` (lead duyệt 14/12). Khác `LiveSevenGates` (2306, Xóc Đĩa Live đời B): đó là lớp
+  tiền Live, tỉ lệ khác; hai bản không dùng chung luật hay bảng tỉ lệ (`CLAUDE.md` §2, ngoại lệ Live). Bảng gid đời B: client 9 ↔ 2009. Phòng: `HouseRoomId.Of(2009, i)` = 2.120.090.000 + i (trong dải, `HouseRoomId.cs:14-26`);
+  client không đọc gì trong số phòng.
+- Khung trong phòng `[5,"Simms",rid,{cmd,…}]` (XDC:1260, :1300, :1323; XRQ:31-41) **không mang gid** ⇒ định tuyến theo (zone, phòng →
+  game, cmd) (`CLAUDE.md` §8). Khung xuống `[5,{cmd,…}]` → WCH:340-372 → GC:226 → XDC:199-238.
+- XDC chuyển vào XRH các số `900`, `901`, `902`, `903`, `905`, `906`, `907`, `909`, `910`, `911`, `912` (XDC:200-213); XRH xử `900`, `901`,
+  `907`, `909`, `910` (XRH:15-48). XDC tự xử `317` (:214-216), `915` (:217-219), `917`, `916`, `904` (:220-237). `202` và các khung chung
+  đi đường của GC (`HOP-DONG-BAN-CHOI` §3.4).
+
+## 2. Sảnh và vào phòng
+
+Khung sảnh `[6,"Simms","channelPlugin",{…}]` và trả lời `[5,{cmd:…}]`: hình dạng chung ở `HOP-DONG-BAN-CHOI` §2.2–§2.5. Phần riêng của
+Xóc Đĩa:
+
+### 2.1 Dòng `300` của gid 9
+
+Ô dòng `TableCellRoomXocDia.initValue` (TCX:44-113):
+- Mọi dòng: nhãn mức `b`, `uC/Mu`, thanh `uC/Mu`, khoá `hpwd`; ô tiền nhỏ nhất = `mM` khi dòng không có `jpa` (TCX:45).
+- `Mu ≥ 1000` và gid 9 ⇒ dòng "bàn chung" (TCX:45-100): ẩn nhãn mức `lbMucCuoc` (:46), hiện `uC` không `/Mu` (:47), thanh 0, hình bàn theo
+  `uC / 600` (:56-59); ô tiền nhỏ nhất = `jpa` nếu có, không thì **ghi đè bằng số cũ của ô (0)** (:49-55); hình nền theo thứ tự dòng từ
+  `listImageXDBanChung` (mặc định `"1,-1,-2,-3"`, GCM:967-976) (:62-93); biểu tượng VIP khi `b > banVipMinBet` (mặc định 4.000, GCM:272)
+  (:94-100).
+- Bấm dòng: `gold < mM && Mu < 1000` ⇒ "Bạn không đủ tiền vào phòng!" (TCX:131-134); không thì `[3,"Simms",rid,""]` (TCX:139; GPM:369-377).
+  `rid = -1` ⇒ `308` tạo bàn với `b`, `Mu` của dòng (TCX:124-126).
+
+Danh sách (TLR): bỏ dòng `Mu == roomMaxUserIgnore` (mặc định 103, GCM:347) (TLR:167-171); thêm dòng "tạo bàn" `rid:-1` (TLR:173-175 →
+:299-341) chỉ cho mức mà mọi bàn `Mu ≤ 30` đều có người; dòng `Mu ≥ 1000` xếp trước, theo `b` (TLR:189-193).
+
+**Bàn đời B** (lead chọn 14/12: bàn 50 chỗ đã có của bản thường):
+- Sáu bàn theo mức 100 / 1K / 5K / 10K / 50K / 100K như Sunwin (`XocDiaClassicWire.Stakes`), luôn chạy ván.
+- [ĐỊNH NGHĨA] `Mu` trên dây = **1001**: số nhỏ nhất bật chế độ bàn chung ở cả hai chỗ đọc (`≥ 1e3` TCX:45, `> 1e3` XDC:377). Trần chỗ
+  thật vẫn là 50, server giữ (từ chối vào khi đủ bằng `[3,false,…]`, `HOP-DONG-BAN-CHOI` §2.8). Client không dùng `Mu` để chặn vào phòng.
+- Dòng mang `gid` 9, `rid`, `b`, `sid`, `Mu` 1001, `uC` (người thật + khách ảo đang ở bàn, như Sunwin), `mM` = mức bàn (chủ chốt 17/10,
+  `../../HOP-DONG-XOC-DIA.md` §11.8), `hpwd:false`, `inc:0`. Không `jpa`.
+- 🔴 Dòng bàn chung không hiện mức cược, ô tiền nhỏ nhất hiện 0 ⇒ sáu dòng trông như nhau (chỉ khác hình nền, biểu tượng VIP). **Vá client
+  VX-2** (§18).
+- Không có dòng "tạo bàn" (không dòng nào `Mu ≤ 30`). `308` vẫn được trả như Sunwin: bàn sẵn có của mức `b`.
+
+### 2.2 Chơi nhanh, vào, rời, vào lại
+
+- Chơi nhanh: `gold < 100` ⇒ client vào thẳng dòng đầu danh sách nếu `rid > 0`; khác ⇒ `307` `{aid:1, gid:9, inc:false}` (RC:157-180;
+  GPM:402-410). Trả lời như Sunwin: bàn mức cao nhất mà số dư đủ `mM` (`../../HOP-DONG-XOC-DIA.md` §11.8 mục 3).
+- Vào: `[3,"Simms",rid,""]`. Trả `[3,true,…]` rồi `202`; bị từ chối ⇒ client hiện `t[4]`; chữ đúng "Phòng không tồn tại" thì nạp lại cảnh
+  (XVM:52-77).
+- Rời: đang có cược trong ván (và không `misc.canForceLeave`) ⇒ client chỉ hẹn "Bạn sẽ rời phòng khi kết thúc ván." rồi gửi `[4,…]` lúc ván
+  xong (XDC:1466-1482, :1384-1387). Server vẫn từ chối `[4]` khi còn cược trong ván, như Sunwin.
+- Vào lại: socket card nối lại mà cmd 100 không có `lr` ⇒ client tự gửi lại `[3]` vào phòng đang xem (XVM:38-44). Có `lr` ⇒ đường chung
+  (`HOP-DONG-BAN-CHOI` §4; `lr.gid` là gid client 9). Giữ chỗ 60 s của Sunwin (`XocDiaClassicAway.Grace`, `XocDiaClassicAway.cs:16-17`)
+  dùng lại được.
+
+## 3. Cửa, kết quả
+
+`eid` = thứ tự nút trong mảng `listBtnEntry` của PF: `listBtnEntry[i].init(this, i)` (XDC:250-254), nút bấm gửi `onBeatting(index)`
+(XEB:61-63). Bảy nút theo thứ tự [ĐO: đọc mảng `listBtnEntry` của PF qua `__id__`]: `Btn4Red`, `Btn3red`, `btnChan`, `Btn3White`,
+`Btn4White`, `BtnLe`, `Btn2red`. Cách client sáng cửa ở `showResult` (XDC:1192-1229): `rt` chẵn ⇒ cửa 2, lẻ ⇒ cửa 5; rồi cửa `rt`, riêng
+`rt` = 2 ⇒ cửa 6. Vậy:
+
+| eid | Nút (PF) | Cửa | Thắng khi | Trả gồm vốn (`Paytable.cs:40-46`) | Nhãn ảnh |
+|---|---|---|---|---|---|
+| 0 | `Btn4Red` | 4 Đỏ | `rt` = 0 | 15,84 | 1:16 |
+| 1 | `Btn3red` | 3 Đỏ | `rt` = 1 | 3,96 | 1:4 |
+| 2 | `btnChan` | Chẵn | `rt` ∈ {0, 2, 4} | 1,98 | 1:2 |
+| 3 | `Btn3White` | 3 Trắng | `rt` = 3 | 3,96 | 1:4 |
+| 4 | `Btn4White` | 4 Trắng | `rt` = 4 | 15,84 | 1:16 |
+| 5 | `BtnLe` | Lẻ | `rt` ∈ {1, 3} | 1,98 | 1:2 |
+| 6 | `Btn2red` | Sấp Đôi | `rt` = 2 | 2,64 | 1:2.65 |
+
+Bảng `eid` trùng `Gate` của họ (`Games.XocDia/Gate.cs`, `Gates.All`) và Tứ Linh (`../../HOP-DONG-XOC-DIA.md` §9).
+Hoạt cảnh xu theo `rt` 0…4: "4 Red", "3 Red 1 White", "2 Red 2 White", "3 White 1 Red", "4 White" (XDC:1194-1210).
+
+## 4. `202` — ảnh chụp phòng
+
+`onGetInGameTableInfo` (XDC:376-467); phần chung (`cH`, `hpwd`, `aid`…) ở `HOP-DONG-BAN-CHOI` §3.2. 🔴 Client đời B không bắt lỗi quanh bộ
+xử lý khung (`HOP-DONG-BAN-CHOI` §1): ô đọc không kiểm mà thiếu thì cả khung bị bỏ dở.
+
+| Ô | Đọc ở | Nghĩa | Gửi |
+|---|---|---|---|
+| `md5`, `iJPG`, `jpa`, `rs`, `jSRs` | :377, :417, :434, :437 | ô MD5, hũ | **không** (A17) ⇒ ẩn ô MD5, ẩn hũ |
+| `Mu` | :377 `setIsBanChung(Mu > 1e3, …)` | chế độ bàn chung | 1001 (§2.1) |
+| `coins` | :377 → :1536 `e.length` **không kiểm**; :407 → :1114-1149 | phỉnh của bàn, tăng dần | **luôn**, mảng (§13) |
+| `gS` | :380-382 | 4, 5, 6 ⇒ đang cược | 4 khi cược, 0 khi khác (như Sunwin) |
+| `ps[]` | :383-400 → GC:440-445 → :338-375; :432 → :469 `t.ps.filter` **không kiểm** khi đang cược | người trong phòng | **luôn**, mảng; mỗi dòng `{uid, dn, m, a, b}` |
+| `ps[].dn` | :343 `localeCompare` **không kiểm** | tên | luôn (chuỗi) |
+| `ps[].b` | :349-372 (mình), :431 → :1036-1060, :468-487 | `[{eid, v}]` TỔNG người đó trên cửa ván này | luôn, `[]` giữa hai ván |
+| `b` | :402 | mức bàn; chỉ dùng trong câu đóng bàn (§10) | **gửi** (Sunwin không gửi) |
+| `tTU` | :404-406 → :1019-1026 | tổng người trong phòng; bàn chung hiện `tTU − 8` | gửi: người thật + khách ảo |
+| `tr` | :409 → :1328-1332 `t.length` **không kiểm** | soi cầu: **boolean**, `true` = Chẵn; cũ → mới; client vẽ 32 ô cuối (:268-277, :1340-1360) | **luôn**, ≤ 32 [ĐỊNH NGHĨA] |
+| `trd` | :409 → :1333-1337 → :1363 | đuôi rồng: `rt` 0…4, cùng ván với `tr` (XDT:8-28) | gửi, cùng danh sách |
+| `rmT` | :415-417 | ms còn lại của pha cược; client đếm `rmT / 1000` trên thanh 20 s | như Sunwin |
+| `ets[]` | :424-430 | `{eid, v}` tổng cửa; chỉ đặt khi `v > 0` | đủ 7 cửa |
+| `rsB` | :434-436 | ngoài pha cược: `rt` của ván vừa mở bát ⇒ client vẽ bát mở, không ghi soi cầu (`showResult(…, true)`, :1216) | chỉ khi ván cuối ĐÃ mở bát (§12) |
+
+- Không có dòng của mình trong `ps` ⇒ client tự thêm `{uid, a, dn, m: gold}` (:392-399). Server vẫn gửi dòng của người nhận.
+- 202 `ps` có thể giữ như Sunwin (14 người giàu nhất, `../../HOP-DONG-XOC-DIA.md` §11.10): client tự ẩn từ người thứ 15 (:349), danh sách
+  đủ đi bằng `915` (§9).
+- Đang cược, phần cược của mình đi qua `betResponse` hai lần (:357 lúc dựng người, :482); lần đầu bị `hideLabels` xoá khỏi nhãn (:411-414;
+  XEB:22-27) nên nhãn đúng, chỉ `shakeDiskBets` của mình gấp đôi — nó chỉ dùng để trừ trong `901` dòng của chính mình, mà dòng đó không
+  vẽ gì (§7). Ghi lại, không sửa (§15).
+
+## 5. `904` — mở ván
+
+`startGame` (XDC:522-574): xoá phỉnh, hoạt cảnh lắc 0,3 + 2,8 + 0,2 = **3,3 s** (:532-536), rồi đếm cược `timeForBetting`
+(= `timeForBettingXD` 20, XDC:316) (:537). Tự "Đặt lại" chỉ khi bật tự cược, mà nút tự cược chỉ hiện khi có hũ
+(`nodeAutoCuoc.active = nodeHu.active`, :543-556). Đọc `t.md5` (:568): không gửi. Đọc `t.B` (:529), không dùng. ⇒ `{cmd:904}`, như Sunwin.
+
+## 6. Lệnh cược
+
+### 6.1 `900` — một cửa
+
+- Lên: `{cmd:900, eid, v}` — `v` = phỉnh đang chọn (XDC:1310-1326). Client tự chặn: ngoài pha cược / đang lắc ("Ván chơi chưa bắt đầu!"),
+  10% cuối thanh ("Nhà cái đã ngừng nhận cược!"), `gold < v` ("Bạn không đủ số dư") (:1311-1317). Không bao giờ gửi `v` 0.
+- Xuống (người gửi): `{cmd:900, eid, b, m, teb}` → `betResponse` (XRH:22-29; XDC:866-884): `b` cộng vào nhãn cược của mình (XEB:56-59),
+  `teb > 0` ⇒ đặt tổng cửa. `m` không dùng cho chính mình. ⇒ như Sunwin: `b` = phần vừa thêm, `m` = số dư sau, `teb` = 0 (`901` kế báo tổng).
+- Số dư của mình: client không tự trừ, cũng không tự xin `310` như client Sunwin. Nó nhận `317` mà phương ngữ đời B đẩy khi sổ cái đổi số dư
+  (`HOP-DONG-DANG-NHAP.md`, dòng 317 REFRESH_MONEY_SYN) ⇒ `gold`; trong pha đếm, XDC còn đặt nhãn ghế mình (XDC:214-216).
+- Từ chối: lỗi `1` `{mgs}` (phần chung). Lời như Sunwin (`XocDiaMessages`).
+
+### 6.2 `909` — ĐẶT LẠI, ĐẶT X2 (mới so với Sunwin gid 9)
+
+- Lên: `{cmd:909, b:[{eid, v}]}`, mỗi cửa một lần, chỉ cửa có `v > 0`:
+  - "Đặt lại" (`reBet(1)`, XDC:1278-1309): cược của ván trước (`_lastBets`, ghi lúc `907`, :585-596), mỗi cửa `v` = cược cũ;
+  - "Đặt X2" (XDC:1236-1267): còn cược trong ván ⇒ gửi cược hiện tại từng cửa (thêm bằng chừng đó, tức gấp đôi); chưa cược ⇒ `reBet(2)` =
+    cược ván trước × 2.
+  - Client chặn như `900`, cộng "Bạn không đủ tiền đặt cược!" khi tổng > `gold` (:1256-1258, :1296-1299).
+- Xuống: `{cmd:909, m, ets:[{eid, b, teb}]}` → `rebetRespone` (XDC:1003-1018): mỗi phần tử gọi `betResponse(mình, m, b, eid, teb)` ⇒ như
+  một `900` mỗi cửa. `b` = phần vừa thêm trên cửa đó; `teb` = 0 (như `900`).
+- Tiền: **một `BetRequest` nhiều `BetIncrement`**, nhận hoặc từ chối TRỌN (`Games.XocDia/BetAdmission.cs:5-14`). Một giao dịch sổ cái như
+  mọi lô của `XocDiaBetWriter`. Cửa lặp hay `v ≤ 0` ⇒ lệnh sai dạng (client không gửi).
+- Từ chối: một lỗi `1` cho cả lệnh; thiếu tiền cho cả lệnh ⇒ lời thiếu số dư như `900`.
+- Ngân sách lệnh: `909` tính một lệnh trong ngân sách cược `XocDiaClassicGame.Bets` (`XocDiaClassicGame.cs:28`).
+
+## 7. `901` — cược của người khác
+
+`otherBet` (XDC:1030-1076):
+- 🔴 XRH bỏ mọi `901` đến cách cái trước dưới **200 ms** (XRH:30-37). Sunwin kể mỗi 500 ms trong pha cược
+  (`XocDiaClassicNarrator.BettingEvery`, `XocDiaClassicNarrator.cs:47`) ⇒ giữ nhịp đó, không gửi dày hơn.
+- Bỏ qua cả khung khi thanh còn < 5% hoặc không đếm (`isEndCountdown`, :1035, :1803-1805; `getPercenntPlay` trả 0 khi thanh tắt, :1027-1029).
+- `tTU` (tuỳ chọn) ⇒ bộ đếm.
+- `ps[]` (tuỳ chọn): `{uid, m, b:[{eid, v}]}` — `v` = TỔNG người đó trên cửa; client bay phần chênh với cái đã vẽ (:1048), đặt tiền `m`
+  cho người khác (:877-878). Không đọc `dn`. `uid` không có trong danh sách client ⇒ bỏ dòng (:1040-1041).
+- `ets[]` (tuỳ chọn): tổng cửa; phần chênh với số đã có phỉnh ⇒ phỉnh vô danh bay từ góc "người khác" khi thanh còn > 10% (:1061-1073).
+  Vì vậy đời B **không cần** dòng đám đông `{uid:"0"}` của Sunwin (gửi thì bị bỏ vì không có người `"0"`).
+
+## 8. `907` — mở bát và trả
+
+`finishThisGame` (XDC:575-667):
+
+| Ô | Đọc ở | Nghĩa | Gửi |
+|---|---|---|---|
+| `rt` | :578, :581 | số xu trắng 0…4 ⇒ hoạt cảnh, sáng cửa, ghi soi cầu (`true`/`false` theo chẵn lẻ, `rt` vào đuôi rồng, :1216-1223) | luôn |
+| `ps[]` | :576, :610 `i.length` **không kiểm** | người được trả | **luôn**, mảng (có thể rỗng) |
+| `ps[].uid` | :612, :627 `getPlayer(uid)` | 🔴 tra người theo **uid** | luôn (Sunwin tra `dn`) |
+| `ps[].m` | :629-630 | số dư sau quyết toán; dòng của mình ⇒ `gold` (:804-807) | luôn, số đọc sổ cái sau quyết toán |
+| `ps[].wm` | :635 | tiền ván trả về; hiện trên người thắng khi `> 0` (:691-699, :763-768; GC:1105-1118) | như Sunwin: GỒM VỐN [SUY, như `../../HOP-DONG-XOC-DIA.md` §11.9] |
+| `ew[]` | :577, :826-833 `t.length` **không kiểm** | cửa thắng `{eid}`; phỉnh ở cửa không có trong `ew` bay về nhà cái (:837-845) | **luôn**: mọi cửa thắng của `rt`, có người cược hay không |
+| `wm` (gốc khung) | :601-603, :617-624 | chỉ dùng khi dòng của mình vắng | không gửi: dòng của người đặt cược luôn có trong `ps` |
+| `iJP`, `jpa`, `jSRs`, `jPRId`, `rsmd5` | :605, :632, :645-662, :1231 | hũ, MD5 | không (A17) |
+
+- Đời B không đọc `ew[].wns` (Sunwin có): phỉnh bay về người nào là theo phỉnh mà client đã vẽ cho người đó (`shakeDiskCoins`, :685-690).
+- `ps` gồm mọi người có cược trong ván. Người xem không cược, vắng dòng ⇒ client lấy `gold` của chính nó (:617-624): đúng.
+- Một khung, như Sunwin; không gửi `908`.
+
+## 9. `915` — danh sách người chơi (mới so với Sunwin gid 9)
+
+- Lên: `{cmd:915, pS:50, pI:0}` khi bấm "xem thêm" và client giữ ≥ 9 người (XDC:1547-1555, `requestSize` 50 :145; XRQ:31-41).
+  `useCmdGetListPlayerXD` mặc định `true` (GCM:370); hồ sơ không đặt `false`. Trang sau: `pI + 1` (PUM:82-90).
+- Xuống: `{cmd:915, ps:[{uid, dn, m, a}], tC}`. Lần đầu (popup chưa mở): `ps.length ≤ 8` ⇒ "Không có người chơi trong danh sách này.";
+  không thì mở popup với `ps`, `tC` (XDC:217-219). Popup mở rồi: **cần cả `ps` và `tC`**, thiếu một ⇒ bỏ khung (PUM:161-167). Popup xếp mình
+  đầu rồi theo `m` giảm dần (PUM:171-173), bỏ 8 dòng đầu (người đang ngồi ghế, `numIngroUser`, PUM:61, :114), mỗi trang số ô của popup
+  (PUM:54); `ps` rỗng ⇒ hết trang (PUM:185-195).
+- [ĐỊNH NGHĨA] Server trả trang `pI` cỡ `pS` của danh sách người trong phòng (người thật + khách ảo) xếp như client (người hỏi đầu, rồi `m`
+  giảm dần); `tC` = tổng số người. Trang ngoài cuối ⇒ `ps:[]`. Không tiền: chỉ đọc danh sách trong bộ nhớ của phòng.
+
+## 10. Đóng bàn — `910`
+
+`{cmd:910}` ⇒ popup "Bàn Chơi Với Mức Cược {b} Đang Bảo Trì, Hãy Thử Mức Cược Thấp Hơn", OK ⇒ `onUserClickExit` (rời ngay, hoặc hẹn rời
+khi còn cược) (XRH:43-45, :51-53). `{b}` là `202.b` (XDC:402).
+
+Khung đóng bàn của Sunwin là `7 {message, t:3}` (`XocDiaClassicFrames.Closing`, `XocDiaClassicFrames.cs:273-276`). Trên đời B, `cmd` 7 là
+`SERVER_MESSAGE` (MCH:209), WCH xử trước mọi màn (WCH:346-349) và `t` 3 là `MAIL_NOTIFICATION` (GD:260-262) ⇒ client chỉ tải hộp thư
+(WCH:416-435), không popup, không rời bàn ⇒ **không gửi `7`**; gửi `910` ở lúc lẽ ra là `904` kế khi công tắc game đóng [ĐỊNH NGHĨA]. Ván
+đang chạy vẫn quyết toán bình thường.
+
+## 11. Khung chung dùng trong phòng
+
+Theo `HOP-DONG-BAN-CHOI` §3.4: lỗi `1` (`mgs` luôn có), chat `102` / `107`, `200` vào/ra (`p:{uid,dn,m,a}` ⇒ XDC:239-247 vào, :1077-1113
+ra), `206` gộp vào/ra (+ `tTU`, GC:239-254), `205` tiền, `310` / `317` số dư. Riêng Xóc Đĩa:
+- `317` ⇒ `gold` (đường chung); thêm nhãn ghế mình khi thanh đếm đang chạy (XDC:214-216).
+- Chat: client nâng ngưỡng chặn số trong chat lên 99 chữ số cho Xóc Đĩa (XDC:193-198); bàn chung chặn chat khi `gold < minGoldToChat`
+  (mặc định 20.000, GCM:261) (XDC:1567-1569). Câu nhanh có sẵn ở client (XDC:1463-1465).
+- Đời B không có nhánh `1105` (XDC:199-238) ⇒ không gửi `ruc` / `1105`.
+
+## 12. Không lộ
+
+Kết quả gieo lúc MỞ ván, như Sunwin (`../../HOP-DONG-XOC-DIA.md` §7): server biết `rt` từ `904`. Quy tắc:
+- `rt` chỉ đi trong `907`.
+- `rsB` chỉ đi trong `202` khi ván cuối ĐÃ mở bát (sau `907`, trước `904` kế). Pha cược, pha khoá, pha lật: không `rsB`.
+- `202`, `901`, `904`, `909`, `915` không mang gì của kết quả; không `md5` / `rs` / `rsmd5` (A17 b).
+- `tr` / `trd` chỉ gồm ván đã mở bát.
+
+Chốt kiểm (§18): bài dây đọc mọi khung từ `904` tới `907` của một ván, không ô nào mang `rt` của ván đó; đột biến gửi `rsB` trong `202` lúc
+cược ⇒ đỏ; đột biến thêm ván đang chạy vào `tr` ⇒ đỏ.
+
+## 13. Tiền, phỉnh
+
+- Mọi số tiền là số nguyên ≤ 2^53 − 1 (`XocDiaClassicFrames` đã kiểm). `v` của `900` / `909` là số CỘNG THÊM, không phải tổng.
+- Phỉnh: `coins` của `202`, tăng dần; mảng rỗng ⇒ client dùng mặc định 100 … 5.000.000 (XDC:1116), nhưng `coins` VẮNG thì `202` vỡ ở
+  :1536 (§4). Nút phỉnh: PF có 16 [ĐO], nhiều hơn thì client nhân thêm nút (:1120-1130), hình `chip_{i+1}` lấy từ atlas (:1135-1136); phỉnh
+  bay trên bàn tìm hình theo giá trị trong `listIconChipNode` (18 hình [ĐO], :885-926). Thanh hiện 4 phỉnh; nút trước/sau hiện khi
+  bàn chung hoặc > 4 phỉnh (:1543-1545).
+- Đời B: 5 phỉnh 1 / 5 / 10 / 50 / 100 × mức, như Sunwin (`../../HOP-DONG-XOC-DIA.md` §11.8 mục 2). Phỉnh chọn sẵn: số lưu ở
+  `localStorage`, không có thì 500; không khớp phỉnh nào thì phỉnh đầu (:1150-1180).
+- Cược tối thiểu = mức bàn, không trần, như Sunwin.
+
+## 14. Thời gian
+
+| | Sunwin bản thường (`XocDiaClassicOptions.Rounds`; `../../HOP-DONG-XOC-DIA.md` §11.6) | Client đời B |
+|---|---|---|
+| Lắc | 3 s | hoạt cảnh 3,3 s rồi mới đếm (XDC:532-537) |
+| Cược | 20 s, T0+3 … T0+23 | `timeForBettingXD` 20 (GCM:342; cấu hình đổi được, GCM:1161-1162) ⇒ thanh T0+3,3 … T0+23,3 |
+| Khoá + lật | 0,25 + 0,25 s ⇒ `907` ở T0+23,5 | client tự ngừng gửi ở 10% cuối thanh (2 s, từ T0+21,3) ⇒ không cược nào bị từ chối vì muộn |
+| Sau `907` | 7,5 s tới `904` kế (T0+31) | chuỗi phỉnh 0,01 + 2,2 + 0,3 + 1,4 s rồi hoạt cảnh (XDC:664); `handlePendingPlayers` sau `timeToFinish` 7 s (:157, :665) |
+
+Giữ lịch của bản thường. `907` tới khi thanh client còn ~0,2 s: `finishThisGame` dừng thanh (:582). Cấu hình khởi động của cổng không gửi
+`timeForBettingXD`, `listImageXDBanChung2`, `banVipMinBet` (danh sách khoá ở `HOP-DONG-DANG-NHAP.md`: chỉ thêm khi game có) ⇒ client giữ
+mặc định.
+
+## 15. Hành vi sẵn của client — ghi lại, không sửa
+
+- Từ người thứ 15 trong danh sách client: ẩn ở góc "người khác" (XDC:349). Bàn chung: mình + 7 người giàu nhất ngồi ghế (XDC:1398-1453).
+- Rời phòng khi còn cược ⇒ hẹn rời cuối ván; bấm lại ⇒ "Bạn sẽ ở lại chơi tiếp." (XDC:1466-1482).
+- Hết ván: `checkBaoTriGame()` của hồ sơ ⇒ tự rời (XDC:1388-1391).
+- Phần cược của mình đi `betResponse` hai lần khi vào giữa pha cược (§4): không thấy trên màn.
+
+## 16. So với Sunwin bản thường (gid 9)
+
+| | Sunwin | Đời B | Kết luận |
+|---|---|---|---|
+| Cửa | 6 (bỏ Sấp Đôi) | 7 | Bản mới (L-X1) |
+| `202` | `ets`(6), `gS`, `rmT`, `Mu` 50, `ps{uid,dn,m,a,b}`, `ruc`, `coins`(3–5), `tr` số | `ets`(7), `gS`, `rmT`, `Mu` 1001, `ps{uid,dn,m,a,b}`, `b`, `tTU`, `coins`, `tr` boolean, `trd` số, `rsB` | Khác theo dây |
+| `900` | `{eid,b,m,teb:0}`; client tự xin `310` | `{eid,b,m,teb:0}`; số dư mình qua `317` đẩy | Giống khung; số dư qua đường đẩy |
+| `909` | không | `{m, ets:[{eid,b,teb}]}` | Mới (dây + một `BetRequest` nhiều cửa) |
+| `901` | `ets`, `ps{uid,dn,m,b}` + dòng đám đông | `ets`, `ps{uid,m,b}`, `tTU`; không cần dòng đám đông | Gần giống |
+| `907` | `rt`, `ps{dn,m,wm}`, `ew{eid,wns}` | `rt`, `ps{uid,m,wm}`, `ew{eid}` mọi cửa thắng | Khác theo dây |
+| `915` | không (popup ở client) | phân trang | Mới |
+| `1105` / `ruc` | có | không đọc | Bỏ |
+| Đóng bàn | `7 {message, t:3}` | `910` | Khác theo dây |
+| Soi cầu | cần vá client Sunwin (`../../HOP-DONG-XOC-DIA.md` §11.7) | client đời B vẽ đúng với `tr` boolean | Không vá |
+
+## 17. Hitclub khác gì
+
+- Mười tệp XDC, XRH, XRQ, XDT, XVM, XEB, XM, PUM, TCX, TLR giống hệt Go88 sau khi bỏ số thư mục [ĐO: `diff`, 0 dòng khác]; prefab bundle
+  giống từng byte, atlas `xd.png` / `xd.plist` giống từng byte [ĐO].
+- Số thư mục Hitclub: XDC, XRH, XRQ, XDT, XM ở `T774`; XVM, XEB ở `T773`; PUM ở `T008`; TCX, TLR, RC ở `T639`; CPM ở `T642`
+  (`Help/PopupHelpXocDia` :733, :798). Dòng không đổi trong các tệp giống hệt.
+- GCM Hitclub: `minGoldToChat` :242, `timeForBettingXD` :349, `roomMaxUserIgnore` :354, `useCmdGetListPlayerXD` :394, `canUseSocketXD`
+  :1461; cùng giá trị. RC Hitclub: chơi nhanh Xóc Đĩa :154 (Go88 :164), cùng mã.
+
+⇒ Một bảng dây đời B cho cả hai cổng.
+
+## 18. Việc phải làm
+
+**Host**:
+- H0. **Bài vàng TRƯỚC khi tách** (điều kiện 3 của lead chung), như Mậu Binh M1 (`FlatScoopsGoldenTests`): ghi ván, quyết toán và khung
+  gid 9 ở cả MessagePack lẫn JSON, commit riêng, trước commit tái cấu trúc. Sau tách: bài vàng xanh nguyên, không sửa dòng nào. "Test cũ
+  vẫn xanh" không đủ.
+- H1. Bản Xóc Đĩa đời B (mã chuẩn 2009, tên `SevenGates`, lead duyệt 14/12): host bản thường (`Games/XocDia/Classic/`) nhận bố cục cửa làm tham
+  số — 6 (`SixGateLayout`) cho gid 9, 7 (`Gates.All`) cho 2009. Một chỗ duy nhất mã chuẩn chọn luật + bố cục cửa, theo khuôn
+  `SamLocVariants` / `MauBinhVariants` (mã lạ ném lỗi). Hằng `XocDiaClassicWire.Gates` (6) đang ghi cứng ở lệnh cược (`XocDiaClassicGame.cs:291`), người
+  kể (`XocDiaClassicNarrator.cs:562`, `:775`, `:813`, `:1147`), bàn ảo (`XocDiaClassicVirtualTable.cs:82`) và khung
+  (`XocDiaClassicFrames.cs:284`, `:335`) ⇒ đổi thành bố cục của bản. Luật thuần không đổi (bảng trả, gieo, quyết toán của họ). Bàn, mức,
+  lịch như bản thường.
+- H2. Migration V585, mốc EF 20261215102000–102959 (lead cổng cấp lại 15/12): công tắc game của 2009 (ĐÓNG tới khi chủ duyệt mở), các dòng đăng ký mà bản thường có cho gid 9. Cập
+  nhật `GameSwitchTests` (đếm tổng dòng công tắc ở hai chỗ). Dòng 2009 của bảng mã chuẩn (`../README.md` §5) đi **cùng commit migration**
+  (điều kiện 1). Dòng THUAT-NGU của tên bản đi cùng commit mã (`CLAUDE.md` §2), ghi rõ "bàn cố định, không phải Live; khác
+  `LiveSevenGates` (2306)".
+- H3. `909`: lệnh cược nhiều cửa = một `BetRequest` nhiều `BetIncrement` qua `XocDiaBetWriter`, như Tứ Linh `BET_MULTI`.
+- H4. `915`: đọc danh sách người của phòng (bộ nhớ, không tiền).
+- H5. Cần gạt admin: thêm mã mới vào trang Xóc Đĩa (`XocDia.tsx`) và mục Auto thua (`AutoLose.tsx`).
+
+**Dây** (đời B, chọn một lần trong `SocketDialects` như mọi game của làn — điểm chọn chung theo plan `THIET-KE-BAN-CHOI` §3.1 của làn
+Bàn game bài):
+- D1. Bộ khung đời B của phòng: `202`, `901`, `907`, `909`, `915`, `910` theo §4–§10; `900`, `904` như Sunwin.
+- D2. Dòng `300` / `307` / `308` của gid 9 theo §2; `Mu` 1001.
+- D3. Bảng gid đời B: 9 ↔ mã chuẩn L-X1.
+- D4. Không gửi các ô ở §0 mục 8.
+
+**Client** (gửi làn Client; ghi "người chơi thấy gì khác" trong gói soát):
+- VX-1. Nút trợ giúp: `Help/PopupHelpXocDia` không có (CPM:713, :778). THÊM prefab có ảnh luật mới (không sửa ảnh có sẵn). Nội dung
+  khớp ĐÚNG luật server (lời chủ 14/12, lead nhắc): 4 xu, 7 cửa; Chẵn = 4 Đỏ, 4 Trắng, 2 Đỏ 2 Trắng; Lẻ = 3 Đỏ 1 Trắng, 3 Trắng 1 Đỏ;
+  tỉ lệ GỒM VỐN 1,98 / 3,96 / 15,84 / 2,64; phí 1% mọi cửa; cược tối thiểu = mức bàn, không trần. Người chơi thấy: nút trợ giúp mở được,
+  có trang luật.
+- VX-2. Dòng danh sách bàn chung của Xóc Đĩa (TCX:45-58): khi dòng không có `jpa`, vẫn hiện `lbMucCuoc` = `b` và giữ ô tiền nhỏ nhất = `mM`
+  (bỏ ghi đè ở :53-55). Người chơi thấy: mỗi dòng ghi mức cược và tiền vào. Kiểm: Preview của editor, danh sách 6 dòng `Mu` 1001.
+
+**Câu hỏi đã trả lời** (lead cổng, 2026-12-14; lead chung xác nhận 2009):
+- L-X1. Mã chuẩn **2009**: bản mới (7 cửa ≠ 6 cửa của gid 9). Tên bản không dùng `Classic` (đã là gid 9). THUAT-NGU dòng 107 có
+  `TuLinh` / `Classic` / `Live`; tên theo điều luật khác như các bản cổng khác (`PairStraights`, `StakeMultiples`, `ScaledScoops`) ⇒
+  **`SevenGates`**, chỗ chọn `XocDiaVariants` — lead duyệt 14/12.
+- L-X2. GIỮ quyết định chủ 16/10 (phí 1%, trả 1,98 / 3,96 / 15,84 / 2,64 gồm vốn); không chuyển chủ. Lý do: không có ảnh luật, nhãn cửa
+  không nói về phí ⇒ "ảnh không ghi thì lead chốt" (chủ 14/12), mặc định theo backend đã có.
+- L-X3. Đúng: `Mu` 1001 bật bàn chung; trần 50 chỗ thật do server giữ.
+
+**Chốt kiểm khi nối** (ngoài mục 7 của phiếu chung):
+- Một ván đầu–cuối trên PostgreSQL thật qua dây đời B: cược `900` vài cửa, `909` (đặt lại, x2), mở bát, trả; sổ cân; tiền từng người bằng
+  bảng trả của họ.
+- `909` thiếu tiền cho cả lệnh ⇒ từ chối TRỌN, không cửa nào được ghi (đếm dòng cược và sổ trước / sau); đột biến nhận từng cửa ⇒ đỏ.
+- `907.ps` có `uid`; đột biến chỉ gửi `dn` ⇒ đỏ.
+- `tr` chỉ chứa boolean, không bao giờ số (`rt` nằm riêng ở `trd`); đột biến gửi số `rt` ⇒ đỏ (bài: `rt` 0 phải là Chẵn).
+- `202` luôn có `coins`, `tr`, `ps` là mảng; đột biến bỏ một ô ⇒ đỏ.
+- Đóng bàn: `910`, không `7`; đột biến gửi `7` ⇒ đỏ.
+- Bố cục: bản đời B nhận `eid` 6 (Sấp Đôi); gid 9 Sunwin vẫn từ chối `eid` 6. Đột biến bố cục 7 lọt sang gid 9 ⇒ đỏ.
+- Quyết toán cửa thứ 7 (Sấp Đôi, 2,64) trên PostgreSQL thật, đối soát sạch; đột biến đổi 2,64 ⇒ đỏ (điều kiện 4 của lead chung).
+- Bài vàng gid 9 (H0) xanh nguyên sau khi tách, không sửa dòng nào.
+- Gid: gid client 9 trên dây đời B ⇒ đúng bàn của mã chuẩn mới; đột biến bỏ dòng ánh xạ ⇒ đỏ.
+- Không lộ: §12, có đột biến.
+- Sunwin gid 9: bài dây hiện có giữ nguyên byte, cả MessagePack lẫn JSON.
+- e2e client thật hai cổng (Hitclub qua giao diện; Go88 qua dây tới khi có bản build mới): một ván có cược, đặt lại, x2, có người thắng
+  và thua; đối soát sổ cái sạch.
