@@ -304,6 +304,23 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="action"/> holding the cluster setup lock, as every migration of the fixtures does — for a test that changes a
+    /// role the migrations alter, even in a transaction it rolls back: the role's row it updates meanwhile is one a fixture's migration may
+    /// update at the same time (XX000 "tuple concurrently updated", for the fixture).
+    /// </summary>
+    public async Task WithClusterSetupLockAsync(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_adminConnectionString is null)
+        {
+            Assert.Skip("No PostgreSQL configured: set ConnectionStrings__PlatformTest to run database tests.");
+        }
+
+        await using var clusterLock = await LockClusterSetupAsync(_adminConnectionString);
+        await action();
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_adminConnectionString is not null && _templateName is not null)
