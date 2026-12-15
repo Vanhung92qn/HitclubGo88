@@ -206,6 +206,59 @@ Sunwin: rời được `[4,true,0,0,0,""]`; từ chối giữa ván `[4,false,0,
 - từ chối giữa ván ⇒ đời B bỏ qua (`t[1]` false), không popup — chấp nhận được vì đời B không gửi `[4]` giữa ván (2.7);
 - 🔴 **server lấy ghế kèm lời**: đời B chỉ hiện lời khi `t[2] === 2` ⇒ phải gửi `[4,true,2,0,0,words]`. **KHÁC.**
 
+### 2.10 Đặt phòng 315, huỷ đặt 316 (game mua chip: Poker 6, Liêng 5, Xì Tố 7)
+
+Thêm 2026-12-15 (làn "Game bài 2", P2 Poker). e2e trang đo được lỗi: dây đời B chưa phục vụ 315, nên trang Poker gửi
+`{cmd:315, rid:<pool>}` rồi đứng ở màn chờ. Ứng viên Hitclub `7c84fc633` đợi 130 s không có trả lời, không toast, không lỗi trang.
+
+Client gửi 315 ở các chỗ sau:
+- chơi nhanh: `onReceiveQuickPlay` ⇒ `bookRoom(ri.rid)` (BS:450, Hitclub :461; GPM:360-368);
+- bấm một dòng danh sách (`TableCellRoomBinhThuong.ts:59`);
+- lời mời lúc nạp cảnh (BS:80).
+
+Lên: `[6,"Simms","channelPlugin",{cmd:315, rid}]` (GPM:360-368 ở Go88 `6c6370ff7`; Hitclub `7c84fc633` GPM:360-368, trùng). `rid` là pool
+(≥ 2.000.000.000) hoặc id bàn. Chơi nhanh của 5/6/7 đi qua `RoomController.onClickChoiNhanh` ⇒ `requestquickPlayBet(gid, GameConfigManager.bet)`,
+tức 307 **có** `b` (mặc định `0`; RC Hitclub `T639/RoomController.ts:147-163`). Server bỏ qua `b` của 307 chơi nhanh và chọn mức theo số dư
+(`TableTileCommand.cs:137-141, 171-174`).
+
+Xuống: `BaseScene.onReceiveMessage`, nhánh `BOOK_ROOM` (G `T070/BaseScene.ts:271-286`, H `:284-298`) [TỰ ĐỌC cả hai ứng viên]. Client đọc
+từng ô như sau:
+
+| Ô | G (Go88 `6c6370ff7`) | H (Hitclub `7c84fc633`) | Client làm gì |
+|---|---|---|---|
+| `tfb` | BS:272 | BS:285 | đọc vào biến rồi bỏ: `onBookRoomResponse` không dùng đối số đầu (G :393-416, H :404-427) |
+| `rid` | BS:273, :282 | BS:286, :295 | `roomID`; chơi nhanh ⇒ `joinRoomAndBuyIn(rid, …)` (G :404, H :415) |
+| `b` | BS:274, :284 | BS:287, :297 | `GamePlayManager.bet`; popup mua chip (G :411, H :422) |
+| `MMBI` | BS:275, :281 | BS:288, :294 | `maxBuyIn`; popup mua chip (G :411, H :422) |
+| `mMBI` | BS:276, :280 | BS:289, :293 | `minBuyIn`; ví < `mMBI` ⇒ "Bạn không đủ tiền vào phòng!" (G :396, H :407); chơi nhanh mua đúng `mMBI` (G :404, H :415) |
+| `sid` | BS:277, :283 | BS:290, :296 | `serverID`, truyền vào đối số bị bỏ của `joinRoomAndBuyIn` (GPM:378-386) |
+| `hpwd` | BS:279 | BS:292 | thiếu / `null` ⇒ `false`; `true` ⇒ popup mua chip hiện ô mật khẩu (G :412-414, H :423-425) |
+
+`RoomMessageHandler` cũng có nhánh 315 (`T063/RoomMessageHandler.ts:92-93` ở cả hai). Nhánh này gọi `onReceiveBookRoom`, mà hàm đó mặc định
+rỗng (`:15`) và không chỗ nào gán lại (grep cả hai ứng viên) ⇒ không làm gì.
+
+**So với Sunwin:** `TableFrames.Booked` (`backend/src/Platform.Protocol/Tables/TableFrames.cs:353-372`) gửi
+`{cmd:315, tfb, rid, b, MMBI, mMBI, sid, hpwd:false}`. ⇒ **Đủ mọi ô, cùng nghĩa**: không ô nào đời B đọc khác Sunwin. Chỉ có `tfb` là đời B
+không dùng. Khung không có `gid`: ánh xạ `ClientGameIdOf` của `BookRoomCommand` không thấy được trên dây ở bất kỳ game nào. Từ chối:
+`TableFrames.Error(words)` = `[5,{cmd:1,mgs}]`.
+
+**Đã làm (2026-12-15).** `ZoneCommands.GenerationBTableCommands` đăng ký 315 và 316 bằng đúng hai dòng của Sunwin (`LobbyCommands`):
+- 315 `BookRoomCommand`, `Ordered` + `TableTileCommand.Budget`;
+- 316 `CancelBookingCommand`, `Droppable` + `LobbyQuery`, không trả lời.
+
+Không đổi `BookRoomCommand`, `TableRooms` hay khung nào. Bài PostgreSQL ở `GenerationBTablesOnPostgresTests.Booking.cs`:
+- đặt từ `ri` của 307 ⇒ đúng khung 315 ⇒ join `{m: mMBI}` ⇒ 202 `gS` 1 ⇒ 699; 316 trả chỗ;
+- người bị cấm chơi Poker ⇒ `[5,{cmd:1,mgs:"Bạn đang bị tạm ngưng chơi game này."}]`, không giữ chỗ, 0 dòng sổ;
+- công tắc đóng: xem giới hạn bên dưới.
+
+🔴 **Giới hạn (lead cổng chốt phương án B cho P2, 15/12).** Game ĐÓNG vẫn đặt chỗ và vẫn mở bàn rỗng qua 315 và qua `[3,…]` vào pool:
+- `BookRoomCommand` và `TableRooms.BookAsync` / `JoinAsync` không đọc công tắc. Hai dây như nhau, vì dùng chung một bộ xử lý.
+- Tiền và ván vẫn bị chặn:
+  - mua chip bị từ chối bằng chữ "Game đang tạm dừng để bảo trì. Vui lòng quay lại sau." (`BuyInRefusal.GameClosed`, `TableActor.Stack.cs:138`);
+  - ván không mở (`HoldRefusal.GameClosed`);
+  - 0 dòng sổ, 0 dòng `card_round` (bài PostgreSQL ở trên).
+- Chặn ở 315 và `[3]` cho cả hai dây là một gói riêng: lead gốc duyệt phương án A ngày 15/12, làm sau P2.
+
 ## 3. Trong bàn
 
 ### 3.1 Thứ tự
@@ -348,6 +401,7 @@ game không phục vụ (như `SlotWireTable`, `backend/src/Platform.GameHost/Ga
 | khung 3 | trùng | không |
 | khung 8 | client không gửi (§2.6) | không phục vụ |
 | `[3]` trả lời | trùng | không |
+| 315 đặt phòng, 316 huỷ (5/6/7) | trùng mọi ô; đời B không dùng `tfb` (§2.10) | đăng ký trên dây đời B (đã làm 15/12) |
 | `[4]` trả lời | khác ở "server lấy ghế kèm lời" | `t[2] = 2` theo phương ngữ |
 | 202 `gS` đang chơi | **3 ⇒ 4** | theo phương ngữ |
 | 202 `re` | **`1` ⇒ `true`** | theo phương ngữ |

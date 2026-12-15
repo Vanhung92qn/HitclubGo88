@@ -309,9 +309,10 @@ internal sealed class ZoneCommands
     /// <summary>
     /// The card tables' lobby on the generation-B wire (docs/cong/go88/HOP-DONG-BAN-CHOI.md §2): 300, 307 and 308 as Sunwin's —
     /// <see cref="TablePoolsCommand"/>, <see cref="TableTileCommand"/> —, 311 the stakes a new table may take
-    /// (<see cref="CreateTableStakesCommand"/>, a request Sunwin's client never sends), 303 always empty. Every gid is the client's, read
-    /// through the wire's table; a ban is read for the canonical game it names. No 313 (the client never sends it, §2.3), no booking (the
-    /// games that book are another step's).
+    /// (<see cref="CreateTableStakesCommand"/>, a request Sunwin's client never sends), 303 always empty, and the booking of a game that
+    /// buys in, 315 and 316 — <see cref="BookRoomCommand"/>, <see cref="CancelBookingCommand"/> —, the very lines of Sunwin's
+    /// (<see cref="LobbyCommands"/>). Every gid is the client's, read through the wire's table; a ban is read for the canonical game it
+    /// names. No 313 (the client never sends it, §2.3).
     /// </summary>
     private static ZoneCommand[] GenerationBTableCommands(LobbyTables tables) =>
     [
@@ -321,6 +322,10 @@ internal sealed class ZoneCommands
             "Simms", "channelPlugin", TableFrames.GenerationBCreateTable, QueueClass.Foldable, LobbyQuery, RequiresLogin: true, new CreateTableStakesCommand(tables)),
         Tile(TableWire.CreateTable, tables),
         new ZoneCommand("Simms", "channelPlugin", 303, QueueClass.Ordered, Budget: null, RequiresLogin: false, new NobodyToInviteCommand()),
+        // A game that buys in (Poker 6, Liêng 5, Xì Tố 7) books before it joins, from quick play's ri and from a row of the list alike
+        // (BaseScene.ts:393-416, :450; TableCellRoomBinhThuong.ts:59): without these its page waits on a 315 that never comes.
+        new ZoneCommand("Simms", "channelPlugin", TableWire.BookRoom, QueueClass.Ordered, TableTileCommand.Budget, RequiresLogin: true, new BookRoomCommand(tables)),
+        new ZoneCommand("Simms", "channelPlugin", TableWire.CancelBooking, QueueClass.Droppable, LobbyQuery, RequiresLogin: true, new CancelBookingCommand(tables)),
     ];
 
     /// <summary>

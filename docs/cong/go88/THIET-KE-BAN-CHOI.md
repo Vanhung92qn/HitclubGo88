@@ -416,7 +416,8 @@ Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN
   màu (D1).
 - Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).
 - **Mua chip lúc vào bàn ở 5/6/7 — ĐÃ LÀM ở B2b (mục 8).** Còn nợ:
-  - dây đời B chưa phục vụ 315 (đặt phòng), là bước của làn "Game bài 2";
+  - ~~dây đời B chưa phục vụ 315 (đặt phòng)~~ — ĐÃ LÀM 15/12 (làn "Game bài 2", P2 Poker): 315 và 316 đăng ký trên dây đời B
+    (`HOP-DONG-BAN-CHOI.md` §2.10). Game đóng vẫn đặt được chỗ qua 315 và `[3]` (tiền và ván bị chặn); chặn ở cả hai dây là gói riêng;
   - khi 2005 / 2006 / 2007 lên main, e2e thật của họ phải đi qua `BuyInAtJoin`. Bài PG của B2b dùng Liêng Sunwin (5) dưới gid 5, ánh xạ
     chỉ-trong-test.
 

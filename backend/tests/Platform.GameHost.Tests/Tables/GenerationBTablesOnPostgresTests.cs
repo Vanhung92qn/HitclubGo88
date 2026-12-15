@@ -400,11 +400,18 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             await StagedClock.InRealTimeAsync(() => Services.GetRequiredService<TableServices>().RoundIds.Left > 0, () => "The pool of round ids was never filled.");
         }
 
-        /// <summary>Opened, the game's switch opened as an operator opens it (2002 unless named), and its slot made to serve.</summary>
-        public async Task ServeAsync(int gameId = SamLocVariants.PairStraightsGameId)
+        /// <summary>
+        /// Opened, the game's switch opened as an operator opens it (2002 unless named) — or left as it came in, closed, when
+        /// <paramref name="open"/> is false — and its slot made to serve.
+        /// </summary>
+        public async Task ServeAsync(int gameId = SamLocVariants.PairStraightsGameId, bool open = true)
         {
             await OpenAsync();
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)gameId, open: true, "the operator", null, Ct));
+            if (open)
+            {
+                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)gameId, open: true, "the operator", null, Ct));
+            }
+
             var store = new CardTableStore(db.App, db.Ledger, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardTableStore>.Instance);
             var switched = await store.SwitchServingAsync(slot, TimeSpan.FromMinutes(10), "test", Ct);
             Assert.True(switched is ServingSwitch.Switched or ServingSwitch.AlreadyServing, $"The switch to slot {slot} answered {switched}.");
