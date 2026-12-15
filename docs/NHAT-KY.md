@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C6a: lịch sử cược đời B của 8 bàn C5, một cửa của một ván mỗi dòng (nhánh `portal/live-genb`)
+
+- **Việc**: `GET /api/history/bets/?game_id=lctp_*` theo 6 câu lead cổng chốt 15/12 (Q1 A, Q2 để C6c, Q3 trang rỗng). Chi tiết + bảng chữ từng ô:
+  `docs/cong/THIET-KE-C5-DOI-B.md` §2.9. Tệp chính: `API/Dialects/SimmsJson/SimmsJsonRest.C5History.cs` (mới: 8 bàn, dòng, `C5HistoryWarnings`),
+  `Infrastructure/Games/Live/Money/LivePlayerRoundReader.cs` (`ReadGatesAsync`: cặp (ván, cửa) của chính người chơi, `total` = số cặp),
+  `Core/Live/LiveSettlement.cs` (`GateReturns`), `SimmsJsonWireModels.cs` (`current_result`, `game_id`, bỏ khi null).
+- **Nghiệp vụ**: một dòng = một cửa của một ván; tiền cửa = giá của luật (`GateReturns`) — bảy bản sao giống hệt trong các ghế C5 của GameHost
+  chuyển vào Core, ghế chỉ gọi lại (119/119 bài frames xanh, không bài nào sửa). Ván mà các cửa không cộng đúng `returned` ⇒ MỘT dòng gộp ở cửa
+  nhỏ nhất (cược + net cả ván) + cảnh báo nêu gid và id ván, tối đa một dòng log mỗi phút. Hoàn: `Draw`, 322/327 `Cancel` (ô Sicbo). Roulette:
+  cửa số đơn viết `Cược đơn (N)` (dạng duy nhất ô tra hệ số số may mắn), `current_result.multipliers` = số may mắn (luật 435 CÓ trả). 328 không
+  gửi hệ số sét (luật không trả, §8.1 câu 11).
+- **Giới hạn**: Rồng Hổ không vẽ được hai lá — `result_raw` RH chỉ giữ bên thắng. Bộ đếm nhịp cảnh báo là bản riêng của Api, gần giống `LogThrottle`
+  của GameHost (`internal` ở đó; gộp làm một là việc riêng nếu lead muốn). Infrastructure đổi ⇒ cả 6 dịch vụ build lại khi deploy.
+- **Đột biến** (`c2_mut.sh`: build `--no-incremental`, khôi phục bằng GHI LẠI tệp từ bản sao trong scratchpad, mtime mới, `cmp` khớp — theo lời lead
+  cổng 15/12, không `git checkout`): 6 phép, đều đỏ:
+  - m1 trang `lctp_sicbo_77783` trỏ gid 327 ⇒ bài 322 đỏ: `total` 0 thay vì 4.
+  - m2 `GateReturns` bỏ kiểm tổng (`return paid`) ⇒ bài ván lệch đỏ: 4 dòng thay vì 3 (ván bị sửa ra hai dòng theo giá đoán).
+  - m3 322 hoàn ra `Draw` ⇒ bài 322 đỏ: "Cancel" ≠ "Draw".
+  - m4 dòng gộp ra ở MỌI cửa (bỏ điều kiện cửa nhỏ nhất) ⇒ bài ván lệch đỏ: 4 dòng thay vì 3.
+  - m5 bỏ `b.player_id = p.player_id` khỏi cặp (ván, cửa) ⇒ bài 322 đỏ — nhưng bằng LỖI (`round.Stakes[gate]` không có cửa của người khác ⇒
+    `KeyNotFoundException` ⇒ thân có `message`, không `data`), không bằng một dòng lạ: tiền cửa lấy từ cược của chính người chơi nên cửa người khác
+    không tới được dây. Ghi đúng như vậy: chốt kêu, nhưng kêu vì vỡ.
+  - m6 bỏ nhánh `Cược đơn (N)` ⇒ bài từng bàn đỏ: "Cược: Đơn 19; …".
+- **Kiểm**: solution build 0 lỗi; `Platform.Identity.Tests` build `--no-incremental` 0 cảnh báo / 0 lỗi; 3 bài mới + 8 bài lịch sử đời B có sẵn
+  (gồm bài khoá ĐỦ ô của TX Live / XĐ Live — byte `vgmn_*` không đổi) 11/11 xanh; sau đột biến 5/5 xanh lại trên build `--no-incremental`
+  (07:22–07:23 VN); frames GameHost 119/119; Architecture 96/96.
+- **Cạm bẫy**: lần đầu bài 322 đỏ do chính bài sai — 1-4-5 cộng 10 là Xỉu ⇒ cửa Xỉu của người kia THẮNG (+30.000), không thua. Lọc
+  `--filter-method "*live*history*"` (hai dấu `*` giữa tên) ⇒ "Zero tests ran", exit 5: lọc bằng tên từng bài.
+- **Tải máy**: trước 9 % CPU / 7,7 GB trống; build 85–100 % / 4,2–4,9 GB; chạy bài 13 %; đột biến 1–100 % / 4,2–7,1 GB; sau 23 % / 5,2 GB.
+
 ## 2026-12-15 — Lead: gộp và deploy Bắn Cá B4.1 + B4.2, bài *Guests* C5 không phụ thuộc giờ, và TX MD5 M5b (cửa sổ đối soát từ lượt chạy xong cuối) — hai lượt
 
 - **Gộp 1** (fast-forward `dc320897` → `dcd0ea9b`, nhánh `portal/guests-on-b41`, không migration):
@@ -28,7 +58,6 @@ Mục mới nhất ở trên cùng.
   `CrowdShownAsItBet` 1986 ms / 0 dòng, cả lượt 78 s; chỉ thông báo thường trực "subject 666".
 - **Kế:** lead cổng deploy lại hai cổng ở `b6a71a0a` (một lần cho cả hai lượt); B4.3 (avatar `av` / 1007 / tin hũ 2048), C5b, C6, Volta
   đời B, Bàn game bài E3/E4.
-
 ## 2026-12-15 — Tài Xỉu MD5 bước M5b: cửa sổ đối soát theo ván mở từ lượt chạy xong cuối (nhánh `portal/tx-md5-m5b`)
 
 - **Việc:** lead cổng duyệt plan M5b ngày 15/12 theo **phương án C** (không phải A "chỉ lượt đầu"):

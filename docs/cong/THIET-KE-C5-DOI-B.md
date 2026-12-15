@@ -247,7 +247,7 @@ hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ
 `A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. Bài Sunwin có sẵn (`C5ChatSocketTests`,
 `A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
 
-### 2.9 Lịch sử và xếp hạng đời B — đề xuất C6 (chờ lead cổng, 15/12)
+### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử đã làm)
 
 **Ô lịch sử đọc gì** (T066, cùng nội dung G và H; LSCAll `T625/LSCAllItem.ts:83, 184-191, 448-482` gọi cùng các hàm `buildDetailC5*` theo
 `game_id`):
@@ -257,8 +257,8 @@ hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ
 - Kết quả: `current_result` (chuỗi JSON: `result` — XD số đỏ 0-4 :188-191, SBW ba chữ số :71-77, RLT số :15-18; BC `faces`; `number` = số ván
   cho dòng Tip, XD:224, SBW:102) hoặc chữ trong `game_your_bet` (`Kết quả: …`; RH `Rồng (K♠)` / `Hổ (5♥)` :126-127; BAC "Nhà Con").
 - Trạng thái: `Running` (SBW thêm `Opened`, `BET`) ⇒ "Đang chờ kết quả"; `Draw` ⇒ "Hoà"; SBW `Cancel` / `REFUND` ⇒ "Huỷ" (SBW:37-38);
-  `Tip` ⇒ dòng tip ("#<số ván> Tip <dealer> <tiền>", game_your_bet `Tip <n> to <dealer>`). Không có `current_result` / `game_id` trong
-  `BetHistorySource` hôm nay (`API/Dialects/SimmsJson/SimmsJsonWireModels.cs:105-111`).
+  `Tip` ⇒ dòng tip ("#<số ván> Tip <dealer> <tiền>", game_your_bet `Tip <n> to <dealer>`). Trước C6a `BetHistorySource` không có
+  `current_result` / `game_id`; C6a thêm hai ô, chỉ ghi ở 8 bàn C5 (`API/Dialects/SimmsJson/SimmsJsonWireModels.cs`).
 - Phân trang: `from = (trang − 1) × size`, số trang = ⌈`total` / `size`⌉ (SLSC:57-76, 111-123) ⇒ `total` đếm đúng đơn vị dòng.
 
 **Đề xuất** (sửa ở CUỐI khối `SimmsJsonRest.History.cs`, §8.1 "Thêm"):
@@ -284,6 +284,43 @@ hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ
 → verify: PG thật — ván của người chơi hiện, của người khác không; mỗi cửa một dòng, `total` = số dòng; `created_time_ts` đúng ms; cửa cộng đúng
 `Returned`; ván lệch ra một dòng gộp; tuần bắt đầu thứ Hai 00:00 VN; Sunwin `/api100` xếp hạng không đổi byte. Đột biến: một nhánh trỏ sai gid ⇒
 đỏ; bỏ kiểm "cộng đúng" ⇒ bài ván lệch đỏ; tuần tính từ Chủ nhật ⇒ đỏ.
+
+**Lead cổng chốt 15/12:** Q1 = A (dòng = cửa; giá bằng chính `GateReturns`; ván lệch ⇒ một dòng gộp + cảnh báo có giới hạn nhịp; `total` đếm
+cặp; trang ngắn hơn chấp nhận; bộ đọc mới chỉ đọc). Q2: tip để C6c. Q3: `prefix=lc` ⇒ trang rỗng + bài. Q4 = A: Caddy cổng chuyển
+`/api/history/ranking/top/lctp_*` và `top-jp/lctp_*` sang GameHost (`C5Ranking.Merge`); không phiên ⇒ thân `code 401` (HTTP 200); sửa Caddyfile
+cổng trong repo; bài e2e qua Caddy hoặc nói rõ vì sao không. Q5: tuần từ thứ Hai 00:00 VN qua `BusinessCalendar`; đua ảo tuần = cộng
+`RacersOf(ngày)` thứ Hai → hôm nay; 10 dòng; bài dùng đồng hồ của test, không ghim ngày. Q6: `top-jp` rỗng ở cả 8 + bài.
+
+**Đã làm — C6a lịch sử (15/12).** `GET /api/history/bets/?game_id=lctp_*` (`API/Dialects/SimmsJson/SimmsJsonRest.C5History.cs`):
+- Một dòng = một cửa của một ván của người giữ phiên (`LivePlayerRoundReader.ReadGatesAsync`: cặp (ván, cửa) từ `game.live_bet` của CHÍNH người
+  đó, ván mới trước, cửa theo số; `total` = số cặp; gồm ván đang chơi). Tiền dòng: `game_stake` = cược cửa đó, `game_winlost` = phần cửa đó nhận
+  lại (giá của luật, `LiveSettlement.GateReturns` — chuyển từ 7 bản sao trong ghế GameHost vào Core, ghế gọi lại nó) trừ cược.
+- Ván lệch (các cửa không cộng đúng `returned`, hoặc kết quả không đọc được): MỘT dòng ở cửa nhỏ nhất của ván, `Cược: <mọi cửa>`, cược + net của
+  cả ván, kèm cảnh báo `C5HistoryWarnings` (gid + id ván; tối đa một dòng log mỗi phút, số bị giữ lại cộng vào dòng sau). Trang chứa nó ngắn hơn
+  (các cửa khác của ván không ra dòng).
+- Trạng thái: theo net của dòng `Win` / `Lose` / `Draw`; đang chơi `Running`; ván hoàn `Draw`, riêng 322 và 327 (ô Sicbo) `Cancel`; ván hoàn và
+  đang chơi không có `Kết quả` và `current_result`. `id` = số ván Dealer, `created_time_ts` = `first_bet_at` (ms), `game_id` = id trang.
+- `current_result` và `game_id` chỉ ở 8 bàn C5 (bỏ khi null) ⇒ `vgmn_*` không đổi byte (bài khoá đủ ô có sẵn của TX Live / XĐ Live xanh lại).
+- `prefix=lc` (tab "Live Casino", không `game_id`) ⇒ trang rỗng, `total` 0.
+
+| Bàn (trang) | `Cược:` | `Kết quả:` | `current_result` | Ô đọc (T066) |
+|---|---|---|---|---|
+| 320 RH `lctp_dragontiger_314` | chữ cửa của luật | bên thắng (`Hổ`…) | — | `C5RongHoBetHistoryItem` 125, 157-181 |
+| 321 XD `lctp_xocdia_77786` | chữ cửa | một trong năm mặt của ô (`4 Đỏ`, `3 Đỏ`, `Sấp Đôi`, `3 Trắng`, `4 Trắng`) | `{"result":<số đỏ>}` | `C5XocDiaBigWinBetHistoryItem` 128-155, 179-191 |
+| 322 SBW `lctp_sicbo_77783` | chữ cửa | `1-4-5` | `{"result":"1,4,5"}` | `C5SicboBigWinBetHistoryItem` 37-38, 67-77 |
+| 323 BC `lctp_baucua_77784` | chữ cửa | `Bầu-Bầu-Gà` | `{"faces":["gourd","gourd","chicken"]}` | `C5BauCuaBetHistoryItem` 9, 26-30, 38-46 |
+| 324 BAC `lctp_baccarat_77778` | chữ cửa | `Nhà con (J♠, J♠, K♠), Nhà cái (4♥, 9♣, 6♥)` | — | `C5BaccaratLongBaoBetHistoryItem` 120-173 |
+| 327 TXJ `lctp_sicbo_77782` | chữ cửa | như 322 | như 322 | ô Sicbo (LSCAll 184-191) |
+| 328 BAC2 `lctp_baccarat_77779` | chữ cửa | như 324 | — | như 324 |
+| 435 RLT `lctp_roulette_77886` | cửa số đơn `Cược đơn (N)`, cửa khác chữ cửa | số | `{"result":19,"multipliers":{"straight:19":200}}` (bỏ `multipliers` khi không có số may mắn) | `C5RouletteBetHistoryItem` 14-47, 63-66 |
+
+Giới hạn ghi rõ: RH không vẽ được hai lá (`result_raw` RH chỉ giữ bên thắng, `docs/HOP-DONG-RONG-HO-LIVE.md`) ⇒ chữ chỉ nói bên thắng. 328 không
+gửi hệ số sét (luật không trả — §8.1 câu 11); 435 gửi số may mắn vì luật CÓ trả. Bộ đếm nhịp cảnh báo là bản riêng của Api (`LogThrottle` của
+GameHost là `internal` ở đó). Infrastructure đổi ⇒ cả 6 dịch vụ build lại.
+→ verify (PG 55464, `GenBBetHistoryTests.C5.cs`): 322 — hai cửa của một ván ra hai dòng đúng tiền, ván người khác không lẫn, ván hoàn `Cancel`,
+đang chơi `Running`, `total` 4, trang `from=3 size=2` bắt đầu giữa ván; 327 không thấy ván 322. 324 — ván bị sửa `returned + 1` ra một dòng gộp
+ở cửa đầu (cược 30.000, net 10.001) + cảnh báo nêu "round <id> of game 324". Từng bàn 320/321/323/327/328/435 đúng chữ và `current_result`;
+`prefix=lc` rỗng. Đột biến: xem NHAT-KY 15/12 (C6a).
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -385,7 +422,7 @@ số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = số ván Dealer (§2
 **C5 — chat (D7, D8)** — đã làm, §2.8. → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
 (bài `C5ChatSocketTests` có sẵn). Đột biến: đời B không đáp PING ⇒ đỏ.
 
-**C6 — REST lịch sử + xếp hạng.** 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
+**C6 — REST lịch sử + xếp hạng** (C6a lịch sử đã làm, §2.9; C6b xếp hạng, C6c tip còn lại). 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
 `_source` theo từng script ô (§2.5, đọc trước khi viết, chữ ghi vào hợp đồng; TXJ viết theo ô Sicbo, BAC2 theo ô Long Bảo vì LSC:6-13 chọn
 prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch nghiệp vụ).
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
