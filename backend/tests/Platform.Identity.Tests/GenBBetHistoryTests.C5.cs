@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using Platform.Core.Identity;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -201,5 +203,33 @@ public sealed partial class GenBBetHistoryTests
         Assert.Equal(yourBet, source.GetProperty("game_your_bet").GetString());
         Assert.Equal(ticket, source.GetProperty("game_ticket_status").GetString());
         Assert.Equal(gameId, source.GetProperty("game_id").GetString());
+    }
+
+    /// <summary>
+    /// C6b (§2.9 Q4): the C5 tables' ranking is the game host's — the portal's door sends <c>top/lctp_*</c> and <c>top-jp/lctp_*</c> there.
+    /// Asked of the api instead (the door's route missing), it answers as for any game it does not rank: without a session the same 401 body,
+    /// byte for byte, as the game host's (SocketGatewayTests.C5GenerationBRanking); with one, the empty list where the game host has rows.
+    /// </summary>
+    [Fact]
+    public async Task A_c5_ranking_asked_of_the_api_is_its_401_without_a_session_and_the_empty_list_with_one()
+    {
+        await using var api = await ApiAsync();
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "histc5r01", "histshowr51");
+        var ended = $$"""{"status":"FAIL","code":401,"message":{{JsonSerializer.Serialize(IdentityMessages.SessionEnded)}}}""";
+        const string Empty = """{"status":"OK","code":200,"message":"","data":[]}""";
+
+        foreach (var path in new[] { "/api/history/ranking/top/lctp_baucua_77784/daily/win", "/api/history/ranking/top-jp/lctp_baucua_77784/weekly" })
+        {
+            using var anonymous = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
+            Assert.Equal(ended, await anonymous.Content.ReadAsStringAsync(Ct));
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+            request.Headers.TryAddWithoutValidation("X-TOKEN", me.Session);
+            using var signedIn = await client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+            Assert.Equal(Empty, await signedIn.Content.ReadAsStringAsync(Ct));
+        }
     }
 }

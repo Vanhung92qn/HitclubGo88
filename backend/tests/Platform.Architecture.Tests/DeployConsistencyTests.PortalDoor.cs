@@ -94,6 +94,35 @@ public sealed partial class DeployConsistencyTests
         Assert.DoesNotContain(block, l => l.Contains("api:8080", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The C5 tables' ranking (C6b; docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4): the two tabs the popup asks under the api's ranking root for a C5
+    /// table's id go to the game host, whose routes (C5GenerationBRanking.cs) they are — before @genbRest, which covers them too.
+    /// </summary>
+    [Fact]
+    public void The_portal_door_sends_the_c5_tables_two_ranking_tabs_to_the_game_host_before_the_api_s_rest()
+    {
+        var ranking = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/Live/C5/C5GenerationBRanking.cs"));
+        // The game host's two routes, up to their page: the api's two ranking paths, then the page a C5 table's own id (lctp_*).
+        var routes = Regex.Matches(ranking, @"public const string \w+Route = ""(/[^""{]+)\{page\}[^""]*"";").Select(m => m.Groups[1].Value + "lctp_*").ToList();
+        Assert.Equal([RankingWinsPath + "/lctp_*", RankingJackpotsPath + "/lctp_*"], routes);
+
+        var door = ReadLines("deploy/portal/Caddyfile");
+        var routed = Assert.Single(door, l => l.StartsWith("@c5Ranking path ", StringComparison.Ordinal))["@c5Ranking path ".Length..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(routes, routed);
+        var block = BlockAt(door, door.IndexOf("handle @c5Ranking {"));
+        Assert.Contains("name gamehost", block);
+        Assert.Contains("port 8080", block);
+        Assert.Contains("header_up X-Forwarded-For {client_ip}", block);
+        Assert.DoesNotContain(block, l => l.Contains("api:8080", StringComparison.Ordinal));
+
+        // @genbRest covers these paths too (/api/history/*): the door serves the first handle that matches, so this one comes first.
+        var rest = Assert.Single(door, l => l.StartsWith("@genbRest path ", StringComparison.Ordinal))["@genbRest path ".Length..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains(rest, route => Covers(route, RankingWinsPath + "/lctp_sicbo_77783/daily/win"));
+        Assert.True(door.IndexOf("handle @c5Ranking {") < door.IndexOf("handle @genbRest {"), "The door asks @genbRest before the C5 ranking.");
+    }
+
     [Fact]
     public void A_portal_keeps_sign_up_closed_as_production_does_and_its_env_file_cannot_open_it()
     {

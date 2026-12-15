@@ -10,7 +10,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.GameHost.Games.Live.C5;
 
 /// <summary>One name and winnings of the day on a C5 page's win ranking: a real player's, or a lane's virtual racer's.</summary>
-public sealed record C5Racer(string DisplayName, long Amount);
+/// <param name="PlayerId">A real player's id — the generation-B rows name it (<c>uid</c>, C5GenerationBRanking) —; a racer has none.</param>
+public sealed record C5Racer(string DisplayName, long Amount, long? PlayerId = null);
 
 /// <summary>
 /// A lane's virtual racers for its C5 page's win ranking (live-core-7; the owner, 13/11: "the C5 ranking like 305/306"): the names and
@@ -54,7 +55,7 @@ internal static partial class C5Ranking
     /// </summary>
     public static IReadOnlyList<C5Racer> Merge(IReadOnlyList<LiveWinner> real, IReadOnlyList<C5Racer> racers, int rows = Rows) =>
     [
-        .. real.Select(winner => new C5Racer(winner.DisplayName, winner.Amount))
+        .. real.Select(winner => new C5Racer(winner.DisplayName, winner.Amount, winner.PlayerId))
             .Concat(racers)
             .Where(racer => racer is not null && !string.IsNullOrWhiteSpace(racer.DisplayName) && racer.Amount is > 0 and <= MoneyLimits.MaxAbsoluteAmount)
             .Select(racer => racer.DisplayName.Length > MostNameLength ? racer with { DisplayName = racer.DisplayName[..MostNameLength] } : racer)
@@ -85,21 +86,25 @@ internal static partial class C5Ranking
             return;
         }
 
-        await WriteAsync(http, Merge(real, RacersOf(services, gameId))).ConfigureAwait(false);
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await WriteAsync(http, Merge(real, RacersOf(services, gameId, services.GetRequiredService<BusinessCalendar>().BusinessDayOf(now), now)))
+            .ConfigureAwait(false);
     }
 
-    /// <summary>The lane's racers of today, or none: a lane's racers that throw leave the real winners alone (display only).</summary>
-    private static IReadOnlyList<C5Racer> RacersOf(IServiceProvider services, short gameId)
+    /// <summary>
+    /// The lane's racers of <paramref name="businessDay"/> as they stand at <paramref name="now"/>, or none: a lane's racers that throw leave the
+    /// real winners alone (display only). A day gone by stands whole (the lanes' day share is 1 past its end).
+    /// </summary>
+    internal static IReadOnlyList<C5Racer> RacersOf(IServiceProvider services, short gameId, DateOnly businessDay, DateTimeOffset now)
     {
         if (services.GetServices<IC5VirtualRacers>().FirstOrDefault(racers => racers.GameId == gameId) is not { } lane)
         {
             return [];
         }
 
-        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
         try
         {
-            return lane.RacersOf(services.GetRequiredService<BusinessCalendar>().BusinessDayOf(now), now) ?? [];
+            return lane.RacersOf(businessDay, now) ?? [];
         }
 #pragma warning disable CA1031 // Display only: a lane's racers that cannot be read are not shown; the real winners are.
         catch (Exception unread) when (unread is not OperationCanceledException)

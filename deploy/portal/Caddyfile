@@ -44,6 +44,25 @@ http://:8080 {
 		import upstream api:8080
 	}
 
+	# The C5 tables' ranking (C6b; docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4): their popup asks under the api's ranking root, by the table's own
+	# id (lctp_*), but the tables' virtual racers live in the game host (as Sunwin's /api100/gameapi/public/ranking) — so these two of the
+	# api's paths go to whichever game host colour runs. Before @genbRest, which covers them too (/api/history/*): handles with named
+	# matchers keep their order, the first that matches serves. Plain REST: no socket delay or buffer settings.
+	@c5Ranking path /api/history/ranking/top/lctp_* /api/history/ranking/top-jp/lctp_*
+	handle @c5Ranking {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+		}
+	}
+
 	# The gen B client's REST (Pha 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7), the api's: the profile the client reads at boot —
 	# Go88 /8go88, Hitclub /ahit, each with ?key=<now>, the demo overlay adding "demo" —, /api/user/* (auth: the captcha; login, register,
 	# verify, logout), the safe's balance, and Pha 3's mini games' history (/api/history/*: the client asks /api/history/bets/?from=…, its

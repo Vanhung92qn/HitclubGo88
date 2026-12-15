@@ -55,6 +55,9 @@ internal static partial class C5LiveHosting
         app.Map(ChatPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
         // The pages' win ranking: this host's, for the lanes' racers live here (Caddy routes this one path of /api100/* here; live-core-7).
         app.MapGet(C5Paths.Ranking, C5Ranking.ServeAsync).RequireRateLimiting(AddressPolicy);
+        // The generation-B tables' two ranking tabs, under the api's root: the portal's door sends them here (C6b, C5GenerationBRanking).
+        app.MapGet(C5GenerationBRanking.WinsRoute, C5GenerationBRanking.ServeWinsAsync).RequireRateLimiting(AddressPolicy);
+        app.MapGet(C5GenerationBRanking.JackpotsRoute, C5GenerationBRanking.ServeJackpotsAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 
