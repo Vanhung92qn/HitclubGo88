@@ -375,6 +375,67 @@ E2E local (`caddy:2` — tag của dịch vụ caddy ở `deploy/compose.yml`, `
 2 kỳ) ⇒ gamehost; `vgmn_*` (3), `/api/history/bets`, `/api/history/jackpots`, `/api/user/verify`, `/api/pay/safe-load`, `/ahit`, `/8go88`,
 `/health/version` ⇒ api; `/ws/live`, `/ws/mini` ⇒ gamehost. Đột biến e2e: khối dời xuống sau `@genbRest` ⇒ 32/32 sang api; bỏ khối ⇒ 32/32 sang api.
 
+**C6c — dòng Tip trong lịch sử (plan 15/12, chờ lead cổng).** Q2 của C6 để tip sang bước này: tip của người chơi ở bàn C5 trộn vào cùng
+trang `GET /api/history/bets/?game_id=lctp_*` theo thời gian.
+
+Ô đọc gì. T066 G = H từng dòng. Bảng dưới dẫn dòng ở G:
+
+| Ô | Dòng Tip | Dòng |
+|---|---|---|
+| XD 321 | ô "Tổng cược" in `0`, kết quả `-`, chi tiết `#<number> Tip <dealer> <\|game_winlost\|>` | 75-81, 222-230 |
+| BAC 324/328, RH 320 | như XD; không vẽ lá | 57-68 |
+| SBW 322, TXJ 327 | như XD | 36-41, 100-108, 110-114 |
+| BC 323 | như XD, thêm tên quà theo số tiền (1 000 "Hoa Hồng" … 20 000 000 "Vương miện"); tiền âm tô đỏ `TIP_LOSE` | 12-25, 126-141, 163, 193-216 |
+| RLT 435 | KHÔNG có nhánh Tip. Không đọc được kết quả nên không vẽ ô số; chi tiết là chữ thô `game_your_bet`; tiền âm tô đỏ | 18-38, 69-81, 127-136 |
+
+- Cả 8 trang đều gửi tip (`sendTip`), và `ck_live_tip_game` nhận cả 8 gid.
+- Mẫu ô đọc: `game_ticket_status` = `"Tip"`; `game_your_bet` khớp `/Tip \d+ to (.+)/` (BC `/Tip\s+([\d.,]+)\s+to\s+(.+?)\s*;?\s*$/i`), số là
+  tiền tip; `current_result` = chuỗi JSON có `number`; `game_winlost` lấy trị tuyệt đối.
+
+**Đề xuất:**
+1. Dòng tip, đúng từng ô:
+   - `id` = `dealer_session_id` (số ván Dealer, cùng loại với `id` của dòng cược C6a); null ⇒ 0, ô in rỗng vì `String(e.id || "")`.
+   - `created_time_ts` = `tipped_at` (ms).
+   - `game_stake` 0; `game_winlost` = −`amount`.
+   - `game_your_bet` = `Tip <amount> to <dealer_name>` (số nguyên, không dấu phân cách).
+   - `game_ticket_status` `"Tip"`; `current_result` `{"number":<dealer_session_id>}`, null ⇒ `{}`; `game_id` = id trang.
+2. Nguồn: `game.live_tip` của CHÍNH người giữ phiên ở gid của trang (SELECT đã có, V385). Chỉ đọc; tip ảo của bot không có dòng ở bảng này.
+3. Trộn: `LivePlayerRoundReader` có một lần đọc mới, phân trang trên hợp của cặp (ván, cửa) và tip:
+   - xếp `at DESC, ref DESC, gate`, với `at` = `first_bet_at` của cặp hoặc `tipped_at` của tip;
+   - `total` = số cặp + số tip;
+   - ván trong một game nối tiếp nhau, nên với các cặp, thứ tự này trùng thứ tự `round_id DESC` của C6a. Bài C6a có sẵn giữ nguyên để khẳng định.
+   - Infrastructure đổi ⇒ 6 image build lại. `prefix=lc` vẫn rỗng (Q3 của C6).
+
+**Câu hỏi:**
+- **Q1 — chỉ mục**:
+  - A (khuyên): không migration. Tìm tip của người chơi qua `ix_live_tip_game_time` (gid, giờ) rồi lọc theo người. Bảng chỉ có tip thật của
+    người thật.
+  - B: thêm chỉ mục `(player_id, game_id, tipped_at DESC)`, cần số V từ lead.
+- **Q2 — Roulette 435** (ô không có nhánh Tip):
+  - A (khuyên): vẫn ra dòng. Ô in `Tip 1000 to <dealer>` và tiền đỏ, không lỗi; tiền đã đi thì lịch sử có dòng.
+  - B: bỏ tip ở 435.
+- **Q3 — tip cũ hơn cửa sổ 30 ngày**: P7b gộp ván cũ (V357) nhưng không gộp tip.
+  - A (khuyên): hiện mọi tip còn trong bảng.
+  - B: cắt theo ván cũ nhất còn giữ.
+- **Q4 — `dealer_name` null**:
+  - A (khuyên): để rỗng (`Tip 1000 to `). Ô không khớp mẫu nên chỉ in `#<number> Tip  1,000`; không bịa tên.
+  - B: một chữ thay.
+
+→ verify (Api, PG 55464, `GenBBetHistoryTests.C5.cs`):
+- tip giữa hai ván ⇒ thứ tự (cửa ván sau, tip, cửa ván trước);
+- `total` = cặp + tip; trang `from`/`size` cắt ngang tip;
+- tip của người khác và tip ở gid khác không lẫn vào;
+- byte đúng của một dòng tip ở 321, 323 và 435; tip không có Dealer ⇒ `id` 0, `{}`, tên rỗng;
+- bài C6a có sẵn không sửa dòng nào.
+
+Đột biến:
+- bỏ lọc người ⇒ đỏ;
+- bỏ lọc gid ⇒ đỏ;
+- `total` thiếu tip ⇒ đỏ;
+- `game_winlost` dương ⇒ đỏ;
+- tip xếp cuối trang thay vì theo giờ ⇒ đỏ;
+- `number` = id tip thay số ván ⇒ đỏ.
+
 ### 2.10 Hồ sơ `c5Config` đời B — đã làm (C7a, 15/12)
 
 Hồ sơ của Api (`SimmsJsonProfile.cs`, thêm ở CUỐI khối) phát `c5Config`: 8 khoá, theo thứ tự cấu hình của chính client (C5_CONFIGS,
