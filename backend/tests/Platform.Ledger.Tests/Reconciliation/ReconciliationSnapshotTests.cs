@@ -14,7 +14,8 @@ using Platform.Ledger.Tests.Outbox;
 namespace Platform.Ledger.Tests.Reconciliation;
 
 /// <summary>
-/// What one run reads, held to what it read on main 8372e1f0, before the checks became sets a block hands in (the restructure's step B2):
+/// What one run reads, held to what it read on main 8372e1f0, before the checks became sets a block hands in (the restructure's step B2),
+/// and since then to the two checks of the sets' claims (ReferenceKindHasItsChecks, AccountKindHasItsChecks), the one change on purpose:
 /// the checks in the order they began, every statement Npgsql sent in the order it sent them, and every check's name with what it is
 /// about — the books, or the running of the games (<see cref="ReconciliationChecks.IsOperational"/>, which decides whether a compaction
 /// may run). The snapshot (<see cref="ReconciliationSnapshot.Text"/>) was written by this test from the reconciler as it was: a set left
@@ -50,7 +51,7 @@ public sealed partial class ReconciliationSnapshotTests(PostgresFixture fixture)
         {
             at = at >= 0 ? at : Math.Min(expected.Length, actual.Length);
             Assert.Fail(
-                $"A run no longer reads what it read on main 8372e1f0: line {at + 1} of {expected.Length} (now {actual.Length}).\n"
+                $"A run no longer reads what its snapshot holds (main 8372e1f0, and the claims' two checks): line {at + 1} of {expected.Length} (now {actual.Length}).\n"
                 + $"snapshot: {Line(expected, at)}\n"
                 + $"now:      {Line(actual, at)}\n"
                 + $"around it now:\n{string.Join('\n', actual.Skip(Math.Max(0, at - 3)).Take(8))}");

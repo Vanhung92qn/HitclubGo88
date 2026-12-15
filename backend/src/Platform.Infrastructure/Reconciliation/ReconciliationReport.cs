@@ -1037,6 +1037,20 @@ public readonly record struct ReconciliationCheck
     /// subject is the batch.
     /// </summary>
     public static readonly ReconciliationCheck HouseFundCompactedUnderItsGame = new(nameof(HouseFundCompactedUnderItsGame));
+
+    /// <summary>
+    /// Every reference kind the ledger's transactions name is claimed — by a set the host runs (<see cref="IReconciliationCheckSet.Claims"/>)
+    /// or by the reconciler itself: transactions of a kind nobody claims are money no check of the host reads but the ledger's own — a
+    /// game whose block the host does not run, or a kind brought in without its checks (docs/KE-HOACH-TAI-CAU-TRUC.md §4 B2). The
+    /// subject is the kind.
+    /// </summary>
+    public static readonly ReconciliationCheck ReferenceKindHasItsChecks = new(nameof(ReferenceKindHasItsChecks));
+
+    /// <summary>
+    /// Every account kind that has an account is claimed, as <see cref="ReferenceKindHasItsChecks"/> a reference kind: accounts of a kind
+    /// nobody claims hold money no check of the host reads but the ledger's own. The subject is the kind.
+    /// </summary>
+    public static readonly ReconciliationCheck AccountKindHasItsChecks = new(nameof(AccountKindHasItsChecks));
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

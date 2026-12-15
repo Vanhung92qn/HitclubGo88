@@ -54,6 +54,39 @@ public sealed partial class LedgerReconciler(
     /// </summary>
     public static readonly TimeSpan ClosedSwitchNotice = TimeSpan.FromHours(1);
 
+    // The reference kinds the ledger's transactions name, each once: the lowest, then the next above it — one probe of
+    // ix_transaction_reference (reference_kind, reference_id) WHERE reference_kind IS NOT NULL a kind, some forty a run, however many
+    // millions of transactions sit under them. The last step finds none, and its NULL is not a kind. $2: the kinds claimed.
+    private const string ReferenceKindClaimSql = """
+        WITH RECURSIVE kinds (kind) AS (
+            SELECT min(t.reference_kind) FROM ledger.transaction AS t
+            UNION ALL
+            SELECT (SELECT min(t.reference_kind) FROM ledger.transaction AS t WHERE t.reference_kind > k.kind)
+              FROM kinds AS k
+             WHERE k.kind IS NOT NULL)
+        SELECT k.kind::bigint,
+               format('ledger transactions refer to reference kind %s, and no set of this host claims it: no check of this host reads their money but the ledger''s own', k.kind),
+               count(*) OVER ()
+          FROM kinds AS k
+         WHERE k.kind <> ALL ($2)
+         ORDER BY k.kind
+         LIMIT $1
+        """;
+
+    // The account kinds that have an account: the kinds (some forty), one probe of uq_account_owner (kind, owner_id, asset) each. $2:
+    // the kinds claimed.
+    private const string AccountKindClaimSql = """
+        SELECT k.code::bigint,
+               format('accounts of kind %s (%s) exist, and no set of this host claims the kind: no check of this host reads their money but the ledger''s own',
+                      k.code, k.name),
+               count(*) OVER ()
+          FROM ledger.account_kind AS k
+         WHERE k.code <> ALL ($2)
+           AND EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = k.code)
+         ORDER BY k.code
+         LIMIT $1
+        """;
+
     private const string CountSql = """
         SELECT (SELECT count(*) FROM ledger.account),
                (SELECT count(*) FROM ledger.transaction),
@@ -147,8 +180,8 @@ public sealed partial class LedgerReconciler(
         notices ?? ReconciliationCatalog.NoticeSets());
 
     /// <summary>
-    /// The checks the reconciler itself makes, around the sets': that it sees a ledger, the ledger's five — before every set — and the
-    /// outbox's lag, after the run's transaction. No set holds one of them.
+    /// The checks the reconciler itself makes, around the sets': that it sees a ledger, the ledger's five — before every set —, the two
+    /// of the claims — after every set — and the outbox's lag, after the run's transaction. No set holds one of them.
     /// </summary>
     internal static readonly ReconciliationCheck[] OwnChecks =
     [
@@ -158,8 +191,21 @@ public sealed partial class LedgerReconciler(
         ReconciliationCheck.TransactionSumsToZeroPerAsset,
         ReconciliationCheck.TransactionHasAtLeastTwoEntries,
         ReconciliationCheck.NegativeBalanceAllowedByKind,
+        ReconciliationCheck.ReferenceKindHasItsChecks,
+        ReconciliationCheck.AccountKindHasItsChecks,
         ReconciliationCheck.OutboxLagWithinThreshold,
     ];
+
+    /// <summary>
+    /// What the reconciler's own checks are about, beside every set's claims: the sign-up grant (<see cref="LedgerReferenceKind.Player"/>),
+    /// the players' main accounts every game's money passes through, the bots', and the system's own accounts (V002) — the platform's.
+    /// </summary>
+    internal static readonly ReconciliationClaims OwnClaims = new(
+        [LedgerReferenceKind.Player],
+        [
+            AccountKind.PlayerMain, AccountKind.BotMain, AccountKind.BotTreasury, AccountKind.HouseRake, AccountKind.HouseCapital,
+            AccountKind.JackpotPromo, AccountKind.PromoBudget, AccountKind.CoinIssuance,
+        ]);
 
     /// <summary>Every check a run of this reconciler makes, each once, in the order it first runs (the outbox's among the first).</summary>
     public IReadOnlyList<ReconciliationCheck> Checks => _sets.Checks;
@@ -246,6 +292,12 @@ public sealed partial class LedgerReconciler(
                     await RunStepAsync(run, step, clock, cancellationToken).ConfigureAwait(false);
                 }
             }
+
+            // Then what the sets claim against what the ledger holds: a kind nobody claims is money no check of the host reads.
+            await CollectAsync(connection, transaction, ReconciliationCheck.ReferenceKindHasItsChecks, ReferenceKindClaimSql, violations, clock, cancellationToken, _sets.ClaimedReferenceKinds)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.AccountKindHasItsChecks, AccountKindClaimSql, violations, clock, cancellationToken, _sets.ClaimedAccountKinds)
+                .ConfigureAwait(false);
 
             foreach (var set in _sets.NoticeSets)
             {
@@ -343,11 +395,16 @@ public sealed partial class LedgerReconciler(
         string sql,
         ICollection<ReconciliationViolation> violations,
         CheckClock clock,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        short[]? claimed = null)
     {
         var started = clock.Start(check.ToString());
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
+        if (claimed is not null)
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = claimed });
+        }
 
         long total = 0;
         var listed = 0;

@@ -1,0 +1,110 @@
+using System.Reflection;
+using Games.Sicbo;
+using Microsoft.Extensions.Options;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Reconciliation;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.Outbox;
+using Platform.Ledger.Tests.Sicbo;
+
+namespace Platform.Ledger.Tests.Reconciliation;
+
+/// <summary>
+/// Money of a kind no set of the host claims is money no check of the host reads (docs/KE-HOACH-TAI-CAU-TRUC.md §4 B2): the run
+/// says so, by kind — <see cref="ReconciliationCheck.ReferenceKindHasItsChecks"/>, <see cref="ReconciliationCheck.AccountKindHasItsChecks"/>.
+/// </summary>
+public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
+{
+    private const int Xiu = 4;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// Every kind there is, of transaction and of account, is claimed by the catalog or by the reconciler: what every host runs today
+    /// reports no kind of its own code as unclaimed. A kind added without a claim turns this red before any run does.
+    /// </summary>
+    [Fact]
+    public void Every_kind_there_is_is_claimed_by_a_set_of_the_catalog_or_by_the_reconciler()
+    {
+        var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
+
+        var references = typeof(LedgerReferenceKind).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(short))
+            .ToDictionary(field => field.Name, field => (short)field.GetRawConstantValue()!);
+        Assert.True(references.Count >= 37, $"{references.Count} reference kinds read");
+        Assert.Equal(37, references[nameof(LedgerReferenceKind.HouseFundMove)]);
+        Assert.Empty(references.Where(kind => !sets.ClaimedReferenceKinds.Contains(kind.Value)).Select(kind => kind.Key));
+        Assert.Empty(sets.ClaimedReferenceKinds.Except(references.Values));
+
+        var accounts = Enum.GetValues<AccountKind>();
+        Assert.True(accounts.Length >= 39, $"{accounts.Length} account kinds read");
+        Assert.Contains(AccountKind.MoneyRequestHold, accounts);
+        Assert.Empty(accounts.Where(kind => !sets.ClaimedAccountKinds.Contains((short)kind)).Select(kind => kind.ToString()));
+        Assert.Empty(sets.ClaimedAccountKinds.Except(accounts.Select(kind => (short)kind)));
+    }
+
+    [Fact]
+    public async Task A_kind_with_rows_that_no_set_of_the_host_claims_makes_the_run_unclean_by_kind()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (winner, loser) = await PlaySicboAsync(db);
+
+        // Everything claimed: clean.
+        var all = await Reconciler(db, ReconciliationCatalog.CheckSets()).RunAsync(Ct);
+        Assert.True(all.IsClean, string.Join("; ", all.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+
+        // A host without a block whose kinds hold nothing here (Xì Dách: no round, no escrow): clean — what is not here needs no check.
+        var withoutXiDach = await Reconciler(db, ReconciliationCatalog.CheckSets().Where(set => set is not XiDachReconciliation)).RunAsync(Ct);
+        Assert.True(withoutXiDach.IsClean, string.Join("; ", withoutXiDach.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+
+        // A host without Sicbo's block: its rounds' transactions (SicboRound, 5) and its escrows (SicboRoundEscrow, 21) are no one's.
+        var withoutSicbo = await Reconciler(db, ReconciliationCatalog.CheckSets().Where(set => set is not SicboReconciliation)).RunAsync(Ct);
+        Assert.Equal(
+            [(ReconciliationCheck.ReferenceKindHasItsChecks, (long?)LedgerReferenceKind.SicboRound), (ReconciliationCheck.AccountKindHasItsChecks, (long?)(short)AccountKind.SicboRoundEscrow)],
+            withoutSicbo.Violations.Select(v => (v.Check, v.Subject)));
+        Assert.Contains("no set of this host claims", withoutSicbo.Violations[0].Detail, StringComparison.Ordinal);
+        Assert.Contains("(sicbo_round_escrow)", withoutSicbo.Violations[1].Detail, StringComparison.Ordinal);
+
+        // A kind no code knows, brought in by the owner: a transfer about it, an account of it.
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From("claims:unknown:1"), TransactionKind.Transfer, [new Posting(winner, -1), new Posting(loser, 1)], new LedgerReference(99, 1)),
+            Ct);
+        await OutboxTestSupport.ExecuteAsync(
+            db.Admin,
+            """
+            INSERT INTO ledger.account_kind (code, name, allow_negative, singleton) VALUES (99, 'claims_unknown', false, false);
+            INSERT INTO ledger.account (kind, allow_negative, singleton, owner_id, asset) VALUES (99, false, false, 1, 1);
+            """);
+        var unknown = await Reconciler(db, ReconciliationCatalog.CheckSets()).RunAsync(Ct);
+        Assert.Equal(
+            [(ReconciliationCheck.ReferenceKindHasItsChecks, (long?)99), (ReconciliationCheck.AccountKindHasItsChecks, (long?)99)],
+            unknown.Violations.Select(v => (v.Check, v.Subject)));
+        Assert.Contains("(claims_unknown)", unknown.Violations[1].Detail, StringComparison.Ordinal);
+    }
+
+    private static LedgerReconciler Reconciler(TestDatabase db, IEnumerable<IReconciliationCheckSet> checks) =>
+        new(
+            db.App,
+            new OutboxMonitor(db.App),
+            // A threshold no test reaches: no relay runs here, and the outbox fills with the rounds' balance changes.
+            Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+            new RecordingLogger<LedgerReconciler>(),
+            checks: checks);
+
+    /// <summary>A Sicbo round played to its settlement through the real store: its money under SicboRound and in its own escrow.</summary>
+    private static async Task<(AccountId Winner, AccountId Loser)> PlaySicboAsync(TestDatabase db)
+    {
+        var world = await SicboWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var winner = await world.Players.PlayerAsync(100_000, Ct);
+        var loser = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, SicboWorld.Draw(new Dice(2, 2, 5)), Ct);
+        await world.BetAsync(round.Id, Ct, SicboWorld.Request(winner, 1, (Xiu, 10_000)), SicboWorld.Request(loser, 1, (3, 5_000)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(26), Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        return (winner.Main, loser.Main);
+    }
+}

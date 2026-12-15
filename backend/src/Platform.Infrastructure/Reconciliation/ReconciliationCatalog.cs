@@ -82,14 +82,23 @@ internal sealed class ReconciliationSets
         CheckSets = checkSets;
         NoticeSets = noticeSets;
         Checks = checks;
+        var claims = checkSets.Select(set => set.Claims).Prepend(LedgerReconciler.OwnClaims).ToList();
+        ClaimedReferenceKinds = [.. claims.SelectMany(claim => claim.ReferenceKinds).Distinct().Order()];
+        ClaimedAccountKinds = [.. claims.SelectMany(claim => claim.AccountKinds).Select(kind => (short)kind).Distinct().Order()];
     }
 
     public IReadOnlyList<IReconciliationCheckSet> CheckSets { get; }
 
     public IReadOnlyList<IReconciliationNoticeSet> NoticeSets { get; }
 
-    /// <summary>Every check a run makes, each once, in the order it first runs: the ledger's own, then the sets'.</summary>
+    /// <summary>Every check a run makes, each once: the reconciler's own (<see cref="LedgerReconciler.OwnChecks"/>), then the sets', in the order they first run.</summary>
     public IReadOnlyList<ReconciliationCheck> Checks { get; }
+
+    /// <summary>The reference kinds the sets claim, and the reconciler's own (<see cref="LedgerReconciler.OwnClaims"/>), each once, in order.</summary>
+    public short[] ClaimedReferenceKinds { get; }
+
+    /// <summary>The account kinds the sets claim, and the reconciler's own, each once, in order.</summary>
+    public short[] ClaimedAccountKinds { get; }
 
     /// <exception cref="InvalidOperationException">The sets break one of the rules above.</exception>
     public static ReconciliationSets Of(IEnumerable<IReconciliationCheckSet> checkSets, IEnumerable<IReconciliationNoticeSet> noticeSets)

@@ -231,6 +231,8 @@ RolledUpDayHasItsTableStacks
 CompactedTableStacksNetToZero
 NoRoundTransactionOutlivesItsRound
 CompactionHorizonHolds
+ReferenceKindHasItsChecks
+AccountKindHasItsChecks
 ClosedSwitchSql
 OrphanEscrowNoticeSql
 Cc30SlotWaitingNoticeSql
@@ -474,6 +476,8 @@ e3e5a6a89097 SELECT NULL::bigint,
 d417653ced3d SELECT a.owner_id,
 63b84e03927e SELECT v.subject, v.detail, count(*) OVER ()
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
+e67607946018 WITH RECURSIVE kinds (kind) AS (
+16928c966b8d SELECT k.code::bigint,
 561c79888fb7 SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 8d9720ffbe76 SELECT s.id,
@@ -487,6 +491,7 @@ a682192ae190 SELECT l.game_id, l.session_id, l.result_raw, l.jackpot_raw, l.is_j
 e0e99f74bcc7 SELECT r.game_id, count(*)
 14b8dd56d3f9 SELECT count(*),
 ## names: every check, and whether it is about the running of the games (operational) or the books
+AccountKindHasItsChecks books
 AviatorCashOutIsWithinTheFlight books
 AviatorEndedRoundIsEmpty books
 AviatorGameKeepsItsSchedule operational
@@ -631,6 +636,7 @@ QilinPositionsEqualTheirBets books
 QilinRoundPaidEachPlayerItsReturn books
 QilinRoundReturnedWhatItsGatesPay books
 QilinRoundStartsWhereTheLastLeftTheQilin books
+ReferenceKindHasItsChecks books
 RolledUpDayHasItsTableStacks books
 RongHoEndedRoundEscrowIsEmpty books
 RongHoGameKeepsItsSchedule operational
