@@ -1,7 +1,8 @@
 # Hợp đồng dây — Poker đời B (Go88, Hitclub; gid 6)
 
 Ngày: 2026-12-14 · Trạng thái: lead cổng soát ĐẠT ở mức nháp 2026-12-14, đã trả lời L1–L4 (Giai đoạn 1 của làn Game bài 2). Giai đoạn 2
-(2026-12-15): mã nối D1–D6 xong, gửi lead cổng soát (§18; công tắc 6 vẫn đóng trên hai cổng) — dây trong bàn Poker của client đời B và
+(2026-12-15): mã nối D1–D6 trên main (P1); e2e hai cổng + đặt phòng `315` / `316` đời B gửi lead cổng soát (P2, kết quả cuối §18;
+công tắc 6 vẫn đóng trên hai cổng) — dây trong bàn Poker của client đời B và
 chỗ khác hợp đồng Sunwin. Khung bàn chung (sảnh, đặt phòng, vào / ra, `200`, `203`, `204`, `5`, `698`, `699`, `205`, chat, lỗi) KHÔNG
 viết ở đây: hợp đồng khung bàn đời B `HOP-DONG-BAN-CHOI` của làn Bàn game bài (thư mục này; chưa có lúc viết).
 
@@ -145,7 +146,9 @@ bàn chờ của mọi game. Khung `gS` 4 không ván chỉ ra khi bàn đang gi
 Đo: vào bàn ở pha kết quả ⇒ `202` `gS` 1, không `cmc`, mọi dòng `a:""`, `pi:false` (bài PostgreSQL
 `GenerationBTablesOnPostgresTests.Poker.cs`). Khung `gS` 4 không ván: bản vàng ở `PokerGenerationBFramesTests` (`cmc:[]`, mọi `pi:false`,
 `a:""`) và bài chạy ngẫu nhiên đời B (`PokerTableRunTests`, đếm "plain 202 of a round" khi gặp); bài PostgreSQL không dừng được bàn giữa
-lúc ghi ký quỹ nên không vào bàn đúng lúc đó.
+lúc ghi ký quỹ nên không vào bàn đúng lúc đó. e2e qua dây đo lại trên host thật (P2, `e2e/genb-poker-wire.mjs`, bước L3): người xem rời ngay
+sau `752` rồi vào lại qua pool ⇒ `[3,true,0,bàn,""]`, `202` `gS` 1, không `cmc`, không `re`, mọi dòng `pi:false`, `a:""`, không `cs` —
+nhận trong 869 ms (Hitclub) và 43 ms (Go88) kể từ lúc rời; lượt lại trên nhánh rebase (Hitclub) 165 ms; đều trong pha kết quả (8,5 s).
 
 Ghế được chia thì vào `this.players`, ghế không được chia vào hàng chờ (`locPlayingPlayer`, GC:885-907, gọi ở :285 và ở `750` :743);
 người ngồi vào giữa ván cũng vào hàng chờ (GC:419-426; Poker và Xì Tố chặn cả lúc đang chia). Hàng chờ chỉ về bàn ở `handlePendingPlayers`
@@ -420,3 +423,61 @@ từ 1; `iw`.
 - Sunwin: `PokerFramesTests`, bài dây Poker Sunwin, cả hai mã hoá, giữ nguyên byte.
 - e2e client thật hai cổng (Hitclub qua giao diện; Go88 qua dây tới khi có bản build mới — phiếu chung mục 7.5): một ván có chạy bài và
   một lần tố vượt trần (sau bản build có VP-1: bấm lại được ngay); đối soát sổ cái sạch.
+
+**Kết quả P2** (2026-12-15, làn Game bài 2; stack e2e cục bộ `genb-local`, DB riêng của lượt; công tắc 6 chỉ mở trong DB đó, trên hai
+cổng vẫn ĐÓNG). Số đo dưới đây là của nhánh `portal/cards2-poker-p2` trên main (khoá cổng e2e 18699 có sẵn), mỗi lượt chạy lúc CPU < 60 %.
+
+🔴 **Kết luận: mở 6 được trước khi chủ phát hành ứng viên** — với điều kiện gói P2 (`315` / `316` đời B, `HOP-DONG-BAN-CHOI` §2.10) đã lên
+main và hai cổng đã deploy. Trước đó CHƠI NHANH treo trên mọi bản. Trên hai bản đang phát hành không ai tới được ghế Poker: Hitclub
+a4589828e có sảnh 0 ô (lỗi C2, `sortTab`), còn Go88 41bdc9a86 không đăng nhập được qua giao diện. Vậy thiếu VP-1 không chạm ai.
+
+| Lượt | Bản build | Kết quả |
+|---|---|---|
+| Qua dây (`cardswire`, không trình duyệt) | Hitclub 7c84fc633 · Go88 6c6370ff7 | ĐẠT: Hitclub 26 bước, Go88 25 bước (trước rebase) |
+| Qua trang (`cards`) | Hitclub 7c84fc633 (ứng viên) | ĐẠT 23 bước |
+| Qua trang (`cards`) | Go88 6c6370ff7 (ứng viên) | ĐẠT 24 bước |
+| Lượt ngắn (`cards`, vào bằng `lr`) | Hitclub a4589828e (đang phát hành) | ĐẠT 15 bước |
+| Lượt ngắn (`cards`, vào bằng `lr`) | Go88 41bdc9a86 (đang phát hành) | DỪNG ở đăng nhập (dưới) |
+
+Mọi lượt: đối soát sổ sạch (34–35 tài khoản, 7–11 giao dịch), công tắc 6 đóng lại như lúc vào, không vi phạm CSP, không lỗi trang, không gọi
+nguồn ngoài, REST 200.
+
+- **Qua dây** (`e2e/genb-poker-wire.mjs`): ván có tất tay, chạy bài, nồi phụ; người xem vào giữa ván; tố vượt trần bị từ chối; `lr` về ghế.
+  - **Chỉnh bài admin**: chỉ admin của stack e2e cục bộ (DB của lượt, TOTP của lượt); không gọi admin của cổng. `POST
+    /api/admin/card-deal/set-hand` cho ghế ít chip một tay mạnh nhất ⇒ lệnh id 1 áp vào ván 1, `reached: true`. Ghế đó thắng nồi chính
+    24 tr.
+  - **L3**: số đo ở §4 (`202` `gS` 1; Hitclub 869 ms rồi 165 ms, Go88 43 ms).
+- **Qua trang, ứng viên**: chuỗi CHƠI NHANH → `315` → ngồi bàn, cùng số trên hai cổng:
+  1. trang gửi `307 {gid:6, b:0, inc:false}` ⇒ `ri` = pool 2000012586, `b` 200.000, `mMBI` 8 tr, `MMBI` 40 tr;
+  2. trang gửi `315 {rid: 2000012586}` ⇒ `{cmd:315, tfb:15000, rid:1, b:200000, MMBI:40000000, mMBI:8000000, sid:1, hpwd:false}`;
+  3. trang gửi `[3,"Simms",1,"",null,{"m":8000000}]` ⇒ `[3,true,0,1,""]` ⇒ `202` `gS` 1 (`pi:false`, `a:""`) ⇒ `699`;
+  4. bàn trên màn hình, chip 8 tr; trên sổ: ví bàn 8 tr, ví chính 2 tr.
+
+  Sau đó:
+  - Trang tự gửi sẵn sàng (`autoReady`, PKC:68), rồi `754` T 15000 và `750` chia cho ba ghế.
+  - Tải lại trang ở flop ⇒ `100` `lr {gid:6, rid:1, pwd:""}` ⇒ `[3,"Simms",1,"",true]` ⇒ `202` `re` 1 `gS` 4: hai lá của mình, không lá
+    ai khác; lá + flop lại trên màn hình sau 3,3 s (Hitclub) / 3,1 s (Go88).
+  - **VP-1** (có trong ứng viên): tố 7.600.001 qua nút "Tố" ⇒ `[5,{cmd:1, mgs:"Mức tố không hợp lệ."}]` chỉ ghế đó, có toast; nút bấm lại
+    được ngay, "Theo" đi lên dây trong cùng lượt.
+  - Chạy bài 2 vòng, `752`: `fP {uid:""}`, nồi từ 1, `iw` = `mX > 0`, `m` = ví bàn trên sổ, chip trên màn hình = sổ.
+  - Không lộ: mọi lệnh của ghế trang là một lần bấm (3 = 3); không khung nào trước `752` kể lá trang không được xem. K8: mọi `300` gid 6.
+  - Go88: lượt đầu (trước rebase) dừng ở bước khởi động lúc CPU 69 % (popup đăng nhập chưa "thấy" trong 150 s); mọi lượt sau ở
+    CPU < 60 % đều ĐẠT. Là tải máy, không phải lỗi bản build.
+- **Bản đang phát hành** (sảnh 0 ô): ba ghế ngồi qua socket node, ván chia. Tới flop, socket node của tài khoản trang đóng và trang đăng
+  nhập qua popup.
+  - **Hitclub a4589828e**: REST đăng nhập 200 ⇒ `100` `lr {gid:6, rid:1, pwd:""}` ⇒ `[3,"Simms",1,"",true]` ⇒ `[3,true,0,1,""]` ⇒ `202`
+    `re` 1 `gS` 4 (hai lá của mình, không lá ai khác) ⇒ bàn Poker + flop trên màn hình. Chơi tiếp bằng nút tới `752`; chip trên màn hình =
+    sổ.
+  - **Thiếu VP-1 hỏng gì** (đo trên Hitclub a4589828e, hai lượt):
+    - tố 7.600.001 ⇒ lỗi `1` chỉ ghế đó, có toast;
+    - 2 s sau nút vẫn khoá (`isClick` còn bật); bấm "Xem" không gửi gì lên dây;
+    - server xem hộ sau 20,3 s / 20,8 s (`751` `fP` `pS` 3);
+    - vòng sau nút bấm lại được (`newTurnRound` mở cờ).
+
+    Đúng như §11.3 dự đoán. Chỉ xảy ra khi client và server lệch trạng thái, vì client không chào mức vượt trần (§11.1).
+  - **Go88 41bdc9a86 không đăng nhập được qua giao diện.** Đo: bấm OK của popup đăng nhập ⇒ `ReferenceError: fb2 is not defined` ở
+    `requestLogin2` (`assets/main/index.38f2e.js:1:7196558`, gọi từ `requestLogin`); 0 yêu cầu `/api/user/login`; không toast. Là lỗi đã
+    biết của vá 3 (VA-CLIENT Go88, "Lỗi của vá 3"); vá 11 sửa nó trong ứng viên 6c6370ff7.
+- **Bẫy của e2e (đã sửa)**: ghế node đi ngay khi lá vừa lật ⇒ `nextTurn` muộn của trang (sau hoạt cảnh lá, `newTurnRound`) ẩn thanh lượt
+  mà `751` vừa giao. Người thật và bot không đi sớm thế: bot chờ `PokerClock.StreetAnimation`. e2e giờ cho ghế node chờ hoạt cảnh chia
+  (2,5 s) và lật lá (1 s).

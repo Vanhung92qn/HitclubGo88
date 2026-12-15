@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, Pha 2 bước P2: Poker 6 — e2e hai cổng, chỉnh bài admin, đặt phòng `315` / `316` trên dây đời B (nhánh `portal/cards2-poker-p2`)
+
+- **Việc**:
+  - e2e Poker 6 trên hai bản ứng viên (Go88 6c6370ff7, Hitclub 7c84fc633), qua dây và qua trang;
+  - một lượt ngắn trên hai bản đã phát hành (Go88 41bdc9a86, Hitclub a4589828e) để biết thiếu vá VP-1 thì hỏng gì;
+  - chỉnh bài admin, chỉ trên admin của stack e2e cục bộ.
+
+  e2e trang tìm ra một lỗ của server: dây đời B chưa đăng ký `315` / `316` ⇒ CHƠI NHANH ở Poker treo (trang gửi `315`, không ai trả). Lead
+  cổng duyệt thêm vào P2 đúng hai dòng của Sunwin. Công tắc 6 vẫn ĐÓNG trên hai cổng.
+- 🔴 **Kết luận (lead cổng hỏi)**: **mở 6 được trước khi chủ phát hành ứng viên**, với điều kiện gói này (`315` / `316`) đã lên main và hai
+  cổng đã deploy. Lý do: trên hai bản đang phát hành không ai tới được ghế Poker. Hitclub a4589828e: sảnh 0 ô (lỗi C2, `sortTab`). Go88
+  41bdc9a86: không đăng nhập được qua giao diện. Vậy thiếu VP-1 (nút khoá 20 s sau một lời từ chối) không chạm ai. Hợp đồng `HOP-DONG-POKER`
+  §18.
+- **Tệp chính**:
+  - `Realtime/ZoneCommands.cs`: `GenerationBTableCommands` thêm `315` (Ordered, `TableTileCommand.Budget`) và `316` (Droppable,
+    `LobbyQuery`) — đúng hai dòng của `LobbyCommands`; danh sách Sunwin không đổi;
+  - `GenerationBTablesOnPostgresTests.Booking.cs` (mới, 3 bài) và `GenerationBTablesOnPostgresTests.cs` (`ServeAsync(gameId, open)`);
+  - `e2e/genb-flow.mjs`: pha `cards` gid 6 — ứng viên qua trang; bản đã phát hành vào bằng `lr`;
+  - `e2e/genb-poker-wire.mjs`: chỉnh bài admin, L3;
+  - `e2e/genb-local.mjs`: chỉ gid 6 — admin cho `cardswire`;
+  - hợp đồng: `HOP-DONG-BAN-CHOI` §2.10 + §7, `THIET-KE-BAN-CHOI` §9, `HOP-DONG-POKER` §4, §18.
+- **Dây `315`**: mọi ô client đọc (`tfb`, `rid`, `b`, `MMBI`, `mMBI`, `sid`, `hpwd`) trùng Sunwin, cùng nghĩa (bảng `file:dòng` G và H ở
+  `HOP-DONG-BAN-CHOI` §2.10); đời B không dùng `tfb`. Không làm đột biến "gid chuẩn": khung `315` không có ô gid
+  (`TableFrames.cs:353-372`), không thấy được trên dây ở game nào.
+- 🔴 **Giới hạn ghi lại** (lựa chọn B của lead cổng): game đóng vẫn đặt chỗ / mở bàn rỗng qua `315` và `[3]`; tiền và ván bị chặn
+  (`BuyInRefusal.GameClosed`); sửa chung cho hai dây là việc riêng — gói A, lead gốc duyệt làm sau P2 (mục lead "duyệt 315 / [3] đọc công tắc" cùng ngày).
+- **Kiểm**:
+  - PostgreSQL thật (`GenerationBTablesOnPostgresTests.Booking.cs`):
+    - `307` → `315` (khung đúng từng byte) → `[3,…,{m}]` mua ít nhất → `202` `gS` 1 → `699`;
+    - ghế thứ hai đặt rồi `316` trả chỗ: Reserved 0, Free 4, không khung trả lời;
+    - công tắc đóng ⇒ đặt được; mua chip bị từ chối đúng lời GameClosed; 0 dòng sổ mới, 0 `card_round`;
+    - người bị cấm Poker ⇒ lời cấm, không giữ chỗ, 0 dòng sổ.
+  - Trên nhánh đã rebase (build `--no-incremental`, 0 cảnh báo):
+    - lớp `GenerationBTablesOnPostgresTests` 18/20 lúc CPU 100 %. Hai bài đỏ "Hệ thống đang bận" (DB quá ngân sách: Poker mua chip, Sunwin
+      không Đếm Lá). Chạy riêng lúc CPU 57 %: 5/5 ĐẠT (hai bài đó + ba bài đặt phòng).
+    - Sunwin không đổi: `TableRoomsTests` 60/60; `RoomTileTests` + `*TableFramesTests` 90/90.
+    - Rebase lần cuối lên main 106de53d (Xì Tố X1, Volta V1): build `--no-incremental` 0 cảnh báo; 3 bài đặt phòng + bài Poker
+      PostgreSQL 4/4; Architecture 98/98.
+  - e2e (stack `genb-local`, DB của lượt, CPU < 60 %; bảng đủ ở `HOP-DONG-POKER` §18):
+    - qua dây, có chỉnh bài admin + L3: Hitclub ĐẠT 26 bước trên nhánh rebase (chỉnh bài id 1 áp vào ván 1, `reached`; L3 165 ms), Go88 ĐẠT 25 bước trước rebase;
+    - qua trang, ứng viên: Hitclub ĐẠT 23, Go88 ĐẠT 24 — CHƠI NHANH → `315` → ngồi bàn, tải lại ở flop, VP-1, chạy bài, không lộ;
+    - bản đang phát hành: Hitclub a4589828e ĐẠT 15 (vào bằng `lr`; thiếu VP-1 ⇒ nút khoá tới khi server xem hộ sau 20,3 / 20,8 s);
+      Go88 41bdc9a86 dừng ở đăng nhập: `ReferenceError: fb2 is not defined` (lỗi đã biết của vá 3), 0 yêu cầu `/api/user/login`.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`):
+  - bỏ dòng `315` ⇒ cả 3 bài đặt phòng đỏ (chờ `315` hết giờ);
+  - bỏ dòng `316` ⇒ bài đặt phòng đỏ ở bước trả chỗ (Reserved/Free (1, 3), cần (0, 4)).
+- **Cạm bẫy**:
+  - Prefab phòng Poker (`RoomScenebinhThuong`) không gán `RoomController.btnQuickPlay` ⇒ tìm nút theo hàm `onClickChoiNhanh`.
+  - `autoReady` của trang gửi `{cmd:5}` ngay sau `204` (PKC:68, GC:761). e2e bấm thêm BẮT ĐẦU (698) thì chia sớm ~1 s sau `754`. Cách đúng:
+    tìm `{cmd:5}` từ mốc CHƠI NHANH, chỉ bấm "sẵn sàng" khi trang chưa gửi, không bao giờ bấm bắt đầu.
+  - Ghế node đi NGAY khi lá vừa lật ⇒ trang mất thanh lượt. `newTurnRound` gọi `nextTurn` của ghế đầu vòng sau hoạt cảnh lá (~0,5 s); `751`
+    giao lượt cho trang tới trước đó, rồi `nextTurn` muộn ẩn thanh. Server tự xem hộ sau 20 s. Bot không bị (chờ `PokerClock.StreetAnimation`).
+    e2e giờ cho ghế node chờ hoạt cảnh chia (2,5 s) và lật lá (1 s).
+  - Playwright chưa cài trong `e2e/` của worktree ⇒ `ERR_MODULE_NOT_FOUND`: `npm ci` (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`).
+  - Tải máy: lượt trang Go88 đầu dừng ở khởi động lúc CPU 69 % (popup đăng nhập chưa "thấy" trong 150 s). Chạy lại lúc CPU 54 % thì ĐẠT.
+    Mọi lượt sau đều chờ CPU < 60 %.
+- **Việc sau**: gói A (`315` và `[3]` vào pool đọc công tắc, hai dây; điều kiện 1–6 của lead gốc); rồi Xóc Đĩa 9 (V585).
+
 ## 2026-12-15 — Xì Tố bước X2: bàn bản Hitclub/Go88 `UncappedThreeStreets` (mã chuẩn 2007) trên mọi host, công tắc đóng (nhánh `portal/xito-2007-x2`)
 
 - **Việc**: bước 2 của plan Xì Tố 2007, lead cổng duyệt 2026-12-15 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1). 2007 lên
