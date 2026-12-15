@@ -641,6 +641,10 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
     - Ghế cóng: `nR` true thì mở vòng (`onNewRound`, danh sách bỏ lượt về 0); không có `nR` thì vòng treo như cũ.
     - Hai client cùng kết quả.
   - Cách kiểm ở bản build: e2e B5 của làn Bàn game bài (Miền Nam 3001, bàn 4: A về nhất rồi bị B chặn nước cuối, D cóng).
+  - **Server cổng nay luôn gửi `nR` ở 3001** (làn Bàn game bài báo 15/12; lead cổng chọn (A), gói ở nhánh `portal/card-table-e2e`
+    `ab26a17e`, chờ lead cổng soát rồi deploy): `nR` true ở lượt tự do, false ở mọi 251 còn lại. Vá V1 chỉ thôi đoán ở 251 CÓ `nR`
+    (`:627`, `:661-680`, `:689`, `:706`; Hitclub cùng dòng ở `T739`). Không phải vá client: hai bản ứng viên `6c6370ff7` / `7c84fc633` giữ
+    nguyên, không build lại.
 
 - **Vá V2 — popup tạo bàn: không còn ô mật khẩu ở game nào** (làn Bàn game bài yêu cầu cho 1/2/11; lead cổng mở rộng ra mọi game 14/12:
   "một luật cho tất cả: không ô mật khẩu, không bắt nhập"). Commit `232c3e8db` (bản đầu, ba game) và `3d0e33c4d` (một dòng cho mọi

@@ -758,6 +758,38 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
   0 lỗi; trước: TypeError, 0 lần.
 - B5.3 `c67e138c7`: `build-templates/web-mobile/app-config.json` thêm `"IPMaster1": "/ws/banca"`, cùng byte với Go88 `68860225c`. Lý do, người
   chơi thấy gì khác và cách kiểm: mục B5.3 của Go88. V17 của Hitclub là `a4589828e` (trong bản build từ `a4589828e`).
+- **Vá C7b-(c) — ô sảnh thiếu ảnh vẽ ô mặc định có tên, như Go88** (làn Live đời B nêu, §2.11 `THIET-KE-C5-DOI-B.md`; lead cổng chốt 15/12:
+  Hitclub làm, phông cách (i); Go88 không vá, mục C7b-(c) của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)). Commit `e2f08bed6`.
+  - Lỗi: sảnh của cổng (`configLobby.lobbyInfo`, bước C7b) mang ba bàn C5 mà `_atlas/Hit_IconGame` không có ảnh: 321 Xóc Đĩa BigWin, 327 Tài
+    Xỉu Jackpot, 323 Bầu Cua Live. `initGameIcons` gán `getSpriteFrame(icon)` cả khi không có frame ⇒ ô trống, chỉ còn nhãn LIVE, mà vẫn
+    nhấn mở được bàn. Hitclub không có `addIconDefault`, atlas không có `iconDefault`; Go88 có cả hai.
+  - Vá:
+    - `_atlas/Hit_IconGame.png`: chép frame `iconDefault` của Go88 (`_atlas/gameIcon.png`, `{{2,1799},{291,162}}`, không chữ, không thương
+      hiệu) vào `{{2,2015},{291,162}}`. Atlas không còn chỗ trống, nên ảnh nới phía dưới từ 2243×2013 lên 2243×2177; điểm ảnh cũ trùng từng
+      điểm. Lưu lại PNG mức nén 9: 7 159 421 → 7 138 189 byte.
+    - `Hit_IconGame.plist`: thêm frame `iconDefault`, `size` mới. `Hit_IconGame.plist.meta`: thêm subMeta `iconDefault` (uuid mới
+      `aef36c67-da18-46af-a7c1-24db7a6be5f6`, viền chín ô trên 82 / dưới 68 như Go88), chiều cao 2177; `Hit_IconGame.png.meta`: chiều cao 2177.
+    - `T589/LobbyViewController.ts`: thêm `@property(cc.Font) commonFont` (`:143-146`); nhánh ô sprite (`:413-422`) có frame thì gán như cũ,
+      không có thì gọi `addIconDefault`; `addIconDefault` chép nguyên của Go88 (`:493-523`; Go88 `:648-676`).
+    - `_frompack/NewLobby.prefab`: thêm ô `commonFont` của `LobbyViewController`, trỏ phông Font-export (`6586acd7-…`, prefab đã dùng 13 lần).
+      Không đổi tên thuộc tính, hàm hay uuid nào.
+  - **Người chơi thấy gì khác:** ô bàn C5 không có ảnh hiện khung đỏ sẫm viền vàng với tên bàn, như ô thiếu ảnh của Go88, thay vì ô trống
+    chỉ có nhãn LIVE. Ô có ảnh như cũ. Hai ô đóng gói thiếu frame (`kts_9967` ThanXa, `vgcg_15` Cao Rua) không nằm trong tab nào, nên vẫn
+    không hiện.
+  - Ba ô 321 / 327 / 323 chỉ lên sảnh khi server bật hằng `HitclubReleaseDrawsDefaultTile` (làn Live). Khi chủ phát hành bản build mang vá
+    này: báo lead cổng để server bật CÙNG đợt (mục theo dõi ở đầu tệp, làn Live ghi).
+  - Kiểm (Preview 15/12, khoá `editor-build` 09:05–09:20; "trước" là bản build `7c84fc633`). Sảnh dựng như server C7b gửi
+    (`SimmsJsonLobby.Build` của làn Live, Hitclub có ô mặc định): 64 ô đóng gói, 8 ô C5 ở cuối, khối C5 sau `line` đầu của `live` và
+    `allGame`. Tab Live:
+    - trước: 321 / 327 / 323 sprite null, ô trống chỉ có nhãn LIVE; bản build không có `addIconDefault`;
+    - sau: ba ô `iconDefault` 276×429, nhãn đúng tên bàn, phông Font-export. Năm ô có ảnh giữ frame (`icon_tp_rongho_big`,
+      `icon_tp_baccaratBigWin_big`, `icon_tp_baccaratLongBao_big`, `icon_tp_sicboBigWin_big`, `icon_tp_rouletteBigWin`), không nhãn;
+    - `addIconDefault` được gọi 5 lần, lần nào frame cũng không có trong atlas (3 ô C5, `kts_9967`, `vgcg_15`); 37 / 37 ô đóng gói có frame hiện
+      đúng frame của nó;
+    - sau commit, so commit cha và commit vá: 62 / 62 subMeta cũ trùng nguyên (kể cả uuid), chỉ thêm `iconDefault`; uuid atlas và ảnh không đổi;
+    - TS 0 lỗi; không CR, không BOM; builtin-extensions không đổi; cây sạch.
+    - Ảnh trong `H:\clients\_anh-preview\c7b\`: `hit-truoc.png`, `hit-sau.png`; `go88-o-mac-dinh.png` (bản build Go88 `6c6370ff7`, cùng kiểu sảnh
+      server); `so-sanh-o-mac-dinh-go88-hit.png` (ô Tài Xỉu Jackpot: trái Go88, phải Hitclub; nhãn LIVE là của từng client).
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
 
