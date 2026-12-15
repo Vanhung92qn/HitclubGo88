@@ -1047,8 +1047,9 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck ReferenceKindHasItsChecks = new(nameof(ReferenceKindHasItsChecks));
 
     /// <summary>
-    /// Every account kind that has an account is claimed, as <see cref="ReferenceKindHasItsChecks"/> a reference kind: accounts of a kind
-    /// nobody claims hold money no check of the host reads but the ledger's own. The subject is the kind.
+    /// Every account kind with an account that holds money or ever moved it is claimed, as <see cref="ReferenceKindHasItsChecks"/> a
+    /// reference kind: accounts of a kind nobody claims hold money no check of the host reads but the ledger's own. An account no money
+    /// ever reached (a migration opens some for every block) is not reported. The subject is the kind.
     /// </summary>
     public static readonly ReconciliationCheck AccountKindHasItsChecks = new(nameof(AccountKindHasItsChecks));
 }

@@ -7,7 +7,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // what is still there, in the same snapshot as every other check — a batch, a roll-up commits whole or not at all. The
 // per-round checks of the games need no horizon: a round is compacted whole, with every transaction of it, in one
 // transaction (§7.1).
-public sealed class CompactionReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
+// Not CompactionReconciliation: Platform.Infrastructure.Ledger.Compaction has a record of that name (a compaction's own reconciliation).
+public sealed class CompactedLedgerReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
     /// <inheritdoc/>
     public string Name => "Compaction";

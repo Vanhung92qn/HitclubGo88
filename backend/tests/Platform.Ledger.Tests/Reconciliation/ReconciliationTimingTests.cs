@@ -76,7 +76,15 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
             .AddLedgerReconciliation(configuration)
             .BuildServiceProvider();
 
-        await services.GetRequiredService<LedgerReconciler>().RunAsync(Ct);
+        // The container hands the reconciler every set of the catalog, in the catalog's order: handed none, it would run the ledger's own
+        // checks alone — the sets' are no fallback of a container's.
+        var reconciler = services.GetRequiredService<LedgerReconciler>();
+        var catalog = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
+        Assert.Equal(catalog.Checks, reconciler.Checks);
+        Assert.Equal(catalog.CheckSets.Select(set => set.Name), services.GetServices<IReconciliationCheckSet>().Select(set => set.Name));
+        Assert.Equal(catalog.NoticeSets.Select(set => set.Name), services.GetServices<IReconciliationNoticeSet>().Select(set => set.Name));
+
+        await reconciler.RunAsync(Ct);
 
         var said = RunLine().Match(Assert.Single(log.Records, r => RunLine().IsMatch(r.Message)).Message);
         Assert.Equal(("120", "2min", "256MB", "off"), (said.Groups["command"].Value, said.Groups["server"].Value, said.Groups["workmem"].Value, said.Groups["jit"].Value));

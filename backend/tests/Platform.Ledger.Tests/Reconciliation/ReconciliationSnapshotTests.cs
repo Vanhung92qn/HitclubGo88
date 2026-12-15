@@ -109,7 +109,8 @@ public sealed partial class ReconciliationSnapshotTests(PostgresFixture fixture)
         }
 
         text.Append("## names: every check, and whether it is about the running of the games (operational) or the books\n");
-        foreach (var (name, operational) in Names(reconciler).Order())
+        // In ordinal order: the culture's would read differently on a host whose culture differs (or under invariant globalization).
+        foreach (var (name, operational) in Names(reconciler).OrderBy(check => check.Name, StringComparer.Ordinal))
         {
             text.Append(name).Append(operational ? " operational" : " books").Append('\n');
         }

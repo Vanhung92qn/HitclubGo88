@@ -54,7 +54,7 @@ public sealed partial class LedgerReconciler
             ? limit
             : throw new ArgumentOutOfRangeException(nameof(limit), limit, "a run's statement timeout is whole milliseconds, at least one second");
 
-    private const string CountsLabel = "counts";
+    internal const string CountsLabel = "counts";
 
     /// <summary>What the server says the run's transaction runs under: its statement_timeout, its work_mem, and jit.</summary>
     private readonly record struct ServerSettings(string StatementTimeout, string WorkMem, string Jit);

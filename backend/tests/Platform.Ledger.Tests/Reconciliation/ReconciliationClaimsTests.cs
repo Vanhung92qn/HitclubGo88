@@ -48,7 +48,7 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
     public async Task A_kind_with_rows_that_no_set_of_the_host_claims_makes_the_run_unclean_by_kind()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var (winner, loser) = await PlaySicboAsync(db);
+        var (winner, _) = await PlaySicboAsync(db);
 
         // Everything claimed: clean.
         var all = await Reconciler(db, ReconciliationCatalog.CheckSets()).RunAsync(Ct);
@@ -58,6 +58,13 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
         var withoutXiDach = await Reconciler(db, ReconciliationCatalog.CheckSets().Where(set => set is not XiDachReconciliation)).RunAsync(Ct);
         Assert.True(withoutXiDach.IsClean, string.Join("; ", withoutXiDach.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
 
+        // Nor without the card tables', whose accounts the migrations opened here (V013's 16 rake accounts) but no money ever reached.
+        Assert.True(
+            await CountAsync(db, $"SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.HouseRakePending} AND balance = 0 AND entry_seq = 0") > 0,
+            "no rake account without money: the case reads nothing");
+        var withoutCardTables = await Reconciler(db, ReconciliationCatalog.CheckSets().Where(set => set is not CardTablesReconciliation)).RunAsync(Ct);
+        Assert.True(withoutCardTables.IsClean, string.Join("; ", withoutCardTables.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+
         // A host without Sicbo's block: its rounds' transactions (SicboRound, 5) and its escrows (SicboRoundEscrow, 21) are no one's.
         var withoutSicbo = await Reconciler(db, ReconciliationCatalog.CheckSets().Where(set => set is not SicboReconciliation)).RunAsync(Ct);
         Assert.Equal(
@@ -66,21 +73,31 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
         Assert.Contains("no set of this host claims", withoutSicbo.Violations[0].Detail, StringComparison.Ordinal);
         Assert.Contains("(sicbo_round_escrow)", withoutSicbo.Violations[1].Detail, StringComparison.Ordinal);
 
-        // A kind no code knows, brought in by the owner: a transfer about it, an account of it.
-        await db.Ledger.PostAsync(
-            LedgerCommand.Create(IdempotencyKey.From("claims:unknown:1"), TransactionKind.Transfer, [new Posting(winner, -1), new Posting(loser, 1)], new LedgerReference(99, 1)),
-            Ct);
+        // A kind no code knows, brought in by the owner. Its account alone, no money in it: clean.
         await OutboxTestSupport.ExecuteAsync(
             db.Admin,
-            """
-            INSERT INTO ledger.account_kind (code, name, allow_negative, singleton) VALUES (99, 'claims_unknown', false, false);
-            INSERT INTO ledger.account (kind, allow_negative, singleton, owner_id, asset) VALUES (99, false, false, 1, 1);
-            """);
+            "INSERT INTO ledger.account_kind (code, name, allow_negative, singleton) VALUES (99, 'claims_unknown', false, false)");
+        var stranger = new AccountId(await CountAsync(
+            db, "INSERT INTO ledger.account (kind, allow_negative, singleton, owner_id, asset) VALUES (99, false, false, 1, 1) RETURNING id"));
+        var empty = await Reconciler(db, ReconciliationCatalog.CheckSets()).RunAsync(Ct);
+        Assert.True(empty.IsClean, string.Join("; ", empty.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+
+        // A transfer about it, into that account: both kinds are no one's.
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From("claims:unknown:1"), TransactionKind.Transfer, [new Posting(winner, -1), new Posting(stranger, 1)], new LedgerReference(99, 1)),
+            Ct);
         var unknown = await Reconciler(db, ReconciliationCatalog.CheckSets()).RunAsync(Ct);
         Assert.Equal(
             [(ReconciliationCheck.ReferenceKindHasItsChecks, (long?)99), (ReconciliationCheck.AccountKindHasItsChecks, (long?)99)],
             unknown.Violations.Select(v => (v.Check, v.Subject)));
         Assert.Contains("(claims_unknown)", unknown.Violations[1].Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>One number the owner reads (or writes and returns).</summary>
+    private static async Task<long> CountAsync(TestDatabase db, string sql)
+    {
+        await using var command = db.Admin.CreateCommand(sql);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(Ct), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db, IEnumerable<IReconciliationCheckSet> checks) =>

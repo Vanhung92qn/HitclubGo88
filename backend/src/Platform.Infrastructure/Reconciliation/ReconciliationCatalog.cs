@@ -48,14 +48,14 @@ public static class ReconciliationCatalog
         new SafeReconciliation(),
         new AdminMoneyReconciliation(),
         new GiftcodeReconciliation(),
-        new CompactionReconciliation(),
+        new CompactedLedgerReconciliation(),
     ];
 
     /// <summary>Every notice set, in the order a run reads them.</summary>
     public static IReadOnlyList<IReconciliationNoticeSet> NoticeSets() =>
     [
         new GameSwitchesReconciliation(),
-        new CompactionReconciliation(),
+        new CompactedLedgerReconciliation(),
         new Cc30SlotReconciliation(),
         new SlotDayReconciliation(),
         new BanCaReconciliation(),
@@ -154,6 +154,7 @@ internal sealed class ReconciliationSets
                 Require(step is not null, $"notice set {set.Name} has a null notice");
                 Require(labels.Add(step.Label), $"two notices are labelled {step.Label}: each has its own line in the run's timing");
                 Require(!owners.ContainsKey(step.Label), $"notice {step.Label} is labelled as a check is named: each has its own line in the run's timing");
+                Require(step.Label != LedgerReconciler.CountsLabel, $"notice {step.Label} is labelled as the run's counts: each has its own line in the run's timing");
             }
         }
 

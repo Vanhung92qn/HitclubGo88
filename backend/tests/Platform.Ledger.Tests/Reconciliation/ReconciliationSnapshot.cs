@@ -476,8 +476,8 @@ e3e5a6a89097 SELECT NULL::bigint,
 d417653ced3d SELECT a.owner_id,
 63b84e03927e SELECT v.subject, v.detail, count(*) OVER ()
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
-e67607946018 WITH RECURSIVE kinds (kind) AS (
-16928c966b8d SELECT k.code::bigint,
+5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
+7cae2eb7a957 SELECT k.code::bigint,
 561c79888fb7 SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 8d9720ffbe76 SELECT s.id,
@@ -507,8 +507,8 @@ BaccaratRoundPaidEachPlayerItsReturn books
 BalanceEqualsSumOfEntries books
 BalancesSumToZeroPerAsset books
 BanCaAlongComesWithItsFeature books
-BanCaBatchesLeadToTheSession books
 BanCaBatchMovedAsItSays books
+BanCaBatchesLeadToTheSession books
 BanCaBulletGoesOneWay books
 BanCaCannonFiresWhatItWasGranted books
 BanCaCannonShotGoesOneWay books
@@ -555,9 +555,6 @@ ChanRoundGotWhatItsCardsSay books
 ChanRoundMovesOnlyItsOwn books
 ChanRoundPaidEachSeatItsNet books
 ChanRoundRakeIsTheHouses books
-CompactedTableStacksNetToZero books
-CompactionBatchBalances books
-CompactionHorizonHolds books
 CoUpEndedRoundEscrowIsEmpty books
 CoUpGameKeepsItsSchedule operational
 CoUpHouseTookTheRake books
@@ -565,6 +562,9 @@ CoUpLiveRoundEscrowHoldsItsStakes books
 CoUpRoundGotWhatItsMovesSay books
 CoUpRoundMovesOnlyItsOwn books
 CoUpRoundPaidEachPlayerItsNet books
+CompactedTableStacksNetToZero books
+CompactionBatchBalances books
+CompactionHorizonHolds books
 CrowdShownAsItBet operational
 EndedRoundEscrowIsEmpty books
 GameHasItsSwitch operational

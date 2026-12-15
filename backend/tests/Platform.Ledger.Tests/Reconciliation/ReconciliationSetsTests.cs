@@ -1,3 +1,4 @@
+using System.Reflection;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Reconciliation;
 
@@ -25,6 +26,26 @@ public sealed class ReconciliationSetsTests
         Assert.Contains(ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, sets.Checks);
     }
 
+    /// <summary>
+    /// Every check named on <see cref="ReconciliationCheck"/> (the bridge to step C) runs: a set of the catalog makes it, or the reconciler
+    /// does — a check declared and handed to no set is red here, as an enum member no run timed was red before (ReconciliationTimingTests
+    /// on main 8372e1f0). And no set makes a check that is not named there.
+    /// </summary>
+    [Fact]
+    public void Every_check_named_on_the_struct_is_made_by_a_set_of_the_catalog_or_by_the_reconciler()
+    {
+        var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
+        var named = typeof(ReconciliationCheck).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.FieldType == typeof(ReconciliationCheck))
+            .Select(field => (ReconciliationCheck)field.GetValue(null)!)
+            .ToList();
+
+        Assert.True(named.Count >= 227, $"{named.Count} checks named on the struct");
+        Assert.Contains(ReconciliationCheck.AccountKindHasItsChecks, named);
+        Assert.Empty(named.Except(sets.Checks).Select(check => check.Name));
+        Assert.Empty(sets.Checks.Except(named).Select(check => check.Name));
+    }
+
     public static TheoryData<string, string> Broken => new()
     {
         { "two sets of one name", "two check sets are named A" },
@@ -36,6 +57,7 @@ public sealed class ReconciliationSetsTests
         { "a check without a name", "check set A has a check without a name" },
         { "two notices of one label", "two notices are labelled NoticeSql" },
         { "a notice labelled as a check", "notice TestMine is labelled as a check is named" },
+        { "a notice labelled as the counts", "notice counts is labelled as the run's counts" },
     };
 
     [Theory]
@@ -57,6 +79,7 @@ public sealed class ReconciliationSetsTests
         {
             "two notices of one label" => [new NoticeSet("N", "NoticeSql"), new NoticeSet("M", "NoticeSql")],
             "a notice labelled as a check" => [new NoticeSet("N", Mine.Name)],
+            "a notice labelled as the counts" => [new NoticeSet("N", "counts")],
             _ => [],
         };
 

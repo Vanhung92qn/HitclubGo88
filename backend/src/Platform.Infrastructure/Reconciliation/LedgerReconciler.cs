@@ -56,7 +56,8 @@ public sealed partial class LedgerReconciler(
 
     // The reference kinds the ledger's transactions name, each once: the lowest, then the next above it — one probe of
     // ix_transaction_reference (reference_kind, reference_id) WHERE reference_kind IS NOT NULL a kind, some forty a run, however many
-    // millions of transactions sit under them. The last step finds none, and its NULL is not a kind. $2: the kinds claimed.
+    // millions of transactions sit under them. The last step finds none: its NULL is not a kind, and is not reported even when nothing
+    // is claimed (NULL <> ALL of an empty array is true). $2: the kinds claimed.
     private const string ReferenceKindClaimSql = """
         WITH RECURSIVE kinds (kind) AS (
             SELECT min(t.reference_kind) FROM ledger.transaction AS t
@@ -68,21 +69,24 @@ public sealed partial class LedgerReconciler(
                format('ledger transactions refer to reference kind %s, and no set of this host claims it: no check of this host reads their money but the ledger''s own', k.kind),
                count(*) OVER ()
           FROM kinds AS k
-         WHERE k.kind <> ALL ($2)
+         WHERE k.kind IS NOT NULL
+           AND k.kind <> ALL ($2)
          ORDER BY k.kind
          LIMIT $1
         """;
 
-    // The account kinds that have an account: the kinds (some forty), one probe of uq_account_owner (kind, owner_id, asset) each. $2:
-    // the kinds claimed.
+    // The account kinds with an account that holds money or ever moved (an entry: entry_seq > 0): the kinds (some forty), their accounts
+    // read through uq_account_owner (kind, owner_id, asset) up to the first such one — the unclaimed kinds only. An account no money ever
+    // reached is no one's money: the migrations open such accounts for blocks a host of a line may not run (V013's rake accounts, V385's
+    // tips account, V581's fund of 2100). $2: the kinds claimed.
     private const string AccountKindClaimSql = """
         SELECT k.code::bigint,
-               format('accounts of kind %s (%s) exist, and no set of this host claims the kind: no check of this host reads their money but the ledger''s own',
+               format('accounts of kind %s (%s) hold money or have moved it, and no set of this host claims the kind: no check of this host reads their money but the ledger''s own',
                       k.code, k.name),
                count(*) OVER ()
           FROM ledger.account_kind AS k
          WHERE k.code <> ALL ($2)
-           AND EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = k.code)
+           AND EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = k.code AND (a.balance <> 0 OR a.entry_seq > 0))
          ORDER BY k.code
          LIMIT $1
         """;
@@ -207,7 +211,10 @@ public sealed partial class LedgerReconciler(
             AccountKind.JackpotPromo, AccountKind.PromoBudget, AccountKind.CoinIssuance,
         ]);
 
-    /// <summary>Every check a run of this reconciler makes, each once, in the order it first runs (the outbox's among the first).</summary>
+    /// <summary>
+    /// Every check a run of this reconciler makes, each once: the reconciler's own (<see cref="OwnChecks"/>, before and after the sets'),
+    /// then the sets', in the order they first run.
+    /// </summary>
     public IReadOnlyList<ReconciliationCheck> Checks => _sets.Checks;
 
     /// <summary>The statement_timeout its runs set on their transaction: <see cref="StatementTimeout"/>, or the catch-up's <see cref="CatchUpLimit"/>.</summary>
