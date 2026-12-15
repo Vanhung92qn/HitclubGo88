@@ -13,7 +13,8 @@ public static class BanCaHaiThanRules
     /// four of them other than Thiềm Thừ's — kinds 4, 6, 13 and 16. The mini boss (33) moves with its parade (gfMiniBoss33.js:146-179):
     /// no speed; its guards 34–37 are plain fish (MiniBossGuardFish1999, NodePoolConfig1999.js:240-273), their multipliers the auto-fire
     /// popup's (ktf1999Loading.fire:16147-16600) and the rule page's. Not here: kind 31 (configured, never created by the client,
-    /// FishManager1999.js:14-18), the king and the school leaders (kind 11 is a plain x18 fish) and the golden frog (room 4).
+    /// FishManager1999.js:14-18), the king and the school leaders (kind 11 is a plain x18 fish) and the golden frog. The gods 79 and 39
+    /// swim only in room 4 (<see cref="Gods"/>), whose world is not yet one of the rules' rooms: it comes with its desk (step P4c).
     /// </summary>
     private static readonly FishKind[] Kinds =
     [
@@ -49,6 +50,10 @@ public static class BanCaHaiThanRules
         // The dragon moves by its own animation, one of three paths (gfDragon.js:14-17, 87): no speed.
         new(FishKinds.Dragon, 0, FishRole.Boss, 0, 0),
         new(FishKinds.MiniBoss, 0, FishRole.MiniBoss, 0, 0),
+        // The gods of room 4 (Gods): the golden one moves by its own animation (GoldenGod1999.js:121-133), the silver one at the speed
+        // its duration gives (SilverGod1999.js:15-20) — no speed of their own.
+        new(FishKinds.GoldenGod, 0, FishRole.Boss, 0, 0),
+        new(FishKinds.SilverGod, 0, FishRole.Boss, 0, 0),
         FishKind.Fixed(34, 20.1, 80),
         FishKind.Fixed(35, 20.1, 20),
         FishKind.Fixed(36, 20.1, 5),
@@ -118,7 +123,7 @@ public static class BanCaHaiThanRules
         new Dictionary<RoomKind, WorldPlan>
         {
             [RoomKind.Normal] = Core,
-            [RoomKind.Dragon] = Core with { Dragon = true },
+            [RoomKind.Dragon] = Core with { Boss = RoomBoss.Dragon },
         },
         mostBetLevels: 7);
 }

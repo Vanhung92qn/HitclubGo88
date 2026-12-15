@@ -299,6 +299,62 @@ Công tắc 2400 đóng tới hết B4.
 
     ⚠ Phần này đổi đối soát của 400: lead soát riêng.
 
+### 2.9 Phòng 4 của Hải Thần: "Đón Lộc Thần Tiền" — Thần Vàng, Thần Bạc (2400; bước P4; lead cổng duyệt 15/12)
+
+Mã luật (bước P4a): `Games.BanCa/Gods.cs` (`Gods`, `GoldenGod`, `SilverGod`, `GodHit`), `FishSchedule` (`RoomBoss`, `GodVisit`),
+`BossJackpots.CappedContribution`. Nguồn: **[ẢNH]** = ảnh luật `1999_info_huvang.png` / `1999_info_hubac.png` hoặc mã client 1999 (dưới
+`subgames/ktek_fish_1999/` của client go88); **[LEAD]** = lead cổng chốt 15/12 (Q1–Q12). Dây, bàn, tiền, quản trị: các bước P4b–P4e.
+
+- **Thế giới** [ẢNH, LEAD]: phòng 4 là thế giới phòng 1 (cá may mắn 3 %, Trấn Hải Thần ở đàn 0), không có Rồng. Mỗi pha thường có một
+  Thần, đến lúc 60 s (cảnh báo 2044 lúc 56 s), **Thần Vàng hoặc Thần Bạc 50/50** (Q6). Mỗi lần Thần đến rút ở dòng ngẫu nhiên riêng
+  `WorldRandom(seed, −2^34 − pha)`, nên mọi lượt rút có sẵn không đổi (cá đến, cá may mắn, `WorldGolden400.jsonl`). Thần lấy id cuối
+  của pha, như Rồng.
+  - **Thần Vàng (79)**: đường `ip` 1..12. Client đi đường `ip` hoặc `ip − 6`, lật theo ghế (`GoldenGod1999.js:42-49, 83-98`).
+    `dur` = số khung của đường × 1000 / 30. Số khung path1..6 = 1904, 1869, 1614, 1602, 1618, 1990, đếm ở
+    `SG/_frompack/GodCacheData_6beadcf9.json`; `dur` 53,4–66,3 s.
+  - **Thần Bạc (39)**: hai điểm cùng độ cao y ∈ 200..520, từ ngoài mép trái tới ngoài mép phải màn rộng nhất (hoặc ngược lại);
+    `dur` 45 s (`SilverGod1999.js:15-20`).
+  - Thần ra trước khi pha hết (60 s + 66,3 s + biên 1,5 s < 180 s), nên không bao giờ bị 2022 `moveOutAllFishes` đuổi. Mỗi lúc chỉ có
+    một Thần (`GodManager1999.js:23, 86-99`).
+  - `WorldPlan.Dragon` (bool) thành `WorldPlan.Boss` (`RoomBoss`: None, Dragon, Frog, Gods). `BanCaRules` khẳng định Rồng chỉ ở phòng 3,
+    Ếch hoặc Thần chỉ ở phòng 4. 400 phòng 4 = `Boss = Frog` (thế giới không đổi: ếch không phải cá của lịch).
+  - Phòng 4 của 2400 **chưa đăng ký** ở P4a: tới P4c (cùng bàn) mới có. Trước đó `PlanOf(Frog)` vẫn ném lỗi, sảnh vẫn trả 1002 {code:103}.
+- **Mỗi phát vào Thần Vàng** [ẢNH, LEAD Q1–Q3]: rút một lần trên **6·10^8** = 100 × 10 000 × 600 (600 = BCNN các hệ số):
+  - Món i rơi nếu số rút nằm trong vạch của nó: `vạch_i = %ngân sách_i × (r − 10 %) × 600 / hệ số_i`. Tổng món trả đúng (r − 10 %)
+    của viên ở **mọi** r 0..10 000 (kiểm bằng số nguyên). Nhà cái trả món; hũ không đổi khi món rơi. HĐ ghi: "lead chốt 15/12, ảnh
+    không ghi nguồn tiền món" (Q1).
+  - Bảng món (Q2; ảnh: ô "Lên đến x10" = món 1–3, ô "Lên đến x100" = món 4–7). Cột "xác suất" tính ở r = 96 %:
+
+    | ItemID | hệ số | % ngân sách món | xác suất mỗi phát |
+    |---|---|---|---|
+    | 1 | ×2 | 25 | 10,75 % |
+    | 2 | ×4 | 20 | 4,30 % |
+    | 3 | ×10 | 15 | 1,29 % |
+    | 4 | ×20 | 12 | 0,516 % |
+    | 5 | ×40 | 10 | 0,215 % |
+    | 6 | ×60 | 10 | 0,143 % |
+    | 7 | ×100 | 8 | 0,0688 % |
+
+    Một phát rơi món với q = 17,2831 %; món trả 86 % (Q3: 86/10).
+  - Không rơi món thì nổ hũ vàng với xác suất `min(1, 10 % × viên × 6·10^8 / (10 000 × hũ × vạch không món))`. Tính trên mọi phát, hũ
+    trả đúng 10 % của viên.
+  - Phần của hũ = min(1 000, r): r dưới 10 % thì hũ lấy hết và món không còn phần.
+  - Câu "Đạn càng cao…" của ảnh nghĩa là đạn càng lớn càng góp nhiều và xác suất ∝ viên; KHÔNG nghĩa là hũ đầy thì dễ nổ hơn (Q5).
+- **Mỗi phát vào Thần Bạc** [ẢNH]: nổ hũ bạc với xác suất r × viên / hũ (`BossJackpots.Pops`), như chặng cuối của ếch.
+- **Hũ** [LEAD Q4, Q5, Q9]:
+  - Hai hũ riêng của phòng 4: Thần Vàng (nền 10 000 000, đầy ở 80 000 000) và Thần Bạc (nền 2 000 000, đầy ở 10 000 000).
+  - Mỗi viên của phòng góp **1 % + 1 %**, mỗi hũ 1 %.
+  - **"Đầy ở X" là TRẦN** (Q5 = B): lô vẫn tính K = Σ⌊viên/100⌋. Trong giao dịch lô, với dòng hũ đã khoá, hũ chỉ nhận
+    `min(K, X − số dư đọc dưới khoá)` (`BossJackpots.CappedContribution`). Phần còn lại ở lại nhà cái. Hũ đầy thì lô không ghi bút
+    toán góp. X có **một nguồn**: cột `full_at` của `banca_jackpot` (bước P4b), và jpifn đọc từ cột đó.
+  - Nổ thì một người thắng cả hũ (Q9). Tia không chạm Thần (Q8).
+- **Mô phỏng** (`GodsTests`; 10^7 phát, r = 96 %):
+
+  | Thần | viên / hũ | lần nổ | trả về | yêu cầu |
+  |---|---|---|---|---|
+  | Vàng | 100 000 / 10 000 000 | 10 084 | 95,82 % ± 0,17 % | mỗi món và hũ đúng tần suất, r trong 4σ |
+  | Bạc | 10 000 / 2 000 000 | 48 128 (kỳ vọng 48 000 ± 874 ở 4σ) | 96,26 % | — |
+
 ## 3. Kiến trúc
 
 | Tầng | Chỗ | Nội dung |

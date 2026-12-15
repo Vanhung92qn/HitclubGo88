@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, P4a: luật thuần phòng 4 "Đón Lộc Thần Tiền" — Thần Vàng, Thần Bạc (nhánh `wip/p4`)
+
+- **Việc** (plan gửi lead cổng qua tin nhắn, duyệt 15/12 kèm điều kiện; P4a là bước đầu của năm bước P4a → P4e): luật thuần
+  của phòng 4 bản 2400. Chưa có dây, bàn, tiền hay DB; phòng 4 của 2400 vẫn chưa đăng ký nên sảnh vẫn trả 1002 {code:103}.
+- **Tệp**:
+  - `Games.BanCa/Gods.cs` (mới): `Gods` (60 s, cảnh báo 4 s, 50/50, đường vàng 1..12 = số khung path1..6 × 1000 / 30, bạc 45 s),
+    `GoldenGod` (bảng 7 món, vạch trên 6·10^8, hũ 10 % qua (1 − q)), `SilverGod` (`BossJackpots.Pops`), `GodHit`.
+  - `FishSchedule.cs`:
+    - `WorldPlan.Dragon` (bool) thành `WorldPlan.Boss` (`RoomBoss`), và có thêm `WorldPhase.God` (`GodVisit`).
+    - Mỗi lần Thần đến rút ở dòng `−2^34 − pha`. `Find` trả Thần theo id.
+    - `Check` đòi danh mục có 79/39 và pha đủ dài cho lần đến dài nhất.
+  - `Bosses.cs`: `BossJackpots.CappedContribution` (trần "đầy ở X", Q5 = B); `Draws` tách khỏi `Pops`, phép tính không đổi.
+  - `BanCaRules.cs`: Rồng chỉ ở phòng 3, Ếch hoặc Thần chỉ ở phòng 4.
+  - `BanCaThiemThuRules.cs`: phòng 4 `Boss = Frog`; thế giới 400 không đổi.
+  - `BanCaHaiThanRules.cs`: danh mục thêm 79, 39 (`FishRole.Boss`); phòng 3 `Boss = Dragon`.
+  - `FishKinds.cs`: `GoldenGod` = 79, `SilverGod` = 39.
+  - `THIET-KE-BAN-CA.md` §2.9; THUAT-NGU hai dòng.
+- **Nghiệp vụ**:
+  - Một phát vào Thần Vàng trả đúng r: món trả r − 10 %, hũ trả 10 %. Đã kiểm bằng số nguyên ở mọi r 0..10 000.
+  - Thần Bạc trả r như chặng cuối của ếch.
+  - Bàn chưa gọi các luật này: phát vào 79/39 rơi vào nhánh `default` (trượt) tới P4c.
+- **Kiểm** (bản dựng `--no-incremental`):
+
+  | Lượt | Kết quả |
+  |---|---|
+  | `Games.BanCa.Tests` trọn bộ | 175/175 đạt (2 bài 10^7 của Trấn Hải Thần bỏ qua như cũ). Trong đó `GodsTests` 14/14, `WorldGolden400` không đổi một dòng |
+  | Architecture | 98/98 |
+
+  Mô phỏng 10^7 phát:
+  - Thần Vàng: 95,82 % ± 0,17 %, 10 084 lần nổ; mỗi món và hũ đúng tần suất trong 4σ.
+  - Thần Bạc: 48 128 lần nổ (kỳ vọng 48 000 ± 874), 96,26 %.
+  - Thế giới có Thần, 600 lần đến: 302 vàng / 298 bạc, đủ 12 đường, cả hai phía.
+- **Đột biến** (khôi phục bằng ghi tệp mới, md5 khớp, build `--no-incremental` lại):
+
+  | # | Đột biến | Kết quả |
+  |---|---|---|
+  | M1 | vạch món × 2 | 4 bài ĐỎ: bảng, EV số nguyên, rút kịch bản, mô phỏng |
+  | M2 | bỏ hệ số (1 − q) của hũ vàng | 6 bài ĐỎ: 4 ca phần hũ, mô phỏng, rút kịch bản |
+  | M3 | bỏ trần `CappedContribution` | 1 bài ĐỎ |
+
+- **Đánh đổi**:
+  - Tên `RoomKind.Frog` giữ nguyên, có comment (Q11). Mọi nhánh hành vi theo `WorldPlan.Boss`; P4c chuyển 12 chỗ ở `BanCaDesk` và kèm
+    grep chứng minh.
+  - Hũ vàng chỉ rút khi không rơi món, nên xác suất được chia cho (1 − q) để hũ vẫn trả đúng 10 %.
+  - Dùng chung `Draws` 2^-30 với `Pops`, nên làm tròn xuống, không bao giờ dễ nổ hơn xác suất.
+
 ## 2026-12-15 — Làn Game bài 2, Pha 2 bước P1: Poker 6 trên dây đời B (nhánh `portal/cards2-poker`)
 
 - **Việc**: bàn Poker của client đời B (Go88, Hitclub) dưới gid 6 = `PokerGame` của Sunwin, mã chuẩn 6, luật và tiền nguyên vẹn; dây theo

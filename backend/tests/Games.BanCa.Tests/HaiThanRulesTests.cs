@@ -42,7 +42,7 @@ public sealed class HaiThanRulesTests
         Assert.Equal(
             [
                 (FishKinds.LaserSquid, FishRole.LaserSquid, 20.1), (FishKinds.Dragon, FishRole.Boss, 0.0), (FishKinds.MiniBoss, FishRole.MiniBoss, 0.0),
-                (FishKinds.BombFish, FishRole.BombFish, 20.1),
+                (FishKinds.SilverGod, FishRole.Boss, 0.0), (FishKinds.BombFish, FishRole.BombFish, 20.1), (FishKinds.GoldenGod, FishRole.Boss, 0.0),
             ],
             HaiThan.Kinds.Where(kind => kind.Role is not (FishRole.Fixed or FishRole.Ranged)).Select(kind => (kind.Kind, kind.Role, kind.Speed)).OrderBy(kind => kind.Kind));
 
@@ -56,13 +56,14 @@ public sealed class HaiThanRulesTests
 
     /// <summary>
     /// The reconciliation reads the kinds a catch takes along by each desk's version (LedgerReconciler.BanCa.cs, step B3b): Hải Thần's
-    /// kinds are Thiềm Thừ's to the role and the multipliers, but for its own — the mini boss and its guards, which Thiềm Thừ lacks.
+    /// kinds are Thiềm Thừ's to the role and the multipliers, but for its own — the mini boss and its guards, and the gods of room 4
+    /// (step P4a), which Thiềm Thừ lacks.
     /// </summary>
     [Fact]
-    public void Each_Hai_Than_kind_is_Thiem_Thus_to_the_role_and_the_multipliers_but_the_mini_boss_and_its_guards()
+    public void Each_Hai_Than_kind_is_Thiem_Thus_to_the_role_and_the_multipliers_but_the_mini_boss_its_guards_and_the_gods()
     {
-        int[] own = [FishKinds.MiniBoss, .. MiniBoss.GuardKinds];
-        Assert.Equal([33, 34, 35, 36, 37], own);
+        int[] own = [FishKinds.MiniBoss, .. MiniBoss.GuardKinds, FishKinds.SilverGod, FishKinds.GoldenGod];
+        Assert.Equal([33, 34, 35, 36, 37, 39, 79], own);
         Assert.All(HaiThan.Kinds.Where(kind => !own.Contains(kind.Kind)), kind =>
         {
             var theirs = ThiemThu.KindOf(kind.Kind);
@@ -132,7 +133,7 @@ public sealed class HaiThanRulesTests
         Assert.Equal(theirs with { Kinds = ours.Kinds, ParadeKinds = ours.ParadeKinds, LuckyPercent = 3 }, ours);
         Assert.Equal(0, theirs.LuckyPercent);
         Assert.Equal([RoomKind.Normal, RoomKind.Dragon], HaiThan.Rooms);
-        Assert.Equal(ours with { Dragon = true }, HaiThan.PlanOf(RoomKind.Dragon));
+        Assert.Equal(ours with { Boss = RoomBoss.Dragon }, HaiThan.PlanOf(RoomKind.Dragon));
         Assert.Throws<ArgumentOutOfRangeException>(() => HaiThan.PlanOf(RoomKind.Frog));
     }
 

@@ -72,9 +72,10 @@ public sealed class BanCaRules
 
         foreach (var (room, plan) in _plans)
         {
-            if (!Enum.IsDefined(room) || plan.Dragon != (room == RoomKind.Dragon))
+            if (!Enum.IsDefined(room) || (plan.Boss == RoomBoss.Dragon) != (room == RoomKind.Dragon)
+                || (plan.Boss is RoomBoss.Frog or RoomBoss.Gods) != (room == RoomKind.Frog))
             {
-                throw new ArgumentException($"Room {room}: a room of the client's, and the dragon in room 3 only.", nameof(plans));
+                throw new ArgumentException($"Room {room}: a room of the client's, the dragon in room 3 only, the frog or the gods in room 4 only.", nameof(plans));
             }
 
             FishSchedule.Check(this, plan);

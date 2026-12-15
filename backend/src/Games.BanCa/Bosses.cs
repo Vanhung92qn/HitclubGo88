@@ -38,8 +38,24 @@ public static class BossJackpots
         ArgumentOutOfRangeException.ThrowIfNegative(share);
         ArgumentNullException.ThrowIfNull(random);
         var chance = Math.Min(1.0, (double)share * bet / ((double)CatchOdds.RtpScale * jackpot));
-        return random.NextBelow(PopScale) < (long)Math.Floor(chance * PopScale);
+        return Draws(chance, random);
     }
+
+    /// <summary>
+    /// What a batch puts into a jackpot that is full at <paramref name="fullAt"/> (Hải Thần's gods, the portal lead's Q5 of 2026-12-15:
+    /// "đầy ở X" is a ceiling): its bullets' <paramref name="share"/>, as much of it as the jackpot, holding <paramref name="held"/>
+    /// under its lock, has room for. The rest stays the house's; a full jackpot takes nothing.
+    /// </summary>
+    public static long CappedContribution(long share, long held, long fullAt)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(share);
+        ArgumentOutOfRangeException.ThrowIfNegative(held);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fullAt);
+        return held >= fullAt ? 0 : Math.Min(share, fullAt - held);
+    }
+
+    /// <summary>A draw that comes true with <paramref name="chance"/> (0 to 1), to 2^-30 — rounded down: never likelier than the chance.</summary>
+    internal static bool Draws(double chance, IRandomSource random) => random.NextBelow(PopScale) < (long)Math.Floor(chance * PopScale);
 }
 
 /// <summary>

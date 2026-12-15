@@ -21,7 +21,10 @@ public enum FishRole
     /// <summary>Cá Đầu Đàn (90, 91, 92, 96, 910): its catch takes its school along (second batch).</summary>
     SchoolLeader,
 
-    /// <summary>A jackpot boss — the dragon (32, room 3) or the golden frog (64, room 4): a hit never catches it.</summary>
+    /// <summary>
+    /// A jackpot boss — the dragon (32, room 3), Thiềm Thừ's golden frog (64, room 4), Hải Thần's golden and silver gods (79, 39, room 4;
+    /// <see cref="Gods"/>): a hit never catches it.
+    /// </summary>
     Boss,
 
     /// <summary>
@@ -99,4 +102,10 @@ public static class FishKinds
 
     /// <summary>Trấn Hải Thần, Hải Thần's mini boss (gfMiniBoss33.js): its guards are <see cref="MiniBoss.GuardKinds"/>.</summary>
     public const int MiniBoss = 33;
+
+    /// <summary>Thần Vàng, the golden god of Hải Thần's room 4 (GoldenGodConfig1999.js:126-129: BOSS_CONFIG.GOLDEN_GOD): <see cref="Gods"/>.</summary>
+    public const int GoldenGod = 79;
+
+    /// <summary>Thần Bạc, the silver god of Hải Thần's room 4 (GoldenGodConfig1999.js:126-129: BOSS_CONFIG.SILVER_GOD).</summary>
+    public const int SilverGod = 39;
 }

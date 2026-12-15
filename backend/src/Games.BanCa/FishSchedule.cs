@@ -37,11 +37,33 @@ public sealed record WorldPlan(
     int SchoolMostMultiplier,
     IReadOnlyList<int> ParadeKinds)
 {
-    /// <summary>Room 3: the dragon visits every normal phase (<see cref="DragonVisit"/>).</summary>
-    public bool Dragon { get; init; }
+    /// <summary>
+    /// The room's boss: room 3's dragon visits every normal phase (<see cref="DragonVisit"/>); room 4's is Thiềm Thừ's golden frog — not
+    /// of the schedule, its life the desk's — or Hải Thần's gods, one visit a normal phase (<see cref="GodVisit"/>).
+    /// </summary>
+    public RoomBoss Boss { get; init; }
 
     /// <summary>The share of a normal phase's plain fish made lucky, in percent (<see cref="LuckyFish"/>): Hải Thần's; none elsewhere.</summary>
     public int LuckyPercent { get; init; }
+}
+
+/// <summary>
+/// The boss of a room's world, as its version's rules say (<see cref="BanCaRules.PlanOf"/>). What a desk does follows this, never its
+/// room's number: room 4 is Thiềm Thừ's frog on 400 and Hải Thần's gods on 2400.
+/// </summary>
+public enum RoomBoss
+{
+    /// <summary>Room 1: none.</summary>
+    None,
+
+    /// <summary>Room 3: the dragon (32) and its balls.</summary>
+    Dragon,
+
+    /// <summary>Room 4 of Thiềm Thừ (400): the golden frog (64), its stages and its gun.</summary>
+    Frog,
+
+    /// <summary>Room 4 of Hải Thần (2400), "Đón Lộc Thần Tiền": the golden and the silver god (79, 39) and their two jackpots.</summary>
+    Gods,
 }
 
 public enum PhaseKind
@@ -79,6 +101,9 @@ public sealed record WorldPhase(int Index, PhaseKind Kind, long StartMs, long En
 {
     /// <summary>The dragon's visit of this normal phase (room 3), or null.</summary>
     public DragonVisit? Dragon { get; init; }
+
+    /// <summary>The god's visit of this normal phase (Hải Thần's room 4), or null.</summary>
+    public GodVisit? God { get; init; }
 }
 
 /// <summary>
@@ -98,6 +123,29 @@ public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft, int Path
 
     /// <summary>When its warning (2044) is told.</summary>
     public long WarnAtMs => AtMs - DragonBalls.WarningMs;
+}
+
+/// <summary>
+/// A god's visit in a normal phase of Hải Thần's room 4 (<see cref="Gods"/>): <see cref="Gods.ArrivesAtMs"/> into the phase, the
+/// golden god (<see cref="FishKinds.GoldenGod"/>) on its client path <see cref="Path"/> (<c>ip</c> 1 to 12) for that path's length, or
+/// the silver god (<see cref="FishKinds.SilverGod"/>) along <see cref="Points"/> — two at one height, from beyond one side of the widest
+/// screen to beyond the other — for <see cref="Gods.SilverStaysMs"/>. Its fish id is the phase's last, which no arrival reaches.
+/// </summary>
+/// <param name="DurationMs">Its <c>dur</c> on the wire: how long the client's god swims.</param>
+/// <param name="Path">The golden god's <c>ip</c>; 0 for the silver god.</param>
+/// <param name="Points">The silver god's <c>pos</c>; none for the golden god.</param>
+public sealed record GodVisit(long FishId, int Kind, long AtMs, int DurationMs, int Path, IReadOnlyList<PathPoint> Points)
+{
+    public bool Golden => Kind == FishKinds.GoldenGod;
+
+    /// <summary>When the client's god has swum out.</summary>
+    public long EndMs => AtMs + DurationMs;
+
+    /// <summary>The last moment a hit on it counts.</summary>
+    public long UntilMs => EndMs + FishSchedule.HitMarginMs;
+
+    /// <summary>When its warning (2044) is told.</summary>
+    public long WarnAtMs => AtMs - Gods.WarningMs;
 }
 
 /// <summary>A fish as the server knows it: its kind and the window in which a hit on it counts.</summary>
@@ -140,6 +188,14 @@ public sealed class FishSchedule
     /// indexes, the parades from −1, the scenes from −2, the dragons from −3 − index (never below −2^31 − 2) — none of them here.
     /// </summary>
     private const long LuckyStreams = -(1L << 32);
+
+    /// <summary>The first of the gods' streams, one a normal phase below it (<see cref="GodOf"/>): below every other stream, the lucky fish's too.</summary>
+    private const long GodStreams = -(1L << 34);
+
+    /// <summary>The silver god's height on the screen: well inside it, its picture (240 high) whole.</summary>
+    private const int SilverLowest = 200;
+
+    private const int SilverHighest = 520;
 
     private const int CachedPhases = 8;
 
@@ -204,9 +260,15 @@ public sealed class FishSchedule
             _ = rules.ParadeOf(parade);
         }
 
-        if (plan.Dragon && !rules.HasKind(FishKinds.Dragon))
+        if (plan.Boss == RoomBoss.Dragon && !rules.HasKind(FishKinds.Dragon))
         {
             throw new ArgumentException("The dragon visits a world whose client draws none.", nameof(plan));
+        }
+
+        if (plan.Boss == RoomBoss.Gods
+            && (!rules.HasKind(FishKinds.GoldenGod) || !rules.HasKind(FishKinds.SilverGod) || Gods.ArrivesAtMs + Gods.LongestMs + HitMarginMs > plan.NormalMs))
+        {
+            throw new ArgumentException("The gods visit a world whose client draws them, and leave before its normal phase ends.", nameof(plan));
         }
     }
 
@@ -263,6 +325,11 @@ public sealed class FishSchedule
             return new FishSighting(fishId, FishKinds.Dragon, dragon.AtMs, dragon.UntilMs, InParade: false);
         }
 
+        if (phase.God is { } god && god.FishId == fishId)
+        {
+            return new FishSighting(fishId, god.Kind, god.AtMs, god.UntilMs, InParade: false);
+        }
+
         return rank < phase.Spawns.Count
             ? new FishSighting(fishId, phase.Spawns[rank].Kind, phase.Spawns[rank].AtMs, phase.Spawns[rank].UntilMs, InParade: false) { Lucky = phase.Spawns[rank].Lucky }
             : null;
@@ -310,7 +377,11 @@ public sealed class FishSchedule
         var start = StartOf(index);
         var end = StartOf(index + 1);
         var phase = index % 2 == 0
-            ? new WorldPhase(index, PhaseKind.Normal, start, end, SceneOf(index), DrawArrivals(index, start, end), null) { Dragon = Plan.Dragon ? DragonOf(index, start) : null }
+            ? new WorldPhase(index, PhaseKind.Normal, start, end, SceneOf(index), DrawArrivals(index, start, end), null)
+            {
+                Dragon = Plan.Boss == RoomBoss.Dragon ? DragonOf(index, start) : null,
+                God = Plan.Boss == RoomBoss.Gods ? GodOf(index, start) : null,
+            }
             : new WorldPhase(index, PhaseKind.Parade, start, end, SceneOf(index), [], DrawParade(index, start));
         _phases[index] = phase;
         _drawn.Enqueue(index);
@@ -331,6 +402,28 @@ public sealed class FishSchedule
         var random = new WorldRandom(Seed, unchecked(-3 - index));
         var fromLeft = random.Chance(50);
         return new(FishIdOf(index, FishIdsPerPhase - 1), start + DragonBalls.ArrivesAtMs, fromLeft, random.Between(1, DragonBalls.Paths));
+    }
+
+    /// <summary>
+    /// The god of normal phase <paramref name="index"/>, from a stream of its own (the arrivals and the luck untouched): golden or
+    /// silver, then the golden god's path, or the silver god's side and height.
+    /// </summary>
+    private GodVisit GodOf(int index, long start)
+    {
+        var random = new WorldRandom(Seed, GodStreams - index);
+        var fishId = FishIdOf(index, FishIdsPerPhase - 1);
+        var at = start + Gods.ArrivesAtMs;
+        if (random.Chance(Gods.GoldenPercent))
+        {
+            var path = random.Between(1, Gods.GoldenPaths);
+            return new GodVisit(fishId, FishKinds.GoldenGod, at, Gods.GoldenDurationMs(path), path, []);
+        }
+
+        var fromLeft = random.Chance(50);
+        var height = random.Between(SilverLowest, SilverHighest);
+        PathPoint left = new(Screen.WidestLeft - OffScreen, height);
+        PathPoint right = new(Screen.WidestRight + OffScreen, height);
+        return new GodVisit(fishId, FishKinds.SilverGod, at, Gods.SilverStaysMs, 0, fromLeft ? [left, right] : [right, left]);
     }
 
     private ParadeRun DrawParade(int index, long anchor)

@@ -305,9 +305,10 @@ public sealed class FishScheduleTests
         // Its side is drawn, both sides come.
         var sides = Enumerable.Range(0, 40).Select(index => dragonRoom.Phase(index * 2).Dragon!.FromLeft).Distinct().Count();
         Assert.Equal(2, sides);
-        // Room 3's world is room 1's with the dragon; room 4's is room 1's (its frog is no fish of the schedule).
-        Assert.Equal(ThiemThu.PlanOf(RoomKind.Normal) with { Dragon = true }, ThiemThu.PlanOf(RoomKind.Dragon));
-        Assert.Same(ThiemThu.PlanOf(RoomKind.Normal), ThiemThu.PlanOf(RoomKind.Frog));
+        // Room 3's world is room 1's with the dragon; room 4's is room 1's with the frog, which is no fish of the schedule.
+        Assert.Equal(ThiemThu.PlanOf(RoomKind.Normal) with { Boss = RoomBoss.Dragon }, ThiemThu.PlanOf(RoomKind.Dragon));
+        Assert.Equal(ThiemThu.PlanOf(RoomKind.Normal) with { Boss = RoomBoss.Frog }, ThiemThu.PlanOf(RoomKind.Frog));
+        Assert.Equal(RoomBoss.None, ThiemThu.PlanOf(RoomKind.Normal).Boss);
     }
 
 }

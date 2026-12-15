@@ -114,8 +114,8 @@ public static class BanCaThiemThuRules
         new Dictionary<RoomKind, WorldPlan>
         {
             [RoomKind.Normal] = Core,
-            [RoomKind.Dragon] = Core with { Dragon = true },
-            [RoomKind.Frog] = Core,
+            [RoomKind.Dragon] = Core with { Boss = RoomBoss.Dragon },
+            [RoomKind.Frog] = Core with { Boss = RoomBoss.Frog },
         },
         mostBetLevels: 10);
 }
