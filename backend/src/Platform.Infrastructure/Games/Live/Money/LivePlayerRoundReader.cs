@@ -40,15 +40,23 @@ public sealed record LivePlayerRound(
 public sealed record LivePlayerRounds(long Count, IReadOnlyList<LivePlayerRound> Rounds);
 
 /// <summary>
-/// One gate of one of a player's rounds (<see cref="LivePlayerRoundReader.ReadGatesAsync"/>): a row of the generation-B C5 bet history, whose
-/// cells read one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q1).
+/// A row of the generation-B C5 bet history (<see cref="LivePlayerRoundReader.ReadHistoryAsync"/>, docs/cong/THIET-KE-C5-DOI-B.md §2.9): a
+/// gate of one of the player's rounds (C6a) or one of the player's tips (C6c).
 /// </summary>
+public abstract record LivePlayerHistoryRow;
+
+/// <summary>One gate of one of a player's rounds: the cells read one gate a row (§2.9, Q1).</summary>
 /// <param name="Round">The whole round, every gate's stake: what the gate's price is checked against.</param>
 /// <param name="Gate">The row's gate; what the player put on it is <c>Round.Stakes[Gate]</c>.</param>
-public sealed record LivePlayerGate(LivePlayerRound Round, short Gate);
+public sealed record LivePlayerGate(LivePlayerRound Round, short Gate) : LivePlayerHistoryRow;
 
-/// <summary>A page of a player's (round, gate) pairs of one game, newest round first and its gates in order, and how many pairs there are in all.</summary>
-public sealed record LivePlayerGates(long Count, IReadOnlyList<LivePlayerGate> Gates);
+/// <summary>One of a player's tips to a table's dealer (<c>game.live_tip</c>, V385): its row says "Tip &lt;amount&gt; to &lt;dealer&gt;" (§2.9, C6c).</summary>
+/// <param name="DealerSessionId">The Dealer round the table showed when the tip was taken; null when the host knew none.</param>
+/// <param name="DealerName">The dealer the tip named; null when the host knew none.</param>
+public sealed record LivePlayerTip(long TipId, long Amount, long? DealerSessionId, string? DealerName, DateTimeOffset TippedAt) : LivePlayerHistoryRow;
+
+/// <summary>A page of a player's history rows of one game, newest first, and how many rows there are in all.</summary>
+public sealed record LivePlayerHistory(long Count, IReadOnlyList<LivePlayerHistoryRow> Rows);
 
 /// <summary>
 /// A player's own rounds of a Live game, read only (<see cref="ReadAsync"/>): the in-game history of the live seats, through
@@ -127,12 +135,21 @@ public sealed class LivePlayerRoundReader(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// A page of <paramref name="playerId"/>'s (round, gate) pairs of <paramref name="gameId"/> — one a gate the player bet on in a round —,
-    /// newest round first and its gates in order, with each pair's whole round (every gate's stake, as <see cref="ReadAsync"/> reads it), and
-    /// how many pairs there are in all: the generation-B C5 bet history, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q1). The
-    /// player's OWN positions only, rounds in play too. Read only, as <see cref="ReadAsync"/>.
+    /// A page of <paramref name="playerId"/>'s history of <paramref name="gameId"/> — the generation-B C5 bet history
+    /// (docs/cong/THIET-KE-C5-DOI-B.md §2.9) — and how many rows there are in all:
+    /// <list type="bullet">
+    /// <item>(round, gate) pairs, one a gate the player bet on in a round (Q1), each with its whole round (every gate's stake, as
+    /// <see cref="ReadAsync"/> reads it); rounds in play too;</item>
+    /// <item>the player's tips to the table's dealer (C6c), every one the table keeps (none is compacted).</item>
+    /// </list>
+    /// Newest first, by a moment each row has: a tip's, when it was taken; a pair's, the latest first bet of the player's rounds up to its own
+    /// (by round). Rounds of a game follow one another, so that is the player's first bet of the round itself — but a moment never runs
+    /// against the rounds' order, whatever moved a round's times back: the pairs keep C6a's order (newest round first, its gates in order)
+    /// and the tips fall between them by time. The player's OWN rows only. Read only, as <see cref="ReadAsync"/>; the tips
+    /// are found by <c>ix_live_tip_game_time</c> and kept by player (the lead, 2026-12-15: no index of their own while the table holds only
+    /// real tips).
     /// </summary>
-    public async Task<LivePlayerGates> ReadGatesAsync(short gameId, long playerId, int skip, int limit, CancellationToken cancellationToken)
+    public async Task<LivePlayerHistory> ReadHistoryAsync(short gameId, long playerId, int skip, int limit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(skip);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -145,27 +162,36 @@ public sealed class LivePlayerRoundReader(NpgsqlDataSource dataSource)
                  CROSS JOIN LATERAL (SELECT DISTINCT b.gate FROM game.live_bet AS b WHERE b.round_id = p.round_id AND b.player_id = p.player_id) AS g
             WHERE p.player_id = $1 AND r.game_id = $2
             """;
+        // The player's tips to the table's dealer.
+        const string Tips = "FROM game.live_tip AS t WHERE t.player_id = $1 AND t.game_id = $2";
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var batch = new NpgsqlBatch(connection)
         {
             BatchCommands =
             {
-                PlayerCommand($"SELECT count(*) {Pairs}", playerId, gameId),
+                PlayerCommand($"SELECT (SELECT count(*) {Pairs}) + (SELECT count(*) {Tips})", playerId, gameId),
                 PlayerCommand(
+                    // kind 0: a (round, gate) pair, ref the round; kind 1: a tip, ref the tip. The order is total: no two rows of a page tie.
                     $$"""
-                    WITH page AS (SELECT p.round_id, g.gate {{Pairs}} ORDER BY p.round_id DESC, g.gate OFFSET $3 LIMIT $4)
+                    WITH pairs AS (SELECT p.round_id, g.gate, p.first_bet_at {{Pairs}}),
+                         page AS (SELECT * FROM (SELECT max(first_bet_at) OVER (ORDER BY round_id) AS at, 0 AS kind, round_id AS ref, gate FROM pairs
+                                                 UNION ALL
+                                                 SELECT t.tipped_at, 1, t.id, NULL::smallint {{Tips}}) AS entry
+                                   ORDER BY at DESC, kind, ref DESC, gate OFFSET $3 LIMIT $4)
                     SELECT r.id, r.session_id, r.status, r.void_reason, p.first_bet_at, coalesce(r.settled_at, r.voided_at),
-                           p.stake, p.returned, p.rake, r.result_raw, coalesce(s.gates, '{}'), coalesce(s.amounts, '{}'), page.gate
+                           p.stake, p.returned, p.rake, r.result_raw, coalesce(s.gates, '{}'), coalesce(s.amounts, '{}'), page.gate,
+                           page.kind, t.id, t.amount, t.dealer_session_id, t.dealer_name, t.tipped_at
                       FROM page
-                      JOIN game.live_bet_player AS p ON p.round_id = page.round_id AND p.player_id = $1
-                      JOIN game.live_bet_round AS r ON r.id = p.round_id
+                      LEFT JOIN game.live_bet_player AS p ON page.kind = 0 AND p.round_id = page.ref AND p.player_id = $1
+                      LEFT JOIN game.live_bet_round AS r ON r.id = p.round_id
                       -- The player's own bets of the round, summed per gate: every gate, whichever the page holds.
                       LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.total ORDER BY x.gate) AS amounts
                                            FROM (SELECT b.gate, sum(b.amount)::bigint AS total
                                                    FROM game.live_bet AS b
                                                   WHERE b.round_id = p.round_id AND b.player_id = p.player_id
                                                   GROUP BY b.gate) AS x) AS s ON true
-                     ORDER BY page.round_id DESC, page.gate
+                      LEFT JOIN game.live_tip AS t ON page.kind = 1 AND t.id = page.ref AND t.player_id = $1
+                     ORDER BY page.at DESC, page.kind, page.ref DESC, page.gate
                     """,
                     playerId,
                     gameId,
@@ -180,13 +206,20 @@ public sealed class LivePlayerRoundReader(NpgsqlDataSource dataSource)
         await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         var count = reader.GetInt64(0);
         await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
-        var gates = new List<LivePlayerGate>(limit);
+        var rows = new List<LivePlayerHistoryRow>(limit);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            gates.Add(new LivePlayerGate(RoundOf(reader), reader.GetInt16(12)));
+            rows.Add(reader.GetInt32(13) == 0
+                ? new LivePlayerGate(RoundOf(reader), reader.GetInt16(12))
+                : new LivePlayerTip(
+                    reader.GetInt64(14),
+                    reader.GetInt64(15),
+                    reader.IsDBNull(16) ? null : reader.GetInt64(16),
+                    reader.IsDBNull(17) ? null : reader.GetString(17),
+                    reader.GetFieldValue<DateTimeOffset>(18)));
         }
 
-        return new LivePlayerGates(count, gates);
+        return new LivePlayerHistory(count, rows);
     }
 
     /// <summary>A round read from the first twelve columns both pages select, in their order.</summary>

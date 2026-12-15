@@ -33,12 +33,17 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// drawn by the Sicbo cell (its "Huỷ", T066/C5SicboBigWinBetHistoryItem.ts:37-38) — its stake back, net 0.</item>
 /// <item><c>current_result</c> only where a cell reads one: Sicbo's and Tài Xỉu Jackpot's dice, Xóc Đĩa's reds, Bầu Cua's faces,
 /// Roulette's number and lucky numbers. Baccarat and Rồng Hổ read the result from the text alone.</item>
-/// <item>The dealer tips are not rows yet (Q2: C6c).</item>
+/// <item>A tip to the table's dealer is a row too (C6c), merged by time: "Tip" with "Tip &lt;amount&gt; to &lt;dealer&gt;" and the Dealer
+/// round in <c>current_result.number</c> — what six cells read (T066/C5XocDiaBigWinBetHistoryItem.ts:75-81, 222-230 and the others,
+/// §2.9). Roulette's cell has no branch for it and shows the raw words, without an error (T066/C5RouletteBetHistoryItem.ts:69-81).</item>
 /// </list>
 /// </summary>
 internal static partial class SimmsJsonRest
 {
     private const string Cancel = "Cancel";
+
+    /// <summary>A tip's row status, as the C5 cells test it (T066/C5*BetHistoryItem.ts: <c>"Tip" == e.game_ticket_status</c>).</summary>
+    private const string TipTicket = "Tip";
 
     /// <summary>The rules the money settled each table on: the same catalog, so a gate is priced here as it was paid.</summary>
     private static readonly LiveRulesCatalog C5Rules = new();
@@ -86,10 +91,17 @@ internal static partial class SimmsJsonRest
         IServiceProvider services, string pageId, C5History table, long playerId, int skip, int take, CancellationToken ct)
     {
         var rules = C5Rules.RulesOf(table.Game) ?? throw new InvalidOperationException($"No live rules for game {table.Game}.");
-        var page = await services.GetRequiredService<LivePlayerRoundReader>().ReadGatesAsync(table.Game, playerId, skip, take, ct);
-        var rows = new List<BetHistoryRow>(page.Gates.Count);
-        foreach (var (round, gate) in page.Gates)
+        var page = await services.GetRequiredService<LivePlayerRoundReader>().ReadHistoryAsync(table.Game, playerId, skip, take, ct);
+        var rows = new List<BetHistoryRow>(page.Rows.Count);
+        foreach (var row in page.Rows)
         {
+            if (row is LivePlayerTip tip)
+            {
+                rows.Add(TipRow(pageId, tip));
+                continue;
+            }
+
+            var (round, gate) = (LivePlayerGate)row;
             var stake = round.Stakes[gate];
             switch (round.Status)
             {
@@ -125,6 +137,24 @@ internal static partial class SimmsJsonRest
 
         return new BetHistoryReply(Ok, OkCode, "", rows, page.Count);
     }
+
+    /// <summary>
+    /// A tip's row (C6c): what the cells read of it — "Tip", "Tip &lt;amount&gt; to &lt;dealer&gt;" (<c>/Tip \d+ to (.+)/</c>, the amount
+    /// a plain integer: Bầu Cua names the gift by it), the Dealer round as <c>id</c> and <c>current_result.number</c>, and the amount as a
+    /// loss (the cells show its absolute value; Bầu Cua and Roulette colour it as a loss). No stake: the cells write "0". No dealer or round
+    /// known: left empty, never made up (the lead, 2026-12-15) — <c>id</c> 0 shows as nothing (<c>String(e.id || "")</c>).
+    /// </summary>
+    private static BetHistoryRow TipRow(string pageId, LivePlayerTip tip) => new(
+        new BetHistorySource(
+            tip.DealerSessionId ?? 0,
+            tip.TippedAt.ToUnixTimeMilliseconds(),
+            0,
+            -tip.Amount,
+            string.Create(CultureInfo.InvariantCulture, $"Tip {tip.Amount} to {tip.DealerName}"),
+            TipTicket,
+            C5Json(tip.DealerSessionId is { } number ? new JsonObject { ["number"] = number } : new JsonObject()),
+            pageId),
+        null);
 
     /// <summary>
     /// A row: "Cược: &lt;gate&gt;" — the cells' bet (T066/C5*BetHistoryItem.ts: <c>/Cược:\s*([^;…]+)/</c>) — and, settled, "; Kết quả: …".

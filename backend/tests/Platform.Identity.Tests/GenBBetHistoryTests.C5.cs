@@ -154,6 +154,113 @@ public sealed partial class GenBBetHistoryTests
         Assert.Equal(0, noTotal);
     }
 
+    /// <summary>
+    /// C6c (§2.9): the player's tips to a table's dealer are rows of its history, merged with the (round, gate) pairs by time — a pair at the
+    /// player's first bet of its round, a tip when it was taken — and counted in <c>total</c>; the player's own tips at this table only; pages
+    /// cut across rounds and tips neither repeat nor miss a row. A tip's row is what the cells read: "Tip", "Tip &lt;amount&gt; to
+    /// &lt;dealer&gt;", the Dealer round as <c>id</c> and <c>current_result.number</c>, the amount as a loss, no stake; no dealer or round known:
+    /// left empty. Bầu Cua and Roulette (whose cell has no branch for it) are told the same row.
+    /// </summary>
+    [Fact]
+    public async Task A_c5_tip_is_a_row_of_its_table_merged_by_time_with_the_rounds_its_own_player_s_only_and_paged_across_both()
+    {
+        await using var api = await ApiAsync();
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "histc5p01", "histshowp51");
+        var other = await SignUpAsync(api, "histc5p02", "histshowp52");
+        const short Even = 3, Odd = 6;
+        const string XocDia = "lctp_xocdia_77786";
+
+        // 7001 on 3 reds: Lẻ 20,000 comes back 39,200, Chẵn 10,000 is lost. Then a tip of 10,000 to Dealer A; the other player tips too.
+        var xocDia = await GenBLiveTable.CreateAsync(api, 321);
+        var settled = await xocDia.OpenAsync(7_001);
+        await xocDia.BetAsync(settled, me.PlayerId, (Even, 10_000), (Odd, 20_000));
+        await xocDia.BetAsync(settled, other.PlayerId, (Odd, 10_000));
+        await xocDia.SettleAsync(settled, "3");
+        var dealerTip = await TipAsync(api, 321, me.PlayerId, 10_000, 7_001, "Dealer A");
+        await TipAsync(api, 321, other.PlayerId, 5_000, 7_001, "Dealer A");
+        // 7002: Lẻ 10,000, still open. Then a tip the host knew no round or dealer of.
+        var open = await xocDia.OpenAsync(7_002);
+        await xocDia.BetAsync(open, me.PlayerId, (Odd, 10_000));
+        var blindTip = await TipAsync(api, 321, me.PlayerId, 1_000, null, null);
+        // The same player's tips at two other tables: rows of theirs, never of Xóc Đĩa's.
+        await GenBLiveTable.CreateAsync(api, 323);
+        var bauCuaTip = await TipAsync(api, 323, me.PlayerId, 50_000, 8_001, "Dealer B");
+        await GenBLiveTable.CreateAsync(api, 435);
+        var rouletteTip = await TipAsync(api, 435, me.PlayerId, 20_000, 9_001, "Dealer C");
+
+        using var page = await HistoryAsync(client, me.Session, from: 0, size: 10, XocDia);
+
+        var (rows, total) = AssertPage(page);
+        Assert.Equal(5, total);
+        Assert.Equal(5, rows.Count);
+        await AssertTipRowAsync(api, rows[0], blindTip, 0, 1_000, "Tip 1000 to ", "{}", XocDia);
+        await AssertC5RowAsync(api, rows[1], open, me.PlayerId, 10_000, 0, "Cược: Lẻ", "Running", null, XocDia);
+        await AssertTipRowAsync(api, rows[2], dealerTip, 7_001, 10_000, "Tip 10000 to Dealer A", """{"number":7001}""", XocDia);
+        await AssertC5RowAsync(api, rows[3], settled, me.PlayerId, 10_000, -10_000, "Cược: Chẵn; Kết quả: 3 Đỏ", "Lose", """{"result":3}""", XocDia);
+        await AssertC5RowAsync(api, rows[4], settled, me.PlayerId, 20_000, 19_200, "Cược: Lẻ; Kết quả: 3 Đỏ", "Win", """{"result":3}""", XocDia);
+
+        // Pages of two cut across a tip and a round: together they are the whole page above, in its order, each row once.
+        var paged = new List<string>();
+        for (var from = 0; from < 6; from += 2)
+        {
+            using var part = await HistoryAsync(client, me.Session, from, size: 2, XocDia);
+            var (partRows, partTotal) = AssertPage(part);
+            Assert.Equal(5, partTotal);
+            Assert.Equal(Math.Min(2, Math.Max(0, 5 - from)), partRows.Count);
+            paged.AddRange(partRows.Select(row => row.GetRawText()));
+        }
+
+        Assert.Equal(rows.Select(row => row.GetRawText()), paged);
+
+        // The other player sees its own gate and its own tip, nothing of mine.
+        using var theirs = await HistoryAsync(client, other.Session, from: 0, size: 10, XocDia);
+        var (otherRows, otherTotal) = AssertPage(theirs);
+        Assert.Equal(2, otherTotal);
+        Assert.Collection(
+            otherRows.Select(YourBet),
+            tip => Assert.Equal("Tip 5000 to Dealer A", tip),
+            gate => Assert.Equal("Cược: Lẻ; Kết quả: 3 Đỏ", gate));
+
+        // Bầu Cua names the gift by the amount; Roulette's cell shows the words as they are: the same row at both.
+        await AssertTipRowAsync(api, await OnlyRowAsync(client, me.Session, "lctp_baucua_77784"), bauCuaTip, 8_001, 50_000, "Tip 50000 to Dealer B",
+            """{"number":8001}""", "lctp_baucua_77784");
+        await AssertTipRowAsync(api, await OnlyRowAsync(client, me.Session, "lctp_roulette_77886"), rouletteTip, 9_001, 20_000,
+            "Tip 20000 to Dealer C", """{"number":9001}""", "lctp_roulette_77886");
+
+        static string? YourBet(JsonElement row) => row.GetProperty("_source").GetProperty("game_your_bet").GetString();
+    }
+
+    /// <summary>A tip through the real money path (<see cref="LiveTipStore"/>): its id, read back by the row's assertion.</summary>
+    private static async Task<long> TipAsync(ApiOverDatabase api, short game, long playerId, long amount, long? dealerSession, string? dealer)
+    {
+        var tips = new LiveTipStore(api.Db.App, api.Db.Ledger, TimeProvider.System);
+        var login = await api.Db.ScalarAsync<long>($"SELECT max(id) FROM identity.login WHERE player_id = {playerId}");
+        var order = new LiveTipOrder(
+            Guid.NewGuid(), await tips.NextTipIdAsync(Ct), game, playerId, login, $"name{playerId}", amount, dealerSession, dealer);
+        Assert.NotNull((await tips.TipAsync(order, Ct)).Taken);
+        return order.TipId;
+    }
+
+    /// <summary>A tip's row, every key and value: the Dealer round, the instant the tip was taken, no stake, the amount lost, the words, "Tip".</summary>
+    private static async Task AssertTipRowAsync(
+        ApiOverDatabase api, JsonElement row, long tipId, long id, long amount, string yourBet, string currentResult, string gameId)
+    {
+        AssertKeys(row, "_source");
+        var source = row.GetProperty("_source");
+        AssertKeys(source, "id", "created_time_ts", "game_stake", "game_winlost", "game_your_bet", "game_ticket_status", "current_result", "game_id");
+        Assert.Equal(id, source.GetProperty("id").GetInt64());
+        Assert.Equal(
+            await api.Db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM tipped_at) * 1000)::bigint FROM game.live_tip WHERE id = {tipId}"),
+            source.GetProperty("created_time_ts").GetInt64());
+        Assert.Equal(0, source.GetProperty("game_stake").GetInt64());
+        Assert.Equal(-amount, source.GetProperty("game_winlost").GetInt64());
+        Assert.Equal(yourBet, source.GetProperty("game_your_bet").GetString());
+        Assert.Equal("Tip", source.GetProperty("game_ticket_status").GetString());
+        Assert.Equal(currentResult, source.GetProperty("current_result").GetString());
+        Assert.Equal(gameId, source.GetProperty("game_id").GetString());
+    }
+
     /// <summary>One round of <paramref name="game"/>, settled on <paramref name="raw"/> (and its lightning, at Roulette), the player's bets on it.</summary>
     private static async Task<LiveBetRoundRecord> SettledAsync(
         ApiOverDatabase api, short game, long playerId, string raw, string? lightning, params (short Gate, long Amount)[] lines)
