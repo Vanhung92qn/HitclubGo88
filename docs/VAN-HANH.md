@@ -371,6 +371,10 @@ khoá thì mọi câu lệnh tới sau cần khoá xung đột với nó cũng p
   PostgreSQL), nên migration đứng trước cái phải nhường vẫn là đã áp, và lần thử sau đi tiếp từ đúng cái dở.
 - Không có migration nào chờ áp — đa số lần triển khai — thì `migrator` **không xin khoá nào**, kể cả khoá bảng lịch sử
   của EF: một bản sao lưu đang chạy không chặn được lần triển khai như thế.
+- **Luồng nền rồi luồng dòng** (B4, 2026-12-15; `docs/KE-HOACH-TAI-CAU-TRUC.md` §2.5): bộ chạy kiểm dấu cổng, chạy luồng nền (bảng lịch sử
+  `__EFMigrationsHistory`), đọc lại dấu cổng, rồi mới chạy luồng của dòng (`__EFMigrationsHistory_<tên>`). Mỗi luồng đi qua đúng cơ chế trên,
+  với 60 lần thử của riêng nó. Hôm nay `migrator` của cả ba cổng chỉ có luồng nền: log và câu lệnh y như trước. Khi dòng có luồng (bước D),
+  log thêm `Pending migrations of the line stream <tên>: …` và `The line stream <tên> is current: …`; dấu cổng sai thì không luồng dòng nào chạy.
 
 Người vận hành thấy gì:
 - **Mỗi lần nhường** là một dòng Warning trong log `migrator`: `The migration gave way to a session that holds what it must
@@ -417,8 +421,8 @@ Người vận hành thấy gì:
     một trong chúng (V511 khoá cả 9) thì trước khi deploy xem có vacuum đang chạy không:
     `SELECT relid::regclass, phase, heap_blks_scanned, heap_blks_total FROM pg_stat_progress_vacuum;` — có dòng của bảng đó thì chờ.
     Thời gian mỗi lần vacuum ≥ 1 s nằm trong log Postgres (`log_autovacuum_min_duration`).
-- **60 lần thử là của CẢ lượt `migrator`, không của từng migration** (`LiveMigration`): ba migration của một lần triển khai (vd.
-  V506 + V507 + V508) dùng chung 60 lần.
+- **60 lần thử là của CẢ lượt một luồng, không của từng migration** (`LiveMigration`): ba migration của một lần triển khai (vd.
+  V506 + V507 + V508) dùng chung 60 lần; luồng của dòng (khi có) có 60 lần của nó.
 - **Migration KHÔNG chạy trong giao dịch — V507, V508 (2026-11-25) là hai cái đầu tiên.** Mỗi cái dựng một chỉ mục bằng `CREATE INDEX
   CONCURRENTLY` (`game.ix_card_seat_table`, `game.ix_card_round_table`, cột `table_id`; nén bàn bài đã đóng cần chúng — mục 18). Lệnh đó
   không chạy được trong khối giao dịch: EF Core commit phần trước, gửi từng câu (`suppressTransaction`, mỗi câu một lệnh), rồi mới ghi

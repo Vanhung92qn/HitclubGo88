@@ -103,6 +103,33 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
 - **Danh sách đóng**: hàng mới luôn chèn ở luồng nền. Nhờ vậy enum `AccountKind` (`backend/src/Platform.Core/Ledger/LedgerPrimitives.cs:13`) khớp
   bảng trên **mọi** database, và bài so enum với database vẫn đúng.
 - **Luồng dòng không sửa bảng của platform**: bài kiểm SQL chặn (bước B4).
+
+**Cơ chế đã dựng ở B4** (2026-12-15):
+
+- **Bảng lịch sử**: luồng nền giữ `public."__EFMigrationsHistory"` y như cũ. Luồng dòng là
+  `LineMigrations.For<TContext>("<tên>")` (`backend/src/Platform.Infrastructure/Persistence/LineMigrations.cs`), bảng lịch sử
+  `public."__EFMigrationsHistory_<tên>"`; tên là chữ thường rồi chữ thường hoặc số, tối đa 41 ký tự (tên thật của hai dòng: bước D chọn).
+  `PlatformDbContext` không làm luồng dòng được.
+- **Bộ chạy**: `PlatformMigrator.RunAsync(args, lines)` (`backend/src/Platform.Infrastructure/Persistence/PlatformMigrator.cs`). Thứ tự: kiểm dấu
+  cổng → luồng nền → đọc lại dấu cổng → từng luồng dòng. Mỗi luồng đi qua `LiveMigration` (khoá chờ 500 ms, nhường, 60 lần thử **riêng mỗi
+  luồng**). `Platform.Migrator` hôm nay truyền danh sách rỗng: hành vi và câu lệnh gửi PostgreSQL y hệt trước B4 (so câu lệnh phía máy chủ:
+  0 khác). Host migrator của dòng truyền luồng của dòng: bước D.
+- 🔴 **Luật cho bước C — cái gì đi luồng nào:**
+  - **Luồng nền**: mọi thay đổi ngoài schema `game`; **compaction của game** (CHECK và hàm trong `ledger`); **hàng mới của danh sách đóng**
+    (`ledger.account_kind`, `ledger.transaction_kind`, `identity.player_kind`); hàng của bảng lịch sử nền.
+  - **Luồng dòng được**: thêm bảng, hàm, kiểu mới trong `game` (khoá ngoại tới `identity.player`, `GRANT` cho vai trò runtime đều được); thêm
+    hàng vào bảng `game` (kể cả bảng nền như `game.game_switch`, `game.lease`); bảng lịch sử của **chính** luồng đó; vai trò mới.
+  - **Luồng dòng không được**: thay đổi bất cứ gì ở schema khác `game`, `public` cũng vậy (trừ đúng bảng lịch sử của luồng); sửa hay xoá
+    hàng đã có trong `game`; thêm cột, ràng buộc, chỉ mục, trigger, policy vào bảng nền trong `game`; cấp thành viên của vai trò đã có (cả
+    hai chiều); schema mới, extension, cấu hình database hay vai trò, default privileges, event trigger. Riêng bảng, hàm hay kiểu của **họ game
+    của dòng** đã có trong `game` (`game.baucua_*`…): dòng **khai nhận** chúng bằng tên, lead gốc soát danh sách khai nhận ở bước C, rồi luồng
+    dòng mới được sửa chúng.
+- **Chốt kiểm**: `PlatformFootprint` (`backend/tests/Platform.Ledger.Tests/Infrastructure/PlatformFootprint.cs`) đọc từ chính PostgreSQL mọi
+  đối tượng, mọi hàng, cấu hình database và vai trò, trước và sau luồng dòng, rồi so theo luật trên. Nó thấy cả câu chạy trong `DO`/`EXECUTE`.
+  Bài: `PlatformFootprintTests` (28 cách lậu, mỗi cách bị báo; 6 việc hợp lệ, không bị báo), `MigrationStreamTests` (luồng thử
+  `ProbeLineDbContext`, chỉ có trong test). Luồng dòng thật (bước D) phải có bài chạy `PlatformFootprint` trên luồng của nó, với danh sách khai nhận.
+- **Còn cho bước D**: host migrator của dòng; design-time factory cho context của dòng; `EmbeddedSql` đọc tệp SQL của assembly dòng; các
+  script chỉ biết `__EFMigrationsHistory` (`deploy/scripts/backup.sh`, `stage-gate.sh`, `migrator-drill.sh`, `restore-drill.sh`, `tools/vps.sh`).
 - **Bảng game đã có** (`game.baucua_*`…) giữ nguyên tên. Mỗi database có bản của nó; luồng của dòng nào thì sửa bản của dòng đó. Không cần
   đổi tên bảng.
 - **Mốc nền** = mọi migration có trên main lúc bắt đầu bước B4.

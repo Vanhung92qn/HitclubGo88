@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tái cấu trúc B4: ba luồng migration — luồng nền rồi luồng dòng, mỗi luồng một bảng lịch sử (nhánh `restructure/b4`)
+
+- **Việc** (bước B4 của `docs/KE-HOACH-TAI-CAU-TRUC.md` §2.5; plan lead gốc duyệt 15/12: Q1 dời thân migrator vào thư viện, Q2 schema `game`
+  mặc định cấm + dòng khai nhận bảng, Q3 cấm DML lên bảng platform ngoài `game`, Q4 để bước D): dựng **cơ chế** ba luồng, chứng minh bằng một
+  luồng thử trong test. Chưa có luồng thật của dòng nào (host migrator của dòng: bước D); migrator của ba cổng hôm nay chạy y như trước.
+- **Nghiệp vụ đổi**: không. Không migration mới, không đổi tên hay sửa migration đã có, không đổi `__EFMigrationsHistory`; không chạm tiền,
+  giao thức.
+- **Tệp chính**:
+  - `backend/src/Platform.Infrastructure/Persistence/LineMigrations.cs` (mới): luồng dòng = `DbContext` của dòng + bảng lịch sử
+    `public."__EFMigrationsHistory_<tên>"`; từ chối tên sai, tên trùng, context trùng, và `PlatformDbContext`.
+  - `backend/src/Platform.Infrastructure/Persistence/PlatformMigrator.cs` (mới): thân cũ của `Platform.Migrator/Program.cs`, nguyên văn, thêm danh
+    sách luồng dòng; thứ tự kiểm dấu cổng → luồng nền → đọc lại dấu cổng → từng luồng dòng. `Program.cs` còn một dòng (danh sách rỗng). Tệp mới
+    vào `PortalLayerFiles` của `PortalNeutralityTests` (lead duyệt; chỗ sửa duy nhất ngoài vùng B4).
+  - `backend/src/Platform.Infrastructure/Persistence/LiveMigration.cs`: `ApplyAsync` cho một luồng dòng — cùng khoá chờ 500 ms, 60 lần thử riêng
+    mỗi luồng.
+  - Test (`backend/tests/Platform.Ledger.Tests/`): `Infrastructure/PlatformFootprint.cs` (chốt kiểm), `Operations/MigrationStreams/`
+    (`PlatformFootprintTests`, `MigrationStreamTests`, `ProbeLine.cs`), `PostgresFixture` (`WithClusterSetupLockAsync`, `WithNewDatabaseAsync`),
+    `TaiXiu/GameSwitchTests.cs` (`BaseStreamSwitches` = 75; không bảng lịch sử dòng trên DB của fixture).
+  - Docs: KE-HOACH §2.5 (cơ chế, **luật cho bước C**: compaction của game và hàng danh sách đóng đi luồng nền), VAN-HANH (migration bên cạnh
+    game), THUAT-NGU.
+- **Hiện vật "migrator không đổi"**: migrator ở main 8372e1f0 và ở đỉnh nhánh đã rebase (710e342f) chạy 4 kịch bản trên PG 18 — DB mới, chạy
+  lại (0 chờ), DB hitclub + migrator sunwin, DB sunwin + migrator go88 — ghi mọi câu lệnh phía máy chủ (`log_statement=all`), bảng lịch sử,
+  dấu cổng, bảng ở `public`, `pg_dump --schema-only`: `diff -r` = 0 dòng trên 35 tệp (~124 nghìn dòng câu lệnh, 306 hàng lịch sử); mã thoát
+  0 0 0 78 78 ở cả hai.
+- **Kiểm** (PG 18, cổng riêng): `PlatformFootprintTests` 36/36 (28 cách lậu đều bị báo đúng thay đổi; 6 việc hợp lệ không bị báo; dấu chân có
+  đủ mọi loại dữ kiện, mọi công tắc, mọi hàng lịch sử, mọi schema); `MigrationStreamTests` 8/8 (DB mới; DB ở V607 có ván Xóc Đĩa mọi trạng
+  thái: 3 migration nền chờ áp đúng một lần rồi mới tới luồng dòng, `age(xmin)`; luồng dòng không đổi gì của platform, chạy lại không ghi gì;
+  không luồng dòng ⇒ không xin khoá nào; luồng dòng nhường người ghi `identity.player`; dấu cổng sai ⇒ không luồng dòng nào chạy; tên);
+  `GameSwitchTests`, `LiveMigrationTests`, `PortalStampTests`, `HostModulesTests` — sáu lớp cùng một lượt trên bản đã rebase: 121/121;
+  `Platform.Architecture.Tests` 106/106; `AdminHostListingTests` 2/2 (golden không đổi). `tools/doc_refs.py` OK.
+- **Đột biến** (mỗi lượt ghi trước bài nào phải đỏ; khôi phục bằng ghi tệp mới, build `--no-incremental`, xanh lại):
+  - Dấu chân — lượt A đỏ đúng 14: không đọc hàm, không đọc ACL bảng, không đọc thành viên vai trò, miễn mọi bảng lịch sử dòng (không chỉ của
+    luồng đang chạy), coi phần thêm vào bảng nền trong `game` là của dòng, coi hàng mới ở mọi schema là của dòng. Lượt B đỏ đúng 7: không đọc hàng.
+  - Luồng — lượt 1 đỏ đúng 4: luồng thử sửa `ledger.account`, bỏ đọc lại dấu cổng, luồng dòng không qua `LiveMigration`, gọi `MigrateAsync` khi
+    không có gì chờ. Lượt 2 đỏ đúng 5: đảo thứ tự nền/dòng, luồng thử tạo bảng khác ở `public`. Lượt 3 đỏ đúng 5: bảng lịch sử dòng = bảng nền.
+  - `GameSwitchTests`: fixture chạy thêm luồng thử ⇒ 2 bài đếm đỏ (76); fixture chỉ có thêm bảng lịch sử dòng rỗng ⇒ bài đầu đỏ.
+  - `PortalNeutralityTests`: bỏ `PlatformMigrator.cs` khỏi `PortalLayerFiles` ⇒ đỏ.
+- **Cạm bẫy và đánh đổi**:
+  - Hàng gid đời B đã có trong lịch sử nền (công tắc 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2100, 2202, 2204, 2305, 2306, 2400, 2506, 3001;
+    lease 2009, 2100, 2305, 2306, 2506; cấu hình) **ở lại** trên database Sunwin: đóng, vô hại. Không ai "dọn" bằng luồng dòng — `PlatformFootprint`
+    cũng chặn sửa/xoá hàng nền.
+  - Compaction của mỗi game sửa CHECK/hàm trong `ledger` ⇒ phần đó của game mới đi **luồng nền**, kể cả game chỉ của một dòng.
+  - Log console của migrator **rơi dòng** "Executed DbCommand" ngẫu nhiên (cùng một bản build cũ: 861, 879, 910 dòng qua ba lần chạy) — có sẵn
+    từ trước, không do B4. Muốn chứng minh "không đổi" thì so câu lệnh phía máy chủ, không so log console.
+  - Bảng lịch sử dòng không ghi schema, như bảng nền: cùng nằm ở schema đầu của `search_path` của chủ DB (hôm nay `public`).
+  - Test đổi vai trò (kể cả trong giao dịch rồi rollback) phải giữ khoá cluster setup: nếu không, migration của fixture khác gặp
+    `XX000 tuple concurrently updated`.
+  - Để lại bước D: host migrator của dòng, design-time factory, `EmbeddedSql` đọc tệp SQL của assembly dòng, các script chỉ biết
+    `__EFMigrationsHistory` (`deploy/scripts/backup.sh`, `stage-gate.sh`, `migrator-drill.sh`, `restore-drill.sh`, `tools/vps.sh`). Bước C: danh
+    sách khai nhận của từng dòng, lead soát.
+
 ## 2026-12-15 — Tái cấu trúc B3: admin cắm được — endpoint, dịch vụ và trang web của game đến từ khối (nhánh `restructure/b3`)
 
 - **Việc** (bước B3 của `docs/KE-HOACH-TAI-CAU-TRUC.md`; plan lead gốc duyệt 15/12): vỏ admin nhận phần của từng game từ một danh sách
