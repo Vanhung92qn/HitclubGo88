@@ -109,9 +109,13 @@ public static class XiToFrames
     /// at the end of that drawing (XFS:461-497, 531-563); <c>cb</c> its bet in the new street, 0. <c>pots</c>: every pot so
     /// far with all that is in it — the client takes what it held off what it holds now (BBG:1469-1477).
     /// </summary>
-    public static JsonArray StreetDealt(XiToMove closing, IReadOnlyList<XiToUpCards> seats, long firstPlayerId, IReadOnlyList<long> pots)
+    /// <param name="closing">
+    /// The move that ended the street, or null when none did — the antes' street of a version that bets from the third card
+    /// (Hitclub's and Go88's, 2007): then no <c>fP</c>, as an 804 has none when no move ended the round. Sunwin's version closes
+    /// every street with a move, so its 803 with <c>ps</c> always has one.
+    /// </param>
+    public static JsonArray StreetDealt(XiToMove? closing, IReadOnlyList<XiToUpCards> seats, long firstPlayerId, IReadOnlyList<long> pots)
     {
-        ArgumentNullException.ThrowIfNull(closing);
         ArgumentNullException.ThrowIfNull(seats);
         ArgumentNullException.ThrowIfNull(pots);
         if (seats.Count is < XiToWire.MinimumPlayers or > XiToWire.MaximumPlayers || seats.Select(s => s.PlayerId).Distinct().Count() != seats.Count)
@@ -143,15 +147,17 @@ public static class XiToFrames
             });
         }
 
-        return Extension(new JsonObject
+        var payload = new JsonObject { ["cmd"] = Int(XiToWire.Turn) };
+        if (closing is not null)
         {
-            ["cmd"] = Int(XiToWire.Turn),
-            ["fP"] = MoveOf(closing),
-            ["ps"] = rows,
-            ["tP"] = Player(firstPlayerId),
-            ["mb"] = Int(0),
-            ["pots"] = Pots(pots, nameof(pots)),
-        });
+            payload["fP"] = MoveOf(closing);
+        }
+
+        payload["ps"] = rows;
+        payload["tP"] = Player(firstPlayerId);
+        payload["mb"] = Int(0);
+        payload["pots"] = Pots(pots, nameof(pots));
+        return Extension(payload);
     }
 
     /// <summary>

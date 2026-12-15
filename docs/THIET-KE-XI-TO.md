@@ -72,6 +72,10 @@ Chỉ **thêm** tệp của game; mỗi tệp dùng chung chỉ thêm dòng Xì 
 | Admin `Games.tsx`, `CardDeal.tsx` | tên game 7, hai bài đích danh |
 | Client (repo riêng `Client/`): `poker/_restored_scripts/r000/AlonePokerRaisePopup.ts` | X9: khi màn bàn là Xì Tố (`gameID == 7`), thanh trượt tố chỉ có các nấc `b … 20b` và **nấc cuối = trần** (tố tất); Liêng, Poker không đổi. Ghi `docs/VA-CLIENT.md`, build lại bằng quy trình phát hành client |
 
+Từ bước X2 (2026-12-15) `XiToGame` và `XiToBotGame` nhận mã chuẩn của bản: mọi host đăng ký cả 7 và 2007 (bản Hitclub/Go88 không trần
+tố, tố từ lá thứ ba; V607 đóng, `card_game(2007, money_model 2)`); luật, phế, trần tố bot đọc và phát lại admin theo `XiToVariants`
+([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1). Ở bản 2007, `803` mở vòng đầu (lá thứ ba) không có `fP`.
+
 **Đồng hồ** (`XiToClock`; [ĐO] ở cockpit rồi chỉnh): chọn lá lật = đồng hồ **cả bàn** 1,5 s hoạt cảnh + 10 s + 1 s = **12,5 s** ⇒
 hết thì máy lật hộ mọi ghế chưa chọn trong **một** bước (`MachineMoveFor` + `MachineMovesAlsoFor`, sửa đổi 4 của mối nối); lượt =
 20 s + 1 s = **21 s**, lượt đầu của vòng 2–4 thêm hoạt cảnh lá mới ⇒ **22 s**; pha kết quả `tfeg` + 1,5 s = **8,5 s**. Không bao giờ

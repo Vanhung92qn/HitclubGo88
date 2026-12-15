@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.XiTo;
-using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -34,6 +33,8 @@ namespace Platform.GameHost.Tests.XiTo;
 /// </list>
 /// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement with its
 /// record, pinned before the host took a second version of Xì Tố (Xì Tố step X2), so that Sunwin's tables play on byte for byte.
+/// The rounds at random are played under each version (<see cref="XiToVariants"/>): Sunwin's 7 and Hitclub's and Go88's 2007, which
+/// bets from the third card — its street of the antes is the one an 803 opens with no move (no <c>fP</c>), which Sunwin's never does.
 /// </summary>
 public sealed class XiToTableRunTests
 {
@@ -56,10 +57,10 @@ public sealed class XiToTableRunTests
     private const string King = "K♥ 7♣ Q♦ 8♣ 9♥";
     private const string Queen = "Q♠ J♣ 7♥ T♠ A♦";
 
-    private static async Task<TableWorld> WorldAsync(IRandomSource random)
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int gameId = XiToVariants.CappedFourStreetsGameId)
     {
-        var world = await TableWorld.CreateAsync(new XiToGame(), Stake, seats: 5, random: random);
-        world.Store.StackGames.Add(XiToWire.GameId);
+        var world = await TableWorld.CreateAsync(new XiToGame(gameId), Stake, seats: 5, random: random);
+        world.Store.StackGames.Add(gameId);
         return world;
     }
 
@@ -202,6 +203,81 @@ public sealed class XiToTableRunTests
         Assert.Equal(invited + 1, viewer.Watch.Of(TableWire.ReadyInvite).Count);
         Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
         Assert.Empty(world.Ended);
+    }
+
+    [Fact]
+    public async Task Hitclubs_and_Go88s_round_turns_the_cards_opens_on_the_third_card_takes_a_raise_above_twenty_stakes_and_settles()
+    {
+        await using var world = await WorldAsync(Dealing(Ace, King, Queen), XiToVariants.UncappedThreeStreetsGameId);
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        var third = await world.SitAsync(1003);
+        var viewer = await world.SitAsync(1004);
+        var total = world.Store.Total;
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 5_000);
+        await BuyAsync(world, third, 1_000);
+        await world.PastQuietAsync();
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.ReadyAsync(third);
+        await world.AdvanceAsync(Countdown);
+
+        // The same choices as Sunwin's round above: 9♣ and K♥, and the machine turns 1003's J♣. Nobody bets on one card: a check on
+        // it is refused, and the cards turned name nobody to bet.
+        await world.SayAsync(owner, XiToWire.Reveal, Reveal("9♣"));
+        await world.SayAsync(guest, XiToWire.Reveal, Reveal("K♥"));
+        await world.AdvanceAsync(RevealPhase);
+        await world.SayAsync(owner, XiToWire.Check);
+        Assert.Equal([XiToWords.NotYourTurn], owner.Errors);
+
+        // Street 2, the first that bets: 1002 (K♥ Q♦) raises twenty-one stakes — Sunwin's version takes twenty at the most —, 1003
+        // calls with its last 900, 1001 calls. Street 3: both check. Street 4: both check — the hands are shown.
+        await world.SayAsync(guest, XiToWire.Raise, Raise(2_100));
+        await world.SayAsync(third, XiToWire.Call);
+        await world.SayAsync(owner, XiToWire.Call);
+        await world.SayAsync(guest, XiToWire.Check);
+        await world.SayAsync(owner, XiToWire.Check);
+        await world.SayAsync(guest, XiToWire.Check);
+        await world.SayAsync(owner, XiToWire.Check);
+        Assert.Equal([XiToWords.NotYourTurn], owner.Errors);
+        Assert.Empty(guest.Errors);
+
+        Assert.Equal(
+        [
+            """{"cmd":802,"ps":[{"uid":"1001","cs":33},{"uid":"1002","cs":51},{"uid":"1003","cs":41}]}""",
+            """{"cmd":803,"ps":[{"uid":"1001","cs":[33,28],"cb":0,"m":4900},{"uid":"1002","cs":[51,46],"cb":0,"m":4900},"""
+            + """{"uid":"1003","cs":[41,27],"cb":0,"m":900}],"tP":{"uid":"1002"},"mb":0,"pots":[{"id":0,"m":300}]}""",
+            """{"cmd":803,"fP":{"uid":"1002","pS":4,"cb":2100,"m":2800},"tP":{"uid":"1003"},"mb":2100}""",
+            """{"cmd":803,"fP":{"uid":"1003","pS":5,"cb":900,"m":0},"tP":{"uid":"1001"},"mb":2100}""",
+            """{"cmd":803,"fP":{"uid":"1001","pS":2,"cb":2100,"m":2800},"ps":[{"uid":"1001","cs":[33,28,38],"cb":0,"m":2800},{"uid":"1002","cs":[51,46,29],"cb":0,"m":2800},"""
+            + """{"uid":"1003","cs":[41,27,36],"cb":0,"m":0}],"tP":{"uid":"1002"},"mb":0,"pots":[{"id":0,"m":3000},{"id":1,"m":2400}]}""",
+            """{"cmd":803,"fP":{"uid":"1002","pS":3,"cb":0,"m":2800},"tP":{"uid":"1001"},"mb":0}""",
+            """{"cmd":803,"fP":{"uid":"1001","pS":3,"cb":0,"m":2800},"ps":[{"uid":"1001","cs":[33,28,38,43],"cb":0,"m":2800},{"uid":"1002","cs":[51,46,29,35],"cb":0,"m":2800},"""
+            + """{"uid":"1003","cs":[41,27,36,2],"cb":0,"m":0}],"tP":{"uid":"1002"},"mb":0,"pots":[{"id":0,"m":3000},{"id":1,"m":2400}]}""",
+            """{"cmd":803,"fP":{"uid":"1002","pS":3,"cb":0,"m":2800},"tP":{"uid":"1001"},"mb":0}""",
+        ],
+        viewer.Watch.Frames.Where(frame => Cmd(frame) is XiToWire.CardsRevealed or XiToWire.Turn).Select(frame => Text(frame[1]!)));
+
+        // Two pots: 3,000 (everybody up to 1003's 1,000) to 1003's A Q J T 7; 2,400 (1001 and 1002 above it) to 1001's A J T 9 8.
+        // The rake is 2 % of what each winner took from the others: 2,000 and 1,200. The stacks alone moved.
+        Assert.Equal((5_176L, 2_800L, 2_960L, 64L), (world.Store.StackOf(1001), world.Store.StackOf(1002), world.Store.StackOf(1003), world.Store.HouseRake));
+        Assert.Equal(total, world.Store.Total);
+        var hold = (HoldRequest)world.Store.Calls.Single(call => call.What == "hold").Request!;
+        Assert.Equal((2007, 200), (hold.GameId, hold.RakeBasisPoints));
+        var result =
+            """{"cmd":804,"fP":{"uid":"1001","pS":3,"cb":0,"m":5176,"mX":176,"rM":1000176,"rh":0,"cs":[0,33,28,38,43]},"ps":"""
+            + """[{"uid":"1002","m":2800,"mX":-2200,"rM":997800,"rh":0,"cs":[25,51,46,29,35]},{"uid":"1003","m":2960,"mX":1960,"rM":1001960,"rh":0,"cs":[44,41,27,36,2]}],"pots":"""
+            + """[{"id":0,"m":3000,"uid":"1003"},{"id":1,"m":2400,"uid":"1001"}]}""";
+        Assert.Equal(result, Text(Assert.Single(viewer.Watch.Of(XiToWire.Finish))));
+        foreach (var seat in new[] { owner, guest, third })
+        {
+            Assert.Equal(
+                viewer.Watch.Frames.Where(frame => Cmd(frame) is XiToWire.CardsRevealed or XiToWire.Turn or XiToWire.Finish).Select(Text),
+                seat.Watch.Frames.Where(frame => Cmd(frame) is XiToWire.CardsRevealed or XiToWire.Turn or XiToWire.Finish).Select(Text));
+        }
+
+        Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
     }
 
     [Fact]
@@ -563,30 +639,39 @@ public sealed class XiToTableRunTests
 
     private const int RoundsATable = 4;
 
-    [Fact]
-    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
+    [Theory]
+    [InlineData(XiToVariants.CappedFourStreetsGameId)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId)]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId)
     {
         var seen = new Dictionary<string, int>();
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261028 + table, seen, digest);
+            await using var run = await RandomTable.OpenAsync(20261028 + table, seen, digest, gameId);
             await run.PlayAsync(RoundsATable);
         }
 
-        // The run reached what it is meant to reach.
+        // The run reached what it is meant to reach — under Hitclub's and Go88's version, streets opened by no move and raises
+        // above Sunwin's cap of twenty stakes too.
         Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
-        foreach (var what in new[]
-        {
+        string[] versions = gameId == XiToVariants.UncappedThreeStreetsGameId ? ["opened by no move", "above twenty stakes"] : ["opened on the cards turned"];
+        string[] roads =
+        [
             "showdown", "alone", "side pot", "all in", "dealt out", "street 4", "machine", "machine reveal", "resume", "resume while choosing",
-            "resume after a fold", "viewer joined", "refused", "top-up",
-        })
+            "resume after a fold", "viewer joined", "refused", "top-up", .. versions,
+        ];
+        foreach (var what in roads)
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
 
-        var actual = Convert.ToHexStringLower(digest.GetHashAndReset());
-        Assert.True(actual == SunwinRunSha256, $"Sunwin's tables hash to {actual} over {seen.GetValueOrDefault("round")} rounds, frozen {SunwinRunSha256}");
+        Assert.Equal(0, seen.GetValueOrDefault(gameId == XiToVariants.UncappedThreeStreetsGameId ? "opened on the cards turned" : "opened by no move"));
+        if (gameId == XiToVariants.CappedFourStreetsGameId)
+        {
+            var actual = Convert.ToHexStringLower(digest.GetHashAndReset());
+            Assert.True(actual == SunwinRunSha256, $"Sunwin's tables hash to {actual} over {seen.GetValueOrDefault("round")} rounds, frozen {SunwinRunSha256}");
+        }
     }
 
     /// <summary>What a round's record says each player was dealt, chose, folded and showed: what every frame of the round is held to.</summary>
@@ -619,26 +704,28 @@ public sealed class XiToTableRunTests
         private readonly Random _random;
         private readonly Dictionary<string, int> _seen;
         private readonly IncrementalHash _digest;
+        private readonly XiToVariant _variant;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, XiToVariant variant)
         {
             _world = world;
             _random = random;
             _seen = seen;
             _digest = digest;
+            _variant = variant;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest)
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId)
         {
             var random = new Random(seed);
-            var world = await WorldAsync(new SeededDraws(seed));
-            var table = new RandomTable(world, random, seen, digest);
+            var world = await WorldAsync(new SeededDraws(seed), gameId);
+            var table = new RandomTable(world, random, seen, digest, XiToVariants.Of(gameId));
             for (var i = 2 + random.Next(world.Places - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -860,11 +947,18 @@ public sealed class XiToTableRunTests
         /// </summary>
         private RoundTruth Truth(SettleRequest settle, HoldRequest hold)
         {
-            var record = XiToRoundTranscript.Decode(settle.Record.Span, CappedFourStreetsRules.Rules);
+            // The round is of the table's version, and is played again under its rules.
+            Assert.Equal((_variant.GameId, _variant.RakeBasisPoints), (hold.GameId, hold.RakeBasisPoints));
+            var record = XiToRoundTranscript.Decode(settle.Record.Span, _variant.Rules);
             var state = Round.Start(record.Setup).State;
             var foldedIn = new Dictionary<int, int>();
             foreach (var step in record.Steps)
             {
+                if (step.Kind == StepKind.Raise && step.Extra > Stake * 20)
+                {
+                    Saw("above twenty stakes");
+                }
+
                 var result = step.Kind switch
                 {
                     StepKind.RevealTimeout => Round.RevealTimeout(state),
@@ -960,11 +1054,18 @@ public sealed class XiToTableRunTests
                     Assert.Equal(dealt, Codes(body["cs"]));
                     break;
                 case XiToWire.CardsRevealed:
-                    // Every seat's card turned up: the one it chose, or the machine for it.
+                    // Every seat's card turned up: the one it chose, or the machine for it. Who bets first is named (tP) only
+                    // under a version that bets on the cards turned.
                     Assert.NotNull(truth);
                     var turned = body["ps"]!.AsArray().Append(body["tP"]).OfType<JsonObject>().ToList();
                     Assert.Equal(truth.Revealed.Keys.Order(), turned.Select(Uid).Order());
                     Assert.All(turned, row => Assert.Equal(truth.Revealed[Uid(row)], (long)row["cs"]!));
+                    if (body["tP"] is not null)
+                    {
+                        Assert.Equal(1, _variant.Rules.FirstBettingStreet);
+                        Saw("opened on the cards turned");
+                    }
+
                     break;
                 case XiToWire.Turn:
                     Assert.NotNull(truth);
@@ -972,21 +1073,34 @@ public sealed class XiToTableRunTests
                     {
                         // A street dealt: each seat still in, with every card it has face up — never its hole card, never a
                         // card of a street to come, never a seat that folded before it.
+                        var dealtStreet = 0;
                         foreach (var row in street)
                         {
                             var cards = Codes(row!["cs"]);
                             Assert.Equal(truth.UpCards(Uid(row), cards.Length), cards);
                             Assert.True(cards.Length <= truth.MostFaceUp(Uid(row)), $"an 803 deals street {cards.Length} to {Uid(row)}, which folded before it: {text}");
                             Saw($"street {cards.Length}");
+                            dealtStreet = cards.Length;
+                        }
+
+                        // No move closed the street before it only when it is the first a version bets in after the cards turned:
+                        // Sunwin's never (its 803 always has fP), Hitclub's and Go88's the third card's — and that one always.
+                        Assert.True(
+                            (body["fP"] is null) == (dealtStreet == _variant.Rules.FirstBettingStreet && dealtStreet > 1),
+                            $"an 803 deals street {dealtStreet} of game {_variant.GameId} {(body["fP"] is null ? "with no move" : "after a move")}: {text}");
+                        if (body["fP"] is null)
+                        {
+                            Saw("opened by no move");
                         }
                     }
                     else
                     {
                         Assert.DoesNotContain("\"cs\"", text, StringComparison.Ordinal);
                         Assert.DoesNotContain("\"fc\"", text, StringComparison.Ordinal);
+                        Assert.NotNull(body["fP"]);
                     }
 
-                    if ((long)body["fP"]!["pS"]! == (long)XiToSeatStatus.AllIn)
+                    if ((long?)body["fP"]?["pS"] == (long)XiToSeatStatus.AllIn)
                     {
                         Saw("all in");
                     }

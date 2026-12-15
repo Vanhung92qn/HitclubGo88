@@ -38,7 +38,7 @@ Nhãn của từng khẳng định:
 | 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); sập và lủng tính theo "tổng số chi đã thua"; client báo "Binh lủng" khác server khi hai chi bằng điểm. Bộ chấm chi và cách nhận Mậu Binh của client KHỚP server [ĐO] | — | Bản mới của họ `MauBinh` (§13.2); sập và lủng theo ảnh, chủ chốt 2026-12-13 (A11, A12) |
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản ba vòng `ThreeBettingRounds` (2005): luật thuần (L1) và host (L2, V604, công tắc đóng) xong (§14.5); dây đời B: làn Game bài 2; trần tố (§14.3, §14.5); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9), cả chiều người chia và mù theo ảnh [ĐO]. Hai chỗ ảnh mơ hồ (P1 "1/10 Tẩy", P2 bàn hai người): lead chốt 14/12 giữ như server | — | Dây: `id` nồi đánh từ 1 (§7). Trần tố: thanh tố tính trên đúng các ghế được chia chưa úp, trùng trần luật; không kẹp, server từ chối như Sunwin (đổi 2026-12-14; §7, §15) |
-| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16). `UncappedThreeStreets` (2007): luật thuần (X1) xong; host (X2, V607, công tắc đóng) kế (§16.1); dây đời B: làn Game bài 2 |
+| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16). `UncappedThreeStreets` (2007): luật thuần (X1) trên main; host (X2, V607, công tắc đóng) xong, gửi soát (§16.1); dây đời B: làn Game bài 2 |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Bước 3: mã chuẩn 2008 trên mọi host, công tắc 2008 ĐÓNG (V579, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
@@ -1856,8 +1856,8 @@ Mã [MÃ], bước X1 (2026-12-15):
   tiền sàn. `Closing` chỉ null ở đúng chỗ này.
 - Bản chép giữ dạng 1: bản luật lấy theo mã game của ván (`XiToRoundTranscript.Decode(bytes, rules)`).
 - `SeatMemory` mang bản luật. `SuperExpertBrain` giữ hằng 20 của não bot (`PersonPaysMostStakes`), không phải luật.
-- Host, bot và trang admin vẫn chỉ có gid 7. Khung `803` (`XiToFrameTypes.cs`) từ chối một vòng không có nước đóng, tới khi X2 cho dây
-  Sunwin bỏ `fP` (Q3, cách A, lead duyệt 15/12).
+- Ở X1 host, bot và trang admin còn chỉ có gid 7. Khung `803` (`XiToFrameTypes.cs`) từ chối một vòng không có nước đóng; X2 thay bằng
+  bỏ `fP` (Q3, cách A, lead duyệt 15/12).
 
 Kiểm chứng [ĐO], bước X1:
 - **Bản ghi vàng Sunwin** (`SunwinGoldenRoundsTests`): 20.000 ván, hạt 20261215, băm SHA-256
@@ -1866,10 +1866,29 @@ Kiểm chứng [ĐO], bước X1:
 - `UncappedThreeStreetsTests`, 9 bài; `RoundPropertyTests`: 100.000 ván ngẫu nhiên mỗi bản.
 - 7 đột biến, cả 7 đỏ (nhật ký 2026-12-15).
 
+Mã [MÃ], bước X2 (2026-12-15):
+- `XiToGame(gameId)` và `XiToBotGame(gameId)` lấy bản từ `XiToVariants`: luật, phế 200. Mọi host đăng ký 7 và 2007, bàn và bot
+  (`CardTableHosting`), như Liêng 5/2005.
+- `XiToBotPlayer` mang bản luật: trần tố bot đọc là trần của bản. Bot đọc vòng cược mở không cần sửa: `803` có `ps` mà không `fP` vẫn là
+  "sang vòng mới", số vòng = số lá ngửa.
+- `XiToFrames.StreetDealt` nhận `closing` null ⇒ không ghi `fP` (Q3, cách A). Quy ước `fP:{uid:""}` chỉ ở dây đời B (D3, làn Game bài 2),
+  không bao giờ trên dây Sunwin.
+- Trang admin phát lại ván theo `XiToVariants.Find(gameId)`.
+- V607 + EF `20261215108000_XiToUncappedThreeStreets`: `game_switch(2007)` **đóng**, `card_game(2007, money_model 2)`. Chỉ chèn hai dòng,
+  không backfill; không dòng bot, không cần gạt chia bài.
+
+Kiểm chứng [ĐO], bước X2:
+- **Bản ghi vàng bàn thật Sunwin** (`XiToTableRunTests`, 120 bàn × 4 ván, qua `TableActor`): SHA-256 mọi khung mọi socket nhận và mọi
+  quyết toán, `ddc8e8569e7e6fe95a7ff5286f2f3dc74ee0fd8408b8f970d338acf8a8ff5daf` (441 ván). Commit riêng, trên mã sau X1; sau X2 vẫn khớp.
+- Bàn thật chạy ngẫu nhiên theo từng bản (7, 2007). Ở 7 mọi `803` có `ps` đều có `fP`; ở 2007 chỉ `803` mở lá thứ ba không có `fP`.
+  Thêm một ván 2007 viết tay từng khung tới `804` (hai nồi 3.000 / 2.400, phế 64), và tố 21 × được nhận.
+- Dây Sunwin không bao giờ nói 2007 (hai bộ mã); mỗi bản có trên host đúng một lần; bot mỗi bản đọc trần của bản mình; phát lại admin
+  theo bản.
+- 6 đột biến, cả 6 đỏ (nhật ký 2026-12-15). Phần PostgreSQL (ván 2007 có hai nồi phụ, V607 trên bàn và ván Sunwin có sẵn, 73 công tắc):
+  lead cổng chạy.
+
 Còn lại:
-- X2: host 2007 ĐÓNG, V607; bản ghi vàng của bàn thật Sunwin (`XiToTableRunTests`) đi trước; dây Sunwin bỏ `fP` khi `Closing` null.
-  Dựng trên main sau khi Liêng L2 vào.
-- Dây đời B (D1–D6, `fP:{uid:""}` ở D3), e2e: làn Game bài 2. Vá client VXT-1, VXT-2: làn Client.
+- Dây đời B (D1–D6, `fP:{uid:""}` ở D3), e2e giao diện (vào bàn qua 315 ở gói P2): làn Game bài 2. Vá client VXT-1, VXT-2: làn Client.
 
 ## 17. Phỏm (gid 8) — KHÁC: bảng tiền, Ù gửi, điều kiện đền; theo ảnh, lead chốt 14/12
 

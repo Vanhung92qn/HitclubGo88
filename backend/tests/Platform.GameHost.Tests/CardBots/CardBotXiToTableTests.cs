@@ -19,7 +19,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_table_the_bots_book_buy_their_chips_choose_a_card_bet_and_leave_with_them_once_the_round_is_settled()
     {
-        await using var world = await World.StartAsync(new XiToGame(), new XiToBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -29,7 +29,7 @@ public sealed partial class CardBotTableTests
 
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, 3);
-        var client = new XiToBotPlayer(Person, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(XiToWire.Finish), "the round's result");
 
         Assert.Empty(world.Log.Errors);
@@ -58,7 +58,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends()
     {
-        await using var world = await World.StartAsync(new XiToGame(), new XiToBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -66,7 +66,7 @@ public sealed partial class CardBotTableTests
         }
 
         // A think of 12 s and the deal's own wait would take a bot past the 12.5 s of the choice, but for its latest.
-        var client = new XiToBotPlayer(Person, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(world.Director(botsPerTable: 3, 3, think: 12_000), (person, client), () => Commands(person.Watch).Contains(XiToWire.Finish), "the round's result");
 
         var settled = world.Store.Calls.First(call => call.What == "settle").RoundId;
@@ -77,7 +77,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_pool_the_bots_keep_their_chips_and_a_staged_round_is_held_at_its_last_street()
     {
-        await using var world = await World.StartAsync(new XiToGame(), new XiToBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         world.FundBots(40);
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -98,7 +98,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_XiTo_beside_a_person_bets_on_the_truth_never_blind()
     {
         var game = new SeeingXiToBots();
-        await using var world = await World.StartAsync(new XiToGame(), game, seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), game, seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -106,7 +106,7 @@ public sealed partial class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var client = new XiToBotPlayer(Person, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(world.Director(botsPerTable: 3, 3), (person, client), () => Commands(person.Watch).Contains(XiToWire.Finish), "the round's result");
 
         Assert.Contains(MovesIn(person.Watch, XiToWire.Turn), move => Bots.Contains(move.Player));
@@ -120,10 +120,10 @@ public sealed partial class CardBotTableTests
     public async Task Rounds_the_levers_give_away_reach_the_bots_of_XiTo_and_the_person_wins_them()
     {
         var levers = new FixedLevers(Person, percent: 100, winDeals: false);
-        await using var world = await World.StartAsync(new XiToGame(), new XiToBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
-        var client = new XiToBotPlayer(Person, new XiToRules.BaselineBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 30_000);
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.BaselineBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 30_000);
         await world.RunAsync(world.Director(botsPerTable: 2, 3, rounds: 30), (person, client), () => client.RoundsPlayed >= 6, "six rounds");
 
         var nets = PersonsNets(world);
@@ -147,7 +147,7 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => XiToClock.DealAnimation;
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new XiToBotPlayer(playerId, new CountingBrain(this), new XiToRules.CryptoShuffleSource(), buyIn, new XiToRules.SuperExpertBrain());
+            new XiToBotPlayer(playerId, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new CountingBrain(this), new XiToRules.CryptoShuffleSource(), buyIn, new XiToRules.SuperExpertBrain());
 
         private sealed class CountingBrain(SeeingXiToBots game) : XiToRules.ISeatBrain
         {

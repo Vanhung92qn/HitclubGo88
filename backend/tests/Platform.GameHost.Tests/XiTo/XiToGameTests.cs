@@ -36,7 +36,7 @@ public sealed class XiToGameTests
         XiToTables.Seat(1003, 4, main: 1_000, chips: 300, dealt: true));
 
     private static RoundStep.Moved Begun() =>
-        Assert.IsType<RoundStep.Moved>(new XiToGame().Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());
+        Assert.IsType<RoundStep.Moved>(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId).Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());
 
     /// <summary>Every seat chose — 7♣, K♥, Q♠ up — and the first street is open, 1002 (K♥) to act.</summary>
     private static RoundStep.Moved Revealed() =>
@@ -69,7 +69,7 @@ public sealed class XiToGameTests
     [Fact]
     public void Its_tables_are_the_owners_decisions()
     {
-        var game = new XiToGame();
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId);
         Assert.Equal(7, game.GameId);
         Assert.Equal([5], game.Rules.TableSizes);
         Assert.Equal(15, game.Rules.Stakes.Length);
@@ -272,7 +272,7 @@ public sealed class XiToGameTests
     [Fact]
     public void The_tables_snapshot_draws_chips_and_the_main_balance_with_them_and_a_round_as_it_was_dealt()
     {
-        var game = new XiToGame();
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId);
         var waiting = new TableSnapshot(
             Stake,
             TablePhase.Waiting,
@@ -311,7 +311,7 @@ public sealed class XiToGameTests
         var random = new Random(20261028);
         for (var round = 0; round < 300; round++)
         {
-            ITableRound current = new XiToGame().Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
+            ITableRound current = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId).Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
             ClockToken? token = new ClockToken(1);
             for (var step = 0; step < 300; step++)
             {
@@ -335,18 +335,29 @@ public sealed class XiToGameTests
     }
 
     [Fact]
-    public void A_street_no_move_closed_is_never_told_on_the_wire_while_only_Sunwins_version_is_seated()
+    public void Hitclubs_and_Go88s_version_turns_the_cards_deals_the_third_and_opens_the_betting_on_two_cards_up_with_no_cap()
     {
-        // Hitclub's and Go88's version (2007) deals the third card with the cards turned: its street has no closing move. Only
-        // Sunwin's version is seated yet, which closes every street with a move (its golden record and every table run here
-        // tell each 803 through the frame below); the frame refuses the other rather than tell a move nobody made.
-        var deal = new Deal([new SeatCards(0, [.. H("A♠ 7♣ 7♦ 9♠ T♥").Select(code => new Card(code))]), new SeatCards(1, [.. H("8♦ K♣ 8♣ 9♦ J♥").Select(code => new Card(code))])]);
-        var state = Round.Start(new RoundSetup(global::Games.XiTo.UncappedThreeStreets.UncappedThreeStreetsRules.Rules, deal, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 200)).State;
-        state = Round.Reveal(state, 0, C("A♠")).State;
-        var street = Assert.IsType<StreetDealt>(Round.Reveal(state, 1, C("8♦")).Events[^1]);
-        Assert.Null(street.Closing);
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.UncappedThreeStreetsGameId);
+        Assert.Equal(2007, game.GameId);
+        Assert.Equal((1, 200, new BuyInRules(10, 100)), (game.Rules.RulesVersion, game.Rules.RakeBasisPoints, game.Rules.BuyIn));
+        var begun = Assert.IsType<RoundStep.Moved>(game.Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());
 
-        var frame = new StreetFrame(street, [new DealtSeat(0, 1001), new DealtSeat(1, 1002)]);
-        Assert.Throws<InvalidOperationException>(frame.ToWire);
+        // The same choices as Sunwin's round above: 7♣, K♥, Q♠ up. Nobody bets on one card: the 802 names no tP, and in the same step
+        // the third card is dealt face up — an 803 with ps and no fP, no move closed the antes' street —, the antes are the pot, and
+        // the best two cards up bet first: 1002's kings.
+        var turned = Move(Move(Move(begun, 0, XiToWire.Reveal, Reveal("7♣")), 2, XiToWire.Reveal, Reveal("K♥")), 4, XiToWire.Reveal, Reveal("Q♠"));
+        Assert.Equal(
+        [
+            """[5,{"cmd":802,"ps":[{"uid":"1001","cs":25},{"uid":"1002","cs":51},{"uid":"1003","cs":44}]}]""",
+            """[5,{"cmd":803,"ps":[{"uid":"1001","cs":[25,48],"cb":0,"m":9900},{"uid":"1002","cs":[51,50],"cb":0,"m":4900},{"uid":"1003","cs":[44,47],"cb":0,"m":200}],"tP":{"uid":"1002"},"mb":0,"pots":[{"id":0,"m":300}]}]""",
+        ], turned.Tell.Select(Told));
+
+        // The opener's turn waits for the card's animation, as every street's first turn does.
+        var clock = Assert.IsType<ClockRequest.For>(turned.Clock);
+        Assert.Equal(((int?)2, TimeSpan.FromSeconds(22)), (clock.Seat, clock.After));
+
+        // No cap on a raise: twenty-one stakes, which Sunwin's version refuses (above), is a bet.
+        var raised = Move(turned, 2, XiToWire.Raise, Raise(2_100));
+        Assert.Equal(["""[5,{"cmd":803,"fP":{"uid":"1002","pS":4,"cb":2100,"m":2800},"tP":{"uid":"1003"},"mb":2100}]"""], raised.Tell.Select(Told));
     }
 }

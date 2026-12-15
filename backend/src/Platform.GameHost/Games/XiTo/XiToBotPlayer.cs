@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.XiTo;
-using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.CardBots;
 using Platform.Protocol.Tables;
 using Platform.Protocol.XiTo;
@@ -23,9 +22,15 @@ namespace Platform.GameHost.Games.XiTo;
 /// Without a truth that fits what its frames say — one the seat's queue dropped — it decides as a seat that sees its own cards
 /// (<paramref name="brain"/>).
 /// </para>
+/// <para>
+/// It reads the table under its version's rules (<paramref name="rules"/>): how far a raise may go. Where the betting starts it reads
+/// from its frames, the same under every version: a street opened by an 803 with <c>ps</c> — with no <c>fP</c> when no move closed the
+/// one before (Hitclub's and Go88's, which bet from the third card) — and a street's number is the cards a seat has face up.
+/// </para>
 /// </summary>
+/// <param name="rules">The version the table plays (<see cref="XiToVariants"/>).</param>
 /// <param name="buyIn">The chips it buys when it sits down, and again when it runs short.</param>
-internal sealed class XiToBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, long buyIn, SuperExpertBrain? sees = null) : ICardBotPlayer
+internal sealed class XiToBotPlayer(long playerId, XiToRuleSet rules, ISeatBrain brain, IShuffleSource random, long buyIn, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // pS of a move (XiToSeatStatus): 1 a fold.
     private const long Folded = (long)XiToSeatStatus.Fold;
@@ -109,7 +114,7 @@ internal sealed class XiToBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             _pots + _seats.Values.Sum(seat => seat.StreetBet),
             [.. _seats.Where(seat => seat.Key != _me).Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Remaining, seat.Value.StreetBet, seat.Value.Folded, seat.Value.UpCards, seat.Value.Raises))],
             mine.Raises,
-            CappedFourStreetsRules.Rules);
+            rules);
     }
 
     public void Read(JsonArray frame)

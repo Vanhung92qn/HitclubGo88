@@ -130,6 +130,7 @@ game có công tắc mà thiếu dòng.
 | Phỏm RisingEats — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 8; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2008 | [PHOM](HOP-DONG-PHOM.md) (dây Sunwin) | [SO-LUAT-NHOM-A §17](cong/SO-LUAT-NHOM-A.md) | |
 | Poker Texas Hold'em | 6 | [POKER](HOP-DONG-POKER.md) | [POKER](THIET-KE-POKER.md) | |
 | Xì Tố | 7 | [XI-TO](HOP-DONG-XI-TO.md) | [XI-TO](THIET-KE-XI-TO.md) | |
+| Xì Tố UncappedThreeStreets — bản Hitclub/Go88 (không trần tố, tố từ lá thứ ba), **chỉ cho cổng đời B**: client gửi 7; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2007 | [XI-TO](HOP-DONG-XI-TO.md) (dây Sunwin) · [go88/HOP-DONG-XI-TO](cong/go88/HOP-DONG-XI-TO.md) | [SO-LUAT-NHOM-A §16.1](cong/SO-LUAT-NHOM-A.md) | |
 | Poker AOF | 426 | [POKER-AOF](HOP-DONG-POKER-AOF.md) | [POKER-AOF](THIET-KE-POKER-AOF.md) | |
 | Chắn | 408 | [CHAN](HOP-DONG-CHAN.md) | [CHAN](THIET-KE-CHAN.md) | [CHAN](huong-dan-thu/HUONG-DAN-THU-CHAN.md) |
 | Cờ Úp | 402 | [CO-UP](HOP-DONG-CO-UP.md) | [CO-UP](THIET-KE-CO-UP.md) | [CO-UP](huong-dan-thu/HUONG-DAN-THU-CO-UP.md) |

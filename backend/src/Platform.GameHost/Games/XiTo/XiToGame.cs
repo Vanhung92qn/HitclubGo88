@@ -6,22 +6,26 @@ using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.XiTo;
 using XiToRules = Games.XiTo;
-using SunwinXiToRules = Games.XiTo.CappedFourStreets.CappedFourStreetsRules;
 
 namespace Platform.GameHost.Games.XiTo;
 
 /// <summary>
 /// Xì Tố as the card tables host it (docs/THIET-KE-XI-TO.md §4; contract: docs/HOP-DONG-XI-TO.md): what the game states of
 /// its tables, the deal, and the table's snapshot. Everything of a round in progress is <see cref="XiToRound"/>; every
-/// rule is <c>Games.XiTo</c>'s. One instance serves every table: it holds nothing.
+/// rule is <c>Games.XiTo</c>'s. One instance serves every table of its version: it holds nothing but the version.
 /// </summary>
 /// <remarks>
 /// A game of the TABLE STACK (docs/THIET-KE-VI-BAN.md), as Liêng: a seat buys its chips (699, the frame's), keeps them
 /// across rounds and is dealt in with what it has. It knows no socket, no ledger and no database: the frame moves the
 /// money, owns the clocks, the readiness and the countdown (204 / 5 / 800 / 698) and tells the frames; this class and its
 /// round only say WHAT is dealt, told, asked and paid.
+/// <para>A version per canonical game id (<see cref="XiToVariants"/>): Sunwin's under 7, a raise capped at twenty stakes and betting from
+/// the second card; Hitclub's and Go88's under 2007, no cap and betting from the third card. Its rounds, their settlement and its rake
+/// are all of the one version the id names; the table itself — sizes, stakes, buy-in, clocks, the commands it takes — is the same for
+/// both.</para>
 /// </remarks>
-internal sealed class XiToGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class XiToGame(int gameId) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): "Thùng phá sảnh", "Tứ quý".</summary>
     public const string StraightFlushHand = "straight_flush";
@@ -34,9 +38,6 @@ internal sealed class XiToGame : ITableGame, ISteerableDeal
     /// </summary>
     public const int RulesVersion = 1;
 
-    /// <summary>X13: 2 % of what the winner of each pot takes from the others, as Liêng (docs/THIET-KE-XI-TO.md §3).</summary>
-    public const int RakeBasisPoints = 200;
-
     /// <summary>X1: tables of five seats only (AloneCreateTableView.ts:97); a round is dealt to two or more.</summary>
     private static readonly int[] TableSizes = [5];
 
@@ -47,7 +48,10 @@ internal sealed class XiToGame : ITableGame, ISteerableDeal
     /// <summary>X14: a sitting buys ten stakes at least (<c>mMBI</c>) and holds a hundred at the most (<c>MMBI</c>).</summary>
     internal static BuyInRules BuyIn { get; } = new(LeastStakes: 10, MostStakes: 100);
 
-    public int GameId => XiToWire.GameId;
+    // The version's rules. A round carries them (RoundSetup.Rules) and is settled by them.
+    private readonly XiToVariant _variant = XiToVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     public TableRules Rules { get; } = new(
         [.. TableSizes],
@@ -55,7 +59,7 @@ internal sealed class XiToGame : ITableGame, ISteerableDeal
         XiToRules.Deal.MinimumPlayers,
         new StartPolicy.ReadyThenCountdown(XiToWire.BettingCountdown, XiToClock.Countdown),
         RulesVersion,
-        RakeBasisPoints,
+        XiToVariants.Of(gameId).RakeBasisPoints,
         XiToClock.ResultDisplay,
         TableListing.EveryTable,
         BuyIn);
@@ -96,8 +100,7 @@ internal sealed class XiToGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var deal = (XiToRules.Deal)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        // Sunwin's version only: Hitclub's and Go88's (2007) is seated with the host's step of it (docs/cong/SO-LUAT-NHOM-A.md §16).
-        return XiToRound.Dealt(request, new RoundSetup(SunwinXiToRules.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints));
+        return XiToRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints));
     }
 
     /// <summary>EXACT: two seats' strengths compare as their five cards do at a showdown (<see cref="Hand.Key"/>).</summary>

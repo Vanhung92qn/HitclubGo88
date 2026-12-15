@@ -131,10 +131,10 @@ internal sealed record ActedFrame(SeatActed Acted, ImmutableArray<DealtSeat> Sea
 /// <summary>803 with <c>ps</c>: a street's end — its closing bet, every seat still in with its cards face up, the pots, and who opens the next street.</summary>
 internal sealed record StreetFrame(StreetDealt Street, ImmutableArray<DealtSeat> Seats) : TableFrame
 {
-    // A street no move closed (the ante's, under a version that bets from the third card) is never told here: only Sunwin's
-    // version is seated (XiToGame), and it closes every street with a move.
+    // A street no move closed — the antes', under Hitclub's and Go88's version, which bets from the third card — is told with no fP
+    // (docs/cong/SO-LUAT-NHOM-A.md §16.1). Sunwin's version closes every street with a move.
     public override JsonArray ToWire() => XiToFrames.StreetDealt(
-        XiToWireValues.Move(Seats, Street.Closing ?? throw new InvalidOperationException("A street no move closed has no 803 on this wire.")),
+        Street.Closing is { } closing ? XiToWireValues.Move(Seats, closing) : null,
         [.. Street.Seats.Select(seat => new XiToUpCards(XiToWireValues.Player(Seats, seat.Seat), XiToWireValues.Codes(seat.UpCards), seat.Remaining))],
         XiToWireValues.Player(Seats, Street.FirstSeat),
         [.. Street.Pots.Select(pot => pot.Amount)]);

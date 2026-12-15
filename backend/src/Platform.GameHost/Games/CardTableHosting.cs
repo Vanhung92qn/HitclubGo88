@@ -24,6 +24,7 @@ using Platform.Infrastructure.Tables;
 using LiengVariants = Games.Lieng.LiengVariants;
 using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 using PhomVariants = Games.Phom.PhomVariants;
+using XiToVariants = Games.XiTo.XiToVariants;
 
 namespace Platform.GameHost.Games;
 
@@ -146,7 +147,12 @@ internal static class CardTableHosting
 
         // Sunwin's 6, and Hitclub's and Go88's 6 (the same rules: docs/cong/SO-LUAT-NHOM-A.md §15), its frames drawn for the host's wire.
         services.AddSingleton<ITableGame>(new PokerGame(wire));
-        services.AddSingleton<ITableGame, XiToGame>();
+        foreach (var variant in XiToVariants.All)
+        {
+            // Sunwin's 7, Hitclub's and Go88's 2007 on every host, as Sâm Lốc's versions above (its switch, V120 / V607).
+            services.AddSingleton<ITableGame>(new XiToGame(variant.GameId));
+        }
+
         services.AddSingleton(TablePolicy.Default);
         services.AddSingleton<TableMetrics>();
         services.AddSingleton<TableClock>();
@@ -261,7 +267,11 @@ internal static class CardTableHosting
         }
 
         services.AddSingleton<ICardBotGame, PokerBotGame>();
-        services.AddSingleton<ICardBotGame, XiToBotGame>();
+        foreach (var variant in XiToVariants.All)
+        {
+            services.AddSingleton<ICardBotGame>(new XiToBotGame(variant.GameId));
+        }
+
         // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the
         // host's slot takes new seats, and only for a game its switch leaves open.
         services.AddSingleton(provider => new CardBotDirector(

@@ -101,6 +101,21 @@ public sealed class XiToBotPlayerTests
         Assert.Null(bot.Want(Now + TimeSpan.FromSeconds(5)));
     }
 
+    [Theory]
+    [InlineData(XiToVariants.CappedFourStreetsGameId, 20 * Stake)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId, BuyIn - Stake)]
+    public void Each_versions_bots_reckon_a_raise_by_its_own_cap(int gameId, long most)
+    {
+        // The other seat holds 29 stakes after the ante: Sunwin's version raises 20 at the most, Hitclub's and Go88's all 29.
+        var game = new XiToBotGame(gameId);
+        Assert.Equal(gameId, game.GameId);
+        var bot = Assert.IsType<XiToBotPlayer>(game.NewPlayer(Me, CardBotSkill.Novice, BuyIn));
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(XiToFrames.Deal(Aces, [Other, Me])));
+        bot.Read(Wire(XiToFrames.CardsRevealed([new XiToRevealedCard(Other, Mixed[0])], new XiToRevealedCard(Me, Aces[0]))));
+        Assert.Equal(new RaiseRange(Stake, most, BuyIn - Stake), bot.Memory().RaiseRange);
+    }
+
     [Fact]
     public void It_knows_its_hole_card_by_the_card_the_table_turned_for_it()
     {
@@ -173,19 +188,27 @@ public sealed class XiToBotPlayerTests
         Assert.Equal(Round.RaiseRange(state, 0), back.Memory().RaiseRange);
     }
 
-    [Fact]
-    public void Every_seat_reads_the_round_as_the_rules_state_shows_it_on_every_turn()
+    /// <remarks>
+    /// Under each version (<see cref="XiToVariants"/>): Hitclub's and Go88's 2007 turns the cards and deals the third in one step — an
+    /// 802 with no tP, then an 803 that opens the betting with no fP — and caps no raise; its bots read that as the rules' state shows it.
+    /// </remarks>
+    [Theory]
+    [InlineData(XiToVariants.CappedFourStreetsGameId)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId)]
+    public void Every_seat_reads_the_round_as_the_rules_state_shows_it_on_every_turn(int gameId)
     {
         var random = new Random(20261102);
+        var variant = XiToVariants.Of(gameId);
+        var aboveTwenty = 0;
         var (turns, raises, allIns, folds, streets, machines) = (0, 0, 0, 0, 0, 0);
         for (var round = 0; round < 400; round++)
         {
             var count = random.Next(Deal.MinimumPlayers, Deal.MaximumPlayers + 1);
             var numbers = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(count).Order().ToArray();
             var chips = numbers.ToDictionary(seat => seat, _ => random.Next(4) == 0 ? Stake * random.Next(1, 4) : Stake * random.Next(4, 101));
-            var setup = new RoundSetup(CappedFourStreetsRules.Rules, Deal.Shuffle(numbers, new Seeded(random.Next())), chips, Stake, 200);
+            var setup = new RoundSetup(variant.Rules, Deal.Shuffle(numbers, new Seeded(random.Next())), chips, Stake, variant.RakeBasisPoints);
             ImmutableArray<DealtSeat> seats = [.. numbers.Select(seat => new DealtSeat(seat, 100 + seat))];
-            var bots = numbers.ToDictionary(seat => seat, seat => new XiToBotPlayer(100 + seat, new Wild(random.Next()), new CryptoShuffleSource(), BuyIn));
+            var bots = numbers.ToDictionary(seat => seat, seat => new XiToBotPlayer(100 + seat, setup.Rules, new Wild(random.Next()), new CryptoShuffleSource(), BuyIn));
             var table = XiToTables.Of(Stake, TablePhase.Waiting, [.. numbers.Select(seat => XiToTables.Seat(100 + seat, seat, 1_000_000, chips[seat]))]);
             foreach (var bot in bots.Values)
             {
@@ -224,6 +247,7 @@ public sealed class XiToBotPlayerTests
                 var seat = state.TurnSeat!.Value;
                 Same(state, seat, bots[seat].Memory(), other => 100 + other, counted);
                 Assert.Equal(Round.RaiseRange(state, seat), bots[seat].Memory().RaiseRange);
+                aboveTwenty += bots[seat].Memory().RaiseRange is { Most: > 20 * Stake } ? 1 : 0;
                 turns++;
 
                 var street = state.Street;
@@ -262,12 +286,18 @@ public sealed class XiToBotPlayerTests
             Assert.True(state.IsFinished);
         }
 
-        Assert.True(turns > 3_000 && raises > 300 && allIns > 100 && folds > 100 && streets > 300 && machines > 100, $"{turns} turns, {raises} raises, {allIns} all in, {folds} folds, {streets} streets, {machines} by the machine");
+        // Three betting streets bet less than four.
+        var (leastTurns, leastStreets) = variant.Rules.FirstBettingStreet == 1 ? (3_000, 300) : (2_000, 200);
+        Assert.True(turns > leastTurns && raises > 300 && allIns > 100 && folds > 100 && streets > leastStreets && machines > 100, $"{turns} turns, {raises} raises, {allIns} all in, {folds} folds, {streets} streets, {machines} by the machine");
+
+        // A seat may raise above twenty stakes short of everything anybody could answer only under a version without a cap — and
+        // there the bots were offered it.
+        Assert.True(variant.Rules.MostRaiseStakes is null == aboveTwenty > 0, $"{aboveTwenty} turns offered a raise above twenty stakes under game {gameId}");
     }
 
     private static ImmutableArray<Card> Hand5(string cards) => [.. XiToKit.H(cards).Select(code => new Card(code))];
 
-    private static XiToBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
+    private static XiToBotPlayer Bot() => new(Me, CappedFourStreetsRules.Rules, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
 
     private static XiToBotPlayer Dealt()
     {

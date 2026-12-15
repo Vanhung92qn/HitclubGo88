@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.Text.Json.Nodes;
+using Games.XiTo;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.XiTo;
@@ -25,7 +26,8 @@ namespace Platform.GameHost.Tests.XiTo;
 /// below the seam. Rounds by the dozen, played at random from what each page reads — the cards chosen or turned up by the
 /// machine, four streets of bets — with chips bought and topped up between them, and one round driven to an all-in under
 /// two seats that bet on: side pots. After each round the 804 says what the ledger holds; at the end a seat leaves and its
-/// chips are cashed out, every round is settled, no coin was made or lost, and the ledger reconciles.
+/// chips are cashed out, every round is settled, no coin was made or lost, and the ledger reconciles. And Hitclub's and Go88's
+/// version (2007, V607's rows), a round of it opened on the third card, raised above twenty stakes and bet into two side pots.
 /// </summary>
 public sealed class XiToOnPostgresTests(PostgresFixture fixture)
 {
@@ -224,6 +226,99 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
         await LedgerProbe.AssertReconciledAsync(db, (await LedgerProbe.SnapshotAsync(db, Ct)).Transactions, Ct);
     }
 
+    /// <summary>
+    /// A round of 2007 at the real table over the real store: four seats of 10, 20, 40 and 40 stakes turn their cards, and the third card
+    /// opens the betting with no move; in that street the first long seat to act raises twenty-one stakes — above Sunwin's cap — and
+    /// everybody calls, the two short seats all in; the long seats check through streets 3 and 4. Three pots (the main one and two side
+    /// pots), settled between the stacks, the ledger holding what the 804 said. Whoever opens, the moves are the same: each is chosen by
+    /// the seat in turn and the street.
+    /// </summary>
+    [Fact]
+    public async Task A_round_of_2007_opened_on_the_third_card_raised_above_twenty_stakes_into_two_side_pots_settles_between_the_stacks()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        // Game 2007 as V607 left it: its switch closed, its card game row of the table stack.
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 2007"));
+        Assert.Equal((short)2, await db.ScalarAsync<short>("SELECT money_model FROM game.card_game WHERE game_id = 2007"));
+
+        await using var real = await XiToTable.OpenAsync(db, XiToVariants.UncappedThreeStreetsGameId);
+        var seats = new List<XiToSeat> { await real.SitAsync(), await real.SitAsync(), await real.SitAsync(), await real.SitAsync() };
+        var coins = await real.Cards.CoinsAsync();
+        await real.AdvanceAsync(TablePolicy.Default.SnapshotQuiet);
+        long[] buyIns = [10 * Stake, 20 * Stake, 40 * Stake, 40 * Stake];
+        for (var i = 0; i < seats.Count; i++)
+        {
+            await real.SayAsync(seats[i], TableWire.BuyIn, new JsonObject { ["m"] = buyIns[i] });
+            await real.SayAsync(seats[i], TableWire.Ready);
+        }
+
+        // The round of 2007 is dealt — its row is on the store, each seat has its two cards — before anything of it is read.
+        await real.AdvanceAsync(Countdown);
+        Assert.Equal(1L, await real.Cards.Db.ScalarAsync<long>("SELECT count(*) FROM game.card_round WHERE game_id = 2007 AND money_model = 2"));
+        foreach (var seat in seats)
+        {
+            var two = Assert.Single(seat.Watch.Of(XiToWire.Deal))["cs"]!.AsArray();
+            Assert.Equal(2, two.Count);
+            await real.SayAsync(seat, XiToWire.Reveal, new JsonObject { ["cs"] = (long)two[0]! });
+        }
+
+        // The cards turned name nobody to bet; the 803 that deals the third card names no move.
+        Assert.Null(Assert.Single(seats[0].Watch.Of(XiToWire.CardsRevealed))["tP"]);
+        var opened = Assert.Single(seats[0].Watch.Of(XiToWire.Turn));
+        Assert.True(opened["ps"] is JsonArray && opened["fP"] is null, opened.ToJsonString());
+        Assert.Equal(4 * Stake, (long)opened["pots"]![0]!["m"]!);
+
+        var (shortest, middle) = (seats[0], seats[1]);
+        var raised = false;
+        var moves = 0;
+        for (var step = 0; step < 40 && seats[0].Watch.Of(XiToWire.Finish).Count == 0; step++)
+        {
+            var told = seats[0].Watch.Of(XiToWire.Turn);
+            var turn = told[^1]["tP"]!["uid"]!.GetValue<string>();
+            var mover = seats.Single(seat => TableWire.Uid(seat.Player.Id) == turn);
+            var street = 1 + told.Count(body => body["ps"] is not null);
+            var (command, body) = street switch
+            {
+                2 when !raised && mover != shortest && mover != middle => (XiToWire.Raise, new JsonObject { ["b"] = 21 * Stake }),
+                2 when !raised => (XiToWire.Check, new JsonObject()),
+                2 => (XiToWire.Call, new JsonObject()),
+                _ => (XiToWire.Check, new JsonObject()),
+            };
+            raised |= command == XiToWire.Raise;
+            await real.SayAsync(mover, command, body);
+            Assert.True(
+                seats[0].Watch.Of(XiToWire.Turn).Count == told.Count + 1 || seats[0].Watch.Of(XiToWire.Finish).Count == 1,
+                $"move {moves} ({command} of {turn}) was not taken: {string.Join(" | ", mover.Watch.Frames.TakeLast(3).Select(frame => frame.ToJsonString()))}");
+            moves++;
+        }
+
+        // Ten moves at most and eight at least, all of the seats' own; the round ended at the fourth street's end.
+        Assert.InRange(moves, 8, 10);
+        var result = Assert.Single(seats[0].Watch.Of(XiToWire.Finish));
+        Assert.Equal(3, result["pots"]!.AsArray().Count);
+        foreach (var row in result["ps"]!.AsArray().Append(result["fP"]).OfType<JsonObject>())
+        {
+            var seat = seats.Single(seat => TableWire.Uid(seat.Player.Id) == row["uid"]!.GetValue<string>());
+            var (balance, stack) = (await real.Cards.MainAsync(seat.Player), await real.Cards.StackAsync(seat.Player));
+            Assert.Equal((stack, balance + stack), ((long)row["m"]!, (long)row["rM"]!));
+        }
+
+        // The round is settled under money model 2 as a round of 2007, and its record plays again under 2007's rules alone, to its fourth
+        // street, with what each seat put in: 10, 20, 22 and 22 stakes.
+        Assert.Equal(1L, await real.Cards.Db.ScalarAsync<long>("SELECT count(*) FROM game.card_round WHERE status = 2 AND money_model = 2 AND game_id = 2007"));
+        var bytes = await real.Cards.Db.ScalarAsync<byte[]>("SELECT record FROM game.card_round WHERE game_id = 2007");
+        var replayed = XiToRoundTranscript.Decode(bytes, XiToVariants.Of(XiToVariants.UncappedThreeStreetsGameId).Rules).Replay();
+        Assert.Equal(Round.Streets, replayed.Street);
+        Assert.Equal([10 * Stake, 20 * Stake, 22 * Stake, 22 * Stake], replayed.Seats.Select(seat => seat.Committed).Order());
+        Assert.Equal(3, replayed.Outcome!.Pots.Length);
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(bytes, XiToVariants.Of(XiToVariants.CappedFourStreetsGameId).Rules).Replay());
+
+        Assert.Equal(coins, await real.Cards.CoinsAsync());
+        Assert.Empty(real.Log.Errors);
+        await LedgerProbe.AssertReconciledAsync(db, (await LedgerProbe.SnapshotAsync(db, Ct)).Transactions, Ct);
+    }
+
     private static long Cmd(JsonNode frame) => frame[1] is JsonObject body && body["cmd"] is JsonValue cmd ? (long)cmd : -1;
 
     // Where the round's frames begin on the watcher's line: after the 804 it had read before the countdown.
@@ -300,14 +395,14 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
         }
     }
 
-    /// <summary>One five-seat Xì Tố table on the host that holds slot 1 of a database of its own, game 7 opened by its operator.</summary>
+    /// <summary>One five-seat Xì Tố table on the host that holds slot 1 of a database of its own, its version (7 or 2007) opened by its operator.</summary>
     private sealed class XiToTable : IAsyncDisposable
     {
         private readonly CancellationTokenSource _stop = new();
         private readonly OwnMeters _meters = new();
         private readonly TableClock _clock;
 
-        private XiToTable(CardTableWorld cards, long tableId)
+        private XiToTable(CardTableWorld cards, long tableId, int gameId)
         {
             Cards = cards;
             Writes = new WritesToTheStore(cards.Store);
@@ -318,7 +413,7 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
                 Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new XiToGame(), Stake, 5, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new XiToGame(gameId), Stake, 5, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
@@ -333,11 +428,11 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
 
         public TableActor Table { get; }
 
-        public static async Task<XiToTable> OpenAsync(TestDatabase db)
+        public static async Task<XiToTable> OpenAsync(TestDatabase db, int gameId = XiToVariants.CappedFourStreetsGameId)
         {
             var cards = await CardTableWorld.CreateAsync(db, open: false);
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XiToWire.GameId, open: true, "the operator", null, Ct));
-            var real = new XiToTable(cards, await cards.TableAsync(seats: 5, stake: Stake, game: XiToWire.GameId));
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)gameId, open: true, "the operator", null, Ct));
+            var real = new XiToTable(cards, await cards.TableAsync(seats: 5, stake: Stake, game: gameId), gameId);
             _ = real.Ids.RunAsync(real._stop.Token);
             await StagedClock.InRealTimeAsync(() => real.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled from the database's sequence.");
             return real;

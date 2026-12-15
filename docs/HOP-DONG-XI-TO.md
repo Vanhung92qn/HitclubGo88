@@ -137,6 +137,9 @@ có `ps` ⇒ `newTurnRound(tP, ps)`, không ⇒ `nextTurn(tP)`; rồi `updatePot
   - `ps` chỉ gồm ghế **chưa úp** (cả ghế tất tay); không bao giờ rỗng (`[]` ⇒ không ai được trao lượt — XMM:174).
   - `pots` = **mọi nồi tới giờ, số tích luỹ** (client trừ số cũ theo `id` để biết phần mới — BBG:1469-1477).
   - Lượt mới bắt đầu sau hoạt cảnh ≤ 0,84 s (trễ 0,08 × chỉ số + tween 0,6).
+  - Bản 2007 (Hitclub/Go88, tố từ lá thứ ba; dây Sunwin không bao giờ phát nó): `803` chia lá thứ ba ngay sau `802` (không `tP`) và
+    **không có `fP`**, vì không nước nào khép vòng tiền sàn (`XiToFrames.StreetDealt`, `closing` null). Mọi `803` có `ps` của bản 7 đều có
+    `fP`. Dây đời B: [`cong/go88/HOP-DONG-XI-TO.md`](cong/go88/HOP-DONG-XI-TO.md); luật: [`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1.
 - Client tự chấm nhãn **bài của mình** sau mỗi lá mới bằng `getMark` (XFS:500-519) — chỉ hiển thị; server không gửi nhãn giữa ván.
 - 🔴 Server **không dội lại** `808`–`811`: mọi cập nhật đi bằng `803` / `804` (như Liêng §7.3).
 

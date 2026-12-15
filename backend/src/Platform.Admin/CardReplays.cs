@@ -65,7 +65,6 @@ public static class CardReplays
             return gameId switch
             {
                 6 => OfPoker(format, record),
-                7 => OfXiTo(format, record),
 
                 // Each version of Tiến Lên (Sunwin's 1, Hitclub's and Go88's 2001 and 3001) played again under its own rules.
                 _ when TienLen.TienLenVariants.Find(gameId) is { } tienLen => OfTienLen(tienLen, format, record, parameters),
@@ -81,6 +80,9 @@ public static class CardReplays
 
                 // Each version of Liêng (Sunwin's 5, Hitclub's and Go88's 2005) played again under its own rules.
                 _ when Lieng.LiengVariants.Find(gameId) is { } lieng => OfLieng(lieng.Rules, format, record),
+
+                // Each version of Xì Tố (Sunwin's 7, Hitclub's and Go88's 2007) played again under its own rules.
+                _ when XiTo.XiToVariants.Find(gameId) is { } xiTo => OfXiTo(xiTo.Rules, format, record),
                 _ => null,
             };
         }
@@ -278,14 +280,14 @@ public static class CardReplays
             problem);
     }
 
-    private static CardReplay OfXiTo(short format, byte[] record)
+    private static CardReplay OfXiTo(XiTo.XiToRuleSet rules, short format, byte[] record)
     {
         if (format != XiTo.XiToRoundTranscript.Format)
         {
             return Unread($"Bản chép ván Xì Tố dạng {format} không đọc ở đây (chỉ dạng {XiTo.XiToRoundTranscript.Format}).");
         }
 
-        var transcript = XiTo.XiToRoundTranscript.Decode(record, XiTo.CappedFourStreets.CappedFourStreetsRules.Rules);
+        var transcript = XiTo.XiToRoundTranscript.Decode(record, rules);
         var setup = transcript.Setup;
         var deal = setup.Deal.Seats.Select(s => new ReplaySeat(s.Seat, Codes(s.Cards.Select(c => c.Code)), setup.Chips[s.Seat])).ToList();
         var streets = Streets(transcript.Steps.Length, k => new XiTo.XiToRoundTranscript(setup, transcript.Steps[..k]).Replay().Street);

@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Xì Tố bước X2: bàn bản Hitclub/Go88 `UncappedThreeStreets` (mã chuẩn 2007) trên mọi host, công tắc đóng (nhánh `portal/xito-2007-x2`)
+
+- **Việc**: bước 2 của plan Xì Tố 2007, lead cổng duyệt 2026-12-15 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1). 2007 lên
+  mọi host, bàn và bot, công tắc ĐÓNG (V607). Dây Sunwin bỏ `fP` ở `803` mở lá thứ ba (Q3, cách A). Dây đời B, e2e giao diện (vào bàn
+  qua 315, gói P2): làn Game bài 2.
+- **Commit 1, riêng, trước mọi sửa mã**: băm vàng bàn thật Sunwin trong `XiToTableRunTests` (120 bàn × 4 ván qua `TableActor`).
+  - Băm SHA-256 mọi khung JSON mọi socket nhận, cả người xem, và một dòng mỗi ván quyết toán (game, giữ, thu, phế, từng ghế, bản chép):
+    `ddc8e8569e7e6fe95a7ff5286f2f3dc74ee0fd8408b8f970d338acf8a8ff5daf`, 441 ván. Hai lần chạy cùng băm.
+  - Đột biến trên mã cũ: đổi chỗ `fP` và `tP` trong `803` ⇒ băm `ee76e083…` đỏ, cùng bài ván viết tay.
+- **Mã**:
+  - `XiToGame(gameId)` và `XiToBotGame(gameId)` lấy bản từ `XiToVariants`: luật và phế. Bỏ hằng `XiToGame.RakeBasisPoints`.
+  - `CardTableHosting`: mọi host đăng ký 7 và 2007, bàn và bot, như Liêng 5/2005.
+  - `XiToBotPlayer` nhận bản luật (tham số thứ hai): trần tố bot đọc là trần của bản. Bot đọc vòng mở không cần sửa: `803` có `ps` không
+    `fP` vẫn là "sang vòng mới".
+  - `XiToFrames.StreetDealt(XiToMove? closing, …)`: null ⇒ không ghi `fP`. `XiToFrameTypes` bỏ `?? throw` của X1. Quy ước `fP:{uid:""}`
+    chỉ ở dây đời B (D3).
+  - Admin `CardReplays`: Xì Tố phát lại theo `XiToVariants.Find(gameId)`.
+  - V607 + EF `20261215108000_XiToUncappedThreeStreets`: `game_switch(2007)` đóng, `card_game(2007, money_model 2)`. Chỉ chèn hai dòng;
+    không dòng bot, không gạt chia bài.
+- **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi):
+  - `XiToTableRunTests` 20/20: băm vàng Sunwin không đổi.
+    - Bàn ngẫu nhiên thành Theory 7/2007. Ở 7 mọi `803` có `ps` đều có `fP`, `802` có `tP`. Ở 2007 chỉ `803` mở lá thứ ba không có
+      `fP`, `802` không `tP`. Đòi thêm đường "mở không nước", "tố trên 20 ×".
+    - Bài mới: một ván 2007 viết tay từng khung tới `804` (hai nồi 3.000 / 2.400, phế 64; số tự tính trước khi chạy).
+  - `XiToGameTests` 13/13: bài khung 803 của X1 thay bằng ván 2007 qua `ITableGame` (802 không `tP`, 803 không `fP`, đồng hồ 22 s, tố
+    21 × nhận).
+  - `XiToFramesTests` 10/10: `803` không `fP`, khớp hai bộ mã. Byte MessagePack suy tay từ khung vàng có `fP` (bỏ ô, fixmap 86 → 85).
+  - `XiToVersionsWireTests` 2/2 (mới): khách Sunwin không bao giờ nghe 2007, hai bộ mã.
+  - `XiToBotPlayerTests` 12/12: bài đọc bàn ngẫu nhiên thành Theory 7/2007. Bài mới: bot của `XiToBotGame(gid)` đọc trần của bản.
+  - `TableHostTests` 42/42 (thêm 7, 2007). `CardBotTableTests` 50/50. `SteerableGamesTests` 15/15. `LiengVersionsWireTests` 2/2.
+  - Admin `CardReplay*` 6/6 (mới `CardReplayXiToTests`). Architecture 98/98.
+- **PostgreSQL, lead chạy** (ở đây chỉ build):
+  - `XiToOnPostgresTests`: thêm ván 2007, bốn ghế 10/20/40/40 mức. Trước khi đọc chỉ số, khẳng định có dòng `card_round` của 2007.
+    Kiểm `802` không `tP`, `803` mở không `fP`, tố 21 mức, ba nồi, sổ cái khớp.
+  - `XiToUncappedThreeStreetsMigrationTests` (mới): `MigrateThroughWithStoresAsync` từ V604, có sẵn bàn, ghế, mua chip và ván mọi trạng
+    thái của 7.
+  - `GameSwitchTests` 73 ở CẢ HAI chỗ (`:77`, `:316`) và các khẳng định 2007. `LiveMigrationTests`: hằng và sáu danh sách.
+  - Đột biến PG đề xuất: V607 `money_model 1`; V607 mở công tắc.
+- **Đột biến** (khôi phục bằng ghi tệp mới, so byte). Cả 6 đỏ:
+  - M1: 2007 chia theo luật Sunwin ⇒ ván 2007 của `XiToGameTests`, Theory 2007 và ván viết tay đỏ.
+  - M2: host chỉ đăng ký 7 ⇒ `TableHostTests` đỏ.
+  - M3: `803` mở mang `fP:{uid:""}` trên dây Sunwin ⇒ `XiToFramesTests`, `XiToGameTests`, hai bài `XiToTableRunTests` đỏ.
+  - M4: bot 2007 theo luật Sunwin ⇒ bài trần của bot đỏ.
+  - M5: phát lại admin không có 2007 ⇒ `CardReplayXiToTests` đỏ.
+  - M6: `803` của Sunwin mất `fP` ⇒ băm vàng 7 và 4 bài khác đỏ.
+- **Cạm bẫy**:
+  - Chuỗi raw C# không được mở bằng dấu `"`: cắt dòng ở chỗ khác.
+  - Ở bản 7, tố "mọi thứ người khác theo được" vẫn được vượt 20 × mà ghế chưa tất tay. Vì vậy thước đo "tố trên 20 ×" của bot là trần
+    `Most` bot đọc, không phải nước tố.
+  - Nhánh `portal/xito-bot-clock-on-106d` (làn Bàn game bài, chưa lên main) thêm bài dùng `new XiToGame()`, `new XiToBotGame()`,
+    `new XiToBotPlayer(Person, brain, …)`. Gói nào vào sau phải sửa ba chỗ đó sang hàm dựng có gid / bản luật.
+
 ## 2026-12-15 — Lead: deploy Volta V2 (trận 313 trên dây đời B) một lượt riêng; giữ gói đồng hồ bot vì sinh chập chờn mới
 
 - **Hai cổng ở `106de53d`** (lead cổng): Hitclub 06:21:42–06:23:21Z, Go88 06:23:21–06:25:09Z, rc 0.

@@ -84,6 +84,17 @@ public sealed class XiToFramesTests
                 firstPlayerId: 1002,
                 pots: [1_300]));
 
+        // A street no move closed — the antes', under Hitclub's and Go88's version (2007), which bets from the third card: no fP, as an
+        // 804 has none when no move ended the round. Sunwin's version closes every street with a move.
+        FrameAssert.Golden(
+            """[5,{"cmd":803,"ps":[{"uid":"1001","cs":[25,48],"cb":0,"m":9400},{"uid":"1002","cs":[51,50],"cb":0,"m":9400}],"tP":{"uid":"1002"},"mb":0,"pots":[{"id":0,"m":1300}]}]""",
+            "92-05-85-A3-63-6D-64-CD-03-23-A2-70-73-92-84-A3-75-69-64-A4-31-30-30-31-A2-63-73-92-19-30-A2-63-62-00-A1-6D-CD-24-B8-84-A3-75-69-64-A4-31-30-30-32-A2-63-73-92-33-32-A2-63-62-00-A1-6D-CD-24-B8-A2-74-50-81-A3-75-69-64-A4-31-30-30-32-A2-6D-62-00-A4-70-6F-74-73-91-82-A2-69-64-00-A1-6D-CD-05-14",
+            XiToFrames.StreetDealt(
+                closing: null,
+                [new XiToUpCards(1001, [25, 48], 9_400), new XiToUpCards(1002, [51, 50], 9_400)],
+                firstPlayerId: 1002,
+                pots: [1_300]));
+
         // Only the new card, uneven rows, one seat, an opener not in, an empty pot: never on the wire.
         var closing = new XiToMove(1001, XiToSeatStatus.Call, 600, 9_400);
         Assert.ThrowsAny<ArgumentException>(() => XiToFrames.StreetDealt(closing, [new(1001, [48], 9_400), new(1002, [50], 9_400)], 1002, [1_300]));
