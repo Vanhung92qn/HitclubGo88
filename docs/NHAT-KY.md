@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp docs làn Client, deploy Xì Tố X1 (luật 2007 bên cạnh luật Sunwin) rồi Volta V1 (trang 313 theo dây của cổng); duyệt plan công tắc cũ ⇒ đóng
+
+- **Hai cổng ở `e6f4be22`** (lead cổng): Hitclub 05:41:28–05:43:23Z, Go88 05:43:23–05:45:11Z, rc 0.
+  - PASS 72 cả hai; api `345c99be`, các ảnh khác `3082988e`; 0 dòng Error/Critical; đối soát sạch.
+  - V604 trên hai DB cổng: 2005 đóng, `card_game` 2005 = 2.
+  - `/faq/`: bốn tên băm 200 `image/png`, sha8 khớp; tên lạ 404. Caddyfile cổng `e2916f33c99658fb`, có `/faq/*`.
+- **Docs làn Client** (fast-forward `e6f4be22` → `27eab2b3`, không deploy): `58e6dce1` · `3a0a4ae2` · `9b936034` · `96126c01` · `27eab2b3`.
+  - Chỉ hai tệp `docs/cong/{go88,hitclub}/VA-CLIENT.md`: bản build `7c84fc633` đã kiểm; các vá CHỜ GÓI kèm commit client (D-CAM, FAQ-1, V-C8).
+  - Mỗi tệp còn đủ hai khối "Chờ gói": của làn Client và C8 của làn Live.
+- **Xì Tố X1** (fast-forward `27eab2b3` → `aaffebc0`, không migration): `b21b2864` băm vàng Sunwin (commit TRƯỚC mã) · `aaffebc0`.
+  - Nội dung: `XiToRuleSet` có `FirstBettingStreet` và `MostRaiseStakes?`. Hai bản:
+    - `CappedFourStreets` (7, Sunwin: 1, 20);
+    - `UncappedThreeStreets` (2007): cược từ lá thứ 3, không trần tố.
+  - Ở bản 2007, lúc lật tẩy, `CardsRevealed` (FirstSeat null) và `StreetDealt` (`Closing` null) ra cùng bước; tiền sàn vào nồi.
+  - Host và Admin dùng luật Sunwin; 2007 chưa lên host (X2, V607).
+  - Kiểm của lead:
+
+    | Lượt | Kết quả |
+    |---|---|
+    | build | 0/0 |
+    | Architecture | 98/98 |
+    | Games.XiTo (gồm băm vàng 20.000 ván) | 73/73 |
+    | GameHost `XiToGameTests` + `XiToTableRunTests` + `XiToBotPlayerTests` + `SteerableGamesTests` | 55/55 |
+    | Admin `*CardReplay*` | 5/5 |
+
+  - **Deploy**: 06:02:22Z → 06:09:55Z, exit 0.
+    - gamehost / admin `aaffebc0`; api `345c99be`, worker `3082988e` giữ nguyên.
+    - PASS 72; 0 dòng Error/Critical từ 06:02Z; đối soát sạch.
+    - Ván Xì Tố 7 trên host mới: 10 ván kết thúc (status 2) từ 06:08Z tới 06:16:05Z.
+  - Hai cổng không deploy riêng cho X1 (luật thuần, 2007 chưa lên host).
+- **Volta V1 + sửa docs C8** (fast-forward `aaffebc0` → `e1c53942`, không migration): `b565977f` bài byte trang 313 Sunwin (commit TRƯỚC mã) ·
+  `6a55e756` · `009b37c5` · `e1c53942`.
+  - `IVoltaClassicWire` chọn MỘT lần trong `SocketDialects`; route 313 đòi dây lúc khởi động.
+    - Sunwin: vé agent, và 503 khi không đọc được (y như cũ).
+    - Đời B: chữ ký socket `sg_` (`AuthenticateSocketAsync`), và 500 (trang đời B coi mọi mã từ 418, kể cả 503, là bảo trì).
+  - 302 của `/volta/player` bỏ `token` khỏi query (`ForwardedQuery`). Chữ ký đời B không lọt sang trang của nhà cung cấp video. Trang Sunwin chỉ
+    gửi link, nên Location của Sunwin không đổi (bài byte 44 dòng xanh trên mã cũ và mã mới).
+  - `e1c53942`: docs C8 sửa theo số đo của làn Client.
+  - 313 vẫn ĐÓNG trên hai cổng, tới khi V1–V6 lên VÀ vá client V7 phát hành.
+  - Kiểm của lead: build 0/0; Architecture 98/98; GameHost `*olta*` 99/99.
+  - **Deploy**: 06:11:32Z → 06:19:02Z, exit 0. Chỉ gamehost `6a55e756`; admin `aaffebc0`, api `345c99be`, worker `3082988e`; `/health/version` = `e1c53942`. 313 trên Sunwin vẫn chạy (game-probe: "moves"); PASS 72; 0 dòng Error/Critical từ 06:11:30Z; đối soát sạch 06:18:37Z.
+- **Duyệt (lead gốc)**: plan `4b5d75b8` (THIET-KE-P6 §5.16): `GameSwitchCache` đọc lỗi quá 10 s thì ĐÓNG (CLAUDE.md §3 quy tắc 16).
+  - (i) Chọn A: 8 người kể ván Sunwin dùng `ReadClosed`, giữ y lời báo bảo trì hôm nay. Phanh tiền vẫn là SQL lúc mở ván.
+  - (ii) Không thêm trạng thái thứ ba.
+  - Điều kiện:
+    - bài "chưa đọc lần nào ⇒ đóng", kèm đột biến;
+    - bài "đọc chậm 9 s rồi trả lời ⇒ vẫn mở";
+    - bảng 24 chỗ đọc ở NHAT-KY;
+    - L1 trên PG thật;
+    - deploy Sunwin lượt riêng.
+- **Kế:** lead cổng deploy lại hai cổng MỘT lượt ở commit của mục này (mang X1 + V1).
+
 ## 2026-12-15 — Live đời B, Volta V1: trang 313 đi theo dây của cổng — đời B đọc chữ ký sảnh, 500 cho câu chưa trả lời được, 302 player bỏ `token` (nhánh `portal/live-genb`)
 
 - **Việc**: bước V1 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7. Plan được lead cổng duyệt (§8.1), chỗ rẽ B. Commit: `9517efa0` bài byte
