@@ -23,6 +23,7 @@ using Platform.GameHost.Games.Xeng;
 using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.Slots.Cc30;
@@ -79,6 +80,8 @@ IGameHostModule[] modules =
     new BauCuaClassicModule(),
     new XocDiaTuLinhModule(),
     new XocDiaClassicModule(),
+    // The generation-B clients' Xóc Đĩa (2009): on every host, its switch closed until the owner opens it.
+    new XocDiaSevenGatesModule(),
     new RongHoModule(),
     new AviatorModule(),
     new SunRongModule(),
