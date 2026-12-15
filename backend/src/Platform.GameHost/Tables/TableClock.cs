@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace Platform.GameHost.Tables;
@@ -149,8 +150,13 @@ internal sealed class TableClock(TimeProvider time)
     /// (measured on Linux, 300 delays each: 0.5 ms over at once 299 times, 20.7 ms over before its time 99 times; rounded up,
     /// none of 900 before its time). Never shorter than <paramref name="wait"/>; at most a millisecond longer; zero stays zero.
     /// </summary>
-    internal static TimeSpan WholeMilliseconds(TimeSpan wait) =>
-        TimeSpan.FromTicks((wait.Ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond);
+    /// <param name="wait">At least zero: both callers clamp a time already past to zero. A negative one would round towards zero,
+    /// and the division would no longer round up.</param>
+    internal static TimeSpan WholeMilliseconds(TimeSpan wait)
+    {
+        Debug.Assert(wait >= TimeSpan.Zero, "A wait is never negative: its callers clamp a time already past to zero.");
+        return TimeSpan.FromTicks((wait.Ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond);
+    }
 
     /// <summary><paramref name="span"/> in units of <paramref name="time"/>'s timestamps, to the unit: no rounding moves a deadline.</summary>
     public static long Stamps(TimeProvider time, TimeSpan span)
