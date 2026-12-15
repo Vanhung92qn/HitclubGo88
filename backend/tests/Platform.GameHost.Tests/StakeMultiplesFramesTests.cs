@@ -96,21 +96,28 @@ public sealed class StakeMultiplesFramesTests
     }
 
     /// <summary>
-    /// <c>nR: true</c> on a 251 after which the seat of its <c>tP</c> leads a free trick (client patch V1): a play's or a pass's, once,
-    /// and on no other frame. The 251 is otherwise the generation-B wire's, byte for byte.
+    /// Every 251 says whether the seat of its <c>tP</c> leads a free trick after it (client patch V1): <c>nR: true</c> when it does,
+    /// <c>nR: false</c> when it does not — a 251 without <c>nR</c> leaves the patched client to guess as it did. A play's or a pass's,
+    /// once, and on no other frame. The 251 is otherwise the generation-B wire's, byte for byte.
     /// </summary>
     [Fact]
-    public void A_free_trick_is_marked_on_the_251_before_it_and_nowhere_else()
+    public void Every_251_says_whether_a_free_trick_follows_it_and_no_other_frame_does()
     {
         Assert.Equal(
             """[5,{"cmd":251,"fP":{"uid":"1003","pS":2},"tP":{"uid":"1002","pS":3},"nR":true}]""",
-            StakeMultiplesFrames.FreeTrick(TienLenFrames.Passed(1003, 1002, Platform.Protocol.Tables.TableWireKind.GenerationB)).ToJsonString());
+            StakeMultiplesFrames.MarkTrick(TienLenFrames.Passed(1003, 1002, Platform.Protocol.Tables.TableWireKind.GenerationB), freeTrick: true).ToJsonString());
         Assert.Equal(
             """[5,{"cmd":251,"fP":{"uid":"1002","pS":1,"dCs":[0,2]},"tP":{"uid":"1002","pS":3},"nR":true}]""",
-            StakeMultiplesFrames.FreeTrick(TienLenFrames.Played(1002, [0, 2], 1002, null, null, Platform.Protocol.Tables.TableWireKind.GenerationB)).ToJsonString());
+            StakeMultiplesFrames.MarkTrick(TienLenFrames.Played(1002, [0, 2], 1002, null, null, Platform.Protocol.Tables.TableWireKind.GenerationB), freeTrick: true).ToJsonString());
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1003","pS":2},"tP":{"uid":"1001","pS":3},"nR":false}]""",
+            StakeMultiplesFrames.MarkTrick(TienLenFrames.Passed(1003, 1001, Platform.Protocol.Tables.TableWireKind.GenerationB), freeTrick: false).ToJsonString());
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":1,"dCs":[0,2]},"tP":{"uid":"1003","pS":3},"nR":false}]""",
+            StakeMultiplesFrames.MarkTrick(TienLenFrames.Played(1002, [0, 2], 1003, null, null, Platform.Protocol.Tables.TableWireKind.GenerationB), freeTrick: false).ToJsonString());
 
-        var marked = StakeMultiplesFrames.FreeTrick(TienLenFrames.Passed(1003, 1002, Platform.Protocol.Tables.TableWireKind.GenerationB));
-        Assert.Throws<ArgumentException>(() => StakeMultiplesFrames.FreeTrick(marked));
-        Assert.Throws<ArgumentException>(() => StakeMultiplesFrames.FreeTrick(TienLenFrames.Deal(new TienLenDeal([8, 13, 18, 23, 24, 29, 34, 39, 40, 45, 50, 3, 4], 1001, [1001, 1002]))));
+        var marked = StakeMultiplesFrames.MarkTrick(TienLenFrames.Passed(1003, 1002, Platform.Protocol.Tables.TableWireKind.GenerationB), freeTrick: false);
+        Assert.Throws<ArgumentException>(() => StakeMultiplesFrames.MarkTrick(marked, freeTrick: true));
+        Assert.Throws<ArgumentException>(() => StakeMultiplesFrames.MarkTrick(TienLenFrames.Deal(new TienLenDeal([8, 13, 18, 23, 24, 29, 34, 39, 40, 45, 50, 3, 4], 1001, [1001, 1002])), freeTrick: false));
     }
 }

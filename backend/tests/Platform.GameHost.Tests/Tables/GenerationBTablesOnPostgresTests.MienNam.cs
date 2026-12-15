@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.TienLen;
 using Games.TienLen.StakeMultiples;
@@ -112,11 +113,12 @@ public sealed partial class GenerationBTablesOnPostgresTests
             await host.SettleAsync(tableId, clients);
         }
 
-        // Every 251 says the next seat is to act; six of them — after which a free trick is led — and no other say nR.
+        // Every 251 says the next seat is to act, and whether a free trick follows it: nR true on six of them, false on every other.
         var moves = clients[3].Of(TienLenWire.Move);
         Assert.Equal(24, moves.Count);
         Assert.All(moves, move => Assert.Equal(3L, (long)move["tP"]!["pS"]!));
-        Assert.Equal([6, 10, 14, 18, 21, 23], moves.Select((move, index) => (move, index)).Where(each => each.move.ContainsKey("nR")).Select(each => each.index));
+        Assert.All(moves, move => Assert.Contains(move["nR"]?.GetValueKind(), new JsonValueKind?[] { JsonValueKind.True, JsonValueKind.False }));
+        Assert.Equal([6, 10, 14, 18, 21, 23], moves.Select((move, index) => (move, index)).Where(each => (bool)each.move["nR"]!).Select(each => each.index));
 
         // A went out on its 2♥, and B's four sixes chopped it: A pays one stake, named on the chop.
         var chop = (JsonObject)moves[20]["fP"]!;

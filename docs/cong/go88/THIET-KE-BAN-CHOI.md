@@ -371,14 +371,17 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
 - `Games.TienLen`: `RoundOutcome.LastPlay` / `LastPlaySeat` = nước kết thúc ván và ghế đánh nó (bản đánh tới khi đủ hạng: khác nước cuối
   của người nhất; bản người đầu về là hết: trùng; ăn trắng: không có). Thêm thuộc tính, không đổi luật hay tiền.
 - Host (`TienLenRound`, chỉ khi `RoundEnding.AllPlaced`):
-  - `PlaceTaken`, `NeverPlayedOut` không sinh khung; `TrickReset` trong bước ⇒ 251 của bước mang `nR: true`
-    (`StakeMultiplesFrames.FreeTrick`); một bước có `nR` mà không đúng một khung ⇒ ném lỗi;
+  - `PlaceTaken`, `NeverPlayedOut` không sinh khung; mọi 251 mang `nR` (`StakeMultiplesFrames.MarkTrick`): `true` khi có `TrickReset`
+    trong bước, `false` ở mọi 251 khác; một bước có `nR: true` mà không đúng một khung ⇒ ném lỗi. Trước e2e chỉ gửi `nR: true`; đổi
+    sang mọi 251 theo lựa chọn (A) của lead cổng 15/12, vì vá V1 chỉ thôi đoán ở 251 có `nR` (mục 8, V1);
   - 252: `StakeMultiplesFrames.Finished` / `InstantWin` với `LossMark` mỗi ghế, lấy từ quyết toán (`HOP-DONG-BAN-CHOI.md` §9.3);
   - từ chối mở vòng bằng 4 đôi thông: `TienLenWords.FourPairStraightMayNotLead`.
 - Mức cược: `TienLenGame` thử `HoldFor` với mọi mức và mọi số người lúc dựng ⇒ một mức lẻ ở 3001 làm game không dựng được.
 - Bài:
-  - `StakeMultiplesFramesTests`: golden 252 "D bét, C ba", bàn 2, ăn trắng có `lT`, golden `nR` (đánh và bỏ lượt), các trường hợp ném lỗi;
-  - `StakeMultiplesRoundTests`: một ván bàn 4 qua host không DB — người về rồi nước cuối bị chặt, cóng, `nR` đúng 6 chỗ, 252 golden;
+  - `StakeMultiplesFramesTests`: golden 252 "D bét, C ba", bàn 2, ăn trắng có `lT`, golden `nR` true và false (đánh và bỏ lượt), các
+    trường hợp ném lỗi;
+  - `StakeMultiplesRoundTests`: một ván bàn 4 qua host không DB — người về rồi nước cuối bị chặt, cóng, `nR` có mặt ở mọi 251 và `true`
+    đúng 6 chỗ, 252 golden;
     câu 4 đôi thông; ăn trắng `lT` 2 / 0;
   - `GenerationBTablesOnPostgresTests.MienNam.cs`: bốn người thật, gid 11 trên host Hitclub + PG, quyết toán dưới 3001, tiền không sinh
     không mất, `m` của 252 khớp DB;
@@ -390,7 +393,7 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
 
 | Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
 |---|---|---|---|
-| V1 | Miền Nam: mở vòng mới theo server — bỏ phần tự đoán vòng mới khi có người về (`TLMN:639-650`) và đếm bỏ lượt (`TLMN:981-1002`); server báo vòng mới bằng `nR: true` ở cấp ngoài của 251 (B5 đã gửi; `HOP-DONG-BAN-CHOI.md` §9.3) | luật backend: nước cuối của người về chặt được; ghế cóng bị loại | sau người về, người kế còn trong vòng được chặn nước cuối thay vì được đánh tự do |
+| V1 | Miền Nam: mở vòng mới theo server — bỏ phần tự đoán vòng mới khi có người về (`TLMN:639-650`) và đếm bỏ lượt (`TLMN:981-1002`); server báo vòng mới bằng `nR: true` ở cấp ngoài của 251 (B5 đã gửi; `HOP-DONG-BAN-CHOI.md` §9.3). Bản vá trong hai bản ứng viên (Go88 `6c6370ff7`, Hitclub `7c84fc633`) chỉ thôi đoán ở 251 CÓ `nR`; 251 không có `nR` thì vẫn đoán như cũ ⇒ server cổng nay gửi `nR` (`true`/`false`) trên mọi 251 của 3001 (lead cổng chốt (A) 15/12; không phải vá client) | luật backend: nước cuối của người về chặt được; ghế cóng bị loại | sau người về, người kế còn trong vòng được chặn nước cuối thay vì được đánh tự do |
 | V2 | popup tạo bàn: không bắt buộc mật khẩu ở 1/2/11, và ở Mậu Binh 4 + Phỏm 8 của làn "Game bài 2" (cùng nhánh TBV:60; lead 14/12) (`T631/TaoBanViewController.ts:122`) | backend chưa có bàn mật khẩu | tạo được bàn công khai |
 | V3 | Sâm: hiện câu từ chối (`SLS:24` ghi đè popup lỗi bằng hàm rỗng) | client kém: nước bị từ chối im lặng | thấy lời từ chối như Tiến Lên |
 | V4 | chỉ khi K8 đỏ: màn Đếm Lá đặt `GAME.TIENLEN` (`TLDLS:15`) | lỗi bản dịch ngược | không |

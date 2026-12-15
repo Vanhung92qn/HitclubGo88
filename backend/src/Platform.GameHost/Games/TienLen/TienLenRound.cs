@@ -188,9 +188,10 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
 
-        // A round played until every place is taken (Miền Nam, 3001) marks the step's one 251 when a free trick follows it (nR,
-        // StakeMultiplesFrames.FreeTrick): its client opens the trick on that and works out none.
-        var freeTrick = state.Rules.RoundEnding == RoundEnding.AllPlaced && events.Any(happened => happened is TrickReset);
+        // A round played until every place is taken (Miền Nam, 3001) marks each 251 with whether a free trick follows it (nR,
+        // StakeMultiplesFrames.MarkTrick): its client opens the trick on nR true and, on a 251 that carries nR, works out none. A round
+        // that ends at the first out marks none (null).
+        bool? freeTrick = state.Rules.RoundEnding == RoundEnding.AllPlaced ? events.Any(happened => happened is TrickReset) : null;
         foreach (var happened in events)
         {
             switch (happened)
@@ -211,7 +212,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
                     break;
                 case TrickReset:
                     // No frame of its own: the client clears its table by counting the passes it was told — or, in a round played
-                    // until every place is taken, on the nR of the 251 just told.
+                    // until every place is taken, on the nR true of the 251 just told.
                     break;
                 case PlaceTaken or NeverPlayedOut:
                     // No frame: the 251 of the play tells the seat's last cards, and the client counts it out (TLMN:608, 634); a seat
@@ -226,7 +227,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
             }
         }
 
-        if (freeTrick && tell.Count != 1)
+        if (freeTrick == true && tell.Count != 1)
         {
             throw new InvalidOperationException("A free trick follows one 251, the step's own.");
         }

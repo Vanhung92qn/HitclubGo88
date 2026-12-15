@@ -8,7 +8,7 @@ namespace Platform.Protocol.TienLen.StakeMultiples;
 /// HOP-DONG-BAN-CHOI.md §9.3), each spelled exactly as the client reads it. TLMN = subgames/tlmnremake/scripts/T738/
 /// TLMNRemakeController.ts of the Go88 client (Hitclub's is T739/TLMNRemakeController.ts, the same lines but its imports). A round
 /// there is played until every place is taken, so two frames are its own:
-/// the result (252), which names a place and a loss mark on every row, and the mark of a free trick on a 251 (<c>nR</c>).
+/// the result (252), which names a place and a loss mark on every row, and the mark on every 251 of whether a free trick follows it (<c>nR</c>).
 /// Every other frame of the round is <see cref="TienLenFrames"/>'. Every name is written out — no naming policy: <c>fP</c>,
 /// <c>dCs</c>, <c>wI</c>, <c>lT</c>, <c>whR</c>, <c>nR</c> are case-exact.
 /// </summary>
@@ -27,22 +27,25 @@ public static class StakeMultiplesFrames
 
     /// <summary>
     /// A 251 (<see cref="TienLenFrames.Played(long, IReadOnlyList{int}, long, long?, long?, TableWireKind)"/> or
-    /// <see cref="TienLenFrames.Passed(long, long, TableWireKind)"/>) after which the seat of its <c>tP</c> leads a free trick:
-    /// <c>nR: true</c> at the top level. Its client patch V1 (docs/cong/go88/THIET-KE-BAN-CHOI.md §8) opens the new trick on it and
-    /// no longer works one out — the client counts passes against the seats it thinks still hold cards, and a seat knocked out for
-    /// never playing still holds thirteen (TLMN:981-1002); and when a seat goes out it guesses a new trick the rules do not have
-    /// (TLMN:639-650: the last play of a seat that went out can still be beaten, and chopped). Sent on no other 251.
+    /// <see cref="TienLenFrames.Passed(long, long, TableWireKind)"/>) marked with whether the seat of its <c>tP</c> leads a free
+    /// trick after it: <c>nR: true</c> at the top level when it does, <c>nR: false</c> on every other 251 of the round. Its client
+    /// patch V1 (docs/cong/go88/THIET-KE-BAN-CHOI.md §8) opens the new trick on <c>nR: true</c> and works none out on a 251 that
+    /// carries <c>nR</c> — on one without it the patched client still guesses as the unpatched one did (Go88's release candidate
+    /// 6c6370ff7, Hitclub's 7c84fc633: TLMN:627, 661-680, 689, 706, "without nR the old guess below stays"): it counts passes against
+    /// the seats it thinks still hold cards, and a seat knocked out for never playing still holds thirteen (unpatched TLMN:981-1002);
+    /// and when a seat goes out it opens a new trick the rules do not have (unpatched TLMN:639-650: the last play of a seat that went
+    /// out can still be beaten, and chopped). So every 251 of the round is marked (lead 15/12, after e2e E4b).
     /// </summary>
-    public static JsonArray FreeTrick(JsonArray move)
+    public static JsonArray MarkTrick(JsonArray move, bool freeTrick)
     {
         ArgumentNullException.ThrowIfNull(move);
         if (move is not [JsonValue kind, JsonObject payload] || kind.GetValue<long>() != TableWire.ExtensionResponse
             || payload["cmd"] is not JsonValue cmd || cmd.GetValue<long>() != TienLenWire.Move || payload.ContainsKey("nR"))
         {
-            throw new ArgumentException("A free trick is marked on a 251, once.", nameof(move));
+            throw new ArgumentException("A 251 is marked once, and only a 251.", nameof(move));
         }
 
-        payload["nR"] = JsonValue.Create(true);
+        payload["nR"] = JsonValue.Create(freeTrick);
         return move;
     }
 

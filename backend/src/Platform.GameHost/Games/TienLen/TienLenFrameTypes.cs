@@ -128,8 +128,11 @@ internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Sea
 /// </param>
 /// <param name="ChoppedSeat">The seat chopped, who pays <paramref name="ChopAmount"/>: the generation-B wire names its player (<c>fP.puid</c>).</param>
 /// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>).</param>
-/// <param name="FreeTrick">The next seat leads a free trick, in a round played until every place is taken: <c>nR</c> (<see cref="StakeMultiplesFrames.FreeTrick"/>).</param>
-internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire, bool FreeTrick) : TableFrame
+/// <param name="FreeTrick">
+/// In a round played until every place is taken, whether the next seat leads a free trick: <c>nR</c> true or false
+/// (<see cref="StakeMultiplesFrames.MarkTrick"/>); null in a round that ends at the first out, whose 251 has no <c>nR</c>.
+/// </param>
+internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire, bool? FreeTrick) : TableFrame
 {
     public override JsonArray ToWire()
     {
@@ -140,18 +143,21 @@ internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat>
             ChopAmount,
             ChopAmount is null || ChoppedSeat is not { } chopped ? null : TienLenWireValues.Player(Seats, chopped),
             Wire);
-        return FreeTrick ? StakeMultiplesFrames.FreeTrick(frame) : frame;
+        return FreeTrick is { } free ? StakeMultiplesFrames.MarkTrick(frame, free) : frame;
     }
 }
 
 /// <summary>251 for a pass — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>
-/// <param name="FreeTrick">The pass ended the trick in a round played until every place is taken: <c>nR</c>.</param>
-internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKind Wire, bool FreeTrick) : TableFrame
+/// <param name="FreeTrick">
+/// In a round played until every place is taken, whether the pass ended the trick: <c>nR</c> true or false; null in a round that
+/// ends at the first out, whose 251 has no <c>nR</c>.
+/// </param>
+internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKind Wire, bool? FreeTrick) : TableFrame
 {
     public override JsonArray ToWire()
     {
         var frame = TienLenFrames.Passed(PlayerId, NextPlayerId, Wire);
-        return FreeTrick ? StakeMultiplesFrames.FreeTrick(frame) : frame;
+        return FreeTrick is { } free ? StakeMultiplesFrames.MarkTrick(frame, free) : frame;
     }
 }
 

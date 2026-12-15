@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.GameHost.Games.TienLen;
@@ -58,16 +59,17 @@ public sealed class StakeMultiplesRoundTests
             moves.Add(Assert.Single(Frames(step)));
         }
 
-        // A free trick is led after six of them — the three passes that end a trick, the fourth seat's or, once D is knocked out and A
-        // is out, the third's — and after no other: nR on those, on none of the rest (not on A's last card, which B may still beat).
+        // Every 251 says whether a free trick follows it. One is led after six of them — the three passes that end a trick, the fourth
+        // seat's or, once D is knocked out and A is out, the third's — and after no other: nR true on those, nR false on the rest (on A's
+        // last card too, which B may still beat: a 251 without nR would leave the patched client to open a trick there).
+        Assert.All(moves, move => Assert.Contains(move[1]!["nR"]?.GetValueKind(), new JsonValueKind?[] { JsonValueKind.True, JsonValueKind.False }));
         Assert.Equal(
             [6, 10, 14, 18, 21, 23],
-            moves.Select((move, index) => (move, index)).Where(each => each.move[1]!.AsObject().ContainsKey("nR")).Select(each => each.index));
-        Assert.All(moves.Where(move => move[1]!.AsObject().ContainsKey("nR")), move => Assert.True((bool)move[1]!["nR"]!));
+            moves.Select((move, index) => (move, index)).Where(each => (bool)each.move[1]!["nR"]!).Select(each => each.index));
 
         // A goes out on the 2♥: an ordinary 251 of its one card, B to act. B's four sixes name A as the seat that pays one stake.
         Assert.Equal(
-            $$$"""[5,{"cmd":251,"fP":{"uid":"{{{Uid(0)}}}","pS":1,"dCs":{{{Wire("2h")}}}},"tP":{"uid":"{{{Uid(1)}}}","pS":3}}]""",
+            $$$"""[5,{"cmd":251,"fP":{"uid":"{{{Uid(0)}}}","pS":1,"dCs":{{{Wire("2h")}}}},"tP":{"uid":"{{{Uid(1)}}}","pS":3},"nR":false}]""",
             moves[19].ToJsonString());
         Assert.Equal(
             (Uid(0), 1_000L, -1_000L, Uid(2)),
