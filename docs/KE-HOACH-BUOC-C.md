@@ -748,6 +748,7 @@ Rủi ro:
 | Q10 | LoadGen sang `backend/sunwin/tools/` ở bước TienLen, AssemblyName giữ | 4.4, 5.3, 7.1 |
 | Q11 | Tỉa các bản bàn Sunwin khỏi bản chép HitclubGo88 nếu tách được theo tệp; dính trong tệp chung thì để E | 6.4 |
 | Q12 | Lead đối chiếu `sunwin_frozen.py` với `game_families.py list` + `family_step_check.py move`, không hỏi chủ từng họ; lệch ⇒ dừng, hỏi chủ | 8 |
+| Q13 | Cho dời **nguyên thành viên tĩnh thuần** (thân không đổi một byte, không đọc trạng thái, không phụ thuộc họ): chính sách dòng chat của `TaiXiuChatCommand` sang lớp khung chat, `XengSession.ChatLine` sang khung cc30; lớp cũ gọi lớp mới. Verify như mọi dời ở C0.5 (so byte từng thành viên, so IL). Thành viên nào đòi sửa thân ⇒ DỪNG, báo lead | 3.2, 3.3, 4.4 (C0.5), 10.2 |
 
 Lead soát bản đủ (16/12) và yêu cầu bốn sửa, đã làm trong plan:
 - C0.5 chỉ là dời thuần, có so byte, so IL, giữ giá trị hằng; soát một vòng đọc diff (3.2, 4.4);
@@ -756,6 +757,8 @@ Lead soát bản đủ (16/12) và yêu cầu bốn sửa, đã làm trong plan:
 - lý do giữ tên lớp không phải `CLAUDE.md` §7 (5.1).
 
 ### 10.2 Còn mở, cần lead
+
+Không còn câu mở: Q13 lead đã quyết ngày 16/12 (bảng 10.1, cho dời). Phần dưới giữ lại để biết vì sao có quyết định đó.
 
 - **Q13: hai nhóm hàm tĩnh thuần trong khung ván.** Đọc mã để viết C0.5 thì thấy hai thứ không phải "kiểu" hay "hằng":
   - **chính sách dòng chat** của `TaiXiuChatCommand`: `Line`, `Showable`, các hàm riêng `IsFiller`, `IsBidiControl`, `IsDefaultIgnorable` và các

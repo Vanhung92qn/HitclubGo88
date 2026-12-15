@@ -27,8 +27,9 @@ Mục mới nhất ở trên cùng.
   bản bàn Sunwin tỉa nếu tách được theo tệp; lead tự đối chiếu `sunwin_frozen.py`. Bốn sửa: C0.5 dời thuần; C0.2 đo analyzer trước (bề mặt
   công khai mới có thể bắn cả nghìn lỗi CA), chỉ tắt luật bề mặt trong `.Frame`; thêm thời gian test (bài gateway Aviator khoảng 40 phút,
   BanCa GameHost 17–21 phút); bỏ dẫn sai `CLAUDE.md` §7.
-- **Chờ lead**: Q13, hai nhóm hàm tĩnh thuần (chính sách dòng chat, `XengSession.ChatLine`) không phải kiểu hay hằng. Không dời thì Tài Xỉu không
-  rời platform được.
+- **Q13**: hai nhóm hàm tĩnh thuần (chính sách dòng chat, `XengSession.ChatLine`) không phải kiểu hay hằng. Không dời thì Tài Xỉu không
+  rời platform được. **Lead quyết 16/12: cho dời nguyên thành viên tĩnh thuần** (thân không đổi một byte; so byte, so IL; đòi sửa thân ⇒ dừng).
+- **Gộp**: lead gộp main (fast-forward `d2118191`); doc_refs sạch, `test_game_families` 14/14, `sunwin_frozen` 0 tệp Sunwin.
 
 ## 2026-12-16 — Tái cấu trúc: kế hoạch bước D (migration, image, triển khai theo dòng, cửa ngõ 80/443)
 
