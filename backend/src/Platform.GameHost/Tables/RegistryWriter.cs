@@ -98,7 +98,7 @@ internal sealed class RegistryWriter(
 
                 using var woken = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 var handed = _wake.Reader.WaitToReadAsync(woken.Token).AsTask();
-                var due = Task.Delay(again, time, woken.Token);
+                var due = Task.Delay(TableClock.WholeMilliseconds(again), time, woken.Token);
                 await Task.WhenAny(handed, due);
                 await woken.CancelAsync();
                 await Task.WhenAll(Ended(handed), Ended(due));

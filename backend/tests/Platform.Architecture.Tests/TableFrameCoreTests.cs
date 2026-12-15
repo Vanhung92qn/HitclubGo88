@@ -84,7 +84,7 @@ public sealed partial class TableFrameCoreTests
             .ToList();
 
         Assert.True(offenders.Count == 0, "A callback that runs when time is up:\n" + string.Join('\n', offenders));
-        Assert.Contains("Task.Delay(until, time, woken.Token)", Sources.Value["TableClock.cs"], StringComparison.Ordinal);
+        Assert.Contains("Task.Delay(WholeMilliseconds(until), time, woken.Token)", Sources.Value["TableClock.cs"], StringComparison.Ordinal);
     }
 
     [Fact]

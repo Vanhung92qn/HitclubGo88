@@ -403,6 +403,48 @@ public sealed class RegistryWriterTests
         await loop;
     }
 
+    /// <summary>
+    /// A pause that ends a part of a millisecond off: the loop sleeps through it once, never less, and writes at its end. A delay
+    /// on a TimeProvider counts whole milliseconds, cut down: a pause under a millisecond was no sleep at all, and one of 5.7 ms
+    /// a sleep of 5 that woke the loop before the pause ended — the loop then went round, sending nothing, until the clock
+    /// moved on. A jittered pause, as production's, nearly always ends on a part of a millisecond.
+    /// </summary>
+    [Theory]
+    [InlineData(5_000)]
+    [InlineData(57_000)]
+    public async Task The_loop_sleeps_through_a_pause_a_part_of_a_millisecond_long_once_never_less(long ticks)
+    {
+        var stage = new Stage();
+        var pause = TimeSpan.FromTicks(ticks);
+        var writer = new RegistryWriter(stage.Store, _ => RowHeld.No, RetryJitter.None, stage.Time, Policy with { RegistryRetryFirst = pause }, TableMetrics.Unread, stage.Log);
+        var row = stage.Row(0, 1001);
+        stage.Store.RegistryUnavailable = true;
+        writer.SeatEnded(row);
+        var written = writer.WhenWrittenAsync(Ct);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        // On the pool: a loop that never sleeps would hold the test's own thread.
+        var loop = Task.Run(() => writer.RunAsync(stop.Token), Ct);
+        try
+        {
+            await stage.Time.AsleepAsync(1, describe: () => $"The writer's loop never slept through a pause of {pause.TotalMilliseconds} ms ({stage.Store.Calls.Count} statement(s) sent).");
+            Assert.True(stage.Time.LastDue >= pause, $"The loop slept {stage.Time.LastDue.TotalMilliseconds} ms through a pause of {pause.TotalMilliseconds} ms.");
+            Assert.True(stage.Time.LastDue - pause < TimeSpan.FromMilliseconds(1), $"The loop slept {stage.Time.LastDue.TotalMilliseconds} ms through a pause of {pause.TotalMilliseconds} ms.");
+            Assert.Single(stage.Store.Calls);
+
+            stage.Store.RegistryUnavailable = false;
+            stage.Time.Advance(stage.Time.LastDue);
+            await written;
+            Assert.Equal(2, stage.Store.Calls.Count);
+            Assert.Equal(1, stage.Time.Woken);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await loop;
+        }
+    }
+
     [Fact]
     public async Task A_loop_that_ends_on_a_fault_says_so_once_and_lets_the_fault_go_on_to_whoever_supervises_it()
     {
