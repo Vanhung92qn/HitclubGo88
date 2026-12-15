@@ -544,7 +544,9 @@ theo §8 câu 3.
         (`startConnect` khi có token mà chưa đăng nhập: do token giả của khung e2e).
   - Không migration. Không đụng GameHost. Sunwin không đổi byte: chỉ hồ sơ đời B, sảnh đời B và Caddyfile cổng.
   - Ô Go88 hiện cả trên bản phát hành Go88 41bdc9a86, nhưng bản đó chưa có V14 ⇒ bấm ra "Không thể kết nối tới máy chủ!" tới khi chủ phát
-    hành ứng viên. Hôm nay ô Hitclub cũng như vậy (404 ở trang tĩnh) tới khi V6 deploy. Hỏi lead: giữ, hay chặn ô Go88 tới bản phát hành.
+    hành ứng viên. Hôm nay ô Hitclub cũng như vậy (404 ở trang tĩnh) tới khi V6 deploy.
+  - **Lead cổng soát tĩnh V6 ĐẠT (15/12)**, duyệt hai chỗ khác kế hoạch. GIỮ ô Go88, không chặn: bản phát hành 41bdc9a86 hiện sảnh trống nên
+    chưa ai bấm được ô, và chủ dặn "cứ mở cho hiện full"; khi chủ phát hành ứng viên mang V14, ô chạy luôn.
 
 **V7 — vá client (làn Client) + mở.**
 - Vá client, nêu trong `CLAUDE.md` §7 là được sửa thẳng. Ba vá đầu của kế hoạch ĐÃ CÓ: là V14 của làn Client (13/12; đo ở §7 V6):
@@ -556,6 +558,9 @@ theo §8 câu 3.
   - số dư dưới 1 000 không dấu chấm: đọc `Number(String(t.balance).replace(/\./g, ""))` ở VUI:47-52, 93-95 (§7 V3; lead cổng DUYỆT 15/12);
   - tắt lớp "đang tải" trước popup khi lệnh cược bị từ chối: `hideLoading()` ở VVC:419-420 (§7 V4; lead cổng DUYỆT 15/12).
 - Viết đặc tả các vá này vào `VA-CLIENT.md` của từng cổng, trạng thái CHỜ GÓI; làn Client đời B áp vào bản build gộp kế (§8.1 câu 5).
+  **Xong 15/12**: vá V-VO-1, V-VO-2, V-VO-3, mục "Chờ gói … — V7 Volta của làn Live đời B" của [`go88/VA-CLIENT.md`](go88/VA-CLIENT.md) và
+  [`hitclub/VA-CLIENT.md`](hitclub/VA-CLIENT.md). V-VO-1 thêm một cờ so với §8.1 câu 5: chỉ gửi lại 1805 khi hộp chat đang mở (hộp đã đóng thì
+  không đăng ký lại).
 - **Thiếu V14 thì Volta không vào được.** Client hỏi setting ở `gali.sb21.net` (VCM:55-57). CSP của cổng chỉ cho `connect-src 'self'`
   (`deploy/portal/Caddyfile:37`) nên bị chặn. Nhánh dự phòng tải từ GitHub (VLS:116-145) cũng bị chặn. Client hiện "Không thể kết nối tới máy
   chủ!" rồi về sảnh (VLS:147-154). Theo bản phát hành (đo 15/12 bằng `git merge-base --is-ancestor`):
@@ -565,7 +570,7 @@ theo §8 câu 3.
     - số dư dưới 1 000 hiện sai nhãn (người chơi đó không cược được, tối thiểu 1 000);
     - cược bị từ chối: lớp "đang tải" che popup chữ 20 s.
     Ba lỗi trên đọc từ mã, chưa đo trên client thật.
-  - Thiếu không chỉ chat ⇒ không rơi vào ngoại lệ của §8.1 câu 6. Lead chốt có mở 313 trên Hitclub sau V6 hay chờ bản client mang V7.
+  - Thiếu không chỉ chat ⇒ không rơi vào ngoại lệ của §8.1 câu 6. Lead cổng chốt lại sau V6: mở không chờ V7 (§8.1 câu 6).
 - → verify: build client; nhật ký mạng không có `sb21`, `sportb2`, `githubusercontent`; CSP sạch.
 - Chủ thử trên client thật của hai cổng: vào game, cược Nhà / Khách, thấy kết quả và MD5, lịch sử, video, chat.
 
@@ -622,6 +627,9 @@ theo §8 câu 3.
    - Làn Client đời B áp vào bản build gộp kế; em không tự build client; phát hành vẫn chờ chủ.
 6. **Công tắc 313 hai cổng**: giữ ĐÓNG. Mở theo luật "game xong thì mở" khi V1–V6 đã lên main và deploy hai cổng, VÀ bản client mang V7 đã
    phát hành — trừ khi thiếu V7 vẫn chơi được (chỉ thiếu chat sau khi nối lại) thì mở sau V6. Phải ghi rõ thiếu V7 thì cái gì hỏng (V7).
+   - **Lead cổng chốt lại sau V6 (15/12)**: MỞ 313 trên CẢ HAI cổng khi V4 + V5 + V6 đã deploy hai cổng và lead kiểm xong; không chờ bản client
+     mang V7. Phải có V4: thiếu nó, cược đời B nhận câu trả lời dạng Sunwin. Ba vá V7 còn thiếu chỉ là giao diện, không chạm tiền; chủ muốn mở
+     để thử. Go88 mở luôn vì vô hại: bản phát hành 41bdc9a86 không vào được, ứng viên vào được ngay khi phát hành.
 7. **Thứ tự**: Volta SAU C5 C1–C7.
 
 ## 9. Đính chính tài liệu

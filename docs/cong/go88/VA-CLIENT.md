@@ -1432,3 +1432,50 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
     - Sau vá, `faqKeyOf("taixiujp")` = `c5TaiXiuJp` (đo), như `c5BauCua` của Bầu Cua.
     - Server gửi `popupFAQRemoteConfig = {}`, nên hôm nay người chơi chưa thấy khác. Đã báo làn Live: dòng "TXJ không khoá — cần `faqKey`" của
       [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §8.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — V7 Volta của làn Live đời B
+
+Ba vá V7 của Volta (gid 313), lead cổng duyệt 15/12 ([`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V7, §8.1 câu 5). Làn Live đời
+B chỉ đọc client: làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Chưa commit, chưa build, chưa phát hành.
+- Ba vá đầu của V7 trong plan (setting cùng origin, bỏ GitHub, bỏ oauth) ĐÃ LÀM: là V14 ở trên. Còn đúng ba vá dưới đây.
+- Dòng dẫn là của `6c6370ff7`; năm tệp dưới không đổi tới HEAD `fd806d6ac` của nhánh. Mã Volta của Hitclub trùng Go88 từng dòng, trừ đường
+  import và số thư mục; `MiniGameNode.ts` và `GameDefine.ts` khác dòng (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
+- Server không đổi: chat 1805/1806/1811 trên socket mini (V5), `balance` chuỗi có dấu chấm nghìn (V3), trả lời cược bị từ chối có
+  `errorCode` + `message` (V4).
+- Công tắc 313 (lead cổng 15/12): mở trên hai cổng sau khi backend V4 + V5 + V6 deploy, KHÔNG chờ ba vá này (chỉ là giao diện, không chạm tiền).
+
+- **Vá V-VO-1 — Volta: hộp chat đang mở thì đăng ký lại chat sau khi socket mini nối lại.** Tệp `T125/VoltaPlugin.ts`, `T589/MiniGameNode.ts`.
+  - Lỗi (đọc mã): hộp chat gửi 1805 (`SUBSCRIBE_CHAT`) khi bật, 1806 khi tắt (`subgames/vo/scripts/T755/VoChatController.ts:112-121`, qua
+    `EVENT_MESSAGE_VO_TO_GAME` tới `VoltaPlugin.onReceiveMessageFromVolta`, `:57-66`). Socket mini nối lại là kết nối mới: server không còn
+    nhớ đăng ký. `VoltaPlugin.OnReconectSuccess` (`:31-36`) gửi lại 1805 nhưng không ai gọi. Sportsbook có cùng hàm và được gọi ở
+    `MiniGameNode.onLoginMiniSuccess` (`:915-918`) khi `currentScene` là Sportsbook.
+  - Hệ quả: sau khi socket mini nối lại, hộp chat Volta đang mở không nhận dòng mới tới khi người chơi đóng rồi mở lại hộp chat.
+  - Vá:
+    - `VoltaPlugin.ts`: thêm cờ `isChatSubscribed` (mặc định `false`). Trong `onReceiveMessageFromVolta`: nhánh `SUBSCRIBE_CHAT` (`:57`) đặt
+      `true`, nhánh `UNSUBSCRIBE_CHAT` (`:62`) đặt `false`. `OnReconectSuccess` chỉ gửi 1805 khi cờ là `true`.
+    - `MiniGameNode.ts`, `onLoginMiniSuccess` (`:915-918`): thêm, cạnh nhánh Sportsbook, `if (currentScene == GameConfigs.SceneName.Volta)
+      VoltaPlugin.getInstance().OnReconectSuccess();` (`SceneName.Volta` = `"VoMainScene"`, `T063/GameDefine.ts:111`; `VoltaPlugin` đã
+      import ở `:43`).
+    - Cờ để hộp chat đóng không bị đăng ký lại: server sẽ đẩy dòng tới một hộp chat không nghe.
+  - **Người chơi thấy gì khác:** sau khi mạng chập chờn, hộp chat Volta đang mở tiếp tục nhận dòng mới. Lịch sử `cH` gửi lại như khi mở hộp
+    chat; trang đã bỏ dòng có `tst` trùng (V5).
+  - Cách kiểm (Preview, hồ sơ có `voltaConfig`, socket mini giả hoặc backend local): vào Volta, mở hộp chat (1 lần 1805), đóng socket mini để
+    nó tự nối lại ⇒ sau `onLoginMiniSuccess` thêm đúng một 1805. Lặp với hộp chat đã đóng ⇒ 0 lần 1805. Ngoài Volta (sảnh) ⇒ 0. Đối chứng
+    `6c6370ff7`: 0 lần 1805 sau khi nối lại.
+
+- **Vá V-VO-2 — Volta: số dư không có dấu chấm cũng đọc thành số.** Tệp `T751/VoUserInfo.ts`.
+  - Lỗi (đọc mã): `InitData` (`:47-52`) và `RequestUserBalance` (`:93-95`) chỉ `parseInt` khi chuỗi `balance` có dấu chấm; số dư dưới 1 000
+    (vd. `"500"`) giữ nguyên chuỗi. Hoạt ảnh số dư cộng bằng `+=` (`T760/VoUtils.ts:263-270`) ⇒ nối chuỗi khi số dư CŨ là chuỗi.
+  - Vá: cả hai chỗ đọc `Number(String(x.balance).replace(/\./g, ""))` (`x` là `t` ở `:47-52`, `i` ở `:93-95`), bỏ nhánh `indexOf`.
+  - **Người chơi thấy gì khác:** nhãn số dư đúng khi số dư dưới 1 000. Người đó không cược được (tối thiểu 1 000), nên chỉ nhãn bị ảnh hưởng.
+  - Cách kiểm (Preview, gọi hàm đã biên dịch): `InitData({balance: "500"})` rồi `RequestUserBalance` trả `"1.500"` ⇒ nhãn ra 1,500, `balance`
+    là số. Đối chứng `6c6370ff7`: `balance` là chuỗi `"500"`, hoạt ảnh nối chuỗi.
+
+- **Vá V-VO-3 — Volta: cược bị từ chối thì tắt lớp "đang tải" trước popup.** Tệp `T762/VoVoltaController.ts`.
+  - Lỗi (đọc mã, có sẵn trong client gốc): `requestPlaceBet` bật lớp "đang tải" (`:409`). Nhánh từ chối (`:419-420`) hiện popup chữ rồi
+    `return`, không `hideLoading()`; chỉ nhánh thành công (`:433`) và nhánh lỗi HTTP (`:435`) tắt. Lớp "đang tải" (zIndex `TOP + 1e4`,
+    `T641/CommonPrefabsManager.ts:215`) nằm TRÊN popup chữ (`TOP + 1e3`, `:358`, `:398`) và chỉ tự tắt sau 20 s (`:228-231`).
+  - Vá: gọi `CommonPrefabsManager.getInstance().hideLoading();` ngay trong nhánh từ chối, trước `return` (`:419-420`).
+  - **Người chơi thấy gì khác:** cược bị từ chối (hết giờ, không đủ số dư, vượt mức…) thì popup chữ hiện ngay, không bị che 20 s.
+  - Cách kiểm (Preview, `urlAPIPlaceBet` trả `{"errorCode":1,"message":"Số dư không đủ"}`): sau lời trả lời, lớp "đang tải" tắt và popup
+    hiện trong cùng khung hình. Đối chứng `6c6370ff7`: lớp "đang tải" còn tới 20 s.

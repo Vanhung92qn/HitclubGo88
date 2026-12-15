@@ -810,3 +810,17 @@ Dòng dẫn là của `7c84fc633`; bốn tệp không đổi tới HEAD `58165b1
 - Làn Client, 15/12: commit `3af144a63` trên `portal/hitclub-m1`, cùng ba vá như Go88 `fd806d6ac`. Dòng sau vá: `C5GameAdapter.ts` cùng
   dòng với Go88; `T063/GameDefine.ts:147` (chú thích `:146`); `T609/PopupSetting.ts:33`. Kiểm: cùng kịch bản, trước (bản build `7c84fc633`)
   / sau (Preview) cùng số với Go88 (mục cùng tên của Go88), kể cả hai chỗ khác đặc tả và khoá FAQ `c5TaiXiuJp` của bàn TXJ.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — V7 Volta của làn Live đời B
+
+Cùng ba vá V-VO-1, V-VO-2, V-VO-3 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và
+cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V7). Làn Client làm commit; chưa build.
+- Ba vá đầu của V7 trong plan đã làm: V14 (`a1e93410e`), có trong bản phát hành `a4589828e`. Vì vậy sau V6 Volta vào được trên Hitclub, chỉ
+  thiếu ba vá này (giao diện).
+- Dòng dẫn là của `7c84fc633`; năm tệp không đổi tới HEAD `3af144a63` của nhánh. Ở Hitclub chỉ khác:
+  - mã Volta trùng Go88 từng dòng, trừ đường import và số thư mục: `T125/VoltaPlugin.ts` (cùng thư mục), `T752/VoUserInfo.ts`,
+    `T763/VoVoltaController.ts`, `subgames/vo/scripts/T756/VoChatController.ts` ⇒ cùng dòng;
+  - V-VO-1: `MiniGameNode.onLoginMiniSuccess` ở `T589/MiniGameNode.ts:910-913`; `SceneName.Volta` ở `T063/GameDefine.ts:112`;
+  - V-VO-3: `T642/CommonPrefabsManager.ts` khác dòng: lớp "đang tải" `TOP + 1e4` ở `:216`, popup chữ `TOP + 1e3` ở `:360`, `:400`, tự tắt ở
+    `:229-232`. Vá vẫn ở `T763/VoVoltaController.ts:419-420`.
+- Công tắc 313 (lead cổng 15/12): mở trên hai cổng sau khi backend V4 + V5 + V6 deploy, không chờ ba vá này.

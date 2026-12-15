@@ -31,8 +31,11 @@ Mục mới nhất ở trên cùng.
   gamehost, 5 đường gần giống rơi về bản phát hành, Caddyfile trước V6 cho 13 FAIL; sảnh Go88 ứng viên trong Chrome headless — ô Volta có
   hoạt ảnh, trước Sportsbook ở sáu tab, bấm ⇒ `VoMainScene` + đúng một `GET /volta/setting?agentId=1` cùng origin, CSP sạch. Không
   migration; không đụng GameHost, tệp seam đông cứng.
-- **Hỏi lead**: ô Go88 hiện cả trên bản phát hành `41bdc9a86` (chưa V14 ⇒ "Không thể kết nối tới máy chủ!"): giữ hay chặn tới bản phát hành;
-  mở 313 trên Hitclub sau V6 hay chờ V7 (§8.1 câu 6).
+- **Lead cổng soát tĩnh ĐẠT (15/12) và chốt**: GIỮ ô Go88 trên bản phát hành `41bdc9a86` (sảnh của bản đó trống; chủ dặn hiện đủ). MỞ 313
+  trên cả hai cổng khi V4 + V5 + V6 đã deploy và lead kiểm xong, không chờ V7 (ba vá còn lại chỉ giao diện) — §8.1 câu 6.
+- **Sau đó, V7 (đặc tả)**: ba vá V-VO-1 (đăng ký lại chat khi socket mini nối lại, chỉ khi hộp chat đang mở), V-VO-2 (số dư không dấu chấm
+  đọc thành số), V-VO-3 (`hideLoading()` trước popup từ chối cược) vào `VA-CLIENT.md` của hai cổng, CHỜ GÓI; làn Client làm commit + Preview.
+  Dòng dẫn đo trên ứng viên; năm tệp không đổi tới HEAD hai nhánh client (`fd806d6ac`, `3af144a63`).
 
 ## 2026-12-15 — Live đời B, Volta V5: chat 313 trên socket mini đời B — 1805 nghe + lịch sử, 1811/1812 nói, mỗi dòng một mốc tăng ngặt (nhánh `portal/live-genb`)
 
