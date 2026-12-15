@@ -269,7 +269,8 @@ mục 2.1):
 
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
 `voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có
-backend của ta (Pha 3), và trỏ về origin cổng (quy tắc 1).
+backend của ta (Pha 3), và trỏ về origin cổng (quy tắc 1). Đã thêm `voltaConfig` (Volta V6, 15/12): chỉ hai khoá tương đối, `urlGetLivestream` và
+`urlWebSocket`, trang nối sau tên miền mà `/volta/setting` của game host trả (`T768/VoConfigManager.ts`:106-120); [`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V6.
 
 **Danh mục khoá cấp một client đọc** [TỰ ĐỌC + script, 12/12]. Đây là danh sách để tra; mục trên mới là phần bắt buộc.
 - `loadServerConfig` đọc 176 khoá. Script tìm `e.<khoá>` trong GCM:740-1309 (lần đọc đầu tiên của mỗi khoá):

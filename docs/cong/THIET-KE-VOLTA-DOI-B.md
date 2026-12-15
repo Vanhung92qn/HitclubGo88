@@ -51,7 +51,7 @@ Mã của ta: **VO/** = `backend/src/Platform.GameHost/Games/Volta/` · **VCR** 
 | Mảng | Client | Ta hôm nay (Sunwin) | Đời B cần |
 |---|---|---|---|
 | Id, cách vào | `GAMEID.VOLTA = "sb_volta"` (MCGH G:185 / H:186). Ô sảnh mở `VoMainScene`. Hằng ở `T589/LobbyConstants.ts`: G:71, 134 / H:72, 135 | 313 `Classic` | `sb_volta` ↔ 313 |
-| Setting | `urlSetting` ghi cứng tới `gali.sb21.net` / `gali-stg.sportb2.com` (VCM:55-61). Đọc `domains.expose/betting/socket/urlVideoJS` (thêm `?link=`), `balance.*`, `isUpdateMoneyFromG` (VCM:78) | `/volta/setting` trả `domains` về ta, và `updateBalance` (VCB:75-90) | **Không đổi thân.** `balance.refreshAPI` chỉ được gán, không ai đọc (VCM:37, 78). `isUpdateMoneyFromG` mặc định `true` (VCM:44). Vá client: setting cùng origin (V7) |
+| Setting | `urlSetting` ghi cứng tới `gali.sb21.net` / `gali-stg.sportb2.com` (VCM:55-61). Đọc `domains.expose/betting/socket/urlVideoJS` (thêm `?link=`), `balance.*`, `isUpdateMoneyFromG` (VCM:78) | `/volta/setting` trả `domains` về ta, và `updateBalance` (VCB:75-90) | **Không đổi thân.** `balance.refreshAPI` chỉ được gán, không ai đọc (VCM:37, 78). `isUpdateMoneyFromG` mặc định `true` (VCM:44). Vá client: setting cùng origin — đã có, là V14 của làn Client (§7 V6, V7) |
 | Ghép URL | `expose` + `voltaConfig` của hồ sơ, ghép đè lên mặc định (RVC:3-21; VCM:108-122) | nhóm REST `/volta` (VCR:37-52) | Trùng đường, trừ hai chỗ. **get-live-link** ra `/volta/volta/streaming/…` ⇒ hồ sơ đè `urlGetLivestream`. **socket** ra `…/ws/volta/ws?…` ⇒ hồ sơ đè `urlWebSocket` (V6) |
 | Xác thực | Chỉ có token sảnh `GamePlayManager.token` = chữ ký `sg_`: header `token` và query `token` (VHM:195-198, 283-289), và `?token=` trên URL socket (RVC:16). Token lạ ở `getUserByToken` ⇒ "Xác thực tài khoản thất bại!" rồi về sảnh (VLS:69-89) | vé agent qua `LiveAgentTickets` (VPG:17-21, 43) | `sg_` ⇒ `AuthenticateSocketAsync`. Lạ ⇒ 401 (V1) |
 | Mã HTTP | **GET**: 500 ⇒ báo lỗi; ≥ 418 (cả 503 và 429) ⇒ popup bảo trì rồi về sảnh; 404–417 ⇒ chữ bảo trì; 400–403 ⇒ báo lỗi (VHM:151-169). **POST**: 2xx có thân ⇒ xử lý; ≥ 500 ⇒ lỗi; 418–499 ⇒ bảo trì; còn lại (kể cả 2xx rỗng) ⇒ báo lỗi bằng `message` (VHM:236-258) | 503 khi không đọc được vé, khi không có tài khoản chính (VPG:26; VCR:66-75); 503 + `{errorCode:418}` cho setting lúc bảo trì (VCR:57-60) | Lỗi tạm ⇒ 500. Bảo trì giữ 503 + 418 (V1) |
@@ -456,7 +456,7 @@ theo §8 câu 3.
   - Sau socket mini nối lại, trang không gửi lại 1805 tới khi có vá V7 (`OnReconectSuccess`, §8.1 câu 5): mất chat tới lần mở hộp chat kế.
 
 **V6 — hồ sơ, Caddy, sảnh.**
-- Hồ sơ đời B thêm `voltaConfig` (thêm khi cổng có game: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256), chỉ hai khoá:
+- Hồ sơ đời B thêm `voltaConfig` (thêm khi cổng có game: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):270-273), chỉ hai khoá:
   - `urlWebSocket: "?clientId=@client-id&token=@token-id"`;
   - `urlGetLivestream: "/streaming/get-live-link/@event-id?brand=@brand-id"`.
 - Caddy cổng (`deploy/portal/Caddyfile`):
@@ -472,19 +472,100 @@ theo §8 câu 3.
     `/volta/streaming/get-live-link/{id}`, `socket + urlWebSocket` ⇒ `/ws/volta?…`);
   - bài Caddy.
 - Đột biến: `urlWebSocket` có `/ws` đầu ⇒ đỏ; bỏ `/ws/volta` khỏi Caddyfile ⇒ đỏ.
+- **Xong 15/12** (`32803c0a` mã + bài; làm trên `7ef69b8c` sau khi lead cổng soát V5 ĐẠT).
+  - Mã:
+    - `SimmsJsonProfile.cs`: `voltaConfig` đúng hai khoá như trên, ở cuối hồ sơ. Trang trộn chúng lên mặc định của nó
+      (`T607/RMCVoltaConfig.ts:18-21`), rồi nối từng URL sau `domains` của `/volta/setting` (`T768/VoConfigManager.ts:106-120`). Game host
+      dựng `domains` từ `Host` của lời gọi (`VoltaClassicUrls.On`): `https://<host>/volta` cho expose và betting, `wss://<host>/ws/volta` cho
+      socket. Mười URL mặc định còn lại đã trùng route của game host. Hai URL trang ghép nhưng không bao giờ gọi: `urlAPICaculateBet` (VVC:459,
+      chỉ `RequestCalculateBetData` gọi, mà không ai gọi hàm đó) và `urlAPIGetHistoryTransaction` (không ai đọc).
+    - `deploy/portal/Caddyfile`: khối riêng `@genbVolta path /volta/* /ws/volta` sau `@genbFish`, tới màu gamehost đang chạy, cài đặt socket
+      như Bắn Cá, không đổi `Host`.
+    - `SimmsJsonLobby.cs`:
+      - Hitclub không đổi: sảnh đóng gói của nó ĐÃ có ô `sb_volta` ở cả sáu tab, và C7b gửi nguyên sảnh đóng gói.
+      - Go88 không có ô ⇒ thêm một ô = ô đóng gói của Hitclub từng trường, chỉ đổi `icon` thành spine của sảnh Go88 `icon lobby 2`. Spine đó
+        (`Spines/icon lobby 2/icon lobby 2.json`, bảy hoạt ảnh, có `volta`) nằm trong `spinesLobby` của `NewLobby.prefab` ở ứng viên
+        6c6370ff7 và ở bản phát hành 41bdc9a86.
+      - Ô `type: "None"` chỉ kiểm mạng (`T589/LobbyGameLaunchHandler.ts:124-132`) rồi mở `VoMainScene` ở bundle `vo`
+        (`_bundle/GameBundleConfig.ts:86`). Không sảnh nào đọc `posYBonus`: giữ như ô đóng gói.
+  - Khác kế hoạch:
+    - **`/ws/volta` ở khối riêng, không vào `@genbSockets`.** `@genbSockets` giữ các socket do hồ sơ đặt tên (bài
+      `The_portal_door_sends_the_profiles_five_sockets…` đòi đúng tập đó). `/ws/volta` do setting của game host đặt tên, như `/ws/banca` của
+      Bắn Cá (B5.1, khối `@genbFish`). Vì vậy một khối chung cho REST và socket của Volta, như Bắn Cá.
+    - **Chỗ ô Volta trong sảnh Go88** (plan chưa nói): ngay trước Sportsbook (`sbt_1004`) ở cả sáu tab. Hitclub xếp Volta ngay trước
+      Sportsbook ở 4/6 tab; ở cả sáu tab Volta đứng ngay sau `sb_cockfight`, ô mà Go88 không có. Lead chốt chỗ khác thì đổi một hằng.
+  - Đo thêm — một phần V7 đã làm từ 13/12:
+    - Vá "setting cùng origin + bỏ GitHub + bỏ oauth" là **V14 của làn Client** (Go88 `e10835b3b`, Hitclub `a1e93410e`; mục V14 trong
+      `go88/VA-CLIENT.md` và `hitclub/VA-CLIENT.md`).
+    - Đo bằng `git merge-base --is-ancestor`: V14 có trong ứng viên Go88 6c6370ff7 và Hitclub 7c84fc633, và trong bản phát hành Hitclub
+      a4589828e. Bản phát hành Go88 41bdc9a86 CHƯA có.
+    - ⇒ Sửa §7 V7 và đính chính ở §9.
+  - Bài:
+    - `DeployConsistencyTests.PortalVolta.cs` (mới, 2 bài, đọc mã):
+      - Bài một: mọi URL trang hỏi — setting, trang player, 11 lời gọi — được viết lại như trang viết. Mặc định chép tay từ
+        `RMCVoltaConfig.ts:5-16`; `voltaConfig` đọc từ hồ sơ; `domains` đọc từ `VoltaClassicBodies`. Mỗi URL phải là route của game host
+        (15 route REST đọc từ `VoltaClassicRoutes`, cộng socket `/ws/volta`). Chỉ với mặc định thì đúng hai khoá hồ sơ gửi bị trượt, nên
+        không khoá nào gửi thừa.
+      - Bài hai: cửa cổng đưa `/volta/*` và `/ws/volta` tới gamehost (không `api:8080`, không đổi `Host`), và không khối nào đứng trước nó
+        lấy một đường nào của Volta.
+    - `GenerationBRestTests`:
+      - hồ sơ khác profile tạm đúng 13 khoá (thêm hai lá `voltaConfig`);
+      - `voltaConfig` đúng từng byte (`&` thoát thành `\u0026`; JSON nào đọc cũng ra `&`);
+      - sảnh Go88 có 47 + 8 + 1 ô.
+    - `GenerationBLobbyTests`:
+      - bài mới `Each_lobby_gets_one_volta_tile…` (bốn ca configName × cổng): mỗi sảnh đúng một ô Volta, bằng ô đóng gói của Hitclub trừ
+        spine; mỗi tab có ô đúng một lần, ở Go88 ngay trước `sbt_1004`;
+      - hai bài cũ tính thêm ô Volta của Go88.
+  - Đột biến (mỗi phép dựng `--no-incremental`, khôi phục bằng ghi lại bản sao), đều đỏ:
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | m1 | `urlWebSocket` có `/ws` đầu | URL ghép: `WS /ws/volta/ws (urlWebSocket)` không có route; cửa: `@genbVolta` không lấy đường đó |
+    | m2 | bỏ `/ws/volta` khỏi `@genbVolta` | cửa: `["/volta/*", "/ws/volta"]` ≠ `["/volta/*"]` |
+    | m3 | bỏ `urlGetLivestream` khỏi `voltaConfig` | URL ghép: hồ sơ thiếu khoá |
+    | m4 | ô Go88 vẽ bằng `icon lobby2` (tên spine của Hitclub) | ô Volta Go88 khác ô mong đợi (hai ca Go88) |
+    | m5 | ô Volta đặt SAU Sportsbook | sau `sb_volta` là `line`, không phải `sbt_1004`; thứ tự tab khác |
+    | m6 | Hitclub cũng được thêm ô | Hitclub có 2 ô `sb_volta`; số ô 70 ≠ 69; thứ tự tab khác |
+
+  - Xanh sau đột biến: solution `--no-incremental` 0 cảnh báo / 0 lỗi; Architecture 100/100; Api 134/134. Không chạy bài GameHost: V6 không
+    đụng GameHost.
+  - E2E:
+    - **Cửa cổng trong Caddy cục bộ** (`caddy:2` như compose, Caddyfile `32803c0a`, hai upstream giả):
+      - 13 đường trang hỏi (setting, 10 REST, player, socket `?clientId=go88&token=…`) đều tới gamehost;
+      - `/volta`, `/voltax`, `/volta-s/setting`, `/ws/volta/ws`, `/ws/volta-s` rơi về bản phát hành;
+      - log cửa 0 lỗi;
+      - cùng kịch bản trên Caddyfile `7ef69b8c` (trước V6): 13 FAIL (404).
+    - **Sảnh Go88 ứng viên 6c6370ff7** (`_build/go88-1512`) trong Chrome headless, CSP cổng, hồ sơ dựng từ Api `32803c0a`:
+      - 56 ô; ô `sb_volta` bấm được, đứng ngay trước Sportsbook ở sáu tab;
+      - spine `icon lobby 2`, hoạt ảnh `volta` chạy (chế độ cache như ô đóng gói `vgcg_9` và `vgmn_101`; hai khung chụp cách 0,7 s khác
+        nhau); không có nhãn mặc định;
+      - bấm ô (token giả) ⇒ `VoMainScene`, đúng một `GET /volta/setting?agentId=1` cùng origin, 0 vi phạm CSP;
+      - lỗi trình duyệt: 13 lỗi như nền C7b (không có backend), cộng một `JSON.parse(undefined)` mỗi khung hình của socket mini
+        (`startConnect` khi có token mà chưa đăng nhập: do token giả của khung e2e).
+  - Không migration. Không đụng GameHost. Sunwin không đổi byte: chỉ hồ sơ đời B, sảnh đời B và Caddyfile cổng.
+  - Ô Go88 hiện cả trên bản phát hành Go88 41bdc9a86, nhưng bản đó chưa có V14 ⇒ bấm ra "Không thể kết nối tới máy chủ!" tới khi chủ phát
+    hành ứng viên. Hôm nay ô Hitclub cũng như vậy (404 ở trang tĩnh) tới khi V6 deploy. Hỏi lead: giữ, hay chặn ô Go88 tới bản phát hành.
 
 **V7 — vá client (làn Client) + mở.**
-- Vá client, nêu trong `CLAUDE.md` §7 là được sửa thẳng:
+- Vá client, nêu trong `CLAUDE.md` §7 là được sửa thẳng. Ba vá đầu của kế hoạch ĐÃ CÓ: là V14 của làn Client (13/12; đo ở §7 V6):
   - `urlSetting` = `/volta/setting?agentId=` cùng origin (VCM:55-61);
   - bỏ nhánh tải từ GitHub và khoá localStorage của nó (VLS:101-146);
   - bỏ host oauth (VCM:56, 59).
-- Nối lại chat: gọi `OnReconectSuccess` khi socket mini nối lại xong (§8.1 câu 5).
-- Số dư dưới 1 000 không dấu chấm: đọc `Number(String(t.balance).replace(/\./g, ""))` ở VUI:47-52, 93-95 (§7 V3; lead cổng DUYỆT 15/12).
-- Tắt lớp "đang tải" trước popup khi lệnh cược bị từ chối: `hideLoading()` ở VVC:419-420 (§7 V4; lead cổng DUYỆT 15/12).
+- V7 còn ba vá:
+  - nối lại chat: gọi `OnReconectSuccess` khi socket mini nối lại xong (§8.1 câu 5);
+  - số dư dưới 1 000 không dấu chấm: đọc `Number(String(t.balance).replace(/\./g, ""))` ở VUI:47-52, 93-95 (§7 V3; lead cổng DUYỆT 15/12);
+  - tắt lớp "đang tải" trước popup khi lệnh cược bị từ chối: `hideLoading()` ở VVC:419-420 (§7 V4; lead cổng DUYỆT 15/12).
 - Viết đặc tả các vá này vào `VA-CLIENT.md` của từng cổng, trạng thái CHỜ GÓI; làn Client đời B áp vào bản build gộp kế (§8.1 câu 5).
-- **Thiếu V7 thì Volta không vào được.** Không vá, client hỏi setting ở `gali.sb21.net` (VCM:55-57). CSP của cổng chỉ cho `connect-src
-  'self'` (`deploy/portal/Caddyfile:37`) nên bị chặn. Nhánh dự phòng tải từ GitHub (VLS:116-145) cũng bị chặn. Client hiện "Không thể kết nối
-  tới máy chủ!" rồi về sảnh (VLS:147-154). ⇒ Công tắc 313 trên cổng chỉ mở sau khi bản client mang V7 phát hành (§8.1 câu 6).
+- **Thiếu V14 thì Volta không vào được.** Client hỏi setting ở `gali.sb21.net` (VCM:55-57). CSP của cổng chỉ cho `connect-src 'self'`
+  (`deploy/portal/Caddyfile:37`) nên bị chặn. Nhánh dự phòng tải từ GitHub (VLS:116-145) cũng bị chặn. Client hiện "Không thể kết nối tới máy
+  chủ!" rồi về sảnh (VLS:147-154). Theo bản phát hành (đo 15/12 bằng `git merge-base --is-ancestor`):
+  - **Go88** `41bdc9a86` chưa có V14 ⇒ Volta chưa vào được. Chờ chủ phát hành ứng viên `6c6370ff7` (có V14).
+  - **Hitclub** `a4589828e` có V14 ⇒ sau khi V6 deploy, trang tới được game host. Còn thiếu ba vá V7 ở trên:
+    - mất chat sau khi socket mini nối lại, tới lần mở hộp chat kế;
+    - số dư dưới 1 000 hiện sai nhãn (người chơi đó không cược được, tối thiểu 1 000);
+    - cược bị từ chối: lớp "đang tải" che popup chữ 20 s.
+    Ba lỗi trên đọc từ mã, chưa đo trên client thật.
+  - Thiếu không chỉ chat ⇒ không rơi vào ngoại lệ của §8.1 câu 6. Lead chốt có mở 313 trên Hitclub sau V6 hay chờ bản client mang V7.
 - → verify: build client; nhật ký mạng không có `sb21`, `sportb2`, `githubusercontent`; CSP sạch.
 - Chủ thử trên client thật của hai cổng: vào game, cược Nhà / Khách, thấy kết quả và MD5, lịch sử, video, chat.
 
@@ -548,7 +629,9 @@ theo §8 câu 3.
 Các chỗ dưới đây đã sửa trong [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §5 cùng commit:
 - **Lịch sử Volta không gửi `size=9`.** Số 9 là mặc định của lớp (VLV:24), prefab đè lại: lịch sử cược 5, lịch sử trận 8.
 - **Caddy của cổng KHÔNG chuyển `/ws/*`**, chỉ `/ws/card /ws/mini /ws/live` (`deploy/portal/Caddyfile:61`). `/ws/volta` phải thêm.
-- **Con trỏ "khoá chỉ thêm khi cổng có game" sai dòng.** Là [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256, không phải :213.
+- **Ba vá đầu của V7 đã làm** (§7 V6, V7): setting cùng origin, bỏ GitHub, bỏ oauth (VCM:55-61, VLS:101-146) là V14 của làn Client (13/12).
+  Kế hoạch viết "thiếu V7 thì Volta không vào được" là sai với Hitclub: bản phát hành `a4589828e` đã có V14. Đúng với Go88 `41bdc9a86`.
+- **Con trỏ "khoá chỉ thêm khi cổng có game" sai dòng.** Là [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):270-273 (15/12, sau các dòng các làn chèn thêm), không phải :213.
 - **DOI-CHIEU §7.3 câu 6** (token sảnh sống bao lâu) đã có lời đáp: chữ ký `sg_` sống bằng phiên đăng nhập, không có hạn riêng
   (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:691-712`). Socket Volta dựng URL một lần vẫn dùng được tới khi
   đăng xuất.

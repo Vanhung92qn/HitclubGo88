@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V6: 313 trên cửa và hồ sơ của hai cổng đời B — hai URL `voltaConfig`, `/volta/*` + `/ws/volta` tới game host, ô Volta cho sảnh Go88 (nhánh `portal/live-genb`)
+
+- **Việc**: bước V6 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V5 `7ef69b8c` (lead cổng soát V5 ĐẠT). Commit: `32803c0a` mã + bài ·
+  commit docs. Tệp chính:
+  - `Dialects/SimmsJson/SimmsJsonProfile.cs`: `voltaConfig` hai khoá tương đối, `urlGetLivestream` và `urlWebSocket`;
+  - `Dialects/SimmsJson/SimmsJsonLobby.cs`: ô `sb_volta` cho Go88 (Hitclub đã có trong sảnh đóng gói);
+  - `deploy/portal/Caddyfile`: khối `@genbVolta` (`/volta/*`, `/ws/volta`) tới gamehost, sau `@genbFish`;
+  - `tests/Platform.Architecture.Tests/DeployConsistencyTests.PortalVolta.cs` (mới).
+- **Nghiệp vụ** (chỉ đời B; Sunwin không đổi byte): trang Volta trộn `voltaConfig` lên mặc định của nó rồi nối từng URL sau `domains` của
+  `/volta/setting` (game host dựng theo `Host`). Mười URL mặc định đã trùng route của game host; hai URL trượt (get-live-link ra
+  `/volta/volta/streaming/…`, socket ra `/ws/volta/ws`) nên hồ sơ chỉ gửi hai khoá đó. Ô Go88 = ô đóng gói của Hitclub, đổi spine thành
+  `icon lobby 2` (spine sảnh Go88 có hoạt ảnh `volta`), đứng ngay trước Sportsbook ở sáu tab.
+- **Đánh đổi**: `/ws/volta` ở khối riêng như `/ws/banca` của Bắn Cá, không vào `@genbSockets` (khối đó giữ đúng các socket hồ sơ đặt tên,
+  có bài đòi). Chỗ ô Go88 plan chưa nói: chọn trước Sportsbook như 4/6 tab của Hitclub.
+- **Đo thêm**: ba vá đầu của V7 (setting cùng origin, bỏ GitHub, bỏ oauth) là V14 của làn Client (13/12), có trong hai ứng viên và trong bản
+  phát hành Hitclub `a4589828e`; bản phát hành Go88 `41bdc9a86` chưa có. ⇒ Hitclub sau V6 vào được Volta; còn thiếu ba vá V7 (chat sau
+  nối lại, nhãn số dư < 1 000, lớp "đang tải" che popup từ chối 20 s; đọc từ mã). Sửa §7 V7, §9; DOI-CHIEU §5 việc 1 ghi "đã làm".
+- **Cạm bẫy**:
+  - System.Text.Json thoát `&` thành `\u0026`: bài byte phải so với chuỗi thoát. Công cụ Edit đổi `\u0026` trong tệp thành `&` (đã biết):
+    sửa bằng Python, đọc lại.
+  - Con trỏ `go88/HOP-DONG-DANG-NHAP.md:255-256` (khoá game chỉ thêm khi có backend) đã lệch vì các làn chèn dòng: nay :270-273, sửa ở
+    THIET-KE-VOLTA-DOI-B và DOI-CHIEU.
+- **Đột biến**: sáu phép, đều đỏ (bảng ở §7 V6): `urlWebSocket` có `/ws` đầu (m1); bỏ `/ws/volta` khỏi cửa (m2); bỏ `urlGetLivestream` (m3);
+  ô Go88 vẽ bằng spine Hitclub (m4); ô đặt sau Sportsbook (m5); Hitclub cũng thêm ô (m6).
+- **Kiểm**: solution `--no-incremental` 0 cảnh báo / 0 lỗi; Architecture 100/100; Api 134/134. E2E: Caddy cục bộ — 13 đường trang hỏi tới
+  gamehost, 5 đường gần giống rơi về bản phát hành, Caddyfile trước V6 cho 13 FAIL; sảnh Go88 ứng viên trong Chrome headless — ô Volta có
+  hoạt ảnh, trước Sportsbook ở sáu tab, bấm ⇒ `VoMainScene` + đúng một `GET /volta/setting?agentId=1` cùng origin, CSP sạch. Không
+  migration; không đụng GameHost, tệp seam đông cứng.
+- **Hỏi lead**: ô Go88 hiện cả trên bản phát hành `41bdc9a86` (chưa V14 ⇒ "Không thể kết nối tới máy chủ!"): giữ hay chặn tới bản phát hành;
+  mở 313 trên Hitclub sau V6 hay chờ V7 (§8.1 câu 6).
+
 ## 2026-12-15 — Live đời B, Volta V5: chat 313 trên socket mini đời B — 1805 nghe + lịch sử, 1811/1812 nói, mỗi dòng một mốc tăng ngặt (nhánh `portal/live-genb`)
 
 - **Việc**: bước V5 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V4 `1ee34b31` (lead cổng soát tĩnh V4 ĐẠT, chờ lượt PG).

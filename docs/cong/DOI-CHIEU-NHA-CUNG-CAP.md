@@ -297,8 +297,9 @@ Client Sunwin 313: `Client/assets/volta_game/_restored_scripts/` (ghi `SW:`).
 **Việc khi nối dây:**
 1. Vá client: `urlSetting` = `/volta/setting?agentId=` cùng origin (VCM:55-61); bỏ nhánh GitHub và khoá localStorage của nó
    (VLS:101-146); bỏ host oauth (VCM:56, 59) → verify: nhật ký mạng của client thật không có `sb21`, `sportb2`, `githubusercontent`; CSP
-   sạch.
-2. `voltaConfig` của profile (chỉ thêm khi cổng có game, [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256):
+   sạch. **Đã làm**: V14 của làn Client (13/12), có trong bản phát hành Hitclub `a4589828e`, chưa có trong bản phát hành Go88 `41bdc9a86`
+   ([`THIET-KE-VOLTA-DOI-B.md`](THIET-KE-VOLTA-DOI-B.md) §7 V6, V7).
+2. `voltaConfig` của profile (chỉ thêm khi cổng có game, [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):270-273):
    `urlWebSocket: "?clientId=@client-id&token=@token-id"`; `urlGetLivestream: "/streaming/get-live-link/@event-id?brand=@brand-id"`.
 3. Xác thực Go88 bằng access token sảnh (header trước, query sau, như VPG:17-21), qua cùng cửa xác thực socket chat đang dùng → verify:
    token lạ ⇒ 401.
