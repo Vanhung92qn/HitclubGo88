@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Liêng L2 (2005, có migration V604), rồi Tài Xỉu MD5 M6 phần 1 (ảnh FAQ trên api đời B); duyệt 315 / [3] đọc công tắc
+
+- **Hai cổng ở `48d666fa`** (lead cổng): Hitclub 05:13:59–05:15:59Z, Go88 05:15:59–05:18:14Z, rc 0.
+  - game-probe PASS 71 cả hai; bốn ảnh `64870297`; 0 dòng Error/Critical; đối soát sạch, outbox 0.
+  - Công tắc hai cổng giống nhau: đóng 6, 2001, 2008, 2400, 3001, 327; mở 2100 và bảy bàn C5 320, 321, 322, 323, 324, 328, 435 (lead
+    cổng mở 04:36Z theo luật chủ 14/12 "game xong thì mở").
+- **Liêng L2** (lượt riêng vì có migration): lead chép `68db2215` · `a48356c5` · `2a37836a` lên `48d666fa` ⇒ `3e361a47` · `3082988e` · `b7e0277d`.
+  Chỉ NHAT-KY khác; cây backend trùng `2a37836a`. Bài golden digest của bàn Liêng Sunwin là commit TRƯỚC mã.
+  - Lead soát:
+    - V604 chỉ chèn hai dòng (công tắc 2005 ĐÓNG, rồi `card_game` 2005 money model 2), không ALTER, không backfill. Mốc EF `20261215105000`
+      sau `20261215101000` của main.
+    - Liêng 5 của Sunwin giữ phế 200 và một vòng cược (`LiengVariants`).
+    - Bot ở bản ba vòng biết vòng cuối (`_bettingRound`). Vào lại giữa ván thì không biết ⇒ `NearTheEnd` false, nghiêng về an toàn.
+  - Kiểm của lead:
+
+    | Lượt | Kết quả |
+    |---|---|
+    | build | 0/0 |
+    | Architecture | 98/98 |
+    | Ledger `LiengThreeBettingRoundsMigrationTests` + `LiveMigrationTests` + `GameSwitchTests` (PG) | 52/52 |
+    | GameHost `*Lieng*` + `SteerableGamesTests` + `TableHostTests` | 102/102 |
+    | Admin `*CardReplay*` | 5/5 |
+
+  - **Deploy**: 05:21:27Z → 05:29:35Z, exit 0.
+    - Cả 6 dịch vụ `3082988e`; `/health/version` = `b7e0277d`.
+    - "Pending migrations: 1 [20261215105000_LiengThreeBettingRounds]" áp lúc 05:25:40Z.
+    - DB đọc lại: 2005 đóng (`migration V604`), `card_game` 2005 = 2; game 5 vẫn mở, = 2.
+    - game-probe PASS **72**; 0 dòng Error/Critical từ 05:21Z; đối soát sạch 05:30:00Z.
+    - Ván Liêng 5 trên host mới (gamehost `3082988e`): 16 ván kết thúc (status 2) từ 05:28Z tới 05:38:14Z, 9 ván đang chơi; chưa có ván 2005 (đóng).
+- **Tài Xỉu MD5 M6 phần 1**: lead chép `70822de1` · `cd527ee9` · `b2f9a931` lên `b7e0277d` ⇒ `5d6354e8` · `345c99be` · `22703102`. md5 các dòng ±
+  (ngoài NHAT-KY / THUAT-NGU) trùng của làn.
+  - Nội dung: bốn ảnh luật / kiểm tra vẽ từ manifest có nguồn từng câu. Api đời B phục vụ `GET /faq/<ảnh>-<sha8>.png`; tên khác 404; cache
+    immutable. `deploy/portal/Caddyfile` thêm `/faq/*` vào `@genbRest`. `popupFAQRemoteConfig` vẫn `{}`: phần 2 chờ chủ phát hành bản client có
+    vá FAQ-1.
+  - Lead soát:
+    - route chỉ map trên dây SimmsJson; Caddyfile của Sunwin không đổi;
+    - route không có `RequireRateLimiting` như các route bên cạnh. Bytes tĩnh, immutable, sau Caddy: chấp nhận, không chặn.
+  - Kiểm của lead:
+
+    | Lượt | Kết quả |
+    |---|---|
+    | build | 0/0 |
+    | Architecture (có PortalDoor, FrozenSeams) | 98/98 |
+    | Api `GenerationBFaqTests` + `GenerationBRestTests` | 15/15 |
+    | GameHost `TaiXiuMd5RulesImageTests` | 4/4 |
+
+  - **Deploy**: ~05:31Z → 05:37:57Z, exit 0. Chỉ api dựng lại: api `345c99be`; gamehost / worker / admin giữ `3082988e`. `/health/version` = `22703102`. "Pending migrations: 0"; game-probe PASS 72; 0 dòng Error/Critical từ 05:30:30Z; đối soát sạch 05:37:30Z.
+- **Duyệt (lead gốc, 15/12)**: 315 (đặt chỗ) và join `[3]` vào pool phải đọc công tắc của game. Đề xuất của lead cổng; làn Game bài 2 đo được
+  rằng game ĐÓNG vẫn đặt chỗ và mở bàn rỗng. Tiền đã chặn ở mua chip (`BuyInRefusal.GameClosed`) và ở mở ván (`HoldRefusal.GameClosed`).
+  - Lý do: công tắc là phanh, phanh hỏng thì ĐÓNG (CLAUDE.md §3 quy tắc 16).
+  - Cách làm: gói riêng sau P2; sửa cả hai dây cùng lúc.
+  - Sunwin chỉ đổi ở ca game đóng: hiện chữ GameClosed thay cho đặt được chỗ.
+  - Điều kiện: bài khẳng định không giữ chỗ, không mở bàn; đột biến bỏ chặn phải đỏ.
+- **Kế:** lead cổng deploy lại hai cổng MỘT lượt ở commit của mục này (mang L2 + M6). Sau lượt đó lead cổng kiểm: 2005 đóng; `/faq/<tên băm>` 200
+  `image/png`, tên lạ 404; băm Caddyfile cổng đổi.
+
 ## 2026-12-15 — Tài Xỉu MD5 đời B, M6.4: tài liệu của ảnh luật FAQ — hợp đồng MD5 §0, §8, §11 mục 3; đăng nhập §1.5; Mini Slot §7.4 (nhánh `portal/tx-md5-m6-docs`)
 
 - **Việc**: ghi M6.1 + M6.2 phần 1 (đã gộp) vào hợp đồng.
