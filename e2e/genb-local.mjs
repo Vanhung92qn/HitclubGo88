@@ -42,7 +42,8 @@
 //   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
 //                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001), 6 Poker (6, Sunwin's own: chips bought at the join).
 //                       Its switch is the one opened on this run's database; with 1 or 11 cardswire is genb-tienlen-wire.mjs, with 6
-//                       genb-poker-wire.mjs (four players: three seats and one who sits down to watch) — 6 runs cardswire alone.
+//                       genb-poker-wire.mjs (four players: three seats and one who sits down to watch), and cards plays Poker through the
+//                       page against two seats on node's sockets.
 //                       cardsplaces and cards4 are 11's alone
 //   E2E_CLIENT_ROLE     served | candidate: whether the build at E2E_CLIENT_ROOT is the one the portal serves or a candidate for release,
 //                       written into every artifact of the run beside its commit and its table (required with a card phase)
@@ -104,9 +105,8 @@ const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4'];
 // The phases that seat four players: the three others are made too.
 const FOUR_SEATS = ['cardsplaces', 'cards4'];
 const clientRole = process.env.E2E_CLIENT_ROLE ?? '';
-if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
-  || (cardGid === 6 && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire'))) {
-  console.error(`E2E_CARD_GID is 2, 1, 11 or 6 (cardsplaces, cards4: 11 alone; 6: cardswire alone), got ${process.env.E2E_CARD_GID}`);
+if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)) {
+  console.error(`E2E_CARD_GID is 2, 1, 11 or 6 (cardsplaces, cards4: 11 alone), got ${process.env.E2E_CARD_GID}`);
   process.exit(2);
 }
 if (phases.some((p) => CARD_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -158,10 +158,11 @@ const HOST_PORT = 18702;
 // The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
 // relay — no balance would reach a socket (cmd 317) after a transfer.
 const WORKER_PORT = 18703;
-// The admin host and the https origin in front of it (the txmd5-admin phase alone).
+// The admin host and the https origin in front of it (the txmd5-admin phase; Poker's cardswire, for its set hand).
 const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
-const ADMIN = phases.includes('txmd5-admin');
+// Poker's round without a browser (E2E_CARD_GID 6) sets a hand through it too, by its API alone (no SPA).
+const ADMIN = phases.includes('txmd5-admin') || (cardGid === 6 && phases.includes('cardswire'));
 // The site as production fronts it (the fish phase alone): Sunwin's Caddy in Docker on 127.0.0.1, then the portal's door.
 const FISH = phases.includes('fish');
 const FISH_SITE_PORT = 18706;
@@ -535,7 +536,7 @@ let otpauth = '';
 let adminSite = null;
 if (ADMIN) {
   const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
-  if (!fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
+  if (phases.includes('txmd5-admin') && !fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
   const adminEnv = {
     ...process.env,
     ...common,
@@ -596,7 +597,7 @@ for (const phase of code === 0 ? phases : []) {
     ? `---- ${portal}: the flow with sign-up ${phase}`
     : {
       cardswire: `---- ${portal}: ${{ 2: 'a round of Sâm', 6: 'a round of Poker 6' }[cardGid] ?? `rounds of ${cardGame.book}`} at a card table without a browser`,
-      cards: `---- ${portal}: a round of ${cardGid === 2 ? 'Sâm' : cardGame.book} through the page`,
+      cards: `---- ${portal}: a round of ${{ 2: 'Sâm', 6: 'Poker 6' }[cardGid] ?? cardGame.book} through the page`,
       cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
       fish: `---- ${portal}: Bắn Cá through Sunwin's Caddy and the portal's door`,
@@ -656,7 +657,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
-      ...(phase === 'txmd5-admin'
+      ...(phase === 'txmd5-admin' || (phase === 'cardswire' && ADMIN)
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
         : {}),
     },

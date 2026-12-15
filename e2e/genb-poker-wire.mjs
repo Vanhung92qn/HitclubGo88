@@ -6,7 +6,10 @@
 //   2. the lobby of gid 6: 311 (the stakes a new table may take), 307 (ri under gid 6, a pool, the highest stake 311 offered); three of them
 //      join it buying their chips with the join, [3,"Simms",rid,"",null,{m}] (GamePlayManager.ts:378-386), unevenly — 10, 9 and 8 million:
 //      202 gS 1 with As, pi false and an empty a on each row, mMBI 40 stakes, MMBI 200, then the seat's 699 — on the ledger, once each
-//   3. a round: the three ready, 754 T 15000, 750 to each (its own two cards, lpi of the three, tP an object, D, sb, bb)
+//   3. a round: before it, the run's own admin host (never a portal's) sets the short stack's strongest hand by the admin's API
+//      (login with the run's TOTP, POST /api/admin/card-deal/set-hand); the three ready, 754 T 15000, 750 to each (its own two cards, lpi of
+//      the three, tP an object, D, sb, bb); once it is over the admin's page shows the set hand applied to it, the steered round's goal
+//      reached, the short stack's hand the strongest — and the 752 gives it the main pot
 //   4. its play, each seat as a page whose player plays so: the 8 million goes all in before the flop, the 10 million calls or checks, the
 //      9 million calls before the flop and goes all in on it. The 10 million's first turn raises one above the most it may first: one cmd 1
 //      "Mức tố không hợp lệ." to its socket alone, no 751 nor 753, no row of the card tables' ledger written, its turn kept (§11.4)
@@ -17,9 +20,11 @@
 //      as fP, the next with fP {uid:""} too —; the 752 has fP {uid:""}, the pots counted from 1 (a main pot of the three, a side pot of two),
 //      a row for each seat whose iw is its mX above 0, its m the table stack the ledger holds and rM that and its main balance; on the
 //      ledger the round moved the three stacks by their mX and the rake by what they lost together; no frame before the 752 carried a card
-//      its socket may not see; then the three leave, each main balance its coins less its buy-in and plus its stack
+//      its socket may not see; the watcher leaves at the 752 and sits down again in the result phase: 202 gS 1, the waiting table (L3);
+//      then the three leave, each main balance its coins less its buy-in and plus its stack
 // Nothing prints a token, a password or an answer: they live in this process's variables alone.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cmd, genbSite, roundNet } from './genb-socket.mjs';
@@ -35,8 +40,11 @@ const cfg = {
     [env.E2E_USERNAME4, env.E2E_PASSWORD4]],
   artifacts: env.E2E_ARTIFACTS_DIR,
   gid: Number(env.E2E_CARD_GID),
+  // The run's own admin host (genb-local.mjs: its database, an admin made for the run): never a portal's.
+  admin: { url: env.E2E_ADMIN_URL, user: env.E2E_ADMIN_USER, password: env.E2E_ADMIN_PASSWORD, otpauth: env.E2E_ADMIN_OTPAUTH },
 };
-if ([cfg.base, cfg.portal, cfg.profilePath, cfg.pg, cfg.artifacts, ...cfg.players.flat()].some((v) => !v) || cfg.gid !== 6) {
+if ([cfg.base, cfg.portal, cfg.profilePath, cfg.pg, cfg.artifacts, ...cfg.players.flat(), ...Object.values(cfg.admin)].some((v) => !v) || cfg.gid !== 6
+  || !['127.0.0.1', 'localhost'].includes(new URL(cfg.admin.url).hostname)) {
   console.error('genb-poker-wire.mjs is run by e2e/genb-local.mjs (E2E_PHASES=cardswire, E2E_CARD_GID 6)');
   process.exit(2);
 }
@@ -76,6 +84,42 @@ const balanceOf = (playerId, kind) => Number(query(`SELECT coalesce(sum(balance)
 const cardLedgerRows = () => query(`SELECT count(*) || ':' || (SELECT count(*) FROM ledger.entry e JOIN ledger.transaction t ON t.id = e.transaction_id
   WHERE t.idempotency_key LIKE 'tx:card-%') FROM ledger.transaction WHERE idempotency_key LIKE 'tx:card-%'`);
 const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise), as txmd5-admin.mjs makes a code.
+function totp(uri, at = Date.now()) {
+  const q = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of q.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(q.get('period') ?? 30);
+  const digits = Number(q.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((q.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+// A request of the admin's API as its SPA makes it: JSON, its session and CSRF cookies, the CSRF token in X-CSRF-Token on a write.
+const CSRF = '__Host-admin_csrf';
+async function adminCall(method, pathname, { body, cookies } = {}) {
+  const headers = { Accept: 'application/json', Origin: new URL(cfg.admin.url).origin };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (cookies) {
+    headers.Cookie = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ');
+    if (method !== 'GET') headers['X-CSRF-Token'] = decodeURIComponent(cookies[CSRF] ?? '');
+  }
+  const response = await fetch(new URL(pathname, cfg.admin.url), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const set = Object.fromEntries((response.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((kv) => kv.includes('='))
+    .map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]));
+  let parsed = null;
+  try {
+    parsed = await response.json();
+  } catch {
+    parsed = null;
+  }
+  return { http: response.status, body: parsed, set };
+}
 const logIn = (username, password) => site.logIn(cfg.profilePath, username, password);
 const cardSocket = (session) => site.cardSocket(cfg.profilePath, session);
 
@@ -164,6 +208,17 @@ async function main() {
   const row = ((await long.card.next(cmd(300), 15_000, from))?.[1]?.rs ?? []).find((r) => r.rid === tableId);
   step('300 (gid 6): the table\'s own row under gid 6, three seated, its stake and buy-in bounds',
     row?.gid === GID && row.uC === 3 && row.b === stake && row.Mu === ri.Mu && row.mMBI === 40 * stake && row.MMBI === 200 * stake, { row: row ?? null });
+
+  // The admin's set hand, on the run's own admin host: the short stack's strongest hand for its next round of 6 (AdminCardDealEndpoints,
+  // CardDealAdmin.SetHandAsync; the host reads it within DealLevers.Period, 2 s, and applies it only while sign-up is closed).
+  const signedIn = await adminCall('POST', '/api/admin/login', { body: { username: cfg.admin.user, password: cfg.admin.password, totp: totp(cfg.admin.otpauth) } });
+  const adminCookies = signedIn.set;
+  const setHand = await adminCall('POST', '/api/admin/card-deal/set-hand',
+    { body: { gameId: GID, username: cfg.players[2][0], kind: 'strongest', note: 'genb-poker-wire' }, cookies: adminCookies });
+  step('the run\'s own admin: signed in with its TOTP; a set hand "strongest" at 6 for the short stack — 200 pending',
+    signedIn.http === 200 && Boolean(adminCookies[CSRF]) && setHand.http === 200 && setHand.body?.status === 'pending',
+    { login: signedIn.http, setHand: setHand.http, answer: setHand.body });
+  await sleep(4_500);
 
   // 3. Ready, the countdown, the deal.
   await sleep(1_000);
@@ -310,6 +365,23 @@ async function main() {
   step('the round ended with a 752: every 751 named the move\'s seat and the seat to act, every 753 its pots from 1', Boolean(finish),
     { turns: counts.turns, streets: counts.streets, moves: counts.moves });
 
+  // L3: a player who comes in during the result phase (PokerClock.ResultPhase, 8.5 s from the 752) is told the waiting table —
+  // TableActor never resumes a round in a result phase. The watcher leaves at once and sits down again by the pool.
+  const resultFrom = Date.now();
+  const leftAt = watcher.card.frames.length;
+  watcher.card.send([4, 'Simms', tableId]);
+  const leaving = await watcher.card.next((f) => Array.isArray(f) && f[0] === 4, 5_000, leftAt);
+  const rejoinAt = watcher.card.frames.length;
+  watcher.card.send([3, 'Simms', ri.rid, '']);
+  const rejoined = await watcher.card.next((f) => Array.isArray(f) && f[0] === 3, 5_000, rejoinAt);
+  const waiting = (await watcher.card.next(cmd(SNAPSHOT), 5_000, rejoinAt))?.[1];
+  const resultMs = Date.now() - resultFrom;
+  step('L3: a player who sits down in the result phase (within 7 s of the 752) is told the waiting table: [3,true,0,table,""], 202 gS 1 without cmc nor re, every row pi false, a "", no cs',
+    leaving?.[1] === true && rejoined?.[1] === true && rejoined[3] === tableId && resultMs < 7_000 && waiting?.gS === 1 && !('cmc' in waiting) && !('re' in waiting)
+      && waiting.ps.every((r) => r.pi === false && r.a === '' && !('cs' in r)),
+    { ms: resultMs, left: leaving ?? null, joined: rejoined ?? null, gS: waiting?.gS ?? null, keys: waiting ? Object.keys(waiting) : null,
+      rows: waiting?.ps?.map((r) => ({ uid: r.uid, pi: r.pi, a: r.a })) ?? null });
+
   // 6. The showdown after the run-out, on the ledger.
   await until(() => query(`SELECT status FROM game.card_round WHERE id = ${roundId}`) === '2', 'the round settled');
   const rows = finish.ps ?? [];
@@ -332,6 +404,20 @@ async function main() {
     }) && rake > 0 && rake === -rows.reduce((s, r) => s + r.mX, 0) && rake <= Math.floor(total * 200 / 10_000),
     { rows: rows.map((r) => ({ uid: r.uid, mX: r.mX, iw: r.iw, m: r.m })), rake });
   step('the board 752 tells is five cards, none of a hole', finish.cmc?.length === 5 && finish.cmc.every((c) => !allCards.includes(c)));
+  // The set hand spent on this round, as the admin's page shows it: applied to it, the steered round's goal reached, the short stack's
+  // strength the highest of the three — and on the wire the main pot its.
+  let steeredPage = null;
+  for (let i = 0; i < 20 && !steeredPage?.body?.steered?.some((r) => String(r.roundId) === roundId); i++) {
+    if (i > 0) await sleep(500);
+    steeredPage = await adminCall('GET', '/api/admin/card-deal', { cookies: adminCookies });
+  }
+  const spent = steeredPage?.body?.setHands?.find((h) => h.gameId === GID && String(h.playerId) === shortId);
+  const steered = steeredPage?.body?.steered?.find((r) => String(r.roundId) === roundId);
+  const strengths = steered?.seats?.map((x) => x.strength) ?? [];
+  step('the admin\'s set hand was spent on this round: applied to it, the steered round\'s goal reached, the short stack\'s hand the strongest, the main pot its',
+    steeredPage?.http === 200 && spent?.appliedRoundId === Number(roundId) && steered?.setHandId === spent.id && steered.reached === true
+      && steered.seats.find((x) => String(x.playerId) === shortId)?.strength === Math.max(...strengths) && finish.pots[0].wns.includes(shortId),
+    { setHand: spent ?? null, steered: steered ? { lever: steered.lever, goal: steered.goal, reached: steered.reached, seats: steered.seats } : null, mainPot: finish.pots[0] });
 
   // No frame before the 752 carried a card its socket may not see.
   const leaks = [];

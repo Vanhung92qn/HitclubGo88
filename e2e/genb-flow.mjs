@@ -31,6 +31,9 @@
 //                     ledger, the round Settled, on the ledger only the two seats and the rake moved; no frame told the page a card of the
 //                     other seat (K3). With E2E_CARD_GID 1 or 11, rounds of Tiến Lên instead (tienLenCardsPhase): the table's name and stake
 //                     before the start, the free tricks the page leads shown as free (Miền Nam: told by nR, three demanded), the 252s on the ledger
+//   E2E_PHASE=cards   at Poker (gid 6, Sunwin's 6): a round through the page's own buttons against two seats on node's sockets, the page
+//                     reloaded on the flop (pokerCardsPhase); on a released build (E2E_CLIENT_ROLE served), whose lobby shows no tile, the
+//                     page comes to a running round by cmd 100's lr instead (pokerServedPhase)
 //   E2E_PHASE=cards4  Miền Nam (gid 11) at a table of four the page makes through its "create a table" popup, against three seats on node's
 //                     sockets (E2E_USERNAME2..4), one of them knocked out: what the page shows when a seat goes out (tienLenFourPhase)
 //   E2E_PHASE=fish    Bắn Cá 2400 (the bundle ktek_fish_1999; Bắn Cá step B5.2, docs/cong/go88/HOP-DONG-BAN-CA.md §1, §2.3, §7) on the site
@@ -68,13 +71,13 @@ const cfg = {
   workerDll: env.E2E_WORKER_DLL,
   appConnection: env.E2E_APP_CONNECTION,
 };
-// The card game of the phase cards, by the client's gid (genb-local.mjs, E2E_CARD_GID): 2 Sâm, 1 Đếm Lá, 11 Miền Nam.
+// The card game of the phase cards, by the client's gid (genb-local.mjs, E2E_CARD_GID): 2 Sâm, 1 Đếm Lá, 11 Miền Nam, 6 Poker.
 cfg.gid = Number(env.E2E_CARD_GID ?? '2');
-// The second seat of the phase cards, on node's socket; the phase cards4 seats a third and a fourth too.
+// The second seat of the phase cards, on node's socket (Poker's: a third too); the phase cards4 seats a third and a fourth too.
 const second = { username: env.E2E_USERNAME2, password: env.E2E_PASSWORD2 };
 const third = { username: env.E2E_USERNAME3, password: env.E2E_PASSWORD3 };
 const fourth = { username: env.E2E_USERNAME4, password: env.E2E_PASSWORD4 };
-const seatsOf = { cards: [second], cards4: [second, third, fourth] };
+const seatsOf = { cards: cfg.gid === 6 ? [second, third] : [second], cards4: [second, third, fourth] };
 if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards', 'cards4', 'fish'].includes(cfg.phase)
   || (seatsOf[cfg.phase] ?? []).some((p) => !p.username || !p.password) || (cfg.phase === 'cards4' && cfg.gid !== 11)) {
   console.error('genb-flow.mjs is run by e2e/genb-local.mjs');
@@ -493,6 +496,68 @@ function installHelpers() {
       const card = c && c.myCardSet && c.myCardSet.listCardNodes.find((x) => x && x.serverCode === code);
       if (!card) return 'no such card in the hand';
       return this.pressIn(card.node, 'onCardClicked') ? 'pressed' : 'the card cannot be pressed';
+    },
+    // ---- The phase cards at Poker (E2E_CARD_GID 6): the table as PokerController (subgames/poker T650/T651) shows it — its seats, the
+    // page's own cards (its player view's cards, each GameCardSprite's serverCode), the board (_communityCards), its chips (_money) — and
+    // the bar of its turn (btnToTheoUp, shown by nextTurn for its own seat: PKC:831-875) with "Theo" (theoBtn, onTheoClick), "Xem"
+    // (xemBtn, onXemClick) and "Tố" (toBtn).
+    poker() {
+      const c = this.live('PokerController');
+      const gp = this.manager('GamePlayManager');
+      const table = c && c.cardGameTableController;
+      const shown = (n) => Boolean(n && this.seen(n));
+      const label = (l) => (l && l.node && this.seen(l.node) ? l.string : null);
+      const me = c && c._thisPlayerView;
+      const codes = (list) => (Array.isArray(list) ? list : [])
+        .filter((x) => x && x.isValid && x.node && x.node.activeInHierarchy && x.serverCode >= 0).map((x) => x.serverCode);
+      return {
+        scene: (this.scene() || {}).name || null,
+        table: Boolean(c),
+        quickPlay: Boolean(this.pokerQuickPlay()),
+        roomId: gp ? gp.roomID : null,
+        seats: c && Array.isArray(c.players) ? c.players.length : null,
+        actions: shown(c && c.btnToTheoUp),
+        call: shown(c && c.theoBtn),
+        check: shown(c && c.xemBtn),
+        raise: Boolean(c && c.toBtn && this.seen(c.toBtn.node)),
+        ready: shown(table && table.readyBtn),
+        start: shown(table && table.startBtn),
+        hand: me ? codes(me.cards) : [],
+        board: c ? codes(c._communityCards) : [],
+        money: me ? me._money : null,
+        realMoney: me ? me._realMoney : null,
+        stake: table ? label(table.lbMucCuoc) : null,
+      };
+    },
+    // "CHƠI NHANH" of Poker's room list: the room prefab of its scene (game_chung RoomScenebinhThuong) leaves RoomController's btnQuickPlay
+    // unset, so the button is found by its handler, RoomController.onClickChoiNhanh — which for Poker sends 307 with b
+    // (requestquickPlayBet(gid, GameConfigManager.bet), RC:147-163).
+    pokerQuickPlay() {
+      return this.quickPlayButton() || this.buttonWith('onClickChoiNhanh');
+    },
+    pokerPress(what) {
+      const c = this.live('PokerController');
+      const table = c && c.cardGameTableController;
+      const node = { call: c && c.theoBtn, check: c && c.xemBtn, ready: table && table.readyBtn, start: table && table.startBtn }[what];
+      if (!node || !this.seen(node)) return `no ${what} button on screen`;
+      const button = node.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable);
+      return button && this.press(button) ? 'pressed' : `the ${what} button cannot be pressed`;
+    },
+    // "Tố" with an amount on its bar, as onToClick sends the bar's choice (PKC:393-407): its list open, the amount chosen, the press. The
+    // list offers no amount above the cap (setBetsListView, PKC:435-470); the e2e chooses one to have the server refuse it (VP-1).
+    pokerRaise(amount) {
+      const c = this.live('PokerController');
+      if (!c || !c.betListView || c.isClick) return 'no raise bar';
+      c.betListView.node.active = true;
+      c.currentBetMoneyOnSlider = amount;
+      c.oldClickTime = 0;
+      c.onToClick();
+      return c.isClick ? 'sent' : 'not sent';
+    },
+    // Whether the page's buttons answer a press: every one of them reads isClick (PKC:395-433).
+    pokerFree() {
+      const c = this.live('PokerController');
+      return Boolean(c) && !c.isClick;
     },
     // ---- The phase fish: the bundle's lobby (gfLobbyLayer), its jackpot history popup (PopupJackpotHistory1999 over gfJackpotHistory) and
     // a desk (gfGameLayer), as a player sees them.
@@ -1667,6 +1732,590 @@ async function tienLenCardsPhase(browser, rec, shots) {
   await context.close();
 }
 
+// ---- E2E_PHASE=cards at Poker (E2E_CARD_GID 6, Sunwin's game 6; card games 2, step P2; docs/cong/go88/HOP-DONG-POKER.md): the page plays
+// a round through its own buttons against two seats on node's sockets, the way genb-poker-wire.mjs plays one without a browser:
+//   1. in, the lobby's Poker tile (vgcg_6, LobbyConstants.ts:14), its scene and room list, a 300 of gid 6
+//   2. quick play as the client makes it for a game that buys in (BaseScene.onReceiveQuickPlay → bookRoom → onBookRoomResponse →
+//      GamePlayManager.joinRoomAndBuyIn, GPM:378-386): 307, then 315 {rid: the pool} answered with the table, then
+//      [3,"Simms",table,"",null,{m: mMBI}] — the page buys the least, 40 stakes —, 202 gS 1, 699, the table on screen with its chips
+//   3. two seats on node's sockets join the same pool buying 50 and 45 stakes; their readies, the page's own (sent by the page, or its button
+//      pressed), 754, 750: the page's two cards on screen
+//   4. the play: the page presses "Theo" or "Xem" on each of its turns; the 50-stake seat calls or checks; the 45-stake seat calls before the
+//      flop and goes all in on it — the page's call is then all of its chips, and the board runs out (753 tP {uid:""}, 752 fP {uid:""})
+//   5. on the flop, at a node seat's turn, the page is reloaded: cmd 100 lr {gid:6, rid, pwd:""}, [3,"Simms",rid,"",true], 202 re 1 with its
+//      own two cards on its own row and no other's, its two cards and the flop back on screen (the node seat waits for it, 15 s at the most)
+//   6. the 752: every row's iw its mX above 0, m the table stack on the ledger, the page's chips on screen; the round Settled under 6, each
+//      stack moved by its mX and the rake by what they lost together; no frame before it told the page a card it may not see (K3); every
+//      move of the page's seat on the wire was a press of the page
+const POKER = 6;
+const POKER_TILE = 'vgcg_6';
+const POKER_SCENE = 'MainPoker';            // subgames/poker/Poker/MainPoker.fire
+const PK = { DEAL: 750, TURN: 751, FINISH: 752, STREET: 753, COUNTDOWN: 754, RAISE: 757, CALL: 758, CHECK: 760, BOOK: 315, BUY_IN: 699 };
+const POKER_HOLD_MS = 15_000;
+// A seat on node's socket stands for a person's page, which cannot move before its own bar shows: the page gives the turn when its deal or
+// its street has been drawn (PokerController finishPhatBai / newTurnRound's callFunc: 0.8 + 0.18 x (2n - 1) s for a deal of n, ~0.5 s for
+// a street — PokerClock.DealAnimation / StreetAnimation, as the server's bots wait). A move before that is answered while the page still
+// draws, and the page's late nextTurn of the seat before then hides the bar the 751 just gave it.
+const POKER_DEAL_SHOWN_MS = 2_500;
+const POKER_STREET_SHOWN_MS = 1_000;
+const POKER_BAD_RAISE = 'Mức tố không hợp lệ.';
+const isNobody = (node) => Boolean(node) && typeof node === 'object' && node.uid === '';
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((c, i) => c === b[i]);
+
+async function pokerCardsPhase(browser, rec, shots) {
+  const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ownerId = playerId(cfg.username);
+  const longId = playerId(second.username);
+  const middleId = playerId(third.username);
+  const stackOf = (id) => Number(query(`SELECT coalesce(sum(balance), 0) FROM ledger.account WHERE owner_id = ${id} AND kind = 3`));
+  const mainOf = (id) => Number(query(`SELECT coalesce(sum(balance), 0) FROM ledger.account WHERE owner_id = ${id} AND kind = 1`));
+  const before = ledger(cfg.username);
+  const pk = () => page.evaluate(() => window.__genb.poker()).catch((e) => ({ evaluateError: String(e).slice(0, 200) }));
+  const run = { pageActions: [], nodeActions: [], untaken: [], runOutStreets: 0 };
+  rec.cardsRun = run;
+
+  // 1. In, the tile, the room list.
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
+  const lobby = await lobbyShowing(page, before.gold, 60_000);
+  rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: before });
+  const fromTile = rec.frames.length;
+  const tile = await waitFor(page, (id) => {
+    const opened = window.__genb.openGame(id);
+    return { ok: opened !== 'no tile', opened, tiles: window.__genb.tiles() };
+  }, POKER_TILE, 30_000, `the tile ${POKER_TILE}`);
+  const listed = await waitFor(page, (scene) => {
+    const s = window.__genb.poker();
+    return { ok: s.scene === scene && s.quickPlay, s };
+  }, POKER_SCENE, 120_000, 'the room list of Poker');
+  const list300 = await frameAfter(rec, fromTile, onCard('sent', (f) => f.cmd === 300), 20_000);
+  rec.step(`the Poker tile (${POKER_TILE}): its scene ${POKER_SCENE}, its room list, a 300 of gid 6 sent`, listed.ok && bodyOf(list300)?.gid === POKER,
+    { tapped: tile.ok ? tile.opened : tile.last, sent300: bodyOf(list300) ?? null, scene: listed.s?.scene ?? listed.last?.s?.scene });
+  await page.screenshot({ path: path.join(cfg.artifacts, `rooms-${shots.tag}.png`) });
+
+  // 2. Quick play: 307, the booking (315), the join that buys the least.
+  let from = rec.frames.length;
+  const pressed = await page.evaluate(() => {
+    const b = window.__genb.pokerQuickPlay();
+    return b ? window.__genb.press(b) : false;
+  });
+  const asked = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 307));
+  const ticket = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 307));
+  const book = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === PK.BOOK));
+  const booked = await frameAfter(rec, from, onCard('received', (f) => f.cmd === PK.BOOK));
+  const joinSent = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3));
+  const joined = await frameAfter(rec, from, onCard('received', (f) => f.type === 3));
+  const snapshot = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202));
+  const bought = await frameAfter(rec, from, onCard('received', (f) => f.cmd === PK.BUY_IN && bodyOf(f)?.uid === ownerId));
+  const ri = bodyOf(ticket)?.ri;
+  const bk = bodyOf(booked);
+  const tableId = joined?.frame?.[3];
+  const least = ri?.mMBI;
+  const seated = await waitFor(page, (m) => {
+    const s = window.__genb.poker();
+    return { ok: s.table && !s.quickPlay && s.money === m, s };
+  }, least ?? -1, 30_000, 'the table on screen with its chips');
+  rec.step('quick play: 307 gid 6 inc false; ri a pool under gid 6, mMBI 40 stakes, MMBI 200; 315 {rid: the pool} answered with the table, its stake and bounds; [3,"Simms",table,"",null,{m: mMBI}]; [3,true,0,table,""]; 202 gS 1, rows As, pi false, a ""; 699 its chips; the table on screen with them',
+    pressed && bodyOf(asked)?.gid === POKER && bodyOf(asked)?.inc === false && ri?.gid === POKER && ri.rid >= 2_000_000_000 && least === 40 * ri.b
+    && ri.MMBI === 200 * ri.b && bodyOf(book)?.rid === ri.rid && bk?.rid === tableId && bk.b === ri.b && bk.mMBI === least && bk.MMBI === ri.MMBI && bk.tfb > 0
+    && JSON.stringify(joinSent?.frame) === JSON.stringify([3, 'Simms', tableId, '', null, { m: least }]) && joined?.frame?.[1] === true && tableId > 0
+    && bodyOf(snapshot)?.gS === 1 && bodyOf(snapshot).ps.every((row) => row.As && row.pi === false && row.a === '') && bodyOf(bought)?.m === least && seated.ok,
+    { asked: bodyOf(asked) ?? null, ri: ri ?? null, book: bodyOf(book) ?? null, booked: bk ?? null, join: joinSent?.frame ?? null, joined: joined?.frame ?? null, onScreen: seated.s ?? seated.last?.s ?? null });
+  const stake = ri.b;
+  rec.step('on the ledger: the page\'s chips on its table stack, its main balance less them', stackOf(ownerId) === least && mainOf(ownerId) === before.gold - least,
+    { stack: stackOf(ownerId), main: mainOf(ownerId) });
+  await page.screenshot({ path: path.join(cfg.artifacts, `table-${shots.tag}.png`) });
+
+  // 3. Two seats on node's sockets, the same pool; the readies; the deal.
+  const buys = { [longId]: 50 * stake, [middleId]: 45 * stake };
+  const seats = {};
+  for (const [id, who] of [[longId, second], [middleId, third]]) {
+    const socket = await site.cardSocket(cfg.profilePath, await site.logIn(cfg.profilePath, who.username, who.password));
+    const at = socket.card.frames.length;
+    socket.card.send([3, 'Simms', ri.rid, '', null, { m: buys[id] }]);
+    seats[id] = { socket, joined: await socket.card.next((f) => Array.isArray(f) && f[0] === 3, 15_000, at) };
+  }
+  const three = await waitFor(page, () => ({ ok: window.__genb.poker().seats === 3, s: window.__genb.poker() }), null, 15_000, 'three seats on screen');
+  rec.step('two seats on node\'s sockets join the same pool buying 50 and 45 stakes: the same table, three seats on screen',
+    Object.values(seats).every((s) => s.joined?.[1] === true && s.joined[3] === tableId) && three.ok, { seats: three.s?.seats ?? three.last?.s?.seats });
+  await sleep(1_000);
+  const roundFrom = rec.frames.length;
+  const starts = Object.fromEntries(Object.entries(seats).map(([id, s]) => [id, s.socket.card.frames.length]));
+  for (const s of Object.values(seats)) s.socket.card.send([5, 'Simms', tableId, { cmd: 5 }]);
+  let readyPress = null;
+  let deal = null;
+  for (const deadline = Date.now() + 45_000; !deal && Date.now() < deadline;) {
+    deal = rec.frames.slice(roundFrom).find(onCard('received', (f) => f.cmd === PK.DEAL)) ?? null;
+    if (deal) break;
+    // The page readies itself once its chips are in (autoReady, PKC:68, GC:761; 204 then {cmd:5}); its "ready" button is pressed only if it did
+    // not. "Start" (the table's owner, 698) is left alone: the round comes by the countdown.
+    const s = await pk();
+    if (!readyPress && s.ready && !rec.frames.slice(from).some(onCard('sent', (f) => f.cmd === 5))) readyPress = await page.evaluate(() => window.__genb.pokerPress('ready'));
+    await page.waitForTimeout(500);
+  }
+  const readySent = rec.frames.slice(from).find(onCard('sent', (f) => f.cmd === 5));
+  const countdown = rec.frames.slice(roundFrom).find(onCard('received', (f) => f.cmd === PK.COUNTDOWN));
+  const dealt = bodyOf(deal);
+  rec.step('the round: the page\'s {cmd:5} sent (by itself once its chips are in, or its button pressed), 754 T 15000, 750 with lpi of the three',
+    Boolean(readySent) && bodyOf(countdown)?.T === 15_000 && dealt?.cs?.length === 2 && [ownerId, longId, middleId].every((id) => dealt.lpi.includes(id)),
+    { readyPress, readySent: Boolean(readySent), T: bodyOf(countdown)?.T ?? null, lpi: dealt?.lpi ?? null });
+  const holes = { [ownerId]: dealt.cs };
+  for (const [id, s] of Object.entries(seats)) holes[id] = (await s.socket.card.next(cmd(PK.DEAL), 20_000, starts[id]))?.[1]?.cs ?? [];
+  const cardsShown = await waitFor(page, (cs) => {
+    const s = window.__genb.poker();
+    return { ok: s.hand.length === 2 && cs.every((c) => s.hand.includes(c)), s };
+  }, dealt.cs, 15_000, 'the two cards on screen');
+  rec.step('750: the page\'s two cards on screen, no node seat\'s among them', cardsShown.ok && new Set(Object.values(holes).flat()).size === 6,
+    { onScreen: cardsShown.s?.hand ?? cardsShown.last?.s?.hand });
+  await page.screenshot({ path: path.join(cfg.artifacts, `dealt-${shots.tag}.png`) });
+  const round = query(`SELECT max(id) FROM game.card_round WHERE table_id = ${tableId}`);
+  run.round = round;
+  run.holes = holes;
+
+  // 4–5. The play, read from the 50-stake seat's socket (every 751, 753, the 752 in order).
+  const clock = seats[longId].socket.card;
+  const chips = { [ownerId]: least, [longId]: buys[longId], [middleId]: buys[middleId] };
+  const bets = { [ownerId]: 0, [longId]: 0, [middleId]: 0 };
+  chips[dealt.sb.uid] -= stake;
+  bets[dealt.sb.uid] = stake;
+  chips[dealt.bb.uid] -= 2 * stake;
+  bets[dealt.bb.uid] = 2 * stake;
+  let maxBet = 2 * stake;
+  let board = [];
+  let turn = dealt.tP.uid;
+  let seen = clock.frames.indexOf(await clock.next(cmd(PK.DEAL), 5_000, starts[longId])) + 1;
+  let turnFrame = seen - 1;
+  let drawnAt = Date.now() + POKER_DEAL_SHOWN_MS;
+  let acted = -1;
+  let finish = null;
+  let reloading = null;
+  const apply = (move) => {
+    if (!move || !(move.uid in chips)) return;
+    chips[move.uid] = move.m;
+    bets[move.uid] = move.cb;
+  };
+  for (const end = Date.now() + 300_000; !finish && Date.now() < end;) {
+    const frame = clock.frames[seen];
+    if (frame) {
+      seen++;
+      const body = frame[1];
+      if (cmd(PK.TURN)(frame)) {
+        apply(body.fP);
+        maxBet = body.mb;
+        turn = body.tP?.uid;
+        turnFrame = seen - 1;
+      } else if (cmd(PK.STREET)(frame)) {
+        apply(body.fP);
+        for (const id of Object.keys(bets)) bets[id] = 0;
+        maxBet = 0;
+        board = body.cmc;
+        turn = body.tP?.uid;
+        turnFrame = seen - 1;
+        drawnAt = Date.now() + POKER_STREET_SHOWN_MS;
+        if (isNobody(body.tP)) run.runOutStreets++;
+      } else if (cmd(PK.FINISH)(frame)) {
+        finish = body;
+      }
+      continue;
+    }
+    if (turn === ownerId && acted !== turnFrame) {
+      // The page's turn: "Xem" when it shows, else "Theo" — as its player taps them.
+      const ready = await waitFor(page, () => {
+        const s = window.__genb.poker();
+        return { ok: s.actions && (s.call || s.check), s };
+      }, null, 4_000, 'the page\'s turn bar');
+      if (!ready.ok) {
+        run.untaken.push({ street: board.length, last: ready.last?.s ?? ready.last ?? null });
+        continue;
+      }
+      if (!run.refused) {
+        // VP-1 (the candidates' patch): a raise one over the cap, refused to the page alone; its buttons answer again at once.
+        const over = chips[ownerId] - (maxBet - bets[ownerId]) + 1;
+        const mark = rec.frames.length;
+        const toastMark = rec.toasts.length;
+        const sent = await page.evaluate((b) => window.__genb.pokerRaise(b), over);
+        const raised = await frameAfter(rec, mark, onCard('sent', (f) => bodyOf(f)?.cmd === PK.RAISE), 5_000);
+        const refusal = await frameAfter(rec, mark, onCard('received', (f) => bodyOf(f)?.cmd === 1), 5_000);
+        const toast = await until(() => rec.toasts.find((t, i) => i >= toastMark && t.message.includes(POKER_BAD_RAISE)), 5_000);
+        const free = await waitFor(page, () => ({ ok: window.__genb.pokerFree() }), null, 3_000, 'the buttons free again');
+        const elsewhere = Object.entries(seats).reduce((n, [id, s]) => n + s.socket.card.frames.slice(starts[id]).filter(cmd(1)).length, 0);
+        run.refused = { over, sent, raised: bodyOf(raised) ?? null, refusal: bodyOf(refusal) ?? null, toast: toast?.message ?? null, free: free.ok, elsewhere };
+      }
+      const what = ready.s.check ? 'check' : 'call';
+      const result = await page.evaluate((w) => window.__genb.pokerPress(w), what);
+      if (result === 'pressed') {
+        acted = turnFrame;
+        run.pageActions.push({ street: board.length, what, toCall: maxBet - bets[ownerId], chips: chips[ownerId], afterRefusal: run.pageActions.length === 0 });
+      } else {
+        run.untaken.push({ street: board.length, what, result });
+      }
+      continue;
+    }
+    if (turn in seats && acted !== turnFrame) {
+      acted = turnFrame;
+      if (!reloading && board.length === 3) {
+        // 5. The page reloaded at a node seat's turn on the flop; the seat waits for it, 15 s at the most (its bar is 20 s).
+        reloading = reloadPokerPage(page, rec, ownerId, tableId, holes[ownerId], board);
+        await Promise.race([reloading, sleep(POKER_HOLD_MS)]);
+      }
+      await sleep(Math.max(0, drawnAt - Date.now()));
+      const toCall = maxBet - bets[turn];
+      const left = chips[turn];
+      const move = turn === middleId && board.length >= 3 && left > toCall && chips[longId] > 0 ? { cmd: PK.RAISE, b: left - toCall }
+        : { cmd: toCall > 0 ? PK.CALL : PK.CHECK };
+      seats[turn].socket.card.send([5, 'Simms', tableId, move]);
+      run.nodeActions.push({ by: turn === longId ? 'long' : 'middle', street: board.length, move });
+      continue;
+    }
+    await sleep(100);
+  }
+  run.reload = reloading ? await reloading : null;
+  rec.step('the page reloaded on the flop: cmd 100 lr {gid:6, rid, pwd:""}; [3,"Simms",rid,"",true]; [3,true,0,rid,""]; 202 re 1 gS 4, its own two cards on its own row and no other\'s; its two cards and the flop back on screen',
+    Boolean(run.reload?.ok), run.reload);
+  // VP-1: the page's sent moves of the round, in order — the refused raise, then its press of "Theo"/"Xem" on the same turn.
+  const pageSent = rec.frames.slice(roundFrom).filter(onCard('sent', (f) => [PK.RAISE, PK.CALL, PK.CHECK].includes(bodyOf(f)?.cmd))).map((f) => bodyOf(f).cmd);
+  rec.step(`VP-1: a raise one over the cap from the page's "Tố" (757 b = its chips after calling + 1) refused to it alone ([5,{cmd:1,mgs:"${POKER_BAD_RAISE}"}], its toast), its buttons free again: its press of "Theo"/"Xem" went on the wire on the same turn`,
+    run.refused?.sent === 'sent' && run.refused.raised?.b === run.refused.over && run.refused.refusal?.mgs === POKER_BAD_RAISE && Boolean(run.refused.toast)
+    && run.refused.free && run.refused.elsewhere === 0 && pageSent[0] === PK.RAISE && [PK.CALL, PK.CHECK].includes(pageSent[1]) && run.pageActions[0]?.afterRefusal === true,
+    { ...run.refused, pageSent: pageSent.slice(0, 4) });
+  rec.step('the round ended with a 752, the board run out (a 753 with tP {uid:""}), the page acting on each of its turns',
+    Boolean(finish) && run.runOutStreets >= 1 && run.pageActions.length >= 2 && run.pageActions.some((a) => a.what === 'call' && a.toCall >= a.chips),
+    { runOutStreets: run.runOutStreets, pageActions: run.pageActions, untaken: run.untaken.slice(-3), nodeActions: run.nodeActions });
+
+  // 6. The 752 to the page, on screen and on the ledger.
+  const pageFinish = await frameAfter(rec, roundFrom, onCard('received', (f) => f.cmd === PK.FINISH), 15_000);
+  await until(() => query(`SELECT status FROM game.card_round WHERE id = ${round}`) === '2', 15_000);
+  const told = bodyOf(pageFinish);
+  const rows = [...(told?.ps ?? []), ...(told?.fP && !isNobody(told.fP) ? [told.fP] : [])];
+  const net = roundNet(query, round);
+  const moved = (id) => net.net.filter((a) => a.kind === 'player_table_stack' && a.owner === id).reduce((s, a) => s + a.delta, 0);
+  const rake = net.net.filter((a) => a.kind === 'house_rake_pending').reduce((s, a) => s + a.delta, 0);
+  const pageRow = rows.find((r) => r.uid === ownerId);
+  const money = await waitFor(page, (m) => {
+    const s = window.__genb.poker();
+    return { ok: s.money === m, s };
+  }, pageRow?.m ?? -1, 15_000, 'the page\'s chips on screen');
+  rec.step('752 to the page (the same as to the node seats): fP {uid:""}, pots from 1, a row for each seat — iw its mX above 0, m its table stack on the ledger —, the page\'s chips on screen; Settled under 6; each stack moved by its mX, the rake by what they lost together',
+    JSON.stringify(told) === JSON.stringify(finish) && isNobody(told.fP) && told.pots.every((p, i) => p.id === i + 1) && rows.length === 3
+    && rows.every((r) => r.iw === (r.mX > 0) && r.m === stackOf(r.uid) && moved(r.uid) === r.mX) && rake >= 0 && rake === -rows.reduce((s, r) => s + r.mX, 0)
+    && money.ok && query(`SELECT game_id || ':' || status FROM game.card_round WHERE id = ${round}`) === `${POKER}:2`,
+    { rows: rows.map((r) => ({ uid: r.uid, mX: r.mX, iw: r.iw, m: r.m })), pots: told?.pots, rake, onScreen: money.s?.money ?? money.last?.s?.money });
+  await page.screenshot({ path: path.join(cfg.artifacts, `finished-${shots.tag}.png`) });
+
+  // Every move of the page's seat on the wire is a press of the page; K3: no frame before the 752 told the page a card it may not see.
+  const wire = clock.frames.slice(starts[longId]);
+  const pageMoves = wire.filter((f) => (cmd(PK.TURN)(f) || cmd(PK.STREET)(f)) && f[1].fP?.uid === ownerId).length;
+  const pageFrames = rec.frames.slice(roundFrom).filter((f) => f.path === '/ws/card' && f.direction === 'received');
+  const end = pageFrames.findIndex((f) => f.cmd === PK.FINISH);
+  const leaks = [];
+  let ownTold = 0;
+  for (const f of pageFrames.slice(0, end < 0 ? undefined : end)) {
+    const body = bodyOf(f);
+    if (!body) continue;
+    if (body.cmd === PK.DEAL) {
+      if (sameList(body.cs, holes[ownerId])) ownTold++;
+      else leaks.push({ cmd: body.cmd });
+    } else if (body.cmd === 202) {
+      for (const row of body.ps ?? []) {
+        if (!('cs' in row)) continue;
+        if (row.uid === ownerId && sameList(row.cs, holes[ownerId])) ownTold++;
+        else leaks.push({ cmd: 202, row: row.uid });
+      }
+      if (Array.isArray(body.cmc) && !sameList(body.cmc, finish.cmc.slice(0, body.cmc.length))) leaks.push({ cmd: 202, board: body.cmc });
+    } else if (body.cmd === PK.STREET) {
+      if (!sameList(body.cmc, finish.cmc.slice(0, body.cmc.length))) leaks.push({ cmd: PK.STREET, board: body.cmc });
+    } else if (JSON.stringify(body).includes('"cs"') || JSON.stringify(body).includes('"cmc"')) {
+      leaks.push({ cmd: body.cmd });
+    }
+  }
+  rec.step('every move of the page\'s seat on the wire was a press of the page; no frame before the 752 told the page a card it may not see, and it was told its own',
+    pageMoves === run.pageActions.length && leaks.length === 0 && ownTold >= 2, { pageMoves, presses: run.pageActions.length, ownTold, leaks: leaks.slice(0, 5) });
+
+  // K8: every 300 the page sent from the tile on names gid 6.
+  const lists = rec.frames.slice(fromTile).filter(onCard('sent', (f) => f.cmd === 300)).map((f) => bodyOf(f)?.gid);
+  rec.step('K8: every 300 the page sent in the scene names gid 6', lists.length > 0 && lists.every((g) => g === POKER), { gids: lists });
+  for (const s of Object.values(seats)) s.socket.card.send([4, 'Simms', tableId]);
+  await sleep(1_000);
+  run.nodeFrames = Object.fromEntries(Object.entries(seats).map(([id, s]) => [id, s.socket.card.frames.filter((f) => !cmd(100)(f))]));
+  for (const s of Object.values(seats)) s.socket.card.socket.close();
+  await context.close();
+}
+
+// The page reloaded mid-round, and back at its seat by cmd 100's lr: what it sent and was told, and what it shows.
+async function reloadPokerPage(page, rec, ownerId, tableId, hole, board) {
+  const startedAt = Date.now();
+  const from = rec.frames.length;
+  await page.reload();
+  const lobbyBack = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 100), 90_000);
+  const rejoin = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3), 60_000);
+  const answer = await frameAfter(rec, from, onCard('received', (f) => f.type === 3), 30_000);
+  const resume = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202), 30_000);
+  const back = await waitFor(page, ([cs, flop]) => {
+    const s = window.__genb.poker();
+    return { ok: s.table && s.hand.length === 2 && cs.every((c) => s.hand.includes(c)) && flop.every((c) => s.board.includes(c)), s };
+  }, [hole, board], 60_000, 'the table back on screen');
+  const body = bodyOf(resume);
+  const lr = bodyOf(lobbyBack)?.lr;
+  const own = body?.ps?.find((row) => row.uid === ownerId);
+  const otherRows = body?.ps?.filter((row) => row.uid !== ownerId) ?? [];
+  await page.screenshot({ path: path.join(cfg.artifacts, `resumed-poker-${cfg.portal}.png`) }).catch(() => {});
+  return {
+    ok: JSON.stringify(lr) === JSON.stringify({ gid: POKER, rid: tableId, pwd: '' }) && JSON.stringify(rejoin?.frame) === JSON.stringify([3, 'Simms', tableId, '', true])
+      && answer?.frame?.[1] === true && answer.frame[3] === tableId && body?.re === 1 && body.gS === 4 && sameList(own?.cs, hole)
+      && otherRows.every((row) => !('cs' in row)) && back.ok,
+    ms: Date.now() - startedAt, lr: lr ?? null, rejoin: rejoin?.frame ?? null, answer: answer?.frame ?? null, re: body?.re ?? null, gS: body?.gS ?? null,
+    ownCards: own?.cs ?? null, onScreen: back.s ?? back.last?.s ?? null,
+  };
+}
+
+// ---- E2E_PHASE=cards at Poker on a RELEASED build (E2E_CLIENT_ROLE served: Go88 41bdc9a86, Hitclub a4589828e), whose lobby shows no
+// tile (C2: LobbyViewController.sortTab throws as the lobby is built): the page cannot go to Poker through the lobby, so it comes to a seat
+// the way a player's dropped device does — its account seated on node's socket in a running round of 6, the socket lost on the flop, the
+// page logging in: cmd 100 lr {gid:6, rid, pwd:""}, the client's own [3,"Simms",rid,"",true], 202 re 1, the table on screen with its two
+// cards and the flop; it then plays the round out through its buttons ("Theo" / "Xem") against two seats on node's sockets that call or
+// check, to the 752 (its chips on screen, the ledger's). On its first turn back it measures what the missing VP-1 (HOP-DONG-POKER §11.3)
+// costs: a raise one over the cap, refused; its buttons shut until the server moves for its seat at the end of its bar. The page is booted to its login popup first (a boot takes longer than a turn's
+// bar); its login is pressed at a node seat's turn on the flop, the node seat waiting 15 s at the most. A build whose login fails stops
+// there, with what was measured: the press, the REST login asked or not, the page's errors.
+async function pokerServedPhase(browser, rec, shots) {
+  const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ownerId = playerId(cfg.username);
+  const longId = playerId(second.username);
+  const middleId = playerId(third.username);
+  const stackOf = (id) => Number(query(`SELECT coalesce(sum(balance), 0) FROM ledger.account WHERE owner_id = ${id} AND kind = 3`));
+  const run = { served: true, pageActions: [], nodeActions: [], untaken: [] };
+  rec.cardsRun = run;
+
+  // 1. The page booted to its login popup.
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+
+  // 2. The page's account and two others at a round of 6 on node's sockets.
+  const sockets = {};
+  for (const [id, who] of [[ownerId, cfg], [longId, second], [middleId, third]]) {
+    sockets[id] = await site.cardSocket(cfg.profilePath, await site.logIn(cfg.profilePath, who.username, who.password));
+  }
+  const lobbyFrame = [6, 'Simms', 'channelPlugin', { cmd: 307, aid: 1, gid: POKER, inc: false }];
+  let at = sockets[ownerId].card.frames.length;
+  sockets[ownerId].card.send(lobbyFrame);
+  const ri = (await sockets[ownerId].card.next(cmd(307), 15_000, at))?.[1]?.ri;
+  const stake = ri?.b;
+  const buys = { [ownerId]: 40 * stake, [longId]: 50 * stake, [middleId]: 45 * stake };
+  let tableId = null;
+  for (const id of [ownerId, longId, middleId]) {
+    at = sockets[id].card.frames.length;
+    sockets[id].card.send([3, 'Simms', ri.rid, '', null, { m: buys[id] }]);
+    const answer = await sockets[id].card.next((f) => Array.isArray(f) && f[0] === 3, 15_000, at);
+    tableId ??= answer?.[3];
+    if (answer?.[1] !== true || answer[3] !== tableId) rec.step('the three seats on node\'s sockets join one table of 6', false, { answer });
+  }
+  await sleep(1_000);
+  const starts = Object.fromEntries(Object.entries(sockets).map(([id, s]) => [id, s.card.frames.length]));
+  for (const s of Object.values(sockets)) s.card.send([5, 'Simms', tableId, { cmd: 5 }]);
+  const deals = {};
+  for (const [id, s] of Object.entries(sockets)) deals[id] = (await s.card.next(cmd(PK.DEAL), 45_000, starts[id]))?.[1];
+  rec.step('the page\'s account and two others seated on node\'s sockets at a table of 6, a round dealt to the three (750 to each)',
+    tableId > 0 && Object.values(deals).every((d) => d?.cs?.length === 2), { table: tableId, stake, lpi: deals[ownerId]?.lpi ?? null });
+  const hole = deals[ownerId].cs;
+  const round = query(`SELECT max(id) FROM game.card_round WHERE table_id = ${tableId}`);
+  run.round = round;
+
+  // 3. The round on node's sockets until the flop; there, at a node seat's turn, the page's account loses its socket and the page logs in.
+  const clock = sockets[longId].card;
+  const chips = Object.fromEntries(Object.entries(buys));
+  const bets = { [ownerId]: 0, [longId]: 0, [middleId]: 0 };
+  const dealt = deals[longId];
+  chips[dealt.sb.uid] -= stake;
+  bets[dealt.sb.uid] = stake;
+  chips[dealt.bb.uid] -= 2 * stake;
+  bets[dealt.bb.uid] = 2 * stake;
+  let maxBet = 2 * stake;
+  let board = [];
+  let turn = dealt.tP.uid;
+  let seen = clock.frames.indexOf(await clock.next(cmd(PK.DEAL), 5_000, starts[longId])) + 1;
+  let turnFrame = seen - 1;
+  let drawnAt = Date.now() + POKER_DEAL_SHOWN_MS;
+  let acted = -1;
+  let finish = null;
+  let back = null;
+  let backChecked = false;
+  let pageFrom = null;
+  let login = null;
+  const checkBack = async () => {
+    backChecked = true;
+    run.back = { ...back, right: { pressed: back.right?.pressed, login: back.right?.login ?? null } };
+    if (!back.ok) {
+      // What the page did with the press: the REST login asked or not, and the page's own errors since.
+      const asked = rec.asked.filter((r) => r.path === '/api/user/login');
+      rec.step('the released build logs in through its popup', false, {
+        pressed: back.right?.pressed ?? null, loginAsked: asked.length, loginAnswer: back.right?.login ?? null,
+        pageErrors: rec.pageErrors.slice(-3), thrown: rec.thrown.slice(-3), toasts: rec.toasts.slice(-3),
+      });
+    }
+    await page.screenshot({ path: path.join(cfg.artifacts, `resumed-${shots.tag}.png`) }).catch(() => {});
+    rec.step('the released build back at its Poker seat without the lobby: cmd 100 lr {gid:6, rid, pwd:""}; the client\'s [3,"Simms",rid,"",true]; [3,true,0,rid,""]; 202 re 1 gS 4 with its own two cards and no other\'s; the Poker table on screen with them and the flop',
+      JSON.stringify(back.lr) === JSON.stringify({ gid: POKER, rid: tableId, pwd: '' }) && JSON.stringify(back.rejoin) === JSON.stringify([3, 'Simms', tableId, '', true])
+      && back.answer?.[1] === true && back.re === 1 && back.gS === 4 && sameList(back.own, hole) && back.others === 0 && back.shown, run.back);
+  };
+  for (const end = Date.now() + 300_000; !finish && Date.now() < end;) {
+    if (back && !backChecked) await checkBack();
+    const frame = clock.frames[seen];
+    if (frame) {
+      seen++;
+      const body = frame[1];
+      if (cmd(PK.TURN)(frame) || cmd(PK.STREET)(frame)) {
+        if (body.fP && body.fP.uid in chips) {
+          chips[body.fP.uid] = body.fP.m;
+          bets[body.fP.uid] = body.fP.cb;
+        }
+        if (cmd(PK.STREET)(frame)) {
+          for (const id of Object.keys(bets)) bets[id] = 0;
+          board = body.cmc;
+          drawnAt = Date.now() + POKER_STREET_SHOWN_MS;
+        }
+        maxBet = body.mb;
+        turn = body.tP?.uid;
+        turnFrame = seen - 1;
+      } else if (cmd(PK.FINISH)(frame)) {
+        finish = body;
+      }
+      continue;
+    }
+    if (acted === turnFrame || !(turn in chips)) {
+      await sleep(100);
+      continue;
+    }
+    if (turn === ownerId && back) {
+      // The page's turn, back at its seat: "Xem" when it shows, else "Theo".
+      const ready = await waitFor(page, () => {
+        const s = window.__genb.poker();
+        return { ok: s.actions && (s.call || s.check), s };
+      }, null, 4_000, 'the page\'s turn bar');
+      if (!ready.ok) {
+        run.untaken.push({ street: board.length, last: ready.last?.s ?? ready.last ?? null });
+        continue;
+      }
+      if (!run.refused) {
+        // What a build without VP-1 does with a refusal (HOP-DONG-POKER §11.3): a raise one over the cap from its "Tố", refused to it
+        // alone; its isClick stays set, so a press of "Theo"/"Xem" sends nothing, until the server moves for it at the end of its 20 s bar.
+        const over = chips[ownerId] - (maxBet - bets[ownerId]) + 1;
+        const mark = rec.frames.length;
+        const toastMark = rec.toasts.length;
+        const sent = await page.evaluate((b) => window.__genb.pokerRaise(b), over);
+        const raised = await frameAfter(rec, mark, onCard('sent', (f) => bodyOf(f)?.cmd === PK.RAISE), 5_000);
+        const refusal = await frameAfter(rec, mark, onCard('received', (f) => bodyOf(f)?.cmd === 1), 5_000);
+        const refusedAt = Date.now();
+        const toast = await until(() => rec.toasts.find((t, i) => i >= toastMark && t.message.includes(POKER_BAD_RAISE)), 5_000);
+        await sleep(2_000);
+        const freeAfter2s = await page.evaluate(() => window.__genb.pokerFree());
+        const pressMark = rec.frames.length;
+        const pressed = await page.evaluate((w) => window.__genb.pokerPress(w), ready.s.check ? 'check' : 'call');
+        await sleep(2_000);
+        const sentAfterPress = rec.frames.slice(pressMark).filter(onCard('sent', (f) => [PK.RAISE, PK.CALL, PK.CHECK].includes(bodyOf(f)?.cmd))).length;
+        // The server's move for the page's seat: the next 751 / 753 whose fP is that seat.
+        const moved = await clock.next((f) => (cmd(PK.TURN)(f) || cmd(PK.STREET)(f)) && f[1]?.fP?.uid === ownerId, 30_000, seen);
+        const elsewhere = [longId, middleId].reduce((n, id) => n + sockets[id].card.frames.slice(starts[id]).filter(cmd(1)).length, 0);
+        run.refused = {
+          over, toCall: maxBet - bets[ownerId], sent, raised: bodyOf(raised) ?? null, refusal: bodyOf(refusal) ?? null, toast: toast?.message ?? null,
+          elsewhere, freeAfter2s, pressed, sentAfterPress, serverMovedAfterMs: moved ? Date.now() - refusedAt : null,
+          serverMove: moved ? { cmd: moved[1].cmd, fP: moved[1].fP } : null,
+        };
+        acted = turnFrame;
+        continue;
+      }
+      const what = ready.s.check ? 'check' : 'call';
+      const result = await page.evaluate((w) => window.__genb.pokerPress(w), what);
+      if (result === 'pressed') {
+        acted = turnFrame;
+        run.pageActions.push({ street: board.length, what });
+      } else {
+        run.untaken.push({ street: board.length, what, result });
+      }
+      continue;
+    }
+    if (turn === ownerId && !back && pageFrom === null) {
+      // Before the flop the page's account plays on its node socket.
+      acted = turnFrame;
+      await sleep(Math.max(0, drawnAt - Date.now()));
+      sockets[ownerId].card.send([5, 'Simms', tableId, { cmd: maxBet > bets[ownerId] ? PK.CALL : PK.CHECK }]);
+      run.nodeActions.push({ by: 'page\'s account, node', street: board.length });
+      continue;
+    }
+    if (turn !== ownerId) {
+      acted = turnFrame;
+      if (board.length === 3 && pageFrom === null) {
+        // The flop, a node seat's turn: the page's account loses its socket; the page logs in; the seat waits 15 s at the most.
+        sockets[ownerId].card.socket.close();
+        pageFrom = rec.frames.length;
+        login = logInThroughPopup(page, rec, cfg.username, cfg.password, true).then(async (right) => {
+          if (right.login?.code !== 200) return { ok: false, right };
+          const lobbyBack = await frameAfter(rec, pageFrom, onCard('received', (f) => f.cmd === 100), 60_000);
+          const rejoin = await frameAfter(rec, pageFrom, onCard('sent', (f) => f.type === 3), 60_000);
+          const answer = await frameAfter(rec, pageFrom, onCard('received', (f) => f.type === 3), 30_000);
+          const resume = await frameAfter(rec, pageFrom, onCard('received', (f) => f.cmd === 202), 30_000);
+          const shown = await waitFor(page, ([cs, flop]) => {
+            const s = window.__genb.poker();
+            return { ok: s.table && s.scene === 'MainPoker' && cs.every((c) => s.hand.includes(c)) && flop.every((c) => s.board.includes(c)), s };
+          }, [hole, board], 60_000, 'the Poker table on screen');
+          const body = bodyOf(resume);
+          return {
+            ok: true, right, lr: bodyOf(lobbyBack)?.lr ?? null, rejoin: rejoin?.frame ?? null, answer: answer?.frame ?? null, re: body?.re ?? null, gS: body?.gS ?? null,
+            own: body?.ps?.find((r) => r.uid === ownerId)?.cs ?? null, others: (body?.ps ?? []).filter((r) => r.uid !== ownerId && 'cs' in r).length,
+            shown: shown.ok, onScreen: shown.s ?? shown.last?.s ?? null,
+          };
+        });
+        login.then((b) => { back = b; }, (e) => { back = { ok: false, right: { pressed: `the login threw: ${String(e).slice(0, 200)}` } }; });
+        await Promise.race([login, sleep(POKER_HOLD_MS)]).catch(() => {});
+      }
+      await sleep(Math.max(0, drawnAt - Date.now()));
+      const move = { cmd: maxBet > bets[turn] ? PK.CALL : PK.CHECK };
+      sockets[turn].card.send([5, 'Simms', tableId, move]);
+      run.nodeActions.push({ by: turn === longId ? 'long' : 'middle', street: board.length, move });
+      continue;
+    }
+    await sleep(100);
+  }
+  if (login && !backChecked) {
+    back ??= await login.catch((e) => ({ ok: false, right: { pressed: `the login threw: ${String(e).slice(0, 200)}` } }));
+    await checkBack();
+  }
+  rec.step('the page logged in on the flop and came back to its seat', backChecked, { pageFrom });
+  if (back?.ok) {
+    rec.step(`without VP-1: a raise one over the cap from the page's "Tố" refused to it alone ([5,{cmd:1,mgs:"${POKER_BAD_RAISE}"}], its toast); its buttons stay shut — its press of "Theo"/"Xem" sends nothing — until the server moves for its seat at the end of its bar`,
+      run.refused?.sent === 'sent' && run.refused.raised?.b === run.refused.over && run.refused.refusal?.mgs === POKER_BAD_RAISE && Boolean(run.refused.toast)
+      && run.refused.elsewhere === 0 && run.refused.freeAfter2s === false && run.refused.sentAfterPress === 0 && run.refused.serverMove !== null,
+      run.refused ?? null);
+  }
+  // 4. The 752 to the page, on screen and on the ledger.
+  const pageFinish = await frameAfter(rec, pageFrom ?? 0, onCard('received', (f) => f.cmd === PK.FINISH), 15_000);
+  await until(() => query(`SELECT status FROM game.card_round WHERE id = ${round}`) === '2', 15_000);
+  const told = bodyOf(pageFinish);
+  const rows = [...(told?.ps ?? []), ...(told?.fP && !isNobody(told.fP) ? [told.fP] : [])];
+  const pageRow = rows.find((r) => r.uid === ownerId);
+  const money = await waitFor(page, (m) => ({ ok: window.__genb.poker().money === m, s: window.__genb.poker() }), pageRow?.m ?? -1, 15_000, 'the page\'s chips on screen');
+  rec.step('the round played out through the page\'s buttons to the 752: every row\'s iw its mX above 0 and m its table stack on the ledger, the page\'s chips on screen; Settled under 6',
+    Boolean(finish) && run.pageActions.length >= 1 && JSON.stringify(told) === JSON.stringify(finish) && rows.length === 3
+    && rows.every((r) => r.iw === (r.mX > 0) && r.m === stackOf(r.uid)) && money.ok && query(`SELECT game_id || ':' || status FROM game.card_round WHERE id = ${round}`) === `${POKER}:2`,
+    { pageActions: run.pageActions, untaken: run.untaken.slice(-3), rows: rows.map((r) => ({ uid: r.uid, mX: r.mX, iw: r.iw, m: r.m })), onScreen: money.s?.money ?? money.last?.s?.money });
+  for (const id of [longId, middleId]) sockets[id].card.send([4, 'Simms', tableId]);
+  await sleep(1_000);
+  for (const s of Object.values(sockets)) s.card.socket.close();
+  await context.close();
+}
+
 // ------------------------------------------------------------------------------------------------ the phase fish
 // The build judged as released (genb-local.mjs, E2E_FISH_RELEASED=1): the page stands in for no patch the release must carry.
 const FISH_RELEASED = env.E2E_FISH_RELEASED === '1';
@@ -2329,7 +2978,7 @@ async function main() {
   });
   let ok = true;
   try {
-    await ({ closed: closedPhase, open: openPhase, cards: cfg.gid === 2 ? cardsPhase : tienLenCardsPhase, cards4: tienLenFourPhase, fish: fishPhase }[cfg.phase])(browser, rec, shots);
+    await ({ closed: closedPhase, open: openPhase, cards: { 2: cardsPhase, 6: env.E2E_CLIENT_ROLE === 'served' ? pokerServedPhase : pokerCardsPhase }[cfg.gid] ?? tienLenCardsPhase, cards4: tienLenFourPhase, fish: fishPhase }[cfg.phase])(browser, rec, shots);
   } catch (error) {
     ok = false;
     await rec.page?.screenshot({ path: path.join(cfg.artifacts, `failed-${tag}.png`) }).catch(() => {});
