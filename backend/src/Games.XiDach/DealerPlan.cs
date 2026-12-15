@@ -124,23 +124,33 @@ public sealed class DealerPlan
 
 /// <summary>
 /// "Chống non": near the end of the time to draw, a hand under its target draws until it reaches it (the rules image; at a solo table
-/// always, at a public table when the player turned it on — Q14). The client always asks for 16 (PopupSetting3966.ts:88-97); its
-/// setting would allow up to 18 (Config3966.ts:271-274).
+/// always, at a public table when the player turned it on — Q14). Sunwin's client always asks for 16 (PopupSetting3966.ts:88-97); how
+/// high a target may go is the version's (<see cref="XiDachVariant.AutoDrawMost"/>: Hoàng Gia's setting allows up to 18,
+/// Config3966.ts:271-274), never above <see cref="CeilingTarget"/>.
 /// </summary>
 public static class AutoDraw
 {
     public const int LeastTarget = 16;
 
-    public const int MostTarget = 18;
+    /// <summary>No version's target goes higher: the database holds every version's setting under it (V593's CHECK).</summary>
+    public const int CeilingTarget = 21;
 
-    /// <summary>The cards the hand draws: none when it is at its target already or may not draw.</summary>
-    public static IReadOnlyList<Card> Draws(IReadOnlyList<Card> cards, int target, Func<IReadOnlyList<Card>, Card> nextCard)
+    /// <summary>
+    /// The cards the hand draws: none when it is at its target already or may not draw. A target above <paramref name="mostTarget"/>,
+    /// the version's highest, THROWS: a setting another version allows never plays here.
+    /// </summary>
+    public static IReadOnlyList<Card> Draws(IReadOnlyList<Card> cards, int target, int mostTarget, Func<IReadOnlyList<Card>, Card> nextCard)
     {
         ArgumentNullException.ThrowIfNull(cards);
         ArgumentNullException.ThrowIfNull(nextCard);
-        if (target is < LeastTarget or > MostTarget)
+        if (mostTarget is < LeastTarget or > CeilingTarget)
         {
-            throw new ArgumentOutOfRangeException(nameof(target), target, $"An auto-draw target is {LeastTarget} to {MostTarget}.");
+            throw new ArgumentOutOfRangeException(nameof(mostTarget), mostTarget, $"A version's highest auto-draw target is {LeastTarget} to {CeilingTarget}.");
+        }
+
+        if (target < LeastTarget || target > mostTarget)
+        {
+            throw new ArgumentOutOfRangeException(nameof(target), target, $"An auto-draw target is {LeastTarget} to {mostTarget}.");
         }
 
         var hand = Hand.Of(cards);

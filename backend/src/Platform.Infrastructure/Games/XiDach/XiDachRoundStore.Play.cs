@@ -60,9 +60,9 @@ public sealed partial class XiDachRoundStore
                 {
                     AddLease(insert, lease);
                     insert.Parameters.Add(Bigint(tableId));
-                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Betting)));
-                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: true))));
-                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: false))));
+                    insert.Parameters.Add(Bigint(Milliseconds(Variant.Timings.Betting)));
+                    insert.Parameters.Add(Bigint(Milliseconds(Variant.Timings.Start(solo: true))));
+                    insert.Parameters.Add(Bigint(Milliseconds(Variant.Timings.Start(solo: false))));
                     insert.Parameters.Add(Bigint(Milliseconds(SeatKept)));
                     await using var reader = await insert.ExecuteReaderAsync(token).ConfigureAwait(false);
                     if (await reader.ReadAsync(token).ConfigureAwait(false))
@@ -111,8 +111,8 @@ public sealed partial class XiDachRoundStore
                     """);
                 insert.Parameters.Add(Bigint(tableId));
                 insert.Parameters.Add(Bigint(playerId));
-                insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: true))));
-                insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Betting)));
+                insert.Parameters.Add(Bigint(Milliseconds(Variant.Timings.Start(solo: true))));
+                insert.Parameters.Add(Bigint(Milliseconds(Variant.Timings.Betting)));
                 var id = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) as long?;
                 if (id is { } opened)
                 {
@@ -349,7 +349,7 @@ public sealed partial class XiDachRoundStore
                     .Distinct()
                     .OrderBy(key => key.PlayerId).ThenBy(key => key.HandNo)
                     .ToList();
-                var dealtAt = Later(round.ClosesAt + XiDachClock.EndBetting(round.Solo), clock);
+                var dealtAt = Later(round.ClosesAt + Variant.Timings.EndBetting(round.Solo), clock);
                 if (keys.Count == 0)
                 {
                     await using (var end = sql("UPDATE game.xidach_round SET status = 5, ends_at = $2 WHERE id = $1 AND status = 1"))
@@ -438,7 +438,7 @@ public sealed partial class XiDachRoundStore
     /// The deal's writes (1 → 2): the draw phase's times — a natural on either side ends a hand at the deal —, the dealer's two cards and
     /// whether a lever chose them, and every hand's two cards. False when the round no longer takes the deal (it changed under the lock).
     /// </summary>
-    private static async Task<bool> WriteDealAsync(
+    private async Task<bool> WriteDealAsync(
         Sql sql,
         XiDachRoundRow round,
         List<HandKey> keys,
@@ -451,25 +451,25 @@ public sealed partial class XiDachRoundStore
         var roundId = round.Id;
         var dealerNatural = Hand.Of(dealer).IsNatural;
         var playable = dealerNatural ? [] : keys.Where(key => !Hand.Of(cards[key]).IsNatural).ToList();
-        var drawAt = dealtAt + XiDachClock.Deal(keys.Count + 1, round.Solo);
+        var drawAt = dealtAt + Variant.Timings.Deal(keys.Count + 1, round.Solo);
         DateTimeOffset hostAt;
         DateTimeOffset autoDrawAt;
         int? turnHand = null;
         DateTimeOffset? turnEndsAt = null;
         if (playable.Count == 0)
         {
-            hostAt = autoDrawAt = drawAt + XiDachClock.NaturalDraw;
+            hostAt = autoDrawAt = drawAt + Variant.Timings.NaturalDraw;
         }
         else if (!round.Solo)
         {
-            hostAt = drawAt + XiDachClock.Draw;
-            autoDrawAt = hostAt - XiDachClock.AutoDrawLead;
+            hostAt = drawAt + Variant.Timings.Draw;
+            autoDrawAt = hostAt - Variant.Timings.AutoDrawLead;
         }
         else
         {
-            hostAt = autoDrawAt = drawAt + XiDachClock.SoloDrawMost(playable.Count);
+            hostAt = autoDrawAt = drawAt + Variant.Timings.SoloDrawMost(playable.Count);
             turnHand = playable.Min(key => key.HandNo);
-            turnEndsAt = drawAt + XiDachClock.SoloTurn;
+            turnEndsAt = drawAt + Variant.Timings.SoloTurn;
         }
 
         await using (var deal = sql(
@@ -544,7 +544,7 @@ public sealed partial class XiDachRoundStore
                 var drawn = hand with { Cards = [.. hand.Cards, card] };
                 await WriteHandAsync(sql, roundId, hand, drawn, token).ConfigureAwait(false);
                 await WriteMoveAsync(sql, roundId, playerId, commandId, MoveDraw, hand.Key.HandNo, token).ConfigureAwait(false);
-                await AfterHandAsync(sql, round, Replace(round.Hands, drawn), clock, XiDachClock.SoloAfterDraw, token).ConfigureAwait(false);
+                await AfterHandAsync(sql, round, Replace(round.Hands, drawn), clock, Variant.Timings.SoloAfterDraw, token).ConfigureAwait(false);
                 await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                 return XiDachAnswer.Done;
             },
@@ -571,7 +571,7 @@ public sealed partial class XiDachRoundStore
                 var stood = hand with { Stood = true };
                 await WriteHandAsync(sql, roundId, hand, stood, token).ConfigureAwait(false);
                 await WriteMoveAsync(sql, roundId, playerId, commandId, MoveStand, hand.Key.HandNo, token).ConfigureAwait(false);
-                await AfterHandAsync(sql, round, Replace(round.Hands, stood), clock, XiDachClock.SoloAfterStand, token).ConfigureAwait(false);
+                await AfterHandAsync(sql, round, Replace(round.Hands, stood), clock, Variant.Timings.SoloAfterStand, token).ConfigureAwait(false);
                 await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                 return XiDachAnswer.Done;
             },
@@ -665,7 +665,7 @@ public sealed partial class XiDachRoundStore
                     // A guest still deciding is done now (Q28): under 16 it draws to 16, then stands while it still could draw.
                     if (round.IsGuest(hand.Key))
                     {
-                        var drawn = AutoDraw.Draws(hand.Cards, GuestBrain.AutoDrawTarget, drawer);
+                        var drawn = AutoDraw.Draws(hand.Cards, GuestBrain.AutoDrawTarget, Variant.AutoDrawMost, drawer);
                         var held = Hand.Of([.. hand.Cards, .. drawn]);
                         var done = hand with { Cards = held.Cards, AutoDrawn = drawn.Count > 0, Stood = held.CanDraw };
                         await WriteHandAsync(sql, roundId, hand, done, token).ConfigureAwait(false);
@@ -679,7 +679,7 @@ public sealed partial class XiDachRoundStore
                         continue;
                     }
 
-                    var cards = AutoDraw.Draws(hand.Cards, setting.Score, drawer);
+                    var cards = AutoDraw.Draws(hand.Cards, setting.Score, Variant.AutoDrawMost, drawer);
                     if (cards.Count == 0)
                     {
                         continue;
@@ -726,16 +726,16 @@ public sealed partial class XiDachRoundStore
                 }
 
                 var hands = round.Hands;
-                var delay = XiDachClock.SoloAfterStand;
+                var delay = Variant.Timings.SoloAfterStand;
                 var hand = round.Hands.Single(h => h.Key.HandNo == turn);
                 if (!hand.IsDone)
                 {
-                    var cards = hand.AutoDrawn ? [] : AutoDraw.Draws(hand.Cards, AutoDraw.LeastTarget, Deck.Drawer(AllCards(round).ToList(), random));
+                    var cards = hand.AutoDrawn ? [] : AutoDraw.Draws(hand.Cards, AutoDraw.LeastTarget, Variant.AutoDrawMost, Deck.Drawer(AllCards(round).ToList(), random));
                     var drawn = Hand.Of([.. hand.Cards, .. cards]);
                     var after = hand with { Cards = drawn.Cards, AutoDrawn = hand.AutoDrawn || cards.Count > 0, Stood = drawn.CanDraw };
                     await WriteHandAsync(sql, roundId, hand, after, token).ConfigureAwait(false);
                     hands = Replace(hands, after);
-                    delay = cards.Count == 0 ? XiDachClock.SoloAfterStand : XiDachClock.SoloAfterDraw * cards.Count;
+                    delay = cards.Count == 0 ? Variant.Timings.SoloAfterStand : Variant.Timings.SoloAfterDraw * cards.Count;
                 }
 
                 await AfterHandAsync(sql, round, hands, clock, delay, token).ConfigureAwait(false);
@@ -820,7 +820,7 @@ public sealed partial class XiDachRoundStore
                         continue;
                     }
 
-                    var cards = AutoDraw.Draws(hand.Cards, target, drawer);
+                    var cards = AutoDraw.Draws(hand.Cards, target, Variant.AutoDrawMost, drawer);
                     if (cards.Count == 0)
                     {
                         continue;
@@ -916,10 +916,10 @@ public sealed partial class XiDachRoundStore
         var counts = hands.ToDictionary(h => h.Key, h => h.DealerCount ?? plan!.CheckedAt[h.Key]);
         var doubleLoss = hands.Any(h => Showdown.Of(h.Hand, Hand.Of([.. dealer.Take(counts[h.Key])])) == HandResult.LoseDouble);
         var start = Later(hostAt, clock);
-        var resultAt = start + XiDachClock.Host(plan, round.Solo);
-        var finishAt = resultAt + XiDachClock.Result;
-        var endAt = finishAt + XiDachClock.Finish(round.Solo, doubleLoss);
-        var endsAt = endAt + XiDachClock.End;
+        var resultAt = start + Variant.Timings.Host(plan, round.Solo);
+        var finishAt = resultAt + Variant.Timings.Result;
+        var endAt = finishAt + Variant.Timings.Finish(round.Solo, doubleLoss);
+        var endsAt = endAt + Variant.Timings.End;
         await using (var lay = sql(
             $"""
             UPDATE game.xidach_round
@@ -1382,7 +1382,7 @@ public sealed partial class XiDachRoundStore
         {
             // A turn is its hand's from the start of its bar on (turn_ends_at − SoloTurn: the cpl the view sends). A "Dằn" or a draw meant for the
             // hand before, arriving just after the turn moved on, finds no turn yet: refused, never applied to this hand (review 2026-11-06, M1).
-            if (round.TurnHand is not { } turn || round.TurnEndsAt is not { } turnEnds || clock >= turnEnds || clock < turnEnds - XiDachClock.SoloTurn
+            if (round.TurnHand is not { } turn || round.TurnEndsAt is not { } turnEnds || clock >= turnEnds || clock < turnEnds - Variant.Timings.SoloTurn
                 || (handNo is { } asked && asked != turn))
             {
                 throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn));
@@ -1434,7 +1434,7 @@ public sealed partial class XiDachRoundStore
     /// After a hand moved: at a solo table, a hand done passes the turn to the next open hand after <paramref name="soloDelay"/> — the
     /// last one ends the draw phase then; at a public table, every hand done ends the draw phase early (§7.3), never before the squeeze.
     /// </summary>
-    private static async Task AfterHandAsync(Sql sql, XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands, DateTimeOffset clock, TimeSpan soloDelay, CancellationToken cancellationToken)
+    private async Task AfterHandAsync(Sql sql, XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands, DateTimeOffset clock, TimeSpan soloDelay, CancellationToken cancellationToken)
     {
         if (round.Solo)
         {
@@ -1454,7 +1454,7 @@ public sealed partial class XiDachRoundStore
             }
             else
             {
-                move.Parameters.Add(At(clock + soloDelay + XiDachClock.SoloTurn));
+                move.Parameters.Add(At(clock + soloDelay + Variant.Timings.SoloTurn));
                 move.Parameters.Add(Smallint((short)next.Key.HandNo));
             }
 
@@ -1468,7 +1468,7 @@ public sealed partial class XiDachRoundStore
 
         if (hands.All(h => h.IsDone))
         {
-            var end = Later(clock + XiDachClock.DrawQuiet, round.DrawAt!.Value + XiDachClock.DrawEarliestEnd);
+            var end = Later(clock + Variant.Timings.DrawQuiet, round.DrawAt!.Value + Variant.Timings.DrawEarliestEnd);
             if (end < round.HostAt)
             {
                 await using var early = sql("UPDATE game.xidach_round SET host_at = $2 WHERE id = $1 AND status = 2 AND host_at > $2");

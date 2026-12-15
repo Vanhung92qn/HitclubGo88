@@ -11,7 +11,7 @@ public static class GuestBrain
     /// <summary>Under this a guest draws; at it, one time in two; above it, it stands.</summary>
     public const int Unsure = 15;
 
-    /// <summary>What a guest's hand still open when "chống non" is due draws to (<see cref="XiDachClock.AutoDrawLead"/> before the draw ends).</summary>
+    /// <summary>What a guest's hand still open when "chống non" is due draws to (<see cref="XiDachTimings.AutoDrawLead"/> before the draw ends).</summary>
     public const int AutoDrawTarget = AutoDraw.LeastTarget;
 
     /// <summary>The least a guest takes over a decision.</summary>

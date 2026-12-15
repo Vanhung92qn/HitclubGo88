@@ -90,7 +90,7 @@ internal static class XiDachSoloView
         }
 
         var turn = round is { Status: XiDachRoundStatus.Drawing, TurnHand: { } turnHand, TurnEndsAt: { } turnEnds } && shownOwn
-            ? ((int, long, long)?)(turnHand, Milliseconds(turnEnds - XiDachClock.SoloTurn), Milliseconds(turnEnds))
+            ? ((int, long, long)?)(turnHand, Milliseconds(turnEnds - XiDachVariants.HoangGia.Timings.SoloTurn), Milliseconds(turnEnds))
             : null;
         var actions = Actions(round, phase, stakes, seated, settled, turn is not null && round.Hands.Any(h => h.Key == new HandKey(viewer.PlayerId, turn.Value.Item1) && !h.IsDone && !h.AutoDrawn));
         var bettable = betting ? Bettable(stakes) : [];

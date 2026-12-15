@@ -47,8 +47,14 @@ public sealed partial class XiDachRoundStore(
     /// <summary>What it takes to sit at a solo table.</summary>
     public const long SoloEntry = 2_000;
 
-    /// <summary>The Xì Dách version whose tables these are: the client's gid.</summary>
-    public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
+    /// <summary>
+    /// The Xì Dách version whose tables these are (<see cref="XiDachVariants"/>): its values — the highest "chống non", the phases'
+    /// lengths — are the store's. An id that names no version THROWS here, before anything is read or written.
+    /// </summary>
+    public XiDachVariant Variant { get; } = XiDachVariants.Of(gameId);
+
+    /// <summary>The version's canonical game id: its tables', rounds', lease's and switch's rows.</summary>
+    public short GameId => Variant.GameId;
 
     /// <summary>A command on the transaction at hand: the ledger's, or a plain one for what moves no money.</summary>
     private delegate NpgsqlCommand Sql(string text);
@@ -326,7 +332,7 @@ public sealed partial class XiDachRoundStore(
     /// <summary>The player's "chống non" setting (<c>client-setting-auto-draw-card-request</c>): kept across tables; its table is told.</summary>
     public Task<XiDachAnswer> SetAutoDrawAsync(long playerId, bool enabled, int score, CancellationToken cancellationToken)
     {
-        if (score is < AutoDraw.LeastTarget or > AutoDraw.MostTarget)
+        if (score < AutoDraw.LeastTarget || score > Variant.AutoDrawMost)
         {
             return Task.FromResult(XiDachAnswer.Refused(XiDachRefusal.BadRequest));
         }

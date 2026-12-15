@@ -19,6 +19,20 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public async Task A_store_is_never_made_for_an_id_that_names_no_version_of_the_game()
+    {
+        // The store's values (chống non's highest, the phases) are its version's: an id XiDachVariants does not know is refused before
+        // anything is read or written — 2422 too, until its version's values are added.
+        await using var db = await fixture.CreateDatabaseAsync();
+        foreach (var id in new short[] { 2422, 400, 0 })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new XiDachRoundStore(db.App, db.Ledger, id));
+        }
+
+        Assert.Same(XiDachVariants.HoangGia, new XiDachRoundStore(db.App, db.Ledger, GameId).Variant);
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // Bets
     // ---------------------------------------------------------------------------------------------------------------------
@@ -182,9 +196,9 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(["AB", "KC"], dealt.Hands.Single(h => h.Key.PlayerId == a.Id).Cards.Select(c => c.Code));
         Assert.Equal(2, dealt.Hands.Single(h => h.Key.PlayerId == a.Id).DealerCount);
         Assert.Null(dealt.Hands.Single(h => h.Key.PlayerId == b.Id).DealerCount);
-        Assert.Equal(dealt.DealtAt + XiDachClock.Deal(3, solo: false), dealt.DrawAt);
-        Assert.Equal(dealt.DrawAt + XiDachClock.Draw, dealt.HostAt);
-        Assert.Equal(dealt.HostAt - XiDachClock.AutoDrawLead, dealt.AutoDrawAt);
+        Assert.Equal(dealt.DealtAt + XiDachTimings.HoangGia.Deal(3, solo: false), dealt.DrawAt);
+        Assert.Equal(dealt.DrawAt + XiDachTimings.HoangGia.Draw, dealt.HostAt);
+        Assert.Equal(dealt.HostAt - XiDachTimings.HoangGia.AutoDrawLead, dealt.AutoDrawAt);
         Assert.Equal(
             $"{a.Id}:0,{b.Id}:0,{idle.Id}:1",
             await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || idle_rounds, ',' ORDER BY player_id) FROM game.xidach_seat WHERE table_id = {table}"));
@@ -234,7 +248,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
         var stood = await world.RoundAsync(round, Ct);
-        Assert.Equal(stood.DrawAt + XiDachClock.DrawEarliestEnd, stood.HostAt);
+        Assert.Equal(stood.DrawAt + XiDachTimings.HoangGia.DrawEarliestEnd, stood.HostAt);
     }
 
     [Fact]
@@ -436,7 +450,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
         var dealt = await world.RoundAsync(round, Ct);
         Assert.Equal(0, dealt.TurnHand);
-        Assert.Equal(dealt.DrawAt + XiDachClock.SoloTurn, dealt.TurnEndsAt);
+        Assert.Equal(dealt.DrawAt + XiDachTimings.HoangGia.SoloTurn, dealt.TurnEndsAt);
 
         await world.DrawingAsync(round, Ct);
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 1, Command(), deck, Ct));
@@ -457,7 +471,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         // after the middle's draw is shown): refused — the left hand is not stood behind the player's back (review 2026-11-06, M1).
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.StandAsync(round, player.Id, Command(), Ct));
         Assert.False((await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.HandNo == 1).Stood);
-        await world.ShiftAsync(round, XiDachClock.SoloAfterDraw, Ct);
+        await world.ShiftAsync(round, XiDachTimings.HoangGia.SoloAfterDraw, Ct);
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
         var stood = await world.RoundAsync(round, Ct);
         Assert.Null(stood.TurnHand);

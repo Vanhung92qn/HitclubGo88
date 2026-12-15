@@ -25,11 +25,11 @@ public sealed class XiDachSoloViewTests
         public Scene(string first, string second, params string[] draws)
         {
             var opens = T0;
-            var betting = opens + XiDachClock.Start(solo: true);
-            var closes = betting + XiDachClock.Betting;
-            DealtAt = closes + XiDachClock.EndBetting(solo: true);
-            DrawAt = DealtAt + XiDachClock.Deal(3, solo: true);
-            var hostBound = DrawAt + XiDachClock.SoloDrawMost(2);
+            var betting = opens + XiDachTimings.HoangGia.Start(solo: true);
+            var closes = betting + XiDachTimings.HoangGia.Betting;
+            DealtAt = closes + XiDachTimings.HoangGia.EndBetting(solo: true);
+            DrawAt = DealtAt + XiDachTimings.HoangGia.Deal(3, solo: true);
+            var hostBound = DrawAt + XiDachTimings.HoangGia.SoloDrawMost(2);
             var middle = new HandKey(Owner, 0);
             var left = new HandKey(Owner, 1);
             IReadOnlyList<Card> dealer = [Card.Parse(first), Card.Parse(second)];
@@ -49,7 +49,7 @@ public sealed class XiDachSoloViewTests
             Drawing = Read(new XiDachRoundRow(
                 11, 9, 123, XiDachRoundStatus.Drawing, true, 1_000, 200_000_000, 1_000, 20_000_000,
                 opens, betting, closes, DealtAt, DrawAt, hostBound, hostBound, null, null, null, null,
-                0, DrawAt + XiDachClock.SoloTurn, dealer, false,
+                0, DrawAt + XiDachTimings.HoangGia.SoloTurn, dealer, false,
                 [new(middle, Cards("2C", "3R"), false, false, Fixed(Cards("2C", "3R"))), new(left, Cards("MB", "9R"), false, false, Fixed(Cards("MB", "9R")))],
                 bets, positions));
             if (dealerNatural)
@@ -69,13 +69,13 @@ public sealed class XiDachSoloViewTests
             var drawn = new Queue<Card>(draws.Select(Card.Parse));
             var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(done), _ => drawn.Dequeue());
             HostAt = DrawAt + TimeSpan.FromSeconds(30);
-            var resultAt = HostAt + XiDachClock.Host(plan, solo: true);
-            var finishAt = resultAt + XiDachClock.Result;
-            var endAt = finishAt + XiDachClock.Finish(solo: true, doubleLoss: false);
-            RevealAt = HostAt + XiDachClock.HostLead(solo: true);
+            var resultAt = HostAt + XiDachTimings.HoangGia.Host(plan, solo: true);
+            var finishAt = resultAt + XiDachTimings.HoangGia.Result;
+            var endAt = finishAt + XiDachTimings.HoangGia.Finish(solo: true, doubleLoss: false);
+            RevealAt = HostAt + XiDachTimings.HoangGia.HostLead(solo: true);
             Planned = Read(new XiDachRoundRow(
                 11, 9, 123, XiDachRoundStatus.Dealer, true, 1_000, 200_000_000, 1_000, 20_000_000,
-                opens, betting, closes, DealtAt, DrawAt, hostBound, HostAt, resultAt, finishAt, endAt, endAt + XiDachClock.End,
+                opens, betting, closes, DealtAt, DrawAt, hostBound, HostAt, resultAt, finishAt, endAt, endAt + XiDachTimings.HoangGia.End,
                 null, null, plan.DealerCards, false,
                 [.. done.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })],
                 bets, positions));
@@ -143,7 +143,7 @@ public sealed class XiDachSoloViewTests
         var drawing = XiDachSoloView.Build(scene.Drawing, Viewer, scene.DrawAt);
         Assert.True(drawing.Hands[0].Hand.IsShowCards);
         Assert.Equal("5", drawing.Hands[0].Hand.Score);
-        Assert.Equal((0, XiDachSoloView.Milliseconds(scene.DrawAt), XiDachSoloView.Milliseconds(scene.DrawAt + XiDachClock.SoloTurn)), drawing.Turn);
+        Assert.Equal((0, XiDachSoloView.Milliseconds(scene.DrawAt), XiDachSoloView.Milliseconds(scene.DrawAt + XiDachTimings.HoangGia.SoloTurn)), drawing.Turn);
         Assert.Contains(XiDachWire.MayDraw, drawing.Actions);
 
         // Its own pair bet's result shows with its own cards (10♠ 9♦ is no pair); the dealer's pair waits for the dealer.
@@ -187,7 +187,7 @@ public sealed class XiDachSoloViewTests
         var scene = new Scene("9H", "7C", "5C");
         var round = scene.Planned.Round!;
         var plan = round.Plan()!;
-        var offsets = XiDachClock.StepOffsets(plan, solo: true);
+        var offsets = XiDachTimings.HoangGia.StepOffsets(plan, solo: true);
         var checkMiddle = scene.HostAt + offsets[1];
         var drawFive = scene.HostAt + offsets[2];
 

@@ -110,7 +110,7 @@ public sealed class HoangGiaGoldenTests
             var (low, high) = Hand.AceValues(cards);
             return Inv($"{cards}:{low}/{high}");
         })));
-        lines.Add(Inv($"autoDraw least {AutoDraw.LeastTarget} most {AutoDraw.MostTarget}"));
+        lines.Add(Inv($"autoDraw least {AutoDraw.LeastTarget} most {XiDachVariants.HoangGia.AutoDrawMost}"));
         lines.Add(Inv($"dealerPlan checksAloneFrom {DealerPlan.ChecksAloneFrom} drawsOnAtMost {DealerPlan.DrawsOnAtMost} mostDraws {DealerTurns.MostDraws}"));
         lines.Add(Inv($"dealerTarget least {DealerTarget.LeastPoints} most {DealerTarget.MostPoints}"));
         lines.Add(Inv($"guest unsure {GuestBrain.Unsure} autoDraw {GuestBrain.AutoDrawTarget} pause {Span(GuestBrain.LeastPause)} {Span(GuestBrain.MostPause)}"));
@@ -121,17 +121,17 @@ public sealed class HoangGiaGoldenTests
 
     private static void RecordClock(List<string> lines)
     {
-        lines.Add(Inv($"clock betting {Span(XiDachClock.Betting)} draw {Span(XiDachClock.Draw)} drawEarliestEnd {Span(XiDachClock.DrawEarliestEnd)} drawQuiet {Span(XiDachClock.DrawQuiet)} autoDrawLead {Span(XiDachClock.AutoDrawLead)} naturalDraw {Span(XiDachClock.NaturalDraw)}"));
-        lines.Add(Inv($"clock soloTurn {Span(XiDachClock.SoloTurn)} soloAfterDraw {Span(XiDachClock.SoloAfterDraw)} soloAfterStand {Span(XiDachClock.SoloAfterStand)} result {Span(XiDachClock.Result)} end {Span(XiDachClock.End)}"));
+        lines.Add(Inv($"clock betting {Span(XiDachTimings.HoangGia.Betting)} draw {Span(XiDachTimings.HoangGia.Draw)} drawEarliestEnd {Span(XiDachTimings.HoangGia.DrawEarliestEnd)} drawQuiet {Span(XiDachTimings.HoangGia.DrawQuiet)} autoDrawLead {Span(XiDachTimings.HoangGia.AutoDrawLead)} naturalDraw {Span(XiDachTimings.HoangGia.NaturalDraw)}"));
+        lines.Add(Inv($"clock soloTurn {Span(XiDachTimings.HoangGia.SoloTurn)} soloAfterDraw {Span(XiDachTimings.HoangGia.SoloAfterDraw)} soloAfterStand {Span(XiDachTimings.HoangGia.SoloAfterStand)} result {Span(XiDachTimings.HoangGia.Result)} end {Span(XiDachTimings.HoangGia.End)}"));
         foreach (var solo in new[] { false, true })
         {
             var table = solo ? "solo" : "public";
-            lines.Add(Inv($"clock {table} start {Span(XiDachClock.Start(solo))} endBetting {Span(XiDachClock.EndBetting(solo))} hostLead {Span(XiDachClock.HostLead(solo))} hostWithoutPlan {Span(XiDachClock.Host(null, solo))} finish {Span(XiDachClock.Finish(solo, doubleLoss: false))} finishDoubleLoss {Span(XiDachClock.Finish(solo, doubleLoss: true))}"));
-            lines.Add(Inv($"clock {table} deal ") + string.Join(' ', Enumerable.Range(1, 7).Select(hands => Inv($"{hands}:{Bounded(() => XiDachClock.Deal(hands, solo))}"))));
+            lines.Add(Inv($"clock {table} start {Span(XiDachTimings.HoangGia.Start(solo))} endBetting {Span(XiDachTimings.HoangGia.EndBetting(solo))} hostLead {Span(XiDachTimings.HoangGia.HostLead(solo))} hostWithoutPlan {Span(XiDachTimings.HoangGia.Host(null, solo))} finish {Span(XiDachTimings.HoangGia.Finish(solo, doubleLoss: false))} finishDoubleLoss {Span(XiDachTimings.HoangGia.Finish(solo, doubleLoss: true))}"));
+            lines.Add(Inv($"clock {table} deal ") + string.Join(' ', Enumerable.Range(1, 7).Select(hands => Inv($"{hands}:{Bounded(() => XiDachTimings.HoangGia.Deal(hands, solo))}"))));
         }
 
-        lines.Add("clock soloDrawMost " + string.Join(' ', Enumerable.Range(0, 6).Select(hands => Inv($"{hands}:{Bounded(() => XiDachClock.SoloDrawMost(hands))}"))));
-        lines.Add("clock step " + string.Join(' ', Enum.GetValues<DealerStepKind>().Select(kind => Inv($"{kind}:{Span(XiDachClock.StepLength(kind))}"))));
+        lines.Add("clock soloDrawMost " + string.Join(' ', Enumerable.Range(0, 6).Select(hands => Inv($"{hands}:{Bounded(() => XiDachTimings.HoangGia.SoloDrawMost(hands))}"))));
+        lines.Add("clock step " + string.Join(' ', Enum.GetValues<DealerStepKind>().Select(kind => Inv($"{kind}:{Span(XiDachTimings.HoangGia.StepLength(kind))}"))));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ public sealed class HoangGiaGoldenTests
                 var used = new List<Card>(cards);
                 try
                 {
-                    var drawn = AutoDraw.Draws(cards, target, Deck.Drawer(used, random));
+                    var drawn = AutoDraw.Draws(cards, target, XiDachVariants.HoangGia.AutoDrawMost, Deck.Drawer(used, random));
                     block.Append(Codes(cards)).Append(" + ").Append(Codes(drawn)).Append('\n');
                     saw(drawn.Count > 0 ? "autoDrew" : "autoDrewNothing");
                 }
@@ -368,12 +368,12 @@ public sealed class HoangGiaGoldenTests
                             DrawTo(cards[key], 12 + random.NextBelow(9), draw);
                             break;
                         case 2:
-                            cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget + random.NextBelow(AutoDraw.MostTarget - AutoDraw.LeastTarget + 1), draw));
+                            cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget + random.NextBelow(XiDachVariants.HoangGia.AutoDrawMost - AutoDraw.LeastTarget + 1), XiDachVariants.HoangGia.AutoDrawMost, draw));
                             saw("autoDrawInRound");
                             break;
                         default:
                             DrawTo(cards[key], 12 + random.NextBelow(4), draw);
-                            cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget, draw));
+                            cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget, XiDachVariants.HoangGia.AutoDrawMost, draw));
                             break;
                     }
                 }
@@ -420,11 +420,11 @@ public sealed class HoangGiaGoldenTests
                 }
 
                 block.Append("checked " + string.Join(' ', plan.CheckedAt.OrderBy(c => c.Key.PlayerId).ThenBy(c => c.Key.HandNo).Select(c => Inv($"{c.Key.PlayerId}.{c.Key.HandNo}:{c.Value}"))) + "\n");
-                block.Append("offsets " + string.Join(' ', XiDachClock.StepOffsets(plan, solo).Select(Span)) + "\n");
+                block.Append("offsets " + string.Join(' ', XiDachTimings.HoangGia.StepOffsets(plan, solo).Select(Span)) + "\n");
                 block.Append(Inv($"houseNet {AutoLose.HouseNetOf(plan, hands, shown, dealerPairs, crosses)}\n"));
             }
 
-            block.Append(Inv($"host {Span(XiDachClock.Host(plan, solo))} finish {Span(XiDachClock.Finish(solo, doubleLoss))} deal {Span(XiDachClock.Deal(keys.Count + 1, solo))}\n"));
+            block.Append(Inv($"host {Span(XiDachTimings.HoangGia.Host(plan, solo))} finish {Span(XiDachTimings.HoangGia.Finish(solo, doubleLoss))} deal {Span(XiDachTimings.HoangGia.Deal(keys.Count + 1, solo))}\n"));
             foreach (var (key, result) in settled.Results.OrderBy(x => x.Key.PlayerId).ThenBy(x => x.Key.HandNo))
             {
                 block.Append(Inv($"result {key.PlayerId}.{key.HandNo} {result}\n"));

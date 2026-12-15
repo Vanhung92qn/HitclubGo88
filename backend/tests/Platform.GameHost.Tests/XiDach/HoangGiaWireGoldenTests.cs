@@ -28,7 +28,7 @@ namespace Platform.GameHost.Tests.XiDach;
 /// tests on PostgreSQL hold those. Step X1 keeps all three green WITHOUT touching a TestData file; a step that must change one stops and asks:
 /// Sunwin's bytes on the wire change only with the owner's word.
 /// <para>
-/// The reads are built as the store writes its rows — every moment by <see cref="XiDachClock"/>'s own functions and the store's own formula,
+/// The reads are built as the store writes its rows — every moment by <see cref="XiDachTimings"/>'s own functions and the store's own formula,
 /// cited at each step; the dealer by <see cref="DealerPlan.Make"/>, "chống non" by <see cref="AutoDraw.Draws"/>, the money by
 /// <see cref="XiDachRoundStore.SettlementOf"/> —, the cards the test's. The narrator is played as it runs (XiDachNarrator.cs:240-395): a look
 /// <see cref="XiDachNarrator.Tick"/> after the last one, and at once when a command or a step of the driver wakes it, telling a table whose seq
@@ -181,7 +181,7 @@ public sealed partial class HoangGiaWireGoldenTests
         stage.EndSoloTurn(Scripted("KC"));
 
         // The right hand stands two seconds into its turn: the draw phase ends SoloAfterStand later.
-        stage.At(stage.Round.TurnEndsAt!.Value - XiDachClock.SoloTurn + TimeSpan.FromSeconds(2));
+        stage.At(stage.Round.TurnEndsAt!.Value - XiDachTimings.HoangGia.SoloTurn + TimeSpan.FromSeconds(2));
         stage.Stand(An, 2);
         stage.Answer(an, XiDachWire.StateUpdated, "s-3");
 
@@ -804,10 +804,10 @@ public sealed partial class HoangGiaWireGoldenTests
         public void Open(long roundId, long gn, params (long Guest, long Amount, TimeSpan ShownAfter)[] guests)
         {
             var table = Read.Table;
-            var betting = Now + XiDachClock.Start(table.Solo);
+            var betting = Now + XiDachTimings.HoangGia.Start(table.Solo);
             WriteRound(new XiDachRoundRow(
                 roundId, table.Id, gn, XiDachRoundStatus.Betting, table.Solo, table.Stake, table.MainMost, table.SideLeast, table.SideMost,
-                Now, betting, betting + XiDachClock.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
+                Now, betting, betting + XiDachTimings.HoangGia.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
             {
                 GuestBets = [.. guests.Select(guest => new XiDachGuestBet(guest.Guest, guest.Amount, betting + guest.ShownAfter))],
             });
@@ -823,10 +823,10 @@ public sealed partial class HoangGiaWireGoldenTests
             }
 
             var table = Read.Table;
-            var betting = Now + XiDachClock.Start(solo: true);
+            var betting = Now + XiDachTimings.HoangGia.Start(solo: true);
             WriteRound(new XiDachRoundRow(
                 roundId, table.Id, gn, XiDachRoundStatus.Betting, true, table.Stake, table.MainMost, table.SideLeast, table.SideMost,
-                Now, betting, betting + XiDachClock.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], []));
+                Now, betting, betting + XiDachTimings.HoangGia.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], []));
         }
 
         /// <summary>
@@ -884,28 +884,28 @@ public sealed partial class HoangGiaWireGoldenTests
 
             var cards = hands.ToDictionary(hand => hand.Key, hand => Cards(hand.Cards));
             IReadOnlyList<Card> dealerCards = Cards(dealer);
-            var dealtAt = Later(round.ClosesAt + XiDachClock.EndBetting(round.Solo), Now);
+            var dealtAt = Later(round.ClosesAt + XiDachTimings.HoangGia.EndBetting(round.Solo), Now);
             var dealerNatural = Hand.Of(dealerCards).IsNatural;
             var playable = dealerNatural ? [] : keys.Where(key => !Hand.Of(cards[key]).IsNatural).ToList();
-            var drawAt = dealtAt + XiDachClock.Deal(keys.Count + 1, round.Solo);
+            var drawAt = dealtAt + XiDachTimings.HoangGia.Deal(keys.Count + 1, round.Solo);
             DateTimeOffset hostAt;
             DateTimeOffset autoDrawAt;
             int? turnHand = null;
             DateTimeOffset? turnEndsAt = null;
             if (playable.Count == 0)
             {
-                hostAt = autoDrawAt = drawAt + XiDachClock.NaturalDraw;
+                hostAt = autoDrawAt = drawAt + XiDachTimings.HoangGia.NaturalDraw;
             }
             else if (!round.Solo)
             {
-                hostAt = drawAt + XiDachClock.Draw;
-                autoDrawAt = hostAt - XiDachClock.AutoDrawLead;
+                hostAt = drawAt + XiDachTimings.HoangGia.Draw;
+                autoDrawAt = hostAt - XiDachTimings.HoangGia.AutoDrawLead;
             }
             else
             {
-                hostAt = autoDrawAt = drawAt + XiDachClock.SoloDrawMost(playable.Count);
+                hostAt = autoDrawAt = drawAt + XiDachTimings.HoangGia.SoloDrawMost(playable.Count);
                 turnHand = playable.Min(key => key.HandNo);
-                turnEndsAt = drawAt + XiDachClock.SoloTurn;
+                turnEndsAt = drawAt + XiDachTimings.HoangGia.SoloTurn;
             }
 
             var bettors = round.Positions.Select(position => position.PlayerId).ToHashSet();
@@ -935,7 +935,7 @@ public sealed partial class HoangGiaWireGoldenTests
             var round = Round;
             var hand = OpenHand(round, player, handNo);
             var drawn = hand with { Cards = [.. hand.Cards, ClientCard(card)] };
-            WriteRound(AfterHand(round, Replace(round.Hands, drawn), XiDachClock.SoloAfterDraw));
+            WriteRound(AfterHand(round, Replace(round.Hands, drawn), XiDachTimings.HoangGia.SoloAfterDraw));
             Distinct();
         }
 
@@ -944,14 +944,14 @@ public sealed partial class HoangGiaWireGoldenTests
         {
             var round = Round;
             var hand = OpenHand(round, player, handNo);
-            WriteRound(AfterHand(round, Replace(round.Hands, hand with { Stood = true }), XiDachClock.SoloAfterStand));
+            WriteRound(AfterHand(round, Replace(round.Hands, hand with { Stood = true }), XiDachTimings.HoangGia.SoloAfterStand));
         }
 
         private XiDachHandRow OpenHand(XiDachRoundRow round, long player, int handNo)
         {
             var hand = round.Hands.Single(h => h.Key == new HandKey(player, handNo));
             if (round.Status != XiDachRoundStatus.Drawing || Now < round.DrawAt || Now >= round.HostAt || hand.IsDone || hand.AutoDrawn
-                || (round.Solo && (round.TurnHand != handNo || Now >= round.TurnEndsAt || Now < round.TurnEndsAt - XiDachClock.SoloTurn)))
+                || (round.Solo && (round.TurnHand != handNo || Now >= round.TurnEndsAt || Now < round.TurnEndsAt - XiDachTimings.HoangGia.SoloTurn)))
             {
                 throw new InvalidOperationException($"Hand {hand.Key} is not open to its player at {Now:O}.");
             }
@@ -976,12 +976,12 @@ public sealed partial class HoangGiaWireGoldenTests
                 var next = hands.Where(h => h.Key.HandNo > turn && !h.IsDone).OrderBy(h => h.Key.HandNo).FirstOrDefault();
                 return next is null
                     ? moved with { TurnHand = null, TurnEndsAt = null, HostAt = Earlier(round.HostAt!.Value, Now + soloDelay) }
-                    : moved with { TurnHand = next.Key.HandNo, TurnEndsAt = Now + soloDelay + XiDachClock.SoloTurn };
+                    : moved with { TurnHand = next.Key.HandNo, TurnEndsAt = Now + soloDelay + XiDachTimings.HoangGia.SoloTurn };
             }
 
             if (hands.All(h => h.IsDone))
             {
-                var end = Later(Now + XiDachClock.DrawQuiet, round.DrawAt!.Value + XiDachClock.DrawEarliestEnd);
+                var end = Later(Now + XiDachTimings.HoangGia.DrawQuiet, round.DrawAt!.Value + XiDachTimings.HoangGia.DrawEarliestEnd);
                 if (end < round.HostAt)
                 {
                     return moved with { HostAt = end };
@@ -1004,14 +1004,14 @@ public sealed partial class HoangGiaWireGoldenTests
             }
 
             var hands = round.Hands;
-            var delay = XiDachClock.SoloAfterStand;
+            var delay = XiDachTimings.HoangGia.SoloAfterStand;
             var hand = round.Hands.Single(h => h.Key.HandNo == turn);
             if (!hand.IsDone)
             {
-                var cards = hand.AutoDrawn ? [] : AutoDraw.Draws(hand.Cards, AutoDraw.LeastTarget, drawer);
+                var cards = hand.AutoDrawn ? [] : AutoDraw.Draws(hand.Cards, AutoDraw.LeastTarget, XiDachVariants.HoangGia.AutoDrawMost, drawer);
                 var drawn = Hand.Of([.. hand.Cards, .. cards]);
                 hands = Replace(hands, hand with { Cards = drawn.Cards, AutoDrawn = hand.AutoDrawn || cards.Count > 0, Stood = drawn.CanDraw });
-                delay = cards.Count == 0 ? XiDachClock.SoloAfterStand : XiDachClock.SoloAfterDraw * cards.Count;
+                delay = cards.Count == 0 ? XiDachTimings.HoangGia.SoloAfterStand : XiDachTimings.HoangGia.SoloAfterDraw * cards.Count;
             }
 
             WriteRound(AfterHand(round, hands, delay));
@@ -1037,7 +1037,7 @@ public sealed partial class HoangGiaWireGoldenTests
             {
                 if (round.IsGuest(hand.Key))
                 {
-                    var drawn = AutoDraw.Draws(hand.Cards, GuestBrain.AutoDrawTarget, drawer);
+                    var drawn = AutoDraw.Draws(hand.Cards, GuestBrain.AutoDrawTarget, XiDachVariants.HoangGia.AutoDrawMost, drawer);
                     var held = Hand.Of([.. hand.Cards, .. drawn]);
                     hands = Replace(hands, hand with { Cards = held.Cards, AutoDrawn = drawn.Count > 0, Stood = held.CanDraw });
                     drew++;
@@ -1049,7 +1049,7 @@ public sealed partial class HoangGiaWireGoldenTests
                     continue;
                 }
 
-                var cards = AutoDraw.Draws(hand.Cards, setting.Score, drawer);
+                var cards = AutoDraw.Draws(hand.Cards, setting.Score, XiDachVariants.HoangGia.AutoDrawMost, drawer);
                 if (cards.Count > 0)
                 {
                     hands = Replace(hands, hand with { Cards = [.. hand.Cards, .. cards], AutoDrawn = true });
@@ -1102,7 +1102,7 @@ public sealed partial class HoangGiaWireGoldenTests
                     continue;
                 }
 
-                var cards = AutoDraw.Draws(hand.Cards, target, drawer);
+                var cards = AutoDraw.Draws(hand.Cards, target, XiDachVariants.HoangGia.AutoDrawMost, drawer);
                 if (cards.Count > 0)
                 {
                     hands = Replace(hands, hand with { Cards = [.. hand.Cards, .. cards], AutoDrawn = true });
@@ -1119,9 +1119,9 @@ public sealed partial class HoangGiaWireGoldenTests
             var counts = hands.ToDictionary(h => h.Key, h => h.DealerCount ?? plan!.CheckedAt[h.Key]);
             var doubleLoss = hands.Any(h => Showdown.Of(h.Hand, Hand.Of([.. dealer.Take(counts[h.Key])])) == HandResult.LoseDouble);
             var start = Later(hostAt, Now);
-            var resultAt = start + XiDachClock.Host(plan, round.Solo);
-            var finishAt = resultAt + XiDachClock.Result;
-            var endAt = finishAt + XiDachClock.Finish(round.Solo, doubleLoss);
+            var resultAt = start + XiDachTimings.HoangGia.Host(plan, round.Solo);
+            var finishAt = resultAt + XiDachTimings.HoangGia.Result;
+            var endAt = finishAt + XiDachTimings.HoangGia.Finish(round.Solo, doubleLoss);
             WriteRound(round with
             {
                 Status = XiDachRoundStatus.Dealer,
@@ -1130,7 +1130,7 @@ public sealed partial class HoangGiaWireGoldenTests
                 ResultAt = resultAt,
                 FinishAt = finishAt,
                 EndAt = endAt,
-                EndsAt = endAt + XiDachClock.End,
+                EndsAt = endAt + XiDachTimings.HoangGia.End,
                 TurnHand = null,
                 TurnEndsAt = null,
                 Hands = [.. hands.Select(h => h with { DealerCount = counts[h.Key] })],

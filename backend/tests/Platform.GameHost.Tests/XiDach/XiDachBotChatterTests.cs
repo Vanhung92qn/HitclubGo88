@@ -27,10 +27,10 @@ public sealed class XiDachBotChatterTests
     /// <summary>A public table taking bets, its guests seated and each guest's bet shown since <paramref name="opens"/>.</summary>
     private static XiDachTableRead Table(long tableId, long roundId, DateTimeOffset opens, params long[] guests)
     {
-        var betting = opens + XiDachClock.Start(solo: false);
+        var betting = opens + XiDachTimings.HoangGia.Start(solo: false);
         var round = new XiDachRoundRow(
             roundId, tableId, roundId, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
-            opens, betting, betting + XiDachClock.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
+            opens, betting, betting + XiDachTimings.HoangGia.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
         {
             GuestBets = [.. guests.Select(guest => new XiDachGuestBet(guest, 2_000, betting))],
         };

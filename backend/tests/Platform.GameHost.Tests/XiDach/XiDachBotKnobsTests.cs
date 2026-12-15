@@ -140,10 +140,10 @@ public sealed class XiDachBotKnobsTests
     {
         var options = XiDachBotOptions.FromConfiguration(chat ? On(XiDachBotOptions.EnabledKey, XiDachBotOptions.ChatEnabledKey) : On(XiDachBotOptions.EnabledKey));
         var chatter = new XiDachBotChatter(options, TimeProvider.System, NullLogger.Instance, new Random(5), knobs);
-        var betting = T0 + XiDachClock.Start(solo: false);
+        var betting = T0 + XiDachTimings.HoangGia.Start(solo: false);
         var round = new XiDachRoundRow(
             1, 7, 1, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
-            T0, betting, betting + XiDachClock.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], []);
+            T0, betting, betting + XiDachTimings.HoangGia.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], []);
         long[] guests = [101, 102, 103];
         var read = new XiDachTableRead(
             T0,

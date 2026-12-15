@@ -26,11 +26,11 @@ public sealed class XiDachPublicViewTests
         public Scene(string first, string second)
         {
             var opens = T0;
-            var betting = opens + XiDachClock.Start(solo: false);
-            var closes = betting + XiDachClock.Betting;
-            DealtAt = closes + XiDachClock.EndBetting(solo: false);
-            DrawAt = DealtAt + XiDachClock.Deal(3, solo: false);
-            HostAt = DrawAt + XiDachClock.DrawEarliestEnd;
+            var betting = opens + XiDachTimings.HoangGia.Start(solo: false);
+            var closes = betting + XiDachTimings.HoangGia.Betting;
+            DealtAt = closes + XiDachTimings.HoangGia.EndBetting(solo: false);
+            DrawAt = DealtAt + XiDachTimings.HoangGia.Deal(3, solo: false);
+            HostAt = DrawAt + XiDachTimings.HoangGia.DrawEarliestEnd;
             IReadOnlyList<Card> dealer = [Card.Parse("9B"), Card.Parse("6R")];
             IReadOnlyList<XiDachHandRow> hands =
             [
@@ -39,17 +39,17 @@ public sealed class XiDachPublicViewTests
             ];
             var draws = new Queue<Card>([Card.Parse("2H")]);
             var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
-            ResultAt = HostAt + XiDachClock.Host(plan, solo: false);
-            var finishAt = ResultAt + XiDachClock.Result;
-            var endAt = finishAt + XiDachClock.Finish(solo: false, doubleLoss: false);
+            ResultAt = HostAt + XiDachTimings.HoangGia.Host(plan, solo: false);
+            var finishAt = ResultAt + XiDachTimings.HoangGia.Result;
+            var endAt = finishAt + XiDachTimings.HoangGia.Finish(solo: false, doubleLoss: false);
             Read = new XiDachTableRead(
                 T0,
                 new XiDachTableRow(2, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 9),
                 [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
                 new XiDachRoundRow(
                     21, 2, 321, XiDachRoundStatus.Dealer, false, 1_000, 200_000, 1_000, 20_000,
-                    opens, betting, closes, DealtAt, DrawAt, DrawAt + XiDachClock.Draw - XiDachClock.AutoDrawLead, HostAt, ResultAt, finishAt, endAt,
-                    endAt + XiDachClock.End, null, null, plan.DealerCards, false,
+                    opens, betting, closes, DealtAt, DrawAt, DrawAt + XiDachTimings.HoangGia.Draw - XiDachTimings.HoangGia.AutoDrawLead, HostAt, ResultAt, finishAt, endAt,
+                    endAt + XiDachTimings.HoangGia.End, null, null, plan.DealerCards, false,
                     [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })],
                     [
                         new(Me, 0, BetGate.Main, null, 5_000),
@@ -111,11 +111,11 @@ public sealed class XiDachPublicViewTests
     private static XiDachTableRead Drawing(string first, string second, string third, bool stood)
     {
         var opens = T0;
-        var betting = opens + XiDachClock.Start(solo: false);
-        var closes = betting + XiDachClock.Betting;
-        var dealtAt = closes + XiDachClock.EndBetting(solo: false);
-        var drawAt = dealtAt + XiDachClock.Deal(2, solo: false);
-        var hostAt = drawAt + XiDachClock.Draw;
+        var betting = opens + XiDachTimings.HoangGia.Start(solo: false);
+        var closes = betting + XiDachTimings.HoangGia.Betting;
+        var dealtAt = closes + XiDachTimings.HoangGia.EndBetting(solo: false);
+        var drawAt = dealtAt + XiDachTimings.HoangGia.Deal(2, solo: false);
+        var hostAt = drawAt + XiDachTimings.HoangGia.Draw;
         IReadOnlyList<XiDachHandRow> hands =
         [
             new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], false, false, null),
@@ -127,7 +127,7 @@ public sealed class XiDachPublicViewTests
             [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
             new XiDachRoundRow(
                 21, 2, 321, XiDachRoundStatus.Drawing, false, 1_000, 200_000, 1_000, 20_000,
-                opens, betting, closes, dealtAt, drawAt, hostAt - XiDachClock.AutoDrawLead, hostAt, null, null, null,
+                opens, betting, closes, dealtAt, drawAt, hostAt - XiDachTimings.HoangGia.AutoDrawLead, hostAt, null, null, null,
                 null, null, null, [Card.Parse("9B"), Card.Parse("6R")], false,
                 hands,
                 [new(Me, 0, BetGate.Main, null, 5_000), new(Other, 0, BetGate.Main, null, 8_000)],
@@ -186,11 +186,11 @@ public sealed class XiDachPublicViewTests
     private static XiDachTableRead WithGuest(string[]? guestCards)
     {
         var opens = T0;
-        var betting = opens + XiDachClock.Start(solo: false);
-        var closes = betting + XiDachClock.Betting;
-        var dealtAt = closes + XiDachClock.EndBetting(solo: false);
-        var drawAt = dealtAt + XiDachClock.Deal(3, solo: false);
-        var hostAt = drawAt + XiDachClock.DrawEarliestEnd;
+        var betting = opens + XiDachTimings.HoangGia.Start(solo: false);
+        var closes = betting + XiDachTimings.HoangGia.Betting;
+        var dealtAt = closes + XiDachTimings.HoangGia.EndBetting(solo: false);
+        var drawAt = dealtAt + XiDachTimings.HoangGia.Deal(3, solo: false);
+        var hostAt = drawAt + XiDachTimings.HoangGia.DrawEarliestEnd;
         IReadOnlyList<XiDachBetTotal> bets = [new(Me, 0, BetGate.Main, null, 5_000), new(Me, 0, BetGate.Cross, Guest, 1_000)];
         XiDachRoundRow round;
         if (guestCards is null)
@@ -209,13 +209,13 @@ public sealed class XiDachPublicViewTests
             ];
             var draws = new Queue<Card>([Card.Parse("2H")]);
             var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
-            var resultAt = hostAt + XiDachClock.Host(plan, solo: false);
-            var finishAt = resultAt + XiDachClock.Result;
-            var endAt = finishAt + XiDachClock.Finish(solo: false, doubleLoss: false);
+            var resultAt = hostAt + XiDachTimings.HoangGia.Host(plan, solo: false);
+            var finishAt = resultAt + XiDachTimings.HoangGia.Result;
+            var endAt = finishAt + XiDachTimings.HoangGia.Finish(solo: false, doubleLoss: false);
             round = new XiDachRoundRow(
                 21, 2, 321, XiDachRoundStatus.Dealer, false, 1_000, 200_000, 1_000, 20_000,
-                opens, betting, closes, dealtAt, drawAt, drawAt + XiDachClock.Draw - XiDachClock.AutoDrawLead, hostAt, resultAt, finishAt, endAt,
-                endAt + XiDachClock.End, null, null, plan.DealerCards, false,
+                opens, betting, closes, dealtAt, drawAt, drawAt + XiDachTimings.HoangGia.Draw - XiDachTimings.HoangGia.AutoDrawLead, hostAt, resultAt, finishAt, endAt,
+                endAt + XiDachTimings.HoangGia.End, null, null, plan.DealerCards, false,
                 [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })], bets, [new(Me, 6_000, null, null, null)]);
         }
 

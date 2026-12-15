@@ -64,7 +64,7 @@ internal sealed class XiDachTimeline
             return new XiDachTimeline(round, never, [dealtAt, dealtAt], resultAt, []);
         }
 
-        var offsets = XiDachClock.StepOffsets(plan, round.Solo);
+        var offsets = XiDachVariants.HoangGia.Timings.StepOffsets(plan, round.Solo);
         var revealAt = never;
         // The dealer's two cards are out from the deal (phase 6 deals them face down); a drawn card at its step.
         var cardAt = new List<DateTimeOffset> { dealtAt, dealtAt };
@@ -121,7 +121,7 @@ internal sealed class XiDachTimeline
 
                 return now < round.ClosesAt
                     ? new(XiDachWire.PhaseBetting, round.BettingAt, round.ClosesAt)
-                    : new(XiDachWire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachClock.EndBetting(round.Solo));
+                    : new(XiDachWire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachVariants.HoangGia.Timings.EndBetting(round.Solo));
             case XiDachRoundStatus.Empty:
                 return new(XiDachWire.PhaseEndBetting, round.ClosesAt, round.EndsAt!.Value);
             case XiDachRoundStatus.Voided:
