@@ -256,6 +256,10 @@ case "${1:-}" in
     ssh varder4-deploy "$staging_lock $(checkout /home/deploy/stage) $staging_clean $prune_run_refs $run"
     ;;
   deploy | rollback)
+    # This repository is the Hitclub/Go88 line (the owner, 2026-12-16): production here is /opt/platform, Sunwin's stack. Sunwin
+    # deploys from its own repository; this repository's deploy to the VPS is rebuilt with its own stacks.
+    echo "$1 refused: tools/vps.sh $1 targets Sunwin's production (/opt/platform); this is the Hitclub/Go88 repository" >&2
+    exit 1
     lab=""
     if [ "$1" = deploy ] && [ "${2:-}" = --without-staging ] && [ $# -eq 2 ]; then
       lab="export GATE_WITHOUT_STAGING=1;"

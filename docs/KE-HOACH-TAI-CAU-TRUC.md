@@ -1,7 +1,8 @@
 # Kế hoạch tái cấu trúc: nền tảng chung, dòng Sunwin, dòng HitclubGo88
 
-Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — kế hoạch chia mã nguồn thành một nền tảng dùng chung và mỗi dòng sản phẩm một khối riêng,
-mỗi game là một khối cắm của dòng mình.
+Ngày: 2026-12-15 · Trạng thái: LỊCH SỬ — chủ dự án BỎ ngày 16/12. Mỗi dòng giờ là một REPO riêng: repo này chỉ là nguồn Hitclub/Go88;
+Sunwin ở repo `Sunwin` (dựng từ tag `sunwin-truoc-cong`). Phần đã làm (bước A, B1–B4: khối cắm `IHostModule`, đối soát cắm được, khối
+admin, luồng migration) vẫn là thiết kế của mã trong repo này và được chú thích trong mã dẫn tới; các bước B5, C, D, E không làm.
 
 Mục lục: 1. Vì sao đổi · 2. Đích đến · 3. Bản đồ mã hiện tại → đích · 4. Các bước A–E · 5. Các làn trong lúc chuyển ·
 6. Về sau: nền tảng thành gói có phiên bản · 7. Rủi ro và đánh đổi · 8. Chủ dự án duyệt · Phụ lục A: văn bản sửa `CLAUDE.md`

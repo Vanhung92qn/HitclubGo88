@@ -24,9 +24,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`QUY-UOC-TAI-LIEU.md`](QUY-UOC-TAI-LIEU.md) | Viết docs và memory ở đâu, thế nào |
 | [`THUAT-NGU.md`](THUAT-NGU.md) | Bảng thuật ngữ: khái niệm game → tên trong mã |
 | [`KE-HOACH-NEN-TANG.md`](KE-HOACH-NEN-TANG.md) | Kiến trúc nền, lộ trình P0→P8, lược đồ tiền |
-| [`KE-HOACH-TAI-CAU-TRUC.md`](KE-HOACH-TAI-CAU-TRUC.md) | Tái cấu trúc: nền tảng chung + dòng Sunwin + dòng HitclubGo88, game là khối cắm, chép rồi sửa, migration và triển khai theo dòng, các bước A–E |
-| [`KE-HOACH-BUOC-C.md`](KE-HOACH-BUOC-C.md) | Bước C của tái cấu trúc: bảng 28 họ (dòng, gid, công tắc), tệp và phụ thuộc của từng họ, việc chung C0, quy ước tên, chia làn, verify |
-| [`KE-HOACH-BUOC-D.md`](KE-HOACH-BUOC-D.md) | Tái cấu trúc bước D: luồng migration của dòng, image và CI theo dòng, compose cổng đứng riêng, Sunwin deploy từ tag, Caddy cửa ngõ giữ 80/443 |
+| [`KE-HOACH-TAI-CAU-TRUC.md`](KE-HOACH-TAI-CAU-TRUC.md) | LỊCH SỬ: tái cấu trúc gom chung (bỏ 16/12, mỗi dòng một repo riêng); bước A, B1–B4 đã làm vẫn là thiết kế khối cắm của mã |
 | [`BAI-HOC-TU-HE-CU.md`](BAI-HOC-TU-HE-CU.md) · [`KIEM-CHUNG-HE-CU.md`](KIEM-CHUNG-HE-CU.md) | Sáu bảo đảm đường tiền và bài học hệ cũ: bản tóm tắt, bản kiểm chứng có `file:dòng` |
 | [`NHAT-KY.md`](NHAT-KY.md) | Nhật ký tháng hiện tại: việc đã làm, quyết định đã chốt. Các tháng trước ở `nhat-ky/` |
 | [`VAN-HANH.md`](VAN-HANH.md) | Sổ tay vận hành: VPS, triển khai, chạy test, lệnh worker |

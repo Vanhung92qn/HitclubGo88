@@ -33,10 +33,10 @@ Máy chủ giả `_TAI_LIEU/mock/mock_p7.py` là đặc tả sống của API: `
 - Các game và gid: [`../../README.md`](../../README.md) mục 3.
 - Stack production và lệnh vận hành: [`../../VAN-HANH.md`](../../VAN-HANH.md).
 
-## 4. Sunwin đứng yên
+## 4. Sunwin ở repo riêng
 
-Chủ dự án chốt 2026-12-15 (`CLAUDE.md` §9, `../../KE-HOACH-TAI-CAU-TRUC.md` §2.7): mã Sunwin chỉ đổi khi chủ bảo; Sunwin chỉ deploy từ
-mốc chủ chọn. Lúc gộp một gói, lead chạy `python -B tools/sunwin_frozen.py <từ>..<tới>`.
+Chủ dự án chốt 2026-12-16: Sunwin là một repo riêng (`Sunwin` trên GitHub, `C:\Sunwin`), dựng từ tag `sunwin-truoc-cong`. Mã Sunwin còn
+nằm trong repo Hitclub/Go88 này (bản dây và game chỉ Sunwin) không chạy ở cổng nào của repo này; sẽ dọn dần.
 
 ### 4.1 Chờ cập nhật Sunwin
 

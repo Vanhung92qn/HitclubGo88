@@ -1,4 +1,4 @@
-# CLAUDE.md — quy tắc làm việc cho `C:\SourceCode`
+# CLAUDE.md — quy tắc làm việc cho `C:\Hitclubgo88` (repo HitclubGo88)
 
 ## 🔴 Bối cảnh dự án — ĐỌC TRƯỚC KHI LÀM BẤT CỨ ĐIỀU GÌ
 
@@ -15,8 +15,9 @@ Dự án này là **nền tảng nghiên cứu và học tập kỹ thuật** c�
 ---
 
 Nền tảng game **Tiếp Tục Xây Dựng**: backend .NET 10 + PostgreSQL, chạy bằng Docker Compose trên Ubuntu,
-phục vụ các client họ "Simms". **Một mã nguồn, mỗi cổng chạy riêng** (§9): cổng đầu tiên là Sunwin (client Cocos
-Creator 3.6.3 có sẵn ở `Client/`); các cổng khác ở `docs/cong/README.md`.
+phục vụ các client họ "Simms". **Repo này là nguồn của dòng Hitclub + Go88** (§9): hai cổng Hitclub và Go88, mỗi cổng chạy riêng;
+tài liệu cổng ở `docs/cong/README.md`. Sunwin là repo riêng (`C:\Sunwin`). Mã và tài liệu Sunwin còn sót trong repo này (dây cc30,
+game chỉ Sunwin, `Client/` trong §0) không chạy ở cổng nào ở đây; dọn dần.
 
 Các quy tắc dưới đây ưu tiên **đúng** hơn **nhanh**. Việc thật sự vặt thì tự xử; nhưng thứ gì chạm
 tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặt".
@@ -313,22 +314,18 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 
 ---
 
-## 9. Nhiều cổng — chung mã nguồn, chạy riêng từng cổng
+## 9. Nhiều cổng — mỗi dòng một repo riêng
 
-Chủ dự án chốt 2026-12-12; ba khối, chép rồi sửa, Sunwin đứng yên chốt 2026-12-15 (`docs/KE-HOACH-TAI-CAU-TRUC.md`). Các cổng, họ
-client, khuôn tài liệu: `docs/cong/README.md`.
+Chủ dự án chốt 2026-12-12 (nhiều cổng); 2026-12-16 chốt lại: **mỗi dòng một repo độc lập, không có mã dùng chung** — gom chung là đi sai
+(chỉ sinh công tắc rẽ nhánh, ràng buộc và một đợt tái cấu trúc để gỡ). Các cổng, họ client, khuôn tài liệu: `docs/cong/README.md`.
 
-- **Cổng** (trong mã: `Portal`) = một bản triển khai của MỘT client: Sunwin, Hitclub, Go88… Mỗi cổng có client build riêng, tên
-  miền, database, `.env`, bí mật, tài khoản và sổ cái riêng (§1). Chạy hay dừng một cổng không đụng cổng khác.
-- **Ba khối**: `backend/platform/` dùng chung (sổ cái, đường tiền, khung đối soát, tài khoản, vỏ admin, bảo trì, Live, khung host);
-  `backend/sunwin/` là **dòng** Sunwin; `backend/hitclubgo88/` là dòng Hitclub + Go88. Dòng = mã của các cổng cùng một client họ.
-  Platform không biết dòng nào; hai dòng không tham chiếu nhau — bài kiến trúc `LineBoundaryTests` chặn. Trong một dòng, nghiệp
-  vụ không rẽ nhánh theo tên cổng: chỗ Hitclub khác Go88 là công tắc của cổng.
-- **Game là khối cắm của một dòng**: luật, dây, bàn/ván, kho, đối soát, trang admin, bot, migration, test. Game hai dòng cùng có thì
-  chép rồi sửa; chỉ đưa lên platform phần mà ít nhất hai dòng dùng y hệt, có ghi lý do.
-- 🔴 **Sunwin đứng yên**: mã Sunwin chỉ đổi khi chủ dự án bảo; Sunwin chỉ deploy từ mốc chủ chọn. Lúc gộp, lead chạy
-  `python -B tools/sunwin_frozen.py <từ>..<tới>`; có tệp của Sunwin ⇒ dừng, hỏi chủ.
-- **Platform đổi theo kiểu thêm**: bề mặt công khai được chụp lại; đổi hay xoá chữ ký phải kèm bằng chứng Sunwin build và test xanh.
+- **Cổng** (trong mã: `Portal`) = một bản triển khai của MỘT client: Hitclub, Go88… Mỗi cổng có client build riêng, tên miền, database,
+  `.env`, bí mật, tài khoản và sổ cái riêng (§1). Chạy hay dừng một cổng không đụng cổng khác.
+- **Dòng** = các cổng cùng một client họ, chung MỘT repo. Repo này: dòng Hitclub + Go88 (GitHub `HitclubGo88`). Sunwin: repo `Sunwin`.
+  Trong một dòng, nghiệp vụ không rẽ nhánh theo tên cổng: chỗ Hitclub khác Go88 là công tắc của cổng.
+- **Dòng mới = repo mới**: chép nguyên một nguồn đang chạy rồi sửa trong repo đó. Game repo này cần mà Sunwin đã có: chép rồi sửa ở đây,
+  sửa thoải mái cho đúng luật Hitclub/Go88. Không gom phần chung giữa hai repo (sổ cái, admin, khung, thư viện); muốn thì hỏi chủ trước,
+  nêu rõ cái giá.
 - **Dây lấy từ mã client của chính cổng đó**, dẫn `file:dòng` (§2, §5). Các client đã đo cùng họ "Simms", nhưng tên ô, mã lệnh và
   gid là của từng client: gid của một client không suy ra gid của client khác.
 - Thêm một cổng: tài liệu ở `docs/cong/<cổng>/`; kế hoạch được chủ dự án duyệt trước khi viết mã (§6).
