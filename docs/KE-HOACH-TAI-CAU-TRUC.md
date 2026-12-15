@@ -108,9 +108,9 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
 - **Mốc nền** = mọi migration có trên main lúc bắt đầu bước B4.
   - Migration đã vào main mà database Sunwin chưa chạy được ghi ở `docs/cong/sunwin/README.md` mục 4.2, mỗi cái một dòng lý do. Lần cập
     nhật Sunwin kế sẽ chạy chúng, và soát theo bảng đó.
-  - 🔴 **Tới bước B4**, mọi migration luồng nền đến từ làn cổng phải **an toàn trên database Sunwin**: chỉ thêm (công tắc đóng, CHECK nới
-    `NOT VALID` rồi `VALIDATE`, bảng mới), không đổi số dư, không đổi hàng Sunwin đang có. Lead cổng ghi từng cái vào mục 4.2 nói trên
-    (góp ý của lead cổng, 15/12).
+  - 🔴 **Tới bước B4**, mọi migration luồng nền phải **an toàn trên database Sunwin**: chỉ thêm (công tắc đóng, CHECK nới
+    `NOT VALID` rồi `VALIDATE`, bảng mới), không đổi số dư, không đổi hàng Sunwin đang có. Phiên viết migration ghi từng cái vào mục 4.2 nói
+    trên, cùng commit (góp ý của lead cổng, 15/12).
   - Hàng công tắc, lease và cấu hình của các gid đời B đã nằm trong lịch sử nền sẽ **ở lại** trên database Sunwin: đóng, vô hại. Không ai
     "dọn" chúng bằng một migration Sunwin.
 - **Cấp số**: luồng nền tiếp tục `V6xx`. Luồng dòng mang tiền tố và dải mốc EF riêng (`S001…`, `H001…`), nên làn của hai dòng hết tranh số.
@@ -322,7 +322,7 @@ Sunwin chỉ cần build xanh; không deploy.
    - Chứng chỉ của `hitclub.`, `adminhitclub.`, `go88.`, `admingo88.` hiện nằm trong `caddy_data` của stack Sunwin: chép sang cửa ngõ,
      hoặc chấp nhận cấp lại.
    - Chạy thử bằng ACME staging để khỏi chạm hạn mức của Let's Encrypt.
-   - Công cụ kiểm sau deploy của lead cổng đọc `deploy/portal/Caddyfile` và `compose.portal.yml`: lead cổng sửa theo.
+   - Công cụ kiểm sau deploy của lead cổng đọc `deploy/portal/Caddyfile` và `compose.portal.yml`: phiên bước D sửa theo.
 
 → verify:
 - hai cổng chạy image mới, `/health/version` đúng commit, đối soát sạch, game-probe đạt;
@@ -365,12 +365,15 @@ Sunwin chỉ chạy layout mới khi chủ bảo "cập nhật Sunwin". Lần đ
 - sau bước D, game mới xây thẳng vào khối của dòng mình.
 
 **Cách dừng** (lead cổng thu xếp):
-- gói đã xong và đã soát thì gộp một lượt cuối, deploy hai cổng một lần;
+- gói đã xong và đã soát thì gộp một lượt cuối, deploy hai cổng một lần (main chốt `8372e1f0`);
 - gói dở thì làn commit WIP lên nhánh của mình và ghi memory làn (nhánh, commit, bước kế); không gộp cho kịp;
-- phiên laptop: đưa gói về PC bằng git bundle (lead cổng nhận), rồi tắt.
+- phiên laptop: gói đưa về PC bằng git bundle, nhập thành nhánh tham khảo, không gộp.
 
-Việc duy nhất của các làn được làm trong lúc dừng: sửa các bài test đời B chập chờn vì đồng hồ ảo (làn Bàn game bài, **chỉ mã test**), vì
-tái cấu trúc phải chạy bộ test nhiều lần.
+**Các chat cũ đóng hết** (chủ dự án chốt 2026-12-15): mọi phiên làn, phiên lead cổng (sau khi viết bàn giao) và phiên laptop. Việc đã vào
+main thì giữ; việc dở nằm trên nhánh, chỉ làm tham khảo. Từ đây, việc gì cũng do **chat mới** làm, trên cấu trúc mới.
+
+Các bài test đời B chập chờn vì đồng hồ ảo: giao một phiên mới (chỉ mã test), vì tái cấu trúc phải chạy bộ test nhiều lần. Plan và WIP của
+làn cũ nằm trong memory làn Bàn game bài.
 
 **Bước B**: bốn phiên song song, mỗi phiên một vùng tệp riêng (phiếu giao việc của lead gốc):
 
@@ -385,12 +388,12 @@ tái cấu trúc phải chạy bộ test nhiều lần.
 - Lead gốc soát và gộp từng phiên.
 - B5 (dời platform) làm sau khi B1–B4 đã gộp, một commit.
 
-**Bước C**: chia từng họ game về dòng, nhiều phiên song song, mỗi phiên một nhóm họ (có thể dùng lại phiên làn cũ cho game nó đã làm).
-Lead cổng điều phối, lead gốc gộp. **Bước D**: lead cổng + lead gốc. Sau D, các làn xây tiếp trên cấu trúc mới.
+**Bước C**: chia từng họ game về dòng, nhiều phiên mới song song, mỗi phiên một nhóm họ; lead gốc giao việc và gộp. **Bước D**: một phiên
+mới, đọc bàn giao của lead cổng cũ. Sau D, chat mới xây tiếp trên cấu trúc mới.
 
 **Cấp số migration:**
 - luồng nền: lead gốc cấp (bước B4 dùng V700–V709 nếu cần);
-- luồng HitclubGo88: lead cổng cấp dải `H…`;
+- luồng HitclubGo88: lead gốc cấp dải `H…` (hoặc người lead gốc giao);
 - luồng Sunwin: chỉ khi chủ bảo.
 
 ## 6. Về sau: nền tảng thành gói có phiên bản

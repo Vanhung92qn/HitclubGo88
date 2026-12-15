@@ -51,7 +51,7 @@ hay tệp, ai ghi. Lỗi làm sai tiền thì báo chủ ngay, không chờ.
 
 Migration đã vào main mà database Sunwin chưa chạy. Lần cập nhật Sunwin kế sẽ chạy chúng và soát theo bảng này. Tới bước B4 của kế
 hoạch tái cấu trúc, migration luồng nền từ làn cổng phải an toàn trên database Sunwin: chỉ thêm, không đổi số dư, không đổi hàng Sunwin
-đang có. Lead cổng ghi từng cái.
+đang có. Phiên viết migration ghi từng cái, cùng commit.
 
 | Migration | Làm gì trên database Sunwin | Vì sao an toàn |
 |---|---|---|
