@@ -275,7 +275,20 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// the rest still to apply — for the tests of the migrator, which apply it their own way, beside sessions of their
     /// own. Dropped at the end. All of it holds the cluster setup lock, as every migration of the fixtures does.
     /// </summary>
-    public async Task WithMigrationsPendingAfterAsync(string target, Func<NpgsqlDataSource, Task> test)
+    public Task WithMigrationsPendingAfterAsync(string target, Func<NpgsqlDataSource, Task> test)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return WithPendingAsync(target, test);
+    }
+
+    /// <summary>
+    /// A NEW, empty database — no migration applied, no history table — handed to <paramref name="test"/> as its owner, for the tests of
+    /// the migrator on a database it makes from nothing. Dropped at the end; all of it under the cluster setup lock, as
+    /// <see cref="WithMigrationsPendingAfterAsync"/>.
+    /// </summary>
+    public Task WithNewDatabaseAsync(Func<NpgsqlDataSource, Task> test) => WithPendingAsync(target: null, test);
+
+    private async Task WithPendingAsync(string? target, Func<NpgsqlDataSource, Task> test)
     {
         ArgumentNullException.ThrowIfNull(test);
         if (_adminConnectionString is null)
@@ -289,9 +302,10 @@ public sealed class PostgresFixture : IAsyncLifetime
         try
         {
             await using var clusterLock = await LockClusterSetupAsync(_adminConnectionString);
-            var options = new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql(connectionString).Options;
-            await using (var db = new PlatformDbContext(options))
+            if (target is not null)
             {
+                var options = new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql(connectionString).Options;
+                await using var db = new PlatformDbContext(options);
                 await db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync(target);
             }
 
