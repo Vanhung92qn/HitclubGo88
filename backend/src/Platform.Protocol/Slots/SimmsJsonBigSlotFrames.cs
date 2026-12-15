@@ -41,6 +41,16 @@ public static class SimmsJsonBigSlotFrames
 {
     private const long ExtensionResponse = 5;
 
+    /// <summary>The pop's sum (T075/SlotMessage.ts <c>WON_JACKPOT</c>); Sunwin's client has no such frame.</summary>
+    public const long JackpotWon = 1310;
+
+    /// <summary>
+    /// 1310 (ThanTaiController.ts:447-448): <c>J</c>, the sum the pop's screen counts up to (:619). The client keeps it from one spin to the
+    /// next and opens that screen once the reels of a spin with <c>iJ</c> stop (:729-741), so it is told BEFORE the pop's 1302, never after.
+    /// </summary>
+    public static JsonArray Popped(short gameId, long jackpot) =>
+        Extension(new JsonObject { ["cmd"] = Int(JackpotWon), ["gid"] = Int(gameId), ["J"] = Int(jackpot) });
+
     /// <summary>
     /// 1300 (ThanTaiController.ts:389-410): <c>lss</c> the gamble that plays, reopened at once (<c>gs</c>), or none; <c>fss</c> one row
     /// a stake, every stake in order, for the client names the stake by the row's place (<c>betTexts[i]</c>, ThanTaiController.ts:391-398):

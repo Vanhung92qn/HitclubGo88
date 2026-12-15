@@ -42,6 +42,12 @@ internal interface IBigSlotWire : ISlotWire
     IReadOnlyList<JsonArray> SubscribedFrames(IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling) =>
         [Subscribed(jackpots, freeSpins, gambling)];
 
+    /// <summary>
+    /// A spin's answer, its frames sent together and in order: the spin alone, unless this version's client is told a pop's sum in a frame
+    /// of its own before the spin (the generation-B Thần Tài's 1310, docs/cong/go88/HOP-DONG-SLOT-LON.md §3.3).
+    /// </summary>
+    IReadOnlyList<JsonArray> SpunFrames(SlotSpinTaken spin) => [Spun(spin)];
+
     JsonArray Trial(SlotTrialSpin spin);
 
     JsonArray Picked(SlotGamblePicked picked);

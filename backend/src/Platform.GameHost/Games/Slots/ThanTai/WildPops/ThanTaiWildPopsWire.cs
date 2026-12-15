@@ -51,6 +51,17 @@ internal sealed class ThanTaiWildPopsWire : IBigSlotWire
     public IReadOnlyList<JsonArray> SubscribedFrames(IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling) =>
         [Subscribed(jackpots, freeSpins, gambling), Jackpots(jackpots)];
 
+    /// <summary>
+    /// A pop: 1310 with the pool it took, then its 1302. The client counts its pop's screen up to the last 1310 it was told
+    /// (ThanTaiController.ts:447-448, 619) and opens that screen when the reels stop (:729-741): a 1310 after the 1302 would show 0, or
+    /// the previous pop's sum. Any other spin: its 1302 alone.
+    /// </summary>
+    public IReadOnlyList<JsonArray> SpunFrames(SlotSpinTaken spin)
+    {
+        ArgumentNullException.ThrowIfNull(spin);
+        return spin.Jackpot ? [SimmsJsonBigSlotFrames.Popped(ClientGid, spin.JackpotWon), Spun(spin)] : [Spun(spin)];
+    }
+
     public JsonArray Spun(SlotSpinTaken spin)
     {
         ArgumentNullException.ThrowIfNull(spin);

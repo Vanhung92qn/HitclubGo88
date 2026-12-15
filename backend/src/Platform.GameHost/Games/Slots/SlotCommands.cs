@@ -119,7 +119,9 @@ internal sealed partial class SlotSpinCommand(SlotWireTable wires, SlotSpinStore
         }
 
         var (result, words) = await SpinAsync(request, wire.Machine.GameId, session.PlayerId, session.LoginId, stake, lines, cancellationToken);
-        return request.Reply(result?.Taken is { } taken ? wire.Spun(taken) : SlotFrames.SpinRefused(game, words ?? Words(result!.Refusal!.Value)));
+        return result?.Taken is { } taken
+            ? (wire is IBigSlotWire big ? request.Reply(big.SpunFrames(taken)) : request.Reply(wire.Spun(taken)))
+            : request.Reply(SlotFrames.SpinRefused(game, words ?? Words(result!.Refusal!.Value)));
     }
 
     /// <summary>The game's toast: too fast over the budget; busy when the minigame zone is not logged in.</summary>

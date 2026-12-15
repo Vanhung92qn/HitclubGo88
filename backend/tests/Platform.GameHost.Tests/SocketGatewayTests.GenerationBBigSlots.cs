@@ -10,11 +10,12 @@ using Platform.Protocol.Slots;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The generation-B Thần Tài on the real database (docs/cong/go88/HOP-DONG-SLOT-LON.md §3; THIET-KE-SLOT-LON.md step 1): a host of a
+/// The generation-B Thần Tài on the real database (docs/cong/go88/HOP-DONG-SLOT-LON.md §3; THIET-KE-SLOT-LON.md steps 1–2): a host of a
 /// generation-B portal plays the gid 204 its client sends on the WildPops machine, 2204 — the row the store writes says so — and tells
 /// every frame of it under 204, in the shape that client reads: 1300 with a free spins row for every stake and then the jackpots, a spin
-/// with its lines by id and the screens it opens, a bonus round ending on −1, X2's pick. Closed, it is still answered: its spin is told
-/// why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's host serves no 2204.
+/// with its lines by id and the screens it opens, a pop's sum in 1310 before its spin, a bonus round ending on −1, X2's pick. Closed, it
+/// is still answered: its spin is told why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's
+/// host serves no 2204.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -84,7 +85,7 @@ public sealed partial class SocketGatewayTests
     }
 
     [Fact]
-    public async Task A_generation_b_than_tai_tells_x2_free_spins_a_bonus_round_ending_on_minus_one_and_a_pop_as_its_client_reads_them()
+    public async Task A_generation_b_than_tai_tells_x2_free_spins_and_a_bonus_round_ending_on_minus_one_as_its_client_reads_them()
     {
         await using var host = await GenerationBHostAsync(settings: LeversOn);
         await OpenWildPopsAsync(host);
@@ -152,20 +153,51 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(m >= 100 * 100, bonus["bw"]!.GetValue<bool>());
         Assert.Equal(m, bonus["lsp"]!["m"]!.GetValue<long>());
         Assert.Null(bonus["mgs"]);
+    }
 
-        // A pop at another stake: the pop's screen, never the big win's, no X2 (ThanTaiController.ts:429-430, 677-683).
-        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+    [Fact]
+    public async Task A_generation_b_than_tai_pop_tells_its_pool_in_1310_before_its_1302_and_its_balance_after_its_commit()
+    {
+        await using var host = await GenerationBHostAsync(settings: LeversOn);
+        await host.StartBusAsync();
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("genbtt05", "genbttshow5");
+        using var card = await ConnectJwtAsync(host, player.Tokens.WsToken);
+        await SendTextAsync(card, $$"""[1,"Simms","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
+        Assert.Equal("[1,true]", await ReceiveTextAsync(card));
+        Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: false), await ReceiveTextAsync(card));
+        Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", await ReceiveTextAsync(card));
+        Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
+        using var mini = await GenerationBMiniAsync(host, player);
+        await using var consumer = await host.StartLedgerConsumerAsync();
+
+        // An admin's pop order (game.slot_force with no grid): the next spin, at 1,000, takes its pool.
         await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, null);
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
         await SendTextAsync(mini, WildPopsSpin(1_000, EveryThanTaiLine));
-        var pop = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!.AsObject();
-        var paid = await host.Db.ScalarAsync<long>(
-            $"SELECT won + bonus_won + jackpot_won FROM game.slot_spin WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
-        var pool = await host.Db.ScalarAsync<long>($"SELECT jackpot_won FROM game.slot_spin WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
+
+        // 1310 first, J the pool the row took (ThanTaiController.ts:447-448); then, the very next frame and no 1304 between, the pop's
+        // 1302, whose stop opens the screen that counts up to J (:729-741). The pop's screen, never the big win's; no X2 (:429-430, 677-683).
+        var popped = await GenerationBSlotAnswerAsync(mini);
+        var spin = $"FROM game.slot_spin WHERE player_id = {player.PlayerId} AND game_id = {ThanTaiWildPops}";
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) {spin}"));
+        var pool = await host.Db.ScalarAsync<long>($"SELECT jackpot_won {spin}");
+        var paid = await host.Db.ScalarAsync<long>($"SELECT won + bonus_won + jackpot_won {spin}");
+        var id = await host.Db.ScalarAsync<long>($"SELECT id {spin}");
         Assert.True(pool >= 5_000_000, $"The pop paid {pool}.");
-        Assert.Equal((true, false, paid), (pop["iJ"]!.GetValue<bool>(), pop["bw"]!.GetValue<bool>(), pop["mX"]!.GetValue<long>()));
+        Assert.Equal($$"""[5,{"cmd":1310,"gid":204,"J":{{pool.ToString(CultureInfo.InvariantCulture)}}}]""", popped);
+        var pop = JsonNode.Parse(await ReceiveTextAsync(mini))![1]!.AsObject();
+        Assert.Equal(
+            (1302L, 204L, true, false, paid, id),
+            (pop["cmd"]!.GetValue<long>(), pop["gid"]!.GetValue<long>(), pop["iJ"]!.GetValue<bool>(), pop["bw"]!.GetValue<bool>(),
+                pop["mX"]!.GetValue<long>(), pop["sid"]!.GetValue<long>()));
         Assert.NotEmpty(pop["wls"]!.AsArray());
         Assert.False(pop.ContainsKey("lsp"));
         Assert.False(pop.ContainsKey("mgs"));
+
+        // Its balance after its COMMIT, on the card socket: the ledger's, the bet out and the pop's whole pay in.
+        Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
+        Assert.Equal(Grant - 25_000 + paid, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
     }
 
     [Fact]
