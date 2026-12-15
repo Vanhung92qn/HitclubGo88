@@ -442,7 +442,9 @@ Lead cổng duyệt (15/12):
 
 Đã làm (C7b, 15/12):
 - Tệp: bốn tệp ở `backend/src/Platform.Api/Dialects/SimmsJson/Lobby/`, tài nguyên nhúng (`Platform.Api.csproj`), chép nguyên byte từ commit
-  ứng viên (`assets/_frompack/`; trùng từng byte bản đang chạy `b29a73f31` / `d92db989d`, nên không phải báo lead). LF, không BOM, không URL.
+  ứng viên (`assets/_frompack/`). Lead cổng đối chiếu 15/12: trùng từng byte với `configLobby_3b7c5b6e.json` / `configSortLobby_636ead77.json`
+  của hai bản đang phát hành, Go88 `41bdc9a86` (gói `7c042caa40d36bee`) và Hitclub `a4589828e` (gói `a95a3b6ad0850618`). Bản trước đây ghi ở
+  dòng này (`b29a73f31` / `d92db989d`) chưa từng phát hành. LF, không BOM, không URL.
 
   | Tệp | Nguồn | sha256 |
   |---|---|---|
