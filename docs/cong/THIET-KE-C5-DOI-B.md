@@ -384,7 +384,7 @@ GameHost (PG 55464) — mỗi trang của bảng là id của dialect, đúng gi
 E2E local (kịch bản của C6b): `/ws/c5-live`, `/ws/c5-chat`, trần và có tham số của bundle ⇒ gamehost; Caddyfile trước C7a ⇒ 404.
 Đột biến: NHAT-KY 15/12 (C7a). Còn lại của C7: C7b ô sảnh (§8.1 câu 5), đồng hồ hũ 324 (§8.1 câu 8). Công tắc 320–435 vẫn đóng.
 
-### 2.11 Ô sảnh C5 đời B — plan C7b (15/12, chờ lead cổng)
+### 2.11 Ô sảnh C5 đời B — C7b (plan 15/12, lead cổng duyệt; đã làm)
 
 Dây (G, H như trên; bản nguồn đã vá của hai client có tệp sảnh trùng từng byte với G, H):
 - Sảnh dựng ô từ `configLobby.lobbyInfo` của server nếu có — THAY HẲN tệp đóng gói (LVC:327-331 G, :378-382 H). Thứ tự ô theo
@@ -423,6 +423,88 @@ Dây (G, H như trên; bản nguồn đã vá của hai client có tệp sảnh 
 6. Test: mỗi client — ô không phải C5 trùng từng ô (JSON) với tệp đóng gói; tệp nhúng đúng sha256; 8 ô C5 đúng `sceneName` (khoá của
    `SCENE_BUNDLE`); `icon` là frame có thật trong atlas sảnh của client đó (tên frame chép vào test, dẫn plist); mọi id C5 có trong sáu tab; đủ
    sáu tab. Đột biến: đổi một ô đóng gói ⇒ đỏ; bỏ một id C5 khỏi tab `live` ⇒ đỏ; `sceneName` sai ⇒ đỏ.
+
+Lead cổng duyệt (15/12):
+- Đề xuất 1–4 giữ nguyên. Vị trí (câu 4) như đề xuất.
+- Biểu tượng: **(b)** cho đợt này — Go88 8 ô (2 ảnh + 6 ô mặc định có tên), Hitclub 5 ô có ảnh, không ô trống nào nhấn được. (c) sang làn
+  Client, CHỜ GÓI: Hitclub thêm ô mặc định có tên như Go88; 321, 323, 327 dùng ô mặc định có tên, không chờ ảnh của chủ. Ba ô đó của Hitclub chỉ
+  bật khi chủ phát hành bản build mang vá; thay đổi đó là một cờ có tên rõ.
+- Làn Client chốt sau (qua lead, 15/12): Go88 KHÔNG chép ba frame 324 / 322 / 435 vào atlas sảnh — frame trong `game_chung` là kiểu Hitclub,
+  hẹp hơn 38 px, khung vàng. Go88 giữ (b) vĩnh viễn tới khi có ảnh đúng kiểu Go88; phía server Go88 không đổi gì sau này.
+- Điều kiện:
+  1. Từ nay `lobbyInfo` / `sortLobby` của server thay sảnh đóng gói: ghi luật "sửa bản sao trong Api, không sửa tệp client" vào VA-CLIENT
+     hai cổng, báo làn Client một dòng.
+  2. Tệp lấy từ commit ứng viên (Go88 `6c6370ff7`, Hitclub `7c84fc633`), không từ bản đang chạy; khác nhau thì báo lead trước.
+  3. Bản Hitclub đang chạy còn lỗi C2 (sảnh không hiện icon) ⇒ e2e sảnh Hitclub chạy trên bản build ứng viên.
+  4. configName không khớp (Sunwin, configName lạ) ⇒ `configLobby` vẫn `{}`; byte Sunwin không đổi.
+- Làn Phương ngữ (qua lead): B4.4, B4.5, B5 không chạm `configLobby` / `SimmsJsonSite`; thêm khẳng định có tên "mục `ktf_1999` của mỗi client
+  còn nguyên"; C7b không ẩn/hiện ô theo công tắc.
+
+Đã làm (C7b, 15/12):
+- Tệp: bốn tệp ở `backend/src/Platform.Api/Dialects/SimmsJson/Lobby/`, tài nguyên nhúng (`Platform.Api.csproj`), chép nguyên byte từ commit
+  ứng viên (`assets/_frompack/`; trùng từng byte bản đang chạy `b29a73f31` / `d92db989d`, nên không phải báo lead). LF, không BOM, không URL.
+
+  | Tệp | Nguồn | sha256 |
+  |---|---|---|
+  | `go88.configLobby.json` | Go88 `6c6370ff7` | `0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a` |
+  | `go88.configSortLobby.json` | Go88 `6c6370ff7` | `50f26dc2483436430405f2cede91c02124bc143dbe7527fa33c90c3288b5989c` |
+  | `hitclub.configLobby.json` | Hitclub `7c84fc633` | `a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16` |
+  | `hitclub.configSortLobby.json` | Hitclub `7c84fc633` | `dc01951623f12da8d5945251549386e4d5d9a23057a8cbe766c0aff7f13e427b` |
+- `SimmsJsonLobby.ConfigLobbyOf(configPath)`: `/8go88`, `/8go88demo` ⇒ sảnh Go88; `/ahit`, `/ahitdemo` ⇒ sảnh Hitclub; còn lại `{}`. Tệp
+  nhúng sai sha256 ⇒ ném lỗi, API không khởi động (đóng khi hỏng).
+- `lobbyInfo` = mọi ô của tệp, nguyên thứ tự, + ô C5 ở cuối: Go88 47 + 8, Hitclub 64 + 5. Ô C5 đúng đề xuất 3. Bảng ô C5 theo gid, thứ tự
+  321, 327, 323, 320, 324, 328, 322, 435.
+- Scene ↔ bàn (kiểm trong mã bundle, Go88; Hitclub cùng byte): `C5XocDiaLiveBigWinBuild` đọc khoá `xocdialbw` (:11905) ⇒ 321;
+  `C5TaiXiuJackpotBuild` `taixiujp` (:11600) ⇒ 327; `C5BauCua103Build` `bauCua` (:9071) ⇒ 323; `C5RongHoBuild` `rongHo` (:11512) ⇒ 320;
+  `C5Baccarat2Build` `baccarat2` (:11616) ⇒ 324; `C5BaccaratBuild` `baccarat` (:12399) ⇒ 328; `C5SicboBigWinBuild` `sicboBigWin` (:10616)
+  ⇒ 322; `C5RouletteBuild` `rouletteBigWin` (:14244) ⇒ 435. Khoá ⇒ trang ⇒ gid theo `C5GenerationBTables` (C7a).
+- Biểu tượng: Go88 `icon_tp_rongho_big` (320), `icon_tp_baccaratLongBao_big` (328), sáu ô kia `icon` rỗng ⇒ ô mặc định có tên
+  (LVC:360-371 không thấy frame ⇒ `addIconDefault`). Hitclub 320 `icon_tp_rongho_big`, 324 `icon_tp_baccaratBigWin_big`, 328
+  `icon_tp_baccaratLongBao_big`, 322 `icon_tp_sicboBigWin_big`, 435 `icon_tp_rouletteBigWin`.
+- `sortLobby` = sáu tab của tệp. `live`, `allGame`: khối C5 + `"line"` chèn ngay sau `"line"` đầu tiên. Khối đầu của hai tab đó ở cả hai
+  client đều chứa ô Live (`live: true`), nên "sau khối Live đầu" = "sau `line` đầu"; bài test khẳng định điều này. Bốn tab kia: `"line"` +
+  khối ở cuối. Hitclub `gameHot` không có `line` nào; tab đó vẫn theo luật "ở cuối".
+- Hồ sơ: `SimmsJsonProfile.Build(origin, configPath)`; `SimmsJsonSite` giữ một mảng byte cho mỗi đường (bốn đường, dựng một lần lúc khởi
+  động). Ô C5 hiện cả khi công tắc đóng (cược bị từ chối ở DB, `LiveBetStore.cs:146`).
+- Cờ Hitclub: hằng `HitclubReleaseDrawsDefaultTile` (false) trong `SimmsJsonLobby.cs`.
+- Bài test (`Platform.Api.Tests`): `GenerationBLobbyTests` 9 bài, viết TAY giá trị từ client (sha256, ô C5, frame atlas, scene ↔ khoá cấu
+  hình, `ktf_1999`), đi qua HTTP thật ở bốn tổ hợp cổng × configName (configName quyết định, không phải cổng); `GenerationBRestTests` tách
+  lá `configLobby.*` ra (khoá thứ 12 vẫn tính), khẳng định số ô theo configName.
+- Đột biến (`--no-incremental`, khôi phục bằng ghi lại từ bản sao scratchpad), 6 phép, đều đỏ:
+  - m1 sửa một ô trong tệp nhúng Go88 (`"Ban Ca"` → `"Ban Cá"`) ⇒ API không khởi động (sha256 sai), 8/9 đỏ.
+  - m2 bỏ một id C5 khỏi tab `live` ⇒ 4 bài tab đỏ.
+  - m3 ô 324 mở scene của 328 ⇒ 4 bài ô đỏ.
+  - m4 Hitclub được ô mặc định (ô trống nhấn được) ⇒ 4 bài Hitclub đỏ.
+  - m5 đổi `icon` của `ktf_1999` trong tệp nhúng VÀ dời cả hai chốt sha256 theo ⇒ chỉ khẳng định có tên `ktf_1999` đứng chặn: 2 bài Go88 đỏ
+    ("Expected 33, Actual 34").
+  - m6 configName lạ nhận sảnh Go88 ⇒ bài configName lạ đỏ.
+- E2E trên bản build ỨNG VIÊN (điều kiện 3): Hitclub `7c84fc633` (`_build/hitclub-1512`, bảng băm `d5e7a35c…`), Go88 `6c6370ff7`
+  (`_build/go88-1512`, `cab7c117…`), chỉ đọc. Máy chủ tĩnh của làn ở 127.0.0.1, CSP như `deploy/portal/Caddyfile:37`; `/ahit`, `/8go88` trả
+  đúng byte hồ sơ mã dựng (`SimmsJsonProfile.Build`). Chrome headless riêng + giao thức DevTools (Chrome MCP đang do phiên khác giữ).
+  Không có backend ⇒ client dừng ở cảnh `Login`; kịch bản đợi `GameConfigManager.configLobby` có rồi mở cảnh `LobbyNew` (GameDefine.ts:52)
+  như sau đăng nhập. Đối chứng "trước": cùng hồ sơ, `configLobby: {}` (configName lạ ⇒ đúng hồ sơ trước C7b).
+
+  | | Hitclub trước | Hitclub sau | Go88 trước | Go88 sau |
+  |---|---|---|---|---|
+  | Ô dựng / ô đóng gói nhấn được | 64 / 64 | 69 / 64 | 47 / 47 | 55 / 47 |
+  | Ô C5 nhấn được | 0 | 5, đủ frame ảnh | 0 | 8: 2 ảnh + 6 ô mặc định có tên |
+  | Độ dài sáu tab | 68/58/63/64/65/64 | mỗi tab +6 | 44/43/43/43/44/43 | mỗi tab +9 |
+  | Vi phạm CSP / yêu cầu | 0 / 236 | 0 / 236 | 0 / 213 | 0 / 213 |
+
+  - Ô C5 mang đúng `sceneName` (`C5*Build`), nhãn LIVE; ảnh chụp cuộn tới ô đầu sau `line` của tab All Games: ô C5 ngay sau khối đầu, rồi
+    `line`. `ktf_1999` nhấn được, scene `ktf1999Loading`, ở cả bốn lượt.
+  - Giống hệt nhau ở cả bốn lượt: 13 lỗi JS (10 + 3 XHR hũ/sảnh trả null — không có backend), 1 dòng "SKIPPED Trying to set empty mapping",
+    một yêu cầu `https://<chính host>/api/user/auth` (captcha của cảnh Login theo URL https của hồ sơ). Ô khung trống `vgmn_888`/`vgmn_889`
+    (ô Live đóng gói của Hitclub) có ở cả lượt trước — không do C7b.
+  - Go88 tắt ô ngoài khung nhìn sau khi cuộn xong (`hideNodeOutOfView2`, LVC:1194-1206 G): kịch bản cuộn có thời gian để sự kiện cuộn chạy.
+
+Việc sau (theo dõi):
+- **Vá C7b-(c) Hitclub ở làn Client, CHỜ GÓI** (ghi ở đầu VA-CLIENT Hitclub): `iconDefault` + `addIconDefault` + `commonFont`. Commit đi cùng
+  đợt chủ phát hành bản build mang vá: `HitclubReleaseDrawsDefaultTile` = true ⇒ thêm ba ô 321, 327, 323, và bảng `Tiles` của Hitclub trong
+  `GenerationBLobbyTests` thêm ba ô đó (icon rỗng; điều kiện icon rỗng của bài nới cho Hitclub). Không bật trước: bản đang chạy vẽ chúng thành
+  ô trống mà vẫn nhấn được.
+- Go88: không còn việc (2 ảnh + 6 ô mặc định có tên giữ nguyên tới khi có ảnh đúng kiểu Go88).
+- Bản client nào đổi tệp sảnh: chép tệp mới vào Api, đổi sha256 ở mã và bài test (luật ở VA-CLIENT).
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -530,7 +612,7 @@ prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
 một nhánh trỏ sai gid ⇒ đỏ.
 
-**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh còn lại.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
+**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh: đã làm, §2.11.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
 `baccarat`, `baccarat2`), mỗi khoá đủ ô bundle đọc (`C5Config`, XD:7084-7213: `tableId, wsGame, urlSocketChat, urlLive, urlLivePath,
 urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainTimeLockBet, gameId`…), URL trỏ host cổng; Caddy cổng thêm
 `/ws/c5-live /ws/c5-chat` vào `@genbSockets` (`deploy/portal/Caddyfile:61`) + `DeployConsistencyTests`; ô sảnh theo §8 câu 5. → verify: bài hợp

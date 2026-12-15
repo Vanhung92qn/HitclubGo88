@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C7b: sảnh mỗi client đời B do server phát, thêm ô 8 bàn C5 (nhánh `portal/live-genb`)
+
+- **Việc**: plan C7b (68fad169, `docs/cong/THIET-KE-C5-DOI-B.md` §2.11) lead cổng duyệt kèm 4 điều kiện; làn Phương ngữ xác nhận không va. Tệp chính:
+  `SimmsJsonLobby.cs` (mới), bốn tệp sảnh nhúng ở `Dialects/SimmsJson/Lobby/` (chép nguyên byte từ commit ứng viên Go88 `6c6370ff7`, Hitclub
+  `7c84fc633`; sha256 ghi ở mã, bài test và §2.11), `SimmsJsonProfile.Build(origin, configPath)`, `SimmsJsonSite` một mảng byte mỗi đường.
+- **Nghiệp vụ**: `configLobby` của `/8go88*` là sảnh đóng gói của Go88 + 8 ô C5 (2 ảnh + 6 ô mặc định có tên); của `/ahit*` là sảnh Hitclub +
+  5 ô C5 có ảnh; configName khác vẫn `{}`. Khối C5 ở tab `live`, `allGame` ngay sau khối đầu (khối Live), bốn tab kia ở cuối; thứ tự 321, 327,
+  323, 320, 324, 328, 322, 435. Từ nay server thay sảnh đóng gói: vá client đổi sảnh phải sửa BẢN SAO trong Api (luật ghi ở đầu VA-CLIENT hai
+  cổng). Ba ô Hitclub 321/327/323 chờ vá ô mặc định của làn Client (cờ `HitclubReleaseDrawsDefaultTile`); Go88 không vá atlas (làn Client
+  chốt: frame `game_chung` là kiểu Hitclub).
+- **Đánh đổi / bẫy**: luật Architecture cấm chuỗi `GetValue<` trong thư mục SimmsJson (chống đọc cấu hình) — đọc phần tử JSON bằng ép kiểu
+  `(string?)`. Tệp nhúng sai sha256 ⇒ API không khởi động (đóng khi hỏng). Bài so hồ sơ cũ tách lá `configLobby.*` (khoá thứ 12 vẫn tính).
+  "Sau khối Live đầu" cài thành "sau `line` đầu"; bài test khẳng định khối đầu hai tab chứa ô Live ở cả hai client. Hitclub `gameHot` không có
+  `line` nào.
+- **Đột biến** (`c2_mut.sh` + một phép ba tệp, `--no-incremental`, khôi phục bằng ghi lại từ bản sao scratchpad): 6 phép, đều đỏ — tệp nhúng sửa
+  một ô; bỏ một id C5 khỏi tab `live`; ô 324 mở scene 328; Hitclub nhận ô trống; `ktf_1999` đổi kèm dời cả hai chốt sha (chỉ khẳng định có tên
+  bắt được); configName lạ nhận sảnh Go88. Chi tiết §2.11.
+- **Kiểm** (trên 68fad169): solution `--no-incremental` 0 cảnh báo / 0 lỗi; Api 23/23 (`GenerationBLobbyTests` 9, `GenerationBRestTests` 12,
+  `GenerationBC5ConfigTests` 2); Architecture 97/97; GameHost 2/2 (bài bảng 8 bàn của C7a); Identity 3/3 (ba bài đọc khoá của hồ sơ).
+- **E2E** trên bản build ứng viên của hai client (Hitclub theo điều kiện 3, Go88 thêm), Chrome headless riêng + DevTools, máy chủ tĩnh CSP cổng,
+  đối chứng hồ sơ `configLobby: {}`: Hitclub 64 → 69 ô (5 ô C5 đủ ảnh), Go88 47 → 55 (8 ô C5: 2 ảnh + 6 tên); mọi ô đóng gói vẫn nhấn được; 0 vi
+  phạm CSP; lỗi JS và yêu cầu giống hệt bản đối chứng. Bảng số §2.11.
+- **Tải máy**: trước build 70 % / 4,8 GB trống; đột biến 13–66 % / 4,0–6,8 GB.
+
 ## 2026-12-15 — Bắn Cá đời B, B5.1: cửa cổng đưa socket và REST lịch sử hũ của Bắn Cá tới game host (nhánh `wip/b4`)
 
 - **Việc**: bước 1 của B5 (plan B5 lead cổng duyệt 15/12, ba điều kiện). Công tắc 2400 vẫn đóng; `IPMaster1` của `/app-config.json` là của

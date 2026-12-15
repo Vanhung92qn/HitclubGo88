@@ -7,6 +7,18 @@ giống Go88; tệp này ghi chỗ Hitclub khác và dòng của Hitclub.
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm; "gốc" là dòng của `a2227eca9`
 (mã giống `2652deced` và `5cde3ad30`).
 
+**Sảnh do server phát — sửa bản sao trong Api, không sửa tệp client** (lead cổng chốt 15/12, bước C7b của làn Live đời B;
+[`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.11). Hồ sơ `/ahit`, `/ahitdemo` phát `configLobby.lobbyInfo` và `sortLobby`; sảnh
+dùng chúng THAY HẲN `_frompack/configLobby.json` và `configSortLobby.json` (LobbyViewController.ts:378-382, :577-581). Bản sao: thư mục
+`backend/src/Platform.Api/Dialects/SimmsJson/Lobby/` (`hitclub.configLobby.json`, `hitclub.configSortLobby.json`, chép nguyên byte từ bản
+build `7c84fc633`). Vá client nào đổi sảnh (thêm, bớt, sửa ô; đổi thứ tự tab) thì chép tệp mới vào đó, đổi sha256 ở `SimmsJsonLobby.cs` và
+`GenerationBLobbyTests.cs`, ghi commit client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
+- Chờ gói **C7b-(c)** (làn Client làm): ô mặc định có tên như Go88 — frame `iconDefault` trong atlas sảnh `_atlas/Hit_IconGame.plist`
+  (hôm nay không có), hàm `addIconDefault` (Go88 LobbyViewController.ts:638-660) gọi khi atlas thiếu frame (Hitclub hôm nay để sprite
+  trống, :400-403), và `commonFont` cho tên ô. Hôm nay server phát 5 ô C5 có ảnh (320, 324, 328, 322, 435). Bên server: hằng
+  `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô 321, 327, 323. Đổi hằng đó CHỈ trong commit đi cùng
+  đợt chủ phát hành bản build mang vá (lead cổng 15/12): bản đang chạy sẽ vẽ ba ô thành ô trống mà vẫn nhấn được.
+
 **Client**: repo `H:\clients\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ
 `portal/hitclub` @ `a2227eca9`. `a2227eca9` là commit tài liệu bàn giao của bản tham chiếu sạch b24k; so với mã cuối `5cde3ad30` chỉ đổi
 6 tệp trong `_TAI_LIEU/`. Build như Go88: Cocos Creator 2.4.15 chính hãng, engine tuỳ biến `engine-patch/2.4.15-a5786-nhan213.patch`.
