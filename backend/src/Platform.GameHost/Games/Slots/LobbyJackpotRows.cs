@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
@@ -15,6 +17,12 @@ namespace Platform.GameHost.Games.Slots;
 internal interface ILobbyJackpotRows
 {
     Task<IReadOnlyList<LobbyJackpotShown>> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The jackpots the lobby reads by tile and key (<see cref="LobbyKeyedJackpot"/>), told in a 10000 of their own
+    /// (<see cref="SlotFrames.LobbyKeyedJackpots"/>): read with the rows, in the same reading.
+    /// </summary>
+    Task<IReadOnlyList<LobbyKeyedJackpot>> ReadKeyedAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>None: Sunwin's lobby is told the mini slots' alone, its other icons asking REST (docs/HOP-DONG-MINI-SLOT.md).</summary>
@@ -28,6 +36,9 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 
     public Task<IReadOnlyList<LobbyJackpotShown>> ReadAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<LobbyJackpotShown>>([]);
+
+    public Task<IReadOnlyList<LobbyKeyedJackpot>> ReadKeyedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LobbyKeyedJackpot>>([]);
 }
 
 /// <summary>
@@ -50,10 +61,23 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// SETTLED rounds, fewer while it has fewer — the tile's first marks stay blank then, as Tài Xỉu 100's (the lead's Q3 of M3e, 2026-12-15).
 /// <c>J</c> is <see cref="Md5Jackpot"/>: MD5 has no jackpot.</item>
 /// </list>
+/// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
+/// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
+/// open; none else — never a 0 made up: the tile keeps the client's own label then (the lead's Q1, 15/12).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
-    TrenDuoiHistoryStore trenDuoi, TaiXiuClassicJackpotHistoryStore taiXiu, bool taiXiuJackpot, TaiXiuLobbyResults? taiXiuMd5) : ILobbyJackpotRows
+    TrenDuoiHistoryStore trenDuoi,
+    TaiXiuClassicJackpotHistoryStore taiXiu,
+    bool taiXiuJackpot,
+    TaiXiuLobbyResults? taiXiuMd5,
+    LiveJackpotIcons liveJackpots) : ILobbyJackpotRows
 {
+    /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
+    public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
+
+    /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
+    public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
+
     /// <summary>The totals the Hitclub icon draws: its ten marks (LobbySoiCauGameIcon's <c>icons</c> in NewLobby.prefab), the newest last.</summary>
     public const int ResultsShown = 10;
 
@@ -82,4 +106,9 @@ internal sealed class SimmsJsonLobbyJackpotRows(
 
         return rows;
     }
+
+    public async Task<IReadOnlyList<LobbyKeyedJackpot>> ReadKeyedAsync(CancellationToken cancellationToken) =>
+        [.. (await liveJackpots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
+            .Where(icon => icon.GameId == BaccaratBigWin.GameId)
+            .Select(icon => new LobbyKeyedJackpot(BaccaratBigWin.PageId, BaccaratBigWinKey, icon.Amount))];
 }

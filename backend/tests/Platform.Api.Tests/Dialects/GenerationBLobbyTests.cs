@@ -63,30 +63,32 @@ public sealed class GenerationBLobbyTests
     /// <summary>
     /// The C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435). Go88 draws a tile without its frame as
     /// its default tile with the name (LobbyViewController.ts:638-660), so all eight; Hitclub would leave it empty yet clickable (:400-403), so
-    /// only the five its atlas has (§2.11, choice (b)).
+    /// only the five its atlas has (§2.11, choice (b)). The jackpot clock: Hitclub's 324 alone, where its art's "$" box is (§2.12, e2e);
+    /// Go88's 324 is a default tile with no box, so none (the lead's Q2, 15/12).
     /// </summary>
-    private static readonly Dictionary<string, (string Id, string Name, string Scene, string Icon)[]> Tiles = new(StringComparer.Ordinal)
-    {
-        ["go88"] =
-        [
-            ("lctp_xocdia_77786", "Xóc Đĩa BigWin", "C5XocDiaLiveBigWinBuild", ""),
-            ("lctp_sicbo_77782", "Tài Xỉu Jackpot", "C5TaiXiuJackpotBuild", ""),
-            ("lctp_baucua_77784", "Bầu Cua Live", "C5BauCua103Build", ""),
-            ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big"),
-            ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", ""),
-            ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big"),
-            ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", ""),
-            ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", ""),
-        ],
-        ["hitclub"] =
-        [
-            ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big"),
-            ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "icon_tp_baccaratBigWin_big"),
-            ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big"),
-            ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "icon_tp_sicboBigWin_big"),
-            ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", "icon_tp_rouletteBigWin"),
-        ],
-    };
+    private static readonly Dictionary<string, (string Id, string Name, string Scene, string Icon, (int X, int Y)? Clock)[]> Tiles =
+        new(StringComparer.Ordinal)
+        {
+            ["go88"] =
+            [
+                ("lctp_xocdia_77786", "Xóc Đĩa BigWin", "C5XocDiaLiveBigWinBuild", "", null),
+                ("lctp_sicbo_77782", "Tài Xỉu Jackpot", "C5TaiXiuJackpotBuild", "", null),
+                ("lctp_baucua_77784", "Bầu Cua Live", "C5BauCua103Build", "", null),
+                ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
+                ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "", null),
+                ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big", null),
+                ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "", null),
+                ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", "", null),
+            ],
+            ["hitclub"] =
+            [
+                ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
+                ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "icon_tp_baccaratBigWin_big", (-92, -141)),
+                ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big", null),
+                ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "icon_tp_sicboBigWin_big", null),
+                ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", "icon_tp_rouletteBigWin", null),
+            ],
+        };
 
     /// <summary>The configName decides the lobby, never the portal: both portals serve both clients' configNames.</summary>
     public static TheoryData<string, string, string> PortalsPathsAndClients => new()
@@ -121,7 +123,7 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(Tiles[client].Length, tables.Count);
         for (var i = 0; i < tables.Count; i++)
         {
-            var (id, name, scene, icon) = Tiles[client][i];
+            var (id, name, scene, icon, clock) = Tiles[client][i];
             var expected = new JsonObject
             {
                 ["id"] = id,
@@ -135,9 +137,17 @@ public sealed class GenerationBLobbyTests
                 ["comingSoon"] = false,
                 ["lsc"] = false,
                 ["checkDownload"] = true,
-                ["jackPotType"] = "",
+                ["jackPotType"] = clock is null ? "" : "SingleLarge",
                 ["live"] = true,
             };
+            if (clock is { } at)
+            {
+                // LobbyViewController.ts:560-574 (Hitclub): one JackPotSingleLarge label at jackPot[0]; jackPotDefault read only when coming
+                // soon, unchecked — sent, empty: no number made up (§2.12).
+                expected["jackPotDefault"] = new JsonArray("");
+                expected["jackPot"] = new JsonArray(new JsonObject { ["x"] = at.X, ["y"] = at.Y });
+            }
+
             Assert.True(JsonNode.DeepEquals(expected, tables[i]), $"C5 tile {i}: {tables[i]!.ToJsonString()}");
 
             // The tile opens its own table: the scene's bundle reads the c5Config entry that names this page (C7a).

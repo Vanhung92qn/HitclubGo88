@@ -15,6 +15,7 @@ using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.TrenDuoi;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
@@ -201,7 +202,9 @@ internal static class SocketDialects
                 // MD5's road on its tile, on a portal that serves the game (AddPortalGames, the same table).
                 provider.GetRequiredService<PortalGames>().Serves(TaiXiuMd5Game.GameId)
                     ? new TaiXiuLobbyResults(provider.GetRequiredService<NpgsqlDataSource>(), TaiXiuMd5Game.GameId)
-                    : null))
+                    : null,
+                // 324's tile clock: the read Sunwin's Live icons make (docs/cong/THIET-KE-C5-DOI-B.md §2.12).
+                new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>())))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()

@@ -51,6 +51,19 @@ public readonly record struct LobbyJackpotShown(short GameId, long Stake, long J
 public readonly record struct SlotLineShown(int Line, bool Jackpot);
 
 /// <summary>
+/// A jackpot the generation-B lobby reads by its tile and a key, not by gid (docs/cong/THIET-KE-C5-DOI-B.md §2.12): the C5 Baccarat BigWin
+/// tile <c>lctp_baccarat_77778</c> reads <c>BCR_BIGWIN_JP_GRAND</c> (JackpotConfigManager.ts:158-161 of both generation-B clients). Told in
+/// <see cref="SlotFrames.LobbyKeyedJackpots"/> alone. Its amount goes out inside a string, which the codec's integer rule never sees: a
+/// sum the client cannot hold exactly (more than 2^53 − 1, CLAUDE.md §3.2 rule 13), or below 0, is refused here, where it is read.
+/// </summary>
+public readonly record struct LobbyKeyedJackpot(string TileId, string Key, long Jackpot)
+{
+    public long Jackpot { get; } = Jackpot is >= 0 and <= 9_007_199_254_740_991
+        ? Jackpot
+        : throw new ArgumentOutOfRangeException(nameof(Jackpot), Jackpot, "A sum on the wire is between 0 and 2^53 - 1.");
+}
+
+/// <summary>
 /// The mini slots' frames, each spelled exactly as the client reads it; contract: docs/HOP-DONG-MINI-SLOT.md. Every name is
 /// written out, no naming policy: <c>mX</c>, <c>iJ</c>, <c>Js</c> are case-exact. 🔴 Every frame of 1300–1399 names its gid: the
 /// client routes on nothing else (MiniGameNodeController.ts:898-903).
@@ -121,6 +134,30 @@ public static class SlotFrames
         }
 
         return Extension(new JsonObject { ["cmd"] = Int(SlotWire.LobbyJackpots), ["Js"] = js });
+    }
+
+    /// <summary>
+    /// 10000 of the keyed jackpots (generation B; docs/cong/THIET-KE-C5-DOI-B.md §2.12): <c>Js</c> empty, so the client hands <c>JsKt</c> to
+    /// its lobby (WSMiniGamesHandle.ts:151) — a STRING it parses itself, <c>{tile: {key: amount}}</c>: LobbyViewController.updateSlotJackpot
+    /// drops the first backslash, then JSON.parse (Go88 :1155-1172, Hitclub :1149-1166). A frame of its own: beside rows in <c>Js</c> the
+    /// client never reads <c>JsKt</c>.
+    /// </summary>
+    public static JsonArray LobbyKeyedJackpots(IReadOnlyList<LobbyKeyedJackpot> jackpots)
+    {
+        ArgumentNullException.ThrowIfNull(jackpots);
+        var tiles = new JsonObject();
+        foreach (var jackpot in jackpots)
+        {
+            if (tiles[jackpot.TileId] is not JsonObject keys)
+            {
+                keys = new JsonObject();
+                tiles[jackpot.TileId] = keys;
+            }
+
+            keys[jackpot.Key] = Int(jackpot.Jackpot);
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.LobbyJackpots), ["Js"] = new JsonArray(), ["JsKt"] = tiles.ToJsonString() });
     }
 
     /// <summary>1302 of a version without lines (MiniPokerMessageHandler.ts:57-61): <c>iJ</c> at the top. No <c>mgs</c>.</summary>

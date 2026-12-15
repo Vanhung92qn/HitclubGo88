@@ -49,6 +49,10 @@ internal static class SimmsJsonLobby
     /// Whether its lobby draws a tile whose frame its atlas lacks as its default tile with the name (Go88's addIconDefault): if not, such a
     /// tile would be empty yet clickable, so a table without its icon gets no tile.
     /// </param>
+    /// <param name="JackpotClocks">
+    /// The tables whose tile shows its jackpot, by gid: where the label goes on the tile (docs/cong/THIET-KE-C5-DOI-B.md §2.12). Only 324's
+    /// tile reads one (JackpotConfigManager.ts:158-161), told by the game host's 10000 (SlotFrames.LobbyKeyedJackpots).
+    /// </param>
     private sealed record ClientLobby(
         string[] ConfigPaths,
         string Lobby,
@@ -56,7 +60,8 @@ internal static class SimmsJsonLobby
         string Sort,
         string SortSha256,
         IReadOnlyDictionary<short, string> Icons,
-        bool DrawsDefaultTile);
+        bool DrawsDefaultTile,
+        IReadOnlyDictionary<short, (int X, int Y)> JackpotClocks);
 
     /// <summary>
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
@@ -66,9 +71,10 @@ internal static class SimmsJsonLobby
     private const bool HitclubReleaseDrawsDefaultTile = false;
 
     /// <summary>
-    /// Both clients' lobbies, from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases running on
-    /// 15/12, b29a73f31 and d92db989d). Go88 keeps its two icons and six default tiles: the other three frames exist only in game_chung's
-    /// atlas, Hitclub's style and 38 px narrower, so its lobby atlas gets none of them (the Client lane, 15/12).
+    /// Both clients' lobbies, from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals
+    /// serve, Go88 41bdc9a86 and Hitclub a4589828e: their configLobby_3b7c5b6e.json and configSortLobby_636ead77.json, the portal lead,
+    /// 15/12). Go88 keeps its two icons and six default tiles: the other three frames exist only in game_chung's atlas, Hitclub's style and
+    /// 38 px narrower, so its lobby atlas gets none of them (the Client lane, 15/12).
     /// </summary>
     private static readonly ClientLobby[] Clients =
     [
@@ -80,7 +86,9 @@ internal static class SimmsJsonLobby
             "50f26dc2483436430405f2cede91c02124bc143dbe7527fa33c90c3288b5989c",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
-            DrawsDefaultTile: true),
+            DrawsDefaultTile: true,
+            // None: 324 is a default tile here, with no "$" box — a bare number sits on its frame. A clock waits for Go88-style art (lead, Q2).
+            JackpotClocks: new Dictionary<short, (int X, int Y)>()),
         new(
             ["/ahit", "/ahitdemo"],
             "hitclub.configLobby.json",
@@ -96,7 +104,9 @@ internal static class SimmsJsonLobby
                 [322] = "icon_tp_sicboBigWin_big",
                 [435] = "icon_tp_rouletteBigWin",
             },
-            DrawsDefaultTile: HitclubReleaseDrawsDefaultTile),
+            DrawsDefaultTile: HitclubReleaseDrawsDefaultTile,
+            // icon_tp_baccaratBigWin_big has its "$" box at the bottom: the packed kts_9985's place puts the label in it (e2e, §2.12).
+            JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) }),
     ];
 
     /// <summary>
@@ -119,7 +129,12 @@ internal static class SimmsJsonLobby
         var shown = Tables.Where(table => client.Icons.ContainsKey(table.GameId) || client.DrawsDefaultTile).ToList();
         foreach (var (gameId, name, scene) in shown)
         {
-            tiles.Add(TileOf(PageIdOf(gameId), name, scene, client.Icons.GetValueOrDefault(gameId, "")));
+            tiles.Add(TileOf(
+                PageIdOf(gameId),
+                name,
+                scene,
+                client.Icons.GetValueOrDefault(gameId, ""),
+                client.JackpotClocks.TryGetValue(gameId, out var clock) ? clock : null));
         }
 
         var sort = JsonNode.Parse(Read(client.Sort, client.SortSha256))!.AsObject();
@@ -155,24 +170,40 @@ internal static class SimmsJsonLobby
     /// <summary>
     /// A C5 table's tile, its fields as the packed tiles spell them: a large sprite tile ("NodeSpriteLarge") of the lobby's atlas, an empty
     /// icon the client's default; "None", the network check alone (LobbyGameLaunchHandler.ts:124); the "Live" badge (LobbyViewController.ts
-    /// Go88 :401, Hitclub :430); checkDownload read by native builds alone (BaseScene.ts:524); no jackpot (324's lobby clock is a later step).
+    /// Go88 :401, Hitclub :430); checkDownload read by native builds alone (BaseScene.ts:524).
+    /// <para>
+    /// With a <paramref name="jackpotClock"/>, the tile's jackpot label: "SingleLarge" puts the lobby's JackPotSingleLarge there
+    /// (LobbyViewController.ts Go88 :529-545, Hitclub :560-574), its fields in the packed tiles' order; <c>jackPotDefault</c> is read only for
+    /// a tile coming soon, unchecked, so it is sent all the same — empty, no number made up. Until the game host tells a number the label
+    /// shows the prefab's own "50,000,000", as a packed tile not yet told (the lead's Q1, 15/12).
+    /// </para>
     /// </summary>
-    private static JsonObject TileOf(string pageId, string name, string scene, string icon) => new()
+    private static JsonObject TileOf(string pageId, string name, string scene, string icon, (int X, int Y)? jackpotClock)
     {
-        ["id"] = pageId,
-        ["name"] = name,
-        ["sceneName"] = scene,
-        ["type"] = "None",
-        ["icon"] = icon,
-        ["anim"] = "",
-        ["nodeType"] = "NodeSpriteLarge",
-        ["new"] = false,
-        ["comingSoon"] = false,
-        ["lsc"] = false,
-        ["checkDownload"] = true,
-        ["jackPotType"] = "",
-        ["live"] = true,
-    };
+        var tile = new JsonObject
+        {
+            ["id"] = pageId,
+            ["name"] = name,
+            ["sceneName"] = scene,
+            ["type"] = "None",
+            ["icon"] = icon,
+            ["anim"] = "",
+            ["nodeType"] = "NodeSpriteLarge",
+            ["new"] = false,
+            ["comingSoon"] = false,
+            ["lsc"] = false,
+            ["checkDownload"] = true,
+            ["jackPotType"] = jackpotClock is null ? "" : "SingleLarge",
+        };
+        if (jackpotClock is { } at)
+        {
+            tile["jackPotDefault"] = new JsonArray(JsonValue.Create(""));
+            tile["jackPot"] = new JsonArray(new JsonObject { ["x"] = at.X, ["y"] = at.Y });
+        }
+
+        tile["live"] = true;
+        return tile;
+    }
 
     private static string PageIdOf(short gameId) => C5GenerationBTables.All.Single(table => table.GameId == gameId).PageId;
 
