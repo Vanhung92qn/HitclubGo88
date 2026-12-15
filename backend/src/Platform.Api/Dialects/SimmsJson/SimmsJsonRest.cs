@@ -110,7 +110,7 @@ internal static partial class SimmsJsonRest
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.UseRateLimiter();
+        // The rate limiter that applies its policies is the API's frame's (ApiFrameModule): a block's map adds endpoints only.
         var site = app.Services.GetRequiredService<SimmsJsonSite>();
         var identity = app.Services.GetRequiredService<IIdentityService>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SimmsJsonRest).FullName!);

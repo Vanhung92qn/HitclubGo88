@@ -47,7 +47,7 @@ public static partial class IdentityEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.UseRateLimiter();
+        // The rate limiter that applies its policies is the API's frame's (ApiFrameModule): a block's map adds endpoints only.
         var identity = app.Services.GetRequiredService<IIdentityService>();
         var time = app.Services.GetRequiredService<TimeProvider>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(IdentityEndpoints).FullName!);

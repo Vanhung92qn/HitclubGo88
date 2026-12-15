@@ -5,13 +5,14 @@ using Platform.Api.Live;
 using Platform.Api.Lobby;
 using Platform.Api.Paygate;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Api.Dialects;
 
 /// <summary>
-/// The REST its client calls, on the wire of the portal the API runs for (<see cref="WireDialects"/>), chosen ONCE, here, as the API is
-/// built (step 1.3 of docs/cong/KE-HOACH-HITCLUB-GO88.md). What is no client's (health, the live relay) is mapped beside this for every
-/// wire.
+/// The REST its client calls, on the wire of the portal the API runs for (<see cref="WireDialects"/>), chosen ONCE, here, as the API's
+/// blocks are listed (step 1.3 of docs/cong/KE-HOACH-HITCLUB-GO88.md). What is no client's (health, the live relay) is listed beside
+/// this for every wire.
 /// <list type="bullet">
 /// <item>Sunwin's: its five groups, in the order they always had — the client's boot configuration, <c>/id</c>, the lobby's, the payment
 /// gateway's and the live pages'.</item>
@@ -21,43 +22,22 @@ namespace Platform.Api.Dialects;
 /// </summary>
 internal static class RestDialects
 {
-    public static WebApplicationBuilder AddRestDialect(this WebApplicationBuilder builder)
+    /// <summary>The blocks of the client's REST on the portal's wire, in their order.</summary>
+    public static IApiModule[] RestModules(this IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        switch (WireDialects.From(builder.Configuration))
+        ArgumentNullException.ThrowIfNull(configuration);
+        return WireDialects.From(configuration) switch
         {
-            case WireDialect.Sunwin:
-                builder.AddClientConfig();
-                builder.AddIdentityEndpoints();
-                builder.AddLobbyEndpoints();
-                builder.AddPaygateEndpoints();
-                builder.AddLiveEndpoints();
-                return builder;
-            case WireDialect.SimmsJson:
-                builder.AddSimmsJsonRest();
-                return builder;
-            case var wire:
-                throw new InvalidOperationException($"No REST dialect speaks the wire {wire}.");
-        }
-    }
-
-    public static WebApplication MapRestDialect(this WebApplication app)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-        switch (WireDialects.From(app.Configuration))
-        {
-            case WireDialect.Sunwin:
-                app.MapClientConfigEndpoints();
-                app.MapIdentityEndpoints();
-                app.MapLobbyEndpoints();
-                app.MapPaygateEndpoints();
-                app.MapLiveEndpoints();
-                return app;
-            case WireDialect.SimmsJson:
-                app.MapSimmsJsonRest();
-                return app;
-            case var wire:
-                throw new InvalidOperationException($"No REST dialect speaks the wire {wire}.");
-        }
+            WireDialect.Sunwin =>
+            [
+                new ClientConfigApiModule(),
+                new IdentityApiModule(),
+                new LobbyApiModule(),
+                new PaygateApiModule(),
+                new LiveApiModule(),
+            ],
+            WireDialect.SimmsJson => [new SimmsJsonApiModule()],
+            var wire => throw new InvalidOperationException($"No REST dialect speaks the wire {wire}."),
+        };
     }
 }
