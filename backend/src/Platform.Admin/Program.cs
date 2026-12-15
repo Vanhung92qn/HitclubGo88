@@ -1,5 +1,6 @@
 using Platform.Admin;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Hosting.Modules;
 using Platform.Infrastructure.Persistence;
 
 if (HealthProbe.IsRequested(args))
@@ -7,9 +8,38 @@ if (HealthProbe.IsRequested(args))
     return await HealthProbe.RunAsync();
 }
 
+// The games' admin blocks (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each registers its back-office services and maps its
+// endpoints, in this order. Adding or taking away a game's admin is adding or taking away a line here; the shell's own pages are mapped
+// below as they are.
+IAdminModule[] games =
+[
+    new TaiXiuAdminModule(),
+    new BauCuaAdminModule(),
+    new XocDiaAdminModule(),
+    new RongHoAdminModule(),
+    new BaccaratAdminModule(),
+    new RouletteAdminModule(),
+    new KenoAdminModule(),
+    new AviatorAdminModule(),
+    new SunRongAdminModule(),
+    new QilinAdminModule(),
+    new LoDeAdminModule(),
+    new XengAdminModule(),
+    new SlotsAdminModule(),
+    new CardTablesAdminModule(),
+    new TrenDuoiAdminModule(),
+    new BanCaAdminModule(),
+    new SicboAdminModule(),
+    new XiDachAdminModule(),
+    new PokerAofAdminModule(),
+    new ChanAdminModule(),
+    new CoUpAdminModule(),
+];
+
 var builder = WebApplication.CreateBuilder(args);
 builder.AddPlatformDefaults();
 builder.AddAdminAuthEndpoints();
+builder.AddModules(games);
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<BotOverviewCache>();
 
@@ -45,20 +75,7 @@ app.MapAdminGiftcodeEndpoints();
 app.MapAdminNewsMailEndpoints();
 app.MapAdminLobbyBannerEndpoints();
 app.MapAdminGameEndpoints();
-app.MapAdminSlotEndpoints();
-app.MapAdminCc30SlotEndpoints();
-app.MapAdminSlotSectionEndpoints();
-app.MapAdminCardDealEndpoints();
-app.MapAdminCardBotEndpoints();
-app.MapAdminCardTableEndpoints();
-app.MapAdminCardActionEndpoints();
-app.MapAdminTrenDuoiEndpoints();
-app.MapAdminBanCaEndpoints();
-app.MapAdminSicboEndpoints();
-app.MapAdminXiDachEndpoints();
-app.MapAdminPokerAofEndpoints();
-app.MapAdminChanEndpoints();
-app.MapAdminCoUpEndpoints();
+app.MapModules(games);
 app.MapAdminBotEndpoints();
 app.MapAdminTelegramBotEndpoints();
 app.MapAdminMaintenanceEndpoints();

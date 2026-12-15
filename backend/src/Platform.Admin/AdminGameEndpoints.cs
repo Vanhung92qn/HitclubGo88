@@ -4,6 +4,7 @@ using Games.Aviator;
 using Games.Aviator.SunPhung;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -92,63 +93,163 @@ public static class AdminGameEndpoints
 
     private const int MaxNoteLength = 500;
 
+    /// <summary>
+    /// The shell's own, whichever games a line serves: every game's switch, a game's auto-lose (the Auto thua page) and a jackpot's pop
+    /// (Games/Jackpot). Each game's own endpoints are its admin block's (<see cref="IAdminModule"/>, at the end of this file).
+    /// </summary>
     public static WebApplication MapAdminGameEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(ListPath, ListAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SwitchPath, SetSwitchAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AutoLosePath, GetAutoLoseAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AutoLosePath, SetAutoLoseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(JackpotPopPath, PopJackpotAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Tài Xỉu's set result and live table (gid 100, and the portals' Tài Xỉu MD5, 2100).</summary>
+    public static WebApplication MapAdminTaiXiuEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(ResultPath, GetResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(ResultPath, SetResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(ResultPath, ClearResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(TablePath, GetTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(AutoLosePath, GetAutoLoseAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(AutoLosePath, SetAutoLoseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Bầu Cua's set result and board.</summary>
+    public static WebApplication MapAdminBauCuaEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(BauCuaTablePath, GetBauCuaTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BauCuaResultPath, GetBauCuaResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BauCuaResultPath, SetBauCuaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BauCuaResultPath, ClearBauCuaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Xóc Đĩa's set result and board.</summary>
+    public static WebApplication MapAdminXocDiaEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(XocDiaTablePath, GetXocDiaTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(XocDiaResultPath, GetXocDiaResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(XocDiaResultPath, SetXocDiaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(XocDiaResultPath, ClearXocDiaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(JackpotPopPath, PopJackpotAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Rồng Hổ's set result and board.</summary>
+    public static WebApplication MapAdminRongHoEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(RongHoTablePath, GetRongHoTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RongHoResultPath, GetRongHoResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(RongHoResultPath, SetRongHoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(RongHoResultPath, ClearRongHoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Baccarat's set result and board.</summary>
+    public static WebApplication MapAdminBaccaratEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(BaccaratTablePath, GetBaccaratTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Roulette's set result and board.</summary>
+    public static WebApplication MapAdminRouletteEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(RouletteTablePath, GetRouletteTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(RouletteResultPath, SetRouletteResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(RouletteResultPath, ClearRouletteResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Keno's set result, board, preview, best draw and jackpot pop.</summary>
+    public static WebApplication MapAdminKenoEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(KenoTablePath, GetKenoTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(KenoPreviewPath, GetKenoPreviewAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(KenoBestPath, GetKenoBestAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(KenoResultPath, SetKenoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(KenoResultPath, ClearKenoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(KenoJackpotPath, PopKenoJackpotAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Aviator's crash lever, board, day and rounds.</summary>
+    public static WebApplication MapAdminAviatorEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorDayPath, GetAviatorDayAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorRoundPath, GetAviatorRoundAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Sun Rồng's set result, board, day and rounds.</summary>
+    public static WebApplication MapAdminSunRongEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(SunRongTablePath, GetSunRongTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SunRongResultPath, SetSunRongResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(SunRongResultPath, ClearSunRongResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(SunRongDayPath, GetSunRongDayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(SunRongRoundPath, GetSunRongRoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Kỳ Lân's set result, board, day and rounds.</summary>
+    public static WebApplication MapAdminQilinEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(QilinTablePath, GetQilinTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(QilinResultPath, SetQilinResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(QilinResultPath, ClearQilinResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(QilinDayPath, GetQilinDayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(QilinRoundPath, GetQilinRoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Lô Đề's boards, set result and exposure.</summary>
+    public static WebApplication MapAdminLoDeEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeExposurePath, GetLoDeExposureAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Xèng's set result and board.</summary>
+    public static WebApplication MapAdminXengEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
         app.MapGet(XengTablePath, GetXengTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(XengResultPath, SetXengResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(XengResultPath, ClearXengResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -1903,4 +2004,103 @@ public static class AdminGameEndpoints
 
     /// <param name="Kind">Games.LoDe.BetKind's value (game.lode_ticket.bet_kind).</param>
     public sealed record LoDeKindCountDto(int Kind, int Tickets, long Cost);
+}
+
+// The admin blocks of the games whose endpoints are mapped above (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each its back-office
+// service and its endpoints. Step C moves each, with its endpoints, to its line.
+
+/// <summary>Tài Xỉu's admin block: its back-office service and endpoints.</summary>
+internal sealed class TaiXiuAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<GameResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminTaiXiuEndpoints();
+}
+
+/// <summary>Bầu Cua's admin block: its back-office service and endpoints.</summary>
+internal sealed class BauCuaAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<BauCuaResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminBauCuaEndpoints();
+}
+
+/// <summary>Xóc Đĩa's admin block: its back-office service and endpoints.</summary>
+internal sealed class XocDiaAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<XocDiaResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminXocDiaEndpoints();
+}
+
+/// <summary>Rồng Hổ's admin block: its back-office service and endpoints.</summary>
+internal sealed class RongHoAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<RongHoResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminRongHoEndpoints();
+}
+
+/// <summary>Baccarat's admin block: its back-office service and endpoints.</summary>
+internal sealed class BaccaratAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<BaccaratResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminBaccaratEndpoints();
+}
+
+/// <summary>Roulette's admin block: its back-office service and endpoints.</summary>
+internal sealed class RouletteAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<RouletteResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminRouletteEndpoints();
+}
+
+/// <summary>Keno's admin block: its back-office service and endpoints.</summary>
+internal sealed class KenoAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<KenoResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminKenoEndpoints();
+}
+
+/// <summary>Aviator's admin block: its back-office service and endpoints.</summary>
+internal sealed class AviatorAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<AviatorCrashAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminAviatorEndpoints();
+}
+
+/// <summary>Sun Rồng's admin block: its back-office service and endpoints.</summary>
+internal sealed class SunRongAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<SunRongResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminSunRongEndpoints();
+}
+
+/// <summary>Kỳ Lân's admin block: its back-office service and endpoints.</summary>
+internal sealed class QilinAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<QilinResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminQilinEndpoints();
+}
+
+/// <summary>Lô Đề's admin block: its back-office service and endpoints.</summary>
+internal sealed class LoDeAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<LoDeResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminLoDeEndpoints();
+}
+
+/// <summary>Xèng's admin block: its back-office service and endpoints.</summary>
+internal sealed class XengAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<XengResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminXengEndpoints();
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Games.Slots;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -249,4 +250,25 @@ public static class AdminSlotEndpoints
     private sealed record OrderRequest(string? Username, short[]? Symbols);
 
     private sealed record BotsRequest(bool? Enabled);
+}
+
+/// <summary>
+/// The slots' admin block (the Slot section, docs/THIET-KE-ADMIN-SLOT.md): the mini and big slots' page (this file), the cc30 family's
+/// (AdminCc30SlotEndpoints) and the section's reads (AdminSlotSectionEndpoints).
+/// </summary>
+internal sealed class SlotsAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<SlotAdmin>();
+        builder.Services.AddSingleton<Cc30SlotAdmin>();
+        builder.Services.AddSingleton<SlotSectionAdmin>();
+    }
+
+    public void MapEndpoints(WebApplication app)
+    {
+        app.MapAdminSlotEndpoints();
+        app.MapAdminCc30SlotEndpoints();
+        app.MapAdminSlotSectionEndpoints();
+    }
 }

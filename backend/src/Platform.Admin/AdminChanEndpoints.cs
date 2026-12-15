@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Chan;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -188,4 +189,12 @@ public static class AdminChanEndpoints
     public sealed record OrderRequest(long? PlayerId, short? Kind, string? Note);
 
     public sealed record ChanResponse(long? Id);
+}
+
+/// <summary>Chắn's admin block: its back-office service and endpoints.</summary>
+internal sealed class ChanAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<ChanAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminChanEndpoints();
 }

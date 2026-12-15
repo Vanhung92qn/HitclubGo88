@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Games.TrenDuoi;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -241,4 +242,12 @@ public static class AdminTrenDuoiEndpoints
     public sealed record PopRequest(long? Stake);
 
     public sealed record AnswerOk(bool Ok);
+}
+
+/// <summary>Trên Dưới's admin block: its back-office service and endpoints.</summary>
+internal sealed class TrenDuoiAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<TrenDuoiAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminTrenDuoiEndpoints();
 }

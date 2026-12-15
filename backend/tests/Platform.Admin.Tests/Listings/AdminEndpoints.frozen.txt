@@ -70,12 +70,13 @@ POST /api/admin/lobby/banners/{id:long}/delete | SuperadminWrite/Never | rate ad
 POST /api/admin/lobby/support | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.SetSupportAsync | order 0
 GET /api/admin/games | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ListAsync | order 0
 POST /api/admin/games/{id:int}/switch | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminGameEndpoints.SetSwitchAsync | order 0
+GET /api/admin/games/{id:int}/auto-lose | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAutoLoseAsync | order 0
+POST /api/admin/games/{id:int}/auto-lose | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAutoLoseAsync | order 0
+POST /api/admin/games/{id:int}/jackpot-pop | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.PopJackpotAsync | order 0
 GET /api/admin/games/{id:int}/result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetResultAsync | order 0
 POST /api/admin/games/{id:int}/result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetResultAsync | order 0
 DELETE /api/admin/games/{id:int}/result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearResultAsync | order 0
 GET /api/admin/games/{id:int}/table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetTableAsync | order 0
-GET /api/admin/games/{id:int}/auto-lose | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAutoLoseAsync | order 0
-POST /api/admin/games/{id:int}/auto-lose | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAutoLoseAsync | order 0
 GET /api/admin/games/{id:int}/baucua-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaTableAsync | order 0
 GET /api/admin/games/{id:int}/baucua-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaResultAsync | order 0
 POST /api/admin/games/{id:int}/baucua-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetBauCuaResultAsync | order 0
@@ -84,7 +85,6 @@ GET /api/admin/games/{id:int}/xocdia-table | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/xocdia-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetXocDiaResultAsync | order 0
 POST /api/admin/games/{id:int}/xocdia-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetXocDiaResultAsync | order 0
 DELETE /api/admin/games/{id:int}/xocdia-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearXocDiaResultAsync | order 0
-POST /api/admin/games/{id:int}/jackpot-pop | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.PopJackpotAsync | order 0
 GET /api/admin/games/{id:int}/rongho-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRongHoTableAsync | order 0
 GET /api/admin/games/{id:int}/rongho-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRongHoResultAsync | order 0
 POST /api/admin/games/{id:int}/rongho-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetRongHoResultAsync | order 0

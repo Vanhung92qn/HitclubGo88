@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.BanCa;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -413,4 +414,12 @@ public static class AdminBanCaEndpoints
     public sealed record BotsRequest(bool? Enabled, int? MostPerDesk);
 
     public sealed record AnswerOk(bool Ok);
+}
+
+/// <summary>Bắn Cá's admin block: its back-office service and endpoints.</summary>
+internal sealed class BanCaAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<BanCaAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminBanCaEndpoints();
 }

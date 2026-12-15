@@ -1,6 +1,7 @@
 using System.Globalization;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -246,4 +247,30 @@ public static class AdminCardTableEndpoints
         string? VoidedBy,
         string? VoidNote,
         CardReplay? Replay);
+}
+
+/// <summary>
+/// The card games' admin block (the Game bài section, docs/THIET-KE-ADMIN-GAME-BAI.md): their intervention (AdminCardDealEndpoints),
+/// bots (AdminCardBotEndpoints), tables and rounds (this file) and actions (AdminCardActionEndpoints).
+/// </summary>
+internal sealed class CardTablesAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<CardDealAdmin>();
+        builder.Services.AddSingleton<CardBotAdmin>();
+        builder.Services.AddSingleton<CardTablesAdmin>();
+        builder.Services.AddSingleton<CardRoundsAdmin>();
+        builder.Services.AddSingleton<CardStatsAdmin>();
+        builder.Services.AddSingleton<CardTableActionsAdmin>();
+        builder.Services.AddSingleton<CardOperationsAdmin>();
+    }
+
+    public void MapEndpoints(WebApplication app)
+    {
+        app.MapAdminCardDealEndpoints();
+        app.MapAdminCardBotEndpoints();
+        app.MapAdminCardTableEndpoints();
+        app.MapAdminCardActionEndpoints();
+    }
 }

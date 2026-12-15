@@ -4,6 +4,7 @@ using Games.Sicbo;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -247,4 +248,12 @@ public static class AdminSicboEndpoints
     public sealed record SicboResultDto(int[] Dice, SicboBonusDto? Bonus, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
     public sealed record SicboResultResponse(long? Gn, SicboResultDto? Pending);
+}
+
+/// <summary>Sicbo's admin block: its back-office service and endpoints.</summary>
+internal sealed class SicboAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<SicboResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminSicboEndpoints();
 }

@@ -1,5 +1,6 @@
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -79,4 +80,12 @@ public static partial class AdminCoUpEndpoints
             ? Results.Content(body, "application/json")
             : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
+}
+
+/// <summary>Cờ Úp's admin block: its back-office service and endpoints (this file and AdminCoUpEndpoints.Write.cs).</summary>
+internal sealed class CoUpAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<CoUpAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminCoUpEndpoints();
 }

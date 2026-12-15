@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -221,4 +222,12 @@ public static class AdminPokerAofEndpoints
     public sealed record WinnerRequest(long? HandId, long? PlayerId, string? Note);
 
     public sealed record PokerAofResponse(long? Id);
+}
+
+/// <summary>Poker AOF's admin block: its back-office service and endpoints.</summary>
+internal sealed class PokerAofAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<PokerAofAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminPokerAofEndpoints();
 }

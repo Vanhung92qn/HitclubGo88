@@ -3,6 +3,7 @@ using Games.XiDach;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
 
@@ -177,4 +178,12 @@ public static class AdminXiDachEndpoints
     public sealed record SetXiDachResultRequest(long? TableId, int? Kind, int? Points, bool? Pair, string? Note);
 
     public sealed record XiDachResultResponse(long Id);
+}
+
+/// <summary>Xì Dách Hoàng Gia's admin block: its back-office service and endpoints.</summary>
+internal sealed class XiDachAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<XiDachResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminXiDachEndpoints();
 }

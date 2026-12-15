@@ -7,7 +7,7 @@ namespace Platform.Infrastructure.Backoffice;
 public static class BackofficeServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the admin panel's authentication (<see cref="BackofficeAuth"/>). Requires <c>AddPlatformDatabase</c> and a
+    /// Registers the admin panel's authentication (<see cref="BackofficeAuth"/>) and the shell's back-office services. Requires <c>AddPlatformDatabase</c> and a
     /// <see cref="TimeProvider"/> (both from <c>AddPlatformDefaults</c>). Reads <see cref="BackofficeOptions"/> NOW: a host
     /// without a valid TOTP sealing key dies at startup.
     /// </summary>
@@ -30,39 +30,12 @@ public static class BackofficeServiceCollectionExtensions
         // The lobby's banners and customer-care links ("Banner & CSKH", V530, V531).
         services.AddSingleton<LobbyBannerAdmin>();
         services.AddSingleton<GameAdmin>();
-        services.AddSingleton<GameResultAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();
-        services.AddSingleton<BauCuaResultAdmin>();
-        services.AddSingleton<XocDiaResultAdmin>();
-        services.AddSingleton<RongHoResultAdmin>();
-        services.AddSingleton<AviatorCrashAdmin>();
-        services.AddSingleton<SunRongResultAdmin>();
-        services.AddSingleton<QilinResultAdmin>();
-        services.AddSingleton<BaccaratResultAdmin>();
-        services.AddSingleton<RouletteResultAdmin>();
-        services.AddSingleton<XengResultAdmin>();
-        services.AddSingleton<KenoResultAdmin>();
-        services.AddSingleton<LoDeResultAdmin>();
-        services.AddSingleton<SlotAdmin>();
-        services.AddSingleton<Cc30SlotAdmin>();
-        services.AddSingleton<SlotSectionAdmin>();
+        // Each game's own back-office services (its set result, board, levers…) are its admin block's (Platform.Admin, IAdminModule;
+        // docs/KE-HOACH-TAI-CAU-TRUC.md step B3): registered by the admin host's list of blocks, not here.
         services.AddSingleton<JackpotPopAdmin>();
-        services.AddSingleton<CardDealAdmin>();
-        services.AddSingleton<CardBotAdmin>();
-        services.AddSingleton<CardTablesAdmin>();
-        services.AddSingleton<CardRoundsAdmin>();
-        services.AddSingleton<CardStatsAdmin>();
-        services.AddSingleton<CardTableActionsAdmin>();
-        services.AddSingleton<CardOperationsAdmin>();
-        services.AddSingleton<TrenDuoiAdmin>();
-        services.AddSingleton<BanCaAdmin>();
         // The house funds of the games only some portals serve (V582): the endpoint pages a fund the portal serves alone.
         services.AddSingleton<HouseFundAdmin>();
-        services.AddSingleton<SicboResultAdmin>();
-        services.AddSingleton<XiDachResultAdmin>();
-        services.AddSingleton<PokerAofAdmin>();
-        services.AddSingleton<ChanAdmin>();
-        services.AddSingleton<CoUpAdmin>();
         services.AddSingleton<BotAdmin>();
         // The players' Telegram bot (V490): the page seals the token with TELEGRAM_BOT_KEY; without the key it says so and seals nothing.
         services.AddSingleton(TelegramOptions.FromConfiguration(configuration));
