@@ -359,28 +359,37 @@ Sunwin chỉ chạy layout mới khi chủ bảo "cập nhật Sunwin". Lần đ
 
 ## 5. Các làn trong lúc chuyển
 
-**Dời tệp hàng loạt** (B5, C) đụng mọi làn. Mỗi lần dời:
-- báo trước;
-- chờ các làn gộp gói dở hoặc dừng ở một commit sạch;
-- dời trong một commit;
-- phát bảng ánh xạ cũ → mới kèm hướng dẫn rebase. Git nhận ra tệp dời khi nội dung không đổi; tệp mới của làn còn nằm ở đường cũ thì
-  dời theo bảng.
+**Mọi làn xây game dừng từ bước B tới hết bước D** (chủ dự án chốt 2026-12-15). Lý do:
+- các làn đang xây vẫn trộn mã đời B vào mã chung, đúng thứ bước C phải gỡ;
+- dời tệp hàng loạt (B5, C) khi không ai đang sửa thì không có xung đột rebase;
+- sau bước D, game mới xây thẳng vào khối của dòng mình.
 
-**Trước B5**, các làn làm tiếp gói đời B với luật 15/12: **không sửa tệp Sunwin cho hợp đời B**; chép thành bản riêng.
+**Cách dừng** (lead cổng thu xếp):
+- gói đã xong và đã soát thì gộp một lượt cuối, deploy hai cổng một lần;
+- gói dở thì làn commit WIP lên nhánh của mình và ghi memory làn (nhánh, commit, bước kế); không gộp cho kịp;
+- phiên laptop: đưa gói về PC bằng git bundle (lead cổng nhận), rồi tắt.
 
-**Ai làm gì:**
+Việc duy nhất của các làn được làm trong lúc dừng: sửa các bài test đời B chập chờn vì đồng hồ ảo (làn Bàn game bài, **chỉ mã test**), vì
+tái cấu trúc phải chạy bộ test nhiều lần.
 
-| Bước | Người làm | Cách chạy |
+**Bước B**: bốn phiên song song, mỗi phiên một vùng tệp riêng (phiếu giao việc của lead gốc):
+
+| Phiên | Việc | Vùng tệp |
 |---|---|---|
-| A, B | một phiên "tái cấu trúc" (lead gốc hoặc làn riêng) | tuần tự, một người |
-| C | làn đang giữ game đó | song song |
-| D | lead gốc + lead cổng | |
-| E | làn của từng game | |
+| B1 | khối cắm cho GameHost, Api, Worker | ba host đó + chỗ đăng ký từng game |
+| B2 | đối soát cắm được | `Reconciliation/**` |
+| B3 | admin cắm được | `Platform.Admin/**` |
+| B4 | ba luồng migration | `Persistence/**`, `Platform.Migrator` |
 
-**Laptop**: dừng (chốt 15/12). Gói còn ở laptop đưa về bằng git bundle trước B5.
+- B1 và B3 dùng chung một kiểu khối cắm: B1 phác trước, B3 theo.
+- Lead gốc soát và gộp từng phiên.
+- B5 (dời platform) làm sau khi B1–B4 đã gộp, một commit.
+
+**Bước C**: chia từng họ game về dòng, nhiều phiên song song, mỗi phiên một nhóm họ (có thể dùng lại phiên làn cũ cho game nó đã làm).
+Lead cổng điều phối, lead gốc gộp. **Bước D**: lead cổng + lead gốc. Sau D, các làn xây tiếp trên cấu trúc mới.
 
 **Cấp số migration:**
-- luồng nền: lead gốc cấp;
+- luồng nền: lead gốc cấp (bước B4 dùng V700–V709 nếu cần);
 - luồng HitclubGo88: lead cổng cấp dải `H…`;
 - luồng Sunwin: chỉ khi chủ bảo.
 
