@@ -280,8 +280,8 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 - câu đọc lấy lệnh cấm còn hiệu lực theo `clock_timestamp()` của DB; giữa hai lần đọc, host so `until` bằng đồng hồ của nó;
 - mọi câu tiền (`PlayerRestrictionSql.MayPlay`) so `until` bằng `clock_timestamp()` của DB, không bao giờ bằng giờ host (soát B2: hai câu
   bàn bài từng truyền giờ host; nay mảnh SQL không nhận tham số giờ);
-- **hỏng thì ĐÓNG:** quá 10 s chưa đọc được ⇒ mọi lệnh có cổng bị từ chối với "Hệ thống bận" (CLAUDE.md quy tắc 16). Không giữ câu trả lời cũ như
-  `GameSwitchCache` vẫn làm (:12-13).
+- **hỏng thì ĐÓNG:** quá 10 s chưa đọc được ⇒ mọi lệnh có cổng bị từ chối với "Hệ thống bận" (CLAUDE.md quy tắc 16). `GameSwitchCache`
+  cũng thế từ 2026-12-15 (cùng hạn 10 s, nhưng câu là của game đóng: `docs/THIET-KE-P6.md` §5.16).
 
 | # | Cổng | Phủ | Cần thêm |
 |---|---|---|---|

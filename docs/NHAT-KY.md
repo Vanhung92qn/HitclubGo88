@@ -3,6 +3,86 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Việc chung: bản đọc công tắc của host đóng khi không lần đọc nào trả lời quá 10 s (nhánh `portal/game-switch-stale`)
+
+- **Việc**: sửa lệch CLAUDE.md quy tắc 16 của `GameSwitchCache`. Trước đây đọc lỗi thì giữ câu trả lời cuối mãi; lead cổng nhận tạm lệch
+  này ở L4b (mục Live L4b dưới). Plan 4b5d75b8, lead gốc duyệt, chốt (i) phương án A cho người kể, (ii) không có trạng thái thứ ba.
+  Thiết kế như đã cài: `docs/THIET-KE-P6.md` §5.16, khối "Bản đọc công tắc của host".
+- **Tệp chính**:
+  - `GameSwitchCache.cs`: `Read(Open, DoubtSince)`, `StaleAfter` 10 s, `IsOpen` là cửa, `ReadClosed` thay `Known`;
+  - `TableLog.cs`: `SwitchStale`, `SwitchReadAgain`;
+  - 8 người kể ván; chú thích của `LiveGenerationBNarrator` và `PlayerRestrictions`;
+  - test: `GameSwitchCacheTests` (viết lại), `TaiXiuNarratorTests.Switch.cs` (mới), một bài mới trong
+    `SocketGatewayTests.GenerationBTaiXiuLive.cs`; giàn người kể Tài Xỉu nhận thêm `switches`.
+- **Nghiệp vụ đổi**:
+  - Không lần đọc công tắc nào trả lời quá 10 s (lỗi hay treo) ⇒ host coi game đọc mở là ĐÓNG, tới khi một lần đọc trả lời. Chỉ thời gian
+    trôi thì không đóng gì.
+  - Cửa đổi: bàn bài, Blackjack, Live đời B (bảng dưới). Lời báo bảo trì của 8 người kể ván KHÔNG đổi: họ dùng `ReadClosed`.
+  - Lúc DB trả lời bình thường: không khung nào đổi.
+- **Khác plan một chỗ**: 10 s đo từ lượt đầu tiên KHÔNG trả lời, không đo từ lần đọc tốt cuối. Lý do: điều kiện 2 của lead gốc (đọc chậm
+  9 s rồi trả lời ⇒ vẫn mở). Trong vòng thật, lượt chậm bắt đầu 2 s sau lần đọc tốt. Hai cách lệch nhau tối đa một `Period`.
+- **Bảng 24 chỗ đọc** (điều kiện 3 của lead gốc; dòng theo cây của nhánh):
+
+| Chỗ (tệp:dòng, `GH/` = `backend/src/Platform.GameHost/`) | Đọc để | Khi bản đọc cũ |
+|---|---|---|
+| `GH/Tables/TableActor.Countdown.cs:41` | bắt đầu đếm ngược | không đếm |
+| `GH/Tables/TableActor.Countdown.cs:77-80` | hết đếm ngược thì chia | không chia; ghế sẵn sàng nhận `TableWords.GameClosed` |
+| `GH/Tables/TableActor.cs:459` | nhả đồng hồ đang giữ cho người | nhả |
+| `GH/Tables/TableActor.Policy.cs:131` | đếm chủ bàn ngồi không | đếm lại từ đầu |
+| `GH/Tables/TableActor.Staging.cs:43` | cấp phép ván cho máy chơi riêng | không cấp |
+| `GH/Tables/TableActor.Staging.cs:67` | máy xin giữ đồng hồ ván dàn | trả `false` |
+| `GH/CardBots/CardBotDirector.cs:332` | xếp bot vào bàn có người | không xếp |
+| `GH/CardBots/CardBotDirector.cs:379` | giữ các bể bàn của bot | không giữ bể nào của game đó trong lượt |
+| `GH/Games/Blackjack/BlackjackGame.cs:104` | vào bàn | từ chối, `TableWords.GameClosed` |
+| `GH/Games/Blackjack/BlackjackGame.cs:177` | cmd 100 đưa trang về bàn cũ | không đưa về |
+| `GH/Games/Blackjack/BlackjackGame.cs:251` | danh sách bàn | rỗng |
+| `GH/Games/Blackjack/BlackjackGame.cs:284` | lệnh sảnh | `TableWords.GameClosed` |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:203` | khung icon sảnh | khung bảo trì |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:231` | ảnh chụp bàn | ảnh chụp bảo trì (`errC` 10005) |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:385` | báo mọi zone khi công tắc đổi | "đóng" một lần; đọc lại được thì "mở" một lần |
+| `GH/Games/Live/GenerationB/LiveGenerationBCommands.cs:255` | cửa duy nhất của cược | từ chối, `Maintenance`, không ghi gì |
+| `GH/Games/Baccarat/BaccaratNarrator.cs:322` | lời báo bảo trì | không đổi (`ReadClosed`) |
+| `GH/Games/BauCua/Classic/BauCuaClassicNarrator.cs:430-431` | lời báo đóng phòng | không đổi |
+| `GH/Games/Keno/KenoNarrator.cs:402` | `0099` khi ván xong | không đổi |
+| `GH/Games/Roulette/RouletteNarrator.cs:344` | lời báo bảo trì | không đổi |
+| `GH/Games/Sicbo/SicboNarrator.cs:337` | `0099` khi ván xong | không đổi |
+| `GH/Games/TaiXiu/TaiXiuNarrator.cs:841` | lời báo bảo trì | không đổi |
+| `GH/Games/Xeng/XengNarrator.cs:393` | lời báo bảo trì | không đổi |
+| `GH/Games/XocDia/Classic/XocDiaClassicNarrator.cs:658` | dòng đóng bàn | không đổi |
+
+  Không đọc bản đọc này: `LobbyTables.IsOpen` → `TableTileCommand.cs:110`, `:273`. Nó đọc `TableServing` với
+  `keepLastOnFailure: false`, nên đã trả `Busy` khi đọc lỗi.
+- **Kiểm**: trên cây của nhánh, máy chung (CPU chờ cổng < 50 % trước mỗi lượt: 32–49 %; lúc chờ 74–99 %).
+  - `dotnet build Platform.slnx --no-incremental` (sau đột biến): 0 cảnh báo, 0 lỗi.
+  - `GameSwitchCacheTests` 10/10; `TaiXiuNarratorTests` 152/152 (gồm N1).
+  - L1 trên PG thật (điều kiện 4), chạy riêng: 1/1, 36 s và 40 s.
+  - Các bài PG khác đọc công tắc: 15/15 (Live đời B Tài Xỉu và Xóc Đĩa, host Sunwin không phục vụ đời B, Tài Xỉu đóng báo bảo trì,
+    Bầu Cua cổ điển, Sicbo `0099`, Xóc Đĩa cổ điển, Blackjack, `ws_bc`).
+  - Các lớp bàn bài: 166/166 (`TableHostTests`, `TableCountdownTests`, `TableStagedRoundTests`, `TableActorHoldTests`,
+    `CardBotTableTests`, `TableActorIdlePolicyTests`).
+  - Architecture 98/98.
+- **Đột biến** (khôi phục bằng ghi tệp mới, build `--no-incremental` trước lần xanh): tám phép, đều đỏ.
+
+| # | Đột biến | Đỏ (bài) |
+|---|---|---|
+| M1 | bỏ hạn: `IsOpen` = câu trả lời cuối | 3/10 cache (lỗi 9/11 s, đọc treo, Warning) + L1 ("Waited 30 s") |
+| M2 | lỗi coi là mở: `catch` ghi `Read(true, null)` | 4/10 (lỗi 9/11 s, đóng rồi lỗi, chưa đọc lần nào, Warning) |
+| M3 | chỉ thời gian trôi cũng đóng: lần đọc tốt để lại `DoubtSince` = giờ đọc | 2/10 (thời gian trôi, đọc chậm 9 s) |
+| M4 | không đặt cờ từ đầu lượt, chỉ đặt ở `catch` | 1/10 (đọc treo) |
+| M5 | `ReadClosed` tính cả cũ (`!IsOpen` của game đã đọc) | 2/10 cache + N1 ("The maintenance was told on a switch nobody could read.") |
+| M6 | Warning mỗi lần đọc lỗi | 1/10 (Warning một lần mỗi đợt) |
+| M7 | chưa đọc lần nào coi là mở (điều kiện 1) | 1/10 (chưa đọc lần nào) |
+| M8 | đang ngờ là đóng ngay (dương tính giả, điều kiện 2) | 3/10 (đọc chậm 9 s, lỗi 9/11 s, đọc treo) |
+
+  Khôi phục: `mut.py restore` ghi tệp mới; sha256 của `GameSwitchCache.cs` trùng trước đột biến (8dd30870…). Lượt xanh sau đó trên build
+  `--no-incremental`: cache 10/10, N1 1/1, L1 1/1.
+- **Cạm bẫy**:
+  - Để nguyên `!Known || IsOpen` ở người kể thì thành phương án B (cũ ⇒ báo bảo trì), vì `IsOpen` đổi nghĩa. Nên `Known` bị bỏ để trình
+    biên dịch bắt mọi chỗ.
+  - Đọc treo không ném gì: cờ phải đặt từ đầu lượt, không đặt ở `catch`. Đột biến M4 chứng minh.
+- **Đánh đổi**: khi cũ, người chơi bàn bài và Blackjack đọc câu "game đóng" chứ không phải "Hệ thống bận" (lead gốc chốt: không thêm
+  trạng thái thứ ba). Deploy: gói đi lượt deploy Sunwin RIÊNG (điều kiện 5 của lead gốc).
+
 ## 2026-12-15 — Làn Game bài 2, Pha 2 bước P2: Poker 6 — e2e hai cổng, chỉnh bài admin, đặt phòng `315` / `316` trên dây đời B (nhánh `portal/cards2-poker-p2`)
 
 - **Việc**:
