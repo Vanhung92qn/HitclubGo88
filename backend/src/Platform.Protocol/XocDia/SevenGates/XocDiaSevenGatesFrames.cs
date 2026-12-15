@@ -240,8 +240,12 @@ public static class XocDiaSevenGatesFrames
     /// </summary>
     public static JsonArray TableClosed() => Extension(new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.TableClosed) });
 
-    /// <summary>INGAME_USER_CHAT told: the card tables' frame — <c>uid</c> the writer, <c>mgs</c> its line.</summary>
-    public static JsonArray Chat(long writerId, string line) => TableFrames.Chat(writerId, line);
+    /// <summary>
+    /// INGAME_USER_CHAT told: the generation-B card tables' frame — <c>uid</c> the writer, <c>mgs</c> its line, <c>dn</c> the name the
+    /// client writes it under in the chat log (GameController.ts processIngameUserChat; empty when the name could not be read, which the
+    /// client shows as a line with no name).
+    /// </summary>
+    public static JsonArray Chat(long writerId, string line, string displayName) => TableFrames.Chat(writerId, line, displayName, TableWireKind.GenerationB);
 
     /// <summary>ERROR_MESSAGE: the card tables' frame — the client toasts <c>mgs</c>, never without it.</summary>
     public static JsonArray Error(string message) => TableFrames.Error(message);

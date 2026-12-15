@@ -7,6 +7,7 @@ using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.Protocol.XocDia.SevenGates;
@@ -58,9 +59,13 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// <summary>A table's newest round ended this long ago: nothing plays there.</summary>
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(5);
 
+    /// <summary>The most writers' names kept: past it the names are forgotten and read again as their lines come.</summary>
+    private const int NamesKept = 10_000;
+
     private readonly XocDiaClassicOptions _options;
     private readonly IXocDiaRoundStore _store;
     private readonly IXocDiaChat _chat;
+    private readonly IXocDiaSevenGatesNames _names;
     private readonly DatabaseWork _database;
     private readonly BalanceReader _balances;
     private readonly TimeProvider _time;
@@ -76,6 +81,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
     private readonly Table[] _tables;
+
+    // The chat writers' names (102's dn), under _gate: a player's as its session gives it when it joins here, any other's as the tick
+    // read it — "" for an id with no player. Bounded by NamesKept.
+    private readonly Dictionary<long, string> _known = [];
     private Task? _loop;
     private Task? _switching;
     private Task? _supervised;
@@ -94,6 +103,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     public XocDiaSevenGatesNarrator(
         IXocDiaRoundStore store,
         IXocDiaChat chat,
+        IXocDiaSevenGatesNames names,
         DatabaseWork database,
         BalanceReader balances,
         IGameSwitches switches,
@@ -114,6 +124,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         _options = options;
         _store = store;
         _chat = chat;
+        _names = names;
         _database = database;
         _switch = new(switches, [options.GameId], time, logger);
         _balances = balances;
@@ -182,9 +193,11 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         var watcher = new XocDiaSevenGatesWatcher(this, socket, table, session.PlayerId, session.DisplayName);
         lock (_gate)
         {
+            RememberLocked(session.PlayerId, session.DisplayName);
+
             // The table's last lines after its first snapshot — those kept up to now: a line told from now on reaches it as any line.
             watcher.Recall([.. state.Chat.Last(_knobs.Now(_options.GameId)?.HistoryLines ?? 0)
-                .Select(line => new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text)))]);
+                .Select(line => new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text, NameOfLocked(line.PlayerId))))]);
             state.Watchers.Add(watcher);
             state.PeopleChanged = true;
         }
@@ -478,7 +491,29 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             chatFailure = ex;
         }
 
-        return new TickReads(chat, chatFailure, await _store.ReadLatestRoundsSeenAsync(token));
+        // The names of the lines' writers this host has not named yet, in one statement. Its failure is the names' alone: the lines are
+        // told all the same, without a name, and the failure logged (TellChat).
+        Exception? namesFailure = null;
+        if (chat is { Lines.Count: > 0 } && Unnamed(chat.Lines) is { Length: > 0 } unnamed)
+        {
+            try
+            {
+                var names = await _names.ReadAsync(unnamed, token);
+                lock (_gate)
+                {
+                    foreach (var playerId in unnamed)
+                    {
+                        RememberLocked(playerId, names.GetValueOrDefault(playerId, ""));
+                    }
+                }
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                namesFailure = ex;
+            }
+        }
+
+        return new TickReads(chat, chatFailure, namesFailure, await _store.ReadLatestRoundsSeenAsync(token));
     }
 
     /// <summary>
@@ -543,6 +578,11 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             return;
         }
 
+        if (reads.NamesFailure is { } unnamed && _failures.TryWrite(out var namesHeldBack))
+        {
+            Log.NamesFailed(_logger, unnamed, _options.Version.Name, namesHeldBack);
+        }
+
         if (reads.Chat is not { } read)
         {
             return;
@@ -556,7 +596,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         foreach (var line in turn.Held)
         {
-            TellPlayer(_tables[line.Room], line.PlayerId, XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Body));
+            TellPlayer(_tables[line.Room], line.PlayerId, XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Body, NameOf(line.PlayerId)));
         }
 
         if (turn.Held.Count > 0)
@@ -899,8 +939,47 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         foreach (var line in _chatter.Tick(table.Index, roundId, listed, watched, plays))
         {
+            // A guest is named by the virtual table, never read from the players.
+            if (_virtual.Guests(table.Index).FirstOrDefault(guest => guest.Guest.PlayerId == line.GuestId) is { } guest)
+            {
+                lock (_gate)
+                {
+                    RememberLocked(line.GuestId, guest.Guest.DisplayName);
+                }
+            }
+
             TellChat(table, new XocDiaRoomLine(line.GuestId, line.Text), origin: null);
         }
+    }
+
+    /// <summary>The writers of <paramref name="lines"/> this host has no name for, at most a read's worth.</summary>
+    private long[] Unnamed(IReadOnlyList<XocDiaChatLine> lines)
+    {
+        lock (_gate)
+        {
+            return [.. lines.Select(line => line.PlayerId).Distinct().Where(playerId => !_known.ContainsKey(playerId)).Take(XocDiaSevenGatesNameStore.Most)];
+        }
+    }
+
+    /// <summary>The name a line of <paramref name="playerId"/> is told under: "" for a writer whose name was not read.</summary>
+    private string NameOf(long playerId)
+    {
+        lock (_gate)
+        {
+            return NameOfLocked(playerId);
+        }
+    }
+
+    private string NameOfLocked(long playerId) => _known.GetValueOrDefault(playerId, "");
+
+    private void RememberLocked(long playerId, string name)
+    {
+        if (_known.Count >= NamesKept && !_known.ContainsKey(playerId))
+        {
+            _known.Clear();
+        }
+
+        _known[playerId] = name;
     }
 
     /// <summary>
@@ -1086,7 +1165,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// </summary>
     private void TellChat(Table table, XocDiaRoomLine line, string? origin)
     {
-        var told = new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text));
+        var told = new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text, NameOf(line.PlayerId)));
         XocDiaSevenGatesWatcher[] watchers;
         lock (_gate)
         {
@@ -1157,9 +1236,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
     /// <summary>
     /// What one tick read: the chat's new lines — none on the tick that begins the chat, nor when its read failed
-    /// (<paramref name="ChatFailure"/>) — and the six tables' newest rounds.
+    /// (<paramref name="ChatFailure"/>) —, why their writers' names could not be read (<paramref name="NamesFailure"/>), and the six
+    /// tables' newest rounds.
     /// </summary>
-    private sealed record TickReads(XocDiaChatRead? Chat, Exception? ChatFailure, XocDiaRoomsSeen Tables);
+    private sealed record TickReads(XocDiaChatRead? Chat, Exception? ChatFailure, Exception? NamesFailure, XocDiaRoomsSeen Tables);
 
     /// <summary>
     /// One table as the narrator knows it. What a snapshot reads — the round, the clock, the version, the totals, the stakes,
@@ -1248,6 +1328,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s chat is written faster than it can be read: {Skipped} lines were skipped unread to take the newest {Taken}; {HeldBack} more such skips since the last line")]
         public static partial void ChatSkipped(ILogger logger, string game, long skipped, int taken, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: the chat writers' names could not be read; their lines are told without a name and the names read again with their next lines; {HeldBack} more since the last line")]
+        public static partial void NamesFailed(ILogger logger, Exception exception, string game, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s narrator: the virtual table's crowd names could not be read; the roster stays as it was and is read again soon; {HeldBack} more since the last line")]
         public static partial void RosterFailed(ILogger logger, Exception exception, string game, long heldBack);

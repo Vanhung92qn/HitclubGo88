@@ -146,7 +146,8 @@ public sealed class XocDiaSevenGatesFramesTests
         // On this client cmd 7 is SERVER_MESSAGE, t 3 a mail notice (docs/cong/go88/HOP-DONG-XOC-DIA.md §10).
         Assert.Equal("""[5,{"cmd":910}]""", Json(XocDiaSevenGatesFrames.TableClosed()));
         Assert.Equal("""[5,{"cmd":904}]""", Json(XocDiaSevenGatesFrames.StartGame()));
-        Assert.Equal("""[5,{"cmd":102,"uid":"42","mgs":"emo_7"}]""", Json(XocDiaSevenGatesFrames.Chat(42, "emo_7")));
+        Assert.Equal("""[5,{"cmd":102,"uid":"42","mgs":"emo_7","dn":"xdseven42"}]""", Json(XocDiaSevenGatesFrames.Chat(42, "emo_7", "xdseven42")));
+        Assert.Equal("""[5,{"cmd":102,"uid":"42","mgs":"emo_7","dn":""}]""", Json(XocDiaSevenGatesFrames.Chat(42, "emo_7", "")));
         Assert.Equal("""[5,{"cmd":1,"mgs":"x"}]""", Json(XocDiaSevenGatesFrames.Error("x")));
     }
 

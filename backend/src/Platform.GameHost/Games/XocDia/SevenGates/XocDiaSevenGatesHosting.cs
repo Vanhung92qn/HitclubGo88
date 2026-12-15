@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
@@ -8,6 +9,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
@@ -102,6 +104,8 @@ internal static partial class XocDiaSevenGatesHosting
                     provider.GetRequiredService<ILogger<XocDiaClassicBotChatter>>(),
                     provider.GetRequiredService<IBotKnobs>());
             })
+            // The chat writers' names its 102 carries (dn), read for the writers not seated on this host.
+            .AddSingleton<IXocDiaSevenGatesNames>(provider => new XocDiaSevenGatesNameStore(provider.GetRequiredService<NpgsqlDataSource>()))
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesNarrator>(
                 provider,
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),

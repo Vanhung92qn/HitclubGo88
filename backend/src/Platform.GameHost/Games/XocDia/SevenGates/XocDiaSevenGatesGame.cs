@@ -463,7 +463,7 @@ internal sealed partial class XocDiaSevenGatesChatCommand(IXocDiaChat chat, Data
         var playerId = request.Session.PlayerId;
         if (line.Length > XocDiaSevenGatesWire.ChatLength)
         {
-            return request.Reply(XocDiaSevenGatesFrames.Chat(playerId, ChatTooLong));
+            return request.Reply(XocDiaSevenGatesFrames.Chat(playerId, ChatTooLong, request.Session.DisplayName));
         }
 
         var table = (short)HouseRoomId.IndexOf(request.Binding.RoomId);

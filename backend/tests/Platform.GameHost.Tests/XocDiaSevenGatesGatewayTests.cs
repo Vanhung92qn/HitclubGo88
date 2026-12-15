@@ -6,6 +6,7 @@ using Games.XocDia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
@@ -14,6 +15,7 @@ using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Correctness;
@@ -143,10 +145,10 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
             people["ps"]!.AsArray().Select(person => (string)person!["uid"]!));
         Assert.Equal(second.DisplayName, (string)people["ps"]![1]!["dn"]!);
 
-        // 102: a line written at the table is told to the table.
+        // 102: a line written at the table is told to the table, under its writer's name (dn, the chat log's).
         await a.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = "chào bàn" }));
         var line = await b.NextAsync(TableWire.Chat, body => (string)body["uid"]! == Uid(first));
-        Assert.Equal("chào bàn", (string)line["mgs"]!);
+        Assert.Equal(("chào bàn", first.DisplayName), ((string)line["mgs"]!, (string)line["dn"]!));
 
         // The second leaves: answered, and the first is told it left and how many are left.
         await b.SendAsync(ClientFrames.Leave(room));
@@ -303,6 +305,39 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         Assert.Equal(1_000L, await host.BalanceAsync(player.PlayerId));
     }
 
+    [Fact]
+    public async Task A_line_of_a_writer_seated_elsewhere_is_told_under_the_name_the_database_holds_and_without_one_when_that_read_fails()
+    {
+        await using var host = await HostAsync(open: true);
+        var reader = await host.SignUpAsync("xdseven09", "xdsevenshow9");
+        var away = await host.SignUpAsync("xdseven10", "xdsevenshw10");
+        var unread = await host.SignUpAsync("xdseven11", "xdsevenshw11");
+        await using var client = await host.CardAsync(reader);
+        var room = Room(1);
+        await client.JoinAsync(room);
+
+        // A line another host's player wrote — the chat is the database's —: its writer is named by one read of the players.
+        await PostAsync(host.Db, table: 1, away, "từ bàn khác");
+        var told = await client.NextAsync(TableWire.Chat, body => (string)body["uid"]! == Uid(away), within: TimeSpan.FromSeconds(15));
+        Assert.Equal(("từ bàn khác", away.DisplayName), ((string)told["mgs"]!, (string)told["dn"]!));
+        Assert.Equal(1, host.Names.Reads);
+
+        // That read failing: the line is told all the same, under no name.
+        host.Names.Fail = true;
+        await PostAsync(host.Db, table: 1, unread, "không tên");
+        told = await client.NextAsync(TableWire.Chat, body => (string)body["uid"]! == Uid(unread), within: TimeSpan.FromSeconds(15));
+        Assert.Equal(("không tên", ""), ((string)told["mgs"]!, (string)told["dn"]!));
+        Assert.Equal(2, host.Names.Reads);
+    }
+
+    private static async Task PostAsync(TestDatabase db, int table, SignedIn writer, string line)
+    {
+        await using var insert = db.Admin.CreateCommand(
+            $"INSERT INTO game.xocdia_chat (game_id, room, player_id, body) VALUES ({XocDiaVariants.SevenGatesGameId}, {table}, {writer.PlayerId}, $1)");
+        insert.Parameters.Add(new NpgsqlParameter { Value = line });
+        await insert.ExecuteNonQueryAsync(Ct);
+    }
+
     private static JsonObject Rebet(params (int Gate, long Amount)[] bets) =>
         new() { ["b"] = new JsonArray([.. bets.Select(bet => (JsonNode)new JsonObject { ["eid"] = bet.Gate, ["v"] = bet.Amount })]) };
 
@@ -363,6 +398,9 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
 
         public TestDatabase Db { get; } = db;
 
+        /// <summary>2009's reads of its chat writers' names: the real store's, failed at the test's word.</summary>
+        public ToggledNames Names { get; private set; } = null!;
+
         public async Task<SignedIn> SignUpAsync(string username, string displayName)
         {
             var result = await Services.GetRequiredService<IIdentityService>().SignUpAsync(new SignupRequest(username, "secret123", displayName, null, Device), Ct);
@@ -410,6 +448,8 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
                 // 2009's options under its gid, in place of the host's own (the last registration is the one resolved).
                 services.AddKeyedSingleton(Short.GameId, Short);
                 services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(PortalName));
+                services.AddSingleton<IXocDiaSevenGatesNames>(provider =>
+                    Names = new ToggledNames(new XocDiaSevenGatesNameStore(provider.GetRequiredService<NpgsqlDataSource>())));
             });
         }
 
@@ -417,6 +457,22 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         {
             await base.DisposeAsync();
             await Db.DisposeAsync();
+        }
+    }
+
+    /// <summary>The names' store as the host has it — or a read that fails, once <see cref="Fail"/> — and how many reads were asked.</summary>
+    private sealed class ToggledNames(IXocDiaSevenGatesNames real) : IXocDiaSevenGatesNames
+    {
+        private int _reads;
+
+        public volatile bool Fail;
+
+        public int Reads => Volatile.Read(ref _reads);
+
+        public Task<IReadOnlyDictionary<long, string>> ReadAsync(IReadOnlyList<long> playerIds, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _reads);
+            return Fail ? Task.FromException<IReadOnlyDictionary<long, string>>(new NpgsqlException("the test's failed read")) : real.ReadAsync(playerIds, cancellationToken);
         }
     }
 
