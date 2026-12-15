@@ -3,6 +3,73 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, Xóc Đĩa bước XA: bài vàng gid 9, host bản thường nhận bố cục cửa theo mã chuẩn, V585 / V609 đưa 2009 vào mọi database ĐÓNG (nhánh `portal/cards2-xocdia-xa`)
+
+- **Việc**: gói XA của plan Xóc Đĩa 9 → mã chuẩn 2009 (`SevenGates`, lead cổng duyệt 15/12; `go88/HOP-DONG-XOC-DIA` §18 H0–H2). Chỉ
+  tái cấu trúc phía Sunwin và migration. Chưa có host 2009, chưa có dây đời B: đó là gói XB. Ba commit:
+  - H0 `d2a40eb1`: bài vàng gid 9 (`XocDiaClassicGoldenTests`), commit riêng, TRƯỚC khi tách. Sau tách xanh nguyên, không sửa dòng nào.
+  - H1 `e398d839`: `XocDiaVariants` (Games.XocDia) là chỗ duy nhất mã chuẩn chọn bố cục cửa: 9 = `SixGateLayout`, 2009 = `Gates.All`,
+    mã lạ ném lỗi. Host bản thường đăng ký mọi phần theo khoá gid của bản (`AddXocDiaClassic(XocDiaClassicVersion)`).
+  - H2 `af281667`: V585 (mốc 20261215110000) thêm `game.lease` 2009 và công tắc 2009 ĐÓNG, rồi nới hai `CHECK` phòng
+    (`ck_xocdia_round_room`, `ck_xocdia_chat_room`) cho 2009 → 0..5, thêm lại `NOT VALID`. V609 (mốc 20261215111000) `VALIDATE` hai
+    `CHECK` trong giao dịch riêng, như V588 với V587.
+- **Nghiệp vụ**: Sunwin không đổi. Công tắc 2009 đóng, chỉ mở bằng `game-switch 2009 open` khi chủ duyệt. Không dòng `bot_game_settings`,
+  không backfill.
+- **Tệp chính**:
+  - `Games.XocDia/XocDiaVariants.cs` (mới);
+  - `Games/XocDia/Classic/`:
+    - `XocDiaClassicOptions.cs`: `XocDiaClassicVersion` mới; `Takes`, `GateCount`, `Owns`;
+    - `XocDiaClassicHosting.cs`: đăng ký theo khoá gid;
+    - `Game`, `Narrator`, `VirtualTable`, `Driver`, `BotChatter`;
+  - `V585_xocdia_seven_gates.sql`, `V609_xocdia_seven_gates_validate.sql` + hai migration EF;
+  - `XocDiaSevenGatesMigrationTests.cs` (mới); `GameSwitchTests` (74 dòng); `LiveMigrationTests`;
+  - docs: dòng 2009 ở `cong/README.md` §5 và danh mục `README.md` §3.1; THUAT-NGU.
+- 🔴 **Lệch khỏi plan** (báo lead cổng):
+  - Khung Sunwin giữ số 6 (`XocDiaClassicWire.Gates`): đó là sự thật của dây Sunwin, không phải của bản.
+  - Interface dây thứ hai (`IXocDiaClassicWire`) dời sang XB, lúc có cài đặt thứ hai.
+  - Đăng ký host 2009 trên mọi cổng (Q2) cũng đi cùng dây ở XB.
+- **Kiểm** (PostgreSQL 18 thật):
+  - Bài vàng + driver + gateway: 16/16.
+  - Bài migration (dựng tới V607 trên dòng thật: ván 14 và 9 đủ trạng thái 1–5, chat của mỗi game):
+    - dòng cũ giữ nguyên;
+    - hai `CHECK` đã validate;
+    - 2009 đóng, có lease;
+    - sáu phòng nhận ván và chat;
+    - phòng 6 và gid 2010 bị từ chối theo tên;
+    - V609 dừng trên dòng mà `CHECK` từ chối.
+  - Kết quả lượt kiểm sau rebase lên main f7abb04e (R3; be7ffac2 chỉ thêm nhật ký), build cả solution `--no-incremental`, 0 cảnh báo:
+    - Ledger `*Reconcil*` trọn: 350/350. Trước rebase 349/350: bài đỏ duy nhất là `CardSittingPaidBackCheckTests` điều 4,
+      đỏ sẵn trên main, R3 đã sửa. V585 không chèn dòng `card_game`.
+    - Migration + `GameSwitchTests` + `LiveMigrationTests`: 53/53.
+    - Bài vàng + `XocDiaClassicHostingTests` + `XocDiaHostingTests`: 9/9.
+    - Architecture: 98/98.
+    - Games.XocDia: 350/350.
+    - GameHost (trước rebase, build `--no-incremental`): 58/58 lớp đơn vị Xóc Đĩa; bài vàng + driver + gateway 16/16.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`):
+  - H1 m1, `Classic = Gates.All`: bài biến thể, bài gateway trả cược (khung Sunwin từ chối bảy tổng) và bài vàng (vào bàn bị từ chối)
+    đều đỏ.
+  - H1 m2, chặn cược bằng `Gates.IsValid`: bài gateway đỏ. Cược eid 6 ĐÃ GHI ở gid 9 rồi khung mới ném ⇒ chặn ở lệnh cược là chốt
+    duy nhất trên đường tiền.
+  - H2 A, V585 quên 2009 ở `CHECK` ván: hai bài đỏ.
+  - H2 B, V609 không validate `CHECK` ván: hai bài đỏ.
+- **Cạm bẫy**:
+  - `AddHostedService(factory)` là `TryAddEnumerable`: bản thứ hai cùng kiểu dịch vụ nền bị bỏ IM LẶNG ⇒ dùng
+    `AddSingleton<IHostedService>(factory)`.
+  - Khoá DI là `short` (short 9 ≠ int 9).
+  - Đột biến A lúc đầu để bài V609 xanh giả: ván 2009 lúc gieo ném đúng lỗi `ck_xocdia_round_room` mà bài chờ V609 ném. Bài giờ chỉ
+    tính chỗ dừng khi đã gieo xong.
+  - `CrowdDay.SeedPeak(2009)` = 0 ⇒ `Crowd:Uses:2009:Guests` ném "no audience curve".
+  - Bộ soạn chat bản thường ném khi gặp Sấp Đôi.
+
+  Hai điểm cuối là việc của XB: 2009 cần đường khách riêng và lời chat riêng.
+- **Việc sau**: gói XB:
+  - phòng nhà cái trên dây đời B;
+  - khung 2009 đời B (202/900/904/901/907/909/915/910);
+  - `XocDia.tsx` / `AutoLose.tsx`;
+  - báo làn Bàn game bài trước khi sửa `SocketDialects` / `ZoneCommands`.
+
+  Rồi XC (e2e hai cổng).
+
 ## 2026-12-15 — Bắn Cá đời B, P4e: e2e phòng 4 "Đón Lộc Thần Tiền" trên client thật của hai cổng (nhánh `wip/p4`)
 
 - **Việc** (bước 5/5 của P4): pha `fish4` của `e2e/genb-local.mjs` chạy client thật của hai cổng qua hai tầng Caddy thật, cùng site và
