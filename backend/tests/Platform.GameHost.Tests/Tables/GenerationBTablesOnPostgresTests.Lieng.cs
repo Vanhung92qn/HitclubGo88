@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Games.Lieng;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Lieng;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Correctness;
@@ -275,7 +276,9 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal((short)CardRoundStatus.Settled, await db.ScalarAsync<short>($"SELECT status FROM game.card_round WHERE id = {second}"));
         foreach (var socket in seats)
         {
-            var seen = socket.Seen.ToList();
+            // The pongs left out ([6, 0, n]): a beat's ping is answered on the socket's own loop, and may land between two frames of the
+            // table's one step.
+            var seen = socket.Seen.Where(frame => !(FrameValues.TryInteger(frame[0], out var type) && type == 6)).ToList();
             var at = seen.FindLastIndex(frame => RoomClient.CommandOf(frame) == LiengWire.Finish);
             Assert.Equal("""[5,{"cmd":701}]""", seen[at - 1].ToJsonString());
             Assert.Single(seen, frame => frame.ToJsonString() == """[5,{"cmd":701}]""");
