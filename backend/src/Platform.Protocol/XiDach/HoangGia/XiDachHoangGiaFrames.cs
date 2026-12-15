@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Platform.Protocol.XiDach;
+namespace Platform.Protocol.XiDach.HoangGia;
 
 /// <summary>
 /// Xì Hoàng Gia's names on the cc30 wire (docs/HOP-DONG-XI-HOANG-GIA.md §3–6), each as the client spells it. Client sources are cited from
@@ -10,7 +10,7 @@ namespace Platform.Protocol.XiDach;
 /// (BGS = r023/BTGameState.ts, BBS = r023/BTBonusGameState.ts). The game inherits the LOBBY state of the framework (GS:30): its table speaks
 /// in private <c>state-updated</c> frames, one viewer's whole state each, never in the table frames of Sicbo or Kim Tài.
 /// </summary>
-public static class XiDachWire
+public static class XiDachHoangGiaWire
 {
     /// <summary>CFG:50, <c>gameID = "3966"</c>: every request names it.</summary>
     public const string ServiceId = "3966";
@@ -160,12 +160,12 @@ public static class XiDachWire
 /// </summary>
 /// <param name="Codes">Empty (face down, the client deals <see cref="NumOfCards"/> backs) or every card's code, never part of them.</param>
 /// <param name="Score">"0" for none; "low/high" while an ace counts two ways (CardScore3966.ts:56-69).</param>
-/// <param name="Strength">One of <see cref="XiDachWire.Point"/>…, or null for none.</param>
-/// <param name="WinLose">One of <see cref="XiDachWire.Win"/>…, or null before the hand's result shows.</param>
-public sealed record XiDachWireHand(int NumOfCards, IReadOnlyList<string> Codes, bool IsStand, bool IsShowCards, string Score, string? Strength, string? WinLose, long WonAmount)
+/// <param name="Strength">One of <see cref="XiDachHoangGiaWire.Point"/>…, or null for none.</param>
+/// <param name="WinLose">One of <see cref="XiDachHoangGiaWire.Win"/>…, or null before the hand's result shows.</param>
+public sealed record XiDachHoangGiaWireHand(int NumOfCards, IReadOnlyList<string> Codes, bool IsStand, bool IsShowCards, string Score, string? Strength, string? WinLose, long WonAmount)
 {
     /// <summary>No hand: the line of a player who has none this round.</summary>
-    public static readonly XiDachWireHand None = new(0, [], false, false, "0", null, null, 0);
+    public static readonly XiDachHoangGiaWireHand None = new(0, [], false, false, "0", null, null, 0);
 
     public void Validate()
     {
@@ -189,7 +189,7 @@ public sealed record XiDachWireHand(int NumOfCards, IReadOnlyList<string> Codes,
 /// winLose, wonAmount. The dealer's line has no bet (PUB:1107-1121 throws on one).
 /// </summary>
 /// <param name="BetAmount">The confirmed main stake; null on the dealer's line.</param>
-public sealed record XiDachLine(string ExternalId, string DisplayName, string Avatar, long DisplayMoney, bool IsReady, long? BetAmount, XiDachWireHand Hand)
+public sealed record XiDachHoangGiaLine(string ExternalId, string DisplayName, string Avatar, long DisplayMoney, bool IsReady, long? BetAmount, XiDachHoangGiaWireHand Hand)
 {
     public string ToWire()
     {
@@ -202,8 +202,8 @@ public sealed record XiDachLine(string ExternalId, string DisplayName, string Av
         return string.Join(
             ':',
             ExternalId,
-            XiDachFrames.Clean(DisplayName),
-            XiDachFrames.Clean(Avatar),
+            XiDachHoangGiaFrames.Clean(DisplayName),
+            XiDachHoangGiaFrames.Clean(Avatar),
             string.Empty,
             Number(DisplayMoney),
             IsReady ? "1" : "0",
@@ -223,7 +223,7 @@ public sealed record XiDachLine(string ExternalId, string DisplayName, string Av
 }
 
 /// <summary>A public table on the lobby's list (<c>tl</c>, DIR:114-135): its stake, what it takes to sit, its seats.</summary>
-public readonly record struct XiDachListedTable(string TableId, long Stake, long Entry, int Seated, int Capacity);
+public readonly record struct XiDachHoangGiaListedTable(string TableId, long Stake, long Entry, int Seated, int Capacity);
 
 /// <summary>
 /// The lobby's room (<c>data["3966"]</c> of <c>client-join-game-result</c>, <c>ltb</c> and <c>mst</c>; GS:201-226, DIR:157-183): the list, the
@@ -233,26 +233,26 @@ public readonly record struct XiDachListedTable(string TableId, long Stake, long
 /// <param name="Replay">The level of the table last sat at (<c>rh</c>), or none.</param>
 /// <param name="QuickPlay">The highest level the wallet can sit at (<c>qp</c>), or none.</param>
 /// <param name="Solo">The solo table's least and most main stake (<c>pt</c>).</param>
-/// <param name="AutoDraw">The player's <c>adc</c> (<see cref="XiDachFrames.AutoDraw"/>).</param>
-public sealed record XiDachRoom(IReadOnlyList<XiDachListedTable> Tables, XiDachLevel? Replay, XiDachLevel? QuickPlay, XiDachLevel Solo, string AutoDraw);
+/// <param name="AutoDraw">The player's <c>adc</c> (<see cref="XiDachHoangGiaFrames.AutoDraw"/>).</param>
+public sealed record XiDachHoangGiaRoom(IReadOnlyList<XiDachHoangGiaListedTable> Tables, XiDachHoangGiaLevel? Replay, XiDachHoangGiaLevel? QuickPlay, XiDachHoangGiaLevel Solo, string AutoDraw);
 
 /// <summary>A level: a stake and what goes with it (the entry, or the solo table's most).</summary>
-public readonly record struct XiDachLevel(long Stake, long Other);
+public readonly record struct XiDachHoangGiaLevel(long Stake, long Other);
 
 /// <summary>
 /// The table part of <c>jtr</c> and <c>mst</c> (GS:742-811, PUB:541-606): its id and number, its type, its limits and its chips.
 /// </summary>
 /// <param name="SideMost">The most a side or cross bet takes: the client gives every side gate one limit (GS:768-779, 793-805).</param>
-public sealed record XiDachTableInfo(string TableId, long Number, bool Solo, int Capacity, long Stake, long MainMost, long SideMost, int Players);
+public sealed record XiDachHoangGiaTableInfo(string TableId, long Number, bool Solo, int Capacity, long Stake, long MainMost, long SideMost, int Players);
 
 /// <summary>A solo hand, <c>cr</c> (PRV:436-465): its number (0 middle, 1 left, 2 right), its confirmed main stake, what a frame shows of it.</summary>
-public sealed record XiDachSoloHand(int HandNo, long BetAmount, XiDachWireHand Hand);
+public sealed record XiDachHoangGiaSoloHand(int HandNo, long BetAmount, XiDachHoangGiaWireHand Hand);
 
 /// <summary>A solo hand's side bet on the wire (<c>psb</c>, <c>pac</c>, <c>ppb</c>): gate 1 the dealer's pair, 2 the hand's own pair.</summary>
-public readonly record struct XiDachSoloSide(int HandNo, int Gate, long Amount);
+public readonly record struct XiDachHoangGiaSoloSide(int HandNo, int Gate, long Amount);
 
 /// <summary>A solo hand's side bet result (<c>ppb</c>, PRV:710-739): won or lost, and the amount shown.</summary>
-public readonly record struct XiDachSoloSideResult(int HandNo, int Gate, bool Won, long Amount);
+public readonly record struct XiDachHoangGiaSoloSideResult(int HandNo, int Gate, bool Won, long Amount);
 
 /// <summary>
 /// A solo table's state as its one player sees it — the whole state, every frame (PRV:136-225): the phase, the player's own line, its
@@ -265,20 +265,20 @@ public readonly record struct XiDachSoloSideResult(int HandNo, int Gate, bool Wo
 /// <param name="BettingClock">The betting countdown (<c>bcs</c>, PRV:1002-1022): start and end, equal when it waits for "Bắt đầu".</param>
 /// <param name="Winnings">At the end, what came back to each hand that won or tied (<c>wpi</c>, PRV:865-882).</param>
 /// <param name="Events">What just happened (<c>le</c>): the client reads it once and forgets it.</param>
-public sealed record XiDachSoloState(
+public sealed record XiDachHoangGiaSoloState(
     long Version,
     string TableId,
     long GameNumber,
     int Phase,
     long PhaseStarts,
     long PhaseEnds,
-    XiDachLine Me,
+    XiDachHoangGiaLine Me,
     IReadOnlyList<string> Actions,
-    IReadOnlyList<XiDachSoloHand> Hands,
-    XiDachWireHand? Dealer,
+    IReadOnlyList<XiDachHoangGiaSoloHand> Hands,
+    XiDachHoangGiaWireHand? Dealer,
     IReadOnlyList<(int HandNo, long Amount)> Mains,
-    IReadOnlyList<XiDachSoloSide> Sides,
-    IReadOnlyList<XiDachSoloSideResult> SideResults,
+    IReadOnlyList<XiDachHoangGiaSoloSide> Sides,
+    IReadOnlyList<XiDachHoangGiaSoloSideResult> SideResults,
     (int HandNo, long Starts, long Ends)? Turn,
     IReadOnlyList<int> Checked,
     IReadOnlyList<(int HandNo, IReadOnlyList<int> Gates)> Bettable,
@@ -289,26 +289,26 @@ public sealed record XiDachSoloState(
     JsonObject? Events);
 
 /// <summary>A side bet at a public table (<c>pbds</c>, <c>tbds</c>; PUB:1123-1164): gate 1 the dealer's pair, 2 the player's own pair.</summary>
-public readonly record struct XiDachSide(int Gate, long Amount);
+public readonly record struct XiDachHoangGiaSide(int Gate, long Amount);
 
 /// <summary>A side bet's result (<c>pbrs</c>, <c>tbrs</c>; PUB:960-1044): won or lost, and what a win shows (fifteen times the stake).</summary>
-public readonly record struct XiDachSideResult(int Gate, bool Won, long Amount);
+public readonly record struct XiDachHoangGiaSideResult(int Gate, bool Won, long Amount);
 
 /// <summary>
 /// A cross bet on another player's pair, by its target (<c>psc</c>, <c>ob</c>, <c>otb</c>, PUB:941-958, 1213-1251): the target's id, the gate
 /// (2, a pair), the amount. In <c>psc</c> — who may be crossed — only the target is read (GameDirector3966.ts:244-257).
 /// </summary>
-public readonly record struct XiDachCross(string Target, int Gate, long Amount);
+public readonly record struct XiDachHoangGiaCross(string Target, int Gate, long Amount);
 
 /// <summary>A cross bet's result (<c>or</c>, <c>otr</c>; PUB:990-1070): its target, gate, won or lost, and what a win shows.</summary>
-public readonly record struct XiDachCrossResult(string Target, int Gate, bool Won, long Amount);
+public readonly record struct XiDachHoangGiaCrossResult(string Target, int Gate, bool Won, long Amount);
 
 /// <summary>
 /// A public table's state as one seat sees it — the whole state, every frame (PUB:1781-1829): the phase, its own line, the others' lines and
 /// the dealer's last, its bets and everyone's, who may be crossed, the results, what may be done, and what the client plays out of
 /// <c>le</c>. Nothing of another player's or the dealer's cards before they are shown is in it: the lines are built so.
 /// </summary>
-/// <param name="Others">The other players' lines, then the dealer's (<see cref="XiDachWire.DealerId"/>).</param>
+/// <param name="Others">The other players' lines, then the dealer's (<see cref="XiDachHoangGiaWire.DealerId"/>).</param>
 /// <param name="OthersSides">Each other player's side bets (<c>tbds</c>).</param>
 /// <param name="Crossable">The players with a main stake, who may be crossed (<c>psc</c>).</param>
 /// <param name="MyCrosses">The viewer's cross bets (<c>ob</c>).</param>
@@ -316,32 +316,32 @@ public readonly record struct XiDachCrossResult(string Target, int Gate, bool Wo
 /// <param name="OthersSideResults">The others' side bet results shown so far (<c>tbrs</c>).</param>
 /// <param name="OthersCrossResults">The others' cross bet results shown so far, by bettor (<c>otr</c>).</param>
 /// <param name="Winners">At the end, who won what (<c>ws</c>, PUB:1558-1571).</param>
-public sealed record XiDachPublicState(
+public sealed record XiDachHoangGiaPublicState(
     long Version,
     string TableId,
     long GameNumber,
     int Phase,
     long PhaseStarts,
     long PhaseEnds,
-    XiDachLine Me,
-    IReadOnlyList<XiDachLine> Others,
+    XiDachHoangGiaLine Me,
+    IReadOnlyList<XiDachHoangGiaLine> Others,
     IReadOnlyList<string> Actions,
-    IReadOnlyList<XiDachSide> MySides,
-    IReadOnlyList<(string Player, IReadOnlyList<XiDachSide> Sides)> OthersSides,
-    IReadOnlyList<XiDachCross> Crossable,
-    IReadOnlyList<XiDachCross> MyCrosses,
-    IReadOnlyList<XiDachCross> OthersCrosses,
-    IReadOnlyList<XiDachSideResult> MySideResults,
-    IReadOnlyList<(string Player, IReadOnlyList<XiDachSideResult> Results)> OthersSideResults,
-    IReadOnlyList<XiDachCrossResult> MyCrossResults,
-    IReadOnlyList<(string Player, IReadOnlyList<XiDachCrossResult> Results)> OthersCrossResults,
+    IReadOnlyList<XiDachHoangGiaSide> MySides,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachHoangGiaSide> Sides)> OthersSides,
+    IReadOnlyList<XiDachHoangGiaCross> Crossable,
+    IReadOnlyList<XiDachHoangGiaCross> MyCrosses,
+    IReadOnlyList<XiDachHoangGiaCross> OthersCrosses,
+    IReadOnlyList<XiDachHoangGiaSideResult> MySideResults,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachHoangGiaSideResult> Results)> OthersSideResults,
+    IReadOnlyList<XiDachHoangGiaCrossResult> MyCrossResults,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachHoangGiaCrossResult> Results)> OthersCrossResults,
     IReadOnlyList<(string Player, long Amount)>? Winners,
     string AutoDraw,
     bool LowMoney,
     JsonObject? Events);
 
 /// <summary>Xì Hoàng Gia's frames, each as the client reads it.</summary>
-public static class XiDachFrames
+public static class XiDachHoangGiaFrames
 {
     /// <summary>"#" + the game number, as players see it.</summary>
     public static string GameNumber(long gn) => "#" + gn.ToString(CultureInfo.InvariantCulture);
@@ -371,7 +371,7 @@ public static class XiDachFrames
         string.Create(CultureInfo.InvariantCulture, $"{(enabled ? 1 : 0)}:{score}");
 
     /// <summary>The lobby's room as <c>data["3966"]</c> holds it, and as the root of a join result repeats it (GS:201-226).</summary>
-    public static JsonObject Room(XiDachRoom room)
+    public static JsonObject Room(XiDachHoangGiaRoom room)
     {
         ArgumentNullException.ThrowIfNull(room);
         var json = new JsonObject
@@ -387,7 +387,7 @@ public static class XiDachFrames
     /// well — the client reads them twice and the root wins — and the player as the table knows it (<c>mdu</c>: name, avatar, its id at
     /// the table, money). <paramref name="seated"/>: the player sits at a table — it goes straight there, its state and the table's beside.
     /// </summary>
-    public static JsonObject JoinGameResult(XiDachRoom room, string userId, string displayName, string avatar, long money, (string TableId, JsonObject Player, JsonObject Table)? seated, string? commandId)
+    public static JsonObject JoinGameResult(XiDachHoangGiaRoom room, string userId, string displayName, string avatar, long money, (string TableId, JsonObject Player, JsonObject Table)? seated, string? commandId)
     {
         ArgumentNullException.ThrowIfNull(room);
         ArgumentException.ThrowIfNullOrEmpty(userId);
@@ -395,7 +395,7 @@ public static class XiDachFrames
         {
             ["mdu"] = new JsonObject { ["dn"] = Clean(displayName), ["av"] = Clean(avatar), ["eui"] = userId, ["mn"] = money },
         };
-        var json = new JsonObject { [XiDachWire.ServiceId] = Room(room), ["userInfo"] = userInfo };
+        var json = new JsonObject { [XiDachHoangGiaWire.ServiceId] = Room(room), ["userInfo"] = userInfo };
         AddLevels(json, room);
         if (seated is { } at)
         {
@@ -409,11 +409,11 @@ public static class XiDachFrames
     }
 
     /// <summary><c>lu</c> on the lobby's channel: the room under <c>data["3966"].data</c> (BBS:78-83) — only its list is read again.</summary>
-    public static JsonObject RoomUpdate(XiDachRoom room) =>
-        new() { [XiDachWire.ServiceId] = new JsonObject { ["data"] = Room(room) } };
+    public static JsonObject RoomUpdate(XiDachHoangGiaRoom room) =>
+        new() { [XiDachHoangGiaWire.ServiceId] = new JsonObject { ["data"] = Room(room) } };
 
     /// <summary><c>qpr</c> (GS:1236-1259): the quick play button's level, answering <c>uwi</c>.</summary>
-    public static JsonObject QuickPlay(XiDachLevel? level, string? commandId)
+    public static JsonObject QuickPlay(XiDachHoangGiaLevel? level, string? commandId)
     {
         var json = new JsonObject { ["qp"] = Level(level) };
         AddCommand(json, commandId);
@@ -437,7 +437,7 @@ public static class XiDachFrames
     /// <c>mst</c> answering <c>glt</c> (GS:1139-1198): at a table, the player under its user id with <c>tbId</c> and the table under that id;
     /// in the lobby, the room under the service id.
     /// </summary>
-    public static JsonObject MultiState(string userId, XiDachRoom room, (string TableId, JsonObject Player, JsonObject Table)? seated, string? commandId)
+    public static JsonObject MultiState(string userId, XiDachHoangGiaRoom room, (string TableId, JsonObject Player, JsonObject Table)? seated, string? commandId)
     {
         ArgumentException.ThrowIfNullOrEmpty(userId);
         JsonObject json;
@@ -448,7 +448,7 @@ public static class XiDachFrames
         }
         else
         {
-            json = new JsonObject { [XiDachWire.ServiceId] = Room(room) };
+            json = new JsonObject { [XiDachHoangGiaWire.ServiceId] = Room(room) };
             AddLevels(json, room);
         }
 
@@ -457,9 +457,9 @@ public static class XiDachFrames
     }
 
     /// <summary><c>ltb</c> (BBS:184-195; GS:228-246): back to the lobby, the room under the service id.</summary>
-    public static JsonObject LeaveTable(XiDachRoom room, string? commandId)
+    public static JsonObject LeaveTable(XiDachHoangGiaRoom room, string? commandId)
     {
-        var json = new JsonObject { [XiDachWire.ServiceId] = Room(room) };
+        var json = new JsonObject { [XiDachHoangGiaWire.ServiceId] = Room(room) };
         AddLevels(json, room);
         AddCommand(json, commandId);
         return json;
@@ -468,14 +468,14 @@ public static class XiDachFrames
     /// <summary><c>lg</c>: out of the game.</summary>
     public static JsonObject LeaveGame(string? commandId)
     {
-        var json = new JsonObject { ["serviceId"] = XiDachWire.ServiceId };
+        var json = new JsonObject { ["serviceId"] = XiDachHoangGiaWire.ServiceId };
         AddCommand(json, commandId);
         return json;
     }
 
     /// <summary>
     /// <c>ep</c> (DIR:185-256): an array whose LAST element the client reads — its code, the command it answers, and for
-    /// <see cref="XiDachWire.Message"/> the words shown.
+    /// <see cref="XiDachHoangGiaWire.Message"/> the words shown.
     /// </summary>
     public static JsonArray Error(string code, string? commandId, string? message = null)
     {
@@ -490,14 +490,14 @@ public static class XiDachFrames
     }
 
     /// <summary>The table as <c>jtr</c> and <c>mst</c> carry it (GS:742-811, PUB:541-606).</summary>
-    public static JsonObject Table(XiDachTableInfo table, int phase, long starts, long ends)
+    public static JsonObject Table(XiDachHoangGiaTableInfo table, int phase, long starts, long ends)
     {
         ArgumentNullException.ThrowIfNull(table);
         return new JsonObject
         {
             ["tableId"] = table.TableId,
             ["tId"] = table.TableId,
-            ["pt"] = table.Solo ? XiDachWire.SoloTable : XiDachWire.PublicTable,
+            ["pt"] = table.Solo ? XiDachHoangGiaWire.SoloTable : XiDachHoangGiaWire.PublicTable,
             ["tbi"] = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{table.TableId}:{table.Number}:{table.Capacity}:{table.Stake}:{table.MainMost}:{table.MainMost}"),
@@ -506,7 +506,7 @@ public static class XiDachFrames
             ["mxa"] = string.Create(CultureInfo.InvariantCulture, $"1:{table.SideMost},2:{table.SideMost}"),
             ["cs"] = Phase(phase, starts, ends),
             ["cps"] = table.Players,
-            ["rob"] = XiDachWire.Chips,
+            ["rob"] = XiDachHoangGiaWire.Chips,
         };
     }
 
@@ -514,7 +514,7 @@ public static class XiDachFrames
     /// A solo table's whole state for its player (PRV:136-225, 608-696): <c>state-updated</c>, <c>jtr</c>'s player, and every solo event
     /// (<c>pbt</c>, <c>psb</c>, <c>cb</c>, <c>pdc</c>, <c>png</c>…) — the client reads them all as this, keeping the event's name only.
     /// </summary>
-    public static JsonObject SoloState(XiDachSoloState state, string? commandId)
+    public static JsonObject SoloState(XiDachHoangGiaSoloState state, string? commandId)
     {
         ArgumentNullException.ThrowIfNull(state);
         var json = new JsonObject
@@ -522,13 +522,13 @@ public static class XiDachFrames
             ["v"] = state.Version,
             ["tableId"] = state.TableId,
             ["tbId"] = state.TableId,
-            ["pt"] = XiDachWire.SoloTable,
+            ["pt"] = XiDachHoangGiaWire.SoloTable,
             ["gn"] = GameNumber(state.GameNumber),
             ["cs"] = Phase(state.Phase, state.PhaseStarts, state.PhaseEnds),
             ["pi"] = state.Me.ToWire(),
             ["ac"] = new JsonArray([.. state.Actions.Select(action => (JsonNode?)JsonValue.Create(action))]),
             ["adc"] = state.AutoDraw,
-            ["rob"] = XiDachWire.Chips,
+            ["rob"] = XiDachHoangGiaWire.Chips,
         };
         if (state.Hands.Count > 0)
         {
@@ -602,7 +602,7 @@ public static class XiDachFrames
     /// A public table's state for one seat (PUB:1781-1829): <c>state-updated</c> and <c>jtr</c>'s player. The bet and result fields in their
     /// long names, as the client's reader converts the short ones before reading (BBS:364-384); each written only when it has something.
     /// </summary>
-    public static JsonObject PublicState(XiDachPublicState state, string? commandId)
+    public static JsonObject PublicState(XiDachHoangGiaPublicState state, string? commandId)
     {
         ArgumentNullException.ThrowIfNull(state);
         var json = new JsonObject
@@ -610,14 +610,14 @@ public static class XiDachFrames
             ["v"] = state.Version,
             ["tableId"] = state.TableId,
             ["tbId"] = state.TableId,
-            ["pt"] = XiDachWire.PublicTable,
+            ["pt"] = XiDachHoangGiaWire.PublicTable,
             ["gn"] = GameNumber(state.GameNumber),
             ["cs"] = Phase(state.Phase, state.PhaseStarts, state.PhaseEnds),
             ["pi"] = state.Me.ToWire(),
             ["ps"] = string.Join(',', state.Others.Select(line => line.ToWire())),
             ["ac"] = new JsonArray([.. state.Actions.Select(action => (JsonNode?)JsonValue.Create(action))]),
             ["adc"] = state.AutoDraw,
-            ["rob"] = XiDachWire.Chips,
+            ["rob"] = XiDachHoangGiaWire.Chips,
         };
         Put(json, "pbds", string.Join(';', state.MySides.Select(Side)));
         Put(json, "tbds", string.Join(',', state.OthersSides.Where(other => other.Sides.Count > 0).Select(other => $"{other.Player}:{string.Join(';', other.Sides.Select(Side))}")));
@@ -648,12 +648,12 @@ public static class XiDachFrames
         return json;
     }
 
-    private static string Side(XiDachSide side) => string.Create(CultureInfo.InvariantCulture, $"{side.Gate}|{side.Amount}");
+    private static string Side(XiDachHoangGiaSide side) => string.Create(CultureInfo.InvariantCulture, $"{side.Gate}|{side.Amount}");
 
-    private static string SideResult(XiDachSideResult result) =>
+    private static string SideResult(XiDachHoangGiaSideResult result) =>
         string.Create(CultureInfo.InvariantCulture, $"{result.Gate}|{(result.Won ? "w" : "l")}|{result.Amount}");
 
-    private static string Cross(XiDachCross cross) => string.Create(CultureInfo.InvariantCulture, $"{cross.Target}:{cross.Gate}|{cross.Amount}");
+    private static string Cross(XiDachHoangGiaCross cross) => string.Create(CultureInfo.InvariantCulture, $"{cross.Target}:{cross.Gate}|{cross.Amount}");
 
     private static void Put(JsonObject json, string name, string value)
     {
@@ -667,7 +667,7 @@ public static class XiDachFrames
     /// A solo hand inside <c>cr</c> or <c>dcr</c> (PRV:436-465): the player's hands open with their stake, the dealer's without — then
     /// isStand, numOfCards, the cards joined by "," (not ";" as on a public line, PRV:467-470), isShowCards, score, strength, result, won.
     /// </summary>
-    public static string SoloHand(XiDachWireHand hand, long? betAmount)
+    public static string SoloHand(XiDachHoangGiaWireHand hand, long? betAmount)
     {
         ArgumentNullException.ThrowIfNull(hand);
         hand.Validate();
@@ -688,7 +688,7 @@ public static class XiDachFrames
         return string.Join(':', fields);
     }
 
-    private static void AddLevels(JsonObject json, XiDachRoom room)
+    private static void AddLevels(JsonObject json, XiDachHoangGiaRoom room)
     {
         json["rh"] = Level(room.Replay);
         json["qp"] = Level(room.QuickPlay);
@@ -697,7 +697,7 @@ public static class XiDachFrames
     }
 
     /// <summary>A level as "A:B": the stake and its other amount in hundreds (DIR:435-468); null hides the button.</summary>
-    private static JsonValue? Level(XiDachLevel? level) =>
+    private static JsonValue? Level(XiDachHoangGiaLevel? level) =>
         level is { } at ? JsonValue.Create(string.Create(CultureInfo.InvariantCulture, $"{at.Stake / 100}:{at.Other / 100}")) : null;
 
     private static void AddCommand(JsonObject json, string? commandId)

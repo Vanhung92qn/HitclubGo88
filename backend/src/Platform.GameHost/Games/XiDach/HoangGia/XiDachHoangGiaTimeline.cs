@@ -1,18 +1,18 @@
 using Games.XiDach;
 using Platform.Infrastructure.Games.XiDach;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
-namespace Platform.GameHost.Games.XiDach;
+namespace Platform.GameHost.Games.XiDach.HoangGia;
 
 /// <summary>The phase a round is in at a moment, and the bounds the client is given for it (docs/HOP-DONG-XI-HOANG-GIA.md §7).</summary>
-internal readonly record struct XiDachPhase(int Number, DateTimeOffset Starts, DateTimeOffset Ends);
+internal readonly record struct XiDachHoangGiaPhase(int Number, DateTimeOffset Starts, DateTimeOffset Ends);
 
 /// <summary>
 /// When each thing of a round may be seen (docs/THIET-KE-XI-HOANG-GIA.md §7.3, §8): its phases from the times its rows hold, and — once
 /// the dealer's plan is laid — when the dealer turns over, draws each card, checks each hand. Nothing here is a fact a frame may say
 /// before its moment; everything is worked out from the stored round, so every host tells the same at the same moment.
 /// </summary>
-internal sealed class XiDachTimeline
+internal sealed class XiDachHoangGiaTimeline
 {
     private readonly XiDachRoundRow _round;
     private readonly DateTimeOffset _revealAt;
@@ -20,7 +20,7 @@ internal sealed class XiDachTimeline
     private readonly IReadOnlyDictionary<HandKey, DateTimeOffset> _resultAt;
     private readonly IReadOnlyList<(HandKey Hand, DateTimeOffset At)> _checkedAlone;
 
-    private XiDachTimeline(
+    private XiDachHoangGiaTimeline(
         XiDachRoundRow round,
         DateTimeOffset revealAt,
         IReadOnlyList<DateTimeOffset> dealerCardAt,
@@ -35,13 +35,13 @@ internal sealed class XiDachTimeline
     }
 
     /// <summary>A round's timeline: the plan, when laid, played again from the stored cards (it throws on a round that does not replay).</summary>
-    public static XiDachTimeline Of(XiDachRoundRow round)
+    public static XiDachHoangGiaTimeline Of(XiDachRoundRow round)
     {
         ArgumentNullException.ThrowIfNull(round);
         var never = DateTimeOffset.MaxValue;
         if (round.DealtAt is not { } dealtAt || round.DrawAt is not { } drawAt || round.DealerCards.Count < 2)
         {
-            return new XiDachTimeline(round, never, [], new Dictionary<HandKey, DateTimeOffset>(), []);
+            return new XiDachHoangGiaTimeline(round, never, [], new Dictionary<HandKey, DateTimeOffset>(), []);
         }
 
         var dealerNatural = Hand.Of([round.DealerCards[0], round.DealerCards[1]]).IsNatural;
@@ -55,13 +55,13 @@ internal sealed class XiDachTimeline
 
         if (dealerNatural)
         {
-            return new XiDachTimeline(round, drawAt, [dealtAt, dealtAt], resultAt, []);
+            return new XiDachHoangGiaTimeline(round, drawAt, [dealtAt, dealtAt], resultAt, []);
         }
 
         if (round.Plan() is not { } plan || round.HostAt is not { } hostAt || round.ResultAt is not { } checkAll)
         {
             // Still drawing: the dealer is two cards face down, and only the naturals' results are known.
-            return new XiDachTimeline(round, never, [dealtAt, dealtAt], resultAt, []);
+            return new XiDachHoangGiaTimeline(round, never, [dealtAt, dealtAt], resultAt, []);
         }
 
         var offsets = XiDachVariants.HoangGia.Timings.StepOffsets(plan, round.Solo);
@@ -100,7 +100,7 @@ internal sealed class XiDachTimeline
             }
         }
 
-        return new XiDachTimeline(round, revealAt, cardAt, resultAt, alone);
+        return new XiDachHoangGiaTimeline(round, revealAt, cardAt, resultAt, alone);
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ internal sealed class XiDachTimeline
     /// whose next moment has come but whose work is not done yet (the deal, the plan, the settlement) keeps its phase: the client waits
     /// for the next frame until a second past its end, then asks again (GS:908-935).
     /// </summary>
-    public XiDachPhase PhaseAt(DateTimeOffset now)
+    public XiDachHoangGiaPhase PhaseAt(DateTimeOffset now)
     {
         var round = _round;
         switch (round.Status)
@@ -116,16 +116,16 @@ internal sealed class XiDachTimeline
             case XiDachRoundStatus.Betting:
                 if (now < round.BettingAt)
                 {
-                    return new(XiDachWire.PhaseStart, round.OpensAt, round.BettingAt);
+                    return new(XiDachHoangGiaWire.PhaseStart, round.OpensAt, round.BettingAt);
                 }
 
                 return now < round.ClosesAt
-                    ? new(XiDachWire.PhaseBetting, round.BettingAt, round.ClosesAt)
-                    : new(XiDachWire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachVariants.HoangGia.Timings.EndBetting(round.Solo));
+                    ? new(XiDachHoangGiaWire.PhaseBetting, round.BettingAt, round.ClosesAt)
+                    : new(XiDachHoangGiaWire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachVariants.HoangGia.Timings.EndBetting(round.Solo));
             case XiDachRoundStatus.Empty:
-                return new(XiDachWire.PhaseEndBetting, round.ClosesAt, round.EndsAt!.Value);
+                return new(XiDachHoangGiaWire.PhaseEndBetting, round.ClosesAt, round.EndsAt!.Value);
             case XiDachRoundStatus.Voided:
-                return new(XiDachWire.PhaseStart, round.OpensAt, round.BettingAt);
+                return new(XiDachHoangGiaWire.PhaseStart, round.OpensAt, round.BettingAt);
         }
 
         var dealtAt = round.DealtAt!.Value;
@@ -133,17 +133,17 @@ internal sealed class XiDachTimeline
         var hostAt = round.HostAt!.Value;
         if (now < dealtAt)
         {
-            return new(XiDachWire.PhaseEndBetting, round.ClosesAt, dealtAt);
+            return new(XiDachHoangGiaWire.PhaseEndBetting, round.ClosesAt, dealtAt);
         }
 
         if (now < drawAt)
         {
-            return new(XiDachWire.PhaseDeal, dealtAt, drawAt);
+            return new(XiDachHoangGiaWire.PhaseDeal, dealtAt, drawAt);
         }
 
         if (round.Status == XiDachRoundStatus.Drawing || now < hostAt)
         {
-            return new(XiDachWire.PhaseDraw, drawAt, hostAt);
+            return new(XiDachHoangGiaWire.PhaseDraw, drawAt, hostAt);
         }
 
         var resultAt = round.ResultAt!.Value;
@@ -151,17 +151,17 @@ internal sealed class XiDachTimeline
         var endAt = round.EndAt!.Value;
         if (now < resultAt)
         {
-            return new(XiDachWire.PhaseHost, hostAt, resultAt);
+            return new(XiDachHoangGiaWire.PhaseHost, hostAt, resultAt);
         }
 
         if (now < finishAt || round.Status != XiDachRoundStatus.Settled)
         {
-            return new(XiDachWire.PhaseResult, resultAt, finishAt);
+            return new(XiDachHoangGiaWire.PhaseResult, resultAt, finishAt);
         }
 
         return now < endAt
-            ? new(XiDachWire.PhaseFinish, finishAt, endAt)
-            : new(XiDachWire.PhaseEnd, endAt, round.EndsAt!.Value);
+            ? new(XiDachHoangGiaWire.PhaseFinish, finishAt, endAt)
+            : new(XiDachHoangGiaWire.PhaseEnd, endAt, round.EndsAt!.Value);
     }
 
     /// <summary>The dealer's cards a viewer may see at <paramref name="now"/>: none before its reveal, then those drawn by then.</summary>

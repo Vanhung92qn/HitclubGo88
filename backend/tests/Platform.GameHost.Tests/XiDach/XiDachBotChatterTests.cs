@@ -48,12 +48,12 @@ public sealed class XiDachBotChatterTests
     [Fact]
     public void Off_the_guests_say_nothing_and_a_guest_that_left_never_speaks()
     {
-        var off = new XiDachBotChatter(Options(enabled: true, chat: false), TimeProvider.System, NullLogger.Instance, new Random(1));
+        var off = new XiDachBotChatter(Options(enabled: true, chat: false), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(1));
         off.Saw(Table(7, 1, T0, 101, 102), T0.AddSeconds(5));
         Assert.Empty(off.Due(7, T0.AddMinutes(1)));
 
         // Every line over a hundred rounds is a seated guest's: the one that left after the first round never speaks again.
-        var on = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 600), TimeProvider.System, NullLogger.Instance, new Random(2));
+        var on = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 600), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(2));
         var speakers = new List<long>();
         for (var round = 1; round <= 100; round++)
         {
@@ -76,7 +76,7 @@ public sealed class XiDachBotChatterTests
     [Fact]
     public void The_host_says_at_most_its_lines_a_minute_whatever_its_tables()
     {
-        var chatter = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 20), TimeProvider.System, NullLogger.Instance, new Random(3));
+        var chatter = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 20), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(3));
         var lines = new List<(DateTimeOffset At, XiDachGuestLine Line)>();
         for (var minute = 0; minute < 10; minute++)
         {

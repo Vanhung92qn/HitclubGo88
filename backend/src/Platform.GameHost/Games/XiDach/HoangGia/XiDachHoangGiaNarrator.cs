@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.XiDach;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
@@ -6,9 +7,9 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.Cc30;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
-namespace Platform.GameHost.Games.XiDach;
+namespace Platform.GameHost.Games.XiDach.HoangGia;
 
 /// <summary>
 /// Tells each socket at a Xì Dách table what it sees there (docs/THIET-KE-XI-HOANG-GIA.md §3): every game host runs one — whichever host took
@@ -17,7 +18,7 @@ namespace Platform.GameHost.Games.XiDach;
 /// come (a dealer's step, a phase), is read whole, and each of its sockets is told its own view — the whole state, versioned, with what
 /// changed since its last frame. It also keeps its watchers' seats alive.
 /// </summary>
-internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposable
+internal sealed partial class XiDachHoangGiaNarrator : BackgroundService, IXiDachNarrator, IAsyncDisposable
 {
     public static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
 
@@ -38,7 +39,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _stopping;
     private readonly Lock _gate = new();
-    private readonly Dictionary<long, HashSet<XiDachWatch>> _watches = [];
+    private readonly Dictionary<long, HashSet<XiDachHoangGiaWatch>> _watches = [];
     private readonly Dictionary<long, long> _seq = [];
     private readonly Dictionary<long, DateTimeOffset> _next = [];
     private readonly Dictionary<long, Cc30ChatKept> _chat = [];
@@ -52,14 +53,14 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
 
     /// <param name="tails">The rooms' tails: each table's chat kept across a deploy (null: in memory alone).</param>
     /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
-    public XiDachNarrator(
+    public XiDachHoangGiaNarrator(
         XiDachRoundStore store,
         XiDachBotChatter chatter,
         ILedgerAccounts ledger,
         DatabaseWork database,
         Cc30Clock clock,
         TimeProvider time,
-        ILogger<XiDachNarrator> logger,
+        ILogger<XiDachHoangGiaNarrator> logger,
         BotChatTails? tails = null,
         IBotKnobs? knobs = null)
     {
@@ -110,7 +111,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     /// A socket watches a table from now on; it was sent its first state with the answer that seated it. The table's chat from before this
     /// host started is read back the first time (<see cref="Cc30ChatKept.RestoreAsync"/>): its guests talk once it is in.
     /// </summary>
-    public void Watch(XiDachWatch watch)
+    public void Watch(XiDachHoangGiaWatch watch)
     {
         ArgumentNullException.ThrowIfNull(watch);
         Cc30ChatKept chat;
@@ -129,7 +130,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     }
 
     /// <summary>The socket left the table, or ended.</summary>
-    public void Unwatch(XiDachWatch watch)
+    public void Unwatch(XiDachHoangGiaWatch watch)
     {
         ArgumentNullException.ThrowIfNull(watch);
         lock (_gate)
@@ -144,7 +145,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
         }
     }
 
-    /// <summary>A player's balances moved (<see cref="XiDachGame.Offer"/>): the watches of that player show them from their next frame.</summary>
+    /// <summary>A player's balances moved (<see cref="XiDachHoangGiaGame.Offer"/>): the watches of that player show them from their next frame.</summary>
     public void Offer(PlayerBalances balances)
     {
         lock (_gate)
@@ -165,7 +166,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     {
         ArgumentNullException.ThrowIfNull(writerName);
         ArgumentException.ThrowIfNullOrEmpty(text);
-        var wireTable = XiDachWire.TableId(tableId);
+        var wireTable = XiDachHoangGiaWire.TableId(tableId);
         var line = new JsonObject
         {
             ["senderName"] = writerName,
@@ -173,7 +174,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             ["groupId"] = wireTable,
             ["av"] = Cc30Rest.AvatarOf(writerId),
         };
-        XiDachWatch[] watches;
+        XiDachHoangGiaWatch[] watches;
         Cc30ChatKept kept;
         lock (_gate)
         {
@@ -183,9 +184,9 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
 
         kept.Add(line);
 
-        var space = Cc30Wire.NamespaceOf(XiDachWire.TableChannel(wireTable));
+        var space = Cc30Wire.NamespaceOf(XiDachHoangGiaWire.TableChannel(wireTable));
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
-            Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, XiDachWire.ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
+            Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, XiDachHoangGiaWire.ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
         Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(space, json)];
         foreach (var watch in watches)
         {
@@ -349,12 +350,12 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             return;
         }
 
-        XiDachWatch[] watches;
+        XiDachHoangGiaWatch[] watches;
         lock (_gate)
         {
             watches = _watches.TryGetValue(tableId, out var found) ? [.. found] : [];
             _seq[tableId] = read.Table.Seq;
-            if (read.Round is { } round && XiDachTimeline.Of(round).NextChange(read.Clock) is { } next)
+            if (read.Round is { } round && XiDachHoangGiaTimeline.Of(round).NextChange(read.Clock) is { } next)
             {
                 _next[tableId] = next;
             }
@@ -379,7 +380,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
         if (!_chat.TryGetValue(tableId, out var chat))
         {
             _chat[tableId] = chat = new Cc30ChatKept(
-                XiDachHosting.GameId, tableId.ToString(System.Globalization.CultureInfo.InvariantCulture), ChatKept, _clock, _tails, _knobs);
+                XiDachVariants.HoangGiaGameId, tableId.ToString(System.Globalization.CultureInfo.InvariantCulture), ChatKept, _clock, _tails, _knobs);
         }
 
         return chat;
@@ -427,14 +428,14 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
 /// since the one before (<c>le</c>). A command's answer and the narrator's frames go through <see cref="Tell"/> alike; a solo table's state
 /// or a public table's, by the table read.
 /// </summary>
-internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer viewer)
+internal sealed class XiDachHoangGiaWatch(Cc30Session socket, long tableId, XiDachHoangGiaViewer viewer)
 {
     private static readonly IReadOnlyDictionary<long, long> NoWallets = new Dictionary<long, long>();
     private readonly Lock _sending = new();
     private object? _last;
     private string? _lastBytes;
     private DateTimeOffset _toldRead = DateTimeOffset.MinValue;
-    private XiDachViewer _viewer = viewer;
+    private XiDachHoangGiaViewer _viewer = viewer;
 
     public long TableId { get; } = tableId;
 
@@ -443,7 +444,7 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
     public Cc30Session Socket => socket;
 
     /// <summary>The player as its frames show it: its wallet as last read or offered, its "chống non" setting.</summary>
-    public XiDachViewer Viewer
+    public XiDachHoangGiaViewer Viewer
     {
         get
         {
@@ -479,7 +480,7 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
     /// Tells the socket its view of <paramref name="read"/> at <paramref name="now"/>: as <paramref name="eventName"/> naming
     /// <paramref name="commandId"/> when it answers a command (always sent), otherwise only when it differs from the last frame.
     /// </summary>
-    public void Tell(XiDachTableRead read, DateTimeOffset now, IReadOnlyDictionary<long, long>? wallets = null, string eventName = XiDachWire.StateUpdated, string? commandId = null) =>
+    public void Tell(XiDachTableRead read, DateTimeOffset now, IReadOnlyDictionary<long, long>? wallets = null, string eventName = XiDachHoangGiaWire.StateUpdated, string? commandId = null) =>
         Tell(read, now, wallets, eventName, commandId, wrap: null);
 
     /// <summary>
@@ -492,7 +493,7 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
         IReadOnlyDictionary<long, long>? wallets,
         string eventName,
         string? commandId,
-        Func<JsonObject, XiDachPhase, JsonNode>? wrap)
+        Func<JsonObject, XiDachHoangGiaPhase, JsonNode>? wrap)
     {
         ArgumentNullException.ThrowIfNull(read);
         lock (_sending)
@@ -508,25 +509,25 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
             object state;
             string bytes;
             JsonObject? events;
-            XiDachPhase phase;
+            XiDachHoangGiaPhase phase;
             Func<long, JsonObject> frame;
             if (read.Table.Solo)
             {
-                var solo = XiDachSoloView.Build(read, seen, now);
+                var solo = XiDachHoangGiaSoloView.Build(read, seen, now);
                 state = solo;
-                bytes = XiDachFrames.SoloState(solo, null).ToJsonString();
-                events = XiDachSoloEvents.Between(_last as XiDachSoloState, solo, read, seen, now);
+                bytes = XiDachHoangGiaFrames.SoloState(solo, null).ToJsonString();
+                events = XiDachHoangGiaSoloEvents.Between(_last as XiDachHoangGiaSoloState, solo, read, seen, now);
                 phase = PhaseOf(solo.Phase, solo.PhaseStarts, solo.PhaseEnds);
-                frame = version => XiDachFrames.SoloState(solo with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+                frame = version => XiDachHoangGiaFrames.SoloState(solo with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
             }
             else
             {
-                var table = XiDachPublicView.Build(read, seen, wallets ?? NoWallets, now);
+                var table = XiDachHoangGiaPublicView.Build(read, seen, wallets ?? NoWallets, now);
                 state = table;
-                bytes = XiDachFrames.PublicState(table, null).ToJsonString();
-                events = XiDachPublicView.Events(_last as XiDachPublicState, table, read, seen, now);
+                bytes = XiDachHoangGiaFrames.PublicState(table, null).ToJsonString();
+                events = XiDachHoangGiaPublicView.Events(_last as XiDachHoangGiaPublicState, table, read, seen, now);
                 phase = PhaseOf(table.Phase, table.PhaseStarts, table.PhaseEnds);
-                frame = version => XiDachFrames.PublicState(table with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+                frame = version => XiDachHoangGiaFrames.PublicState(table with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
             }
 
             if (commandId is null && wrap is null && bytes == _lastBytes)
@@ -534,13 +535,13 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
                 return;
             }
 
-            socket.SendVersioned(eventName, XiDachWire.ServiceId, version => wrap is null ? frame(version) : wrap(frame(version), phase));
+            socket.SendVersioned(eventName, XiDachHoangGiaWire.ServiceId, version => wrap is null ? frame(version) : wrap(frame(version), phase));
             _last = state;
             _lastBytes = bytes;
             _toldRead = read.Clock > _toldRead ? read.Clock : _toldRead;
         }
     }
 
-    private static XiDachPhase PhaseOf(int number, long starts, long ends) =>
+    private static XiDachHoangGiaPhase PhaseOf(int number, long starts, long ends) =>
         new(number, DateTimeOffset.FromUnixTimeMilliseconds(starts), DateTimeOffset.FromUnixTimeMilliseconds(ends));
 }

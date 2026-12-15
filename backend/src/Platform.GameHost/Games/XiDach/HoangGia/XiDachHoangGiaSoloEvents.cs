@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
 using Platform.Infrastructure.Games.XiDach;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
-namespace Platform.GameHost.Games.XiDach;
+namespace Platform.GameHost.Games.XiDach.HoangGia;
 
 /// <summary>
 /// What just happened at a solo table, <c>le</c> (PRV:194-223, 537-606, 959-981): worked out as the difference between the state a socket
 /// was last sent and the one it is sent now — every frame is the whole state, the client plays what changed. Pure.
 /// </summary>
-internal static class XiDachSoloEvents
+internal static class XiDachHoangGiaSoloEvents
 {
     /// <summary>
     /// <list type="bullet">
@@ -20,7 +20,7 @@ internal static class XiDachSoloEvents
     /// NOTIFY_NEED_TO_BET: "Sau 3 ván nữa không cược, bạn sẽ được mời ra khỏi bàn").</item>
     /// </list>
     /// </summary>
-    public static JsonObject? Between(XiDachSoloState? before, XiDachSoloState now, XiDachTableRead read, XiDachViewer viewer, DateTimeOffset at)
+    public static JsonObject? Between(XiDachHoangGiaSoloState? before, XiDachHoangGiaSoloState now, XiDachTableRead read, XiDachHoangGiaViewer viewer, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(now);
         ArgumentNullException.ThrowIfNull(read);
@@ -41,13 +41,13 @@ internal static class XiDachSoloEvents
             events["ai"] = 1;
         }
 
-        if (now.Phase == XiDachWire.PhaseResult && (!sameRound || before!.Phase != XiDachWire.PhaseResult)
-            && read.Round is { } checking && XiDachTimeline.Of(checking).CheckingAll(at))
+        if (now.Phase == XiDachHoangGiaWire.PhaseResult && (!sameRound || before!.Phase != XiDachHoangGiaWire.PhaseResult)
+            && read.Round is { } checking && XiDachHoangGiaTimeline.Of(checking).CheckingAll(at))
         {
             events["iPAPs"] = 1;
         }
 
-        if (now.Phase == XiDachWire.PhaseBetting && (!sameRound || before!.Phase != XiDachWire.PhaseBetting)
+        if (now.Phase == XiDachHoangGiaWire.PhaseBetting && (!sameRound || before!.Phase != XiDachHoangGiaWire.PhaseBetting)
             && read.Seats.FirstOrDefault(seat => seat.PlayerId == viewer.PlayerId) is { IdleRounds: >= XiDachRoundStore.IdleWarningFrom })
         {
             events["wnb"] = 1;
@@ -57,6 +57,6 @@ internal static class XiDachSoloEvents
     }
 
     /// <summary>The results the dealer has to collect or pay, as a frame shows them.</summary>
-    private static int Settled(XiDachSoloState state) =>
-        state.Hands.Count(hand => hand.Hand.WinLose is { } result && result != XiDachWire.Tie) + state.SideResults.Count;
+    private static int Settled(XiDachHoangGiaSoloState state) =>
+        state.Hands.Count(hand => hand.Hand.WinLose is { } result && result != XiDachHoangGiaWire.Tie) + state.SideResults.Count;
 }

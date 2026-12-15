@@ -11,7 +11,7 @@ internal readonly record struct XiDachGuestLine(long GuestId, string Name, strin
 
 /// <summary>
 /// The guests talk at their tables (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q29: as Baccarat's). A table's chat is each host's own — a
-/// line reaches the sockets of the host that tells it (<see cref="XiDachNarrator.Chat"/>) — so this runs on EVERY host, fed by its narrator with
+/// line reaches the sockets of the host that tells it (<see cref="XiDachHoangGiaNarrator.Chat"/>) — so this runs on EVERY host, fed by its narrator with
 /// the tables its sockets watch: each host's guests talk to its own players. Only a guest seated at the table now speaks, under its own id —
 /// its seat's — and only of what the table has seen:
 /// <list type="bullet">
@@ -39,6 +39,7 @@ internal sealed partial class XiDachBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
     private readonly XiDachBotOptions _options;
+    private readonly short _gameId;
     private readonly IBotKnobs? _knobs;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
@@ -48,18 +49,20 @@ internal sealed partial class XiDachBotChatter
     private DateTimeOffset? _filledAt;
     private double _tokens;
 
-    public XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger<XiDachBotChatter> logger, IBotKnobs? knobs = null)
-        : this(options, time, logger, Random.Shared, knobs)
+    public XiDachBotChatter(XiDachBotOptions options, short gameId, TimeProvider time, ILogger<XiDachBotChatter> logger, IBotKnobs? knobs = null)
+        : this(options, gameId, time, logger, Random.Shared, knobs)
     {
     }
 
+    /// <param name="gameId">The version's gid: its bot settings.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     /// <param name="knobs">The bot settings, read at each use (null: the options alone, as before them).</param>
-    internal XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
+    internal XiDachBotChatter(XiDachBotOptions options, short gameId, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         _options = options;
+        _gameId = gameId;
         _knobs = knobs;
         _logger = logger;
         _random = random;
@@ -67,7 +70,7 @@ internal sealed partial class XiDachBotChatter
     }
 
     // The game's bot settings now; null without them. Read at each use: a change applies at once.
-    private BotGameSettings? Knobs => _knobs?.Now(XiDachHosting.GameId);
+    private BotGameSettings? Knobs => _knobs?.Now(_gameId);
 
     // The guests talk: seated, and their chat on — the settings' switch while the game shows its bots, or the option.
     private bool On(BotGameSettings? knobs) =>

@@ -23,7 +23,7 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
 
     private readonly XiDachRoundStore _store;
     private readonly IRandomSource _random;
-    private readonly XiDachNarrator _narrator;
+    private readonly IXiDachNarrator _narrator;
     private readonly XiDachGuests? _guests;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -46,17 +46,17 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
     private int _stopped;
     private long _tidyDue;
 
-    public XiDachDriver(XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, XiDachGuests guests, TimeProvider time, ILogger<XiDachDriver> logger)
+    public XiDachDriver(XiDachRoundStore store, IRandomSource random, IXiDachNarrator narrator, XiDachGuests guests, TimeProvider time, ILogger<XiDachDriver> logger)
         : this(store, random, narrator, time, logger, Environment.MachineName, LeaseTiming.Production, guests)
     {
         if (guests.Nameless)
         {
-            Log.GuestsNameless(logger);
+            Log.GuestsNameless(logger, store.GameId);
         }
     }
 
     internal XiDachDriver(
-        XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing, XiDachGuests? guests = null)
+        XiDachRoundStore store, IRandomSource random, IXiDachNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing, XiDachGuests? guests = null)
     {
         _store = store;
         _random = random;
@@ -406,7 +406,7 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xi Dach's lease could not be offered at the drain; it runs out by itself")]
         public static partial void OfferFailed(ILogger logger, Exception exception);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "XiDach:Bots:Enabled is on but Crowd:Uses has no line for game 422: no guest will ever sit at the tables")]
-        public static partial void GuestsNameless(ILogger logger);
+        [LoggerMessage(Level = LogLevel.Error, Message = "Xi Dach game {GameId}'s guests are on but Crowd:Uses has no line for it: no guest will ever sit at its tables")]
+        public static partial void GuestsNameless(ILogger logger, short gameId);
     }
 }

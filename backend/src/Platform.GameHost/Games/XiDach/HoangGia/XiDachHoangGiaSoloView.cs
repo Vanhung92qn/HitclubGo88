@@ -1,12 +1,12 @@
 using System.Globalization;
 using Games.XiDach;
 using Platform.Infrastructure.Games.XiDach;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
-namespace Platform.GameHost.Games.XiDach;
+namespace Platform.GameHost.Games.XiDach.HoangGia;
 
 /// <summary>The one player of a solo table, as its frames name it: its id on the wire, name, avatar, wallet.</summary>
-internal sealed record XiDachViewer(long PlayerId, string DisplayName, string Avatar, long Wallet, bool AutoDraw, int AutoDrawScore)
+internal sealed record XiDachHoangGiaViewer(long PlayerId, string DisplayName, string Avatar, long Wallet, bool AutoDraw, int AutoDrawScore)
 {
     public string ExternalId => PlayerId.ToString(CultureInfo.InvariantCulture);
 }
@@ -17,10 +17,10 @@ internal sealed record XiDachViewer(long PlayerId, string DisplayName, string Av
 /// check or at "xét hết"; the dealer's pair at its reveal. Pure: the round as stored and a moment in, the whole state out — the
 /// narrator adds the version and what just happened (<c>le</c>).
 /// </summary>
-internal static class XiDachSoloView
+internal static class XiDachHoangGiaSoloView
 {
     /// <summary>The state of <paramref name="read"/>'s newest round for its owner at <paramref name="now"/>.</summary>
-    public static XiDachSoloState Build(XiDachTableRead read, XiDachViewer viewer, DateTimeOffset now)
+    public static XiDachHoangGiaSoloState Build(XiDachTableRead read, XiDachHoangGiaViewer viewer, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(viewer);
@@ -29,22 +29,22 @@ internal static class XiDachSoloView
             throw new InvalidOperationException($"Xi Dach table {read.Table.Id} is not player {viewer.PlayerId}'s solo table.");
         }
 
-        var tableId = XiDachWire.TableId(read.Table.Id);
+        var tableId = XiDachHoangGiaWire.TableId(read.Table.Id);
         var seated = read.Seats.Any(seat => seat.PlayerId == viewer.PlayerId);
-        var me = new XiDachLine(viewer.ExternalId, viewer.DisplayName, viewer.Avatar, viewer.Wallet, IsReady: true, BetAmount: null, XiDachWireHand.None);
-        var autoDraw = XiDachFrames.AutoDraw(enabled: true, AutoDraw.LeastTarget);
+        var me = new XiDachHoangGiaLine(viewer.ExternalId, viewer.DisplayName, viewer.Avatar, viewer.Wallet, IsReady: true, BetAmount: null, XiDachHoangGiaWireHand.None);
+        var autoDraw = XiDachHoangGiaFrames.AutoDraw(enabled: true, AutoDraw.LeastTarget);
         if (read.Round is not { } round)
         {
             // No round yet: the table waits in phase 0 for the driver's first.
             var at = Milliseconds(now);
-            return new XiDachSoloState(0, tableId, 0, XiDachWire.PhaseStart, at, at, me, seated ? [XiDachWire.MayLeave] : [], [], null, [], [], [], null, [], [], null, null, autoDraw, false, null);
+            return new XiDachHoangGiaSoloState(0, tableId, 0, XiDachHoangGiaWire.PhaseStart, at, at, me, seated ? [XiDachHoangGiaWire.MayLeave] : [], [], null, [], [], [], null, [], [], null, null, autoDraw, false, null);
         }
 
-        var timeline = XiDachTimeline.Of(round);
+        var timeline = XiDachHoangGiaTimeline.Of(round);
         var phase = timeline.PhaseAt(now);
         var stakes = round.StakesOf(viewer.PlayerId);
-        var betting = phase.Number == XiDachWire.PhaseBetting;
-        var settled = round.Status == XiDachRoundStatus.Settled && phase.Number >= XiDachWire.PhaseFinish;
+        var betting = phase.Number == XiDachHoangGiaWire.PhaseBetting;
+        var settled = round.Status == XiDachRoundStatus.Settled && phase.Number >= XiDachHoangGiaWire.PhaseFinish;
         var dealt = round.DealtAt is { } dealtAt && now >= dealtAt;
         var shownOwn = round.DrawAt is { } drawAt && now >= drawAt;
         var settlement = settled ? XiDachRoundStore.SettlementOf(round) : null;
@@ -53,30 +53,30 @@ internal static class XiDachSoloView
             ? round.Hands
                 .Where(hand => hand.Key.PlayerId == viewer.PlayerId)
                 .OrderBy(hand => hand.Key.HandNo)
-                .Select(hand => new XiDachSoloHand(hand.Key.HandNo, stakes.Mains[hand.Key.HandNo], OwnHand(round, timeline, hand, now, shownOwn)))
+                .Select(hand => new XiDachHoangGiaSoloHand(hand.Key.HandNo, stakes.Mains[hand.Key.HandNo], OwnHand(round, timeline, hand, now, shownOwn)))
                 .ToList()
             : [];
         var dealer = dealt ? DealerHand(round, timeline, now) : null;
 
-        var sides = new List<XiDachSoloSide>();
+        var sides = new List<XiDachHoangGiaSoloSide>();
         if (stakes.DealerPair > 0)
         {
-            sides.Add(new XiDachSoloSide(0, DealerPairGate, stakes.DealerPair));
+            sides.Add(new XiDachHoangGiaSoloSide(0, DealerPairGate, stakes.DealerPair));
         }
 
         for (var hand = 0; hand < HandKey.SoloHands; hand++)
         {
             if (stakes.PlayerPairs[hand] > 0)
             {
-                sides.Add(new XiDachSoloSide(hand, PlayerPairGate, stakes.PlayerPairs[hand]));
+                sides.Add(new XiDachHoangGiaSoloSide(hand, PlayerPairGate, stakes.PlayerPairs[hand]));
             }
         }
 
-        var results = new List<XiDachSoloSideResult>();
+        var results = new List<XiDachHoangGiaSoloSideResult>();
         if (stakes.DealerPair > 0 && timeline.DealerRevealed(now))
         {
             var pair = Showdown.IsPair(round.DealerCards);
-            results.Add(new XiDachSoloSideResult(0, DealerPairGate, pair, pair ? WonBy(stakes.DealerPair) : stakes.DealerPair));
+            results.Add(new XiDachHoangGiaSoloSideResult(0, DealerPairGate, pair, pair ? WonBy(stakes.DealerPair) : stakes.DealerPair));
         }
 
         foreach (var hand in round.Hands.Where(h => h.Key.PlayerId == viewer.PlayerId && stakes.PlayerPairs[h.Key.HandNo] > 0))
@@ -85,7 +85,7 @@ internal static class XiDachSoloView
             {
                 var stake = stakes.PlayerPairs[hand.Key.HandNo];
                 var pair = Showdown.IsPair(hand.Cards);
-                results.Add(new XiDachSoloSideResult(hand.Key.HandNo, PlayerPairGate, pair, pair ? WonBy(stake) : stake));
+                results.Add(new XiDachHoangGiaSoloSideResult(hand.Key.HandNo, PlayerPairGate, pair, pair ? WonBy(stake) : stake));
             }
         }
 
@@ -101,7 +101,7 @@ internal static class XiDachSoloView
                 .Select(hand => (hand.Key.HandNo, Returned: Paytable.MainReturned(stakes.Mains[hand.Key.HandNo], settlement.Results[hand.Key])))
                 .Where(won => won.Returned > 0)];
 
-        return new XiDachSoloState(
+        return new XiDachHoangGiaSoloState(
             0,
             tableId,
             round.Gn,
@@ -133,7 +133,7 @@ internal static class XiDachSoloView
     /// <summary>What a won pair bet is shown as: one eats fifteen — the win, the stake apart (FinishState3966.ts:149 adds a fifteenth back).</summary>
     private static long WonBy(long stake) => checked(stake * (Paytable.PairReturnMultiple - 1));
 
-    private static XiDachWireHand OwnHand(XiDachRoundRow round, XiDachTimeline timeline, XiDachHandRow hand, DateTimeOffset now, bool shown)
+    private static XiDachHoangGiaWireHand OwnHand(XiDachRoundRow round, XiDachHoangGiaTimeline timeline, XiDachHandRow hand, DateTimeOffset now, bool shown)
     {
         var cards = hand.Cards;
         var value = hand.Hand;
@@ -154,7 +154,7 @@ internal static class XiDachSoloView
         }
 
         // Its own cards from the deal (the client keeps them face down until phase 7, PRV:292-329); turned over from phase 7 on.
-        return new XiDachWireHand(
+        return new XiDachHoangGiaWireHand(
             cards.Count,
             [.. cards.Select(card => card.Code)],
             hand.Stood && shown,
@@ -165,48 +165,48 @@ internal static class XiDachSoloView
             won);
     }
 
-    private static XiDachWireHand DealerHand(XiDachRoundRow round, XiDachTimeline timeline, DateTimeOffset now)
+    private static XiDachHoangGiaWireHand DealerHand(XiDachRoundRow round, XiDachHoangGiaTimeline timeline, DateTimeOffset now)
     {
         var count = timeline.DealerCount(now);
         var shown = timeline.DealerShown(now);
         if (shown.Count == 0)
         {
-            return new XiDachWireHand(count, [], false, false, "0", null, null, 0);
+            return new XiDachHoangGiaWireHand(count, [], false, false, "0", null, null, 0);
         }
 
         var value = Hand.Of(shown);
-        return new XiDachWireHand(shown.Count, [.. shown.Select(card => card.Code)], false, true, Score(value), Strength(value, done: false, Hand.DealerAge), null, 0);
+        return new XiDachHoangGiaWireHand(shown.Count, [.. shown.Select(card => card.Code)], false, true, Score(value), Strength(value, done: false, Hand.DealerAge), null, 0);
     }
 
-    private static List<string> Actions(XiDachRoundRow round, XiDachPhase phase, PlayerStakes stakes, bool seated, bool settled, bool mayDraw)
+    private static List<string> Actions(XiDachRoundRow round, XiDachHoangGiaPhase phase, PlayerStakes stakes, bool seated, bool settled, bool mayDraw)
     {
         var actions = new List<string>();
-        if (phase.Number == XiDachWire.PhaseBetting)
+        if (phase.Number == XiDachHoangGiaWire.PhaseBetting)
         {
-            actions.Add(XiDachWire.MayBet);
-            actions.Add(XiDachWire.MaySideBet);
+            actions.Add(XiDachHoangGiaWire.MayBet);
+            actions.Add(XiDachHoangGiaWire.MaySideBet);
             if (stakes.Mains[0] > 0)
             {
-                actions.Add(XiDachWire.MayConfirmBet);
+                actions.Add(XiDachHoangGiaWire.MayConfirmBet);
             }
         }
 
-        if (phase.Number == XiDachWire.PhaseDraw && mayDraw)
+        if (phase.Number == XiDachHoangGiaWire.PhaseDraw && mayDraw)
         {
-            actions.Add(XiDachWire.MayDraw);
-            actions.Add(XiDachWire.MayStand);
+            actions.Add(XiDachHoangGiaWire.MayDraw);
+            actions.Add(XiDachHoangGiaWire.MayStand);
         }
 
         if (settled)
         {
-            actions.Add(XiDachWire.MayNextGame);
+            actions.Add(XiDachHoangGiaWire.MayNextGame);
         }
 
         // Leave when no money of the player stands in the round: before its bets, after its settlement, or a round it sat out.
         if (seated && (stakes.MainTotal == 0 && stakes.DealerPair == 0 && stakes.PlayerPairs.All(p => p == 0)
                        || settled || round.Status is XiDachRoundStatus.Empty or XiDachRoundStatus.Voided))
         {
-            actions.Add(XiDachWire.MayLeave);
+            actions.Add(XiDachHoangGiaWire.MayLeave);
         }
 
         return actions;
@@ -242,22 +242,22 @@ internal static class XiDachSoloView
     /// <summary>A hand's strength word (CFG:217-226): its kind; a player's hand done under its age is "non".</summary>
     internal static string Strength(Hand hand, bool done, int age) => hand.Kind switch
     {
-        HandKind.DoubleAces => XiDachWire.DoubleAces,
-        HandKind.Blackjack => XiDachWire.Blackjack,
-        HandKind.FiveCards => XiDachWire.FiveCards,
-        HandKind.Busted => XiDachWire.Busted,
-        HandKind.OverPoint => XiDachWire.OverPoint,
-        _ when done && hand.IsUnderage(age) => XiDachWire.LowerPoint,
-        _ => XiDachWire.Point,
+        HandKind.DoubleAces => XiDachHoangGiaWire.DoubleAces,
+        HandKind.Blackjack => XiDachHoangGiaWire.Blackjack,
+        HandKind.FiveCards => XiDachHoangGiaWire.FiveCards,
+        HandKind.Busted => XiDachHoangGiaWire.Busted,
+        HandKind.OverPoint => XiDachHoangGiaWire.OverPoint,
+        _ when done && hand.IsUnderage(age) => XiDachHoangGiaWire.LowerPoint,
+        _ => XiDachHoangGiaWire.Point,
     };
 
     internal static string ResultWord(HandResult result) => result switch
     {
-        HandResult.WinDouble => XiDachWire.WinDouble,
-        HandResult.Win => XiDachWire.Win,
-        HandResult.Tie => XiDachWire.Tie,
-        HandResult.Lose => XiDachWire.Lose,
-        _ => XiDachWire.LoseDouble,
+        HandResult.WinDouble => XiDachHoangGiaWire.WinDouble,
+        HandResult.Win => XiDachHoangGiaWire.Win,
+        HandResult.Tie => XiDachHoangGiaWire.Tie,
+        HandResult.Lose => XiDachHoangGiaWire.Lose,
+        _ => XiDachHoangGiaWire.LoseDouble,
     };
 
     internal static long Milliseconds(DateTimeOffset at) => at.ToUnixTimeMilliseconds();

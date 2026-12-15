@@ -1,7 +1,8 @@
 using Games.XiDach;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Infrastructure.Games.XiDach;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests.XiDach;
 
@@ -14,7 +15,7 @@ public sealed class XiDachPublicViewTests
     private const long Me = 504;
     private const long Other = 777;
     private static readonly DateTimeOffset T0 = new(2026, 11, 6, 10, 0, 0, TimeSpan.Zero);
-    private static readonly XiDachViewer Viewer = new(Me, "an", "avatar_03", 990_000, AutoDraw: false, 16);
+    private static readonly XiDachHoangGiaViewer Viewer = new(Me, "an", "avatar_03", 990_000, AutoDraw: false, 16);
     private static readonly IReadOnlyDictionary<long, long> Wallets = new Dictionary<long, long> { [Me] = 990_000, [Other] = 480_000 };
 
     /// <summary>
@@ -72,7 +73,7 @@ public sealed class XiDachPublicViewTests
     }
 
     private static string Frame(Scene scene, DateTimeOffset at) =>
-        XiDachFrames.PublicState(XiDachPublicView.Build(scene.Read, Viewer, Wallets, at), null).ToJsonString();
+        XiDachHoangGiaFrames.PublicState(XiDachHoangGiaPublicView.Build(scene.Read, Viewer, Wallets, at), null).ToJsonString();
 
     [Fact]
     public void Another_players_cards_and_the_cross_bet_on_them_show_only_when_its_hand_turns_over()
@@ -89,7 +90,7 @@ public sealed class XiDachPublicViewTests
 
         Assert.True(moments > 60);
 
-        var before = XiDachPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt.AddMilliseconds(-1));
+        var before = XiDachHoangGiaPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt.AddMilliseconds(-1));
         var other = before.Others.Single(line => line.ExternalId == "777");
         Assert.Equal((2, 0, true, false), (other.Hand.NumOfCards, other.Hand.Codes.Count, other.Hand.IsStand, other.Hand.IsShowCards));
         Assert.Equal(("0", "STAND", (string?)null), (other.Hand.Score, other.Hand.Strength, other.Hand.WinLose));
@@ -97,11 +98,11 @@ public sealed class XiDachPublicViewTests
 
         // Its own cards it sees from phase 7, and the dealer's from its reveal on.
         Assert.Equal(["9C", "7R"], before.Me.Hand.Codes);
-        Assert.Equal(3, before.Others.Single(line => line.ExternalId == XiDachWire.DealerId).Hand.Codes.Count);
+        Assert.Equal(3, before.Others.Single(line => line.ExternalId == XiDachHoangGiaWire.DealerId).Hand.Codes.Count);
 
-        var after = XiDachPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt);
+        var after = XiDachHoangGiaPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt);
         Assert.Equal(["8R", "8H"], after.Others.Single(line => line.ExternalId == "777").Hand.Codes);
-        Assert.Equal([new XiDachCrossResult("777", XiDachPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
+        Assert.Equal([new XiDachHoangGiaCrossResult("777", XiDachHoangGiaPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
         Assert.NotEqual(Frame(no, pair.ResultAt), Frame(pair, pair.ResultAt));
     }
 
@@ -151,19 +152,19 @@ public sealed class XiDachPublicViewTests
         for (var at = drawAt; at < hostAt; at = at.AddMilliseconds(250))
         {
             Assert.Equal(
-                XiDachFrames.PublicState(XiDachPublicView.Build(open, Viewer, Wallets, at), null).ToJsonString(),
-                XiDachFrames.PublicState(XiDachPublicView.Build(busted, Viewer, Wallets, at), null).ToJsonString());
+                XiDachHoangGiaFrames.PublicState(XiDachHoangGiaPublicView.Build(open, Viewer, Wallets, at), null).ToJsonString(),
+                XiDachHoangGiaFrames.PublicState(XiDachHoangGiaPublicView.Build(busted, Viewer, Wallets, at), null).ToJsonString());
             moments++;
         }
 
         Assert.True(moments > 60);
-        var line = XiDachPublicView.Build(busted, Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
+        var line = XiDachHoangGiaPublicView.Build(busted, Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
         Assert.Equal((3, false, (string?)null), (line.Hand.NumOfCards, line.Hand.IsStand, line.Hand.Strength));
 
         // Its player's own "Dằn" is the table's to see; and once the draw phase is over, every hand shows it.
-        var stood = XiDachPublicView.Build(Drawing("2C", "3R", "5H", stood: true), Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
+        var stood = XiDachHoangGiaPublicView.Build(Drawing("2C", "3R", "5H", stood: true), Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
         Assert.Equal((true, "STAND"), (stood.Hand.IsStand, stood.Hand.Strength));
-        var over = XiDachPublicView.Build(busted, Viewer, Wallets, hostAt).Others.Single(l => l.ExternalId == "777");
+        var over = XiDachHoangGiaPublicView.Build(busted, Viewer, Wallets, hostAt).Others.Single(l => l.ExternalId == "777");
         Assert.Equal((true, "STAND", 0), (over.Hand.IsStand, over.Hand.Strength, over.Hand.Codes.Count));
     }
 
@@ -171,9 +172,9 @@ public sealed class XiDachPublicViewTests
     public void Its_own_cards_come_in_the_first_frame_of_phase_7_and_never_before()
     {
         var scene = new Scene("8R", "7B");
-        Assert.Empty(XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.Codes);
-        Assert.Equal(2, XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.NumOfCards);
-        Assert.Equal(["9C", "7R"], XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt).Me.Hand.Codes);
+        Assert.Empty(XiDachHoangGiaPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.Codes);
+        Assert.Equal(2, XiDachHoangGiaPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.NumOfCards);
+        Assert.Equal(["9C", "7R"], XiDachHoangGiaPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt).Me.Hand.Codes);
     }
 
     private const long Guest = 888;
@@ -236,15 +237,15 @@ public sealed class XiDachPublicViewTests
         var read = WithGuest(null);
         var betting = read.Round!.BettingAt;
 
-        var early = XiDachPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(1));
+        var early = XiDachHoangGiaPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(1));
         var guest = early.Others.Single(line => line.ExternalId == "888");
         Assert.Equal(("thanhtung", false, (long?)0, 5_000_000L), (guest.DisplayName, guest.IsReady, guest.BetAmount, guest.DisplayMoney));
         Assert.Empty(early.Crossable);
 
-        var shown = XiDachPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(5));
+        var shown = XiDachHoangGiaPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(5));
         guest = shown.Others.Single(line => line.ExternalId == "888");
         Assert.Equal((true, 3_000L, 4_997_000L), (guest.IsReady, guest.BetAmount!.Value, guest.DisplayMoney));
-        Assert.Equal([new XiDachCross("888", XiDachPublicView.PlayerPairGate, 3_000)], shown.Crossable);
+        Assert.Equal([new XiDachHoangGiaCross("888", XiDachHoangGiaPublicView.PlayerPairGate, 3_000)], shown.Crossable);
     }
 
     /// <summary>🔴 A guest's cards are another player's to everyone: hidden until its hand turns over, and so the cross bet on it.</summary>
@@ -258,26 +259,26 @@ public sealed class XiDachPublicViewTests
         for (var at = pair.Round.DealtAt!.Value.AddMilliseconds(-1); at < resultAt; at = at.AddMilliseconds(250))
         {
             Assert.Equal(
-                XiDachFrames.PublicState(XiDachPublicView.Build(no, Viewer, Wallets, at), null).ToJsonString(),
-                XiDachFrames.PublicState(XiDachPublicView.Build(pair, Viewer, Wallets, at), null).ToJsonString());
+                XiDachHoangGiaFrames.PublicState(XiDachHoangGiaPublicView.Build(no, Viewer, Wallets, at), null).ToJsonString(),
+                XiDachHoangGiaFrames.PublicState(XiDachHoangGiaPublicView.Build(pair, Viewer, Wallets, at), null).ToJsonString());
             moments++;
         }
 
         Assert.True(moments > 60);
-        var after = XiDachPublicView.Build(pair, Viewer, Wallets, resultAt);
+        var after = XiDachHoangGiaPublicView.Build(pair, Viewer, Wallets, resultAt);
         Assert.Equal(["8R", "8H"], after.Others.Single(line => line.ExternalId == "888").Hand.Codes);
-        Assert.Equal([new XiDachCrossResult("888", XiDachPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
+        Assert.Equal([new XiDachHoangGiaCrossResult("888", XiDachHoangGiaPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
     }
 
     [Fact]
     public void A_line_shows_the_players_stake_and_wallet_and_the_dealers_none()
     {
         var scene = new Scene("8R", "7B");
-        var state = XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt);
+        var state = XiDachHoangGiaPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt);
         Assert.Equal((5_000L, 990_000L, true), (state.Me.BetAmount!.Value, state.Me.DisplayMoney, state.Me.IsReady));
         var other = state.Others[0];
         Assert.Equal(("777", "binh", 8_000L, 480_000L), (other.ExternalId, other.DisplayName, other.BetAmount!.Value, other.DisplayMoney));
         Assert.Null(state.Others[^1].BetAmount);
-        Assert.Equal([new XiDachCross("777", XiDachPublicView.PlayerPairGate, 1_000)], state.MyCrosses);
+        Assert.Equal([new XiDachHoangGiaCross("777", XiDachHoangGiaPublicView.PlayerPairGate, 1_000)], state.MyCrosses);
     }
 }

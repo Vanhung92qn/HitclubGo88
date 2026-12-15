@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XiDach;
@@ -62,35 +63,61 @@ public sealed class XiDachBotKnobsTests
         var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [CrowdUses.ReserveKey] = "100",
-            [$"{CrowdUses.UsesKey}:{XiDachHosting.GameId}:Seats:Size"] = "12",
-            [$"{CrowdUses.UsesKey}:{XiDachHosting.GameId}:Seats:StayMinutes"] = "10",
+            [$"{CrowdUses.UsesKey}:{XiDachVariants.HoangGiaGameId}:Seats:Size"] = "12",
+            [$"{CrowdUses.UsesKey}:{XiDachVariants.HoangGiaGameId}:Seats:StayMinutes"] = "10",
         }).Build());
         var options = XiDachBotOptions.FromConfiguration(On(XiDachBotOptions.EnabledKey));
         var sight = new XiDachGuestSight(
             new XiDachTableRow(7, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0), 1, [], new HashSet<long>(), T0);
 
-        var shown = new XiDachGuests(null!, options, uses, Calendar, new SeededSource(1), Knobs(row => row));
-        var hidden = new XiDachGuests(null!, options, uses, Calendar, new SeededSource(1), Knobs(row => row with { Visible = false }));
+        var shown = new XiDachGuests(null!, XiDachVariants.HoangGiaGameId, options, uses, Calendar, new SeededSource(1), Knobs(row => row));
+        var hidden = new XiDachGuests(null!, XiDachVariants.HoangGiaGameId, options, uses, Calendar, new SeededSource(1), Knobs(row => row with { Visible = false }));
         Assert.True(shown.Enabled);
         Assert.NotNull(shown.Plan(sight));
         Assert.False(hidden.Enabled);
         Assert.Null(hidden.Plan(sight));
-        Assert.True(new XiDachGuests(null!, options, uses, Calendar, new SeededSource(1)).Enabled);
+        Assert.True(new XiDachGuests(null!, XiDachVariants.HoangGiaGameId, options, uses, Calendar, new SeededSource(1)).Enabled);
+    }
+
+    [Fact]
+    public void A_versions_guests_chat_and_top_go_by_its_own_crowd_line_and_settings_never_by_another_versions()
+    {
+        // The family's second version (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.1): the crowd's split and the bot settings here are 422's alone.
+        const short another = 2422;
+        var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [CrowdUses.ReserveKey] = "100",
+            [$"{CrowdUses.UsesKey}:{XiDachVariants.HoangGiaGameId}:Seats:Size"] = "12",
+            [$"{CrowdUses.UsesKey}:{XiDachVariants.HoangGiaGameId}:Seats:StayMinutes"] = "10",
+        }).Build());
+        var options = XiDachBotOptions.FromConfiguration(On(XiDachBotOptions.EnabledKey));
+        Assert.True(new XiDachGuests(null!, XiDachVariants.HoangGiaGameId, options, uses, Calendar, new SeededSource(1)).Enabled);
+        var elsewhere = new XiDachGuests(null!, another, options, uses, Calendar, new SeededSource(1), Knobs(row => row));
+        Assert.False(elsewhere.Enabled);
+        Assert.True(elsewhere.Nameless);
+
+        // 422's settings silence 422's guests; another version's go by their options.
+        Assert.Equal(0, Said(Knobs(row => row with { ChatOn = false })));
+        Assert.Equal(3, Said(Knobs(row => row with { ChatOn = false }), gameId: another));
+
+        var topped = XiDachBotOptions.FromConfiguration(On(XiDachBotOptions.EnabledKey, XiDachBotOptions.VirtualTopEnabledKey));
+        Assert.False(new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false }), topped).Shows());
+        Assert.True(new XiDachVirtualTop(null!, another, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false }), topped).Shows());
     }
 
     [Fact]
     public async Task The_top_shows_no_racer_while_hidden_or_off_and_its_leader_and_day_go_by_the_days_settings()
     {
-        Assert.Empty(await new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, Knobs(row => row with { Visible = false })).StandingsAsync(T0, Ct));
-        Assert.Empty(await new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false })).StandingsAsync(T0, Ct));
+        Assert.Empty(await new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, Knobs(row => row with { Visible = false })).StandingsAsync(T0, Ct));
+        Assert.Empty(await new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false })).StandingsAsync(T0, Ct));
 
         // Its switch: the settings' even with the compose line gone (the option off); without them, the option.
         var topless = XiDachBotOptions.FromConfiguration(On(XiDachBotOptions.EnabledKey));
         var topped = XiDachBotOptions.FromConfiguration(On(XiDachBotOptions.EnabledKey, XiDachBotOptions.VirtualTopEnabledKey));
-        Assert.True(new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, Knobs(row => row), topless).Shows());
-        Assert.False(new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false }), topped).Shows());
-        Assert.False(new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, null, topless).Shows());
-        Assert.True(new XiDachVirtualTop(null!, null!, Calendar, CrowdUses.None, null, topped).Shows());
+        Assert.True(new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, Knobs(row => row), topless).Shows());
+        Assert.False(new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, Knobs(row => row with { TopOn = false }), topped).Shows());
+        Assert.False(new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, null, topless).Shows());
+        Assert.True(new XiDachVirtualTop(null!, XiDachVariants.HoangGiaGameId, null!, Calendar, CrowdUses.None, null, topped).Shows());
 
         var day = Calendar.BusinessDayOf(T0);
         XiDachCrowdName[] leader = [new(42, "leader", T0)];
@@ -112,12 +139,12 @@ public sealed class XiDachBotKnobsTests
     {
         var clock = new FakeTimeProvider(T0);
         var store = new KeptTails();
-        store.Put(XiDachHosting.GameId, "7", Kept("blue:1:1", T0.AddMinutes(-3), "before the deploy"));
-        store.Put(XiDachHosting.GameId, "8", Kept("blue:1:2", T0.AddMinutes(-3), "another table"));
+        store.Put(XiDachVariants.HoangGiaGameId, "7", Kept("blue:1:1", T0.AddMinutes(-3), "before the deploy"));
+        store.Put(XiDachVariants.HoangGiaGameId, "8", Kept("blue:1:2", T0.AddMinutes(-3), "another table"));
         var tails = store.Tails(clock, "green");
-        var narrator = new XiDachNarrator(
-            null!, new XiDachBotChatter(XiDachBotOptions.Off, clock, NullLogger.Instance, new Random(1)), null!, null!, new Cc30Clock(clock), clock,
-            NullLogger<XiDachNarrator>.Instance, tails, Knobs(row => row with { HistoryLines = 3 }));
+        var narrator = new XiDachHoangGiaNarrator(
+            null!, new XiDachBotChatter(XiDachBotOptions.Off, XiDachVariants.HoangGiaGameId, clock, NullLogger.Instance, new Random(1)), null!, null!, new Cc30Clock(clock), clock,
+            NullLogger<XiDachHoangGiaNarrator>.Instance, tails, Knobs(row => row with { HistoryLines = 3 }));
 
         // Two lines said before the table's read came back; a client joining then gets the line from before the deploy first.
         narrator.Chat(7, 1, "player", "first");
@@ -130,16 +157,17 @@ public sealed class XiDachBotKnobsTests
         narrator.Chat(7, 1, "player", "third");
         Assert.Equal(["first", "second", "third"], [.. narrator.ChatHistory(7).Select(TextOf)]);
         await tails.WriteAsync(Ct);
-        Assert.Equal(["before the deploy", "first", "second", "third"], [.. store.Of(XiDachHosting.GameId, "7").Select(line => TextOf(line.Body))]);
-        Assert.Equal([T0.AddMinutes(-3), T0, T0.AddSeconds(1), T0.AddSeconds(2)], [.. store.Of(XiDachHosting.GameId, "7").Select(line => line.At)]);
-        Assert.Equal(["another table"], [.. store.Of(XiDachHosting.GameId, "8").Select(line => TextOf(line.Body))]);
+        Assert.Equal(["before the deploy", "first", "second", "third"], [.. store.Of(XiDachVariants.HoangGiaGameId, "7").Select(line => TextOf(line.Body))]);
+        Assert.Equal([T0.AddMinutes(-3), T0, T0.AddSeconds(1), T0.AddSeconds(2)], [.. store.Of(XiDachVariants.HoangGiaGameId, "7").Select(line => line.At)]);
+        Assert.Equal(["another table"], [.. store.Of(XiDachVariants.HoangGiaGameId, "8").Select(line => TextOf(line.Body))]);
     }
 
-    // A minute of one public table with three seated guests and a player of this host, under `knobs`: the lines its guests said.
-    private static int Said(FixedKnobs? knobs, bool chat = true)
+    // A minute of one public table with three seated guests and a player of this host, under `knobs`: the lines its guests said — the guests
+    // of version `gameId`.
+    private static int Said(FixedKnobs? knobs, bool chat = true, short gameId = XiDachVariants.HoangGiaGameId)
     {
         var options = XiDachBotOptions.FromConfiguration(chat ? On(XiDachBotOptions.EnabledKey, XiDachBotOptions.ChatEnabledKey) : On(XiDachBotOptions.EnabledKey));
-        var chatter = new XiDachBotChatter(options, TimeProvider.System, NullLogger.Instance, new Random(5), knobs);
+        var chatter = new XiDachBotChatter(options, gameId, TimeProvider.System, NullLogger.Instance, new Random(5), knobs);
         var betting = T0 + XiDachTimings.HoangGia.Start(solo: false);
         var round = new XiDachRoundRow(
             1, 7, 1, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
@@ -164,7 +192,7 @@ public sealed class XiDachBotKnobsTests
         return said;
     }
 
-    private static BotGameSettings Row(Func<BotGameSettings, BotGameSettings> change) => change(BotKnobs.Cc30(XiDachHosting.GameId) with
+    private static BotGameSettings Row(Func<BotGameSettings, BotGameSettings> change) => change(BotKnobs.Cc30(XiDachVariants.HoangGiaGameId) with
     {
         Seats = new CrowdPlace(12, 10),
         Guests = new CrowdPlace(0, 20),

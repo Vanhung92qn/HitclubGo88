@@ -1,7 +1,8 @@
 using Games.XiDach;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Infrastructure.Games.XiDach;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests.XiDach;
 
@@ -14,7 +15,7 @@ public sealed class XiDachSoloViewTests
 {
     private const long Owner = 504;
     private static readonly DateTimeOffset T0 = new(2026, 11, 6, 10, 0, 0, TimeSpan.Zero);
-    private static readonly XiDachViewer Viewer = new(Owner, "an", "avatar_03", 990_000, AutoDraw: true, 16);
+    private static readonly XiDachHoangGiaViewer Viewer = new(Owner, "an", "avatar_03", 990_000, AutoDraw: true, 16);
 
     /// <summary>
     /// The player's two hands: middle 2♥ 3♦ (it draws a 4♠, "chống non" a 7♣: 16) and left 10♠ 9♦ (19), 10,000 each; a dealer pair bet of
@@ -105,7 +106,7 @@ public sealed class XiDachSoloViewTests
 
     private static IReadOnlyList<Card> Cards(params string[] codes) => [.. codes.Select(Card.Parse)];
 
-    private static string Frame(XiDachTableRead read, DateTimeOffset now) => XiDachFrames.SoloState(XiDachSoloView.Build(read, Viewer, now), null).ToJsonString();
+    private static string Frame(XiDachTableRead read, DateTimeOffset now) => XiDachHoangGiaFrames.SoloState(XiDachHoangGiaSoloView.Build(read, Viewer, now), null).ToJsonString();
 
     [Fact]
     public void The_phases_follow_the_rounds_times()
@@ -113,20 +114,20 @@ public sealed class XiDachSoloViewTests
         // 9♥ 7♥ (16): the dealer checks the middle hand alone, draws a 5♥ (21) and checks the left one with the rest.
         var scene = new Scene("9H", "7C", "5C");
         var round = scene.Planned.Round!;
-        int Phase(XiDachTableRead read, DateTimeOffset at) => XiDachSoloView.Build(read, Viewer, at).Phase;
+        int Phase(XiDachTableRead read, DateTimeOffset at) => XiDachHoangGiaSoloView.Build(read, Viewer, at).Phase;
 
-        Assert.Equal(XiDachWire.PhaseEndBetting, Phase(scene.Drawing, scene.DealtAt.AddMilliseconds(-1)));
-        Assert.Equal(XiDachWire.PhaseDeal, Phase(scene.Drawing, scene.DealtAt));
-        Assert.Equal(XiDachWire.PhaseDraw, Phase(scene.Drawing, scene.DrawAt));
-        Assert.Equal(XiDachWire.PhaseDraw, Phase(scene.Drawing, scene.DrawAt.AddMinutes(5)));
-        Assert.Equal(XiDachWire.PhaseHost, Phase(scene.Planned, scene.HostAt));
-        Assert.Equal(XiDachWire.PhaseResult, Phase(scene.Planned, round.ResultAt!.Value));
-        Assert.Equal(XiDachWire.PhaseResult, Phase(scene.Planned, round.FinishAt!.Value.AddMinutes(1)));
-        Assert.Equal(XiDachWire.PhaseFinish, Phase(scene.Settled, round.FinishAt!.Value));
-        Assert.Equal(XiDachWire.PhaseEnd, Phase(scene.Settled, round.EndAt!.Value));
+        Assert.Equal(XiDachHoangGiaWire.PhaseEndBetting, Phase(scene.Drawing, scene.DealtAt.AddMilliseconds(-1)));
+        Assert.Equal(XiDachHoangGiaWire.PhaseDeal, Phase(scene.Drawing, scene.DealtAt));
+        Assert.Equal(XiDachHoangGiaWire.PhaseDraw, Phase(scene.Drawing, scene.DrawAt));
+        Assert.Equal(XiDachHoangGiaWire.PhaseDraw, Phase(scene.Drawing, scene.DrawAt.AddMinutes(5)));
+        Assert.Equal(XiDachHoangGiaWire.PhaseHost, Phase(scene.Planned, scene.HostAt));
+        Assert.Equal(XiDachHoangGiaWire.PhaseResult, Phase(scene.Planned, round.ResultAt!.Value));
+        Assert.Equal(XiDachHoangGiaWire.PhaseResult, Phase(scene.Planned, round.FinishAt!.Value.AddMinutes(1)));
+        Assert.Equal(XiDachHoangGiaWire.PhaseFinish, Phase(scene.Settled, round.FinishAt!.Value));
+        Assert.Equal(XiDachHoangGiaWire.PhaseEnd, Phase(scene.Settled, round.EndAt!.Value));
 
-        var host = XiDachSoloView.Build(scene.Planned, Viewer, scene.HostAt);
-        Assert.Equal((XiDachSoloView.Milliseconds(scene.HostAt), XiDachSoloView.Milliseconds(round.ResultAt!.Value)), (host.PhaseStarts, host.PhaseEnds));
+        var host = XiDachHoangGiaSoloView.Build(scene.Planned, Viewer, scene.HostAt);
+        Assert.Equal((XiDachHoangGiaSoloView.Milliseconds(scene.HostAt), XiDachHoangGiaSoloView.Milliseconds(round.ResultAt!.Value)), (host.PhaseStarts, host.PhaseEnds));
     }
 
     [Fact]
@@ -134,20 +135,20 @@ public sealed class XiDachSoloViewTests
     {
         var scene = new Scene("9H", "7C", "5C");
 
-        var dealing = XiDachSoloView.Build(scene.Drawing, Viewer, scene.DealtAt);
+        var dealing = XiDachHoangGiaSoloView.Build(scene.Drawing, Viewer, scene.DealtAt);
         Assert.Equal(["2C", "3R"], dealing.Hands[0].Hand.Codes);
         Assert.False(dealing.Hands[0].Hand.IsShowCards);
         Assert.Equal("0", dealing.Hands[0].Hand.Score);
         Assert.Empty(dealing.SideResults);
 
-        var drawing = XiDachSoloView.Build(scene.Drawing, Viewer, scene.DrawAt);
+        var drawing = XiDachHoangGiaSoloView.Build(scene.Drawing, Viewer, scene.DrawAt);
         Assert.True(drawing.Hands[0].Hand.IsShowCards);
         Assert.Equal("5", drawing.Hands[0].Hand.Score);
-        Assert.Equal((0, XiDachSoloView.Milliseconds(scene.DrawAt), XiDachSoloView.Milliseconds(scene.DrawAt + XiDachTimings.HoangGia.SoloTurn)), drawing.Turn);
-        Assert.Contains(XiDachWire.MayDraw, drawing.Actions);
+        Assert.Equal((0, XiDachHoangGiaSoloView.Milliseconds(scene.DrawAt), XiDachHoangGiaSoloView.Milliseconds(scene.DrawAt + XiDachTimings.HoangGia.SoloTurn)), drawing.Turn);
+        Assert.Contains(XiDachHoangGiaWire.MayDraw, drawing.Actions);
 
         // Its own pair bet's result shows with its own cards (10♠ 9♦ is no pair); the dealer's pair waits for the dealer.
-        Assert.Equal([new XiDachSoloSideResult(1, XiDachSoloView.PlayerPairGate, false, 1_000)], drawing.SideResults);
+        Assert.Equal([new XiDachHoangGiaSoloSideResult(1, XiDachHoangGiaSoloView.PlayerPairGate, false, 1_000)], drawing.SideResults);
     }
 
     [Fact]
@@ -172,12 +173,12 @@ public sealed class XiDachSoloViewTests
 
         // Phase 8 is the dealer's: from its reveal on, the two tables differ — and the dealer's pair shows then, not before.
         Assert.NotEqual(Frame(seven.Planned, pair.RevealAt), Frame(pair.Planned, pair.RevealAt));
-        var before = XiDachSoloView.Build(pair.Planned, Viewer, pair.RevealAt.AddMilliseconds(-1));
-        Assert.DoesNotContain(before.SideResults, result => result.Gate == XiDachSoloView.DealerPairGate);
+        var before = XiDachHoangGiaSoloView.Build(pair.Planned, Viewer, pair.RevealAt.AddMilliseconds(-1));
+        Assert.DoesNotContain(before.SideResults, result => result.Gate == XiDachHoangGiaSoloView.DealerPairGate);
         Assert.Empty(before.Dealer!.Codes);
         Assert.Equal(2, before.Dealer.NumOfCards);
-        var after = XiDachSoloView.Build(pair.Planned, Viewer, pair.RevealAt);
-        Assert.Contains(new XiDachSoloSideResult(0, XiDachSoloView.DealerPairGate, true, 15_000), after.SideResults);
+        var after = XiDachHoangGiaSoloView.Build(pair.Planned, Viewer, pair.RevealAt);
+        Assert.Contains(new XiDachHoangGiaSoloSideResult(0, XiDachHoangGiaSoloView.DealerPairGate, true, 15_000), after.SideResults);
         Assert.Equal(["9H", "9C"], after.Dealer!.Codes);
     }
 
@@ -191,27 +192,27 @@ public sealed class XiDachSoloViewTests
         var checkMiddle = scene.HostAt + offsets[1];
         var drawFive = scene.HostAt + offsets[2];
 
-        var revealed = XiDachSoloView.Build(scene.Planned, Viewer, scene.RevealAt);
+        var revealed = XiDachHoangGiaSoloView.Build(scene.Planned, Viewer, scene.RevealAt);
         Assert.Equal(["9H", "7C"], revealed.Dealer!.Codes);
         Assert.All(revealed.Hands, hand => Assert.Null(hand.Hand.WinLose));
 
-        var middleChecked = XiDachSoloView.Build(scene.Planned, Viewer, checkMiddle);
+        var middleChecked = XiDachHoangGiaSoloView.Build(scene.Planned, Viewer, checkMiddle);
         Assert.Equal([0], middleChecked.Checked);
-        Assert.Equal(XiDachWire.Tie, middleChecked.Hands[0].Hand.WinLose);
+        Assert.Equal(XiDachHoangGiaWire.Tie, middleChecked.Hands[0].Hand.WinLose);
         Assert.Null(middleChecked.Hands[1].Hand.WinLose);
 
-        var drew = XiDachSoloView.Build(scene.Planned, Viewer, drawFive);
+        var drew = XiDachHoangGiaSoloView.Build(scene.Planned, Viewer, drawFive);
         Assert.Equal(["9H", "7C", "5C"], drew.Dealer!.Codes);
         Assert.Null(drew.Hands[1].Hand.WinLose);
 
         // "Xét hết" turns the left hand over as phase 9 begins: 19 against 21 loses its 10,000.
-        var all = XiDachSoloView.Build(scene.Planned, Viewer, round.ResultAt!.Value);
-        Assert.Equal(XiDachWire.Lose, all.Hands[1].Hand.WinLose);
+        var all = XiDachHoangGiaSoloView.Build(scene.Planned, Viewer, round.ResultAt!.Value);
+        Assert.Equal(XiDachHoangGiaWire.Lose, all.Hands[1].Hand.WinLose);
         Assert.Equal(-10_000, all.Hands[1].Hand.WonAmount);
 
-        var finished = XiDachSoloView.Build(scene.Settled, Viewer, round.FinishAt!.Value);
+        var finished = XiDachHoangGiaSoloView.Build(scene.Settled, Viewer, round.FinishAt!.Value);
         Assert.Equal([(0, 10_000L)], finished.Winnings);
-        Assert.Contains(XiDachWire.MayNextGame, finished.Actions);
+        Assert.Contains(XiDachHoangGiaWire.MayNextGame, finished.Actions);
     }
 
     [Fact]
@@ -219,10 +220,10 @@ public sealed class XiDachSoloViewTests
     {
         // A♠ K♥: the round ends at the deal — nobody draws, every hand loses as phase 7 begins.
         var scene = new Scene("AB", "KC");
-        var at = XiDachSoloView.Build(scene.Drawing, Viewer, scene.DrawAt);
+        var at = XiDachHoangGiaSoloView.Build(scene.Drawing, Viewer, scene.DrawAt);
         Assert.Equal(["AB", "KC"], at.Dealer!.Codes);
-        Assert.All(at.Hands, hand => Assert.Equal(XiDachWire.Lose, hand.Hand.WinLose));
-        Assert.Null(XiDachSoloView.Build(scene.Drawing, Viewer, scene.DrawAt.AddMilliseconds(-1)).Dealer!.WinLose);
-        Assert.Empty(XiDachSoloView.Build(scene.Drawing, Viewer, scene.DrawAt.AddMilliseconds(-1)).Dealer!.Codes);
+        Assert.All(at.Hands, hand => Assert.Equal(XiDachHoangGiaWire.Lose, hand.Hand.WinLose));
+        Assert.Null(XiDachHoangGiaSoloView.Build(scene.Drawing, Viewer, scene.DrawAt.AddMilliseconds(-1)).Dealer!.WinLose);
+        Assert.Empty(XiDachHoangGiaSoloView.Build(scene.Drawing, Viewer, scene.DrawAt.AddMilliseconds(-1)).Dealer!.Codes);
     }
 }

@@ -22,7 +22,7 @@ using Platform.GameHost.Games.SunRong;
 using Platform.GameHost.Games.Qilin;
 using Platform.GameHost.Games.Xeng;
 using Platform.GameHost.Games.CoUp;
-using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
@@ -66,7 +66,7 @@ IGameHostModule[] modules =
     new RouletteModule(),
     new XengModule(),
     new KenoModule(),
-    new XiDachModule(),
+    new XiDachHoangGiaModule(),
     new CoUpModule(),
     new Cc30SlotsModule(),
     new PokerAofModule(),

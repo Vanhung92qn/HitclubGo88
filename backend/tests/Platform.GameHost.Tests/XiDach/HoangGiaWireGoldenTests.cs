@@ -12,15 +12,16 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Protocol.Cc30;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests.XiDach;
 
 /// <summary>
 /// 🔴 Sunwin's Xì Hoàng Gia (game 422) on the wire, pinned before the Xì Dách family takes a second variant (docs/cong/THIET-KE-XI-DACH-DOI-B.md
-/// §6, step X0). It holds every byte FROM a <see cref="XiDachTableRead"/> on: the views and their events as <c>XiDachWatch.Tell</c> builds them,
+/// §6, step X0). It holds every byte FROM a <see cref="XiDachTableRead"/> on: the views and their events as <c>XiDachHoangGiaWatch.Tell</c> builds them,
 /// the frames, the <see cref="Cc30Session"/> envelope (id, ev, ch, svt, sid, eid, da, v) and its version, the XOR of the socket's key and the
 /// socket.io binary event — for four rounds played as the store plays them (a solo table; a public one with three players, side and cross bets,
 /// a stale draw and a player leaving; a guest and the dealer's Xì Bàng; "chống non" at 17), the lobby's frames, every error code and the REST
@@ -30,8 +31,8 @@ namespace Platform.GameHost.Tests.XiDach;
 /// <para>
 /// The reads are built as the store writes its rows — every moment by <see cref="XiDachTimings"/>'s own functions and the store's own formula,
 /// cited at each step; the dealer by <see cref="DealerPlan.Make"/>, "chống non" by <see cref="AutoDraw.Draws"/>, the money by
-/// <see cref="XiDachRoundStore.SettlementOf"/> —, the cards the test's. The narrator is played as it runs (XiDachNarrator.cs:240-395): a look
-/// <see cref="XiDachNarrator.Tick"/> after the last one, and at once when a command or a step of the driver wakes it, telling a table whose seq
+/// <see cref="XiDachRoundStore.SettlementOf"/> —, the cards the test's. The narrator is played as it runs (XiDachHoangGiaNarrator.cs:240-395): a look
+/// <see cref="XiDachHoangGiaNarrator.Tick"/> after the last one, and at once when a command or a step of the driver wakes it, telling a table whose seq
 /// moved or whose next moment came; the driver steps at the very moment its step is due; a command's answer goes before the look it wakes. The
 /// frames are taken out of each socket's send queue (<see cref="QueuedGroups"/>, the one reflection here) and their XOR undone with the socket's
 /// key; only the two random ids of each message — <c>id</c> and <c>eid</c>, <see cref="Cc30Session.NewId"/> — are replaced, by &lt;id&gt; and
@@ -136,13 +137,13 @@ public sealed partial class HoangGiaWireGoldenTests
         var limits = XiDachRoundStore.SoloLimits;
         var stage = new Stage("solo", lines, tally, new XiDachTableRead(
             T0,
-            new XiDachTableRow(7, XiDachHosting.GameId, XiDachTableKind.Solo, An, limits.Stake, XiDachRoundStore.SoloEntry, limits.MainMost, limits.SideLeast, limits.SideMost, 1, false, 40),
+            new XiDachTableRow(7, XiDachVariants.HoangGiaGameId, XiDachTableKind.Solo, An, limits.Stake, XiDachRoundStore.SoloEntry, limits.MainMost, limits.SideLeast, limits.SideMost, 1, false, 40),
             [],
             null));
         stage.Wallets[An] = 5_000_000;
         var an = stage.Connect("an", An, "an");
 
-        // join-private-table: the solo table and a seat, jtr naming the command (XiDachSession.JoinSoloAsync, SeatedAsync).
+        // join-private-table: the solo table and a seat, jtr naming the command (XiDachHoangGiaSession.JoinSoloAsync, SeatedAsync).
         stage.Sit(An, "an", 0);
         stage.JoinTable(an, "j-1", NoAutoDraw);
 
@@ -153,15 +154,15 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(betting + TimeSpan.FromSeconds(2));
         stage.Bets(An, (0, BetGate.Main, null, 10_000), (1, BetGate.Main, null, 5_000), (2, BetGate.Main, null, 2_000));
-        stage.Answer(an, XiDachWire.SoloBetResult, "b-1");
+        stage.Answer(an, XiDachHoangGiaWire.SoloBetResult, "b-1");
 
         stage.At(betting + TimeSpan.FromSeconds(4));
         stage.Bets(An, (0, BetGate.DealerPair, null, 1_000), (1, BetGate.PlayerPair, null, 2_000));
-        stage.Answer(an, XiDachWire.SoloSideBetResult, "s-1");
+        stage.Answer(an, XiDachHoangGiaWire.SoloSideBetResult, "s-1");
 
         stage.At(betting + TimeSpan.FromSeconds(5));
         stage.Confirm();
-        stage.Answer(an, XiDachWire.ConfirmBetResult, "c-1");
+        stage.Answer(an, XiDachHoangGiaWire.ConfirmBetResult, "c-1");
 
         // The deal, at the driver's first look past closes_at: 9♥ 5♦, 3♠ 3♣ (a pair), K♣ 8♦; the dealer 8♣ 6♠.
         stage.At(stage.Round.ClosesAt + XiDachDriver.Tick);
@@ -170,11 +171,11 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(drawAt + TimeSpan.FromSeconds(3));
         stage.Draw(An, 0, "5C");
-        stage.Answer(an, XiDachWire.SoloDrawResult, "d-1");
+        stage.Answer(an, XiDachHoangGiaWire.SoloDrawResult, "d-1");
 
         stage.At(drawAt + TimeSpan.FromSeconds(5));
         stage.Stand(An, 0);
-        stage.Answer(an, XiDachWire.StateUpdated, "s-2");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "s-2");
 
         // The left hand's turn runs out: "chống non" draws it to 16 and it stands (EndSoloTurnAsync).
         stage.At(stage.Round.TurnEndsAt!.Value);
@@ -183,7 +184,7 @@ public sealed partial class HoangGiaWireGoldenTests
         // The right hand stands two seconds into its turn: the draw phase ends SoloAfterStand later.
         stage.At(stage.Round.TurnEndsAt!.Value - XiDachTimings.HoangGia.SoloTurn + TimeSpan.FromSeconds(2));
         stage.Stand(An, 2);
-        stage.Answer(an, XiDachWire.StateUpdated, "s-3");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "s-3");
 
         stage.At(stage.Round.HostAt!.Value);
         stage.Plan(Scripted("2B", "QC", "4R", "AR"), NoSettings);
@@ -194,7 +195,7 @@ public sealed partial class HoangGiaWireGoldenTests
         // "Ván mới" before the round's last second: the next round opens now (OpenNextSoloAsync), the driver's own open not due yet.
         stage.At(stage.Round.EndAt!.Value + TimeSpan.FromMilliseconds(500));
         stage.OpenNextSolo(502, 9_002);
-        stage.Answer(an, XiDachWire.NextGameResult, "n-1");
+        stage.Answer(an, XiDachHoangGiaWire.NextGameResult, "n-1");
         stage.At(stage.Round.BettingAt + TimeSpan.FromSeconds(1));
     }
 
@@ -221,7 +222,7 @@ public sealed partial class HoangGiaWireGoldenTests
         var binh = stage.Connect("binh", Binh, "binh");
         var chi = stage.Connect("chi", Chi, "chi");
 
-        // client-join-game: An sits nowhere, the lobby (XiDachSession.JoinGameAsync).
+        // client-join-game: An sits nowhere, the lobby (XiDachHoangGiaSession.JoinGameAsync).
         stage.Lobby(an, "g-0", NoAutoDraw);
 
         stage.After(TimeSpan.FromMilliseconds(100));
@@ -242,23 +243,23 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(betting + TimeSpan.FromSeconds(2));
         stage.Bets(Binh, (0, BetGate.Main, null, 8_000));
-        stage.Answer(binh, XiDachWire.StateUpdated, "b-2");
+        stage.Answer(binh, XiDachHoangGiaWire.StateUpdated, "b-2");
 
         stage.At(betting + TimeSpan.FromSeconds(3));
         stage.Bets(An, (0, BetGate.Main, null, 5_000));
-        stage.Answer(an, XiDachWire.StateUpdated, "b-1");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "b-1");
 
         stage.At(betting + TimeSpan.FromSeconds(4));
         stage.Bets(An, (0, BetGate.DealerPair, null, 1_000), (0, BetGate.Cross, Binh, 1_000));
-        stage.Answer(an, XiDachWire.StateUpdated, "x-1");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "x-1");
 
         stage.At(betting + TimeSpan.FromSeconds(5));
         stage.Bets(Binh, (0, BetGate.PlayerPair, null, 2_000));
-        stage.Answer(binh, XiDachWire.StateUpdated, "x-2");
+        stage.Answer(binh, XiDachHoangGiaWire.StateUpdated, "x-2");
 
         // An's bet sent again under its id: nothing new is written, the state answers it all the same.
         stage.At(betting + TimeSpan.FromSeconds(6));
-        stage.Answer(an, XiDachWire.StateUpdated, "b-1");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "b-1");
 
         // The deal: 10♦ 4♥ for An, 8♥ 8♠ for Bình (a pair), the dealer 9♣ 7♣; Chi bet nothing — one idle round more.
         stage.At(stage.Round.ClosesAt + XiDachDriver.Tick);
@@ -267,22 +268,22 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(drawAt + TimeSpan.FromSeconds(2));
         stage.Draw(An, 0, "3C");
-        stage.Answer(an, XiDachWire.StateUpdated, "d-1");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "d-1");
 
-        // A draw sent for the round before (its gn): nothing drawn, the state answers it (XiDachSession.DrawAsync, review 2026-11-06 L2).
+        // A draw sent for the round before (its gn): nothing drawn, the state answers it (XiDachHoangGiaSession.DrawAsync, review 2026-11-06 L2).
         stage.At(drawAt + TimeSpan.FromSeconds(3));
-        stage.Answer(an, XiDachWire.StateUpdated, "d-old");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "d-old");
 
         stage.At(drawAt + TimeSpan.FromSeconds(4));
         stage.Latest(binh, "g-2", NoAutoDraw);
 
         stage.At(drawAt + TimeSpan.FromSeconds(5));
         stage.Stand(An, 0);
-        stage.Answer(an, XiDachWire.StateUpdated, "s-1");
+        stage.Answer(an, XiDachHoangGiaWire.StateUpdated, "s-1");
 
         stage.At(drawAt + TimeSpan.FromSeconds(7));
         stage.Stand(Binh, 0);
-        stage.Answer(binh, XiDachWire.StateUpdated, "s-2");
+        stage.Answer(binh, XiDachHoangGiaWire.StateUpdated, "s-2");
 
         stage.At(stage.Round.HostAt!.Value);
         stage.Plan(Scripted("5B", "2R", "6H", "AB"), NoSettings);
@@ -327,7 +328,7 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(betting + TimeSpan.FromSeconds(5));
         stage.Bets(Dung, (0, BetGate.Main, null, 3_000));
-        stage.Answer(dung, XiDachWire.StateUpdated, "b-1");
+        stage.Answer(dung, XiDachHoangGiaWire.StateUpdated, "b-1");
 
         stage.At(stage.Round.ClosesAt + XiDachDriver.Tick);
         stage.Deal(["AC", "AH"], (new HandKey(Dung, 0), ["7B", "9R"]), (new HandKey(Guest, 0), ["5C", "6C"]));
@@ -366,7 +367,7 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.At(stage.Round.BettingAt + TimeSpan.FromSeconds(2));
         stage.Bets(Em, (0, BetGate.Main, null, 100_000));
-        stage.Answer(em, XiDachWire.StateUpdated, "b-1");
+        stage.Answer(em, XiDachHoangGiaWire.StateUpdated, "b-1");
 
         stage.At(stage.Round.ClosesAt + XiDachDriver.Tick);
         stage.Deal(["KB", "7C"], (new HandKey(Em, 0), ["6C", "5H"]));
@@ -375,9 +376,9 @@ public sealed partial class HoangGiaWireGoldenTests
         stage.At(stage.Round.AutoDrawAt!.Value);
         stage.AutoDrawPublic(Scripted("2R", "4B"), settings);
 
-        // A draw by hand once "chống non" drew for the hand: 0039 alone (XiDachSession.DrawAsync).
+        // A draw by hand once "chống non" drew for the hand: 0039 alone (XiDachHoangGiaSession.DrawAsync).
         stage.At(stage.Round.AutoDrawAt!.Value + TimeSpan.FromSeconds(1));
-        stage.Refuse(em, "d-1", XiDachWire.AutoDrawn);
+        stage.Refuse(em, "d-1", XiDachHoangGiaWire.AutoDrawn);
 
         stage.At(stage.Round.HostAt!.Value);
         stage.Plan(Scripted("9B", "3H", "QR"), settings);
@@ -388,7 +389,7 @@ public sealed partial class HoangGiaWireGoldenTests
     }
 
     /// <summary>
-    /// What a socket is told outside a round, each as the session builds it (XiDachSession.cs): the lobby on joining the game, qpr with a level
+    /// What a socket is told outside a round, each as the session builds it (XiDachHoangGiaSession.cs): the lobby on joining the game, qpr with a level
     /// and without one, mst at no table, ltb, lg, ust both ways, and ep with every code the session sends — words where it shows words.
     /// </summary>
     private static void LobbyAndErrors(List<string> lines, SortedDictionary<string, int> tally)
@@ -400,15 +401,15 @@ public sealed partial class HoangGiaWireGoldenTests
 
         stage.Lobby(pham, "g-0", (true, 17));
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Private(pham, XiDachWire.QuickPlayResult, XiDachFrames.QuickPlay(new XiDachLevel(1_000, 2_000), "q-1"));
+        stage.Private(pham, XiDachHoangGiaWire.QuickPlayResult, XiDachHoangGiaFrames.QuickPlay(new XiDachHoangGiaLevel(1_000, 2_000), "q-1"));
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Private(pham, XiDachWire.QuickPlayResult, XiDachFrames.QuickPlay(null, null));
+        stage.Private(pham, XiDachHoangGiaWire.QuickPlayResult, XiDachHoangGiaFrames.QuickPlay(null, null));
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Private(pham, XiDachWire.MultiState, XiDachFrames.MultiState(pham.Session.UserId, stage.Room(150_000, NoAutoDraw), null, "g-1"));
+        stage.Private(pham, XiDachHoangGiaWire.MultiState, XiDachHoangGiaFrames.MultiState(pham.Session.UserId, stage.Room(150_000, NoAutoDraw), null, "g-1"));
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Private(pham, XiDachWire.LeaveTableResult, XiDachFrames.LeaveTable(stage.Room(150_000, NoAutoDraw), "l-1"));
+        stage.Private(pham, XiDachHoangGiaWire.LeaveTableResult, XiDachHoangGiaFrames.LeaveTable(stage.Room(150_000, NoAutoDraw), "l-1"));
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Private(pham, XiDachWire.LeaveGameResult, XiDachFrames.LeaveGame("lg-1"));
+        stage.Private(pham, XiDachHoangGiaWire.LeaveGameResult, XiDachHoangGiaFrames.LeaveGame("lg-1"));
         stage.After(TimeSpan.FromMilliseconds(10));
         stage.Setting(pham, "a-1", (true, 18));
         stage.After(TimeSpan.FromMilliseconds(10));
@@ -416,8 +417,8 @@ public sealed partial class HoangGiaWireGoldenTests
 
         string[] codes =
         [
-            XiDachWire.BetFailed, XiDachWire.WalletTooLow, XiDachWire.NotEnoughToPlay, XiDachWire.BettingOver, XiDachWire.AutoDrawn,
-            XiDachWire.KeepForDoubleLoss, XiDachWire.CrossNeedsMain, XiDachWire.SentAway, XiDachWire.TableNotThere, XiDachWire.Maintenance,
+            XiDachHoangGiaWire.BetFailed, XiDachHoangGiaWire.WalletTooLow, XiDachHoangGiaWire.NotEnoughToPlay, XiDachHoangGiaWire.BettingOver, XiDachHoangGiaWire.AutoDrawn,
+            XiDachHoangGiaWire.KeepForDoubleLoss, XiDachHoangGiaWire.CrossNeedsMain, XiDachHoangGiaWire.SentAway, XiDachHoangGiaWire.TableNotThere, XiDachHoangGiaWire.Maintenance,
             Cc30Wire.ServerMaintain, "0016",
         ];
         foreach (var code in codes)
@@ -426,44 +427,44 @@ public sealed partial class HoangGiaWireGoldenTests
             stage.Refuse(pham, "e-" + code, code);
         }
 
-        // 2021 shows its words: a full table, a bet at another table (XiDachSession.cs:496-499), a ban's (XiDachGame.RefuseBanned).
+        // 2021 shows its words: a full table, a bet at another table (XiDachHoangGiaSession.cs:496-499), a ban's (XiDachHoangGiaGame.RefuseBanned).
         string[] sayings = ["Bàn đã đủ người", "Bạn đang có cược ở bàn khác, xin chờ ván đó kết thúc.", "Tài khoản bị khoá game này."];
         foreach (var words in sayings)
         {
             stage.After(TimeSpan.FromMilliseconds(10));
-            stage.Private(pham, XiDachWire.Error, XiDachFrames.Error(XiDachWire.Message, "w-1", words));
+            stage.Private(pham, XiDachHoangGiaWire.Error, XiDachHoangGiaFrames.Error(XiDachHoangGiaWire.Message, "w-1", words));
         }
 
         stage.After(TimeSpan.FromMilliseconds(10));
-        stage.Refuse(pham, null, XiDachWire.BetFailed);
+        stage.Refuse(pham, null, XiDachHoangGiaWire.BetFailed);
 
         // lu, on the lobby's channel: the bytes of its data.
-        lines.Add("lobby lu " + XiDachFrames.RoomUpdate(stage.Room(150_000, NoAutoDraw)).ToJsonString());
+        lines.Add("lobby lu " + XiDachHoangGiaFrames.RoomUpdate(stage.Room(150_000, NoAutoDraw)).ToJsonString());
     }
 
     /// <summary>The REST bodies under API_URL (docs/HOP-DONG-XI-HOANG-GIA.md §10): a page of history of each kind of table, the top winners.</summary>
     private static void RestBodies(List<string> lines)
     {
-        var dealer = new XiDachHistoryCards(["9H", "7H", "5B"], "21", XiDachWire.Point);
-        XiDachHistoryRound[] rounds =
+        var dealer = new XiDachHoangGiaHistoryCards(["9H", "7H", "5B"], "21", XiDachHoangGiaWire.Point);
+        XiDachHoangGiaHistoryRound[] rounds =
         [
             new(false, 7_001, T0.ToUnixTimeMilliseconds(), dealer,
-                [new XiDachHistoryHand(0, new(["MR", "4C", "3C"], "17", XiDachWire.Point), XiDachRestBodies.HistoryLose, new(0, 5_000, -5_000), [new(1, 1_000, -1_000)])],
-                [new XiDachHistoryCross("binh", 1_000, 15_000, ["8C", "8B"])]),
-            new(true, 9_001, T0.ToUnixTimeMilliseconds(), new(["8H", "6B", "2B"], "16", XiDachWire.Point),
+                [new XiDachHoangGiaHistoryHand(0, new(["MR", "4C", "3C"], "17", XiDachHoangGiaWire.Point), XiDachHoangGiaRestBodies.HistoryLose, new(0, 5_000, -5_000), [new(1, 1_000, -1_000)])],
+                [new XiDachHoangGiaHistoryCross("binh", 1_000, 15_000, ["8C", "8B"])]),
+            new(true, 9_001, T0.ToUnixTimeMilliseconds(), new(["8H", "6B", "2B"], "16", XiDachHoangGiaWire.Point),
                 [
-                    new XiDachHistoryHand(0, new(["9C", "5R", "5C"], "19", XiDachWire.Point), XiDachRestBodies.HistoryWin, new(0, 10_000, 10_000), [new(1, 1_000, -1_000)]),
-                    new XiDachHistoryHand(1, new(["3B", "3H", "KC"], "16", XiDachWire.Point), XiDachRestBodies.HistoryTie, new(0, 5_000, 0), [new(2, 2_000, 30_000)]),
+                    new XiDachHoangGiaHistoryHand(0, new(["9C", "5R", "5C"], "19", XiDachHoangGiaWire.Point), XiDachHoangGiaRestBodies.HistoryWin, new(0, 10_000, 10_000), [new(1, 1_000, -1_000)]),
+                    new XiDachHoangGiaHistoryHand(1, new(["3B", "3H", "KC"], "16", XiDachHoangGiaWire.Point), XiDachHoangGiaRestBodies.HistoryTie, new(0, 5_000, 0), [new(2, 2_000, 30_000)]),
                 ],
                 []),
-            new(false, 7_002, T0.ToUnixTimeMilliseconds(), dealer, [], [new XiDachHistoryCross("an", 1_000, -1_000, ["2C", "9B"])]),
+            new(false, 7_002, T0.ToUnixTimeMilliseconds(), dealer, [], [new XiDachHoangGiaHistoryCross("an", 1_000, -1_000, ["2C", "9B"])]),
         ];
         foreach (var round in rounds)
         {
-            lines.Add("rest history " + XiDachRestBodies.UserHistory([round], 1, 3).ToJsonString());
+            lines.Add("rest history " + XiDachHoangGiaRestBodies.UserHistory([round], 1, 3).ToJsonString());
         }
 
-        lines.Add("rest top " + XiDachRestBodies.TopWinners([new XiDachWinner("an", 1_250_000, "avatar_03"), new XiDachWinner("thanhtung", 900_000, "avatar_11")]).ToJsonString());
+        lines.Add("rest top " + XiDachHoangGiaRestBodies.TopWinners([new XiDachHoangGiaWinner("an", 1_250_000, "avatar_03"), new XiDachHoangGiaWinner("thanhtung", 900_000, "avatar_11")]).ToJsonString());
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -482,15 +483,15 @@ public sealed partial class HoangGiaWireGoldenTests
 
         public Cc30Session Session => session;
 
-        public XiDachWatch? Watch { get; set; }
+        public XiDachHoangGiaWatch? Watch { get; set; }
     }
 
     /// <summary>A cc30 game for the sockets' sake: Xì Dách's service id and gid; its seat is never asked for.</summary>
     private sealed class XiDachService : ICc30Game
     {
-        public string ServiceId => XiDachWire.ServiceId;
+        public string ServiceId => XiDachHoangGiaWire.ServiceId;
 
-        public short GameId => XiDachHosting.GameId;
+        public short GameId => XiDachVariants.HoangGiaGameId;
 
         public ICc30Seat Seat(Cc30Session socket) => throw new InvalidOperationException("The golden tells the frames itself: no seat is made.");
 
@@ -505,7 +506,7 @@ public sealed partial class HoangGiaWireGoldenTests
         private readonly List<string> _lines;
         private readonly SortedDictionary<string, int> _tally;
         private readonly List<Socket> _sockets = [];
-        private readonly List<XiDachWatch> _watches = [];
+        private readonly List<XiDachHoangGiaWatch> _watches = [];
         private long? _toldSeq;
         private DateTimeOffset? _next;
         private DateTimeOffset _lastLook;
@@ -556,7 +557,7 @@ public sealed partial class HoangGiaWireGoldenTests
                 throw new InvalidOperationException($"The {_scenario} scenario goes back from {Now:O} to {moment:O}.");
             }
 
-            for (var tick = _lastLook + XiDachNarrator.Tick; tick < moment; tick = _lastLook + XiDachNarrator.Tick)
+            for (var tick = _lastLook + XiDachHoangGiaNarrator.Tick; tick < moment; tick = _lastLook + XiDachHoangGiaNarrator.Tick)
             {
                 Look(tick);
             }
@@ -588,7 +589,7 @@ public sealed partial class HoangGiaWireGoldenTests
         private void Wake() => Look(Now);
 
         /// <summary>
-        /// One look (XiDachNarrator.TellAsync, TellTableAsync): a table whose seq moved, or whose next moment came, is read whole and told to
+        /// One look (XiDachHoangGiaNarrator.TellAsync, TellTableAsync): a table whose seq moved, or whose next moment came, is read whole and told to
         /// every socket watching it, in the order they came; the next moment is taken from the round's timeline.
         /// </summary>
         private void Look(DateTimeOffset at)
@@ -607,7 +608,7 @@ public sealed partial class HoangGiaWireGoldenTests
 
             var read = Read with { Clock = at };
             _toldSeq = read.Table.Seq;
-            _next = read.Round is { } round ? XiDachTimeline.Of(round).NextChange(at) : null;
+            _next = read.Round is { } round ? XiDachHoangGiaTimeline.Of(round).NextChange(at) : null;
             var wallets = WalletsOf(read);
             foreach (var watch in _watches)
             {
@@ -617,7 +618,7 @@ public sealed partial class HoangGiaWireGoldenTests
             Drain();
         }
 
-        /// <summary>The wallets of everyone seated or in the round of a public table, none for a solo one (XiDachNarrator.WalletsAsync).</summary>
+        /// <summary>The wallets of everyone seated or in the round of a public table, none for a solo one (XiDachHoangGiaNarrator.WalletsAsync).</summary>
         private Dictionary<long, long> WalletsOf(XiDachTableRead read)
         {
             if (read.Table.Solo)
@@ -631,7 +632,7 @@ public sealed partial class HoangGiaWireGoldenTests
                 .ToDictionary(player => player, player => Wallets[player]);
         }
 
-        /// <summary>A player's balance moved: its watches show it from their next frame (XiDachNarrator.Offer).</summary>
+        /// <summary>A player's balance moved: its watches show it from their next frame (XiDachHoangGiaNarrator.Offer).</summary>
         private void Offer(long player)
         {
             foreach (var watch in _watches.Where(watch => watch.PlayerId == player))
@@ -658,38 +659,38 @@ public sealed partial class HoangGiaWireGoldenTests
         }
 
         // -----------------------------------------------------------------------------------------------------------------
-        // The session's answers (XiDachSession.cs), each as it builds it
+        // The session's answers (XiDachHoangGiaSession.cs), each as it builds it
         // -----------------------------------------------------------------------------------------------------------------
 
-        /// <summary>The lobby's room for a player (XiDachSession.RoomAsync, XiDachSession.cs:618-631): the public tables, ordered by stake and id.</summary>
-        public XiDachRoom Room(long wallet, (bool Enabled, int Score) setting)
+        /// <summary>The lobby's room for a player (XiDachHoangGiaSession.RoomAsync, XiDachHoangGiaSession.cs:618-631): the public tables, ordered by stake and id.</summary>
+        public XiDachHoangGiaRoom Room(long wallet, (bool Enabled, int Score) setting)
         {
             var tables = PublicTables
                 .Select(table => (Table: table, Seated: table.Id == Read.Table.Id ? Read.Seats.Count + Read.Guests.Count : 0))
                 .OrderBy(listed => listed.Table.Stake).ThenBy(listed => listed.Table.Id)
                 .ToList();
             var reachable = tables.Where(t => t.Table.Entry <= wallet).OrderByDescending(t => t.Table.Stake).Select(t => t.Table).FirstOrDefault();
-            return new XiDachRoom(
-                [.. tables.Select(t => new XiDachListedTable(XiDachWire.TableId(t.Table.Id), t.Table.Stake, t.Table.Entry, t.Seated, t.Table.Capacity))],
+            return new XiDachHoangGiaRoom(
+                [.. tables.Select(t => new XiDachHoangGiaListedTable(XiDachHoangGiaWire.TableId(t.Table.Id), t.Table.Stake, t.Table.Entry, t.Seated, t.Table.Capacity))],
                 Replay: null,
-                QuickPlay: reachable is null ? null : new XiDachLevel(reachable.Stake, reachable.Entry),
-                Solo: new XiDachLevel(XiDachRoundStore.SoloLimits.Stake, XiDachRoundStore.SoloLimits.MainMost),
-                AutoDraw: XiDachFrames.AutoDraw(setting.Enabled, setting.Score));
+                QuickPlay: reachable is null ? null : new XiDachHoangGiaLevel(reachable.Stake, reachable.Entry),
+                Solo: new XiDachHoangGiaLevel(XiDachRoundStore.SoloLimits.Stake, XiDachRoundStore.SoloLimits.MainMost),
+                AutoDraw: XiDachHoangGiaFrames.AutoDraw(setting.Enabled, setting.Score));
         }
 
-        /// <summary>The table as jtr and mst carry it (XiDachSession.TableFrame, XiDachSession.cs:607-617).</summary>
-        private static JsonObject TableFrame(XiDachTableRead read, XiDachPhase phase)
+        /// <summary>The table as jtr and mst carry it (XiDachHoangGiaSession.TableFrame, XiDachHoangGiaSession.cs:607-617).</summary>
+        private static JsonObject TableFrame(XiDachTableRead read, XiDachHoangGiaPhase phase)
         {
             var table = read.Table;
-            return XiDachFrames.Table(
-                new XiDachTableInfo(XiDachWire.TableId(table.Id), table.Id, table.Solo, table.Capacity, table.Stake, table.MainMost, table.SideMost, read.Seats.Count),
+            return XiDachHoangGiaFrames.Table(
+                new XiDachHoangGiaTableInfo(XiDachHoangGiaWire.TableId(table.Id), table.Id, table.Solo, table.Capacity, table.Stake, table.MainMost, table.SideMost, read.Seats.Count),
                 phase.Number,
                 phase.Starts.ToUnixTimeMilliseconds(),
                 phase.Ends.ToUnixTimeMilliseconds());
         }
 
-        /// <summary>The socket's watch of the table (XiDachSession.WatchAtAsync, XiDachSession.cs:556-588): a solo table always draws at 16.</summary>
-        private XiDachWatch WatchAt(Socket socket, (bool Enabled, int Score) setting)
+        /// <summary>The socket's watch of the table (XiDachHoangGiaSession.WatchAtAsync, XiDachHoangGiaSession.cs:556-588): a solo table always draws at 16.</summary>
+        private XiDachHoangGiaWatch WatchAt(Socket socket, (bool Enabled, int Score) setting)
         {
             if (socket.Watch is { } kept && kept.TableId == Read.Table.Id)
             {
@@ -698,46 +699,46 @@ public sealed partial class HoangGiaWireGoldenTests
             }
 
             var (enabled, score) = Read.Table.Solo ? (true, AutoDraw.LeastTarget) : setting;
-            var watch = new XiDachWatch(
+            var watch = new XiDachHoangGiaWatch(
                 socket.Session,
                 Read.Table.Id,
-                new XiDachViewer(socket.PlayerId, socket.Session.DisplayName, Cc30Rest.AvatarOf(socket.PlayerId), Wallets[socket.PlayerId], enabled, score));
+                new XiDachHoangGiaViewer(socket.PlayerId, socket.Session.DisplayName, Cc30Rest.AvatarOf(socket.PlayerId), Wallets[socket.PlayerId], enabled, score));
             socket.Watch = watch;
             _watches.Add(watch);
             return watch;
         }
 
-        /// <summary>client-join-game-result at no table (XiDachSession.JoinGameAsync): the lobby.</summary>
+        /// <summary>client-join-game-result at no table (XiDachHoangGiaSession.JoinGameAsync): the lobby.</summary>
         public void Lobby(Socket socket, string commandId, (bool Enabled, int Score) setting)
         {
             var wallet = Wallets[socket.PlayerId];
-            Private(socket, XiDachWire.JoinGameResult, XiDachFrames.JoinGameResult(
+            Private(socket, XiDachHoangGiaWire.JoinGameResult, XiDachHoangGiaFrames.JoinGameResult(
                 Room(wallet, setting), socket.Session.UserId, socket.Session.DisplayName, Cc30Rest.AvatarOf(socket.PlayerId), wallet, null, commandId));
         }
 
-        /// <summary>jtr naming the command (XiDachSession.SeatedAsync), then the look it woke.</summary>
+        /// <summary>jtr naming the command (XiDachHoangGiaSession.SeatedAsync), then the look it woke.</summary>
         public void JoinTable(Socket socket, string commandId, (bool Enabled, int Score) setting)
         {
             var watch = WatchAt(socket, setting);
             var read = Read with { Clock = Now };
-            watch.Tell(read, read.Clock, WalletsOf(read), XiDachWire.JoinTableResult, commandId, (player, phase) =>
-                XiDachFrames.JoinTableResult(socket.Session.UserId, XiDachWire.TableId(read.Table.Id), player, TableFrame(read, phase), commandId));
+            watch.Tell(read, read.Clock, WalletsOf(read), XiDachHoangGiaWire.JoinTableResult, commandId, (player, phase) =>
+                XiDachHoangGiaFrames.JoinTableResult(socket.Session.UserId, XiDachHoangGiaWire.TableId(read.Table.Id), player, TableFrame(read, phase), commandId));
             Drain();
             Wake();
         }
 
-        /// <summary>glt ⇒ mst at the player's table (XiDachSession.LatestAsync): it wakes nobody.</summary>
+        /// <summary>glt ⇒ mst at the player's table (XiDachHoangGiaSession.LatestAsync): it wakes nobody.</summary>
         public void Latest(Socket socket, string commandId, (bool Enabled, int Score) setting)
         {
             var watch = WatchAt(socket, setting);
             var read = Read with { Clock = Now };
             var room = Room(Wallets[socket.PlayerId], setting);
-            watch.Tell(read, read.Clock, WalletsOf(read), XiDachWire.MultiState, commandId, (player, phase) =>
-                XiDachFrames.MultiState(socket.Session.UserId, room, (XiDachWire.TableId(read.Table.Id), player, TableFrame(read, phase)), commandId));
+            watch.Tell(read, read.Clock, WalletsOf(read), XiDachHoangGiaWire.MultiState, commandId, (player, phase) =>
+                XiDachHoangGiaFrames.MultiState(socket.Session.UserId, room, (XiDachHoangGiaWire.TableId(read.Table.Id), player, TableFrame(read, phase)), commandId));
             Drain();
         }
 
-        /// <summary>A command's answer: the table read again and the socket's state naming the command (XiDachSession.AnswerAsync).</summary>
+        /// <summary>A command's answer: the table read again and the socket's state naming the command (XiDachHoangGiaSession.AnswerAsync).</summary>
         public void Answer(Socket socket, string answerName, string commandId)
         {
             var read = Read with { Clock = Now };
@@ -746,17 +747,17 @@ public sealed partial class HoangGiaWireGoldenTests
             Wake();
         }
 
-        /// <summary>client-leave-table: the seat ends, the watch with it, ltb with the lobby (XiDachSession.LeaveAsync).</summary>
+        /// <summary>client-leave-table: the seat ends, the watch with it, ltb with the lobby (XiDachHoangGiaSession.LeaveAsync).</summary>
         public void Leave(Socket socket, string commandId, (bool Enabled, int Score) setting)
         {
             Write(read => read with { Seats = [.. read.Seats.Where(seat => seat.PlayerId != socket.PlayerId)] });
             _watches.Remove(socket.Watch!);
             socket.Watch = null;
-            Private(socket, XiDachWire.LeaveTableResult, XiDachFrames.LeaveTable(Room(Wallets[socket.PlayerId], setting), commandId));
+            Private(socket, XiDachHoangGiaWire.LeaveTableResult, XiDachHoangGiaFrames.LeaveTable(Room(Wallets[socket.PlayerId], setting), commandId));
             Wake();
         }
 
-        /// <summary>ust (XiDachSession.SetAutoDrawAsync): the setting, and the watch's from its next frame.</summary>
+        /// <summary>ust (XiDachHoangGiaSession.SetAutoDrawAsync): the setting, and the watch's from its next frame.</summary>
         public void Setting(Socket socket, string? commandId, (bool Enabled, int Score) setting)
         {
             if (socket.Watch is { } watch)
@@ -764,22 +765,22 @@ public sealed partial class HoangGiaWireGoldenTests
                 watch.Viewer = watch.Viewer with { AutoDraw = setting.Enabled, AutoDrawScore = setting.Score };
             }
 
-            var answer = new JsonObject { ["adc"] = XiDachFrames.AutoDraw(setting.Enabled, setting.Score) };
+            var answer = new JsonObject { ["adc"] = XiDachHoangGiaFrames.AutoDraw(setting.Enabled, setting.Score) };
             if (commandId is not null)
             {
                 answer["cId"] = commandId;
                 answer["commandId"] = commandId;
             }
 
-            Private(socket, XiDachWire.SettingResult, answer);
+            Private(socket, XiDachHoangGiaWire.SettingResult, answer);
         }
 
-        /// <summary>ep with one code (XiDachSession.Refuse).</summary>
-        public void Refuse(Socket socket, string? commandId, string code) => Private(socket, XiDachWire.Error, XiDachFrames.Error(code, commandId));
+        /// <summary>ep with one code (XiDachHoangGiaSession.Refuse).</summary>
+        public void Refuse(Socket socket, string? commandId, string code) => Private(socket, XiDachHoangGiaWire.Error, XiDachHoangGiaFrames.Error(code, commandId));
 
         public void Private(Socket socket, string eventName, JsonNode data)
         {
-            socket.Session.SendPrivate(eventName, data, XiDachWire.ServiceId);
+            socket.Session.SendPrivate(eventName, data, XiDachHoangGiaWire.ServiceId);
             Drain();
         }
 
@@ -1260,7 +1261,7 @@ public sealed partial class HoangGiaWireGoldenTests
     // ---------------------------------------------------------------------------------------------------------------------
 
     private static XiDachTableRow Public(long id, long stake, long entry, long mainMost, long sideLeast, long sideMost, bool alwaysOn) =>
-        new(id, XiDachHosting.GameId, XiDachTableKind.Public, null, stake, entry, mainMost, sideLeast, sideMost, 5, alwaysOn, 0);
+        new(id, XiDachVariants.HoangGiaGameId, XiDachTableKind.Public, null, stake, entry, mainMost, sideLeast, sideMost, 5, alwaysOn, 0);
 
     /// <summary>
     /// A card by the CLIENT's code (CARDS_CODE, Config3966.ts:393: ranks A 2-9 M J Q K, suits C R H B), read here by the client's own table

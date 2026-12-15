@@ -7,22 +7,22 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Protocol.Cc30;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
-namespace Platform.GameHost.Games.XiDach;
+namespace Platform.GameHost.Games.XiDach.HoangGia;
 
 /// <summary>What every Xì Dách seat of the host shares; what is no game's is the socket's (<see cref="Cc30Services"/>).</summary>
-internal sealed record XiDachServices(XiDachRoundStore Store, ILedgerAccounts Ledger, DatabaseWork Database, XiDachNarrator Narrator, IRandomSource Random, TimeProvider Time);
+internal sealed record XiDachHoangGiaServices(XiDachRoundStore Store, ILedgerAccounts Ledger, DatabaseWork Database, XiDachHoangGiaNarrator Narrator, IRandomSource Random, TimeProvider Time);
 
 /// <summary>Xì Hoàng Gia on the host's cc30 socket (<see cref="ICc30Game"/>, service "3966").</summary>
-internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers) : ICc30Game
+internal sealed class XiDachHoangGiaGame(XiDachHoangGiaServices services, ILoggerFactory loggers) : ICc30Game
 {
-    private readonly ILogger _logger = loggers.CreateLogger<XiDachSession>();
+    private readonly ILogger _logger = loggers.CreateLogger<XiDachHoangGiaSession>();
 
-    public string ServiceId => XiDachWire.ServiceId;
+    public string ServiceId => XiDachHoangGiaWire.ServiceId;
 
     /// <inheritdoc />
-    public short GameId => XiDachHosting.GameId;
+    public short GameId => XiDachVariants.HoangGiaGameId;
 
     /// <summary>
     /// A seat (solo or public), a bet of any gate (a cross bet too), a solo table's next round: refused to a person banned from the game (part B2, Q5).
@@ -30,15 +30,15 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
     /// </summary>
     public static readonly FrozenSet<string> StakeRequests = new[]
     {
-        XiDachWire.JoinSolo,
-        XiDachWire.JoinTable,
-        XiDachWire.QuickPlay,
-        XiDachWire.PlayAgain,
-        XiDachWire.SoloBet,
-        XiDachWire.SoloSideBet,
+        XiDachHoangGiaWire.JoinSolo,
+        XiDachHoangGiaWire.JoinTable,
+        XiDachHoangGiaWire.QuickPlay,
+        XiDachHoangGiaWire.PlayAgain,
+        XiDachHoangGiaWire.SoloBet,
+        XiDachHoangGiaWire.SoloSideBet,
         Cc30Wire.Bet,
-        XiDachWire.SideBet,
-        XiDachWire.NextGame,
+        XiDachHoangGiaWire.SideBet,
+        XiDachHoangGiaWire.NextGame,
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <inheritdoc />
@@ -46,12 +46,12 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
 
     /// <summary>Xì Dách's error shows its words (2021, metaData.msg): the ban said as it is.</summary>
     public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
-        socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(XiDachWire.Message, commandId, words), XiDachWire.ServiceId);
+        socket.SendPrivate(XiDachHoangGiaWire.Error, XiDachHoangGiaFrames.Error(XiDachHoangGiaWire.Message, commandId, words), XiDachHoangGiaWire.ServiceId);
 
     /// <summary>A chat ban said as Xì Dách's error says words (2021): the writer reads it, the table nothing.</summary>
     public void RefuseChat(Cc30Session socket, string? commandId, string words) => RefuseBanned(socket, commandId, words);
 
-    public ICc30Seat Seat(Cc30Session socket) => new XiDachSession(socket, services, _logger);
+    public ICc30Seat Seat(Cc30Session socket) => new XiDachHoangGiaSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Narrator.Offer(balances);
 }
@@ -62,15 +62,15 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
 /// transaction of the store, and its answer is sent after its COMMIT through the socket's watch — the same frame the narrator tells,
 /// naming the command. The public tables come with step F of the plan.
 /// </summary>
-internal sealed partial class XiDachSession : ICc30Seat
+internal sealed partial class XiDachHoangGiaSession : ICc30Seat
 {
     private readonly Cc30Session _socket;
-    private readonly XiDachServices _services;
+    private readonly XiDachHoangGiaServices _services;
     private readonly ILogger _logger;
     private readonly Lock _lock = new();
-    private XiDachWatch? _watch;
+    private XiDachHoangGiaWatch? _watch;
 
-    public XiDachSession(Cc30Session socket, XiDachServices services, ILogger logger)
+    public XiDachHoangGiaSession(Cc30Session socket, XiDachHoangGiaServices services, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(services);
@@ -100,23 +100,23 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         Cc30Wire.JoinGame => JoinGameAsync(commandId, stop),
         Cc30Wire.LatestState => LatestAsync(commandId, stop),
-        XiDachWire.WalletInfo => QuickPlayAsync(commandId, stop),
-        XiDachWire.JoinSolo => JoinSoloAsync(commandId, stop),
+        XiDachHoangGiaWire.WalletInfo => QuickPlayAsync(commandId, stop),
+        XiDachHoangGiaWire.JoinSolo => JoinSoloAsync(commandId, stop),
         Cc30Wire.LeaveTable => LeaveAsync(commandId, stop),
-        XiDachWire.SoloBet => SoloBetAsync(data, commandId, XiDachWire.SoloBetResult, stop),
-        XiDachWire.SoloSideBet => SoloBetAsync(data, commandId, XiDachWire.SoloSideBetResult, stop),
-        XiDachWire.ConfirmBet => ConfirmAsync(commandId, stop),
-        XiDachWire.NextGame => NextGameAsync(commandId, stop),
-        XiDachWire.SoloDraw => DrawAsync(data, commandId, stop),
-        XiDachWire.Stand => StandAsync(commandId, stop),
-        XiDachWire.SetAutoDraw => SetAutoDrawAsync(data, commandId, stop),
+        XiDachHoangGiaWire.SoloBet => SoloBetAsync(data, commandId, XiDachHoangGiaWire.SoloBetResult, stop),
+        XiDachHoangGiaWire.SoloSideBet => SoloBetAsync(data, commandId, XiDachHoangGiaWire.SoloSideBetResult, stop),
+        XiDachHoangGiaWire.ConfirmBet => ConfirmAsync(commandId, stop),
+        XiDachHoangGiaWire.NextGame => NextGameAsync(commandId, stop),
+        XiDachHoangGiaWire.SoloDraw => DrawAsync(data, commandId, stop),
+        XiDachHoangGiaWire.Stand => StandAsync(commandId, stop),
+        XiDachHoangGiaWire.SetAutoDraw => SetAutoDrawAsync(data, commandId, stop),
         Cc30Wire.ReadChat => ReadChatAsync(stop),
         Cc30Wire.SendChat => ChatAsync(data),
-        XiDachWire.JoinTable => JoinPublicAsync(data, commandId, byLevel: false, stop),
-        XiDachWire.QuickPlay or XiDachWire.PlayAgain => JoinPublicAsync(data, commandId, byLevel: true, stop),
+        XiDachHoangGiaWire.JoinTable => JoinPublicAsync(data, commandId, byLevel: false, stop),
+        XiDachHoangGiaWire.QuickPlay or XiDachHoangGiaWire.PlayAgain => JoinPublicAsync(data, commandId, byLevel: true, stop),
         Cc30Wire.Bet => PublicBetAsync(data, commandId, side: false, stop),
-        XiDachWire.SideBet => PublicBetAsync(data, commandId, side: true, stop),
-        XiDachWire.Draw => DrawAsync(data, commandId, stop),
+        XiDachHoangGiaWire.SideBet => PublicBetAsync(data, commandId, side: true, stop),
+        XiDachHoangGiaWire.Draw => DrawAsync(data, commandId, stop),
         _ => Ignored(eventName),
     };
 
@@ -137,20 +137,20 @@ internal sealed partial class XiDachSession : ICc30Seat
         if (read is null)
         {
             _socket.SendPrivate(
-                XiDachWire.JoinGameResult,
-                XiDachFrames.JoinGameResult(room, _socket.UserId, _socket.DisplayName, Cc30Rest.AvatarOf(PlayerId), wallet, null, commandId),
-                XiDachWire.ServiceId);
+                XiDachHoangGiaWire.JoinGameResult,
+                XiDachHoangGiaFrames.JoinGameResult(room, _socket.UserId, _socket.DisplayName, Cc30Rest.AvatarOf(PlayerId), wallet, null, commandId),
+                XiDachHoangGiaWire.ServiceId);
             return;
         }
 
         var watch = await WatchAtAsync(read, wallet, stop);
-        watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachWire.JoinGameResult, commandId, (player, phase) => XiDachFrames.JoinGameResult(
+        watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachHoangGiaWire.JoinGameResult, commandId, (player, phase) => XiDachHoangGiaFrames.JoinGameResult(
             room,
             _socket.UserId,
             _socket.DisplayName,
             Cc30Rest.AvatarOf(PlayerId),
             wallet,
-            (XiDachWire.TableId(read.Table.Id), player, TableFrame(read, phase)),
+            (XiDachHoangGiaWire.TableId(read.Table.Id), player, TableFrame(read, phase)),
             commandId));
         await _socket.RenewTokenAsync(stop);
     }
@@ -164,21 +164,21 @@ internal sealed partial class XiDachSession : ICc30Seat
         if (seatedAt is { } table && await ReadSeatedAsync(table, stop) is { } read)
         {
             var watch = await WatchAtAsync(read, wallet, stop);
-            watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachWire.MultiState, commandId, (player, phase) =>
-                XiDachFrames.MultiState(_socket.UserId, room, (XiDachWire.TableId(read.Table.Id), player, TableFrame(read, phase)), commandId));
+            watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachHoangGiaWire.MultiState, commandId, (player, phase) =>
+                XiDachHoangGiaFrames.MultiState(_socket.UserId, room, (XiDachHoangGiaWire.TableId(read.Table.Id), player, TableFrame(read, phase)), commandId));
             await _socket.RenewTokenAsync(stop);
             return;
         }
 
         Unwatch();
-        _socket.SendPrivate(XiDachWire.MultiState, XiDachFrames.MultiState(_socket.UserId, room, null, commandId), XiDachWire.ServiceId);
+        _socket.SendPrivate(XiDachHoangGiaWire.MultiState, XiDachHoangGiaFrames.MultiState(_socket.UserId, room, null, commandId), XiDachHoangGiaWire.ServiceId);
     }
 
     /// <summary><c>uwi</c> ⇒ <c>qpr</c> (GS:1236-1259): the quick play button's level for the wallet now.</summary>
     private async Task QuickPlayAsync(string? commandId, CancellationToken stop)
     {
         var room = await RoomAsync(await WalletAsync(stop), stop);
-        _socket.SendPrivate(XiDachWire.QuickPlayResult, XiDachFrames.QuickPlay(room.QuickPlay, commandId), XiDachWire.ServiceId);
+        _socket.SendPrivate(XiDachHoangGiaWire.QuickPlayResult, XiDachHoangGiaFrames.QuickPlay(room.QuickPlay, commandId), XiDachHoangGiaWire.ServiceId);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -198,9 +198,9 @@ internal sealed partial class XiDachSession : ICc30Seat
         {
             RefuseSaying(commandId, answer.Refusal switch
             {
-                XiDachRefusal.NotEnoughMoney => XiDachWire.NotEnoughToPlay,
+                XiDachRefusal.NotEnoughMoney => XiDachHoangGiaWire.NotEnoughToPlay,
                 XiDachRefusal.SwitchClosed => Cc30Wire.ServerMaintain,
-                _ => XiDachWire.Message,
+                _ => XiDachHoangGiaWire.Message,
             }, answer.Refusal == XiDachRefusal.Elsewhere ? ElsewhereWords : null);
             return;
         }
@@ -228,14 +228,14 @@ internal sealed partial class XiDachSession : ICc30Seat
                 .Select(listed => (long?)listed.Table.Id)
                 .FirstOrDefault();
         }
-        else if (XiDachWire.TryParseTableId(Text(data, "tableId"), out var named))
+        else if (XiDachHoangGiaWire.TryParseTableId(Text(data, "tableId"), out var named))
         {
             table = named;
         }
 
         if (table is not { } chosen)
         {
-            RefuseSaying(commandId, XiDachWire.Message, FullWords);
+            RefuseSaying(commandId, XiDachHoangGiaWire.Message, FullWords);
             return;
         }
 
@@ -244,9 +244,9 @@ internal sealed partial class XiDachSession : ICc30Seat
         {
             RefuseSaying(commandId, answer.Refusal switch
             {
-                XiDachRefusal.NotEnoughMoney => XiDachWire.NotEnoughToPlay,
+                XiDachRefusal.NotEnoughMoney => XiDachHoangGiaWire.NotEnoughToPlay,
                 XiDachRefusal.SwitchClosed => Cc30Wire.ServerMaintain,
-                _ => XiDachWire.Message,
+                _ => XiDachHoangGiaWire.Message,
             }, answer.Refusal switch
             {
                 XiDachRefusal.Elsewhere => ElsewhereWords,
@@ -265,8 +265,8 @@ internal sealed partial class XiDachSession : ICc30Seat
         _services.Narrator.Wake();
         var read = await ReadSeatedAsync(table, stop) ?? throw new InvalidOperationException($"Xi Dach: player {PlayerId} is not at table {table} it was just seated at.");
         var watch = await WatchAtAsync(read, wallet, stop);
-        watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachWire.JoinTableResult, commandId, (player, phase) =>
-            XiDachFrames.JoinTableResult(_socket.UserId, XiDachWire.TableId(read.Table.Id), player, TableFrame(read, phase), commandId));
+        watch.Tell(read, read.Clock, await _services.Narrator.WalletsAsync(read, stop), XiDachHoangGiaWire.JoinTableResult, commandId, (player, phase) =>
+            XiDachHoangGiaFrames.JoinTableResult(_socket.UserId, XiDachHoangGiaWire.TableId(read.Table.Id), player, TableFrame(read, phase), commandId));
         await _socket.RenewTokenAsync(stop);
     }
 
@@ -279,11 +279,11 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         if (CurrentWatch() is not { } watch || commandId is null || !TryPublicAsks(data, side, out var asks))
         {
-            Refuse(commandId, XiDachWire.BetFailed);
+            Refuse(commandId, XiDachHoangGiaWire.BetFailed);
             return;
         }
 
-        await BetAsync(watch, data, commandId, asks, XiDachWire.StateUpdated, stop);
+        await BetAsync(watch, data, commandId, asks, XiDachHoangGiaWire.StateUpdated, stop);
     }
 
     /// <summary><c>client-leave-table-request</c> ⇒ <c>ltb</c> with the lobby (BBS:184-195) — refused while the player's money is in the round.</summary>
@@ -304,7 +304,7 @@ internal sealed partial class XiDachSession : ICc30Seat
         Unwatch();
         _services.Narrator.Wake();
         var room = await RoomAsync(await WalletAsync(stop), stop);
-        _socket.SendPrivate(XiDachWire.LeaveTableResult, XiDachFrames.LeaveTable(room, commandId), XiDachWire.ServiceId);
+        _socket.SendPrivate(XiDachHoangGiaWire.LeaveTableResult, XiDachHoangGiaFrames.LeaveTable(room, commandId), XiDachHoangGiaWire.ServiceId);
     }
 
     /// <summary>
@@ -314,9 +314,9 @@ internal sealed partial class XiDachSession : ICc30Seat
     /// </summary>
     private async Task SoloBetAsync(JsonObject data, string? commandId, string answerName, CancellationToken stop)
     {
-        if (CurrentWatch() is not { } watch || commandId is null || !TryAsks(data, answerName == XiDachWire.SoloBetResult, out var asks))
+        if (CurrentWatch() is not { } watch || commandId is null || !TryAsks(data, answerName == XiDachHoangGiaWire.SoloBetResult, out var asks))
         {
-            Refuse(commandId, XiDachWire.BetFailed);
+            Refuse(commandId, XiDachHoangGiaWire.BetFailed);
             return;
         }
 
@@ -324,12 +324,12 @@ internal sealed partial class XiDachSession : ICc30Seat
     }
 
     /// <summary>A bet request at the watched table's betting round: taken whole or refused whole, answered after its commit.</summary>
-    private async Task BetAsync(XiDachWatch watch, JsonObject data, string commandId, IReadOnlyList<BetAsk> asks, string answerName, CancellationToken stop)
+    private async Task BetAsync(XiDachHoangGiaWatch watch, JsonObject data, string commandId, IReadOnlyList<BetAsk> asks, string answerName, CancellationToken stop)
     {
         var read = await ReadSeatedAsync(watch.TableId, stop);
-        if (read?.Round is not { Status: XiDachRoundStatus.Betting } round || Text(data, "gn") is { } gn && gn != XiDachFrames.GameNumber(round.Gn))
+        if (read?.Round is not { Status: XiDachRoundStatus.Betting } round || Text(data, "gn") is { } gn && gn != XiDachHoangGiaFrames.GameNumber(round.Gn))
         {
-            Refuse(commandId, XiDachWire.BettingOver, XiDachWire.BetFailed);
+            Refuse(commandId, XiDachHoangGiaWire.BettingOver, XiDachHoangGiaWire.BetFailed);
             return;
         }
 
@@ -349,7 +349,7 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         if (CurrentWatch() is not { } watch)
         {
-            Refuse(commandId, XiDachWire.TableNotThere);
+            Refuse(commandId, XiDachHoangGiaWire.TableNotThere);
             return;
         }
 
@@ -358,7 +358,7 @@ internal sealed partial class XiDachSession : ICc30Seat
             await _services.Database.BoundedAsync(token => _services.Store.ConfirmBetsAsync(round.Id, PlayerId, token), stop);
         }
 
-        await AnswerAsync(watch, XiDachWire.ConfirmBetResult, commandId, stop);
+        await AnswerAsync(watch, XiDachHoangGiaWire.ConfirmBetResult, commandId, stop);
     }
 
     /// <summary><c>private-next-game</c> ("Ván mới") ⇒ <c>png</c>: the next round opens now, past what is left of the last one's end.</summary>
@@ -366,12 +366,12 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         if (CurrentWatch() is not { } watch)
         {
-            Refuse(commandId, XiDachWire.TableNotThere);
+            Refuse(commandId, XiDachHoangGiaWire.TableNotThere);
             return;
         }
 
         await _services.Database.BoundedAsync(token => _services.Store.OpenNextSoloAsync(watch.TableId, PlayerId, token), stop);
-        await AnswerAsync(watch, XiDachWire.NextGameResult, commandId, stop);
+        await AnswerAsync(watch, XiDachHoangGiaWire.NextGameResult, commandId, stop);
     }
 
     /// <summary>
@@ -383,7 +383,7 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         if (CurrentWatch() is not { } watch || commandId is null)
         {
-            Refuse(commandId, XiDachWire.TableNotThere);
+            Refuse(commandId, XiDachHoangGiaWire.TableNotThere);
             return;
         }
 
@@ -391,17 +391,17 @@ internal sealed partial class XiDachSession : ICc30Seat
         var solo = read?.Table.Solo ?? false;
         var hand = solo ? Number(data, "handId") ?? -1 : 0;
         // The round the draw was sent for (GS:689-699 sends its gn): one sent again into the next round draws nothing there (review 2026-11-06, L2).
-        if (read is { Round: { } round } && !(Text(data, "gn") is { } gn && gn != XiDachFrames.GameNumber(round.Gn)))
+        if (read is { Round: { } round } && !(Text(data, "gn") is { } gn && gn != XiDachHoangGiaFrames.GameNumber(round.Gn)))
         {
             var answer = await _services.Database.BoundedAsync(token => _services.Store.DrawAsync(round.Id, PlayerId, (int)hand, commandId, _services.Random, token), stop);
             if (answer.Refusal == XiDachRefusal.AutoDrawn)
             {
-                Refuse(commandId, XiDachWire.AutoDrawn);
+                Refuse(commandId, XiDachHoangGiaWire.AutoDrawn);
                 return;
             }
         }
 
-        await AnswerAsync(watch, solo ? XiDachWire.SoloDrawResult : XiDachWire.StateUpdated, commandId, stop);
+        await AnswerAsync(watch, solo ? XiDachHoangGiaWire.SoloDrawResult : XiDachHoangGiaWire.StateUpdated, commandId, stop);
     }
 
     /// <summary><c>client-stop-draw-card-request</c> — a stand, at a solo table too — ⇒ <c>state-updated</c> naming the command (GS:702-708).</summary>
@@ -409,7 +409,7 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         if (CurrentWatch() is not { } watch || commandId is null)
         {
-            Refuse(commandId, XiDachWire.TableNotThere);
+            Refuse(commandId, XiDachHoangGiaWire.TableNotThere);
             return;
         }
 
@@ -418,7 +418,7 @@ internal sealed partial class XiDachSession : ICc30Seat
             await _services.Database.BoundedAsync(token => _services.Store.StandAsync(round.Id, PlayerId, commandId, token), stop);
         }
 
-        await AnswerAsync(watch, XiDachWire.StateUpdated, commandId, stop);
+        await AnswerAsync(watch, XiDachHoangGiaWire.StateUpdated, commandId, stop);
     }
 
     /// <summary>
@@ -439,14 +439,14 @@ internal sealed partial class XiDachSession : ICc30Seat
             watch.Viewer = watch.Viewer with { AutoDraw = enabled, AutoDrawScore = score };
         }
 
-        var answer = new JsonObject { ["adc"] = XiDachFrames.AutoDraw(enabled, score) };
+        var answer = new JsonObject { ["adc"] = XiDachHoangGiaFrames.AutoDraw(enabled, score) };
         if (commandId is not null)
         {
             answer["cId"] = commandId;
             answer["commandId"] = commandId;
         }
 
-        _socket.SendPrivate(XiDachWire.SettingResult, answer, XiDachWire.ServiceId);
+        _socket.SendPrivate(XiDachHoangGiaWire.SettingResult, answer, XiDachHoangGiaWire.ServiceId);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -462,7 +462,7 @@ internal sealed partial class XiDachSession : ICc30Seat
 
     /// <summary>
     /// <c>chat-history</c> ({groupId, listMessageChat, serviceId}, as the other cc30 games') of the public table the socket watches — with its
-    /// lines from before this host started, once they are back (<see cref="XiDachNarrator.ChatHistoryAsync"/>).
+    /// lines from before this host started, once they are back (<see cref="XiDachHoangGiaNarrator.ChatHistoryAsync"/>).
     /// </summary>
     private async Task ReadChatAsync(CancellationToken stop)
     {
@@ -471,10 +471,10 @@ internal sealed partial class XiDachSession : ICc30Seat
             var lines = await _services.Narrator.ChatHistoryAsync(watch.TableId, stop);
             _socket.SendPrivate(Cc30Wire.ChatHistory, new JsonObject
             {
-                ["groupId"] = XiDachWire.TableId(watch.TableId),
+                ["groupId"] = XiDachHoangGiaWire.TableId(watch.TableId),
                 ["listMessageChat"] = lines,
-                ["serviceId"] = XiDachWire.ServiceId,
-            }, XiDachWire.ServiceId);
+                ["serviceId"] = XiDachHoangGiaWire.ServiceId,
+            }, XiDachHoangGiaWire.ServiceId);
         }
     }
 
@@ -509,7 +509,7 @@ internal sealed partial class XiDachSession : ICc30Seat
     private const string StillPlaying = "0016";
 
     /// <summary>After a command committed: the table read again, and the socket's state sent as the answer naming the command.</summary>
-    private async Task AnswerAsync(XiDachWatch watch, string answerName, string? commandId, CancellationToken stop)
+    private async Task AnswerAsync(XiDachHoangGiaWatch watch, string answerName, string? commandId, CancellationToken stop)
     {
         _services.Narrator.Wake();
         if (await ReadSeatedAsync(watch.TableId, stop) is { } read)
@@ -522,19 +522,19 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         var reason = answer switch
         {
-            { Refusal: XiDachRefusal.WrongPhase } => XiDachWire.BettingOver,
-            { Rule: BetRefusal.KeepForDoubleLoss } => XiDachWire.KeepForDoubleLoss,
-            { Rule: BetRefusal.NotEnoughMoney } => XiDachWire.WalletTooLow,
-            { Rule: BetRefusal.TargetHasNoMainBet } => XiDachWire.CrossNeedsMain,
+            { Refusal: XiDachRefusal.WrongPhase } => XiDachHoangGiaWire.BettingOver,
+            { Rule: BetRefusal.KeepForDoubleLoss } => XiDachHoangGiaWire.KeepForDoubleLoss,
+            { Rule: BetRefusal.NotEnoughMoney } => XiDachHoangGiaWire.WalletTooLow,
+            { Rule: BetRefusal.TargetHasNoMainBet } => XiDachHoangGiaWire.CrossNeedsMain,
             _ => null,
         };
         if (reason is null)
         {
-            Refuse(commandId, XiDachWire.BetFailed);
+            Refuse(commandId, XiDachHoangGiaWire.BetFailed);
         }
         else
         {
-            Refuse(commandId, reason, XiDachWire.BetFailed);
+            Refuse(commandId, reason, XiDachHoangGiaWire.BetFailed);
         }
     }
 
@@ -546,12 +546,12 @@ internal sealed partial class XiDachSession : ICc30Seat
     {
         foreach (var code in codes)
         {
-            _socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(code, commandId), XiDachWire.ServiceId);
+            _socket.SendPrivate(XiDachHoangGiaWire.Error, XiDachHoangGiaFrames.Error(code, commandId), XiDachHoangGiaWire.ServiceId);
         }
     }
 
     private void RefuseSaying(string? commandId, string code, string? words) =>
-        _socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(code, commandId, words), XiDachWire.ServiceId);
+        _socket.SendPrivate(XiDachHoangGiaWire.Error, XiDachHoangGiaFrames.Error(code, commandId, words), XiDachHoangGiaWire.ServiceId);
 
     /// <summary>The table read whole, when this player sits there.</summary>
     private async Task<XiDachTableRead?> ReadSeatedAsync(long tableId, CancellationToken stop)
@@ -560,7 +560,7 @@ internal sealed partial class XiDachSession : ICc30Seat
         return read is not null && read.Seats.Any(seat => seat.PlayerId == PlayerId) ? read : null;
     }
 
-    private async Task<XiDachWatch> WatchAtAsync(XiDachTableRead read, long wallet, CancellationToken stop)
+    private async Task<XiDachHoangGiaWatch> WatchAtAsync(XiDachTableRead read, long wallet, CancellationToken stop)
     {
         lock (_lock)
         {
@@ -577,8 +577,8 @@ internal sealed partial class XiDachSession : ICc30Seat
         var (enabled, score) = read.Table.Solo
             ? (true, AutoDraw.LeastTarget)
             : await _services.Database.BoundedAsync(token => _services.Store.ReadAutoDrawAsync(PlayerId, token), stop);
-        var viewer = new XiDachViewer(PlayerId, _socket.DisplayName, Cc30Rest.AvatarOf(PlayerId), wallet, enabled, score);
-        var watch = new XiDachWatch(_socket, read.Table.Id, viewer);
+        var viewer = new XiDachHoangGiaViewer(PlayerId, _socket.DisplayName, Cc30Rest.AvatarOf(PlayerId), wallet, enabled, score);
+        var watch = new XiDachHoangGiaWatch(_socket, read.Table.Id, viewer);
         lock (_lock)
         {
             _watch = watch;
@@ -590,7 +590,7 @@ internal sealed partial class XiDachSession : ICc30Seat
 
     private void Unwatch()
     {
-        XiDachWatch? watch;
+        XiDachHoangGiaWatch? watch;
         lock (_lock)
         {
             watch = _watch;
@@ -603,7 +603,7 @@ internal sealed partial class XiDachSession : ICc30Seat
         }
     }
 
-    private XiDachWatch? CurrentWatch()
+    private XiDachHoangGiaWatch? CurrentWatch()
     {
         lock (_lock)
         {
@@ -611,28 +611,28 @@ internal sealed partial class XiDachSession : ICc30Seat
         }
     }
 
-    private static JsonObject TableFrame(XiDachTableRead read, XiDachPhase phase)
+    private static JsonObject TableFrame(XiDachTableRead read, XiDachHoangGiaPhase phase)
     {
         var table = read.Table;
-        return XiDachFrames.Table(
-            new XiDachTableInfo(XiDachWire.TableId(table.Id), table.Id, table.Solo, table.Capacity, table.Stake, table.MainMost, table.SideMost, read.Seats.Count),
+        return XiDachHoangGiaFrames.Table(
+            new XiDachHoangGiaTableInfo(XiDachHoangGiaWire.TableId(table.Id), table.Id, table.Solo, table.Capacity, table.Stake, table.MainMost, table.SideMost, read.Seats.Count),
             phase.Number,
             phase.Starts.ToUnixTimeMilliseconds(),
             phase.Ends.ToUnixTimeMilliseconds());
     }
 
     /// <summary>The lobby's room for this player (DIR:114-135, 435-489): the public tables, the quick play level its wallet reaches, the solo frame.</summary>
-    private async Task<XiDachRoom> RoomAsync(long wallet, CancellationToken stop)
+    private async Task<XiDachHoangGiaRoom> RoomAsync(long wallet, CancellationToken stop)
     {
         var tables = await _services.Database.BoundedAsync(token => _services.Store.ReadPublicTablesAsync(token), stop);
         var (enabled, score) = await _services.Database.BoundedAsync(token => _services.Store.ReadAutoDrawAsync(PlayerId, token), stop);
         var reachable = tables.Where(t => t.Table.Entry <= wallet).OrderByDescending(t => t.Table.Stake).Select(t => t.Table).FirstOrDefault();
-        return new XiDachRoom(
-            [.. tables.Select(t => new XiDachListedTable(XiDachWire.TableId(t.Table.Id), t.Table.Stake, t.Table.Entry, t.Seated, t.Table.Capacity))],
+        return new XiDachHoangGiaRoom(
+            [.. tables.Select(t => new XiDachHoangGiaListedTable(XiDachHoangGiaWire.TableId(t.Table.Id), t.Table.Stake, t.Table.Entry, t.Seated, t.Table.Capacity))],
             Replay: null,
-            QuickPlay: reachable is null ? null : new XiDachLevel(reachable.Stake, reachable.Entry),
-            Solo: new XiDachLevel(XiDachRoundStore.SoloLimits.Stake, XiDachRoundStore.SoloLimits.MainMost),
-            AutoDraw: XiDachFrames.AutoDraw(enabled, score));
+            QuickPlay: reachable is null ? null : new XiDachHoangGiaLevel(reachable.Stake, reachable.Entry),
+            Solo: new XiDachHoangGiaLevel(XiDachRoundStore.SoloLimits.Stake, XiDachRoundStore.SoloLimits.MainMost),
+            AutoDraw: XiDachHoangGiaFrames.AutoDraw(enabled, score));
     }
 
     private async Task<long> WalletAsync(CancellationToken stop)
@@ -669,8 +669,8 @@ internal sealed partial class XiDachSession : ICc30Seat
             {
                 var gate = Number(one, "gateId") switch
                 {
-                    XiDachSoloView.DealerPairGate => BetGate.DealerPair,
-                    XiDachSoloView.PlayerPairGate => BetGate.PlayerPair,
+                    XiDachHoangGiaSoloView.DealerPairGate => BetGate.DealerPair,
+                    XiDachHoangGiaSoloView.PlayerPairGate => BetGate.PlayerPair,
                     _ => (BetGate?)null,
                 };
                 if (gate is not { } side)
@@ -720,13 +720,13 @@ internal sealed partial class XiDachSession : ICc30Seat
             var target = Number(one, "externalId");
             switch (Number(one, "type"))
             {
-                case XiDachPublicView.DealerPairGate when target is null:
+                case XiDachHoangGiaPublicView.DealerPairGate when target is null:
                     list.Add(new BetAsk(BetGate.DealerPair, 0, 0, total));
                     break;
-                case XiDachPublicView.PlayerPairGate when target is null:
+                case XiDachHoangGiaPublicView.PlayerPairGate when target is null:
                     list.Add(new BetAsk(BetGate.PlayerPair, 0, 0, total));
                     break;
-                case XiDachPublicView.PlayerPairGate when target is > 0:
+                case XiDachHoangGiaPublicView.PlayerPairGate when target is > 0:
                     list.Add(new BetAsk(BetGate.Cross, 0, target.Value, total));
                     break;
                 default:

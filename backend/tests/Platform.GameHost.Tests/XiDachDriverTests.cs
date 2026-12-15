@@ -1,8 +1,10 @@
+using Games.XiDach;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Ledger.Tests.Infrastructure;
@@ -88,14 +90,14 @@ public sealed class XiDachDriverTests(PostgresFixture fixture)
     private static XiDachDriver Driver(XiDachWorld world, DatabaseGate gate, string host)
     {
         var time = new FakeTimeProvider();
-        var narrator = new XiDachNarrator(
+        var narrator = new XiDachHoangGiaNarrator(
             world.Store,
-            new XiDachBotChatter(XiDachBotOptions.Off, time, NullLogger<XiDachBotChatter>.Instance),
+            new XiDachBotChatter(XiDachBotOptions.Off, XiDachVariants.HoangGiaGameId, time, NullLogger<XiDachBotChatter>.Instance),
             world.Db.Ledger,
             new DatabaseWork(world.Db.Ledger, time, gate),
             new Cc30Clock(time),
             time,
-            NullLogger<XiDachNarrator>.Instance);
+            NullLogger<XiDachHoangGiaNarrator>.Instance);
         return new XiDachDriver(world.Store, new ScriptedDeck(), narrator, time, NullLogger.Instance, host, LeaseTiming.Production);
     }
 

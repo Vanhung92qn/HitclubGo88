@@ -14,8 +14,9 @@ namespace Platform.GameHost.Games.XiDach;
 /// and its share of betting guests, under its bot settings — docs/THIET-KE-QUAN-LY-BOT.md §3.2–3.3). Off — the option, no Crowd:Uses line for the
 /// game, or the settings hiding its bots — it plans nothing, and the tables' guests leave at their next opening.
 /// </summary>
+/// <param name="gameId">The version's gid: its line of the crowd's split and its bot settings.</param>
 internal sealed class XiDachGuests(
-    XiDachRoundStore store, XiDachBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IRandomSource random, IBotKnobs? knobs = null)
+    XiDachRoundStore store, short gameId, XiDachBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IRandomSource random, IBotKnobs? knobs = null)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -24,13 +25,13 @@ internal sealed class XiDachGuests(
     private DateTimeOffset _readAt = DateTimeOffset.MinValue;
 
     /// <summary>Whether guests sit at the tables: the option on, the game given names, and its bots shown (its bot settings, when given).</summary>
-    public bool Enabled => options.Enabled && uses.Of(XiDachHosting.GameId) is not null && (knobs?.Now(XiDachHosting.GameId)?.Visible ?? true);
+    public bool Enabled => options.Enabled && uses.Of(gameId) is not null && (knobs?.Now(gameId)?.Visible ?? true);
 
     /// <summary>
     /// The option is on but the bot layer gives the game no name: no guest ever comes — the startup says so. Not before the split is known:
     /// with the bot settings in the database, the driver is made before their first read, and the names come then.
     /// </summary>
-    public bool Nameless => options.Enabled && uses.IsKnown && uses.Of(XiDachHosting.GameId) is null;
+    public bool Nameless => options.Enabled && uses.IsKnown && uses.Of(gameId) is null;
 
     /// <summary>The crowd's names read again when <see cref="RosterEvery"/> has passed since the last read (the driver's tidy step).</summary>
     public async Task RefreshAsync(DateTimeOffset now, CancellationToken cancellationToken)
@@ -49,13 +50,13 @@ internal sealed class XiDachGuests(
     public XiDachGuestPlan? Plan(XiDachGuestSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
-        var settings = knobs?.Now(XiDachHosting.GameId);
+        var settings = knobs?.Now(gameId);
         if (!Enabled)
         {
             return null;
         }
 
-        var held = CrowdNames.InUse(Volatile.Read(ref _names), XiDachHosting.GameId, CrowdUseKind.Seats, sight.Clock, uses, calendar)
+        var held = CrowdNames.InUse(Volatile.Read(ref _names), gameId, CrowdUseKind.Seats, sight.Clock, uses, calendar)
             .Select(identity => identity.Id)
             .ToHashSet();
         return XiDachGuestPlanner.Plan(

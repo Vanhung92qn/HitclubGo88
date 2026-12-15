@@ -20,11 +20,12 @@ internal sealed record XiDachRacer(long PlayerId, string DisplayName, long Total
 /// minute. A pure function of the day and the time over the day's names, read once a day: no row is written, every host shows the same.
 /// </summary>
 /// <remarks>
-/// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in Xì Hoàng Gia's top answer (<c>getTopWinnersInfo</c>, XiDachRest) — never in
+/// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in Xì Hoàng Gia's top answer (<c>getTopWinnersInfo</c>, XiDachHoangGiaRest) — never in
 /// chat, announcements, other rankings, history, reports or anything persisted. A real player always keeps its real amount.
 /// </remarks>
+/// <param name="gameId">The version's gid: its line of the crowd's split and its bot settings.</param>
 internal sealed class XiDachVirtualTop(
-    XiDachRoundStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null, XiDachBotOptions? bots = null)
+    XiDachRoundStore store, short gameId, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null, XiDachBotOptions? bots = null)
 {
     /// <summary>The racers of a day: at most this many.</summary>
     public const int Racers = 20;
@@ -71,7 +72,7 @@ internal sealed class XiDachVirtualTop(
 
         // The leader's range and the day's shape as the settings stood when the day began (docs/THIET-KE-QUAN-LY-BOT.md §3.1): a change
         // applies from the next day, and a day's racers never jump.
-        var onDay = knobs?.OnDay(XiDachHosting.GameId, day, calendar);
+        var onDay = knobs?.OnDay(gameId, day, calendar);
         var race = RaceOn(onDay);
         var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Race == race
             ? today.Racers
@@ -84,24 +85,24 @@ internal sealed class XiDachVirtualTop(
     private async Task<IReadOnlyList<XiDachRacer>> RacersAsync(DateOnly day, CrowdRace race, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(XiDachHosting.GameId, day, calendar)?.Racers ?? 0, race);
+        var racers = RacersOf(day, NamesOf(gameId, day, crowd, uses, calendar), uses.OfDay(gameId, day, calendar)?.Racers ?? 0, race);
         Volatile.Write(ref _today, new Today(day, race, racers));
         return racers;
     }
 
-    /// <summary>The names <paramref name="day"/>'s racers are drawn from, in id order: those CrowdNames gives game 422's top that day; none without a Racers line.</summary>
-    public static IReadOnlyList<XiDachCrowdName> NamesOf(DateOnly day, IReadOnlyList<XiDachCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
+    /// <summary>The names <paramref name="day"/>'s racers are drawn from, in id order: those CrowdNames gives the top of game <paramref name="gameId"/> that day; none without a Racers line.</summary>
+    public static IReadOnlyList<XiDachCrowdName> NamesOf(short gameId, DateOnly day, IReadOnlyList<XiDachCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.OfDay(XiDachHosting.GameId, day, calendar) is not { Racers: > 0 })
+        if (uses.OfDay(gameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }
 
         var racing = CrowdNames.InUse(
-                [.. crowd.Select(name => new CrowdIdentity(name.PlayerId, name.CreatedAt))], XiDachHosting.GameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
+                [.. crowd.Select(name => new CrowdIdentity(name.PlayerId, name.CreatedAt))], gameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
             .Select(identity => identity.Id)
             .ToHashSet();
         return [.. crowd.Where(name => racing.Contains(name.PlayerId))];
@@ -178,7 +179,7 @@ internal sealed class XiDachVirtualTop(
     public bool Shows()
     {
         var configured = bots?.VirtualTopEnabled ?? true;
-        return knobs?.Now(XiDachHosting.GameId) is { } now ? now.Visible && (now.TopOn ?? configured) : configured;
+        return knobs?.Now(gameId) is { } now ? now.Visible && (now.TopOn ?? configured) : configured;
     }
 
     /// <summary>

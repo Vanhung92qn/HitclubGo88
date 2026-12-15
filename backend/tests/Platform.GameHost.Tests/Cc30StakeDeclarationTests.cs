@@ -6,12 +6,13 @@ using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Chan;
 using Platform.Protocol.CoUp;
 using Platform.Protocol.Poker.Aof;
 using Platform.Protocol.Slots;
-using Platform.Protocol.XiDach;
+using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests;
 
@@ -58,16 +59,16 @@ public sealed class Cc30StakeDeclarationTests
             "PokerAofWire.SitOut", "PokerAofWire.AllIn", "PokerAofWire.Fold", "PokerAofWire.CashOut", "PokerAofWire.RegisterAutoCashOut",
             "PokerAofWire.UnregisterAutoCashOut", "PokerAofWire.PlayerInfo", "Cc30Wire.ReadChat", "Cc30Wire.SendChat",
         ]),
-        ["xidach"] = (typeof(XiDachGame), "XiDach/XiDachSession.cs", XiDachGame.StakeRequests,
+        ["xidach"] = (typeof(XiDachHoangGiaGame), "XiDach/HoangGia/XiDachHoangGiaSession.cs", XiDachHoangGiaGame.StakeRequests,
         [
             // The lobby seen, the quick play's level read; the confirm of bets already placed; a round's draws, stand, auto-draw; leaving; chat.
-            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "XiDachWire.WalletInfo", "Cc30Wire.LeaveTable", "XiDachWire.ConfirmBet",
-            "XiDachWire.SoloDraw", "XiDachWire.Stand", "XiDachWire.SetAutoDraw", "Cc30Wire.ReadChat", "Cc30Wire.SendChat", "XiDachWire.Draw",
+            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "XiDachHoangGiaWire.WalletInfo", "Cc30Wire.LeaveTable", "XiDachHoangGiaWire.ConfirmBet",
+            "XiDachHoangGiaWire.SoloDraw", "XiDachHoangGiaWire.Stand", "XiDachHoangGiaWire.SetAutoDraw", "Cc30Wire.ReadChat", "Cc30Wire.SendChat", "XiDachHoangGiaWire.Draw",
         ]),
     };
 
     private static readonly Type[] Wires =
-        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(CoUpWire), typeof(ChanWire), typeof(PokerAofWire), typeof(XiDachWire)];
+        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(CoUpWire), typeof(ChanWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire)];
 
     // An arm of the seat's switch: one request's constant, or several joined by "or", then "=>".
     private static readonly Regex Arm = new(@"^\s+(?<names>[A-Z]\w*\.\w+(?:\s+or\s+[A-Z]\w*\.\w+)*)\s+=>", RegexOptions.Multiline | RegexOptions.CultureInvariant);

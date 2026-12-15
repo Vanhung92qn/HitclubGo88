@@ -1,40 +1,40 @@
 using System.Text.Json.Nodes;
 
-namespace Platform.Protocol.XiDach;
+namespace Platform.Protocol.XiDach.HoangGia;
 
 /// <summary>
 /// One gate of a hand in the history: <c>gateType</c> 0 the main bet ("TỤ CHÍNH"), 1 the dealer's pair ("CÁI ĐÔI"), 2 the hand's pair ("CON ĐÔI") —
 /// the popup's rows by its titles and its <c>txtBet</c> order (PopupHistory3966.prefab: Common-HistoryItem and Common-HistoryItem-Main).
 /// <paramref name="WinAmount"/> is what the gate won or lost, signed: the popup prints it with its sign, green, red or white (HI:156-171).
 /// </summary>
-public readonly record struct XiDachHistoryGate(int GateType, long BetAmount, long WinAmount);
+public readonly record struct XiDachHoangGiaHistoryGate(int GateType, long BetAmount, long WinAmount);
 
 /// <summary>A hand as the history draws it (CardContainerItem3966.ts:62-104): its cards' codes, its score, its strength word (CFG:217-226).</summary>
-public sealed record XiDachHistoryCards(IReadOnlyList<string> Cards, string Score, string Strength);
+public sealed record XiDachHoangGiaHistoryCards(IReadOnlyList<string> Cards, string Score, string Strength);
 
 /// <summary>
-/// One of the player's hands: 0 the middle, 1 the left, 2 the right (a public table's is 0); its result word (<see cref="XiDachRestBodies.HistoryWin"/>…);
+/// One of the player's hands: 0 the middle, 1 the left, 2 the right (a public table's is 0); its result word (<see cref="XiDachHoangGiaRestBodies.HistoryWin"/>…);
 /// its main bet and its side bets (the dealer's pair on hand 0 only).
 /// </summary>
-public sealed record XiDachHistoryHand(int HandId, XiDachHistoryCards Cards, string Status, XiDachHistoryGate Main, IReadOnlyList<XiDachHistoryGate> SideBets);
+public sealed record XiDachHoangGiaHistoryHand(int HandId, XiDachHoangGiaHistoryCards Cards, string Status, XiDachHoangGiaHistoryGate Main, IReadOnlyList<XiDachHoangGiaHistoryGate> SideBets);
 
 /// <summary>A cross bet of the player's on another player's pair: the other's name, the bet, what it won or lost, the other's cards.</summary>
-public sealed record XiDachHistoryCross(string DisplayName, long BetAmount, long WinAmount, IReadOnlyList<string> TargetCards);
+public sealed record XiDachHoangGiaHistoryCross(string DisplayName, long BetAmount, long WinAmount, IReadOnlyList<string> TargetCards);
 
 /// <summary>
 /// One settled round of the player's, as the history popup shows it, one round a page: its table's kind, its number, when it opened, the dealer's
 /// hand, the player's hands with a main bet (at most one at a public table) and its cross bets (a public table's only).
 /// </summary>
-public sealed record XiDachHistoryRound(
+public sealed record XiDachHoangGiaHistoryRound(
     bool Solo,
     long GameNumber,
     long OpensAtMilliseconds,
-    XiDachHistoryCards Dealer,
-    IReadOnlyList<XiDachHistoryHand> Hands,
-    IReadOnlyList<XiDachHistoryCross> Crosses);
+    XiDachHoangGiaHistoryCards Dealer,
+    IReadOnlyList<XiDachHoangGiaHistoryHand> Hands,
+    IReadOnlyList<XiDachHoangGiaHistoryCross> Crosses);
 
 /// <summary>One line of the top winners, best first: its name, its winnings in whole coins, its avatar ("avatar_NN").</summary>
-public sealed record XiDachWinner(string DisplayName, long WinAmount, string Avatar);
+public sealed record XiDachHoangGiaWinner(string DisplayName, long WinAmount, string Avatar);
 
 /// <summary>
 /// The bodies of Xì Hoàng Gia's REST answers under API_URL (docs/HOP-DONG-XI-HOANG-GIA.md §10), each the <c>{data: …}</c> every cc30 call answers
@@ -42,7 +42,7 @@ public sealed record XiDachWinner(string DisplayName, long WinAmount, string Ava
 /// cc30-xi-hoang-gia-3966/_restored_scripts): PH = X/r008/PopupHistory3966.ts, HI = X/r008/HistoryItem3966.ts, PTW = X/r008/PopupTopWinner3966.ts,
 /// CFG = X/r000/Config3966.ts.
 /// </summary>
-public static class XiDachRestBodies
+public static class XiDachHoangGiaRestBodies
 {
     /// <summary>The history's result words (CFG:227-233 CARD_RESULT): the popup's only reader of them (HI:117) lights the winner's frame on WIN or LOSE.</summary>
     public const string HistoryWinDouble = "WINx2";
@@ -70,7 +70,7 @@ public static class XiDachRestBodies
     ///   the main bet to the side bets as gateType 0 itself (PH:203-221).</item>
     /// </list>
     /// </summary>
-    public static JsonObject UserHistory(IReadOnlyList<XiDachHistoryRound> rounds, int curPage, int totalPage)
+    public static JsonObject UserHistory(IReadOnlyList<XiDachHoangGiaHistoryRound> rounds, int curPage, int totalPage)
     {
         ArgumentNullException.ThrowIfNull(rounds);
         var list = new JsonArray();
@@ -91,7 +91,7 @@ public static class XiDachRestBodies
             {
                 ["tableType"] = round.Solo ? SoloTable : PublicTable,
                 ["timeMilli"] = round.OpensAtMilliseconds,
-                ["gameNum"] = XiDachFrames.GameNumber(round.GameNumber),
+                ["gameNum"] = XiDachHoangGiaFrames.GameNumber(round.GameNumber),
             };
             if (round.Solo)
             {
@@ -141,7 +141,7 @@ public static class XiDachRestBodies
     /// <c>action/3966/getTopWinnersInfo</c> (PTW:81-126; params size 100 when it opens, 10 when it refreshes): data.winners[] of {rank, displayName,
     /// winAmount, avt}, best first, ranked from 1 — the first three on the podium (NUM_RANK.TOP), the rest listed.
     /// </summary>
-    public static JsonObject TopWinners(IReadOnlyList<XiDachWinner> bestFirst)
+    public static JsonObject TopWinners(IReadOnlyList<XiDachHoangGiaWinner> bestFirst)
     {
         ArgumentNullException.ThrowIfNull(bestFirst);
         var winners = new JsonArray();
@@ -159,7 +159,7 @@ public static class XiDachRestBodies
         return Reply(new JsonObject { ["winners"] = winners });
     }
 
-    private static JsonNode SoloHand(XiDachHistoryHand hand)
+    private static JsonNode SoloHand(XiDachHoangGiaHistoryHand hand)
     {
         var node = Cards(hand.Cards);
         node["handId"] = hand.HandId;
@@ -170,7 +170,7 @@ public static class XiDachRestBodies
         return node;
     }
 
-    private static JsonObject Cards(XiDachHistoryCards hand) => new()
+    private static JsonObject Cards(XiDachHoangGiaHistoryCards hand) => new()
     {
         ["cards"] = Codes(hand.Cards),
         ["score"] = hand.Score,
@@ -179,7 +179,7 @@ public static class XiDachRestBodies
 
     private static JsonArray Codes(IReadOnlyList<string> codes) => new([.. codes.Select(code => (JsonNode)code)]);
 
-    private static JsonNode Gate(XiDachHistoryGate gate) => new JsonObject
+    private static JsonNode Gate(XiDachHoangGiaHistoryGate gate) => new JsonObject
     {
         ["gateType"] = gate.GateType,
         ["betAmount"] = gate.BetAmount,

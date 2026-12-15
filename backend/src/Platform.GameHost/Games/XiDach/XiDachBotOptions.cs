@@ -11,10 +11,13 @@ namespace Platform.GameHost.Games.XiDach;
 /// </summary>
 internal sealed class XiDachBotOptions
 {
-    public const string EnabledKey = "XiDach:Bots:Enabled";
-    public const string ChatEnabledKey = "XiDach:Bots:ChatEnabled";
-    public const string ChatPerMinuteKey = "XiDach:Bots:ChatPerMinute";
-    public const string VirtualTopEnabledKey = "XiDach:Bots:VirtualTopEnabled";
+    /// <summary>Xì Hoàng Gia's section (deploy/compose.yml's <c>XiDach__Bots__*</c>); another version reads its own.</summary>
+    public const string Section = "XiDach:Bots";
+
+    public const string EnabledKey = Section + ":Enabled";
+    public const string ChatEnabledKey = Section + ":ChatEnabled";
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>Guest chat lines a minute on one host, every table together: Tài Xỉu's tuned number, as Baccarat's (Q29).</summary>
     public const int DefaultChatPerMinute = TaiXiuBotOptions.DefaultChatPerMinute;
@@ -45,14 +48,19 @@ internal sealed class XiDachBotOptions
     /// </summary>
     public bool VirtualTopEnabled { get; }
 
-    public static XiDachBotOptions FromConfiguration(IConfiguration configuration)
+    /// <summary>Xì Hoàng Gia's switches, under <see cref="Section"/>.</summary>
+    public static XiDachBotOptions FromConfiguration(IConfiguration configuration) => FromConfiguration(configuration, Section);
+
+    /// <summary>A version's switches, under <paramref name="section"/>.</summary>
+    public static XiDachBotOptions FromConfiguration(IConfiguration configuration, string section)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentException.ThrowIfNullOrEmpty(section);
 
-        var enabled = Flag(configuration, EnabledKey);
-        var chatEnabled = Flag(configuration, ChatEnabledKey);
-        var chatPerMinute = WholeNumber(configuration, ChatPerMinuteKey, DefaultChatPerMinute, 0, 600);
-        var virtualTopEnabled = Flag(configuration, VirtualTopEnabledKey);
+        var enabled = Flag(configuration, section + ":Enabled");
+        var chatEnabled = Flag(configuration, section + ":ChatEnabled");
+        var chatPerMinute = WholeNumber(configuration, section + ":ChatPerMinute", DefaultChatPerMinute, 0, 600);
+        var virtualTopEnabled = Flag(configuration, section + ":VirtualTopEnabled");
         return new XiDachBotOptions(enabled, chatEnabled, (int)chatPerMinute, virtualTopEnabled);
     }
 
