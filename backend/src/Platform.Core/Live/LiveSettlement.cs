@@ -64,6 +64,38 @@ public static class LiveSettlement
         }
     }
 
+    /// <summary>
+    /// What each gate of a settled round brought back, priced by <paramref name="rules"/> on its result: the store keeps the round's total alone
+    /// (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.5). Null when the result prices no gate the stakes name, or the gates do not add up to
+    /// <paramref name="returned"/> — never told a guess. The one pricing of a gate: the C5 seats' in-game history and the generation-B REST
+    /// history both show it (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
+    /// </summary>
+    public static IReadOnlyDictionary<short, long>? GateReturns(ILiveRules rules, string resultRaw, IReadOnlyDictionary<short, long> stakes, long returned)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(stakes);
+        if (rules.Returns(resultRaw) is not { } returns)
+        {
+            return null;
+        }
+
+        var paid = new Dictionary<short, long>(stakes.Count);
+        var sum = 0L;
+        foreach (var (gate, stake) in stakes)
+        {
+            if (!returns.TryGetValue(gate, out var bp))
+            {
+                return null;
+            }
+
+            var back = checked(stake * bp / BasisPoints);
+            paid[gate] = back;
+            sum = checked(sum + back);
+        }
+
+        return sum == returned ? paid : null;
+    }
+
     private static LiveSettlementResult? Price(ILiveRules rules, string resultRaw, IReadOnlyList<LiveStake> stakes, int? rakeBp, bool faultsThrow)
     {
         ArgumentNullException.ThrowIfNull(rules);

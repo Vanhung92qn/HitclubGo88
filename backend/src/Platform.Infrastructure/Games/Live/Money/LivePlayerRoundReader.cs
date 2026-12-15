@@ -40,6 +40,17 @@ public sealed record LivePlayerRound(
 public sealed record LivePlayerRounds(long Count, IReadOnlyList<LivePlayerRound> Rounds);
 
 /// <summary>
+/// One gate of one of a player's rounds (<see cref="LivePlayerRoundReader.ReadGatesAsync"/>): a row of the generation-B C5 bet history, whose
+/// cells read one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q1).
+/// </summary>
+/// <param name="Round">The whole round, every gate's stake: what the gate's price is checked against.</param>
+/// <param name="Gate">The row's gate; what the player put on it is <c>Round.Stakes[Gate]</c>.</param>
+public sealed record LivePlayerGate(LivePlayerRound Round, short Gate);
+
+/// <summary>A page of a player's (round, gate) pairs of one game, newest round first and its gates in order, and how many pairs there are in all.</summary>
+public sealed record LivePlayerGates(long Count, IReadOnlyList<LivePlayerGate> Gates);
+
+/// <summary>
 /// A player's own rounds of a Live game, read only (<see cref="ReadAsync"/>): the in-game history of the live seats, through
 /// <see cref="LiveBetStore.ReadPlayerRoundsAsync"/>, and the generation-B bet history over REST (docs/cong/go88/HOP-DONG-LIVE.md §5), which
 /// holds no store that moves money. It needs what the runtime role holds: SELECT on game.live_bet_* (V356).
@@ -107,51 +118,122 @@ public sealed class LivePlayerRoundReader(NpgsqlDataSource dataSource)
         var rounds = new List<LivePlayerRound>(limit);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var status = (LiveBetRoundStatus)reader.GetInt16(2);
-            var stake = reader.GetInt64(6);
-            var gates = reader.GetFieldValue<short[]>(10);
-            var amounts = reader.GetFieldValue<long[]>(11);
-            var stakes = new Dictionary<short, long>(gates.Length);
-            for (var i = 0; i < gates.Length; i++)
-            {
-                stakes[gates[i]] = amounts[i];
-            }
-
-            // Settled: the settlement's own columns. Refunded: the stake came back whole, whatever those columns hold. In play: nothing yet.
-            var (returned, rake) = status switch
-            {
-                LiveBetRoundStatus.Settled => ((long?)reader.GetInt64(7), (long?)reader.GetInt64(8)),
-                LiveBetRoundStatus.Voided => (stake, 0L),
-                _ => ((long?)null, (long?)null),
-            };
-            rounds.Add(new LivePlayerRound(
-                reader.GetInt64(0),
-                reader.GetInt64(1),
-                status,
-                reader.IsDBNull(3) ? null : (LiveVoidReason)reader.GetInt16(3),
-                reader.GetFieldValue<DateTimeOffset>(4),
-                reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
-                stakes,
-                stake,
-                returned,
-                rake,
-                status == LiveBetRoundStatus.Settled && !reader.IsDBNull(9) ? reader.GetString(9) : null));
+            rounds.Add(RoundOf(reader));
         }
 
         return new LivePlayerRounds(count, rounds);
 
-        NpgsqlBatchCommand Command(string sql, params int[] page)
-        {
-            var command = new NpgsqlBatchCommand(sql);
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
-            command.Parameters.Add(Smallint(gameId));
-            foreach (var value in page)
-            {
-                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = value });
-            }
+        NpgsqlBatchCommand Command(string sql, params int[] page) => PlayerCommand(sql, playerId, gameId, page);
+    }
 
-            return command;
+    /// <summary>
+    /// A page of <paramref name="playerId"/>'s (round, gate) pairs of <paramref name="gameId"/> — one a gate the player bet on in a round —,
+    /// newest round first and its gates in order, with each pair's whole round (every gate's stake, as <see cref="ReadAsync"/> reads it), and
+    /// how many pairs there are in all: the generation-B C5 bet history, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q1). The
+    /// player's OWN positions only, rounds in play too. Read only, as <see cref="ReadAsync"/>.
+    /// </summary>
+    public async Task<LivePlayerGates> ReadGatesAsync(short gameId, long playerId, int skip, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MostRoundsPerPage);
+
+        // The player's positions of the game, a row per gate the player bet on in the round.
+        const string Pairs =
+            """
+            FROM game.live_bet_player AS p JOIN game.live_bet_round AS r ON r.id = p.round_id
+                 CROSS JOIN LATERAL (SELECT DISTINCT b.gate FROM game.live_bet AS b WHERE b.round_id = p.round_id AND b.player_id = p.player_id) AS g
+            WHERE p.player_id = $1 AND r.game_id = $2
+            """;
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var batch = new NpgsqlBatch(connection)
+        {
+            BatchCommands =
+            {
+                PlayerCommand($"SELECT count(*) {Pairs}", playerId, gameId),
+                PlayerCommand(
+                    $$"""
+                    WITH page AS (SELECT p.round_id, g.gate {{Pairs}} ORDER BY p.round_id DESC, g.gate OFFSET $3 LIMIT $4)
+                    SELECT r.id, r.session_id, r.status, r.void_reason, p.first_bet_at, coalesce(r.settled_at, r.voided_at),
+                           p.stake, p.returned, p.rake, r.result_raw, coalesce(s.gates, '{}'), coalesce(s.amounts, '{}'), page.gate
+                      FROM page
+                      JOIN game.live_bet_player AS p ON p.round_id = page.round_id AND p.player_id = $1
+                      JOIN game.live_bet_round AS r ON r.id = p.round_id
+                      -- The player's own bets of the round, summed per gate: every gate, whichever the page holds.
+                      LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.total ORDER BY x.gate) AS amounts
+                                           FROM (SELECT b.gate, sum(b.amount)::bigint AS total
+                                                   FROM game.live_bet AS b
+                                                  WHERE b.round_id = p.round_id AND b.player_id = p.player_id
+                                                  GROUP BY b.gate) AS x) AS s ON true
+                     ORDER BY page.round_id DESC, page.gate
+                    """,
+                    playerId,
+                    gameId,
+                    skip,
+                    limit),
+            },
+            // As BoundedStatements does for a command: whole seconds, never 0 (Npgsql's "wait for ever").
+            Timeout = checked((int)Math.Ceiling(LiveBetStore.QuickStatement.TotalSeconds)),
+        };
+
+        await using var reader = await batch.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var count = reader.GetInt64(0);
+        await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+        var gates = new List<LivePlayerGate>(limit);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            gates.Add(new LivePlayerGate(RoundOf(reader), reader.GetInt16(12)));
         }
+
+        return new LivePlayerGates(count, gates);
+    }
+
+    /// <summary>A round read from the first twelve columns both pages select, in their order.</summary>
+    private static LivePlayerRound RoundOf(NpgsqlDataReader reader)
+    {
+        var status = (LiveBetRoundStatus)reader.GetInt16(2);
+        var stake = reader.GetInt64(6);
+        var gates = reader.GetFieldValue<short[]>(10);
+        var amounts = reader.GetFieldValue<long[]>(11);
+        var stakes = new Dictionary<short, long>(gates.Length);
+        for (var i = 0; i < gates.Length; i++)
+        {
+            stakes[gates[i]] = amounts[i];
+        }
+
+        // Settled: the settlement's own columns. Refunded: the stake came back whole, whatever those columns hold. In play: nothing yet.
+        var (returned, rake) = status switch
+        {
+            LiveBetRoundStatus.Settled => ((long?)reader.GetInt64(7), (long?)reader.GetInt64(8)),
+            LiveBetRoundStatus.Voided => (stake, 0L),
+            _ => ((long?)null, (long?)null),
+        };
+        return new LivePlayerRound(
+            reader.GetInt64(0),
+            reader.GetInt64(1),
+            status,
+            reader.IsDBNull(3) ? null : (LiveVoidReason)reader.GetInt16(3),
+            reader.GetFieldValue<DateTimeOffset>(4),
+            reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
+            stakes,
+            stake,
+            returned,
+            rake,
+            status == LiveBetRoundStatus.Settled && !reader.IsDBNull(9) ? reader.GetString(9) : null);
+    }
+
+    private static NpgsqlBatchCommand PlayerCommand(string sql, long playerId, short gameId, params int[] page)
+    {
+        var command = new NpgsqlBatchCommand(sql);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        command.Parameters.Add(Smallint(gameId));
+        foreach (var value in page)
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = value });
+        }
+
+        return command;
     }
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

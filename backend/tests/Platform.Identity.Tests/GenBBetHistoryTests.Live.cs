@@ -162,10 +162,14 @@ public sealed partial class GenBBetHistoryTests
             Assert.Equal(1, await store.CloseDueAsync(lease, Ct));
         }
 
-        public async Task SettleAsync(LiveBetRoundRecord round, string raw)
+        /// <param name="lightning">A lightning table's multipliers (Roulette C5), told with the result; null at the others.</param>
+        public async Task SettleAsync(LiveBetRoundRecord round, string raw, string? lightning = null)
         {
             await CloseAsync(round);
-            Assert.Equal(LiveSettleResult.Settled, (await world.DealerResultAsync(round.SessionId, raw, Ct)).Result);
+            var told = lightning is null
+                ? await world.DealerResultAsync(round.SessionId, raw, Ct)
+                : await world.DealerResultWithLightningAsync(round.SessionId, raw, lightning, Ct);
+            Assert.Equal(LiveSettleResult.Settled, told.Result);
             Assert.True(await store.SettleAsync(lease, round.Id, Ct));
         }
 

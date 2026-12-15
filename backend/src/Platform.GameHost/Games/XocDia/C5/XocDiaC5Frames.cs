@@ -313,35 +313,9 @@ internal static class XocDiaC5Frames
         };
     }
 
-    /// <summary>
-    /// What each gate of a settled round brought back, priced by the rules on its result: the store keeps the round's total alone
-    /// (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.5). Null when the gates do not add up to what was paid — never told a guess.
-    /// </summary>
-    public static IReadOnlyDictionary<short, long>? GateReturns(ILiveRules rules, string resultRaw, IReadOnlyDictionary<short, long> stakes, long returned)
-    {
-        ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(stakes);
-        if (rules.Returns(resultRaw) is not { } returns)
-        {
-            return null;
-        }
-
-        var paid = new Dictionary<short, long>(stakes.Count);
-        var sum = 0L;
-        foreach (var (gate, stake) in stakes)
-        {
-            if (!returns.TryGetValue(gate, out var bp))
-            {
-                return null;
-            }
-
-            var back = checked(stake * bp / LiveSettlement.BasisPoints);
-            paid[gate] = back;
-            sum = checked(sum + back);
-        }
-
-        return sum == returned ? paid : null;
-    }
+    /// <summary>What each gate of a settled round brought back: <see cref="LiveSettlement.GateReturns"/>, the one pricing the REST history uses too.</summary>
+    public static IReadOnlyDictionary<short, long>? GateReturns(ILiveRules rules, string resultRaw, IReadOnlyDictionary<short, long> stakes, long returned) =>
+        LiveSettlement.GateReturns(rules, resultRaw, stakes, returned);
 
     /// <summary>The gates of <paramref name="returns"/> that brought something back: 104's <c>win</c>.</summary>
     public static IReadOnlyDictionary<short, long> Wins(IReadOnlyDictionary<short, long> returns) => Positive(returns);

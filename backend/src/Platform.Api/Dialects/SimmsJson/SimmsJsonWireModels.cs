@@ -101,14 +101,21 @@ internal sealed record BetHistoryRow(
 /// <param name="GameStake">What the row staked: what left the wallet.</param>
 /// <param name="GameWinlost">The net: what the row gave back, less its stake.</param>
 /// <param name="GameYourBet">Tài Xỉu: text; the slots: a JSON string <c>{"symbols":[…]}</c>, parsed unguarded; Trên Dưới: none.</param>
-/// <param name="GameTicketStatus">Win, Lose, Draw; Running for a session still open.</param>
+/// <param name="GameTicketStatus">Win, Lose, Draw; Running for a session still open; a C5 Sicbo row refunded, Cancel.</param>
+/// <param name="CurrentResult">
+/// The C5 tables only (docs/cong/THIET-KE-C5-DOI-B.md §2.9): a JSON string of the round's result the cells parse
+/// (T066/C5*BetHistoryItem.ts); none elsewhere, so no other game's row changes by a byte.
+/// </param>
+/// <param name="GameId">The C5 tables only: the page's id (<c>lctp_*</c>), what the all-games history dispatches on (T625/LSCAllItem.ts:184-191).</param>
 internal sealed record BetHistorySource(
     [property: JsonPropertyName("id")] long Id,
     [property: JsonPropertyName("created_time_ts")] long CreatedTimeTs,
     [property: JsonPropertyName("game_stake")] long GameStake,
     [property: JsonPropertyName("game_winlost")] long GameWinlost,
     [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
-    [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus);
+    [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
+    [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult = null,
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null);
 
 /// <summary>[H] T097/LSCTXItem.ts:46-70: three numbers 1-6; the client adds them up for Tài or Xỉu.</summary>
 internal sealed record BetHistoryDice(

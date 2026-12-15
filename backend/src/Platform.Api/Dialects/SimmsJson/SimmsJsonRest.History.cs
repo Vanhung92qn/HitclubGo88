@@ -19,7 +19,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <summary>
 /// The generation-B bet history (Pha 3 step 7, C7a; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.5): the history button of Tài Xỉu, Tài Xỉu
 /// MD5 (the lane's M3c), Mini Poker, Kim Cương and Trên Dưới, and of the gen-B Live games, Tài Xỉu Live and Xóc Đĩa Live
-/// (docs/cong/go88/HOP-DONG-LIVE.md §5). [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
+/// (docs/cong/go88/HOP-DONG-LIVE.md §5), and the eight C5 tables (one gate a row: SimmsJsonRest.C5History.cs). [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
 /// <c>X-TOKEN</c> (T606/GameHTTPManager.sendGetHttpRequestWithToken). The client reads <c>data</c> (null ⇒ "Không thể kết nối đến máy chủ,
 /// xin thử lại.") and <c>total</c>, its page count; each row's <c>_source</c> and, for Tài Xỉu, <c>result</c> (SlotLSCView.reloadWithData).
 /// <list type="bullet">
@@ -69,6 +69,7 @@ internal static partial class SimmsJsonRest
         services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
         services.AddSingleton<TrenDuoiHistoryStore>();
         services.AddSingleton<LivePlayerRoundReader>();
+        services.AddSingleton<C5HistoryWarnings>();
     }
 
     private static async Task<object> BetHistoryAsync(HttpContext http, IIdentityService identity, CancellationToken ct)
@@ -99,6 +100,9 @@ internal static partial class SimmsJsonRest
                 services.GetRequiredService<LivePlayerRoundReader>(), session.PlayerId, TaiXiuLiveBigSmallRules.Gid, skip, take, TaiXiuLiveRow, ct),
             XocDiaLiveHistory => await LiveBetsAsync(
                 services.GetRequiredService<LivePlayerRoundReader>(), session.PlayerId, XocDiaLiveSevenGatesRules.Gid, skip, take, XocDiaLiveRow, ct),
+            // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
+            var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
+            // Any other game, and the all-games "Live Casino" tab (prefix=lc, no game_id: SlotLSCView.ts:63-66; Q3, C6), an empty page.
             _ => new BetHistoryReply(Ok, OkCode, "", [], 0),
         };
     }

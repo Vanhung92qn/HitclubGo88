@@ -403,10 +403,11 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 
-    private async Task<ApiOverDatabase> ApiAsync() =>
+    /// <param name="logs">Where the API's log lines go, when a test reads them (C6's warning).</param>
+    private async Task<ApiOverDatabase> ApiAsync(CapturedLogs? logs = null) =>
         new(
             await fixture.CreateDatabaseAsync(),
-            null,
+            logs,
             new Dictionary<string, string?> { [Portal.ConfigurationKey] = "hitclub", ["Identity:RegistrationOpen"] = "false" },
             s => s.AddSingleton<IPortalStampReader>(new HitclubStamp()));
 
