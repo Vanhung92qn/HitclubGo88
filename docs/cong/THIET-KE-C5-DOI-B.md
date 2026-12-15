@@ -508,7 +508,7 @@ Việc sau (theo dõi):
 - Go88: không còn việc (2 ảnh + 6 ô mặc định có tên giữ nguyên tới khi có ảnh đúng kiểu Go88).
 - Bản client nào đổi tệp sảnh: chép tệp mới vào Api, đổi sha256 ở mã và bài test (luật ở VA-CLIENT).
 
-### 2.12 Đồng hồ hũ sảnh của 324 — `BCR_BIGWIN_JP_GRAND` (plan 15/12, chờ lead cổng duyệt)
+### 2.12 Đồng hồ hũ sảnh của 324 — `BCR_BIGWIN_JP_GRAND` (plan 15/12, lead cổng duyệt; đã làm)
 
 Lead cổng đã duyệt hướng (§8.1 câu 8): số lấy từ quỹ 324, phát trong khung 10000, dòng hũ mang số thật (bài học L4d). Mục này là dây và
 cách làm. LVC = `T589/LobbyViewController.ts`, WMH = `WSMiniGamesHandle.ts` (G `T642`, H `T643`). Dòng ghi G / H khi hai client khác dòng.
@@ -590,6 +590,106 @@ Verify:
   - ô mất `jackPotType` ⇒ đỏ.
 - **e2e**: bản ứng viên Hitclub với hồ sơ do Api dựng. Khung lấy từ đúng byte bài GameHost in ra, đưa qua `WMH.onExtensionResponse`, rồi chụp
   ảnh. Đếm vi phạm CSP, lỗi JS và số yêu cầu, so với lượt trước.
+
+Lead cổng duyệt (15/12):
+- Q1 **(a)**: chưa có số thì nhãn giữ "50,000,000" của prefab; không gửi `"0"`.
+- Q2 **(a)**: Go88 không gắn đồng hồ. Muốn có thì phải chờ ảnh ô 324 đúng kiểu Go88 (có hộp "$"), rồi đo lại toạ độ bằng e2e.
+- Q3: đồng ý, mỗi lần trạng thái đổi thì gửi lại cả hai khung.
+- Điều kiện:
+  1. Khung `Js:[]` + `JsKt` phải chạy được trên bản client ĐANG PHÁT HÀNH (Go88 `41bdc9a86`, Hitclub `a4589828e`; lead cổng đính chính 15/12).
+     Đo số lỗi JS khi có khung mới so với khi không có: không được tăng. Tăng thì dừng, báo lead.
+  2. 324 đóng ⇒ byte cổng gửi ra như hôm nay (cùng số khung, cùng nội dung 10000 / 10001); bài "324 đóng" khẳng định cả số khung.
+  3. Số lấy từ đường đọc sẵn có, theo nhịp cũ; không truy vấn theo người chơi hay theo socket. Ghi câu SQL và nhịp.
+  4. `ILobbyJackpotRows` và `SlotBoardState` dùng chung với Sunwin ⇒ chạy Architecture (FrozenSeams) và các bài khung sảnh Sunwin có sẵn, lọc
+     theo tên bài; ghi tên bài ghim byte Sunwin.
+  5. Sáu phép đột biến như đã liệt kê.
+
+Đã làm (15/12):
+- **Mã**:
+  - `SlotFrames.LobbyKeyedJackpots` + bản ghi `LobbyKeyedJackpot(TileId, Key, Jackpot)`. Số ngoài [0, 2^53 − 1] ném lỗi ngay khi dựng bản ghi:
+    bộ mã hoá chỉ chặn số trên dây, không thấy số nằm trong chuỗi `JsKt`.
+  - Trong chuỗi, bộ viết JSON của cổng (`JavaScriptEncoder` mặc định) thoát `"` thành `\u0022`. Client nhận chuỗi đã được
+    `JSON.parse` (WSHandlerBase.ts:417) giải thoát nên thấy `"` thường; `replace("\\", "")` không gặp `\` nào. Bài GameHost ghim đúng byte này.
+  - `ILobbyJackpotRows.ReadKeyedAsync`: Sunwin (`NoLobbyJackpotRows`) trả rỗng. Đời B (`SimmsJsonLobbyJackpotRows`) lấy `LiveJackpotIcons`
+    lọc 324: id ô là `PageId` của bàn `baccarat2` trong `C5GenerationBTables`, khoá là hằng `BaccaratBigWinKey`.
+  - `SlotBoardState.Keyed` (so cả `Keyed` khi đọc), `AnyForTheLobby`, `LobbyFrames()` (0–2 khung). Zone sảnh và câu trả lời 10001 gửi các khung đó.
+  - `ClientLobby.JackpotClocks`: Hitclub `{324: (-92, -141)}`, Go88 rỗng. Ô có đồng hồ được `jackPotType "SingleLarge"`, `jackPotDefault [""]`,
+    `jackPot [{x, y}]`.
+- **Câu SQL** (`LiveJackpotIcons.ReadIconPoolsAsync`, không đổi; hạn câu 2 s; `$1 = {305, 306, 324, 327, 329}`; 324 lọc trong C#):
+  ```sql
+  SELECT g.game_id, d.jackpot_amount FROM unnest($1::smallint[]) AS g (game_id)
+    JOIN game.game_switch AS sw ON sw.game_id = g.game_id AND sw.open
+   CROSS JOIN LATERAL (SELECT l.jackpot_amount FROM game.live_round AS l WHERE l.game_id = g.game_id AND l.jackpot_amount > 0
+                        ORDER BY l.session_id DESC LIMIT 1) AS d
+   ORDER BY g.game_id
+  ```
+- **Nhịp**: mỗi host đọc một lần cho mỗi lần `SlotBoard` đọc. Bơm sảnh đọc mỗi 2 s (`SlotBoard.Every`) khi còn ít nhất một zone sảnh theo dõi.
+  10001 dùng bản đọc chưa quá 2 s, cũ hơn thì đọc lại. Không có câu nào theo người chơi hay theo socket.
+- **Bài mới**:
+  - `LobbyKeyedJackpotTests` (không cần PG): byte đúng của khung ba mục; đọc theo cách client đọc; −1, 2^53 và `long.MaxValue` bị từ chối.
+  - GameHost (PG thật), `A_generation_b_lobby_is_told_324_s_jackpot_in_a_10000_of_its_own_only_while_its_switch_is_open_and_a_round_holds_one`:
+    - 324 đóng ⇒ trước mốc (Tài Xỉu 1007) có đúng một khung 10000, nội dung ghim từng byte; `Keyed` rỗng; phiên bản không đổi;
+    - 324 mở + một nhịp ⇒ khung các dòng, rồi khung `JsKt` 7654321;
+    - ván 11 = 7.700.000, ván 12 không có hũ ⇒ 7700000;
+    - zone sảnh mới gửi 10001 ⇒ nhận 2 khung;
+    - 324 đóng lại ⇒ chỉ khung các dòng, sau đó không gì nữa.
+  - `A_sunwin_lobby_is_told_no_keyed_jackpot_even_with_324_open_and_its_jackpot_recorded`, cả MessagePack lẫn JSON: Kim Cương mở, 324 mở và
+    có số ⇒ đúng các dòng 202 đã ghim, rồi tới mốc 1009.
+- **Bài khung sảnh Sunwin và đời B có sẵn** (lọc theo tên bài, 20/20):
+  - `The_minigame_socket_logs_in_idempotently_ignores_subscriptions_it_does_not_serve_and_answers_pings_in_zone_simms`
+  - `A_closed_game_answers_its_subscription_and_the_lobby_is_told_nothing_of_it`
+  - `The_lobby_is_told_the_open_games_jackpots_each_row_naming_its_game`
+  - `The_lobby_is_never_told_the_jackpots_of_a_game_its_wire_does_not_serve_even_open`
+  - `A_jackpot_that_moves_is_pushed_to_the_zones_following_its_game_and_only_those`
+  - `A_sunwin_host_s_10001_makes_no_lobby_icon_follow_tai_xiu`
+  - `Every_result_carries_the_jackpot_label_and_whether_the_round_popped_and_sunwins_carries_none`
+  - chín bài sảnh đời B: biểu tượng Live, mini slot 202 + Trên Dưới, Tài Xỉu, Mini Poker, ba bài biểu tượng Tài Xỉu, hai bài MD5.
+- **Kiểm** (bản dựng `--no-incremental` sau đột biến, trên 7f0bafc8):
+
+  | Lượt | Kết quả |
+  |---|---|
+  | Bài mới | 7/7 |
+  | Bài khung sảnh có sẵn | 20/20 |
+  | Api `GenerationBLobbyTests` + `GenerationBRestTests` | 21/21 |
+  | Architecture (gồm FrozenSeams) | 98/98 |
+
+  Dựng lại lên 9a5d008f: bản vá phần `backend/` trùng từng dòng; solution dựng lại; bài mới, Architecture và `GenerationBLobbyTests` chạy lại.
+- **Đột biến** (`--no-incremental`, khôi phục bằng ghi lại từ bản sao scratchpad, mtime mới): 7 phép, đều đỏ.
+
+  | # | Phép | Bài đỏ |
+  |---|---|---|
+  | m1 | `JsKt` là đối tượng | 2 |
+  | m2 | sai khoá | 1 |
+  | m3 | câu SQL bỏ `AND sw.open` | 1 |
+  | m4 | `ReadAsync` không so `Keyed` | 1 |
+  | m5 | Sunwin nhận mục có khoá | 2 (MessagePack + JSON) |
+  | m6 | ô mất `jackPotType` | 2 |
+  | m7 | trần số thành `long.MaxValue - 1` | 1 |
+- **e2e** — Chrome headless riêng + DevTools; máy chủ tĩnh với CSP của cổng; hồ sơ do bản Api cuối dựng (`SimmsJsonProfile.Build`). Khung đưa vào
+  đúng cửa socket mini (`WSHandlerBase.ts:231, 417`: `onWsReciveMessage({data})` với chữ đúng byte bài GameHost ghim). Hai mẻ, cách 3 s; cửa sổ
+  đo 15 s. Lượt A: khung `Js` của hôm nay. Lượt B: khung `Js` + khung `JsKt` (7654321, rồi 7700000). Đặt một bộ đếm trên
+  `WMH.onUpdateSlotJackPot`, chính là `LVC.updateSlotJackpot` đã gắn.
+  - **Bản đang phát hành** (`H:\clients\_served`, mọi tệp khớp `sha256.txt`: Hitclub 12323, Go88 12306):
+
+    | Client | Lượt | Lỗi JS mới | Lời gọi `updateSlotJackpot` | Ném lỗi | CSP |
+    |---|---|---|---|---|---|
+    | Hitclub `a4589828e` | A | 13 | 0 | 0 | 0 |
+    | Hitclub `a4589828e` | B | 13 | 2 (đúng hai chuỗi) | 0 | 0 |
+    | Go88 `41bdc9a86` | A | 13 | 0 | 0 | 0 |
+    | Go88 `41bdc9a86` | B | 13 | 2 (đúng hai chuỗi) | 0 | 0 |
+
+    Lỗi giống hệt nhau giữa A và B, cùng ba loại, đều từ lời gọi HTTP lặp lại khi không có backend: `null.data` hai chỗ, `null.status` trong
+    `updateSlotJackpot` do XHR gọi. **Điều kiện 1 đạt: không tăng.**
+  - Hai bản đang phát hành **không vẽ ô sảnh nào** trong khung đo. Lỗi đầu tiên của `onLoad` là `sortTab` gãy ở `mapPrefabLobby.get("Icoline")`
+    = `null`, vì prefab trong hai bản này mang tên có đuôi băm (`Icoline_e2d28446`, `JackPotSingleLarge_dc1b3311`…). Các bản ứng viên 1512
+    mang tên trần. Lỗi có cả khi dùng hồ sơ của main, tức trùng từng byte bản C7b đang chạy. Đây là lỗi C2 đã biết của Hitclub (§2.11, điều
+    kiện 3), và Go88 `41bdc9a86` cũng có. Không do bước này. Vì vậy nhãn 324 không đo được trên hai bản đó; đo trên bản ứng viên.
+  - **Bản ứng viên** (`_build/*-1512`): nhãn Hitclub "50,000,000" → "7,700,000", nằm đúng trong hộp "$". Lỗi JS cuối cửa sổ A = B (Hitclub
+    26 / 26, Go88 24 / 24), cùng ba loại như trên. Go88 không có nhãn (Q2). 0 vi phạm CSP.
+- **Tải máy**:
+  - trước khi dựng: CPU 76 %, RAM trống 6,0 GB (các làn khác đang chạy), nên dựng với `-m:2`;
+  - lúc e2e: CPU 5 %, RAM trống 5,4 GB;
+  - các tiến trình em khởi động (máy chủ tĩnh, Chrome) đã dừng hết.
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -697,7 +797,7 @@ prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
 một nhánh trỏ sai gid ⇒ đỏ.
 
-**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh: đã làm, §2.11; đồng hồ hũ sảnh của 324: plan §2.12.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
+**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh: đã làm, §2.11; đồng hồ hũ sảnh của 324: đã làm, §2.12.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
 `baccarat`, `baccarat2`), mỗi khoá đủ ô bundle đọc (`C5Config`, XD:7084-7213: `tableId, wsGame, urlSocketChat, urlLive, urlLivePath,
 urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainTimeLockBet, gameId`…), URL trỏ host cổng; Caddy cổng thêm
 `/ws/c5-live /ws/c5-chat` vào `@genbSockets` (`deploy/portal/Caddyfile:61`) + `DeployConsistencyTests`; ô sảnh theo §8 câu 5. → verify: bài hợp

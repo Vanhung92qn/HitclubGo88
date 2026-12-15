@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5: đồng hồ hũ sảnh của 324 trên ô Hitclub — khung 10000 riêng, `Js` rỗng, `JsKt` là chuỗi (nhánh `portal/live-genb`)
+
+- **Việc**: plan `docs/cong/THIET-KE-C5-DOI-B.md` §2.12, lead cổng duyệt kèm 5 điều kiện. Q1: chưa có số thì để nhãn của prefab. Q2: Go88 không
+  gắn đồng hồ, chờ ảnh kiểu Go88. Q3: gửi lại cả hai khung. Tệp chính: `SlotFrames.cs` (`LobbyKeyedJackpots`, `LobbyKeyedJackpot`),
+  `LobbyJackpotRows.cs` (`ReadKeyedAsync`), `SlotBoard.cs` (`Keyed`, `LobbyFrames()`), `SlotCommands.cs`, `SocketDialects.cs`,
+  `SimmsJsonLobby.cs` (`JackpotClocks`).
+- **Nghiệp vụ**:
+  - Sảnh đời B nhận khung `[5,{cmd:10000,Js:[],JsKt:"{\"lctp_baccarat_77778\":{\"BCR_BIGWIN_JP_GRAND\":N}}"}]` sau khung các dòng, chỉ khi
+    công tắc 324 mở và có ván ghi hũ (`LiveJackpotIcons`, câu SQL và nhịp có sẵn).
+  - Ô 324 của Hitclub có nhãn `SingleLarge` tại `[-92, -141]`, trong hộp "$" của ảnh.
+  - Sunwin không đổi byte nào; Go88 không có nhãn.
+- **Đánh đổi / bẫy**:
+  - Client chỉ đọc `JsKt` khi `Js` rỗng (WSMiniGamesHandle.ts:151), nên phải là khung riêng, và `JsKt` phải là chuỗi (`replace` + `JSON.parse`).
+  - Bộ viết JSON thoát `"` trong chuỗi thành `\u0022`. Literal C# của bài ghim byte phải ghép từ một hằng `@"\u0022"`: công cụ ghi tệp đã đổi
+    `\u0022` viết thẳng trong literal thành `"`.
+  - Trần 2^53 − 1 kiểm ở bản ghi, vì bộ mã hoá không thấy số trong chuỗi.
+- **Đột biến**: 7 phép, đều đỏ (bảng §2.12).
+- **Kiểm** (bản dựng `--no-incremental`, trên 7f0bafc8):
+
+  | Lượt | Kết quả |
+  |---|---|
+  | Bài mới | 7/7 |
+  | 20 bài khung sảnh có sẵn (ghim byte Sunwin, tên ở §2.12) | 20/20 |
+  | Api GenerationB Lobby/Rest | 21/21 |
+  | Architecture | 98/98 |
+
+  Sau đó dựng lại lên 9a5d008f; bản vá `backend/` trùng từng dòng.
+- **E2E** trên hai bản đang phát hành (Go88 `41bdc9a86`, Hitclub `a4589828e`; mọi tệp khớp `sha256.txt`):
+  - lỗi JS lượt A (không có khung mới) = lượt B (có khung mới) = 13;
+  - bộ đếm thấy `updateSlotJackpot` nhận đúng hai chuỗi, không ném lỗi;
+  - 0 vi phạm CSP.
+
+  Hai bản đó không vẽ ô sảnh nào trong khung đo: prefab mang tên có đuôi băm (`Icoline_e2d28446`), `sortTab` gãy. Lỗi C2 đã biết; có cả khi dùng
+  hồ sơ của main. Trên bản ứng viên 1512, nhãn Hitclub "50,000,000" → "7,700,000", lỗi JS A = B.
+- **Tải máy**: trước khi dựng CPU 76 % / RAM trống 6,0 GB (dựng `-m:2`); lúc e2e CPU 5 % / 5,4 GB.
+
 ## 2026-12-15 — Lead: gộp và deploy TX MD5 M5c (lệnh `reconcile-catch-up`) cùng Bắn Cá B5.2 (e2e), rồi Liêng 2005 bước L1 (luật thuần ba vòng) — hai lượt
 
 - **Hai cổng ở `7f0bafc8`** (lead cổng, 02:48–02:51Z): gamehost `62a1a45c`, api `03a9c92c`; PASS 71; đối soát sạch. Bắn Cá: `/ws/banca` lên 101,
