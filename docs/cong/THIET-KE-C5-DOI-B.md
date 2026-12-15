@@ -384,6 +384,46 @@ GameHost (PG 55464) — mỗi trang của bảng là id của dialect, đúng gi
 E2E local (kịch bản của C6b): `/ws/c5-live`, `/ws/c5-chat`, trần và có tham số của bundle ⇒ gamehost; Caddyfile trước C7a ⇒ 404.
 Đột biến: NHAT-KY 15/12 (C7a). Còn lại của C7: C7b ô sảnh (§8.1 câu 5), đồng hồ hũ 324 (§8.1 câu 8). Công tắc 320–435 vẫn đóng.
 
+### 2.11 Ô sảnh C5 đời B — plan C7b (15/12, chờ lead cổng)
+
+Dây (G, H như trên; bản nguồn đã vá của hai client có tệp sảnh trùng từng byte với G, H):
+- Sảnh dựng ô từ `configLobby.lobbyInfo` của server nếu có — THAY HẲN tệp đóng gói (LVC:327-331 G, :378-382 H). Thứ tự ô theo
+  `configLobby.sortLobby`, cũng thay hẳn (LVC:546-550 G, :577-581 H): đủ sáu tab `allGame`, `gameHot`, `gameBai`, `slots`, `live`, `khac`
+  (đọc không kiểm). Id không có ô bị bỏ khỏi tab; ô không nằm trong tab nào thì không hiện (`cleanInvalidEntries`, LVC:565 G, :596 H).
+- Tệp đóng gói: Go88 `_frompack/configLobby_3b7c5b6e.json` 47 ô (sha256 0cdae5a46a8c4344…) + `configSortLobby_636ead77.json`
+  (50f26dc248343643…); Hitclub `configLobby.json` 64 ô (a991d3dbf07d5dee…) + `configSortLobby.json` (dc01951623f12da8…). Hai client khác
+  ô, khác atlas ⇒ mỗi client một sảnh. Không có ô `lctp_*` nào. Mỗi tab liệt kê gần đủ mọi ô (Go88 thiếu 8–10, Hitclub 4–6).
+- Nhấn ô: `sceneName` khác rỗng ⇒ `openSceneGame(sceneName)` (LobbyGameLaunchHandler.ts:93-101, 186) ⇒ bundle `c5_*` theo `SCENE_BUNDLE`
+  (`_bundle/GameBundleConfig.ts:11-18`, có cả `C5TaiXiuJackpotBuild`). `type` chỉ chọn phép kiểm mạng (:124): "None" = chỉ kiểm mạng.
+- Biểu tượng — atlas sảnh (`spritesLobby` của `NewLobby_1fa19528.prefab`): Go88 `_atlas/gameIcon` có `icon_tp_baccaratLongBao_big/_small`,
+  `icon_tp_rongho_big/_small` (2/8); Hitclub `_atlas/Hit_IconGame` có thêm `icon_tp_baccaratBigWin_big/_small`, `icon_tp_rouletteBigWin` /
+  `_small`, `icon_tp_sicboBigWin_big/_small` (5/8). Go88 có ba frame sau trong atlas của bundle `game_chung` (không phải atlas sảnh). Bầu Cua
+  C5 (323), Xóc Đĩa BigWin (321), Tài Xỉu JP (327): KHÔNG có ở đâu trong hai client (8 bundle chỉ có atlas giao diện FairyGUI). Spine sảnh
+  `BAST` / `BCST` / `RHST` / `SICBOST` / `TXST` / `XDST` là của bàn Live riêng của client (`vgmn_888`…) — không dùng (mượn ảnh).
+- Thiếu frame: Go88 vẽ `iconDefault` + tên ô (`addIconDefault`, LVC:638-660); Hitclub KHÔNG có hàm đó, atlas không có `iconDefault` ⇒ ô trống
+  (sprite null) mà vẫn nhấn được (LVC:400-403 H; bản nguồn đã vá cũng vậy).
+- Công tắc đóng: ô vẫn mở bàn, cược bị từ chối ở DB (`LiveBetStore.cs:146`, `GameSwitchStore.IsOpen`). TXJ: scene mở được nhưng
+  `C5_SCENES` thiếu nó (AD:29-47) ⇒ không đặt `gameID`, không `verifyToken`, nhạc sảnh có thể còn — việc C8.
+
+Đề xuất:
+1. Chỗ: `configLobby` của hồ sơ theo `configName` của client — `/8go88`, `/8go88demo` ⇒ sảnh Go88; `/ahit`, `/ahitdemo` ⇒ sảnh Hitclub (mọi
+   cổng đời B phát như nhau, không rẽ theo cổng). Hôm nay một mảng byte cho bốn đường (`SimmsJsonSite`) ⇒ thành hai. Chạm hồ sơ / sảnh ⇒ lead
+   phối làn Phương ngữ.
+2. Tệp đóng gói chép nguyên byte vào repo (Api `Dialects/SimmsJson/Lobby/`, tài nguyên nhúng), sha256 ghi ở mã và test. `lobbyInfo` = mọi ô
+   của tệp, nguyên thứ tự, + 8 ô C5 ở cuối; `sortLobby` = sáu tab của tệp + khối C5.
+3. Ô C5: `id` `lctp_*`; `name` tiếng Việt (chỉ hiện ở ô mặc định của Go88); `sceneName` `C5*Build`; `type` "None"; `icon` frame
+   `icon_tp_*_big` nếu atlas sảnh của client đó có; `anim` ""; `nodeType` "NodeSpriteLarge"; `new`, `comingSoon`, `lsc` false;
+   `checkDownload` true; `live` true (nhãn Live như các bàn Live khác); `jackPotType` "" (đồng hồ hũ 324 là bước sau).
+4. Vị trí (người chơi thấy — lead / chủ chốt): khối 8 ô + `"line"` — ở `live` và `allGame` ngay sau khối Live đầu tab; bốn tab kia ở cuối,
+   sau `"line"`. Thứ tự: 321, 327, 323, 320, 324, 328, 322, 435.
+5. Biểu tượng — lead chọn: (a) phát đủ 8 ở hai client ngay: Go88 2 ảnh + 6 ô mặc định có tên, Hitclub 5 ảnh + 3 ô TRỐNG; (b) phát theo ảnh
+   có: Go88 8 ô (2 ảnh + 6 mặc định), Hitclub 5 ô, ba ô còn lại thêm sau vá client; (c) vá client trước (làn Client, CHỜ GÓI): Go88 chép ba frame
+   `icon_tp_*` từ atlas `game_chung` của chính nó vào atlas sảnh, Hitclub thêm `addIconDefault` như Go88; ba bàn không ảnh thì chủ đưa ảnh hoặc
+   dùng ô mặc định có tên. Em nghiêng (b) cho đợt đầu + (c) vào gói client kế.
+6. Test: mỗi client — ô không phải C5 trùng từng ô (JSON) với tệp đóng gói; tệp nhúng đúng sha256; 8 ô C5 đúng `sceneName` (khoá của
+   `SCENE_BUNDLE`); `icon` là frame có thật trong atlas sảnh của client đó (tên frame chép vào test, dẫn plist); mọi id C5 có trong sáu tab; đủ
+   sáu tab. Đột biến: đổi một ô đóng gói ⇒ đỏ; bỏ một id C5 khỏi tab `live` ⇒ đỏ; `sceneName` sai ⇒ đỏ.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
