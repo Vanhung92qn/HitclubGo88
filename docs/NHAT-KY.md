@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Tách hai repo: HitclubGo88 (repo này) và Sunwin
+
+- **Quyết định của chủ** (16/12): gom chung Sunwin với Hitclub/Go88 là đi sai, gom càng nhiều càng rối. Mỗi dòng một repo riêng, không có mã
+  dùng chung (kể cả sổ cái, admin). Tái cấu trúc B5, C, D, E bỏ; B1–B4 đã làm vẫn là thiết kế khối cắm của mã trong repo này.
+- **Repo này** (`C:\Hitclubgo88`, GitHub `HitclubGo88`): clone đủ lịch sử của `C:\SourceCode` tại `c4a37fc1` (remote `archive`, nhánh dở
+  cũ ở `archive/*`), thêm gói test đồng hồ đời B (TC, `4a21f782` + `34f8401a`). Dọn những gì chỉ bố cục chung cần: ba thư mục giữ chỗ,
+  `LineBoundaryTests`, `tools/sunwin_frozen.py`, `tools/game_families.py`, kế hoạch bước C/D. `tools/vps.sh deploy|rollback` từ chối:
+  chúng nhắm `/opt/platform` của Sunwin. CLAUDE.md §9: mỗi dòng một repo.
+- **Repo Sunwin** (`C:\Sunwin`, GitHub `Sunwin`): từ tag `sunwin-truoc-cong` (`6a3d41fa`), không có mã Hitclub/Go88. Một chat chép các sửa lỗi
+  Sunwin làm sau 12/12 (phiếu ngoài repo). Đo: 72 commit trong 470 không chạm tệp đời B.
+- **Production**: chủ chốt xoá sạch VPS (cả `.env`, chứng chỉ, nguồn Live) rồi dựng lại từ hai repo; lead trình danh sách cụ thể trước khi xoá.
+- **Kiểm**: build `Platform.slnx` 0 lỗi; `Platform.Architecture.Tests` 102/102 (108 − 6 bài `LineBoundaryTests`); doc_refs sạch.
+- **Còn**: mã và tài liệu chỉ Sunwin trong repo này (dây cc30, game chỉ Sunwin, `Client/`, `docs/cong/sunwin`) dọn dần; Keno, Lô Đề, Xì Dách
+  dùng bản Sunwin làm gốc nên giữ.
+
 ## 2026-12-16 — Test đồng hồ đời B: lớp bàn đời B chỉ dời đồng hồ khi việc DB của host đã yên
 
 - **Việc** (phiếu `test-dong-ho-doi-b`, phiên TC, plan lead gốc duyệt 16/12): bài chập chờn `A_sunwin_host_has_no_dem_la_or_mien_nam` và
