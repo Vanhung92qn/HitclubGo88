@@ -4,8 +4,8 @@ Ngày: 2026-12-14 · Trạng thái: **lead cổng duyệt 2026-12-14; L-X1–L-X
 đời B, và chỗ khác hợp đồng Sunwin [`../../HOP-DONG-XI-TO.md`](../../HOP-DONG-XI-TO.md).
 
 Luật: KHÁC Sunwin ở hai điều, chủ chốt A14 ngày 2026-12-13 ([`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §16): **không trần tố 20 ×**,
-và **tố từ lá thứ ba** (ba vòng cược). Bản mới của họ `XiTo` do làn So luật A làm, **chưa có trên main** (main `ec3a0802`; nhánh
-`portal/rules-a`, `portal/rules-a-2` cũng chưa có mã) ⇒ Giai đoạn 2 của Xì Tố chờ bản đó (phiếu: "Game nào luật chưa gộp thì nhảy qua").
+và **tố từ lá thứ ba** (ba vòng cược). Bản 2007 của họ `XiTo` do làn So luật A làm, đã vào main (X1 `aaffebc0`, X2 V607); dây đời B
+của nó: §18, khối "Trạng thái".
 Khung bàn chung (sảnh, đặt phòng, vào / ra, dòng ghế, `200`, `203`, `204`, `5`, `698`, `699`, chat, lỗi, vào lại) viết ở hợp đồng khung
 bàn đời B `HOP-DONG-BAN-CHOI` của làn Bàn game bài (nhánh `portal/card-table`). Ở đây chỉ ghi Xì Tố dùng chúng thế nào. Mục mức tố theo
 khuôn chung của [`HOP-DONG-POKER.md`](HOP-DONG-POKER.md) §11.
@@ -513,3 +513,38 @@ mở vòng đầu gom nó vào nồi 1 (`cb:0`, `mb:0`). Một `202` trong pha c
   chạy bài; tẩy của ghế khác lật đúng ở `804` cả hai đường dựng hàng bài (§9) [SUY cần đo]; vào lại trong pha chọn và giữa vòng; một lần tố
   vượt trần (sau bản build có VXT-1: bấm lại được ngay); phỉnh tiền sàn bay vào nồi đúng một lần ở `803` mở vòng đầu, không vẽ
   đôi (L-X1); vào lại và ngồi xem giữa ván: không `TypeError`, ghế vẽ đúng (L-X6); đối soát sổ cái sạch.
+
+**Trạng thái (15/12, nhánh `portal/xito-genb` trên `d40cebc7`; gói gửi lead cổng)**:
+- H1, H2, D1–D6 đã làm. Không đổi luật, tiền, lược đồ; không seam, không V/EF.
+  - Dây chọn bằng `TableWireKind`, như Liêng và Poker: `XiToGame(gameId, wire)` (`CardTableHosting.cs:154`) → `XiToRound` → hai kiểu khung
+    `StreetFrame`, `ResultFrame` mang dây (`XiToFrameTypes.cs`). Snapshot `202` đọc dây ở `TableSnapshot.Wire`.
+  - Khung: `XiToFrames` có bản có tham số dây của `StreetDealt` và `Finished`; bản không tham số là Sunwin, giữ nguyên byte (hash vàng
+    `XiToTableRunTests` không đổi).
+  - Bảng gid đời B: `SocketDialects.cs:127` (7 ↔ 2007). Host Sunwin không tới được 2007.
+  - Bot không đổi: `XiToBotPlayer` chỉ đọc `pots[].m`; `fc` −1 không phải lá; `fP.uid` "" không khớp ghế nào. Bài bot đọc ảnh chụp
+    vào lại ở cả hai dây.
+- Khung `200` (có người ngồi) mang dòng của `202` ⇒ lúc đang chơi cũng có `cs:[]`, như Liêng.
+- Sảnh đời B không có `313` (`HOP-DONG-BAN-CHOI` §2.3). Muốn mức 100.000, client chọn dòng của danh sách `300`: mỗi mức chưa có bàn
+  là một dòng pool `uC` 0. Bài PG và e2e đi đúng đường đó.
+- Chốt kiểm đã có:
+  - Không PG:
+    - `XiToGenerationBFramesTests` (10 bài): khung từng ký tự cạnh khung Sunwin.
+    - `XiTo/XiToGenerationBTests` (5 bài): `802` không `tP` → `803` `fP:{uid:""}`; ván chỉ đủ tiền sàn: `804` `fP:{uid:""}`; thùng
+      phá sảnh 10→A gửi `rh` 8 mà vẫn thắng 9→K; `fc` −1 rồi mã tẩy; `cs:[]` mọi dòng.
+    - `XiToTableRunTests`: ván ngẫu nhiên thêm `(2007, đời B)`, bài phải thấy đủ các ca. Bài không lộ lá đời B: hai trang chỉ khác lá
+      chúng chưa được thấy nhận từng byte như nhau tới khi lá thành công khai, cả hai mã hoá.
+  - PG (`GenerationBTablesOnPostgresTests.XiTo.cs`), host Hitclub thật, 4 ghế mua 100 / 20 / 40 / 60 mức:
+    - Ván 1: ghế thứ tư hết giờ chọn, máy lật lá thấp hơn; `802` không `tP`; `803` lá thứ ba `fP:{uid:""}`, `pots` id 1; ba vòng; tố 21
+      mức được nhận; tố trần + 1 bị từ chối chỉ tới ghế đó, không ghi gì, lượt giữ; tố đúng trần được nhận. Tất tay ra ba nồi id 1–3,
+      về ba ghế khác nhau, một ghế ăn nồi 3 mà vẫn lỗ nên `iw` false.
+    - Ván 2: tất tay, một ghế theo, ghế cuối úp ⇒ chạy bài.
+    - Mọi dòng `804` khớp DB; không tẩy của ghế khác nào lộ trước `804` của ván; sổ cân, đối soát sạch.
+  - e2e không trình duyệt (`e2e/genb-xito-wire.mjs`, `E2E_CARD_GID=7`), hai cổng: hai ván, vào lại trong pha chọn và giữa vòng, tố trần + 1
+    bị từ chối, chạy bài, đối soát sạch.
+  - Đột biến: xem nhật ký 15/12.
+- Còn mở:
+  - Bài PG chập chờn: khung `1` "bảo trì" lúc đếm ngược hết (`TableActor.Countdown.cs:77-80`), thường ở ván 2, khi máy tải nặng cả ván 1.
+    Cùng gốc với các bài PG hai ván của Liêng và Poker sau `9515288c`: `GameSwitchCache` coi game là đóng khi đồng hồ ảo của test chạy quá 10 s mà lượt đọc công tắc
+    chưa trả lời. Chờ lead cổng chọn cách sửa.
+  - e2e qua giao diện chưa làm: phỉnh tiền sàn vào nồi một lần (L-X1), ngồi xem / vào lại không `TypeError` (L-X6), VXT-1 / VXT-2 sau
+    bản build.

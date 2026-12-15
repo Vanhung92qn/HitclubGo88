@@ -3,6 +3,59 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài: Xì Tố 2007 trên dây đời B (nhánh `portal/xito-genb`, mã sản phẩm + test + e2e)
+
+- **Việc** (phiếu làn Bàn game bài; plan lead cổng duyệt 15/12, §3): nối dây đời B cho Xì Tố bản 2007 (không trần tố, cược từ lá thứ
+  ba), theo `docs/cong/go88/HOP-DONG-XI-TO.md` (D1–D6, H1–H2, L-X1…L-X6). Gói gửi lead cổng; mở 2007 trên cổng là việc của lead.
+- **Nghiệp vụ đổi** (chỉ dây đời B; dây Sunwin giữ nguyên byte, hash vàng `XiToTableRunTests` không đổi):
+  - gid client 7 ↔ 2007 (`SocketDialects.cs:127`). Host Sunwin không tới được 2007.
+  - Khung:
+    - `pots[].id` = chỉ số + 1 ở `202`, `803`, `804`;
+    - `803` mở vòng lá thứ ba (không nước đóng) và `804` khi không ai cược được: `fP:{uid:""}`;
+    - `202` lúc đang chơi: `a:""`, `cs` mảng ở mọi dòng (`[]` khi không lá); dòng mình `fc` = mã tẩy, hoặc −1 khi chưa chọn; `re:1` giữ;
+    - `804`: `iw = mX > 0`; `rh` 9 gửi 8 (chỉ nhãn, so bài vẫn hạng 9).
+  - `200` (có người ngồi) mang dòng của `202` nên cũng có `cs:[]` lúc đang chơi, như Liêng.
+  - Không bỏ bản trùng (H2), không kẹp mức tố (§11): ngoài khoảng ⇒ khung `1` "Mức tố không hợp lệ." chỉ tới ghế đó, không ghi gì.
+  - Tiền không đổi cách tính: luật 2007 (X1/X2 đã trên main), phế 2% từng nồi, quyết toán bàn chip như Sunwin.
+- **Tệp chính**:
+  - `backend/src/Platform.Protocol/XiTo/XiToFrames.cs`;
+  - `backend/src/Platform.GameHost/Games/XiTo/` (`XiToFrameTypes.cs`, `XiToRound.cs`, `XiToGame.cs`);
+  - `backend/src/Platform.GameHost/Games/CardTableHosting.cs`, `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs`;
+  - `backend/tests/Platform.Architecture.Tests/XiToPlugInTests.cs` (khung Xì Tố được giữ `TableWireKind`);
+  - test: `XiToGenerationBFramesTests.cs`, `XiTo/XiToGenerationBTests.cs`, `Tables/GenerationBTablesOnPostgresTests.XiTo.cs` (mới);
+    `XiTo/XiToTableRunTests.cs`, `CardBots/XiToBotPlayerTests.cs` (thêm ca đời B); `XiTo/XiToKit.cs` (`PlannedXiToDeals`);
+  - e2e: `e2e/genb-xito-wire.mjs` (mới), `e2e/genb-local.mjs` (`E2E_CARD_GID=7`).
+- **Kiểm**: (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`)
+  - Lượt xanh cuối: build `--no-incremental` của `Platform.GameHost.Tests` và `Platform.Architecture.Tests` 0 cảnh báo, cả solution 0
+    cảnh báo; Arch 98/98; mọi lớp `*XiTo*` + `SteerableGamesTests` (PG bật) 94/94, 0 bỏ qua; `CardBotTableTests` 7 lượt: lượt 3–7 56/56
+    liền nhau, lượt 2 đỏ bài Sâm chập chờn đã biết (Cạm bẫy).
+  - Đột biến không PG (10 phép; phép 1–9 chạy 54 bài của `XiToGenerationB*`, `XiToTableRunTests`, `XiToBotPlayerTests`,
+    `XiToVersionsWireTests`). Số bài đỏ: `pots` từ 0 10; bỏ `fP` chỗ giữ ở `803` 3; ở `804` 2; bỏ `cs:[]` 6; bỏ `fc` −1 3; bỏ `iw` 5;
+    giữ `rh` 9 2; giữ ảnh đại diện 6; bỏ dòng 7 ↔ 2007 1. Phép 10, luật đưa lá vòng sau vào `803` sớm (`Round.cs:740`): bài không lộ lá đời
+    B đỏ 1/2 ca.
+  - PG: `GenerationBTablesOnPostgresTests.XiTo.cs` (host Hitclub thật, 4 ghế, 2 ván): ván 1 xanh mọi lượt chạy riêng; ván 2 đỏ 4/6 lượt
+    chạy riêng; chạy cả lớp `GenerationBTablesOnPostgresTests` 21/24: ba bài đỏ đều là bài lần chia bị báo "bảo trì" (Cạm bẫy).
+  - e2e `cardswire` gid 7 (client ứng viên 15/12; khoá 18699): Go88 27 PASS, Hitclub 27 PASS. Mỗi lượt:
+    - hai ván, 12 nước, bốn vòng mở (ba ở ván 1, một ở ván 2), một lần tố trần + 1 bị từ chối;
+    - hai trang vào lại: trong pha chọn (`fc` −1) và giữa vòng lá thứ tư (`fc` = tẩy);
+    - ván 2 chạy bài;
+    - đối soát của worker sạch; công tắc 2007 đóng lại như lúc vào.
+    Lượt đầu đỏ ở bước trần + 1 do script: `803` mở vòng tới socket khác chậm hơn socket theo dõi nên bị đếm là khung mới. Đã sửa: chỉ đếm
+    khung trả lời lệnh tố. Đột biến `pots` từ 0 trên host ⇒ e2e Go88 đỏ đúng bước `803` lá thứ ba.
+  - Tải máy: test .NET và đột biến chạy lúc CPU ~56 %, RAM trống ~36 GB. e2e lúc máy nhàn: Go88 12:44–12:46Z CPU 22→28 % (cổng chờ: 31 %),
+    Hitclub 12:46–12:48Z CPU 7→21 % (cổng chờ: 12 %).
+- **Cạm bẫy / để ngỏ**:
+  - Sảnh đời B không có `313` (`ZoneCommands.cs:315`, HĐ bàn chơi §2.3): bài PG đầu tiên gửi `313` thì chờ mãi. Mức tự chọn đi qua dòng
+    pool của danh sách `300`, như client.
+  - Bài PG đỏ chập chờn cùng gốc với `9515288c`: hết đếm ngược, `TableActor.Countdown.cs:77-80` hỏi `GameSwitchCache.IsOpen`. Đồng hồ ảo
+    của test chạy hơn 10 s (9 nhịp chờ kết quả + 15 nhịp đếm ngược) trong lúc lượt đọc công tắc chưa trả lời; log cùng lượt đầy "no answer
+    within the database budget". Các bài PG hai ván của Liêng và Poker đỏ cùng gốc. Đã gửi lead cổng đề xuất sửa harness (A): thay
+    `GameSwitchCache` của `GenerationBSlice` bằng bản chạy giờ thật. Chờ lead chọn.
+  - `CardBotTableTests.Rounds_the_levers_give_away_reach_the_bots_and_the_person_wins_them` (Sâm, `CardBotSightTableTests.cs:207`) đỏ 1
+    lần: người thắng 4/6 ván, ngưỡng ≥ 5/6, tráo bài bằng RNG thật. Đã có trong danh sách chập chờn (hai mục ngày 14/12 của nhật ký); gói
+    không chạm Sâm.
+  - e2e qua giao diện (phỉnh tiền sàn vào nồi một lần, ngồi xem / vào lại không `TypeError`, VXT-1 / VXT-2) chờ bản build.
+
 ## 2026-12-15 — Bàn game bài: Liêng 2005 trên dây đời B (nhánh `portal/lieng-genb`, mã sản phẩm + test + e2e)
 
 - **Việc** (phiếu làn Bàn game bài; plan lead cổng duyệt 15/12, bước 0–6): nối dây đời B cho Liêng bản ba vòng 2005, theo
