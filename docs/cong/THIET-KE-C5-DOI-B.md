@@ -828,7 +828,7 @@ Lead cổng duyệt (15/12):
   - lúc e2e: CPU 5 %, RAM trống 5,4 GB;
   - các tiến trình em khởi động (máy chủ tĩnh, Chrome) đã dừng hết.
 
-### 2.13 C8 — vá client cho Tài Xỉu Jackpot, `FALLBACK`, công tắc (plan 15/12, chờ lead cổng)
+### 2.13 C8 — vá client cho Tài Xỉu Jackpot, `FALLBACK`, công tắc (plan 15/12, lead cổng duyệt; vá CHỜ GÓI)
 
 **Hiện trạng.** Host G = H; dòng ghi theo G, H khác thì ghi kèm.
 - Scene của TXJ, `C5TaiXiuJackpotBuild`, chỉ có ở `_bundle/GameBundleConfig.ts:17` (scene → bundle `c5_taixiujackpot`). Bảy bàn kia có mặt
@@ -838,7 +838,7 @@ Lead cổng duyệt (15/12):
   - `T609/PopupSetting.ts` danh sách scene C5 (G :32 `B`, H :33 `N`).
 - Mở scene TXJ thì AD:177-212 bỏ qua nó. Không đặt `GamePlayManager.gameID` từ `c5Config.taixiujp.gameId`, không `verifyToken`, không tắt
   nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt cho video (`syncTransparent`), không dời nút mini game.
-  `PopupSetting` (:226) không ẩn hai nút "Tự động sẵn sàng" / "Chặn chat bàn chung" như bảy bàn kia.
+  `PopupSetting` (G :226, H :242) không ẩn hai nút "Tự động sẵn sàng" / "Chặn chat bàn chung" như bảy bàn kia.
 - Không bị ảnh hưởng:
   - lịch sử: AD:350-366 lấy `gameId` từ `getConfig(key)`, không qua `C5_SCENES`;
   - bundle TXJ tự đọc cấu hình bằng khoá `taixiujp` (TXJ:9789, 11600; `getConfig`, :542). Server đã gửi khoá này từ C7a.
@@ -874,6 +874,12 @@ dấu CHỜ GÓI; làn Client gom và build (vá nhỏ, không build riêng):
     có e2e một bàn C5 trên client thật.
   - B: mở cả 8 sau khi phát hành.
   - Ô sảnh 321 / 327 / 323 của Hitclub còn chờ `HitclubReleaseDrawsDefaultTile` (C7b).
+
+**Lead cổng duyệt 15/12: A cả bốn câu.**
+- Vá V-C8-1..3 ghi CHỜ GÓI ở VA-CLIENT hai cổng ([`go88/VA-CLIENT.md`](go88/VA-CLIENT.md), [`hitclub/VA-CLIENT.md`](hitclub/VA-CLIENT.md), mục
+  "Chờ gói … — C8 của làn Live đời B"): tệp:dòng của bản build `6c6370ff7` / `7c84fc633`, người chơi thấy gì khác, cách kiểm. Làn Client làm
+  commit và gom vào lần build kế.
+- Công tắc 7 bàn (320, 321, 322, 323, 324, 328, 435) mở 15/12 04:36Z trên hai cổng (lead cổng); 327 chờ bản phát hành mang V-C8-1.
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -991,6 +997,7 @@ urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainT
 **C8 — vá client (làn Client) + video + mở.** Vá host: thêm `C5TaiXiuJackpotBuild` vào `C5_SCENE` / `C5_SCENES` / `C5_SCENE_GAME` (AD:29-47)
 và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7: được sửa thẳng). Video theo §8 câu 4. Mở công tắc theo §8 câu 7.
 → verify: build client, ô TXJ mở `c5_taixiujackpot` chế độ thật; nhật ký mạng không còn host cũ; chủ thử trên client thật hai cổng.
+Trạng thái 15/12: plan duyệt, vá V-C8-1..3 CHỜ GÓI ở VA-CLIENT hai cổng; 7 bàn mở, 327 chờ phát hành (§2.13).
 
 ## 8. Câu lead chốt
 

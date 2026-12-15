@@ -1110,3 +1110,50 @@ kịch bản như Preview; module đọc bằng `window.__require`.
   - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
   - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**. Cần đăng nhập thật; máy thử của làn không có backend
     (`POST /api/user/auth` 404). Đo được khi bản build chạy trên một cổng có backend.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — C8 của làn Live đời B
+
+Ba vá C8, lead cổng duyệt 15/12 (A cả bốn câu; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Làn Live đời B chỉ đọc client:
+làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Chưa commit, chưa build, chưa phát hành.
+- Dòng dẫn là của `6c6370ff7`; bốn tệp dưới không đổi tới HEAD `cdc3ceff2` của nhánh. Hitclub cùng vá: `C5GameAdapter.ts` cùng dòng,
+  `GameDefine.ts` và `PopupSetting.ts` khác dòng (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
+- Server không đổi: `c5Config` có khoá `taixiujp` từ C7a (`taixiujp` → `lctp_sicbo_77782`, `C5GenerationBTables.cs`), video tắt (`urlLive` "").
+
+- **Vá V-C8-1 — Tài Xỉu Jackpot (gid 327) vào bốn bảng C5 của host.** Tệp `T067/C5GameAdapter.ts`.
+  - Lỗi (đọc mã): scene `C5TaiXiuJackpotBuild` chỉ có ở `_bundle/GameBundleConfig.ts:17` (scene → bundle `c5_taixiujackpot`). Bảy bàn kia
+    có thêm trong `C5Game` (`:20-28`), `C5_SCENE` (`:29-37`), `C5_SCENES` (`:38`), `C5_SCENE_GAME` (`:39-47`).
+  - Hệ quả: bộ nghe `EVENT_AFTER_SCENE_LAUNCH` (`:177-212`) bỏ qua scene TXJ. Không đặt `GamePlayManager.gameID` từ
+    `c5Config.taixiujp.gameId`, không `verifyToken`, không tắt nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt
+    cho video (`syncTransparent`), không dời nút mini game.
+  - Vá:
+    - `C5Game`: thêm `TaiXiuJp: "taixiujp"`. Đây là khoá bundle TXJ tự đọc (`getConfig("taixiujp")`) và khoá server gửi;
+    - `C5_SCENE`: thêm `C5TaiXiuJackpotBuild: "C5TaiXiuJackpotBuild"`;
+    - `C5_SCENES`: thêm `C5GameAdapter.C5_SCENE.C5TaiXiuJackpotBuild` ở cuối;
+    - `C5_SCENE_GAME`: thêm `[C5GameAdapter.C5_SCENE.C5TaiXiuJackpotBuild]: C5GameAdapter.C5Game.TaiXiuJp`.
+  - Không thêm vào `C5_BG_MUSIC_SCENES` (`:48`): như 6/7 bàn, chỉ Sicbo bật nhạc (câu Q1). Không thêm vào `FALLBACK` (vá V-C8-3) hay
+    `FAQ_KEY` (`:136-142`: thiếu cả Roulette, ngoài C8).
+  - **Người chơi thấy gì khác:** vào bàn Tài Xỉu Jackpot thì như bảy bàn kia: nhạc sảnh tắt, nút mini game dời lên, lời mời bàn được lọc.
+  - 🔴 **Công tắc 327** (lead cổng 15/12): mở trên hai cổng KHI chủ phát hành bản build mang vá này; tới lúc đó giữ đóng. Bảy bàn kia
+    (320, 321, 322, 323, 324, 328, 435) đã mở 15/12 04:36Z, không cần vá C8.
+  - Cách kiểm (Preview, hoặc e2e như C7b: Chrome headless riêng, hồ sơ có `c5Config`): mở scene TXJ ⇒ `GamePlayManager.gameID` là
+    `lctp_sicbo_77782`, một lời gọi `verifyToken`, nhạc sảnh tắt. Đối chứng trên `6c6370ff7`: `gameID` không đổi, 0 `verifyToken`. Bảy bàn
+    kia: trước và sau như nhau.
+
+- **Vá V-C8-2 — Tài Xỉu Jackpot vào danh sách scene C5 của bảng Cài đặt.** Tệp `T063/GameDefine.ts`, `T609/PopupSetting.ts`.
+  - Lỗi (đọc mã): `SceneName` (`T063/GameDefine.ts:138-144`) có bảy scene C5, thiếu TXJ. Danh sách `B` (`T609/PopupSetting.ts:32`) có bảy
+    tên đó; `:226` dùng nó để ẩn hai nút "Tự động sẵn sàng" (`nodeTuDongSanSang`) và "Chặn chat bàn chung" (`nodeChanShowChatBanChung`,
+    `:234-240`). Ở bàn TXJ hai nút này vẫn hiện.
+  - Vá: thêm `C5TaiXiuJackpot = "C5TaiXiuJackpotBuild"` sau `C5Roulette` (`:144`) trong `SceneName`; thêm
+    `GameConfigs.SceneName.C5TaiXiuJackpot` vào cuối `B`.
+  - **Người chơi thấy gì khác:** bảng Cài đặt mở ở bàn TXJ không còn hai nút đó (như bảy bàn kia).
+  - Cách kiểm: Preview, mở Cài đặt ở scene TXJ ⇒ hai node `active` false; đối chứng `6c6370ff7` ⇒ cả hai hiện.
+
+- **Vá V-C8-3 — `FALLBACK` rỗng.** Tệp `T067/C5GameAdapter.ts:49-134`.
+  - Lỗi (đọc mã): `FALLBACK` giữ bảng 7 bàn với host của nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
+    `tableSet` (`:305-315`) dùng nó khi hồ sơ không có `c5Config` hoặc chuỗi `c5Config` hỏng ⇒ client gọi host bên thứ ba.
+  - Vá: `static FALLBACK = {};` (câu Q2; `CLAUDE.md` §7: host nhà vận hành cũ, sửa thẳng). Thiếu `c5Config` thì `getConfig` trả null như
+    mọi khoá lạ.
+  - Không đụng bảng mặc định riêng trong 8 bundle C5 (vd. bundle TXJ): để Pha 3 của làn Client (câu Q3, bảng "Còn lại cho Pha 3").
+  - **Người chơi thấy gì khác:** không, với hồ sơ cổng (luôn có `c5Config`, C7a). Hồ sơ hỏng ⇒ bàn C5 không vào được thay vì gọi host cũ.
+  - Cách kiểm: tĩnh, `gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com` có 0 lần trong `T067/C5GameAdapter.ts`. Preview với hồ sơ
+    bỏ `c5Config`: mở một bàn C5 ⇒ 0 yêu cầu ra ngoài origin.

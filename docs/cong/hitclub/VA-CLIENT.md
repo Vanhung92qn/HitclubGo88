@@ -657,3 +657,15 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 - Sau gói vá 2: Hitclub `a4589828e` 67, Go88 `05420e26a` 66, không đổi (host Sportsbook còn ở chỗ khác).
 - Sau C1 (chờ gói): Hitclub `45cc85cab` 65, Go88 `7f529b1e7` 64 (bớt `hit-exchange.sgame.us`, `web.hitclub.fun`).
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
+
+Cùng ba vá V-C8-1, V-C8-2, V-C8-3 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và
+cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Làn Client làm commit; chưa build.
+Dòng dẫn là của `7c84fc633`; bốn tệp không đổi tới HEAD `58165b1f8` của nhánh. Ở Hitclub chỉ khác:
+- V-C8-1, V-C8-3: `T067/C5GameAdapter.ts` trùng Go88 từng dòng, trừ đường import (`:3`, `:9-10`, `:13`) và một chú thích (`:552`)
+  ⇒ cùng dòng: `C5Game` `:20-28`, `C5_SCENE` `:29-37`, `C5_SCENES` `:38`, `C5_SCENE_GAME` `:39-47`, `FALLBACK` `:49-134`, bộ nghe
+  `:177-212`, `tableSet` `:305-315`.
+- V-C8-2: `SceneName` ở `T063/GameDefine.ts:139-145` (thêm `C5TaiXiuJackpot` sau `C5Roulette`, `:145`); danh sách tên `N` ở
+  `T609/PopupSetting.ts:33`, dùng ở `:242`.
+- 🔴 Công tắc 327 mở trên hai cổng khi chủ phát hành bản build mang V-C8-1 (cả Go88 và Hitclub); tới lúc đó giữ đóng.

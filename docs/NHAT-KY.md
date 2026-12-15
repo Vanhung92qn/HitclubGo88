@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C8: ba vá client cho bàn C5 ghi CHỜ GÓI ở VA-CLIENT hai cổng (nhánh `portal/live-genb`, chỉ docs)
+
+Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả bốn câu. Server không đổi gì.
+- **Vá ghi ở** `docs/cong/go88/VA-CLIENT.md` và `docs/cong/hitclub/VA-CLIENT.md`, mục "Chờ gói … — C8 của làn Live đời B". Làn Live đời B chỉ
+  đọc client; làn Client làm commit, Preview và gom vào lần build kế.
+  - V-C8-1: thêm Tài Xỉu Jackpot (327) vào bốn bảng C5 của `C5GameAdapter.ts`, để bộ nghe đổi scene đặt `gameID`, gọi `verifyToken`, tắt
+    nhạc sảnh như bảy bàn kia. Không thêm vào danh sách bật nhạc nền (Q1).
+  - V-C8-2: thêm scene TXJ vào `SceneName` và danh sách scene C5 của `PopupSetting`.
+  - V-C8-3: `FALLBACK` thành `{}` (host nhà vận hành cũ; Q2). Bảng mặc định trong 8 bundle để Pha 3 của làn Client (Q3).
+- **Công tắc** (Q4): lead cổng mở 320, 321, 322, 323, 324, 328, 435 trên hai cổng 15/12 04:36Z. 327 mở khi chủ phát hành bản build mang
+  V-C8-1; điều kiện ghi ở mục V-C8-1 của VA-CLIENT.
+- **Kiểm dòng dẫn**: đọc bằng `git show` trên repo client, bản build `6c6370ff7` (Go88) và `7c84fc633` (Hitclub). Bốn tệp không đổi tới HEAD
+  hai nhánh (`cdc3ceff2`, `58165b1f8`). `C5GameAdapter.ts` hai client trùng từng dòng, trừ đường import và một chú thích. Dòng dùng danh sách
+  của `PopupSetting` ở Hitclub là `:242`, không phải `:226` như plan ghi cho cả hai: đã sửa ở §2.13.
+- **Cạm bẫy khi gộp**: nhánh `portal/client` (chưa lên main) cũng thêm một mục "Chờ gói" ở cuối hai tệp VA-CLIENT. Hai nhánh cùng thêm
+  ở cuối tệp ⇒ git báo xung đột. Giải: giữ cả hai mục, mục của làn Client trước.
+
 ## 2026-12-15 — Live đời B, C6c: dòng Tip trong lịch sử C5 đời B, trộn với các cửa theo thời gian (nhánh `portal/live-genb`)
 
 - **Việc**: plan C6c ở `docs/cong/THIET-KE-C5-DOI-B.md` §2.9. Lead cổng duyệt A cả bốn câu: không migration, 435 vẫn ra dòng, mọi tip còn
