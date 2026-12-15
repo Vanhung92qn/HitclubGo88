@@ -1055,14 +1055,41 @@ public sealed partial class CardBotTableTests
     /// 2026-10-31: "dù có thoát ra nhiều lần vào lại cũng không phát hiện").
     /// </summary>
     [Fact]
-    public async Task The_bots_a_person_leaves_go_on_playing_among_themselves_and_who_comes_back_finds_them_at_it()
+    public Task The_bots_a_person_leaves_go_on_playing_among_themselves_and_who_comes_back_finds_them_at_it() => BotsAPersonLeavesAsync(levers: null);
+
+    /// <summary>
+    /// The same when the pool's first staged round is won at the deal: that round is over at its one 252, never held — a machine
+    /// asks for the hold near the end of a round in play (TableActor.Staging.cs, OnHold) — and the pool's next is the half hour
+    /// off. Red before: "Never: a round held for a person", one first deal in a hundred or so.
+    /// </summary>
+    [Fact]
+    public async Task The_bots_a_person_leaves_go_on_playing_among_themselves_after_a_first_staged_round_won_at_the_deal()
     {
-        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4);
+        var levers = new WinAtTheDeal();
+        await BotsAPersonLeavesAsync(levers);
+        Assert.Equal(1, levers.Used);
+    }
+
+    private static async Task BotsAPersonLeavesAsync(WinAtTheDeal? levers)
+    {
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4, dealer: levers is null ? null : new TableDealer(levers, NullLogger.Instance));
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, rounds: 9, listPeak: 40, reserve: 40, onlyStake: 100, stagePause: TimeSpan.FromMinutes(30));
 
         // The pool's first staged round, so that its next is half an hour off; the person arrives there, and plays the next with them.
-        await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
+        // A round held for a person is only the way there: whatever way the staged round ended, the pool's next is a stage pause
+        // after it (CardBotDirector.cs:282, StageRoundsAsync), and a round won at the deal is over without a hold.
+        await world.RunAsync(
+            director,
+            person: null,
+            () => world.Tables().Any(table => table.Glance.Held) || world.Store.Rounds.Any(round => world.Store.StatusOf(round) == CardRoundStatus.Settled),
+            "the pool's first staged round held for a person, or over");
+        if (levers is not null)
+        {
+            Assert.Equal(1, levers.Used);
+            Assert.DoesNotContain(world.Tables(), table => table.Glance.Held);
+        }
+
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
