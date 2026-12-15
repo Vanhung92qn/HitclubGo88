@@ -417,7 +417,9 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   `https://<ta>/volta/player`.
 - **325:** `volta_balance.getWebviewLink_4` = **`/volta-s/player`** (endpoints.json; trang của chính feed 325 — `volta_feed(325).video_base`;
   bản đầu ghi `/volta/player` là đọc nhầm feed của 313); `[22]` chỉ gửi khi `[1] = true`.
-- **`/volta/player`** trả 302 tới `<urlVideoJS feed đọc từ setting upstream>/?<nguyên query>`. Iframe tải trang player của chính nhà cung cấp,
+- **`/volta/player`** trả 302 tới `<urlVideoJS feed đọc từ setting upstream>/?<nguyên query>`, trừ tham số `token` (từ V1 đời B 15/12:
+  trang đời B gửi chữ ký sảnh trong query, chữ ký đó không đi sang nhà cung cấp; trang Sunwin chỉ gửi `link` nên `Location` của Sunwin
+  không đổi — [`cong/THIET-KE-VOLTA-DOI-B.md`](cong/THIET-KE-VOLTA-DOI-B.md) §7 V1). Iframe tải trang player của chính nhà cung cấp,
   y như cách Sunwin nhúng. Lợi:
   - tên miền nhà cung cấp không vào repo;
   - theo kịp khi sb21 xoay tên miền;

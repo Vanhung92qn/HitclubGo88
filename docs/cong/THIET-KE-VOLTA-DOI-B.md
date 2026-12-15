@@ -163,6 +163,37 @@ Luật chạy cho mọi bước:
   - (b) đời B trả 503 cho lỗi tạm ⇒ đỏ;
   - (c) bỏ dòng lọc `token` ⇒ đỏ;
   - (d) đăng ký dây đời B trên host Sunwin ⇒ bộ Volta Sunwin đỏ.
+- **Xong 15/12** (nhánh `portal/live-genb`, nền main `e6f4be22`): `9517efa0` bài byte Sunwin, commit TRƯỚC mã và xanh trên mã cũ ·
+  `45d62222` mã · commit docs.
+  - Dây `backend/src/Platform.GameHost/Games/Volta/Classic/IVoltaClassicWire.cs`: `PlayerOfAsync(token)` và `UnreadStatus`.
+    - Sunwin: `LiveAgentTickets`, 503.
+    - Đời B: `AuthenticateSocketAsync`, 500.
+    - Đăng ký trong `SocketDialects.AddSunwin` / `AddSimmsJson`. `VoltaClassicRoutes.Map` đòi dây lúc khởi động.
+  - `VoltaPages` (dùng chung với 325): chỗ đọc token nhận cách đọc và mã lỗi. Đường cũ (vé agent, 503) giữ cho 325, không đổi.
+  - `VoltaPages.ForwardedQuery` bỏ mọi tham số có khoá `token`: giải `%` và `+` trước khi so, không phân biệt hoa thường.
+    - Query không có `token` đi nguyên byte.
+    - Trang Sunwin chỉ gửi `link` (`Client/assets/volta_game/_restored_scripts/r004/VoltaHttpManager.ts:679-680`) ⇒ `Location` của Sunwin
+      không đổi.
+  - Bài byte Sunwin `SocketGatewayTests.VoltaSunwinWire.cs`, 44 dòng:
+    - phủ cả 15 tuyến REST của 313, cùng khung `current` và `pong` của `/ws/volta`;
+    - ghi ở ba lúc: trước feed (bảo trì, 401), trận mở (cược nhận, bốn kiểu từ chối, chưa rõ; `getStatusByTicketId` Active / Pending),
+      sau quyết toán;
+    - tuyến Volta chỉ có JSON và chữ (`/ws/volta` gửi khung `Text`, `backend/src/Platform.GameHost/Games/Volta/VoltaSocket.cs:178`), không
+      có MessagePack;
+    - chat `/ws/sport` (V5) và các tuyến 325 không đổi ở V1, chạy lại bằng bộ sẵn có.
+  - Đột biến (khôi phục bằng ghi tệp mới, build `--no-incremental`):
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | a | dây đời B nhận cả vé agent (chữ ký trước, rồi `LiveAgentTickets`) | bài đời B: vé agent Sunwin mong 401, ra 200 |
+    | b | dây đời B trả 503 cho lỗi tạm | bài đơn vị (mong 500, ra 503); bài đời B (mong `InternalServerError`, ra `ServiceUnavailable`) |
+    | c | `ForwardedQuery` trả nguyên query (bỏ lọc `token`) | 4/8 ca bài đơn vị có `token`; bài 302 trên host Sunwin; bài đời B (302 giữ `token`) |
+    | d | `AddSunwin` đăng ký dây đời B | bài byte Sunwin (401 thân rỗng ⇒ đọc JSON lỗi); bài Volta Sunwin sẵn có (mong 200, ra 401) |
+    | e | bỏ chỗ `Map` đòi dây | bài host không dây: "No exception was thrown" |
+    | f | dây Sunwin trả 500 | bài đơn vị (mong 503, ra 500) |
+    | g | `getStatusByTicketId` trả `application/json` thay `text/plain` | bài byte Sunwin, dòng 28 |
+  - Kiểm: solution dựng `--no-incremental`, 0 cảnh báo, 0 lỗi; GameHost `--filter-method '*olta*'` 99/99 (bộ Volta Sunwin 313 + 325 +
+    chat, không sửa dòng nào, cùng bài byte và ba bài mới); Architecture 98/98. `tools/service_tags.py`: chỉ GameHost dựng lại.
 
 **V2 — khung `current` (W4, ô `1`).** Ô `29` = mã băm, hoặc `""`. Ô `30` = mã gốc, chỉ khi trận đã có người thắng trong gương ván. Ô `1`
 theo §8 câu 3.

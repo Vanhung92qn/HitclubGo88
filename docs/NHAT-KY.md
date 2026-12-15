@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V1: trang 313 đi theo dây của cổng — đời B đọc chữ ký sảnh, 500 cho câu chưa trả lời được, 302 player bỏ `token` (nhánh `portal/live-genb`)
+
+- **Việc**: bước V1 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7. Plan được lead cổng duyệt (§8.1), chỗ rẽ B. Commit: `9517efa0` bài byte
+  Sunwin (trước mã) · `45d62222` mã · commit docs. Tệp chính:
+  - `Games/Volta/Classic/IVoltaClassicWire.cs`, `VoltaClassicSunwinWire.cs`, `VoltaClassicSimmsJsonWire.cs` (mới);
+  - `Games/Volta/VoltaPages.cs`: chỗ đọc token nhận `VoltaTokenRead` và mã lỗi; thêm `ForwardedQuery`;
+  - `Games/Volta/Classic/VoltaClassicRoutes.cs`: các route nhận dây; `Map` đòi dây;
+  - `Realtime/Dialects/SocketDialects.cs`: `AddSunwin` / `AddSimmsJson` đăng ký dây.
+- **Nghiệp vụ**:
+  - Đời B: token của trang 313 là chữ ký `sg_` của sảnh, đọc bằng `AuthenticateSocketAsync`. Token nằm ở header `token`, query `token`, và
+    query của `/ws/volta`.
+    - Chữ ký lạ, vé agent Sunwin, token rỗng, phiên đã đăng xuất ⇒ 401.
+    - Không đọc được (DB lỗi) ⇒ 500: trang báo lỗi và ở lại. 503 thì trang hiện bảo trì rồi về sảnh.
+  - Sunwin: vé agent và 503, như cũ.
+  - `/volta/player` (mọi cổng) bỏ tham số `token` khỏi query trước khi 302; query không có `token` đi nguyên byte; hết tham số thì không
+    còn `?`. Trang Sunwin chỉ gửi `link` ⇒ `Location` của Sunwin không đổi.
+  - Host không đăng ký dây Volta ⇒ không khởi động.
+  - 325 không đổi.
+- **Cạm bẫy**:
+  - Lần chạy đầu của bài byte (trên mã mới) đỏ ở khung `current` sau quyết toán: lúc đọc, bảng trận chưa thấy giờ kết thúc nên thiếu ô
+    `28`. Lỗi của bài, không phải của mã. Sửa: trận bắt đầu sau 20 s; chờ tới khi khung có `25`, `"1":true` và `28` = giờ kết thúc. Rồi
+    chứng minh lại trên MÃ CŨ: ghi bản HEAD của ba tệp src lên cây (đã chép bản V1 ra scratchpad), xanh, ghi lại bản V1, amend commit bài.
+  - Lần chứng minh lại đầu không hợp lệ: build đỏ (bài đơn vị gọi `ForwardedQuery` chưa có), và `--no-build` chạy DLL cũ của bản V1. Phải
+    tạm bỏ bài đơn vị khỏi cây, build xanh, kiểm DLL không có chuỗi `ForwardedQuery`.
+  - Trên TestServer, `BadHttpRequestException(status)` ném trong handler ra thành response mang đúng mã đó, không thành ngoại lệ ở client.
+    Bài khẳng định mã HTTP.
+  - Công cụ Write đổi `\u0022` thành `"` trong chú thích (lần hai, lần đầu ở hũ 324). Sửa bằng python, kiểm bằng `od`.
+  - `--filter-method` khớp tên đầy đủ (gồm lớp): tên phương thức trần chạy 0 bài, exit 8. Phải viết `*Tên`. Lượt đột biến đầu dính lỗi này,
+    đã dừng, khôi phục tệp và chạy lại.
+  - Đăng ký tài khoản từ chối tên hiển thị trùng tên đăng nhập.
+- **Đột biến**: bảy phép, đều đỏ đúng lý do (bảng ở `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7 V1): (a) dây đời B nhận vé agent; (b) dây đời
+  B trả 503; (c) bỏ lọc `token`; (d) `AddSunwin` đăng ký dây đời B; (e) bỏ chỗ `Map` đòi dây; (f) dây Sunwin trả 500; (g) đổi kiểu nội dung
+  `getStatusByTicketId` (bài byte bắt ở dòng 28).
+  - Lần đầu của (e) không biên dịch được: MSYS đổi đối số bắt đầu bằng `//` (thay thế `// mutated…`) thành `/ mutated…`. Chạy lại với thay
+    thế không có `/` ⇒ đỏ.
+- **Kiểm**: dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi.
+
+  | Lượt | Kết quả |
+  |---|---|
+  | GameHost `--filter-method '*olta*'` (mọi bài Volta 313 + 325 + chat, bài byte, ba bài mới, bài đơn vị) | 99/99 |
+  | Architecture | 98/98 |
+
+  `tools/service_tags.py`: chỉ GAMEHOST `45d62222`. Không migration. Seam đông cứng không đụng; `SocketDialects` chỉ thêm dòng đăng ký.
+- **Tải máy**: trước lượt đột biến CPU 74 % / RAM trống 3,7 GB; lượt chạy lại CPU 100 % / RAM trống 5,2 GB (một phiên khác đang build
+  `Platform.GameHost.Tests`); trước lượt xanh CPU 100 % / RAM trống 1,6 GB. Không bài nào đỏ vì giờ.
+- **Báo lead (ngoài plan, chưa đổi)**: `/volta-s/player` của 325 (`VoltaBalanceRoutes.cs:165`) vẫn gửi nguyên query. Trang Sunwin 325 chỉ
+  gửi `link` (`Client/assets/volta_balance/_restored_scripts/r003/JVoltaHttpManager.ts:379-380`) nên không có gì rò. Nếu sau
+  này có 325 đời B thì một dòng gọi `ForwardedQuery` là đủ.
+
 ## 2026-12-15 — Xì Tố bước X1: luật thuần của bản Hitclub/Go88 `UncappedThreeStreets` (mã chuẩn 2007, A14) (nhánh `portal/xito-2007`)
 
 - **Việc**: bước 1 của plan Xì Tố 2007, lead cổng duyệt 2026-12-15 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1). Luật A14
