@@ -155,9 +155,10 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// <see cref="C5HostAsync"/> on a generation-B host: the portal a hitclub one (its client's wire), this test's game on Bầu Cua's table.
+    /// <see cref="C5HostAsync"/> on a generation-B host: the portal a hitclub one (its client's wire), this test's game on Bầu Cua's table,
+    /// and <paramref name="room"/> its chat room, if given.
     /// </summary>
-    private Task<GameHostOverDatabase> C5GenerationBHostAsync() => HostAsync(
+    private Task<GameHostOverDatabase> C5GenerationBHostAsync(LivestreamChatRoom? room = null) => HostAsync(
         settings: new Dictionary<string, string> { [Portal.ConfigurationKey] = "hitclub" },
         services: services =>
         {
@@ -166,5 +167,9 @@ public sealed partial class SocketGatewayTests
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, EchoGame.Id)));
             services.AddSingleton<IC5LiveGame>(new EchoGame());
+            if (room is not null)
+            {
+                services.AddSingleton(room);
+            }
         });
 }

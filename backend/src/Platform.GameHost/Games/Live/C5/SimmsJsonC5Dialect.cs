@@ -167,6 +167,18 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
     /// </summary>
     public bool AnswersChatPing => true;
 
+    /// <summary>
+    /// Every bundle's chat (XD:1652-1849, the same in all eight) reads, beyond Sunwin's frames:
+    /// <list type="bullet">
+    ///   <item><c>memberId</c> of BACK_ROOM_DATA as the page's own (XD:2699-2700) and of each line (XD:3148), its own lines marked by
+    ///   them (XD:3004-3006);</item>
+    ///   <item><c>minBalance</c> of BACK_ROOM_DATA (XD:1723, 1774-1789) as the balance it checks before it sends (XD:1823) and writes
+    ///   in its words (XD:1794);</item>
+    ///   <item>a BACK_ERROR's <c>type</c> for its words: USER_BLOCKED, RATE_LIMIT_EXCEEDED among them (XD:1631-1645, 1790-1806).</item>
+    /// </list>
+    /// </summary>
+    public C5ChatExtras ChatExtras { get; } = new(Members: true, LeastBalance: true, RefusalKinds: true);
+
     public C5Extras ExtrasOf(string pageGameId) =>
         Bundles.TryGetValue(pageGameId, out var bundle)
             ? ExtrasOf(bundle)

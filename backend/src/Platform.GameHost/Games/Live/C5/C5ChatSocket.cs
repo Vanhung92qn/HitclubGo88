@@ -19,7 +19,9 @@ namespace Platform.GameHost.Games.Live.C5;
 /// C5_RHLChatViewController.ts:78-84); a line it sends is dropped. A <c>PONG</c> every <see cref="KeepAlive"/> — a type the families
 /// know (C5SBL_Define.ts:35) or let pass: Bầu Cua and the Xóc Đĩa reconnect a chat silent for 60 s, their loading view shown while they
 /// do (C5BCLChatNetworkHandler.ts:51, 83, 159-162). A page whose dialect answers its pings (<see cref="IC5Dialect.AnswersChatPing"/>: the
-/// generation-B bundles, step C5) is also told a <c>PONG</c> for each <c>PING</c>, at once.
+/// generation-B bundles, step C5) is also told a <c>PONG</c> for each <c>PING</c>, at once; one whose chat reads more than Sunwin's
+/// frames (<see cref="IC5Dialect.ChatExtras"/>, step C5b) is told it: who said each line, who the page is, the room's least balance, a
+/// refusal's own kind.
 /// </summary>
 /// <remarks>
 /// The transport keeps the rules of every socket of the host (<see cref="SocketConnection"/>), as <see cref="C5LiveSocket"/>: one
@@ -54,6 +56,7 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     private readonly ILogger _logger;
     private readonly TokenBucket _messages;
     private readonly bool _answersPing;
+    private readonly C5ChatExtras _extras;
     private readonly Channel<Outgoing> _outbox = Channel.CreateBounded<Outgoing>(
         new BoundedChannelOptions(SendQueueCapacity) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
 
@@ -61,9 +64,12 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
 
     /// <param name="roomId">The <c>room_id</c> of the socket's URL: a room only if a lane registered it.</param>
     /// <param name="answersPing">Whether a <c>PING</c> is answered (<see cref="IC5Dialect.AnswersChatPing"/>); else dropped, as Sunwin's.</param>
-    public C5ChatSocket(WebSocket socket, Session session, ILivestreamChat chat, string? roomId, TimeProvider time, ILogger logger, bool answersPing = false)
+    /// <param name="extras">What the frames carry beyond Sunwin's (<see cref="IC5Dialect.ChatExtras"/>); none, Sunwin's frames.</param>
+    public C5ChatSocket(
+        WebSocket socket, Session session, ILivestreamChat chat, string? roomId, TimeProvider time, ILogger logger, bool answersPing = false, C5ChatExtras? extras = null)
     {
         _answersPing = answersPing;
+        _extras = extras ?? C5ChatExtras.None;
         _socket = socket;
         _chat = chat;
         _room = string.IsNullOrEmpty(roomId) ? null : chat.RoomOfC5(roomId);
@@ -115,7 +121,7 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     }
 
     /// <summary>A line of the socket's room, kept or told: sent as the page reads it. On the chat's turn: queued, never waited on.</summary>
-    public void Heard(LivestreamChatLine line) => Send(FrameOf(line));
+    public void Heard(LivestreamChatLine line) => Send(FrameOf(line, _extras));
 
     /// <summary>The socket's login ended (the bus): closed with 1008 — its game socket tells the page why. Any thread.</summary>
     public void LoginEnded() => Close(Closing.LoginEnded);
@@ -257,13 +263,13 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
             var type = TextOf(frame?["type"]);
             if (type == "FRONT_ROOM_DATA")
             {
-                Send(_room is null ? RoomFrame : RoomFrameOf(await _chat.RecentAsync(_room.GameId, stop)));
+                Send(_room is null ? RoomFrame : RoomFrameOf(await _chat.RecentAsync(_room.GameId, stop), _extras, PlayerId, _room.Rules.LeastBalance));
             }
             else if (type == "FRONT_MESSAGE" && _room is not null)
             {
                 // The line comes back as every line does, to the whole room — its sender too (no page shows its own line first).
                 var written = TextOf((frame!["body"] as JsonObject)?["message"]);
-                if (await _chat.SayAsync(_room.GameId, Session, written, stop) is { } refusal && ErrorFrameOf(refusal) is { } error)
+                if (await _chat.SayAsync(_room.GameId, Session, written, stop) is { } refusal && ErrorFrameOf(refusal, _extras) is { } error)
                 {
                     Send(error);
                 }
@@ -278,32 +284,52 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     }
 
     /// <summary>A line as its page reads it: a player's or a bot's in BACK_MESSAGE, a tip in BACK_USER_EVENT — family B shows a tip only there (C5SBL_ChatWebSocketHandler.ts:33-36, 120-126).</summary>
-    internal static byte[] FrameOf(LivestreamChatLine line) => Utf8(new JsonObject
+    internal static byte[] FrameOf(LivestreamChatLine line, C5ChatExtras? extras = null) => Utf8(new JsonObject
     {
         ["type"] = line.Kind == LivestreamChatKind.Tip ? "BACK_USER_EVENT" : "BACK_MESSAGE",
-        ["body"] = MessageOf(line),
+        ["body"] = MessageOf(line, extras ?? C5ChatExtras.None),
     });
 
-    /// <summary>The room's history: BACK_ROOM_DATA, its messages oldest first (C5BCLChatController.ts:72-120, C5SBL_ChatController.ts:114-118).</summary>
-    internal static byte[] RoomFrameOf(IReadOnlyList<LivestreamChatLine> lines) => Utf8(new JsonObject
+    /// <summary>
+    /// The room's history: BACK_ROOM_DATA, its messages oldest first (C5BCLChatController.ts:72-120, C5SBL_ChatController.ts:114-118); to a
+    /// page that reads them (step C5b), who it is (<paramref name="playerId"/>) and the room's <paramref name="leastBalance"/> to chat — the
+    /// one its lines are refused under (<see cref="LivestreamChatRules.LeastBalance"/>), so the page's check and the room's never differ.
+    /// </summary>
+    internal static byte[] RoomFrameOf(IReadOnlyList<LivestreamChatLine> lines, C5ChatExtras? extras = null, long playerId = 0, long leastBalance = 0)
     {
-        ["type"] = "BACK_ROOM_DATA",
-        ["body"] = new JsonObject { ["messages"] = new JsonArray([.. lines.Select(line => (JsonNode)MessageOf(line))]) },
-    });
+        extras ??= C5ChatExtras.None;
+        var body = new JsonObject { ["messages"] = new JsonArray([.. lines.Select(line => (JsonNode)MessageOf(line, extras))]) };
+        if (extras.Members)
+        {
+            body["memberId"] = MemberIdOf(playerId);
+        }
+
+        if (extras.LeastBalance)
+        {
+            body["minBalance"] = leastBalance;
+        }
+
+        return Utf8(new JsonObject { ["type"] = "BACK_ROOM_DATA", ["body"] = body });
+    }
 
     /// <summary>
     /// What a refused line tells its sender alone, in BACK_ERROR: a balance too low (INSUFFICIENT_BALANCE: family A writes its own red
     /// line, C5BCLChatController.ts:196-201; family C a popup, C5_RHLChatViewController.ts:110-111), or a line the page counts as spam
-    /// (MESSAGE_LENGTH_EXCEEDED, C5BCLChatController.ts:202). Null for what says nothing (an empty line, the database out of reach).
+    /// (MESSAGE_LENGTH_EXCEEDED, C5BCLChatController.ts:202). Null for what says nothing (an empty line, the database out of reach). A
+    /// page that reads a refusal's own kind (<see cref="C5ChatExtras.RefusalKinds"/>: the generation-B bundles, XD:1790-1806) is told a
+    /// flood as RATE_LIMIT_EXCEEDED — the room's budget of lines spent (<see cref="LivestreamChatRefusal.TooFast"/>) — and the admin's
+    /// chat ban as USER_BLOCKED, each shown in the page's own words.
     /// </summary>
-    internal static byte[]? ErrorFrameOf(LivestreamChatRefusal refusal) => refusal switch
+    internal static byte[]? ErrorFrameOf(LivestreamChatRefusal refusal, C5ChatExtras? extras = null) => (refusal, (extras ?? C5ChatExtras.None).RefusalKinds) switch
     {
-        LivestreamChatRefusal.InsufficientBalance => ErrorFrame("INSUFFICIENT_BALANCE", "Số dư không đủ để chat"),
+        (LivestreamChatRefusal.InsufficientBalance, _) => ErrorFrame("INSUFFICIENT_BALANCE", "Số dư không đủ để chat"),
+        (LivestreamChatRefusal.TooFast, true) => ErrorFrame("RATE_LIMIT_EXCEEDED", "Bạn đang chat quá nhanh"),
+        (LivestreamChatRefusal.Banned, true) => ErrorFrame("USER_BLOCKED", IdentityMessages.ChatBanned),
 
-        // A chat ban (part B3): said nothing — every C5 page shows an error's words of its own, never the server's (BACK_ERROR:
-        // C5BCLChatController.ts:202-208, C5_RHLChatViewController.ts:110-111), and none of them is a ban's.
-        LivestreamChatRefusal.Banned => null,
-        LivestreamChatRefusal.TooLong or LivestreamChatRefusal.LongWord or LivestreamChatRefusal.TooFast => ErrorFrame("MESSAGE_LENGTH_EXCEEDED", "Bạn không thể spam chat"),
+        // A chat ban (part B3) on a page that does not read the kind: said nothing — Sunwin's C5 pages show an error's words of their
+        // own, never the server's (BACK_ERROR: C5BCLChatController.ts:202-208, C5_RHLChatViewController.ts:110-111), and none is a ban's.
+        (LivestreamChatRefusal.Banned, false) => null,
+        (LivestreamChatRefusal.TooLong or LivestreamChatRefusal.LongWord or LivestreamChatRefusal.TooFast, _) => ErrorFrame("MESSAGE_LENGTH_EXCEEDED", "Bạn không thể spam chat"),
         _ => null,
     };
 
@@ -320,12 +346,26 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
         return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{amount}-{label}");
     }
 
-    private static JsonObject MessageOf(LivestreamChatLine line) => new()
+    private static JsonObject MessageOf(LivestreamChatLine line, C5ChatExtras extras)
     {
-        ["senderFullName"] = line.SenderName,
-        ["type"] = line.Kind == LivestreamChatKind.Tip ? "DEALER_TIPS" : "MESSAGE",
-        ["message"] = line.Kind == LivestreamChatKind.Tip ? TipMessageOf(line.TipAmount ?? 0, line.DealerName) : line.Text,
-    };
+        var message = new JsonObject
+        {
+            ["senderFullName"] = line.SenderName,
+            ["type"] = line.Kind == LivestreamChatKind.Tip ? "DEALER_TIPS" : "MESSAGE",
+            ["message"] = line.Kind == LivestreamChatKind.Tip ? TipMessageOf(line.TipAmount ?? 0, line.DealerName) : line.Text,
+        };
+
+        // A bot's line has no player: none, and no page takes it for its own.
+        if (extras.Members && line.PlayerId is { } playerId)
+        {
+            message["memberId"] = MemberIdOf(playerId);
+        }
+
+        return message;
+    }
+
+    /// <summary>A player as the generation-B chat names it: the id as text, as the login's <c>uid</c> and the ranking's rows name them.</summary>
+    private static string MemberIdOf(long playerId) => playerId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static byte[] ErrorFrame(string type, string message) => Utf8(new JsonObject
     {

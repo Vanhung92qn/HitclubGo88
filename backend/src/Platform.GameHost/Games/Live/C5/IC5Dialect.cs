@@ -56,6 +56,23 @@ internal interface IC5Dialect
     /// <c>PONG</c> every <see cref="C5ChatSocket.KeepAlive"/> is sent either way.
     /// </summary>
     bool AnswersChatPing { get; }
+
+    /// <summary>
+    /// What the chat's frames carry beyond those Sunwin's pages were always told (step C5b, docs/cong/THIET-KE-C5-DOI-B.md §2.8): what the
+    /// page reads — never which portal this is.
+    /// </summary>
+    C5ChatExtras ChatExtras { get; }
+}
+
+/// <summary>
+/// What a C5 page's chat reads beyond Sunwin's frames (step C5b): who said each line and who the page is (<c>memberId</c>: its own lines
+/// marked), the room's least balance to chat (<c>minBalance</c>: the page's own check and its words), and a refusal's own kind in
+/// BACK_ERROR (a flood, a ban — each its words on the page).
+/// </summary>
+internal sealed record C5ChatExtras(bool Members, bool LeastBalance, bool RefusalKinds)
+{
+    /// <summary>Nothing beyond Sunwin's frames: Sunwin's pages.</summary>
+    public static C5ChatExtras None { get; } = new(Members: false, LeastBalance: false, RefusalKinds: false);
 }
 
 /// <summary>

@@ -26,6 +26,9 @@ internal sealed class SunwinC5Dialect(LiveAgentTickets tickets) : IC5Dialect
     /// <summary>A Sunwin page's chat pings are dropped, as before the generation-B wire: its PONG comes every 30 s alone.</summary>
     public bool AnswersChatPing => false;
 
+    /// <summary>A Sunwin page's chat frames as they always were.</summary>
+    public C5ChatExtras ChatExtras => C5ChatExtras.None;
+
     public async Task<C5Admission> AdmitAsync(string token, CancellationToken cancellationToken) =>
         await tickets.ResolveAsync(token, cancellationToken) is { } player
             ? C5Admission.Admitted(player)

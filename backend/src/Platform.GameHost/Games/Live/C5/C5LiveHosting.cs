@@ -199,7 +199,7 @@ internal static partial class C5LiveHosting
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
         var chat = new C5ChatSocket(
-            socket, player, livestreamChat, http.Request.Query["room_id"].ToString(), time, loggers.CreateLogger<C5ChatSocket>(), dialect.AnswersChatPing);
+            socket, player, livestreamChat, http.Request.Query["room_id"].ToString(), time, loggers.CreateLogger<C5ChatSocket>(), dialect.AnswersChatPing, dialect.ChatExtras);
         using var membership = sockets.Join(chat);
         await chat.RunAsync(http.RequestAborted);
     }

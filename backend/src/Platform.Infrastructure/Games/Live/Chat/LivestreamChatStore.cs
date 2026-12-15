@@ -37,6 +37,12 @@ public sealed record LivestreamChatLine(
     /// <see cref="Id"/>: that is the database's id, the pump's cursor.
     /// </summary>
     public string? Origin { get; init; }
+
+    /// <summary>
+    /// The player who said it or tipped (game.live_chat.player_id); null for a line of the host's own, a bot's. A page whose wire tells it
+    /// marks its own lines by it (the generation-B chat's <c>memberId</c>, step C5b of docs/cong/THIET-KE-C5-DOI-B.md §2.8).
+    /// </summary>
+    public long? PlayerId { get; init; }
 }
 
 /// <summary>A read of the lines after a cursor: the lines, and the database's clock when it read them.</summary>
@@ -56,8 +62,8 @@ public sealed class LivestreamChatStore(NpgsqlDataSource dataSource)
 
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
-    // A tip's line reads its amount and dealer from its tip; a player's line has neither.
-    private const string Columns = "c.id, c.game_id, c.kind, c.sender_name, c.text, t.amount, t.dealer_name, c.said_at";
+    // A tip's line reads its amount and dealer from its tip; a player's line has neither. Its player last: who it is, never shown.
+    private const string Columns = "c.id, c.game_id, c.kind, c.sender_name, c.text, t.amount, t.dealer_name, c.said_at, c.player_id";
 
     private const string Joined = "FROM game.live_chat AS c LEFT JOIN game.live_tip AS t ON t.id = c.tip_id";
 
@@ -154,7 +160,10 @@ public sealed class LivestreamChatStore(NpgsqlDataSource dataSource)
         reader.IsDBNull(at + 4) ? null : reader.GetString(at + 4),
         reader.IsDBNull(at + 5) ? null : reader.GetInt64(at + 5),
         reader.IsDBNull(at + 6) ? null : reader.GetString(at + 6),
-        reader.GetFieldValue<DateTimeOffset>(at + 7));
+        reader.GetFieldValue<DateTimeOffset>(at + 7))
+    {
+        PlayerId = reader.GetInt64(at + 8),
+    };
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
