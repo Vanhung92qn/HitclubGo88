@@ -61,7 +61,7 @@ public sealed partial class DeployConsistencyTests
     }
 
     [Fact]
-    public void The_portal_door_sends_the_profiles_three_sockets_to_whichever_game_host_colour_runs()
+    public void The_portal_door_sends_the_profiles_five_sockets_to_whichever_game_host_colour_runs()
     {
         var profile = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "SimmsJsonProfile.cs"));
         var dialect = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Realtime/Dialects/SimmsJsonSocketDialect.cs"));
@@ -80,10 +80,24 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains($"[\"zoneNameLiveGames\"] = \"{liveZone}\",", profile, StringComparison.Ordinal);
         Assert.Contains("wireZone == LiveGenerationBWire.Zone ? SocketSession.DualZone", dialect, StringComparison.Ordinal);
 
+        // The C5 tables' two sockets (C7a; THIET-KE-C5-DOI-B.md §2.10): c5Config names them by C5Paths, the constants the game host maps
+        // (C5LiveHosting's SocketPath and ChatPath), each URL with its bundle's marks after it.
+        var paths = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Infrastructure/Games/Live/Shell/C5BundleCatalog.cs"));
+        string C5Path(string name) => Regex.Match(paths, $@"public const string {name} = ""(/ws/[a-z0-9-]+)"";").Groups[1].Value;
+        List<string> c5 = [C5Path("GameSocket"), C5Path("ChatSocket")];
+        Assert.Equal(["/ws/c5-live", "/ws/c5-chat"], c5);
+        Assert.Contains("[\"wsGame\"] = origin.Wss(C5Paths.GameSocket) + \"?token={{token}}&tableId={{tableId}}\",", profile, StringComparison.Ordinal);
+        Assert.Contains("[\"urlSocketChat\"] = origin.Wss(C5Paths.ChatSocket) + \"?access_token={{token}}&room_id=\" + table.ChatRoom,", profile, StringComparison.Ordinal);
+        var hosting = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/Live/C5/C5LiveHosting.cs"));
+        Assert.Contains("public const string SocketPath = C5Paths.GameSocket;", hosting, StringComparison.Ordinal);
+        Assert.Contains("public const string ChatPath = C5Paths.ChatSocket;", hosting, StringComparison.Ordinal);
+        Assert.Contains("app.Map(SocketPath, ServeAsync)", hosting, StringComparison.Ordinal);
+        Assert.Contains("app.Map(ChatPath, ServeChatAsync)", hosting, StringComparison.Ordinal);
+
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbSockets path ", StringComparison.Ordinal))["@genbSockets path ".Length..]
             .Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(named, routed);
+        Assert.Equal(named.Concat(c5).Order(StringComparer.Ordinal), routed);
         // As Sunwin's /ws/*: the colours' shared alias, sockets kept past a reload, small copy buffers, the browser's address alone.
         var block = BlockAt(door, door.IndexOf("handle @genbSockets {"));
         Assert.Contains("name gamehost", block);

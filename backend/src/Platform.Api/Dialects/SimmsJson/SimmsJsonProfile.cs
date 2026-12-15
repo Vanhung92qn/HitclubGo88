@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Dialects.SimmsJson;
@@ -15,7 +17,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
 /// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history; and (C7b) two:
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
-/// and (Live L4a) <c>configLivestream</c>, the Live socket. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -105,7 +107,53 @@ internal static class SimmsJsonProfile
                 ["isSubProtocol"] = true,
                 ["urlCustomLiveGames"] = new JsonArray(),
             },
+            // The eight C5 tables (C7a; docs/cong/THIET-KE-C5-DOI-B.md §2.10): the client installs this object in place of its own fallback,
+            // never merged with it (GCM:1302-1307 in Go88, :1322-1327 in Hitclub; C5GameAdapter.tableSet), so every table is named.
+            ["c5Config"] = C5Config(origin),
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
+    }
+
+    /// <summary>The bundle's default of a field nothing of ours decides (C5Config, XD:7097-7098): no bundle reads limitSessionIdle.</summary>
+    private const int LimitSessionIdle = 5;
+
+    /// <summary>The seconds before the close at which Bầu Cua, Rồng Hổ and Sicbo say "stop": at least their own 4 (BC:9218-9220).</summary>
+    private const int RemainTimeLockBet = 1;
+
+    /// <summary>
+    /// Each table's entry, every field its bundle's <c>C5Config</c> takes from it (XD:7084-7138, the same class in all eight), spelled as it
+    /// reads them. The game socket's URL gets the token and the table's number in place of its two marks, then <c>&amp;gameId=</c> and the
+    /// table's id (XD:7251-7261); the chat's gets the token, its room named whole (XD:1667-1671). The three video fields are empty: no
+    /// video in this first round (§8.1 question 4), and an empty URL loads none (C5Config.getLiveUrl, XD:7162-7165; C5LiveStream.loadUrl,
+    /// BC:7842-7843). The stakes are the rules' (LiveRulesCatalog): the least bet is every bundle's smallest chip, 10 000 (CHIP_VALUES,
+    /// XD:1545-1575), and Bầu Cua, Rồng Hổ and Sicbo send nothing under it (BC:10299). Nothing else is sent: the other fields the
+    /// bundles read (delayShowScore, liveScoreEdge, liveZoom, liveShiftY, liveMiniGameCorner, urlWsTip…) set the video, and totalTimeBet
+    /// is left to the bundles' own 20, 20 and 30 seconds, what the upstream's configuration gives too.
+    /// </summary>
+    private static JsonObject C5Config(PublicOrigin origin)
+    {
+        var rules = new LiveRulesCatalog();
+        var config = new JsonObject();
+        foreach (var table in C5GenerationBTables.All)
+        {
+            var limits = (rules.RulesOf(table.GameId) ?? throw new InvalidOperationException($"No rules for the C5 table {table.GameId}.")).Limits;
+            config[table.ConfigKey] = new JsonObject
+            {
+                ["gameId"] = table.PageId,
+                ["tableId"] = table.TableId,
+                ["wsGame"] = origin.Wss(C5Paths.GameSocket) + "?token={{token}}&tableId={{tableId}}",
+                ["urlSocketChat"] = origin.Wss(C5Paths.ChatSocket) + "?access_token={{token}}&room_id=" + table.ChatRoom,
+                ["urlLive"] = "",
+                ["urlLivePath"] = "",
+                ["urlApiAuthLive"] = "",
+                ["minBet"] = limits.LeastBet,
+                ["maxBet"] = limits.MostPerGate,
+                ["limitSessionIdle"] = LimitSessionIdle,
+                ["balanceRequiredToChat"] = C5GenerationBTables.BalanceToChat,
+                ["remainTimeLockBet"] = RemainTimeLockBet,
+            };
+        }
+
+        return config;
     }
 }

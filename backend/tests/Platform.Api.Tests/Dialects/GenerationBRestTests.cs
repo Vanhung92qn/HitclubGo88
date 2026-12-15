@@ -66,7 +66,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_eleven_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twelve_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -81,12 +81,16 @@ public sealed class GenerationBRestTests
         var served = Leaves(JsonNode.Parse(bytes)!);
         var temporary = Leaves(JsonNode.Parse(TemporaryProfile.Replace("{$PLATFORM_SITE_HOST}", "lab.example", StringComparison.Ordinal))!);
 
+        // c5Config, the eight C5 tables, is the twelfth (the C5 tables' C7a): its entries are their own test's
+        // (The_profile_gives_the_eight_c5_bundles_every_field_their_config_reads_on_the_portals_origin), here only its eight tables.
+        Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
         var differences = served.Keys.Union(temporary.Keys)
+            .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // Eleven keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The eleven others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a.
         // popupFAQRemoteConfig stays the empty object the door sent: no remote FAQ is served (C7b).
         Assert.Equal(

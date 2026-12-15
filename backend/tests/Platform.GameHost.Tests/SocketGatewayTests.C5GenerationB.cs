@@ -1,8 +1,10 @@
 using System.Net.WebSockets;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.Live.C5;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
 using Platform.Ledger.Tests.Live.Money;
 
@@ -120,6 +122,36 @@ public sealed partial class SocketGatewayTests
         }
 
         Assert.Contains(games.Values, game => game.GameId == 329);
+    }
+
+    /// <summary>
+    /// The eight tables the api's profile hands the generation-B bundles in <c>c5Config</c> (C7a; docs/cong/THIET-KE-C5-DOI-B.md §2.10) are
+    /// this host's: each page id the dialect's, naming the table's game; each chat room the one its lane registered for that game, whose
+    /// rule is the balance the page asks before a line — more than it. Every id of the dialect is among them: no table left out.
+    /// </summary>
+    [Fact]
+    public async Task The_c5_tables_the_generation_b_profile_names_are_the_hosts_pages_rooms_and_chat_balance()
+    {
+        await using var host = await HostAsync(
+            settings: new Dictionary<string, string> { [Portal.ConfigurationKey] = "hitclub" },
+            services: services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub")));
+        var dialect = host.Services.GetRequiredService<IC5Dialect>();
+        var games = host.Services.GetRequiredService<C5LiveGames>().ByWireGameId;
+        var chat = host.Services.GetRequiredService<ILivestreamChat>();
+
+        Assert.Equal(8, C5GenerationBTables.All.Count);
+        Assert.Equal(SimmsJsonC5Dialect.WireGameIds.Keys.Order(StringComparer.Ordinal), C5GenerationBTables.All.Select(table => table.PageId).Order(StringComparer.Ordinal));
+        Assert.Equal(8, C5GenerationBTables.All.Select(table => table.ConfigKey).Distinct(StringComparer.Ordinal).Count());
+        foreach (var table in C5GenerationBTables.All)
+        {
+            Assert.True(
+                dialect.WireGameIdOf(table.PageId) is { } wire && games.TryGetValue(wire, out var game) && game.GameId == table.GameId,
+                $"{table.PageId} is not game {table.GameId}.");
+            var room = chat.RoomOfC5(table.ChatRoom);
+            Assert.NotNull(room);
+            Assert.True(room.GameId == table.GameId, $"{table.ChatRoom} is not the room of game {table.GameId}.");
+            Assert.Equal(C5GenerationBTables.BalanceToChat + 1, room.Rules.LeastBalance);
+        }
     }
 
     /// <summary>
