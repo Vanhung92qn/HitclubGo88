@@ -3,6 +3,78 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Tái cấu trúc B2: đối soát cắm được — bộ phép kiểm, danh sách trung tâm, hai phép kiểm "loại không ai nhận"
+
+- **Việc** (phiếu `tai-cau-truc-B2`, plan lead gốc duyệt 15/12): 37 tệp `partial` của `LedgerReconciler` thành **bộ phép kiểm**
+  (`IReconciliationCheckSet`) và **bộ lời nhắc** (`IReconciliationNoticeSet`). Mỗi bộ liệt kê các bước của nó (`SqlCheck` /
+  `CollectedCheck`, `SqlNotice` / `CollectedNotice`) đúng thứ tự main; câu SQL không đổi một ký tự. Tới bước C, các bộ đăng ký ở một danh
+  sách trung tâm `ReconciliationCatalog`: 37 bộ phép kiểm, 9 bộ lời nhắc (Tài Xỉu nộp 3 bộ như main chạy). Không đụng `Program.cs` hay
+  `Persistence/**`.
+- **Nghiệp vụ đổi**:
+  - Một lượt đối soát vẫn là MỘT giao dịch `REPEATABLE READ READ ONLY`: đếm → 5 phép kiểm sổ → các bộ theo thứ tự đăng ký → (mới) hai phép
+    kiểm khai nhận → lời nhắc → `COMMIT` → độ trễ outbox.
+  - `ReconciliationCheck` thành `readonly record struct (Name, IsOperational)` thay enum: khối ở assembly khác không thêm được vào enum.
+    `ToString()` = tên, như enum: kho lượt chạy, dòng log và nhãn đo giờ đọc nó. Các trường tĩnh mang tên cũ chỉ là cầu nối tới bước C.
+  - **Hai phép kiểm mới** (sổ, không vận hành):
+    - `ReferenceKindHasItsChecks`: loại tham chiếu có giao dịch mà không bộ nào của host nhận ⇒ NOT clean. Quét lướt
+      `ix_transaction_reference`, một lần dò mỗi loại.
+    - `AccountKindHasItsChecks`: loại tài khoản có tài khoản **giữ tiền hoặc từng có bút toán** (`balance <> 0 OR entry_seq > 0`) mà không
+      bộ nào nhận ⇒ NOT clean. Tài khoản migration mở sẵn mà chưa tiền nào tới thì không tính (sửa ở vòng soát 1: V013, V385, V581 mở
+      sẵn cho mọi khối).
+    - Tập được nhận = `Claims` của các bộ host chạy + `LedgerReconciler.OwnClaims` (lời tặng đăng ký; ví chính người chơi, bot; tài khoản hệ
+      thống V002). `ledger.account_kind` là hàng danh sách đóng, đi luồng NỀN (luật B4): database nào cũng có đủ hàng; phép kiểm chỉ
+      báo loại có tiền.
+  - `ReconciliationSets.Of` từ chối bộ không khớp nhau: bộ không tên, không bước, trùng tên; một phép kiểm ở hai bộ; hai phép kiểm cùng tên
+    khác cờ; phép kiểm tên `counts`; nhãn lời nhắc trùng, trùng tên phép kiểm hoặc là `counts`.
+  - Golden worker (`worker.{sunwin,hitclub}.txt`) thêm đúng 46 dòng: 37 `IReconciliationCheckSet` + 9 `IReconciliationNoticeSet`.
+    Admin không đăng ký đối soát: `AdminServices.frozen.txt` không đổi.
+- **Kiểm** (PG thật, `rs-b2-pg-test`):
+  - Bản chụp `ReconciliationSnapshot` (lấy từ main 8372e1f0: 225 tên + cờ, nhãn đo giờ theo thứ tự chạy, 242 câu băm):
+    - commit tái cấu trúc khác 0 dòng;
+    - commit hai phép kiểm thêm đúng 6 dòng;
+    - vòng soát 1 đổi 2 băm câu mới và xếp phần tên theo ordinal (cùng 228 dòng).
+  - Dump A/B mọi lượt chạy của 1298 bài: 906 lượt, 0 khác.
+    - 384/391 bài tất định giống từng dòng.
+    - 7 bài chỉ giống hình dạng: id người chơi từ bộ đếm chung, khoá GUID ngẫu nhiên, lượt bốc/quay, giờ.
+    - 169 bài không tất định giống hình dạng.
+  - Đo trên DB 5 triệu giao dịch, 492k tài khoản:
+    - loại tham chiếu: 0,3–2 ms khi bộ đệm ấm (37 lần dò chỉ mục, không đọc heap); lạnh hẳn (114 trang đọc từ đĩa) 14,8 ms;
+    - loại tài khoản, 90% tài khoản mỗi loại từng có bút toán: mọi loại được nhận 0,04 ms; chỉ `PlayerSafe` không bộ nào nhận
+      0,07–0,25 ms; không nhận loại nào 0,2–3,4 ms;
+    - xấu nhất (không nhận gì, không tài khoản nào từng có tiền): 15–56 ms, quét một lần bảng tài khoản.
+  - Soát đối kháng hai vòng, tác tử mới chỉ nhận mã + diff:
+    - vòng 1 (đã vá): điều kiện tiền cho loại tài khoản, bài DI so bộ của container với danh mục, bài phản chiếu "mọi trường tên
+      phép kiểm đều có bộ làm", xếp tên ordinal, `k.kind IS NOT NULL`, chốt nhãn `counts`;
+    - vòng 2: không thấy chỗ nào báo sai hôm nay. Vá: bài DI có bộ thử đăng ký sau danh mục (factory bỏ tham số `checks:` /
+      `notices:` thì reconciler lùi về danh mục, bài cũ không thấy), chốt phép kiểm tên `counts`, chạy thẳng câu quét loại tham chiếu với
+      tập nhận rỗng, `BanCaGodsTests` lọc lại theo tiền tố tên.
+  - Test: Ledger trọn 1871/1873 trước vòng 2 (2 đỏ có sẵn, xem dưới); `*Reconcil*` sau vòng 2: 387/387 (cùng `*BanCaGods*`);
+    Architecture 106/106; Api 138/138; GameHost `*Composition*` 4/4.
+  - Đột biến (đều đỏ): bỏ bộ Sicbo · đổi chỗ hai bộ · đổi chỗ hai bước · lật một cờ · bỏ `ToString` · tắt chốt "một phép kiểm ở hai bộ" ·
+    sai tên một câu của Bắn Cá · bỏ khai nhận SicboRound · `<> ALL` → `= ALL` · bỏ `EXISTS` · vứt kết quả phép kiểm khai nhận · bỏ
+    vòng đăng ký bộ trong DI · bỏ điều kiện "giữ tiền hoặc từng có bút toán" · một trường phép kiểm không bộ nào làm · tắt chốt nhãn
+    `counts` · xếp tên theo văn hoá · factory bỏ tham số `checks:` · bỏ tham số `notices:` · tắt chốt phép kiểm tên `counts` · bỏ
+    `k.kind IS NOT NULL` ở câu cuối.
+- **Cạm bẫy**:
+  - Điều kiện (a) của lead (liệt kê mọi chỗ dùng enum) đã sót **sắp xếp theo số của enum**: 5 bài test `Order()` / `OrderBy(v => v.Check)`.
+    Struct không so sánh được ⇒ lỗi lúc chạy, không lúc biên dịch; chỉ lượt chạy thật (dump B) bắt được. Đã sửa: sắp theo tên, tập kỳ
+    vọng giữ nguyên (commit riêng, lead duyệt 3 tệp ngoài vùng). `src` không chỗ nào sắp theo phép kiểm.
+  - `GetServices<T>()` trả danh sách rỗng, không `null`: container không đăng ký bộ nào thì reconciler chỉ chạy các phép kiểm sổ. Bài DI
+    trong `ReconciliationTimingTests` chặn điều này.
+  - Bản chụp xếp tên bằng `Order()` trên chuỗi là xếp theo văn hoá ⇒ máy khác văn hoá thì đỏ. Luôn `StringComparer.Ordinal`.
+  - So dump: hai lượt A trùng nhau chưa đủ để gọi một bài là tất định. B chạy thêm 15 bài ⇒ bộ đếm id người chơi lệch.
+- **Nợ cho C, D**:
+  - Bộ không nhận loại nào (nén, công tắc, lịch và hũ Tài Xỉu, Crowd, SlotDay) thiếu thì hai phép kiểm khai nhận không thấy ⇒ cần danh sách
+    bộ bắt buộc của platform.
+  - Một loại hai khối cùng nhận (`JackpotReal`: Bắn Cá và Trên Dưới) thiếu một khối thì phép kiểm khai nhận không thấy.
+  - Tiền không mang tham chiếu (hạt giống hũ Bắn Cá / Trên Dưới) chỉ phép kiểm loại tài khoản thấy.
+  - `ReconciliationRun` đưa cho bộ cả giao dịch và danh sách vi phạm sửa được: khi khối ở assembly khác, nên thu hẹp.
+  - Hằng chung (CardTables, Crowd, HouseFund, Live, LiveJackpot, Window) vẫn nằm trên `LedgerReconciler`. `ClosedSwitchSql` liệt kê 19
+    bảng ván; câu nén biết các loại game; HouseFund giữ phép kiểm MD5.
+  - Thứ tự chạy = thứ tự đăng ký.
+- **Ngoài vùng, có sẵn trên main** (đỏ cả ở `50abd322`, không do B2): `CardTableSchemaTests` (công tắc 2005/2007), `GiftcodeSchemaTests`
+  (hàm admin), `TrenDuoiSessionStoreTests.A_second_guess_right_after_a_step…`.
+
 ## 2026-12-16 — Nhận việc hai laptop: hợp đồng dây của Laptop B vào main, Xì Dách của Laptop A giữ làm nhánh tham chiếu
 
 - **Việc**: chủ dự án chép thư mục làm việc của hai laptop về máy chính (thư mục bàn giao `nhan\hitgo`, ngoài repo). Hai gói
