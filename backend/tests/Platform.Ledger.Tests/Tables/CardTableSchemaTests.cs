@@ -57,10 +57,10 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
         // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060), Poker (6, V110) and Xì Tố (7, V120) play from
         // the table stack (2); the Hitclub and Go88 versions Tiến Lên HeavyBombs (2001, V583), Sâm Lốc PairStraights (2002,
         // V572), Mậu Binh ScaledScoops (2004, V580), Phỏm RisingEats (2008, V579) and Tiến Lên StakeMultiples (3001, V584) hold
-        // per round (1); not Tài Xỉu (the rollout's probe asks it). A migration that adds a card game changes this list in the
-        // same commit.
+        // per round (1), their Liêng (2005, V604) and Xì Tố (2007, V607) play from the table stack (2) as Sunwin's do; not
+        // Tài Xỉu (the rollout's probe asks it). A migration that adds a card game changes this list in the same commit.
         Assert.Equal(
-            "1:1,2:1,4:1,5:2,6:2,7:2,8:1,2001:1,2002:1,2004:1,2008:1,3001:1",
+            "1:1,2:1,4:1,5:2,6:2,7:2,8:1,2001:1,2002:1,2004:1,2005:2,2007:2,2008:1,3001:1",
             await db.ScalarAsync<string>("SELECT string_agg(game_id::text || ':' || money_model::text, ',' ORDER BY game_id) FROM game.card_game"));
     }
 

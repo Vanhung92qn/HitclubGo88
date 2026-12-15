@@ -29,15 +29,16 @@ public sealed class GiftcodeSchemaTests(PostgresFixture fixture)
         Assert.Equal(
             "admin_add_giftcodes giftcode_admin t,admin_create_giftcode_campaign giftcode_admin t,admin_giftcode_campaign admin_board_reader t,"
             + "admin_giftcode_campaigns admin_board_reader t,admin_giftcode_codes admin_board_reader t,admin_giftcode_redemptions admin_board_reader t,"
-            + "admin_revoke_giftcode giftcode_admin t,admin_set_giftcode_campaign_status giftcode_admin t,admin_update_giftcode_campaign giftcode_admin t",
+            + "admin_player_giftcodes admin_board_reader t,admin_revoke_giftcode giftcode_admin t,admin_set_giftcode_campaign_status giftcode_admin t,admin_update_giftcode_campaign giftcode_admin t",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ' ' || p.proowner::regrole || ' ' || CASE WHEN p.prosecdef THEN 't' ELSE 'f' END, ',' ORDER BY p.proname)
                   FROM pg_proc AS p
                  WHERE p.pronamespace = 'game'::regnamespace AND p.proname LIKE 'admin\_%giftcode%'
                 """));
-        // The admin host executes them; nobody else (the triggers' functions run only as triggers). Saw them: 11 functions.
-        Assert.Equal(11L, await db.ScalarAsync<long>(
+        // The admin host executes them; nobody else (the triggers' functions run only as triggers). Saw them: 12 functions (V540's
+        // player detail reads a player's giftcodes, admin_board_reader's like the other reads).
+        Assert.Equal(12L, await db.ScalarAsync<long>(
             "SELECT count(*) FROM pg_proc AS p WHERE p.pronamespace = 'game'::regnamespace AND p.proname LIKE '%giftcode%' AND p.prorettype <> 'trigger'::regtype"));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
