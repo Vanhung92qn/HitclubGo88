@@ -1,8 +1,8 @@
 using Platform.Infrastructure.Games.HouseFund;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Hosting.Modules;
 using Platform.Infrastructure.Identity;
-using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Maintenance;
@@ -16,7 +16,7 @@ using Platform.Worker;
 
 // The one-shot commands: each run once in this container (docker exec), beside the worker that serves. Their names are what
 // the image says it has (backend/Dockerfile, label platform.worker.commands — the end-to-end harness asks a worker only
-// for a command it lists); tools/test_worker_commands.py holds the label to this table.
+// for a command it lists); tools/test_worker_commands.py holds the label to this table and the blocks' commands (*WorkerModule.cs).
 Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordinal)
 {
     // The end-to-end harness's ledger transfer (docs/THIET-KE-P4.md §7, V15), by e2e/run.sh.
@@ -53,8 +53,6 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [TablesListCommand.Name] = TablesListCommand.RunAsync,
     // An operator's void of a round nobody else will end — quarantined, in doubt, or of a slot taken since — by a person.
     [TablesVoidCommand.Name] = TablesVoidCommand.RunAsync,
-    // An operator's void of a Chắn round nothing will end (its moves no longer replay, its escrow's brake) — by a person.
-    [ChanVoidCommand.Name] = ChanVoidCommand.RunAsync,
     // One fake Dealer round of a live game, where no feed runs and Live:Fake:Allowed says so (docs/THIET-KE-LIVE.md §6.5) — by a person.
     [LiveFakeRoundCommand.Name] = LiveFakeRoundCommand.RunAsync,
     // An operator's void of a live round nothing else will end (its settlement or refund fails every time) — by a person.
@@ -83,6 +81,15 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [JackpotPopCommand.Name] = JackpotPopCommand.RunAsync,
     [JackpotStatusCommand.Name] = JackpotStatusCommand.RunAsync,
 };
+
+// The worker's blocks (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3): a game's commands and services. Made with new, before the host: a command runs
+// in a container without it. Their services are added last, in this order; their commands join the table above.
+IWorkerModule[] modules = [new ChanWorkerModule(), new SlotsWorkerModule()];
+foreach (var command in modules.SelectMany(module => module.Commands))
+{
+    // Add, never the indexer: a word claimed twice — by two blocks, or by a block and the table above — stops the worker here.
+    commands.Add(command.Name, command.RunAsync);
+}
 
 var ask = HostArguments.Of(args, commands.Keys);
 switch (ask.Kind)
@@ -189,12 +196,12 @@ builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);
 // them either way. (Live lane.)
 builder.Services.AddLiveAgentTicketSweep();
 builder.Services.AddLivestreamChatSweep();
-// The slot games' daily summary (docs/THIET-KE-ADMIN-SLOT.md §6, V472): the ended business days still raw built again hourly, and at
-// start, when something of them moved; kept for good, past the compaction's 30 days. (Admin Slot lane.)
-builder.Services.AddSlotDayBuilder();
+// The blocks' services, last, in their order: the slot games' daily summary (SlotsWorkerModule).
+builder.AddModules(modules);
 
 var app = builder.Build();
 app.MapPlatformHealth();
+app.MapModules(modules);
 
 await app.RunAsync();
 return 0;

@@ -4,7 +4,8 @@ create-bots, rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-
 lobby-mail, lobby-news, jackpot-pop, jackpot-status —
 are named in four places that no compiler holds to each other (review P5.6, C-10):
 
-  the worker's own table        backend/src/Platform.Worker/Program.cs, and the Name of each command's class
+  the worker's own table        backend/src/Platform.Worker/Program.cs and its blocks' (*WorkerModule.cs), and the Name of each
+                                command's class
   what its image says it has    backend/Dockerfile, the worker stage: LABEL platform.worker.commands="..."
   what the harness asks it      e2e/run.sh: only a command the image lists (worker_has), run by `docker exec`
   what the scripts ask          deploy/scripts/*.sh: `docker exec <worker> dotnet Platform.Worker.dll <command>` (the load
@@ -49,12 +50,22 @@ def image_commands():
 
 
 def worker_table():
-    """{command name: class} of the table Program.cs dispatches from, each name read from its class."""
+    """{command name: class} of the table Program.cs dispatches from — its own entries and its blocks' commands (step B4 of
+    docs/KE-HOACH-TAI-CAU-TRUC.md) — each name read from its class."""
     program = (WORKER / "Program.cs").read_text(encoding="utf-8")
+    entries = re.findall(r"(?m)^\s*\[(\w+)\.Name\] = (\w+)\.RunAsync,$", program)
+    # A block's command: new WorkerCommand(X.Name, X.RunAsync), in a block the program lists.
+    blocks = sorted(WORKER.glob("*WorkerModule.cs"))
+    assert blocks, "the worker's blocks are read: a check that reads none proves nothing"
+    for block in blocks:
+        assert "new %s()" % block.stem in program, "%s is listed in Program.cs" % block.stem
+        entries += re.findall(r"new WorkerCommand\((\w+)\.Name, (\w+)\.RunAsync\)", block.read_text(encoding="utf-8"))
     table = {}
-    for key, run in re.findall(r"(?m)^\s*\[(\w+)\.Name\] = (\w+)\.RunAsync,$", program):
-        assert key == run, "an entry runs the class it is named after: [%s.Name] = %s.RunAsync" % (key, run)
-        table[command_name(key)] = key
+    for key, run in entries:
+        assert key == run, "an entry runs the class it is named after: %s.Name, %s.RunAsync" % (key, run)
+        name = command_name(key)
+        assert name not in table, "%s is named twice in the worker's table" % name
+        table[name] = key
     return table
 
 

@@ -61,7 +61,8 @@ Ba luật, bài kiến trúc chặn cả ba (bước A1):
 
 ### 2.3 Game là khối cắm
 
-Một game của một dòng là một khối (thư mục và project của nó), đăng ký vào host của dòng qua **một** mục (`IGameModule`, dựng ở bước B1).
+Một game của một dòng là một khối (thư mục và project của nó), đăng ký vào host của dòng qua **một** mục: khối của host đó (`IGameHostModule`,
+`IApiModule`, `IWorkerModule`, `IAdminModule`, cùng một hợp đồng `IHostModule`; dựng ở bước B1).
 Khối gồm:
 
 1. Luật thuần: không I/O, không đồng hồ, RNG tiêm vào (`CLAUDE.md` §8).
@@ -288,8 +289,8 @@ Mỗi bước có tiêu chí kiểm bằng hiện vật và một phép đột b
 
 Bốn đường nối B1–B4 làm **tại chỗ**, chưa dời tệp, để mỗi thay đổi kiểm được riêng. B5 mới dời.
 
-1. **B1 — `IGameModule`**: mỗi game đăng ký qua một mục. `Program.cs` của GameHost, Api, Worker, Admin gọi danh sách mục thay cho từng
-   lệnh `Add…`/`Map…`.
+1. **B1 — khối của host** (`IHostModule`: `IGameHostModule`, `IApiModule`, `IWorkerModule`, `IAdminModule`): mỗi game đăng ký qua
+   một mục. `Program.cs` của GameHost, Api, Worker, Admin gọi danh sách mục thay cho từng lệnh `Add…`/`Map…`.
    → verify: in bảng tuyến (zone/cmd, REST, endpoint admin, dịch vụ nền) từ host dựng sẵn trước và sau ⇒ khác 0 dòng.
    Đột biến: bỏ một mục ⇒ bài so bảng tuyến đỏ.
 2. **B2 — đối soát cắm được.** Đây là **đường tiền** (chỉ đọc).
