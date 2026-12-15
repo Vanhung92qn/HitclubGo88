@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: kế hoạch tái cấu trúc (nền tảng chung + dòng Sunwin + dòng HitclubGo88), chờ chủ duyệt
+
+- **Việc**: viết `docs/KE-HOACH-TAI-CAU-TRUC.md` theo quyết định của chủ 15/12 (mục ngay dưới); thêm vào bản đồ `docs/README.md`. Chỉ tài liệu, không đổi mã, không deploy.
+- **Số đo dùng trong kế hoạch** (main `137850cb`):
+  - chuỗi `be7ffac2..bad3e4a5` đổi 55 tệp nguồn, 36 là tệp Sunwin cũng chạy ⇒ gốc của việc "sửa Hitclub/Go88 phải chạm Sunwin";
+  - chỗ rẽ nhánh dòng trong mã chung: `TableWireKind` 19 tệp, `ITaiXiuWire` 14, `IC5Dialect` 10, `IBanCaDialect` / `IVoltaClassicWire` 7 mỗi loại;
+  - đối soát là một lớp `LedgerReconciler` chia 37 tệp `partial`, không trải qua nhiều assembly được ⇒ phải thành phép kiểm cắm được (B2) trước khi chia game về dòng;
+  - 28 họ `Games.*`: 13 họ chỉ Sunwin dùng (dời nguyên), 15 họ cả hai dòng dùng (chép).
+- **Nội dung chính**: ba khối `backend/platform|sunwin|hitclubgo88`; game là khối cắm (`IGameModule`); chép rồi sửa giữa hai dòng; ba luồng migration (nền + mỗi dòng, bảng lịch sử riêng; danh sách đóng luôn ở luồng nền); CI theo đường dẫn; Sunwin chỉ deploy từ tag chủ chọn; Caddy cửa ngõ riêng; các bước A–E có tiêu chí verify và đột biến; 6 quyết định chờ chủ (mục 8) và văn bản sửa `CLAUDE.md` §2, §9 (phụ lục A, chưa sửa `CLAUDE.md`).
+- **Cạm bẫy đã ghi trong kế hoạch**: V605 (chưa chạy trên DB Sunwin) đổi khoá chính các bảng hũ Bắn Cá mà Sunwin cũng dùng, không chỉ thêm hàng ⇒ lần cập nhật Sunwin đầu tiên phải dùng bản mã đã có xử lý `pot_kind`.
+
 ## 2026-12-15 — Lead: chủ đóng băng Sunwin; gộp chuỗi của lead cổng KHÔNG deploy Sunwin (21 commit: Volta V4, Bắn Cá P4b + P4c với V605 / V606, bot bài, Thần Tài 2204 với V608, đồng hồ bàn)
 
 - **Quyết định của chủ (15/12, ~19:00 VN)**:
