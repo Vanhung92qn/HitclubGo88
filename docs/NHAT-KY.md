@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: deploy Volta V2 (trận 313 trên dây đời B) một lượt riêng; giữ gói đồng hồ bot vì sinh chập chờn mới
+
+- **Hai cổng ở `106de53d`** (lead cổng): Hitclub 06:21:42–06:23:21Z, Go88 06:23:21–06:25:09Z, rc 0.
+  - PASS 72 cả hai; gamehost `6a55e756`; 0 dòng Error/Critical; đối soát sạch.
+  - Trang 313 đời B (gọi thẳng gamehost trong container caddy, vì cửa `/volta` của cổng là V6): token lạ / rỗng / `at_…` ⇒ 401.
+  - Công tắc 6, 7, 313, 2005 đóng trên hai cổng.
+- **Volta V2** (fast-forward `106de53d` → `3adb9cb9`, hash của làn, không migration): `70d2b7aa` · `3adb9cb9`.
+  - Trên dây đời B:
+    - ô 29 là MD5 của trận, `""` khi feed chưa có;
+    - ô 30 là mã kết quả, chỉ gửi khi mirror ván đã có người thắng, tức tiền đã quyết, nên mã không lộ trước;
+    - ô 1 "đang đá" khi trận đã bắt đầu VÀ đã có clip, hoặc đã chờ clip quá 10 s.
+  - Sunwin vẫn `VoltaClassicFrames.Match`, không có ô 29/30; bài byte Sunwin của V1 vẫn xanh.
+  - Kiểm của lead: build 0/0; Architecture 98/98; GameHost `*olta*` 103/103.
+  - Lead cổng đề xuất cho V2 đi cùng lượt X2. Lead gốc deploy riêng: X2 mang V607, mà gói có migration thì đi một lượt riêng.
+  - **Deploy**: 06:43:16Z → 06:52:14Z, exit 0.
+    - Chỉ gamehost `70d2b7aa`; `/health/version` = `3adb9cb9`.
+    - 313 trên Sunwin vẫn chạy (game-probe "moves"); PASS 72; 0 dòng Error/Critical từ 06:43Z; đối soát sạch 06:54:43Z (lượt đầu sau khi chuyển host).
+  - Hai cổng không deploy riêng cho V2 (313 đóng, cửa `/volta` chưa mở); đi cùng lượt cổng sau X2.
+- **GIỮ, không gộp**: gói test "đồng hồ bot" của làn Bàn game bài (`6bb8c79b` · `1606f493`). Gói làm cứng bài Xì Tố "slowest bot": `World.RunAsync`
+  chỉ bước đồng hồ khi bàn và bot đều "nghỉ".
+  - Lead chạy lớp `CardBotTableTests` 5 lượt: 3 xanh, 2 đỏ. Mỗi lượt đỏ một bài khác nhau, đều `skill: 2`, đều hỏng sau 55–119 ms:
+    - "Never: the bots gone" (nhánh 10 phút ảo);
+    - Phỏm `Assert.Superset`: bot đã mua chip mà không được chia.
+  - Chạy riêng bài thứ nhất: 12/12 xanh.
+  - Giả thuyết của lead, lead cổng đồng ý: `AtRest` so TỔNG (`asleep.Count + spinning == live`), mà `BotClock` cũng là đồng hồ của director. Một
+    sleep thừa bù được cho một ghế đang bận ⇒ "nghỉ" giả, đồng hồ nhích khi bot đang gửi lệnh. Thêm một khe: `WatchedPlayer.SpinsAt` vẫn true
+    từ lúc `Want` tới `Sent`.
+  - Lead cổng rút gói. Làn làm lại một gói (so TỪNG ghế; làm tròn chờ < 1 ms lên 1 ms; bài giữ `JoinAsync` ⇒ `AtRest` false; đột biến so
+    tổng ⇒ đỏ).
+  - Điều kiện gộp: lớp chạy ≥ 5 lượt liền xanh, ghi tải máy. Từ nay lead cổng cũng chạy ≥ 5 lượt với gói chạm đồng hồ test.
+
 ## 2026-12-15 — Live đời B, Volta V2: trận 313 trên dây đời B — mã MD5 mọi khung, mã kết quả chỉ khi tiền đã có kết quả, "đang đá" khi đã có clip (nhánh `portal/live-genb`)
 
 - **Việc**: bước V2 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V1 lead đã xếp (`e1c53942`). Commit: `70d2b7aa` mã + bài · commit
