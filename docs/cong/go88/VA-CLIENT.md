@@ -1354,7 +1354,8 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
     có thêm trong `C5Game` (`:20-28`), `C5_SCENE` (`:29-37`), `C5_SCENES` (`:38`), `C5_SCENE_GAME` (`:39-47`).
   - Hệ quả: bộ nghe `EVENT_AFTER_SCENE_LAUNCH` (`:177-212`) bỏ qua scene TXJ. Không đặt `GamePlayManager.gameID` từ
     `c5Config.taixiujp.gameId`, không `verifyToken`, không tắt nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt
-    cho video (`syncTransparent`), không dời nút mini game.
+    cho video (`syncTransparent`). Bộ nghe cũng đặt lại vị trí nút mini game (`:203-212`), nhưng `autoMove` chạy ngay sau đó: nút về cùng chỗ
+    ở mọi bàn C5 (làn Client đo, mục dưới).
   - Vá:
     - `C5Game`: thêm `TaiXiuJp: "taixiujp"`. Đây là khoá bundle TXJ tự đọc (`getConfig("taixiujp")`) và khoá server gửi;
     - `C5_SCENE`: thêm `C5TaiXiuJackpotBuild: "C5TaiXiuJackpotBuild"`;
@@ -1362,7 +1363,7 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
     - `C5_SCENE_GAME`: thêm `[C5GameAdapter.C5_SCENE.C5TaiXiuJackpotBuild]: C5GameAdapter.C5Game.TaiXiuJp`.
   - Không thêm vào `C5_BG_MUSIC_SCENES` (`:48`): như 6/7 bàn, chỉ Sicbo bật nhạc (câu Q1). Không thêm vào `FALLBACK` (vá V-C8-3) hay
     `FAQ_KEY` (`:136-142`: thiếu cả Roulette, ngoài C8).
-  - **Người chơi thấy gì khác:** vào bàn Tài Xỉu Jackpot thì như bảy bàn kia: nhạc sảnh tắt, nút mini game dời lên, lời mời bàn được lọc.
+  - **Người chơi thấy gì khác:** vào bàn Tài Xỉu Jackpot thì như bảy bàn kia: nhạc sảnh tắt, lời mời bàn được lọc.
   - 🔴 **Công tắc 327** (lead cổng 15/12): mở trên hai cổng KHI chủ phát hành bản build mang vá này; tới lúc đó giữ đóng. Bảy bàn kia
     (320, 321, 322, 323, 324, 328, 435) đã mở 15/12 04:36Z, không cần vá C8.
   - Cách kiểm (Preview, hoặc e2e như C7b: Chrome headless riêng, hồ sơ có `c5Config`): mở scene TXJ ⇒ `GamePlayManager.gameID` là
@@ -1375,11 +1376,12 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
     `:234-240`). Ở bàn TXJ hai nút này vẫn hiện.
   - Vá: thêm `C5TaiXiuJackpot = "C5TaiXiuJackpotBuild"` sau `C5Roulette` (`:144`) trong `SceneName`; thêm
     `GameConfigs.SceneName.C5TaiXiuJackpot` vào cuối `B`.
-  - **Người chơi thấy gì khác:** bảng Cài đặt mở ở bàn TXJ không còn hai nút đó (như bảy bàn kia).
-  - Cách kiểm: Preview, mở Cài đặt ở scene TXJ ⇒ hai node `active` false; đối chứng `6c6370ff7` ⇒ cả hai hiện.
+  - **Người chơi thấy gì khác:** bảng Cài đặt mở ở bàn TXJ không còn nút "Tự động sẵn sàng" (như bảy bàn kia). "Chặn chat bàn chung" vốn
+    ẩn ở bàn TXJ: prefab tắt nó, `show` chỉ bật nó cho Xóc Đĩa / Bầu Cua (`O`, `:25`, `:225-233`) — làn Client đo, mục dưới.
+  - Cách kiểm: Preview, mở Cài đặt ở scene TXJ ⇒ hai node `active` false; đối chứng `6c6370ff7` ⇒ "Tự động sẵn sàng" hiện.
 
 - **Vá V-C8-3 — `FALLBACK` rỗng.** Tệp `T067/C5GameAdapter.ts:49-134`.
-  - Lỗi (đọc mã): `FALLBACK` giữ bảng 7 bàn với host của nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
+  - Lỗi (đọc mã): `FALLBACK` giữ bảng 6 bàn (không có `baccarat2`) với host của nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
     `tableSet` (`:305-315`) dùng nó khi hồ sơ không có `c5Config` hoặc chuỗi `c5Config` hỏng ⇒ client gọi host bên thứ ba.
   - Vá: `static FALLBACK = {};` (câu Q2; `CLAUDE.md` §7: host nhà vận hành cũ, sửa thẳng). Thiếu `c5Config` thì `getConfig` trả null như
     mọi khoá lạ.

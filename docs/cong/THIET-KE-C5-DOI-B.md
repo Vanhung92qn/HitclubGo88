@@ -837,17 +837,20 @@ Lead cổng duyệt (15/12):
   - GD `SceneName` (G 138-144, H 139-145);
   - `T609/PopupSetting.ts` danh sách scene C5 (G :32 `B`, H :33 `N`).
 - Mở scene TXJ thì AD:177-212 bỏ qua nó. Không đặt `GamePlayManager.gameID` từ `c5Config.taixiujp.gameId`, không `verifyToken`, không tắt
-  nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt cho video (`syncTransparent`), không dời nút mini game.
-  `PopupSetting` (G :226, H :242) không ẩn hai nút "Tự động sẵn sàng" / "Chặn chat bàn chung" như bảy bàn kia.
+  nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt cho video (`syncTransparent`). Bộ nghe cũng đặt lại vị trí
+  nút mini game (AD:203-212), nhưng `autoMove` chạy ngay sau đó: làn Client đo 15/12, ở mọi bàn C5 nút về cùng chỗ, không khác gì thấy được.
+  `PopupSetting` (G :226, H :242) không ẩn nút "Tự động sẵn sàng" như bảy bàn kia. "Chặn chat bàn chung" vốn ẩn: prefab tắt nó, `show` chỉ
+  bật nó cho Xóc Đĩa / Bầu Cua (G `O` :25, :225-233; H `B` :26, :241-249) — làn Client đo 15/12.
 - Không bị ảnh hưởng:
   - lịch sử: AD:350-366 lấy `gameId` từ `getConfig(key)`, không qua `C5_SCENES`;
   - bundle TXJ tự đọc cấu hình bằng khoá `taixiujp` (TXJ:9789, 11600; `getConfig`, :542). Server đã gửi khoá này từ C7a.
 - `FALLBACK` (AD:49-134):
-  - 7 bàn, mỗi bàn mang host nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
+  - 6 bàn (không có `baccarat2`), mỗi bàn mang host nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
   - Chỉ dùng khi hồ sơ không có `c5Config` hoặc chuỗi hỏng (`tableSet`, AD:305-315). Hồ sơ đời B luôn gửi `c5Config` (C7a).
 - Mỗi bundle cũng có bảng mặc định riêng với host cũ (vd. TXJ:118, 235). VA-CLIENT Go88 (bảng "Còn lại cho Pha 3") đã liệt kê nhóm này là
   "chưa vá".
-- `FAQ_KEY` (AD:136-142) thiếu Roulette và TXJ. Đó là nút luật chơi, không thuộc C8, chỉ ghi lại.
+- `FAQ_KEY` (AD:136-142) thiếu Bầu Cua, Roulette và TXJ; `faqKeyOf` (AD:389-396) cho chúng khoá mặc định `c5<tên trong C5Game>`. Đó là nút
+  luật chơi, không thuộc C8, chỉ ghi lại; khoá TXJ sau V-C8-1: §8 câu 10.
 
 **Đề xuất.** Server không đổi: `c5Config` đã có `taixiujp`, video đã tắt (C7a, `urlLive` ""). Vá client ghi vào VA-CLIENT của hai cổng, đánh
 dấu CHỜ GÓI; làn Client gom và build (vá nhỏ, không build riêng):
@@ -997,7 +1000,8 @@ urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainT
 **C8 — vá client (làn Client) + video + mở.** Vá host: thêm `C5TaiXiuJackpotBuild` vào `C5_SCENE` / `C5_SCENES` / `C5_SCENE_GAME` (AD:29-47)
 và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7: được sửa thẳng). Video theo §8 câu 4. Mở công tắc theo §8 câu 7.
 → verify: build client, ô TXJ mở `c5_taixiujackpot` chế độ thật; nhật ký mạng không còn host cũ; chủ thử trên client thật hai cổng.
-Trạng thái 15/12: plan duyệt, vá V-C8-1..3 CHỜ GÓI ở VA-CLIENT hai cổng; 7 bàn mở, 327 chờ phát hành (§2.13).
+Trạng thái 15/12: plan duyệt, vá V-C8-1..3 CHỜ GÓI ở VA-CLIENT hai cổng; 7 bàn mở, 327 chờ phát hành (§2.13). Làn Client đã commit ba vá
+trên hai nhánh client (Go88 `fd806d6ac`, Hitclub `3af144a63`), Preview đạt hai cổng; chờ lần build gộp kế.
 
 ## 8. Câu lead chốt
 
@@ -1021,7 +1025,11 @@ Trạng thái 15/12: plan duyệt, vá V-C8-1..3 CHỜ GÓI ở VA-CLIENT hai c�
 9. **Xếp hạng**: bàn ảo của C5 (đua ảo, chủ 13/11) có hiện ở xếp hạng đời B không, và tab tuần tính thế nào cho bàn ảo?
 10. **Bảng "LUẬT CHƠI" rỗng** (§3: client tải ảnh luật từ server, hồ sơ phát `popupFAQRemoteConfig: {}`). C5 mở popup NGANG (AD:407,
     `Orientation.Landscape`) nên không vướng chỗ hở ảnh dọc của mini game (`SimmsJsonProfile.cs:72-75`). Đề xuất: đợt đầu để rỗng; sau đó phát
-    ảnh luật ta tự làm theo luật đang chạy (5 khoá AD:136-142; TXJ không khoá — cần `faqKey` trong `c5Config`, AD:399). Không đổi luật.
+    ảnh luật ta tự làm theo luật đang chạy. Không đổi luật. Khoá ảnh của một bàn (`showGuide`, AD:397-411): `faqKey` của `c5Config` nếu
+    khác rỗng (AD:399), không thì `FAQ_KEY` (5 bàn, AD:136-142), không thì `faqKeyOf` (AD:389-396: `c5BauCua`, `c5Roulette`; TXJ
+    `c5TaiXiuJp` từ V-C8-1 — trước vá TXJ rơi xuống `gameId` `lctp_sicbo_77782`; làn Client đo trên Preview 15/12).
+    - Chốt 15/12 (làn Live đời B, trả lời làn Client): dùng khoá mặc định của client cho cả 8 bàn, `faqKey` để rỗng như C7a. 327 chỉ mở
+      khi bản mang V-C8-1 phát hành, nên khoá trước vá không tới người chơi.
 11. **Siêu thắng lớn** (DOI-CHIEU §7.1 câu 6, trước ghi là câu cho chủ): client không có ảnh luật nó ⇒ theo luật chủ 14/12 thành câu của lead.
     Đề xuất giữ không trả, không gửi `multipliers` (§3).
 
