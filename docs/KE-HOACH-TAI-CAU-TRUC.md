@@ -69,8 +69,9 @@ Khối gồm:
 2. Dây: khung, lệnh, tuyến. Định tuyến vẫn theo (zone, phòng → game, cmd) (`CLAUDE.md` §8).
 3. Bàn hoặc ván, người kể, bot. Não bot chỉ thấy góc nhìn người chơi (luật 17).
 4. Kho: bảng riêng của game, migration ở luồng của dòng (mục 2.5).
-5. Tiền: loại tham chiếu và tài khoản ký quỹ khai trong danh sách đóng của platform, cùng **phép kiểm đối soát** của game
-   (`IReconciliationCheck`, bước B2).
+5. Tiền: loại tham chiếu và tài khoản ký quỹ khai trong danh sách đóng của platform, cùng **bộ phép kiểm đối soát** của game
+   (`IReconciliationCheckSet`, có lời nhắc thì thêm `IReconciliationNoticeSet`; bước B2). Bộ khai những loại tham chiếu và loại tài khoản
+   nó nhận (`Claims`).
 6. Admin: endpoint, trang web, mục menu. Có auto thua thì thêm gid vào trang Auto thua.
 7. Công tắc game, gid ↔ mã chuẩn.
 8. Test: luật, PostgreSQL thật, đầu–cuối dây.
@@ -295,14 +296,22 @@ Bốn đường nối B1–B4 làm **tại chỗ**, chưa dời tệp, để m�
    Đột biến: bỏ một mục ⇒ bài so bảng tuyến đỏ.
 2. **B2 — đối soát cắm được.** Đây là **đường tiền** (chỉ đọc).
    - Hôm nay đối soát là một lớp `LedgerReconciler` chia 37 tệp `partial`. Phần `partial` không trải qua nhiều assembly được, nên phép
-     kiểm của từng game phải thành lớp `IReconciliationCheck` do khối game nộp vào. Khung giữ nguyên thứ tự và giao dịch đọc.
+     kiểm của từng game phải thành lớp `IReconciliationCheckSet` (lời nhắc: `IReconciliationNoticeSet`) do khối game nộp vào. Khung giữ
+     nguyên thứ tự và giao dịch đọc.
+   - Tới bước C các bộ đăng ký ở một danh sách trung tâm (`ReconciliationCatalog`); `ReconciliationCheck` thành danh tính (tên + cờ vận
+     hành) thay cho enum.
    - Soát đối kháng 1–2 vòng.
    → verify:
    - danh sách tên phép kiểm và mọi câu SQL trước/sau giống hệt (`ReconciliationTimingTests` đang liệt kê mọi câu);
    - chạy đối soát trên database test có dữ liệu của mọi game ⇒ báo cáo giống từng dòng;
    - **phép kiểm chạy thật** (góp ý của lead cổng): loại tham chiếu hay loại tài khoản ký quỹ nào có dòng trong database này mà không phép
      kiểm nào của host này nhận ⇒ "NOT clean". Phép này bắt trường hợp host một dòng thiếu khối trong khi database của nó còn dữ liệu của
-     khối đó (vd. database cổng còn dữ liệu của một họ đã dời về Sunwin).
+     khối đó (vd. database cổng còn dữ liệu của một họ đã dời về Sunwin). Hai phép kiểm sổ: `ReferenceKindHasItsChecks` (quét lướt chỉ mục
+     `ix_transaction_reference`, một lần dò mỗi loại) và `AccountKindHasItsChecks` (loại có tài khoản giữ tiền hoặc từng có bút toán —
+     tài khoản migration mở sẵn mà chưa tiền nào tới thì không tính; đọc `uq_account_owner`, chỉ các loại không ai nhận); tập được nhận =
+     `Claims` của các bộ host chạy + phần của chính sổ cái (`LedgerReconciler.OwnClaims`). Nợ cho bước C: bộ không nhận loại nào (nén, công
+     tắc, lịch Tài Xỉu…) thiếu thì hai phép kiểm này không thấy; một loại hai khối cùng nhận (`JackpotReal`: Bắn Cá và Trên Dưới) cũng
+     vậy khi thiếu một trong hai — cần danh sách bộ bắt buộc của platform.
    Đột biến: một khối không nộp phép kiểm ⇒ bài trên cây đỏ; bỏ đăng ký một khối trên host chạy với database có dữ liệu ⇒ đối soát
    "NOT clean" (không được "sạch giả").
 3. **B3 — admin cắm được**: vỏ nhận endpoint, mục menu và trang web của game từ danh sách khối.
