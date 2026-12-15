@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead cổng: hai cổng lên `137850cb`; gộp đợt kế 17 commit (Volta V5+V6, Bắn Cá P4d+P4e, Xóc Đĩa XA, gói A Game bài 2)
+
+- **Deploy `137850cb` (Sunwin đóng băng, chỉ hai cổng)**: Hitclub 13:17–13:28Z, Go88 13:28–13:33Z, mỗi cổng một khoá riêng, không lượt Sunwin.
+  - `/health/version` hai tên miền = `eac0bd31` (đúng `tools/service_tags.py`); gamehost `6d6134a9`.
+  - Log từ lúc deploy: 0 Error/Critical ở bốn container mỗi cổng. Đối soát sạch, outbox 0. game-probe PASS 74 game.
+  - Migration tới `20261215109000_ThanTaiWildPops` (V605/V606/V608). Công tắc 2204, 2400, 313 vẫn đóng; tập công tắc mở không đổi.
+  - Caddyfile cửa cổng vẫn `e2916f33` (V6 chưa vào). captcha, socket giả 401, lịch sử C6a/C7, c5Config, FAQ, ô 324: như lần trước.
+- **Gộp đợt kế** (`portal/chain-next`, chép lên `ad8c1762`): 17 commit từ bốn làn, md5 phần mã của 15/17 commit trùng bản gốc của làn.
+  - Hai commit lệch là chỗ gộp tay: `e2e/genb-flow.mjs`, `e2e/genb-local.mjs` (P4e cạnh Poker 6), `LiveMigrationTests` / `GameSwitchTests` (XA cạnh Thần Tài, số công tắc 74 → 75).
+  - Kiểm trên cây đã thử (`33266083`; cây gộp chỉ khác thêm phần tài liệu của main):
+    - build 0/0; kiến trúc 100; migration 54; đối soát 350;
+    - Volta 118; Bắn Cá (sổ / host / admin / game) 108+1 bỏ qua, 156, 6, 177+2 bỏ qua;
+    - phương ngữ API 55; Xóc Đĩa (game / host) 350, 342; bàn 206;
+    - đời B trên PG ×5 lượt, mỗi lượt 23; loadgen 1; `doc_refs` sạch.
+  - Đợt này chạm mã Sunwin dùng chung, nhưng mọi gói đều làm và soát TRƯỚC luật đóng băng 15/12, nên vẫn gộp; Sunwin production không nhận cho tới khi chủ bảo cập nhật.
+    - Xóc Đĩa cổ điển: host khoá theo gid (XA).
+    - Bắn Cá: `BanCaSessionStore`, `BanCaRecords`, admin Bắn Cá (P4d).
+  - Migration mới: V585 (EF `20261215110000`, CHECK nới `NOT VALID`, lease + công tắc 2009 đóng) và V609 (`VALIDATE`). Cùng V605/V606/V608, chúng sẽ chạy trên DB Sunwin ở lần cập nhật kế.
+- **Laptop**:
+  - A: bundle `be7ffac2..lane/laptop-a`. Kế hoạch Xì Dách và X0 (golden, chỉ test) sẽ vào main. X1a–X1d GIỮ trên nhánh vì đổi hành vi Sunwin và tách họ/bản (luật 15/12).
+  - B: bundle `87d6ca40..lane/laptop-b`, chỉ tài liệu (hợp đồng Lô Đề, Keno, Aviator 221, Bầu Cua Bonus).
+  - Chờ chủ chép tệp sang PC.
+
 ## 2026-12-15 — Làn Game bài 2, gói A trên main be7ffac2: bài Poker đọc "đóng" lúc đếm ngược — đồng hồ của bài chỉ bước giữa hai lượt đọc công tắc (chỉ test; nhánh `portal/cards2-pkga-be7f`)
 
 - **Việc**: lead cổng rút gói A khỏi chuỗi gộp vì một bài đỏ cố định trên main mới:
