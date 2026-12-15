@@ -117,7 +117,7 @@ public sealed class SunRongReconciliationTests(PostgresFixture fixture)
 
         Assert.Equal(
             [(ReconciliationCheck.SunRongRoundPaidEachPlayerItsReturn, (long?)played.Settled.Id), (ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, played.Settled.Id)],
-            report.Violations.Select(v => (v.Check, v.Subject)).OrderBy(v => v.Check));
+            report.Violations.Select(v => (v.Check, v.Subject)).OrderBy(v => v.Check.Name, StringComparer.Ordinal));
     }
 
     /// <summary>

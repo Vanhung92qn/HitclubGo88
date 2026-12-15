@@ -117,7 +117,7 @@ public sealed class QilinReconciliationTests(PostgresFixture fixture)
 
         Assert.Equal(
             [(ReconciliationCheck.QilinRoundPaidEachPlayerItsReturn, (long?)played.Settled.Id), (ReconciliationCheck.QilinRoundReturnedWhatItsGatesPay, played.Settled.Id)],
-            report.Violations.Select(v => (v.Check, v.Subject)).OrderBy(v => v.Check));
+            report.Violations.Select(v => (v.Check, v.Subject)).OrderBy(v => v.Check.Name, StringComparer.Ordinal));
     }
 
     /// <summary>

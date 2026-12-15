@@ -101,7 +101,8 @@ public sealed class BanCaGodsMigrationTests(PostgresFixture fixture)
                     Assert.Equal(rows[table], await RowsAsync(db, table, order, where));
                 }
 
-                // D3 (d): each query names, row for row, what it named before — and named something.
+                // D3 (d): each query names, row for row, what it named before — and named something. All four are read.
+                Assert.Equal(4, Queries.Length);
                 foreach (var (name, _) in Queries)
                 {
                     Assert.True(named[name].Length > 0, $"{name}: named nothing before V605 — the comparison would be empty");
@@ -266,9 +267,13 @@ public sealed class BanCaGodsMigrationTests(PostgresFixture fixture)
         return [.. named];
     }
 
-    /// <summary>A query of the reconciler as it is now.</summary>
-    private static string ReconcilerSql(string name) =>
-        (string)typeof(LedgerReconciler).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+    /// <summary>A query of the reconciler as it is now: Bắn Cá's set holds it. A name it does not hold is a failure, never an empty query.</summary>
+    private static string ReconcilerSql(string name)
+    {
+        var field = typeof(BanCaReconciliation).GetField(name, BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.True(field is not null, $"{name}: BanCaReconciliation holds no such query — the comparison would read nothing");
+        return Assert.IsType<string>(field.GetValue(null));
+    }
 
     private const string BatchSqlBeforeV605 = """
         SELECT b.session_id,

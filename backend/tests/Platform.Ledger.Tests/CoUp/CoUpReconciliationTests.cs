@@ -91,8 +91,8 @@ public sealed class CoUpReconciliationTests(PostgresFixture fixture)
         var report = await reconciler.RunAsync(Ct);
 
         Assert.Equal(
-            [ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, ReconciliationCheck.CoUpRoundGotWhatItsMovesSay],
-            report.Violations.Where(v => v.Subject == played.Settled).Select(v => v.Check).Order());
+            [ReconciliationCheck.CoUpRoundGotWhatItsMovesSay, ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet],
+            report.Violations.Where(v => v.Subject == played.Settled).Select(v => v.Check).OrderBy(check => check.Name, StringComparer.Ordinal));
         Assert.Equal(2, report.Violations.Count);
     }
 
@@ -107,8 +107,8 @@ public sealed class CoUpReconciliationTests(PostgresFixture fixture)
         var report = await reconciler.RunAsync(Ct);
 
         Assert.Equal(
-            [ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, ReconciliationCheck.CoUpHouseTookTheRake, ReconciliationCheck.CoUpRoundGotWhatItsMovesSay],
-            report.Violations.Where(v => v.Subject == played.Settled).Select(v => v.Check).Order());
+            [ReconciliationCheck.CoUpHouseTookTheRake, ReconciliationCheck.CoUpRoundGotWhatItsMovesSay, ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet],
+            report.Violations.Where(v => v.Subject == played.Settled).Select(v => v.Check).OrderBy(check => check.Name, StringComparer.Ordinal));
     }
 
     [Fact]

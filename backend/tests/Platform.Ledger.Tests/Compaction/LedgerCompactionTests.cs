@@ -286,9 +286,9 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         await compacted.AgeAsync(Forty);
         Assert.Equal(CompactionVerdict.Done, (await compacted.Compactor().RunAsync("the tests", dryRun: false, Ct)).Verdict);
         await compacted.AsOwnerAsync($"UPDATE ledger.compaction_account SET credited = credited + 1 WHERE account_id = {compacted.Tai.Main.Value}");
-        var broken = (await compacted.Reconciler().RunAsync(Ct)).Violations.Select(v => v.Check).Distinct().Order().ToList();
+        var broken = (await compacted.Reconciler().RunAsync(Ct)).Violations.Select(v => v.Check).Distinct().OrderBy(check => check.Name, StringComparer.Ordinal).ToList();
         Assert.Equal(
-            new[] { ReconciliationCheck.BalanceEqualsSumOfEntries, ReconciliationCheck.CompactionBatchBalances, ReconciliationCheck.StatisticsMatchCompactedLedger }.Order(),
+            new[] { ReconciliationCheck.BalanceEqualsSumOfEntries, ReconciliationCheck.CompactionBatchBalances, ReconciliationCheck.StatisticsMatchCompactedLedger }.OrderBy(check => check.Name, StringComparer.Ordinal),
             broken.Where(check => !ReconciliationChecks.IsOperational(check)));
     }
 
