@@ -49,7 +49,12 @@
 //                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
 //                       profile that sends cfWeb (patched sources: Hitclub GCM:815, Go88 GCM:803), so a run there never sees what cfWeb does on the
 //                       portal's real name (the portal lead's S2, 14/12)
-//   E2E_KEEP            1: leave the hosts running at the end, for a person to look at the site
+//   E2E_KEEP            1: leave the hosts running at the end, for a person to look at the site (the run keeps the lock below with them)
+//   E2E_PORT_WAIT_MIN   how long a run waits, in minutes, for another run of this script on the machine to end (default 30): the ports
+//                       18700-18706 are fixed, so a run holds a lock (a socket listening on 127.0.0.1:18699) for its whole life; one that
+//                       finds it held waits, looking every 10 s, then fails with E2E_PORT_WAIT (exit 75) before starting anything. A port
+//                       still held once the lock is its own fails it with E2E_PORTS_LEFT (exit 76): the fish phase's containers that a run
+//                       which died left, or a run of a copy without the lock
 // The player of the flow is made here by the worker's create-account, as an operator makes one while sign-up is closed; its password is
 // made for this run and handed to the flow in its environment alone, never written anywhere.
 import { spawn, spawnSync } from 'node:child_process';
@@ -161,6 +166,67 @@ const FISH_ORIGIN = `https://${portal}.test:${FISH_SITE_PORT}`;
 const FISH_RELEASED = process.env.E2E_FISH_RELEASED === '1';
 // What the portal's release must name for the fish's lobby (HOP-DONG-BAN-CA.md §1.1; the client lane's B5.3).
 const FISH_IP_MASTER = '/ws/banca';
+
+// ---- One run at a time on this machine. The ports above are fixed, so are the database's name and the fish phase's containers: two runs
+// side by side break each other, the later one dying EADDRINUSE halfway through its setup (three lanes met that way, 15/12). So a run holds
+// a lock for its whole life — a socket listening on LOCK_PORT, which the operating system takes back however the process ends: no lock
+// is ever left behind, no lock file. A run that finds the lock held waits for it (a look every LOCK_LOOK_MS, at most E2E_PORT_WAIT_MIN
+// minutes) and, the wait over, fails with E2E_PORT_WAIT before it starts anything. Once the lock is its own, a port still held belongs to
+// no run of this script: the fish phase's containers that a run which died left, or a run of a copy without the lock. That fails the run
+// with E2E_PORTS_LEFT, before anything is started; nothing is stopped for it.
+const LOCK_PORT = 18699;
+const LOCK_LOOK_MS = 10_000;
+const PORT_WAIT_EXIT = 75;
+const PORTS_LEFT_EXIT = 76;
+const portWaitMinutes = Number(process.env.E2E_PORT_WAIT_MIN ?? '30');
+if (!Number.isFinite(portWaitMinutes) || portWaitMinutes < 0) {
+  console.error(`E2E_PORT_WAIT_MIN is a number of minutes, 0 or more (got ${process.env.E2E_PORT_WAIT_MIN})`);
+  process.exit(2);
+}
+// A listening socket on the port, or null when another process holds it.
+const listenOn = (port) => new Promise((resolve, reject) => {
+  const server = net.createServer();
+  server.once('error', (error) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
+  server.listen(port, '127.0.0.1', () => resolve(server));
+});
+const lockWait = Date.now();
+let lock = await listenOn(LOCK_PORT);
+while (!lock) {
+  const waited = Date.now() - lockWait;
+  if (waited >= portWaitMinutes * 60_000) {
+    console.error(`FAIL E2E_PORT_WAIT: another e2e run still holds 127.0.0.1:${LOCK_PORT} after ${portWaitMinutes} min (E2E_PORT_WAIT_MIN); nothing of this run was started`);
+    process.exit(PORT_WAIT_EXIT);
+  }
+  console.log(`waiting for another e2e run (it holds 127.0.0.1:${LOCK_PORT}): ${Math.round(waited / 1_000)} s of ${portWaitMinutes * 60} s`);
+  await new Promise((resolve) => setTimeout(resolve, Math.min(LOCK_LOOK_MS, portWaitMinutes * 60_000 - waited)));
+  lock = await listenOn(LOCK_PORT);
+}
+// Held until the process ends; it does not keep node alive by itself (with E2E_KEEP the site does, and the lock stays with the hosts).
+lock.unref();
+// The ports of the run, each held by something else now.
+const portsHeld = async () => {
+  const held = [];
+  for (const port of [SITE_PORT, API_PORT, HOST_PORT, WORKER_PORT, ADMIN_PORT, ADMIN_SITE_PORT, FISH_SITE_PORT]) {
+    const probe = await listenOn(port);
+    if (probe) await new Promise((resolve) => probe.close(resolve));
+    else held.push(port);
+  }
+  return held;
+};
+// A run killed as it ran lets the lock go the moment its node dies, its hosts a moment later (on Windows they die with it, in the job
+// object node puts its children in): the ports get PORTS_GRACE_MS to come free before they count as left behind.
+const PORTS_GRACE_MS = 15_000;
+const graceFrom = Date.now();
+let portsLeft = await portsHeld();
+while (portsLeft.length > 0 && Date.now() - graceFrom < PORTS_GRACE_MS) {
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  portsLeft = await portsHeld();
+}
+if (portsLeft.length > 0) {
+  console.error(`FAIL E2E_PORTS_LEFT: 127.0.0.1:${portsLeft.join(', ')} held while no run holds the lock — left by a run that died (the fish phase's containers) or held by a run without the lock: find it (Get-NetTCPConnection -LocalPort <port>); nothing of this run was started`);
+  process.exit(PORTS_LEFT_EXIT);
+}
+console.log(`ok   the e2e lock 127.0.0.1:${LOCK_PORT} held by pid ${process.pid}${Date.now() - lockWait >= 1_000 ? ` after ${Math.round((Date.now() - lockWait) / 1_000)} s of waiting` : ''}; ports ${SITE_PORT}-${FISH_SITE_PORT} free`);
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {

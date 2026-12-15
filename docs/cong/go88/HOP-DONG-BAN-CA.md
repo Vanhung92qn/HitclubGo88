@@ -372,6 +372,14 @@ E2E_CLIENT_ROOT=H:/clients/_build/hitclub-1512/web-mobile E2E_ARTIFACTS_DIR=<th�
 E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… node e2e/genb-local.mjs
 ```
 
+Mỗi máy chạy một lượt `genb-local` một lúc: cổng 18700–18706, tên DB và container `genb-fish-*` đều cố định (khoá cổng, 15/12).
+- Lượt chạy giữ khoá `127.0.0.1:18699` từ trước khi đụng DB tới khi tiến trình node kết thúc. Với `E2E_KEEP=1`, khoá ở lại cùng host.
+- Khoá bận ⇒ lượt in `waiting for another e2e run …` và chờ, thăm dò 10 s một lần, tối đa `E2E_PORT_WAIT_MIN` phút (mặc định 30).
+  Hết trần ⇒ `FAIL E2E_PORT_WAIT`, mã 75.
+- Có khoá mà một cổng 18700–18706 vẫn bị giữ (đã chờ 15 s) ⇒ `FAIL E2E_PORTS_LEFT`, mã 76. Thường là container `genb-fish-*` của một
+  lượt đã chết, hoặc một lượt chạy bản chưa có khoá.
+- Cả hai lỗi đều xảy ra trước khi khởi động thứ gì. Chi tiết ở chú thích đầu `e2e/genb-local.mjs`.
+
 Nhận được, nguyên văn (Hitclub 7c84fc633, bảng d5e7a35c…; Go88 6c6370ff7, bảng cab7c117…):
 - Socket sảnh mở ở `wss://hitclub.test:18706/ws/banca` (Go88: `wss://go88.test:18706/ws/banca`).
 - REST: `GET https://hitclub.test:18706/jackpothistory/fish?serviceId=ktf_1999&from=0&size=4&type=GRAND-MAJOR-FORTUNE&betIds=1000-2000-5000-10000-20000-50000-100000&c=VND`,

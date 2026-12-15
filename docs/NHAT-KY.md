@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — e2e: khoá cổng cho `e2e/genb-local.mjs`, mỗi máy một lượt một lúc (nhánh `portal/e2e-port-lock`)
+
+- **Việc**: lead cổng giao, gói nhỏ chỉ e2e + docs. Lý do: ba làn đụng nhau trên 18700–18705 (cạm bẫy của mục e2e Miền Nam 3001 bên dưới).
+- **Tệp**:
+  - `e2e/genb-local.mjs`: biến `E2E_PORT_WAIT_MIN` ở chú thích đầu; đoạn khoá ngay sau các hằng cổng, trước mọi việc với DB.
+  - `docs/cong/go88/HOP-DONG-BAN-CA.md` §7.1, cạnh lệnh chạy. Không có tệp hợp đồng riêng cho e2e; chú thích đầu `genb-local.mjs` là
+    hợp đồng của công cụ.
+- **Hành vi**:
+  - Lượt chạy giữ `127.0.0.1:18699` (một socket nghe) tới khi tiến trình node kết thúc. Hệ điều hành tự nhả khi tiến trình chết, nên
+    không có khoá treo và không có tệp khoá. Với `E2E_KEEP=1`, khoá ở lại cùng host.
+  - Khoá bận ⇒ in `waiting for another e2e run (it holds 127.0.0.1:18699): N s of M s`, thăm dò 10 s một lần, trần `E2E_PORT_WAIT_MIN`
+    (mặc định 30 phút). Hết trần ⇒ `FAIL E2E_PORT_WAIT`, mã 75.
+  - Có khoá mà 18700–18706 còn bị giữ sau 15 s ân hạn ⇒ `FAIL E2E_PORTS_LEFT`, mã 76. Không tự dừng tiến trình nào.
+  - Cả hai lỗi xảy ra trước khi khởi động thứ gì. Dòng `ok   the e2e lock 127.0.0.1:18699 held by pid N` ghi pid giữ khoá.
+  - Không thêm cổng gốc theo biến môi trường (lead: máy đã quá tải, chạy nối tiếp là đủ).
+- **Kiểm**: pha `cardswire` gid 2 (Sâm); A là Go88 `6c6370ff7`, B là Hitclub `7c84fc633`; build `--no-incremental` của `423c0530`;
+  cụm PG của làn.
+
+  | Phép | Kết quả |
+  |---|---|
+  | (1) A rồi B 3 s sau | ĐẠT: B in "waiting" 6 lần (0–50 s), lấy khoá ngay khi A thoát; cả hai PASS, mỗi bên 18 dòng PASS |
+  | (2) Giết riêng node của A (Stop-Process, không giết cây) khi A đang chơi và B đang chờ | ĐẠT: 3 s sau không còn ai nghe 18699–18706, host của A chết theo node; B lấy khoá ở lần thăm dò kế (~6 s sau khi giết) rồi PASS |
+  | Hết trần: một tiến trình giả giữ 18699, `E2E_PORT_WAIT_MIN=0.4` | ĐẠT: "waiting" ở 0 / 10 / 20 s, rồi `FAIL E2E_PORT_WAIT`, mã 75, sau 35 s; tiến trình giả giữ cổng suốt lượt |
+
+- **Đột biến** (khôi phục bằng ghi tệp mới; sha256 trước và sau khớp):
+  - (3c) bỏ giữ khoá và bỏ bước dò cổng, tức như main trước gói. A chạy với `E2E_KEEP=1`; B khởi động khi A đã mở site ⇒ B chết
+    `EADDRINUSE 127.0.0.1:18700`, mã 1. ĐỎ.
+  - (3b) chỉ bỏ giữ khoá, cùng cách chạy ⇒ B dừng ở `FAIL E2E_PORTS_LEFT: 127.0.0.1:18700, 18701, 18702, 18703 held…`, mã 76. ĐỎ, do bước
+    dò cổng chặn.
+  - (3a) chỉ bỏ giữ khoá, A và B cách nhau 1 s ⇒ A chết ở bộ migrate với `XX000 tuple concurrently updated`. ĐỎ, nhưng do hai lượt kiểm
+    dùng chung cụm PG của làn (hai bộ migrate cùng `ALTER ROLE`, CLAUDE.md §4). Các làn thật mỗi làn một cụm thì đụng ở cổng như (3c).
+- **Tải** (CPU đầu → cuối lượt; mỗi phép qua cổng chờ CPU trung bình 30 s dưới 70 %): (1) A 53→77 %, B 32→51 %; (2) A 97→42 %,
+  B 40→65 %; (3a) A 94→83 %, B 100→70 %; (3b) A 59→74 %, B 50→55 %; (3c) A 100→31 %, B 96→45 %.
+- **Cạm bẫy**:
+  - Khoá chỉ có tác dụng khi mọi làn chạy bản có khoá. Lượt chạy bản cũ không biết 18699: lúc kiểm, một lượt bản cũ của làn Game bài 2
+    (04:17:30–04:18:11Z) chiếm 18700 đúng lúc A đang dựng, và A chết EADDRINUSE. Lượt chạy bản có khoá gặp lượt bản cũ thì dừng ở
+    `E2E_PORTS_LEFT`, trước khi khởi động gì.
+  - Bước dò cổng mở rồi đóng ngay từng cổng, và chỉ làm khi đã giữ khoá. Một lượt bản cũ khởi động đúng khoảnh khắc đó vẫn có thể chết
+    EADDRINUSE; chuyện này chỉ xảy ra trong thời gian chuyển tiếp.
+  - Trên Windows, node đặt tiến trình con vào job object của nó. Giết riêng node (kể cả khi `timeout` giết) thì host dotnet chết theo;
+    đo được ở phép (2), và ở một phép thử riêng (tiến trình `ping` con chết cùng node, socket khoá không bị con thừa kế). Container Docker
+    của pha `fish` thì không chết theo: sót lại thì lượt sau gặp `E2E_PORTS_LEFT` trên 18706.
+  - Ghi lại hai dấu vết chưa rõ nguyên nhân, để có mốc nếu gặp lại:
+    - Lần chạy đầu, tiến trình giả giữ 18699 (`timeout 70 node -e …`) mất cổng trong ≤ 10 s, lúc một build chạy song song. Không làn
+      nào nhận đã dừng nó. Làm lại ba lần (có và không có `timeout`, có một lần bằng chính `genb-local`) không tái hiện: cổng được
+      giữ suốt.
+    - Lúc 04:17:44Z, pid 26588 giữ 18699 sau khi node của A đã chết (04:17:40Z). Không phải lượt nào của làn này; Game bài 2, So luật
+      nhóm A, Live đời B đều nói không mở 18699.
+    - Lần thứ hai hỏng theo chiều an toàn: B chờ thêm 8 s. Lần đầu không rõ tiến trình giả đã chết, hay còn sống mà mất cổng. Nếu là
+      vế sau, lượt kiểm đã vào trong khi lẽ ra phải chờ.
+  - Các phép kiểm chiếm cổng khoảng 40 phút. TX MD5, Game bài 2, So luật A, Live và Phương ngữ đã nhường; báo trả cổng lúc 04:43Z.
+- **Còn lại**: lead gộp; khi lên main, báo làn Phương ngữ cổng và TX MD5 (lead dặn) cùng Game bài 2, So luật nhóm A, Live đời B (các làn
+  có chạy `genb-local`) để chạy bằng bản có khoá.
+
 ## 2026-12-15 — Live đời B, C8: ba vá client cho bàn C5 ghi CHỜ GÓI ở VA-CLIENT hai cổng (nhánh `portal/live-genb`, chỉ docs)
 
 Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả bốn câu. Server không đổi gì.
