@@ -28,6 +28,45 @@ public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Ja
 
     /// <summary>Pays nothing and opens nothing: no line, no pop, no free spin, no bonus round. What an auto-lose draws until.</summary>
     public bool IsBlank => Won == 0 && !Jackpot && FreeSpins == 0 && BonusSymbols == 0;
+
+    /// <summary>
+    /// The line that takes the jackpot in place of its pay when the jackpot pays more: Thần Tài WildPops' line of five Wilds where no line pops
+    /// (docs/cong/SO-LUAT-NHOM-A.md §22). One of <see cref="Lines"/>, counted in <see cref="Won"/> at its pay; null when no line may, and always
+    /// null on a spin that pops. What the jackpot pays is known only where the spin settles: <see cref="AgainstPool"/>.
+    /// </summary>
+    public LineWin? PoolOrPay { get; init; }
+
+    /// <summary>
+    /// The spin as it settles against what a pop would pay now, read with the pool in the spin's transaction (the pool at its seed at the
+    /// least, with this spin's contribution): the <see cref="PoolOrPay"/> line pops when that is more than its pay, else the spin stands.
+    /// Equal, the line keeps its pay. Pure.
+    /// </summary>
+    public SpinOutcome AgainstPool(long poolPays)
+    {
+        if (PoolOrPay is not { } line)
+        {
+            return this;
+        }
+
+        if (Jackpot || line.Jackpot || !Lines.Contains(line))
+        {
+            // A spin pops once (Q3), and the line is one it pays: anything else is a broken reading, never settled (CLAUDE.md rule 16).
+            throw new InvalidOperationException($"Line {line.Line} cannot take the jackpot in place of its pay: the spin pops already or does not pay it.");
+        }
+
+        if (poolPays <= line.Amount)
+        {
+            return this;
+        }
+
+        return this with
+        {
+            Lines = [.. Lines.Select(win => win == line ? new LineWin(line.Line, 0, Jackpot: true) : win)],
+            Won = checked(Won - line.Amount),
+            Jackpot = true,
+            PoolOrPay = null,
+        };
+    }
 }
 
 /// <summary>

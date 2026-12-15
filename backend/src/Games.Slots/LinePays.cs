@@ -20,19 +20,31 @@ public sealed class LinePays
     private readonly long[] _wildRateBp;
 
     /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>. Null for a version without one (Thủy Cung).</param>
-    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild never stands for it. Null for a table without one: Hải Tặc's free spins (docs/THIET-KE-SLOT-LON.md HT7).</param>
+    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild stands for it only where <paramref name="wildStandsForJackpot"/> says so. Null for a table without one: Hải Tặc's free spins (docs/THIET-KE-SLOT-LON.md HT7).</param>
     /// <param name="multiples">Each paying symbol, the Wild among them, with its pay by run length (index = length), as whole multiples of the stake; 0 where a run pays nothing.</param>
-    /// <param name="wildStandsFor">The symbols the Wild may stand for: not the jackpot, the scatter or the bonus symbol; none without a Wild.</param>
-    public LinePays(short? wild, short? jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
+    /// <param name="wildStandsFor">The symbols the Wild may stand for: not the scatter or the bonus symbol, nor the jackpot but where <paramref name="wildStandsForJackpot"/> says so; none without a Wild.</param>
+    /// <param name="wildStandsForJackpot">
+    /// The Wild stands for the jackpot symbol too, which <paramref name="wildStandsFor"/> then lists: a line of jackpot symbols and Wilds, the jackpot
+    /// symbol at least once, pops (Thần Tài WildPops, docs/cong/SO-LUAT-NHOM-A.md §22). Off, the jackpot symbol is never stood for (Q5): every
+    /// other table, and a table that lists it by mistake is refused.
+    /// </param>
+    public LinePays(short? wild, short? jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor, bool wildStandsForJackpot = false)
     {
         ArgumentNullException.ThrowIfNull(multiples);
         ArgumentNullException.ThrowIfNull(wildStandsFor);
         _wild = wild;
         _jackpot = jackpot;
         _wildStandsFor = [.. wildStandsFor];
-        if (wild is null ? _wildStandsFor.Count > 0 : (jackpot is { } popping && _wildStandsFor.Contains(popping)) || _wildStandsFor.Contains(wild.Value))
+        if (wild is null ? _wildStandsFor.Count > 0 : _wildStandsFor.Contains(wild.Value))
         {
-            throw new ArgumentException("The Wild stands neither for itself nor for the jackpot symbol; without a Wild, nothing is stood for.", nameof(wildStandsFor));
+            throw new ArgumentException("The Wild never stands for itself; without a Wild, nothing is stood for.", nameof(wildStandsFor));
+        }
+
+        if (wildStandsForJackpot
+                ? wild is null || jackpot is not { } stoodFor || !_wildStandsFor.Contains(stoodFor)
+                : jackpot is { } popping && _wildStandsFor.Contains(popping))
+        {
+            throw new ArgumentException("The Wild stands for the jackpot symbol exactly where the table says so, and then lists it.", nameof(wildStandsFor));
         }
 
         long[] wildRateBp = [];
