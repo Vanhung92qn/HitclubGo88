@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài: đồng hồ bàn và bộ ghi sổ ghế ngủ tròn mili giây, làm tròn LÊN (nhánh `portal/table-clock-least-sleep`, mã sản phẩm + test)
+
+- **Việc** (lead cổng giao 15/12, gói nhỏ riêng sau gói đồng hồ bot ở mục dưới): hai chỗ cùng hình dạng với `CardBotSeat` mà gói đó để
+  ngỏ. `Task.Delay(TimeSpan, TimeProvider)` lấy `(long)TotalMilliseconds`, tức cắt XUỐNG mili giây nguyên:
+  - (1) wait trong (0, 1 ms) thành `Task.CompletedTask`;
+  - (2) wait 5,7 ms thành hẹn giờ 5 ms, thức trước hạn với 0,7 ms còn lại, rồi lại rơi vào (1).
+  Vòng lặp khi đó quay, không làm gì, tới khi đồng hồ qua hạn.
+- **Hai chỗ**:
+  - `TableClock.RunAsync` (`backend/src/Platform.GameHost/Tables/TableClock.cs:132`): đồng hồ của MỌI bàn game bài trên một host,
+    MỘT cho cả tiến trình (`backend/src/Platform.GameHost/Games/CardTableHosting.cs:158` `AddSingleton`; chạy ở
+    `backend/src/Platform.GameHost/Tables/TableHost.cs:204`). Hạn tính theo timestamp tới từng đơn vị, nên hầu như lần thức nào
+    cũng có phần lẻ mili giây.
+  - `RegistryWriter.RunAsync` (`backend/src/Platform.GameHost/Tables/RegistryWriter.cs:101`): khi chờ gửi lại sau lỗi DB (khoảng
+    nghỉ có jitter) hoặc chờ một lần tìm ghế. Vòng này không làm I/O khi chưa tới hạn, nên cũng quay CPU.
+- **Đo** (300 delay mỗi ca, `TimeProvider.System`):
+  - Linux (container `dotnet/sdk:10.0` Ubuntu 24.04 trên nhân WSL2, `--network none`; không phải VPS):
+    - 0,5 ms: xong ngay 299/300;
+    - 5,7 ms: xong trước hạn 21/300;
+    - 20,7 ms: xong trước hạn 99/300, sớm nhất 20,176 ms.
+    - Làm tròn lên mili giây nguyên: 0/900 lần trước hạn.
+  - Windows (máy này): 0,5 ms xong ngay 200/200. 5,7 và 20,7 ms không lần nào sớm, vì bộ hẹn giờ thô thức MUỘN (trung vị 15,4 và
+    31,3 ms). Nên (2) chỉ thấy trên Linux, tức môi trường production.
+- **Cách làm**: `TableClock.WholeMilliseconds` làm tròn wait LÊN mili giây nguyên (0 giữ 0); cả hai vòng ngủ đúng chừng đó.
+  - Chỉ chặn đáy 1 ms (như `CardBotSeat.LeastSleep`, `C5LiveSocket.cs:397`) thì hết quay nhưng vẫn thức sớm rồi ngủ thêm một lần;
+    đột biến dưới chứng minh.
+  - `CardBotSeat` để nguyên: thức sớm chỉ làm nó ngủ thêm một lần, không quay.
+- **Nghiệp vụ đổi** (mọi cổng, Sunwin cũng vậy): hạn của bàn game bài (lượt, đếm ngược, kết quả…) và lần gửi lại của bộ ghi sổ ghế
+  tới muộn tối đa 1 ms so với trước, không bao giờ sớm hơn. Host bớt quay CPU ở mỗi lần thức. Người chơi không thấy khác; tiền không đổi.
+- **Tệp**: `TableClock.cs` (`WholeMilliseconds`, dòng 132), `RegistryWriter.cs` (dòng 101); test
+  `backend/tests/Platform.GameHost.Tests/Tables/TableClockTests.cs` (mới) và một bài mới trong `RegistryWriterTests.cs`.
+- **Cạm bẫy / để ngỏ**:
+  - Đo `Task.Delay` trên Windows KHÔNG thấy thức sớm (hẹn giờ thô che mất). Muốn đo hành vi hẹn giờ của production thì đo trên
+    Linux; một container `dotnet/sdk` không mạng là đủ (`nuget.config` xoá nguồn, `#:property NuGetAudit=false`,
+    `#:property PublishAot=false` cho `dotnet run tệp.cs`).
+  - Bài có vòng có thể quay thì chạy vòng bằng `Task.Run`: một vòng không bao giờ ngủ giữ luôn luồng của test. Luôn huỷ vòng
+    trong `finally`.
+  - Vòng chờ của các driver game (mỗi vòng đọc DB) KHÔNG sửa; lead ghi vào danh sách việc sau.
+- **Kiểm** (đồng hồ giả `StagedClock`; khôi phục sau đột biến bằng ghi tệp mới; build `--no-incremental`):
+  - Bài mới: hạn 0,5 ms và 5,7 ms (TableClock), khoảng nghỉ 0,5 ms và 5,7 ms (RegistryWriter). Vòng ngủ ĐÚNG một lần, không ngắn hơn
+    wait, dài hơn dưới 1 ms; bàn được báo / lệnh được ghi đúng một lần. Trước khi sửa: cả bốn đỏ ("never slept … 0 timer(s) set",
+    "slept 5 ms for a deadline 5.7 ms off").
+  - Đột biến bỏ làm tròn ở TableClock ⇒ hai bài TableClock ĐỎ, bài RegistryWriter xanh.
+  - Đột biến bỏ làm tròn ở RegistryWriter ⇒ hai bài RegistryWriter ĐỎ, bài TableClock xanh.
+  - Đột biến `WholeMilliseconds` chỉ chặn đáy 1 ms ⇒ hai ca 5,7 ms ĐỎ ("slept 5 ms"), hai ca 0,5 ms xanh.
+  - `Platform.Architecture.Tests` 98/98 xanh. Lượt đầu đỏ 1/98: `TableFrameCoreTests.Nothing_of_the_frames_core_runs_in_a_timers_callback`
+    ghim nguyên văn dòng `Task.Delay(…)` của đồng hồ (để chứng minh nó thấy vòng chờ); đã đổi chuỗi ghim sang dòng mới.
+  - Các lớp bàn bài một lượt (TableClock, RegistryWriter, TableHost, TableHostParts, TableHostSocket, TableCountdown,
+    TableStagedRound, TableActorHold, TableActorIdlePolicy): 153/153 xanh.
+  - `TableHostOnPostgresTests` trên PG local của làn (55462): 4/4 xanh.
+  - `CardBotTableTests` một lượt: 56/56 xanh, 64 s.
+  - Máy quá tải suốt lượt: CPU 88–100 %, RAM trống 4,0–6,2 GB, 40–42 tiến trình dotnet của các làn khác; không chờ máy rảnh.
+
 ## 2026-12-15 — Thần Tài bản Hitclub/Go88 `WildPops` (mã chuẩn 2204): tách họ, máy, dòng theo client, quyết toán "hũ hoặc giải" trên mọi host, công tắc đóng (nhánh `portal/thantai-2204`)
 
 - **Việc**: plan Thần Tài 2204, lead cổng duyệt 2026-12-15 kèm điều kiện Q1–Q7 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §22,
