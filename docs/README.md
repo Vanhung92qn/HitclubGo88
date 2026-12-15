@@ -102,6 +102,7 @@ game có công tắc mà thiếu dòng.
 | Tài Xỉu MD5 — bản Hitclub/Go88 (nhà cái có quỹ, trả 1,98, md5 công bố trước cược), **chỉ cho cổng đời B**: client gửi gid 101. Có trên mọi database, đóng; tiền xong (M1), dây đời B chưa làm (M3). | 2100 | [go88/TAI-XIU-MD5](cong/go88/HOP-DONG-TAI-XIU-MD5.md) (bản nháp M2) | V581 (`TaiXiuMd5RoundStore`, `HouseFundStore`) | |
 | Bầu Cua — Lộc Thú · thường | 16 · 12 | [BAU-CUA](HOP-DONG-BAU-CUA.md) | [BAU-CUA](THIET-KE-BAU-CUA.md) | |
 | Xóc Đĩa — Tứ Linh · thường | 14 · 9 | [XOC-DIA](HOP-DONG-XOC-DIA.md) | [XOC-DIA](THIET-KE-XOC-DIA.md) | |
+| Xóc Đĩa SevenGates — bản Hitclub/Go88 (bàn cố định của bản thường, 7 cửa có Sấp Đôi; không MD5, không hũ), **chỉ cho cổng đời B**: client gửi 9. Có trên mọi database, đóng (V585); host và dây đời B chưa làm (bước XB, làn Game bài 2); dây Sunwin không phát. | 2009 | [XOC-DIA](HOP-DONG-XOC-DIA.md) (dây Sunwin) · [go88/XOC-DIA](cong/go88/HOP-DONG-XOC-DIA.md) | [XOC-DIA](THIET-KE-XOC-DIA.md) | |
 | Sicbo | 407 | [SICBO](HOP-DONG-SICBO.md) · [SICBO-ADMIN](HOP-DONG-SICBO-ADMIN.md) | [SICBO](THIET-KE-SICBO.md) · [SICBO-ADMIN](THIET-KE-SICBO-ADMIN.md) | |
 | Rồng Hổ | 507 | [RONG-HO](HOP-DONG-RONG-HO.md) | [RONG-HO](THIET-KE-RONG-HO.md) | |
 | Baccarat Kim Tài | 420 | [BACCARAT](HOP-DONG-BACCARAT.md) | [BACCARAT](THIET-KE-BACCARAT.md) | |

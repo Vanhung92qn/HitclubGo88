@@ -76,7 +76,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Liêng ThreeBettingRounds (2005, V604), closed too.
         // And Xì Tố UncappedThreeStreets (2007, V607), closed too.
         // And Thần Tài WildPops (2204, V608), closed too.
-        Assert.Equal(74L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Xóc Đĩa SevenGates (2009, V585), closed too, with its lease row.
+        Assert.Equal(75L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -184,6 +185,13 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V608", wildPops.ChangedBy);
         Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_pool WHERE game_id = 2204"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2204"));
+
+        // Xóc Đĩa SevenGates (V585), the Hitclub and Go88 Xóc Đĩa at the classic tables, comes in closed the same way, with its lease
+        // row: its six tables' rounds are the family's, driven under one lease, as game 9's.
+        var sevenGates = (await switches.ReadAsync(2009, Ct))!;
+        Assert.False(sevenGates.Open);
+        Assert.Equal("migration V585", sevenGates.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2009"));
 
         // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
         foreach (short game in new short[] { 2305, 2306 })
@@ -333,7 +341,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Liêng ThreeBettingRounds' (V604).
         // And Xì Tố UncappedThreeStreets' (V607).
         // And Thần Tài WildPops' (V608).
-        Assert.Equal(74L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Xóc Đĩa SevenGates' (V585).
+        Assert.Equal(75L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

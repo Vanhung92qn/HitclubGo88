@@ -353,7 +353,10 @@ mặc định.
   kể (`XocDiaClassicNarrator.cs:562`, `:775`, `:813`, `:1147`), bàn ảo (`XocDiaClassicVirtualTable.cs:82`) và khung
   (`XocDiaClassicFrames.cs:284`, `:335`) ⇒ đổi thành bố cục của bản. Luật thuần không đổi (bảng trả, gieo, quyết toán của họ). Bàn, mức,
   lịch như bản thường.
-- H2. Migration V585, mốc EF 20261215102000–102959 (lead cổng cấp lại 15/12): công tắc game của 2009 (ĐÓNG tới khi chủ duyệt mở), các dòng đăng ký mà bản thường có cho gid 9. Cập
+- H2. Migration V585, mốc EF 20261215110000–110959, và V609, mốc EF 20261215111000–111959 (lead cổng cấp lại 15/12; dải 102000–102959
+  bỏ): công tắc game của 2009 (ĐÓNG tới khi chủ duyệt mở) và dòng `game.lease`; hai `CHECK` phòng (`ck_xocdia_round_room`,
+  `ck_xocdia_chat_room`) nhận 2009 → 0..5 như gid 9, thêm lại `NOT VALID`, V609 `VALIDATE` trong giao dịch riêng. Không dòng
+  `bot_game_settings` (bàn ảo của 2009 tắt, khoá riêng, bước XB), không backfill. Cập
   nhật `GameSwitchTests` (đếm tổng dòng công tắc ở hai chỗ). Dòng 2009 của bảng mã chuẩn (`../README.md` §5) đi **cùng commit migration**
   (điều kiện 1). Dòng THUAT-NGU của tên bản đi cùng commit mã (`CLAUDE.md` §2), ghi rõ "bàn cố định, không phải Live; khác
   `LiveSevenGates` (2306)".
