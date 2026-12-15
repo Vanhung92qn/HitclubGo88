@@ -17,7 +17,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
 /// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history; and (C7b) two:
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
-/// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
+/// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -27,10 +28,11 @@ internal static class SimmsJsonProfile
     /// <summary>The client's <c>configName</c>s (Go88's and Hitclub's) and their <c>demo</c> overlays, on every generation-B portal alike.</summary>
     public static readonly IReadOnlyList<string> Paths = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
 
-    /// <summary>The profile's JSON, UTF-8 without a BOM: built once, as the API starts.</summary>
-    public static byte[] Build(PublicOrigin origin)
+    /// <summary>The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM: built once for each of <see cref="Paths"/>, as the API starts.</summary>
+    public static byte[] Build(PublicOrigin origin, string configPath)
     {
         ArgumentNullException.ThrowIfNull(origin);
+        ArgumentNullException.ThrowIfNull(configPath);
         var profile = new JsonObject
         {
             ["user"] = new JsonObject
@@ -89,11 +91,11 @@ internal static class SimmsJsonProfile
                 ["isEnabledForLogin"] = false,
                 ["isEnabledForVerifyToken"] = false,
             },
-            // An object, empty: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
-            // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Every
-            // other reader checks it and falls back to the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in
-            // Hitclub, :328-330 in Go88).
-            ["configLobby"] = new JsonObject(),
+            // An object, never null: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
+            // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Its lobbyInfo and
+            // sortLobby, when sent, replace the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in Hitclub, :328-330 in
+            // Go88): at the client's configName its own packed lobby with the C5 tables' tiles (C7b; SimmsJsonLobby), empty anywhere else.
+            ["configLobby"] = SimmsJsonLobby.ConfigLobbyOf(configPath),
             // The Live socket (Live L4a, docs/cong/go88/HOP-DONG-LIVE.md §1.1): the client merges this object over its own defaults
             // (LivestreamConfigManager.ts:30-39, its defaults :3-13 without a URL or a zone) and opens Tài Xỉu Live's and Xóc Đĩa Live's
             // socket at urlSocketLiveGames, zone zoneNameLiveGames, unless an entry of urlCustomLiveGames names the game

@@ -7,6 +7,14 @@
   <ItemGroup>
     <!-- The cashier's words are checked whole (every refusal, every history state): no "duyệt", no "xu" the player reads. -->
     <InternalsVisibleTo Include="Platform.Identity.Tests" />
+    <!-- The generation-B profile's lobby for a configName none of the clients reads (C5 step C7b): a unit test, no host. -->
+    <InternalsVisibleTo Include="Platform.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Each generation-B client's packed lobby, byte for byte (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11): SimmsJsonLobby. -->
+    <Content Remove="Dialects/SimmsJson/Lobby/*.json" />
+    <EmbeddedResource Include="Dialects/SimmsJson/Lobby/*.json" LogicalName="SimmsJsonLobby.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

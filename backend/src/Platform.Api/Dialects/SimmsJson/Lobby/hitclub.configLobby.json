@@ -1,0 +1,1298 @@
+{
+  "lobbyInfo": [
+    {
+      "id": "kts_9991",
+      "name": "Tu Linh",
+      "sceneName": "g9991",
+      "type": "Ktek",
+      "icon": "9991_TuLinh_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "50,000,000",
+        "500,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "kts_9967",
+      "name": "ThanXa",
+      "sceneName": "g9967",
+      "type": "Ktek",
+      "icon": "55",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "50,000,000",
+        "500,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -95,
+          "y": -220
+        }
+      ]
+    },
+    {
+      "id": "kts_9985",
+      "name": "The Witcher",
+      "sceneName": "g9985",
+      "type": "Ktek",
+      "icon": "9985_TW_Banner_288x470",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "55,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -92,
+          "y": -141
+        }
+      ]
+    },
+    {
+      "id": "ktf_1999",
+      "name": "Ban Ca",
+      "sceneName": "ktf1999Loading",
+      "type": "Ktek",
+      "icon": "1999_BanCa_Banner",
+      "anim": "animation_banca_xmas",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "55,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -92,
+          "y": -141
+        }
+      ],
+      "posY": -253
+    },
+    {
+      "id": "vgmn_206",
+      "name": "Tren Duoi",
+      "sceneName": "",
+      "type": "Mini",
+      "icon": "tren-duoi@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "500,000",
+        "5,000,000",
+        "50,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -79,
+          "y": -112
+        }
+      ]
+    },
+    {
+      "id": "vgmn_202",
+      "name": "Kim Cuong",
+      "sceneName": "",
+      "type": "Mini",
+      "icon": "kim-cuong@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "500,000",
+        "5,000,000",
+        "50,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -79,
+          "y": -112
+        }
+      ]
+    },
+    {
+      "id": "vgkn_1003",
+      "name": "Keno",
+      "sceneName": "Keno",
+      "type": "None",
+      "icon": "keno@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_199",
+      "name": "Mini Poker",
+      "sceneName": "",
+      "type": "Mini",
+      "icon": "mini-poker@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "500,000",
+        "5,000,000",
+        "50,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -79,
+          "y": -112
+        }
+      ]
+    },
+    {
+      "id": "vgcg_11",
+      "name": "TLMN",
+      "sceneName": "TLMNRemakeScene",
+      "type": "Card",
+      "icon": "tielenmiennam@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_1",
+      "name": "TLDL",
+      "sceneName": "TLDLScene",
+      "type": "Card",
+      "icon": "tien-len-dem-la@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_4",
+      "name": "Mau Binh",
+      "sceneName": "MainMauBinh",
+      "type": "Card",
+      "icon": "mau-binh@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_8",
+      "name": "Phom",
+      "sceneName": "PhomScene",
+      "type": "Card",
+      "icon": "phom@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_18",
+      "name": "Catte",
+      "sceneName": "CatteScene",
+      "type": "Card",
+      "icon": "catte@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "",
+      "posYNew": 94
+    },
+    {
+      "id": "vgcg_9",
+      "name": "Xoc Dia",
+      "sceneName": "MainXocDia",
+      "type": "Card",
+      "icon": "icon lobby2",
+      "anim": "xocdia",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "0,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -88,
+          "y": -116
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 9,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "vgs_218",
+      "name": "TayDuKy",
+      "sceneName": "SlotTayDuKy",
+      "type": "Ktek",
+      "icon": "icon lobby1",
+      "anim": "tayduky",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "cayHu": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "1,000,000",
+        "10,000,000",
+        "100,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -102,
+          "y": -205
+        }
+      ],
+      "posYNew": 191
+    },
+    {
+      "id": "vgmn_100",
+      "name": "Tai Xiu",
+      "sceneName": "",
+      "type": "Mini",
+      "icon": "icon lobby2",
+      "anim": "tai xiu",
+      "nodeType": "NodeSpine",
+      "hot": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "5,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -47,
+          "y": -37
+        },
+        {
+          "x": -119,
+          "y": -89
+        },
+        {
+          "x": -90,
+          "y": -116
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 100,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "vgmn_101",
+      "name": "Tai Xiu MD5",
+      "sceneName": "",
+      "type": "Mini",
+      "icon": "icon lobby2",
+      "anim": "md5",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "5,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -75,
+          "y": -82
+        },
+        {
+          "x": -75,
+          "y": -118
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 101,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "vgcg_14",
+      "name": "Bau Cua",
+      "sceneName": "MainBauCua",
+      "type": "Card",
+      "icon": "icon lobby2",
+      "anim": "baucua",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "55,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -88,
+          "y": -145
+        }
+      ]
+    },
+    {
+      "id": "ktmn_5998",
+      "name": "Bau Cua Mini",
+      "sceneName": "",
+      "type": "None",
+      "icon": "baucua-mini@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleMini",
+      "jackPotDefault": [
+        "500,000"
+      ],
+      "jackPot": [
+        {
+          "x": -68,
+          "y": -51
+        }
+      ]
+    },
+    {
+      "id": "bop_1",
+      "name": "O The Thao",
+      "sceneName": "",
+      "type": "None",
+      "icon": "othe-thao@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "sbt_1000",
+      "name": "A The Thao",
+      "sceneName": "",
+      "type": "None",
+      "icon": "sthe-thao@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgs_204",
+      "name": "Than Tai",
+      "sceneName": "ThanTai",
+      "type": "Mini",
+      "icon": "than-tai@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "cayHu": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ],
+      "posYCayHu": 202
+    },
+    {
+      "id": "kts_9998",
+      "name": "AKTV",
+      "sceneName": "g9998b",
+      "type": "Ktek",
+      "icon": "9998_AKTV_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "kts_9988",
+      "name": "AICAP",
+      "sceneName": "g9988",
+      "type": "Ktek",
+      "icon": "BIMAT_CLEOPATRA_hit",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -201
+        }
+      ],
+      "posY": -253
+    },
+    {
+      "id": "kts_9906",
+      "name": "Tet Meo U",
+      "sceneName": "g9906",
+      "type": "Ktek",
+      "icon": "meou",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "kts_9999",
+      "name": "STTT",
+      "sceneName": "g9999b",
+      "type": "Ktek",
+      "icon": "9999_STTT_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "kts_9987",
+      "name": "5 Dragon",
+      "sceneName": "g9987",
+      "type": "Ktek",
+      "icon": "9987_NguLong_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "kts_9968",
+      "name": "FortuneGong",
+      "sceneName": "g9968",
+      "type": "Ktek",
+      "icon": "9968_CungHyPhatTai_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -203
+        }
+      ]
+    },
+    {
+      "id": "vgcg_5",
+      "name": "Lieng",
+      "sceneName": "LiengScene",
+      "type": "Card",
+      "icon": "lieng@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "ktrng_3997",
+      "name": "Baccarat",
+      "sceneName": "R3997",
+      "type": "Ktek",
+      "icon": "3997_Baccarat_Icon",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "ktc_7994",
+      "name": "Xi Dealer",
+      "sceneName": "R7994",
+      "type": "Ktek",
+      "icon": "xi-zach@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_7",
+      "name": "Xi To",
+      "sceneName": "MainXiTo",
+      "type": "Card",
+      "icon": "xi-to@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_6",
+      "name": "Poker",
+      "sceneName": "MainPoker",
+      "type": "Card",
+      "icon": "poker@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_2",
+      "name": "Sam Loc",
+      "sceneName": "SamLocRemake",
+      "type": "Card",
+      "icon": "sam@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgcg_15",
+      "name": "Cao Rua",
+      "sceneName": "BaCayScene",
+      "type": "Card",
+      "icon": "37",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": true,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgnb_1002",
+      "name": "Number game",
+      "sceneName": "NumberGame",
+      "type": "None",
+      "icon": "number-game@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgld_1005",
+      "name": "Lo de",
+      "sceneName": "Lode",
+      "type": "None",
+      "icon": "lo-de@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "ktrng_3998",
+      "name": "sicbo",
+      "sceneName": "R3998",
+      "type": "None",
+      "icon": "3998_TaiXiu_Banner",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "lcvv_10011",
+      "name": "Livestream",
+      "sceneName": "LiveStream",
+      "type": "None",
+      "icon": "live-casino@2x",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "live": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "qs_xocdia-102",
+      "name": "XDLive",
+      "sceneName": "XDLive",
+      "type": "LiveMini",
+      "icon": "icon lobby1",
+      "anim": "xocdia_live",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "live": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posYNew": 203,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "10,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -90,
+          "y": -116
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 10109,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "qs_txgo-101",
+      "name": "Tai Xiu live",
+      "sceneName": "",
+      "type": "LiveMini",
+      "icon": "icon lobby1",
+      "anim": "taixiu_live",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "live": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "50,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -90,
+          "y": -116
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 10110,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "sbt_1004",
+      "name": "Sportsbook",
+      "sceneName": "SbLogin",
+      "type": "None",
+      "icon": "icon lobby1",
+      "anim": "Thethao2",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "chan",
+      "name": "chan",
+      "sceneName": "ChanScene",
+      "type": "Card",
+      "icon": "7792_Chan_Icon",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": true,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_221",
+      "name": "Aviator",
+      "sceneName": "MainAviator",
+      "type": "mini",
+      "icon": "icon lobby1",
+      "anim": "aviator",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "cayHu": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posYBonus": 40,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "0,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -92,
+          "y": -143
+        }
+      ]
+    },
+    {
+      "id": "mn_1005",
+      "name": "Lo de sieu toc",
+      "sceneName": "LodeST",
+      "type": "None",
+      "icon": "icon_lodest",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_230",
+      "name": "daovang",
+      "sceneName": "DaoVang",
+      "type": "None",
+      "icon": "icon lobby1",
+      "anim": "daovang",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_224",
+      "name": "MeoTaiLoc",
+      "sceneName": "MeoTaiLoc",
+      "type": "None",
+      "icon": "iconMeoTaiLoc",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posY": -253,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "500,000",
+        "5,000,000",
+        "50,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -205
+        }
+      ]
+    },
+    {
+      "id": "kts_9831",
+      "name": "Wukong",
+      "sceneName": "g9831",
+      "type": "Ktek",
+      "icon": "BMWukong",
+      "anim": "animation",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -208
+        }
+      ]
+    },
+    {
+      "id": "kts_9848",
+      "name": "Linh Chau At Ty",
+      "sceneName": "g9848",
+      "type": "Ktek",
+      "icon": "linhchauty",
+      "anim": "linhchauty",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "100,000,000",
+        "3,000,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -208
+        }
+      ]
+    },
+    {
+      "id": "sb_volta",
+      "name": "Volta",
+      "sceneName": "VoMainScene",
+      "type": "None",
+      "icon": "icon lobby2",
+      "anim": "volta",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "live": false,
+      "checkDownload": false,
+      "jackPotType": "",
+      "posYBonus": 40
+    },
+    {
+      "id": "ktrng_3932",
+      "name": "sicboSuper",
+      "sceneName": "R3932",
+      "type": "None",
+      "icon": "icon lobby2",
+      "anim": "sicbo",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_111",
+      "name": "XDLiveV2",
+      "sceneName": "XDLiveV2",
+      "type": "LiveMini",
+      "icon": "icon lobby 3",
+      "anim": "XDST",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "live": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posYNew": 203,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "10,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -90,
+          "y": -116
+        }
+      ],
+      "soiCauData": {
+        "jackpotGameID": 10111,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "id": "vgs_270",
+      "name": "Plinko",
+      "sceneName": "Plinko",
+      "type": "None",
+      "icon": "icon lobby1",
+      "anim": "plinko",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": "Mini",
+      "jackPotDefault": [
+        "5,000,000",
+        "50,000,000",
+        "500,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -105,
+          "y": -204
+        }
+      ]
+    },
+    {
+      "id": "vgmn_112",
+      "name": "TXSTLive",
+      "sceneName": "TXSTLive",
+      "type": "LiveMini",
+      "icon": "icon lobby 3",
+      "anim": "TXST",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "live": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posYNew": 203,
+      "jackPotType": "",
+      "soiCauData": {
+        "jackpotGameID": 10112,
+        "position": {
+          "x": 0,
+          "y": -190
+        }
+      }
+    },
+    {
+      "id": "vgmn_88",
+      "name": "HacHong",
+      "sceneName": "HacHong",
+      "type": "None",
+      "icon": "icon lobby 3",
+      "anim": "hachong",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "live": false,
+      "checkDownload": false,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "0,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -88,
+          "y": -143
+        }
+      ]
+    },
+    {
+      "id": "ktrng_3919",
+      "name": "RongHo",
+      "sceneName": "R3919",
+      "type": "None",
+      "icon": "iconRongHo",
+      "anim": "",
+      "nodeType": "NodeSpriteMini",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_99",
+      "name": "Bát Môn",
+      "sceneName": "EightGate",
+      "type": "None",
+      "icon": "icon lobby 3",
+      "anim": "batmon",
+      "nodeType": "NodeSpine",
+      "new": false,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "jackPotType": "SingleLarge",
+      "jackPotDefault": [
+        "0,000,000"
+      ],
+      "jackPot": [
+        {
+          "x": -88,
+          "y": -146
+        }
+      ]
+    },
+    {
+      "id": "sb_cockfight",
+      "name": "Daga",
+      "sceneName": "DaGaLive",
+      "type": "None",
+      "icon": "Icon_lobby_DaGa_HIT",
+      "anim": "Icon_lobby_daga_HIT",
+      "nodeType": "NodeSpine",
+      "new": true,
+      "comingSoon": false,
+      "lsc": false,
+      "live": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "vgmn_113",
+      "name": "Sicbo Live",
+      "sceneName": "SicboLive",
+      "type": "LiveMini",
+      "icon": "icon lobby 3",
+      "anim": "SICBOST",
+      "nodeType": "NodeSpine",
+      "new": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": true,
+      "live": true
+    },
+    {
+      "id": "vgmn_888",
+      "name": "BaccaratLive",
+      "sceneName": "BaccaratLive",
+      "type": "LiveMini",
+      "icon": "icon lobby 3",
+      "anim": "BAST",
+      "nodeType": "NodeSpine",
+      "new": true,
+      "live": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "posYNew": 203,
+      "soiCauData": {
+        "jackpotGameID": 10333,
+        "position": {
+          "x": 0,
+          "y": -195
+        }
+      }
+    },
+    {
+      "anim": "RHST",
+      "checkDownload": true,
+      "comingSoon": false,
+      "icon": "icon lobby 4",
+      "id": "vgmn_889",
+      "lsc": false,
+      "name": "DragonTiger Live",
+      "new": true,
+      "nodeType": "NodeSpine",
+      "sceneName": "DragonTigerLive",
+      "type": "LiveMini",
+      "live": true
+    },
+    {
+      "anim": "BCST",
+      "checkDownload": false,
+      "comingSoon": false,
+      "icon": "icon lobby 4",
+      "id": "vgmn_108",
+      "live": true,
+      "lsc": false,
+      "name": "BCLive",
+      "new": false,
+      "nodeType": "NodeSpine",
+      "posYNew": 203,
+      "sceneName": "BauCuaLive",
+      "type": "LiveMini"
+    },
+    {
+      "id": "lcvv_10011_evo",
+      "name": "Livestream",
+      "sceneName": "LiveStream",
+      "type": "None",
+      "icon": "live-casino-evo",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "live": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    },
+    {
+      "id": "lcvv_10011_vivo",
+      "name": "Livestream",
+      "sceneName": "LiveStream",
+      "type": "None",
+      "icon": "live-casino-vivo",
+      "anim": "",
+      "nodeType": "NodeSpriteLarge",
+      "new": false,
+      "comingSoon": false,
+      "lsc": true,
+      "live": true,
+      "checkDownload": false,
+      "jackPotType": ""
+    }
+  ]
+}

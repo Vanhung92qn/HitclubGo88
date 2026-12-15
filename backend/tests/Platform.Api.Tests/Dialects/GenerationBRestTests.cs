@@ -84,13 +84,18 @@ public sealed class GenerationBRestTests
         // c5Config, the eight C5 tables, is the twelfth (the C5 tables' C7a): its entries are their own test's
         // (The_profile_gives_the_eight_c5_bundles_every_field_their_config_reads_on_the_portals_origin), here only its eight tables.
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
+        // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b: its tiles and order are their own test's
+        // (GenerationBLobbyTests), here only that the configName chose it, never the portal — Go88's 47 tiles and 8 tables', Hitclub's 64 and 5.
+        var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
+        Assert.Equal(["lobbyInfo", "sortLobby"], lobby.Select(field => field.Key));
+        Assert.Equal(path.StartsWith("/8go88", StringComparison.Ordinal) ? 47 + 8 : 64 + 5, lobby["lobbyInfo"]!.AsArray().Count);
         var differences = served.Keys.Union(temporary.Keys)
-            .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal))
+            .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The eleven others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The ten others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a.
         // popupFAQRemoteConfig stays the empty object the door sent: no remote FAQ is served (C7b).
         Assert.Equal(
@@ -104,7 +109,6 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
-                "configLobby: (absent) -> {}",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
@@ -116,13 +120,12 @@ public sealed class GenerationBRestTests
             differences);
         // Byte for byte, as the client reads them (JSON only: the profile is REST). cfWeb whole — the client takes the object as it
         // comes, a switch left out undefined (Hitclub GCM:815, Go88 GCM:803), its own defaults a sign-up that throws (PopupDangKy.ts:221)
-        // —; configLobby an object, never null (JackpotsNode.ts:40-41 reads it unchecked).
+        // —; configLobby an object, never null (JackpotsNode.ts:40-41 reads it unchecked), above.
         var text = Encoding.UTF8.GetString(bytes);
         Assert.Contains(
             "\"cfWeb\":{\"isEnabled\":false,\"isEnabledForRegister\":false,\"isEnabledForLogin\":false,\"isEnabledForVerifyToken\":false}",
             text,
             StringComparison.Ordinal);
-        Assert.Contains("\"configLobby\":{}", text, StringComparison.Ordinal);
         // Every help button reads popupFAQRemoteConfig[...]: an object, even empty. No public lobby (the owner, 13/12).
         Assert.Equal("{}", served["popupFAQRemoteConfig"]);
         Assert.DoesNotContain(served.Keys, key => key.StartsWith("activePublicLobby", StringComparison.Ordinal));

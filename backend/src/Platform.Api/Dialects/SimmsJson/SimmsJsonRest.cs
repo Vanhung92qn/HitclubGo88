@@ -75,7 +75,8 @@ internal static partial class SimmsJsonRest
         ArgumentNullException.ThrowIfNull(builder);
 
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
-        builder.Services.AddSingleton(new SimmsJsonSite(origin, SimmsJsonProfile.Build(origin)));
+        builder.Services.AddSingleton(new SimmsJsonSite(
+            origin, SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path), StringComparer.Ordinal)));
         builder.Services.AddPlatformIdentity(builder.Configuration);
         builder.Services.AddSingleton<SignupLimiter>();
         builder.Services.AddSingleton<ICaptchaRandom, SecureCaptchaRandom>();
@@ -117,7 +118,8 @@ internal static partial class SimmsJsonRest
         foreach (var path in SimmsJsonProfile.Paths)
         {
             // GET with ?key=<now> (ignored); the demo overlay reads <path>demo the same way.
-            app.MapGet(path, (HttpContext http) => WriteProfileAsync(http, site.Profile));
+            var profile = site.Profiles[path];
+            app.MapGet(path, (HttpContext http) => WriteProfileAsync(http, profile));
         }
 
         app.MapPost(AuthPath, (HttpContext http) => ReplyAsync(http, logger, IssueCaptchaAsync(http, site, http.RequestAborted)))
@@ -420,8 +422,8 @@ internal static partial class SimmsJsonRest
     }
 }
 
-/// <summary>The portal's origin, for the CSRF check, and its profile, built once.</summary>
-internal sealed record SimmsJsonSite(PublicOrigin Origin, byte[] Profile)
+/// <summary>The portal's origin, for the CSRF check, and its profile at each configName, built once (one lobby per client since C7b).</summary>
+internal sealed record SimmsJsonSite(PublicOrigin Origin, IReadOnlyDictionary<string, byte[]> Profiles)
 {
     /// <summary>A request whose <c>Origin</c> is present and not the portal's: a browser always sends it on a cross-site POST.</summary>
     public bool IsForeign(HttpContext http) =>
