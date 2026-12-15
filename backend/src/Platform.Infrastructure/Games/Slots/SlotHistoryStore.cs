@@ -18,6 +18,40 @@ public sealed record SlotRankedSpin(long Stake, string DisplayName, long Paid, s
 /// <param name="Symbols">As the spin laid them: a machine's <c>HistorySymbols</c> turns them into what its client draws.</param>
 public sealed record SlotPopLine(long SpinId, long Stake, string DisplayName, long JackpotWon, IReadOnlyList<short> Symbols, DateTimeOffset At);
 
+/// <summary>
+/// A spin of a generation-B big slot as its history popup shows it (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12): the spin's columns as
+/// stored. Nothing is stored line by line: the dialect reads the lines again with the machine (THIET-KE-SLOT-LON.md §5, answer 3).
+/// </summary>
+/// <param name="TotalBet">What left the wallet: nothing for a free spin.</param>
+/// <param name="Lines">The lines played.</param>
+/// <param name="PaidLines">The lines that paid, the pop's among them, in the machine's order.</param>
+/// <param name="Won">What the lines paid, the pop's line apart (game.slot_spin.won).</param>
+/// <param name="FreeSpinsWon">The free spins the spin awarded.</param>
+public sealed record SlotBigPlayedSpin(
+    long SpinId,
+    long Stake,
+    DateTimeOffset At,
+    IReadOnlyList<short> Symbols,
+    long TotalBet,
+    IReadOnlyList<short> Lines,
+    IReadOnlyList<short> PaidLines,
+    long Won,
+    long BonusWon,
+    long JackpotWon,
+    bool FreeSpin,
+    int FreeSpinsWon)
+{
+    /// <summary>Everything the spin paid, as its 1302's <c>mX</c>: its lines, its bonus round, its pop.</summary>
+    public long Paid => checked(Won + BonusWon + JackpotWon);
+}
+
+/// <summary>
+/// A real pop of a generation-B big slot as its jackpot history shows it (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12). A pop whose spin
+/// P7b took (game.slot_pop_kept, V509) kept neither the lines played nor whether it was a free spin: both are null.
+/// </summary>
+public sealed record SlotBigPopLine(
+    long SpinId, long Stake, string DisplayName, long JackpotWon, IReadOnlyList<short> Symbols, DateTimeOffset At, IReadOnlyList<short>? Lines, bool? FreeSpin);
+
 /// <summary>A player's net winnings of a game over a business day: what its spins paid, less what left its wallet; always above 0.</summary>
 public sealed record SlotDayWinner(long PlayerId, string DisplayName, long Net);
 
@@ -218,6 +252,112 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
                 reader.GetInt64(3),
                 reader.GetFieldValue<short[]>(4),
                 reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        return (items, count);
+    }
+
+    /// <summary>
+    /// A player's spins of a generation-B big slot, newest first, and how many it has: <see cref="ReadHistoryAsync"/>'s rows with what
+    /// the big slot's history shows besides (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12): the lines played and paid, the money apart, the
+    /// free spins.
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotBigPlayedSpin> Items, long Count)> ReadBigHistoryAsync(
+        long playerId, short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        long count;
+        await using (var counted = dataSource.CreateCommand("SELECT count(*) FROM game.slot_spin AS s WHERE s.player_id = $1 AND s.game_id = $2", Statement))
+        {
+            counted.Parameters.Add(Bigint(playerId));
+            counted.Parameters.Add(Smallint(gameId));
+            count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var items = new List<SlotBigPlayedSpin>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT s.id, s.stake, s.created_at, s.symbols, CASE WHEN s.free_spin THEN 0 ELSE s.total_bet END,
+                   s.lines, s.paid_lines, s.won, s.bonus_won, s.jackpot_won, s.free_spin, s.free_spins_won
+              FROM game.slot_spin AS s
+             WHERE s.player_id = $1 AND s.game_id = $2
+             ORDER BY s.id DESC
+             LIMIT $3 OFFSET $4
+            """,
+            Statement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(limit));
+        command.Parameters.Add(Integer(skip));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new SlotBigPlayedSpin(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                reader.GetFieldValue<DateTimeOffset>(2),
+                reader.GetFieldValue<short[]>(3),
+                reader.GetInt64(4),
+                reader.GetFieldValue<short[]>(5),
+                reader.GetFieldValue<short[]>(6),
+                reader.GetInt64(7),
+                reader.GetInt64(8),
+                reader.GetInt64(9),
+                reader.GetBoolean(10),
+                reader.GetInt16(11)));
+        }
+
+        return (items, count);
+    }
+
+    /// <summary>
+    /// A generation-B big slot's real pops, newest first: <see cref="ReadPopLinesAsync"/>'s rows with the lines played and whether the
+    /// spin was free, where the spin is still there; a pop P7b kept (game.slot_pop_kept, V509) has neither. Every pop is counted, as there.
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotBigPopLine> Items, long Count)> ReadBigPopLinesAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        long count;
+        await using (var counted = dataSource.CreateCommand(
+            """
+            SELECT (SELECT count(*) FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.jackpot_won > 0)
+                 + (SELECT count(*) FROM game.slot_pop_kept AS k WHERE k.game_id = $1)
+            """,
+            Statement))
+        {
+            counted.Parameters.Add(Smallint(gameId));
+            count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var items = new List<SlotBigPopLine>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT pop.id, pop.stake, p.display_name, pop.jackpot_won, pop.symbols, pop.created_at, pop.lines, pop.free_spin
+              FROM (SELECT s.id, s.player_id, s.stake, s.jackpot_won, s.symbols, s.created_at, s.lines, s.free_spin
+                      FROM game.slot_spin AS s
+                     WHERE s.game_id = $1 AND s.jackpot_won > 0
+                    UNION ALL
+                    SELECT k.spin_id, k.player_id, k.stake, k.jackpot_won, k.symbols, k.created_at, NULL::smallint[], NULL::boolean
+                      FROM game.slot_pop_kept AS k
+                     WHERE k.game_id = $1) AS pop
+              JOIN identity.player AS p ON p.id = pop.player_id
+             ORDER BY pop.id DESC
+             LIMIT $2 OFFSET $3
+            """,
+            Statement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(limit));
+        command.Parameters.Add(Integer(skip));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new SlotBigPopLine(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                reader.GetString(2),
+                reader.GetInt64(3),
+                reader.GetFieldValue<short[]>(4),
+                reader.GetFieldValue<DateTimeOffset>(5),
+                reader.IsDBNull(6) ? null : reader.GetFieldValue<short[]>(6),
+                reader.IsDBNull(7) ? null : reader.GetBoolean(7)));
         }
 
         return (items, count);

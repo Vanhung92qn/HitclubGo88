@@ -127,6 +127,30 @@ internal sealed record BetHistoryDice(
 internal sealed record SlotYourBet([property: JsonPropertyName("symbols")] IReadOnlyList<short> Symbols);
 
 /// <summary>
+/// A big slot's <c>game_your_bet</c> (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12): T073/TableCellLSC_Slot.ts:53-90 and T750/LSCView_ThanTai.ts
+/// parse it unguarded, so <c>symbols</c>, <c>betlines</c> and <c>paylines</c> are always there. The cell names a row by the first of the others it
+/// finds — "Nổ Hũ", "Kích Hoạt Bonus Game", "Kích Hoạt Free Spin", "Free Spin", each the next one's to overwrite —, any key there at all,
+/// even <c>[]</c>: so each is sent only where it is true.
+/// </summary>
+/// <param name="BetLines">The lines played: the cell's line count, and the line's stake as <c>game_stake</c> over it (TCLS:55, 60).</param>
+/// <param name="PayLines">The lines that paid, the pop's among them: the detail draws <c>listLines[lid]</c> of each (LSCT:68-74).</param>
+/// <param name="LineWins">What each line of <see cref="PayLines"/> paid, in its order, the pop's line what the pop paid ("Dòng N - Thắng X",
+/// LSCT:101-102); none where the lines could not be read again as they were paid.</param>
+/// <param name="JackpotLines">A pop's line, on a pop alone ("Nổ Hũ", TCLS:67-72; LSCT:103-105).</param>
+/// <param name="BonusWon">What the bonus round paid, on a spin that opened one (TCLS:73-78).</param>
+/// <param name="FreeSpinsWon">True on a spin that awarded free spins (TCLS:79-84).</param>
+/// <param name="FreeSpin">True on a free spin (TCLS:85-90): its money column is then <c>game_winlost</c> alone (TCLS:109).</param>
+internal sealed record BigSlotYourBet(
+    [property: JsonPropertyName("symbols")] IReadOnlyList<short> Symbols,
+    [property: JsonPropertyName("betlines")] IReadOnlyList<short> BetLines,
+    [property: JsonPropertyName("paylines")] IReadOnlyList<short> PayLines,
+    [property: JsonPropertyName("wls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<long>? LineWins,
+    [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines,
+    [property: JsonPropertyName("mnrws"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? BonusWon,
+    [property: JsonPropertyName("hFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpinsWon,
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin);
+
+/// <summary>
 /// T074/SlotLSHView.reloadWithData: <c>data</c>, a page of pops (null ⇒ "Không thể kết nối đến máy chủ, xin thử lại."), and <c>total</c>,
 /// every pop there is (the page count). Pha 3, C7b.
 /// </summary>
@@ -147,14 +171,21 @@ internal sealed record JackpotHistoryRow(
 /// <param name="Jackpot">What the jackpot paid (T074/TableCellLSH.ts:42-50).</param>
 /// <param name="GameId">The number the client asked with (199, 202, 206): it only turns on the detail button of four other games.</param>
 /// <param name="SessionId">The spin or the session: the portrait cells' label (T074/ItemLshKimCuong.ts:22, ItemLshMiniPoker.ts:26).</param>
-/// <param name="Symbols">The slots' symbols as their client draws them (5 cards, 9 diamonds); none for Trên Dưới.</param>
+/// <param name="Symbols">The slots' symbols as their client draws them (5 cards, 9 diamonds, a big slot's 15); none for Trên Dưới.</param>
+/// <param name="JackpotLines">
+/// A big slot's pop alone (gameId 204): the lines the detail draws (T074/TableCellLSH.ts:63-68, T750/LSHView_ThanTai.ts:66-81), never
+/// missing there — the detail reads its length, and <c>paylines</c> is not sent in its place (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12).
+/// </param>
+/// <param name="FreeSpin">A big slot's pop alone: true on a free spin (TCLH:74); none where the spin is no longer kept.</param>
 internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("displayName")] string DisplayName,
     [property: JsonPropertyName("betting")] long Betting,
     [property: JsonPropertyName("jackpot")] long Jackpot,
     [property: JsonPropertyName("gameId")] int GameId,
     [property: JsonPropertyName("sessionId")] long SessionId,
-    [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols);
+    [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols,
+    [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines = null,
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null);
 
 /// <summary>
 /// T611/PopupXepHangGame.requestRanking → showRank (:755-835): <c>data</c>, the ranked players. No <c>event</c>: with one the client draws

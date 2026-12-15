@@ -52,6 +52,8 @@ internal static partial class SimmsJsonRest
             MiniPokerPops => await SlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), MiniPokerMachine.Gid, game, skip, take, ct),
             // The generation-B Kim Cương is 202 to its client and runs as 2202 (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1).
             KimCuongPops => await SlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.KimCuongAnyTwoGid, game, skip, take, ct),
+            // The generation-B Thần Tài is 204 to its client and runs as 2204 (SimmsJsonRest.BigSlotHistory.cs).
+            ThanTaiPops => await BigSlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.ThanTaiWildPopsGid, game, skip, take, ct),
             TrenDuoiPops => await TrenDuoiPopsAsync(services.GetRequiredService<TrenDuoiHistoryStore>(), skip, take, ct),
             _ => new JackpotHistoryReply(Ok, OkCode, "", [], 0),
         };
