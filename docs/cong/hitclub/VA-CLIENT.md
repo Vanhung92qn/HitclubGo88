@@ -790,6 +790,11 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
     - TS 0 lỗi; không CR, không BOM; builtin-extensions không đổi; cây sạch.
     - Ảnh trong `H:\clients\_anh-preview\c7b\`: `hit-truoc.png`, `hit-sau.png`; `go88-o-mac-dinh.png` (bản build Go88 `6c6370ff7`, cùng kiểu sảnh
       server); `so-sanh-o-mac-dinh-go88-hit.png` (ô Tài Xỉu Jackpot: trái Go88, phải Hitclub; nhãn LIVE là của từng client).
+- D-CAM `58165b1f8`: `subgames/ktek_fish_1999/scripts/T224/gfTouchListener.js`, cùng tệp và cùng dòng với Go88 (`:131`, chú thích
+  `:127-129`). Lỗi, vá, người chơi thấy gì khác và cách kiểm: mục D-CAM của Go88. Trước (bản build `7c84fc633`) / sau (Preview): cùng số
+  với Go88.
+- FAQ-1 `f65a29fbc`: `T616/PopupFAQRemote.ts`, cùng dòng với Go88 (`:166`, chú thích `:161-164`). Mục FAQ-1 của Go88; trước (bản build
+  `7c84fc633`) / sau (Preview): cùng số với Go88.
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
 
@@ -802,3 +807,6 @@ Dòng dẫn là của `7c84fc633`; bốn tệp không đổi tới HEAD `58165b1
 - V-C8-2: `SceneName` ở `T063/GameDefine.ts:139-145` (thêm `C5TaiXiuJackpot` sau `C5Roulette`, `:145`); danh sách tên `N` ở
   `T609/PopupSetting.ts:33`, dùng ở `:242`.
 - 🔴 Công tắc 327 mở trên hai cổng khi chủ phát hành bản build mang V-C8-1 (cả Go88 và Hitclub); tới lúc đó giữ đóng.
+- Làn Client, 15/12: commit `3af144a63` trên `portal/hitclub-m1`, cùng ba vá như Go88 `fd806d6ac`. Dòng sau vá: `C5GameAdapter.ts` cùng
+  dòng với Go88; `T063/GameDefine.ts:147` (chú thích `:146`); `T609/PopupSetting.ts:33`. Kiểm: cùng kịch bản, trước (bản build `7c84fc633`)
+  / sau (Preview) cùng số với Go88 (mục cùng tên của Go88), kể cả hai chỗ khác đặc tả và khoá FAQ `c5TaiXiuJp` của bàn TXJ.

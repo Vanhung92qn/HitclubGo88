@@ -1158,7 +1158,7 @@ kịch bản như Preview; module đọc bằng `window.__require`.
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)
 
 Mỗi vá một commit trên nhánh `portal/go88-m1`, sau `6c6370ff7`. Bốn vá đầu commit sau khi bản build Hitclub `7c84fc633` xong (trong lúc build,
-hai cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12); B5.3 thêm sau, cùng ngày. Hitclub có cùng các vá, cộng C-3
+hai cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12); B5.3, D-CAM và FAQ-1 thêm sau, cùng ngày. Hitclub có cùng các vá, cộng C-3
 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Chưa build, chưa phát hành.
 
 Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồi Hitclub, lần lượt):
@@ -1274,6 +1274,73 @@ Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồ
   - Ảnh so sánh: `H:\clients\_anh-preview\c7b\go88-o-sanh-so-sanh.png` (từ trái: Rồng Hổ của Go88, bốn ảnh kiểu Hitclub, `iconDefault`).
   - Có ảnh đúng kiểu Go88 (khung bạc 314×453) thì thay sau.
 
+- **Vá D-CAM — chạm vào bàn Bắn Cá (gid 2400) thì bắn được** (lỗi do làn Phương ngữ đo ở B5.2, §3.3 của
+  [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md); lead cổng giao 15/12 và duyệt cách (a)). Commit `cdc3ceff2` (Hitclub `58165b1f8`, cùng dòng). Tệp
+  `subgames/ktek_fish_1999/scripts/T224/gfTouchListener.js`, giống hệt nhau ở hai client.
+  - Lỗi: `gfTouchListener` lấy `cc.Camera.main` ở `onEnable` (`:43-45`) và chỉ dùng nó ở một chỗ, `_updateTouchPos` (trước vá `:128`). Lớp
+    bàn (`GameLayer`, chứa `TouchListener`) được gắn vào cảnh bàn và bật ngay trong `gfGameScene.onLoad` (`T224/gfGameScene.js:10` →
+    `T217/gfCommonRoomController.js:36-41`), trước khi camera của cảnh bàn bật. Engine 2.4.15 chỉ gán `Camera.main` ở `Camera.onEnable`;
+    camera của cảnh cũ khi tắt thì xoá nó về null (`cocos2d/core/camera/CCCamera.js:607-627` của engine). Engine gốc 2.1.3 gán ở
+    `Canvas.__preload`. Kết quả: `_camera` null, mọi lần chạm ném `TypeError` trước khi kịp bắn, không viên nào đi.
+  - Vá: ở `_updateTouchPos` dùng `(this._camera || cc.Camera.main)` (`:131`, chú thích `:127-129`). Lúc chạm, `Camera.main` là camera của cảnh
+    bàn: mỗi cảnh `ktf1999*.fire` có đúng một `cc.Camera`.
+    - Không vá engine (cách (b)): `XDLiveControllerV2.ts` và 8 tệp `C5*Build.ts` cũng đọc `Camera.main`, vá engine sẽ đổi cả chúng.
+    - Không đổi tên thuộc tính, hàm hay uuid nào; `onEnable` / `onDisable` giữ nguyên.
+  - **Người chơi thấy gì khác:** chưa gì, vì 2400 còn đóng. Khi cổng mở 2400: chạm vào bàn thì súng bắn về chỗ chạm, như bản gốc; trước vá,
+    chạm không làm gì. 2400 chỉ mở khi bản phát hành có vá này và B5.3.
+  - Kiểm (khoá `editor-build` 10:21–12:41). "Trước" là bản build chưa vá (Go88 `6c6370ff7` ở `127.0.0.1:8094`, Hitclub `7c84fc633` ở
+    `127.0.0.1:8093`); "sau" là Preview trên HEAD của nhánh. Không có server cá, nên kịch bản:
+    - đi Loading → Lobby → `ktf1999Game_1` như `gfMainController.loadScene`: phát `CLOSE_SCENE`, đặt `currentSceneName`, máy trạng thái ở
+      `loadGame` trước cảnh bàn, rồi `LOADING_TRANSITION`;
+    - cho socket cá một socket giả đứng ở trạng thái đang nối, để bundle không báo lỗi nối rồi thoát;
+    - gọi `registerTouch` (server thật kích nó qua `ON_AFTER_INIT_PLAYER_LIST`);
+    - bấm chuột 5 lần lên canvas bằng sự kiện DOM; bộ nhập của engine biến chúng thành chạm. Không gán camera cho listener (không có bước
+      `fishCameraGive` của e2e).
+    - Trước, ở cả hai client: ở bàn `Camera.main` = "Main Camera", `_camera` của `TouchListener` = null. 5 chạm ⇒ 5 `TypeError: Cannot read
+      properties of null (reading 'getScreenToWorldPoint')` tại `_updateTouchPos` ← `_onUserStartTouch`; vị trí ngắm (`mousePos`) không có;
+      0 lệnh bắn (`GAME_LAYER.ON_SEND_FIRE`).
+    - Sau (Preview, cả hai client, cùng số): ở bàn `_camera` vẫn null, như trước (vá không gán nó). 5 chạm ⇒ 5 vị trí ngắm đúng chỗ chạm,
+      5 lệnh bắn mang đúng điểm đó, 0 lỗi.
+    - Cả bốn lượt chạy cùng một bản kịch bản (`dcam-test.js` của làn, sha256 `70715ab7…`). Ở cả bốn lượt, cây cảnh nhận chạm chỉ có `Canvas`
+      và `TouchListener`: không lớp nào chặn.
+    - Bàn không có ghế của mình (không có server), nên `sendDataPlayerFire` không gửi gì: phép kiểm này không đo `2005` lên dây. Phép đo đó là
+      e2e `fish` của làn Phương ngữ trên bản build kế, không có `fishCameraGive` (cờ `E2E_FISH_RELEASED=1`).
+    - Ảnh trong `H:\clients\_anh-preview\dcam\`: `hit-build-truoc.png` (bàn `ktf1999Game_1` của bản build Hitclub trước vá), `hit-prev-sau.png`,
+      `go88-prev-sau.png`. Bàn không ghế nên ảnh trước/sau trông giống nhau; phép đo là số lỗi và số lệnh bắn ở trên.
+
+- **Vá FAQ-1 — popup FAQ từ xa vẽ được ảnh** (làn TX MD5 tìm ra ở M6; lead cổng giao 15/12). Commit `064cb30a2` (Hitclub `f65a29fbc`, cùng dòng).
+  Tệp `T616/PopupFAQRemote.ts`.
+  - Lỗi: `fetchImg` tải ảnh bằng `cc.loader.load(URLs)` (`:154`) rồi lấy từng ảnh bằng `n.getContent(url)` (trước vá `:162`), hàm của
+    `LoadingItems` ở engine 2.1.3. Engine 2.4.15 giữ `cc.loader.load` như lớp tương thích (`cocos2d/core/asset-manager/deprecated.js:111-181`
+    của engine). Kết quả trả về là Texture2D trần nếu có một URL, là `{isCompleted, _map}` nếu nhiều URL. Không dạng nào có `getContent`.
+    ⇒ `TypeError: i.getContent is not a function` ngay sau `showLoadingSuccess`; popup hiện khung rỗng.
+  - Chạm mọi FAQ từ xa: `taiXiuMD5`, `taiXiuSHA256`, `xocDia`, `taixiuBalance`, `taixiuLive`, bàn C5, các game Live (`nameFaqRemote`).
+    `.getContent(` chỉ có ở chỗ này trong mỗi client; nhánh `isStackImages` dùng chung mảng `faqContents` lấy ra ở đây.
+  - Vá: lấy ảnh bằng `cc.assetManager.assets.get("string" == typeof a ? a : a.url)` (`:166`, chú thích `:161-164`).
+    - Mỗi ảnh tải xong, engine cất vào đó theo đúng URL (`cc.assetManager.assets.add(url, asset)`, `deprecated.js:166`). Khoá là
+      `popupFAQRemoteConfig.url + URLs[i]`.
+    - `cc.loader.load` còn sửa ngay mảng nó nhận (`e` của `fetchImg`): mỗi chuỗi URL thành `{url, __isNative__: true}` (vòng đầu của `load`,
+      `deprecated.js:122`). Vì vậy trong callback `e[o]` là object, và URL phải đọc lại ở `.url`.
+    - Lời vá đầu (làn TX MD5 đề xuất) là `assets.get(e[o])`: hết TypeError nhưng vẫn 0 ảnh (đo trên Preview Go88: 0/1, 0/2, 0/2 frame). Làn
+      TX MD5 đã đọc lại engine và nhận dòng có `.url`.
+  - **Người chơi thấy gì khác:** hôm nay chưa gì. Server gửi `popupFAQRemoteConfig = {}`, nên nút "?" vẫn báo "Không thể kết nối đến máy
+    chủ…" như trước. Khi bản phát hành có vá này và server bật cấu hình FAQ (làn TX MD5 bật SAU khi chủ phát hành), popup FAQ hiện ảnh luật,
+    thay vì khung rỗng. Ảnh luật mới hiện ra ⇒ chủ duyệt cùng lần phát hành.
+  - Kiểm (khoá `editor-build` 10:21–12:41). Kịch bản `faq1-test.js` của làn:
+    - nạp sảnh;
+    - đặt `popupFAQRemoteConfig` như shim của làn TX MD5, ảnh luật MD5 của làn đó phục vụ ở `/faq-test/` cùng origin;
+    - gọi `CommonPrefabsManager.showPopupFAQRemote` như game gọi, với ba mục: một ảnh (`taiXiuMD5`, prefab
+      `PopupFAQRemoteTXMD5`), hai ảnh, hai ảnh xếp chồng (`isStackImages`).
+    - Trước (bản build Go88 `6c6370ff7`, Hitclub `7c84fc633`): 3/3 popup mở, mỗi popup một `TypeError: i.getContent is not a function`;
+      `faqContents` 0, không frame nào. `cc.assetManager.assets.get(url)` có đủ từng ảnh: engine đã cất ảnh, chỉ client không lấy ra.
+    - Sau (Preview, mã đã vá biên dịch thật): một ảnh 1/1 frame, popup hiện ảnh 1130×530; hai ảnh 2/2 frame; xếp chồng 2 lát (1130×530 và
+      1200×460); 0 lỗi. Hitclub (Preview, cùng kịch bản): cùng số.
+    - Bốn lượt cùng một bản kịch bản (`faq1-test.js`, sha256 `bee36da9…`). Lỗi lúc nạp sảnh (`configJackpotsNode` null, vài tệp 404 của
+      máy thử không backend) có ở cả trước lẫn sau, ngoài các lượt popup.
+    - Editor 2.4.15 không nạp lại tệp `.ts` sửa trong lúc editor đang mở (asset-db giữ mtime cũ, đưa cửa sổ lên trước cũng không): phải đóng và mở
+      lại editor, rồi khẳng định bản Preview mang đúng dòng vá (`fetchImg.toString()`) trước khi đo.
+    - Ảnh: `H:\clients\_anh-preview\faq1\go88-prev-sau.png` (popup "HƯỚNG DẪN" của Go88 với ảnh luật MD5), `hit-prev-sau.png` (cùng popup ở Hitclub).
+
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — C8 của làn Live đời B
 
 Ba vá C8, lead cổng duyệt 15/12 (A cả bốn câu; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Làn Live đời B chỉ đọc client:
@@ -1320,3 +1387,46 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
   - **Người chơi thấy gì khác:** không, với hồ sơ cổng (luôn có `c5Config`, C7a). Hồ sơ hỏng ⇒ bàn C5 không vào được thay vì gọi host cũ.
   - Cách kiểm: tĩnh, `gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com` có 0 lần trong `T067/C5GameAdapter.ts`. Preview với hồ sơ
     bỏ `c5Config`: mở một bàn C5 ⇒ 0 yêu cầu ra ngoài origin.
+
+- **Làn Client, 15/12: commit và kiểm.** Commit `fd806d6ac` trên `portal/go88-m1` (Hitclub `3af144a63` trên `portal/hitclub-m1`): một commit
+  mỗi cổng cho cả ba vá, đúng như đặc tả trên, không thêm gì. Mỗi chỗ đổi có chú thích "Portal patch (V-C8-n)". Dòng sau vá (Go88; Hitclub
+  `C5GameAdapter.ts` cùng dòng):
+  - `T067/C5GameAdapter.ts`: `TaiXiuJp` `:30` (chú thích `:28-29`); `C5TaiXiuJackpotBuild` ở `C5_SCENE` `:40`, `C5_SCENES` `:42`,
+    `C5_SCENE_GAME` `:51`; `static FALLBACK = {};` `:57` (chú thích `:54-56`), bỏ 86 dòng. Bốn host cũ có 0 lần trong tệp.
+  - `T063/GameDefine.ts`: `C5TaiXiuJackpot` `:146` (chú thích `:145`; Hitclub `:146-147`). `T609/PopupSetting.ts`: cuối danh sách `B` `:32`
+    (Hitclub `N` `:33`).
+  - TS 0 lỗi; LF, không BOM.
+  - Kiểm (khoá `editor-build` 10:21–12:41, Hitclub rồi Go88). Kịch bản `vc8-test.js` của làn (sha256 `58350783…`), cùng một bản cho bốn lượt:
+    - nạp sảnh. Mọi WebSocket là socket giả đứng ở trạng thái đang nối (ghi URL); yêu cầu hay `src` ra ngoài origin bị ghi lại, không gửi.
+      `verifyToken` chỉ đếm, không gọi api;
+    - mở cảnh như `BaseScene.openSceneGame` mở (`cc.BundleLoader.loadScene`, rồi `currentScene`, `T070/BaseScene.ts:568`). `c5Config` có hai
+      khoá `taixiujp`, `baccarat`, dạng của `C5GenerationBTables`, socket trỏ về origin của trang;
+    - trước khi mở: `gameID` là một giá trị canh, `isLobbyMusicBg` true. Sau 8 s đọc `gameID`, số `verifyToken`, số `stopMusic`,
+      `isLobbyMusicBg`; rồi mở Cài đặt như `C5GameAdapter.showSetting` và đọc hai nút.
+    - Trước (bản build Go88 `6c6370ff7` ở `127.0.0.1:8094`, Hitclub `7c84fc633` ở `127.0.0.1:8093`; cùng số):
+      - TXJ: `gameID` giữ giá trị canh, 0 `verifyToken`, 0 `stopMusic`, `isLobbyMusicBg` vẫn true. Cài đặt: "Tự động sẵn sàng" HIỆN,
+        "Chặn chat bàn chung" ẩn;
+      - Baccarat: `gameID` `lctp_baccarat_77779`, 1 `verifyToken`, 1 `stopMusic`, `isLobbyMusicBg` false. Cài đặt: hai nút ẩn;
+      - `FALLBACK` 6 khoá (không có `baccarat2`), bốn host cũ 28 lần. Không `c5Config` thì `getConfig("baccarat")` ra bảng có host cũ,
+        `getConfig("taixiujp")` null. Lượt "không `c5Config`" không mở bàn trên bản chưa vá: bàn sẽ nối host của nhà vận hành cũ.
+    - Sau (Preview, mã vá đã biên dịch; Go88 và Hitclub cùng số):
+      - TXJ: `gameID` `lctp_sicbo_77782`, 1 `verifyToken`, 1 `stopMusic`, `isLobbyMusicBg` false. Cài đặt: hai nút ẩn;
+      - Baccarat: như trước;
+      - `FALLBACK` 0 khoá. Không `c5Config` (`serverConfig` null), mở Baccarat: `getConfig` null với mọi khoá, 0 socket, 0 yêu cầu ra ngoài
+        origin. Bộ ghi trong trang ra 0; nhật ký mạng của Chrome cũng vậy (1 000 yêu cầu cuối, đều về origin của Preview). `gameID` giữ giá
+        trị canh.
+    - Lỗi ngoài phép đo, có cả trước lẫn sau: `configJackpotsNode` null lúc nạp sảnh. Ở Go88 còn một `Cannot read properties of null (reading
+      'node')` lúc rời sảnh sang bàn đầu tiên.
+  - Hai chỗ khác đặc tả, đo được:
+    - Đối chứng của V-C8-2: ở bản chưa vá, bàn TXJ chỉ hiện "Tự động sẵn sàng". "Chặn chat bàn chung" đã ẩn sẵn: trong `show`
+      (`T609/PopupSetting.ts:225-257`) chỉ nhánh game Xóc Đĩa / Bầu Cua (`O`, `:25`) bật nó; nhánh mặc định để nguyên prefab, mà prefab tắt nó.
+      Người chơi chỉ thấy một nút biến mất.
+    - Nút mini game: trên máy thử, ở mọi bàn C5 (Baccarat, và TXJ sau vá) nút về cùng chỗ, vì `autoMove` chạy ngay sau khi đặt `y`
+      (`T067/C5GameAdapter.ts:131-133`). Không đo được "dời lên"; không phải điều kiện đạt.
+  - Một hệ quả của V-C8-1 ngoài đặc tả (đọc mã, đo trên Preview). Nút "?" của bàn TXJ gọi `showGuide("taixiujp")` (bundle
+    `C5TaiXiuJackpotBuild.ts:11432`). `showGuide` (`T067/C5GameAdapter.ts:320-334`) tìm khoá FAQ theo thứ tự: `faqKey` của `c5Config`,
+    `FAQ_KEY`, `faqKeyOf` (duyệt `C5Game`), rồi `gameId`.
+    - Trước vá, `faqKeyOf` không thấy `taixiujp` ⇒ khoá là `lctp_sicbo_77782`.
+    - Sau vá, `faqKeyOf("taixiujp")` = `c5TaiXiuJp` (đo), như `c5BauCua` của Bầu Cua.
+    - Server gửi `popupFAQRemoteConfig = {}`, nên hôm nay người chơi chưa thấy khác. Đã báo làn Live: dòng "TXJ không khoá — cần `faqKey`" của
+      [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §8.
