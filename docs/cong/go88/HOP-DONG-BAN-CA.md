@@ -36,8 +36,8 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
   host Sunwin 400. 1031 trên host đời B phải mang `gmId` `"1999"` (mục 1.2); không có hoặc khác ⇒ `3000 {code:2}` rồi đóng (Q2 của
   lead). Sunwin không đọc `gmId`. Bản phải đang mở trên stack đó, không thì trả như game đóng (`1002 {code:503}`).
 - Tên bản `HaiThan` lấy theo mini boss "Trấn Hải Thần" (cá trận riêng của bản 1999, mục 4.5), không theo tên phòng.
-- Phòng 1 và 3 mở; **phòng 4 ("Đón Lộc Thần Tiền", Thần Tài vàng 79 / bạc 39) trả `1002 {code:103}`**, không mở phiên, không ký quỹ
-  (mục 8.1). Phòng 4 làm sau, plan riêng. Tên ba chế độ: `LANG:25-29` (`txtGameMode`: "Khám Phá Đại Dương.", "Săn Hũ Rồng Thần.",
+- Phòng 1, 3 và 4 mở. **Phòng 4 ("Đón Lộc Thần Tiền", Thần Tài vàng 79 / bạc 39) mở từ bước P4c** (plan P4, lead cổng duyệt 15/12):
+  luật P4a, tiền và DB P4b, dây P4c (mục 2.1, 2.2, 5, 6, 7). Trước P4c phòng 4 trả `1002 {code:103}` (mục 8.1). Tên ba chế độ: `LANG:25-29` (`txtGameMode`: "Khám Phá Đại Dương.", "Săn Hũ Rồng Thần.",
   "Đón Lộc Thần Tiền"); ảnh hũ phòng 4 ghi "Fortune Caishen Room" (`SG/Sprites/1999_info_huvang.png`).
 - Bảy mức đạn mỗi phòng = bảy mức đầu của Sunwin (phòng 1: 100 … 10 000; phòng 3: 1 000 … 100 000), cùng số mức mọi phòng, RTP 96 %.
   Ảnh không ghi mức ⇒ lead chốt 14/12; client có đúng 7 ảnh súng (`gun1..gun7`), `GunValue` không cắt (mục 3.1). Đã xem mọi ảnh luật
@@ -107,6 +107,11 @@ Server (B4.3, Q3 của lead): `av` = `"Avatar" + (n − 1)`, với n = `AvatarUr
 `Avatar0`…`Avatar59` [ĐO 15/12: đếm tên khung trong `SG/_atlas/avarta.plist`]. Ghế trong bàn đọc `Avatar` y như sảnh
 (`F9/T221/gfPlayer.js:134-140`) ⇒ cùng công thức ở bước B4.4.
 
+Server (P4c): `jpifn` = `{"79": full_at Vàng, "39": full_at Bạc}` đọc từ hai dòng hũ của phòng Thần (`ReadPotsAsync`; mục 6), viết vào
+1001, 1005 và 2001 (`IBanCaWire.WithGodCeilings`). Thiếu trần của một trong hai dòng ⇒ không gửi `jpifn`: client đọc cả hai khoá không
+kiểm một khi có khoá (`F9/T336/DataStore1999.js:73-82`), nên gửi nửa vời là `undefined`; không gửi thì client giữ mặc định. Bản 400 không
+có khoá này.
+
 Server (B4.4): `av` của ghế trong `lu` của 2002 và trong 2003 đi qua cùng `IBanCaWire.AvatarOf`. Avatar đã chọn được đọc cùng ghế:
 `BanCaSeatRow.AvatarId` lấy từ `identity.player.avatar_id` ở `ReadSeatsAsync`. Khách (người chơi ảo của đám đông) không chọn avatar,
 nên `av` của khách lấy theo id tên. Host Sunwin giữ `avatar_NN` theo id như cũ.
@@ -116,9 +121,15 @@ nên `av` của khách lấy theo id tên. Host Sunwin giữ `avatar_NN` theo id
 (`F9/T337/MainController1999.js:34-38`; `F9/T336/DataStore1999.js:42-46`); đăng ký cho cả 1007 và 2033 (`F9/T217/gfMainController.js:161,
 170`). Không qua quy đổi tiền tệ (`F9/T337/NetworkParser1999.js:41-44`). Gửi mảng ⇒ `amount` undefined ⇒ giữ giá trị cũ
 (`jackpotValue[e] = i || jackpotValue[e]`, `F9/T336/DataStore1999.js:45`) ⇒ nhãn hũ Rồng không bao giờ chạy.
-`1012` / `2034` `{kind: 79|39, am}` là hũ Thần — chỉ phòng 4, đợt này không gửi.
 Server (B4.3): 1007 = `BanCaHaiThanFrames.LobbyJackpot`, `{am}` của hũ Rồng (mầm 2400 lấy từ dòng `game.banca_jackpot` của bản); 2033
 vẫn là `BanCaFrames.RoomJackpot`, cùng hình ở hai bản.
+
+`1012` (sảnh) / `2034` (phòng 4) `{kind: 79|39, am}` là hũ Thần: **mỗi hũ một khung, mỗi khung một đối tượng**, không phải mảng
+(`F9/T337/NetworkParser1999.js:25-26`; như 1007, handler đọc `kind` và `amount` của một đối tượng). Server (P4c):
+- `BanCaJackpots` đọc hai hũ Thần cùng lượt với hũ Rồng (`ReadGodJackpotsAsync`), chỉ khi bản có phòng Thần (`BanCaRules.RoomOf(Gods)`).
+- Sảnh: lúc đăng nhập `1001` (có `jpifn`) ⇒ `1012` Vàng ⇒ `1012` Bạc ⇒ `1007`; sau đó gửi `1012` khi hũ Thần đổi, `1007` khi hũ Rồng đổi.
+- Phòng 4: `2034` Vàng rồi Bạc ngay khi vào bàn và mỗi khi hai hũ đổi. **Không bao giờ có 2033 ở phòng 4** (phòng 4 không có hũ Rồng);
+  phòng 3 không có 2034.
 
 ### 2.3 `1006` (lên / xuống) và ba nút phòng
 - Lên: `{kind:"1"|"3"|"4"}` chuỗi (`F9/T336/Config1999.js:70-74`; `F9/T225/gfLobbyLayer.js:153-166`).
@@ -234,7 +245,7 @@ cấu hình ⇒ client bỏ im lặng (`G/T231/gfNodePoolConfig.js:345-348`; `G/
 ### 4.3 Id cá
 Client bỏ `FishID` 0 và 320000 khi nhận 2007 (mục 3.4). Server đánh số `PhaseOf = (id − 1) / 10 000`
 (`backend/src/Games.BanCa/FishSchedule.cs:213-218, 430-431`) ⇒ 320000 là id cuối của pha 31 — một pha đàn, không đàn nào tới 10 000
-ô; Rồng chỉ ở pha thường ⇒ bản `HaiThan` không cấp id này (bài `HaiThanRulesTests` quét 40 pha × 5 hạt giống × 2 phòng).
+ô; Rồng và Thần chỉ ở pha thường ⇒ bản `HaiThan` không cấp id này (bài `HaiThanRulesTests` quét 40 pha × 5 hạt giống × 3 phòng, cả id của Rồng và Thần).
 
 ### 4.4 `rd` của `2002`
 - Có `lf` thì **phải có `lpf`** (mảng, được rỗng): khi nối lại, âm thanh gọi `listFishGroup.find(kind 33)`
@@ -306,6 +317,38 @@ Server (B4.4) — 2007 của boss, gửi cả bàn, chỉ sau COMMIT và chỉ d
 - Luật hũ Rồng trong ảnh 1999 (`SG/Sprites/Info_HuRong1.png`, `Info_HuRong2.png`): đủ 7 ngọc thì nổ hũ, đạn cao rơi ngọc nhiều — trùng
   HĐ §10.2.
 
+### 5.1 Thần Vàng 79 và Thần Bạc 39 (phòng 4; bước P4c)
+
+`GodManager1999` dùng lại mã khung của Rồng (`F9/T343/GodManager1999.js:42-45`):
+- 2044 = cảnh báo, handler `:70`;
+- 2042 = món rơi, handler `:73`;
+- 2043 = Thần kết thúc, handler `:55`;
+- 2057 = "Thần biến mất", handler `:65-69` ⇒ `playEffectGodDisappear()`. Cả `GoldenGod1999.js:260` và `SilverGod1999.js:92` đều có hàm
+  này, nên 2057 dùng được cho cả hai Thần.
+
+Luật và lịch: `docs/THIET-KE-BAN-CA.md` §2.9. Server (`BanCaDesk`, `BanCaNarration`, `BanCaHaiThanWire`):
+- **Đến**: 2044 (`{}`, như cảnh báo Rồng) lúc `AtMs − 4 s`, rồi Thần trong 2006 lúc `AtMs`.
+  - Thần Vàng: `ip` = đường 1..12, `dur` = `DurationMs`, `pos` rỗng.
+  - Thần Bạc: không `ip`, `pos` hai điểm, `dur` 45 000.
+  - `dur` → `Duration` (`F9/T343/GoldenGodConfig1999.js:144-146`).
+  - Vào bàn giữa lượt: Thần có trong `lf` của 2002, cùng các khoá đó, nếu đã đến, còn ít nhất `LeastLeftMs` trước `EndMs` và chưa kết thúc.
+- **Món (chỉ Thần Vàng)**: `2042` = **mảng trần** `[{iid, staId, grw}]`, không phải `{lf}`. Mỗi món một lần, gửi cho mọi ghế của bàn
+  trong lúc Thần còn trên đường (`now < EndMs`); sau đó tới 2037 của ví. Thần Bạc không bao giờ rơi món: wire trả null cho 2042 của Thần
+  Bạc, dù có gì được đưa vào.
+- **Nổ**: một người thắng (Q9). `2043 {w: true, r: [{staId, wam}]}` tới bàn của người thắng.
+  - 🔴 Người thắng đã rời ghế khi lần nổ được đọc về ⇒ bàn đó nhận **2057** thay cho 2043. Client vẽ 2043 theo ghế
+    (`GoldenGod1999.js:188-259`), không có ghế là TypeError.
+  - Thần Bạc chỉ nổ khi host đã đọc được hũ Bạc. Chưa đọc ⇒ trượt, không rút.
+  - Thần Vàng khi chưa đọc hũ vẫn rơi món, nhưng không nổ được.
+- **Nổ ở bàn khác** (Q7): Hũ Vàng nổ ở một bàn khác của phòng (bất kỳ host nào), sau lúc Thần Vàng tới bàn này ⇒ bàn này nhận **2057 một
+  lần**. Từ đó mọi phát vào Thần đều trượt (`GodsPoppedElsewhere`, theo tin nổ mà `BanCaJackpots` đọc). Hũ Bạc nổ ở bàn khác không làm
+  Thần Bạc ở đây biến mất.
+- **Bơi hết đường mà không nổ** ⇒ **không khung nào** (không có `2043 {w: false}`). Client tự xoá Thần ở cuối đường
+  (`GoldenGod1999.js:121-133`; `SilverGod1999.js:15-20`); `w: false` mà tới lúc popup người thắng đang mở thì làm hỏng popup.
+  - Server coi lượt Thần đã xong khi lần đọc lúc `EndMs + DragonEndMarginMs` không thấy lần nổ nào.
+- **Tia laser và cá kéo theo không chạm Thần** (Q8; store kiểm bằng `GodHitStands`). Phòng 4 của Hải Thần không có ếch: phát vào id của
+  ếch là trượt (M10).
+
 ## 6. Hũ và thông báo
 
 `1008` (sảnh) / `2036` (phòng), typ 1: **`data = [tên, tiền, loại]`** (HĐ §12.3: `[tên, 32|64, tiền]`) [ĐỌC]:
@@ -319,12 +362,13 @@ Server (B4.4) — 2007 của boss, gửi cả bàn, chỉ sau COMMIT và chỉ d
   Dạng của HĐ (`[tên, 32, tiền]`) ⇒ loại đọc ra là số tiền ⇒ mọi tin bị bỏ.
 - Câu chữ loại 32: "Chúc mừng {tên} nổ hũ thắng {tiền}" (`LANG:15`). typ 7 không bao giờ hiện (`F9/T335/NotifyJackpot1999.js:46-52`).
 
-Server (B4.3): `BanCaHaiThanFrames.JackpotNotice` ⇒ `[tên, tiền, 32]`. Lần nổ của phòng khác phòng 3 không có tin: 2400 chỉ có hũ
-phòng 3, và bundle cũng sẽ bỏ tin đó.
+Server (B4.3, P4c): `BanCaHaiThanFrames.JackpotNotice` ⇒ `[tên, tiền, loại]`. Loại lấy theo **nguyên nhân** của lần nổ, không theo
+phòng: 1 (ngọc Rồng) ⇒ 32, 4 (Thần Vàng) ⇒ 79, 5 (Thần Bạc) ⇒ 39. Nguyên nhân khác (giai đoạn ếch của 400) ⇒ không có tin. Tin đi tới mọi
+sảnh và mọi bàn của bản, như HĐ.
 
 Hũ Thần (bước P4b, V605; thiết kế `docs/THIET-KE-BAN-CA.md` §10.3): DB đã có hai hũ của phòng 4 — Thần Vàng (pot 79, nền 10 000 000, đầy ở
 80 000 000) và Thần Bạc (pot 39, nền 2 000 000, đầy ở 10 000 000), chủ `2400·10^9 + pot·1000 + 4`. Trần của `jpifn` (mục 2.1) có **một
-nguồn**: cột `full_at` của `game.banca_jackpot`. Tin nổ loại 79/39, 1012/2034 và `jpifn` lên dây ở P4c. Hai giới hạn của đối soát trần
+nguồn**: cột `full_at` của `game.banca_jackpot`. Tin nổ loại 79/39, 1012/2034 và `jpifn` lên dây ở P4c (mục 2.1, 2.2, 5.1). Hai giới hạn của đối soát trần
 (lead chấp nhận): R4 chỉ là điều kiện cần (hũ từng đầy); lô đi đường không tiền khi đọc hai hũ đầy mà một hũ nổ trước `COMMIT` ⇒ nhà cái
 giữ ≤ K của lô đó.
 
@@ -342,10 +386,13 @@ giữ ≤ K của lô đó.
 Server (B4.5): đường và cách đọc yêu cầu nằm trong wire của bản (`IBanCaWire.JackpotHistoryPath` / `JackpotAsk`); bước đọc trang và trộn
 lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [ĐO B5.2]; cửa cổng nối ở B5.1), không phục vụ
 `/cc30/jackpothistory/fish/v2` của Sunwin:
-- không xác thực, không `roomType`: luôn là hũ Rồng phòng 3, hũ duy nhất của 2400;
-- `type` thiếu, hoặc có `GRAND` trong các loại nối bằng "-" ⇒ có trang; không có `GRAND` ⇒ `{"total":0,"data":[]}`;
+- không xác thực, không `roomType`: ba loại hũ của 2400 — `GRAND` = Rồng (phòng 3, nguyên nhân 1), `FORTUNE` = Thần Vàng (nguyên nhân 4),
+  `MAJOR` = Thần Bạc (nguyên nhân 5) (P4c);
+- `type` là các loại nối bằng "-"; thiếu hoặc rỗng ⇒ cả ba; không loại nào khớp ⇒ `{"total":0,"data":[]}`;
+- lần nổ thật lọc theo nguyên nhân (`ReadPopPageAsync` theo danh sách nguyên nhân, gồm cả `banca_pop_kept`); `jpType` của mỗi dòng theo
+  nguyên nhân của dòng đó. Lần nổ ảo của đám đông chỉ có khi hỏi `GRAND` (nổ ảo theo pot là P4d);
 - `betIds` lọc mức đạn như `betIDs` của Sunwin (ASP.NET so tên tham số không phân biệt hoa thường);
-- mỗi dòng `{time, dn, betAmt, jpAmt, jpType: "GRAND"}`: `time` epoch ms (`new Date(t)`, `G/T244/BaseCellHistory.js:36-37`), `dn` là
+- mỗi dòng `{time, dn, betAmt, jpAmt, jpType}`: `time` epoch ms (`new Date(t)`, `G/T244/BaseCellHistory.js:36-37`), `dn` là
   chuỗi (`display_name`). Lần nổ ảo của đám đông phòng 3 xen theo giờ như Sunwin;
 - DB không trả lời ⇒ 503 không thân, như Sunwin.
 
@@ -412,7 +459,10 @@ Nội dung = `LANG.MessagesSystem[code]`, không có thì chính con số; thêm
 | 104, 206 | vẫn "null" như HĐ ⇒ không gửi |
 | 9004 | khai báo nhưng giá trị thật là 210 (`lodash.merge`, `F9/T338/NetworkGameEvent1999.js:8-17`) ⇒ server không gửi |
 
-### 8.1 Phòng 4 bị từ chối: người chơi thấy gì
+### 8.1 Phòng bị từ chối: người chơi thấy gì
+Từ P4c phòng 4 mở; `1002 {code:103}` chỉ còn cho phòng bản không có (vd. `kind:"2"`, bài `A_generation_B_lobby_serves_rooms_3_and_4_and_refuses_a_room_it_has_not`).
+Trước P4c đây là điều xảy ra khi bấm phòng 4.
+
 Bấm nút phòng 4 ("Đón Lộc Thần Tiền") ⇒ client gửi `1006 {kind:"4"}`, **không bật màn chờ** (`F9/T225/gfLobbyLayer.js:153-166`). Server trả
 `1002 {code:103}` ⇒ `HIDE_WAITING` rồi popup (`F9/T337/MainController1999.js:54-86`; `G/T227/gfPopupPrompt.js:213-217, 282-286`):
 - tiêu đề "THÔNG BÁO" (`LANG:67`), nội dung **"Không tìm thấy loại phòng\n(Lỗi: 103)"** (`LANG:33`, "Lỗi: " ở `LANG:95`), nút
@@ -442,13 +492,16 @@ Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.Auto
 7. 2007 của cá bom trước 2014 `sid` 5 (mục 5).
 8. Không cấp `FishID` 320000; không tạo kind 31 (mục 4.1, 4.3).
 9. Không gửi `iInf` (mục 3.1).
-10. Không gửi 2057 (ở 1999 là "Thần biến mất", `F9/T343/GodManager1999.js:45, 65-69`), 9004, 104, 206.
+10. 2057 (ở 1999 là "Thần biến mất", `F9/T343/GodManager1999.js:45, 65-69`) **chỉ ở phòng 4**: Hũ Vàng nổ ở bàn khác, hoặc Thần nổ ở bàn
+    này mà người thắng đã rời ghế (mục 5.1). Không gửi 9004, 104, 206.
+11. 1012 / 2034 mỗi hũ một khung, mỗi khung một đối tượng `{kind, am}` (mục 2.2); `jpifn` đủ hai khoá hoặc không gửi (mục 2.1).
+12. 2042 là mảng trần và chỉ của Thần Vàng; Thần bơi hết đường mà không nổ thì không gửi khung nào, không có `2043 {w: false}` (mục 5.1).
 
 ## 11. Đợt này không làm (client vẫn chạy)
 
 | Thứ | Client khi không có |
 |---|---|
-| Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) — luật P4a, DB và tiền P4b xong; dây P4c | mục 8.1 |
+| Phòng 4: trang admin theo pot (lệnh nổ, bảng ảo của hai Thần), nổ ảo theo pot (FORTUNE / MAJOR), bài kiểm khách không nhắm Thần (tầm nhìn khách, `GuestSightLocked`, đã không có Thần) — P4d; e2e phòng 4 trên bản build — P4e | lịch sử hũ chỉ có lần nổ thật ở FORTUNE / MAJOR; admin đặt RTP phòng 4 được |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

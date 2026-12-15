@@ -64,6 +64,7 @@ internal static partial class BanCaHosting
             {
                 Draws = provider.GetRequiredService<IRandomSource>(),
                 JackpotOf = (game, room) => provider.GetRequiredService<BanCaJackpots>().AmountOf(game, room),
+                GodJackpotOf = (game, pot) => provider.GetRequiredService<BanCaJackpots>().GodAmountOf(game, pot),
                 Banned = (player, game) => provider.GetService<PlayerRestrictions>()?.Refusal(player, game),
                 LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
                 Crowd = provider.GetRequiredService<BanCaCrowd>(),

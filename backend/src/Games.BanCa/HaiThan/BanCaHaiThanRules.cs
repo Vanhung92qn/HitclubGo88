@@ -113,7 +113,8 @@ public static class BanCaHaiThanRules
     };
 
     /// <summary>
-    /// The rules: room 3's world is the core's with the dragon once a normal phase; room 1 the core's. The client has seven gun
+    /// The rules: room 3's world is the core's with the dragon once a normal phase; room 4's — "Đón Lộc Thần Tiền" — the core's with a
+    /// god once a normal phase (<see cref="RoomBoss.Gods"/>, docs/THIET-KE-BAN-CA.md §2.9); room 1 the core's. The client has seven gun
     /// images (gun1..gun7; the contract's §3.1): an eighth level draws none.
     /// </summary>
     public static BanCaRules Rules { get; } = new(
@@ -124,6 +125,9 @@ public static class BanCaHaiThanRules
         {
             [RoomKind.Normal] = Core,
             [RoomKind.Dragon] = Core with { Boss = RoomBoss.Dragon },
+
+            // RoomKind.Frog is the client's room 4 (Config1999.js:70-75: RoomKind GOLDEN_GOD = 4): its boss is the gods, not the frog.
+            [RoomKind.Frog] = Core with { Boss = RoomBoss.Gods },
         },
         mostBetLevels: 7);
 }

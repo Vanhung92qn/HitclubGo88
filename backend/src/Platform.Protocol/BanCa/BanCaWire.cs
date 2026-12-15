@@ -80,6 +80,22 @@ public static class BanCaWire
     /// <summary>2057: up nil when the winner closes the frog's popup; down <c>{sid: 64, ttl}</c> starts its countdown (docs §11).</summary>
     public const int GameFrogGunTime = 2057;
 
+    /// <summary>
+    /// 1012 (a lobby) <c>{kind: 79|39, am}</c>: a god's jackpot of Hải Thần's room 4, one object a jackpot (F9/T337/NetworkParser1999.js:24-27;
+    /// F9/T337/MainController1999.js:24-25, 30-33 of the gen-B client). Sunwin's bundle has none.
+    /// </summary>
+    public const int LobbyGodJackpot = 1012;
+
+    /// <summary>2034 (a desk of Hải Thần's room 4): <see cref="LobbyGodJackpot"/>'s object at a desk (F9/T337/NetworkParser1999.js:26).</summary>
+    public const int GameGodJackpot = 2034;
+
+    /// <summary>
+    /// 2057 down to the gen-B bundle, its content not read: the golden god vanishes — its jackpot popped at another desk
+    /// (GOLDEN_GOD_DIE_OTHER_ROOM, F9/T343/GoldenGodConfig1999.js:141-143; F9/T343/GodManager1999.js:45, 65-69). Thiềm Thừ's
+    /// <see cref="GameFrogGunTime"/> by the same number.
+    /// </summary>
+    public const int GameGoldenGodGone = 2057;
+
     /// <summary>The frog gun's <c>sid</c> (SkillID 64: docs §11).</summary>
     public const int FrogGunSkill = 64;
 

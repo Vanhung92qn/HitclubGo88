@@ -40,8 +40,18 @@ public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IRead
     /// </summary>
     public int? Lucky { get; init; }
 
-    /// <summary>The dragon's path (<c>ip</c> 1..3, gfDragon.js:87 of the gen-B client) where its bundle reads it in place of <see cref="FromLeft"/>; else null.</summary>
+    /// <summary>
+    /// The dragon's path (<c>ip</c> 1..3, gfDragon.js:87 of the gen-B client) where its bundle reads it in place of <see cref="FromLeft"/>, the
+    /// golden god's (1..12, F9/T343/GoldenGod1999.js:83, 92-95); else null.
+    /// </summary>
     public int? PathId { get; init; }
+
+    /// <summary>
+    /// A god's time on the screen, in ms (<c>dur</c>: the golden god's life, the silver god's speed over its two points —
+    /// F9/T343/GoldenGod1999.js:82; F9/T343/SilverGod1999.js:15-20; the key F9/T343/GoldenGodConfig1999.js:144-146); null for every other
+    /// fish. Only Hải Thần's room 4 makes gods.
+    /// </summary>
+    public int? Duration { get; init; }
 }
 
 /// <summary>A parade under way as 2002 shows it: its kind, its slots in order (a dead one at kind −1), its anchor (<c>pttl</c>).</summary>
@@ -540,6 +550,11 @@ public static class BanCaFrames
             if (one.PathId is { } path)
             {
                 shown["ip"] = Int(path);
+            }
+
+            if (one.Duration is { } duration)
+            {
+                shown["dur"] = Int(duration);
             }
 
             list.Add(shown);

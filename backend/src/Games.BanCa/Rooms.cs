@@ -11,7 +11,11 @@ public enum RoomKind
     /// <summary>"Phòng Kho Báu Thần Long": the dragon (32) and its jackpot.</summary>
     Dragon = 3,
 
-    /// <summary>"Phòng Thu Phục Thiềm Thừ": the golden frog (64), its gun and its jackpot.</summary>
+    /// <summary>
+    /// The client's room 4: Thiềm Thừ's "Phòng Thu Phục Thiềm Thừ" — the golden frog (64), its gun and its jackpot —, Hải Thần's "Đón Lộc
+    /// Thần Tiền" — the gods (79, 39) and their two jackpots. The name is the first version's: what the room's boss does follows its plan
+    /// (<see cref="WorldPlan.Boss"/>), never this name (the portal lead's Q11, 2026-12-15).
+    /// </summary>
     Frog = 4,
 }
 

@@ -85,6 +85,14 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private readonly Dictionary<long, int> _bossStages = [];
     private readonly Dictionary<long, int> _bossWriting = [];
 
+    // Hải Thần's room 4, the gods (docs/THIET-KE-BAN-CA.md §2.9): the visit followed, from its warning; the golden god's items of it
+    // told (2042), by session and bullet; a pop this host decided whose batch is still being written (one pop a visit); whether the
+    // visit is over — popped (2043), vanished as its jackpot popped at another desk (2057) or swum out (no frame).
+    private GodVisit? _god;
+    private readonly HashSet<(long SessionId, long BulletId)> _godItemsTold = [];
+    private long? _godPopWriting;
+    private bool _godOver;
+
     // The pieces broken of each boss that are WRITTEN — this host's committed batches, a read of the database —, never one still being
     // written: what a seat sitting down is shown (lItm). It only grows: a written piece stays broken.
     private readonly Dictionary<long, int> _bossWritten = [];
@@ -104,6 +112,15 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private bool _retired;
 
     public long DeskId => row.Id;
+
+    /// <summary>
+    /// The boss of the desk's room (<see cref="WorldPlan.Boss"/>): every branch of a boss's behaviour follows it, never the room's number —
+    /// room 4 is Thiềm Thừ's frog and Hải Thần's gods.
+    /// </summary>
+    public RoomBoss Boss => _world.Plan.Boss;
+
+    /// <summary>Every frame told to the desk's sockets here, as it is told (tests: a desk without sockets).</summary>
+    internal Action<JsonObject>? Heard { get; init; }
 
     /// <summary>The room's rules as last read (its return the admin's, docs §11): read without the desk's lock.</summary>
     public RoomRules Rules => Volatile.Read(ref _rules);
@@ -139,9 +156,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         var laser = session is null
             ? null
             : await services.Database.BoundedAsync(ct => services.Store.ReadHeldLaserAsync(session.PlayerId, ct), cancellationToken).ConfigureAwait(false);
-        var gun = session is null || _rules.Kind != RoomKind.Frog
+        var gun = session is null || Boss != RoomBoss.Frog
             ? null
             : await services.Database.BoundedAsync(ct => services.Store.ReadGunAsync(socket.SessionId, ct), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<BanCaPotRow> pots = Boss == RoomBoss.Gods
+            ? await services.Database.BoundedAsync(ct => services.Store.ReadPotsAsync(row.GameId, row.Room, ct), cancellationToken).ConfigureAwait(false)
+            : [];
 
         // The session's seat here, if it has one: its bullets in flight go back before the 2002 that drops them — a fire sent after
         // that 2002 is the client's own and stays.
@@ -193,12 +213,21 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
                 socket.Seated(this, player);
                 socket.Send(
-                    BanCaFrames.GameLogin(socket.Seat, row.Id, (int)row.Room, _rules.Bets, dragonInfo),
+                    services.Wire.WithGodCeilings(BanCaFrames.GameLogin(socket.Seat, row.Id, (int)row.Room, _rules.Bets, dragonInfo), pots),
                     Board(hostNow, socket.SessionId));
-                if (services.JackpotOf(row.GameId, row.Room) is { } jackpot)
+                if (Boss is RoomBoss.Dragon or RoomBoss.Frog && services.JackpotOf(row.GameId, row.Room) is { } jackpot)
                 {
-                    // Rooms 3 and 4: their jackpot as last read here (the pump tells it again when it moves).
+                    // The dragon's and the frog's rooms: their jackpot as last read here (the pump tells it again when it moves).
                     socket.Send(BanCaFrames.RoomJackpot(jackpot));
+                }
+
+                if (Boss == RoomBoss.Gods)
+                {
+                    // The gods' room: their two jackpots as last read here (2034, one a god; the pump tells them again when they move).
+                    foreach (var frame in services.Wire.GodJackpots(BanCaWire.GameGodJackpot, GodJackpotsRead()))
+                    {
+                        socket.Send(frame);
+                    }
                 }
             }
         }
@@ -332,12 +361,13 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         {
             var worldNow = WorldAt(hostNow);
             FollowVisitLocked(worldNow);
+            FollowGodLocked(worldNow);
 
             // The levers (docs §11), only while public sign-up is closed: the admin's pop order for this player's next boss hit, then
             // the auto-lose dial over every hit that would pay — then the room's return, then the draw.
             var levers = services.LeversOn();
             var ordered = levers && _popOrder is { } order && PlayerOfLocked(sessionId) == order.PlayerId ? _popOrder : null;
-            if (_rules.Kind == RoomKind.Frog && BanCaGame.FrogLifeOf(fishId) is not null)
+            if (Boss == RoomBoss.Frog && BanCaGame.FrogLifeOf(fishId) is not null)
             {
                 return levers && ordered is null && AutoLoseLocked() ? BanCaDecision.Missed(FishKinds.GoldenFrog) : DecideFrogLocked(fishId, sessionId, bet, worldNow, hostNow, ordered);
             }
@@ -401,6 +431,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
                 case FishRole.Boss when kind.Kind == FishKinds.Dragon:
                     decision = DecideDragonLocked(fishId, sessionId, bet, ordered);
+                    break;
+
+                case FishRole.Boss when kind.Kind is FishKinds.GoldenGod or FishKinds.SilverGod:
+                    decision = DecideGodLocked(fishId, sessionId, bet, kind.Kind);
                     break;
 
                 case FishRole.MiniBoss:
@@ -479,6 +513,49 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     }
 
     /// <summary>
+    /// A hit on the god of the visit followed, not over, no pop of it being written (docs/THIET-KE-BAN-CA.md §2.9): the golden god's
+    /// (<see cref="GoldenGod.Hit"/>) an item — paid by the house, the jackpot as it was — or its jackpot; the silver god's
+    /// (<see cref="SilverGod.Hit"/>) its jackpot. The pop's draw is against the jackpot as last read here: none read yet, no pop (the brake
+    /// closed) — the golden god's items still drop, the silver god's hit misses without a draw. A god is never caught.
+    /// </summary>
+    private BanCaDecision DecideGodLocked(long fishId, long sessionId, long bet, int kind)
+    {
+        var missed = BanCaDecision.Missed(kind);
+        if (_god is not { } god || god.FishId != fishId || _godOver || _godPopWriting is not null)
+        {
+            return missed;
+        }
+
+        long? jackpot = services.GodJackpotOf(row.GameId, god.Golden ? BanCaPot.Golden : BanCaPot.Silver) is { } read && read > 0 ? read : null;
+        GodHit hit;
+        if (god.Golden)
+        {
+            hit = GoldenGod.Hit(bet, jackpot ?? long.MaxValue, _rules.RtpBasisPoints, services.Draws);
+        }
+        else if (jackpot is { } silver)
+        {
+            hit = SilverGod.Hit(bet, silver, _rules.RtpBasisPoints, services.Draws);
+        }
+        else
+        {
+            return missed;
+        }
+
+        switch (hit.Kind)
+        {
+            case GodHitKind.Item:
+                return missed with { Award = new BanCaAward(BanCaAwardKind.GodItem, hit.ItemId, null, null, hit.Multiplier) };
+
+            case GodHitKind.Jackpot when jackpot is not null:
+                _godPopWriting = sessionId;
+                return missed with { Pop = new BanCaPopAsk((short)row.Room, god.Golden ? BanCaPopCause.GoldenGod : BanCaPopCause.SilverGod, null) };
+
+            default:
+                return missed;
+        }
+    }
+
+    /// <summary>
     /// A hit on Trấn Hải Thần (docs/THIET-KE-BAN-CA.md §2.8, <see cref="MiniBoss.Hit"/>) at the pieces broken this desk holds: a fin;
     /// its next piece — the desk's boss a piece further at once, the database arbitrating two seats (the piece names the pieces it was
     /// decided at); or its gem, worth 150 and its guards still alive, which catches it with them.
@@ -550,16 +627,16 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed;
         }
 
-        if (ordered is { } order && services.JackpotOf(row.GameId, RoomKind.Frog) is > 0)
+        if (ordered is { } order && services.JackpotOf(row.GameId, row.Room) is > 0)
         {
             // The admin's order: this hit pops the jackpot, from the stage the frog stands at.
-            var popping = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, _frogStage) { OrderId = order.OrderId };
+            var popping = new BanCaPopAsk((short)row.Room, BanCaPopCause.FrogCritical, _frogStage) { OrderId = order.OrderId };
             _frogStage = 4;
             FrogSteppedLocked(sessionId);
             return missed with { Pop = popping };
         }
 
-        var jackpot = services.JackpotOf(row.GameId, RoomKind.Frog) is { } read && read > 0 ? read : long.MaxValue;
+        var jackpot = services.JackpotOf(row.GameId, row.Room) is { } read && read > 0 ? read : long.MaxValue;
         var hit = GoldenFrog.Hit((FrogStage)_frogStage, bet, jackpot, _rules.RtpBasisPoints, services.Draws);
         switch (hit.Kind)
         {
@@ -585,7 +662,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 return missed with { Award = award, Along = roar };
 
             case FrogHitKind.Jackpot when jackpot != long.MaxValue:
-                var pop = new BanCaPopAsk((short)RoomKind.Frog, hit.Critical ? BanCaPopCause.FrogCritical : BanCaPopCause.FrogStage, _frogStage);
+                var pop = new BanCaPopAsk((short)row.Room, hit.Critical ? BanCaPopCause.FrogCritical : BanCaPopCause.FrogStage, _frogStage);
                 _frogStage = 4;
                 FrogSteppedLocked(sessionId);
                 return missed with { Pop = pop };
@@ -605,7 +682,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// <summary>A popped frog whose time is up comes back, its next life: told to every seat here (2006, its entrance).</summary>
     private void FollowFrogLocked(long hostNow)
     {
-        if (_rules.Kind != RoomKind.Frog || _frogStage != 4 || !_frogPopTold || hostNow < _frogBackAt)
+        if (Boss != RoomBoss.Frog || _frogStage != 4 || !_frogPopTold || hostNow < _frogBackAt)
         {
             return;
         }
@@ -761,7 +838,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// <summary>The dragon visit a moment of the world belongs to: the phase's, from its warning on — a new one starts afresh; one whose end is not told yet is kept.</summary>
     private DragonVisit? FollowVisitLocked(long worldNow)
     {
-        if (_rules.Kind != RoomKind.Dragon)
+        if (Boss != RoomBoss.Dragon)
         {
             return null;
         }
@@ -852,6 +929,136 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         Tell(BanCaFrames.DragonEnd(winner, result));
     }
 
+    /// <summary>The god visit a moment of the world belongs to: the phase's, from its warning on — a new one starts afresh.</summary>
+    private GodVisit? FollowGodLocked(long worldNow)
+    {
+        if (Boss != RoomBoss.Gods)
+        {
+            return null;
+        }
+
+        var god = _world.PhaseAt(Math.Max(worldNow, 0)).God;
+        if (god is null || worldNow < god.WarnAtMs || god.FishId == _god?.FishId)
+        {
+            return _god;
+        }
+
+        _god = god;
+        _godItemsTold.Clear();
+        _godPopWriting = null;
+        _godOver = false;
+        return _god;
+    }
+
+    /// <summary>
+    /// Items and a pop of the god visit — read from the database (any host's) or written by a seat here, a row seen twice told once:
+    /// the golden god's new items to seats the client has, while it swims (2042, never the silver god's: <see cref="IBanCaWire.GodItems"/>);
+    /// a pop ends the visit — 2043 to its winner's seat; a winner who left no longer has one, and a 2043 without its seat breaks the client
+    /// (GoldenGod1999.js:188-259): the god just vanishes (2057). Never <c>w: false</c>.
+    /// </summary>
+    private void MergeGodLocked(long fishId, IEnumerable<(long SessionId, long BulletId, int ItemId, long Won)> items, (long SessionId, long Amount)? pop, long worldNow)
+    {
+        if (_god is not { } god || god.FishId != fishId || _godOver)
+        {
+            return;
+        }
+
+        var seatOf = _seats.Values.ToDictionary(seat => seat.SessionId, seat => seat.Seat);
+        var told = new List<(int ItemId, short Seat, long Won)>();
+        foreach (var (sessionId, bulletId, itemId, won) in items)
+        {
+            if (_godItemsTold.Add((sessionId, bulletId)) && worldNow < god.EndMs && seatOf.TryGetValue(sessionId, out var seat))
+            {
+                told.Add((itemId, seat, won));
+            }
+        }
+
+        if (told.Count > 0 && services.Wire.GodItems(god, told) is { } dropped)
+        {
+            Tell(dropped);
+        }
+
+        if (pop is { } popped)
+        {
+            _godOver = true;
+            _killed.Add(god.FishId);
+            var end = seatOf.TryGetValue(popped.SessionId, out var winner) ? services.Wire.GodPopped(winner, popped.Amount) : services.Wire.GodGone();
+            if (end is not null)
+            {
+                Tell(end);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The pops the host read (<see cref="BanCaJackpots"/>), any host's: a golden god's pop at another desk of the room, after this desk's
+    /// golden god came, vanishes it here (2057, once) — its jackpot is the room's, popped; every hit on it from now misses (HĐ-B §5).
+    /// </summary>
+    public void GodsPoppedElsewhere(IReadOnlyList<BanCaPopNotice> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        lock (_lock)
+        {
+            var hostNow = services.Time.GetUtcNow().ToUnixTimeMilliseconds();
+            var worldNow = WorldAt(hostNow);
+            if (FollowGodLocked(worldNow) is not { Golden: true } god || _godOver || worldNow < god.AtMs || worldNow > god.UntilMs
+                || !pops.Any(pop => pop.Cause == BanCaPopCause.GoldenGod && pop.DeskId != row.Id && pop.At.ToUnixTimeMilliseconds() >= _worldStart + god.AtMs))
+            {
+                return;
+            }
+
+            _godOver = true;
+            _killed.Add(god.FishId);
+            if (services.Wire.GodGone() is { } gone)
+            {
+                Tell(gone);
+            }
+        }
+    }
+
+    /// <summary>A read of the god's rows begins: the visit it is about — come, not over —, or null: none to read.</summary>
+    internal GodVisit? GodReadStarts(long worldNow)
+    {
+        lock (_lock)
+        {
+            return FollowGodLocked(worldNow) is { } god && !_godOver && worldNow >= god.AtMs ? god : null;
+        }
+    }
+
+    /// <summary>
+    /// The god's rows read at <paramref name="worldNow"/> (any host's): merged — its items, its pop. A read from its end and the margin
+    /// on that found no pop: it swam out, every hit on it read — over, and nothing told; the client's god dies at its path's end
+    /// (GoldenGod1999.js:121-133; SilverGod1999.js:15-20), and a <c>w: false</c> while a winner's popup is open breaks it.
+    /// </summary>
+    internal void GodRead(GodVisit god, BanCaGodRows rows, long worldNow)
+    {
+        ArgumentNullException.ThrowIfNull(god);
+        ArgumentNullException.ThrowIfNull(rows);
+        lock (_lock)
+        {
+            MergeGodLocked(god.FishId, rows.Items, rows.Pop, worldNow);
+            if (god.FishId == _god?.FishId && !_godOver && worldNow >= god.EndMs + DragonEndMarginMs)
+            {
+                _godOver = true;
+            }
+        }
+    }
+
+    /// <summary>The gods' jackpots as last read here, by pot: those read.</summary>
+    private Dictionary<BanCaPot, long> GodJackpotsRead()
+    {
+        var gods = new Dictionary<BanCaPot, long>();
+        foreach (var pot in new[] { BanCaPot.Golden, BanCaPot.Silver })
+        {
+            if (services.GodJackpotOf(row.GameId, pot) is { } amount)
+            {
+                gods[pot] = amount;
+            }
+        }
+
+        return gods;
+    }
+
     /// <summary>The batch of a seat here written: the dragon's balls and pop it wrote are the visit's; the numbers it was writing are free again.</summary>
     public void BossesWritten(long sessionId, BanCaBatch batch, BanCaWritten written)
     {
@@ -865,7 +1072,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 _popOrder = null;
             }
 
-            if (_rules.Kind == RoomKind.Frog)
+            if (Boss == RoomBoss.Frog)
             {
                 var hostNow = services.Time.GetUtcNow().ToUnixTimeMilliseconds();
                 var frog = BanCaGame.FrogFishId(_frogLife);
@@ -906,6 +1113,19 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                     pop is null ? null : (sessionId, pop.Amount),
                     worldNow);
             }
+
+            // The gods: the golden god's items the batch wrote, a god's pop.
+            if (_god is { } god)
+            {
+                var worldNow = WorldAt(services.Time.GetUtcNow().ToUnixTimeMilliseconds());
+                var pop = written.Pops.FirstOrDefault(popped => popped.Cause is BanCaPopCause.GoldenGod or BanCaPopCause.SilverGod && popped.BossFishId == god.FishId);
+                MergeGodLocked(
+                    god.FishId,
+                    written.Awards.Where(award => award.Award.Kind == BanCaAwardKind.GodItem && award.BossFishId == god.FishId)
+                        .Select(award => (sessionId, award.BulletId, award.Award.Ordinal, award.Won)),
+                    pop is null ? null : (sessionId, pop.Amount),
+                    worldNow);
+            }
         }
     }
 
@@ -921,7 +1141,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     private void BossesReleasedLocked(long sessionId, BanCaBatch batch)
     {
-        var frogSteps = batch.Hits.Count(hit => hit.Award is { Kind: BanCaAwardKind.FrogStage } || hit.Pop is { Room: (short)RoomKind.Frog });
+        var frogSteps = batch.Hits.Count(hit => hit.Award is { Kind: BanCaAwardKind.FrogStage } || hit.Pop is { Cause: BanCaPopCause.FrogStage or BanCaPopCause.FrogCritical });
         if (frogSteps > 0 && _frogWriting.TryGetValue(sessionId, out var writingSteps))
         {
             if (writingSteps <= frogSteps)
@@ -951,9 +1171,14 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             _bossMoves++;
         }
 
-        if (_dragonPopWriting == sessionId && batch.Hits.Any(hit => hit.Pop is { Room: (short)RoomKind.Dragon }))
+        if (_dragonPopWriting == sessionId && batch.Hits.Any(hit => hit.Pop is { Cause: BanCaPopCause.DragonBall }))
         {
             _dragonPopWriting = null;
+        }
+
+        if (_godPopWriting == sessionId && batch.Hits.Any(hit => hit.Pop is { Cause: BanCaPopCause.GoldenGod or BanCaPopCause.SilverGod }))
+        {
+            _godPopWriting = null;
         }
 
         if (_ballsWriting.TryGetValue(sessionId, out var writing))
@@ -1207,7 +1432,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             }
         }
 
-        if (_rules.Kind == RoomKind.Frog && _frogStage < 4 && hostNow >= _frogBornAt + FrogEntranceMs)
+        if (Boss == RoomBoss.Frog && _frogStage < 4 && hostNow >= _frogBornAt + FrogEntranceMs)
         {
             sight.Add(new BanCaGuestTarget(BanCaGame.FrogFishId(_frogLife), FishKinds.GoldenFrog, GuestBossWorth, false, static _ => BanCaAim.FrogPlace));
         }
@@ -1354,10 +1579,14 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 visit = FollowVisitLocked(worldNow) is { } followed && !_visitTold ? followed : null;
             }
 
+            var god = GodReadStarts(worldNow);
             var (seats, kills) = await ReadAsync(worldNow, background: true, cancellationToken).ConfigureAwait(false);
             var dragon = visit is null
                 ? null
                 : await services.Database.BackgroundAsync(ct => services.Store.ReadDragonAsync(row.Id, visit.FishId, ct), cancellationToken).ConfigureAwait(false);
+            var godRows = god is null
+                ? null
+                : await services.Database.BackgroundAsync(ct => services.Store.ReadGodAsync(row.Id, god.FishId, ct), cancellationToken).ConfigureAwait(false);
             lock (_lock)
             {
                 gone = Apply(seats, kills, hostNow);
@@ -1366,6 +1595,11 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                     MergeDragonLocked(visit.FishId, dragon.Balls, dragon.Pop, worldNow);
                     _visitReadFrom = Math.Max(_visitReadFrom, worldNow);
                 }
+            }
+
+            if (god is not null && godRows is not null)
+            {
+                GodRead(god, godRows, worldNow);
             }
         }
 
@@ -1387,7 +1621,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             UseLevers(levers);
         }
 
-        if (_rules.Kind == RoomKind.Frog && hostNow - _frogReadAt >= Refresh.TotalMilliseconds)
+        if (Boss == RoomBoss.Frog && hostNow - _frogReadAt >= Refresh.TotalMilliseconds)
         {
             _frogReadAt = hostNow;
             var reading = FrogReadStarts(hostNow);
@@ -1409,6 +1643,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             {
                 TellDragonEndLocked();
             }
+
 
             // The guests (docs §12): only while real players shoot here; their catches are dead on this host's screens.
             if (_guests is { } guests)
@@ -1599,6 +1834,11 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         {
             _dragonPopWriting = null;
         }
+
+        if (_godPopWriting == sessionId)
+        {
+            _godPopWriting = null;
+        }
     }
 
     /// <summary>
@@ -1617,9 +1857,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     {
         // The dragon's visit followed first: a seat sitting down before the desk's first turn sees its tray (dgbtyp).
         FollowVisitLocked(WorldAt(hostNow));
+        FollowGodLocked(WorldAt(hostNow));
         FollowFrogLocked(hostNow);
         var room = BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed, services.Wire, KingPayoutLocked, fishId => _bossWritten.GetValueOrDefault(fishId));
-        if (_rules.Kind == RoomKind.Frog && _frogStage < 4)
+        if (Boss == RoomBoss.Frog && _frogStage < 4)
         {
             room = room with { Fish = [.. room.Fish, FrogShownLocked() with { FrogState = _frogShown }] };
         }
@@ -1654,6 +1895,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// <summary>One frame to every socket of the desk here, under the lock.</summary>
     private void Tell(JsonObject frame)
     {
+        Heard?.Invoke(frame);
         foreach (var watch in _watches.Values)
         {
             watch.Socket.Send(frame);

@@ -117,6 +117,9 @@ public sealed class BanCaRules
     public WorldPlan PlanOf(RoomKind room) =>
         _plans.TryGetValue(room, out var plan) ? plan : throw new ArgumentOutOfRangeException(nameof(room), room, "The version has no such room.");
 
+    /// <summary>The version's room whose boss is <paramref name="boss"/> (<see cref="WorldPlan.Boss"/>), or null: none.</summary>
+    public RoomKind? RoomOf(RoomBoss boss) => Rooms.Where(room => PlanOf(room).Boss == boss).Select(room => (RoomKind?)room).FirstOrDefault();
+
     /// <summary>A desk's world: its seed, its room's plan.</summary>
     public FishSchedule WorldOf(long seed, RoomKind room) => new(seed, this, PlanOf(room));
 

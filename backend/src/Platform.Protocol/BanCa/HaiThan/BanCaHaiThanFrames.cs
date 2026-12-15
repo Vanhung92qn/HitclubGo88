@@ -42,6 +42,67 @@ public static class BanCaHaiThanFrames
             ["data"] = new JsonArray(JsonValue.Create(name), BanCaFrames.Int(amount), BanCaFrames.Int(banner)),
         });
 
+    /// <summary>The golden god's banner in a jackpot's notice, and its kind (<c>FISH_KIND.GOLDEN_GOD</c>, F9/T336/Config1999.js:81; §6).</summary>
+    public const int GoldenGodBanner = 79;
+
+    /// <summary>The silver god's banner in a jackpot's notice, and its kind (<c>FISH_KIND.SILVER_GOD</c>, F9/T336/Config1999.js:80; §6).</summary>
+    public const int SilverGodBanner = 39;
+
+    /// <summary>
+    /// 1012 (a lobby) or 2034 (a desk of room 4) <c>{kind, am}</c> (§2.2): ONE object, a god's jackpot — <c>kind</c> 79 or 39 its
+    /// <c>KindID</c>, <c>am</c> its <c>amount</c>; an amount of 0 leaves the label as it was (F9/T336/DataStore1999.js:42-46).
+    /// </summary>
+    public static JsonObject GodJackpot(int requestId, int kind, long amount) =>
+        BanCaFrames.Frame(requestId, new JsonObject { ["kind"] = BanCaFrames.Int(kind), ["am"] = BanCaFrames.Int(amount) });
+
+    /// <summary>
+    /// <c>jpifn</c> written into a 1001, 1005 or 2001 (§2.1): <c>{"79": X, "39": Y}</c>, where each god's jackpot is full — BOTH keys: the
+    /// client reads both unguarded once the key is there (F9/T336/DataStore1999.js:73-82; the key F9/T337/NetworkParser1999.js:14-16).
+    /// </summary>
+    public static JsonObject WithGodCeilings(JsonObject frame, long golden, long silver)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        frame["content"]!["jpifn"] = new JsonObject
+        {
+            [GoldenGodBanner.ToString(CultureInfo.InvariantCulture)] = BanCaFrames.Int(golden),
+            [SilverGodBanner.ToString(CultureInfo.InvariantCulture)] = BanCaFrames.Int(silver),
+        };
+        return frame;
+    }
+
+    /// <summary>
+    /// 2042 for the golden god (§5): a BARE array of <c>{iid, staId, grw}</c> — each item it dropped (ItemID 1..7: another one has no
+    /// picture and throws, F9/T343/GoldenGodConfig1999.js:54-73; F9/T343/GodEffectLayer1999.js:91-92), the seat it flies to (a seat with a
+    /// player: F9/T343/GodItemDrop1999.js:28-29), what it paid. The client sets the god's drop position on the array itself
+    /// (F9/T343/GodManager1999.js:73-78): never for the silver god, which has none.
+    /// </summary>
+    public static JsonObject GodItems(IReadOnlyList<(int ItemId, short Seat, long Won)> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var list = new JsonArray();
+        foreach (var (itemId, seat, won) in items)
+        {
+            list.Add(new JsonObject { ["iid"] = BanCaFrames.Int(itemId), ["staId"] = BanCaFrames.Int(seat), ["grw"] = BanCaFrames.Int(won) });
+        }
+
+        return new JsonObject { ["requestId"] = BanCaFrames.Int(BanCaWire.GameBossAward), ["content"] = list };
+    }
+
+    /// <summary>
+    /// 2043 for a god popped (§5): <c>{w: true, r: [{staId, wam}]}</c> — the winner, a seat with a player (F9/T343/GoldenGod1999.js:192-195,
+    /// 247-248; F9/T343/SilverGod1999.js:56-59, 77-80), and the jackpot. Never <c>w: false</c>: a god swims out by itself, and a <c>w: false</c>
+    /// while the winner's popup is open breaks it (F9/T343/GodEffectLayer1999.js:57-69).
+    /// </summary>
+    public static JsonObject GodPopped(short winner, long amount) =>
+        BanCaFrames.Frame(BanCaWire.GameBossEnd, new JsonObject
+        {
+            ["w"] = true,
+            ["r"] = new JsonArray(new JsonObject { ["staId"] = BanCaFrames.Int(winner), ["wam"] = BanCaFrames.Int(amount) }),
+        });
+
+    /// <summary>2057 <c>{}</c> (§5): the golden god vanishes, its jackpot popped at another desk — its content not read.</summary>
+    public static JsonObject GoldenGodGone() => BanCaFrames.Frame(BanCaWire.GameGoldenGodGone, new JsonObject());
+
     /// <summary>The gem's item (<c>iid</c> 6): struck, Trấn Hải Thần dies — never a big win of its own (F9/T224/gfMiniBoss33.js:445).</summary>
     public const int GemItem = 6;
 

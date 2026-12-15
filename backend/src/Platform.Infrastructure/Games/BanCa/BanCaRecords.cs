@@ -259,6 +259,12 @@ public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Awa
 /// <summary>A dragon's visit at a desk as the database holds it, any host's rows: each session's balls (number, pay) and the pop.</summary>
 public sealed record BanCaDragonRows(IReadOnlyList<(long SessionId, int Ordinal, long Won)> Balls, (long SessionId, long Amount)? Pop);
 
+/// <summary>
+/// A god's visit at a desk as the database holds it, any host's rows (Hải Thần's room 4): the golden god's items — the session and the
+/// bullet that won each, its ItemID, what it paid — and the pop of its jackpot.
+/// </summary>
+public sealed record BanCaGodRows(IReadOnlyList<(long SessionId, long BulletId, int ItemId, long Won)> Items, (long SessionId, long Amount)? Pop);
+
 /// <summary>A desk's golden frog as its row holds it: its life, its stage (0–3; 4 popped until <paramref name="RearmsAt"/>).</summary>
 public sealed record BanCaFrogRow(int Life, int Stage, DateTimeOffset? RearmsAt);
 
@@ -272,7 +278,11 @@ public sealed record BanCaFrogPop(long SessionId, long Amount, BanCaCannon? Gun)
 public sealed record BanCaFrogRows(BanCaFrogRow? Frog, IReadOnlyList<BanCaFrogAward> Awards, BanCaFrogPop? Pop);
 
 /// <summary>A pop as the jackpot history shows it: when, the winner's name, the bullet that popped it, what the jackpot paid.</summary>
-public sealed record BanCaPopLine(DateTimeOffset At, string DisplayName, long Bet, long Amount);
+public sealed record BanCaPopLine(DateTimeOffset At, string DisplayName, long Bet, long Amount)
+{
+    /// <summary>Why it popped — which jackpot, in Hải Thần's history by its pops' causes — or null: a virtual pop, or a page of one room.</summary>
+    public BanCaPopCause? Cause { get; init; }
+}
 
 /// <summary>A page of a room's pops, and how many there are in all (the popup's pages).</summary>
 public sealed record BanCaPopPage(long Total, IReadOnlyList<BanCaPopLine> Lines);
@@ -283,8 +293,11 @@ public sealed record BanCaVirtualRoom(bool On, long Seed, IReadOnlyList<long> Be
 /// <summary>The guests' switch the admin sets (V349, docs/THIET-KE-BAN-CA.md §12.2): whether they come, and how many a desk at most.</summary>
 public sealed record BanCaBotSettings(bool Enabled, int MostPerDesk);
 
-/// <summary>A pop as the notices tell it (1008, 2036): its number, the room, what it paid, the winner's name.</summary>
-public sealed record BanCaPopNotice(long Id, short Room, long Amount, string DisplayName);
+/// <summary>
+/// A pop as the notices tell it (1008, 2036): its number, the room, what it paid, the winner's name; why it popped (which jackpot), at
+/// which desk and when — a golden god's pop vanishes the golden god of every other desk of its room that came before it (2057).
+/// </summary>
+public sealed record BanCaPopNotice(long Id, short Room, long Amount, string DisplayName, BanCaPopCause Cause, long DeskId, DateTimeOffset At);
 
 /// <summary>A jackpot a batch popped: what the jackpot held and paid into the winner's escrow, and the seed that refilled it.</summary>
 public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, BanCaPopCause Cause, long Bet, long Amount, long Reseed)

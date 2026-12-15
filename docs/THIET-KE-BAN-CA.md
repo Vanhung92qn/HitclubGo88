@@ -319,7 +319,9 @@ tiền và DB (P4b): §10.3.
     một Thần (`GodManager1999.js:23, 86-99`).
   - `WorldPlan.Dragon` (bool) thành `WorldPlan.Boss` (`RoomBoss`: None, Dragon, Frog, Gods). `BanCaRules` khẳng định Rồng chỉ ở phòng 3,
     Ếch hoặc Thần chỉ ở phòng 4. 400 phòng 4 = `Boss = Frog` (thế giới không đổi: ếch không phải cá của lịch).
-  - Phòng 4 của 2400 **chưa đăng ký** ở P4a: tới P4c (cùng bàn) mới có. Trước đó `PlanOf(Frog)` vẫn ném lỗi, sảnh vẫn trả 1002 {code:103}.
+  - Phòng 4 của 2400 đăng ký ở P4c, cùng lúc với bàn (§10.4): `PlanOf(Frog)` = thế giới phòng 1 với `Boss = Gods`.
+    `BanCaRules.RoomOf(RoomBoss)` tra phòng theo boss (2400: `RoomOf(Gods)` = 4; `RoomOf(Frog)` = null). Từ P4a tới P4b, `PlanOf(Frog)`
+    ném lỗi và sảnh trả 1002 {code:103}.
 - **Mỗi phát vào Thần Vàng** [ẢNH, LEAD Q1–Q3]: rút một lần trên **6·10^8** = 100 × 10 000 × 600 (600 = BCNN các hệ số):
   - Món i rơi nếu số rút nằm trong vạch của nó: `vạch_i = %ngân sách_i × (r − 10 %) × 600 / hệ số_i`. Tổng món trả đúng (r − 10 %)
     của viên ở **mọi** r 0..10 000 (kiểm bằng số nguyên). Nhà cái trả món; hũ không đổi khi món rơi. HĐ ghi: "lead chốt 15/12, ảnh
@@ -856,8 +858,8 @@ RTP phòng vượt 120 %. Nên:
 
 ### 10.3 Hũ của Thần — tiền và DB (2400 phòng 4; bước P4b, V605–V606; lead cổng duyệt 15/12: Q1, Q5, Q8, Q9, Q12, D1–D3)
 
-Luật ở §2.9. Bước này chỉ là nửa DB và tiền: công tắc 2400 vẫn đóng, `BanCaRules` của 2400 chưa có phòng 4 (P4c mới đăng ký), sảnh vẫn
-trả 1002 {code:103}.
+Luật ở §2.9. Bước này chỉ là nửa DB và tiền. Lúc P4b, công tắc 2400 vẫn đóng, `BanCaRules` của 2400 chưa có phòng 4 và sảnh vẫn trả
+1002 {code:103}. P4c đăng ký phòng 4 và nối bàn, dây (§10.4).
 
 - **Lược đồ (V605)**:
   - `game.banca_jackpot` có `pot_kind` (0 = hũ duy nhất của phòng, mọi dòng cũ; 79 = Thần Vàng; 39 = Thần Bạc) và `full_at` (trần; NULL
@@ -903,8 +905,40 @@ trả 1002 {code:103}.
     nhà cái giữ ≤ K của một lô mà lẽ ra hũ nhận (tiền không mất: nó chưa từng rời nhà cái; R4 vẫn im vì hũ đã từng đầy).
 - **Nén**: `banca_pop_kept` giữ `cause` (4/5) — pot suy được từ nguyên nhân, không cần cột; món loại 5 bị xoá cùng phiên. Test nén phòng
   Thần: sổ sạch, lần nổ giữ đúng nguyên nhân.
-- **Để bước sau**: lịch sử hũ và tin nổ (`ReadPopPageAsync`, `ReadPopsAfterAsync`, REST, 1008/2036 loại 79/39) — P4c; nổ ảo và trang
-  admin theo pot (`VirtualPops`, `BanCaAdmin`) — P4d. `ReadJackpotsAsync` vẫn chỉ đọc pot 0 (hai hũ Thần có `ReadPotsAsync` + chủ riêng).
+- **Để bước sau**: lịch sử hũ và tin nổ (`ReadPopPageAsync`, `ReadPopsAfterAsync`, REST, 1008/2036 loại 79/39) — xong ở P4c (§10.4); nổ
+  ảo và trang admin theo pot (`VirtualPops`, `BanCaAdmin`) — P4d. `ReadJackpotsAsync` vẫn chỉ đọc pot 0. Từ P4c nó chỉ đọc các phòng có
+  boss Rồng hoặc Ếch; hai hũ Thần đọc bằng `ReadGodJackpotsAsync`.
+
+### 10.4 Bàn và dây của phòng Thần (2400 phòng 4; bước P4c; lead cổng: Q7, Q8, Q9, Q11)
+
+Dây: `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §5.1, §6, §7. Bản 400 không đổi byte nào (`WorldGolden400`, các bài khung
+Sunwin, câu đối soát của 400).
+- **Theo boss, không theo tên phòng (Q11)**: `RoomKind.Frog = 4` giữ tên, có chú thích. Mọi nhánh hành vi của `BanCaDesk` đọc
+  `Boss => _world.Plan.Boss`: súng cóc, quyết định phát bắn, theo dõi ếch / Rồng / Thần, lô ghi, tầm nhìn khách, đọc định kỳ, 2002.
+  - `BanCaSeat` đặt `BanCaBatch.Gods = Boss == Gods` (D1 của P4b).
+  - Các chỗ `RoomKind.Frog` còn lại chỉ là định danh: khai báo và kiểm luật, "phòng có hũ" (gieo, mở bàn), dây riêng của Thiềm Thừ,
+    danh sách phòng của khách, ràng buộc DB.
+- **Đọc**:
+  - `BanCaJackpots` đọc hai hũ Thần mỗi lượt (`ReadGodJackpotsAsync`); tin mới có `GodsMoved`.
+  - Bàn đọc các dòng của lượt Thần (`ReadGodAsync`: món loại 5 và lần nổ nguyên nhân 4/5 của bàn) cùng lượt đọc định kỳ, từ lúc Thần đến
+    tới khi lượt Thần xong. Đọc ở bất kỳ host nào: món và lần nổ do host khác ghi cũng được kể lại.
+  - Tin nổ mang `Cause`, `DeskId`, `At` (`BanCaPopNotice`).
+- **Quyết định một phát** (`DecideGodLocked`):
+  - Thần Vàng: `GoldenGod.Hit` với hũ đã đọc. Chưa đọc ⇒ dùng `long.MaxValue`: món vẫn rơi, nổ thì không thể.
+  - Thần Bạc: `SilverGod.Hit` chỉ khi đã đọc hũ. Chưa đọc ⇒ trượt, không rút: chốt hỏng thì đóng.
+  - Đang ghi một lần nổ, hoặc lượt Thần đã xong ⇒ trượt.
+  - Nổ ⇒ `BanCaPopAsk(phòng, GoldenGod | SilverGod)`; store trả đúng số hũ giữ dưới khoá (Q9).
+- **Kể** (`MergeGodLocked`, mỗi món / lần nổ một lần, dù đến từ lô của host này hay từ DB):
+  - món ⇒ 2042 khi Thần còn trên đường;
+  - nổ ⇒ lượt Thần xong, id Thần vào danh sách chết. Bàn có ghế người thắng ⇒ 2043 `w: true`; không có ⇒ 2057 (quyết định của làn,
+    HĐ-B §5.1);
+  - Hũ Vàng nổ ở bàn khác sau lúc Thần đến (`GodsPoppedElsewhere`, Q7) ⇒ lượt xong, 2057 một lần;
+  - bơi hết đường mà lần đọc lúc `EndMs + DragonEndMarginMs` không thấy nổ ⇒ lượt xong, không khung nào.
+- **REST** (`BanCaJackpotAsk.Causes`): loại → nguyên nhân. Lần nổ thật đọc theo danh sách nguyên nhân (`ReadPopPageAsync` bản mới). Lần nổ
+  ảo chỉ trộn khi hỏi nguyên nhân 1 (Rồng); bản 400 (`Causes` null) giữ đường cũ.
+- **Kiểm**:
+  - `BanCaGodsTests`, 11 bài không DB, gồm M10–M14;
+  - bài socket `A_generation_B_room_4_tells_its_gods_as_Hai_Than_reads_them`: hai bàn, chạy trên PG thật, mọi lượt rút đặt trước.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 

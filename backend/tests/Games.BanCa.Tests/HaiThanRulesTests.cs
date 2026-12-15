@@ -132,15 +132,16 @@ public sealed class HaiThanRulesTests
         Assert.Equal(theirs.ParadeKinds, ours.ParadeKinds);
         Assert.Equal(theirs with { Kinds = ours.Kinds, ParadeKinds = ours.ParadeKinds, LuckyPercent = 3 }, ours);
         Assert.Equal(0, theirs.LuckyPercent);
-        Assert.Equal([RoomKind.Normal, RoomKind.Dragon], HaiThan.Rooms);
+        Assert.Equal([RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog], HaiThan.Rooms);
         Assert.Equal(ours with { Boss = RoomBoss.Dragon }, HaiThan.PlanOf(RoomKind.Dragon));
-        Assert.Throws<ArgumentOutOfRangeException>(() => HaiThan.PlanOf(RoomKind.Frog));
+        Assert.Equal(ours with { Boss = RoomBoss.Gods }, HaiThan.PlanOf(RoomKind.Frog));
+        Assert.Equal((RoomKind.Frog, (RoomKind?)null), (HaiThan.RoomOf(RoomBoss.Gods), HaiThan.RoomOf(RoomBoss.Frog)));
     }
 
     /// <summary>
     /// What the 1999 client cannot take, never sent (the contract's §10.8): kind 31, a kind it has no config for, FishID 320000 (its
-    /// "no catch", gfFishManager.js:161 — the last id of phase 31) — every fish of 40 phases of five seeds in rooms 1 and 3; every
-    /// fish swims at its kind's speed.
+    /// "no catch", gfFishManager.js:161 — the last id of phase 31) — every fish of 40 phases of five seeds in rooms 1, 3 and 4, the
+    /// dragon's and the gods' ids too; every fish swims at its kind's speed.
     /// </summary>
     [Fact]
     public void No_world_sends_kind_31_a_kind_the_client_lacks_or_fish_320000()
@@ -170,6 +171,12 @@ public sealed class HaiThanRulesTests
                     }
 
                     Assert.NotEqual(320_000, phase.Dragon?.FishId ?? 0);
+                    if (phase.God is { } god)
+                    {
+                        counted++;
+                        Assert.True(HaiThan.HasKind(god.Kind), $"kind {god.Kind}");
+                        Assert.NotEqual(320_000, god.FishId);
+                    }
                 }
 
                 Assert.Null(world.Find(320_000));
@@ -208,15 +215,16 @@ public sealed class HaiThanRulesTests
     }
 
     [Fact]
-    public void Seven_levels_in_rooms_1_and_3_and_no_more()
+    public void Seven_levels_in_rooms_1_3_and_4_and_no_more()
     {
         long[] room1 = [100, 200, 500, 1_000, 2_000, 5_000, 10_000];
         long[] room3 = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000];
         Assert.Equal(7, HaiThan.MostBetLevels);
-        Rooms.Validate(HaiThan, [new RoomRules(RoomKind.Normal, room1, 9_600), new RoomRules(RoomKind.Dragon, room3, 9_600)]);
+        Rooms.Validate(HaiThan, [new RoomRules(RoomKind.Normal, room1, 9_600), new RoomRules(RoomKind.Dragon, room3, 9_600), new RoomRules(RoomKind.Frog, room3, 9_600)]);
 
         Assert.Throws<ArgumentException>(() => Rooms.Validate(HaiThan, [new RoomRules(RoomKind.Normal, [.. room1, 20_000], 9_600)]));
-        Assert.Throws<ArgumentException>(() => Rooms.Validate(HaiThan, [new RoomRules(RoomKind.Frog, room3, 9_600)]));
+        Assert.Throws<ArgumentException>(() => Rooms.Validate(HaiThan, [new RoomRules(RoomKind.Frog, [.. room3, 200_000], 9_600)]));
+        Assert.Throws<ArgumentException>(() => Rooms.Validate(HaiThan, [new RoomRules((RoomKind)2, room3, 9_600)]));
         Rooms.Validate(ThiemThu, [new RoomRules(RoomKind.Normal, [.. room1, 20_000], 9_600)]);
     }
 

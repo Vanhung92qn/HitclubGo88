@@ -21,7 +21,7 @@ internal sealed partial class BanCaJackpotSeeder(
     TimeProvider time,
     ILogger<BanCaJackpotSeeder> logger) : BackgroundService
 {
-    /// <summary>The rooms that have a jackpot, of those the version has (<see cref="BanCaRules.Rooms"/>): Thiềm Thừ's 3 and 4, Hải Thần's 3.</summary>
+    /// <summary>The rooms that have a jackpot, of those the version has (<see cref="BanCaRules.Rooms"/>): Thiềm Thừ's 3 and 4, Hải Thần's 3 and 4 (the gods' two).</summary>
     private readonly RoomKind[] _rooms = [.. BanCaRules.Of(version.GameId).Rooms.Where(room => room is RoomKind.Dragon or RoomKind.Frog)];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

@@ -34,7 +34,7 @@ public sealed class BanCaVersionNewsTests
     }
 
     private static BanCaJackpotNews News(short gameId, long amount) =>
-        new(gameId, new Dictionary<RoomKind, long> { [RoomKind.Dragon] = amount }, Moved: true, [new BanCaPopNotice(amount, (short)RoomKind.Dragon, amount, "a player")]);
+        new(gameId, new Dictionary<RoomKind, long> { [RoomKind.Dragon] = amount }, Moved: true, [new BanCaPopNotice(amount, (short)RoomKind.Dragon, amount, "a player", BanCaPopCause.DragonBall, 1, DateTimeOffset.UnixEpoch)]);
 
     /// <summary>A socket of one version: the news it was told.</summary>
     private sealed class NewsSocket(short GameId, long PlayerId) : IBanCaSocket

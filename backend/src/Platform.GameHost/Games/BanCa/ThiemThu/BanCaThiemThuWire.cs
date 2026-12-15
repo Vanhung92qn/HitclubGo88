@@ -30,6 +30,21 @@ internal sealed class BanCaThiemThuWire : IBanCaWire
     /// <summary>The bundle never opens the popup: nothing (docs §15).</summary>
     public JsonObject? AutoBot() => null;
 
+    /// <summary>None: Thiềm Thừ has no gods.</summary>
+    public IReadOnlyList<JsonObject> GodJackpots(int requestId, IReadOnlyDictionary<BanCaPot, long> gods) => [];
+
+    /// <summary>The frame as it is: Thiềm Thừ has no gods.</summary>
+    public JsonObject WithGodCeilings(JsonObject frame, IReadOnlyList<BanCaPotRow> pots) => frame;
+
+    /// <summary>None: Thiềm Thừ has no gods.</summary>
+    public JsonObject? GodItems(GodVisit visit, IReadOnlyList<(int ItemId, short Seat, long Won)> items) => null;
+
+    /// <summary>None: Thiềm Thừ has no gods.</summary>
+    public JsonObject? GodPopped(short winner, long amount) => null;
+
+    /// <summary>None: Thiềm Thừ has no gods.</summary>
+    public JsonObject? GodGone() => null;
+
     /// <summary>2002 as it always was: no <c>lpf</c> without a parade (docs §5.3).</summary>
     public JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats) => BanCaFrames.Board(serverTime, room, seats);
 

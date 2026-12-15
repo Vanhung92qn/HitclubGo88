@@ -36,6 +36,12 @@ internal sealed record BanCaServices(
     /// </summary>
     public Func<short, RoomKind, long?> JackpotOf { get; init; } = (_, _) => null;
 
+    /// <summary>
+    /// A version's god's jackpot (its pot) as this host last read it (<see cref="BanCaJackpots"/>), or null: never read, or none. For
+    /// display and a god's draw only: the pop itself reads the jackpot under its lock.
+    /// </summary>
+    public Func<short, BanCaPot, long?> GodJackpotOf { get; init; } = (_, _) => null;
+
     /// <summary>Whether the admin's levers act (docs §11): only while public sign-up is closed — none where nobody says so.</summary>
     public Func<bool> LeversOn { get; init; } = () => false;
 
@@ -85,9 +91,12 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
     /// <summary>
     /// The rooms served: the version's (<see cref="BanCaRules.Rooms"/>) — Thiềm Thừ's normal one, the dragon's and the frog's; Hải Thần's
-    /// normal one and the dragon's.
+    /// normal one, the dragon's and the gods'.
     /// </summary>
     private readonly IReadOnlyList<RoomKind> _rooms = BanCaRules.Of(dialect.GameId).Rooms;
+
+    /// <summary>The version's room of the gods (<see cref="RoomBoss.Gods"/>: Hải Thần's room 4), or null: none.</summary>
+    private readonly RoomKind? _godsRoom = BanCaRules.Of(dialect.GameId).RoomOf(RoomBoss.Gods);
 
     private readonly Channel<BanCaRequest> _requests = Channel.CreateBounded<BanCaRequest>(
         new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
@@ -171,11 +180,16 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
     public void Close(Closing closing) => _ = connection.CloseAsync(closing);
 
-    /// <summary>The jackpots' labels when they moved (1007), and a notice for each pop (1008).</summary>
+    /// <summary>The gods' jackpots' labels when they moved (1012), the jackpots' when they moved (1007), and a notice for each pop (1008).</summary>
     public void Jackpots(BanCaJackpotNews news)
     {
         ArgumentNullException.ThrowIfNull(news);
         var frames = new List<JsonObject>();
+        if (news.GodsMoved)
+        {
+            frames.AddRange(dialect.Wire.GodJackpots(BanCaWire.LobbyGodJackpot, news.Gods));
+        }
+
         if (news.Moved)
         {
             frames.Add(dialect.Wire.LobbyJackpots(news.Amounts));
@@ -195,30 +209,44 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
         _ => EnterAsync(request.Text("kind"), cancellationToken),
     };
 
-    /// <summary>1031 ⇒ 1001 then 1007 (docs §3.1–§3.3): the client waits for 1001 with no limit; 1007 comes before any room.</summary>
+    /// <summary>
+    /// 1031 ⇒ 1001 then 1007 (docs §3.1–§3.3): the client waits for 1001 with no limit; 1007 comes before any room. With a room of the
+    /// gods (HĐ-B §2.1, §2.2): 1001 carries their jackpots' ceilings, and their labels (1012, one a god) come BEFORE 1007 — 1007 relabels
+    /// both gods from what 1012 left (F9/T339/LobbyJackpotHandler1999.js:60-104).
+    /// </summary>
     private async Task<JsonObject[]> LoginAsync(CancellationToken cancellationToken)
     {
         var wallet = await WalletAsync(cancellationToken);
         var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken);
         var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(GameId, ct), cancellationToken);
+        var gods = await services.Database.BoundedAsync(ct => services.Store.ReadGodJackpotsAsync(GameId, ct), cancellationToken);
         var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, dialect.Wire.AvatarOf(player.PlayerId, player.AvatarId), wallet);
-        return
-        [
-            BanCaFrames.LobbyLogin(
-                lobbyPlayer,
-                services.Time.GetUtcNow().ToUnixTimeMilliseconds(),
-                // Only the jackpot history's betIDs (docs §13): the levels of the two jackpot rooms.
-                Rooms.Of(rooms, RoomKind.Dragon).Bets,
-                DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon))),
-            dialect.Wire.LobbyJackpots(jackpots),
-        ];
+        var login = BanCaFrames.LobbyLogin(
+            lobbyPlayer,
+            services.Time.GetUtcNow().ToUnixTimeMilliseconds(),
+            // Only the jackpot history's betIDs (docs §13): the levels of the two jackpot rooms.
+            Rooms.Of(rooms, RoomKind.Dragon).Bets,
+            DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)));
+        return [await WithGodCeilingsAsync(login, cancellationToken), .. dialect.Wire.GodJackpots(BanCaWire.LobbyGodJackpot, gods), dialect.Wire.LobbyJackpots(jackpots)];
     }
 
-    /// <summary>1005: the app shown again in the lobby (CC/r054/gfLobbyLayer.ts:95-97) — the wallet, read again.</summary>
+    /// <summary>1005: the app shown again in the lobby (CC/r054/gfLobbyLayer.ts:95-97) — the wallet, read again; the gods' ceilings as 1001's.</summary>
     private async Task<JsonObject[]> ResumeAsync(CancellationToken cancellationToken)
     {
         var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken);
-        return [BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)))];
+        return [await WithGodCeilingsAsync(BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon))), cancellationToken)];
+    }
+
+    /// <summary>The frame with the room of the gods' ceilings (<see cref="IBanCaWire.WithGodCeilings"/>); as it is without such a room.</summary>
+    private async Task<JsonObject> WithGodCeilingsAsync(JsonObject frame, CancellationToken cancellationToken)
+    {
+        if (_godsRoom is not { } room)
+        {
+            return frame;
+        }
+
+        var pots = await services.Database.BoundedAsync(ct => services.Store.ReadPotsAsync(GameId, room, ct), cancellationToken);
+        return dialect.Wire.WithGodCeilings(frame, pots);
     }
 
     /// <summary>

@@ -430,7 +430,12 @@ internal sealed partial class BanCaSeat
         {
             if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count + _cannonShots.Count > 0)
             {
-                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds]) { Lasers = [.. _lasers], CannonShots = [.. _cannonShots] };
+                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds])
+                {
+                    Lasers = [.. _lasers],
+                    CannonShots = [.. _cannonShots],
+                    Gods = _desk.Boss == RoomBoss.Gods,
+                };
                 _inFlightShots = [.. _shots.Select(shot => shot.BulletId)];
                 _shots.Clear();
                 _hits.Clear();

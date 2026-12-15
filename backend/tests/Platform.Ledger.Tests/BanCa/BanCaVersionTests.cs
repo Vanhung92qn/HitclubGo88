@@ -126,16 +126,17 @@ public sealed class BanCaVersionTests(PostgresFixture fixture)
 
     /// <summary>
     /// Hải Thần's room 4 is in the database (V605): its row, the gods' two jackpots — Golden 79 and Silver 39, full at 80 000 000 and
-    /// 10 000 000 — and no jackpot of the room's own; a desk of it seeds both, each under its owner and key with the pot in them. Its rules are
-    /// not yet in the family's code (<see cref="BanCaRules.Rooms"/> of 2400: rooms 1 and 3), so no host opens it.
+    /// 10 000 000 — and no jackpot of the room's own; a desk of it seeds both, each under its owner and key with the pot in them. Its rules
+    /// have it since step P4c (<see cref="BanCaRules.Rooms"/> of 2400: rooms 1, 3 and 4, room 4's boss the gods), so its hosts open it.
     /// </summary>
     [Fact]
-    public async Task Hai_Than_has_room_4_with_the_gods_jackpots_in_the_database_and_not_yet_in_its_rules()
+    public async Task Hai_Than_has_room_4_with_the_gods_jackpots_in_the_database_and_in_its_rules()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BanCaWorld.CreateAsync(db, Ct);
 
-        Assert.Equal([RoomKind.Normal, RoomKind.Dragon], BanCaRules.Of(BanCaVersions.HaiThanGameId).Rooms);
+        Assert.Equal([RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog], BanCaRules.Of(BanCaVersions.HaiThanGameId).Rooms);
+        Assert.Equal(RoomBoss.Gods, BanCaRules.Of(BanCaVersions.HaiThanGameId).PlanOf(RoomKind.Frog).Boss);
         Assert.Equal(
             [RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog],
             (await world.Store.ReadRoomsAsync(BanCaVersions.HaiThanGameId, Ct)).Select(room => room.Kind));

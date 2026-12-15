@@ -156,47 +156,51 @@ public sealed partial class BanCaGatewayTests
     }
 
     /// <summary>
-    /// Hải Thần has rooms 1 and 3 (docs/cong/go88/HOP-DONG-BAN-CA.md §0): its room 4 is refused with 1002 {code:103} — no session, nothing
-    /// bought in —, its room 3 opens a session of 2400 at a dragon's desk.
+    /// Hải Thần has rooms 1, 3 and 4 (docs/cong/go88/HOP-DONG-BAN-CA.md §0): a room it has not is refused with 1002 {code:103} — no session,
+    /// nothing bought in —, its room 3 opens a session of 2400 at a dragon's desk, its room 4 at a desk of the gods.
     /// </summary>
     [Fact]
-    public async Task A_generation_B_lobby_refuses_room_4_and_serves_room_3()
+    public async Task A_generation_B_lobby_serves_rooms_3_and_4_and_refuses_a_room_it_has_not()
     {
         await using var host = await GenerationBHostAsync();
         var player = await host.SignUpAsync("bancagw46", "hunter46");
         await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.Signature));
 
-        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "4" });
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "2" });
         Assert.Equal("""{"requestId":1002,"content":{"code":103}}""", Plain(await lobby.ReceiveAsync()));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_session"));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_desk"));
         Assert.Equal(Grant, await host.MainAsync(player.PlayerId));
 
-        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
-        Assert.Equal(3, (await lobby.ReceiveAsync())["content"]!["kind"]!.GetValue<long>());
-        Assert.Equal($"{BanCaVersions.HaiThanGameId}:{(short)RoomKind.Dragon}", await host.Db.ScalarAsync<string>(
-            $"SELECT d.game_id || ':' || d.room_kind FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId}"));
+        foreach (var room in new[] { RoomKind.Dragon, RoomKind.Frog })
+        {
+            await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = ((int)room).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            Assert.Equal((int)room, (await lobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["kind"]!.GetValue<long>());
+            Assert.Equal($"{BanCaVersions.HaiThanGameId}:{(short)room}", await host.Db.ScalarAsync<string>(
+                $"SELECT d.game_id || ':' || d.room_kind FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId} AND s.status = 1"));
+        }
     }
 
     /// <summary>
-    /// A generation-B host's seeder seeds Hải Thần's one jackpot room, 3, once, and ends: no room 4 to seed (not in its rules until step P4c,
-    /// though V605 put the room and its gods' two jackpots in the database), and nothing of
-    /// Thiềm Thừ's.
+    /// A generation-B host's seeder seeds Hải Thần's jackpots once, and ends: room 3's, and room 4's two — the gods', each under its own key
+    /// and owner (V605) —, and nothing of Thiềm Thừ's.
     /// </summary>
     [Fact]
-    public async Task A_generation_B_hosts_seeder_seeds_Hai_Thans_dragon_jackpot_and_ends()
+    public async Task A_generation_B_hosts_seeder_seeds_Hai_Thans_jackpots_and_ends()
     {
         await using var host = await GenerationBHostAsync();
         var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
 
         Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
         await seeder.ExecuteTask!;
+        var (game, dragon) = (BanCaVersions.HaiThanGameId, BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon));
+        var (silver, golden) = (BanCaGame.JackpotOwnerOf(game, RoomKind.Frog, BanCaPot.Silver), BanCaGame.JackpotOwnerOf(game, RoomKind.Frog, BanCaPot.Golden));
         Assert.Equal(
-            $"banca:seed:{BanCaVersions.HaiThanGameId}:3|{BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon)}",
+            $"banca:seed:{game}:3,banca:seed:{game}:4:39,banca:seed:{game}:4:79|{dragon},{silver},{golden}",
             await host.Db.ScalarAsync<string>(
                 """
-                SELECT (SELECT string_agg(idempotency_key, ',') FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%')
-                    || '|' || (SELECT string_agg(owner_id::text, ',') FROM ledger.account WHERE kind = 40)
+                SELECT (SELECT string_agg(idempotency_key, ',' ORDER BY idempotency_key) FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%')
+                    || '|' || (SELECT string_agg(owner_id::text, ',' ORDER BY owner_id) FROM ledger.account WHERE kind = 40)
                 """));
     }
 
@@ -229,10 +233,12 @@ public sealed partial class BanCaGatewayTests
         await mateLobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
         var mateTicket = (await mateLobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
 
-        // The hunter's lobby: the avatar it chose; 1007 the dragon's seed (Hải Thần's own), an object.
+        // The hunter's lobby: the avatar it chose; the gods' two jackpots (1012), then 1007 the dragon's seed (Hải Thần's own), objects.
         await using var watcher = await host.ConnectAsync(Lobby(hunter.Tokens.Signature));
         await watcher.SendAsync(BanCaWire.LobbyOpen, HaiThanOpen());
         Assert.Equal("Avatar19", (await watcher.ReceiveUntilAsync(BanCaWire.LobbyLogin))["content"]!["av"]!.GetValue<string>());
+        Assert.Equal("""{"requestId":1012,"content":{"kind":79,"am":10000000}}""", Plain(await watcher.ReceiveAsync()));
+        Assert.Equal("""{"requestId":1012,"content":{"kind":39,"am":2000000}}""", Plain(await watcher.ReceiveAsync()));
         Assert.Equal($$$"""{"requestId":1007,"content":{"am":{{{seed}}}}}""", Plain(await watcher.ReceiveAsync()));
 
         // Both seated in room 3, at one desk: 2033 {am}.
@@ -590,6 +596,142 @@ public sealed partial class BanCaGatewayTests
         Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri($"/jackpothistory/fish?type=MAJOR-FORTUNE&betIds={levels}", UriKind.Relative), Ct));
         using var sunwins = await http.GetAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=3", UriKind.Relative), Ct);
         Assert.Equal(System.Net.HttpStatusCode.NotFound, sunwins.StatusCode);
+    }
+
+    /// <summary>
+    /// Hải Thần's room 4, "Đón Lộc Thần Tiền", told by a generation-B host (step P4c; docs/cong/go88/HOP-DONG-BAN-CA.md §2.1, §2.2, §5, §6,
+    /// §7), every draw planned: the lobby's 1001 with the gods' ceilings (<c>jpifn</c>) and their two jackpots (1012) BEFORE 1007; a desk of
+    /// the room — never a frog's row — with <c>jpifn</c> in its 2001, the golden god in its 2002 (<c>ip</c>, <c>dur</c>, no points), the
+    /// gods' 2034 once read and never 2033; a hit's item told 2042, then its wallet; the golden jackpot popped at ANOTHER desk of the room —
+    /// 2043 to its winner, the banner 79 to every desk and lobby —: here the golden god vanishes (2057) and a hit on it misses; the history
+    /// types the pop FORTUNE.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_room_4_tells_its_gods_as_Hai_Than_reads_them()
+    {
+        var draws = new PlannedDraws();
+        await using var host = await GenerationBHostAsync(draws: draws);
+        var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
+        Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
+
+        // The hunter's lobby: 1001 with jpifn, the gods' two jackpots, then 1007.
+        var hunter = await host.SignUpAsync("bancagw60", "thanvang60");
+        await using var lobby = await host.ConnectAsync(Lobby(hunter.Tokens.Signature));
+        var lobbyHeard = lobby.Listen();
+        await lobby.SendAsync(BanCaWire.LobbyOpen, HaiThanOpen());
+        var login = await HeardAsync(lobbyHeard, frame => Id(frame) == BanCaWire.LobbyLogin);
+        Assert.Equal("""{"79":80000000,"39":10000000}""", login["content"]!["jpifn"]!.ToJsonString());
+        await HeardAsync(lobbyHeard, frame => Id(frame) == BanCaWire.LobbyJackpot);
+        Assert.Equal(
+            ["""{"requestId":1012,"content":{"kind":79,"am":10000000}}""", """{"requestId":1012,"content":{"kind":39,"am":2000000}}""", "1007"],
+            lobbyHeard.SkipWhile(frame => Id(frame) != BanCaWire.LobbyLogin).Skip(1).Take(3).Select(frame => Id(frame) == BanCaWire.LobbyJackpot ? "1007" : Plain(frame)));
+
+        // Desk A: the hunter and three more, full; the popper's room 4 opens desk B. (The hunter's lobby is listened to: its 1006 is heard.)
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "4" });
+        var ticket = (await HeardAsync(lobbyHeard, frame => Id(frame) == BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
+        var fillers = new List<GfClient>();
+        for (var index = 0; index < 3; index++)
+        {
+            var filler = await host.SignUpAsync($"bancagw6{index + 1}", $"thanbac6{index + 1}");
+            var fillerLobby = await host.ConnectAsync(Lobby(filler.Tokens.Signature));
+            fillers.Add(fillerLobby);
+            await RoomTicketAsync(fillerLobby, "4");
+        }
+
+        var popper = await host.SignUpAsync("bancagw64", "nohu64");
+        await using var popperLobby = await host.ConnectAsync(Lobby(popper.Tokens.Signature));
+        var popperTicket = await RoomTicketAsync(popperLobby, "4");
+        var (session, god) = await MoveWorldToGoldenGodAsync(host, hunter.PlayerId);
+        var (popperSession, popperGod) = await MoveWorldToGoldenGodAsync(host, popper.PlayerId);
+        Assert.NotEqual(session.DeskId, popperSession.DeskId);
+        Assert.Equal(2L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_desk WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = 4"));
+
+        // The hunter sits at desk A: jpifn in 2001; the golden god along its path in 2002, no frog; 2034 once the host read the gods.
+        await using var seat = await host.ConnectAsync(ticket);
+        var heard = seat.Listen();
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var joined = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameLogin))["content"]!;
+        Assert.Equal((4L, """{"79":80000000,"39":10000000}"""), (joined["kind"]!.GetValue<long>(), joined["jpifn"]!.ToJsonString()));
+        var board = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!["rd"]!["lf"]!.AsArray();
+        var shown = board.Single(fish => fish!["fid"]!.GetValue<long>() == god.FishId)!;
+        Assert.Equal(
+            (79L, (long)god.Path, (long)god.DurationMs, "[]"),
+            (shown["fkd"]!.GetValue<long>(), shown["ip"]!.GetValue<long>(), shown["dur"]!.GetValue<long>(), shown["pos"]!.ToJsonString()));
+        Assert.DoesNotContain(board, fish => fish!["fkd"]!.GetValue<long>() == FishKinds.GoldenFrog);
+        await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameGodJackpot && frame["content"]!["kind"]!.GetValue<long>() == 39);
+        Assert.Equal(
+            """{"requestId":2034,"content":{"kind":79,"am":10000000}}""",
+            Plain(heard.First(frame => Id(frame) == BanCaWire.GameGodJackpot)));
+
+        // The popper sits at desk B.
+        await using var popperSeat = await host.ConnectAsync(popperTicket);
+        var popperHeard = popperSeat.Listen();
+        await popperSeat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await HeardAsync(popperHeard, frame => Id(frame) == BanCaWire.GameBoard);
+
+        // An item (ItemID 1, ×2): 2042 to the hunter's seat, then the wallet.
+        draws.Plan(0);
+        await seat.SendAsync(BanCaWire.GameFire, Shot(1, 1_000));
+        await seat.SendAsync(BanCaWire.GameCatchFish, HitOn(god.FishId, 1));
+        var item = await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameBossAward);
+        Assert.Equal("""{"requestId":2042,"content":[{"iid":1,"staId":0,"grw":2000}]}""", Plain(item));
+        await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameWallet, skip: heard.TakeWhile(frame => !ReferenceEquals(frame, item)).Count(frame => Id(frame) == BanCaWire.GameWallet));
+        Assert.Equal("5:1:2000", await host.Db.ScalarAsync<string>($"SELECT kind || ':' || ordinal || ':' || won FROM game.banca_award WHERE session_id = {session.Id}"));
+
+        // The popper pops the golden jackpot at desk B: 2043 to it; the banner 79 at desk A and in the lobby; 2057 at desk A.
+        draws.Plan(GoldenGod.ItemDraw - 1, 0);
+        await popperSeat.SendAsync(BanCaWire.GameFire, Shot(1, 1_000));
+        await popperSeat.SendAsync(BanCaWire.GameCatchFish, HitOn(popperGod.FishId, 1));
+        var end = await HeardAsync(popperHeard, frame => Id(frame) == BanCaWire.GameBossEnd);
+        var amount = await host.Db.ScalarAsync<long>($"SELECT amount FROM game.banca_pop WHERE cause = 4 AND pot_kind = 79 AND session_id = {popperSession.Id}");
+        Assert.True(amount >= 10_000_000, $"popped {amount}");
+        Assert.Equal($$$"""{"requestId":2043,"content":{"w":true,"r":[{"staId":0,"wam":{{{amount}}}}]}}""", Plain(end));
+        var notice = $$$"""{"typ":1,"data":["nohu64",{{{amount}}},79]}""";
+        Assert.Equal(notice, Plain((await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameNotify))["content"]!.AsObject()));
+        Assert.Equal(notice, Plain((await HeardAsync(lobbyHeard, frame => Id(frame) == BanCaWire.LobbyNotify))["content"]!.AsObject()));
+        Assert.Equal("""{"requestId":2057,"content":{}}""", Plain(await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameGoldenGodGone)));
+        Assert.DoesNotContain(heard, frame => Id(frame) == BanCaWire.GameBossEnd);
+        Assert.DoesNotContain(popperHeard, frame => Id(frame) == BanCaWire.GameGoldenGodGone);
+
+        // Desk A's golden god is gone: a hit on it misses, whatever the draw.
+        draws.Plan(0);
+        await seat.SendAsync(BanCaWire.GameFire, Shot(2, 1_000));
+        await seat.SendAsync(BanCaWire.GameCatchFish, HitOn(god.FishId, 2));
+        await host.UntilAsync($"SELECT count(*) = 1 FROM game.banca_bullet WHERE session_id = {session.Id} AND bullet_id = 2 AND outcome IS NOT NULL");
+        Assert.Equal("1|1", await host.Db.ScalarAsync<string>(
+            $"SELECT (SELECT outcome FROM game.banca_bullet WHERE session_id = {session.Id} AND bullet_id = 2) || '|' || (SELECT count(*) FROM game.banca_award WHERE session_id = {session.Id})"));
+        Assert.Single(heard, frame => Id(frame) == BanCaWire.GameBossAward);
+
+        // Never a room jackpot's 2033 here; no frog's row; the history types the pop FORTUNE.
+        Assert.DoesNotContain(heard.Concat(popperHeard), frame => Id(frame) == BanCaWire.GameJackpot);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_frog"));
+        using var http = host.CreateClient();
+        var page = JsonNode.Parse(await http.GetStringAsync(new Uri("/jackpothistory/fish?serviceId=ktf_1999&from=0&size=4&type=FORTUNE&betIds=&c=VND", UriKind.Relative), Ct))!;
+        Assert.Equal(1L, page["total"]!.GetValue<long>());
+        var row = page["data"]![0]!;
+        Assert.Equal(("nohu64", 1_000L, amount, "FORTUNE"), (row["dn"]!.GetValue<string>(), row["betAmt"]!.GetValue<long>(), row["jpAmt"]!.GetValue<long>(), row["jpType"]!.GetValue<string>()));
+        Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/jackpothistory/fish?type=MAJOR&betIds=", UriKind.Relative), Ct));
+
+        foreach (var filler in fillers)
+        {
+            await filler.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// The player's desk (Hải Thần's room 4) moved — as the owner, its guard off — so that now is 2 s into its first golden god's visit; the
+    /// desk is opened on the host by the first 3001, which reads the moved row.
+    /// </summary>
+    private static async Task<(BanCaSessionRow Session, GodVisit God)> MoveWorldToGoldenGodAsync(BanCaHost host, long playerId)
+    {
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(playerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        Assert.Equal((BanCaVersions.HaiThanGameId, RoomKind.Frog), (desk.GameId, desk.Room));
+        var world = BanCaHaiThanRules.Rules.WorldOf(desk.Seed, RoomKind.Frog);
+        var god = Enumerable.Range(0, 40).Select(index => world.Phase(index * 2).God).First(visit => visit is { Golden: true })!;
+        await ReplicaAsync(host, $"UPDATE game.banca_desk SET world_started_at = to_timestamp({Now() - (god.AtMs + 2_000)} / 1000.0) WHERE id = {desk.Id}");
+        return (session, god);
     }
 
     /// <summary>Every frame up to the answer of a ping sent last, that answer included.</summary>

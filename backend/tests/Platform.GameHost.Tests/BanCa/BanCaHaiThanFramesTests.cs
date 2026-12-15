@@ -46,21 +46,31 @@ public sealed class BanCaHaiThanFramesTests
     }
 
     /// <summary>
-    /// §10.6: <c>[name, amount, 32]</c> — the name a string, the amount second, the banner last (F9/T336/Config1999.js:85-88), to a lobby
-    /// (1008) and to a desk (2036); room 4's pop has no banner in this bundle: no notice.
+    /// §6, §10.6: <c>[name, amount, banner]</c> — the name a string, the amount second, the banner last (F9/T336/Config1999.js:85-88), to a
+    /// lobby (1008) and to a desk (2036): the banner of the pop's jackpot by its cause — the dragon's 32, the golden god's 79, the silver
+    /// god's 39; a frog's pop has no banner in this bundle: no notice.
     /// </summary>
     [Fact]
-    public void Hai_Thans_notice_is_name_amount_and_the_dragons_banner()
+    public void Hai_Thans_notice_is_name_amount_and_its_jackpots_banner()
     {
         Assert.Equal(
             """{"requestId":1008,"content":{"typ":1,"data":["Teo",50000000,32]}}""",
-            RoundTrip(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, new BanCaPopNotice(1, (short)RoomKind.Dragon, 50_000_000, "Teo"))!));
+            RoundTrip(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, Pop(1, RoomKind.Dragon, 50_000_000, BanCaPopCause.DragonBall))!));
         Assert.Equal(
             """{"requestId":2036,"content":{"typ":1,"data":["Teo",7,32]}}""",
-            RoundTrip(HaiThan.JackpotNotice(BanCaWire.GameNotify, new BanCaPopNotice(2, (short)RoomKind.Dragon, 7, "Teo"))!));
-        Assert.Null(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, new BanCaPopNotice(3, (short)RoomKind.Frog, 7, "Teo")));
-        Assert.Null(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, new BanCaPopNotice(4, (short)RoomKind.Normal, 7, "Teo")));
+            RoundTrip(HaiThan.JackpotNotice(BanCaWire.GameNotify, Pop(2, RoomKind.Dragon, 7, BanCaPopCause.DragonBall))!));
+        Assert.Equal(
+            """{"requestId":1008,"content":{"typ":1,"data":["Teo",80000000,79]}}""",
+            RoundTrip(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, Pop(3, RoomKind.Frog, 80_000_000, BanCaPopCause.GoldenGod))!));
+        Assert.Equal(
+            """{"requestId":2036,"content":{"typ":1,"data":["Teo",9,39]}}""",
+            RoundTrip(HaiThan.JackpotNotice(BanCaWire.GameNotify, Pop(4, RoomKind.Frog, 9, BanCaPopCause.SilverGod))!));
+        Assert.Null(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, Pop(5, RoomKind.Frog, 7, BanCaPopCause.FrogStage)));
+        Assert.Null(HaiThan.JackpotNotice(BanCaWire.LobbyNotify, Pop(6, RoomKind.Frog, 7, BanCaPopCause.FrogCritical)));
     }
+
+    private static BanCaPopNotice Pop(long id, RoomKind room, long amount, BanCaPopCause cause) =>
+        new(id, (short)room, amount, "Teo", cause, 1, DateTimeOffset.UnixEpoch);
 
     /// <summary>§10.1: 2048 is answered <c>{}</c> — its fish list and its time default (PopupAutoBotSetting1999.js:396-414).</summary>
     [Fact]
@@ -144,7 +154,7 @@ public sealed class BanCaHaiThanFramesTests
         {
             foreach (var requestId in new[] { BanCaWire.LobbyNotify, BanCaWire.GameNotify })
             {
-                var told = ThiemThu.JackpotNotice(requestId, new BanCaPopNotice(1, (short)room, 50_000_000, "Teo"))!;
+                var told = ThiemThu.JackpotNotice(requestId, Pop(1, room, 50_000_000, room == RoomKind.Dragon ? BanCaPopCause.DragonBall : BanCaPopCause.FrogStage))!;
                 Assert.Equal(
                     WireCodec.EncodeMessagePack(BanCaFrames.JackpotNotice(requestId, "Teo", kind, 50_000_000)).ToArray(),
                     WireCodec.EncodeMessagePack(told).ToArray());

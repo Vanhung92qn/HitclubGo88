@@ -43,7 +43,7 @@ internal static class BanCaRest
             return;
         }
 
-        var (room, bets) = ((short)ask.Room, ask.Bets);
+        var (room, bets, causes) = ((short)ask.Room, ask.Bets, ask.Causes);
         var from = Bounded(query["from"].ToString(), 0, 0, MostFrom);
         var size = Bounded(query["size"].ToString(), 5, 1, MostSize);
         try
@@ -51,14 +51,20 @@ internal static class BanCaRest
             var page = await services.Database.BoundedAsync(
                 async ct =>
                 {
-                    var invented = Filtered(await virtualHistory.ShownAsync(ask.Room, ct).ConfigureAwait(false), bets);
+                    // The room's virtual pops (§12.3): among the dragon's when the jackpots asked by cause name it.
+                    var invented = causes is null || causes.ContainsKey(BanCaPopCause.DragonBall)
+                        ? Filtered(await virtualHistory.ShownAsync(ask.Room, ct).ConfigureAwait(false), bets)
+                        : [];
+                    Task<BanCaPopPage> RealAsync(int first, int count) => causes is null
+                        ? services.Store.ReadPopPageAsync(version.GameId, room, bets, first, count, ct)
+                        : services.Store.ReadPopPageAsync(version.GameId, [.. causes.Keys], bets, first, count, ct);
                     return invented.Count == 0
-                        ? await services.Store.ReadPopPageAsync(version.GameId, room, bets, from, size, ct).ConfigureAwait(false)
-                        : Merge(await services.Store.ReadPopPageAsync(version.GameId, room, bets, 0, checked(from + size), ct).ConfigureAwait(false), invented, from, size);
+                        ? await RealAsync(from, size).ConfigureAwait(false)
+                        : Merge(await RealAsync(0, checked(from + size)).ConfigureAwait(false), invented, from, size);
                 },
                 http.RequestAborted);
             await http.Response.WriteAsJsonAsync(
-                new JackpotPage(page.Total, [.. page.Lines.Select(line => new JackpotRow(line.At.ToUnixTimeMilliseconds(), line.DisplayName, line.Bet, line.Amount, ask.Type))]),
+                new JackpotPage(page.Total, [.. page.Lines.Select(line => new JackpotRow(line.At.ToUnixTimeMilliseconds(), line.DisplayName, line.Bet, line.Amount, TypeOf(ask, line)))]),
                 http.RequestAborted);
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !http.RequestAborted.IsCancellationRequested)
@@ -66,6 +72,10 @@ internal static class BanCaRest
             http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         }
     }
+
+    /// <summary>The type a row carries: its pop's jackpot's, asked by cause; else the request's (a virtual pop: the room's).</summary>
+    private static string? TypeOf(BanCaJackpotAsk ask, BanCaPopLine line) =>
+        line.Cause is { } cause && ask.Causes is { } causes && causes.TryGetValue(cause, out var type) ? type : ask.Type;
 
     /// <summary>
     /// A page of the history from the real pops' first <paramref name="from"/> + <paramref name="size"/> (newest first, with the number of
@@ -110,4 +120,11 @@ internal static class BanCaRest
 /// A jackpot history request as the version's bundle wrote it (<see cref="IBanCaWire.JackpotAsk"/>): the room, the bullet levels it names
 /// (none: every one), and the type each row carries (<c>jpType</c>), or null: none — Thiềm Thừ's rows have none.
 /// </summary>
-internal sealed record BanCaJackpotAsk(RoomKind Room, IReadOnlyList<long> Bets, string? Type);
+internal sealed record BanCaJackpotAsk(RoomKind Room, IReadOnlyList<long> Bets, string? Type)
+{
+    /// <summary>
+    /// The jackpots asked by their pops' cause, any room's, each with the type its rows carry (Hải Thần, HĐ-B §7) — the room's virtual pops
+    /// only with the dragon's; null: <see cref="Room"/>'s pops, typed <see cref="Type"/>.
+    /// </summary>
+    public IReadOnlyDictionary<BanCaPopCause, string>? Causes { get; init; }
+}

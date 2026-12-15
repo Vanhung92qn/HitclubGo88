@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Games.BanCa;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
@@ -192,7 +193,10 @@ internal sealed partial class BanCaDeskSocket(
 
     public void Close(Closing closing) => _ = connection.CloseAsync(closing);
 
-    /// <summary>Seated: its room's jackpot when it moved (2033, rooms 3 and 4), and a notice for each pop (2036).</summary>
+    /// <summary>
+    /// Seated: its room's jackpot when it moved (2033, the dragon's and the frog's rooms), the gods' when they moved (2034, one a god, their
+    /// room), and a notice for each pop (2036); then the desk hears the pops — a golden god's elsewhere vanishes its own (2057).
+    /// </summary>
     public void Jackpots(BanCaJackpotNews news)
     {
         ArgumentNullException.ThrowIfNull(news);
@@ -202,15 +206,25 @@ internal sealed partial class BanCaDeskSocket(
         }
 
         var frames = new List<JsonObject>();
-        if (news.Moved && news.Amounts.TryGetValue(desk.Rules.Kind, out var amount))
+        if (news.Moved && desk.Boss is RoomBoss.Dragon or RoomBoss.Frog && news.Amounts.TryGetValue(desk.Rules.Kind, out var amount))
         {
             frames.Add(BanCaFrames.RoomJackpot(amount));
+        }
+
+        if (news.GodsMoved && desk.Boss == RoomBoss.Gods)
+        {
+            frames.AddRange(wire.GodJackpots(BanCaWire.GameGodJackpot, news.Gods));
         }
 
         frames.AddRange(news.Pops.Select(pop => wire.JackpotNotice(BanCaWire.GameNotify, pop)).OfType<JsonObject>());
         if (frames.Count > 0)
         {
             Send([.. frames]);
+        }
+
+        if (desk.Boss == RoomBoss.Gods && news.Pops.Count > 0)
+        {
+            desk.GodsPoppedElsewhere(news.Pops);
         }
     }
 

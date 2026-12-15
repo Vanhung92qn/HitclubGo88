@@ -26,6 +26,33 @@ internal interface IBanCaWire
     /// <summary>A pop's notice — 1008 to a lobby, 2036 to a desk (<paramref name="requestId"/>) — or null: the bundle has no banner for it.</summary>
     JsonObject? JackpotNotice(int requestId, BanCaPopNotice pop);
 
+    /// <summary>
+    /// The gods' jackpots' labels — 1012 to a lobby, 2034 to a desk of their room (<paramref name="requestId"/>) — one frame a god, from
+    /// their amounts by pot; none: a version without gods (HĐ-B §2.2).
+    /// </summary>
+    IReadOnlyList<JsonObject> GodJackpots(int requestId, IReadOnlyDictionary<BanCaPot, long> gods);
+
+    /// <summary>
+    /// A 1001, 1005 or 2001 with the gods' jackpots' ceilings (<paramref name="pots"/>, a room of the gods' rows, §2.1) as the bundle reads
+    /// them; the frame as it is: a version without gods.
+    /// </summary>
+    JsonObject WithGodCeilings(JsonObject frame, IReadOnlyList<BanCaPotRow> pots);
+
+    /// <summary>
+    /// 2042: the items <paramref name="visit"/>'s god dropped to their seats, or null — a god that drops none (the silver one), a bundle
+    /// without gods (§5).
+    /// </summary>
+    JsonObject? GodItems(GodVisit visit, IReadOnlyList<(int ItemId, short Seat, long Won)> items);
+
+    /// <summary>2043: a god popped by the player of <paramref name="winner"/>, its jackpot <paramref name="amount"/>; or null: no gods (§5).</summary>
+    JsonObject? GodPopped(short winner, long amount);
+
+    /// <summary>
+    /// 2057: the god vanishes — the golden one as its jackpot popped at another desk, either one popped here by a seat that left (no seat
+    /// for its 2043); or null: no gods (§5).
+    /// </summary>
+    JsonObject? GodGone();
+
     /// <summary>The answer to 2048, the auto-fire popup opened, to its sender alone; or null: none.</summary>
     JsonObject? AutoBot();
 

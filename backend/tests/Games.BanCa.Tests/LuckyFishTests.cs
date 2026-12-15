@@ -121,14 +121,18 @@ public sealed class LuckyFishTests
 
     /// <summary>
     /// Three plain fish of a normal phase in a hundred are lucky in Hải Thần's rooms, their times every one of ×2 to ×5, a hit's
-    /// sighting carrying them; never a squid, a bomb, a parade's fish or the dragon; none at all in Thiềm Thừ's worlds.
+    /// sighting carrying them; never a squid, a bomb, a parade's fish, the dragon or a god; none at all in Thiềm Thừ's worlds. A seed's
+    /// rooms share their normal phases' fish, so the rate is counted once a seed — three rooms counted as three samples narrowed the
+    /// bound with fish counted thrice.
     /// </summary>
     [Fact]
     public void Three_plain_fish_in_a_hundred_are_lucky_in_hai_than_and_none_in_thiem_thu()
     {
         var plain = 0;
         var lucky = 0;
+        var gods = 0;
         var times = new HashSet<int>();
+        var counted = HaiThan.Rooms[0];
         foreach (var room in HaiThan.Rooms)
         {
             foreach (var seed in Seeds)
@@ -137,6 +141,9 @@ public sealed class LuckyFishTests
                 for (var index = 0; index < 40; index++)
                 {
                     var phase = world.Phase(index);
+                    Assert.Equal(
+                        HaiThan.WorldOf(seed, counted).Phase(index).Spawns.Select(spawn => (spawn.FishId, spawn.Kind, spawn.Lucky)),
+                        phase.Spawns.Select(spawn => (spawn.FishId, spawn.Kind, spawn.Lucky)));
                     foreach (var spawn in phase.Spawns)
                     {
                         Assert.Equal(spawn.Lucky, world.Find(spawn.FishId)!.Lucky);
@@ -146,12 +153,16 @@ public sealed class LuckyFishTests
                             continue;
                         }
 
-                        plain++;
                         if (spawn.Lucky != LuckyFish.None)
                         {
                             Assert.InRange(spawn.Lucky, LuckyFish.Least, LuckyFish.Most);
-                            lucky++;
                             times.Add(spawn.Lucky);
+                        }
+
+                        if (room == counted)
+                        {
+                            plain++;
+                            lucky += spawn.Lucky != LuckyFish.None ? 1 : 0;
                         }
                     }
 
@@ -164,6 +175,12 @@ public sealed class LuckyFishTests
                     {
                         Assert.Equal(LuckyFish.None, world.Find(dragon.FishId)!.Lucky);
                     }
+
+                    if (phase.God is { } god)
+                    {
+                        Assert.Equal(LuckyFish.None, world.Find(god.FishId)!.Lucky);
+                        gods++;
+                    }
                 }
             }
         }
@@ -171,6 +188,7 @@ public sealed class LuckyFishTests
         var sigma = Math.Sqrt(plain * 0.03 * 0.97);
         TestContext.Current.TestOutputHelper?.WriteLine($"{lucky} lucky of {plain} plain fish ({(double)lucky / plain:P2}; 3% ± {4 * sigma / plain:P2})");
         Assert.True(plain > 20_000, $"{plain} plain fish");
+        Assert.True(gods > 0, "no god seen");
         Assert.True(Math.Abs(lucky - (0.03 * plain)) <= 4 * sigma, $"{lucky} lucky of {plain}");
         Assert.Equal([2, 3, 4, 5], times.Order());
 

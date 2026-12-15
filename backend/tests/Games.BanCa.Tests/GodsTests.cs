@@ -320,8 +320,8 @@ public sealed class GodsTests
             HaiThan.MostBetLevels);
         Assert.Equal([RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog], rules.Rooms);
 
-        // Not yet Hải Thần's own: room 4 comes with its desk (step P4c).
-        Assert.Throws<ArgumentOutOfRangeException>(() => HaiThan.PlanOf(RoomKind.Frog));
+        // Hải Thần's own room 4 since its desk came (step P4c): the gods'.
+        Assert.Equal(RoomBoss.Gods, HaiThan.PlanOf(RoomKind.Frog).Boss);
     }
 
     private static BanCaRules HaiThan => BanCaHaiThanRules.Rules;

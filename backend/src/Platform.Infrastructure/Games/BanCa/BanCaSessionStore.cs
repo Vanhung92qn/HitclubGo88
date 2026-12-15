@@ -250,16 +250,37 @@ public sealed partial class BanCaSessionStore(
     }
 
     /// <summary>
-    /// What each of version <paramref name="gameId"/>'s room jackpots holds now (rooms 3 and 4; 0 for one never seeded): the lobby's
-    /// 1007, a room's 2033. A room's one jackpot (pot 0): Hải Thần's room 4 has none, its gods' two are read as jackpots of their pots.
+    /// What each of version <paramref name="gameId"/>'s room jackpots holds now (0 for one never seeded): the lobby's 1007, a room's 2033.
+    /// A room's one jackpot (pot 0), of the rooms whose boss has one (<see cref="WorldPlan.Boss"/>: the dragon's room 3, the frog's room 4) —
+    /// Thiềm Thừ's rooms 3 and 4, Hải Thần's room 3; its room 4's gods' two are <see cref="ReadGodJackpotsAsync"/>'.
     /// </summary>
     public async Task<IReadOnlyDictionary<RoomKind, long>> ReadJackpotsAsync(short gameId, CancellationToken cancellationToken)
     {
         ThrowIfNoVersion(gameId);
+        var rules = BanCaRules.Of(gameId);
         var held = new Dictionary<RoomKind, long>();
-        foreach (var room in new[] { RoomKind.Dragon, RoomKind.Frog })
+        foreach (var room in rules.Rooms.Where(room => rules.PlanOf(room).Boss is RoomBoss.Dragon or RoomBoss.Frog))
         {
             held[room] = await ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(gameId, room), cancellationToken).ConfigureAwait(false) ?? 0;
+        }
+
+        return held;
+    }
+
+    /// <summary>
+    /// What each of version <paramref name="gameId"/>'s gods' jackpots holds now, by pot (0 for one never seeded): the lobby's 1012, room 4's
+    /// 2034 (docs/cong/go88/HOP-DONG-BAN-CA.md §2.2). None for a version without a room of the gods (<see cref="RoomBoss.Gods"/>).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<BanCaPot, long>> ReadGodJackpotsAsync(short gameId, CancellationToken cancellationToken)
+    {
+        ThrowIfNoVersion(gameId);
+        var held = new Dictionary<BanCaPot, long>();
+        if (BanCaRules.Of(gameId).RoomOf(RoomBoss.Gods) is { } room)
+        {
+            foreach (var pot in new[] { BanCaPot.Golden, BanCaPot.Silver })
+            {
+                held[pot] = await ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(gameId, room, pot), cancellationToken).ConfigureAwait(false) ?? 0;
+            }
         }
 
         return held;
@@ -381,6 +402,41 @@ public sealed partial class BanCaSessionStore(
     }
 
     /// <summary>
+    /// What a desk's god visit holds now (Hải Thần's room 4, docs/THIET-KE-BAN-CA.md §2.9): every session's items of it (the golden god's)
+    /// and its pop — a desk reads them each second while the god swims, so another host's are told too.
+    /// </summary>
+    public async Task<BanCaGodRows> ReadGodAsync(long deskId, long godFishId, CancellationToken cancellationToken)
+    {
+        var items = new List<(long SessionId, long BulletId, int ItemId, long Won)>();
+        await using (var awards = dataSource.CreateCommand(
+            "SELECT session_id, bullet_id, ordinal, won FROM game.banca_award WHERE desk_id = $1 AND boss_fish_id = $2 AND kind = 5 ORDER BY bullet_id"))
+        {
+            awards.Parameters.Add(Bigint(deskId));
+            awards.Parameters.Add(Bigint(godFishId));
+            await using var reader = await awards.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                items.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), reader.GetInt64(3)));
+            }
+        }
+
+        (long SessionId, long Amount)? pop = null;
+        await using (var popped = dataSource.CreateCommand(
+            "SELECT session_id, amount FROM game.banca_pop WHERE desk_id = $1 AND boss_fish_id = $2 AND cause IN (4, 5)"))
+        {
+            popped.Parameters.Add(Bigint(deskId));
+            popped.Parameters.Add(Bigint(godFishId));
+            await using var reader = await popped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pop = (reader.GetInt64(0), reader.GetInt64(1));
+            }
+        }
+
+        return new BanCaGodRows(items, pop);
+    }
+
+    /// <summary>
     /// The pieces of Trấn Hải Thần <paramref name="bossFishId"/> broken at a desk as its row holds them, any host's (docs/THIET-KE-BAN-CA.md
     /// §2.8) — a desk reads it each second while the boss marches: 0–4, 5 once caught; null while nothing of it was written.
     /// </summary>
@@ -489,7 +545,7 @@ public sealed partial class BanCaSessionStore(
         ThrowIfNoVersion(gameId);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT p.id, p.room_kind, p.amount, pl.display_name
+            SELECT p.id, p.room_kind, p.amount, pl.display_name, p.cause, p.desk_id, p.popped_at
               FROM game.banca_pop AS p
               JOIN game.banca_session AS s ON s.id = p.session_id
               JOIN identity.player AS pl ON pl.id = s.player_id
@@ -504,7 +560,7 @@ public sealed partial class BanCaSessionStore(
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            pops.Add(new BanCaPopNotice(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3)));
+            pops.Add(new BanCaPopNotice(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), (BanCaPopCause)reader.GetInt16(4), reader.GetInt64(5), reader.GetFieldValue<DateTimeOffset>(6)));
         }
 
         return pops;
@@ -607,6 +663,68 @@ public sealed partial class BanCaSessionStore(
                      + (SELECT count(*) FROM game.banca_pop_kept AS k WHERE k.game_id = $3 AND k.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR k.bet = ANY($2)))
                 """);
             count.Parameters.Add(Smallint(room));
+            count.Parameters.Add(Bigints([.. bets]));
+            count.Parameters.Add(Smallint(gameId));
+            total = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        return new BanCaPopPage(total, lines);
+    }
+
+    /// <summary>
+    /// <see cref="ReadPopPageAsync(short, short, IReadOnlyCollection{long}, int, int, CancellationToken)"/> of the jackpots whose pops'
+    /// causes <paramref name="causes"/> names, of any room (Hải Thần's history: the dragon's, the gods' — HĐ-B §7), each line with its cause.
+    /// </summary>
+    public async Task<BanCaPopPage> ReadPopPageAsync(
+        short gameId, IReadOnlyCollection<BanCaPopCause> causes, IReadOnlyCollection<long> bets, int from, int size, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(causes);
+        ArgumentNullException.ThrowIfNull(bets);
+        ThrowIfNoVersion(gameId);
+        short[] asked = [.. causes.Select(cause => (short)cause).Distinct()];
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT pop.popped_at, pl.display_name, pop.bet, pop.amount, pop.cause, count(*) OVER ()
+              FROM (SELECT p.id, s.player_id, p.bet, p.amount, p.popped_at, p.cause
+                      FROM game.banca_pop AS p
+                      JOIN game.banca_session AS s ON s.id = p.session_id
+                     WHERE p.game_id = $5 AND p.cause = ANY($1) AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2))
+                    UNION ALL
+                    SELECT k.pop_id, k.player_id, k.bet, k.amount, k.popped_at, k.cause
+                      FROM game.banca_pop_kept AS k
+                     WHERE k.game_id = $5 AND k.cause = ANY($1) AND (cardinality($2::bigint[]) = 0 OR k.bet = ANY($2))) AS pop
+              JOIN identity.player AS pl ON pl.id = pop.player_id
+             ORDER BY pop.id DESC
+            OFFSET $3 LIMIT $4
+            """);
+        command.Parameters.Add(Smallints(asked));
+        command.Parameters.Add(Bigints([.. bets]));
+        command.Parameters.Add(Integer(from));
+        command.Parameters.Add(Integer(size));
+        command.Parameters.Add(Smallint(gameId));
+        var lines = new List<BanCaPopLine>();
+        long total = 0;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                lines.Add(new BanCaPopLine(reader.GetFieldValue<DateTimeOffset>(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3))
+                {
+                    Cause = (BanCaPopCause)reader.GetInt16(4),
+                });
+                total = reader.GetInt64(5);
+            }
+        }
+
+        if (lines.Count == 0 && from > 0)
+        {
+            // Past the last page: the total still counts.
+            await using var count = dataSource.CreateCommand(
+                """
+                SELECT (SELECT count(*) FROM game.banca_pop AS p WHERE p.game_id = $3 AND p.cause = ANY($1) AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2)))
+                     + (SELECT count(*) FROM game.banca_pop_kept AS k WHERE k.game_id = $3 AND k.cause = ANY($1) AND (cardinality($2::bigint[]) = 0 OR k.bet = ANY($2)))
+                """);
+            count.Parameters.Add(Smallints(asked));
             count.Parameters.Add(Bigints([.. bets]));
             count.Parameters.Add(Smallint(gameId));
             total = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
@@ -3021,6 +3139,8 @@ public sealed partial class BanCaSessionStore(
     private static NpgsqlParameter NullableBigint(long? value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value.HasValue ? value.Value : DBNull.Value };
 
     private static NpgsqlParameter NullableInteger(int? value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value.HasValue ? value.Value : DBNull.Value };
+
+    private static NpgsqlParameter Smallints(short[] values) => new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = values };
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 

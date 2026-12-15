@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, P4c: bàn và dây của phòng 4 "Đón Lộc Thần Tiền" — hai Thần, hai hũ, 1012/2034, `jpifn`, 2042/2043/2057 (nhánh `wip/p4`)
+
+- **Việc** (bước 3/5 của P4; lead cổng duyệt plan 15/12, Q7–Q9, Q11): 2400 có phòng 4 trong luật (`BanCaHaiThanRules`: `[Frog] = Core with
+  { Boss = Gods }`). Bàn quyết, ghi và kể hai Thần; sảnh, bàn, tin nổ và REST nói đúng dây của bundle 1999. Công tắc 2400 vẫn đóng.
+  Thiết kế: `THIET-KE-BAN-CA.md` §10.4. Dây: `cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §5.1, §6, §7, §10.
+- **Tệp**:
+  - Luật: `BanCaRules.RoomOf(RoomBoss)`; `Rooms.cs` (chú thích `Frog = 4`, Q11).
+  - Store: `ReadGodJackpotsAsync`, `ReadGodAsync`, `ReadPopPageAsync` theo nguyên nhân. `ReadPopsAfterAsync` thêm `cause`, `desk_id`,
+    `popped_at`. `ReadJackpotsAsync` chỉ đọc phòng có boss Rồng hoặc Ếch: 400 không đổi, 2400 chỉ phòng 3.
+  - Dây: `BanCaWire` (1012, 2034, 2057), `BanCaFrames` (`dur`), `BanCaHaiThanFrames` (`GodJackpot`, `WithGodCeilings`, `GodItems`,
+    `GodPopped`, `GoldenGodGone`). `IBanCaWire` có thêm năm thành viên; bản Thiềm Thừ để trống hết.
+  - Host: `BanCaJackpots` (`Gods`, `GodsMoved`), `BanCaLobby` (`jpifn` ở 1001/1005; 1012 trước 1007), `BanCaDeskSocket`, `BanCaSeat`
+    (`Gods`), `BanCaNarration` (cảnh báo, 2006, `lf` của 2002), `BanCaDesk` (theo `Boss`; `DecideGodLocked`, `MergeGodLocked`,
+    `GodsPoppedElsewhere`, `GodReadStarts` / `GodRead`), `BanCaRest` (`BanCaJackpotAsk.Causes`).
+- **Quyết định của làn** (đưa lead soát):
+  1. Lần nổ mà người thắng không còn ghế ở bàn ⇒ **2057** thay cho 2043. 2043 vẽ theo ghế, không có ghế thì TypeError
+     (`GoldenGod1999.js:188-259`). 2057 cũng làm Thần Bạc biến mất (`SilverGod1999.js:92`).
+  2. REST: `type` thiếu hoặc rỗng ⇒ cả ba loại. Nổ ảo chỉ trộn khi hỏi `GRAND` (nổ ảo theo pot là P4d).
+  3. Thần Bạc chưa đọc được hũ ⇒ trượt, không rút. Thần Vàng chưa đọc được hũ ⇒ vẫn rơi món, nhưng không nổ được.
+  4. Thần bơi hết đường mà không nổ ⇒ không khung nào. Server coi lượt xong khi lần đọc lúc `EndMs + DragonEndMarginMs` không thấy nổ.
+- **Q11**: mọi nhánh hành vi theo `WorldPlan.Boss`. `grep RoomKind.Frog` trên `backend/src` còn 12 chỗ, đều là định danh: khai báo và kiểm
+  luật, phòng có hũ, dây riêng của Thiềm Thừ, danh sách phòng của khách, ràng buộc DB.
+- **Đột biến** (mỗi phép đỏ đúng bài nhắm tới; khôi phục bằng ghi tệp mới, sha256 khớp; xanh lại trên build `--no-incremental`):
+  - M10: nhánh ếch của `Decide` theo `row.Room == RoomKind.Frog` ⇒ `Hai_Thans_room_4_has_no_frog` đỏ: ếch trả xu ×3 ở phòng Thần.
+  - M11: bỏ `visit.Golden` khỏi `GodItems` ⇒ bài 2042 đỏ.
+  - M12: gửi `2043 {w:false}` khi Thần bơi hết đường ⇒ `A_god_that_swam_out_unpopped_ends_with_no_frame` đỏ.
+  - M13: 1012/2034 thành mảng ⇒ `The_gods_jackpots_are_one_object_each_never_an_array` đỏ.
+  - M14a: `GodsPoppedElsewhere` không kết thúc lượt ⇒ 2057 hai lần, đỏ.
+  - M14b: kết thúc lượt nhưng `DecideGodLocked` bỏ kiểm lượt xong ⇒ sau 2057 vẫn rơi món ×2, đỏ ở bài `…hits_miss_after`.
+- **Cạm bẫy**:
+  - Bài thống kê cá may mắn đếm mỗi phòng như một mẫu riêng. Các phòng của một hạt giống có chung cá pha thường (mỗi phòng đúng
+    834/25 628), nên thêm phòng 4 làm biên 4σ hẹp giả và bài đỏ. Nay bài đếm một lần cho mỗi hạt giống, khẳng định các phòng trùng cá,
+    và kiểm Thần không bao giờ may mắn.
+  - Bài socket: đọc vé phòng bằng `ReceiveUntilAsync` trên sảnh đang có bộ nghe nền thì hai bên tranh khung ⇒ hết giờ. Phải đọc qua
+    hàng đã nghe.
+  - `UntilAsync` với câu trả về NULL khi chưa có dòng ⇒ NullReferenceException; viết thành `count(*) = 1`.
+  - Bài cũ khẳng định "2400 chưa có phòng 4" (`GodsTests`, `HaiThanRulesTests`, bài sảnh 103, bài seeder) đã đổi theo luật mới.
+    Bài quét id 320000 thêm id của Thần.
+- **Kiểm** (PG 55453):
+  - build `Platform.slnx` 0 lỗi;
+  - GameHost `BanCa.*` 152/152, gồm bài mới `A_generation_B_room_4_tells_its_gods_as_Hai_Than_reads_them`: hai bàn, PG thật, mọi lượt
+    rút đặt trước;
+  - `Games.BanCa.Tests` 175/175 (2 bài dài bỏ qua theo thiết kế);
+  - Ledger `*BanCa*` + `*KeptJackpotPop*` 107/107 (1 bài đo bỏ qua);
+  - Admin `*BanCa*` 2/2; `Platform.Architecture.Tests` 98/98; Api `Dialects` 36/36;
+  - 400 không đổi: `WorldGolden400`, `BanCaFramesTests`, `BanCaReconciliationTests` xanh trong các lượt trên.
+- **Để bước sau**:
+  - P4d: trang admin theo pot (lệnh nổ, bảng ảo của hai Thần), nổ ảo FORTUNE / MAJOR, bài kiểm khách không nhắm Thần (tầm nhìn khách
+    đã không có Thần).
+  - P4e: e2e `genb-flow` phòng 4 (khoá 18699).
+
 ## 2026-12-15 — Bàn game bài: ghế bot ngủ ít nhất 1 ms; bot Tiến Lên đếm ván thắng trắng; World của test bot chỉ "nghỉ" khi từng ghế ngủ đúng giấc của nó (nhánh `portal/cardbot-least-sleep`, mã sản phẩm + test)
 
 - **Việc** (lead cổng giao 15/12, gộp với gói bài bot Xì Tố ở mục dưới thành MỘT gói, nền X2 `dde12516`):
