@@ -1,11 +1,15 @@
 using System.Text.Json.Nodes;
+using Games.Volta;
 using Platform.Core.Identity;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Live.Shell;
+using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.GameHost.Games.Volta.Classic;
 
 /// <summary>
 /// The 313 page's wire on this host's portal (docs/cong/THIET-KE-VOLTA-DOI-B.md §5 B): who the page's token stands for, the status of an
-/// answer the host cannot give now, and the match as the page reads it. Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
+/// answer the host cannot give now, the match as the page reads it, and the REST bodies the two pages read apart (W3, W5–W7). Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
 /// one does not start (<see cref="VoltaClassicRoutes.Map"/> asks for it), and no route asks which it is.
 /// </summary>
 internal interface IVoltaClassicWire
@@ -28,4 +32,21 @@ internal interface IVoltaClassicWire
     /// (<see cref="VoltaClassicFrames.Current(JsonObject?)"/>, <see cref="VoltaClassicFrames.Leagues(JsonObject?)"/>). Pure.
     /// </summary>
     JsonObject MatchOf(VoltaMatchShown match, DateTimeOffset now);
+
+    /// <summary>The player as <c>/user/getUserByToken</c> and <c>/user/getBalanceUser</c> tell it, the balance read from the ledger. Pure.</summary>
+    JsonObject User(long playerId, string displayName, long balance);
+
+    /// <summary>The results strip (<c>/volta/statistics</c>), of the mirror's results newest first. Pure.</summary>
+    string Statistics(IReadOnlyList<VoltaResult> newestFirst);
+
+    /// <summary>The decided matches (<c>/volta/history</c>), newest first, with the board's match of each when it holds it; the page asked. Pure.</summary>
+    string History(IReadOnlyList<(VoltaResult Result, VoltaMatchRow? Match)> newestFirst, VoltaClassicPage page);
+
+    /// <summary>
+    /// The player's bets (<c>/volta/bet/groupReporting</c>): the player's own rounds this portal's page lists, read through the live money's
+    /// desk, and the body; <paramref name="matches"/> the board's, <paramref name="page"/> the one asked.
+    /// </summary>
+    Task<string> BetReportingAsync(
+        ILiveBetDesk desk, long playerId, VoltaClassicPage page, IReadOnlyList<VoltaMatchRow> matches, BusinessCalendar calendar,
+        CancellationToken cancellationToken);
 }

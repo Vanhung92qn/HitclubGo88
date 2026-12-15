@@ -121,6 +121,16 @@ internal static class VoltaClassicBodies
     /// </summary>
     public static string Statistics(IReadOnlyList<VoltaResult> newestFirst)
     {
+        var (list, home, away) = Strip(newestFirst);
+        return Twice(new JsonArray(list, home, away, Percent(home, list.Count), Percent(away, list.Count)));
+    }
+
+    /// <summary>
+    /// The results strip's list — <c>"H"</c>/<c>"A"</c>, the newest <see cref="MostHistory"/> OLDEST first — and how many of them Home and Away
+    /// won (both versions' statistics).
+    /// </summary>
+    internal static (JsonArray List, int Home, int Away) Strip(IReadOnlyList<VoltaResult> newestFirst)
+    {
         ArgumentNullException.ThrowIfNull(newestFirst);
         var list = new JsonArray();
         for (var i = Math.Min(newestFirst.Count, MostHistory) - 1; i >= 0; i--)
@@ -129,8 +139,7 @@ internal static class VoltaClassicBodies
         }
 
         var home = list.Count(letter => (string)letter! == "H");
-        var away = list.Count - home;
-        return Twice(new JsonArray(list, home, away, Percent(home, list.Count), Percent(away, list.Count)));
+        return (list, home, list.Count - home);
     }
 
     /// <summary>
@@ -188,24 +197,26 @@ internal static class VoltaClassicBodies
         var rows = new JsonArray();
         foreach (var (result, match) in newestFirst.Take(MostHistory))
         {
-            var row = new JsonArray();
-            for (var i = 0; i <= 15; i++)
-            {
-                row.Add(null);
-            }
-
-            row[0] = match is null ? "" : VoltaClassicFrames.Iso(match.StartsAt);
-            row[2] = result.Home;
-            row[3] = result.Away;
-            row[11] = result.Winner == VoltaGate.Home ? result.Home : result.Away;
-            row[12] = "";
-            row[13] = new JsonObject { ["h"] = match?.Hash ?? "", ["r"] = match?.ResultCode ?? "" };
-            row[14] = match?.HomeLogo ?? "";
-            row[15] = match?.AwayLogo ?? "";
-            rows.Add(row);
+            rows.Add(HistoryRow(result, match));
         }
 
         return Twice(new JsonObject { ["1"] = rows });
+    }
+
+    /// <summary>A decided match's 16-cell row of the matches' history (<see cref="History"/>; both versions'): <c>[1]</c> left null.</summary>
+    internal static JsonArray HistoryRow(VoltaResult result, VoltaMatchRow? match)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var row = Cells(16);
+        row[0] = match is null ? "" : VoltaClassicFrames.Iso(match.StartsAt);
+        row[2] = result.Home;
+        row[3] = result.Away;
+        row[11] = result.Winner == VoltaGate.Home ? result.Home : result.Away;
+        row[12] = "";
+        row[13] = new JsonObject { ["h"] = match?.Hash ?? "", ["r"] = match?.ResultCode ?? "" };
+        row[14] = match?.HomeLogo ?? "";
+        row[15] = match?.AwayLogo ?? "";
+        return row;
     }
 
     /// <summary>
@@ -229,23 +240,11 @@ internal static class VoltaClassicBodies
                 continue;
             }
 
-            var gate = round.Stakes.GetValueOrDefault(VoltaGates.IdOf(VoltaGate.Home)) > 0 ? VoltaGate.Home : VoltaGate.Away;
-            var row = new JsonArray();
-            for (var i = 0; i < 33; i++)
-            {
-                row.Add(null);
-            }
-
-            row[0] = round.RoundId.ToString(CultureInfo.InvariantCulture);
-            row[1] = TimeZoneInfo.ConvertTime(round.FirstBetAt, calendar.TimeZone).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
-            row[4] = result.Home + " vs " + result.Away;
-            row[5] = VoltaGates.NameOf(gate);
-            row[8] = VoltaClassicRules.DisplayOdds;
-            row[9] = round.Stake;
-            row[12] = "Settled";
+            var row = TicketRow(
+                round, TimeZoneInfo.ConvertTime(round.FirstBetAt, calendar.TimeZone).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
+                result.Home + " vs " + result.Away, "Settled");
             row[13] = returned;
             row[14] = result.Score;
-            row[30] = round.SessionId;
             rows.Add(row);
             if (rows.Count == MostTickets)
             {
@@ -254,6 +253,27 @@ internal static class VoltaClassicBodies
         }
 
         return new JsonObject { ["1"] = rows };
+    }
+
+    /// <summary>
+    /// A round's 33-cell row of the player's bets (<see cref="BetReporting"/>; both versions'): <c>[0]</c> the round, <c>[1]</c>
+    /// <paramref name="placedAt"/>, <c>[4]</c> <paramref name="teams"/>, <c>[5]</c> the side the player is on, <c>[8]</c> the odds, <c>[9]</c>
+    /// the stake, <c>[12]</c> <paramref name="status"/>, <c>[30]</c> the match; what came back and the score are the caller's.
+    /// </summary>
+    internal static JsonArray TicketRow(LivePlayerRound round, string placedAt, string teams, string status)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var gate = round.Stakes.GetValueOrDefault(VoltaGates.IdOf(VoltaGate.Home)) > 0 ? VoltaGate.Home : VoltaGate.Away;
+        var row = Cells(33);
+        row[0] = round.RoundId.ToString(CultureInfo.InvariantCulture);
+        row[1] = placedAt;
+        row[4] = teams;
+        row[5] = VoltaGates.NameOf(gate);
+        row[8] = VoltaClassicRules.DisplayOdds;
+        row[9] = round.Stake;
+        row[12] = status;
+        row[30] = round.SessionId;
+        return row;
     }
 
     /// <summary>
@@ -331,5 +351,17 @@ internal static class VoltaClassicBodies
     private static int Wins(JsonArray form) => form.Count(letter => (string)letter! == "W");
 
     /// <summary>A whole percent, half up, in integers.</summary>
-    private static int Percent(int part, int whole) => whole == 0 ? 0 : ((200 * part) + whole) / (2 * whole);
+    internal static int Percent(int part, int whole) => whole == 0 ? 0 : ((200 * part) + whole) / (2 * whole);
+
+    /// <summary>A row of <paramref name="count"/> null cells.</summary>
+    private static JsonArray Cells(int count)
+    {
+        var row = new JsonArray();
+        for (var i = 0; i < count; i++)
+        {
+            row.Add(null);
+        }
+
+        return row;
+    }
 }

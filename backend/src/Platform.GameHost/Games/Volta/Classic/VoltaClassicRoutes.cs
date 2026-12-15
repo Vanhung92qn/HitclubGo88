@@ -77,7 +77,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         // asks again.
         var balance = await ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, http.RequestAborted);
         return balance is { } coins
-            ? Json(VoltaClassicBodies.User(player.PlayerId, player.DisplayName, coins))
+            ? Json(wire.User(player.PlayerId, player.DisplayName, coins))
             : Results.StatusCode(wire.UnreadStatus);
     }
 
@@ -88,7 +88,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         return Json(VoltaClassicFrames.Leagues(MatchOf(wire, Shown(board.ReadOf(Game), guests, now), now)));
     }
 
-    private static IResult Statistics(VoltaBoard board) => Text(VoltaClassicBodies.Statistics(ResultsOf(board.ReadOf(Game))));
+    private static IResult Statistics(VoltaBoard board, IVoltaClassicWire wire) => Text(wire.Statistics(ResultsOf(board.ReadOf(Game))));
 
     private static IResult MatchStatistics(long eventId, VoltaBoard board)
     {
@@ -115,7 +115,8 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         return Text(VoltaClassicBodies.PlayerStatistics(eventId, stakes));
     }
 
-    private static IResult History(VoltaBoard board)
+    /// <summary><c>/volta/history</c>: the mirror's decided matches, as the wire pages them.</summary>
+    private static IResult History(HttpContext http, VoltaBoard board, IVoltaClassicWire wire)
     {
         var read = board.ReadOf(Game);
         var rows = new List<(VoltaResult, VoltaMatchRow?)>();
@@ -127,21 +128,22 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             }
         }
 
-        return Text(VoltaClassicBodies.History(rows));
+        return Text(wire.History(rows, VoltaClassicPage.Of(http.Request.Query, VoltaClassicBodies.MostHistory)));
     }
 
-    /// <summary><c>/volta/bet/groupReporting</c>: the player's settled rounds, newest first.</summary>
+    /// <summary><c>/volta/bet/groupReporting</c>: the player's own rounds, newest first, as the wire reads and lists them.</summary>
     private static async Task<IResult> BetReportingAsync(
-        HttpContext http, ILiveBetDesk desk, BusinessCalendar calendar, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time,
-        ILoggerFactory loggers)
+        HttpContext http, ILiveBetDesk desk, VoltaBoard board, BusinessCalendar calendar, IVoltaClassicWire wire, DatabaseGate gate,
+        TimeProvider time, ILoggerFactory loggers)
     {
         if (await PlayerAsync(http, wire, gate, time, loggers) is not { } player)
         {
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
 
-        var rounds = await desk.ReadPlayerRoundsAsync(Game, player.PlayerId, 0, VoltaClassicBodies.MostTickets, inPlayToo: false, http.RequestAborted);
-        return Json(VoltaClassicBodies.BetReporting(rounds.Rounds, calendar));
+        return Text(await wire.BetReportingAsync(
+            desk, player.PlayerId, VoltaClassicPage.Of(http.Request.Query, VoltaClassicBodies.MostTickets), board.ReadOf(Game).Matches, calendar,
+            http.RequestAborted));
     }
 
     /// <summary>
