@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: chủ duyệt kế hoạch tái cấu trúc (6/6); bước A xong — ba khối, bài ranh giới, lệnh gác Sunwin, `CLAUDE.md` §2/§9
+
+- **Chủ duyệt** cả sáu điểm ở `docs/KE-HOACH-TAI-CAU-TRUC.md` §8 theo đề xuất: đích và thứ tự A→E; ba khối ở `backend/`; luật thuần cũng chép theo dòng; Sunwin chỉ deploy từ tag chủ chọn; Caddy cửa ngõ ở bước D; văn bản `CLAUDE.md`.
+- **A1** — `backend/platform/`, `backend/sunwin/`, `backend/hitclubgo88/` (README mỗi khối) + `LineBoundaryTests` (R0 mọi tệp thuộc một khối, R1 tệp project không trỏ sang khối khác, R2 namespace/`using`, R3 không ghi thư mục khối khác). `backend/src|tests|tools` tính là platform tới B5.
+  - Ba solution dời sang B5: trước đó hai dòng chưa có project nào, ba solution sẽ giống hệt và làn nào thêm project cũng phải sửa cả ba.
+  - Đột biến (đọc cây lúc chạy, không cần build lại), cả 6 ⇒ đỏ: project `sunwin` tham chiếu `hitclubgo88`; `using HitclubGo88` trong `sunwin`; platform khai `namespace Sunwin`; platform ghi `"backend/hitclubgo88/…"`; mất README; tệp C# ngoài mọi khối. Khôi phục ⇒ 4/4 xanh; trọn `Platform.Architecture.Tests` 104/104.
+  - Cạm bẫy: lần chạy đầu 63 s vì đọc nguội 4 214 tệp (lần sau 4,7 s).
+- **A2** — `CLAUDE.md` §2 (họ/bản game áp dụng trong một dòng; giữa hai dòng chép rồi sửa) và §9 (ba khối, game khối cắm, Sunwin đứng yên, platform đổi theo kiểu thêm; thay gạch "Một mã nguồn"). `cong/KE-HOACH-HITCLUB-GO88.md` §3.1–3.3 trỏ về kế hoạch mới. Thuật ngữ: một dòng ở `THUAT-NGU.md`.
+- **A3** — `tools/sunwin_frozen.py <từ>..<tới>`: exit 1 nếu khoảng commit chạm tệp của Sunwin, exit 2 nếu khoảng rỗng/sai hoặc danh sách gác cũ. Trước bước C gác tạm theo danh sách của lead cổng: 13 họ chỉ Sunwin dùng, `Realtime/Dialects/Sunwin*`, `deploy/compose.yml`, `deploy/caddy/`.
+  - Thử: commit chạm Sicbo / compose / `Chan.tsx` ⇒ 1; commit tài liệu và chuỗi `be7ffac2..bad3e4a5` ⇒ 0; `HEAD..HEAD`, khoảng sai ⇒ 2. Đột biến: thêm họ không có ⇒ 2. `Channel.cs` không bị nhận nhầm là Chan.
+- **Góp ý của lead cổng đưa vào kế hoạch**:
+  - (a) tới B4, migration luồng nền từ làn cổng phải an toàn trên database Sunwin, ghi ở `docs/cong/sunwin/README.md` §4.2 (mới: V585, V605, V606, V608, V609); §4.1 "chờ cập nhật Sunwin";
+  - (b) B2 thêm phép kiểm chạy thật: loại tham chiếu/ký quỹ có dòng mà host không nhận ⇒ NOT clean;
+  - (c) B4 đếm công tắc/migration theo luồng; hàng đời B trong lịch sử nền ở lại database Sunwin, không dọn;
+  - (d) B5 `service_tags.py --inputs` phải phủ `backend/platform/**`;
+  - (e) D: chứng chỉ cổng trong `caddy_data` Sunwin, ACME staging, danh sách tên miền trước/sau trùng khít, casino không bị chạm;
+  - (f) gác tạm ở A3.
+- Không đổi mã chạy, không deploy.
+
 ## 2026-12-15 — Lead cổng: hai cổng lên `137850cb`; gộp đợt kế 17 commit (Volta V5+V6, Bắn Cá P4d+P4e, Xóc Đĩa XA, gói A Game bài 2)
 
 - **Deploy `137850cb` (Sunwin đóng băng, chỉ hai cổng)**: Hitclub 13:17–13:28Z, Go88 13:28–13:33Z, mỗi cổng một khoá riêng, không lượt Sunwin.

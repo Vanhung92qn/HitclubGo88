@@ -32,3 +32,31 @@ Máy chủ giả `_TAI_LIEU/mock/mock_p7.py` là đặc tả sống của API: `
 - Bản đồ giao thức: [`../../HOP-DONG-CLIENT-TONG-QUAN.md`](../../HOP-DONG-CLIENT-TONG-QUAN.md); rồi `HOP-DONG-*` từng game.
 - Các game và gid: [`../../README.md`](../../README.md) mục 3.
 - Stack production và lệnh vận hành: [`../../VAN-HANH.md`](../../VAN-HANH.md).
+
+## 4. Sunwin đứng yên
+
+Chủ dự án chốt 2026-12-15 (`CLAUDE.md` §9, `../../KE-HOACH-TAI-CAU-TRUC.md` §2.7): mã Sunwin chỉ đổi khi chủ bảo; Sunwin chỉ deploy từ
+mốc chủ chọn. Lúc gộp một gói, lead chạy `python -B tools/sunwin_frozen.py <từ>..<tới>`.
+
+### 4.1 Chờ cập nhật Sunwin
+
+Lỗi đã sửa ở bản HitclubGo88 mà bản Sunwin cũng mắc, hay việc Sunwin nên nhận khi chủ nói "cập nhật Sunwin". Mỗi dòng: việc gì, commit
+hay tệp, ai ghi. Lỗi làm sai tiền thì báo chủ ngay, không chờ.
+
+| Việc | Nguồn | Ghi |
+|---|---|---|
+| (chưa có) | | |
+
+### 4.2 Migration chờ Sunwin
+
+Migration đã vào main mà database Sunwin chưa chạy. Lần cập nhật Sunwin kế sẽ chạy chúng và soát theo bảng này. Tới bước B4 của kế
+hoạch tái cấu trúc, migration luồng nền từ làn cổng phải an toàn trên database Sunwin: chỉ thêm, không đổi số dư, không đổi hàng Sunwin
+đang có. Lead cổng ghi từng cái.
+
+| Migration | Làm gì trên database Sunwin | Vì sao an toàn |
+|---|---|---|
+| V585 `xocdia_seven_gates` | lease và công tắc 2009 (ĐÓNG); nới CHECK phòng của `game.xocdia_round` / `game.xocdia_chat` (`NOT VALID`) | chỉ nới; chưa host nào của Sunwin đăng ký 2009 |
+| V605 `banca_gods` | thêm `pot_kind` (hàng cũ nhận 0) vào các bảng hũ Bắn Cá, đổi khoá chính sang `(game_id, room_kind, pot_kind)`, thêm phòng thần (phòng 4) của 2400, nạp chồng hàm admin theo hũ | không đổi số dư; prod Sunwin chưa có bàn nào ở phòng 4 (đo 15/12 11:02Z); bản mã Sunwin sau `f7abb04e` đã đọc `pot_kind` |
+| V606 `banca_gods_validate` | `VALIDATE` loại thưởng 5 của `game.banca_award`, dựng chỉ mục `CONCURRENTLY` | chỉ kiểm hàng có sẵn; không khoá ghi |
+| V608 `thantai_wild_pops` | 3 hũ `game.slot_pool` và công tắc (ĐÓNG) của Thần Tài 2204 | Sunwin không phục vụ 2204 |
+| V609 `xocdia_seven_gates_validate` | `VALIDATE` hai CHECK V585 đã nới | hàng có sẵn đều viết theo danh sách hẹp hơn; khoá `SHARE UPDATE EXCLUSIVE`, không chặn ghi |

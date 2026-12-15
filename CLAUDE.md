@@ -75,6 +75,8 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
     Xóc Đĩa `TuLinh` (gid 14), `Classic` (gid 9), `Live` — vd. `Games/BauCua/LocThu/BauCuaLocThuCommands`. Tầng họ không
     ghi cứng gid (bộ lưu ván nhận gid làm tham số). Khi một game mới có MỘT bản, mã của bản đó tạm ở tầng họ; bản thứ hai
     đến thì tách ngay trong cùng đợt (đổi tên + chuyển thư mục + bỏ gid ghi cứng) — không bao giờ để hai bản lẫn tên.
+    Luật này áp dụng **trong một dòng** (§9; chủ dự án chốt 2026-12-15). Giữa hai dòng không có phần chung của game: dòng cần
+    một game mà dòng kia đã có thì chép nguyên khối rồi sửa.
   - 🔴 **Ngoại lệ — bản Live** (chủ dự án chốt 2026-11-12): 13 game Live (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435 — 313/325/328/435 thêm 2026-11-18;
     kết quả từ upstream: Dealer, hoặc trận Volta 313/325) dùng **lớp tiền Live chung** (`game.live_bet_*`, ký quỹ AK 73, tham chiếu RK 32; tip AK 74 / RK 33; `Games/Live/**`), KHÔNG
     dùng bảng ván / ký quỹ / kho ván của họ. Phần riêng mỗi bản (luật `ILiveRules`, khung dây) vẫn ở thư mục bản trong họ
@@ -313,13 +315,20 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 
 ## 9. Nhiều cổng — chung mã nguồn, chạy riêng từng cổng
 
-Chủ dự án chốt 2026-12-12. Các cổng, họ client, khuôn tài liệu: `docs/cong/README.md`.
+Chủ dự án chốt 2026-12-12; ba khối, chép rồi sửa, Sunwin đứng yên chốt 2026-12-15 (`docs/KE-HOACH-TAI-CAU-TRUC.md`). Các cổng, họ
+client, khuôn tài liệu: `docs/cong/README.md`.
 
 - **Cổng** (trong mã: `Portal`) = một bản triển khai của MỘT client: Sunwin, Hitclub, Go88… Mỗi cổng có client build riêng, tên
   miền, database, `.env`, bí mật, tài khoản và sổ cái riêng (§1). Chạy hay dừng một cổng không đụng cổng khác.
-- **Một mã nguồn**: luật game thuần (`Games.*`), sổ cái, các bảo đảm đường tiền (§3) và chốt kiểm (§4) dùng chung — sửa một lần,
-  mọi cổng được. Phần riêng một cổng (dây của client, gid, tên ô, lệnh, cấu hình khởi động client) tách khỏi phần chung bằng
-  interface; nghiệp vụ không rẽ nhánh theo tên cổng.
+- **Ba khối**: `backend/platform/` dùng chung (sổ cái, đường tiền, khung đối soát, tài khoản, vỏ admin, bảo trì, Live, khung host);
+  `backend/sunwin/` là **dòng** Sunwin; `backend/hitclubgo88/` là dòng Hitclub + Go88. Dòng = mã của các cổng cùng một client họ.
+  Platform không biết dòng nào; hai dòng không tham chiếu nhau — bài kiến trúc `LineBoundaryTests` chặn. Trong một dòng, nghiệp
+  vụ không rẽ nhánh theo tên cổng: chỗ Hitclub khác Go88 là công tắc của cổng.
+- **Game là khối cắm của một dòng**: luật, dây, bàn/ván, kho, đối soát, trang admin, bot, migration, test. Game hai dòng cùng có thì
+  chép rồi sửa; chỉ đưa lên platform phần mà ít nhất hai dòng dùng y hệt, có ghi lý do.
+- 🔴 **Sunwin đứng yên**: mã Sunwin chỉ đổi khi chủ dự án bảo; Sunwin chỉ deploy từ mốc chủ chọn. Lúc gộp, lead chạy
+  `python -B tools/sunwin_frozen.py <từ>..<tới>`; có tệp của Sunwin ⇒ dừng, hỏi chủ.
+- **Platform đổi theo kiểu thêm**: bề mặt công khai được chụp lại; đổi hay xoá chữ ký phải kèm bằng chứng Sunwin build và test xanh.
 - **Dây lấy từ mã client của chính cổng đó**, dẫn `file:dòng` (§2, §5). Các client đã đo cùng họ "Simms", nhưng tên ô, mã lệnh và
   gid là của từng client: gid của một client không suy ra gid của client khác.
 - Thêm một cổng: tài liệu ở `docs/cong/<cổng>/`; kế hoạch được chủ dự án duyệt trước khi viết mã (§6).

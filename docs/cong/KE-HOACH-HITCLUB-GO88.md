@@ -141,6 +141,10 @@ Bốn nhóm:
 
 ## 3. Kiến trúc
 
+> 🔴 Từ 2026-12-15, mục 3.1–3.3 được thay bằng [`../KE-HOACH-TAI-CAU-TRUC.md`](../KE-HOACH-TAI-CAU-TRUC.md) (chủ dự án duyệt): nền tảng
+> chung + dòng Sunwin + dòng HitclubGo88, mỗi dòng một phương ngữ, game là khối cắm của dòng, chép rồi sửa. Ba mục dưới đây giữ làm
+> hồ sơ nền của cách làm trước đó. Mục 3.4–3.5 vẫn hiện hành.
+
 ### 3.1 Ba tầng
 
 1. **Lõi chung** — không đổi: luật thuần (`Games.*`), sổ cái và đường tiền (`CLAUDE.md` §3), bàn/ván, worker, admin.

@@ -96,7 +96,7 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
 
 | Luồng | Gồm | Chạy trên |
 |---|---|---|
-| Nền | lịch sử hôm nay (V001–V608) + mọi migration của platform về sau; cả hàng mới của danh sách đóng (loại tài khoản, loại tham chiếu) | mọi database |
+| Nền | lịch sử hôm nay (V001–V609) + mọi migration của platform về sau; cả hàng mới của danh sách đóng (loại tài khoản, loại tham chiếu) | mọi database |
 | Sunwin | bảng và đổi lược đồ của game Sunwin | database Sunwin |
 | HitclubGo88 | bảng và đổi lược đồ của game HitclubGo88 | database Hitclub, database Go88 |
 
@@ -106,14 +106,13 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
 - **Bảng game đã có** (`game.baucua_*`…) giữ nguyên tên. Mỗi database có bản của nó; luồng của dòng nào thì sửa bản của dòng đó. Không cần
   đổi tên bảng.
 - **Mốc nền** = mọi migration có trên main lúc bắt đầu bước B4.
-  - Database Sunwin đang thiếu V605, V606, V608 (gộp 15/12, không deploy Sunwin). Ba migration này sẽ chạy ở lần cập nhật Sunwin kế.
-  - Đã soát 15/12:
-    - V605 thêm cột `pot_kind` (hàng cũ nhận 0), đổi khoá chính các bảng hũ Bắn Cá mà Sunwin cũng dùng, và thêm phòng thần (phòng 4)
-      của 2400. Prod Sunwin chưa có bàn nào ở phòng 4 (đo 15/12 11:02Z);
-    - V606 kiểm ràng buộc và dựng chỉ mục;
-    - V608 thêm hũ và công tắc (đóng) của Thần Tài 2204.
-
-    Không migration nào đổi số dư. Bản mã Sunwin deploy lúc đó đã có xử lý `pot_kind`, nên chạy được trên lược đồ mới.
+  - Migration đã vào main mà database Sunwin chưa chạy được ghi ở `docs/cong/sunwin/README.md` mục 4.2, mỗi cái một dòng lý do. Lần cập
+    nhật Sunwin kế sẽ chạy chúng, và soát theo bảng đó.
+  - 🔴 **Tới bước B4**, mọi migration luồng nền đến từ làn cổng phải **an toàn trên database Sunwin**: chỉ thêm (công tắc đóng, CHECK nới
+    `NOT VALID` rồi `VALIDATE`, bảng mới), không đổi số dư, không đổi hàng Sunwin đang có. Lead cổng ghi từng cái vào mục 4.2 nói trên
+    (góp ý của lead cổng, 15/12).
+  - Hàng công tắc, lease và cấu hình của các gid đời B đã nằm trong lịch sử nền sẽ **ở lại** trên database Sunwin: đóng, vô hại. Không ai
+    "dọn" chúng bằng một migration Sunwin.
 - **Cấp số**: luồng nền tiếp tục `V6xx`. Luồng dòng mang tiền tố và dải mốc EF riêng (`S001…`, `H001…`), nên làn của hai dòng hết tranh số.
 
 ### 2.6 Build, test, triển khai theo dòng
@@ -145,8 +144,15 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
 ### 2.7 Sunwin đứng yên, cập nhật khi chủ muốn
 
 **Giữ yên:**
-- `backend/sunwin/**` chỉ đổi khi chủ bảo.
-- Lúc gộp, lead chạy một lệnh liệt kê các tệp `sunwin/**` mà gói đổi. Có tệp nào ⇒ dừng, hỏi chủ.
+- Mã Sunwin chỉ đổi khi chủ bảo.
+- Lúc gộp, lead chạy `python -B tools/sunwin_frozen.py <từ>..<tới>`. Lệnh liệt kê các tệp của Sunwin mà khoảng commit chạm tới. Có tệp nào
+  ⇒ exit 1, dừng, hỏi chủ. Khoảng rỗng hoặc danh sách gác cũ ⇒ exit 2, không bao giờ báo "sạch".
+- Tệp "của Sunwin": mọi thứ dưới `backend/sunwin/`. Cho tới khi bước C dời mã về đó, lệnh gác tạm theo danh sách của lead cổng (15/12):
+  - 13 họ chỉ Sunwin dùng (mục 3.2), ở bất kỳ đâu (thư mục, `Games.<Họ>`, test, tệp mang tên họ, `Admin<Họ>…`, `LedgerReconciler.<Họ>.…`);
+  - `Realtime/Dialects/Sunwin*`;
+  - `deploy/compose.yml`, `deploy/caddy/`.
+
+  Họ cả hai dòng dùng thì lead xét tay như trước 15/12.
 
 **Cập nhật Sunwin** (khi chủ nói "cập nhật Sunwin"):
 1. Chọn một commit của main.
@@ -223,14 +229,31 @@ Mỗi bước có tiêu chí kiểm bằng hiện vật và một phép đột b
 
 ### A. Khung và luật — không dời tệp
 
-1. Tạo `backend/platform/`, `backend/sunwin/`, `backend/hitclubgo88/` (mỗi thư mục một README ngắn) và ba solution. Thêm bài kiến trúc
-   `LineBoundaryTests` cho ba luật ở mục 2.2: tham chiếu project, namespace, chuỗi đường dẫn.
-   → verify: bài xanh trên cây hiện tại, đếm được số project đã soi (> 0) và có mặt `Platform.Core`.
-   Đột biến: thêm một `ProjectReference` từ project thử ở `sunwin/` sang `hitclubgo88/` ⇒ đỏ.
+1. Tạo `backend/platform/`, `backend/sunwin/`, `backend/hitclubgo88/` (mỗi thư mục một README ngắn). Thêm bài kiến trúc
+   `LineBoundaryTests` cho các luật ở mục 2.2:
+   - R0: mọi tệp C# và project dưới `backend/` thuộc một khối; ba thư mục khối có README;
+   - R1: tệp project không trỏ sang khối khác (tham chiếu project, tệp liên kết, tệp nhúng), trừ dòng trỏ về platform;
+   - R2: tệp chỉ khai namespace của khối mình và không `using` namespace của dòng khác;
+   - R3: không tệp nào ghi thư mục của khối khác (trừ chính các bài kiến trúc).
+
+   Tới bước B5, `backend/src`, `backend/tests`, `backend/tools` được tính là platform. Ba solution để tới B5 mới tạo: trước đó hai dòng
+   chưa có project nào, ba solution sẽ giống hệt nhau và làn nào thêm project cũng phải sửa cả ba.
+   → verify: bài xanh trên cây hiện tại; bài đòi thấy `Platform.Core.csproj`, `LedgerPrimitives.cs`, ≥ 50 project, ≥ 1000 tệp C#.
+   Đột biến (mỗi phép ⇒ đỏ):
+   - project ở `sunwin/` tham chiếu `hitclubgo88/`;
+   - tệp ở `sunwin/` `using HitclubGo88…`;
+   - tệp platform khai `namespace Sunwin…`;
+   - tệp platform ghi `"backend/hitclubgo88/…"`;
+   - mất README của một khối;
+   - tệp C# nằm ngoài mọi khối.
 2. Sửa `CLAUDE.md` §2 và §9 theo phụ lục A (chủ duyệt văn bản).
    → verify: `python -B tools/doc_refs.py` sạch.
-3. Lệnh kiểm "Sunwin đứng yên" cho bước gộp: liệt kê tệp `backend/sunwin/**` đổi trong một khoảng commit.
-   → verify: khoảng chạm một tệp `sunwin/` ⇒ thoát lỗi và in tên tệp; khoảng không chạm ⇒ 0.
+3. Lệnh gác "Sunwin đứng yên" cho bước gộp: `tools/sunwin_frozen.py` (mục 2.7).
+   → verify:
+   - commit chạm Sicbo, chạm `deploy/compose.yml`, chạm `Chan.tsx` ⇒ exit 1 và in tệp;
+   - commit chỉ tài liệu, và chuỗi 21 commit `be7ffac2..bad3e4a5` ⇒ exit 0;
+   - khoảng rỗng hoặc sai ⇒ exit 2.
+   Đột biến: thêm vào danh sách một họ không có ⇒ exit 2 ("danh sách cũ"). `Channel.cs` không bị nhận nhầm là Chan.
 
 ### B. Đường nối trong mã hiện có, rồi dời platform
 
@@ -246,8 +269,12 @@ Bốn đường nối B1–B4 làm **tại chỗ**, chưa dời tệp, để m�
    - Soát đối kháng 1–2 vòng.
    → verify:
    - danh sách tên phép kiểm và mọi câu SQL trước/sau giống hệt (`ReconciliationTimingTests` đang liệt kê mọi câu);
-   - chạy đối soát trên database test có dữ liệu của mọi game ⇒ báo cáo giống từng dòng.
-   Đột biến: một khối không nộp phép kiểm ⇒ đỏ (không được "sạch giả").
+   - chạy đối soát trên database test có dữ liệu của mọi game ⇒ báo cáo giống từng dòng;
+   - **phép kiểm chạy thật** (góp ý của lead cổng): loại tham chiếu hay loại tài khoản ký quỹ nào có dòng trong database này mà không phép
+     kiểm nào của host này nhận ⇒ "NOT clean". Phép này bắt trường hợp host một dòng thiếu khối trong khi database của nó còn dữ liệu của
+     khối đó (vd. database cổng còn dữ liệu của một họ đã dời về Sunwin).
+   Đột biến: một khối không nộp phép kiểm ⇒ bài trên cây đỏ; bỏ đăng ký một khối trên host chạy với database có dữ liệu ⇒ đối soát
+   "NOT clean" (không được "sạch giả").
 3. **B3 — admin cắm được**: vỏ nhận endpoint, mục menu và trang web của game từ danh sách khối.
    → verify: build web; danh sách route trước/sau giống nhau; mở admin cổng thử ở máy local thấy đủ mục.
    Đột biến: bỏ một trang khỏi danh sách ⇒ bài so route đỏ.
@@ -255,11 +282,14 @@ Bốn đường nối B1–B4 làm **tại chỗ**, chưa dời tệp, để m�
    → verify:
    - database tạo mới cho từng dòng có đúng số migration ở mỗi bảng lịch sử (`COUNT(*)`);
    - bản sao **đầy dòng mọi trạng thái** (không dùng template rỗng, `CLAUDE.md` §4) nâng lên mà không migration nào chạy lại;
-   - `LiveMigrationTests` xanh trên cả ba luồng.
+   - `LiveMigrationTests` xanh trên cả ba luồng;
+   - `GameSwitchTests` và `LiveMigrationTests` đang đếm toàn cục (75 công tắc) ⇒ chuyển sang đếm theo luồng và theo dòng.
    Đột biến: một migration của dòng sửa bảng `ledger` ⇒ bài SQL đỏ; đảo thứ tự nền/dòng ⇒ đỏ.
-5. **B5 — dời platform**: `git mv` các project và thư mục chung vào `backend/platform/`. **Chỉ dời, không sửa.**
+5. **B5 — dời platform**: `git mv` các project và thư mục chung vào `backend/platform/`. **Chỉ dời, không sửa.** Tạo ba solution (mục 2.6).
    → verify:
    - `git diff -M --name-status` chỉ có dòng `R` (dời), trừ `csproj`, `slnx`, `Dockerfile` và kịch bản;
+   - `tools/service_tags.py` tính tag image theo đường dẫn đầu vào: `service_tags.py --inputs <dịch vụ>` của từng dịch vụ phải phủ
+     `backend/platform/**`. Quên sửa thì mã đổi mà image không dựng lại (góp ý của lead cổng). Đột biến: bỏ đường đó ⇒ đỏ;
    - build và chạy trọn bộ test một lần;
    - image dựng được, deploy thử lên **một** cổng;
    - `doc_refs.py` sạch (đường dẫn trong tài liệu sống sửa theo bảng ánh xạ cũ → mới).
@@ -289,10 +319,16 @@ Sunwin chỉ cần build xanh; không deploy.
 2. Mỗi dòng một phương ngữ. Bỏ việc chọn phương ngữ theo cấu hình. `PortalNeutralityTests` thành bài ranh giới dòng.
 3. `tools/vps.sh`: Sunwin deploy từ tag chủ chọn; hai cổng deploy từ main.
 4. Caddy cửa ngõ riêng (mục 2.6). Trước khi đổi: đo lại ai đang giữ 80/443 trên VPS chung.
+   - Chứng chỉ của `hitclub.`, `adminhitclub.`, `go88.`, `admingo88.` hiện nằm trong `caddy_data` của stack Sunwin: chép sang cửa ngõ,
+     hoặc chấp nhận cấp lại.
+   - Chạy thử bằng ACME staging để khỏi chạm hạn mức của Let's Encrypt.
+   - Công cụ kiểm sau deploy của lead cổng đọc `deploy/portal/Caddyfile` và `compose.portal.yml`: lead cổng sửa theo.
 
 → verify:
 - hai cổng chạy image mới, `/health/version` đúng commit, đối soát sạch, game-probe đạt;
-- Caddy Sunwin không còn khối tên miền cổng nào, mà tên miền cổng vẫn trả TLS đúng.
+- Caddy Sunwin không còn khối tên miền cổng nào, mà tên miền cổng vẫn trả TLS đúng;
+- danh sách tên miền được phục vụ trước và sau trùng khít, kể cả các khối không phải cổng (relay, trang phát Live);
+- stack casino không bị chạm.
 
 Sunwin chỉ chạy layout mới khi chủ bảo "cập nhật Sunwin". Lần đầu đó mang theo cả việc dời mã, nên chạy trọn bộ test và đối soát.
 
@@ -379,12 +415,13 @@ mục trên VPS hoặc GitHub Packages). Hai repo `sunwin` và `hitclubgo88` ghi
 | Làn phải dừng lúc dời | dời ngắn, báo trước, mỗi lần một commit |
 | Lần cập nhật Sunwin đầu tiên sau tái cấu trúc là thay đổi lớn | chủ chọn lúc; chạy trọn bộ test và đối soát |
 
-Khi được duyệt, kế hoạch này thay mục 3.1–3.3 của `cong/KE-HOACH-HITCLUB-GO88.md` (một host cho mọi phương ngữ, chốt 13/12). Mục đó sẽ được
-sửa trỏ về đây.
+Kế hoạch này thay mục 3.1–3.3 của `cong/KE-HOACH-HITCLUB-GO88.md` (một host cho mọi phương ngữ, chốt 13/12); mục đó trỏ về đây.
 
 ## 8. Chủ dự án duyệt
 
-| # | Quyết định | Đề xuất |
+Chủ dự án duyệt cả sáu điểm theo đề xuất ngày 2026-12-15.
+
+| # | Quyết định | Chốt |
 |---|---|---|
 | 1 | Đích ở mục 2 và thứ tự A → E | Duyệt |
 | 2 | Chỗ đặt ba khối | `backend/platform`, `backend/sunwin`, `backend/hitclubgo88`. Giữ `backend/` làm gốc vì `global.json`, `Directory.Packages.props`, `Dockerfile` và CI đều đứng đó. Phương án khác: đặt ngay gốc repo (`C:\SourceCode\platform`…) — nhiều đường phải sửa hơn, không được thêm gì |
@@ -395,22 +432,7 @@ sửa trỏ về đây.
 
 ## Phụ lục A: văn bản sửa `CLAUDE.md`
 
-**§2**, gạch "Họ game và bản game": thêm ở cuối gạch
-
-> Luật này áp dụng **trong một dòng** (§9). Giữa hai dòng không có phần chung của game: dòng cần một game mà dòng kia đã có thì chép
-> nguyên khối rồi sửa.
-
-**§9**: thay gạch "Một mã nguồn" bằng
-
-> - **Ba khối** (chủ chốt 2026-12-15, `docs/KE-HOACH-TAI-CAU-TRUC.md`):
->   - `backend/platform/` dùng chung: sổ cái, đường tiền, khung đối soát, tài khoản, vỏ admin, bảo trì, Live, khung host;
->   - `backend/sunwin/` là dòng Sunwin;
->   - `backend/hitclubgo88/` là dòng Hitclub + Go88.
->
->   Platform không biết dòng nào. Hai dòng không tham chiếu nhau. Bài kiến trúc chặn cả hai.
-> - **Game là khối cắm của một dòng**: luật, dây, bàn/ván, kho, đối soát, trang admin, bot, migration, test. Game hai dòng cùng có thì
->   chép rồi sửa. Chỉ đưa lên platform phần mà ít nhất hai dòng dùng y hệt, có ghi lý do.
-> - **Sunwin đứng yên**: `backend/sunwin/**` chỉ đổi khi chủ dự án bảo. Sunwin chỉ deploy từ mốc chủ chọn.
-> - **Platform đổi theo kiểu thêm**: bề mặt công khai được chụp lại; đổi hay xoá chữ ký phải kèm bằng chứng Sunwin build và test xanh.
-
-Các gạch khác của §9 (mỗi cổng một stack, dây lấy từ client của chính cổng, chữ dùng) giữ nguyên.
+Đã sửa vào `CLAUDE.md` ngày 2026-12-15, sau khi chủ dự án duyệt. `CLAUDE.md` là bản chính:
+- §2, gạch "Họ game và bản game": câu cuối — luật áp dụng trong một dòng; giữa hai dòng thì chép nguyên khối rồi sửa;
+- §9: các gạch "Ba khối", "Game là khối cắm của một dòng", "Sunwin đứng yên" (kèm lệnh gác `tools/sunwin_frozen.py`), "Platform đổi
+  theo kiểu thêm" — thay gạch "Một mã nguồn" cũ.
