@@ -215,7 +215,7 @@ bị khoá ⇒ 101 `waiting`, không 100; nhả ⇒ 100 có số dư; giữ dòn
 quả Dealer; mọi khung tới hết 3 s sau đó: không 104, không 102; nhả ⇒ 104 rồi 102 = số dư sau quyết toán), và bài huỷ ván Sicbo của C3 thêm
 102 sau 103 rỗng.
 
-### 2.8 Chat đời B — đã làm (C5, 15/12)
+### 2.8 Chat đời B — đã làm (C5, C5b; 15/12)
 
 Chỗ rẽ: socket chat đọc `access_token` qua `IC5Dialect.AdmitAsync` — đúng cái socket game dùng (`C5LiveHosting.ServeChatAsync`): Sunwin =
 vé agent (`SunwinC5Dialect`, như cũ), đời B = chữ ký `sg_` (D7). Không ai trên dây đó (rỗng, chuỗi lạ, vé của dây kia, chữ ký của đăng
@@ -228,23 +228,48 @@ nhập đã hết) ⇒ 401 trước khi nâng cấp, không gửi khung nào; đ
 30 s là sát ngưỡng; đáp từng PING giữ khoảng im ≤ 15 s. PING tính vào hạn mức khung của socket (20 + 1 mỗi 250 ms) như mọi khung — một PING
 mỗi 15 s không chạm.
 
-Chưa làm (đề xuất C5b, chờ lead cổng — ngoài D7 / D8, không tự làm): khung chat của ta là khung Sunwin (`senderFullName`, `type`, `message`);
-bundle đời B còn đọc:
-- `memberId` trong `BACK_ROOM_DATA` và trong từng dòng ⇒ dòng của chính mình tô màu "của tôi" (XD:2698-2701, 3004-3006, 3145-3148); thiếu
-  thì dòng của mình hiện như người khác.
-- `createdAt` (sắp lịch sử) và `uuid` (khử trùng tip khi nối lại) (XD:1745-1767, 2702-2718); thiếu thì giữ thứ tự ta gửi (cũ trước), không
-  khử trùng — không sai, chỉ thiếu.
-- `minBalance` trong `BACK_ROOM_DATA` ⇒ mức số dư trang tự chặn và in trong lời từ chối (XD:1774-1789, 1794, 1822-1826); thiếu thì dùng mặc
-  định của bundle (5e4 hay 1e4 theo bàn, XD:19-424) — có thể khác mức của phòng ta.
-- `BACK_ERROR` theo loại riêng: bundle có câu cho `USER_BLOCKED`, `RATE_LIMIT_EXCEEDED`, `MESSAGE_LENGTH_EXCEEDED`… (XD:1631-1645,
-  1790-1806); ta gửi `MESSAGE_LENGTH_EXCEEDED` cho cả quá dài, từ dài và chat nhanh (⇒ trang đời B in "Tin nhắn quá dài" khi chat nhanh), cấm
-  chat thì không gửi gì (`C5ChatSocket.ErrorFrameOf`).
+C5b (lead cổng chốt 15/12: (a) `memberId`, (c) `minBalance`, (d) BACK_ERROR theo loại; chỉ phía đời B, qua dialect; Sunwin giữ nguyên byte;
+(b) `createdAt` / `uuid` để sau). Khung chat của Sunwin chỉ có `senderFullName`, `type`, `message`. Chat của cả 8 bundle đời B là cùng một lớp
+(XD:1652-1849) và đọc thêm ba thứ, nay ta gửi qua `IC5Dialect.ChatExtras` → `C5ChatExtras(Members, LeastBalance, RefusalKinds)`. Sunwin là
+`None`; đời B bật cả ba:
+- **(a) `memberId`**:
+  - Trong `BACK_ROOM_DATA` là id của chính trang (XD:2699-2700). Trong từng dòng là id người nói (`_toMsg`, XD:3148; dùng cho lịch sử, dòng chat
+    và tip). Dòng có `mid` trùng `_myMemberId` được tô màu "của tôi" (XD:3004-3006).
+  - Giá trị là id người chơi dạng chữ, như `uid` của đăng nhập (cmd 100) và `uid` của dòng xếp hạng đời B.
+  - Dòng của bot (không có người chơi) không mang `memberId`, nên không trang nào nhận nhầm là của mình.
+  - Để có id, `LivestreamChatLine` thêm `PlayerId` (`init`, null cho dòng của host). Kho (`LivestreamChatStore`) đọc thêm `c.player_id` (cột
+    `NOT NULL` từ V386; dòng tip ghi trong giao dịch của tip). Không có migration.
+- **(c) `minBalance`** trong `BACK_ROOM_DATA` = `LivestreamChatRules.LeastBalance` của phòng (50 001 ở cả 8 bàn), đúng mức mà
+  `LivestreamChat.SayAsync` dùng để từ chối (`Gold < LeastBalance`). Trang lấy nó thay `balanceRequiredToChat` (XD:1723, 1774-1789) và tự chặn
+  bằng `UserInfo.gold < balanceRequiredToChat` (XD:1823): cùng phép so sánh, nên trang và server không bao giờ lệch nhau.
+  - Còn hai chỗ lệch nhỏ:
+    - Chữ trên trang là "Số dư của bạn phải trên 50,001 để chat" (XD:1794), trong khi 50 001 đã được chat.
+    - Hồ sơ `c5Config` (C7a) vẫn gửi `BalanceToChat` 50 000, chỉ dùng tới lúc `BACK_ROOM_DATA` về.
+  - Phòng không ai đăng ký (trang câm) vẫn nhận `RoomFrame` như cũ, không có hai trường này.
+- **(d) BACK_ERROR theo loại** (XD:1631-1645, 1790-1806). Trang in câu của chính nó theo `body.type`, không đọc `body.message`:
+  - hết lượt dòng của phòng (`LivestreamChat.LineBudget`: 3 dòng liền, rồi 1 mỗi 2 s, theo người chơi) ⇒ `RATE_LIMIT_EXCEEDED`. Câu của
+    trang là "thử lại sau 30s", dài hơn mức 2 s thật;
+  - bị admin cấm chat ⇒ `USER_BLOCKED`. Chat C5 đọc lệnh cấm của đợt B3 (`docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md` §5) qua
+    `PlayerRestrictions.ChatRefusal`, trước mọi luật. Lúc không đọc được lệnh cấm quá 10 s, server đóng (cũng là `Banned`), nên trang cũng
+    báo "bị cấm trò chuyện". Vì trang không đọc `message`, ta gửi câu cố định `IdentityMessages.ChatBanned` chứ không gửi `BannedWords`
+    (hạn cấm) như ba chat Live kia;
+  - quá dài / từ quá dài ⇒ `MESSAGE_LENGTH_EXCEEDED` như cũ; thiếu số dư ⇒ `INSUFFICIENT_BALANCE` như cũ;
+  - dòng rỗng, không có phòng, đọc DB hỏng ⇒ không gửi gì, như cũ (bundle có `CHAT_SERVER_ERROR`, nhưng lead không yêu cầu, không thêm);
+  - ngân sách khung của socket (20 + 1 mỗi 250 ms) hết thì socket vẫn bị đóng như mọi socket, không phải BACK_ERROR.
+- **Sunwin**: `ChatExtras` = `None` ⇒ cả ba hàm dựng khung (`FrameOf`, `RoomFrameOf`, `ErrorFrameOf`) ra đúng byte cũ. Lệnh cấm chat vẫn không
+  gửi gì; chat nhanh vẫn là `MESSAGE_LENGTH_EXCEEDED`.
 
 Bài: `C5ChatSocketPingTests` (`answersPing`: hai PING ⇒ hai PONG không cần qua giờ, rồi PONG 30 s; mặc định: PING rồi `FRONT_ROOM_DATA` ⇒
 khung đầu là phòng). `SocketGatewayTests` (PG thật, đi thật):
 `A_generation_b_c5_chat_opens_with_the_signature_answers_each_ping_and_refuses_any_other_token_with_401` (chữ ký ⇒ `BACK_ROOM_DATA`; hai PING ⇒
 hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ ký đã đăng xuất ⇒ 401),
-`A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. Bài Sunwin có sẵn (`C5ChatSocketTests`,
+`A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. C5b: `C5ChatExtrasTests` (13 bài, không DB: giá trị
+`ChatExtras` của hai dialect; byte đúng của dòng, tip, dòng bot và `BACK_ROOM_DATA` đời B; khung Sunwin không đổi với `null` và `None`;
+từng loại từ chối ở hai dây) và
+`A_generation_b_c5_chat_tells_who_said_each_line_the_rooms_least_balance_and_a_ban_or_a_flood_by_its_kind` (PG thật, ba trang: `memberId` +
+`minBalance` 50001 trong `BACK_ROOM_DATA`, dòng và tip mang `memberId` tới hai trang đang mở, lịch sử của trang thứ ba, dòng bot không có `memberId`,
+từ quá dài ⇒ `MESSAGE_LENGTH_EXCEEDED`, lệnh cấm thật trong `identity.player_restriction` ⇒ `USER_BLOCKED` và không ghi dòng nào, sáu dòng
+liền ⇒ `RATE_LIMIT_EXCEEDED`). Bài Sunwin có sẵn (`C5ChatSocketTests`,
 `A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
 
 ### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử, C6b xếp hạng đã làm)

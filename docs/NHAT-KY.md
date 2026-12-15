@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5b: chat C5 đời B gửi `memberId`, mức chặn chat của phòng và lỗi theo loại (nhánh `portal/live-genb`)
+
+- **Việc**: lead cổng chốt phạm vi C5b: (a) `memberId`, (c) `minBalance`, (d) BACK_ERROR theo loại. Chỉ phía đời B, qua dialect; Sunwin giữ
+  nguyên byte; (b) `createdAt` / `uuid` để sau. Tệp chính:
+  - `IC5Dialect.cs` (`ChatExtras`, record `C5ChatExtras`), `SunwinC5Dialect.cs` (`None`), `SimmsJsonC5Dialect.cs` (bật cả ba);
+  - `C5ChatSocket.cs` (`FrameOf`, `RoomFrameOf`, `ErrorFrameOf`, `MemberIdOf`), `C5LiveHosting.cs`;
+  - `LivestreamChatStore.cs` (`LivestreamChatLine.PlayerId`, đọc thêm `c.player_id`).
+
+  Chi tiết và dẫn mã client: `docs/cong/THIET-KE-C5-DOI-B.md` §2.8.
+- **Nghiệp vụ**:
+  - `BACK_ROOM_DATA` của đời B thêm `memberId` (id của trang) và `minBalance` (`LivestreamChatRules.LeastBalance` của phòng: 50 001, đúng mức
+    `SayAsync` từ chối).
+  - Dòng chat, tip và lịch sử mang `memberId` của người nói. Dòng bot không mang.
+  - Hết lượt dòng ⇒ `RATE_LIMIT_EXCEEDED`; bị admin cấm chat ⇒ `USER_BLOCKED`. Hai loại này Sunwin vẫn như cũ: chat nhanh là
+    `MESSAGE_LENGTH_EXCEEDED`, bị cấm thì không gửi gì.
+- **Đánh đổi / bẫy**:
+  - Trang in câu của chính nó theo `type`, không đọc `message` (XD:1790-1806). Vì thế `USER_BLOCKED` mang câu cố định, không mang hạn cấm. Lúc
+    không đọc được lệnh cấm (server đóng) trang cũng báo "bị cấm".
+  - Chữ trên trang là "phải trên 50,001" trong khi 50 001 đã chat được. Câu "thử lại sau 30s" dài hơn mức 2 s thật. Đây là chữ của client,
+    không sửa.
+  - `c5Config.BalanceToChat` (50 000) chỉ dùng tới lúc `BACK_ROOM_DATA` về.
+  - `LivestreamChatTests.A_rooms_history_is_its_newest_lines_and_the_hosts_own_oldest_first` chập chờn (1/3 khi chạy riêng). Nguyên nhân: nó xếp
+    dòng DB (`said_at`, đồng hồ của PG) với dòng bot (đồng hồ host) theo `At`, nên lệch đồng hồ container một chút là dòng bot bị đẩy ra. Bài
+    và mã này có từ trước C5b, không phải do gói này; ghi lại, không sửa ở C5b.
+- **Đột biến**: 7 phép, đều đỏ đúng lý do, đều khôi phục (ghi lại tệp từ bản sao, `backend/` trùng commit):
+
+  | Phép | Bài đỏ |
+  |---|---|
+  | đời B tắt `Members` | 3 bài không DB + bài PG (mất `memberId`) |
+  | `minBalance` lấy hằng `C5GenerationBTables.BalanceToChat` thay mức của phòng | bài PG (50000 ≠ 50001) |
+  | bỏ nhánh `TooFast` ⇒ `RATE_LIMIT_EXCEEDED` | Theory + bài PG (ra `MESSAGE_LENGTH_EXCEEDED`) |
+  | lệnh cấm ⇒ không gửi gì | 2 bài không DB + bài PG |
+  | Sunwin bật cả ba | bài Sunwin có sẵn `A_c5_room_tells_its_lines_to_every_socket…` (byte đổi) |
+  | kho không đọc `player_id` | bài PG (dòng mất `memberId`) |
+  | dòng bot mang `memberId` "0" | 2 bài không DB + bài PG |
+- **Kiểm** (dựng cả solution `--no-incremental` trên main `6668a525`: 0 cảnh báo, 0 lỗi):
+
+  | Lượt | Kết quả |
+  |---|---|
+  | C5b + chat C5 có sẵn (Sunwin ghim byte, ping, 401, `C5ChatSocketTests`) | 20/20 |
+  | kho chat (`LivestreamChatTests`, `LivestreamChatTailTests`, hai bài chat Live khác) | 11/11 |
+  | Architecture | 98/98 |
+
+  `tools/service_tags.py`: cả 6 image `3765530d` (Infrastructure đổi).
+- **Tải máy**: trước đột biến CPU 46 % / RAM trống 2,1 GB (các làn khác chạy 27 tiến trình dotnet); lượt xanh trước khi dựng CPU 49 % / 3,9 GB, sau 62 % / 5,8 GB.
+
 ## 2026-12-15 — Bắn Cá đời B, P4a: luật thuần phòng 4 "Đón Lộc Thần Tiền" — Thần Vàng, Thần Bạc (nhánh `wip/p4`)
 
 - **Việc** (plan gửi lead cổng qua tin nhắn, duyệt 15/12 kèm điều kiện; P4a là bước đầu của năm bước P4a → P4e): luật thuần
