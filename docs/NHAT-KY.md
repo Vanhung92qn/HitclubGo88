@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: deploy R3 (câu đối soát lần ngồi không lập kế hoạch theo số dòng `card_game`), đo plan trên production trước
+
+- **Gộp**: fast-forward `d54f7ec8` → `f7abb04e`. Đây là bản lead cổng chép từ `2c4d2ae4` của làn vòng đời dữ liệu, đặt trên `d54f7ec8`: diff mã giống hệt,
+  NHAT-KY đã giải. Không migration.
+  - Soát: `card_game` có khoá chính `game_id` (V013), nên JOIN cũ chỉ là bán-nối; `t.game_id + 0 = ANY (ARRAY(…))` chọn cùng tập dòng, kể cả khi
+    mảng rỗng.
+  - Kiểm của lead: build 0/0; Architecture 98/98; Ledger `*Reconcil*` 350/350 (có PG).
+- **Đo trên production trước khi deploy** (Sunwin, chỉ đọc): làn dựng hai tệp EXPLAIN từ chính mã (in `CardSittingPaidBackSql` ra tệp, không thay
+  tay). Mỗi tệp bọc như lượt đối soát (REPEATABLE READ READ ONLY, `work_mem` 256MB, `jit` off) và kết bằng ROLLBACK. Chạy thứ tự cũ, mới, cũ, mới;
+  lấy lần hai (cache ấm).
+  - Thời gian: cũ 6 951 ms, mới 7 023 ms (1,01). Buffers: 12 015 459 → 11 968 235 (0,996). Nút Limit cả hai 0 dòng.
+  - `card_game` chỉ còn ở hai InitPlan: InitPlan 1 không chạy, InitPlan 2 loops=1. Câu cũ quét `card_game` hai chỗ, loops=3. Không có CTE Scan.
+  - Vế rounds dò `ix_card_round_table` 46 036 lần, bằng số bàn ví bàn. Vế transfers vẫn đi `uq_entry_transaction_account`. Mọi Aggregate và
+    Materialize loops=1.
+  - Hình khác duy nhất ở vòng ngoài: câu mới quét `card_seat_pkey` (745 929 lần ngồi đã kết, mọi mô hình tiền) thay vì dò `ix_card_seat_table`.
+    Thời gian và buffers không đổi nên không chặn.
+- **Deploy**: 09:49:34Z → 09:58:30Z, exit 0; cả năm image lên `f7abb04e` (Infrastructure đổi); `/health/version` = `f7abb04e`; game-probe PASS 73; 0 dòng Error/Critical từ 09:49:30Z; đối soát sạch 09:58:06Z, lượt đầu của worker mới (42 259 tài khoản, 3 005 364 giao dịch)..
+- **Việc tiếp, đã duyệt cho làn vòng đời dữ liệu** (ưu tiên thấp): cả câu nay mất ~7 s trên production. Chú thích trong mã còn ghi 2,9 s, vì dữ liệu đã
+  lớn gấp ~3.
+  - Vế rounds tốn 8,3 M buffers: `ix_card_seat_table` dò mỗi ván 153 545 lần, mỗi lần bỏ ~44 dòng. Vế transfers ~3,7 s là giá đã chọn 26/11, không đụng.
+  - Đã duyệt: bước 1 (mô hình khớp production trong 2 lần), 2A (viết lại phép nối, không DDL), 3 (đo EXPLAIN trên production trước deploy).
+  - Chỉ mục mới (2B) chưa duyệt: phải báo số đo trước.
+
 ## 2026-12-15 — Làn vòng đời dữ liệu: R3 (`CardSittingPaysBackItsChips`) không lập kế hoạch theo số dòng `card_game` nữa (nhánh `ops/card-sitting-plan`)
 
 - **Việc**: lead gốc giao. Bài kế hoạch `CardSittingPaidBackCheckTests.The_check_reads_the_sittings_own_entries_however_many_the_rounds_post_to_the_stacks`
