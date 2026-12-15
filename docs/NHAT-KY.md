@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B4.6: tài liệu — chỉ MessagePack, `sg_` của sảnh cá, dòng "Token cho game" của bảng đối chiếu (nhánh `wip/b4`)
+
+- **Việc**: bước 6 của B4, chỉ tài liệu (plan B4.6; ĐK 2 của lead cổng 15/12). Công tắc 2400 vẫn đóng.
+- **Tệp**:
+  - `docs/cong/go88/HOP-DONG-BAN-CA.md`:
+    - §1.3: `token` của sảnh cá là chữ ký socket `sg_…`; host đời B kiểm bằng `AuthenticateSocketAsync` (B4.1);
+    - §1.4 (mới): chỉ MessagePack. msgpack-lite ở `F9/T236/gfNetworkParser.js:246`, `encode` `:602`, `decode` `:606-608`. `JSON.parse`
+      (`:435`) chỉ ở nhánh XOR khi có `cpm`/`pek`, mà server không gửi ⇒ quy tắc "cả hai mã hoá" thành "mọi khung đi thật bằng MessagePack".
+  - `docs/cong/DOI-CHIEU-NHA-CUNG-CAP.md` dòng "Token cho game": [SUY] cũ "giống, `accessToken` ta cấp" sai ⇒ **Khác**: Sunwin `at_…`, đời B
+    `sg_…` (`SimmsJsonWireModels.cs:41, 47`), mỗi host một cửa qua `IBanCaDialect.AdmitLobbyAsync`.
+- Mục khác của plan B4.6 đã làm trong từng bước: thuật ngữ `IBanCaDialect` / `GameTag` / `IBanCaWire` (B4.1–B4.3), THIET-KE-BAN-CA §4
+  (dialect, khung riêng từng bản), các dòng "Server (B4.x)" của HĐ-B, luật `gmId` ở HĐ-B §0.
+- **Kiểm**: `python -B tools/doc_refs.py` OK; `git diff --check` sạch; LF, không BOM.
+
 ## 2026-12-15 — Bắn Cá đời B, B4.5: REST lịch sử hũ của Hải Thần — `/jackpothistory/fish`, hũ Rồng, `type` + `betIds`, dòng có `jpType` (nhánh `wip/b4`)
 
 - **Việc**: bước 5 phần dây của B4 — REST lịch sử hũ mà bundle 1999 gọi (plan B4.5; lead cổng chốt Q5 15/12: REST ở B4, đường trong

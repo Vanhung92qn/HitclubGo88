@@ -68,6 +68,20 @@ Sảnh: `token|5|1|1|1` trên web, như Sunwin: `appConfig` đóng gói có `IS_
 `ProductVersion` "|5" (`F9/T336/Config1999.js:29`; chọn ở `F9/T217/gfMainController.js:95-100`); "|10" chỉ khi không phải production.
 Server lấy phần trước dấu `|` đầu tiên như HĐ §2.3. Bàn: vé thô, như HĐ.
 
+`token` của sảnh là `USER_TOKEN` mà sảnh chính ghi từ `token` của đăng nhập, tức chữ ký socket `sg_…`
+([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục khoá `token`; `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonWireModels.cs:41, 47`),
+không phải token truy cập `at_…` của Sunwin. Server (B4.1): host đời B kiểm bằng `AuthenticateSocketAsync` qua
+`IBanCaDialect.AdmitLobbyAsync`; `at_…`, hoặc `sg_…` không ứng với phiên nào ⇒ `3000 {code:2}` rồi đóng.
+
+### 1.4 Mã hoá: chỉ MessagePack
+- Lên: `f.encode` (`F9/T236/gfNetworkParser.js:602`), với `f` = msgpack-lite (`:246`). Xuống: `f.decode` (`:606-608`) trên socket
+  `binaryType = "arraybuffer"` (`:299`).
+- `JSON.parse` (`:435`) chỉ nằm trong nhánh mã hoá: giá trị giải ra không phải object (`_onCheckMessageEncrypted`, `:469-472`) ⇒ XOR
+  theo khoá băm từ `cpm`/`pek` của 2001 (`:418-448`, `:450-477`). Server không gửi `cpm`/`pek` (như HĐ §2.6) ⇒ mọi khung là map
+  MessagePack thường.
+- Bundle không có chế độ JSON ⇒ quy tắc "mỗi loại khung đi thật ở cả MessagePack và JSON" (`CLAUDE.md` §4) áp cho cá thành "mọi khung
+  đi thật bằng MessagePack" (lead cổng, ĐK 2 của plan B4, 15/12). Các bài socket đời B (`BanCaGatewayTests.Versions.cs`) đều đi MessagePack.
+
 ## 2. Sảnh
 
 ### 2.1 `1001` (xuống) — khác HĐ §3.2
