@@ -819,5 +819,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | khung mà bundle cá của một bản đọc theo cách riêng (avatar sảnh, 1007, tin nổ hũ, trả lời 2048) — mỗi dialect một; Thiềm Thừ giữ byte cũ, Hải Thần theo HĐ-B / khung của Hải Thần | `IBanCaWire` (`BanCaThiemThuWire`, `BanCaHaiThanWire`) · `IBanCaDialect.Wire` / `BanCaHaiThanFrames` | | | |
 | popup tự bắn của bundle cá 1999 (lên `{rk}`; xuống `{}`, thiếu thì màn chờ kẹt mãi) | `BanCaWire.GameAutoBot` (2048) · `IBanCaWire.AutoBot` | | | |
 | chỉ số avatar của người chơi (đã chọn 1..20, không chọn thì mặc định theo id): nguồn chung của `avatar_NN` và `AvatarN` | `AvatarUrls.IdFor` | | | |
+| xếp hạng C5 đời B (tab "Tổng thắng" ngày / tuần từ thứ Hai VN, tab hũ rỗng; GameHost phục vụ, cửa cổng chuyển `lctp_*` tới) / người đua của một ngày bất kỳ / id người thật trên dòng xếp hạng | `C5GenerationBRanking` (`WinsRoute`, `JackpotsRoute`) / `C5Ranking.RacersOf` / `C5Racer.PlayerId` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

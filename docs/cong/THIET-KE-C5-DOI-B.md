@@ -247,7 +247,7 @@ hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ
 `A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. Bài Sunwin có sẵn (`C5ChatSocketTests`,
 `A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
 
-### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử đã làm)
+### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử, C6b xếp hạng đã làm)
 
 **Ô lịch sử đọc gì** (T066, cùng nội dung G và H; LSCAll `T625/LSCAllItem.ts:83, 184-191, 448-482` gọi cùng các hàm `buildDetailC5*` theo
 `game_id`):
@@ -321,6 +321,34 @@ GameHost là `internal` ở đó). Infrastructure đổi ⇒ cả 6 dịch vụ 
 đang chơi `Running`, `total` 4, trang `from=3 size=2` bắt đầu giữa ván; 327 không thấy ván 322. 324 — ván bị sửa `returned + 1` ra một dòng gộp
 ở cửa đầu (cược 30.000, net 10.001) + cảnh báo nêu "round <id> of game 324". Từng bàn 320/321/323/327/328/435 đúng chữ và `current_result`;
 `prefix=lc` rỗng. Đột biến: xem NHAT-KY 15/12 (C6a).
+
+**Đã làm — C6b xếp hạng (15/12).** GameHost phục vụ hai tab (`C5GenerationBRanking`, gắn trong `MapC5Live`):
+`GET /api/history/ranking/top/<trang>/<daily|weekly>/win` và `GET /api/history/ranking/top-jp/<trang>/<daily|weekly>` (PXH:410-425 G, :412-427 H).
+- Cửa cổng: `deploy/portal/Caddyfile` thêm `@c5Ranking path /api/history/ranking/top/lctp_* /api/history/ranking/top-jp/lctp_*` → màu gamehost đang
+  chạy (`dynamic a gamehost`, như `/ws/*`), đặt TRƯỚC `@genbRest` (`/api/history/*` cũng khớp; Caddy giữ thứ tự các handle có matcher đặt tên,
+  handle đầu khớp phục vụ — e2e bên dưới đo được điều này). Đường xếp hạng khác (`vgmn_*`) vẫn tới api.
+- Trang → bàn: dialect của host (`IC5Dialect.WireGameIdOf`, như socket) rồi game host đang phục vụ ở dây đó (`C5LiveGames`); không phải bàn
+  của host ⇒ danh sách rỗng. (Không tra `C5GameOptions`: Roulette ở đó là `roul_77886`, dây của ta `lctp_roulette_77886`.)
+- Phiên: `X-TOKEN` (`AuthenticateSessionAsync`, như Api). Không có / lạ ⇒ HTTP 200, thân của Api từng byte:
+  `{"status":"FAIL","code":401,"message":"<IdentityMessages.SessionEnded>"}`, mọi chữ ngoài ASCII của câu thoát `\uXXXX` (bộ mã JSON mặc định cả hai bên).
+- "Tổng thắng" — thân của Api (`status` `OK`, `code` 200, `message` "", `data` [{`uid`, `username`, `fullname`, `game_winlost`}]), 10 dòng
+  (`C5Ranking.Rows`), `C5Ranking.Merge` như Sunwin. Người thật: `LiveBetStore.ReadTopWinnersAsync` trên ván quyết toán trong khoảng, `uid` = id;
+  người đua ảo `uid` "" (ItemPoint.ts:28 chỉ tô dòng của mình khi `uid` khớp). Ngày = ngày nghiệp vụ, người đua như Sunwin hiện. Tuần = từ thứ
+  Hai 00:00 VN (`BusinessCalendar.WeekStartOf`) tới thứ Hai sau; người đua tuần = cộng `RacersOf(ngày)` thứ Hai → hôm nay theo TÊN (ngày đã qua
+  đứng trọn vì `DayShare` = 1), bỏ trước khi cộng người không hiện được (không tên, ≤ 0, quá 2^53 − 1).
+- `top-jp`: danh sách rỗng ở cả 8 (Q6). Kỳ lạ (không `daily`/`weekly`): danh sách rỗng. Đọc DB tạm hỏng ⇒ 503 (như `C5Ranking`).
+- Sunwin không đổi byte: `C5Racer` thêm `PlayerId` tuỳ chọn (thân Sunwin chỉ ghi tên + tiền), `C5Ranking.RacersOf` nhận ngày (Sunwin gọi với hôm nay).
+- Gọi thẳng Api (cửa thiếu đường): không phiên ⇒ cùng thân 401 như gamehost (bài Identity khoá byte); có phiên ⇒ Api trả danh sách RỖNG, gamehost
+  trả người thắng + người đua ⇒ sau deploy, phân biệt bằng lời gọi CÓ phiên ở bàn có người đua (bật top) hoặc người thắng; không có ai thì hai bên
+  giống nhau, đọc log gamehost.
+→ verify: GameHost (PG 55464, `SocketGatewayTests.C5GenerationBRanking.cs`) — ván thắng bây giờ, ván dời tới thứ Hai 00:00:01 VN, ván dời tới Chủ
+nhật 23:59:59 VN (không bao giờ hiện); người đua theo ngày (một tên mỗi ngày + tên riêng từng ngày + hai tên không hiện); ngày và tuần đúng dòng
+và thứ tự; không phiên / phiên lạ ⇒ thân 401; `top-jp` rỗng ở 8 trang dù "Tổng thắng" có dòng; `vgmn_100`, bàn host không phục vụ, kỳ `monthly`
+⇒ rỗng. Api: cùng lời gọi ⇒ 401 cùng byte / rỗng. Architecture: `@c5Ranking` = hai route của GameHost, tới gamehost, trước `@genbRest`.
+E2E local (`caddy:2` — tag của dịch vụ caddy ở `deploy/compose.yml`, `compose.portal.yml` không ghi đè; Caddyfile đã commit; hai upstream giả
+`api` / `gamehost` trả tên mình; chỉ 127.0.0.1, `--memory`, xoá container + mạng): `caddy validate` hợp lệ; 32 đường `lctp_*` (8 trang × 2 tab ×
+2 kỳ) ⇒ gamehost; `vgmn_*` (3), `/api/history/bets`, `/api/history/jackpots`, `/api/user/verify`, `/api/pay/safe-load`, `/ahit`, `/8go88`,
+`/health/version` ⇒ api; `/ws/live`, `/ws/mini` ⇒ gamehost. Đột biến e2e: khối dời xuống sau `@genbRest` ⇒ 32/32 sang api; bỏ khối ⇒ 32/32 sang api.
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -422,7 +450,7 @@ số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = số ván Dealer (§2
 **C5 — chat (D7, D8)** — đã làm, §2.8. → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
 (bài `C5ChatSocketTests` có sẵn). Đột biến: đời B không đáp PING ⇒ đỏ.
 
-**C6 — REST lịch sử + xếp hạng** (C6a lịch sử đã làm, §2.9; C6b xếp hạng, C6c tip còn lại). 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
+**C6 — REST lịch sử + xếp hạng** (C6a lịch sử, C6b xếp hạng đã làm, §2.9; C6c tip còn lại). 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
 `_source` theo từng script ô (§2.5, đọc trước khi viết, chữ ghi vào hợp đồng; TXJ viết theo ô Sicbo, BAC2 theo ô Long Bảo vì LSC:6-13 chọn
 prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch nghiệp vụ).
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:

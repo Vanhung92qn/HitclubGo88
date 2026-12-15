@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C6b: xếp hạng đời B của 8 bàn C5 trên GameHost, cửa cổng chuyển `lctp_*` tới (nhánh `portal/live-genb`)
+
+- **Việc**: theo Q4–Q6 lead cổng chốt 15/12. Chi tiết: `docs/cong/THIET-KE-C5-DOI-B.md` §2.9 "Đã làm — C6b". Tệp chính:
+  `C5GenerationBRanking.cs` (mới, GameHost `Games/Live/C5`; hai route gắn trong `MapC5Live`), `C5Ranking.cs` (`C5Racer.PlayerId` tuỳ chọn,
+  `RacersOf` nhận ngày), `deploy/portal/Caddyfile` (`@c5Ranking` trước `@genbRest`).
+- **Nghiệp vụ**: "Tổng thắng" ngày = xếp hạng C5 của Sunwin cho ngày nghiệp vụ; tuần = ván quyết toán từ thứ Hai 00:00 VN, người đua cộng theo tên các
+  ngày thứ Hai → hôm nay; 10 dòng; thân của Api (`uid` người thật = id, người đua ""). `top-jp` rỗng ở cả 8. Không phiên ⇒ thân 401 của Api trong
+  HTTP 200 — byte giống hệt Api (bài Identity khoá: cùng lời gọi tới Api không phiên ⇒ cùng thân; có phiên ⇒ Api trả rỗng).
+- **Đánh đổi / bẫy**: trang → bàn tra qua dialect + `C5LiveGames` của host, KHÔNG qua `C5GameOptions` (Roulette ở đó `roul_77886`, dây ta
+  `lctp_roulette_77886` — bản đầu tra catalog, build đỏ mới thấy cột không tồn tại, đọc lại thì thấy lệch này). Không thêm thành viên cho
+  `ILiveBetDesk` (bài `TaiXiuC5JackpotShownStakesTests` có lớp giả của nó): đọc thẳng `LiveBetStore.ReadTopWinnersAsync` theo khoảng. Route mới gắn
+  ở mọi host (cả Sunwin; Caddy Sunwin không chuyển đường này, dialect Sunwin không đọc trang `lctp_*` trừ Roulette) — không rẽ theo cổng. Npgsql
+  chỉ ghi `DateTimeOffset` UTC (bài dời ván lần đầu ném `ArgumentException` với offset +7).
+- **Sau deploy, phân biệt đường đi**: không phiên ⇒ gamehost và Api trả CÙNG thân 401 (không phân biệt được). Có phiên ở bàn có người thắng hoặc người
+  đua (bật top) ⇒ gamehost có dòng, Api rỗng. Không có ai ⇒ giống nhau, đọc log gamehost.
+- **E2E Caddy local** (lead cổng duyệt, điều kiện đủ): `caddy:2` (tag dịch vụ caddy ở `deploy/compose.yml`; `compose.portal.yml` không ghi đè),
+  Caddyfile đã commit (sha256 28602fdf02eb787e…), mạng riêng, hai upstream giả `api` / `gamehost` (`caddy respond`, thân là tên mình), cổng chỉ
+  127.0.0.1:18480, `--memory` 64–128m, xoá 3 container + mạng sau mỗi lượt (đếm lại 0 / 0). `caddy validate` hợp lệ. 32 đường `lctp_*` (8 trang ×
+  2 tab × 2 kỳ) ⇒ gamehost; `vgmn_100`/`vgmn_101` top + `vgmn_100` top-jp, `/api/history/bets/?…lctp_sicbo_77783`, `…vgmn_100`, `/api/history/jackpots`,
+  `/api/user/verify`, `/api/pay/safe-load`, `/ahit`, `/8go88`, `/health/version` ⇒ api; `/ws/live`, `/ws/mini` ⇒ gamehost; `index.html` ⇒ không
+  ai trong hai. Đột biến e2e: khối dời xuống SAU `@genbRest` ⇒ 32/32 `lctp_*` sang api (Caddy giữ thứ tự handle có matcher đặt tên — thứ tự là
+  bắt buộc); bỏ khối ⇒ 32/32 sang api.
+- **Đột biến** (`c2_mut.sh`, `--no-incremental`, khôi phục bằng ghi lại từ bản sao scratchpad): 5 phép, đều đỏ:
+  - m1 tuần từ Chủ nhật (`today.AddDays(-(int)today.DayOfWeek)`) ⇒ bài tuần đỏ: Carol (+38.000, Chủ nhật 23:59:59 VN) hiện, `duaweek` 21.000 ≠ 14.000.
+  - m2 bỏ kiểm phiên ⇒ bài phiên đỏ: không token nhận `OK` + dòng thay vì 401.
+  - m3 tab hũ trả "Tổng thắng" ⇒ bài phiên đỏ: `top-jp/lctp_baucua_77784` có dòng.
+  - m4 người đua tuần chỉ lấy hôm nay ⇒ bài tuần đỏ: `duaweek` 7.000 ≠ 14.000 (hôm nay thứ Ba; thứ Hai thì phép này không kêu — tuần một ngày).
+  - m5 Caddyfile bỏ `top-jp/lctp_*` ⇒ bài Architecture đỏ.
+- **Kiểm** (trên main e9c186c8): solution `--no-incremental` 0 cảnh báo / 0 lỗi; GameHost 9/9 (2 bài mới, 2 bài xếp hạng C5 Sunwin, 5 bài bàn Sunwin
+  gọi `/api100/gameapi/public/ranking` của làn — thân Sunwin không đổi); Identity 4/4 (bài Api mới + 3 bài C6a); Architecture 97/97.
+- **Tải máy**: build 48–100 % / 5,3–5,6 GB trống; đột biến 11–96 % / 6,0–7,2 GB; e2e docker nhẹ (cùng lúc đột biến).
+
 ## 2026-12-15 — Bắn Cá đời B, B4.3: `IBanCaWire`, khung sảnh / hũ / 2048 riêng từng bản (nhánh `wip/b4`)
 
 - **Việc**: bước 3 phần dây của B4 (lead cổng duyệt Q3, 15/12). Công tắc 2400 vẫn đóng.
