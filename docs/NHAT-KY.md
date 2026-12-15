@@ -11,8 +11,9 @@ Mục mới nhất ở trên cùng.
 - **Bảng 28 họ đọc từ mã**: 19 họ hai dòng (16 có dây đời B; cộng Aviator, MauBinh, Phom, lead chốt chép ngay), 9 họ chỉ Sunwin. Danh sách
   tạm 13 họ lệch ở RongHo, Sicbo, Baccarat, Roulette (có bản C5 đời B) và Aviator; C0 sửa `sunwin_frozen.py` và kế hoạch tổng §3.2.
   2.476 tệp dời, 728 ở yên (migration, web admin, e2e).
-- **Phát hiện**: khung ván chung nằm trong thư mục Tài Xỉu (`LeaseTiming`/`RoundDriver`, `TaiXiuChatCommand`, `TaiXiuMetrics`, `BetWriter`):
-  17 họ của cả bốn làn dùng. C0 hạ nó xuống khung, danh sách đo bằng trình biên dịch; đường tiền nên soát đối kháng. Thêm: hôm nay host
+- **Phát hiện**: khung ván chung nằm trong thư mục Tài Xỉu: `LeaseTiming`, bốn hằng của `RoundDriver`, `TaiXiuMetrics`, chính sách dòng chat
+  của `TaiXiuChatCommand`. 17 họ của cả bốn làn dùng. Lớp `RoundDriver`, `BetWriter` chỉ được nhắc trong chú thích. C0 hạ phần chung xuống khung
+  bằng **dời thuần** (lead chốt khi soát): nguyên kiểu và hằng tĩnh; so byte, so IL, giữ giá trị hằng; đòi tách logic ⇒ dừng. Thêm: hôm nay host
   phục vụ hai cổng đăng ký mọi khối, kể cả cc30/Dual/nhà, nên golden HitclubGo88 phải bớt dòng khi bỏ bản chỉ Sunwin. Phép kiểm thay
   "golden không đổi" là: golden chỉ bớt dòng truy được về tệp đã xoá, và bảng zone đời B không đổi.
 - **Hướng chốt**:
@@ -22,8 +23,12 @@ Mục mới nhất ở trên cùng.
   - Họ hai dòng đi ba commit: chép, dời, tỉa. Hai commit đầu so byte qua một bảng ánh xạ.
   - Bốn làn S/B/M/L rời nhau (`game_families.py lanes`). Tổng ước khoảng 4 tuần.
 - **Số đo**: build sạch 72 project `-m:2` mất 96 s, CPU 99% (phiên TC tạo tải giả). Ngưỡng cuối C là 2 lần; vượt thì dựng traversal.
-- **Chờ lead**: Q9 (XocDia Classic 9 và khung nhà), Q10 (LoadGen), Q11 (tỉa bản bàn Sunwin khỏi bản chép), Q12 (`sunwin_frozen.py` ở mỗi
-  lần gộp C).
+- **Lead soát bản đủ**: đồng ý Q9–Q12. Bản HitclubGo88 giữ XocDia Classic 9 nên khung nhà ở lại platform; LoadGen sang Sunwin ở bước TienLen;
+  bản bàn Sunwin tỉa nếu tách được theo tệp; lead tự đối chiếu `sunwin_frozen.py`. Bốn sửa: C0.5 dời thuần; C0.2 đo analyzer trước (bề mặt
+  công khai mới có thể bắn cả nghìn lỗi CA), chỉ tắt luật bề mặt trong `.Frame`; thêm thời gian test (bài gateway Aviator khoảng 40 phút,
+  BanCa GameHost 17–21 phút); bỏ dẫn sai `CLAUDE.md` §7.
+- **Chờ lead**: Q13, hai nhóm hàm tĩnh thuần (chính sách dòng chat, `XengSession.ChatLine`) không phải kiểu hay hằng. Không dời thì Tài Xỉu không
+  rời platform được.
 
 ## 2026-12-16 — Tái cấu trúc: kế hoạch bước D (migration, image, triển khai theo dòng, cửa ngõ 80/443)
 

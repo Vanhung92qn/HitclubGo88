@@ -204,22 +204,30 @@ kiểu phải bỏ qua chú thích và lấy theo namespace, không thì đếm 
 
 ### 3.2 Khung ván nằm trong thư mục Tài Xỉu (phát hiện của bản đủ)
 
-Tài Xỉu là game đầu tiên. Vài kiểu trong `backend/platform/src/Platform.GameHost/Games/TaiXiu/` thực chất là **khung ván chung**: các họ khác
-dùng chúng trong mã (không tính chú thích, không tính `using`).
+Tài Xỉu là game đầu tiên. Vài kiểu, vài hằng trong `backend/platform/src/Platform.GameHost/Games/TaiXiu/` thực chất là **khung ván chung**: các
+họ khác dùng chúng trong mã. Bảng dưới không tính chú thích, không tính `using`.
 
-| Kiểu (tệp) | Họ dùng | Ghi chú |
+| Kiểu hay thành viên (tệp:dòng) | Dùng trong mã ở | C0.5 |
 |---|---|---|
-| `LeaseTiming`, `RoundDriver` (`RoundDriver.cs`, 1.249 dòng) | 17: Aviator Baccarat BauCua Blackjack Chan CoUp Keno LoDe Poker Qilin RongHo Roulette Sicbo SunRong Xeng XiDach XocDia; cùng Live | tệp trộn: driver của Tài Xỉu (import `Games.TaiXiu`, kho Tài Xỉu) và phần lease dùng chung |
-| `TaiXiuChatCommand` | 13: Aviator Baccarat BauCua Blackjack Keno LoDe Qilin RongHo Roulette Sicbo SunRong Xeng XocDia; cùng `CardTableHosting`, Live chat | lệnh chat chung của mọi game |
-| `TaiXiuMetrics` | 11: Aviator Baccarat BauCua Keno Qilin RongHo Roulette Sicbo SunRong Xeng XocDia; cùng `RealtimeMetricsLog`, `BotBetBudget` | |
-| `TaiXiuBotOptions` (hằng) | 7: Baccarat Keno Roulette Sicbo Xeng XiDach XocDia | |
-| `BetWriter`, `BetPlacement` | 8 họ cược bàn nhỏ; `Platform.Protocol/Keno/KenoFrames.cs` | đường tiền (cược) |
+| record `LeaseTiming` (`RoundDriver.cs:17-122`) | 17 họ (Aviator Baccarat BauCua Blackjack Chan CoUp Keno LoDe Poker Qilin RongHo Roulette Sicbo SunRong Xeng XiDach XocDia), `Live/LiveHosting.cs`, `Live/LiveRoundDriver.cs` | dời nguyên kiểu |
+| hằng tĩnh `RoundDriver.HandOverWait` (32 chỗ), `HandOverGuard` (23), `DisposalWait` (15), `PausedPoll` (13) (`RoundDriver.cs:146-215`) | các họ ván, `Live/LiveRoundDriver.cs` | dời hằng sang một lớp khung; `RoundDriver` tham chiếu lớp đó |
+| hằng `RoundDriver.SettleDelay`, `RevealMargin` (`:135-138`) | chỉ Tài Xỉu: `SettleDelay = RoundParameters.ClientRevealDelay + RevealMargin`, tức là luật Tài Xỉu | ở lại |
+| lớp `RoundDriver` (driver Tài Xỉu, từ `:123`), `BetWriter`, `BetPlacement` | không họ nào dùng trong mã, chỉ nhắc trong chú thích | ở lại họ Tài Xỉu |
+| lớp `TaiXiuMetrics` (không phụ thuộc gì của Tài Xỉu; `MeterName = "Platform.Games"`, `TaiXiuMetrics.cs:13`) | 11 họ, `Realtime/RealtimeMetricsLog.cs`, `Bots/BotBetBudget.cs` | dời nguyên kiểu |
+| hằng `TaiXiuBotOptions.DefaultChatPerMinute` (`TaiXiuBotOptions.cs:19`) | 7 họ (vd. `Xeng/XengBotOptions.cs:20`) | dời hằng |
+| hằng `TaiXiuPositionReader.ReadsInFlight` (`TaiXiuPositionReader.cs:33`) | `Realtime/DatabaseGate.cs:34` | dời hằng |
+| **chính sách dòng chat**: hàm tĩnh `TaiXiuChatCommand.Line`, `Showable`, các hàm riêng và hằng của chúng (`TaiXiuChatCommand.cs:23-61`, `:106-197`; 30 chỗ gọi `Line`) | 13 họ, `Games/CardTableHosting.cs`, `Live/Chat/LivestreamChat.cs` | **hàm, không phải kiểu hay hằng ⇒ Q13** |
 
 Tầng Infrastructure và Protocol của Tài Xỉu chỉ có Slots dùng, cùng làn M: `TaiXiuClassicJackpotHistoryStore`, `TaiXiuLobbyResults`,
 `TaiXiuMd5Wire`.
 
-Hệ quả: 17 họ thuộc cả bốn làn dùng khung ván này. **Khung ván phải ra khỏi thư mục Tài Xỉu ở C0** (C0.5), không thì làn M không dời được
-Tài Xỉu cho tới khi mọi làn khác xong. Danh sách trên đo bằng grep; danh sách đúng đo bằng **trình biên dịch** ở C0.5.
+Bộ đồ bot `Games/Bots/` cũng trộn hai phần:
+- khung, nhiều họ dùng: `BotAudience`, `BotPresence`, `BotChatTails`, `BotSeats`, `CrowdRace`, `KeptChat`, `BotFund`;
+- chỉ Tài Xỉu dùng: `BotPersona`, `BotGames`, `BotBetBudget`, `CrowdPlan`, `CrowdBigPlan`, `CrowdSplit`, cùng
+  `Platform.Infrastructure/Games/Crowd/*`. Phần này đi cùng Tài Xỉu ở làn M, dời nguyên kiểu (3.4).
+
+Hệ quả: 17 họ thuộc cả bốn làn dùng khung ván. **Khung ván phải ra khỏi thư mục Tài Xỉu ở C0** (C0.5); không thì làn M không dời được Tài
+Xỉu cho tới khi mọi làn khác xong. Danh sách trên đo bằng grep; danh sách đúng đo bằng **trình biên dịch** ở C0.5.
 
 ### 3.3 Họ → họ
 
@@ -227,7 +235,7 @@ Chỉ tính mã, không tính chú thích:
 
 | Từ | Tới | Chỗ | Làn | Xử lý |
 |---|---|---|---|---|
-| CoUp, XiDach (S), Poker AOF (B) | Xeng (S) | `XengSession.ChatLine` (`Platform.GameHost/Games/CoUp/CoUpSession.cs:395`, `XiDach/XiDachSession.cs:480`, `Poker/Aof/PokerAofSession.cs:470`) | khác làn | C0.5: hạ `ChatLine` vào khung cc30 |
+| CoUp, XiDach (S), Poker AOF (B) | Xeng (S) | `XengSession.ChatLine` (`Platform.GameHost/Games/CoUp/CoUpSession.cs:395`, `XiDach/XiDachSession.cs:480`, `Poker/Aof/PokerAofSession.cs:470`) | khác làn | hàm tĩnh thuần, chỉ dùng `Cc30Wire` và `TaiXiuChatCommand.Line` ⇒ C0.5 dời nguyên vào khung cc30, nếu lead cho (Q13) |
 | XocDia (L) | Sicbo (L) | 4 tệp `using Platform.GameHost.Games.Sicbo` (`XocDia/XocDiaVirtualShape.cs:3`, `TuLinh/XocDiaTuLinhVirtualShape.cs:3`, `TuLinh/XocDiaTuLinhChatComposer.cs:3`, `Classic/XocDiaClassicBotChatter.cs:4`) | cùng làn | làn L dời Sicbo trước; tham chiếu họ → họ trong một dòng đi theo danh sách đóng của bài kiến trúc dòng (C0.11) |
 | Slots (M) ↔ TrenDuoi (M) | hai chiều | `Slots/LobbyJackpotRows.cs:4` → kho Trên Dưới; `TrenDuoi/Bots/TrenDuoiBotDriver.cs:10` → `Slots.Bots` | cùng làn | **vòng**: hai project `.Hosting` không tham chiếu vòng được ⇒ làn M dời hai họ trong một bước và cắt vòng |
 | Baccarat (test) | BauCua | `Platform.Ledger.Tests/Baccarat/BaccaratRoundStoreTests.cs:3` (`Animal`) | cùng làn | làn L |
@@ -256,8 +264,7 @@ Họ nào cũng nhắc Tài Xỉu thì đã nói ở 3.2. Qilin, SunRong → Ron
 | `Platform.Worker/JackpotPopCommand.cs` | 9 họ | C0.4 |
 | `Platform.Infrastructure/Reconciliation/ReconciliationReport.cs` | LoDe TaiXiu | C0.6 |
 | `Platform.GameHost/Games/CardTableModules.cs` | 7 họ bài (chỉ làn B) | tách mỗi họ một khối ngay ở C0, vì đây là chỗ B1 để lại (C0.4) |
-| `Platform.GameHost/Games/Bots/{BotBetBudget,CrowdPlan,CrowdBigPlan,CrowdSplit}.cs`, `Platform.Infrastructure/Games/Crowd/{CrowdChunks,CrowdDisplay}.cs` | TaiXiu | bot đám đông: khung bot (C0.5) |
-| `Games/Live/{LiveHosting,LiveRoundDriver}.cs`, `Live/Chat/LivestreamChat.cs`, `Games/CardTableHosting.cs`, `Realtime/DatabaseGate.cs`, `Realtime/RealtimeMetricsLog.cs` | TaiXiu | dùng khung ván (3.2) ⇒ C0.5 |
+| `Games/Live/{LiveHosting,LiveRoundDriver}.cs`, `Live/Chat/LivestreamChat.cs`, `Games/CardTableHosting.cs`, `Realtime/DatabaseGate.cs`, `Realtime/RealtimeMetricsLog.cs` | TaiXiu | dùng khung ván (3.2) ⇒ C0.5 đổi tham chiếu sang kiểu, hằng đã dời |
 
 **Làn tự cắt (một làn):**
 
@@ -267,6 +274,7 @@ Họ nào cũng nhắc Tài Xỉu thì đã nói ở 3.2. Qilin, SunRong → Ron
 | `Platform.Admin/CardReplays.cs` | B | như trên |
 | `Platform.Api/Lobby/{LobbyEndpoints,MiniGameRanking}.cs`, `Platform.Infrastructure/Lobby/{GoldenBoard,LobbyGoldenBoardStore,LobbyAutoNewsService}.cs` | M | bảng vàng, xếp hạng, tin sảnh của Tài Xỉu/slot ⇒ khối của họ nộp qua DI |
 | `Platform.Infrastructure/Reconciliation/LedgerReconciler.{Crowd,HouseFund}.cs` | M | bộ phép kiểm của khối Tài Xỉu (B2 để lại) |
+| `Platform.GameHost/Games/Bots/{BotPersona,BotGames,BotBetBudget,CrowdPlan,CrowdBigPlan,CrowdSplit}.cs`, `Platform.Infrastructure/Games/Crowd/*` | M | bot đám đông của Tài Xỉu, chỉ Tài Xỉu dùng ⇒ dời nguyên kiểu cùng Tài Xỉu. Biên dịch cho thấy một kiểu khung bot phụ thuộc chúng ⇒ dừng, báo lead |
 | `Realtime/Dialects/{Sunwin,SimmsJson}BanCaDialect.cs` | M | đi cùng BanCa; mỗi dòng giữ phương ngữ Bắn Cá của nó |
 | `Platform.Infrastructure/Games/Live/Relay/{LiveRelayApplier,LiveRelayClient}.cs`, `Live/LiveServiceCollectionExtensions.cs` | L | relay Live (platform) ghi trận Volta qua `VoltaMatchStore` ⇒ đường nối trước bước Volta |
 | `Platform.Infrastructure/Games/Live/C5/C5GameOptions.cs:79` | L | ô hũ của Xóc Đĩa C5 JP ⇒ khối XocDia nộp |
@@ -305,7 +313,7 @@ Quyết định:
 |---|---|---|
 | cc30 (Sunwin) | 420, 408, 402, 415, 426, 427, 407, 404, 422 và 10 slot | dời sang `backend/sunwin/` |
 | Dual (Sunwin) | 506, 16, 508, 507, 501, 305, 306, 14 | dời sang `backend/sunwin/` |
-| nhà (Sunwin) | 13, 9 | tuỳ Q9 |
+| nhà (Sunwin) | 13, 9 | ở platform: bản HitclubGo88 giữ Classic 9 (Q9) |
 | C5 (hai dây) | 320–324, 327, 328, 329, 435 | ở platform (Live) |
 | bàn (hai dây, `TableWireKind`) | 7 họ bài | ở platform |
 | mini (`ZoneCommands`) | TaiXiu, Slots, TrenDuoi, Live đời B, Volta chat | ở platform; bảng zone vào `<Dòng>.Line` |
@@ -384,10 +392,10 @@ Mỗi việc có tiêu chí verify kèm phép đột biến. Thứ tự commit �
 | # | Việc | Verify (hiện vật) + đột biến |
 |---|---|---|
 | C0.1 | **Host thành khung + host mỏng** (dòng 1, 2, 4). `Platform.GameHost` thành thư viện `Platform.GameHost.Frame` (giữ namespace, nên `deploy/scripts/load.sh:918` vẫn grep được `Platform.GameHost.Realtime.RealtimeMetricsLog`). Host mỏng `backend/<dòng>/src/<Dòng>.GameHost` chỉ có `Program.cs`, appsettings và danh sách khối. Api, Worker, Admin làm y hệt. | Golden *.sunwin.txt do host Sunwin sinh, *.hitclub.txt do host HitclubGo88 sinh, đều **0 dòng khác**. Đột biến: host HitclubGo88 bớt một khối ⇒ golden đỏ; đặt trùng AssemblyName vào một slnx ⇒ bài dòng 4 đỏ. |
-| C0.2 | **Bề mặt công khai của khung**: `internal` → `public` cho các thư mục khung của bốn host (`Realtime`, `Tables`, `CardBots`, `House`, `Dual`, `Cc30`, `Live`, `Bots`…). Chụp bề mặt mỗi assembly khung (kiểu FrozenSeams, `KE-HOACH-TAI-CAU-TRUC.md` §2.7). | Diff chỉ đổi từ khoá truy cập (script đếm: mọi dòng đổi chỉ khác `internal`/`public`). Đột biến: đưa một kiểu khung về `internal` ⇒ build host dòng đỏ; thêm một kiểu public ⇒ bài chụp bề mặt đỏ. |
+| C0.2 | **Bề mặt công khai của khung**: `internal` → `public` cho các thư mục khung của bốn host (`Realtime`, `Tables`, `CardBots`, `House`, `Dual`, `Cc30`, `Live`, `Bots`…). Chụp bề mặt mỗi assembly khung (kiểu FrozenSeams, `KE-HOACH-TAI-CAU-TRUC.md` §2.7). **Analyzer**: `backend/Directory.Build.props:7-9` đặt `TreatWarningsAsErrors`, `AnalysisLevel latest-recommended`, `EnforceCodeStyleInBuild`; nhiều luật CA chỉ bắn trên API nhìn được từ ngoài (họ CA1002, CA1034, CA1051, CA1062, CA1716, CA1819, CA2227…). Vì vậy: (1) C0a **đo trước** trên nhánh nháp: đổi sang `public`, đếm chẩn đoán theo mã luật; (2) cách sửa được phép: tắt đúng các luật chỉ nói về bề mặt thư viện công khai, **khoanh trong các project `.Frame`** (`NoWarn` trong csproj hoặc `.editorconfig` của thư mục đó), mỗi luật một lý do, **gửi lead duyệt danh sách trước commit**; (3) không sửa mã để chiều analyzer trong C0.2. | Diff chỉ đổi từ khoá truy cập, cộng tệp cấu hình luật đã duyệt (script đếm: mọi dòng `.cs` đổi chỉ khác `internal`/`public`). Đột biến: đưa một kiểu khung về `internal` ⇒ build host dòng đỏ; thêm một kiểu public ⇒ bài chụp bề mặt đỏ; bỏ một luật khỏi danh sách tắt ⇒ build đỏ đúng luật đó. |
 | C0.3 | **`<Dòng>.Line`** (dòng 5): phương ngữ socket (`Realtime/Dialects/*`, 6 tệp), REST (`Platform.Api/Dialects/*`, 20 tệp, gồm `configLobby` của hitclub/go88), Live đời B (`Games/Live/GenerationB`, 6 tệp), C5 (`Games/Live/C5/{Sunwin,SimmsJson}C5Dialect`), bảng zone `ZoneCommands.ForHost`/`ForGenerationB`, `Portals/`, `PortalGames`, `BalancePush`. `<Dòng>.Line` nằm **trên** các họ: Line tham chiếu họ của dòng, họ không tham chiếu Line. | Golden 0 dòng khác sau chuẩn hoá tên (dòng 8: đổi tên kiểu ở commit riêng, kèm bảng cũ → mới). Đột biến: host HitclubGo88 nạp phương ngữ Sunwin ⇒ golden đỏ; một họ tham chiếu Line ⇒ bài kiến trúc đỏ. |
 | C0.4 | **Danh sách khung đọc qua DI**: `LiveRulesCatalog`, `C5BundleCatalog`, `LiveGameCatalog`, `HistoryRounds`, `ClientConfigEndpoints`, `PublicJackpots`, `JackpotPopCommand`, `LobbyEndpoints`. Mỗi khối họ đăng ký mục của mình; khung đọc `IEnumerable<T>`. `CardTableModules.cs` tách mỗi họ bài một khối. | Golden thành phần host, Api, Worker: thứ tự đăng ký có thể đổi ⇒ so theo tập (đọc diff). Bài đầu–cuối hiện có (lịch sử sảnh, cấu hình client, nổ hũ) xanh. Đột biến: bỏ đăng ký Live của một họ ⇒ bài `LiveGameCatalog` đếm 13 đỏ. |
-| C0.5 | **Khung ván rời thư mục Tài Xỉu** (3.2): tách phần chung khỏi `RoundDriver.cs` (`LeaseTiming`, driver nền); `TaiXiuChatCommand`, `TaiXiuMetrics`, `TaiXiuBotOptions`, `BetWriter` cùng khung bot đám đông (`Games/Bots/Crowd*`, `Games/Crowd/*`) về thư mục khung; `XengSession.ChatLine` về khung cc30. Giữ tên kiểu, chỉ đổi thư mục và namespace. **Danh sách đo bằng trình biên dịch**: dời mã riêng Tài Xỉu sang một project nháp; các lỗi biên dịch ở họ khác chính là danh sách. | Danh sách kiểu hạ xuống = danh sách lỗi biên dịch (ghi vào commit). Golden: chỉ đổi tên kiểu, có bảng. **Đường tiền** (`BetWriter`, lease) ⇒ soát đối kháng 1–2 vòng. Bài `RoundDriver*`, `BetWriter*` xanh trên PG thật. Đột biến: để `LeaseTiming` lại thư mục Tài Xỉu ⇒ bài "khung không nhắc họ" đỏ. |
+| C0.5 | **Khung ván rời thư mục Tài Xỉu** (3.2). **Chỉ là DỜI THUẦN**: (1) dời NGUYÊN KIỂU (`LeaseTiming`, `TaiXiuMetrics`); (2) dời các HẰNG TĨNH (`RoundDriver.HandOverWait`, `HandOverGuard`, `DisposalWait`, `PausedPoll`; `TaiXiuBotOptions.DefaultChatPerMinute`; `TaiXiuPositionReader.ReadsInFlight`) sang một lớp khung, kiểu cũ tham chiếu lớp đó; (3) KHÔNG tách thân phương thức, KHÔNG dời logic; lớp `RoundDriver` (driver Tài Xỉu), `BetWriter`, `BetPlacement`, `SettleDelay`, `RevealMargin` ở lại họ Tài Xỉu; (4) hai nhóm hàm tĩnh thuần (chính sách dòng chat của `TaiXiuChatCommand`, `XengSession.ChatLine`) chỉ dời khi lead cho (Q13). Giữ tên kiểu; chỉ đổi thư mục, namespace và tham chiếu. **Danh sách đo bằng trình biên dịch**: dời mã riêng Tài Xỉu sang một project nháp; lỗi biên dịch ở họ khác chính là danh sách. Biên dịch đòi tách logic ngoài danh sách 3.2 ⇒ **DỪNG, báo lead**. | **So byte** qua bảng ánh xạ cho mọi kiểu dời (`family_step_check.py move`). **So IL** bằng ildump của B5 (mục 11): `RoundDriver`, `BetWriter` và mỗi kiểu có tham chiếu đổi, trước/sau chỉ khác ở tham chiếu tới field hay kiểu đã dời. **Giá trị từng hằng giữ nguyên** (bài đọc giá trị trước/sau). Bài `RoundDriver*`, `BetWriter*` xanh trên PG thật. Có bằng chứng máy nên soát đối kháng **một vòng đọc diff**. Đột biến: để `LeaseTiming` lại thư mục Tài Xỉu ⇒ bài "khung không nhắc họ" đỏ; đổi giá trị một hằng ⇒ bài giá trị đỏ. **Tên đầy đủ cũ** (đổi namespace thì đổi category log): `Platform.GameHost.Games.TaiXiu.{LeaseTiming,TaiXiuMetrics,RoundDriver,TaiXiuChatCommand,TaiXiuBotOptions,TaiXiuPositionReader}` và `Platform.GameHost.Games.Xeng.XengSession`. `git grep -F` trong `deploy/`, `tools/`, `e2e/`, `docs/VAN-HANH.md` ra **0 chỗ** cho cả bảy (đo 16/12, lệnh ở phụ lục). |
 | C0.6 | **Đối soát theo dòng** (B2 để lại): `ReconciliationCatalog` thành danh mục của dòng; "bộ bắt buộc của platform"; hằng chung trên `LedgerReconciler`; `ClosedSwitchSql` (19 bảng ván); câu nén biết loại game; `ReconciliationReport` hết nhắc LoDe/TaiXiu. | `ReconciliationSnapshotTests` (tên phép kiểm + SQL) **0 dòng khác** cho mỗi dòng. Hai phép kiểm khai nhận trên DB test seed đủ loại: worker HitclubGo88 thiếu một bộ có dữ liệu ⇒ NOT clean. Đường tiền ⇒ soát 1–2 vòng; chạy trọn Ledger `*Reconcil*` (gồm `ReconciliationTimingTests`). |
 | C0.7 | **Admin** (B3 để lại): `Platform.Admin.Frame` công khai đủ để khối admin của họ ra khỏi assembly; `AdminGameEndpoints.cs`, `CardReplays.cs` thành đường nối mỗi họ (làn cắt phần của mình). Web admin một app Vite chung suốt C (Q6). | `AdminEndpoints.frozen.txt`, `AdminServices.frozen.txt` tách theo dòng; mỗi bản 0 dòng khác sau chuẩn hoá. `admin_web_snapshot` không đổi. |
 | C0.8 | **Test** (dòng 8): project test mỗi dòng theo loại (`<Dòng>.GameHost.Tests`, `.Ledger.Tests`, `.Admin.Tests`, `.Api.Tests`); đồ nghề chung (`PostgresFixture`, `TestDatabase`, `HostComposition`…) link từ platform sang dòng (R1 cho phép); golden thành phần chuyển vào test dòng; thêm golden go88 (hôm nay chưa có): sinh từ host hôm nay **trước khi tách**, host HitclubGo88 phải ra y hệt. Tách 36 tệp test nhiều làn thành mỗi họ một tệp; ba bài kiến trúc đọc thư mục thay danh sách họ. | Số bài định nghĩa (ci-record) trước = sau. Đột biến: xoá một tệp tách ⇒ số bài giảm, ci-record đỏ. |
@@ -397,20 +405,30 @@ Mỗi việc có tiêu chí verify kèm phép đột biến. Thứ tự commit �
 | C0.12 | **Công cụ và danh sách**: `tools/sunwin_frozen.py` và `KE-HOACH-TAI-CAU-TRUC.md` §3.2 theo bảng 1.2; `tools/restructure_map.py` và `tools/family_step_check.py` (mục 11). | Bài và đột biến của từng công cụ (mục 11). |
 | C0.13 | **Tài liệu**: §2.6 kế hoạch tổng; `THUAT-NGU.md` thêm khung, thư viện dòng, khối khai nhận; `NHAT-KY.md`. | `python -B tools/doc_refs.py` sạch. |
 
-LoadGen tham chiếu `Games.TienLen` (`Platform.LoadGen.csproj:19`) và chứa mã probe Tài Xỉu, nói dây MessagePack của Sunwin. Nó không ở platform
-được sau khi TienLen dời ⇒ Q10.
+LoadGen tham chiếu `Games.TienLen` (`Platform.LoadGen.csproj:19`), chứa mã probe Tài Xỉu, nói dây MessagePack của Sunwin. Nó không ở platform
+được sau khi TienLen dời. Lead chốt (Q10): sang `backend/sunwin/tools/` ở bước TienLen của làn B, AssemblyName giữ `Platform.LoadGen`.
 
 ### 4.5 Thứ tự commit C0, một phiên chính và một phiên phụ
 
 Mỗi bước giữ hai cổng deploy được. Lead deploy main sau mỗi lần gộp (như nay), kiểm `/health/version`.
 
-1. **C0a**: golden go88 (từ host hôm nay), C0.2 bề mặt công khai, C0.1 khung + host mỏng, C0.8 project test dòng, C0.9 slnx/CI, C0.10
-   image. Golden không đổi một dòng.
+1. **C0a**:
+   - golden go88, sinh từ host hôm nay;
+   - **đo analyzer trên nhánh nháp**; lead duyệt danh sách luật tắt trong `.Frame`;
+   - C0.2 bề mặt công khai;
+   - C0.1 khung + host mỏng;
+   - C0.8 project test dòng;
+   - C0.9 slnx/CI;
+   - C0.10 image.
+
+   Golden không đổi một dòng.
 2. **C0b** (phiên chính): C0.3 `<Dòng>.Line`, C0.4 danh sách qua DI, C0.7 admin, C0.11 bài, C0.12 công cụ. Commit đổi tên kiểu trong golden
    đi riêng.
-3. **C0c** (phiên phụ, chạy song song với C0b sau C0a): C0.5 khung ván và C0.6 đối soát. Đây là đường tiền, nên tách phiên để soát đối kháng
-   không chặn C0b. Hai phiên chạm tệp rời nhau: C0b chạm `Dialects`, `ZoneCommands`, `Lobby`, `ClientConfig`, `Admin`; C0c chạm
-   `Games/TaiXiu`, `Games/Bots`, `Games/Crowd`, `Reconciliation`.
+3. **C0c** (phiên phụ, chạy song song với C0b sau C0a; lead đồng ý): C0.5 khung ván (dời thuần, so byte và IL, soát một vòng đọc diff) và C0.6
+   đối soát (đường tiền, soát 1–2 vòng). Tách phiên để việc soát không chặn C0b. Hai phiên chạm tệp rời nhau:
+   - C0b chạm `Dialects`, `ZoneCommands`, `Lobby`, `ClientConfig`, `Admin`;
+   - C0c chạm `Games/TaiXiu`, `Realtime/{DatabaseGate,RealtimeMetricsLog}.cs`, `Games/Live/*`, tệp của các họ có dòng tham chiếu hằng đã dời,
+     và `Reconciliation`.
 4. **C0d**: tài liệu và `NHAT-KY.md`.
 
 Các làn S, B, M, L mở khi C0 gộp xong. Làn S có thể mở sớm hơn, ngay sau C0a + C0b: nó chỉ cần khung ván của C0c ở bước dời một họ dùng
@@ -458,7 +476,13 @@ còn sót tên cũ; viết lại đường trong tài liệu; rebase nhánh WIP.
 - `deploy/scripts/game-probe.py:207`, `:396` dùng tên dll `Platform.Worker.dll`, giữ nhờ AssemblyName (dòng 1);
 - golden đối soát chỉ ghi tên phép kiểm và SQL, không ghi tên kiểu.
 
-Tên lớp giữ nguyên (`CLAUDE.md` §7), kể cả các kiểu mang tên Tài Xỉu hạ xuống khung ở C0.5. Đổi tên cho gọn là việc của E.
+Tên lớp giữ nguyên, kể cả các kiểu mang tên Tài Xỉu hạ xuống khung ở C0.5. Lý do: C chỉ dời, nên giữ diff tối thiểu để so byte, so IL và
+so golden được. Đổi tên cho gọn là việc của E.
+
+Đường dẫn tệp của họ trong kịch bản và công cụ: 35 tệp dưới `deploy/`, `tools/`, `e2e/` ghi đường `backend/src|tests/Games.*` hay thư mục họ (đo
+16/12). Phần lớn là chú thích hay nguồn trích (vd. `tools/faq-images/txmd5.json`). Một kịch bản sửa tệp theo đường:
+`deploy/scripts/taixiu-server-self-test.sh:33-34` (đột biến bằng `sed` trên `backend/src/Games.TaiXiu/RoundRules.cs`). Mỗi bước họ chạy
+`restructure_map.py check` trên ba thư mục đó và sửa đường trong cùng commit dời.
 
 ### 5.2 Bố trí project (Q5: luật thuần + `.Hosting`)
 
@@ -481,7 +505,7 @@ Mỗi họ một thư mục.
 | slnx | Hôm nay | Cuối C | Gồm |
 |---|---|---|---|
 | `Platform.slnx` | 72 (tất cả) | **15** | 8 nguồn (Core, Protocol, Infrastructure, 4 khung, Migrator), 7 test |
-| `Sunwin.slnx` | — | **~101** | 28 họ × 3 = 84, Line, 4 host, 4 test theo loại, LoadGen (Q10), 7 nguồn platform được tham chiếu (để mở trong IDE) |
+| `Sunwin.slnx` | — | **~101** | 28 họ × 3 = 84, Line, 4 host, 4 test theo loại, LoadGen (`backend/sunwin/tools/`, Q10), 7 nguồn platform được tham chiếu (để mở trong IDE) |
 | `HitclubGo88.slnx` | — | **~73** | 19 họ × 3 = 57, Line, 4 host, 4 test theo loại, 7 nguồn platform |
 
 Trong lúc C, `Platform.slnx` còn chứa `Games.*` chưa dời (4.3 điều kiện 1).
@@ -501,6 +525,35 @@ Trong lúc C, `Platform.slnx` còn chứa `Games.*` chưa dời (4.3 điều ki�
     trúc đọc nguồn thay thế.
 
   Đề xuất (a) trước, vì không đổi bố trí.
+
+### 5.5 Thời gian test
+
+Số đã ghi (không chạy lại):
+
+| Bộ | Thời gian | Nguồn |
+|---|---|---|
+| `SocketGatewayTests.Aviator.cs` (bài gateway Aviator, chạy một mình) | khoảng 40 phút | `docs/NHAT-KY.md:8781` |
+| `Platform.GameHost.Tests` lớp BanCa (42–55 bài) | 17–21 phút | `docs/nhat-ky/2026-11.md:10805`, `:10876`, `:10913` |
+| `Platform.Ledger.Tests` BanCa + mọi `*Reconcil*` + `LiveMigrationTests` + `TaiXiuMd5*` (519 bài) | 9 phút | `docs/NHAT-KY.md:1334` |
+| Ledger `*Reconcil*` trọn (350 bài) | 3 phút | `docs/NHAT-KY.md:2764` |
+| năm lớp test sổ cái | ~10 phút | `docs/nhat-ky/2026-11.md:11392` |
+
+Chưa có số ghi cho một lượt CI trọn.
+
+Ước lượng sau C:
+- bản chép HitclubGo88 mang 822 tệp test (190 nghìn dòng) của 19 họ hai dòng. Trước khi tỉa, phần test của các họ đó chạy **hai lần**, mỗi dòng
+  một lần;
+- tỉa bớt nhiều ở đúng các bộ dài nhất: Aviator HitclubGo88 chỉ giữ 2506, nên bài socket của Sun Phụng 506 đi theo bản tỉa; BanCa chỉ giữ Hải
+  Thần, nên bài Thiềm Thừ đi theo bản tỉa;
+- vì vậy một lượt "test mọi dòng" ước khoảng **1,5–1,8 lần** phần test của 19 họ hôm nay. Phần platform và 9 họ chỉ Sunwin không tăng.
+
+Chính sách:
+- **test của bản tỉa đi cùng bản tỉa**: commit tỉa (6.2) xoá luôn test của bản bị tỉa khỏi bản chép HitclubGo88. Bài test không bao giờ ở lại
+  để kiểm mã đã xoá;
+- **CI theo phạm vi** ở D4 (bảng ranh giới, dòng 15) giới hạn lượt chạy theo dòng: đổi chỉ trong `backend/hitclubgo88/**` thì không chạy test
+  Sunwin. Từ C0 tới D4, CI chạy mọi dòng (4.3);
+- làn chạy bộ test của họ mình; lead không chạy lại bộ dài làn đã chạy (theo cách làm hiện có). Bộ dài (Aviator, BanCa) chạy một mình với hạn
+  thời gian riêng.
 
 ## 6. Mỗi họ: dời, chép, tỉa
 
@@ -550,24 +603,31 @@ kể cả cc30, Dual, nhà: 117 dòng của `gamehost.hitclub.txt` nhắc chúng
 | Baccarat | 324, 328 (C5) | 420 Kim Tài (cc30) | — (dây C5 đời B ở `HitclubGo88.Line`) |
 | BanCa | 2400 (`HaiThan`) | 400 (`ThiemThu`), `SunwinBanCaDialect` | `HaiThan`, `SimmsJsonBanCaDialect` |
 | BauCua | 323 (C5) | 16 Lộc Thú (Dual), 12 Classic | — |
-| Lieng | 2005 | 5 (Q11) | 2005 |
-| MauBinh | 2004 | 4 (Q11) | 2004 |
-| Phom | 2008 | 8 (Q11) | 2008 |
+| Lieng | 2005 | 5, nếu tách được theo tệp (Q11) | 2005 |
+| MauBinh | 2004 | 4, nếu tách được theo tệp (Q11) | 2004 |
+| Phom | 2008 | 8, nếu tách được theo tệp (Q11) | 2008 |
 | Poker | 6 | 426 AOF (cc30) | nhánh `TableWireKind.GenerationB` |
 | RongHo | 320 (C5) | 507 (Dual) | — |
 | Roulette | 435 (C5) | 427 (cc30) | — |
-| SamLoc | 2002 | 2 (Q11) | 2002 |
+| SamLoc | 2002 | 2, nếu tách được theo tệp (Q11) | 2002 |
 | Sicbo | 322 (C5) | 407 (cc30) | — |
 | Slots | 199, 2202, 2204 | 219, 205, 217, 218, 10 slot cc30 | 2202, 2204, dây SimmsJson của slot |
 | TaiXiu | 100, 2100 MD5, 2305 Live Lớn Nhỏ, 327 JP (C5) | 305 Live (Dual) | `Md5`, `LiveBigSmall`, dây SimmsJson |
-| TienLen | 2001, 3001 | 1 (Q11) | 2001, 3001 |
+| TienLen | 2001, 3001 | 1, nếu tách được theo tệp (Q11) | 2001, 3001 |
 | TrenDuoi | 206 | — | dây đời B |
 | Volta | 313 | 325 Balance (không có dây đời B) | `VoltaClassicSimmsJson*` |
-| XiTo | 2007 | 7 (Q11) | 2007 |
+| XiTo | 2007 | 7, nếu tách được theo tệp (Q11) | 2007 |
 | XocDia | 2306 (Live đời B), 321 (C5), Classic 9 (Q9) | 14 Tứ Linh (Dual), 306 Live (Dual), 329 C5 JP | `LiveSevenGates` 2306 |
 
-XocDia 2009 SevenGates (XB, nhánh `portal/cards2-xocdia-xc`) được dựng trên bàn, mức, lịch và bảng trả của Classic 9 (bản nhà). Vì vậy đề xuất
-giữ Classic 9 trong bản HitclubGo88 (Q9).
+XocDia 2009 SevenGates (XB, nhánh `portal/cards2-xocdia-xc`) được dựng trên bàn, mức, lịch và bảng trả của Classic 9 (bản nhà). Lead chốt (Q9):
+bản HitclubGo88 giữ Classic 9 nguyên vẹn. Sau D, nhánh XB/XC rebase bằng `restructure_map.py patch`, không phải chép lại. Khung nhà vì vậy ở lại
+platform.
+
+**Danh sách việc của E** (bước C ghi, không làm):
+- dây phòng nhà `ws_bc` trong host HitclubGo88 là dây chết: client cổng không nối tới;
+- phần đời B còn trong bản Sunwin (cột cuối bảng trên);
+- bản Sunwin dính trong tệp chung mà commit tỉa không bỏ được (Q11);
+- tên kiểu mang tên Tài Xỉu đã hạ xuống khung (5.1).
 
 ## 7. Chia làn
 
@@ -585,7 +645,7 @@ rời nhau: "files in two lanes: 0".
 
 **Cuối C**, một commit của lead hoặc làn xong sau cùng:
 - dời khung cc30 và Dual sang `backend/sunwin/` khi mọi bản dùng chúng đã ở đó;
-- khung nhà tuỳ Q9.
+- khung nhà ở lại platform, vì bản HitclubGo88 giữ Classic 9 (Q9).
 
 ### 7.2 Tệp chung, xếp hàng
 
@@ -632,12 +692,13 @@ Mỗi bước họ, trước khi trình lead:
 - **Khai nhận** (dòng 12): khối của họ có trong `LineClaims.All` của mỗi dòng có họ. Bài "không trùng tên trong một dòng" xanh.
 - **Kiến trúc**: `LineBoundaryTests`, FrozenSeams, chụp bề mặt khung, bài họ → họ xanh. `game_families.py strays` không còn tệp platform nhắc
   họ này.
-- **`tools/sunwin_frozen.py <từ>..<tới>`**: exit 1, liệt kê đúng tệp Sunwin của họ, khớp `game_families.py list <Họ>`. Lead đối chiếu; danh sách
-  khác ⇒ dừng.
+- **`tools/sunwin_frozen.py <từ>..<tới>`** (Q12): exit 1, liệt kê đúng tệp Sunwin của họ. Chủ dự án đã duyệt tái cấu trúc, nên lead không hỏi
+  lại từng họ: lead đối chiếu danh sách với `game_families.py list <Họ>` và kết quả `family_step_check.py move` (như đã làm ở B1–B3). Lệch ⇒
+  dừng, hỏi chủ.
 - **Chạy được**: game-probe trên cổng thử local (genb-local) cho bản HitclubGo88 của họ có dây. Sunwin chỉ cần build xanh (kế hoạch tổng §4 C).
   Họ chỉ Sunwin không cần game-probe.
 
-Chi phí test theo memory của chủ: đột biến chỉ làm ở chốt kiểm mới và mã tiền (C0.5, C0.6, các công cụ), không đột biến lại mỗi họ. Làn chạy bộ
+Chi phí test, theo cách chủ dự án đã chốt: đột biến chỉ làm ở chốt kiểm mới và mã tiền (C0.5, C0.6, các công cụ), không đột biến lại mỗi họ. Làn chạy bộ
 test của họ mình; lead không chạy lại bộ dài làn đã chạy.
 
 ## 9. Ước lượng, rủi ro
@@ -646,7 +707,7 @@ test của họ mình; lead không chạy lại bộ dài làn đã chạy.
 |---|---|---|
 | C0a | 3–4 ngày | khung + host mỏng + bề mặt + test dòng + CI; golden phải 0 dòng khác |
 | C0b | 4–5 ngày | Line, danh sách qua DI, admin, bài |
-| C0c (song song với C0b) | 4–5 ngày | khung ván + đối soát, soát đối kháng 1–2 vòng |
+| C0c (song song với C0b) | 3–4 ngày | khung ván (dời thuần, một vòng đọc diff) + đối soát (1–2 vòng) |
 | Làn S | 4–5 ngày | 10 họ, 9 họ chỉ dời |
 | Làn B | 4–5 ngày | 7 họ bài, cùng khung bàn |
 | Làn M | 7–8 ngày | Slots lớn nhất, vòng Slots/TrenDuoi, Tài Xỉu cuối |
@@ -658,7 +719,11 @@ Xỉu (3.2), bề mặt công khai và việc tách test.
 
 Rủi ro:
 - **C0.2 mở rộng bề mặt platform rất nhiều** (khoảng 1.600 kiểu). Đổi lại: chụp bề mặt, rồi thu hẹp dần ở E.
-- **C0.5 chạm đường tiền** (lease, cược). Phải soát đối kháng 1–2 vòng và chạy bài trên PG thật.
+- **Analyzer bắn trên bề mặt công khai mới.** `latest-recommended` cộng `TreatWarningsAsErrors` có thể ra cả nghìn lỗi CA khi ~1.600 kiểu thành
+  `public`. Đỡ: đo trước ở C0a; chỉ tắt luật về bề mặt thư viện, khoanh trong `.Frame`, lead duyệt danh sách; không sửa mã ở C0.2.
+- **C0.5 chạm đường lease.** Đỡ: chỉ dời thuần; so byte, so IL, giữ giá trị hằng; biên dịch đòi tách logic ⇒ dừng, báo lead.
+- **Thời gian test tăng** vì bản chép HitclubGo88 mang test của 19 họ (5.5). Đỡ: test của bản tỉa đi cùng bản tỉa; CI theo phạm vi ở D4; bộ dài
+  chạy một mình với hạn riêng.
 - **Đối soát dòng thiếu bộ ⇒ "sạch giả"**. Phép kiểm khai nhận trên DB seed đủ loại, có đột biến.
 - **Golden HitclubGo88 bớt dòng** dễ che một lần bỏ nhầm. Đỡ bằng 6.3 (bảng zone đời B không đổi, mỗi dòng bớt phải truy được về tệp đã xoá).
 - **Bản chép tăng thời gian build và test** (5.4). Có ngưỡng, có phương án.
@@ -679,34 +744,42 @@ Rủi ro:
 | Q6 | Một app Vite chung suốt C; dựng theo dòng ở D4 | C0.7, dòng 16 |
 | Q7 | Không dời SQL; migration mới đi luồng nền tới D3 | 2.3, dòng 13 |
 | Q8 | Số đếm + quy tắc + lệnh tái lập, lệnh là script trong `tools/`; quyết `oldpaths.py`/`docpaths.py` | 2.1, 11 |
+| Q9 | Bản HitclubGo88 giữ XocDia Classic 9 (XB/XC dựng trên nó); khung nhà ở lại platform; dây `ws_bc` trong host HitclubGo88 vào danh sách E | 3.6, 6.4, 7.1 |
+| Q10 | LoadGen sang `backend/sunwin/tools/` ở bước TienLen, AssemblyName giữ | 4.4, 5.3, 7.1 |
+| Q11 | Tỉa các bản bàn Sunwin khỏi bản chép HitclubGo88 nếu tách được theo tệp; dính trong tệp chung thì để E | 6.4 |
+| Q12 | Lead đối chiếu `sunwin_frozen.py` với `game_families.py list` + `family_step_check.py move`, không hỏi chủ từng họ; lệch ⇒ dừng, hỏi chủ | 8 |
+
+Lead soát bản đủ (16/12) và yêu cầu bốn sửa, đã làm trong plan:
+- C0.5 chỉ là dời thuần, có so byte, so IL, giữ giá trị hằng; soát một vòng đọc diff (3.2, 4.4);
+- C0.2 đo analyzer trước, chỉ tắt luật bề mặt thư viện trong `.Frame`, lead duyệt danh sách (4.4, 9);
+- thời gian test, không chỉ build (5.5, 9);
+- lý do giữ tên lớp không phải `CLAUDE.md` §7 (5.1).
 
 ### 10.2 Còn mở, cần lead
 
-- **Q9: XocDia Classic 9 và khung nhà.**
-  - Đề xuất: bản HitclubGo88 giữ Classic 9 nguyên vẹn, vì 2009 (XB, kế hoạch đã duyệt) dựng trên nó. Như vậy khung nhà (`House`, 3 tệp) cả hai
-    dòng cùng dùng, nên ở lại platform cuối C.
-  - Phương án khác: tỉa Classic 9 khỏi HitclubGo88, khung nhà về `sunwin/`. Phiên XC (sau D) chép lại từ Sunwin phần nó cần.
-- **Q10: LoadGen.**
-  - Hôm nay nó tham chiếu `Games.TienLen`, chứa probe Tài Xỉu và nói dây MessagePack của Sunwin.
-  - Đề xuất: dời sang `backend/sunwin/tools/Sunwin.LoadGen` ở bước TienLen của làn B. AssemblyName giữ `Platform.LoadGen`; `service_tags.py`
-    đổi đường đầu vào của `loadgen`.
-  - Phương án khác: dời sang HitclubGo88, nếu đo tải sau này nhắm cổng.
-- **Q11: bản bàn Sunwin trong bản chép HitclubGo88.**
-  - Q3 nói "bỏ các bản cc30/Dual/nhà không dùng". Các bản bàn Sunwin (Liêng 5, Mậu Binh 4, Phỏm 8, Sâm 2, Tiến Lên 1, Xì Tố 7) cũng không có dây
-    đời B: `SimmsJsonTables` ánh xạ gid client 5 → 2005, 2 → 2002… (`SocketDialects.cs:128-137`).
-  - Đề xuất: tỉa luôn, nếu tách được theo tệp; dính trong tệp chung thì để E.
-- **Q12: `sunwin_frozen.py` ở mỗi lần gộp C.**
-  - Mỗi bước C cố ý đổi tệp Sunwin (dời + namespace). Chủ đã duyệt việc đó trong kế hoạch tổng.
-  - Đề xuất: lead không hỏi lại chủ từng họ. Lead đối chiếu danh sách `sunwin_frozen.py` với `game_families.py list <Họ>`, cộng kết quả
-    `family_step_check.py move`. Lệch ⇒ dừng, hỏi chủ.
+- **Q13: hai nhóm hàm tĩnh thuần trong khung ván.** Đọc mã để viết C0.5 thì thấy hai thứ không phải "kiểu" hay "hằng":
+  - **chính sách dòng chat** của `TaiXiuChatCommand`: `Line`, `Showable`, các hàm riêng `IsFiller`, `IsBidiControl`, `IsDefaultIgnorable` và các
+    hằng của chúng (`TaiXiuChatCommand.cs:23-61`, `:106-197`). 13 họ, `CardTableHosting` và `LivestreamChat` gọi `Line` (30 chỗ). Phần thực thể
+    của lớp (xử lý lệnh chat Tài Xỉu) phụ thuộc `ITaiXiuChat`, `ITaiXiuWire`, `TaiXiuMessages`, nên lớp không dời nguyên được;
+  - **`XengSession.ChatLine`** (`Platform.GameHost/Games/Xeng/XengSession.cs:336-354`): CoUp, XiDach, Poker AOF gọi. Chỉ dùng `Cc30Wire` và
+    `TaiXiuChatCommand.Line`.
+
+  Đề xuất: cho phép dời **nguyên thành viên tĩnh thuần**: thân không đổi một byte, không đọc trạng thái, không phụ thuộc gì của họ. Nhóm thứ nhất
+  sang một lớp khung chat, nhóm thứ hai sang khung cc30. Lớp cũ gọi lớp mới. Verify như mọi dời ở C0.5: so byte từng thành viên, so IL.
+
+  Không cho thì C0.5 dừng ở hai chỗ này, và hệ quả là:
+  - Tài Xỉu không rời platform được, vì khung (`CardTableHosting`, `LivestreamChat`) gọi `TaiXiuChatCommand.Line` mà platform không được tham
+    chiếu dòng;
+  - nếu Tài Xỉu vẫn dời, 13 họ ở mỗi dòng phải tham chiếu họ Tài Xỉu của dòng đó (họ → họ). Bước Tài Xỉu cuối làn M khi ấy sửa tệp của ba làn kia.
 
 ## 11. Công cụ
 
 | Công cụ | Trạng thái | Làm gì | Bài + đột biến |
 |---|---|---|---|
 | `tools/game_families.py` | **có**, commit cùng plan | `count`, `list`, `strays`, `lanes` (mục 2) | `tools/test_game_families.py`, 14 bài. Đột biến đã chạy trên bản sao, cả ba đỏ đúng bài: bỏ lookahead của quy tắc tên ⇒ `Channel.cs` thành Chan; bỏ bí danh Slots ⇒ MiniSlot rơi khỏi Slots; `missing_families` trả rỗng ⇒ bài danh sách cũ đỏ |
-| `tools/restructure_map.py` | C0.12 | đọc **một bảng ánh xạ** (tiền tố đường cũ → mới của B5 và của từng họ; namespace cũ → mới, 5.1). Lệnh: `check` (còn sót tên hay đường cũ, theo nhóm tệp), `docs` (viết lại đường trong tài liệu sống, bỏ qua lịch sử), `golden` (chuẩn hoá tên), `patch` (viết lại bản vá cho nhánh WIP) | bài nhỏ cho từng lệnh; đột biến: bỏ một dòng khỏi bảng ⇒ `check` còn sót ⇒ đỏ |
+| `tools/restructure_map.py` | C0.12 | đọc **một bảng ánh xạ** (tiền tố đường cũ → mới của B5 và của từng họ; namespace cũ → mới, 5.1; tham chiếu thành viên đã dời ở C0.5, vd. `RoundDriver.HandOverWait` → lớp khung). Lệnh: `check` (còn sót tên hay đường cũ, theo nhóm tệp), `docs` (viết lại đường trong tài liệu sống, bỏ qua lịch sử), `golden` (chuẩn hoá tên), `patch` (viết lại bản vá cho nhánh WIP) | bài nhỏ cho từng lệnh; đột biến: bỏ một dòng khỏi bảng ⇒ `check` còn sót ⇒ đỏ |
 | `tools/family_step_check.py` | C0.12 | `copy`, `move`: so byte qua bảng ánh xạ; `trim`: danh sách tệp bỏ, golden chỉ bớt dòng truy được về tệp đã xoá, bảng zone đời B không đổi | đột biến: sửa một ký tự ngoài namespace ở bản chép ⇒ đỏ; xoá thêm tệp của bản giữ ⇒ đỏ |
+| ildump (của B5) | bằng chứng của gói B5, không ở repo; trên máy làm việc ở `H:\restructure-b5-tools\`, README trong đó ghi đủ lệnh và cách đọc | chương trình C# đọc assembly bằng `System.Reflection.Metadata` (không dùng ilspycmd: bản đang cài không đọc được .NET 10). Lệnh: `dotnet …/ildump/bin/Release/net10.0/ildump.dll [--values|--pdb] <a.dll> … > dump.txt`; quy trình đóng gói ở `build-release.sh` (Release, `--no-incremental`, tắt SourceLink, `PathMap` đưa cây hai bên về cùng tên) và `compare.sh before.txt after.txt <out>`. C0.5 tự viết `PathMap` cho bố cục của mình. **C0.5 đổi namespace** nên tên kiểu và mọi TypeRef/MemberRef tới kiểu đã dời đều khác trong dump: chuẩn hoá tên bằng bảng ánh xạ của `restructure_map.py` trước khi diff, rồi giải thích mọi dòng còn lại | ba loại khác "không do mã" B5 đã gặp: namespace điểm vào xunit, bộ sinh LoggerMessage không tất định (đối chứng: dựng bản trước hai lần), PDB nhúng mã sinh nên MVID khác |
 
 Về `oldpaths.py` và `docpaths.py` của B5 (Q8). B5 cho biết:
 - hai công cụ chỉ **kiểm**, không viết lại;
@@ -740,3 +813,16 @@ SELECT reference_kind, count(*) FROM ledger.transaction GROUP BY 1 ORDER BY 1;  
 ```
 
 Thời gian build ở 5.4: lệnh ở 4.6 (chỉ dòng `Platform.slnx`), chạy trong `backend/`, ghi kèm tải CPU lúc bắt đầu.
+
+Tên đầy đủ cũ của các kiểu C0.5 đụng tới (4.4, C0.5), mỗi tên ra 0 chỗ ngày 16/12:
+
+```
+for n in Platform.GameHost.Games.TaiXiu.LeaseTiming Platform.GameHost.Games.TaiXiu.TaiXiuMetrics \
+         Platform.GameHost.Games.TaiXiu.RoundDriver Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand \
+         Platform.GameHost.Games.TaiXiu.TaiXiuBotOptions Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader \
+         Platform.GameHost.Games.Xeng.XengSession; do
+  printf '%s %s\n' "$(git grep -n -F "$n" -- deploy tools e2e docs/VAN-HANH.md | wc -l)" "$n"
+done
+```
+
+Đường tệp họ trong kịch bản và công cụ (5.1): `git grep -l -E "backend/(src|tests)/Games\.|backend/src/Platform\.(GameHost|Infrastructure|Protocol)/(Games/)?[A-Z][A-Za-z]+/" -- deploy tools e2e ':!tools/game_families.py' ':!tools/test_game_families.py' | wc -l` (35).
