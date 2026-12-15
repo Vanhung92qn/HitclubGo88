@@ -27,7 +27,7 @@ Mục lục: 0 Bảy câu đã chốt · 1 Kết nối · 2 Tài Xỉu Live · 3
 | 1 | Chỗ cắm (thiết kế §5.4) | **D-A, duyệt**: socket Live dùng đúng khung đăng nhập, ping, `[5, payload]` của socket mini (cùng lớp `WSHandlerBase`, §1) ⇒ thêm đường `live` và một zone vào phương ngữ đời B. Không chọn "chung socket mini" (đặt `urlSocketLiveGames` = URL mini, zone `MiniGame`): client mở một WebSocket THỨ HAI vào zone mini và nhận mọi khung đẩy của sảnh mini qua kênh Live (§1.3). Zone trên dây `MiniGame2` (zone của nguồn HITCLUB thật), phục vụ ở chỗ của zone Dual như zone `Livestream` của Sunwin (§1.1). Tệp chạm, kể cả hạ tầng: dưới bảng. Thứ tự gộp: Tài Xỉu MD5 M3b trước, L4a vào main cùng đợt M3b (L4a xong trước thì cứ gửi, lead gỡ xung đột khi chép) |
 | 2 | Xóc Đĩa Live V2 (`vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin`) | **Ngoài phạm vi**: sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`); 2306 là V1 (`vgmn_109`, 14xxx) |
 | 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 và `bs[].b` của 15000 / 14000 |
-| 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn" |
+| 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn". **Làm 15/12** (6 điểm lead cổng duyệt): §2.4 |
 | 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước |
 | 6 | Game đóng công tắc | `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì; 15002 / 14002 / 14010 khi đóng ⇒ cmd 1, không ghi gì (§7). Bài e2e có ca "đóng" |
 | 7 | Lịch sử cược XĐ | ~~Vá client, ô `result.d1`~~ — **đổi (lead cổng, 14/12 tối)**: popup lịch sử XĐ không có cột "Kết quả", `lbResult2` đè lên "Chi Tiết Chơi" ⇒ bỏ vá L2. Server ghi kết quả vào chữ `game_your_bet` (hai dòng, luật tóm ở §5); không gửi `result`, không bao giờ giả `dice1..3` |
@@ -104,7 +104,7 @@ Cửa: `eid` 1 = Tài, 2 = Xỉu (`T606/MiniGameData.ts:73-79`) = `Side` của l
 | 15008 | `{cmd, mgs}` | chat | `:57-63` |
 | 15011 | `{cmd}` | lịch sử hũ (≥ 500 ms một lần) | `:72-77` |
 | 15012 / 15013 | `{cmd, iM: true}` | vào / ra | `:78-91` |
-| 15017 | `{cmd, eIds: [{eId, q: 1}], sid, aid: 1, dN, dI: -2}` | tip (L4 chưa, §0 câu 4) | `:114-127` |
+| 15017 | `{cmd, eIds: [{eId, q: 1}], sid, aid: 1, dN, dI: -2}` | tip (§2.4) | `:114-127` |
 
 Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục vụ (lệnh lạ: §7).
 
@@ -122,7 +122,7 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | `d1`, `d2`, `d3` | 1..6 | kết quả khi `gS` 3 |
 | `wm` | xu | **chỉ G đọc**, khi `gS` 3: tiền thắng của mình — chỉ gửi cho chính người đó |
 | `dlN` | chuỗi | tên người chia |
-| `tDC.iS[]` | `{iId, v, iN, dT}` | món tip; không có `tDC` ⇒ tab tip tắt |
+| `tDC.iS[]` | `{iId, v, iN, dT}` | món tip; không có `tDC` ⇒ tab tip tắt. Ta gửi 13 món (§2.4), trừ ảnh chụp bảo trì |
 | `cH[]`, `iAd`, `mLC` | | lịch sử chat, quyền admin chat, độ dài chat tối đa (mặc định 40) |
 | `tJpV` | xu | quỹ hũ (L5; trước L5 gửi 0) |
 | `errC` | số | 10005 = bảo trì; khác = hết bảo trì |
@@ -137,12 +137,64 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | 15006 kết quả | `d1..d3`, `wm`, `jpV`, `iJp`, `tJpV`, `dlN`, `errC` | `wm`, `jpV` riêng từng người; G hiện `wm` một lần mỗi `sid`, H mỗi lần `wm > 0`; G `:1036-1066`, H `:1030-1059` |
 | 15008 chat | `fu`, `mgs`, `tst`, `c` (0 người, 999 tip, khác = dòng hệ thống đỏ), `rW`, `r`, `uid`, `tU`, `dlN`, `iId` | `fu` "system" / "admin" + "Cập nhật kết quả" / "Huỷ kết quả" ⇒ client đăng ký lại; G `:993-1035` |
 | 15011 lịch sử hũ | `jpl[] {sid, eid, tB, tJpV, us[] {u, jpV, tB}, T}` | rỗng ⇒ "Chưa có lịch sử nổ hũ" (trước L5: rỗng) |
-| 15019 tip | `iT`, `tDC.iS[]` | sau L4 |
+| 15019 tip | `iT`, `tDC.iS[]` | bật / tắt tab; ta không gửi (§2.4) |
 
 ### 2.3 Socket mini của TX Live (không thuộc dây 15xxx)
 
 Chat xúc xắc ngẫu nhiên "[txl] a,b,c" đi socket MINI, không qua socket Live: `["6","MiniGame","taiXiuLiveTipPlugin",{cmd:1511,mgs}]`
 (`T101/TXLiveChatController.ts:73`; `T100/TaiXiuLiveRequestHandler.ts:2-7, 49-55`) ⇒ L4 không phục vụ (lệnh lạ, §7).
+
+### 2.4 Tip người chia — chung hai game (15017 / 14017; lead cổng duyệt 6 điểm, 15/12)
+
+Mã: `LiveGenerationBCommands.TipCommand`, `LiveGenerationBGifts`, `LiveGenerationBFrame.ChatLine` / `HistoryLine`,
+`LiveGenerationBNarration.ChatLineOf`. G = mã Go88; H giống G (thư mục `T775` thay `T774`).
+
+- **Lên** (`T099/TXLiveRequestHandle.ts:114-127`, `T774/XDLiveWSRequestHandler.ts:101-114`; gọi từ G `TXLiveController.ts:1391-1393`,
+  `T774/XDLiveController.ts:392-394`): `{cmd, eIds: [{eId: iId, q: 1}], sid, aid: 1, dN: tên người chia viết hoa, dI}`. Mỗi lần bấm một món là
+  một lệnh (`T640/ItemTipDealer.ts:78-79` → `T640/TabTipDealerControler.ts:82-84`), `q` luôn 1, không có mã yêu cầu. Client tự chặn trước khi
+  gửi: `gold < v` ⇒ "Bạn không đủ tiền để tip" (`:83-96`); chưa có tên người chia ⇒ "Tip hiện không khả dụng" (`dealerID` mặc định −2,
+  `:176-178`; tên lấy từ `dlN`).
+- **Ta đọc** chỉ `eIds`: đúng một món, `q` 1, `eId` là một món của bảng dưới; khác ⇒ im (không trả, không ghi). `sid`, `dN`, `dI` **không
+  đọc**: tiền đi cho người chia của BÀN (lõi `ILiveBetDesk.TipAsync` đọc `Table.Dealer`); nhận ở mọi pha của ván.
+- **Bảng món** (`LiveGenerationBGifts.All`). `iId` = sprite `tipDealerItem_<iId>` / `chatTipItem_<iId>` của atlas client (`_atlas/TaiXiuLive.plist`
+  và `_atlas/GameLiveGeneral.plist:7-207`, 1..13, cùng một tệp ở G và H; tab tối đa 15 ô). Mỗi giá một món: dòng tip chỉ giữ số tiền, đọc
+  ngược ra `iId` (bài `LiveGenerationBTipFrameTests`). `dT` 0 (không chờ giữa hai lần tip, `T640/ItemTipDealer.ts:33`).
+
+  | `iId` | `iN` | `v` (xu) |
+  |---|---|---|
+  | 1 | Hoa hồng | 1 000 |
+  | 2 | Kẹo mút | 2 000 |
+  | 3 | Kem | 5 000 |
+  | 4 | Chuối | 10 000 |
+  | 5 | Dép | 20 000 |
+  | 6 | Trà sữa | 50 000 |
+  | 7 | Bia | 100 000 |
+  | 8 | Nụ hôn | 200 000 |
+  | 9 | Trái tim | 500 000 |
+  | 10 | Nhẫn kim cương | 1 000 000 |
+  | 11 | Điện thoại | 2 000 000 |
+  | 12 | Kim cương | 5 000 000 |
+  | 13 | Vương miện | 10 000 000 |
+
+- **`tDC`** `{iS: [{iId, v, iN, dT: 0}]}` trong 15000 / 14000 (G `TXLiveController.ts:899`, `T774/XDLiveController.ts:714`: có `tDC` ⇒ bật tab;
+  `updateData` chỉ chạy lần đầu). Ảnh chụp bảo trì không có ⇒ tab tắt. Không gửi 15019 / 14019, không `listTipOnTop` (`configLivestream`), không
+  15018 (top tip).
+- **Tiền**: lõi có sẵn (`ILiveBetDesk.TipAsync`, `LiveTipStore`), một giao dịch sổ cái: PlayerMain → AK 74 LiveTips, RK 33, khoá
+  `live:tip:<RequestId>`; dòng `game.live_tip` và dòng chat kind 2 trong cùng giao dịch; kiểm đăng nhập còn sống, công tắc, số dư dưới khoá.
+  Không migration (`ck_live_tip_game` có 2305 / 2306 từ V587). Không đổi lõi tip mà Sunwin dùng.
+- **Trả lời**: client bỏ qua trả lời 15017 / 14017 (G `TXLiveController.ts:1069-1070`; `T774/XDLiveController.ts:776-777`).
+  - Nhận: không trả gì. Phòng chat kể dòng tip cho mọi trang đang xem trên host, cả người tip; vàng mới đi bằng 317 của sảnh (outbox).
+  - Từ chối: cmd 1 mã **3000** kèm chữ (client hiện popup) — thiếu tiền "Bạn không đủ tiền để tip" (chữ của client,
+    `T640/TabTipDealerControler.ts:21`); bị cấm game: chữ của lệnh cấm (cổng G1 trước bộ xử lý, và lõi); công tắc đóng hoặc chưa đọc được:
+    chữ bảo trì của game; phiên đăng nhập hết; bận; quá nhịp (theo NGƯỜI CHƠI: 3 lệnh một lúc, thêm 1 mỗi 2 s, như tip TX Live Sunwin) "Thao tác
+    quá nhanh, vui lòng thử lại.". Không bao giờ 3006 / 3007 (trang XĐ rời bàn).
+  - Không rõ số phận (`LiveTipFate.Unknown`): không gửi gì — không "lỗi", không gửi lại (CLAUDE.md §3.2 luật 10); số dư và phòng chat nói kết quả.
+- **Dòng tip** (15008 / 14008, `c` 999): `{fu: tên người tip, mgs: "", c: 999, tU: tên người tip, dlN, dN, iId, tst}`. Client vẽ "tU đã tip [món]
+  cho dlN" (`T099/ItemChatLive.ts:51-67`), không có số tiền. Có `fu` + `mgs` để lần client vẽ lại từ `rawChatData` (ẩn spam,
+  `T097/ChatController.ts:210-224`) không bỏ mất dòng. Trong `cH`: cùng các ô, không `tst`; XĐ thêm `iB: 0` và đọc người chia ở `dN`
+  (`T774/ChatXDLiveController.ts:206-222`), TX đọc `dlN` (`T101/TXLiveChatController.ts:261-272`). Tên người chia (của nguồn live) bỏ `<` `>`:
+  client ghép thẳng vào RichText; trống ⇒ "Dealer". Số tiền không phải giá một món ⇒ dòng không kể (không xảy ra: lệnh chỉ nhận giá trong bảng).
+- Hiệu ứng `addEffectTipBuble` đi vào iframe TV (ẩn theo vá L4e): không có gì để gửi.
 
 ## 3. Xóc Đĩa Live (2306, V1; plugin `xocdia_live_gateway_plugin`)
 
@@ -160,7 +212,7 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 | 14011 | `{cmd}` | lịch sử hũ |
 | 14012 / 14013 | `{cmd, iM: false}` | |
 | 14016 | `{cmd}` | danh sách người chơi |
-| 14017 | như 15017 | tip (L4 chưa) |
+| 14017 | như 15017 | tip (§2.4) |
 
 ### 3.2 Xuống (`T774/XDLiveController.ts:618-794`)
 
@@ -185,7 +237,7 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
   `noiDungTraThuong`, giống hệt ở G và H): Chẵn / Lẻ 1:2, 2 đỏ 2 trắng 1:2,65, 3-1 1:4, 4 cùng màu 1:16, "đã bao gồm tiền cược", phế trên
   cửa thắng (2% phần thắng). Ví dụ 1 000 trên 3 Đỏ 1 Trắng thắng ⇒ `wm` 3 940.
 - **14000**: `sid`, `gS` (3 khi đã kể kết quả, còn lại 2; `rmT` > 0 chỉ khi ván của ta đang nhận cược), `rmT`, `tFB`, `bs[] {eid, v, b}`,
-  `d1` (chỉ ở `gS` 3), `htr[] {d1, sid}`, `dlN`, `cH[] {fu, mgs, iB: 0}`, `tTU`, `mLC` 40, `tJpV` 0, `errC` 0. Không `tDC` (tab tip tắt).
+  `d1` (chỉ ở `gS` 3), `htr[] {d1, sid}`, `dlN`, `cH[] {fu, mgs, iB: 0}` (dòng tip: §2.4), `tDC` (13 món, §2.4), `tTU`, `mLC` 40, `tJpV` 0, `errC` 0.
   Đóng công tắc ⇒ ảnh chụp bảo trì `{sid:0, gS:1, rmT:0, tFB:0, htr:[], bs:[], cH:[], dlN:"", tTU:0, errC:10005}`.
 - **14002 / 14010** trả bằng 14002 `bs[] {eid, b, v}` của các cửa mình giữ (client không có xử lý riêng cho 14010).
 - **14010** (đặt lại / gấp đôi): MỘT yêu cầu tới lõi (`BetAsync` nhiều dòng), nhận cả lô hoặc từ chối cả lô. Mỗi `v` trong [1, 2^53 − 1]; mỗi
@@ -279,7 +331,8 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 - Công tắc là chốt DUY NHẤT ở lệnh cược: lô cược của lõi không đọc nó (chỉ bộ lái ván đọc trong SQL khi mở ván). Người kể đọc qua
   `GameSwitchCache` mỗi 2 s; đổi trạng thái ⇒ một 15007 mang `errC` mới tới mọi trang. Một lần đọc lỗi SAU khi đã đọc được "mở" thì giữ "mở"
   (ngữ nghĩa của `GameSwitchCache`); bộ lái vẫn không mở ván mới vì tự đọc trong SQL.
-- Lệnh Live không khai báo (15009, 15010, 15015, 15016, 15018, tip 15017 / 14017 khi L4 chưa tip): bỏ qua như mọi lệnh lạ của host (không trả).
+- Tip 15017 / 14017 (§2.4): từ chối bằng 3000 kèm chữ; món lạ im; nhận thì không trả (dòng tip `c` 999 kể cho cả phòng).
+- Lệnh Live không khai báo (15009, 15010, 15015, 15016, 15018, 14018): bỏ qua như mọi lệnh lạ của host (không trả).
 - `errC 10005` (§0 câu 6): TX popup "Tài xỉu livestream đang bảo trì, vui lòng quay lại sau." khi profile `isNeedCheckMaintainTxLiveFromServer`
   (mặc định bật); XĐ "Xóc đĩa livestream đang bảo trì, vui lòng quay lại sau."; hết bảo trì ⇒ client tự 15012 + 15000.
 
