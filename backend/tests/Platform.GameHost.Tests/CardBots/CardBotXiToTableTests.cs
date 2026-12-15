@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.XiTo;
@@ -74,6 +75,29 @@ public sealed partial class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
+    /// <summary>
+    /// The same slowest bot on a machine short of processors, made sure: each bot's brain takes 50 ms of real time over every frame,
+    /// before its seat reads the clock. The test's clock waits for the seats (World.AtRestAsync); one that moved on while a seat
+    /// had not run read the bot's clock seconds late, and the choice went to the machine.
+    /// </summary>
+    [Fact]
+    public async Task At_a_xito_table_the_slowest_bot_chooses_its_card_in_time_even_with_a_brain_slow_in_real_time()
+    {
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new SlowBrains(new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), TimeSpan.FromMilliseconds(50)), seats: 5);
+        var person = await world.JoinAsync(Person);
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
+        await world.RunAsync(world.Director(botsPerTable: 3, 3, think: 12_000), (person, client), () => Commands(person.Watch).Contains(XiToWire.Finish), "the round's result");
+
+        var settled = world.Store.Calls.First(call => call.What == "settle").RoundId;
+        Assert.All(SettledSeats(world, settled).Where(seat => seat.Seat != person.Binding.Seat), seat => Assert.Equal(0, seat.MachineTurns));
+        Assert.Empty(world.Log.Errors);
+    }
+
     [Fact]
     public async Task At_a_xito_pool_the_bots_keep_their_chips_and_a_staged_round_is_held_at_its_last_street()
     {
@@ -131,6 +155,44 @@ public sealed partial class CardBotTableTests
         Assert.True(nets.Count(net => net > 0) >= nets.Length - 1, $"The person's nets: {string.Join(", ", nets)}.");
         Assert.True(levers.Given >= 6, $"{levers.Given} deals drawn as given.");
         Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>A game's bots whose brain takes <paramref name="slow"/> of real time over every frame: a seat the processor comes to late.</summary>
+    private sealed class SlowBrains(ICardBotGame game, TimeSpan slow) : ICardBotGame
+    {
+        public int GameId => game.GameId;
+
+        public TimeSpan MostThink => game.MostThink;
+
+        public TimeSpan DealAnimation => game.DealAnimation;
+
+        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new SlowPlayer(game.NewPlayer(playerId, skill, buyIn), slow);
+
+        private sealed class SlowPlayer(ICardBotPlayer player, TimeSpan slow) : ICardBotPlayer
+        {
+            public bool InRound => player.InRound;
+
+            public bool NearTheEnd => player.NearTheEnd;
+
+            public int RoundsPlayed => player.RoundsPlayed;
+
+            public void Read(JsonArray frame)
+            {
+                // The seat's loop reads its frames before its clock (CardBotSeat.Drain): blocked here, it reads the clock late.
+                Thread.Sleep(slow);
+                player.Read(frame);
+            }
+
+            public void ClockRenewed() => player.ClockRenewed();
+
+            public void See(CardBotSight sight) => player.See(sight);
+
+            public CardBotIntent? Want(DateTimeOffset now) => player.Want(now);
+
+            public void Sent(CardBotIntent intent, DateTimeOffset now) => player.Sent(intent, now);
+
+            public string? TakeRefusal() => player.TakeRefusal();
+        }
     }
 
     /// <summary>Xì Tố's bots with a brain that only counts.</summary>
