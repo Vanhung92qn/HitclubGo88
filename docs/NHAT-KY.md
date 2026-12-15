@@ -15,8 +15,11 @@ Mục mới nhất ở trên cùng.
 - **Hướng chốt**: luồng `sunwin`, `hitclubgo88`, mỗi luồng mở bằng một migration rỗng; image `sunwin/*`, `hitclubgo88/*` (`platform/*`
   là đích quay lui); compose cổng đứng riêng; Sunwin deploy từ tag có chú thích, chạy kịch bản của tag, từ chối cây bẩn; cửa ngõ E1 giữ
   TLS mọi tên, Caddy Sunwin thành cửa HTTP, mỗi `reverse_proxy` trao host đúng địa chỉ trình duyệt.
-- **Chờ chủ**: Q4 (cắt bằng bản phát hành chỉ-đổi-deploy R2, hay cùng lần cập nhật Sunwin đầu tiên), Q7 (chép hay cấp lại chứng chỉ).
-  Chờ lead: P1 (tag trên nhánh phát hành từ tag), P2 (bước xoá image trong `deploy.sh` khi chạy R1, R2), P3, P4.
+- **Lead chốt khi soát**: tag Sunwin hợp lệ khi nằm trên main, hoặc khi `git merge-base` với main bằng đúng commit của một tag `sunwin-*`
+  có chú thích ("hậu duệ của một tag" quá lỏng: mọi commit main sau `sunwin-truoc-cong` đều là hậu duệ); bản R1 đổi bước dọn image của
+  `deploy.sh` thành chỉ báo; cửa ngõ giới hạn 4g; R1 không làm sớm.
+- **Chờ chủ**: Q4 (duyệt hai lần deploy Sunwin chỉ-đổi-deploy R1, R2; cắt bằng R2 hay cùng lần cập nhật Sunwin đầu tiên), Q7 (chép hay
+  cấp lại chứng chỉ).
 
 ## 2026-12-16 — Tái cấu trúc B2: đối soát cắm được — bộ phép kiểm, danh sách trung tâm, hai phép kiểm "loại không ai nhận"
 

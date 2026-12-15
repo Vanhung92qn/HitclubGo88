@@ -35,7 +35,8 @@ các tin nhắn và phiếu đã dẫn "D3", "D6" vẫn đúng.
 - **C xong**: mọi họ game ở dòng của nó; `Sunwin.slnx` và `HitclubGo88.slnx` build xanh; bài ranh giới dòng xanh.
 - C0 đã có hiệu lực: host mỏng mỗi dòng, `<Dòng>.Line`, `Platform.slnx` chỉ còn platform, CI build cả hai solution dòng (bốn điều kiện
   của lead: plan C mục C0, viết đủ ở mục 4.3 của plan C), `tools/vps.sh deploy` bị chặn.
-- Riêng D6 và bản R1 không phụ thuộc C (chỉ chạm `tools/vps.sh` và một nhánh phát hành Sunwin). Lead muốn thì làm sớm hơn (mục 13.3).
+- Phần mã của D6 (`sunwin deploy`, `sunwin rollback` và bài ssh giả) có thể làm sớm nếu lead giao riêng. R1 là một lần deploy Sunwin
+  nên chờ chủ (Q4); không nằm trong lộ trình mặc định.
 
 ### 1.3 Ranh giới với C0
 
@@ -70,7 +71,8 @@ ranh giới với PC".
 - **Không xoá image, không dọn build cache, không đề xuất dọn** (luật chủ). D không thêm bước xoá nào. Image `platform/*` của Sunwin
   `f7abb04e` là đích quay lui: không kịch bản nào được xoá chúng. Đĩa vượt 90% thì báo chủ.
 - **Không mở rộng sao lưu** (chủ chốt 11/12). `backup.sh` và `restore-drill.sh` chỉ được soát để khỏi gãy.
-- **Không đổi Sunwin production** ngoài các bản phát hành chỉ-đổi-deploy R1, R2 (mục 6.3, 7.5) và lần D9 khi chủ bảo "cập nhật Sunwin".
+- **Không đổi Sunwin production** ngoài các bản phát hành chỉ-đổi-deploy R1, R2 (mục 6.3, 7.5; chủ duyệt, Q4) và lần D9 khi chủ bảo
+  "cập nhật Sunwin".
 - **Không đụng container chạy tay** (`ae-sexy`, `live-monitor`, `live-gost`, `hit-keeper`, `sxx-collector`, `b52-vnc`, `hit-vnc`). Tuyến
   tới chúng ở lại cửa Sunwin, trên mạng `platform_backend`.
 - Không làm việc của bước E (bỏ mã đời B khỏi bản Sunwin, bài xuất Sunwin).
@@ -97,7 +99,8 @@ ranh giới với PC".
 - **Phiên bản** (M12): Docker 29.9.2, Compose 5.6.1.
 - **Mã đang chạy** (M11): `/opt/platform` HEAD = `production.commit` = `f7abb04e`, không tag nào ở HEAD vì checkout không fetch tag
   (`tools/vps.sh:221-225` chỉ fetch `refs/heads/*`). Origin có hai tag có chú thích: `sunwin-prod-2026-12-15` → `f7abb04e`,
-  `sunwin-truoc-cong` → `6a3d41fa`; cả hai nằm trên main. Hai checkout cổng ở `2366fc95`, image `b9a7b0e1`.
+  `sunwin-truoc-cong` → `6a3d41fa`; cả hai nằm trên main (kiểm bằng `git merge-base --is-ancestor <commit> main`). Hai checkout cổng ở
+  `2366fc95`, image `b9a7b0e1`.
 - **Cây `/opt/platform` bẩn đúng một tệp**: `deploy/caddy/Caddyfile` sửa tại chỗ (+20/−1 so với `f7abb04e`), thêm khối `aesexy.` và
   `aesexy-vnc.`. Khối `aesexy-vnc.` có `basic_auth`, mã băm là bí mật. Lần deploy Sunwin nào cũng xoá hai khối này, vì checkout chạy
   `git checkout --force` (`tools/vps.sh:224`). Đã xảy ra ngày 10/11.
@@ -220,7 +223,8 @@ Nhãn vẫn là commit cuối chạm đầu vào. Compose của mỗi dòng ghi 
 `migrator-drill.sh`, `switch-drill.sh`, `stage.sh` nhận repo image từ `tags.sh`, không ghi cứng `platform/`.
 
 **`prune-images.sh`**: hôm nay nó xoá image cũ (mục 2.3). Theo luật chủ, D không thêm bước xoá nào: phiên bản theo dòng **không xoá**,
-chỉ in số image, dung lượng và cảnh báo khi đĩa > 90%. Chỗ này cần lead xác nhận (mục 13.3, điểm P2).
+chỉ in số image, dung lượng và cảnh báo khi đĩa > 90% (lead đồng ý 16/12). Commit R1 đã làm đúng việc này trên nhánh phát hành Sunwin
+(mục 6.3); D4 làm tương tự trên main.
 
 **`service_tags.py --line <dòng>`:**
 - Đầu vào: các project mà host của dòng tham chiếu bắc cầu (phủ `backend/platform/**` và `backend/<dòng>/**`), cộng tệp chung
@@ -327,8 +331,10 @@ Theo bảng ranh giới với PC, dòng 11 và 18. C0 đã chặn `tools/vps.sh 
 - `tools/vps.sh sunwin deploy <tag> [--without-staging [--without-ci]]` (cờ lab như nay) và `tools/vps.sh sunwin rollback <tag>`.
 - **Kiểm tag**, trên máy viết code rồi lại trên VPS:
   - tên `sunwin-release-N` (deploy) hoặc `sunwin-*` (rollback); tag có chú thích (`git cat-file -t` = `tag`);
-  - commit của tag nằm trên main, **hoặc** là hậu duệ của commit một tag `sunwin-*` đã có. Vế sau cho nhánh phát hành chỉ-đổi-deploy
-    và nhánh sửa gấp, đều cắt từ tag (`KE-HOACH-TAI-CAU-TRUC.md` mục 2.7). Điểm này mở rộng lời lead "nằm trên main" (mục 13.3, P1).
+  - commit của tag hợp lệ khi (i) nằm trên main, **hoặc** (ii) `git merge-base <commit> origin/main` bằng **đúng** commit của một tag
+    `sunwin-*` có chú thích (trên VPS: `main` của kho `/srv/git/platform.git`). Vế (ii) là nhánh cắt **từ tag**, không từ main sau đó:
+    nhánh phát hành chỉ-đổi-deploy và nhánh sửa gấp (`KE-HOACH-TAI-CAU-TRUC.md` mục 2.7). "Hậu duệ của một tag" thì không được: mọi
+    commit main sau `sunwin-truoc-cong` đều là hậu duệ, luật đó không chặn gì (lead chốt 16/12).
 - **Đưa tag lên VPS**: `git push vps refs/tags/<tag>` (đẩy cả commit của nó). Checkout trên VPS fetch thêm
   `+refs/tags/sunwin-*:refs/tags/sunwin-*`.
 - 🔴 **Cây bẩn ⇒ từ chối**: `/opt/platform` có tệp sửa hay tệp lạ (`git status --porcelain` không rỗng) thì dừng trước mọi thay đổi,
@@ -345,7 +351,9 @@ Theo bảng ranh giới với PC, dòng 11 và 18. C0 đã chặn `tools/vps.sh 
 → verify: `tools/test_vps_production.py` mở rộng với ssh giả.
 
 Đột biến:
-- deploy từ tag không chú thích, từ commit không thuộc main cũng không hậu duệ tag Sunwin, hay từ tên nhánh ⇒ từ chối;
+- deploy từ tag không chú thích, hay từ tên nhánh ⇒ từ chối;
+- nhánh cắt từ main HEAD (không phải từ tag), có tag `sunwin-release-N` đặt trên ⇒ từ chối (merge-base là main HEAD, không là commit
+  của tag nào);
 - cây `/opt/platform` (giả) có một tệp sửa ⇒ từ chối, không lệnh checkout nào chạy;
 - lệnh đưa gate của main thay vì của tag ⇒ bài đỏ.
 
@@ -362,12 +370,16 @@ Nhánh `sunwin/release` cắt từ `sunwin-prod-2026-12-15`, thêm một commit:
 - mã băm `basic_auth` lấy từ biến môi trường. Biến nằm trong `/opt/platform-env/.env`, lưu dạng base64: Compose nội suy `$` trong `.env`
   sẽ cắt mã băm bcrypt (bẫy CLAUDE.md §4). `deploy/compose.yml` chuyển biến đó vào container Caddy;
 - `caddy-selftest.sh` thêm hai tên, với một mã băm thử (không phải mã thật): không thông tin ⇒ 401, đúng thông tin thử ⇒ qua;
-- `DeployConsistencyTests` thêm hai tên.
+- `DeployConsistencyTests` thêm hai tên;
+- bước dọn image của `deploy.sh` (`prune-images.sh`) thành **chỉ báo**: số image, dung lượng, cảnh báo khi đĩa > 90% (luật chủ; lead đồng ý
+  16/12). R1 chạy `deploy.sh` của chính cây tag, nên ngay lần R1 đã không xoá gì; `tools/test_prune_images.py` của cây R1 khẳng định không
+  lệnh `docker image rm` nào chạy.
 
 Tag `sunwin-release-1`. Không image nào đổi nhãn (các tệp trên không thuộc đầu vào của `service_tags.py`), nên rollout chỉ tạo lại
 container Caddy: 10 tên gián đoạn vài giây.
 
 Trên VPS, trước khi deploy, lead làm tay, không in gì:
+0. Lưu danh sách `docker image ls --format '{{.Repository}}:{{.Tag}}'` ra `~/deploy-state/images-before-r1.txt`.
 1. Thêm biến mã băm vào `/opt/platform-env/.env`.
 2. Lưu Caddyfile sửa tại chỗ ra `~/deploy-state/` (quyền 600) để còn đường lui.
 3. `git -C /opt/platform checkout -- deploy/caddy/Caddyfile`. Caddy đang chạy giữ cấu hình đã nạp, chưa reload nên chưa đổi gì; cây sạch.
@@ -377,7 +389,10 @@ Trên VPS, trước khi deploy, lead làm tay, không in gì:
 - `/health/version` = `API_TAG` của `f7abb04e`;
 - M6 vẫn đủ 10 tên; `aesexy-vnc.` không thông tin ⇒ 401;
 - cây `/opt/platform` sạch, HEAD = commit của tag;
-- M13: chỉ `platform-caddy-1` (và migrator chạy lại, 0 việc) có StartedAt mới.
+- M13: chỉ `platform-caddy-1` (và migrator chạy lại, 0 việc) có StartedAt mới;
+- danh sách `docker image ls` (repo:tag) sau R1 chứa đủ mọi dòng của `images-before-r1.txt`: không mất image nào.
+
+R1 chờ chủ duyệt (Q4): Sunwin đóng băng, mọi lần deploy Sunwin do chủ cho.
 
 Trên main, hai khối này vào `backend/sunwin/deploy/caddy/Caddyfile` ở D5 hoặc D7, để D9 không làm mất chúng.
 
@@ -418,7 +433,10 @@ HTTP tới hai cửa có `trusted_proxies`.
 - `platform-edge` khai `external: true`, bí danh rõ `sunwin-door`.
 - Địa chỉ site thành `{$PLATFORM_SITE_SCHEME}{$PLATFORM_SITE_HOST}` (tương tự cho `admin.`…). Production đặt `PLATFORM_SITE_SCHEME`
   là `http://`; staging để rỗng, nên vẫn TLS với CA riêng (`stage.sh:362-368`). Bài nhất quán đòi mỗi stack đặt biến này tường minh.
-- Khối toàn cục: `servers { trusted_proxies static private_ranges; client_ip_headers X-Forwarded-For }`.
+- Khối toàn cục: `servers { trusted_proxies static private_ranges; client_ip_headers X-Forwarded-For }`. Tin cửa ngõ thì cửa Sunwin giữ
+  nguyên X-Forwarded-Proto = `https` mà cửa ngõ gửi. Không tin thì Caddy đặt lại Proto theo chặng của nó (`http`), và chuyển hướng hay URL
+  tuyệt đối dựng từ scheme thành `http://`. Hôm nay host không dựng URL từ scheme (gốc công khai lấy từ cấu hình, `PublicOrigin`; cookie
+  admin đặt `Secure` cố định, `backend/src/Platform.Admin/AdminHttp.cs:52`), nên phép Proto đo ở diễn tập (mục 7.4).
 - **Mọi** `reverse_proxy` thêm `header_up X-Forwarded-For {client_ip}`, qua một snippet như `(upstream)` của cửa cổng. Host chỉ đọc
   địa chỉ phải nhất (mục 2.3); thiếu dòng này thì host thấy địa chỉ của cửa ngõ, và giới hạn tần suất theo địa chỉ dồn mọi người chơi
   vào một ô.
@@ -473,12 +491,13 @@ mỗi 100 ms đo thời gian gián đoạn. Rồi chạy quay lui (mục 7.7), �
 → verify khi diễn tập:
 - đủ tên, mỗi tên trả đúng upstream;
 - số serial chứng chỉ sau cắt = trước cắt (chép, không cấp lại);
-- upstream giả nhận X-Forwarded-For = **chỉ** địa chỉ của máy `curl`;
+- upstream giả nhận X-Forwarded-For = **chỉ** địa chỉ của máy `curl`, và X-Forwarded-Proto = `https`;
 - thời gian gián đoạn cắt và quay lui, ghi vào nhật ký diễn tập.
 
 Đột biến:
 - bỏ một tên khỏi Caddyfile cửa ngõ ⇒ bài tập tên đỏ;
 - bỏ `header_up X-Forwarded-For {client_ip}` ở một `reverse_proxy` của cửa Sunwin ⇒ phép kiểm địa chỉ đỏ (thấy địa chỉ cửa ngõ);
+- bỏ `trusted_proxies` ở cửa Sunwin ⇒ phép Proto đỏ (upstream nhận `http`);
 - chép 9 trên 10 thư mục chứng chỉ ⇒ phép so serial đỏ (Pebble cấp serial mới);
 - cửa ngõ gọi `caddy:80` ⇒ bài tên trần đỏ.
 
@@ -495,7 +514,8 @@ Không image nào đổi nhãn, nên rollout chỉ tạo lại container Caddy S
 Chuẩn bị (trước ngày cắt):
 1. D7 đã gộp main; diễn tập đạt.
 2. `tools/vps.sh edge prepare`: checkout riêng `/home/deploy/edge/repo` ở main, khoá riêng `~/deploy-state/edge.lock`, rồi
-   `docker compose -p edge create`. Lệnh này tạo volume và container, chưa chạy, chưa giữ cổng.
+   `docker compose -p edge create`. Lệnh này tạo volume và container nhưng không chạy. Docker chỉ bind cổng lúc container start, nên
+   container tạo sẵn chưa giữ 80/443. `mem_limit` 4g có ngay từ lúc tạo (kiểm bằng `docker inspect --format '{{.HostConfig.Memory}}'`).
 3. Biến `PLATFORM_SITE_SCHEME` (và biến mã băm của R1) có trong `.env` của Sunwin.
 
 Ngày cắt:
@@ -516,11 +536,19 @@ cửa ngõ.
 - M1, M2: chỉ `edge-edge-1` publish 80/tcp, 443/tcp, 443/udp; `platform-caddy-1` không publish gì.
 - M6: cửa ngõ phục vụ **đúng 10 tên**, trùng danh sách trước cắt. Cửa Sunwin phục vụ 6 tên Sunwin qua HTTP. Hai cửa cổng không đổi.
 - M8 cho 10 tên: subject, issuer, notAfter **trùng mốc đo ở bước 1** (chép, không cấp lại).
-- Từ ngoài VPS, 10 tên trả mã như mốc đo trước cắt: `/health/version` 200 ở tên gốc và hai tên cổng; `www.` 301; `aesexy-vnc.` 401 khi
-  không có thông tin. `/health/version` của Sunwin = `API_TAG` của `f7abb04e`; của cổng = `API_TAG` đang chạy.
-- **Địa chỉ người chơi tới host đúng**: chủ đăng nhập `admin.varder4.online` (TOTP). Lead đọc
-  `SELECT client_ip FROM backoffice.session ORDER BY created_at DESC LIMIT 1` trên database Sunwin: phải là địa chỉ công khai của chủ,
-  không thuộc 10/8, 172.16/12, 192.168/16. Lặp lại một lần ở `adminhitclub.` với database Hitclub.
+- Từ ngoài VPS, 10 tên trả mã như mốc đo trước cắt: `/health/version` 200 ở tên gốc và hai tên cổng; `www.` 301 với `Location` bắt đầu
+  bằng `https://` (khối `redir` ghi thẳng `https://`, nên phép này giữ cho khỏi lệch, không thay phép Proto ở diễn tập); `aesexy-vnc.`
+  401 khi không có thông tin. `/health/version` của Sunwin = `API_TAG` của `f7abb04e`; của cổng = `API_TAG` đang chạy.
+- **Địa chỉ người chơi tới host đúng**, hai phép:
+  - không cần chủ: lead đăng nhập game Sunwin bằng `leadqa01` (có sẵn trên production) từ máy viết code, rồi đọc
+    `SELECT l.ip FROM identity.login l JOIN identity.player p ON p.id = l.player_id WHERE p.username = 'leadqa01'
+    ORDER BY l.created_at DESC LIMIT 1` trên database Sunwin. Cột `identity.login.ip` (`V003_identity.sql:125`) được ghi lúc đăng nhập
+    (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:1023-1045`), từ `http.Connection.RemoteIpAddress` sau
+    `UsePlatformForwardedHeaders` (`backend/src/Platform.Api/Identity/IdentityEndpoints.cs:264-265`; cổng đời B:
+    `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.cs:347-348`). Phải là địa chỉ công khai của máy lead, không thuộc 10/8,
+    172.16/12, 192.168/16. Ở cổng: cùng phép với một tài khoản của lead trên cổng đó nếu có;
+  - phép thứ hai, khi chủ rảnh: chủ đăng nhập `admin.varder4.online` (TOTP), lead đọc
+    `SELECT client_ip FROM backoffice.session ORDER BY created_at DESC LIMIT 1`; cùng điều kiện. Lặp ở `adminhitclub.` với database Hitclub.
 - **Relay Live đi tiếp**: trên hai cổng, `game.live_relay_cursor.saved_at` mới trong vài giây; trên nguồn,
   `game.live_relay_consumer.last_seen_at` của sunwindreamer mới trong vòng 1 phút (`HUONG-DAN-DEPLOY.md` mục 12).
 - Đối soát Sunwin và hai cổng sạch ở lượt kế.
@@ -557,7 +585,7 @@ Kế hoạch riêng, viết khi chủ bảo "cập nhật Sunwin". Nó phải c�
 | D3 | C xong | `COUNT(*)` từng bảng lịch sử trên DB rỗng, DB kiểu production, bản sao đầy dòng; `PlatformFootprint` luồng thật; `LiveMigrationTests` ba luồng | luồng dòng sửa `ledger`; migrator sai dòng; DB đi trước ở luồng dòng |
 | D4 | D3 | image hai dòng không lẫn mã dòng kia; nhãn đúng `--line`; golden xanh; snapshot SPA theo dòng | nhãn chéo dòng; bỏ platform khỏi đầu vào; tham chiếu chéo dòng; phạm vi CI sai; prune xoá image |
 | D5 | D4 | so `compose config` cũ/mới; deploy Hitclub rồi Go88: `/health/version`, đối soát, game-probe, sha Caddyfile cửa, bảng lịch sử `hitclubgo88` = 1 | đổi khoá volume; dịch vụ thứ hai trên `platform-edge`; bỏ bí danh |
-| D6 | C0 (có thể sớm, P3) | bài ssh giả của `tools/vps.sh`; R1 deploy: 10 tên, 401 ở `aesexy-vnc.`, cây sạch, M13 | tag không chú thích; commit lạc; cây bẩn; gate của main |
+| D6 | C0 (mã có thể sớm nếu lead giao; R1 chờ chủ) | bài ssh giả của `tools/vps.sh`; R1 deploy: 10 tên, 401 ở `aesexy-vnc.`, cây sạch, M13, không mất image | tag không chú thích; nhánh cắt từ main HEAD có tag; cây bẩn; gate của main |
 | D7 | D5, D6 (R1 đã chạy) | bài cửa ngõ trong repo; diễn tập Pebble đạt; thời gian gián đoạn đo được | thiếu tên; thiếu `header_up`; chép thiếu chứng chỉ; gọi `caddy` trần |
 | D8 | D7, chủ trả lời Q4, Q7 | mục 7.6 đủ | đột biến đã làm ở D7 (không đột biến trên production) |
 | D9 | chủ bảo | kế hoạch riêng | kế hoạch riêng |
@@ -616,15 +644,16 @@ C0 (host dòng, phương ngữ, bài giới hạn tần suất) không tính ở
 | Rủi ro | Chặn bằng |
 |---|---|
 | Lúc cắt, cửa ngõ không giữ được cổng ⇒ mọi tên chết | vòng chờ có hạn 180 s; quay lui đã diễn tập và đo giờ (mục 7.7) |
-| Địa chỉ người chơi tới host là địa chỉ cửa ngõ ⇒ giới hạn tần suất dồn một ô, nhật ký đăng nhập sai | `header_up` ở mọi `reverse_proxy`; phép kiểm `backoffice.session.client_ip`; đột biến ở diễn tập |
+| Địa chỉ người chơi tới host là địa chỉ cửa ngõ ⇒ giới hạn tần suất dồn một ô, nhật ký đăng nhập sai | `header_up` ở mọi `reverse_proxy`; phép kiểm `identity.login.ip` (leadqa01) và `backoffice.session.client_ip`; đột biến ở diễn tập |
+| Cửa Sunwin không tin cửa ngõ ⇒ X-Forwarded-Proto thành `http` | `trusted_proxies` ở cửa Sunwin; phép Proto và đột biến ở diễn tập |
 | Chứng chỉ bị cấp lại lúc cắt | chép ngay trước khi cắt; so notAfter và vân tay; hạn mức đủ cho một lần cấp lại |
 | Cửa ngõ là điểm hỏng duy nhất mới | như Caddy Sunwin hôm nay; `restart: unless-stopped`, `mem_limit` 4g |
-| Mỗi socket tốn bộ nhớ Caddy hai lần (cửa ngõ + cửa) | trần 4g mỗi bên; hôm nay dùng 29 MiB; số đo P4 cho ~25.000 socket với 4g |
+| Mỗi socket tốn bộ nhớ Caddy hai lần (cửa ngõ + cửa Sunwin). Tổng trần hai Caddy 8g vượt RAM còn trống (7,8 GB) | chỉ chạm khi có ~25.000 socket (số đo P4); sandbox không có tải đó; hôm nay Caddy Sunwin dùng 29 MiB |
 | Quay lui Sunwin về tag còn publish 80/443 khi cửa ngõ chạy ⇒ Caddy Sunwin không lên | `sunwin rollback` từ chối; thứ tự ở mục 7.7 |
 | Tên `caddy` trên `platform-edge` trả lời ba container | bí danh rõ; bài tên trần |
 | Lệch khoá volume khi viết compose cổng đứng riêng ⇒ database mới rỗng | phép so `compose config`; đột biến |
 | Image theo dòng làm số image tăng; đĩa 77% | không xoá image nào; báo chủ khi > 90%; D9 thêm một bộ `sunwin/*` (~1,4 GB) |
-| R1, R2 chạy `deploy.sh` của `f7abb04e`, kịch bản đó tự xoá image `platform/*` cũ (mục 2.3) ⇒ lệch luật chủ; image `f7abb04e` an toàn (đang dùng), image cũ của cổng thì không | lead xác nhận P2 (mục 13.3) trước R1 |
+| `deploy.sh` của `f7abb04e` tự xoá image `platform/*` cũ (mục 2.3), lệch luật chủ; image cũ của cổng (đích quay lui của cổng) sẽ mất | commit R1 đổi bước đó thành chỉ báo, nên R1 và R2 không xoá gì; R1 so danh sách image trước/sau |
 | Cây `/opt/platform` bẩn lại do sửa tay | `sunwin deploy` từ chối cây bẩn; mọi khối Caddy ở repo |
 | `tools/sunwin_frozen.py` báo ở D5, D7 vì chạm tệp gác | lead hỏi chủ khi gộp; chủ đã duyệt hướng (mục 8 #4, #5 của kế hoạch tái cấu trúc) |
 | Chạy thử dùng image mới (Pebble) | chỉ trên máy viết code; lead duyệt |
@@ -641,25 +670,17 @@ C0 (host dòng, phương ngữ, bài giới hạn tần suất) không tính ở
 | Q5 | Tên image | `sunwin/*` + `hitclubgo88/*`; `platform/*` là đích quay lui |
 | Q6 | Tên luồng | `sunwin`, `hitclubgo88` (bảng `__EFMigrationsHistory_sunwin`, `__EFMigrationsHistory_hitclubgo88`) |
 | Q8 | Công cụ lead cổng | đưa vào repo ở D5; lead soát bí mật; `H:\lead-cong-tools` chỉ còn con trỏ |
+| P1 | Tag Sunwin ngoài main | hợp lệ khi commit nằm trên main, hoặc `git merge-base <commit> origin/main` bằng đúng commit của một tag `sunwin-*` có chú thích (mục 6.1). "Hậu duệ của một tag" bị bác: quá lỏng |
+| P2 | Bước dọn image trong `deploy.sh` Sunwin | commit R1 đổi thành chỉ báo; D4 làm tương tự trên main; R1 kiểm danh sách image trước/sau (mục 6.3) |
+| P3 | Làm D6, R1 sớm | không mặc định. Mã D6 làm sớm nếu lead giao riêng; R1 chờ chủ |
+| P4 | `mem_limit` cửa ngõ | 4g, như Caddy Sunwin hôm nay (số đo P4); là trần, không phải phần giữ chỗ |
 
 ### 13.2 Chờ chủ dự án (lead hỏi)
 
-- **Q4 — cắt cửa ngõ khi nào.** (b, khuyên) bản phát hành Sunwin chỉ-đổi-deploy R2 (mục 7.5), tách rủi ro khỏi lần cập nhật mã;
-  (a) cùng lần "cập nhật Sunwin" đầu tiên.
+- **Q4 — hai lần deploy Sunwin chỉ-đổi-deploy, và cắt cửa ngõ khi nào.** Chủ duyệt **cả R1** (hai khối aesexy vào repo, bước dọn image
+  thành chỉ báo; mục 6.3) **lẫn R2** (cửa Sunwin, cắt 80/443; mục 7.5). (b, khuyên) cắt bằng R2, tách rủi ro khỏi lần cập nhật mã;
+  (a) cắt cùng lần "cập nhật Sunwin" đầu tiên (D9).
 - **Q7 — chứng chỉ.** (khuyên) chép sang cửa ngõ (mục 7.3); hoặc cấp lại lúc cắt.
-
-### 13.3 Điểm mới cần lead xem
-
-- **P1 — tag Sunwin ngoài main.** R1, R2 là commit trên nhánh `sunwin/release` cắt từ `sunwin-prod-2026-12-15`, không nằm trên main. Đề
-  xuất: tag hợp lệ khi commit của nó nằm trên main **hoặc** là hậu duệ của commit một tag `sunwin-*` đã có (mục 6.1).
-- **P2 — `prune-images.sh` trong `deploy.sh` của Sunwin.** R1, R2 chạy `deploy.sh` của `f7abb04e`. Bản đó xoá image `platform/*` ngoài 5
-  image mới nhất mỗi repo, image đang dùng, image chạy trước và image có bản ghi staging, nên image cũ của cổng (đích quay lui của cổng)
-  sẽ mất. Đề xuất: commit R1 đổi bước đó thành chỉ báo (số image, dung lượng, cảnh báo khi đĩa > 90%), đúng luật chủ. Bản theo dòng ở
-  D4 cũng vậy.
-- **P3 — làm D6 và R1 sớm.** Chúng không phụ thuộc C. Làm sớm thì hai khối aesexy thôi sống nhờ sửa tại chỗ, và lệnh deploy Sunwin có
-  trước khi ai cần sửa gấp.
-- **P4 — `mem_limit` cửa ngõ 4g** (mục 7.2). Phương án nhỏ hơn: 2g. Giá của 2g: Caddy tự thu gom sớm hơn, có thể chịu ít socket hơn
-  lúc kết nối lại hàng loạt.
 
 ## 14. Tài liệu phải sửa khi làm
 
