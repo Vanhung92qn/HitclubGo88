@@ -3,6 +3,76 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Slot lớn đời B: Thần Tài 204 của Go88/Hitclub chạy trên máy 2204, bước 1 (nhánh `portal/slot-lon-2204`, mã sản phẩm + test)
+
+- **Việc** (plan `docs/cong/go88/THIET-KE-SLOT-LON.md` bước 1, lead cổng duyệt 15/12): dây đời B của Thần Tài.
+  - Client Go88/Hitclub gọi gid 204; host đời B phục vụ bằng máy `ThanTaiWildPops` (2204). Mọi khung ra mang 204, không bao giờ 2204.
+  - Đóng lỗi "quay mãi" (HĐ mục 2): trước bước này host đời B không trả lời 1302 của 204, nên máy quay không dừng.
+  - Nền: main `025e2089` (bước A của kế hoạch tái cấu trúc). Bản WIP đầu đặt trên `4748470d` của `portal/thantai-on-chain`; sau khi PC
+    mở lại đổi nền lên `137850cb` (Thần Tài T0–T6 đã vào main), rồi lên `025e2089`. Đổi nền không đụng mã của gói: chỉ `NHAT-KY` và
+    `THUAT-NGU` vướng, giữ cả hai phía.
+  - `python -B tools/sunwin_frozen.py 025e2089..HEAD`: 0 tệp của Sunwin.
+- **Tệp chính**:
+  - `backend/src/Platform.GameHost/Games/Slots/ThanTai/WildPops/ThanTaiWildPopsWire.cs` (mới): dây 2204.
+  - `backend/src/Platform.Protocol/Slots/SimmsJsonBigSlotFrames.cs` (mới): khung 1300 / 1302 / 1307 đời B, chỉ các ô client đọc.
+  - `SlotWires.cs`, `SlotCommands.cs`, `ZoneCommands.cs`, `SocketDialects.cs` (dòng `SimmsJsonSlots`): chỉ thêm, xem dưới.
+- **Nghiệp vụ đổi gì** (chỉ host đời B; công tắc 2204 vẫn ĐÓNG, V608):
+  - 1300 của 204 được trả lời bằng HAI khung: 1300, rồi 1304 với hũ hiện tại.
+    - Lý do: client không đọc `Js` của 1300; nút mức chỉ chạy khi `jackpotInfor.length == 3` (TTC:564). Phía ta chỉ đẩy 1304 khi hũ đổi
+      (`SlotJackpotWatch`).
+    - Không gửi kèm thì người vừa vào game không bấm được nút mức, tới khi có người khác quay.
+    - Bản trước của HĐ 3.15 ghi "tới lượt bơm 1304 kế" là sai; đã sửa.
+  - 1302 / 1307 của 205, 218, 224 (Bóng Đá, Tây Du Ký, Mèo Tài Lộc; chưa có dây) được trả "Game đang tạm dừng để bảo trì…" thay vì im lặng.
+    - Client của cả ba đọc hình `{cmd, gid, mgs}` (205 SFC:347-354, 218 AVG:386-392: `"mgs" in t`; 224 SCC:568-576:
+      `!isNullOrEmpty(n.mgs)`). Hitclub giống hệt.
+    - 1300 của ba gid này vẫn không được trả lời.
+  - `bw` theo luật client Sunwin: `!iJ && mX ≥ 100 × b` (`slot_thantai` `ASFullScreenGameView.ts:536`; HDSL ghi :531, lệch vì vá #34 / #60a).
+  - `lsp`: luật X2 của Sunwin (`Gamble.CanGamble`, không ở lượt nổ), CHÉP vào dây 2204.
+- **Mã chung, chỉ thêm** (Sunwin đóng băng 15/12; lead cổng: "chỉ thêm, luật Sunwin cần thì chép"):
+  - `IBigSlotWire.SubscribedFrames`: thành viên mặc định, trả `[Subscribed(…)]`, tức đúng hành vi cũ.
+  - `SlotTrialSpin.FreeSpinsWon`: `hFS` của 1307.
+  - `SlotWireTable(wires, unwired = null)` + `IsUnwired`. Host Sunwin không truyền ⇒ như cũ.
+  - `ZoneRequest.Reply(IReadOnlyList<JsonArray>)`: mã hoá hết rồi mới xếp hàng, cả cụm hoặc không gì.
+  - Trong `SlotCommands`: gid `unwired` ⇒ "bảo trì" ở quay / chơi thử / `Refuse`; 1300 gọi `SubscribedFrames`.
+  - Hàm `BigSlotWires.Spun` của Sunwin giữ y như main: bản WIP đầu tách `Gambled` khỏi đó, đã bỏ, chép biểu thức sang dây 2204.
+- **Kiểm** (PG thật, container của làn 55461, từng lượt, CPU < 50 %):
+  - Build `--no-incremental` ba dự án test (GameHost, Games.Slots, Architecture): 0 cảnh báo, 0 lỗi.
+  - `Platform.Architecture.Tests` trọn: 104/104 (gồm `LineBoundaryTests` mới của bước A).
+  - `Games.Slots.Tests` trọn: 585/585 (gồm băm vàng `SlotMachinesGoldenTests`: không máy nào đổi).
+  - `Platform.GameHost.Tests`, 34 bài lọc theo tên (`--filter-method "*Tên"`), PG: 51/51 lượt (theory hai mã hoá), 5 phút 22 giây:
+    - 4 bài mới đời B (`SocketGatewayTests.GenerationBBigSlots.cs`) + 2 bài `ZoneRequestReplyTests` (hai mã hoá);
+    - Sunwin, không sửa dòng nào: 9 bài Thần Tài `SocketGatewayTests.BigSlots.cs`, 10 bài `SocketGatewayTests.Slots.cs`, bài sảnh Sunwin
+      của `SocketGatewayTests.SlotBalances.cs`;
+    - đời B cũ: Mini Poker, Kim Cương 202, `A_sunwin_host_serves_no_2202_even_open`, bài 317 của `SlotBalances`;
+    - `SlotWireTableTests` 4 bài (đã sửa, xem cạm bẫy).
+- **Đột biến** (mỗi phép áp, build, chạy bài của nó, khôi phục bằng ghi tệp mới):
+  - Chạy trên nền `137850cb`; mã của gói không đổi khi đổi nền lên `025e2089`.
+  - (a) khung 1302 ghi `Machine.GameId` ⇒ bài 204 đỏ: `"gid":2204` thay `"gid":204`.
+  - (b) bỏ dòng `fs: 0` ⇒ bài 204 đỏ: `"fss":[]` thay ba dòng.
+  - (c) không đổi đèn thành −1 ⇒ bài X2 / vòng thưởng đỏ: `"0,1,2,3,4,5"` thay `"-1,1,2,3,4,5"`.
+  - (d) thêm `"mgs":null` vào khung thành công ⇒ bài 204 và bài chơi thử đỏ (2/2).
+  - (e) đăng ký dây 2204 ở bảng Sunwin ⇒ `A_sunwin_host_serves_no_2204_even_open` đỏ: "Two wires name the client's gid 204".
+  - (f) `SubscribedFrames` bỏ 1304 ⇒ bài 204 đỏ: hết giờ chờ 1304 sau 1300.
+  - (g) `unwired: []` ⇒ bài 204 đỏ: hết giờ chờ lời từ chối của 205.
+  - (k) `lsp` cả ở lượt nổ ⇒ bài X2 / vòng thưởng đỏ ở khẳng định "lượt nổ không có `lsp`".
+  - (j) `Reply(list)` xếp hàng từng khung ⇒ `A_reply_of_several_frames_is_queued_whole_or_not_at_all` đỏ cả hai mã hoá ("too slow"); bài
+    thứ tự vẫn xanh, đúng vì (j) giữ thứ tự. Bản (j) đầu không biên dịch (lambda trong struct không dùng được `this`), viết lại bằng vòng lặp.
+  - Khôi phục bằng ghi tệp mới; so từng byte với bản lưu: khớp.
+- **Cạm bẫy**:
+  - `SlotWireTableTests` (bài thuần, không DB) ghim bảng dây đời B là đúng "199,202": thêm 204 làm nó đỏ. Bài không nằm trong danh sách
+    chạy lúc viết mã, chỉ lộ ra ở lượt chạy cuối. Sửa bài: 204 ↔ 2204 hai chiều, ba gid `unwired`, hai lỗi dựng bảng mới.
+  - Bài `ZoneRequestReplyTests` đầu tiên đỏ: khung test viết `[5, …]` với `int`; `SocketConnection.Encode` đọc loại khung bằng
+    `FrameValues.TryInteger`, hàm này không nhận `int` ⇒ loại 0. Khung thật luôn dựng bằng `long` (`ExtensionResponse` của các lớp khung),
+    nên sửa test, không sửa mã.
+  - Lọc `--filter-method '*A_generation_b_than_tai*'` chạy 0 bài (exit 8): bộ lọc của xunit v3 trên Microsoft.Testing.Platform cần
+    `*TênĐầyĐủ`.
+- **Còn lại** (gói thứ hai, bước 2–5):
+  - 1310 trước 1302 ở lượt nổ (`SpunFrames`);
+  - 1309 có trả lời ở mọi nhánh (`Stopped`), với hai bài điều kiện của lead;
+  - REST `vgs_204` / `204`;
+  - e2e `genb-bigslot-flow.mjs`.
+  - ⚠ KHÔNG mở công tắc 2204 trước bước 3: chưa trả lời 1309 ⇒ màn X2 nằm im; chưa có 1310 ⇒ màn nổ hũ in 0.
+
 ## 2026-12-15 — Việc chung, làn TX MD5: hợp đồng dây slot lớn đời B (Thần Tài trước) và plan nối 2204 — chỉ tài liệu (nhánh `portal/slot-lon-genb`)
 
 - **Việc**: lead cổng giao: đọc client Go88 (đối chiếu Hitclub) cho các slot lớn, viết hợp đồng dây, và plan nối Thần Tài 2204 vào host. Chưa
