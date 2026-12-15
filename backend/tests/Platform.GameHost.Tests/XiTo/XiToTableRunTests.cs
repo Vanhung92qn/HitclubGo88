@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Games.XiTo;
 using Games.XiTo.CappedFourStreets;
@@ -30,11 +32,16 @@ namespace Platform.GameHost.Tests.XiTo;
 /// another seat's hole card, any card of a street not dealt yet (its own too), a folded seat's cards — and every byte that
 /// player's sockets read, in both codecs, is the same until those cards become public.</item>
 /// </list>
+/// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement with its
+/// record, pinned before the host took a second version of Xì Tố (Xì Tố step X2), so that Sunwin's tables play on byte for byte.
 /// </summary>
 public sealed class XiToTableRunTests
 {
     private const long Stake = 100;
     private const long Balance = 1_000_000;
+
+    /// <summary>The SHA-256 of Sunwin's run (gid 7), taken on the host before step X2; any change to what its sockets read shows here.</summary>
+    private const string SunwinRunSha256 = "ddc8e8569e7e6fe95a7ff5286f2f3dc74ee0fd8408b8f970d338acf8a8ff5daf";
 
     private static readonly TimeSpan Countdown = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan RevealPhase = TimeSpan.FromMilliseconds(12_500);
@@ -560,9 +567,10 @@ public sealed class XiToTableRunTests
     public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
     {
         var seen = new Dictionary<string, int>();
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261028 + table, seen);
+            await using var run = await RandomTable.OpenAsync(20261028 + table, seen, digest);
             await run.PlayAsync(RoundsATable);
         }
 
@@ -576,6 +584,9 @@ public sealed class XiToTableRunTests
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
+
+        var actual = Convert.ToHexStringLower(digest.GetHashAndReset());
+        Assert.True(actual == SunwinRunSha256, $"Sunwin's tables hash to {actual} over {seen.GetValueOrDefault("round")} rounds, frozen {SunwinRunSha256}");
     }
 
     /// <summary>What a round's record says each player was dealt, chose, folded and showed: what every frame of the round is held to.</summary>
@@ -607,25 +618,27 @@ public sealed class XiToTableRunTests
         private readonly TableWorld _world;
         private readonly Random _random;
         private readonly Dictionary<string, int> _seen;
+        private readonly IncrementalHash _digest;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest)
         {
             _world = world;
             _random = random;
             _seen = seen;
+            _digest = digest;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen)
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest)
         {
             var random = new Random(seed);
             var world = await WorldAsync(new SeededDraws(seed));
-            var table = new RandomTable(world, random, seen);
+            var table = new RandomTable(world, random, seen, digest);
             for (var i = 2 + random.Next(world.Places - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -824,6 +837,8 @@ public sealed class XiToTableRunTests
             if (round is { } told)
             {
                 truth = Truth(told.Settle, told.Hold);
+                _digest.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture,
+                    $"round {told.Settle.RoundId} game {told.Hold.GameId} hold {told.Hold.Hold} collected {told.Settle.Collected} rake {told.Settle.Rake} {string.Join(' ', told.Settle.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.Rake}"))} record {told.Settle.RecordFormat}:{Convert.ToHexStringLower(told.Settle.Record.Span)}\n")));
             }
 
             foreach (var (player, seat) in _sockets)
@@ -831,6 +846,7 @@ public sealed class XiToTableRunTests
                 var frames = seat.Watch.Frames;
                 for (var at = _scanned.GetValueOrDefault(seat.Watch); at < frames.Count; at++)
                 {
+                    _digest.AppendData(seat.Watch.JsonBytes[at]);
                     Scan(player, frames[at], truth);
                 }
 
