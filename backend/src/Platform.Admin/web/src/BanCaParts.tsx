@@ -8,14 +8,31 @@ import './banca.css'
 // info page (public/banca/fish.png, SOURCES.md), its people, the numbers, the range of business days a page reads, the house's curve,
 // the drawer a session opens in, and the read every page polls.
 
+// Thiềm Thừ's (400) rooms; Hải Thần's (2400) as its lobby names them (txtGameMode, LANG:25-29; docs/cong/go88/HOP-DONG-BAN-CA.md §0).
 export const ROOMS: Record<number, { name: string; short: string }> = {
   1: { name: 'Khám Phá Đại Dương', short: 'Phòng 1' },
   3: { name: 'Kho Báu Thần Long', short: 'Phòng 3' },
   4: { name: 'Thu Phục Thiềm Thừ', short: 'Phòng 4' },
 }
-export const POT_NAMES: Record<number, string> = { 3: 'Hũ Rồng', 4: 'Hũ Thiềm Thừ' }
-export const CAUSES: Record<number, string> = { 1: 'Ngọc rồng thứ 7', 2: 'Thiềm Thừ giai đoạn cuối', 3: 'Chí mạng' }
-export const AWARDS: Record<number, string> = { 1: 'Ngọc rồng', 2: 'Xu Thiềm Thừ', 3: 'Giáp Thiềm Thừ' }
+const HAI_THAN_ROOMS: Record<number, { name: string; short: string }> = {
+  1: { name: 'Khám Phá Đại Dương', short: 'Phòng 1' },
+  3: { name: 'Săn Hũ Rồng Thần', short: 'Phòng 3' },
+  4: { name: 'Đón Lộc Thần Tiền', short: 'Phòng 4' },
+}
+export function roomsOf(game: number): Record<number, { name: string; short: string }> {
+  return game === 2400 ? HAI_THAN_ROOMS : ROOMS
+}
+// A jackpot by room and pot (V605): pot 0 a room's one (room 3 the dragon's; room 4 Thiềm Thừ's in 400), 79 / 39 Hải Thần's gods' in its
+// room 4; no pot named (the stats count pops by room): Hải Thần's room 4 is both gods'.
+const POT_NAMES: Record<number, string> = { 3: 'Hũ Rồng', 4: 'Hũ Thiềm Thừ' }
+const GOD_POTS: Record<number, string> = { 79: 'Hũ Thần Vàng', 39: 'Hũ Thần Bạc' }
+export function potName(game: number, room: number, pot?: number): string {
+  if (pot !== undefined && pot !== 0) return GOD_POTS[pot] ?? `Hũ ${pot} phòng ${room}`
+  if (game === 2400 && room === 4) return pot === undefined ? 'Hũ Thần (vàng + bạc)' : `Hũ phòng ${room}`
+  return POT_NAMES[room] ?? `Hũ phòng ${room}`
+}
+export const CAUSES: Record<number, string> = { 1: 'Ngọc rồng thứ 7', 2: 'Thiềm Thừ giai đoạn cuối', 3: 'Chí mạng', 4: 'Thần Vàng', 5: 'Thần Bạc' }
+export const AWARDS: Record<number, string> = { 1: 'Ngọc rồng', 2: 'Xu Thiềm Thừ', 3: 'Giáp Thiềm Thừ', 4: 'Mảnh Trấn Hải Thần', 5: 'Món Thần Vàng' }
 export const VIAS: Record<number, string> = { 0: 'Đạn', 1: 'Kéo theo', 2: 'Laser', 3: 'Tiếng gầm', 4: 'Súng cóc' }
 const LABELS: Record<number, { name: string; cls: string }> = {
   1: { name: 'USER', cls: 'user' },

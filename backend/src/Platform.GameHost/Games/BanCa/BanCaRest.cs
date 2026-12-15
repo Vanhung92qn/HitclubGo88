@@ -51,10 +51,8 @@ internal static class BanCaRest
             var page = await services.Database.BoundedAsync(
                 async ct =>
                 {
-                    // The room's virtual pops (§12.3): among the dragon's when the jackpots asked by cause name it.
-                    var invented = causes is null || causes.ContainsKey(BanCaPopCause.DragonBall)
-                        ? Filtered(await virtualHistory.ShownAsync(ask.Room, ct).ConfigureAwait(false), bets)
-                        : [];
+                    // The virtual pops (§12.3): the room's; asked by cause, each jackpot's that is asked (step P4d).
+                    var invented = await InventedAsync(virtualHistory, ask, version.GameId, ct).ConfigureAwait(false);
                     Task<BanCaPopPage> RealAsync(int first, int count) => causes is null
                         ? services.Store.ReadPopPageAsync(version.GameId, room, bets, first, count, ct)
                         : services.Store.ReadPopPageAsync(version.GameId, [.. causes.Keys], bets, first, count, ct);
@@ -71,6 +69,37 @@ internal static class BanCaRest
         {
             http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         }
+    }
+
+    /// <summary>
+    /// The virtual pops a request shows, of the bullet levels it names: the room's (<see cref="BanCaJackpotAsk.Room"/>, asked by room); asked
+    /// by cause, those of each jackpot asked — the dragon's (its room's one), the golden and the silver god's (the gods' room, by pot).
+    /// </summary>
+    private static async Task<IReadOnlyList<BanCaPopLine>> InventedAsync(BanCaVirtualHistory history, BanCaJackpotAsk ask, short gameId, CancellationToken ct)
+    {
+        if (ask.Causes is not { } causes)
+        {
+            return Filtered(await history.ShownAsync(ask.Room, BanCaPot.Room, ct).ConfigureAwait(false), ask.Bets);
+        }
+
+        var rules = BanCaRules.Of(gameId);
+        var lines = new List<BanCaPopLine>();
+        foreach (var cause in causes.Keys)
+        {
+            (RoomBoss Boss, BanCaPot Pot)? jackpot = cause switch
+            {
+                BanCaPopCause.DragonBall => (RoomBoss.Dragon, BanCaPot.Room),
+                BanCaPopCause.GoldenGod => (RoomBoss.Gods, BanCaPot.Golden),
+                BanCaPopCause.SilverGod => (RoomBoss.Gods, BanCaPot.Silver),
+                _ => null,
+            };
+            if (jackpot is { } asked && rules.RoomOf(asked.Boss) is { } room)
+            {
+                lines.AddRange(Filtered(await history.ShownAsync(room, asked.Pot, ct).ConfigureAwait(false), ask.Bets));
+            }
+        }
+
+        return lines;
     }
 
     /// <summary>The type a row carries: its pop's jackpot's, asked by cause; else the request's (a virtual pop: the room's).</summary>

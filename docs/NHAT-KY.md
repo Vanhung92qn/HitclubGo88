@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, P4d: cần gạt theo hũ của phòng Thần — lệnh nổ Thần, nổ ảo FORTUNE / MAJOR, trang admin hai hũ (nhánh `wip/p4`)
+
+- **Việc** (bước 4/5 của P4; lead cổng Q10): admin thấy và điều khiển từng hũ của phòng 4 Hải Thần theo pot (79 Thần Vàng, 39 Thần Bạc).
+  Công tắc 2400 vẫn đóng tới P4e (e2e phòng 4) và bản phát hành có D-CAM / IPMaster1. Thiết kế: `THIET-KE-BAN-CA.md` §11.4. Dây REST:
+  `cong/go88/HOP-DONG-BAN-CA.md` §7.
+- **Tệp**:
+  - Admin: `BanCaAdmin` (bản `OrderPopAsync` / `CancelPopAsync` / `SetVirtualAsync` nhận `BanCaPot`; pot 0 gọi đúng đường cũ),
+    `AdminBanCaEndpoints` (`pot` trong thân hoặc query; số lạ ⇒ 400). Không migration: các hàm `p_pot` đã có từ V605 (P4b).
+  - Bàn: `BanCaDesk` (`_godOrders` từ `BanCaLevers.GodOrders`; `Decide` → `DecideGodLocked(…, ordered)`; `BossesWritten` bỏ lệnh đã dùng;
+    `GuestSight` chỉ cho test).
+  - Nổ ảo: `VirtualPops.Of(phòng, pot, mầm, trần, …)`, `BanCaVirtualRoom.FullAt` (`ReadVirtualRoomAsync(…, pot)` đọc `full_at`),
+    `BanCaVirtualHistory` theo (phòng, pot), `BanCaRest.InventedAsync`.
+  - Trang: `api.ts` (`pots`, `pot`, `fullAt`; tham số `pot`), `BanCaParts.tsx` (`roomsOf`, `potName`, nguyên nhân 4 / 5, thưởng 4 / 5),
+    `BanCa.tsx` (thẻ mỗi hũ, ô lệnh theo (phòng, pot), công tắc ảo mỗi hũ, huỷ theo pot), `BanCaOverview.tsx` (khoá thẻ theo phòng-pot,
+    "đầy ở X"), `BanCaStats.tsx`, `BanCaDesks.tsx`, `BanCaSessions.tsx` (tên phòng theo bản).
+- **Quyết định của làn** (đưa lead soát):
+  1. Lệnh nổ Thần đi trước auto thua, như lệnh Rồng / ếch. Chưa đọc được hũ ⇒ phát đó theo đường thường, không nổ (chốt hỏng thì đóng).
+  2. Lô đã ghi lần nổ theo lệnh ⇒ bàn bỏ lệnh đó ngay, không chờ lượt đọc cần gạt kế; lệnh còn chờ thì lượt đọc kế mang lại.
+  3. Dãy rút nổ ảo của pot 0 không đổi một byte (bài ghim lấy số từ mã TRƯỚC P4d: thay tạm `VirtualPops.cs` bằng bản HEAD, đọc số, khôi
+     phục bằng ghi tệp mới, sha256 khớp). Thần mỗi pot một dãy; tiền ảo không vượt `full_at`.
+  4. Bảng ảo hai Thần giữ TẮT như V605 tạo; admin bật theo pot.
+  5. Tên phòng 2400 trên trang admin theo client (`LANG:25-29`); trước P4d trang ghi tên phòng của 400 cho cả 2400 (phòng 4 "Thu Phục
+     Thiềm Thừ"). Thêm nhãn thưởng 4 "Mảnh Trấn Hải Thần" (B3b đã ghi loại 4 nhưng trang chưa có nhãn) và 5 "Món Thần Vàng".
+  6. Bài "khách không nhắm Thần": tầm nhìn khách đã không có Thần (Thần ở `Phase.God`, không trong `Spawns`). Bài đi qua mọi lượt Thần
+     của 80 pha đầu, khẳng định đã thấy cá (`seen > 0`).
+- **Đột biến** (mỗi phép đỏ đúng bài nhắm tới, đúng dòng; khôi phục bằng ghi tệp mới, sha256 khớp; xanh lại trên build `--no-incremental`:
+  `BanCaGodsTests` 14, `VirtualPopsTests` 9, `BanCaEndpointTests` 3, `BanCaAdminTests` 6):
+  - M15: bàn bỏ qua lệnh Thần ⇒ `An_order_pops_the_ordered_players_next_hit_on_that_god_and_nothing_else` đỏ.
+  - M16: lệnh Thần cho mọi người bắn ⇒ cùng bài đỏ ở dòng "người khác bắn".
+  - M17: lệnh đã dùng vẫn giữ tới lượt đọc kế ⇒ cùng bài đỏ ở dòng "lượt Thần sau" (nổ lại bằng lệnh cũ).
+  - M18: bỏ trần nổ ảo ⇒ `A_gods_pop_never_shows_more_than_its_ceiling` đỏ.
+  - M20: khách nhắm Thần ⇒ `The_guests_never_aim_at_a_god` đỏ.
+  - M21: pot lạ thành pot 0 ⇒ `A_gods_jackpot_is_named_by_its_pot_and_a_pot_that_is_none_answers_400` đỏ.
+  - M22: đích kiểm toán của Thần mất `:pot:{pot}` ⇒ `A_gods_jackpot_has_its_own_order_cancel_and_virtual_pops_…` đỏ.
+- **Cạm bẫy**:
+  - Auto thua rút một lượt mỗi phát (`AutoLoseLocked`): bài đếm lượt rút còn lại phải tính cả lượt đó.
+  - `string_agg(DISTINCT x ORDER BY x COLLATE "C")` không hợp lệ khi biểu thức ORDER BY khác đối số; gom DISTINCT trong truy vấn con.
+- **Kiểm** (PG 55453):
+  - build `Platform.slnx` 0 lỗi, 0 cảnh báo; trang admin `tsc --noEmit` 0 lỗi;
+  - GameHost `BanCa.*` 156/156 (mới: 3 bài bàn, 1 bài REST Thần ảo trên PG thật);
+  - `Games.BanCa.Tests` 177/177 (2 bài dài bỏ qua theo thiết kế; mới: 2 bài nổ ảo theo pot);
+  - Ledger `*BanCa*` + `*KeptJackpotPop*` 108/108 (1 bài đo bỏ qua; mới: cần gạt theo pot của `BanCaAdmin`);
+  - Admin `*BanCa*` 3/3 (mới: `pot` qua HTTP); Architecture 98/98.
+  - 400 không đổi: `WorldGolden400`, các bài khung Sunwin, câu đối soát 400 không chạm; bài ghim lịch sử ảo pot 0.
+
 ## 2026-12-15 — Live đời B, Volta V6: 313 trên cửa và hồ sơ của hai cổng đời B — hai URL `voltaConfig`, `/volta/*` + `/ws/volta` tới game host, ô Volta cho sảnh Go88 (nhánh `portal/live-genb`)
 
 - **Việc**: bước V6 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V5 `7ef69b8c` (lead cổng soát V5 ĐẠT). Commit: `32803c0a` mã + bài ·

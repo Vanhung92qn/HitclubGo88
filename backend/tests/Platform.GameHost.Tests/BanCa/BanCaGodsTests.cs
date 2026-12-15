@@ -318,14 +318,107 @@ public sealed class BanCaGodsTests
         Assert.Empty(heard);
     }
 
-    /// <summary>The first golden or silver god of the world's normal phases.</summary>
-    private static GodVisit Visit(bool golden) =>
-        Enumerable.Range(0, 40).Select(index => World.Phase(index * 2).God).First(god => god is not null && god.Golden == golden)!;
+    /// <summary>
+    /// The admin's order on a god's jackpot (step P4d; docs/THIET-KE-BAN-CA.md §11): the ordered player's next hit on THAT god pops its
+    /// jackpot — no draw, no item, past the auto-lose dial —, carrying the order; another player's hit, a hit on the other god, a hit while
+    /// sign-up is open, or none read of its jackpot (the brake closed), never. Taken by its batch, it pops nothing more until the next read
+    /// says what is pending.
+    /// </summary>
+    [Fact]
+    public void An_order_pops_the_ordered_players_next_hit_on_that_god_and_nothing_else()
+    {
+        const long Player = 100;
+        const long OrderId = 55;
+        var god = Visit(golden: true);
+        var (desk, draws, heard, jackpots) = Desk(god, leversOn: true);
+        var at = HostAt(god.AtMs + 3_000);
+        desk.SeatsRead([new BanCaSeatRow(Session, 0, Player, "Teo", 1_000_000), new BanCaSeatRow(Session + 1, 1, Player + 1, "Ti", 1_000_000)], at);
+        BanCaLevers Ordered(BanCaPot pot) => new(Room4, 100, null) { GodOrders = new Dictionary<BanCaPot, (long, long)> { [pot] = (OrderId, Player) } };
+
+        // The silver god's order: a hit on the golden god is the dial's (its one draw), nothing won.
+        jackpots[BanCaPot.Golden] = 10_000_000;
+        desk.UseLevers(Ordered(BanCaPot.Silver));
+        draws.Plan(0, 0, 0);
+        var missed = desk.Decide(god.FishId, Session, Bet, at, holdsLaser: false);
+        Assert.Equal(((BanCaAward?)null, (BanCaPopAsk?)null, 2), (missed.Award, missed.Pop, draws.Left));
+
+        // The golden god's: another player's hit is the dial's; the ordered player's pops, no draw at all, no item.
+        desk.UseLevers(Ordered(BanCaPot.Golden));
+        Assert.Null(desk.Decide(god.FishId, Session + 1, Bet, at, holdsLaser: false).Pop);
+        Assert.Equal(1, draws.Left);
+        var pop = desk.Decide(god.FishId, Session, Bet, at, holdsLaser: false);
+        Assert.Equal(new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.GoldenGod, null) { OrderId = OrderId }, pop.Pop);
+        Assert.Equal(((BanCaAward?)null, 0, 1), (pop.Award, pop.Multiplier, draws.Left));
+
+        // One pop a visit while its batch is written; written, the order taken: the next golden god's hits are the dial's again.
+        Assert.Null(desk.Decide(god.FishId, Session, Bet, at, holdsLaser: false).Pop);
+        Assert.Equal(1, draws.Left);
+        desk.BossesWritten(Session, Batch(god, pop), Written() with
+        {
+            Pops = [new BanCaPopped(2, god.FishId, (short)RoomKind.Frog, BanCaPopCause.GoldenGod, Bet, 10_000_000, 10_000_000)],
+        });
+        Assert.Single(heard, IsId(BanCaWire.GameBossEnd));
+        var next = Visit(golden: true, skip: 1);
+        var later = HostAt(next.AtMs + 3_000);
+        draws.Plan(0, 0);
+        Assert.Null(desk.Decide(next.FishId, Session, Bet, later, holdsLaser: false).Pop);
+        Assert.Equal(1, draws.Left);
+
+        // Read again pending: it pops on that god — unless no jackpot is read here.
+        desk.UseLevers(Ordered(BanCaPot.Golden));
+        jackpots.Remove(BanCaPot.Golden);
+        draws.Plan(GoldenGod.ItemDraw - 1, 0);
+        Assert.Null(desk.Decide(next.FishId, Session, Bet, later, holdsLaser: false).Pop);
+        jackpots[BanCaPot.Golden] = 10_000_000;
+        Assert.Equal(OrderId, desk.Decide(next.FishId, Session, Bet, later, holdsLaser: false).Pop?.OrderId);
+    }
+
+    /// <summary>Sign-up open: the levers do nothing — an order is no pop, the hit draws as any.</summary>
+    [Fact]
+    public void An_order_does_nothing_while_sign_up_is_open()
+    {
+        var god = Visit(golden: false);
+        var (desk, draws, _, jackpots) = Desk(god, leversOn: false);
+        jackpots[BanCaPot.Silver] = 2_000_000;
+        desk.UseLevers(new BanCaLevers(Room4, 100, null) { GodOrders = new Dictionary<BanCaPot, (long, long)> { [BanCaPot.Silver] = (56, 100) } });
+        draws.Plan(int.MaxValue);
+        Assert.Null(desk.Decide(god.FishId, Session, Bet, HostAt(god.AtMs + 3_000), holdsLaser: false).Pop);
+        Assert.Equal(0, draws.Left);
+    }
+
+    /// <summary>
+    /// The guests never aim at a god (docs §12.2, step P4d): a guest's hit would draw on a real jackpot. Every god of the world's first
+    /// phases, golden and silver, through its visit: the guests' sight has fish, never it.
+    /// </summary>
+    [Fact]
+    public void The_guests_never_aim_at_a_god()
+    {
+        var gods = Enumerable.Range(0, 80).Select(index => World.Phase(index * 2).God).OfType<GodVisit>().ToList();
+        Assert.Contains(gods, god => god.Golden);
+        Assert.Contains(gods, god => !god.Golden);
+        var (desk, _, _, _) = Desk(gods[0]);
+        var seen = 0;
+        foreach (var god in gods)
+        {
+            for (var ms = god.AtMs; ms < god.EndMs; ms += 2_000)
+            {
+                var sight = desk.GuestSight(HostAt(ms));
+                seen += sight.Count;
+                Assert.DoesNotContain(sight, target => target.FishId == god.FishId || target.Kind is FishKinds.GoldenGod or FishKinds.SilverGod);
+            }
+        }
+
+        Assert.True(seen > 0);
+    }
+
+    /// <summary>The first golden or silver god of the world's normal phases, or the one after <paramref name="skip"/> of them.</summary>
+    private static GodVisit Visit(bool golden, int skip = 0) =>
+        Enumerable.Range(0, 80).Select(index => World.Phase(index * 2).God).Where(god => god is not null && god.Golden == golden).Skip(skip).First()!;
 
     private static long HostAt(long worldMs) => WorldStart.ToUnixTimeMilliseconds() + worldMs;
 
     /// <summary>A desk of room 4 whose host's clock is <paramref name="hostMs"/> into its world (default: 3 s into the god's visit), its seat 0 the session's.</summary>
-    private static (BanCaDesk Desk, Planned Draws, List<JsonObject> Heard, Dictionary<BanCaPot, long> Jackpots) Desk(GodVisit god, long? hostMs = null)
+    private static (BanCaDesk Desk, Planned Draws, List<JsonObject> Heard, Dictionary<BanCaPot, long> Jackpots) Desk(GodVisit god, long? hostMs = null, bool leversOn = false)
     {
         var draws = new Planned();
         var heard = new List<JsonObject>();
@@ -337,6 +430,7 @@ public sealed class BanCaGodsTests
             Wire = HaiThan,
             Draws = draws,
             GodJackpotOf = (_, pot) => jackpots.TryGetValue(pot, out var amount) ? amount : null,
+            LeversOn = () => leversOn,
         };
         var desk = new BanCaDesk(
             new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Frog, Seed, WorldStart, WorldStart, null), Room4, [], services, NullLoggerFactory.Instance, CancellationToken.None)

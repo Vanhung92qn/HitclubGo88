@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, ROOMS, RangeBar, RoomTag, VIAS, VersionPicker, Who, fishName, fmt, lengthText,
-  stillWhole, useBanCaGame, usePolled, versionName, vietnamDay, whenText, timeText,
+  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, RangeBar, RoomTag, VIAS, VersionPicker, Who, fishName, fmt, lengthText,
+  roomsOf, stillWhole, useBanCaGame, usePolled, versionName, vietnamDay, whenText, timeText,
 } from './BanCaParts'
 
 // Bắn Cá's sessions (docs/THIET-KE-BAN-CA.md §11.2, V348): every sit of a real player at a desk, of the business days picked — its money
@@ -17,7 +17,7 @@ export function SessionDrawer({ game, id, onClose, onExpired }: { game: number; 
   const { data: s, error } = usePolled(load, 0, `${game}|${id}`, onExpired)
   const net = s ? s.won + s.refunded - s.staked : 0
   return (
-    <Drawer kicker={s ? `${ROOMS[s.room]?.name ?? `Phòng ${s.room}`} · bàn #${s.deskId} · ghế ${s.seat + 1}` : 'Phiên'} title={`Phiên #${id}`} onClose={onClose}>
+    <Drawer kicker={s ? `${roomsOf(game)[s.room]?.name ?? `Phòng ${s.room}`} · bàn #${s.deskId} · ghế ${s.seat + 1}` : 'Phiên'} title={`Phiên #${id}`} onClose={onClose}>
       {error ? <p className="bca-error">{error === 'Không tải được dữ liệu.' ? 'Không tìm thấy phiên (có thể đã được nén).' : error}</p> : null}
       {!s ? (
         error ? null : <p className="bca-empty">Đang tải…</p>
@@ -157,7 +157,7 @@ export default function BanCaSessions({ onExpired, initialSearch }: { onExpired:
           Phòng
           <select className="input" value={room ?? ''} onChange={(e) => { setRoom(e.target.value ? Number(e.target.value) : undefined); setOffset(0) }}>
             <option value="">Mọi phòng</option>
-            {Object.entries(ROOMS).map(([id, r]) => <option key={id} value={id}>{r.short} · {r.name}</option>)}
+            {Object.entries(roomsOf(game)).map(([id, r]) => <option key={id} value={id}>{r.short} · {r.name}</option>)}
           </select>
         </label>
         <label>

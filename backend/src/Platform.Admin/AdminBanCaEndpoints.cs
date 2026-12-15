@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Games.BanCa;
 
 namespace Platform.Admin;
 
@@ -12,6 +13,8 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/ban-ca/rtp</c> — a room's return, in parts of ten thousand.</item>
 /// <item><c>POST /api/admin/ban-ca/pop</c> — an order that a player pop a room's jackpot at its next pop. <c>DELETE</c> cancels it.</item>
 /// <item><c>POST /api/admin/ban-ca/virtual</c> — a jackpot room's virtual pops on or off (V347, docs §12.3); off is a brake.</item>
+/// <item>An order, its cancel and the virtual pops name the jackpot by <c>pot</c> too (V605, step P4d): 0 or none the room's one jackpot,
+///   79 the golden god's, 39 the silver god's (Hải Thần's room 4); another value is 400 <c>bad_request</c>.</item>
 /// <item><c>POST /api/admin/ban-ca/bots</c> — the guests on with at most N a desk (0–3), or off (V349, docs §12.2); off is a brake.</item>
 /// <item>The section's reads (V348, V349, docs §11.2): <c>GET …/day</c> (the business day of now), <c>GET …/sessions?from&amp;to&amp;room&amp;q
 ///   &amp;offset&amp;limit</c>, <c>GET …/sessions/{id}</c>, <c>GET …/stats?from&amp;to</c>, <c>GET …/players?from&amp;to&amp;q&amp;offset&amp;limit</c>
@@ -23,8 +26,8 @@ namespace Platform.Admin;
 /// <para>
 /// Every route is of ONE version, named by the query's <c>game</c> (400 Thiềm Thừ, 2400 Hải Thần; V591): REQUIRED — absent or not a
 /// version of Bắn Cá is 400 <c>bad_request</c>, never a default, so that a page or a call that forgot it cannot move Sunwin's levers
-/// unseen. A lever on a room the version does not have — or, for an order and the virtual pops, on a room's one jackpot (pot 0) it does
-/// not have: Hải Thần's room 4, whose two are its gods' (V605) — is 404 <c>no_room</c>, never a quiet "nothing".
+/// unseen. A lever on a room the version does not have — or, for an order and the virtual pops, on a jackpot the room does not have: pot 0
+/// in Hải Thần's room 4, whose two are its gods' (V605), or a god's pot in any other room — is 404 <c>no_room</c>, never a quiet "nothing".
 /// </para>
 /// </summary>
 public static class AdminBanCaEndpoints
@@ -136,16 +139,16 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is not { Room: 3 or 4, PlayerId: > 0 } || request.Note is { Length: > MaxNoteLength })
+        if (request is not { Room: 3 or 4, PlayerId: > 0 } || request.Note is { Length: > MaxNoteLength } || PotOf(request.Pot) is not { } pot)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         return Answer(await admin.OrderPopAsync(
-            game, (short)request.Room.Value, request.PlayerId.Value, request.Note, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+            game, (short)request.Room.Value, pot, request.PlayerId.Value, request.Note, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
-    private static async Task<IResult> CancelPopAsync(int room, HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    private static async Task<IResult> CancelPopAsync(int room, int? pot, HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
         if (Refuse(http, session) is { } refused)
@@ -158,12 +161,12 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (room is not (3 or 4))
+        if (room is not (3 or 4) || PotOf(pot) is not { } jackpot)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        return Answer(await admin.CancelPopAsync(game, (short)room, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+        return Answer(await admin.CancelPopAsync(game, (short)room, jackpot, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> SetVirtualAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -189,13 +192,13 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is not { Room: 3 or 4, Enabled: not null })
+        if (request is not { Room: 3 or 4, Enabled: not null } || PotOf(request.Pot) is not { } pot)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         return Answer(await admin.SetVirtualAsync(
-            game, (short)request.Room.Value, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+            game, (short)request.Room.Value, pot, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> SetBotsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -384,6 +387,15 @@ public static class AdminBanCaEndpoints
         return AdminHttp.CsrfOk(http, session) ? null : AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
     }
 
+    /// <summary>The jackpot a lever names (V605): none or 0 the room's one, 79 the golden god's, 39 the silver god's; null for any other value.</summary>
+    private static BanCaPot? PotOf(int? pot) => pot switch
+    {
+        null or (int)BanCaPot.Room => BanCaPot.Room,
+        (int)BanCaPot.Golden => BanCaPot.Golden,
+        (int)BanCaPot.Silver => BanCaPot.Silver,
+        _ => null,
+    };
+
     private static IResult Answer(BanCaAdminResult result) => result switch
     {
         BanCaAdminResult.Ok => TypedResults.Ok(new AnswerOk(true)),
@@ -394,9 +406,9 @@ public static class AdminBanCaEndpoints
 
     public sealed record RtpRequest(int? Room, int? RtpBp);
 
-    public sealed record PopRequest(int? Room, long? PlayerId, string? Note);
+    public sealed record PopRequest(int? Room, long? PlayerId, string? Note, int? Pot = null);
 
-    public sealed record VirtualRequest(int? Room, bool? Enabled);
+    public sealed record VirtualRequest(int? Room, bool? Enabled, int? Pot = null);
 
     public sealed record BotsRequest(bool? Enabled, int? MostPerDesk);
 

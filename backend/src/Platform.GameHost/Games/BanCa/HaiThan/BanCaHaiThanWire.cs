@@ -113,9 +113,9 @@ internal sealed class BanCaHaiThanWire : IBanCaWire
     public string JackpotHistoryPath => "/jackpothistory/fish";
 
     /// <summary>
-    /// The jackpots <c>type</c> names — the bundle sends "GRAND-MAJOR-FORTUNE"; none named: all three — the dragon's (GRAND, room 3, with
-    /// its virtual pops), the golden god's (FORTUNE) and the silver god's (MAJOR) of room 4; no <c>roomType</c> is sent. Of the levels
-    /// <c>betIds</c> names; each row typed by its pop's jackpot (§7). None of them named: no page.
+    /// The jackpots <c>type</c> names — the bundle sends "GRAND-MAJOR-FORTUNE"; none named: all three — the dragon's (GRAND, room 3), the
+    /// golden god's (FORTUNE) and the silver god's (MAJOR) of room 4, each with its virtual pops while its board is on (step P4d); no
+    /// <c>roomType</c> is sent. Of the levels <c>betIds</c> names; each row typed by its pop's jackpot (§7). None of them named: no page.
     /// </summary>
     public BanCaJackpotAsk? JackpotAsk(IQueryCollection query)
     {

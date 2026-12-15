@@ -935,9 +935,9 @@ Sunwin, câu đối soát của 400).
   - Hũ Vàng nổ ở bàn khác sau lúc Thần đến (`GodsPoppedElsewhere`, Q7) ⇒ lượt xong, 2057 một lần;
   - bơi hết đường mà lần đọc lúc `EndMs + DragonEndMarginMs` không thấy nổ ⇒ lượt xong, không khung nào.
 - **REST** (`BanCaJackpotAsk.Causes`): loại → nguyên nhân. Lần nổ thật đọc theo danh sách nguyên nhân (`ReadPopPageAsync` bản mới). Lần nổ
-  ảo chỉ trộn khi hỏi nguyên nhân 1 (Rồng); bản 400 (`Causes` null) giữ đường cũ.
+  ảo: mỗi nguyên nhân được hỏi, của đúng hũ đó (`BanCaRest.InventedAsync`, §11.4); bản 400 (`Causes` null) giữ đường cũ.
 - **Kiểm**:
-  - `BanCaGodsTests`, 11 bài không DB, gồm M10–M14;
+  - `BanCaGodsTests`, 11 bài không DB, gồm M10–M14 (P4d thêm 3, §11.4);
   - bài socket `A_generation_B_room_4_tells_its_gods_as_Hai_Than_reads_them`: hai bàn, chạy trên PG thật, mọi lượt rút đặt trước.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
@@ -1010,7 +1010,8 @@ Từ V591 mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) lẫn Hải
   DEFINER`, `search_path`; `REVOKE ALL … FROM PUBLIC`, chỉ `backoffice_app` được gọi. Mỗi hàm chỉ chạm dòng của bản đó.
 - **Phòng bản không có**: cần gạt trên phòng mà bản không có (phòng 1 không có hũ) bị từ chối có tên —
   `ERRCODE no_data_found`, `CONSTRAINT banca_room_of_game`. Từ V605 Hải Thần có phòng 4: RTP của phòng đặt được như mọi phòng; lệnh
-  nổ và bảng ảo theo chữ ký V591 (pot 0) ở đó vẫn bị từ chối như trên, vì hai hũ của phòng là của các Thần (§10.3). Đường đi tiếp:
+  nổ và bảng ảo theo chữ ký V591 (pot 0) ở đó vẫn bị từ chối như trên, vì hai hũ của phòng là của các Thần (§10.3; cần gạt theo pot:
+  §11.4). Đường đi tiếp:
   - `BanCaAdmin` đổi thành `BanCaAdminResult.NoRoom`;
   - endpoint trả `404 no_room`;
   - trang hiện "Phòng này không có ở bản {tên}.".
@@ -1023,6 +1024,35 @@ Từ V591 mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) lẫn Hải
 - **Deploy**: V591 đi RIÊNG, sau khi V590 đã lên và đối soát sạch ít nhất một lượt. V591 bỏ hai thứ V590 giữ cho cửa sổ deploy: mặc định
   `banca_pop.game_id` và cột `banca_bot_settings.id`. Từ lúc migrator chạy tới lúc admin mới lên, admin cũ gọi chữ ký cũ (đã xoá): trang
   Bắn Cá trả 500 trong cửa sổ đó và tự hết khi admin mới lên. Không đồng tiền nào đi qua các hàm này.
+
+### 11.4 Cần gạt theo hũ của phòng Thần (2400 phòng 4; bước P4d; lead cổng Q10)
+
+Phòng 4 của Hải Thần có hai hũ (§2.9, §10.3), mỗi hũ một cần gạt riêng. Chữ ký V591 (pot 0) giữ nguyên cho mọi phòng khác.
+- **Lệnh nổ**: phát trúng **kế tiếp** của người được chỉ định vào **đúng Thần đó** nổ hũ của Thần (như Rồng / ếch: lệnh đi trước auto thua).
+  - Bàn đọc các lệnh đang chờ theo pot (`BanCaLevers.GodOrders`, cùng lượt đọc cần gạt) vào `BanCaDesk._godOrders`.
+  - `Decide`: Thần Vàng / Bạc, cần gạt đang chạy, người bắn là người của lệnh pot đó ⇒ bỏ qua auto thua. `DecideGodLocked` nổ ngay —
+    không rút, không món — khi đã đọc được hũ; chưa đọc ⇒ đường thường (chốt hỏng thì đóng). Một lần nổ một lượt như cũ.
+  - Lô mang `OrderId`; store nhận lệnh dưới khoá (P4b: đúng pot, trạng thái 1 → 2). Lô đã ghi lần nổ ⇒ bàn bỏ lệnh đó khỏi bộ nhớ,
+    không chờ lượt đọc kế (lượt Thần sau không nổ lại bằng lệnh đã dùng).
+  - Người khác, Thần kia, đăng ký đang mở ⇒ lệnh không làm gì.
+- **Lịch sử ảo theo hũ**:
+  - `VirtualPops.Of(phòng, pot, mầm, trần, …)`: dãy rút `Salt ^ phòng ^ (pot << 32)` ⇒ pot 0 **đúng từng byte** như trước P4d (bài ghim
+    lấy từ mã trước P4d); mỗi Thần một dãy riêng. Tiền không vượt `full_at`. Trần ≤ mầm hoặc quá 2^53 − 1 ⇒ ném lỗi.
+  - `BanCaVirtualHistory` giữ bộ nhớ theo (phòng, pot); dòng của Thần mang nguyên nhân 4 / 5. Đọc công tắc + mầm + mức + trần
+    (`ReadVirtualRoomAsync(…, pot)`, `BanCaVirtualRoom.FullAt`) 30 s một lần như cũ.
+  - REST: hỏi theo nguyên nhân ⇒ trộn lần ảo của từng hũ được hỏi: Rồng (phòng có boss Rồng, pot 0), Thần Vàng / Bạc (phòng có boss
+    Thần, pot 79 / 39). Bảng ảo hai Thần tắt khi V605 tạo.
+- **Khách không nhắm Thần**: tầm nhìn khách (`GuestSightLocked`) chỉ gồm cá pha thường / diễu hành, Rồng của lượt, ếch. Thần nằm ở
+  `Phase.God`, không trong `Spawns` ⇒ khách không bao giờ bắn vào hũ thật. Bài `The_guests_never_aim_at_a_god` đi qua mọi lượt Thần của
+  80 pha đầu (đọc qua `BanCaDesk.GuestSight`, chỉ cho test).
+- **Admin**:
+  - `BanCaAdmin.OrderPopAsync` / `CancelPopAsync` / `SetVirtualAsync` có bản nhận `BanCaPot`: pot 0 gọi đúng hàm cũ (cùng đích kiểm toán
+    `game:{mã}:room:{phòng}`); pot 79 / 39 gọi hàm `p_pot` của V605, đích `game:{mã}:room:{phòng}:pot:{pot}`. Pot phòng không có ⇒ `NoRoom`.
+  - Endpoint nhận `pot` trong thân (lệnh, bảng ảo) hoặc query (huỷ): thiếu hoặc 0 ⇒ pot 0; 79 / 39; số khác ⇒ `400 bad_request`.
+  - Trang "Hũ & cài đặt": một thẻ mỗi hũ (`rooms[].pots`: số dư, mầm, "đầy ở X"); ô lệnh nổ chọn theo (phòng, pot); công tắc ảo mỗi hũ;
+    huỷ theo pot. Tên phòng 2400 theo client (`LANG:25-29`: "Khám Phá Đại Dương", "Săn Hũ Rồng Thần", "Đón Lộc Thần Tiền";
+    `roomsOf`), tên hũ `potName` ("Hũ Thần Vàng", "Hũ Thần Bạc"); thống kê đếm theo phòng nên phòng 4 là "Hũ Thần (vàng + bạc)".
+    Thêm nhãn nguyên nhân 4 / 5 và thưởng 4 / 5.
 
 ## 12. Bot người bắn ảo (đợt J, Q8)
 

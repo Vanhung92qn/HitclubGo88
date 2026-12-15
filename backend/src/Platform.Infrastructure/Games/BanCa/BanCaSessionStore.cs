@@ -600,7 +600,7 @@ public sealed partial class BanCaSessionStore(
         ThrowIfNoVersion(gameId);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT v.enabled, j.seed, r.bets
+            SELECT v.enabled, j.seed, r.bets, j.full_at
               FROM game.banca_virtual_board AS v
               JOIN game.banca_jackpot AS j ON j.game_id = v.game_id AND j.room_kind = v.room_kind AND j.pot_kind = v.pot_kind
               JOIN game.banca_room AS r ON r.game_id = v.game_id AND r.room_kind = v.room_kind
@@ -611,7 +611,7 @@ public sealed partial class BanCaSessionStore(
         command.Parameters.Add(Smallint((short)pot));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2))
+            ? new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2)) { FullAt = reader.IsDBNull(3) ? null : reader.GetInt64(3) }
             : null;
     }
 

@@ -4543,13 +4543,16 @@ export async function cancelChanOrder(order: number): Promise<Result<boolean>> {
 
 // The Bắn Cá board (V346 game.banca_admin_board; docs/THIET-KE-BAN-CA.md §11): the rooms with their return and jackpot, the pop orders
 // (status 1 pending · 2 taken · 3 cancelled), the open desks and their seats, the people's (kind <> 2) business day by room, the latest
-// pops (cause 1 the dragon's seventh ball · 2 the frog's last stage · 3 a critical shot).
+// pops (cause 1 the dragon's seventh ball · 2 the frog's last stage · 3 a critical shot · 4 the golden god · 5 the silver god).
+// A jackpot is a room's and a pot's (V605): pot 0 the room's one — `jackpot` and `seed` of a room, null in Hải Thần's room 4 —, 79 the
+// golden god's and 39 the silver god's (Hải Thần's room 4); `pots` every jackpot of a room, its ceiling `fullAt` (null: none).
+export interface BanCaJackpotPot { pot: number; jackpot: number | null; seed: number; fullAt: number | null }
 export interface BanCaBoard {
   day: string
   leversOn: boolean
   autoLosePercent: number
-  rooms: Array<{ room: number; rtpBp: number; bets: number[]; jackpot: number | null; seed: number | null }>
-  orders: Array<{ id: number; room: number; playerId: number; player: string; status: number; createdBy: string; note: string | null; createdAt: string; doneAt: string | null }>
+  rooms: Array<{ room: number; rtpBp: number; bets: number[]; jackpot: number | null; seed: number | null; pots: BanCaJackpotPot[] }>
+  orders: Array<{ id: number; room: number; pot: number; playerId: number; player: string; status: number; createdBy: string; note: string | null; createdAt: string; doneAt: string | null }>
   desks: Array<{
     id: number
     room: number
@@ -4557,9 +4560,9 @@ export interface BanCaBoard {
     seats: Array<{ seat: number; sessionId: number; playerId: number; player: string; bot: boolean; buyIn: number; holds: number; staked: number; won: number; flying: number; openedAt: string }>
   }>
   today: Array<{ room: number; sessions: number; players: number; staked: number; won: number; houseNet: number }>
-  pops: Array<{ id: number; room: number; cause: number; player: string; bet: number; amount: number; ordered: boolean; at: string }>
-  // The jackpot rooms' virtual pops switches (V347, docs/THIET-KE-BAN-CA.md §12.3): display only, beside the real pops in the popup.
-  virtual: Array<{ room: number; enabled: boolean; changedAt: string; changedBy: string }>
+  pops: Array<{ id: number; room: number; pot: number; cause: number; player: string; bet: number; amount: number; ordered: boolean; at: string }>
+  // The jackpots' virtual pops switches (V347, docs/THIET-KE-BAN-CA.md §12.3; by pot V605): display only, beside the real pops in the popup.
+  virtual: Array<{ room: number; pot: number; enabled: boolean; changedAt: string; changedBy: string }>
   // The guests' switch (V349, docs/THIET-KE-BAN-CA.md §12.2): within the hosts' configuration.
   bots: { enabled: boolean; mostPerDesk: number; changedAt: string; changedBy: string } | null
 }
@@ -4589,16 +4592,17 @@ export function setBanCaRtp(game: number, room: number, rtpBp: number): Promise<
   return banCaWrite(`/api/admin/ban-ca/rtp?game=${game}`, 'POST', { room, rtpBp })
 }
 
-export function orderBanCaPop(game: number, room: number, playerId: number, note: string | null): Promise<Result<boolean>> {
-  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}`, 'POST', { room, playerId, note })
+// An order, its cancel and the virtual pops name the jackpot by room and pot (V605): pot 0 a room's one, 79 / 39 a god's.
+export function orderBanCaPop(game: number, room: number, pot: number, playerId: number, note: string | null): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}`, 'POST', { room, pot, playerId, note })
 }
 
-export function cancelBanCaPop(game: number, room: number): Promise<Result<boolean>> {
-  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}&room=${room}`, 'DELETE', null)
+export function cancelBanCaPop(game: number, room: number, pot: number): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}&room=${room}&pot=${pot}`, 'DELETE', null)
 }
 
-export function setBanCaVirtual(game: number, room: number, enabled: boolean): Promise<Result<boolean>> {
-  return banCaWrite(`/api/admin/ban-ca/virtual?game=${game}`, 'POST', { room, enabled })
+export function setBanCaVirtual(game: number, room: number, pot: number, enabled: boolean): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/virtual?game=${game}`, 'POST', { room, pot, enabled })
 }
 
 export function setBanCaBots(game: number, enabled: boolean, mostPerDesk: number): Promise<Result<boolean>> {
@@ -4617,10 +4621,10 @@ export interface BanCaDay {
   series: Array<{ at: string; staked: number; won: number; shots: number }>
   fish: BanCaFishLine[]
   awards: Array<{ kind: number; count: number; won: number }>
-  pops: Array<{ id: number; room: number; cause: number; sessionId: number; playerId: number; player: string; username: string; bet: number; amount: number; ordered: boolean; at: string }>
+  pops: Array<{ id: number; room: number; pot: number; cause: number; sessionId: number; playerId: number; player: string; username: string; bet: number; amount: number; ordered: boolean; at: string }>
   top: Array<{ id: number; name: string; username: string; effLabel: number; sessions: number; shots: number; staked: number; won: number }>
   live: Array<{ room: number; desks: number; seated: number }>
-  jackpots: Array<{ room: number; amount: number | null; seed: number; contributeBp: number }>
+  jackpots: Array<{ room: number; pot: number; amount: number | null; seed: number; fullAt: number | null; contributeBp: number }>
 }
 
 export interface BanCaSessionLine {

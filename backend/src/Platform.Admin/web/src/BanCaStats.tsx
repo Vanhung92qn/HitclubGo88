@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  FishTable, Hero, Kpi, Net, POT_NAMES, ROOMS, RangeBar, RoomTag, Title, VersionPicker, compact, fmt, percent, stillWhole, useBanCaGame, usePolled,
+  FishTable, Hero, Kpi, Net, RangeBar, RoomTag, Title, VersionPicker, compact, fmt, percent, potName, roomsOf, stillWhole, useBanCaGame, usePolled,
   versionName, vietnamDay,
 } from './BanCaParts'
 
@@ -48,7 +48,7 @@ export default function BanCaStats({ onExpired }: { onExpired: () => void }): Re
         <Kpi label="Nhà cái + hũ giữ" value={<Net value={totals.staked - totals.won} />} tone={totals.staked - totals.won >= 0 ? 'up' : 'down'} />
         <Kpi label="Người chơi" value={fmt(data?.players ?? 0)} sub={`${fmt(totals.sessions)} phiên`} />
         {pops.map((p) => (
-          <Kpi key={p.room} label={POT_NAMES[p.room] ?? `Hũ ${p.room}`} value={`${fmt(p.count)} lần`} sub={compact(p.amount)} tone="gold" />
+          <Kpi key={p.room} label={potName(game, p.room)} value={`${fmt(p.count)} lần`} sub={compact(p.amount)} tone="gold" />
         ))}
       </div>
 
@@ -108,7 +108,7 @@ export default function BanCaStats({ onExpired }: { onExpired: () => void }): Re
             </table>
           )}
           <p className="bca-hint">
-            Phòng: {Object.values(ROOMS).map((r) => `${r.short} ${r.name}`).join(' · ')}. Thưởng boss và nổ hũ đã nằm trong "Trả".
+            Phòng: {Object.values(roomsOf(game)).map((r) => `${r.short} ${r.name}`).join(' · ')}. Thưởng boss và nổ hũ đã nằm trong "Trả".
           </p>
         </div>
       </div>

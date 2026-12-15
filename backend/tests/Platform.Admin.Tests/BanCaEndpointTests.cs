@@ -133,6 +133,54 @@ public sealed class BanCaEndpointTests(PostgresFixture fixture)
             """));
     }
 
+    /// <summary>
+    /// A jackpot by its pot (V605, step P4d): Hải Thần's room 4's gods' jackpots named by <c>pot</c> — 79, 39 — in the body or, to cancel, the
+    /// query: a god's virtual pops turned on, nothing pending to cancel a 409 "nothing". A god's pot in a room without it is 404 "no_room";
+    /// a pot that is none is 400, nothing written. Every write is audited to its pot.
+    /// </summary>
+    [Fact]
+    public async Task A_gods_jackpot_is_named_by_its_pot_and_a_pot_that_is_none_answers_400()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        await using var admin = new AdminOverDatabase(db, TimeProvider.System, Settings);
+        using var client = await admin.SignedInAsync(Ct);
+
+        using (var on = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/ban-ca/virtual?game=2400", new { room = 4, pot = 39, enabled = true }))
+        {
+            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+        }
+
+        var wrong = new List<string>();
+        using (var nothing = await SendAsync(client, admin.Csrf, HttpMethod.Delete, "/api/admin/ban-ca/pop?room=4&pot=79&game=2400", null))
+        {
+            await ExpectAsync(nothing, HttpStatusCode.Conflict, "nothing", "DELETE /api/admin/ban-ca/pop?room=4&pot=79&game=2400", wrong);
+        }
+
+        foreach (var (method, path, body, status, error) in new (HttpMethod, string, object?, HttpStatusCode, string)[]
+        {
+            (HttpMethod.Post, "/api/admin/ban-ca/pop?game=2400", new { room = 3, pot = 79, playerId = 1 }, HttpStatusCode.NotFound, "no_room"),
+            (HttpMethod.Post, "/api/admin/ban-ca/virtual?game=400", new { room = 4, pot = 39, enabled = true }, HttpStatusCode.NotFound, "no_room"),
+            (HttpMethod.Delete, "/api/admin/ban-ca/pop?room=3&pot=39&game=2400", null, HttpStatusCode.NotFound, "no_room"),
+            (HttpMethod.Post, "/api/admin/ban-ca/pop?game=2400", new { room = 4, pot = 5, playerId = 1 }, HttpStatusCode.BadRequest, "bad_request"),
+            (HttpMethod.Post, "/api/admin/ban-ca/virtual?game=2400", new { room = 4, pot = 1, enabled = true }, HttpStatusCode.BadRequest, "bad_request"),
+            (HttpMethod.Delete, "/api/admin/ban-ca/pop?room=4&pot=40&game=2400", null, HttpStatusCode.BadRequest, "bad_request"),
+        })
+        {
+            using var refused = await SendAsync(client, admin.Csrf, method, path, body);
+            await ExpectAsync(refused, status, error, $"{method} {path}", wrong);
+        }
+
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+        Assert.Equal("banca.virtual.set:game:2400:room:4:pot:39", await db.ScalarAsync<string>(
+            "SELECT string_agg(action || ':' || target, '|' ORDER BY id) FROM audit.event WHERE action LIKE 'banca.%'"));
+        Assert.Equal("0|39:true,79:false", await db.ScalarAsync<string>(
+            """
+            SELECT (SELECT count(*) FROM game.banca_pop_order) || '|'
+                   || (SELECT string_agg(pot_kind || ':' || enabled, ',' ORDER BY pot_kind)
+                         FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 4)
+            """));
+    }
+
     private static string WithGame(string path, string? game) =>
         game is null ? path : $"{path}{(path.Contains('?', StringComparison.Ordinal) ? '&' : '?')}game={Uri.EscapeDataString(game)}";
 

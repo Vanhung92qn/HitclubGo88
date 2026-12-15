@@ -341,6 +341,92 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         await AssertLedgerHoldsAsync(db);
     }
 
+    /// <summary>
+    /// A god's jackpot is its own lever (V605, step P4d): an order, its cancel and the virtual pops name the pot — one order pending a pot,
+    /// the golden god's and the silver god's side by side, read by the seats by pot; a god's board read with its ceiling, the pops it
+    /// shows never above it (VirtualPopsTests). Refused while public sign-up is open, but for the brakes; a pot the room has not refused by name, nothing
+    /// written. Audited as <c>game:{id}:room:{room}:pot:{pot}</c>; pot 0 is the room's one jackpot, the call without a pot, its target as
+    /// before.
+    /// </summary>
+    [Fact]
+    public async Task A_gods_jackpot_has_its_own_order_cancel_and_virtual_pops_and_a_pot_the_room_lacks_is_refused_by_name()
+    {
+        const short Gods = (short)RoomKind.Frog;
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(HaiThan, open: true, "the tests", "open for the tests", Ct));
+        var desk = await world.Store.OpenDeskAsync(HaiThan, RoomKind.Frog, seed: 7, preRoll: TimeSpan.Zero, Ct);
+        var (player, _) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        var dragonDesk = await world.Store.OpenDeskAsync(ThiemThu, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
+        var (dragonPlayer, _) = await world.OpenAsync(Funds, dragonDesk.Id, 0, Ct);
+        var actor = await ActorAsync(db);
+        var admin = Admin(db);
+        var open = Admin(db, open: "true");
+
+        // While sign-up is open: an order and turning the virtual pops on are refused; the brakes are not.
+        Assert.Equal(BanCaAdminResult.Disabled, await open.OrderPopAsync(HaiThan, Gods, BanCaPot.Golden, player.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Disabled, await open.SetVirtualAsync(HaiThan, Gods, BanCaPot.Silver, true, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Nothing, await open.CancelPopAsync(HaiThan, Gods, BanCaPot.Golden, actor, null, Ct));
+
+        // An order a pot: the two gods' side by side, a second on a pending pot nothing; the seats read them by pot.
+        Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync(HaiThan, Gods, BanCaPot.Golden, player.Id, "vàng", actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Nothing, await admin.OrderPopAsync(HaiThan, Gods, BanCaPot.Golden, player.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync(HaiThan, Gods, BanCaPot.Silver, player.Id, null, actor, "smokeadmin", null, Ct));
+        var levers = await world.Store.ReadLeversAsync(HaiThan, RoomKind.Frog, Ct);
+        Assert.Null(levers.PopOrder);
+        Assert.Equal(
+            [(BanCaPot.Silver, player.Id), (BanCaPot.Golden, player.Id)],
+            levers.GodOrders.OrderBy(order => order.Key).Select(order => (order.Key, order.Value.PlayerId)));
+
+        // Its cancel, a brake whatever the sign-up: the golden god's only.
+        Assert.Equal(BanCaAdminResult.Ok, await open.CancelPopAsync(HaiThan, Gods, BanCaPot.Golden, actor, null, Ct));
+        Assert.Equal(BanCaAdminResult.Nothing, await admin.CancelPopAsync(HaiThan, Gods, BanCaPot.Golden, actor, null, Ct));
+        Assert.Equal([BanCaPot.Silver], (await world.Store.ReadLeversAsync(HaiThan, RoomKind.Frog, Ct)).GodOrders.Keys);
+
+        // The virtual pops: each god's board, off as deployed, read with its ceiling; on and off again (off a brake).
+        Assert.Equal(BanCaAdminResult.Ok, await admin.SetVirtualAsync(HaiThan, Gods, BanCaPot.Silver, true, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Ok, await admin.SetVirtualAsync(HaiThan, Gods, BanCaPot.Golden, true, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Ok, await open.SetVirtualAsync(HaiThan, Gods, BanCaPot.Golden, false, actor, "smokeadmin", null, Ct));
+        var silver = await world.Store.ReadVirtualRoomAsync(HaiThan, RoomKind.Frog, BanCaPot.Silver, Ct);
+        var golden = await world.Store.ReadVirtualRoomAsync(HaiThan, RoomKind.Frog, BanCaPot.Golden, Ct);
+        Assert.Equal((true, 2_000_000L, 10_000_000L), (silver!.On, silver.Seed, silver.FullAt));
+        Assert.Equal((false, 10_000_000L, 80_000_000L), (golden!.On, golden.Seed, golden.FullAt));
+        Assert.Null((await world.Store.ReadVirtualRoomAsync(ThiemThu, RoomKind.Dragon, Ct))!.FullAt);
+
+        // Pot 0, the room's one jackpot: the call without a pot, its audit target as before.
+        Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync(ThiemThu, (short)RoomKind.Dragon, BanCaPot.Room, dragonPlayer.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(dragonPlayer.Id, (await world.Store.ReadLeversAsync(ThiemThu, RoomKind.Dragon, Ct)).PopOrder?.PlayerId);
+        Assert.Equal(BanCaAdminResult.Ok, await admin.CancelPopAsync(ThiemThu, (short)RoomKind.Dragon, BanCaPot.Room, actor, null, Ct));
+        Assert.Equal(BanCaAdminResult.Ok, await admin.SetVirtualAsync(ThiemThu, (short)RoomKind.Dragon, BanCaPot.Room, false, actor, "smokeadmin", null, Ct));
+        Assert.False((await world.Store.ReadVirtualRoomAsync(ThiemThu, RoomKind.Dragon, Ct))!.On);
+
+        // A pot the room has not — a god's in the dragon's room, in Thiềm Thừ's room 4, in a room without a jackpot: refused by name,
+        // nothing written, nothing audited.
+        var audited = await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'banca.%'");
+        var orders = await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop_order");
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.OrderPopAsync(HaiThan, (short)RoomKind.Dragon, BanCaPot.Golden, player.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.OrderPopAsync(ThiemThu, Gods, BanCaPot.Silver, dragonPlayer.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.OrderPopAsync(HaiThan, (short)RoomKind.Normal, BanCaPot.Golden, player.Id, null, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.CancelPopAsync(HaiThan, (short)RoomKind.Dragon, BanCaPot.Silver, actor, null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.SetVirtualAsync(ThiemThu, Gods, BanCaPot.Golden, true, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.SetVirtualAsync(HaiThan, (short)RoomKind.Dragon, BanCaPot.Golden, false, actor, "smokeadmin", null, Ct));
+        Assert.Equal((audited, orders), (
+            await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'banca.%'"),
+            await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop_order")));
+
+        Assert.Equal(
+            "banca.pop.cancel:game:2400:room:4:pot:79|banca.pop.cancel:game:400:room:3|banca.pop.order.refused:game:2400:room:4:pot:79"
+            + "|banca.pop.order:game:2400:room:4:pot:39|banca.pop.order:game:2400:room:4:pot:79|banca.pop.order:game:400:room:3"
+            + "|banca.virtual.set.refused:game:2400:room:4:pot:39|banca.virtual.set:game:2400:room:4:pot:39|banca.virtual.set:game:2400:room:4:pot:79"
+            + "|banca.virtual.set:game:400:room:3",
+            await db.ScalarAsync<string>(
+                """
+                SELECT string_agg(t.written, '|' ORDER BY t.written COLLATE "C")
+                  FROM (SELECT DISTINCT action || ':' || target AS written FROM audit.event WHERE action LIKE 'banca.%') AS t
+                """));
+        await AssertLedgerHoldsAsync(db);
+    }
+
     private static BanCaHit OrderedPop(long bulletId, long order) =>
         new(bulletId, BanCaGame.FrogFishId(1), FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, 0) { OrderId = order } };
 

@@ -719,6 +719,62 @@ public sealed partial class BanCaGatewayTests
     }
 
     /// <summary>
+    /// The gods' virtual pops (step P4d; docs/cong/go88/HOP-DONG-BAN-CA.md §7): the silver god's board turned on by the admin's lever, the
+    /// history asked by its type shows the crowd's virtual pops of it — names of room 4, typed MAJOR, never above its jackpot's ceiling —;
+    /// the golden god's board as deployed (off), nothing of it.
+    /// </summary>
+    [Fact]
+    public async Task A_gods_virtual_pops_show_typed_by_its_jackpot_while_its_board_is_on()
+    {
+        await using var host = await GenerationBHostAsync();
+
+        // The crowd: names of room 4, made before the virtual history's first day.
+        var crowd = new Dictionary<long, string>();
+        for (var index = 0; crowd.Count < 2; index++)
+        {
+            Assert.True(index < 40, "no crowd name of room 4");
+            var made = await host.SignUpAsync($"bancath{index:D2}", $"thantai{index:D2}");
+            if (BanCaCrowd.RoomOf(made.PlayerId) == RoomKind.Frog)
+            {
+                crowd[made.PlayerId] = $"thantai{index:D2}";
+            }
+        }
+
+        await using (var made = host.Db.Admin.CreateCommand(
+            $"UPDATE identity.player SET kind = 3, created_at = '2026-11-07T00:00:00+07:00' WHERE id IN ({string.Join(',', crowd.Keys)})"))
+        {
+            Assert.Equal(crowd.Count, await made.ExecuteNonQueryAsync(Ct));
+        }
+
+        await using (var office = Npgsql.NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(host.Db.AppConnectionString)))
+        await using (var lever = office.CreateCommand("SELECT game.admin_set_banca_virtual_board(2400::smallint, 4::smallint, 39::smallint, true, 'tests')"))
+        {
+            Assert.Equal(true, await lever.ExecuteScalarAsync(Ct));
+        }
+
+        using var http = host.CreateClient();
+        var page = JsonNode.Parse(await http.GetStringAsync(new Uri("/jackpothistory/fish?serviceId=ktf_1999&from=0&size=20&type=MAJOR&betIds=&c=VND", UriKind.Relative), Ct))!;
+        var rows = page["data"]!.AsArray().Select(row => row!.AsObject()).ToList();
+        Assert.NotEmpty(rows);
+        Assert.True(page["total"]!.GetValue<long>() >= rows.Count, page.ToJsonString());
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(["time", "dn", "betAmt", "jpAmt", "jpType"], row.Select(field => field.Key));
+            Assert.Equal("MAJOR", row["jpType"]!.GetValue<string>());
+            Assert.Contains(row["dn"]!.GetValue<string>(), crowd.Values);
+            Assert.InRange(row["jpAmt"]!.GetValue<long>(), 2_000_000L, 10_000_000L);
+        });
+        var times = rows.Select(row => row["time"]!.GetValue<long>()).ToList();
+        Assert.Equal(times.OrderDescending(), times);
+
+        // All three asked: the silver god's the same; the golden god's board off, none of it.
+        var all = JsonNode.Parse(await http.GetStringAsync(new Uri("/jackpothistory/fish?serviceId=ktf_1999&from=0&size=20&type=GRAND-MAJOR-FORTUNE&betIds=&c=VND", UriKind.Relative), Ct))!;
+        Assert.Equal(page["total"]!.GetValue<long>(), all["total"]!.GetValue<long>());
+        Assert.All(all["data"]!.AsArray(), row => Assert.Equal("MAJOR", row!["jpType"]!.GetValue<string>()));
+        Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/jackpothistory/fish?type=FORTUNE&betIds=", UriKind.Relative), Ct));
+    }
+
+    /// <summary>
     /// The player's desk (Hải Thần's room 4) moved — as the owner, its guard off — so that now is 2 s into its first golden god's visit; the
     /// desk is opened on the host by the first 3001, which reads the moved row.
     /// </summary>

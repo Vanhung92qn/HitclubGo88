@@ -52,11 +52,28 @@ public static class VirtualPops
     /// <paramref name="dayStart"/> is the instant a business day begins. No jackpot, no level, or no name yet: no pop.
     /// </summary>
     public static IReadOnlyList<VirtualPop> Of(
-        RoomKind room, long seed, IReadOnlyList<long> bets, IReadOnlyList<VirtualPopper> names, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart)
+        RoomKind room, long seed, IReadOnlyList<long> bets, IReadOnlyList<VirtualPopper> names, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart) =>
+        Of(room, 0, seed, null, bets, names, through, dayStart);
+
+    /// <summary>
+    /// The virtual pops of one of the room's jackpots, <paramref name="pot"/> — 0 the room's one jackpot, exactly as
+    /// <see cref="Of(RoomKind, long, IReadOnlyList{long}, IReadOnlyList{VirtualPopper}, DateOnly, Func{DateOnly, DateTimeOffset})"/>; a god's
+    /// (Hải Thần's room 4: 79, 39, step P4d) its own sequence of the room and the day — and never above <paramref name="fullAt"/>, the
+    /// ceiling its real jackpot never passes (V605).
+    /// </summary>
+    public static IReadOnlyList<VirtualPop> Of(
+        RoomKind room, int pot, long seed, long? fullAt, IReadOnlyList<long> bets, IReadOnlyList<VirtualPopper> names, DateOnly through,
+        Func<DateOnly, DateTimeOffset> dayStart)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(dayStart);
+        ArgumentOutOfRangeException.ThrowIfNegative(pot);
+        if (fullAt is { } ceiling && (ceiling <= seed || ceiling > MostAmount))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fullAt), fullAt, "A ceiling above the seed, within a JavaScript number.");
+        }
+
         var pops = new List<VirtualPop>();
         if (room is not (RoomKind.Dragon or RoomKind.Frog) || seed <= 0 || bets.Count == 0 || names.Count == 0)
         {
@@ -66,7 +83,7 @@ public static class VirtualPops
         var since = dayStart(Epoch);
         for (var day = Epoch; day <= through; day = day.AddDays(1))
         {
-            var random = new WorldRandom(Salt ^ (long)room, day.DayNumber);
+            var random = new WorldRandom(Salt ^ (long)room ^ ((long)pot << 32), day.DayNumber);
             foreach (var at in Times(random, Poisson(random, PerDay), dayStart(day)))
             {
                 var key = ((long)random.Below(int.MaxValue) << 31) ^ random.Below(int.MaxValue);
@@ -79,7 +96,7 @@ public static class VirtualPops
 
                 var minutes = Math.Max(0L, (long)(at - since).TotalMinutes);
                 var amount = seed + ((Int128)seed * GrowthBpPerDay * minutes / (10_000 * 24 * 60)) + ((Int128)seed * extra / 10_000);
-                pops.Add(new VirtualPop(at, name, bets[level], (long)Int128.Min(amount, MostAmount) / Unit * Unit));
+                pops.Add(new VirtualPop(at, name, bets[level], (long)Int128.Min(amount, fullAt ?? MostAmount) / Unit * Unit));
                 since = at;
             }
         }

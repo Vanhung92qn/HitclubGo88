@@ -3,12 +3,12 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
 import {
-  AWARDS, CAUSES, FishTable, Hero, HouseCurve, Kpi, Live, Money, Net, POT_NAMES, ROOMS, RoomTag, Title, VersionPicker, Who, bp, compact, fmt,
-  percent, timeText, useBanCaGame, usePolled, versionName,
+  AWARDS, CAUSES, FishTable, Hero, HouseCurve, Kpi, Live, Money, Net, RoomTag, Title, VersionPicker, Who, bp, compact, fmt,
+  percent, potName, roomsOf, timeText, useBanCaGame, usePolled, versionName,
 } from './BanCaParts'
 
-// Bắn Cá's overview (docs/THIET-KE-BAN-CA.md §11.2, V348): the business day of now as its batches wrote it — the money by room, the two
-// jackpots, the house's curve every ten minutes, the fish caught, the players who played most, the pops — and the desks seated now.
+// Bắn Cá's overview (docs/THIET-KE-BAN-CA.md §11.2, V348): the business day of now as its batches wrote it — the money by room, the
+// jackpots (by room and pot, V605), the house's curve every ten minutes, the fish caught, the players who played most, the pops — and the desks seated now.
 // Polled every 5 s (the host allows 60 requests a minute from an address).
 const POLL_MS = 5000
 
@@ -49,7 +49,7 @@ export default function BanCaOverview({ onExpired }: { onExpired: () => void }):
           return (
             <div key={r.room} className={`bca-room r${r.room}`}>
               <div className="bca-fishrow" style={{ justifyContent: 'space-between' }}>
-                <h3>{ROOMS[r.room]?.name ?? `Phòng ${r.room}`}</h3>
+                <h3>{roomsOf(game)[r.room]?.name ?? `Phòng ${r.room}`}</h3>
                 <RoomTag room={r.room} />
               </div>
               <div className="bca-sub">RTP đặt {bp(r.rtpBp)} · đang có {live?.seated ?? 0} người ở {live?.desks ?? 0} bàn</div>
@@ -68,10 +68,10 @@ export default function BanCaOverview({ onExpired }: { onExpired: () => void }):
 
       <div className="bca-grid2">
         {(day?.jackpots ?? []).map((j) => (
-          <div key={j.room} className="bca-pot">
-            <span className="bca-kicker">{POT_NAMES[j.room] ?? `Hũ phòng ${j.room}`} · {ROOMS[j.room]?.name}</span>
+          <div key={`${j.room}-${j.pot}`} className="bca-pot">
+            <span className="bca-kicker">{potName(game, j.room, j.pot)} · {roomsOf(game)[j.room]?.name}</span>
             <b><Money value={j.amount ?? j.seed} ms={1200} /></b>
-            <div className="bca-sub">mầm {fmt(j.seed)} · góp {bp(j.contributeBp)} mỗi viên đạn</div>
+            <div className="bca-sub">mầm {fmt(j.seed)} · góp {bp(j.contributeBp)} mỗi viên đạn{j.fullAt !== null ? ` · đầy ở ${fmt(j.fullAt)}` : ''}</div>
           </div>
         ))}
       </div>
@@ -121,7 +121,7 @@ export default function BanCaOverview({ onExpired }: { onExpired: () => void }):
                 {day?.pops.map((p) => (
                   <tr key={p.id} className="bca-row" onClick={() => setOpen(p.sessionId)}>
                     <td>#{p.id}{p.ordered ? ' · theo lệnh' : ''}</td>
-                    <td>{POT_NAMES[p.room] ?? p.room}</td>
+                    <td>{potName(game, p.room, p.pot)}</td>
                     <td>{CAUSES[p.cause] ?? p.cause}</td>
                     <td><Who id={p.playerId} name={p.player} username={p.username} /></td>
                     <td className="bca-right bca-num">{fmt(p.bet)}</td>

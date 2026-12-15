@@ -45,6 +45,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private readonly BanCaGuestTable? _guests = services.Crowd is { } crowd ? new BanCaGuestTable(crowd, new Random(), services.Wire) : null;
     private int _autoLose;
     private (long OrderId, long PlayerId)? _popOrder;
+
+    // The gods' jackpots' pending pop orders (Hải Thần's room 4, V605, step P4d), by pot — as last read.
+    private IReadOnlyDictionary<BanCaPot, (long OrderId, long PlayerId)> _godOrders = NoGodOrders;
     private long _leversReadAt;
 
     // Room 3's dragon (docs/THIET-KE-BAN-CA.md §10.1): the visit followed; each session's balls of it by number, with what each paid
@@ -378,7 +381,14 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             }
 
             var kind = Version.KindOf(sighting.Kind);
-            if (levers && !(ordered is not null && kind.Kind == FishKinds.Dragon) && AutoLoseLocked())
+
+            // A god's order (step P4d): for this player's next hit on that god — the dragon's way, never turned by the auto-lose dial.
+            (long OrderId, long PlayerId)? godOrdered = levers && kind.Kind is FishKinds.GoldenGod or FishKinds.SilverGod
+                && _godOrders.TryGetValue(kind.Kind == FishKinds.GoldenGod ? BanCaPot.Golden : BanCaPot.Silver, out var godOrder)
+                && PlayerOfLocked(sessionId) == godOrder.PlayerId
+                    ? godOrder
+                    : null;
+            if (levers && !(ordered is not null && kind.Kind == FishKinds.Dragon) && godOrdered is null && AutoLoseLocked())
             {
                 return BanCaDecision.Missed(kind.Kind);
             }
@@ -434,7 +444,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                     break;
 
                 case FishRole.Boss when kind.Kind is FishKinds.GoldenGod or FishKinds.SilverGod:
-                    decision = DecideGodLocked(fishId, sessionId, bet, kind.Kind);
+                    decision = DecideGodLocked(fishId, sessionId, bet, kind.Kind, godOrdered);
                     break;
 
                 case FishRole.MiniBoss:
@@ -516,9 +526,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// A hit on the god of the visit followed, not over, no pop of it being written (docs/THIET-KE-BAN-CA.md §2.9): the golden god's
     /// (<see cref="GoldenGod.Hit"/>) an item — paid by the house, the jackpot as it was — or its jackpot; the silver god's
     /// (<see cref="SilverGod.Hit"/>) its jackpot. The pop's draw is against the jackpot as last read here: none read yet, no pop (the brake
-    /// closed) — the golden god's items still drop, the silver god's hit misses without a draw. A god is never caught.
+    /// closed) — the golden god's items still drop, the silver god's hit misses without a draw. A god is never caught. The admin's order
+    /// for the hitter (step P4d) pops the god's jackpot at once, against a jackpot read, without a draw.
     /// </summary>
-    private BanCaDecision DecideGodLocked(long fishId, long sessionId, long bet, int kind)
+    private BanCaDecision DecideGodLocked(long fishId, long sessionId, long bet, int kind, (long OrderId, long PlayerId)? ordered)
     {
         var missed = BanCaDecision.Missed(kind);
         if (_god is not { } god || god.FishId != fishId || _godOver || _godPopWriting is not null)
@@ -526,7 +537,15 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed;
         }
 
+        var cause = god.Golden ? BanCaPopCause.GoldenGod : BanCaPopCause.SilverGod;
         long? jackpot = services.GodJackpotOf(row.GameId, god.Golden ? BanCaPot.Golden : BanCaPot.Silver) is { } read && read > 0 ? read : null;
+        if (ordered is { } order && jackpot is not null)
+        {
+            // The admin's order (step P4d): this hit pops the god's jackpot, no draw, no item; the store takes the order under its lock.
+            _godPopWriting = sessionId;
+            return missed with { Pop = new BanCaPopAsk((short)row.Room, cause, null) { OrderId = order.OrderId } };
+        }
+
         GodHit hit;
         if (god.Golden)
         {
@@ -548,7 +567,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
             case GodHitKind.Jackpot when jackpot is not null:
                 _godPopWriting = sessionId;
-                return missed with { Pop = new BanCaPopAsk((short)row.Room, god.Golden ? BanCaPopCause.GoldenGod : BanCaPopCause.SilverGod, null) };
+                return missed with { Pop = new BanCaPopAsk((short)row.Room, cause, null) };
 
             default:
                 return missed;
@@ -1072,6 +1091,13 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 _popOrder = null;
             }
 
+            if (written.Pops.Count > 0 && batch.Hits.Select(hit => hit.Pop?.OrderId).OfType<long>().ToHashSet() is { Count: > 0 } taken
+                && _godOrders.Values.Any(order => taken.Contains(order.OrderId)))
+            {
+                // A god's order taken by this batch's pop: not again before the next read says what is pending.
+                _godOrders = _godOrders.Where(order => !taken.Contains(order.Value.OrderId)).ToDictionary();
+            }
+
             if (Boss == RoomBoss.Frog)
             {
                 var hostNow = services.Time.GetUtcNow().ToUnixTimeMilliseconds();
@@ -1235,6 +1261,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             Volatile.Write(ref _rules, levers.Rules);
             _autoLose = Math.Clamp(levers.AutoLosePercent, 0, 100);
             _popOrder = levers.PopOrder;
+            _godOrders = levers.GodOrders;
         }
     }
 
@@ -1245,6 +1272,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         {
             _autoLose = 0;
             _popOrder = null;
+            _godOrders = NoGodOrders;
         }
     }
 
@@ -1382,10 +1410,23 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         return screen;
     }
 
+    /// <summary>What the guests may aim at, at <paramref name="hostNow"/> (docs §12.2): for the tests.</summary>
+    internal IReadOnlyList<BanCaGuestTarget> GuestSight(long hostNow)
+    {
+        lock (_lock)
+        {
+            var worldNow = WorldAt(hostNow);
+            FollowVisitLocked(worldNow);
+            FollowGodLocked(worldNow);
+            return GuestSightLocked(worldNow, hostNow);
+        }
+    }
+
     /// <summary>
     /// What the guests may aim at now (docs §12.2), alive: the normal phase's fish on the design screen with their paths, special
     /// ones too (shot at, never caught); a parade's fish, the dragon of its visit and the golden frog, which only the client places —
     /// a guest locks those. Its worth is what a player's eye sees in it: a plain fish its highest multiple, a special one or a boss more.
+    /// Never Hải Thần's gods (room 4): a guest's hit would be a draw on a real jackpot (step P4d).
     /// </summary>
     private List<BanCaGuestTarget> GuestSightLocked(long worldNow, long hostNow)
     {
@@ -1439,6 +1480,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
         return sight;
     }
+
+    /// <summary>No god's pop order: a desk not of the gods, or its levers forgotten.</summary>
+    private static readonly IReadOnlyDictionary<BanCaPot, (long OrderId, long PlayerId)> NoGodOrders = new Dictionary<BanCaPot, (long OrderId, long PlayerId)>();
 
     /// <summary>What a boss is worth to a guest's eye: more than any fish.</summary>
     private const int GuestBossWorth = 300;

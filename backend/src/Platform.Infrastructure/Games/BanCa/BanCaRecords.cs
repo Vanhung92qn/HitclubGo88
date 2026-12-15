@@ -288,7 +288,11 @@ public sealed record BanCaPopLine(DateTimeOffset At, string DisplayName, long Be
 public sealed record BanCaPopPage(long Total, IReadOnlyList<BanCaPopLine> Lines);
 
 /// <summary>A jackpot room as its virtual pops read it (V347, docs/THIET-KE-BAN-CA.md §12.3): whether they show, its seed, its bullet levels.</summary>
-public sealed record BanCaVirtualRoom(bool On, long Seed, IReadOnlyList<long> Bets);
+public sealed record BanCaVirtualRoom(bool On, long Seed, IReadOnlyList<long> Bets)
+{
+    /// <summary>The jackpot's ceiling (V605: a god's, <c>full_at</c>), which its virtual pops never pass; null: none (a room's one jackpot).</summary>
+    public long? FullAt { get; init; }
+}
 
 /// <summary>The guests' switch the admin sets (V349, docs/THIET-KE-BAN-CA.md §12.2): whether they come, and how many a desk at most.</summary>
 public sealed record BanCaBotSettings(bool Enabled, int MostPerDesk);

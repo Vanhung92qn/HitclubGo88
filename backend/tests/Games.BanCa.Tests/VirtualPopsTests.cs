@@ -31,6 +31,52 @@ public sealed class VirtualPopsTests
         Assert.NotEmpty(dragon);
     }
 
+    /// <summary>
+    /// The room's one jackpot (pot 0) keeps the history it showed before the gods' (step P4d): pinned on the code before it, so Sunwin's
+    /// past does not move. A god's (Hải Thần's room 4: 79, 39) is its own sequence of the room and the day, the two gods' apart.
+    /// </summary>
+    [Fact]
+    public void The_rooms_one_jackpot_keeps_its_history_and_each_gods_draws_its_own()
+    {
+        var through = VirtualPops.Epoch.AddDays(60);
+        var parts = new List<string>();
+        foreach (var kind in new[] { RoomKind.Dragon, RoomKind.Frog })
+        {
+            var pops = VirtualPops.Of(kind, Seed, Bets, Names(50), through, StartOf);
+            Assert.Equal(pops, VirtualPops.Of(kind, 0, Seed, null, Bets, Names(50), through, StartOf));
+            parts.Add($"{pops.Count}:{pops.Sum(p => p.Amount)}:{pops.Sum(p => p.NameId)}:{pops.Sum(p => p.Bet)}:{pops.Sum(p => p.At.ToUnixTimeSeconds())}");
+        }
+
+        Assert.Equal("95:5566166430:17724:9988000:170697946330|81:4870857530:13230:6138000:145525148799", string.Join("|", parts));
+
+        var room = VirtualPops.Of(RoomKind.Frog, Seed, Bets, Names(50), through, StartOf);
+        var golden = VirtualPops.Of(RoomKind.Frog, 79, Seed, null, Bets, Names(50), through, StartOf);
+        var silver = VirtualPops.Of(RoomKind.Frog, 39, Seed, null, Bets, Names(50), through, StartOf);
+        Assert.NotEmpty(golden);
+        Assert.NotEmpty(silver);
+        Assert.NotEqual(room.Select(pop => pop.At), golden.Select(pop => pop.At));
+        Assert.NotEqual(golden.Select(pop => pop.At), silver.Select(pop => pop.At));
+        Assert.Equal(golden, VirtualPops.Of(RoomKind.Frog, 79, Seed, null, Bets, Names(50), through, StartOf));
+    }
+
+    /// <summary>
+    /// A god's virtual pops never show more than its jackpot can hold (V605 <c>full_at</c>, the ceiling its real one never passes): a
+    /// ceiling just above the seed caps nearly every pop at it. A ceiling not above the seed, or past a JavaScript number, is refused.
+    /// </summary>
+    [Fact]
+    public void A_gods_pop_never_shows_more_than_its_ceiling()
+    {
+        const long seed = 2_000_000;
+        const long fullAt = seed + 1_000;
+        var pops = VirtualPops.Of(RoomKind.Frog, 39, seed, fullAt, Bets, Names(50), VirtualPops.Epoch.AddDays(60), StartOf);
+
+        Assert.NotEmpty(pops);
+        Assert.All(pops, pop => Assert.InRange(pop.Amount, seed, fullAt));
+        Assert.Contains(pops, pop => pop.Amount == fullAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualPops.Of(RoomKind.Frog, 39, seed, seed, Bets, Names(50), VirtualPops.Epoch, StartOf));
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualPops.Of(RoomKind.Frog, 39, seed, 9_007_199_254_740_992, Bets, Names(50), VirtualPops.Epoch, StartOf));
+    }
+
     [Fact]
     public void A_room_pops_about_one_and_a_half_times_a_day_within_each_business_day()
     {

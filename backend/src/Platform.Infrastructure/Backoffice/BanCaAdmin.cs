@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -21,8 +22,8 @@ public enum BanCaAdminResult
     Nothing,
 
     /// <summary>
-    /// The version has no such room — or no room's one jackpot (pot 0) there, for an order or the virtual pops (V591): Hải Thần's room 4 has
-    /// its gods' two instead (V605).
+    /// The version has no such room — or no such jackpot there, for an order or the virtual pops (V591, V605): pot 0 is a room's one jackpot,
+    /// which Hải Thần's room 4 has not — its two are its gods' (79, 39), each named by its pot.
     /// </summary>
     NoRoom,
 }
@@ -201,6 +202,34 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
             cancellationToken);
 
     /// <summary>
+    /// <see cref="OrderPopAsync(short, short, long, string?, long, string, IPAddress?, CancellationToken)"/> of jackpot <paramref name="pot"/>
+    /// of the room (V605, step P4d): a god's in Hải Thần's room 4 — the ordered player's next hit on that god pops it. Pot 0 is the room's one
+    /// jackpot, as the call without a pot (same function, same audit target). A pot the room does not have is
+    /// <see cref="BanCaAdminResult.NoRoom"/>.
+    /// </summary>
+    public Task<BanCaAdminResult> OrderPopAsync(short gameId, short room, BanCaPot pot, long playerId, string? note, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        pot == BanCaPot.Room
+            ? OrderPopAsync(gameId, room, playerId, note, actorUserId, actorUsername, ip, cancellationToken)
+            : WriteAsync(
+                "banca.pop.order",
+                PotOf(gameId, room, pot),
+                string.Create(CultureInfo.InvariantCulture, $"{{\"playerId\":{playerId}}}"),
+                actorUserId,
+                ip,
+                (connection, transaction) =>
+                {
+                    var command = new NpgsqlCommand("SELECT game.admin_order_banca_pop($1, $2, $3, $4, $5, $6)", connection, transaction);
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)pot });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+                    return command;
+                },
+                cancellationToken);
+
+    /// <summary>
     /// A jackpot room's virtual pops on or off (V347, docs/THIET-KE-BAN-CA.md §12.3): the pops its jackpot history shows beside the real
     /// ones. A lever like the slots' (V350): turning it ON is refused while public sign-up is open; turning it off is a brake.
     /// </summary>
@@ -223,6 +252,32 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
             cancellationToken,
             brake: !enabled);
 
+    /// <summary>
+    /// <see cref="SetVirtualAsync(short, short, bool, long, string, IPAddress?, CancellationToken)"/> of jackpot <paramref name="pot"/> of the
+    /// room (V605, step P4d): a god's board in Hải Thần's room 4. Pot 0 is the room's one jackpot, as the call without a pot.
+    /// </summary>
+    public Task<BanCaAdminResult> SetVirtualAsync(short gameId, short room, BanCaPot pot, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        pot == BanCaPot.Room
+            ? SetVirtualAsync(gameId, room, enabled, actorUserId, actorUsername, ip, cancellationToken)
+            : WriteAsync(
+                "banca.virtual.set",
+                PotOf(gameId, room, pot),
+                enabled ? "{\"enabled\":true}" : "{\"enabled\":false}",
+                actorUserId,
+                ip,
+                (connection, transaction) =>
+                {
+                    var command = new NpgsqlCommand("SELECT game.admin_set_banca_virtual_board($1, $2, $3, $4, $5)", connection, transaction);
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)pot });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+                    return command;
+                },
+                cancellationToken,
+                brake: !enabled);
+
     /// <summary>The room's pending pop order cancelled — a brake: allowed whatever the sign-up.</summary>
     public Task<BanCaAdminResult> CancelPopAsync(short gameId, short room, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
@@ -240,6 +295,30 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
             },
             cancellationToken,
             brake: true);
+
+    /// <summary>
+    /// <see cref="CancelPopAsync(short, short, long, IPAddress?, CancellationToken)"/> of jackpot <paramref name="pot"/> of the room (V605,
+    /// step P4d) — a brake. Pot 0 is the room's one jackpot, as the call without a pot.
+    /// </summary>
+    public Task<BanCaAdminResult> CancelPopAsync(short gameId, short room, BanCaPot pot, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
+        pot == BanCaPot.Room
+            ? CancelPopAsync(gameId, room, actorUserId, ip, cancellationToken)
+            : WriteAsync(
+                "banca.pop.cancel",
+                PotOf(gameId, room, pot),
+                "{}",
+                actorUserId,
+                ip,
+                (connection, transaction) =>
+                {
+                    var command = new NpgsqlCommand("SELECT game.admin_cancel_banca_pop($1, $2, $3)", connection, transaction);
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)pot });
+                    return command;
+                },
+                cancellationToken,
+                brake: true);
 
     private async Task<BanCaAdminResult> WriteAsync(
         string action,
@@ -303,4 +382,7 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
 
     /// <summary>A version's room as the audit names it, <c>game:{id}:room:{room}</c>.</summary>
     private static string RoomOf(short gameId, short room) => string.Create(CultureInfo.InvariantCulture, $"{Version(gameId)}:room:{room}");
+
+    /// <summary>A god's jackpot as the audit names it, <c>game:{id}:room:{room}:pot:{pot}</c> (pot 0 keeps <see cref="RoomOf"/>'s name).</summary>
+    private static string PotOf(short gameId, short room, BanCaPot pot) => string.Create(CultureInfo.InvariantCulture, $"{RoomOf(gameId, room)}:pot:{(short)pot}");
 }

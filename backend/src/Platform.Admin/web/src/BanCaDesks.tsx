@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
-import { Hero, Live, Net, ROOMS, VersionPicker, Who, bp, fmt, lengthText, useBanCaGame, usePolled, versionName } from './BanCaParts'
+import { Hero, Live, Net, VersionPicker, Who, bp, fmt, lengthText, roomsOf, useBanCaGame, usePolled, versionName } from './BanCaParts'
 
 // Bắn Cá's desks being played (docs/THIET-KE-BAN-CA.md §11, V346's board): each open desk with a real player and its four seats — who
 // sits, what the escrow holds, staked and won, the bullets in the air. The guests are no rows: a host's memory alone holds them, so the
@@ -30,12 +30,12 @@ export default function BanCaDesks({ onExpired }: { onExpired: () => void }): Re
         <span className="bca-seg" role="group" aria-label="Phòng">
           {[0, 1, 3, 4].map((r) => (
             <button key={r} type="button" className={room === r ? 'on' : ''} onClick={() => setRoom(r)}>
-              {r === 0 ? `Mọi phòng (${board?.desks.length ?? 0})` : `${ROOMS[r].short} (${board?.desks.filter((d) => d.room === r).length ?? 0})`}
+              {r === 0 ? `Mọi phòng (${board?.desks.length ?? 0})` : `${roomsOf(game)[r].short} (${board?.desks.filter((d) => d.room === r).length ?? 0})`}
             </button>
           ))}
         </span>
         {(board?.rooms ?? []).map((r) => (
-          <span key={r.room} className="bca-dim">{ROOMS[r.room]?.short}: RTP {bp(r.rtpBp)}</span>
+          <span key={r.room} className="bca-dim">{roomsOf(game)[r.room]?.short}: RTP {bp(r.rtpBp)}</span>
         ))}
       </div>
 
@@ -46,7 +46,7 @@ export default function BanCaDesks({ onExpired }: { onExpired: () => void }): Re
             <div className="bca-desk-head">
               <div>
                 <b>Bàn #{d.id}</b>
-                <div className="bca-sub">{ROOMS[d.room]?.name ?? `Phòng ${d.room}`} · mở {lengthText(d.openedAt, null)}</div>
+                <div className="bca-sub">{roomsOf(game)[d.room]?.name ?? `Phòng ${d.room}`} · mở {lengthText(d.openedAt, null)}</div>
               </div>
               <span className="bca-chip">{d.seats.length}/4 người thật</span>
             </div>

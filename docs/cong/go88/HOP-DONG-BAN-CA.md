@@ -390,10 +390,13 @@ lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothist
   `MAJOR` = Thần Bạc (nguyên nhân 5) (P4c);
 - `type` là các loại nối bằng "-"; thiếu hoặc rỗng ⇒ cả ba; không loại nào khớp ⇒ `{"total":0,"data":[]}`;
 - lần nổ thật lọc theo nguyên nhân (`ReadPopPageAsync` theo danh sách nguyên nhân, gồm cả `banca_pop_kept`); `jpType` của mỗi dòng theo
-  nguyên nhân của dòng đó. Lần nổ ảo của đám đông chỉ có khi hỏi `GRAND` (nổ ảo theo pot là P4d);
+  nguyên nhân của dòng đó;
+- lần nổ ảo của đám đông (P4d): mỗi loại được hỏi trộn lần nổ ảo của đúng hũ đó, khi bảng ảo của hũ đó bật — `GRAND` của Rồng (phòng 3,
+  pot 0), `FORTUNE` / `MAJOR` của Thần Vàng / Thần Bạc (phòng 4, pot 79 / 39; tên đám đông phòng 4; không vượt trần `full_at`). Dòng ảo
+  của Thần mang nguyên nhân 4 / 5 nên `jpType` đúng loại. Bảng ảo hai Thần **tắt** khi V605 tạo; admin bật theo pot;
 - `betIds` lọc mức đạn như `betIDs` của Sunwin (ASP.NET so tên tham số không phân biệt hoa thường);
 - mỗi dòng `{time, dn, betAmt, jpAmt, jpType}`: `time` epoch ms (`new Date(t)`, `G/T244/BaseCellHistory.js:36-37`), `dn` là
-  chuỗi (`display_name`). Lần nổ ảo của đám đông phòng 3 xen theo giờ như Sunwin;
+  chuỗi (`display_name`). Lần nổ ảo xen với lần thật theo giờ như Sunwin;
 - DB không trả lời ⇒ 503 không thân, như Sunwin.
 
 Dòng của Sunwin giữ đúng bốn tên, không có `jpType` (bài ghim).
@@ -501,7 +504,7 @@ Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.Auto
 
 | Thứ | Client khi không có |
 |---|---|
-| Phòng 4: trang admin theo pot (lệnh nổ, bảng ảo của hai Thần), nổ ảo theo pot (FORTUNE / MAJOR), bài kiểm khách không nhắm Thần (tầm nhìn khách, `GuestSightLocked`, đã không có Thần) — P4d; e2e phòng 4 trên bản build — P4e | lịch sử hũ chỉ có lần nổ thật ở FORTUNE / MAJOR; admin đặt RTP phòng 4 được |
+| Phòng 4: e2e trên bản build — P4e (P4d xong: trang admin theo pot, lệnh nổ Thần, nổ ảo FORTUNE / MAJOR, bài khách không nhắm Thần) | client chạy đủ; 2400 vẫn đóng tới P4e và bản phát hành có D-CAM / IPMaster1 |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

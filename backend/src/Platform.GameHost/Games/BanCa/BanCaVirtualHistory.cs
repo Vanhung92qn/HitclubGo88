@@ -23,15 +23,23 @@ internal sealed class BanCaVirtualHistory(BanCaSessionStore store, BanCaVersion 
     public static readonly TimeSpan RoomFor = TimeSpan.FromSeconds(30);
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<RoomKind, (DateTimeOffset At, BanCaVirtualRoom? Room)> _rooms = [];
-    private readonly Dictionary<RoomKind, History> _histories = [];
+    private readonly Dictionary<(RoomKind Room, BanCaPot Pot), (DateTimeOffset At, BanCaVirtualRoom? Board)> _rooms = [];
+    private readonly Dictionary<(RoomKind Room, BanCaPot Pot), History> _histories = [];
     private (DateTimeOffset At, Crowd Crowd)? _crowd;
 
     /// <summary>A room's virtual pops up to now, newest first; none while its switch is off or for a room without a jackpot.</summary>
-    public async Task<IReadOnlyList<BanCaPopLine>> ShownAsync(RoomKind room, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<BanCaPopLine>> ShownAsync(RoomKind room, CancellationToken cancellationToken) =>
+        ShownAsync(room, BanCaPot.Room, cancellationToken);
+
+    /// <summary>
+    /// The virtual pops of the room's jackpot <paramref name="pot"/> up to now, newest first (step P4d): <see cref="BanCaPot.Room"/> the room's
+    /// one, a god's (Hải Thần's room 4) by its own board, its lines naming the god's cause so the history types them. None while its switch
+    /// is off, or for a jackpot the room has not.
+    /// </summary>
+    public async Task<IReadOnlyList<BanCaPopLine>> ShownAsync(RoomKind room, BanCaPot pot, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        if (await RoomAsync(room, now, cancellationToken).ConfigureAwait(false) is not { On: true } read)
+        if (await RoomAsync(room, pot, now, cancellationToken).ConfigureAwait(false) is not { On: true } read)
         {
             return [];
         }
@@ -41,36 +49,45 @@ internal sealed class BanCaVirtualHistory(BanCaSessionStore store, BanCaVersion 
         History? history;
         lock (_gate)
         {
-            _histories.TryGetValue(room, out history);
+            _histories.TryGetValue((room, pot), out history);
         }
 
-        if (history is null || history.Day != day || !ReferenceEquals(history.Crowd, crowd) || history.Seed != read.Seed || !history.Bets.SequenceEqual(read.Bets))
+        if (history is null || history.Day != day || !ReferenceEquals(history.Crowd, crowd) || history.Seed != read.Seed || history.FullAt != read.FullAt
+            || !history.Bets.SequenceEqual(read.Bets))
         {
-            var pops = VirtualPops.Of(room, read.Seed, read.Bets, crowd.Of(room), day, calendar.StartOf);
-            history = new History(day, crowd, read.Seed, read.Bets, [.. pops.Select(pop => new BanCaPopLine(pop.At, crowd.NameOf(pop.NameId), pop.Bet, pop.Amount))]);
+            var pops = VirtualPops.Of(room, (int)pot, read.Seed, read.FullAt, read.Bets, crowd.Of(room), day, calendar.StartOf);
+            BanCaPopCause? cause = pot switch
+            {
+                BanCaPot.Golden => BanCaPopCause.GoldenGod,
+                BanCaPot.Silver => BanCaPopCause.SilverGod,
+                _ => null,
+            };
+            history = new History(day, crowd, read.Seed, read.FullAt, read.Bets, [.. pops.Select(pop => new BanCaPopLine(pop.At, crowd.NameOf(pop.NameId), pop.Bet, pop.Amount) { Cause = cause })]);
             lock (_gate)
             {
-                _histories[room] = history;
+                _histories[(room, pot)] = history;
             }
         }
 
         return [.. history.Lines.Where(line => line.At <= now).OrderByDescending(line => line.At)];
     }
 
-    private async Task<BanCaVirtualRoom?> RoomAsync(RoomKind room, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<BanCaVirtualRoom?> RoomAsync(RoomKind room, BanCaPot pot, DateTimeOffset now, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            if (_rooms.TryGetValue(room, out var kept) && now - kept.At < RoomFor)
+            if (_rooms.TryGetValue((room, pot), out var kept) && now - kept.At < RoomFor)
             {
-                return kept.Room;
+                return kept.Board;
             }
         }
 
-        var read = await store.ReadVirtualRoomAsync(version.GameId, room, cancellationToken).ConfigureAwait(false);
+        var read = pot == BanCaPot.Room
+            ? await store.ReadVirtualRoomAsync(version.GameId, room, cancellationToken).ConfigureAwait(false)
+            : await store.ReadVirtualRoomAsync(version.GameId, room, pot, cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {
-            _rooms[room] = (now, read);
+            _rooms[(room, pot)] = (now, read);
         }
 
         return read;
@@ -115,6 +132,6 @@ internal sealed class BanCaVirtualHistory(BanCaSessionStore store, BanCaVersion 
         public bool Same(IReadOnlyList<(long Id, string DisplayName, DateTimeOffset CreatedAt)> other) => names.SequenceEqual(other);
     }
 
-    /// <summary>A room's virtual pops for a business day, built on these names, this seed and these levels.</summary>
-    private sealed record History(DateOnly Day, Crowd Crowd, long Seed, IReadOnlyList<long> Bets, IReadOnlyList<BanCaPopLine> Lines);
+    /// <summary>A jackpot's virtual pops for a business day, built on these names, this seed, this ceiling and these levels.</summary>
+    private sealed record History(DateOnly Day, Crowd Crowd, long Seed, long? FullAt, IReadOnlyList<long> Bets, IReadOnlyList<BanCaPopLine> Lines);
 }
