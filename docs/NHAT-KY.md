@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Liêng bước L1: luật thuần bản ba vòng cược `ThreeBettingRounds` (mã chuẩn 2005) (nhánh `portal/lieng-2005`)
+
+- **Việc:** bước L1 của plan Liêng 2005, lead cổng duyệt 2026-12-15 (SO-LUAT-NHOM-A §14.5). Chủ chốt ba vòng trọn (A13, 13/12). Phần
+  ảnh không ghi, lead chốt 15/12: T1 hết vòng, T2 ghế mở vòng sau, T3 so bài sớm, T5 máy làm hộ và lật bài, T6 sự kiện.
+- **Commit 1, đi trước mọi sửa mã:** bản ghi vàng Sunwin `SunwinGoldenRoundsTests`.
+  - 20.000 ván, hạt 20261215, hai tới chín ghế, qua `RandomRounds`.
+  - Băm: mọi bước (nước đi, máy làm hộ, lật bài, lời hỏi bị từ chối của ghế bất kỳ kèm mức tố), mọi sự kiện, trạng thái sau mỗi bước,
+    byte bản chép ván. Kết quả `68dc5395ce2f71caad656379c60ca11974fc79b5f9608fe5185adb5b9800f134`.
+  - Bài đòi đủ mọi đường ván đi: tố, theo, xem, úp, tất tay, máy, nồi phụ, phế, và từng loại từ chối.
+  - Đột biến: máy luôn Úp; lật được 3 lá; phế làm tròn lên một chip. Cả ba đỏ.
+- **Commit 2 — mã:**
+  - `Games.Lieng/LiengRuleSet.cs` (`BettingRounds`); hai bản `OneBettingRound/OneBettingRoundRules.cs` (1) và
+    `ThreeBettingRounds/ThreeBettingRoundsRules.cs` (3).
+  - `LiengVariants.cs`: 5 → một vòng, 2005 → ba vòng; phế 200 phần vạn; mã lạ ném lỗi.
+  - `Round.cs`:
+    - `RoundSetup.Rules` bắt buộc; `LiengRoundState.BettingRound`; `SeatActed.BettingRound`.
+    - Hết một vòng mà bản còn vòng và có ≥ 2 ghế cược được: đặt lại `HasActed` mọi ghế, mở vòng sau ở `Opener`. `Opener` là ghế đi đầu,
+      hoặc ghế kế tiếp còn phải đi; `OpenBetting` dùng chung hàm đó.
+  - `LiengRoundTranscript.Decode(bytes, rules)`: dạng byte 1 giữ nguyên, bản luật lấy theo mã game của ván.
+  - Chỗ gọi đổi một dòng mỗi chỗ:
+    - `LiengGame.Round` truyền `LiengVariants.Of(GameId).Rules`;
+    - `CardReplays` gid 5 truyền `LiengVariants.Of(gameId).Rules`;
+    - các test Liêng của GameHost;
+    - `TestCards.Started` và `RandomRounds.Setup` thêm tham số `rules` (mặc định là luật Sunwin, chỉ ở test).
+- **Nghiệp vụ đổi gì:**
+  - Sunwin không đổi: bản ghi vàng khớp từng byte; host chỉ có gid 5.
+  - Luật thuần nay chơi được bản ba vòng. Bàn 2005 chưa có: host ở L2 (V604, EF `20261215105000`); dây đời B ở làn Game bài 2.
+- **Test:**
+  - `Games.Lieng.Tests` 98/98: `ThreeBettingRoundsTests` 10, `LiengVariantsTests` 2, `RoundPropertyTests` thành theory 5 / 2005
+    (100.000 ván mỗi bản).
+  - Build cả `Platform.slnx` `--no-incremental -nodeReuse:false`: 0 cảnh báo, 0 lỗi.
+  - `Platform.Architecture.Tests` 98/98.
+  - GameHost: `LiengGameTests` 13, `LiengTableRunTests` 3, `LiengBotPlayerTests` 8 xanh. Lọc `--filter-method "*Lieng*"`: 44 bài, 43 xanh,
+    1 bỏ qua (`LiengOnPostgresTests`, cần PG).
+- **Đột biến** (mỗi phép chỉ build lại `Games.Lieng.Tests`, khôi phục bằng ghi tệp mới, so byte):
+  - M1 bản ba vòng chơi 1 vòng ⇒ 9 đỏ.
+  - M2 vòng mới giữ cờ đã hành động ⇒ 6 đỏ.
+  - M3 vòng sau mở ở ghế sau ghế đóng ⇒ 3 đỏ.
+  - M4 thêm vòng thứ tư (`<=`) ⇒ 10 đỏ, có bản ghi vàng Sunwin.
+  - M5 bản Sunwin ba vòng ⇒ 8 đỏ, có bản ghi vàng.
+  - M6 sự kiện mở vòng mang số vòng cũ ⇒ 5 đỏ.
+  - M7 2005 dùng luật Sunwin ⇒ `LiengVariantsTests` đỏ.
+  - M8 đọc bản chép ván bỏ qua `rules` ⇒ 2 đỏ.
+  - Sau khôi phục: build `--no-incremental`, 98/98.
+- **Cạm bẫy và đánh đổi:**
+  - "Round" trong mã là cả ván (`Round`, `LiengRoundState`), nên tên bản là `OneBettingRound` / `ThreeBettingRounds`, không phải
+    `OneRound`.
+  - Bản ghi vàng viết lúc chưa có số vòng. Sau L1, số vòng không vào chuỗi băm; bài kiểm riêng là mọi trạng thái và mọi `SeatActed`
+    của bản Sunwin mang vòng 1.
+  - Làn Game bài 2 soát hình dạng T6 2026-12-15: khớp hợp đồng §7, §10, §18. Họ xin một ván dựng sẵn cho ca d (lệnh trùng). Đã để trong
+    `ThreeBettingRoundsTests.The_seat_that_ends_a_betting_round_may_be_the_one_that_opens_the_next`.
+  - Não bot không đổi: trần số lần tố của não vẫn tính theo ván, không theo vòng.
+  - Máy tải nặng (CPU 97–100 %, RAM trống 2,6–3,1 GB). Mỗi lúc chỉ chạy một dự án test, không chạy PG.
+
 ## 2026-12-15 — Bắn Cá đời B, B5.2: e2e qua hai tầng Caddy thật — Host giữ tới `url` của 1006; lỗi client D-CAM (nhánh `wip/b52`)
 
 - **Việc**: bước 2 của B5 (lead cổng duyệt 15/12: Docker Desktop cục bộ, chỉ 127.0.0.1, tên `genb-fish-*`, xoá hết khi xong; ĐK 3: ghi

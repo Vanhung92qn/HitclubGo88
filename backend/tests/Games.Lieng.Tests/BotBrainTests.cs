@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Lieng.OneBettingRound;
 using static Games.Lieng.Tests.TestCards;
 
 namespace Games.Lieng.Tests;
@@ -35,7 +36,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
             var seats = 2 + random.NextBelow(4);
             var deal = Deal.Shuffle([.. Enumerable.Range(0, seats)], random);
             var chips = Enumerable.Range(0, seats).ToImmutableDictionary(seat => seat, _ => 1_000L * (2 + random.NextBelow(60)));
-            var state = Round.OpenBetting(Round.Start(new RoundSetup(deal, chips, 1_000, 0, 0)).State).State;
+            var state = Round.OpenBetting(Round.Start(new RoundSetup(OneBettingRoundRules.Rules, deal, chips, 1_000, 0, 0)).State).State;
             while (!state.IsFinished)
             {
                 var seat = state.TurnSeat!.Value;
@@ -188,7 +189,7 @@ internal static class BrainArena
 
             var first = duplicate ? round / count % count : round % count;
             var chips = Enumerable.Range(0, count).ToImmutableDictionary(seat => seat, _ => Chips);
-            var state = Round.OpenBetting(Round.Start(new RoundSetup(deal!, chips, Stake, 0, first)).State).State;
+            var state = Round.OpenBetting(Round.Start(new RoundSetup(OneBettingRoundRules.Rules, deal!, chips, Stake, 0, first)).State).State;
 
             // A seat's own raises, as its reader counts them (its raise commands), and the moves of every seat that put the
             // table's bet up — a raise or an all-in above it — as every other seat sees them.

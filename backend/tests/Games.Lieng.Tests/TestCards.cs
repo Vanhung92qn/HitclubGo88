@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Games.Lieng.OneBettingRound;
 
 namespace Games.Lieng.Tests;
 
@@ -52,11 +53,14 @@ internal static class TestCards
     /// <summary>A deal of the given hands to seats 0, 1, 2…</summary>
     public static Deal DealOf(params string[] hands) => new(hands.Select((h, seat) => new SeatHand(seat, H(h))));
 
-    /// <summary>A round dealt from <paramref name="deal"/>, every seat with the same chips unless given.</summary>
-    public static LiengRoundState Started(Deal deal, long stake, long chips, int firstSeat = 0, int rakeBasisPoints = 0, IReadOnlyDictionary<int, long>? chipsBySeat = null)
+    /// <summary>
+    /// A round dealt from <paramref name="deal"/>, every seat with the same chips unless given, under Sunwin's rules unless
+    /// <paramref name="rules"/> are given.
+    /// </summary>
+    public static LiengRoundState Started(Deal deal, long stake, long chips, int firstSeat = 0, int rakeBasisPoints = 0, IReadOnlyDictionary<int, long>? chipsBySeat = null, LiengRuleSet? rules = null)
     {
         var all = chipsBySeat ?? deal.Seats.ToImmutableDictionary(seat => seat, _ => chips);
-        return Round.Start(new RoundSetup(deal, all, stake, rakeBasisPoints, firstSeat)).State;
+        return Round.Start(new RoundSetup(rules ?? OneBettingRoundRules.Rules, deal, all, stake, rakeBasisPoints, firstSeat)).State;
     }
 
     /// <summary>The round with its betting open.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Lieng.OneBettingRound;
 
 namespace Games.Lieng.Tests;
 
@@ -105,7 +106,7 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
         {
             var person = round % seats;
             var chips = Enumerable.Range(0, seats).ToImmutableDictionary(seat => seat, _ => 50 * Stake);
-            var state = Round.OpenBetting(Round.Start(new RoundSetup(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), chips, Stake, 0, round % seats)).State).State;
+            var state = Round.OpenBetting(Round.Start(new RoundSetup(OneBettingRoundRules.Rules, Deal.Shuffle([.. Enumerable.Range(0, seats)], random), chips, Stake, 0, round % seats)).State).State;
             var raises = new int[seats];
             var betUps = new int[seats];
             for (var moves = 0; !state.IsFinished; moves++)

@@ -112,7 +112,7 @@ internal sealed class LiengGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var (deal, first) = (Drawn)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return LiengRound.Dealt(request, new RoundSetup(deal, chips, request.Stake, Rules.RakeBasisPoints, first));
+        return LiengRound.Dealt(request, new RoundSetup(LiengVariants.Of(GameId).Rules, deal, chips, request.Stake, Rules.RakeBasisPoints, first));
     }
 
     /// <summary>

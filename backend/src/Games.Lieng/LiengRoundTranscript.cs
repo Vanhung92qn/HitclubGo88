@@ -57,7 +57,8 @@ public sealed class LiengRoundTranscript
     ///          a raise: 8 bytes, what it put in above a call · a show: 1 byte k (1 or 2), then k cards' codes
     /// </code>
     /// A round has ONE spelling: a reading takes nothing else (seats out of order, an unknown kind, bytes left over). A
-    /// change of these bytes is a new format number, never a new meaning of this one.
+    /// change of these bytes is a new format number, never a new meaning of this one. The version's rules are not in the
+    /// bytes: the round's game id names them (<see cref="LiengVariants"/>), and a reading is given them (<see cref="Decode"/>).
     /// </summary>
     public const short Format = 1;
 
@@ -193,9 +194,13 @@ public sealed class LiengRoundTranscript
         return bytes;
     }
 
-    /// <summary>Reads bytes of <see cref="Format"/>; anything that is not exactly one transcript's spelling is refused.</summary>
-    public static LiengRoundTranscript Decode(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    /// Reads bytes of <see cref="Format"/> of a round played under <paramref name="rules"/> — its version's, by the round's
+    /// game id; anything that is not exactly one transcript's spelling is refused.
+    /// </summary>
+    public static LiengRoundTranscript Decode(ReadOnlySpan<byte> bytes, LiengRuleSet rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         var at = 0;
         var seats = Take(bytes, ref at, 1)[0];
         if (seats is < Deal.MinimumPlayers or > Deal.MaximumPlayers)
@@ -224,7 +229,7 @@ public sealed class LiengRoundTranscript
         RoundSetup setup;
         try
         {
-            setup = new RoundSetup(new Deal(hands), chips, stake, rake, first);
+            setup = new RoundSetup(rules, new Deal(hands), chips, stake, rake, first);
         }
         catch (ArgumentException invalid)
         {

@@ -64,7 +64,7 @@ public static class CardReplays
         {
             return gameId switch
             {
-                5 => OfLieng(format, record),
+                5 => OfLieng(Lieng.LiengVariants.Of(gameId).Rules, format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
 
@@ -200,14 +200,14 @@ public static class CardReplays
         return new CardReplay(deal, [], null, null, null, null, [], layouts, Replayed: true, null);
     }
 
-    private static CardReplay OfLieng(short format, byte[] record)
+    private static CardReplay OfLieng(Lieng.LiengRuleSet rules, short format, byte[] record)
     {
         if (format != Lieng.LiengRoundTranscript.Format)
         {
             return Unread($"Bản chép ván Liêng dạng {format} không đọc ở đây (chỉ dạng {Lieng.LiengRoundTranscript.Format}).");
         }
 
-        var transcript = Lieng.LiengRoundTranscript.Decode(record);
+        var transcript = Lieng.LiengRoundTranscript.Decode(record, rules);
         var setup = transcript.Setup;
         var deal = setup.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Hand.Cards.Select(c => c.Code)), setup.Chips[h.Seat])).ToList();
         var steps = transcript.Steps

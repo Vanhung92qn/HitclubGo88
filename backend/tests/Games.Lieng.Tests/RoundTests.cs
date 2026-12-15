@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Lieng.OneBettingRound;
 using static Games.Lieng.Tests.TestCards;
 
 namespace Games.Lieng.Tests;
@@ -19,7 +20,7 @@ public sealed class RoundTests
     [Fact]
     public void Every_seat_puts_the_ante_in_and_the_cards_are_looked_at_before_anybody_bets()
     {
-        var start = Round.Start(new RoundSetup(DealOf(Weak, Strong), new Dictionary<int, long> { [0] = 1_000, [1] = 500 }, Stake, 0, firstSeat: 1));
+        var start = Round.Start(new RoundSetup(OneBettingRoundRules.Rules, DealOf(Weak, Strong), new Dictionary<int, long> { [0] = 1_000, [1] = 500 }, Stake, 0, firstSeat: 1));
 
         Assert.Equal(RoundPhase.Squeeze, start.State.Phase);
         Assert.Null(start.State.TurnSeat);
@@ -333,12 +334,12 @@ public sealed class RoundTests
         var deal = DealOf(Weak, Middle);
         var chips = new Dictionary<int, long> { [0] = 1_000, [1] = 1_000 };
 
-        Assert.Throws<ArgumentException>(() => new RoundSetup(deal, new Dictionary<int, long> { [0] = 1_000, [1] = 99 }, Stake, 0, 0));
-        Assert.Throws<ArgumentException>(() => new RoundSetup(deal, new Dictionary<int, long> { [0] = 1_000 }, Stake, 0, 0));
-        Assert.Throws<ArgumentException>(() => new RoundSetup(deal, new Dictionary<int, long> { [0] = 1_000, [2] = 1_000 }, Stake, 0, 0));
-        Assert.Throws<ArgumentException>(() => new RoundSetup(deal, chips, Stake, 0, firstSeat: 3));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RoundSetup(deal, chips, 0, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RoundSetup(deal, chips, Stake, 10_001, 0));
-        Assert.Throws<ArgumentException>(() => new RoundSetup(deal, new Dictionary<int, long> { [0] = 1_000, [1] = 9_007_199_254_740_992 }, Stake, 0, 0));
+        Assert.Throws<ArgumentException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, new Dictionary<int, long> { [0] = 1_000, [1] = 99 }, Stake, 0, 0));
+        Assert.Throws<ArgumentException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, new Dictionary<int, long> { [0] = 1_000 }, Stake, 0, 0));
+        Assert.Throws<ArgumentException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, new Dictionary<int, long> { [0] = 1_000, [2] = 1_000 }, Stake, 0, 0));
+        Assert.Throws<ArgumentException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, chips, Stake, 0, firstSeat: 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, chips, 0, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, chips, Stake, 10_001, 0));
+        Assert.Throws<ArgumentException>(() => new RoundSetup(OneBettingRoundRules.Rules, deal, new Dictionary<int, long> { [0] = 1_000, [1] = 9_007_199_254_740_992 }, Stake, 0, 0));
     }
 }

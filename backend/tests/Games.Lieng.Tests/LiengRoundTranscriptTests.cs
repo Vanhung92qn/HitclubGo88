@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Lieng.OneBettingRound;
 using static Games.Lieng.Tests.TestCards;
 
 namespace Games.Lieng.Tests;
@@ -6,6 +7,7 @@ namespace Games.Lieng.Tests;
 public sealed class LiengRoundTranscriptTests
 {
     private static RoundSetup Setup() => new(
+        OneBettingRoundRules.Rules,
         DealOf("2♠ 3♣ 7♦", "Q♠ K♠ A♠", "A♦ A♥ A♣"),
         new Dictionary<int, long> { [0] = 1_000, [1] = 300, [2] = 600 },
         stake: 100,
@@ -27,7 +29,7 @@ public sealed class LiengRoundTranscriptTests
 
         var replayed = transcript.Replay();
         var bytes = transcript.Encode();
-        var read = LiengRoundTranscript.Decode(bytes);
+        var read = LiengRoundTranscript.Decode(bytes, OneBettingRoundRules.Rules);
 
         Assert.True(replayed.IsFinished);
         Assert.Equal([-300L, 392L, -100L], replayed.Outcome!.Seats.Select(s => s.Net));
@@ -44,25 +46,25 @@ public sealed class LiengRoundTranscriptTests
     {
         var bytes = Played().Encode();
 
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(bytes.AsSpan(0, bytes.Length - 1)));
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode([.. bytes, 0]));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(bytes.AsSpan(0, bytes.Length - 1), OneBettingRoundRules.Rules));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode([.. bytes, 0], OneBettingRoundRules.Rules));
 
         var outOfOrder = (byte[])bytes.Clone();
         outOfOrder[1 + 12] = 0;     // seat 1 written as seat 0
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(outOfOrder));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(outOfOrder, OneBettingRoundRules.Rules));
 
         var unknownKind = (byte[])bytes.Clone();
         unknownKind[^1] = 9;
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(unknownKind));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(unknownKind, OneBettingRoundRules.Rules));
 
         var noCard = (byte[])bytes.Clone();
         noCard[2] = 52;
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(noCard));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(noCard, OneBettingRoundRules.Rules));
 
         var poor = (byte[])bytes.Clone();
         poor[1 + 4] = 99;           // seat 0's chips below the stake
         poor[1 + 5] = 0;
-        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(poor));
+        Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(poor, OneBettingRoundRules.Rules));
     }
 
     [Fact]

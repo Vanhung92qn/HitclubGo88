@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Lieng.OneBettingRound;
 
 namespace Games.Lieng.Tests;
 
@@ -7,9 +8,10 @@ internal static class RandomRounds
 {
     /// <summary>
     /// A round to deal: seats drawn from 0 to 127, a stake of 1, 100, 1,000 or 50,000, chips from one ante (one seat in four)
-    /// to two hundred, a rake of 0 (one round in four) to 5 %, the first seat after a drawn previous winner or drawn itself.
+    /// to two hundred, a rake of 0 (one round in four) to 5 %, the first seat after a drawn previous winner or drawn itself;
+    /// under Sunwin's rules unless <paramref name="rules"/> are given (the draws are the same whatever the rules).
     /// </summary>
-    public static RoundSetup Setup(Random random, int players)
+    public static RoundSetup Setup(Random random, int players, LiengRuleSet? rules = null)
     {
         var seats = Enumerable.Range(0, LiengRoundTranscript.MaximumSeat + 1).OrderBy(_ => random.Next()).Take(players).ToArray();
         var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()));
@@ -17,7 +19,7 @@ internal static class RandomRounds
         var chips = deal.Seats.ToImmutableDictionary(seat => seat, _ => random.Next(4) == 0 ? stake : stake * random.Next(1, 201) + random.Next((int)Math.Min(stake, 1_000)));
         var winner = random.Next(3) == 0 ? (int?)null : seats[random.Next(players)];
         var first = Deal.ChooseFirstSeat(deal, winner, new SeededShuffleSource(random.Next()));
-        return new RoundSetup(deal, chips, stake, random.Next(4) == 0 ? 0 : random.Next(1, 501), first);
+        return new RoundSetup(rules ?? OneBettingRoundRules.Rules, deal, chips, stake, random.Next(4) == 0 ? 0 : random.Next(1, 501), first);
     }
 
     /// <summary>A move the rules take for the seat to act: the machine's, a raise (the most one time in three), a fold, a check, a call.</summary>

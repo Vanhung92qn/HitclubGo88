@@ -216,7 +216,7 @@ public sealed class LiengGameTests
 
         // The record plays the round again to the same end.
         Assert.Equal(LiengRoundTranscript.Format, end.Record.Format);
-        var replayed = LiengRoundTranscript.Decode(end.Record.Bytes.Span).Replay().Outcome!;
+        var replayed = LiengRoundTranscript.Decode(end.Record.Bytes.Span, LiengVariants.Of(LiengVariants.OneBettingRoundGameId).Rules).Replay().Outcome!;
         Assert.Equal(end.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), replayed.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)));
 
         // The settlement wrote each seat's chips after it and the main balance its lock read: m, mX and rM are those.

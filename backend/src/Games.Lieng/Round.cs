@@ -110,8 +110,9 @@ public enum RoundPhase : byte
 /// <param name="Chips">What the seat had on the table when the round was dealt: the most it can lose in it.</param>
 /// <param name="Bet">What it has put in so far, the ante included: the client's <c>cb</c>.</param>
 /// <param name="HasActed">
-/// It has acted in the round. A raise needs no reset of it: it lifts the table's bet above every other seat's, and a seat
-/// below the table's bet must act whatever it did before.
+/// It has acted in the betting round. A raise needs no reset of it: it lifts the table's bet above every other seat's, and a
+/// seat below the table's bet must act whatever it did before. A new betting round resets it for every seat
+/// (<see cref="LiengRuleSet.BettingRounds"/>).
 /// </param>
 /// <param name="Shown">The cards it has turned face up for everybody (<c>709</c>), in order: two at the most.</param>
 public readonly record struct SeatState(int Seat, Hand Hand, long Chips, long Bet, bool Folded, SeatAction Action, bool HasActed, ImmutableArray<Card> Shown)
@@ -127,20 +128,22 @@ public readonly record struct SeatState(int Seat, Hand Hand, long Chips, long Be
 }
 
 /// <summary>
-/// What a round is dealt from: the deal, each seat's chips, the stake (the ante, and the step of a raise), the rake, and
-/// who bets first. Everything here is decided before a card exists.
+/// What a round is dealt from: the version's rules, the deal, each seat's chips, the stake (the ante, and the step of a
+/// raise), the rake, and who bets first. Everything here is decided before a card exists.
 /// </summary>
 public sealed class RoundSetup
 {
     /// <summary>The whole of a rate in basis points: 10,000 = 100 %.</summary>
     public const int BasisPointsWhole = 10_000;
 
+    /// <param name="rules">The version the round is played under, to its end (<see cref="LiengVariants"/>).</param>
     /// <param name="chips">Every seat of the deal, and none else, with what it has on the table: at least the stake.</param>
     /// <param name="stake">The table's stake: the ante ("tiền sàn") and the least raise.</param>
     /// <param name="rakeBasisPoints">The rake on what a pot's winner takes from the others, 0 to 10,000.</param>
     /// <param name="firstSeat">The seat that bets first (<see cref="Deal.ChooseFirstSeat"/>).</param>
-    public RoundSetup(Deal deal, IReadOnlyDictionary<int, long> chips, long stake, int rakeBasisPoints, int firstSeat)
+    public RoundSetup(LiengRuleSet rules, Deal deal, IReadOnlyDictionary<int, long> chips, long stake, int rakeBasisPoints, int firstSeat)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(deal);
         ArgumentNullException.ThrowIfNull(chips);
         if (stake is < 1 or > MoneyLimits.MaxAbsoluteAmount)
@@ -179,12 +182,15 @@ public sealed class RoundSetup
             throw new ArgumentException($"Seat {firstSeat} bets first but was not dealt in.", nameof(firstSeat));
         }
 
+        Rules = rules;
         Deal = deal;
         Chips = builder.ToImmutable();
         Stake = stake;
         RakeBasisPoints = rakeBasisPoints;
         FirstSeat = firstSeat;
     }
+
+    public LiengRuleSet Rules { get; }
 
     public Deal Deal { get; }
 
@@ -205,13 +211,14 @@ public sealed class RoundSetup
 /// </summary>
 public sealed class LiengRoundState
 {
-    internal LiengRoundState(RoundSetup setup, ImmutableArray<SeatState> seats, RoundPhase phase, int? turnSeat, long maxBet, RoundOutcome? outcome)
+    internal LiengRoundState(RoundSetup setup, ImmutableArray<SeatState> seats, RoundPhase phase, int? turnSeat, long maxBet, int bettingRound, RoundOutcome? outcome)
     {
         Setup = setup;
         Seats = seats;
         Phase = phase;
         TurnSeat = turnSeat;
         MaxBet = maxBet;
+        BettingRound = bettingRound;
         Outcome = outcome;
     }
 
@@ -227,6 +234,12 @@ public sealed class LiengRoundState
 
     /// <summary>The highest bet of the round so far: what a seat must reach to stay in — the client's <c>mb</c>.</summary>
     public long MaxBet { get; }
+
+    /// <summary>
+    /// The betting round being played, from 1 to the version's <see cref="LiengRuleSet.BettingRounds"/>: 1 in the squeeze, the
+    /// last one played once the round is over.
+    /// </summary>
+    public int BettingRound { get; }
 
     /// <summary>Set once the round is over.</summary>
     public RoundOutcome? Outcome { get; }
@@ -275,16 +288,26 @@ public sealed record BettingOpened : RoundEvent
     public int? TurnSeat { get; }
 }
 
-/// <summary>A seat acted and the round goes on with <see cref="NextSeat"/> (the move that ends a round is told by <see cref="RoundFinished"/>). Public.</summary>
+/// <summary>
+/// A seat acted and the round goes on with <see cref="NextSeat"/> (the move that ends a round is told by
+/// <see cref="RoundFinished"/>). A move that ends a betting round with another to come is told by ONE such event: the move,
+/// and the seat that opens the next betting round, whose number <see cref="BettingRound"/> is — no event of its own
+/// (docs/cong/SO-LUAT-NHOM-A.md §14.5, T6). Public.
+/// </summary>
 public sealed record SeatActed : RoundEvent
 {
-    internal SeatActed(LastMove move, long maxBet, int nextSeat) => (Move, MaxBet, NextSeat) = (move, maxBet, nextSeat);
+    internal SeatActed(LastMove move, long maxBet, int nextSeat, int bettingRound) =>
+        (Move, MaxBet, NextSeat, BettingRound) = (move, maxBet, nextSeat, bettingRound);
 
     public LastMove Move { get; }
 
+    /// <summary>The table's bet after the move: a new betting round keeps it.</summary>
     public long MaxBet { get; }
 
     public int NextSeat { get; }
+
+    /// <summary>The betting round <see cref="NextSeat"/> acts in: one more than the move's when the move ended its betting round.</summary>
+    public int BettingRound { get; }
 }
 
 /// <summary>A seat turned cards face up for everybody ("lật bài"). Public: the cards are no longer hidden from anyone.</summary>
@@ -329,9 +352,11 @@ public readonly record struct RaiseRange(long Least, long Most);
 /// <item>then the seats bet in turn, ascending and around: "Xem" (check) when they have the table's bet, "Theo" (call)
 ///   up to it, "Tố" (raise) above it, "Úp" (fold) — and all their chips ("Tất tay") when that is what a call or a raise
 ///   takes;</item>
-/// <item>ONE round of betting, raised again as often as the chips allow: it ends when every seat still in that can act
-///   has acted and has the table's bet; the least raise is the stake, the most what the richest other seat still in
-///   could answer;</item>
+/// <item>betting rounds, as many as the version has at the most (<see cref="LiengRuleSet.BettingRounds"/>: Sunwin's one,
+///   Hitclub's and Go88's three), each raised again as often as the chips allow: one ends when every seat still in that can
+///   act has acted in it and has the table's bet; the next opens with the seat that bet first, or the next one after it
+///   that can still bet, and every seat acts again; the least raise is the stake, the most what the richest other seat
+///   still in could answer;</item>
 /// <item>a seat left alone takes everything; otherwise the hands are shown and each pot goes to the best hand among
 ///   the seats that put in up to it (<see cref="Settlement"/>).</item>
 /// </list>
@@ -351,7 +376,7 @@ public static class Round
             .. setup.Deal.Hands.Select(h => new SeatState(h.Seat, h.Hand, setup.Chips[h.Seat], setup.Stake, Folded: false, SeatAction.None, HasActed: false, [])),
         ];
         return new RoundStart(
-            new LiengRoundState(setup, seats, RoundPhase.Squeeze, turnSeat: null, setup.Stake, outcome: null),
+            new LiengRoundState(setup, seats, RoundPhase.Squeeze, turnSeat: null, setup.Stake, bettingRound: 1, outcome: null),
             [new RoundDealt(setup.Deal.Hands, setup.Stake)]);
     }
 
@@ -367,8 +392,7 @@ public static class Round
             throw new InvalidOperationException("The betting opens once, at the end of the squeeze.");
         }
 
-        var first = IndexOf(state.Seats, state.Setup.FirstSeat);
-        var turn = NeedsToAct(state.Seats, first, state.MaxBet) ? state.Seats[first].Seat : NextToAct(state.Seats, first, state.MaxBet);
+        var turn = Opener(state.Setup, state.Seats, state.MaxBet);
         if (turn is null)
         {
             var finished = Finish(state, state.Seats, state.MaxBet, lastMove: null);
@@ -376,7 +400,7 @@ public static class Round
         }
 
         return new MoveResult(
-            new LiengRoundState(state.Setup, state.Seats, RoundPhase.Betting, turn, state.MaxBet, outcome: null),
+            new LiengRoundState(state.Setup, state.Seats, RoundPhase.Betting, turn, state.MaxBet, state.BettingRound, outcome: null),
             Refusal: null,
             [new BettingOpened(turn)]);
     }
@@ -457,16 +481,32 @@ public static class Round
         // A seat left alone has nobody to act after it: the table's bet is always a seat's that is still in — the last
         // seat that raised (or every seat, before anybody did) is never to act again until somebody raises above it, and
         // a seat folds only when it is to act.
+        var bettingRound = state.BettingRound;
         if (NextToAct(seats, index, maxBet) is not { } next)
         {
+            // The betting round is over. Another opens while the version has one left and two seats or more can still
+            // bet: every seat acts again, the bets as they stand — a seat left alone, or the only one with chips left,
+            // has nobody to bet against (Opener finds no seat), and the hands are compared.
+            if (bettingRound < state.Setup.Rules.BettingRounds)
+            {
+                var reset = seats.Select(s => s with { HasActed = false }).ToImmutableArray();
+                if (Opener(state.Setup, reset, maxBet) is { } opener)
+                {
+                    return new MoveResult(
+                        new LiengRoundState(state.Setup, reset, RoundPhase.Betting, opener, maxBet, bettingRound + 1, outcome: null),
+                        Refusal: null,
+                        [new SeatActed(made, maxBet, opener, bettingRound + 1)]);
+                }
+            }
+
             var finished = Finish(state, seats, maxBet, made);
             return new MoveResult(finished, Refusal: null, [new RoundFinished(finished.Outcome!)]);
         }
 
         return new MoveResult(
-            new LiengRoundState(state.Setup, seats, RoundPhase.Betting, next, maxBet, outcome: null),
+            new LiengRoundState(state.Setup, seats, RoundPhase.Betting, next, maxBet, bettingRound, outcome: null),
             Refusal: null,
-            [new SeatActed(made, maxBet, next)]);
+            [new SeatActed(made, maxBet, next, bettingRound)]);
     }
 
     /// <summary>
@@ -555,7 +595,7 @@ public static class Round
         var shown = cards.MoveToImmutable();
         var seats = state.Seats.SetItem(index, showing with { Shown = showing.Shown.AddRange(shown) });
         return new MoveResult(
-            new LiengRoundState(state.Setup, seats, state.Phase, state.TurnSeat, state.MaxBet, outcome: null),
+            new LiengRoundState(state.Setup, seats, state.Phase, state.TurnSeat, state.MaxBet, state.BettingRound, outcome: null),
             Refusal: null,
             [new CardsShown(seat, shown)]);
     }
@@ -618,6 +658,14 @@ public static class Round
         return most <= 0 ? null : new RaiseRange(Math.Min(state.Setup.Stake, most), most);
     }
 
+    // The seat that opens a betting round: the one that bets first (L4), or the next one after it, around the table, that
+    // must act; null when nobody must.
+    private static int? Opener(RoundSetup setup, ImmutableArray<SeatState> seats, long maxBet)
+    {
+        var first = IndexOf(seats, setup.FirstSeat);
+        return NeedsToAct(seats, first, maxBet) ? seats[first].Seat : NextToAct(seats, first, maxBet);
+    }
+
     // A seat must act when it can, and either is below the table's bet — as every other seat is after a raise — or has
     // not acted yet; unless it is the only seat left that can: with the table's bet and nobody to bet against, there is
     // nothing for it to do.
@@ -655,7 +703,7 @@ public static class Round
     private static LiengRoundState Finish(LiengRoundState state, ImmutableArray<SeatState> seats, long maxBet, LastMove? lastMove)
     {
         var outcome = Settlement.Settle(seats, state.Setup.RakeBasisPoints, lastMove);
-        return new LiengRoundState(state.Setup, seats, RoundPhase.Finished, turnSeat: null, maxBet, outcome);
+        return new LiengRoundState(state.Setup, seats, RoundPhase.Finished, turnSeat: null, maxBet, state.BettingRound, outcome);
     }
 
     private static int IndexOf(ImmutableArray<SeatState> seats, int seat)

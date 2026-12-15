@@ -397,7 +397,7 @@ public sealed class LiengTableRunTests
             if (round is { } truth)
             {
                 // The table handed the store the rules' outcome of its own record.
-                var record = LiengRoundTranscript.Decode(truth.Settle.Record.Span);
+                var record = LiengRoundTranscript.Decode(truth.Settle.Record.Span, LiengVariants.Of(LiengVariants.OneBettingRoundGameId).Rules);
                 replayed = record.Replay();
                 var outcome = replayed.Outcome!;
                 Assert.Equal(outcome.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), truth.Settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));

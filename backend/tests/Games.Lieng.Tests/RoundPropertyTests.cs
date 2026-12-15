@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Games.Lieng.Tests;
 
 /// <summary>
-/// Whole rounds played at random, a hundred thousand of them, two to nine seats, chips from one ante to two hundred, every
+/// Whole rounds played at random, a hundred thousand of them under each version of the rules, two to nine seats, chips from one ante to two hundred, every
 /// kind of move — refused ones too — and cards shown on the way. The client never ends or unblocks a round by itself: a
 /// round that gets stuck is a frozen table with chips inside, and a settlement off by one chip is money made or lost
 /// with no error anywhere. So every round must end, and every chip must be where the rules say.
@@ -12,9 +12,12 @@ public sealed class RoundPropertyTests
 {
     private const int Rounds = 100_000;
 
-    [Fact]
-    public void Every_random_round_ends_and_every_chip_is_where_the_rules_say()
+    [Theory]
+    [InlineData(LiengVariants.OneBettingRoundGameId)]
+    [InlineData(LiengVariants.ThreeBettingRoundsGameId)]
+    public void Every_random_round_ends_and_every_chip_is_where_the_rules_say(int gameId)
     {
+        var rules = LiengVariants.Of(gameId).Rules;
         var random = new Random(20261026);
         var seen = new Dictionary<string, int>();
         void Saw(string what) => seen[what] = seen.GetValueOrDefault(what) + 1;
@@ -23,7 +26,7 @@ public sealed class RoundPropertyTests
         {
             var players = 2 + (round % (Deal.MaximumPlayers - 1));
             var context = $"round {round}, {players} players";
-            var setup = RandomRounds.Setup(random, players);
+            var setup = RandomRounds.Setup(random, players, rules);
             var seats = setup.Deal.Seats.ToArray();
             var stake = setup.Stake;
 
@@ -34,6 +37,7 @@ public sealed class RoundPropertyTests
             {
                 Assert.True(++steps <= 2_000, $"{context}: the round does not end");
                 Holds(state, context);
+                Assert.InRange(state.BettingRound, 1, rules.BettingRounds);
                 if (random.Next(6) == 0)
                 {
                     var showing = seats[random.Next(players)];
@@ -105,6 +109,30 @@ public sealed class RoundPropertyTests
                 {
                     Assert.Equal(after.TurnSeat, told.NextSeat);
                     Assert.Equal(after.MaxBet, told.MaxBet);
+                    Assert.Equal(after.BettingRound, told.BettingRound);
+                    if (told.BettingRound != state.BettingRound)
+                    {
+                        // The move ended a betting round and the next one opens in the same event: every seat to act again,
+                        // the bets as they stand — every seat that can bet has the table's bet —, opened by the seat that
+                        // bet first or the next one after it, around the table, that can bet.
+                        Assert.Equal(state.BettingRound + 1, told.BettingRound);
+                        Assert.All(after.Seats, s => Assert.False(s.HasActed, context));
+                        Assert.All(after.Seats.Where(s => s.CanBet), s => Assert.Equal(after.MaxBet, s.Bet));
+                        var order = after.Seats.Select(s => s.Seat).ToArray();
+                        var from = Array.IndexOf(order, setup.FirstSeat);
+                        var opener = Enumerable.Range(0, order.Length).Select(i => after.Seats[(from + i) % order.Length]).First(s => s.CanBet).Seat;
+                        Assert.Equal(opener, told.NextSeat);
+                        Saw($"betting round {told.BettingRound}");
+                        if (told.NextSeat != setup.FirstSeat)
+                        {
+                            Saw("opened after the first seat");
+                        }
+
+                        if (told.NextSeat == turn)
+                        {
+                            Saw("the closer opens");
+                        }
+                    }
                 }
 
                 state = after;
@@ -113,19 +141,40 @@ public sealed class RoundPropertyTests
 
             Settled(state, context, Saw);
 
+            // A round goes to the hands before its last betting round only when one seat or none can still bet.
+            if (state.Seats.Count(s => s.CanBet) >= 2)
+            {
+                Assert.Equal(rules.BettingRounds, state.BettingRound);
+            }
+            else if (state.BettingRound < rules.BettingRounds)
+            {
+                Saw("ended early");
+            }
+
             // The record plays the same round again, and reads back from its bytes.
             if (round % 10 == 0)
             {
                 var bytes = transcript.Encode();
-                var read = LiengRoundTranscript.Decode(bytes);
+                var read = LiengRoundTranscript.Decode(bytes, rules);
                 Assert.Equal(bytes, read.Encode());
                 Assert.Equal(state.Outcome!.Seats, read.Replay().Outcome!.Seats);
                 Assert.Equal(state.Outcome.Pots.Select(p => (p.Amount, p.Winner, p.Rake)), read.Replay().Outcome!.Pots.Select(p => (p.Amount, p.Winner, p.Rake)));
             }
         }
 
-        // The generator reached every case it is meant to.
-        foreach (var what in new[] { "Check", "Call", "Raise", "Fold", "machine", "show", "showdown", "alone", "side pot", "all in", "raise below the stake", "nobody could bet" })
+        // The generator reached every case it is meant to; Sunwin's rounds never have a second betting round.
+        string[] cases = ["Check", "Call", "Raise", "Fold", "machine", "show", "showdown", "alone", "side pot", "all in", "raise below the stake", "nobody could bet"];
+        string[] laterRounds = ["betting round 2", "betting round 3", "opened after the first seat", "the closer opens", "ended early"];
+        if (rules.BettingRounds == 1)
+        {
+            Assert.All(laterRounds, what => Assert.False(seen.ContainsKey(what), what));
+        }
+        else
+        {
+            cases = [.. cases, .. laterRounds];
+        }
+
+        foreach (var what in cases)
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no round had a {what}");
         }

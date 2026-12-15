@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Games.Lieng.OneBettingRound;
 
 namespace Games.Lieng.Tests;
 
@@ -42,6 +43,9 @@ public sealed class SunwinGoldenRoundsTests
             while (!state.IsFinished)
             {
                 Write(text, state);
+
+                // Sunwin's version has one betting round: the number is not in the record, which was frozen before it existed.
+                Assert.Equal(1, state.BettingRound);
                 switch (random.Next(8))
                 {
                     case 0:
@@ -101,6 +105,7 @@ public sealed class SunwinGoldenRoundsTests
                 text.Append(CultureInfo.InvariantCulture, $"move {turn} {move.Kind}:{move.Extra} {(byMachine ? "machine" : "player")}");
                 Write(text, result);
                 Assert.True(result.Accepted, $"round {round}: seat {turn} {move} refused with {result.Refusal}");
+                Assert.All(result.Events.OfType<SeatActed>(), acted => Assert.Equal(1, acted.BettingRound));
                 Saw(byMachine ? "machine" : move.Kind.ToString());
                 if (result.Events.OfType<SeatActed>().Any(e => e.Move.Action == SeatAction.AllIn)
                     || result.Events.OfType<RoundFinished>().Any(e => e.Outcome.LastMove?.Action == SeatAction.AllIn))
@@ -125,7 +130,7 @@ public sealed class SunwinGoldenRoundsTests
             }
 
             var bytes = transcript.Encode();
-            Assert.Equal(bytes, LiengRoundTranscript.Decode(bytes).Encode());
+            Assert.Equal(bytes, LiengRoundTranscript.Decode(bytes, OneBettingRoundRules.Rules).Encode());
             text.Append("transcript ").Append(Convert.ToHexStringLower(bytes)).Append('\n');
             hash.AppendData(Encoding.UTF8.GetBytes(text.ToString()));
         }
