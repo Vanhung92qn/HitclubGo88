@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead cổng: lượt gộp cuối trước tái cấu trúc — tip Live, slot lớn 2204 bước 1, Liêng 2005 + Xì Tố 2007; XB 2009 KHÔNG vào
+
+- **Bối cảnh**: chủ quyết DỪNG mọi làn xây game tới hết bước D của `docs/KE-HOACH-TAI-CAU-TRUC.md`. Gói đã xong và đã soát thì gộp; gói dở thì để WIP trên nhánh làn.
+- **Tip người chia Live đời B** (`04ff2120`, fast-forward từ nhánh làn): đã deploy hai cổng 13:58–14:08Z.
+  - `/health/version` `39adbec6`, gamehost `252cd9f0`.
+  - 0 Error/Critical, đối soát sạch, game-probe PASS 75.
+- **Slot lớn 2204 bước 1** (4 commit) và **Liêng 2005 + Xì Tố 2007** (8 commit): chồng lên `04ff2120`.
+  - md5 phần mã của cả 12 commit trùng bản của làn; NHAT-KY và THUAT-NGU gộp đủ.
+  - `tools/sunwin_frozen.py`: 0 tệp của Sunwin.
+  - Kiểm trên cây gộp:
+    - build 0/0; kiến trúc 104;
+    - Games.Slots 585; slot host 8; slot gateway 21; Live gateway 9;
+    - Games.Lieng 98; Games.XiTo 73; host bàn bài 166; bàn 262;
+    - lớp RoomHost (XocDiaHostingTests, RoomTileTests, TableHostSocketTests, BauCuaHostingTests) 63;
+    - loadgen 1; `doc_refs` sạch.
+  - Công tắc: 2204 vẫn ĐÓNG (bước 3 của làn chưa xong); 2005 và 2007 mở sau deploy, theo luật chủ 14/12.
+- **Nợ còn mở — `GenerationBTablesOnPostgresTests` chập chờn**: 3 lượt 26/27 · 27/27 · 25/27.
+  - Bài đỏ đổi mỗi lượt (Poker 6, Xì Tố 2007, Liêng 2005), luôn dạng "… was never told". Log có 130–150 dòng "no answer within the database budget".
+  - Lead gốc giao làn Bàn game bài sửa CHỈ trong mã test, trong bước B. Điều kiện: 5 lượt liền 27/27.
+  - Số đo đầu của làn: các lần đỏ KHÔNG do ngân sách DB của bàn hay sảnh. Nghi: hạn chờ ảo (`TableMessages.cs:158`), lượt đọc công tắc, việc DB ngoài lượt hộp thư.
+- **XB 2009 KHÔNG gộp** (nhánh `portal/cards2-xocdia-xb` `3c828179`). Trên cây gộp có hai bài đỏ:
+  - `XocDiaHostingTests.Every_part_of_a_version…`, lỗi tất định: `Program.cs` nay đăng ký 2009, nhưng `NoXocDia.Versions` (`backend/tests/Platform.GameHost.Tests/NoXocDiaRounds.cs`) chưa có nó. Mọi lớp test dựng `RoomHost` vì thế ném lỗi khi khởi động host.
+  - Bài vòng `XocDiaSevenGatesGatewayTests` hết giờ ở 28 s, khi CPU 77–91%.
+  - Làm lại ở bước C. Cạm bẫy cho lần sau: bộ kiểm của làn phải gồm các lớp `RoomHost`, vì chúng dựng host từ `Program.cs`.
+
 ## 2026-12-15 — Bàn game bài: Xì Tố 2007 trên dây đời B (nhánh `portal/xito-genb`, mã sản phẩm + test + e2e)
 
 - **Việc** (phiếu làn Bàn game bài; plan lead cổng duyệt 15/12, §3): nối dây đời B cho Xì Tố bản 2007 (không trần tố, cược từ lá thứ
