@@ -130,6 +130,8 @@ riêng). Migrator của dòng chạy luồng nền trước, luồng dòng sau.
   `ProbeLineDbContext`, chỉ có trong test). Luồng dòng thật (bước D) phải có bài chạy `PlatformFootprint` trên luồng của nó, với danh sách khai nhận.
 - **Còn cho bước D**: host migrator của dòng; design-time factory cho context của dòng; `EmbeddedSql` đọc tệp SQL của assembly dòng; các
   script chỉ biết `__EFMigrationsHistory` (`deploy/scripts/backup.sh`, `stage-gate.sh`, `migrator-drill.sh`, `restore-drill.sh`, `tools/vps.sh`).
+  Dòng log của luồng dòng ("Pending migrations of the line stream …") cũng khớp mẫu `Pending migrations` mà `deploy/scripts/rollout.sh` và
+  các bài `tools/test_rollout.py`, `tools/test_migrator_drill.py` đọc: khi luồng dòng thật chạy, soát lại các chỗ đọc đó.
 - **Bảng game đã có** (`game.baucua_*`…) giữ nguyên tên. Mỗi database có bản của nó; luồng của dòng nào thì sửa bản của dòng đó. Không cần
   đổi tên bảng.
 - **Mốc nền** = mọi migration có trên main lúc bắt đầu bước B4.
