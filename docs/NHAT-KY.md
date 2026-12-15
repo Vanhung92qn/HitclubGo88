@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V5: chat 313 trên socket mini đời B — 1805 nghe + lịch sử, 1811/1812 nói, mỗi dòng một mốc tăng ngặt (nhánh `portal/live-genb`)
+
+- **Việc**: bước V5 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V4 `1ee34b31` (lead cổng soát tĩnh V4 ĐẠT, chờ lượt PG).
+  Commit: `f4cf91e1` mã + bài + dòng THUAT-NGU · `1e730225` sửa bài V3 chập chờn (chỉ test) · commit docs. Tệp chính:
+  - `Games/Volta/Classic/VoltaClassicSimmsJsonChat.cs` (mới): bốn lệnh `voltaChatPlugin`, người nghe phòng "volta" của cả host, khung;
+  - `Games/Volta/Classic/VoltaClassicSimmsJsonChatWatch.cs` (mới): dòng chờ của một vùng mini;
+  - `Realtime/ZoneCommands.cs` (`ForGenerationB`), `Realtime/Dialects/SocketDialects.cs` (`AddSimmsJson`): chỉ thêm dòng (làn Phương ngữ báo
+    trước, đồng ý).
+- **Nghiệp vụ** (chỉ đời B; Sunwin và `/ws/sport` không đổi):
+  - trang đời B chat qua socket mini, không qua `/ws/sport`: 1805 khi mở hộp chat (nhận `cH`), 1806 khi đóng, 1811 gửi dòng; trang chỉ hiện
+    dòng của mình khi server kể lại;
+  - phòng là phòng "volta" của lõi chat Live (luật Sunwin: số dư ≥ 20.000, ≤ 50 ký tự; ô của trang đời B chỉ 40);
+  - từ chối ⇒ khung lỗi `cmd:1` (popup): spam, số dư < 20.000 (chữ của host, viết "20,000" như hàm của host), cấm chat (lời admin), DB bận;
+  - mốc `tst` một bộ đếm cho cả host: trang bỏ dòng có `tst` trùng dòng trước, kể cả sau khi đóng / mở hộp chat.
+- **Đánh đổi**: không khai `ZoneChat` (lõi đã đọc lệnh cấm chat bằng cùng phép đọc; khai thêm thì đột biến "bỏ `ZoneChat`" không đỏ) — như chat
+  Live đời B L4. Đổi đột biến kế hoạch thành "bỏ nhánh `Banned`".
+- **Cạm bẫy**:
+  - Bài e2e: dòng bot lấy giờ từ đồng hồ host (đứng từ đầu bài), dòng người chơi lấy giờ DB ⇒ lịch sử theo giờ xếp dòng bot TRƯỚC dòng người
+    chơi nói trước nó. Bài kiểm "có trong lịch sử", không kiểm "dòng cuối".
+  - Ngân sách vùng dùng đồng hồ host (đứng) ⇒ mỗi người chỉ 3 dòng cả bài; dòng gửi trước 1805 cũng tiêu ngân sách.
+  - Thông điệp chữ của host dùng dấu phẩy nghìn (`formatMoneyNumberWithColom`), khác chữ Sunwin "20.000".
+- **Đột biến**: mười hai phép, đều đỏ đúng chỗ (bảng ở §7 V5): mốc lấy thẳng giờ dòng (m1); bỏ nhánh cấm chat (m2); không lọc dòng chờ theo lịch
+  sử (m3); host không thôi nghe khi vùng cuối rời (m4) / không nghe khi vùng đầu đến (m11); nhận dòng từ vùng chưa nghe (m5); số dư thấp và
+  quá ngân sách im lặng (m6, m7); 1806 không làm gì (m8); kể dòng tip (m9); quá 32 dòng bỏ dòng mới (m10); `tst` lịch sử = 0 (m12).
+- **Kiểm**: dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi; Architecture 98/98; GameHost `--filter-method '*olta*'` 117/118 — bài V3
+  `A_generation_b_volta_page_pages_its_own_bets…` đỏ một lần (tên trận "" ở dòng đang chơi; CPU 100 %), xanh khi chạy riêng. Gốc: danh sách
+  đặt tên trận theo lần đọc của `VoltaBoard` (nhịp riêng), bài chỉ chờ ván của desk ⇒ `1e730225` chờ thêm board đọc được trận; chạy lại bài
+  đó + 5 bài V5: 6/6. `tools/service_tags.py`: chỉ GAMEHOST đổi (`f4cf91e1`). Không migration; không đụng tệp seam đông cứng.
+- **Quyết định lead cổng khi soát V4 (15/12)**: vá V7 `hideLoading()` trước popup từ chối cược DUYỆT; cược cửa kia của cùng trận GIỮ "Đặt
+  cược thất bại!". Ghi ở §7 V4, §7 V7, §8.1 câu 2.
+
 ## 2026-12-15 — Lead: kế hoạch tái cấu trúc (nền tảng chung + dòng Sunwin + dòng HitclubGo88), chờ chủ duyệt
 
 - **Việc**: viết `docs/KE-HOACH-TAI-CAU-TRUC.md` theo quyết định của chủ 15/12 (mục ngay dưới); thêm vào bản đồ `docs/README.md`. Chỉ tài liệu, không đổi mã, không deploy.
@@ -483,7 +514,7 @@ Mục mới nhất ở trên cùng.
   `--filter-method '*olta*'` 113/113; Architecture 98/98. Đột biến chạy trên `39ef4d3f` (nền cũ `340bf443` + V3 cũ); mã Volta của hai nền
   giống hệt, V4 chép sang không xung đột. `tools/service_tags.py`: chỉ GAMEHOST đổi (`77e58c34`). Không migration; không đụng tệp seam đông
   cứng.
-- **Ứng viên vá client** (V7, chờ lead): từ chối ⇒ trang trả về trước `hideLoading()` (VVC:419-421) ⇒ lớp "đang tải" nằm trên popup chữ tới
+- **Vá client** (V7, lead cổng DUYỆT 15/12 khi soát V4): từ chối ⇒ trang trả về trước `hideLoading()` (VVC:419-421) ⇒ lớp "đang tải" nằm trên popup chữ tới
   20 s. Vá một dòng: `hideLoading()` trước popup. Lỗi có sẵn ở client gốc.
 - **Tải máy**: trước đột biến CPU 53–97 % (các làn khác) / RAM trống 4,9–7,7 GB; sau lượt xanh CPU 76 % / 8,3 GB.
 

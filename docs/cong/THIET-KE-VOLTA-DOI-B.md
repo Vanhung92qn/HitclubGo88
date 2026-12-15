@@ -366,7 +366,7 @@ theo §8 câu 3.
     | m9 | route: trận không có ván mở ⇒ "từ chối khác" | e2e "Đặt cược thất bại!" ≠ "Hết giờ đặt cược" |
     | m10 | bỏ nhánh chưa rõ (đọc thành "từ chối khác") | đơn vị `Unknown` ≠ `Refused`; e2e "Đặt cược thất bại!" ≠ chữ "đang xử lý" |
 
-  - Ứng viên vá client (V7, chờ lead): khi bị từ chối, trang trả về trước `hideLoading()` (VVC:419-421; nhánh thành công tắt ở :433). Lớp
+  - Vá client (V7, lead cổng DUYỆT 15/12 khi soát V4, làm trong V7): khi bị từ chối, trang trả về trước `hideLoading()` (VVC:419-421; nhánh thành công tắt ở :433). Lớp
     "đang tải" (zIndex `TOP + 1e4`, `T641/CommonPrefabsManager.ts:215`) nằm TRÊN popup chữ (`TOP + 1e3`, :358, :398) và chỉ tự tắt sau 20 s
     (:228-231). Lỗi này có sẵn trong client gốc. Vá một dòng: gọi `CommonPrefabsManager.getInstance().hideLoading()` trước popup ở VVC:419-420.
 
@@ -383,6 +383,77 @@ theo §8 câu 3.
   - người bị cấm chat ⇒ `cmd:1`, không ai nhận dòng;
   - sau 1806 ⇒ không nhận nữa.
 - Đột biến: bỏ `ZoneChat` ⇒ bài cấm đỏ; `tst` lấy thẳng đồng hồ ⇒ bài cùng mili giây đỏ.
+- **Xong 15/12** (nhánh `portal/live-genb`, `f4cf91e1`, trên V4 `1ee34b31`, chưa gộp):
+  - Mã (`Games/Volta/Classic/`):
+    - `VoltaClassicSimmsJsonChat` (mới): bốn lệnh của plugin `voltaChatPlugin`, vùng `"MiniGame"`, đều cần vùng đã đăng nhập.
+      - 1805: vùng nghe phòng, rồi được trả `{cmd:1805, cH:[{fu, mgs, c:0, tst}]}` (dòng mới nhất của phòng). Dòng nghe được trong lúc đọc
+        lịch sử mà đã có trong lịch sử thì không kể lại.
+      - 1806, LogOut, socket đóng: vùng thôi nghe. Không trả lời.
+      - 1811 / 1812 `{mgs}`, chỉ từ vùng đang nghe: nói vào phòng (lõi giữ dòng, kể cho mọi vùng nghe trên mọi host, cả người viết) thành
+        `{cmd:1811, fu, mgs, c:0, tst}`. `fu` = tên hiển thị = `cust_login` của trang (`VoltaClassicBodies.User`).
+      - Một người nghe phòng cho cả host, chỉ khi có vùng nghe (bot hỏi `IsHeard`). Mỗi dòng đóng mốc MỘT lần, mã hoá một lần cho mỗi kiểu
+        khung.
+    - `VoltaClassicSimmsJsonChatWatch` (mới): dòng chờ của một vùng, tới lượt vùng thì gửi. Tối đa 32 dòng chờ, quá thì bỏ dòng cũ nhất
+      (trang chỉ giữ 30, VCC:545, 553-555).
+    - `VoltaClassicSimmsJsonChatFrames` (mới, thuần): `Box`, `Told`, `Refused`.
+    - `ZoneCommands.ForGenerationB` thêm tham số + `.. voltaChat.Declared`; `SocketDialects.AddSimmsJson` đăng ký và truyền. Chỉ thêm dòng;
+      làn Phương ngữ được báo trước và đồng ý (hai tệp là "tệp nóng" của hitgo-CHUNG §8, làn nào cần thì tự thêm khối riêng).
+  - Khác kế hoạch:
+    - **Không khai `ZoneChat`.** Lệnh cấm chat đã được lõi đọc trong `SayAsync`: `BannedWords` = `PlayerRestrictions.ChatRefusal`, đúng phép đọc
+      của cổng `ZoneChat`. Khai thêm là đọc hai lần, cùng chữ, không bài nào phân biệt được (đột biến "bỏ `ZoneChat`" sẽ không đỏ). Chat Live
+      đời B (L4, `LiveGenerationBCommands.ChatCommand`) cũng vậy. Đột biến thay bằng: bỏ nhánh `Banned` ⇒ đỏ.
+    - **Mốc `tst` một bộ đếm cho cả host**, không theo từng người nghe: `max(giờ của dòng, mốc trước + 1)`, mọi người nghe nhận cùng mốc. Trang
+      giữ `oldGetChatTime` cả khi đóng hộp chat (VCC:78, 440-445); bộ đếm theo người nghe bắt đầu lại sau 1806 → 1805 và có thể ra lại đúng mốc
+      cuối ⇒ trang bỏ dòng. Bộ đếm theo từng lần nghe của từng vùng thì trôi trước giờ thật (một dòng tăng N lần với N người nghe).
+    - **Ô chat của trang đời B dài 40** (`VoMainScene.fire` #172 `maxLength: 40`, Go88 và Hitclub như nhau), không phải 50. Luật phòng giữ 50
+      (§7 V5 kế hoạch) nên không bao giờ cắt dòng trang gửi được. Trang không tự kiểm số dư (VCC:505-521 chỉ kiểm rỗng) ⇒ máy chủ từ chối
+      số dư < 20.000 bằng chữ của host.
+    - Chat không đọc công tắc 313, như `/ws/sport` của Sunwin.
+  - Chữ từ chối (khung lỗi `{cmd:1, c:<lệnh>, mgs}` ⇒ popup, MGN G:943-967 / H:938-962). Trang Volta không có chữ riêng cho chat:
+
+    | Từ chối | Chữ | Nguồn |
+    |---|---|---|
+    | quá nhanh (ngân sách vùng: 3 dòng, rồi 1 dòng / 2 s / người; hoặc `TooFast` của lõi) | "Bạn không thể spam chat" | như chat Live đời B (`LiveGenerationBWords.ChatSpam`, L4) |
+    | số dư < 20.000 | "Số dư của bạn phải trên 20,000 để có thể chat" | chữ của host: `minGoldToChatText` với `minGoldToChat = 2e4` viết bằng `formatMoneyNumberWithColom` (G `T606/GameConfigManager.ts:262-263, 918`, `T639/StringUtil.ts:81-100`; H `T606/GameConfigManager.ts:246`). Dấu phẩy là của hàm đó |
+    | bị cấm chat | lời admin (`IdentityMessages.ChatBanned` / `ChatBannedUntil`) | như mọi chat |
+    | DB không với tới | "Hệ thống đang bận, vui lòng thử lại." | `LiveGenerationBWords.Busy` |
+    | rỗng, quá dài, phòng không có, vùng chưa nghe | không trả lời | trang không gửi được (hộp chat mở là gửi 1805) |
+
+  - Bài:
+    - `Volta/VoltaClassicSimmsJsonChatTests` (đơn vị, 4 bài): khung đúng từng byte như trang đọc (tip, dòng không chữ / không tên bị bỏ);
+      chữ số dư = luật phòng viết kiểu host; mốc: hai dòng cùng mili giây ⇒ `t`, `t+1`, dòng giờ lùi vẫn tăng, hai vùng cùng mốc, thôi nghe thì
+      không nhận, vùng cuối rời thì host thôi nghe phòng, vùng mới đến nghe lại và mốc đi tiếp; dòng chờ có trong lịch sử không kể lại; quá 32
+      dòng giữ 32 dòng mới nhất.
+    - `SocketGatewayTests.VoltaGenerationBChat.cs` (host hitclub, PG, socket mini thật, JSON), một bài:
+      - dòng gửi trước 1805 ⇒ không giữ, không ai nhận;
+      - 1805 ⇒ `cH` có dòng bot; ba vùng nghe, `IsHeard` đúng;
+      - 1811 ⇒ ba vùng (kể cả người viết) nhận đúng một lần, `fu` = tên hiển thị, cùng một `tst`;
+      - hai dòng bot cùng mili giây (đồng hồ host đứng) ⇒ hai `tst` tăng ngặt, sau mốc dòng người chơi;
+      - 1812 kể như 1811;
+      - bị admin cấm chat 313 (`what = 3`, `game_id = 313`) ⇒ `cmd:1` + `ChatBanned`, không ai nhận; số dư 19.999 ⇒ `cmd:1` + chữ của host;
+        dòng kế mọi người nhận là dòng sau đó;
+      - dòng thứ tư trong 2 s ⇒ `cmd:1` + chữ spam; `game.live_chat` chỉ giữ 3 dòng hợp lệ;
+      - 1806 ⇒ dòng sau đó tới hai vùng kia; vùng đã thôi nghe nhận khung kế là trả lời 1805 mới (dòng đó nằm trong lịch sử);
+      - đóng ba socket ⇒ host thôi nghe phòng (`IsHeard` sai).
+    - Bài V3 `A_generation_b_volta_page_pages_its_own_bets…` chập chờn khi máy đầy: danh sách lấy tên trận từ lần đọc của `VoltaBoard`, bài
+      chỉ chờ ván của desk ⇒ `1e730225` chờ thêm board đọc được trận đang chơi (chỉ test).
+  - Đột biến (mỗi phép dựng `--no-incremental`, khôi phục bằng ghi lại bản sao):
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | m1 | mốc lấy thẳng giờ của dòng | đơn vị: hai dòng cùng mili giây cùng mốc; e2e: dòng bot không cao hơn mốc dòng người chơi |
+    | m2 | bỏ nhánh bị cấm chat | e2e: người bị cấm không nhận popup (hết 15 s) |
+    | m3 | không lọc dòng chờ theo lịch sử | đơn vị: dòng đã có trong lịch sử kể lại |
+    | m4 | vùng cuối rời mà host không thôi nghe phòng | đơn vị `(0, 0)` ≠ `(1, 0)`; e2e: `IsHeard` vẫn đúng sau khi đóng ba socket |
+    | m5 | nhận dòng từ vùng chưa nghe | e2e: dòng "chưa nghe" vào lịch sử |
+    | m6 | số dư thấp: im | e2e: không có popup chữ của host |
+    | m7 | quá ngân sách: im | e2e: không có popup spam |
+    | m8 | 1806 không làm gì | e2e: số vùng nghe không về 2 |
+    | m9 | kể cả dòng tip | đơn vị: khung có `mgs` null |
+    | m10 | quá 32 dòng thì bỏ dòng MỚI | đơn vị: giữ "dòng 0…31" thay vì "dòng 3…34" |
+    | m11 | không nghe phòng khi vùng đầu tiên đến | đơn vị: không lời `Listen`; e2e: `IsHeard` sai sau 1805 |
+    | m12 | `tst` của lịch sử = 0 | đơn vị: khác byte; e2e: `tst` không dương |
+  - Sau socket mini nối lại, trang không gửi lại 1805 tới khi có vá V7 (`OnReconectSuccess`, §8.1 câu 5): mất chat tới lần mở hộp chat kế.
 
 **V6 — hồ sơ, Caddy, sảnh.**
 - Hồ sơ đời B thêm `voltaConfig` (thêm khi cổng có game: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256), chỉ hai khoá:
@@ -408,6 +479,8 @@ theo §8 câu 3.
   - bỏ nhánh tải từ GitHub và khoá localStorage của nó (VLS:101-146);
   - bỏ host oauth (VCM:56, 59).
 - Nối lại chat: gọi `OnReconectSuccess` khi socket mini nối lại xong (§8.1 câu 5).
+- Số dư dưới 1 000 không dấu chấm: đọc `Number(String(t.balance).replace(/\./g, ""))` ở VUI:47-52, 93-95 (§7 V3; lead cổng DUYỆT 15/12).
+- Tắt lớp "đang tải" trước popup khi lệnh cược bị từ chối: `hideLoading()` ở VVC:419-420 (§7 V4; lead cổng DUYỆT 15/12).
 - Viết đặc tả các vá này vào `VA-CLIENT.md` của từng cổng, trạng thái CHỜ GÓI; làn Client đời B áp vào bản build gộp kế (§8.1 câu 5).
 - **Thiếu V7 thì Volta không vào được.** Không vá, client hỏi setting ở `gali.sb21.net` (VCM:55-57). CSP của cổng chỉ cho `connect-src
   'self'` (`deploy/portal/Caddyfile:37`) nên bị chặn. Nhánh dự phòng tải từ GitHub (VLS:116-145) cũng bị chặn. Client hiện "Không thể kết nối
@@ -452,6 +525,8 @@ theo §8 câu 3.
    - Chưa rõ (`MayBeTaken`) KHÔNG BAO GIỜ là thành công. Đột biến V4: trả `{}` cho `MayBeTaken` ⇒ bài đỏ.
    - Client đời B đã có chuỗi riêng cho trường hợp nào (tệp ngôn ngữ, prefab) thì dùng nguyên chuỗi đó, dẫn `file:dòng` trong hợp đồng.
    - Đã làm ở V4: hết giờ, không đủ số dư, vượt mức dùng chữ của trang; bảng chữ kèm `file:dòng` ở §7 V4.
+   - Cược cửa kia của cùng trận (lead cổng chốt 15/12 khi soát V4): GIỮ "Đặt cược thất bại!" — trang không có chữ riêng. Chủ thử thấy khó
+     hiểu thì lead chốt câu riêng ở V7.
 3. **Ô `1`: (b).** Bật khi trận đã bắt đầu VÀ đã có link, chờ tối đa 10 s sau giờ bắt đầu; quá 10 s chưa có link thì bật không link (như Sunwin).
    - Số đo của lead trên DB Hitclub (trận về qua relay), 313:
      - 2.734 trận từ 12/12 13:37Z, 99,9 % có `video_link`; mọi trận đã kết thúc (2.711) đều có link;
