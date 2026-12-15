@@ -1,0 +1,78 @@
+Microsoft.Extensions.Hosting.IHostedService -> factory Platform.Infrastructure.Hosting.PlatformHostingExtensions | Singleton
+Microsoft.Extensions.Hosting.IHostedService -> factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions | Singleton
+Microsoft.Extensions.Hosting.IHostedService -> factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions | Singleton
+Microsoft.Extensions.Hosting.IHostedService -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService | Singleton
+Microsoft.Extensions.Hosting.IHostedService -> Microsoft.AspNetCore.Hosting.GenericWebHostService | Singleton
+Npgsql.NpgsqlDataSource -> factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions | Singleton
+Platform.Admin.BotOverviewCache -> Platform.Admin.BotOverviewCache | Singleton
+Platform.Core.Cluster.BalancePushPolicy -> instance Platform.Core.Cluster.BalancePushPolicy | Singleton
+Platform.Core.Cluster.IClusterBus -> factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions | Singleton
+Platform.Core.Ledger.ILedger -> factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions | Singleton
+Platform.Core.Ledger.ILedgerAccounts -> factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions | Singleton
+Platform.Core.Time.BusinessCalendar -> instance Platform.Core.Time.BusinessCalendar | Singleton
+Platform.Infrastructure.Backoffice.AuditAdmin -> Platform.Infrastructure.Backoffice.AuditAdmin | Singleton
+Platform.Infrastructure.Backoffice.AviatorCrashAdmin -> Platform.Infrastructure.Backoffice.AviatorCrashAdmin | Singleton
+Platform.Infrastructure.Backoffice.BaccaratResultAdmin -> Platform.Infrastructure.Backoffice.BaccaratResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.BackgroundTaskAdmin -> Platform.Infrastructure.Backoffice.BackgroundTaskAdmin | Singleton
+Platform.Infrastructure.Backoffice.BackofficeAuth -> Platform.Infrastructure.Backoffice.BackofficeAuth | Singleton
+Platform.Infrastructure.Backoffice.BackofficeOptions -> instance Platform.Infrastructure.Backoffice.BackofficeOptions | Singleton
+Platform.Infrastructure.Backoffice.BanCaAdmin -> Platform.Infrastructure.Backoffice.BanCaAdmin | Singleton
+Platform.Infrastructure.Backoffice.BauCuaResultAdmin -> Platform.Infrastructure.Backoffice.BauCuaResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.BotAdmin -> Platform.Infrastructure.Backoffice.BotAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardBotAdmin -> Platform.Infrastructure.Backoffice.CardBotAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardDealAdmin -> Platform.Infrastructure.Backoffice.CardDealAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardOperationsAdmin -> Platform.Infrastructure.Backoffice.CardOperationsAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardRoundsAdmin -> Platform.Infrastructure.Backoffice.CardRoundsAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardStatsAdmin -> Platform.Infrastructure.Backoffice.CardStatsAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardTableActionsAdmin -> Platform.Infrastructure.Backoffice.CardTableActionsAdmin | Singleton
+Platform.Infrastructure.Backoffice.CardTablesAdmin -> Platform.Infrastructure.Backoffice.CardTablesAdmin | Singleton
+Platform.Infrastructure.Backoffice.Cc30SlotAdmin -> Platform.Infrastructure.Backoffice.Cc30SlotAdmin | Singleton
+Platform.Infrastructure.Backoffice.ChanAdmin -> Platform.Infrastructure.Backoffice.ChanAdmin | Singleton
+Platform.Infrastructure.Backoffice.CoUpAdmin -> Platform.Infrastructure.Backoffice.CoUpAdmin | Singleton
+Platform.Infrastructure.Backoffice.GameAdmin -> Platform.Infrastructure.Backoffice.GameAdmin | Singleton
+Platform.Infrastructure.Backoffice.GameAutoLoseAdmin -> Platform.Infrastructure.Backoffice.GameAutoLoseAdmin | Singleton
+Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Backoffice.GameResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.GiftcodeAdmin -> Platform.Infrastructure.Backoffice.GiftcodeAdmin | Singleton
+Platform.Infrastructure.Backoffice.HouseFundAdmin -> Platform.Infrastructure.Backoffice.HouseFundAdmin | Singleton
+Platform.Infrastructure.Backoffice.JackpotPopAdmin -> Platform.Infrastructure.Backoffice.JackpotPopAdmin | Singleton
+Platform.Infrastructure.Backoffice.KenoResultAdmin -> Platform.Infrastructure.Backoffice.KenoResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.LoDeResultAdmin -> Platform.Infrastructure.Backoffice.LoDeResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.Backoffice.LobbyBannerAdmin | Singleton
+Platform.Infrastructure.Backoffice.LobbyNotifyAdmin -> factory Platform.Infrastructure.Backoffice.BackofficeServiceCollectionExtensions | Singleton
+Platform.Infrastructure.Backoffice.LobbyPostingAdmin -> Platform.Infrastructure.Backoffice.LobbyPostingAdmin | Singleton
+Platform.Infrastructure.Backoffice.MaintenanceAdmin -> Platform.Infrastructure.Backoffice.MaintenanceAdmin | Singleton
+Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin -> Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin | Singleton
+Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin -> Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin | Singleton
+Platform.Infrastructure.Backoffice.OpsAlertAdmin -> Platform.Infrastructure.Backoffice.OpsAlertAdmin | Singleton
+Platform.Infrastructure.Backoffice.PhoneAdmin -> Platform.Infrastructure.Backoffice.PhoneAdmin | Singleton
+Platform.Infrastructure.Backoffice.PlayerAccountAdmin -> Platform.Infrastructure.Backoffice.PlayerAccountAdmin | Singleton
+Platform.Infrastructure.Backoffice.PlayerDetailAdmin -> Platform.Infrastructure.Backoffice.PlayerDetailAdmin | Singleton
+Platform.Infrastructure.Backoffice.PlayerDirectory -> Platform.Infrastructure.Backoffice.PlayerDirectory | Singleton
+Platform.Infrastructure.Backoffice.PokerAofAdmin -> Platform.Infrastructure.Backoffice.PokerAofAdmin | Singleton
+Platform.Infrastructure.Backoffice.QilinResultAdmin -> Platform.Infrastructure.Backoffice.QilinResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.RongHoResultAdmin -> Platform.Infrastructure.Backoffice.RongHoResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.RouletteResultAdmin -> Platform.Infrastructure.Backoffice.RouletteResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.ServerAdmin -> Platform.Infrastructure.Backoffice.ServerAdmin | Singleton
+Platform.Infrastructure.Backoffice.SicboResultAdmin -> Platform.Infrastructure.Backoffice.SicboResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.SlotAdmin -> Platform.Infrastructure.Backoffice.SlotAdmin | Singleton
+Platform.Infrastructure.Backoffice.SlotSectionAdmin -> Platform.Infrastructure.Backoffice.SlotSectionAdmin | Singleton
+Platform.Infrastructure.Backoffice.SunRongResultAdmin -> Platform.Infrastructure.Backoffice.SunRongResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.TelegramBotAdmin -> Platform.Infrastructure.Backoffice.TelegramBotAdmin | Singleton
+Platform.Infrastructure.Backoffice.TotpSecretProtector -> Platform.Infrastructure.Backoffice.TotpSecretProtector | Singleton
+Platform.Infrastructure.Backoffice.TrenDuoiAdmin -> Platform.Infrastructure.Backoffice.TrenDuoiAdmin | Singleton
+Platform.Infrastructure.Backoffice.XengResultAdmin -> Platform.Infrastructure.Backoffice.XengResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.XiDachResultAdmin -> Platform.Infrastructure.Backoffice.XiDachResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.XocDiaResultAdmin -> Platform.Infrastructure.Backoffice.XocDiaResultAdmin | Singleton
+Platform.Infrastructure.Cluster.PostgresClusterBus -> Platform.Infrastructure.Cluster.PostgresClusterBus | Singleton
+Platform.Infrastructure.Hosting.IPortalStampReader -> Platform.Infrastructure.Hosting.DatabasePortalStampReader | Singleton
+Platform.Infrastructure.Hosting.Portal -> instance Platform.Infrastructure.Hosting.Portal | Singleton
+Platform.Infrastructure.Hosting.PortalGames -> instance Platform.Infrastructure.Hosting.PortalGames | Singleton
+Platform.Infrastructure.Hosting.PortalGuard -> Platform.Infrastructure.Hosting.PortalGuard | Singleton
+Platform.Infrastructure.Identity.PasswordHashing -> Platform.Infrastructure.Identity.PasswordHashing | Singleton
+Platform.Infrastructure.Identity.SignInThrottle -> Platform.Infrastructure.Identity.SignInThrottle | Singleton
+Platform.Infrastructure.Identity.TelegramOptions -> instance Platform.Infrastructure.Identity.TelegramOptions | Singleton
+Platform.Infrastructure.Identity.TelegramTokenSealer -> Platform.Infrastructure.Identity.TelegramTokenSealer | Singleton
+Platform.Infrastructure.Ledger.PostgresLedger -> Platform.Infrastructure.Ledger.PostgresLedger | Singleton
+Platform.Infrastructure.Maintenance.OpsSecrets -> Platform.Infrastructure.Maintenance.OpsSecrets | Singleton
+Platform.Infrastructure.Outbox.OutboxWakeUp -> Platform.Infrastructure.Outbox.OutboxWakeUp | Singleton
+Platform.Infrastructure.Persistence.PlatformDbContext -> Platform.Infrastructure.Persistence.PlatformDbContext | Scoped
