@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, gói A: game đóng không đặt chỗ, không cho ai mới ngồi — `315` và `[3]` đọc công tắc, hai dây (nhánh `portal/cards2-switch-gate`)
+
+- **Việc**: gói A của lead gốc (duyệt 15/12, điều kiện 1–6), cộng điều kiện của lead cổng: "người đã ngồi giữ hành vi hôm nay". Trước
+  gói này (P2, phương án B), game đóng vẫn đặt được chỗ và mở bàn rỗng qua `315` và `[3]`; tiền và ván thì đã bị chặn từ trước.
+- **Nghiệp vụ**: `TableRooms` hỏi công tắc mà host đọc gần nhất, trước khi đọc, giữ hay ghi bất cứ gì. Nguồn là
+  `TableDirectory.GameIsOpen` ⇒ `GameSwitchCache`, cũ một hai giây; game chưa đọc lần nào là ĐÓNG; đọc lỗi thì giữ câu trả lời cũ.
+  - `315` vào bể hoặc vào bàn ⇒ `[5,{cmd:1,mgs:"Game đang tạm dừng để bảo trì. Vui lòng quay lại sau."}]`;
+  - `[3]` vào bể, và `[3]` của chỗ đã đặt trước khi game đóng ⇒ `[3,false,0,0,` cùng câu `]`, chỗ được trả lại;
+  - không mở bàn, không giữ chỗ, không ghi gì;
+  - người đã ngồi: ván đang chơi chơi hết và quyết toán; `315` của chính bàn mình trả "đã đặt"; `[3]` của chính bàn mình là vào lại;
+    ván sau không mở (`HoldRefusal.GameClosed`, như trước).
+  - Hai dây dùng chung một chỗ chặn: Sunwin chỉ đổi ở ca game đóng.
+- **Tệp chính**:
+  - `Tables/TableRooms.cs`: `Closed(game)` gọi ở `BookPoolAsync`, `BookTableAsync` (sau nhánh "ghế của chính mình"),
+    `JoinBookedAsync`, `JoinPoolAsync`; `JoinBackAsync` không đổi;
+  - `Tables/TableDirectory.cs`: `GameIsOpen(gameId)`;
+  - test: `TableHostTests` (bài mới; `Bench` mở `Switches` / `Cache`, `OpenAsync` chờ công tắc được đọc),
+    `GenerationBTablesOnPostgresTests.Booking.cs` (3 bài mới thay bài phương án B), `GenerationBTablesOnPostgresTests.cs`
+    (`ServeAsync` chờ công tắc được đọc: `ReadSwitchAsync`), `TableHostOnPostgresTests`, `LoadGeneratorTests.Tables` (chờ công tắc mở
+    trước khi join);
+  - hợp đồng: `HOP-DONG-BAN-CHOI` §2.10 + bảng §7, `HOP-DONG-LIENG` §2.3 (`315` / JoinRoom của Sunwin), `THIET-KE-BAN-CHOI` §9.
+- **Kiểm** (PostgreSQL thật, build `--no-incremental` 0 cảnh báo, nhánh trên `7a0793e0`):
+  - `TableHostTests` 43/43: game chưa đọc mở ⇒ không ai vào; đọc mở ⇒ vào được; đóng lúc 1001 đang ngồi và 1004 đã đặt chỗ ⇒ JoinRoom của
+    1004 bị từ chối, chỗ trả lại; 1002 / 1003 không đặt, không vào; 0 lệnh `standing` / `open table` / `seat`; 1001 đặt / vào lại bàn mình như cũ;
+  - `GenerationBTablesOnPostgresTests` 22/23 lúc CPU 48 %. Bài đỏ là Poker mua chip "Hệ thống đang bận" (quá ngân sách DB, như P2); chạy
+    riêng lúc CPU 77 % thì ĐẠT. Ba bài mới:
+    - đời B: `315` vào bể, `[3]` vào bể ⇒ đúng từng byte; 0 dòng `card_table` / `card_seat` / `card_round`; sổ không đổi;
+    - Sunwin JSON và MessagePack: như trên;
+    - Poker đóng giữa ván: người mới bị từ chối ở `315` bàn, `315` bể, `[3]` bể; ghế đang ngồi bỏ bài ⇒ `752`, ván `Settled`; 30 nhịp sau
+      vẫn một ván; xu không đổi; đối soát sạch;
+  - Sunwin không đổi ở ca mở: `TableRoomsTests` 60/60; `RoomTileTests` + `*TableFramesTests` 90/90; `TableHostOnPostgresTests` 4/4;
+    LoadGenerator bàn 1/1; `CardBotTableTests` 50/50; Architecture 98/98.
+- **Đột biến** (khôi phục bằng ghi tệp mới, mã băm khớp bản lưu; lượt xanh cuối ở trên):
+  - (a) bỏ chặn ở `315` (`BookPoolAsync` + `BookTableAsync`) ⇒ bài TableHost đỏ (`Booked`), 3 bài PG đỏ (khung `315` "đã đặt");
+  - (b) bỏ chặn ở `[3]` (`JoinPoolAsync` + `JoinBookedAsync`) ⇒ bài TableHost đỏ (`Joined`), 3 bài PG + bài "Poker đóng giữa ván" đỏ
+    (`[3,true]`);
+  - (b2) chỉ bỏ chặn ở `JoinBookedAsync` ⇒ lần đầu KHÔNG bài nào đỏ. Đã thêm vào bài TableHost ca "đặt lúc mở, đóng, rồi JoinRoom", giờ đỏ
+    (`Joined`);
+  - (c) đọc công tắc lỗi coi là mở (`GameSwitchCache.ReadAsync` đặt `_open[game] = true` trong `catch`) ⇒ bài TableHost đỏ (`Joined`).
+- **Cạm bẫy**:
+  - Host test join ngay sau khởi động phải chờ công tắc được ĐỌC mở: game chưa đọc là đóng. `ServeAsync(gid)` làm việc đó cho mọi bài
+    GenerationB; bài TableHost / LoadGenerator chờ `GameSwitchCache.IsOpen`.
+  - Chặn đặt SAU kiểm `TakesSeats` (⇒ `Busy`): đặt trước thì các bài chờ "Busy" lúc slot chưa quét sẽ đỏ.
+  - Bài PG Poker cần `PokerDealing.Plan(...)`: thiếu thì nguồn chia cạn ⇒ lỗi chia, bàn đóng.
+  - Bài Xì Tố "slowest bot" đỏ 3 lượt liền lúc CPU 27–77 %, kể cả khi gỡ HẾT chỗ chặn (đột biến ab). Đây là lỗi sẵn của bài (lead gốc
+    bisect: đỏ từ commit sinh ra nó), gói làm cứng của làn Bàn game bài đang bị giữ. Lượt cuối thì xanh.
+- **Việc sau**: lead cổng gộp gói A. 2005 / 2007 mở trên cổng khi có cả gói A và dây của game (làn Bàn game bài). Làn này tiếp Xóc Đĩa 9
+  (V585), rồi Bầu Cua 14, Mậu Binh 4.
+
 ## 2026-12-15 — Làn Game bài 2, Xóc Đĩa bước XA: bài vàng gid 9, host bản thường nhận bố cục cửa theo mã chuẩn, V585 / V609 đưa 2009 vào mọi database ĐÓNG (nhánh `portal/cards2-xocdia-xa`)
 
 - **Việc**: gói XA của plan Xóc Đĩa 9 → mã chuẩn 2009 (`SevenGates`, lead cổng duyệt 15/12; `go88/HOP-DONG-XOC-DIA` §18 H0–H2). Chỉ
