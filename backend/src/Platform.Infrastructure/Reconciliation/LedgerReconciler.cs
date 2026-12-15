@@ -20,13 +20,18 @@ namespace Platform.Infrastructure.Reconciliation;
 /// that is fine at the current scale and will need checkpoints once the entry table is large.
 /// </remarks>
 /// <param name="liveRules">The live games' rules the live rounds are settled again by; null: the lanes' catalog.</param>
+/// <param name="statementTimeout">
+/// The statement_timeout of its runs' transaction (<see cref="StatementLimit"/>); null: <see cref="StatementTimeout"/>, every run's. The
+/// operator's catch-up alone gives another (<see cref="CatchUpLimit"/>). Whole milliseconds, at least one second.
+/// </param>
 public sealed partial class LedgerReconciler(
     NpgsqlDataSource dataSource,
     OutboxMonitor outboxMonitor,
     IOptions<ReconciliationOptions> options,
     ILogger<LedgerReconciler> logger,
     TimeProvider? timeProvider = null,
-    Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog? liveRules = null)
+    Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog? liveRules = null,
+    TimeSpan? statementTimeout = null)
 {
     /// <summary>Violations listed per check; beyond it one more line counts the rest.</summary>
     public const int MaxListedPerCheck = 100;
@@ -420,6 +425,11 @@ public sealed partial class LedgerReconciler(
     private readonly ReconciliationOptions _options = Validated(options);
 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
+    /// <summary>The statement_timeout its runs set on their transaction: <see cref="StatementTimeout"/>, or the catch-up's <see cref="CatchUpLimit"/>.</summary>
+    public TimeSpan StatementLimit { get; } = WholeSecondOrMore(statementTimeout ?? StatementTimeout);
+
+    private string TransactionSettingsSql => TransactionSettingsSqlFor(StatementLimit);
 
     /// <summary>
     /// Runs every check once, logs the outcome (violations at error level) and how long each check took, and returns the report.

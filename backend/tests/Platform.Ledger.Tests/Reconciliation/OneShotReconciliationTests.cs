@@ -90,6 +90,26 @@ public sealed class OneShotReconciliationTests(PostgresFixture fixture)
         Assert.EndsWith("; it opens no round until it is opened again (game-switch 100 open)", notice, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The load tooling's and the drills' run keeps no row, as before step M5c: it moves no window of the round checks, and shows on no admin
+    /// page. The operator's catch-up keeps its row (CatchUpReconciliationTests). With a row kept before, and one notice to keep.
+    /// </summary>
+    [Fact]
+    public async Task A_run_keeps_no_row_in_report_reconcile_run()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await Accounts.PlayerAsync(db, 1, 1_000, Ct);
+        await ReconcileRunRows.CompletedAsync(db, "4 hours");
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var exit = await OneShotReconciliation.RunAsync(ReconcilerOver(db.App), output, errors, Ct);
+
+        Assert.Equal(OneShotReconciliation.Clean, exit);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM report.reconcile_run"));
+        Assert.DoesNotContain(Lines(output).Concat(Lines(errors)), line => line.Contains(CatchUpReconciliation.Name, StringComparison.Ordinal));
+    }
+
     /// <summary>No database needed: nothing listens on port 1.</summary>
     [Fact]
     public async Task A_run_that_cannot_reach_the_database_exits_2_and_never_says_clean()

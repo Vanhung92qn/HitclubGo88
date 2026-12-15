@@ -547,11 +547,28 @@ if (TABLES && process.env.E2E_KEEP !== '1') {
   if (!back) code = 1;
 }
 if (code === 0 || phases.length > 0) {
+  // The runs kept (report.reconcile_run), counted while nothing else writes them: with E2E_KEEP the worker's job runs on, uncounted.
+  const keptRuns = () => Number(sql(DATABASE, 'SELECT count(*) FROM report.reconcile_run'));
+  const keptBefore = process.env.E2E_KEEP === '1' ? null : keptRuns();
   // The books, as the worker's job reads them.
   const reconciled = spawnSync('dotnet', [dll('Platform.Worker'), 'reconcile'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
   fs.writeFileSync(path.join(artifacts, 'reconcile.txt'), `${reconciled.stdout ?? ''}\n${reconciled.stderr ?? ''}`);
   console.log(`${reconciled.status === 0 ? 'ok  ' : 'FAIL'} the worker's reconciliation: ${(reconciled.stdout ?? '').trim().slice(0, 300)}`);
   if (reconciled.status !== 0) code = 1;
+  if (keptBefore !== null) {
+    // The operator's catch-up (TX MD5 step M5c, docs/VAN-HANH.md §6): the same run, kept — one row more, completed, its notice naming
+    // the command — where `reconcile` above kept none.
+    const afterReconcile = keptRuns();
+    const caughtUp = spawnSync('dotnet', [dll('Platform.Worker'), 'reconcile-catch-up'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
+    fs.writeFileSync(path.join(artifacts, 'reconcile-catch-up.txt'), `${caughtUp.stdout ?? ''}\n${caughtUp.stderr ?? ''}`);
+    const afterCatchUp = keptRuns();
+    const newest = sql(DATABASE, `SELECT concat_ws('|', r.failed IS NULL, EXISTS (SELECT 1 FROM jsonb_array_elements(r.notices) AS n
+                                                                                     WHERE n ->> 'detail' LIKE 'run by the worker''s reconcile-catch-up, %'))
+                                     FROM report.reconcile_run AS r ORDER BY r.id DESC LIMIT 1`);
+    const kept = caughtUp.status === 0 && afterReconcile === keptBefore && afterCatchUp === keptBefore + 1 && newest === 't|t';
+    console.log(`${kept ? 'ok  ' : 'FAIL'} the operator's catch-up: exit ${caughtUp.status}; runs kept ${keptBefore}, after reconcile ${afterReconcile}, after the catch-up ${afterCatchUp} (newest completed|named: ${newest}); ${(caughtUp.stdout ?? '').trim().slice(0, 300)}`);
+    if (!kept) code = 1;
+  }
 }
 if (stoppedEarly.length > 0) {
   console.error(`FAIL a host stopped before the flow was over: ${stoppedEarly.join(', ')} — see ${artifacts}`);

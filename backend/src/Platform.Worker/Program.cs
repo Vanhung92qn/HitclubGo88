@@ -23,6 +23,9 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [E2eTransferCommand.Name] = E2eTransferCommand.RunAsync,
     // One reconciliation on demand, by deploy/scripts/load.sh after a load run (docs/THIET-KE-P5.md §7, V5–V7 and V16).
     [ReconcileCommand.Name] = ReconcileCommand.RunAsync,
+    // The operator's catch-up: one run allowed 100 minutes, kept, when the round checks' windows reach back further than a run every 5
+    // minutes reads (step M5c) — by a person, from docs/VAN-HANH.md.
+    [ReconcileCatchUpCommand.Name] = ReconcileCatchUpCommand.RunAsync,
     // The harness's players on production, marked as test accounts (review P5.6, C-10), by e2e/run.sh.
     [E2eMarkTestAccountCommand.Name] = E2eMarkTestAccountCommand.RunAsync,
     // An operator provisions an account (the sign-up path, chosen grant) while public sign-up is closed on the private

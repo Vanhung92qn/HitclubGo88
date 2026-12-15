@@ -16,7 +16,8 @@ public sealed partial class LedgerReconciler
     /// statement_timeout (V002). The reconciliation has a pool of its own with this for its command timeout
     /// (<see cref="ReconciliationServiceCollectionExtensions.ReconciliationConnectionString"/>), and its transaction runs with this
     /// for its statement_timeout (SET LOCAL, which ends with the transaction): no other statement's limit moves. A statement that
-    /// needs longer still ends the run, which is then reported as one that could not run — never as clean.
+    /// needs longer still ends the run, which is then reported as one that could not run — never as clean. Every run's, the one
+    /// exception the operator's catch-up (<see cref="CatchUpLimit"/>, a reconciler of its own: <see cref="StatementLimit"/>).
     /// </summary>
     public static readonly TimeSpan StatementTimeout = TimeSpan.FromMinutes(2);
 
@@ -40,10 +41,18 @@ public sealed partial class LedgerReconciler
     /// <summary>How many of the slowest checks the run's last timing line names.</summary>
     public const int SlowestNamed = 5;
 
-    // SET takes no parameter: the numbers are this class's own constants (the timeout in milliseconds).
-    private static readonly string TransactionSettingsSql = string.Create(
+    // SET takes no parameter: the numbers are this class's own (the timeout in milliseconds: StatementTimeout, or the operator's
+    // catch-up's CatchUpLimit — StatementLimit).
+    private static string TransactionSettingsSqlFor(TimeSpan statementTimeout) => string.Create(
         CultureInfo.InvariantCulture,
-        $"SET LOCAL statement_timeout = {(long)StatementTimeout.TotalMilliseconds}; SET LOCAL work_mem = '{WorkMem}'; SET LOCAL jit = {Jit}");
+        $"SET LOCAL statement_timeout = {(long)statementTimeout.TotalMilliseconds}; SET LOCAL work_mem = '{WorkMem}'; SET LOCAL jit = {Jit}");
+
+    // Whole milliseconds, as SET writes it, and at least a second: below it, the connection's command timeout (whole seconds) would be 0,
+    // which Npgsql reads as no limit.
+    private static TimeSpan WholeSecondOrMore(TimeSpan limit) =>
+        limit >= TimeSpan.FromSeconds(1) && limit.Ticks % TimeSpan.TicksPerMillisecond == 0
+            ? limit
+            : throw new ArgumentOutOfRangeException(nameof(limit), limit, "a run's statement timeout is whole milliseconds, at least one second");
 
     private const string CountsLabel = "counts";
 

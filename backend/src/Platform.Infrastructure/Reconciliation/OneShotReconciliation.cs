@@ -7,7 +7,9 @@ namespace Platform.Infrastructure.Reconciliation;
 /// One reconciliation for a command line — the worker's <c>reconcile</c>, which deploy/scripts/load.sh runs once a load run
 /// has ended (docs/THIET-KE-P5.md §7, V5–V7 and V16): <see cref="LedgerReconciler"/> once, its outcome in ONE line on the
 /// output, in the words of the reconciler's own log lines, every violation on the error stream, and an exit code a script
-/// branches on. A run that could not happen is never a clean one: it has its own code.
+/// branches on. A run that could not happen is never a clean one: it has its own code. It keeps no row in report.reconcile_run, as
+/// before step M5c: the load tooling's and the drills' runs move none of the windows the rows open (LedgerReconciler.Window.cs), and
+/// show on no admin page. The operator's catch-up, which keeps its row, is <see cref="CatchUpReconciliation"/>.
 /// </summary>
 public static class OneShotReconciliation
 {
@@ -38,6 +40,12 @@ public static class OneShotReconciliation
             return CouldNotRun;
         }
 
+        return await SayAsync(report, output, errors).ConfigureAwait(false);
+    }
+
+    /// <summary>What a run that ended says: its notices and violations on the error stream, its one line; <see cref="Clean"/> or <see cref="NotClean"/>.</summary>
+    internal static async Task<int> SayAsync(ReconciliationReport report, TextWriter output, TextWriter errors)
+    {
         // What the run says beside its verdict (a game left closed by its switch): on the error stream, whatever the verdict.
         foreach (var notice in report.Notices)
         {

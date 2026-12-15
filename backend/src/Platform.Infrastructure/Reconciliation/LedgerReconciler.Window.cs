@@ -16,6 +16,14 @@ namespace Platform.Infrastructure.Reconciliation;
 /// that completed.</para>
 /// <para>ran_at is clock_timestamp() at the row's INSERT, AFTER its run: ran_at − window still overlaps the window of that run (it
 /// opened at its start − window), on the safe side, while a run lasts less than its window.</para>
+/// <para>That is the invariant all of this rests on: a row that says "completed" was written less than the shortest window after its
+/// run's snapshot — ran_at − snapshot &lt; 2 hours. A round that ended after the snapshot is not in that run; the next opens at
+/// ran_at − 2 hours, so it reads that round only while ran_at − 2 hours is before the snapshot. Under it, by induction, no round falls
+/// between two runs, whatever order their rows commit in: a row committed after a run's snapshot is not seen by that run, which then
+/// opens at an older one — wider, never narrower. The runs every 5 minutes keep it by being short (61–91 s on production, 2026-12-15),
+/// not by a check: a statement may run 2 minutes, and there are some 235 (step M5c, the portal lead's H3: not enforced on them). The
+/// operator's catch-up (CatchUpReconciliation, the worker's reconcile-catch-up), whose statements may run far longer, keeps it by a
+/// limit on the whole run (<see cref="CatchUpLimit"/>).</para>
 /// <para>No run completed and kept (a new database, or none in the 7 days the rows are kept: ReconcileRunStore.Kept): the windows read
 /// every round, as before them. least() passes a NULL by, which would make that two hours: hence the coalesce to -infinity.</para>
 /// <para>V212's header says nothing reads report.reconcile_run to decide anything: since M5b these windows do (that file has run and
@@ -26,6 +34,16 @@ namespace Platform.Infrastructure.Reconciliation;
 /// </remarks>
 public sealed partial class LedgerReconciler
 {
+    /// <summary>
+    /// How long the operator's catch-up may take (CatchUpReconciliation, the worker's reconcile-catch-up; step M5c): the whole run —
+    /// it is given up at this — and each of its statements, on its connection and on the server (one number, the portal lead's H2). For
+    /// when the windows reach back further than a run every 5 minutes reads in its 2 minutes a statement, and every such run fails.
+    /// Under the shortest window by more than a quarter of an hour, which is the row written after the run (on the platform's pool, 30 s
+    /// a statement): its ran_at is then less than a window after its snapshot — the invariant the windows rest on (remarks above). Over
+    /// it, the rounds that ended while the run was reading would be read by no run.
+    /// </summary>
+    public static readonly TimeSpan CatchUpLimit = TimeSpan.FromMinutes(100);
+
     // The newest run that completed, or -infinity when none is kept. Read inside the checks' repeatable-read transaction: every window
     // of a run opens from the same row.
     private const string LastCompletedRun =

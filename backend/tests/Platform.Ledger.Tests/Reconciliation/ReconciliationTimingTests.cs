@@ -94,6 +94,46 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
         Assert.Equal("on", reader.GetString(1));
     }
 
+    /// <summary>
+    /// The operator's catch-up (step M5c, the worker's reconcile-catch-up): its reconciler's own pool and transaction allow its limit, an
+    /// hour and forty minutes — and the periodic runs keep their two minutes (the test above, on AddLedgerReconciliation).
+    /// </summary>
+    [Fact]
+    public async Task The_catch_up_runs_on_its_own_pool_whose_statements_may_take_its_limit()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Platform"] = db.AppConnectionString })
+            .Build();
+        var log = new RecordingLogger<LedgerReconciler>();
+        await using var services = new ServiceCollection()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<ILogger<LedgerReconciler>>(log)
+            .AddPlatformDatabase(configuration)
+            .AddLedgerCatchUp(configuration)
+            .BuildServiceProvider();
+        var reconciler = services.GetRequiredService<LedgerReconciler>();
+
+        await reconciler.RunAsync(Ct);
+
+        Assert.Equal((TimeSpan.FromMinutes(100), LedgerReconciler.CatchUpLimit), (LedgerReconciler.CatchUpLimit, reconciler.StatementLimit));
+        var said = RunLine().Match(Assert.Single(log.Records, r => RunLine().IsMatch(r.Message)).Message);
+        Assert.Equal(("6000", "100min", "256MB", "off"), (said.Groups["command"].Value, said.Groups["server"].Value, said.Groups["workmem"].Value, said.Groups["jit"].Value));
+        var own = new NpgsqlConnectionStringBuilder(services.GetRequiredKeyedService<NpgsqlDataSource>(ReconciliationServiceCollectionExtensions.PoolKey).ConnectionString);
+        Assert.Equal((6000, 2), (own.CommandTimeout, own.MaxPoolSize));
+    }
+
+    /// <summary>A command timeout of 0 is no limit to Npgsql: below a second, or not whole, a limit is refused, not rounded.</summary>
+    [Fact]
+    public void A_reconcilers_limit_below_a_second_or_not_whole_is_refused()
+    {
+        const string Deployed = "Host=postgres;Database=platform;Username=platform_app;Password=secret";
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReconciliationServiceCollectionExtensions.ReconciliationConnectionString(Deployed, TimeSpan.FromMilliseconds(500)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReconciliationServiceCollectionExtensions.ReconciliationConnectionString(Deployed, TimeSpan.FromMilliseconds(1500)));
+        Assert.Equal(1, new NpgsqlConnectionStringBuilder(ReconciliationServiceCollectionExtensions.ReconciliationConnectionString(Deployed, TimeSpan.FromSeconds(1))).CommandTimeout);
+    }
+
     [Fact]
     public void The_reconciliations_connection_string_is_the_platforms_with_two_minutes_a_command()
     {

@@ -21,7 +21,19 @@ public static class ReconciliationServiceCollectionExtensions
     /// supplement of the worker's start (<see cref="StatisticsSupplementAtStart"/>, on the platform's pool). Requires <c>AddPlatformDatabase</c> and a
     /// <see cref="TimeProvider"/>. A missing connection string stops the host at startup.
     /// </summary>
-    public static IServiceCollection AddLedgerReconciliation(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddLedgerReconciliation(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddLedgerReconciliation(configuration, LedgerReconciler.StatementTimeout);
+
+    /// <summary>
+    /// As <see cref="AddLedgerReconciliation(IServiceCollection, IConfiguration)"/>, for the operator's catch-up (the worker's
+    /// reconcile-catch-up, <see cref="CatchUpReconciliation"/>): its reconciler's statements, on its pool and on the server, may run
+    /// <see cref="LedgerReconciler.CatchUpLimit"/>. For a one-shot command alone, which starts no hosted service: the periodic job
+    /// registered beside would run with it.
+    /// </summary>
+    public static IServiceCollection AddLedgerCatchUp(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddLedgerReconciliation(configuration, LedgerReconciler.CatchUpLimit);
+
+    private static IServiceCollection AddLedgerReconciliation(this IServiceCollection services, IConfiguration configuration, TimeSpan statementTimeout)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var connectionString = configuration.GetConnectionString(DatabaseServiceCollectionExtensions.ConnectionStringName)
@@ -30,14 +42,15 @@ public static class ReconciliationServiceCollectionExtensions
 
         services.AddOptions<ReconciliationOptions>().Bind(configuration.GetSection(ReconciliationOptions.SectionName));
         services.TryAddSingleton<OutboxMonitor>();
-        var pooled = ReconciliationConnectionString(connectionString);
+        var pooled = ReconciliationConnectionString(connectionString, statementTimeout);
         services.AddKeyedSingleton(PoolKey, (_, _) => NpgsqlDataSource.Create(pooled));
         services.AddSingleton(provider => new LedgerReconciler(
             provider.GetRequiredKeyedService<NpgsqlDataSource>(PoolKey),
             provider.GetRequiredService<OutboxMonitor>(),
             provider.GetRequiredService<IOptions<ReconciliationOptions>>(),
             provider.GetRequiredService<ILogger<LedgerReconciler>>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(),
+            statementTimeout: statementTimeout));
         services.AddSingleton<ReconcileRunStore>();
         // The periodic job runs it before its first run: every rolled-up day read with its table-stack rounds, those the release
         // before V505 rolled up included.
@@ -52,11 +65,20 @@ public static class ReconciliationServiceCollectionExtensions
     /// for its command timeout in place of Npgsql's thirty seconds — which every other pool keeps — and at most
     /// <see cref="MostConnections"/> connections. One connection at a time, a run every few minutes: nothing else borrows from it.
     /// </summary>
-    public static string ReconciliationConnectionString(string connectionString)
+    public static string ReconciliationConnectionString(string connectionString) =>
+        ReconciliationConnectionString(connectionString, LedgerReconciler.StatementTimeout);
+
+    /// <summary>As <see cref="ReconciliationConnectionString(string)"/>, with <paramref name="statementTimeout"/> (whole seconds) for its command timeout.</summary>
+    public static string ReconciliationConnectionString(string connectionString, TimeSpan statementTimeout)
     {
+        if (statementTimeout < TimeSpan.FromSeconds(1) || statementTimeout.Ticks % TimeSpan.TicksPerSecond != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(statementTimeout), statementTimeout, "a command timeout is whole seconds, at least one");
+        }
+
         var builder = new NpgsqlConnectionStringBuilder(DatabaseServiceCollectionExtensions.WithPlatformDefaults(connectionString))
         {
-            CommandTimeout = checked((int)LedgerReconciler.StatementTimeout.TotalSeconds),
+            CommandTimeout = checked((int)statementTimeout.TotalSeconds),
             MaxPoolSize = MostConnections,
         };
         return builder.ConnectionString;
