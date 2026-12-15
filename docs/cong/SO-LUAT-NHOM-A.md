@@ -2198,9 +2198,9 @@ Nguồn:
 | Jackpot | 2 ×4 · 3 ×25 · 4 ×100 · 5 = hũ; mầm 500K / 5 tr / 50 tr | như vậy (Q3) | KHỚP |
 | **Wild** | 2 / 3 / 4 / 5 Wild = 8 / 50 / 1.000 / **8.000** | 8 / 50 / 1.000 / **5.000** (`ThanTaiClassicMachine.cs:25`; ảnh Sunwin in "2 - 5000", Q4) | **KHÁC** → theo Go88 [CHỦ 2026-12-13, A19] |
 | **Wild thay gì** | Ảnh (khung `thantai_bangthuong_2`): "Wild có thể thay thế cho tất cả các biểu tượng (trừ Scatter và Bonus)" ⇒ thay cả Jackpot. Khung `thantai_bangthuong_3`: "Tổ hợp trả thưởng chỉ tính giá trị cao nhất trên một dòng" | Không thay Jackpot (Q5): `LinePays` ném lỗi nếu Wild được thay ký hiệu hũ; ảnh Sunwin cùng chữ | **KHÁC** → bản 2204 theo ảnh [lead chốt 14/12]: Wild thay cả Jackpot; dòng đủ 5 ô Jackpot / Wild nổ hũ; dòng 5 Wild lấy giá cao hơn giữa 8.000 × cược dòng và hũ. Bản Sunwin 204 giữ Q5 |
-| Scatter (bất kỳ ô) | 3 / 4 / 5 ⇒ 3 / 6 / 18 lượt miễn phí | như vậy (`ThanTaiGrid.FreeSpinsFor`, `ThanTaiGrid.cs:54-60`) | KHỚP |
+| Scatter (bất kỳ ô) | 3 / 4 / 5 ⇒ 3 / 6 / 18 lượt miễn phí | như vậy (`ThanTaiGrid.FreeSpinsFor`, `ThanTaiGrid.cs:51-57`) | KHỚP |
 | Bonus (bất kỳ ô) | ≥ 3 ⇒ vòng thưởng "Lì Xì Hải Lộc"; hệ số 1x-2x-3x / 2x-3x-4x / 3x-4x-5x | vòng "Dragon Treasure", cùng hệ số (`ThanTaiGrid.cs:39-45`) | KHỚP (khác tên) |
-| Dòng · X2 | 25 dòng; X2 1.000 → 1.980 | 25; 1,98 | KHỚP |
+| Dòng · X2 | 25 dòng; X2 1.000 → 1.980; ảnh không ghi trần, client tự dừng sau 3 lần chọn (T750/X2Controller.ts:122-125) | 25; 1,98; trần 5 | KHỚP; trần: bản 2204 = 3 theo client [lead chốt 15/12], Sunwin giữ 5 |
 
 Tác động của giải 5 Wild = 8.000 [SUY: tính tay theo trọng số ở THIET-KE-SLOT-LON §3, Wild 90/1.000 mọi cuộn; 5 Wild thắng mọi giải
 khác của dòng nên phần tăng chỉ là 3.000 × xác suất 5 Wild]:
@@ -2287,19 +2287,21 @@ Soát bằng mô phỏng (máy chạy hũ thật: mầm, góp, nổ về mầm; 
 
 Bản đầu của công cụ tính tần suất nổ bằng 25 × một dòng; mô phỏng lệch (1/15.231 so với 1/15.773 ở A) nên đã sửa sang "ít nhất một
 dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 từng ghim 1/72.631 và 93,577% (25 × một
-dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiClassicMachine.cs:99-117`, `SlotSpinStore.cs:348`), nên
+dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiClassicMachine.cs:102-120`, `SlotSpinStore.cs:348`), nên
 bài 204 giờ tính hũ theo lưới (`PopReckoning`) và ghim 1/75.627, 93,566%. Hành vi Sunwin không đổi.
 
 #### Mã và phép kiểm bản 2204 [lead cổng duyệt plan 15/12, Q1–Q7; nhánh `portal/thantai-2204`]
 
 Mã:
-- Tách họ trước khi thêm bản (CLAUDE.md §2): tầng họ `ThanTaiGrid` (ký hiệu, 25 đường, lượt miễn phí, vòng thưởng, X2, mức cược); bản
+- Tách họ trước khi thêm bản (CLAUDE.md §2): tầng họ `ThanTaiGrid` (ký hiệu, 25 đường, lượt miễn phí, vòng thưởng, mức cược); bản
   Sunwin `Classic/ThanTaiClassicMachine` (204) và dây `ThanTaiClassicWire`; bản mới `WildPops/ThanTaiWildPopsMachine`.
 - Số thứ tự dòng là của bản: mỗi bản đánh số 25 đường như client của nó vẽ. Client Hitclub/Go88 ghi cứng bảng dòng
   (T075/LinesBgController.ts:10; lịch sử T750/LSCView_ThanTai.ts:33), không nhận `ls` từ 1300, và hàng 0 của bảng là hàng TRÊN. Đọc
   ngược lại, đó là 25 đường của Sunwin với `lid` 3↔4 và 9↔10 đổi chỗ (cùng bảng Hải Tặc Sunwin, [`../HOP-DONG-SLOT-LON.md`](../HOP-DONG-SLOT-LON.md)
   §12). Bản 2204 giữ bảng đó: dòng trúng vẽ đúng ô, người chọn 4 hoặc 10 dòng được tính trên đúng đường client vẽ, và `lid` trong sổ
   lượt, lịch sử là `lid` của client. RTP không đổi (cùng 25 đường); làn TX MD5 phát hiện khi viết hợp đồng dây slot lớn đời B (15/12).
+- Trần X2 cũng là của bản: Sunwin 5 (Q11); 2204 là 3, như client tự dừng sau lần chọn thứ ba (T750/X2Controller.ts:122-125), lead chốt
+  15/12 vì ảnh không ghi trần. Server không nhận lần thứ tư mà client không bao giờ gửi.
 - Trước khi tách: bài vàng `SlotMachinesGoldenTests` băm 3.000 lượt mỗi mức của cả 8 bản slot (199 … 2202). Tách và thêm bản xong, băm
   không đổi.
 - Đọc dòng: `LinePays(…, wildStandsForJackpot: true)`. Chỉ bảng bật tường minh mới cho Wild thay ký hiệu hũ; bảng 204 vẫn bị chặn (Q5).

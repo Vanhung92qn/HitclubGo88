@@ -202,7 +202,7 @@ public sealed class ThanTaiWildPopsMachineTests
         Assert.Equal(Gid, machine.GameId);
         Assert.Equal(Sunwin.Stakes, machine.Stakes);
         Assert.Same(LuckyCatTreasure, machine.Bonus);
-        Assert.Same(X2, machine.Gamble);
+        Assert.Same(ThanTaiWildPopsMachine.X2, machine.Gamble);
         Assert.True(machine.HasFreeSpins);
         Assert.True(machine.JackpotBots);
         Assert.Null(machine.Chain);
@@ -251,6 +251,18 @@ public sealed class ThanTaiWildPopsMachineTests
         // A forced pop on lid 10 lays its Jackpots where the client draws lid 10.
         var laid = Machine.DrawJackpot(new SeededRandom(10), [10]);
         Assert.All(Enumerable.Range(0, 5), reel => Assert.Equal(Jackpot, laid[((2 - drawn[10][reel]) * 5) + reel]));
+    }
+
+    /// <summary>
+    /// X2 stops after three winning picks, as the Hitclub and Go88 clients do on their own (T750/X2Controller.ts:122-125); Sunwin's takes
+    /// five. Both keep 198 of a hundred a win.
+    /// </summary>
+    [Fact]
+    public void Its_x2_takes_three_winning_picks_at_the_most_as_its_client_does()
+    {
+        Assert.Equal(3, ((ISlotMachine)Machine).Gamble!.MostPicks);
+        Assert.Equal(5, ((ISlotMachine)Sunwin).Gamble!.MostPicks);
+        Assert.Equal(1_980, Gamble.Next(1_000));
     }
 
     [Fact]

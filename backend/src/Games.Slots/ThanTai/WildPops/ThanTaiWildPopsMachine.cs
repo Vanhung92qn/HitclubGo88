@@ -53,6 +53,12 @@ public sealed class ThanTaiWildPopsMachine(short gameId) : ISlotMachine
     private static readonly WeightedSymbols[] Reels = [Reel, Reel, Reel, Reel, Reel];
 
     /// <summary>
+    /// X2 as the Hitclub and Go88 clients play it: after a third pick they stop on their own and take the credit (T750/X2Controller.ts:122-125;
+    /// Hitclub's T751 the same), so three winning picks at the most. The rule images print no ceiling: lead 2026-12-15.
+    /// </summary>
+    public static readonly Gamble X2 = new(mostPicks: 3);
+
+    /// <summary>
     /// The lines as the Hitclub and Go88 clients number and draw them, copied as they stand: lid k is <c>linesData[k]</c> of
     /// T075/LinesBgController.ts:10 (Go88; Hitclub's the same, and the history's T750/LSCView_ThanTai.ts:33, LSHView_ThanTai.ts:33). The
     /// client sends no table and reads none: 1300 carries no <c>ls</c> it draws from. There row 0 is the TOP one

@@ -53,6 +53,9 @@ public sealed class ThanTaiClassicMachine : ISlotMachine
 
     private static readonly WeightedSymbols[] Reels = [Reel, Reel, Reel, Reel, Reel];
 
+    /// <summary>Emerald X2: five winning picks at the most, then the credit is paid out (Q11).</summary>
+    public static readonly Gamble X2 = new(mostPicks: 5);
+
     /// <summary>
     /// Each line's row on reels 1 to 5, row 0 the bottom one (the prefab's cells sit at y 90, 270, 450), indexed by the
     /// client's lid: line n is lid n − 1. Read off thantai_bangthuong_3.png; the client takes them from 1300's <c>ls</c>.

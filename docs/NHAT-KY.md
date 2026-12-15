@@ -6,7 +6,7 @@ Mục mới nhất ở trên cùng.
 ## 2026-12-15 — Thần Tài bản Hitclub/Go88 `WildPops` (mã chuẩn 2204): tách họ, máy, dòng theo client, quyết toán "hũ hoặc giải" trên mọi host, công tắc đóng (nhánh `portal/thantai-2204`)
 
 - **Việc**: plan Thần Tài 2204, lead cổng duyệt 2026-12-15 kèm điều kiện Q1–Q7 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §22,
-  mục "Mã và phép kiểm bản 2204"). Năm commit T0–T4. Dây đời B và `HistorySymbols` của 2204: làn Phương ngữ cổng.
+  mục "Mã và phép kiểm bản 2204"). Sáu commit T0–T5. Dây đời B và `HistorySymbols` của 2204: làn Phương ngữ cổng.
 - **T0, riêng, trước mọi sửa mã**: `SlotMachinesGoldenTests` băm lượt quay của 8 bản slot (199, 202, 204, 205, 217, 218, 219, 2202).
   - Mỗi bản: 3.000 lượt mỗi mức, hạt cố định; ít dòng hơn chỉ ở bản nhận ít dòng; lệnh nổ mỗi 500 lượt; vòng thưởng; chuỗi miễn phí Hải Tặc.
   - Hai lần chạy cùng băm. Đột biến 5 J của 204 từ 10 lên 11 ⇒ chỉ 204 đỏ.
@@ -38,8 +38,12 @@ Mục mới nhất ở trên cùng.
   - RTP không đổi: cùng 25 đường, các ghim của `ThanTaiWildPopsRtpTests` giữ nguyên (đi lưới theo bảng của máy).
   - Bài mới `Its_lines_are_numbered_as_its_client_draws_them`: bảng chép riêng từ client; dòng 5 Wild theo đường client vẽ cho `lid` 3 là
     dòng 3 (Sunwin: dòng 4); lệnh nổ `lid` 10 đặt Jackpot đúng đường client vẽ.
+- **T5, trần X2 theo client của bản** [lead chốt 15/12: ảnh không ghi trần]:
+  - Client Hitclub/Go88 tự dừng X2 sau lần chọn thứ ba (T750/X2Controller.ts:122-125; Hitclub T751 giống, chỉ khác đường import).
+  - `ThanTaiGrid` bỏ `X2`. `ThanTaiClassicMachine.X2` giữ trần 5 (Q11); `ThanTaiWildPopsMachine.X2` trần 3, như `HaiTacMachine.X2`.
+  - Bài mới `Its_x2_takes_three_winning_picks_at_the_most_as_its_client_does`.
 - **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi; `tsc` web admin sạch):
-  - `Games.Slots.Tests` 584/584 (2204 vào mọi bài lặp `SlotMachines.All`: trả số nguyên, auto thua trắng, bot không nổ). Architecture
+  - `Games.Slots.Tests` 585/585 (2204 vào mọi bài lặp `SlotMachines.All`: trả số nguyên, auto thua trắng, bot không nổ). Architecture
     98/98. GameHost `SlotBotPlanTests` 5/5, `SlotWireTableTests` 3/3, `SlotBotDriverTests` 7/7.
 - **PostgreSQL, lead chạy** (ở đây chỉ build):
   - `ThanTaiWildPopsSpinStoreTests` (mới, 3 bài):
@@ -58,6 +62,7 @@ Mục mới nhất ở trên cùng.
     (chỉ bài bảng 2204 đỏ, bài 204 và băm vàng xanh); bỏ chặn của `AgainstPool`.
   - T4, đã chạy, cả 3 đỏ: chép bảng client không đọc ngược hàng (3 bài); lệnh nổ theo bảng chưa đọc ngược (2 bài); đọc dòng theo bảng chưa
     đọc ngược (4 bài).
+  - T5, đã chạy, cả 2 đỏ: trần 2204 lên 4 (bài X2 mới); trần Sunwin xuống 3 (bài X2 mới, `PickBonusTests`, băm vàng 204).
   - T3, cần PostgreSQL, gửi lead dạng bản vá: không gọi `AgainstPool`; gọi cả cho bot; đọc hũ trước khoá; đọc lại không qua `AgainstPool`;
     V608 mở công tắc.
 - **Cạm bẫy**:

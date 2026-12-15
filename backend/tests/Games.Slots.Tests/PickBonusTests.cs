@@ -1,4 +1,5 @@
 using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 
 namespace Games.Slots.Tests;
 
@@ -110,7 +111,7 @@ public sealed class PickBonusTests
         Assert.Equal(1, Gamble.Next(1));
         Assert.Equal(0, Gamble.Next(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Gamble.Next(-1));
-        Assert.Equal(5, ThanTaiGrid.X2.MostPicks);
+        Assert.Equal(5, ThanTaiClassicMachine.X2.MostPicks);
     }
 
     [Fact]
