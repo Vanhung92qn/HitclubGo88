@@ -1,6 +1,7 @@
 # Hợp đồng dây — Poker đời B (Go88, Hitclub; gid 6)
 
-Ngày: 2026-12-14 · Trạng thái: lead cổng soát ĐẠT ở mức nháp 2026-12-14, đã trả lời L1–L4 (Giai đoạn 1 của làn Game bài 2; gộp cùng mã ở Giai đoạn 2) — dây trong bàn Poker của client đời B và
+Ngày: 2026-12-14 · Trạng thái: lead cổng soát ĐẠT ở mức nháp 2026-12-14, đã trả lời L1–L4 (Giai đoạn 1 của làn Game bài 2). Giai đoạn 2
+(2026-12-15): mã nối D1–D6 xong, gửi lead cổng soát (§18; công tắc 6 vẫn đóng trên hai cổng) — dây trong bàn Poker của client đời B và
 chỗ khác hợp đồng Sunwin. Khung bàn chung (sảnh, đặt phòng, vào / ra, `200`, `203`, `204`, `5`, `698`, `699`, `205`, chat, lỗi) KHÔNG
 viết ở đây: hợp đồng khung bàn đời B `HOP-DONG-BAN-CHOI` của làn Bàn game bài (thư mục này; chưa có lúc viết).
 
@@ -99,7 +100,7 @@ Viết ở `HOP-DONG-BAN-CHOI` (làn Bàn game bài). Poker dùng các khung đ�
 |---|---|---|
 | Sảnh `300` | `[6,"Simms","channelPlugin",{cmd:300, aid:"1", gid:6}]` — `aid` là **chuỗi** | PKR:28-35 |
 | Vào bàn có mua chip | `[3,"Simms",rid,pwd,null,{m}]` (6 phần tử) khi chơi nhanh ở Liêng / Xì Tố / Poker; đặt phòng thường mở popup mua chip trước | GPM:378-386; `scripts/T070/BaseScene.ts:393-416` (Hitclub `:404-…`) |
-| `202` phần chung | `b`, `gS`, `rmT`, `aid`, `Mu`, `hpwd`, `tfeg`, `mMBI`, `MMBI`, `ps[]` (`uid`, `C`, `m`, `pS`, `sit`, `dn`, `r`, `pid`, `pi`, `As`, `rM`, `a`, `id`, `cb`), `cH` | PKC:154-178; GC:338-362, :405-439 |
+| `202` phần chung | `b`, `gS`, `rmT`, `aid`, `Mu`, `hpwd`, `tfeg`, `mMBI`, `MMBI`, `ps[]` (`uid`, `C`, `m`, `pS`, `sit`, `dn`, `r`, `pid`, `pi`, `As`, `rM`, `a`, `id`, `cb`), `cH`. Đời B: `a` là `""` trên mọi dòng, như mọi bàn đời B (`HOP-DONG-BAN-CHOI` §3.3) | PKC:154-178; GC:338-362, :405-439 |
 | `699` mua chip | Lên `{cmd:699, m}` (PKR:49-55; gọi ở PKC:1335-1339). Xuống `{uid, m}` ⇒ chip ghế (GC:291-295 → :558-572) | |
 | `698` BẮT ĐẦU | `getCmdStart()` = `START_GAME_CARD` 698 (GC:1033-1035); Poker không ghi đè | |
 | `310` | `As{vip,gold,chip,safe}`: Poker đặt `gameRutTien = true` (PKC:73) ⇒ `_realMoney = gold` (GC:936-948) | |
@@ -132,11 +133,19 @@ lật lá chung bằng `MauBinhCheckCard.getMark` (PKC:632-706) — bộ chấm 
 | `ps[i].pS` | GC:412 → PV | 0, 1 Úp … 5 Tất tay, **6 = tới lượt** (:235, :567) | Giống |
 | `ps[i].cb` | GC:435-438 (chỉ ở `VIEWING`) | cược của ghế trong vòng hiện tại | Giống |
 
-**`202` ở `gS` 4 mà không có ván để kể** (trước khi `Begin` kể chia bài, hoặc pha kết quả sau `752` khi bàn chưa về chờ): Sunwin gửi
-`PokerFrames.Snapshot` (không `cmc`, `pi` = được chia). Trên đời B khung đó làm `TypeError` ở :599 (thiếu `cmc`) hoặc ở :273 (dòng mình
-`pi` mà không `cs`), bỏ dở `setCurrentBetStateForPlayers`, dấu D/SB/BB, `updateReadyStatus`. [ĐỊNH NGHĨA] Đời B gửi `cmc:[]` và mọi
-dòng `pi:false` cho khung này: trang vẽ bàn xem, không lá, rồi `754` / `750` kế tiếp đưa nó vào ván sau [SUY]. Lead đồng ý (câu L3,
-2026-12-14). e2e đo hai thời điểm: vào trước khi chia, và vào giữa pha kết quả sau `752`. Kết quả đo ghi vào đây khi nối (§18).
+**`202` ở `gS` 4 mà không có ván để kể**: Sunwin gửi `PokerFrames.Snapshot` (không `cmc`, `pi` = được chia). Trên đời B khung đó làm
+`TypeError` ở :599 (thiếu `cmc`) hoặc ở :273 (dòng mình `pi` mà không `cs`), bỏ dở `setCurrentBetStateForPlayers`, dấu D/SB/BB,
+`updateReadyStatus`. [ĐỊNH NGHĨA] Đời B gửi `cmc:[]` và mọi dòng `pi:false` cho khung này: trang vẽ bàn xem, không lá, rồi `754` / `750`
+kế tiếp đưa nó vào ván sau [SUY]. Lead đồng ý (câu L3, 2026-12-14).
+
+🔴 **Sửa bản nháp (đo khi nối, 2026-12-15).** Bản nháp kể pha kết quả sau `752` vào đây — **sai**. Ở pha chờ và pha kết quả bàn gửi
+`202` của bàn chờ, `gS` **1** (`TableActor.Seats.cs:398-401`: "never resume in a result phase") — không `cmc`, mọi `pi:false`, như
+bàn chờ của mọi game. Khung `gS` 4 không ván chỉ ra khi bàn đang giữ một ván chưa kể (đang ghi ký quỹ, hoặc đã chia mà chưa kể `750`:
+`WatchOf` trả null, `PokerRound.cs:142`) hoặc đang ghi quyết toán (`TableActor.Seats.cs:431-463` rơi về `TellPlain(…, Playing, …)`).
+Đo: vào bàn ở pha kết quả ⇒ `202` `gS` 1, không `cmc`, mọi dòng `a:""`, `pi:false` (bài PostgreSQL
+`GenerationBTablesOnPostgresTests.Poker.cs`). Khung `gS` 4 không ván: bản vàng ở `PokerGenerationBFramesTests` (`cmc:[]`, mọi `pi:false`,
+`a:""`) và bài chạy ngẫu nhiên đời B (`PokerTableRunTests`, đếm "plain 202 of a round" khi gặp); bài PostgreSQL không dừng được bàn giữa
+lúc ghi ký quỹ nên không vào bàn đúng lúc đó.
 
 Ghế được chia thì vào `this.players`, ghế không được chia vào hàng chờ (`locPlayingPlayer`, GC:885-907, gọi ở :285 và ở `750` :743);
 người ngồi vào giữa ván cũng vào hàng chờ (GC:419-426; Poker và Xì Tố chặn cả lúc đang chia). Hàng chờ chỉ về bàn ở `handlePendingPlayers`
@@ -303,7 +312,8 @@ Như Sunwin (`../../HOP-DONG-POKER.md` §8), không có ô mới mang lá:
 | `753.cmc`, `202.cmc`, `752.cmc` | lá chung đã tới lúc lật | cả bàn |
 | `752.*.cs`, `*.rh`, `*.ph` | ghế còn bài lúc so bài | cả bàn |
 
-`iw` và chỗ giữ `{uid:""}` không mang gì của bài. `202` ở pha kết quả gửi `pi:false` cho mọi dòng (§4) nên không cần `cs` của ai.
+`iw` và chỗ giữ `{uid:""}` không mang gì của bài. `202` ở pha kết quả là `202` của bàn chờ (`gS` 1, §4), `202` không ván ở `gS` 4 gửi
+`pi:false` cho mọi dòng, nên cả hai không cần `cs` của ai.
 Chốt (Giai đoạn 2): bộ soi bất-can-thiệp của Sunwin chạy trên dây đời B — đổi lá chung chưa lật và lá của ghế khác ⇒ mọi khung tới X giống
 từng byte tới lúc lá đó lật. Đột biến: `753` gửi trước một lá của vòng sau ⇒ đỏ.
 
@@ -371,8 +381,11 @@ từ 1; `iw`.
 - H2. Không có: luật và `PokerRound` giữ nguyên; không kẹp (§11).
 
 **Dây** (đời B; cách gắn theo khung bàn chung của làn Bàn game bài):
-- D1. `IPokerWire` chọn một lần trong `SocketDialects`: Sunwin (`PokerFrames` như nay) và đời B. Các kiểu khung (`PokerFrameTypes.cs`)
-  dựng qua dây; `ToWire()` của seam đông cứng giữ chữ ký.
+- D1. Như Sâm và Tiến Lên trên main (không có `IPokerWire`): `PokerGame(TableWireKind)` nhận dây của host lúc đăng ký
+  (`CardTableHosting`, `configuration.CardTablesWire()`), `PokerRound` mang nó sang từng ván; `PokerFrames` có quá tải theo
+  `TableWireKind`, quá tải Sunwin cũ gọi nó với `Sunwin` nên khung Sunwin giữ nguyên byte. `202` đọc `TableSnapshot.Wire`. Các kiểu khung
+  (`PokerFrameTypes.cs`) mang dây; `ToWire()` của seam đông cứng giữ chữ ký. Bot đọc cả hai dây (`PokerBotPlayer.TurnOf`: `tP {uid:""}` là
+  "không ai tới lượt").
 - D2. `pots[].id` = chỉ số + 1 ở `202`, `753`, `752`.
 - D3. `tP` / `fP` luôn có: `{uid:""}` ở `750`, `753`, `752` theo §6, §8, §9.
 - D4. `202` ở `gS` 4: `cmc` luôn là mảng; dòng mình `pi` chỉ khi có `cs`; khung không ván: `cmc:[]`, mọi `pi:false`.
