@@ -31,7 +31,8 @@ internal readonly record struct VoltaSideTotals(long HomeMoney, long AwayMoney, 
 
 /// <summary>
 /// A match as a Volta page is told it: the provider's teams, logos and finish; the start <b>as shown</b> (<see cref="VoltaMatches.ShownStart"/>);
-/// the winner once the round mirror holds the result; the totals on each side. Pure data.
+/// the winner once the round mirror holds the result; the totals on each side; and, as the feed last wrote them, the match's MD5, the result
+/// code it hashes and its clip (the generation-B wire's; Sunwin's reads none of the three). Pure data.
 /// </summary>
 internal sealed record VoltaMatchShown(
     long EventId,
@@ -43,7 +44,10 @@ internal sealed record VoltaMatchShown(
     string? HomeLogo,
     string? AwayLogo,
     VoltaGate? Winner,
-    VoltaSideTotals Totals);
+    VoltaSideTotals Totals,
+    string? Hash = null,
+    string? ResultCode = null,
+    string? VideoLink = null);
 
 /// <summary>
 /// Which match a Volta page shows and how (pure). The provider sends one match a frame — the newest: the one coming up, playing, or just
@@ -78,7 +82,7 @@ internal static class VoltaMatches
         var totals = ours is null ? VoltaSideTotals.None : VoltaSideTotals.Of(table).Plus(guests);
         return new VoltaMatchShown(
             match.EventId, match.Home, match.Away, match.StartsAt, ShownStart(match.StartsAt, ours, clientLock), match.FinishesAt,
-            match.HomeLogo, match.AwayLogo, WinnerOf(match.EventId, table, results), totals);
+            match.HomeLogo, match.AwayLogo, WinnerOf(match.EventId, table, results), totals, match.Hash, match.ResultCode, match.VideoLink);
     }
 
     /// <summary>

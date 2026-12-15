@@ -17,20 +17,26 @@ internal static class VoltaClassicFrames
     public const string LeagueName = "Volta League";
 
     /// <summary>The frame of the page's match socket: <c>{"t":"current","d":"&lt;the leagues, as a JSON string&gt;"}</c> (r006/VoltaSocket.ts:63-76).</summary>
-    public static string Current(VoltaMatchShown? match, DateTimeOffset now) =>
-        new JsonObject { ["t"] = "current", ["d"] = Leagues(match, now).ToJsonString() }.ToJsonString();
+    public static string Current(VoltaMatchShown? match, DateTimeOffset now) => Current(match is null ? null : Match(match, now));
+
+    /// <summary>The frame of the page's match socket with <paramref name="match"/> as a wire wrote it (<see cref="IVoltaClassicWire.MatchOf"/>).</summary>
+    public static string Current(JsonObject? match) =>
+        new JsonObject { ["t"] = "current", ["d"] = Leagues(match).ToJsonString() }.ToJsonString();
 
     /// <summary>
     /// The leagues: the one Volta league with the match the page is shown, or with none before the feed saw one. The REST list
     /// (<c>/volta</c>) is this same array, sent as it is (r006/VoltaSocket.ts:69-76).
     /// </summary>
-    public static JsonArray Leagues(VoltaMatchShown? match, DateTimeOffset now) =>
+    public static JsonArray Leagues(VoltaMatchShown? match, DateTimeOffset now) => Leagues(match is null ? null : Match(match, now));
+
+    /// <summary>The leagues with <paramref name="match"/> as a wire wrote it (<see cref="IVoltaClassicWire.MatchOf"/>), or with none.</summary>
+    public static JsonArray Leagues(JsonObject? match) =>
     [
         new JsonObject
         {
             ["0"] = VoltaFeedLeague,
             ["1"] = LeagueName,
-            ["2"] = match is null ? new JsonArray() : new JsonArray(Match(match, now)),
+            ["2"] = match is null ? new JsonArray() : new JsonArray(match),
         },
     ];
 

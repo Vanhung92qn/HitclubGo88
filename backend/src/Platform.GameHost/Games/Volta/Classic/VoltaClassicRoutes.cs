@@ -82,8 +82,11 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     }
 
     /// <summary><c>/volta</c>: the leagues with the match shown, as the socket tells them (a plain array).</summary>
-    private static IResult Matches(VoltaBoard board, VoltaVirtualTable guests, TimeProvider time) =>
-        Json(VoltaClassicFrames.Leagues(Shown(board.ReadOf(Game), guests, time.GetUtcNow()), time.GetUtcNow()));
+    private static IResult Matches(VoltaBoard board, VoltaVirtualTable guests, IVoltaClassicWire wire, TimeProvider time)
+    {
+        var now = time.GetUtcNow();
+        return Json(VoltaClassicFrames.Leagues(MatchOf(wire, Shown(board.ReadOf(Game), guests, now), now)));
+    }
 
     private static IResult Statistics(VoltaBoard board) => Text(VoltaClassicBodies.Statistics(ResultsOf(board.ReadOf(Game))));
 
@@ -294,7 +297,11 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
         var page = new VoltaSocket(
             socket, player, Game,
-            () => VoltaClassicFrames.Current(Shown(board.ReadOf(Game), guests, time.GetUtcNow()), time.GetUtcNow()),
+            () =>
+            {
+                var now = time.GetUtcNow();
+                return VoltaClassicFrames.Current(MatchOf(wire, Shown(board.ReadOf(Game), guests, now), now));
+            },
             text => VoltaClassicFrames.PingOf(text) is { } n ? VoltaClassicFrames.Pong(n) : null,
             time, loggers.CreateLogger<VoltaSocket>());
         using var membership = sockets.Join(page);
@@ -306,6 +313,10 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         read.View is { } view
             ? VoltaMatches.Current(read.Matches, view.Table, view.Results, guests.TotalsOf(Game, view.Table.Round, now), ClientLock)
             : null;
+
+    /// <summary>The match shown as the host's wire writes it for the page; null before the feed saw one.</summary>
+    private static JsonObject? MatchOf(IVoltaClassicWire wire, VoltaMatchShown? shown, DateTimeOffset now) =>
+        shown is null ? null : wire.MatchOf(shown, now);
 
     /// <summary>The mirror's results the rules read, newest first.</summary>
     private static List<VoltaResult> ResultsOf(VoltaBoardRead read) =>

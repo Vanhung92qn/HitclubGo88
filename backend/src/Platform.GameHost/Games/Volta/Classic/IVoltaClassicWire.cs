@@ -1,10 +1,11 @@
+using System.Text.Json.Nodes;
 using Platform.Core.Identity;
 
 namespace Platform.GameHost.Games.Volta.Classic;
 
 /// <summary>
-/// The 313 page's wire on this host's portal (docs/cong/THIET-KE-VOLTA-DOI-B.md §5 B): who the page's token stands for, and the status of an
-/// answer the host cannot give now. Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
+/// The 313 page's wire on this host's portal (docs/cong/THIET-KE-VOLTA-DOI-B.md §5 B): who the page's token stands for, the status of an
+/// answer the host cannot give now, and the match as the page reads it. Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
 /// one does not start (<see cref="VoltaClassicRoutes.Map"/> asks for it), and no route asks which it is.
 /// </summary>
 internal interface IVoltaClassicWire
@@ -21,4 +22,10 @@ internal interface IVoltaClassicWire
     /// makes the page ask again, never a nobody or a 0 (CLAUDE.md rule 20).
     /// </summary>
     int UnreadStatus { get; }
+
+    /// <summary>
+    /// The match shown, as this portal's page reads it in its socket's <c>current</c> frame and its <c>/volta</c> list
+    /// (<see cref="VoltaClassicFrames.Current(JsonObject?)"/>, <see cref="VoltaClassicFrames.Leagues(JsonObject?)"/>). Pure.
+    /// </summary>
+    JsonObject MatchOf(VoltaMatchShown match, DateTimeOffset now);
 }
