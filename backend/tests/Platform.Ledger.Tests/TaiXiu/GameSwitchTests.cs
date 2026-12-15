@@ -313,7 +313,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bắn Cá Hải Thần's (V590).
         // And Tiến Lên HeavyBombs' (V583).
         // And Tiến Lên StakeMultiples' (V584).
-        Assert.Equal(71L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Liêng ThreeBettingRounds' (V604).
+        Assert.Equal(72L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
