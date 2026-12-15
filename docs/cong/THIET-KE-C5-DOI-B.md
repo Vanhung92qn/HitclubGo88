@@ -828,6 +828,53 @@ Lead cổng duyệt (15/12):
   - lúc e2e: CPU 5 %, RAM trống 5,4 GB;
   - các tiến trình em khởi động (máy chủ tĩnh, Chrome) đã dừng hết.
 
+### 2.13 C8 — vá client cho Tài Xỉu Jackpot, `FALLBACK`, công tắc (plan 15/12, chờ lead cổng)
+
+**Hiện trạng.** Host G = H; dòng ghi theo G, H khác thì ghi kèm.
+- Scene của TXJ, `C5TaiXiuJackpotBuild`, chỉ có ở `_bundle/GameBundleConfig.ts:17` (scene → bundle `c5_taixiujackpot`). Bảy bàn kia có mặt
+  thêm ở năm chỗ, TXJ thì không:
+  - AD `C5Game` (20-28), `C5_SCENE` (29-37), `C5_SCENES` (38), `C5_SCENE_GAME` (39-47);
+  - GD `SceneName` (G 138-144, H 139-145);
+  - `T609/PopupSetting.ts` danh sách scene C5 (G :32 `B`, H :33 `N`).
+- Mở scene TXJ thì AD:177-212 bỏ qua nó. Không đặt `GamePlayManager.gameID` từ `c5Config.taixiujp.gameId`, không `verifyToken`, không tắt
+  nhạc sảnh, không lọc lời mời bàn (`filterInvites`), không bật lớp trong suốt cho video (`syncTransparent`), không dời nút mini game.
+  `PopupSetting` (:226) không ẩn hai nút "Tự động sẵn sàng" / "Chặn chat bàn chung" như bảy bàn kia.
+- Không bị ảnh hưởng:
+  - lịch sử: AD:350-366 lấy `gameId` từ `getConfig(key)`, không qua `C5_SCENES`;
+  - bundle TXJ tự đọc cấu hình bằng khoá `taixiujp` (TXJ:9789, 11600; `getConfig`, :542). Server đã gửi khoá này từ C7a.
+- `FALLBACK` (AD:49-134):
+  - 7 bàn, mỗi bàn mang host nhà vận hành cũ (`gameland.today`, `stgame.win`, `vergo.dev`, `s2-tool.com`).
+  - Chỉ dùng khi hồ sơ không có `c5Config` hoặc chuỗi hỏng (`tableSet`, AD:305-315). Hồ sơ đời B luôn gửi `c5Config` (C7a).
+- Mỗi bundle cũng có bảng mặc định riêng với host cũ (vd. TXJ:118, 235). VA-CLIENT Go88 (bảng "Còn lại cho Pha 3") đã liệt kê nhóm này là
+  "chưa vá".
+- `FAQ_KEY` (AD:136-142) thiếu Roulette và TXJ. Đó là nút luật chơi, không thuộc C8, chỉ ghi lại.
+
+**Đề xuất.** Server không đổi: `c5Config` đã có `taixiujp`, video đã tắt (C7a, `urlLive` ""). Vá client ghi vào VA-CLIENT của hai cổng, đánh
+dấu CHỜ GÓI; làn Client gom và build (vá nhỏ, không build riêng):
+- **V-C8-1** (AD): thêm `TaiXiuJp: "taixiujp"` vào `C5Game`. Thêm `C5TaiXiuJackpotBuild` vào `C5_SCENE`, vào `C5_SCENES`, và vào
+  `C5_SCENE_GAME` (→ `TaiXiuJp`).
+- **V-C8-2** (GD + PopupSetting): `SceneName.C5TaiXiuJackpot = "C5TaiXiuJackpotBuild"`; thêm vào danh sách scene C5 của `PopupSetting`.
+- **V-C8-3** (AD): `FALLBACK` thành `{}`. Thiếu `c5Config` thì `getConfig` trả null như mọi khoá lạ, không gọi host cũ nào.
+
+→ verify (làn Client, khi build): Preview hoặc e2e như C7b (Chrome headless riêng, hồ sơ local).
+- Mở ô TXJ ⇒ scene `C5TaiXiuJackpotBuild`, `GamePlayManager.gameID` = `lctp_sicbo_77782`, có lời gọi `verifyToken`, nhạc sảnh tắt.
+- Bảy bàn kia không đổi hành vi.
+- Hồ sơ có `c5Config` ⇒ nhật ký mạng không có host nào của `FALLBACK`.
+- Hồ sơ thiếu `c5Config` ⇒ không gọi host cũ, bàn không vào được (như hôm nay với khoá lạ).
+
+**Câu hỏi:**
+- **Q1 — nhạc nền TXJ**: A (khuyên): không thêm vào `C5_BG_MUSIC_SCENES`, như 6/7 bàn; chỉ Sicbo bật nhạc ngẫu nhiên. B: thêm như Sicbo,
+  vì TXJ cũng là xúc xắc.
+- **Q2 — `FALLBACK`**: A (khuyên): `{}`. B: giữ nguyên (host cũ chỉ được gọi khi hồ sơ hỏng).
+- **Q3 — bảng mặc định trong 8 bundle**: A (khuyên): để Pha 3 của làn Client (không thuộc C8, chỉ chạy khi thiếu cấu hình). B: gộp vào C8.
+- **Q4 — công tắc 320–435 ở hai cổng** (hôm nay đóng; luật "game xong thì mở" của cổng, chủ 14/12):
+  - A (khuyên): lead mở 7 bàn (trừ 327) khi thấy đủ. Phía server đã đủ (C1–C7 đã lên), 7 bàn này không cần vá C8. Mở 327 sau khi bản client
+    mang V-C8-1 phát hành.
+  - Giới hạn: vào bàn trên client thật còn phụ thuộc sảnh. Hai bản đang phát hành không vẽ ô sảnh (C2 / C3, sửa ở ứng viên 1512), và chưa
+    có e2e một bàn C5 trên client thật.
+  - B: mở cả 8 sau khi phát hành.
+  - Ô sảnh 321 / 327 / 323 của Hitclub còn chờ `HitclubReleaseDrawsDefaultTile` (C7b).
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
