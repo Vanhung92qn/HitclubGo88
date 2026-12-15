@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Xeng;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,8 +12,28 @@ namespace Platform.Infrastructure.Reconciliation;
 // (xeng_round_escrow, owner = round id) and every ledger transaction of a round references it (XengRound, round id). Roulette's
 // checks (LedgerReconciler.Roulette.cs) on Xèng's tables, without the cancels Xèng does not have: a bet stays in its round, a gate
 // total and a position only grow.
-public sealed partial class LedgerReconciler
+public sealed class XengReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Xeng";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.XengRound], [AccountKind.XengRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.XengEndedRoundEscrowIsEmpty, XengEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XengLiveRoundEscrowHoldsItsBets, XengLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XengPositionsEqualTheirBets, XengPositionsSql),
+        new SqlCheck(ReconciliationCheck.XengGateTotalsEqualTheBets, XengGateTotalsSql),
+        new SqlCheck(ReconciliationCheck.XengRoundPaidEachPlayerItsReturn, XengRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.XengGameKeepsItsSchedule, XengScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.XengRoundGotWhatItsResultSays,
+            (run, cancellationToken) => CollectXengResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+    ];
+
     /// <summary>How far back rounds are settled again: as Roulette's, what this one run reads stays small.</summary>
     private static readonly TimeSpan XengResettleWindow = TimeSpan.FromDays(2);
 
@@ -25,7 +46,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectXengResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new List<(long Id, int Score, int[] Cells, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();

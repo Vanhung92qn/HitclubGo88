@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -8,8 +9,24 @@ namespace Platform.Infrastructure.Reconciliation;
 // them. Each check reads game.baucua_* against the ledger's own entries in the same snapshot: a bet batch, a settlement or
 // a void commits its rows and its entries together. Each names the round that breaks it. The same shape as Sicbo's checks
 // (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds; Bầu Cua has no bonus, which these checks never read.
-public sealed partial class LedgerReconciler
+public sealed class BauCuaReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "BauCua";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.BauCuaRound], [AccountKind.BauCuaRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.BauCuaEndedRoundEscrowIsEmpty, BauCuaEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BauCuaLiveRoundEscrowHoldsItsBets, BauCuaLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql),
+        new SqlCheck(ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql),
+    ];
+
     // A Bầu Cua round settled or refunded has emptied its escrow.
     private static readonly string BauCuaEndedRoundEscrowSql = $$"""
         SELECT r.id,

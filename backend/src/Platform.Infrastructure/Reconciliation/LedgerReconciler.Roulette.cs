@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Roulette;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -12,8 +13,29 @@ namespace Platform.Infrastructure.Reconciliation;
 // checks of Baccarat's (LedgerReconciler.Baccarat.cs) with Roulette's tables and kinds, read on LIVE bets — a bet a cancel took
 // back has no more money in the round — and two more for what a cancel does: its records agree with each other, and a gate's
 // total, which only Roulette ever lowers, is its live bets.
-public sealed partial class LedgerReconciler
+public sealed class RouletteReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Roulette";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.RouletteRound], [AccountKind.RouletteRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.RouletteEndedRoundEscrowIsEmpty, RouletteEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.RouletteLiveRoundEscrowHoldsItsBets, RouletteLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.RoulettePositionsEqualTheirBets, RoulettePositionsSql),
+        new SqlCheck(ReconciliationCheck.RouletteCancelsEqualTheirBets, RouletteCancelsSql),
+        new SqlCheck(ReconciliationCheck.RouletteGateTotalsEqualTheBets, RouletteGateTotalsSql),
+        new SqlCheck(ReconciliationCheck.RouletteRoundPaidEachPlayerItsReturn, RouletteRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.RouletteGameKeepsItsSchedule, RouletteScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.RouletteRoundGotWhatItsNumberSays,
+            (run, cancellationToken) => CollectRouletteResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+    ];
+
     /// <summary>How far back rounds are settled again: as Lô Đề's draws, what this one run reads stays small.</summary>
     private static readonly TimeSpan RouletteResettleWindow = TimeSpan.FromDays(2);
 
@@ -26,7 +48,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectRouletteResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new List<(long Id, int Number, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();

@@ -5,8 +5,34 @@ namespace Platform.Infrastructure.Reconciliation;
 // The mini slots (docs/THIET-KE-MINI-SLOT.md §9) and the big slots (docs/THIET-KE-SLOT-LON.md §10): a spin writes its row and its
 // one ledger transaction together, so each is the other's check; an X2 gamble writes its rows and its transactions together, pick
 // by pick. Each names the spin, the jackpot, the player or the gamble that breaks it.
-public sealed partial class LedgerReconciler
+public sealed partial class SlotsReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Slots";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.SlotSpin, LedgerReferenceKind.SlotGamble], [AccountKind.SlotJackpot, AccountKind.SlotGambleEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql),
+        new SqlCheck(ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql),
+        new SqlCheck(ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql),
+        new SqlCheck(ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql),
+        new SqlCheck(ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, SlotFreeSpinChainSql),
+        new SqlCheck(ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql),
+        new CollectedCheck(
+            ReconciliationCheck.SlotChainPlaysAsItsStateSays,
+            (run, cancellationToken) => CollectSlotChainsAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+        new SqlCheck(ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql),
+        new SqlCheck(ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql),
+        new SqlCheck(ReconciliationCheck.SlotGambleMainMovedAsTheGambleSays, SlotGambleMainSql),
+        new SqlCheck(ReconciliationCheck.SlotGamblePicksLeadToTheGamble, SlotGamblePicksSql),
+        new SqlCheck(ReconciliationCheck.SlotGambleMovesOnlyItsOwn, SlotGambleMovesSql),
+        new SqlCheck(ReconciliationCheck.SlotGambleNotLeftBehind, SlotGambleOverdueSql),
+    ];
+
     // A spin moved exactly what its row says on each of the three accounts: the player's main, its jackpot and the house's
     // capital. The ledger nets a transaction per account and drops a net of zero: a missing entry reads as zero. A spin with
     // no transaction at all is one that says it moved money and did not. A big slot's free spin took nothing from the wallet -

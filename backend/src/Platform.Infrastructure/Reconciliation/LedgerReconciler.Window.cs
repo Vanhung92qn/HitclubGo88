@@ -1,3 +1,5 @@
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
+
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>
@@ -46,21 +48,21 @@ public sealed partial class LedgerReconciler
 
     // The newest run that completed, or -infinity when none is kept. Read inside the checks' repeatable-read transaction: every window
     // of a run opens from the same row.
-    private const string LastCompletedRun =
+    internal const string LastCompletedRun =
         "coalesce((SELECT max(rr.ran_at) FROM report.reconcile_run AS rr WHERE rr.failed IS NULL), '-infinity'::timestamptz)";
 
     /// <summary>Where the crowd's window opens (<see cref="CrowdCheckWindow"/>), as an SQL expression.</summary>
-    private const string CrowdWindowOpens = $"(least(clock_timestamp(), {LastCompletedRun}) - interval '{CrowdCheckWindow}')";
+    internal const string CrowdWindowOpens = $"(least(clock_timestamp(), {LastCompletedRun}) - interval '{CrowdCheckWindow}')";
 
     /// <summary>Where the house-banked games' window opens (<see cref="HouseFundCheckWindow"/>), as an SQL expression.</summary>
-    private const string HouseFundWindowOpens = $"(least(clock_timestamp(), {LastCompletedRun}) - interval '{HouseFundCheckWindow}')";
+    internal const string HouseFundWindowOpens = $"(least(clock_timestamp(), {LastCompletedRun}) - interval '{HouseFundCheckWindow}')";
 
     // One row when the last run that completed is older than a window — the one threshold where there is anything to say: while that
     // run is younger than a window, a window of its own length already overlaps the one that run read, and no round falls between them;
     // older, and the rounds between are read only because the window reaches back to it. Its subject is that run
     // (report.reconcile_run.id). None kept: no run to name, no row (the windows read every round; production keeps a row every 5 minutes
     // for 7 days).
-    private const string WindowNoticeSql = $"""
+    internal const string WindowNoticeSql = $"""
         SELECT last.id,
                format('the windows of the round checks open %s before run %s, the last that completed (at %s, more than %s ago): this run reads what no run read since',
                       '{HouseFundCheckWindow}', last.id, last.ran_at, '{HouseFundCheckWindow}')
@@ -72,4 +74,17 @@ public sealed partial class LedgerReconciler
          WHERE last.ran_at < clock_timestamp() - least(interval '{CrowdCheckWindow}', interval '{HouseFundCheckWindow}')
          LIMIT $1
         """;
+}
+
+/// <summary>The windows of the round checks reaching back past their length (<see cref="WindowNoticeSql"/>): a notice, for the admin's "Vận hành" page.</summary>
+public sealed class WindowReconciliation : IReconciliationNoticeSet
+{
+    /// <inheritdoc/>
+    public string Name => "Window";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(WindowNoticeSql), WindowNoticeSql),
+    ];
 }

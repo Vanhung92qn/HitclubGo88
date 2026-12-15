@@ -2,78 +2,127 @@ using Platform.Infrastructure.Outbox;
 
 namespace Platform.Infrastructure.Reconciliation;
 
-/// <summary>The invariants <see cref="LedgerReconciler"/> checks. Each violation names the one it breaks.</summary>
-public enum ReconciliationCheck
+/// <summary>
+/// An invariant <see cref="LedgerReconciler"/> checks. Each violation names the one it breaks, by its <see cref="Name"/>: all that
+/// leaves the process of a check is its name (the log lines, report.reconcile_run's violations, the compaction's refusals), never a
+/// number. A check is run by the one set that holds it (<see cref="IReconciliationCheckSet"/>); a host with a check in two sets, or
+/// two checks of one name, refuses to start.
+/// </summary>
+/// <remarks>
+/// An enum until step B2 of the restructure (docs/KE-HOACH-TAI-CAU-TRUC.md): a name and a kind now, so that a block can bring checks
+/// of its own. The static fields below are every check there was, under the names they had: a bridge, so that what names a check
+/// keeps naming it here, until step C. At step C each block keeps the identities of its own checks — a game's fields move to the
+/// block that runs them — and only the platform's checks stay here.
+/// </remarks>
+public readonly record struct ReconciliationCheck
 {
+    /// <param name="name">What a violation says it broke: ASCII letters and digits, one name a check among the host's.</param>
+    /// <param name="isOperational">Whether it is about the running of the games rather than the books (<see cref="IsOperational"/>).</param>
+    public ReconciliationCheck(string name, bool isOperational = false)
+    {
+        RequireName(name, "a check's name");
+        Name = name;
+        IsOperational = isOperational;
+    }
+
+    /// <summary>What a violation says it broke.</summary>
+    public string Name { get; }
+
+    /// <summary>
+    /// A check about the RUNNING of the games, not the books: a game standing still, an outbox lagging, a card round a host
+    /// left behind or an operator must void. Such a violation does not stop a compaction — it removes only rounds that
+    /// ended, and these checks are about rounds that did not. Every other check, and every check added later, is about
+    /// the books: one violation of it and nothing is compacted (docs/THIET-KE-P7B.md §8). The crowd shown otherwise than it
+    /// bet is about what players see, not the books, either: its money is checked by Tài Xỉu's checks like any bet's.
+    /// </summary>
+    public bool IsOperational { get; }
+
+    /// <summary>The name: what the log lines and report.reconcile_run say.</summary>
+    public override string ToString() => Name;
+
+    // Here, not elsewhere: the fields below are built by the type's initializer, which must not wait on another type's.
+    /// <summary>Whether <paramref name="value"/> is a name of the reconciliation's — a check's, a set's, a notice's: ASCII letters and digits.</summary>
+    internal static bool IsName(string value) => value.Length > 0 && value.All(char.IsAsciiLetterOrDigit);
+
+    /// <exception cref="ArgumentException"><paramref name="value"/> is not a name (<see cref="IsName"/>).</exception>
+    internal static void RequireName(string value, string what)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (!IsName(value))
+        {
+            throw new ArgumentException($"{what} is ASCII letters and digits, not '{value}'", nameof(value));
+        }
+    }
+
     /// <summary>
     /// The reconciler actually saw a ledger: the <c>coin_issuance</c> system account, created by the migration, must be
     /// among the accounts examined. A check that looked at nothing would otherwise report "clean".
     /// </summary>
-    LedgerVisible,
+    public static readonly ReconciliationCheck LedgerVisible = new(nameof(LedgerVisible));
 
     /// <summary>Per asset, the balances of all accounts sum to zero.</summary>
-    BalancesSumToZeroPerAsset,
+    public static readonly ReconciliationCheck BalancesSumToZeroPerAsset = new(nameof(BalancesSumToZeroPerAsset));
 
     /// <summary>Every account balance equals the sum of its entries.</summary>
-    BalanceEqualsSumOfEntries,
+    public static readonly ReconciliationCheck BalanceEqualsSumOfEntries = new(nameof(BalanceEqualsSumOfEntries));
 
     /// <summary>Every ledger transaction sums to zero per asset.</summary>
-    TransactionSumsToZeroPerAsset,
+    public static readonly ReconciliationCheck TransactionSumsToZeroPerAsset = new(nameof(TransactionSumsToZeroPerAsset));
 
     /// <summary>Every ledger transaction has at least two entries.</summary>
-    TransactionHasAtLeastTwoEntries,
+    public static readonly ReconciliationCheck TransactionHasAtLeastTwoEntries = new(nameof(TransactionHasAtLeastTwoEntries));
 
     /// <summary>
     /// No balance is negative unless the account's KIND allows it — read from <c>ledger.account_kind</c>, not from the
     /// copy on the account row. An unknown kind allows nothing.
     /// </summary>
-    NegativeBalanceAllowedByKind,
+    public static readonly ReconciliationCheck NegativeBalanceAllowedByKind = new(nameof(NegativeBalanceAllowedByKind));
 
     /// <summary>The oldest pending outbox message is younger than the configured threshold.</summary>
-    OutboxLagWithinThreshold,
+    public static readonly ReconciliationCheck OutboxLagWithinThreshold = new(nameof(OutboxLagWithinThreshold), isOperational: true);
 
     /// <summary>A game round settled or voided has emptied its escrow (docs/THIET-KE-P5.md §4.13).</summary>
-    EndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck EndedRoundEscrowIsEmpty = new(nameof(EndedRoundEscrowIsEmpty));
 
     /// <summary>A live game round's escrow holds exactly the bets taken in it.</summary>
-    LiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck LiveRoundEscrowHoldsItsBets = new(nameof(LiveRoundEscrowHoldsItsBets));
 
     /// <summary>A game round's stored outcome returns its stakes exactly: refunds + payouts + rake = stakes.</summary>
-    RoundOutcomeReturnsItsStakes,
+    public static readonly ReconciliationCheck RoundOutcomeReturnsItsStakes = new(nameof(RoundOutcomeReturnsItsStakes));
 
     /// <summary>The house rake booked for a game round is the rake its positions stored — none for a round not settled.</summary>
-    RoundRakeIsBooked,
+    public static readonly ReconciliationCheck RoundRakeIsBooked = new(nameof(RoundRakeIsBooked));
 
     /// <summary>
     /// No game round is still live a minute after the next one should have opened: the game would be standing still (a
     /// settlement the database kept failing, or the escrow brake closed). Nor is a game without a live round, a minute
     /// after its last one's paying time, while a host holds its lease: the next round does not open.
     /// </summary>
-    GameKeepsItsSchedule,
+    public static readonly ReconciliationCheck GameKeepsItsSchedule = new(nameof(GameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// Every stored outcome of a round with dice is the one its dice give: a position on the winning side is paid twice
     /// its matched stake less the round's rake, a position on the losing side nothing (Games.TaiXiu.RoundRules).
     /// </summary>
-    RoundOutcomeFollowsItsDice,
+    public static readonly ReconciliationCheck RoundOutcomeFollowsItsDice = new(nameof(RoundOutcomeFollowsItsDice));
 
     /// <summary>A round's <c>matched</c> is what each side holds after balancing: its stakes less its refunds.</summary>
-    RoundMatchedIsEachSidesStake,
+    public static readonly ReconciliationCheck RoundMatchedIsEachSidesStake = new(nameof(RoundMatchedIsEachSidesStake));
 
     /// <summary>Every position's stake, and its refund once stored, are the sums over its bets.</summary>
-    RoundPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck RoundPositionsEqualTheirBets = new(nameof(RoundPositionsEqualTheirBets));
 
     /// <summary>
     /// The settlement of a round credited each player what its position stores (refund + payout), and a void each
     /// player's stake: the right total paid to the wrong players is reported too.
     /// </summary>
-    RoundPaidEachPlayerItsOutcome,
+    public static readonly ReconciliationCheck RoundPaidEachPlayerItsOutcome = new(nameof(RoundPaidEachPlayerItsOutcome));
 
     /// <summary>
     /// Every game that has a lease row has a switch row (game.game_switch, docs/THIET-KE-P5.md §4.14). A game without
     /// one opens no round, and no command gives it one: its switch comes from the migration that brings the game.
     /// </summary>
-    GameHasItsSwitch,
+    public static readonly ReconciliationCheck GameHasItsSwitch = new(nameof(GameHasItsSwitch), isOperational: true);
 
     /// <summary>
     /// Every table stack of the hold-per-round model holds exactly the holds of its player's card rounds of that model that
@@ -81,7 +130,7 @@ public enum ReconciliationCheck
     /// §9 R4: a stack whose player last sat at a table of the table stack is <see cref="CardStackIsExplained"/>'s). The
     /// subject is the player.
     /// </summary>
-    CardTableStackHoldsItsLiveHolds,
+    public static readonly ReconciliationCheck CardTableStackHoldsItsLiveHolds = new(nameof(CardTableStackHoldsItsLiveHolds));
 
     /// <summary>
     /// Every ledger transaction of a card round posted, account by account, what the round's rows say: the hold each
@@ -90,7 +139,7 @@ public enum ReconciliationCheck
     /// CardRoundHoldsEachSeat and CardRoundPaysEachSeat). A round of the table stack: its settlement each seat's stack
     /// ±net, and the rake on its pending account (docs/THIET-KE-VI-BAN.md §9 R2).
     /// </summary>
-    CardRoundPostsWhatItsRowsSay,
+    public static readonly ReconciliationCheck CardRoundPostsWhatItsRowsSay = new(nameof(CardRoundPostsWhatItsRowsSay));
 
     /// <summary>
     /// A card round's rows add up: its seats are those dealt, each holding its hold; settled, every seat has its result,
@@ -98,128 +147,128 @@ public enum ReconciliationCheck
     /// after is where its main account's entry left it (§5.17, CardRoundPaysEachSeat). A round of the table stack: each seat
     /// holds its chips at the deal, and its chips after are those and its net, where its stack's entry left them (R2).
     /// </summary>
-    CardRoundRowsAddUp,
+    public static readonly ReconciliationCheck CardRoundRowsAddUp = new(nameof(CardRoundRowsAddUp));
 
     /// <summary>
     /// A card round has one hold, and one settlement or one void as its status says, and nothing else — one of the table
     /// stack, one settlement when it is settled and moved a chip, and nothing else (R2); no transaction refers to a round
     /// that does not exist.
     /// </summary>
-    CardRoundHasExactlyItsTransactions,
+    public static readonly ReconciliationCheck CardRoundHasExactlyItsTransactions = new(nameof(CardRoundHasExactlyItsTransactions));
 
     /// <summary>
     /// The pending card rake accounts are credited only by card rounds' settlements (of either money model) and debited only by collections into
     /// house_rake; and every coin the settled rounds took is pending or collected (§5.17, CardRoundRakeIsBooked). The
     /// last is a total: its subject is null.
     /// </summary>
-    CardRakeIsAccountedFor,
+    public static readonly ReconciliationCheck CardRakeIsAccountedFor = new(nameof(CardRakeIsAccountedFor));
 
     /// <summary>No card round is quarantined: its holds are frozen until an operator voids it (§5.17, NoQuarantinedRound).</summary>
-    NoQuarantinedCardRound,
+    public static readonly ReconciliationCheck NoQuarantinedCardRound = new(nameof(NoQuarantinedCardRound), isOperational: true);
 
     /// <summary>
     /// No card round plays under a table that closed longer ago than <see cref="LedgerReconciler.CardRoundInDoubtAfter"/>:
     /// nobody would end it (§5.17, NoRoundLeftInDoubt).
     /// </summary>
-    NoCardRoundLeftInDoubt,
+    public static readonly ReconciliationCheck NoCardRoundLeftInDoubt = new(nameof(NoCardRoundLeftInDoubt), isOperational: true);
 
     /// <summary>
     /// No card round plays under an epoch its slot has left, nor for longer than
     /// <see cref="LedgerReconciler.CardRoundOutlivesItsHostAfter"/>: its host hangs, or a sweep missed it (§5.17).
     /// </summary>
-    NoCardRoundOutlivesItsHost,
+    public static readonly ReconciliationCheck NoCardRoundOutlivesItsHost = new(nameof(NoCardRoundOutlivesItsHost), isOperational: true);
 
     /// <summary>A Sicbo round settled or refunded has emptied its escrow (docs/THIET-KE-SICBO.md §4.9).</summary>
-    SicboEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck SicboEndedRoundEscrowIsEmpty = new(nameof(SicboEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Sicbo round's escrow, its bets and its positions hold the same stakes.</summary>
-    SicboLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck SicboLiveRoundEscrowHoldsItsBets = new(nameof(SicboLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Sicbo position is the sum of its player's bets in the round, and no bet is without its position.</summary>
-    SicboPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck SicboPositionsEqualTheirBets = new(nameof(SicboPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Sicbo round credited each player the return it stored, a refunded one each player's stake, and a live one
     /// neither stored nor paid anything.
     /// </summary>
-    SicboRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck SicboRoundPaidEachPlayerItsReturn = new(nameof(SicboRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Sicbo round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    SicboGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck SicboGameKeepsItsSchedule = new(nameof(SicboGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>A Lô Đề draw settled or refunded has emptied its escrow (docs/THIET-KE-LO-DE.md §10).</summary>
-    LoDeEndedDrawEscrowIsEmpty,
+    public static readonly ReconciliationCheck LoDeEndedDrawEscrowIsEmpty = new(nameof(LoDeEndedDrawEscrowIsEmpty));
 
     /// <summary>A live Lô Đề draw's escrow holds exactly what its tickets cost.</summary>
-    LoDeLiveDrawEscrowHoldsItsTickets,
+    public static readonly ReconciliationCheck LoDeLiveDrawEscrowHoldsItsTickets = new(nameof(LoDeLiveDrawEscrowHoldsItsTickets));
 
     /// <summary>
     /// A settled Lô Đề draw credited each buyer the returns its tickets store, a refunded one each buyer its tickets' cost, and a
     /// live one nobody anything.
     /// </summary>
-    LoDeDrawPaidEachBuyerItsReturn,
+    public static readonly ReconciliationCheck LoDeDrawPaidEachBuyerItsReturn = new(nameof(LoDeDrawPaidEachBuyerItsReturn));
 
     /// <summary>No Lô Đề draw is still live past its settlement time (Lô Đề: the 24 hours its results may take) and the grace.</summary>
-    LoDeGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck LoDeGameKeepsItsSchedule = new(nameof(LoDeGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>A settled Lô Đề draw gave house_capital exactly what its tickets cost less what they got back.</summary>
-    LoDeHouseTookWhatTheDrawLeft,
+    public static readonly ReconciliationCheck LoDeHouseTookWhatTheDrawLeft = new(nameof(LoDeHouseTookWhatTheDrawLeft));
 
     /// <summary>An open Trên Dưới session's escrow holds exactly its credit.</summary>
-    TrenDuoiOpenEscrowHoldsTheCredit,
+    public static readonly ReconciliationCheck TrenDuoiOpenEscrowHoldsTheCredit = new(nameof(TrenDuoiOpenEscrowHoldsTheCredit));
 
     /// <summary>A Trên Dưới session stopped or lost has emptied its escrow.</summary>
-    TrenDuoiEndedEscrowIsEmpty,
+    public static readonly ReconciliationCheck TrenDuoiEndedEscrowIsEmpty = new(nameof(TrenDuoiEndedEscrowIsEmpty));
 
     /// <summary>A Trên Dưới session moved its player's main account by its stake, its stop and its jackpot.</summary>
-    TrenDuoiMainMovedAsTheSessionSays,
+    public static readonly ReconciliationCheck TrenDuoiMainMovedAsTheSessionSays = new(nameof(TrenDuoiMainMovedAsTheSessionSays));
 
     /// <summary>A Trên Dưới session's steps follow one another and lead to where the session stands.</summary>
-    TrenDuoiStepsLeadToTheSession,
+    public static readonly ReconciliationCheck TrenDuoiStepsLeadToTheSession = new(nameof(TrenDuoiStepsLeadToTheSession));
 
     /// <summary>A Trên Dưới jackpot holds at least its seed.</summary>
-    TrenDuoiJackpotHoldsItsSeed,
+    public static readonly ReconciliationCheck TrenDuoiJackpotHoldsItsSeed = new(nameof(TrenDuoiJackpotHoldsItsSeed));
 
     /// <summary>No Trên Dưới session stays long past its deadline: some host sweeps them.</summary>
-    TrenDuoiNoSessionIsLeftBehind,
+    public static readonly ReconciliationCheck TrenDuoiNoSessionIsLeftBehind = new(nameof(TrenDuoiNoSessionIsLeftBehind));
 
     /// <summary>
     /// The returns a settled Lô Đề draw stored are the ones its stored sheet gives, the family's rules run again
     /// (<see cref="Games.LoDe.Settlement"/>): a reading of the sheet gone wrong — or a lever that wrote what it should not —
     /// shows here, where the checks against the stored returns cannot see it.
     /// </summary>
-    LoDeTicketsGotWhatTheirSheetSays,
+    public static readonly ReconciliationCheck LoDeTicketsGotWhatTheirSheetSays = new(nameof(LoDeTicketsGotWhatTheirSheetSays));
 
     /// <summary>A Bầu Cua round settled or refunded has emptied its escrow (docs/THIET-KE-BAU-CUA.md §4.9).</summary>
-    BauCuaEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck BauCuaEndedRoundEscrowIsEmpty = new(nameof(BauCuaEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Bầu Cua round's escrow, its bets and its positions hold the same stakes.</summary>
-    BauCuaLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck BauCuaLiveRoundEscrowHoldsItsBets = new(nameof(BauCuaLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Bầu Cua position is the sum of its player's bets in the round, and no bet is without its position.</summary>
-    BauCuaPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck BauCuaPositionsEqualTheirBets = new(nameof(BauCuaPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Bầu Cua round credited each player the return it stored, a refunded one each player's stake, and a live one
     /// neither stored nor paid anything.
     /// </summary>
-    BauCuaRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck BauCuaRoundPaidEachPlayerItsReturn = new(nameof(BauCuaRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Bầu Cua round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    BauCuaGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck BauCuaGameKeepsItsSchedule = new(nameof(BauCuaGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// Every compaction batch sums to zero over the accounts it recorded, and recorded every entry it deleted but those of
     /// the escrows it deleted (docs/THIET-KE-P7B.md §7.2, N1). The subject is the batch.
     /// </summary>
-    CompactionBatchBalances,
+    public static readonly ReconciliationCheck CompactionBatchBalances = new(nameof(CompactionBatchBalances));
 
     /// <summary>
     /// The statistics of a rolled-up day whose rounds are all still there are what those rounds come to, player by player
     /// and game by game — its table-stack rounds too once it is supplemented (V505); and every rolled-up day holds the rows its
     /// roll-up and its supplement wrote (N2). The subject is the player.
     /// </summary>
-    StatisticsMatchRoundRows,
+    public static readonly ReconciliationCheck StatisticsMatchRoundRows = new(nameof(StatisticsMatchRoundRows));
 
     /// <summary>
     /// "Lifetime = statistics + raw rows", against the ledger: what compactions recorded leaving and reaching a player's
@@ -227,19 +276,19 @@ public enum ReconciliationCheck
     /// net: the rounds moved the table stacks, the sittings' buy-ins and cash-outs the main account (V505). The subject is the
     /// player.
     /// </summary>
-    StatisticsMatchCompactedLedger,
+    public static readonly ReconciliationCheck StatisticsMatchCompactedLedger = new(nameof(StatisticsMatchCompactedLedger));
 
     /// <summary>
     /// No ledger transaction and no escrow account of a Tài Xỉu or Sicbo round that does not exist: a request sent again
     /// after its round was compacted (N4). The subject is the round.
     /// </summary>
-    NoRoundTransactionOutlivesItsRound,
+    public static readonly ReconciliationCheck NoRoundTransactionOutlivesItsRound = new(nameof(NoRoundTransactionOutlivesItsRound));
 
     /// <summary>
     /// The rolled-up days follow one another, no compaction went past the statistics, and nothing it could compact is left
     /// below the newest finished compaction's limit (N5).
     /// </summary>
-    CompactionHorizonHolds,
+    public static readonly ReconciliationCheck CompactionHorizonHolds = new(nameof(CompactionHorizonHolds));
 
     /// <summary>
     /// The Tài Xỉu crowd is shown as it bet (P7c §6.2): every bet of a crowd pool has its chunk, and every chunk whose bet
@@ -247,25 +296,25 @@ public enum ReconciliationCheck
     /// detail is not served. About what is shown, not the books. Only the rounds opened in the last two hours are read
     /// (<c>LedgerReconciler.CrowdCheckWindow</c>): nothing of a round changes once it has ended. The subject is the round.
     /// </summary>
-    CrowdShownAsItBet,
+    public static readonly ReconciliationCheck CrowdShownAsItBet = new(nameof(CrowdShownAsItBet), isOperational: true);
 
     /// <summary>A Xóc Đĩa round settled or refunded has emptied its escrow (docs/THIET-KE-XOC-DIA.md §4.9). The subject is the round.</summary>
-    XocDiaEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck XocDiaEndedRoundEscrowIsEmpty = new(nameof(XocDiaEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Xóc Đĩa round's escrow, its bets and its positions hold the same stakes.</summary>
-    XocDiaLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck XocDiaLiveRoundEscrowHoldsItsBets = new(nameof(XocDiaLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Xóc Đĩa position is the sum of its player's bets (increments) in the round, and no bet is without its position.</summary>
-    XocDiaPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck XocDiaPositionsEqualTheirBets = new(nameof(XocDiaPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Xóc Đĩa round credited each player the return it stored, a refunded one each player's stake, and a live one
     /// neither stored nor paid anything.
     /// </summary>
-    XocDiaRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck XocDiaRoundPaidEachPlayerItsReturn = new(nameof(XocDiaRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Xóc Đĩa round, in any room, is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    XocDiaGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck XocDiaGameKeepsItsSchedule = new(nameof(XocDiaGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// A player's safe moves only against its own main account (docs/HOP-DONG-TAI-KHOAN-SANH.md §1): every entry on a
@@ -273,14 +322,14 @@ public enum ReconciliationCheck
     /// <c>player_main</c>, for the opposite amount — so no bet, hold or payout ever reaches a safe. Any reference: the
     /// end-to-end harness's transfers carry none. The subject is the ledger transaction.
     /// </summary>
-    SafeMovesOnlyWithItsOwnMain,
+    public static readonly ReconciliationCheck SafeMovesOnlyWithItsOwnMain = new(nameof(SafeMovesOnlyWithItsOwnMain));
 
     /// <summary>
     /// Every transaction referenced as a safe move (<c>LedgerReferenceKind.SafeTransfer</c>) is a transfer of exactly two
     /// entries, on the main account and on the safe of the player its reference names — what the check above cannot see from
     /// the safes: a "safe move" between two main accounts, or one that names another player. The subject is the transaction.
     /// </summary>
-    SafeTransferIsItsPlayersOwn,
+    public static readonly ReconciliationCheck SafeTransferIsItsPlayersOwn = new(nameof(SafeTransferIsItsPlayersOwn));
 
     /// <summary>
     /// R1 (docs/THIET-KE-VI-BAN.md §9): a table stack of the table-stack model is explained (B1) — its player's last sitting
@@ -288,608 +337,608 @@ public enum ReconciliationCheck
     /// quarantined, or that sitting (or the player's last round of the model) ended less than
     /// <see cref="LedgerReconciler.CardStackStrandedAfter"/> ago. Otherwise its chips are stranded. The subject is the player.
     /// </summary>
-    CardStackIsExplained,
+    public static readonly ReconciliationCheck CardStackIsExplained = new(nameof(CardStackIsExplained));
 
     /// <summary>
     /// R3 (docs/THIET-KE-VI-BAN.md §9): an ended sitting at a table of the table stack, none of whose rounds still plays,
     /// paid back what it bought and what its settled rounds gave it, to the coin — or, with no cash-out, had nothing to
     /// pay back once <see cref="LedgerReconciler.CardStackStrandedAfter"/> has passed. The subject is the sitting (its seat row).
     /// </summary>
-    CardSittingPaysBackItsChips,
+    public static readonly ReconciliationCheck CardSittingPaysBackItsChips = new(nameof(CardSittingPaysBackItsChips));
 
     /// <summary>
     /// Only the card tables move a table stack: a round of the hold model (its hold, settlement or void), a settlement
     /// between the stacks, a sitting's buy-in or cash-out — no other transaction has an entry on one (review round 2, M1).
     /// The subject is the ledger transaction.
     /// </summary>
-    CardStackMovesOnlyAtTheTables,
+    public static readonly ReconciliationCheck CardStackMovesOnlyAtTheTables = new(nameof(CardStackMovesOnlyAtTheTables));
 
     /// <summary>
     /// Every transaction referenced as a sitting is its buy-in or its cash-out, of two entries between the sitting's own
     /// player's main account and table stack, in the direction its kind says (review round 2, M1). The subject is the
     /// ledger transaction.
     /// </summary>
-    CardSittingMovesItsPlayersOwnChips,
+    public static readonly ReconciliationCheck CardSittingMovesItsPlayersOwnChips = new(nameof(CardSittingMovesItsPlayersOwnChips));
 
     /// <summary>A Rồng Hổ round settled or refunded has emptied its escrow (docs/THIET-KE-RONG-HO.md §9).</summary>
-    RongHoEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck RongHoEndedRoundEscrowIsEmpty = new(nameof(RongHoEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Rồng Hổ round's escrow, its bets and its positions hold the same stakes.</summary>
-    RongHoLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck RongHoLiveRoundEscrowHoldsItsBets = new(nameof(RongHoLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Rồng Hổ position is the sum of its player's bets in the round, and no bet is without its position.</summary>
-    RongHoPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck RongHoPositionsEqualTheirBets = new(nameof(RongHoPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Rồng Hổ round credited each player the return it stored (a tie's refunds included), a refunded one each
     /// player's stake, and a live one neither stored nor paid anything.
     /// </summary>
-    RongHoRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck RongHoRoundPaidEachPlayerItsReturn = new(nameof(RongHoRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Rồng Hổ round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    RongHoGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck RongHoGameKeepsItsSchedule = new(nameof(RongHoGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>An Aviator round settled or refunded has emptied its escrow and left no bet open (docs/THIET-KE-AVIATOR.md §6.5).</summary>
-    AviatorEndedRoundIsEmpty,
+    public static readonly ReconciliationCheck AviatorEndedRoundIsEmpty = new(nameof(AviatorEndedRoundIsEmpty));
 
     /// <summary>A live Aviator round's escrow holds exactly the stakes of its open bets.</summary>
-    AviatorLiveRoundEscrowHoldsItsOpenBets,
+    public static readonly ReconciliationCheck AviatorLiveRoundEscrowHoldsItsOpenBets = new(nameof(AviatorLiveRoundEscrowHoldsItsOpenBets));
 
     /// <summary>What the ledger moved on a player's main account for a round is what its bets of the round say, cash-outs and refunds included.</summary>
-    AviatorRoundPaidEachPlayerItsBets,
+    public static readonly ReconciliationCheck AviatorRoundPaidEachPlayerItsBets = new(nameof(AviatorRoundPaidEachPlayerItsBets));
 
     /// <summary>
     /// A cash-out is within its round's flight: never above the crash, a hand's never at or after it, an automatic one at its own rate,
     /// one the jackpot paid only in a settled round that popped it, at its crash.
     /// </summary>
-    AviatorCashOutIsWithinTheFlight,
+    public static readonly ReconciliationCheck AviatorCashOutIsWithinTheFlight = new(nameof(AviatorCashOutIsWithinTheFlight));
 
     /// <summary>No Aviator round is still live past the end of a full flight and the grace: the game would stand still.</summary>
-    AviatorGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck AviatorGameKeepsItsSchedule = new(nameof(AviatorGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>A Baccarat round settled or refunded has emptied its escrow (docs/THIET-KE-BACCARAT.md §4.9).</summary>
-    BaccaratEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck BaccaratEndedRoundEscrowIsEmpty = new(nameof(BaccaratEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Baccarat round's escrow, its bets and its positions hold the same stakes.</summary>
-    BaccaratLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck BaccaratLiveRoundEscrowHoldsItsBets = new(nameof(BaccaratLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Baccarat position is the sum of its player's bets in the round, and no bet is without its position.</summary>
-    BaccaratPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck BaccaratPositionsEqualTheirBets = new(nameof(BaccaratPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Baccarat round credited each player the return it stored (a tie's Player and Banker refunds included), a
     /// refunded one each player's stake, and a live one neither stored nor paid anything.
     /// </summary>
-    BaccaratRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck BaccaratRoundPaidEachPlayerItsReturn = new(nameof(BaccaratRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Baccarat round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    BaccaratGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck BaccaratGameKeepsItsSchedule = new(nameof(BaccaratGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>A spin moved exactly what its row says, in exactly one transaction, on its player's main, its jackpot and the house's capital.</summary>
-    SlotSpinMovedWhatItSays,
+    public static readonly ReconciliationCheck SlotSpinMovedWhatItSays = new(nameof(SlotSpinMovedWhatItSays));
 
     /// <summary>A jackpot holds what its spins left in it, the compacted ones' by what the compactions recorded.</summary>
-    SlotJackpotHoldsWhatItsSpinsLeft,
+    public static readonly ReconciliationCheck SlotJackpotHoldsWhatItsSpinsLeft = new(nameof(SlotJackpotHoldsWhatItsSpinsLeft));
 
     /// <summary>Only a spin moves a jackpot.</summary>
-    SlotJackpotMovesOnlyWithASpin,
+    public static readonly ReconciliationCheck SlotJackpotMovesOnlyWithASpin = new(nameof(SlotJackpotMovesOnlyWithASpin));
 
     /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
-    SlotJackpotHoldsItsSeed,
+    public static readonly ReconciliationCheck SlotJackpotHoldsItsSeed = new(nameof(SlotJackpotHoldsItsSeed));
 
     /// <summary>
     /// A big slot's free spins at a player's game and stake follow from spin to spin, by the link each spin keeps to the one whose
     /// free spins it found: it left what that one left, less the free spin it spent, plus what it won; it was free exactly when
     /// some were left (docs/THIET-KE-SLOT-LON.md §10).
     /// </summary>
-    SlotFreeSpinsFollowTheirSpins,
+    public static readonly ReconciliationCheck SlotFreeSpinsFollowTheirSpins = new(nameof(SlotFreeSpinsFollowTheirSpins));
 
     /// <summary>A player's free spins at a game and stake are what the spin that last changed them left.</summary>
-    SlotFreeSpinsAreWhatTheLastSpinLeft,
+    public static readonly ReconciliationCheck SlotFreeSpinsAreWhatTheLastSpinLeft = new(nameof(SlotFreeSpinsAreWhatTheLastSpinLeft));
 
     /// <summary>
     /// A chain of free spins of its own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7-HT9) plays as its state says: each free spin, read again by the
     /// version's rules from the state the spin before it left, shows a grid that state can show, was paid at its multiplier, sticks the reels
     /// the rules stick and paid what the chain's table says; the free spins that wait keep the state their last spin left.
     /// </summary>
-    SlotChainPlaysAsItsStateSays,
+    public static readonly ReconciliationCheck SlotChainPlaysAsItsStateSays = new(nameof(SlotChainPlaysAsItsStateSays));
 
     /// <summary>An X2 gamble that plays keeps exactly its credit in its escrow.</summary>
-    SlotGambleOpenEscrowHoldsTheCredit,
+    public static readonly ReconciliationCheck SlotGambleOpenEscrowHoldsTheCredit = new(nameof(SlotGambleOpenEscrowHoldsTheCredit));
 
     /// <summary>An X2 gamble collected or lost has emptied its escrow.</summary>
-    SlotGambleEndedEscrowIsEmpty,
+    public static readonly ReconciliationCheck SlotGambleEndedEscrowIsEmpty = new(nameof(SlotGambleEndedEscrowIsEmpty));
 
     /// <summary>An X2 gamble moved its player's main account by its win out and, collected, its credit back - nothing else.</summary>
-    SlotGambleMainMovedAsTheGambleSays,
+    public static readonly ReconciliationCheck SlotGambleMainMovedAsTheGambleSays = new(nameof(SlotGambleMainMovedAsTheGambleSays));
 
     /// <summary>An X2 gamble's picks follow one another from its win to where it stands.</summary>
-    SlotGamblePicksLeadToTheGamble,
+    public static readonly ReconciliationCheck SlotGamblePicksLeadToTheGamble = new(nameof(SlotGamblePicksLeadToTheGamble));
 
     /// <summary>X2's money moves between its player's main, its own escrow and the house's capital alone; an escrow only with its own gamble.</summary>
-    SlotGambleMovesOnlyItsOwn,
+    public static readonly ReconciliationCheck SlotGambleMovesOnlyItsOwn = new(nameof(SlotGambleMovesOnlyItsOwn));
 
     /// <summary>An X2 gamble left idle is collected within minutes, from any host.</summary>
-    SlotGambleNotLeftBehind,
+    public static readonly ReconciliationCheck SlotGambleNotLeftBehind = new(nameof(SlotGambleNotLeftBehind), isOperational: true);
 
     /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
-    RouletteEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck RouletteEndedRoundEscrowIsEmpty = new(nameof(RouletteEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Roulette round's escrow, its live bets and its positions hold the same stakes.</summary>
-    RouletteLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck RouletteLiveRoundEscrowHoldsItsBets = new(nameof(RouletteLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Roulette position's stake is the sum of its player's live bets, and no live bet is without its position.</summary>
-    RoulettePositionsEqualTheirBets,
+    public static readonly ReconciliationCheck RoulettePositionsEqualTheirBets = new(nameof(RoulettePositionsEqualTheirBets));
 
     /// <summary>What a Roulette position says was cancelled is what its cancels gave back, and the bets they marked.</summary>
-    RouletteCancelsEqualTheirBets,
+    public static readonly ReconciliationCheck RouletteCancelsEqualTheirBets = new(nameof(RouletteCancelsEqualTheirBets));
 
     /// <summary>Every Roulette gate total is the sum of the gate's live bets.</summary>
-    RouletteGateTotalsEqualTheBets,
+    public static readonly ReconciliationCheck RouletteGateTotalsEqualTheBets = new(nameof(RouletteGateTotalsEqualTheBets));
 
     /// <summary>
     /// The ledger moved each player of a Roulette round as its rows say: debited all they ever bet; credited what they cancelled and what
     /// the round stored for them (a settled round its return, a refunded one the stake).
     /// </summary>
-    RouletteRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck RouletteRoundPaidEachPlayerItsReturn = new(nameof(RouletteRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    RouletteGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck RouletteGameKeepsItsSchedule = new(nameof(RouletteGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// What each player of a Roulette round settled lately stores as its return is what the game's rules give for its live bets and the round's number: the
     /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
     /// </summary>
-    RouletteRoundGotWhatItsNumberSays,
+    public static readonly ReconciliationCheck RouletteRoundGotWhatItsNumberSays = new(nameof(RouletteRoundGotWhatItsNumberSays));
 
     /// <summary>A Blackjack round settled or refunded has emptied its escrow (docs/THIET-KE-BLACKJACK.md §8).</summary>
-    BlackjackEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck BlackjackEndedRoundEscrowIsEmpty = new(nameof(BlackjackEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Blackjack round's escrow holds exactly what its rows say still stands in it.</summary>
-    BlackjackLiveRoundEscrowHoldsWhatStands,
+    public static readonly ReconciliationCheck BlackjackLiveRoundEscrowHoldsWhatStands = new(nameof(BlackjackLiveRoundEscrowHoldsWhatStands));
 
     /// <summary>What each player of a Blackjack round paid in and got back in the ledger is its row's stake and returned, in every phase.</summary>
-    BlackjackRoundMoneyIsWhatItsRowsSay,
+    public static readonly ReconciliationCheck BlackjackRoundMoneyIsWhatItsRowsSay = new(nameof(BlackjackRoundMoneyIsWhatItsRowsSay));
 
     /// <summary>A settled Blackjack round's rows add up: each hand's result is paid by the table, and each player got what its hands, insurance and pair bets say.</summary>
-    BlackjackRoundPaidByTheRules,
+    public static readonly ReconciliationCheck BlackjackRoundPaidByTheRules = new(nameof(BlackjackRoundPaidByTheRules));
 
     /// <summary>No Blackjack round is still live well past its clock: nobody drives it, and its money waits.</summary>
-    BlackjackGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck BlackjackGameKeepsItsSchedule = new(nameof(BlackjackGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// Every transaction referenced as a jackpot pop (<c>LedgerReferenceKind.JackpotPop</c>, docs/THIET-KE-HU.md §6, §9) is a
     /// transfer of a popped pop, and its entries are exactly the pop's real players' shares: each one credited to its
     /// player's main account, their sum debited to the house's capital, nothing else. The subject is the ledger transaction.
     /// </summary>
-    JackpotPopPaidItsRealPlayers,
+    public static readonly ReconciliationCheck JackpotPopPaidItsRealPlayers = new(nameof(JackpotPopPaidItsRealPlayers));
 
     /// <summary>
     /// No pop that real players shared is still unpaid well after it popped: the round's settlement pays them first, so an
     /// unpaid one is a settlement that does not happen. The subject is the pop.
     /// </summary>
-    JackpotRealPlayersPaidInTime,
+    public static readonly ReconciliationCheck JackpotRealPlayersPaidInTime = new(nameof(JackpotRealPlayersPaidInTime), isOperational: true);
 
     /// <summary>
     /// A popped Rồng Hổ jackpot shared every wallet that bet its gate, with that wallet's stake there, and no other real
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
-    RongHoPopSharedEveryWalletOnItsGate,
+    public static readonly ReconciliationCheck RongHoPopSharedEveryWalletOnItsGate = new(nameof(RongHoPopSharedEveryWalletOnItsGate));
 
     /// <summary>
     /// An Aviator round marked popping is the round of a popped ask of its game, a popped ask's round is marked so, and a popping
     /// round lost no bet (docs/THIET-KE-AVIATOR.md §17). The subject is the round.
     /// </summary>
-    AviatorPopRoundIsItsPopAndLosesNoBet,
+    public static readonly ReconciliationCheck AviatorPopRoundIsItsPopAndLosesNoBet = new(nameof(AviatorPopRoundIsItsPopAndLosesNoBet));
 
     /// <summary>
     /// A popped Aviator jackpot shared every wallet that bet in its round, with what that wallet staked there, and no other real
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
-    AviatorPopSharedEveryWallet,
+    public static readonly ReconciliationCheck AviatorPopSharedEveryWallet = new(nameof(AviatorPopSharedEveryWallet));
 
     /// <summary>A Xèng round settled or refunded has emptied its escrow (docs/THIET-KE-XENG.md §4.9).</summary>
-    XengEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck XengEndedRoundEscrowIsEmpty = new(nameof(XengEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Xèng round's escrow, its bets and its positions hold the same stakes.</summary>
-    XengLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck XengLiveRoundEscrowHoldsItsBets = new(nameof(XengLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Xèng position's stake is the sum of its player's bets, and no bet is without its position.</summary>
-    XengPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck XengPositionsEqualTheirBets = new(nameof(XengPositionsEqualTheirBets));
 
     /// <summary>Every Xèng gate total is the sum of the gate's bets.</summary>
-    XengGateTotalsEqualTheBets,
+    public static readonly ReconciliationCheck XengGateTotalsEqualTheBets = new(nameof(XengGateTotalsEqualTheBets));
 
     /// <summary>
     /// The ledger moved each player of a Xèng round as its rows say: debited what they staked; credited, once the round is
     /// settled, its stored return, once it is refunded, the stake, and nothing while it is live.
     /// </summary>
-    XengRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck XengRoundPaidEachPlayerItsReturn = new(nameof(XengRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Xèng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    XengGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck XengGameKeepsItsSchedule = new(nameof(XengGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// What each player of a Xèng round settled lately stores as its return is what the game's rules give for its bets and the round's score and
     /// cells: the other checks compare the money with the stored returns; only this one says whether those returns are the result's.
     /// </summary>
-    XengRoundGotWhatItsResultSays,
+    public static readonly ReconciliationCheck XengRoundGotWhatItsResultSays = new(nameof(XengRoundGotWhatItsResultSays));
 
     /// <summary>A Keno round settled or refunded has emptied its escrow (docs/THIET-KE-KENO.md §4.11).</summary>
-    KenoEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck KenoEndedRoundEscrowIsEmpty = new(nameof(KenoEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Keno round's escrow, its side bets and tickets, and its positions hold the same stakes.</summary>
-    KenoLiveRoundEscrowHoldsItsStakes,
+    public static readonly ReconciliationCheck KenoLiveRoundEscrowHoldsItsStakes = new(nameof(KenoLiveRoundEscrowHoldsItsStakes));
 
     /// <summary>Every Keno position's stake is the sum of its player's side bets and tickets, and no bet or ticket is without its position.</summary>
-    KenoPositionsEqualTheirBetsAndTickets,
+    public static readonly ReconciliationCheck KenoPositionsEqualTheirBetsAndTickets = new(nameof(KenoPositionsEqualTheirBetsAndTickets));
 
     /// <summary>Every Keno gate total is the sum of the gate's side bets.</summary>
-    KenoGateTotalsEqualTheBets,
+    public static readonly ReconciliationCheck KenoGateTotalsEqualTheBets = new(nameof(KenoGateTotalsEqualTheBets));
 
     /// <summary>
     /// The ledger moved each player of a Keno round as its rows say: debited all they staked, side bets and tickets; credited what the
     /// round stored for them (a settled round its return, a refunded one the stake).
     /// </summary>
-    KenoRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck KenoRoundPaidEachPlayerItsReturn = new(nameof(KenoRoundPaidEachPlayerItsReturn));
 
     /// <summary>Every Keno ticket was bought before its round's close time.</summary>
-    KenoTicketsBoughtWhileOpen,
+    public static readonly ReconciliationCheck KenoTicketsBoughtWhileOpen = new(nameof(KenoTicketsBoughtWhileOpen));
 
     /// <summary>No Keno round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    KenoGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck KenoGameKeepsItsSchedule = new(nameof(KenoGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
     /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
     /// And the balls hit no jackpot ticket in full but of a tier the round popped: the rules pay such a ticket nothing, so its stored return would agree.
     /// </summary>
-    KenoRoundGotWhatItsBallsSay,
+    public static readonly ReconciliationCheck KenoRoundGotWhatItsBallsSay = new(nameof(KenoRoundGotWhatItsBallsSay));
 
     /// <summary>
     /// A popped Keno jackpot (docs/THIET-KE-KENO.md §4.15) gave each player holding tickets of its tier the balls hold in full a real player's share on
     /// exactly their summed price, and no real player's share to anyone else — while the round is kept.
     /// </summary>
-    KenoPopSharedEveryWinningTicket,
+    public static readonly ReconciliationCheck KenoPopSharedEveryWinningTicket = new(nameof(KenoPopSharedEveryWinningTicket));
 
     /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
-    SunRongEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck SunRongEndedRoundEscrowIsEmpty = new(nameof(SunRongEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Sun Rồng round's escrow, its bets, its positions and its colour totals hold the same stakes.</summary>
-    SunRongLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck SunRongLiveRoundEscrowHoldsItsBets = new(nameof(SunRongLiveRoundEscrowHoldsItsBets));
 
     /// <summary>
     /// Every Sun Rồng position is the sum of its player's bets in the round, every colour total the sum of the colour's bets,
     /// and no bet is without them.
     /// </summary>
-    SunRongPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck SunRongPositionsEqualTheirBets = new(nameof(SunRongPositionsEqualTheirBets));
 
     /// <summary>
     /// A settled Sun Rồng round credited each player the return it stored, a refunded one each player's stake, and a live one
     /// neither stored nor paid anything.
     /// </summary>
-    SunRongRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck SunRongRoundPaidEachPlayerItsReturn = new(nameof(SunRongRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Sun Rồng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    SunRongGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck SunRongGameKeepsItsSchedule = new(nameof(SunRongGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// A settled Sun Rồng round returned each player its bets on the colour the round stored at that colour's odds — what the client
     /// was shown (docs/THIET-KE-SUN-RONG.md §6.6).
     /// </summary>
-    SunRongRoundReturnedWhatItsColourPays,
+    public static readonly ReconciliationCheck SunRongRoundReturnedWhatItsColourPays = new(nameof(SunRongRoundReturnedWhatItsColourPays));
 
     /// <summary>No Sun Rồng bet was placed at or after its round's betting deadline (closes_at).</summary>
-    SunRongNoBetAfterTheClose,
+    public static readonly ReconciliationCheck SunRongNoBetAfterTheClose = new(nameof(SunRongNoBetAfterTheClose));
 
     /// <summary>
     /// A popped Sun Rồng jackpot shared every wallet on its colour exactly what it bet there, and no real player's share is of anyone
     /// else (docs/THIET-KE-SUN-RONG.md §10; while the round keeps its bets).
     /// </summary>
-    SunRongPopSharedEveryWalletOnItsColour,
+    public static readonly ReconciliationCheck SunRongPopSharedEveryWalletOnItsColour = new(nameof(SunRongPopSharedEveryWalletOnItsColour));
 
     /// <summary>A Kỳ Lân round settled or refunded has emptied its escrow (docs/THIET-KE-QILIN.md §8.6).</summary>
-    QilinEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck QilinEndedRoundEscrowIsEmpty = new(nameof(QilinEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Kỳ Lân round's escrow, its bets, its positions and its gate totals hold the same stakes.</summary>
-    QilinLiveRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck QilinLiveRoundEscrowHoldsItsBets = new(nameof(QilinLiveRoundEscrowHoldsItsBets));
 
     /// <summary>Every Kỳ Lân position is the sum of its player's bets in the round, every gate total the sum of the gate's bets.</summary>
-    QilinPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck QilinPositionsEqualTheirBets = new(nameof(QilinPositionsEqualTheirBets));
 
     /// <summary>A settled Kỳ Lân round credited each player its stored return, a refunded one each stake, a live one nothing.</summary>
-    QilinRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck QilinRoundPaidEachPlayerItsReturn = new(nameof(QilinRoundPaidEachPlayerItsReturn));
 
     /// <summary>No Kỳ Lân round is still live past its settlement time and the grace.</summary>
-    QilinGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck QilinGameKeepsItsSchedule = new(nameof(QilinGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// A settled Kỳ Lân round returned each player its bets on the gates its stored stop wins at their multiples, x1.5 on a triple —
     /// what the client was shown.
     /// </summary>
-    QilinRoundReturnedWhatItsGatesPay,
+    public static readonly ReconciliationCheck QilinRoundReturnedWhatItsGatesPay = new(nameof(QilinRoundReturnedWhatItsGatesPay));
 
     /// <summary>No Kỳ Lân bet was placed at or after its round's betting deadline (closes_at).</summary>
-    QilinNoBetAfterTheClose,
+    public static readonly ReconciliationCheck QilinNoBetAfterTheClose = new(nameof(QilinNoBetAfterTheClose));
 
     /// <summary>Every Kỳ Lân round starts where the round numbered just before it left the qilin.</summary>
-    QilinRoundStartsWhereTheLastLeftTheQilin,
+    public static readonly ReconciliationCheck QilinRoundStartsWhereTheLastLeftTheQilin = new(nameof(QilinRoundStartsWhereTheLastLeftTheQilin));
 
     /// <summary>
     /// A popped Kỳ Lân jackpot shared every wallet on its gate exactly what it bet there, and no real player's share is of anyone else
     /// (docs/THIET-KE-QILIN.md §11; while the round keeps its bets).
     /// </summary>
-    QilinPopSharedEveryWalletOnItsGate,
+    public static readonly ReconciliationCheck QilinPopSharedEveryWalletOnItsGate = new(nameof(QilinPopSharedEveryWalletOnItsGate));
 
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
-    XiDachEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Xì Dách round's escrow, its bets and its positions hold the same stakes.</summary>
-    XiDachLiveRoundEscrowHoldsItsStakes,
+    public static readonly ReconciliationCheck XiDachLiveRoundEscrowHoldsItsStakes = new(nameof(XiDachLiveRoundEscrowHoldsItsStakes));
 
     /// <summary>Every Xì Dách position's stake is the sum of its player's bets, and no bet is without its position.</summary>
-    XiDachPositionsEqualTheirBets,
+    public static readonly ReconciliationCheck XiDachPositionsEqualTheirBets = new(nameof(XiDachPositionsEqualTheirBets));
 
     /// <summary>
     /// The ledger moved each player of a Xì Dách round as its row says: debited its stake — and, settled, what a double loss asked beyond what
     /// came back — credited what came back beyond that; refunded, its stake; live, nothing.
     /// </summary>
-    XiDachRoundPaidEachPlayerItsNet,
+    public static readonly ReconciliationCheck XiDachRoundPaidEachPlayerItsNet = new(nameof(XiDachRoundPaidEachPlayerItsNet));
 
     /// <summary>No Xì Dách round is still live past its next step and the grace: its stakes would sit in its escrow.</summary>
-    XiDachGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck XiDachGameKeepsItsSchedule = new(nameof(XiDachGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// What each player of a Xì Dách round settled lately stores — what came back, what a double loss asked on top — is what the rules give for its
     /// stored cards and bets, its dealer's turn played again from the stored cards: only this check says whether the stored results are the cards'.
     /// </summary>
-    XiDachRoundGotWhatItsCardsSay,
+    public static readonly ReconciliationCheck XiDachRoundGotWhatItsCardsSay = new(nameof(XiDachRoundGotWhatItsCardsSay));
 
     /// <summary>
     /// A Xì Dách position whose double loss was paid short (extra_paid &lt; extra_due) left its player's wallet at 0: the settlement took what there was
     /// (docs/THIET-KE-XI-HOANG-GIA.md §6 M7, §9).
     /// </summary>
-    XiDachShortDoubleLossLeftTheWalletEmpty,
+    public static readonly ReconciliationCheck XiDachShortDoubleLossLeftTheWalletEmpty = new(nameof(XiDachShortDoubleLossLeftTheWalletEmpty));
 
     /// <summary>
     /// A Xì Dách guest stakes nothing (docs/THIET-KE-XI-HOANG-GIA.md §19): no crowd name holds a position or a bet, no guest of a round stakes in it, and
     /// every hand dealt is a position's or a guest's.
     /// </summary>
-    XiDachGuestsStakeNothing,
+    public static readonly ReconciliationCheck XiDachGuestsStakeNothing = new(nameof(XiDachGuestsStakeNothing));
     /// <summary>
     /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
     /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that
     /// moved nothing has no transaction (docs/THIET-KE-SLOT-CC30.md §5, §10).
     /// </summary>
-    Cc30SlotStepMovedAsItSays,
+    public static readonly ReconciliationCheck Cc30SlotStepMovedAsItSays = new(nameof(Cc30SlotStepMovedAsItSays));
 
     /// <summary>Every ledger transaction that names a cc30 slot session is one of its steps'.</summary>
-    Cc30SlotSessionHasOnlyItsSteps,
+    public static readonly ReconciliationCheck Cc30SlotSessionHasOnlyItsSteps = new(nameof(Cc30SlotSessionHasOnlyItsSteps));
 
     /// <summary>A cc30 slot session's steps are its versions 1 to the one it stands at, all its player's, and paid what it says it won.</summary>
-    Cc30SlotStepsLeadToTheSession,
+    public static readonly ReconciliationCheck Cc30SlotStepsLeadToTheSession = new(nameof(Cc30SlotStepsLeadToTheSession));
 
     /// <summary>A cc30 slot pool moves only with the steps of its game's sessions at its bet level.</summary>
-    Cc30SlotPoolMovesOnlyWithItsSessions,
+    public static readonly ReconciliationCheck Cc30SlotPoolMovesOnlyWithItsSessions = new(nameof(Cc30SlotPoolMovesOnlyWithItsSessions));
 
     /// <summary>Every cc30 slot pool that was written holds its seed at the least.</summary>
-    Cc30SlotPoolHoldsItsSeed,
+    public static readonly ReconciliationCheck Cc30SlotPoolHoldsItsSeed = new(nameof(Cc30SlotPoolHoldsItsSeed));
 
     /// <summary>
     /// Each pool a cc30 slot step moved moved by its own tier: its share of a paid spin on top of what it held (brought to its seed), or,
     /// popped, back to its seed after paying all it held — read on the pool's own entry, which the step's sums cannot see.
     /// </summary>
-    Cc30SlotPoolMovedByItsTier,
+    public static readonly ReconciliationCheck Cc30SlotPoolMovedByItsTier = new(nameof(Cc30SlotPoolMovedByItsTier));
 
     /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
-    PokerHandNetsToItsRake,
+    public static readonly ReconciliationCheck PokerHandNetsToItsRake = new(nameof(PokerHandNetsToItsRake));
 
     /// <summary>The settlement of a poker hand posted on each seat's table stack its net and on the house's rake its rake, and nothing else.</summary>
-    PokerHandPostedAsItsRows,
+    public static readonly ReconciliationCheck PokerHandPostedAsItsRows = new(nameof(PokerHandPostedAsItsRows));
 
     /// <summary>Only a poker hand's settlement, or a sitting's buy-in, top-up or cash-out, moves a poker table stack.</summary>
-    PokerStackMovesOnlyAtTheTables,
+    public static readonly ReconciliationCheck PokerStackMovesOnlyAtTheTables = new(nameof(PokerStackMovesOnlyAtTheTables));
 
     /// <summary>A player who sits at no poker table holds nothing on its table stack.</summary>
-    PokerStackEmptyOffTheTables,
+    public static readonly ReconciliationCheck PokerStackEmptyOffTheTables = new(nameof(PokerStackEmptyOffTheTables));
 
     /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
-    PokerStackStillWhileDealt,
+    public static readonly ReconciliationCheck PokerStackStillWhileDealt = new(nameof(PokerStackStillWhileDealt));
 
     /// <summary>A Chắn round settled or voided has emptied its escrow (chan_round_escrow, owner = round id; docs/THIET-KE-CHAN.md §5).</summary>
-    ChanEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck ChanEndedRoundEscrowIsEmpty = new(nameof(ChanEndedRoundEscrowIsEmpty));
 
     /// <summary>A Chắn round in play holds in its escrow exactly what its seats hold, and its seats the holds its row says.</summary>
-    ChanLiveRoundEscrowHoldsItsHolds,
+    public static readonly ReconciliationCheck ChanLiveRoundEscrowHoldsItsHolds = new(nameof(ChanLiveRoundEscrowHoldsItsHolds));
 
     /// <summary>
     /// What the ledger did to each seat's main account in a Chắn round, against its row: debited its hold; settled, credited its hold and its
     /// net; voided, credited its hold; in play, nothing back yet. A main account the round moved without a seat in it is told too.
     /// </summary>
-    ChanRoundPaidEachSeatItsNet,
+    public static readonly ReconciliationCheck ChanRoundPaidEachSeatItsNet = new(nameof(ChanRoundPaidEachSeatItsNet));
 
     /// <summary>A Chắn round's transactions touch its seats' main accounts, its own escrow and the house rake account — nothing else.</summary>
-    ChanRoundMovesOnlyItsOwn,
+    public static readonly ReconciliationCheck ChanRoundMovesOnlyItsOwn = new(nameof(ChanRoundMovesOnlyItsOwn));
 
     /// <summary>A settled Chắn round's nets and rakes sum to zero, and the house rake account took exactly its rakes.</summary>
-    ChanRoundRakeIsTheHouses,
+    public static readonly ReconciliationCheck ChanRoundRakeIsTheHouses = new(nameof(ChanRoundRakeIsTheHouses));
 
     /// <summary>A Chắn round in play is not left past its clock, nor an ended one unpaid, beyond the grace (operational).</summary>
-    ChanGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck ChanGameKeepsItsSchedule = new(nameof(ChanGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// Every Chắn round settled lately is played AGAIN from its stored deck and moves by the pure rules, and settled again: each seat's stored
     /// net and rake are what the rules give (docs/THIET-KE-CHAN.md §4–5).
     /// </summary>
-    ChanRoundGotWhatItsCardsSay,
+    public static readonly ReconciliationCheck ChanRoundGotWhatItsCardsSay = new(nameof(ChanRoundGotWhatItsCardsSay));
     /// <summary>A Cờ Úp round settled or refunded has emptied its escrow (docs/THIET-KE-CO-UP.md §12).</summary>
-    CoUpEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck CoUpEndedRoundEscrowIsEmpty = new(nameof(CoUpEndedRoundEscrowIsEmpty));
 
     /// <summary>A live Cờ Úp round — played, or ended and not yet settled — holds exactly ten stakes of each of its players in its escrow.</summary>
-    CoUpLiveRoundEscrowHoldsItsStakes,
+    public static readonly ReconciliationCheck CoUpLiveRoundEscrowHoldsItsStakes = new(nameof(CoUpLiveRoundEscrowHoldsItsStakes));
 
     /// <summary>
     /// The ledger moved each player of a Cờ Úp round as its row says: took ten stakes at its start; gave them back with the player's net when it
     /// settled (the gainer the amount less the rake, the other minus the amount), alone when it was refunded, nothing while it is live.
     /// </summary>
-    CoUpRoundPaidEachPlayerItsNet,
+    public static readonly ReconciliationCheck CoUpRoundPaidEachPlayerItsNet = new(nameof(CoUpRoundPaidEachPlayerItsNet));
 
     /// <summary>The house took a settled Cờ Úp round's stored rake in its settlement, and nothing of a round not settled.</summary>
-    CoUpHouseTookTheRake,
+    public static readonly ReconciliationCheck CoUpHouseTookTheRake = new(nameof(CoUpHouseTookTheRake));
 
     /// <summary>
     /// A Cờ Úp round's ledger transactions are its start, its settlement or its void, and touch only its escrow, its two players' main accounts and
     /// — the settlement — the house's rake.
     /// </summary>
-    CoUpRoundMovesOnlyItsOwn,
+    public static readonly ReconciliationCheck CoUpRoundMovesOnlyItsOwn = new(nameof(CoUpRoundMovesOnlyItsOwn));
 
     /// <summary>No Cờ Úp round is live past the end its clocks allow, or ended past the grace without its settlement: its escrow would sit.</summary>
-    CoUpGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck CoUpGameKeepsItsSchedule = new(nameof(CoUpGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// What a Cờ Úp round settled lately stores — its winner, its reason, who gains, the amount, the rake and the parts the result screen shows —
     /// is what the rules give when its moves are played again on its arrangement: only this check says whether the stored results are the moves'.
     /// </summary>
-    CoUpRoundGotWhatItsMovesSay,
+    public static readonly ReconciliationCheck CoUpRoundGotWhatItsMovesSay = new(nameof(CoUpRoundGotWhatItsMovesSay));
 
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
-    BanCaEscrowHoldsWhatTheSessionSays,
+    public static readonly ReconciliationCheck BanCaEscrowHoldsWhatTheSessionSays = new(nameof(BanCaEscrowHoldsWhatTheSessionSays));
 
     /// <summary>
     /// Each Bắn Cá batch moved what its row says in its own transaction - escrow against house, no other account - and one whose money nets to nothing has none;
     /// in a room of the gods each of its jackpots took of its bullets' share no more than that, and less only when full (V605).
     /// </summary>
-    BanCaBatchMovedAsItSays,
+    public static readonly ReconciliationCheck BanCaBatchMovedAsItSays = new(nameof(BanCaBatchMovedAsItSays));
 
     /// <summary>A Bắn Cá session moved its player's main account by its buy-in and top-ups out and what its close paid back in.</summary>
-    BanCaMainMovedAsTheSessionSays,
+    public static readonly ReconciliationCheck BanCaMainMovedAsTheSessionSays = new(nameof(BanCaMainMovedAsTheSessionSays));
 
     /// <summary>Every ledger transaction that names a Bắn Cá session is its buy-in, one of its top-ups, one of its batches or its close.</summary>
-    BanCaSessionHasOnlyItsTransactions,
+    public static readonly ReconciliationCheck BanCaSessionHasOnlyItsTransactions = new(nameof(BanCaSessionHasOnlyItsTransactions));
 
     /// <summary>Each Bắn Cá bullet goes one way, once - missed, caught or refunded - no earlier than its charge; flying only while its session is open; caught exactly when it has its catch.</summary>
-    BanCaBulletGoesOneWay,
+    public static readonly ReconciliationCheck BanCaBulletGoesOneWay = new(nameof(BanCaBulletGoesOneWay));
 
     /// <summary>A Bắn Cá session's batches are its numbers 1 to the one it stands at, and they, its bullets and its catches sum to what it says it staked, won and refunded.</summary>
-    BanCaBatchesLeadToTheSession,
+    public static readonly ReconciliationCheck BanCaBatchesLeadToTheSession = new(nameof(BanCaBatchesLeadToTheSession));
 
     /// <summary>A Bắn Cá laser fired paid its beam's fish worth exactly what it spent, all in the batch that fired it; one held or expired paid none.</summary>
-    BanCaLaserPaidWithinItsBudget,
+    public static readonly ReconciliationCheck BanCaLaserPaidWithinItsBudget = new(nameof(BanCaLaserPaidWithinItsBudget));
 
     /// <summary>What a Bắn Cá catch took along came with a special fish that takes fish along, of the kinds it takes and no more than its rule allows.</summary>
-    BanCaAlongComesWithItsFeature,
+    public static readonly ReconciliationCheck BanCaAlongComesWithItsFeature = new(nameof(BanCaAlongComesWithItsFeature));
 
     /// <summary>A Bắn Cá pop is of its desk's room and paid what its jackpot held before its batch — its room's one, or its god's (V605); the dragon's came with the six balls of its visit (docs/THIET-KE-BAN-CA.md §10.1).</summary>
-    BanCaPopPaidWhatItsJackpotHeld,
+    public static readonly ReconciliationCheck BanCaPopPaidWhatItsJackpotHeld = new(nameof(BanCaPopPaidWhatItsJackpotHeld));
 
     /// <summary>A Bắn Cá room's jackpot moves only by its seed and the batches of the sessions at its room's desks.</summary>
-    BanCaJackpotMovesOnlyWithItsRoom,
+    public static readonly ReconciliationCheck BanCaJackpotMovesOnlyWithItsRoom = new(nameof(BanCaJackpotMovesOnlyWithItsRoom));
 
     /// <summary>A Bắn Cá room's jackpot, once written, holds its seed at the least; a god's never went above where it is full (V605).</summary>
-    BanCaJackpotHoldsItsSeed,
+    public static readonly ReconciliationCheck BanCaJackpotHoldsItsSeed = new(nameof(BanCaJackpotHoldsItsSeed));
 
     /// <summary>The Bắn Cá golden frog's roar killed plain fish only, worth at most its budget.</summary>
-    BanCaRoarKilledWithinItsWorth,
+    public static readonly ReconciliationCheck BanCaRoarKilledWithinItsWorth = new(nameof(BanCaRoarKilledWithinItsWorth));
 
     /// <summary>A Bắn Cá frog gun was granted by its session's frog pop, at its room's lowest bullet and the gun's bullets, and fired what its shots say, in its time; live only while its session is open.</summary>
-    BanCaCannonFiresWhatItWasGranted,
+    public static readonly ReconciliationCheck BanCaCannonFiresWhatItWasGranted = new(nameof(BanCaCannonFiresWhatItWasGranted));
 
     /// <summary>Each Bắn Cá free bullet goes one way, once - missed, caught or dropped; flying only while its session is open; caught exactly when it has its catch, a plain fish.</summary>
-    BanCaCannonShotGoesOneWay,
+    public static readonly ReconciliationCheck BanCaCannonShotGoesOneWay = new(nameof(BanCaCannonShotGoesOneWay));
 
     /// <summary>A Bắn Cá Trấn Hải Thần only at a desk of a version that has it: each piece of its armour once, in its order, within its row's stage; caught (its gem, by a bullet) only with its row so (docs/THIET-KE-BAN-CA.md §2.8).</summary>
-    BanCaMiniBossBrokeInOrder,
+    public static readonly ReconciliationCheck BanCaMiniBossBrokeInOrder = new(nameof(BanCaMiniBossBrokeInOrder));
 
     /// <summary>A Bắn Cá lucky fish only of a version and room whose world draws them, a plain fish of it, caught by a bullet or a laser's beam - never taken along (docs/THIET-KE-BAN-CA.md §2.8).</summary>
-    BanCaLuckyFishOfItsVersion,
+    public static readonly ReconciliationCheck BanCaLuckyFishOfItsVersion = new(nameof(BanCaLuckyFishOfItsVersion));
 
     /// <summary>A Bắn Cá item of the golden god only at a desk of a room of the gods, Hải Thần's room 4 (docs/THIET-KE-BAN-CA.md §2.9, V605).</summary>
-    BanCaGodItemOfItsRoom,
+    public static readonly ReconciliationCheck BanCaGodItemOfItsRoom = new(nameof(BanCaGodItemOfItsRoom));
 
     // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
 
     /// <summary>A live round of ours settled or refunded has emptied its escrow.</summary>
-    LivestreamEndedRoundEscrowIsEmpty,
+    public static readonly ReconciliationCheck LivestreamEndedRoundEscrowIsEmpty = new(nameof(LivestreamEndedRoundEscrowIsEmpty));
 
     /// <summary>A live round of ours not ended holds its stakes three times over: its escrow, its bets and its positions agree.</summary>
-    LivestreamOpenRoundEscrowHoldsItsBets,
+    public static readonly ReconciliationCheck LivestreamOpenRoundEscrowHoldsItsBets = new(nameof(LivestreamOpenRoundEscrowHoldsItsBets));
 
     /// <summary>The ledger moved each player of a live round as its rows say: debited the stake, credited the return of a settled round, the stake of a refunded one.</summary>
-    LivestreamRoundPaidEachPlayerItsReturn,
+    public static readonly ReconciliationCheck LivestreamRoundPaidEachPlayerItsReturn = new(nameof(LivestreamRoundPaidEachPlayerItsReturn));
 
     /// <summary>Every live round settled within the window, settled AGAIN by its game's rules from its stored result and bets, gives every player what was stored.</summary>
-    LivestreamRoundPaidAsItsResultSays,
+    public static readonly ReconciliationCheck LivestreamRoundPaidAsItsResultSays = new(nameof(LivestreamRoundPaidAsItsResultSays));
 
     /// <summary>
     /// A settled live round of ours was settled on its Dealer round's result, the one the mirror holds, recorded at or after our close (one
     /// recorded before it is voided, never paid).
     /// </summary>
-    LivestreamRoundSettledOnTheDealersResult,
+    public static readonly ReconciliationCheck LivestreamRoundSettledOnTheDealersResult = new(nameof(LivestreamRoundSettledOnTheDealersResult));
 
     /// <summary>
     /// A live round's rake is the rake account's: what its positions took is what its transactions credited the rake account, and none
     /// of them takes from it (docs/THIET-KE-LIVE.md §5.9; review of C2.6).
     /// </summary>
-    LivestreamRoundRakeIsBooked,
+    public static readonly ReconciliationCheck LivestreamRoundRakeIsBooked = new(nameof(LivestreamRoundRakeIsBooked));
 
     /// <summary>A live round's ledger transactions are its bets, its settlement or its void, and move only its escrow, its players' main accounts and the house.</summary>
-    LivestreamRoundMovesOnlyItsOwn,
+    public static readonly ReconciliationCheck LivestreamRoundMovesOnlyItsOwn = new(nameof(LivestreamRoundMovesOnlyItsOwn));
 
     /// <summary>Every live bet was placed before its round's close and before its Dealer's result was recorded.</summary>
-    LivestreamBetsTakenWhileOpen,
+    public static readonly ReconciliationCheck LivestreamBetsTakenWhileOpen = new(nameof(LivestreamBetsTakenWhileOpen));
 
     /// <summary>No live round of ours stands where no driver left it: open past its close, or not ended long after it.</summary>
-    LivestreamGameKeepsItsSchedule,
+    public static readonly ReconciliationCheck LivestreamGameKeepsItsSchedule = new(nameof(LivestreamGameKeepsItsSchedule), isOperational: true);
 
     /// <summary>
     /// The live tips account moves only in tips: every entry on it is a transfer of two entries referenced as a live tip, crediting it what
     /// a player's main account pays (docs/THIET-KE-LIVE.md §5.13).
     /// </summary>
-    LivestreamTipAccountMovesOnlyByTips,
+    public static readonly ReconciliationCheck LivestreamTipAccountMovesOnlyByTips = new(nameof(LivestreamTipAccountMovesOnlyByTips));
 
     /// <summary>
     /// Every transaction referenced as a live tip is its <c>game.live_tip</c> row exactly — the tipper's own main account pays the tip's
     /// amount to the live tips account — and every tip row has its transaction.
     /// </summary>
-    LivestreamTipMovedWhatItsTipSays,
+    public static readonly ReconciliationCheck LivestreamTipMovedWhatItsTipSays = new(nameof(LivestreamTipMovedWhatItsTipSays));
 
     /// <summary>
     /// Every transaction referenced as a live jackpot pop is the one transfer of a pop that paid — the house's capital pays what the pop
     /// says, each player's share goes into that player's main account, nothing else — and every pop that paid has it (§5.14).
     /// </summary>
-    LivestreamJackpotPopPaidItsShares,
+    public static readonly ReconciliationCheck LivestreamJackpotPopPaidItsShares = new(nameof(LivestreamJackpotPopPaidItsShares));
 
     /// <summary>
     /// Every live jackpot pop shared adds up to its jackpot exactly, each share its stake's part floored or one more, its players' shares to
     /// what it paid; a pop not shared has no share.
     /// </summary>
-    LivestreamJackpotSharedAsItsAmountSays,
+    public static readonly ReconciliationCheck LivestreamJackpotSharedAsItsAmountSays = new(nameof(LivestreamJackpotSharedAsItsAmountSays));
 
     /// <summary>
     /// Every live jackpot pop shared stands on its round as the round stands — closed or settled, never voided, marked paid exactly when
     /// the pop paid — and, while the round's bets are kept, gives its players exactly their bets on the popped gates; every round marked
     /// paid has a pop that paid.
     /// </summary>
-    LivestreamJackpotSharesAreItsRoundsBets,
+    public static readonly ReconciliationCheck LivestreamJackpotSharesAreItsRoundsBets = new(nameof(LivestreamJackpotSharesAreItsRoundsBets));
 
     /// <summary>
     /// Every live jackpot pop — our table's, or one of Sunwin's recorded for the history — stands on a Dealer round Sunwin itself popped
     /// (<c>is_jackpot</c>): the games' rules say which gates, never whether (live-core-8).
     /// </summary>
-    LivestreamJackpotOnSunwinsWord,
+    public static readonly ReconciliationCheck LivestreamJackpotOnSunwinsWord = new(nameof(LivestreamJackpotOnSunwinsWord));
 
     /// <summary>
     /// Every round of a jackpot game ended within the window, its jackpot known, has a pop exactly when its rules say the Dealer's result
     /// and jackpot result pop, on exactly those gates.
     /// </summary>
-    LivestreamJackpotPoppedAsItsRulesSay,
+    public static readonly ReconciliationCheck LivestreamJackpotPoppedAsItsRulesSay = new(nameof(LivestreamJackpotPoppedAsItsRulesSay));
 
     /// <summary>
     /// Every slot day built while its spins and sessions are still raw (report.slot_day, V472) holds what they add up to — played, put
     /// in, paid, popped, and its gambles — counted with the check's own SQL, once nothing of the day moved after its build
     /// (docs/THIET-KE-ADMIN-SLOT.md §6).
     /// </summary>
-    SlotDayMatchesItsRawRows,
+    public static readonly ReconciliationCheck SlotDayMatchesItsRawRows = new(nameof(SlotDayMatchesItsRawRows));
 
     /// <summary>
     /// Every transaction referenced as a money adjustment (V475, V476) is one its order calls for, by its key's role — the coin issue of a
@@ -897,29 +946,29 @@ public enum ReconciliationCheck
     /// of circulation), a withdrawal request's hold, a refused one's return — and every order has the transactions it calls for
     /// (docs/THIET-KE-NAP-RUT.md §2, §4).
     /// </summary>
-    MoneyAdjustmentMovedAsItsOrderSays,
+    public static readonly ReconciliationCheck MoneyAdjustmentMovedAsItsOrderSays = new(nameof(MoneyAdjustmentMovedAsItsOrderSays));
 
     /// <summary>
     /// Every withdrawal request's hold (account kind 91, V476) holds the request's amount while it waits and nothing once it ended, belongs
     /// to a withdrawal request, and moves only in its own request's transactions.
     /// </summary>
-    MoneyRequestHoldHoldsItsRequest,
+    public static readonly ReconciliationCheck MoneyRequestHoldHoldsItsRequest = new(nameof(MoneyRequestHoldHoldsItsRequest));
 
     /// <summary>
     /// Every transaction referenced as a giftcode (36, V520) is the coin issue of one use of that code — its key giftcode:&lt;code&gt;:&lt;player&gt;,
     /// exactly the use's amount from coin_issuance into the main account of the use's own player, a person — and every use has it
     /// (docs/THIET-KE-GIFTCODE.md §9).
     /// </summary>
-    GiftcodePaidAsItsRedemptionSays,
+    public static readonly ReconciliationCheck GiftcodePaidAsItsRedemptionSays = new(nameof(GiftcodePaidAsItsRedemptionSays));
 
     /// <summary>A giftcode campaign's counters (used, paid) and a code's count are its uses: they move only with a use, in its transaction.</summary>
-    GiftcodeCountersAreItsRedemptions,
+    public static readonly ReconciliationCheck GiftcodeCountersAreItsRedemptions = new(nameof(GiftcodeCountersAreItsRedemptions));
 
     /// <summary>
     /// A giftcode campaign's uses stay within it: its uses and its codes' uses, its budget, its codes a player, its amounts, persons only,
     /// a personal code by its own account.
     /// </summary>
-    GiftcodeWithinItsLimits,
+    public static readonly ReconciliationCheck GiftcodeWithinItsLimits = new(nameof(GiftcodeWithinItsLimits));
 
     /// <summary>
     /// Every rolled-up day counts its table-stack rounds (V505): it has its row in report.rollup_supplement, written with the rows
@@ -927,52 +976,52 @@ public enum ReconciliationCheck
     /// (StatisticsSupplement). A day without it lacks them in report.player_day, and none of its card tables may be compacted
     /// (docs/THIET-KE-P7B-BAN-BAI.md). The subject is null: a day.
     /// </summary>
-    RolledUpDayHasItsTableStacks,
+    public static readonly ReconciliationCheck RolledUpDayHasItsTableStacks = new(nameof(RolledUpDayHasItsTableStacks));
 
     /// <summary>
     /// What the compactions recorded leaving and reaching a player's table stack for a game nets to zero (V505): a card table is
     /// compacted closed and whole, every sitting at it paying back every chip its buy-ins and its rounds left on the stack
     /// (docs/THIET-KE-P7B-BAN-BAI.md). The subject is the player.
     /// </summary>
-    CompactedTableStacksNetToZero,
+    public static readonly ReconciliationCheck CompactedTableStacksNetToZero = new(nameof(CompactedTableStacksNetToZero));
 
     /// <summary>
     /// A popped Tài Xỉu jackpot shared every real player (kind 1) whose bets on its side matched something, with exactly what they
     /// matched, marked a wallet; no share of anyone else is marked a wallet, and no real player is shown as a name
     /// (docs/THIET-KE-HU.md §13.8) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
-    TaiXiuPopSharedEveryRealPlayerOnItsSide,
+    public static readonly ReconciliationCheck TaiXiuPopSharedEveryRealPlayerOnItsSide = new(nameof(TaiXiuPopSharedEveryRealPlayerOnItsSide));
 
     /// <summary>
     /// A live round of a house-banked game (game.house_fund, V581: Tài Xỉu MD5) holds in its escrow its bets AND its reserve — what its
     /// winners could take above the stakes, moved there from the fund by its bet batches. The subject is the round.
     /// </summary>
-    HouseFundRoundEscrowHoldsItsReserve,
+    public static readonly ReconciliationCheck HouseFundRoundEscrowHoldsItsReserve = new(nameof(HouseFundRoundEscrowHoldsItsReserve));
 
     /// <summary>
     /// A Tài Xỉu MD5 round's book is its bets': each side's return the sum of ⌊1.98 × stake⌋ of its bets, the reserve
     /// max(0, max(Tài, Xỉu) − stakes) — recomputed here, not taken from the game. The subject is the round.
     /// </summary>
-    Md5BookIsItsBets,
+    public static readonly ReconciliationCheck Md5BookIsItsBets = new(nameof(Md5BookIsItsBets));
 
     /// <summary>
     /// Every position of a Tài Xỉu MD5 round with dice holds what those dice return: no refund, no rake, a payout of ⌊1.98 × stake⌋ of
     /// each of its bets on the side they win, nothing for the others. The subject is the round.
     /// </summary>
-    Md5PayoutFollowsItsDice,
+    public static readonly ReconciliationCheck Md5PayoutFollowsItsDice = new(nameof(Md5PayoutFollowsItsDice));
 
     /// <summary>
     /// Every round of a house-banked game has its commitment, of the same game and session, and every commitment is of a round of its
     /// game and session, of a house-banked game. What keeps the balanced game's checks from being skipped for a game wrongly marked
     /// house-banked: its rounds have no commitment. The subject is the round.
     /// </summary>
-    Md5RoundHasItsCommitment,
+    public static readonly ReconciliationCheck Md5RoundHasItsCommitment = new(nameof(Md5RoundHasItsCommitment));
 
     /// <summary>
     /// What a house-banked game's fund moved in each of its rounds' transactions is what the round's state calls for: −reserve while
     /// live, nothing once refunded, the stakes less the payouts once settled. The subject is the round.
     /// </summary>
-    HouseFundRoundNetsItsOutcome,
+    public static readonly ReconciliationCheck HouseFundRoundNetsItsOutcome = new(nameof(HouseFundRoundNetsItsOutcome));
 
     /// <summary>
     /// A house fund moves only with its own game's rounds (a bet, a settlement, a void) and with its moves done (game.house_fund_move:
@@ -980,53 +1029,21 @@ public enum ReconciliationCheck
     /// move has one; every fund is an account of kind 75 its game owns, and every such account a fund. The subject is the transaction,
     /// the move, the account or the game.
     /// </summary>
-    HouseFundMovesOnlyWithItsRoundsAndMoves,
+    public static readonly ReconciliationCheck HouseFundMovesOnlyWithItsRoundsAndMoves = new(nameof(HouseFundMovesOnlyWithItsRoundsAndMoves));
 
     /// <summary>
     /// What P7b recorded of a house fund (ledger.compaction_account, V581's ledger.compact_rounds) is under the fund's own game: a batch
     /// takes a fund's entries only with that game's rounds, so a record under another game is a round of it that moved this fund. The
     /// subject is the batch.
     /// </summary>
-    HouseFundCompactedUnderItsGame,
+    public static readonly ReconciliationCheck HouseFundCompactedUnderItsGame = new(nameof(HouseFundCompactedUnderItsGame));
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
 public static class ReconciliationChecks
 {
-    /// <summary>
-    /// A check about the RUNNING of the games, not the books: a game standing still, an outbox lagging, a card round a host
-    /// left behind or an operator must void. Such a violation does not stop a compaction — it removes only rounds that
-    /// ended, and these checks are about rounds that did not. Every other check, and every check added later, is about
-    /// the books: one violation of it and nothing is compacted (docs/THIET-KE-P7B.md §8). The crowd shown otherwise than it
-    /// bet is about what players see, not the books, either: its money is checked by Tài Xỉu's checks like any bet's.
-    /// </summary>
-    public static bool IsOperational(ReconciliationCheck check) => check is
-        ReconciliationCheck.OutboxLagWithinThreshold
-        or ReconciliationCheck.GameKeepsItsSchedule
-        or ReconciliationCheck.GameHasItsSwitch
-        or ReconciliationCheck.SicboGameKeepsItsSchedule
-        or ReconciliationCheck.BauCuaGameKeepsItsSchedule
-        or ReconciliationCheck.XocDiaGameKeepsItsSchedule
-        or ReconciliationCheck.RongHoGameKeepsItsSchedule
-        or ReconciliationCheck.AviatorGameKeepsItsSchedule
-        or ReconciliationCheck.SunRongGameKeepsItsSchedule
-        or ReconciliationCheck.QilinGameKeepsItsSchedule
-        or ReconciliationCheck.LoDeGameKeepsItsSchedule
-        or ReconciliationCheck.ChanGameKeepsItsSchedule
-        or ReconciliationCheck.BaccaratGameKeepsItsSchedule
-        or ReconciliationCheck.RouletteGameKeepsItsSchedule
-        or ReconciliationCheck.BlackjackGameKeepsItsSchedule
-        or ReconciliationCheck.XengGameKeepsItsSchedule
-        or ReconciliationCheck.KenoGameKeepsItsSchedule
-        or ReconciliationCheck.XiDachGameKeepsItsSchedule
-        or ReconciliationCheck.CoUpGameKeepsItsSchedule
-        or ReconciliationCheck.LivestreamGameKeepsItsSchedule
-        or ReconciliationCheck.NoQuarantinedCardRound
-        or ReconciliationCheck.NoCardRoundLeftInDoubt
-        or ReconciliationCheck.NoCardRoundOutlivesItsHost
-        or ReconciliationCheck.CrowdShownAsItBet
-        or ReconciliationCheck.JackpotRealPlayersPaidInTime
-        or ReconciliationCheck.SlotGambleNotLeftBehind;
+    /// <summary>Whether the check is about the running of the games rather than the books: <see cref="ReconciliationCheck.IsOperational"/>.</summary>
+    public static bool IsOperational(ReconciliationCheck check) => check.IsOperational;
 }
 
 /// <param name="Check">The invariant that is broken.</param>

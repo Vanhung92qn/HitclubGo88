@@ -1,14 +1,31 @@
 using Games.Blackjack;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Blackjack;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Blackjack (docs/THIET-KE-BLACKJACK.md §8): its rounds keep what stands in them in their own escrow (blackjack_round_escrow, owner = round id) and
 // every ledger transaction of a round references it (BlackjackRound, round id) — several of them, money moves through the round. stake and returned on
 // a player's row say everything it put in and everything it got back so far, whatever the phase; the hands and the pair bets say why.
-public sealed partial class LedgerReconciler
+public sealed class BlackjackReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Blackjack";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.BlackjackRound], [AccountKind.BlackjackRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.BlackjackEndedRoundEscrowIsEmpty, BlackjackEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BlackjackLiveRoundEscrowHoldsWhatStands, BlackjackLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BlackjackRoundMoneyIsWhatItsRowsSay, BlackjackRoundMoneySql),
+        new SqlCheck(ReconciliationCheck.BlackjackRoundPaidByTheRules, BlackjackRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.BlackjackGameKeepsItsSchedule, BlackjackScheduleSql),
+    ];
+
     // A round settled or refunded has emptied its escrow.
     private static readonly string BlackjackEndedRoundEscrowSql = $$"""
         SELECT r.id,

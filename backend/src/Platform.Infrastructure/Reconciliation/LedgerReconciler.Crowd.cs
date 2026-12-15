@@ -1,12 +1,25 @@
 using Platform.Infrastructure.Games.TaiXiu;
 using Games.TaiXiu.Classic;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // The Tài Xỉu crowd (docs/THIET-KE-P7C.md §6.2): its pools bet in chunks, each shown as the shares stored with it. The money
 // is a bet like any other, checked by Tài Xỉu's checks above; what this one holds is that what is SHOWN is what was bet.
-public sealed partial class LedgerReconciler
+public sealed class CrowdReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Crowd";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = ReconciliationClaims.None;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql),
+    ];
+
     // A crowd pool's bet without its chunk, or a landed chunk that is not its bet: the bet of another round, side or player
     // than its side's pool, or of another amount than its shares. Either way the round's session detail is not served.
     //
@@ -41,7 +54,10 @@ public sealed partial class LedgerReconciler
          ORDER BY r.round_id
          LIMIT $1
         """;
+}
 
+public sealed partial class LedgerReconciler
+{
     /// <summary>
     /// How far back the crowd check reads (<see cref="ReconciliationCheck.CrowdShownAsItBet"/>): rounds opened since — counted from the
     /// last run that completed when that is earlier than now (<see cref="CrowdWindowOpens"/>).

@@ -7,8 +7,32 @@ namespace Platform.Infrastructure.Reconciliation;
 // what is still there, in the same snapshot as every other check — a batch, a roll-up commits whole or not at all. The
 // per-round checks of the games need no horizon: a round is compacted whole, with every transaction of it, in one
 // transaction (§7.1).
-public sealed partial class LedgerReconciler
+public sealed class CompactionReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "Compaction";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = ReconciliationClaims.None;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql),
+        new SqlCheck(ReconciliationCheck.StatisticsMatchRoundRows, StatisticsRowsSql),
+        new SqlCheck(ReconciliationCheck.StatisticsMatchCompactedLedger, StatisticsLedgerSql),
+        new SqlCheck(ReconciliationCheck.RolledUpDayHasItsTableStacks, RolledUpDayTableStacksSql),
+        new SqlCheck(ReconciliationCheck.CompactedTableStacksNetToZero, CompactedTableStacksSql),
+        new SqlCheck(ReconciliationCheck.NoRoundTransactionOutlivesItsRound, RoundOrphansSql),
+        new SqlCheck(ReconciliationCheck.CompactionHorizonHolds, CompactionHorizonSql),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(OrphanEscrowNoticeSql), OrphanEscrowNoticeSql),
+    ];
+
     // Every batch sums to zero over the accounts it recorded (whole transactions, and the escrows it deleted were empty),
     // and recorded every entry it deleted but those of the escrows. A batch of closed card tables (kind 10, V506) names its
     // tables in columns of its own; its rounds are its rounds.

@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.SunRong;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.SunRong;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -9,8 +10,27 @@ namespace Platform.Infrastructure.Reconciliation;
 // id) and every ledger transaction of a round references it (SunRongRound, round id). The five checks of Rồng Hổ
 // (LedgerReconciler.RongHo.cs) with Sun Rồng's tables and kinds; its colour totals (game.sunrong_round_gate, what the client is
 // told) are a fourth record of the stakes, held to the bets with the positions.
-public sealed partial class LedgerReconciler
+public sealed class SunRongReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "SunRong";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.SunRongRound], [AccountKind.SunRongRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.SunRongEndedRoundEscrowIsEmpty, SunRongEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.SunRongLiveRoundEscrowHoldsItsBets, SunRongLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.SunRongPositionsEqualTheirBets, SunRongPositionsSql),
+        new SqlCheck(ReconciliationCheck.SunRongRoundPaidEachPlayerItsReturn, SunRongRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.SunRongGameKeepsItsSchedule, SunRongScheduleSql),
+        new SqlCheck(ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, SunRongReturnSql),
+        new SqlCheck(ReconciliationCheck.SunRongNoBetAfterTheClose, SunRongBetAfterCloseSql),
+        new SqlCheck(ReconciliationCheck.SunRongPopSharedEveryWalletOnItsColour, SunRongPopWalletsSql),
+    ];
+
     // A Sun Rồng round settled or refunded has emptied its escrow.
     private static readonly string SunRongEndedRoundEscrowSql = $$"""
         SELECT r.id,

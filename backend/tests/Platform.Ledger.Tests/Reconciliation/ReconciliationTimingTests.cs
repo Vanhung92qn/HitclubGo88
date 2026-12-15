@@ -42,7 +42,7 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
         // Every check the run makes, each once: LedgerVisible alone is no statement of its own (the counts answer it).
         Assert.Equal(timed.Count, timed.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(
-            Enum.GetNames<ReconciliationCheck>().Where(name => name != nameof(ReconciliationCheck.LedgerVisible)).Concat(NotChecks).Order(StringComparer.Ordinal),
+            reconciler.Checks.Select(check => check.Name).Where(name => name != nameof(ReconciliationCheck.LedgerVisible)).Concat(NotChecks).Order(StringComparer.Ordinal),
             timed.Order(StringComparer.Ordinal));
         Assert.Equal("1", lines.Single(m => m.Groups["check"].Value == "counts").Groups["rows"].Value);
 

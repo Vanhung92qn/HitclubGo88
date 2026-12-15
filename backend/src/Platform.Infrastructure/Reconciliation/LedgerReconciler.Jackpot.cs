@@ -7,9 +7,23 @@ namespace Platform.Infrastructure.Reconciliation;
 // of a pop is its real players' shares, game.jackpot_share rows marked wallet, which the house's capital pays into their main
 // accounts in one transfer referenced to the pop (JackpotPop, pop id) before the round's settlement. Three checks: that
 // transfer is exactly those shares; no shared pop stays unpaid; and (by game, while its bets are kept) everyone with a wallet
-// on the popped gate has its share.
-public sealed partial class LedgerReconciler
+// on the popped gate has its share — that one in the game's own set (Rồng Hổ's in LedgerReconciler.RongHo.cs, Tài Xỉu's in
+// LedgerReconciler.TaiXiu.cs).
+public sealed class JackpotReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Jackpot";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.JackpotPop], []);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.JackpotPopPaidItsRealPlayers, JackpotPopPaidSql),
+        new SqlCheck(ReconciliationCheck.JackpotRealPlayersPaidInTime, JackpotPaidInTimeSql),
+    ];
+
     // Every transaction referenced as a pop, read from the reference index: a transfer of a popped pop whose entries are, as a
     // multiset, the pop's real players' shares (each on its player's main account) and their sum off the house's capital —
     // compared both ways, so an entry too many, one missing or one of another amount are all found.
@@ -68,67 +82,6 @@ public sealed partial class LedgerReconciler
                              FROM ledger.transaction AS t
                             WHERE t.reference_kind = {{LedgerReferenceKind.JackpotPop}} AND t.reference_id = p.id)
          ORDER BY p.id
-         LIMIT $1
-        """;
-
-    // A popped Rồng Hổ jackpot against its round's bets on the popped gate, player by player, both ways: each wallet that bet
-    // the gate has a real player's share of exactly that stake, and no real player's share is of anyone else. Read only while
-    // the round still has its bets (a compacted round's are gone).
-    private const string RongHoPopWalletsSql = """
-        SELECT p.id,
-               format('Rong Ho jackpot pop %s (round %s, gate %s): player %s bet %s on the gate, its real player''s share holds a stake of %s',
-                      p.id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
-               count(*) OVER ()
-          FROM game.jackpot_pop AS p
-          JOIN game.rongho_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
-         CROSS JOIN LATERAL (
-               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
-                 FROM (SELECT bet.player_id, sum(bet.amount) AS staked
-                         FROM game.rongho_bet AS bet
-                        WHERE bet.round_id = p.round_id AND bet.gate = p.gate
-                        GROUP BY bet.player_id) AS b
-                 FULL JOIN (SELECT x.player_id, x.stake
-                              FROM game.jackpot_share AS x
-                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
-         WHERE p.status = 2
-           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
-           AND EXISTS (SELECT 1 FROM game.rongho_bet AS kept WHERE kept.round_id = p.round_id)
-         ORDER BY p.id
-         LIMIT $1
-        """;
-
-    // A popped Tài Xỉu jackpot (docs/THIET-KE-HU.md §13.8) against its round's bets on the popped side, player by player, both
-    // ways: every real player (identity.player.kind = 1 — the close's own predicate) whose bets there matched something has a real
-    // player's share of exactly what they matched; no share marked a wallet is anyone else's (a bot, the crowd, a kind added later:
-    // none is ever paid); and no real player is shown as a name, never paid. Read only while the round still has its bets (a
-    // compacted round's are gone).
-    private const string TaiXiuPopWalletsSql = """
-        SELECT p.id,
-               format('Tai Xiu jackpot pop %s (round %s, side %s): player %s (kind %s) matched %s on the side, its real player''s share holds a stake of %s%s',
-                      p.id, p.round_id, p.gate, d.player_id, k.kind, coalesce(d.matched, 0), coalesce(d.stake, 0),
-                      CASE WHEN d.named THEN ', and it is shown as a name that is never paid' ELSE '' END),
-               count(*) OVER ()
-          FROM game.jackpot_pop AS p
-         CROSS JOIN LATERAL (
-               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.matched, s.stake, coalesce(s.named, false) AS named
-                 FROM (SELECT bet.player_id, sum(bet.amount - bet.refund) AS matched
-                         FROM game.bet AS bet
-                         JOIN identity.player AS real ON real.id = bet.player_id AND real.kind = 1
-                        WHERE bet.round_id = p.round_id AND bet.side = p.gate
-                        GROUP BY bet.player_id
-                       HAVING sum(bet.amount - bet.refund) > 0) AS b
-                 FULL JOIN (SELECT x.player_id,
-                                   sum(x.stake) FILTER (WHERE x.wallet) AS stake,
-                                   bool_or(NOT x.wallet AND who.kind = 1) AS named
-                              FROM game.jackpot_share AS x
-                              JOIN identity.player AS who ON who.id = x.player_id
-                             WHERE x.pop_id = p.id
-                             GROUP BY x.player_id) AS s ON s.player_id = b.player_id) AS d
-          JOIN identity.player AS k ON k.id = d.player_id
-         WHERE p.game_id = 100 AND p.status = 2
-           AND (coalesce(d.matched, 0) <> coalesce(d.stake, 0) OR d.named)
-           AND EXISTS (SELECT 1 FROM game.bet AS kept WHERE kept.round_id = p.round_id)
-         ORDER BY p.id, d.player_id
          LIMIT $1
         """;
 }

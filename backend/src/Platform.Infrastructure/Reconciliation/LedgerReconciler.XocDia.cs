@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.XocDia;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,8 +12,24 @@ namespace Platform.Infrastructure.Reconciliation;
 // its game and its room: the family's versions share these tables (V027), and a room is an index within its game — room 0
 // of game 9 is not room 0 of game 14 — whose rooms run at once, each numbering its own rounds. Every check goes by the round:
 // a round's escrow, bets, positions and payouts are its own, whatever game it is of.
-public sealed partial class LedgerReconciler
+public sealed class XocDiaReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "XocDia";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.XocDiaRound], [AccountKind.XocDiaRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.XocDiaEndedRoundEscrowIsEmpty, XocDiaEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XocDiaLiveRoundEscrowHoldsItsBets, XocDiaLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XocDiaPositionsEqualTheirBets, XocDiaPositionsSql),
+        new SqlCheck(ReconciliationCheck.XocDiaRoundPaidEachPlayerItsReturn, XocDiaRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql),
+    ];
+
     // A Xóc Đĩa round settled or refunded has emptied its escrow.
     private static readonly string XocDiaEndedRoundEscrowSql = $$"""
         SELECT r.id,

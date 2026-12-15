@@ -2,6 +2,7 @@ using System.Globalization;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.CoUp;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -10,8 +11,28 @@ namespace Platform.Infrastructure.Reconciliation;
 // round id): the start (Bet), the settlement (Settle: each player back ten stakes plus its net, the rake to the house) or the void
 // (VoidRefund: each back its ten stakes). The checks hold the escrow, each player's money and the house's rake to the round's row, keep
 // the round's transactions on its own accounts, and settle each round of the last days again from its moves and its arrangement.
-public sealed partial class LedgerReconciler
+public sealed class CoUpReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "CoUp";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.CoUpRound], [AccountKind.CoUpRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.CoUpEndedRoundEscrowIsEmpty, CoUpEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.CoUpLiveRoundEscrowHoldsItsStakes, CoUpLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, CoUpRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.CoUpHouseTookTheRake, CoUpHouseRakeSql),
+        new SqlCheck(ReconciliationCheck.CoUpRoundMovesOnlyItsOwn, CoUpOwnSql),
+        new SqlCheck(ReconciliationCheck.CoUpGameKeepsItsSchedule, CoUpScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.CoUpRoundGotWhatItsMovesSay,
+            (run, cancellationToken) => CollectCoUpResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+    ];
+
     // A Cờ Úp round is settled again from its moves within this window after its settlement.
     private static readonly TimeSpan CoUpResettleWindow = TimeSpan.FromDays(2);
 
@@ -136,7 +157,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectCoUpResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = await CoUpStore.ResettleAsync(connection, transaction, CoUpResettleWindow, cancellationToken).ConfigureAwait(false);

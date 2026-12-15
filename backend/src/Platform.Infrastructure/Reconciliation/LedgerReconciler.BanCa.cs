@@ -19,8 +19,42 @@ namespace Platform.Infrastructure.Reconciliation;
 // against the ledger's own entries in the same snapshot as the others — a batch commits its rows and its entries together — and
 // names the session that breaks it. What a compaction took is gone with its rows and its transactions alike (V341, V344): the
 // balances keep it, and the ledger's own checks hold them to it.
-public sealed partial class LedgerReconciler
+public sealed class BanCaReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "BanCa";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.BanCaSession], [AccountKind.BanCaSessionEscrow, AccountKind.JackpotReal]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.BanCaEscrowHoldsWhatTheSessionSays, BanCaEscrowSql),
+        new SqlCheck(ReconciliationCheck.BanCaBatchMovedAsItSays, BanCaBatchSql),
+        new SqlCheck(ReconciliationCheck.BanCaMainMovedAsTheSessionSays, BanCaMainSql),
+        new SqlCheck(ReconciliationCheck.BanCaSessionHasOnlyItsTransactions, BanCaStrangerSql),
+        new SqlCheck(ReconciliationCheck.BanCaBulletGoesOneWay, BanCaBulletSql),
+        new SqlCheck(ReconciliationCheck.BanCaBatchesLeadToTheSession, BanCaBatchesSql),
+        new SqlCheck(ReconciliationCheck.BanCaLaserPaidWithinItsBudget, BanCaLaserSql),
+        new SqlCheck(ReconciliationCheck.BanCaAlongComesWithItsFeature, BanCaAlongSql),
+        new SqlCheck(ReconciliationCheck.BanCaPopPaidWhatItsJackpotHeld, BanCaPopSql),
+        new SqlCheck(ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom, BanCaJackpotMovesSql),
+        new SqlCheck(ReconciliationCheck.BanCaJackpotHoldsItsSeed, BanCaJackpotSeedSql),
+        new SqlCheck(ReconciliationCheck.BanCaRoarKilledWithinItsWorth, BanCaRoarSql),
+        new SqlCheck(ReconciliationCheck.BanCaCannonFiresWhatItWasGranted, BanCaCannonSql),
+        new SqlCheck(ReconciliationCheck.BanCaCannonShotGoesOneWay, BanCaCannonShotSql),
+        new SqlCheck(ReconciliationCheck.BanCaMiniBossBrokeInOrder, BanCaMiniBossSql),
+        new SqlCheck(ReconciliationCheck.BanCaLuckyFishOfItsVersion, BanCaLuckySql),
+        new SqlCheck(ReconciliationCheck.BanCaGodItemOfItsRoom, BanCaGodItemSql),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql),
+    ];
+
     // An open session's escrow holds what its own sums say: its buy-in and top-ups, less the bullets charged, plus the catches paid
     // and the bullets refunded. A closed one holds nothing: its close paid all of it back.
     private static readonly string BanCaEscrowSql = $$"""

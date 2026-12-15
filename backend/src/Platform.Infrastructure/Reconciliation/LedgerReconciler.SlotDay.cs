@@ -7,8 +7,26 @@ namespace Platform.Infrastructure.Reconciliation;
 // leaves no horizon, but its batches went — and with them rows of a day the horizon still calls raw.
 // A day is held to it once nothing of it moved after its build (its cc30 sessions all stepped, its gambles all ended, five minutes before):
 // the worker builds a moved day again at its next hourly tick (SlotDayBuilder).
-public sealed partial class LedgerReconciler
+public sealed class SlotDayReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "SlotDay";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = ReconciliationClaims.None;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.SlotDayMatchesItsRawRows, SlotDaySql),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(SlotDayMissingNoticeSql), SlotDayMissingNoticeSql),
+    ];
+
     // A built raw day's rows, key by key, against its spins, sessions and gambles: what was played, put in, paid, popped.
     private static readonly string SlotDaySql = """
         WITH horizon AS (

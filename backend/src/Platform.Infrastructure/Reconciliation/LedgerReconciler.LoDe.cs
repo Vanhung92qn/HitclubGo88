@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.LoDe;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,8 +12,27 @@ namespace Platform.Infrastructure.Reconciliation;
 // every ledger transaction of a draw references it (LoDeDraw, draw id) — none of the other games' checks sees them. Each
 // check reads game.lode_* against the ledger's own entries in the same snapshot as the others: a sale, a settlement or a void
 // commits its rows and its entries together. Each names the draw that breaks it.
-public sealed partial class LedgerReconciler
+public sealed class LoDeReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "LoDe";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.LoDeDraw], [AccountKind.LoDeDrawEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql),
+        new SqlCheck(ReconciliationCheck.LoDeLiveDrawEscrowHoldsItsTickets, LoDeLiveDrawEscrowSql),
+        new SqlCheck(ReconciliationCheck.LoDeDrawPaidEachBuyerItsReturn, LoDeDrawPaidSql),
+        new SqlCheck(ReconciliationCheck.LoDeGameKeepsItsSchedule, LoDeScheduleSql),
+        new SqlCheck(ReconciliationCheck.LoDeHouseTookWhatTheDrawLeft, LoDeHouseSql),
+        new CollectedCheck(
+            ReconciliationCheck.LoDeTicketsGotWhatTheirSheetSays,
+            (run, cancellationToken) => CollectLoDeResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+    ];
+
     // A draw settled or refunded has emptied its escrow.
     private static readonly string LoDeEndedDrawEscrowSql = $$"""
         SELECT d.id,
@@ -126,7 +146,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectLoDeResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var draws = new List<(long Id, Region Region, string[] Sheet, List<(Ticket Ticket, int Hits, long Returned)> Tickets)>();

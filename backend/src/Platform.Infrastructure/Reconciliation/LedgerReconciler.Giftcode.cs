@@ -3,8 +3,22 @@ using Platform.Core.Ledger;
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>Giftcodes (V520; docs/THIET-KE-GIFTCODE.md §9): the uses, their coins, their counters and their caps.</summary>
-public sealed partial class LedgerReconciler
+public sealed class GiftcodeReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Giftcode";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.Giftcode], []);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.GiftcodePaidAsItsRedemptionSays, GiftcodePaidSql),
+        new SqlCheck(ReconciliationCheck.GiftcodeCountersAreItsRedemptions, GiftcodeCountersSql),
+        new SqlCheck(ReconciliationCheck.GiftcodeWithinItsLimits, GiftcodeLimitsSql),
+    ];
+
     // Every transaction referenced as a giftcode (36, the code's id), read from the reference index, is the coin issue of one use of that
     // code: its key is giftcode:<code>:<player> of a use written, it is a coin issue of exactly two entries — the use's amount out of
     // coin_issuance and into the main account of the use's own player, a person. And every use has its transaction (a use is written only

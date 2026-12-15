@@ -4,6 +4,7 @@ using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live.Money;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,8 +12,37 @@ namespace Platform.Infrastructure.Reconciliation;
 /// Sunwin's jackpot shared on our tables (docs/THIET-KE-LIVE.md §5.14, live-core-4): a pop pays its players' shares in ONE transfer from the
 /// house's capital referenced to the pop's round (34), and its shares add up to the jackpot it was decided on.
 /// </summary>
-public sealed partial class LedgerReconciler
+public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "LiveJackpot";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.LiveJackpotPop], []);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.LivestreamJackpotPopPaidItsShares, LivestreamJackpotPaidSql),
+        new SqlCheck(ReconciliationCheck.LivestreamJackpotSharedAsItsAmountSays, LivestreamJackpotSharedSql),
+        new SqlCheck(ReconciliationCheck.LivestreamJackpotSharesAreItsRoundsBets, LivestreamJackpotBetsSql),
+        new SqlCheck(ReconciliationCheck.LivestreamJackpotOnSunwinsWord, LivestreamJackpotOnSunwinsWordSql),
+        new CollectedCheck(
+            ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
+            (run, cancellationToken) => CollectLivestreamJackpotPopsAsync(run.Connection, run.Transaction, run.LiveRules, run.Violations, cancellationToken)),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new CollectedNotice(
+            nameof(CollectSunwinAndTheRulesApartAsync),
+            (run, cancellationToken) => CollectSunwinAndTheRulesApartAsync(run.Connection, run.Transaction, run.LiveRules, run.Notices, cancellationToken)),
+        new CollectedNotice(
+            nameof(CollectJackpotNotStartedAsync),
+            (run, cancellationToken) => CollectJackpotNotStartedAsync(run.Connection, run.Transaction, run.LiveRules, run.Notices, cancellationToken)),
+    ];
+
     // Every transaction referenced as a live jackpot pop is the one transfer of a pop that paid: the house's capital pays exactly what the pop
     // says it paid, and each player's share with a won goes into that player's main account — nothing else, once. And every pop that says it
     // paid has its transaction. The subject is our round. What the next check cannot see: a pop paid twice, to another account, another sum.
@@ -143,9 +173,6 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    /// <summary>How far back the notice of a jackpot not started looks for rounds of ours settled: an hour.</summary>
-    public static readonly TimeSpan JackpotNotStartedWindow = TimeSpan.FromHours(1);
-
     /// <summary>
     /// A notice, not a violation (the lead's review of step B, 2026-11-18): a game whose rules pay a jackpot whose start
     /// (<c>game.live_jackpot_start</c>, V434) is still not yet ('infinity') while rounds of ours of it settled within
@@ -159,7 +186,7 @@ public sealed partial class LedgerReconciler
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         ILiveRulesCatalog catalog,
-        List<ReconciliationNotice> notices,
+        ICollection<ReconciliationNotice> notices,
         CancellationToken cancellationToken)
     {
         var games = LiveJackpotStore.Games.Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().ToArray();
@@ -193,9 +220,6 @@ public sealed partial class LedgerReconciler
         return games.Length;
     }
 
-    /// <summary>How far back the notice of Sunwin's word and the rules apart looks: a week, as an operator reads the notices.</summary>
-    public static readonly TimeSpan SunwinApartWindow = TimeSpan.FromDays(7);
-
     /// <summary>
     /// Notices, not violations (live-core-9): the Dealer rounds of a jackpot game within <see cref="SunwinApartWindow"/> where Sunwin's own word
     /// (<c>is_jackpot</c>) and the game's rules part — either way, each closed on failure by live-core-8 and so otherwise silent:
@@ -213,7 +237,7 @@ public sealed partial class LedgerReconciler
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         ILiveRulesCatalog catalog,
-        List<ReconciliationNotice> notices,
+        ICollection<ReconciliationNotice> notices,
         CancellationToken cancellationToken)
     {
         var games = LiveJackpotStore.Games.Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().Select(game => (int)game).ToArray();
@@ -306,7 +330,7 @@ public sealed partial class LedgerReconciler
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         ILiveRulesCatalog catalog,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var games = Platform.Infrastructure.Games.Live.LiveFakeFeed.Games
@@ -398,4 +422,13 @@ public sealed partial class LedgerReconciler
 
         return rounds.Count;
     }
+}
+
+public sealed partial class LedgerReconciler
+{
+    /// <summary>How far back the notice of a jackpot not started looks for rounds of ours settled: an hour.</summary>
+    public static readonly TimeSpan JackpotNotStartedWindow = TimeSpan.FromHours(1);
+
+    /// <summary>How far back the notice of Sunwin's word and the rules apart looks: a week, as an operator reads the notices.</summary>
+    public static readonly TimeSpan SunwinApartWindow = TimeSpan.FromDays(7);
 }

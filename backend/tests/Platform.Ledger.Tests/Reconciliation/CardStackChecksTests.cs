@@ -172,9 +172,9 @@ public sealed class CardStackChecksTests(PostgresFixture fixture)
         await using var connection = await db.App.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, Ct);
         var r1Before = await CheckAsync(connection, transaction, CardStackChecksBeforeLastSittingOf.R1);
-        var r1 = await CheckAsync(connection, transaction, LedgerReconciler.CardStackStrandedSql);
+        var r1 = await CheckAsync(connection, transaction, CardTablesReconciliation.CardStackStrandedSql);
         var r4Before = await CheckAsync(connection, transaction, CardStackChecksBeforeLastSittingOf.R4);
-        var r4 = await CheckAsync(connection, transaction, LedgerReconciler.CardTableStackSql);
+        var r4 = await CheckAsync(connection, transaction, CardTablesReconciliation.CardTableStackSql);
 
         // What the statements before reported, as the test knows it must be: each case reached.
         Assert.Equal("bob, cho, dan, eve, moe, tom", Who(r1Before, names));
@@ -236,8 +236,8 @@ public sealed class CardStackChecksTests(PostgresFixture fixture)
 
         foreach (var (check, then, now) in new[]
                  {
-                     ("R1", CardStackChecksBeforeLastSittingOf.R1, LedgerReconciler.CardStackStrandedSql),
-                     ("R4", CardStackChecksBeforeLastSittingOf.R4, LedgerReconciler.CardTableStackSql),
+                     ("R1", CardStackChecksBeforeLastSittingOf.R1, CardTablesReconciliation.CardStackStrandedSql),
+                     ("R4", CardStackChecksBeforeLastSittingOf.R4, CardTablesReconciliation.CardTableStackSql),
                  })
         {
             // The data leads the statements before as production's did: they read every sitting. Were they cheap here, this test

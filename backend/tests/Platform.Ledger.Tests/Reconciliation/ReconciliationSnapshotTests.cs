@@ -108,7 +108,7 @@ public sealed partial class ReconciliationSnapshotTests(PostgresFixture fixture)
         }
 
         text.Append("## names: every check, and whether it is about the running of the games (operational) or the books\n");
-        foreach (var (name, operational) in Names().Order())
+        foreach (var (name, operational) in Names(reconciler).Order())
         {
             text.Append(name).Append(operational ? " operational" : " books").Append('\n');
         }
@@ -116,9 +116,9 @@ public sealed partial class ReconciliationSnapshotTests(PostgresFixture fixture)
         return text.ToString().TrimEnd('\n');
     }
 
-    /// <summary>Every check there is, with what it is about.</summary>
-    private static IEnumerable<(string Name, bool Operational)> Names() =>
-        Enum.GetValues<ReconciliationCheck>().Select(check => (check.ToString(), ReconciliationChecks.IsOperational(check)));
+    /// <summary>Every check a run makes, with what it is about.</summary>
+    private static IEnumerable<(string Name, bool Operational)> Names(LedgerReconciler reconciler) =>
+        reconciler.Checks.Select(check => (check.ToString(), ReconciliationChecks.IsOperational(check)));
 
     private static string Hash(string statement) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(statement)))[..12];

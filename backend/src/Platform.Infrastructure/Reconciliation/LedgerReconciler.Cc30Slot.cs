@@ -8,8 +8,31 @@ namespace Platform.Infrastructure.Reconciliation;
 // check reads game.cc30_slot_* against the ledger's own entries in the same snapshot as the others — a step commits its rows and its
 // entries together — and names the session (or the pool) that breaks it. What a compaction took is gone with its steps and its
 // transactions alike (V281): the balances keep it, and the ledger's own checks hold them to it.
-public sealed partial class LedgerReconciler
+public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "Cc30Slot";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.Cc30SlotSession], [AccountKind.Cc30SlotJackpot]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.Cc30SlotStepMovedAsItSays, Cc30SlotStepSql),
+        new SqlCheck(ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps, Cc30SlotStrangerSql),
+        new SqlCheck(ReconciliationCheck.Cc30SlotStepsLeadToTheSession, Cc30SlotStepsSql),
+        new SqlCheck(ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions, Cc30SlotPoolMovesSql),
+        new SqlCheck(ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql),
+        new SqlCheck(ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql),
+    ];
+
     // A step moved what its row says, in its own transaction: the main account its pay (and the bet out, on the paid spin), the pools
     // of its session's game and bet level what they took (the paid spin's shares, a pool brought to its seed) less what popped, the
     // house the rest — and no other account a coin. A step that moved nothing — a later step that paid nothing — has no transaction.

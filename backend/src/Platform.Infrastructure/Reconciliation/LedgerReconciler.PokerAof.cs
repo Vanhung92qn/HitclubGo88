@@ -5,8 +5,24 @@ namespace Platform.Infrastructure.Reconciliation;
 // Poker on the cc30 tables (Poker AOF, docs/THIET-KE-POKER-AOF.md §9), every version of the family: a player's table stack
 // (poker_seat_stack, owner = player) is bought into and cashed out of by its sitting's transactions (PokerSeat, seat id), and moved by
 // each hand dealt to it in ONE settlement (PokerHand, hand id) — its net, the house's rake beside. Nothing else may touch it.
-public sealed partial class LedgerReconciler
+public sealed class PokerAofReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "PokerAof";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.PokerHand, LedgerReferenceKind.PokerSeat], [AccountKind.PokerSeatStack]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.PokerHandNetsToItsRake, PokerHandBalancesSql),
+        new SqlCheck(ReconciliationCheck.PokerHandPostedAsItsRows, PokerHandPostingsSql),
+        new SqlCheck(ReconciliationCheck.PokerStackMovesOnlyAtTheTables, PokerStackMovesOnlyAtTheTablesSql),
+        new SqlCheck(ReconciliationCheck.PokerStackEmptyOffTheTables, PokerStackEmptyOffTheTablesSql),
+        new SqlCheck(ReconciliationCheck.PokerStackStillWhileDealt, PokerStackStillWhileDealtSql),
+    ];
+
     // A settled hand nets to its rake: what its seats won less what they put in, plus the rake, is 0; its rake is its seats' rakes.
     private const string PokerHandBalancesSql = """
         SELECT h.id,

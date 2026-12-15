@@ -44,18 +44,53 @@ public static class ReconciliationServiceCollectionExtensions
         services.TryAddSingleton<OutboxMonitor>();
         var pooled = ReconciliationConnectionString(connectionString, statementTimeout);
         services.AddKeyedSingleton(PoolKey, (_, _) => NpgsqlDataSource.Create(pooled));
+        // Every block's sets, for now: step C has each block register its own (AddReconciliationCheckSet, AddReconciliationNoticeSet).
+        foreach (var set in ReconciliationCatalog.CheckSets())
+        {
+            services.TryAddEnumerable(ServiceDescriptor.Singleton(set));
+        }
+
+        foreach (var set in ReconciliationCatalog.NoticeSets())
+        {
+            services.TryAddEnumerable(ServiceDescriptor.Singleton(set));
+        }
+
         services.AddSingleton(provider => new LedgerReconciler(
             provider.GetRequiredKeyedService<NpgsqlDataSource>(PoolKey),
             provider.GetRequiredService<OutboxMonitor>(),
             provider.GetRequiredService<IOptions<ReconciliationOptions>>(),
             provider.GetRequiredService<ILogger<LedgerReconciler>>(),
             provider.GetRequiredService<TimeProvider>(),
-            statementTimeout: statementTimeout));
+            statementTimeout: statementTimeout,
+            checks: provider.GetServices<IReconciliationCheckSet>(),
+            notices: provider.GetServices<IReconciliationNoticeSet>()));
         services.AddSingleton<ReconcileRunStore>();
         // The periodic job runs it before its first run: every rolled-up day read with its table-stack rounds, those the release
         // before V505 rolled up included.
         services.AddSingleton<StatisticsSupplementAtStart>();
         services.AddHostedService<ReconciliationService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers a block's check set (<see cref="IReconciliationCheckSet"/>) with the reconciliation: its runs run the sets in the order
+    /// they were registered. A type registered twice is registered once.
+    /// </summary>
+    public static IServiceCollection AddReconciliationCheckSet<TSet>(this IServiceCollection services)
+        where TSet : class, IReconciliationCheckSet
+    {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IReconciliationCheckSet, TSet>());
+        return services;
+    }
+
+    /// <summary>
+    /// Registers a block's notice set (<see cref="IReconciliationNoticeSet"/>): its runs read the notice sets in the order they were
+    /// registered. A type registered twice is registered once.
+    /// </summary>
+    public static IServiceCollection AddReconciliationNoticeSet<TSet>(this IServiceCollection services)
+        where TSet : class, IReconciliationNoticeSet
+    {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IReconciliationNoticeSet, TSet>());
         return services;
     }
 

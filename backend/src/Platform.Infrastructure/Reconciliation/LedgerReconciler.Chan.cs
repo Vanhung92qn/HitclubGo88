@@ -4,14 +4,35 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Chan;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Chắn (docs/THIET-KE-CHAN.md §5, §11): a round holds each seat's hold in its own escrow (chan_round_escrow, owner = round id) from the deal
 // until ONE settlement — or one void — and every ledger transaction of a round references it (ChanRound, round id): the hold (TableHold), the
 // settlement (Settle: the escrow back to the seats with their nets, the rake to the house), the void (VoidRefund: the holds back).
-public sealed partial class LedgerReconciler
+public sealed class ChanReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Chan";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.ChanRound], [AccountKind.ChanRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.ChanEndedRoundEscrowIsEmpty, ChanEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.ChanLiveRoundEscrowHoldsItsHolds, ChanLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.ChanRoundPaidEachSeatItsNet, ChanRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.ChanRoundMovesOnlyItsOwn, ChanRoundStrangerSql),
+        new SqlCheck(ReconciliationCheck.ChanRoundRakeIsTheHouses, ChanRoundRakeSql),
+        new SqlCheck(ReconciliationCheck.ChanGameKeepsItsSchedule, ChanScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.ChanRoundGotWhatItsCardsSay,
+            (run, cancellationToken) => CollectChanResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+    ];
+
     /// <summary>How far back rounds are played and settled again: what this one run reads stays small.</summary>
     private static readonly TimeSpan ChanResettleWindow = TimeSpan.FromDays(2);
 
@@ -142,7 +163,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectChanResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new Dictionary<long, (long Gn, RoundSetup Setup, TableTerms Terms, long Cap, long[] Holds, long StartedMs, long[] Nets, long[] Rakes, List<ChanMoveRow> Moves)>();

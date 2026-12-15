@@ -4,6 +4,7 @@ using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live.Money;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,16 +12,39 @@ namespace Platform.Infrastructure.Reconciliation;
 // owner = round id) and every ledger transaction of a round references it (LiveRound, round id). Keno's checks without its tickets, its
 // gates and its jackpots, and with the Dealer's result: what a round was settled on is what its Dealer round holds, and every bet was
 // taken before that result and our close. "Livestream": "LiveRound" already names a round not ended (ReconciliationCheck).
-public sealed partial class LedgerReconciler
+public sealed class LiveReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
-    /// <summary>How far back live rounds are settled again: as Keno's, what one run reads stays small.</summary>
-    private static readonly TimeSpan LivestreamResettleWindow = TimeSpan.FromDays(2);
+    /// <inheritdoc/>
+    public string Name => "Live";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.LiveRound], [AccountKind.LiveRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.LivestreamEndedRoundEscrowIsEmpty, LivestreamEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.LivestreamOpenRoundEscrowHoldsItsBets, LivestreamOpenRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.LivestreamRoundPaidEachPlayerItsReturn, LivestreamRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult, LivestreamSettledOnTheDealerSql),
+        new SqlCheck(ReconciliationCheck.LivestreamRoundRakeIsBooked, LivestreamRakeSql),
+        new SqlCheck(ReconciliationCheck.LivestreamRoundMovesOnlyItsOwn, LivestreamRoundStrangerSql),
+        new SqlCheck(ReconciliationCheck.LivestreamBetsTakenWhileOpen, LivestreamBetsTakenWhileOpenSql),
+        new SqlCheck(ReconciliationCheck.LivestreamGameKeepsItsSchedule, LivestreamScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.LivestreamRoundPaidAsItsResultSays,
+            (run, cancellationToken) => CollectLivestreamResettledAsync(run.Connection, run.Transaction, run.LiveRules, run.Violations, cancellationToken)),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(LivestreamBetsAfterARefundedResultNoticeSql), LivestreamBetsAfterARefundedResultNoticeSql),
+        new SqlNotice(nameof(LivestreamBetsAfterTheLockNoticeSql), LivestreamBetsAfterTheLockNoticeSql),
+    ];
 
     /// <summary>A round not ended this long after its close stands where no driver left it (any void-after is far shorter).</summary>
     private const long LivestreamStuckMilliseconds = 60 * 60 * 1000;
-
-    /// <summary>The games' rules when the host gave none: the lanes' catalog.</summary>
-    private static readonly ILiveRulesCatalog DefaultLiveRules = new LiveRulesCatalog();
 
     /// <summary>
     /// <see cref="ReconciliationCheck.LivestreamRoundPaidAsItsResultSays"/>: every round settled within the window is settled AGAIN by its
@@ -33,7 +57,7 @@ public sealed partial class LedgerReconciler
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         ILiveRulesCatalog catalog,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new Dictionary<long, (short Game, string Result, int RakeBp, Dictionary<long, (long Stake, long Returned, long Rake)> Stored, List<LiveStake> Bets)>();
@@ -339,4 +363,13 @@ public sealed partial class LedgerReconciler
          ORDER BY r.id
          LIMIT $1
         """;
+}
+
+public sealed partial class LedgerReconciler
+{
+    /// <summary>How far back live rounds are settled again: as Keno's, what one run reads stays small.</summary>
+    internal static readonly TimeSpan LivestreamResettleWindow = TimeSpan.FromDays(2);
+
+    /// <summary>The games' rules when the host gave none: the lanes' catalog.</summary>
+    internal static readonly ILiveRulesCatalog DefaultLiveRules = new LiveRulesCatalog();
 }

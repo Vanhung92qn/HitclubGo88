@@ -3,8 +3,21 @@ using Platform.Core.Ledger;
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>The live games' tips (docs/THIET-KE-LIVE.md §5.13): the house's live tips account and the transactions that fill it.</summary>
-public sealed partial class LedgerReconciler
+public sealed class LiveTipsReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "LiveTips";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.LiveTip], [AccountKind.LiveTips]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.LivestreamTipAccountMovesOnlyByTips, LivestreamTipAccountSql),
+        new SqlCheck(ReconciliationCheck.LivestreamTipMovedWhatItsTipSays, LivestreamTipSql),
+    ];
+
     // Every entry on the live tips account, and the transaction it belongs to: a tip — a transfer (kind 1) referenced as a live tip, of two
     // entries, this one crediting the account, the other debiting a player's main account the same amount. What the check below cannot
     // see: any other transaction that touches the account. Read from the account (by kind) to its entries, so it costs what the tips are.

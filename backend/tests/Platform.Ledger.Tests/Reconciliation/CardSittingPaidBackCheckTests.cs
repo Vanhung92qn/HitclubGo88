@@ -119,7 +119,7 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, Ct);
         var before = await LinesAsync(connection, transaction, CardSittingPaidBackBeforeTheFence.Sql);
         var beforeInlining = await LinesAsync(connection, transaction, CardSittingPaidBackBeforeInlining.Sql);
-        var now = await LinesAsync(connection, transaction, LedgerReconciler.CardSittingPaidBackSql);
+        var now = await LinesAsync(connection, transaction, CardTablesReconciliation.CardSittingPaidBackSql);
 
         // What the statement before reported, as the test knows it must: the four breaks, and nothing else. How long a sitting waited
         // for a cash-out that never came is the snapshot's own time — the same for both statements, not known to the test.
@@ -150,18 +150,18 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
         await AsOwnerAsync(db, Production, rows: -1);
         await AnalyzeAsync(db);
         var before = await ExplainedPlan.OfAsync(db.App, CardSittingPaidBackBeforeTheFence.Sql, [Most()], Ct);
-        var now = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
+        var now = await ExplainedPlan.OfAsync(db.App, CardTablesReconciliation.CardSittingPaidBackSql, [Most()], Ct);
 
         await AsOwnerAsync(db, TenTimesTheRounds, rows: -1);
         await AnalyzeAsync(db);
         var beforeTenTimes = await ExplainedPlan.OfAsync(db.App, CardSittingPaidBackBeforeTheFence.Sql, [Most()], Ct);
-        var nowTenTimes = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
+        var nowTenTimes = await ExplainedPlan.OfAsync(db.App, CardTablesReconciliation.CardSittingPaidBackSql, [Most()], Ct);
 
         // Forty more games in card_game, half of them the table stack's, analyzed: V604 and V607 each gave it one, and V607's (the sixth of
         // the table stack) made the rounds part start from them — a Materialize run once a game, until they were read as an array.
         await AsOwnerAsync(db, $"INSERT INTO game.card_game (game_id, money_model) SELECT 32000 + n, n % 2 + 1 FROM generate_series(1, {MoreGames}) AS n", rows: MoreGames);
         await AnalyzeAsync(db);
-        var nowMoreGames = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
+        var nowMoreGames = await ExplainedPlan.OfAsync(db.App, CardTablesReconciliation.CardSittingPaidBackSql, [Most()], Ct);
         TestContext.Current.TestOutputHelper?.WriteLine(Words(
             $"before: {before.Buffers} buffers, {before.RowsRead("entry")} entries read ({before.Scans}); {beforeTenTimes.Buffers} buffers, {beforeTenTimes.RowsRead("entry")} entries read with the rounds ten times over. Now: {now.Buffers} buffers, {now.RowsRead("entry")} entries read ({now.Scans}); {nowTenTimes.Buffers} buffers, {nowTenTimes.RowsRead("entry")} entries read; {nowMoreGames.Buffers} buffers with {MoreGames} more games."));
 
@@ -237,7 +237,7 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
         }
 
         var before = await ExplainedPlan.OfAsync(db.App, CardSittingPaidBackBeforeInlining.Sql, [Most()], Ct);
-        var now = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
+        var now = await ExplainedPlan.OfAsync(db.App, CardTablesReconciliation.CardSittingPaidBackSql, [Most()], Ct);
         TestContext.Current.TestOutputHelper?.WriteLine(Words(
             $"before: {before.Buffers} buffers, card_round probed {before.ScansBy("card_round", "ix_card_round_table")} times, {before.RowsRead("card_round")} rounds read ({before.Scans}). Now: {now.Buffers} buffers, card_round probed {now.ScansBy("card_round", "ix_card_round_table")} times, {now.RowsRead("card_round")} rounds read ({now.Scans})."));
 

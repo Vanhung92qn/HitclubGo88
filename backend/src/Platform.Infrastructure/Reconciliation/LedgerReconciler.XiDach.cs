@@ -4,14 +4,36 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.XiDach;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Xì Dách (docs/THIET-KE-XI-HOANG-GIA.md §9), every version of the family: its rounds keep every stake in their own escrow (xi_dach_round_escrow,
 // owner = round id) until ONE settlement transaction, and every ledger transaction of a round references it (XiDachRound, round id). A player's
 // main account is debited its bets; at the settlement it takes returned − extra_paid, a debit when a double loss asked more than came back.
-public sealed partial class LedgerReconciler
+public sealed class XiDachReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "XiDach";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.XiDachRound], [AccountKind.XiDachRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XiDachLiveRoundEscrowHoldsItsStakes, XiDachLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.XiDachPositionsEqualTheirBets, XiDachPositionsSql),
+        new SqlCheck(ReconciliationCheck.XiDachRoundPaidEachPlayerItsNet, XiDachRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.XiDachRoundGotWhatItsCardsSay,
+            (run, cancellationToken) => CollectXiDachResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+        new SqlCheck(ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql),
+        new SqlCheck(ReconciliationCheck.XiDachGuestsStakeNothing, XiDachGuestsSql),
+    ];
+
     /// <summary>How far back rounds are settled again: what this one run reads stays small.</summary>
     private static readonly TimeSpan XiDachResettleWindow = TimeSpan.FromDays(2);
 
@@ -163,7 +185,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectXiDachResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new Dictionary<long, (long Gn, bool Solo, IReadOnlyList<Card> Dealer, List<XiDachHandRow> Hands, List<XiDachBetTotal> Bets, List<XiDachPosition> Positions, List<XiDachGuestBet> GuestBets)>();

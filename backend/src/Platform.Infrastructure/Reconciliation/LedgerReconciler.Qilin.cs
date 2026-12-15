@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.Qilin;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Qilin;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -9,8 +10,28 @@ namespace Platform.Infrastructure.Reconciliation;
 // every ledger transaction of a round references it (QilinRound, round id). The checks of Sun Rồng (LedgerReconciler.SunRong.cs)
 // with Kỳ Lân's tables and kinds, its return held to the gates the stored stop wins, and one of its own: the board's chain — each
 // round starts where the round before it left the qilin.
-public sealed partial class LedgerReconciler
+public sealed class QilinReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Qilin";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.QilinRound], [AccountKind.QilinRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.QilinEndedRoundEscrowIsEmpty, QilinEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.QilinLiveRoundEscrowHoldsItsBets, QilinLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.QilinPositionsEqualTheirBets, QilinPositionsSql),
+        new SqlCheck(ReconciliationCheck.QilinRoundPaidEachPlayerItsReturn, QilinRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.QilinGameKeepsItsSchedule, QilinScheduleSql),
+        new SqlCheck(ReconciliationCheck.QilinRoundReturnedWhatItsGatesPay, QilinReturnSql),
+        new SqlCheck(ReconciliationCheck.QilinNoBetAfterTheClose, QilinBetAfterCloseSql),
+        new SqlCheck(ReconciliationCheck.QilinRoundStartsWhereTheLastLeftTheQilin, QilinChainSql),
+        new SqlCheck(ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql),
+    ];
+
     // A Kỳ Lân round settled or refunded has emptied its escrow.
     private static readonly string QilinEndedRoundEscrowSql = $$"""
         SELECT r.id,

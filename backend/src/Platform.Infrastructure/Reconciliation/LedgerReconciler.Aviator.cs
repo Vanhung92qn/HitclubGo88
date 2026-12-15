@@ -1,14 +1,33 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Aviator (docs/THIET-KE-AVIATOR.md §6.5): its rounds keep the stakes of their open bets in their own escrow (aviator_round_escrow,
 // owner = round id) and every ledger transaction of a round references it (AviatorRound, round id). A round posts one settle
 // transaction per cash-out and one for its crash, so what a player was paid is checked over their sum.
-public sealed partial class LedgerReconciler
+public sealed class AviatorReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Aviator";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.AviatorRound], [AccountKind.AviatorRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.AviatorEndedRoundIsEmpty, AviatorEndedRoundSql),
+        new SqlCheck(ReconciliationCheck.AviatorLiveRoundEscrowHoldsItsOpenBets, AviatorLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.AviatorRoundPaidEachPlayerItsBets, AviatorRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.AviatorCashOutIsWithinTheFlight, AviatorCashOutWithinFlightSql),
+        new SqlCheck(ReconciliationCheck.AviatorGameKeepsItsSchedule, AviatorScheduleSql),
+        new SqlCheck(ReconciliationCheck.AviatorPopRoundIsItsPopAndLosesNoBet, AviatorPopRoundSql),
+        new SqlCheck(ReconciliationCheck.AviatorPopSharedEveryWallet, AviatorPopWalletsSql),
+    ];
+
     // An Aviator round settled or refunded has emptied its escrow, and has no bet left open.
     private static readonly string AviatorEndedRoundSql = $$"""
         SELECT r.id,

@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Sicbo;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -7,8 +8,24 @@ namespace Platform.Infrastructure.Reconciliation;
 // id) and every ledger transaction of a round references it (SicboRound, round id) — none of Tài Xỉu's checks above sees
 // them. Each check reads game.sicbo_* against the ledger's own entries in the same snapshot as the others: a bet batch, a
 // settlement or a void commits its rows and its entries together. Each names the round that breaks it.
-public sealed partial class LedgerReconciler
+public sealed class SicboReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Sicbo";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.SicboRound], [AccountKind.SicboRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.SicboEndedRoundEscrowIsEmpty, SicboEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.SicboLiveRoundEscrowHoldsItsBets, SicboLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.SicboPositionsEqualTheirBets, SicboPositionsSql),
+        new SqlCheck(ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, SicboRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.SicboGameKeepsItsSchedule, SicboScheduleSql),
+    ];
+
     // A Sicbo round settled or refunded has emptied its escrow.
     private static readonly string SicboEndedRoundEscrowSql = $$"""
         SELECT r.id,

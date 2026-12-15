@@ -7,8 +7,25 @@ namespace Platform.Infrastructure.Reconciliation;
 // session id) and every ledger transaction of a session references it (TrenDuoiSession, session id) — none of the other games'
 // checks sees them. Each check reads game.trenduoi_* against the ledger's own entries in the same snapshot as the others: a
 // step commits its rows and its entries together. Each names the session that breaks it.
-public sealed partial class LedgerReconciler
+public sealed class TrenDuoiReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "TrenDuoi";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.TrenDuoiSession], [AccountKind.TrenDuoiSessionEscrow, AccountKind.JackpotReal]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql),
+        new SqlCheck(ReconciliationCheck.TrenDuoiEndedEscrowIsEmpty, TrenDuoiEndedEscrowSql),
+        new SqlCheck(ReconciliationCheck.TrenDuoiMainMovedAsTheSessionSays, TrenDuoiMainSql),
+        new SqlCheck(ReconciliationCheck.TrenDuoiStepsLeadToTheSession, TrenDuoiStepsSql),
+        new SqlCheck(ReconciliationCheck.TrenDuoiJackpotHoldsItsSeed, TrenDuoiPoolSql),
+        new SqlCheck(ReconciliationCheck.TrenDuoiNoSessionIsLeftBehind, TrenDuoiOverdueSql),
+    ];
+
     // An open session's escrow holds exactly its credit: the two records of every step.
     private static readonly string TrenDuoiOpenEscrowSql = $$"""
         SELECT s.id,

@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Tables;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -14,13 +15,31 @@ namespace Platform.Infrastructure.Reconciliation;
 // the sweeper's (R1); a round posts no hold and no void, and its settlement moves chips between stacks (R2); an ended
 // sitting pays back what it bought and won (R3). A stack is of the model of its player's LAST sitting (one seat per
 // player at a time: V013 uq_card_seat_player) — the hold model's check is for the others (R4).
-public sealed partial class LedgerReconciler
+public sealed class CardTablesReconciliation : IReconciliationCheckSet
 {
-    /// <summary>
-    /// How long a round may play under its CLOSED table before it is reported in doubt: the resolver's grace
-    /// (<see cref="CardTableStore.DoubtGrace"/>) and two of its passes, 15 s apart (§5.16).
-    /// </summary>
-    public static readonly TimeSpan CardRoundInDoubtAfter = CardTableStore.DoubtGrace + TimeSpan.FromSeconds(30);
+    /// <inheritdoc/>
+    public string Name => "CardTables";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.TableRound, LedgerReferenceKind.CardRakeCollection, LedgerReferenceKind.TableStackRound, LedgerReferenceKind.CardSeat], [AccountKind.PlayerTableStack, AccountKind.HouseRakePending]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.CardTableStackHoldsItsLiveHolds, CardTableStackSql),
+        new SqlCheck(ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardRoundPostingsSql),
+        new SqlCheck(ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardStackRoundPostingsSql),
+        new SqlCheck(ReconciliationCheck.CardStackIsExplained, CardStackStrandedSql),
+        new SqlCheck(ReconciliationCheck.CardSittingPaysBackItsChips, CardSittingPaidBackSql),
+        new SqlCheck(ReconciliationCheck.CardStackMovesOnlyAtTheTables, CardStackMovesSql),
+        new SqlCheck(ReconciliationCheck.CardSittingMovesItsPlayersOwnChips, CardSittingTransfersSql),
+        new SqlCheck(ReconciliationCheck.CardRoundRowsAddUp, CardRoundRowsSql),
+        new SqlCheck(ReconciliationCheck.CardRoundHasExactlyItsTransactions, CardRoundTransactionsSql),
+        new SqlCheck(ReconciliationCheck.CardRakeIsAccountedFor, CardRakeSql),
+        new SqlCheck(ReconciliationCheck.NoQuarantinedCardRound, CardRoundQuarantinedSql),
+        new SqlCheck(ReconciliationCheck.NoCardRoundLeftInDoubt, CardRoundInDoubtSql),
+        new SqlCheck(ReconciliationCheck.NoCardRoundOutlivesItsHost, CardRoundOutlivesItsHostSql),
+    ];
 
     // The LAST sitting of player <player>, and the model its table stack is of: that of the sitting's game (none: the hold
     // model) — with the sitting's id, its table, its beginning and its end. Read for that one player along
@@ -39,13 +58,6 @@ public sealed partial class LedgerReconciler
          ORDER BY s.player_id, s.id DESC
          LIMIT 1
         """;
-
-    /// <summary>
-    /// How long after its sitting ended — or the last round that held it ended, whichever is later — a stack of the table
-    /// stack may still hold chips nothing else explains: the cash-out of stacks nobody uses runs every 15 s
-    /// (<see cref="DoubtResolverService"/>); two minutes is many of its passes (docs/THIET-KE-VI-BAN.md §9 R1).
-    /// </summary>
-    public static readonly TimeSpan CardStackStrandedAfter = TimeSpan.FromMinutes(2);
 
     // R4 — every table stack OF THE HOLD MODEL holds exactly the holds of its player's rounds of that model that are playing
     // or quarantined — both ways: money in a stack that no such round explains, and such a round whose hold is not in the
@@ -217,7 +229,7 @@ public sealed partial class LedgerReconciler
     // outer loop, which parallel workers are not given, so the transactions are gathered first ("+ 0" instead, probing in
     // parallel workers, took 0.8 s). That is the price, chosen (the lead, 2026-11-26): a run every 5 minutes does not feel
     // the second, and "+ 0" alone leaves the planner free to read every entry with a scan once the tables grow. Tài Xỉu's
-    // check takes "+ 0" (LedgerReconciler.RoundPaidSql): under its reference kind sit every round's bets, under this one
+    // check takes "+ 0" (TaiXiuRoundsReconciliation.RoundPaidSql): under its reference kind sit every round's bets, under this one
     // (CardSeat) only buy-ins and cash-outs.
     //
     // The sittings are NOT MATERIALIZED: a fence for the planner too (§13.2). Named twice — by the rounds and by the money — a CTE is
@@ -587,14 +599,6 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    /// <summary>
-    /// How long a card round may play before it is reported (§5.17, NoCardRoundOutlivesItsHost): no round of Tiến Lên lasts
-    /// near it — a round still playing then belongs to a host that hangs, its players and their holds with it. The longest
-    /// by design is a round staged for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.8): held up to half an hour, and its turns
-    /// before and after — TableStagedRoundTests ties that hold to this number.
-    /// </summary>
-    public static readonly TimeSpan CardRoundOutlivesItsHostAfter = TimeSpan.FromMinutes(90);
-
     // A round playing under an epoch its slot has left (the slot's next start sweeps it: what lingers was missed), or for
     // longer than any round lasts (a host that hangs is restarted by nobody and fenced by nobody before the reaper exists).
     private static readonly string CardRoundOutlivesItsHostSql = $$"""
@@ -627,4 +631,28 @@ public sealed partial class LedgerReconciler
          ORDER BY r.id
          LIMIT $1
         """;
+}
+
+public sealed partial class LedgerReconciler
+{
+    /// <summary>
+    /// How long a round may play under its CLOSED table before it is reported in doubt: the resolver's grace
+    /// (<see cref="CardTableStore.DoubtGrace"/>) and two of its passes, 15 s apart (§5.16).
+    /// </summary>
+    public static readonly TimeSpan CardRoundInDoubtAfter = CardTableStore.DoubtGrace + TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long after its sitting ended — or the last round that held it ended, whichever is later — a stack of the table
+    /// stack may still hold chips nothing else explains: the cash-out of stacks nobody uses runs every 15 s
+    /// (<see cref="DoubtResolverService"/>); two minutes is many of its passes (docs/THIET-KE-VI-BAN.md §9 R1).
+    /// </summary>
+    public static readonly TimeSpan CardStackStrandedAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// How long a card round may play before it is reported (§5.17, NoCardRoundOutlivesItsHost): no round of Tiến Lên lasts
+    /// near it — a round still playing then belongs to a host that hangs, its players and their holds with it. The longest
+    /// by design is a round staged for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.8): held up to half an hour, and its turns
+    /// before and after — TableStagedRoundTests ties that hold to this number.
+    /// </summary>
+    public static readonly TimeSpan CardRoundOutlivesItsHostAfter = TimeSpan.FromMinutes(90);
 }

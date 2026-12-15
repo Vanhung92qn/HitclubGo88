@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.Slots;
 using Npgsql;
 using NpgsqlTypes;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -9,7 +10,7 @@ namespace Platform.Infrastructure.Reconciliation;
 // its chain was in - the reels its Wilds had stuck, its multiplier - and leaves the next state on its own row (V226). The checks of
 // LedgerReconciler.Slots.cs follow the count of free spins from spin to spin; this one follows the state, and reads each spin again by the
 // version's own rules, as Keno's rounds are settled again from their balls.
-public sealed partial class LedgerReconciler
+public sealed partial class SlotsReconciliation
 {
     /// <summary>How far back a chain's free spins are read again: as Keno's rounds, what one run reads stays small.</summary>
     private static readonly TimeSpan SlotChainWindow = TimeSpan.FromDays(2);
@@ -27,7 +28,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectSlotChainsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         short[] games = [.. SlotMachines.All.Where(machine => machine.Chain is not null).Select(machine => machine.GameId)];

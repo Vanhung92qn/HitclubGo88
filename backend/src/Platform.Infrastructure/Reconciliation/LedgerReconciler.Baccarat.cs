@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Baccarat;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -10,8 +11,24 @@ namespace Platform.Infrastructure.Reconciliation;
 // the coup is one the tableau deals is not a query here: no round is read without it (BaccaratRoundStore reads every coup
 // through Games.Baccarat.Coup, which refuses another), so a round holding one stops, loudly, before any money moves; its
 // MD5 is V150's CHECK.
-public sealed partial class LedgerReconciler
+public sealed class BaccaratReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Baccarat";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.BaccaratRound], [AccountKind.BaccaratRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.BaccaratEndedRoundEscrowIsEmpty, BaccaratEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BaccaratLiveRoundEscrowHoldsItsBets, BaccaratLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.BaccaratPositionsEqualTheirBets, BaccaratPositionsSql),
+        new SqlCheck(ReconciliationCheck.BaccaratRoundPaidEachPlayerItsReturn, BaccaratRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql),
+    ];
+
     // A Baccarat round settled or refunded has emptied its escrow.
     private static readonly string BaccaratEndedRoundEscrowSql = $$"""
         SELECT r.id,

@@ -4,8 +4,27 @@ using Platform.Infrastructure.MoneyAdjustments;
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>The money adjustments of players' main accounts and the players' money requests (V475, V476; docs/THIET-KE-NAP-RUT.md).</summary>
-public sealed partial class LedgerReconciler
+public sealed class AdminMoneyReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
+    /// <inheritdoc/>
+    public string Name => "AdminMoney";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.AdminAdjustment], [AccountKind.MoneyRequestHold]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.MoneyAdjustmentMovedAsItsOrderSays, MoneyAdjustmentSql),
+        new SqlCheck(ReconciliationCheck.MoneyRequestHoldHoldsItsRequest, MoneyRequestHoldSql),
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+    [
+        new SqlNotice(nameof(MoneyAdjustmentWaitingNoticeSql), MoneyAdjustmentWaitingNoticeSql),
+    ];
+
     // Every transaction referenced as a money adjustment, read from the reference index, is one its order calls for — by its key's role:
     //   admin-adjust:<id>              the order's coin issue, of a DONE order: coin_issuance and the player's main account (the amount, the
     //                                  balance the order says) — or, for a withdrawal request, the request's hold out of circulation;

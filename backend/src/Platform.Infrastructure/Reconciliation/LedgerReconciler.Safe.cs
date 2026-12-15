@@ -3,8 +3,21 @@ using Platform.Core.Ledger;
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>The players' safes (docs/HOP-DONG-TAI-KHOAN-SANH.md §1).</summary>
-public sealed partial class LedgerReconciler
+public sealed class SafeReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Safe";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.SafeTransfer], [AccountKind.PlayerSafe]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.SafeMovesOnlyWithItsOwnMain, SafeMovesSql),
+        new SqlCheck(ReconciliationCheck.SafeTransferIsItsPlayersOwn, SafeTransferSql),
+    ];
+
     // Every entry on a safe, and the transaction it belongs to: a transfer (kind 1) of two entries, the other one on the
     // safe owner's own main account for the opposite amount. Any reference, or none: the lobby's moves carry SafeTransfer,
     // the end-to-end harness's (HarnessTransfer, e2e-transfer:) carry none. Read from the safes (by kind) to their entries

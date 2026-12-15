@@ -104,7 +104,7 @@ public sealed class BigSlotCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(report));
         Assert.DoesNotContain(
             report.Violations,
-            violation => violation.Check is ReconciliationCheck.SlotFreeSpinsFollowTheirSpins or ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft or ReconciliationCheck.SlotSpinMovedWhatItSays);
+            violation => ((ReconciliationCheck[])[ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, ReconciliationCheck.SlotSpinMovedWhatItSays]).Contains(violation.Check));
     }
 
     /// <summary>
@@ -138,7 +138,7 @@ public sealed class BigSlotCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(report));
         Assert.DoesNotContain(
             report.Violations,
-            violation => violation.Check is ReconciliationCheck.SlotFreeSpinsFollowTheirSpins or ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft or ReconciliationCheck.SlotSpinMovedWhatItSays);
+            violation => ((ReconciliationCheck[])[ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, ReconciliationCheck.SlotSpinMovedWhatItSays]).Contains(violation.Check));
     }
 
     /// <summary>
@@ -173,8 +173,8 @@ public sealed class BigSlotCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(report));
         Assert.DoesNotContain(
             report.Violations,
-            violation => violation.Check is ReconciliationCheck.SlotFreeSpinsFollowTheirSpins or ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft
-                or ReconciliationCheck.SlotSpinMovedWhatItSays or ReconciliationCheck.SlotChainPlaysAsItsStateSays);
+            violation => ((ReconciliationCheck[])[ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft,
+                ReconciliationCheck.SlotSpinMovedWhatItSays, ReconciliationCheck.SlotChainPlaysAsItsStateSays]).Contains(violation.Check));
     }
 
     /// <summary>

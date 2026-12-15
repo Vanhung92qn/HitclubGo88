@@ -1,5 +1,6 @@
 using Games.TaiXiu;
 using Platform.Core.Ledger;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -7,29 +8,29 @@ namespace Platform.Infrastructure.Reconciliation;
 /// The house-banked games (V581: Tài Xỉu MD5, 2100): their rounds are the family's (game.round), so the balanced game's checks of a round's
 /// escrow, outcome, dice and matched amount pass them by (<see cref="HouseBanked"/>), and these say what such a round must hold instead.
 /// </summary>
-public sealed partial class LedgerReconciler
+public sealed class HouseFundReconciliation : IReconciliationCheckSet
 {
-    /// <summary>
-    /// Round <c>r</c> is of a house-banked game. The balanced checks skip it; <see cref="Md5CommitmentSql"/> holds every such round to a
-    /// commitment, which the balanced game's rounds never have — so a game marked house-banked by mistake is reported, not passed over.
-    /// </summary>
-    private const string HouseBanked = "EXISTS (SELECT 1 FROM game.house_fund AS hb WHERE hb.game_id = r.game_id)";
+    /// <inheritdoc/>
+    public string Name => "HouseFund";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.HouseFundMove], [AccountKind.HouseFund]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.HouseFundRoundEscrowHoldsItsReserve, HouseFundRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.Md5BookIsItsBets, Md5BookSql),
+        new SqlCheck(ReconciliationCheck.Md5PayoutFollowsItsDice, Md5PayoutSql),
+        new SqlCheck(ReconciliationCheck.Md5RoundHasItsCommitment, Md5CommitmentSql),
+        new SqlCheck(ReconciliationCheck.HouseFundRoundNetsItsOutcome, HouseFundRoundNetSql),
+        new SqlCheck(ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves, HouseFundMovesSql),
+        new SqlCheck(ReconciliationCheck.HouseFundCompactedUnderItsGame, HouseFundCompactedSql),
+    ];
 
     // The win's return, 1.98 in basis points: the owner's (2026-12-12; Games.TaiXiu.Md5.Md5Settlement.WinReturnBasisPoints), written here
     // as the independent witness of the game, not read from it — a change of the game's number shows here until this one follows.
     private const int Md5WinReturnBasisPoints = 19_800;
-
-    /// <summary>
-    /// How far back the round checks of the house-banked games read the rounds that ended (settled or voided); live ones are read
-    /// whenever they opened. As the crowd's (<see cref="CrowdCheckWindow"/>): what these checks read of a round no longer changes once it
-    /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
-    /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
-    /// their round is open (V009, for every role), its dice and close time once drawn never (V006), a commitment's book only while its
-    /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Counted from the last run that
-    /// completed when that is earlier than now (<see cref="HouseFundWindowOpens"/>, step M5b): a round that ended while the worker was
-    /// stopped, or while every run failed, is read by the first run that completes after.
-    /// </summary>
-    internal const string HouseFundCheckWindow = "2 hours";
 
     // The rounds those checks read: every live round of a house-banked game (uq_round_live: one a game), whenever it opened, and those
     // that ended in the window (ix_round_ended). Before 2026-12-15 (M4, N1) every round of the game, at every run.
@@ -234,4 +235,25 @@ public sealed partial class LedgerReconciler
          ORDER BY c.batch_id, c.account_id
          LIMIT $1
         """;
+}
+
+public sealed partial class LedgerReconciler
+{
+    /// <summary>
+    /// Round <c>r</c> is of a house-banked game. The balanced checks skip it; <see cref="Md5CommitmentSql"/> holds every such round to a
+    /// commitment, which the balanced game's rounds never have — so a game marked house-banked by mistake is reported, not passed over.
+    /// </summary>
+    internal const string HouseBanked = "EXISTS (SELECT 1 FROM game.house_fund AS hb WHERE hb.game_id = r.game_id)";
+
+    /// <summary>
+    /// How far back the round checks of the house-banked games read the rounds that ended (settled or voided); live ones are read
+    /// whenever they opened. As the crowd's (<see cref="CrowdCheckWindow"/>): what these checks read of a round no longer changes once it
+    /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
+    /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
+    /// their round is open (V009, for every role), its dice and close time once drawn never (V006), a commitment's book only while its
+    /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Counted from the last run that
+    /// completed when that is earlier than now (<see cref="HouseFundWindowOpens"/>, step M5b): a round that ended while the worker was
+    /// stopped, or while every run failed, is read by the first run that completes after.
+    /// </summary>
+    internal const string HouseFundCheckWindow = "2 hours";
 }

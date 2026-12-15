@@ -110,7 +110,7 @@ public sealed class RoundPaidCheckTests(PostgresFixture fixture)
         await using var connection = await db.App.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, Ct);
         var before = await LinesAsync(connection, transaction, RoundPaidBeforeTheFence.Sql);
-        var now = await LinesAsync(connection, transaction, LedgerReconciler.RoundPaidSql);
+        var now = await LinesAsync(connection, transaction, TaiXiuRoundsReconciliation.RoundPaidSql);
 
         // What the statement before reported, as the test knows it must: every break, and nothing else — the untouched rounds not, the
         // safe's credit not as a payment (its player was paid in full on its main), the debit that paid it yes.
@@ -144,12 +144,12 @@ public sealed class RoundPaidCheckTests(PostgresFixture fixture)
         await AsOwnerAsync(db, Production, rows: -1);
         await AnalyzeAsync(db);
         var before = await ExplainedPlan.OfAsync(db.App, RoundPaidBeforeTheFence.Sql, [Most()], Ct);
-        var now = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.RoundPaidSql, [Most()], Ct);
+        var now = await ExplainedPlan.OfAsync(db.App, TaiXiuRoundsReconciliation.RoundPaidSql, [Most()], Ct);
 
         await AsOwnerAsync(db, TenTimesTheOtherGame, rows: -1);
         await AnalyzeAsync(db);
         var beforeTenTimes = await ExplainedPlan.OfAsync(db.App, RoundPaidBeforeTheFence.Sql, [Most()], Ct);
-        var nowTenTimes = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.RoundPaidSql, [Most()], Ct);
+        var nowTenTimes = await ExplainedPlan.OfAsync(db.App, TaiXiuRoundsReconciliation.RoundPaidSql, [Most()], Ct);
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"before: {before.Buffers} buffers, {before.RowsRead("entry")} entries read ({before.Scans}); {beforeTenTimes.Buffers} buffers, {beforeTenTimes.RowsRead("entry")} entries read with the other game ten times over. Now: {now.Buffers} buffers, {now.RowsRead("entry")} entries read ({now.Scans}); {nowTenTimes.Buffers} buffers, {nowTenTimes.RowsRead("entry")} entries read."));

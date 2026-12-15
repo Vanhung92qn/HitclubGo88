@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Keno;
+using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -11,8 +12,30 @@ namespace Platform.Infrastructure.Reconciliation;
 // owner = round id) and every ledger transaction of a round references it (KenoRound, round id). The checks of Roulette's
 // (LedgerReconciler.Roulette.cs) without its cancels and with the tickets: a round's stakes are its side bets AND its tickets, in its
 // escrow, its positions and the ledger alike; a gate total is its side bets alone; and a ticket was bought while its round was open.
-public sealed partial class LedgerReconciler
+public sealed class KenoReconciliation : IReconciliationCheckSet
 {
+    /// <inheritdoc/>
+    public string Name => "Keno";
+
+    /// <inheritdoc/>
+    public ReconciliationClaims Claims { get; } = new([LedgerReferenceKind.KenoRound], [AccountKind.KenoRoundEscrow]);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ReconciliationStep> Checks { get; } =
+    [
+        new SqlCheck(ReconciliationCheck.KenoEndedRoundEscrowIsEmpty, KenoEndedRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.KenoLiveRoundEscrowHoldsItsStakes, KenoLiveRoundEscrowSql),
+        new SqlCheck(ReconciliationCheck.KenoPositionsEqualTheirBetsAndTickets, KenoPositionsSql),
+        new SqlCheck(ReconciliationCheck.KenoGateTotalsEqualTheBets, KenoGateTotalsSql),
+        new SqlCheck(ReconciliationCheck.KenoRoundPaidEachPlayerItsReturn, KenoRoundPaidSql),
+        new SqlCheck(ReconciliationCheck.KenoTicketsBoughtWhileOpen, KenoTicketsBoughtWhileOpenSql),
+        new SqlCheck(ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql),
+        new CollectedCheck(
+            ReconciliationCheck.KenoRoundGotWhatItsBallsSay,
+            (run, cancellationToken) => CollectKenoResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
+        new SqlCheck(ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql),
+    ];
+
     /// <summary>How far back rounds are settled again: as Roulette's, what this one run reads stays small.</summary>
     private static readonly TimeSpan KenoResettleWindow = TimeSpan.FromDays(2);
 
@@ -25,7 +48,7 @@ public sealed partial class LedgerReconciler
     private static async Task<int> CollectKenoResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        List<ReconciliationViolation> violations,
+        ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
         var rounds = new Dictionary<long, (short[] Balls, Dictionary<long, long> Stored, List<PlacedBet> Bets, List<PlacedTicket> Tickets)>();

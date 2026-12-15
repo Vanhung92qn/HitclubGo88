@@ -703,7 +703,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     /// (V013), Sicbo's game.sicbo_round (V014), Bầu Cua's game.baucua_round (V021) and Xóc Đĩa's game.xocdia_round (V023).
     /// The day a migration brings a sixth, the notice must look there as well, or a game that HAS played
     /// is never told when its pause is forgotten: silently. This goes red that day: add the table to the notice's
-    /// statement (LedgerReconciler.ClosedSwitchSql), a test of that game's notice beside the ones above, and its name
+    /// statement (GameSwitchesReconciliation.ClosedSwitchSql), a test of that game's notice beside the ones above, and its name
     /// here.
     /// </summary>
     [Fact]
@@ -727,7 +727,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         }
 
         // game.live_round (V352) is the live games' upstream Dealer MIRROR, not rounds of ours — it is a %round table, so
-        // it is listed here, but it is deliberately NOT in LedgerReconciler.ClosedSwitchSql (a closed switch holds none of
+        // it is listed here, but it is deliberately NOT in GameSwitchesReconciliation.ClosedSwitchSql (a closed switch holds none of
         // OUR money in it). Pha C's money table game.live_bet_round (V356) is in BOTH this list and that statement.
         // game.taixiu_md5_round (V581) is Tài Xỉu MD5's commitment beside each of its rounds in game.round, which the statement
         // already reads: a game that has played has its rounds there, so the commitment table is listed here only.
