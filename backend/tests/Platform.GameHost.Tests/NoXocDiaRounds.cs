@@ -1,6 +1,7 @@
 using Games.XocDia;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.Infrastructure.Games.XocDia;
 
@@ -14,7 +15,11 @@ internal static class NoXocDia
 {
     /// <summary>The family's versions as a host registers them: its gid and its rooms.</summary>
     public static IReadOnlyList<(short GameId, short Rooms)> Versions { get; } =
-        [(XocDiaTuLinhOptions.GameId, (short)XocDiaTuLinhOptions.AllRooms.Count), (XocDiaClassicOptions.Production.GameId, (short)XocDiaClassicOptions.Production.Tables.Count)];
+        [
+            (XocDiaTuLinhOptions.GameId, (short)XocDiaTuLinhOptions.AllRooms.Count),
+            (XocDiaClassicOptions.Production.GameId, (short)XocDiaClassicOptions.Production.Tables.Count),
+            (XocDiaVariants.SevenGatesGameId, (short)XocDiaClassicOptions.For(XocDiaSevenGatesHosting.Version).Tables.Count),
+        ];
 
     /// <summary>
     /// Stores of no round and no line for every version — and a host that registers a version this list does not know stops

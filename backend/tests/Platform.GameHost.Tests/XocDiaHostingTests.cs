@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using Games.XocDia;
 using Games.XocDia.Live;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.C5;
 using Platform.GameHost.Games.XocDia.C5Live;
 using Platform.GameHost.Games.XocDia.Live;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.XocDia;
@@ -40,10 +42,12 @@ public sealed class XocDiaHostingTests
             .AddSingleton(TimeProvider.System)
             .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
             .AddXocDiaTuLinh()
-            .AddXocDiaClassic(XocDiaClassicVersion.Classic);
+            .AddXocDiaClassic(XocDiaClassicVersion.Classic)
+            .AddXocDiaSevenGates();
 
-        // The classic version's game, under its gid, and the house game the socket reads.
+        // The classic version's game and the seven-gate one, each under its gid, and the house game the socket reads.
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(XocDiaClassicGame) && Equals(descriptor.ServiceKey, XocDiaClassicVersion.Classic.GameId));
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(XocDiaSevenGatesGame) && Equals(descriptor.ServiceKey, (short)XocDiaVariants.SevenGatesGameId));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IHouseRoomGame));
         foreach (var part in OwnParts)
         {
@@ -74,14 +78,22 @@ public sealed class XocDiaHostingTests
             // The test host takes the production house games out (a test's scripted ones take their gids): the classic game is
             // made as the host makes it, under its gid, from the host's own services.
             services.GetRequiredKeyedService<XocDiaClassicGame>(XocDiaClassicVersion.Classic.GameId),
+            services.GetRequiredKeyedService<XocDiaSevenGatesGame>((short)XocDiaVariants.SevenGatesGameId),
             services.GetRequiredService<XocDiaTuLinhVirtualTop>(),
         ];
+
+        // The seven-gate version (2009) runs the classic version's driver: a driver's version is the key it is registered under, not its folder.
+        var drivers = NoXocDia.Versions
+            .Where(version => version.GameId != XocDiaTuLinhOptions.GameId)
+            .ToDictionary(version => (object)services.GetRequiredKeyedService<XocDiaClassicDriver>(version.GameId), version => version.GameId, ReferenceEqualityComparer.Instance);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDriver);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDualGame);
-        Assert.Contains(consumers, consumer => consumer is XocDiaClassicDriver);
+        Assert.Equal(2, consumers.Count(consumer => consumer is XocDiaClassicDriver));
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicGame);
+        Assert.Contains(consumers, consumer => consumer is XocDiaSevenGatesNarrator);
+        Assert.Contains(consumers, consumer => consumer is XocDiaSevenGatesGame);
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveCrowdRoster);
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveGame);
@@ -91,7 +103,7 @@ public sealed class XocDiaHostingTests
 
         foreach (var consumer in consumers)
         {
-            var expected = GameOf(consumer);
+            var expected = GameOf(consumer, drivers);
             var reached = Reached(consumer).ToList();
             var parts = reached.Where(IsPart).ToList();
             if (expected == XocDiaLiveRules.LiveGameId || IsC5(consumer))
@@ -110,7 +122,7 @@ public sealed class XocDiaHostingTests
         }
 
         // What Xóc Đĩa Live reaches in place of the family's parts: the core's desk (its bets, tips and table) and its chat room.
-        var live = consumers.Where(consumer => GameOf(consumer) == XocDiaLiveRules.LiveGameId).SelectMany(Reached).ToList();
+        var live = consumers.Where(consumer => GameOf(consumer, drivers) == XocDiaLiveRules.LiveGameId).SelectMany(Reached).ToList();
         Assert.Contains(live, value => value is ILiveBetDesk);
         Assert.Contains(live, value => value is ILivestreamChat);
     }
@@ -125,10 +137,15 @@ public sealed class XocDiaHostingTests
     private static XocDiaC5Table C5VersionOf(object consumer) =>
         (XocDiaC5Table)consumer.GetType().GetGenericArguments()[0].GetProperty(nameof(IXocDiaC5Version.Table))!.GetValue(null)!;
 
-    /// <summary>The version a part of the host is of: by the folder its type lives in, the family's writer by its own game.</summary>
-    private static short GameOf(object consumer) => consumer switch
+    /// <summary>
+    /// The version a part of the host is of: by the folder its type lives in, the family's writer by its own game, a classic driver by
+    /// the key it is registered under (<paramref name="drivers"/>).
+    /// </summary>
+    private static short GameOf(object consumer, Dictionary<object, short> drivers) => consumer switch
     {
         XocDiaBetWriter writer => writer.GameId,
+        XocDiaClassicDriver driver => drivers[driver],
+        _ when consumer.GetType().Namespace == typeof(XocDiaSevenGatesNarrator).Namespace => XocDiaVariants.SevenGatesGameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaTuLinhDriver).Namespace => XocDiaTuLinhOptions.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaClassicDriver).Namespace => XocDiaClassicOptions.Production.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaLiveNarrator).Namespace => XocDiaLiveRules.LiveGameId,
