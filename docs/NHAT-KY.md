@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Xóc Đĩa 2009 (game-dot3 #2), gói 2: chat `102` có `dn`, e2e qua dây hai cổng, docs (nhánh `game/xocdia2009`)
+
+- **Việc**: bước XC của plan Xóc Đĩa 2009 (lead cổng duyệt 15/12), dựng trên gói 1 (đã gộp, main `08e71160`). Lấy hai commit đã làm ở
+  nhánh lưu `archive/portal/cards2-xocdia-xc` (`eaad5408` XC1, `6f5d4d15` wip XC3), chạy lại trên main mới, viết docs (XC5). Không
+  migration, công tắc 2009 vẫn ĐÓNG.
+- **Commit**:
+  - `7e74beb2` XC1: chat `102` của 2009 mang `dn` (nhật ký chat của client đời B đọc `t.dn`). Tên lấy từ người xem của người kể; người viết
+    chưa biết thì đọc MỘT câu có giới hạn mỗi nhịp chat (`IXocDiaSevenGatesNames` / `XocDiaSevenGatesNameStore`, ≤ 100 id, 2 s; chỉ thêm ở
+    `Infrastructure/Games/XocDia/SevenGates`, kho chat Tài Xỉu không đổi). Đọc lỗi thì dòng vẫn gửi với `dn` rỗng, Warning có hãm. Bộ nhớ
+    tên ≤ 10.000.
+  - `d944e040` golden thành phần host: thêm đúng một dòng (`IXocDiaSevenGatesNames`) ở cả bốn tệp, commit riêng.
+  - `72f78aa2` XC3: pha `xocdia-wire` của `e2e/genb-local.mjs` + `e2e/genb-xocdia-wire.mjs` (22 bước): host giữ slot bàn (sảnh đời B là của
+    bàn), mở công tắc 2009 trên database riêng của lượt rồi đóng lại, admin riêng của lượt đặt kết quả qua API. Một lượt chỉ chạy bàn
+    game bài HOẶC Xóc Đĩa.
+  - Docs: `go88/HOP-DONG-XOC-DIA.md` (dòng trạng thái, §18 "Đã làm"), `docs/README.md`, `docs/cong/README.md` §5, `docs/cong/go88/README.md`.
+- **Kiểm** (PostgreSQL 18 riêng :55492):
+  - Build `Platform.slnx --no-incremental` 0 lỗi 0 cảnh báo.
+  - e2e qua dây, 16/12, PASS 22/22 cả bốn lượt: bản đang phục vụ Go88 `41bdc9a86`, Hitclub `a4589828e`; bản ứng viên Go88 `b29a73f3`,
+    Hitclub `1412-du-phong`. Đối soát của worker sạch (32 tài khoản, 8 giao dịch); công tắc 2009 đóng lại như lúc vào.
+  - GameHost (thành phần host, `XocDiaHostingTests`, khung + gateway 2009, `HouseWireTests`, bài vàng gid 9, `RoomTileTests`): 88/88
+    (CPU 96 %). Architecture: 103/103. `doc_refs` sạch.
+- **Đột biến** (làm khi viết XC1 / XC3 ở làn cũ, ghi trong commit): `102` không `dn` ⇒ đỏ khung, sảnh, bài tên; đọc tên lỗi làm dừng chat ⇒
+  đỏ bài tên; `202` thiếu `coins` ⇒ đỏ 4/13; Sấp Đôi 2,65 ⇒ bài ván PG đỏ VÀ e2e Hitclub đỏ ở `907` (wm 4630 thay 4620) trong khi đối
+  soát vẫn sạch — đối soát không bắt sai tỉ lệ, chỉ bài so từng xu bắt.
+- **Cạm bẫy**: XC1 thêm một dịch vụ ⇒ golden thành phần host đổi; gói nào thêm đăng ký vào host thì chạy `GameHostCompositionTests`.
+  e2e: chờ `904` trên TỪNG socket (lấy chỉ số khi socket kia chưa nhận ⇒ −1 ⇒ chỉ dò khung cuối, đỏ giả). **Không chạy e2e
+  `genb-local.mjs` cùng lúc với bài PostgreSQL trên CÙNG một cụm**: vai trò `platform_app` là của cả cụm, migrator của e2e và fixture của
+  bài đặt lại mật khẩu của nó ⇒ bên kia 28P01 (lần đầu bài gateway đỏ 2, catch-up của e2e Go88 ứng viên đỏ; chạy riêng thì xanh).
+- **Việc sau**: chủ thử qua giao diện sau deploy (XC4 chưa chạy bằng máy). Lead mở công tắc 2009. Bàn ảo, khách, chat khách 2009 vẫn TẮT.
+
 ## 2026-12-16 — Xóc Đĩa 2009 (game-dot3 #2), gói 1: bước XB lên main mới, host test biết 2009, bài vàng gid 9 và bài ván 2009 hết chập chờn (nhánh `game/xocdia2009-p1`)
 
 - **Việc**: chép bước XB của làn Game bài 2 (nhánh lưu `archive/portal/cards2-xocdia-xb` = `3c828179`, nhật ký gốc của XB ở mục

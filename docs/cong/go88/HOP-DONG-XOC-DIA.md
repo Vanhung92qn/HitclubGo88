@@ -1,7 +1,8 @@
 # Hợp đồng dây — Xóc Đĩa đời B (gid client 9; Go88, Hitclub)
 
 Ngày: 2026-12-14 · Trạng thái: lead cổng soát **ĐẠT mức nháp** 2026-12-14; L-X1–L-X3 đã trả lời, lead chung xác nhận mã 2009 kèm bốn
-điều kiện (§18). Giai đoạn 1 của làn Game bài 2. Nội dung: dây của phòng Xóc Đĩa trong client
+điều kiện (§18). **Đã nối**: XA và gói 1 (XB) trên main, gói 2 (XC) 16/12 trên nhánh `game/xocdia2009`, chờ lead gộp; công tắc 2009 vẫn
+ĐÓNG (§18 "Đã làm"). Giai đoạn 1 của làn Game bài 2. Nội dung: dây của phòng Xóc Đĩa trong client
 đời B, và chỗ khác bản thường Sunwin gid 9 (hợp đồng Sunwin `../../HOP-DONG-XOC-DIA.md` §11).
 
 Xóc Đĩa là **phòng nhà cái** (trên Sunwin là `IHouseRoomGame`, `../../HOP-DONG-PHONG-NHA.md`), không phải bàn ngồi ghế. Phần riêng của
@@ -403,3 +404,25 @@ Bàn game bài):
 - Sunwin gid 9: bài dây hiện có giữ nguyên byte, cả MessagePack lẫn JSON.
 - e2e client thật hai cổng (Hitclub qua giao diện; Go88 qua dây tới khi có bản build mới): một ván có cược, đặt lại, x2, có người thắng
   và thua; đối soát sổ cái sạch.
+
+**Đã làm** (cập nhật 16/12, chat #2 đợt 3; công tắc 2009 vẫn **ĐÓNG**, V585 — lead mở sau deploy):
+- H0 bài vàng gid 9 `cdf79973` (XA). Sửa 16/12 `9f57c241`: bài từng chập chờn (ảnh `202` của người vào sau có hay không người vừa vào
+  trước là do nhịp xếp chỗ 250 ms của người kể); nay chờ `200` t 1 rồi mới cho người kế vào, mã băm ghi lại một lần trên main. Sau khi có
+  2009: xanh, mã băm không đổi.
+- H1 `b1d22cf4`, H2 `39adbec6` (XA: `XocDiaVariants`, bộ phận bản thường theo khoá gid; V585 + V609).
+- H3, H4, H5 và D1–D4 (gói 1, trên main): khung `87fdee88`; host `17030c91` — người kể, game, xếp chỗ, người xem CHÉP từ bản thường vào
+  `Games/XocDia/SevenGates/` (bản thường giữ nguyên), khối `XocDiaSevenGatesModule` trong danh sách khối của host; dây đời B tới phòng
+  nhà cái `0ed3ec94` (`HouseRooms.ForWire`, bảng `SocketDialects.SimmsJsonHouses` 9 ↔ 2009, sảnh `300`/`307`/`308` qua
+  `HouseWireLobbyDispatch`; phòng nhà cái chỉ có trên host có socket bàn); admin `5c54d854`.
+- Chat `102` của 2009 mang `dn` (gói 2): tên lấy từ người xem của người kể, người viết chưa biết thì đọc MỘT câu có giới hạn (≤ 100 id,
+  2 s; `XocDiaSevenGatesNameStore`). Đọc lỗi thì dòng vẫn gửi, `dn` rỗng, ghi Warning.
+- Chốt kiểm khi nối, đã có bài: ván đầu–cuối trên PostgreSQL thật qua dây đời B (`XocDiaSevenGatesGatewayTests`: `900` Sấp Đôi + Chẵn,
+  `909` hai cửa, set-cầu, `907` theo `uid` trả đúng xu, sổ cân, đối soát sạch); `909` thiếu tiền ⇒ từ chối trọn, 0 cửa ghi (đột biến
+  nhận từng cửa đỏ); `907` theo `uid`, `tr` boolean, `202` đủ ô, `910`, bỏ dòng ánh xạ 9 ↔ 2009, lộ `rsB` lúc cược, Sấp Đôi 2,65: mỗi
+  đột biến đỏ (nhật ký 2026-12-15 của nhánh `archive/portal/cards2-xocdia-xb` và commit gói 2).
+- e2e qua dây (`e2e/genb-xocdia-wire.mjs`, pha `xocdia-wire` của `genb-local.mjs`, 22 bước): 16/12 PASS 22/22 trên bản đang phục vụ
+  (Go88 `41bdc9a86`, Hitclub `a4589828e`) và trên bản ứng viên (Go88 `b29a73f3`, Hitclub `1412-du-phong`); đối soát của worker sạch;
+  công tắc đóng lại như lúc vào.
+- VX-1, VX-2: làn Client đã vá 14/12 (`VA-CLIENT.md` của hai cổng).
+- **Chưa làm**: e2e qua giao diện client thật (XC4) — chủ tự thử sau deploy. Bàn ảo, khách và chat khách của 2009 TẮT (khoá
+  `XocDia:SevenGates:Virtual:*`): bật cần đường khách riêng (`CrowdDay`) và lời cho Sấp Đôi.
