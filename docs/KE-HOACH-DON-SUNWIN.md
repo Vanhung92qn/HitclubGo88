@@ -96,16 +96,22 @@ Chạy hai làn song song: X làm 1.1–1.3, Y làm 1.4–1.5.
   - `AdminGameEndpoints.cs`, `gamePages.tsx`;
   - `ReconciliationCatalog.cs`, `LedgerCompactor.cs`, `JackpotPopCommand.cs`;
   - `docs/README.md` mục 3.
-- Một migration **xoá công tắc**: xoá hàng `game.game_switch` và các hàng có khoá ngoại tới nó.
+- Một migration **xoá công tắc**: xoá hàng `game.game_switch`, các hàng có khoá ngoại tới nó, và hàng `game.lease` của các gid đó, cùng một giao dịch
+  (lead chốt 17/12 theo làn 2A+2B: còn lease mà mất công tắc thì phép kiểm `GameHasItsSwitch` làm `reconcile` bẩn; driver ở host màu cũ mất
+  hàng lease thì tự nhả, không mở ván). Chỉ chạy khi 0.2 cho 0 ván chưa quyết toán của các gid đó. Test trên DB có dòng (seed cả lease);
+  đột biến bỏ câu xoá lease ⇒ `GameHasItsSwitch` báo vi phạm.
+- Bộ đối soát riêng của game bỏ khỏi `ReconciliationCatalog`; các loại tham chiếu/tài khoản của nó vào danh sách `RetiredKinds` của
+  `ReconciliationClaimsTests` (bài kiểm "tập loại không ai nhận == đúng RetiredKinds"); bước 4 xoá danh sách cùng các thành viên enum.
+- Mục NHAT-KY của gói có bảng **"để lại cho bước 4"** (file:dòng + lý do): SQL trong C# còn đọc bảng/hàm DB chưa drop (`GameSwitchStore.StatusSql`,
+  nhánh mồ côi/escrow của nén sổ, danh sách chủ hàm DEFINER…). Bước 4 làm theo các bảng đó.
 
 **Mỗi gói KHÔNG làm** (dồn cả vào bước 4):
 - không drop bảng;
 - không đụng schema `ledger`;
-- không xoá `game.lease`;
 - không xoá thành viên enum `AccountKind`.
 
 Lý do:
-- game-probe đòi mọi game có hàng công tắc phải đang giữ lease, nên bỏ driver mà còn công tắc thì probe đỏ.
+- game-probe đòi mọi game có hàng công tắc phải đang giữ lease, nên bỏ driver mà còn công tắc thì probe đỏ; vì vậy công tắc đi cùng gói.
 - Game không có hàng công tắc thì không mở ván, nên host màu cũ trong lúc đổi màu vẫn an toàn.
 - Bảng còn thì các hàm nén SQL không gãy.
 
@@ -178,7 +184,7 @@ Mục đích: mọi thứ của thời "nhiều cổng / nhiều dây" phải bi
 | **Repo** | Khoảng 78 tệp SQL + 156 tệp EF của Sunwin ở lại mãi mãi (DB mới và DB test phát lại lịch sử) + một migration xoá | Một baseline; bỏ được khoảng 966 tệp migration |
 | **Enum sổ cái** | Xoá 13 hàng `ledger.account_kind` sau khi 0.2 chứng minh 0 tài khoản; xoá enum cùng commit. Bài so enum với DB tiếp tục canh. Hằng `LedgerReferenceKind`: xoá và ghi danh sách số đã nghỉ, không bao giờ dùng lại | Baseline chỉ có các mã giữ |
 | **Hàm SQL nén / báo cáo** | Viết lại 5 hàm, bỏ nhánh bảng Sunwin: `compactable_rounds`, `compact_rounds`, `overdue_rounds`, `sweep_orphan_escrows`, `report.round_positions`. Đây là **đường tiền**: soát đối kháng 2 vòng | Cũng phải viết 5 hàm đó, **cộng** chép đúng mọi trigger, vai trò, `SECURITY DEFINER`, GRANT, default privileges của khoảng 320 migration |
-| **Phần DB còn lại** | Drop khoảng 95 bảng riêng; xoá `lease` của 46 gid và `live_*` của 305/306/325/329; thu hẹp CHECK liệt kê gid (`NOT VALID` rồi `VALIDATE`); drop `live_sunwin_pop`, `live_relay_consumer`, vai trò `live_monitor_reader` | — |
+| **Phần DB còn lại** | Drop khoảng 95 bảng riêng; xoá `live_*` của 305/306/325/329 (lease đã xoá ở bước 2); thu hẹp CHECK liệt kê gid (`NOT VALID` rồi `VALIDATE`); drop `live_sunwin_pop`, `live_relay_consumer`, vai trò `live_monitor_reader` | — |
 | **Test** | Test migration xoá chạy trên **bản chép DB cổng thật, đầy dòng** trong container test (CLAUDE.md §4: template rỗng cho xanh giả) | 12 tệp `MigrateThroughAsync` và các bài migration theo mốc phải viết lại. Chốt kiểm: diff `pg_dump -s` (chuẩn hoá) + vai trò/quyền giữa DB baseline và DB theo A bằng 0 |
 | **Rủi ro** | Thấp–vừa: bước nhỏ, thử trước trên bản chép DB thật | Vừa–cao: chép lại một lần mọi bất biến tiền; sót một trigger là mất một bảo đảm mà không ai thấy |
 | **Thời gian** | 1–2 phiên + 2 vòng soát | 3–5 phiên + soát + vận hành dựng lại |
@@ -228,6 +234,7 @@ Muốn repo gọn thì sau A có thể làm **B′ "nén lịch sử"**: sinh ba
 |---|---|---|
 | R1 | Nguồn Sunwin vẫn gửi ván của gid đã bỏ. Một dòng bị DB cổng từ chối làm phía nhận đọc lại mãi ⇒ **dừng mọi game Live** | 0.3 đi trước 2G; CHECK chỉ thu hẹp ở bước 4; test bằng bộ thay đổi Sunwin đã ghi lại; hợp đồng relay v1 ở phía nhận không đổi |
 | R2 | game-probe đỏ vì game đã bỏ driver mà còn công tắc | Migration xoá công tắc đi cùng gói; kiểm số game probe giảm đúng |
+| R11 | Xoá công tắc mà còn lease ⇒ `reconcile` bẩn (`GameHasItsSwitch`) | Migration xoá cả lease của gid đó trong cùng giao dịch (Bước 2) |
 | R3 | Gãy phần nền mà bản cổng đứng trên (2009, 2303, 2012, 2400, 2506, bot Tiến Lên, gốc họ Live dùng, cửa cc30, House, MessagePack) | Bước 1 đi trước; golden diff; `RetiredNamesTests` |
 | R4 | Hàm nén SQL trỏ tới bảng đã drop, chỉ gãy lúc chạy (plpgsql không theo dõi phụ thuộc) | Không drop bảng ở bước 2; một gói DB duy nhất; soát đối kháng; chạy nén + đối soát trên bản chép DB thật |
 | R5 | Còn tiền trong tài khoản, quỹ hay hũ của game bỏ | 0.2. Khác 0 thì rút qua sổ cái (có khoá chống trùng) trước khi bỏ mã |
