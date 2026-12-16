@@ -13,8 +13,12 @@ const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
   { name: 'Cua', file: 'icon_cua' },
   { name: 'Tôm', file: 'icon_tom' },
 ]
-const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú' }
+const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú', 3012: 'Bầu Cua Bonus' }
 const GIDS = [16, 12]
+// The versions only some portals serve (docs/cong/README.md §6): a tab only where /api/admin/portal-games names it.
+const PORTAL_GIDS: readonly number[] = [3012]
+// The versions without a jackpot (Bầu Cua Bonus: docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §1, "Hũ"): no pot, no pop.
+const NO_JACKPOT: readonly number[] = [3012]
 const POLL_MS = 2000
 
 function iconUrl(gid: number, eid: number): string {
@@ -38,6 +42,19 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
   const [now, setNow] = useState(() => Date.now())
   const [reload, setReload] = useState(0)
   const first = useRef(true)
+  const [served, setServed] = useState<readonly number[]>([])
+  const tabs: readonly number[] = [...GIDS, ...served]
+  const jackpot = !NO_JACKPOT.includes(gid)
+
+  useEffect(() => {
+    let alive = true
+    api.getPortalGames().then((portal) => {
+      if (alive && portal.ok) setServed(PORTAL_GIDS.filter((id) => portal.value.includes(id)))
+    }).catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -132,7 +149,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         </div>
         <div className="page-actions reveal d2">
           <div className="bc-tabs">
-            {GIDS.map((g) => (
+            {tabs.map((g) => (
               <button key={g} type="button" className={`bc-tab${g === gid ? ' on' : ''}`} onClick={() => setGid(g)}>
                 {GAMES[g]}
               </button>
@@ -154,11 +171,13 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           <div className="bc-count-num">{countdown !== null ? `${countdown}s` : round?.status === 2 ? 'Trả thưởng' : round ? '…' : 'Chờ ván mới'}</div>
           <div className="bc-progress" aria-hidden><i style={{ width: `${(1 - left) * 100}%` }} /></div>
         </div>
-        <div className="bc-jackpot">
-          <div className="t-label">🏆 Hũ hiện tại</div>
-          <div className="bc-pot">{table?.jackpot ? fmt(table.jackpot.pot) : '—'}</div>
-          {table?.jackpot ? <div className="muted-sm">mầm {fmt(table.jackpot.seed)}{table.jackpot.cap ? ` · trần ${fmt(table.jackpot.cap)}` : ''}</div> : null}
-        </div>
+        {jackpot ? (
+          <div className="bc-jackpot">
+            <div className="t-label">🏆 Hũ hiện tại</div>
+            <div className="bc-pot">{table?.jackpot ? fmt(table.jackpot.pot) : '—'}</div>
+            {table?.jackpot ? <div className="muted-sm">mầm {fmt(table.jackpot.seed)}{table.jackpot.cap ? ` · trần ${fmt(table.jackpot.cap)}` : ''}</div> : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Kết quả ván (khi đã chốt) + bàn cược */}
@@ -220,6 +239,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         </div>
       </div>
 
+      {jackpot ? (
       <div className="card card-pad reveal d2">
         <div className="bc-section-head">
           <span className="t-h">🎰 Nổ hũ</span>
@@ -235,6 +255,12 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         </div>
         <button type="button" className="btn danger" style={{ marginTop: '.6rem' }} disabled={busy} onClick={pop}>Nổ hũ cửa {ANIMALS[popGate].name}</button>
       </div>
+      ) : (
+      <div className="card card-pad reveal d2">
+        <div className="bc-section-head"><span className="t-h">🎁 Ô thưởng</span></div>
+        <p className="muted-sm">Bản này không có hũ. Ô thưởng rút lúc chốt ván, từ bảng đã duyệt; admin không đặt ô (cầu đặt ở bên trái vẫn áp, ô vẫn rút).</p>
+      </div>
+      )}
       </div>
 
       <div className="toasts">

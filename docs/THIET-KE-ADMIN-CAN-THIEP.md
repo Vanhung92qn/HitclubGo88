@@ -33,6 +33,7 @@ Nền móng can thiệp dùng chung cho 60+ game sau. **Chốt:**
 | Xóc Đĩa (14/9) | lúc **MỞ** (`XocDiaDriver.cs:681`) | có vài phòng (`XocDiaTuLinhOptions.cs:41-44`) |
 | Bầu Cua (16/12) | lúc **MỞ** (`BauCuaDriver.cs:658`) | — |
 | Tài Xỉu MD5 (2100; chỉ Hitclub/Go88) | lúc **MỞ** (`TaiXiuMd5RoundStore.cs:353`, cam kết ghi cùng giao dịch mở ván) | **có** (md5 hiện trước khi cược; hợp đồng `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §5) |
+| Bầu Cua Bonus (3012; chỉ Hitclub/Go88) | xúc xắc lúc **MỞ** như họ; **ô thưởng lúc CHỐT** (`BauCuaRoundStore.Bonus.cs:138`, cùng giao dịch chốt) | — |
 
 Vì **quyết lúc chốt** (sau khi có cược), lever **nhìn được tiền cược** → `auto thua` khả thi. Với game rút-lúc-mở (Sicbo/XĐ/BC), chỉnh lúc chốt nghĩa là **ghi đè kết quả đã rút**; MD5 khoe lúc mở sẽ **không khớp** → chủ dự án chấp nhận. 🔴 Khi làm phải **kiểm client vẫn chạy** (hiện kết quả, quyết toán) khi MD5 lệch, không vỡ UI (verify bước Sicbo/XĐ). Tài Xỉu + Bầu Cua **không có MD5** nên 2 bước đầu né hẳn.
 
@@ -43,6 +44,13 @@ Tài Xỉu cân cửa (`Games.TaiXiu/RoundRules.cs:39-49`): phế `= ⌊matched 
 đúng endpoint của Tài Xỉu (`/api/admin/games/2100/result`, `…/auto-lose`), áp lúc chốt lên xúc xắc rút lúc mở ⇒ md5 lệch `rs`; chủ chấp
 nhận (14/12). Auto thua: bên người chơi thật cược NẶNG hơn thua (`TaiXiuMd5RoundStore.cs:532`); không có người thật thì như Tài Xỉu. Trang:
 "Chỉnh cầu → Tài Xỉu MD5", chỉ ở cổng chạy 2100 (`cong/go88/HOP-DONG-TAI-XIU-MD5.md` §12).
+
+**Bầu Cua Bonus (3012)** dùng lại hai lever của họ Bầu Cua (`/api/admin/games/3012/baucua-result`, `…/auto-lose`), cùng giao dịch chốt
+với ô thưởng: ô rút trước (`BauCuaRoundStore.Bonus.cs:138`), rồi cầu chờ của admin đè xúc xắc, không có cầu thì auto thua chọn bộ xúc xắc
+tệ nhất cho người chơi **tính cả ô vừa rút** (`BauCuaRoundStore.Bonus.cs:183`, `Games.BauCua/AutoLose.cs:24`). Admin **không** đặt ô
+thưởng (lead chốt, hợp đồng `cong/go88/HOP-DONG-BAU-CUA-BONUS.md` §16). Bản không có hũ: nổ hũ bị từ chối vì công tắc hũ của 3012 tắt
+(`JackpotPopAdmin.cs:83`), trang ẩn khung hũ. Trang: "Chỉnh cầu → Bầu Cua", thẻ "Bầu Cua Bonus" chỉ hiện ở cổng chạy 3012
+(`/api/admin/portal-games`); "Auto thua" có dòng 3012 theo cùng điều kiện.
 
 ## 3. Hai lever
 

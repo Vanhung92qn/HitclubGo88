@@ -65,13 +65,14 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   2202: 'Kim Cương AnyTwo',
   2204: 'Thần Tài WildPops',
   2400: 'Bắn Cá Hải Thần',
+  3012: 'Bầu Cua Bonus',
 }
 
 // The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".
 export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
   { name: 'Tài Xỉu', games: [100, 305, 327] },
   { name: 'Xóc Đĩa', games: [9, 14, 306, 321, 329] },
-  { name: 'Bầu Cua', games: [12, 16, 323] },
+  { name: 'Bầu Cua', games: [12, 16, 323, 3012] },
   { name: 'Baccarat', games: [420, 324, 328] },
   { name: 'Rồng Hổ', games: [507, 320] },
   { name: 'Sicbo', games: [407, 322] },

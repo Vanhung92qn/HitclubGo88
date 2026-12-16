@@ -29,10 +29,11 @@ const GAMES: Record<number, string> = {
   400: 'Bắn Cá',
   2400: 'Bắn Cá Hải Thần',
   2100: 'Tài Xỉu MD5',
+  3012: 'Bầu Cua Bonus',
 }
 const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 2009, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
-const PORTAL_SUPPORTED: readonly number[] = [2100]
+const PORTAL_SUPPORTED: readonly number[] = [2100, 3012]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
