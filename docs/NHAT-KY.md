@@ -22,11 +22,13 @@ Mục mới nhất ở trên cùng.
   - Lược đồ: `V680_lode_md5.sql`, `V681_lode_md5_validate.sql`, migration `20261220070000` / `20261220070100`.
   - Mã game: `Games.LoDe/Md5/`, `Platform.Infrastructure/Games/LoDe/Md5/LoDeMd5Store.cs`, `Platform.GameHost/Games/LoDe/Md5/`.
   - Sửa chung: `LoDeDrawStore.cs` (bán vào kỳ 0, huỷ kỳ 0), `LedgerReconciler.LoDe.cs`.
-- **Kiểm** (PG 55497, sau khi rebase lên main `72704889`): build `Platform.slnx` `--no-incremental` 0 lỗi 0 cảnh báo; 30 lớp, 358/358.
+- **Kiểm** (PG 55497, sau khi rebase lên main `72704889`): build `Platform.slnx` `--no-incremental` 0 lỗi 0 cảnh báo; 30 lớp, 358 bài.
+  Lượt cuối 357/358: bài trượt là bài chập chờn ở mục "Cạm bẫy", không do nhánh này.
   - Mới: `LoDeMd5CommitmentTests` 4/4, `LoDeMd5StoreTests` 6/6, `LoDeMd5DriverTests` 4/4, `LoDeMd5RestTests` 3/3, lớp kiểm triển khai
     `DeployConsistencyTests` 27/27 (có `PortalLoDeMd5`).
   - Lô Đề cũ: `LoDeDrawStoreTests` 22/22, `LoDeLeverTests` 8/8, `LoDeClassicStoreTests` 4/4, `LoDeReconciliationTests` 9/9,
-    `LoDeCompactionTests` 3/3, `LoDeSieuToc*` 37/37, `LoDeClassicDriverTests` 11/11, `LoDeResultAdminTests` 8/8.
+    `LoDeCompactionTests` 3/3, `LoDeSieuToc*` 37/37 (một bài chập chờn, xem dưới), `LoDeClassicDriverTests` 11/11,
+    `LoDeResultAdminTests` 8/8.
   - Chung: `RoundReconciliationTests` 50/50, `GameStatusCoverageTests` 1/1, `AdminDefinerTests` 13/13, `LedgerBypassTests` 18/18,
     `CompactionForeignKeyTests` 3/3, `GameSwitchTests` 35/35, `DataRetentionTests` 14/14, `HostCheckTests` 31/31, `LiveMigrationTests`
     16/16, `MigrationStreamTests` 8/8, `GameHostCompositionTests` 4/4, `GenerationBRestTests` 12/12, `PortalGameEndpointTests` 4/4,
@@ -45,6 +47,10 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy, đánh đổi**:
   - M8 và M11 lần đầu SỐNG. M8: kho tự kiểm `NOT EXISTS` trước khi chèn nên che chỉ mục; giờ test chèn thẳng kỳ mở thứ hai. M11: thống
     kê đếm số hai chữ số nên không lộ khoá hay giải đặc biệt; giờ test đòi `stats` bằng `stats` của một dòng chưa có kỳ nào.
+  - Bài Lô Đề Nhanh 303 `LoDeSieuTocRestTests.The_time_left_tells_the_open_draw_then_the_reveal_with_its_sheet_as_result_0` đỏ 2 / 6
+    lượt (`timeleft` 41, ngoài 38–40). `closes_at` của plan lấy đồng hồ Windows (`LoDeWorld.Plan`), `timeleft` lấy đồng hồ DB
+    (`LoDeHistoryStore`). VM Docker chậm hơn Windows (mục 14/12 "ba bài hạn cược của L2c chập chờn") ⇒ 41. Nhánh không đổi đường mã
+    này. Cách sửa của mục 14/12 (đo độ lệch trong bài rồi trừ ra) áp dụng được; chưa làm, ngoài làn.
   - Huỷ lần hai trả `true`: phát lại cùng khoá, không chuyển tiền.
   - `OpenAsync` xét cửa sổ mở theo giờ của plan. Plan cũ sau khi dời giờ ⇒ `null` (test đọc lại plan từ dòng).
   - Golden composition được chép vào `bin` lúc build: ghi lại golden rồi chạy `--no-build` vẫn đỏ. Phải build lại dự án test.
