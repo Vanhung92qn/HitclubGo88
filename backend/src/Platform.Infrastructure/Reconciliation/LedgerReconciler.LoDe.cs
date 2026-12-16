@@ -48,7 +48,7 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
 
     // A live draw's escrow holds exactly what its tickets cost: the two records of its sales. A scheduled draw (Siêu Tốc MD5's, V680)
     // is live: a ticket bought ahead of its opening is in its escrow.
-    private static readonly string LoDeLiveDrawEscrowSql = $$"""
+    internal static readonly string LoDeLiveDrawEscrowSql = $$"""
         SELECT d.id,
                format('Lô Đề draw %s (game %s, %s %s, status %s): its escrow holds %s, its tickets cost %s',
                       d.id, d.game_id, d.stream, d.draw_key, d.status, coalesce(a.balance, 0), t.total),
@@ -65,7 +65,7 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
     // What a draw's settlement or void credited to each buyer's MAIN account, against its tickets: a settled draw credits each
     // buyer the returns its tickets store (and every ticket of it has one), a refunded draw each buyer its tickets' cost; a
     // live draw has no result stored and credited nothing. A loser is credited nothing, and has no entry.
-    private static readonly string LoDeDrawPaidSql = $$"""
+    internal static readonly string LoDeDrawPaidSql = $$"""
         SELECT d.id,
                format('Lô Đề draw %s (game %s, %s %s, status %s): %s buyers were not paid what their tickets say, the first is player %s',
                       d.id, d.game_id, d.stream, d.draw_key, d.status, count(*), min(b.player_id)),
@@ -98,7 +98,7 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
     // agreeing on them (§5.2) — one still live after that, and the grace, was forgotten. Siêu Tốc MD5's scheduled draw (V680) is live
     // too: it is opened at its open, or voided at its close when it was not (LoDeMd5Driver) — one still scheduled past that, and the
     // grace, was forgotten with its tickets' money. now(): the snapshot's own time.
-    private static readonly string LoDeScheduleSql = $$"""
+    internal static readonly string LoDeScheduleSql = $$"""
         SELECT d.id,
                format('Lô Đề draw %s (game %s, %s %s) is still live (status %s) %s after it was due: its tickets'' money sits in its escrow',
                       d.id, d.game_id, d.stream, d.draw_key, d.status, date_trunc('second', now() - d.settles_at)),

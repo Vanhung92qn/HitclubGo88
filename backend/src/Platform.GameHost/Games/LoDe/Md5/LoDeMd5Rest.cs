@@ -217,7 +217,11 @@ internal static partial class LoDeMd5Rest
     /// was sold or <c>{error}</c> with one of the client's codes (NSXS:10-23), HTTP 200: a 4xx would leave the client's button locked
     /// (L3). A request the client could not have made (no stream, no list, a list past twenty) is a 400. A sale whose outcome is not known
     /// stops the order: that draw answers a code the client has no words for ("Có lỗi xảy ra"), the draws after it
-    /// <c>TRANSACTION_FAILED</c> — nothing was tried for them.
+    /// <c>TRANSACTION_FAILED</c> — nothing was tried for them. A draw that could not be scheduled (the database failed) stops it too, that
+    /// draw and the ones after <c>TRANSACTION_FAILED</c>: scheduling moves no money, and the tickets sold before it stand — a 500 or 503
+    /// would have the client send the whole order again, and buy those twice under new ids.
+    /// One draw, one ticket, one ledger transaction under its own request id: Lô Đề Nhanh's unit too (303 has no Nuôi số; a POST is
+    /// one ticket under a new id, LoDeSieuTocRest.cs:221-225, 258-260), and what the client's array of answers, a draw each, reads.
     /// </summary>
     private static Task PreBetsAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -254,9 +258,9 @@ internal static partial class LoDeMd5Rest
             return Every(ahead, code);
         }
 
-        // The draw open now on the host's clock: the j-th after it is the j-th draw ahead. A host a little off the database's clock
-        // counts from a neighbour — a draw it reaches that has closed already refuses the ticket, on the database's clock.
-        var open = stream.Schedule.OpenAt(rest.Calendar, rest.Time.GetUtcNow());
+        // The draw open now on the database's clock — the one the drivers open and close by: the j-th after it is the j-th draw ahead.
+        var now = await rest.Database.BoundedAsync(ct => rest.Md5.ReadClockAsync(ct), cancellationToken);
+        var open = stream.Schedule.OpenAt(rest.Calendar, now);
         var answers = new List<PreBetAnswer>(ahead.Count);
         var stopped = false;
         foreach (var j in ahead)
@@ -274,7 +278,20 @@ internal static partial class LoDeMd5Rest
             }
 
             var plan = LoDeMd5Options.PlanOf(stream, target);
-            var draw = await rest.Database.BoundedAsync(ct => rest.Md5.ScheduleAsync(LoDeMd5Options.GameId, plan, ct), cancellationToken);
+            LoDeDrawRecord? draw;
+            try
+            {
+                draw = await rest.Database.BoundedAsync(ct => rest.Md5.ScheduleAsync(LoDeMd5Options.GameId, plan, ct), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // Nothing was sold for this draw; the ones before it were, and stand. The order stops here, said draw by draw.
+                Log.ScheduleFailed(rest.Logger, ex, session.PlayerId, target.Key);
+                answers.Add(new PreBetAnswer(PreBetError.TransactionFailed, target.Key));
+                stopped = true;
+                continue;
+            }
+
             if (draw is null)
             {
                 answers.Add(new PreBetAnswer(PreBetError.TransactionFailed, target.Key));
@@ -677,6 +694,12 @@ internal static partial class LoDeMd5Rest
         [property: JsonPropertyName("number")] string Number,
         [property: JsonPropertyName("count")] int Count,
         [property: JsonPropertyName("change")] int Change);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Siêu Tốc MD5: Nuôi số of player {PlayerId} stopped at draw {DrawKey}, which could not be scheduled; the tickets sold before it stand, nothing was tried after it")]
+        public static partial void ScheduleFailed(ILogger logger, Exception exception, long playerId, string drawKey);
+    }
 }
 
 /// <summary>The codes a Nuôi số draw's refusal is told by: the client's own (NSXS:10-23), but <see cref="OutcomeUnknown"/>.</summary>

@@ -499,7 +499,7 @@ internal sealed partial class LoDeMd5Driver : BackgroundService, IDrainParticipa
         var wait = TimeSpan.MaxValue;
         foreach (var missed in live.Draws.Where(draw => draw.Stream == stream && draw.Status == LoDeDrawStatus.Scheduled && live.Now >= draw.ClosesAt))
         {
-            if (await _store.VoidAsync(lease, missed.Id, stop))
+            if (await _store.VoidScheduledAsync(lease, missed.Id, stop))
             {
                 Log.Voided(_logger, stream, missed.DrawKey);
             }
@@ -522,7 +522,7 @@ internal sealed partial class LoDeMd5Driver : BackgroundService, IDrainParticipa
 
         if (draw.Status == LoDeDrawStatus.Scheduled)
         {
-            if (!await _store.VoidAsync(lease, draw.Id, stop))
+            if (!await _store.VoidScheduledAsync(lease, draw.Id, stop))
             {
                 return Recheck;
             }

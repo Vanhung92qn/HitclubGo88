@@ -86,6 +86,11 @@ ALTER TABLE game.lode_draw
 -- (Its scheduled draws are many per stream: a player buys up to twenty draws ahead.)
 CREATE UNIQUE INDEX uq_lode_draw_open_stream_md5 ON game.lode_draw (game_id, stream) WHERE status = 1 AND game_id = 2303;
 
+-- The live draws with the scheduled ones among them: the 2303 driver's turn and the reconciler's live checks read status IN (0, 1, 2),
+-- which does not imply V130's ix_lode_draw_live (1, 2). Without this index they read every ended draw (LoDeMd5PlanTests: the driver
+-- 100 013 rows, the escrow and schedule checks 430 013 by a sequential scan, against the fourteen live).
+CREATE INDEX ix_lode_draw_live_md5 ON game.lode_draw (game_id, id) WHERE status IN (0, 1, 2);
+
 -- V130's assertion, and: a scheduled draw (2303) is opened (0 → 1) — its sheet and commitment written with the opening — or voided
 -- (0 → 4); the commitment, like the sheet, is written once and never changes. Assert-only: it decides nothing, it refuses.
 CREATE OR REPLACE FUNCTION game.lode_draw_assert_update() RETURNS trigger
@@ -127,6 +132,12 @@ BEGIN
 
     IF OLD.status = 0 AND NEW.status = 1 AND clock_timestamp() < OLD.opens_at THEN
         RAISE EXCEPTION 'lode draw % opens at %, not before: its sheet is drawn at its opening', OLD.id, OLD.opens_at
+            USING ERRCODE = 'GAM05';
+    END IF;
+
+    -- Never opened at or past its close: from then on, it is the scheduled draw a driver voids and refunds.
+    IF OLD.status = 0 AND NEW.status = 1 AND clock_timestamp() >= OLD.closes_at THEN
+        RAISE EXCEPTION 'lode draw % closed at %: a scheduled draw is not opened past its close', OLD.id, OLD.closes_at
             USING ERRCODE = 'GAM05';
     END IF;
 

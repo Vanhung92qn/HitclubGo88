@@ -398,13 +398,21 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
     /// Voids an open or closed draw (→ 4) and refunds every ticket its cost, in ONE ledger transaction, with the same escrow
     /// check: a station that did not draw, sources that never agreed, an operator's order. Never a Lô Đề draw whose station's
     /// sheet of its day is kept (game.lode_sheet): that one is settled on it — false, as for a draw no longer open or closed.
-    /// A scheduled draw (Siêu Tốc MD5's, V680) is voided too once its time to open has come: one that could not open — its
-    /// game closed by its switch, nobody driving until its close had passed — refunds the tickets bought ahead for it.
     /// </summary>
     public Task<bool> VoidAsync(LoDeLease lease, long drawId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, drawId, settle: false, cancellationToken);
 
-    private async Task<bool> PayOutAsync(LoDeLease lease, long drawId, bool settle, CancellationToken cancellationToken)
+    /// <summary>
+    /// Voids a SCHEDULED draw (Siêu Tốc MD5's, V680; 0 → 4) once its time to open has come, and refunds every ticket bought ahead
+    /// for it, in ONE ledger transaction with the same escrow check: a draw that could not open — its game closed by its switch,
+    /// nobody driving until its close had passed. Only a scheduled one: a draw a host opened meanwhile (0 → 1, its sheet drawn and
+    /// committed) is never this void's. When its row was held by that opening, the transition reads it again after the commit,
+    /// finds it open, and refuses — false — so the winning tickets of an opened draw are paid at its settlement, not refunded.
+    /// </summary>
+    public Task<bool> VoidScheduledAsync(LoDeLease lease, long drawId, CancellationToken cancellationToken) =>
+        PayOutAsync(lease, drawId, settle: false, cancellationToken, scheduled: true);
+
+    private async Task<bool> PayOutAsync(LoDeLease lease, long drawId, bool settle, CancellationToken cancellationToken, bool scheduled = false)
     {
         ArgumentNullException.ThrowIfNull(lease);
         var transition = settle
@@ -413,15 +421,20 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
                WHERE d.id = $4 AND d.status = {(short)LoDeDrawStatus.Closed} AND d.sheet IS NOT NULL
                  AND d.settles_at <= clock_timestamp() AND {HeldBy("d", "$1", "$2", "$3")}
               """
-            : $"""
-              UPDATE game.lode_draw AS d
-                 SET status = {(short)LoDeDrawStatus.Voided}, voided_at = clock_timestamp(), closed_at = coalesce(d.closed_at, clock_timestamp())
-               WHERE d.id = $4
-                 AND (d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
-                      OR (d.status = {(short)LoDeDrawStatus.Scheduled} AND d.opens_at <= clock_timestamp()))
-                 AND NOT EXISTS (SELECT FROM game.lode_sheet AS s WHERE d.game_id = 302 AND s.station = d.stream AND s.day = d.business_day)
-                 AND {HeldBy("d", "$1", "$2", "$3")}
-              """;
+            : scheduled
+                ? $"""
+                  UPDATE game.lode_draw AS d
+                     SET status = {(short)LoDeDrawStatus.Voided}, voided_at = clock_timestamp(), closed_at = clock_timestamp()
+                   WHERE d.id = $4 AND d.status = {(short)LoDeDrawStatus.Scheduled} AND d.opens_at <= clock_timestamp()
+                     AND {HeldBy("d", "$1", "$2", "$3")}
+                  """
+                : $"""
+                  UPDATE game.lode_draw AS d
+                     SET status = {(short)LoDeDrawStatus.Voided}, voided_at = clock_timestamp(), closed_at = coalesce(d.closed_at, clock_timestamp())
+                   WHERE d.id = $4 AND d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+                     AND NOT EXISTS (SELECT FROM game.lode_sheet AS s WHERE d.game_id = 302 AND s.station = d.stream AND s.day = d.business_day)
+                     AND {HeldBy("d", "$1", "$2", "$3")}
+                  """;
 
         // "Not yet" is answered by a look that locks nothing; the transition keeps the condition and decides.
         if (settle && await NotYetDueAsync(drawId, cancellationToken).ConfigureAwait(false))

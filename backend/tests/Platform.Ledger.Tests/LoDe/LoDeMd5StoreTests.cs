@@ -169,11 +169,11 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
         Assert.True((await world.Family.Store.SellAsync(Md5World.Order(second, draw.Id, DeDacBiet, 5_000, 5_000, "75"), Ct)).IsSold);
         var house = await world.Family.HouseCapitalAsync();
 
-        Assert.False(await world.Family.Store.VoidAsync(lease, draw.Id, Ct));
+        Assert.False(await world.Family.Store.VoidScheduledAsync(lease, draw.Id, Ct));
         Assert.Equal(59_000, await world.Family.EscrowAsync(draw.Id, Ct));
 
         await world.MoveAsync(draw.Id, opensAgo: TimeSpan.FromMinutes(1), closesIn: TimeSpan.FromSeconds(-1));
-        Assert.True(await world.Family.Store.VoidAsync(lease, draw.Id, Ct));
+        Assert.True(await world.Family.Store.VoidScheduledAsync(lease, draw.Id, Ct));
 
         var voided = (await world.Family.Store.ReadDrawAsync(draw.Id, Ct))!;
         Assert.Equal((LoDeDrawStatus.Voided, (PrizeSheet?)null), (voided.Status, voided.Sheet));
@@ -185,9 +185,107 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
         Assert.Equal("20:2 22:1", await world.Family.TransactionsAsync(draw.Id));
         await world.AssertCleanAsync();
         // Again: the key was applied, nothing moves (the family's void, LoDeDrawStoreTests).
-        Assert.True(await world.Family.Store.VoidAsync(lease, draw.Id, Ct));
+        Assert.True(await world.Family.Store.VoidScheduledAsync(lease, draw.Id, Ct));
         Assert.Equal((100_000L, 50_000L), (await world.Family.BalanceAsync(first.Main, Ct), await world.Family.BalanceAsync(second.Main, Ct)));
         Assert.Equal("20:2 22:1", await world.Family.TransactionsAsync(draw.Id));
+    }
+
+    /// <summary>
+    /// An opening looks at the lease and the close first, then waits for the draw's row (a sale in flight holds it). What happens during
+    /// that wait is the race: the lease taken by another host, or the close passing — after which that other host voids the draw as one
+    /// never opened. The statement that opens asks both again, so nothing opens; the database refuses an opening past the close too
+    /// (V680's trigger), and the draw is the scheduled one the driver voids. Mutations: take the lease, or the close, out of the opening
+    /// statement; take the close out of the trigger ⇒ red.
+    /// </summary>
+    [Fact]
+    public async Task An_opening_that_waited_for_its_draws_row_opens_nothing_once_its_lease_was_taken_or_its_close_passed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Md5World.CreateAsync(db);
+        var lost = await world.LeaseAsync();
+        var buyer = await world.Family.Players.PlayerAsync(100_000, Ct);
+        var draw = (await world.Md5.ScheduleAsync(Game, Md5World.Plan(820, opensIn: TimeSpan.FromMinutes(1)), Ct))!;
+        Assert.True((await world.Family.Store.SellAsync(Md5World.Order(buyer, draw.Id, Lo2, 1_000, 27_000, "75"), Ct)).IsSold);
+        await world.MoveAsync(draw.Id, opensAgo: TimeSpan.FromSeconds(1), closesIn: TimeSpan.FromMinutes(1));
+        var plan = await world.PlanOfAsync(draw.Id);
+
+        // The lease is taken while the opening waits.
+        LoDeLease taken;
+        await using (var hold = await world.HoldAsync($"UPDATE game.lode_draw SET opens_at = opens_at WHERE id = {draw.Id}", triggersOff: true))
+        {
+            var opening = world.Md5.OpenAsync(lost, plan, new CryptoRandomSource(), leversOn: false, Ct);
+            await LockWaits.UntilOneAsync(db, Ct);
+            await world.CorruptAsync($"UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = {Game}");
+            taken = await world.Family.LeaseAsync(Game, "host-b", Ct);
+            await hold.ReleaseAsync();
+            Assert.Null(await opening);
+        }
+
+        Assert.Equal((LoDeDrawStatus.Scheduled, (PrizeSheet?)null), await world.StatusAndSheetAsync(draw.Id));
+
+        // The close passes while the opening waits — the plan it holds still says a minute.
+        await using (var hold = await world.HoldAsync(
+            $"""
+             UPDATE game.lode_draw
+                SET opens_at = now() - interval '1 minute', closes_at = now() - interval '1 second', settles_at = now() - interval '1 second'
+              WHERE id = {draw.Id}
+             """,
+            triggersOff: true))
+        {
+            var opening = world.Md5.OpenAsync(taken, plan, new CryptoRandomSource(), leversOn: false, Ct);
+            await LockWaits.UntilOneAsync(db, Ct);
+            await hold.ReleaseAsync();
+            Assert.Null(await opening);
+        }
+
+        Assert.Equal((LoDeDrawStatus.Scheduled, (PrizeSheet?)null), await world.StatusAndSheetAsync(draw.Id));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db, Md5World.OpenedSql(draw.Id)));
+        Assert.Equal("GAM05", refused.SqlState);
+        Assert.Contains("past its close", refused.MessageText, StringComparison.Ordinal);
+
+        Assert.True(await world.Family.Store.VoidScheduledAsync(taken, draw.Id, Ct));
+        Assert.Equal(100_000, await world.Family.BalanceAsync(buyer.Main, Ct));
+        await world.AssertCleanAsync();
+    }
+
+    /// <summary>
+    /// The other side of the race: a host voids a scheduled draw while another host's opening of it is in flight — the void waits for
+    /// the draw's row, and finds it OPEN when it gets it. A scheduled draw's void takes a scheduled draw only, so it refuses: the
+    /// opened draw keeps its sheet and its tickets, and its winner is paid at the settlement — never refunded. Mutation: let the
+    /// scheduled void take an open draw too (as the family's void does) ⇒ the opened draw is refunded, red.
+    /// </summary>
+    [Fact]
+    public async Task A_void_that_waited_for_a_scheduled_draws_row_refuses_the_draw_opened_meanwhile_and_its_winner_is_paid()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Md5World.CreateAsync(db);
+        var lease = await world.LeaseAsync();
+        var buyer = await world.Family.Players.PlayerAsync(100_000, Ct);
+        var draw = (await world.Md5.ScheduleAsync(Game, Md5World.Plan(830, opensIn: TimeSpan.FromMinutes(1)), Ct))!;
+        // The special's last two digits: a lô on them wins whatever the rest of the sheet is.
+        var winning = LoDeWorld.North28Oct2026.Special[^2..];
+        Assert.True((await world.Family.Store.SellAsync(Md5World.Order(buyer, draw.Id, Lo2, 1_000, 27_000, winning), Ct)).IsSold);
+        await world.MoveAsync(draw.Id, opensAgo: TimeSpan.FromSeconds(1), closesIn: TimeSpan.FromMinutes(1));
+
+        // Another host's opening, in flight: 0 → 1 with its sheet and commitment, the triggers on, not committed yet.
+        await using (var hold = await world.HoldAsync(Md5World.OpenedSql(draw.Id), triggersOff: false))
+        {
+            var voiding = world.Family.Store.VoidScheduledAsync(lease, draw.Id, Ct);
+            await LockWaits.UntilOneAsync(db, Ct);
+            await hold.ReleaseAsync();
+            Assert.False(await voiding);
+        }
+
+        Assert.Equal((LoDeDrawStatus.Open, LoDeWorld.North28Oct2026.Numbers.Count), await world.StatusAndCountAsync(draw.Id));
+        Assert.Equal(27_000, await world.Family.EscrowAsync(draw.Id, Ct));
+        Assert.Equal(73_000, await world.Family.BalanceAsync(buyer.Main, Ct));
+
+        await world.MoveAsync(draw.Id, opensAgo: TimeSpan.FromMinutes(2), closesIn: TimeSpan.FromSeconds(-1));
+        Assert.True(await world.Family.Store.CloseAsync(lease, draw.Id, chooser: null, Ct));
+        Assert.True(await world.Family.Store.SettleAsync(lease, draw.Id, Ct));
+        Assert.True(await world.Family.BalanceAsync(buyer.Main, Ct) > 73_000);
+        Assert.Equal("20:1 21:1", await world.Family.TransactionsAsync(draw.Id));
+        await world.AssertCleanAsync();
     }
 
     /// <summary>
@@ -273,6 +371,29 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
         return answer.RootElement.Clone();
     }
 
+    /// <summary>A transaction of the owner holding a row: released by its commit, or rolled back when disposed first.</summary>
+    private sealed class RowHold(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
+    {
+        private bool _released;
+
+        public async Task ReleaseAsync()
+        {
+            await transaction.CommitAsync(Ct);
+            _released = true;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!_released)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+
+            await transaction.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+
     /// <summary>Lô Đề's world (<see cref="LoDeWorld"/>) with 2303's switch opened and its store.</summary>
     private sealed class Md5World
     {
@@ -321,6 +442,56 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
         {
             var row = (await Family.Store.ReadDrawAsync(drawId, Ct))!;
             return new LoDeDrawPlan(row.Stream, row.DrawKey, row.BusinessDay, row.Region, row.OpensAt, row.ClosesAt, row.SettlesAt);
+        }
+
+        /// <summary>
+        /// The opening of a scheduled draw as a host writes it (0 → 1, the sheet of 28 October 2026, its commitment held to its string),
+        /// for a test to run it as another host's opening in flight, or to see it refused.
+        /// </summary>
+        public static string OpenedSql(long drawId)
+        {
+            const string Key = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+            var sheet = $"ARRAY[{string.Join(",", LoDeWorld.North28Oct2026.Numbers.Select(n => $"'{n}'"))}]::text[]";
+            return $$"""
+                UPDATE game.lode_draw
+                   SET status = 1, sheet = {{sheet}}, sheet_from = 1, drawn_at = clock_timestamp(), commit_key = '{{Key}}',
+                       md5 = md5('#' || draw_key || '{' || array_to_string({{sheet}}, '-') || '}' || '{{Key}}')
+                 WHERE id = {{drawId}}
+                """;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="sql"/> — one row changed — as the owner in a transaction left open: the row stays locked, and a statement
+        /// that needs it waits, until <see cref="RowHold.ReleaseAsync"/> commits.
+        /// </summary>
+        public async Task<RowHold> HoldAsync(string sql, bool triggersOff)
+        {
+            var connection = await Family.Db.Admin.OpenConnectionAsync(Ct);
+            var transaction = await connection.BeginTransactionAsync(Ct);
+            if (triggersOff)
+            {
+                await using var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction);
+                await replica.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using (var change = new NpgsqlCommand(sql, connection, transaction))
+            {
+                Assert.Equal(1, await change.ExecuteNonQueryAsync(Ct));
+            }
+
+            return new RowHold(connection, transaction);
+        }
+
+        public async Task<(LoDeDrawStatus, PrizeSheet?)> StatusAndSheetAsync(long drawId)
+        {
+            var row = (await Family.Store.ReadDrawAsync(drawId, Ct))!;
+            return (row.Status, row.Sheet);
+        }
+
+        public async Task<(LoDeDrawStatus, int)> StatusAndCountAsync(long drawId)
+        {
+            var row = (await Family.Store.ReadDrawAsync(drawId, Ct))!;
+            return (row.Status, row.Sheet?.Numbers.Count ?? 0);
         }
 
         /// <summary>A statement as the owner with the triggers off.</summary>

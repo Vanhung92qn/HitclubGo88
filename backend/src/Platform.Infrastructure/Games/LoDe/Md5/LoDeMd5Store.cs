@@ -91,6 +91,8 @@ public sealed partial class LoDeMd5Store(NpgsqlDataSource dataSource, ILogger<Lo
     /// UPDATE first: a sale in flight into it is waited for. Null when it cannot open: the lease is not held, the switch is closed, its
     /// time to take tickets has not begun or has passed on the database's clock, the stream has an open draw, or the draw is there and
     /// no longer scheduled. The set result laid is marked applied, with the draw's key, in the same transaction.
+    /// The statement that opens asks the lease and the close AGAIN, on the clock of its own moment: the first look is taken before the
+    /// wait for the draw's row, and a lease lost or a close passed during that wait would open a draw another host may be voiding.
     /// </summary>
     public async Task<LoDeMd5Draw?> OpenAsync(LoDeLease lease, LoDeDrawPlan plan, IRandomSource random, bool leversOn, CancellationToken cancellationToken)
     {
@@ -154,12 +156,16 @@ public sealed partial class LoDeMd5Store(NpgsqlDataSource dataSource, ILogger<Lo
                   UPDATE game.lode_draw AS d
                      SET status = {(short)LoDeDrawStatus.Open}, sheet = $2, sheet_from = $3, drawn_at = clock_timestamp(), commit_key = $4, md5 = $5
                    WHERE d.id = $1 AND d.status = {(short)LoDeDrawStatus.Scheduled}
+                     AND d.opens_at <= clock_timestamp() AND d.closes_at > clock_timestamp()
+                     AND {LoDeDrawStore.HeldBy("d", "$6", "$7", "$8")}
                   RETURNING {Columns}
                   """
                 : $"""
                   INSERT INTO game.lode_draw AS d (game_id, stream, draw_key, business_day, region, opens_at, closes_at, settles_at,
                                                    status, sheet, sheet_from, drawn_at, commit_key, md5)
-                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, {(short)LoDeDrawStatus.Open}, $9, $10, clock_timestamp(), $11, $12)
+                  SELECT $1, $2, $3, $4, $5, $6, $7, $8, {(short)LoDeDrawStatus.Open}, $9, $10, clock_timestamp(), $11, $12
+                   WHERE $6 <= clock_timestamp() AND $7 > clock_timestamp()
+                     AND {LoDeDrawStore.HeldBy(null, "$13", "$14", "$15")}
                   ON CONFLICT DO NOTHING
                   RETURNING {Columns}
                   """,
@@ -179,13 +185,15 @@ public sealed partial class LoDeMd5Store(NpgsqlDataSource dataSource, ILogger<Lo
             open.Parameters.Add(Smallint((short)from));
             open.Parameters.Add(Text(key));
             open.Parameters.Add(Text(md5));
+            LoDeDrawStore.AddLease(open, lease);
             await using var reader = await open.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             opened = await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadMd5(reader) : null;
         }
 
         if (opened is null)
         {
-            // Inserted meanwhile — scheduled by a sale ahead, or opened by a driver that had the lease: the next turn finds it.
+            // Inserted meanwhile — scheduled by a sale ahead, or opened by a driver that had the lease — or, while this waited, the lease
+            // was lost or the close passed: nothing is opened, and the next turn (this host's or the lease's holder's) finds it.
             await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
             return null;
         }
@@ -200,23 +208,40 @@ public sealed partial class LoDeMd5Store(NpgsqlDataSource dataSource, ILogger<Lo
     }
 
     /// <summary>
+    /// The database's clock: the one every draw opens, closes and takes tickets by, and the drivers step by — so a count of draws from
+    /// "now" (Nuôi số's j-th draw ahead) lands where they do, whatever the host's own clock says.
+    /// </summary>
+    public async Task<DateTimeOffset> ReadClockAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT clock_timestamp()");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? reader.GetFieldValue<DateTimeOffset>(0)
+            : throw new InvalidOperationException("The database's clock was not read.");
+    }
+
+    /// <summary>
+    /// <see cref="ReadLiveDrawsAsync"/>'s statement, each turn of a driver: $1 the game. Read through ix_lode_draw_live_md5 (V680), as the
+    /// plan test holds it (LoDeMd5PlanTests).
+    /// </summary>
+    internal static readonly string LiveDrawsSql = $"""
+        WITH clock AS (SELECT clock_timestamp() AS at)
+        SELECT {LoDeDrawStore.DrawColumns}, clock.at
+          FROM clock
+          LEFT JOIN game.lode_draw AS d
+            ON d.game_id = $1
+           AND (d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+                OR (d.status = {(short)LoDeDrawStatus.Scheduled} AND d.opens_at <= clock.at))
+         ORDER BY d.id
+        """;
+
+    /// <summary>
     /// The game's draws still to end that a driver steps — open, closed, and scheduled ones whose time to open has come (the scheduled
     /// draws further ahead wait) — oldest first, and the database's clock as the same statement read it.
     /// </summary>
     public async Task<LoDeLiveDraws> ReadLiveDrawsAsync(short gameId, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
-            $"""
-            WITH clock AS (SELECT clock_timestamp() AS at)
-            SELECT {LoDeDrawStore.DrawColumns}, clock.at
-              FROM clock
-              LEFT JOIN game.lode_draw AS d
-                ON d.game_id = $1
-               AND (d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
-                    OR (d.status = {(short)LoDeDrawStatus.Scheduled} AND d.opens_at <= clock.at))
-             ORDER BY d.id
-            """,
-            LoDeDrawStore.QuickStatement);
+        await using var command = dataSource.CreateCommand(LiveDrawsSql, LoDeDrawStore.QuickStatement);
         command.Parameters.Add(Smallint(gameId));
         var draws = new List<LoDeDrawRecord>();
         DateTimeOffset? now = null;

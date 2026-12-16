@@ -111,6 +111,99 @@ public sealed class LoDeMd5RestTests(PostgresFixture fixture)
         Assert.Equal(16_000, await world.BalanceAsync(player.Main, Ct));
     }
 
+    /// <summary>
+    /// §8: a draw ahead that cannot be scheduled — the database fails — stops the order, answered HTTP 200: that draw and the ones after
+    /// it TRANSACTION_FAILED, nothing tried for them; the ticket sold before it stands, with its draw's code. A 500 would have the client
+    /// send the whole order again and buy the first ticket twice, under a new id. Mutation: let the scheduling's failure out of the
+    /// loop ⇒ 500, red.
+    /// </summary>
+    [Fact]
+    public async Task A_draw_ahead_that_cannot_be_scheduled_stops_nuoi_so_and_the_ticket_sold_before_it_stands()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Game, open: true, "the tests", "open for the tests", Ct));
+        // The database fails the second scheduling: a trigger of this test's database alone refuses a second scheduled draw.
+        await using (var refuse = db.Admin.CreateCommand(
+            """
+            CREATE FUNCTION game.test_refuse_second_schedule() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.status = 0 AND EXISTS (SELECT 1 FROM game.lode_draw AS d WHERE d.game_id = NEW.game_id AND d.status = 0) THEN
+                    RAISE EXCEPTION 'the test refuses a second scheduled draw';
+                END IF;
+                RETURN NEW;
+            END
+            $$;
+            CREATE TRIGGER test_refuse_second_schedule BEFORE INSERT ON game.lode_draw
+                FOR EACH ROW EXECUTE FUNCTION game.test_refuse_second_schedule();
+            """))
+        {
+            await refuse.ExecuteNonQueryAsync(Ct);
+        }
+
+        var identity = new TokenIdentity();
+        await using var app = await StartAsync(db, identity);
+        using var client = app.GetTestClient();
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+
+        var (status, body) = await PostAsync(client, identity.TokenOf(player), "/lodestmd5/user/pre-bets",
+            """{"gameId":5,"betTypeId":1,"categoryId":1,"selectedNumbers":[{"number":"75","amount":1000}],"sessionsAheadList":[1,2,3]}""");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var answers = JsonNode.Parse(body)!.AsArray();
+        Assert.Equal(3, answers.Count);
+        Assert.Null(answers[0]!["error"]);
+        var sold = answers[0]!["roundCode"]!.GetValue<string>();
+        Assert.Equal("TRANSACTION_FAILED", answers[1]!["error"]!.GetValue<string>());
+        Assert.Equal("TRANSACTION_FAILED", answers[2]!["error"]!.GetValue<string>());
+        Assert.Equal(73_000, await world.BalanceAsync(player.Main, Ct));
+        var draw = await world.Store.ReadDrawAsync(Game, "5", sold, Ct);
+        Assert.Equal(27_000, await world.EscrowAsync(draw!.Id, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lode_draw WHERE game_id = {Game}"));
+    }
+
+    /// <summary>
+    /// §8: Nuôi số counts its draws ahead from the draw open on the DATABASE's clock — the one the drivers open and close by — not from
+    /// the host's: a host whose clock runs half an hour ahead still schedules the draw right after the one open now. Mutation: count from
+    /// the host's clock ⇒ six draws later, red.
+    /// </summary>
+    [Fact]
+    public async Task Nuoi_so_counts_its_draws_ahead_from_the_draw_open_on_the_databases_clock()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Game, open: true, "the tests", "open for the tests", Ct));
+        var identity = new TokenIdentity();
+        await using var app = await StartAsync(db, identity, time: new ShiftedTime(TimeSpan.FromMinutes(30)));
+        using var client = app.GetTestClient();
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var stream = LoDeMd5Options.Production.StreamOf(5)!;
+
+        var before = await NextAheadAsync(db, stream);
+        var (status, body) = await PostAsync(client, identity.TokenOf(player), "/lodestmd5/user/pre-bets",
+            """{"gameId":5,"betTypeId":1,"categoryId":1,"selectedNumbers":[{"number":"75","amount":1000}],"sessionsAheadList":[1]}""");
+        var after = await NextAheadAsync(db, stream);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var answer = Assert.Single(JsonNode.Parse(body)!.AsArray())!;
+        Assert.Null(answer["error"]);
+        // The call may straddle a draw's turn: the draw after the open one, as the database's clock had it before or after the call.
+        Assert.Contains(answer["roundCode"]!.GetValue<string>(), new[] { before, after });
+    }
+
+    /// <summary>The key of the draw after the one open now on the database's clock.</summary>
+    private static async Task<string> NextAheadAsync(TestDatabase db, LoDeMd5Stream stream)
+    {
+        var now = new DateTimeOffset(DateTime.SpecifyKind(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"), DateTimeKind.Utc));
+        return stream.Schedule.Next(Calendar, stream.Schedule.OpenAt(Calendar, now)).Key;
+    }
+
+    /// <summary>The system's clock, <paramref name="shift"/> ahead: a host whose clock is not the database's.</summary>
+    private sealed class ShiftedTime(TimeSpan shift) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + shift;
+    }
+
     [Fact]
     public async Task Nothing_of_a_draw_is_told_before_it_is_settled_but_its_md5_and_once_settled_it_is_told_whole()
     {
@@ -213,7 +306,7 @@ public sealed class LoDeMd5RestTests(PostgresFixture fixture)
 
     private static string Readable(string json) => JsonNode.Parse(json)!.ToJsonString(Unescaped);
 
-    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, bool narrate = false)
+    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, bool narrate = false, TimeProvider? time = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -225,7 +318,7 @@ public sealed class LoDeMd5RestTests(PostgresFixture fixture)
             .AddSingleton<ILedgerAccounts>(db.Ledger)
             .AddSingleton(identity)
             .AddSingleton(Calendar)
-            .AddSingleton(TimeProvider.System)
+            .AddSingleton(time ?? TimeProvider.System)
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()
