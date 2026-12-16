@@ -69,6 +69,8 @@ public sealed class BonusPaytableTests
     [InlineData(0, 5)]
     [InlineData(4, 5)]
     [InlineData(1, 0)]
+    [InlineData(1, 1)]
+    [InlineData(3, 1)]
     [InlineData(1, BonusCell.MostPayout + 1)]
     public void A_cell_out_of_range_cannot_be_made(int dice, int payout)
     {
@@ -93,6 +95,7 @@ public sealed class BonusPaytableTests
         Assert.Throws<ArgumentException>(() => new BonusTable(1, []));
         Assert.Throws<ArgumentOutOfRangeException>(() => new BonusTable(1, [new(1, 2, 0)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => new BonusTable(1, [new(4, 2, 1)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BonusTable(1, [new(1, 1, 1)]));
         Assert.Throws<ArgumentException>(() => new BonusTable(1, [new(1, 2, 1), new(1, 2, 5)]));
     }
 

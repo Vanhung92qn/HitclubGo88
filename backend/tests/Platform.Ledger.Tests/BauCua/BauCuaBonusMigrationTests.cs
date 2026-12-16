@@ -9,6 +9,7 @@ namespace Platform.Ledger.Tests.BauCua;
 /// Rounds in every status are written before them and are all there, unchanged, after; 3012 comes in closed; the two CHECKs are valid.
 /// Then what the cells may be: none at the open; decided at the close (1 → 2) of a 3012 round, and only then; kept once decided; on
 /// different animals; of the right shape; never on another game's round; and the runtime role may write them only by an UPDATE.
+/// V712 and V713 after them: a cell's profit 2 at least (contract §1, pm ≥ 2), on a database whose 3012 rounds already hold cells.
 /// </summary>
 public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
 {
@@ -17,6 +18,9 @@ public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
 
     /// <summary>V711: the end these tests were written for (a later migration of the family table is tested by its own).</summary>
     private const string V711 = "20261220090100_BauCuaBonusValidate";
+
+    /// <summary>V713: V712's CHECK of a cell's profit validated — the end of the profit's test.</summary>
+    private const string V713 = "20261220090300_BauCuaBonusProfitValidate";
 
     private const string CheckViolation = "23514";
 
@@ -36,6 +40,15 @@ public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
         SELECT string_agg(line, E'\n' ORDER BY line) FROM (
             SELECT concat_ws(' ', r.id, r.game_id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at,
                              r.settles_at, r.ends_at, r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.reel1, r.reel2) AS line
+              FROM game.baucua_round AS r) AS all_rows
+        """;
+
+    /// <summary>Every round with its cells, as V711 left them: what V712 and V713 must leave as they were.</summary>
+    private const string RowsWithCells =
+        """
+        SELECT string_agg(line, E'\n' ORDER BY line) FROM (
+            SELECT concat_ws(' ', r.id, r.game_id, r.gn, r.status, r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3,
+                             r.bonus_gates, r.bonus_dice, r.bonus_payouts) AS line
               FROM game.baucua_round AS r) AS all_rows
         """;
 
@@ -204,6 +217,65 @@ public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
                 Assert.Equal("2,2", await ScalarAsync<string>(owner, $"SELECT string_agg(status::text, ',' ORDER BY id) FROM game.baucua_round WHERE id IN ({bonus}, {classic})"));
             },
             V711);
+    }
+
+    [Fact]
+    public async Task A_cell_of_profit_one_is_refused_and_the_rounds_with_cells_before_it_stay()
+    {
+        string? before = null;
+        await fixture.MigrateThroughAsync(
+            V711,
+            async owner =>
+            {
+                // Rounds of the classic versions, and two of 3012 closed with their cells — one settled, one still closed —, as the
+                // version writes them before V712: a round's cells come with its close (1 -> 2), never with its INSERT.
+                await ExecuteAsync(owner, Rounds("(16, 1, 3), (16, 2, 4), (16, 3, 1), (12, 1, 3), (12, 2, 2), (3012, 1, 1)"));
+                var settled = await ScalarAsync<long>(owner, "SELECT id FROM game.baucua_round WHERE game_id = 3012 AND gn = 1");
+                await ExecuteAsync(owner, Close(settled, "'{4,0}'", "'{2,1}'", "'{8,2}'"));
+                await ExecuteAsync(owner, $"UPDATE game.baucua_round SET status = 3, settled_at = now() WHERE id = {settled}");
+                await ExecuteAsync(owner, Rounds("(3012, 2, 1)"));
+                var closed = await ScalarAsync<long>(owner, "SELECT id FROM game.baucua_round WHERE game_id = 3012 AND gn = 2");
+                await ExecuteAsync(owner, Close(closed, "'{3}'", "'{3}'", "'{1000000}'"));
+                Assert.Equal(
+                    "3012:2:{3}:{3}:{1000000},3012:3:{4,0}:{2,1}:{8,2}",
+                    await ScalarAsync<string>(
+                        owner,
+                        """
+                        SELECT string_agg(concat_ws(':', game_id, status, bonus_gates, bonus_dice, bonus_payouts), ',' ORDER BY status)
+                          FROM game.baucua_round WHERE bonus_gates IS NOT NULL
+                        """));
+                before = await ScalarAsync<string>(owner, RowsWithCells);
+            },
+            async owner =>
+            {
+                Assert.Equal(before, await ScalarAsync<string>(owner, RowsWithCells));
+                Assert.Equal(
+                    "true",
+                    await ScalarAsync<string>(
+                        owner,
+                        """
+                        SELECT convalidated::text FROM pg_constraint
+                         WHERE connamespace = 'game'::regnamespace AND conname = 'ck_baucua_round_bonus_profit'
+                        """));
+
+                // The closed round settles; the next one may not close with a cell of profit 1 — alone, or beside a good one.
+                var closed = await ScalarAsync<long>(owner, "SELECT id FROM game.baucua_round WHERE game_id = 3012 AND gn = 2");
+                await ExecuteAsync(owner, $"UPDATE game.baucua_round SET status = 3, settled_at = now() WHERE id = {closed}");
+                await ExecuteAsync(owner, Rounds("(3012, 3, 1)"));
+                var next = await ScalarAsync<long>(owner, "SELECT id FROM game.baucua_round WHERE game_id = 3012 AND gn = 3");
+                foreach (var (gates, dice, payouts) in new[] { ("'{1}'", "'{1}'", "'{1}'"), ("'{1,5}'", "'{1,2}'", "'{2,1}'") })
+                {
+                    var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(owner, Close(next, gates, dice, payouts)));
+                    Assert.Equal((CheckViolation, "ck_baucua_round_bonus_profit"), (refused.SqlState, refused.ConstraintName));
+                }
+
+                // The control: the same round closes with the least profit there is.
+                await ExecuteAsync(owner, Close(next, "'{1,5}'", "'{1,2}'", "'{2,2}'"));
+                Assert.Equal(
+                    "2 {1,5} {1,2} {2,2}",
+                    await ScalarAsync<string>(owner, $"SELECT concat_ws(' ', status, bonus_gates, bonus_dice, bonus_payouts) FROM game.baucua_round WHERE id = {next}"));
+            },
+            V713);
     }
 
     private static string Close(long id, string gates, string dice, string payouts) =>

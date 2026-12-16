@@ -43,11 +43,14 @@ public sealed class BonusReturnToPlayerTests
         Assert.Equal((20947L, 21600L), Reduced(Returned(shifted, Animal.Deer)));
     }
 
-    /// <summary>Every line paying what the classic odds pay already: no bonus at all, 199/216 (§2).</summary>
+    /// <summary>
+    /// Every line paying what the classic odds pay already: no bonus at all, 199/216 (§2). A cell of one die cannot (its profit 2 at
+    /// least: a return of 3 where one die returns 2), so the lines name two and three dice only.
+    /// </summary>
     [Fact]
     public void Lines_that_pay_the_classic_multiple_give_the_classic_return()
     {
-        var classic = new BonusTable(1, [new(1, 1, 150), new(2, 2, 540), new(3, 3, 310)]);
+        var classic = new BonusTable(1, [new(2, 2, 540), new(3, 3, 310)]);
 
         Assert.Equal((199L, 216L), Reduced(Returned(classic, Animal.Fish)));
     }

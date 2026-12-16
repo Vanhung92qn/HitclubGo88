@@ -12,6 +12,9 @@ public readonly record struct BonusCell
     /// <summary>The most dice a cell can name: three dice.</summary>
     public const int MostDice = 3;
 
+    /// <summary>The lowest profit a cell may carry (<c>pm</c> ≥ 2, contract §1): a profit of 1 is no more than one die pays.</summary>
+    public const int LeastPayout = 2;
+
     /// <summary>The highest profit a cell may carry: its return (1 + payout) and every multiple of an amount stays exact.</summary>
     public const int MostPayout = 1_000_000;
 
@@ -21,9 +24,10 @@ public readonly record struct BonusCell
         Dice = dice is >= 1 and <= MostDice
             ? dice
             : throw new ArgumentOutOfRangeException(nameof(dice), dice, "A cell names 1 to 3 dice.");
-        Payout = payout is >= 1 and <= MostPayout
+        // 2 at least (contract §1, pm): a profit of 1 returns 2, what one die pays without a cell — a cell that pays nothing more.
+        Payout = payout is >= LeastPayout and <= MostPayout
             ? payout
-            : throw new ArgumentOutOfRangeException(nameof(payout), payout, $"A cell's profit is 1 to {MostPayout} times the stake.");
+            : throw new ArgumentOutOfRangeException(nameof(payout), payout, $"A cell's profit is {LeastPayout} to {MostPayout} times the stake.");
     }
 
     /// <summary>The gate (animal) the cell is on (<c>eid</c> on the wire, through the version's map).</summary>
