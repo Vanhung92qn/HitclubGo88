@@ -2481,8 +2481,7 @@
    "nodeType": "NodeSpriteLarge",
    "posY": -253,
    "sceneName": "C5XocDiaLiveBigWinBuild",
-   "type": "None",
-   "urlIconRemote": "/banner/c5_xocdia_bigwin.png"
+   "type": "None"
   }
  ],
  "sortLobby": {

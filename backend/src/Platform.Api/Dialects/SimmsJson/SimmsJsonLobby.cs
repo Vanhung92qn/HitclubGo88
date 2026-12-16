@@ -9,7 +9,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// §2.11). The client builds its lobby from the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent,
 /// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
 /// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
-/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, three tiles of it edited to fit our art and Xóc Đĩa's to our
+/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, two tiles of it edited to fit our art and Xóc Đĩa's to our
 /// game: <see cref="Clients"/>):
 /// every tile, every tab, the jackpot table — but where a tile needs art the release we serve lacks (tools/lobby_art_check.py), and the C5
 /// tables the real site has no tile for, at the end of the Live tab. Chosen by the configName it asks, never by the portal.
@@ -86,24 +86,24 @@ internal static class SimmsJsonLobby
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
     /// addIconDefault, commonFont; VA-CLIENT.md of Hitclub), waiting for the next client package. True in the commit that goes out with the
     /// owner's release of that build, never before: 327 and 323 then join at the end of the Live tab, and the running release would draw them
-    /// empty yet clickable. 321 is drawn either way: its real tile carries a remote icon here (<see cref="Clients"/>), which fills the tile's
-    /// sprite whatever the atlas has (the release's LobbyViewController.ts applyRemoteTileIcons :507-523, run after initGameIcons :262-265).
+    /// empty yet clickable. 321 is drawn either way: its real tile's frame is in the atlas of that same build (patch X1, <see cref="Clients"/>).
     /// </summary>
     private const bool HitclubReleaseDrawsDefaultTile = false;
 
     /// <summary>
     /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
-    /// without logging in, keys in the capture's order), values verbatim but for three tiles edited to fit the release we serve, the art of
+    /// without logging in, keys in the capture's order), values verbatim but for two tiles edited to fit the release we serve, the art of
     /// the real sites' client being 3.27 and ours 3.26 (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
     /// <list type="bullet">
     /// <item><c>kts_9710</c>: a large tile with three jackpot labels, as <c>vgmn_224</c> (its place, its three defaults): our
     /// <c>icon_ndsc</c> is the large card with its three-line box printed on, 3.27's a mini.</item>
     /// <item><c>ktf_1999</c>: opens <c>ktf1999Loading</c>, the scene our release has (3.27's <c>ktf1999Loading-VI</c> is not in it).</item>
-    /// <item><c>lctp_xocdia_77786</c> (321): a remote icon, 3.27's <c>icon_xocdia_bigwin_big</c> cut from the site's lobby atlas, which ours
-    /// lacks.</item>
     /// </list>
     /// Xóc Đĩa's tile (<c>vgcg_9</c>, our 2009) and its four lines of the jackpot table are the real sites' again since 26/12: they show the
     /// Phoenix room's jackpot, "Hũ Phụng", which its lobby row carries (from 17/12 to then both were taken out, 2009 having none).
+    /// <c>lctp_xocdia_77786</c> (321) is sent as captured: the three frames of its tiles (<c>icon_xocdia_bigwin_big</c>,
+    /// <c>icon_xocdia_bigwin_small</c>, <c>icon_tp_xocdiaBigwin_small</c>) are 3.27's, added to both clients' lobby atlas by patch X1
+    /// (VA-CLIENT.md of both portals; before it, a remote icon cut from the site's atlas stood in).
     /// The packed ones from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals serve: the
     /// portal lead, 15/12), their art checked against the releases built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons
     /// and draws the others as its default tile: the other three frames exist only in game_chung's atlas, Hitclub's style and 38 px narrower
@@ -114,7 +114,7 @@ internal static class SimmsJsonLobby
         new(
             "go88",
             ["/8go88", "/8go88demo"],
-            "5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e",
+            "f9e385086e94cc391e4825011922aa0193dca6ea303c9d0c57d193808fd58e06",
             "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
@@ -128,7 +128,7 @@ internal static class SimmsJsonLobby
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
-            "5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785",
+            "cd1e1cf9abd9a683a628fa5c7e6644c014d868d3b304662d04995ef5bd380ce7",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
             // _atlas/Hit_IconGame.plist; without a frame the tile's sprite is left empty (LobbyViewController.ts:400-403).
             new Dictionary<short, string>

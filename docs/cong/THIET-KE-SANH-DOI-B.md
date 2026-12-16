@@ -40,15 +40,19 @@ nhúng sai sha256 thì API không khởi động.
   không BOM.
 - Hai tệp `configSortLobby.json` của C7b bị bỏ. Thứ tự tab nay lấy từ bản thật.
 
-**Ô sửa có chủ đích — lệch bản thật** (lead chốt 17/12). Client của trang thật là bản 3.27, của ta là 3.26: ba ô của bản thật cần ảnh
-hay scene mà bản 3.26 có khác. Sửa ngay trong tệp bắt, cả hai client; bài `The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned` ghim
+**Ô sửa có chủ đích — lệch bản thật** (lead chốt 17/12). Client của trang thật là bản 3.27, của ta là 3.26: hai ô của bản thật cần ảnh
+hay scene mà bản 3.26 có khác. Sửa ngay trong tệp bắt, cả hai client; bài `The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned` ghim
 từng trường bằng tay.
 
 | Ô | Bản thật | Ta gửi | Vì sao |
 |---|---|---|---|
 | `kts_9710` (Nhịp Điệu Sân Cỏ) | `NodeSpriteMini`, `SingleMini`, `jackPot` G (-58,-43) / H (-60,-51), `jackPotDefault` `["3,000,000,000"]` | `NodeSpriteLarge`, `Mini`, `jackPot` và `jackPotDefault` của `vgmn_224` ngay cạnh: G (-93,-218) / H (-105,-205), `["500,000","5,000,000","50,000,000"]` | frame `icon_ndsc` của 3.26 là thẻ lớn in sẵn khung hũ ba dòng (G 291×439, H 276×433); của 3.27 là thẻ nhỏ (G 213×217, H 212×210). Thẻ lớn trong ô nhỏ tràn sang ô bên — chỗ lệch chủ thấy. Công cụ kiểm ảnh báo MISFIT (§2.4) |
 | `ktf_1999` (Bắn Cá) | scene `ktf1999Loading-VI` | scene `ktf1999Loading` | scene của 3.27 không có trong bản build của ta; `ktf1999Loading` là scene mà Bắn Cá 2400 mở hôm nay. Spine `1999_BanCa_Banner` và animation `animation_banca_xmas` có trong cả hai bản build (G 3 animation, H 4) ⇒ ô hiện ảnh thật |
-| `lctp_xocdia_77786` (Xóc Đĩa BigWin, 321) | frame `icon_xocdia_bigwin_big`, không có `urlIconRemote` | thêm `"urlIconRemote": "/banner/c5_xocdia_bigwin.png"` | atlas sảnh 3.26 không có frame đó. Ảnh cắt từ atlas sảnh của bản web 3.27 (§3.3). `applyRemoteTileIcons` đặt ảnh vào sprite của ô dù frame thiếu (LVC G :478-494, H :507-523, chạy sau `initGameIcons`: G :246-249, H :262-265) ⇒ H không cần ô mặc định |
+
+Ô thứ ba, `lctp_xocdia_77786` (Xóc Đĩa BigWin, 321), từ gói client X gửi **nguyên văn**: vá X1 thêm ba frame 3.27 của nó
+(`icon_xocdia_bigwin_big`, `icon_xocdia_bigwin_small`, `icon_tp_xocdiaBigwin_small`) vào atlas sảnh của cả hai client (VA-CLIENT.md hai cổng).
+Bài `Xoc_dia_bigwin_321_is_sent_as_captured_its_frame_in_our_atlas` ghim ô đó. Commit này đi cùng bản build mang X1, không trước: bản đang
+chạy thiếu frame. Trước đó (17/12) ô mang thêm `"urlIconRemote": "/banner/c5_xocdia_bigwin.png"`, ảnh cắt từ atlas sảnh 3.27 (§3.3).
 
 **Ô `vgcg_9` (Xóc Đĩa, 2009 của ta) là ô thật, nguyên văn** từ 26/12 (chủ: ô phải có hũ Phụng): `jackPotType: "SingleLarge"` ⇒ một nhãn hũ
 (`setupJackpotForIcon`, LVC G :519-554, H :548-584), và 4 dòng `gameId: "vgcg_9"`, `gameIdJackpot` 9 (một dòng mỗi mức) trong
@@ -237,12 +241,11 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | `banner_passcode_2705.png` | 256×402 | `ce2796e9` |
   | `banner_eventjp.jpg` | 256×402 | `f6884df5` |
   | `c5_longbao.png` (ảnh ô `lctp_baccarat_77779`) | 278×446 | `ffe33c34` |
-  | `go88.c5_xocdia_bigwin.png` · `hitclub.c5_xocdia_bigwin.png` (ảnh ô `lctp_xocdia_77786`, 17/12) | 314×453 · 279×446 | `937ed526` · `5f069b0e` |
 
 - Ảnh ô từ xa: `urlIconRemote` của `lctp_baccarat_77779` (bản thật `/banner/c5_longbao.png`) ⇒ `/banner/c5_longbao-ffe33c34.png` ở cả hai client.
   LVC H :507-523 tải ảnh đó đè lên frame của ô.
-- Ảnh Xóc Đĩa BigWin (17/12): ô thật dùng frame `icon_xocdia_bigwin_big` của atlas sảnh 3.27, không có ảnh từ xa. Lấy từ bản web công khai
-  của trang thật, không đăng nhập, chỉ tệp tĩnh:
+- Ảnh Xóc Đĩa BigWin (17/12, **bỏ từ gói client X**: vá X1 đưa frame vào atlas, hai ảnh `c5_xocdia_bigwin` không còn nhúng): ô thật dùng
+  frame `icon_xocdia_bigwin_big` của atlas sảnh 3.27, không có ảnh từ xa. Lấy từ bản web công khai của trang thật, không đăng nhập, chỉ tệp tĩnh:
   - `settings.js` của bản build (Cocos 2.x, gói kiểu cũ) ⇒ gói import chứa atlas sảnh (G `gameIcon`, H `Hit_IconGame`) ⇒ khung frame
     (`rect`, `offset`, `originalSize`, `rotated`) ⇒ texture `res/raw-assets/…`. Texture cùng uuid với atlas của ta (G `b5fe3530-…`,
     H `40dda3cb-…`), nội dung là bản 3.27.
@@ -258,8 +261,9 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
 
 - `GenerationBLobbyTests` (25 bài; giá trị viết TAY từ client và bản bắt):
   - từng ô so với bản bắt; ô thay đúng nguồn; `urlIconRemote` trỏ ảnh của client đó trong thư mục Banner (bản riêng nếu có, không thì bản chung);
-  - ba ô sửa có chủ đích (§2.1), từng trường viết tay: `kts_9710` bằng `jackPot`/`jackPotDefault` của `vgmn_224`; `ktf_1999` mở
-    `ktf1999Loading`; 321 có `urlIconRemote` đúng `sha8` của client, frame không có trong atlas của ta, GET ảnh ra đúng tệp, PNG đúng cỡ;
+  - hai ô sửa có chủ đích (§2.1), từng trường viết tay: `kts_9710` bằng `jackPot`/`jackPotDefault` của `vgmn_224`; `ktf_1999` mở
+    `ktf1999Loading`;
+  - (gói X) 321 nguyên văn bản thật, không `urlIconRemote`, frame có trong atlas của ta (X1), hai đường ảnh cũ `c5_xocdia_bigwin-*` trả 404;
   - sáu tab = bản thật trừ ô bỏ; đầu `allGame` đúng danh sách; ô C5 thêm chỉ ở cuối `live`;
   - bảng hũ = bản thật trừ dòng của ô bỏ; thứ tự khoá; `mucCuocJackpots` nguyên văn;
   - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`;
@@ -268,7 +272,8 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
 - Hũ và chấm cầu `vgcg_9` (dòng `gid 9` của `10000`): `XocDiaLobbyResultsTests` (Ledger, PG thật: công tắc đóng ⇒ không dòng; chỉ một phòng của game
   2009, chỉ ván đã quyết toán, đúng thứ tự, đúng giới hạn; ván nổ chưa quyết toán ⇒ vẫn số đã nổ) và bài socket `A_generation_b_lobby_tells_xoc_dia_s_tile_…` (GameHost, JSON đầu–cuối).
 - `GenerationBBannerTests` (7 bài):
-  - chín ảnh qua HTTP (từ 17/12; hai bản `c5_xocdia_bigwin`): đúng byte, đúng loại, đúng Cache-Control; tên lạ 404; HEAD/POST/PUT/DELETE 405;
+  - bảy ảnh qua HTTP (chín từ 17/12; gói X bỏ hai bản `c5_xocdia_bigwin`): đúng byte, đúng loại, đúng Cache-Control; tên lạ 404;
+    HEAD/POST/PUT/DELETE 405;
   - cổng Sunwin không phục vụ ảnh nào;
   - `bannerInfo` mỗi client: đúng khoá, bốn banner đúng thứ tự, `action` đúng từng ký tự, GET ảnh của từng banner ra đúng tệp của client.
 - `GenerationBRestTests`: thêm khoá mới vào danh sách khác biệt có chủ đích (từ 17/12 có `comingsoon: "logdevice"`; bài đổi tên
@@ -287,6 +292,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | (17/12) `kts_9710` trả về ô thật trong tệp bắt, sha256 ghim lại | `The_three_tiles…`, 4/4 trường hợp; 41 bài khác xanh |
   | (17/12) `ktf_1999` trả về scene `ktf1999Loading-VI` | `The_three_tiles…`, 4/4 |
   | (17/12) bỏ `urlIconRemote` của 321 | `The_three_tiles…`, 4/4 |
+  | (gói X) mã nguồn về trước gói X (321 còn `urlIconRemote`, hai ảnh còn nhúng), test giữ bản mới | `Xoc_dia_bigwin_321…` 4/4 ở dòng so ô; cùng đỏ: hai bài ảnh (đếm 9 ≠ 7) và các bài ghim sha256 |
   | (17/12) không gửi `comingsoon` | `…_in_exactly_twenty_one_keys`, 8/8 |
 
 ## 5. Còn để lại

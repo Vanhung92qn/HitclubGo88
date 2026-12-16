@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -21,13 +20,13 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>),
-    /// three tiles of it edited to fit our art (<see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), and the client's
+    /// two tiles of it edited to fit our art (<see cref="The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), and the client's
     /// packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
     private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
-        ["go88"] = ("5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
-        ["hitclub"] = ("5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+        ["go88"] = ("f9e385086e94cc391e4825011922aa0193dca6ea303c9d0c57d193808fd58e06", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
+        ["hitclub"] = ("cd1e1cf9abd9a683a628fa5c7e6644c014d868d3b304662d04995ef5bd380ce7", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
     };
 
     /// <summary>
@@ -67,22 +66,32 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The <c>icon_tp_*</c> frames of each client's lobby atlas (<c>spritesLobby</c> of NewLobby.prefab), copied by hand: Go88
-    /// <c>_atlas/gameIcon.plist</c>, Hitclub <c>_atlas/Hit_IconGame.plist</c>.
+    /// <c>_atlas/gameIcon.plist</c>, Hitclub <c>_atlas/Hit_IconGame.plist</c>; <c>icon_tp_xocdiaBigwin_small</c> since patch X1.
     /// </summary>
     private static readonly Dictionary<string, string[]> AtlasFrames = new(StringComparer.Ordinal)
     {
-        ["go88"] = ["icon_tp_baccaratLongBao_big", "icon_tp_baccaratLongBao_small", "icon_tp_rongho_big", "icon_tp_rongho_small"],
+        ["go88"] =
+        [
+            "icon_tp_baccaratLongBao_big", "icon_tp_baccaratLongBao_small", "icon_tp_rongho_big", "icon_tp_rongho_small",
+            "icon_tp_xocdiaBigwin_small",
+        ],
         ["hitclub"] =
         [
             "icon_tp_baccaratBigWin_big", "icon_tp_baccaratBigWin_small", "icon_tp_baccaratLongBao_big", "icon_tp_baccaratLongBao_small",
             "icon_tp_rongho_big", "icon_tp_rongho_small", "icon_tp_rouletteBigWin", "icon_tp_rouletteBigWin_small", "icon_tp_sicboBigWin_big",
-            "icon_tp_sicboBigWin_small",
+            "icon_tp_sicboBigWin_small", "icon_tp_xocdiaBigwin_small",
         ],
     };
 
     /// <summary>
+    /// The three frames of Xóc Đĩa BigWin's (321) tiles, 3.27's, which patch X1 adds to both clients' lobby atlas (VA-CLIENT.md of both
+    /// portals; Go88 346b388ab, Hitclub 2deca15b2), copied by hand from those plists.
+    /// </summary>
+    private static readonly string[] XocDiaBigWinFrames = ["icon_xocdia_bigwin_big", "icon_xocdia_bigwin_small", "icon_tp_xocdiaBigwin_small"];
+
+    /// <summary>
     /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 321 and 328, whose tiles the real
-    /// lobby has (321's with its remote icon: <see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>). Go88 draws a tile
+    /// lobby has (321's with its own frame: <see cref="Xoc_dia_bigwin_321_is_sent_as_captured_its_frame_in_our_atlas"/>). Go88 draws a tile
     /// without its frame as its default tile with the name (LobbyViewController.ts:638-660), so all six; Hitclub would leave it empty yet
     /// clickable (:400-403), so only the four its atlas has (C7b, choice (b)). The jackpot clock: Hitclub's 324 alone, where its art's "$" box
     /// is (THIET-KE-C5-DOI-B.md §2.12, e2e); Go88's 324 is a default tile with no box, so none (the lead's Q2, 15/12). All are added at the end
@@ -220,7 +229,7 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(added, served["live"]!.AsArray().TakeLast(added.Length).Select(id => (string)id!));
         Assert.Equal(client == "go88" ? 6 : 4, added.Length);
 
-        // The front of allGame, its first block, is the real one, Xóc Đĩa BigWin (321) in it on both: its tile drawn from its remote icon.
+        // The front of allGame, its first block, is the real one, Xóc Đĩa BigWin (321) in it on both: its tile drawn with its own frame (X1).
         List<string> First(JsonObject sort) => [.. sort["allGame"]!.AsArray().Select(id => (string)id!).TakeWhile(id => id != "line")];
         Assert.Equal(First(real).Where(id => !leftOut.Contains(id)), First(served));
         Assert.Equal(
@@ -291,7 +300,7 @@ public sealed class GenerationBLobbyTests
     }
 
     /// <summary>
-    /// The three tiles of the real lobby edited to fit the art of the release we serve, the real sites' client being 3.27 and ours 3.26
+    /// The two tiles of the real lobby edited to fit the art of the release we serve, the real sites' client being 3.27 and ours 3.26
     /// (docs/cong/THIET-KE-SANH-DOI-B.md §2.1), every field written here by hand: the test above holds the served lobby to the capture, the
     /// edits in it, so an edit undone there passes there.
     /// <list type="bullet">
@@ -300,14 +309,11 @@ public sealed class GenerationBLobbyTests
     /// its place and with its defaults (tools/lobby_art_check.py flags the real one a misfit on our release).</item>
     /// <item><c>ktf_1999</c>: the real tile, its spine and animation in both releases, but its scene: <c>ktf1999Loading</c>, the one Bắn Cá
     /// 2400 opens (3.27's <c>ktf1999Loading-VI</c> is not in our release).</item>
-    /// <item><c>lctp_xocdia_77786</c> (321): the real tile and its frame name (3.27's <c>icon_xocdia_bigwin_big</c>, which our atlas lacks),
-    /// with a remote icon: the frame cut from the site's own lobby atlas, which applyRemoteTileIcons puts in the tile's sprite after the
-    /// lobby is built (LobbyViewController.ts Go88 :478-494, Hitclub :507-523). Each client its own copy: Go88 314x453, Hitclub 279x446.</item>
     /// </list>
     /// </summary>
     [Theory]
     [MemberData(nameof(PortalsPathsAndClients))]
-    public async Task The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned(string portal, string path, string client)
+    public async Task The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned(string portal, string path, string client)
     {
         var lobby = await ConfigLobbyAsync(portal, path);
         var tiles = lobby["lobbyInfo"]!.AsArray();
@@ -340,32 +346,39 @@ public sealed class GenerationBLobbyTests
                    "new":false,"nodeType":"NodeSpine","posY":-253,"sceneName":"ktf1999Loading","type":"Ktek"}
                   """,
             Tile("ktf_1999"));
+    }
 
-        var bigWin = Tile("lctp_xocdia_77786");
-        var icon = go88 ? "/banner/c5_xocdia_bigwin-937ed526.png" : "/banner/c5_xocdia_bigwin-5f069b0e.png";
-        Same(
-            $$"""
+    /// <summary>
+    /// Xóc Đĩa BigWin's tile (321) as the real site sends it, every field written here by hand: its frame, 3.27's
+    /// <c>icon_xocdia_bigwin_big</c>, is in our atlas since patch X1, so no remote icon stands in for it any more (the one cut from the site's
+    /// atlas, 17/12, is no longer served).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Xoc_dia_bigwin_321_is_sent_as_captured_its_frame_in_our_atlas(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var bigWin = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == "lctp_xocdia_77786")!;
+        var expected = JsonNode.Parse(
+            """
             {"anim":"","checkDownload":false,"comingSoon":false,"icon":"icon_xocdia_bigwin_big","id":"lctp_xocdia_77786","live":true,"lsc":false,
-             "name":"Xóc Đĩa Bigwin","new":true,"nodeType":"NodeSpriteLarge","posY":-253,"sceneName":"C5XocDiaLiveBigWinBuild","type":"None",
-             "urlIconRemote":"{{icon}}"}
-            """,
-            bigWin);
-        // The frame is not in our atlas (the remote icon fills it), and the tile opens its own table (C7a).
-        Assert.DoesNotContain("icon_xocdia_bigwin_big", AtlasFrames[client]);
+             "name":"Xóc Đĩa Bigwin","new":true,"nodeType":"NodeSpriteLarge","posY":-253,"sceneName":"C5XocDiaLiveBigWinBuild","type":"None"}
+            """);
+        Assert.True(JsonNode.DeepEquals(expected, bigWin), $"{client}: {bigWin.ToJsonString()}");
+        // Its frame is in our atlas, and the tile opens its own table (C7a).
+        Assert.Contains((string)bigWin["icon"]!, XocDiaBigWinFrames);
+        Assert.Contains("icon_tp_xocdiaBigwin_small", AtlasFrames[client]);
         Assert.Equal(
             "lctp_xocdia_77786", C5GenerationBTables.All.Single(entry => entry.ConfigKey == SceneConfigKeys["C5XocDiaLiveBigWinBuild"]).PageId);
 
-        // The icon is served on the portal's own origin, the client's own cut, a PNG of the size the frame has in the site's atlas.
+        // The stand-in icon is gone: neither client's cut is served.
         await using var api = ApiHost.Create(portal: portal);
         using var http = api.CreateClient();
-        using var response = await http.GetAsync(new Uri(icon, UriKind.Relative), Ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("image/png", response.Content.Headers.ContentType?.ToString());
-        var png = await response.Content.ReadAsByteArrayAsync(Ct);
-        Assert.Equal(File.ReadAllBytes(Path.Combine(GenerationBBannerTests.Folder, $"{client}.c5_xocdia_bigwin.png")), png);
-        // Its width and height: IHDR's first two fields, big-endian.
-        var size = (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
-        Assert.Equal(go88 ? (314, 453) : (279, 446), size);
+        foreach (var gone in new[] { "/banner/c5_xocdia_bigwin-937ed526.png", "/banner/c5_xocdia_bigwin-5f069b0e.png" })
+        {
+            using var response = await http.GetAsync(new Uri(gone, UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
     }
 
     /// <summary>
@@ -434,7 +447,7 @@ public sealed class GenerationBLobbyTests
     }
 
     /// <summary>
-    /// A remote icon of the lobby (<c>/banner/c5_longbao.png?v=3</c>, <c>/banner/c5_xocdia_bigwin.png</c>) as our api serves its copy: the
+    /// A remote icon of the lobby (<c>/banner/c5_longbao.png?v=3</c>) as our api serves its copy: the
     /// client's own when the folder has one, else the one both share; the query dropped.
     /// </summary>
     private static string RemoteIconOf(string client, string remote)
