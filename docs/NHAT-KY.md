@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 3: V673 và admin của 2506 (nhánh `game/aviator2506-pkg3`)
+
+- **Việc**: việc 6 của hợp đồng (`docs/cong/go88/HOP-DONG-AVIATOR.md` §14), theo kế hoạch 4 bước lead duyệt 16/12 (trang phương án A:
+  `AviatorClassic.tsx` + `aviatorclassic.css` theo khuôn Sun Rồng), cộng lỗ V673 lead giao sau khi soát gói 2. Công tắc 2506 và hũ 2506
+  vẫn ĐÓNG / Tắt.
+- **Commit** (rebase lên main `7f4487a2`):
+  - `2f6685ac` V673: lệnh rời trạng thái mở (thua, chốt, hoàn) giữ `auto_rate`. EF `20261220063000_AviatorAutoRateKept`.
+  - `b21138d6` bước 1: cần gạt điểm nổ, bảng ván, ngày, ván cũ theo `AviatorVersions`, mỗi bản số của nó. 2506 đặt tới ×900
+    (`ClassicRules.cs:34`; câu 2 (i) của HOP-DONG) và dời giữa chuyến trên đường cong của nó; 506 giữ ×100 không đổi; gid không phải bản
+    Aviator ⇒ 404, không ghi gì.
+  - `8b3d8404` bước 2: `JackpotPopAdmin` hỏi mọi bản Aviator qua `admin_ask_aviator_jackpot`; game bảng không hỏi ⇒ `UnknownGame`, xét
+    TRƯỚC mọi lời hỏi, chỉ ghi audit `unknown_game`, audit hỏng ⇒ lệnh hỏng. Endpoint trả 404. `BauCuaGameIds` = 16, 12, 2012, ghim bằng
+    bài kiểm đối chiếu bể hũ trong DB.
+  - `497917c8` bước 3: trang `AviatorClassic.tsx` + `aviatorclassic.css` dưới Chỉnh cầu, 3 ảnh chép từ client Go88
+    (`public/aviatorclassic/SOURCES.md`); 2506 ở `AutoLose.tsx`, `Games.tsx`, `gameNames.ts`; bài auto thua theo bản.
+  - commit này: HOP-DONG (đầu tệp, §12 dòng Sun Phụng `PhaseOf`, §14) và mục nhật ký này.
+- **Nghiệp vụ đổi**:
+  - 2506 có ở trang admin: cần gạt điểm nổ tới ×900, bảng ván, ngày, ván cũ, hẹn nổ hũ (cửa 0), và một dòng ở trang Auto thua. 506
+    không đổi.
+  - Bảng hẹn nổ hũ từ chối (404, audit `unknown_game`) mọi game nó không hỏi. Trước đây nhánh `else` gọi hàm hỏi của Bầu Cua cho mọi game
+    lạ, nên 3012, 9, 999 từng đi tới đó. Lời hỏi có phòng giờ chỉ nhận ở 14.
+  - Hỏi nổ 2506 khi hũ tắt (production không ghi khoá hũ nào cho 2506) cho 409 `disabled`, audit `jackpot_off`, 0 dòng `jackpot_pop`,
+    như mọi game có công tắc tắt.
+- **Đột biến** (mỗi lần: hỏng ⇒ đỏ ⇒ khôi phục bằng ghi tệp mới, sha256 khớp; không có số M31):
+  - M20, M21 (V673): bỏ mệnh đề giữ hệ số; chỉ giữ khi thua.
+  - M22–M27 (bước 1): trần về của Sun Phụng; đường cong về của Sun Phụng; cổng bảng, cổng bàn, cổng huỷ về 506 hoặc bị bỏ; gid lạ rơi về
+    Sun Phụng.
+  - M28–M34 (bước 2): mặc định về hàm Bầu Cua; nhánh Aviator chỉ 506; nhánh lạ nuốt lỗi audit; endpoint cửa 0 chỉ 506; bỏ ánh xạ
+    `UnknownGame`; thêm 3012 vào danh sách Bầu Cua.
+  - M35 (bước 3): store đọc mức auto thua của 506 bất kể gid ⇒ cả hai ca của bài mới đỏ.
+- **Kiểm**: build `--no-incremental` 0 lỗi 0 cảnh báo; `*Composition*` xanh ở GameHost.Tests 4/4 và Api.Tests 4/4 (không phải ghi lại
+  bản vàng); ảnh chụp đối soát không ghi lại vì gói không thêm phép; `doc_refs` OK; từng lớp trên PG thật: mọi lớp xanh:
+  - Ledger: AviatorAutoRate 6/6, AviatorClassicJackpot 8/8, AviatorClassicMigration 1/1, AviatorClassic 6/6, AviatorCompaction 1/1,
+    AviatorJackpot 11/11, AviatorLever 21/21, AviatorRace 14/14, AviatorReconciliation 6/6, AviatorRoundStore 30/30, AviatorSchema 8/8,
+    LiveMigration 16/16, MigrationStream 8/8, JackpotCommands 17/17, TaiXiuJackpot 19/19, XocDiaJackpotCommand 2/2, `*Reconcil*`
+    (45 lớp) 396/396;
+  - Identity: AviatorClassicRankingDay 19/19, AviatorClassicYourBet 4/4, AviatorCrashAdmin 6/6, GenB* (6 lớp) 45/45,
+    JackpotPopAdminSwitch 22/22, KenoResultAdmin 11/11, QilinResultAdmin 6/6, RongHoResultAdmin 7/7, SunRongResultAdmin 5/5;
+  - Admin: AviatorAdminEndpoint 7/7, AdminAccess 2/2, AdminHostListing 2/2, TaiXiuJackpotEndpoint 2/2;
+  - GameHost: AviatorClassicFrames 8/8, AviatorCrowd 11/11, AviatorDriver 11/11, AviatorHosting 5/5, AviatorJackpotTable 1/1,
+    AviatorFrames 14/14;
+  - Games.Aviator.Tests 167/167; Architecture 106/106.
+  Trang admin chạy thật một lần bằng bộ chạy dùng một lần trong scratchpad của làn (không commit): migrator thật, worker mở 2506 bằng
+  `game-switch`, game host thật (go88, đăng ký đóng), admin host thật sau https, Chrome. Kết quả: ảnh tải 200, không vi phạm CSP, không lỗi
+  script; ×900 nhận rồi huỷ; ×901 không đặt được; lệnh ×1.20 bay và quyết toán ở 120; hỏi nổ bị từ chối khi hũ tắt; Auto thua có dòng 2506;
+  400 px không tràn. Chưa kiểm trên client thật.
+- **Cạm bẫy**:
+  - `AdminOverDatabase` dispose luôn `TestDatabase` ⇒ mỗi host một DB.
+  - Thay bằng chuỗi rỗng trong công cụ đột biến thì không khôi phục được (lượt ngược khớp khắp nơi): khôi phục tay, kiểm sha256.
+  - Hũ Keno nằm ở 4156 / 4158, không ở 415.
+  - Console trình duyệt in "Failed to load resource" cho `favicon.ico` 404, `/api/admin/me` 401 trước đăng nhập, và 409 từ chối hũ; các
+    luồng mẫu của repo lọc dòng này.
+- **Còn lại**: kiểm trên client thật Go88 / Hitclub sau triển khai (lead, chủ dự án); mở công tắc và hũ 2506 (lead). `PhaseOf` của Sun
+  Phụng không giao (HOP-DONG §12).
+
 ## 2026-12-16 — Hũ chung: phép "các suất = `amount`, mỗi suất theo tiền cược" cho mọi game; thứ tự báo của Bầu Cua (nhánh `game/baucua2012-pop-won`, chat #3)
 
 - **Việc**: ba việc lead gốc giao sau soát gói đối soát Bầu Cua.

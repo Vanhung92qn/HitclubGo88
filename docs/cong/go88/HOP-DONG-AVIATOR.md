@@ -2,7 +2,8 @@
 
 Ngày: 2026-12-14 · Trạng thái: lead cổng đã chốt cả mười câu (mục 15) ngày 14/12. Mã (làn game-dot3 #6, nhánh `game/aviator2506`):
 gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 ngày 2026-12-16 — bốn việc lead soát (V672, `Payout` theo
-bản, ảnh chụp theo `Down`, A7), sảnh `10000`, REST mục 10; gói 3 (admin) chưa.
+bản, ảnh chụp theo `Down`, A7), sảnh `10000`, REST mục 10; gói 3 ngày 2026-12-16 — V673 (lệnh rời trạng thái mở giữ hệ số tự chốt),
+admin của 2506 (mục 14, việc 6).
 Tình trạng từng việc: mục 14. Công tắc 2506 và hũ 2506 giữ ĐÓNG / Tắt tới khi lead mở sau triển khai.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
@@ -457,6 +458,11 @@ hiện. Ví dụ suất 1.000.001, hai lệnh 100.000 (`eid` 1) và 200.000 (`ei
 Giống, dẫn về chứ không chép: luật thắng/thua, làm tròn, đường tiền một giao dịch mỗi lệnh, trọng tài chốt lời bằng đồng hồ DB (thiết kế
 §3.3, §6, §7); host chết (§9); ba cần gạt (§15). 🔴 Dây Sun Phụng 506 giữ nguyên từng byte: bản ghi vàng của nó phải xanh sau mọi bước.
 
+Sun Phụng còn một chỗ cùng hình với lỗi đã vá cho 2506 ở gói 2 (§7): `AviatorSunPhungNarrator.PhaseOf`
+(`backend/src/Platform.GameHost/Games/Aviator/SunPhung/AviatorSunPhungNarrator.cs:709`) tính chuyến bay theo đồng hồ, không dừng ở lần
+nhìn cuối còn thấy máy bay sống. Lead không giao (16/12): ở repo này 506 không chạy ván ở cổng nào (công tắc đóng, client Hitclub/Go88
+không có đường vào) ⇒ để nguyên; cổng nào mở 506 thì vá chỗ này trước.
+
 ## 13. Hitclub khác gì
 
 Không khác gì trên dây [ĐO, mục 0]. Khác thư mục (`T###` + 1 cho mã Aviator), số dòng của các tệp chung (PXH +2, CPM, GCM,
@@ -465,9 +471,10 @@ Không khác gì trên dây [ĐO, mục 0]. Khác thư mục (`T###` + 1 cho mã
 
 ## 14. Việc phải làm
 
-Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration thật: V670–V672, EF `20261220060000`, `20261220061000`,
-`20261220062000`).
-Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 (cả `10000`) và 5 xong (gói 2); 6 chưa (gói 3). Gói 2 kèm bốn việc lead soát:
+Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration thật: V670–V673, EF `20261220060000`, `20261220061000`,
+`20261220062000`, `20261220063000`).
+Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 (cả `10000`) và 5 xong (gói 2); 6 xong (gói 3, kèm V673: lệnh rời trạng thái mở —
+thua, chốt, hoàn — giữ hệ số tự chốt). Gói 2 kèm bốn việc lead soát:
 V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm phép đối soát), `Payout.Won` nhận bản và từ chối hệ số quá trần của bản,
 ảnh chụp `100000` không vẽ chuyến bay quá lần nhìn cuối còn thấy máy bay sống (§7), A7 (§11). Nhịp thật: `100008` gộp 400 ms, `100009` mỗi 250 ms, `100016` sau `100007` 1 s (`ClassicRules.Schedule`).
 1. Dây đời B: plugin `aviatorPlugin` của zone `MiniGame` → 2506; lệnh mục 4; watch theo đăng ký `100000` / `100001`.
@@ -485,7 +492,19 @@ V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm ph�
 6. Cần gạt điểm nổ và trang admin cho 2506 theo `SunRong.tsx` + `sunrong.css`; thêm gid vào `AutoLose.tsx` (phiếu làn). Lead thêm
    16/12: `backend/src/Platform.Admin/AdminGameEndpoints.cs:931`, `:937` ghi cứng `SunPhungRules` ⇒ 2506 chưa có cần gạt điểm nổ;
    `backend/src/Platform.Infrastructure/Backoffice/JackpotPopAdmin.cs:109` — nhánh `else` gọi `admin_ask_baucua_jackpot` cho mọi game
-   khác, kể cả 2506 ⇒ đổi thành từ chối tường minh game không biết, thêm nhánh Aviator thật cho 2506.
+   khác, kể cả 2506 ⇒ đổi thành từ chối tường minh game không biết, thêm nhánh Aviator thật cho 2506. (Số dòng ở đây là của main
+   `0e7845cb`.)
+   Xong 16/12 (gói 3, lead duyệt kế hoạch 4 bước, trang phương án A):
+   - cần gạt điểm nổ, bảng ván, ngày, ván cũ theo `AviatorVersions`, mỗi bản số của nó: 2506 đặt tới trần ván thường ×900
+     (`ClassicRules.cs:34`, câu 2 (i)), dời giữa chuyến trên đường cong của nó; 506 giữ ×100 từng byte, có bài kiểm; gid không phải bản
+     Aviator ⇒ 404, không ghi gì;
+   - bảng hẹn nổ hũ (`JackpotPopAdmin`): mọi bản Aviator hỏi qua `admin_ask_aviator_jackpot`, chỉ cửa 0; game bảng không hỏi (gid lạ,
+     Bầu Cua Bonus 3012, Xóc Đĩa thường 9, Xóc Đĩa 14 thiếu phòng…) bị từ chối TRƯỚC mọi lời hỏi, chỉ ghi audit `unknown_game` (audit
+     hỏng ⇒ lệnh hỏng, đóng); hũ 2506 tắt bằng cấu hình (production không ghi khoá) ⇒ 409 `disabled`, audit `jackpot_off`, 0 dòng
+     `jackpot_pop`. Danh sách bản Bầu Cua có hũ lấy từ mã, ghim bằng bài kiểm;
+   - trang `AviatorClassic.tsx` + `aviatorclassic.css` dưới Chỉnh cầu, cạnh Sun Phụng: 3 ảnh chép từ client Go88
+     (`backend/src/Platform.Admin/web/public/aviatorclassic/SOURCES.md`), màu chip theo ngưỡng của client; không có ô auto thua;
+   - 2506 ở trang Auto thua (`AutoLose.tsx`); store đọc mức auto thua theo gid của nó, có bài kiểm hai chiều.
 7. Lời từ chối mục 5.7 (lead duyệt chữ 14/12, câu 6). FAQ: giữ `popupFAQRemoteConfig: {}` như C7b (câu 7).
 
 🔴 **Ghi chú thiết kế** (lead 16/12, nguyên văn; không vá): "ván thường kẹp ×900 ⇒ bay qua ×900 là biết ván nổ hũ. Chấp nhận trong
