@@ -263,7 +263,7 @@ def main() -> int:
                 seen["md path"] += 1
                 if stripped in present or relative(root, folder, target) in present:
                     continue
-                # A path written from its own project's folder ("public/coup/SOURCES.md" in the admin's web).
+                # A path written from its own project's folder ("public/aviatorclassic/SOURCES.md" in the admin's web).
                 if any(p.endswith("/" + stripped) for p in files):
                     continue
                 dangling.append(f"{where}: no file {target}")

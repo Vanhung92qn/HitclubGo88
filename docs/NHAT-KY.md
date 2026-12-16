@@ -65,11 +65,11 @@ Mục mới nhất ở trên cùng.
   | `RoundReconciliationTests.cs:698`, `AdminDefinerTests.cs:48, 65-66` | Bảng ván và hàm DEFINER `chan_admin_*`, `coup_admin_*` còn trong DB |
   | `Bots.tsx:32`, `BotAdmin.cs:12` (khoá bận `chan`, `coup`); `PlayerDetail.tsx:28`, `playerDetailApi.ts:45` (họ `chan`, `coup`, `blackjack`) | Hàm DB V442 và V540 còn trả các khoá đó tới khi bước 4 thay |
   | `Audit.tsx:51-52` | Nhãn sự kiện `audit.event` cũ |
-  | `ServerFrames.cs:134, 148, 167-178` (`ChanModes`, ô `rMt`) | Khung bàn dùng chung; mọi chỗ gọi giờ truyền `null`. Hỏi lead: bỏ ở 2B hay bước 6 |
+  | `ServerFrames.cs:134, 148, 167-178` (`ChanModes`, ô `rMt`) | Khung bàn dùng chung; mọi chỗ gọi giờ truyền `null`, `rMt` không còn ra dây. Lead chốt: bỏ ở bước 3 (một dây) — bỏ nó đổi bài ghim mã hoá `WireCodecTests.cs:70, 88`; còn sót thì bước 6.3 bắt |
   | `e2e/banca-token-flow.mjs`, `e2e/banca-token-local.mjs` | Dùng Chắn làm game cc30 thứ hai; không chạy được nữa. Là e2e client Sunwin của 400 (gói 2F) |
-  | `docs/THUAT-NGU.md` (~35 dòng Chắn / Cờ Úp / Blackjack) | Như 2A: giữ, hỏi lead |
+  | `docs/THUAT-NGU.md` (~35 dòng Chắn / Cờ Úp / Blackjack) | Lead chốt: giữ qua bước 2 như 2A; bước 6.4 bỏ một lần dòng của mọi game đã bỏ |
   | `deploy/client/available-games.json`, `*Lobby.json` (`ChanScene`) | Dữ liệu sảnh của client |
-  | `tools/doc_refs.py:266` (ví dụ `public/coup/SOURCES.md` trong comment) | Công cụ của lead |
+  | ~~`tools/doc_refs.py:266`~~ | Lead sửa lúc gộp: ví dụ trong comment đổi sang `public/aviatorclassic/SOURCES.md` |
 
 - **Cạm bẫy:**
   - Bảng con của bảng lệnh: V730 không có, V731 có (`chan_steer`, `coup_rigging`). Bảng có khoá ngoại tới bảng mà migration xoá hàng cũng

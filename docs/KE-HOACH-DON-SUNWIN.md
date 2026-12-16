@@ -182,7 +182,7 @@ Mục đích: mọi thứ của thời "nhiều cổng / nhiều dây" phải bi
 | 6.1 | Đổi tên các khái niệm chỉ có nghĩa khi có nhiều dây: thư mục và namespace `Dialects`, tiền tố `SimmsJson*`, `GenerationB*`/"đời B". Tên mới lấy theo khái niệm game (tra `docs/THUAT-NGU.md`, thêm dòng mới). Một commit đổi tên thuần, không đổi hành vi | Golden chỉ đổi tên; build và test giữ nguyên số bài |
 | 6.2 | Comment trong mã nói mã LÀM GÌ BÂY GIỜ, không kể lịch sử ("Portal patch", "lead 14/12", "trước đây Sunwin…"). Lịch sử nằm ở nhật ký và git | Danh sách cho phép rỗng hoặc có lý do từng dòng; `RetiredNamesTests` thêm các cụm từ đã nghỉ |
 | 6.3 | Không để lại vật thừa: cờ cấu hình không ai đọc, interface một bản cài, lớp bọc tương thích, tệp không ai tham chiếu, test chỉ còn kiểm thứ đã bỏ | Bài kiến trúc liệt kê thứ không ai tham chiếu (đếm, đòi thấy một mục biết trước) |
-| 6.4 | `CLAUDE.md` và `docs/README.md` viết lại cho MỘT sản phẩm Hitclub + Go88; tài liệu của thời cũ vào `docs/lich-su/` với một dòng nói vì sao | `doc_refs` sạch; chủ duyệt `CLAUDE.md` |
+| 6.4 | `CLAUDE.md` và `docs/README.md` viết lại cho MỘT sản phẩm Hitclub + Go88; tài liệu của thời cũ vào `docs/lich-su/` với một dòng nói vì sao. `docs/THUAT-NGU.md` bỏ một lần dòng của mọi game đã bỏ ở bước 2 (bước 2 giữ chúng) | `doc_refs` sạch; chủ duyệt `CLAUDE.md` |
 
 ---
 
