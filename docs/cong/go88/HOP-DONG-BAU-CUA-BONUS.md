@@ -355,10 +355,12 @@ Phế 0. Lợi thế nhà cái nằm trong bảng: RTP **97/100** đúng tới p
   ≤ 2^53 − 1.
 - Ô thưởng lưu ở ván: con, `mc`, `pm`, kèm `CHECK` (đủ ba hoặc không có; `mc` 1..3; `pm` 1..1.000.000 ở V710, siết `pm` ≥ 2 bằng
   `ck_baucua_round_bonus_profit` ở V712–V713; luật thuần: `BonusCell.LeastPayout`).
-- Đối soát tính lại tiền từ xúc xắc + ô đã lưu: `BauCuaBonusRoundReturnsFollowItsDiceAndCells`
-  (`backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.BauCua.cs`). Với mỗi ván trạng thái 3 có ô, câu SQL tính lại
-  từng cược theo bảng 8.1, tỉ lệ viết ngay trong câu, không đọc `Paytable`, rồi so với `returned` đã lưu. Lý do: quyết toán trả sai bội
-  số thì lưu và ghi sổ cùng một số sai, `BauCuaRoundPaidEachPlayerItsReturn` không thấy được. Bài: `BauCuaBonusReconciliationTests`.
+- Đối soát tính lại tiền từ xúc xắc + ô đã lưu: `BauCuaRoundReturnsFollowItsDiceAndCells`
+  (`backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.BauCua.cs`; gói 2 đặt tên `BauCuaBonusRound…` và chỉ đọc ván
+  có ô, gói 3 mở cho cả họ). Với mỗi ván trạng thái 3, câu SQL tính lại từng cược theo bảng 8.1 (ván không ô: bảng của họ), tỉ lệ viết
+  ngay trong câu, không đọc `Paytable`, rồi so với `returned` đã lưu. Lý do: quyết toán trả sai bội số thì lưu và ghi sổ cùng một số
+  sai, `BauCuaRoundPaidEachPlayerItsReturn` không thấy được. Bài: `BauCuaBonusReconciliationTests` (ván có ô),
+  `BauCuaReconciliationTests` (cả họ).
 
 ### 8.3 Cần gạt của admin (`THIET-KE-ADMIN-CAN-THIEP.md` §3.2)
 

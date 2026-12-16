@@ -8,8 +8,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // round id) and every ledger transaction of a round references it (BauCuaRound, round id) — none of Tài Xỉu's checks sees
 // them. Each check reads game.baucua_* against the ledger's own entries in the same snapshot: a bet batch, a settlement or
 // a void commits its rows and its entries together. Each names the round that breaks it. The same shape as Sicbo's checks
-// (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds. A round with bonus cells (the Bonus version, V710) is held twice: the
-// ledger to the returns its settlement stored, as every round; and those returns to its dice and cells, worked out again here.
+// (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds. A settled round is held twice: the ledger to the returns its
+// settlement stored; and those returns to its dice and its bonus cells (the Bonus version's, V710), worked out again here.
 public sealed class BauCuaReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -25,7 +25,7 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
         new SqlCheck(ReconciliationCheck.BauCuaLiveRoundEscrowHoldsItsBets, BauCuaLiveRoundEscrowSql),
         new SqlCheck(ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql),
         new SqlCheck(ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql),
-        new SqlCheck(ReconciliationCheck.BauCuaBonusRoundReturnsFollowItsDiceAndCells, BauCuaBonusRoundReturnsSql),
+        new SqlCheck(ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, BauCuaRoundReturnsSql),
         new SqlCheck(ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql),
     ];
 
@@ -102,17 +102,19 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // A settled round with bonus cells (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.1): what each player was stored against what its
-    // bets get on the round's dice and cells, bet by bet. The odds are written out HERE, not read from Games.BauCua Paytable: a fault
-    // there (a cell paid on a count it does not name) is stored and posted alike, so BauCuaRoundPaidSql passes it — this check must not
-    // share it. A bet on a gate whose cell names exactly the number of dice that show it returns 1 + the cell's profit; any other bet
-    // the classic 0 / 2 / 3 / 4 for 0 to 3 dice. In numeric: an amount up to 2^53 - 1 times a return up to 1,000,001 overflows bigint,
-    // and a check must name a corrupt row, not fail on it. A die NULL leaves a multiple unknown, which is named too, never counted as 0.
-    // Rounds without cells (every other version) are not read here: the check came with the Bonus version (lead, 2026-12-16). Their
-    // returns follow the same rule (RoundRules.Settle without cells; a pot is paid by a transaction of its own), so it could hold them too.
-    private static readonly string BauCuaBonusRoundReturnsSql = $$"""
+    // A settled round of any version: what each player was stored against what its bets get on the round's dice — as stored, whoever
+    // laid them: drawn, set by an admin, chosen by auto-lose, a jackpot's pattern — and its bonus cells if it has any (the Bonus
+    // version's, docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.1), bet by bet. The odds are written out HERE, not read from Games.BauCua
+    // Paytable: a fault there (a multiple wrong, a cell paid on a count it does not name) is stored and posted alike, so
+    // BauCuaRoundPaidSql passes it — this check must not share it. A bet on a gate whose cell names exactly the number of dice that
+    // show it returns 1 + the cell's profit; any other bet the classic 0 / 2 / 3 / 4 for 0 to 3 dice (a round without cells unnests
+    // none). A pot is never part of a return: the settlement stores RoundRules.Settle's alone, and a jackpot pays by transactions of
+    // its own (or, Mô hình A, not through the ledger at all). A refunded round is BauCuaRoundPaidSql's: its stakes, not its dice.
+    // In numeric: an amount up to 2^53 - 1 times a return up to 1,000,001 overflows bigint, and a check must name a corrupt row, not
+    // fail on it. A die NULL leaves a multiple unknown, which is named too, never counted as 0.
+    private static readonly string BauCuaRoundReturnsSql = $$"""
         SELECT r.id,
-               format('Bau Cua round %s (#%s): %s players were stored a return its dice and bonus cells do not give, the first is player %s (stored %s, due %s)',
+               format('Bau Cua round %s (#%s): %s players were stored a return its dice and cells do not give, the first is player %s (stored %s, due %s)',
                       r.id, r.gn, count(*), min(p.player_id),
                       (array_agg(p.returned ORDER BY p.player_id))[1], (array_agg(due.amount ORDER BY p.player_id))[1]),
                count(*) OVER ()
@@ -129,7 +131,7 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
                                                 ELSE CASE k.shown WHEN 0 THEN 0 WHEN 1 THEN 2 WHEN 2 THEN 3 WHEN 3 THEN 4 END
                                            END AS multiple) AS m
                 WHERE b.round_id = r.id AND b.player_id = p.player_id) AS due
-         WHERE r.status = {{(short)BauCuaRoundStatus.Settled}} AND r.bonus_gates IS NOT NULL
+         WHERE r.status = {{(short)BauCuaRoundStatus.Settled}}
            AND (due.unknown > 0 OR p.returned IS DISTINCT FROM due.amount)
          GROUP BY r.id
          ORDER BY r.id

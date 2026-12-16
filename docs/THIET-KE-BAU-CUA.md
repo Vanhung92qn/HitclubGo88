@@ -104,6 +104,9 @@ kết quả `FINISH_GAME`, trả thưởng `PAY_MONEY`), bản riêng từng ng�
 ### 4.9 Đối soát
 `LedgerReconciler.BauCua.cs` + nhánh enum trong `ReconciliationReport` (tệp dùng chung — thêm, giữ cả hai phía lúc gộp). Quét ván
 `game.baucua_round`: Σ bút toán = 0, ký quỹ rỗng sau quyết toán, vị thế từng người khớp ví. Thêm Bầu Cua vào `LiveMigrationTests`.
+Từ 16/12 thêm `BauCuaRoundReturnsFollowItsDiceAndCells`: mỗi ván đã trả, mọi bản, `returned` phải bằng tiền tính lại bằng SQL từ xúc xắc
+đã lưu (và ô thưởng nếu có; tỉ lệ viết trong câu, không đọc `Paytable`). Lý do: trả sai bội số thì lưu và ghi sổ cùng số sai, các phép
+kiểm khác không thấy. Hũ không bao giờ nằm trong `returned` (Mô hình A không đi qua sổ; hũ bản 2 trả bằng giao dịch riêng).
 Khi store xong: gửi lead **bảng ván + loại tham chiếu/ký quỹ + nghĩa vị thế** (cược/trả/huỷ/hoàn) để lead đưa vào nén/thống kê P7b.
 
 ### 4.10 Công tắc, vận hành

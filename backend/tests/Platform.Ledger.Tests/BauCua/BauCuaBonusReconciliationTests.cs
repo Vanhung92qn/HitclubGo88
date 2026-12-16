@@ -59,7 +59,7 @@ public sealed class BauCuaBonusReconciliationTests(PostgresFixture fixture)
         Assert.Equal(
             [
                 (ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, (long?)paid.Id),
-                (ReconciliationCheck.BauCuaBonusRoundReturnsFollowItsDiceAndCells, (long?)paid.Id),
+                (ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, (long?)paid.Id),
             ],
             broken.Violations.Select(v => (v.Check, v.Subject)).ToArray());
     }
@@ -110,8 +110,8 @@ public sealed class BauCuaBonusReconciliationTests(PostgresFixture fixture)
         var broken = await ReconcileAsync(db);
         Assert.Equal(
             [
-                (ReconciliationCheck.BauCuaBonusRoundReturnsFollowItsDiceAndCells, (long?)exact.Id),
-                (ReconciliationCheck.BauCuaBonusRoundReturnsFollowItsDiceAndCells, (long?)over.Id),
+                (ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, (long?)exact.Id),
+                (ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, (long?)over.Id),
             ],
             broken.Violations.Select(v => (v.Check, v.Subject)).ToArray());
         Assert.Contains("(stored 15000, due 25000)", broken.Violations[0].Detail, StringComparison.Ordinal);

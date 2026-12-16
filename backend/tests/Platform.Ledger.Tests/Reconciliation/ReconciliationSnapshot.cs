@@ -51,7 +51,7 @@ BauCuaEndedRoundEscrowIsEmpty
 BauCuaLiveRoundEscrowHoldsItsBets
 BauCuaPositionsEqualTheirBets
 BauCuaRoundPaidEachPlayerItsReturn
-BauCuaBonusRoundReturnsFollowItsDiceAndCells
+BauCuaRoundReturnsFollowItsDiceAndCells
 BauCuaGameKeepsItsSchedule
 XocDiaEndedRoundEscrowIsEmpty
 XocDiaLiveRoundEscrowHoldsItsBets
@@ -301,7 +301,7 @@ d4b78f6616d7 SELECT r.id,
 fb4ebad819fb SELECT r.id,
 836393773c52 SELECT coalesce(p.round_id, b.round_id),
 12fbc6ab02b9 SELECT r.id,
-1638cc819893 SELECT r.id,
+5a58124a87df SELECT r.id,
 c93b6eae1a63 SELECT r.id,
 c0eb9028fe8e SELECT r.id,
 89b4c4734beb SELECT r.id,
@@ -537,12 +537,12 @@ BanCaMiniBossBrokeInOrder books
 BanCaPopPaidWhatItsJackpotHeld books
 BanCaRoarKilledWithinItsWorth books
 BanCaSessionHasOnlyItsTransactions books
-BauCuaBonusRoundReturnsFollowItsDiceAndCells books
 BauCuaEndedRoundEscrowIsEmpty books
 BauCuaGameKeepsItsSchedule operational
 BauCuaLiveRoundEscrowHoldsItsBets books
 BauCuaPositionsEqualTheirBets books
 BauCuaRoundPaidEachPlayerItsReturn books
+BauCuaRoundReturnsFollowItsDiceAndCells books
 BlackjackEndedRoundEscrowIsEmpty books
 BlackjackGameKeepsItsSchedule operational
 BlackjackLiveRoundEscrowHoldsWhatStands books

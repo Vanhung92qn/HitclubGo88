@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bầu Cua, gói 3 của chat #9: phép tính lại tiền trả giữ cả họ (`BauCuaRoundReturnsFollowItsDiceAndCells`) (nhánh `game/baucuabonus3012`)
+
+- **Việc**: lead gốc gộp gói 2 (cherry-pick `0af0706d` / `b8ec49c1` / `e50bf971`) và duyệt đề xuất của gói đó: bỏ lọc `bonus_gates`, để
+  phép tính lại kiểm mọi ván đã trả của họ Bầu Cua, không chỉ 3012. Lý do lead duyệt: VPS đang cài lại, DB cổng dựng mới, không có ván cũ
+  trên prod để báo nhầm. Nhánh dựng lại trên main `51f49afb`.
+- **Tệp chính**:
+  - `backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.BauCua.cs`: bỏ `AND r.bonus_gates IS NOT NULL`; phép kiểm đổi tên
+    `BauCuaBonusRoundReturnsFollowItsDiceAndCells` → `BauCuaRoundReturnsFollowItsDiceAndCells` (để chữ "Bonus" trên một phép của cả họ
+    sẽ làm hiểu sai). `ReconciliationReport.cs`, `ReconciliationSnapshot.cs` theo tên mới, câu mới.
+  - Bài: `BauCuaReconciliationTests` (+1 bài cả họ; bài `returned + 1` / `returned = NULL` giờ đòi đúng HAI phép nêu tên),
+    `BauCuaBonusReconciliationTests` (tên mới).
+  - Tài liệu: `THIET-KE-BAU-CUA.md` §4.9, hợp đồng Bonus §8.2.
+- **Nghiệp vụ đổi gì**: mỗi ván trạng thái 3 của mọi bản (16, 12, 3012; cả 2012 khi vào main) được tính lại từ xúc xắc ĐÃ LƯU — ai đặt
+  cũng vậy: rút lúc mở, admin đặt, auto thua chọn, mẫu nổ hũ đặt lúc đóng — cộng ô thưởng nếu có. Ván không có ô thì không có dòng
+  `unnest` nào, nên trả theo bảng 0 / 2 / 3 / 4 của họ. Ván hoàn (4) vẫn do `BauCuaRoundPaidEachPlayerItsReturn` giữ (tiền cược, không
+  theo xúc xắc).
+- **Hũ** (lead hỏi "ván có hũ"): đã đọc mã. Không bản nào có hũ nằm trong `returned`:
+  - Quyết toán chỉ lưu kết quả của `RoundRules.Settle`.
+  - 16/12 (Mô hình A): lệnh nổ bị huỷ khi có bất kỳ cược ví nào, và hũ chia cho tên trên bàn ảo, không đi qua sổ
+    (`BauCuaJackpotTests`: "not a coin moved"). Vì vậy ván nổ không có vị thế nào để so.
+  - 2012 (nhánh #3, hũ bản 2): phần của người thật trả bằng `JackpotStore.PayWalletSharesAsync`, giao dịch riêng; nhánh đó không đổi
+    `RoundRules.Settle` hay `returned`. Phép này vẫn đúng khi nhánh đó vào main. Bài cả họ của nó chạy ở lượt `*Reconcil*` sau rebase.
+- **Cạm bẫy**: lệnh đặt kết quả và auto thua chỉ chạy ở lối đóng `CloseAsync(lease, id, JackpotClose?, …)` khi kho có cấu hình (lối của
+  driver). `CloseAsync(lease, id, …)` là lối trơn, không đọc cần gạt. Bài đầu tiên đi lối trơn nên ván "admin đặt" giữ nguyên xúc xắc
+  lúc mở; bài khẳng định xúc xắc từng ván nên bắt được.
+- **Kiểm** (build `Platform.slnx --no-incremental` sau đột biến: 0 cảnh báo, 0 lỗi; PG thật 55499):
+  - `Games.BauCua.Tests` 107/107; `Platform.Architecture.Tests` 104/104; `GameHostCompositionTests` 4/4; `doc_refs` OK.
+  - `Platform.Ledger.Tests` `*Reconcil*` (trọn) + `*BauCua*` (gồm hũ, nén, hai bản cùng chạy) + `LiveMigrationTests` +
+    `MigrationStreamTests` + `*GameSwitch*`: 481/481.
+  - Đột biến (mỗi cái ĐỎ, khôi phục bằng ghi tệp mới):
+    - `Paytable` `1 => 2` → `1 => 3`: phép mới nêu "stored 9000, due 7000".
+    - Câu SQL `WHEN 1 THEN 2` → `3`: đỏ.
+    - Thêm lại `AND r.bonus_gates IS NOT NULL`: bài cả họ và hai bài `returned` đỏ.
+
 ## 2026-12-16 — Xì Dách 2422 (game-dot3 #10): bản đời B `AutoDrawTo21` của họ XiDach trên cửa cc30, hai cổng (nhánh `game/xidach2422`)
 
 - **Việc**: plan X0–X6 (lead cổng duyệt 16/12) — client Xì Dách của Hitclub/Go88 (gid client 7994, bundle `ktek_rng_7994`) thành bản
@@ -74,6 +108,7 @@ Mục mới nhất ở trên cùng.
     game cc30 khác của host thì vẫn được trả — chỉ đọc, đã xác thực, lịch sử chỉ là ván của chính người đó (`Cc30Rest.cs:110-122`).
   - Chưa có bài đỏ cho chốt đua `_leaving` của bộ xem; T2 (trả lời sau `COMMIT`) chưa đột biến ở X4.
   - Lead mở công tắc 2422 sau deploy (V720 + V721 cùng đợt); chủ thử qua client.
+
 
 ## 2026-12-16 — Keno 2415 trên dây đời B: luật, đường tiền, REST + socket, chat, đối soát, admin (chat #8 đợt 3, nhánh `game/keno2415`)
 
