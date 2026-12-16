@@ -180,11 +180,9 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         var stranger = await world.CrowdNameAsync("damvinhhung", Ct);
         var round = await world.BettingAsync(lease, table, Guests([guest], (guest, 2_000, 0)), Ct);
 
-        // A crowd name sits as no player, holds no position, and is a guest at a public table only — a human never one.
+        // A crowd name sits as no player and holds no position; a human is never a guest.
         await AssertRefusedAsync(db, "GAM03", $"INSERT INTO game.xidach_seat (table_id, player_id, joined_at, last_seen_at) VALUES ({table}, {stranger}, now(), now())");
         await AssertRefusedAsync(db, "GAM03", $"INSERT INTO game.xidach_round_player (round_id, player_id, stake) VALUES ({round}, {guest}, 1000)");
-        var (_, solo) = await world.SoloAsync(100_000, Ct);
-        await AssertRefusedAsync(db, "GAM03", $"INSERT INTO game.xidach_guest (table_id, player_id, joined_at, wallet_shown) VALUES ({solo}, {stranger}, now(), 1000)");
         await AssertRefusedAsync(db, "GAM03", $"INSERT INTO game.xidach_guest (table_id, player_id, joined_at, wallet_shown) VALUES ({table}, {a.Id}, now(), 1000)");
 
         // A shown bet is a seated guest's, within the betting, once; never changed, never deleted.

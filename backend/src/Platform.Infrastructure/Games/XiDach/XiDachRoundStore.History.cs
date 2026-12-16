@@ -10,7 +10,7 @@ public sealed record XiDachPlayerHistoryPage(int Total, IReadOnlyList<XiDachRoun
 public sealed record XiDachDayWinner(long PlayerId, string DisplayName, long Net);
 
 /// <summary>
-/// The reads behind the history and top winners popups (docs/HOP-DONG-XI-HOANG-GIA.md §10, docs/THIET-KE-XI-HOANG-GIA.md §9): read-only,
+/// The reads behind the history and top winners popups (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §10, docs/THIET-KE-XI-HOANG-GIA.md §9): read-only,
 /// and only of SETTLED rounds — a round's cards leave the database here only once every hand of it has turned over.
 /// </summary>
 public sealed partial class XiDachRoundStore

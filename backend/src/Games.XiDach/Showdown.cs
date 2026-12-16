@@ -21,7 +21,7 @@ public enum HandResult
 }
 
 /// <summary>
-/// The rules image's comparisons (docs/HOP-DONG-XI-HOANG-GIA.md §11.3) with the owner's answers to what it leaves open (Q4–Q6,
+/// The rules image's comparisons (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §11.3) with the owner's answers to what it leaves open (Q4–Q6,
 /// 2026-11-06) — the table of docs/THIET-KE-XI-HOANG-GIA.md §4.2. Pure.
 /// </summary>
 public static class Showdown

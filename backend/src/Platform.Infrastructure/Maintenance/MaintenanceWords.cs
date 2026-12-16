@@ -39,14 +39,13 @@ public static class MaintenanceWords
     private static readonly string Unnamed = HistoryWords.ServiceOf(long.MinValue);
 
     /// <summary>
-    /// A game's name as players read it: the lobby history's (HistoryWords.ServiceOf), and for the three games it does not name, the
-    /// project's own — Lô Đề (302), Lô Đề Nhanh (303), Poker AOF (426). A game no one names is "Game #id", never a wrong name.
+    /// A game's name as players read it: the lobby history's (HistoryWords.ServiceOf), and for the two games it does not name, the
+    /// project's own — Lô Đề (302), Lô Đề Nhanh (303). A game no one names is "Game #id", never a wrong name.
     /// </summary>
     public static string NameOf(short gameId) => gameId switch
     {
         302 => "Lô Đề",
         303 => "Lô Đề Nhanh",
-        426 => "Poker AOF",
         _ => HistoryWords.ServiceOf(gameId) is var name && name != Unnamed ? name : $"Game #{gameId}",
     };
 

@@ -7,13 +7,11 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
-using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
-using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Games.Roulette;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Cc30;
@@ -21,7 +19,7 @@ using Platform.Protocol.Cc30;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The four cc30 tables with a virtual table — Sicbo 407, Baccarat Kim Tài 420, Roulette 427, Keno 415 — follow the bot
+/// The three cc30 tables with a virtual table — Sicbo 407, Baccarat Kim Tài 420, Roulette 427 — follow the bot
 /// settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3, §7): read where they are used, so a change applies at once (a top's, from the next day);
 /// without them (every other test) each table does as before. Their chat is kept across a deploy (§7.2): read back with its own time,
 /// and served to a joining client.
@@ -40,7 +38,7 @@ public sealed class Cc30BotKnobsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static TheoryData<string> Games => ["Sicbo", "Baccarat", "Roulette", "Keno"];
+    public static TheoryData<string> Games => ["Sicbo", "Baccarat", "Roulette"];
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -245,7 +243,7 @@ public sealed class Cc30BotKnobsTests
         return content[(content.IndexOf(Cc30Wire.ChatIdSeparator, StringComparison.Ordinal) + Cc30Wire.ChatIdSeparator.Length)..];
     }
 
-    /// <summary>One host's table of a game, as its parts are wired in production, behind one face for the four games.</summary>
+    /// <summary>One host's table of a game, as its parts are wired in production, behind one face for the three games.</summary>
     private sealed class Table
     {
         public required FakeTimeProvider Clock { get; init; }
@@ -275,7 +273,6 @@ public sealed class Cc30BotKnobsTests
             "Sicbo" => SicboRoundStore.GameId,
             "Baccarat" => BaccaratOptions.KimTai.GameId,
             "Roulette" => RouletteOptions.ThreeD.GameId,
-            "Keno" => KenoOptions.Approved.GameId,
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
 
@@ -353,28 +350,6 @@ public sealed class Cc30BotKnobsTests
                     };
                 }
 
-                case "Keno":
-                {
-                    var options = KenoBotOptions.FromConfiguration(chat ? On(KenoBotOptions.EnabledKey, KenoBotOptions.ChatEnabledKey) : On(KenoBotOptions.EnabledKey));
-                    var room = new KenoRoom(cc30, KenoOptions.Approved.GameId, tails, knobs);
-                    var chatter = new KenoBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
-                    var crowd = new KenoCrowd(KenoOptions.Approved, options, Calendar, CrowdUses.None, knobs);
-                    return new Table
-                    {
-                        Clock = clock,
-                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new KenoGuest(id, $"guest{id}", 50_000_000 + id))]),
-                        Tick = chatter.Tick,
-                        PlayerJoins = () => room.Join(PlayerId, "player", balances),
-                        History = room.ChatHistory,
-                        Tell = room.Tell,
-                        Restore = room.RestoreChatAsync,
-                        Audience = crowd.Audience,
-                        FullnessAt = at => crowd.FullnessAt(at, Least),
-                        BetPercent = () => crowd.BetPercent,
-                        Shows = () => crowd.Shows,
-                    };
-                }
-
                 default:
                     throw new ArgumentOutOfRangeException(nameof(game));
             }
@@ -399,10 +374,6 @@ public sealed class Cc30BotKnobsTests
                         1, window, RouletteNarrator.BettingFrame, [.. Ids().Select(id => new RouletteCrowdName(id, $"guest{id}", at))], 1.0, 7, 0,
                         RouletteOptions.ThreeD.Limits, [7, 17, 27], Money, betPercent)
                     .Frames.Sum(frame => frame.Guests.Count),
-                "Keno" => KenoVirtualPlan.ForRound(
-                        1, window, KenoNarrator.BettingEvery, [.. Ids().Select(id => new KenoCrowdName(id, $"guest{id}", at))], 1.0, 7, 0,
-                        KenoOptions.Approved.Limits, [7, 17, 27], Money, betPercent)
-                    .Frames.Sum(frame => frame.Guests.Count),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
             };
 
@@ -415,7 +386,6 @@ public sealed class Cc30BotKnobsTests
             "Sicbo" => [.. (await new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             "Baccarat" => [.. (await new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             "Roulette" => [.. (await new RouletteVirtualTop(null!, null!, RouletteOptions.ThreeD, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
-            "Keno" => [.. (await new KenoVirtualTop(null!, null!, KenoOptions.Approved, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
 
@@ -429,7 +399,6 @@ public sealed class Cc30BotKnobsTests
                 "Sicbo" => new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs, SicboBotOptions.FromConfiguration(Bots("Sicbo"))).Shows(),
                 "Baccarat" => new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs, BaccaratBotOptions.FromConfiguration(Bots("Baccarat"))).Shows(),
                 "Roulette" => new RouletteVirtualTop(null!, null!, RouletteOptions.ThreeD, Calendar, CrowdUses.None, knobs, RouletteBotOptions.FromConfiguration(Bots("Roulette"))).Shows(),
-                "Keno" => new KenoVirtualTop(null!, null!, KenoOptions.Approved, Calendar, CrowdUses.None, knobs, KenoBotOptions.FromConfiguration(Bots("Keno"))).Shows(),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
             };
         }
@@ -443,7 +412,6 @@ public sealed class Cc30BotKnobsTests
                 "Sicbo" => SicboVirtualTop.RacersOf(day, [new SicboBot(42, "leader")], 1, SicboVirtualTop.RaceOn(onDay))[0].Total,
                 "Baccarat" => BaccaratVirtualTop.RacersOf(day, [new BaccaratCrowdName(42, "leader", at)], 1, BaccaratVirtualTop.RaceOn(onDay))[0].Total,
                 "Roulette" => RouletteVirtualTop.RacersOf(day, [new RouletteCrowdName(42, "leader", at)], 1, RouletteVirtualTop.RaceOn(onDay))[0].Total,
-                "Keno" => KenoVirtualTop.RacersOf(day, [new KenoCrowdName(42, "leader", at)], 1, KenoVirtualTop.RaceOn(onDay))[0].Total,
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
             };
         }

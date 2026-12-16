@@ -59,17 +59,17 @@ public enum AccountKind : short
     SunRongRoundEscrow = 63,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
-    /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
+    /// <summary>A Keno 415 round's escrow: owned by its <c>game.keno_round.id</c> (V240). Keno 415 is no game of this line; the kind stays for its accounts in the ledger. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
     KenoRoundEscrow = 64,
     /// <summary>A Kỳ Lân round's escrow (gid 508): owned by its <c>game.qilin_round.id</c> (V290). Holds the stakes of the round until it settles or is voided. (66, 67 are the seventh batch's other lanes'.)</summary>
     QilinRoundEscrow = 68,
     /// <summary>A Cờ Úp round's escrow (gid 402): owned by its <c>game.coup_round.id</c> (V330). Holds ten stakes of each player while the round is played. (69, 70, 72 are the eighth batch's other lanes'.)</summary>
     CoUpRoundEscrow = 71,
-    /// <summary>A Xì Dách round's escrow (gid 422, Hoàng Gia): owned by its <c>game.xidach_round.id</c> (V260). Holds every stake of its round until the settlement. (62–65 are other lanes'.)</summary>
+    /// <summary>A Xì Dách round's escrow (every version of the family): owned by its <c>game.xidach_round.id</c> (V260). Holds every stake of its round until the settlement. (62–65 are other lanes'.)</summary>
     XiDachRoundEscrow = 66,
     /// <summary>A jackpot of the cc30 slot family (Na Tra, gid 421, and the versions after it): owned by its <c>game.cc30_slot_pool.id</c> (V280), one per game, bet level and tier. Never below zero. (66 is the seventh batch's other lane's.)</summary>
     Cc30SlotJackpot = 67,
-    /// <summary>A player's table stack at the Poker family's cc30 tables (Poker AOF, gid 426, and the versions after it): owned by its <c>identity.player.id</c> (V310) — a player sits at one such table at a time. Bought into from the main account, settled hand by hand between the seats' stacks, cashed out back; zero whenever the player does not sit. (70–72 are the eighth batch's other lanes'.)</summary>
+    /// <summary>A player's table stack at Poker AOF's tables (gid 426): owned by its <c>identity.player.id</c> (V310). Poker AOF is no game of this line; the kind stays for its accounts in the ledger. (70–72 are the eighth batch's other lanes'.)</summary>
     PokerSeatStack = 69,
     /// <summary>A Chắn round's escrow (gid 408): owned by its <c>game.chan_round.id</c> (V320). Holds every seat's hold from the deal until the settlement or the void. (69, 71, 72 are the eighth batch's other lanes'.)</summary>
     ChanRoundEscrow = 70,
@@ -214,7 +214,7 @@ public static class LedgerReferenceKind
     /// <summary>A Xèng round (<c>game.xeng_round.id</c>, every version of the family): its bets, its settlement or its void. (19–21 and 23 are other lanes'.)</summary>
     public const short XengRound = 22;
 
-    /// <summary>A Keno round (<c>game.keno_round.id</c>, every version of the family): its side bet batches, its ticket orders, its settlement or its void. (19, 20, 22, 23 are the sixth batch's other lanes'.)</summary>
+    /// <summary>A Keno 415 round (<c>game.keno_round.id</c>): its side bet batches, its ticket orders, its settlement or its void. Keno 415 is no game of this line; the kind stays for its transactions in the ledger. (19, 20, 22, 23 are the sixth batch's other lanes'.)</summary>
     public const short KenoRound = 21;
     /// <summary>A big slot's X2 gamble (<c>game.slot_gamble.id</c>, V220): each pick that moved money, and its collect. (15–18 are other lanes'.)</summary>
     public const short SlotGamble = 19;
@@ -235,10 +235,10 @@ public static class LedgerReferenceKind
     /// <summary>A Xì Dách round (<c>game.xidach_round.id</c>, every version of the family): its bet batches, its settlement or its void. (19–22 and 24 are other lanes'.)</summary>
     public const short XiDachRound = 23;
 
-    /// <summary>A hand at the Poker family's cc30 tables (<c>game.poker_hand.id</c>, Poker AOF, V310): its one settlement between the table stacks of its seats and the house's rake. (28–30 are the eighth batch's other lanes'; 31 is the AOF lane's sittings.)</summary>
+    /// <summary>A Poker AOF hand (<c>game.poker_hand.id</c>, V310): its one settlement between the table stacks of its seats and the house's rake. Poker AOF is no game of this line; the kind stays for its transactions in the ledger. (28–30 are the eighth batch's other lanes'; 31 is the AOF lane's sittings.)</summary>
     public const short PokerHand = 27;
 
-    /// <summary>A sitting at the Poker family's cc30 tables (<c>game.poker_seat.id</c>, Poker AOF, V310): its buy-in, its top-ups, its cash-outs and the stack paid back when it ends. It refers to no hand, so it is never compacted (like <see cref="CardSeat"/>). Granted to the AOF lane beside 27.</summary>
+    /// <summary>A Poker AOF sitting (<c>game.poker_seat.id</c>, V310): its buy-in, its top-ups, its cash-outs and the stack paid back when it ends. Poker AOF is no game of this line; the kind stays for its transactions in the ledger. Granted to the AOF lane beside 27.</summary>
     public const short PokerSeat = 31;
     /// <summary>A Chắn round (<c>game.chan_round.id</c>, every version of the family): its hold, its settlement or its void. (27, 29, 30 are the eighth batch's other lanes'.)</summary>
     public const short ChanRound = 28;

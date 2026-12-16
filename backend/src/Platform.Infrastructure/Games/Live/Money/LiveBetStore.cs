@@ -18,8 +18,8 @@ namespace Platform.Infrastructure.Games.Live.Money;
 /// transaction, on the Dealer's result as <c>game.live_round</c> stores it (written once, V353), or frozen and refunded. Every
 /// transition is an UPDATE conditional on the status it leaves, checked to touch one row, fenced by the lease epoch the driver holds
 /// (CLAUDE.md rule 18), in the same transaction as its money (<see cref="PostgresLedger.PostWithinLockedAsync"/>). A transition that
-/// does not apply returns false and changes nothing: the caller reads again and decides from what it finds. The pattern is Keno's
-/// (<c>KenoRoundStore</c>), with the result from outside: the close draws nothing, the settlement copies the Dealer's result.
+/// does not apply returns false and changes nothing: the caller reads again and decides from what it finds. The pattern is a house game's
+/// round store's (Roulette's), with the result from outside: the close draws nothing, the settlement copies the Dealer's result.
 /// </summary>
 public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger ledger, ILiveRulesCatalog catalog, TimeProvider time)
 {

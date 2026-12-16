@@ -9,7 +9,7 @@ namespace Platform.GameHost.Games.XiDach;
 
 /// <summary>
 /// The public tables' guests on the host that drives the game (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q23–Q28): the crowd's names as last
-/// read, and the plan of a table's next opening — the names game 422's seats hold now (<see cref="CrowdNames"/>, its <c>Crowd:Uses:422:Seats</c>
+/// read, and the plan of a table's next opening — the names the version's seats hold now (<see cref="CrowdNames"/>, its <c>Crowd:Uses:{gid}:Seats</c>
 /// line: one name at one place at a time, across every game), as many as the hour wants (<see cref="BotAudience.OfDay"/>; the game's own day,
 /// and its share of betting guests, under its bot settings — docs/THIET-KE-QUAN-LY-BOT.md §3.2–3.3). Off — the option, no Crowd:Uses line for the
 /// game, or the settings hiding its bots — it plans nothing, and the tables' guests leave at their next opening.

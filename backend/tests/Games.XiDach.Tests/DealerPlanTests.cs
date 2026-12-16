@@ -73,7 +73,7 @@ public sealed class DealerPlanTests
     [Fact]
     public void Chong_non_draws_until_the_target_and_not_past_what_a_hand_may_draw()
     {
-        var most = XiDachVariants.HoangGia.AutoDrawMost;
+        var most = XiDachVariants.AutoDrawTo21.AutoDrawMost;
         Assert.Equal(H("5R", "7R"), AutoDraw.Draws(H("2B", "3B"), 16, most, Next("5R", "7R")));
         Assert.Empty(AutoDraw.Draws(H("KB", "6B"), 16, most, Next()));
         Assert.Equal(H("2R"), AutoDraw.Draws(H("KB", "6B"), 18, most, Next("2R")));
@@ -84,10 +84,6 @@ public sealed class DealerPlanTests
     [Fact]
     public void Chong_non_refuses_a_target_above_the_versions_highest_and_a_highest_above_the_ceiling()
     {
-        // Hoàng Gia's client allows 16 to 18 (Config3966.ts:271-274): a 19 its store let through, or another version's setting, throws.
-        Assert.Equal(18, XiDachVariants.HoangGia.AutoDrawMost);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 19, XiDachVariants.HoangGia.AutoDrawMost, Next("2R")));
-
         // AutoDrawTo21's client allows 16 to 21 (PopupSetting7994.js:44): a 21 draws to 21, a 22 its store let through throws.
         Assert.Equal(21, XiDachVariants.AutoDrawTo21.AutoDrawMost);
         Assert.Equal(H("2R", "3R"), AutoDraw.Draws(H("KB", "6B"), 21, XiDachVariants.AutoDrawTo21.AutoDrawMost, Next("2R", "3R")));
@@ -101,27 +97,27 @@ public sealed class DealerPlanTests
     }
 }
 
-/// <summary>Phase lengths (docs/THIET-KE-XI-HOANG-GIA.md §4.3, §7) against what the client plays in each (docs/HOP-DONG-XI-HOANG-GIA.md §7).</summary>
+/// <summary>Phase lengths (docs/THIET-KE-XI-HOANG-GIA.md §4.3, §7) against what the client plays in each (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §7).</summary>
 public sealed class ClockTests
 {
     [Fact]
     public void A_deal_lasts_as_long_as_the_client_flies_its_cards_and_half_a_second()
     {
-        Assert.Equal(TimeSpan.FromSeconds((0.2 * 11) + 0.7 + 0.5), XiDachTimings.HoangGia.Deal(6, solo: false));
-        Assert.Equal(TimeSpan.FromSeconds((0.15 * 7) + 0.6 + 0.5), XiDachTimings.HoangGia.Deal(4, solo: true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachTimings.HoangGia.Deal(7, solo: false));
+        Assert.Equal(TimeSpan.FromSeconds((0.3 * 11) + 1.6 + 0.5), XiDachTimings.AutoDrawTo21.Deal(6, solo: false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachTimings.AutoDrawTo21.Deal(7, solo: false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachTimings.AutoDrawTo21.Deal(1, solo: false));
     }
 
     [Fact]
     public void The_dealer_turn_lasts_its_lead_its_steps_and_a_margin()
     {
         var plan = DealerPlan.Make(H("9C", "3C"), [new OpenHand(new HandKey(1, 0), 2), new OpenHand(new HandKey(2, 0), 3)], Queue("4C", "2C"));
-        // Reveal 0.75 · draw 2 · check 5.8 · draw 2 · check all 0.
+        // Reveal 1 · draw 1.5 · check 2 · draw 1.5 · check all 0.
         Assert.Equal(
-            [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2.75), TimeSpan.FromSeconds(4.75), TimeSpan.FromSeconds(10.55), TimeSpan.FromSeconds(12.55)],
-            XiDachTimings.HoangGia.StepOffsets(plan, solo: false));
-        Assert.Equal(TimeSpan.FromSeconds(2 + 0.75 + 2 + 5.8 + 2 + 1), XiDachTimings.HoangGia.Host(plan, solo: false));
-        Assert.Equal(TimeSpan.FromSeconds(1.3 + 1), XiDachTimings.HoangGia.Host(null, solo: true));
+            [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(4.5), TimeSpan.FromSeconds(6.5), TimeSpan.FromSeconds(8)],
+            XiDachTimings.AutoDrawTo21.StepOffsets(plan, solo: false));
+        Assert.Equal(TimeSpan.FromSeconds(2 + 1 + 1.5 + 2 + 1.5 + 1), XiDachTimings.AutoDrawTo21.Host(plan, solo: false));
+        Assert.Equal(TimeSpan.FromSeconds(2 + 1), XiDachTimings.AutoDrawTo21.Host(null, solo: false));
     }
 
     [Fact]
@@ -138,21 +134,10 @@ public sealed class ClockTests
     }
 
     [Fact]
-    public void The_draw_phase_leaves_room_for_an_untouched_squeeze_and_chong_non()
+    public void The_end_lasts_longer_when_someone_loses_twice()
     {
-        Assert.True(XiDachTimings.HoangGia.DrawEarliestEnd >= TimeSpan.FromSeconds(12.2));
-        Assert.True(XiDachTimings.HoangGia.Draw - XiDachTimings.HoangGia.AutoDrawLead >= XiDachTimings.HoangGia.DrawEarliestEnd);
-        Assert.Equal(TimeSpan.FromSeconds(6.5), XiDachTimings.HoangGia.Finish(solo: false, doubleLoss: true));
-        Assert.Equal(TimeSpan.FromSeconds(3), XiDachTimings.HoangGia.Finish(solo: true, doubleLoss: false));
-    }
-
-    [Fact]
-    public void A_solo_draw_phase_is_bounded_by_every_hand_turn_with_its_chong_non()
-    {
-        Assert.Equal(TimeSpan.FromSeconds(3 * (15 + 6 + 2.5)), XiDachTimings.HoangGia.SoloDrawMost(3));
-        Assert.Equal(TimeSpan.FromSeconds(15 + 6 + 2.5), XiDachTimings.HoangGia.SoloDrawMost(1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachTimings.HoangGia.SoloDrawMost(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachTimings.HoangGia.SoloDrawMost(4));
+        Assert.Equal(TimeSpan.FromSeconds(5), XiDachTimings.AutoDrawTo21.Finish(solo: false, doubleLoss: false));
+        Assert.Equal(TimeSpan.FromSeconds(6.5), XiDachTimings.AutoDrawTo21.Finish(solo: false, doubleLoss: true));
     }
 
     private static Func<IReadOnlyList<Card>, Card> Queue(params string[] codes)

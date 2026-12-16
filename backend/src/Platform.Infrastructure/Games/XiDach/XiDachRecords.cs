@@ -90,7 +90,7 @@ public sealed record XiDachAnswer(XiDachRefusal? Refusal, BetRefusal? Rule = nul
 }
 
 /// <summary>
-/// A bet request as the client sends it: the TOTALS it wants on its gates (docs/HOP-DONG-XI-HOANG-GIA.md §4) — one gate for a main bet,
+/// A bet request as the client sends it: the TOTALS it wants on its gates (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §4) — one gate for a main bet,
 /// several for side and cross bets, several hands at a solo table. <see cref="CommandId"/> is the client's: a UUID made per command and
 /// kept when the command is sent again (game-network.ts:301-352), so it is the request's idempotency key: the same command again is
 /// applied once, and another command asking a total already taken changes nothing.

@@ -14,7 +14,7 @@ namespace Platform.GameHost.Games.Keno.TwentyOfEighty;
 /// participant: it hands the round over when the host stops), the history its REST reads, the narrator that tells the pages' sockets (a drain
 /// participant too: their sockets go with 1012), and its REST and socket (<see cref="KenoTwentyOfEightyRoutes"/>, mapped by the core as a live
 /// lane's: <see cref="ILiveRoutes"/>), and its chat on the minigame socket (<see cref="KenoTwentyOfEightyChat"/>, its commands declared by the
-/// dialect: ZoneCommands.ForGenerationB) — a room of the core's live chat. Nothing of Keno 415 (<see cref="KenoHosting"/>) is shared or registered here. Registered by the
+/// dialect: ZoneCommands.ForGenerationB) — a room of the core's live chat. Registered by the
 /// portal's games alone (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 2415.
 /// </summary>
 internal static class KenoTwentyOfEightyHosting

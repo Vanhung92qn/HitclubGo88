@@ -53,7 +53,7 @@ public sealed class RandomRoundTests(ITestOutputHelper output)
 
                     if (random.NextBelow(5) == 0)
                     {
-                        cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget, XiDachVariants.HoangGia.AutoDrawMost, draw));
+                        cards[key].AddRange(AutoDraw.Draws(cards[key], AutoDraw.LeastTarget, XiDachVariants.AutoDrawTo21.AutoDrawMost, draw));
                         continue;
                     }
 

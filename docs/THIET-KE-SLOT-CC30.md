@@ -11,7 +11,7 @@ LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án th
 > e2e và mở công tắc dưới đây là lịch sử; các thiết kế respin, cascade, ways, Lộc Mã Như Ý và hướng dẫn thử từng bản đã xoá cùng gói.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
-[`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)
+[`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`lich-su/THIET-KE-KENO.md`](lich-su/THIET-KE-KENO.md)
 §3.1b. Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi chờ chốt · 3 Luật Na Tra và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Lược đồ · 7 Kịch bản hỏng · 8 Dây và REST ·

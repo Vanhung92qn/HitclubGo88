@@ -30,7 +30,7 @@ function familyOf(gameId: number): Family {
 
 const SYSTEMS: Record<string, string> = {
   chan: 'Chắn', coup: 'Cờ Úp', trenduoi: 'Trên Dưới', 'card:1': 'Tiến Lên', 'card:2': 'Sâm Lốc', 'card:4': 'Mậu Binh', 'card:5': 'Liêng',
-  'card:6': 'Poker', 'card:7': 'Xì Tố', 'card:8': 'Phỏm', 'poker:426': 'Poker AOF',
+  'card:6': 'Poker', 'card:7': 'Xì Tố', 'card:8': 'Phỏm',
 }
 
 // The shared day every game started from (CrowdDay.Shared), and a few shapes to start from; the bars stay draggable.
@@ -489,7 +489,7 @@ function Stock({ page }: { page: Page }) {
       <div className="bm-grid2">
         <div className="bm-card">
           <h2>Bot ví — {fmt(w.total)} tài khoản, tiền thật trong sổ</h2>
-          <p className="bm-hint">Dùng chung cho game bài, Poker AOF, slot, Trên Dưới. Chỉnh chi tiết ở trang riêng của từng game.</p>
+          <p className="bm-hint">Dùng chung cho game bài, slot, Trên Dưới. Chỉnh chi tiết ở trang riêng của từng game.</p>
           <div className="bm-hbars">
             {busy.length === 0 && <p className="bm-dim">Không bot ví nào đang bận.</p>}
             {busy.map(([system, n]) => (

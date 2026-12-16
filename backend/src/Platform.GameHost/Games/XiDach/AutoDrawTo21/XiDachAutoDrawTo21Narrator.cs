@@ -17,8 +17,7 @@ namespace Platform.GameHost.Games.XiDach.AutoDrawTo21;
 /// just written (<see cref="Wake"/>), it reads the counters of the tables its sockets watch; a table whose counter moved, or whose next
 /// seeable moment has come (a dealer's step, a phase), is read whole, and each of its sockets is told its own player frame — the whole
 /// state, versioned. A socket whose seat the table ended (rounds without a bet, docs/THIET-KE-XI-HOANG-GIA.md §7.4) is sent away. It
-/// also keeps its watchers' seats alive. Xì Hoàng Gia's narrator told in this client's frames, without its guests or a kept chat (the
-/// bundle asks for no chat history): a copy, as a version keeps its own.
+/// also keeps its watchers' seats alive. It tells no guests and keeps no chat (the bundle asks for no chat history).
 /// </summary>
 internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IXiDachNarrator, IAsyncDisposable
 {

@@ -65,7 +65,7 @@ public sealed class CardTableBanTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The ban is read on the database's clock — the one its until is written on (V542), as Poker AOF's: a host whose
+    /// The ban is read on the database's clock — the one its until is written on (V542): a host whose
     /// clock is an hour behind still deals, at the hold and at the deal of the table stack, a person whose ban ran out a minute ago.
     /// </summary>
     [Fact]

@@ -8,7 +8,7 @@ public readonly record struct HandKey(long PlayerId, int HandNo)
 }
 
 /// <summary>
-/// The rules image's paytable (docs/HOP-DONG-XI-HOANG-GIA.md §11.4) as money: "one eats N" brings back N times the stake and the stake
+/// The rules image's paytable (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §11.4) as money: "one eats N" brings back N times the stake and the stake
 /// (Q7, 2026-11-06). Every amount is whole coins; nothing is divided, so nothing is rounded.
 /// </summary>
 public static class Paytable

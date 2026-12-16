@@ -4,56 +4,19 @@ namespace Games.XiDach;
 /// How long each phase of a version lasts (owner 2026-11-06, Q13, docs/THIET-KE-XI-HOANG-GIA.md §4.3, §7): a value of its
 /// <see cref="XiDachVariant"/>, since each version's client plays its own animations. The client waits for the next phase exactly
 /// <c>nt − svt + 1 s</c>, armed once on entering a phase, and drops every animation not yet started when the phase changes
-/// (docs/HOP-DONG-XI-HOANG-GIA.md §7) — so a phase's end is always known when it starts, and long enough for what the client plays in
+/// (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §7) — so a phase's end is always known when it starts, and long enough for what the client plays in
 /// it. Pure: lengths only, no clock. A length that differs between a solo and a public table is two values; one that grows with the
 /// cards dealt is the client's own formula, kept in seconds so that each version's numbers are computed the way its client computes them.
 /// </summary>
 public sealed record XiDachTimings
 {
     /// <summary>
-    /// Hoàng Gia (gid 422, Sunwin), from the animations of client 3966 — each value as it was before the family had a second version
-    /// (bài vàng X0: <c>tests/Games.XiDach.Tests/TestData/xidach-hoanggia-golden.txt</c>).
-    /// </summary>
-    public static XiDachTimings HoangGia { get; } = new()
-    {
-        Betting = TimeSpan.FromSeconds(15),
-        Draw = TimeSpan.FromSeconds(25),
-        DrawEarliestEnd = TimeSpan.FromSeconds(12.5),
-        DrawQuiet = TimeSpan.FromSeconds(3.5),
-        AutoDrawLead = TimeSpan.FromSeconds(6),
-        NaturalDraw = TimeSpan.FromSeconds(5),
-        SoloTurn = TimeSpan.FromSeconds(15),
-        SoloAfterDraw = TimeSpan.FromSeconds(2.5),
-        SoloAfterStand = TimeSpan.FromSeconds(0.5),
-        Result = TimeSpan.FromSeconds(3.5),
-        End = TimeSpan.FromSeconds(1),
-        HostMargin = TimeSpan.FromSeconds(1),
-        SoloStart = TimeSpan.FromSeconds(1),
-        PublicStart = TimeSpan.FromSeconds(2),
-        SoloEndBetting = TimeSpan.FromSeconds(0.5),
-        PublicEndBetting = TimeSpan.FromSeconds(1),
-        SoloDealStepSeconds = 0.15,
-        SoloDealFlightSeconds = 0.6,
-        PublicDealStepSeconds = 0.2,
-        PublicDealFlightSeconds = 0.7,
-        DealTailSeconds = 0.5,
-        SoloHostLead = TimeSpan.FromSeconds(1.3),
-        PublicHostLead = TimeSpan.FromSeconds(2),
-        RevealStep = TimeSpan.FromSeconds(0.75),
-        DrawStep = TimeSpan.FromSeconds(2),
-        CheckStep = TimeSpan.FromSeconds(3.3 + 2.5),
-        SoloFinishSeconds = 3,
-        PublicFinishSeconds = 5,
-        DoubleLossFinishSeconds = 1.5,
-    };
-
-    /// <summary>
     /// AutoDrawTo21 (canonical id 2422, the gen-B client 7994), from that client's animations (docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.3
     /// W15, §8.9): a deal of <c>0.3·(2N−1) + 0.6</c> s then its own two cards turned over in 1 s (g7994DealState.js:51); no 12.2 s
     /// squeeze — every hand done ends phase 7 early, never sooner than 3.5 s after its last event; a dealer's card 1.01 s; "xét hết"
     /// 1.6 s; the end ≈ 4.81 s (g7994FinishState.js:77-503). Each value at or above what the client plays: a phase that ends early drops
     /// the animations not yet started (the client's waiter, <c>nt − svt + 1 s</c>), one that ends late only waits. It has no solo table
-    /// (<see cref="XiDachVariant.HasSolo"/>): the solo values are Hoàng Gia's, never read.
+    /// (<see cref="XiDachVariant.HasSolo"/>): the solo values are never read.
     /// </summary>
     public static XiDachTimings AutoDrawTo21 { get; } = new()
     {

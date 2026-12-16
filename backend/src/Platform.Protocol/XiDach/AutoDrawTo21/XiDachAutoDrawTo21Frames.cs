@@ -8,8 +8,8 @@ namespace Platform.Protocol.XiDach.AutoDrawTo21;
 /// the client spells it. Client sources are cited as the contract cites them: KNS = scripts/T205/ktNetworkGameState.js, GS =
 /// scripts/T456/gameState7994.js, CFG = scripts/T456/config7994.js, and under subgames/ktek_rng_7994/scripts/: KI = T205/ktIndex.js, KPM =
 /// T206/ktPublicModel.js, KT = T206/ktTable.js, PLY = T206/ktPlayer.js, GAME = T457/g7994Game.js, TBL = T457/g7994Table.js, CUR =
-/// T457/g7994CurrentPlayer.js, FST = T458/g7994FinishState.js, HIS = T454/G7994DialogHistory.js, TOP = T454/G7994DialogTopWiner.js. Unlike
-/// Xì Hoàng Gia's 3966, the game speaks the Ktek framework's frames: a command is answered by <c>state-update</c>, a table frame and a player
+/// T457/g7994CurrentPlayer.js, FST = T458/g7994FinishState.js, HIS = T454/G7994DialogHistory.js, TOP = T454/G7994DialogTopWiner.js. The game
+/// speaks the Ktek framework's frames: a command is answered by <c>state-update</c>, a table frame and a player
 /// frame each count their own <c>version</c>, an error is <c>error-pushed</c>.
 /// </summary>
 public static class XiDachAutoDrawTo21Wire
@@ -83,7 +83,7 @@ public static class XiDachAutoDrawTo21Wire
     public const string MaySideBet = "sbt";
     public const string MayDraw = "dc";
 
-    /// <summary>"Dằn": the stand button checks STAND_CARD, <c>sc</c> (CMD:569-578) — not <c>sdc</c>, which is Xì Hoàng Gia's.</summary>
+    /// <summary>"Dằn": the stand button checks STAND_CARD, <c>sc</c> (CMD:569-578).</summary>
     public const string MayStand = "sc";
 
     // The round's phases, cs (GS:213-227).

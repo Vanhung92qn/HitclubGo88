@@ -80,7 +80,7 @@ internal static partial class Cc30Rest
             provider.GetRequiredService<ILedgerAccounts>(),
             provider.GetRequiredService<DatabaseWork>(),
             provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Cc30Rest))))
-            // The two paths more than one game calls, each game's answer found by its id (docs/THIET-KE-KENO.md §3.1b).
+            // The two paths more than one game calls, each game's answer found by its id (docs/lich-su/THIET-KE-KENO.md §3.1b).
             .AddSingleton<Cc30SharedRoutes>();
 
     public static WebApplication MapCc30Rest(this WebApplication app)
@@ -294,7 +294,7 @@ internal sealed record Reply<T>([property: JsonPropertyName("data")] T Data);
 internal sealed record Cc30RestServices(ICc30Dialect Dialect, ILedgerAccounts Ledger, DatabaseWork Database, ILogger Logger);
 
 /// <summary>
-/// The two REST paths more than one cc30 game calls (docs/THIET-KE-KENO.md §3.1b) — the statistics popup's, whose game is its <c>gameId</c>, and the
+/// The two REST paths more than one cc30 game calls (docs/lich-su/THIET-KE-KENO.md §3.1b) — the statistics popup's, whose game is its <c>gameId</c>, and the
 /// jackpot history's, whose game is its <c>serviceId</c> ("ktrng_" + GAME_ID: PopupAnalytic3959.ts:141, PopupJackpotHistory3959.ts:134,
 /// PopupAnalytic3995.ts:342, PopupHistoryJP3995.ts:177) — each game's answer found by that id. A game adds its answers when the host maps its
 /// calls, before the host serves; the paths are mapped once (<see cref="Cc30Rest.MapCc30Rest"/>), and each answer decides its own token (Roulette's

@@ -14,13 +14,13 @@ internal sealed record XiDachRacer(long PlayerId, string DisplayName, long Total
 /// <summary>
 /// The day's top winners shown beside the real ones (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q29: as Baccarat's — BaccaratVirtualTop): the
 /// leader ends the day at about 300 million to a billion, the k-th about the leader's × k^-1.2, a real player ranked among them by amount.
-/// Display only (<see cref="XiDachBotOptions.VirtualTopEnabled"/>): the crowd's names the bot layer gives game 422's top for the business day
-/// (<see cref="CrowdNames"/>, Crowd:Uses:422:Racers) — never seated as guests that day —, at most <see cref="Racers"/> of them, each heading for
+/// Display only (<see cref="XiDachBotOptions.VirtualTopEnabled"/>): the crowd's names the bot layer gives the version's top for the business day
+/// (<see cref="CrowdNames"/>, its Crowd:Uses:{gid}:Racers line) — never seated as guests that day —, at most <see cref="Racers"/> of them, each heading for
 /// its own day's total along the day's shape (<see cref="BotAudience.OfDay"/>: the evening counts most), a little up and down from minute to
 /// minute. A pure function of the day and the time over the day's names, read once a day: no row is written, every host shows the same.
 /// </summary>
 /// <remarks>
-/// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in Xì Hoàng Gia's top answer (<c>getTopWinnersInfo</c>, XiDachHoangGiaRest) — never in
+/// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in the version's top answer — never in
 /// chat, announcements, other rankings, history, reports or anything persisted. A real player always keeps its real amount.
 /// </remarks>
 /// <param name="gameId">The version's gid: its line of the crowd's split and its bot settings.</param>

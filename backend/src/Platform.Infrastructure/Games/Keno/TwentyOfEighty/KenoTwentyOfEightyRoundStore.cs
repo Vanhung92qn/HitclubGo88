@@ -17,8 +17,7 @@ namespace Platform.Infrastructure.Games.Keno.TwentyOfEighty;
 /// Keno 2415's rounds in the database (V690; docs/cong/go88/HOP-DONG-KENO.md §3.3): the round IS its row. Every transition is an UPDATE
 /// conditional on the status it leaves, checked to touch one row (CLAUDE.md rule 18), fenced by the lease epoch the driver holds;
 /// transitions that move money do it in the same ledger transaction (<see cref="PostgresLedger.PostWithinLockedAsync"/>). A transition
-/// that does not apply returns false and changes nothing: the caller reads the round again and decides from what it finds. The pattern is
-/// Keno 415's store; nothing of 415's is read or written (the lead, 2026-12-16).
+/// that does not apply returns false and changes nothing: the caller reads the round again and decides from what it finds.
 /// </summary>
 /// <remarks>
 /// A house game: every bet stands alone against house_capital. A round holds no balls until its CLOSE draws them, and nothing changes once
@@ -34,7 +33,7 @@ public sealed partial class KenoTwentyOfEightyRoundStore(
     IConfiguration? configuration = null,
     ILogger<KenoTwentyOfEightyRoundStore>? logger = null) : IKenoTwentyOfEightyRoundStore
 {
-    /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Keno 415's are (two seconds).</summary>
+    /// <summary>The lease's statements and the driver's reads: one row by its key, bounded (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
     private const short GameId = TwentyOfEightyGame.GameId;
@@ -54,7 +53,7 @@ public sealed partial class KenoTwentyOfEightyRoundStore(
     public TwentyOfEightySchedule Schedule { get; init; } = TwentyOfEightySchedule.Game;
 
     // ---------------------------------------------------------------------------------------------------------------------
-    // The lease (as Keno 415's, for this game and its own rounds)
+    // The lease (this game's, over its own rounds)
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -906,7 +905,7 @@ public sealed partial class KenoTwentyOfEightyRoundStore(
         reader.GetFieldValue<DateTimeOffset>(7));
 
     // ---------------------------------------------------------------------------------------------------------------------
-    // The fence and parameters (as Keno 415's, for game.keno_twenty_of_eighty_round)
+    // The fence and parameters (game.keno_twenty_of_eighty_round)
     // ---------------------------------------------------------------------------------------------------------------------
 
     private static string HeldBy(string? round, string holder, string epoch, string game, string? and = null) => $"""

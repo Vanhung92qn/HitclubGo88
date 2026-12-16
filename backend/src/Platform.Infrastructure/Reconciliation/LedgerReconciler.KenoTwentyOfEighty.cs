@@ -10,8 +10,7 @@ namespace Platform.Infrastructure.Reconciliation;
 
 // Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md; the money path of KenoTwentyOfEightyRoundStore): its rounds keep their money in their own escrow
 // (keno_twenty_of_eighty_round_escrow, owner = round id) and every ledger transaction of a round references it (KenoTwentyOfEightyRound, round
-// id). Keno 415's checks (LedgerReconciler.Keno.cs) without its tickets, gate totals and jackpots — this version has none of them —, on its own
-// tables: nothing of 415's is read here, nothing of 2415's there.
+// id).
 public sealed class KenoTwentyOfEightyReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -34,7 +33,7 @@ public sealed class KenoTwentyOfEightyReconciliation : IReconciliationCheckSet
             (run, cancellationToken) => CollectResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
     ];
 
-    /// <summary>How far back rounds are settled again: as Keno 415's, what this one run reads stays small.</summary>
+    /// <summary>How far back rounds are settled again: what this one run reads stays small.</summary>
     private static readonly TimeSpan ResettleWindow = TimeSpan.FromDays(2);
 
     /// <summary>

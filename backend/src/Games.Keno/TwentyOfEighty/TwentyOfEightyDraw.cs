@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 namespace Games.Keno.TwentyOfEighty;
 
 /// <summary>
-/// Where every random choice of a round of Keno 2415 comes from: injected, so the rules hold no randomness of their own. The version's
-/// own, as every type of it: nothing of the version reads a type of Keno 415 (docs/cong/go88/HOP-DONG-KENO.md; CLAUDE.md §9).
+/// Where every random choice of a round of Keno 2415 comes from: injected, so the rules hold no randomness of their own
+/// (docs/cong/go88/HOP-DONG-KENO.md).
 /// </summary>
 public interface ITwentyOfEightyRandomSource
 {
@@ -91,7 +91,7 @@ public sealed class TwentyOfEightyDraw
 
     /// <summary>
     /// The draw of exactly these twenty balls, their fall order shuffled by <paramref name="source"/> (the admin sets which balls, never their
-    /// order: docs/THIET-KE-KENO.md §4.7 step 1).
+    /// order: docs/lich-su/THIET-KE-KENO.md §4.7 step 1).
     /// </summary>
     public static TwentyOfEightyDraw Shuffled(IEnumerable<int> balls, ITwentyOfEightyRandomSource source)
     {

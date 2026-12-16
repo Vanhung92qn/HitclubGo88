@@ -23,15 +23,14 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
     public async Task A_store_is_never_made_for_an_id_that_names_no_version_of_the_game()
     {
         // The store's values (chống non's highest, the phases) are its version's: an id XiDachVariants does not know is refused before
-        // anything is read or written — the clients' gids 7994 and 3966 too.
+        // anything is read or written — the client's gid 7994 too.
         await using var db = await fixture.CreateDatabaseAsync();
-        foreach (var id in new short[] { 7994, 3966, 400, 0 })
+        foreach (var id in new short[] { 7994, 422, 400, 0 })
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new XiDachRoundStore(db.App, db.Ledger, id));
         }
 
-        Assert.Same(XiDachVariants.HoangGia, new XiDachRoundStore(db.App, db.Ledger, GameId).Variant);
-        Assert.Same(XiDachVariants.AutoDrawTo21, new XiDachRoundStore(db.App, db.Ledger, XiDachVariants.AutoDrawTo21GameId).Variant);
+        Assert.Same(XiDachVariants.AutoDrawTo21, new XiDachRoundStore(db.App, db.Ledger, GameId).Variant);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -197,9 +196,9 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(["AB", "KC"], dealt.Hands.Single(h => h.Key.PlayerId == a.Id).Cards.Select(c => c.Code));
         Assert.Equal(2, dealt.Hands.Single(h => h.Key.PlayerId == a.Id).DealerCount);
         Assert.Null(dealt.Hands.Single(h => h.Key.PlayerId == b.Id).DealerCount);
-        Assert.Equal(dealt.DealtAt + XiDachTimings.HoangGia.Deal(3, solo: false), dealt.DrawAt);
-        Assert.Equal(dealt.DrawAt + XiDachTimings.HoangGia.Draw, dealt.HostAt);
-        Assert.Equal(dealt.HostAt - XiDachTimings.HoangGia.AutoDrawLead, dealt.AutoDrawAt);
+        Assert.Equal(dealt.DealtAt + XiDachTimings.AutoDrawTo21.Deal(3, solo: false), dealt.DrawAt);
+        Assert.Equal(dealt.DrawAt + XiDachTimings.AutoDrawTo21.Draw, dealt.HostAt);
+        Assert.Equal(dealt.HostAt - XiDachTimings.AutoDrawTo21.AutoDrawLead, dealt.AutoDrawAt);
         Assert.Equal(
             $"{a.Id}:0,{b.Id}:0,{idle.Id}:1",
             await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || idle_rounds, ',' ORDER BY player_id) FROM game.xidach_seat WHERE table_id = {table}"));
@@ -230,7 +229,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_draw_phase_ends_early_once_every_hand_is_done_but_never_before_the_squeeze()
+    public async Task The_draw_phase_ends_early_once_every_hand_is_done_but_never_before_its_earliest_end()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
@@ -249,7 +248,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
         var stood = await world.RoundAsync(round, Ct);
-        Assert.Equal(stood.DrawAt + XiDachTimings.HoangGia.DrawEarliestEnd, stood.HostAt);
+        Assert.Equal(stood.DrawAt + XiDachTimings.AutoDrawTo21.DrawEarliestEnd, stood.HostAt);
     }
 
     [Fact]
@@ -432,60 +431,6 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.True((await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == other.Id).Stood);
     }
 
-    [Fact]
-    public async Task A_solo_round_plays_its_hands_in_turn_and_chong_non_draws_at_a_turn_end()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await CreateAsync(db, Ct);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var (player, table) = await world.SoloAsync(1_000_000, Ct);
-        var round = await world.BettingAsync(lease, table, Ct);
-
-        // The left hand needs the middle one (Q17): both in one request, the middle first whatever the order sent.
-        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "m", MainBet(10_000, hand: 1), MainBet(10_000, hand: 0)));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.ConfirmBetsAsync(round, player.Id, Ct));
-
-        // Middle 2♥ 3♦ · left 10♠ 9♦ · dealer 9♣ 7♥ (16); the middle draws a 4♠, "chống non" a 7♣ (16); the dealer checks the middle
-        // alone at 16, draws a 5♥ (21) and takes the left.
-        var deck = new ScriptedDeck("2C", "MB", "9H", "3R", "9R", "7C", "4B", "7H", "5C");
-        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
-        var dealt = await world.RoundAsync(round, Ct);
-        Assert.Equal(0, dealt.TurnHand);
-        Assert.Equal(dealt.DrawAt + XiDachTimings.HoangGia.SoloTurn, dealt.TurnEndsAt);
-
-        await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 1, Command(), deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, Command(), deck, Ct));
-        Assert.False(await world.Store.EndSoloTurnAsync(lease, round, deck, Ct));
-
-        await world.ShiftAsync(round, TimeSpan.FromSeconds(10), Ct);
-        Assert.True(await world.Store.EndSoloTurnAsync(lease, round, deck, Ct));
-        var moved = await world.RoundAsync(round, Ct);
-        var middle = moved.Hands.Single(h => h.Key.HandNo == 0);
-        Assert.Equal(["2C", "3R", "4B", "7H"], middle.Cards.Select(c => c.Code));
-        Assert.True(middle is { AutoDrawn: true, Stood: true });
-        Assert.Equal(1, moved.TurnHand);
-
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 0, Command(), deck, Ct));
-
-        // 🔴 A "Dằn" meant for the middle, arriving just after its turn ran out, finds the left hand's turn not begun (its bar starts 2.5 s on,
-        // after the middle's draw is shown): refused — the left hand is not stood behind the player's back (review 2026-11-06, M1).
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.StandAsync(round, player.Id, Command(), Ct));
-        Assert.False((await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.HandNo == 1).Stood);
-        await world.ShiftAsync(round, XiDachTimings.HoangGia.SoloAfterDraw, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
-        var stood = await world.RoundAsync(round, Ct);
-        Assert.Null(stood.TurnHand);
-        Assert.True(stood.HostAt < moved.HostAt);
-
-        await world.PlanAsync(lease, round, deck, Ct);
-        await world.SettleAsync(lease, round, Ct);
-
-        // The middle ties at 16 (its 10,000 back), the left's 19 loses to 21.
-        Assert.Equal(990_000, await world.BalanceAsync(player.Main, Ct));
-        Assert.Equal(0, deck.Left);
-    }
-
     /// <summary>
     /// 🔴 A driver late for "chống non" — its host lost around auto_draw_at, the next one here after host_at — still gives it when the dealer's turn is
     /// laid: the hand of a player whose setting was on when it was due draws to its score, and only that one; a setting turned on after its moment does
@@ -528,36 +473,9 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// 🔴 At a solo table with no driver through its turns, the dealer's turn laid at host_at gives every hand the "chống non" its turn's end would have
-    /// — to 16, always on there — before it stands (review 2026-11-06, M3).
-    /// </summary>
-    [Fact]
-    public async Task A_solo_table_whose_turns_no_driver_ended_draws_every_hand_to_16_when_the_dealers_turn_is_laid()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await CreateAsync(db, Ct);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var (player, table) = await world.SoloAsync(1_000_000, Ct);
-        var round = await world.BettingAsync(lease, table, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "m", MainBet(10_000, hand: 0), MainBet(10_000, hand: 1)));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.ConfirmBetsAsync(round, player.Id, Ct));
-
-        // Middle 2♥ 3♦ (5) · left 4♠ 2♣ (6) · dealer 9♣ 7♥ (16); the middle draws 10♠ 2♠ (17), the left 10♦ (16); then whatever the dealer draws.
-        var deck = new ScriptedDeck("2C", "4B", "9H", "3R", "2H", "7C", "MB", "2B", "MR", "3B", "4C", "5H");
-        await world.DealAsync(lease, round, deck, Ct);
-        await world.PlanAsync(lease, round, deck, Ct);
-
-        var planned = await world.RoundAsync(round, Ct);
-        Assert.Equal(["2C", "3R", "MB", "2B"], planned.Hands.Single(h => h.Key.HandNo == 0).Cards.Select(c => c.Code));
-        Assert.Equal(["4B", "2H", "MR"], planned.Hands.Single(h => h.Key.HandNo == 1).Cards.Select(c => c.Code));
-        Assert.All(planned.Hands, hand => Assert.True(hand is { AutoDrawn: true, Stood: true }));
-        await world.SettleAsync(lease, round, Ct);
-    }
-
-    /// <summary>
-    /// 🔴 A dealer's natural ends every hand at the deal — nobody has a turn to draw (Q5) —, so the plan's "chống non" draws for none of them: not a solo
-    /// hand (always on there), not a public hand whose player turned it on. Each keeps its two cards and loses twice to the Xì Bàng (e2e of step J4,
-    /// 2026-11-06: a solo hand drew to 16 after the dealer's Xì Bàng). The script holds no card past the deal: one more asked would throw.
+    /// 🔴 A dealer's natural ends every hand at the deal — nobody has a turn to draw (Q5) —, so the plan's "chống non" draws for none of them, not
+    /// even a hand whose player turned it on: it keeps its two cards and loses to the dealer's Xì Dách. The script holds no card past the deal: one
+    /// more asked would throw.
     /// </summary>
     [Fact]
     public async Task A_dealers_natural_leaves_every_hand_as_dealt_and_the_plan_draws_none()
@@ -565,21 +483,6 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-
-        var (player, solo) = await world.SoloAsync(1_000_000, Ct);
-        var soloRound = await world.BettingAsync(lease, solo, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(soloRound, solo, player, "m", MainBet(10_000)));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.ConfirmBetsAsync(soloRound, player.Id, Ct));
-
-        // Middle 10♠ 4♦ (14) · dealer A♥ A♣: a Xì Bàng.
-        var soloDeck = new ScriptedDeck("MB", "AC", "4R", "AH");
-        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, soloRound, soloDeck, Ct));
-        await world.PlanAsync(lease, soloRound, soloDeck, Ct);
-        var soloHand = (await world.RoundAsync(soloRound, Ct)).Hands.Single();
-        Assert.Equal(["MB", "4R"], soloHand.Cards.Select(c => c.Code));
-        Assert.False(soloHand.AutoDrawn);
-        await world.SettleAsync(lease, soloRound, Ct);
-        Assert.Equal(980_000, await world.BalanceAsync(player.Main, Ct));
 
         var table = await world.PublicTableAsync(cancellationToken: Ct);
         var a = await world.SeatedAsync(table, 100_000, Ct);

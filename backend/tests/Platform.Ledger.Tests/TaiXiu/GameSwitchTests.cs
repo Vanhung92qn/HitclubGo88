@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 58;
+    internal const long BaseStreamSwitches = 55;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -48,13 +48,10 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // V060), Poker (6, V110), Xì Tố (7, V120), Phỏm (8, V070) — and of Rồng Hổ (507, V100), Lô Đề's two (302, 303, V130)
         // and Baccarat Kim Tài (420, V150), the mini slots' three (199, 202, 219, V170), Trên Dưới (206, V180), Roulette 3D (427, V190), Aviator (506, V200) and Thần Tài (204, V220), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
         // card games' and the others here: each opens with its game-switch open).
-        // And Keno (415, V240), closed too.
         // And Thần Tài (204, V220), closed too.
         // And Thủy Cung (205, V223), closed too.
         // And Na Tra (421, V280), closed too.
-        // And Xì Hoàng Gia (422, V260), closed too.
         // And Avenger (218, V224), closed too.
-        // And Poker AOF (426, V310), closed too.
         // And Ông Đồ (418, V283), closed too.
         // And Bắn Cá (400, V340), closed too.
         // And Hải Tặc (217, V225), closed too.
@@ -357,13 +354,10 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
         // V028), Xóc Đĩa's two (V023, V027), the six card games' of the lanes (V051, V080, V060, V110, V120, V070), Rồng Hổ's
         // (V100), Lô Đề's two (V130), Baccarat's (V150), the mini slots' three (V170), Trên Dưới's (V180), Roulette's (V190), Aviator's (V200), as before.
-        // And Keno's (V240).
         // And Thần Tài's (V220).
         // And Thủy Cung's (V223).
         // And Na Tra's (V280).
-        // And Xì Hoàng Gia's (V260).
         // And Avenger's (V224).
-        // And Poker AOF's (V310).
         // And Ông Đồ's (V283).
         // And Bắn Cá's (V340).
         // And Hải Tặc's (V225).

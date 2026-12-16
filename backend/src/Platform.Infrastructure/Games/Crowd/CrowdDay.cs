@@ -3,7 +3,7 @@ namespace Platform.Infrastructure.Games.Crowd;
 /// <summary>
 /// The shape of a day, per mille of a room's fullest, at each local hour — what a game's crowd scales by (docs/THIET-KE-QUAN-LY-BOT.md §3.2).
 /// A game has its own (the bot settings' <c>day_permille</c>); <see cref="Shared"/> is the one every game had before, and still
-/// the one the wallet bots, the slot bots' spin rate, Trên Dưới, Poker AOF and the card pools go by (never edited).
+/// the one the wallet bots, the slot bots' spin rate, Trên Dưới and the card pools go by (never edited).
 /// </summary>
 public static class CrowdDay
 {

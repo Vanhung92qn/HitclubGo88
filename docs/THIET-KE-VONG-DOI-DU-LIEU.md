@@ -1073,7 +1073,6 @@ lớn lên, planner có thể lật sang bắt đầu từ tài khoản như Tà
 | `BaccaratRoundPaidEachPlayerItsReturn` | `BaccaratRoundPaidSql` | `BaccaratRound` | 1 ms | theo dõi |
 | `BauCuaRoundPaidEachPlayerItsReturn` | `BauCuaRoundPaidSql` | `BauCuaRound` | 1 ms | theo dõi |
 | `ChanRoundPaidEachSeatItsNet` | `ChanRoundPaidSql` | `ChanRound` | 1 ms | theo dõi |
-| `KenoRoundPaidEachPlayerItsReturn` | `KenoRoundPaidSql` | `KenoRound` | 1 ms | theo dõi |
 | `LoDeDrawPaidEachBuyerItsReturn` | `LoDeDrawPaidSql` | `LoDeDraw` | 1 ms | theo dõi |
 | `RongHoRoundPaidEachPlayerItsReturn` | `RongHoRoundPaidSql` | `RongHoRound` | 1 ms | theo dõi |
 | `RouletteRoundPaidEachPlayerItsReturn` | `RouletteRoundPaidSql` | `RouletteRound` | 1 ms | theo dõi |

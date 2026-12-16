@@ -61,38 +61,42 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_set_xi_bang_is_dealt_at_once_reached_at_the_deal_and_every_hand_of_a_solo_table_loses_twice()
+    public async Task A_set_xi_bang_is_dealt_at_once_reached_at_the_deal_and_every_hand_loses_twice()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct, SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var (player, table) = await world.SoloAsync(1_000_000, Ct);
+        var table = await world.PublicTableAsync(1, Ct);
+        var a = await world.SeatedAsync(table, 1_000_000, Ct);
+        var b = await world.SeatedAsync(table, 1_000_000, Ct);
         var round = await world.BettingAsync(lease, table, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, Command(), MainBet(10_000, hand: 0), MainBet(10_000, hand: 1)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, Command(), MainBet(10_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, b, Command(), MainBet(10_000)));
         var order = await world.SetResultAsync(table, HandKind.DoubleAces, null, pair: true, Ct);
 
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("2C", "MB", "9H", "3R", "9R", "7C"), Ct));
         var dealt = await world.RoundAsync(round, Ct);
         Assert.Equal(HandKind.DoubleAces, Hand.Of(dealt.DealerCards).Kind);
         Assert.True(dealt.Steered);
-        Assert.Null(dealt.TurnHand);
         Assert.All(dealt.Hands, hand => Assert.Equal(2, hand.DealerCount));
         Assert.Equal(((short)2, (long?)round, (bool?)true, (string?)null), await world.SetResultRowAsync(order!.Value, Ct));
 
         await PlanFairlyAsync(world, lease, round);
         await world.SettleAsync(lease, round, Ct);
-        Assert.Equal(1_000_000 - 40_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(1_000_000 - 20_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(1_000_000 - 20_000, await world.BalanceAsync(b.Main, Ct));
         Assert.Equal(0, await world.EscrowAsync(round, Ct));
         await AssertReconciledAsync(db);
     }
 
     [Fact]
-    public async Task A_set_twenty_one_at_a_solo_table_is_drawn_to_by_the_dealer_s_own_plan()
+    public async Task A_set_twenty_one_is_drawn_to_by_the_dealer_s_own_plan()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct, SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var (player, table) = await world.SoloAsync(1_000_000, Ct);
+        var table = await world.PublicTableAsync(1, Ct);
+        var player = await world.SeatedAsync(table, 1_000_000, Ct);
         var round = await world.BettingAsync(lease, table, Ct);
         Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, Command(), MainBet(10_000)));
         var order = await world.SetResultAsync(table, HandKind.Point, 21, pair: false, Ct);
@@ -108,7 +112,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         Assert.NotNull(laid.Plan());
         Assert.Equal(((short)2, (long?)round, (bool?)true, (string?)null), await world.SetResultRowAsync(order!.Value, Ct));
 
-        // The middle stood at 5: under age, it loses once whatever the dealer does.
+        // The hand stood at 5: under age, it loses once whatever the dealer does.
         await world.SettleAsync(lease, round, Ct);
         Assert.Equal(990_000, await world.BalanceAsync(player.Main, Ct));
         await AssertReconciledAsync(db);
@@ -400,12 +404,13 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct, SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var (player, table) = await world.SoloAsync(1_000_000, Ct);
+        var table = await world.PublicTableAsync(1, Ct);
+        var player = await world.SeatedAsync(table, 1_000_000, Ct);
         var round = await world.BettingAsync(lease, table, Ct);
         Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, Command(), MainBet(10_000)));
         var order = await world.SetResultAsync(table, HandKind.Busted, null, pair: false, Ct);
 
-        // The middle A♠ K♥: a Xì Dách. The dealer's fair two 9♣ 7♥.
+        // The hand A♠ K♥: a Xì Dách. The dealer's fair two 9♣ 7♥.
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("AB", "9H", "KC", "7C"), Ct));
         var dealt = await world.RoundAsync(round, Ct);
         Assert.Equal(["9H", "7C"], dealt.DealerCards.Select(c => c.Code));

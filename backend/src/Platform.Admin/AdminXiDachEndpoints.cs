@@ -8,8 +8,8 @@ using Platform.Infrastructure.Hosting.Modules;
 namespace Platform.Admin;
 
 /// <summary>
-/// The admin panel's Xì Dách page, "Chỉnh cầu → Xì Hoàng Gia" (docs/THIET-KE-XI-HOANG-GIA.md §18), for each version of
-/// <see cref="XiDachVariants.All"/> by its gid — Xì Hoàng Gia's is 422 (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2):
+/// The admin panel's Xì Dách page (docs/THIET-KE-XI-HOANG-GIA.md §18), for each version of <see cref="XiDachVariants.All"/> by its gid
+/// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2):
 /// <list type="bullet">
 /// <item><c>GET /api/admin/games/{id}/xidach-table</c> — the board: every public table and every solo table in use, each with its newest
 ///   round (the dealer's cards, the hands, the bets), its pending set result; the people; the newest set results; sixty settled rounds.
@@ -182,7 +182,7 @@ public static class AdminXiDachEndpoints
     public sealed record XiDachResultResponse(long Id);
 }
 
-/// <summary>Xì Dách Hoàng Gia's admin block: its back-office service and endpoints.</summary>
+/// <summary>Xì Dách's admin block: its back-office service and endpoints.</summary>
 internal sealed class XiDachAdminModule : IAdminModule
 {
     public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<XiDachResultAdmin>();

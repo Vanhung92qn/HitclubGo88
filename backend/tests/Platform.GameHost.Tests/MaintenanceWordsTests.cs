@@ -15,12 +15,12 @@ public sealed class MaintenanceWordsTests
 
     /// <summary>
     /// Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730; less 13, 402 and 408: V731; less the
-    /// sixteen slot games of V732).
+    /// sixteen slot games of V732; less 415, 422 and 426: V733).
     /// </summary>
     private static readonly short[] ProductionGames =
     [
         1, 2, 4, 5, 6, 7, 8, 9, 12, 14, 16, 100, 199, 206, 302, 303, 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 400, 407,
-        415, 420, 422, 426, 427, 435, 506, 507,
+        420, 427, 435, 506, 507,
     ];
 
     [Fact]
@@ -41,12 +41,12 @@ public sealed class MaintenanceWordsTests
     [Fact]
     public void Every_game_production_runs_has_a_name_of_its_own()
     {
-        // The lobby history names every game but three (302, 303, 426), which the schedule names itself; "Game bài", its name for a game it
+        // The lobby history names every game but two (302, 303), which the schedule names itself; "Game bài", its name for a game it
         // does not know, is never told as a game's.
         var names = ProductionGames.Select(MaintenanceWords.NameOf).ToArray();
         Assert.All(names, name => Assert.False(name.StartsWith("Game ", StringComparison.Ordinal), name));
         Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(("Lô Đề", "Lô Đề Nhanh", "Poker AOF"), (MaintenanceWords.NameOf(302), MaintenanceWords.NameOf(303), MaintenanceWords.NameOf(426)));
+        Assert.Equal(("Lô Đề", "Lô Đề Nhanh"), (MaintenanceWords.NameOf(302), MaintenanceWords.NameOf(303)));
     }
 
     [Fact]

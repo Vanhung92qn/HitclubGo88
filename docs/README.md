@@ -112,7 +112,6 @@ game có công tắc mà thiếu dòng.
 | Rồng Hổ | 507 | [RONG-HO](HOP-DONG-RONG-HO.md) | [RONG-HO](THIET-KE-RONG-HO.md) | |
 | Baccarat Kim Tài | 420 | [BACCARAT](HOP-DONG-BACCARAT.md) | [BACCARAT](THIET-KE-BACCARAT.md) | |
 | Roulette 3D | 427 | [ROULETTE](HOP-DONG-ROULETTE.md) | [ROULETTE](THIET-KE-ROULETTE.md) | |
-| Keno | 415 | [KENO](HOP-DONG-KENO.md) | [KENO](THIET-KE-KENO.md) | |
 | Keno 2415 — bản Hitclub/Go88 (20 bi trong 80, 19 cửa theo tổng, không vé), **chỉ cho cổng đời B**: client gửi 129873 (`vgkn_1003`), REST `/keno/` + socket `/ws/keno`. Có trên mọi database, đóng (V690); host, dây, chat, trang admin, đối soát xong 16/12 (nhánh `game/keno2415`); lead giữ đóng tới khi vá client K2 phát hành; dây Sunwin không phát. | 2415 | [go88/KENO](cong/go88/HOP-DONG-KENO.md) | [go88/KENO](cong/go88/HOP-DONG-KENO.md) §13 | |
 | Aviator (Sun Phụng) | 506 | [AVIATOR](HOP-DONG-AVIATOR.md) | [AVIATOR](THIET-KE-AVIATOR.md) | |
 | Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ; hũ mô hình A ở mốc ×1.000, Tắt), **chỉ cho cổng đời B**: client gửi 221; dây đời B `MiniGame/aviatorPlugin` có (gói 1, 2026-12-16), sảnh `10000` + REST `vgmn_221` và admin chưa. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR đời B](cong/go88/HOP-DONG-AVIATOR.md) · [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
@@ -137,8 +136,6 @@ game có công tắc mà thiếu dòng.
 | Poker Texas Hold'em | 6 | [POKER](HOP-DONG-POKER.md) | [POKER](THIET-KE-POKER.md) | |
 | Xì Tố | 7 | [XI-TO](HOP-DONG-XI-TO.md) | [XI-TO](THIET-KE-XI-TO.md) | |
 | Xì Tố UncappedThreeStreets — bản Hitclub/Go88 (không trần tố, tố từ lá thứ ba), **chỉ cho cổng đời B**: client gửi 7; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2007 | [XI-TO](HOP-DONG-XI-TO.md) (dây Sunwin) · [go88/HOP-DONG-XI-TO](cong/go88/HOP-DONG-XI-TO.md) | [SO-LUAT-NHOM-A §16.1](cong/SO-LUAT-NHOM-A.md) | |
-| Poker AOF | 426 | [POKER-AOF](HOP-DONG-POKER-AOF.md) | [POKER-AOF](THIET-KE-POKER-AOF.md) | |
-| Xì Dách — Hoàng Gia | 422 | [XI-HOANG-GIA](HOP-DONG-XI-HOANG-GIA.md) | [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) | |
 | Xì Dách AutoDrawTo21 — bản đời B (chống non tới 21, không bàn solo), **chỉ cho cổng đời B**: client 7994 (`ktek_rng_7994`) trên cửa cc30. Có trên mọi database, đóng (V721); dây 7994 đã nối (X4), chạy ở cả Hitclub và Go88; khách/bot tắt (nợ). | 2422 | [cong/go88/HOP-DONG-XI-DACH](cong/go88/HOP-DONG-XI-DACH.md) | [cong/THIET-KE-XI-DACH-DOI-B](cong/THIET-KE-XI-DACH-DOI-B.md) · [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) (luật chung của họ) | |
 
 ### 3.3 Slot, game một người, Bắn Cá
@@ -181,4 +178,4 @@ Không có trong danh mục: Ba Cây — client Sunwin không có game này; lu�
 | `huong-dan-thu/` | Hướng dẫn chủ dự án thử từng game (cột "Hướng dẫn thử" ở mục 3) |
 | `nhat-ky/` | Nhật ký các tháng đã qua, mỗi tháng một tệp |
 | `soat/` | Biên bản soát đối kháng của P5, P6 |
-| `lich-su/` | Tệp hết vai trò: bàn giao cũ, trinh sát socket Dual, thiết kế đám đông Sicbo cũ; `BACKUPMEMORY/` là bản chụp memory của agent đời trước |
+| `lich-su/` | Tệp hết vai trò: bàn giao cũ, trinh sát socket Dual, thiết kế đám đông Sicbo cũ, tài liệu của game đã bỏ mà game còn chạy dẫn về (Keno 415, hợp đồng dây Xì Hoàng Gia 422); `BACKUPMEMORY/` là bản chụp memory của agent đời trước |

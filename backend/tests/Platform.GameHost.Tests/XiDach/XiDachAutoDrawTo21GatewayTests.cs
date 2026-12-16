@@ -371,14 +371,13 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// go88's host serves both versions — Hoàng Gia, every host's, and AutoDrawTo21, its portal's (WireDialects.GamesOf) —, every part of each
-    /// holding its own game's (XiDachHostingTests).
+    /// go88's host serves AutoDrawTo21, its portal's version (WireDialects.GamesOf), every part of it holding its own game's (XiDachHostingTests).
     /// </summary>
     [Fact]
-    public async Task A_generation_B_host_serves_both_versions_each_part_holding_its_own_games()
+    public async Task A_generation_B_host_serves_its_version_each_part_holding_its_own_games()
     {
         await using var host = await HostAsync();
-        var consumers = XiDachHostingTests.EachPartHoldsItsOwn(host.Services, [XiDachRules.XiDachVariants.HoangGia, XiDachRules.XiDachVariants.AutoDrawTo21]);
+        var consumers = XiDachHostingTests.EachPartHoldsItsOwn(host.Services, [XiDachRules.XiDachVariants.AutoDrawTo21]);
         Assert.Contains(consumers, consumer => consumer is XiDachAutoDrawTo21Narrator);
         Assert.Contains(consumers, consumer => consumer is XiDachAutoDrawTo21Game);
         Assert.Contains(consumers, consumer => consumer is XiDachAutoDrawTo21History);

@@ -4,21 +4,13 @@ using Platform.GameHost.Games.TaiXiu;
 namespace Platform.GameHost.Games.XiDach;
 
 /// <summary>
-/// Xì Hoàng Gia's guests, read once at startup (docs/THIET-KE-XI-HOANG-GIA.md §19, the owner's Q23–Q29): <see cref="Enabled"/> seats the crowd's
-/// names at the public tables while a player sits — betting for show, holding real cards, never a coin of their own (<see cref="XiDachGuests"/>)
+/// A Xì Dách version's guests, read once at startup under the section its hosting names (docs/THIET-KE-XI-HOANG-GIA.md §19, the owner's
+/// Q23–Q29): <see cref="Enabled"/> seats the crowd's names at the public tables while a player sits — betting for show, holding real cards, never a coin of their own (<see cref="XiDachGuests"/>)
 /// —; their chat and the virtual top winners are on only with it, each with a switch of its own. Off by default: the tables are their players
 /// alone.
 /// </summary>
 internal sealed class XiDachBotOptions
 {
-    /// <summary>Xì Hoàng Gia's section (deploy/compose.yml's <c>XiDach__Bots__*</c>); another version reads its own.</summary>
-    public const string Section = "XiDach:Bots";
-
-    public const string EnabledKey = Section + ":Enabled";
-    public const string ChatEnabledKey = Section + ":ChatEnabled";
-    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
-    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
-
     /// <summary>Guest chat lines a minute on one host, every table together: Tài Xỉu's tuned number, as Baccarat's (Q29).</summary>
     public const int DefaultChatPerMinute = TaiXiuBotOptions.DefaultChatPerMinute;
 
@@ -47,9 +39,6 @@ internal sealed class XiDachBotOptions
     /// <see cref="Enabled"/> is on — a switch of its own, so the invented amounts can come off the board alone.
     /// </summary>
     public bool VirtualTopEnabled { get; }
-
-    /// <summary>Xì Hoàng Gia's switches, under <see cref="Section"/>.</summary>
-    public static XiDachBotOptions FromConfiguration(IConfiguration configuration) => FromConfiguration(configuration, Section);
 
     /// <summary>A version's switches, under <paramref name="section"/>.</summary>
     public static XiDachBotOptions FromConfiguration(IConfiguration configuration, string section)

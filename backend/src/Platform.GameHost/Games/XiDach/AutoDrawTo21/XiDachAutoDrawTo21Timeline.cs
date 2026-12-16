@@ -9,10 +9,9 @@ internal readonly record struct XiDachAutoDrawTo21Phase(int Number, DateTimeOffs
 
 /// <summary>
 /// When each thing of an AutoDrawTo21 round may be seen (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2; docs/THIET-KE-XI-HOANG-GIA.md §7.3, §8 for
-/// the rules both versions play): its phases from the times its rows hold, and — once the dealer's plan is laid — when the dealer turns over,
+/// the family's rules): its phases from the times its rows hold, and — once the dealer's plan is laid — when the dealer turns over,
 /// draws each card, checks each hand, at this version's pace (<see cref="XiDachTimings.AutoDrawTo21"/>). Nothing here is a fact a frame may
-/// say before its moment; everything is worked out from the stored round, so every host tells the same at the same moment. Xì Hoàng Gia's
-/// timeline read with this version's timings and wire: a copy, as a version keeps its own (CLAUDE.md, a family and its versions).
+/// say before its moment; everything is worked out from the stored round, so every host tells the same at the same moment.
 /// </summary>
 internal sealed class XiDachAutoDrawTo21Timeline
 {

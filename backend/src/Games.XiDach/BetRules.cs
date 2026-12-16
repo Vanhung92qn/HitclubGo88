@@ -1,6 +1,6 @@
 namespace Games.XiDach;
 
-/// <summary>What a bet is on (docs/HOP-DONG-XI-HOANG-GIA.md §12).</summary>
+/// <summary>What a bet is on (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §12).</summary>
 public enum BetGate
 {
     /// <summary>"Tụ chính": a hand's main stake.</summary>

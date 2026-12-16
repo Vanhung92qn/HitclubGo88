@@ -1,14 +1,10 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Platform.GameHost.Games.Cc30;
-using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
-using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Protocol.Cc30;
-using Platform.Protocol.Poker.Aof;
 using Platform.Protocol.XiDach.AutoDrawTo21;
-using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests;
 
@@ -23,20 +19,6 @@ public sealed class Cc30StakeDeclarationTests
     /// <summary>The games, each with the file of its seat, its declared stakes, and the requests that go on with what is entered.</summary>
     private static readonly Dictionary<string, (Type Game, string File, IReadOnlySet<string> Stakes, string[] GoesOn)> Declared = new()
     {
-        ["pokeraof"] = (typeof(PokerAofGame), "Poker/Aof/PokerAofSession.cs", PokerAofGame.StakeRequests,
-        [
-            // The lobby and the table seen; a hand's all-in and fold; standing up, sitting out and back (between hands a banned
-            // person's sitting ends, its chips back to the wallet); cash-outs; a player's card; chat.
-            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "Cc30Wire.LeaveTable", "PokerAofWire.StandUp", "PokerAofWire.ReturnSeat",
-            "PokerAofWire.SitOut", "PokerAofWire.AllIn", "PokerAofWire.Fold", "PokerAofWire.CashOut", "PokerAofWire.RegisterAutoCashOut",
-            "PokerAofWire.UnregisterAutoCashOut", "PokerAofWire.PlayerInfo", "Cc30Wire.ReadChat", "Cc30Wire.SendChat",
-        ]),
-        ["xidach"] = (typeof(XiDachHoangGiaGame), "XiDach/HoangGia/XiDachHoangGiaSession.cs", XiDachHoangGiaGame.StakeRequests,
-        [
-            // The lobby seen, the quick play's level read; the confirm of bets already placed; a round's draws, stand, auto-draw; leaving; chat.
-            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "XiDachHoangGiaWire.WalletInfo", "Cc30Wire.LeaveTable", "XiDachHoangGiaWire.ConfirmBet",
-            "XiDachHoangGiaWire.SoloDraw", "XiDachHoangGiaWire.Stand", "XiDachHoangGiaWire.SetAutoDraw", "Cc30Wire.ReadChat", "Cc30Wire.SendChat", "XiDachHoangGiaWire.Draw",
-        ]),
         ["xidach2422"] = (typeof(XiDachAutoDrawTo21Game), "XiDach/AutoDrawTo21/XiDachAutoDrawTo21Session.cs", XiDachAutoDrawTo21Game.StakeRequests,
         [
             // The lobby seen (a seated player back at its table); a round's draws, stand, auto-draw; leaving; chat.
@@ -46,7 +28,7 @@ public sealed class Cc30StakeDeclarationTests
     };
 
     private static readonly Type[] Wires =
-        [typeof(Cc30Wire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
+        [typeof(Cc30Wire), typeof(XiDachAutoDrawTo21Wire)];
 
     // An arm of the seat's switch: one request's constant, or several joined by "or", then "=>".
     private static readonly Regex Arm = new(@"^\s+(?<names>[A-Z]\w*\.\w+(?:\s+or\s+[A-Z]\w*\.\w+)*)\s+=>", RegexOptions.Multiline | RegexOptions.CultureInvariant);

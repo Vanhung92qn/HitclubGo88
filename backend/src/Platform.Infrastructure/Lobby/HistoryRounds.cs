@@ -607,7 +607,7 @@ internal static class HistoryRounds
         })];
     }
 
-    // Xì Dách (game.xidach_round: Hoàng Gia 422): the gates the player bet, summed over its hands, and the dealer's hand in the game's
+    // Xì Dách (game.xidach_round, every version): the gates the player bet, summed over its hands, and the dealer's hand in the game's
     // words. Only a settled round: a refund nets to nothing, and a round nobody staked on has no bet of the player's.
     private static async Task<List<PlayedRound>> XiDachAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -879,7 +879,7 @@ internal static class HistoryWords
     };
 
     /// <summary>
-    /// Keno's twenty side gates in the rules image's words (docs/HOP-DONG-KENO.md §8.2; Config3995.ts MAP_BET_BOX 1..20).
+    /// Keno's twenty side gates in the rules image's words (docs/lich-su/HOP-DONG-KENO.md §8.2; Config3995.ts MAP_BET_BOX 1..20).
     /// </summary>
     public static string KenoGate(short gate) => gate switch
     {

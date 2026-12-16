@@ -1,7 +1,7 @@
 namespace Games.XiDach;
 
 /// <summary>
-/// What a hand is, as the rules image names it (docs/HOP-DONG-XI-HOANG-GIA.md §11.3) — each maps to one of the client's strengths
+/// What a hand is, as the rules image names it (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §11.3) — each maps to one of the client's strengths
 /// (Config3966.ts:217-226). Whether a <see cref="Point"/> hand is under age ("non") depends on whose it is: a player needs 16, the
 /// dealer 15 (<see cref="Hand.IsUnderage"/>).
 /// </summary>

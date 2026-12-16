@@ -3,7 +3,7 @@
 Ngày: 2026-12-14 · Trạng thái: HIỆN HÀNH — plan đưa Xì Dách của client đời B (gid client 7994, bundle `ktek_rng_7994`) vào họ `XiDach`
 làm bản thứ hai, cạnh Xì Hoàng Gia 422 của Sunwin: dây, tách họ và bản, đường tiền, admin, Sunwin không đổi byte, các bước gộp được
 riêng, A/B và câu hỏi. Gốc: [`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §26, [`../THIET-KE-XI-HOANG-GIA.md`](../THIET-KE-XI-HOANG-GIA.md),
-[`../HOP-DONG-XI-HOANG-GIA.md`](../HOP-DONG-XI-HOANG-GIA.md).
+[`../lich-su/HOP-DONG-XI-HOANG-GIA.md`](../lich-su/HOP-DONG-XI-HOANG-GIA.md).
 
 Mục lục: 1 Kết luận · 2 Dây: bằng chứng từ client · 3 Họ và bản · 4 Đường tiền · 5 Admin · 6 Sunwin không đổi byte · 7 Các bước X0–X6 ·
 8 A/B và các chốt cho lead cổng · 9 Câu hỏi cho chủ · 10 Số · 11 Việc còn phải đo, rủi ro
@@ -203,7 +203,7 @@ chạy lại chúng với tham số gid (theory hai bản), không chép bài.
 
 - **Bước X0, bài vàng, trước mọi lần tách** (khuôn Mậu Binh M1, commit `08f9cf70`):
   - **Luật:** N ván có seed qua `Games.XiDach`: chia, chống non 16–18, kế hoạch nhà cái, xét, quyết toán, đôi, đánh biên. Băm theo khối vào
-    `TestData/xidach-hoanggia-golden.txt`, dòng cuối ghim số đã thấy. Cộng các giá trị của `XiDachClock` cho 422.
+    `TestData/xidach-rules-golden.txt`, dòng cuối ghim số đã thấy. Cộng các giá trị của `XiDachClock` cho 422.
   - **Dây:** bản ghi từng byte của mọi khung mà từng socket nhận, trong các kịch bản cổng của 422: solo, bàn chung hai người đánh biên, nhà
     cái Xì Bàng lúc chia, chống non, từ chối cược. Đồng hồ giả, bộ bài kịch bản `DealtFirst`, DB clone mới. Chỉ chuẩn hoá `id`/`eid`
     (uuid ngẫu nhiên), và ghi rõ điều đó.

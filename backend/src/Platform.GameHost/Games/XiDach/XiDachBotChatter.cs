@@ -11,7 +11,7 @@ internal readonly record struct XiDachGuestLine(long GuestId, string Name, strin
 
 /// <summary>
 /// The guests talk at their tables (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q29: as Baccarat's). A table's chat is each host's own — a
-/// line reaches the sockets of the host that tells it (<see cref="XiDachHoangGiaNarrator.Chat"/>) — so this runs on EVERY host, fed by its narrator with
+/// line reaches the sockets of the host that tells it — so this runs on EVERY host, fed by its version's narrator with
 /// the tables its sockets watch: each host's guests talk to its own players. Only a guest seated at the table now speaks, under its own id —
 /// its seat's — and only of what the table has seen:
 /// <list type="bullet">

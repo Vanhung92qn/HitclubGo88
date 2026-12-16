@@ -7,7 +7,6 @@ using Microsoft.Extensions.Hosting;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
-using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.XiDach;
 
@@ -32,7 +31,6 @@ public sealed class XiDachHostingTests
     /// <summary>Each version's narrator, its own type, registered under its gid too.</summary>
     private static readonly Dictionary<short, Type> Narrators = new()
     {
-        [XiDachVariants.HoangGiaGameId] = typeof(XiDachHoangGiaNarrator),
         [XiDachVariants.AutoDrawTo21GameId] = typeof(XiDachAutoDrawTo21Narrator),
     };
 
@@ -44,34 +42,26 @@ public sealed class XiDachHostingTests
     public void No_part_of_a_version_is_registered_without_its_games_key()
     {
         var empty = new ConfigurationBuilder().Build();
-        foreach (var (variant, services) in new[]
+        var variant = XiDachVariants.AutoDrawTo21;
+        var services = new ServiceCollection().AddXiDachAutoDrawTo21(empty);
+        foreach (var part in PartsOf(variant))
         {
-            (XiDachVariants.HoangGia, new ServiceCollection().AddXiDachHoangGia()),
-            (XiDachVariants.AutoDrawTo21, new ServiceCollection().AddXiDachAutoDrawTo21(empty)),
-        })
-        {
-            foreach (var part in PartsOf(variant))
-            {
-                Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
-                // A version's composition registers its own gid's parts alone.
-                Assert.Equal(
-                    [(object)variant.GameId],
-                    services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
-            }
+            Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
+            // A version's composition registers its own gid's parts alone.
+            Assert.Equal(
+                [(object)variant.GameId],
+                services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
         }
     }
 
     [Fact]
-    public async Task Every_part_of_a_version_holds_its_own_games_parts_only()
+    public async Task A_host_whose_portal_serves_no_version_holds_none_of_its_parts()
     {
         await using var host = await RoomHost.StartAsync();
         var services = host.Services;
 
-        // The versions Sunwin's host serves: Hoàng Gia. AutoDrawTo21 (2422) is no version of Sunwin's client: none of its parts is there.
-        var consumers = EachPartHoldsItsOwn(services, [XiDachVariants.HoangGia]);
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaNarrator);
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaGame);
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaHistory);
+        // AutoDrawTo21 (2422) is go88's alone (XiDachAutoDrawTo21GatewayTests): none of its parts is on another portal's host.
+        Assert.Empty(EachPartHoldsItsOwn(services, []));
         Assert.Null(services.GetKeyedService<XiDachRoundStore>(XiDachVariants.AutoDrawTo21GameId));
         Assert.DoesNotContain(services.GetServices<ICc30Game>(), game => game.GameId == XiDachVariants.AutoDrawTo21GameId);
     }
@@ -87,7 +77,7 @@ public sealed class XiDachHostingTests
             .. services.GetServices<IHostedService>().Where(OfXiDach),
             .. services.GetServices<ICc30Game>().Where(OfXiDach),
             .. services.GetServices<ICc30History>().Where(OfXiDach),
-            .. new object?[] { services.GetService<XiDachHoangGiaServices>(), services.GetService<XiDachAutoDrawTo21Services>() }.OfType<object>(),
+            .. new object?[] { services.GetService<XiDachAutoDrawTo21Services>() }.OfType<object>(),
             .. hosted.SelectMany(variant => PartsOf(variant).Select(part => services.GetRequiredKeyedService(part, variant.GameId))),
         ];
         Assert.Equal(hosted.Length, services.GetServices<IHostedService>().Count(service => service is XiDachDriver));

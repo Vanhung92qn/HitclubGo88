@@ -66,8 +66,8 @@ internal static class GameGate
 
 /// <summary>
 /// A book of sockets each of which plays one game (Bắn Cá's, cc30's seats, the C5 and Volta pages'): told after every read of the bans,
-/// it ends the sockets (or seats) of a person now banned from their game — the way out of a long session (Poker AOF, Xì Dách,
-/// a fish table), part B2 §4.4.
+/// it ends the sockets (or seats) of a person now banned from their game — the way out of a long session (Xì Dách, a fish table),
+/// part B2 §4.4.
 /// </summary>
 internal interface IGameBanBook
 {

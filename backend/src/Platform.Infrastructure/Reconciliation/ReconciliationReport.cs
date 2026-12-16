@@ -562,43 +562,6 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck AviatorAutoRateReachedIsNeverLost = new(nameof(AviatorAutoRateReachedIsNeverLost));
 
-    /// <summary>A Keno round settled or refunded has emptied its escrow (docs/THIET-KE-KENO.md §4.11).</summary>
-    public static readonly ReconciliationCheck KenoEndedRoundEscrowIsEmpty = new(nameof(KenoEndedRoundEscrowIsEmpty));
-
-    /// <summary>A live Keno round's escrow, its side bets and tickets, and its positions hold the same stakes.</summary>
-    public static readonly ReconciliationCheck KenoLiveRoundEscrowHoldsItsStakes = new(nameof(KenoLiveRoundEscrowHoldsItsStakes));
-
-    /// <summary>Every Keno position's stake is the sum of its player's side bets and tickets, and no bet or ticket is without its position.</summary>
-    public static readonly ReconciliationCheck KenoPositionsEqualTheirBetsAndTickets = new(nameof(KenoPositionsEqualTheirBetsAndTickets));
-
-    /// <summary>Every Keno gate total is the sum of the gate's side bets.</summary>
-    public static readonly ReconciliationCheck KenoGateTotalsEqualTheBets = new(nameof(KenoGateTotalsEqualTheBets));
-
-    /// <summary>
-    /// The ledger moved each player of a Keno round as its rows say: debited all they staked, side bets and tickets; credited what the
-    /// round stored for them (a settled round its return, a refunded one the stake).
-    /// </summary>
-    public static readonly ReconciliationCheck KenoRoundPaidEachPlayerItsReturn = new(nameof(KenoRoundPaidEachPlayerItsReturn));
-
-    /// <summary>Every Keno ticket was bought before its round's close time.</summary>
-    public static readonly ReconciliationCheck KenoTicketsBoughtWhileOpen = new(nameof(KenoTicketsBoughtWhileOpen));
-
-    /// <summary>No Keno round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    public static readonly ReconciliationCheck KenoGameKeepsItsSchedule = new(nameof(KenoGameKeepsItsSchedule), isOperational: true);
-
-    /// <summary>
-    /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
-    /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
-    /// And the balls hit no jackpot ticket in full but of a tier the round popped: the rules pay such a ticket nothing, so its stored return would agree.
-    /// </summary>
-    public static readonly ReconciliationCheck KenoRoundGotWhatItsBallsSay = new(nameof(KenoRoundGotWhatItsBallsSay));
-
-    /// <summary>
-    /// A popped Keno jackpot (docs/THIET-KE-KENO.md §4.15) gave each player holding tickets of its tier the balls hold in full a real player's share on
-    /// exactly their summed price, and no real player's share to anyone else — while the round is kept.
-    /// </summary>
-    public static readonly ReconciliationCheck KenoPopSharedEveryWinningTicket = new(nameof(KenoPopSharedEveryWinningTicket));
-
     /// <summary>A Keno 2415 round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-KENO.md).</summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyEndedRoundEscrowIsEmpty = new(nameof(KenoTwentyOfEightyEndedRoundEscrowIsEmpty));
 
@@ -659,21 +622,6 @@ public readonly record struct ReconciliationCheck
     /// every hand dealt is a position's or a guest's.
     /// </summary>
     public static readonly ReconciliationCheck XiDachGuestsStakeNothing = new(nameof(XiDachGuestsStakeNothing));
-    /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
-    public static readonly ReconciliationCheck PokerHandNetsToItsRake = new(nameof(PokerHandNetsToItsRake));
-
-    /// <summary>The settlement of a poker hand posted on each seat's table stack its net and on the house's rake its rake, and nothing else.</summary>
-    public static readonly ReconciliationCheck PokerHandPostedAsItsRows = new(nameof(PokerHandPostedAsItsRows));
-
-    /// <summary>Only a poker hand's settlement, or a sitting's buy-in, top-up or cash-out, moves a poker table stack.</summary>
-    public static readonly ReconciliationCheck PokerStackMovesOnlyAtTheTables = new(nameof(PokerStackMovesOnlyAtTheTables));
-
-    /// <summary>A player who sits at no poker table holds nothing on its table stack.</summary>
-    public static readonly ReconciliationCheck PokerStackEmptyOffTheTables = new(nameof(PokerStackEmptyOffTheTables));
-
-    /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
-    public static readonly ReconciliationCheck PokerStackStillWhileDealt = new(nameof(PokerStackStillWhileDealt));
-
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
     public static readonly ReconciliationCheck BanCaEscrowHoldsWhatTheSessionSays = new(nameof(BanCaEscrowHoldsWhatTheSessionSays));
 

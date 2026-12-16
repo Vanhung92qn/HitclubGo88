@@ -167,7 +167,7 @@ public sealed partial class XiDachRoundStore
                         // client resends a bet with its command id up to 99 times (game-network.js:270-347), a reconnect included, and its
                         // bet carries no round (GS:585-617) — one resent late, into the next round's betting, would stake its whole TOTAL
                         // again under a new key. The ledger answers a repeat of THIS round's command itself (the same key); here it is refused
-                        // and nothing is written. Every version: a Hoàng Gia command id is a fresh one each command, so it never matches.
+                        // and nothing is written.
                         if (await CommandBetElsewhereAsync(sql, order.PlayerId, order.CommandId, order.RoundId, token).ConfigureAwait(false))
                         {
                             throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.WrongPhase));

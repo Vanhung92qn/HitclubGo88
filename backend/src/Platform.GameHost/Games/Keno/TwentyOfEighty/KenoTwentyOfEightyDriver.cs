@@ -14,8 +14,8 @@ namespace Platform.GameHost.Games.Keno.TwentyOfEighty;
 /// freeze or void — each a transition the database applies only from the status it expects and only for the lease's epoch.
 /// </summary>
 /// <remarks>
-/// Keno 415's driver, chapter and verse (KenoDriver; its lease, keeper, self-fence, hand-over and drain are Tài Xỉu's <see cref="RoundDriver"/>,
-/// every reason written there), over this game's own store and without jackpots:
+/// Its lease, keeper, self-fence, hand-over and drain are Tài Xỉu's <see cref="RoundDriver"/>, every reason written there; over this game's own
+/// store, without jackpots:
 /// <list type="bullet">
 /// <item><b>Open</b>: the schedule alone (40 s of bets, settled at 43 s, the next round at 73 s): the balls do not exist yet.</item>
 /// <item><b>Close</b>: at the round's close time, in the close's own transaction, the twenty balls: the admin's levers if any, a fair draw
@@ -24,7 +24,7 @@ namespace Platform.GameHost.Games.Keno.TwentyOfEighty;
 ///   reads the round settled — after the COMMIT.</item>
 /// <item><b>Next</b>: once the round has ended, on the database's clock.</item>
 /// </list>
-/// Recovery as Keno 415's: a round whose close no driver was present for is refunded whole; one whose driver held the lease at its close is
+/// Recovery: a round whose close no driver was present for is refunded whole; one whose driver held the lease at its close is
 /// closed, however late; a closed round is always settled.
 /// </remarks>
 internal sealed partial class KenoTwentyOfEightyDriver : BackgroundService, IDrainParticipant, IAsyncDisposable

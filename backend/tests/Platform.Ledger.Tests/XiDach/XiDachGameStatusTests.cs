@@ -5,10 +5,10 @@ using static Platform.Ledger.Tests.XiDach.XiDachWorld;
 namespace Platform.Ledger.Tests.XiDach;
 
 /// <summary>
-/// The worker's <c>game-status</c> of Xì Hoàng Gia (game 422): its rounds are in game.xidach_round, not game.round. Read without them, an
-/// open game 422 would say "no round" and the deploy's game probe would fail on it (as Bầu Cua's did, 2026-10-15). Its codes are told as
+/// The worker's <c>game-status</c> of Xì Dách: its rounds are in game.xidach_round, not game.round. Read without them, an
+/// open Xì Dách would say "no round" and the deploy's game probe would fail on it (as Bầu Cua's did, 2026-10-15). Its codes are told as
 /// the others': 1 betting is open, 2 drawing and 3 the dealer's turn are closed, 4 settled and 5 nobody staked are settled, 6 voided.
-/// A public round's betting closes 17 s after its open (XiDachTimings.HoangGia: 2 s, then 15 s of betting).
+/// A public round's betting closes 17 s after its open (XiDachTimings.AutoDrawTo21: 2 s, then 15 s of betting).
 /// </summary>
 public sealed class XiDachGameStatusTests(PostgresFixture fixture)
 {

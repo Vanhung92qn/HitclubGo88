@@ -1,15 +1,14 @@
-# Ảnh Xì Hoàng Gia — nguồn trong client
-Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — 39 ảnh của Xì Hoàng Gia (gid 422) cho trang admin (`src/XiDach.tsx`), tổng 879.897 byte; mỗi tệp: nguồn, cỡ, sha256 nguồn và sha256 bản ra.
+# Ảnh trang admin Xì Dách — nguồn trong client Xì Hoàng Gia
+Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — 38 ảnh lấy từ client Xì Hoàng Gia (3966) cho trang admin Xì Dách (`src/XiDach.tsx`), tổng 819.541 byte; mỗi tệp: nguồn, cỡ, sha256 nguồn và sha256 bản ra.
 
 - **Nguồn**: repo client, đọc từ đối tượng git ở commit `b903f6eb` (không đọc thư mục làm việc); đường dẫn tính từ `assets/cc30-xi-hoang-gia-3966/resources/images/`.
 - **Dựng lại**: `python -B tools/xidach_admin_art.py <repo client> --rev b903f6eb` ghi lại đúng các byte này.
-- **Chép nguyên byte**: logo, khay bài, huy hiệu kết quả, các khung và chữ (sha256 nguồn = sha256 bản ra).
+- **Chép nguyên byte**: khay bài, huy hiệu kết quả, các khung và chữ (sha256 nguồn = sha256 bản ra).
 - **Cắt từ atlas theo plist**: mặt lá (`cards.plist`, 11 khung lưu xoay một phần tư theo chiều kim đồng hồ được xoay lại) và ảnh đại diện (`avatar.plist`). Server gọi ảnh đại diện của người chơi là `avatar_` + (|id mod 20| + 1) (`Platform.GameHost/Realtime/Avatars.cs`), client vẽ đúng khung đó; trang tính như vậy.
 - **Thu nhỏ cho trang** (WebP): mặt bàn (hai nửa ghép) và nền phòng. Không chép gì in thương hiệu nhà vận hành cũ.
 
 | Tệp | Nguồn | px | byte | Hình gì | sha256 nguồn | sha256 bản ra |
 |---|---|---|---|---|---|---|
-| `logo.png` | `lobby/banner.png` | 271×110 | 60.356 | Logo của game: "XÌ DÁCH HOÀNG GIA" (sảnh của game). | `0449cdbcdc2677ec6edaa58c9fa4f2135e27526032640aafdadd4a6402aef15e` | `0449cdbcdc2677ec6edaa58c9fa4f2135e27526032640aafdadd4a6402aef15e` |
 | `tray.png` | `main_ui/PackAtlas/frame_info_1.png` | 809×192 | 151.078 | Khay bài của nhà cái (đỉnh bàn: chồng bài úp giữa các ô). | `58c3841004e367350c70be86b94d3a5a6d2daeb3b33d776e675c1ad0ab6d877d` | `58c3841004e367350c70be86b94d3a5a6d2daeb3b33d776e675c1ad0ab6d877d` |
 | `xibang.png` | `main_ui/PackAtlas/frame_xibang.png` | 240×100 | 28.239 | Huy hiệu kết quả XÌ BÀNG. | `f7a3d7f8fdb94eae984057d93a59d782a0f3c60b9d19d761e95c159abab68681` | `f7a3d7f8fdb94eae984057d93a59d782a0f3c60b9d19d761e95c159abab68681` |
 | `xidach.png` | `main_ui/PackAtlas/frame_xidach.png` | 240×100 | 24.088 | Huy hiệu kết quả XÌ DÁCH. | `bafac9283b9cceccae77a43657189062779e9dc77606159e070887a6cf3f8fff` | `bafac9283b9cceccae77a43657189062779e9dc77606159e070887a6cf3f8fff` |

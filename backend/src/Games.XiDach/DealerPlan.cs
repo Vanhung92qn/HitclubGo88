@@ -1,6 +1,6 @@
 namespace Games.XiDach;
 
-/// <summary>What the dealer does in one step of its turn, as the client shows it (HostPlayState3966.ts, docs/HOP-DONG-XI-HOANG-GIA.md §7).</summary>
+/// <summary>What the dealer does in one step of its turn, as the client shows it (HostPlayState3966.ts, docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §7).</summary>
 public enum DealerStepKind
 {
     /// <summary>Turns its two cards over.</summary>
@@ -124,9 +124,8 @@ public sealed class DealerPlan
 
 /// <summary>
 /// "Chống non": near the end of the time to draw, a hand under its target draws until it reaches it (the rules image; at a solo table
-/// always, at a public table when the player turned it on — Q14). Sunwin's client always asks for 16 (PopupSetting3966.ts:88-97); how
-/// high a target may go is the version's (<see cref="XiDachVariant.AutoDrawMost"/>: Hoàng Gia's setting allows up to 18,
-/// Config3966.ts:271-274), never above <see cref="CeilingTarget"/>.
+/// always, at a public table when the player turned it on — Q14). How high a target may go is the version's
+/// (<see cref="XiDachVariant.AutoDrawMost"/>), never above <see cref="CeilingTarget"/>.
 /// </summary>
 public static class AutoDraw
 {

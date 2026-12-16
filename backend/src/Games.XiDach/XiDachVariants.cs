@@ -10,8 +10,8 @@ namespace Games.XiDach;
 /// <param name="GameId">The canonical id: what the database, the ledger and the admin know the version by.</param>
 /// <param name="AutoDrawMost">The highest "chống non" target a player of this version may set (<see cref="AutoDraw"/>).</param>
 /// <param name="Timings">Its phases' lengths.</param>
-/// <param name="HasSolo">Whether its client plays a solo table (one player's, three hands): Hoàng Gia's does; the gen-B client has
-/// public tables only (docs/cong/THIET-KE-XI-DACH-DOI-B.md §1).</param>
+/// <param name="HasSolo">Whether its client plays a solo table (one player's, three hands); the gen-B client has public tables only
+/// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §1).</param>
 public sealed record XiDachVariant(short GameId, int AutoDrawMost, XiDachTimings Timings, bool HasSolo);
 
 /// <summary>
@@ -20,26 +20,20 @@ public sealed record XiDachVariant(short GameId, int AutoDrawMost, XiDachTimings
 /// </summary>
 public static class XiDachVariants
 {
-    /// <summary>Sunwin's Xì Hoàng Gia: the client's setting allows up to 18 (Config3966.ts:271-274).</summary>
-    public const short HoangGiaGameId = 422;
-
     /// <summary>
     /// The gen-B clients' Xì Dách (Hitclub, Go88; client gid 7994, bundle <c>ktek_rng_7994</c>): canonical id 2000 + 422
     /// (docs/cong/README.md §5).
     /// </summary>
     public const short AutoDrawTo21GameId = 2422;
 
-    /// <summary>Hoàng Gia (gid 422).</summary>
-    public static XiDachVariant HoangGia { get; } = new(HoangGiaGameId, AutoDrawMost: 18, XiDachTimings.HoangGia, HasSolo: true);
-
     /// <summary>
-    /// AutoDrawTo21 (canonical id 2422): Hoàng Gia's rules, "chống non" up to 21 (the client's setting offers 16 to 21,
+    /// AutoDrawTo21 (canonical id 2422): the family's rules, "chống non" up to 21 (the client's setting offers 16 to 21,
     /// PopupSetting7994.js:44), its client's own timings, public tables only.
     /// </summary>
     public static XiDachVariant AutoDrawTo21 { get; } = new(AutoDrawTo21GameId, AutoDrawMost: 21, XiDachTimings.AutoDrawTo21, HasSolo: false);
 
     /// <summary>Every version, each id once.</summary>
-    public static ImmutableArray<XiDachVariant> All { get; } = [HoangGia, AutoDrawTo21];
+    public static ImmutableArray<XiDachVariant> All { get; } = [AutoDrawTo21];
 
     /// <summary>The version of a canonical game id; null for an id no version of Xì Dách has.</summary>
     public static XiDachVariant? Find(int gameId)

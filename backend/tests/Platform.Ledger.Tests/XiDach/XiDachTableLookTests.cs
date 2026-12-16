@@ -50,13 +50,13 @@ public sealed class XiDachTableLookTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Both_ways_a_round_opens_make_it_its_tables_newest_and_a_compacted_newest_reads_as_no_round()
+    public async Task A_round_the_driver_opens_is_its_tables_newest_and_a_compacted_newest_reads_as_no_round()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await XiDachWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
-        // The driver's way, at a public table someone sits at.
+        // A public table someone sits at.
         var table = await world.PublicTableAsync(cancellationToken: Ct);
         await world.SeatedAsync(table, Funds, Ct);
         var first = await world.Store.OpenAsync(lease, table, Ct) ?? throw new InvalidOperationException("The round did not open.");
@@ -66,12 +66,6 @@ public sealed class XiDachTableLookTests(PostgresFixture fixture)
         // finds nothing, and the look reads no round there.
         await AdminAsync(db, $"DELETE FROM game.xidach_round WHERE id = {first}");
         Assert.Null((await world.Store.LookAtTablesAsync(Ct)).Tables.Single(look => look.TableId == table).RoundId);
-
-        // The owner's way at a solo table ("Ván mới").
-        var (player, solo) = await world.SoloAsync(Funds, Ct);
-        var next = await world.Store.OpenNextSoloAsync(solo, player.Id, Ct) ?? throw new InvalidOperationException("The solo round did not open.");
-        Assert.Equal(next, await LatestAsync(db, solo));
-        Assert.Equal(next, (await world.Store.LookAtTablesAsync(Ct)).Tables.Single(look => look.TableId == solo).RoundId);
     }
 
     [Fact]
@@ -98,24 +92,6 @@ public sealed class XiDachTableLookTests(PostgresFixture fixture)
         // A table that names its newest round already is left alone.
         Assert.Equal(0, await world.Store.CatchUpNewestRoundsAsync(Ct));
         Assert.Equal(seq + 1, await SeqAsync(db, table));
-    }
-
-    [Fact]
-    public async Task A_solo_round_opened_without_the_lease_after_the_catch_up_is_found_by_the_look()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await XiDachWorld.CreateAsync(db, Ct);
-        Assert.Equal(0, await world.Store.CatchUpNewestRoundsAsync(Ct));
-        var (player, solo) = await world.SoloAsync(Funds, Ct);
-
-        // "Ván mới" on a host of the old code asks no lease, so it can come after the catch-up: its table does not name the round.
-        var orphan = await XiDachBeforeV501.OpenNextSoloAsync(world, solo, player.Id, Ct);
-        Assert.Null(await LatestAsync(db, solo));
-
-        // The look reads it all the same — to be driven, not opened over.
-        var look = (await world.Store.LookAtTablesAsync(Ct)).Tables.Single(table => table.TableId == solo);
-        Assert.Equal(orphan, look.RoundId);
-        Assert.Equal(XiDachRoundStatus.Betting, look.Status);
     }
 
     [Fact]

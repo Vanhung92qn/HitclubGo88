@@ -112,7 +112,7 @@ public static class TwentyOfEightyRules
 /// <summary>
 /// The admin's "auto thua" for Keno 2415, a game banked by the house (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2; docs/TINH-NANG-CHO-PHEP.md):
 /// eighty balls give C(80, 20) ≈ 3.5·10^18 draws, so the lever draws <see cref="Candidates"/> of them as any draw is drawn and lays the one
-/// the house keeps most on, scored by the rules themselves (as Keno 415's and Lô Đề's levers). Pure: the draws come from the source handed in.
+/// the house keeps most on, scored by the rules themselves (as Lô Đề's levers). Pure: the draws come from the source handed in.
 /// </summary>
 public static class TwentyOfEightyAutoLose
 {

@@ -10,7 +10,7 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// T606/GamePlayManager.ts:547-548 of Go88) — the socket signature (<c>sg_…</c>, docs/cong/go88/HOP-DONG-DANG-NHAP.md) —, the bundle's
 /// token login answers it back as it came, and the socket and every request and popup name it: checked as the card socket checks it. It
 /// lives as long as its login: never renewed. Its socket serves the portal's own cc30 games alone (<see cref="WireDialects.GamesOf"/>: Xì
-/// Dách 2422) — never the cc30 games the host composes for the line (Sicbo, Baccarat, Xì Hoàng Gia…), which the generation-B clients do not
+/// Dách 2422) — never the cc30 games the host composes for the line (Sicbo, Baccarat…), which the generation-B clients do not
 /// play: on this origin /socket.io/ reaches the door (deploy/portal/Caddyfile, @genbCc30Socket), and a newly built database may have their
 /// switches open.
 /// </summary>

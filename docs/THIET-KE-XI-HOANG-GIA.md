@@ -1,6 +1,8 @@
 # Thiết kế — Xì Dách (họ game) · bản "Hoàng Gia" (gid 422), đi hết đường tiền
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-06** (§13, theo đề xuất); thiết kế server + plan của làn `game/xihoanggia`. Hợp đồng dây:
-`HOP-DONG-XI-HOANG-GIA.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH cho luật chung của họ Xì Dách mà bản 2422 chạy ([`cong/THIET-KE-XI-DACH-DOI-B.md`](cong/THIET-KE-XI-DACH-DOI-B.md)):
+luật và tham số (§4), đường tiền (§6), can thiệp admin (§18), khách ảo (§19). Bản 422 (dây cc30 của Sunwin) bỏ ở gói 2D, 2026-12-17: phần dây,
+sảnh và người kể cc30 ở đây là lịch sử. Hợp đồng dây của 422: [`lich-su/HOP-DONG-XI-HOANG-GIA.md`](lich-su/HOP-DONG-XI-HOANG-GIA.md) (viết tắt client
+ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, bản, dùng lại gì · 3 Kiến trúc · 4 Luật và tham số · 5 Lược đồ · 6 Đường tiền ·
 7 Người lái, đồng hồ, người kể, sảnh, bàn · 8 🔴 Lá úp · 9 Đối soát, P7b, vận hành · 10 Vá client · 11 Kiểm chứng · 12 Plan ·

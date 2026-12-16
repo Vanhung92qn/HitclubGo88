@@ -24,8 +24,7 @@ public sealed record KenoTwentyOfEightyPreview(
 /// The admin panel's set result (chỉnh cầu, P8) for Keno 2415, connected as backoffice_app. The game host lays the table's pending twenty at the CLOSE of its
 /// next round (KenoTwentyOfEightyRoundStore.CloseAsync, before auto-lose). A SET replaces any pending one; it is refused while public sign-up is open (the lab
 /// gate, docs/TINH-NANG-CHO-PHEP.md). Clearing cancels a pending one. Every set, refusal and clear writes an audit.event row in the same transaction. What
-/// twenty balls would do is worked out here by <see cref="TwentyOfEightyRules.Settle"/> on the board's money — never by a copy of the rules. Nothing of
-/// Keno 415's is used. The table is the version's one so far (<see cref="TwentyOfEightyGame.TableId"/>).
+/// twenty balls would do is worked out here by <see cref="TwentyOfEightyRules.Settle"/> on the board's money — never by a copy of the rules. The table is the version's one so far (<see cref="TwentyOfEightyGame.TableId"/>).
 /// </summary>
 public sealed class KenoTwentyOfEightyResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {

@@ -2517,7 +2517,7 @@ Nguồn:
   `member/changeBalance` có nhưng không ai gọi [ĐO].
 - **Hitclub**: các tệp mã trên giống hệt sau khi chuẩn hoá `T###` (riêng `KenoController.ts` khác hai chỗ do dịch ngược, không chạm
   luật); hai ảnh luật trùng từng byte [ĐO].
-- **Bản Sunwin**: Keno cc30 (gid Sunwin 415, [`../THIET-KE-KENO.md`](../THIET-KE-KENO.md)): 10 bi trong 40, 20 cửa phụ, vé 2–8 số, một bàn.
+- **Bản Sunwin**: Keno cc30 (gid Sunwin 415, [`../lich-su/THIET-KE-KENO.md`](../lich-su/THIET-KE-KENO.md)): 10 bi trong 40, 20 cửa phụ, vé 2–8 số, một bàn.
 
 Luật theo ảnh [MÃ: hai ảnh luật]:
 - Rút 20 bi trong 80; tổng từ 210 tới 1.410.

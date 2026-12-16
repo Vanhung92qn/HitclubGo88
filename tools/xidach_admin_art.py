@@ -1,10 +1,10 @@
-"""Make the Xi Hoang Gia admin page's pictures from the client's own (docs/THIET-KE-XI-HOANG-GIA.md section 18.7).
+"""Make the Xi Dach admin page's pictures from the Xi Hoang Gia client's own (docs/THIET-KE-XI-HOANG-GIA.md section 18.7).
 
 Reads every source from the client repository's git objects at one commit (never its working tree, which may be behind or dirty), writes
 backend/src/Platform.Admin/web/public/xidach/ and its SOURCES.md (each file: source, size, what it is, sha256 of the source and of the
 output). Run again, it writes the same bytes: the sources are pinned by commit, the encoders by their settings.
 
-  * byte copies: the logo, the dealer's tray, the result badges and the frames (PNG, as the client has them);
+  * byte copies: the dealer's tray, the result badges and the frames (PNG, as the client has them);
   * cut from the client's atlases by their plist: the 53 card faces (cards.plist; 11 frames stored turned a quarter clockwise are turned
     back) laid on one sheet of 13 x 5 cells, and the 20 avatars (avatar.plist) one file each - the server names a player's avatar
     avatar_NN, NN = |id mod 20| + 1 (Platform.GameHost Avatars.UrlFor), and the client draws that frame;
@@ -29,7 +29,6 @@ OUT = Path(__file__).resolve().parent.parent / "backend/src/Platform.Admin/web/p
 
 # Byte copies: (output, source under the bundle, what it is).
 COPIES = [
-    ("logo.png", "lobby/banner.png", "Logo của game: \"XÌ DÁCH HOÀNG GIA\" (sảnh của game)."),
     ("tray.png", "main_ui/PackAtlas/frame_info_1.png", "Khay bài của nhà cái (đỉnh bàn: chồng bài úp giữa các ô)."),
     ("xibang.png", "main_ui/PackAtlas/frame_xibang.png", "Huy hiệu kết quả XÌ BÀNG."),
     ("xidach.png", "main_ui/PackAtlas/frame_xidach.png", "Huy hiệu kết quả XÌ DÁCH."),
@@ -161,14 +160,14 @@ def main() -> None:
 
     total = sum(row[3] for row in rows)
     lines = [
-        "# Ảnh Xì Hoàng Gia — nguồn trong client",
-        f"Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — {len(rows)} ảnh của Xì Hoàng Gia (gid 422) cho trang admin (`src/XiDach.tsx`), "
+        "# Ảnh trang admin Xì Dách — nguồn trong client Xì Hoàng Gia",
+        f"Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — {len(rows)} ảnh lấy từ client Xì Hoàng Gia (3966) cho trang admin Xì Dách (`src/XiDach.tsx`), "
         f"tổng {dotted(total)} byte; mỗi tệp: nguồn, cỡ, sha256 nguồn và sha256 bản ra.",
         "",
         f"- **Nguồn**: repo client, đọc từ đối tượng git ở commit `{rev}` (không đọc thư mục làm việc); đường dẫn tính từ "
         f"`{BUNDLE}`.",
         "- **Dựng lại**: `python -B tools/xidach_admin_art.py <repo client> --rev " + rev + "` ghi lại đúng các byte này.",
-        "- **Chép nguyên byte**: logo, khay bài, huy hiệu kết quả, các khung và chữ (sha256 nguồn = sha256 bản ra).",
+        "- **Chép nguyên byte**: khay bài, huy hiệu kết quả, các khung và chữ (sha256 nguồn = sha256 bản ra).",
         "- **Cắt từ atlas theo plist**: mặt lá (`cards.plist`, 11 khung lưu xoay một phần tư theo chiều kim đồng hồ được xoay lại) và ảnh "
         "đại diện (`avatar.plist`). Server gọi ảnh đại diện của người chơi là `avatar_` + (|id mod 20| + 1) "
         "(`Platform.GameHost/Realtime/Avatars.cs`), client vẽ đúng khung đó; trang tính như vậy.",

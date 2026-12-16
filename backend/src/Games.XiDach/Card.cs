@@ -3,7 +3,7 @@ namespace Games.XiDach;
 /// <summary>
 /// One card of the deck, by the client's index: <c>suit × 13 + (rank − 1)</c> — hearts 0, diamonds 1, clubs 2, spades 3; ace 1 …
 /// king 13. That is the order of the client's <c>CARDS_CODE</c> (Config3966.ts:393) and of its card skins (<c>card_00</c> = heart ace …
-/// <c>card_51</c> = spade king, <c>card_52</c> = the back; anim_nanbai.json) — docs/HOP-DONG-XI-HOANG-GIA.md §2. An invalid card cannot
+/// <c>card_51</c> = spade king, <c>card_52</c> = the back; anim_nanbai.json) — docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §2. An invalid card cannot
 /// exist.
 /// </summary>
 public readonly record struct Card

@@ -9,7 +9,6 @@ using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Jackpot;
-using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
@@ -65,7 +64,6 @@ public static class ClientConfigEndpoints
                 new JackpotStore(dataSource),
                 new SlotPoolReader(dataSource),
                 new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
-                new KenoHistoryStore(dataSource, PublicJackpots.KenoGameId),
                 new TaiXiuClassicJackpotHistoryStore(dataSource));
         });
         // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).

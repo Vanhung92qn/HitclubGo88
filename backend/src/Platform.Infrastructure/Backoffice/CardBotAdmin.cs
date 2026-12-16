@@ -316,7 +316,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource, TimeProvider? time
             }
         }
 
-        // The shared reserve (CardBotDirector keeps max(10, 10%) for Poker AOF, the slots, Trên Dưới): a change that
+        // The shared reserve (CardBotDirector keeps max(10, 10%) for the slots, Trên Dưới): a change that
         // raises every enabled game's peak past what is left is refused; one that lowers it always lands, whatever the reserve.
         var peakAfter = await PeakDemandAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         if (peakAfter > peakBefore && peakAfter > await RoomAsync(connection, transaction, (time ?? TimeProvider.System).GetUtcNow(), cancellationToken).ConfigureAwait(false))

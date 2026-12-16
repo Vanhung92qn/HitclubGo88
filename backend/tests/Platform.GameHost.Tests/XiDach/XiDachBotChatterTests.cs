@@ -2,6 +2,7 @@ using Games.XiDach;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.Infrastructure.Games.XiDach;
 
 namespace Platform.GameHost.Tests.XiDach;
@@ -12,31 +13,35 @@ namespace Platform.GameHost.Tests.XiDach;
 /// </summary>
 public sealed class XiDachBotChatterTests
 {
+    private const string Bots = XiDachAutoDrawTo21Hosting.BotsSection;
+
     private static readonly DateTimeOffset T0 = new(2026, 11, 7, 13, 0, 0, TimeSpan.Zero);
 
     private static XiDachBotOptions Options(bool enabled, bool chat, int perMinute = 20) =>
-        XiDachBotOptions.FromConfiguration(new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                [XiDachBotOptions.EnabledKey] = enabled ? "true" : "false",
-                [XiDachBotOptions.ChatEnabledKey] = chat ? "true" : "false",
-                [XiDachBotOptions.ChatPerMinuteKey] = perMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            })
-            .Build());
+        XiDachBotOptions.FromConfiguration(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"{Bots}:Enabled"] = enabled ? "true" : "false",
+                    [$"{Bots}:ChatEnabled"] = chat ? "true" : "false",
+                    [$"{Bots}:ChatPerMinute"] = perMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                })
+                .Build(),
+            Bots);
 
     /// <summary>A public table taking bets, its guests seated and each guest's bet shown since <paramref name="opens"/>.</summary>
     private static XiDachTableRead Table(long tableId, long roundId, DateTimeOffset opens, params long[] guests)
     {
-        var betting = opens + XiDachTimings.HoangGia.Start(solo: false);
+        var betting = opens + XiDachTimings.AutoDrawTo21.Start(solo: false);
         var round = new XiDachRoundRow(
             roundId, tableId, roundId, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
-            opens, betting, betting + XiDachTimings.HoangGia.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
+            opens, betting, betting + XiDachTimings.AutoDrawTo21.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
         {
             GuestBets = [.. guests.Select(guest => new XiDachGuestBet(guest, 2_000, betting))],
         };
         return new XiDachTableRead(
             opens,
-            new XiDachTableRow(tableId, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
+            new XiDachTableRow(tableId, XiDachVariants.AutoDrawTo21GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
             [new XiDachSeatRow(1, opens, opens, 0)],
             round,
             guests.ToDictionary(guest => guest, guest => $"khach{guest}"))
@@ -48,12 +53,12 @@ public sealed class XiDachBotChatterTests
     [Fact]
     public void Off_the_guests_say_nothing_and_a_guest_that_left_never_speaks()
     {
-        var off = new XiDachBotChatter(Options(enabled: true, chat: false), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(1));
+        var off = new XiDachBotChatter(Options(enabled: true, chat: false), XiDachVariants.AutoDrawTo21GameId, TimeProvider.System, NullLogger.Instance, new Random(1));
         off.Saw(Table(7, 1, T0, 101, 102), T0.AddSeconds(5));
         Assert.Empty(off.Due(7, T0.AddMinutes(1)));
 
         // Every line over a hundred rounds is a seated guest's: the one that left after the first round never speaks again.
-        var on = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 600), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(2));
+        var on = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 600), XiDachVariants.AutoDrawTo21GameId, TimeProvider.System, NullLogger.Instance, new Random(2));
         var speakers = new List<long>();
         for (var round = 1; round <= 100; round++)
         {
@@ -76,7 +81,7 @@ public sealed class XiDachBotChatterTests
     [Fact]
     public void The_host_says_at_most_its_lines_a_minute_whatever_its_tables()
     {
-        var chatter = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 20), XiDachVariants.HoangGiaGameId, TimeProvider.System, NullLogger.Instance, new Random(3));
+        var chatter = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 20), XiDachVariants.AutoDrawTo21GameId, TimeProvider.System, NullLogger.Instance, new Random(3));
         var lines = new List<(DateTimeOffset At, XiDachGuestLine Line)>();
         for (var minute = 0; minute < 10; minute++)
         {

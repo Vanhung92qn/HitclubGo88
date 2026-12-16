@@ -32,10 +32,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   329: 'Xóc Đĩa Jackpot (Live)',
   400: 'Bắn Cá',
   407: 'Sicbo',
-  415: 'Keno',
   420: 'Baccarat Kim Tài',
-  422: 'Xì Dách Hoàng Gia',
-  426: 'Poker AOF',
   427: 'Roulette',
   435: 'Roulette Live',
   506: 'Aviator',
@@ -58,12 +55,12 @@ export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number
   { name: 'Rồng Hổ', games: [507, 320] },
   { name: 'Sicbo', games: [407, 322] },
   { name: 'Roulette', games: [427, 435] },
-  { name: 'Poker', games: [6, 426] },
+  { name: 'Poker', games: [6] },
   { name: 'Volta', games: [313, 325] },
   { name: 'Lô Đề', games: [302, 303] },
-  { name: 'Game bài', games: [1, 2, 4, 5, 7, 8, 422] },
+  { name: 'Game bài', games: [1, 2, 4, 5, 7, 8] },
   { name: 'Mini Slot', games: [199] },
-  { name: 'Khác', games: [206, 400, 2400, 415, 506, 2506] },
+  { name: 'Khác', games: [206, 400, 2400, 506, 2506] },
 ]
 
 export function gameNameOf(gameId: number | null | undefined): string {

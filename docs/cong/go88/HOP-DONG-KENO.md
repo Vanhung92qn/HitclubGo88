@@ -20,8 +20,8 @@ Ký hiệu:
 
 Tài liệu liên quan:
 - so luật hai cổng: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §25;
-- Keno của Sunwin (gid 415, socket cc30): hợp đồng [`../../HOP-DONG-KENO.md`](../../HOP-DONG-KENO.md), thiết kế
-  [`../../THIET-KE-KENO.md`](../../THIET-KE-KENO.md);
+- Keno của Sunwin (gid 415, socket cc30; bỏ ở gói 2D, tài liệu lưu trữ): hợp đồng [`../../lich-su/HOP-DONG-KENO.md`](../../lich-su/HOP-DONG-KENO.md), thiết kế
+  [`../../lich-su/THIET-KE-KENO.md`](../../lich-su/THIET-KE-KENO.md);
 - trong thư mục này: ba token sau đăng nhập ở `HOP-DONG-DANG-NHAP.md` §2.7; socket mini, phong bì và khung số dư 310 / 317 ở
   `HOP-DONG-TAI-XIU.md`; khuôn của hợp đồng này là `HOP-DONG-LO-DE.md`.
 
@@ -112,7 +112,7 @@ ngũ hành :604-633.
 **Mức cược** (client): mỗi lệnh từ `tienMin = 1` tới `tienMax = 5e4` K (PDK:41, 43; prefab không đè [ĐO: grep `PopupDanhKeno.prefab`]), số
 nguyên (`parseInt`, PDK:288). Một bàn cho cược nhiều lần, nhiều cửa, cả cửa đối nhau (client cộng dồn từng cửa, KC:452-453 / H:451-452).
 
-**Kết quả**: RNG mật mã rút 20 bi lúc **khoá** cược, như Keno 415 (`THIET-KE-KENO.md` §0 ý 2). Client Keno đời B không có MD5 ⇒ đòn bẩy
+**Kết quả**: RNG mật mã rút 20 bi lúc **khoá** cược, như Keno 415 (`../../lich-su/THIET-KE-KENO.md` §0 ý 2). Client Keno đời B không có MD5 ⇒ đòn bẩy
 như 415: set kết quả cho ván chưa khoá, auto thua, rồi RNG — áp trong giao dịch khoá (`../../TINH-NANG-CHO-PHEP.md`).
 
 ## 2. Cấu hình và quy ước chung
@@ -224,7 +224,7 @@ Các ô `startat`, `time_create_result`, `time_schedule`, `provider_id`, `type`,
 
 ### 3.3 Nhịp đề xuất (A22 "nhịp như 415") [ĐỊNH NGHĨA]
 
-Keno 415: chu kỳ 73 s, cược 35 s (`THIET-KE-KENO.md` §4.2). Đời B giữ hai số đó:
+Keno 415: chu kỳ 73 s, cược 35 s (`../../lich-su/THIET-KE-KENO.md` §4.2). Đời B giữ hai số đó:
 
 ```
 S      tạo ván N, đẩy created_game                      startat = S, endat = S+43
@@ -242,7 +242,7 @@ S+73   tạo ván N+1 (time_create_game = 30)
   đặt cược!").
 - Kết quả hiện từ S+47 tới S+78 (lúc ván N+1 bắt đầu đếm ngược).
 - `odds` và `created_game` trả **ván mới nhất** của bàn: ván đang mở, hoặc ván đã xong cho tới khi ván sau được tạo.
-- Huỷ-hoàn, khôi phục khi host chết: như 415 (`THIET-KE-KENO.md` §4.7). Ván huỷ không có `game_result`; bàn đứng ở "Chờ kết quả..." tới
+- Huỷ-hoàn, khôi phục khi host chết: như 415 (`../../lich-su/THIET-KE-KENO.md` §4.7). Ván huỷ không có `game_result`; bàn đứng ở "Chờ kết quả..." tới
   ván sau.
 
 ### 3.4 🔴 Không lộ kết quả
@@ -447,7 +447,7 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 K1–K6 là kỹ thuật (người chơi không thấy khác, trừ K2 mất một nút trỏ về web của chủ cũ) ⇒ vào hàng **chờ gói** của `VA-CLIENT.md` mỗi
 cổng, không build riêng (lead cổng chốt 14/12 cho vá của Lô Đề).
 
-## 9. So với Sunwin ([`../../HOP-DONG-KENO.md`](../../HOP-DONG-KENO.md), gid 415)
+## 9. So với Sunwin ([`../../lich-su/HOP-DONG-KENO.md`](../../lich-su/HOP-DONG-KENO.md), gid 415)
 
 | Điều | Go88 / Hitclub 129873 | Sunwin 415 |
 |---|---|---|
@@ -460,7 +460,7 @@ cổng, không build riêng (lead cổng chốt 14/12 cho vá của Lô Đề).
 | Kết quả | RNG lúc khoá; set kết quả, auto thua | như nhau |
 | Chat | socket mini, `kenoChatPlugin` | chat cc30 |
 
-Giống, dẫn về chứ không chép: RNG lúc khoá và thứ tự đòn bẩy (`THIET-KE-KENO.md` §0 ý 2), đường tiền cược → ký quỹ → quyết toán / huỷ-hoàn
+Giống, dẫn về chứ không chép: RNG lúc khoá và thứ tự đòn bẩy (`../../lich-su/THIET-KE-KENO.md` §0 ý 2), đường tiền cược → ký quỹ → quyết toán / huỷ-hoàn
 một giao dịch (§4.4), khôi phục (§4.7).
 
 ## 10. Hitclub khác gì

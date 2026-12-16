@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as api from './api'
 import type { XiDachBet, XiDachHand, XiDachPerson, XiDachRound, XiDachTableRow } from './api'
-import './xihoanggia.css'
+import './xidach.css'
 
-// Xì Hoàng Gia (gid 422), the admin page's version 2 (docs/THIET-KE-XI-HOANG-GIA.md §18.7): the tables as the
+// Xì Dách's admin page, version 2 (docs/THIET-KE-XI-HOANG-GIA.md §18.7): the tables as the
 // game's lobby shows them; the chosen table on the client's own felt — the dealer's tray, the seats round the curve, the game's card faces and
 // its result badges — moving with the round (cards dealt and drawn fly in, the hand to play glows, the dealer's badge and the results pop);
 // the set result (the dealer's hand at the end of its turn and its pair, for the table's next deal with a main stake); the four gates' real
 // money and what each paid; who bets and what each won; the business day; the history with a drawer; the set results' log. The auto-lose % is
-// set on the auto-lose page alone (the owner, 2026-11-08). The pictures are the client's (public/xidach/SOURCES.md).
+// set on the auto-lose page alone (the owner, 2026-11-08). The pictures are the Xì Hoàng Gia client's (public/xidach/SOURCES.md).
 const ART = '/xidach/'
 // As the other boards: the host allows 60 requests a minute from an address; the board every 2 s, the day every 15 s and on a new result.
 const POLL_MS = 2000
@@ -1424,15 +1424,14 @@ const HISTORY_FILTERS: Array<[HistoryFilter, string]> = [
 ]
 const ORDER_STATES: Record<number, string> = { 1: 'Chờ lần chia', 2: 'Đã áp', 3: 'Đã huỷ' }
 
-// The versions' names on the page (Games.XiDach.XiDachVariants): Xì Hoàng Gia's art is its own client's, so the gen-B version shows none.
-const VERSIONS: Record<number, { title: string; logo: boolean }> = {
-  422: { title: 'Xì Hoàng Gia', logo: true },
-  2422: { title: 'Xì Dách (Hitclub/Go88)', logo: false },
+// The versions' names on the page (Games.XiDach.XiDachVariants).
+const TITLES: Record<number, string> = {
+  2422: 'Xì Dách (Hitclub/Go88)',
 }
 
-// gameId: the version shown — a gid of Games.XiDach.XiDachVariants (422 Xì Hoàng Gia, 2422 the gen-B portals' Xì Dách).
+// gameId: the version shown — a gid of Games.XiDach.XiDachVariants (2422, the gen-B portals' Xì Dách).
 export default function XiDach({ gameId, onExpired }: { gameId: number; onExpired: () => void }): ReactNode {
-  const version = VERSIONS[gameId] ?? { title: `Xì Dách ${gameId}`, logo: false }
+  const title = TITLES[gameId] ?? `Xì Dách ${gameId}`
   const [board, setBoard] = useState<api.XiDachTable | null>(null)
   const [day, setDay] = useState<api.XiDachDay | null>(null)
   const [stale, setStale] = useState(false)
@@ -1600,9 +1599,8 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
   return (
     <div className={`xh${reduced ? ' calm' : ''}`}>
       <header className="xh-hero">
-        {version.logo ? <img className="xh-hero-logo" src={`${ART}logo.png`} alt="Xì Dách Hoàng Gia" /> : null}
         <div className="xh-hero-text">
-          <h1 className="page-title">{version.title} · Chỉnh cầu</h1>
+          <h1 className="page-title">{title} · Chỉnh cầu</h1>
           <p className="page-sub">
             Lệnh đặt cho <b>một bàn</b>, áp ở lần chia kế tiếp có tụ chính: máy chọn 2 lá đầu nhà cái và các lá nhà cái rút để nhà cái kết thúc đúng
             kết cục đã chọn. Lá người chơi không đổi. Tiền ở đây là tiền <b>người thật</b>; khách ảo cầm bài thật nhưng không có tiền.

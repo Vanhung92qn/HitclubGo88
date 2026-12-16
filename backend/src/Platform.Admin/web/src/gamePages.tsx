@@ -30,10 +30,8 @@ import BanCaPlayersPage from './BanCaPlayers'
 import BanCaPage from './BanCa'
 import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
-import PokerAofPage from './PokerAof'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
-import KenoPage from './Keno'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import AviatorPage from './Aviator'
 import AviatorClassicPage from './AviatorClassic'
@@ -185,7 +183,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'XiDach',
     pages: [
-      { view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage key={422} gameId={422} onExpired={page.onExpired} /> },
       // The gen-B portals' version (AutoDrawTo21, docs/cong/go88/HOP-DONG-XI-DACH.md): only where their hosts serve it.
       {
         view: 'xidach2422',
@@ -193,10 +190,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         render: (page) => <XiDachPage key={2422} gameId={2422} onExpired={page.onExpired} />,
       },
     ],
-  },
-  {
-    name: 'PokerAof',
-    pages: [{ view: 'pokeraof', control: { label: 'Poker AOF', icon: 'cube' }, render: (page) => <PokerAofPage onExpired={page.onExpired} /> }],
   },
   {
     name: 'Baccarat',
@@ -209,7 +202,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'Keno',
     pages: [
-      { view: 'keno', control: { label: 'Keno', icon: 'target' }, render: (page) => <KenoPage onExpired={page.onExpired} /> },
       {
         view: 'keno2415',
         control: { label: 'Keno 2415', icon: 'target', portalGame: 2415 },

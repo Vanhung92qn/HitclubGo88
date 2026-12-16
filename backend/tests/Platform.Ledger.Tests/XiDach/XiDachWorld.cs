@@ -18,8 +18,8 @@ namespace Platform.Ledger.Tests.XiDach;
 /// </summary>
 internal sealed class XiDachWorld
 {
-    /// <summary>Xì Hoàng Gia, the version V260 adds (its lease, its switch and its public tables).</summary>
-    public const short GameId = 422;
+    /// <summary>Xì Dách AutoDrawTo21, the version V721 adds (its lease, its switch and its public tables).</summary>
+    public const short GameId = XiDachVariants.AutoDrawTo21GameId;
 
     private XiDachWorld(TestDatabase db, IConfiguration? configuration, short version)
     {
@@ -29,7 +29,7 @@ internal sealed class XiDachWorld
         Players = new TaiXiuWorld(db);
     }
 
-    /// <summary>The version this world's store plays: <see cref="GameId"/> unless a test names another (AutoDrawTo21's 2422, V721).</summary>
+    /// <summary>The version this world's store plays: <see cref="GameId"/> unless a test names another.</summary>
     public short Version { get; }
 
     /// <summary>The lab: public sign-up closed, so the admin's levers choose the dealer's cards (docs/THIET-KE-XI-HOANG-GIA.md §18).</summary>
@@ -102,16 +102,6 @@ internal sealed class XiDachWorld
         var (answer, _) = await Store.SitAsync(tableId, player.Id, funds, cancellationToken);
         Assert.True(answer.IsDone, $"sit: {answer}");
         return player;
-    }
-
-    /// <summary>A player with <paramref name="funds"/> coins at its own solo table.</summary>
-    public async Task<(TestPlayer Player, long TableId)> SoloAsync(long funds, CancellationToken cancellationToken = default)
-    {
-        var player = await Players.PlayerAsync(funds, cancellationToken);
-        var table = await Store.EnsureSoloTableAsync(player.Id, cancellationToken);
-        var (answer, _) = await Store.SitAsync(table, player.Id, funds, cancellationToken);
-        Assert.True(answer.IsDone, $"sit: {answer}");
-        return (player, table);
     }
 
     /// <summary>A round open at the table, its betting begun.</summary>

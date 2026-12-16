@@ -16,7 +16,7 @@ namespace Platform.GameHost.Games.XiDach;
 /// §3.2–3.3): its store, its guests' switches, its guests, their chat, its virtual top and the driver that runs its tables by the clock —
 /// each registered under the version's gid, and NONE without a key, as Bầu Cua's (BauCuaHosting): a part of a version that forgot its key
 /// fails at startup instead of being handed another version's store. What the versions share — the draws' source, the cc30 clock, the
-/// crowd's split — is registered once, by whichever version comes first. A version's switch, closed by its migration (V260 for 422), keeps
+/// crowd's split — is registered once, by whichever version comes first. A version's switch, closed by its migration (V721 for 2422), keeps
 /// every table shut until an operator opens it. The store reads the lab gate from the configuration: while public sign-up is closed the
 /// admin's levers choose the dealer's cards (docs/THIET-KE-XI-HOANG-GIA.md §18).
 /// </summary>
@@ -26,7 +26,7 @@ internal static class XiDachHosting
     /// A version's own parts, under the gid of <paramref name="variant"/>, its guests' switches read under <paramref name="botsSection"/>
     /// (<see cref="XiDachBotOptions"/>). The version registers its narrator first, under its gid as an <see cref="IXiDachNarrator"/>
     /// too: its hosted service then starts before the driver's (a drain participant: it hands its rounds over, never refunds them for
-    /// that), as Xì Hoàng Gia's always did.
+    /// that).
     /// </summary>
     public static IServiceCollection AddXiDachVersion(this IServiceCollection services, XiDachVariant variant, string botsSection)
     {

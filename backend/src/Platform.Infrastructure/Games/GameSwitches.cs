@@ -277,7 +277,7 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // "closed" (everything dealt); 4 settled and 5 ended with nobody staked are settled; 6 voided. Its tables play at once, one of
     // them always, so its newest moves; betting closes at closes_at, and the next is due at its ends_at, or at its next step until then.
     // Poker AOF's hands (V310) are in game.poker_hand, its codes told as these: 1 acting is open, 2 closed, 3 settled; never voided. A
-    // hand is dealt only where two players sit: a table nobody sits at has none (THIET-KE-POKER-AOF §9).
+    // hand is dealt only where two players sit: a table nobody sits at has none.
     // Cờ Úp's (V330) are in game.coup_round, its codes told as these: 1 played and 2 ended are "closed" (both stakes held from the start);
     // 3 settled, 4 voided. Its tables play when two players sit, so its newest is the one numbered last; it is due to end at the latest when
     // both banks are spent after the 3-second preparing phase, or at once when it has ended.

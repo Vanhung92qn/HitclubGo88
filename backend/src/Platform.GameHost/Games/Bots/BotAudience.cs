@@ -72,7 +72,7 @@ internal static class BotAudience
     }
 
     /// <summary>
-    /// A game's own day at <paramref name="now"/>, for what scales by it without an audience (Bắn Cá's and Xì Hoàng Gia's guests a table,
+    /// A game's own day at <paramref name="now"/>, for what scales by it without an audience (Bắn Cá's and Xì Dách's guests a table,
     /// a top's day): its settings' day, 0 while it shows no bot; without settings, the shared day.
     /// </summary>
     public static double DayOf(BotGameSettings? knobs, DateTimeOffset now, TimeZoneInfo zone) =>

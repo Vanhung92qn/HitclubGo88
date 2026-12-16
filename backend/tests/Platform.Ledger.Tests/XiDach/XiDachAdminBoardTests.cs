@@ -9,7 +9,7 @@ using static Platform.Ledger.Tests.XiDach.XiDachWorld;
 namespace Platform.Ledger.Tests.XiDach;
 
 /// <summary>
-/// The "Chỉnh cầu → Xì Hoàng Gia" board (V263's game.xidach_admin_table, with what XiDachResultAdmin adds by the rules), read as backoffice_app
+/// The Xì Dách "Chỉnh cầu" board (V263's game.xidach_admin_table, with what XiDachResultAdmin adds by the rules), read as backoffice_app
 /// through one round played by the real store: a set result pending on its table, applied by the deal, reached by the plan, and the settled
 /// round in the history with the lever and what the house kept (docs/THIET-KE-XI-HOANG-GIA.md §18.6).
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
 
         async Task<(JsonObject Board, JsonObject Table)> ReadAsync()
         {
-            var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.HoangGiaGameId, Ct))!.AsObject();
+            var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.AutoDrawTo21GameId, Ct))!.AsObject();
             return (board, board["tables"]!.AsArray().Single(t => (long)t!["id"]! == table)!.AsObject());
         }
 
@@ -108,7 +108,7 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
 
         // The board: the new round, who sits in the order they came, and the settled one as the round that ended last, read by the rules —
         // each hand's result against the dealer's cards at its check, the pairs, and every gate's stake and what it paid.
-        var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.HoangGiaGameId, Ct))!.AsObject();
+        var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.AutoDrawTo21GameId, Ct))!.AsObject();
         var shown = board["tables"]!.AsArray().Single(t => (long)t!["id"]! == table)!.AsObject();
         Assert.Equal(next, (long)shown["round"]!["id"]!);
         Assert.Equal(new[] { a.Id, b.Id, c.Id }, shown["seats"]!.AsArray().Select(s => (long)s!["playerId"]!));
@@ -124,7 +124,7 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
         Assert.Equal(-19_000L, (long)board["history"]!.AsArray().Single()!["houseNet"]!);
 
         // The day: the round, its money, each gate's stake, the dealer's 19 and what the house gave on it.
-        var day = JsonNode.Parse(await admin.DayAsync(XiDachVariants.HoangGiaGameId, DateTimeOffset.UnixEpoch, Ct))!.AsObject();
+        var day = JsonNode.Parse(await admin.DayAsync(XiDachVariants.AutoDrawTo21GameId, DateTimeOffset.UnixEpoch, Ct))!.AsObject();
         var totals = day["totals"]!;
         Assert.Equal((1, 39_000L, 58_000L, 3), ((int)totals["rounds"]!, (long)totals["stake"]!, (long)totals["returned"]!, (int)totals["players"]!));
         Assert.Equal("1:35000,2:1000,3:1000,4:2000", string.Join(',', day["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}:{(long)g["stake"]!}")));
@@ -136,13 +136,13 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
 
         // One round by its number: the same reading, its people, its moves — C drew once, everyone stood; no such round is null.
         var gn = (long)last["gn"]!;
-        var opened = JsonNode.Parse((await admin.RoundAsync(XiDachVariants.HoangGiaGameId, gn, Ct))!)!.AsObject();
+        var opened = JsonNode.Parse((await admin.RoundAsync(XiDachVariants.AutoDrawTo21GameId, gn, Ct))!)!.AsObject();
         Assert.Equal(last["gates"]!.ToJsonString(), opened["gates"]!.ToJsonString());
         Assert.Equal(3, opened["players"]!.AsArray().Count);
         Assert.Equal((1, 3), (
             opened["moves"]!.AsArray().Count(m => (int)m!["kind"]! == 1 && (long)m["playerId"]! == c.Id),
             opened["moves"]!.AsArray().Count(m => (int)m!["kind"]! == 2)));
-        Assert.Null(await admin.RoundAsync(XiDachVariants.HoangGiaGameId, gn + 1_000, Ct));
+        Assert.Null(await admin.RoundAsync(XiDachVariants.AutoDrawTo21GameId, gn + 1_000, Ct));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
         Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, Command(), MainBet(10_000)));
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, Deal([(a.Id, "KC", "7R"), (guest, "9H", "8H")], ("2C", "3C")), Ct));
 
-        var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.HoangGiaGameId, Ct))!.AsObject();
+        var board = JsonNode.Parse(await admin.TableAsync(XiDachVariants.AutoDrawTo21GameId, Ct))!.AsObject();
         var shown = board["tables"]!.AsArray().Single(t => (long)t!["id"]! == table)!.AsObject();
         Assert.Equal((1, 1), ((int)shown["seated"]!, (int)shown["guests"]!));
 

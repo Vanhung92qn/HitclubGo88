@@ -15,8 +15,7 @@ namespace Platform.Identity.Tests;
 /// 100 (its virtual jackpot, V577: on a side, 1 Tài). A gid of no game it pops is refused before all of that.
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
-/// every game production's compose switches on is still asked (Keno's 415 pops through its own page, KenoResultAdmin), Tài Xỉu's
-/// written off.
+/// every game production's compose switches on is still asked, Tài Xỉu's written off.
 /// </summary>
 public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 {
@@ -48,16 +47,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     private static readonly short[] NotWritten = [2012, 2506];
 
     /// <summary>
-    /// The pools that pop through a page of their own, not this one: Keno 415's two jackpots, JP6 and JP8 (V243_keno_jackpot.sql:24-26,
-    /// KenoResultAdmin).
+    /// The pools of games this repository no longer has — Sun Rồng 501, Kỳ Lân 508, and Keno 415's two jackpots, JP6 and JP8
+    /// (V243_keno_jackpot.sql:24-26) —, which no page pops: their rows stay in the database until its cleanup step drops them
+    /// (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
     /// </summary>
-    private static readonly short[] PoppedElsewhere = [4156, 4158];
-
-    /// <summary>
-    /// The pools of games this repository no longer has — Sun Rồng 501, Kỳ Lân 508 —, which no page pops: their rows stay in the database
-    /// until its cleanup step drops them (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
-    /// </summary>
-    private static readonly short[] RetiredPools = [501, 508];
+    private static readonly short[] RetiredPools = [501, 508, 4156, 4158];
 
     public static TheoryData<short, int?, int> Games
     {
@@ -186,7 +180,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// Bầu Cua's versions with a jackpot, pinned: a new one is added to <see cref="JackpotPopAdmin.BauCuaGameIds"/> on purpose. Every
-    /// pool of the migrated database is popped by this panel or by a page of its own (Keno's), and every Bầu Cua version it pops has
+    /// pool of the migrated database is popped by this panel or is a retired game's, and every Bầu Cua version it pops has
     /// one; Bầu Cua Bonus (3012) has none, and is not popped.
     /// </summary>
     [Fact]
@@ -211,7 +205,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         foreach (var gameId in pools)
         {
             Assert.True(
-                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || PoppedElsewhere.Contains(gameId) || RetiredPools.Contains(gameId),
+                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || RetiredPools.Contains(gameId),
                 $"game.jackpot_pool has game {gameId}, which no admin page pops.");
         }
 
@@ -277,7 +271,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
         var compose = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         // What the block switches on, read the way the hosts read it: the check below has seen every one of them.
-        Assert.Equal([12, 14, 16, 415, 427, 506, 507], JackpotSwitch.On(compose));
+        Assert.Equal([12, 14, 16, 427, 506, 507], JackpotSwitch.On(compose));
 
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
@@ -302,8 +296,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
         Assert.Equal(0, await CountAsync(db, $"SELECT count(*) FROM game.jackpot_pop WHERE game_id IN ({WrittenOff}, {string.Join(", ", NotWritten)})"));
 
-        // Every game switched on but Keno's (its own page and its own check, KenoResultAdmin) was asked here.
-        Assert.Equal(JackpotSwitch.On(compose).Where(game => game != 415).Order(), asked.Order());
+        // Every game switched on was asked here.
+        Assert.Equal(JackpotSwitch.On(compose).Order(), asked.Order());
     }
 
     private static IConfiguration Settings(params (string Key, string? Value)[] settings) =>

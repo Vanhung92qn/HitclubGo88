@@ -1,6 +1,6 @@
 namespace Games.XiDach.Tests;
 
-/// <summary>The cards as the client names and draws them (docs/HOP-DONG-XI-HOANG-GIA.md §2).</summary>
+/// <summary>The cards as the client names and draws them (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §2).</summary>
 public sealed class CardTests
 {
     /// <summary>The client's CARDS_CODE, copied from Config3966.ts:393: its index is the card's.</summary>

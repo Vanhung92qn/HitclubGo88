@@ -3,7 +3,7 @@ using Games.XiDach;
 namespace Platform.GameHost.Games.XiDach;
 
 /// <summary>
-/// What a Xì Hoàng Gia guest says at its table (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q29: as Baccarat's guests): a word as its bet
+/// What a Xì Dách guest says at its table (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q29: as Baccarat's guests): a word as its bet
 /// shows, how its hand did once the table has seen it, an idle word — Xì Dách's own words (tụ, dằn, rút, xì dách, xì bàng, ngũ linh, quắc,
 /// non), each line a few pieces with a person's noise. It decides nothing and knows no state: <see cref="XiDachBotChatter"/> asks for a win
 /// only of a guest whose hand won, and names its kind only when the table has seen it — so no line claims what a player could see is false.
