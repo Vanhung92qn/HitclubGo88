@@ -353,7 +353,12 @@ Phế 0. Lợi thế nhà cái nằm trong bảng: RTP **97/100** đúng tới p
 - Quyết toán cả ván là **một** giao dịch nhiều bút toán, tổng bằng 0. Mọi số là số nguyên, không có phép chia.
 - Trả lớn nhất của một cửa lúc nhận cược: chưa biết ô ⇒ `cược × 201` (bảng A; bảng B: 101). `GateLimits` kiểm 100 tr × 201 = 20,1 tỷ
   ≤ 2^53 − 1.
-- Ô thưởng lưu ở ván: con, `mc`, `pm`, kèm `CHECK` (đủ ba hoặc không có; `mc` 1..3; `pm` > 0). Đối soát tính lại tiền từ xúc xắc + ô đã lưu.
+- Ô thưởng lưu ở ván: con, `mc`, `pm`, kèm `CHECK` (đủ ba hoặc không có; `mc` 1..3; `pm` 1..1.000.000 ở V710, siết `pm` ≥ 2 bằng
+  `ck_baucua_round_bonus_profit` ở V712–V713; luật thuần: `BonusCell.LeastPayout`).
+- Đối soát tính lại tiền từ xúc xắc + ô đã lưu: `BauCuaBonusRoundReturnsFollowItsDiceAndCells`
+  (`backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.BauCua.cs`). Với mỗi ván trạng thái 3 có ô, câu SQL tính lại
+  từng cược theo bảng 8.1, tỉ lệ viết ngay trong câu, không đọc `Paytable`, rồi so với `returned` đã lưu. Lý do: quyết toán trả sai bội
+  số thì lưu và ghi sổ cùng một số sai, `BauCuaRoundPaidEachPlayerItsReturn` không thấy được. Bài: `BauCuaBonusReconciliationTests`.
 
 ### 8.3 Cần gạt của admin (`THIET-KE-ADMIN-CAN-THIEP.md` §3.2)
 
@@ -463,10 +468,11 @@ Dây: **không khác** (mục 0). Chỉ khác đường dẫn và số dòng:
 
 ## 15. Việc phải làm
 
-**Trạng thái 16/12** (nhánh `game/baucuabonus3012`, chưa gộp main; lead gốc duyệt plan 16/12):
+**Trạng thái 16/12** (gói 1 đã gộp main `50a6bf27`, lead thêm golden `79ddcc94`; gói 2 trên nhánh `game/baucuabonus3012`):
 - Xong: 1 (`44d6a44d`); 2 (`44d6a44d`; lịch của bản ở `11f2c558`, mục 4); 3 (V710–V711 `897aac0e`, công tắc `515e910d`); kho ván rút ô
-  lúc chốt (`7df8b574`); 4 (`11f2c558`); 6 (`af878fde`); 7 (`967128c8`: không đặt ô, câu 9); 8 (bài đối soát ván 3012 trong
-  `BauCuaBonusStoreTests`, cùng commit với dòng này).
+  lúc chốt (`7df8b574`); 4 (`11f2c558`); 6 (`af878fde`); 7 (`967128c8`: không đặt ô, câu 9); 8 (bài đối soát ván 3012, `50a6bf27`; gói 2 dời
+  nó sang `BauCuaBonusReconciliationTests`).
+- Gói 2 (lead soi sau khi gộp): đối soát tính lại tiền từ xúc xắc + ô (mục 8.2); `pm` ≥ 2 ở `BonusCell` và V712–V713.
 - 5: lead TẮT (câu 8) ⇒ không nối bàn ảo, không bot chat.
 - 🔴 Còn: **bảng ô thưởng** — chủ chọn A hay B (mục 2, câu 2) rồi ghi một hằng `BauCuaBonusOptions.Setting`
   (`backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs`). Tới lúc đó host không mở ván dù công tắc mở. Hai bảng đề

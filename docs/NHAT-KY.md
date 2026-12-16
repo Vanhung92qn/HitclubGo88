@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bầu Cua Bonus 3012, gói 2: đối soát tính lại tiền từ xúc xắc + ô, `pm` ≥ 2 (V712–V713), ghi chú vận hành (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
+
+- **Việc**: lead gốc gộp gói 1 (main `50a6bf27`, thêm golden thành phần host `79ddcc94`) và nêu ba mục. Nhánh dựng lại trên `79ddcc94`.
+  1. Đối soát đọc `returned` đã lưu, không tính lại tiền từ xúc xắc + ô. Hợp đồng 8.2 hứa có. Nếu `Paytable.ReturnMultiple` trả ô sai
+     số viên, quyết toán và sổ sai khớp nhau, đối soát vẫn xanh.
+  2. `BonusCell` và V710 nhận `pm` = 1, hợp đồng mục 1 ghi "≥ 2".
+  3. Ghi chú vận hành (mục **Vận hành** dưới đây).
+- **Tệp chính**:
+  - `backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.BauCua.cs`: phép kiểm `BauCuaBonusRoundReturnsFollowItsDiceAndCells`
+    (khai báo ở `ReconciliationReport.cs`, loại sổ sách). Bài: `BauCuaBonusReconciliationTests` (lớp mới; bài đối soát của gói 1 dời từ
+    `BauCuaBonusStoreTests` sang đây). `ReconciliationSnapshot.cs` ghi lại: +1 tên trong thứ tự, +1 câu, +1 tên loại.
+  - `backend/src/Games.BauCua/BonusCell.cs`: `LeastPayout = 2`. Migration V712 (`ck_baucua_round_bonus_profit` `NOT VALID`, mốc
+    `20261220090200`), V713 (`VALIDATE`, giao dịch riêng, `20261220090300`). V710 không sửa (đã trên main).
+  - Bài: `BauCuaBonusMigrationTests` (+1: DB có ván 3012 đóng và đã trả có ô trước V712, sau V713 vẫn nguyên, CHECK hợp lệ, `pm` = 1 bị
+    từ chối), `LiveMigrationTests` (+2 hằng, 6 danh sách), `BonusPaytableTests`, `BonusReturnToPlayerTests`.
+- **Nghiệp vụ đổi gì**:
+  - Với mỗi ván trạng thái 3 có ô, đối soát tính lại từng cược bằng SQL: cửa có ô và ra đúng `mc` viên ⇒ `pm + 1`, còn lại 0 / 2 / 3 / 4.
+    Tỉ lệ viết ngay trong câu, không đọc `Paytable`, để lỗi ở đó không lan sang phép kiểm. Tính bằng `numeric` (2^53 − 1 × 1.000.001 tràn
+    `bigint`). Xúc xắc NULL ⇒ bội số "không rõ", vẫn nêu tên ván, không tính là 0.
+  - Ván không có ô (mọi bản khác) phép kiểm không đọc: không ghi gid ở tầng họ. `returned` của các ván đó cũng theo cùng luật
+    (`RoundRules.Settle` không ô; hũ trả bằng giao dịch riêng). Muốn giữ cả họ thì là việc riêng, lead quyết.
+  - Ô `pm` = 1 (trả 2, bằng đúng một viên không ô) không dựng được ở luật thuần; `BonusTable` có dòng như thế không dựng được; DB từ
+    chối bằng CHECK. Bảng A đề xuất thấp nhất ×2 nên không đổi.
+- **Vận hành** (lead 16/12, đã đối chiếu với mã): deploy đổi `BauCuaBonusOptions.Setting` về `null` khi 3012 còn ván mở:
+  - Nếu host mới nhận lease **trước** giờ đóng của ván đó: lúc đóng phải rút ô mà không có bảng ⇒ `CloseWithBonusAsync` ném lỗi mỗi lượt.
+    Ván kẹt trạng thái 1, tiền vẫn ở ký quỹ, đối soát báo `BauCuaGameKeepsItsSchedule` ("still live").
+  - Nếu lease nhận **sau** giờ đóng: `FreezeMissedCloseAsync` hoàn ván (1 → 5 → 4), không kẹt. Đường này đọc từ mã, chưa có bài chạy.
+  - Cách tránh: tắt công tắc 3012, chờ `SELECT count(*) FROM game.baucua_round WHERE game_id = 3012 AND status IN (1, 2, 5)` = 0, rồi
+    mới deploy bản có `Setting` `null`.
+  - V713 đỏ khi DB đã có ván đóng với ô `pm` = 1 (chỉ xảy ra nếu từng chạy một bảng như thế; hiện chưa có bảng nào). Khi đó migrator dừng
+    ở V713, V712 đã vào (không ô mới nào như thế). Dòng đó để người vận hành xem, migration không viết lại.
+- **Cạm bẫy và đánh đổi**:
+  - Bài đối soát của gói 1 (`returned` bị viết lại) giờ bị HAI phép kiểm nêu: trả khác đã lưu, và đã lưu khác xúc xắc + ô.
+  - Bài mới lúc đầu "xanh nửa": cược Tôm 500 dưới mức tối thiểu 1.000 ⇒ cả lô của ván 1 bị từ chối, `BetAsync` không ném. Bài giờ khẳng
+    định `stake:returned` của từng ván.
+  - Phép đột biến của mục 1 phải đỏ ở **đối soát sạch**, không ở số dư tính tay: bài khẳng định đối soát sạch TRƯỚC số dư, và log đột biến
+    phải mang tên phép kiểm mới.
+  - Bài thuần `Lines_that_pay_the_classic_multiple_give_the_classic_return` bỏ dòng `(1, 1)` (không còn dựng được); vẫn 199/216, vì cược
+    trúng một viên vẫn trả 2.
+- **Kiểm** (build `Platform.slnx --no-incremental` sau mọi đột biến: 0 cảnh báo, 0 lỗi; PG thật, container của làn 55499):
+  - `Games.BauCua.Tests` trọn 107/107; `Platform.Architecture.Tests` trọn 103/103.
+  - `Platform.Ledger.Tests` lớp `*Reconcil*` (trọn, gồm `ReconciliationTimingTests`, `ReconciliationSnapshotTests`) + `*BauCua*` +
+    `LiveMigrationTests` + `MigrationStreamTests` + `*GameSwitch*`: 480/480.
+  - `Platform.GameHost.Tests` `*HostComposition*` (4 cấu hình, golden không đổi) + `*BauCuaBonus*` + `*BauCuaHosting*`: 35/35;
+    `Platform.Identity.Tests` `*GenBBetHistory*` 14/14. `python -B tools/doc_refs.py`: OK.
+  - Đột biến (mỗi cái ĐỎ, khôi phục bằng ghi tệp mới):
+    - `Paytable` `cell.Dice == shown` → `cell.Dice >= shown`, và → `shown >= cell.Dice`: đỏ ở bước "đối soát sạch". Lỗi do chính phép kiểm
+      mới nêu: ván 1 "stored 33000, due 15000", ván 2 "stored 11000, due 5000" / "stored 8000, due 5000".
+    - Bỏ phép kiểm khỏi danh sách: hai bài đỏ.
+    - Câu SQL `cell.dice = k.shown` → `<=`: đỏ (ván 2 "due 8000").
+    - V712 `2 <= ALL` → `1 <= ALL`: bài migration đỏ.
+    - `LeastPayout` 2 → 1: ba bài thuần đỏ.
+  - Đầu–cuối trên client thật: **chưa chạy** (như gói 1: chờ bảng ô thưởng và bản build mang V-BCB-4, V-BCB-5).
+
 ## 2026-12-16 — Lô Đề MD5 2303: sửa theo soát đối kháng của lead gốc (làn `lode2303`)
 
 - **Việc**: lead gốc soát đối kháng đường tiền của gói `27f8bfa1` (mục dưới). Không có điểm chặn. Bốn mục cần sửa hoặc kiểm, sửa trên
