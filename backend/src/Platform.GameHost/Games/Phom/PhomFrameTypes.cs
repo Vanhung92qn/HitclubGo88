@@ -51,21 +51,23 @@ internal sealed record DrawnFrame(long PlayerId, bool NoMeld) : TableFrame
 
 /// <summary>853 to the seat of <paramref name="View"/>, which ate: the eat, and its suggestions.</summary>
 /// <param name="Amount"><c>fP.mX</c>: the eat's price in stakes times the stake.</param>
-internal sealed record EatenToEaterFrame(RoundView View, ImmutableArray<DealtSeat> Seats, long Amount) : SeatFrame
+/// <param name="EaterShown"><c>fP.m</c> on the generation-B wire: the eater's balance as the table shows it; null on Sunwin's.</param>
+internal sealed record EatenToEaterFrame(RoundView View, ImmutableArray<DealtSeat> Seats, long Amount, TableWireKind Wire, long? EaterShown) : SeatFrame
 {
     public override int Seat => View.Seat;
 
     public override JsonArray ToWire()
     {
         var eat = View.LastEat ?? throw new InvalidOperationException($"Seat {View.Seat}'s last move was not an eat.");
-        return PhomFrames.Eaten(PhomWireValues.ToEat(eat, Seats, Amount), PhomWireValues.Hints(View));
+        return PhomFrames.Eaten(PhomWireValues.ToEat(eat, Seats, Amount), PhomWireValues.Hints(View), Wire, EaterShown);
     }
 }
 
 /// <summary>853 to everybody but the eater: the rules' own event of the eat — the card eaten is face up.</summary>
-internal sealed record EatenFrame(CardEaten Eaten, ImmutableArray<DealtSeat> Seats, long Amount) : TableFrame
+/// <param name="EaterShown"><c>fP.m</c> on the generation-B wire: the eater's balance as the table shows it; null on Sunwin's.</param>
+internal sealed record EatenFrame(CardEaten Eaten, ImmutableArray<DealtSeat> Seats, long Amount, TableWireKind Wire, long? EaterShown) : TableFrame
 {
-    public override JsonArray ToWire() => PhomFrames.Eaten(PhomWireValues.ToEat(Eaten.Eat, Seats, Amount));
+    public override JsonArray ToWire() => PhomFrames.Eaten(PhomWireValues.ToEat(Eaten.Eat, Seats, Amount), hints: null, Wire, EaterShown);
 }
 
 /// <summary>854 to the seat of <paramref name="View"/>, which laid: its melds on the table, and what it may now send.</summary>
@@ -96,7 +98,7 @@ internal sealed record SentFrame(CardsSent Sent, ImmutableArray<DealtSeat> Seats
 /// 851 to the seat of <paramref name="View"/>, the seat to act now: the discard of the seat before it, and whether it may
 /// eat it (<c>ssc</c> — the eat button shows on any page that gets it, so only this seat's frame carries it).
 /// </summary>
-internal sealed record TurnToNextFrame(RoundView View, ImmutableArray<DealtSeat> Seats) : SeatFrame
+internal sealed record TurnToNextFrame(RoundView View, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : SeatFrame
 {
     public override int Seat => View.Seat;
 
@@ -108,15 +110,15 @@ internal sealed record TurnToNextFrame(RoundView View, ImmutableArray<DealtSeat>
             throw new InvalidOperationException($"Seat {View.Seat} is not the seat to act.");
         }
 
-        return PhomFrames.Turn(PhomWireValues.Player(Seats, seat), card.Code, PhomWireValues.Player(Seats, View.Seat), View.MayEat);
+        return PhomFrames.Turn(PhomWireValues.Player(Seats, seat), card.Code, PhomWireValues.Player(Seats, View.Seat), View.MayEat, Wire);
     }
 }
 
 /// <summary>851 to everybody but the seat to act: the rules' own event of the discard, without the eat button.</summary>
-internal sealed record TurnFrame(CardDiscarded Discarded, ImmutableArray<DealtSeat> Seats) : TableFrame
+internal sealed record TurnFrame(CardDiscarded Discarded, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire() =>
-        PhomFrames.Turn(PhomWireValues.Player(Seats, Discarded.Seat), Discarded.Card.Code, PhomWireValues.Player(Seats, Discarded.NextSeat));
+        PhomFrames.Turn(PhomWireValues.Player(Seats, Discarded.Seat), Discarded.Card.Code, PhomWireValues.Player(Seats, Discarded.NextSeat), mayEat: null, Wire);
 }
 
 /// <summary>
@@ -241,7 +243,7 @@ internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Sea
 /// (<paramref name="Settled"/>): <c>m</c> and <c>mX</c> are what it stored, never a number worked out here.
 /// </summary>
 /// <param name="Finished">The rules' own event of a round's end, and in it how the round ended.</param>
-internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled) : TableFrame
+internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled, TableWireKind Wire) : TableFrame
 {
     private RoundOutcome Outcome => Finished.Outcome;
 
@@ -262,7 +264,7 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
         {
             case RoundEnding.Played:
                 var last = Outcome.LastDiscard ?? throw new InvalidOperationException("A round played out ends on a discard.");
-                return PhomFrames.LastDiscard(PhomWireValues.Player(Seats, Outcome.FinishingSeat), last.Code, rows);
+                return PhomFrames.LastDiscard(PhomWireValues.Player(Seats, Outcome.FinishingSeat), last.Code, rows, Wire);
 
             // A win told as one (pS 6) with the winner's melds: a declared win lays them now, a dry win has none. The Hitclub and
             // Go88 win by a lay or a send that leaves one card (RisingEats) has none either: its melds and sends are on the table
@@ -272,7 +274,7 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
             case RoundEnding.LaidWin:
             case RoundEnding.SentWin:
                 return PhomFrames.Declared(
-                    PhomWireValues.Player(Seats, Outcome.WinnerSeat), [.. Outcome.WinningMelds.Select(meld => new PhomMeld(0, PhomWireValues.Codes(meld.Cards)))], rows);
+                    PhomWireValues.Player(Seats, Outcome.WinnerSeat), [.. Outcome.WinningMelds.Select(meld => new PhomMeld(0, PhomWireValues.Codes(meld.Cards)))], rows, Wire);
 
             default:
                 throw new InvalidOperationException($"No result frame for a round that ended {Outcome.Ending}.");
@@ -294,9 +296,9 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
 }
 
 /// <summary>The result of a finished round: its 855, built when the settlement has committed and from what it wrote.</summary>
-internal sealed class PhomResult(RoundFinished finished, ImmutableArray<DealtSeat> seats) : IRoundResult
+internal sealed class PhomResult(RoundFinished finished, ImmutableArray<DealtSeat> seats, TableWireKind wire) : IRoundResult
 {
-    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled);
+    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled, wire);
 }
 
 /// <summary>From the rules' values to the wire's: cards as codes, a seat as its player, a meld, an eat, a seat's suggestions.</summary>

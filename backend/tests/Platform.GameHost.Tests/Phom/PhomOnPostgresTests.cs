@@ -133,7 +133,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var rules = PhomVariants.Of(PhomVariants.RisingEatsGameId).Rules;
         var game = new ScriptedPhom(
-            new PhomGame(PhomVariants.RisingEatsGameId),
+            new PhomGame(PhomVariants.RisingEatsGameId, TableWireKind.Sunwin),
             ["Ks 4c 7d 10s 2h 5c 8d Jh Ah 6s", "Kd Kh 3h 3d 8c 9d 4s Jc Ac", "2s 2c 2d 5h 6h 7h 8h 9h Kc"],
             "As 3s 5s 8s 6c 7c 9c 4d Js 10h");
         await using var real = await RealPhomTable.OpenAsync(db, game);
@@ -290,7 +290,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
             var services = new TableServices(
                 cards.Store, Ids, _clock, new SeededRandom(Seed), new WritesToTheStore(cards.Store), RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
-                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
+                Wire = TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, game, Stake, places, cards.Host), services, (_, _) => { });
@@ -309,7 +309,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
         /// <summary>A table of <paramref name="scripted"/> — Sunwin's Phỏm (8) when none is named — its switch opened by the operator.</summary>
         public static async Task<RealPhomTable> OpenAsync(TestDatabase db, ScriptedPhom? scripted = null)
         {
-            ITableGame game = scripted is null ? new PhomGame(PhomVariants.FlatEatsGameId) : scripted;
+            ITableGame game = scripted is null ? new PhomGame(PhomVariants.FlatEatsGameId, TableWireKind.Sunwin) : scripted;
             var cards = await CardTableWorld.CreateAsync(db);
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)game.GameId, open: true, "the operator", null, Ct));
             var real = new RealPhomTable(cards, game, await cards.TableAsync(seats: 4, stake: Stake, game: game.GameId), places: 4);

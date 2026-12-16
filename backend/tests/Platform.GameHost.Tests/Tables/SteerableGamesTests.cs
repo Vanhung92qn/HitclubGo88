@@ -135,7 +135,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void Phom_ranks_a_hand_laid_in_melds_above_one_that_melds_nothing()
     {
-        var game = new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId);
+        var game = new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin);
         var melded =PhomRules.CardSet.Of([.. "AS AC AD 5S 5C 5D 9S 9C 9D".Split(' ').Select(PhomCard)]);
         var scattered = PhomRules.CardSet.Of([.. "KS QC JD TH 8S 6C 4D 2H 7S".Split(' ').Select(PhomCard)]);
         var stock = PhomRules.CardSet.FullDeck.Except(melded).Except(scattered).Take(PhomRules.Deal.StockSize(2) + 1).ToList();
@@ -151,7 +151,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
-        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId)];
+        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin)];
 
         Assert.Equal(games.Select(game => (short)game.GameId).Order(), CardDealAdmin.NamedHands.Keys.Order());
         foreach (var game in games)
@@ -167,7 +167,7 @@ public sealed class SteerableGamesTests
         "SamLoc" => (new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(1, 2), new(3, 3)], 1_000, Memory: null)),
         "MauBinh" => (new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Lieng" => (new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 10_000, 10_000] }),
-        "Phom" => (new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
+        "Phom" => (new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Poker" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
         "PokerAfter" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
         "XiTo" => (new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 2_000, 50_000] }),

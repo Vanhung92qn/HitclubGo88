@@ -184,10 +184,12 @@ internal sealed class PhomModule : IGameHostModule
 {
     public void AddServices(WebApplicationBuilder builder)
     {
+        var wire = builder.Configuration.CardTablesWire();
         foreach (var variant in PhomVariants.All)
         {
-            // Sunwin's 8, Hitclub's and Go88's 2008 on every host, as Sâm Lốc's versions (its switch, V070 / V579).
-            builder.Services.AddSingleton<ITableGame>(new PhomGame(variant.GameId));
+            // Sunwin's 8, Hitclub's and Go88's 2008 on every host, as Sâm Lốc's versions (its switch, V070 / V579). Its frames
+            // are drawn for the host's wire.
+            builder.Services.AddSingleton<ITableGame>(new PhomGame(variant.GameId, wire));
         }
 
         foreach (var variant in PhomVariants.All)

@@ -23,7 +23,7 @@ public sealed class PhomVersionsWireTests
     {
         await using var host = await RoomHost.StartAsync(
             tiles: true,
-            games: [new PhomGame(PhomVariants.FlatEatsGameId), new PhomGame(PhomVariants.RisingEatsGameId)]);
+            games: [new PhomGame(PhomVariants.FlatEatsGameId, TableWireKind.Sunwin), new PhomGame(PhomVariants.RisingEatsGameId, TableWireKind.Sunwin)]);
         host.Serving.Games = [new GameSwitch(PhomVariants.FlatEatsGameId, Open: true), new GameSwitch(PhomVariants.RisingEatsGameId, Open: true)];
 
         // Everything the Sunwin client does: its table list, a stake's tile, quick play, a new table — then its table.

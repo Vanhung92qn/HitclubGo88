@@ -666,6 +666,15 @@ internal sealed partial class TableActor
 
             Refresh(held.Seats, posted: _buyIn is null);
             var round = _dealer.Deal(_game, TableId, _liveRound ?? 0, request, _random, out _giving) ?? throw new InvalidOperationException("A game dealt no round.");
+
+            // A round whose frames show its seats' balances (IShownBalancesRound) is given them here, on every round the table
+            // deals — steered or not —, from the very rows the table's snapshots draw, the hold above committed and refreshed:
+            // never from the ledger while the round plays.
+            if (round is IShownBalancesRound shown)
+            {
+                round = shown.WithShownBalances(ShownBalances(request, dealing));
+            }
+
             if (round.Begin() is not RoundStep.Moved begun)
             {
                 throw new InvalidOperationException("A round did not begin.");
@@ -706,6 +715,15 @@ internal sealed partial class TableActor
             await SettleAsync(stop);
         }
     }
+
+    /// <summary>
+    /// The balance each seat of <paramref name="request"/> shows in the table's snapshot (<see cref="Row"/>), in the request's
+    /// order: what a round of <see cref="IShownBalancesRound"/> tells as that seat's number.
+    /// </summary>
+    private ImmutableArray<long> ShownBalances(DealRequest request, List<Seat> dealing) =>
+    [
+        .. request.Seats.Select(dealt => Row(dealing.Single(seat => seat.Place == dealt.Seat && seat.PlayerId == dealt.PlayerId)).Balance),
+    ];
 
     /// <summary>
     /// Every seat that is not of the deal and has a socket gets the table's plain snapshot (probe S3): "a round is on"

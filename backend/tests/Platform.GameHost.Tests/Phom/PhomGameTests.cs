@@ -20,7 +20,7 @@ namespace Platform.GameHost.Tests.Phom;
 /// </summary>
 public sealed partial class PhomGameTests
 {
-    private static readonly PhomGame Game = new(PhomVariants.FlatEatsGameId);
+    private static readonly PhomGame Game = new(PhomVariants.FlatEatsGameId, TableWireKind.Sunwin);
 
     private static readonly ImmutableArray<DealtSeat> TwoPlayers = [new(0, 1001), new(1, 1002)];
 

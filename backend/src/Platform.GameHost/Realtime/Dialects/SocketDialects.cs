@@ -42,6 +42,7 @@ using Platform.Protocol.TienLen;
 using Platform.Protocol.TienLen.StakeMultiples;
 using Platform.Protocol.XiTo;
 using MauBinhVariants = Games.MauBinh.MauBinhVariants;
+using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -125,7 +126,8 @@ internal static class SocketDialects
     /// 2005 — Sunwin's rules with three full betting rounds (docs/cong/go88/HOP-DONG-LIENG.md §1) —, never Sunwin's 5; Xì Tố under the
     /// client's 7 is 2007 — three streets from the third card, no cap (docs/cong/go88/HOP-DONG-XI-TO.md §1) —, never Sunwin's 7; Mậu Binh
     /// under the client's 4 is 2004 — rows, scoops and fouls priced by its help image (docs/cong/go88/HOP-DONG-MAU-BINH.md §1) —, never
-    /// Sunwin's 4. Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// Sunwin's 4; Phỏm under the client's 8 is 2008 — eats priced 1, 2, 2 and 4, a lay or a send down to one card wins
+    /// (docs/cong/go88/HOP-DONG-PHOM.md §0) —, never Sunwin's 8. Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
@@ -137,6 +139,7 @@ internal static class SocketDialects
             new(LiengWire.GameId, LiengVariants.ThreeBettingRoundsGameId),
             new(XiToWire.GameId, XiToVariants.UncappedThreeStreetsGameId),
             new(MauBinhWire.GameId, MauBinhVariants.ScaledScoopsGameId),
+            new(PhomWire.GameId, PhomVariants.RisingEatsGameId),
         ]);
 
     /// <summary>

@@ -33,14 +33,21 @@ namespace Platform.GameHost.Games.Phom;
 /// whose refusals are values. <see cref="Begin"/> and <see cref="Elapsed"/> take no input of a player: the machine's move
 /// (<c>Round.TimeoutMove</c>) is a move the rules always take, and a settlement stays within the hold on every round
 /// (Games.Phom.Tests).</para>
+/// <para><b>Its wire</b> (<see cref="TableWireKind"/>): the host's, one for all its tables. On the generation-B wire an 853 shows the
+/// eater's balance (<c>fP.m</c>), which the table gives the round before it begins (<see cref="IShownBalancesRound"/>): what the
+/// seat's row of the table's snapshot shows, held here in memory for display alone — no record, no database, no other frame.</para>
 /// </remarks>
-internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
+internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound, IShownBalancesRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
     private readonly int _rakeBasisPoints;
     private readonly RoundState _state;
     private readonly RoundTranscript _transcript;
+    private readonly TableWireKind _wire;
+
+    // Each dealt seat's balance as the table's snapshot shows it, in the order of _seats; default until the table gives them.
+    private readonly ImmutableArray<long> _shown;
 
     // What the deal made happen, for Begin to tell once. Empty in every round after it.
     private readonly ImmutableArray<RoundEvent> _toBegin;
@@ -50,7 +57,8 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
     private readonly long _clock;
 
     private PhomRound(
-        ImmutableArray<DealtSeat> seats, long stake, int rakeBasisPoints, RoundState state, RoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
+        ImmutableArray<DealtSeat> seats, long stake, int rakeBasisPoints, RoundState state, RoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock,
+        TableWireKind wire, ImmutableArray<long> shown)
     {
         _seats = seats;
         _stake = stake;
@@ -59,10 +67,16 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
         _transcript = transcript;
         _toBegin = toBegin;
         _clock = clock;
+        _wire = wire;
+        _shown = shown;
     }
 
-    /// <summary>The round of a deal, played and settled under <paramref name="rules"/>: nothing of it is told yet.</summary>
-    public static PhomRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints, PhomRuleSet rules)
+    /// <summary>The round of a deal, played and settled under <paramref name="rules"/>, told on Sunwin's wire: nothing of it is told yet.</summary>
+    public static PhomRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints, PhomRuleSet rules) =>
+        Dealt(request, deal, rakeBasisPoints, rules, TableWireKind.Sunwin);
+
+    /// <summary>The round of a deal, played and settled under <paramref name="rules"/>, told on <paramref name="wire"/>: nothing of it is told yet.</summary>
+    public static PhomRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints, PhomRuleSet rules, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -72,7 +86,26 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(deal, rules);
-        return new PhomRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0);
+        return new PhomRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0, wire, shown: default);
+    }
+
+    /// <summary>
+    /// This round, before it begins, with each dealt seat's balance as the table shows it (<see cref="IShownBalancesRound"/>): given
+    /// once, one for every seat of the deal, none below zero.
+    /// </summary>
+    public ITableRound WithShownBalances(ImmutableArray<long> balances)
+    {
+        if (_toBegin.IsEmpty || !_shown.IsDefault)
+        {
+            throw new InvalidOperationException("A round is given its seats' balances once, before it begins.");
+        }
+
+        if (balances.IsDefault || balances.Length != _seats.Length || balances.Any(balance => balance < 0))
+        {
+            throw new ArgumentException("A balance from zero for every seat of the deal, in its order.", nameof(balances));
+        }
+
+        return new PhomRound(_seats, _stake, _rakeBasisPoints, _state, _transcript, _toBegin, _clock, _wire, balances);
     }
 
     public RoundStep Begin() =>
@@ -210,8 +243,9 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
                         break;
                     case CardEaten eaten:
                         var amount = checked(eaten.Eat.PriceInStakes * _stake);
-                        tell.Add(new Narration.AllExcept(eaten.Eat.EaterSeat, new EatenFrame(eaten, _seats, amount)));
-                        tell.Add(new Narration.Private(new EatenToEaterFrame(Round.ViewOf(state, eaten.Eat.EaterSeat), _seats, amount)));
+                        var shown = EaterShown(eaten.Eat.EaterSeat);
+                        tell.Add(new Narration.AllExcept(eaten.Eat.EaterSeat, new EatenFrame(eaten, _seats, amount, _wire, shown)));
+                        tell.Add(new Narration.Private(new EatenToEaterFrame(Round.ViewOf(state, eaten.Eat.EaterSeat), _seats, amount, _wire, shown)));
                         break;
                     case MeldsLaid laid:
                         tell.Add(new Narration.AllExcept(laid.Seat, new LaidFrame(laid, _seats)));
@@ -222,8 +256,8 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
                         break;
                     case CardDiscarded discarded:
                         // The eat button in the frame of the seat to act alone.
-                        tell.Add(new Narration.AllExcept(discarded.NextSeat, new TurnFrame(discarded, _seats)));
-                        tell.Add(new Narration.Private(new TurnToNextFrame(Round.ViewOf(state, discarded.NextSeat), _seats)));
+                        tell.Add(new Narration.AllExcept(discarded.NextSeat, new TurnFrame(discarded, _seats, _wire)));
+                        tell.Add(new Narration.Private(new TurnToNextFrame(Round.ViewOf(state, discarded.NextSeat), _seats, _wire)));
                         turnPassed = true;
                         break;
                     case RoundFinished finished:
@@ -254,7 +288,35 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     private PhomRound Next(RoundState state, RoundTranscript transcript, long clock) =>
-        new(_seats, _stake, _rakeBasisPoints, state, transcript, toBegin: [], clock);
+        new(_seats, _stake, _rakeBasisPoints, state, transcript, toBegin: [], clock, _wire, _shown);
+
+    /// <summary>
+    /// <c>fP.m</c> of an 853 on the generation-B wire: the eater's balance as the table gave it (<see cref="WithShownBalances"/>);
+    /// none on Sunwin's. The table gives it to every round it deals: a generation-B round without it was not dealt by a table, and
+    /// its 853 is never told rather than told with a number of nobody's (its page would write NaN).
+    /// </summary>
+    private long? EaterShown(int eaterSeat)
+    {
+        if (_wire != TableWireKind.GenerationB)
+        {
+            return null;
+        }
+
+        if (_shown.IsDefault)
+        {
+            throw new InvalidOperationException("A round on the generation-B wire tells an eat with the eater's balance, and the table gave it none.");
+        }
+
+        for (var i = 0; i < _seats.Length; i++)
+        {
+            if (_seats[i].Seat == eaterSeat)
+            {
+                return _shown[i];
+            }
+        }
+
+        throw new InvalidOperationException($"Seat {eaterSeat} was not dealt in.");
+    }
 
     /// <summary>
     /// The end of the round as the table settles it: the rules' settlement of the outcome — a net for every seat, eat money
@@ -271,7 +333,7 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
             ResultPhaseOf(finished.Outcome.Ending),
             new RoundRecord(RoundTranscript.Format, transcript.Encode()),
             new LastWinner(Player(finished.Outcome.WinnerSeat)),
-            new PhomResult(finished, _seats));
+            new PhomResult(finished, _seats, _wire));
     }
 
     /// <summary>

@@ -22,6 +22,12 @@ namespace Platform.Protocol.Phom;
 /// <c>fP.lm</c> of 853 (read and never used, PFS:1653).</para>
 /// <para>An empty suggestion is left out, not sent as <c>[]</c>: the client takes an empty list for a list (PMM:145 calls
 /// <c>goiYHaPhom</c> on it, which deselects the cards the player picked).</para>
+/// <para>THE GENERATION-B WIRE (Hitclub, Go88; docs/cong/go88/HOP-DONG-PHOM.md §4-§10), chosen once per host
+/// (<see cref="TableWireKind"/>): the overloads that take a wire, and the snapshots by <see cref="TableSnapshot.Wire"/>. Its page draws
+/// a discard only under <c>fP.pS</c> 4 (851); sets the eater's number to <c>fP.m</c> and flies <c>fP.lm</c> at the victim (853); reads
+/// <c>tft</c> beside <c>rmT</c>, <c>sAMC</c> outside the rows and no <c>pS</c> 7, and takes a row without <c>pi:false</c> for a dealt one
+/// (202); lays every <c>ps[].mes</c> of an 855 a second time. Every other byte is Sunwin's, and every overload without a wire is
+/// Sunwin's.</para>
 /// </remarks>
 public static class PhomFrames
 {
@@ -38,6 +44,30 @@ public static class PhomFrames
 
     // 855.ps[].fT (PFS:2200): 0 shows no word, 2 to 12 a word; 13 is never sent.
     private static readonly HashSet<int> Places = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+    // fP.pS of a generation-B 851: its page draws the discard only in the branch of 4, DISCARD (gen-B contract §6).
+    private const long Discarded = (long)PhomSeatStatus.Waiting;
+
+    // The client is JavaScript: a number on the wire is 2^53 - 1 at the most (CLAUDE.md §3.2, 13).
+    private const long MostOnTheWire = 9_007_199_254_740_991;
+
+    /// <summary>A plain snapshot (202) of a Phỏm table on the generation-B wire, as the table sends it while no round is told to the page.</summary>
+    public static JsonArray Snapshot(TableSnapshot table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var frame = TableFrames.Snapshot(table);
+        if (table.Wire == TableWireKind.GenerationB)
+        {
+            // Its page draws every row without pi:false as dealt, and reads dCs off it: a row of the plain snapshot has none
+            // (PC:216, :267 -> CS:127). Only the round's own snapshot says pi:true (gen-B contract §4).
+            foreach (var row in ((JsonObject)frame[1]!)["ps"]!.AsArray())
+            {
+                row!["pi"] = false;
+            }
+        }
+
+        return frame;
+    }
 
     /// <summary>
     /// 850, the deal, to ONE seat (PMM:128-130; PFS:729-966): <c>cs</c> its nine cards — ten for the seat that plays first —
@@ -78,12 +108,25 @@ public static class PhomFrames
     /// is or not (PMM:135): <paramref name="mayEat"/> goes only into the frame of the seat that acts now; null leaves the
     /// key out of everybody else's.
     /// </summary>
-    public static JsonArray Turn(long playerId, int card, long nextPlayerId, bool? mayEat = null)
+    public static JsonArray Turn(long playerId, int card, long nextPlayerId, bool? mayEat = null) =>
+        Turn(playerId, card, nextPlayerId, mayEat, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 851 as the table's wire spells it: Sunwin's above; on the generation-B wire <c>fP</c> also says <c>pS</c> 4 — its page
+    /// draws the card thrown, stops every bar and starts the next seat's only in that branch (PC:1068-1106; gen-B contract §6).
+    /// </summary>
+    public static JsonArray Turn(long playerId, int card, long nextPlayerId, bool? mayEat, TableWireKind wire)
     {
+        var thrown = new JsonObject { ["uid"] = TableWire.Uid(playerId), ["dCs"] = Int(Card(card)) };
+        if (IsGenerationB(wire))
+        {
+            thrown["pS"] = Int(Discarded);
+        }
+
         var turn = new JsonObject
         {
             ["cmd"] = Int(PhomWire.Turn),
-            ["fP"] = new JsonObject { ["uid"] = TableWire.Uid(playerId), ["dCs"] = Int(Card(card)) },
+            ["fP"] = thrown,
             ["tP"] = Player(nextPlayerId),
         };
         if (mayEat is { } eat)
@@ -122,7 +165,15 @@ public static class PhomFrames
     /// was, <c>fP.mX</c> its price — shown as "−mX" on the victim and "+mX" on the eater, no balance moved (PFS:1655) —,
     /// <c>cs</c> the card, <c>ic</c> the final card ("Ăn Chốt"). <paramref name="hints"/> only in the eater's own frame.
     /// </summary>
-    public static JsonArray Eaten(PhomEat eat, PhomHints? hints = null)
+    public static JsonArray Eaten(PhomEat eat, PhomHints? hints = null) => Eaten(eat, hints, TableWireKind.Sunwin, eaterBalance: null);
+
+    /// <summary>
+    /// 853 as the table's wire spells it: Sunwin's above, which has no balance (<paramref name="eaterBalance"/> null); on the
+    /// generation-B wire <c>fP</c> also says <c>m</c>, the number its page sets under the eater's name (PC:923) — the eater's
+    /// balance as the table shows it, which an eat does not move: the money of the eats is paid at the round's end
+    /// (<paramref name="eaterBalance"/>) —, and <c>lm</c>, what flies at the victim: <c>−mX</c> (PC:981-982; gen-B contract §8).
+    /// </summary>
+    public static JsonArray Eaten(PhomEat eat, PhomHints? hints, TableWireKind wire, long? eaterBalance)
     {
         ArgumentNullException.ThrowIfNull(eat);
         if (eat.EaterId == eat.VictimId)
@@ -130,15 +181,28 @@ public static class PhomFrames
             throw new ArgumentException("A seat eats the card the seat before it threw, never its own.", nameof(eat));
         }
 
+        var paid = new JsonObject
+        {
+            ["uid"] = TableWire.Uid(eat.EaterId),
+            ["puid"] = TableWire.Uid(eat.VictimId),
+            ["mX"] = Int(eat.Amount > 0 ? eat.Amount : throw new ArgumentOutOfRangeException(nameof(eat), eat.Amount, "An eat costs its victim something: mX is above 0.")),
+        };
+        if (IsGenerationB(wire))
+        {
+            // Without m its page writes NaN under the eater's name to the round's end (gen-B contract §8): never sent without it.
+            paid["m"] = Int(eaterBalance is >= 0 and <= MostOnTheWire ? eaterBalance.Value
+                : throw new ArgumentOutOfRangeException(nameof(eaterBalance), eaterBalance, "The eater's balance as the table shows it: a whole number from 0."));
+            paid["lm"] = Int(-eat.Amount);
+        }
+        else if (eaterBalance is not null)
+        {
+            throw new ArgumentException("Sunwin's 853 has no balance.", nameof(eaterBalance));
+        }
+
         var eaten = new JsonObject
         {
             ["cmd"] = Int(PhomWire.Eat),
-            ["fP"] = new JsonObject
-            {
-                ["uid"] = TableWire.Uid(eat.EaterId),
-                ["puid"] = TableWire.Uid(eat.VictimId),
-                ["mX"] = Int(eat.Amount > 0 ? eat.Amount : throw new ArgumentOutOfRangeException(nameof(eat), eat.Amount, "An eat costs its victim something: mX is above 0.")),
-            },
+            ["fP"] = paid,
             ["cs"] = Int(Card(eat.Card)),
             ["ic"] = eat.IsFinal,
         };
@@ -196,14 +260,31 @@ public static class PhomFrames
     /// it wrote.
     /// </summary>
     public static JsonArray Declared(long playerId, IReadOnlyList<PhomMeld> melds, IReadOnlyList<PhomResultRow> rows) =>
-        Finished(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(EndedOnDeclaration), ["lCs"] = Melds(melds, numbered: false, allowNone: true) }, playerId, rows);
+        Declared(playerId, melds, rows, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 855 for a win as the table's wire spells it: Sunwin's above; on the generation-B wire no row says <c>mes</c> (see
+    /// <see cref="LastDiscard(long, int, IReadOnlyList{PhomResultRow}, TableWireKind)"/>). A win by a lay or a send down to one
+    /// card comes here with no meld: <c>fP</c> is <c>{uid, pS:6, lCs:[]}</c>, its melds and sends on the table already (gen-B
+    /// contract §10).
+    /// </summary>
+    public static JsonArray Declared(long playerId, IReadOnlyList<PhomMeld> melds, IReadOnlyList<PhomResultRow> rows, TableWireKind wire) =>
+        Finished(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(EndedOnDeclaration), ["lCs"] = Melds(melds, numbered: false, allowNone: true) }, playerId, rows, wire);
 
     /// <summary>
     /// 855 for a round played out (PMM:176-179): <c>fP.pS</c> 4 and <c>fP.cs</c> the last card thrown — <c>cs</c>, not
     /// <c>dCs</c> — which the client throws before the result.
     /// </summary>
     public static JsonArray LastDiscard(long playerId, int card, IReadOnlyList<PhomResultRow> rows) =>
-        Finished(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(EndedOnDiscard), ["cs"] = Int(Card(card)) }, playerId, rows);
+        LastDiscard(playerId, card, rows, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 855 for a round played out as the table's wire spells it: Sunwin's above; on the generation-B wire no row says
+    /// <c>mes</c>. Its page lays the melds of every row again at the round's end — a meld laid during the round would show
+    /// twice (PC:1025, :1231-1238; gen-B contract §10).
+    /// </summary>
+    public static JsonArray LastDiscard(long playerId, int card, IReadOnlyList<PhomResultRow> rows, TableWireKind wire) =>
+        Finished(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(EndedOnDiscard), ["cs"] = Int(Card(card)) }, playerId, rows, wire);
 
     /// <summary>
     /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (PMM:75-99; PFS:981-1352): the table's
@@ -269,6 +350,7 @@ public static class PhomFrames
             throw new ArgumentException("The player a snapshot is for is dealt in (a watcher is not), and the seat to act is.", nameof(resume));
         }
 
+        var generationB = table.Wire == TableWireKind.GenerationB;
         var frame = TableFrames.Snapshot(table);
         var payload = (JsonObject)frame[1]!;
         var rows = (JsonArray)payload["ps"]!;
@@ -283,7 +365,10 @@ public static class PhomFrames
             var row = (JsonObject)rows[i]!;
             var dealt = seat.Status != PhomSeatStatus.NotDealt;
             row["pi"] = dealt;
-            row["pS"] = Int((long)seat.Status);
+
+            // The generation-B page has no branch for 7 (PC:226-244): a seat that sent and has still to throw reads 5, "laid",
+            // whose branch is the throw button (gen-B contract §4).
+            row["pS"] = Int((long)(generationB && seat.Status == PhomSeatStatus.Sent ? PhomSeatStatus.Laid : seat.Status));
             if (!dealt)
             {
                 continue;
@@ -301,6 +386,13 @@ public static class PhomFrames
                 if (resume.Turn is { } hints)
                 {
                     TurnHints(row, hints, resume);
+
+                    // The generation-B page reads the send button off the frame, not the row (PC:275): only this seat's own
+                    // snapshot carries it, as the row did.
+                    if (generationB && row.Remove("sAMC", out var sendable))
+                    {
+                        payload["sAMC"] = sendable;
+                    }
                 }
             }
         }
@@ -308,10 +400,16 @@ public static class PhomFrames
         payload["rmT"] = Int(Math.Min(resume.TurnMillisecondsLeft, PhomWire.TurnBarMilliseconds));
         if (!watcher)
         {
-            payload["re"] = Int(1);
+            payload["re"] = TableFrames.ResumeMark(table);
         }
 
         payload["cP"] = TableWire.Uid(resume.TurnPlayerId);
+        if (generationB)
+        {
+            // The generation-B page draws the bar as 1 − rmT / tft (PC:275-279): without tft that is NaN. A turn's bar is 20 s.
+            payload["tft"] = Int(PhomWire.TurnBarMilliseconds);
+        }
+
         payload["ns"] = Int(resume.StockLeft);
         payload["mes"] = TableMelds(resume.Table, progress);
         return frame;
@@ -335,7 +433,7 @@ public static class PhomFrames
         Suggest(row, hints.Hints);
     }
 
-    private static JsonArray Finished(JsonObject last, long playerId, IReadOnlyList<PhomResultRow> rows)
+    private static JsonArray Finished(JsonObject last, long playerId, IReadOnlyList<PhomResultRow> rows, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(rows);
         if (rows.Count is < MinimumPlayers or > MaximumPlayers || rows.Select(row => row.PlayerId).Distinct().Count() != rows.Count
@@ -363,7 +461,7 @@ public static class PhomFrames
                 ["pt"] = Int(row.Points),
                 ["cs"] = Cards(row.CardsLeft, 0, MostCardsHeld),
             };
-            if (row.Melds.Count > 0)
+            if (row.Melds.Count > 0 && !IsGenerationB(wire))
             {
                 item["mes"] = Melds(row.Melds, numbered: true);
             }
@@ -438,6 +536,13 @@ public static class PhomFrames
     }
 
     private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
+
+    private static bool IsGenerationB(TableWireKind wire) => wire switch
+    {
+        TableWireKind.Sunwin => false,
+        TableWireKind.GenerationB => true,
+        _ => throw new ArgumentOutOfRangeException(nameof(wire), wire, "Sunwin's wire or the generation-B wire."),
+    };
 
     private static int Card(int code) =>
         code is >= 0 and < PhomWire.DeckSize ? code : throw new ArgumentOutOfRangeException(nameof(code), code, "A card is a code from 0 to 51.");

@@ -21,9 +21,13 @@ namespace Platform.GameHost.Games.Phom;
 /// <para>A version per canonical game id (<see cref="PhomVariants"/>): Sunwin's under 8, Hitclub's and Go88's under 2008. Its
 /// hold, its rounds, their settlement and its rake are all of the one version the id names; the table itself — size, stakes,
 /// clocks, the commands it takes — is the same for both.</para>
+/// <para>Its frames are drawn for the host's wire (<see cref="TableWireKind"/>): Sunwin's as they always were, the generation-B wire's as
+/// its page reads them (docs/cong/go88/HOP-DONG-PHOM.md). The wire names no version: a host's table of gids decides which version its
+/// pages play.</para>
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
-internal sealed class PhomGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on: the host's, one for all its tables.</param>
+internal sealed class PhomGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     // A strength: what ten cards of the most points (130) left over still keep above zero, ten a point, a meld worth a
     // few points, a "cạ" worth less.
@@ -105,7 +109,7 @@ internal sealed class PhomGame(int gameId) : ITableGame, ISteerableDeal
         return PhomRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], FirstSeat(request), new Shuffle(random));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints, _variant.Rules);
+    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints, _variant.Rules, wire);
 
     /// <summary>
     /// The fewer points left over once the dealt cards are laid as well as they can be, the stronger (the rules' own
@@ -121,8 +125,11 @@ internal sealed class PhomGame(int gameId) : ITableGame, ISteerableDeal
 
     public bool Holds(object drawn, int seat, string named) => false;
 
-    /// <summary>Phỏm's table snapshot is the plain one: a resuming seat's own frame adds the round (<c>pi</c>, cards, melds).</summary>
-    public JsonArray Snapshot(TableSnapshot table) => TableFrames.Snapshot(table);
+    /// <summary>
+    /// Phỏm's table snapshot is the plain one: a resuming seat's own frame adds the round (<c>pi</c>, cards, melds). On the
+    /// generation-B wire no row of it is drawn as dealt (<c>pi:false</c>, <see cref="PhomFrames.Snapshot"/>).
+    /// </summary>
+    public JsonArray Snapshot(TableSnapshot table) => PhomFrames.Snapshot(table);
 
     // The seat of the last round's winner, when the same player is dealt in now (owner decision 2026-10-26).
     private static int? FirstSeat(DealRequest request)

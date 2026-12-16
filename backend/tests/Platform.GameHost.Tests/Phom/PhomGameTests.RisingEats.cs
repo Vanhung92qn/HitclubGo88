@@ -17,7 +17,7 @@ namespace Platform.GameHost.Tests.Phom;
 /// </summary>
 public sealed partial class PhomGameTests
 {
-    private static readonly PhomGame Rising = new(PhomVariants.RisingEatsGameId);
+    private static readonly PhomGame Rising = new(PhomVariants.RisingEatsGameId, TableWireKind.Sunwin);
 
     private static readonly ImmutableArray<DealtSeat> ThreePlayers = [new(0, 1001), new(1, 1002), new(2, 1003)];
 
@@ -41,7 +41,7 @@ public sealed partial class PhomGameTests
         }
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Rising.HoldFor(1_000, 5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PhomGame(1008));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PhomGame(1008, TableWireKind.Sunwin));
         Assert.Throws<ArgumentOutOfRangeException>(() => new PhomBotGame(1008));
         Assert.Equal(2008, new PhomBotGame(PhomVariants.RisingEatsGameId).GameId);
     }

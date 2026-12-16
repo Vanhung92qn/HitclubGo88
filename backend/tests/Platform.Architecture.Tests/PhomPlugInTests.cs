@@ -18,17 +18,23 @@ public sealed partial class PhomPlugInTests
     private const string Game = "backend/src/Platform.GameHost/Games/Phom/";
     private const string Frames = "backend/src/Platform.Protocol/Phom/";
     private const string Round = Game + "PhomRound.cs";
-
-    /// <summary>What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time, a flag, an amount.</summary>
-    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan", "bool", "long"];
+    private const string Tables = "backend/src/Platform.GameHost/Tables/";
+    private const string Dealer = Tables + "TableDealer.cs";
+    private const string TableRound = Tables + "TableActor.Round.cs";
 
     /// <summary>
-    /// What a frame for EVERYBODY may hold: players, amounts, flags, who sits where, the settlement's rows, and the rules'
+    /// What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time, a flag,
+    /// an amount — one there may not be (a balance the generation-B wire alone shows) —, the wire.
+    /// </summary>
+    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan", "bool", "long", "long?", "TableWireKind"];
+
+    /// <summary>
+    /// What a frame for EVERYBODY may hold: players, amounts, flags, who sits where, the settlement's rows, the wire, and the rules'
     /// events of what every seat sees happen — an eat, a lay, a send, a discard, a round's end. Not <c>CardDrawn</c>, not
     /// <c>RoundStarted</c>: they carry cards of one seat.
     /// </summary>
     private static readonly string[] PublicValues =
-        ["long", "bool", "CardEaten", "MeldsLaid", "CardsSent", "CardDiscarded", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "TableSnapshot", "TimeSpan"];
+        ["long", "long?", "bool", "CardEaten", "MeldsLaid", "CardsSent", "CardDiscarded", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules =
@@ -163,6 +169,47 @@ public sealed partial class PhomPlugInTests
         Assert.True(reaches.Count == 0, "The game reaches past the table's seam:\n" + string.Join('\n', reaches));
     }
 
+    /// <summary>
+    /// Route C's bound (the portal lead, 2026-12-15; docs/cong/go88/HOP-DONG-PHOM.md §8): every round a table plays is given its seats'
+    /// balances before it begins (<c>IShownBalancesRound</c>), so a round of Phỏm on the generation-B wire never comes to an eat it may
+    /// not tell. A round of Phỏm is made in one place, from a deal (<c>PhomRound.Dealt</c>, which the game's <c>Round</c> alone calls —
+    /// its <c>Deal</c> through it, the levers' steering through it); a game's round is asked of the dealer alone (TableDealer: the
+    /// game's own deal or a steered one), which the table asks in ONE place, and the round it answers is given its balances there,
+    /// before it begins; the round in play is that one, a step of it, or none. No round is resumed or replayed on a table: the admin's
+    /// replay reads a record with the rules (Platform.Admin, CardReplays).
+    /// </summary>
+    [Fact]
+    public void Every_round_the_tables_deal_is_given_its_balances()
+    {
+        Assert.Equal([Round], Sources.Value.Where(file => file.Value.Contains("new PhomRound(", StringComparison.Ordinal)).Select(file => file.Key));
+        Assert.Equal(
+            [Game + "PhomGame.cs"],
+            Sources.Value.Where(file => file.Key != Round && file.Value.Contains("PhomRound.", StringComparison.Ordinal)).Select(file => file.Key));
+        Assert.Contains("public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(", Sources.Value[Game + "PhomGame.cs"], StringComparison.Ordinal);
+
+        // A game's round is asked of the dealer alone: its own deal, or the round of a deal the levers chose.
+        Assert.Equal(
+            [$"{Dealer}: game.Deal(request", $"{Dealer}: game.Deal(request", $"{Dealer}: steerable.Round(request", $"{Dealer}: game.Deal(request"],
+            Sources.Value.SelectMany(file => RoundAsked().Matches(file.Value).Select(found => $"{file.Key}: {found.Value}")));
+
+        // The table asks the dealer once, and gives the round it answers its balances before it begins.
+        var asks = Sources.Value.SelectMany(file => DealerAsked().Matches(file.Value).Select(found => (file.Key, found.Index))).ToList();
+        var (table, at) = Assert.Single(asks);
+        Assert.Equal(TableRound, table);
+        var dealt = Sources.Value[TableRound][at..];
+        var given = dealt.IndexOf("if (round is IShownBalancesRound shown)", StringComparison.Ordinal);
+        var begun = dealt.IndexOf("round.Begin()", StringComparison.Ordinal);
+        Assert.True(given > 0 && begun > given, "The table begins a round before it gives it its balances.");
+        Assert.Contains("round = shown.WithShownBalances(ShownBalances(request, dealing));", dealt[given..begun], StringComparison.Ordinal);
+
+        // The round in play is the one a step left, or none.
+        Assert.Equal(
+            ["null", "null", "step.Next"],
+            Sources.Value.Where(file => file.Key.StartsWith(Tables + "TableActor", StringComparison.Ordinal))
+                .SelectMany(file => RoundInPlay().Matches(file.Value).Select(found => found.Groups["value"].Value.Trim()))
+                .Order(StringComparer.Ordinal));
+    }
+
     private static List<(string Type, string Name)> Values(string list) =>
         [.. SplitTopLevel(list).Select(value => value.Trim()).Select(value => (value[..value.LastIndexOf(' ')].Trim(), value[(value.LastIndexOf(' ') + 1)..]))];
 
@@ -252,6 +299,16 @@ public sealed partial class PhomPlugInTests
         + @"|\bNpgsql\w*|\bDbContext\b|Platform\s*\.\s*Infrastructure\b|Platform\s*\.\s*Core\s*\.\s*Identity\b|\bSession\b",
         RegexOptions.CultureInvariant)]
     private static partial Regex Beyond();
+
+    // A game asked for a round of a deal: ITableGame.Deal or ISteerableDeal.Round, given the deal's request.
+    [GeneratedRegex(@"\b\w+\s*\.\s*(?:Deal|Round)\(\s*request\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RoundAsked();
+
+    [GeneratedRegex(@"\b_dealer\s*\.\s*Deal\(", RegexOptions.CultureInvariant)]
+    private static partial Regex DealerAsked();
+
+    [GeneratedRegex(@"\b_round\s*=(?!=)(?<value>[^;]+);", RegexOptions.CultureInvariant)]
+    private static partial Regex RoundInPlay();
 
     /// <summary>Line and block comments removed; a string or character literal is copied whole. (As <see cref="FrozenSeamsTests"/> reads the seams.)</summary>
     private static string WithoutComments(string source)

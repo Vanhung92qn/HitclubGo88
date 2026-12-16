@@ -33,6 +33,11 @@ namespace Platform.GameHost.Tests.Phom;
 /// so those rounds are played to a script, through the same table and the same checks. Sunwin's rounds are a golden record too: the
 /// SHA-256 of every frame every socket was told and of every settlement, pinned before the host took a second version of Phỏm
 /// (Phỏm step 3), so that Sunwin's tables play on byte for byte.
+/// <para>2008 plays again on its portals' wire, the generation-B wire (docs/cong/go88/HOP-DONG-PHOM.md §4-§11), whose frames it also holds
+/// to that wire's shape, and whose page has no button to declare a win: it sends 858 by itself when the cards a frame offers to lay
+/// (<c>sMs</c>) are nine or more, and when the deal says it may (<c>cfl</c>). So on that wire <c>sMs</c> from nine cards says the
+/// seat may declare NOW, and nothing else does (§11.1): every page checks it against its own hand at every frame that offers it, and
+/// now and then declares without it, to be refused.</para>
 /// </summary>
 public sealed class PhomTableRunTests
 {
@@ -51,27 +56,44 @@ public sealed class PhomTableRunTests
     private static readonly string[] OwnRowKeys = ["cs", "ssc", "puid", "sMs", "sAMC", "sAC"];
 
     [Theory]
-    [InlineData(PhomVariants.FlatEatsGameId)]
-    [InlineData(PhomVariants.RisingEatsGameId)]
-    public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say(int gameId)
+    [InlineData(PhomVariants.FlatEatsGameId, TableWireKind.Sunwin)]
+    [InlineData(PhomVariants.RisingEatsGameId, TableWireKind.Sunwin)]
+    [InlineData(PhomVariants.RisingEatsGameId, TableWireKind.GenerationB)]
+    public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say(int gameId, TableWireKind wire)
     {
+        var generationB = wire == TableWireKind.GenerationB;
         var variant = PhomVariants.Of(gameId);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
             var random = new Random(20261027 + table);
-            await using var world = await TableWorld.CreateAsync(new PhomGame(gameId), Stake, 4, random: new SeededRandom(random.Next()));
+            await using var world = await TableWorld.CreateAsync(new PhomGame(gameId, wire), Stake, 4, random: new SeededRandom(random.Next()), wire: wire);
             var players = new List<Player>();
             for (var i = 0; i < 2 + (table % 3); i++)
             {
-                players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000)));
+                players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000), generationB));
             }
 
             await world.AdvanceAsync(TimeSpan.FromSeconds(1));
+            if (generationB)
+            {
+                // What each page read when it sat down at the empty table: plain snapshots, no row drawn as dealt.
+                foreach (var player in players)
+                {
+                    foreach (var body in player.Seat.Watch.Frames.Select(frame => frame[1]).OfType<JsonObject>())
+                    {
+                        if (FrameValues.TryInteger(body["cmd"], out var cmd))
+                        {
+                            CheckGenerationB(body, cmd, players, $"table {table}, sitting down", kind => seen[kind] = seen.GetValueOrDefault(kind) + 1);
+                        }
+                    }
+                }
+            }
+
             for (var round = 0; round < RoundsATable && players.Count >= 2; round++)
             {
-                await PlayRoundAsync(world, variant, players, random, seen, digest, $"table {table}, round {round}");
+                await PlayRoundAsync(world, variant, players, random, seen, digest, $"table {table}, round {round}", generationB);
                 await world.AdvanceAsync(PhomClock.WinResultPhase + TimeSpan.FromSeconds(1));
                 foreach (var gone in players.Where(player => player.Seat.LeaveWords is not null))
                 {
@@ -90,7 +112,11 @@ public sealed class PhomTableRunTests
         string[] mustSee = ["round of 2", "round of 3", "round of 4", "ending Played", "ending Win", "eat", "final eat", "lay", "send", "draw",
             "declare", "machine turn", "came back", "snapshot checked", "drawn card checked", "suggestion checked", "eat button checked", "refused out of turn",
             "watcher sat down", "watcher's snapshot checked", "watcher saw a meld",
-            $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}"];
+            $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}",
+            .. generationB
+                ? (string[])["sMs checked against the hand", "sMs of nine or more declared", $"refused declare: {PhomWords.BadDeclaration}", "fP.m checked", "fP.m checked against a snapshot",
+                    "851 pS 4", "855 without mes", "plain snapshot drawn undealt", "snapshot of the round on the generation-B wire"]
+                : []];
         Assert.All(mustSee, kind => Assert.True(seen.ContainsKey(kind), $"no round had \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
         var sha = Convert.ToHexStringLower(digest.GetHashAndReset());
         if (gameId == PhomVariants.FlatEatsGameId)
@@ -108,22 +134,26 @@ public sealed class PhomTableRunTests
     /// C 5,000 for each other seat; C's 10,000 raked 2%.
     /// </summary>
     [Theory]
-    [InlineData("10h", "lay", RoundEnding.LaidWin)]
-    [InlineData("10h", "send", RoundEnding.SentWin)]
-    [InlineData("10h", "machine", RoundEnding.Win)]
-    [InlineData("Qd", "machine", RoundEnding.SentWin)]
-    public async Task A_win_by_one_card_left_at_a_real_table_tells_each_socket_only_its_own_cards_and_pays_what_the_rules_say(string lastCard, string how, RoundEnding ending)
+    [InlineData("10h", "lay", RoundEnding.LaidWin, TableWireKind.Sunwin)]
+    [InlineData("10h", "send", RoundEnding.SentWin, TableWireKind.Sunwin)]
+    [InlineData("10h", "machine", RoundEnding.Win, TableWireKind.Sunwin)]
+    [InlineData("Qd", "machine", RoundEnding.SentWin, TableWireKind.Sunwin)]
+    [InlineData("10h", "machine", RoundEnding.Win, TableWireKind.GenerationB)]
+    [InlineData("Qd", "machine", RoundEnding.SentWin, TableWireKind.GenerationB)]
+    public async Task A_win_by_one_card_left_at_a_real_table_tells_each_socket_only_its_own_cards_and_pays_what_the_rules_say(
+        string lastCard, string how, RoundEnding ending, TableWireKind wire)
     {
+        var generationB = wire == TableWireKind.GenerationB;
         var variant = PhomVariants.Of(PhomVariants.RisingEatsGameId);
         var game = new ScriptedPhom(
-            new PhomGame(variant.GameId),
+            new PhomGame(variant.GameId, wire),
             ["Ks 4c 7d 10s 2h 5c 8d Jh Ah 6s", "Kd Kh 3h 3d 8c 9d 4s Jc Ac", "2s 2c 2d 5h 6h 7h 8h 9h Kc"],
             $"As 3s 5s 8s 6c 7c 9c 4d Js {lastCard}");
-        await using var world = await TableWorld.CreateAsync(game, Stake, 4);
+        await using var world = await TableWorld.CreateAsync(game, Stake, 4, wire: wire);
         var players = new List<Player>();
         for (var i = 0; i < 3; i++)
         {
-            players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000)));
+            players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000), generationB));
         }
 
         await world.AdvanceAsync(TimeSpan.FromSeconds(1));
@@ -184,7 +214,7 @@ public sealed class PhomTableRunTests
         Assert.True(Settled(world, hold.RoundId), $"{how}: the round did not end");
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        Check(world, variant, players, hold, seen, digest, $"{lastCard}, {how}");
+        Check(world, variant, players, hold, seen, digest, $"{lastCard}, {how}, {wire}", generationB);
         Assert.All(
             [$"ending {ending}", "final eat", "covered win", "drawn card checked"],
             kind => Assert.True(seen.ContainsKey(kind), $"the round had no \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
@@ -199,7 +229,7 @@ public sealed class PhomTableRunTests
         Assert.Empty(world.Log.Errors);
     }
 
-    private static async Task PlayRoundAsync(TableWorld world, PhomVariant variant, List<Player> players, Random random, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    private static async Task PlayRoundAsync(TableWorld world, PhomVariant variant, List<Player> players, Random random, Dictionary<string, int> seen, IncrementalHash digest, string where, bool generationB)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -226,7 +256,17 @@ public sealed class PhomTableRunTests
             Assert.True(steps < 1_000, $"{where}: the round does not end");
             foreach (var player in players)
             {
-                player.Model.Read(player.Seat.Watch);
+                player.Model.Read(player.Seat.Watch, Saw);
+            }
+
+            // The generation-B page declares by itself two seconds after a deal that says it may (cfl, PC:541-545): before anybody plays.
+            if (generationB && steps == 0 && players.Find(player => player.Model.MayDeclareAtTheDeal) is { } declarer)
+            {
+                var refusals = declarer.Seat.Errors.Count;
+                await world.SayAsync(declarer.Seat, PhomWire.Declare);
+                Assert.True(declarer.Seat.Errors.Count == refusals && Settled(world, hold.RoundId), $"{where}: a declaration the deal offered (cfl) was not taken");
+                Saw("cfl declared");
+                break;
             }
 
             if (watcher is null && hold.Seats.Length < 4 && random.Next(12) == 0)
@@ -259,7 +299,8 @@ public sealed class PhomTableRunTests
                 continue;
             }
 
-            var choice = actor.OwnMoves > 0 && random.Next(7) == 0 ? null : actor.Model.Choose(random);
+            // The generation-B page declares by itself whenever a frame offered nine cards or more to lay: never left to the machine.
+            var choice = actor.Model.Declaring ?? (actor.OwnMoves > 0 && random.Next(7) == 0 ? null : actor.Model.Choose(random));
             if (choice is not { } move)
             {
                 // The turn is left to the machine: its clock runs out.
@@ -280,6 +321,10 @@ public sealed class PhomTableRunTests
                 PhomWire.Declare => "declare",
                 _ => "discard",
             };
+            if (move.Command == PhomWire.Declare && actor.Model.Declaring is not null)
+            {
+                Saw("sMs of nine or more declared");
+            }
 
             // The page knew from what it read whether the move breaks a rule; the table says the same, in the same words.
             var refused = actor.Seat.Errors.Count > before ? actor.Seat.Errors[^1] : null;
@@ -296,11 +341,18 @@ public sealed class PhomTableRunTests
             }
         }
 
-        Check(world, variant, players, hold, seen, digest, where);
+        Check(world, variant, players, hold, seen, digest, where, generationB);
         if (watcher is not null)
         {
-            CheckWatcher(world, variant.Rules, watcher, hold, seen, digest, where);
+            CheckWatcher(world, variant.Rules, watcher, hold, seen, digest, where, generationB ? players : null);
             Assert.True((await world.LeaveAsync(watcher)).Answer.Left, $"{where}: the watcher could not leave");
+        }
+
+        // What each seat shows from now on: the balance its row of the result says (the next round's hold is in it again at its deal).
+        foreach (var player in players)
+        {
+            var result = player.Seat.Watch.Of(PhomWire.Finish)[^1];
+            player.Shown = (long)result["ps"]!.AsArray().Single(row => Text(row!["uid"]) == player.Model.Uid)!["m"]!;
         }
     }
 
@@ -314,7 +366,7 @@ public sealed class PhomTableRunTests
     /// dealt row drawn (pi), its backs, no hand on any row and no "re" — and, in every frame, only cards the table has shown:
     /// a discard (an eaten card was one), a meld laid, a card sent.
     /// </summary>
-    private static void CheckWatcher(TableWorld world, PhomRuleSet rules, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    private static void CheckWatcher(TableWorld world, PhomRuleSet rules, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where, List<Player>? generationB)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -354,7 +406,7 @@ public sealed class PhomTableRunTests
             {
                 snapshots++;
                 Assert.False(body.ContainsKey("re"), $"{where}: a watcher's snapshot says re");
-                Assert.Equal(3, (long)body["gS"]!);
+                Assert.Equal(generationB is null ? 3 : 4, (long)body["gS"]!);
                 Assert.True(FrameValues.TryInteger(body["ns"], out var stock) && stock is >= 0 and <= 52, $"{where}: ns");
                 Assert.Contains(hold.Seats, seat => Text(body["cP"]) == seat.PlayerId.ToString(CultureInfo.InvariantCulture));
                 foreach (var row in body["ps"]!.AsArray().Select(row => row!.AsObject()))
@@ -368,6 +420,11 @@ public sealed class PhomTableRunTests
                 if (body["mes"] is JsonArray { Count: > 0 })
                 {
                     Saw("watcher saw a meld");
+                }
+
+                if (generationB is not null)
+                {
+                    CheckGenerationB(body, cmd, generationB, where, Saw);
                 }
             }
         }
@@ -410,7 +467,7 @@ public sealed class PhomTableRunTests
     };
 
     // The round as the store took it, and everything every socket was told in it.
-    private static void Check(TableWorld world, PhomVariant variant, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    private static void Check(TableWorld world, PhomVariant variant, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where, bool generationB)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -475,6 +532,7 @@ public sealed class PhomTableRunTests
                 var own = cmd switch
                 {
                     PhomWire.Deal => true,
+                    TableWire.Snapshot => body.ContainsKey("re"),
                     PhomWire.Draw or PhomWire.Lay => Text(body["uid"]) == me,
                     PhomWire.Eat => Text(body["fP"]?["uid"]) == me,
                     PhomWire.Turn => Text(body["tP"]?["uid"]) == me,
@@ -528,10 +586,62 @@ public sealed class PhomTableRunTests
                         finishes++;
                         break;
                 }
+
+                if (generationB)
+                {
+                    CheckGenerationB(body, cmd, players, where, Saw);
+                }
             }
 
             Assert.Equal(draws.Count, draw);
             Assert.True(finishes == 1, $"{where}: player {me} was told the end {finishes} times");
+        }
+    }
+
+    /// <summary>
+    /// The generation-B wire's own shape of a frame (docs/cong/go88/HOP-DONG-PHOM.md §4-§10): 851 says <c>fP.pS</c> 4; an 853 shows the eater's
+    /// balance as its row shows it all round — the balance it had at the deal, the round's hold in it — and <c>−mX</c> at the victim; every
+    /// snapshot of the round shows every dealt seat's row at that balance, says <c>tft</c>, keeps <c>sAMC</c> off the rows and never says
+    /// <c>pS</c> 7; a plain snapshot draws no row as dealt; no row of an 855 says <c>mes</c>.
+    /// </summary>
+    private static void CheckGenerationB(JsonObject body, long cmd, List<Player> players, string where, Action<string> saw)
+    {
+        long ShownOf(string? uid) => players.Single(player => player.Model.Uid == uid).Shown;
+        switch (cmd)
+        {
+            case PhomWire.Turn:
+                Assert.True((long?)body["fP"]?["pS"] == 4, $"{where}: an 851 without pS 4: {body.ToJsonString()}");
+                saw("851 pS 4");
+                break;
+            case PhomWire.Eat:
+                var paid = body["fP"]!.AsObject();
+                Assert.True(
+                    (long)paid["m"]! == ShownOf(Text(paid["uid"])) && (long)paid["lm"]! == -(long)paid["mX"]!,
+                    $"{where}: an 853 that shows {paid["m"]} and {paid["lm"]} where the eater's row shows {ShownOf(Text(paid["uid"]))}: {body.ToJsonString()}");
+                saw("fP.m checked");
+                break;
+            case TableWire.Snapshot when body.ContainsKey("cP"):
+                Assert.True((long)body["tft"]! == PhomWire.TurnBarMilliseconds && (long)body["gS"]! == 4, $"{where}: a snapshot of the round without tft or gS 4");
+                foreach (var row in body["ps"]!.AsArray().Select(row => row!.AsObject()))
+                {
+                    Assert.False(row.ContainsKey("sAMC") || (long)row["pS"]! == (long)PhomSeatStatus.Sent, $"{where}: a row with sAMC or pS 7: {row.ToJsonString()}");
+                    if ((bool)row["pi"]!)
+                    {
+                        Assert.Equal(ShownOf(Text(row["uid"])), (long)row["m"]!);
+                        saw("fP.m checked against a snapshot");
+                    }
+                }
+
+                saw("snapshot of the round on the generation-B wire");
+                break;
+            case TableWire.Snapshot:
+                Assert.All(body["ps"]!.AsArray(), row => Assert.False((bool)row!["pi"]!, $"{where}: a plain snapshot draws a dealt row"));
+                saw("plain snapshot drawn undealt");
+                break;
+            case PhomWire.Finish:
+                Assert.DoesNotContain(body["ps"]!.AsArray(), row => row!.AsObject().ContainsKey("mes"));
+                saw("855 without mes");
+                break;
         }
     }
 
@@ -557,13 +667,16 @@ public sealed class PhomTableRunTests
         return cards;
     }
 
-    private sealed class Player(long playerId, TestSeat seat)
+    private sealed class Player(long playerId, TestSeat seat, bool generationB = false)
     {
         public long PlayerId { get; } = playerId;
 
         public TestSeat Seat { get; private set; } = seat;
 
-        public SeatModel Model { get; } = new(playerId);
+        public SeatModel Model { get; } = new(playerId, generationB);
+
+        /// <summary>The balance this player's row shows during a round: what it sat down with, then what each result said.</summary>
+        public long Shown { get; set; } = 10_000_000;
 
         /// <summary>The sockets of this round, in order, each with where the round's frames start in it.</summary>
         public List<(RecordingWatch Watch, int From)> Sockets { get; } = [];
@@ -591,9 +704,14 @@ public sealed class PhomTableRunTests
     /// A player's page, as far as a test needs one: what its own socket told it of its hand, its eaten cards, its discards
     /// on the table, the melds, whose turn it is and whether it may eat — and a random move it would make from that.
     /// </summary>
-    private sealed class SeatModel(long playerId)
+    private sealed class SeatModel(long playerId, bool generationB)
     {
+        /// <summary>The cards an offer to lay (<c>sMs</c>) needs for the generation-B page to send 858 by itself (PC:864, :916, :967, :287-289).</summary>
+        private const int DeclaredFrom = 9;
+
         private readonly Dictionary<int, (string Owner, CardSet Cards)> _melds = [];
+        private int _offered;
+        private bool _mayDeclareAtTheDeal;
         private CardSet _hand;
         private CardSet _eaten;
         private int _discards;
@@ -611,9 +729,39 @@ public sealed class PhomTableRunTests
             _read = from;
             _melds.Clear();
             (_hand, _eaten, _discards, _laid, _toTake, _mayEat, Turn) = (CardSet.Empty, CardSet.Empty, 0, false, false, false, null);
+            (_offered, _mayDeclareAtTheDeal) = (0, false);
         }
 
-        public void Read(RecordingWatch watch)
+        /// <summary>The deal said this seat may declare at once (<c>cfl</c>): the generation-B page sends 858 two seconds later (PC:541-545).</summary>
+        public bool MayDeclareAtTheDeal => generationB && _mayDeclareAtTheDeal;
+
+        /// <summary>The generation-B page's own 858: whenever the last frame of its turn offered nine cards or more to lay.</summary>
+        public PageMove? Declaring => generationB && Turn == Uid && _offered >= DeclaredFrom ? new PageMove(PhomWire.Declare, [], null) : null;
+
+        /// <summary>
+        /// A frame's offer to lay (<c>sMs</c>) as this page reads it, held against its own hand: on the generation-B wire nine cards or more
+        /// say the seat may declare now — the hand wins, at its turn's second step, before it laid (docs/cong/go88/HOP-DONG-PHOM.md §11.1) —
+        /// and fewer say it may not. Every card offered is one the page holds.
+        /// </summary>
+        private void Offered(JsonNode? toLay, Action<string>? saw)
+        {
+            var offered = Codes(toLay);
+            _offered = offered.Count;
+            if (!generationB || !_hand.ContainsAll(_eaten))
+            {
+                return;
+            }
+
+            var acting = Turn == Uid && !_laid && _hand.Count == Deal.HandSize + 1;
+            var wins = acting && Melds.Tightest(_hand, _eaten) is { Deadwood.Count: <= 1 };
+            Assert.True(_hand.ContainsAll(offered), $"player {Uid} was offered to lay a card it does not hold");
+            Assert.True(
+                wins == offered.Count >= DeclaredFrom,
+                $"player {Uid} was offered {offered.Count} cards to lay where its hand {(wins ? "wins" : "does not win")}: {string.Join(' ', _hand)} (eaten {string.Join(' ', _eaten)})");
+            saw?.Invoke("sMs checked against the hand");
+        }
+
+        public void Read(RecordingWatch watch, Action<string>? saw = null)
         {
             for (; _read < watch.Frames.Count; _read++)
             {
@@ -637,11 +785,13 @@ public sealed class PhomTableRunTests
                         Turn = Text(body["cP"]);
                         _toTake = Turn == Uid && (long)row["pS"]! == (long)PhomSeatStatus.ToTake && _hand.Count <= Deal.HandSize;
                         _mayEat = row["ssc"] is JsonValue resumeEat && resumeEat.GetValue<bool>();
+                        Offered(row["sMs"], saw);
                         break;
                     case PhomWire.Deal:
                         _hand = Codes(body["cs"]);
                         Turn = Text(body["tP"]?["uid"]);
                         _toTake = Turn == Uid && _hand.Count == Deal.HandSize;
+                        (_offered, _mayDeclareAtTheDeal) = (0, body["cfl"] is JsonValue cfl && cfl.GetValue<bool>());
                         break;
                     case PhomWire.Turn:
                         if (Text(body["fP"]?["uid"]) == Uid && FrameValues.TryInteger(body["fP"]?["dCs"], out var thrown))
@@ -653,12 +803,14 @@ public sealed class PhomTableRunTests
                         Turn = Text(body["tP"]?["uid"]);
                         _toTake = Turn == Uid;
                         _mayEat = body["ssc"] is JsonValue ssc && ssc.GetValue<bool>();
+                        _offered = 0;
                         break;
                     case PhomWire.Draw:
                         if (FrameValues.TryInteger(body["cs"], out var card))
                         {
                             _hand = _hand.With(new Card((int)card));
                             _toTake = false;
+                            Offered(body["sMs"], saw);
                         }
 
                         break;
@@ -667,6 +819,7 @@ public sealed class PhomTableRunTests
                         if (Text(body["fP"]?["uid"]) == Uid)
                         {
                             (_hand, _eaten, _toTake) = (_hand.With(eaten), _eaten.With(eaten), false);
+                            Offered(body["sMs"], saw);
                         }
 
                         if (Text(body["fP"]?["puid"]) == Uid)
@@ -684,6 +837,7 @@ public sealed class PhomTableRunTests
                         if (Text(body["uid"]) == Uid)
                         {
                             (_hand, _eaten, _laid) = (_hand.Except(_melds.Values.Where(meld => meld.Owner == Uid).Aggregate(CardSet.Empty, (all, meld) => all.Union(meld.Cards))), CardSet.Empty, true);
+                            _offered = 0;
                         }
 
                         break;
@@ -721,6 +875,12 @@ public sealed class PhomTableRunTests
                 return null;
             }
 
+            if (generationB && random.Next(12) == 0)
+            {
+                // No button to declare: a page that sends 858 with fewer than nine cards offered — or none — is refused (§11.1).
+                return new(PhomWire.Declare, [], PhomWords.BadDeclaration);
+            }
+
             if (_toTake)
             {
                 // The eat button shows exactly when an eat keeps the rules; now and then a page eats without it.
@@ -729,7 +889,7 @@ public sealed class PhomTableRunTests
                     : new(PhomWire.Draw, [], null);
             }
 
-            if (!_laid && Melds.Tightest(_hand, _eaten) is { } tightest && tightest.Deadwood.Count <= 1 && random.Next(4) != 0)
+            if (!generationB && !_laid && Melds.Tightest(_hand, _eaten) is { } tightest && tightest.Deadwood.Count <= 1 && random.Next(4) != 0)
             {
                 return new(PhomWire.Declare, [], null);
             }
