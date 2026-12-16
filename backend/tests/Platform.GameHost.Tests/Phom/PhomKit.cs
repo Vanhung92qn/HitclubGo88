@@ -86,3 +86,76 @@ internal sealed class ScriptedPhom(PhomGame game, string[] hands, string stock) 
 
     public JsonArray Snapshot(TableSnapshot table) => game.Snapshot(table);
 }
+
+/// <summary>
+/// The draws that make the real <see cref="PhomGame"/> deal the hands a test names (<see cref="PhomCards.DealOf"/>): the host's own
+/// source of chance planned — for a test of the whole host, which deals with the game it registers, not a scripted one. Each deal is
+/// the 51 draws of <c>Deal.Shuffle</c>'s Fisher–Yates read backwards from the deck it must end on, then the draw of the seat that plays
+/// first; a plan is checked at once by dealing it, so a plan that would deal anything else never reaches a table.
+/// </summary>
+internal sealed class PlannedPhomDeals : IRandomSource
+{
+    private readonly Queue<int> _draws = new();
+
+    public int Left => _draws.Count;
+
+    /// <summary>
+    /// The next deal: <paramref name="hands"/> to the seats dealt in, ascending — the first of them plays first (a table's first round:
+    /// no last winner) — and a stock that starts with <paramref name="stockStart"/>.
+    /// </summary>
+    public void Plan(string[] hands, string stockStart)
+    {
+        var seats = Enumerable.Range(0, hands.Length).ToArray();
+        var wanted = PhomCards.DealOf(0, [.. seats.Select(seat => (seat, hands[seat]))], stockStart);
+
+        // The deck Shuffle must end on: nine cards a seat, ascending; the first seat's tenth; the stock; every other card after it.
+        var first = wanted.Hands[0].Hand.ToList();
+        var deck = new List<Card>(first.Take(Deal.HandSize));
+        foreach (var hand in wanted.Hands.Skip(1))
+        {
+            Assert.Equal(Deal.HandSize, hand.Hand.Count);
+            deck.AddRange(hand.Hand);
+        }
+
+        Assert.Equal(Deal.HandSize + 1, first.Count);
+        deck.Add(first[^1]);
+        deck.AddRange(wanted.Stock);
+        deck.AddRange(CardSet.FullDeck.Except(CardSet.Of([.. deck])));
+        Assert.Equal(Card.DeckSize, deck.Count);
+
+        // Fisher–Yates backwards: from the last place down, the draw is where the card that must end there stands now.
+        var shuffled = Enumerable.Range(0, Card.DeckSize).Select(code => new Card(code)).ToList();
+        var draws = new List<int>();
+        for (var last = Card.DeckSize - 1; last > 0; last--)
+        {
+            var chosen = shuffled.IndexOf(deck[last]);
+            draws.Add(chosen);
+            (shuffled[last], shuffled[chosen]) = (shuffled[chosen], shuffled[last]);
+        }
+
+        draws.Add(0);
+        var dealt = Deal.Shuffle(seats, firstSeat: null, new Replay(draws));
+        Assert.Equal(wanted.Hands, dealt.Hands);
+        Assert.Equal(wanted.Stock, dealt.Stock);
+        Assert.Equal(0, dealt.FirstSeat);
+        foreach (var draw in draws)
+        {
+            _draws.Enqueue(draw);
+        }
+    }
+
+    public int NextBelow(int exclusiveUpperBound)
+    {
+        Assert.True(_draws.Count > 0, "The deal drew more than the plan holds.");
+        var draw = _draws.Dequeue();
+        Assert.InRange(draw, 0, exclusiveUpperBound - 1);
+        return draw;
+    }
+
+    private sealed class Replay(IEnumerable<int> draws) : IShuffleSource
+    {
+        private readonly Queue<int> _draws = new(draws);
+
+        public int NextBelow(int exclusiveUpperBound) => _draws.Dequeue();
+    }
+}
