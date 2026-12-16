@@ -655,6 +655,17 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
     /// </summary>
     private async Task<TimeSpan> OpenAsync(BauCuaLease lease, CancellationToken stop)
     {
+        if (_options.Bonus is { Plays: false })
+        {
+            // A Bonus version without an approved table opens nothing (its store refuses too, rule 16): it waits as a closed switch.
+            if (Interlocked.Exchange(ref _paused, 1) == 0)
+            {
+                Log.NoBonusTable(_logger, _options.GameId, PausedPoll);
+            }
+
+            return PausedPoll;
+        }
+
         var dice = Dice.Roll(_random);
         // Lộc Thú's slot reels: two more animals from the same source, kept with the dice (V032).
         BauCuaReels? reels = _options.Reels ? new BauCuaReels((Animal)_random.NextBelow(Gates.Count), (Animal)_random.NextBelow(Gates.Count)) : null;
@@ -833,6 +844,9 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
 
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "BauCua {GameId}: no bonus table is approved; no round opens (looked at again every {Poll})")]
+        public static partial void NoBonusTable(ILogger logger, short gameId, TimeSpan poll);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "BauCua {GameId}: this host ({Host}) drives the rounds now (lease epoch {Epoch})")]
         public static partial void Acquired(ILogger logger, short gameId, long epoch, string host);
 

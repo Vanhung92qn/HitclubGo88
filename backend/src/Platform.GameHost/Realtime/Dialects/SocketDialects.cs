@@ -46,6 +46,8 @@ using Platform.Protocol.XiTo;
 using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
+using Games.BauCua.Bonus;
+using Platform.GameHost.Games.BauCua.Bonus;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -82,6 +84,7 @@ internal static class SocketDialects
             services = game switch
             {
                 TaiXiuMd5Game.GameId => services.AddTaiXiuMd5(configuration),
+                BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -267,6 +270,7 @@ internal static class SocketDialects
                 provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>(),
                 provider.GetRequiredService<TaiXiuMd5Commands>(),
                 provider.GetRequiredService<VoltaClassicSimmsJsonChat>(),
+                provider.GetRequiredService<BauCuaBonusCommands>(),
                 provider.GetService<LobbyTables>(),
                 Houses(provider)))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))

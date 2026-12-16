@@ -47,7 +47,8 @@ public sealed class PortalGameEndpointTests(PostgresFixture fixture)
             new Dictionary<string, string?> { [Portal.ConfigurationKey] = portal },
             services: services => services.AddSingleton<IPortalStampReader>(new Stamp(portal)));
 
-        Assert.Equal([2100], await GamesAsync(admin));
+        // Tài Xỉu MD5 and Bầu Cua Bonus, ascending.
+        Assert.Equal([2100, 3012], await GamesAsync(admin));
     }
 
     private static async Task<short[]> GamesAsync(AdminOverDatabase admin)

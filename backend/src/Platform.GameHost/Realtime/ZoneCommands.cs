@@ -17,6 +17,7 @@ using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Volta.Classic;
+using Platform.GameHost.Games.BauCua.Bonus;
 
 namespace Platform.GameHost.Realtime;
 
@@ -269,9 +270,11 @@ internal sealed class ZoneCommands
         LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive,
         TaiXiuMd5Commands taiXiuMd5,
         VoltaClassicSimmsJsonChat voltaChat,
+        BauCuaBonusCommands bauCuaBonus,
         LobbyTables? tables = null,
         HouseRooms? houses = null)
     {
+        ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
         ArgumentNullException.ThrowIfNull(trenDuoi);
@@ -308,6 +311,7 @@ internal sealed class ZoneCommands
             BalanceRequest(balances, metrics, time), .. tables is null ? [] : GenerationBTableCommands(tables, houses),
             .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
+            .. bauCuaBonus.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,
                 RequiresLogin: true, new LobbyUnsubscribeCommand(followers)),

@@ -1,6 +1,7 @@
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Cluster;
+using Games.BauCua.Bonus;
 
 namespace Platform.Infrastructure.Hosting;
 
@@ -51,7 +52,7 @@ public static class WireDialects
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
     {
         WireDialect.Sunwin => PortalGames.None,
-        WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId]),
+        WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, BauCuaBonusGame.GameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

@@ -16,7 +16,16 @@ public interface IBauCuaBonusCells
 
     /// <summary>The cells of each of <paramref name="roundIds"/> that has some; a round without any is left out.</summary>
     Task<IReadOnlyDictionary<long, IReadOnlyList<BonusCell>>> ReadBonusAsync(IReadOnlyCollection<long> roundIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The newest <paramref name="count"/> PAID rounds, newest first, with their dice and cells (the Bonus table's history, contract
+    /// §6.1 <c>htr</c>): a round is shown only once settled — its dice are on its row from the open, and nothing of them leaves before.
+    /// </summary>
+    Task<IReadOnlyList<BauCuaPaidRound>> ReadPaidRoundsAsync(int count, CancellationToken cancellationToken);
 }
+
+/// <summary>A settled round as the Bonus table's history shows it: its number, its dice and its cells.</summary>
+public sealed record BauCuaPaidRound(long Id, long Gn, Dice Dice, IReadOnlyList<BonusCell> Cells);
 
 /// <summary>
 /// The Bonus version's part of the store (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §7, §8): a store given a <see cref="BonusSetting"/>
@@ -64,6 +73,32 @@ public sealed partial class BauCuaRoundStore : IBauCuaBonusCells
         }
 
         return cells;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<BauCuaPaidRound>> ReadPaidRoundsAsync(int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        // Walks the (game_id, gn) index down from the newest round, settled ones taken until `count`.
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT r.id, r.gn, r.die1, r.die2, r.die3, {BonusColumns}
+              FROM game.baucua_round AS r
+             WHERE r.game_id = $1 AND r.status = {(short)BauCuaRoundStatus.Settled}
+             ORDER BY r.gn DESC
+             LIMIT $2
+            """);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = count });
+        var rounds = new List<BauCuaPaidRound>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var dice = new Dice((Animal)reader.GetInt16(2), (Animal)reader.GetInt16(3), (Animal)reader.GetInt16(4));
+            rounds.Add(new BauCuaPaidRound(reader.GetInt64(0), reader.GetInt64(1), dice, CellsOf(reader, 5)));
+        }
+
+        return rounds;
     }
 
     /// <summary>
