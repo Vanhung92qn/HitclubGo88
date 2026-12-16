@@ -268,6 +268,69 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         return new AviatorPlayerHistoryPage(total, bets);
     }
 
+    /// <summary>
+    /// A page of a player's bets of rounds that ended — settled or refunded —, newest first, with how many there are, for the
+    /// generation-B bet history (<see cref="AviatorBetLine"/>): each with the player's share of its round's pop, if one was decided — a
+    /// decided pop is paid whichever way its round ends —, and all of the player's bets in that round, those off the page too. 🔴 A bet
+    /// of a live round has no line: its round's crash and its pop must not leave before the bird has died.
+    /// </summary>
+    public async Task<AviatorBetLinePage> ReadBetLinesAsync(long playerId, int skip, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            WITH ended AS (
+                SELECT b.id, b.round_id, r.gn, b.placed_at, b.eid, b.stake, b.status, b.cash_rate, b.won
+                  FROM game.aviator_bet AS b
+                  JOIN game.aviator_round AS r ON r.id = b.round_id
+                 WHERE r.game_id = $1 AND b.player_id = $2
+                   AND r.status IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided}))
+            SELECT (SELECT count(*) FROM ended),
+                   page.gn, page.placed_at, page.eid, page.stake, page.status, page.cash_rate, page.won,
+                   coalesce((SELECT sum(s.won)
+                               FROM game.jackpot_pop AS p
+                               JOIN game.jackpot_share AS s ON s.pop_id = p.id
+                              WHERE p.game_id = $1 AND p.round_id = page.round_id AND p.status = 2
+                                AND s.player_id = $2 AND s.wallet), 0)::bigint,
+                   ARRAY(SELECT o.eid FROM game.aviator_bet AS o WHERE o.round_id = page.round_id AND o.player_id = $2 ORDER BY o.eid),
+                   ARRAY(SELECT o.stake FROM game.aviator_bet AS o WHERE o.round_id = page.round_id AND o.player_id = $2 ORDER BY o.eid)
+              FROM (SELECT 1) AS one
+              LEFT JOIN LATERAL (SELECT * FROM ended ORDER BY ended.id DESC OFFSET $3 LIMIT $4) AS page ON true
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Integer(skip));
+        command.Parameters.Add(Integer(limit));
+        long total = 0;
+        var bets = new List<AviatorBetLine>(limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            total = reader.GetInt64(0);
+            if (reader.IsDBNull(1))
+            {
+                continue;
+            }
+
+            var eids = reader.GetFieldValue<short[]>(9);
+            var stakes = reader.GetFieldValue<long[]>(10);
+            bets.Add(new AviatorBetLine(
+                reader.GetInt64(1),
+                reader.GetFieldValue<DateTimeOffset>(2),
+                reader.GetInt16(3),
+                reader.GetInt64(4),
+                (AviatorBetStatus)reader.GetInt16(5),
+                reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                reader.IsDBNull(7) ? null : reader.GetInt64(7),
+                reader.GetInt64(8),
+                [.. eids.Zip(stakes, (eid, stake) => new AviatorPanelStake(eid, stake))]));
+        }
+
+        return new AviatorBetLinePage(total, bets);
+    }
+
     /// <summary>The cash-out of the player's newest bet on the panel, when that bet was won: what a brag tells, from what it stored.</summary>
     public async Task<(int Rate, long Won)?> ReadNewestWinAsync(long playerId, int panel, CancellationToken cancellationToken)
     {

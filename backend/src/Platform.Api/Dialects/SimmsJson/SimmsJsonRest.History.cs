@@ -14,6 +14,8 @@ using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
+using Games.Aviator;
+using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -105,6 +107,9 @@ internal static partial class SimmsJsonRest
                 services.GetRequiredService<LivePlayerRoundReader>(), session.PlayerId, XocDiaLiveSevenGatesRules.Gid, skip, take, XocDiaLiveRow, ct),
             // Bầu Cua Bonus is 97 to its client and runs as 3012: a row a round, settled or refunded (SimmsJsonRest.BauCuaBonusHistory.cs).
             BauCuaBonusHistory => await BauCuaBonusBetsAsync(services.GetRequiredService<BauCuaBonusHistoryStore>(), session.PlayerId, skip, take, ct),
+            // Aviator Classic is 221 to its client and runs as 2506: a row a bet of a round that ended (SimmsJsonRest.AviatorClassicHistory.cs).
+            AviatorClassicHistory => await AviatorClassicBetsAsync(
+                services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), session.PlayerId, skip, take, ct),
             // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
             var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
             // Any other game, and the all-games "Live Casino" tab (prefix=lc, no game_id: SlotLSCView.ts:63-66; Q3, C6), an empty page.

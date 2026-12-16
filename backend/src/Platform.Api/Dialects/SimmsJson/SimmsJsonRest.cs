@@ -85,6 +85,7 @@ internal static partial class SimmsJsonRest
         AddBetHistory(builder.Services);
         AddRanking(builder.Services);
         AddBauCuaBonusHistory(builder.Services);
+        AddAviatorClassicHistory(builder.Services);
         builder.Services.AddRateLimiter(options =>
         {
             // Per client address, as Sunwin's /id: generous, many players share an address behind a carrier's NAT. The client itself

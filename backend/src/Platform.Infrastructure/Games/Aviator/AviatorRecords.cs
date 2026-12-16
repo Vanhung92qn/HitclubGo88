@@ -200,6 +200,29 @@ public sealed record AviatorPlayerBet(long Gn, int? CrashRate, AviatorBetStatus 
 /// <summary>A page of a player's history, and how many bets the whole history holds.</summary>
 public sealed record AviatorPlayerHistoryPage(long Total, IReadOnlyList<AviatorPlayerBet> Bets);
 
+/// <summary>A bet's panel and stake: one of a player's bets in a round, for the split of the player's share of its pop.</summary>
+public readonly record struct AviatorPanelStake(int Eid, long Stake);
+
+/// <summary>
+/// One of a player's bets of a round that ended — settled or refunded —, as the generation-B bet history shows it (C7a,
+/// docs/cong/go88/HOP-DONG-AVIATOR.md §10): its round's gn, when it was placed, its panel, stake and fate; <paramref name="Share"/> the
+/// player's share of the round's pop (0 for none: no pop, or none to this player), and <paramref name="RoundStakes"/> every bet of the
+/// player in that round, its own among them, by panel: the share is the player's, and is split between them by stake.
+/// </summary>
+public sealed record AviatorBetLine(
+    long Gn,
+    DateTimeOffset PlacedAt,
+    int Eid,
+    long Stake,
+    AviatorBetStatus Status,
+    int? CashRate,
+    long? Won,
+    long Share,
+    IReadOnlyList<AviatorPanelStake> RoundStakes);
+
+/// <summary>A page of a player's bets of ended rounds, newest first, and how many there are.</summary>
+public sealed record AviatorBetLinePage(long Total, IReadOnlyList<AviatorBetLine> Bets);
+
 /// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
 public sealed record AviatorBot(long PlayerId, string DisplayName);
 
