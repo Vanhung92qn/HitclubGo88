@@ -608,6 +608,31 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck KenoPopSharedEveryWinningTicket = new(nameof(KenoPopSharedEveryWinningTicket));
 
+    /// <summary>A Keno 2415 round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-KENO.md).</summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyEndedRoundEscrowIsEmpty = new(nameof(KenoTwentyOfEightyEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Keno 2415 round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets = new(nameof(KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Keno 2415 position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyPositionsEqualTheirBets = new(nameof(KenoTwentyOfEightyPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Keno 2415 round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake).
+    /// </summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyRoundPaidEachPlayerItsReturn = new(nameof(KenoTwentyOfEightyRoundPaidEachPlayerItsReturn));
+
+    /// <summary>No Keno 2415 round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyGameKeepsItsSchedule = new(nameof(KenoTwentyOfEightyGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Keno 2415 round settled lately stores as its return is what the version's rules give for its bets — each at the
+    /// rate it was taken at — and the round's twenty balls: the other checks compare the money with the stored returns; only this one says
+    /// whether those returns are the balls'.
+    /// </summary>
+    public static readonly ReconciliationCheck KenoTwentyOfEightyRoundGotWhatItsBallsSay = new(nameof(KenoTwentyOfEightyRoundGotWhatItsBallsSay));
+
     /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
     public static readonly ReconciliationCheck SunRongEndedRoundEscrowIsEmpty = new(nameof(SunRongEndedRoundEscrowIsEmpty));
 

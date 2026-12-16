@@ -37,6 +37,7 @@ public static class ReconciliationCatalog
         new BlackjackReconciliation(),
         new XengReconciliation(),
         new KenoReconciliation(),
+        new KenoTwentyOfEightyReconciliation(),
         new LiveReconciliation(),
         new LiveTipsReconciliation(),
         new LiveJackpotReconciliation(),
