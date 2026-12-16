@@ -356,9 +356,9 @@ ca00b267413d SELECT r.id,
 c78447353a26 SELECT r.id,
 80c295c69198 SELECT id, gn FROM game.coup_round WHERE status = 3 AND settled_at > now() - $1 * interval
 96a7296c5960 SELECT d.id,
-549c59e0fb99 SELECT d.id,
-a575c2671d30 SELECT d.id,
-333ad0f88eac SELECT d.id,
+da7f6a1717ae SELECT d.id,
+ad47d5e4430f SELECT d.id,
+70a16faef3b5 SELECT d.id,
 fd737f067225 SELECT d.id,
 2c7e0caddd53 SELECT d.id, d.region, d.sheet, t.id, t.player_id, t.bet_kind, t.numbers, t.unit_stake, t.
 55058f1db412 SELECT r.id,
