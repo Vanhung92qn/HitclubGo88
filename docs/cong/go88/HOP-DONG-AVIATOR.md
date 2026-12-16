@@ -1,7 +1,8 @@
 # Hợp đồng dây — Aviator đời B (Go88, Hitclub; gid client 221, lối vào `vgmn_221`; mã chuẩn 2506)
 
 Ngày: 2026-12-14 · Trạng thái: lead cổng đã chốt cả mười câu (mục 15) ngày 14/12. Mã (làn game-dot3 #6, nhánh `game/aviator2506`):
-gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 (sảnh `10000`, REST mục 10) và gói 3 (admin) chưa.
+gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 ngày 2026-12-16 — bốn việc lead soát (V672, `Payout` theo
+bản, ảnh chụp theo `Down`, A7), sảnh `10000`, REST mục 10; gói 3 (admin) chưa.
 Tình trạng từng việc: mục 14. Công tắc 2506 và hũ 2506 giữ ĐÓNG / Tắt tới khi lead mở sau triển khai.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
@@ -347,7 +348,9 @@ màn hình hiện thua mà sổ cái ghi thắng. Suất hũ vẫn chia cho mọ
 - **Sảnh** (`10000`, chung lớp hũ sảnh đời B, `HOP-DONG-TREN-DUOI.md` §6.2): một dòng `{gid: 221, b: 0, aid: 1, J}`, phương ngữ ánh xạ
   2506 ↔ 221. Dòng này nuôi nhãn số dưới biểu tượng (`jackPotType "SingleLarge"`, `jackpotKeys` rỗng, `indexKey "0"`: JCM:29, 94-97;
   `T589/LobbyViewController.ts:1084-1149`, Hitclub :1078-1143) và các dòng Aviator của bảng hũ (`mucCuoc ""` khớp mọi `b`:
-  `T588/JackpotContent.ts:43`). MGD:110-135 ghi đè theo `(gid, b, aid)` ⇒ luôn cùng `b`.
+  `T588/JackpotContent.ts:43`). MGD:110-135 ghi đè theo `(gid, b, aid)` ⇒ luôn cùng `b`. Chỉ khi hũ 2506 bật
+  (`AviatorClassicJackpot.On`) và công tắc 2506 mở — công tắc đọc **trong cùng câu** với số hũ (`GameSwitchStore.IsOpen`, lead 16/12);
+  số là số như game đã kể (`AviatorHistoryStore.ReadLobbyPoolAsync`, cùng biểu thức với `100000`).
 - Lịch sử: `100014` (§5.6). Tab hũ của bảng xếp hạng không áp dụng: Aviator đi nhánh đua top (§10).
 
 ## 9. Số dư
@@ -462,9 +465,11 @@ Không khác gì trên dây [ĐO, mục 0]. Khác thư mục (`T###` + 1 cho mã
 
 ## 14. Việc phải làm
 
-Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration thật: V670–V671, EF `20261220060000`, `20261220061000`).
-Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 xong phần lõi và dây (`eI`, `iJp`, `etW`, `100014`, nghỉ thêm), còn `10000` (gói 2);
-5 chưa (gói 2); 6 chưa (gói 3). Nhịp thật: `100008` gộp 400 ms, `100009` mỗi 250 ms, `100016` sau `100007` 1 s (`ClassicRules.Schedule`).
+Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration thật: V670–V672, EF `20261220060000`, `20261220061000`,
+`20261220062000`).
+Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 (cả `10000`) và 5 xong (gói 2); 6 chưa (gói 3). Gói 2 kèm bốn việc lead soát:
+V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm phép đối soát), `Payout.Won` nhận bản và từ chối hệ số quá trần của bản,
+ảnh chụp `100000` không vẽ chuyến bay quá lần nhìn cuối còn thấy máy bay sống (§7), A7 (§11). Nhịp thật: `100008` gộp 400 ms, `100009` mỗi 250 ms, `100016` sau `100007` 1 s (`ClassicRules.Schedule`).
 1. Dây đời B: plugin `aviatorPlugin` của zone `MiniGame` → 2506; lệnh mục 4; watch theo đăng ký `100000` / `100001`.
 2. Người kể đời B trên `AviatorRoundView` của họ: `100005`; `100008` gộp 400 ms; `100006`; `100009` mỗi ≤ 500 ms; `100007` khi đọc thấy
    ván đã quyết toán; `100016` sau đó 1 s. Bài kiểm `odd` khớp `calHeSo` và bài không lộ (mục 6, 7), có đột biến.
@@ -477,8 +482,14 @@ Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 xong phần lõi và dây 
    `100014`.
 5. REST: nhánh `vgmn_221` ở lịch sử cược (C7a, suất hũ theo lệnh mục 10.2) và xếp hạng (C7b, chọn ngày mục 10.1).
    `RoundSchedule` nhận lịch theo bản (lead chốt 14/12, câu 5); lịch Sunwin không đổi từng giây, có bài kiểm.
-6. Cần gạt điểm nổ và trang admin cho 2506 theo `SunRong.tsx` + `sunrong.css`; thêm gid vào `AutoLose.tsx` (phiếu làn).
+6. Cần gạt điểm nổ và trang admin cho 2506 theo `SunRong.tsx` + `sunrong.css`; thêm gid vào `AutoLose.tsx` (phiếu làn). Lead thêm
+   16/12: `backend/src/Platform.Admin/AdminGameEndpoints.cs:931`, `:937` ghi cứng `SunPhungRules` ⇒ 2506 chưa có cần gạt điểm nổ;
+   `backend/src/Platform.Infrastructure/Backoffice/JackpotPopAdmin.cs:109` — nhánh `else` gọi `admin_ask_baucua_jackpot` cho mọi game
+   khác, kể cả 2506 ⇒ đổi thành từ chối tường minh game không biết, thêm nhánh Aviator thật cho 2506.
 7. Lời từ chối mục 5.7 (lead duyệt chữ 14/12, câu 6). FAQ: giữ `popupFAQRemoteConfig: {}` như C7b (câu 7).
+
+🔴 **Ghi chú thiết kế** (lead 16/12, nguyên văn; không vá): "ván thường kẹp ×900 ⇒ bay qua ×900 là biết ván nổ hũ. Chấp nhận trong
+sandbox vì chỉ admin xin nổ; nhà cái trả từ house_capital."
 
 Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp): A1, A2, A3 — kỹ thuật, người chơi không thấy khác; A6 —
 sửa lỗi client, không đổi luật; lead duyệt 14/12 (câu 10); A7 — nhãn hiển thị, lead ghi chờ gói 16/12.

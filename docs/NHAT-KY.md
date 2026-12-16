@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 2: bốn việc lead soát, sảnh `10000`, lịch sử cược và xếp hạng `vgmn_221` (nhánh `game/aviator2506`)
+
+- **Việc**: gói 2 của plan lead duyệt 16/12 (hợp đồng `docs/cong/go88/HOP-DONG-AVIATOR.md` §8, §10, §14). Lead duyệt kèm hai điều kiện:
+  "`JackpotShares.Split` phải là đúng hàm của lõi, không chép lại" và "dòng sảnh đọc công tắc trong cùng câu". Trước bước 4, lead soát gói 1
+  và giao bốn việc, mỗi việc một commit có đột biến. Không migration nào ngoài V672. Công tắc 2506 và hũ 2506 vẫn ĐÓNG / Tắt.
+- **Commit** (trên main `ec039c5c`):
+  - soát 1: `68c05cdd` V672 — lệnh tự chốt mà máy bay đã tới (`auto_rate ≤ crash_rate`) không bao giờ ghi thua: bộ gác `GAM04` +
+    phép đối soát `AviatorAutoRateReachedIsNeverLost` · `5583073e` ghi lại ảnh chụp đối soát trên `ec039c5c` (+3 dòng; commit riêng, sau
+    các commit mã, để lần rebase sau chỉ cần bỏ và ghi lại);
+  - soát 2: `e70748e1` `Payout.Won(stake, rate, version)` — biết bản, từ chối hệ số quá trần của bản (bỏ bản hai tham số);
+  - soát 3: `beac31d6` ảnh chụp `100000` không vẽ chuyến bay quá lần nhìn cuối còn thấy máy bay sống (`Told.Alive`, `PhaseOf`);
+  - soát 4: `d41ba320` A7 (§11, §14);
+  - bước 4: `a917d710` dòng sảnh đời B `{gid: 221, b: 0, aid: 1, J}`;
+  - bước 5a: `967545e4` lịch sử cược `vgmn_221` (C7a), suất hũ theo lệnh;
+  - bước 5b: `e6f518aa` xếp hạng `vgmn_221` (C7b) theo ngày bộ chọn hỏi;
+  - commit này: nhật ký, hợp đồng (đầu tệp, §8 sảnh, §14 tình trạng + gói 3 + ghi chú thiết kế của lead).
+- **Tệp chính**: `V672_aviator_auto_rate_guard.sql` (EF `20261220062000`), `LedgerReconciler.Aviator.cs`; `Games.Aviator/Payout.cs`,
+  `RoundRules.cs`; `Games/Aviator/Classic/AviatorClassicNarrator.cs`; `AviatorHistoryStore` (`ReadLobbyPoolAsync`, `ReadBetLinesAsync`;
+  `ShownAmount` dùng chung với `ReadShownPoolAsync`), `AviatorRecords.cs` (`AviatorBetLine`, `AviatorPanelStake`); `LobbyJackpotRows.cs`,
+  `SocketDialects.cs` (tham số mới, chỉ thêm, ở cuối); `SimmsJsonRest.AviatorClassicHistory.cs` (mới), `SimmsJsonRest.History.cs`,
+  `SimmsJsonRest.Boards.cs`, `SimmsJsonWireModels.cs` (`DatedTopReply`).
+- **Nghiệp vụ đổi**:
+  - Sảnh: dòng 221 chỉ khi hũ 2506 bật; công tắc 2506 đọc trong cùng câu SQL với số hũ (`GameSwitchStore.IsOpen`), số như game đã kể.
+  - Lịch sử: một dòng một lệnh của ván đã quyết toán hay huỷ-hoàn, mới trước; `game_your_bet` = `{sessionId, pEOd?, jackpot?}`. `jackpot` là
+    suất của CHÍNH lệnh: suất của người trong sổ (`jackpot_share`, lần nổ đã quyết) chia cho các lệnh của người ấy trong ván theo tiền cược
+    bằng `JackpotShares.Split` của lõi; cộng các dòng = suất trong sổ, tới từng xu. Lệnh còn mở trong ván đã kết ⇒ ném lỗi, không bịa 0.
+  - Xếp hạng: `date` đọc chặt `dd/MM/yyyy`, giữ khi trong hôm nay và 6 ngày nghiệp vụ trước (`BusinessCalendar`); khác ⇒ hôm nay. Luôn trả
+    `date`/`next`/`prev` (null ở hai đầu). Dòng: bộ đọc của họ (`ReadTopWinnersAsync`: ròng > 0, bỏ tài khoản test, đám đông kind 3,
+    người bị khoá). Game khác giữ `TopReply` không có ba khoá.
+- **Đột biến** (đỏ rồi khôi phục, kiểm sha256; chi tiết trong thân từng commit): M1–M3 biên V672 (`<=` → `<` ở `Payout.AutoWins`, ở bộ gác, ở phép đối soát); M4 trần về
+  `RateCurve.Ceiling`; M5–M6 ảnh chụp theo đồng hồ / bỏ `Down`; M7–M9 sảnh (bỏ công tắc, đọc `j.amount`, bỏ cổng `On`); M10–M14 lịch sử
+  (trọn suất mọi dòng, bỏ lọc người ở suất / ở tiền cược ván, lấy cả ván đang chơi, `pEOd` cho lệnh thua); M15–M19 xếp hạng (bỏ kẹp
+  khoảng, `next` ở hôm nay, hôm nay theo ngày UTC, dòng của hôm nay mọi ngày hỏi, bỏ `next` null).
+- **Kiểm** (trên main `ec039c5c`, build `--no-incremental` 0 lỗi / 0 cảnh báo, PG thật 55496): Games.Aviator 167/167 · Architecture
+  106/106 · Ledger lớp `*Aviator*` 109/109, ReconciliationSnapshot 1/1, Sets 18/18, Claims 3/3, LiveMigration 16/16, MigrationStream 8/8 ·
+  Identity AviatorCrashAdmin 6/6, JackpotPopAdminSwitch 13/13, GenBBetHistory 16/16, GenBBoards 4/4, GenBTaiXiuRanking 5/5,
+  AviatorClassicYourBet 4/4, AviatorClassicRankingDay 19/19 · GameHost HostComposition 4/4, lớp `*viator*` 50/50, phương thức `*viator*`
+  84/84 · `python -B tools/doc_refs.py` OK. Kiểm đầu–cuối trên client thật: **chưa chạy** (không deploy, phiếu §4).
+- **Cạm bẫy**:
+  1. Bài e2e đến muộn giữ quyết toán theo từng lần gọi ⇒ chập chờn (`gS` 4 vì quyết toán rơi đúng lúc nổ). Giữ theo từng ván (`_releaseAt`
+     khoá theo id ván): 3/3 xanh liên tiếp.
+  2. `ApiAsync` của `GenBBetHistoryTests` cấp 10.000.000 lúc đăng ký (`BonusApiAsync` của Bầu Cua Bonus mới là 1.000.000): bài đọc số dư
+     đầu thay vì giả định.
+  3. `Platform.Identity.Tests` biên dịch "world" của Ledger.Tests theo đường dẫn liên kết: thêm `AviatorWorld.cs` vào `.csproj`.
+  4. `AviatorWorld.ShiftAsync` dời theo mili giây nguyên và dời cả lease ⇒ bài xếp hạng đặt giờ kết thúc bằng SQL chính xác SAU khi chơi
+     xong; đồng hồ API = 17:00Z gần nhất trước giờ thật (trong 24 h, phiên đăng nhập vẫn hợp lệ).
+  5. Tìm thấy, KHÔNG sửa (game Sunwin): `AviatorSunPhungNarrator.PhaseOf` cũng ngoại suy chuyến bay quá `Down` — cùng hình dạng việc soát 3.
+     Đã báo lead.
+  6. Hai việc cho gói 3 (lead ghi 16/12, hợp đồng §14 việc 6): `AdminGameEndpoints.cs:931`, `:937` ghi cứng `SunPhungRules`;
+     `JackpotPopAdmin.cs:109` nhánh `else` gọi `admin_ask_baucua_jackpot` cho 2506.
+
 ## 2026-12-16 — Bầu Cua 2012, việc tiếp sau soát của lead: hai phép đối soát hũ, doc `forced` của hũ bản 2 (nhánh `game/baucua2012`)
 
 - **Việc**: ba việc lead giao sau khi gộp gói (main `ec039c5c`), mỗi việc một commit, kèm đột biến.
