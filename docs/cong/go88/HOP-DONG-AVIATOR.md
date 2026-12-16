@@ -308,6 +308,9 @@ Mọi `100002`, `100003` đều có trả lời (nhận hay khung lỗi), không
 Như Sun Phụng (thiết kế §8.3), cùng bản ghi người kể `AviatorRoundView` của họ:
 - Trước khi ván ở trạng thái đã quyết toán: không khung nào mang `crash_rate`, `crash_at`, `crash_ms`; `100009 odd` ≤ hệ số thật lúc đọc.
 - `100007` chỉ gửi khi người kể đọc thấy ván đã quyết toán.
+- `100000` của ván đang bay: `cCUCO` là chuyến bay tới **lần nhìn cuối còn thấy máy bay sống** (đồng hồ DB của lần đọc chưa `Down`),
+  không chạy tiếp theo đồng hồ của host. Quyết toán trễ (máy bay đã qua giờ nổ mà ván chưa quyết toán) hay vòng nhìn bị trễ không làm ảnh
+  chụp kể quá điểm nổ, và không thắp `iJp` giả ở ván thường dừng ×900 (lead soát gói 1, 16/12; `AviatorClassicNarrator.PhaseOf`).
 - Lời từ chối không mang điểm nổ; không log điểm nổ trước khi nổ.
 - Mức tự chốt của người khác không ra dây (§5.4).
 - Bài kiểm: cùng hạt giống, hai điểm nổ khác nhau ⇒ mọi khung trước `100007` giống nhau từng byte (trừ `odd` của khung `100009` sau điểm
@@ -335,7 +338,7 @@ màn hình hiện thua mà sổ cái ghi thắng. Suất hũ vẫn chia cho mọ
 
 **Dây** [ĐỊNH NGHĨA]:
 - `100000`: `eI {jp, mOdd: 1000}` — `jp` là số hũ **như game đã kể** (thiết kế §17.4: ván nổ còn bay thì vẫn là số trước khi nổ); `iJp`
-  = ván đang bay và hệ số hiện tại > 1.000.
+  = ván đang bay và hệ số của `cCUCO` (§7: lần nhìn cuối còn thấy máy bay sống) > 1.000.
 - `100006`: `eI {jp}` = số hũ sau phần góp của ván, tức số sẽ nổ nếu ván này nổ.
 - `100007`: không có trường hũ.
 - `100016` của ván nổ hũ: `iJp: true` và `eI {jp}` = số hũ mới (sau khi về mầm), gửi mọi người; `etW {bM}` = suất của người nhận,

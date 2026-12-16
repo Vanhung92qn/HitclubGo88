@@ -22,7 +22,8 @@ namespace Platform.GameHost.Games.Aviator.Classic;
 /// <remarks>
 /// <para>🔴 It knows no crash point of a live round: it reads <see cref="AviatorRoundView"/>, whose statement leaves it out until the round has
 /// crashed in the database, and once the clock has passed it (<see cref="AviatorRoundView.Down"/>) it tells nothing more of the flight. A
-/// 100009 says the rate of the clock it was read at, rounded down: never a rate the bird has not reached (§6, §7).</para>
+/// 100009 says the rate of the clock it was read at, rounded down, and a snapshot the flight up to the last look that saw the bird alive
+/// (<see cref="PhaseOf"/>): never a rate the bird has not reached (§6, §7).</para>
 /// <para>What a snapshot shows and the version it was read at are taken together (<see cref="Tell"/>): a snapshot shows everything told up
 /// to its version and nothing told after it, so no frame applies twice — the strip would show a crash twice.</para>
 /// </remarks>
@@ -123,7 +124,7 @@ internal sealed partial class AviatorClassicNarrator(
         var round = told.Round;
         var own = await database.BoundedAsync(token => store.ReadOwnBetsAsync(round.Id, watcher.PlayerId, token), cancellationToken);
         var clock = round.Clock + time.GetElapsedTime(told.ReadAt);
-        var (phase, remaining, flown) = PhaseOf(round, clock);
+        var (phase, remaining, flown) = PhaseOf(round, clock, told.Alive);
         var shown = told.Bets.Where(bet => bet.Status != AviatorBetStatus.Refunded).ToList();
         var snapshot = new AviatorClassicSnapshot(
             round.Gn,
@@ -218,11 +219,17 @@ internal sealed partial class AviatorClassicNarrator(
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => _supervised ?? Task.CompletedTask;
 
-    /// <summary>The phase a snapshot shows at <paramref name="clock"/> (AC:249): <c>rmT</c> only while bets are taken, <c>cCUCO</c> only in the air.</summary>
-    internal static (AviatorClassicPhase Phase, long Remaining, long? FlownMs) PhaseOf(AviatorRoundView round, DateTimeOffset clock) => round switch
+    /// <summary>
+    /// The phase a snapshot shows at <paramref name="clock"/> (AC:249): <c>rmT</c> only while bets are taken, <c>cCUCO</c> only in the air.
+    /// 🔴 The flight up to <paramref name="alive"/> and no further — the database's clock of the last look that saw the bird in the air and
+    /// not <see cref="AviatorRoundView.Down"/>; none yet, the take-off: a round past its crash time whose settle is late, or a look that
+    /// comes late, shows no moment the bird may not have reached (§6, §7), nor lights the jackpot (<c>iJp</c>, past ×1,000) of an ordinary
+    /// round that crashed at ×900 (§8).
+    /// </summary>
+    internal static (AviatorClassicPhase Phase, long Remaining, long? FlownMs) PhaseOf(AviatorRoundView round, DateTimeOffset clock, DateTimeOffset? alive) => round switch
     {
         { Status: AviatorRoundStatus.Open } => (AviatorClassicPhase.Betting, Math.Max(0, (long)(round.ClosesAt - clock).TotalMilliseconds), null),
-        { Status: AviatorRoundStatus.Closed, FlyingAt: { } flying } => (AviatorClassicPhase.Flying, 0, Math.Max(0, (long)(clock - flying).TotalMilliseconds)),
+        { Status: AviatorRoundStatus.Closed, FlyingAt: { } flying } => (AviatorClassicPhase.Flying, 0, Math.Max(0, (long)((alive ?? flying) - flying).TotalMilliseconds)),
         { Status: AviatorRoundStatus.Settled } => (AviatorClassicPhase.Crashed, 0, null),
         // Closed on the ground, frozen or refunded: the bets are taken no more and the bird is not up — the next 100005 opens the next round.
         _ => (AviatorClassicPhase.Betting, 0, null),
@@ -295,7 +302,7 @@ internal sealed partial class AviatorClassicNarrator(
             _known.Clear();
             _betsReadAt = 0;
             _flightToldAt = 0;
-            told = new Told(round, time.GetTimestamp(), [.. results], [], told?.Chat ?? [], pot);
+            told = new Told(round, time.GetTimestamp(), [.. results], [], told?.Chat ?? [], pot, AliveAt(round, before: null));
             if (first || unfinished || round.Status != AviatorRoundStatus.Open)
             {
                 // First seen mid-way (the host just started, or the narrator stalled through a round): nothing of what happened is told, a
@@ -311,7 +318,7 @@ internal sealed partial class AviatorClassicNarrator(
             told = _told!;
         }
 
-        told = told with { Round = round, ReadAt = time.GetTimestamp() };
+        told = told with { Round = round, ReadAt = time.GetTimestamp(), Alive = AliveAt(round, told.Alive) };
         switch (round.Status)
         {
             case AviatorRoundStatus.Open:
@@ -701,13 +708,18 @@ internal sealed partial class AviatorClassicNarrator(
     /// <param name="Bets">The round's bets as last told.</param>
     /// <param name="Chat">The chat's lines as last told, oldest first.</param>
     /// <param name="Pot">The pool as last told; null before it was read.</param>
+    /// <param name="Alive">The database's clock of the last look at this round that saw the bird in the air and not past its crash time; null before.</param>
     private sealed record Told(
         AviatorRoundView Round,
         long ReadAt,
         ImmutableArray<int> Results,
         IReadOnlyList<AviatorBetRow> Bets,
         IReadOnlyList<ChatLineRecord> Chat,
-        long? Pot);
+        long? Pot,
+        DateTimeOffset? Alive);
+
+    /// <summary>The clock of <paramref name="round"/>'s look when it saw the bird in the air and not <see cref="AviatorRoundView.Down"/>; else <paramref name="before"/>.</summary>
+    private static DateTimeOffset? AliveAt(AviatorRoundView round, DateTimeOffset? before) => round.IsFlying && !round.Down ? round.Clock : before;
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>
     private sealed class Encoded(JsonArray[] frames)

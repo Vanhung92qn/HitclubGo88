@@ -144,20 +144,46 @@ public sealed class AviatorClassicFramesTests
         var opens = new DateTimeOffset(2026, 12, 16, 3, 0, 0, TimeSpan.Zero);
         var round = new AviatorRoundView(
             1, 7, AviatorRoundStatus.Open, opens, opens.AddSeconds(8), opens.AddSeconds(9), 1_000, 3_000, 0, null, null, null, null, null, opens.AddSeconds(3));
-        Assert.Equal((AviatorClassicPhase.Betting, 5_000L, (long?)null), AviatorClassicNarrator.PhaseOf(round, round.Clock));
-        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(round, opens.AddSeconds(9)));
+        Assert.Equal((AviatorClassicPhase.Betting, 5_000L, (long?)null), AviatorClassicNarrator.PhaseOf(round, round.Clock, alive: null));
+        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(round, opens.AddSeconds(9), alive: null));
 
         // Closed on the ground: no more bets, the bird not up.
         var closed = round with { Status = AviatorRoundStatus.Closed };
-        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(closed, opens.AddSeconds(8.5)));
+        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(closed, opens.AddSeconds(8.5), alive: null));
 
+        // In the air: the flight up to the last look that saw the bird alive, the clock past it not counted; no look yet, the take-off.
         var flying = closed with { FlyingAt = opens.AddSeconds(9) };
-        Assert.Equal((AviatorClassicPhase.Flying, 0L, (long?)12_345), AviatorClassicNarrator.PhaseOf(flying, opens.AddSeconds(9).AddMilliseconds(12_345)));
+        Assert.Equal((AviatorClassicPhase.Flying, 0L, (long?)12_345), AviatorClassicNarrator.PhaseOf(flying, opens.AddSeconds(9).AddMilliseconds(12_400), opens.AddSeconds(9).AddMilliseconds(12_345)));
+        Assert.Equal((AviatorClassicPhase.Flying, 0L, (long?)0), AviatorClassicNarrator.PhaseOf(flying, opens.AddSeconds(9).AddMilliseconds(12_400), alive: null));
 
         var settled = flying with { Status = AviatorRoundStatus.Settled, CrashMs = 4_373, CrashRate = 130, SettledAt = opens.AddSeconds(14) };
-        Assert.Equal((AviatorClassicPhase.Crashed, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(settled, opens.AddSeconds(15)));
+        Assert.Equal((AviatorClassicPhase.Crashed, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(settled, opens.AddSeconds(15), alive: null));
 
-        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(flying with { Status = AviatorRoundStatus.Voided }, opens.AddSeconds(20)));
+        Assert.Equal((AviatorClassicPhase.Betting, 0L, (long?)null), AviatorClassicNarrator.PhaseOf(flying with { Status = AviatorRoundStatus.Voided }, opens.AddSeconds(20), alive: null));
+    }
+
+    /// <summary>
+    /// 🔴 An ordinary round crashes at ×900 at most; its driver settles it late, 1.76 s: the clock then is past ×1,000, where the client
+    /// lights the jackpot (<c>iJp</c>, AC:231). A snapshot asked meanwhile shows the flight up to the last look that saw the bird alive.
+    /// </summary>
+    [Fact]
+    public void A_snapshot_of_a_round_whose_settle_is_late_shows_no_flight_past_the_last_look_that_saw_it_alive()
+    {
+        var curve = ClassicRules.Curve;
+        var crashMs = curve.MsOf(ClassicRules.OrdinaryCeiling);
+        var flyingAt = new DateTimeOffset(2026, 12, 16, 3, 0, 0, TimeSpan.Zero);
+        var late = flyingAt.AddMilliseconds(crashMs + 1_760);
+        var alive = flyingAt.AddMilliseconds(crashMs - 30);
+        var down = new AviatorRoundView(
+            1, 7, AviatorRoundStatus.Closed, flyingAt.AddSeconds(-9), flyingAt.AddSeconds(-1), flyingAt, 1_000, 3_000, 0, flyingAt, null, null, null, null, late,
+            Down: true);
+
+        // What it guards: the clock of the late settle lights the jackpot.
+        Assert.True(curve.AtMs(crashMs + 1_760) > AviatorClassicWire.JackpotLightRate * 100, $"{curve.AtMs(crashMs + 1_760)}");
+
+        var (phase, _, flown) = AviatorClassicNarrator.PhaseOf(down, late.AddSeconds(1), alive);
+        Assert.Equal((AviatorClassicPhase.Flying, (long?)(crashMs - 30)), (phase, flown));
+        Assert.True(curve.AtMs(flown!.Value) < ClassicRules.OrdinaryCeiling);
     }
 
     /// <summary>The client's <c>calTimeFly</c> (AC:648-650), JavaScript's Math.round: halves go up.</summary>

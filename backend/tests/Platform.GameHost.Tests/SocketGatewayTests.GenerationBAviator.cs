@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net.WebSockets;
@@ -214,13 +216,14 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// 🔴 A driver late to settle leaves the round flying in its status past its crash time: the narrator reads the view's
-    /// <c>Down</c> and tells no moment past the crash meanwhile, so the client never shows a rate the bird did not reach (§6, §7).
+    /// <c>Down</c> and tells no moment past the crash meanwhile, so the client never shows a rate the bird did not reach (§6, §7) — a
+    /// snapshot asked then neither: it shows the flight up to the last look that saw the bird alive.
     /// </summary>
     [Fact]
     public async Task A_generation_b_aviator_flight_is_told_no_further_than_its_crash_while_its_settle_is_late()
     {
-        var late = new LateSettle(TimeSpan.FromSeconds(2));
-        // 1.20: about 3 s of flight on Classic's curve.
+        // 1.20: about 3 s of flight on Classic's curve, settled about 2 s past its crash.
+        var late = new LateSettle(TimeSpan.FromSeconds(5));
         await using var host = await GenerationBAviatorHostAsync(crashRate: 120, ClassicTestRounds, late.Wrap);
         var player = await host.SignUpAsync("genbav03", "genbavshow3");
         using var mini = await GenerationBMiniAsync(host, player);
@@ -230,6 +233,17 @@ public sealed partial class SocketGatewayTests
         var told = new List<JsonObject>();
         await SendTextAsync(mini, AviatorText(100_002, $$""","b":10000,"sid":{{sid}},"aid":1,"eid":1"""));
         await ReceiveAviatorAsync(mini, 100_002, told);
+        await ReceiveAviatorAsync(mini, 100_006, told);
+        var tookOff = Stopwatch.GetTimestamp();
+
+        // A second past the crash, the settle held: the snapshot is of a bird in the air (gS 3), flown less than its crash.
+        var crashMs = ClassicRules.Curve.MsOf(120);
+        await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(0, crashMs + 1_000 - Stopwatch.GetElapsedTime(tookOff).TotalMilliseconds)), Ct);
+        await SendTextAsync(mini, AviatorText(100_000));
+        var down = await ReceiveAviatorAsync(mini, 100_000, told);
+        Assert.Equal(3, down["gS"]!.GetValue<int>());
+        Assert.InRange(down["cCUCO"]!.GetValue<long>(), crashMs - 1_000, crashMs - 1);
+        Assert.False(down["iJp"]!.GetValue<bool>());
 
         Assert.Equal("""{"cmd":100007,"odd":1.2,"tWA":0}""", (await ReceiveAviatorAsync(mini, 100_007, told)).ToJsonString());
 
@@ -301,9 +315,14 @@ public sealed partial class SocketGatewayTests
         return answer["mgs"]!.GetValue<string>();
     }
 
-    /// <summary>Classic's round store as the host has it, its driver's settle made <paramref name="wait"/> late.</summary>
+    /// <summary>
+    /// Classic's round store as the host has it, the settle of each round held until <paramref name="wait"/> after the driver first asked
+    /// it. The moment is fixed for the round: a driver asks again as soon as it is refused, so a wait for each ask would end, by chance, just
+    /// before or just after the crash.
+    /// </summary>
     internal sealed class LateSettle(TimeSpan wait)
     {
+        private readonly ConcurrentDictionary<long, long> _releaseAt = new();
         private int _held;
 
         /// <summary>Settles held so far.</summary>
@@ -320,10 +339,16 @@ public sealed partial class SocketGatewayTests
             });
         }
 
-        internal async Task<bool> HoldAsync(Func<Task<bool>> settle)
+        internal async Task<bool> HoldAsync(long roundId, Func<Task<bool>> settle)
         {
             Interlocked.Increment(ref _held);
-            await Task.Delay(wait);
+            var releaseAt = _releaseAt.GetOrAdd(roundId, _ => Stopwatch.GetTimestamp() + (long)(wait.TotalSeconds * Stopwatch.Frequency));
+            var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), releaseAt);
+            if (left > TimeSpan.Zero)
+            {
+                await Task.Delay(left);
+            }
+
             return await settle();
         }
     }
@@ -346,7 +371,7 @@ public sealed partial class SocketGatewayTests
         {
             ArgumentNullException.ThrowIfNull(targetMethod);
             return targetMethod.Name == nameof(IAviatorRoundStore.SettleAsync)
-                ? _late.HoldAsync(() => (Task<bool>)targetMethod.Invoke(_store, args)!)
+                ? _late.HoldAsync((long)args![1]!, () => (Task<bool>)targetMethod.Invoke(_store, args)!)
                 : targetMethod.Invoke(_store, args);
         }
     }
