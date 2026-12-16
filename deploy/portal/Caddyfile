@@ -158,6 +158,26 @@ http://:8080 {
 		}
 	}
 
+	# Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md §2.1, §4-§5): its REST under the profile's urlKeno (/keno/*, every path POSTed) and its
+	# socket (/ws/keno, the profile's kenoSocket), the game host's, to whichever game host colour runs, as @genbVolta: the socket settings
+	# apply to the socket only. No token is ever on these URLs (the session is in X-TOKEN, the socket asks none). Its own block.
+	@genbKeno path /keno/* /ws/keno
+	handle @genbKeno {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
 	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).
 	handle {
 		root * /srv/client/current

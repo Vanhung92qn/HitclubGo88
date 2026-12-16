@@ -39,7 +39,7 @@ public sealed class PortalGameEndpointTests(PostgresFixture fixture)
     [Theory]
     [InlineData("hitclub")]
     [InlineData("go88")]
-    public async Task A_generation_b_portals_admin_is_told_tai_xiu_md5_and_lo_de_md5(string portal)
+    public async Task A_generation_b_portals_admin_is_told_tai_xiu_md5_lo_de_md5_and_keno_2415(string portal)
     {
         await using var admin = new AdminOverDatabase(
             await fixture.CreateDatabaseAsync(),
@@ -47,8 +47,8 @@ public sealed class PortalGameEndpointTests(PostgresFixture fixture)
             new Dictionary<string, string?> { [Portal.ConfigurationKey] = portal },
             services: services => services.AddSingleton<IPortalStampReader>(new Stamp(portal)));
 
-        // Tài Xỉu MD5, Lô Đề MD5 and Bầu Cua Bonus, ascending.
-        Assert.Equal([2100, 2303, 3012], await GamesAsync(admin));
+        // Tài Xỉu MD5, Lô Đề MD5, Keno 2415 and Bầu Cua Bonus, ascending.
+        Assert.Equal([2100, 2303, 2415, 3012], await GamesAsync(admin));
     }
 
     private static async Task<short[]> GamesAsync(AdminOverDatabase admin)

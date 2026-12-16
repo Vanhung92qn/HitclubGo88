@@ -602,10 +602,13 @@ public sealed class KenoTwentyOfEightyRoundStore(
         }
 
         // A round of another game, or one not taking bets, gains nothing from the attempt — not even its escrow account. The bet's
-        // transaction decides again under the round's lock.
+        // transaction decides again under the round's lock. A resend of a bet an earlier attempt took (its answer lost) is that bet, whether
+        // or not the round still takes bets: never told refused.
         if (!await TakesBetsAsync(request.RoundId, cancellationToken).ConfigureAwait(false))
         {
-            return new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen, null, null);
+            return await ReadBetAsync(request.RequestId, cancellationToken).ConfigureAwait(false) is { } earlier
+                ? new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.AlreadyTaken, null, earlier, null)
+                : new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen, null, null);
         }
 
         var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [request.PlayerId], cancellationToken).ConfigureAwait(false);
@@ -831,15 +834,15 @@ public sealed class KenoTwentyOfEightyRoundStore(
         return positions;
     }
 
-    private const string RoundColumns =
+    internal const string RoundColumns =
         """
         r.id, r.table_id, r.counter, r.status, r.opens_at, r.closes_at, r.settles_at, r.ends_at,
         r.closed_at, r.settled_at, r.voided_at, r.balls, r.steered
         """;
 
-    private const string SelectRound = $"SELECT {RoundColumns} FROM game.keno_twenty_of_eighty_round AS r";
+    internal const string SelectRound = $"SELECT {RoundColumns} FROM game.keno_twenty_of_eighty_round AS r";
 
-    private const int RoundColumnCount = 13;
+    internal const int RoundColumnCount = 13;
 
     private static async Task<KenoTwentyOfEightyRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -869,7 +872,7 @@ public sealed class KenoTwentyOfEightyRoundStore(
             reader.GetBoolean(12));
     }
 
-    private const string SelectBet =
+    internal const string SelectBet =
         "SELECT b.id, b.request_id, b.round_id, b.player_id, b.bet_type, b.amount, b.rate, b.placed_at FROM game.keno_twenty_of_eighty_bet AS b";
 
     /// <summary>A bet as its row has it (<see cref="SelectBet"/>'s columns).</summary>

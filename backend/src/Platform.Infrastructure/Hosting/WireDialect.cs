@@ -1,4 +1,5 @@
 using Games.LoDe.Md5;
+using Games.Keno.TwentyOfEighty;
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Cluster;
@@ -47,14 +48,14 @@ public static class WireDialects
     /// <summary>
     /// The games only some portals serve that a portal's hosts serve, by the wire its client speaks (<see cref="PortalGames"/>): the
     /// game host composes these and nothing else of theirs (SocketDialects), the admin pages these alone (portal-games). Sunwin's
-    /// client has none; the generation-B clients' Tài Xỉu MD5 (2100, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md) and Lô Đề Siêu Tốc MD5 (2303,
-    /// docs/cong/go88/HOP-DONG-LO-DE.md). A new one is a new id
+    /// client has none; the generation-B clients' Tài Xỉu MD5 (2100, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md), Lô Đề Siêu Tốc MD5 (2303,
+    /// docs/cong/go88/HOP-DONG-LO-DE.md), Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md) and Bầu Cua Bonus (3012). A new one is a new id
     /// here, in the commit that composes it.
     /// </summary>
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
     {
         WireDialect.Sunwin => PortalGames.None,
-        WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, BauCuaBonusGame.GameId]),
+        WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, BauCuaBonusGame.GameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

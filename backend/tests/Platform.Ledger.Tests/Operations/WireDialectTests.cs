@@ -33,13 +33,13 @@ public sealed class WireDialectTests
 
     /// <summary>
     /// The games only some portals serve, from the one table the game host composes them from and the admin pages them from (PortalGames):
-    /// Tài Xỉu MD5 (2100) and Bầu Cua Bonus (3012) on the generation-B portals alone.
+    /// Tài Xỉu MD5 (2100), Keno 2415 and Bầu Cua Bonus (3012) on the generation-B portals alone.
     /// </summary>
     [Theory]
     [InlineData(null, new short[0])]
     [InlineData("sunwin", new short[0])]
-    [InlineData("hitclub", new short[] { 2100, 3012 })]
-    [InlineData("go88", new short[] { 2100, 3012 })]
+    [InlineData("hitclub", new short[] { 2100, 2415, 3012 })]
+    [InlineData("go88", new short[] { 2100, 2415, 3012 })]
     public void Each_portal_serves_its_own_games_and_no_other_portals(string? portal, short[] games)
     {
         Assert.Equal(games, WireDialects.GamesOf(WireDialects.From(Configuration(portal))).Ids);

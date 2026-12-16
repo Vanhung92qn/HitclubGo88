@@ -110,6 +110,14 @@ internal sealed class KenoTwentyOfEightyWorld
             cancellationToken);
     }
 
+    /// <summary>Writes when a bet was placed, as the OWNER with the triggers off: a test of the days it is counted in.</summary>
+    public Task PlaceAtAsync(long betId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        AsOwnerAsync(
+            "UPDATE game.keno_twenty_of_eighty_bet SET placed_at = $2 WHERE id = $1",
+            [Bigint(betId), new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = at }],
+            expected: 1,
+            cancellationToken);
+
     /// <summary>Lets the lease run out now, as the OWNER: the next host takes it.</summary>
     public Task ExpireLeaseAsync(CancellationToken cancellationToken = default) =>
         AsOwnerAsync(

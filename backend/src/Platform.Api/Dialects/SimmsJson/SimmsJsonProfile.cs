@@ -19,7 +19,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
 /// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
 /// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
-/// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -133,6 +133,12 @@ internal static class SimmsJsonProfile
                 ["urlLodeSTMd5"] = origin.Https(LoDeMd5RestRoot),
                 ["urlSocketLodeSTMd5"] = origin.Wss(LoDeMd5SocketPath) + "?token=",
             },
+            // Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md §2.1): the game host's REST root, with the "/" the client joins its paths after (none
+            // before them: KC:229-241), and its socket — ALWAYS sent: without it Hitclub's client opens its default, the old provider's socket
+            // (Hitclub GCM:221), and Go88's an empty URL (GCM:240). Neither the seasons' greetings (broadCastKeno*: the client's own three) nor
+            // server_vg.keno (the PlayWeb button's page) is sent. DeployConsistencyTests holds both to the game host's routes.
+            ["urlKeno"] = origin.Https(KenoRest),
+            ["kenoSocket"] = origin.Wss(KenoSocket),
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
@@ -142,6 +148,12 @@ internal static class SimmsJsonProfile
 
     /// <summary>Siêu Tốc MD5's socket on the game host (LoDeMd5Rest.SocketPath): not one of the dialect's, so not written as a literal <c>Wss</c>.</summary>
     private const string LoDeMd5SocketPath = "/ws/lodestmd5";
+
+    /// <summary>Keno 2415's REST root on the game host (KenoTwentyOfEightyRoutes.Rest), with the "/" the client joins its paths after.</summary>
+    private const string KenoRest = "/keno/";
+
+    /// <summary>Keno 2415's socket on the game host (KenoTwentyOfEightyRoutes.Socket): no dialect's, a socket of its own (§5).</summary>
+    private const string KenoSocket = "/ws/keno";
 
     /// <summary>The bundle's default of a field nothing of ours decides (C5Config, XD:7097-7098): no bundle reads limitSessionIdle.</summary>
     private const int LimitSessionIdle = 5;

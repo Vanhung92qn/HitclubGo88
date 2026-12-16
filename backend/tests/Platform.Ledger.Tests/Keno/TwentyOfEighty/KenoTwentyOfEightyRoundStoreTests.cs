@@ -235,6 +235,32 @@ public sealed class KenoTwentyOfEightyRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(Funds - 7_000, await world.BalanceAsync(player.Main, Ct));
     }
 
+    /// <summary>
+    /// The route sends a bet again under the same request id when no attempt could say what became of it (CLAUDE.md rule 10). Resent after
+    /// its round closed, a bet an earlier attempt took is that bet — never "refused" while its stake sits in the escrow.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_resent_after_its_round_closed_is_the_bet_its_first_attempt_took()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await KenoTwentyOfEightyWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        var bet = KenoTwentyOfEightyWorld.Bet(round.Id, player, TwentyOfEightyBetType.Fire, 3_000);
+        var first = await world.Store.PlaceBetAsync(bet, Ct);
+        await world.CloseAsync(lease, round.Id, Ct);
+
+        var again = await world.Store.PlaceBetAsync(bet, Ct);
+        var fresh = await world.Store.PlaceBetAsync(bet with { RequestId = Guid.NewGuid() }, Ct);
+
+        // The same bet (its time moved with the round by the test's shift to the close).
+        Assert.Equal((KenoTwentyOfEightyBetVerdict.AlreadyTaken, first.Bet!.Id, first.Bet.RequestId), (again.Verdict, again.Bet!.Id, again.Bet.RequestId));
+        Assert.Equal((KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen), (fresh.Verdict, fresh.Refusal!.Value));
+        Assert.Equal(Funds - 3_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(3_000, await world.EscrowAsync(round.Id, Ct));
+    }
+
     [Fact]
     public async Task A_bet_after_the_close_time_or_on_a_round_not_taking_bets_is_refused_and_moves_nothing()
     {

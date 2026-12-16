@@ -15,6 +15,7 @@ using Platform.GameHost.Games.Slots.ThanTai.Classic;
 using Platform.GameHost.Games.Slots.ThanTai.WildPops;
 using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.LoDe.Md5;
 using Games.LoDe.Md5;
@@ -32,6 +33,7 @@ using Platform.Protocol.XocDia.SevenGates;
 using Games.XocDia;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
+using Games.Keno.TwentyOfEighty;
 using Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Volta.Classic;
@@ -87,6 +89,7 @@ internal static class SocketDialects
             {
                 TaiXiuMd5Game.GameId => services.AddTaiXiuMd5(configuration),
                 LoDeMd5Game.GameId => services.AddLoDeMd5(configuration),
+                TwentyOfEightyGame.GameId => services.AddKenoTwentyOfEighty(configuration),
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
