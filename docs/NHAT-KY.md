@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Lead: phát hành hai bản client ứng viên — sảnh Hitclub/Go88 hết trống
+
+- **Việc**: chủ báo sảnh hai cổng không có biểu tượng game nào nên không thử được game. Nguyên nhân là bản client, không phải máy chủ:
+  - Hai cổng chạy đúng bản phát hành cũ, Hitclub `a4589828e` và Go88 `41bdc9a86`. Lead đọc `buildInfo` trong manifest của kho phát hành trên VPS:
+    dựng lại VPS ngày 16/12 phát hành lại đúng hai bản đó.
+  - Sảnh của hai bản đó vốn trống (`cong/hitclub/VA-CLIENT.md` mục C2: 0/64 icon trên `a4589828e`; mục 15/12 ở trên: "sảnh của bản đó trống").
+  - Máy chủ gửi đủ `configLobby`: `/ahit` trả `lobbyInfo` 18 591 byte và `sortLobby`; `listremoveGames` của client rỗng.
+- **Phát hành** (chủ duyệt 17/12), bằng `tools/vps.sh portal <cổng> client` từ main `745c2641` sạch; chạy `--dry-run` trước:
+  - Hitclub `7c84fc633`: phát hành `0f9eb475c215be20` (12 325 tệp), thay `a95a3b6ad0850618`.
+  - Go88 `6c6370ff7`: phát hành `773a887f95c1bf64` (12 308 tệp), thay `7c042caa40d36bee`.
+  - Hai bản build từ 15/12, nằm ở `H:\clients\_build\<cổng>-1512` (kèm `build-info.json` và bảng sha256).
+  - Bản cũ vẫn trên đĩa: `client-rollback` quay lại được.
+- **Kiểm** (Chrome, mỗi cổng một ngữ cảnh riêng): bản mới khởi động tới scene `Login`; tệp cấu hình bundle đổi (Hitclub `main` `e3a29` → `2aeb8`);
+  0 tài nguyên ngoài origin; console giống bản cũ. Sảnh sau đăng nhập do chủ xem (đăng nhập có captcha).
+- **Không đổi máy chủ**: `7c84fc633` CHƯA có vá C7b-(c) (`e2f08bed6` không là tổ tiên của nó), nên `HitclubReleaseDrawsDefaultTile` giữ `false`
+  (`SimmsJsonLobby.cs`). Các vá "chờ gói" khác trong `VA-CLIENT.md` (D-CAM, FAQ-1, V-C8, V-VO, C7b-(c) Hitclub…) KHÔNG có trong đợt này.
+
 ## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 4: bốn việc lead soát gói 3 (nhánh `game/aviator2506-pkg4`)
 
 - **Việc**: gói 3 đã gộp và triển khai (main `3f7a8b15`). Lead mở công tắc 2506 ở hai cổng; hũ 2506 vẫn Tắt. Gói 4 là bốn việc lead
