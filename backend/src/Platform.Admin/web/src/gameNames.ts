@@ -67,6 +67,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   2204: 'Thần Tài WildPops',
   2400: 'Bắn Cá Hải Thần',
   2422: 'Xì Dách (Hitclub/Go88)',
+  2506: 'Aviator (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus',
 }
 
@@ -86,7 +87,7 @@ export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number
   { name: 'Mini Slot', games: [199, 202, 219] },
   { name: 'Slot lớn', games: [204, 205, 217, 218] },
   { name: 'Slot cc30', games: [421, 418, 429, 433, 432, 411, 431, 330, 412, 333] },
-  { name: 'Khác', games: [206, 400, 2400, 404, 415, 501, 506, 508] },
+  { name: 'Khác', games: [206, 400, 2400, 404, 415, 501, 506, 2506, 508] },
 ]
 
 export function gameNameOf(gameId: number | null | undefined): string {

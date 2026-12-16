@@ -39,6 +39,7 @@ import XengPage from './Xeng'
 import KenoPage from './Keno'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import AviatorPage from './Aviator'
+import AviatorClassicPage from './AviatorClassic'
 import SunRongPage from './SunRong'
 import QilinPage from './Qilin'
 import LoDeClassicPage from './LoDeClassic'
@@ -235,7 +236,15 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'Aviator',
-    pages: [{ view: 'aviator', control: { label: 'Aviator', icon: 'bolt' }, render: (page) => <AviatorPage onExpired={page.onExpired} /> }],
+    pages: [
+      { view: 'aviator', control: { label: 'Aviator', icon: 'bolt' }, render: (page) => <AviatorPage onExpired={page.onExpired} /> },
+      // Classic (2506), the Hitclub and Go88 clients' own: its engine runs on every host, as 2012's and 2009's.
+      {
+        view: 'aviatorclassic',
+        control: { label: 'Aviator (Hitclub/Go88)', icon: 'bolt' },
+        render: (page) => <AviatorClassicPage onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'SunRong',

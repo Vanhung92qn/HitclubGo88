@@ -118,6 +118,44 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// 🔴 The Auto thua page's dial is each version's own (game.result_control by gid, the store reading its own): with one version's
+    /// dial at 100 and the other's unset, both rounds drawn ×8.00 with a bet on automatic ×3.00, the dialled round is laid under that
+    /// rate and its bet lost; the other flies as drawn and pays.
+    /// </summary>
+    [Theory]
+    [InlineData(AviatorVersions.SunPhungGameId)]
+    [InlineData(AviatorVersions.ClassicGameId)]
+    public async Task Each_version_is_laid_by_its_own_auto_lose_dial_alone(short dialled)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var sunPhung = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var player = await classic.Players.PlayerAsync(100_000, Ct);
+        await using (var dial = db.Admin.CreateCommand(
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES ({dialled}, true, 100, 'admin:owner')"))
+        {
+            await dial.ExecuteNonQueryAsync(Ct);
+        }
+
+        foreach (var world in new[] { sunPhung, classic })
+        {
+            var lease = await world.LeaseAsync(cancellationToken: Ct);
+            var round = await world.OpenAsync(lease, Ct);
+            Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 300), Ct)).Refusal);
+            await world.LiftAsync(lease, round.Id, 800, cancellationToken: Ct);
+            await world.CrashAsync(lease, round.Id, Ct);
+
+            var laid = world.Game == dialled;
+            Assert.Equal(laid ? 299 : 800, (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate);
+            Assert.Equal(laid ? (AviatorBetStatus.Lost, (int?)null) : (AviatorBetStatus.CashedOut, (int?)300), Fate(await world.BetRowAsync(round.Id, player.Id, 1, Ct)));
+        }
+
+        // One bet lost, one paid ×3.00: 100,000 - 20,000 + 30,000.
+        Assert.Equal(110_000, await classic.BalanceAsync(player.Main, Ct));
+        await classic.AssertBooksBalanceAsync();
+    }
+
+    /// <summary>
     /// 🔴 What Classic's narrator and commands read (docs/cong/go88/HOP-DONG-AVIATOR.md §5.1-§5.3): the view says the bird is down
     /// once its crash time has passed though no driver has settled it, so no moment past the crash is told; a player's own bets come
     /// back with their automatic rates and nobody else's; a cash-out, the first or one sent again, says what it staked.

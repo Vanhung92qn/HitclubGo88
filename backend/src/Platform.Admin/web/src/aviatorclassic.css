@@ -1,0 +1,420 @@
+/* Aviator Classic (gid 2506) admin page, version 2, in the Go88 client's look: its night sky and its plane (copied into
+   public/aviatorclassic — SOURCES.md) on deep space navy, the gold frames of its jackpot bar, its history chips' colours. Built from
+   Sun Phụng's page (aviator.css), its own classes (avc-) so the two never meet. The game surfaces keep their colours in every admin
+   theme — they are the game's, not the page's. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'.
+   The house curve keeps Sun Phụng's gold (#c4831f). */
+
+.avc {
+  --avc-ink: #eef2ff;
+  --avc-ink-2: #c7cfe6;
+  --avc-muted: #8e9bbd;
+  --avc-faint: #5f6b8c;
+  --avc-bg: #05080f;
+  --avc-surface: #0a1020;
+  --avc-surface-2: #101a30;
+  --avc-surface-3: #16233d;
+  --avc-edge: rgba(255, 196, 92, .2);
+  --avc-edge-soft: rgba(255, 255, 255, .07);
+  --avc-gold: #ffc957;
+  --avc-gold-deep: #c4831f;
+  --avc-fire: #ff7a1a;
+  --avc-red: #ff4b4b;
+  --avc-up: #3fd47a;
+  --avc-down: #ff6f6f;
+  --avc-radius: 18px;
+  color: var(--avc-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+.avc * { box-sizing: border-box }
+.avc h1, .avc h2, .avc h3, .avc h4 { margin: 0; color: var(--avc-ink) }
+.avc button { font-family: inherit }
+
+/* ---------- shared bits ---------- */
+.avc-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--avc-muted) }
+.avc-dim { color: var(--avc-muted); font-size: .82rem }
+.avc-sub { color: var(--avc-muted); font-size: .72rem; margin-top: .15rem; font-weight: 500 }
+.avc-gold { color: var(--avc-gold); font-weight: 700 }
+.avc-empty { color: var(--avc-muted); margin: .75rem 0; font-size: .9rem }
+.avc-hint { color: var(--avc-muted); font-size: .8rem; line-height: 1.5; margin: .7rem 0 0 }
+.avc-link { background: none; border: 0; padding: 0; color: var(--avc-gold); font-weight: 700; cursor: pointer; font-size: inherit }
+.avc-link:hover { text-decoration: underline }
+
+.avc-net { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap }
+.avc-net.up { color: var(--avc-up) }
+.avc-net.down { color: var(--avc-down) }
+.avc-net.flat { color: var(--avc-muted); font-weight: 600 }
+.avc-net.approx { font-style: italic; opacity: .85 }
+
+.avc-state {
+  display: inline-flex; align-items: center; gap: .4rem; width: fit-content;
+  font-size: .74rem; font-weight: 800; padding: .2rem .65rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .07); color: var(--avc-ink-2); border: 1px solid rgba(255, 255, 255, .12);
+}
+.avc-state::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor }
+.avc-state.betting { color: #ffd36b; border-color: rgba(255, 211, 107, .35) }
+.avc-state.flying { color: #7ff0a6; border-color: rgba(127, 240, 166, .35) }
+.avc-state.flying::before { animation: avc-pulse 1s ease-in-out infinite }
+.avc-state.crashed { color: #ff8a8a; border-color: rgba(255, 138, 138, .35) }
+
+.avc-badge {
+  display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; font-weight: 800; letter-spacing: .03em;
+  padding: .14rem .5rem; border-radius: 7px; margin-right: .3rem; white-space: nowrap;
+}
+.avc-badge.jackpot { background: linear-gradient(180deg, #ffe08a, #e0a12c); color: #2b1300 }
+.avc-badge.jackpot.soft { background: rgba(255, 201, 87, .14); color: var(--avc-gold); border: 1px solid rgba(255, 201, 87, .4) }
+.avc-badge.steered { background: rgba(255, 106, 43, .14); color: #ffa36e; border: 1px solid rgba(255, 106, 43, .45) }
+.avc-badge.refund { background: rgba(255, 255, 255, .08); color: var(--avc-ink-2) }
+
+.avc-tag {
+  display: inline-flex; align-items: center; font-size: .6rem; font-weight: 900; letter-spacing: .06em;
+  padding: .08rem .38rem; border-radius: 5px; border: 1px solid transparent; line-height: 1.4;
+}
+.avc-tag.user { color: #8fe6ae; background: rgba(63, 212, 122, .12); border-color: rgba(63, 212, 122, .3) }
+.avc-tag.bot { color: #ffd36b; background: rgba(255, 211, 107, .12); border-color: rgba(255, 211, 107, .3) }
+.avc-tag.crowd { color: #7fd8f0; background: rgba(34, 211, 238, .12); border-color: rgba(34, 211, 238, .3) }
+.avc-tag.mkt { color: #fff; background: #6366f1 }
+.avc-tag.admin { color: #fff; background: #dc2626 }
+.avc-tag.test { color: #d2b8ff; background: rgba(167, 139, 250, .16); border-color: rgba(167, 139, 250, .35) }
+.avc-tag.vip { color: #2b1300; background: linear-gradient(180deg, #ffe08a, #e0a12c) }
+
+/* A rate as the client shows it: its colour on the dark pill of the history strip. */
+.avc-chip {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .18rem .6rem; border-radius: 9px;
+  font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap;
+  background: #515ec7; border: 1px solid rgba(255, 214, 120, .55); color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .45);
+}
+.avc-chip-jp { color: #ffe08a; font-size: .8rem; margin-left: -.1rem }
+.avc-chip.jackpot { border-color: #ffe08a; box-shadow: 0 0 10px -2px rgba(255, 201, 87, .8) }
+.avc-chip.steered { box-shadow: 0 0 0 2px rgba(255, 122, 26, .85) }
+.avc-chip.link { cursor: pointer; transition: transform .15s ease, filter .15s ease }
+.avc-chip.link:hover, .avc-chip.link:focus-visible { transform: translateY(-1px); filter: brightness(1.15) }
+
+/* ---------- panels ---------- */
+.avc-panel {
+  position: relative;
+  border-radius: var(--avc-radius);
+  padding: clamp(.9rem, 2vw, 1.25rem);
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(69, 120, 255, .08), transparent 60%),
+    linear-gradient(180deg, var(--avc-surface-2), var(--avc-surface));
+  border: 1px solid var(--avc-edge);
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .04);
+  min-width: 0;
+}
+.avc-ptitle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: .9rem }
+.avc-ptitle h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.02rem; font-weight: 800; letter-spacing: .01em }
+.avc-ptitle-aside { display: flex; align-items: center; gap: .5rem }
+.avc-subhead { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.3rem 0 .6rem }
+.avc-subhead h3 { font-size: .92rem; font-weight: 800 }
+
+/* ---------- the stage ---------- */
+.avc-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 196, 92, .28);
+  background: #05080f;
+  box-shadow: 0 26px 60px -26px rgba(0, 0, 0, .9);
+  padding: clamp(.9rem, 2.4vw, 1.4rem);
+  isolation: isolate;
+}
+.avc-sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: url('/aviatorclassic/sky.png') center / cover no-repeat, #05080f }
+.avc-sky::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(3, 6, 12, .25) 0%, rgba(3, 6, 12, .1) 40%, rgba(3, 6, 12, .78) 100%);
+}
+.avc-sky-plane {
+  position: absolute; right: 3%; bottom: 9%; width: min(30%, 320px); opacity: .45; pointer-events: none;
+  filter: drop-shadow(0 0 24px rgba(69, 170, 255, .35)); animation: avc-cruise 7s ease-in-out infinite;
+}
+
+.avc-stage-grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(.8rem, 2vw, 1.4rem); align-items: stretch }
+.avc-stage-side { display: flex; flex-direction: column; gap: 1rem; min-width: 0 }
+.avc-brand h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 900; letter-spacing: -.01em; line-height: 1.05;
+  background: linear-gradient(180deg, #fff3cf, var(--avc-gold) 55%, #d48a1c); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.avc-round b { display: block; font-size: 1.7rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums }
+.avc-round-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem }
+.avc-hero { display: flex; flex-direction: column; gap: .25rem; margin-top: auto }
+.avc-hero-rate {
+  font-size: clamp(3rem, 7.5vw, 5rem); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: var(--avc-faint);
+  text-shadow: 0 0 28px rgba(255, 255, 255, .18), 0 4px 18px rgba(0, 0, 0, .6);
+}
+.avc-hero-sub { font-size: .8rem; color: var(--avc-ink-2) }
+
+.avc-flight { width: 100%; height: 100%; min-width: 0; overflow: hidden }
+.avc-stage-chart {
+  position: relative; min-height: 230px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(5, 9, 18, .5), rgba(5, 9, 18, .68));
+  border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(2px);
+}
+.avc-flight-svg { display: block; width: 100%; height: auto }
+.avc-flight-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(255, 186, 0, .45)) }
+.avc-grid { stroke: rgba(255, 255, 255, .06); stroke-width: 1 }
+.avc-baseline { stroke: rgba(255, 255, 255, .24); stroke-width: 1 }
+.avc-axis { fill: var(--avc-muted); font-size: 11px; font-variant-numeric: tabular-nums }
+.avc-crashline line { stroke: var(--avc-red); stroke-width: 1.5; stroke-dasharray: 7 5 }
+.avc-crashline text, .avc-crashnote { fill: #ffb0b0; font-size: 12px; font-weight: 800 }
+.avc-burst circle:first-child { fill: rgba(255, 75, 75, .22); stroke: var(--avc-red); stroke-width: 2; animation: avc-burst 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center }
+.avc-burst circle:last-child { fill: var(--avc-red) }
+.avc-jpline line { stroke: var(--avc-gold); stroke-width: 1.5; stroke-dasharray: 3 5 }
+.avc-jpline text { fill: var(--avc-gold); font-size: 12px; font-weight: 800 }
+
+.avc-flight-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem; height: 100%; min-height: 230px; padding: 1.2rem; text-align: center }
+.avc-flight-wait-plane { width: 128px; height: auto; animation: avc-bob 2.4s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(69, 170, 255, .55)) }
+.avc-flight-wait-text b { display: block; font-size: clamp(1.2rem, 3vw, 1.6rem); font-weight: 900; margin-top: .2rem }
+.avc-meter { width: 100%; max-width: 360px; height: 8px; border-radius: 999px; background: rgba(255, 201, 87, .14); overflow: hidden }
+.avc-meter span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffb13b, var(--avc-fire)); transition: width .1s linear }
+
+.avc-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem; margin-top: 1rem }
+.avc-kpi {
+  display: flex; align-items: center; gap: .6rem; min-width: 0; padding: .6rem .75rem; border-radius: 14px;
+  background: rgba(7, 11, 22, .62); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(4px);
+}
+.avc-kpi div { display: flex; flex-direction: column; min-width: 0 }
+.avc-kpi > div > span { font-size: .7rem; color: var(--avc-muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.avc-kpi b { font-size: 1.12rem; font-weight: 900; white-space: nowrap }
+
+.avc-road { display: flex; align-items: center; gap: .6rem; margin-top: .85rem }
+.avc-road-label { font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--avc-muted); flex: 0 0 auto }
+.avc-road-chips { display: flex; gap: .35rem; overflow-x: auto; padding: .15rem 0 .3rem; scrollbar-width: thin; min-width: 0 }
+
+/* ---------- levers ---------- */
+.avc-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem }
+.avc-levers.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) }
+.avc-presets { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center }
+.avc-preset {
+  min-height: 32px; padding: .25rem .65rem; border-radius: 999px; cursor: pointer; font-size: .8rem; font-weight: 800;
+  font-variant-numeric: tabular-nums; color: var(--avc-ink); background: rgba(4, 7, 14, .6); border: 1px solid rgba(255, 255, 255, .12);
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.avc-preset:hover:not(:disabled) { border-color: rgba(255, 201, 87, .55); transform: translateY(-1px) }
+.avc-preset.on { border-color: var(--avc-gold); background: rgba(255, 201, 87, .12); box-shadow: 0 0 0 1px rgba(255, 201, 87, .35) inset }
+.avc-preset:disabled { opacity: .35; cursor: not-allowed }
+
+.avc-inputrow { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; align-items: center }
+.avc-field {
+  display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: 0 .75rem; border-radius: 12px;
+  background: rgba(3, 6, 12, .8); border: 1px solid rgba(255, 255, 255, .14);
+}
+.avc-field:focus-within { border-color: var(--avc-gold); box-shadow: 0 0 0 3px rgba(255, 201, 87, .18) }
+.avc-field span { color: var(--avc-muted); font-weight: 800 }
+.avc-field input {
+  width: 6.5rem; border: 0; outline: 0; background: transparent; color: var(--avc-ink); font-size: 16px; font-weight: 800;
+  font-variant-numeric: tabular-nums; padding: .45rem 0;
+}
+
+.avc-btn {
+  min-height: 42px; padding: .5rem 1.05rem; border-radius: 12px; cursor: pointer; font-size: .88rem; font-weight: 900; letter-spacing: .01em;
+  border: 1px solid transparent; transition: filter .15s ease, transform .15s ease, box-shadow .15s ease; white-space: nowrap;
+}
+.avc-btn.sm { min-height: 32px; padding: .25rem .8rem; font-size: .8rem; border-radius: 999px }
+.avc-btn.primary { color: #fff; background: linear-gradient(180deg, #ff8a3d, #e2401c); box-shadow: 0 8px 18px -8px rgba(255, 90, 40, .8) }
+.avc-btn.gold { width: 100%; color: #2b1300; background: linear-gradient(180deg, #ffe58f, #f2b23a 55%, #c97a12); box-shadow: 0 10px 24px -10px rgba(255, 190, 60, .9); font-size: 1rem }
+.avc-btn.ghost { color: var(--avc-ink-2); background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14) }
+.avc-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px) }
+.avc-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none }
+
+.avc-jackpot {
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgba(255, 186, 0, .2), transparent 65%),
+    linear-gradient(180deg, #2a1208, var(--avc-surface));
+  border-color: rgba(255, 201, 87, .4);
+  text-align: center;
+}
+.avc-jackpot .avc-ptitle { text-align: left }
+.avc-jp-amount {
+  font-size: clamp(1.9rem, 4vw, 2.5rem); font-weight: 900; letter-spacing: -.01em; line-height: 1.1;
+  background: linear-gradient(180deg, #fff6d6, var(--avc-gold) 50%, #d48a1c); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(255, 170, 40, .35));
+}
+.avc-jp-bar { max-width: 360px; margin: .2rem auto 0; padding: .85rem 1rem; background: url('/aviatorclassic/jackpot-bar.png') center / 100% 100% no-repeat }
+.avc-jp-rule { margin: .6rem 0 0; font-size: .85rem; color: var(--avc-ink-2) }
+.avc-jp-rule b { color: var(--avc-gold) }
+.avc-jp-state {
+  display: inline-block; margin: .6rem 0 .9rem; padding: .2rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 800;
+  color: var(--avc-muted); border: 1px solid rgba(255, 255, 255, .14);
+}
+.avc-jp-state.on { color: #2b1300; background: linear-gradient(180deg, #ffe08a, #e0a12c); border-color: transparent }
+
+/* ---------- tables ---------- */
+.avc-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; border: 1px solid var(--avc-edge-soft); background: rgba(4, 7, 14, .35) }
+.avc-table { width: 100%; border-collapse: collapse; font-size: .86rem; min-width: 760px }
+.avc-table th {
+  text-align: left; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--avc-muted);
+  padding: .65rem .75rem; background: rgba(255, 255, 255, .03); border-bottom: 1px solid var(--avc-edge-soft); white-space: nowrap;
+}
+.avc-table td { padding: .6rem .75rem; border-bottom: 1px solid rgba(255, 255, 255, .05); vertical-align: middle }
+.avc-table tbody tr:hover td { background: rgba(255, 201, 87, .035) }
+.avc-table tr.clickable { cursor: pointer }
+.avc-table tr.clickable:focus-visible td { background: rgba(255, 201, 87, .08); outline: none }
+.avc-table .num { text-align: right; font-family: inherit; font-variant-numeric: tabular-nums; white-space: nowrap }
+.avc-tablewrap.tall { max-height: 34rem; overflow: auto }
+.avc-tablewrap.tall thead th { position: sticky; top: 0; z-index: 1; background: #0e1629 }
+.avc-filter { margin-bottom: .7rem }
+.avc-count { margin-left: .4rem; padding: 0 .4rem; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--avc-muted); font-size: .7rem }
+.avc-preset.on .avc-count { background: rgba(255, 201, 87, .2); color: var(--avc-gold) }
+.avc-table th.num { text-align: right }
+.avc-table .rank { width: 3rem; text-align: center; font-weight: 800; color: var(--avc-muted) }
+.avc-medal { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 900; color: #2b1300 }
+.avc-medal.m1 { background: linear-gradient(180deg, #ffe58f, #e0a12c) }
+.avc-medal.m2 { background: linear-gradient(180deg, #f1f4fb, #a9b3c7) }
+.avc-medal.m3 { background: linear-gradient(180deg, #f3c39a, #b8743e) }
+.avc-table tfoot td { font-weight: 800; color: var(--avc-ink); background: rgba(255, 201, 87, .05); border-bottom: 0 }
+.avc-table.compact { min-width: 640px }
+.avc-table.compact td { padding: .45rem .75rem }
+.avc-empty-row { text-align: center; color: var(--avc-muted); padding: 1.4rem .75rem !important }
+.avc-sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer }
+.avc-sort.on { color: var(--avc-gold) }
+.avc-wl .up { color: var(--avc-up); font-weight: 800 }
+.avc-wl .down { color: var(--avc-down); font-weight: 800 }
+
+.avc-who { display: flex; align-items: center; gap: .6rem; min-width: 11rem }
+.avc-who-text { min-width: 0 }
+.avc-who-name { display: flex; align-items: center; gap: .4rem; font-weight: 800; color: var(--avc-ink) }
+.avc-who-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12rem }
+.avc-who-id { font-size: .74rem; color: var(--avc-muted); font-family: var(--mono, ui-monospace, monospace) }
+.avc-ava {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%;
+  font-size: .9rem; font-weight: 900; color: #2b1300; background: linear-gradient(180deg, #ffe08a, #e0a12c); box-shadow: 0 0 0 2px rgba(255, 201, 87, .3);
+}
+
+.avc-bets { display: flex; flex-direction: column; gap: .3rem; min-width: 20rem }
+.avc-bet {
+  display: grid; grid-template-columns: auto auto auto 1fr; align-items: center; gap: .55rem; padding: .3rem .55rem; border-radius: 9px;
+  background: rgba(255, 255, 255, .035); border-left: 3px solid rgba(255, 255, 255, .2); font-size: .8rem;
+}
+.avc-bet-panel { font-weight: 900; color: var(--avc-muted); font-size: .7rem; letter-spacing: .05em }
+.avc-bet-stake { font-weight: 800; font-variant-numeric: tabular-nums }
+.avc-bet-auto { color: var(--avc-muted); font-size: .74rem; white-space: nowrap }
+.avc-bet-state { justify-self: end; text-align: right; color: var(--avc-ink-2) }
+.avc-bet.won { border-left-color: var(--avc-up) }
+.avc-bet.jackpot { border-left-color: var(--avc-gold); background: rgba(255, 201, 87, .07) }
+.avc-bet.lost { border-left-color: var(--avc-down) }
+.avc-bet.lost .avc-bet-state { color: var(--avc-down); font-weight: 800 }
+.avc-bet.refund { border-left-color: rgba(255, 255, 255, .35) }
+.avc-bet.flying { border-left-color: #7ff0a6 }
+.avc-bet.flying .avc-bet-state { color: #a8f5c4 }
+.avc-bet.placed { border-left-color: #ffd36b }
+
+/* ---------- the business day ---------- */
+.avc-daygrid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: .9rem }
+.avc-dayhero {
+  display: flex; flex-direction: column; justify-content: center; gap: .3rem; padding: 1rem 1.1rem; border-radius: 16px;
+  background: radial-gradient(100% 90% at 0% 0%, rgba(255, 186, 0, .14), transparent 70%), rgba(4, 7, 14, .45);
+  border: 1px solid rgba(255, 201, 87, .28);
+}
+.avc-dayhero > span { font-size: .75rem; font-weight: 800; color: var(--avc-muted); letter-spacing: .04em }
+.avc-dayhero b { font-size: clamp(1.8rem, 3.6vw, 2.5rem); line-height: 1.05 }
+.avc-dayhero small { color: var(--avc-muted); font-size: .74rem; font-variant-numeric: tabular-nums }
+.avc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem }
+.avc-stats > div { display: flex; flex-direction: column; gap: .1rem; padding: .6rem .75rem; border-radius: 12px; background: rgba(4, 7, 14, .4); border: 1px solid var(--avc-edge-soft); min-width: 0 }
+.avc-stats > div > span { font-size: .7rem; font-weight: 700; color: var(--avc-muted) }
+.avc-stats b { font-size: 1.15rem; font-weight: 900; white-space: nowrap }
+.avc-stats small { font-size: .7rem; color: var(--avc-faint) }
+
+.avc-curve { position: relative; border-radius: 14px; border: 1px solid var(--avc-edge-soft); background: rgba(4, 7, 14, .35); padding: .4rem .2rem 0 }
+.avc-curve-svg { display: block; width: 100%; height: auto; outline: none; touch-action: pan-y }
+.avc-curve-svg:focus-visible { box-shadow: 0 0 0 2px var(--avc-gold) inset; border-radius: 12px }
+.avc-curve-line { fill: none; stroke: #c4831f; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.avc-curve-wash { fill: rgba(196, 131, 31, .1) }
+.avc-curve-dot { fill: #c4831f; stroke: var(--avc-surface); stroke-width: 2 }
+.avc-curve-end { fill: var(--avc-ink); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums }
+.avc-crosshair { stroke: rgba(255, 255, 255, .35); stroke-width: 1 }
+.avc-tip {
+  position: absolute; top: .4rem; transform: translateX(-50%); pointer-events: none; z-index: 2;
+  display: flex; flex-direction: column; gap: .1rem; padding: .45rem .65rem; border-radius: 10px; min-width: 11rem;
+  background: rgba(10, 16, 30, .95); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .8);
+  font-size: .74rem; color: var(--avc-ink-2); white-space: nowrap;
+}
+.avc-tip b { font-size: .95rem; color: var(--avc-ink); font-variant-numeric: tabular-nums }
+
+/* ---------- logs ---------- */
+.avc-log { list-style: none; margin: 0; padding: 0; max-height: 22rem; overflow-y: auto; font-size: .84rem }
+.avc-log li { display: flex; gap: .65rem; padding: .55rem 0; border-bottom: 1px solid rgba(255, 255, 255, .06); overflow-wrap: anywhere }
+.avc-log li:last-child { border-bottom: 0 }
+.avc-dot { flex: 0 0 auto; width: .6rem; height: .6rem; margin-top: .35rem; border-radius: 50%; background: var(--avc-muted) }
+.avc-dot.k1 { background: #45aaff }
+.avc-dot.k2 { background: var(--avc-fire) }
+.avc-dot.k3 { background: #d229e6 }
+.avc-dot.ask1 { background: #ffd36b }
+.avc-dot.ask2 { background: var(--avc-gold); box-shadow: 0 0 8px var(--avc-gold) }
+.avc-dot.ask3 { background: var(--avc-faint) }
+
+/* ---------- a past round ---------- */
+.avc-drawer-back {
+  position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end;
+  background: rgba(2, 4, 9, .6); backdrop-filter: blur(3px); animation: avc-fade .18s ease both;
+}
+.avc-drawer {
+  width: min(1040px, 100vw); height: 100%; height: 100dvh; overflow-y: auto; padding: 1.1rem clamp(.9rem, 2.5vw, 1.4rem) 2rem;
+  color: var(--avc-ink); background: linear-gradient(180deg, #111b31, #070c18 40%); border-left: 1px solid rgba(255, 201, 87, .3);
+  box-shadow: -24px 0 60px -20px rgba(0, 0, 0, .9); animation: avc-slide .22s cubic-bezier(.16, 1, .3, 1) both;
+  /* the drawer is the game's too */
+  --avc-ink: #eef2ff; --avc-ink-2: #c7cfe6; --avc-muted: #8e9bbd; --avc-faint: #5f6b8c; --avc-surface: #0a1020;
+  --avc-edge-soft: rgba(255, 255, 255, .07); --avc-gold: #ffc957; --avc-up: #3fd47a; --avc-down: #ff6f6f; --avc-red: #ff4b4b; --avc-fire: #ff7a1a;
+}
+.avc-drawer-head { display: flex; align-items: center; gap: .9rem; margin-bottom: .6rem }
+.avc-drawer-head > div { flex: 1 }
+.avc-drawer-head h3 { font-size: 1.6rem; font-weight: 900 }
+.avc-drawer-head .avc-chip { font-size: 1rem; padding: .3rem .8rem }
+.avc-x {
+  width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .06);
+  color: var(--avc-ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.avc-x:hover { background: rgba(255, 255, 255, .12) }
+.avc-drawer-meta { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; color: var(--avc-muted); font-size: .8rem; margin-bottom: .9rem }
+.avc-minis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-bottom: .9rem }
+.avc-minis > div { display: flex; flex-direction: column; gap: .1rem; padding: .55rem .7rem; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07) }
+.avc-minis > div > span { font-size: .7rem; color: var(--avc-muted); font-weight: 700 }
+.avc-minis b { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums }
+.avc-drawer-block { margin-top: 1.1rem }
+.avc-drawer .avc-table { min-width: 700px }
+.avc-drawer .avc-bets { min-width: 15rem }
+.avc-drawer .avc-bet { grid-template-columns: auto auto 1fr; row-gap: .1rem }
+.avc-drawer .avc-bet-state { grid-column: 1 / -1; justify-self: start; text-align: left }
+.avc-drawer-block h4 { font-size: .85rem; font-weight: 800; margin-bottom: .4rem }
+.avc-drawer-block p { margin: 0; font-size: .85rem; color: var(--avc-ink-2); line-height: 1.5 }
+
+/* ---------- toasts ---------- */
+.avc-toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; z-index: 70 }
+.avc-toast {
+  max-width: 30rem; padding: .7rem 1rem; border-radius: 12px; font-size: .86rem; line-height: 1.45; color: #eef2ff;
+  background: rgba(12, 18, 34, .96); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .8);
+  animation: avc-fade .2s ease both;
+}
+.avc-toast.ok { border-color: rgba(63, 212, 122, .6) }
+.avc-toast.err { border-color: rgba(255, 111, 111, .7) }
+.avc-toast.info { border-color: rgba(255, 201, 87, .55) }
+
+/* ---------- motion ---------- */
+@keyframes avc-cruise { 0%, 100% { transform: translate(0, 0) rotate(-4deg) } 50% { transform: translate(-10px, -12px) rotate(-1deg) } }
+@keyframes avc-bob { 0%, 100% { transform: translateY(0) rotate(-8deg) } 50% { transform: translateY(-8px) rotate(6deg) } }
+@keyframes avc-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+@keyframes avc-burst { 0% { transform: scale(.6); opacity: 1 } 100% { transform: scale(1.8); opacity: 0 } }
+@keyframes avc-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes avc-slide { from { transform: translateX(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .avc-sky-plane, .avc-flight-wait-plane, .avc-state.flying::before, .avc-burst circle:first-child { animation: none }
+  .avc-drawer, .avc-drawer-back, .avc-toast { animation: none }
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 1100px) {
+  .avc-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .avc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 900px) {
+  .avc-stage-grid { grid-template-columns: minmax(0, 1fr) }
+  .avc-hero { margin-top: 0 }
+  .avc-daygrid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 560px) {
+  .avc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .avc-minis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .avc-sky-plane { display: none }
+}
