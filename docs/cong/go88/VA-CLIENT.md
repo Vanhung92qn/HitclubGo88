@@ -1479,3 +1479,89 @@ B chỉ đọc client: làn Client làm commit, Preview, rồi gom vào lần bu
   - **Người chơi thấy gì khác:** cược bị từ chối (hết giờ, không đủ số dư, vượt mức…) thì popup chữ hiện ngay, không bị che 20 s.
   - Cách kiểm (Preview, `urlAPIPlaceBet` trả `{"errorCode":1,"message":"Số dư không đủ"}`): sau lời trả lời, lớp "đang tải" tắt và popup
     hiện trong cùng khung hình. Đối chứng `6c6370ff7`: lớp "đang tải" còn tới 20 s.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
+
+Bốn vá cho Bầu Cua Bonus (gid client 97, `vgmn_97`, mã chuẩn 3012), hợp đồng [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) §11,
+§12. Lead gốc 16/12: làn game **không sửa repo client nào**, chỉ ghi đặc tả ở đây; một chat client áp và build một lần sau. Chưa commit,
+chưa build, chưa phát hành.
+- Dòng dẫn đọc bằng `git show` (không checkout) ở HEAD `d7158991d` của nhánh `portal/go88`; Hitclub `4902cd4a6` của `portal/hitclub-m1`
+  (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). `B` = `assets/subgames/baucuabonus/scripts`.
+- 🔴 **Vào được game trên client thật cần V-BCB-4 và V-BCB-5** (câu 3 và câu 4 của hợp đồng, lead chốt: 3 → (b) vá client, 4 → (a) vá
+  `configLobby.json`). V-BCB-2, V-BCB-3 là lỗi sẵn của client (câu 11).
+- Server không đổi theo vá: dây ở hợp đồng; nhánh backend `game/baucuabonus3012`. Công tắc 3012 tạo ĐÓNG; bảng ô thưởng chờ chủ (§2) —
+  chưa có bảng thì host không mở ván (gS 1 mãi, không ai cược được).
+
+- **Vá V-BCB-4 — mã thương hiệu: thiếu `app_info` thì game này lấy nhóm G0.** Tệp `assets/scripts/T607/RMCAppInfoConfig.ts` và 9 chỗ đọc.
+  - Lỗi (đọc mã): `getBrandCodeConfig()` là `getAppInfoConfig().brandCode` (`T607/RMCAppInfoConfig.ts:5-7`); profile cổng không gửi
+    `app_info` ⇒ `getConfig` trả `null` ⇒ **TypeError** ở `onLoad` (`B/T010/BauCuaBonusController.ts:116` → `:468`). Game đọc mã 9 lần:
+    `B/T010/BauCuaBonusController.ts:154`, `:468`; `B/T010/BauCuaBonusConfig.ts:15`, `:19`; `B/T010/BauCuaBonusChatController.ts:43`;
+    `B/T010/BauCuaBonusChipSelectorItem.ts:16`; `B/T013/BauCuaBonusChipItem.ts:24`; `assets/scripts/T015/BauCuaBonusBXHItem.ts:29`;
+    `assets/scripts/T016/BauCuaBonusPopupPlayerListItem.ts:25`. 41 chỗ đọc khác (Hắc Hồng, Dynasty Wheel, Russian Roulette, `BrandUtils`…)
+    **không đụng**.
+  - Vá:
+    - `T607/RMCAppInfoConfig.ts`: thêm sau `:7` một hàm mới, không đổi hàm cũ:
+      ```ts
+      // Portal patch (V-BCB-4): the portal's profile sends no app_info; Bau Cua Bonus then reads the G0 group (bc114102).
+      export const getBrandCodeConfigOrG0 = function () {
+        var t = getAppInfoConfig();
+        return t && t.brandCode || "bc114102";
+      };
+      ```
+      `"bc114102"` là `BRAND_CODE.BC102`, phần tử đầu của nhóm G0 (`T117/GbBrandChecker.ts:2`, `:20`);
+    - 9 chỗ đọc ở trên: `getBrandCodeConfig()` → `getBrandCodeConfigOrG0()`, và tên trong dòng import tương ứng (`B/T010/BauCuaBonusController.ts:18`,
+      `B/T010/BauCuaBonusConfig.ts:3`, `B/T010/BauCuaBonusChatController.ts:5`, `B/T010/BauCuaBonusChipSelectorItem.ts:2`, `B/T013/BauCuaBonusChipItem.ts:6`, `T015/BauCuaBonusBXHItem.ts:2`,
+      `T016/BauCuaBonusPopupPlayerListItem.ts:2`).
+  - **Người chơi thấy gì khác:** vào được game (trước: TypeError, màn đen). Nhóm G0: phỉnh 1K · 5K · 10K · 50K · 100K · 500K · 1 tr · 5 tr ·
+    10 tr · 20 tr · 50 tr (`B/T010/BauCuaBonusConfig.ts:11`) — khớp mức tối thiểu 1.000 của server; khung chat `chatPrefabHit` (`B/T010/BauCuaBonusChatController.ts:44`); số dư định dạng bằng
+    `formatMoneyNumberWithColom` (`B/T010/BauCuaBonusController.ts:156`, `:470`); hình phỉnh VN (`B/T013/BauCuaBonusChipItem.ts:29`, `B/T010/BauCuaBonusChipSelectorItem.ts:17-20`).
+  - Cách kiểm: tĩnh, `grep -c "getBrandCodeConfig()"` trên 7 tệp của game = 0, trên toàn `assets` = 41. Preview với profile cổng (không
+    `app_info`): mở Bầu Cua Bonus ⇒ không lỗi console, 11 nút phỉnh 1K…50M. Đối chứng `d7158991d`: TypeError
+    `Cannot read properties of null (reading 'brandCode')`.
+
+- **Vá V-BCB-5 — ô sảnh `vgmn_97`.** Tệp `assets/_frompack/configLobby.json`.
+  - Lỗi (đọc mã): `lobbyInfo` không có `vgmn_97` (47 ô Go88, 64 ô Hitclub); profile gửi `configLobby: {}` ⇒ sảnh dùng bản đóng gói
+    (`T589/LobbyViewController.ts:335-339`) ⇒ không có nút vào game; bấm theo id thì "game không khả dụng"
+    (`T589/LobbyGameLaunchHandler.ts:84-88`).
+  - Vá: thêm phần tử cuối của `lobbyInfo` (sau ô `vgmn_224`), thụt lề như các ô khác:
+    ```json
+    {
+      "id": "vgmn_97",
+      "name": "Bau Cua Bonus",
+      "sceneName": "BauCuaBonus",
+      "type": "Mini",
+      "icon": "icon lobby 4",
+      "anim": "baucuabonus",
+      "nodeType": "NodeSpine",
+      "new": true,
+      "comingSoon": false,
+      "lsc": false,
+      "checkDownload": false,
+      "jackPotType": ""
+    }
+    ```
+    - `sceneName` `BauCuaBonus` = `GameConfigs.SceneName.BauCuaBonus` (`T063/GameDefine.ts:129`), bundle `baucuabonus`
+      (`_bundle/GameBundleConfig.ts:8`); có `sceneName` ⇒ `launchSceneGame` (`T589/LobbyGameLaunchHandler.ts:100-101`);
+    - `type` `Mini`: game chạy trên socket mini (plugin `bauCuaBonusPlugin`) ⇒ chặn khi socket mini chưa mở
+      (`T589/LobbyGameLaunchHandler.ts:145-150`). Hợp đồng §11 đoán `mini` (chữ thường, như Aviator `vgmn_221`: không qua chặn nào); sửa ở đây;
+    - `icon` + `anim`: spine `assets/Spines/icon lobby 4/icon lobby 4.json` có hoạt cảnh `baucuabonus` ở cả hai client [ĐO 16/12];
+    - không hũ ⇒ `jackPotType` rỗng, không `jackPotDefault` / `jackPot` (hợp đồng §1).
+  - **Người chơi thấy gì khác:** sảnh có thêm ô Bầu Cua Bonus (nhãn "mới"). Thay đổi người chơi thấy: lead chốt (a) 16/12.
+  - Cách kiểm: `python -c "import json;d=json.load(open('assets/_frompack/configLobby.json',encoding='utf-8'));print(sum(e['id']=='vgmn_97' for e in d['lobbyInfo']))"`
+    = 1. Preview: ô hiện với hoạt cảnh; bấm ⇒ scene `BauCuaBonus` tải, gửi `["6","MiniGame","bauCuaBonusPlugin",{"cmd":23000,…}]`.
+
+- **Vá V-BCB-2 — thống kê không dài thêm.** Tệp `B/T013/BauCuaBonusStatistic.ts:50-51`.
+  - Lỗi (đọc mã): mỗi ván mới `push` rồi `shift` (`:50-51`): lịch sử ngắn hơn `totalItems` 30 (`:25`) không bao giờ dài thêm; vào bàn khi
+    chưa có ván nào (không `htr`) thì bảng trống mãi.
+  - Vá: `this.history.push(t.dataPush); if (this.history.length > this.totalItems) { this.history.shift(); }`.
+  - **Người chơi thấy gì khác:** bảng thống kê dài dần tới 30 ván thay vì đứng yên.
+  - Cách kiểm: Preview, vào bàn khi server có 3 ván đã trả ⇒ 3 ô; sau 2 ván ⇒ 5 ô. Đối chứng: vẫn 3 ô.
+
+- **Vá V-BCB-3 — bấm cửa ngoài pha cược.** Tệp `B/T010/BauCuaBonusController.ts`.
+  - Lỗi (đọc mã): `_allowPlaceBet = true` mặc định (`:92`); ảnh chụp bàn (`:258-283`) không tắt nó khi vào lúc chờ ván (`gS` 1), lúc pha
+    thưởng (`isBonusPhase`, `:268-269`) hay khi `rmT` ≤ 0 (`:271-272`) ⇒ bấm cửa vẫn gửi `23002`; server từ chối "Đã hết thời gian đặt cược."
+  - Vá: `:92` → `_allowPlaceBet = false;`; thêm `this._allowPlaceBet = false;` ngay trước `if (t.gS === BCBGameStateEnum.SHOW_RESULT)`
+    (`:258`); ở nhánh cược, chuyển `this._allowPlaceBet = true;` (`:271`) vào trong `if (t.rmT > 0) {` (`:272`). `gameStart` vẫn bật
+    (`:298`), đếm ngược hết vẫn tắt (`:275`, `:303`).
+  - **Người chơi thấy gì khác:** vào bàn ngoài pha cược thì bấm cửa không gửi gì (trước: popup từ chối của server).
+  - Cách kiểm: Preview, vào bàn lúc `gS` 1 ⇒ bấm cửa, 0 khung `23002`; lúc `gS` 2 còn giờ ⇒ cược được.

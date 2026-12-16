@@ -824,3 +824,17 @@ cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.
   - V-VO-3: `T642/CommonPrefabsManager.ts` khác dòng: lớp "đang tải" `TOP + 1e4` ở `:216`, popup chữ `TOP + 1e3` ở `:360`, `:400`, tự tắt ở
     `:229-232`. Vá vẫn ở `T763/VoVoltaController.ts:419-420`.
 - Công tắc 313 (lead cổng 15/12): mở trên hai cổng sau khi backend V4 + V5 + V6 deploy, không chờ ba vá này.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
+
+Cùng bốn vá V-BCB-2, V-BCB-3, V-BCB-4, V-BCB-5 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi
+thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game không sửa repo client; chưa commit, chưa build.
+🔴 Vào được game trên client thật cần V-BCB-4 và V-BCB-5.
+- Dòng dẫn đọc ở HEAD `4902cd4a6` của `portal/hitclub-m1`. Mã game trùng Go88 từng dòng (hợp đồng §0), chỉ khác số thư mục:
+  - bundle `T009/…` thay `T010/…` (Controller, Config, ChatController, ChipSelectorItem), `T012/…` thay `T013/…` (ChipItem, Statistic) —
+    cùng dòng;
+  - `assets/scripts/T014/BauCuaBonusBXHItem.ts:29` và `assets/scripts/T015/BauCuaBonusPopupPlayerListItem.ts:25` thay `T015/…`, `T016/…`;
+  - `T607/RMCAppInfoConfig.ts:5-7`, `T117/GbBrandChecker.ts:2`, `:20` cùng dòng;
+  - `SceneName.BauCuaBonus` ở `T063/GameDefine.ts:131`; `_bundle/GameBundleConfig.ts:8` cùng dòng.
+- V-BCB-5: thêm cùng ô vào cuối `lobbyInfo` (sau `lcvv_10011_vivo`). Spine `icon lobby 4` có `baucuabonus` [ĐO 16/12]; Hitclub đã dùng
+  `icon lobby 4` cho `vgmn_889`, `vgmn_108`.

@@ -1,7 +1,7 @@
 # Hợp đồng dây — Bầu Cua Bonus đời B (Go88, Hitclub; gid client 97, lối vào `vgmn_97`; mã chuẩn 3012)
 
-Ngày: 2026-12-15 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã. **Bảng ô thưởng (mục 2) chờ chủ duyệt
-trước khi viết mã** (A16).
+Ngày: 2026-12-15 · Trạng thái: lead đã soát (16/12, câu trả lời ở mục 16). Mã server ở nhánh `game/baucuabonus3012` (đợt 3, chat #9,
+16/12; mục 15), **trừ bảng ô thưởng (mục 2): chờ chủ chọn** (A16). Chưa có bảng thì host không mở ván. Vá client: chờ gói (mục 15).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng ô thưởng (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô thưởng · 8 Tiền · 9 Số dư · 10 REST và cấu hình · 11 Mã thương hiệu và ô sảnh ·
@@ -194,7 +194,7 @@ và chuỗi lịch sử cược (mục 10). Bài kiểm đi hết sáu con cả 
 
 `gS` (BD:10-13; BBI:63-79): **1** chờ ván, **2** nhận cược (và pha thưởng: `gS` 2 có `bse`, BCC:229-231), **3** kết quả.
 
-Nhịp đề xuất [ĐỊNH NGHĨA; câu 5]. Mốc T là lúc gửi `23005`:
+Nhịp [ĐỊNH NGHĨA; câu 5, lead chốt 16/12]. Mốc T là lúc gửi `23005`:
 
 | Mốc | Server | Client |
 |---|---|---|
@@ -206,6 +206,9 @@ Nhịp đề xuất [ĐỊNH NGHĨA; câu 5]. Mốc T là lúc gửi `23005`:
 | T + 34 s | Ván kế: `23005` | |
 
 - Ván dài 34 s. `tFB`, `tFD` theo mặc định của client (BCC:74-75), gửi trong `23000` (BCC:234-236).
+- Trong mã: `RoundSchedule` của bản (`backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs`): 2 s từ `23022` tới
+  `23005` · 15 s nhận cược · 3,5 s từ lúc đóng (`23026`) tới mở bát · 0,5 s tới quyết toán (T + 19 s, `23006`) · 13 s tới hết ván
+  (T + 32 s, `23022`).
 - `23005` tới sớm hơn thì cắt hoạt cảnh: BDL và BCO dừng mọi việc đang chạy (BDL:59; GCC:292-303); `23022` tới trước khi mở bát xong
   thì mất phần tô cửa thắng (BCC:213-216 xoá `actionShowResultCompleted`). Vì thế quãng `23006` → `23022` ≥ 13 s.
 - Quyết toán **trước** khi gửi `23006`, vì `23006` mang tiền thắng của mình (`p.wm`): chỉ báo thắng sau `COMMIT` (CLAUDE.md quy tắc 19).
@@ -297,7 +300,9 @@ ghế, khách ảo).
 `{cmd: 23016, ps: [{uid, dn, m, a}]}`, **gồm chính mình**, tối đa `pS` người.
 - `ps.length ≤ 1` ⇒ "Không có người chơi trong danh sách này." (BCC:205-208).
 - Popup xếp mình đầu, rồi theo `m` giảm dần (PUM:66).
-- `a` = tên avatar dạng `AvatarN` trong atlas của client (GJR:113; PUM:134-146).
+- `a` = tên avatar dạng `AvatarN` trong atlas của client (GJR:113; PUM:134-146). Atlas `assets/resources/c6-resources/avarta.plist` có
+  60 khung `Avatar0` … `Avatar59` ở cả hai client [ĐO 16/12: đếm khoá `AvatarN` của plist]. Server gửi `Avatar{n − 1}` cho avatar
+  n ∈ 1..60 của người chơi, ngoài khoảng đó `Avatar0` [ĐỊNH NGHĨA] (`BauCuaBonusFrames.Avatar`).
 
 ### 6.8 Khung lỗi `[5,{cmd: 1, mgs}]`
 
@@ -419,15 +424,17 @@ Hai cách:
 - **(a)** vá client: thêm ô vào `_frompack/configLobby.json` của cả hai client. **(b)** server gửi `configLobby.lobbyInfo`: phải chép cả
   danh sách đóng gói (nó thay toàn bộ, LVC:336-339).
 - Đề xuất **(a)**. Đây là thay đổi người chơi thấy ⇒ lead / chủ duyệt.
+- Lead chốt (a) 16/12. Đặc tả vá: V-BCB-5 ở [`VA-CLIENT.md`](VA-CLIENT.md). Khác chỗ đoán ở trên: `type` là `Mini` (chữ hoa) vì game chạy
+  trên socket mini — `Mini` thì sảnh chặn khi socket mini chưa mở (LGLH:145-150); `mini` chữ thường (như Aviator) không qua chặn nào.
 
 ## 12. Lỗi sẵn của client
 
 | # | Lỗi | Dòng | Xử lý |
 |---|---|---|---|
 | BCB1 | `if (t.bs \|\| 0 != t.bs.length)` ném lỗi khi thiếu `bs` | GCC:316; GBI:66 | Server luôn gửi `bs` là mảng (mục 6). Không vá |
-| BCB2 | Thống kê `push` rồi `shift` mỗi ván: lịch sử ngắn hơn 30 ván **không bao giờ dài thêm**; thiếu `htr` thì bảng trống mãi | BST:41-53 | Server gửi 30 ván gần nhất. Vá: chỉ `shift` khi dài quá `totalItems`. Chờ lead (câu 11) |
-| BCB3 | `_allowPlaceBet` mặc định `true` (BCC:92) và không bị tắt khi đăng ký vào lúc `gS` 1 hay pha thưởng (BCC:258-283): bấm cửa vẫn gửi `23002` | BCC:92, 258-283 | Server từ chối "Đã hết thời gian đặt cược." Vá: tắt khi không ở pha cược. Chờ lead (câu 11) |
-| BCB4 | Thiếu `app_info` ⇒ TypeError | RAI:5-7 | Mục 11, câu 3 |
+| BCB2 | Thống kê `push` rồi `shift` mỗi ván: lịch sử ngắn hơn 30 ván **không bao giờ dài thêm**; thiếu `htr` thì bảng trống mãi | BST:41-53 | Server gửi 30 ván gần nhất. Vá: chỉ `shift` khi dài quá `totalItems`: V-BCB-2, chờ gói (`VA-CLIENT.md`) |
+| BCB3 | `_allowPlaceBet` mặc định `true` (BCC:92) và không bị tắt khi đăng ký vào lúc `gS` 1 hay pha thưởng (BCC:258-283): bấm cửa vẫn gửi `23002` | BCC:92, 258-283 | Server từ chối "Đã hết thời gian đặt cược." Vá: tắt khi không ở pha cược: V-BCB-3, chờ gói (`VA-CLIENT.md`) |
+| BCB4 | Thiếu `app_info` ⇒ TypeError | RAI:5-7 | Mục 11, câu 3: V-BCB-4, chờ gói (`VA-CLIENT.md`) |
 | — | Nhãn số dư: `317` của cược cuối tới sau lúc client tự ngừng cược thì nhãn chưa vẽ lại, tới `317` kế | BCC:153, 620-625 | Không vá: số `gold` vẫn đúng (`HOP-DONG-TAI-XIU.md` §5) |
 
 ## 13. So với Bầu Cua Sunwin ([`../../HOP-DONG-BAU-CUA.md`](../../HOP-DONG-BAU-CUA.md))
@@ -456,6 +463,18 @@ Dây: **không khác** (mục 0). Chỉ khác đường dẫn và số dòng:
 
 ## 15. Việc phải làm
 
+**Trạng thái 16/12** (nhánh `game/baucuabonus3012`, chưa gộp main; lead gốc duyệt plan 16/12):
+- Xong: 1 (`44d6a44d`); 2 (`44d6a44d`; lịch của bản ở `11f2c558`, mục 4); 3 (V710–V711 `897aac0e`, công tắc `515e910d`); kho ván rút ô
+  lúc chốt (`7df8b574`); 4 (`11f2c558`); 6 (`af878fde`); 7 (`967128c8`: không đặt ô, câu 9); 8 (bài đối soát ván 3012 trong
+  `BauCuaBonusStoreTests`, cùng commit với dòng này).
+- 5: lead TẮT (câu 8) ⇒ không nối bàn ảo, không bot chat.
+- 🔴 Còn: **bảng ô thưởng** — chủ chọn A hay B (mục 2, câu 2) rồi ghi một hằng `BauCuaBonusOptions.Setting`
+  (`backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs`). Tới lúc đó host không mở ván dù công tắc mở. Hai bảng đề
+  xuất chỉ có trong test (`BonusFixtures`), kèm bài vét cạn 97/100.
+- Client: bốn vá V-BCB-2 … V-BCB-5 ở hàng "Chờ gói" của [`VA-CLIENT.md`](VA-CLIENT.md) (Hitclub: cùng mục ở
+  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Vào game trên client thật cần V-BCB-4 (câu 3) và V-BCB-5 (câu 4).
+- Kiểm đầu–cuối trên client thật (đoạn cuối mục này): **chưa chạy** — chờ bảng và bản build mang vá.
+
 Server (plan gửi lead gốc 2026-12-16, đợt 3 chat #9; migration V710–V719):
 1. **Luật thuần** `Games.BauCua/Bonus/`: ô thưởng (con, `mc`, `pm`), bảng đã duyệt, rút bằng `IRandomSource` tiêm vào, bảng trả có ô.
    Bài vét cạn 216 × sáu con × bảng ⇒ đúng `97/100`. Đột biến: đổi một trọng số; `k == mc` thành `k >= mc`; `1 + pm` thành `pm` — mỗi cái phải đỏ.
@@ -481,13 +500,19 @@ vào lúc `gS` 1, `gS` 2 trước và sau khi đóng, `gS` 3; một ván thắng
 1. **Mã chuẩn** — ĐÃ CHỐT: **3012**, lead chung cấp 2026-12-16 (bản chỉ-cổng thứ hai của họ `BauCua`: 3000 + 12; 2012 đã là bản
    `FourReels` của Bầu Cua 14). Ghi ở `../README.md` §5.
 2. **Bảng ô thưởng** (chủ duyệt, A16): bảng A (một ô mỗi ván, tới ×200, trúng 1/66 cược) hay bảng B (hai ô, tới ×100, trúng 1/40), hay
-   bảng khác. Cả hai ra đúng RTP 97/100 (mục 2).
+   bảng khác. Cả hai ra đúng RTP 97/100 (mục 2). — **Lead 16/12: chờ chủ**; mã giữ bảng là một hằng, chưa có bảng thì không mở ván.
 3. **Mã thương hiệu**: (b) vá client cho game này (đề xuất), hay (a) profile gửi `app_info.brandCode` G0 và soát 50 chỗ đọc (mục 11)?
+   — **Lead 16/12: (b)**, vá V-BCB-4.
 4. **Ô sảnh**: (a) vá `_frompack/configLobby.json` của cả hai client (đề xuất), hay (b) server gửi cả `configLobby.lobbyInfo` (mục 11)?
-5. **Nhịp**: cược 15 s (client ngừng ở 12 s), pha thưởng 4 s, quyết toán rồi 13 s kết quả, chờ 2 s ⇒ 34 s một ván (mục 4)?
-6. **`wm`, `tW` gồm vốn** (số tiền về ví), không phải tiền lời (mục 6.5)?
-7. **Không đuổi khỏi bàn**: không bao giờ gửi `23021` (mục 6.9)?
+   — **Lead 16/12: (a)**, vá V-BCB-5.
+5. **Nhịp**: cược 15 s (client ngừng ở 12 s), pha thưởng 4 s, quyết toán rồi 13 s kết quả, chờ 2 s ⇒ 34 s một ván (mục 4)? — **Lead: 34 s.**
+6. **`wm`, `tW` gồm vốn** (số tiền về ví), không phải tiền lời (mục 6.5)? — **Lead: gồm vốn.**
+7. **Không đuổi khỏi bàn**: không bao giờ gửi `23021` (mục 6.9)? — **Lead: không bao giờ gửi.**
 8. **Bàn ảo và bot chat** cho bản này, dùng lại của họ (chủ đã duyệt cho Lộc Thú, thiết kế §4.11)? Không thì bàn chỉ có người thật.
+   — **Lead: TẮT.**
 9. **Admin đặt ô thưởng** cho ván kế, cạnh "đặt kết quả" và "auto thua" (mục 8.3)? Mặc định đề xuất: không, ô luôn rút ngẫu nhiên.
-10. **FAQ**: để rỗng như Aviator (câu 7 ở đó), hay viết một trang FAQ giải thích ô thưởng (người chơi thấy ⇒ chủ duyệt)?
+   — **Lead: không.**
+10. **FAQ**: để rỗng như Aviator (câu 7 ở đó), hay viết một trang FAQ giải thích ô thưởng (người chơi thấy ⇒ chủ duyệt)? — **Lead: rỗng.**
 11. **Vá client** BCB2 (lịch sử thống kê không dài thêm) và BCB3 (bấm cửa ngoài pha cược) vào hàng Chờ gói (mục 12)?
+    — **Lead gốc 16/12:** làn game không sửa repo client nào; ghi đặc tả vào `VA-CLIENT.md` (Chờ gói), một chat client áp và build một
+    lần sau. Đã ghi: V-BCB-2, V-BCB-3 (cùng V-BCB-4, V-BCB-5).

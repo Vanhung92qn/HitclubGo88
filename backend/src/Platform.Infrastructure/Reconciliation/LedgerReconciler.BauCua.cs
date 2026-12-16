@@ -8,7 +8,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // round id) and every ledger transaction of a round references it (BauCuaRound, round id) — none of Tài Xỉu's checks sees
 // them. Each check reads game.baucua_* against the ledger's own entries in the same snapshot: a bet batch, a settlement or
 // a void commits its rows and its entries together. Each names the round that breaks it. The same shape as Sicbo's checks
-// (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds; Bầu Cua has no bonus, which these checks never read.
+// (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds. The Bonus version's cells (V710) these checks never read: they hold
+// the ledger to the returns its settlement stored (BauCuaBonusStoreTests).
 public sealed class BauCuaReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>

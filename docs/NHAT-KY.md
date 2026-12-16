@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bầu Cua Bonus 3012 (gid client 97, `vgmn_97`) trên dây đời B: luật ô thưởng, V710–V711, host socket mini, lịch sử / BXH, admin (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md` dòng #9; hợp đồng `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md`; lead gốc duyệt plan và trả lời 11 câu
+  16/12, ghi ở hợp đồng mục 16): bản thứ hai chỉ-cổng của họ `BauCua`, dùng chung bảng ván / ký quỹ / driver của họ. B0–B7, tám commit
+  trên main `5759eeeb`. 🔴 **Bảng ô thưởng chờ chủ** (A16, hợp đồng mục 2): mã giữ bảng là MỘT hằng `BauCuaBonusOptions.Setting`, hiện
+  `null` ⇒ host không mở ván dù công tắc mở; hai bảng đề xuất A/B chỉ có trong test.
+- **Tệp chính**:
+  - Luật thuần `backend/src/Games.BauCua/Bonus/` (ô, bảng, rút, `BonusSetting`); `RoundRules.Settle` và `AutoLose.Worst` nhận ô.
+  - Migration V710 (dòng lease + công tắc 3012 ĐÓNG; cột `bonus_gates`, `bonus_dice`, `bonus_payouts` + CHECK `NOT VALID`: ván 3012 đóng /
+    trả có ô, ván mở / huỷ không ô, bản khác không bao giờ có ô), V711 (`VALIDATE` hai CHECK, giao dịch riêng).
+  - Kho ván: `backend/src/Platform.Infrastructure/Games/BauCua/BauCuaRoundStore.Bonus.cs` (rút ô trong giao dịch chốt, cần gạt tính cả ô).
+  - Host: `backend/src/Platform.GameHost/Games/BauCua/Bonus/` (lệnh, người kể, người xem, tuỳ chọn nhịp 34 s);
+    `backend/src/Platform.Protocol/BauCua/Bonus/` (khung, bảng `eid` ↔ `Animal`).
+  - REST: `backend/src/Platform.Infrastructure/Games/BauCua/Bonus/BauCuaBonusHistoryStore.cs`,
+    `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.BauCuaBonusHistory.cs` (`vgmn_97`: lịch sử cược C7a, BXH C7c).
+  - Admin web: `BauCua.tsx` (thẻ Bầu Cua Bonus chỉ ở cổng chạy 3012, ẩn hũ), `AutoLose.tsx`, `Games.tsx`, `gameNames.ts`.
+  - Tài liệu: hợp đồng (mục 4, 6.7, 11, 12, 15, 16), `THIET-KE-ADMIN-CAN-THIEP.md` §2.1, `docs/cong/go88/VA-CLIENT.md` và
+    `docs/cong/hitclub/VA-CLIENT.md` (Chờ gói V-BCB-2 … V-BCB-5), `docs/cong/README.md` §5–§6, `THUAT-NGU.md`.
+- **Nghiệp vụ đổi gì**:
+  - Ô thưởng rút **lúc chốt** bằng RNG mật mã, cùng giao dịch đóng ván (`FOR UPDATE` chờ mọi lô cược), sau lô cược cuối; trước `COMMIT` không
+    ai thấy ô (khung `23026` sau `COMMIT`). Ô trả `cược × (pm + 1)` chỉ khi con ra đúng `mc` viên; khác thì như Bầu Cua thường.
+  - Cầu admin đè xúc xắc, ô vẫn rút; auto thua chọn bộ xúc xắc tệ nhất cho người chơi **tính cả ô vừa rút**. Admin không đặt ô (câu 9).
+    Không hũ: nổ hũ 3012 bị từ chối (công tắc hũ tắt), trang ẩn khung hũ.
+  - Quyết toán trước `23006` (mang `wm` gồm vốn); không bao giờ gửi `23021`; bàn ảo và bot chat TẮT.
+  - Lịch sử `vgmn_97`: một dòng mỗi ván đã trả (xúc xắc + ô, tính lại bằng luật và phải khớp sổ, không thì ném lỗi) hoặc đã hoàn ("REFUND");
+    BXH ngày / tuần: ròng của người thật.
+  - Đối soát của họ giữ cả ván 3012 (đọc tiền đã lưu, không đọc ô).
+  - `PortalGames` của hai cổng đời B: `[2100, 3012]` (Sunwin không chạy 3012).
+- **Cạm bẫy và đánh đổi**:
+  - Đồng hồ: kho ván quyết bằng đồng hồ DB, test hay chờ bằng đồng hồ máy; container lệch máy tới ~0,6 s, khi trước khi sau (đo 16/12:
+    hai lần chạy, một lần DB nhanh 0,6 s, một lần chậm 0,6 s) ⇒ cược gửi ngay lúc `Times.Betting` theo giờ máy có khi bị từ chối "chưa tới giờ".
+    `BauCuaBonusDriverTests` chờ `clock_timestamp()` của DB. Bài có sẵn của họ
+    `BauCuaDriverTests.A_drain_with_another_host_running_…` cùng hình dạng, bỏ qua kết quả cược ⇒ đỏ khi DB chậm (16/12: đỏ 4/4 lần chạy cuối, trước đó 2/4;
+    nhánh này không đổi đường nhận cược của họ). Báo lead, chưa sửa (tệp của họ, làn #3 cũng sửa).
+  - Ván huỷ chỉ đi từ trạng thái Mở ⇒ ván huỷ không bao giờ có ô (CHECK V710 dựa vào điều này).
+  - `Platform.Api` thêm tham chiếu `Platform.Protocol` (bảng `eid` một chỗ cho cả dây lẫn REST).
+  - Thêm 3012 vào `PortalGames` làm đổi `WireDialectTests`, `PortalGameEndpointTests`; `GameSwitchTests` 75 → 76: dễ xung đột với làn khác
+    khi gộp.
+- **Kiểm** (build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi; PG thật, container của làn 55499):
+  - `Games.BauCua.Tests` trọn 105/105; `Platform.Ledger.Tests` lớp `*BauCua*` + `GameSwitchTests` + `WireDialectTests` +
+    `MigrationStreamTests` 110/110; `Platform.Identity.Tests` `GenBBetHistoryTests` + `GenBTaiXiuRankingTests` 19/19;
+    `Platform.Admin.Tests` `PortalGameEndpointTests` 4/4; `Platform.Architecture.Tests` trọn 102/102.
+  - `Platform.GameHost.Tests`: `BauCuaBonusFramesTests` 25/25, `BauCuaBonusDriverTests` 4/4, `BauCuaHostingTests` 2/2, `BauCuaDriverTests` 4/5
+    (bài drain ở trên); phương thức `*bonus*` 38/38 (gồm hai bài đầu–cuối JSON trên socket mini đời B).
+  - Đột biến (mỗi cái ĐỎ, rồi khôi phục bằng ghi tệp mới + build `--no-incremental`): bảng `eid` đổi hai dòng; tiền của mình bỏ ô; khung lỗi
+    có `c`; đếm ngược mang ô; snapshot ván mở đọc ô; `23006` lúc chốt; driver mở ván khi chưa có bảng; phần Bonus đăng ký sai khoá;
+    lịch sử tính lại bỏ ô; bỏ ván hoàn; ván đang cược lọt vào lịch sử; `eid` lịch sử theo `Animal`; BXH đọc game 16; đối soát bỏ ván 3012;
+    trang admin (`tsc`: kiểu thẻ sai ⇒ exit 2). Đột biến các bước B1–B3 ghi ở commit của chúng.
+  - Đầu–cuối trên client thật: **chưa chạy** — chờ bảng ô thưởng và bản build mang V-BCB-4, V-BCB-5.
 ## 2026-12-16 — Xóc Đĩa 2009 (game-dot3 #2), gói 2: chat `102` có `dn`, e2e qua dây hai cổng, docs (nhánh `game/xocdia2009`)
 
 - **Việc**: bước XC của plan Xóc Đĩa 2009 (lead cổng duyệt 15/12), dựng trên gói 1 (đã gộp, main `08e71160`). Lấy hai commit đã làm ở
