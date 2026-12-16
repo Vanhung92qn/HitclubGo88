@@ -49,7 +49,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
 
-        var round = await RoundAsync(world, r => r.Status == BauCuaRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await BettingAsync(world);
         var request = BauCuaWorld.Request(player, 1, ((int)Animal.Deer, 10_000));
         var outcome = await world.BetAsync(round.Id, Ct, request);
         Assert.Equal(BauCuaBetFate.Taken, outcome.Answers[request.RequestId].Fate);
@@ -91,7 +91,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
-        var round = await RoundAsync(world, r => r.Status == BauCuaRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await BettingAsync(world);
         await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, ((int)Animal.Deer, 10_000)));
 
         using var drainTime = CancellationTokenSource.CreateLinkedTokenSource(Ct);
@@ -118,7 +118,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         // Long enough betting: a drain never offers its lease in the last BauCuaDriver.HandOverGuard (5 s) of it.
         await using var blue = await StartedAsync(world, "host-blue", LongBetting);
-        var round = await RoundAsync(world, r => r.Status == BauCuaRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await BettingAsync(world);
         await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, ((int)Animal.Deer, 10_000)));
         await using var green = await StartedAsync(world, "host-green", LongBetting);
 
@@ -158,6 +158,25 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
             RoundDriverHarness.Fast, new GameSwitchStore(world.Db.App));
         await driver.StartAsync(Ct);
         return driver;
+    }
+
+    /// <summary>
+    /// The newest round once its betting has begun on the DATABASE's clock — the store takes or refuses a bet by
+    /// <c>clock_timestamp()</c>, not by this machine's clock. Waiting on this machine's alone sent bets a few milliseconds early
+    /// whenever the container's clock lagged it: refused, now and then.
+    /// </summary>
+    private static async Task<BauCuaRoundRecord> BettingAsync(BauCuaWorld world)
+    {
+        var round = await RoundAsync(world, r => r.Status == BauCuaRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        while (!await world.Db.ScalarAsync<bool>(
+            $"SELECT clock_timestamp() >= to_timestamp({round.Times.Betting.ToUnixTimeMilliseconds()} / 1000.0)"))
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+
+        return round;
     }
 
     private static Task<BauCuaRoundRecord> RoundAsync(BauCuaWorld world, Func<BauCuaRoundRecord, bool> condition) =>
