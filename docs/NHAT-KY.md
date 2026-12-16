@@ -3,6 +3,90 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2A (làn 2A+2B): bỏ Sun Rồng (501), Kỳ Lân (508), Xèng (404) — V730
+
+- **Việc gì:** ba game chỉ Sunwin có rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2). Xoá ở mọi tầng:
+  - luật `Games.{SunRong,Qilin,Xeng}` và ba project test;
+  - dây `Platform.Protocol/{SunRong,Qilin,Xeng}`;
+  - host `Platform.GameHost/Games/{…}`;
+  - kho `Platform.Infrastructure/Games/{…}`;
+  - đối soát `LedgerReconciler.{SunRong,Qilin,Xeng}` cùng các check trong `ReconciliationReport`;
+  - admin: `{…}ResultAdmin`, 13 endpoint trong `AdminGameEndpoints`, trang `SunRong/Qilin/Xeng.tsx` + css + ảnh `public/{sunrong,qilin,xeng}`;
+  - lịch sử sảnh (`HistoryRounds`, `GameHistory.RoundRef`);
+  - hũ công khai (`PublicJackpots`, `JackpotCodes`);
+  - banner (`BannerCommands.LobbyGames`);
+  - biến hũ 501/508 trong `deploy/compose.yml`;
+  - thiết kế, hợp đồng, hướng dẫn thử của ba game.
+- **Dòng đăng ký đã bỏ:** `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj`, `Platform.GameHost.Tests.csproj`,
+  `Program.cs` của GameHost và Admin, `ReconciliationCatalog`, `LedgerCompactor` (21 kind), `JackpotPopCommand`, `JackpotPopAdmin`.
+  Trang admin: `gamePages`, `gameNames`, `Games`, `AutoLose`, `Banners`.
+- **Phần dùng chung dời đi, không xoá:**
+  - Dòng chat cc30 mà Cờ Úp, Poker AOF và hai bản Xì Dách mượn của `XengSession.ChatLine` dời về `Games/Cc30/Cc30ChatLine`.
+  - Ảnh avatar `public/sunrong/avatars` dời sang `public/banca/avatars` (Bắn Cá dùng).
+- **V730 + EF `20261221010000_RemoveSunRongQilinXeng`**, một giao dịch:
+  - Dừng, không đổi gì, khi một trong ba game còn ván sống (trạng thái 1, 2, 5) hoặc có `crowd_pool`.
+  - Rồi xoá các hàng có khoá ngoại tới `game.game_switch` (`maintenance_window`, `crowd_settings`), xoá lease, xoá công tắc.
+- **Luật cấu hình (lead chốt 17/12, kế hoạch bước 4):**
+  - Bảng có khoá ngoại tới `game_switch`: hàng của gid bỏ đi cùng công tắc (không xoá thì `DELETE` công tắc nổ 23503).
+  - Bảng không khoá ngoại (`bot_game_settings`, `jackpot_pool`…) và mã đọc chúng: để nguyên. Lý do: bỏ gid khỏi `CrowdDay` trong khi
+    phiên bản cài đặt bot đang chạy còn hàng của gid đó thì `BotSettingsCache` từ chối cả phiên bản.
+  - Có 14 khoá ngoại tới `game_switch`; với ba gid này chỉ `crowd_settings`, `crowd_pool` (chốt dừng) và `maintenance_window` có thể có hàng.
+- **Hiện vật ghi lại:**
+  - Golden composition: sau khi chuẩn hoá chỉ số `#n` (đánh lại số khi bỏ phần tử khỏi danh sách đăng ký), diff chỉ còn dòng `-`:
+    - `gamehost.hitclub` và `-slot1`: −80 dòng mỗi tệp;
+    - `gamehost.sunwin` và `-slot1`: −100 mỗi tệp (thêm zone Dual `ShakeDisk/DragonWheelPlugin/1951` của 501);
+    - `worker.*`: −3 (ba bộ đối soát);
+    - `api.*`: không đổi.
+  - Chép cả golden `.sunwin*`: bài composition còn chạy cấu hình `sunwin`, không chép thì bốn bài đỏ.
+  - Snapshot đối soát −72 dòng (24 check × câu lệnh + 2 dòng tên), không dòng `+`.
+  - Admin `.frozen.txt`: −13 endpoint, −3 dịch vụ.
+- **Kiểm:**
+  - Build `--no-incremental` (sau đột biến) 0 cảnh báo / 0 lỗi.
+  - Web admin: `npm ci` theo lock + `npm run build` exit 0.
+  - `doc_refs` OK: 77 game khớp 77 công tắc. Con trỏ trong migration cũ là lịch sử, xem `822748ab`.
+  - Chạy (sau): Architecture 109; `*Composition*` GameHost 4; Api.Tests 153 (gồm Composition 4); Admin.Tests 88; Ledger `*Reconcil*`
+    359; Ledger các lớp chạm tới 184; GameHost các lớp chạm tới 88 + gateway cc30 10; Identity 43. Đỏ: 0.
+  - Trước (gốc cũ hơn bước 0): Architecture 106, `*Reconcil*` 396, Admin 88.
+    - `*Reconcil*` −37 ca = 30 phương thức đã bỏ: `QilinReconciliationTests` 10, `SunRongReconciliationTests` 9,
+      `XengReconciliationTests` 10, một bài Kỳ Lân trong `RoundReconciliationTests`.
+    - Architecture +3 là `RetiredNamesTests` của bước 0.
+  - Theo danh sách bài (phương thức): bỏ `Games.{Qilin,SunRong,Xeng}.Tests` 38 + 49 + 48, GameHost 135, Ledger 199, Identity 17.
+    Mọi khác biệt không mang tên ba game đều là đổi tên của main (LoDe, XocDia SevenGates) hoặc bài đổi tên/thêm ở gói này.
+  - Bài đỏ thật bắt được trong lúc làm:
+    - `ReconciliationSetsTests`: 38 → 35 bộ; sàn số check có tên 227 → 214.
+    - Bài hũ compose của `BauCuaLocThuComposeTests`: đổi tên, bỏ 501/508.
+- **Đột biến** (mỗi lần khôi phục bằng ghi tệp mới; lần xanh cuối trên build `--no-incremental`):
+  - Bỏ câu xoá lease + bỏ chốt ván sống + bỏ chốt `crowd_pool` ⇒ cả 5 bài của `RetiredGamesMigrationTests` đỏ:
+    - bài chính: lease 404/501/508 còn;
+    - 3 ca ván sống: "V730 went through";
+    - ca crowd: sai loại lỗi.
+  - Bỏ câu xoá `maintenance_window` ⇒ 23503 `maintenance_window_game_id_fkey`. Bỏ `QilinRound` khỏi `RetiredKinds` ⇒ bài claims đỏ.
+  - Bỏ câu xoá `crowd_settings` ⇒ 23503 `crowd_settings_game_id_fkey`. Thêm `SicboRoundEscrow` vào `RetiredKinds` ⇒ bài claims đỏ.
+  - Thêm lại `web/src/Qilin.tsx`, `Games.Xeng/Note.md` và một dòng `XengSession` ⇒ `RetiredNamesTests` đỏ, nêu đủ bốn chỗ.
+- **Để lại cho bước 4** (bảng, hàm DEFINER, kind sổ cái còn trong DB; mã đọc chúng giữ tới khi drop):
+
+  | Chỗ | Vì sao giữ |
+  |---|---|
+  | `LedgerPrimitives.cs:54-65` (AccountKind 63, 65, 68), `:210-223` (ref kind 20, 22, 26) | Không xoá thành viên AccountKind; bút toán cũ trỏ tới. `ReconciliationClaimsTests.RetiredKinds` gọi tên chúng |
+  | `GameSwitches.cs:269-273, 342, 345, 358` (`StatusSql`) | Còn đọc ba bảng ván; `GameStatusCoverageTests:41-44` đòi điều đó |
+  | `LedgerReconciler.GameSwitches.cs:33, 60-66` (`ClosedSwitchSql`) | Notice đọc mọi bảng giữ ván; bài "the notice of a closed game knows every table…" đòi |
+  | `LedgerReconciler.Compaction.cs:204-292`, `LedgerCompactor.cs:430`, `CompactionWorld.cs:220-222, 289` | Nén đọc bảng ván/escrow của ba game |
+  | `RoundReconciliationTests.cs:698` | Danh sách bảng ván trong DB |
+  | `AdminDefinerTests.cs:46-61` | Hàm DEFINER sunrong/qilin/xeng còn trong DB |
+  | `CrowdDay.cs:59-62` (`SeedPeak` 404, 501, 508), `SeedBotSettings.cs:32, 38, 41`, `Bots.tsx:13-14` | Luật cấu hình: `bot_game_settings` không khoá ngoại, hàng còn |
+  | `jackpot_pool` 501/508; `JackpotPopAdminSwitchTests.RetiredPools` | Không khoá ngoại; không trang nào nổ hũ |
+  | `Audit.tsx:41-44` | Nhãn sự kiện `audit.event` chỉ ghi thêm: sự kiện cũ vẫn hiện đúng tên |
+  | `BootWireModels.cs:90` / `ClientConfigEndpoints.cs:332` (`DragonBallWsUrl`) | Ô dây boot của client (LP:421,466); không còn game nào đọc |
+  | `deploy/client/available-games.json` | Danh sách sảnh Sunwin; nhiều comment trỏ số dòng của nó |
+
+- **Cạm bẫy:**
+  - Diff golden thô có dòng `+` dù chỉ bỏ phần tử: đó là chỉ số `#n` của danh sách đăng ký và của thứ tự hosted service bị đánh lại. Phải
+    chuẩn hoá `#[0-9]+:` rồi mới đọc được diff thật.
+  - Nếu prod có bút toán của ref kind 20/22/26 hay account kind 63/65/68, `ReferenceKindHasItsChecks` sẽ báo tới khi bước 4 xử lý.
+- **Tệp chính:** `Persistence/Sql/V730_remove_sunrong_qilin_xeng.sql`, `Migrations/20261221010000_RemoveSunRongQilinXeng.cs`,
+  `tests/Platform.Ledger.Tests/Operations/RetiredGamesMigrationTests.cs`, `Games/Cc30/Cc30ChatLine.cs`,
+  `Lobby/HistoryRounds.cs`, `ClientConfig/PublicJackpots.cs`, `RetiredNamesTests.cs`, `ReconciliationClaimsTests.cs`.
+
 ## 2026-12-17 — Làn sảnh, đợt 3 (`lobby/real-like-2`): ba ô sửa cho vừa ảnh 3.26, tắt nhật ký thiết bị, kiểm cỡ ảnh
 
 - **Việc**: sửa ba lỗi đợt 2 (chơi thử prod) thấy, theo lựa chọn của lead: ô `kts_9710` lệch (Hitclub, Go88), Bắn Cá và Xóc Đĩa BigWin không
