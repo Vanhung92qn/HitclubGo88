@@ -1,10 +1,11 @@
 # Hợp đồng dây — Keno đời B (Go88, Hitclub; lối vào `vgkn_1003`, gid client 129873)
 
-Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã.
+Ngày: 2026-12-14 · Trạng thái: **lead duyệt 16/12 (câu 1–8 đã trả lời, mục 12); ĐÃ LÀM 16/12 trên nhánh `game/keno2415` (chat #8
+đợt 3), chờ lead gộp — mục 13 "Đã làm"; công tắc 2415 ĐÓNG (V690)**. Bản nháp gốc: làn Laptop B (Pha 1, 14/12).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Cấu hình và quy ước chung · 3 Bàn và nhịp ván · 4 REST · 5 Socket Keno ·
 6 Chat trên socket mini · 7 Số dư · 8 Lỗi sẵn của client · 9 So với Sunwin · 10 Hitclub khác gì · 11 Việc phải làm ·
-12 Câu hỏi cho lead cổng
+12 Câu hỏi cho lead cổng · 13 Đã làm
 
 **Nguồn** (đọc ngày 2026-12-14):
 - Go88: repo client, nhánh `portal/go88-m1`, HEAD `b29a73f31`;
@@ -396,7 +397,8 @@ trước** khi `reverse=false` [ĐỊNH NGHĨA]; `{id}` không phải ngày củ
   - socket là **kênh phát chung**: mọi người nhận cùng khung, không khung nào mang dữ liệu riêng của người chơi ⇒ không cần xác thực,
     `member_id` của `connect` không được tin;
   - nhận `disconnect` ⇒ server đóng socket (không thì mỗi lần vào màn để lại một socket mở);
-  - giữ sống bằng khung **ping của giao thức WebSocket** mỗi 15 s (trình duyệt tự trả pong). Không gửi khung chữ giữ sống: client
+  - giữ sống bằng khung **ping của giao thức WebSocket** mỗi 20 s (`RealtimeEndpoints.KeepAlive`, như mọi socket của host; nháp ghi
+    15 s) — trình duyệt tự trả pong. Không gửi khung chữ giữ sống: client
     `JSON.parse` mọi khung (KC:365 / H:364);
   - socket đóng ⇒ client đăng nhập Keno lại mỗi 5 s (KC:391-393 / H:390-392), mở socket mới.
 
@@ -421,9 +423,9 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 
 - Nhãn số dư lấy `GamePlayManager.gold` (KC:187, 283 / H:186, 282). Biến `balance` (K) chỉ để client tự chặn cược quá ví (PDK:264-268): nạp
   từ `user/auth`, rồi từ mỗi khung 310 / 317 trên **socket card** (KC:278-288 / H:277-287; `HOP-DONG-TAI-XIU.md` mục 5).
-- Server đẩy 310 / 317 sau COMMIT của mỗi lệnh cược và của quyết toán.
-- Đẩy số dư sau quyết toán **trễ 4 s** sau `game_result` [ĐỊNH NGHĨA, câu hỏi 8]: client chờ 2 s rồi chạy bi 2 s, xong mới gọi
-  `refreshMoneyUI` (TKU:518). Đẩy sớm thì nhãn số dư báo thắng thua trước khi bi rơi.
+- Server đẩy 310 sau COMMIT của mỗi lệnh cược và của quyết toán: outbox sổ cái (`LedgerBalancePublisher`), như mọi giao dịch có người chơi.
+- Nháp đề xuất đẩy số dư sau quyết toán **trễ 4 s** sau `game_result` (client chờ 2 s rồi chạy bi 2 s, xong mới gọi `refreshMoneyUI`,
+  TKU:518; đẩy sớm thì nhãn số dư báo thắng thua trước khi bi rơi). **Lead 16/12 (câu 8): không trễ** ở bước này; việc sau, nếu chủ muốn.
 
 ## 8. Lỗi sẵn của client
 
@@ -431,11 +433,11 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 |---|---|---|---|
 | K1 | Tiền K có số lẻ hiện thiếu 1 xu: `formatMoneyNumberWithColom(1e3 × K)` làm tròn xuống. Trên bảng tỉ lệ mục 1, cược 1–50.000 K, tiền trả và lãi: **9.170 / 1.200.000** số hiện sai (vd 67 K × 1.92 = 128.640 xu, hiện 128.639) [ĐO: Node] | TCC:34; PKC:91-92; SU:81-90 | vá `Math.round(1e3 × …)` |
 | K2 | Nút "PlayWeb" mở `kenoURL&token=<accessToken>` ra tab mới | KC:918-922 / H:917-921; `Keno.fire:9982` | vá bỏ nút (cơ chế của nhà vận hành cũ, CLAUDE.md §7). 🔴 **Vá bảo mật**: ghi rõ như vậy trong `VA-CLIENT.md`, đi đầu gói (lead cổng chốt 14/12) |
-| K3 | Hitclub mặc định `kenoSocket` là socket nhà cung cấp cũ | Hitclub GCM:221 | cả hai (lead cổng chốt 14/12): profile **luôn** gửi khoá (việc server, phần dây của plan); vá mặc định ở nguồn về rỗng |
+| K3 | Hitclub mặc định `kenoSocket` là socket nhà cung cấp cũ | Hitclub GCM:221 | cả hai (lead cổng chốt 14/12): profile **luôn** gửi khoá (việc server, phần dây của plan); vá mặc định ở nguồn về rỗng — **đã làm**: vá C-2 của Hitclub (`112ad8a0e`, bản build `7c84fc633`) |
 | K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | profile không gửi khoá (mục 2.1, lead cổng chốt 14/12); vá client chịu 0 / 1 câu (chờ gói) |
 | K5 | Chat không bao giờ hiện lúc đang xem: 1211 nhận bị bỏ qua, chat của chính mình cũng không tự hiện; chỉ thấy lịch sử khi vào lại màn | KC:696-697 / H:695-696; CKC:53-62 | vá: xử 1211 như Lô Đề xử 1111 (`T590/LodeController.ts:1246-1256`) |
 | K6 | URL nhà cung cấp cũ trong mặc định KC (mã chết) | KC:69-70 | vá xoá |
-| K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | câu hỏi 6 |
+| K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | câu hỏi 6: tạm `"3"`, `amount_win` 0 (lead 16/12); nhãn riêng chờ chủ |
 | K8 | Nhãn "đã cược" của từng cửa chỉ ở máy: mất khi lấy lại focus hay đăng nhập lại (`reset`, TKU:289-311); không đường nào trả cược của ván đang mở | KC:895-916 / H:894-915 | ghi nhận; người chơi xem ở "Kết quả cược" (trạng thái "ĐANG CHỜ") |
 | K9 | "Kết quả cược" chỉ tìm ngày trong 20 ngày có cược gần nhất (`offset=0&limit=20` cố định) | PKC:65, 130 | ghi nhận, không vá |
 
@@ -470,7 +472,9 @@ Không khác trên dây [ĐO, mục 0]. Khác:
 
 Server (sau khi lead duyệt hợp đồng; plan riêng, lead duyệt trước khi viết mã):
 1. **Mã chuẩn và bản**: đề xuất 2415 (câu hỏi 1). Đây là bản thứ hai của họ `Keno` ⇒ tách ngay trong cùng đợt (CLAUDE.md §2): bản này `TwentyOfEighty`,
-   bản 415 `TenOfForty`, mỗi bản một thư mục con; tầng họ bỏ gid ghi cứng.
+   bản 415 `TenOfForty`, mỗi bản một thư mục con; tầng họ bỏ gid ghi cứng. **Lead 16/12 (Q-A) đổi**: 2415 tự đủ trong thư mục con
+   `TwentyOfEighty`, bảng riêng `game.keno_twenty_of_eighty_*`, không dùng gì của 415 (luật, bảng ván, ký quỹ khác hẳn) ⇒ 415 (mã chỉ Sunwin)
+   để nguyên, KHÔNG đổi tên `TenOfForty`.
 2. **Luật thuần** của bản mới: rút 20 trong 80 bằng RNG tiêm vào, xếp loại tổng, bảng tỉ lệ là dữ liệu; test ghim P(thắng) mục 1 tới phân số.
 3. **Lược đồ và đường tiền**: ván, cược, ký quỹ, quyết toán, huỷ-hoàn theo khuôn 415; dùng lại bảng họ hay thêm bảng — quyết trong plan.
 4. REST mục 4, socket mục 5, nhịp mục 3; access log không cần bỏ chuỗi truy vấn (không token nào trên URL).
@@ -489,17 +493,74 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4), cả Go88 lẫn Hitc
 
 ## 12. Câu hỏi cho lead cổng
 
+**Lead trả lời 16/12** (khi duyệt plan của chat #8 đợt 3): mỗi câu có dòng "→" ngay dưới.
+
 1. **Mã chuẩn**: 2415 (2000 + 415, `docs/cong/README.md` §5), lead xin lead chung. **Tên bản: lead cổng chốt 14/12** — `TwentyOfEighty`
    (bản này) và `TenOfForty` (Sunwin 415, rút 10 bi trong 40): máy rút là gốc của dải điểm, ngưỡng và bảng cửa. Tách cùng đợt (mục 11.1),
    ghi cả hai tên vào `docs/THUAT-NGU.md` cùng commit mã.
+   → Lead cấp **2415** 16/12. `TwentyOfEighty` giữ; 415 không đổi tên (mục 11.1).
 2. **Xác thực**: A (mục 2.3: `X-TOKEN` như mọi REST đời B; `session_id` = mã login, không bí mật) hay B (`session_id` là token riêng do
    `user/auth` cấp, lưu phía server, có hạn)? Đề xuất A: không thêm loại bí mật, dùng lại đường xác thực đã kiểm.
+   → **A**.
 3. **Trần cược**: chỉ trần mỗi lệnh 1–50.000 K như client, hay thêm trần mỗi người mỗi cửa mỗi ván như 415 (`mxa`)? Đề xuất: chỉ trần mỗi lệnh
    ở bước đầu (sandbox, một bàn).
+   → **Chỉ trần mỗi lệnh** 1–50.000 K, nguyên K.
 4. **Nhịp** mục 3.3 (73 s, cược 35 s, khoá trước giờ hết 3 s, kết quả hiện ~31 s) đúng ý "nhịp như 415"?
+   → **Đúng 73 s** như mục 3.3 (khoá S+40, quyết toán S+43, ván sau S+73).
 5. **Câu chúc** mặc định có "Tỉ lệ hoàn trả thắng cược lên đến 97.5%." (KC:154 / H:153), sai với bảng ~96 %. **Lead cổng chốt 14/12**:
    không gửi `broadCastKeno`, dùng 3 câu mặc định (mục 2.1).
+   → Đã chốt 14/12; làm đúng như vậy.
 6. **Lệnh hoàn tiền** (K7): như Lô Đề câu 6 — vá thêm nhãn "Hoàn tiền" (người chơi thấy ⇒ chủ duyệt) hay để trạng thái lạ?
+   → **Tạm** (lead 16/12): dòng của ván huỷ-hoàn mang `status "3"`, `amount_win` 0 (client hiện "THUA" với số 0). Nhãn "Hoàn tiền" riêng
+   là thay đổi người chơi thấy ⇒ **CHỜ CHỦ**.
 7. **`amount_win` là lãi / lỗ ròng** (thua hiện số âm màu đỏ) và `amount_total` của ngày là tổng ròng (mục 4.6)? Client tô "+" xanh / đỏ theo
    dấu nên ròng là cách đọc tự nhiên; phương án khác: `amount_win` = tiền trả về gồm vốn (thua hiện "0").
+   → **Ròng**, cả dòng cược lẫn tổng ngày.
 8. **Đẩy số dư sau quyết toán trễ 4 s** (mục 7) để không lộ thắng thua trước khi bi rơi?
+   → **Không trễ** ở bước này (mục 7); việc sau, nếu chủ muốn.
+
+## 13. Đã làm
+
+16/12, chat #8 đợt 3, nhánh `game/keno2415` (worktree riêng), chờ lead gộp. Công tắc 2415 **ĐÓNG** (V690): lead mở sau deploy. Mỗi bước
+một commit; nhật ký: `docs/NHAT-KY.md` mục 2026-12-16 "Keno 2415".
+
+- **K1 luật thuần** `backend/src/Games.Keno/TwentyOfEighty/`: rút 20 trong 80 bằng nguồn ngẫu nhiên tiêm vào, 19 cửa, bảng tỉ lệ mục 1 là
+  dữ liệu, quyết toán từng cược (nguyên K, 1–50.000 K); test ghim P(thắng) từng cửa tới phân số (`TwentyOfEightyOddsTests`).
+- **K2 lược đồ** V690 (mốc EF `20261220080000`): `game.keno_twenty_of_eighty_round`, `_round_player`, `_bet`, `_result_override`; loại tài
+  khoản ký quỹ **76**, loại tham chiếu **38** (riêng, không dùng 64 / 21 của 415); dòng `game.lease` và công tắc 2415 đóng; trigger chỉ
+  khẳng định chuyển trạng thái (`UPDATE … WHERE status = <cũ>`, CLAUDE.md quy tắc 18).
+- **K3 đường tiền** (`Platform.Infrastructure/Games/Keno/TwentyOfEighty/`): cược → ký quỹ của ván (một giao dịch, khoá chống trùng);
+  khoá ván rút bi theo thứ tự đòn bẩy **set kết quả > auto thua > RNG**; quyết toán cả ván MỘT giao dịch; huỷ-hoàn; khôi phục khi host
+  chết như 415.
+- **K4, K5 dây** (`Platform.GameHost/Games/Keno/TwentyOfEighty/`): REST mục 4 dưới `urlKeno` = `/keno/` (`user/auth`, `odds`, `bet`,
+  `result/get`, `result`, `bet/ofday`, `bet/detail/{id}`; đường khác 404), `X-TOKEN` (câu 2); phiên hết ⇒ 401 với câu
+  `IdentityMessages.SessionEnded`. Socket mục 5 ở `kenoSocket` = `/ws/keno` (`created_game`, `game_result` sau COMMIT; `disconnect` ⇒
+  đóng). Profile đời B luôn gửi hai khoá (K3 của mục 8); Caddy của cổng chuyển `/keno/*` và `/ws/keno` tới host game. Gid client 129873 ↔
+  mã chuẩn 2415 (`WireDialect`).
+- **K6 chat** `kenoChatPlugin` trên socket mini đời B (mục 6): 1205 trả lịch sử `bH`, 1206 trả lời, 1211 phát cho mọi người đăng ký,
+  1212 server tự phát sau COMMIT mỗi lệnh cược (1212 của client không phát lại). Luật phòng: số dư ≥ 20.000 xu, câu ≤ 40 ký tự; bị từ
+  chối ⇒ khung lỗi cmd 1 (popup) — có hiện trên màn Keno hay không: **chưa đo** trên client thật.
+- **K7 đối soát**: sáu phép kiểm `KenoTwentyOfEighty*` (ký quỹ ván đã xong rỗng, ký quỹ ván đang mở giữ đúng cược, vị thế = cược, mỗi
+  người được trả đúng phần, lịch ván, **quyết toán lại theo bi** của mọi ván trong cửa sổ).
+- **K7 admin**: V691 (mốc EF `20261220080100`) hàm bảng `game.keno_twenty_of_eighty_admin_table` (SECURITY DEFINER, chủ
+  `admin_board_reader`); đường `/api/admin/games/2415/keno80-table|keno80-preview|keno80-best|keno80-result`; trang "Chỉnh cầu → Keno 2415"
+  (bảng ván, chọn 20 bi, xem trước lãi nhà, "Nhà lời nhất", lịch sử); dòng "Keno 2415 (Hitclub/Go88)" ở trang Auto thua. Set kết quả bị
+  từ chối khi đăng ký đang mở (cổng phòng thí nghiệm), ghi nhật ký admin cả lúc từ chối.
+- **Đột biến** (mỗi cái đỏ rồi khôi phục): gửi lại cùng khoá khác nội dung, mốc ngày UTC thay giờ Việt Nam, lộ bi trước công bố, bi là
+  chuỗi, `status` là số, phát lại 1212 của client, thứ tự đòn bẩy, tỉ lệ, đối soát tiền trả, cổng phòng thí nghiệm của set kết quả, cắt
+  tiền xem trước theo trần lệnh, mã game của đường admin.
+
+**Cách chủ test** (sau khi lead gộp, deploy và mở công tắc 2415):
+1. Vào Keno (`vgkn_1003`) ở Hitclub hoặc Go88: thấy bàn "Quick Keno 1" đếm ngược; cược vài cửa, số dư giảm ngay.
+2. Hết ván: bi rơi, số dư cộng nếu thắng; "Kết quả cược" có dòng của ván (thắng / thua, tiền ròng).
+3. Admin "Chỉnh cầu → Keno 2415": chọn 20 bi, "Đặt bộ 20 bi" trước giờ khoá ⇒ ván đó ra đúng 20 bi; "Nhà lời nhất" gợi ý bộ bi.
+4. Trang Auto thua: dòng "Keno 2415 (Hitclub/Go88)" 100% ⇒ ván có cược ra bộ bi nhà lời nhất trong 2.000 bộ rút thử (cược một cửa thì cửa đó thua).
+5. Chat trong màn Keno: gõ một câu (cần ≥ 20.000 xu); hiện ngay **chỉ sau khi client vá K5** — trước đó chỉ thấy khi vào lại màn.
+
+**Chưa làm**:
+- Nén ván P7b của 2415 và cộng 2415 vào báo cáo `report.round_positions` / `report.player_lifetime` (cột lãi lỗ của trang admin chưa có
+  Keno 2415) — đi cùng đợt nén P7b.
+- Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: ghi ở hàng **chờ gói** của `VA-CLIENT.md` hai cổng, chưa sửa nguồn client, chưa build. K3 đã
+  làm (vá C-2 của Hitclub).
+- E2E trên client thật hai cổng: **chưa chạy** (đã có bài đi thật qua host trong tiến trình: REST + socket + chat, trên PostgreSQL thật).
+- Câu 6 (nhãn "Hoàn tiền"): chờ chủ. Đẩy số dư trễ (câu 8): việc sau nếu chủ muốn.

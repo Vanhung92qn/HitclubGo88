@@ -843,3 +843,18 @@ thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game khô
 
 Cùng ba vá L1, L3, L8 của mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (hợp đồng `HOP-DONG-LO-DE.md` mục 13: không khác
 trên dây; socket ở `T643/` thay `T642/`). CHỜ GÓI, chưa sửa nguồn; số dòng Hitclub đọc lại khi vá.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
+
+Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
+(hợp đồng [`../go88/HOP-DONG-KENO.md`](../go88/HOP-DONG-KENO.md) mục 8). Làn Keno 2415 chỉ đọc client: làn Client làm commit; chưa build.
+🔴 **K2 là vá bảo mật**, đi đầu gói.
+- K3 của hợp đồng đã làm: vá C-2 ở trên (`112ad8a0e`, trong bản build `7c84fc633`).
+- Dòng dẫn là của HEAD `4902cd4a6` của nhánh `portal/hitclub-m1` (đọc 16/12, bằng `git show`). Mã Keno của Hitclub trùng Go88 trừ dòng của
+  `T126/KenoController.ts` (dòng ≤ 148 giống; Go88 150–1002 = Hitclub trừ 1; Go88 ≥ 1005 = Hitclub trừ 2; hợp đồng mục 0):
+  - K2: `onPlayWebView` ở `T126/KenoController.ts:917-921`; `Keno.fire:9982` (node `PlayWeb`), `:12113` (handler) — cùng dòng Go88;
+  - K1: `TableCellKetQuaCuoc.ts:34`, `PopupKetQuaCuoc.ts:91-92`, `T640/StringUtil.ts` — cùng dòng Go88;
+  - K4: vòng câu chúc ở `T126/KenoController.ts:1049`;
+  - K5: `case 1211` ở `T126/KenoController.ts:695-696`; khuôn Lô Đề cùng chỗ Go88 (`T590/LodeController.ts:1246`, `case 1111`);
+    `ChatKenoController.ts:100-103` cùng dòng;
+  - K6: `T126/KenoController.ts:69-70`, cùng dòng Go88.

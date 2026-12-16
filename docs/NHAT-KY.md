@@ -3,6 +3,84 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Keno 2415 trên dây đời B: luật, đường tiền, REST + socket, chat, đối soát, admin (chat #8 đợt 3, nhánh `game/keno2415`)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md` dòng #8; lead gốc duyệt plan K1–K8 ngày 16/12): Keno của client đời B (`vgkn_1003`, gid client
+  129873) chơi mã chuẩn **2415** (lead cấp 16/12: 2000 + 415), bản `TwentyOfEighty` của họ Keno, theo `docs/cong/go88/HOP-DONG-KENO.md`.
+  Lead (Q-A): bản tự đủ, bảng `game.keno_twenty_of_eighty_*` riêng, không dùng gì của 415 ⇒ 415 (mã chỉ Sunwin) để nguyên, không tách
+  `TenOfForty`. Công tắc 2415 **ĐÓNG** (V690). Dải V690–V699 (dùng V690, V691), mốc EF `2026122008xxxx` (dùng `…080000`, `…080100`).
+- **Commit** (nhánh `game/keno2415`, đã rebase lên main `72704889`):
+  - `200ab8b7` K1 luật thuần (`Games.Keno/TwentyOfEighty/`): rút 20 trong 80 từ nguồn tiêm vào, 19 cửa trong sáu nhóm, bảng tỉ lệ phần
+    trăm là dữ liệu, quyết toán nguyên xu, auto thua chọn bộ tệ nhất cho người chơi trong 2.000 bộ rút thử.
+  - `3b383da9` K2 lược đồ V690: ván, người của ván, cược, set kết quả; loại tài khoản 76 (ký quỹ ván), loại tham chiếu 38; công tắc và
+    `game.lease` của 2415; trigger chỉ khẳng định (chuyển trạng thái có điều kiện, cược chỉ khi ván mở, bi là 20 số khác nhau trong 1..80).
+  - `777921d5` K3 đường tiền (`KenoTwentyOfEightyRoundStore`): cược = một giao dịch sổ cái (khoá `kn80:bet:<request>`); khoá ván rút bi
+    theo thứ tự set kết quả > auto thua > RNG mật mã; quyết toán cả ván một giao dịch (ký quỹ → người chơi theo tỉ lệ của từng cược,
+    `house_capital` nhận hay bù phần còn lại); ván đóng băng hoàn trọn.
+  - `69fe0b61` K4, K5: driver (lease 2415, lịch 40/43/73 s, khôi phục, xả) và người kể; REST dưới `/keno/` (`X-TOKEN`), socket `/ws/keno`;
+    profile `urlKeno`, `kenoSocket`; Caddy `@genbKeno`. Chỉ ghép cho cổng đời B (`WireDialects.GamesOf`).
+  - `9b9a54d9` K6 chat `kenoChatPlugin` (zone MiniGame) trong phòng chat live lõi (game 2415; số dư ≥ 20.000, câu ≤ 40 ký tự).
+  - `7347da68` K7 đối soát: bộ `KenoTwentyOfEightyReconciliation` nhận tham chiếu 38 và tài khoản 76; sáu phép kiểm.
+  - `33722f90` K7 admin: V691 `game.keno_twenty_of_eighty_admin_table` (SECURITY DEFINER, chủ `admin_board_reader`),
+    `KenoTwentyOfEightyResultAdmin`, đường `keno80-table|preview|best|result`, trang "Chỉnh cầu → Keno 2415", dòng Auto thua.
+  - `7dd3a918` bản ghi vàng ghép host đời B (ghi lại sau rebase); `445eb4d4` tên dòng Auto thua.
+  - commit này: K8 tài liệu.
+- **Nghiệp vụ đổi**: game mới 2415 trên hai cổng (đóng). Câu lead 16/12 (hợp đồng mục 12): xác thực `X-TOKEN` (A); chỉ trần mỗi lệnh
+  1–50.000 K; nhịp 73 s; `amount_win` ròng; số dư đẩy ngay sau COMMIT (không trễ 4 s); ván huỷ-hoàn tạm `status "3"`, `amount_win` 0
+  (nhãn "Hoàn tiền" chờ chủ). Không đụng tiền hay dây của game khác; tệp chung chỉ thêm (`SocketDialects`, `ZoneCommands.ForGenerationB`
+  thêm một tham số tuỳ chọn, `WireDialect`, `GameSwitches`, danh sách đối soát và migration).
+- **Tệp chính**:
+  - `backend/src/Games.Keno/TwentyOfEighty/`; `backend/src/Platform.Infrastructure/Games/Keno/TwentyOfEighty/`;
+    `backend/src/Platform.GameHost/Games/Keno/TwentyOfEighty/`;
+  - `Persistence/Sql/V690_keno_twenty_of_eighty.sql`, `V691_keno_twenty_of_eighty_admin_table.sql`;
+  - `Reconciliation/LedgerReconciler.KenoTwentyOfEighty.cs`; `Backoffice/KenoTwentyOfEightyResultAdmin.cs`;
+    `Platform.Admin/AdminKenoTwentyOfEightyEndpoints.cs`, `web/src/KenoTwentyOfEighty.tsx`;
+  - `deploy/portal/Caddyfile` (`@genbKeno`); `Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`;
+  - tài liệu: `docs/cong/go88/HOP-DONG-KENO.md` (mục 12 câu trả lời, mục 13 "Đã làm"), `docs/cong/README.md` §5 dòng 2415, `docs/README.md`,
+    `docs/cong/go88/README.md`, hai `VA-CLIENT.md` (hàng chờ gói K1, K2, K4, K5, K6).
+- **Kiểm** (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`, PG 55498):
+  - Build `Platform.slnx` `--no-incremental`: 0 cảnh báo, 0 lỗi.
+  - Lượt xanh cuối (bộ chạy xunit, báo cáo XML từng bài), 0 đỏ, 0 bỏ qua:
+    - `Games.Keno.Tests`: `TwentyOfEightyOddsTests` 40/40, `TwentyOfEightyRulesTests` 47/47;
+    - `Platform.Ledger.Tests`: `KenoTwentyOfEightyRoundStoreTests` 25/25, `…SchemaTests` 8/8, `…HistoryStoreTests` 3/3,
+      `…ReconciliationTests` 9/9, `…AdminTests` 9/9; chung: `RoundReconciliationTests` 50/50, `GameSwitchTests` 35/35,
+      `LiveMigrationTests` 16/16, `AdminDefinerTests` 13/13, `WireDialectTests` 13/13, `MigrationStreamTests` 8/8,
+      `ReconciliationClaimsTests` 3/3, `ReconciliationSnapshotTests` 1/1, `GameStatusCoverageTests` 1/1;
+    - `Platform.GameHost.Tests`: `SocketGatewayTests` (bốn bài `Keno_2415_*`: REST + socket, từ chối, driver thật, chat) 4/4,
+      `KenoTwentyOfEightyChatFramesTests` 3/3, `GameHostCompositionTests` 4/4;
+    - `Platform.Admin.Tests`: `KenoTwentyOfEightyLeverEndpointTests` 2/2, `PortalGameEndpointTests` 4/4, `AdminHostListingTests` 2/2;
+    - `Platform.Api.Tests`: `GenerationBRestTests` 12/12; `Platform.Architecture.Tests`: `DeployConsistencyTests` 27/27.
+  - Admin web: `npm ci` + `npm run build` (tsc + vite) exit 0.
+  - `python -B tools/doc_refs.py` sạch.
+  - Đột biến (mỗi cái đỏ rồi khôi phục):
+    - luật: Tài từ 810 thay 811 ⇒ 5 bài đỏ (bốn số đếm đúng và biên);
+    - lược đồ: phép kiểm bi nhận bi 81 ⇒ bài lược đồ bi đỏ (1/8);
+    - đường tiền: bỏ `clock_timestamp() < r.closes_at` khỏi cửa sổ cược ⇒ bài cược muộn đỏ (1/24);
+    - bỏ tra cược cũ khi gửi lại cùng khoá sau khi ván khoá ⇒ đỏ (1/36); ngày cược cắt theo nửa đêm UTC ⇒ đỏ (1/36);
+    - `result/get` và dòng kết quả nhận ván đã khoá chưa công bố (lộ bi) ⇒ đỏ (lịch sử 1/3, đầu–cuối 1/3);
+    - `no1..no20` thành chuỗi ⇒ đỏ (2/3); `status` thành số ⇒ đỏ (2/3);
+    - chat: phát lại 1212 của trang ⇒ đỏ (50.000.000 giả tới trang); lịch sử mới nhất trước ⇒ đỏ cả hai;
+    - đối soát: quyết toán lại theo tỉ lệ bảng thay tỉ lệ của cược ⇒ đỏ (1/9); bỏ nhận tham chiếu 38 ⇒ đỏ (bài nhận loại và 7/9);
+    - admin: bỏ cổng phòng thí nghiệm của set kết quả ⇒ bài từ chối đỏ; bỏ cắt tiền xem trước theo trần lệnh ⇒ xem trước ném lỗi trên
+      60.000.000; bỏ chặn mã game của đường admin ⇒ POST tới 415 đặt bi cho 2415, bài đỏ.
+  - E2E trên client thật: **chưa chạy** (đã có bài đi thật qua host trong tiến trình: REST, socket, chat, driver, trên PostgreSQL thật).
+- **Cạm bẫy**:
+  - Gửi lại cùng khoá sau khi ván đã khoá: store từng trả "từ chối, ván không mở" trong khi tiền lần đầu đã nằm trong ký quỹ ⇒ client nghĩ
+    cược hỏng. Nay đọc lại cược của lần đầu trước khi trả lời (đột biến "resend").
+  - Bộ đối soát mới phải **nhận** loại tham chiếu và loại tài khoản của nó: thiếu thì mọi lượt đối soát gọi tiền của bản là "không ai
+    nhận" (`ReconciliationClaimsTests` đỏ từ K2 tới K7).
+  - Xem trước của admin cộng tiền theo cửa: tổng một cửa có thể vượt trần một lệnh mà luật nhận (50.000 K) ⇒ `Settle` ném lỗi. Cắt tổng
+    thành phần ≤ trần (tiền trả tuyến tính nên tổng không đổi).
+  - Rebase lên main: xung đột ở `THUAT-NGU.md` (giữ cả hai dòng), `SocketDialects.cs` / `ZoneCommands.ForGenerationB` (gộp tham số của
+    hai làn: `houses` của Xóc Đĩa 2009 và `kenoChat`), bản ghi vàng ghép host (lấy của main rồi ghi lại cuối cùng).
+  - K3 của hợp đồng (mặc định `kenoSocket` Hitclub) làn Client đã vá từ trước (C-2 `112ad8a0e`); đọc nhánh client trước khi ghi hàng chờ gói.
+- **Còn**:
+  - Nén ván P7b của 2415; cộng 2415 vào `report.round_positions` / `report.player_lifetime` (cột lãi lỗ của trang admin chưa có 2415).
+  - Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: làn Client, lần build gộp kế.
+  - E2E trên client thật hai cổng; khung lỗi cmd 1 của chat có hiện trên màn Keno hay không: chưa đo.
+  - Câu 6 (nhãn "Hoàn tiền"): chờ chủ.
+  - Lead gộp, deploy, mở công tắc 2415.
+
 ## 2026-12-16 — Bầu Cua Bonus 3012, gói 2: đối soát tính lại tiền từ xúc xắc + ô, `pm` ≥ 2 (V712–V713), ghi chú vận hành (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
 
 - **Việc**: lead gốc gộp gói 1 (main `50a6bf27`, thêm golden thành phần host `79ddcc94`) và nêu ba mục. Nhánh dựng lại trên `79ddcc94`.

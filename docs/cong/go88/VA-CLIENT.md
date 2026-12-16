@@ -1593,3 +1593,58 @@ Chưa sửa nguồn, chưa build. Số dòng đọc trên `portal/go88-m1` `d715
   - Vá: lưu và so cả mã kỳ `yyyyMMdd-NNNN` (so chuỗi cùng độ dài, hoặc ngày rồi số).
   - Server không đổi: `no` là mã kỳ `yyyyMMdd-NNNN` (`DrawStreamSchedule.KeyOf`).
   - Cách kiểm: đặt đồng hồ máy gần 0 h, đóng popup ở kỳ cuối ngày ⇒ kỳ 0001 ngày sau vẫn hiện xổ.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
+
+Năm vá kỹ thuật của Keno đời B (`vgkn_1003`, gid client 129873), từ mục 8 của [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md). Làn Keno 2415
+(chat #8 đợt 3) chỉ đọc client, không sửa repo client (lead 16/12): làn Client làm commit, Preview, rồi gom vào lần build kế. **Chưa
+commit, chưa build, chưa phát hành.**
+- Dòng dẫn là của HEAD `d7158991d` của nhánh `portal/go88-m1` (đọc 16/12, bằng `git show`; trùng dòng hợp đồng đọc ở `b29a73f31`). Gốc
+  `assets/scripts/`, trừ hai tệp ô bảng (gốc `assets/subgames/keno/scripts/`). Dòng Hitclub: mục cùng tên của
+  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+- K3 của hợp đồng (mặc định `kenoSocket` của Hitclub) **đã làm**: vá C-2 của Hitclub (`112ad8a0e`, có trong bản build `7c84fc633`). Go88
+  vốn là `""`.
+- Server không chờ các vá này: công tắc 2415 mở được khi backend deploy (profile luôn gửi `urlKeno`, `kenoSocket`; không gửi
+  `broadCastKeno*`, `server_vg.keno`). K2 nên đi trước khi công tắc mở.
+
+- 🔴 **Vá K2 — VÁ BẢO MẬT: bỏ nút "PlayWeb" của màn Keno (token trên URL).** Tệp `T126/KenoController.ts`,
+  `subgames/keno/Keno/Keno.fire`.
+  - Lỗi (đọc mã): `onPlayWebView` (`T126/KenoController.ts:918-922`) mở `kenoURL + "&token=" + token` ra tab mới; `token` là accessToken
+    (`HOP-DONG-DANG-NHAP.md` §2.7). Nút là node `PlayWeb` (`Keno.fire:9982`, handler `onPlayWebView` ở `:12113`), đang bật. Profile không
+    gửi `server_vg.keno.url` ⇒ `kenoURL` rỗng hay `undefined`, URL thành đường tương đối với trang: token đi vào đường dẫn của yêu cầu, vào
+    access log của cổng và lịch sử trình duyệt [SUY]. Nút là cơ chế của nhà vận hành cũ (web Keno của nhà cung cấp; CLAUDE.md §7).
+  - Vá: node `PlayWeb` `_active: false` trong `Keno.fire`; thân `onPlayWebView` thành rỗng (giữ tên hàm: scene còn gọi theo chuỗi,
+    CLAUDE.md §7 cấm đổi).
+  - **Người chơi thấy gì khác:** thanh nút của màn Keno mất nút "PlayWeb" (trỏ về web của chủ cũ). Các nút `History`, `Xoso`, `Luat`, `Back`
+    giữ nguyên.
+  - Cách kiểm: Preview màn Keno ⇒ không thấy nút; bản build: không còn chuỗi `"&token="` trong mã Keno; nhật ký mạng lúc ở màn Keno: không
+    yêu cầu nào có `token=` trên URL.
+- **Vá K1 — tiền K có số lẻ hiện thiếu 1 xu.** Tệp `subgames/keno/scripts/T126/TableCellKetQuaCuoc.ts:34`, `T126/PopupKetQuaCuoc.ts:91-92`.
+  - Lỗi (đo bằng Node): server gửi tiền theo K, số thực (`amount`, `amount_win`, `amount_total`); client hiện
+    `formatMoneyNumberWithColom(1e3 * K)`, hàm này làm tròn xuống (`T639/StringUtil.ts:81-90`). `1e3 * 128.64` = `128639.99999999999` ⇒
+    hiện 128.639. Trên bảng tỉ lệ, cược 1–50.000 K: 9.170 / 1.200.000 số hiện sai (hợp đồng mục 8, K1).
+  - Vá: `Math.round(1e3 * …)` ở các chỗ gọi (TCC:34 hai ô `amount`, `amount_win`; PKC:91-92 `amount`, `amount_total`). Không sửa
+    `StringUtil` (dùng chung mọi game).
+  - **Người chơi thấy gì khác:** "Kết quả cược" hiện đúng tới xu (128.640 thay 128.639).
+  - Cách kiểm: Preview "Kết quả cược" với một dòng `amount_win` 128.64 ⇒ hiện 128.640; đối chứng bản build ⇒ 128.639.
+- **Vá K4 — câu chúc ≤ 1 dòng làm treo tab.** Tệp `T126/KenoController.ts:1051`.
+  - Lỗi (đọc mã): `for (t = floor(random × length); t == luuPosCauChuc;)` chọn câu khác câu trước, không bao giờ thoát khi danh sách có
+    ≤ 1 câu. Hôm nay an toàn: profile không gửi `broadCastKeno` (lead cổng 14/12), danh sách mặc định có 3 câu (`:154`).
+  - Vá: danh sách ≤ 1 câu thì lấy câu 0 (danh sách rỗng: không đổi chữ), không vào vòng.
+  - **Người chơi thấy gì khác:** không (vá phòng khi sau này cấu hình gửi một câu).
+  - Cách kiểm: Preview với `broadCastKeno` một dòng ⇒ tab không treo, câu đó lặp lại.
+- **Vá K5 — chat Keno hiện ngay lúc đang xem màn.** Tệp `T126/KenoController.ts:696-697`.
+  - Lỗi (đọc mã): `onReceiveMessageMiniGame`, `case 1211: break;` ⇒ dòng chat server phát bị bỏ; gửi chat (`ChatKenoController.ts:53-62`)
+    cũng không tự hiện dòng của mình. Chỉ thấy khi vào lại màn (lịch sử 1205, `bH`).
+  - Server (đã làm, nhánh `game/keno2415`): 1211 `{cmd, fu, mgs, c: 0, tst}` tới mọi người đang nghe, cả người viết — cùng hình với 1111 của
+    Lô Đề.
+  - Vá: xử 1211 như Lô Đề xử 1111 (`T590/LodeController.ts:1246-1256`): bỏ khung trùng theo `tst`; màu vàng nếu `fu` là `displayName` của
+    mình, cam nếu không; gọi `this.createChat(fu + ": " + mgs, fu + ": ", màu)` như `ChatKenoController.creatChatHistory` (`T126/ChatKenoController.ts:100-103`).
+  - **Người chơi thấy gì khác:** dòng chat (của mình và người khác) hiện ngay khi đang ở màn Keno.
+  - Cách kiểm: hai tab cùng màn Keno, tab A gửi một câu ⇒ cả hai tab thấy ngay, mỗi tab một lần.
+- **Vá K6 — xoá URL nhà cung cấp cũ trong mặc định của `KenoController` (mã chết).** Tệp `T126/KenoController.ts:69-70`.
+  - Lỗi (đọc mã): `rootUrl = "https://keno.vngapi.info/web/"`, `socketUrl = "wss://wspub-keno.ggclick.net/"`; `init()` luôn ghi đè hai
+    ô bằng `urlKeno`, `kenoSocket` trước lời gọi đầu (`:229-230`) ⇒ chết. Cũng là dòng Keno của bảng "Còn lại cho Pha 3" ở trên.
+  - Vá: hai mặc định thành `""`.
+  - **Người chơi thấy gì khác:** không.
+  - Cách kiểm: bản build: không còn `keno.vngapi.info`, `wspub-keno.ggclick.net` trong bundle; Preview màn Keno vẫn mở như trước.

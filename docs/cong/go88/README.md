@@ -42,7 +42,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Xì Tố (7) trên socket game bài — tố từ lá thứ ba, không trần 20 × (bản mới chờ làn So luật A): `802` không `tP` rồi `803` mở vòng cùng bước, `pots[].id` từ 1, `803` / `804` luôn có `fP`, `202` có `cs` mọi dòng và `fc:-1`; nút khoá sau lời từ chối (vá VXT-1) | [`HOP-DONG-XI-TO.md`](HOP-DONG-XI-TO.md) (lead duyệt 14/12, L-X1–L-X6 đã trả lời; mã chuẩn 2007, lead chung xác nhận 14/12) |
 | Phỏm (8) trên socket game bài — bản mới `RisingEats` theo ảnh (giá ăn 1 / 2 / chốt 4, Ù gửi, đền theo ảnh 1, ù tròn 10; luật và host 2008 trên main, chưa có dây đời B): `851.fP.pS` 4, `853` thêm `fP.m` / `fP.lm`, `202` thêm `tft` và `sAMC` cấp ngoài, `855` không `ps[].mes`, Ù gửi do server tự kết; client tự báo ù khi `sMs` ≥ 9 lá | [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) (lead duyệt 14/12, L-P1–L-P6 đã trả lời; mã chuẩn 2008, lead chung xác nhận 14/12) |
 | Lô Đề (`vgld_1005`) và Lô Đề Siêu Tốc MD5 (`mn_1005`): REST riêng, socket Siêu Tốc, Nuôi số, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) |
-| Keno (`vgkn_1003`, gid client 129873): REST và socket riêng ở vai nhà cung cấp, một bàn, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md) |
+| Keno (`vgkn_1003`, gid client 129873): REST và socket riêng ở vai nhà cung cấp, một bàn, chat trên socket mini (lead cổng duyệt 16/12; mã chuẩn 2415; đã làm 16/12, §13 "Đã làm"; công tắc đóng) | [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md) |
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (nháp, chờ lead soát) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng RTP 97 % chờ chủ duyệt (nháp, chờ lead soát) | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
@@ -144,7 +144,7 @@ Cột **Vào được**:
 | 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | Mới |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
 | 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
-| 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno, bản mới (Keno của Sunwin là 415, cc30) |
+| 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno `TwentyOfEighty` (2415; Keno của Sunwin là 415, cc30) — đã làm 16/12 |
 | 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Mới |
 
 **Live, thể thao, nhà cung cấp ngoài**
