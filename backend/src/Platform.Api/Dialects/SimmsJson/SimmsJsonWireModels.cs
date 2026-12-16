@@ -197,6 +197,24 @@ internal sealed record TopReply(
     [property: JsonPropertyName("message")] string Message,
     [property: JsonPropertyName("data")] IReadOnlyList<TopRow> Data);
 
+/// <summary>
+/// <see cref="TopReply"/> with the day it ranks, for a game whose popup has the date picker (PXH:358-363: Aviator Classic, docs/cong/go88/
+/// HOP-DONG-AVIATOR.md §10.1). showRank shows the picker only when the reply has all three keys (<c>hasOwnProperty</c>, PXH:757-775), so
+/// all three are always written, <c>next</c> and <c>prev</c> as <c>null</c> where there is no such day: the client disables that button.
+/// The button asks again with the text it was sent (PXH:416, 677-690).
+/// </summary>
+/// <param name="Date">The business day ranked, <c>dd/MM/yyyy</c>: the one asked when it is in range, today otherwise.</param>
+/// <param name="Next">The day after, <c>null</c> when <paramref name="Date"/> is today.</param>
+/// <param name="Prev">The day before, <c>null</c> when <paramref name="Date"/> is the range's first.</param>
+internal sealed record DatedTopReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<TopRow> Data,
+    [property: JsonPropertyName("date"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Date,
+    [property: JsonPropertyName("next"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Next,
+    [property: JsonPropertyName("prev"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Prev);
+
 /// <param name="Uid">The player's id as text, as the login's <c>uid</c>: the client marks its own row by it (T611/ItemPoint.ts:28).</param>
 /// <param name="Username">The display name: never the login name.</param>
 /// <param name="Fullname">The display name too: the row shows it before <c>username</c> (T611/ItemPoint.ts:56-64).</param>

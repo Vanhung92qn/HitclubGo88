@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Core.Time;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.Aviator.Classic;
 
@@ -11,12 +13,19 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// asks <c>GET {bet_history_url}/?from=&amp;size=5&amp;game_id=vgmn_221</c> (PBA:80-100, SLC:57-76) — one row a bet of a round that ended,
 /// settled or refunded, newest first. Its cell (LCI:30-94) parses <c>game_your_bet</c> unguarded: a JSON string
 /// <c>{sessionId, pEOd?, jackpot?}</c>, <c>pEOd</c> the rate it cashed out at, <c>jackpot</c> its own share of the round's pop — any
-/// <c>jackpot</c> not null lights the cell's "Thắng hũ", so it is sent only where there is one.
+/// <c>jackpot</c> not null lights the cell's "Thắng hũ", so it is sent only where there is one. Its ranking (§10.1) is C7b's with the
+/// popup's date picker: <c>POST {dua_top_tx}?…&amp;gid=vgmn_221&amp;date=dd/MM/yyyy</c> (PXH:416, 461).
 /// </summary>
 internal static partial class SimmsJsonRest
 {
     /// <summary>Aviator Classic: its menu shows the history of "vgmn_221" (PBA:80-100).</summary>
     private const string AviatorClassicHistory = "vgmn_221";
+
+    /// <summary>The days the ranking's picker may show: today and the six before it, business days (contract §10.1; the lead, 14/12).</summary>
+    internal const int AviatorClassicRankingDays = 7;
+
+    /// <summary>A day as the picker reads and sends it back (PXH:559-565, <c>getFormattedDate</c>): two-digit day and month, four-digit year.</summary>
+    private const string RankingDayFormat = "dd/MM/yyyy";
 
     /// <summary>The version's reads under its game id: the history, and the ranking.</summary>
     private static void AddAviatorClassicHistory(IServiceCollection services) =>
@@ -92,4 +101,37 @@ internal static partial class SimmsJsonRest
         var split = JackpotShares.Split(bet.Share, [.. bet.RoundStakes.Select(panel => new JackpotStake(panel.Eid, "", panel.Stake, Wallet: true))]);
         return split.Single(share => share.PlayerId == bet.Eid).Won;
     }
+
+    /// <summary>
+    /// The ranking of the business day the picker asked for (contract §10.1): each player's net of 2506's rounds that ended that day,
+    /// above 0, the most first (<see cref="AviatorHistoryStore.ReadTopWinnersAsync"/>), with the day ranked and the days on either side.
+    /// </summary>
+    private static async Task<DatedTopReply> AviatorClassicWinnersAsync(
+        AviatorHistoryStore store, BusinessCalendar calendar, DateOnly today, string asked, int take, CancellationToken ct)
+    {
+        var day = AviatorClassicRankingDayOf(asked, today);
+        var winners = await store.ReadTopWinnersAsync(calendar.StartOf(day.Day), calendar.StartOf(day.Day.AddDays(1)), take, ct);
+        return new DatedTopReply(
+            Ok, OkCode, "", [.. winners.Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))],
+            RankingDayText(day.Day), day.Next is { } next ? RankingDayText(next) : null, day.Prev is { } prev ? RankingDayText(prev) : null);
+    }
+
+    /// <summary>
+    /// 🔴 The day the ranking shows for <paramref name="asked"/> (contract §10.1): the day it names, read strictly as <c>dd/MM/yyyy</c>, when
+    /// it is <paramref name="today"/> or one of the <see cref="AviatorClassicRankingDays"/> − 1 before; today for anything else — none, a
+    /// wrong form, a day out of range (a client clock in another zone, or past its midnight before ours). <c>Next</c> is null on today and
+    /// <c>Prev</c> on the range's first day, so the picker never leaves the range.
+    /// </summary>
+    internal static RankingDay AviatorClassicRankingDayOf(string? asked, DateOnly today)
+    {
+        var first = today.AddDays(1 - AviatorClassicRankingDays);
+        var day = DateOnly.TryParseExact(asked, RankingDayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var read)
+            && read >= first && read <= today ? read : today;
+        return new RankingDay(day, day < today ? day.AddDays(1) : null, day > first ? day.AddDays(-1) : null);
+    }
+
+    private static string RankingDayText(DateOnly day) => day.ToString(RankingDayFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>The day a dated ranking shows, and the days its picker's buttons ask for (null: that button is off).</summary>
+    internal readonly record struct RankingDay(DateOnly Day, DateOnly? Next, DateOnly? Prev);
 }

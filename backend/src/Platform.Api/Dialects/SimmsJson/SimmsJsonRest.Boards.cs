@@ -5,6 +5,8 @@ using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TrenDuoi;
+using Games.Aviator;
+using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -99,6 +101,9 @@ internal static partial class SimmsJsonRest
             MiniPokerHistory => Ranked(await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(MiniPokerMachine.Gid, from, until, take, ct)),
             KimCuongHistory => Ranked(await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(SlotMachines.KimCuongAnyTwoGid, from, until, take, ct)),
             TrenDuoiHistory => Ranked(await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, take, ct)),
+            // Aviator Classic's popup has the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
+            AviatorClassicHistory => await AviatorClassicWinnersAsync(
+                services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), calendar, today, query["date"].ToString(), take, ct),
             _ => new TopReply(Ok, OkCode, "", []),
         };
     }
