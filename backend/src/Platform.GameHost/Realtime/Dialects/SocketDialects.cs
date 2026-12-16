@@ -31,6 +31,7 @@ using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.Protocol.XocDia.SevenGates;
+using Platform.Protocol.BauCua.FourReels;
 using Games.XocDia;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
@@ -160,11 +161,13 @@ internal static class SocketDialects
 
     /// <summary>
     /// The generation-B clients' house games by the gid each client names it (docs/cong/go88/HOP-DONG-XOC-DIA.md §1): Xóc Đĩa under the
-    /// client's 9 is 2009, SevenGates — never Sunwin's 9, whose six gates its tables do not take.
+    /// client's 9 is 2009, SevenGates — never Sunwin's 9, whose six gates its tables do not take; Bầu Cua under the client's 14 is 2012,
+    /// FourReels (docs/cong/go88/HOP-DONG-BAU-CUA.md §1) — Sunwin's 14 is another game (Xóc Đĩa Tứ Linh), its Bầu Cua the 12 of no reel cells.
     /// </summary>
     internal static IReadOnlyDictionary<long, long> SimmsJsonHouses { get; } = new Dictionary<long, long>
     {
         [XocDiaSevenGatesWire.GameId] = XocDiaVariants.SevenGatesGameId,
+        [BauCuaFourReelsWire.ClientGameId] = BauCuaFourReelsWire.GameId,
     };
 
     /// <summary>The key of the house games as the generation-B wire reaches them (<see cref="HouseRooms.ForWire"/>).</summary>
@@ -246,7 +249,7 @@ internal static class SocketDialects
     /// <para>On a host that holds card tables (<c>Tables:Slot</c>; docs/cong/go88/THIET-KE-BAN-CHOI.md): the card socket is its
     /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached — the
     /// card tables' and the house rooms' of the wire's house games (<see cref="SimmsJsonHouses"/>; Xóc Đĩa 2009,
-    /// docs/cong/go88/HOP-DONG-XOC-DIA.md), on that socket: no path of house rooms only, and none on a host without its card socket.</para>
+    /// docs/cong/go88/HOP-DONG-XOC-DIA.md; Bầu Cua 2012, docs/cong/go88/HOP-DONG-BAU-CUA.md), on that socket: no path of house rooms only, and none on a host without its card socket.</para>
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration)
     {

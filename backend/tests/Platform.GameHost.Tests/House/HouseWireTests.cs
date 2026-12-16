@@ -12,8 +12,9 @@ namespace Platform.GameHost.Tests.House;
 
 /// <summary>
 /// The house games as a wire that names them by gids of its own reaches them (<see cref="HouseRooms.ForWire"/>; the generation-B
-/// clients' Xóc Đĩa, docs/cong/go88/HOP-DONG-XOC-DIA.md §1): the wire's 9 is 2009, its view holds no other game, and the host's own
-/// view — Sunwin's, whose gids are canonical — still finds gid 9's game for a 9, as before 2009 came.
+/// clients' Xóc Đĩa and Bầu Cua, docs/cong/go88/HOP-DONG-XOC-DIA.md §1, HOP-DONG-BAU-CUA.md §1): the wire's 9 is 2009 and its 14 is
+/// 2012, its view holds no other game, and the host's own view — Sunwin's, whose gids are canonical — still finds gid 9's game for a 9,
+/// as before 2009 came.
 /// </summary>
 public sealed class HouseWireTests
 {
@@ -67,11 +68,14 @@ public sealed class HouseWireTests
     }
 
     [Fact]
-    public void The_dialects_table_names_xoc_dia_9_as_2009()
+    public void The_dialects_table_names_xoc_dia_9_as_2009_and_bau_cua_14_as_2012()
     {
-        Assert.Equal(2009L, Assert.Single(SocketDialects.SimmsJsonHouses).Value);
-        Assert.Equal(9L, Assert.Single(SocketDialects.SimmsJsonHouses).Key);
+        // Written out, apart from the wire's constants: the client's gid on the left (HOP-DONG-XOC-DIA.md §1, HOP-DONG-BAU-CUA.md §1).
+        Assert.Equal(
+            [(9L, 2009L), (14L, 2012L)],
+            SocketDialects.SimmsJsonHouses.OrderBy(entry => entry.Key).Select(entry => (entry.Key, entry.Value)));
         Assert.Null(SocketDialects.SimmsJsonTables.CanonicalOf(9));
+        Assert.Null(SocketDialects.SimmsJsonTables.CanonicalOf(14));
     }
 
     [Fact]

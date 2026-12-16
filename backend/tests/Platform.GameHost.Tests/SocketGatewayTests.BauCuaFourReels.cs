@@ -7,19 +7,23 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Hosting;
+using Platform.Protocol.BauCua.Classic;
 using Platform.Protocol.BauCua.FourReels;
+using Platform.Protocol.House;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The generation-B Bầu Cua (2012, FourReels; docs/cong/go88/HOP-DONG-BAU-CUA.md) end to end: the real game host — its house room,
 /// driver, narrator and bet writer —, a real database and ledger, real JSON frames as the Hitclub and Go88 clients send and read
-/// them. 🔴 Until the generation-B wire reaches the house rooms (step 5, the lead's merge of XB), the room is joined through the
-/// card socket's Sunwin wire (<c>cardgame-json</c>), which serves every house game of the host: the room's frames are the same.
-/// Rounds run on a short schedule of their own, paced by the database's clock.
+/// them: a Hitclub portal's card socket (<c>/ws/card</c>, the <c>jwt</c> subprotocol, JSON text; its card slot 1), the room listed under
+/// the client's gid 14 and reached as a house room of 2012 (<c>SocketDialects.SimmsJsonHouses</c>). Rounds run on a short schedule of
+/// their own, paced by the database's clock.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -235,12 +239,14 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[4,true,2,0,0,"Bầu Cua đang bảo trì, mời bạn quay lại sau."]""", closing.ToJsonString(Unescaped));
 
         // A page coming now is shown the room still, and told why it cannot join (§2).
-        var signedIn = await host.SignUpAsync("bcfour09", "bcfourshow09");
-        await using var refused = await host.ConnectAsync("cardgame-json", signedIn.Tokens.WsToken, json: true);
-        await refused.LogInAndDrainAsync(signedIn.Tokens.Signature);
+        await using var refused = await FourReelsCardAsync(host, await host.SignUpAsync("bcfour09", "bcfourshow09"));
         Assert.Single((await FourReelsRoomsAsync(refused))["rs"]!.AsArray());
         await refused.SendAsync(Frame(3, "Simms", BauCuaFourReelsWire.RoomId, ""));
         Assert.Equal("""[3,false,0,0,"Bầu Cua đang bảo trì, mời bạn quay lại sau."]""", (await refused.ReceiveAsync()).ToJsonString(Unescaped));
+
+        // Sunwin's Bầu Cua room (gid 12's range) is no room of the generation-B wire: its view holds the wire's own house games only.
+        await refused.SendAsync(Frame(3, "Simms", BauCuaClassicWire.RoomId, ""));
+        Assert.Equal($$"""[3,false,0,0,"{{HouseFrames.NoSuchRoom}}"]""", (await refused.ReceiveAsync()).ToJsonString(Unescaped));
     }
 
     [Fact]
@@ -296,12 +302,22 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// A host of a fresh database with 2012's switch open and its quick rounds — the switch set before the host starts its rounds —
-    /// and its clock moved ahead: the database paces the rounds.
+    /// A Hitclub portal's host — the generation-B wire, its card socket on slot 1 — of a fresh database with 2012's switch open and its
+    /// quick rounds — the switch set before the host starts its rounds — and its clock moved ahead: the database paces the rounds.
     /// </summary>
     private async Task<GameHostOverDatabase> FourReelsHostAsync(IReadOnlyDictionary<string, string>? settings = null)
     {
-        var host = await HostAsync(settings: settings, services: services => services.AddKeyedSingleton(BauCuaFourReelsOptions.GameId, QuickFourReelsRounds));
+        var host = await HostAsync(
+            settings: new Dictionary<string, string>(settings ?? new Dictionary<string, string>())
+            {
+                [Portal.ConfigurationKey] = "hitclub",
+                [TableHostOptions.SlotKey] = "1",
+            },
+            services: services =>
+            {
+                services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub"));
+                services.AddKeyedSingleton(BauCuaFourReelsOptions.GameId, QuickFourReelsRounds);
+            });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BauCuaFourReelsOptions.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
         return host;
@@ -312,19 +328,31 @@ public sealed partial class SocketGatewayTests
     /// </summary>
     private static async Task<(TestSocket Socket, JsonObject Room)> JoinFourReelsRoomAsync(GameHostOverDatabase host, SignedIn player)
     {
-        var socket = await host.ConnectAsync("cardgame-json", player.Tokens.WsToken, json: true);
-        await socket.LogInAndDrainAsync(player.Tokens.Signature);
+        var socket = await FourReelsCardAsync(host, player);
         var row = Assert.Single((await FourReelsRoomsAsync(socket))["rs"]!.AsArray())!;
-        Assert.Equal((14L, BauCuaFourReelsWire.RoomId), (row["gid"]!.GetValue<long>(), row["rid"]!.GetValue<long>()));
+        Assert.Equal((14L, 2_120_120_000L), (row["gid"]!.GetValue<long>(), row["rid"]!.GetValue<long>()));
         await socket.SendAsync(Frame(3, "Simms", BauCuaFourReelsWire.RoomId, ""));
         Assert.Equal("""[3,true,0,2120120000,""]""", (await socket.ReceiveAsync()).ToJsonString());
         return (socket, await ReceiveUntilAsync(socket, 202));
     }
 
-    /// <summary>300 of the room's game, as the card socket's Sunwin wire names it (2012) until the generation-B wire names it 14 (step 5).</summary>
+    /// <summary>
+    /// The card socket as the generation-B client opens it — admitted by its <c>jwt</c> subprotocol, JSON text — logged in as the client
+    /// logs in (<c>agentId</c>, <c>accessToken</c>): <c>[1,true]</c>, then the lobby's frames up to the balances (317) read.
+    /// </summary>
+    private static async Task<TestSocket> FourReelsCardAsync(GameHostOverDatabase host, SignedIn player)
+    {
+        var socket = new TestSocket(await ConnectJwtAsync(host, player.Tokens.WsToken), json: true);
+        await socket.SendAsync(Frame(1, "Simms", "", "", new JsonObject { ["agentId"] = "1", ["accessToken"] = player.Tokens.Signature, ["reconnect"] = false }));
+        Assert.Equal("[1,true]", (await socket.ReceiveAsync()).ToJsonString());
+        await ReceiveUntilAsync(socket, 317);
+        return socket;
+    }
+
+    /// <summary>300 as the generation-B client asks it for its Bầu Cua (BCVM:93-97, MGVM:46-51): <c>aid</c> the text "1", the client's gid 14.</summary>
     private static async Task<JsonObject> FourReelsRoomsAsync(TestSocket socket)
     {
-        await socket.SendAsync(Frame(6, "Simms", "channelPlugin", new JsonObject { ["cmd"] = 300, ["gid"] = BauCuaFourReelsWire.GameId, ["aid"] = 1 }));
+        await socket.SendAsync(Frame(6, "Simms", "channelPlugin", new JsonObject { ["cmd"] = 300, ["aid"] = "1", ["gid"] = 14 }));
         return await ReceiveUntilAsync(socket, 300);
     }
 
