@@ -164,6 +164,12 @@ KenoTicketsBoughtWhileOpen
 KenoGameKeepsItsSchedule
 KenoRoundGotWhatItsBallsSay
 KenoPopSharedEveryWinningTicket
+KenoTwentyOfEightyEndedRoundEscrowIsEmpty
+KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets
+KenoTwentyOfEightyPositionsEqualTheirBets
+KenoTwentyOfEightyRoundPaidEachPlayerItsReturn
+KenoTwentyOfEightyGameKeepsItsSchedule
+KenoTwentyOfEightyRoundGotWhatItsBallsSay
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -410,6 +416,12 @@ e5c990e81d0d SELECT r.id,
 a54e2696356c SELECT r.id,
 7cc2f2809b19 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
 be52c3f00d66 SELECT p.id,
+60017f564133 SELECT r.id,
+af528a4b31e9 SELECT r.id,
+800bf525a590 SELECT coalesce(p.round_id, s.round_id),
+61a7cb66ad50 SELECT r.id,
+cd10cba8299f SELECT r.id,
+9d1c69dc0ef9 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -480,7 +492,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-561c79888fb7 SELECT s.game_id::bigint,
+7e13cce27704 SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 8d9720ffbe76 SELECT s.id,
 4adc82e4231b WITH horizon AS (
@@ -590,6 +602,12 @@ KenoPositionsEqualTheirBetsAndTickets books
 KenoRoundGotWhatItsBallsSay books
 KenoRoundPaidEachPlayerItsReturn books
 KenoTicketsBoughtWhileOpen books
+KenoTwentyOfEightyEndedRoundEscrowIsEmpty books
+KenoTwentyOfEightyGameKeepsItsSchedule operational
+KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets books
+KenoTwentyOfEightyPositionsEqualTheirBets books
+KenoTwentyOfEightyRoundGotWhatItsBallsSay books
+KenoTwentyOfEightyRoundPaidEachPlayerItsReturn books
 LedgerVisible books
 LiveRoundEscrowHoldsItsBets books
 LivestreamBetsTakenWhileOpen books
