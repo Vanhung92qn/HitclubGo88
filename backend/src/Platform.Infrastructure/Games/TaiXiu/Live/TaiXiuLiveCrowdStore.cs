@@ -7,7 +7,7 @@ public sealed record TaiXiuLiveCrowdName(long PlayerId, string DisplayName, Date
 
 /// <summary>
 /// The crowd's names Tài Xỉu Live's virtual table seats (docs/THIET-KE-TAI-XIU-LIVE.md §14): the players of kind 3, test accounts and every
-/// game's pool left out — the query Sicbo's, Baccarat's and Keno's virtual tables read (SicboHistoryStore.CrowdNamesSql). Reads only
+/// game's pool left out — the query Sicbo's and Baccarat's virtual tables read (SicboHistoryStore.CrowdNamesSql). Reads only
 /// <c>identity.player</c> and <c>game.crowd_pool</c>: never money, never a live round.
 /// </summary>
 public sealed class TaiXiuLiveCrowdStore(NpgsqlDataSource dataSource)

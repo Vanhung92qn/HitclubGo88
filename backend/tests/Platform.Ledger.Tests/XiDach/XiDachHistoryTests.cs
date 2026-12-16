@@ -47,10 +47,10 @@ public sealed class XiDachHistoryTests(PostgresFixture fixture)
         Assert.True(await world.Store.VoidAsync(lease, refunded, Ct));
 
         Assert.Equal(
-            [("Xì Dách Hoàng Gia", $"#XH{gn} - Đặt Tụ Chính(10,000), Kết quả : Nhà cái Xì Bàng, Thua 13,000", -13_000L, 0L)],
+            [(HistoryWords.ServiceOf(GameId), $"#XH{gn} - Đặt Tụ Chính(10,000), Kết quả : Nhà cái Xì Bàng, Thua 13,000", -13_000L, 0L)],
             (await history.ReadPageAsync(shortOne.Id, 0, 50, Ct)).Select(line => (line.Service, line.Description, line.Change, line.Balance)));
         Assert.Equal(
-            [("Xì Dách Hoàng Gia", $"#XH{gn} - Đặt Tụ Chính(10,000), Cái Đôi(1,000), Kết quả : Nhà cái Xì Bàng, Thua 5,000", -5_000L, 95_000L)],
+            [(HistoryWords.ServiceOf(GameId), $"#XH{gn} - Đặt Tụ Chính(10,000), Cái Đôi(1,000), Kết quả : Nhà cái Xì Bàng, Thua 5,000", -5_000L, 95_000L)],
             (await history.ReadPageAsync(rich.Id, 0, 50, Ct)).Select(line => (line.Service, line.Description, line.Change, line.Balance)));
     }
 

@@ -25,8 +25,8 @@ internal readonly record struct LiveBetPlacement(LiveBetAnswer? Answer, bool May
 }
 
 /// <summary>
-/// Turns this host's live bet requests — every live game's — into ledger batches (docs/THIET-KE-LIVE.md §5.4, Keno's writer for the
-/// live store): ONE batch in flight at a time, every request that arrives meanwhile in the next one, up to <see cref="MaxBatch"/>; only
+/// Turns this host's live bet requests — every live game's — into ledger batches (docs/THIET-KE-LIVE.md §5.4):
+/// ONE batch in flight at a time, every request that arrives meanwhile in the next one, up to <see cref="MaxBatch"/>; only
 /// requests of one round share a batch, the others wait for theirs in the order they came. A live client numbers no request (Sunwin
 /// 1952/1953, C5 200): the host names each frame it takes (<see cref="LiveBetRequest.RequestId"/>), so a request is never the same as
 /// another, and nothing here pairs them.

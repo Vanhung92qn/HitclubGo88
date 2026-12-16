@@ -18,7 +18,7 @@ namespace Platform.GameHost.Games.Live;
 /// (<see cref="RoundDriver"/>, where every reason is written; <see cref="LeaseTiming.Production"/>: a 10 s lease renewed every 2 s,
 /// fenced after 6 s without a renewal). What differs is the round: its result comes from the Dealer, so nothing is drawn at the close,
 /// and a late close harms nothing — a bet is refused at our close time by its own statement —, so a round is never voided for a close
-/// its driver missed (Keno must); a round no driver could settle in time is frozen and refunded by the void-after.</para>
+/// its driver missed; a round no driver could settle in time is frozen and refunded by the void-after.</para>
 /// <para>A drain hands the lease over and voids nothing: the database is the truth, and the next holder goes on from it.</para>
 /// <para>The steps run a sweep apart (<see cref="Sweep"/>) — the path that is always right; <see cref="Wake"/> cuts a sweep short
 /// (the feed's news that a Dealer round opened or got its result): faster, never needed.</para>

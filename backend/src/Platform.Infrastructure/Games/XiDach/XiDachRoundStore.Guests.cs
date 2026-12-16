@@ -48,7 +48,7 @@ public sealed partial class XiDachRoundStore
 
     /// <summary>
     /// The crowd's names (kind 3: a name, no wallet, no login) the tables may seat as guests and the virtual top may race: not test accounts,
-    /// not Tài Xỉu's pools (as Keno's and Baccarat's crowds read them).
+    /// not Tài Xỉu's pools (as Baccarat's crowd reads them).
     /// </summary>
     public Task<IReadOnlyList<XiDachCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken) =>
         PlainAsync<IReadOnlyList<XiDachCrowdName>>(

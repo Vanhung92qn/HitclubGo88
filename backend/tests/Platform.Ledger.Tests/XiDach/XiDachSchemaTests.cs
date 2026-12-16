@@ -32,10 +32,10 @@ public sealed class XiDachSchemaTests(PostgresFixture fixture)
         Assert.Equal("xi_dach_round_escrow", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 66"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 66"));
 
-        // Three tiers of two tables (Q12): what it takes to sit is what the lobby's rows are coloured by (RoomItem3966.ts:22-24).
+        // Three tiers of two tables (V721), four players' seats each: the client's capacity counts the dealer (ktTable.js:93-95).
         Assert.Equal(
-            "1000/2000/200000/1000/20000/5/t,1000/2000/200000/1000/20000/5/f,100000/200000/20000000/1000/2000000/5/f,"
-            + "100000/200000/20000000/1000/2000000/5/f,1000000/2000000/200000000/1000/20000000/5/f,1000000/2000000/200000000/1000/20000000/5/f",
+            "1000/2000/200000/1000/20000/4/t,1000/2000/200000/1000/20000/4/f,100000/200000/20000000/1000/2000000/4/f,"
+            + "100000/200000/20000000/1000/2000000/4/f,1000000/2000000/200000000/1000/20000000/4/f,1000000/2000000/200000000/1000/20000000/4/f",
             await db.ScalarAsync<string>(
                 $"""
                 SELECT string_agg(concat_ws('/', stake, entry, main_most, side_least, side_most, capacity, CASE WHEN always_on THEN 't' ELSE 'f' END), ',' ORDER BY id)

@@ -114,7 +114,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(206, Ct))!.Open);
-        Assert.False((await switches.ReadAsync(415, Ct))!.Open);
+        Assert.Null(await switches.ReadAsync(415, Ct));
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
@@ -123,7 +123,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Null(await switches.ReadAsync(508, Ct));
         Assert.Null(await switches.ReadAsync(421, Ct));
         Assert.Null(await switches.ReadAsync(218, Ct));
-        Assert.False((await switches.ReadAsync(426, Ct))!.Open);
+        Assert.Null(await switches.ReadAsync(426, Ct));
         Assert.Null(await switches.ReadAsync(418, Ct));
         Assert.False((await switches.ReadAsync(400, Ct))!.Open);
         Assert.Null(await switches.ReadAsync(217, Ct));

@@ -185,7 +185,7 @@ of the family"), quyết toán **một** giao dịch đầu pha 10 có chân rò
 | T3 | Dự trữ "chung gấp đôi" | Phép kiểm client `2·chính + Σphụ ≤ ví + đã xác nhận` (`B/T455/g7994CommandManager.js:290-311`) tương đương phép của store "số dư sau khi trừ Δ ≥ Σ tụ chính": đặt Δ = chính + phụ − đã xác nhận thì hai bất đẳng thức là một. Lời từ chối là `79940026` | Bài biên: đúng bằng ngưỡng thì nhận, kém 1 xu thì từ chối. Đột biến `>` thành `>=` ⇒ đỏ |
 | T4 | Phỉnh chưa xác nhận bay về ở `cs=5` (W12) | Đóng nhận cược ở `closes_at` theo giờ DB, như 422 | Có sẵn (đua M1–M4) |
 | T5 | Mốc chống non 16–21 | Store kiểm theo mốc của bản; luật kiểm lần nữa; DB `CHECK 16..21` | `DealerPlanTests` cho bản 2422: 21 rút được, 22 ném. `XiDachRoundStoreTests`: 2422 nhận 21; 422 vẫn từ chối 19. Đột biến đổi mốc 2422 thành 18 ⇒ đỏ |
-| T6 | Lỗi sẵn có ở 422: `XD/XiDachSession.cs:426-442` bỏ qua lời từ chối của store, vẫn đáp `adc` theo điểm client xin | Sửa ở tầng họ: đáp điểm **đã lưu**. Client Sunwin luôn gửi 16 (`docs/HOP-DONG-XI-HOANG-GIA.md` §4) ⇒ Sunwin không đổi hành vi thấy được | Bài cổng: gửi 19 ở 422 ⇒ `adc` giữ điểm cũ. Đột biến bỏ sửa ⇒ đỏ |
+| T6 | Lỗi sẵn có ở 422: `XD/XiDachSession.cs:426-442` bỏ qua lời từ chối của store, vẫn đáp `adc` theo điểm client xin | Sửa ở tầng họ: đáp điểm **đã lưu**. Client Sunwin luôn gửi 16 (`docs/lich-su/HOP-DONG-XI-HOANG-GIA.md` §4) ⇒ Sunwin không đổi hành vi thấy được | Bài cổng: gửi 19 ở 422 ⇒ `adc` giữ điểm cũ. Đột biến bỏ sửa ⇒ đỏ |
 
 Mỗi game mới phải có đủ (`hitgo-CHUNG` §7.1), trên PG thật: đặt cược, quyết toán, hoàn, khoá chống trùng, giao lại, chết giữa chừng, đua
 song song, đối soát bản 2422 sạch, P7b nén ván 2422. Lớp chung đã có các bài này cho 422 (`tests/Platform.Ledger.Tests/XiDach/*`); bản mới

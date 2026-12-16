@@ -170,14 +170,14 @@ public sealed class XiDachReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Xì Dách's forgotten pause is told like any game's: its rounds are rows of game.xidach_round. Game 422 is closed by its migration
+    /// Xì Dách's forgotten pause is told like any game's: its rounds are rows of game.xidach_round. Game 2422 is closed by its migration
     /// and has never played: no line. Once it has had a round and is closed for a day, every run says so.
     /// </summary>
     [Fact]
     public async Task Xi_dach_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        const string ClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 422 AND NOT open";
+        const string ClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 2422 AND NOT open";
         await RewriteAsync(db, ClosedADayAgo);
         var (reconciler, log) = CreateReconciler(db);
 
@@ -189,10 +189,10 @@ public sealed class XiDachReconciliationTests(PostgresFixture fixture)
             """
             INSERT INTO game.xidach_round (game_id, table_id, gn, status, rules_version, solo, stake, main_most, side_least, side_most,
                                            opens_at, betting_at, closes_at, ends_at)
-            SELECT 422, t.id, nextval('game.xidach_round_gn'), 5, 1, false, t.stake, t.main_most, t.side_least, t.side_most,
+            SELECT 2422, t.id, nextval('game.xidach_round_gn'), 5, 1, false, t.stake, t.main_most, t.side_least, t.side_most,
                    v.at, v.at + interval '2 s', v.at + interval '17 s', v.at + interval '18 s'
               FROM game.xidach_table AS t, (SELECT now() - interval '2 days' AS at) AS v
-             WHERE t.kind = 1
+             WHERE t.game_id = 2422 AND t.kind = 1
              ORDER BY t.id
              LIMIT 1
             """);
@@ -201,9 +201,9 @@ public sealed class XiDachReconciliationTests(PostgresFixture fixture)
         Assert.True(neverPlayed.IsClean && played.IsClean, string.Join("; ", neverPlayed.Violations.Concat(played.Violations).Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
         Assert.Empty(neverPlayed.Notices);
         var notice = Assert.Single(played.Notices);
-        Assert.Equal(422L, notice.Subject);
-        Assert.StartsWith("game 422 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
-        Assert.EndsWith("; it opens no round until it is opened again (game-switch 422 open)", notice.Detail, StringComparison.Ordinal);
+        Assert.Equal(2422L, notice.Subject);
+        Assert.StartsWith("game 2422 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("; it opens no round until it is opened again (game-switch 2422 open)", notice.Detail, StringComparison.Ordinal);
         Assert.Single(log.Records, r => r.Level == LogLevel.Warning);
     }
 

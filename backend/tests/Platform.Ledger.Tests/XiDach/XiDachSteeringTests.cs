@@ -152,7 +152,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct, SignUpClosed);
-        await ExecuteAsync(db, "INSERT INTO game.result_control (game_id, updated_by, auto_lose_percent) VALUES (422, 'admin:tester', 100)");
+        await ExecuteAsync(db, $"INSERT INTO game.result_control (game_id, updated_by, auto_lose_percent) VALUES ({GameId}, 'admin:tester', 100)");
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var table = await world.PublicTableAsync(1, Ct);
         var a = await world.SeatedAsync(table, 1_000_000, Ct);
@@ -184,7 +184,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         await AssertReconciledAsync(db);
 
         // At 0 % the dial never strikes: the next round's dealer is the fair one.
-        await ExecuteAsync(db, "UPDATE game.result_control SET auto_lose_percent = 0 WHERE game_id = 422");
+        await ExecuteAsync(db, $"UPDATE game.result_control SET auto_lose_percent = 0 WHERE game_id = {GameId}");
         await world.ShiftAsync(round, TimeSpan.FromMinutes(5), Ct);
         var next = await world.BettingAsync(lease, table, Ct);
         Assert.Equal(XiDachAnswer.Done, await world.BetAsync(next, table, a, Command(), MainBet(10_000)));
@@ -284,7 +284,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
             Assert.Equal(["2C", "3C"], fair.DealerCards.Select(c => c.Code));
             Assert.False(fair.Steered);
             Assert.Equal((short)1, (await world.SetResultRowAsync(order!.Value, Ct)).Status);
-            await ExecuteAsync(db, "UPDATE game.lease SET expires_at = clock_timestamp() WHERE game_id = 422");
+            await ExecuteAsync(db, $"UPDATE game.lease SET expires_at = clock_timestamp() WHERE game_id = {GameId}");
         }
     }
 
@@ -378,7 +378,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         await using var connection = await backoffice.OpenConnectionAsync(Ct);
         await using var held = await connection.BeginTransactionAsync(Ct);
         long first;
-        await using (var set = new NpgsqlCommand($"SELECT (game.admin_set_xidach_result(422::smallint, {table}, 0::smallint, 18::smallint, true, 'admin:tester', NULL)->>'id')::bigint", connection, held))
+        await using (var set = new NpgsqlCommand($"SELECT (game.admin_set_xidach_result({GameId}::smallint, {table}, 0::smallint, 18::smallint, true, 'admin:tester', NULL)->>'id')::bigint", connection, held))
         {
             first = (long)(await set.ExecuteScalarAsync(Ct))!;
         }

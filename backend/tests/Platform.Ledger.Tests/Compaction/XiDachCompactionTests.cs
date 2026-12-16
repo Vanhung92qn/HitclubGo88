@@ -64,6 +64,9 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         await xiDach.SettleAsync(lease, played, Ct);
         await xiDach.ShiftAsync(played, TimeSpan.FromMinutes(5), Ct);
 
+        // A table seats four (V721): the third player leaves for the next two.
+        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.LeaveAsync(table, c.Id, Ct));
+
         // The dealer's Xì Bàng takes two hands twice: the short wallet holds 3,000 of the 10,000 asked on top — its leg a debit; the rich
         // one's pair of the dealer pays 16 × 1,000, more than its double loss asks — its leg a credit.
         var shortOne = await xiDach.SeatedAsync(table, 25_000, Ct);
@@ -122,9 +125,9 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
         // The statistics count the short wallet's debit leg as staked: 10,000 on its hand, 3,000 more its double loss took.
-        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{shortOne.Id} 422 1 0 13000 0 0 0 13000 0 0"), lifetimes);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{shortOne.Id} {GameId} 1 0 13000 0 0 0 13000 0 0"), lifetimes);
         // The rich one: 11,000 staked, 6,000 back (16,000 - the 10,000 asked on top); 5,000 staked on the refunded round, 5,000 back.
-        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{rich.Id} 422 1 1 16000 5000 0 0 5000 0 0"), lifetimes);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{rich.Id} {GameId} 1 1 16000 5000 0 0 5000 0 0"), lifetimes);
         await world.AgeAsync(Forty);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);

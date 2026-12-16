@@ -93,7 +93,7 @@ public sealed partial class ReconciliationSnapshotTests(PostgresFixture fixture)
 
         var checks = log.Records.Select(r => CheckLine().Match(r.Message)).Where(m => m.Success).Select(m => m.Groups["check"].Value).ToList();
         Assert.True(checks.Count > 180, $"the run timed {checks.Count} checks");
-        Assert.True(statements.Count > 200, $"the run's trace holds {statements.Count} statements");
+        Assert.True(statements.Count > 180, $"the run's trace holds {statements.Count} statements");
 
         var text = new StringBuilder();
         text.Append("## checks: the run's timing lines, in the order the checks began\n");

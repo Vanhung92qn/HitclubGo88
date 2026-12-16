@@ -20,7 +20,8 @@ public sealed class XiDachSeatTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
         var table = await world.PublicTableAsync(cancellationToken: Ct);
-        for (var i = 0; i < 5; i++)
+        var capacity = await db.ScalarAsync<int>($"SELECT capacity::integer FROM game.xidach_table WHERE id = {table}");
+        for (var i = 0; i < capacity; i++)
         {
             await world.SeatedAsync(table, 100_000, Ct);
         }

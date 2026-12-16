@@ -139,33 +139,40 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
             names.Add(await world.CrowdNameAsync($"khachso{i}", Ct));
         }
 
-        // Five seats, one player: at most three guests come — the fourth is passed over.
+        // Four seats, one player: at most two guests come — the third and the fourth are passed over.
         var a = await world.SeatedAsync(table, 100_000, Ct);
         var first = await world.BettingAsync(lease, table, Guests(names), Ct);
-        Assert.Equal(names.Take(3), (await world.Store.ReadGuestsAsync(table, Ct)).Select(guest => guest.PlayerId));
+        Assert.Equal(names.Take(2), (await world.Store.ReadGuestsAsync(table, Ct)).Select(guest => guest.PlayerId));
 
         // A second player takes the seat left free; a third finds the table full of guests: the newest one without a bet gives its seat up.
         var b = await world.SeatedAsync(table, 100_000, Ct);
-        Assert.Equal(3, (await world.Store.ReadGuestsAsync(table, Ct)).Count);
+        Assert.Equal(2, (await world.Store.ReadGuestsAsync(table, Ct)).Count);
         var c = await world.SeatedAsync(table, 100_000, Ct);
-        Assert.Equal(names.Take(2), (await world.Store.ReadGuestsAsync(table, Ct)).Select(guest => guest.PlayerId));
+        Assert.Equal(names.Take(1), (await world.Store.ReadGuestsAsync(table, Ct)).Select(guest => guest.PlayerId));
         Assert.True(await world.Store.VoidAsync(lease, first, Ct));
         await world.ShiftAsync(first, TimeSpan.FromMinutes(5), Ct);
 
-        // Three players: the next opening keeps a seat free — one guest, the one seated longest.
+        // Three players: the next opening keeps a seat free — no room for a guest, so the one seated stands up.
         var second = await world.BettingAsync(lease, table, Guests(names), Ct);
+        Assert.Empty(await world.Store.ReadGuestsAsync(table, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, second, Ct));
+        await world.ShiftAsync(second, TimeSpan.FromMinutes(5), Ct);
+
+        // Two players: the opening after brings one guest, the first the plan names.
+        Assert.Equal(XiDachAnswer.Done, await world.Store.LeaveAsync(table, c.Id, Ct));
+        var third = await world.BettingAsync(lease, table, Guests(names), Ct);
         Assert.Equal([names[0]], (await world.Store.ReadGuestsAsync(table, Ct)).Select(guest => guest.PlayerId));
         Assert.Equal(0, await world.Store.EndIdleGuestsAsync(Ct));
 
         // Every player leaves: a table nobody sits at opens no round, so the driver's tidy step sends its guests away.
-        foreach (var player in new[] { a, b, c })
+        foreach (var player in new[] { a, b })
         {
             Assert.Equal(XiDachAnswer.Done, await world.Store.LeaveAsync(table, player.Id, Ct));
         }
 
         Assert.Equal(1, await world.Store.EndIdleGuestsAsync(Ct));
         Assert.Empty(await world.Store.ReadGuestsAsync(table, Ct));
-        Assert.True(await world.Store.VoidAsync(lease, second, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, third, Ct));
     }
 
     [Fact]
@@ -254,8 +261,8 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         // The dealer A♠ K♣, a Xì Dách: A's 9+3 and the guest's 9+4 are fixed at the deal; the draw phase (5 s) only shows it.
         var deck = Deal([(a.Id, "9C", "3R"), (guest, "9H", "4B")], ("AB", "KC"));
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
-        // The deal's 2.2 s gone and 1 s of the draw phase: inside its 5 s.
-        await world.ShiftAsync(round, TimeSpan.FromSeconds(3.2), Ct);
+        // The deal of three hands gone and 1 s of the draw phase: inside its 5 s.
+        await world.ShiftAsync(round, XiDachTimings.AutoDrawTo21.Deal(3, solo: false) + TimeSpan.FromSeconds(1), Ct);
 
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.DrawAsync(round, a.Id, 0, Command(), deck, Ct));
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, a.Id, Command(), Ct));

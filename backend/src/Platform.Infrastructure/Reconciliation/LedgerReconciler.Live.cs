@@ -9,8 +9,8 @@ using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 namespace Platform.Infrastructure.Reconciliation;
 
 // The nine live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9): a round of ours keeps its money in its own escrow (live_round_escrow,
-// owner = round id) and every ledger transaction of a round references it (LiveRound, round id). Keno's checks without its tickets, its
-// gates and its jackpots, and with the Dealer's result: what a round was settled on is what its Dealer round holds, and every bet was
+// owner = round id) and every ledger transaction of a round references it (LiveRound, round id). Its checks are a house round's, with
+// the Dealer's result: what a round was settled on is what its Dealer round holds, and every bet was
 // taken before that result and our close. "Livestream": "LiveRound" already names a round not ended (ReconciliationCheck).
 public sealed class LiveReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
@@ -367,7 +367,7 @@ public sealed class LiveReconciliation : IReconciliationCheckSet, IReconciliatio
 
 public sealed partial class LedgerReconciler
 {
-    /// <summary>How far back live rounds are settled again: as Keno's, what one run reads stays small.</summary>
+    /// <summary>How far back live rounds are settled again: two days, so what one run reads stays small.</summary>
     internal static readonly TimeSpan LivestreamResettleWindow = TimeSpan.FromDays(2);
 
     /// <summary>The games' rules when the host gave none: the lanes' catalog.</summary>

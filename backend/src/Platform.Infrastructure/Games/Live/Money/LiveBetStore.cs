@@ -27,7 +27,7 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
     // ---------------------------------------------------------------------------------------------------------------------
-    // The lease (as Keno's; a late close harms nothing here — a bet is refused at its own close time —, so an offered lease is
+    // The lease (a late close harms nothing here — a bet is refused at its own close time —, so an offered lease is
     // taken whatever the rounds)
     // ---------------------------------------------------------------------------------------------------------------------
 

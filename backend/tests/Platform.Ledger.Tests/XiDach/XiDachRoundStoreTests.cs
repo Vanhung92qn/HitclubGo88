@@ -156,7 +156,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var table = await world.PublicTableAsync(cancellationToken: Ct);
         var players = new List<TestPlayer>();
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 4; i++)
         {
             players.Add(await world.SeatedAsync(table, 100_000, Ct));
         }
@@ -165,8 +165,8 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var answers = await Task.WhenAll(players.Select((p, i) => world.BetAsync(round, table, p, $"c{i}", MainBet(1_000 * (i + 1)), DealerPair(1_000))));
 
         Assert.All(answers, answer => Assert.Equal(XiDachAnswer.Done, answer));
-        Assert.Equal(20_000, await world.EscrowAsync(round, Ct));
-        Assert.Equal(20_000, await db.ScalarAsync<long>($"SELECT sum(stake)::bigint FROM game.xidach_round_player WHERE round_id = {round}"));
+        Assert.Equal(14_000, await world.EscrowAsync(round, Ct));
+        Assert.Equal(14_000, await db.ScalarAsync<long>($"SELECT sum(stake)::bigint FROM game.xidach_round_player WHERE round_id = {round}"));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -244,11 +244,18 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
         await world.DrawingAsync(round, Ct);
+        var before = new DateTimeOffset(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"));
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
+        var after = new DateTimeOffset(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"));
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
+        // The last hand done: the phase ends its quiet after that stand, and not before its earliest end — which AutoDrawTo21's lengths, the
+        // same, keep behind the quiet once the phase has begun.
         var stood = await world.RoundAsync(round, Ct);
-        Assert.Equal(stood.DrawAt + XiDachTimings.AutoDrawTo21.DrawEarliestEnd, stood.HostAt);
+        var timings = XiDachTimings.AutoDrawTo21;
+        Assert.InRange(stood.HostAt!.Value, before + timings.DrawQuiet, after + timings.DrawQuiet);
+        Assert.True(stood.HostAt >= stood.DrawAt + timings.DrawEarliestEnd);
+        Assert.True(stood.HostAt < stood.DrawAt + timings.Draw);
     }
 
     [Fact]
@@ -291,7 +298,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var a = await world.SeatedAsync(table, 100_000, Ct);
         var b = await world.SeatedAsync(table, 100_000, Ct);
         Assert.Equal(XiDachAnswer.Done, await world.Store.SetAutoDrawAsync(a.Id, enabled: true, 16, Ct));
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.SetAutoDrawAsync(b.Id, enabled: true, 19, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.SetAutoDrawAsync(b.Id, enabled: true, 22, Ct));
         var round = await world.BettingAsync(lease, table, Ct);
         await world.BetAsync(round, table, a, "a", MainBet(5_000));
         await world.BetAsync(round, table, b, "b", MainBet(5_000));
@@ -302,8 +309,8 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await world.DrawingAsync(round, Ct);
         Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
 
-        // About 21 s into the draw phase: past "chống non"'s 19 s, before its 25 s end.
-        await world.ShiftAsync(round, TimeSpan.FromSeconds(15), Ct);
+        // About 16 s into the draw phase: past "chống non"'s 14 s, before its 20 s end.
+        await world.ShiftAsync(round, TimeSpan.FromSeconds(12), Ct);
         Assert.Equal(1, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
         var drawn = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == a.Id);
         Assert.Equal(["2C", "4H", "MH"], drawn.Cards.Select(c => c.Code));

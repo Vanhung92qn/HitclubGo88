@@ -9,10 +9,10 @@ namespace Platform.Infrastructure.Reconciliation;
 // A big slot whose free spins play a chain of their own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7-HT9): each free spin is drawn from the state
 // its chain was in - the reels its Wilds had stuck, its multiplier - and leaves the next state on its own row (V226). The checks of
 // LedgerReconciler.Slots.cs follow the count of free spins from spin to spin; this one follows the state, and reads each spin again by the
-// version's own rules, as Keno's rounds are settled again from their balls.
+// version's own rules.
 public sealed partial class SlotsReconciliation
 {
-    /// <summary>How far back a chain's free spins are read again: as Keno's rounds, what one run reads stays small.</summary>
+    /// <summary>How far back a chain's free spins are read again: two days, so what one run reads stays small.</summary>
     private static readonly TimeSpan SlotChainWindow = TimeSpan.FromDays(2);
 
     /// <summary>
