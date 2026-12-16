@@ -19,7 +19,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
 /// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
 /// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
-/// V6) <c>voltaConfig</c>, two of Volta's URLs. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -123,9 +123,25 @@ internal static class SimmsJsonProfile
                 ["urlGetLivestream"] = "/streaming/get-live-link/@event-id?brand=@brand-id",
                 ["urlWebSocket"] = "?clientId=@client-id&token=@token-id",
             },
+            // Lô Đề Siêu Tốc MD5, 2303 (docs/cong/go88/HOP-DONG-LO-DE.md §2.1): the client copies each key of it it finds (GCM:1233-1234) —
+            // the REST root, no "/" at its end (SRH:33-44 puts one before every path), and the socket, after which it writes the login's
+            // token (WSM:105-107). These two alone: Lô Đề's urlLode waits for 302 on this wire (vgld_1005), listCSKHLoDe for its chat (§9).
+            // The game host's paths (LoDeMd5Rest.Prefix, SocketPath), which this project does not reference: DeployConsistencyTests holds
+            // them the same, and the door's @genbLoDeMd5 routing them.
+            ["lodeConfig"] = new JsonObject
+            {
+                ["urlLodeSTMd5"] = origin.Https(LoDeMd5RestRoot),
+                ["urlSocketLodeSTMd5"] = origin.Wss(LoDeMd5SocketPath) + "?token=",
+            },
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
+
+    /// <summary>Siêu Tốc MD5's REST root on the game host (LoDeMd5Rest.Prefix).</summary>
+    private const string LoDeMd5RestRoot = "/lodestmd5";
+
+    /// <summary>Siêu Tốc MD5's socket on the game host (LoDeMd5Rest.SocketPath): not one of the dialect's, so not written as a literal <c>Wss</c>.</summary>
+    private const string LoDeMd5SocketPath = "/ws/lodestmd5";
 
     /// <summary>The bundle's default of a field nothing of ours decides (C5Config, XD:7097-7098): no bundle reads limitSessionIdle.</summary>
     private const int LimitSessionIdle = 5;

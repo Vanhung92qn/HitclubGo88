@@ -12,6 +12,7 @@ using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.LoDe.Classic;
+using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
@@ -89,6 +90,8 @@ IGameHostModule[] modules =
     new BlackjackModule(),
     new LoDeSieuTocModule(),
     new LoDeClassicModule(),
+    // Siêu Tốc MD5 (2303): mapped on a portal that serves it (PortalGames); its services are the portal games' (SocketDialects).
+    new LoDeMd5Module(),
     new TrenDuoiModule(),
     new BanCaModule(),
 ];

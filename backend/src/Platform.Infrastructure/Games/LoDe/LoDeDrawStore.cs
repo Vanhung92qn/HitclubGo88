@@ -398,6 +398,8 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
     /// Voids an open or closed draw (→ 4) and refunds every ticket its cost, in ONE ledger transaction, with the same escrow
     /// check: a station that did not draw, sources that never agreed, an operator's order. Never a Lô Đề draw whose station's
     /// sheet of its day is kept (game.lode_sheet): that one is settled on it — false, as for a draw no longer open or closed.
+    /// A scheduled draw (Siêu Tốc MD5's, V680) is voided too once its time to open has come: one that could not open — its
+    /// game closed by its switch, nobody driving until its close had passed — refunds the tickets bought ahead for it.
     /// </summary>
     public Task<bool> VoidAsync(LoDeLease lease, long drawId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, drawId, settle: false, cancellationToken);
@@ -414,7 +416,9 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
             : $"""
               UPDATE game.lode_draw AS d
                  SET status = {(short)LoDeDrawStatus.Voided}, voided_at = clock_timestamp(), closed_at = coalesce(d.closed_at, clock_timestamp())
-               WHERE d.id = $4 AND d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+               WHERE d.id = $4
+                 AND (d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+                      OR (d.status = {(short)LoDeDrawStatus.Scheduled} AND d.opens_at <= clock_timestamp()))
                  AND NOT EXISTS (SELECT FROM game.lode_sheet AS s WHERE d.game_id = 302 AND s.station = d.stream AND s.day = d.business_day)
                  AND {HeldBy("d", "$1", "$2", "$3")}
               """;
@@ -644,7 +648,7 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
     /// <summary>
     /// Sells one ticket as ONE ledger transaction: the buyer's main account and the draw's escrow are locked; the draw is
     /// read FOR SHARE (a close waits for this sale, or this sale for the close) and must still take tickets on the
-    /// database's clock; the catalog gives the price; <see cref="TicketAdmission"/> decides the ticket; the login must live
+    /// database's clock — open, or scheduled (Siêu Tốc MD5's draws ahead, V680: its opening waits for this sale the same way); the catalog gives the price; <see cref="TicketAdmission"/> decides the ticket; the login must live
     /// and the balance, read under the lock, cover the cost — then the ticket row and its two postings. Refused: nothing is
     /// written. Asked again with the same request id after an outcome that was not known: the ticket that attempt sold is
     /// read back, never a second one; with the same id but another ticket: <see cref="IdempotencyConflictException"/>.
@@ -717,7 +721,8 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
         short region;
         await using (var draw = context.CreateCommand(
             $"""
-            SELECT d.game_id, d.region, d.status = {(short)LoDeDrawStatus.Open} AND clock_timestamp() < d.closes_at
+            SELECT d.game_id, d.region,
+                   d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Scheduled}) AND clock_timestamp() < d.closes_at
               FROM game.lode_draw AS d
              WHERE d.id = $1
                FOR SHARE
@@ -970,7 +975,7 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
     /// The lease named by the parameters is still this game's, under that epoch, and not expired — on the database's clock.
     /// <paramref name="draw"/> is the alias of a game.lode_draw row whose game it fences, or null for the lease's game.
     /// </summary>
-    private static string HeldBy(string? draw, string holder, string epoch, string game) => $"""
+    internal static string HeldBy(string? draw, string holder, string epoch, string game) => $"""
         EXISTS (SELECT 1 FROM game.lease AS held
                  WHERE held.game_id = {(draw is null ? game : $"{draw}.game_id")} AND held.game_id = {game}
                    AND held.holder_id = {holder} AND held.epoch = {epoch} AND held.expires_at > clock_timestamp())
@@ -979,7 +984,7 @@ public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresL
     private const string OwnLeaseRow = "l.game_id = $3 AND l.holder_id = $1 AND l.epoch = $2";
 
     /// <summary>$1 holder, $2 epoch, $3 game: the parameters <see cref="HeldBy"/> and the lease rows name.</summary>
-    private static void AddLease(NpgsqlCommand command, LoDeLease lease)
+    internal static void AddLease(NpgsqlCommand command, LoDeLease lease)
     {
         command.Parameters.Add(Uuid(lease.HolderId));
         command.Parameters.Add(Bigint(lease.Epoch));

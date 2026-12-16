@@ -138,6 +138,26 @@ http://:8080 {
 		}
 	}
 
+	# Lô Đề Siêu Tốc MD5, 2303 (docs/cong/go88/HOP-DONG-LO-DE.md §5-§6): its REST (/lodestmd5/*, the profile's lodeConfig.urlLodeSTMd5) and
+	# its socket (/ws/lodestmd5, lodeConfig.urlSocketLodeSTMd5, the login's token in its query), the game host's, to whichever game host
+	# colour runs, as @genbVolta: the socket settings apply to the socket only. Its own block: @genbSockets holds the profile's.
+	@genbLoDeMd5 path /lodestmd5/* /ws/lodestmd5
+	handle @genbLoDeMd5 {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
 	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).
 	handle {
 		root * /srv/client/current

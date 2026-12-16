@@ -1565,3 +1565,31 @@ chưa build, chưa phát hành.
     (`:298`), đếm ngược hết vẫn tắt (`:275`, `:303`).
   - **Người chơi thấy gì khác:** vào bàn ngoài pha cược thì bấm cửa không gửi gì (trước: popup từ chối của server).
   - Cách kiểm: Preview, vào bàn lúc `gS` 1 ⇒ bấm cửa, 0 khung `23002`; lúc `gS` 2 còn giờ ⇒ cược được.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
+
+Ba vá của `HOP-DONG-LO-DE.md` mục 11 cho Siêu Tốc MD5 (gid client `mn_1005`, mã chuẩn 2303), lead cổng duyệt 16/12 (chỉ ghi ở đây, CHỜ GÓI).
+Chưa sửa nguồn, chưa build. Số dòng đọc trên `portal/go88-m1` `d7158991d`; Hitclub cùng mã (hợp đồng mục 13), mục cùng tên của
+[`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md). Cả ba kỹ thuật, người chơi không thấy khác ngoài lỗi được sửa.
+
+- **Vá L1 — Siêu Tốc: số xu gửi lên luôn là số nguyên.** Tệp `T591/LodeSTRequestHander.ts`, `lodest/scripts/T591/LDPopupNuoiSoST.ts`.
+  - Lỗi (đo bằng Node, hợp đồng mục 11): `amount: 1e3 * Number(n)` (SRH:80, 86; Nuôi số NSS:374) cho `2009.9999999999998` với tiền gõ
+    `2.01` K; 20.052 / 1.089.168 mức ra số không nguyên.
+  - Vá: `Math.round(1e3 * Number(n))` ở ba chỗ đó (NSS:367 chỉ so với số dư, để nguyên).
+  - Server (đã có, nhánh `game/lode2303`): `amount` không phải số xu nguyên ⇒ từ chối, chữ "Số tiền cược phải là số xu nguyên…"
+    (`/user/bet`) hay `ILLEGAL_PARAM` (`/user/pre-bets`); không làm tròn hộ.
+  - Cách kiểm: đặt `2.01` K Đề ⇒ thân POST có `"amount":2010`, vé bán. Đối chứng `6c6370ff7`: `2009.9999999999998`, bị từ chối.
+
+- **Vá L3 — Nuôi số Siêu Tốc: lỗi HTTP không khoá nút "Đặt cược".** Tệp `T591/LodeSTRequestHander.ts`.
+  - Lỗi (đọc mã): `onClickDatCuoc` khoá nút (NSXS:71) rồi `postPreBetsAPI` (SRH:172-182); chỉ callback thành công gọi `onPreBetResult`, nơi
+    mở lại nút (NSXS:75). Đường lỗi chỉ `onLoadErr` (SRH:180-182) ⇒ nút khoá tới khi đóng popup.
+  - Vá: đường lỗi của `postPreBetsAPI` gọi thêm `e(null)` sau `onLoadErr(t)` (callback đã xử `null`: NSXS:75 mở nút trước khi đọc `t`).
+  - Server (đã có): lỗi từng kỳ đi trong mảng, HTTP 200; HTTP ≥ 400 chỉ khi thân không phải lệnh client gửi được (thiếu ô, quá 20 kỳ).
+  - Cách kiểm: `/user/pre-bets` trả 400 ⇒ popup lỗi hiện, nút bấm lại được. Đối chứng: nút khoá.
+
+- **Vá L8 — Siêu Tốc: bỏ qua popup xổ theo MÃ kỳ, không theo số thứ tự trong ngày.** Tệp `T591/LodeSTController.ts`.
+  - Lỗi (đọc mã): `isIgnoreShowResult` (SC:3671-3676) so `Number(cr.no.split("-")[1])` — số thứ tự trong ngày — với số đã lưu
+    (`sessionIDIgnoreResult`). Đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau (kỳ 1…1439) không hiện xổ (kết quả vẫn ở tab).
+  - Vá: lưu và so cả mã kỳ `yyyyMMdd-NNNN` (so chuỗi cùng độ dài, hoặc ngày rồi số).
+  - Server không đổi: `no` là mã kỳ `yyyyMMdd-NNNN` (`DrawStreamSchedule.KeyOf`).
+  - Cách kiểm: đặt đồng hồ máy gần 0 h, đóng popup ở kỳ cuối ngày ⇒ kỳ 0001 ngày sau vẫn hiện xổ.

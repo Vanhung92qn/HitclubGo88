@@ -16,6 +16,8 @@ using Platform.GameHost.Games.Slots.ThanTai.WildPops;
 using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Md5;
+using Platform.GameHost.Games.LoDe.Md5;
+using Games.LoDe.Md5;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Jackpot;
@@ -84,6 +86,7 @@ internal static class SocketDialects
             services = game switch
             {
                 TaiXiuMd5Game.GameId => services.AddTaiXiuMd5(configuration),
+                LoDeMd5Game.GameId => services.AddLoDeMd5(configuration),
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),

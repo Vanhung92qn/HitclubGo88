@@ -46,7 +46,8 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // A live draw's escrow holds exactly what its tickets cost: the two records of its sales.
+    // A live draw's escrow holds exactly what its tickets cost: the two records of its sales. A scheduled draw (Siêu Tốc MD5's, V680)
+    // is live: a ticket bought ahead of its opening is in its escrow.
     private static readonly string LoDeLiveDrawEscrowSql = $$"""
         SELECT d.id,
                format('Lô Đề draw %s (game %s, %s %s, status %s): its escrow holds %s, its tickets cost %s',
@@ -55,7 +56,7 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
           FROM game.lode_draw AS d
           LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.LoDeDrawEscrow}} AND a.owner_id = d.id
          CROSS JOIN LATERAL (SELECT coalesce(sum(ticket.cost), 0) AS total FROM game.lode_ticket AS ticket WHERE ticket.draw_id = d.id) AS t
-         WHERE d.status IN ({{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
+         WHERE d.status IN ({{(short)LoDeDrawStatus.Scheduled}}, {{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
            AND coalesce(a.balance, 0) <> t.total
          ORDER BY d.id
          LIMIT $1
@@ -85,7 +86,7 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
                  ON paid.draw_id = d.id AND paid.player_id = b.player_id
          WHERE (d.status = {{(short)LoDeDrawStatus.Settled}} AND (b.unsettled > 0 OR coalesce(paid.amount, 0) <> b.returned))
             OR (d.status = {{(short)LoDeDrawStatus.Voided}} AND (b.unsettled <> b.tickets OR coalesce(paid.amount, 0) <> b.cost))
-            OR (d.status IN ({{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
+            OR (d.status IN ({{(short)LoDeDrawStatus.Scheduled}}, {{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
                 AND (b.unsettled <> b.tickets OR coalesce(paid.amount, 0) <> 0))
          GROUP BY d.id
          ORDER BY d.id
@@ -94,14 +95,16 @@ public sealed class LoDeReconciliation : IReconciliationCheckSet
 
     // A draw still live past its settlement time and the grace: its tickets' money sits in its escrow. Lô Đề Nhanh's are due at
     // the end of their reveal; Lô Đề's wait for the state's results, and are voided once 24 hours pass without two sources
-    // agreeing on them (§5.2) — one still live after that, and the grace, was forgotten. now(): the snapshot's own time.
+    // agreeing on them (§5.2) — one still live after that, and the grace, was forgotten. Siêu Tốc MD5's scheduled draw (V680) is live
+    // too: it is opened at its open, or voided at its close when it was not (LoDeMd5Driver) — one still scheduled past that, and the
+    // grace, was forgotten with its tickets' money. now(): the snapshot's own time.
     private static readonly string LoDeScheduleSql = $$"""
         SELECT d.id,
                format('Lô Đề draw %s (game %s, %s %s) is still live (status %s) %s after it was due: its tickets'' money sits in its escrow',
                       d.id, d.game_id, d.stream, d.draw_key, d.status, date_trunc('second', now() - d.settles_at)),
                count(*) OVER ()
           FROM game.lode_draw AS d
-         WHERE d.status IN ({{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
+         WHERE d.status IN ({{(short)LoDeDrawStatus.Scheduled}}, {{(short)LoDeDrawStatus.Open}}, {{(short)LoDeDrawStatus.Closed}})
            AND now() > d.settles_at + CASE WHEN d.game_id = 302 THEN interval '24 hours' ELSE interval '0' END
                                     + {{ScheduleGraceMilliseconds}} * interval '1 millisecond'
          ORDER BY d.id

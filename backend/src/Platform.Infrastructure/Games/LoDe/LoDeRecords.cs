@@ -2,9 +2,14 @@ using Games.LoDe;
 
 namespace Platform.Infrastructure.Games.LoDe;
 
-/// <summary>A draw's status: the numbers of game.lode_draw.status (V130).</summary>
+/// <summary>A draw's status: the numbers of game.lode_draw.status (V130, V680).</summary>
 public enum LoDeDrawStatus : short
 {
+    /// <summary>
+    /// Siêu Tốc MD5 (2303) alone: made for the tickets bought ahead of it (Nuôi số), not open yet, no sheet. It takes tickets as an
+    /// open draw does; it opens with its sheet and commitment (1), or is voided — its tickets refunded — when it could not open (4).
+    /// </summary>
+    Scheduled = 0,
     Open = 1,
     Closed = 2,
     Settled = 3,

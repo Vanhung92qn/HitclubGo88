@@ -838,3 +838,8 @@ thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game khô
   - `SceneName.BauCuaBonus` ở `T063/GameDefine.ts:131`; `_bundle/GameBundleConfig.ts:8` cùng dòng.
 - V-BCB-5: thêm cùng ô vào cuối `lobbyInfo` (sau `lcvv_10011_vivo`). Spine `icon lobby 4` có `baucuabonus` [ĐO 16/12]; Hitclub đã dùng
   `icon lobby 4` cho `vgmn_889`, `vgmn_108`.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
+
+Cùng ba vá L1, L3, L8 của mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (hợp đồng `HOP-DONG-LO-DE.md` mục 13: không khác
+trên dây; socket ở `T643/` thay `T642/`). CHỜ GÓI, chưa sửa nguồn; số dòng Hitclub đọc lại khi vá.
