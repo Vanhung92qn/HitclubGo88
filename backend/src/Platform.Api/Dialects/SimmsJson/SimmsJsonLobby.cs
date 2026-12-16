@@ -9,9 +9,9 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// §2.11). The client builds its lobby from the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent,
 /// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
 /// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
-/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>): every tile, every tab, the jackpot table — but where a tile
-/// needs art the release we serve lacks (tools/lobby_art_check.py), and the C5 tables the real site has no tile for, at the end of the Live
-/// tab. Chosen by the configName it asks, never by the portal.
+/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, three tiles of it edited to fit our art: <see cref="Clients"/>):
+/// every tile, every tab, the jackpot table — but where a tile needs art the release we serve lacks (tools/lobby_art_check.py), and the C5
+/// tables the real site has no tile for, at the end of the Live tab. Chosen by the configName it asks, never by the portal.
 /// <list type="bullet">
 /// <item>A tile whose art we lack: our own tile of that game instead, the client's packed one (<c>*.configLobby.json</c>) or a C5 table's
 /// that this client draws; with none, the tile is left out — of <c>lobbyInfo</c>, of every tab, and the jackpot table's lines of that game
@@ -84,24 +84,34 @@ internal static class SimmsJsonLobby
     /// <summary>
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
     /// addIconDefault, commonFont; VA-CLIENT.md of Hitclub), waiting for the next client package. True in the commit that goes out with the
-    /// owner's release of that build, never before: 321 then keeps its place in the real lobby's tabs, 327 and 323 join at the end of the Live
-    /// tab, and the running release would draw them empty yet clickable.
+    /// owner's release of that build, never before: 327 and 323 then join at the end of the Live tab, and the running release would draw them
+    /// empty yet clickable. 321 is drawn either way: its real tile carries a remote icon here (<see cref="Clients"/>), which fills the tile's
+    /// sprite whatever the atlas has (the release's LobbyViewController.ts applyRemoteTileIcons :507-523, run after initGameIcons :262-265).
     /// </summary>
     private const bool HitclubReleaseDrawsDefaultTile = false;
 
     /// <summary>
     /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
-    /// without logging in, values verbatim, keys in the capture's order); the packed ones from the release candidates (Go88 6c6370ff7,
-    /// Hitclub 7c84fc633; the same bytes as the releases the portals serve: the portal lead, 15/12), their art checked against the releases
-    /// built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons and draws the others as its default tile: the other three
-    /// frames exist only in game_chung's atlas, Hitclub's style and 38 px narrower (the Client lane, 15/12).
+    /// without logging in, keys in the capture's order), values verbatim but for three tiles edited to fit the release we serve, the art of
+    /// the real sites' client being 3.27 and ours 3.26 (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
+    /// <list type="bullet">
+    /// <item><c>kts_9710</c>: a large tile with three jackpot labels, as <c>vgmn_224</c> (its place, its three defaults): our
+    /// <c>icon_ndsc</c> is the large card with its three-line box printed on, 3.27's a mini.</item>
+    /// <item><c>ktf_1999</c>: opens <c>ktf1999Loading</c>, the scene our release has (3.27's <c>ktf1999Loading-VI</c> is not in it).</item>
+    /// <item><c>lctp_xocdia_77786</c> (321): a remote icon, 3.27's <c>icon_xocdia_bigwin_big</c> cut from the site's lobby atlas, which ours
+    /// lacks.</item>
+    /// </list>
+    /// The packed ones from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals serve: the
+    /// portal lead, 15/12), their art checked against the releases built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons
+    /// and draws the others as its default tile: the other three frames exist only in game_chung's atlas, Hitclub's style and 38 px narrower
+    /// (the Client lane, 15/12).
     /// </summary>
     private static readonly ClientLobby[] Clients =
     [
         new(
             "go88",
             ["/8go88", "/8go88demo"],
-            "05a65bed41c198c090c990780c2c4e6574c3ff1907e8e14baa77716ee77918ab",
+            "5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e",
             "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
@@ -110,13 +120,12 @@ internal static class SimmsJsonLobby
             JackpotClocks: new Dictionary<short, (int X, int Y)>(),
             ArtMissing:
             [
-                "kts_9967", "ktf_1999", "chan", "vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec",
-                "gps_football", "lctp_xocdia_77786",
+                "kts_9967", "chan", "vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec", "gps_football",
             ]),
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
-            "a3e3ebd4ffd0d51f5155e9b8d8536567aa4a814079bbd30bc3c8c37bb5f307bb",
+            "5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
             // _atlas/Hit_IconGame.plist; without a frame the tile's sprite is left empty (LobbyViewController.ts:400-403).
             new Dictionary<short, string>
@@ -132,8 +141,8 @@ internal static class SimmsJsonLobby
             JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) },
             ArtMissing:
             [
-                "kts_9697", "kts_9967", "ktf_1999", "vgcg_15", "chan", "vgmn_88", "vgmn_99", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec",
-                "gps_football", "lctp_xocdia_77786",
+                "kts_9697", "kts_9967", "vgcg_15", "chan", "vgmn_88", "vgmn_99", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec",
+                "gps_football",
             ]),
     ];
 

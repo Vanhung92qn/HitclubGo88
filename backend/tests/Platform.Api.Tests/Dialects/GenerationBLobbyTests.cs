@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -19,13 +20,14 @@ public sealed class GenerationBLobbyTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>)
-    /// and the client's packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
+    /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>),
+    /// three tiles of it edited to fit our art (<see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), and the client's
+    /// packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
     private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
-        ["go88"] = ("05a65bed41c198c090c990780c2c4e6574c3ff1907e8e14baa77716ee77918ab", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
-        ["hitclub"] = ("a3e3ebd4ffd0d51f5155e9b8d8536567aa4a814079bbd30bc3c8c37bb5f307bb", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+        ["go88"] = ("5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
+        ["hitclub"] = ("5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
     };
 
     /// <summary>
@@ -36,13 +38,13 @@ public sealed class GenerationBLobbyTests
     private static readonly Dictionary<string, (string[] Packed, string[] Table, string[] LeftOut)> ArtMissing = new(StringComparer.Ordinal)
     {
         ["go88"] = (
-            ["kts_9967", "ktf_1999", "chan"],
-            ["lctp_xocdia_77786"],
+            ["kts_9967", "chan"],
+            [],
             ["vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec", "gps_football"]),
         ["hitclub"] = (
-            ["kts_9967", "ktf_1999", "vgcg_15", "chan", "vgmn_88", "vgmn_99"],
+            ["kts_9967", "vgcg_15", "chan", "vgmn_88", "vgmn_99"],
             [],
-            ["kts_9697", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec", "gps_football", "lctp_xocdia_77786"]),
+            ["kts_9697", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec", "gps_football"]),
     };
 
     /// <summary>
@@ -79,18 +81,18 @@ public sealed class GenerationBLobbyTests
     };
 
     /// <summary>
-    /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 328, whose tile the real lobby has
-    /// with its art. Go88 draws a tile without its frame as its default tile with the name (LobbyViewController.ts:638-660), so all seven;
-    /// Hitclub would leave it empty yet clickable (:400-403), so only the four its atlas has (C7b, choice (b)). The jackpot clock: Hitclub's
-    /// 324 alone, where its art's "$" box is (THIET-KE-C5-DOI-B.md §2.12, e2e); Go88's 324 is a default tile with no box, so none (the lead's
-    /// Q2, 15/12). Go88's 321 stands in the real tile's place; the others are added at the end of the Live tab.
+    /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 321 and 328, whose tiles the real
+    /// lobby has (321's with its remote icon: <see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>). Go88 draws a tile
+    /// without its frame as its default tile with the name (LobbyViewController.ts:638-660), so all six; Hitclub would leave it empty yet
+    /// clickable (:400-403), so only the four its atlas has (C7b, choice (b)). The jackpot clock: Hitclub's 324 alone, where its art's "$" box
+    /// is (THIET-KE-C5-DOI-B.md §2.12, e2e); Go88's 324 is a default tile with no box, so none (the lead's Q2, 15/12). All are added at the end
+    /// of the Live tab.
     /// </summary>
     private static readonly Dictionary<string, (string Id, string Name, string Scene, string Icon, (int X, int Y)? Clock)[]> Tiles =
         new(StringComparer.Ordinal)
         {
             ["go88"] =
             [
-                ("lctp_xocdia_77786", "Xóc Đĩa BigWin", "C5XocDiaLiveBigWinBuild", "", null),
                 ("lctp_sicbo_77782", "Tài Xỉu Jackpot", "C5TaiXiuJackpotBuild", "", null),
                 ("lctp_baucua_77784", "Bầu Cua Live", "C5BauCua103Build", "", null),
                 ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
@@ -150,10 +152,10 @@ public sealed class GenerationBLobbyTests
             var expected = ours.Contains(id) ? packed.Single(own => (string?)own!["id"] == id)!.DeepClone()
                 : table.Contains(id) ? C5Tile(c5[id])
                 : tile.DeepClone();
-            if (expected["urlIconRemote"] is not null)
+            if (expected["urlIconRemote"] is { } remote)
             {
                 // Its remote icon is our copy, on the portal's own origin (GenerationBBannerTests serves it).
-                expected["urlIconRemote"] = RemoteIcon;
+                expected["urlIconRemote"] = RemoteIconOf(client, (string)remote!);
             }
 
             Assert.True(at < served.Count, $"{client}'s lobby ends before {id}.");
@@ -182,16 +184,6 @@ public sealed class GenerationBLobbyTests
                 icon.Length == 0 ? client == "go88" : AtlasFrames[client].Contains(icon, StringComparer.Ordinal),
                 $"{id}'s icon \"{icon}\" is no frame of {client}'s lobby atlas.");
         }
-
-        // Bắn Cá's tile, the Phương ngữ lane's (IBanCaDialect): every field as the client packs it — the real one opens a scene our release
-        // does not have (ktf1999Loading-VI).
-        var fish = served.Single(tile => (string?)tile!["id"] == "ktf_1999")!;
-        Assert.Equal("ktf1999Loading", (string?)fish["sceneName"]);
-        Assert.Equal("Ktek", (string?)fish["type"]);
-        Assert.Equal(client == "go88" ? "33" : "1999_BanCa_Banner", (string?)fish["icon"]);
-        Assert.Equal(client == "go88" ? "" : "animation_banca_xmas", (string?)fish["anim"]);
-        Assert.Equal(client == "go88" ? "NodeSpriteLarge" : "NodeSpine", (string?)fish["nodeType"]);
-        Assert.Equal(1, packed.Count(tile => (string?)tile!["id"] == "ktf_1999"));
     }
 
     [Theory]
@@ -228,14 +220,13 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(added, served["live"]!.AsArray().TakeLast(added.Length).Select(id => (string)id!));
         Assert.Equal(client == "go88" ? 6 : 4, added.Length);
 
-        // The front of allGame, its first block, is the real one — but for a tile left out (Hitclub's 321 until its release draws the
-        // default tile).
+        // The front of allGame, its first block, is the real one, Xóc Đĩa BigWin (321) in it on both: its tile drawn from its remote icon.
         List<string> First(JsonObject sort) => [.. sort["allGame"]!.AsArray().Select(id => (string)id!).TakeWhile(id => id != "line")];
         Assert.Equal(First(real).Where(id => !leftOut.Contains(id)), First(served));
         Assert.Equal(
             ["vgmn_100", "vgmn_101", "vgcg_9", "qs_txgo-101", "qs_xocdia-102", "vgmn_113", "vgmn_111", "vgmn_112", "vgmn_888", "vgmn_889", "lctp_baccarat_77779"],
             First(served).Where(id => id != "lctp_xocdia_77786"));
-        Assert.Equal(client == "go88", First(served).Contains("lctp_xocdia_77786"));
+        Assert.Contains("lctp_xocdia_77786", First(served));
     }
 
     /// <summary>
@@ -299,6 +290,84 @@ public sealed class GenerationBLobbyTests
         }
     }
 
+    /// <summary>
+    /// The three tiles of the real lobby edited to fit the art of the release we serve, the real sites' client being 3.27 and ours 3.26
+    /// (docs/cong/THIET-KE-SANH-DOI-B.md §2.1), every field written here by hand: the test above holds the served lobby to the capture, the
+    /// edits in it, so an edit undone there passes there.
+    /// <list type="bullet">
+    /// <item><c>kts_9710</c>: 3.27's <c>icon_ndsc</c> is a mini frame (Go88 213x217, Hitclub 212x210), ours the large card with its
+    /// three-line jackpot box printed on (Go88 291x439, Hitclub 276x433): a large tile with three labels, as <c>vgmn_224</c> beside it, at
+    /// its place and with its defaults (tools/lobby_art_check.py flags the real one a misfit on our release).</item>
+    /// <item><c>ktf_1999</c>: the real tile, its spine and animation in both releases, but its scene: <c>ktf1999Loading</c>, the one Bắn Cá
+    /// 2400 opens (3.27's <c>ktf1999Loading-VI</c> is not in our release).</item>
+    /// <item><c>lctp_xocdia_77786</c> (321): the real tile and its frame name (3.27's <c>icon_xocdia_bigwin_big</c>, which our atlas lacks),
+    /// with a remote icon: the frame cut from the site's own lobby atlas, which applyRemoteTileIcons puts in the tile's sprite after the
+    /// lobby is built (LobbyViewController.ts Go88 :478-494, Hitclub :507-523). Each client its own copy: Go88 314x453, Hitclub 279x446.</item>
+    /// </list>
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var tiles = lobby["lobbyInfo"]!.AsArray();
+        JsonNode Tile(string id) => Assert.Single(tiles, tile => (string?)tile!["id"] == id)!;
+        void Same(string expected, JsonNode served) =>
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), served), $"{client}: {served.ToJsonString()}");
+        var go88 = client == "go88";
+
+        Same(
+            """
+            {"anim":"","checkDownload":true,"comingSoon":false,"icon":"icon_ndsc","id":"kts_9710","jackPot":[{"x":X,"y":Y}],
+             "jackPotDefault":["500,000","5,000,000","50,000,000"],"jackPotType":"Mini","lsc":false,"name":"Nhịp Điệu Sân Cỏ","new":false,
+             "nodeType":"NodeSpriteLarge","sceneName":"g9710-VI","type":"Ktek"}
+            """.Replace("X", go88 ? "-93" : "-105", StringComparison.Ordinal).Replace("Y", go88 ? "-218" : "-205", StringComparison.Ordinal),
+            Tile("kts_9710"));
+        Assert.True(JsonNode.DeepEquals(Tile("vgmn_224")["jackPot"], Tile("kts_9710")["jackPot"]));
+        Assert.True(JsonNode.DeepEquals(Tile("vgmn_224")["jackPotDefault"], Tile("kts_9710")["jackPotDefault"]));
+        Assert.Equal(["NodeSpriteLarge", "Mini"], [(string)Tile("vgmn_224")["nodeType"]!, (string)Tile("vgmn_224")["jackPotType"]!]);
+
+        Same(
+            go88
+                ? """
+                  {"anim":"animation_banca_xmas","checkDownload":true,"comingSoon":false,"icon":"1999_BanCa_Banner","id":"ktf_1999",
+                   "jackPot":[{"x":-78,"y":-102}],"jackPotDefault":["55,000,000"],"jackPotType":"SingleLarge","lsc":false,"name":"Ban Ca",
+                   "new":false,"nodeType":"NodeSpine","sceneName":"ktf1999Loading","type":"Ktek"}
+                  """
+                : """
+                  {"anim":"animation_banca_xmas","checkDownload":true,"comingSoon":false,"icon":"1999_BanCa_Banner","id":"ktf_1999",
+                   "jackPot":[{"x":-92,"y":-141}],"jackPotDefault":["55,000,000"],"jackPotType":"SingleLarge","lsc":false,"name":"Ban Ca",
+                   "new":false,"nodeType":"NodeSpine","posY":-253,"sceneName":"ktf1999Loading","type":"Ktek"}
+                  """,
+            Tile("ktf_1999"));
+
+        var bigWin = Tile("lctp_xocdia_77786");
+        var icon = go88 ? "/banner/c5_xocdia_bigwin-937ed526.png" : "/banner/c5_xocdia_bigwin-5f069b0e.png";
+        Same(
+            $$"""
+            {"anim":"","checkDownload":false,"comingSoon":false,"icon":"icon_xocdia_bigwin_big","id":"lctp_xocdia_77786","live":true,"lsc":false,
+             "name":"Xóc Đĩa Bigwin","new":true,"nodeType":"NodeSpriteLarge","posY":-253,"sceneName":"C5XocDiaLiveBigWinBuild","type":"None",
+             "urlIconRemote":"{{icon}}"}
+            """,
+            bigWin);
+        // The frame is not in our atlas (the remote icon fills it), and the tile opens its own table (C7a).
+        Assert.DoesNotContain("icon_xocdia_bigwin_big", AtlasFrames[client]);
+        Assert.Equal(
+            "lctp_xocdia_77786", C5GenerationBTables.All.Single(entry => entry.ConfigKey == SceneConfigKeys["C5XocDiaLiveBigWinBuild"]).PageId);
+
+        // The icon is served on the portal's own origin, the client's own cut, a PNG of the size the frame has in the site's atlas.
+        await using var api = ApiHost.Create(portal: portal);
+        using var http = api.CreateClient();
+        using var response = await http.GetAsync(new Uri(icon, UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/png", response.Content.Headers.ContentType?.ToString());
+        var png = await response.Content.ReadAsByteArrayAsync(Ct);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(GenerationBBannerTests.Folder, $"{client}.c5_xocdia_bigwin.png")), png);
+        // Its width and height: IHDR's first two fields, big-endian.
+        var size = (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+        Assert.Equal(go88 ? (314, 453) : (279, 446), size);
+    }
+
     [Fact]
     public void A_configName_no_generation_b_client_reads_keeps_the_empty_lobby_and_gets_no_banners()
     {
@@ -318,9 +387,17 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(["go88", "go88", "hitclub", "hitclub"], configNames.Select(SimmsJsonLobby.ClientOf));
     }
 
-    /// <summary>The real lobby's remote icon of Baccarat Long Bảo (<c>/banner/c5_longbao.png?v=3</c>), as our api serves its copy.</summary>
-    private static string RemoteIcon =>
-        "/banner/c5_longbao-" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(GenerationBBannerTests.Folder, "c5_longbao.png"))))[..8] + ".png";
+    /// <summary>
+    /// A remote icon of the lobby (<c>/banner/c5_longbao.png?v=3</c>, <c>/banner/c5_xocdia_bigwin.png</c>) as our api serves its copy: the
+    /// client's own when the folder has one, else the one both share; the query dropped.
+    /// </summary>
+    private static string RemoteIconOf(string client, string remote)
+    {
+        var image = remote.Split('?')[0]["/banner/".Length..];
+        var own = Path.Combine(GenerationBBannerTests.Folder, $"{client}.{image}");
+        var bytes = File.ReadAllBytes(File.Exists(own) ? own : Path.Combine(GenerationBBannerTests.Folder, image));
+        return $"/banner/{Path.GetFileNameWithoutExtension(image)}-{Convert.ToHexStringLower(SHA256.HashData(bytes))[..8]}{Path.GetExtension(image)}";
+    }
 
     private static JsonObject C5Tile((string Id, string Name, string Scene, string Icon, (int X, int Y)? Clock) tile)
     {

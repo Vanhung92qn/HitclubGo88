@@ -897,5 +897,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | ảnh từ xa của sảnh đời B (banner, ảnh ô `urlIconRemote`), API tự phục vụ ở `/banner/<ảnh>-<sha8>.<đuôi>` / banner của hồ sơ (`bannerInfo`) | `SimmsJsonBanner` (`SimmsJsonRest.BannerPath`) / `SimmsJsonBanner.InfoOf` | | | |
 | chủ đề mùa của sảnh (`themeConfig.themeType`, theo mùa của trang thật, đổi bằng commit) | `SimmsJsonProfile.Season` | | | |
 | công cụ kiểm ảnh sảnh: mỗi ô, dòng hũ, banner có đủ ảnh và scene trong bản build (MISSING / DEFAULT / HIDDEN / SKIPPED / NOTE) | `tools/lobby_art_check.py` | | | |
+| công tắc của client tắt nhật ký thiết bị (mục `logdevice` của `comingsoon` trong hồ sơ) | `SimmsJsonProfile.LogDeviceOff` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

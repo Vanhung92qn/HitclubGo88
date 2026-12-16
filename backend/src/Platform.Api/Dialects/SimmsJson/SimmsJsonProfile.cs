@@ -21,10 +21,11 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
 /// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>;
 /// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
-/// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them. Not sent:
-/// <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the lobby REST keys nothing serves yet
-/// (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites'
-/// <c>comingsoon</c> (features beyond the lobby: VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>).
+/// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
+/// <c>"logdevice"</c> alone, which turns the client's device log off (below). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>,
+/// <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
+/// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
 /// </para>
 /// </summary>
 internal static class SimmsJsonProfile
@@ -95,6 +96,16 @@ internal static class SimmsJsonProfile
                 ["isEnabledForLogin"] = false,
                 ["isEnabledForVerifyToken"] = false,
             },
+            // The client's own switch for its device log, the old operator's (the real sites send a logDeviceURL, a service of theirs;
+            // HOP-DONG-DANG-NHAP.md, "logDeviceURL"). Without the key logDeviceURL stays "" (Go88 GCM:57, Hitclub GCM:112), and two of
+            // the four calls still GET "" + "?fg=<fingerprint>", the page's own origin, which answers index.html: Go88's after every
+            // USER_INFO (T592/LoadingScene.ts:642-644, null and undefined checked, not ""), its JSON.parse throwing; Hitclub's after a
+            // login in the login popup (T606/GamePlayManager.ts:881-884, called at T619/PopupDangNhap.ts:678; no check of the URL). The
+            // other two check "" first (Go88 T606/GamePlayManager.ts:988, Hitclub T592/LoadingScene.ts:648). All four are skipped when
+            // the list holds "logdevice", the client splitting this key at its commas (Go88 GCM:897-902, Hitclub GCM:913-918). The list
+            // is read for tiles, jackpot lines and banners by their ids too (LobbyViewController.ts Go88 :399, Hitclub :428;
+            // JackpotContent.ts:23; BannerController.ts:139): none is named so. The releases' sources: Go88 6c6370ff7, Hitclub 7c84fc633.
+            ["comingsoon"] = LogDeviceOff,
             // An object, never null: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
             // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Its lobbyInfo and
             // sortLobby, when sent, replace the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in Hitclub, :328-330 in
@@ -176,6 +187,9 @@ internal static class SimmsJsonProfile
     /// changes by a commit, as they change theirs (0 DEFAULT, 2 HAPPY_NEW_YEAR, 4 WORLD_CUP…): nothing here reads a date.
     /// </summary>
     private const int Season = 3;
+
+    /// <summary>The <c>comingsoon</c> entry that turns the client's device log off (Go88 GamePlayManager.ts:988, Hitclub :882).</summary>
+    private const string LogDeviceOff = "logdevice";
 
     /// <summary>The real sites' <c>gameremove</c> (16/12, the same on both), comma-separated as the client splits it (GCM:930-935).</summary>
     private const string RemovedGames =

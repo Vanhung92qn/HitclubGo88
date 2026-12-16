@@ -1131,7 +1131,7 @@
    "new": false,
    "nodeType": "NodeSpine",
    "posY": -253,
-   "sceneName": "ktf1999Loading-VI",
+   "sceneName": "ktf1999Loading",
    "type": "Ktek"
   },
   {
@@ -2399,18 +2399,20 @@
    "id": "kts_9710",
    "jackPot": [
     {
-     "x": -60,
-     "y": -51
+     "x": -105,
+     "y": -205
     }
    ],
    "jackPotDefault": [
-    "3,000,000,000"
+    "500,000",
+    "5,000,000",
+    "50,000,000"
    ],
-   "jackPotType": "SingleMini",
+   "jackPotType": "Mini",
    "lsc": false,
    "name": "Nhịp Điệu Sân Cỏ",
    "new": false,
-   "nodeType": "NodeSpriteMini",
+   "nodeType": "NodeSpriteLarge",
    "sceneName": "g9710-VI",
    "type": "Ktek"
   },
@@ -2511,7 +2513,8 @@
    "nodeType": "NodeSpriteLarge",
    "posY": -253,
    "sceneName": "C5XocDiaLiveBigWinBuild",
-   "type": "None"
+   "type": "None",
+   "urlIconRemote": "/banner/c5_xocdia_bigwin.png"
   }
  ],
  "mucCuocJackpots": [

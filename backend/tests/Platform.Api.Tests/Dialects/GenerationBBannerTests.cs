@@ -63,11 +63,12 @@ public sealed class GenerationBBannerTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the seven images were there to serve, a JPEG among them, both sites' own 1.1.1.1 banner (a folder read wrongly would pass on
-        // nothing).
-        Assert.Equal(7, images.Count);
+        // Seen: the nine images were there to serve, a JPEG among them, both sites' own 1.1.1.1 banner and Xóc Đĩa BigWin icon (a folder read
+        // wrongly would pass on nothing).
+        Assert.Equal(9, images.Count);
         Assert.Contains(images.Values, image => image.ContentType == "image/jpeg");
         Assert.Equal(2, images.Keys.Count(name => name.StartsWith("banner_install_1111-", StringComparison.Ordinal)));
+        Assert.Equal(2, images.Keys.Count(name => name.StartsWith("c5_xocdia_bigwin-", StringComparison.Ordinal)));
 
         var known = images.Keys.First(name => name.StartsWith("c5_longbao-", StringComparison.Ordinal));
         string[] unknown =
@@ -106,7 +107,7 @@ public sealed class GenerationBBannerTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/banner/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(7, images.Count);
+        Assert.Equal(9, images.Count);
     }
 
     [Theory]
