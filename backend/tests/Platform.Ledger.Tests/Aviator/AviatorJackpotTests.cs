@@ -11,6 +11,7 @@ using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
+using Platform.Ledger.Tests.Reconciliation;
 
 namespace Platform.Ledger.Tests.Aviator;
 
@@ -335,12 +336,14 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 4_000), Ct)).Refusal);
         Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, round.Id, drawn: 300, Guest(4_000));
-        await world.CrashAsync(lease, round.Id, Ct);
         await AssertReconcilesCleanAsync(db);
-
-        await CorruptAsync(db, $"UPDATE game.jackpot_share SET stake = stake + 1 WHERE player_id = {player.Id}");
-
         var pop = await db.ScalarAsync<long>("SELECT id FROM game.jackpot_pop WHERE status = 2");
+
+        // Shared by another stake before the crash pays it: the pool split by that stake (JackpotResharing), the payment following
+        // the share — the shares still the pool's split, the wallet's stake no longer its bet.
+        await CorruptAsync(db, (await JackpotResharing.SqlAsync(db, pop, (player.Id, 4_001))).Sql);
+        await world.CrashAsync(lease, round.Id, Ct);
+
         await AssertOnlyAsync(db, ReconciliationCheck.AviatorPopSharedEveryWallet, pop);
     }
 

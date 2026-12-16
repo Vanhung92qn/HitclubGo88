@@ -13,6 +13,7 @@ using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
+using Platform.Ledger.Tests.Reconciliation;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
 
@@ -522,16 +523,21 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.TaiXiuPopSharedEveryRealPlayerOnItsSide, pop);
     }
 
-    /// <summary>A real player shown as a name that is never paid — here one who matched nothing — is reported by Tài Xỉu's check alone.</summary>
+    /// <summary>
+    /// A real player shown as a name that is never paid — here one who matched nothing — is reported by Tài Xỉu's check alone: shown
+    /// so before the settlement pays the pop, the pool split with it too (<see cref="JackpotResharing"/>).
+    /// </summary>
     [Fact]
     public async Task A_real_player_shown_as_a_name_that_is_never_paid_is_reported()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var table = await TableAsync(db);
-        var (round, _, _, pop) = await table.PopAsync();
-        Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
         var stranger = await table.World.PlayerAsync(1_000, Ct);
+        var (round, _, _, pop) = await table.PopAsync();
         await CorruptAsync(db, $"INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet) VALUES ({pop}, {stranger.Id}, 'stranger', 1000, 0, false)");
+        var (reshare, rows) = await JackpotResharing.SqlAsync(db, pop);
+        await CorruptAsync(db, reshare, rows);
+        Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
         var (reconciler, log) = Reconciler(db);
 
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.TaiXiuPopSharedEveryRealPlayerOnItsSide, pop);
@@ -695,8 +701,8 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         return (new LedgerReconciler(db.App, new OutboxMonitor(db.App), Options.Create(options), log), log);
     }
 
-    /// <summary>Rewrites one row as the database owner, triggers off — the only way such a state can arise.</summary>
-    private static async Task CorruptAsync(TestDatabase db, string sql)
+    /// <summary>Rewrites <paramref name="rows"/> rows as the database owner, triggers off — the only way such a state can arise.</summary>
+    private static async Task CorruptAsync(TestDatabase db, string sql, int rows = 1)
     {
         await using var connection = await db.Admin.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
@@ -707,7 +713,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
 
         await using (var command = new NpgsqlCommand(sql, connection, transaction))
         {
-            Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+            Assert.Equal(rows, await command.ExecuteNonQueryAsync(Ct));
         }
 
         await transaction.CommitAsync(Ct);

@@ -17,8 +17,9 @@ namespace Platform.Ledger.Tests.Reconciliation;
 /// <see cref="ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate"/> against a round of Bầu Cua FourReels (2012) popped through the
 /// real store — version 2: everyone on the asked gate shares the pool (docs/THIET-KE-HU.md §5). Played whole, it reconciles. A share
 /// left out, a share of a player who bet another gate, a share of another stake: each is written before the settlement pays the
-/// shares, so the payment follows the shares — as a close that shared wrongly would have it — and only this check can see it. Each is
-/// reported on the pop, by this check alone.
+/// shares, so the payment follows the shares — as a close that shared wrongly would have it, the pool split among the wrong stakes by
+/// the rule every close shares by (<see cref="JackpotResharing"/>) — and only this check can see it. Each is reported on the pop, by
+/// this check alone.
 ///
 /// <see cref="ReconciliationCheck.BauCuaFourCellsAlikeExactlyWhenPopped"/> against the same round and one whose ask found nobody on
 /// its gate (cancelled, its cells as drawn): both reconcile. Four alike without a pop, a pop whose cells were not laid, four alike on
@@ -111,7 +112,11 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
     public async Task A_player_on_the_popped_gate_left_without_a_share_is_reported()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var played = await PopAsync(db, pop => $"DELETE FROM game.jackpot_share WHERE pop_id = {pop.Pop.Id} AND player_id = {pop.B.Id}");
+        var played = await PopAsync(
+            db,
+            pop => $"DELETE FROM game.jackpot_share WHERE pop_id = {pop.Pop.Id} AND player_id = {pop.B.Id}; "
+                + JackpotResharing.Sql(pop.Pop.Id, pop.Pop.Amount!.Value, (pop.A.Id, 10_000)),
+            rows: 2);
         var (reconciler, log) = CreateReconciler(db);
 
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, played.Pop.Id, $"player {played.B.Id} bet 30000 on the gate, its real player's share holds a stake of 0");
@@ -123,7 +128,9 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PopAsync(
             db,
-            pop => $"INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet) VALUES ({pop.Pop.Id}, {pop.C.Id}, 'c', 20000, 1000, true)");
+            pop => $"INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet) VALUES ({pop.Pop.Id}, {pop.C.Id}, 'c', 20000, 0, true); "
+                + JackpotResharing.Sql(pop.Pop.Id, pop.Pop.Amount!.Value, (pop.A.Id, 10_000), (pop.B.Id, 30_000), (pop.C.Id, 20_000)),
+            rows: 4);
         var (reconciler, log) = CreateReconciler(db);
 
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, played.Pop.Id, $"player {played.C.Id} bet 0 on the gate, its real player's share holds a stake of 20000");
@@ -133,7 +140,8 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
     public async Task A_share_of_another_stake_than_the_players_on_the_gate_is_reported()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var played = await PopAsync(db, pop => $"UPDATE game.jackpot_share SET stake = stake + 1 WHERE pop_id = {pop.Pop.Id} AND player_id = {pop.A.Id}");
+        var played = await PopAsync(
+            db, pop => JackpotResharing.Sql(pop.Pop.Id, pop.Pop.Amount!.Value, (pop.A.Id, 10_001), (pop.B.Id, 30_000)), rows: 2);
         var (reconciler, log) = CreateReconciler(db);
 
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, played.Pop.Id, $"player {played.A.Id} bet 10000 on the gate, its real player's share holds a stake of 10001");
@@ -142,11 +150,11 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
     /// <summary>
     /// A round of 2012 that popped an ask of Crab: a on Crab 10,000 and Deer 5,000, b on Crab 30,000, c on Fish 20,000. Closed — the
     /// pop shares a's 10,000 and b's 30,000 and lays the four cells on Crab —, then <paramref name="beforeSettlement"/> (if any)
-    /// rewrites a row as the owner, and the round settles: the shares paid as they stand, then the round.
+    /// rewrites <paramref name="rows"/> rows as the owner, and the round settles: the shares paid as they stand, then the round.
     /// </summary>
-    private static async Task<Played> PopAsync(TestDatabase db, Func<Played, string>? beforeSettlement)
+    private static async Task<Played> PopAsync(TestDatabase db, Func<Played, string>? beforeSettlement, int rows = 1)
     {
-        var played = await PlayAsync(db, Crab, beforeSettlement);
+        var played = await PlayAsync(db, Crab, beforeSettlement, rows);
         Assert.Equal(JackpotPopStatus.Popped, played.Pop.Status);
         return played;
     }
@@ -155,7 +163,7 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
     /// The round of <see cref="PopAsync"/> with the ask on <paramref name="askedGate"/>: Crab pops, a gate nobody bet (Shrimp) is
     /// cancelled at the close and the cells stay as drawn — Fish, Gourd, Crab, Deer.
     /// </summary>
-    private static async Task<Played> PlayAsync(TestDatabase db, int askedGate, Func<Played, string>? beforeSettlement)
+    private static async Task<Played> PlayAsync(TestDatabase db, int askedGate, Func<Played, string>? beforeSettlement, int rows = 1)
     {
         var world = await BauCuaWorld.CreateAsync(db, Ct, FourReels, ReelLayout.Four);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
@@ -177,7 +185,7 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
         var played = new Played(pop, round.Id, a, b, c);
         if (beforeSettlement is not null)
         {
-            await CorruptAsync(db, beforeSettlement(played));
+            await CorruptAsync(db, beforeSettlement(played), rows);
         }
 
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
@@ -200,8 +208,8 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
     private static Task<string> CellsAsync(TestDatabase db, long roundId) =>
         db.ScalarAsync<string>($"SELECT concat_ws(' ', reel1, reel2, reel3, reel4) FROM game.baucua_round WHERE id = {roundId}");
 
-    /// <summary>Rewrites a share or a round as the database owner, triggers off — the only way such a state can arise.</summary>
-    private static async Task CorruptAsync(TestDatabase db, string sql)
+    /// <summary>Rewrites shares or a round as the database owner, triggers off — the only way such a state can arise.</summary>
+    private static async Task CorruptAsync(TestDatabase db, string sql, int rows)
     {
         await using var connection = await db.Admin.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
@@ -212,7 +220,7 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
 
         await using (var command = new NpgsqlCommand(sql, connection, transaction))
         {
-            Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+            Assert.Equal(rows, await command.ExecuteNonQueryAsync(Ct));
         }
 
         await transaction.CommitAsync(Ct);

@@ -539,6 +539,14 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck JackpotPopPaidItsRealPlayers = new(nameof(JackpotPopPaidItsRealPlayers));
 
     /// <summary>
+    /// Every popped jackpot pop (<c>game.jackpot_pop</c>, every game) is shared as its amount says: its shares add up to it exactly,
+    /// and each is its stake's part of it, floored, or one coin more (<c>JackpotShares.Split</c>: the floors' leftover, one each). The
+    /// real players' transfer is held to the shares (<see cref="JackpotPopPaidItsRealPlayers"/>) and their stakes to their bets by
+    /// each game's own check; a share's won is held here alone. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck JackpotPopSharedAsItsAmountSays = new(nameof(JackpotPopSharedAsItsAmountSays));
+
+    /// <summary>
     /// No pop that real players shared is still unpaid well after it popped: the round's settlement pays them first, so an
     /// unpaid one is a settlement that does not happen. The subject is the pop.
     /// </summary>

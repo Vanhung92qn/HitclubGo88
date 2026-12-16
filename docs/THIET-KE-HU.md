@@ -153,6 +153,12 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   của người đó; `HouseCapital` trừ đúng tổng; không bút toán nào khác.
 - Không có giao dịch `JackpotPop` nào thiếu lần nổ hay suất người thật tương ứng.
 - Ván nổ đã quyết toán ⇒ giao dịch hũ của nó đã có.
+- Mỗi lần nổ đã nổ, mọi game (`JackpotPopSharedAsItsAmountSays`, từ 16/12): các suất (khách ảo lẫn người thật) cộng lại đúng `amount`,
+  và mỗi suất là phần của tiền cược của nó, làm tròn xuống, hoặc hơn đúng 1 xu (§5: phần dư chia mỗi suất 1 xu, `JackpotShares.Split`).
+  Mọi game ghi suất qua một đường duy nhất (`JackpotStore.PopAsync`), nên một luật phủ cả chín họ (Tài Xỉu, Rồng Hổ, Kỳ Lân, Sun
+  Rồng, Aviator, Keno, Bầu Cua, Xóc Đĩa Tứ Linh, Roulette). Lý do: phép giao dịch hũ chỉ so
+  tiền trả với suất, phép theo cửa chỉ so `stake`. Một suất thổi `won`, hay tiền dời từ suất khách ảo sang suất người thật (tổng giữ
+  nguyên), chỉ phép này thấy.
 - Mọi cược ví ở cửa nổ của ván nổ có đúng một suất người thật, `stake` = tổng cược của người đó ở cửa đó.
 - Tài Xỉu (100), theo phần **khớp** chứ không theo tiền đặt (§13.8): mỗi người thật (`identity.player.kind = 1`) khớp > 0 ở cửa nổ có
   đúng một suất người thật bằng phần khớp đó; không suất người thật nào của kind khác; không người thật nào chỉ hiện như tên khách ảo
