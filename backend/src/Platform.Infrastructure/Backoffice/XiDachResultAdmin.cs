@@ -187,10 +187,9 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     }
 
     /// <summary>
-    /// Cancels a table's pending set result, if any: a brake, allowed whether sign-up is open or not. The audit names
-    /// <paramref name="gameId"/>; the cancel itself goes by the table alone — backoffice_app may not read game.xidach_table, and while
-    /// <see cref="XiDachVariants.All"/> holds 422 alone every Xì Dách table is 422's. 🔴 Before a second version joins it, V594
-    /// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §10) grants that read and this cancel names the game.
+    /// Cancels a table's pending set result, if any: a brake, allowed whether sign-up is open or not. Only a table of
+    /// <paramref name="gameId"/>: another version's table is not cancelled from this version's page (backoffice_app reads a table's game,
+    /// V721).
     /// </summary>
     public async Task<bool> ClearAsync(short gameId, long tableId, long actorUserId, IPAddress? ip, CancellationToken cancellationToken)
     {
@@ -198,9 +197,13 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         int cancelled;
         await using (var command = new NpgsqlCommand(
-            "UPDATE game.xidach_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE table_id = $1 AND status = 1", connection, transaction))
+            """
+            UPDATE game.xidach_result_override SET status = 3, reason = 'Admin huỷ lệnh.'
+             WHERE table_id = $1 AND status = 1 AND table_id IN (SELECT t.id FROM game.xidach_table AS t WHERE t.game_id = $2)
+            """, connection, transaction))
         {
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = tableId });
+            command.Parameters.Add(Smallint(gameId));
             cancelled = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 

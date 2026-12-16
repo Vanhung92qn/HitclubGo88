@@ -70,7 +70,9 @@ public sealed class XiDachResultAdminTests(PostgresFixture fixture)
         Assert.Equal(new XiDachResultSetOutcome(XiDachResultSetResult.NoTable), outcome);
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.xidach_result_override"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'xidach.result.set.refused' AND target = 'game:2422'"));
-        Assert.Empty(TablesOf(await h.Admin.TableAsync(2422, Ct)));
+        var tables2422 = TablesOf(await h.Admin.TableAsync(XiDachVariants.AutoDrawTo21GameId, Ct));
+        Assert.Equal(6, tables2422.Length);
+        Assert.DoesNotContain(tables2422, id => id == table);
         Assert.Contains(TablesOf(await h.Admin.TableAsync(XiDachVariants.HoangGiaGameId, Ct)), id => id == table);
     }
 

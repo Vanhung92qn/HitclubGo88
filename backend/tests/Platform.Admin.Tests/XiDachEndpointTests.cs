@@ -8,9 +8,9 @@ namespace Platform.Admin.Tests;
 
 /// <summary>
 /// The Xì Dách page's calls (AdminXiDachEndpoints) through the real admin host: each answers for the gid of a version of
-/// <see cref="XiDachVariants.All"/> — Xì Hoàng Gia's 422 — and is 404 for any other id, writing nothing (step X1d of
-/// docs/cong/THIET-KE-XI-DACH-DOI-B.md; 2422 joins the versions with step X2). What a set result does is proved by XiDachResultAdminTests,
-/// the board by XiDachAdminBoardTests.
+/// <see cref="XiDachVariants.All"/> — Xì Hoàng Gia's 422, AutoDrawTo21's 2422 — and is 404 for any other id, writing nothing (steps X1d
+/// and X2 of docs/cong/THIET-KE-XI-DACH-DOI-B.md); a version's page never sets or cancels another version's table. What a set result
+/// does is proved by XiDachResultAdminTests, the board by XiDachAdminBoardTests.
 /// </summary>
 public sealed class XiDachEndpointTests(PostgresFixture fixture)
 {
@@ -24,9 +24,10 @@ public sealed class XiDachEndpointTests(PostgresFixture fixture)
             db, new FakeTimeProvider(DateTimeOffset.UtcNow), new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" });
         using var client = await admin.SignedInAsync(Ct);
         var table = await db.ScalarAsync<long>("SELECT id FROM game.xidach_table WHERE game_id = 422 AND kind = 1 ORDER BY id LIMIT 1");
+        var table2422 = await db.ScalarAsync<long>("SELECT id FROM game.xidach_table WHERE game_id = 2422 AND kind = 1 ORDER BY id LIMIT 1");
 
-        // 2422: the family's second version, not one before X2; 423 and 0: no game of the family.
-        foreach (var id in new[] { 2422, 423, 0 })
+        // 423 and 0: no game of the family; 7994 and 3966: the clients' gids, never a canonical id.
+        foreach (var id in new[] { 423, 0, 7994, 3966 })
         {
             Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(client, HttpMethod.Get, $"/api/admin/games/{id}/xidach-table", admin.Csrf));
             Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(client, HttpMethod.Get, $"/api/admin/games/{id}/xidach-day", admin.Csrf));
@@ -42,11 +43,22 @@ public sealed class XiDachEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "/api/admin/games/422/xidach-day", admin.Csrf));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Post, "/api/admin/games/422/xidach-result", admin.Csrf, Target(table)));
         Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_result_override WHERE table_id = {table} AND status = 1 AND kind = 4"));
+
+        // 2422's page answers for 2422's tables: it sets one, and neither sets nor cancels 422's.
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "/api/admin/games/2422/xidach-table", admin.Csrf));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "/api/admin/games/2422/xidach-day", admin.Csrf));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Post, "/api/admin/games/2422/xidach-result", admin.Csrf, Target(table2422)));
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_result_override WHERE table_id = {table2422} AND status = 1 AND kind = 4"));
+        Assert.NotEqual(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Post, "/api/admin/games/2422/xidach-result", admin.Csrf, Target(table)));
+        await StatusAsync(client, HttpMethod.Delete, $"/api/admin/games/2422/xidach-result?table={table}", admin.Csrf);
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_result_override WHERE table_id = {table} AND status = 1"));
+
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Delete, $"/api/admin/games/422/xidach-result?table={table}", admin.Csrf));
         Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_result_override WHERE table_id = {table} AND status = 3"));
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_result_override WHERE table_id = {table2422} AND status = 1"));
         Assert.Equal(
-            ["xidach.result.clear game:422", "xidach.result.set game:422"],
-            await db.ScalarAsync<string[]>("SELECT array_agg(action || ' ' || target ORDER BY action) FROM audit.event WHERE action LIKE 'xidach.%'"));
+            ["xidach.result.clear game:422", "xidach.result.set game:422", "xidach.result.set game:2422", "xidach.result.set.refused game:2422"],
+            await db.ScalarAsync<string[]>("SELECT array_agg(action || ' ' || target ORDER BY action, target DESC) FROM audit.event WHERE action LIKE 'xidach.%'"));
     }
 
     // A Xì Dách (kind 4), no pair: a target the rules take.

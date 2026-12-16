@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 78;
+    internal const long BaseStreamSwitches = 79;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -241,6 +241,12 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False(bauCuaBonus.Open);
         Assert.Equal("migration V710", bauCuaBonus.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 3012"));
+        // Xì Dách AutoDrawTo21 (V721), the gen-B portals' Xì Dách, comes in closed with its lease row and its six public tables.
+        var autoDrawTo21 = (await switches.ReadAsync(2422, Ct))!;
+        Assert.False(autoDrawTo21.Open);
+        Assert.Equal("migration V721", autoDrawTo21.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2422"));
+        Assert.Equal(6L, await db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_table WHERE game_id = 2422 AND kind = 1 AND capacity = 4"));
     }
 
     /// <summary>

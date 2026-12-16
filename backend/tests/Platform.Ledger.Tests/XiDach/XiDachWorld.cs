@@ -21,12 +21,16 @@ internal sealed class XiDachWorld
     /// <summary>Xì Hoàng Gia, the version V260 adds (its lease, its switch and its public tables).</summary>
     public const short GameId = 422;
 
-    private XiDachWorld(TestDatabase db, IConfiguration? configuration)
+    private XiDachWorld(TestDatabase db, IConfiguration? configuration, short version)
     {
         Db = db;
-        Store = new XiDachRoundStore(db.App, db.Ledger, GameId, configuration);
+        Version = version;
+        Store = new XiDachRoundStore(db.App, db.Ledger, version, configuration);
         Players = new TaiXiuWorld(db);
     }
+
+    /// <summary>The version this world's store plays: <see cref="GameId"/> unless a test names another (AutoDrawTo21's 2422, V721).</summary>
+    public short Version { get; }
 
     /// <summary>The lab: public sign-up closed, so the admin's levers choose the dealer's cards (docs/THIET-KE-XI-HOANG-GIA.md §18).</summary>
     public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
@@ -45,10 +49,11 @@ internal sealed class XiDachWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<XiDachWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
+    public static async Task<XiDachWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short version = GameId)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new XiDachWorld(db, configuration);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(version, open: true, "the tests", "open for the tests", cancellationToken));
+        return new XiDachWorld(db, configuration, version);
     }
 
     /// <summary>
@@ -56,7 +61,7 @@ internal sealed class XiDachWorld
     /// The id written, or null when it was refused.
     /// </summary>
     public Task<long?> SetResultAsync(long tableId, HandKind kind, int? points, bool pair, CancellationToken cancellationToken = default) =>
-        SetResultAsync(GameId, tableId, kind, points, pair, cancellationToken);
+        SetResultAsync(Version, tableId, kind, points, pair, cancellationToken);
 
     /// <summary>The same, naming the game: a table of another game is refused.</summary>
     public async Task<long?> SetResultAsync(short gameId, long tableId, HandKind kind, int? points, bool pair, CancellationToken cancellationToken = default)
@@ -86,7 +91,7 @@ internal sealed class XiDachWorld
         await Store.TryAcquireLeaseAsync(host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
         ?? throw new InvalidOperationException("The lease is held elsewhere.");
 
-    /// <summary>The public tables in the lobby's order: the first plays with nobody (V260).</summary>
+    /// <summary>The public tables of the world's version in the lobby's order: the first plays with nobody (V260, V721).</summary>
     public async Task<long> PublicTableAsync(int index = 1, CancellationToken cancellationToken = default) =>
         (await Store.ReadPublicTablesAsync(cancellationToken))[index].Table.Id;
 

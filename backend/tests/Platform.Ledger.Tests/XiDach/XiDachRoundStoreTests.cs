@@ -23,14 +23,15 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
     public async Task A_store_is_never_made_for_an_id_that_names_no_version_of_the_game()
     {
         // The store's values (chống non's highest, the phases) are its version's: an id XiDachVariants does not know is refused before
-        // anything is read or written — 2422 too, until its version's values are added.
+        // anything is read or written — the clients' gids 7994 and 3966 too.
         await using var db = await fixture.CreateDatabaseAsync();
-        foreach (var id in new short[] { 2422, 400, 0 })
+        foreach (var id in new short[] { 7994, 3966, 400, 0 })
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new XiDachRoundStore(db.App, db.Ledger, id));
         }
 
         Assert.Same(XiDachVariants.HoangGia, new XiDachRoundStore(db.App, db.Ledger, GameId).Variant);
+        Assert.Same(XiDachVariants.AutoDrawTo21, new XiDachRoundStore(db.App, db.Ledger, XiDachVariants.AutoDrawTo21GameId).Variant);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

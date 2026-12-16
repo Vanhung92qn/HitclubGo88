@@ -88,6 +88,12 @@ public sealed class DealerPlanTests
         Assert.Equal(18, XiDachVariants.HoangGia.AutoDrawMost);
         Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 19, XiDachVariants.HoangGia.AutoDrawMost, Next("2R")));
 
+        // AutoDrawTo21's client allows 16 to 21 (PopupSetting7994.js:44): a 21 draws to 21, a 22 its store let through throws.
+        Assert.Equal(21, XiDachVariants.AutoDrawTo21.AutoDrawMost);
+        Assert.Equal(H("2R", "3R"), AutoDraw.Draws(H("KB", "6B"), 21, XiDachVariants.AutoDrawTo21.AutoDrawMost, Next("2R", "3R")));
+        Assert.Equal(H("2R"), AutoDraw.Draws(H("KB", "6B"), 18, XiDachVariants.AutoDrawTo21.AutoDrawMost, Next("2R", "3R")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 22, XiDachVariants.AutoDrawTo21.AutoDrawMost, Next("2R")));
+
         // The highest a version may name is 16 to 21 — the database's CHECK on every version's setting (V720).
         Assert.Equal(H("2R", "3R"), AutoDraw.Draws(H("KB", "6B"), 21, AutoDraw.CeilingTarget, Next("2R", "3R")));
         Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 16, AutoDraw.CeilingTarget + 1, Next()));
@@ -116,6 +122,19 @@ public sealed class ClockTests
             XiDachTimings.HoangGia.StepOffsets(plan, solo: false));
         Assert.Equal(TimeSpan.FromSeconds(2 + 0.75 + 2 + 5.8 + 2 + 1), XiDachTimings.HoangGia.Host(plan, solo: false));
         Assert.Equal(TimeSpan.FromSeconds(1.3 + 1), XiDachTimings.HoangGia.Host(null, solo: true));
+    }
+
+    [Fact]
+    public void AutoDrawTo21s_deal_flies_its_cards_and_turns_its_own_over_and_its_draw_phase_keeps_room_for_chong_non()
+    {
+        // 0.3·(2N−1) + 0.6 s, its own two cards turned over in 1 s, and half a second (g7994DealState.js:51; THIET-KE-XI-DACH-DOI-B §8.9).
+        var timings = XiDachTimings.AutoDrawTo21;
+        Assert.Equal(TimeSpan.FromSeconds((0.3 * 9) + 0.6 + 1 + 0.5), timings.Deal(5, solo: false));
+        Assert.True(timings.Draw - timings.AutoDrawLead >= timings.DrawEarliestEnd);
+        Assert.True(timings.DrawQuiet >= TimeSpan.FromSeconds(3.5));
+        Assert.True(timings.DrawStep >= TimeSpan.FromSeconds(1.01));
+        Assert.True(timings.Result >= TimeSpan.FromSeconds(1.6));
+        Assert.True(timings.Finish(solo: false, doubleLoss: false) + timings.End >= TimeSpan.FromSeconds(4.81));
     }
 
     [Fact]

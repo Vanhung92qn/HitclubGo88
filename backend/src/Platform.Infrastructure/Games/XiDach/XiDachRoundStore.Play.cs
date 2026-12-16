@@ -163,6 +163,16 @@ public sealed partial class XiDachRoundStore
                             throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.WrongPhase));
                         }
 
+                        // A command the player's client sent for another round (docs/cong/THIET-KE-XI-DACH-DOI-B.md §4 T1, §8.8): the gen-B
+                        // client resends a bet with its command id up to 99 times (game-network.js:270-347), a reconnect included, and its
+                        // bet carries no round (GS:585-617) — one resent late, into the next round's betting, would stake its whole TOTAL
+                        // again under a new key. The ledger answers a repeat of THIS round's command itself (the same key); here it is refused
+                        // and nothing is written. Every version: a Hoàng Gia command id is a fresh one each command, so it never matches.
+                        if (await CommandBetElsewhereAsync(sql, order.PlayerId, order.CommandId, order.RoundId, token).ConfigureAwait(false))
+                        {
+                            throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.WrongPhase));
+                        }
+
                         var (seen, clock) = await ReadRoundAsync(sql, order.RoundId, token).ConfigureAwait(false);
                         if (seen is not { Status: XiDachRoundStatus.Betting } || clock < seen.BettingAt || clock >= seen.ClosesAt)
                         {
@@ -261,6 +271,17 @@ public sealed partial class XiDachRoundStore
         {
             return XiDachAnswer.NothingNew;
         }
+    }
+
+    /// <summary>Whether a bet of the player under <paramref name="commandId"/> stands in a round other than <paramref name="roundId"/> (V721's index).</summary>
+    private static async Task<bool> CommandBetElsewhereAsync(Sql sql, long playerId, string commandId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var read = sql(
+            "SELECT EXISTS (SELECT 1 FROM game.xidach_bet WHERE player_id = $1 AND command_id = $2 AND round_id <> $3)");
+        read.Parameters.Add(Bigint(playerId));
+        read.Parameters.Add(Text(commandId));
+        read.Parameters.Add(Bigint(roundId));
+        return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 
     /// <summary>

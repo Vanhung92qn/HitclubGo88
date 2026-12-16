@@ -118,6 +118,12 @@ public sealed partial class XiDachRoundStore(
     /// <summary>The player's solo table: made at its first visit with <see cref="SoloLimits"/>, kept after.</summary>
     public async Task<long> EnsureSoloTableAsync(long playerId, CancellationToken cancellationToken)
     {
+        if (!Variant.HasSolo)
+        {
+            // Its client has public tables only: a solo table of it would be played under values nobody checked (CLAUDE.md rule 16).
+            throw new InvalidOperationException($"Xi Dach {GameId} has no solo table.");
+        }
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using (var insert = new NpgsqlCommand(
             """
@@ -350,24 +356,7 @@ public sealed partial class XiDachRoundStore(
             return XiDachAnswer.Refused(XiDachRefusal.BadRequest);
         }
 
-        try
-        {
-            return await WriteAutoDrawAsync(playerId, enabled, score, cancellationToken).ConfigureAwait(false);
-        }
-        catch (PostgresException first) when (first is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: OneSettingAPlayer })
-        {
-            // Only while V720's window key stands (V721 drops it with this catch): it is not the upsert's arbiter, so two first writes of
-            // one player at once may meet on it instead. The other committed: written again, the upsert finds its row and updates it —
-            // the same values, so once more is harmless. A row of another version (none can exist while 2422 is closed) fails again.
-            return await WriteAutoDrawAsync(playerId, enabled, score, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>V720's key on the player alone, kept for the deploy's window: the hosts of the code before V720 upsert on it.</summary>
-    private const string OneSettingAPlayer = "uq_xidach_setting_player";
-
-    private Task<XiDachAnswer> WriteAutoDrawAsync(long playerId, bool enabled, int score, CancellationToken cancellationToken) =>
-        PlainAsync(
+        return await PlainAsync(
             async (sql, token) =>
             {
                 var table = await ReadSeatTableAsync(sql, playerId, token).ConfigureAwait(false);
@@ -397,7 +386,8 @@ public sealed partial class XiDachRoundStore(
 
                 return XiDachAnswer.Done;
             },
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// The player's "chống non" setting for this version: off at 16 when it never set one (the client's <c>adc</c> "",

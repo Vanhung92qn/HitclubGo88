@@ -47,6 +47,47 @@ public sealed record XiDachTimings
         DoubleLossFinishSeconds = 1.5,
     };
 
+    /// <summary>
+    /// AutoDrawTo21 (canonical id 2422, the gen-B client 7994), from that client's animations (docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.3
+    /// W15, §8.9): a deal of <c>0.3·(2N−1) + 0.6</c> s then its own two cards turned over in 1 s (g7994DealState.js:51); no 12.2 s
+    /// squeeze — every hand done ends phase 7 early, never sooner than 3.5 s after its last event; a dealer's card 1.01 s; "xét hết"
+    /// 1.6 s; the end ≈ 4.81 s (g7994FinishState.js:77-503). Each value at or above what the client plays: a phase that ends early drops
+    /// the animations not yet started (the client's waiter, <c>nt − svt + 1 s</c>), one that ends late only waits. It has no solo table
+    /// (<see cref="XiDachVariant.HasSolo"/>): the solo values are Hoàng Gia's, never read.
+    /// </summary>
+    public static XiDachTimings AutoDrawTo21 { get; } = new()
+    {
+        Betting = TimeSpan.FromSeconds(15),
+        Draw = TimeSpan.FromSeconds(20),
+        DrawEarliestEnd = TimeSpan.FromSeconds(3.5),
+        DrawQuiet = TimeSpan.FromSeconds(3.5),
+        AutoDrawLead = TimeSpan.FromSeconds(6),
+        NaturalDraw = TimeSpan.FromSeconds(5),
+        SoloTurn = TimeSpan.FromSeconds(15),
+        SoloAfterDraw = TimeSpan.FromSeconds(2.5),
+        SoloAfterStand = TimeSpan.FromSeconds(0.5),
+        Result = TimeSpan.FromSeconds(2),
+        End = TimeSpan.FromSeconds(1),
+        HostMargin = TimeSpan.FromSeconds(1),
+        SoloStart = TimeSpan.FromSeconds(1),
+        PublicStart = TimeSpan.FromSeconds(2),
+        SoloEndBetting = TimeSpan.FromSeconds(0.5),
+        PublicEndBetting = TimeSpan.FromSeconds(1),
+        SoloDealStepSeconds = 0.15,
+        SoloDealFlightSeconds = 0.6,
+        PublicDealStepSeconds = 0.3,
+        PublicDealFlightSeconds = 1.6,
+        DealTailSeconds = 0.5,
+        SoloHostLead = TimeSpan.FromSeconds(1.3),
+        PublicHostLead = TimeSpan.FromSeconds(2),
+        RevealStep = TimeSpan.FromSeconds(1),
+        DrawStep = TimeSpan.FromSeconds(1.5),
+        CheckStep = TimeSpan.FromSeconds(2),
+        SoloFinishSeconds = 3,
+        PublicFinishSeconds = 5,
+        DoubleLossFinishSeconds = 1.5,
+    };
+
     /// <summary>Phase 4 — the rules image: "Thời gian đặt cược (15s)"; a solo table's countdown (<c>bcs</c>) too.</summary>
     public required TimeSpan Betting { get; init; }
 

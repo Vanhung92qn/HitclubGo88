@@ -34,8 +34,9 @@ public sealed class XiDachHostingTests
         foreach (var part in OwnParts)
         {
             Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
+            // Hoàng Gia's composition registers its own gid's parts alone.
             Assert.Equal(
-                XiDachVariants.All.Select(variant => (object)variant.GameId),
+                [(object)XiDachVariants.HoangGia.GameId],
                 services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
         }
     }
@@ -45,6 +46,8 @@ public sealed class XiDachHostingTests
     {
         await using var host = await RoomHost.StartAsync();
         var services = host.Services;
+        // The versions Sunwin's host serves: Hoàng Gia. AutoDrawTo21 (2422) is no version of Sunwin's client.
+        XiDachVariant[] hosted = [XiDachVariants.HoangGia];
 
         object[] consumers =
         [
@@ -52,12 +55,12 @@ public sealed class XiDachHostingTests
             .. services.GetServices<ICc30Game>().Where(OfXiDach),
             .. services.GetServices<ICc30History>().Where(OfXiDach),
             services.GetRequiredService<XiDachHoangGiaServices>(),
-            .. XiDachVariants.All.SelectMany(variant => OwnParts.Select(part => services.GetRequiredKeyedService(part, variant.GameId))),
+            .. hosted.SelectMany(variant => OwnParts.Select(part => services.GetRequiredKeyedService(part, variant.GameId))),
         ];
         Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaNarrator);
         Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaGame);
         Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaHistory);
-        Assert.Equal(XiDachVariants.All.Length, services.GetServices<IHostedService>().Count(service => service is XiDachDriver));
+        Assert.Equal(hosted.Length, services.GetServices<IHostedService>().Count(service => service is XiDachDriver));
 
         var looked = 0;
         foreach (var consumer in consumers)

@@ -142,6 +142,7 @@ game có công tắc mà thiếu dòng.
 | Cờ Úp | 402 | [CO-UP](HOP-DONG-CO-UP.md) | [CO-UP](THIET-KE-CO-UP.md) | [CO-UP](huong-dan-thu/HUONG-DAN-THU-CO-UP.md) |
 | Blackjack | 13 | [BLACKJACK](HOP-DONG-BLACKJACK.md) | [BLACKJACK](THIET-KE-BLACKJACK.md) | |
 | Xì Dách — Hoàng Gia | 422 | [XI-HOANG-GIA](HOP-DONG-XI-HOANG-GIA.md) | [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) | |
+| Xì Dách AutoDrawTo21 — bản đời B (chống non tới 21, không bàn solo), **chỉ cho cổng đời B**: client 7994 (`ktek_rng_7994`) trên cửa cc30. Có trên mọi database, đóng (V721); dây 7994 chưa nối (bước X4). | 2422 | (bước X4) | [cong/THIET-KE-XI-DACH-DOI-B](cong/THIET-KE-XI-DACH-DOI-B.md) · [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) (luật chung của họ) | |
 
 ### 3.3 Slot, game một người, Bắn Cá
 
