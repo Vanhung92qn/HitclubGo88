@@ -1,0 +1,175 @@
+using System.Text.RegularExpressions;
+
+namespace Platform.Architecture.Tests;
+
+/// <summary>
+/// What the code has retired stays retired (docs/KE-HOACH-DON-SUNWIN.md step 0.5, §9 item 6): no retired type, folder or phrase is found
+/// in <c>backend/src</c>. A package that removes something appends its names to the lists below, one line each, with why.
+/// <list type="bullet">
+/// <item>A type: as a whole word in any file (code and comments alike), or as the name of a file (<c>Name.cs</c>, <c>Name.Part.cs</c>).</item>
+/// <item>A folder, from the repository's root: no file under it.</item>
+/// <item>A phrase: anywhere in any file, whatever the case.</item>
+/// </list>
+/// The migration history (<see cref="History"/>) is not read: every new database replays it, and it keeps the names it was written with.
+/// </summary>
+public sealed class RetiredNamesTests
+{
+    /// <summary>Retired types, and the files named after them.</summary>
+    private static readonly (string Name, string Why)[] Types =
+    [
+        ("SunwinFeed", "the Sunwin feed's relogin-seed client, replaced by the nine live games' data path (d7ba6dc3, V353)"),
+        ("SicboSockets", "the cc30 socket split out of Sicbo into its own seam (1f55a128)"),
+        ("AviatorServiceCollectionExtensions", "Aviator's registrations moved to its versions' hosting (5c4190b9)"),
+        ("LiveMaintenanceSnapshot", "gen-B Live: one narrator and one set of commands for both games (4fd9abdd)"),
+        ("TaiXiuLiveBigSmallCommands", "gen-B Live: one narrator and one set of commands for both games (4fd9abdd)"),
+        ("TaiXiuLiveBigSmallNarration", "gen-B Live: one narrator and one set of commands for both games (4fd9abdd)"),
+        ("XocDiaLiveSevenGatesCommands", "gen-B Live: one narrator and one set of commands for both games (4fd9abdd)"),
+        ("ThanTaiMachine", "Than Tai split into its family grid and its Classic version (5186076c)"),
+        ("XiDachClock", "a Xi Dach version's values come from XiDachVariants (dc15c809)"),
+        ("XiDachModule", "the Xi Dach family's host parts keyed by gid (682f5822)"),
+    ];
+
+    /// <summary>Retired folders, from the repository's root.</summary>
+    private static readonly (string Folder, string Why)[] Folders =
+    [
+        ("backend/src/Games.Slots/KimCuongAnyTwo", "Kim Cuong split into its versions' folders, KimCuong/Classic and KimCuong/AnyTwo (e498be95)"),
+    ];
+
+    /// <summary>Retired phrases.</summary>
+    private static readonly (string Phrase, string Why)[] Phrases =
+    [
+        ("live gen-B snapshots", "the request budget of the gen-B Live snapshot under maintenance, retired with it (4fd9abdd)"),
+    ];
+
+    /// <summary>Folders not read: the migration history, replayed on every new database as it was written.</summary>
+    private static readonly string[] History =
+    [
+        "backend/src/Platform.Infrastructure/Persistence/Migrations/",
+        "backend/src/Platform.Infrastructure/Persistence/Sql/",
+    ];
+
+    private static readonly HashSet<string> Skipped = new(["bin", "obj", "node_modules", "dist"], StringComparer.Ordinal);
+
+    private static readonly HashSet<string> TextExtensions = new(
+        [".cs", ".csproj", ".props", ".targets", ".json", ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".sql", ".md", ".txt", ".xml",
+         ".yml", ".yaml", ".sh", ".py"],
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A file of <c>backend/src</c> that every scan must have read: the ledger's primitives.</summary>
+    private const string KnownFile = "backend/src/Platform.Core/Ledger/LedgerPrimitives.cs";
+
+    private static readonly Lazy<IReadOnlyList<SourceFile>> Sources = new(ReadSources);
+
+    [Fact]
+    public void No_retired_type_folder_or_phrase_is_in_backend_src()
+    {
+        var sources = Sources.Value;
+
+        // The scan saw the code: the whole of backend/src but its history, a known file's text among it.
+        Assert.True(sources.Count > 1000, $"Only {sources.Count} files of backend/src were read.");
+        Assert.True(sources.Count(source => source.Text is not null) > 1000, "Too few text files were read.");
+        Assert.Contains(sources, source => source.Path == KnownFile && source.Text!.Contains("enum AccountKind", StringComparison.Ordinal));
+        Assert.DoesNotContain(sources, source => History.Any(folder => source.Path.StartsWith(folder, StringComparison.Ordinal)));
+
+        var hits = Hits(sources, Types, Folders, Phrases);
+        Assert.True(hits.Count == 0, "Retired names are back in backend/src (docs/KE-HOACH-DON-SUNWIN.md step 0.5):\n" + string.Join('\n', hits));
+    }
+
+    [Fact]
+    public void The_scan_finds_a_type_a_folder_and_a_phrase_that_are_there()
+    {
+        // The matchers themselves: names known to be there are found, each by its own rule.
+        var hits = Hits(
+            Sources.Value,
+            [("AccountKind", "a type"), ("LedgerPrimitives", "a file's name")],
+            [("backend/src/Platform.Core/Ledger", "a folder")],
+            [("ENUM ACCOUNTKIND", "a phrase, in another case")]);
+
+        Assert.Contains(hits, hit => hit.StartsWith(KnownFile + ": type AccountKind", StringComparison.Ordinal));
+        Assert.Contains(hits, hit => hit.StartsWith(KnownFile + ": file named LedgerPrimitives", StringComparison.Ordinal));
+        Assert.Contains(hits, hit => hit.StartsWith(KnownFile + ": folder backend/src/Platform.Core/Ledger", StringComparison.Ordinal));
+        Assert.Contains(hits, hit => hit.StartsWith(KnownFile + ": phrase \"ENUM ACCOUNTKIND\"", StringComparison.Ordinal));
+
+        // A type is a whole word: a longer name that starts with it is another type.
+        Assert.DoesNotContain(Hits(Sources.Value, [("AccountKin", "a prefix")], [], []), hit => hit.StartsWith(KnownFile, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Every_retired_name_is_listed_once()
+    {
+        var names = Types.Select(entry => entry.Name).Concat(Folders.Select(entry => entry.Folder)).Concat(Phrases.Select(entry => entry.Phrase)).ToList();
+        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(Folders, entry => Assert.StartsWith("backend/src/", entry.Folder, StringComparison.Ordinal));
+        Assert.All(Types, entry => Assert.Matches("^[A-Za-z_][A-Za-z0-9_]*$", entry.Name));
+    }
+
+    /// <summary>Each file that names one of the retired entries, as "path: kind name (why)".</summary>
+    private static List<string> Hits(
+        IReadOnlyList<SourceFile> sources,
+        IReadOnlyList<(string Name, string Why)> types,
+        IReadOnlyList<(string Folder, string Why)> folders,
+        IReadOnlyList<(string Phrase, string Why)> phrases)
+    {
+        var words = types.Select(type => (type.Name, type.Why, Word: new Regex($@"(?<![A-Za-z0-9_]){Regex.Escape(type.Name)}(?![A-Za-z0-9_])", RegexOptions.CultureInvariant)))
+            .ToList();
+        var hits = new List<string>();
+        foreach (var source in sources)
+        {
+            var fileName = source.Path[(source.Path.LastIndexOf('/') + 1)..];
+            foreach (var (name, why, word) in words)
+            {
+                if (source.Text is { } text && word.IsMatch(text))
+                {
+                    hits.Add($"{source.Path}: type {name} ({why})");
+                }
+
+                if (string.Equals(fileName.Split('.')[0], name, StringComparison.Ordinal))
+                {
+                    hits.Add($"{source.Path}: file named {name} ({why})");
+                }
+            }
+
+            hits.AddRange(folders.Where(folder => source.Path.StartsWith(folder.Folder + "/", StringComparison.Ordinal))
+                .Select(folder => $"{source.Path}: folder {folder.Folder} ({folder.Why})"));
+            if (source.Text is { } content)
+            {
+                hits.AddRange(phrases.Where(phrase => content.Contains(phrase.Phrase, StringComparison.OrdinalIgnoreCase))
+                    .Select(phrase => $"{source.Path}: phrase \"{phrase.Phrase}\" ({phrase.Why})"));
+            }
+        }
+
+        return hits;
+    }
+
+    /// <summary>Every file of <c>backend/src</c> but the build's, the packages' and the migration history: its path, and its text when it is one.</summary>
+    private static List<SourceFile> ReadSources()
+    {
+        var files = new List<SourceFile>();
+        var pending = new Stack<DirectoryInfo>([new DirectoryInfo(Path.Combine(RepositoryLayout.BackendRoot, "src"))]);
+        while (pending.TryPop(out var folder))
+        {
+            foreach (var child in folder.EnumerateDirectories())
+            {
+                if (!Skipped.Contains(child.Name))
+                {
+                    pending.Push(child);
+                }
+            }
+
+            foreach (var file in folder.EnumerateFiles())
+            {
+                var path = RepositoryLayout.Relative(file.FullName);
+                if (History.Any(history => path.StartsWith(history, StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                files.Add(new SourceFile(path, TextExtensions.Contains(file.Extension) ? File.ReadAllText(file.FullName) : null));
+            }
+        }
+
+        return files;
+    }
+
+    private sealed record SourceFile(string Path, string? Text);
+}
