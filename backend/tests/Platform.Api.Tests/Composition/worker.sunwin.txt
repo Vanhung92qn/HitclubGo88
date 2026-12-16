@@ -110,26 +110,23 @@ Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #11: Singleton in
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #12: Singleton instance Platform.Infrastructure.Reconciliation.AviatorReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #13: Singleton instance Platform.Infrastructure.Reconciliation.Cc30SlotReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #14: Singleton instance Platform.Infrastructure.Reconciliation.SlotDayReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #15: Singleton instance Platform.Infrastructure.Reconciliation.CoUpReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #16: Singleton instance Platform.Infrastructure.Reconciliation.LoDeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #17: Singleton instance Platform.Infrastructure.Reconciliation.BaccaratReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #18: Singleton instance Platform.Infrastructure.Reconciliation.SlotsReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #19: Singleton instance Platform.Infrastructure.Reconciliation.RouletteReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #20: Singleton instance Platform.Infrastructure.Reconciliation.BlackjackReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #21: Singleton instance Platform.Infrastructure.Reconciliation.KenoReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #22: Singleton instance Platform.Infrastructure.Reconciliation.KenoTwentyOfEightyReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #23: Singleton instance Platform.Infrastructure.Reconciliation.LiveReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #24: Singleton instance Platform.Infrastructure.Reconciliation.LiveTipsReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #25: Singleton instance Platform.Infrastructure.Reconciliation.LiveJackpotReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #26: Singleton instance Platform.Infrastructure.Reconciliation.XiDachReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #27: Singleton instance Platform.Infrastructure.Reconciliation.PokerAofReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #28: Singleton instance Platform.Infrastructure.Reconciliation.ChanReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.BanCaReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #30: Singleton instance Platform.Infrastructure.Reconciliation.CrowdReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #31: Singleton instance Platform.Infrastructure.Reconciliation.SafeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #32: Singleton instance Platform.Infrastructure.Reconciliation.AdminMoneyReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #33: Singleton instance Platform.Infrastructure.Reconciliation.GiftcodeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #34: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #15: Singleton instance Platform.Infrastructure.Reconciliation.LoDeReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #16: Singleton instance Platform.Infrastructure.Reconciliation.BaccaratReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #17: Singleton instance Platform.Infrastructure.Reconciliation.SlotsReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #18: Singleton instance Platform.Infrastructure.Reconciliation.RouletteReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #19: Singleton instance Platform.Infrastructure.Reconciliation.KenoReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #20: Singleton instance Platform.Infrastructure.Reconciliation.KenoTwentyOfEightyReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #21: Singleton instance Platform.Infrastructure.Reconciliation.LiveReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #22: Singleton instance Platform.Infrastructure.Reconciliation.LiveTipsReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #23: Singleton instance Platform.Infrastructure.Reconciliation.LiveJackpotReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #24: Singleton instance Platform.Infrastructure.Reconciliation.XiDachReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #25: Singleton instance Platform.Infrastructure.Reconciliation.PokerAofReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #26: Singleton instance Platform.Infrastructure.Reconciliation.BanCaReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #27: Singleton instance Platform.Infrastructure.Reconciliation.CrowdReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #28: Singleton instance Platform.Infrastructure.Reconciliation.SafeReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.AdminMoneyReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #30: Singleton instance Platform.Infrastructure.Reconciliation.GiftcodeReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #31: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #0: Singleton instance Platform.Infrastructure.Reconciliation.GameSwitchesReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #1: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #2: Singleton instance Platform.Infrastructure.Reconciliation.Cc30SlotReconciliation
@@ -188,7 +185,6 @@ Platform.Infrastructure.Tables.ITableSlots #0: Singleton factory Platform.Infras
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
 ## commands: what the worker says it has
 bot-report
-chan-void
 create-account
 create-bots
 create-crowd
