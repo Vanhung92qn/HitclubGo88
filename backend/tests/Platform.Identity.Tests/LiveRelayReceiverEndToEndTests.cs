@@ -414,6 +414,102 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// A source that ignores the games its receiver names hands every game it has (the Sunwin stack's source: the cleanup plan's R1,
+    /// docs/KE-HOACH-DON-SUNWIN.md step 0.3). A receiver that serves fewer games — the four the cleanup drops gone, as after its package
+    /// 2G — and whose database refuses them, as after its step 4: their rows are passed over and never written, the served games' rows are
+    /// written, the passing over is logged with its games, and the cursor goes on.
+    /// </summary>
+    [Fact]
+    public async Task Rows_of_games_the_receiver_does_not_serve_are_passed_over_and_logged_and_its_cursor_goes_on()
+    {
+        int[] dropped = [305, 306, 325, 329];
+        var served = LiveFakeFeed.Games.Except(dropped).ToHashSet();
+        var logs = new CapturedLogs();
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        await using var host = Timed(api);
+        await using var receiver = await fixture.CreateDatabaseAsync();
+        var key = (await new LiveRelayConsumers(api.Db.App).AddAsync("vps-2", Ct))!;
+        var dealer = new LiveRoundStore(api.Db.App);
+        var vault = new LiveTokenVault(api.Db.App);
+        var volta = new VoltaMatchStore(api.Db.App);
+        var now = DateTimeOffset.UtcNow;
+        // A row of each kind for a dropped game and for a served one.
+        foreach (var game in new[] { 305, GameId })
+        {
+            await dealer.OpenAsync(game, 1, now, now.AddMinutes(1), 60, false, "Lan", Ct);
+            await vault.WriteVideoTokenAsync(
+                new LiveVideoToken(game, "Nanocosmos", $"stream-{game}", "ticket", now, now.AddMinutes(20), now.AddMinutes(30), "https://player.example/stream", null),
+                Ct);
+        }
+
+        foreach (short game in new short[] { 325, 313 })
+        {
+            await volta.RecordMatchAsync(
+                VoltaMatchSighting.Of(game, 406203, "Napoli", "Tottenham", now, null, "https://logo/home.png", null, null, "6ad3c6ba", "_{1,0}_", null)!, Ct);
+            await volta.RecordFrameAsync(game, "https://player/", Ct);
+        }
+
+        // The receiver's database admits its served games only.
+        var admitted = string.Join(", ", served.Order());
+        await ExecuteAsOwnerAsync(
+            receiver,
+            $"""
+            ALTER TABLE game.live_round DROP CONSTRAINT ck_live_round_game, ADD CONSTRAINT ck_live_round_game CHECK (game_id IN ({admitted}));
+            ALTER TABLE game.live_video_token DROP CONSTRAINT ck_live_video_token_game, ADD CONSTRAINT ck_live_video_token_game CHECK (game_id IN ({admitted}));
+            ALTER TABLE game.volta_match DROP CONSTRAINT volta_match_game_id_check, ADD CONSTRAINT volta_match_game_id_check CHECK (game_id IN ({admitted}));
+            ALTER TABLE game.volta_feed DROP CONSTRAINT volta_feed_game_id_check, ADD CONSTRAINT volta_feed_game_id_check CHECK (game_id IN ({admitted}));
+            """);
+        using var loggers = LoggerFactory.Create(builder => builder.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+        var line = new Line(host) { WithoutGames = true };
+        var client = Client(receiver, line, key, logger: loggers.CreateLogger<LiveRelayClient>(), served: served);
+        await client.StartAsync(Ct);
+        try
+        {
+            const string ServedRows =
+                """
+                SELECT concat_ws(' ',
+                  (SELECT string_agg(concat(game_id, ':', session_id), ',' ORDER BY game_id, session_id) FROM game.live_round),
+                  (SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.live_video_token),
+                  (SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.volta_match),
+                  (SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.volta_feed))
+                """;
+            await UntilAsync(
+                async () => await receiver.ScalarAsync<string>(ServedRows) == $"{GameId}:1 {GameId} 313 313"
+                            && await receiver.ScalarAsync<long>("SELECT count(*) FROM game.live_relay_cursor") == 1,
+                "the served games' rows on the receiver, and its cursor saved", seconds: 30);
+            var first = await receiver.ScalarAsync<string>("SELECT cursor FROM game.live_relay_cursor");
+
+            // The source's next rounds: the served one written, the dropped one passed over, the cursor past both.
+            await dealer.OpenAsync(305, 2, now, now.AddMinutes(1), 60, false, "Lan", Ct);
+            await dealer.OpenAsync(GameId, 2, now, now.AddMinutes(1), 60, false, "Lan", Ct);
+            await UntilAsync(
+                async () => await receiver.ScalarAsync<string>(ServedRows) == $"{GameId}:1,{GameId}:2 {GameId} 313 313"
+                            && await receiver.ScalarAsync<string>("SELECT cursor FROM game.live_relay_cursor") != first,
+                "the next served round on the receiver, and its cursor past it", seconds: 30);
+
+            Assert.Contains(line.Queries, query => !query.Contains(LiveRelayGames.QueryName + "=", StringComparison.Ordinal));
+            Assert.Equal(
+                "0 0 0 0",
+                await receiver.ScalarAsync<string>(
+                    """
+                    SELECT concat_ws(' ',
+                      (SELECT count(*) FROM game.live_round WHERE game_id IN (305, 306, 325, 329)),
+                      (SELECT count(*) FROM game.live_video_token WHERE game_id IN (305, 306, 325, 329)),
+                      (SELECT count(*) FROM game.volta_match WHERE game_id IN (305, 306, 325, 329)),
+                      (SELECT count(*) FROM game.volta_feed WHERE game_id IN (305, 306, 325, 329)))
+                    """));
+        }
+        finally
+        {
+            await client.StopAsync(CancellationToken.None);
+        }
+
+        // The first read's four rows of the dropped games, logged with their games; no read failed.
+        Assert.Contains(logs.Messages, m => m.Contains("Live relay: 4 row(s) of games this server does not serve (305,325) passed over", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Messages, m => m.Contains("a read or its rows failed", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task A_source_restored_into_a_new_cluster_has_its_full_read_applied_over_the_receivers_marks()
     {
@@ -457,15 +553,21 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         api.WithWebHostBuilder(web => web.ConfigureServices(
             services => services.AddSingleton(new LiveRelayTimings(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)))));
 
-    private static LiveRelayApplier Applier(TestDatabase receiver) =>
-        new(new LiveRoundStore(receiver.App), new LiveTokenVault(receiver.App), new VoltaMatchStore(receiver.App));
+    private static LiveRelayApplier Applier(TestDatabase receiver, IReadOnlySet<int>? served = null) =>
+        new(new LiveRoundStore(receiver.App), new LiveTokenVault(receiver.App), new VoltaMatchStore(receiver.App)) { Served = served ?? LiveFakeFeed.Games };
 
     private static LiveRelayClient Client(
-        TestDatabase receiver, Line line, string key, TimeProvider? time = null, NpgsqlDataSource? dataSource = null, ILogger<LiveRelayClient>? logger = null) =>
+        TestDatabase receiver,
+        Line line,
+        string key,
+        TimeProvider? time = null,
+        NpgsqlDataSource? dataSource = null,
+        ILogger<LiveRelayClient>? logger = null,
+        IReadOnlySet<int>? served = null) =>
         new(
             dataSource ?? receiver.App,
             new OneClient(new HttpClient(line)),
-            Applier(receiver),
+            Applier(receiver, served),
             new VoltaMatchStore(receiver.App),
             Options.Create(new LiveOptions { Mode = LiveMode.Relay, Relay = { Url = "http://localhost", Key = key } }),
             time ?? TimeProvider.System,
@@ -572,6 +674,9 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
 
         public volatile bool Cut;
 
+        /// <summary>Whether the source is sent no list of the receiver's games: a source older than the list, or one that ignores it.</summary>
+        public bool WithoutGames { get; init; }
+
         /// <summary>A reply of the test's own, given once in place of the source's.</summary>
         public Func<HttpResponseMessage>? Answer { get; set; }
 
@@ -587,6 +692,12 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
+            if (WithoutGames && request.RequestUri is { } uri)
+            {
+                var kept = uri.Query.TrimStart('?').Split('&').Where(item => !item.StartsWith(LiveRelayGames.QueryName + "=", StringComparison.Ordinal));
+                request.RequestUri = new UriBuilder(uri) { Query = string.Join('&', kept) }.Uri;
+            }
+
             Queries.Enqueue(request.RequestUri?.Query ?? "");
             if (Cut)
             {

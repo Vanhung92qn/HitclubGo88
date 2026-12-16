@@ -21,8 +21,9 @@ are not checked: that repository is not tracked here.
 
 It also checks the map, docs/README.md:
 
-  4. its game catalog (section 3) has one row for every game the migrations give a switch
-     (INSERT INTO game.game_switch), and no row for a game without one;
+  4. its game catalog (section 3) has one row for every game the migrations leave a switch (the games
+     an INSERT INTO game.game_switch gives one, less those a DELETE FROM game.game_switch takes away),
+     and no row for a game without one;
   5. it links every doc directly in docs/ and in docs/huong-dan-thu/.
 
 Prints how many pointers of each kind it read and every dangling one as file:line. Exits 1 when a
@@ -75,6 +76,9 @@ MAP = "docs/README.md"
 MIGRATIONS = "backend/src/Platform.Infrastructure/Persistence/Sql"
 SWITCH_INSERT = re.compile(r"INSERT INTO game\.game_switch\b(.*?);", re.IGNORECASE | re.DOTALL)
 SWITCH_ROW = re.compile(r"\(\s*(\d+)\s*(?:,\s*(?:true|false)\b|\))", re.IGNORECASE)  # "(100, true, …" or "(305)"
+SWITCH_DELETE = re.compile(r"DELETE FROM game\.game_switch\b(.*?);", re.IGNORECASE | re.DOTALL)
+# What a switch's DELETE may say: "WHERE game_id = 501" or "WHERE game_id IN (501, 508)". Anything else takes away games unknown.
+DELETED_GAMES = re.compile(r"\s*WHERE\s+game_id\s*(?:=\s*(\d+)|IN\s*\(\s*(\d+(?:\s*,\s*\d+)*)\s*\))\s*", re.IGNORECASE)
 GIDS = re.compile(r"\d+(?:\s*·\s*\d+)*")
 
 
@@ -122,13 +126,24 @@ def van_hanh_sections(text: str) -> set[str]:
     return {m.group(1) for m in re.finditer(r"^##\s+(\d+)\.", text, re.MULTILINE)}
 
 
-def switched_games(root: Path) -> set[int]:
-    """Every game the migrations give a switch: the ids in their INSERT INTO game.game_switch statements."""
-    games: set[int] = set()
+def switched_games(root: Path, problems: list[str]) -> set[int]:
+    """Every game the migrations leave a switch: the ids their INSERT INTO game.game_switch statements give one, less the ids
+    their DELETE FROM game.game_switch statements take away (a game's switch, once deleted, is never given again: its id is
+    not reused). A DELETE of another form than DELETED_GAMES reads goes into problems: what it takes away is unknown."""
+    inserted: set[int] = set()
+    deleted: set[int] = set()
     for sql in sorted((root / MIGRATIONS).glob("V*.sql")):
-        for m in SWITCH_INSERT.finditer(sql.read_text(encoding="utf-8")):
-            games.update(int(g) for g in SWITCH_ROW.findall(m.group(1)))
-    return games
+        text = sql.read_text(encoding="utf-8")
+        for m in SWITCH_INSERT.finditer(text):
+            inserted.update(int(g) for g in SWITCH_ROW.findall(m.group(1)))
+        for m in SWITCH_DELETE.finditer(text):
+            where = DELETED_GAMES.fullmatch(m.group(1))
+            if where is None:
+                problems.append(f"{MIGRATIONS}/{sql.name}: a DELETE FROM game.game_switch not of the form "
+                                f"\"WHERE game_id = n\" or \"WHERE game_id IN (n, ...)\"")
+                continue
+            deleted.update(int(g) for g in re.findall(r"\d+", where.group(1) or where.group(2)))
+    return inserted - deleted
 
 
 def catalog_games(text: str) -> list[int]:
@@ -146,7 +161,7 @@ def check_map(root: Path, files: list[str], seen: Counter) -> list[str]:
     """What the map misses: a game with a switch and no catalog row (or the other way), a doc it does not link."""
     text = (root / MAP).read_text(encoding="utf-8")
     missing: list[str] = []
-    switched = switched_games(root)
+    switched = switched_games(root, missing)
     listed = catalog_games(text)
     seen["switched game"] = len(switched)
     seen["catalog game"] = len(listed)
