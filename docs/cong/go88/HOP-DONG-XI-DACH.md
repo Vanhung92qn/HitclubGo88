@@ -508,7 +508,14 @@ Chỗ mã client không buộc một cách duy nhất; server chọn như sau. M
 | Chat | `chat-message` trên kênh `/p-<tableId>`, `content` = `userId:::chữ`; 100 ký tự, 2 s một dòng; không giữ lịch sử | KI:580-587; KNS:1141-1162, :1417-1420; client không hỏi `get-chat-history` |
 | Khách, bot | Không có. Bật `XiDach:AutoDrawTo21:Bots:Enabled` ⇒ host từ chối khởi động; góc nhìn ném lỗi nếu gặp khách | Khung chưa có dòng khách; nợ ghi ở NHAT-KY |
 | Cổng | Hitclub và Go88 cùng dây ⇒ 2422 chạy ở cả hai (`WireDialects.GamesOf`) | §9 CLAUDE.md: công tắc của cổng, không rẽ nhánh theo tên |
+| Game khác trên cửa | Socket cc30 của cổng đời B chỉ được giao game của cổng (`ICc30Dialect.Serves` = `WireDialects.GamesOf`: 2422). Lệnh nêu game cc30 khác mà host lắp cho dòng (Sicbo 3979, Xì Hoàng Gia 3966, Baccarat, slot…) không gặp game nào ⇒ bỏ qua, dù công tắc của nó mở. Cửa Sunwin vẫn phục vụ mọi game | `/socket.io/*` trên origin đời B tới thẳng cửa cc30 (Caddy `@genbCc30Socket`); DB cổng dựng mới có thể mở công tắc các game đó. Bài: `Cc30DoorTests.A_generation_B_door_serves_its_portals_own_game_alone` (soát của lead 16/12) |
+| Chống non lạ | `maxScore` không phải số nguyên vừa `int`, hoặc bật mà không có `maxScore` ⇒ từ chối như 22: không ghi gì, trả cài đặt đã lưu. Tắt thì không cần `maxScore` | Trước đây cả hai bị lưu im lặng thành 16 (soát của lead 16/12) |
 
-**Rủi ro còn lại (nợ):** lệnh rút và dằn không mang `gn`. Gửi lại cùng `commandId` sau khi nối lại, tới muộn sang pha rút của ván sau, sẽ
+**Rủi ro còn lại (nợ):**
+
+- **Cược ma** (soát của lead 16/12): chặn T1 chỉ nhớ `commandId` đã có dòng cược. Lần gửi đầu bị từ chối mà không ghi gì (sai pha, không
+  có gì mới) rồi client gửi lại muộn sang pha cược của ván sau ⇒ thành cược mới ở ván đó. Tiền chỉ trừ một lần, nhưng người chơi thấy một
+  cược mình tưởng đã hỏng. Thiết kế §8.8.
+- Lệnh rút và dằn không mang `gn`. Gửi lại cùng `commandId` sau khi nối lại, tới muộn sang pha rút của ván sau, sẽ
 được xử ở ván đó (khoá chống trùng tính theo ván). Chỉ xảy ra khi lần gửi lại tới muộn hơn khoảng cách giữa hai pha rút (≥ ~30 s: kết
 thúc ván, pha cược 15 s, chia bài); client gửi lại cùng `commandId` cả sau khi nối lại (T1). Bản sửa cần một dấu ván trong lệnh hoặc khoá theo người.

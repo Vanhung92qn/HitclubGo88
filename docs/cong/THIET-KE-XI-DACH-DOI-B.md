@@ -280,7 +280,11 @@ nên ràng buộc cả họ không chặn ai. Đề xuất giữ, vì ít đổi
 ### 8.8 Chặn gửi lại sang ván khác (T1)
 
 Kiểm dưới khoá dòng bàn bằng chỉ mục `xidach_bet (player_id, command_id)`. Áp cho **mọi** bản của họ: với 422 vô hại (`commandId` là uuid
-mỗi lệnh). Cách khác: chỉ áp cho bản mới.
+mỗi lệnh: client Sunwin sinh nó bằng `(0, a.uuid)()` rồi gán vào trường `commandId` của lệnh, `game-network.ts:301-302` — kho lưu
+`Client/assets/_restored_scripts/_chunks_common/`; gửi lại giữ nguyên nó, :338-352; đã đọc lại 16/12). Cách khác: chỉ áp cho bản mới.
+Giới hạn (soát của lead 16/12): chặn chỉ nhớ `commandId` ĐÃ có dòng cược. Lần gửi đầu bị từ chối mà không ghi gì (sai pha, không có gì
+mới) rồi client gửi lại muộn sang pha cược của ván sau ⇒ thành một cược mới ở ván đó (trừ một lần, nhưng người chơi thấy "cược ma"). Ghi
+nợ ở hợp đồng §11, cùng mục rút/dằn không mang `gn`.
 
 ### 8.9 Thời lượng pha của 2422 (đề xuất, chốt bằng client thật ở X5)
 
