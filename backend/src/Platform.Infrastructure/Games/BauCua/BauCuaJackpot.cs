@@ -25,6 +25,20 @@ public static class BauCuaJackpotPattern
         return reels ? [gate, gate, gate, gate, gate] : [gate, gate, gate];
     }
 
+    /// <summary>
+    /// FourReels' result for <paramref name="gate"/> (2012; docs/cong/go88/HOP-DONG-BAU-CUA.md §9.2, §10): the round's
+    /// <paramref name="dice"/> as they are — drawn, or set — then the gate's animal on the four mini-slot cells, seven numbers.
+    /// </summary>
+    public static IReadOnlyList<int> ResultsOf(int gate, Dice dice)
+    {
+        if (!Gates.IsValid(gate))
+        {
+            throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Bầu Cua gate is 0 to 5.");
+        }
+
+        return [(int)dice.First, (int)dice.Second, (int)dice.Third, gate, gate, gate, gate];
+    }
+
     /// <summary>The dice of <paramref name="gate"/>'s pattern.</summary>
     public static Dice DiceOf(int gate)
     {
@@ -37,9 +51,15 @@ public static class BauCuaJackpotPattern
 /// Bầu Cua's part of an operator's ask (<see cref="IJackpotRoundAsker"/>) for both its versions: the version's round open now
 /// — betting not yet closed on the database's clock — held FOR SHARE as a bet batch holds it (the round's close waits for this
 /// ask, then reads it, V032), and whether any position is in it already: any account with a wallet that bet. A version with
-/// slot reels (<paramref name="reelGames"/>, Lộc Thú) asks only of a round drawn with them: its pattern is five animals.
+/// slot reels (<paramref name="reelGames"/>, Lộc Thú) asks only of a round drawn with them: its pattern is five animals. A version
+/// whose jackpot is shared with the real players (<paramref name="sharingGames"/>, FourReels: docs/THIET-KE-HU.md version 2) is
+/// asked whoever bet: no wallet cancels its ask.
 /// </summary>
-public sealed class BauCuaJackpotAsker(NpgsqlDataSource dataSource, IReadOnlyCollection<short> games, IReadOnlyCollection<short>? reelGames = null) : IJackpotRoundAsker
+public sealed class BauCuaJackpotAsker(
+    NpgsqlDataSource dataSource,
+    IReadOnlyCollection<short> games,
+    IReadOnlyCollection<short>? reelGames = null,
+    IReadOnlyCollection<short>? sharingGames = null) : IJackpotRoundAsker
 {
     public IReadOnlyCollection<short> Games { get; } = games;
 
@@ -90,7 +110,9 @@ public sealed class BauCuaJackpotAsker(NpgsqlDataSource dataSource, IReadOnlyCol
             }
         }
 
-        var asked = await JackpotStore.AskWithinAsync(connection, transaction, gameId, roundId, gn, gate, by, note, wallets, cancellationToken).ConfigureAwait(false);
+        var asked = await JackpotStore.AskWithinAsync(
+                connection, transaction, gameId, roundId, gn, gate, by, note, wallets && sharingGames?.Contains(gameId) != true, cancellationToken)
+            .ConfigureAwait(false);
         if (asked.Pop is not null)
         {
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);

@@ -33,7 +33,7 @@ public sealed partial class SocketGatewayTests
             finish: TimeSpan.FromMilliseconds(500)),
         MinimumStake: 1_000,
         GateLimits.Default,
-        Reels: true);
+        Reels: ReelLayout.Two);
 
     [Theory]
     [MemberData(nameof(BothCodecs))]

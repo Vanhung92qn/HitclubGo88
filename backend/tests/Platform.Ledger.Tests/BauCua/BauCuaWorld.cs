@@ -1,4 +1,5 @@
 using Games.BauCua;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -25,8 +26,8 @@ internal sealed class BauCuaWorld
     /// <summary>Bầu Cua Classic, the one V028 adds: a second version of the family on the same tables.</summary>
     public const short ClassicGameId = 12;
 
-    private BauCuaWorld(TestDatabase db, short game)
-        : this(db, game, new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, game))
+    private BauCuaWorld(TestDatabase db, short game, ReelLayout layout, IConfiguration? configuration)
+        : this(db, game, new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, game, configuration, layout: layout))
     {
     }
 
@@ -48,10 +49,15 @@ internal sealed class BauCuaWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<BauCuaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, short game = GameId)
+    /// <summary>
+    /// The world of <paramref name="game"/>, its switch opened; its store draws the version's <paramref name="layout"/> of reels
+    /// (FourReels, 2012: <see cref="ReelLayout.Four"/>) and reads the admin's levers from <paramref name="configuration"/>.
+    /// </summary>
+    public static async Task<BauCuaWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, short game = GameId, ReelLayout layout = ReelLayout.None, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
-        return new BauCuaWorld(db, game);
+        return new BauCuaWorld(db, game, layout, configuration);
     }
 
     /// <summary>A world over a store the test builds itself — a version with bonus cells, levers, a scripted draw — for <paramref name="game"/>.</summary>

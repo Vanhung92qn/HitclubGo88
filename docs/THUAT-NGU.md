@@ -882,5 +882,7 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | máy bay đã qua giờ nổ mà ván chưa quyết toán (người kể thôi kể chuyến bay; đọc bằng đồng hồ DB) / lệnh của chính một người trong ván, kèm hệ số tự chốt (`pP` của ảnh chụp) | `AviatorRoundView.Down` / `AviatorOwnBet` (`IAviatorRoundStore.ReadOwnBetsAsync`) | | hỏi lại tiền Aviator cùng khoá khi kết quả không rõ (tầng họ, hai bản dùng chung) / quyết toán của người lái bị giữ trễ (bài test) | `AviatorRetry.AskAsync` / `LateSettle` |
 | Bầu Cua bản Hitclub/Go88 (mã chuẩn 2012, gid client 14; một phòng nhà cái trên socket card đời B, hũ nổ khi bốn ô mini slot cùng một con, hũ bản 2) / bốn ô mini slot của một ván (rút cùng xí ngầu lúc mở ván; trùng cả bốn thì rút lại, chỉ ván nổ mới trùng) | `FourReels` / `BauCuaFourReels` (`Games.BauCua.FourReels`; `Draw`, `Popped`, `AllAlike`) | | bố cục cuộn của một bản (không cuộn · hai cuộn Lộc Thú · bốn ô) | `ReelLayout` (`None` · `Two` · `Four`) |
 )
+| kết quả của một lần nổ 2012 (ba xí ngầu như đã rút hay đã ép, rồi bốn ô = con của cửa nổ: bảy số) / bốn ô của một ván trong kho ván (hai cuộn Lộc Thú, hay bốn ô của 2012) | `BauCuaJackpotPattern.ResultsOf` / `BauCuaReels` (`Third`, `Fourth`, `Of`, `Animals`) | | các bản Bầu Cua chia hũ cho người thật (hũ bản 2: ví cược cửa nổ không huỷ lệnh nổ) / khoá ván của bản bốn ô (lệnh nổ chỉ đặt bốn ô, không đụng xí ngầu) | `BauCuaJackpotAsker` (`sharingGames`) / `BauCuaRoundStore.Layout` (`ReelLayout.Four`) |
+)
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

@@ -1,4 +1,5 @@
 using Games.BauCua;
+using Games.BauCua.FourReels;
 using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.BauCua;
@@ -17,14 +18,23 @@ public enum BauCuaRoundStatus : short
 public sealed record BauCuaLease(string Host, Guid HolderId, long Epoch);
 
 /// <summary>
-/// Lộc Thú's two slot reels of a round (the "minislot"): drawn at the open with the dice and kept on the round's row (V032).
+/// The slot reels of a round (the "minislot"), drawn at the open with the dice and kept on the round's row: Lộc Thú's two
+/// (V032), or FourReels' four (2012, V640: <see cref="Third"/> and <see cref="Fourth"/>, both or neither).
 /// </summary>
-public readonly record struct BauCuaReels(Animal First, Animal Second);
+public readonly record struct BauCuaReels(Animal First, Animal Second, Animal? Third = null, Animal? Fourth = null)
+{
+    /// <summary>FourReels' four cells, as its rules drew them (<see cref="BauCuaFourReels.Draw"/>).</summary>
+    public static BauCuaReels Of(BauCuaFourReels cells) => new(cells.First, cells.Second, cells.Third, cells.Fourth);
+
+    /// <summary>Every cell, in order: two, or four.</summary>
+    public IReadOnlyList<Animal> Animals => Third is { } third && Fourth is { } fourth ? [First, Second, third, fourth] : [First, Second];
+}
 
 /// <summary>
 /// A round as its row has it: the three animals — and Lộc Thú's two reels, none for the classic's rounds and the rounds
 /// before V032 — are drawn at the open and never change, but for the jackpot's one exception: a round without any position
-/// whose operator's ask popped lays the asked gate's pattern at its close (V032, docs/THIET-KE-HU.md model A).
+/// whose operator's ask popped lays the asked gate's pattern at its close (V032, docs/THIET-KE-HU.md model A). FourReels' four
+/// cells (2012, V640) are the other: a popped ask lays its gate's animal on all four at the close, over any bets, the dice kept.
 /// </summary>
 public sealed record BauCuaRoundRecord(
     long Id,

@@ -28,9 +28,15 @@ namespace Platform.Infrastructure.Games.BauCua;
 /// <see cref="RoundRules.Settle"/>. Unlike Sicbo there is no bonus and no MD5. Unlike Sicbo (cc30, totals) a Bau Cua bet
 /// ADDS to a gate; a request names what it adds, and a resend is met by its (round, player, idx) already being in the round.
 /// Times that decide a round are the database's (<c>clock_timestamp()</c>).
+/// <para>
+/// <paramref name="layout"/> is the version's slot reels. <see cref="ReelLayout.Four"/> (FourReels, 2012; docs/cong/go88/HOP-DONG-BAU-CUA.md
+/// §19 H3) opens every round with four cells and runs its jackpot as version 2 (docs/THIET-KE-HU.md §4–§6): a pop lays its gate's
+/// animal on the four cells over any bets, the dice kept, and is shared with the real players on its gate, paid at the settlement.
+/// </para>
 /// </remarks>
 /// <param name="bonus">The Bonus version's setting (BauCuaRoundStore.Bonus.cs); null for a version without bonus cells.</param>
 /// <param name="draws">Where the bonus cells are drawn from; the cryptographic source when null.</param>
+/// <param name="layout">The version's slot reels: none (the classic, the Bonus version), Lộc Thú's two, FourReels' four.</param>
 public sealed partial class BauCuaRoundStore(
     NpgsqlDataSource dataSource,
     PostgresLedger ledger,
@@ -38,10 +44,17 @@ public sealed partial class BauCuaRoundStore(
     short gameId,
     IConfiguration? configuration = null,
     BonusSetting? bonus = null,
-    IRandomSource? draws = null) : IBauCuaRoundStore
+    IRandomSource? draws = null,
+    ReelLayout layout = ReelLayout.None) : IBauCuaRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
+
+    /// <summary>The version's slot reels: none (the classic), Lộc Thú's two, or FourReels' four.</summary>
+    public ReelLayout Layout { get; } = Enum.IsDefined(layout) ? layout : throw new ArgumentOutOfRangeException(nameof(layout), layout, "Not a reel layout.");
+
+    // FourReels: four cells, and the jackpot of version 2.
+    private bool FourReels => Layout == ReelLayout.Four;
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -188,6 +201,12 @@ public sealed partial class BauCuaRoundStore(
             return null;
         }
 
+        if (FourReels != reels is { Third: not null, Fourth: not null } || (reels is { } drawn && (drawn.Third is null) != (drawn.Fourth is null)))
+        {
+            // V640 would refuse it too (ck_baucua_round_four_reels, ck_baucua_round_more_reels): said here, with the version.
+            throw new ArgumentException($"Game {GameId} opens its rounds with {(FourReels ? "four" : "no more than two")} reels.", nameof(reels));
+        }
+
         // Offsets from the open: the schedule is laid on the database's clock by the statement itself.
         var times = schedule.TimesFrom(DateTimeOffset.UnixEpoch);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -197,12 +216,12 @@ public sealed partial class BauCuaRoundStore(
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                           die1, die2, die3, reel1, reel2)
+                                           die1, die2, die3, reel1, reel2, reel3, reel4)
             SELECT $4, coalesce((SELECT max(p.gn) FROM game.baucua_round AS p WHERE p.game_id = $4), 0) + 1, $5,
                    clock.at, clock.at + $6 * interval '1 millisecond', clock.at + $7 * interval '1 millisecond',
                    clock.at + $8 * interval '1 millisecond', clock.at + $9 * interval '1 millisecond',
                    clock.at + $10 * interval '1 millisecond',
-                   $11, $12, $13, $14, $15
+                   $11, $12, $13, $14, $15, $16, $17
               FROM clock
              WHERE {HeldBy(null, "$1", "$2", "$3")}
                AND {GameSwitchStore.IsOpen("$4")}
@@ -233,6 +252,8 @@ public sealed partial class BauCuaRoundStore(
             insert.Parameters.Add(Smallint((short)(int)dice.Third));
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels is { } first ? (short)(int)first.First : DBNull.Value });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels is { } second ? (short)(int)second.Second : DBNull.Value });
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels?.Third is { } third ? (short)(int)third : DBNull.Value });
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels?.Fourth is { } fourth ? (short)(int)fourth : DBNull.Value });
             if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long id)
             {
                 return null;
@@ -289,7 +310,8 @@ public sealed partial class BauCuaRoundStore(
     /// when <paramref name="jackpot"/> names nobody of the virtual table on the gate; otherwise popped); and the close lays
     /// a popped ask's pattern as the round's result (<see cref="BauCuaJackpotPattern"/>) — on a round without any position,
     /// which V032's trigger checks again. Without a jackpot (null) it is the plain close. A failing jackpot part throws: the
-    /// caller closes plainly, and the next close's sweep cancels the ask.
+    /// caller closes plainly, and the next close's sweep cancels the ask. FourReels (2012) decides its ask as version 2 instead
+    /// (<see cref="CloseFourReelsJackpotAsync"/>): no position and no result set cancels it, and a pop lays only the four cells.
     /// </summary>
     public async Task<BauCuaClose> CloseAsync(BauCuaLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
@@ -312,9 +334,10 @@ public sealed partial class BauCuaRoundStore(
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         long gn;
         bool reels;
+        Dice drawn;
         await using (var locking = new NpgsqlCommand(
             $"""
-            SELECT r.gn, r.reel1 IS NOT NULL
+            SELECT r.gn, r.reel1 IS NOT NULL, r.die1, r.die2, r.die3
               FROM game.baucua_round AS r
              WHERE r.id = $4 AND r.status = {(short)BauCuaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
@@ -333,6 +356,7 @@ public sealed partial class BauCuaRoundStore(
 
             gn = reader.GetInt64(0);
             reels = reader.GetBoolean(1);
+            drawn = new Dice((Animal)reader.GetInt16(2), (Animal)reader.GetInt16(3), (Animal)reader.GetInt16(4));
         }
 
         // A fresh statement: every batch the lock waited for has committed, and none can follow it.
@@ -393,16 +417,22 @@ public sealed partial class BauCuaRoundStore(
         }
 
         // The version's jackpot (when it runs) decides its ask in this transaction; it pops only on an EMPTY round, and
-        // never when the admin forces a result (the forced dice win; the ask waits for a later empty round).
+        // never when the admin forces a result (the forced dice win; the ask waits for a later empty round). FourReels' pops
+        // over the bets and beside a forced result: the dice are not its pattern.
         var decided = jackpot is { } jp
-            ? await JackpotStore.CloseRoundWithinAsync(
-                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet || forced is not null, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
-                .ConfigureAwait(false)
+            ? FourReels
+                ? await CloseFourReelsJackpotAsync(connection, transaction, roundId, gn, walletStake, forced ?? drawn, jp, cancellationToken).ConfigureAwait(false)
+                : await JackpotStore.CloseRoundWithinAsync(
+                        connection, transaction, GameId, roundId, gn, walletStake, anyWallet || forced is not null, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
+                    .ConfigureAwait(false)
             : null;
         var popped = decided is { Status: JackpotPopStatus.Popped } pop ? pop.Gate : (int?)null;
 
         // What the close lays as the result: auto-lose's three animals (reels kept) take precedence over a jackpot pop's triple.
-        var laid = forced is not null
+        // FourReels' pop lays its four cells alone, after the forced dice if any ($8 then).
+        var laid = FourReels && popped is not null
+            ? forced is not null ? ", die1 = $5, die2 = $6, die3 = $7, reel1 = $8, reel2 = $8, reel3 = $8, reel4 = $8" : ", reel1 = $5, reel2 = $5, reel3 = $5, reel4 = $5"
+            : forced is not null
             ? ", die1 = $5, die2 = $6, die3 = $7"
             : popped is null ? string.Empty : reels ? ", die1 = $5, die2 = $5, die3 = $5, reel1 = $5, reel2 = $5" : ", die1 = $5, die2 = $5, die3 = $5";
         await using (var close = new NpgsqlCommand(
@@ -422,6 +452,10 @@ public sealed partial class BauCuaRoundStore(
                 close.Parameters.Add(Smallint((short)(int)f.First));
                 close.Parameters.Add(Smallint((short)(int)f.Second));
                 close.Parameters.Add(Smallint((short)(int)f.Third));
+                if (FourReels && popped is { } cells)
+                {
+                    close.Parameters.Add(Smallint((short)cells));
+                }
             }
             else if (popped is { } gate)
             {
@@ -447,6 +481,55 @@ public sealed partial class BauCuaRoundStore(
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return new BauCuaClose(true, decided);
+    }
+
+    /// <summary>
+    /// FourReels' jackpot at its round's close (docs/THIET-KE-HU.md §4–§5, version 2; the lead, L-B3 and L-B4), in the close's
+    /// transaction after its lock: every bet of the round, by gate and account with its display name — read now, none can follow —,
+    /// is a real player's stake on its gate, sharing a pop there beside the names the virtual table showed. No bet cancels the ask,
+    /// nor a result set for the round: the dice are not the pattern (<see cref="BauCuaJackpotPattern.ResultsOf(int, Dice)"/>). The
+    /// ask is cancelled only when nobody stands on its gate. The real players' shares are paid at the settlement
+    /// (<see cref="JackpotStore.PayWalletSharesAsync"/>).
+    /// </summary>
+    private async Task<JackpotPop?> CloseFourReelsJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, long gn, long walletStake, Dice dice, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        var wallets = new Dictionary<int, IReadOnlyList<JackpotStake>>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.gate, b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.baucua_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.gate, b.player_id, pl.display_name
+             ORDER BY b.gate, b.player_id
+            """,
+            connection,
+            transaction))
+        {
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            var byGate = new Dictionary<int, List<JackpotStake>>();
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var gate = (int)reader.GetInt16(0);
+                if (!byGate.TryGetValue(gate, out var stakes))
+                {
+                    byGate[gate] = stakes = [];
+                }
+
+                stakes.Add(new JackpotStake(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), Wallet: true));
+            }
+
+            foreach (var (gate, stakes) in byGate)
+            {
+                wallets[gate] = stakes;
+            }
+        }
+
+        return await JackpotStore.CloseRoundWithinAsync(
+                connection, transaction, GameId, roundId, gn, walletStake, wallets, forced: false, jackpot, gate => BauCuaJackpotPattern.ResultsOf(gate, dice), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Freezes an open round to void it (1 -> 5) when the game stops with nobody to hand it to, while it is NOT YET due to close.</summary>
@@ -505,6 +588,14 @@ public sealed partial class BauCuaRoundStore(
         if (settle && await NotYetDueAsync(roundId, cancellationToken).ConfigureAwait(false))
         {
             return false;
+        }
+
+        // FourReels' pop (version 2): its real players' shares are paid first, keyed by the pop — sent again, applied once —, and
+        // the round settles only once they are, so what tells a player its balance afterwards reads them in it
+        // (docs/THIET-KE-HU.md §6; AviatorRoundStore's settlement). Only a closed round pops, and a closed round only settles.
+        if (settle && FourReels)
+        {
+            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         // Which accounts to lock, read before and outside the transaction - nothing more: the transaction reads again.
@@ -1182,12 +1273,12 @@ public sealed partial class BauCuaRoundStore(
     private const string RoundColumns =
         """
         r.id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at, r.settles_at, r.ends_at,
-        r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.reel1, r.reel2
+        r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.baucua_round AS r";
 
-    private const int RoundColumnCount = 18;
+    private const int RoundColumnCount = 20;
 
     private static async Task<BauCuaRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1201,7 +1292,13 @@ public sealed partial class BauCuaRoundStore(
         DateTimeOffset? MaybeAt(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<DateTimeOffset>(ordinal);
 
         var dice = new Dice((Animal)reader.GetInt16(13), (Animal)reader.GetInt16(14), (Animal)reader.GetInt16(15));
-        var reels = reader.IsDBNull(16) ? (BauCuaReels?)null : new BauCuaReels((Animal)reader.GetInt16(16), (Animal)reader.GetInt16(17));
+        var reels = reader.IsDBNull(16)
+            ? (BauCuaReels?)null
+            : new BauCuaReels(
+                (Animal)reader.GetInt16(16),
+                (Animal)reader.GetInt16(17),
+                reader.IsDBNull(18) ? null : (Animal)reader.GetInt16(18),
+                reader.IsDBNull(19) ? null : (Animal)reader.GetInt16(19));
         return new BauCuaRoundRecord(
             reader.GetInt64(0),
             reader.GetInt64(1),

@@ -8,7 +8,7 @@ namespace Platform.Infrastructure.Games.BauCua;
 
 /// <summary>
 /// A round whose result phase has started, as the results history shows it: its game number, when it opened, its three
-/// animals and Lộc Thú's two reels (none for the classic's rounds and the rounds before V032).
+/// animals and its slot reels: Lộc Thú's two, FourReels' four (none for the classic's rounds and the rounds before V032).
 /// </summary>
 public sealed record BauCuaResultRecord(long Gn, DateTimeOffset OpensAt, Dice Dice, BauCuaReels? Reels = null);
 
@@ -84,7 +84,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         // started) or settled: a round played to its result.
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.reel1, r.reel2
+            SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4
               FROM game.baucua_round AS r
              WHERE r.game_id = $1 AND r.status IN ({(short)BauCuaRoundStatus.Closed}, {(short)BauCuaRoundStatus.Settled})
                AND r.reveals_at <= clock_timestamp()
@@ -99,7 +99,13 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var reels = reader.IsDBNull(5) ? (BauCuaReels?)null : new BauCuaReels((Animal)reader.GetInt16(5), (Animal)reader.GetInt16(6));
+            var reels = reader.IsDBNull(5)
+                ? (BauCuaReels?)null
+                : new BauCuaReels(
+                    (Animal)reader.GetInt16(5),
+                    (Animal)reader.GetInt16(6),
+                    reader.IsDBNull(7) ? null : (Animal)reader.GetInt16(7),
+                    reader.IsDBNull(8) ? null : (Animal)reader.GetInt16(8));
             results.Add(new BauCuaResultRecord(reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDice(reader, 2), reels));
         }
 

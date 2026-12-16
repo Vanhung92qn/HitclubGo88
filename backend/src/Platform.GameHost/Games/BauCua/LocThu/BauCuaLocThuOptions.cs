@@ -12,7 +12,7 @@ internal static class BauCuaLocThuOptions
     /// <summary>Game 16: its rounds' game_id, and the key its own parts are registered under (<see cref="BauCuaHosting"/>).</summary>
     public const short GameId = (short)BauCuaLocThuWire.GameId;
 
-    public static BauCuaOptions Production { get; } = new(GameId, RoundSchedule.Default, 1_000, GateLimits.Default, Reels: true);
+    public static BauCuaOptions Production { get; } = new(GameId, RoundSchedule.Default, 1_000, GateLimits.Default, Reels: ReelLayout.Two);
 
     /// <summary>What its guests say: lines its chat box takes (200, <see cref="BauCuaLocThuChatCommand.MaxLength"/>), every idle word of the family.</summary>
     public static BauCuaChatVoice ChatVoice { get; } = new(BauCuaLocThuChatCommand.MaxLength, BauCuaChatComposer.IdleWords);

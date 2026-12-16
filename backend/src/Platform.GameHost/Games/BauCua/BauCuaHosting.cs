@@ -61,7 +61,8 @@ internal static class BauCuaHosting
                 provider.GetRequiredService<TimeProvider>(),
                 gameId,
                 configuration,
-                options.Bonus))
+                options.Bonus,
+                layout: options.Reels))
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), gameId))
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaRoundView(
                 provider.GetRequiredKeyedService<IBauCuaRoundStore>(gameId),

@@ -1,4 +1,5 @@
 using Games.BauCua;
+using Games.BauCua.FourReels;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
@@ -667,8 +668,14 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
         }
 
         var dice = Dice.Roll(_random);
-        // Lộc Thú's slot reels: two more animals from the same source, kept with the dice (V032).
-        BauCuaReels? reels = _options.Reels ? new BauCuaReels((Animal)_random.NextBelow(Gates.Count), (Animal)_random.NextBelow(Gates.Count)) : null;
+        // The slot reels, from the same source, kept with the dice: Lộc Thú's two animals (V032); FourReels' four cells, drawn
+        // again while all alike — only a pop shows four alike (V640).
+        BauCuaReels? reels = _options.Reels switch
+        {
+            ReelLayout.Two => new BauCuaReels((Animal)_random.NextBelow(Gates.Count), (Animal)_random.NextBelow(Gates.Count)),
+            ReelLayout.Four => BauCuaReels.Of(BauCuaFourReels.Draw(_random)),
+            _ => null,
+        };
         if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, dice, reels, stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;

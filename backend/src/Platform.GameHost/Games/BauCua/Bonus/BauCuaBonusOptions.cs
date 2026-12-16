@@ -42,7 +42,7 @@ internal static class BauCuaBonusOptions
         Schedule,
         MinimumStake,
         new GateLimits([.. Enumerable.Repeat(GateLimit, Gates.Count)], Setting.HighestReturn),
-        Reels: false,
+        Reels: ReelLayout.None,
         Bonus: Setting);
 
     /// <summary>What its guests would say, were its chat on: lines its chat box takes, the family's idle words but Lộc Thú's.</summary>
