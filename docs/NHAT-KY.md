@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 4: bốn việc lead soát gói 3 (nhánh `game/aviator2506-pkg4`)
+
+- **Việc**: gói 3 đã gộp và triển khai (main `3f7a8b15`). Lead mở công tắc 2506 ở hai cổng; hũ 2506 vẫn Tắt. Gói 4 là bốn việc lead
+  soát gói 3, nhánh mới từ `3f7a8b15`.
+- **Commit**:
+  - `943250f4` việc 1, 3, 4:
+    - bảng `aviator-table` mang `jackpot.on` (`JackpotSwitch.Read`, như `KenoResultAdmin`). Nút "Nổ hũ ván này" mờ khi hũ tắt, có
+      `title` nói lý do, ở cả `AviatorClassic.tsx` lẫn `Aviator.tsx`; phần đầu khối hũ ghi "đang bật" / "đang tắt";
+    - `AviatorCrashSetResult` thêm `Jackpot`, `Rate`. Lý do từ chối của `game.admin_set_aviator_crash` giữ đúng tên: 409 `closed`,
+      `soon`, `jackpot`, `rate`. Audit ghi nguyên lý do của DB. Lý do lạ ⇒ `InvalidOperationException`, không ghi gì. Trang có thêm lời
+      cho `rate`;
+    - `AviatorAdminEndpointTests`: host dựng ngay sau DB.
+  - `e76ddc35` việc 2:
+    - `AdminGameEndpoints.IsGameId`: id ngoài smallint ⇒ 404 `not_found` ở 20 handler ép thẳng `(short)id`;
+    - hai lệnh đọc Xóc Đĩa giữ phòng trong 0–5 như lệnh ghi.
+  - commit này: HOP-DONG (đầu tệp, §14) và mục nhật ký này.
+- **Nghiệp vụ đổi**:
+  - Trang không còn mời bấm nổ hũ khi hũ tắt.
+  - `/api/admin/games/65552/…` không còn chạm game 16. Trước đây `POST …/65552/switch` ghi công tắc của game 16; đột biến đã thấy lại
+    điều đó: 200 `{"open":false,"changed":false}`.
+  - Lệnh dời điểm nổ bị DB từ chối vì mức hay vì ván nổ hũ giờ nói đúng như vậy, không còn báo "ván đóng".
+- **Cạm bẫy**:
+  - Việc 4 không sửa bằng `await using var db`: `AdminOverDatabase.DisposeAsync` đã xoá DB (`AdminOverDatabase.cs:132-136`), mà
+    `TestDatabase.DisposeAsync` không chịu được hai lần (dừng wake-up, xoá DB). Lỗ thật nằm ở hai bài hũ: chúng dựng `AviatorWorld`
+    TRƯỚC host, nên dựng hỏng thì không ai xoá DB. Giờ host đi ngay sau DB ở mọi bài. Đếm `pg_database` trên cụm trước và sau khi chạy
+    lớp: 4 = 4.
+  - Admin có `MapFallbackToFile("index.html")`. Ràng buộc route kiểu `{id:int:range(…)}` sẽ đẩy id sai sang trang SPA với 200, nên chốt
+    đặt trong handler, theo mẫu sẵn có `id is < short.MinValue or > short.MaxValue` (`AdminCardDealEndpoints.cs`,
+    `AdminHouseFundEndpoints.cs`…).
+  - 28 handler còn lại có `(short)id` đã an toàn: chúng so `int` với hằng của chúng, tra `AviatorVersions.Find`, hoặc qua cổng
+    `*BoardRefusalAsync`.
+- **Đột biến** (khôi phục bằng ghi tệp mới, sha256 khớp, build `--no-incremental`):
+  - M36: `IsGameId` luôn đúng ⇒ `GameIdRangeEndpointTests` đỏ (`POST 65552/switch: 200`);
+  - M37: bỏ chốt phòng ở lệnh đọc bảng Xóc Đĩa ⇒ lý thuyết `xocdia-table` đỏ (phòng 65536: 200).
+- **Kết quả** (PG thật 55496, build 0/0):
+  - Admin: AviatorAdminEndpoint 8, GameIdRangeEndpoint 3, AdminAccess 2, AdminHostListing 2, KenoTwentyOfEightyLeverEndpoint 2,
+    StepUpEndpoint 4, TaiXiuJackpotEndpoint 2, TaiXiuMd5LeverEndpoint 2;
+  - Identity: AviatorCrashAdmin 7, GenBBetHistory 16, JackpotPopAdminSwitch 22, BaccaratResultAdmin 3, GameAdmin 7, QilinResultAdmin 6,
+    RongHoResultAdmin 7, RouletteResultAdmin 6, SunRongResultAdmin 5, KenoResultAdmin 11;
+  - Composition GameHost 4/4, Api 4/4; Architecture 106; `doc_refs` OK;
+  - E2E trình duyệt cục bộ (host game + admin thật, Chrome): 28/28. Gồm: hũ "đang tắt", nút mờ, bấm cưỡng ép cũng 0 dòng `jackpot_pop`
+    và 0 audit `jackpot.*`.
+
 ## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 3: V673 và admin của 2506 (nhánh `game/aviator2506-pkg3`)
 
 - **Việc**: việc 6 của hợp đồng (`docs/cong/go88/HOP-DONG-AVIATOR.md` §14), theo kế hoạch 4 bước lead duyệt 16/12 (trang phương án A:

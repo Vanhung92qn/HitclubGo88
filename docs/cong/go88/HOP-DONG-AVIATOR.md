@@ -3,8 +3,9 @@
 Ngày: 2026-12-14 · Trạng thái: lead cổng đã chốt cả mười câu (mục 15) ngày 14/12. Mã (làn game-dot3 #6, nhánh `game/aviator2506`):
 gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 ngày 2026-12-16 — bốn việc lead soát (V672, `Payout` theo
 bản, ảnh chụp theo `Down`, A7), sảnh `10000`, REST mục 10; gói 3 ngày 2026-12-16 — V673 (lệnh rời trạng thái mở giữ hệ số tự chốt),
-admin của 2506 (mục 14, việc 6).
-Tình trạng từng việc: mục 14. Công tắc 2506 và hũ 2506 giữ ĐÓNG / Tắt tới khi lead mở sau triển khai.
+admin của 2506 (mục 14, việc 6); gói 4 ngày 2026-12-16 — bốn việc lead soát gói 3 (mục 14, việc 6).
+Tình trạng từng việc: mục 14. Công tắc 2506 lead đã MỞ ở cả hai cổng sau triển khai main `3f7a8b15` (16/12); hũ 2506 giữ Tắt tới khi chủ
+dự án nói khác.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
 6 Hệ số và nhịp 100009 · 7 Không lộ điểm nổ · 8 Hũ · 9 Số dư · 10 REST và cấu hình · 11 Lỗi sẵn của client · 12 So với Sun Phụng ·
@@ -505,6 +506,16 @@ V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm ph�
    - trang `AviatorClassic.tsx` + `aviatorclassic.css` dưới Chỉnh cầu, cạnh Sun Phụng: 3 ảnh chép từ client Go88
      (`backend/src/Platform.Admin/web/public/aviatorclassic/SOURCES.md`), màu chip theo ngưỡng của client; không có ô auto thua;
    - 2506 ở trang Auto thua (`AutoLose.tsx`); store đọc mức auto thua theo gid của nó, có bài kiểm hai chiều.
+
+   Gói 4 (16/12, bốn việc lead soát gói 3):
+   - bảng `aviator-table` mang `jackpot.on` (`JackpotSwitch.Read`, cùng cách bảng hẹn nổ hũ đọc); nút "Nổ hũ ván này" mờ khi hũ tắt,
+     ở cả trang Classic lẫn Sun Phụng (như Keno) ⇒ không còn 409 và dòng audit mỗi lần bấm;
+   - id game trên đường dẫn admin (`{id:int}`) ngoài smallint ⇒ 404 `not_found` trước mọi đọc/ghi, ở 20 handler của
+     `AdminGameEndpoints` vốn ép thẳng `(short)id` (`/games/65552/switch` từng ghi công tắc của game 16); hai lệnh đọc Xóc Đĩa giữ phòng
+     trong 0–5 như lệnh ghi;
+   - cần gạt điểm nổ: mỗi lý do DB từ chối giữ đúng tên — 409 `closed` · `soon` · `jackpot` · `rate` (trần trong `game.aviator_version`
+     khác trần của host admin), audit ghi nguyên lý do của DB; lý do lạ ⇒ lỗi, không ghi gì;
+   - bài kiểm endpoint Aviator dựng host ngay sau DB (host giữ và xoá DB khi dispose) ⇒ dựng ván hỏng cũng không bỏ sót DB.
 7. Lời từ chối mục 5.7 (lead duyệt chữ 14/12, câu 6). FAQ: giữ `popupFAQRemoteConfig: {}` như C7b (câu 7).
 
 🔴 **Ghi chú thiết kế** (lead 16/12, nguyên văn; không vá): "ván thường kẹp ×900 ⇒ bay qua ×900 là biết ván nổ hũ. Chấp nhận trong
