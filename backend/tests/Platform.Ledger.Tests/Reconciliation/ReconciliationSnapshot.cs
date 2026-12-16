@@ -67,6 +67,7 @@ RongHoRoundPaidEachPlayerItsReturn
 RongHoGameKeepsItsSchedule
 RongHoPopSharedEveryWalletOnItsGate
 JackpotPopPaidItsRealPlayers
+JackpotPopSharedAsItsAmountSays
 JackpotRealPlayersPaidInTime
 TaiXiuPopSharedEveryRealPlayerOnItsSide
 TrenDuoiOpenEscrowHoldsTheCredit
@@ -305,7 +306,7 @@ fb4ebad819fb SELECT r.id,
 836393773c52 SELECT coalesce(p.round_id, b.round_id),
 12fbc6ab02b9 SELECT r.id,
 5a58124a87df SELECT r.id,
-f8f763964f57 SELECT p.id,
+19044c957e24 SELECT p.id,
 a77e88652ed9 SELECT r.id,
 c93b6eae1a63 SELECT r.id,
 c0eb9028fe8e SELECT r.id,
@@ -320,6 +321,7 @@ d4c547877bb1 SELECT r.id,
 c9cbfe42e450 SELECT r.id,
 a4939918e2fd SELECT p.id,
 cf6b26cc5223 WITH paid AS (
+03a768de73a8 SELECT p.id,
 b3a2f21a8076 SELECT p.id,
 87b806619e6a SELECT p.id,
 a6e1f6a215aa SELECT s.id,
@@ -601,6 +603,7 @@ HouseFundMovesOnlyWithItsRoundsAndMoves books
 HouseFundRoundEscrowHoldsItsReserve books
 HouseFundRoundNetsItsOutcome books
 JackpotPopPaidItsRealPlayers books
+JackpotPopSharedAsItsAmountSays books
 JackpotRealPlayersPaidInTime operational
 KenoEndedRoundEscrowIsEmpty books
 KenoGameKeepsItsSchedule operational
