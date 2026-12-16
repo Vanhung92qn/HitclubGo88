@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Làn sảnh, đợt 3 (`lobby/real-like-2`): ba ô sửa cho vừa ảnh 3.26, tắt nhật ký thiết bị, kiểm cỡ ảnh
+
+- **Việc**: sửa ba lỗi đợt 2 (chơi thử prod) thấy, theo lựa chọn của lead: ô `kts_9710` lệch (Hitclub, Go88), Bắn Cá và Xóc Đĩa BigWin không
+  có ảnh (Go88; Hitclub thiếu hẳn 321), lỗi `logDeviceURL` của Go88. Gốc chung: client trang thật là 3.27, của ta 3.26. Chi tiết và bằng chứng:
+  `cong/THIET-KE-SANH-DOI-B.md` §2.1, §2.3–§2.5, §3.3.
+- **Ba ô sửa có chủ đích** trong `*.capturedLobby.json` (cả hai client; sha256 ghim lại):
+  - `kts_9710`: `NodeSpriteLarge` + `Mini`, `jackPot`/`jackPotDefault` của `vgmn_224`. `icon_ndsc` 3.26 là thẻ lớn in khung hũ ba dòng; ô
+    thật là ô nhỏ.
+  - `ktf_1999`: scene `ktf1999Loading` (scene 2400 mở) thay `ktf1999Loading-VI`. Spine và animation có trong cả hai bản build ⇒ Bắn Cá Go88
+    hiện ảnh thật; ô đóng gói không còn dùng.
+  - `lctp_xocdia_77786` (321): `urlIconRemote` = ảnh `icon_xocdia_bigwin_big` cắt từ atlas sảnh của bản web 3.27 công khai (không đăng nhập,
+    chỉ tệp tĩnh; theo `rect`, không xoay), mỗi client một bản, tự phục vụ ở `/banner/c5_xocdia_bigwin-<sha8>.png`. Hitclub có lại 321 đúng
+    chỗ: `applyRemoteTileIcons` nạp ảnh vào sprite dù frame thiếu (đọc mã H `7c84fc633`).
+  - `ArtMissing` bỏ `ktf_1999` và 321. Go88 phát 74 ô, Hitclub 74 (trước 73).
+- **`comingsoon: "logdevice"`** (`SimmsJsonProfile.cs`), cả hai client: công tắc của client bỏ qua bốn chỗ gọi nhật ký thiết bị. Hitclub CŨNG
+  gọi không kiểm URL (`T606/GamePlayManager.ts:881-884`, sau đăng nhập ở popup) — tài liệu cũ ghi "Hitclub kiểm đúng" là sai, đã sửa
+  (`cong/go88/HOP-DONG-DANG-NHAP.md`). Vá client LD1 đề xuất BỎ (`cong/go88/VA-CLIENT.md`).
+- **Công cụ** `tools/lobby_art_check.py`: thêm MISFIT (lỗi, exit 1) — cỡ frame so với cỡ node `cc.Sprite` trong prefab của `nodeType`, lệch
+  quá 15% một chiều; và REMOTE (không lỗi) — ô sprite thiếu frame nhưng có ảnh từ xa cùng origin.
+  - Hồ sơ API dựng: Go88 exit 0 (`0 MISSING, 0 MISFIT; 149 OK, 5 DEFAULT, 1 REMOTE`), Hitclub exit 0 (`162 OK, 1 REMOTE`).
+  - Bản thật trên bản build của ta: `kts_9710` MISFIT ở cả hai (G `291x439` trong ô Mini `213x221`, H `276x433` trong `213x223`).
+  - Đột biến: `kts_9710` trả về ô thật ⇒ MISFIT, exit 1 cả hai; ảnh 321 sang origin khác ⇒ MISSING; bỏ ảnh 321 ⇒ H MISSING, G DEFAULT; ngưỡng 5%
+    ⇒ báo ô đang dùng; ngưỡng 30% ⇒ vẫn bắt `kts_9710`.
+  - Ô nhỏ lẻ (kiểm lại trên hồ sơ API dựng): chỉ `vgkn_1003` ở `slots`/`khac`, giống bản thật.
+- **Test**: bài mới `The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned` (4 trường hợp, giá trị viết tay, GET ảnh 321 và cỡ PNG);
+  `GenerationBRestTests` đổi tên `…_in_exactly_seventeen_keys` (thêm `comingsoon`); `GenerationBBannerTests` chín ảnh.
+  - Build solution `--no-incremental` 0/0. `Platform.Api.Tests` 153/153, `Platform.Architecture.Tests` 106/106.
+  - Đột biến C# (sha256 ghim lại cho đột biến tệp bắt; khôi phục bằng ghi tệp mới, rồi build `--no-incremental` xanh): `kts_9710` về ô thật,
+    `ktf_1999` về scene `-VI`, bỏ ảnh 321 ⇒ mỗi phép đỏ đúng bài ba ô (4/4); không gửi `comingsoon` ⇒ đỏ bài mười bảy khoá (8/8).
+- **Cạm bẫy, đánh đổi**:
+  - Tệp bắt không còn nguyên văn: ba ô lệch bản thật, ghi ở §2.1 và trong `SimmsJsonLobby`. Bắt lại sảnh thật ⇒ làm lại ba sửa (hoặc lên 3.27).
+  - Ảnh 321 là ảnh của trang thật 3.27; ô C5 khác (327, 323, 324, 322, 435) chưa nối ảnh — Go88 3.27 cũng không có frame ô cho chúng.
+  - 3.27 thêm 12 frame sảnh (ảnh các ô đang bỏ, Xóc Đĩa BigWin, `capybara`) — dữ liệu cho câu hỏi của chủ về lên 3.27 (§5 của thiết kế).
+
 ## 2026-12-17 — Làn sảnh (`lobby/real-like`): sảnh Hitclub/Go88 giống trang thật — chủ đề Noel, ô và tab thật, banner tự phục vụ
 
 - **Việc**: chủ muốn sảnh hai cổng giống trang thật nhất. Đợt 1 chỉ đổi hồ sơ phía server, không build client. Thiết kế, luật chọn ô và bằng
