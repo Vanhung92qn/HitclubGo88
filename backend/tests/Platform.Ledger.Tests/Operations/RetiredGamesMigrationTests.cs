@@ -1,10 +1,12 @@
 using System.Globalization;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Platform.Core.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
+using Platform.Ledger.Tests.TaiXiu;
 
 namespace Platform.Ledger.Tests.Operations;
 
@@ -15,6 +17,8 @@ namespace Platform.Ledger.Tests.Operations;
 /// game keeps its own; the reconciliation is clean after it (GameHasItsSwitch); a live round or a crowd pool of theirs stops it.
 /// V731: Chắn (408), Cờ Úp (402) and Blackjack (13) the same, with every lever row of theirs and the steers and riggings that name their
 /// orders; a live round, a crowd pool or a house fund of theirs stops it.
+/// V733: Keno (415), Xì Dách Hoàng Gia (422) and Poker AOF (426) the same, with every row of every table whose foreign key names a switch,
+/// the tables read from pg_constraint; coins in an escrow or a seat stack of theirs, a crowd pool or a house fund of theirs stops it.
 /// </summary>
 public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
 {
@@ -26,6 +30,12 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
 
     /// <summary>V731: the end the tests of 2B were written for.</summary>
     private const string V731 = "20261221020000_RemoveChanCoUpBlackjack";
+
+    /// <summary>V732, the newest migration before V733.</summary>
+    private const string V732 = "20261221030000_RemoveSlotGames";
+
+    /// <summary>V733: the end the tests of 2D were written for.</summary>
+    private const string V733 = "20261221040000_RemoveGames426And415And422";
 
     /// <summary>Every game with a switch, then every game with a lease, each list in order.</summary>
     private const string SwitchesAndLeases =
@@ -170,6 +180,93 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
           FROM game.crowd_settings WHERE game_id = 100;
         """;
 
+    /// <summary>
+    /// Every table whose foreign key names a game's switch, as pg_constraint has them at V732, each by its one game_id column. V733 deletes
+    /// the three games' rows from each, or is refused by one (a crowd pool, a house fund): a table added to the list is one V733 has not
+    /// been read against.
+    /// </summary>
+    private const string Referencing =
+        "game.card_game,game.chan_hand_order,game.chan_settings,game.coup_arrangement_order,game.coup_bias,game.coup_bot_settings," +
+        "game.coup_void_order,game.crowd_pool,game.crowd_settings,game.house_fund,game.maintenance_window,game.poker_bot_settings," +
+        "game.poker_deal_bias,game.poker_hole_order";
+
+    /// <summary>The tables of <see cref="Referencing"/>, in order.</summary>
+    private const string ReferencingSql =
+        """
+        SELECT string_agg(c.conrelid::regclass::text, ',' ORDER BY c.conrelid::regclass::text)
+          FROM pg_constraint AS c
+          JOIN pg_attribute AS a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         WHERE c.contype = 'f' AND c.confrelid = 'game.game_switch'::regclass AND cardinality(c.conkey) = 1 AND a.attname = 'game_id'
+        """;
+
+    /// <summary>The foreign keys to game.game_switch that are not one game_id column: none.</summary>
+    private const string OtherKeysSql =
+        """
+        SELECT count(*)
+          FROM pg_constraint AS c
+          JOIN pg_attribute AS a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         WHERE c.contype = 'f' AND c.confrelid = 'game.game_switch'::regclass AND (cardinality(c.conkey) <> 1 OR a.attname <> 'game_id')
+        """;
+
+    /// <summary>
+    /// The rows of every table of <see cref="Referencing"/> counted by table and game ("table:game=count", a window of the whole site's
+    /// game "site"), then the steers and riggings by table, in order.
+    /// </summary>
+    private static readonly string RowsOfV733 =
+        "SELECT string_agg(line, ' ' ORDER BY line) FROM ("
+        + string.Join(
+            " UNION ALL ",
+            Referencing.Split(',').Select(table =>
+                $"SELECT '{table["game.".Length..]}:' || coalesce(game_id::text, 'site') || '=' || count(*) AS line FROM {table} GROUP BY game_id"))
+        + " UNION ALL SELECT 'chan_steer=' || count(*) FROM game.chan_steer"
+        + " UNION ALL SELECT 'coup_rigging=' || count(*) FROM game.coup_rigging) AS lines";
+
+    /// <summary>
+    /// A row of the three in each table of <see cref="Referencing"/> that holds no money, beside the rows of Poker AOF's bot settings and
+    /// deal bias its migrations wrote: applied orders of Chắn and Cờ Úp, with the steer and the rigging that name them beside one of each
+    /// that names none; a window of 422 to come beside one of Tài Xỉu (100) and one of the whole site, which stay; Keno's crowd settings,
+    /// a copy of Tài Xỉu's. The levers are written with the triggers off: the rounds they name are not made.
+    /// </summary>
+    private const string WorldOfV733 =
+        """
+        BEGIN;
+        SET LOCAL session_replication_role = replica;
+        INSERT INTO game.card_game (game_id) VALUES (426);
+        INSERT INTO game.chan_settings (game_id, updated_by) VALUES (415, 'admin:hung');
+        WITH ordered AS (
+            INSERT INTO game.chan_hand_order (game_id, player_id, kind, status, created_by, round_id, applied_at)
+            VALUES (415, 1, 1, 2, 'admin:hung', 1, now() - interval '1 hour')
+            RETURNING id, round_id)
+        INSERT INTO game.chan_steer (round_id, lever, order_id, target_player, deck, fed, starved)
+        SELECT round_id, 2, id, 1, ARRAY(SELECT generate_series(0, 99))::smallint[], '{0}', '{1}' FROM ordered;
+        INSERT INTO game.chan_steer (round_id, lever, deck, fed, starved) VALUES (2, 1, ARRAY(SELECT generate_series(0, 99))::smallint[], '{}', '{}');
+        INSERT INTO game.coup_bot_settings (game_id) VALUES (422);
+        INSERT INTO game.coup_bias (game_id, updated_by) VALUES (422, 'admin:hung');
+        WITH ordered AS (
+            INSERT INTO game.coup_arrangement_order (game_id, kind, player_id, status, created_by, round_id, applied_at)
+            VALUES (426, 1, 1, 2, 'admin:hung', 1, now() - interval '1 hour')
+            RETURNING id, round_id)
+        INSERT INTO game.coup_rigging (round_id, lever, order_id, player_id, edge) SELECT round_id, 2, id, 1, 1 FROM ordered;
+        INSERT INTO game.coup_rigging (round_id, lever, player_id) VALUES (2, 5, 2);
+        INSERT INTO game.coup_void_order (game_id, round_id, status, created_by, done_at) VALUES (426, 1, 2, 'admin:hung', now() - interval '1 hour');
+        INSERT INTO game.poker_hole_order (game_id, player_id, wish, created_by) VALUES (426, 1, 1, 'admin:hung');
+        COMMIT;
+        INSERT INTO game.maintenance_window (request_id, game_id, starts_at, ends_at, created_by, created_by_name)
+        VALUES (gen_random_uuid(), 422, now() + interval '1 hour', now() + interval '2 hours', 1, 'admin'),
+               (gen_random_uuid(), 100, now() + interval '1 hour', now() + interval '2 hours', 1, 'admin'),
+               (gen_random_uuid(), NULL, now() + interval '3 hours', now() + interval '4 hours', 1, 'admin');
+        INSERT INTO game.crowd_settings
+               (game_id, enabled, peak_bettors, peak_stake, hourly_percent, jitter_percent, chunk_ms, share_max, counter_cap, counter_step_max,
+                counter_percent, counter_quiet_ms, changed_at, changed_by)
+        SELECT 415, enabled, peak_bettors, peak_stake, hourly_percent, jitter_percent, chunk_ms, share_max, counter_cap, counter_step_max,
+               counter_percent, counter_quiet_ms, changed_at, changed_by
+          FROM game.crowd_settings WHERE game_id = 100;
+        """;
+
+    /// <summary>Every ledger account: id, kind, balance and the count of its entries, in order.</summary>
+    private const string Accounts =
+        "SELECT string_agg(id || ':' || kind || ':' || balance || ':' || entry_seq, ',' ORDER BY id) FROM ledger.account";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -303,6 +400,89 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         Assert.Contains(said, postgres.MessageText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task V733_takes_the_three_games_switches_leases_and_every_row_pointing_at_them_and_leaves_the_rest()
+    {
+        string? switchesBefore = null;
+        string? rowsBefore = null;
+        string? accounts = null;
+        string? violations = null;
+        await fixture.MigrateThroughWithStoresAsync(
+            V732,
+            async db =>
+            {
+                Assert.Equal(Referencing, await ScalarAsync<string>(db.Admin, ReferencingSql));
+                Assert.Equal(0L, await ScalarAsync<long>(db.Admin, OtherKeysSql));
+                await ExecuteAsync(db.Admin, WorldOfV733);
+                rowsBefore = await ScalarAsync<string>(db.Admin, RowsOfV733);
+                Assert.Equal(
+                    "card_game:426=1 chan_hand_order:415=1 chan_settings:415=1 coup_arrangement_order:426=1 coup_bias:422=1 coup_bot_settings:422=1 "
+                    + "coup_void_order:426=1 crowd_settings:415=1 maintenance_window:422=1 poker_bot_settings:426=1 poker_deal_bias:426=1 "
+                    + "poker_hole_order:426=1",
+                    string.Join(' ', rowsBefore.Split(' ').Where(OfTheThree)));
+                Assert.Contains("chan_steer=2", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("coup_rigging=2", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("maintenance_window:100=1", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("maintenance_window:site=1", rowsBefore, StringComparison.Ordinal);
+                switchesBefore = await ScalarAsync<string>(db.Admin, SwitchesAndLeases);
+                Assert.Equal(
+                    "415,422,426 / 415,422,426",
+                    string.Join(" / ", switchesBefore.Split(" / ").Select(list => string.Join(',', list.Split(',').Where(id => id is "415" or "422" or "426")))));
+
+                // Money that stops nothing: a Keno escrow paid back to nothing, and coins in the escrow (66) of a round of 2422, the Xì
+                // Dách that stays, beside 422 in the same kind.
+                var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
+                var kenoEscrow = await db.Ledger.EnsureAccountAsync(AccountKind.KenoRoundEscrow, 1, Ct);
+                await TransferAsync(db, "v733:keno:in", player.Main, kenoEscrow, 500, LedgerReferenceKind.KenoRound);
+                await TransferAsync(db, "v733:keno:out", kenoEscrow, player.Main, 500, LedgerReferenceKind.KenoRound);
+                var round = await XiDachRoundAsync(db, 2422);
+                var xiDachEscrow = await db.Ledger.EnsureAccountAsync(AccountKind.XiDachRoundEscrow, round, Ct);
+                await TransferAsync(db, "v733:xidach:in", player.Main, xiDachEscrow, 1_000, LedgerReferenceKind.XiDachRound);
+                accounts = await ScalarAsync<string>(db.Admin, Accounts);
+                violations = await ViolationsAsync(db);
+            },
+            async db =>
+            {
+                Assert.Equal(Referencing, await ScalarAsync<string>(db.Admin, ReferencingSql));
+                Assert.Equal(Without(switchesBefore!, 415, 422, 426), await ScalarAsync<string>(db.Admin, SwitchesAndLeases));
+                Assert.Equal(
+                    string.Join(' ', rowsBefore!.Split(' ').Where(line => !OfTheThree(line)))
+                        .Replace("chan_steer=2", "chan_steer=1", StringComparison.Ordinal)
+                        .Replace("coup_rigging=2", "coup_rigging=1", StringComparison.Ordinal),
+                    await ScalarAsync<string>(db.Admin, RowsOfV733));
+                Assert.Equal(accounts, await ScalarAsync<string>(db.Admin, Accounts));
+
+                // The reconciliation finds what it found before, and no lease without its switch.
+                Assert.Equal(violations, await ViolationsAsync(db));
+                Assert.DoesNotContain(nameof(ReconciliationCheck.GameHasItsSwitch), violations, StringComparison.Ordinal);
+            },
+            V733);
+    }
+
+    /// <summary>
+    /// Refused, with what stops it named: coins in a Keno round's escrow, a Poker AOF seat's stack or the escrow of a 422 round, a crowd pool
+    /// of theirs (a crowd player whose coins are the game's) or a house fund of theirs (a ledger account of the game's). The migration is one
+    /// transaction: nothing of it stays.
+    /// </summary>
+    [Theory]
+    [InlineData("keno-escrow", "holds coins")]
+    [InlineData("poker-stack", "holds coins")]
+    [InlineData("xidach-escrow", "holds coins")]
+    [InlineData("crowd-pool", "a crowd pool")]
+    [InlineData("house-fund", "a house fund")]
+    public async Task V733_stops_on_coins_a_crowd_pool_or_a_house_fund_of_theirs(string what, string said)
+    {
+        var refused = await Record.ExceptionAsync(() => fixture.MigrateThroughWithStoresAsync(
+            V732,
+            db => SeedOfV733Async(db, what),
+            _ => throw new InvalidOperationException("V733 went through"),
+            V733));
+
+        var postgres = Assert.IsType<PostgresException>(refused);
+        Assert.Equal("P0001", postgres.SqlState);
+        Assert.Contains(said, postgres.MessageText, StringComparison.Ordinal);
+    }
+
     /// <summary>Each row with the triggers off, so that it needs no table, seat, player or crowd player of its own.</summary>
     private static string SeedOfV731(string what) =>
         "BEGIN; SET LOCAL session_replication_role = replica;\n" + what switch
@@ -350,6 +530,72 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         string.Join(
             " / ",
             switchesAndLeases.Split(" / ").Select(list => string.Join(',', list.Split(',').Where(id => !games.Contains(short.Parse(id, CultureInfo.InvariantCulture))))));
+
+    /// <summary>Coins through the ledger, as a round or a seat takes them; the crowd pool and the house fund as <see cref="SeedOfV731"/> writes them.</summary>
+    private static async Task SeedOfV733Async(TestDatabase db, string what)
+    {
+        if (what is "crowd-pool" or "house-fund")
+        {
+            await ExecuteAsync(
+                db.Admin,
+                "BEGIN; SET LOCAL session_replication_role = replica;\n" + what switch
+                {
+                    "crowd-pool" => "INSERT INTO game.crowd_pool (game_id, side, player_id) VALUES (415, 1, -1);",
+                    _ =>
+                        """
+                        WITH fund AS (INSERT INTO ledger.account (kind, allow_negative, singleton, owner_id) VALUES (75, false, false, 426) RETURNING id)
+                        INSERT INTO game.house_fund (game_id, account_id) SELECT 426, id FROM fund;
+                        """,
+                } + "\nCOMMIT;");
+            return;
+        }
+
+        var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
+        var (kind, owner, reference) = what switch
+        {
+            "keno-escrow" => (AccountKind.KenoRoundEscrow, 1L, LedgerReferenceKind.KenoRound),
+            "poker-stack" => (AccountKind.PokerSeatStack, 1L, LedgerReferenceKind.PokerSeat),
+            "xidach-escrow" => (AccountKind.XiDachRoundEscrow, await XiDachRoundAsync(db, 422), LedgerReferenceKind.XiDachRound),
+            _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
+        };
+        var escrow = await db.Ledger.EnsureAccountAsync(kind, owner, Ct);
+        await TransferAsync(db, $"v733:{what}", player.Main, escrow, 1, reference);
+    }
+
+    /// <summary>A line of <see cref="RowsOfV733"/> of one of the three.</summary>
+    private static bool OfTheThree(string line) =>
+        line.Contains(":415=", StringComparison.Ordinal) || line.Contains(":422=", StringComparison.Ordinal) || line.Contains(":426=", StringComparison.Ordinal);
+
+    /// <summary>What the reconciliation finds, one "check subject" a line, in order.</summary>
+    private static async Task<string> ViolationsAsync(TestDatabase db)
+    {
+        var report = await new LedgerReconciler(
+                db.App,
+                new OutboxMonitor(db.App),
+                Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+                new RecordingLogger<LedgerReconciler>())
+            .RunAsync(Ct);
+        return string.Join('\n', report.Violations.Select(v => $"{v.Check} {v.Subject}").Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>A round of a Xì Dách version, opened at its first table, betting for an hour, with nothing bet.</summary>
+    private static Task<long> XiDachRoundAsync(TestDatabase db, short gameId) =>
+        ScalarAsync<long>(
+            db.Admin,
+            $"""
+            INSERT INTO game.xidach_round (game_id, table_id, gn, rules_version, solo, stake, main_most, side_least, side_most, opens_at, betting_at, closes_at)
+            SELECT t.game_id, t.id, 1, 1, false, t.stake, t.main_most, t.side_least, t.side_most, now() - interval '1 second', now(), now() + interval '1 hour'
+              FROM game.xidach_table AS t
+             WHERE t.game_id = {gameId}
+             ORDER BY t.id
+             LIMIT 1
+            RETURNING id
+            """);
+
+    private static async Task TransferAsync(TestDatabase db, string key, AccountId from, AccountId to, long amount, short referenceKind) =>
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From(key), TransactionKind.Transfer, [new Posting(from, -amount), new Posting(to, amount)], new LedgerReference(referenceKind, 1)),
+            Ct);
 
     private static string Seed(string what) => what switch
     {
