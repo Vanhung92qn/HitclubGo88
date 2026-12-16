@@ -39,6 +39,7 @@ using Games.TaiXiu.Md5;
 using Games.XiDach;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Volta.Classic;
+using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Cc30;
 using Platform.Protocol.Lieng;
@@ -273,6 +274,7 @@ internal static class SocketDialects
             .AddSingleton<VoltaClassicSimmsJsonChat>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()
             .AddLiveGenerationB<XocDiaLiveSevenGatesGame>()
+            .AddAviatorClassicWire()
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
@@ -285,6 +287,7 @@ internal static class SocketDialects
                 provider.GetRequiredService<TaiXiuMd5Commands>(),
                 provider.GetRequiredService<VoltaClassicSimmsJsonChat>(),
                 provider.GetRequiredService<BauCuaBonusCommands>(),
+                provider.GetRequiredService<AviatorClassicCommands>(),
                 provider.GetService<LobbyTables>(),
                 Houses(provider),
                 provider.GetService<KenoTwentyOfEightyChat>()))

@@ -66,7 +66,11 @@ internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
     /// <summary>Nothing shown beside the wallets: the gen-B table has no guests, so a pop is shared between the wallets that bet, and none cancels it.</summary>
     public JackpotClose? ShownToTheClose(long roundId) => JackpotClose.Nothing;
 
-    /// <summary>The pool as it stands; null when the jackpot is off, the game has no pool, or it could not be read within <see cref="ReadBudget"/>.</summary>
+    /// <summary>
+    /// The pool as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>): 🔴 a round in the air that pops shows the
+    /// pool its take-off made, never the seed its pop left — what 100006 tells, and what may be read in the air. Null when the jackpot is
+    /// off, the game has no pool, or it could not be read within <see cref="ReadBudget"/>.
+    /// </summary>
     public async Task<long?> PotAsync(CancellationToken cancellationToken)
     {
         if (!On)
@@ -78,7 +82,7 @@ internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
         {
             using var budget = new CancellationTokenSource(ReadBudget, _time);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
-            return (await _database.BackgroundAsync(token => _store.ReadPoolAsync(_gameId, token), bounded.Token))?.Amount;
+            return await _database.BackgroundAsync(_history.ReadShownPoolAsync, bounded.Token);
         }
         catch (Exception ex) when (Unread(ex, "pool", cancellationToken))
         {

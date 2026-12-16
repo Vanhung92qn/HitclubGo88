@@ -4,6 +4,7 @@ using Npgsql;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.TaiXiu;
 
 namespace Platform.GameHost.Games.Aviator.Classic;
 
@@ -31,5 +32,26 @@ internal static class AviatorClassicHosting
                 provider.GetRequiredService<ILogger<AviatorClassicJackpot>>()))
             // What its driver asks the jackpot at a take-off: its rules have one, so the driver requires it under the gid.
             .AddKeyedSingleton<IAviatorJackpotClose>(GameId, (provider, _) => provider.GetRequiredService<AviatorClassicJackpot>());
+    }
+
+    /// <summary>
+    /// Classic's wire, on a host that speaks the generation-B clients' (docs/cong/go88/HOP-DONG-AVIATOR.md; SocketDialects.AddSimmsJson): its
+    /// chat, kept as Tài Xỉu's under its gid, its narrator, and its requests, which the gen-B zone table declares
+    /// (<see cref="ZoneCommands.ForGenerationB"/>). Requires <see cref="AddAviatorClassic"/>: the family's parts under the gid, the jackpot.
+    /// </summary>
+    public static IServiceCollection AddAviatorClassicWire(this IServiceCollection services)
+    {
+        const short GameId = AviatorVersions.ClassicGameId;
+        return services
+            .AddKeyedSingleton<ITaiXiuChat>(GameId, (provider, _) => new TaiXiuChatStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            .AddSingleton<AviatorClassicNarrator>()
+            .AddHostedService(provider => provider.GetRequiredService<AviatorClassicNarrator>())
+            .AddSingleton<AviatorClassicSubscribeCommand>()
+            .AddSingleton<AviatorClassicUnsubscribeCommand>()
+            .AddSingleton<AviatorClassicBetCommand>()
+            .AddSingleton<AviatorClassicCashOutCommand>()
+            .AddSingleton<AviatorClassicChatCommand>()
+            .AddSingleton<AviatorClassicJackpotHistoryCommand>()
+            .AddSingleton<AviatorClassicCommands>();
     }
 }

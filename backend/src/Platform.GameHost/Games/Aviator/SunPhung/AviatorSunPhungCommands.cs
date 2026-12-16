@@ -68,39 +68,6 @@ internal sealed class AviatorSunPhungXGame(
     ];
 }
 
-/// <summary>A request whose money outcome may be unknown: the same request again, with the same key, finds out (CLAUDE.md rule 10).</summary>
-internal static class AviatorSunPhungRetry
-{
-    /// <summary>Attempts after the first. A socket's work loop waits on them: few, and short.</summary>
-    private const int Attempts = 2;
-
-    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(100);
-
-    /// <summary>Null when the outcome is still not known after the attempts: the words say busy, nothing says it failed.</summary>
-    public static async Task<T?> AskAsync<T>(Func<CancellationToken, Task<T>> ask, DatabaseWork database, CancellationToken cancellationToken)
-        where T : class
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                return await database.BoundedAsync(ask, cancellationToken);
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
-                                       && attempt < Attempts
-                                       && ex is LedgerOutcomeUnknownException or LedgerUnavailableException)
-            {
-                await Task.Delay(Pause, cancellationToken);
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
-                                       && (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || DatabaseWork.IsTransient(ex)))
-            {
-                return null;
-            }
-        }
-    }
-}
-
 /// <summary>SUBSCRIBE_INFO 1950: answered 1950, then the table and the player's numbers; the zone watches from now on. The game's switch is read here: closed, or not readable (a brake that fails stays shut, rule 16), the answer is MAINTAIN (369), and the client comes back by itself every 6 s (AviatorMaintain.ts:44, 57).</summary>
 internal sealed class AviatorSunPhungSubscribeCommand(AviatorSunPhungNarrator narrator, IGameSwitches switches, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
 {
@@ -205,7 +172,7 @@ internal sealed class AviatorSunPhungBetCommand(
             return request.Reply(AviatorSunPhungFrames.Error(AviatorSunPhungMessages.BettingClosed));
         }
 
-        var placed = await AviatorSunPhungRetry.AskAsync(
+        var placed = await AviatorRetry.AskAsync(
             token => store.PlaceBetAsync(new AviatorBetRequest(session.PlayerId, session.LoginId, (int)panel, stake, auto), roundId, token), database, cancellationToken);
         if (placed is null)
         {
@@ -279,7 +246,7 @@ internal sealed class AviatorSunPhungCashOutCommand(
     {
         var session = request.Session!;
         var attempts = 0;
-        var outcome = await AviatorSunPhungRetry.AskAsync(
+        var outcome = await AviatorRetry.AskAsync(
             token =>
             {
                 attempts++;

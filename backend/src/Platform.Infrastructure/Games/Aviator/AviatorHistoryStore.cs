@@ -58,12 +58,22 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     /// The last settled rounds' crash points in whole hundredths, oldest first (<c>gr</c>); a round that popped the jackpot carries
     /// <see cref="JackpotMark"/> on top, as the client marks it.
     /// </summary>
-    public async Task<IReadOnlyList<int>> ReadResultsAsync(int count, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<int>> ReadResultsAsync(int count, CancellationToken cancellationToken) =>
+        ReadCrashesAsync(count, JackpotMark, cancellationToken);
+
+    /// <summary>
+    /// The last settled rounds' crash points in whole hundredths, oldest first, as they are: a round that popped carries no mark (Classic's
+    /// <c>htr</c>, docs/cong/go88/HOP-DONG-AVIATOR.md §5.1 — its client shows the rate it is given).
+    /// </summary>
+    public Task<IReadOnlyList<int>> ReadCrashRatesAsync(int count, CancellationToken cancellationToken) =>
+        ReadCrashesAsync(count, 0, cancellationToken);
+
+    private async Task<IReadOnlyList<int>> ReadCrashesAsync(int count, int popMark, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT last.crash_rate + CASE WHEN last.jackpot THEN {JackpotMark} ELSE 0 END
+            SELECT last.crash_rate + CASE WHEN last.jackpot THEN {popMark} ELSE 0 END
               FROM (SELECT r.gn, r.crash_rate, r.jackpot
                       FROM game.aviator_round AS r
                      WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Settled}

@@ -1186,6 +1186,9 @@ public sealed partial class SocketGatewayTests
         public Task<IReadOnlyList<AviatorBetRow>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken) =>
             store.ReadRoundBetsAsync(roundId, cancellationToken);
 
+        public Task<IReadOnlyList<AviatorOwnBet>> ReadOwnBetsAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
+            store.ReadOwnBetsAsync(roundId, playerId, cancellationToken);
+
         public Task<AviatorRoundRecord?> OpenAsync(AviatorLease lease, RoundSchedule schedule, long scriptSeed, CancellationToken cancellationToken) =>
             store.OpenAsync(lease, schedule, scriptSeed, cancellationToken);
 

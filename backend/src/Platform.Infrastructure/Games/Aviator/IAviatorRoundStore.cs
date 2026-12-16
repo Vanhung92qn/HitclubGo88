@@ -23,6 +23,9 @@ public interface IAviatorRoundStore
 
     Task<IReadOnlyList<AviatorBetRow>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken);
 
+    /// <summary>A player's bets of a round, by panel, with their automatic rates.</summary>
+    Task<IReadOnlyList<AviatorOwnBet>> ReadOwnBetsAsync(long roundId, long playerId, CancellationToken cancellationToken);
+
     Task<AviatorRoundRecord?> OpenAsync(AviatorLease lease, RoundSchedule schedule, long scriptSeed, CancellationToken cancellationToken);
 
     Task<bool> CloseAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);

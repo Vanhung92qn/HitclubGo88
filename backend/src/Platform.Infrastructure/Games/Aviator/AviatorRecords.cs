@@ -63,7 +63,9 @@ public sealed record AviatorRoundRecord(
 /// null until the round has crashed in the database: the statement that reads this leaves them out before that
 /// (docs/THIET-KE-AVIATOR.md §8.3), so no narrator can tell what it was never given. <see cref="Jackpot"/>, from the take-off on:
 /// the round pops the jackpot, which the narrator tells as its version shows a pop in flight (Sun Phung: five feathers in its sky), and
-/// nothing about the crash.
+/// nothing about the crash. <see cref="Down"/>: in the air, and the database's clock has passed its crash, which is not settled yet — the
+/// bird is dead, where is still not said: nothing more is told of the flight (Classic's 100009, docs/cong/go88/HOP-DONG-AVIATOR.md §7).
+/// It says nothing a cash-out could use: one at that clock is too late.
 /// </summary>
 public sealed record AviatorRoundView(
     long Id,
@@ -81,7 +83,8 @@ public sealed record AviatorRoundView(
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
     DateTimeOffset Clock,
-    bool Jackpot = false)
+    bool Jackpot = false,
+    bool Down = false)
 {
     /// <summary>In the air: closed, flying_at set.</summary>
     public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
@@ -102,6 +105,12 @@ public sealed record AviatorBetRow(
     long? Won,
     bool Auto,
     bool Jackpot = false);
+
+/// <summary>
+/// One of a player's own bets of a round, with its automatic rate: what a Classic snapshot gives its reader back (<c>pP</c>,
+/// docs/cong/go88/HOP-DONG-AVIATOR.md §5.1). Nobody else's automatic rate is ever read with it.
+/// </summary>
+public sealed record AviatorOwnBet(int Panel, long Stake, AviatorBetStatus Status, int? CashRate, long? Won, int? AutoRate);
 
 /// <summary>A bet as a player asks it.</summary>
 public sealed record AviatorBetRequest(long PlayerId, long LoginId, int Panel, long Stake, int? AutoRate);
@@ -148,8 +157,11 @@ public enum AviatorCashOutFate
     NoBet,
 }
 
-/// <summary>A cash-out's answer. <see cref="Rate"/> and <see cref="Won"/> are known when paid; <see cref="Balance"/> when paid now, read under the lock.</summary>
-public sealed record AviatorCashOutOutcome(AviatorCashOutFate Fate, int? Rate = null, long? Won = null, long? Balance = null);
+/// <summary>
+/// A cash-out's answer. <see cref="Rate"/>, <see cref="Won"/> and the bet's <see cref="Stake"/> are known when paid; <see cref="Balance"/> when
+/// paid now, read under the lock.
+/// </summary>
+public sealed record AviatorCashOutOutcome(AviatorCashOutFate Fate, int? Rate = null, long? Won = null, long? Balance = null, long? Stake = null);
 
 /// <summary>What setting or clearing an automatic rate came to.</summary>
 public enum AviatorAutoFate

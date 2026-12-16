@@ -126,7 +126,10 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         return await ReadRoundAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The newest round as what tells players may see it (§8.3), with the database's clock; null before the first round.</summary>
+    /// <summary>
+    /// The newest round as what tells players may see it (§8.3), with the database's clock; null before the first round. Its clock read
+    /// once: the round is <see cref="AviatorRoundView.Down"/> at the very clock it is told with.
+    /// </summary>
     public async Task<AviatorRoundView?> ReadLatestViewAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
@@ -134,8 +137,10 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             SELECT r.id, r.gn, r.status, r.opens_at, r.closes_at, r.flies_at, r.crash_to_end_ms, r.rest_ms, r.script_seed, r.flying_at,
                    CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_ms END,
                    CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_rate END,
-                   r.settled_at, r.voided_at, clock_timestamp(), r.jackpot
+                   r.settled_at, r.voided_at, clock.at, r.jackpot,
+                   r.status = {(short)AviatorRoundStatus.Closed} AND r.crash_at IS NOT NULL AND r.crash_at <= clock.at
               FROM game.aviator_round AS r
+             CROSS JOIN (SELECT clock_timestamp() AS at) AS clock
              WHERE r.game_id = $1
              ORDER BY r.gn DESC
              LIMIT 1
@@ -164,7 +169,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             MaybeAt(reader, 12),
             MaybeAt(reader, 13),
             reader.GetFieldValue<DateTimeOffset>(14),
-            reader.GetBoolean(15));
+            reader.GetBoolean(15),
+            reader.GetBoolean(16));
     }
 
     /// <summary>A round's bets in the order they were placed, with their players' names.</summary>
@@ -195,6 +201,35 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                 reader.IsDBNull(7) ? null : reader.GetInt64(7),
                 reader.GetBoolean(8),
                 reader.GetBoolean(9)));
+        }
+
+        return bets;
+    }
+
+    /// <summary>A player's bets of a round, by panel, with their automatic rates: the reader's own, never anybody else's rate.</summary>
+    public async Task<IReadOnlyList<AviatorOwnBet>> ReadOwnBetsAsync(long roundId, long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto_rate
+              FROM game.aviator_bet AS b
+             WHERE b.round_id = $1 AND b.player_id = $2
+             ORDER BY b.eid
+            """,
+            QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Bigint(playerId));
+        var bets = new List<AviatorOwnBet>(2);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            bets.Add(new AviatorOwnBet(
+                reader.GetInt16(0),
+                reader.GetInt64(1),
+                (AviatorBetStatus)reader.GetInt16(2),
+                MaybeInt(reader, 3),
+                reader.IsDBNull(4) ? null : reader.GetInt64(4),
+                MaybeInt(reader, 5)));
         }
 
         return bets;
@@ -1033,7 +1068,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         switch (bet.Status)
         {
             case AviatorBetStatus.CashedOut:
-                return new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, bet.CashRate, bet.Won);
+                return new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, bet.CashRate, bet.Won, Stake: bet.Stake);
             case AviatorBetStatus.Lost or AviatorBetStatus.Refunded:
                 return new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
         }
@@ -1147,7 +1182,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                             }
                         }
 
-                        decided = new AviatorCashOutOutcome(AviatorCashOutFate.CashedOut, rate, won, balance);
+                        decided = new AviatorCashOutOutcome(AviatorCashOutFate.CashedOut, rate, won, balance, bet.Stake);
                         var postings = new List<Posting>(3) { new(escrow, -bet.Stake), new(main, won) };
                         if (won != bet.Stake)
                         {
@@ -1185,7 +1220,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
         var stored = ReadFound(reader);
         return stored.Status == AviatorBetStatus.CashedOut
-            ? new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, stored.CashRate, stored.Won)
+            ? new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, stored.CashRate, stored.Won, Stake: stored.Stake)
             : new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
     }
 
