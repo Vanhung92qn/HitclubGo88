@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Hũ chung: phép "các suất = `amount`, mỗi suất theo tiền cược" cho mọi game; thứ tự báo của Bầu Cua (nhánh `game/baucua2012-pop-won`, chat #3)
+
+- **Việc**: ba việc lead gốc giao sau soát gói đối soát Bầu Cua.
+  1. Phép sổ sách mới `JackpotPopSharedAsItsAmountSays` (`LedgerReconciler.Jackpot.cs`). Lỗ hổng cũ của mọi họ hũ: không phép nào buộc
+     `jackpot_share.won` theo `jackpot_pop.amount`. Một suất người thật đúng `stake` nhưng `won` bị thổi vẫn được vốn nhà trả, mà lọt mọi
+     phép (giao dịch hũ chỉ so với suất, phép theo cửa chỉ so `stake`).
+  2. `BauCuaPopSharedEveryWalletOnItsGate` xếp theo `p.id, d.player_id`.
+  3. Ghi ba giới hạn đã biết vào `THIET-KE-HU.md` §9.
+- **Quan hệ đọc từ mã**: chín họ (Tài Xỉu, Rồng Hổ, Kỳ Lân, Sun Rồng, Aviator, Keno, Bầu Cua, Xóc Đĩa Tứ Linh, Roulette) đều đóng hũ qua
+  `JackpotStore.CloseRoundWithinAsync` → `JackpotShares.Split` → `PopAsync`. `PopAsync` là chỗ duy nhất ghi `game.jackpot_share` (V031 chỉ
+  cấp `INSERT`) và từ chối khi tổng suất ≠ `amount`. Phần dư làm tròn chia mỗi suất 1 xu theo phần dư lớn nhất, không đi đâu khác. Luật
+  không đổi từ commit gốc. Vậy mỗi lần nổ: tổng suất = `amount`, và mỗi suất = sàn(`amount × stake ÷ Σstake`) hoặc thêm 1 xu. Đây là hình
+  dạng của phép Live, nhưng chia bằng `div()` vì thương `numeric` làm tròn có thể vượt qua một xu. Chỉ so tổng thì lọt kiểu dời tiền từ
+  suất khách ảo sang suất người thật; điều kiện từng phần bắt được kiểu đó.
+- **Bài cũ phải sửa**: 7 bài làm hỏng `stake` hoặc thêm/xoá suất mà giữ `won`, nên giờ đỏ thêm ở phép mới. Chúng giờ chia lại hũ bằng
+  chính `Split` (`JackpotResharing`), trước lúc trả, như một lần đóng ván chia sai thật. Mỗi bài vẫn chỉ đỏ ở phép của nó: ba bài Bầu Cua,
+  hai bài Rồng Hổ, một bài Aviator, một bài Tài Xỉu (hai bài cuối dời bước làm hỏng lên trước lúc trả). Các bài cùng hình dạng vẫn xanh
+  khi chạy lại, nên không sửa: `stake + 1` sau khi trả của Tài Xỉu, Kỳ Lân, Sun Rồng, `stake + 1000` của Keno.
+- **Đột biến** (khôi phục bằng ghi tệp mới):
+  - W1 `PopAsync` ghi suất người thật +1000: bài sạch của Rồng Hổ và Bầu Cua đỏ, chỉ phép mới gọi tên.
+  - W2 `Split` tính người thật gấp đôi, tổng giữ: bài sạch Rồng Hổ đỏ ("3 of them not their stake's part"). Bầu Cua chỉ có ví nên giữ
+    nguyên tỉ lệ, vẫn xanh.
+  - W3 phép chỉ giữ tổng: bài dời tiền đỏ.
+  - Việc 2: `DESC` đỏ; và thứ tự cũ cũng đỏ (b ra trước a), nên nit này là lỗi thật.
+- **Ảnh chụp**: ghi lại sau khi rebase lên main `0e7845cb` (gói 2 Aviator), 742 → 745 dòng, commit riêng.
+- **Cạm bẫy**: script chạy lớp ghép `*.{tên}`. Với `*Reconcil*` nó thành `*.*Reconcil*` và chạy 0 bài, exit 5. Lớp đại diện phải truyền
+  thẳng `--filter-class "*Reconcil*"`.
+
 ## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 2: bốn việc lead soát, sảnh `10000`, lịch sử cược và xếp hạng `vgmn_221` (nhánh `game/aviator2506`)
 
 - **Việc**: gói 2 của plan lead duyệt 16/12 (hợp đồng `docs/cong/go88/HOP-DONG-AVIATOR.md` §8, §10, §14). Lead duyệt kèm hai điều kiện:
