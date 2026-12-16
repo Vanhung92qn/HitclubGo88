@@ -673,7 +673,7 @@ gom các vá của mục "Chờ gói (lần build gộp kế, sau bản build `d
 - Commit `7c84fc6332a586ca87bc842b8164379817c09918`, nhánh `portal/hitclub-m1`.
 - Build ra thư mục ngoài dự án: `H:\clients\_build\hitclub-1512\web-mobile` (`buildPath=../_build/hitclub-1512`). Thư mục `build/` của bản
   `d92db989d` giữ nguyên tới khi bản đó được phát hành.
-- **Chưa phát hành, không rsync.** Lead cổng gom với bản Go88, trình chủ. Chủ duyệt trực tiếp.
+- **ĐÃ PHÁT HÀNH 17/12** (chủ duyệt; NHAT-KY "Lead: phát hành hai bản client ứng viên"). Trước đó: Lead cổng gom với bản Go88, trình chủ. Chủ duyệt trực tiếp.
 
 ### Kết quả build và trình duyệt (bản build `7c84fc633`, 2026-12-15)
 

@@ -1106,7 +1106,7 @@ của mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" �
 - Commit `6c6370ff743a35dac7c4a40afffb798a3c06b984`, nhánh `portal/go88-m1`.
 - Build ra thư mục ngoài dự án: `H:\clients\_build\go88-1512\web-mobile` (`buildPath=../_build/go88-1512`). Thư mục `build/` của bản
   `b29a73f31` giữ nguyên tới khi bản đó được phát hành.
-- **Chưa phát hành, không rsync.** Lead cổng gom bản này với bản Hitclub cùng gói, trình chủ. Chủ duyệt trực tiếp.
+- **ĐÃ PHÁT HÀNH 17/12** (chủ duyệt; NHAT-KY "Lead: phát hành hai bản client ứng viên"). Trước đó: Lead cổng gom bản này với bản Hitclub cùng gói, trình chủ. Chủ duyệt trực tiếp.
 
 ### Kết quả build và trình duyệt (bản build `6c6370ff7`, 2026-12-15)
 
