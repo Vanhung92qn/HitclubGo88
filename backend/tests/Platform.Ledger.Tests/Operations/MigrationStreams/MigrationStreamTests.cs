@@ -93,7 +93,10 @@ public sealed class MigrationStreamTests(PostgresFixture fixture)
             Assert.Equal(ProbeMigrations, await HistoryAsync(owner, Probe.HistoryTable));
             Assert.True(await BaseBeforeLineAsync(owner, after: BeforeTheLastThree));
             Assert.Equal(rows, await ScalarAsync<string>(owner, XocDiaRowsText));
-            Assert.Contains("Pending migrations: 3 [", log.Messages[0], StringComparison.Ordinal);
+            // Every base migration after it is pending, once: the three of its time, and those a lane has added since (V640, V641…).
+            var pending = BaseMigrations(owner).Count(id => string.CompareOrdinal(id, BeforeTheLastThree) > 0);
+            Assert.True(pending >= 3, $"{pending} base migrations after {BeforeTheLastThree}");
+            Assert.Contains($"Pending migrations: {pending} [", log.Messages[0], StringComparison.Ordinal);
             Assert.True(
                 log.IndexOf("Schema is current") < log.IndexOf($"Pending migrations of the line stream {Probe.Name}: 2"),
                 string.Join('\n', log.Messages));
