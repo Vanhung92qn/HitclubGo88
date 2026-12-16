@@ -645,6 +645,7 @@ Platform.Infrastructure.Games.XocDia.IXocDiaChat [key 9] #0: Singleton factory P
 Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore [key 14] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore
 Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore
 Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore
+Platform.Infrastructure.Games.XocDia.SevenGates.IXocDiaSevenGatesNames #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.Infrastructure.Games.XocDia.SevenGates.IXocDiaSevenGatesNames
 Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
 Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
 Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
