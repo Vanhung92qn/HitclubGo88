@@ -4,6 +4,10 @@
 407/13/218/slot cc30/420; các làn game làm tiếp ở bước 0–2, dừng ngắn ở bước 3–4. Kèm lời dặn của chủ: kiến trúc đã chốt thì làm
 cho chuẩn, code sạch, không thành bãi rác — thành mục 9 (trạng thái cuối) và bước 6.
 
+**Sửa sau duyệt (chủ, 2026-12-17): soát trùng trước khi xoá — mục 10.** Game Sunwin gần giống một game có trên client Hitclub/Go88
+thì giữ để sửa luật thành bản cổng; không đáng thì bỏ, tham khảo ở `C:\Sunwin` hoặc tag `truoc-don-sunwin`. Thay khuyến nghị "bỏ hết"
+ở mục 6 câu 3. Đã đổi: 407 và 420 giữ; 507 giữ phần họ, bỏ dây Dual.
+
 - Soạn 2026-12-17 trên main `f3534b52`. Một agent soạn (chỉ đọc), lead soát và sửa (mục 8).
 - Bản kiểm kê làm đầu vào: `docs/soat/KIEM-KE-SUNWIN-2026-12-17.md`, đọc ở `745c2641`. Từ đó tới main hiện tại chỉ thêm một mục nhật ký.
 - Quyết định gốc (chủ dự án, 2026-12-17): HitclubGo88 làm "như Sunwin", tức một sản phẩm riêng cho Hitclub + Go88, không còn kiến trúc nhiều cổng.
@@ -25,7 +29,7 @@ Sau đợt dọn, repo chỉ còn sản phẩm Hitclub + Go88: một dây (Simms
 |---|---|---|
 | Game giữ nguyên bản Sunwin (14) | 6, 100, 199, 206, 302\*, 313, 320, 321, 322, 323, 324, 327\*, 328, 435 | — |
 | Bản riêng của cổng (20) | 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305\*, 2306\*, 2400\*, 2415\*, 2422, 2506, 3001, 3012\* | — |
-| Game bỏ (46) | — | 1 2 4 5 7 8 9 12 13 14 16 · 202 204 205 217 218 219 · 303 305 306 325 329 · 330 333 · 400 402 404 407 408 · 411 412 415 418 420 421 422 426 427 429 431 432 433 · 501 506 507 508 |
+| Game bỏ (46; mục 10 rút 407, 420 ra) | — | 1 2 4 5 7 8 9 12 13 14 16 · 202 204 205 217 218 219 · 303 305 306 325 329 · 330 333 · 400 402 404 407 408 · 411 412 415 418 420 421 422 426 427 429 431 432 433 · 501 506 507 508 |
 | Họ trở nên rỗng | — | Bỏ trọn họ, kể cả project `Games.*` và test: SunRong, Qilin, Xeng, Chan, CoUp, Blackjack. Bỏ gốc Keno (họ còn TwentyOfEighty). Bỏ Poker/Aof và `PokerTableStore*` |
 | Họ còn, bỏ một số bản | Gốc Sicbo/Baccarat/RongHo/Roulette mà Live dùng (bản kiểm kê, mục 6.2). Slots: 199, 2202, 2204, PickBonus. XiDach: 2422 + bảng `xidach_*`. Aviator 2506. BanCa 2400. LoDe 302, 2303. XocDia 2009, 321, 2306. BauCua 2012, 3012, 323 | Các bản Sunwin trong các họ đó |
 | Socket | `SimmsJson*`; MessagePack (Bắn Cá 2400 và bot bài cần); cửa `Games/Cc30` (2422 dùng); `Games/House` (2009, 2012 dùng) | `Sunwin*Dialect`, `TaiXiuClassicSunwinWire`, `VoltaClassicSunwinWire`, `ZoneCommands.ForHost`, `HouseSocketPaths.From`, `Games/Dual`, `SunwinSlots`/`SunwinTables`, `TableWireKind` |
@@ -123,7 +127,7 @@ Lý do:
 | 2B | 408, 402, 13 | Kèm `ChanVoidCommand`, `ChanWorkerModule`, `AdminChanEndpoints` |
 | 2C | Slot cc30 (10 gid), 202, 204, 205, 217, 218, 219 | Bỏ `Cc30SlotsModule`; **giữ** cửa `Games/Cc30` (2422) |
 | 2D | 426, 415 (gốc Keno), 422 | Bảng `xidach_*` và `XiDach.tsx` giữ cho 2422 |
-| 2E | 407, 420, 507, 427 | Tách gốc họ, giữ kiểu Live dùng |
+| 2E | 427, dây Dual của 507 | Tách gốc họ, giữ kiểu Live dùng. 407, 420 giữ; 507 giữ luật + kho ván + tiền của họ (mục 10) |
 | 2F | 16, 12, 14, 9, 303, 506, 400 | Sửa registry Dual/House; nhánh khoá `banca:seed` của 400 |
 | 2G | 305, 306, 325, 329 + mã phía nguồn Live | **Chỉ sau 0.3.** `LiveJackpotStore.Games` còn {324, 327}. Bỏ bốn gid khỏi `LiveRulesCatalog`, `LiveGameCatalog`, `LiveBettingOptions`, `LiveFakeFeed` và dòng 329 ở `compose.relay.yml`. Bỏ đăng ký worker và `LiveRelayApiModule` |
 
@@ -255,7 +259,7 @@ Muốn repo gọn thì sau A có thể làm **B′ "nén lịch sử"**: sinh ba
    - 2305 / 2306: chưa có nguồn ván. Kế hoạch cũ đặt `HitLiveProvider` trong worker Sunwin, nay Sunwin đã đóng băng.
 
    Khuyến nghị **giữ cả bốn và giữ mã feed Hit** (`Live/Hit/*`); nguồn cho 2305/2306 quyết riêng sau.
-3. **Game có ô trên sảnh nhưng chưa nối, có thể trùng game Sunwin:** 407 (`vgcg_12`), 13 (`ktcg_100`), 218 (`vgs_218`), slot cc30 so với Ktek, 420 so với `R3997`. Khuyến nghị **bỏ hết**; cần thì chép lại từ `C:\Sunwin` hoặc từ tag.
+3. **Game có ô trên sảnh nhưng chưa nối, có thể trùng game Sunwin:** 407 (`vgcg_12`), 13 (`ktcg_100`), 218 (`vgs_218`), slot cc30 so với Ktek, 420 so với `R3997`. Khuyến nghị **bỏ hết**; cần thì chép lại từ `C:\Sunwin` hoặc từ tag. → **Chủ đổi (17/12): soát trùng, gần giống thì giữ — mục 10.**
 4. **Các làn game đang chạy** (2415 K2, 3012, 2400, Aviator…). Khuyến nghị:
    - bước 0–2: không dừng; tránh tệp đăng ký chung; lead gộp xen kẽ;
    - bước 3–4: dừng ngắn tới khi deploy xong.
@@ -304,3 +308,43 @@ trúc ĐÍCH. Muốn đổi điều nào dưới đây phải có quyết địn
 5. **Live** chỉ là phía nhận relay; nguồn ở nơi khác.
 6. **Sạch nghĩa là kiểm được:** không tên đã nghỉ (`RetiredNamesTests`), không vật thừa (bước 6.3), comment nói hiện tại, tài liệu
    khớp mã (`doc_refs`), golden khoá thành phần của host.
+
+---
+
+## 10. Soát trùng game trước khi xoá (chủ chốt 2026-12-17, sau khi duyệt)
+
+Chủ dự án: *"nếu có thể tận dụng được thì tận dụng, gần giống game nào thì cứ tận dụng sửa luật lại, đỡ thời gian xây lại từ đầu và test
+nhiều; còn nếu không đáng thì cứ bỏ, tham khảo thôi."*
+
+**Cách soát.** Mỗi gid bỏ được so với mã client Hitclub (`H:\clients\hitclub`) và Go88 (`H:\clients\go88-m1`) và với ô sảnh của trang
+thật (`Dialects/SimmsJson/Lobby/*.capturedLobby.json`). Xếp TRÙNG / GẦN / KHÔNG, mỗi dòng dẫn file:dòng ở cả hai client; phía Sunwin so
+theo `docs/HOP-DONG-*.md` (máy không có client Sunwin). Bảng đầy đủ kèm bằng chứng nằm trong mục nhật ký của gói tương ứng.
+
+**Luật quyết.**
+- TRÙNG hoặc GẦN, client cổng có bundle và ô sảnh: giữ phần dùng lại được (luật, kho ván, đường tiền, admin, và lớp dây nếu cùng
+  khung), công tắc vẫn đóng. Bản cổng làm sau, như một game mới của cổng (kế hoạch riêng, chủ duyệt).
+- KHÔNG: bỏ như mục 2.
+
+**Kết quả.**
+
+| gid | Ứng viên trên client cổng | Xếp | Quyết |
+|---|---|---|---|
+| 407 Sicbo (cc30 3979) | Sicbo Super `ktrng_3932`: 52 cửa, cùng tỉ lệ, cùng luật bão, cùng khung BT; khác thưởng "Tụ Phú Quý". Sicbo `ktrng_3998` | GẦN, sát trùng | **Giữ cả bản** làm nền cho 3932/3998 |
+| 420 Baccarat Kim Tài (cc30 3971) | Baccarat `ktrng_3997`: cùng lõi Punto Banco, nặn bài; tỉ lệ, trần, mã cửa khác | GẦN | **Giữ cả bản** làm nền cho 3997 |
+| 507 Rồng Hổ (Dual) | Rồng Hổ `ktrng_3919`: 19 cửa, Hoà hoàn 50%, khung cc30 BT như 3997 | GẦN, chỉ lõi | **Giữ** luật, kho ván, đường tiền của họ; **bỏ** dây Dual (3919 dùng khung cc30 BT như 420). Làn 2E đề xuất chỗ cắt, lead duyệt |
+| 422 Xì Hoàng Gia (cc30 3966) | Xì Dealer `ktc_7994` | GẦN, đã thành 2422 | Bỏ lớp HoangGia (dây 3966 + bàn solo) như cũ |
+| 427 Roulette 3D (cc30 3959) | Không có (`ktrng_3994` chỉ có hằng, không bundle); Live 435 đã giữ họ | KHÔNG | Bỏ bản; giữ Gate/Wheel/Paytable cho 435 |
+| 426 Poker AOF, 415 Keno gốc | Không có (Poker 6 là Hold'em đủ; 2415 là Keno 20/80 khác bản) | KHÔNG | Bỏ |
+| 501 Sun Rồng | Bát Môn `vgmn_99` (4 bánh × 8 ô, 8 cửa), Tam Hoa `vgmn_89` (1 bánh, 3 cửa, MD5): chỉ cùng thể loại | KHÔNG | Bỏ. Làm Bát Môn/Tam Hoa thì mẫu là Bầu Cua Bonus 3012 |
+| 508, 404, 408, 402, 13 | Không có (Chắn chỉ có ô "sắp ra mắt", không bundle; Blackjack Tây khác Xì Dealer) | KHÔNG | Bỏ |
+| 2C, 2F, 2G | Đang soát | — | Lead áp cùng luật khi có bảng, ghi thêm vào đây |
+
+**Hệ quả.**
+- 407, 420 giữ công tắc (đóng). Gói 2E còn 427 và dây Dual của 507.
+- Bước 3 ("một dây") phải giữ đường dây cc30 BT mà 407/420 dùng, vì Ktek 3932/3997/3919 trên client cổng dùng cùng khung. Làn bước 3
+  soát chỗ 407/420 còn dựa vào `SunwinTables` hay `Sunwin*Dialect` trước khi cắt.
+- Câu hỏi còn mở cho chủ (từ làn 2D+2E), hỏi khi lập kế hoạch bản cổng:
+  - Sicbo làm 3932, 3998 hay cả hai? Thưởng "Tụ Phú Quý" chưa có số liệu.
+  - Baccarat 3997 theo tỉ lệ trên ảnh client hay bộ Kim Tài?
+  - Rồng Hổ 3919: bảng tỉ lệ 19 cửa, cửa phụ khi Hoà?
+  - Roulette `ktrng_3994`: client thiếu bundle, có thêm không?
