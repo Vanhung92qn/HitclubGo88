@@ -90,6 +90,12 @@ public static class AdminGameEndpoints
     private const int MaxNoteLength = 500;
 
     /// <summary>
+    /// Whether a route's game id fits the smallint every store takes it as. Past it the cast wraps onto another game ((short)65552 is 16):
+    /// a handler that hands the id on without first matching it to a gid of its own refuses it here, as not found, before anything is read.
+    /// </summary>
+    private static bool IsGameId(int id) => id is >= short.MinValue and <= short.MaxValue;
+
+    /// <summary>
     /// The shell's own, whichever games a line serves: every game's switch, a game's auto-lose (the Auto thua page) and a jackpot's pop
     /// (Games/Jackpot). Each game's own endpoints are its admin block's (<see cref="IAdminModule"/>, at the end of this file).
     /// </summary>
@@ -275,6 +281,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -327,6 +338,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return Results.Content(await results.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
     }
 
@@ -338,6 +354,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return TypedResults.Ok(new ResultResponse(ToDto(await results.PendingAsync((short)id, ct).ConfigureAwait(false))));
     }
 
@@ -347,6 +368,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -394,6 +420,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -418,6 +449,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return TypedResults.Ok(new AutoLoseResponse(await autoLose.GetAsync((short)id, ct).ConfigureAwait(false)));
     }
 
@@ -427,6 +463,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -469,6 +510,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return Results.Content(await baucua.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
     }
 
@@ -480,6 +526,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return TypedResults.Ok(new BauCuaResultResponse(ToBauCuaDto(await baucua.PendingAsync((short)id, ct).ConfigureAwait(false))));
     }
 
@@ -489,6 +540,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -535,6 +591,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -559,6 +620,16 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        if (room is < 0 or > 5)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
         return Results.Content(await xocdia.TableAsync((short)id, (short)room, ct).ConfigureAwait(false), "application/json");
     }
 
@@ -570,6 +641,16 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        if (room is < 0 or > 5)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
         return TypedResults.Ok(new XocDiaResultResponse(ToXocDiaDto(await xocdia.PendingAsync((short)id, (short)room, ct).ConfigureAwait(false))));
     }
 
@@ -579,6 +660,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -625,6 +711,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -650,6 +741,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -1462,6 +1558,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -1808,6 +1909,11 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
         return TypedResults.Ok(new BaccaratResultResponse(ToBaccaratDto(await baccarat.PendingAsync((short)id, ct).ConfigureAwait(false))));
     }
 
@@ -1817,6 +1923,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
@@ -1861,6 +1972,11 @@ public static class AdminGameEndpoints
         if (session is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         if (!session.Principal.IsSuperadmin)
