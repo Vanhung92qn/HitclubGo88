@@ -40,6 +40,18 @@ if (Object.values(cfg).some((v) => !v)) {
 }
 cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
+// The build the site serves, as genb-local.mjs read it (build-info.json's commit, its table of sha256): LD1 is excused on it alone.
+cfg.clientCommit = env.E2E_CLIENT_COMMIT ?? '';
+cfg.clientTable = env.E2E_CLIENT_TABLE ?? '';
+// LD1, the login's defect of these Go88 builds (Go88 VA-CLIENT, "Vá LD1"; not this game's): after each USER_INFO the client asks
+// logDeviceURL + "?fg=…" with the key "", the page asks itself, and GameHTTPManager's onreadystatechange throws on JSON.parse of the
+// release's index.html. The same table and the same narrow excuse as e2e/genb-flow.mjs's LOG_DEVICE_DEFECT (the portal lead reviewed
+// each build there): excused only whole — one page error of that signature per HTML answer under "/?fg=", at most one per cmd 100 — and
+// only on the build and table named. Kept in step with genb-flow.mjs; with the fix built, both go.
+const LOG_DEVICE_DEFECT = new Map([
+  ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
+  ['go88 6c6370ff743a35dac7c4a40afffb798a3c06b984', 'cab7c1177d72e13667e86792be807c147ff132b0dfe90cd9de70a218c4bc289e'],
+]);
 const GAME = 2204;
 const GID = 204;
 const STAKE = 100;
@@ -249,7 +261,7 @@ function installHelpers() {
 // ------------------------------------------------------------------------------------------------ the recorder
 class StepFailed extends Error {}
 const rec = {
-  startedAt: Date.now(), steps: [], frames: [], toasts: [], csp: [], pageErrors: [], thrown: [], foreign: [], httpErrors: [], rest: [],
+  startedAt: Date.now(), steps: [], frames: [], toasts: [], csp: [], pageErrors: [], thrown: [], foreign: [], httpErrors: [], rest: [], htmlAnswers: [],
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -275,10 +287,18 @@ async function attach(context, page) {
   context.on('response', (response) => {
     const url = new URL(response.url());
     if (url.host !== cfg.host) return;
+    // HTML answered to a request that is not the page's own navigation (LD1's: an XHR read as JSON gets index.html).
+    if (/text\/html/.test(response.headers()['content-type'] ?? '') && response.request().resourceType() !== 'document') {
+      rec.htmlAnswers.push({ atMs: rec.now(), path: url.pathname, query: url.search.slice(0, 80), type: response.request().resourceType(), status: response.status() });
+    }
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), path: url.pathname, status: response.status() });
     if (url.pathname.startsWith('/api/')) rec.rest.push({ atMs: rec.now(), path: url.pathname, query: url.search, http: response.status() });
   });
-  context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: String(e.error().stack ?? e.error().message).split('\n').slice(0, 3).join(' | ').slice(0, 400) }));
+  // where: the stack's own frames, past a message that may run over lines (a JSON.parse of HTML) — an error is known by where it was thrown.
+  context.on('weberror', (e) => {
+    const stack = String(e.error().stack ?? `${e.error().name}: ${e.error().message}`);
+    rec.pageErrors.push({ atMs: rec.now(), text: stack.split('\n').slice(0, 3).join(' | ').slice(0, 400), where: stack.split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 4).join(' | ').slice(0, 600) });
+  });
   await context.exposeBinding('__slotToast', (_, message) => rec.toasts.push({ atMs: rec.now(), at: Date.now(), message }));
   await context.exposeBinding('__slotThrown', (_, text) => rec.thrown.push({ atMs: rec.now(), text }));
   await context.exposeBinding('__slotCsp', (_, v) => rec.csp.push({ atMs: rec.now(), ...v }));
@@ -466,14 +486,35 @@ try {
   if (!(error instanceof StepFailed)) console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 }
 const sockets = [...new Set(rec.frames.map((f) => f.host).filter(Boolean))];
+// LD1 taken out of the page errors (LOG_DEVICE_DEFECT), when it comes whole, on the build and table reviewed alone.
+function pageErrorsSeen() {
+  const table = LOG_DEVICE_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
+  if (table === undefined) return { pageErrors: rec.pageErrors, logDeviceTable: null };
+  const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
+  if (!reviewed.same) {
+    console.log(`NOTE LD1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    return { pageErrors: rec.pageErrors, logDeviceTable: reviewed };
+  }
+  const isL1 = (v) => v.text.startsWith("SyntaxError: Unexpected token '<'") && /^\s*at JSON\.parse \(<anonymous>\) \| +at \S*onreadystatechange \(/.test(v.where ?? '');
+  const asked = rec.htmlAnswers.filter((h) => h.path === '/' && h.query.startsWith('?fg=') && h.type === 'xhr').length;
+  const errors = rec.pageErrors.filter(isL1).length;
+  const lobbies = rec.frames.filter((f) => f.socket === '/ws/card' && f.direction === 'received' && f.cmd === 100).length;
+  const whole = errors === asked && errors <= lobbies;
+  console.log(`NOTE LD1 of build ${cfg.clientCommit.slice(0, 9)} (logDeviceURL "" asks the page itself): ${errors} errors, ${asked} answers of HTML, ${lobbies} cmd 100 — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedL1 = { table, errors, asked, lobbies, whole };
+  return { pageErrors: whole ? rec.pageErrors.filter((v) => !isL1(v)) : rec.pageErrors, logDeviceTable: reviewed };
+}
+const seen = pageErrorsSeen();
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
-  ['no uncaught error', rec.pageErrors.length === 0 && rec.thrown.length === 0, [...rec.pageErrors, ...rec.thrown].slice(0, 5)],
+  ['no uncaught error', seen.pageErrors.length === 0 && rec.thrown.length === 0, [...seen.pageErrors, ...rec.thrown].slice(0, 5)],
   ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
   ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
   ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
 ];
+// The build of the LD1 excuse serves the table reviewed: one file changed and it is another build.
+if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });
