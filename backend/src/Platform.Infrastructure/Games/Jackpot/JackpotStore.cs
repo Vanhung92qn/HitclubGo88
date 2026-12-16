@@ -609,6 +609,17 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(results);
+
+        // 🔴 Each result as its column holds it (smallint[], V031): one it cannot hold is refused before anything is written, never
+        // wrapped — an Aviator Classic crash of 119727 was written as -11345 (AviatorPopResults records it in two parts). Rules 16, 20.
+        var stored = new short[results.Count];
+        for (var i = 0; i < results.Count; i++)
+        {
+            stored[i] = results[i] is >= short.MinValue and <= short.MaxValue
+                ? (short)results[i]
+                : throw new ArgumentOutOfRangeException(nameof(results), results[i], $"The jackpot ask {popId}: a result its column (smallint) cannot hold.");
+        }
+
         if (shares.Sum(share => share.Won) != amount)
         {
             throw new InvalidOperationException($"The jackpot ask {popId}: the shares do not add up to the jackpot of {amount}.");
@@ -626,7 +637,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         {
             update.Parameters.Add(Bigint(popId));
             update.Parameters.Add(Bigint(amount));
-            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = results.Select(result => (short)result).ToArray() });
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = stored });
             popped = await ReadOneAsync(update, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"The jackpot ask {popId} was not popped.");
         }

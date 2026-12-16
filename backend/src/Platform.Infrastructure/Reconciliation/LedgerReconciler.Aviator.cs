@@ -81,7 +81,8 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
         """;
 
     // A cash-out of a flown round: never above the crash, and a hand's never at or after it, whatever wrote it; a bet the jackpot
-    // paid only in a round that popped it, settled, at its crash (docs/THIET-KE-AVIATOR.md §17, J6).
+    // paid only in a round that popped it, settled, at its crash (docs/THIET-KE-AVIATOR.md §17, J6), of a version whose open bets win
+    // there (game.aviator_version, V670: Sun Phung's; Classic's lose there). A game no version names pays none so.
     private static readonly string AviatorCashOutWithinFlightSql = $$"""
         SELECT b.id,
                format('Aviator bet %s (round %s, crash %s%s): cashed out at %s (%s, %s, crash at %s)',
@@ -90,9 +91,11 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
                count(*) OVER ()
           FROM game.aviator_bet AS b
           JOIN game.aviator_round AS r ON r.id = b.round_id
+          LEFT JOIN game.aviator_version AS v ON v.game_id = r.game_id
          WHERE b.status = {{(short)AviatorBetStatus.CashedOut}}
            AND (r.crash_rate IS NULL OR b.cash_rate > r.crash_rate
-                OR (b.jackpot AND (NOT r.jackpot OR r.status <> {{(short)AviatorRoundStatus.Settled}} OR b.cash_rate <> r.crash_rate OR b.auto))
+                OR (b.jackpot AND (NOT r.jackpot OR r.status <> {{(short)AviatorRoundStatus.Settled}} OR b.cash_rate <> r.crash_rate OR b.auto
+                                   OR NOT coalesce(v.open_bets_win_on_pop, false)))
                 OR (NOT b.auto AND NOT b.jackpot AND (b.cashed_at >= r.crash_at OR b.cash_rate >= r.crash_rate))
                 OR (b.auto AND b.cash_rate IS DISTINCT FROM b.auto_rate))
          ORDER BY b.id
@@ -100,7 +103,8 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
         """;
 
     // A round marked popping is the round of a popped ask of its game, and a popped ask's round, while kept, is marked so; a popping
-    // round lost no bet. The subject is the round.
+    // round lost no bet in a version whose open bets win at its crash (Sun Phung's, or a game no version names: game.aviator_version,
+    // V670) — Classic's lose there. The subject is the round.
     private static readonly string AviatorPopRoundSql = $$"""
         SELECT r.id,
                format('Aviator round %s (#%s): marked popping %s, %s popped ask, %s lost bets', r.id, r.gn, r.jackpot,
@@ -111,7 +115,8 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
                                              WHERE j.game_id = r.game_id AND j.round_id = r.id AND j.status = {{(short)JackpotPopStatus.Popped}}) AS popped) AS p
          CROSS JOIN LATERAL (SELECT count(*) AS lost FROM game.aviator_bet AS b
                               WHERE b.round_id = r.id AND b.status = {{(short)AviatorBetStatus.Lost}}) AS l
-         WHERE r.jackpot <> p.popped OR (r.jackpot AND l.lost > 0)
+          LEFT JOIN game.aviator_version AS v ON v.game_id = r.game_id
+         WHERE r.jackpot <> p.popped OR (r.jackpot AND coalesce(v.open_bets_win_on_pop, true) AND l.lost > 0)
          ORDER BY r.id
          LIMIT $1
         """;

@@ -11,8 +11,8 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.Aviator;
 
 /// <summary>
-/// Aviator Classic (2506, V573; docs/cong/SO-LUAT-NHOM-A.md §23) beside Sun Phung (506) on one real database: brought in closed with its
-/// lease and nothing else; each version's store plays its own rounds on its own curve, as <see cref="AviatorVersions"/> gives it; and
+/// Aviator Classic (2506, V573, V670; docs/cong/SO-LUAT-NHOM-A.md §23) beside Sun Phung (506) on one real database: brought in closed with
+/// its lease and its pool; each version's store plays its own rounds on its own curve, as <see cref="AviatorVersions"/> gives it; and
 /// what the store does for one game never touches the other's rows — not its bets, not the admin's order for its next take-off.
 /// </summary>
 public sealed class AviatorClassicTests(PostgresFixture fixture)
@@ -20,7 +20,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Classic_is_brought_in_closed_with_its_lease_and_nothing_else()
+    public async Task Classic_is_brought_in_closed_with_its_lease_and_its_pool()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
@@ -28,8 +28,9 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
         Assert.False(classic.Open);
         Assert.Equal("migration V573", classic.ChangedBy);
         Assert.Equal("|0", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') || '|' || epoch FROM game.lease WHERE game_id = 2506"));
-        // No pool (its rules have no jackpot), no bot settings (no crowd), not a card game.
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2506"));
+        // Its pool as Sun Phung's (V670: seed 50,000,000, 650 basis points, no cap); no bot settings (no crowd), not a card game.
+        Assert.Equal("50000000|50000000|650|", await db.ScalarAsync<string>(
+            "SELECT amount || '|' || seed || '|' || contribution_bps || '|' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2506"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 2506"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2506"));
         // The check sees what it looks for: Sun Phung has each.
@@ -45,7 +46,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
 
     /// <summary>
     /// 🔴 Both versions' rounds at once, each from its own store: each reads back only its own, flies on its own curve and pays its own bets;
-    /// Classic adds nothing to any pool. A table that gave 2506 Sun Phung's rules would fly it on the damped curve.
+    /// Classic's jackpot off, it adds nothing to its pool. A table that gave 2506 Sun Phung's rules would fly it on the damped curve.
     /// </summary>
     [Fact]
     public async Task Each_version_plays_its_own_rounds_on_its_own_curve()
@@ -84,9 +85,9 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE round_id = {classicRound.Id}"));
         await classic.AssertBooksBalanceAsync();
 
-        // Classic has no pool to feed and pops nothing.
+        // Classic's jackpot off (no close handed to the take-off): its pool stays at its seed and nothing pops.
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE game_id = 2506"));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2506"));
+        Assert.Equal(50_000_000L, await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 2506"));
     }
 
     /// <summary>

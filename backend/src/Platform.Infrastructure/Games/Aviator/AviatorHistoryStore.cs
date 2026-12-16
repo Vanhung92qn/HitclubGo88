@@ -1,3 +1,4 @@
+using Games.Aviator;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Persistence;
@@ -12,6 +13,9 @@ namespace Platform.Infrastructure.Games.Aviator;
 /// <param name="gameId">The game whose rounds are read.</param>
 public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameId)
 {
+    // The game's version: how its pops recorded their crash (AviatorPopResults). A gid no version has throws here.
+    private readonly AviatorVersion _version = AviatorVersions.Of(gameId);
+
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
 
@@ -129,7 +133,7 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         await using (var command = dataSource.CreateCommand(
             $"""
             WITH ended AS ({ended})
-            SELECT (SELECT count(*) FROM ended), page.id, page.gn, page.amount, page.results[1], page.at
+            SELECT (SELECT count(*) FROM ended), page.id, page.gn, page.amount, page.results, page.at
               FROM (SELECT 1) AS one
               LEFT JOIN LATERAL (SELECT * FROM ended ORDER BY ended.id DESC OFFSET $2 LIMIT $3) AS page ON true
             """,
@@ -145,7 +149,9 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
                 if (!reader.IsDBNull(1))
                 {
                     pops.Add((reader.GetInt64(1), reader.GetInt64(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3),
-                        reader.IsDBNull(4) ? 0 : reader.GetInt16(4), reader.GetFieldValue<DateTimeOffset>(5)));
+                        // The crash as its version recorded it (AviatorPopResults): Classic's in two parts.
+                        AviatorPopResults.CrashOf(_version, reader.IsDBNull(4) ? null : [.. reader.GetFieldValue<short[]>(4).Select(result => (int)result)]),
+                        reader.GetFieldValue<DateTimeOffset>(5)));
                 }
             }
         }

@@ -370,7 +370,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                     _ =>
                     {
                         popCrash = rule.Crash(laid ?? draw.CrashRate, seed);
-                        return [popCrash];
+                        return AviatorPopResults.Of(_version, popCrash);
                     },
                     cancellationToken).ConfigureAwait(false);
                 if (decided is { Status: JackpotPopStatus.Popped })
