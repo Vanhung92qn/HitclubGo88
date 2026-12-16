@@ -45,8 +45,13 @@ public sealed class XocDiaClassicGoldenTests(PostgresFixture fixture, ITestOutpu
     private const short Table = 1;
     private const long Grant = 10_000_000;
 
-    /// <summary>The record's digest, taken on the host as it stood at main d54f7ec8 (two runs, the same).</summary>
-    private const string Golden = "107063abb19cac0c51f81d318fe2e860adda812e415ae71af7ba25387011d202";
+    /// <summary>
+    /// The record's digest, taken on the host as it stood at main d8280613 (three runs, the same). First taken at main d54f7ec8 when
+    /// D and F joined without waiting for C and E to be seated: whether their 202 listed C and E was then the narrator's tick's to
+    /// decide, and the record held one way only by luck. Taken again, once, when the joins were made to wait (<c>UntilSeatedAsync</c>);
+    /// those two lists are the only lines that changed.
+    /// </summary>
+    private const string Golden = "df54d66f2e6a88a425ff42d3a974de5dbe1ebc059d65c0b904e4227b91b8e419";
 
     private static readonly TimeSpan Round = TimeSpan.FromSeconds(45);
 
@@ -103,6 +108,7 @@ public sealed class XocDiaClassicGoldenTests(PostgresFixture fixture, ITestOutpu
         await b.UntilOthersHoldAsync(startedB, players['A'], new() { [0] = 1_000, [2] = 1_000 });
         await using var c = await host.LogInAsync(players['C'], json: true);
         record.Add('C', "r2.202.betting", await c.JoinAsync(room));
+        await a.UntilSeatedAsync(players['C']);
         await using var d = await host.LogInAsync(players['D'], json: false);
         record.Add('D', "r2.202.betting", await d.JoinAsync(room));
 
@@ -118,6 +124,7 @@ public sealed class XocDiaClassicGoldenTests(PostgresFixture fixture, ITestOutpu
         // E in JSON, F in MessagePack join after the bowl is lifted: the road holds both rounds.
         await using var e = await host.LogInAsync(players['E'], json: true);
         record.Add('E', "r2.202.finished", await e.JoinAsync(room));
+        await a.UntilSeatedAsync(players['E']);
         await using var f = await host.LogInAsync(players['F'], json: false);
         record.Add('F', "r2.202.finished", await f.JoinAsync(room));
 
@@ -373,6 +380,14 @@ public sealed class XocDiaClassicGoldenTests(PostgresFixture fixture, ITestOutpu
                 await NextAsync(XocDiaClassicWire.OthersBet, within: Round);
             }
         }
+
+        /// <summary>
+        /// Until this socket is told <paramref name="player"/> came (200, t 1): the table has seated it, so a snapshot read from now on
+        /// lists it. The narrator seats a player at its next tick after the join, so without this wait the next socket's 202 lists
+        /// the player or not as the tick falls.
+        /// </summary>
+        public async Task UntilSeatedAsync(SignedIn player) =>
+            await NextAsync(TableWire.SeatChange, body => (long)body["t"]! == 1 && (string)body["p"]!["uid"]! == TableWire.Uid(player.PlayerId), Round);
 
         /// <summary>A JoinRoom of <paramref name="roomId"/>, answered and shown the table (202).</summary>
         public async Task<Told> JoinAsync(long roomId)
