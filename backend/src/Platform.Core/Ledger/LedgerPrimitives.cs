@@ -81,6 +81,8 @@ public enum AccountKind : short
     LiveTips = 74,
     /// <summary>A house-banked game's fund (the first: Tài Xỉu MD5, 2100; V581): owned by the game's canonical id, never below zero — the game's loss limit by constraint (CLAUDE.md rule 5). Its rounds' bet batches hold in their escrow what the winners could take above the stakes, and their settlement gives the rest back; it is filled and emptied only from <see cref="HouseCapital"/>, by a move referenced <see cref="LedgerReferenceKind.HouseFundMove"/>.</summary>
     HouseFund = 75,
+    /// <summary>A Keno 2415 round's escrow (version TwentyOfEighty, the gen-B portals' Keno): owned by its <c>game.keno_twenty_of_eighty_round.id</c> (V690). Holds the round's bets until it settles or is voided. Its own kind, never Keno 415's (64): the version reads nothing of 415's (the lead, 2026-12-16; 77 on are other lanes').</summary>
+    KenoTwentyOfEightyRoundEscrow = 76,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -276,6 +278,9 @@ public static class LedgerReferenceKind
     /// standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short HouseFundMove = 37;
+
+    /// <summary>A Keno 2415 round (<c>game.keno_twenty_of_eighty_round.id</c>, V690): each of its bets, its settlement or its void. Its own kind, never Keno 415's (21): the version reads nothing of 415's (the lead, 2026-12-16; 39 on are other lanes').</summary>
+    public const short KenoTwentyOfEightyRound = 38;
 }
 
 public static class MoneyLimits
