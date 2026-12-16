@@ -585,10 +585,22 @@ public sealed class KenoTwentyOfEightyRoundStore(
     /// locked; the round is read FOR SHARE (a close waits for this bet, or this bet finds the round closed) and must take bets now on the
     /// database's clock; the login must be live and the player's; the balance read under its lock must cover the stake. The stake moves
     /// from the player to the escrow with the bet, at the rate of its gate (<see cref="TwentyOfEightyPaytable"/>), and the position grows by
-    /// it. A refusal applies nothing. Resend a bet whose outcome was not known with the SAME request id: what the first attempt took is read
-    /// back (<see cref="KenoTwentyOfEightyBetVerdict.AlreadyTaken"/>).
+    /// it. A refusal applies nothing. A first attempt: resend a bet whose outcome was not known by <see cref="PlaceBetAgainAsync"/>.
     /// </summary>
-    public async Task<KenoTwentyOfEightyBetOutcome> PlaceBetAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken)
+    public Task<KenoTwentyOfEightyBetOutcome> PlaceBetAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken) =>
+        PlaceAsync(request, resend: false, cancellationToken);
+
+    /// <summary>
+    /// <see cref="PlaceBetAsync"/> under the request id of an attempt whose outcome was not known, without its look before the ledger. That
+    /// look reads the round and the bet outside the transaction: a first attempt still committing past the close time is not seen there, and
+    /// the bet would be told refused while its stake is in the escrow (the lead's review of 16/12, CLAUDE.md rule 10). The ledger claims the
+    /// key before anything else, so this waits for that attempt, then answers the bet it took — or decides afresh under the round's lock. The
+    /// round's escrow account exists: the attempt of unknown outcome passed the look.
+    /// </summary>
+    public Task<KenoTwentyOfEightyBetOutcome> PlaceBetAgainAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken) =>
+        PlaceAsync(request, resend: true, cancellationToken);
+
+    private async Task<KenoTwentyOfEightyBetOutcome> PlaceAsync(KenoTwentyOfEightyBetRequest request, bool resend, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!TwentyOfEightyBetTypes.IsDefined((short)request.Type))
@@ -601,14 +613,11 @@ public sealed class KenoTwentyOfEightyRoundStore(
             throw new ArgumentOutOfRangeException(nameof(request), request.Amount, "A bet is a whole number of K in range.");
         }
 
-        // A round of another game, or one not taking bets, gains nothing from the attempt — not even its escrow account. The bet's
-        // transaction decides again under the round's lock. A resend of a bet an earlier attempt took (its answer lost) is that bet, whether
-        // or not the round still takes bets: never told refused.
-        if (!await TakesBetsAsync(request.RoundId, cancellationToken).ConfigureAwait(false))
+        // A first attempt on a round of another game, or on one not taking bets, gains nothing — not even its escrow account. The bet's
+        // transaction decides again under the round's lock. A resend never looks: what this look tells of it is not the truth.
+        if (!resend && !await TakesBetsAsync(request.RoundId, cancellationToken).ConfigureAwait(false))
         {
-            return await ReadBetAsync(request.RequestId, cancellationToken).ConfigureAwait(false) is { } earlier
-                ? new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.AlreadyTaken, null, earlier, null)
-                : new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen, null, null);
+            return new KenoTwentyOfEightyBetOutcome(KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen, null, null);
         }
 
         var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [request.PlayerId], cancellationToken).ConfigureAwait(false);

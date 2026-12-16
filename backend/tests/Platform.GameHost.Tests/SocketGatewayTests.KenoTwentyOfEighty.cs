@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.WebSockets;
@@ -27,6 +28,9 @@ namespace Platform.GameHost.Tests;
 public sealed partial class SocketGatewayTests
 {
     private static readonly int[] KenoFirstTwenty = [.. Enumerable.Range(1, 20)];
+
+    /// <summary>A first attempt whose answer was lost, then its resend by the ledger's key.</summary>
+    private static readonly string[] KenoFirstThenAgain = ["first", "again"];
 
     [Fact]
     public async Task Keno_2415_tells_the_table_takes_bets_and_publishes_a_rounds_balls_only_once_it_is_settled()
@@ -268,6 +272,38 @@ public sealed partial class SocketGatewayTests
             await host.Services.GetRequiredService<ILedgerAccounts>().FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
     }
 
+    /// <summary>
+    /// A bet whose first attempt committed and whose answer was lost (CLAUDE.md rule 10), its round closed before the route sent it again. The
+    /// route resends it by <see cref="IKenoTwentyOfEightyRoundStore.PlaceBetAgainAsync"/> — the ledger's key decides — and tells it taken, its
+    /// stake out of the wallet. Resent as a first attempt, the look before the ledger told "Đã hết thời gian đặt cược!" of a stake the escrow
+    /// held (the lead's review of 16/12).
+    /// </summary>
+    [Fact]
+    public async Task Keno_2415_tells_a_bet_whose_first_answer_was_lost_taken_though_its_round_closed_before_the_resend()
+    {
+        KenoLostAnswerStore? lost = null;
+        await using var host = await KenoTwentyOfEightyHostAsync(driven: false, store: inner => lost = new KenoLostAnswerStore(inner));
+        var world = await KenoTwentyOfEightyWorld.CreateAsync(host.Db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await host.SignUpAsync("keno80d1", "kenoshow80e");
+        using var http = KenoClient(host, player.Tokens.RefreshToken);
+        var round = await world.OpenAsync(lease, Ct);
+        var (status, auth) = await KenoPostAsync(http, "/keno/user/auth", new JsonObject { ["operator_id"] = 2000, ["token"] = player.Tokens.Signature });
+        Assert.Equal(HttpStatusCode.OK, status);
+        var session = auth["data"]!["session_id"]!.GetValue<string>();
+        Assert.Same(lost, host.Services.GetRequiredService<IKenoTwentyOfEightyRoundStore>());
+        lost!.AfterFirst = () => world.CloseAsync(lease, round.Id, Ct);
+
+        (status, var taken) = await KenoPostAsync(http, "/keno/bet", KenoBet(session, round.Id, "big", 10, 1.92m));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(("big", 10m, round.Id), (
+            taken["data"]!["bet_type"]!.GetValue<string>(), taken["data"]!["amount"]!.GetValue<decimal>(), taken["data"]!["round_id"]!.GetValue<long>()));
+        Assert.Equal(KenoFirstThenAgain, lost.Calls);
+        Assert.Equal(10_000_000 - 10_000, await host.Services.GetRequiredService<ILedgerAccounts>().FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(10_000, await world.EscrowAsync(round.Id, Ct));
+    }
+
     /// <summary>A round closed with its balls drawn and not settled: result/get null, no result listed, its bets pending with nothing won, no ball anywhere.</summary>
     private static async Task AssertKenoUnpublishedAsync(HttpClient http, string session, KenoTwentyOfEightyRoundRecord round, BusinessCalendar calendar)
     {
@@ -305,9 +341,11 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// A generation-B host (hitclub) with Keno 2415; <paramref name="driven"/>: its own driver plays the rounds on a short schedule (bets for 3 s,
-    /// settled at 4 s, the next at 6 s); otherwise the driver is taken out and the test's store moves the rounds.
+    /// settled at 4 s, the next at 6 s); otherwise the driver is taken out and the test's store moves the rounds. <paramref name="store"/>: the
+    /// store the host's routes are given, made over its own (a test's decorator).
     /// </summary>
-    private Task<GameHostOverDatabase> KenoTwentyOfEightyHostAsync(bool driven) => HostAsync(
+    private Task<GameHostOverDatabase> KenoTwentyOfEightyHostAsync(
+        bool driven, Func<IKenoTwentyOfEightyRoundStore, IKenoTwentyOfEightyRoundStore>? store = null) => HostAsync(
         settings: new Dictionary<string, string> { [Portal.ConfigurationKey] = "hitclub" },
         services: services =>
         {
@@ -332,7 +370,82 @@ public sealed partial class SocketGatewayTests
                     services.RemoveAt(i);
                 }
             }
+
+            if (store is not null)
+            {
+                services.AddSingleton(provider => store(new KenoTwentyOfEightyRoundStore(
+                    provider.GetRequiredService<Npgsql.NpgsqlDataSource>(),
+                    provider.GetRequiredService<Platform.Infrastructure.Ledger.PostgresLedger>(),
+                    provider.GetRequiredService<TimeProvider>())));
+            }
         });
+
+    /// <summary>
+    /// The host's store, but the answer of the first bet is lost after its COMMIT: the bet taken, <see cref="AfterFirst"/> run, then
+    /// <see cref="LedgerOutcomeUnknownException"/> — as a COMMIT the database applied and never answered. Every call is the store's.
+    /// </summary>
+    private sealed class KenoLostAnswerStore(IKenoTwentyOfEightyRoundStore inner) : IKenoTwentyOfEightyRoundStore
+    {
+        private readonly ConcurrentQueue<string> _calls = new();
+
+        public Func<Task> AfterFirst { get; set; } = () => Task.CompletedTask;
+
+        /// <summary>The bets asked of the store, in order: "first" for <see cref="PlaceBetAsync"/>, "again" for <see cref="PlaceBetAgainAsync"/>.</summary>
+        public IReadOnlyList<string> Calls => [.. _calls];
+
+        public async Task<KenoTwentyOfEightyBetOutcome> PlaceBetAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken)
+        {
+            _calls.Enqueue("first");
+            var outcome = await inner.PlaceBetAsync(request, cancellationToken);
+            if (_calls.Count > 1)
+            {
+                return outcome;
+            }
+
+            Assert.Equal(KenoTwentyOfEightyBetVerdict.Taken, outcome.Verdict);
+            await AfterFirst();
+            throw new LedgerOutcomeUnknownException(IdempotencyKey.From($"kn80:bet:{request.RequestId:N}"), new TimeoutException("The test lost the answer."));
+        }
+
+        public Task<KenoTwentyOfEightyBetOutcome> PlaceBetAgainAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken)
+        {
+            _calls.Enqueue("again");
+            return inner.PlaceBetAgainAsync(request, cancellationToken);
+        }
+
+        public Task<KenoTwentyOfEightyLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            inner.TryAcquireLeaseAsync(host, holderId, lifetime, cancellationToken);
+
+        public Task<bool> RenewLeaseAsync(KenoTwentyOfEightyLease lease, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            inner.RenewLeaseAsync(lease, lifetime, cancellationToken);
+
+        public Task<bool> OfferLeaseAsync(KenoTwentyOfEightyLease lease, CancellationToken cancellationToken) => inner.OfferLeaseAsync(lease, cancellationToken);
+
+        public Task<KenoTwentyOfEightyStanding> ReadStandingAsync(CancellationToken cancellationToken) => inner.ReadStandingAsync(cancellationToken);
+
+        public Task<KenoTwentyOfEightyRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken) => inner.ReadLatestRoundAsync(cancellationToken);
+
+        public Task<KenoTwentyOfEightyRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken) =>
+            inner.ReadRoundAsync(roundId, cancellationToken);
+
+        public Task<KenoTwentyOfEightyRoundRecord?> OpenAsync(KenoTwentyOfEightyLease lease, CancellationToken cancellationToken) =>
+            inner.OpenAsync(lease, cancellationToken);
+
+        public Task<KenoTwentyOfEightyClose> CloseAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken) =>
+            inner.CloseAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> FreezeForVoidAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken) =>
+            inner.FreezeForVoidAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> FreezeMissedCloseAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken) =>
+            inner.FreezeMissedCloseAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> SettleAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken) =>
+            inner.SettleAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> VoidAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken) =>
+            inner.VoidAsync(lease, roundId, cancellationToken);
+    }
 
     private static HttpClient KenoClient(GameHostOverDatabase host, string session)
     {

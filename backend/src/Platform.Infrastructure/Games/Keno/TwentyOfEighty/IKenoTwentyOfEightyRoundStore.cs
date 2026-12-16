@@ -32,6 +32,16 @@ public interface IKenoTwentyOfEightyRoundStore
 
     Task<bool> VoidAsync(KenoTwentyOfEightyLease lease, long roundId, CancellationToken cancellationToken);
 
-    /// <summary>Takes one bet: the client's <c>bet</c>. Resend one whose outcome was not known with the same request id.</summary>
+    /// <summary>
+    /// Takes one bet: the client's <c>bet</c>, a first attempt. Resend one whose outcome was not known by
+    /// <see cref="PlaceBetAgainAsync"/>, under the same request id — never by this, whose look before the ledger cannot see a bet still committing.
+    /// </summary>
     Task<KenoTwentyOfEightyBetOutcome> PlaceBetAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends a bet again under the request id of an attempt whose outcome was not known (CLAUDE.md rule 10). Nothing is looked at before the
+    /// ledger: it claims the bet's key first — it waits for the first attempt while that one may still commit, then answers the bet it took
+    /// (<see cref="KenoTwentyOfEightyBetVerdict.AlreadyTaken"/>), or decides the bet afresh under the round's lock. A refusal from here is the truth.
+    /// </summary>
+    Task<KenoTwentyOfEightyBetOutcome> PlaceBetAgainAsync(KenoTwentyOfEightyBetRequest request, CancellationToken cancellationToken);
 }

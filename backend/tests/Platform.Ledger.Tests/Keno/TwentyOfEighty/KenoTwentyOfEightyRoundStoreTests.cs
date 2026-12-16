@@ -4,6 +4,7 @@ using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Keno.TwentyOfEighty;
+using Platform.Infrastructure.Ledger;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
 
@@ -236,8 +237,9 @@ public sealed class KenoTwentyOfEightyRoundStoreTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The route sends a bet again under the same request id when no attempt could say what became of it (CLAUDE.md rule 10). Resent after
-    /// its round closed, a bet an earlier attempt took is that bet — never "refused" while its stake sits in the escrow.
+    /// The route sends a bet again under the same request id when no attempt could say what became of it (CLAUDE.md rule 10), by
+    /// <see cref="KenoTwentyOfEightyRoundStore.PlaceBetAgainAsync"/>. Resent after its round closed, a bet an earlier attempt took is that bet —
+    /// never "refused" while its stake sits in the escrow; one no attempt took is refused by the ledger's own look, under the round's lock.
     /// </summary>
     [Fact]
     public async Task A_bet_resent_after_its_round_closed_is_the_bet_its_first_attempt_took()
@@ -251,14 +253,65 @@ public sealed class KenoTwentyOfEightyRoundStoreTests(PostgresFixture fixture)
         var first = await world.Store.PlaceBetAsync(bet, Ct);
         await world.CloseAsync(lease, round.Id, Ct);
 
-        var again = await world.Store.PlaceBetAsync(bet, Ct);
+        var again = await world.Store.PlaceBetAgainAsync(bet, Ct);
+        var untaken = await world.Store.PlaceBetAgainAsync(bet with { RequestId = Guid.NewGuid() }, Ct);
         var fresh = await world.Store.PlaceBetAsync(bet with { RequestId = Guid.NewGuid() }, Ct);
 
         // The same bet (its time moved with the round by the test's shift to the close).
         Assert.Equal((KenoTwentyOfEightyBetVerdict.AlreadyTaken, first.Bet!.Id, first.Bet.RequestId), (again.Verdict, again.Bet!.Id, again.Bet.RequestId));
+        Assert.Equal((KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen), (untaken.Verdict, untaken.Refusal!.Value));
         Assert.Equal((KenoTwentyOfEightyBetVerdict.Refused, KenoTwentyOfEightyBetRefusal.NotOpen), (fresh.Verdict, fresh.Refusal!.Value));
         Assert.Equal(Funds - 3_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(3_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_twenty_of_eighty_bet WHERE round_id = {round.Id}"));
+    }
+
+    /// <summary>
+    /// The lead's review of 16/12 (CLAUDE.md rule 10): a first attempt has written everything and not yet committed — its answer will be lost —
+    /// when the round's close time passes, and the route sends the bet again. The resend waits for the first attempt's key and answers the
+    /// bet it took. A look before the ledger finds the round closed and no bet yet: it told "refused" of a stake the escrow then held.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_resent_while_its_first_attempt_still_commits_past_the_close_time_is_the_bet_it_took()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await KenoTwentyOfEightyWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        var bet = KenoTwentyOfEightyWorld.Bet(round.Id, player, TwentyOfEightyBetType.Big, 4_000);
+        // The close time a moment ahead: the first attempt takes the bet before it and commits after it.
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(38.5), Ct);
+        Task<KenoTwentyOfEightyBetOutcome>? again = null;
+        var waited = false;
+        db.Ledger.FaultInjector = async (point, _, ct) =>
+        {
+            if (point != LedgerFaultPoint.BeforeCommit || again is not null)
+            {
+                return;
+            }
+
+            // Everything of the first attempt written, its COMMIT not sent: the close time passes on the database's clock, the resend comes.
+            while (!await db.ScalarAsync<bool>($"SELECT clock_timestamp() > closes_at FROM game.keno_twenty_of_eighty_round WHERE id = {round.Id}"))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+            }
+
+            again = Task.Run(() => world.Store.PlaceBetAgainAsync(bet, Ct), Ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            waited = !again.IsCompleted;
+        };
+
+        var first = await world.Store.PlaceBetAsync(bet, Ct);
+        db.Ledger.FaultInjector = null;
+        var resent = await again!;
+
+        Assert.True(waited, "The resend answered before the first attempt committed.");
+        Assert.Equal(KenoTwentyOfEightyBetVerdict.Taken, first.Verdict);
+        Assert.Equal((KenoTwentyOfEightyBetVerdict.AlreadyTaken, first.Bet!.Id), (resent.Verdict, resent.Bet?.Id));
+        Assert.Equal(Funds - 4_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(4_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_twenty_of_eighty_bet WHERE round_id = {round.Id}"));
     }
 
     [Fact]

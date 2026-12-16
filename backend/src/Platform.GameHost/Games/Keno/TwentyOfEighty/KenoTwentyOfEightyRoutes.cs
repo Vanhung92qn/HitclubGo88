@@ -147,8 +147,9 @@ internal sealed partial class KenoTwentyOfEightyRoutes : ILiveRoutes
     /// <summary>
     /// <c>bet</c> <c>{session_id, odds_id, round_id, amount, rate, bet_type, ip}</c> (KC:437-446): one gate, a whole number of K, on the open
     /// round, at the rate the client shows — the round's. One ledger transaction under a request id made here for this HTTP request: sent again
-    /// with that SAME id while the database could not answer; told taken only after its COMMIT; told "not known" when no attempt could say.
-    /// A bet taken is told to the chat as its ticket (<see cref="KenoTwentyOfEightyChat.Tell"/>) after its COMMIT — taken again under its own
+    /// with that SAME id while the database could not answer — by <see cref="IKenoTwentyOfEightyRoundStore.PlaceBetAgainAsync"/> once an attempt's
+    /// outcome was not known, so a refusal is never told of a bet that may be taken; told taken only after its COMMIT; told "not known" when no
+    /// attempt could say. A bet taken is told to the chat as its ticket (<see cref="KenoTwentyOfEightyChat.Tell"/>) after its COMMIT — taken again under its own
     /// request id is this request's bet, whose first attempt had no answer: told once. <c>odds_id</c> and <c>ip</c> are not read.
     /// </summary>
     private static async Task<IResult> BetAsync(
@@ -212,8 +213,11 @@ internal sealed partial class KenoTwentyOfEightyRoutes : ILiveRoutes
             KenoTwentyOfEightyBetOutcome outcome;
             try
             {
-                // Not the request's token: a bet sent is decided whether or not the page still waits for its answer.
-                outcome = await store.PlaceBetAsync(request, CancellationToken.None);
+                // Not the request's token: a bet sent is decided whether or not the page still waits for its answer. After an attempt whose
+                // outcome was not known, the ledger's key decides — a look before it could tell "closed" of a bet still committing.
+                outcome = mayBeTaken
+                    ? await store.PlaceBetAgainAsync(request, CancellationToken.None)
+                    : await store.PlaceBetAsync(request, CancellationToken.None);
             }
             catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || DatabaseErrors.IsTransient(ex))
             {
