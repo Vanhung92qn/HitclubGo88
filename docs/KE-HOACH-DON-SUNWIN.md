@@ -337,10 +337,17 @@ theo `docs/HOP-DONG-*.md` (máy không có client Sunwin). Bảng đầy đủ k
 | 426 Poker AOF, 415 Keno gốc | Không có (Poker 6 là Hold'em đủ; 2415 là Keno 20/80 khác bản) | KHÔNG | Bỏ |
 | 501 Sun Rồng | Bát Môn `vgmn_99` (4 bánh × 8 ô, 8 cửa), Tam Hoa `vgmn_89` (1 bánh, 3 cửa, MD5): chỉ cùng thể loại | KHÔNG | Bỏ. Làm Bát Môn/Tam Hoa thì mẫu là Bầu Cua Bonus 3012 |
 | 508, 404, 408, 402, 13 | Không có (Chắn chỉ có ô "sắp ra mắt", không bundle; Blackjack Tây khác Xì Dealer) | KHÔNG | Bỏ |
-| 2C, 2F, 2G | Đang soát | — | Lead áp cùng luật khi có bảng, ghi thêm vào đây |
+| 421 Na Tra (slot cc30 9929…) | "Kho báu tứ linh" `kts_9991`: 5×3, 243 cách, bảng trả trùng từng số `NaTraSymbols.Pays`, 4 tầng hũ; khác: dây dạng dài, bàn hũ 12 ô (Na Tra 15), 8 mức cược | GẦN (Na Tra đổi skin) | **Giữ** luật lõi `Games.Slots/NaTra` + JackpotPick làm nền cho 9991; bỏ bản (dây cc30 ngắn, công tắc) |
+| 218 Avenger | Tây Du Ký `vgs_218` (bundle slottayduky, có ô sảnh): AVGController cờ `isInGameAvenger`, vai ký hiệu như Avenger, 20 dòng, bảng dòng trùng trừ lid 0↔1; bảng trả chưa so | GẦN, có thể trùng | **Giữ** `Games.Slots/Avenger` + StoneBonus làm nền; bỏ bản (AvengerWire Sunwin, công tắc) |
+| 202 Kim Cương, 204 Thần Tài | Bản cổng 2202/2204 đã dùng phần họ (`KimCuongLines`; `ThanTaiGrid`, PickBonus, LinePays, Gamble) | GẦN, đã tận dụng | Bỏ bản Classic như cũ |
+| 418 412 411 330 433 431 432 429 333 (slot cc30), 205, 217, 219 | Chỉ cùng thể loại (tên chủ đề trùng không phải cùng game: 9991 ≠ 411, 9831 ≠ 412, 9968 ≠ 418, 9775 ≠ 330) | KHÔNG | Bỏ |
+| 16, 12, 14, 9, 303, 506, 400 | Bản Sunwin của họ mà cổng giữ; bản cổng đã có (2012, 2009, 2303, 2506, 2400) hoặc chưa có bản (Bầu Cua Mini `ktmn_5998` gần luật họ, không gần mã LocThu) | Phần dùng chung đã dời ở bước 1 | Bỏ bản như cũ |
+| 305, 306, 325, 329 | Bản cổng 2305/2306 khác nguồn (HITCLUB) và khác dây; Volta chỉ 313; Xóc Đĩa C5 chỉ 321 | KHÔNG (ngoài lớp tiền Live chung) | Bỏ; nhánh hũ 329 trong mã C5 dùng chung với 321 bỏ theo (321 không có hũ) |
 
 **Hệ quả.**
 - 407, 420 giữ công tắc (đóng). Gói 2E còn 427 và dây Dual của 507.
+- Gói 2C giữ `Games.Slots/NaTra` + JackpotPick và `Games.Slots/Avenger` + StoneBonus (cùng test luật của chúng); bỏ bản, dây, công tắc
+  của 421 và 218 như các slot khác. Bước 6.3 không coi hai họ này là thừa.
 - Bước 3 ("một dây") phải giữ đường dây cc30 BT mà 407/420 dùng, vì Ktek 3932/3997/3919 trên client cổng dùng cùng khung. Làn bước 3
   soát chỗ 407/420 còn dựa vào `SunwinTables` hay `Sunwin*Dialect` trước khi cắt.
 - Câu hỏi còn mở cho chủ (từ làn 2D+2E), hỏi khi lập kế hoạch bản cổng:
