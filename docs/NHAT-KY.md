@@ -3,6 +3,86 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2B (làn 2A+2B): bỏ Chắn (408), Cờ Úp (402), Blackjack (13) — V731
+
+- **Việc gì:** ba game chỉ Sunwin có rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2). Xoá ở mọi tầng:
+  - luật `Games.{Chan,CoUp,Blackjack}` và ba project test;
+  - dây `Platform.Protocol/{Chan,CoUp,Blackjack}`;
+  - host `Platform.GameHost/Games/{…}`;
+  - kho `Platform.Infrastructure/Games/{…}`;
+  - đối soát `LedgerReconciler.{Blackjack,Chan,CoUp}` cùng 19 check trong `ReconciliationReport`;
+  - admin: `AdminChanEndpoints`, `AdminCoUpEndpoints` (+ `.Write`), `ChanAdmin`, `CoUpAdmin` (+ `.Write`), trang `Chan/CoUp.tsx` + css + ảnh
+    `public/{chan,coup}`;
+  - worker: `ChanVoidCommand`, `ChanWorkerModule` (lệnh `chan-void`; cả nhãn image, `tools/test_worker_commands.py`, mục của nó trong `VAN-HANH.md`);
+  - lịch sử sảnh (`HistoryRounds`, `GameHistory.RoundRef`);
+  - banner (`BannerCommands.LobbyGames`, `NAMES` của `Banners.tsx`);
+  - e2e, `tools/{blackjack-diff,coup_diff}`, thiết kế, hợp đồng, hướng dẫn thử của ba game.
+- **Dòng đăng ký đã bỏ:** `Platform.slnx`, `backend/Dockerfile` (3 COPY + `chan-void` trong nhãn lệnh), `Platform.Infrastructure.csproj`,
+  `Platform.GameHost.csproj`, `Platform.GameHost.Tests.csproj` (tham chiếu + hai tệp `Blackjack*` mượn của Ledger.Tests), `Program.cs` của
+  GameHost, Admin, Worker, `ReconciliationCatalog`, `LedgerCompactor` (18 kind). Trang admin: `gamePages`, `gameNames`, `Games`, `AutoLose`,
+  `Banners`. `game-probe` thôi hỏi `chan_group` / `coup_bot_settings`.
+- **V731 + EF `20261221020000_RemoveChanCoUpBlackjack`**, một giao dịch:
+  - Dừng, không đổi gì, khi còn ván sống (Chắn 1; Cờ Úp 1, 2; Blackjack mọi trạng thái trừ 6, 8), có `crowd_pool`, hoặc có `house_fund`
+    của một trong ba gid. `house_fund` trỏ tới một tài khoản sổ cái nên là chốt dừng, không xoá.
+  - Rồi xoá hàng của 13/402/408 ở mọi bảng có khoá ngoại tới `game_switch` (12 bảng): `maintenance_window`, `crowd_settings`, `card_game`,
+    ba bảng lever Poker AOF, `chan_settings`, `chan_hand_order`, `coup_bot_settings`, `coup_bias`, `coup_arrangement_order`, `coup_void_order`.
+    Rồi xoá lease, xoá công tắc.
+  - **Khác V730:** `chan_steer.order_id` và `coup_rigging.order_id` có khoá ngoại tới hai bảng lệnh. Dòng steer/rigging nào trỏ tới một
+    lệnh bị xoá thì xoá theo (chỉ các dòng đó; ván và steer không trỏ lệnh ở lại). Không xoá thì `DELETE` lệnh nổ 23503.
+- **Hiện vật ghi lại:**
+  - Golden composition, sau khi chuẩn hoá `#n`, chỉ còn dòng `-`: `gamehost.*` −36 mỗi tệp (cả bốn), `worker.*` −4 (ba bộ đối soát +
+    `chan-void`), `api.*` không đổi. Chép cả `.sunwin*` như 2A.
+  - Snapshot đối soát −57 dòng (19 check), không dòng `+`. Admin `.frozen.txt`: −14 endpoint, −2 dịch vụ.
+- **Kiểm** (lần xanh cuối trên build `--no-incremental` sau đột biến):
+  - Build 0 cảnh báo / 0 lỗi; web admin `npm run build` exit 0; `doc_refs` OK, 74 game khớp 74 công tắc; `test_worker_commands.py` OK.
+  - Chạy: Architecture 109; Api.Tests 153 (gồm Composition 4); Admin.Tests 88; `*Composition*` GameHost 4; RetiredGamesMigrationTests 13
+    (V730 5 + V731 8); Ledger `*Reconcil*` + LiveMigration + GameSwitch + RetiredGamesMigration + LedgerCompaction + GameStatusCoverage +
+    AdminDefiner + CardTableBan 440; Ledger lịch sử / nén / thư tự động / banner 187; GameHost (cc30, Xì Dách, Poker AOF, house rooms, khung
+    bàn, bảo trì, hạn chế người chơi) 435; Identity (banner, lịch sử, hũ) 76. Đỏ: 0.
+  - Theo danh sách bài (phương thức, so với sau 2A): bỏ `Games.{Chan,CoUp,Blackjack}.Tests` 84 + 60 + 52; GameHost 4084 → 4039 (−45: Blackjack
+    36, Cờ Úp 6, Chắn 3); Ledger 2577 → 2462 (−117 bài của ba game, +2 bài V731); Admin, Api, Architecture, Identity không đổi.
+  - Bài đỏ thật bắt được trong lúc làm:
+    - `ReconciliationSetsTests`: 35 → 32 bộ; sàn số check có tên 214 → 195.
+    - `AdminAccessTests` và `AdminHostListingTests`: sàn "≥ 240 endpoint admin" → 225 (còn 229).
+    - `LedgerCompactionTests` (18 kind), `GameSwitchTests` (77 → 74, `Assert.Null` 13/402/408), `MaintenanceWordsTests`, `LiveMigrationTests`
+      (thêm V731 vào sáu danh sách), `Cc30StakeDeclarationTests` (bỏ ca Chắn, Cờ Úp), `DependencyRulesTests`, `GameRulesPurityTests`.
+- **Đột biến** (mỗi nhóm một lần build + chạy; khôi phục bằng ghi tệp mới, kiểm lại bằng sha256):
+  - A: chốt Chắn `status = 99`, chốt Cờ Úp `IN (1)`, chốt Blackjack `IN (1..5)`, bỏ chốt `crowd_pool`, bỏ chốt `house_fund`, bỏ `ChanRound` khỏi
+    `RetiredKinds`, thêm chữ `ChanVoidCommand` vào `Platform.Worker/Program.cs` ⇒ đỏ đúng 5 ca (chan-playing, coup-ended, blackjack-frozen,
+    crowd-pool, house-fund: "V731 went through"); coup-played và blackjack-betting vẫn xanh; bài claims đỏ; `RetiredNamesTests` nêu đúng dòng.
+  - B: bỏ câu xoá lease ⇒ bài chính đỏ (lease 13 còn). Thêm `SicboRoundEscrow` vào `RetiredKinds` ⇒ hai bài claims đỏ.
+  - C: bỏ câu xoá `chan_steer` ⇒ 23503 `chan_steer_order_id_fkey`. D: bỏ câu xoá `coup_rigging` ⇒ 23503 `coup_rigging_order_id_fkey`.
+  - E: bỏ câu xoá `poker_hole_order` ⇒ 23503 `poker_hole_order_game_id_fkey`. F: bỏ câu xoá `maintenance_window` ⇒ 23503
+    `maintenance_window_game_id_fkey`.
+- **Để lại cho bước 4** (bảng, hàm DEFINER, kind sổ cái còn trong DB; mã đọc chúng giữ tới khi drop):
+
+  | Chỗ | Vì sao giữ |
+  |---|---|
+  | `LedgerPrimitives.cs:61, 67, 75` (AccountKind 27, 71, 70), `:213, 244, 246` (ref kind 14, 28, 29) | Không xoá thành viên AccountKind; `ReconciliationClaimsTests.RetiredKinds` gọi tên chúng |
+  | `GameSwitches.cs:270-271, 281-283, 349, 372` (`StatusSql`) | Còn đọc `blackjack_round`, `coup_round`; `GameStatusCoverageTests:43` đòi |
+  | `LedgerReconciler.GameSwitches.cs:33, 39-40, 62, 65, 68` (`ClosedSwitchSql`) | Notice đọc mọi bảng giữ ván |
+  | `LedgerReconciler.Compaction.cs:218-295`, `CompactionWorld.cs:223-228, 289` | Nén đọc bảng ván/escrow của ba game |
+  | `RoundReconciliationTests.cs:698`, `AdminDefinerTests.cs:48, 65-66` | Bảng ván và hàm DEFINER `chan_admin_*`, `coup_admin_*` còn trong DB |
+  | `Bots.tsx:32`, `BotAdmin.cs:12` (khoá bận `chan`, `coup`); `PlayerDetail.tsx:28`, `playerDetailApi.ts:45` (họ `chan`, `coup`, `blackjack`) | Hàm DB V442 và V540 còn trả các khoá đó tới khi bước 4 thay |
+  | `Audit.tsx:51-52` | Nhãn sự kiện `audit.event` cũ |
+  | `ServerFrames.cs:134, 148, 167-178` (`ChanModes`, ô `rMt`) | Khung bàn dùng chung; mọi chỗ gọi giờ truyền `null`. Hỏi lead: bỏ ở 2B hay bước 6 |
+  | `e2e/banca-token-flow.mjs`, `e2e/banca-token-local.mjs` | Dùng Chắn làm game cc30 thứ hai; không chạy được nữa. Là e2e client Sunwin của 400 (gói 2F) |
+  | `docs/THUAT-NGU.md` (~35 dòng Chắn / Cờ Úp / Blackjack) | Như 2A: giữ, hỏi lead |
+  | `deploy/client/available-games.json`, `*Lobby.json` (`ChanScene`) | Dữ liệu sảnh của client |
+  | `tools/doc_refs.py:266` (ví dụ `public/coup/SOURCES.md` trong comment) | Công cụ của lead |
+
+- **Cạm bẫy:**
+  - Bảng con của bảng lệnh: V730 không có, V731 có (`chan_steer`, `coup_rigging`). Bảng có khoá ngoại tới bảng mà migration xoá hàng cũng
+    phải nằm trong danh sách, không chỉ 14 khoá ngoại tới `game_switch`.
+  - `uq_coup_rigging_arrangement`: một ván chỉ có một rigging lever 1–4; dòng gieo thứ hai phải là lever 5.
+  - `tools/test_game_probe.py` đỏ 31 bài trên máy Windows này, đúng 31 bài như trên main 88bac6e9: bài gọi `docker` thật (không có
+    `platform-staging-postgres-1`). Cần chạy trên Linux.
+  - `LobbyAutoMailTests.A_big_win_is_mailed_once_per_round…` chập chờn (lần 1 xanh, lần 2 đỏ, cùng build): đồng hồ container PG chạy trước
+    đồng hồ máy ~0,3 s, mà bài lấy đồng hồ máy làm mốc cuối. Có sẵn, không do 2B.
+- **Tệp chính:** `Persistence/Sql/V731_remove_chan_coup_blackjack.sql`, `Migrations/20261221020000_RemoveChanCoUpBlackjack.cs`,
+  `tests/Platform.Ledger.Tests/Operations/RetiredGamesMigrationTests.cs`, `Lobby/HistoryRounds.cs`, `RetiredNamesTests.cs`,
+  `ReconciliationClaimsTests.cs`.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2A (làn 2A+2B): bỏ Sun Rồng (501), Kỳ Lân (508), Xèng (404) — V730
 
 - **Việc gì:** ba game chỉ Sunwin có rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2). Xoá ở mọi tầng:
