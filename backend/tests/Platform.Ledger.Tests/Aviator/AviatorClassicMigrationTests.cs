@@ -28,16 +28,20 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
     private const short SunPhung = AviatorVersions.SunPhungGameId;
     private const short Classic = AviatorVersions.ClassicGameId;
 
-    /// <summary>Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside.</summary>
-    private static readonly (string Table, string Order, string Where)[] Tables =
+    /// <summary>
+    /// Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside. A table keyed by game is read
+    /// for the games it held before V670 alone: V670 adds Classic's pool, and the migrations of other games after it add their own rows
+    /// (V710's switch of 3012) — the stream runs to its end.
+    /// </summary>
+    private static readonly (string Table, string Order, bool ByGame)[] Tables =
     [
-        ("aviator_round", "t.id", "true"),
-        ("aviator_bet", "t.id", "true"),
-        ("aviator_crash_order", "t.id", "true"),
-        ("jackpot_pop", "t.id", "true"),
-        ("jackpot_share", "t.pop_id, t.player_id", "true"),
-        ("jackpot_pool", "t.game_id", "t.game_id <> 2506"),
-        ("game_switch", "t.game_id", "true"),
+        ("aviator_round", "t.id", false),
+        ("aviator_bet", "t.id", false),
+        ("aviator_crash_order", "t.id", false),
+        ("jackpot_pop", "t.id", false),
+        ("jackpot_share", "t.pop_id, t.player_id", false),
+        ("jackpot_pool", "t.game_id", true),
+        ("game_switch", "t.game_id", true),
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -46,6 +50,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
     public async Task Rows_of_every_state_stay_the_checks_are_wider_and_validated_and_sun_phung_plays_on()
     {
         var rows = new Dictionary<string, string>();
+        var where = new Dictionary<string, string>();
         AviatorLease? sunPhungLease = null;
         TestPlayer? first = null;
         TestPlayer? second = null;
@@ -57,10 +62,16 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
                 Assert.Equal(0L, await db.ScalarAsync<long>(
                     "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'game' AND table_name = 'aviator_version'"));
                 (sunPhungLease, first, second, live) = await SeedAsync(db);
-                foreach (var (table, order, where) in Tables)
+                foreach (var (table, order, byGame) in Tables)
                 {
-                    rows[table] = await RowsAsync(db, table, order, where);
+                    where[table] = byGame
+                        ? $"t.game_id IN ({await db.ScalarAsync<string>($"SELECT string_agg(game_id::text, ',') FROM game.{table}")})"
+                        : "true";
+                    rows[table] = await RowsAsync(db, table, order, where[table]);
                 }
+
+                // Classic's pool is not there yet: V670 brings it.
+                Assert.DoesNotContain("2506", where["jackpot_pool"], StringComparison.Ordinal);
 
                 // The rows of every state are there: rounds settled (2506's too), refunded and taking bets; bets of the four fates, one paid
                 // by the jackpot; orders of the three kinds, applied, cancelled and waiting; a pop with its shares.
@@ -74,10 +85,10 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
             },
             async db =>
             {
-                foreach (var (table, order, where) in Tables)
+                foreach (var (table, order, _) in Tables)
                 {
                     Assert.True(rows[table].Length > 2, $"{table}: no rows seeded before V670");
-                    Assert.Equal(rows[table], await RowsAsync(db, table, order, where));
+                    Assert.Equal(rows[table], await RowsAsync(db, table, order, where[table]));
                 }
 
                 // The three CHECKs: the wider ones, validated (V671).
