@@ -26,10 +26,15 @@ internal sealed class BauCuaWorld
     public const short ClassicGameId = 12;
 
     private BauCuaWorld(TestDatabase db, short game)
+        : this(db, game, new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, game))
+    {
+    }
+
+    private BauCuaWorld(TestDatabase db, short game, BauCuaRoundStore store)
     {
         Db = db;
         Game = game;
-        Store = new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, game);
+        Store = store;
         Players = new TaiXiuWorld(db);
     }
 
@@ -47,6 +52,14 @@ internal sealed class BauCuaWorld
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
         return new BauCuaWorld(db, game);
+    }
+
+    /// <summary>A world over a store the test builds itself — a version with bonus cells, levers, a scripted draw — for <paramref name="game"/>.</summary>
+    public static async Task<BauCuaWorld> CreateAsync(TestDatabase db, short game, Func<TestDatabase, BauCuaRoundStore> store, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
+        return new BauCuaWorld(db, game, store(db));
     }
 
     public async Task<BauCuaLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>

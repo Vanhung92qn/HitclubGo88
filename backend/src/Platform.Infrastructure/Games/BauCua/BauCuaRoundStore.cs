@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Games.BauCua;
+using Games.BauCua.Bonus;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -28,7 +29,16 @@ namespace Platform.Infrastructure.Games.BauCua;
 /// ADDS to a gate; a request names what it adds, and a resend is met by its (round, player, idx) already being in the round.
 /// Times that decide a round are the database's (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : IBauCuaRoundStore
+/// <param name="bonus">The Bonus version's setting (BauCuaRoundStore.Bonus.cs); null for a version without bonus cells.</param>
+/// <param name="draws">Where the bonus cells are drawn from; the cryptographic source when null.</param>
+public sealed partial class BauCuaRoundStore(
+    NpgsqlDataSource dataSource,
+    PostgresLedger ledger,
+    TimeProvider time,
+    short gameId,
+    IConfiguration? configuration = null,
+    BonusSetting? bonus = null,
+    IRandomSource? draws = null) : IBauCuaRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
@@ -172,6 +182,11 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(schedule);
         ArgumentOutOfRangeException.ThrowIfLessThan(minimumStake, 1);
+        if (bonus is { Plays: false })
+        {
+            // A Bonus version without an approved table opens nothing: its rounds could not be closed with their cells (rule 16).
+            return null;
+        }
 
         // Offsets from the open: the schedule is laid on the database's clock by the statement itself.
         var times = schedule.TimesFrom(DateTimeOffset.UnixEpoch);
@@ -247,6 +262,12 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     public async Task<bool> CloseAsync(BauCuaLease lease, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        if (bonus is not null)
+        {
+            // The Bonus version's close draws the round's cells (BauCuaRoundStore.Bonus.cs): never the plain close.
+            return (await CloseWithBonusAsync(lease, roundId, cancellationToken).ConfigureAwait(false)).Closed;
+        }
+
         await using var command = dataSource.CreateCommand(
             $"""
             UPDATE game.baucua_round AS r
@@ -273,6 +294,14 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     public async Task<BauCuaClose> CloseAsync(BauCuaLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        if (bonus is not null)
+        {
+            // The Bonus version has no jackpot: an ask for one is a fault, and the driver then closes plainly — which draws the cells.
+            return jackpot is null
+                ? await CloseWithBonusAsync(lease, roundId, cancellationToken).ConfigureAwait(false)
+                : throw new InvalidOperationException($"Bầu Cua {GameId} draws bonus cells and has no jackpot.");
+        }
+
         // No jackpot and no config (tests): the plain single-UPDATE close, nothing to override.
         if (jackpot is null && configuration is null)
         {
@@ -588,7 +617,9 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         }
 
         var bets = await ReadBetsAsync(context.CreateCommand(RoundBetsSql), roundId, cancellationToken).ConfigureAwait(false);
-        var outcome = RoundRules.Settle(bets, round.Dice);
+        // The cells the row holds — none but for the Bonus version's rounds (V710's CHECKs) — are paid with the dice.
+        var cells = await ReadBonusWithinAsync(context, roundId, cancellationToken).ConfigureAwait(false);
+        var outcome = RoundRules.Settle(bets, round.Dice, cells);
 
         // The bets and the positions are two records of one set of stakes: they agree player by player, or nothing is paid.
         if (outcome.Players.Count != positions.Count
