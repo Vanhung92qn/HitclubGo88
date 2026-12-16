@@ -19,6 +19,8 @@ Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledge
 Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
 Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
 Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
+Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
+Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
 Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers
