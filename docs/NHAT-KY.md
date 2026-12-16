@@ -66,7 +66,10 @@ Mục mới nhất ở trên cùng.
   - E2E trên client thật: **chưa chạy** (đã có bài đi thật qua host trong tiến trình: REST, socket, chat, driver, trên PostgreSQL thật).
 - **Cạm bẫy**:
   - Gửi lại cùng khoá sau khi ván đã khoá: store từng trả "từ chối, ván không mở" trong khi tiền lần đầu đã nằm trong ký quỹ ⇒ client nghĩ
-    cược hỏng. Nay đọc lại cược của lần đầu trước khi trả lời (đột biến "resend").
+    cược hỏng. Bản đầu đọc lại cược của lần đầu trước khi trả lời — chưa đủ (lead soát 16/12): phép đọc đó ở NGOÀI giao dịch, lần đầu còn
+    đang COMMIT thì không thấy. Nay lần gửi lại không xét gì trước sổ cái (`PlaceBetAgainAsync`): sổ cái nhận khoá trước mọi thứ nên chờ lần
+    đầu rồi trả đúng cược nó đã nhận. Bài học: "đọc lại rồi mới trả lời" ngoài giao dịch chỉ đúng khi bên kia đã xong — với kết quả "không
+    rõ", để khoá chống trùng quyết.
   - Bộ đối soát mới phải **nhận** loại tham chiếu và loại tài khoản của nó: thiếu thì mọi lượt đối soát gọi tiền của bản là "không ai
     nhận" (`ReconciliationClaimsTests` đỏ từ K2 tới K7).
   - Xem trước của admin cộng tiền theo cửa: tổng một cửa có thể vượt trần một lệnh mà luật nhận (50.000 K) ⇒ `Settle` ném lỗi. Cắt tổng
@@ -79,7 +82,7 @@ Mục mới nhất ở trên cùng.
   - Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: làn Client, lần build gộp kế.
   - E2E trên client thật hai cổng; khung lỗi cmd 1 của chat có hiện trên màn Keno hay không: chưa đo.
   - Câu 6 (nhãn "Hoàn tiền"): chờ chủ.
-  - Lead gộp, deploy, mở công tắc 2415.
+  - Lead gộp, deploy; công tắc 2415 lead **giữ ĐÓNG** tới khi vá client K2 phát hành.
 
 ## 2026-12-16 — Bầu Cua Bonus 3012, gói 2: đối soát tính lại tiền từ xúc xắc + ô, `pm` ≥ 2 (V712–V713), ghi chú vận hành (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
 

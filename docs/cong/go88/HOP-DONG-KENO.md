@@ -1,7 +1,7 @@
 # Hợp đồng dây — Keno đời B (Go88, Hitclub; lối vào `vgkn_1003`, gid client 129873)
 
 Ngày: 2026-12-14 · Trạng thái: **lead duyệt 16/12 (câu 1–8 đã trả lời, mục 12); ĐÃ LÀM 16/12 trên nhánh `game/keno2415` (chat #8
-đợt 3), chờ lead gộp — mục 13 "Đã làm"; công tắc 2415 ĐÓNG (V690)**. Bản nháp gốc: làn Laptop B (Pha 1, 14/12).
+đợt 3), chờ lead gộp — mục 13 "Đã làm" (cả phần sửa theo soát của lead 16/12); công tắc 2415 ĐÓNG (V690) tới khi vá client K2 phát hành**. Bản nháp gốc: làn Laptop B (Pha 1, 14/12).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Cấu hình và quy ước chung · 3 Bàn và nhịp ván · 4 REST · 5 Socket Keno ·
 6 Chat trên socket mini · 7 Số dư · 8 Lỗi sẵn của client · 9 So với Sunwin · 10 Hitclub khác gì · 11 Việc phải làm ·
@@ -326,8 +326,11 @@ Server [ĐỊNH NGHĨA]:
 - không đủ tiền ⇒ 409 "Tiền trong ví của bạn không đủ!" (chữ của client, PDK:265).
 
 Đường tiền: mỗi lệnh = một giao dịch sổ cái `Bet` (ví người chơi → ký quỹ ván). Client không gửi mã lệnh nào ⇒ khoá chống trùng do server
-sinh cho từng yêu cầu HTTP [ĐỊNH NGHĨA]; người chơi gửi lại sau "Kết nối đến máy chủ thất bại!" là **một lệnh mới**. Sau COMMIT: đẩy 310 /
-317 (mục 7) và chat 1212 (mục 6).
+sinh cho từng yêu cầu HTTP [ĐỊNH NGHĨA]; người chơi gửi lại sau "Kết nối đến máy chủ thất bại!" là **một lệnh mới**. Trong một yêu cầu,
+DB không trả lời thì server gửi lại **cùng khoá**; lần gửi lại sau một lần "không rõ" (có thể đã COMMIT) **không xét giờ đóng trước**, để
+sổ cái quyết theo khoá: lệnh lần đầu đã nhận thì trả đúng lệnh đó (200), kể cả khi ván đã qua giờ đóng — không bao giờ 409 "hết giờ" cho
+một lệnh có thể đã nhận (CLAUDE.md quy tắc 10; soát của lead 16/12). Hết lần thử mà vẫn không rõ ⇒ 503. Sau COMMIT: đẩy 310 / 317 (mục 7)
+và chat 1212 (mục 6).
 
 Thành công: `{status: 200, data: {id, round_id, bet_type, amount, rate}}`. Client chỉ cần `data` có mặt: hiện "Đặt cược thành công!", cộng
 vào nhãn "đã cược" của cửa, đóng popup, gửi 1212 (KC:450-460 / H:449-459).
@@ -549,8 +552,17 @@ một commit; nhật ký: `docs/NHAT-KY.md` mục 2026-12-16 "Keno 2415".
 - **Đột biến** (mỗi cái đỏ rồi khôi phục): gửi lại cùng khoá khác nội dung, mốc ngày UTC thay giờ Việt Nam, lộ bi trước công bố, bi là
   chuỗi, `status` là số, phát lại 1212 của client, thứ tự đòn bẩy, tỉ lệ, đối soát tiền trả, cổng phòng thí nghiệm của set kết quả, cắt
   tiền xem trước theo trần lệnh, mã game của đường admin.
+- **Sửa theo soát đối kháng của lead** (16/12, không điểm CHẶN):
+  - *Nên sửa* (quy tắc 10): lần gửi lại sau "không rõ" đi qua `PlaceBetAgainAsync`, không xét giờ đóng ngoài giao dịch; sổ cái nhận khoá
+    trước mọi thứ nên lần gửi lại chờ lần đầu rồi trả lệnh nó đã nhận (mục 4.4). Bài: chèn lỗi lúc `COMMIT` giữ lần đầu tới khi đồng hồ
+    DB qua `closes_at`; bài host: câu trả lời lần đầu mất sau khi ván đóng ⇒ vẫn 200. Đột biến: xét giờ cả lần gửi lại; tuyến gửi lại
+    bằng `PlaceBetAsync`.
+  - *Nhỏ*: đòn bẩy bị DB từ chối (mất quyền) ⇒ một dòng Warning kèm SQLSTATE, có hãm (dòng đầu ngay, sau đó tối đa một dòng mỗi phút kèm
+    số dòng bị giữ — `LeverLines`); dòng log "đòn bẩy đã chọn" không còn ghi bi (bi chưa công bố lúc khoá ván); V690 bỏ cột `reason`,
+    ràng buộc của nó và quyền `UPDATE` trên nó cho `platform_app` (host game không bao giờ huỷ set kết quả; V690 chưa chạy ở đâu nên sửa
+    thẳng). Đột biến: bỏ dòng log; bỏ hãm.
 
-**Cách chủ test** (sau khi lead gộp, deploy và mở công tắc 2415):
+**Cách chủ test** (sau khi lead gộp, deploy và mở công tắc 2415 — lead chỉ mở khi vá client K2 đã phát hành):
 1. Vào Keno (`vgkn_1003`) ở Hitclub hoặc Go88: thấy bàn "Quick Keno 1" đếm ngược; cược vài cửa, số dư giảm ngay.
 2. Hết ván: bi rơi, số dư cộng nếu thắng; "Kết quả cược" có dòng của ván (thắng / thua, tiền ròng).
 3. Admin "Chỉnh cầu → Keno 2415": chọn 20 bi, "Đặt bộ 20 bi" trước giờ khoá ⇒ ván đó ra đúng 20 bi; "Nhà lời nhất" gợi ý bộ bi.
@@ -558,6 +570,7 @@ một commit; nhật ký: `docs/NHAT-KY.md` mục 2026-12-16 "Keno 2415".
 5. Chat trong màn Keno: gõ một câu (cần ≥ 20.000 xu); hiện ngay **chỉ sau khi client vá K5** — trước đó chỉ thấy khi vào lại màn.
 
 **Chưa làm**:
+- Công tắc 2415: lead **giữ ĐÓNG** tới khi vá client K2 (🔴 bảo mật) được phát hành, dù backend đã deploy.
 - Nén ván P7b của 2415 và cộng 2415 vào báo cáo `report.round_positions` / `report.player_lifetime` (cột lãi lỗ của trang admin chưa có
   Keno 2415) — đi cùng đợt nén P7b.
 - Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: ghi ở hàng **chờ gói** của `VA-CLIENT.md` hai cổng, chưa sửa nguồn client, chưa build. K3 đã
