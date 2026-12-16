@@ -3,6 +3,146 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2C (slot): bỏ 16 game slot — V732
+
+- **Việc gì:** mười sáu game slot rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2, gói 2C):
+  - mười slot cc30: Na Tra 421, Ông Đồ 418, Tây Du 412, Tứ Thần Thú 411, Lân Sinh 330, Frankenstein 433, Santa 431, Momotaro 432, Bí Ngô 429,
+    Lộc Mã Như Ý 333;
+  - sáu slot Simms của Sunwin: Kim Cương Classic 202, Thần Tài Classic 204, Thủy Cung 205, Hải Tặc 217, Avenger 218, Dragon Ball 219.
+- **Xoá ở mọi tầng:**
+  - luật các bản cc30 không giữ (`Games.Slots/{OngDo,TayDu,TuThanThu,LanSinh,Frankenstein,Santa,Momotaro,BiNgo,LocMaNhuY}`) và luật
+    `KimCuong/Classic`, `ThanTai/Classic`, `ThuyCung` (+ `TreasureBonus`), `HaiTac`, `DragonBall`;
+  - host: `Cc30SlotsModule` + `Games/Slots/Cc30/**` (dây `Cc30SlotWire`, REST `/cc30/history/*`, `/cc30/jackpothistory/slot`, chơi thử,
+    bơm hũ), dây từng bản (`Games/Slots/{NaTra,OngDo,…}`), `AvengerWire`, `KimCuongClassicWire`, `ThanTaiClassicWire`, `ThuyCungWire`,
+    `HaiTacWire`, `DragonBallWire`, sổ `BigSlotWires`; `SocketDialects.SunwinSlots` còn Mini Poker;
+  - kho: `Cc30SlotSessionStore`, `Cc30SlotHistoryStore`, `Cc30SlotRecords`; đối soát `LedgerReconciler.Cc30Slot` cùng 6 check trong
+    `ReconciliationReport`;
+  - admin: `AdminCc30SlotEndpoints` + `Cc30SlotAdmin`, phần phiên cc30 và "rút sẵn" của `SlotSectionAdmin`; web: `Cc30SlotPanel`, `SlotAhead`,
+    `slotAtlas`, `slotGrid`, phần cc30/slot lớn Sunwin của `MiniSlot`, `SlotParts`, `SlotLive`, `SlotOps`, `SlotReplay`…; ảnh
+    `public/{natra,ongdo,taydu,tuthanthu,lansinh,frankenstein,santa,momotaro,bingo,locmanhuy}` và
+    `public/minislot/{kimcuong,dragonball,thuycung,haitac,avenger}`;
+  - e2e 22 tệp (`{natra,ongdo,taydu,lansinh,frankenstein,momotaro,bingo,locmanhuy,thuycung,bigslot}-{flow,local}.mjs`, `slot-admin-grid*.mjs`);
+  - tài liệu: thiết kế + hợp đồng cc30 respin/cascade/ways, Lộc Mã Như Ý, 10 hướng dẫn thử của các bản. Tài liệu còn giữ (cc30, slot lớn, Mini
+    Slot, admin slot) mang băng "gói 2C" ở đầu; `docs/README.md` mục 3.3 bỏ các dòng của 16 game.
+- **Dòng đăng ký đã bỏ:** `Platform.GameHost/Program.cs` (`Cc30SlotsModule`), `Platform.Admin/Program.cs`, `ReconciliationCatalog` (check +
+  notice), `LedgerCompactor` (kind `cc30slot`), `SlotMachines.All` (còn 199, 2202, 2204), `SlotGameNames` (còn 199), `HistoryRounds`,
+  `GameHistory`; trang admin: `gamePages`, `gameNames`, `Games`, `AutoLose`, `Banners`.
+- **Giữ (mục 10 + phần 2202/2204 dùng):**
+  - cửa `Games/Cc30` (2422 dùng); lõi họ `Games.Slots/Cc30`;
+  - luật thuần Na Tra (`Games.Slots/NaTra`, kể cả `JackpotPick`) và Avenger (`Games.Slots/Avenger`, `StoneBonus`) cùng bài test luật
+    (`NaTraRulesTests`, `NaTraRecordedTests`, `NaTraRtpTests`, `AvengerMachineTests`, `AvengerRtpTests`, `StoneBonusTests`). **Không phải tách
+    gì**: luật hai bản không tham chiếu dây; chỉ dây, đăng ký, công tắc đi;
+  - `LinePays`, `Gamble`, `PickBonus`, `ThanTaiGrid`, `KimCuongLines`, mọi thứ của 2202/2204;
+  - `Cc30SlotPoolReader` (Api `ClientConfigEndpoints` đọc hũ cc30 cho icon sảnh).
+- **V732 + EF `20261221030000_RemoveSlotGames`**, một giao dịch:
+  - Dừng, không đổi gì, khi còn một X2 đang chơi (`slot_gamble.status = 2`) của 16 gid: tiền nằm trong escrow tới khi bộ quét trả.
+    `SlotGambleSweeper` của mọi host trả X2 đứng quá 2 phút; `CollectIdleAsync` không cần biết game, nên một X2 lọt giữa lúc kiểm và commit
+    vẫn được trả.
+  - Rồi xoá `maintenance_window`, `crowd_settings`, `lease`, `game_switch` của 16 gid.
+  - Không chặn trên phiên cc30 dở hay lượt miễn phí còn giữ: chúng không giữ đồng nào của sổ cái (mỗi bước cc30 là một giao dịch, không
+    escrow). Chặn thì deploy kẹt mãi, vì không host nào còn chơi tiếp được. Chúng nằm lại thành dòng tới bước 4.
+  - 14 khoá ngoại tới `game_switch` (đọc `pg_constraint` trên DB đã migrate tới V731, mốc ngay trước V732; bài test ghim danh sách): `card_game`,
+    `chan_hand_order`, `chan_settings`, `coup_arrangement_order`, `coup_bias`, `coup_bot_settings`, `coup_void_order`, `crowd_pool`,
+    `crowd_settings`, `house_fund`, `maintenance_window`, `poker_bot_settings`, `poker_deal_bias`, `poker_hole_order`.
+    - Với 16 gid slot chỉ `maintenance_window` và `crowd_settings` có thể có hàng.
+    - Các bảng kia khoá theo game của riêng chúng: lỡ có hàng slot thì `DELETE` công tắc nổ 23503, không đổi gì.
+  - Bài `RemoveSlotGamesMigrationTests` (DB CÓ hàng):
+    - seed cửa sổ bảo trì (421 đã qua, 204, 2204, 100, toàn site), `crowd_settings` của 218, lease 204/218/333/421/2204;
+    - sau V732: đối soát sạch; công tắc và lease = trước trừ 16 gid; lease 2204 còn; cửa sổ của 100/2204/site còn;
+    - X2 đang chơi của 204 hay 217 ⇒ dừng, không đổi gì; X2 đã xong của 204 cùng X2 đang chơi của 2204 ⇒ đi qua.
+- **Bài test chuyển sang 199/2202/2204** (cơ chế dùng chung, không phải game đã bỏ): X2 (trần 3 lần của WildPops: 15.000 → 29.700 → 58.806 →
+  116.435), nén cô lập (hai X2 Thần Tài 2204 thua), hũ giữ lại và bảng ảo (2204, bật bảng ảo như cổng bật khi mở game: V350 chỉ bật các
+  slot nó gặp), nén/đối soát slot lớn (`game_id = 2204`), mục Slot admin (bot 2202, lịch sử, vận hành + hũ thay bài "rút sẵn"), hợp đồng REST
+  slot (Mini Poker), cổng Sunwin (Mini Poker một mình), tin hũ ảo (199).
+  - Số đếm đổi theo (trên main đã có 2B):
+    - sàn "đã thấy endpoint" của `AdminHostListingTests`/`AdminAccessTests` 225 → 215 (endpoint `/api/admin` 229 → 222); sàn số yêu cầu
+      gửi của `AdminAccessTests` 700 → 650 (còn 679);
+    - `ReconciliationSetsTests`: 32 → 31 bộ check, 9 → 8 bộ notice; sàn số check có tên 195 → 189;
+    - `ReconciliationSnapshotTests`: sàn số check được đo giờ `> 200` → `> 180` (còn 199);
+    - `GameSwitchTests.BaseStreamSwitches` 74 → 58; `LedgerCompactionTests`: 18 → 17 kind nén.
+- **Hiện vật ghi lại:**
+  - Golden composition (chuẩn hoá `#n` rồi so; phần còn lại cùng thứ tự). Không dòng `+`:
+    - `gamehost.*` bốn tệp: −30 dòng mỗi tệp (đăng ký dịch vụ cc30, 10 `ICc30Game` + 10 dòng factory, `Cc30SlotJackpotPump`, 4 REST `/cc30/...`);
+    - `worker.*`: −2 (`Cc30SlotReconciliation` là bộ check và bộ notice);
+    - `api.*`: không đổi.
+  - Snapshot đối soát −23 dòng, không dòng `+`:
+    - 6 check cc30 + 1 notice và các câu cc30;
+    - 4 câu của check chuỗi Hải Tặc: `SlotChainPlaysAsItsStateSays` tự bỏ qua khi `SlotMachines.All` không còn máy có chuỗi;
+    - 6 dòng "books".
+  - Admin `.frozen.txt`: −7 endpoint (5 `/api/admin/cc30-slots/*`, `GET /api/admin/slot/sessions/{id}`, `GET /api/admin/slot/ahead`), −1 dịch vụ.
+- **Kiểm:**
+  - Build `--no-incremental` trên cây đã rebase: 0 cảnh báo / 0 lỗi. Web admin `npm run build` exit 0.
+  - `doc_refs` OK (58 game khớp 58 công tắc, 125 tài liệu); `test_doc_refs` 9 bài OK.
+  - Số bài (danh sách `--list-tests`, main `47c408a4` → nhánh) và kết quả chạy trên nhánh:
+
+    | Bộ | main | nhánh | Chạy trên nhánh |
+    |---|---|---|---|
+    | Architecture (cả bộ) | 109 | 109 | 109 xanh |
+    | Api `*CompositionTests` | 4 | 4 | 4 xanh |
+    | GameHost `*CompositionTests` | 4 | 4 | 4 xanh |
+    | Ledger `*Reconcil*` (cả bộ) | 341 | 318 | 318 xanh |
+    | Ledger `*LiveMigrationTests*` + `*GameSwitchTests*` | 51 | 51 | 51 xanh |
+    | Ledger `*RemoveSlotGamesMigrationTests*` | 0 | 4 | 4 xanh |
+    | Ledger `*Slot*`, `*Compaction*`, `*KeptJackpot*`, `*LobbyAutoNews*`, `*Snapshot*` | 418 | 252 | 252 xanh |
+    | `Games.Slots.Tests` | 585 | 206 | 206 xanh |
+    | GameHost `*Slot*` (`--max-threads 2`) | 134 | 18 | 18 xanh |
+    | GameHost `*Cc30*` | 105 | 100 | 100 xanh |
+    | GameHost `SocketGatewayTests` các tệp slot (22 phương thức, `--filter-method`) | — | 29 | 29 xanh |
+    | GameHost `*MaintenanceWords*` | 3 | 3 | 3 xanh |
+    | Identity `*Slot*` | 51 | 25 | 25 xanh |
+    | Admin.Tests (cả bộ) | 88 | 88 | 88 xanh |
+
+    Mọi bộ chạy trên build `--no-incremental` của cây đã rebase. Sau đó hạ sàn số yêu cầu của `AdminAccessTests` và làm lại đột biến V732, rồi
+    build `--no-incremental` lần nữa và chạy lại Admin.Tests (88 xanh) cùng bài V732 (4 xanh). Không bài nào đỏ ở lần chạy cuối ⇒ không cần
+    chạy đối chứng trên main.
+
+  - Mọi bài mất đi đều mang tên game đã bỏ hoặc phần cc30/slot lớn Sunwin (so danh sách phương thức): `Cc30SlotReconciliationTests`,
+    `BigSlotReconciliationTests` phần Hải Tặc/Thủy Cung/Avenger, `{BiNgo,Frankenstein,LanSinh,LocMaNhuY,Momotaro,NaTra,OngDo,Santa,TayDu,
+    TuThanThu}{Frames,Gateway,Trial}Tests`, `Cc30Slot{Frame,Token}Tests`, `SlotAdminGridTests`, `Cc30Slot/*` của Ledger, `BigSlot{Admin,
+    EndpointContract,Compaction,Schema}Tests` phần các bản Sunwin, `{Avenger,HaiTac,ThuyCung}SpinStoreTests`, bài pop cc30 của `KeptJackpotPopTests`.
+    Bài luật `Games.Slots.Tests` 585 → 206 là luật các bản đã xoá.
+- **Đột biến** (mỗi lần khôi phục bằng ghi tệp mới; lần xanh cuối trên build `--no-incremental`):
+  - Bỏ câu xoá lease ở V732 ⇒ bài chính đỏ: `GameHasItsSwitch 204: game 204 has a lease … and no switch`, cùng 218. Làm hai lần: trước và
+    sau khi rebase lên 2B (bài đổi mốc trước V732 sang V731).
+  - Bỏ `Cc30SlotSession` khỏi `RetiredKinds` ⇒ bài claims đỏ (`Expected "QilinRound"`, `Actual "Cc30SlotSession"`). Làm trước rebase.
+- **Để lại cho bước 4 / 6.3** (bảng, hàm, kind sổ cái còn trong DB; mã đọc chúng giữ tới khi drop):
+
+  | Chỗ | Vì sao giữ |
+  |---|---|
+  | `LedgerPrimitives.cs:70-71` (`AccountKind.Cc30SlotJackpot` 67), `:225-226` (`Cc30SlotSession` 25) | Không xoá thành viên kind; bút toán cũ trỏ tới. `ReconciliationClaimsTests.RetiredKinds` gọi tên chúng |
+  | `SlotDayBuilder.cs:70`, `LedgerReconciler.SlotDay.cs:45, 62, 65` | Bảng tổng hợp ngày slot còn đọc `cc30_slot_*` (dòng cũ) |
+  | `LedgerReconciler.Compaction.cs:204, 224` | Nén/đối soát nén còn đọc `cc30_slot_session` (kind 25) |
+  | `Cc30SlotPoolReader.cs:17-43`, `ClientConfigEndpoints.cs:71-72, 115, 128, 140-141` | Api đọc `cc30_slot_pool` cho icon sảnh |
+  | `SlotSectionAdmin.cs:19, 60, 217` (`WaitingLong`) | Hàm V470–V474 còn đếm phiên cc30 dở |
+  | Hàm V470–V474 (phiên, rút sẵn, lệnh cc30), V472 `report.slot_day`, nhánh `cc30slot` của `compact_rounds` (V281), `admin_slot_games` (V222, `DISTINCT` từ `slot_pool`) | Hàm SQL còn đọc bảng của game đã bỏ; ô của các gid đã bỏ vẫn hiện, ở trạng thái đóng |
+  | Hàng `slot_virtual_board`, `bot_game_settings`, `slot_pool`/`jackpot_pool`/`cc30_slot_pool`; phiên cc30 dở, lượt miễn phí, lệnh `slot_force`/`cc30_slot_force` chờ | Luật cấu hình bước 4: bảng không khoá ngoại, để hàng |
+  | SPA: `api.ts:4094, 4164, 4191, 4399, 4412, 4452` (`family: 'spin' \| 'cc30'`), `SlotHistory.tsx:33, 91`, `SlotJackpots.tsx:18`, `SlotLive.tsx:63, 98`, `SlotOps.tsx:8, 30, 37`, `SlotOverview.tsx:71`, `SlotParts.tsx:21, 101`, `SlotStats.tsx:234`, `Audit.tsx:34` | SQL còn trả họ `cc30` (dòng cũ) |
+  | `HistoryRounds.cs` `ServiceOf` `_ => "Game bài"`, `SlotCodeOf` `_ => "DB"` (2202/2204 rơi vào nhánh mặc định) | Có từ trước gói này |
+  | `HistoryRounds.cs:374` (`SlotResult` ném với spin của gid đã bỏ) | Lịch sử sảnh chỉ đọc tối đa 60 phút (`ck_player_setting_keep`), V732 chặn mọi spin mới của 16 gid và dây Hitclub/Go88 không phục vụ các bản đó: chỉ chạm khi có spin trong 60 phút trước deploy |
+  | `FreeSpinChain.cs`, `ISlotMachine.Chain` (`SlotMachine.cs:130`), `LedgerReconciler.SlotChain.cs` (`SlotChainPlaysAsItsStateSays`), `IBigSlotWire` một hiện thực (`SlotWires.cs:34`), `ICc30Slot` chỉ Na Tra (`Cc30Slot.cs:87`), `setSlotGambleLose` (`api.ts:2562`) không ai gọi, `SlotCommands.cs:93-94` (`MostLines` 27 của Dragon Ball) | Bước 6.3: chỗ chung không còn bản nào dùng hết |
+  | `THUAT-NGU.md` ~55 dòng (237–848) của kiểu đã xoá | Lead chốt ở 2B: giữ qua bước 2; bước 6.4 bỏ một lần dòng của mọi game đã bỏ |
+  | `BootWireModels.cs:90` (`dragon_ball_ws_url`) | Ô dây boot của client, như 2A |
+  | Lobby đời B bắt được có `gameIdJackpot` 218; `Cc30RoutingTests` dùng gid 421 giả | Dữ liệu bắt từ client / gid giả trong bài định tuyến |
+
+- **Cạm bẫy:**
+  - Diff golden thô có dòng `+` chỉ vì chỉ số `#n` đánh lại: chuẩn hoá `(^| )#\d+:` rồi so, và kiểm phần còn lại cùng thứ tự.
+  - Snapshot đối soát mất cả 4 câu của check chuỗi dù không xoá check: check tự bỏ qua khi không máy nào có chuỗi. Check còn trong mã, không
+    bài nào chạy tới (bước 6.3).
+  - 2202/2204 không có hàng `slot_virtual_board` (V571, V608: cổng bật khi mở game). Bài nào chuyển từ 204 sang 2204 mà đọc bảng ảo thì phải tự
+    bật (`SlotWorld.VirtualBoardOnAsync`), không thì "ảo = thật" và bài đỏ.
+  - Prod: nếu có bút toán ref kind 25 hay tài khoản kind 67 có tiền/đã động, `ReferenceKindHasItsChecks`/`AccountKindHasItsChecks` báo tới
+    bước 4 (như 2A). Kiểm trước deploy: `SELECT count(*) FROM ledger.transaction WHERE reference_kind = 25` và
+    `SELECT count(*) FROM ledger.account WHERE kind = 67 AND (balance <> 0 OR entry_seq > 0)`.
+  - Xoá `SocketGatewayTests.BigSlots.cs` làm mất bốn lưới Thần Tài mà tệp đời B mượn: chúng chuyển sang `SocketGatewayTests.GenerationBBigSlots.cs`.
+  - Rebase lên main có 2B: xung đột ở danh sách game của web admin, `Program.cs`, `LedgerCompactor`, `GameHistory`, các bài đếm (công tắc, kind
+    nén, bộ đối soát, sàn endpoint), `RetiredNamesTests`, `Cc30StakeDeclarationTests`, golden, snapshot. Golden và snapshot ghi lại từ đầu trên
+    cây đã rebase (không ghép tay); diff vẫn chỉ có dòng `-` như trước.
+  - Lọc `*Slot*` không bắt lớp `SocketGatewayTests` (các tệp `.Slots`, `.GenerationBSlots`, `.GenerationBBigSlots`, `.LobbyKeyedJackpots`): chạy riêng
+    bằng `--filter-method`.
+- **Tệp chính:** `Persistence/Sql/V732_remove_slot_games.sql`, `Migrations/20261221030000_RemoveSlotGames.cs`,
+  `tests/Platform.Ledger.Tests/Operations/RemoveSlotGamesMigrationTests.cs`, `Games.Slots/SlotMachine.cs`, `Realtime/Dialects/SocketDialects.cs`,
+  `ReconciliationCatalog.cs`, `RetiredNamesTests.cs`, `ReconciliationClaimsTests.cs`.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2B (làn 2A+2B): bỏ Chắn (408), Cờ Úp (402), Blackjack (13) — V731
 
 - **Việc gì:** ba game chỉ Sunwin có rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2). Xoá ở mọi tầng:
