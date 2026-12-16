@@ -83,10 +83,10 @@ public sealed class JackpotFlightTests
             Assert.True(SunPhungRules.Curve.MsOf(floor) > fifth + SunPhungJackpotFlight.LeadMs, "The crash comes after the fifth feather and its lead.");
             Assert.True(SunPhungRules.Curve.AtMs(fifth + SunPhungJackpotFlight.LeadMs) < floor);
 
-            var drawn = CrashPoint.Draw(source, CrashPoint.DefaultEdgeBp);
+            var drawn = CrashPoint.Draw(source, CrashPoint.DefaultEdgeBp, Caps.SunPhung);
             var crash = SunPhungJackpotFlight.Crash(drawn, script);
             Assert.Equal(Math.Max(drawn, floor), crash);
-            Assert.InRange(crash, RateCurve.Least, RateCurve.Most);
+            Assert.InRange(crash, RateCurve.Least, Caps.SunPhung);
         }
     }
 

@@ -371,7 +371,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await AviatorWorld.CreateAsync(db, Ct);
-        var plain = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, AviatorWorld.GameId, new AviatorVersion(SunPhungRules.Curve, jackpot: null));
+        var plain = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, AviatorWorld.GameId, new AviatorVersion(SunPhungRules.Curve, RoundSchedule.Default, SunPhungRules.Curve.Cap, jackpot: null));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);

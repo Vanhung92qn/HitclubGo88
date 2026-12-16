@@ -23,7 +23,7 @@ public sealed class PayoutTests
     {
         for (long stake = 1_000; stake < 1_400; stake++)
         {
-            for (var rate = RateCurve.Least; rate <= RateCurve.Most; rate += 37)
+            for (var rate = RateCurve.Least; rate <= Caps.SunPhung; rate += 37)
             {
                 var kept = (stake * rate) - (Payout.Won(stake, rate) * 100);
                 Assert.InRange(kept, 0, 99);

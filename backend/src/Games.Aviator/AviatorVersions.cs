@@ -13,7 +13,7 @@ public static class AviatorVersions
     /// <summary>Sunwin's Aviator, Sun Phung: feathers, meteorites, a damped curve, a jackpot (<see cref="SunPhungRules"/>).</summary>
     public const short SunPhungGameId = 506;
 
-    /// <summary>The gen-B clients' plain plane (Go88, Hitclub): no feathers, no jackpot yet (<see cref="ClassicRules"/>). 2000 + 506.</summary>
+    /// <summary>The gen-B clients' plain plane (Go88, Hitclub; client gid 221): no feathers, a jackpot past ×1,000 (<see cref="ClassicRules"/>). 2000 + 506.</summary>
     public const short ClassicGameId = 2506;
 
     /// <summary>Every version's id, each once.</summary>

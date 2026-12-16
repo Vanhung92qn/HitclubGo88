@@ -83,12 +83,12 @@ public sealed class SunPhungGoldenTests
         }
 
         var msOf = new StringBuilder();
-        for (var rate = RateCurve.Least; rate <= RateCurve.Most; rate++)
+        for (var rate = RateCurve.Least; rate <= SunPhungRules.Curve.Cap; rate++)
         {
             msOf.Append(CultureInfo.InvariantCulture, $"{SunPhungRules.Curve.MsOf(rate)}\n");
         }
 
-        lines.Add($"curve full-flight {SunPhungRules.Curve.FullFlightMs.ToString(CultureInfo.InvariantCulture)} speed {SunPhungRules.Curve.Speed.ToString("R", CultureInfo.InvariantCulture)} least {RateCurve.Least} most {RateCurve.Most}");
+        lines.Add($"curve full-flight {SunPhungRules.Curve.FullFlightMs.ToString(CultureInfo.InvariantCulture)} speed {SunPhungRules.Curve.Speed.ToString("R", CultureInfo.InvariantCulture)} least {RateCurve.Least} most {SunPhungRules.Curve.Cap}");
         lines.Add($"curve at-ms {Hash(atMs.ToString())}");
         lines.Add($"curve ms-of {Hash(msOf.ToString())}");
     }
@@ -127,7 +127,7 @@ public sealed class SunPhungGoldenTests
                 if (jackpot)
                 {
                     record.Append(CultureInfo.InvariantCulture, $"floor {SunPhungJackpotFlight.CrashFloor(script)} crash");
-                    foreach (var drawn in new[] { RateCurve.Least, 150, 500, 2_000, RateCurve.Most })
+                    foreach (var drawn in new[] { RateCurve.Least, 150, 500, 2_000, SunPhungRules.Curve.Cap })
                     {
                         record.Append(CultureInfo.InvariantCulture, $" {SunPhungJackpotFlight.Crash(drawn, script)}");
                     }
@@ -151,11 +151,11 @@ public sealed class SunPhungGoldenTests
         {
             var random = new Random(506 + edge);
             var record = new StringBuilder();
-            record.Append(CultureInfo.InvariantCulture, $"ends {CrashPoint.FromDraw(0, edge)} {CrashPoint.FromDraw(CrashPoint.Draws - 1, edge)}\n");
+            record.Append(CultureInfo.InvariantCulture, $"ends {CrashPoint.FromDraw(0, edge, Caps.SunPhung)} {CrashPoint.FromDraw(CrashPoint.Draws - 1, edge, Caps.SunPhung)}\n");
             for (var i = 0; i < CrashDraws; i++)
             {
-                var rate = CrashPoint.FromDraw(random.NextInt64(CrashPoint.Draws), edge);
-                tally.AtCap += rate == RateCurve.Most ? 1 : 0;
+                var rate = CrashPoint.FromDraw(random.NextInt64(CrashPoint.Draws), edge, Caps.SunPhung);
+                tally.AtCap += rate == SunPhungRules.Curve.Cap ? 1 : 0;
                 tally.AtLeast += rate == RateCurve.Least ? 1 : 0;
                 record.Append(CultureInfo.InvariantCulture, $"{rate}\n");
                 if ((i + 1) % CrashDrawsALine == 0)
@@ -168,7 +168,7 @@ public sealed class SunPhungGoldenTests
             var source = new Seeded(5060 + edge);
             for (var i = 0; i < 1_000; i++)
             {
-                record.Append(CultureInfo.InvariantCulture, $"{CrashPoint.Draw(source, edge)}\n");
+                record.Append(CultureInfo.InvariantCulture, $"{CrashPoint.Draw(source, edge, Caps.SunPhung)}\n");
             }
 
             lines.Add($"crash-point draw edge {edge} {Hash(record.ToString())}");
@@ -184,7 +184,7 @@ public sealed class SunPhungGoldenTests
             var record = new StringBuilder();
             for (var round = 0; round < Rounds; round++)
             {
-                var crashRate = CrashPoint.FromDraw(random.NextInt64(CrashPoint.Draws), CrashPoint.DefaultEdgeBp);
+                var crashRate = CrashPoint.FromDraw(random.NextInt64(CrashPoint.Draws), CrashPoint.DefaultEdgeBp, Caps.SunPhung);
                 var open = new List<OpenBet>();
                 for (var bet = random.Next(9); bet > 0; bet--)
                 {
@@ -219,20 +219,20 @@ public sealed class SunPhungGoldenTests
         var record = new StringBuilder();
         foreach (var stake in new long[] { 1, 999, BetAdmission.LeastStake, 12_345, BetAdmission.MostStake })
         {
-            foreach (var rate in new[] { RateCurve.Least, 101, 199, 250, 1_000, 9_999, RateCurve.Most })
+            foreach (var rate in new[] { RateCurve.Least, 101, 199, 250, 1_000, 9_999, SunPhungRules.Curve.Cap })
             {
                 record.Append(CultureInfo.InvariantCulture, $"won {stake} {rate} {Payout.Won(stake, rate)}\n");
             }
         }
 
-        foreach (var rate in new[] { RateCurve.Least - 1, RateCurve.Least, 101, RateCurve.Most, RateCurve.Most + 1 })
+        foreach (var rate in new[] { RateCurve.Least - 1, RateCurve.Least, 101, SunPhungRules.Curve.Cap, SunPhungRules.Curve.Cap + 1 })
         {
-            record.Append(CultureInfo.InvariantCulture, $"crash-rate {rate} {CrashLevers.IsCrashRate(rate)}\n");
+            record.Append(CultureInfo.InvariantCulture, $"crash-rate {rate} {CrashLevers.IsCrashRate(rate, SunPhungRules.Version)}\n");
         }
 
         foreach (var wire in new[] { 0, 1.01, 2.35, 99.99, 100, 100.01, 2.355, -1, double.NaN })
         {
-            var read = BetAdmission.TryReadAutoRate(wire, out var rate);
+            var read = BetAdmission.TryReadAutoRate(wire, Caps.SunPhung, out var rate);
             record.Append(CultureInfo.InvariantCulture, $"auto-rate {wire.ToString("R", CultureInfo.InvariantCulture)} {read} {rate?.ToString(CultureInfo.InvariantCulture) ?? "-"}\n");
         }
 

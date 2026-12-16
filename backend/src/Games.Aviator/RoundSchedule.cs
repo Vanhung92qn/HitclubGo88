@@ -20,7 +20,7 @@ public sealed record RoundSchedule
         Rest = rest;
     }
 
-    /// <summary>The client's own numbers (AviatorController.ts:87-91), and one second to watch the bird die before the end.</summary>
+    /// <summary>Sun Phung's: its client's own numbers (AviatorController.ts:87-91), and one second to watch the bird die before the end. Classic's is <see cref="Classic.ClassicRules.Schedule"/>.</summary>
     public static RoundSchedule Default { get; } = new(
         betting: TimeSpan.FromSeconds(8),
         takeOff: TimeSpan.FromSeconds(3),

@@ -478,7 +478,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
                 }
 
                 // 🔴 Drawn now: bets are closed, and nothing keeps it before this statement. The jackpot's ask is decided in the same one.
-                var draw = new AviatorFlightDraw(CrashPoint.Draw(_random, _options.EdgeBp), _random.NextBelow(100));
+                var draw = new AviatorFlightDraw(CrashPoint.Draw(_random, _options.EdgeBp, _options.Version.Curve.Cap), _random.NextBelow(100));
                 var jackpot = _jackpot is { On: true } on ? on.ShownToTheClose(round.Id) : null;
                 if (await _store.FlyAsync(lease, round.Id, draw, jackpot, stop))
                 {

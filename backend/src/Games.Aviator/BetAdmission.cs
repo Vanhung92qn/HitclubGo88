@@ -57,11 +57,12 @@ public static class BetAdmission
     public static bool IsAutoRate(int? autoRate) => autoRate is null or (>= LeastAutoRate and <= MostAutoRate);
 
     /// <summary>
-    /// The rate the client sent as a number of two decimals (<c>mul</c>: Number("2.35"), AviatorGamePlayBetAutoSetupPanel.ts:116-119)
-    /// in whole hundredths. Zero is "none" (AviatorGamePlayBetTable.ts:258). False for anything else that is not a whole
-    /// number of hundredths: a client never sends one, and rounding it could pay a rate nobody asked for.
+    /// The rate the client sent as a number of two decimals (Sun Phung's <c>mul</c>: Number("2.35"), AviatorGamePlayBetAutoSetupPanel.ts:116-119;
+    /// Classic's <c>odd</c>: parseFloat("aa.bb"), Go88's T651/AviatorBoxBet.ts:485-507) in whole hundredths, at most <paramref name="cap"/>, the
+    /// version's curve's. Zero is "none" (AviatorGamePlayBetTable.ts:258). False for anything else that is not a whole number of
+    /// hundredths: a client never sends one, and rounding it could pay a rate nobody asked for.
     /// </summary>
-    public static bool TryReadAutoRate(double wire, out int? rate)
+    public static bool TryReadAutoRate(double wire, int cap, out int? rate)
     {
         rate = null;
         if (wire == 0)
@@ -69,7 +70,7 @@ public static class BetAdmission
             return true;
         }
 
-        if (!double.IsFinite(wire) || wire < 0 || wire > RateCurve.Most / 100.0)
+        if (!double.IsFinite(wire) || wire < 0 || wire > cap / 100.0)
         {
             return false;
         }

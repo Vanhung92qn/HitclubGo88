@@ -353,7 +353,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
             while (above - below > 1)
             {
                 var middle = below + ((above - below) / 2);
-                if (CrashPoint.FromDraw(middle, Short.EdgeBp) >= rate)
+                if (CrashPoint.FromDraw(middle, Short.EdgeBp, Short.Version.Curve.Cap) >= rate)
                 {
                     above = middle;
                 }

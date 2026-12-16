@@ -16,7 +16,7 @@ public static class SunPhungJackpotFlight
     {
         ArgumentNullException.ThrowIfNull(script);
         var fifth = script.FifthFeatherMs ?? throw new ArgumentException("A sky that pops the jackpot has five feathers.", nameof(script));
-        return Math.Min(SunPhungRules.Curve.AtMs(fifth + LeadMs) + 1, RateCurve.Most);
+        return Math.Min(SunPhungRules.Curve.AtMs(fifth + LeadMs) + 1, SunPhungRules.Curve.Cap);
     }
 
     /// <summary>The crash of a popping round: <paramref name="drawn"/>, or the floor of its sky when that is higher.</summary>

@@ -1261,7 +1261,7 @@ public sealed partial class SocketGatewayTests
             while (above - below > 1)
             {
                 var middle = below + ((above - below) / 2);
-                if (CrashPoint.FromDraw(middle, CrashPoint.DefaultEdgeBp) >= rate)
+                if (CrashPoint.FromDraw(middle, CrashPoint.DefaultEdgeBp, SunPhungRules.Curve.Cap) >= rate)
                 {
                     above = middle;
                 }

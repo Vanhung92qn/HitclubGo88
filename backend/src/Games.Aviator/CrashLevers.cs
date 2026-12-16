@@ -12,8 +12,15 @@ public static class CrashLevers
     /// <summary>The lowest point auto-lose lowers a crash to: ×1.01, a bird that does leave the ground.</summary>
     public const int LeastAutoLose = 101;
 
-    /// <summary>Whether a crash point is one a round can have.</summary>
-    public static bool IsCrashRate(int rate) => rate is >= RateCurve.Least and <= RateCurve.Most;
+    /// <summary>
+    /// Whether the admin may set a crash point of <paramref name="rate"/> for a round of <paramref name="version"/>: on its curve, and no
+    /// higher than an ordinary round of it flies (<see cref="AviatorVersion.OrdinaryCeiling"/>).
+    /// </summary>
+    public static bool IsCrashRate(int rate, AviatorVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return rate >= RateCurve.Least && rate <= version.OrdinaryCeiling;
+    }
 
     /// <summary>Whether a flight that has flown <paramref name="flownMs"/> may crash at <paramref name="crashMs"/> instead: only ahead of the bird, by the lead.</summary>
     public static bool CanMoveTo(long flownMs, long crashMs) => crashMs >= flownMs + LeastLeadMs;

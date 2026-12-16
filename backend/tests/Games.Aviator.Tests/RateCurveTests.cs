@@ -32,7 +32,7 @@ public sealed class RateCurveTests
             before = rate;
         }
 
-        Assert.Equal(RateCurve.Most, before);
+        Assert.Equal(Caps.SunPhung, before);
         Assert.Equal(RateCurve.Least, SunPhungRules.Curve.AtMs(-5));
         Assert.InRange(SunPhungRules.Curve.FullFlightMs, 80_000, 80_100);
     }
@@ -40,7 +40,7 @@ public sealed class RateCurveTests
     [Fact]
     public void Each_rate_has_its_first_millisecond()
     {
-        for (var rate = RateCurve.Least; rate <= RateCurve.Most; rate++)
+        for (var rate = RateCurve.Least; rate <= Caps.SunPhung; rate++)
         {
             var ms = SunPhungRules.Curve.MsOf(rate);
             Assert.True(SunPhungRules.Curve.AtMs(ms) >= rate, $"{rate}: reached late at {ms}");
@@ -64,8 +64,9 @@ public sealed class RateCurveTests
         Assert.Equal((0.06, 0.0), (undamped.Speed, undamped.Damping));
         Assert.Equal(182, undamped.AtMs(10_000));
         Assert.Equal(178, SunPhungRules.Curve.AtMs(10_000));
-        Assert.Equal(76_753, undamped.FullFlightMs);
-        Assert.Equal(76_753, undamped.MsOf(RateCurve.Most));
+        Assert.Equal(126_682, undamped.FullFlightMs);
+        Assert.Equal(76_753, undamped.MsOf(10_000));
+        Assert.Equal((10_000, 200_000), (SunPhungRules.Curve.Cap, undamped.Cap));
         Assert.Equal((0.058, 0.0001), (SunPhungRules.Curve.Speed, SunPhungRules.Curve.Damping));
     }
 
@@ -76,13 +77,15 @@ public sealed class RateCurveTests
     [Fact]
     public void A_curve_that_does_not_climb_to_the_cap_is_refused()
     {
-        Assert.Contains("falls back", Assert.Throws<ArgumentException>(() => new RateCurve(0.058, 0.01)).Message, StringComparison.Ordinal);
-        Assert.Contains("does not reach the cap", Assert.Throws<ArgumentException>(() => new RateCurve(1e-9, 0)).Message, StringComparison.Ordinal);
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(-0.058, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.NaN, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.PositiveInfinity, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, -0.0001));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, double.NaN));
+        Assert.Contains("falls back", Assert.Throws<ArgumentException>(() => new RateCurve(0.058, 0.01, Caps.SunPhung)).Message, StringComparison.Ordinal);
+        Assert.Contains("does not reach the cap", Assert.Throws<ArgumentException>(() => new RateCurve(1e-9, 0, Caps.SunPhung)).Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0, 0, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(-0.058, 0, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.NaN, 0, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.PositiveInfinity, 0, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, -0.0001, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, double.NaN, Caps.SunPhung));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, 0, RateCurve.Least));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, 0, RateCurve.Ceiling + 1));
     }
 }

@@ -251,7 +251,7 @@ internal static class AviatorSunPhungRate
         return node is JsonValue value
             && value.GetValueKind() == JsonValueKind.Number
             && value.TryGetValue<double>(out var wire)
-            && BetAdmission.TryReadAutoRate(wire, out rate);
+            && BetAdmission.TryReadAutoRate(wire, AviatorSunPhungGame.Production.Version.Curve.Cap, out rate);
     }
 }
 

@@ -928,7 +928,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request?.CrashRate is not { } rate || !CrashLevers.IsCrashRate(rate) || request.Note is { Length: > MaxNoteLength })
+        if (request?.CrashRate is not { } rate || !CrashLevers.IsCrashRate(rate, SunPhungRules.Version) || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

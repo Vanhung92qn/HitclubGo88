@@ -15,9 +15,9 @@ public sealed class AviatorVersionsTests
         Assert.Equal(2506, AviatorVersions.ClassicGameId);
         Assert.Equal([506, 2506], AviatorVersions.All);
 
-        // Classic: the plain curve and no jackpot; Sun Phung: its damped curve and its jackpot.
-        Assert.Null(AviatorVersions.Of(2506).Jackpot);
-        Assert.NotNull(AviatorVersions.Of(506).Jackpot);
+        // Classic: the plain curve and a jackpot whose open bets lose; Sun Phung: its damped curve and a jackpot whose open bets win.
+        Assert.False(AviatorVersions.Of(2506).Jackpot!.OpenBetsWinAtCrash);
+        Assert.True(AviatorVersions.Of(506).Jackpot!.OpenBetsWinAtCrash);
         Assert.NotEqual(AviatorVersions.Of(506).Curve.MsOf(300), AviatorVersions.Of(2506).Curve.MsOf(300));
     }
 

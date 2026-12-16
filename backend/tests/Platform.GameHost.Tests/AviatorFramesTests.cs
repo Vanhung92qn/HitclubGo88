@@ -48,7 +48,7 @@ public sealed class AviatorFramesTests
     {
         Assert.Contains("\"tfjp\":7000,", Json(AviatorSunPhungFrames.Table(InFlight, AviatorSunPhungGame.PaceOf(AviatorSunPhungGame.Production))), StringComparison.Ordinal);
 
-        var plain = AviatorSunPhungGame.Production with { Version = new AviatorVersion(SunPhungRules.Curve, jackpot: null) };
+        var plain = AviatorSunPhungGame.Production with { Version = new AviatorVersion(SunPhungRules.Curve, RoundSchedule.Default, SunPhungRules.Curve.Cap, jackpot: null) };
         Assert.DoesNotContain("tfjp", Json(AviatorSunPhungFrames.Table(InFlight, AviatorSunPhungGame.PaceOf(plain))), StringComparison.Ordinal);
     }
 

@@ -4,11 +4,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.Aviator.SunPhung;
 
 namespace Platform.GameHost.Tests;
@@ -47,9 +49,10 @@ public sealed class AviatorHostingTests
                 services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
         }
 
-        // Only Sun Phung, whose rules have a jackpot, gives its driver one.
+        // Every version whose rules have a jackpot — both — gives its driver one, under its own gid.
+        Assert.All(AviatorVersions.All, gameId => Assert.NotNull(AviatorVersions.Of(gameId).Jackpot));
         Assert.Equal(
-            [(object)AviatorVersions.SunPhungGameId],
+            AviatorVersions.All.Select(gameId => (object)gameId),
             services.Where(descriptor => descriptor.ServiceType == typeof(IAviatorJackpotClose)).Select(descriptor => descriptor.ServiceKey));
     }
 
@@ -85,7 +88,26 @@ public sealed class AviatorHostingTests
         }
 
         Assert.Same(services.GetRequiredService<AviatorSunPhungJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(AviatorVersions.SunPhungGameId), "_jackpot"));
-        Assert.Null(FieldOf(services.GetRequiredKeyedService<AviatorDriver>(AviatorVersions.ClassicGameId), "_jackpot"));
+        Assert.Same(services.GetRequiredService<AviatorClassicJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(AviatorVersions.ClassicGameId), "_jackpot"));
+    }
+
+    /// <summary>
+    /// 🔴 Classic's jackpot is game 2506's — its pool, its history — and OFF unless its own switch is on (docs/cong/go88/HOP-DONG-AVIATOR.md
+    /// §8: it opens closed); with it off it shares a pop between the wallets alone, no guests shown.
+    /// </summary>
+    [Fact]
+    public async Task Classics_jackpot_is_its_own_games_and_off()
+    {
+        await using var host = await RoomHost.StartAsync();
+        var services = host.Services;
+        var jackpot = services.GetRequiredService<AviatorClassicJackpot>();
+
+        Assert.False(jackpot.On);
+        Assert.Same(jackpot, services.GetRequiredKeyedService<IAviatorJackpotClose>(AviatorVersions.ClassicGameId));
+        Assert.Equal(AviatorVersions.ClassicGameId, (short)FieldOf(jackpot, "_gameId")!);
+        Assert.Same(services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), FieldOf(jackpot, "_history"));
+        Assert.Same(JackpotClose.Nothing, jackpot.ShownToTheClose(1));
+        Assert.Null(await jackpot.PotAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>🔴 Whatever of the family Sun Phung's wire holds — its narrator's, its requests', its jackpot's, its top's — is game 506's.</summary>

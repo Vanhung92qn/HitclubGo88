@@ -50,7 +50,9 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
-    private readonly RateCurve _curve = (version ?? throw new ArgumentNullException(nameof(version))).Curve;
+    private readonly AviatorVersion _version = version ?? throw new ArgumentNullException(nameof(version));
+
+    private readonly RateCurve _curve = version.Curve;
 
     private readonly AviatorJackpotRule? _jackpot = version.Jackpot;
 
@@ -336,13 +338,19 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         }
 
         // The set crash, then the jackpot, then auto-lose (docs/THIET-KE-HU.md §7). Levers the database refused may hide the admin's set
-        // crash: the set result comes first, so no ask is decided over them (a brake fails closed, CLAUDE.md rule 16).
-        var crashRate = draw.CrashRate;
+        // crash: the set result comes first, so no ask is decided over them (a brake fails closed, CLAUDE.md rule 16). An ordinary round
+        // flies what was drawn held at the version's ceiling (Classic: ×900), and the levers start from that; a popping round's crash is
+        // the version's from what was drawn, never held.
+        var ordinary = _version.OrdinaryCrash(draw.CrashRate);
+        var crashRate = ordinary;
+        int? laid = null;
         var ordered = false;
         if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
         {
-            var levers = await CrashByLeversAsync(connection, transaction, roundId, draw, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
-            crashRate = levers.Crash ?? draw.CrashRate;
+            var levers = await CrashByLeversAsync(
+                connection, transaction, roundId, draw with { CrashRate = ordinary }, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
+            laid = levers.Crash;
+            crashRate = levers.Crash ?? ordinary;
             ordered = levers.Ordered;
             if (levers.Failed)
             {
@@ -361,7 +369,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                     connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, ordered, jackpot,
                     _ =>
                     {
-                        popCrash = rule.Crash(crashRate, seed);
+                        popCrash = rule.Crash(laid ?? draw.CrashRate, seed);
                         return [popCrash];
                     },
                     cancellationToken).ConfigureAwait(false);
@@ -617,8 +625,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>
     /// The crash, in ONE ledger transaction (§6.3): 2 -> 3 once the crash time has passed on the database's clock, then the bets still
-    /// open: an automatic rate the bird reached is paid exactly it, the rest are lost — or, in a round that popped the jackpot, win at
-    /// the crash (§17, J6); the escrow empties to the players and the house. First, once the crash time has passed, the real players'
+    /// open: an automatic rate the bird reached is paid exactly it, the rest are lost — or, in a round that popped the jackpot of a version
+    /// whose open bets win then (<see cref="AviatorJackpotRule.OpenBetsWinAtCrash"/>), win at the crash (§17, J6); the escrow empties to the players and the house. First, once the crash time has passed, the real players'
     /// shares of a pop (<see cref="JackpotStore.PayWalletSharesAsync"/>, docs/THIET-KE-HU.md §6): the round settles only once they are,
     /// and what tells a player its balance afterwards reads it with them.
     /// </summary>
@@ -695,7 +703,9 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                             throw new LockListOutdatedException();
                         }
 
-                        var outcome = RoundRules.Crash(open, crashRate, jackpot: popped);
+                        // A popping round's open bets win at the crash where the version's client draws them so (Sun Phung, J6), lose where it
+                        // paints them lost (Classic): the database's game.aviator_version holds the same.
+                        var outcome = RoundRules.Crash(open, crashRate, jackpot: popped && _jackpot is { OpenBetsWinAtCrash: true });
                         if (balances[escrow] != outcome.Escrow)
                         {
                             throw new AviatorEscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {outcome.Escrow} staked on open bets");

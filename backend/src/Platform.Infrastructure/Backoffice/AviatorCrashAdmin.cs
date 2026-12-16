@@ -73,7 +73,7 @@ public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguratio
     }
 
     /// <summary>
-    /// Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks it is one (<see cref="CrashLevers.IsCrashRate"/>).
+    /// Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks the game's version lets the admin set it (<see cref="CrashLevers.IsCrashRate"/>).
     /// <paramref name="curve"/> is the game's: it says when its bird reaches the rate.
     /// </summary>
     public async Task<AviatorCrashSetOutcome> SetAsync(

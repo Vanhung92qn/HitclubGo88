@@ -9,8 +9,12 @@ namespace Platform.GameHost.Games.Aviator;
 /// </summary>
 internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version)
 {
-    /// <summary>A version's options in production: the default schedule and edge, the version's rules as <see cref="AviatorVersions"/> gives them.</summary>
-    public static AviatorOptions Of(short gameId) => new(gameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, AviatorVersions.Of(gameId));
+    /// <summary>A version's options in production: its rules as <see cref="AviatorVersions"/> gives them, their schedule, and the default edge.</summary>
+    public static AviatorOptions Of(short gameId)
+    {
+        var version = AviatorVersions.Of(gameId);
+        return new(gameId, version.Schedule, CrashPoint.DefaultEdgeBp, version);
+    }
 }
 
 /// <summary>
