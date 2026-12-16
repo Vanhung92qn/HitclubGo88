@@ -5,11 +5,23 @@ using Platform.Infrastructure.Games.Live.Shell;
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The generation-B profile's <c>configLobby</c> (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11). The client builds its lobby from
-/// the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent, its packed lobby replaced whole
-/// (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382 and :577-581). So each client is
-/// sent its own packed lobby, byte for byte, the C5 tables' tiles added, and Volta's (Volta V6) where its lobby packs none — chosen by the
-/// configName it asks, never by the portal.
+/// The generation-B profile's <c>configLobby</c> (docs/cong/THIET-KE-SANH-DOI-B.md; before it C5 step C7b, docs/cong/THIET-KE-C5-DOI-B.md
+/// §2.11). The client builds its lobby from the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent,
+/// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
+/// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
+/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>): every tile, every tab, the jackpot table — but where a tile
+/// needs art the release we serve lacks (tools/lobby_art_check.py), and the C5 tables the real site has no tile for, at the end of the Live
+/// tab. Chosen by the configName it asks, never by the portal.
+/// <list type="bullet">
+/// <item>A tile whose art we lack: our own tile of that game instead, the client's packed one (<c>*.configLobby.json</c>) or a C5 table's
+/// that this client draws; with none, the tile is left out — of <c>lobbyInfo</c>, of every tab, and the jackpot table's lines of that game
+/// with it (a line opens its game by the tile: LobbyGameLaunchHandler.ts:82-88).</item>
+/// <item>The C5 tables the real site has no tile for: our tiles, after a <c>"line"</c> at the end of <c>live</c> alone; the front of every tab
+/// stays the real one.</item>
+/// <item>A tile's remote icon (<c>urlIconRemote</c>): our copy of the image (<see cref="SimmsJsonBanner"/>), on the portal's own origin.</item>
+/// </list>
+/// Every game of the real lobby keeps its tile, ours or not running (the C7b rule: no tile shown or hidden by a switch). The real site hides
+/// some by its <c>gameremove</c>, which the profile sends as the site does (<see cref="SimmsJsonProfile"/>).
 /// <para>
 /// From now on the copy here IS the client's lobby: a client patch that changes the lobby changes this copy, not the client's file
 /// (VA-CLIENT.md of both portals).
@@ -20,8 +32,8 @@ internal static class SimmsJsonLobby
     /// <summary>The six tabs initTabConfigs reads, none of them checked: every one is sent.</summary>
     private static readonly string[] Tabs = ["allGame", "gameHot", "gameBai", "slots", "live", "khac"];
 
-    /// <summary>The tabs whose C5 block comes right after their first block; the others have it at their end (lead, 15/12).</summary>
-    private static readonly string[] TabsWithTheBlockAfterTheFirst = ["live", "allGame"];
+    /// <summary>The tab the C5 tables the real lobby has no tile for are added to, at its end.</summary>
+    private const string LiveTab = "live";
 
     /// <summary>A tab's separator between two blocks of tiles.</summary>
     private const string Line = "line";
@@ -42,73 +54,70 @@ internal static class SimmsJsonLobby
         (435, "Roulette", "C5RouletteBuild"),
     ];
 
+    /// <param name="Name">Its files' prefix (<c>go88.</c>, <c>hitclub.</c>), and its own banner images' (<see cref="SimmsJsonBanner"/>).</param>
     /// <param name="ConfigPaths">The configNames the client asks its profile at (SimmsJsonProfile.Paths).</param>
-    /// <param name="Lobby">Its packed <c>configLobby.json</c>, an embedded resource, and its sha256.</param>
-    /// <param name="Sort">Its packed <c>configSortLobby.json</c>, and its sha256.</param>
-    /// <param name="Icons">The tables whose icon its lobby's atlas has (the lobby's <c>spritesLobby</c>), by gid.</param>
+    /// <param name="CapturedSha256">The sha256 of <c>&lt;Name&gt;.capturedLobby.json</c>, the real site's <c>configLobby</c>.</param>
+    /// <param name="PackedSha256">The sha256 of <c>&lt;Name&gt;.configLobby.json</c>, the client's packed lobby: our own tiles.</param>
+    /// <param name="Icons">The C5 tables whose icon its lobby's atlas has (the lobby's <c>spritesLobby</c>), by gid.</param>
     /// <param name="DrawsDefaultTile">
     /// Whether its lobby draws a tile whose frame its atlas lacks as its default tile with the name (Go88's addIconDefault): if not, such a
     /// tile would be empty yet clickable, so a table without its icon gets no tile.
     /// </param>
     /// <param name="JackpotClocks">
-    /// The tables whose tile shows its jackpot, by gid: where the label goes on the tile (docs/cong/THIET-KE-C5-DOI-B.md §2.12). Only 324's
+    /// The C5 tables whose tile shows its jackpot, by gid: where the label goes on the tile (docs/cong/THIET-KE-C5-DOI-B.md §2.12). Only 324's
     /// tile reads one (JackpotConfigManager.ts:158-161), told by the game host's 10000 (SlotFrames.LobbyKeyedJackpots).
     /// </param>
-    /// <param name="VoltaSpine">
-    /// The spine of its lobby (<c>spinesLobby</c>, looked up by name: LobbyViewController.ts Go88 :313-315, :353-364) that draws Volta's tile,
-    /// when its packed lobby has no such tile; null when it has (docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6).
+    /// <param name="ArtMissing">
+    /// The real lobby's tiles that need art its release lacks (a frame, a spine's animation, a scene), in the real lobby's order:
+    /// tools/lobby_art_check.py on the capture and the release (docs/cong/THIET-KE-SANH-DOI-B.md §2 keeps its output).
     /// </param>
     private sealed record ClientLobby(
+        string Name,
         string[] ConfigPaths,
-        string Lobby,
-        string LobbySha256,
-        string Sort,
-        string SortSha256,
+        string CapturedSha256,
+        string PackedSha256,
         IReadOnlyDictionary<short, string> Icons,
         bool DrawsDefaultTile,
         IReadOnlyDictionary<short, (int X, int Y)> JackpotClocks,
-        string? VoltaSpine);
-
-    /// <summary>Volta's tile (GAMEID.VOLTA: LobbyConstants.ts:71, both clients) and the Sportsbook tile it stands right before (:58).</summary>
-    private const string Volta = "sb_volta";
-
-    private const string Sportsbook = "sbt_1004";
+        string[] ArtMissing);
 
     /// <summary>
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
     /// addIconDefault, commonFont; VA-CLIENT.md of Hitclub), waiting for the next client package. True in the commit that goes out with the
-    /// owner's release of that build, never before: 321, 327 and 323 then join, and the running release would draw them empty yet clickable.
+    /// owner's release of that build, never before: 321 then keeps its place in the real lobby's tabs, 327 and 323 join at the end of the Live
+    /// tab, and the running release would draw them empty yet clickable.
     /// </summary>
     private const bool HitclubReleaseDrawsDefaultTile = false;
 
     /// <summary>
-    /// Both clients' lobbies, from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals
-    /// serve, Go88 41bdc9a86 and Hitclub a4589828e: their configLobby_3b7c5b6e.json and configSortLobby_636ead77.json, the portal lead,
-    /// 15/12). Go88 keeps its two icons and six default tiles: the other three frames exist only in game_chung's atlas, Hitclub's style and
-    /// 38 px narrower, so its lobby atlas gets none of them (the Client lane, 15/12).
+    /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
+    /// without logging in, values verbatim, keys in the capture's order); the packed ones from the release candidates (Go88 6c6370ff7,
+    /// Hitclub 7c84fc633; the same bytes as the releases the portals serve: the portal lead, 15/12), their art checked against the releases
+    /// built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons and draws the others as its default tile: the other three
+    /// frames exist only in game_chung's atlas, Hitclub's style and 38 px narrower (the Client lane, 15/12).
     /// </summary>
     private static readonly ClientLobby[] Clients =
     [
         new(
+            "go88",
             ["/8go88", "/8go88demo"],
-            "go88.configLobby.json",
+            "05a65bed41c198c090c990780c2c4e6574c3ff1907e8e14baa77716ee77918ab",
             "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a",
-            "go88.configSortLobby.json",
-            "50f26dc2483436430405f2cede91c02124bc143dbe7527fa33c90c3288b5989c",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
             DrawsDefaultTile: true,
             // None: 324 is a default tile here, with no "$" box — a bare number sits on its frame. A clock waits for Go88-style art (lead, Q2).
             JackpotClocks: new Dictionary<short, (int X, int Y)>(),
-            // Spines/icon lobby 2/icon lobby 2.json, in NewLobby.prefab's spinesLobby of the candidate and of the release, its animation
-            // "volta" among its seven.
-            VoltaSpine: "icon lobby 2"),
+            ArtMissing:
+            [
+                "kts_9967", "ktf_1999", "chan", "vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec",
+                "gps_football", "lctp_xocdia_77786",
+            ]),
         new(
+            "hitclub",
             ["/ahit", "/ahitdemo"],
-            "hitclub.configLobby.json",
+            "a3e3ebd4ffd0d51f5155e9b8d8536567aa4a814079bbd30bc3c8c37bb5f307bb",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
-            "hitclub.configSortLobby.json",
-            "dc01951623f12da8d5945251549386e4d5d9a23057a8cbe766c0aff7f13e427b",
             // _atlas/Hit_IconGame.plist; without a frame the tile's sprite is left empty (LobbyViewController.ts:400-403).
             new Dictionary<short, string>
             {
@@ -121,9 +130,19 @@ internal static class SimmsJsonLobby
             DrawsDefaultTile: HitclubReleaseDrawsDefaultTile,
             // icon_tp_baccaratBigWin_big has its "$" box at the bottom: the packed kts_9985's place puts the label in it (e2e, §2.12).
             JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) },
-            // Its packed lobby has Volta's tile, in every tab.
-            VoltaSpine: null),
+            ArtMissing:
+            [
+                "kts_9697", "kts_9967", "ktf_1999", "vgcg_15", "chan", "vgmn_88", "vgmn_99", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec",
+                "gps_football", "lctp_xocdia_77786",
+            ]),
     ];
+
+    /// <summary>The name of the client that asks its profile at <paramref name="configPath"/> (<c>go88</c>, <c>hitclub</c>); null for any other.</summary>
+    public static string? ClientOf(string configPath)
+    {
+        ArgumentNullException.ThrowIfNull(configPath);
+        return Array.Find(Clients, client => client.ConfigPaths.Contains(configPath, StringComparer.Ordinal))?.Name;
+    }
 
     /// <summary>
     /// The <c>configLobby</c> of the client that asks its profile at <paramref name="configPath"/>; for any other configName the empty object
@@ -139,62 +158,95 @@ internal static class SimmsJsonLobby
 
     private static JsonObject Build(ClientLobby client)
     {
-        // The packed file is {"lobbyInfo": [...]}: kept whole, every tile as it is, the C5 tiles after them.
-        var lobby = JsonNode.Parse(Read(client.Lobby, client.LobbySha256))!.AsObject();
-        var tiles = lobby["lobbyInfo"]!.AsArray();
-        var shown = Tables.Where(table => client.Icons.ContainsKey(table.GameId) || client.DrawsDefaultTile).ToList();
-        foreach (var (gameId, name, scene) in shown)
+        var lobby = JsonNode.Parse(Read($"{client.Name}.capturedLobby.json", client.CapturedSha256))!.AsObject();
+        var packed = JsonNode.Parse(Read($"{client.Name}.configLobby.json", client.PackedSha256))!["lobbyInfo"]!.AsArray();
+        var captured = lobby["lobbyInfo"]!.AsArray();
+        var ids = captured.Select(tile => (string)tile!["id"]!).ToHashSet(StringComparer.Ordinal);
+        if (client.ArtMissing.FirstOrDefault(id => !ids.Contains(id)) is { } stale)
         {
-            tiles.Add(TileOf(
-                PageIdOf(gameId),
-                name,
-                scene,
-                client.Icons.GetValueOrDefault(gameId, ""),
-                client.JackpotClocks.TryGetValue(gameId, out var clock) ? clock : null));
+            throw new InvalidOperationException($"{client.Name}'s real lobby has no tile {stale}: its art check is not this capture's.");
         }
 
-        if (client.VoltaSpine is { } spine)
+        // The C5 tables this client draws, in the lobby's order.
+        var shown = Tables
+            .Where(table => client.Icons.ContainsKey(table.GameId) || client.DrawsDefaultTile)
+            .Select(table => (PageId: PageIdOf(table.GameId), Table: table))
+            .ToList();
+        var tiles = new JsonArray();
+        var dropped = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tile in captured)
         {
-            tiles.Add(VoltaTileOf(spine));
+            var id = (string)tile!["id"]!;
+            var kept = !client.ArtMissing.Contains(id, StringComparer.Ordinal)
+                ? tile.DeepClone().AsObject()
+                : packed.FirstOrDefault(own => (string?)own!["id"] == id)?.DeepClone().AsObject()
+                    ?? (shown.FirstOrDefault(entry => entry.PageId == id) is { PageId: not null } table ? TileOf(client, table.PageId, table.Table) : null);
+            if (kept is null)
+            {
+                dropped.Add(id);
+                continue;
+            }
+
+            if (kept["urlIconRemote"] is { } remote)
+            {
+                kept["urlIconRemote"] = SimmsJsonBanner.PathOf(client.Name, ImageOf((string)remote!));
+            }
+
+            tiles.Add(kept);
         }
 
-        var sort = JsonNode.Parse(Read(client.Sort, client.SortSha256))!.AsObject();
-        var block = shown.Select(table => PageIdOf(table.GameId)).ToList();
+        var added = shown.Where(entry => !ids.Contains(entry.PageId)).ToList();
+        foreach (var (pageId, table) in added)
+        {
+            tiles.Add(TileOf(client, pageId, table));
+        }
+
+        var sort = lobby["sortLobby"]!.AsObject();
         foreach (var tab in Tabs)
         {
-            var ids = sort[tab]?.AsArray() ?? throw new InvalidOperationException($"The packed lobby order {client.Sort} has no tab {tab}.");
-            if (client.VoltaSpine is not null)
+            var order = (sort[tab]?.AsArray() ?? throw new InvalidOperationException($"{client.Name}'s real lobby has no tab {tab}."))
+                .Select(id => (string)id!)
+                .Where(id => !dropped.Contains(id))
+                .ToList();
+            if (tab == LiveTab && added.Count > 0)
             {
-                // Right before Sportsbook, as Hitclub packs it in four of its six tabs.
-                var sportsbook = ids.Select(id => (string?)id).ToList().IndexOf(Sportsbook);
-                ids.Insert(
-                    sportsbook >= 0 ? sportsbook : throw new InvalidOperationException($"The packed lobby order {client.Sort} has no {Sportsbook} in its tab {tab}."),
-                    Volta);
+                order.Add(Line);
+                order.AddRange(added.Select(entry => entry.PageId));
             }
 
-            var firstLine = ids.Select(id => (string?)id).ToList().IndexOf(Line);
-            if (TabsWithTheBlockAfterTheFirst.Contains(tab) && firstLine >= 0)
+            var ordered = new JsonArray();
+            foreach (var id in order)
             {
-                var at = firstLine + 1;
-                foreach (var id in block)
-                {
-                    ids.Insert(at++, id);
-                }
-
-                ids.Insert(at, Line);
+                ordered.Add(id);
             }
-            else
+
+            sort[tab] = ordered;
+        }
+
+        // The jackpot table's lines of a game left out: a line opens its game by the tile (JackpotItem.ts onClickItem :78-104).
+        foreach (var level in lobby["configJackpotsNode"]!["mucCuocJackpots"]!.AsArray())
+        {
+            var lines = level!.AsArray();
+            for (var i = lines.Count - 1; i >= 0; i--)
             {
-                ids.Add(Line);
-                foreach (var id in block)
+                if (dropped.Contains((string)lines[i]!["gameId"]!))
                 {
-                    ids.Add(id);
+                    lines.RemoveAt(i);
                 }
             }
         }
 
-        lobby["sortLobby"] = sort;
+        lobby["lobbyInfo"] = tiles;
         return lobby;
+    }
+
+    /// <summary>The image a remote icon of the real lobby names: <c>/banner/&lt;image&gt;</c>, its query (a cache buster) dropped.</summary>
+    private static string ImageOf(string remote)
+    {
+        var path = remote.Split('?')[0];
+        return path.StartsWith(SimmsJsonRest.BannerPath, StringComparison.Ordinal) && path.LastIndexOf('/') == SimmsJsonRest.BannerPath.Length - 1
+            ? path[SimmsJsonRest.BannerPath.Length..]
+            : throw new InvalidOperationException($"The real lobby's remote icon {remote} is not under {SimmsJsonRest.BannerPath}.");
     }
 
     /// <summary>
@@ -202,21 +254,22 @@ internal static class SimmsJsonLobby
     /// icon the client's default; "None", the network check alone (LobbyGameLaunchHandler.ts:124); the "Live" badge (LobbyViewController.ts
     /// Go88 :401, Hitclub :430); checkDownload read by native builds alone (BaseScene.ts:524).
     /// <para>
-    /// With a <paramref name="jackpotClock"/>, the tile's jackpot label: "SingleLarge" puts the lobby's JackPotSingleLarge there
-    /// (LobbyViewController.ts Go88 :529-545, Hitclub :560-574), its fields in the packed tiles' order; <c>jackPotDefault</c> is read only for
-    /// a tile coming soon, unchecked, so it is sent all the same — empty, no number made up. Until the game host tells a number the label
-    /// shows the prefab's own "50,000,000", as a packed tile not yet told (the lead's Q1, 15/12).
+    /// With a jackpot clock, the tile's jackpot label: "SingleLarge" puts the lobby's JackPotSingleLarge there (LobbyViewController.ts Go88
+    /// :529-545, Hitclub :560-574), its fields in the packed tiles' order; <c>jackPotDefault</c> is read only for a tile coming soon,
+    /// unchecked, so it is sent all the same — empty, no number made up. Until the game host tells a number the label shows the prefab's own
+    /// "50,000,000", as a packed tile not yet told (the lead's Q1, 15/12).
     /// </para>
     /// </summary>
-    private static JsonObject TileOf(string pageId, string name, string scene, string icon, (int X, int Y)? jackpotClock)
+    private static JsonObject TileOf(ClientLobby client, string pageId, (short GameId, string Name, string Scene) table)
     {
+        var jackpotClock = client.JackpotClocks.TryGetValue(table.GameId, out var clock) ? clock : ((int X, int Y)?)null;
         var tile = new JsonObject
         {
             ["id"] = pageId,
-            ["name"] = name,
-            ["sceneName"] = scene,
+            ["name"] = table.Name,
+            ["sceneName"] = table.Scene,
             ["type"] = "None",
-            ["icon"] = icon,
+            ["icon"] = client.Icons.GetValueOrDefault(table.GameId, ""),
             ["anim"] = "",
             ["nodeType"] = "NodeSpriteLarge",
             ["new"] = false,
@@ -235,41 +288,17 @@ internal static class SimmsJsonLobby
         return tile;
     }
 
-    /// <summary>
-    /// Volta's tile where the packed lobby has none: Hitclub's packed tile (its configLobby.json, the tile <c>sb_volta</c>), field for field,
-    /// drawn with this lobby's own <paramref name="spine"/>. Its animation "volta" is the one Hitclub's names; the tile opens VoMainScene, the
-    /// bundle "vo" (GameBundleConfig.ts:86), after the network check alone ("None", LobbyGameLaunchHandler.ts:124-132). Neither lobby reads
-    /// <c>posYBonus</c>: kept as packed.
-    /// </summary>
-    private static JsonObject VoltaTileOf(string spine) => new()
-    {
-        ["id"] = Volta,
-        ["name"] = "Volta",
-        ["sceneName"] = "VoMainScene",
-        ["type"] = "None",
-        ["icon"] = spine,
-        ["anim"] = "volta",
-        ["nodeType"] = "NodeSpine",
-        ["new"] = false,
-        ["comingSoon"] = false,
-        ["lsc"] = false,
-        ["live"] = false,
-        ["checkDownload"] = false,
-        ["jackPotType"] = "",
-        ["posYBonus"] = 40,
-    };
-
     private static string PageIdOf(short gameId) => C5GenerationBTables.All.Single(table => table.GameId == gameId).PageId;
 
-    /// <summary>The embedded copy, refused if it is not the client's bytes: a hand edit of the copy stops the api at its start.</summary>
+    /// <summary>The embedded copy, refused if it is not the one its sha256 names: a hand edit of the copy stops the api at its start.</summary>
     private static byte[] Read(string name, string sha256)
     {
         using var stream = typeof(SimmsJsonLobby).Assembly.GetManifestResourceStream("SimmsJsonLobby." + name)
-            ?? throw new InvalidOperationException($"The packed lobby {name} is not embedded.");
+            ?? throw new InvalidOperationException($"The lobby {name} is not embedded.");
         using var copy = new MemoryStream();
         stream.CopyTo(copy);
         var bytes = copy.ToArray();
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        return hash == sha256 ? bytes : throw new InvalidOperationException($"The packed lobby {name} is not the client's: its sha256 is {hash}.");
+        return hash == sha256 ? bytes : throw new InvalidOperationException($"The lobby {name} is not the one pinned: its sha256 is {hash}.");
     }
 }

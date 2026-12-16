@@ -19,9 +19,12 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
 /// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
 /// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
-/// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
-/// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
-/// and every third party's (§1.5's table).
+/// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>;
+/// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
+/// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them. Not sent:
+/// <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the lobby REST keys nothing serves yet
+/// (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites'
+/// <c>comingsoon</c> (features beyond the lobby: VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>).
 /// </para>
 /// </summary>
 internal static class SimmsJsonProfile
@@ -95,8 +98,26 @@ internal static class SimmsJsonProfile
             // An object, never null: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
             // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Its lobbyInfo and
             // sortLobby, when sent, replace the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in Hitclub, :328-330 in
-            // Go88): at the client's configName its own packed lobby with the C5 tables' tiles (C7b; SimmsJsonLobby), empty anywhere else.
+            // Go88): at the client's configName the real site's lobby, our art and C5 tables in it (SimmsJsonLobby), empty anywhere else.
             ["configLobby"] = SimmsJsonLobby.ConfigLobbyOf(configPath),
+            // The lobby's season, as both real sites send it (docs/cong/THIET-KE-SANH-DOI-B.md §1): the client merges it over its own
+            // DEFAULT (RMCThemeConfig.ts:13-19) and dresses the lobby, the header and its music for it (LobbyViewController.ts initTheme,
+            // HeaderUi.ts, MusicPlayer.ts:175-180, whose BGM_Noel_Hitclub both releases pack in resources).
+            ["themeConfig"] = new JsonObject { ["themeType"] = Season },
+            // The real sites' list, verbatim: the tiles they hide from every tab (LobbyViewController.ts initTabConfigs, Hitclub :596-603),
+            // the jackpot table's lines (JackpotContent.ts:23) and banners (BannerController.ts:136-140) of those games. Their house Live
+            // tables (vgmn_111…, vgmn_888, vgmn_889) are among them: the front of allGame is then the real one.
+            ["gameremove"] = RemovedGames,
+            // Idol Live (vgmn_890) "coming soon", as both real sites send it: the lobby then hides its button (LobbyViewController.ts
+            // Hitclub :298-299, Go88 :282-283; getStatusForId, Hitclub GCM:673-679). The other three lists empty, as the sites'. No
+            // urlAPIMaintenance: the client then asks no maintenance list (Hitclub GCM:484, Go88 :489).
+            ["gameStatusConfig"] = new JsonObject
+            {
+                ["lsHot"] = new JsonObject(),
+                ["lsNew"] = new JsonObject(),
+                ["lsCommingSoon"] = new JsonObject { ["vgmn_890"] = 1 },
+                ["lsBaoTri"] = new JsonObject(),
+            },
             // The Live socket (Live L4a, docs/cong/go88/HOP-DONG-LIVE.md §1.1): the client merges this object over its own defaults
             // (LivestreamConfigManager.ts:30-39, its defaults :3-13 without a URL or a zone) and opens Tài Xỉu Live's and Xóc Đĩa Live's
             // socket at urlSocketLiveGames, zone zoneNameLiveGames, unless an entry of urlCustomLiveGames names the game
@@ -140,8 +161,25 @@ internal static class SimmsJsonProfile
             ["urlKeno"] = origin.Https(KenoRest),
             ["kenoSocket"] = origin.Wss(KenoSocket),
         };
+        // The lobby's banners (docs/cong/THIET-KE-SANH-DOI-B.md §3): the real sites', each image served by this api. At a configName no client
+        // of ours asks, none: the client then shows none (its packed banner has no action).
+        if (SimmsJsonLobby.ClientOf(configPath) is { } client)
+        {
+            profile["bannerInfo"] = SimmsJsonBanner.InfoOf(client);
+        }
+
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
+
+    /// <summary>
+    /// The lobby's season (RMCThemeConfig.ts ThemeType): 3, NOEL, as both real sites send it (16/12). It follows the real sites' season and
+    /// changes by a commit, as they change theirs (0 DEFAULT, 2 HAPPY_NEW_YEAR, 4 WORLD_CUP…): nothing here reads a date.
+    /// </summary>
+    private const int Season = 3;
+
+    /// <summary>The real sites' <c>gameremove</c> (16/12, the same on both), comma-separated as the client splits it (GCM:930-935).</summary>
+    private const string RemovedGames =
+        "kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775";
 
     /// <summary>Siêu Tốc MD5's REST root on the game host (LoDeMd5Rest.Prefix).</summary>
     private const string LoDeMd5RestRoot = "/lodestmd5";

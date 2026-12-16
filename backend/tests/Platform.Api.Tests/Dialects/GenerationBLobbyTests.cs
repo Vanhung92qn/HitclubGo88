@@ -8,23 +8,41 @@ using Platform.Infrastructure.Hosting;
 namespace Platform.Api.Tests.Dialects;
 
 /// <summary>
-/// The generation-B profile's lobby (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11). The client's lobby is the server's
-/// <c>configLobby.lobbyInfo</c> and <c>sortLobby</c> when they are sent, its packed lobby replaced whole (LobbyViewController.ts
-/// initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382 and :577-581): every packed tile and tab must come
-/// through as the client packs it, the C5 tables' tiles added where the lead placed them, each opening its own table's bundle.
+/// The generation-B profile's lobby (docs/cong/THIET-KE-SANH-DOI-B.md §2; before it C5 step C7b, docs/cong/THIET-KE-C5-DOI-B.md §2.11). The
+/// client's lobby is the server's <c>configLobby</c> when it is sent, its packed lobby replaced whole (LobbyViewController.ts initGameIcons
+/// and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382 and :577-581; JackpotsNode.ts:40-46): every tile, tab and jackpot line of
+/// the real site's lobby must come through as captured, but the tiles our release has no art for — ours in their place, or left out — and
+/// the C5 tables the real site has no tile for, at the end of the Live tab alone.
 /// </summary>
 public sealed class GenerationBLobbyTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// The sha256 of each client's packed <c>configLobby.json</c> and <c>configSortLobby.json</c> in the release candidates (Go88 6c6370ff7,
-    /// Hitclub 7c84fc633, <c>assets/_frompack/</c>; the same bytes as the releases running on 15/12): the copies the API embeds are those.
+    /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>)
+    /// and the client's packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
-    private static readonly Dictionary<string, (string Lobby, string Sort)> Packed = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
-        ["go88"] = ("0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a", "50f26dc2483436430405f2cede91c02124bc143dbe7527fa33c90c3288b5989c"),
-        ["hitclub"] = ("a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16", "dc01951623f12da8d5945251549386e4d5d9a23057a8cbe766c0aff7f13e427b"),
+        ["go88"] = ("05a65bed41c198c090c990780c2c4e6574c3ff1907e8e14baa77716ee77918ab", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
+        ["hitclub"] = ("a3e3ebd4ffd0d51f5155e9b8d8536567aa4a814079bbd30bc3c8c37bb5f307bb", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+    };
+
+    /// <summary>
+    /// The real tiles whose art the release lacks (tools/lobby_art_check.py on the capture and H:\clients\_build\*-1512; its output in
+    /// docs/cong/THIET-KE-SANH-DOI-B.md §2), copied by hand: the ones the client's packed lobby has a tile for (ours kept in their place), the
+    /// C5 table's that it draws (ours), and the ones left out.
+    /// </summary>
+    private static readonly Dictionary<string, (string[] Packed, string[] Table, string[] LeftOut)> ArtMissing = new(StringComparer.Ordinal)
+    {
+        ["go88"] = (
+            ["kts_9967", "ktf_1999", "chan"],
+            ["lctp_xocdia_77786"],
+            ["vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec", "gps_football"]),
+        ["hitclub"] = (
+            ["kts_9967", "ktf_1999", "vgcg_15", "chan", "vgmn_88", "vgmn_99"],
+            [],
+            ["kts_9697", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec", "gps_football", "lctp_xocdia_77786"]),
     };
 
     /// <summary>
@@ -61,10 +79,11 @@ public sealed class GenerationBLobbyTests
     };
 
     /// <summary>
-    /// The C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435). Go88 draws a tile without its frame as
-    /// its default tile with the name (LobbyViewController.ts:638-660), so all eight; Hitclub would leave it empty yet clickable (:400-403), so
-    /// only the five its atlas has (§2.11, choice (b)). The jackpot clock: Hitclub's 324 alone, where its art's "$" box is (§2.12, e2e);
-    /// Go88's 324 is a default tile with no box, so none (the lead's Q2, 15/12).
+    /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 328, whose tile the real lobby has
+    /// with its art. Go88 draws a tile without its frame as its default tile with the name (LobbyViewController.ts:638-660), so all seven;
+    /// Hitclub would leave it empty yet clickable (:400-403), so only the four its atlas has (C7b, choice (b)). The jackpot clock: Hitclub's
+    /// 324 alone, where its art's "$" box is (THIET-KE-C5-DOI-B.md §2.12, e2e); Go88's 324 is a default tile with no box, so none (the lead's
+    /// Q2, 15/12). Go88's 321 stands in the real tile's place; the others are added at the end of the Live tab.
     /// </summary>
     private static readonly Dictionary<string, (string Id, string Name, string Scene, string Icon, (int X, int Y)? Clock)[]> Tiles =
         new(StringComparer.Ordinal)
@@ -76,7 +95,6 @@ public sealed class GenerationBLobbyTests
                 ("lctp_baucua_77784", "Bầu Cua Live", "C5BauCua103Build", "", null),
                 ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
                 ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "", null),
-                ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big", null),
                 ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "", null),
                 ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", "", null),
             ],
@@ -84,18 +102,16 @@ public sealed class GenerationBLobbyTests
             [
                 ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
                 ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "icon_tp_baccaratBigWin_big", (-92, -141)),
-                ("lctp_baccarat_77779", "Baccarat Long Bảo", "C5BaccaratBuild", "icon_tp_baccaratLongBao_big", null),
                 ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "icon_tp_sicboBigWin_big", null),
                 ("lctp_roulette_77886", "Roulette", "C5RouletteBuild", "icon_tp_rouletteBigWin", null),
             ],
         };
 
     /// <summary>
-    /// The spine each lobby draws Volta's tile with (Volta V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6), copied by hand: one of the
-    /// <c>spinesLobby</c> of its NewLobby.prefab, which the lobby looks up by name (LobbyViewController.ts Go88 :313-315, :353-364), with the
-    /// animation "volta". Go88: <c>Spines/icon lobby 2/icon lobby 2.json</c> (uuid b0115bb9, in the candidate's and the release's
-    /// spinesLobby; animations XDST, batmon, daovang, hachong, plinko, sicbo, volta). Hitclub: <c>Spines/icon lobby2/icon lobby2.json</c>
-    /// (baucua, md5, sicbo, tai xiu, volta, xocdia), the one its packed tile names.
+    /// The spine each real lobby draws Volta's tile with, its animation "volta", copied by hand from the capture: one of the <c>spinesLobby</c>
+    /// of its NewLobby.prefab, which the lobby looks up by name (LobbyViewController.ts Go88 :313-315, :353-364). Go88: <c>Spines/icon lobby
+    /// 2/icon lobby 2.json</c> (animations XDST, batmon, daovang, hachong, plinko, sicbo, volta). Hitclub: <c>Spines/icon lobby2/icon
+    /// lobby2.json</c> (baucua, md5, sicbo, tai xiu, volta, xocdia).
     /// </summary>
     private static readonly Dictionary<string, string> VoltaSpines = new(StringComparer.Ordinal)
     {
@@ -111,20 +127,64 @@ public sealed class GenerationBLobbyTests
 
     [Theory]
     [MemberData(nameof(PortalsPathsAndClients))]
-    public async Task Each_configName_gets_its_clients_packed_tiles_one_by_one_then_the_c5_tables_it_can_draw(string portal, string path, string client)
+    public async Task Each_configName_gets_the_real_sites_tiles_one_by_one_ours_where_our_art_lacks_then_the_c5_tables_it_draws(
+        string portal, string path, string client)
     {
         var lobby = await ConfigLobbyAsync(portal, path);
-        var packed = JsonNode.Parse(Embedded($"{client}.configLobby.json", Packed[client].Lobby))!["lobbyInfo"]!.AsArray();
+        var captured = Captured(client)["lobbyInfo"]!.AsArray();
+        var packed = JsonNode.Parse(Embedded($"{client}.configLobby.json", Sha256[client].Packed))!["lobbyInfo"]!.AsArray();
         var served = lobby["lobbyInfo"]!.AsArray();
+        var (ours, table, leftOut) = ArtMissing[client];
+        var c5 = Tiles[client].ToDictionary(tile => tile.Id, StringComparer.Ordinal);
 
-        // Then Volta's, where the packed lobby has none (Go88): its own test's.
-        Assert.Equal(packed.Count + Tiles[client].Length + (client == "go88" ? 1 : 0), served.Count);
-        for (var i = 0; i < packed.Count; i++)
+        // The real site's, in its order: as captured, ours in place of a tile we lack the art of, none for a tile left out.
+        var at = 0;
+        foreach (var tile in captured)
         {
-            Assert.True(JsonNode.DeepEquals(packed[i], served[i]), $"Tile {i} is not the packed {packed[i]!["id"]}: {served[i]!.ToJsonString()}");
+            var id = (string)tile!["id"]!;
+            if (leftOut.Contains(id))
+            {
+                continue;
+            }
+
+            var expected = ours.Contains(id) ? packed.Single(own => (string?)own!["id"] == id)!.DeepClone()
+                : table.Contains(id) ? C5Tile(c5[id])
+                : tile.DeepClone();
+            if (expected["urlIconRemote"] is not null)
+            {
+                // Its remote icon is our copy, on the portal's own origin (GenerationBBannerTests serves it).
+                expected["urlIconRemote"] = RemoteIcon;
+            }
+
+            Assert.True(at < served.Count, $"{client}'s lobby ends before {id}.");
+            Assert.True(JsonNode.DeepEquals(expected, served[at]), $"Tile {at} is not {id} as expected: {served[at]!.ToJsonString()}");
+            at++;
         }
 
-        // Bắn Cá's tile, the Phương ngữ lane's (IBanCaDialect): every field as the client packs it.
+        // Every tile of the lists was in the capture (a list of the wrong lobby would pass on nothing).
+        var ids = captured.Select(tile => (string)tile!["id"]!).ToList();
+        Assert.All(ours.Concat(table).Concat(leftOut), id => Assert.Contains(id, ids));
+        Assert.Equal(76, captured.Count);
+
+        // Then our C5 tables the real lobby has no tile for.
+        var added = Tiles[client].Where(tile => !ids.Contains(tile.Id)).ToList();
+        Assert.Equal(served.Count, at + added.Count);
+        for (var i = 0; i < added.Count; i++)
+        {
+            Assert.True(JsonNode.DeepEquals(C5Tile(added[i]), served[at + i]), $"C5 tile {added[i].Id}: {served[at + i]!.ToJsonString()}");
+        }
+
+        foreach (var (id, _, scene, icon, _) in Tiles[client])
+        {
+            // The tile opens its own table: the scene's bundle reads the c5Config entry that names this page (C7a).
+            Assert.Equal(id, C5GenerationBTables.All.Single(entry => entry.ConfigKey == SceneConfigKeys[scene]).PageId);
+            Assert.True(
+                icon.Length == 0 ? client == "go88" : AtlasFrames[client].Contains(icon, StringComparer.Ordinal),
+                $"{id}'s icon \"{icon}\" is no frame of {client}'s lobby atlas.");
+        }
+
+        // Bắn Cá's tile, the Phương ngữ lane's (IBanCaDialect): every field as the client packs it — the real one opens a scene our release
+        // does not have (ktf1999Loading-VI).
         var fish = served.Single(tile => (string?)tile!["id"] == "ktf_1999")!;
         Assert.Equal("ktf1999Loading", (string?)fish["sceneName"]);
         Assert.Equal("Ktek", (string?)fish["type"]);
@@ -132,141 +192,167 @@ public sealed class GenerationBLobbyTests
         Assert.Equal(client == "go88" ? "" : "animation_banca_xmas", (string?)fish["anim"]);
         Assert.Equal(client == "go88" ? "NodeSpriteLarge" : "NodeSpine", (string?)fish["nodeType"]);
         Assert.Equal(1, packed.Count(tile => (string?)tile!["id"] == "ktf_1999"));
-
-        var tables = served.Skip(packed.Count).Take(Tiles[client].Length).ToList();
-        Assert.Equal(Tiles[client].Length, tables.Count);
-        for (var i = 0; i < tables.Count; i++)
-        {
-            var (id, name, scene, icon, clock) = Tiles[client][i];
-            var expected = new JsonObject
-            {
-                ["id"] = id,
-                ["name"] = name,
-                ["sceneName"] = scene,
-                ["type"] = "None",
-                ["icon"] = icon,
-                ["anim"] = "",
-                ["nodeType"] = "NodeSpriteLarge",
-                ["new"] = false,
-                ["comingSoon"] = false,
-                ["lsc"] = false,
-                ["checkDownload"] = true,
-                ["jackPotType"] = clock is null ? "" : "SingleLarge",
-                ["live"] = true,
-            };
-            if (clock is { } at)
-            {
-                // LobbyViewController.ts:560-574 (Hitclub): one JackPotSingleLarge label at jackPot[0]; jackPotDefault read only when coming
-                // soon, unchecked — sent, empty: no number made up (§2.12).
-                expected["jackPotDefault"] = new JsonArray("");
-                expected["jackPot"] = new JsonArray(new JsonObject { ["x"] = at.X, ["y"] = at.Y });
-            }
-
-            Assert.True(JsonNode.DeepEquals(expected, tables[i]), $"C5 tile {i}: {tables[i]!.ToJsonString()}");
-
-            // The tile opens its own table: the scene's bundle reads the c5Config entry that names this page (C7a).
-            Assert.Equal(id, C5GenerationBTables.All.Single(table => table.ConfigKey == SceneConfigKeys[scene]).PageId);
-            Assert.True(
-                icon.Length == 0 ? client == "go88" : AtlasFrames[client].Contains(icon, StringComparer.Ordinal),
-                $"{id}'s icon \"{icon}\" is no frame of {client}'s lobby atlas.");
-        }
     }
 
     [Theory]
     [MemberData(nameof(PortalsPathsAndClients))]
-    public async Task Each_configName_gets_its_clients_six_tabs_with_the_c5_block_where_the_lead_placed_it(string portal, string path, string client)
+    public async Task Each_configName_gets_the_real_sites_six_tabs_less_the_tiles_left_out_and_the_other_c5_tables_at_the_end_of_live(
+        string portal, string path, string client)
     {
         var lobby = await ConfigLobbyAsync(portal, path);
-        var packed = JsonNode.Parse(Embedded($"{client}.configSortLobby.json", Packed[client].Sort))!.AsObject();
-        var packedTiles = JsonNode.Parse(Embedded($"{client}.configLobby.json", Packed[client].Lobby))!["lobbyInfo"]!.AsArray();
-        var liveTiles = packedTiles.Where(tile => (bool?)tile!["live"] == true).Select(tile => (string)tile!["id"]!).ToHashSet(StringComparer.Ordinal);
+        var real = Captured(client)["sortLobby"]!.AsObject();
         var served = lobby["sortLobby"]!.AsObject();
-        string[] block = [.. Tiles[client].Select(tile => tile.Id)];
+        var leftOut = ArtMissing[client].LeftOut;
+        var ids = Captured(client)["lobbyInfo"]!.AsArray().Select(tile => (string)tile!["id"]!).ToHashSet(StringComparer.Ordinal);
+        string[] added = [.. Tiles[client].Select(tile => tile.Id).Where(id => !ids.Contains(id))];
+        var tiles = lobby["lobbyInfo"]!.AsArray().Select(tile => (string)tile!["id"]!).ToHashSet(StringComparer.Ordinal);
 
         // The six tabs initTabConfigs reads (LobbyViewController.ts Go88 :551-556), none missing, none added.
         string[] tabs = ["allGame", "gameBai", "gameHot", "khac", "live", "slots"];
-        Assert.Equal(tabs, packed.Select(tab => tab.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(tabs, real.Select(tab => tab.Key).Order(StringComparer.Ordinal));
         Assert.Equal(tabs, served.Select(tab => tab.Key).Order(StringComparer.Ordinal));
         foreach (var tab in tabs)
         {
-            List<string> before = [.. packed[tab]!.AsArray().Select(id => (string)id!)];
-            if (client == "go88")
+            List<string> expected = [.. real[tab]!.AsArray().Select(id => (string)id!).Where(id => !leftOut.Contains(id))];
+            if (tab == "live")
             {
-                // Volta's tile, which Go88's lobby does not pack, right before Sportsbook's (Volta V6), as Hitclub packs it in four tabs.
-                Assert.DoesNotContain("sb_volta", before);
-                var sportsbook = before.IndexOf("sbt_1004");
-                Assert.True(sportsbook >= 0, $"{client}'s {tab} tab has no Sportsbook tile.");
-                before.Insert(sportsbook, "sb_volta");
+                expected = [.. expected, "line", .. added];
             }
 
-            List<string> expected;
-            if (tab is "live" or "allGame")
+            List<string> order = [.. served[tab]!.AsArray().Select(id => (string)id!)];
+            Assert.Equal(expected, order);
+            // Each names a tile the lobby has: the client would drop it (cleanInvalidEntries).
+            Assert.All(order.Where(id => id != "line"), id => Assert.Contains(id, tiles));
+        }
+
+        Assert.Equal(added, served["live"]!.AsArray().TakeLast(added.Length).Select(id => (string)id!));
+        Assert.Equal(client == "go88" ? 6 : 4, added.Length);
+
+        // The front of allGame, its first block, is the real one — but for a tile left out (Hitclub's 321 until its release draws the
+        // default tile).
+        List<string> First(JsonObject sort) => [.. sort["allGame"]!.AsArray().Select(id => (string)id!).TakeWhile(id => id != "line")];
+        Assert.Equal(First(real).Where(id => !leftOut.Contains(id)), First(served));
+        Assert.Equal(
+            ["vgmn_100", "vgmn_101", "vgcg_9", "qs_txgo-101", "qs_xocdia-102", "vgmn_113", "vgmn_111", "vgmn_112", "vgmn_888", "vgmn_889", "lctp_baccarat_77779"],
+            First(served).Where(id => id != "lctp_xocdia_77786"));
+        Assert.Equal(client == "go88", First(served).Contains("lctp_xocdia_77786"));
+    }
+
+    /// <summary>
+    /// The jackpot table (JackpotsNode.ts:40-46): the real site's, but the lines of a game whose tile is left out — a line opens its game by
+    /// the tile (JackpotItem.ts onClickItem :78-104). Hitclub's real lobby also sends a <c>mucCuocJackpots</c> of its own, which no code of the
+    /// client reads: as captured.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task The_jackpot_table_is_the_real_sites_less_the_lines_of_a_game_left_out(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var real = Captured(client);
+        var leftOut = ArtMissing[client].LeftOut;
+
+        var expected = real["configJackpotsNode"]!.DeepClone().AsObject();
+        var removed = 0;
+        foreach (var level in expected["mucCuocJackpots"]!.AsArray())
+        {
+            var lines = level!.AsArray();
+            removed += lines.Count;
+            foreach (var line in lines.Where(line => leftOut.Contains((string)line!["gameId"]!)).ToList())
             {
-                // Right after the tab's first block, which is its Live block in both clients: it holds a Live tile.
-                var firstLine = before.IndexOf("line");
-                Assert.True(firstLine > 0, $"{client}'s {tab} tab has no first block.");
-                Assert.Contains(before.Take(firstLine), liveTiles.Contains);
-                expected = [.. before.Take(firstLine + 1), .. block, "line", .. before.Skip(firstLine + 1)];
-            }
-            else
-            {
-                expected = [.. before, "line", .. block];
+                lines.Remove(line);
             }
 
-            Assert.Equal(expected, served[tab]!.AsArray().Select(id => (string)id!));
+            removed -= lines.Count;
+        }
+
+        Assert.True(JsonNode.DeepEquals(expected, lobby["configJackpotsNode"]), lobby["configJackpotsNode"]!.ToJsonString());
+        Assert.Equal(["1K", "5K", "10K", "100K"], expected["mucCuoc"]!.AsArray().Select(level => (string)level!));
+        // Seen: Tam Quốc and Cò Quay Nga (and Thỏ Ngố at Go88) have lines in the real table, at every level they are left out of.
+        Assert.Equal(client == "go88" ? 11 : 8, removed);
+        Assert.Equal(
+            client == "go88" ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
+            lobby.Select(field => field.Key));
+        if (client == "hitclub")
+        {
+            Assert.True(JsonNode.DeepEquals(real["mucCuocJackpots"], lobby["mucCuocJackpots"]));
         }
     }
 
     /// <summary>
-    /// Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): Hitclub packs its tile, Go88 does not. Each lobby gets exactly one, opening
-    /// VoMainScene with a spine of its own lobby that has the animation "volta" — Go88's is Hitclub's packed tile, field for field, but for its
-    /// spine — and in each tab one place, Go88's right before Sportsbook.
+    /// Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): both real lobbies have its tile now, each drawn with a spine of its own lobby
+    /// that has the animation "volta", opening VoMainScene — one tile, in every tab once.
     /// </summary>
     [Theory]
     [MemberData(nameof(PortalsPathsAndClients))]
-    public async Task Each_lobby_gets_one_volta_tile_drawn_with_its_own_spine_go88_s_before_sportsbook_in_every_tab(string portal, string path, string client)
+    public async Task Each_lobby_has_the_real_sites_one_volta_tile_drawn_with_its_own_spine_in_every_tab(string portal, string path, string client)
     {
         var lobby = await ConfigLobbyAsync(portal, path);
-        var packed = JsonNode.Parse(Embedded("hitclub.configLobby.json", Packed["hitclub"].Lobby))!["lobbyInfo"]!.AsArray();
-        var hitclubs = packed.Single(tile => (string?)tile!["id"] == "sb_volta")!;
 
         var volta = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == "sb_volta")!;
-        var expected = hitclubs.DeepClone().AsObject();
-        expected["icon"] = VoltaSpines[client];
-        Assert.True(JsonNode.DeepEquals(expected, volta), $"{client}'s Volta tile: {volta.ToJsonString()}");
+        Assert.Equal(VoltaSpines[client], (string?)volta["icon"]);
         Assert.Equal("VoMainScene", (string?)volta["sceneName"]);
         Assert.Equal("NodeSpine", (string?)volta["nodeType"]);
         Assert.Equal("volta", (string?)volta["anim"]);
-
-        var sort = lobby["sortLobby"]!.AsObject();
-        Assert.Equal(6, sort.Count);
-        foreach (var (tab, ids) in sort)
+        foreach (var (tab, ids) in lobby["sortLobby"]!.AsObject())
         {
-            List<string> order = [.. ids!.AsArray().Select(id => (string)id!)];
-            var at = order.IndexOf("sb_volta");
-            Assert.True(at >= 0 && order.LastIndexOf("sb_volta") == at, $"{client}'s {tab} tab has Volta's tile {order.Count(id => id == "sb_volta")} times.");
-            if (client == "go88")
-            {
-                Assert.Equal("sbt_1004", order[at + 1]);
-            }
+            Assert.Equal(1, ids!.AsArray().Count(id => (string?)id == "sb_volta"));
         }
     }
 
     [Fact]
-    public void A_configName_no_generation_b_client_reads_keeps_the_empty_lobby()
+    public void A_configName_no_generation_b_client_reads_keeps_the_empty_lobby_and_gets_no_banners()
     {
         // The original portal serves no generation-B route (GenerationBRestTests.The_original_portal_serves_none_of_the_generation_b_routes):
         // its profile is its own dialect's. Any configName but the four is an empty configLobby, the client's packed lobby kept.
         foreach (var configPath in new[] { "/swebv363.json", "/8go88x", "/AHIT", "/ahit/", "", "/" })
         {
             Assert.Equal("{}", SimmsJsonLobby.ConfigLobbyOf(configPath).ToJsonString());
+            Assert.Null(SimmsJsonLobby.ClientOf(configPath));
         }
 
         var profile = JsonNode.Parse(SimmsJsonProfile.Build(PublicOrigin.Parse(ApiHost.Origin), "/swebv363.json"))!;
         Assert.Equal("{}", profile["configLobby"]!.ToJsonString());
+        Assert.Null(profile["bannerInfo"]);
         string[] configNames = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
         Assert.Equal(configNames, SimmsJsonProfile.Paths);
+        Assert.Equal(["go88", "go88", "hitclub", "hitclub"], configNames.Select(SimmsJsonLobby.ClientOf));
     }
+
+    /// <summary>The real lobby's remote icon of Baccarat Long Bảo (<c>/banner/c5_longbao.png?v=3</c>), as our api serves its copy.</summary>
+    private static string RemoteIcon =>
+        "/banner/c5_longbao-" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(GenerationBBannerTests.Folder, "c5_longbao.png"))))[..8] + ".png";
+
+    private static JsonObject C5Tile((string Id, string Name, string Scene, string Icon, (int X, int Y)? Clock) tile)
+    {
+        var expected = new JsonObject
+        {
+            ["id"] = tile.Id,
+            ["name"] = tile.Name,
+            ["sceneName"] = tile.Scene,
+            ["type"] = "None",
+            ["icon"] = tile.Icon,
+            ["anim"] = "",
+            ["nodeType"] = "NodeSpriteLarge",
+            ["new"] = false,
+            ["comingSoon"] = false,
+            ["lsc"] = false,
+            ["checkDownload"] = true,
+            ["jackPotType"] = tile.Clock is null ? "" : "SingleLarge",
+        };
+        if (tile.Clock is { } at)
+        {
+            // LobbyViewController.ts:560-574 (Hitclub): one JackPotSingleLarge label at jackPot[0]; jackPotDefault read only when coming soon,
+            // unchecked — sent, empty: no number made up (THIET-KE-C5-DOI-B.md §2.12).
+            expected["jackPotDefault"] = new JsonArray("");
+            expected["jackPot"] = new JsonArray(new JsonObject { ["x"] = at.X, ["y"] = at.Y });
+        }
+
+        expected["live"] = true;
+        return expected;
+    }
+
+    private static JsonObject Captured(string client) =>
+        JsonNode.Parse(Embedded($"{client}.capturedLobby.json", Sha256[client].Captured))!.AsObject();
 
     private static async Task<JsonObject> ConfigLobbyAsync(string portal, string path)
     {
@@ -277,7 +363,7 @@ public sealed class GenerationBLobbyTests
         return JsonNode.Parse(await response.Content.ReadAsByteArrayAsync(Ct))!["configLobby"]!.AsObject();
     }
 
-    /// <summary>The API's embedded copy of a packed file, which must be the client's bytes.</summary>
+    /// <summary>The API's embedded copy of a lobby, which must be the pinned bytes.</summary>
     private static byte[] Embedded(string name, string sha256)
     {
         using var stream = typeof(SimmsJsonLobby).Assembly.GetManifestResourceStream("SimmsJsonLobby." + name);

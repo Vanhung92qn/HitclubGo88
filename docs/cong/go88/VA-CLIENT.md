@@ -7,12 +7,14 @@ Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. 
 
 **Sảnh do server phát — sửa bản sao trong Api, không sửa tệp client** (lead cổng chốt 15/12, bước C7b của làn Live đời B;
 [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.11). Hồ sơ `/8go88`, `/8go88demo` phát `configLobby.lobbyInfo` và `sortLobby`; sảnh
-dùng chúng THAY HẲN `_frompack/configLobby.json` và `configSortLobby.json` (LobbyViewController.ts:327-331, :546-550). Bản sao: thư mục
-`backend/src/Platform.Api/Dialects/SimmsJson/Lobby/` (`go88.configLobby.json`, `go88.configSortLobby.json`, chép nguyên byte từ bản build
-`6c6370ff7`). Vá client nào đổi sảnh (thêm, bớt, sửa ô; đổi thứ tự tab) thì chép tệp mới vào đó, đổi sha256 ở `SimmsJsonLobby.cs` và
-`GenerationBLobbyTests.cs`, ghi commit client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
-- Ô C5 của Go88: 2 ô có ảnh (320 `icon_tp_rongho_big`, 328 `icon_tp_baccaratLongBao_big`) + 6 ô mặc định có tên (`addIconDefault`,
-  LobbyViewController.ts:638-660). **Không vá** atlas sảnh (làn Client chốt 15/12): ba frame 324 / 322 / 435 chỉ có trong atlas của
+dùng chúng THAY HẲN `_frompack/configLobby.json` và `configSortLobby.json` (LobbyViewController.ts:327-331, :546-550). Từ 17/12 sảnh
+server phát là bản chép từ trang thật Go88 ([`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §2): thư mục
+`backend/src/Platform.Api/Dialects/SimmsJson/Lobby/` giữ `go88.capturedLobby.json` (bản thật) và `go88.configLobby.json` (sảnh đóng gói của
+`6c6370ff7`, ô của ta thay cho ô thật thiếu ảnh). Vá client nào thêm ảnh cho một ô thật ⇒ bỏ id đó khỏi `ArtMissing` ở `SimmsJsonLobby.cs`
+và `GenerationBLobbyTests.cs`, chạy lại `tools/lobby_art_check.py`; vá đổi ô đóng gói ⇒ chép tệp mới, đổi sha256 ở hai chỗ đó; ghi commit
+client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
+- Ô C5 của Go88: 320 có ảnh (`icon_tp_rongho_big`), 328 là ô thật (ảnh từ xa `/banner/c5_longbao-…png`), sáu ô kia là ô mặc định có tên
+  (`addIconDefault`, LobbyViewController.ts:638-660). **Không vá** atlas sảnh (làn Client chốt 15/12): ba frame 324 / 322 / 435 chỉ có trong atlas của
   `game_chung`, kiểu Hitclub, hẹp hơn 38 px, khung vàng. Giữ vậy tới khi có ảnh đúng kiểu Go88; phía server Go88 không cần đổi gì.
 
 **Client**: repo `H:\clients\go88`, nhánh `portal/go88-m1` (worktree `H:\clients\go88-m1`), tách từ `portal/go88` @ `943b859c0`.

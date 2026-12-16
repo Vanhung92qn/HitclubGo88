@@ -150,6 +150,7 @@ internal static partial class SimmsJsonRest
                 ReplyAsync(http, logger, RankingJackpotsAsync(http, identity, gid, period, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
+        app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImage(http, name));
         return app;
     }
 

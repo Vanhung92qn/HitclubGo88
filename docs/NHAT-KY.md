@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Làn sảnh (`lobby/real-like`): sảnh Hitclub/Go88 giống trang thật — chủ đề Noel, ô và tab thật, banner tự phục vụ
+
+- **Việc**: chủ muốn sảnh hai cổng giống trang thật nhất. Đợt 1 chỉ đổi hồ sơ phía server, không build client. Thiết kế, luật chọn ô và bằng
+  chứng kiểm ảnh: `cong/THIET-KE-SANH-DOI-B.md`.
+- **Hồ sơ đời B thêm bốn khoá** (`SimmsJsonProfile.cs`), đều như hai trang thật gửi 16/12:
+  - `themeConfig {themeType: 3}` (Noel): hằng `Season`, đổi bằng commit khi trang thật đổi mùa;
+  - `gameremove`: nguyên văn danh sách của trang thật, nên đầu `allGame` đúng bản thật;
+  - `gameStatusConfig`: Idol Live "sắp có", nên nút của nó ẩn;
+  - `bannerInfo`: 4 banner.
+- **Sảnh** (`SimmsJsonLobby.cs`): `configLobby` của trang thật (bản bắt `*.capturedLobby.json`, 76 ô mỗi bên) thay bản đóng gói + ô C5. Hai
+  tệp `configSortLobby.json` bỏ.
+  - Ô thật thiếu ảnh trong bản build (`ArtMissing`) ⇒ ô đóng gói hay ô C5 của ta; không có thì bỏ ô, bỏ khỏi tab và bỏ dòng hũ của game đó.
+  - Bàn C5 trang thật không có ⇒ cuối tab `live`.
+  - Go88 phát 74 ô (bỏ 8, thêm 6 C5); Hitclub phát 73 ô (bỏ 7, thêm 4 C5).
+  - Số hũ tràn ô (ảnh chủ gửi): ô cũ `jackPotType "Mini"`, ô thật `"SingleMini"`; nay theo ô thật.
+- **Ảnh**: banner và ảnh ô `lctp_baccarat_77779` nhúng trong API (`Dialects/SimmsJson/Banner/`, 7 tệp, khoảng 1,2 MB).
+  - API phục vụ ở `GET /banner/<ảnh>-<sha8>.<đuôi>`, cache bất biến như FAQ. Caddy `@genbRest` thêm `/banner/*`.
+  - CSP giữ `img-src 'self' data:`, không tài nguyên ngoài.
+  - Ba banner trận bóng có hạn bị bỏ. Ba banner trỏ trang 1.1.1.1 / Sportsbook ⇒ `gameid "none"` (case không làm gì của client). Banner
+    passcode giữ như trang thật (web tắt).
+- **Công cụ** `tools/lobby_art_check.py`: kiểm mỗi ô, dòng hũ, banner của một hồ sơ với bản build đã phát hành.
+  - Hồ sơ mới: Go88 và Hitclub đều exit 0, 0 MISSING.
+  - Bản thật nguyên văn: Go88 1 MISSING, Hitclub 9 MISSING.
+  - Đột biến công cụ: 7 phép MISSING, 1 phép bỏ ô mặc định, 1 phép sảnh rỗng ⇒ đều kêu.
+- **Test**:
+  - `GenerationBLobbyTests` viết lại, 17 bài; `GenerationBBannerTests` mới, 7 bài; `GenerationBRestTests` và `DeployConsistencyTests` cập nhật.
+  - Golden `api.hitclub.txt` thêm một dòng `GET /banner/{name}`, commit riêng.
+  - Build 0/0. `Platform.Api.Tests` 149/149, `Platform.Architecture.Tests` 106/106.
+  - Đột biến C# 5 phép, đều đỏ: không đổi `urlIconRemote`; ô C5 vào mọi tab; banner trỏ `sbt_1004`; Caddy thiếu `/banner/*`; giữ dòng hũ của ô bỏ.
+- **Cạm bẫy, đánh đổi**:
+  - Go88 `ktf_1999` giữ ô đóng gói (khẳng định có tên của làn Phương ngữ). Ô thật mở scene `ktf1999Loading-VI`, bản build không có. Ô của ta
+    vẫn là ô mặc định "Ban Ca": thiếu frame `33`, lỗi có từ C7b.
+  - Hitclub thiếu 321 tới khi bật `HitclubReleaseDrawsDefaultTile`.
+  - Chấm soi cầu và số hũ thật ngoài phạm vi.
+  - Đợt 2 (chơi thử trên prod) làm sau khi lead deploy.
+
 ## 2026-12-17 — Chủ duyệt kế hoạch dọn mã chỉ-Sunwin; bot và đám đông hai cổng; sảnh khác bản thật vì profile
 
 - **Kế hoạch dọn** (`KE-HOACH-DON-SUNWIN.md`): chủ duyệt cả bốn khuyến nghị.

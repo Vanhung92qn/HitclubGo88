@@ -1,0 +1,3966 @@
+{
+ "configJackpotsNode": {
+  "mucCuoc": [
+   "1K",
+   "5K",
+   "10K",
+   "100K"
+  ],
+  "mucCuocJackpots": [
+   [
+    {
+     "gameIcon": "Small_Icon_banca",
+     "gameId": "ktf_1999",
+     "gameIdJackpot": "ktf_1999",
+     "gameName": "Tỉ phú đại dương",
+     "isCheckDownload": true,
+     "min": 40000000,
+     "mucCuoc": "TPDD1999_JP_GRAND",
+     "sceneName": "DTGameScene_sd"
+    },
+    {
+     "gameIcon": "Small_Icon_taixiu",
+     "gameId": "vgs_100",
+     "gameIdJackpot": "100",
+     "gameName": "Tài xỉu",
+     "min": 1000000000,
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "Small_Icon_baucua",
+     "gameId": "vgcg_14",
+     "gameIdJackpot": "14",
+     "gameName": "Bầu cua",
+     "min": 50000000,
+     "mucCuoc": "",
+     "sceneName": "MainBauCua"
+    },
+    {
+     "gameIcon": "smallIconXocdia",
+     "gameId": "vgcg_9",
+     "gameIdJackpot": "9",
+     "gameName": "Xóc Đĩa",
+     "mucCuoc": "",
+     "sceneName": "MainXocDia"
+    },
+    {
+     "gameIcon": "Small_Icon_baucuamini",
+     "gameId": "ktmn_5998",
+     "gameIdJackpot": "ktmn_5998",
+     "gameName": "Bầu cua mini",
+     "mucCuoc": "5998-JP-DAILOC"
+    },
+    {
+     "gameIcon": "Small_Icon_thantai",
+     "gameId": "vgs_204",
+     "gameIdJackpot": "204",
+     "gameName": "Thần tài",
+     "isCheckDownload": true,
+     "mucCuoc": "1000",
+     "sceneName": "ThanTai"
+    },
+    {
+     "gameIcon": "Small_Icon_minipoker",
+     "gameId": "vgmn_199",
+     "gameIdJackpot": "199",
+     "gameName": "MiniPoker",
+     "mucCuoc": "1000"
+    },
+    {
+     "gameIcon": "Small_Icon_kimcuong",
+     "gameId": "vgmn_202",
+     "gameIdJackpot": "202",
+     "gameName": "Kim cương",
+     "mucCuoc": "1000"
+    },
+    {
+     "gameIcon": "Small_Icon_trenduoi",
+     "gameId": "vgmn_206",
+     "gameIdJackpot": "206",
+     "gameName": "Trên dưới",
+     "mucCuoc": "1000"
+    },
+    {
+     "gameIcon": "icon_MeoTaiLoc",
+     "gameId": "vgmn_224",
+     "gameIdJackpot": "224",
+     "gameName": "Mèo tài lộc",
+     "isCheckDownload": true,
+     "mucCuoc": "1000",
+     "sceneName": "MeoTaiLoc"
+    },
+    {
+     "gameIcon": "Small_Icon_ankhe",
+     "gameId": "kts_9998",
+     "gameIdJackpot": "kts_9998",
+     "gameName": "Ăn khế trả vàng",
+     "isCheckDownload": true,
+     "mucCuoc": "AKTV_JP_4_GRAND",
+     "mucCuocKt": 1000,
+     "sceneName": "g9998b"
+    },
+    {
+     "gameIcon": "Small_Icon_witcher",
+     "gameId": "kts_9985",
+     "gameIdJackpot": "kts_9985",
+     "gameName": "The Witcher",
+     "isCheckDownload": true,
+     "mucCuoc": "TWITCHER_JP_GRAND",
+     "mucCuocKt": 1000,
+     "sceneName": "g9985"
+    },
+    {
+     "gameIcon": "Small_Icon_sontinhthuytinh",
+     "gameId": "kts_9999",
+     "gameIdJackpot": "kts_9999",
+     "gameName": "Sơn tinh thuỷ tinh",
+     "isCheckDownload": true,
+     "mucCuoc": "STTT_JACKPOT_500",
+     "mucCuocKt": 1000,
+     "sceneName": "g9999"
+    },
+    {
+     "gameIcon": "Small_Icon_khobautulinh",
+     "gameId": "kts_9991",
+     "gameIdJackpot": "kts_9991",
+     "gameName": "Kho báu tứ linh",
+     "isCheckDownload": true,
+     "mucCuoc": "TL_JP_1_GRAND",
+     "mucCuocKt": "25;88",
+     "sceneName": "g9991"
+    },
+    {
+     "gameIcon": "Small_Icon_tayduky",
+     "gameId": "vgs_218",
+     "gameIdJackpot": "218",
+     "gameName": "Tây du ký",
+     "isCheckDownload": true,
+     "mucCuoc": "1000",
+     "sceneName": "SlotTayDuKy"
+    },
+    {
+     "gameIcon": "Small_Icon_5dragon",
+     "gameId": "kts_9987",
+     "gameIdJackpot": "kts_9987",
+     "gameName": "Ngũ Long",
+     "isCheckDownload": true,
+     "mucCuoc": "FDRAGON_JP_4_GRAND",
+     "sceneName": "g9994"
+    },
+    {
+     "gameIcon": "Small_Icon_cunghy",
+     "gameId": "kts_9968",
+     "gameIdJackpot": "kts_9968",
+     "gameName": "Cung hỷ phát tài",
+     "isCheckDownload": true,
+     "mucCuoc": "FTGONG_JP_3_GRAND",
+     "mucCuocKt": 25000,
+     "sceneName": "g9968"
+    },
+    {
+     "gameIcon": "meou",
+     "gameId": "kts_9906",
+     "gameIdJackpot": "kts_9906",
+     "gameName": "Sắc xuân chợ tết",
+     "isCheckDownload": true,
+     "mucCuoc": "9906_1_GRAND",
+     "sceneName": "g9906"
+    },
+    {
+     "gameIcon": "linhchauatty",
+     "gameId": "kts_9848",
+     "gameIdJackpot": "kts_9848",
+     "gameName": "Linh Châu Ất Tỵ",
+     "isCheckDownload": true,
+     "mucCuoc": "9848_7_GRAND",
+     "sceneName": "g9848"
+    },
+    {
+     "gameIcon": "wukong",
+     "gameId": "kts_9831",
+     "gameIdJackpot": "kts_9831",
+     "gameName": "Hắc Thoại\nNgộ Không",
+     "isCheckDownload": true,
+     "mucCuoc": "9831_7_GRAND",
+     "sceneName": "g9831"
+    },
+    {
+     "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+     "gameId": "kts_9988",
+     "gameIdJackpot": "kts_9988",
+     "gameName": "Bí Mật Cleopatra",
+     "isCheckDownload": true,
+     "mucCuoc": "AICAP_JP_2_GRAND",
+     "sceneName": "g9988"
+    },
+    {
+     "gameIcon": "icon_Aviator",
+     "gameId": "vgmn_221",
+     "gameIdJackpot": "221",
+     "gameName": "Aviator",
+     "mucCuoc": "",
+     "sceneName": "MainAviator"
+    },
+    {
+     "gameIcon": "xdlive",
+     "gameId": "qs_xocdia-102",
+     "gameIdJackpot": "10109",
+     "gameName": "Xóc Đĩa Live",
+     "mucCuoc": "",
+     "sceneName": "XDLive"
+    },
+    {
+     "gameIcon": "xdlivev2",
+     "gameId": "vgmn_111",
+     "gameIdJackpot": "10111",
+     "gameName": "XĐ Live Siêu Tốc",
+     "mucCuoc": "",
+     "sceneName": "XDLiveV2"
+    },
+    {
+     "gameIcon": "txlive",
+     "gameId": "qs_txgo-101",
+     "gameIdJackpot": "10110",
+     "gameName": "Tài Xỉu Live",
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "icon_plinko",
+     "gameId": "vgs_270",
+     "gameIdJackpot": "270",
+     "gameName": "Plinko",
+     "isCheckDownload": false,
+     "mucCuoc": "1000",
+     "sceneName": "Plinko"
+    },
+    {
+     "gameIcon": "icon_Hachong",
+     "gameId": "vgmn_88",
+     "gameIdJackpot": "88",
+     "gameName": "Hắc Hồng",
+     "mucCuoc": "",
+     "sceneName": "HacHong"
+    },
+    {
+     "gameIcon": "icon_TamHoa",
+     "gameId": "vgmn_89",
+     "gameIdJackpot": "89",
+     "gameName": "Tam Quốc",
+     "mucCuoc": "",
+     "sceneName": "TamHoa"
+    },
+    {
+     "gameIcon": "icon_Batmon",
+     "gameId": "vgmn_99",
+     "gameIdJackpot": "99",
+     "gameName": "Bát Môn",
+     "mucCuoc": "",
+     "sceneName": "EightGate"
+    },
+    {
+     "gameIcon": "icon_RussianRoulette",
+     "gameId": "vgmn_98",
+     "gameIdJackpot": "98",
+     "gameName": "Cò Quay Nga",
+     "mucCuoc": "",
+     "sceneName": "RussianRoulette"
+    },
+    {
+     "gameIcon": "icon_ndsc",
+     "gameId": "kts_9710",
+     "gameIdJackpot": "kts_9710",
+     "gameName": "Nhịp Điệu Sân Cỏ",
+     "isCheckDownload": true,
+     "mucCuoc": "9710_6_GRAND",
+     "sceneName": "g9710-VI"
+    },
+    {
+     "gameIcon": "icon_BCR_sieutoc",
+     "gameId": "vgmn_888",
+     "gameIdJackpot": 20022,
+     "gameName": "Baccarat Live",
+     "mucCuoc": "",
+     "sceneName": "BaccaratLive"
+    },
+    {
+     "gameIcon": "icon_sutuhove",
+     "gameId": "kts_9775",
+     "gameIdJackpot": "kts_9775",
+     "gameName": "Sư Tử Hộ Vệ",
+     "isCheckDownload": true,
+     "mucCuoc": "9775_a_GRAND",
+     "sceneName": "g9775-VI"
+    }
+   ],
+   [
+    {
+     "gameIcon": "Small_Icon_banca",
+     "gameId": "ktf_1999",
+     "gameIdJackpot": "ktf_1999",
+     "gameName": "Tỉ phú đại dương",
+     "isCheckDownload": true,
+     "min": 40000000,
+     "mucCuoc": "TPDD1999_JP_GRAND",
+     "sceneName": "DTGameScene_sd"
+    },
+    {
+     "gameIcon": "Small_Icon_taixiu",
+     "gameId": "vgs_100",
+     "gameIdJackpot": "100",
+     "gameName": "Tài xỉu",
+     "min": 1000000000,
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "Small_Icon_baucua",
+     "gameId": "vgcg_14",
+     "gameIdJackpot": "14",
+     "gameName": "Bầu cua",
+     "min": 50000000,
+     "mucCuoc": "",
+     "sceneName": "MainBauCua"
+    },
+    {
+     "gameIcon": "smallIconXocdia",
+     "gameId": "vgcg_9",
+     "gameIdJackpot": "9",
+     "gameName": "Xóc Đĩa",
+     "mucCuoc": "",
+     "sceneName": "MainXocDia"
+    },
+    {
+     "gameIcon": "Small_Icon_baucuamini",
+     "gameId": "ktmn_5998",
+     "gameIdJackpot": "ktmn_5998",
+     "gameName": "Bầu cua mini",
+     "mucCuoc": "5998-JP-DAILOC"
+    },
+    {
+     "gameIcon": "Small_Icon_ankhe",
+     "gameId": "kts_9998",
+     "gameIdJackpot": "kts_9998",
+     "gameName": "Ăn khế trả vàng",
+     "isCheckDownload": true,
+     "mucCuoc": "AKTV_JP_20_GRAND",
+     "mucCuocKt": 5000,
+     "sceneName": "g9998b"
+    },
+    {
+     "gameIcon": "Small_Icon_witcher",
+     "gameId": "kts_9985",
+     "gameIdJackpot": "kts_9985",
+     "gameName": "The Witcher",
+     "isCheckDownload": true,
+     "mucCuoc": "TWITCHER_JP_GRAND",
+     "mucCuocKt": 5000,
+     "sceneName": "g9985"
+    },
+    {
+     "gameIcon": "Small_Icon_sontinhthuytinh",
+     "gameId": "kts_9999",
+     "gameIdJackpot": "kts_9999",
+     "gameName": "Sơn tinh thuỷ tinh",
+     "isCheckDownload": true,
+     "mucCuoc": "STTT_JACKPOT_2500",
+     "mucCuocKt": 5000,
+     "sceneName": "g9999"
+    },
+    {
+     "gameIcon": "Small_Icon_khobautulinh",
+     "gameId": "kts_9991",
+     "gameIdJackpot": "kts_9991",
+     "gameName": "Kho báu tứ linh",
+     "isCheckDownload": true,
+     "mucCuoc": "TL_JP_2_GRAND",
+     "mucCuocKt": "125;88",
+     "sceneName": "g9991"
+    },
+    {
+     "gameIcon": "Small_Icon_5dragon",
+     "gameId": "kts_9987",
+     "gameIdJackpot": "kts_9987",
+     "gameName": "Ngũ Long",
+     "isCheckDownload": true,
+     "mucCuoc": "FDRAGON_JP_5_GRAND",
+     "sceneName": "g9994"
+    },
+    {
+     "gameIcon": "Small_Icon_cunghy",
+     "gameId": "kts_9968",
+     "gameIdJackpot": "kts_9968",
+     "gameName": "Cung hỷ phát tài",
+     "isCheckDownload": true,
+     "mucCuoc": "FTGONG_JP_4_GRAND",
+     "mucCuocKt": 100000,
+     "sceneName": "g9968"
+    },
+    {
+     "gameIcon": "meou",
+     "gameId": "kts_9906",
+     "gameIdJackpot": "kts_9906",
+     "gameName": "Sắc xuân chợ tết",
+     "isCheckDownload": true,
+     "mucCuoc": "9906_2_GRAND",
+     "sceneName": "g9906"
+    },
+    {
+     "gameIcon": "linhchauatty",
+     "gameId": "kts_9848",
+     "gameIdJackpot": "kts_9848",
+     "gameName": "Linh Châu Ất Tỵ",
+     "isCheckDownload": true,
+     "mucCuoc": "9848_8_GRAND",
+     "sceneName": "g9848"
+    },
+    {
+     "gameIcon": "wukong",
+     "gameId": "kts_9831",
+     "gameIdJackpot": "kts_9831",
+     "gameName": "Hắc Thoại\nNgộ Không",
+     "isCheckDownload": true,
+     "mucCuoc": "9831_8_GRAND",
+     "sceneName": "g9831"
+    },
+    {
+     "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+     "gameId": "kts_9988",
+     "gameIdJackpot": "kts_9988",
+     "gameName": "Bí Mật Cleopatra",
+     "isCheckDownload": true,
+     "mucCuoc": "AICAP_JP_3_GRAND",
+     "sceneName": "g9988"
+    },
+    {
+     "gameIcon": "icon_MeoTaiLoc",
+     "gameId": "vgmn_224",
+     "gameIdJackpot": "224",
+     "gameName": "Mèo tài lộc",
+     "isCheckDownload": true,
+     "mucCuoc": "5000",
+     "sceneName": "MeoTaiLoc"
+    },
+    {
+     "gameIcon": "icon_Aviator",
+     "gameId": "vgmn_221",
+     "gameIdJackpot": "221",
+     "gameName": "Aviator",
+     "mucCuoc": "",
+     "sceneName": "MainAviator"
+    },
+    {
+     "gameIcon": "xdlive",
+     "gameId": "qs_xocdia-102",
+     "gameIdJackpot": "10109",
+     "gameName": "Xóc Đĩa Live",
+     "mucCuoc": "",
+     "sceneName": "XDLive"
+    },
+    {
+     "gameIcon": "xdlivev2",
+     "gameId": "vgmn_111",
+     "gameIdJackpot": "10111",
+     "gameName": "XĐ Live Siêu Tốc",
+     "mucCuoc": "",
+     "sceneName": "XDLiveV2"
+    },
+    {
+     "gameIcon": "txlive",
+     "gameId": "qs_txgo-101",
+     "gameIdJackpot": "10110",
+     "gameName": "Tài Xỉu Live",
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "icon_plinko",
+     "gameId": "vgs_270",
+     "gameIdJackpot": "270",
+     "gameName": "Plinko",
+     "isCheckDownload": false,
+     "mucCuoc": "5000",
+     "sceneName": "Plinko"
+    },
+    {
+     "gameIcon": "icon_Hachong",
+     "gameId": "vgmn_88",
+     "gameIdJackpot": "88",
+     "gameName": "Hắc Hồng",
+     "mucCuoc": "",
+     "sceneName": "HacHong"
+    },
+    {
+     "gameIcon": "icon_Batmon",
+     "gameId": "vgmn_99",
+     "gameIdJackpot": "99",
+     "gameName": "Bát Môn",
+     "mucCuoc": "",
+     "sceneName": "EightGate"
+    },
+    {
+     "gameIcon": "icon_TamHoa",
+     "gameId": "vgmn_89",
+     "gameIdJackpot": "89",
+     "gameName": "Tam Quốc",
+     "mucCuoc": "",
+     "sceneName": "TamHoa"
+    },
+    {
+     "gameIcon": "icon_RussianRoulette",
+     "gameId": "vgmn_98",
+     "gameIdJackpot": "98",
+     "gameName": "Cò Quay Nga",
+     "mucCuoc": "",
+     "sceneName": "RussianRoulette"
+    },
+    {
+     "gameIcon": "icon_ndsc",
+     "gameId": "kts_9710",
+     "gameIdJackpot": "kts_9710",
+     "gameName": "Nhịp Điệu Sân Cỏ",
+     "isCheckDownload": true,
+     "mucCuoc": "9710_7_GRAND",
+     "sceneName": "g9710-VI"
+    },
+    {
+     "gameIcon": "icon_sutuhove",
+     "gameId": "kts_9775",
+     "gameIdJackpot": "kts_9775",
+     "gameName": "Sư Tử Hộ Vệ",
+     "isCheckDownload": true,
+     "mucCuoc": "9775_b_GRAND",
+     "sceneName": "g9775-VI"
+    }
+   ],
+   [
+    {
+     "gameIcon": "Small_Icon_banca",
+     "gameId": "ktf_1999",
+     "gameIdJackpot": "ktf_1999",
+     "gameName": "Tỉ phú đại dương",
+     "isCheckDownload": true,
+     "min": 40000000,
+     "mucCuoc": "TPDD1999_JP_GRAND",
+     "sceneName": "DTGameScene_sd"
+    },
+    {
+     "gameIcon": "Small_Icon_taixiu",
+     "gameId": "vgs_100",
+     "gameIdJackpot": "100",
+     "gameName": "Tài xỉu",
+     "min": 1000000000,
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "Small_Icon_baucua",
+     "gameId": "vgcg_14",
+     "gameIdJackpot": "14",
+     "gameName": "Bầu cua",
+     "min": 50000000,
+     "mucCuoc": "",
+     "sceneName": "MainBauCua"
+    },
+    {
+     "gameIcon": "smallIconXocdia",
+     "gameId": "vgcg_9",
+     "gameIdJackpot": "9",
+     "gameName": "Xóc Đĩa",
+     "mucCuoc": "",
+     "sceneName": "MainXocDia"
+    },
+    {
+     "gameIcon": "Small_Icon_baucuamini",
+     "gameId": "ktmn_5998",
+     "gameIdJackpot": "ktmn_5998",
+     "gameName": "Bầu cua mini",
+     "mucCuoc": "5998-JP-DAILOC"
+    },
+    {
+     "gameIcon": "Small_Icon_thantai",
+     "gameId": "vgs_204",
+     "gameIdJackpot": "204",
+     "gameName": "Thần tài",
+     "isCheckDownload": true,
+     "mucCuoc": "10000",
+     "sceneName": "ThanTai"
+    },
+    {
+     "gameIcon": "Small_Icon_minipoker",
+     "gameId": "vgmn_199",
+     "gameIdJackpot": "199",
+     "gameName": "MiniPoker",
+     "mucCuoc": "10000"
+    },
+    {
+     "gameIcon": "Small_Icon_kimcuong",
+     "gameId": "vgmn_202",
+     "gameIdJackpot": "202",
+     "gameName": "Kim cương",
+     "mucCuoc": "10000"
+    },
+    {
+     "gameIcon": "Small_Icon_trenduoi",
+     "gameId": "vgmn_206",
+     "gameIdJackpot": "206",
+     "gameName": "Trên dưới",
+     "mucCuoc": "10000"
+    },
+    {
+     "gameIcon": "icon_MeoTaiLoc",
+     "gameId": "vgmn_224",
+     "gameIdJackpot": "224",
+     "gameName": "Mèo tài lộc",
+     "isCheckDownload": true,
+     "mucCuoc": "10000",
+     "sceneName": "MeoTaiLoc"
+    },
+    {
+     "gameIcon": "Small_Icon_witcher",
+     "gameId": "kts_9985",
+     "gameIdJackpot": "kts_9985",
+     "gameName": "The Witcher",
+     "isCheckDownload": true,
+     "mucCuoc": "TWITCHER_JP_GRAND",
+     "mucCuocKt": 10000,
+     "sceneName": "g9985"
+    },
+    {
+     "gameIcon": "Small_Icon_sontinhthuytinh",
+     "gameId": "kts_9999",
+     "gameIdJackpot": "kts_9999",
+     "gameName": "Sơn tinh thuỷ tinh",
+     "isCheckDownload": true,
+     "mucCuoc": "STTT_JACKPOT_25000",
+     "mucCuocKt": 10000,
+     "sceneName": "g9999"
+    },
+    {
+     "gameIcon": "Small_Icon_khobautulinh",
+     "gameId": "kts_9991",
+     "gameIdJackpot": "kts_9991",
+     "gameName": "Kho báu tứ linh",
+     "isCheckDownload": true,
+     "mucCuoc": "TL_JP_3_GRAND",
+     "mucCuocKt": "250;88",
+     "sceneName": "g9991"
+    },
+    {
+     "gameIcon": "Small_Icon_tayduky",
+     "gameId": "vgs_218",
+     "gameIdJackpot": "218",
+     "gameName": "Tây du ký",
+     "isCheckDownload": true,
+     "mucCuoc": "10000",
+     "sceneName": "SlotTayDuKy"
+    },
+    {
+     "gameIcon": "Small_Icon_cunghy",
+     "gameId": "kts_9968",
+     "gameIdJackpot": "kts_9968",
+     "gameName": "Cung hỷ phát tài",
+     "isCheckDownload": true,
+     "mucCuoc": "FTGONG_JP_5_GRAND",
+     "mucCuocKt": 500000,
+     "sceneName": "g9968"
+    },
+    {
+     "gameIcon": "meou",
+     "gameId": "kts_9906",
+     "gameIdJackpot": "kts_9906",
+     "gameName": "Sắc xuân chợ tết",
+     "isCheckDownload": true,
+     "mucCuoc": "9906_3_GRAND",
+     "sceneName": "g9906"
+    },
+    {
+     "gameIcon": "linhchauatty",
+     "gameId": "kts_9848",
+     "gameIdJackpot": "kts_9848",
+     "gameName": "Linh Châu Ất Tỵ",
+     "isCheckDownload": true,
+     "mucCuoc": "9848_9_GRAND",
+     "sceneName": "g9848"
+    },
+    {
+     "gameIcon": "wukong",
+     "gameId": "kts_9831",
+     "gameIdJackpot": "kts_9831",
+     "gameName": "Hắc Thoại\nNgộ Không",
+     "isCheckDownload": true,
+     "mucCuoc": "9831_a_GRAND",
+     "sceneName": "g9831"
+    },
+    {
+     "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+     "gameId": "kts_9988",
+     "gameIdJackpot": "kts_9988",
+     "gameName": "Bí Mật Cleopatra",
+     "isCheckDownload": true,
+     "mucCuoc": "AICAP_JP_4_GRAND",
+     "sceneName": "g9988"
+    },
+    {
+     "gameIcon": "icon_Aviator",
+     "gameId": "vgmn_221",
+     "gameIdJackpot": "221",
+     "gameName": "Aviator",
+     "mucCuoc": "",
+     "sceneName": "MainAviator"
+    },
+    {
+     "gameIcon": "xdlive",
+     "gameId": "qs_xocdia-102",
+     "gameIdJackpot": "10109",
+     "gameName": "Xóc Đĩa Live",
+     "mucCuoc": "",
+     "sceneName": "XDLive"
+    },
+    {
+     "gameIcon": "xdlivev2",
+     "gameId": "vgmn_111",
+     "gameIdJackpot": "10111",
+     "gameName": "XĐ Live Siêu Tốc",
+     "mucCuoc": "",
+     "sceneName": "XDLiveV2"
+    },
+    {
+     "gameIcon": "txlive",
+     "gameId": "qs_txgo-101",
+     "gameIdJackpot": "10110",
+     "gameName": "Tài Xỉu Live",
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "icon_plinko",
+     "gameId": "vgs_270",
+     "gameIdJackpot": "270",
+     "gameName": "Plinko",
+     "isCheckDownload": false,
+     "mucCuoc": "10000",
+     "sceneName": "Plinko"
+    },
+    {
+     "gameIcon": "icon_Hachong",
+     "gameId": "vgmn_88",
+     "gameIdJackpot": "88",
+     "gameName": "Hắc Hồng",
+     "mucCuoc": "",
+     "sceneName": "HacHong"
+    },
+    {
+     "gameIcon": "icon_Batmon",
+     "gameId": "vgmn_99",
+     "gameIdJackpot": "99",
+     "gameName": "Bát Môn",
+     "mucCuoc": "",
+     "sceneName": "EightGate"
+    },
+    {
+     "gameIcon": "icon_TamHoa",
+     "gameId": "vgmn_89",
+     "gameIdJackpot": "89",
+     "gameName": "Tam Quốc",
+     "mucCuoc": "",
+     "sceneName": "TamHoa"
+    },
+    {
+     "gameIcon": "icon_RussianRoulette",
+     "gameId": "vgmn_98",
+     "gameIdJackpot": "98",
+     "gameName": "Cò Quay Nga",
+     "mucCuoc": "",
+     "sceneName": "RussianRoulette"
+    },
+    {
+     "gameIcon": "icon_ndsc",
+     "gameId": "kts_9710",
+     "gameIdJackpot": "kts_9710",
+     "gameName": "Nhịp Điệu Sân Cỏ",
+     "isCheckDownload": true,
+     "mucCuoc": "9710_8_GRAND",
+     "sceneName": "g9710-VI"
+    },
+    {
+     "gameIcon": "icon_sutuhove",
+     "gameId": "kts_9775",
+     "gameIdJackpot": "kts_9775",
+     "gameName": "Sư Tử Hộ Vệ",
+     "isCheckDownload": true,
+     "mucCuoc": "9775_c_GRAND",
+     "sceneName": "g9775-VI"
+    }
+   ],
+   [
+    {
+     "gameIcon": "Small_Icon_banca",
+     "gameId": "ktf_1999",
+     "gameIdJackpot": "ktf_1999",
+     "gameName": "Tỉ phú đại dương",
+     "isCheckDownload": true,
+     "min": 40000000,
+     "mucCuoc": "TPDD1999_JP_GRAND",
+     "sceneName": "DTGameScene_sd"
+    },
+    {
+     "gameIcon": "Small_Icon_taixiu",
+     "gameId": "vgs_100",
+     "gameIdJackpot": "100",
+     "gameName": "Tài xỉu",
+     "min": 1000000000,
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "Small_Icon_baucua",
+     "gameId": "vgcg_14",
+     "gameIdJackpot": "14",
+     "gameName": "Bầu cua",
+     "min": 50000000,
+     "mucCuoc": "",
+     "sceneName": "MainBauCua"
+    },
+    {
+     "gameIcon": "smallIconXocdia",
+     "gameId": "vgcg_9",
+     "gameIdJackpot": "9",
+     "gameName": "Xóc Đĩa",
+     "mucCuoc": "",
+     "sceneName": "MainXocDia"
+    },
+    {
+     "gameIcon": "Small_Icon_baucuamini",
+     "gameId": "ktmn_5998",
+     "gameIdJackpot": "ktmn_5998",
+     "gameName": "Bầu cua mini",
+     "mucCuoc": "5998-JP-DAILOC"
+    },
+    {
+     "gameIcon": "Small_Icon_trenduoi",
+     "gameId": "vgmn_206",
+     "gameIdJackpot": "206",
+     "gameName": "Trên dưới",
+     "mucCuoc": "100000"
+    },
+    {
+     "gameIcon": "Small_Icon_ankhe",
+     "gameId": "kts_9998",
+     "gameIdJackpot": "kts_9998",
+     "gameName": "Ăn khế trả vàng",
+     "isCheckDownload": true,
+     "mucCuoc": "AKTV_JP_400_GRAND",
+     "mucCuocKt": 100000,
+     "sceneName": "g9998b"
+    },
+    {
+     "gameIcon": "Small_Icon_witcher",
+     "gameId": "kts_9985",
+     "gameIdJackpot": "kts_9985",
+     "gameName": "The Witcher",
+     "isCheckDownload": true,
+     "mucCuoc": "TWITCHER_JP_GRAND",
+     "mucCuocKt": 100000,
+     "sceneName": "g9985"
+    },
+    {
+     "gameIcon": "Small_Icon_khobautulinh",
+     "gameId": "kts_9991",
+     "gameIdJackpot": "kts_9991",
+     "gameName": "Kho báu tứ linh",
+     "isCheckDownload": true,
+     "mucCuoc": "TL_JP_5_GRAND",
+     "mucCuocKt": "2500;88",
+     "sceneName": "g9991"
+    },
+    {
+     "gameIcon": "Small_Icon_cunghy",
+     "gameId": "kts_9968",
+     "gameIdJackpot": "kts_9968",
+     "gameName": "Cung hỷ phát tài",
+     "isCheckDownload": true,
+     "mucCuoc": "FTGONG_JP_6_GRAND",
+     "mucCuocKt": 1000000,
+     "sceneName": "g9968"
+    },
+    {
+     "gameIcon": "meou",
+     "gameId": "kts_9906",
+     "gameIdJackpot": "kts_9906",
+     "gameName": "Sắc xuân chợ tết",
+     "isCheckDownload": true,
+     "mucCuoc": "9906_5_GRAND",
+     "sceneName": "g9906"
+    },
+    {
+     "gameIcon": "linhchauatty",
+     "gameId": "kts_9848",
+     "gameIdJackpot": "kts_9848",
+     "gameName": "Linh Châu Ất Tỵ",
+     "isCheckDownload": true,
+     "mucCuoc": "9848_a_GRAND",
+     "sceneName": "g9848"
+    },
+    {
+     "gameIcon": "wukong",
+     "gameId": "kts_9831",
+     "gameIdJackpot": "kts_9831",
+     "gameName": "Hắc Thoại\nNgộ Không",
+     "isCheckDownload": true,
+     "mucCuoc": "9831_b_GRAND",
+     "sceneName": "g9831"
+    },
+    {
+     "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+     "gameId": "kts_9988",
+     "gameIdJackpot": "kts_9988",
+     "gameName": "Bí Mật Cleopatra",
+     "isCheckDownload": true,
+     "mucCuoc": "AICAP_JP_5_GRAND",
+     "sceneName": "g9988"
+    },
+    {
+     "gameIcon": "icon_Aviator",
+     "gameId": "vgmn_221",
+     "gameIdJackpot": "221",
+     "gameName": "Aviator",
+     "mucCuoc": "",
+     "sceneName": "MainAviator"
+    },
+    {
+     "gameIcon": "xdlive",
+     "gameId": "qs_xocdia-102",
+     "gameIdJackpot": "10109",
+     "gameName": "Xóc Đĩa Live",
+     "mucCuoc": "",
+     "sceneName": "XDLive"
+    },
+    {
+     "gameIcon": "xdlivev2",
+     "gameId": "vgmn_111",
+     "gameIdJackpot": "10111",
+     "gameName": "XĐ Live Siêu Tốc",
+     "mucCuoc": "",
+     "sceneName": "XDLiveV2"
+    },
+    {
+     "gameIcon": "txlive",
+     "gameId": "qs_txgo-101",
+     "gameIdJackpot": "10110",
+     "gameName": "Tài Xỉu Live",
+     "mucCuoc": ""
+    },
+    {
+     "gameIcon": "icon_Hachong",
+     "gameId": "vgmn_88",
+     "gameIdJackpot": "88",
+     "gameName": "Hắc Hồng",
+     "mucCuoc": "",
+     "sceneName": "HacHong"
+    },
+    {
+     "gameIcon": "icon_Batmon",
+     "gameId": "vgmn_99",
+     "gameIdJackpot": "99",
+     "gameName": "Bát Môn",
+     "mucCuoc": "",
+     "sceneName": "EightGate"
+    },
+    {
+     "gameIcon": "icon_TamHoa",
+     "gameId": "vgmn_89",
+     "gameIdJackpot": "89",
+     "gameName": "Tam Quốc",
+     "mucCuoc": "",
+     "sceneName": "TamHoa"
+    },
+    {
+     "gameIcon": "icon_RussianRoulette",
+     "gameId": "vgmn_98",
+     "gameIdJackpot": "98",
+     "gameName": "Cò Quay Nga",
+     "mucCuoc": "",
+     "sceneName": "RussianRoulette"
+    },
+    {
+     "gameIcon": "icon_ndsc",
+     "gameId": "kts_9710",
+     "gameIdJackpot": "kts_9710",
+     "gameName": "Nhịp Điệu Sân Cỏ",
+     "isCheckDownload": true,
+     "mucCuoc": "9710_9_GRAND",
+     "sceneName": "g9710-VI"
+    },
+    {
+     "gameIcon": "icon_sutuhove",
+     "gameId": "kts_9775",
+     "gameIdJackpot": "kts_9775",
+     "gameName": "Sư Tử Hộ Vệ",
+     "isCheckDownload": true,
+     "mucCuoc": "9775_d_GRAND",
+     "sceneName": "g9775-VI"
+    }
+   ]
+  ]
+ },
+ "lobbyInfo": [
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9991_TuLinh_Banner",
+   "id": "kts_9991",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -204
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "50,000,000",
+    "500,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Tu Linh",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9991",
+   "type": "Ktek"
+  },
+  {
+   "anim": "khunglong",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon lobby 6",
+   "id": "kts_9809",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Khủng Long",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "g9809-VI",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "thoquaduong",
+   "id": "kts_9697",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "live": false,
+   "lsc": false,
+   "name": "rabbit-9697",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9697-VI",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "55",
+   "id": "kts_9967",
+   "jackPot": [
+    {
+     "x": -95,
+     "y": -220
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "50,000,000",
+    "500,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "ThanXa",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9967",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9985_TW_Banner_288x470",
+   "id": "kts_9985",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "55,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "The Witcher",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9985",
+   "type": "Ktek"
+  },
+  {
+   "anim": "animation_banca_xmas",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "1999_BanCa_Banner",
+   "id": "ktf_1999",
+   "jackPot": [
+    {
+     "x": -92,
+     "y": -141
+    }
+   ],
+   "jackPotDefault": [
+    "55,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Ban Ca",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posY": -253,
+   "sceneName": "ktf1999Loading-VI",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "tren-duoi@2x",
+   "id": "vgmn_206",
+   "jackPot": [
+    {
+     "x": -79,
+     "y": -112
+    }
+   ],
+   "jackPotDefault": [
+    "500,000",
+    "5,000,000",
+    "50,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Tren Duoi",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "Mini"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "kim-cuong@2x",
+   "id": "vgmn_202",
+   "jackPot": [
+    {
+     "x": -79,
+     "y": -112
+    }
+   ],
+   "jackPotDefault": [
+    "500,000",
+    "5,000,000",
+    "50,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Kim Cuong",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "Mini"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "keno@2x",
+   "id": "vgkn_1003",
+   "jackPotType": "",
+   "lsc": true,
+   "name": "Keno",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "Keno",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "mini-poker@2x",
+   "id": "vgmn_199",
+   "jackPot": [
+    {
+     "x": -79,
+     "y": -112
+    }
+   ],
+   "jackPotDefault": [
+    "500,000",
+    "5,000,000",
+    "50,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Mini Poker",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "Mini"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "tielenmiennam@2x",
+   "id": "vgcg_11",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "TLMN",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "TLMNRemakeScene",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "tien-len-dem-la@2x",
+   "id": "vgcg_1",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "TLDL",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "TLDLScene",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "mau-binh@2x",
+   "id": "vgcg_4",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Mau Binh",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "MainMauBinh",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "phom@2x",
+   "id": "vgcg_8",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Phom",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "PhomScene",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "catte@2x",
+   "id": "vgcg_18",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Catte",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "posYNew": 94,
+   "sceneName": "CatteScene",
+   "type": "Card"
+  },
+  {
+   "anim": "xocdia",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby2",
+   "id": "vgcg_9",
+   "jackPot": [
+    {
+     "x": -88,
+     "y": -116
+    }
+   ],
+   "jackPotDefault": [
+    "0,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Xoc Dia",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "MainXocDia",
+   "soiCauData": {
+    "jackpotGameID": 9,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "Card"
+  },
+  {
+   "anim": "tayduky",
+   "cayHu": false,
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon lobby1",
+   "id": "vgs_218",
+   "jackPot": [
+    {
+     "x": -102,
+     "y": -205
+    }
+   ],
+   "jackPotDefault": [
+    "1,000,000",
+    "10,000,000",
+    "100,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "TayDuKy",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 191,
+   "sceneName": "SlotTayDuKy",
+   "type": "Ktek"
+  },
+  {
+   "anim": "tai xiu",
+   "checkDownload": false,
+   "comingSoon": false,
+   "hot": false,
+   "icon": "icon lobby2",
+   "id": "vgmn_100",
+   "jackPot": [
+    {
+     "x": -47,
+     "y": -37
+    },
+    {
+     "x": -119,
+     "y": -89
+    },
+    {
+     "x": -90,
+     "y": -116
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Tai Xiu",
+   "nodeType": "NodeSpine",
+   "sceneName": "",
+   "soiCauData": {
+    "jackpotGameID": 100,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "Mini"
+  },
+  {
+   "anim": "md5",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby2",
+   "id": "vgmn_101",
+   "jackPot": [
+    {
+     "x": -75,
+     "y": -82
+    },
+    {
+     "x": -75,
+     "y": -118
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Tai Xiu MD5",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "",
+   "soiCauData": {
+    "jackpotGameID": 101,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "Mini"
+  },
+  {
+   "anim": "baucua",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby2",
+   "id": "vgcg_14",
+   "jackPot": [
+    {
+     "x": -88,
+     "y": -145
+    }
+   ],
+   "jackPotDefault": [
+    "55,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Bau Cua",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "MainBauCua",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "baucua-mini@2x",
+   "id": "ktmn_5998",
+   "jackPot": [
+    {
+     "x": -68,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "500,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "Bau Cua Mini",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "othe-thao@2x",
+   "id": "bop_1",
+   "jackPotType": "",
+   "lsc": true,
+   "name": "O The Thao",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "sthe-thao@2x",
+   "id": "sbt_1000",
+   "jackPotType": "",
+   "lsc": true,
+   "name": "A The Thao",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "cayHu": false,
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "than-tai@2x",
+   "id": "vgs_204",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "Than Tai",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "posYCayHu": 202,
+   "sceneName": "ThanTai",
+   "type": "Mini"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9998_AKTV_Banner",
+   "id": "kts_9998",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "AKTV",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9998b",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "BIMAT_CLEOPATRA_hit",
+   "id": "kts_9988",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "AICAP",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "posY": -253,
+   "sceneName": "g9988",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "meou",
+   "id": "kts_9906",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -204
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "100,000,000",
+    "3,000,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Tet Meo U",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9906",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9999_STTT_Banner",
+   "id": "kts_9999",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": true,
+   "name": "STTT",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9999b",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9987_NguLong_Banner",
+   "id": "kts_9987",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -204
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "100,000,000",
+    "3,000,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "5 Dragon",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9987",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "9968_CungHyPhatTai_Banner",
+   "id": "kts_9968",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -203
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "100,000,000",
+    "3,000,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "FortuneGong",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9968",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "lieng@2x",
+   "id": "vgcg_5",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Lieng",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "LiengScene",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "3997_Baccarat_Icon",
+   "id": "ktrng_3997",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Baccarat",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "R3997",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "xi-zach@2x",
+   "id": "ktc_7994",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Xi Dealer",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "R7994",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "xi-to@2x",
+   "id": "vgcg_7",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Xi To",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "MainXiTo",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "poker@2x",
+   "id": "vgcg_6",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Poker",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "MainPoker",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "sam@2x",
+   "id": "vgcg_2",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Sam Loc",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "SamLocRemake",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": true,
+   "icon": "37",
+   "id": "vgcg_15",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Cao Rua",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "BaCayScene",
+   "type": "Card"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "number-game@2x",
+   "id": "vgnb_1002",
+   "jackPotType": "",
+   "lsc": true,
+   "name": "Number game",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "NumberGame",
+   "type": "None"
+  },
+  {
+   "anim": "lode1",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 6",
+   "id": "vgld_1005",
+   "jackPotType": "",
+   "lsc": true,
+   "name": "Lo de",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "Lode",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "3998_TaiXiu_Banner",
+   "id": "ktrng_3998",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "sicbo",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "R3998",
+   "type": "None"
+  },
+  {
+   "anim": "cs",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 5",
+   "id": "lcvv_10011",
+   "jackPotType": "",
+   "live": true,
+   "lsc": true,
+   "name": "Livestream",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "LiveStream",
+   "type": "None"
+  },
+  {
+   "anim": "xocdia_live",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby1",
+   "id": "qs_xocdia-102",
+   "jackPot": [
+    {
+     "x": -90,
+     "y": -116
+    }
+   ],
+   "jackPotDefault": [
+    "10,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "live": true,
+   "lsc": false,
+   "name": "XDLive",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "XDLive",
+   "soiCauData": {
+    "jackpotGameID": 10109,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "LiveMini"
+  },
+  {
+   "anim": "taixiu_live",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby1",
+   "id": "qs_txgo-101",
+   "jackPot": [
+    {
+     "x": -90,
+     "y": -116
+    }
+   ],
+   "jackPotDefault": [
+    "50,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "live": true,
+   "lsc": false,
+   "name": "Tai Xiu live",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "",
+   "soiCauData": {
+    "jackpotGameID": 10110,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "LiveMini"
+  },
+  {
+   "anim": "ksport",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 5",
+   "id": "sbt_1004",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Sportsbook",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "SbLogin",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": true,
+   "icon": "7792_Chan_Icon",
+   "id": "chan",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "chan",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "ChanScene",
+   "type": "Card"
+  },
+  {
+   "anim": "aviator",
+   "cayHu": false,
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 6",
+   "id": "vgmn_221",
+   "jackPot": [
+    {
+     "x": -92,
+     "y": -143
+    }
+   ],
+   "jackPotDefault": [
+    "0,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "lsc": false,
+   "name": "Aviator",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYBonus": 40,
+   "sceneName": "MainAviator",
+   "type": "mini"
+  },
+  {
+   "anim": "lode2",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 6",
+   "id": "mn_1005",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "Lo de sieu toc",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "LodeST",
+   "type": "None"
+  },
+  {
+   "anim": "daovang",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby1",
+   "id": "vgmn_230",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "daovang",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "DaoVang",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "iconMeoTaiLoc",
+   "id": "vgmn_224",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -205
+    }
+   ],
+   "jackPotDefault": [
+    "500,000",
+    "5,000,000",
+    "50,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "MeoTaiLoc",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "posY": -253,
+   "sceneName": "MeoTaiLoc",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "BMWukong",
+   "id": "kts_9831",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "Wukong",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9831",
+   "type": "Ktek"
+  },
+  {
+   "anim": "linhchauty",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "linhchauty",
+   "id": "kts_9848",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -208
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "100,000,000",
+    "3,000,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Linh Chau At Ty",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "g9848",
+   "type": "Ktek"
+  },
+  {
+   "anim": "volta",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby2",
+   "id": "sb_volta",
+   "jackPotType": "",
+   "live": false,
+   "lsc": false,
+   "name": "Volta",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYBonus": 40,
+   "sceneName": "VoMainScene",
+   "type": "None"
+  },
+  {
+   "anim": "sicbo",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby2",
+   "id": "ktrng_3932",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "sicboSuper",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "R3932",
+   "type": "None"
+  },
+  {
+   "anim": "XDST",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 3",
+   "id": "vgmn_111",
+   "jackPot": [
+    {
+     "x": -90,
+     "y": -116
+    }
+   ],
+   "jackPotDefault": [
+    "10,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "live": true,
+   "lsc": false,
+   "name": "XDLiveV2",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "XDLiveV2",
+   "soiCauData": {
+    "jackpotGameID": 10111,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "LiveMini"
+  },
+  {
+   "anim": "plinko",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby1",
+   "id": "vgs_270",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -204
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "50,000,000",
+    "500,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Plinko",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "Plinko",
+   "type": "None"
+  },
+  {
+   "anim": "TXST",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 3",
+   "id": "vgmn_112",
+   "jackPotType": "",
+   "live": true,
+   "lsc": false,
+   "name": "TXSTLive",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "TXSTLive",
+   "soiCauData": {
+    "jackpotGameID": 10112,
+    "position": {
+     "x": 0,
+     "y": -190
+    }
+   },
+   "type": "LiveMini"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "hachong",
+   "id": "vgmn_88",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "0,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "live": false,
+   "lsc": false,
+   "name": "HacHong",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "HacHong",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "iconRongHo",
+   "id": "ktrng_3919",
+   "jackPotType": "",
+   "lsc": false,
+   "name": "RongHo",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "R3919",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "batmon",
+   "id": "vgmn_99",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "0,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "Bát Môn",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "EightGate",
+   "type": "None"
+  },
+  {
+   "anim": "Icon_lobby_daga_HIT",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "Icon_lobby_DaGa_HIT",
+   "id": "sb_cockfight",
+   "jackPotType": "",
+   "live": false,
+   "lsc": false,
+   "name": "Daga",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "DaGaLive",
+   "type": "None"
+  },
+  {
+   "anim": "SICBOST",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon lobby 3",
+   "id": "vgmn_113",
+   "live": true,
+   "lsc": false,
+   "name": "Sicbo Live",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "SicboLive",
+   "type": "LiveMini"
+  },
+  {
+   "anim": "BAST",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 3",
+   "id": "vgmn_888",
+   "jackPot": [
+    {
+     "x": -92,
+     "y": -143
+    }
+   ],
+   "jackPotDefault": [
+    "0,000,000"
+   ],
+   "jackPotType": "SingleLarge",
+   "live": true,
+   "lsc": false,
+   "name": "BaccaratLive",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "BaccaratLive",
+   "soiCauData": {
+    "jackpotGameID": 10333,
+    "position": {
+     "x": 0,
+     "y": -195
+    }
+   },
+   "type": "LiveMini"
+  },
+  {
+   "anim": "RHST",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon lobby 4",
+   "id": "vgmn_889",
+   "live": true,
+   "lsc": false,
+   "name": "DragonTiger Live",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "sceneName": "DragonTigerLive",
+   "type": "LiveMini"
+  },
+  {
+   "anim": "BCST",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 4",
+   "id": "vgmn_108",
+   "live": true,
+   "lsc": false,
+   "name": "BCLive",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "BauCuaLive",
+   "type": "LiveMini"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "live-casino-evo",
+   "id": "lcvv_10011_evo",
+   "jackPotType": "",
+   "live": true,
+   "lsc": true,
+   "name": "Livestream",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "LiveStream",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "live-casino-vivo",
+   "id": "lcvv_10011_vivo",
+   "jackPotType": "",
+   "live": true,
+   "lsc": true,
+   "name": "Livestream",
+   "new": false,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "LiveStream",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "coquay",
+   "id": "vgmn_98",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "RussianRoulette",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "RussianRoulette",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "TQ",
+   "id": "vgmn_89",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "live": false,
+   "lsc": false,
+   "name": "TamHoa",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "TamHoa",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "cayHu": false,
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "longtu",
+   "id": "vgmn_203",
+   "lsc": false,
+   "name": "LongTu",
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "LongTu",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon_ndsc",
+   "id": "kts_9710",
+   "jackPot": [
+    {
+     "x": -60,
+     "y": -51
+    }
+   ],
+   "jackPotDefault": [
+    "3,000,000,000"
+   ],
+   "jackPotType": "SingleMini",
+   "lsc": false,
+   "name": "Nhịp Điệu Sân Cỏ",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "g9710-VI",
+   "type": "Ktek"
+  },
+  {
+   "anim": "baucuabonus",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon lobby 4",
+   "id": "vgmn_97",
+   "live": false,
+   "lsc": false,
+   "name": "Bau Cua Bonus",
+   "new": false,
+   "nodeType": "NodeSpine",
+   "posYNew": 203,
+   "sceneName": "BauCuaBonus",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon_tp_baccaratLongBao_big",
+   "id": "lctp_baccarat_77779",
+   "live": true,
+   "lsc": false,
+   "name": "Baccarat Long Bảo",
+   "new": true,
+   "nodeType": "NodeSpriteLarge",
+   "posY": -253,
+   "sceneName": "C5BaccaratBuild",
+   "type": "None",
+   "urlIconRemote": "/banner/c5_longbao.png?v=3"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "aztec",
+   "id": "gp-slot-aztec",
+   "live": false,
+   "lsc": false,
+   "name": "gp-slot-aztec",
+   "new": false,
+   "nodeType": "NodeSpriteMini",
+   "sceneName": "C6_AZTEC_Loading",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "bongdanova",
+   "id": "gps_football",
+   "live": false,
+   "lsc": false,
+   "name": "gp-football",
+   "new": true,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "GPS_FOOTBALL_Loading",
+   "type": "None"
+  },
+  {
+   "anim": "",
+   "checkDownload": true,
+   "comingSoon": false,
+   "icon": "icon_sutuhove",
+   "id": "kts_9775",
+   "jackPot": [
+    {
+     "x": -105,
+     "y": -204
+    }
+   ],
+   "jackPotDefault": [
+    "5,000,000",
+    "100,000,000",
+    "3,000,000,000"
+   ],
+   "jackPotType": "Mini",
+   "lsc": false,
+   "name": "Su Tu Ho Ve",
+   "new": true,
+   "nodeType": "NodeSpriteLarge",
+   "sceneName": "g9775-VI",
+   "type": "Ktek"
+  },
+  {
+   "anim": "",
+   "checkDownload": false,
+   "comingSoon": false,
+   "icon": "icon_xocdia_bigwin_big",
+   "id": "lctp_xocdia_77786",
+   "live": true,
+   "lsc": false,
+   "name": "Xóc Đĩa Bigwin",
+   "new": true,
+   "nodeType": "NodeSpriteLarge",
+   "posY": -253,
+   "sceneName": "C5XocDiaLiveBigWinBuild",
+   "type": "None"
+  }
+ ],
+ "mucCuocJackpots": [
+  [
+   {
+    "gameIcon": "Small_Icon_banca",
+    "gameId": "ktf_1999",
+    "gameIdJackpot": "ktf_1999",
+    "gameName": "Tỉ phú đại dương",
+    "isCheckDownload": true,
+    "min": 40000000,
+    "mucCuoc": "TPDD1999_JP_GRAND",
+    "sceneName": "DTGameScene_sd"
+   },
+   {
+    "gameIcon": "Small_Icon_taixiu",
+    "gameId": "vgs_100",
+    "gameIdJackpot": "100",
+    "gameName": "Tài xỉu",
+    "min": 1000000000,
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "Small_Icon_baucua",
+    "gameId": "vgcg_14",
+    "gameIdJackpot": "14",
+    "gameName": "Bầu cua",
+    "min": 50000000,
+    "mucCuoc": "",
+    "sceneName": "MainBauCua"
+   },
+   {
+    "gameIcon": "smallIconXocdia",
+    "gameId": "vgcg_9",
+    "gameIdJackpot": "9",
+    "gameName": "Xóc Đĩa",
+    "mucCuoc": "",
+    "sceneName": "MainXocDia"
+   },
+   {
+    "gameIcon": "Small_Icon_baucuamini",
+    "gameId": "ktmn_5998",
+    "gameIdJackpot": "ktmn_5998",
+    "gameName": "Bầu cua mini",
+    "mucCuoc": "5998-JP-DAILOC"
+   },
+   {
+    "gameIcon": "Small_Icon_thantai",
+    "gameId": "vgs_204",
+    "gameIdJackpot": "204",
+    "gameName": "Thần tài",
+    "isCheckDownload": true,
+    "mucCuoc": "1000",
+    "sceneName": "ThanTai"
+   },
+   {
+    "gameIcon": "Small_Icon_minipoker",
+    "gameId": "vgmn_199",
+    "gameIdJackpot": "199",
+    "gameName": "MiniPoker",
+    "mucCuoc": "1000"
+   },
+   {
+    "gameIcon": "Small_Icon_kimcuong",
+    "gameId": "vgmn_202",
+    "gameIdJackpot": "202",
+    "gameName": "Kim cương",
+    "mucCuoc": "1000"
+   },
+   {
+    "gameIcon": "Small_Icon_trenduoi",
+    "gameId": "vgmn_206",
+    "gameIdJackpot": "206",
+    "gameName": "Trên dưới",
+    "mucCuoc": "1000"
+   },
+   {
+    "gameIcon": "icon_MeoTaiLoc",
+    "gameId": "vgmn_224",
+    "gameIdJackpot": "224",
+    "gameName": "Mèo tài lộc",
+    "isCheckDownload": true,
+    "mucCuoc": "1000",
+    "sceneName": "MeoTaiLoc"
+   },
+   {
+    "gameIcon": "Small_Icon_ankhe",
+    "gameId": "kts_9998",
+    "gameIdJackpot": "kts_9998",
+    "gameName": "Ăn khế trả vàng",
+    "isCheckDownload": true,
+    "mucCuoc": "AKTV_JP_4_GRAND",
+    "mucCuocKt": 1000,
+    "sceneName": "g9998b"
+   },
+   {
+    "gameIcon": "Small_Icon_witcher",
+    "gameId": "kts_9985",
+    "gameIdJackpot": "kts_9985",
+    "gameName": "The Witcher",
+    "isCheckDownload": true,
+    "mucCuoc": "TWITCHER_JP_GRAND",
+    "mucCuocKt": 1000,
+    "sceneName": "g9985"
+   },
+   {
+    "gameIcon": "Small_Icon_sontinhthuytinh",
+    "gameId": "kts_9999",
+    "gameIdJackpot": "kts_9999",
+    "gameName": "Sơn tinh thuỷ tinh",
+    "isCheckDownload": true,
+    "mucCuoc": "STTT_JACKPOT_500",
+    "mucCuocKt": 1000,
+    "sceneName": "g9999"
+   },
+   {
+    "gameIcon": "Small_Icon_khobautulinh",
+    "gameId": "kts_9991",
+    "gameIdJackpot": "kts_9991",
+    "gameName": "Kho báu tứ linh",
+    "isCheckDownload": true,
+    "mucCuoc": "TL_JP_1_GRAND",
+    "mucCuocKt": "25;88",
+    "sceneName": "g9991"
+   },
+   {
+    "gameIcon": "ThoNgo_777",
+    "gameId": "kts_9697",
+    "gameIdJackpot": "kts_9697",
+    "gameName": "Thỏ Ngố",
+    "isCheckDownload": true,
+    "mucCuoc": "9697_1_GRAND",
+    "mucCuocKt": "25;88",
+    "sceneName": "g9697-VI"
+   },
+   {
+    "gameIcon": "Small_Icon_tayduky",
+    "gameId": "vgs_218",
+    "gameIdJackpot": "218",
+    "gameName": "Tây du ký",
+    "isCheckDownload": true,
+    "mucCuoc": "1000",
+    "sceneName": "SlotTayDuKy"
+   },
+   {
+    "gameIcon": "Small_Icon_5dragon",
+    "gameId": "kts_9987",
+    "gameIdJackpot": "kts_9987",
+    "gameName": "Ngũ Long",
+    "isCheckDownload": true,
+    "mucCuoc": "FDRAGON_JP_4_GRAND",
+    "sceneName": "g9994"
+   },
+   {
+    "gameIcon": "Small_Icon_cunghy",
+    "gameId": "kts_9968",
+    "gameIdJackpot": "kts_9968",
+    "gameName": "Cung hỷ phát tài",
+    "isCheckDownload": true,
+    "mucCuoc": "FTGONG_JP_3_GRAND",
+    "mucCuocKt": 25000,
+    "sceneName": "g9968"
+   },
+   {
+    "gameIcon": "meou",
+    "gameId": "kts_9906",
+    "gameIdJackpot": "kts_9906",
+    "gameName": "Sắc xuân chợ tết",
+    "isCheckDownload": true,
+    "mucCuoc": "9906_1_GRAND",
+    "sceneName": "g9906"
+   },
+   {
+    "gameIcon": "linhchauatty",
+    "gameId": "kts_9848",
+    "gameIdJackpot": "kts_9848",
+    "gameName": "Linh Châu Ất Tỵ",
+    "isCheckDownload": true,
+    "mucCuoc": "9848_7_GRAND",
+    "sceneName": "g9848"
+   },
+   {
+    "gameIcon": "wukong",
+    "gameId": "kts_9831",
+    "gameIdJackpot": "kts_9831",
+    "gameName": "Hắc Thoại\nNgộ Không",
+    "isCheckDownload": true,
+    "mucCuoc": "9831_7_GRAND",
+    "sceneName": "g9831"
+   },
+   {
+    "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+    "gameId": "kts_9988",
+    "gameIdJackpot": "kts_9988",
+    "gameName": "Bí Mật Cleopatra",
+    "isCheckDownload": true,
+    "mucCuoc": "AICAP_JP_2_GRAND",
+    "sceneName": "g9988"
+   },
+   {
+    "gameIcon": "icon_Aviator",
+    "gameId": "vgmn_221",
+    "gameIdJackpot": "221",
+    "gameName": "Aviator",
+    "mucCuoc": "",
+    "sceneName": "MainAviator"
+   },
+   {
+    "gameIcon": "xdlive",
+    "gameId": "qs_xocdia-102",
+    "gameIdJackpot": "10109",
+    "gameName": "Xóc Đĩa Live",
+    "mucCuoc": "",
+    "sceneName": "XDLive"
+   },
+   {
+    "gameIcon": "xdlivev2",
+    "gameId": "vgmn_111",
+    "gameIdJackpot": "10111",
+    "gameName": "XĐ Live Siêu Tốc",
+    "mucCuoc": "",
+    "sceneName": "XDLiveV2"
+   },
+   {
+    "gameIcon": "txlive",
+    "gameId": "qs_txgo-101",
+    "gameIdJackpot": "10110",
+    "gameName": "Tài Xỉu Live",
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "icon_plinko",
+    "gameId": "vgs_270",
+    "gameIdJackpot": "270",
+    "gameName": "Plinko",
+    "isCheckDownload": false,
+    "mucCuoc": "1000",
+    "sceneName": "Plinko"
+   },
+   {
+    "gameIcon": "icon_Hachong",
+    "gameId": "vgmn_88",
+    "gameIdJackpot": "88",
+    "gameName": "Hắc Hồng",
+    "mucCuoc": "",
+    "sceneName": "HacHong"
+   },
+   {
+    "gameIcon": "icon_TamHoa",
+    "gameId": "vgmn_89",
+    "gameIdJackpot": "89",
+    "gameName": "Tam Quốc",
+    "mucCuoc": "",
+    "sceneName": "TamHoa"
+   },
+   {
+    "gameIcon": "icon_Batmon",
+    "gameId": "vgmn_99",
+    "gameIdJackpot": "99",
+    "gameName": "Bát Môn",
+    "mucCuoc": "",
+    "sceneName": "EightGate"
+   },
+   {
+    "gameIcon": "icon_RussianRoulette",
+    "gameId": "vgmn_98",
+    "gameIdJackpot": "98",
+    "gameName": "Cò Quay Nga",
+    "mucCuoc": "",
+    "sceneName": "RussianRoulette"
+   },
+   {
+    "gameIcon": "icon_ndsc",
+    "gameId": "kts_9710",
+    "gameIdJackpot": "kts_9710",
+    "gameName": "Nhịp Điệu Sân Cỏ",
+    "isCheckDownload": true,
+    "mucCuoc": "9710_6_GRAND",
+    "sceneName": "g9710-VI"
+   },
+   {
+    "gameIcon": "icon_BCR_sieutoc",
+    "gameId": "vgmn_888",
+    "gameIdJackpot": 10888,
+    "gameName": "Baccarat Live",
+    "mucCuoc": "",
+    "sceneName": "BaccaratLive"
+   }
+  ],
+  [
+   {
+    "gameIcon": "Small_Icon_banca",
+    "gameId": "ktf_1999",
+    "gameIdJackpot": "ktf_1999",
+    "gameName": "Tỉ phú đại dương",
+    "isCheckDownload": true,
+    "min": 40000000,
+    "mucCuoc": "TPDD1999_JP_GRAND",
+    "sceneName": "DTGameScene_sd"
+   },
+   {
+    "gameIcon": "Small_Icon_taixiu",
+    "gameId": "vgs_100",
+    "gameIdJackpot": "100",
+    "gameName": "Tài xỉu",
+    "min": 1000000000,
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "Small_Icon_baucua",
+    "gameId": "vgcg_14",
+    "gameIdJackpot": "14",
+    "gameName": "Bầu cua",
+    "min": 50000000,
+    "mucCuoc": "",
+    "sceneName": "MainBauCua"
+   },
+   {
+    "gameIcon": "smallIconXocdia",
+    "gameId": "vgcg_9",
+    "gameIdJackpot": "9",
+    "gameName": "Xóc Đĩa",
+    "mucCuoc": "",
+    "sceneName": "MainXocDia"
+   },
+   {
+    "gameIcon": "Small_Icon_baucuamini",
+    "gameId": "ktmn_5998",
+    "gameIdJackpot": "ktmn_5998",
+    "gameName": "Bầu cua mini",
+    "mucCuoc": "5998-JP-DAILOC"
+   },
+   {
+    "gameIcon": "Small_Icon_ankhe",
+    "gameId": "kts_9998",
+    "gameIdJackpot": "kts_9998",
+    "gameName": "Ăn khế trả vàng",
+    "isCheckDownload": true,
+    "mucCuoc": "AKTV_JP_20_GRAND",
+    "mucCuocKt": 5000,
+    "sceneName": "g9998b"
+   },
+   {
+    "gameIcon": "Small_Icon_witcher",
+    "gameId": "kts_9985",
+    "gameIdJackpot": "kts_9985",
+    "gameName": "The Witcher",
+    "isCheckDownload": true,
+    "mucCuoc": "TWITCHER_JP_GRAND",
+    "mucCuocKt": 5000,
+    "sceneName": "g9985"
+   },
+   {
+    "gameIcon": "Small_Icon_sontinhthuytinh",
+    "gameId": "kts_9999",
+    "gameIdJackpot": "kts_9999",
+    "gameName": "Sơn tinh thuỷ tinh",
+    "isCheckDownload": true,
+    "mucCuoc": "STTT_JACKPOT_2500",
+    "mucCuocKt": 5000,
+    "sceneName": "g9999"
+   },
+   {
+    "gameIcon": "Small_Icon_khobautulinh",
+    "gameId": "kts_9991",
+    "gameIdJackpot": "kts_9991",
+    "gameName": "Kho báu tứ linh",
+    "isCheckDownload": true,
+    "mucCuoc": "TL_JP_2_GRAND",
+    "mucCuocKt": "125;88",
+    "sceneName": "g9991"
+   },
+   {
+    "gameIcon": "ThoNgo_777",
+    "gameId": "kts_9697",
+    "gameIdJackpot": "kts_9697",
+    "gameName": "Thỏ Ngố",
+    "isCheckDownload": true,
+    "mucCuoc": "9697_3_GRAND",
+    "mucCuocKt": "25;88",
+    "sceneName": "g9697-VI"
+   },
+   {
+    "gameIcon": "Small_Icon_5dragon",
+    "gameId": "kts_9987",
+    "gameIdJackpot": "kts_9987",
+    "gameName": "Ngũ Long",
+    "isCheckDownload": true,
+    "mucCuoc": "FDRAGON_JP_5_GRAND",
+    "sceneName": "g9994"
+   },
+   {
+    "gameIcon": "Small_Icon_cunghy",
+    "gameId": "kts_9968",
+    "gameIdJackpot": "kts_9968",
+    "gameName": "Cung hỷ phát tài",
+    "isCheckDownload": true,
+    "mucCuoc": "FTGONG_JP_4_GRAND",
+    "mucCuocKt": 100000,
+    "sceneName": "g9968"
+   },
+   {
+    "gameIcon": "meou",
+    "gameId": "kts_9906",
+    "gameIdJackpot": "kts_9906",
+    "gameName": "Sắc xuân chợ tết",
+    "isCheckDownload": true,
+    "mucCuoc": "9906_2_GRAND",
+    "sceneName": "g9906"
+   },
+   {
+    "gameIcon": "linhchauatty",
+    "gameId": "kts_9848",
+    "gameIdJackpot": "kts_9848",
+    "gameName": "Linh Châu Ất Tỵ",
+    "isCheckDownload": true,
+    "mucCuoc": "9848_8_GRAND",
+    "sceneName": "g9848"
+   },
+   {
+    "gameIcon": "wukong",
+    "gameId": "kts_9831",
+    "gameIdJackpot": "kts_9831",
+    "gameName": "Hắc Thoại\nNgộ Không",
+    "isCheckDownload": true,
+    "mucCuoc": "9831_8_GRAND",
+    "sceneName": "g9831"
+   },
+   {
+    "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+    "gameId": "kts_9988",
+    "gameIdJackpot": "kts_9988",
+    "gameName": "Bí Mật Cleopatra",
+    "isCheckDownload": true,
+    "mucCuoc": "AICAP_JP_3_GRAND",
+    "sceneName": "g9988"
+   },
+   {
+    "gameIcon": "icon_MeoTaiLoc",
+    "gameId": "vgmn_224",
+    "gameIdJackpot": "224",
+    "gameName": "Mèo tài lộc",
+    "isCheckDownload": true,
+    "mucCuoc": "5000",
+    "sceneName": "MeoTaiLoc"
+   },
+   {
+    "gameIcon": "icon_Aviator",
+    "gameId": "vgmn_221",
+    "gameIdJackpot": "221",
+    "gameName": "Aviator",
+    "mucCuoc": "",
+    "sceneName": "MainAviator"
+   },
+   {
+    "gameIcon": "xdlive",
+    "gameId": "qs_xocdia-102",
+    "gameIdJackpot": "10109",
+    "gameName": "Xóc Đĩa Live",
+    "mucCuoc": "",
+    "sceneName": "XDLive"
+   },
+   {
+    "gameIcon": "xdlivev2",
+    "gameId": "vgmn_111",
+    "gameIdJackpot": "10111",
+    "gameName": "XĐ Live Siêu Tốc",
+    "mucCuoc": "",
+    "sceneName": "XDLiveV2"
+   },
+   {
+    "gameIcon": "txlive",
+    "gameId": "qs_txgo-101",
+    "gameIdJackpot": "10110",
+    "gameName": "Tài Xỉu Live",
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "icon_plinko",
+    "gameId": "vgs_270",
+    "gameIdJackpot": "270",
+    "gameName": "Plinko",
+    "isCheckDownload": false,
+    "mucCuoc": "5000",
+    "sceneName": "Plinko"
+   },
+   {
+    "gameIcon": "icon_Hachong",
+    "gameId": "vgmn_88",
+    "gameIdJackpot": "88",
+    "gameName": "Hắc Hồng",
+    "mucCuoc": "",
+    "sceneName": "HacHong"
+   },
+   {
+    "gameIcon": "icon_Batmon",
+    "gameId": "vgmn_99",
+    "gameIdJackpot": "99",
+    "gameName": "Bát Môn",
+    "mucCuoc": "",
+    "sceneName": "EightGate"
+   },
+   {
+    "gameIcon": "icon_TamHoa",
+    "gameId": "vgmn_89",
+    "gameIdJackpot": "89",
+    "gameName": "Tam Quốc",
+    "mucCuoc": "",
+    "sceneName": "TamHoa"
+   },
+   {
+    "gameIcon": "icon_RussianRoulette",
+    "gameId": "vgmn_98",
+    "gameIdJackpot": "98",
+    "gameName": "Cò Quay Nga",
+    "mucCuoc": "",
+    "sceneName": "RussianRoulette"
+   },
+   {
+    "gameIcon": "icon_ndsc",
+    "gameId": "kts_9710",
+    "gameIdJackpot": "kts_9710",
+    "gameName": "Nhịp Điệu Sân Cỏ",
+    "isCheckDownload": true,
+    "mucCuoc": "9710_7_GRAND",
+    "sceneName": "g9710-VI"
+   }
+  ],
+  [
+   {
+    "gameIcon": "Small_Icon_banca",
+    "gameId": "ktf_1999",
+    "gameIdJackpot": "ktf_1999",
+    "gameName": "Tỉ phú đại dương",
+    "isCheckDownload": true,
+    "min": 40000000,
+    "mucCuoc": "TPDD1999_JP_GRAND",
+    "sceneName": "DTGameScene_sd"
+   },
+   {
+    "gameIcon": "Small_Icon_taixiu",
+    "gameId": "vgs_100",
+    "gameIdJackpot": "100",
+    "gameName": "Tài xỉu",
+    "min": 1000000000,
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "Small_Icon_baucua",
+    "gameId": "vgcg_14",
+    "gameIdJackpot": "14",
+    "gameName": "Bầu cua",
+    "min": 50000000,
+    "mucCuoc": "",
+    "sceneName": "MainBauCua"
+   },
+   {
+    "gameIcon": "smallIconXocdia",
+    "gameId": "vgcg_9",
+    "gameIdJackpot": "9",
+    "gameName": "Xóc Đĩa",
+    "mucCuoc": "",
+    "sceneName": "MainXocDia"
+   },
+   {
+    "gameIcon": "Small_Icon_baucuamini",
+    "gameId": "ktmn_5998",
+    "gameIdJackpot": "ktmn_5998",
+    "gameName": "Bầu cua mini",
+    "mucCuoc": "5998-JP-DAILOC"
+   },
+   {
+    "gameIcon": "Small_Icon_thantai",
+    "gameId": "vgs_204",
+    "gameIdJackpot": "204",
+    "gameName": "Thần tài",
+    "isCheckDownload": true,
+    "mucCuoc": "10000",
+    "sceneName": "ThanTai"
+   },
+   {
+    "gameIcon": "Small_Icon_minipoker",
+    "gameId": "vgmn_199",
+    "gameIdJackpot": "199",
+    "gameName": "MiniPoker",
+    "mucCuoc": "10000"
+   },
+   {
+    "gameIcon": "Small_Icon_kimcuong",
+    "gameId": "vgmn_202",
+    "gameIdJackpot": "202",
+    "gameName": "Kim cương",
+    "mucCuoc": "10000"
+   },
+   {
+    "gameIcon": "Small_Icon_trenduoi",
+    "gameId": "vgmn_206",
+    "gameIdJackpot": "206",
+    "gameName": "Trên dưới",
+    "mucCuoc": "10000"
+   },
+   {
+    "gameIcon": "ThoNgo_777",
+    "gameId": "kts_9697",
+    "gameIdJackpot": "kts_9697",
+    "gameName": "Thỏ Ngố",
+    "isCheckDownload": true,
+    "mucCuoc": "9697_5_GRAND",
+    "mucCuocKt": "25;88",
+    "sceneName": "g9697-VI"
+   },
+   {
+    "gameIcon": "icon_MeoTaiLoc",
+    "gameId": "vgmn_224",
+    "gameIdJackpot": "224",
+    "gameName": "Mèo tài lộc",
+    "isCheckDownload": true,
+    "mucCuoc": "10000",
+    "sceneName": "MeoTaiLoc"
+   },
+   {
+    "gameIcon": "Small_Icon_witcher",
+    "gameId": "kts_9985",
+    "gameIdJackpot": "kts_9985",
+    "gameName": "The Witcher",
+    "isCheckDownload": true,
+    "mucCuoc": "TWITCHER_JP_GRAND",
+    "mucCuocKt": 10000,
+    "sceneName": "g9985"
+   },
+   {
+    "gameIcon": "Small_Icon_sontinhthuytinh",
+    "gameId": "kts_9999",
+    "gameIdJackpot": "kts_9999",
+    "gameName": "Sơn tinh thuỷ tinh",
+    "isCheckDownload": true,
+    "mucCuoc": "STTT_JACKPOT_25000",
+    "mucCuocKt": 10000,
+    "sceneName": "g9999"
+   },
+   {
+    "gameIcon": "Small_Icon_khobautulinh",
+    "gameId": "kts_9991",
+    "gameIdJackpot": "kts_9991",
+    "gameName": "Kho báu tứ linh",
+    "isCheckDownload": true,
+    "mucCuoc": "TL_JP_3_GRAND",
+    "mucCuocKt": "250;88",
+    "sceneName": "g9991"
+   },
+   {
+    "gameIcon": "Small_Icon_tayduky",
+    "gameId": "vgs_218",
+    "gameIdJackpot": "218",
+    "gameName": "Tây du ký",
+    "isCheckDownload": true,
+    "mucCuoc": "10000",
+    "sceneName": "SlotTayDuKy"
+   },
+   {
+    "gameIcon": "Small_Icon_cunghy",
+    "gameId": "kts_9968",
+    "gameIdJackpot": "kts_9968",
+    "gameName": "Cung hỷ phát tài",
+    "isCheckDownload": true,
+    "mucCuoc": "FTGONG_JP_5_GRAND",
+    "mucCuocKt": 500000,
+    "sceneName": "g9968"
+   },
+   {
+    "gameIcon": "meou",
+    "gameId": "kts_9906",
+    "gameIdJackpot": "kts_9906",
+    "gameName": "Sắc xuân chợ tết",
+    "isCheckDownload": true,
+    "mucCuoc": "9906_3_GRAND",
+    "sceneName": "g9906"
+   },
+   {
+    "gameIcon": "linhchauatty",
+    "gameId": "kts_9848",
+    "gameIdJackpot": "kts_9848",
+    "gameName": "Linh Châu Ất Tỵ",
+    "isCheckDownload": true,
+    "mucCuoc": "9848_9_GRAND",
+    "sceneName": "g9848"
+   },
+   {
+    "gameIcon": "wukong",
+    "gameId": "kts_9831",
+    "gameIdJackpot": "kts_9831",
+    "gameName": "Hắc Thoại\nNgộ Không",
+    "isCheckDownload": true,
+    "mucCuoc": "9831_a_GRAND",
+    "sceneName": "g9831"
+   },
+   {
+    "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+    "gameId": "kts_9988",
+    "gameIdJackpot": "kts_9988",
+    "gameName": "Bí Mật Cleopatra",
+    "isCheckDownload": true,
+    "mucCuoc": "AICAP_JP_4_GRAND",
+    "sceneName": "g9988"
+   },
+   {
+    "gameIcon": "icon_Aviator",
+    "gameId": "vgmn_221",
+    "gameIdJackpot": "221",
+    "gameName": "Aviator",
+    "mucCuoc": "",
+    "sceneName": "MainAviator"
+   },
+   {
+    "gameIcon": "xdlive",
+    "gameId": "qs_xocdia-102",
+    "gameIdJackpot": "10109",
+    "gameName": "Xóc Đĩa Live",
+    "mucCuoc": "",
+    "sceneName": "XDLive"
+   },
+   {
+    "gameIcon": "xdlivev2",
+    "gameId": "vgmn_111",
+    "gameIdJackpot": "10111",
+    "gameName": "XĐ Live Siêu Tốc",
+    "mucCuoc": "",
+    "sceneName": "XDLiveV2"
+   },
+   {
+    "gameIcon": "txlive",
+    "gameId": "qs_txgo-101",
+    "gameIdJackpot": "10110",
+    "gameName": "Tài Xỉu Live",
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "icon_plinko",
+    "gameId": "vgs_270",
+    "gameIdJackpot": "270",
+    "gameName": "Plinko",
+    "isCheckDownload": false,
+    "mucCuoc": "10000",
+    "sceneName": "Plinko"
+   },
+   {
+    "gameIcon": "icon_Hachong",
+    "gameId": "vgmn_88",
+    "gameIdJackpot": "88",
+    "gameName": "Hắc Hồng",
+    "mucCuoc": "",
+    "sceneName": "HacHong"
+   },
+   {
+    "gameIcon": "icon_Batmon",
+    "gameId": "vgmn_99",
+    "gameIdJackpot": "99",
+    "gameName": "Bát Môn",
+    "mucCuoc": "",
+    "sceneName": "EightGate"
+   },
+   {
+    "gameIcon": "icon_TamHoa",
+    "gameId": "vgmn_89",
+    "gameIdJackpot": "89",
+    "gameName": "Tam Quốc",
+    "mucCuoc": "",
+    "sceneName": "TamHoa"
+   },
+   {
+    "gameIcon": "icon_RussianRoulette",
+    "gameId": "vgmn_98",
+    "gameIdJackpot": "98",
+    "gameName": "Cò Quay Nga",
+    "mucCuoc": "",
+    "sceneName": "RussianRoulette"
+   },
+   {
+    "gameIcon": "icon_ndsc",
+    "gameId": "kts_9710",
+    "gameIdJackpot": "kts_9710",
+    "gameName": "Nhịp Điệu Sân Cỏ",
+    "isCheckDownload": true,
+    "mucCuoc": "9710_8_GRAND",
+    "sceneName": "g9710-VI"
+   }
+  ],
+  [
+   {
+    "gameIcon": "Small_Icon_banca",
+    "gameId": "ktf_1999",
+    "gameIdJackpot": "ktf_1999",
+    "gameName": "Tỉ phú đại dương",
+    "isCheckDownload": true,
+    "min": 40000000,
+    "mucCuoc": "TPDD1999_JP_GRAND",
+    "sceneName": "DTGameScene_sd"
+   },
+   {
+    "gameIcon": "Small_Icon_taixiu",
+    "gameId": "vgs_100",
+    "gameIdJackpot": "100",
+    "gameName": "Tài xỉu",
+    "min": 1000000000,
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "Small_Icon_baucua",
+    "gameId": "vgcg_14",
+    "gameIdJackpot": "14",
+    "gameName": "Bầu cua",
+    "min": 50000000,
+    "mucCuoc": "",
+    "sceneName": "MainBauCua"
+   },
+   {
+    "gameIcon": "smallIconXocdia",
+    "gameId": "vgcg_9",
+    "gameIdJackpot": "9",
+    "gameName": "Xóc Đĩa",
+    "mucCuoc": "",
+    "sceneName": "MainXocDia"
+   },
+   {
+    "gameIcon": "Small_Icon_baucuamini",
+    "gameId": "ktmn_5998",
+    "gameIdJackpot": "ktmn_5998",
+    "gameName": "Bầu cua mini",
+    "mucCuoc": "5998-JP-DAILOC"
+   },
+   {
+    "gameIcon": "Small_Icon_trenduoi",
+    "gameId": "vgmn_206",
+    "gameIdJackpot": "206",
+    "gameName": "Trên dưới",
+    "mucCuoc": "100000"
+   },
+   {
+    "gameIcon": "Small_Icon_ankhe",
+    "gameId": "kts_9998",
+    "gameIdJackpot": "kts_9998",
+    "gameName": "Ăn khế trả vàng",
+    "isCheckDownload": true,
+    "mucCuoc": "AKTV_JP_400_GRAND",
+    "mucCuocKt": 100000,
+    "sceneName": "g9998b"
+   },
+   {
+    "gameIcon": "Small_Icon_witcher",
+    "gameId": "kts_9985",
+    "gameIdJackpot": "kts_9985",
+    "gameName": "The Witcher",
+    "isCheckDownload": true,
+    "mucCuoc": "TWITCHER_JP_GRAND",
+    "mucCuocKt": 100000,
+    "sceneName": "g9985"
+   },
+   {
+    "gameIcon": "Small_Icon_khobautulinh",
+    "gameId": "kts_9991",
+    "gameIdJackpot": "kts_9991",
+    "gameName": "Kho báu tứ linh",
+    "isCheckDownload": true,
+    "mucCuoc": "TL_JP_5_GRAND",
+    "mucCuocKt": "2500;88",
+    "sceneName": "g9991"
+   },
+   {
+    "gameIcon": "Small_Icon_cunghy",
+    "gameId": "kts_9968",
+    "gameIdJackpot": "kts_9968",
+    "gameName": "Cung hỷ phát tài",
+    "isCheckDownload": true,
+    "mucCuoc": "FTGONG_JP_6_GRAND",
+    "mucCuocKt": 1000000,
+    "sceneName": "g9968"
+   },
+   {
+    "gameIcon": "meou",
+    "gameId": "kts_9906",
+    "gameIdJackpot": "kts_9906",
+    "gameName": "Sắc xuân chợ tết",
+    "isCheckDownload": true,
+    "mucCuoc": "9906_5_GRAND",
+    "sceneName": "g9906"
+   },
+   {
+    "gameIcon": "linhchauatty",
+    "gameId": "kts_9848",
+    "gameIdJackpot": "kts_9848",
+    "gameName": "Linh Châu Ất Tỵ",
+    "isCheckDownload": true,
+    "mucCuoc": "9848_a_GRAND",
+    "sceneName": "g9848"
+   },
+   {
+    "gameIcon": "wukong",
+    "gameId": "kts_9831",
+    "gameIdJackpot": "kts_9831",
+    "gameName": "Hắc Thoại\nNgộ Không",
+    "isCheckDownload": true,
+    "mucCuoc": "9831_b_GRAND",
+    "sceneName": "g9831"
+   },
+   {
+    "gameIcon": "icon_BIMAT_CLEOPATRA_hit_in777",
+    "gameId": "kts_9988",
+    "gameIdJackpot": "kts_9988",
+    "gameName": "Bí Mật Cleopatra",
+    "isCheckDownload": true,
+    "mucCuoc": "AICAP_JP_5_GRAND",
+    "sceneName": "g9988"
+   },
+   {
+    "gameIcon": "icon_Aviator",
+    "gameId": "vgmn_221",
+    "gameIdJackpot": "221",
+    "gameName": "Aviator",
+    "mucCuoc": "",
+    "sceneName": "MainAviator"
+   },
+   {
+    "gameIcon": "xdlive",
+    "gameId": "qs_xocdia-102",
+    "gameIdJackpot": "10109",
+    "gameName": "Xóc Đĩa Live",
+    "mucCuoc": "",
+    "sceneName": "XDLive"
+   },
+   {
+    "gameIcon": "xdlivev2",
+    "gameId": "vgmn_111",
+    "gameIdJackpot": "10111",
+    "gameName": "XĐ Live Siêu Tốc",
+    "mucCuoc": "",
+    "sceneName": "XDLiveV2"
+   },
+   {
+    "gameIcon": "txlive",
+    "gameId": "qs_txgo-101",
+    "gameIdJackpot": "10110",
+    "gameName": "Tài Xỉu Live",
+    "mucCuoc": ""
+   },
+   {
+    "gameIcon": "icon_Hachong",
+    "gameId": "vgmn_88",
+    "gameIdJackpot": "88",
+    "gameName": "Hắc Hồng",
+    "mucCuoc": "",
+    "sceneName": "HacHong"
+   },
+   {
+    "gameIcon": "icon_Batmon",
+    "gameId": "vgmn_99",
+    "gameIdJackpot": "99",
+    "gameName": "Bát Môn",
+    "mucCuoc": "",
+    "sceneName": "EightGate"
+   },
+   {
+    "gameIcon": "icon_TamHoa",
+    "gameId": "vgmn_89",
+    "gameIdJackpot": "89",
+    "gameName": "Tam Quốc",
+    "mucCuoc": "",
+    "sceneName": "TamHoa"
+   },
+   {
+    "gameIcon": "icon_RussianRoulette",
+    "gameId": "vgmn_98",
+    "gameIdJackpot": "98",
+    "gameName": "Cò Quay Nga",
+    "mucCuoc": "",
+    "sceneName": "RussianRoulette"
+   },
+   {
+    "gameIcon": "icon_ndsc",
+    "gameId": "kts_9710",
+    "gameIdJackpot": "kts_9710",
+    "gameName": "Nhịp Điệu Sân Cỏ",
+    "isCheckDownload": true,
+    "mucCuoc": "9710_9_GRAND",
+    "sceneName": "g9710-VI"
+   }
+  ]
+ ],
+ "sortLobby": {
+  "allGame": [
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "qs_txgo-101",
+   "qs_xocdia-102",
+   "vgmn_113",
+   "vgmn_111",
+   "vgmn_112",
+   "vgmn_888",
+   "vgmn_889",
+   "lctp_baccarat_77779",
+   "lctp_xocdia_77786",
+   "line",
+   "ktrng_3932",
+   "vgmn_97",
+   "ktf_1999",
+   "vgmn_221",
+   "kts_9809",
+   "vgmn_230",
+   "line",
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "line",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "sb_cockfight",
+   "sb_volta",
+   "gps_football",
+   "vgcg_14",
+   "ktrng_3998",
+   "vgmn_88",
+   "vgmn_99",
+   "vgmn_89",
+   "vgmn_203",
+   "vgmn_98",
+   "gp-slot-aztec",
+   "vgs_270",
+   "line",
+   "kts_9848",
+   "kts_9697",
+   "kts_9775",
+   "kts_9710",
+   "kts_9831",
+   "kts_9998",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "kts_9987",
+   "kts_9968",
+   "line",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "vgcg_18",
+   "ktc_7994",
+   "ktrng_3997",
+   "ktrng_3919",
+   "line",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9988",
+   "line",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo",
+   "line",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202",
+   "vgld_1005",
+   "mn_1005",
+   "vgkn_1003",
+   "vgnb_1002"
+  ],
+  "gameBai": [
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "vgcg_18",
+   "ktc_7994",
+   "ktrng_3997",
+   "ktrng_3919",
+   "vgmn_203",
+   "vgmn_88",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo",
+   "line",
+   "kts_9848",
+   "kts_9697",
+   "kts_9775",
+   "kts_9710",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "kts_9988",
+   "kts_9998",
+   "kts_9987",
+   "kts_9968",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9831",
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "ktrng_3932",
+   "vgmn_97",
+   "vgmn_221",
+   "vgmn_99",
+   "vgmn_89",
+   "vgmn_98",
+   "gp-slot-aztec",
+   "vgs_270",
+   "ktrng_3998",
+   "line",
+   "qs_txgo-101",
+   "qs_xocdia-102",
+   "vgmn_113",
+   "vgmn_888",
+   "vgmn_889",
+   "vgmn_111",
+   "vgmn_112",
+   "lctp_baccarat_77779",
+   "lctp_xocdia_77786",
+   "line",
+   "vgmn_230",
+   "kts_9809",
+   "ktf_1999",
+   "vgcg_14",
+   "sb_cockfight",
+   "sb_volta",
+   "gps_football",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "line",
+   "vgld_1005",
+   "vgnb_1002",
+   "vgkn_1003",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202"
+  ],
+  "gameHot": [
+   "vgmn_221",
+   "vgmn_88",
+   "vgmn_89",
+   "vgmn_203",
+   "vgmn_98",
+   "ktrng_3998",
+   "ktf_1999",
+   "vgcg_14",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "vgld_1005",
+   "mn_1005",
+   "vgs_270",
+   "vgmn_230",
+   "qs_xocdia-102",
+   "qs_txgo-101",
+   "vgmn_888",
+   "vgmn_889",
+   "vgmn_113",
+   "vgmn_111",
+   "vgmn_112",
+   "lctp_baccarat_77779",
+   "sb_cockfight",
+   "sb_volta",
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "ktrng_3932",
+   "kts_9848",
+   "gp-slot-aztec",
+   "kts_9697",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "ktc_7994",
+   "ktrng_3997",
+   "vgcg_18",
+   "ktrng_3919",
+   "kts_9988",
+   "kts_9998",
+   "kts_9987",
+   "kts_9968",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9831",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202",
+   "vgkn_1003",
+   "vgnb_1002"
+  ],
+  "khac": [
+   "ktf_1999",
+   "vgmn_97",
+   "vgld_1005",
+   "mn_1005",
+   "vgmn_221",
+   "vgmn_230",
+   "kts_9809",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202",
+   "vgkn_1003",
+   "sb_cockfight",
+   "sb_volta",
+   "gps_football",
+   "vgmn_88",
+   "vgmn_99",
+   "vgmn_89",
+   "vgmn_203",
+   "vgmn_98",
+   "gp-slot-aztec",
+   "vgs_270",
+   "line",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "ktrng_3998",
+   "line",
+   "vgmn_112",
+   "vgmn_111",
+   "vgmn_113",
+   "vgmn_888",
+   "vgmn_889",
+   "qs_txgo-101",
+   "qs_xocdia-102",
+   "lctp_baccarat_77779",
+   "lctp_xocdia_77786",
+   "line",
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "ktrng_3932",
+   "vgcg_14",
+   "line",
+   "kts_9848",
+   "kts_9697",
+   "kts_9775",
+   "kts_9710",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "kts_9988",
+   "kts_9998",
+   "kts_9987",
+   "kts_9968",
+   "line",
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "ktc_7994",
+   "ktrng_3997",
+   "vgcg_18",
+   "ktrng_3919",
+   "line",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9831",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo"
+  ],
+  "live": [
+   "vgmn_112",
+   "vgmn_111",
+   "vgmn_888",
+   "vgmn_889",
+   "qs_xocdia-102",
+   "qs_txgo-101",
+   "lctp_baccarat_77779",
+   "lctp_xocdia_77786",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo",
+   "sb_cockfight",
+   "sb_volta",
+   "gps_football",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "line",
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "ktrng_3932",
+   "vgmn_97",
+   "vgmn_221",
+   "vgs_270",
+   "ktrng_3998",
+   "vgmn_88",
+   "vgmn_99",
+   "vgmn_89",
+   "vgmn_203",
+   "vgmn_98",
+   "gp-slot-aztec",
+   "vgmn_230",
+   "kts_9809",
+   "ktf_1999",
+   "vgcg_14",
+   "line",
+   "kts_9848",
+   "kts_9697",
+   "kts_9775",
+   "kts_9710",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "kts_9988",
+   "kts_9998",
+   "kts_9987",
+   "kts_9968",
+   "line",
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "ktc_7994",
+   "ktrng_3997",
+   "vgcg_18",
+   "ktrng_3919",
+   "line",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9831",
+   "line",
+   "vgld_1005",
+   "mn_1005",
+   "vgkn_1003",
+   "vgnb_1002",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202"
+  ],
+  "slots": [
+   "kts_9848",
+   "kts_9809",
+   "kts_9697",
+   "kts_9775",
+   "kts_9710",
+   "vgmn_224",
+   "kts_9991",
+   "vgs_218",
+   "kts_9906",
+   "kts_9988",
+   "kts_9998",
+   "kts_9987",
+   "kts_9968",
+   "kts_9985",
+   "vgs_204",
+   "kts_9999",
+   "kts_9831",
+   "line",
+   "sb_cockfight",
+   "sb_volta",
+   "gps_football",
+   "sbt_1004",
+   "bop_1",
+   "sbt_1000",
+   "line",
+   "vgld_1005",
+   "mn_1005",
+   "vgkn_1003",
+   "lcvv_10011",
+   "lcvv_10011_evo",
+   "lcvv_10011_vivo",
+   "vgmn_199",
+   "vgmn_206",
+   "ktmn_5998",
+   "vgmn_202",
+   "line",
+   "vgcg_1",
+   "vgcg_11",
+   "vgcg_4",
+   "vgcg_8",
+   "vgcg_6",
+   "vgcg_5",
+   "vgcg_2",
+   "vgcg_7",
+   "ktc_7994",
+   "ktrng_3997",
+   "vgcg_18",
+   "ktrng_3919",
+   "line",
+   "vgmn_100",
+   "vgmn_101",
+   "vgcg_9",
+   "ktrng_3932",
+   "vgmn_97",
+   "vgmn_221",
+   "vgmn_230",
+   "vgs_270",
+   "ktrng_3998",
+   "line",
+   "qs_txgo-101",
+   "qs_xocdia-102",
+   "vgmn_113",
+   "vgmn_888",
+   "vgmn_889",
+   "vgmn_112",
+   "vgmn_111",
+   "lctp_baccarat_77779",
+   "lctp_xocdia_77786",
+   "line",
+   "vgmn_99",
+   "vgmn_88",
+   "vgmn_89",
+   "vgmn_203",
+   "vgmn_98",
+   "gp-slot-aztec",
+   "ktf_1999",
+   "vgcg_14"
+  ]
+ }
+}

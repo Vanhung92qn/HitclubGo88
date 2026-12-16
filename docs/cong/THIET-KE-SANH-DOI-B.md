@@ -1,0 +1,225 @@
+# Sảnh đời B giống trang thật — chủ đề mùa, ô game, banner
+
+Ngày: 2026-12-17 · Trạng thái: HIỆN HÀNH — sảnh mà hồ sơ đời B phát cho client Go88 / Hitclub, chép từ trang thật: chủ đề mùa
+(`themeConfig`), ô và tab (`configLobby`), `gameremove`, `gameStatusConfig`, banner (`bannerInfo`) và ảnh tự phục vụ; luật chọn ô và
+bằng chứng kiểm ảnh. Trước tệp này sảnh là bản đóng gói của client cộng ô C5 (`THIET-KE-C5-DOI-B.md` §2.11).
+
+Mục lục: 1. Chủ đề mùa · 2. Sảnh · 3. Banner và ảnh từ xa · 4. Test và đột biến · 5. Còn để lại
+
+Viết tắt: G = client Go88 `6c6370ff7`, H = client Hitclub `7c84fc633` (hai bản đang phát hành, NHAT-KY 17/12); dòng dẫn là của
+`assets/scripts/` ở commit đó. LVC = `T589/LobbyViewController.ts`, GCM = `T606/GameConfigManager.ts`. Bản build kiểm ảnh: bản build của
+hai commit đó (`H:\clients\_build\go88-1512`, `H:\clients\_build\hitclub-1512`).
+
+Nguồn bản thật: profile mà trang thật Go88 và Hitclub gửi ngày 16/12 (Go88 17:52Z, Hitclub 17:54Z), lead đọc bằng trình duyệt, chưa đăng
+nhập (NHAT-KY 17/12, mục "Sảnh khác bản thật"). Không tạo tài khoản, không đăng nhập ở trang thật.
+
+## 1. Chủ đề mùa (`themeConfig`)
+
+- Hai trang thật gửi `themeConfig: {themeType: 3}`. Client trộn khoá đó lên mặc định của nó (`T607/RMCThemeConfig.ts:13-19`); 3 là `NOEL`
+  (:7). Sảnh, thanh đầu và nhạc đổi theo mùa: `T606/MusicPlayer.ts:175-180` (cả hai) phát `Sounds/lobby/BGM_Noel_Hitclub`. Tệp nhạc đó có
+  trong bundle `resources` của cả hai bản build.
+- Server: hằng `SimmsJsonProfile.Season = 3`. Mùa theo trang thật, đổi bằng một commit khi họ đổi (0 DEFAULT, 2 HAPPY_NEW_YEAR,
+  4 WORLD_CUP…). Không đọc ngày, không tự đổi theo lịch.
+- `isShowSkinNoel` không gửi: H không đọc khoá đó, G chỉ khai báo.
+
+## 2. Sảnh (`configLobby`)
+
+### 2.1 Tệp
+
+Ở `backend/src/Platform.Api/Dialects/SimmsJson/Lobby/`, tài nguyên nhúng, sha256 ghim trong `SimmsJsonLobby.cs` và bài test. Tệp
+nhúng sai sha256 thì API không khởi động.
+
+| Tệp | Là gì | sha256 |
+|---|---|---|
+| `go88.capturedLobby.json` | `configLobby` của trang thật Go88: 76 ô, sáu tab, `configJackpotsNode` | `05a65bed41c198c0…` |
+| `hitclub.capturedLobby.json` | `configLobby` của trang thật Hitclub: 76 ô, sáu tab, `configJackpotsNode`, `mucCuocJackpots` | `a3e3ebd4ffd0d51f…` |
+| `go88.configLobby.json` | sảnh đóng gói của G (ô của ta), giữ từ C7b | `0cdae5a46a8c4344…` |
+| `hitclub.configLobby.json` | sảnh đóng gói của H (ô của ta), giữ từ C7b | `a991d3dbf07d5dee…` |
+
+- Hai tệp bắt: giá trị nguyên văn, thứ tự khoá như bắt; ghi lại bằng JSON thụt một dấu cách, LF, không BOM.
+- Hai tệp `configSortLobby.json` của C7b bị bỏ. Thứ tự tab nay lấy từ bản thật.
+
+### 2.2 Luật dựng (`SimmsJsonLobby.Build`)
+
+Client dựng sảnh từ `lobbyInfo` của server và xếp theo `sortLobby` của server, thay hẳn bản đóng gói (LVC G :327-331 và :546-550,
+H :378-382 và :577-581). Sảnh chọn theo configName mà client hỏi (`/8go88`, `/8go88demo` ⇒ Go88; `/ahit`, `/ahitdemo` ⇒ Hitclub), không theo
+cổng. configName khác ⇒ `configLobby: {}`, không `bannerInfo`.
+
+1. Mỗi ô của bản thật lấy nguyên văn, trừ các ô trong `ArtMissing` của client đó. `ArtMissing` là các ô cần frame, spine, animation hay scene mà
+   bản build của ta không có, đo bằng `tools/lobby_art_check.py` (§2.4). Lúc khởi động, id nào trong `ArtMissing` không có trong bản bắt ⇒ ném lỗi.
+2. Ô trong `ArtMissing`, theo thứ tự:
+   1. ô cùng id của sảnh đóng gói, nếu có;
+   2. ô bàn C5 của ta (`Tables`), nếu client này vẽ được: có frame trong atlas sảnh, hoặc client vẽ ô mặc định có tên;
+   3. không có ⇒ bỏ ô: khỏi `lobbyInfo`, khỏi sáu tab, và bỏ các dòng của game đó trong bảng hũ (`configJackpotsNode.mucCuocJackpots`).
+      Trong sảnh, chạm một dòng hũ có `sceneName` là mở ô `gameId` của dòng đó (`T588/JackpotItem.ts:78-104`); ô không có thì client vá báo
+      "game không có" (`T589/LobbyGameLaunchHandler.ts:82-88`).
+3. `urlIconRemote` của ô ⇒ ảnh của ta trên cùng origin (§3.3).
+4. Bàn C5 mà bản thật không có ô: ô của ta, sau một `"line"` ở CUỐI tab `live`, và chỉ tab đó. Đầu mọi tab giữ như bản thật.
+5. Game ta không chạy vẫn giữ ô (luật C7b: không ẩn/hiện ô theo công tắc). Trang thật ẩn một số ô bằng `gameremove`; hồ sơ gửi y như họ (§2.5).
+6. H không vẽ ô mặc định (`HitclubReleaseDrawsDefaultTile = false`, chờ vá C7b-(c)): ô H thiếu ảnh mà không có bản thay ⇒ bỏ (luật 2, bước 3).
+
+### 2.3 Kết quả
+
+Go88: bắt 76 ô, phát 74 ô = 64 ô nguyên văn + 4 ô thay + 6 ô C5 thêm; bỏ 8.
+
+| Ô | Phát | Vì sao |
+|---|---|---|
+| `kts_9967`, `chan` | ô đóng gói | ô thật thiếu frame `55` / scene `ChanScene`. Cả hai bị ẩn (`gameremove`, hoặc không ở tab nào) |
+| `ktf_1999` (Bắn Cá) | ô đóng gói | ô thật dùng spine `1999_BanCa_Banner` (có) nhưng mở scene `ktf1999Loading-VI`, bản build không có. Ô của ta thiếu frame `33` nên G vẽ ô mặc định "Ban Ca" — lỗi có sẵn từ C7b. Khẳng định có tên `ktf_1999` của làn Phương ngữ vẫn giữ |
+| `lctp_xocdia_77786` (321) | ô C5 của ta, đúng chỗ của ô thật | ô thật dùng frame `icon_xocdia_bigwin_big`, atlas không có ⇒ ô mặc định có tên |
+| `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
+| `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova`; sảnh đóng gói G không có ô của các game đó |
+| 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`, `lctp_dragontiger_314` (frame `icon_tp_rongho_big`), `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`; năm ô không frame là ô mặc định có tên |
+
+Hitclub: bắt 76 ô, phát 73 ô = 65 ô nguyên văn + 4 ô thay + 4 ô C5 thêm; bỏ 7.
+
+| Ô | Phát | Vì sao |
+|---|---|---|
+| `ktf_1999` | ô đóng gói | như Go88: scene `ktf1999Loading-VI` không có |
+| `vgmn_88`, `vgmn_99` | ô đóng gói | ô thật thiếu frame `hachong` / `batmon` trong `Hit_IconGame` |
+| `kts_9967`, `vgcg_15`, `chan` | ô đóng gói (trùng ô thật hoặc bị ẩn) | ô thật thiếu frame `55` / `37` / scene `ChanScene`; cả ba không hiện ở tab nào |
+| `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
+| `kts_9697`, `vgmn_98`, `vgmn_89`, `vgmn_203`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame, không có ô đóng gói, H không có ô mặc định |
+| `lctp_xocdia_77786` (321) | bỏ | không frame, H không có ô mặc định. Hằng `HitclubReleaseDrawsDefaultTile` thành true ⇒ 321 về đúng chỗ của bản thật, 327 và 323 vào cuối `live` |
+| 320, 324, 322, 435 | thêm cuối `live` | `lctp_dragontiger_314`, `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`, đều có frame |
+
+- Đầu `allGame` (cả hai): `vgmn_100, vgmn_101, vgcg_9, qs_txgo-101, qs_xocdia-102`, năm bàn Live của nhà (ẩn bởi `gameremove`),
+  `lctp_baccarat_77779`, rồi (chỉ G) `lctp_xocdia_77786`, rồi `line`. Đúng như bản thật; H thiếu đúng 321.
+- Bảng hũ: bỏ các dòng của game bị bỏ. Go88 bỏ 11 dòng: `kts_9697` ×3, `vgmn_89` ×4, `vgmn_98` ×4. Hitclub bỏ 8 dòng: `vgmn_89` ×4,
+  `vgmn_98` ×4. `mucCuocJackpots` của Hitclub giữ nguyên văn.
+- Số hũ tràn khỏi ô (ảnh chủ gửi): ô cũ của ta dùng `jackPotType: "Mini"` có ba nhãn; ô thật dùng `"SingleMini"`, nay lấy theo ô thật.
+- Ô soi cầu ở đầu sảnh Go88 (`vgcg_9`, `vgmn_100`, `vgmn_101`, `qs_*`) có thể để trống chấm cầu: luồng số liệu đó ngoài phạm vi đợt này.
+
+### 2.4 Kiểm ảnh — `tools/lobby_art_check.py`
+
+```
+python -B tools/lobby_art_check.py --client <repo client> --commit <rev> --build <…/web-mobile> --lobby <tệp JSON> [--label <tên>]
+```
+
+- Đọc repo client ở đúng commit: prefab sảnh tham chiếu những asset nào. Tìm từng asset trong bản build theo uuid, rồi tìm từng tên bên trong
+  dữ liệu đã build của asset đó.
+- Kiểm từng ô: prefab, frame hoặc spine và animation, scene (có trong bundle hoặc `SCENE_BUNDLE`), nhãn, khung hũ.
+- Ô thiếu ảnh mà client vẽ ô mặc định (bản build có `addIconDefault` và frame `iconDefault`): DEFAULT, không tính lỗi. Ô không ở tab nào sau
+  `gameremove`: HIDDEN.
+- Kiểm dòng hũ: `gameIcon`, và ô `gameId` của dòng có `sceneName`. Dòng của game trong `gameremove`: SKIPPED.
+- Kiểm banner: frame `banner_<namebanner>`, `action.web.gameid` là một `case` của `BannerActionHandler.ts` hoặc một ô; ảnh từ xa phải cùng origin.
+- Mã thoát: 0 = không mục nào MISSING; 1 = có; 2 = sai cách gọi, sảnh rỗng, hoặc bản build không chứa asset của chính sảnh.
+
+Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựng, `SimmsJsonProfile.Build`):
+
+| Sảnh kiểm | Bản build | Kết quả |
+|---|---|---|
+| hồ sơ `/8go88` (sau đợt này) | G | exit 0 — `0 items MISSING; 148 OK, 7 DEFAULT, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| hồ sơ `/ahit` (sau đợt này) | H | exit 0 — `0 items MISSING; 162 OK, 0 DEFAULT, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| bản thật Go88, nguyên văn | G | exit 1 — `1 items MISSING; 161 OK, 8 DEFAULT, 13 HIDDEN, 9 SKIPPED, 10 NOTE` (MISSING: scene của `ktf_1999`) |
+| bản thật Hitclub, nguyên văn | H | exit 1 — `9 items MISSING; 166 OK, 0 DEFAULT, 13 HIDDEN, 9 SKIPPED, 10 NOTE` |
+
+- 7 DEFAULT của Go88: `ktf_1999`, 321 và năm ô C5 thêm không có frame.
+- 9 NOTE (cả hai): scene `DTGameScene_sd`, `g9999`, `g9994` của dòng hũ không có trong bản build. Chỉ mở từ trong một game; bản đóng gói và bản
+  thật cũng vậy. NOTE thứ 10 của bản thật: banner `support247` mở một trang khác.
+- Đột biến công cụ (trên sảnh Hitclub; mỗi phép một lần, khôi phục sau): bỏ frame, đổi animation, đổi scene, `urlIconRemote` sang origin khác,
+  banner sang origin khác, banner `gameid: "nosuchgame"`, dòng hũ trỏ `gameId` không có ô ⇒ đều MISSING, exit 1. Tắt nhận ô mặc định ⇒ Go88
+  7 MISSING. Sảnh rỗng ⇒ BROKEN, exit 2.
+
+### 2.5 `gameremove`, `gameStatusConfig`, khoá không gửi
+
+- `gameremove` gửi nguyên văn như hai trang thật (giống nhau):
+  `kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775`.
+  - Client tách theo dấu phẩy (GCM H :930-935) rồi bỏ các id đó khỏi mọi tab (LVC H :596-603), khỏi bảng hũ (`T588/JackpotContent.ts:23`) và
+    khỏi banner.
+  - Danh sách có năm bàn Live của nhà (`vgmn_111`…, `vgmn_888`, `vgmn_889`) ⇒ đầu `allGame` thành đúng bản thật.
+  - Không game nào ta chạy nằm trong danh sách: Live đời B là `vgmn_110` / `vgmn_109`. Luật C7b chỉ cấm ẩn ô theo công tắc.
+- `gameStatusConfig: {lsHot:{}, lsNew:{}, lsCommingSoon:{vgmn_890:1}, lsBaoTri:{}}` như trang thật. Idol Live (`vgmn_890`) "sắp có" ⇒ sảnh
+  ẩn nút của nó (LVC H :298-299, G :282-283).
+  - Không gửi `urlAPIMaintenance`: client khi đó không hỏi danh sách bảo trì (GCM H :484, G :489).
+- Không gửi:
+  - `comingsoon` của trang thật: khoá tính năng ngoài sảnh (VIP, nạp, thiết bị);
+  - `favoriteGameConfig`: trỏ API của bên thứ ba.
+
+## 3. Banner và ảnh từ xa
+
+### 3.1 Client đọc banner thế nào
+
+- `T588/BannerController.ts`:
+  - cần cả `bannerInfo.config` và `bannerInfo.configBanner`, thiếu thì dùng bản đóng gói (:66);
+  - trên web chỉ hiện banner có `action.web.enable === true`, và `timeConfig` (nếu có) phải đúng giờ (:78-79);
+  - hiện frame `banner_<namebanner>` (:36) tới khi tải xong `urlBannerRemote`. Đường không có scheme được nối sau `homeUrl` (:119-125). Hồ sơ của
+    ta không đặt `homeUrl` ⇒ ảnh tải từ chính origin của trang.
+- Chạm banner: `T588/BannerActionHandler.ts` chạy `action.web.gameid`. `"none"` là case của chính client, không làm gì (:100); `default` = mở game.
+
+### 3.2 Danh sách
+
+Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai banner bóng đá khác nhau). Hồ sơ phát 4, theo thứ tự của trang thật,
+`config: {defineMoneyOfUserVip: 1000000}` như họ:
+
+| `namebanner` | Ảnh | Nội dung | Trang thật | Ta |
+|---|---|---|---|---|
+| `support247` | `banner_install_1111.png` (mỗi client một bản) | "Cài 1.1.1.1 truy cập HIT.CLUB / GO88.COM…" | `url` mở trang 1.1.1.1 | `none` |
+| `banner_carlos_0406` | `banner_daisuthuonghieu.png` (mỗi client một bản) | đại sứ thương hiệu (Hitclub: Luís Figo, Go88: Roberto Carlos) | `sbt_1004` (Sportsbook) | `none` |
+| `banner_passcode_2705` | `banner_passcode_2705.png` (chung) | "Giấu app game thành máy tính" | web tắt; điện thoại `openPopupSetting`, `settingKey: "passcode"` | như trang thật |
+| `banner_eventjp` | `banner_eventjp.jpg` (chung) | "Thể thao siêu hũ… Thử ngay" | `sbt_1004` | `none` |
+| ba trận bóng (`parissaintgermainmamelodisundowns`, `liverpooltottenham`, `arsenalmanchesterunited`) | — | trận có ngày | `sbt_1004` + `sbConfig`, `timeConfig` tới 17–21/12 | bỏ |
+
+- Đích của ba banner hiện trên web là trang 1.1.1.1 và Sportsbook hai lần. Không game nào của ta hợp nội dung đó ⇒ dùng `"none"`, cách tắt
+  của chính client: banner vẫn hiện, chạm không làm gì.
+- Không gửi `timeConfig`. Không còn `sbt_1004`, không còn URL tuyệt đối (bài test khẳng định).
+
+### 3.3 Ảnh phục vụ ở đâu
+
+- API nhúng ảnh (`Dialects/SimmsJson/Banner/`, khai báo tài nguyên trong `Platform.Api.csproj`) và phục vụ ở
+  `GET /banner/<ảnh>-<sha8>.<png|jpg>`. `sha8` là 8 chữ số hex đầu của sha256 chính tệp đó: đổi ảnh là đổi tên. Cache-Control như ảnh FAQ:
+  `public, max-age=31536000, immutable`.
+  - Tên khác dưới `/banner/` ⇒ 404; không liệt kê; chỉ GET.
+  - Chỉ có ở dây đời B (`RestDialects`); API Sunwin không có đường này.
+- Cửa cổng: `deploy/portal/Caddyfile` thêm `/banner/*` vào `@genbRest` ⇒ chuyển tới api. `DeployConsistencyTests` giữ `BannerPath` trong
+  matcher đó.
+- CSP không đổi: `img-src 'self' data:` (`deploy/portal/Caddyfile:39`). Trang không tải gì từ origin khác.
+- Ảnh tải một lần (16/12) từ đường `/banner/` công khai của hai trang thật, không đăng nhập. Tệp có thương hiệu riêng thì nhúng tên
+  `<client>.<ảnh>`, tệp hai trang trùng từng byte thì nhúng một bản:
+
+  | Tệp nhúng | Cỡ | sha8 |
+  |---|---|---|
+  | `go88.banner_install_1111.png` · `hitclub.banner_install_1111.png` | 256×402 | `bbe8c737` · `4522a4e3` |
+  | `go88.banner_daisuthuonghieu.png` · `hitclub.banner_daisuthuonghieu.png` | 512×804 · 256×402 | `592df801` · `08f4befc` |
+  | `banner_passcode_2705.png` | 256×402 | `ce2796e9` |
+  | `banner_eventjp.jpg` | 256×402 | `f6884df5` |
+  | `c5_longbao.png` (ảnh ô `lctp_baccarat_77779`) | 278×446 | `ffe33c34` |
+
+- Ảnh ô từ xa: `urlIconRemote` của `lctp_baccarat_77779` (bản thật `/banner/c5_longbao.png`) ⇒ `/banner/c5_longbao-ffe33c34.png` ở cả hai client.
+  LVC H :507-523 tải ảnh đó đè lên frame của ô.
+- Vì sao API mà không phải tệp tĩnh trong bản build client: tên ảnh sinh cùng chỗ với hồ sơ (một commit đổi cả hai), kiểm được qua HTTP, không
+  cần build client.
+
+## 4. Test và đột biến
+
+- `GenerationBLobbyTests` (17 bài; giá trị viết TAY từ client và bản bắt):
+  - từng ô so với bản bắt; ô thay đúng nguồn; `urlIconRemote` trỏ ảnh thật của thư mục Banner;
+  - sáu tab = bản thật trừ ô bỏ; đầu `allGame` đúng danh sách; ô C5 thêm chỉ ở cuối `live`;
+  - bảng hũ = bản thật trừ dòng của ô bỏ; thứ tự khoá; `mucCuocJackpots` nguyên văn;
+  - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`.
+- `GenerationBBannerTests` (7 bài):
+  - bảy ảnh qua HTTP: đúng byte, đúng loại, đúng Cache-Control; tên lạ 404; HEAD/POST/PUT/DELETE 405;
+  - cổng Sunwin không phục vụ ảnh nào;
+  - `bannerInfo` mỗi client: đúng khoá, bốn banner đúng thứ tự, `action` đúng từng ký tự, GET ảnh của từng banner ra đúng tệp của client.
+- `GenerationBRestTests`: thêm khoá mới vào danh sách khác biệt có chủ đích; đếm ô theo configName.
+- `DeployConsistencyTests` (Architecture): `BannerPath` có trong `@genbRest`.
+- Golden `api.hitclub.txt`: thêm đúng một dòng `GET /banner/{name}`. Ghi bằng `HOST_COMPOSITION_RECORD`, trùng từng byte; commit riêng.
+- Đột biến C# (một lần build, khôi phục bằng ghi tệp mới, build lại `--no-incremental`):
+
+  | Đột biến | Đỏ |
+  |---|---|
+  | không đổi `urlIconRemote` | bài ô |
+  | ô C5 thêm vào mọi tab | bài tab |
+  | `banner_eventjp` trỏ `sbt_1004` | bài banner |
+  | Caddy thiếu `/banner/*` | bài cửa của `DeployConsistencyTests` |
+  | giữ dòng hũ của ô bỏ | bài bảng hũ |
+
+## 5. Còn để lại
+
+- Go88 `ktf_1999`: có thể dùng spine thật (`1999_BanCa_Banner`) với scene của ta. Cần lead và làn Phương ngữ đồng ý, vì khẳng định có tên
+  `ktf_1999` giữ ô đóng gói.
+- Hitclub 321, 327, 323: về sảnh khi bật `HitclubReleaseDrawsDefaultTile`, trong commit đi cùng bản build mang vá C7b-(c).
+- Ô bị bỏ (Go88 8, Hitclub 7) cần ảnh thật mà bản build không có; toàn game ta không chạy ⇒ không xếp vá client.
+- Ngoài phạm vi: số hũ thật và luồng số liệu hũ, chấm soi cầu, chữ chạy thắng lớn.
+- Đổi mùa (`Season`), đổi banner hay bắt lại sảnh thật: một commit. Bắt lại ⇒ chạy `tools/lobby_art_check.py` trên bản bắt mới, cập nhật
+  `ArtMissing` và sha256.

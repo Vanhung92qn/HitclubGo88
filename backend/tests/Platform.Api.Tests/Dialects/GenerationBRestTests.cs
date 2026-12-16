@@ -43,7 +43,8 @@ public sealed class GenerationBRestTests
 
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
-    /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c).
+    /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
+    /// banners and remote tile icon (the real-like lobby).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
@@ -51,6 +52,7 @@ public sealed class GenerationBRestTests
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
         "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
+        "GET /banner/{name}",
     ];
 
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
@@ -87,14 +89,20 @@ public sealed class GenerationBRestTests
         // c5Config, the eight C5 tables, is the twelfth (the C5 tables' C7a): its entries are their own test's
         // (The_profile_gives_the_eight_c5_bundles_every_field_their_config_reads_on_the_portals_origin), here only its eight tables.
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
-        // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b: its tiles and order are their own test's
-        // (GenerationBLobbyTests), here only that the configName chose it, never the portal — Go88's 47 tiles, 8 tables' and Volta's (V6),
-        // Hitclub's 64 and 5.
+        // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b — the real site's since the real-like lobby: its
+        // tiles, order and jackpot table are their own test's (GenerationBLobbyTests), here only that the configName chose it, never the
+        // portal — Go88's 76 real tiles less 8 left out and 6 tables added, Hitclub's less 7 and 4. bannerInfo likewise
+        // (GenerationBBannerTests): here only its four banners.
         var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
-        Assert.Equal(["lobbyInfo", "sortLobby"], lobby.Select(field => field.Key));
-        Assert.Equal(path.StartsWith("/8go88", StringComparison.Ordinal) ? 47 + 8 + 1 : 64 + 5, lobby["lobbyInfo"]!.AsArray().Count);
+        var go88 = path.StartsWith("/8go88", StringComparison.Ordinal);
+        Assert.Equal(
+            go88 ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
+            lobby.Select(field => field.Key));
+        Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 7 + 4, lobby["lobbyInfo"]!.AsArray().Count);
+        Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         var differences = served.Keys.Union(temporary.Keys)
             .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
+            .Where(key => !key.StartsWith("bannerInfo.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
@@ -103,7 +111,8 @@ public sealed class GenerationBRestTests
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
         // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
-        // and kenoSocket, Keno 2415's REST root and socket, since its K5.
+        // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
+        // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each).
         // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
         // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
         Assert.Equal(
@@ -118,6 +127,11 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
+                "gameStatusConfig.lsBaoTri: (absent) -> {}",
+                "gameStatusConfig.lsCommingSoon.vgmn_890: (absent) -> 1",
+                "gameStatusConfig.lsHot: (absent) -> {}",
+                "gameStatusConfig.lsNew: (absent) -> {}",
+                "gameremove: (absent) -> \"kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
@@ -126,6 +140,7 @@ public sealed class GenerationBRestTests
                 "rankingConfig.urlRanking: (absent) -> \"https://lab.example/api/history/ranking/\"",
                 "server_vg.card_game.isSubProtocol: false -> true",
                 "server_vg.mini_game.isSubProtocol: false -> true",
+                "themeConfig.themeType: (absent) -> 3",
                 "urlKeno: (absent) -> \"https://lab.example/keno/\"",
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
                 "voltaConfig.urlGetLivestream: (absent) -> \"/streaming/get-live-link/@event-id?brand=@brand-id\"",

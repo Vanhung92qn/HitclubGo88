@@ -14,9 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Each generation-B client's packed lobby, byte for byte (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11): SimmsJsonLobby. -->
+    <!-- Each generation-B client's packed lobby, byte for byte (C5 step C7b; docs/cong/THIET-KE-C5-DOI-B.md §2.11), and the real site's lobby as
+         captured (docs/cong/THIET-KE-SANH-DOI-B.md): SimmsJsonLobby. -->
     <Content Remove="Dialects/SimmsJson/Lobby/*.json" />
     <EmbeddedResource Include="Dialects/SimmsJson/Lobby/*.json" LogicalName="SimmsJsonLobby.%(Filename)%(Extension)" />
+    <!-- The lobby's banners and remote tile icon, copied once from the real sites (docs/cong/THIET-KE-SANH-DOI-B.md §3): SimmsJsonBanner. -->
+    <EmbeddedResource Include="Dialects/SimmsJson/Banner/*.png;Dialects/SimmsJson/Banner/*.jpg" LogicalName="SimmsJsonBanner.%(Filename)%(Extension)" />
     <!-- The remote FAQ's images, as tools/faq-images drew them (Tai Xiu MD5 step M6): SimmsJsonFaq. Their lock is the tests' alone. -->
     <Content Remove="Dialects/SimmsJson/Faq/*.json" />
     <EmbeddedResource Include="Dialects/SimmsJson/Faq/*.png" LogicalName="SimmsJsonFaq.%(Filename)%(Extension)" />

@@ -523,6 +523,9 @@ E2E local (kịch bản của C6b): `/ws/c5-live`, `/ws/c5-chat`, trần và có
 
 ### 2.11 Ô sảnh C5 đời B — C7b (plan 15/12, lead cổng duyệt; đã làm)
 
+Từ 17/12 sảnh là bản chép từ trang thật, không còn là bản đóng gói cộng ô C5; hai tệp `configSortLobby.json` dưới đây đã bỏ. Luật mới và
+chỗ của từng ô C5: `THIET-KE-SANH-DOI-B.md` §2. Mục này giữ làm hồ sơ của C7b.
+
 Dây (G, H như trên; bản nguồn đã vá của hai client có tệp sảnh trùng từng byte với G, H):
 - Sảnh dựng ô từ `configLobby.lobbyInfo` của server nếu có — THAY HẲN tệp đóng gói (LVC:327-331 G, :378-382 H). Thứ tự ô theo
   `configLobby.sortLobby`, cũng thay hẳn (LVC:546-550 G, :577-581 H): đủ sáu tab `allGame`, `gameHot`, `gameBai`, `slots`, `live`, `khac`

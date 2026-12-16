@@ -9,14 +9,17 @@ Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. 
 
 **Sảnh do server phát — sửa bản sao trong Api, không sửa tệp client** (lead cổng chốt 15/12, bước C7b của làn Live đời B;
 [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.11). Hồ sơ `/ahit`, `/ahitdemo` phát `configLobby.lobbyInfo` và `sortLobby`; sảnh
-dùng chúng THAY HẲN `_frompack/configLobby.json` và `configSortLobby.json` (LobbyViewController.ts:378-382, :577-581). Bản sao: thư mục
-`backend/src/Platform.Api/Dialects/SimmsJson/Lobby/` (`hitclub.configLobby.json`, `hitclub.configSortLobby.json`, chép nguyên byte từ bản
-build `7c84fc633`). Vá client nào đổi sảnh (thêm, bớt, sửa ô; đổi thứ tự tab) thì chép tệp mới vào đó, đổi sha256 ở `SimmsJsonLobby.cs` và
-`GenerationBLobbyTests.cs`, ghi commit client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
+dùng chúng THAY HẲN `_frompack/configLobby.json` và `configSortLobby.json` (LobbyViewController.ts:378-382, :577-581). Từ 17/12 sảnh
+server phát là bản chép từ trang thật Hitclub ([`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §2): thư mục
+`backend/src/Platform.Api/Dialects/SimmsJson/Lobby/` giữ `hitclub.capturedLobby.json` (bản thật) và `hitclub.configLobby.json` (sảnh đóng gói
+của `7c84fc633`, ô của ta thay cho ô thật thiếu ảnh). Vá client nào thêm ảnh cho một ô thật ⇒ bỏ id đó khỏi `ArtMissing` ở
+`SimmsJsonLobby.cs` và `GenerationBLobbyTests.cs`, chạy lại `tools/lobby_art_check.py`; vá đổi ô đóng gói ⇒ chép tệp mới, đổi sha256 ở hai
+chỗ đó; ghi commit client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
 - Chờ gói **C7b-(c)** (làn Client làm): ô mặc định có tên như Go88 — frame `iconDefault` trong atlas sảnh `_atlas/Hit_IconGame.plist`
   (hôm nay không có), hàm `addIconDefault` (Go88 LobbyViewController.ts:638-660) gọi khi atlas thiếu frame (Hitclub hôm nay để sprite
   trống, :400-403), và `commonFont` cho tên ô. Hôm nay server phát 5 ô C5 có ảnh (320, 324, 328, 322, 435). Bên server: hằng
-  `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô 321, 327, 323. Đổi hằng đó CHỈ trong commit đi cùng
+  `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô: 321 về đúng chỗ của bản thật, 327 và 323 vào cuối
+  tab `live` (từ 17/12, `../THIET-KE-SANH-DOI-B.md` §2.3). Đổi hằng đó CHỈ trong commit đi cùng
   đợt chủ phát hành bản build mang vá (lead cổng 15/12): bản đang chạy sẽ vẽ ba ô thành ô trống mà vẫn nhấn được.
 
 **Client**: repo `H:\clients\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ

@@ -893,5 +893,9 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | trang admin Aviator Classic (2506: cần gạt điểm nổ tới ×900, bảng ván, ngày nghiệp vụ, ván cũ, hẹn nổ hũ; ảnh chép từ client Go88; auto thua ở trang Auto thua) | `AviatorClassic.tsx` (`aviatorclassic.css`, lớp `avc-`; ảnh `public/aviatorclassic`, nguồn ở `SOURCES.md`) | | | |
 | lý do DB từ chối lệnh cần gạt điểm nổ, mỗi lý do một tên (không có ván nhận · quá sát máy bay · ván nổ hũ · mức quá trần của bản trong DB — trần DB khác trần host); lý do lạ ⇒ lỗi, không ghi gì / hũ của bản Aviator có chạy không, trên bảng ván (nút nổ hũ mờ khi tắt) | `AviatorCrashSetResult` (`Closed` · `TooSoon` · `Jackpot` · `Rate`; 409 `closed` · `soon` · `jackpot` · `rate`; audit `aviator.crash.set.refused` ghi nguyên `reason` của DB) / `jackpot.on` của `aviator-table` (`JackpotSwitch.Read`) | | | |
 | id game trên đường dẫn admin vừa smallint (ngoài khoảng ⇒ 404 `not_found` trước mọi đọc, ghi; ép `short` sẽ quấn sang game khác: 65552 → 16) | `AdminGameEndpoints.IsGameId` | | | |
+| sảnh đời B chép từ trang thật (`configLobby` mà trang thật gửi, bản bắt nguyên văn) / ô thật cần ảnh, spine hay scene mà bản build của ta không có (thay bằng ô đóng gói hay ô C5 của ta, không có thì bỏ khỏi ô, tab và bảng hũ) | `SimmsJsonLobby` (`<client>.capturedLobby.json`) / `ArtMissing` | | | |
+| ảnh từ xa của sảnh đời B (banner, ảnh ô `urlIconRemote`), API tự phục vụ ở `/banner/<ảnh>-<sha8>.<đuôi>` / banner của hồ sơ (`bannerInfo`) | `SimmsJsonBanner` (`SimmsJsonRest.BannerPath`) / `SimmsJsonBanner.InfoOf` | | | |
+| chủ đề mùa của sảnh (`themeConfig.themeType`, theo mùa của trang thật, đổi bằng commit) | `SimmsJsonProfile.Season` | | | |
+| công cụ kiểm ảnh sảnh: mỗi ô, dòng hũ, banner có đủ ảnh và scene trong bản build (MISSING / DEFAULT / HIDDEN / SKIPPED / NOTE) | `tools/lobby_art_check.py` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
