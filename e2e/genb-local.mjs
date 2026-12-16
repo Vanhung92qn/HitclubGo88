@@ -23,6 +23,8 @@
 //                       same through the client's MD5 window, landscape then portrait); txmd5-admin txmd5-admin.mjs (Tài Xỉu MD5's admin page,
 //                       driven in a browser: the admin host runs too, as the portal, behind an https origin of its own, its SPA from
 //                       backend/src/Platform.Admin/web/dist — npm run build there first); with any of them the hosts run MD5's rounds of 20 s of bets;
+//                       bigslot-flow is genb-bigslot-flow.mjs (Thần Tài 204 → 2204 through the client's own scene: a spin, X2, a pop, both
+//                       histories; E2E_BIGSLOT_STEPS=3 stops after the spin), 2204's switch opened on this run's own database by the worker;
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
@@ -94,7 +96,7 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
 const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
-  cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs',
+  cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
