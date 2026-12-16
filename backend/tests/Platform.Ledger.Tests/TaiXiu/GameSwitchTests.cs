@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 79;
+    internal const long BaseStreamSwitches = 80;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -86,6 +86,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Thần Tài WildPops (2204, V608), closed too.
         // And Xóc Đĩa SevenGates (2009, V585), closed too, with its lease row.
         // And Keno TwentyOfEighty (2415, V690), closed too, with its lease row.
+        // And Bầu Cua FourReels (2012, V640), closed too, with its lease row and its jackpot pool.
+        // And Lô Đề MD5 (2303, V680), closed too.
+        // And Bầu Cua Bonus (3012, V710), closed too, with its lease row.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -213,6 +216,16 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False(sevenGates.Open);
         Assert.Equal("migration V585", sevenGates.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2009"));
+
+        // Bầu Cua FourReels (V640), the Hitclub and Go88 Bầu Cua, comes in closed the same way, with its lease row — its one room's rounds
+        // are the family's, driven under a lease, as 12's — and its jackpot pool (the classic's numbers: 5,000,000, 650, no cap).
+        var fourReels = (await switches.ReadAsync(2012, Ct))!;
+        Assert.False(fourReels.Open);
+        Assert.Equal("migration V640", fourReels.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2012"));
+        Assert.Equal(
+            "5000000,5000000,650,",
+            await db.ScalarAsync<string>("SELECT amount || ',' || seed || ',' || contribution_bps || ',' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2012"));
 
         // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
         foreach (short game in new short[] { 2305, 2306 })

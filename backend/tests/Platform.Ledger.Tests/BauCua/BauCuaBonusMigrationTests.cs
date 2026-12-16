@@ -13,8 +13,11 @@ namespace Platform.Ledger.Tests.BauCua;
 /// </summary>
 public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
 {
-    /// <summary>The newest migration before V710 on main when it was written (V609, Xóc Đĩa SevenGates' validation).</summary>
-    private const string BeforeV710 = "20261215111000_XocDiaSevenGatesValidate";
+    /// <summary>
+    /// Before V710: V641, the newest migration of the family's round table before it (Bầu Cua 2012's validation, which came onto main
+    /// after V710 was written on V609). From there on a 2012 round has its four cells (V640), so the one written here has them.
+    /// </summary>
+    private const string BeforeV710 = "20261220031000_BauCuaFourReelsValidate";
 
     /// <summary>V711: the end these tests were written for (a later migration of the family table is tested by its own).</summary>
     private const string V711 = "20261220090100_BauCuaBonusValidate";
@@ -81,9 +84,13 @@ public sealed class BauCuaBonusMigrationTests(PostgresFixture fixture)
             BeforeV710,
             async owner =>
             {
-                // One live round a game (1, 2 or 5: uq_baucua_round_live): Lộc Thú's open, the classic's closed, a third game's frozen
-                // to void; and each of the two with a settled and a voided round behind it.
-                await ExecuteAsync(owner, Rounds("(16, 1, 3), (16, 2, 4), (16, 3, 1), (12, 1, 3), (12, 2, 4), (12, 3, 2), (2012, 1, 5)"));
+                // One live round a game (1, 2 or 5: uq_baucua_round_live): Lộc Thú's open, the classic's closed, 2012's frozen to void
+                // (with its four cells); and each of the first two with a settled and a voided round behind it.
+                await ExecuteAsync(owner, Rounds("(16, 1, 3), (16, 2, 4), (16, 3, 1), (12, 1, 3), (12, 2, 4), (12, 3, 2)"));
+                await ExecuteAsync(
+                    owner,
+                    Rounds("(2012, 1, 5)").Replace("die1, die2, die3)", "die1, die2, die3, reel1, reel2, reel3, reel4)", StringComparison.Ordinal)
+                        .Replace("0, 1, 1\n", "0, 1, 1, 0, 1, 2, 3\n", StringComparison.Ordinal));
                 Assert.Equal(
                     "7,1=1 2=1 3=2 4=2 5=1,0,0",
                     await ScalarAsync<string>(
