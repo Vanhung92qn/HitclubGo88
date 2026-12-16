@@ -3,6 +3,78 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Xì Dách 2422 (game-dot3 #10): bản đời B `AutoDrawTo21` của họ XiDach trên cửa cc30, hai cổng (nhánh `game/xidach2422`)
+
+- **Việc**: plan X0–X6 (lead cổng duyệt 16/12) — client Xì Dách của Hitclub/Go88 (gid client 7994, bundle `ktek_rng_7994`) thành bản
+  thứ hai của họ XiDach bên Xì Hoàng Gia 422: mã chuẩn **2422**, tên bản `AutoDrawTo21` (chống non tới 21, không bàn solo). Cùng luật,
+  cùng kho ván, cùng loại sổ cái (ký quỹ AK 66, tham chiếu RK 23) với 422; không thêm loại tài khoản. Công tắc 2422 tạo ĐÓNG (V721).
+  Số migration cũ V593/V594 của plan đổi thành **V720/V721**. Rebase lên main `889e8750` (sau Xóc Đĩa 2009, Lô Đề MD5 2303, hai gói
+  Bầu Cua Bonus 3012 và Keno 2415): `THUAT-NGU.md` gộp hai phía; danh sách migration của `LiveMigrationTests` theo mốc EF (LoDeMd5,
+  LoDeMd5Validate `…0700xx` → KenoTwentyOfEighty, KenoTwentyOfEightyAdminTable → BauCuaBonus, BauCuaBonusValidate, BauCuaBonusProfit,
+  BauCuaBonusProfitValidate `…0900xx` → XiDach `2026122010xxxx`); `WireDialect`, `SocketDialects`, portal-games, `WireDialectTests`, Auto thua
+  và `docs/cong/README.md` §6 mang `{2100, 2303, 2415, 2422, 3012}`; Caddy: `@genbLoDeMd5`, `@genbKeno` rồi mới tới `@genbCc30Socket`,
+  `@genbKtekRest` (bài `DeployConsistency…PortalCc30` ghim đúng thứ tự đó).
+  🔴 `GameSwitchTests.BaseStreamSwitches`: mỗi lần rebase hai phía cùng cộng một nên git tự gộp **im lặng** về số của main — đúng là **79**
+  (3012 + 2303 + 2415 + 2422; V712/V713 không thêm công tắc), sửa tay.
+- **Commit** (trên `889e8750`):
+  - `f140bec9` X0: ghim luật và byte dây 3966 của Xì Hoàng Gia (Sunwin) trước khi tách bản.
+  - `dc15c809` X1a: `XiDachVariants` là chỗ duy nhất gid chọn giá trị của bản; `XiDachClock` thành `XiDachTimings` (giữ phép tính
+    `double` cùng thứ tự — tổng `TimeSpan` lệch một tick là đổi một byte). Gid lạ ⇒ ném trước khi đọc/ghi.
+  - `faaeba7b` X1b, V720: `game.xidach_setting` khoá theo (người, bản). Ghế đọc theo bản. **Đổi hành vi Sunwin**: T6 — chống non bị kho
+    từ chối thì trả lại giá trị ĐÃ LƯU (trước đây vọng lại số xin, DB giữ số cũ; quy tắc 12); hai lệnh ngồi cùng lúc ở hai bàn: một bên
+    `Elsewhere` thay vì 23505 ném ra ngoài.
+  - `682f5822` X1c: phần host của họ khoá theo gid (`AddXiDachVersion`); mã riêng Hoàng Gia vào `Games/XiDach/HoangGia`,
+    `Platform.Protocol/XiDach/HoangGia` (không byte dây nào đổi).
+  - `1da04533` X1d (wip cũ, giữ nguyên): admin Xì Dách nhận gid ở mọi lệnh; gid không phải bản của họ ⇒ 404.
+  - `6188f7d9` X2, V721: bản `AutoDrawTo21`; công tắc 2422 ĐÓNG + lease; sáu bàn công khai (mức của 422, 4 người + cái);
+    `ix_xidach_bet_player_command`; hết cửa sổ của V720 (bỏ DEFAULT 422 và khoá theo người) — **V720 và V721 deploy cùng lúc** (lead 16/12);
+    `backoffice_app` đọc (id, game_id) của bàn để huỷ lệnh đặt kết quả đúng bản. T1: cược trùng `commandId` của ván khác bị từ chối,
+    không ghi gì (client đời B gửi lại cược tới 99 lần, lệnh không mang ván).
+  - `870d333e` X3: `ICc30Dialect` — cửa cc30 Sunwin đọc access token (gia hạn như cũ), cửa đời B đọc chữ ký socket của lượt đăng nhập
+    (không gia hạn). **GIỮ lớp vận chuyển cc30** (lead 16/12): 7994 cắm vào `Cc30Hosting` sẵn có, không lớp dây mới.
+    `deploy/portal/Caddyfile` (B2, không vá client): `@genbCc30Socket` và `@genbKtekRest` viết lại ba đường tương đối của bundle về `/cc30/`.
+  - `08e4d9da` + `1bedaab4` X4: khung, thân REST, hợp đồng (`cong/go88/HOP-DONG-XI-DACH.md` §11 — các quyết định của server); host:
+    người kể, góc nhìn, phiên, REST lịch sử + top. `WireDialects.GamesOf` của dây Simms JSON có 2422 ⇒ **chạy ở cả Hitclub và Go88**.
+  - `af774b4b` X6: admin web — "Chỉnh cầu → Xì Dách (Hitclub/Go88)" (chỉ hiện ở cổng có 2422), tên 2422, dòng Auto thua.
+  - Sửa theo soát đối kháng của lead gốc (16/12, không có lỗi chặn): `d856656b` — **cửa cc30 đời B chỉ phục vụ game của cổng**
+    (`ICc30Dialect.Serves` = `WireDialects.GamesOf`: 2422): `/socket.io/*` trên origin đời B tới thẳng cửa, host lắp mọi game cc30 của dòng
+    (Sicbo, Baccarat, Xì Hoàng Gia, slot…) và DB cổng dựng mới có thể mở công tắc của chúng ⇒ lệnh nêu game khác không gặp game nào, bỏ qua
+    (cửa Sunwin vẫn phục vụ mọi game); `4bad923d` — chống non với `maxScore` ngoài `int` hoặc bật mà thiếu `maxScore` bị từ chối, không ghi
+    gì (trước đây lưu im lặng thành 16); `deefbd02` — hợp đồng §11 + thiết kế §8.8: dẫn nguồn `commandId` uuid của 422
+    (`game-network.ts:301-302`, gửi lại giữ nguyên :338-352), giới hạn "cược ma" của T1.
+  - `d30bba40`: golden thành phần host ghi lại bằng `HOST_COMPOSITION_RECORD` trên `889e8750` (không gộp tay), commit riêng; mọi dòng đổi
+    là của Xì Dách (X1c khoá theo gid, X3 dialect, X4 bản 2422; Sunwin không có 2422) — hitclub 47 dòng, sunwin 30 (bỏ qua số thứ tự).
+- **Kiểm** (PostgreSQL 18 riêng :55500, trên `889e8750`, build `--no-incremental` 0 lỗi 0 cảnh báo):
+  - GameHost (Composition, Cc30Door, XiDach*, HoangGia, Cc30Routing, Cc30StakeDeclaration, WireDialect, PortalGame, BauCuaBonus*,
+    LoDeMd5*, Keno*): 176/176 — gồm 5 bài gateway 2422 đi thật qua socket trên host go88 (ván đủ, cái Xì Dách, hai người + đánh biên + chat, mời
+    ra / cấm / hết phiên, host đời B giữ cả hai bản) và bài cửa đời B chỉ phục vụ 2422.
+  - Ledger (XiDach, GameSwitch, LiveMigration, MigrationStream, PlatformFootprint, WireDialect, ReconciliationSnapshot, BauCuaBonus*,
+    LoDeMd5*): 223/223 — `ReconciliationSnapshotTests` 1/1, gói không đổi câu đối soát nào. Admin (XiDach, PortalGameEndpoint) 5/5.
+    Identity 4/4. Architecture 106/106. `Games.XiDach.Tests` 167/167. `doc_refs` sạch (79 game / 79 công tắc).
+  - Admin web: `tsc --noEmit` + `vite build` qua (kiểm luôn phần web của X1d, lúc đó chưa kiểm được). `tools/admin_web_snapshot.py`
+    `889e8750`↔HEAD: đúng ba chỗ khác (mục menu mới, hai bản vẽ trang mới); trang 422 giữ từng byte.
+  - e2e qua client thật: **chưa chạy**.
+- **Đột biến** (mỗi phép đỏ rồi khôi phục bằng byte mới, build lại `--no-incremental`; chi tiết X1–X3 trong từng commit):
+  - X2: chặn T1 thành `AND false`; T3 `<` → `<=`; T5 `AutoDrawMost` 21 → 18; V721 thiếu `DROP CONSTRAINT uq_xidach_setting_player`.
+  - X3: dialect đời B đọc access token; dialect đời B gia hạn; Caddy thiếu rewrite `@genbKtekRest`.
+  - X4: lộ bài người khác (`known = true`) ⇒ hai bài góc nhìn + gateway 3 đỏ (thấy `MB;3R`); bỏ cắt 14 ô; T6 `written.IsDone || asked`;
+    chơi nhanh xếp ngược; cược phụ `gn` cũ được nhận; cái Xì Dách vẫn mời `dc`/`sc`; cấm báo `0013`; không mời ra; hết phiên báo `ep`.
+  - Sửa sau soát: `SimmsJsonCc30Dialect.Serves => true` ⇒ bài cửa đỏ bằng khẳng định (lệnh vào Sicbo được trả lời); chống non lạ rơi về
+    `AutoDraw.LeastTarget` ⇒ bài ván đủ 2422 đỏ (`1:16` thay vì `1:21`).
+- **Cạm bẫy**: `Cc30Client.NextAsync` có tổng kiên nhẫn 20 s mỗi lời gọi — chờ cả ván phải lặp từng khung. Thêm một đăng ký vào host ⇒ golden
+  thành phần host đổi; khi rebase qua gói khác cũng đổi golden thì ghi lại bằng `HOST_COMPOSITION_RECORD`, đừng gộp tay. Main đã có luồng
+  migration theo dòng (B4) nhưng chưa dùng (bước D chưa làm): V720/V721 ở luồng nền như phiếu cấp; V721 mang dòng chỉ của đời B (bàn,
+  công tắc 2422) — bước C chuyển sang luồng dòng.
+- **Nợ / việc sau**:
+  - Khách và bot của 2422 TẮT (bật ⇒ host từ chối khởi động); khung chưa có dòng khách.
+  - Lệnh rút/dằn của 7994 không mang `gn`: gửi lại cùng `commandId` tới muộn sang pha rút của ván sau sẽ được xử ở ván đó (hợp đồng §11).
+  - "Cược ma" (soát của lead): chặn T1 chỉ nhớ `commandId` đã có dòng cược — lần gửi đầu bị từ chối không ghi gì rồi gửi lại muộn sang pha
+    cược ván sau ⇒ thành cược mới ở ván đó (trừ một lần). Áp cho cả 422 (thiết kế §8.8).
+  - REST cc30 (`history/getUserHistory`, `getLastResult` với `?gameId=`; Caddy `@genbKtekRest`) không qua chốt game của cửa socket: nêu gid
+    game cc30 khác của host thì vẫn được trả — chỉ đọc, đã xác thực, lịch sử chỉ là ván của chính người đó (`Cc30Rest.cs:110-122`).
+  - Chưa có bài đỏ cho chốt đua `_leaving` của bộ xem; T2 (trả lời sau `COMMIT`) chưa đột biến ở X4.
+  - Lead mở công tắc 2422 sau deploy (V720 + V721 cùng đợt); chủ thử qua client.
+
 ## 2026-12-16 — Keno 2415 trên dây đời B: luật, đường tiền, REST + socket, chat, đối soát, admin (chat #8 đợt 3, nhánh `game/keno2415`)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #8; lead gốc duyệt plan K1–K8 ngày 16/12): Keno của client đời B (`vgkn_1003`, gid client
@@ -278,6 +350,7 @@ Mục mới nhất ở trên cùng.
   - Vá client L1, L3, L8 (`VA-CLIENT.md`, chờ gói). E2E trên client thật: chưa chạy.
 - **Chờ chủ**: câu 2 (auto thua: đề xuất A, bản MD5 chỉ có set kết quả, md5 luôn khớp); câu 6 (nhãn vé hoàn).
 
+
 ## 2026-12-16 — Bầu Cua Bonus 3012 (gid client 97, `vgmn_97`) trên dây đời B: luật ô thưởng, V710–V711, host socket mini, lịch sử / BXH, admin (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #9; hợp đồng `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md`; lead gốc duyệt plan và trả lời 11 câu
@@ -327,6 +400,7 @@ Mục mới nhất ở trên cùng.
     lịch sử tính lại bỏ ô; bỏ ván hoàn; ván đang cược lọt vào lịch sử; `eid` lịch sử theo `Animal`; BXH đọc game 16; đối soát bỏ ván 3012;
     trang admin (`tsc`: kiểu thẻ sai ⇒ exit 2). Đột biến các bước B1–B3 ghi ở commit của chúng.
   - Đầu–cuối trên client thật: **chưa chạy** — chờ bảng ô thưởng và bản build mang V-BCB-4, V-BCB-5.
+
 ## 2026-12-16 — Xóc Đĩa 2009 (game-dot3 #2), gói 2: chat `102` có `dn`, e2e qua dây hai cổng, docs (nhánh `game/xocdia2009`)
 
 - **Việc**: bước XC của plan Xóc Đĩa 2009 (lead cổng duyệt 15/12), dựng trên gói 1 (đã gộp, main `08e71160`). Lấy hai commit đã làm ở
