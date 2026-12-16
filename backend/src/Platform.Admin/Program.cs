@@ -20,6 +20,7 @@ IAdminModule[] games =
     new BaccaratAdminModule(),
     new RouletteAdminModule(),
     new KenoAdminModule(),
+    new KenoTwentyOfEightyAdminModule(),
     new AviatorAdminModule(),
     new SunRongAdminModule(),
     new QilinAdminModule(),

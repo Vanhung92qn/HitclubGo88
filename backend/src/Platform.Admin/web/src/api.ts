@@ -1250,6 +1250,93 @@ export async function clearKenoResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Keno 2415's board (the gen-B portals' Keno, 20 balls of 80; game.keno_twenty_of_eighty_admin_table, V691, with what KenoTwentyOfEightyResultAdmin adds by the
+// version's rules): the newest round of its one table — its twenty balls (as they fell) only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded,
+// 5 refunding), with their total, how many are of 1..40, the gates they make win (the client's bet_type names) and what they left the house —, its money per gate and
+// rate (rate: the hundredths the bets were taken at, paytable: what the table takes now), its real bettors, the newest 100 settled rounds, the set result waiting.
+export interface KenoTwentyOfEightyTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    balls: number[] | null
+    total?: number
+    lowCount?: number
+    wins?: string[]
+    houseNet?: number
+    players: number
+  } | null
+  gates: Array<{ gate: number; wire: string; rate: number; paytable: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; wire: string; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ counter: number; balls: number[]; steered: boolean; total: number; lowCount: number; wins: string[] }>
+  pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
+}
+
+// What twenty balls would do to Keno 2415's newest round (KenoTwentyOfEightyResultAdmin, by TwentyOfEightyRules.Settle): their total, how many are of 1..40,
+// the gates they make win, what the round took and would give back, what the house would keep.
+export interface KenoTwentyOfEightyPreview {
+  balls: number[]
+  total: number
+  lowCount: number
+  wins: string[]
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export async function getKenoTwentyOfEightyTable(id: number): Promise<Result<KenoTwentyOfEightyTable>> {
+  const res = await fetch(`/api/admin/games/${id}/keno80-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoTwentyOfEightyTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewKenoTwentyOfEighty(id: number, balls: number[]): Promise<Result<KenoTwentyOfEightyPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno80-preview?balls=${balls.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoTwentyOfEightyPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function bestKenoTwentyOfEighty(id: number): Promise<Result<KenoTwentyOfEightyPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno80-best`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoTwentyOfEightyPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setKenoTwentyOfEightyResult(id: number, balls: number[], note: string | null): Promise<Result<KenoTwentyOfEightyTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/keno80-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ balls, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: KenoTwentyOfEightyTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearKenoTwentyOfEightyResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/keno80-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.

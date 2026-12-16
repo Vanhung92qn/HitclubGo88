@@ -37,6 +37,7 @@ import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import XengPage from './Xeng'
 import KenoPage from './Keno'
+import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
 import QilinPage from './Qilin'
@@ -215,7 +216,14 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'Keno',
-    pages: [{ view: 'keno', control: { label: 'Keno', icon: 'target' }, render: (page) => <KenoPage onExpired={page.onExpired} /> }],
+    pages: [
+      { view: 'keno', control: { label: 'Keno', icon: 'target' }, render: (page) => <KenoPage onExpired={page.onExpired} /> },
+      {
+        view: 'keno2415',
+        control: { label: 'Keno 2415', icon: 'target', portalGame: 2415 },
+        render: (page) => <KenoTwentyOfEightyPage onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'Aviator',

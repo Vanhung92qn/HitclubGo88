@@ -33,6 +33,8 @@
     <!-- Tài Xỉu MD5's rounds and fund through the real stores, beside the admin's house fund endpoints (HouseFundEndpointTests). -->
     <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuWorld.cs" Link="Infrastructure\TaiXiuWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuMd5World.cs" Link="Infrastructure\TaiXiuMd5World.cs" />
+    <!-- Keno 2415's rounds through the real store, beside its chỉnh cầu and auto-lose endpoints (KenoTwentyOfEightyLeverEndpointTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\Keno\TwentyOfEighty\KenoTwentyOfEightyWorld.cs" Link="Infrastructure\KenoTwentyOfEightyWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Outbox\OutboxTestSupport.cs" Link="Infrastructure\OutboxTestSupport.cs" />

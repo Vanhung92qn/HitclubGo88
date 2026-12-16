@@ -102,6 +102,11 @@ GET /api/admin/games/{id:int}/keno-best | Read/Never | rate admin-address | Plat
 POST /api/admin/games/{id:int}/keno-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetKenoResultAsync | order 0
 DELETE /api/admin/games/{id:int}/keno-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearKenoResultAsync | order 0
 POST /api/admin/games/{id:int}/keno-jackpot | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.PopKenoJackpotAsync | order 0
+GET /api/admin/games/{id:int}/keno80-table | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.TableAsync | order 0
+GET /api/admin/games/{id:int}/keno80-preview | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.PreviewAsync | order 0
+GET /api/admin/games/{id:int}/keno80-best | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.BestAsync | order 0
+POST /api/admin/games/{id:int}/keno80-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.SetAsync | order 0
+DELETE /api/admin/games/{id:int}/keno80-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.ClearAsync | order 0
 GET /api/admin/games/{id:int}/aviator-table | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorTableAsync | order 0
 POST /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAviatorCrashAsync | order 0
 DELETE /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearAviatorCrashAsync | order 0
