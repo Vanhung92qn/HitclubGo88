@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Hosting.Modules;
@@ -69,9 +68,6 @@ public static class AdminGameEndpoints
 
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
-
-    /// <summary>Aviator's gid, Sun Phung's: its crash lever (on <see cref="SunPhungRules.Curve"/>) and board answer for it alone.</summary>
-    private const int AviatorGameId = AviatorVersions.SunPhungGameId;
 
     /// <summary>Sun Rồng's gid: its set result (a colour) and board answer for it alone.</summary>
     private const int SunRongGameId = 501;
@@ -194,7 +190,7 @@ public static class AdminGameEndpoints
         return app;
     }
 
-    /// <summary>Aviator's crash lever, board, day and rounds.</summary>
+    /// <summary>Aviator's crash lever, board, day and rounds, for every version (AviatorVersions), each on its own numbers.</summary>
     public static WebApplication MapAdminAviatorEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -843,7 +839,8 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
         }
 
-        if (id != AviatorGameId)
+        // Every Aviator version has a board, each its own rounds (AviatorVersions): Sun Phung's 506, Classic's 2506.
+        if (AviatorVersions.Find(id) is null)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
@@ -878,7 +875,7 @@ public static class AdminGameEndpoints
         return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
-    // The board's gate: a session, a superadmin, Aviator's gid; null when the read may go on.
+    // The board's gate: a session, a superadmin, an Aviator version's gid; null when the read may go on.
     private static async Task<IResult?> AviatorBoardRefusalAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
@@ -892,7 +889,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
         }
 
-        return id != AviatorGameId ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
+        return AviatorVersions.Find(id) is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
     }
 
     private static async Task<IResult> SetAviatorCrashAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
@@ -913,7 +910,8 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
         }
 
-        if (id != AviatorGameId)
+        // The version's own numbers: its curve and its ceiling (Sun Phung ×100; Classic ×900, ordinary rounds held below its jackpot).
+        if (AviatorVersions.Find(id) is not { } version)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
@@ -928,13 +926,13 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request?.CrashRate is not { } rate || !CrashLevers.IsCrashRate(rate, SunPhungRules.Version) || request.Note is { Length: > MaxNoteLength })
+        if (request?.CrashRate is not { } rate || !CrashLevers.IsCrashRate(rate, version) || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         var outcome = await aviator.SetAsync(
-            (short)id, SunPhungRules.Curve, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+            (short)id, version.Curve, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
         return outcome.Result switch
         {
@@ -964,7 +962,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
         }
 
-        if (id != AviatorGameId)
+        if (AviatorVersions.Find(id) is null)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
