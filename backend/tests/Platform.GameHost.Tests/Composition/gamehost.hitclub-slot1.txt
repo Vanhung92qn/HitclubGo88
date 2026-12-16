@@ -552,16 +552,8 @@ Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.X
 Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
 Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
 Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
 Platform.GameHost.Games.XocDia.Classic.XocDiaClassicGame [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicGame
 Platform.GameHost.Games.XocDia.Classic.XocDiaClassicNarrator [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicNarrator
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions [key 2009] #0: Singleton instance Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions game 2009
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions [key 9] #0: Singleton instance Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions game 9
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable
-Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable
 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBetCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveBetCommand
 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotChatter #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotChatter
 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions #0: Singleton factory Platform.GameHost.Games.XocDia.Live.XocDiaLiveHosting -> Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions
@@ -578,8 +570,16 @@ Platform.GameHost.Games.XocDia.Live.XocDiaLiveUnsubscribeCommand #0: Singleton t
 Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTable #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTable
 Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTop #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTop
 Platform.GameHost.Games.XocDia.LiveSevenGates.XocDiaLiveSevenGatesGame #0: Singleton instance Platform.GameHost.Games.XocDia.LiveSevenGates.XocDiaLiveSevenGatesGame game 2306
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesBotChatter [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesBotChatter
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesBotChatter [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesBotChatter
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver
 Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesGame [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesGame
 Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesNarrator [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesNarrator
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesOptions [key 2009] #0: Singleton instance Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesOptions game 2009
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesOptions [key 9] #0: Singleton instance Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesOptions game 9
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesVirtualTable [key 2009] #0: Singleton factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesVirtualTable
+Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesVirtualTable [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesVirtualTable
 Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhBotChatter #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhBotChatter
 Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver #0: Singleton type Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver
 Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhJackpot #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhJackpot
@@ -1228,8 +1228,8 @@ IDrainParticipant #21: Platform.GameHost.Games.BauCua.BauCuaDriver
 IDrainParticipant #22: Platform.GameHost.Games.BauCua.BauCuaDriver
 IDrainParticipant #23: Platform.GameHost.Games.BauCua.BauCuaDriver
 IDrainParticipant #24: Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver
-IDrainParticipant #25: Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
-IDrainParticipant #26: Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
+IDrainParticipant #25: Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver
+IDrainParticipant #26: Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesDriver
 IDrainParticipant #27: Platform.GameHost.Games.RongHo.RongHoDriver
 IDrainParticipant #28: Platform.GameHost.Games.Aviator.AviatorDriver
 IDrainParticipant #29: Platform.GameHost.Games.Aviator.AviatorDriver
