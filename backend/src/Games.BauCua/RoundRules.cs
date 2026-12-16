@@ -37,9 +37,19 @@ public sealed record RoundOutcome(
 public static class RoundRules
 {
     /// <param name="bets">In placement order (ascending <see cref="PlacedBet.BetId"/>).</param>
-    public static RoundOutcome Settle(IReadOnlyList<PlacedBet> bets, Dice dice)
+    public static RoundOutcome Settle(IReadOnlyList<PlacedBet> bets, Dice dice) => Settle(bets, dice, []);
+
+    /// <summary>
+    /// <see cref="Settle(IReadOnlyList{PlacedBet}, Dice)"/> under the round's bonus cells (<see cref="BonusCell"/>,
+    /// docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.1): each bet is paid <see cref="Paytable.ReturnMultiple(Animal, Dice, IReadOnlyList{BonusCell})"/>.
+    /// No cells: the classic settlement, coin for coin.
+    /// </summary>
+    /// <param name="bets">In placement order (ascending <see cref="PlacedBet.BetId"/>).</param>
+    /// <param name="bonus">The round's cells, at most one a gate; none for a version without them.</param>
+    public static RoundOutcome Settle(IReadOnlyList<PlacedBet> bets, Dice dice, IReadOnlyList<BonusCell> bonus)
     {
         ArgumentNullException.ThrowIfNull(bets);
+        BonusCell.Valid(bonus, nameof(bonus));
         var winning = Gates.Winning(dice);
         var results = new List<BetResult>(bets.Count);
         var players = new SortedDictionary<long, (long Stake, long Returned)>();
@@ -64,7 +74,7 @@ public static class RoundRules
                 throw new ArgumentException($"Bet {bet.BetId} has an amount out of range: {bet.Amount}.", nameof(bets));
             }
 
-            var returned = Returned(bet, dice);
+            var returned = Returned(bet, dice, bonus);
             results.Add(new BetResult(bet.BetId, bet.PlayerId, bet.GateId, bet.Amount, returned));
             players.TryGetValue(bet.PlayerId, out var player);
             players[bet.PlayerId] = (checked(player.Stake + bet.Amount), checked(player.Returned + returned));
@@ -91,19 +101,30 @@ public static class RoundRules
     /// The most a bet of <paramref name="amount"/> on <paramref name="gateId"/> can ever get back: its animal on all three
     /// dice. Exact for every JavaScript-safe amount — what a bet's admission checks against the safe range.
     /// </summary>
-    public static Int128 MostReturned(int gateId, long amount)
+    public static Int128 MostReturned(int gateId, long amount) => MostReturned(gateId, amount, Paytable.HighestReturn);
+
+    /// <summary>
+    /// <see cref="MostReturned(int, long)"/> for a version whose bets can get back up to <paramref name="highestReturn"/> times
+    /// their stake (a bonus cell's 1 + profit): what its admission checks against the safe range.
+    /// </summary>
+    public static Int128 MostReturned(int gateId, long amount, int highestReturn)
     {
         if (!Gates.IsValid(gateId))
         {
             throw new ArgumentOutOfRangeException(nameof(gateId), gateId, "A gate id is 0 to 5.");
         }
 
-        return (Int128)amount * Paytable.HighestReturn;
+        if (highestReturn < Paytable.HighestReturn)
+        {
+            throw new ArgumentOutOfRangeException(nameof(highestReturn), highestReturn, "A bet can get back at least the classic odds' highest.");
+        }
+
+        return (Int128)amount * highestReturn;
     }
 
-    private static long Returned(PlacedBet bet, Dice dice)
+    private static long Returned(PlacedBet bet, Dice dice, IReadOnlyList<BonusCell> bonus)
     {
-        var multiple = Paytable.ReturnMultiple(Gates.Of(bet.GateId), dice);
+        var multiple = Paytable.ReturnMultiple(Gates.Of(bet.GateId), dice, bonus);
         if (multiple == 0)
         {
             return 0;

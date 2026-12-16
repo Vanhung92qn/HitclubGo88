@@ -28,4 +28,24 @@ public static class Paytable
         2 => 3,
         _ => HighestReturn,
     };
+
+    /// <summary>
+    /// <see cref="ReturnMultiple(Animal, Dice)"/> under a round's bonus cells (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.1): a cell on
+    /// <paramref name="gate"/> naming exactly as many dice as show its animal pays 1 + its profit INSTEAD of the multiple above; every
+    /// other case pays the multiple above. No cells: exactly the classic odds.
+    /// </summary>
+    public static int ReturnMultiple(Animal gate, Dice dice, IReadOnlyList<BonusCell> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        var shown = dice.CountOf(gate);
+        foreach (var cell in cells)
+        {
+            if (cell.Gate == gate && cell.Dice == shown)
+            {
+                return cell.ReturnMultiple;
+            }
+        }
+
+        return ReturnMultiple(gate, dice);
+    }
 }

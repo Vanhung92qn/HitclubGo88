@@ -14,9 +14,17 @@ public static class AutoLose
     /// The dice that keep the house the most over <paramref name="bets"/>, a tie broken by <paramref name="tieBreak"/>.
     /// The caller forces this result and settles against it (so what the player sees equals what is paid).
     /// </summary>
-    public static Dice Worst(IReadOnlyList<PlacedBet> bets, IRandomSource tieBreak)
+    public static Dice Worst(IReadOnlyList<PlacedBet> bets, IRandomSource tieBreak) => Worst(bets, [], tieBreak);
+
+    /// <summary>
+    /// <see cref="Worst(IReadOnlyList{PlacedBet}, IRandomSource)"/> once the round's bonus cells are known
+    /// (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.3): the house's net is the settlement's under those cells, so a cell is avoided
+    /// exactly when paying it would cost the house. A cell pays on a count of dice, so the order of the dice still changes nothing.
+    /// </summary>
+    public static Dice Worst(IReadOnlyList<PlacedBet> bets, IReadOnlyList<BonusCell> bonus, IRandomSource tieBreak)
     {
         ArgumentNullException.ThrowIfNull(bets);
+        BonusCell.Valid(bonus, nameof(bonus));
         ArgumentNullException.ThrowIfNull(tieBreak);
 
         long best = long.MinValue;
@@ -29,7 +37,7 @@ public static class AutoLose
                 for (var c = b; c < Gates.Count; c++)
                 {
                     var dice = new Dice((Animal)a, (Animal)b, (Animal)c);
-                    var net = RoundRules.Settle(bets, dice).HouseNet;
+                    var net = RoundRules.Settle(bets, dice, bonus).HouseNet;
                     if (net > best)
                     {
                         best = net;

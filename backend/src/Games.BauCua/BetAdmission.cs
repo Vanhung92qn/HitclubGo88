@@ -55,6 +55,15 @@ public sealed record GateLimits
     private readonly long[] _limits;
 
     public GateLimits(IReadOnlyList<long> limits)
+        : this(limits, Paytable.HighestReturn)
+    {
+    }
+
+    /// <summary>
+    /// The limits of a version whose bets can get back up to <paramref name="highestReturn"/> times their stake (a bonus cell's
+    /// 1 + profit, docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.2): every return they allow stays JavaScript-safe at that multiple.
+    /// </summary>
+    public GateLimits(IReadOnlyList<long> limits, int highestReturn)
     {
         ArgumentNullException.ThrowIfNull(limits);
         if (limits.Count != Gates.Count)
@@ -64,15 +73,19 @@ public sealed record GateLimits
 
         for (var gateId = 0; gateId < limits.Count; gateId++)
         {
-            // Every return a limit allows stays JavaScript-safe (RoundRules.MostReturned is stake x 4).
-            if (limits[gateId] < 1 || RoundRules.MostReturned(gateId, limits[gateId]) > MoneyLimits.MaxAbsoluteAmount)
+            // Every return a limit allows stays JavaScript-safe (RoundRules.MostReturned is stake x the highest return).
+            if (limits[gateId] < 1 || RoundRules.MostReturned(gateId, limits[gateId], highestReturn) > MoneyLimits.MaxAbsoluteAmount)
             {
                 throw new ArgumentOutOfRangeException(nameof(limits), limits[gateId], $"Gate {gateId}'s limit is out of range.");
             }
         }
 
         _limits = [.. limits];
+        HighestReturn = highestReturn;
     }
+
+    /// <summary>The most a coin staked can get back under these limits' version: what each limit was checked at.</summary>
+    public int HighestReturn { get; }
 
     /// <summary>The proposed per-gate cap (owner Q5, 2026-10-15): 100,000,000 on each gate.</summary>
     public static GateLimits Default { get; } = new([.. Enumerable.Repeat(100_000_000L, Gates.Count)]);
