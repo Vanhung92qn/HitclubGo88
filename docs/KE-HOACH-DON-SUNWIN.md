@@ -1,6 +1,8 @@
 # Kế hoạch dọn mã chỉ-Sunwin khỏi HitclubGo88
 
-**Trạng thái: BẢN NHÁP — chờ chủ dự án duyệt (mục 6).** Chưa sửa mã nào theo kế hoạch này.
+**Trạng thái: ĐÃ DUYỆT (chủ dự án, 2026-12-17) theo cả bốn khuyến nghị ở mục 6** — DB phương án A; giữ 302/327/2305/2306; bỏ
+407/13/218/slot cc30/420; các làn game làm tiếp ở bước 0–2, dừng ngắn ở bước 3–4. Kèm lời dặn của chủ: kiến trúc đã chốt thì làm
+cho chuẩn, code sạch, không thành bãi rác — thành mục 9 (trạng thái cuối) và bước 6.
 
 - Soạn 2026-12-17 trên main `f3534b52`. Một agent soạn (chỉ đọc), lead soát và sửa (mục 8).
 - Bản kiểm kê làm đầu vào: `docs/soat/KIEM-KE-SUNWIN-2026-12-17.md`, đọc ở `745c2641`. Từ đó tới main hiện tại chỉ thêm một mục nhật ký.
@@ -137,7 +139,7 @@ Các biến thể bài 1/2/4/5/7/8 sang bước 3, vì `SunwinTables` còn trỏ
 
 ### Bước 4 — database
 
-Theo phương án chủ chọn ở mục 3.
+Theo phương án A (chủ chọn 17/12, mục 3).
 
 ### Bước 5 — triển khai, công cụ, tài liệu (hai làn)
 
@@ -154,6 +156,17 @@ Theo phương án chủ chọn ở mục 3.
   - `docs/README.md` mục 3 thành danh mục game của cổng;
   - `docs/cong/README.md`.
   - → Kiểm: `doc_refs` sạch.
+
+### Bước 6 — đóng sổ: đạt trạng thái cuối ở mục 9 (một làn, sau bước 5)
+
+Mục đích: mọi thứ của thời "nhiều cổng / nhiều dây" phải biến mất, không chỉ phần chỉ-Sunwin.
+
+| # | Việc | Kiểm bằng hiện vật |
+|---|---|---|
+| 6.1 | Đổi tên các khái niệm chỉ có nghĩa khi có nhiều dây: thư mục và namespace `Dialects`, tiền tố `SimmsJson*`, `GenerationB*`/"đời B". Tên mới lấy theo khái niệm game (tra `docs/THUAT-NGU.md`, thêm dòng mới). Một commit đổi tên thuần, không đổi hành vi | Golden chỉ đổi tên; build và test giữ nguyên số bài |
+| 6.2 | Comment trong mã nói mã LÀM GÌ BÂY GIỜ, không kể lịch sử ("Portal patch", "lead 14/12", "trước đây Sunwin…"). Lịch sử nằm ở nhật ký và git | Danh sách cho phép rỗng hoặc có lý do từng dòng; `RetiredNamesTests` thêm các cụm từ đã nghỉ |
+| 6.3 | Không để lại vật thừa: cờ cấu hình không ai đọc, interface một bản cài, lớp bọc tương thích, tệp không ai tham chiếu, test chỉ còn kiểm thứ đã bỏ | Bài kiến trúc liệt kê thứ không ai tham chiếu (đếm, đòi thấy một mục biết trước) |
+| 6.4 | `CLAUDE.md` và `docs/README.md` viết lại cho MỘT sản phẩm Hitclub + Go88; tài liệu của thời cũ vào `docs/lich-su/` với một dòng nói vì sao | `doc_refs` sạch; chủ duyệt `CLAUDE.md` |
 
 ---
 
@@ -254,7 +267,8 @@ Ngoài phạm vi đợt này, giữ nguyên: giftcode, xác minh SĐT/Telegram, 
 | 3 | 3–4 | 3.1 chia 2 làn; 3.2 + 3.4 một làn; 3.3 một làn |
 | 4 (A) | 1–2 + 2 vòng soát | 1, chạy một mình |
 | 5 | 2–3 | 2 |
-| **Tổng** | **khoảng 20–24 phiên** | **tối đa 4 làn** |
+| 6 | 1–2 | 1 |
+| **Tổng** | **khoảng 21–26 phiên** | **tối đa 4 làn** |
 
 Lead gộp tuần tự. Lịch khoảng 2 tuần (đo lại sau bước 1).
 
@@ -265,3 +279,21 @@ Lead gộp tuần tự. Lịch khoảng 2 tuần (đo lại sau bước 1).
 - **0.1 sửa:** bản nháp đề xuất sao lưu + restore-drill, trái quyết định "không sao lưu" của chủ (11/12). Đổi thành tag + số đếm 0.2 + thử migration trên bản chép DB trong container test (đó là cách test, không phải chế độ sao lưu).
 - **Số gid khớp:** 46 bỏ + 14 nguồn Sunwin giữ = 60 gid Sunwin trên DB cổng; cộng 20 bản cổng = 80.
 - **Không chồng việc với làn sảnh** (`lobby/real-like`, 17/12): làn đó sửa `SimmsJsonProfile`/`SimmsJsonLobby` và JSON sảnh, đều thuộc phần giữ.
+- **Mốc:** tag `truoc-don-sunwin` đặt trên main ngay trước khi bắt đầu (lệnh `git tag` ghi trong nhật ký). Dải số cho đợt dọn: V730–V749, dấu EF `20261221000000`–`20261221999999`; lead chia cho từng gói khi giao.
+
+---
+
+## 9. Trạng thái cuối — kiến trúc chốt, không đổi nữa
+
+Chủ dự án dặn (17/12): dự án đã đổi kiến trúc nhiều lần; từ nay chốt độc lập thì phải làm cho chuẩn để mã sạch. Vì vậy đây là kiến
+trúc ĐÍCH. Muốn đổi điều nào dưới đây phải có quyết định mới của chủ, ghi trong nhật ký, kèm kế hoạch — không đổi dần theo từng làn.
+
+1. **Một sản phẩm, hai bản triển khai.** Repo là Hitclub + Go88. Mã giống nhau; `hitclub` và `go88` khác nhau chỉ ở dữ liệu: công tắc
+   game trong DB, cấu hình theo client (`configName`), `.env`/compose. Không `if (portal == …)` trong nghiệp vụ.
+2. **Một dây** (JSON của client Simms đời B, cộng MessagePack nơi client dùng). Không tầng "phương ngữ", không interface chỉ có một bản cài.
+3. **Game là một khối cắm** (`IHostModule` + đối soát + admin + migration + test của nó). Thêm game = thêm một khối; bỏ game = xoá một
+   khối và một dòng đăng ký. Họ game và bản game theo `CLAUDE.md` §2.
+4. **Đường tiền không đổi:** sổ cái, sáu bảo đảm và các quy tắc của `CLAUDE.md` §3 giữ nguyên; đợt dọn chỉ bỏ, không viết lại tiền.
+5. **Live** chỉ là phía nhận relay; nguồn ở nơi khác.
+6. **Sạch nghĩa là kiểm được:** không tên đã nghỉ (`RetiredNamesTests`), không vật thừa (bước 6.3), comment nói hiện tại, tài liệu
+   khớp mã (`doc_refs`), golden khoá thành phần của host.

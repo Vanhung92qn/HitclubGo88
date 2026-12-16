@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Chủ duyệt kế hoạch dọn mã chỉ-Sunwin; bot và đám đông hai cổng; sảnh khác bản thật vì profile
+
+- **Kế hoạch dọn** (`KE-HOACH-DON-SUNWIN.md`): chủ duyệt cả bốn khuyến nghị.
+  - DB phương án A.
+  - Giữ 302, 327, 2305, 2306.
+  - Bỏ 407, 13, 218, slot cc30, 420.
+  - Các làn game làm tiếp ở bước 0–2, dừng ngắn ở bước 3–4.
+- **Lời dặn của chủ:** kiến trúc đã chốt thì làm cho chuẩn, code sạch, không thành bãi rác. Lead thêm vào kế hoạch:
+  - mục 9: kiến trúc đích; muốn đổi phải có quyết định mới của chủ;
+  - bước 6: đóng sổ, gồm đổi tên khái niệm đa dây, comment nói hiện tại, không vật thừa, `CLAUDE.md` viết lại.
+- **Mốc:** tag `truoc-don-sunwin` đặt trên main ngay sau mục này (`git tag truoc-don-sunwin <commit của mục này>`). Dải số cho đợt dọn:
+  V730–V749, dấu EF `20261221*`.
+- **Bot và đám đông** (chủ bảo làm như Sunwin). Lệnh worker trên mỗi cổng:
+  - `create-crowd 25000`;
+  - `create-bots 450 20000000 500000000`;
+  - `create-crowd-pools 100 1000000000`;
+  - `crowd-settings set 100`: `peak_stake 750000000`, `big_entries_peak 3`, `enabled true`.
+
+  Kiểm bằng DB: `identity.player` theo kind là 1/450/25 002 ở cả Hitclub, Go88 và Sunwin. Log gamehost có dòng
+  "Tài Xỉu crowd: topped up 2 pool(s)". `reconcile` sạch ở cả hai cổng.
+- **Sảnh khác bản thật: do profile, không do dịch ngược.**
+  - Lead mở trang thật (chưa đăng nhập) và móc `JSON.parse` bằng initScript để đọc profile đã giải mã:
+    - Go88: `play.go88me.one`;
+    - Hitclub: `v.hitclub.ruhr` chuyển sang `v.hitclub.film`; `web.hit.club` và `v.hitclub.dealer` bị từ chối kết nối từ máy này.
+  - Cả hai trang thật gửi:
+    - `themeConfig {themeType: 3}` (Noel);
+    - `bannerInfo` 7 banner, ảnh ở `/banner/*` của họ, đa số quảng cáo cá cược thể thao (`sbt_1004`);
+    - `configLobby` 76 ô, kèm `configJackpotsNode`.
+  - Profile của ta không gửi theme hay banner. `configLobby` của ta là bản đóng gói cũ trong client cộng các ô C5. Hệ quả:
+    - ô banner đầu trống;
+    - thứ tự Go88 sai;
+    - số hũ bảng Nổ Hũ tràn ra ngoài.
+  - Làn `lobby/real-like` đang chép các khoá hiển thị. Ảnh banner tự host, CSP giữ 0 tài nguyên ngoài. Bỏ các banner trận bóng có hạn.
+    Sáu bàn C5 mà bản thật không có thì dời xuống cuối tab LIVE.
+  - Chưa làm ở đợt này: số hũ thật, chữ chạy thắng lớn.
+
 ## 2026-12-17 — Lead: phát hành hai bản client ứng viên — sảnh Hitclub/Go88 hết trống
 
 - **Việc**: chủ báo sảnh hai cổng không có biểu tượng game nào nên không thử được game. Nguyên nhân là bản client, không phải máy chủ:
