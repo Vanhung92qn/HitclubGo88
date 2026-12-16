@@ -147,6 +147,25 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, played.Pop.Id, $"player {played.A.Id} bet 10000 on the gate, its real player's share holds a stake of 10001");
     }
 
+    [Fact]
+    public async Task Two_players_on_the_popped_gate_with_another_stake_are_reported_in_their_order()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PopAsync(
+            db, pop => JackpotResharing.Sql(pop.Pop.Id, pop.Pop.Amount!.Value, (pop.A.Id, 10_001), (pop.B.Id, 30_001)), rows: 2);
+        var (reconciler, _) = CreateReconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        // a was made before b: the lower id first, on the same pop.
+        Assert.True(played.A.Id < played.B.Id);
+        Assert.Collection(
+            report.Violations,
+            v => Assert.Contains($"player {played.A.Id} bet 10000 on the gate, its real player's share holds a stake of 10001", v.Detail, StringComparison.Ordinal),
+            v => Assert.Contains($"player {played.B.Id} bet 30000 on the gate, its real player's share holds a stake of 30001", v.Detail, StringComparison.Ordinal));
+        Assert.All(report.Violations, v => Assert.Equal((ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, (long?)played.Pop.Id), (v.Check, v.Subject)));
+    }
+
     /// <summary>
     /// A round of 2012 that popped an ask of Crab: a on Crab 10,000 and Deer 5,000, b on Crab 30,000, c on Fish 20,000. Closed — the
     /// pop shares a's 10,000 and b's 30,000 and lays the four cells on Crab —, then <paramref name="beforeSettlement"/> (if any)

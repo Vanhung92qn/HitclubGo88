@@ -148,7 +148,8 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
     // 2012's (version 2) shares with every bet on the gate (BauCuaRoundStore.CloseFourReelsJackpotAsync); 16's and 12's (version 1)
     // pop only a round without a position, so neither side has a row; 3012 has no jackpot. The pop is joined to its round by the
     // round's id AND game (a jackpot_pop's round_id is of its game's own table). Read while the round is kept: a compaction deletes
-    // the round with its bets (V590), and the pop's shares stay; a kept round whose bets are gone is reported, not passed over.
+    // the round with its bets (V590), and the pop's shares stay; a kept round whose bets are gone is reported, not passed over. One
+    // row a player, in the pop's then the player's order: a report read twice lists them alike.
     private static readonly string BauCuaPopWalletsSql = $$"""
         SELECT p.id,
                format('Bau Cua jackpot pop %s (game %s, round %s, gate %s): player %s bet %s on the gate, its real player''s share holds a stake of %s',
@@ -167,7 +168,7 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
                              WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
          WHERE p.status = {{(short)JackpotPopStatus.Popped}}
            AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
-         ORDER BY p.id
+         ORDER BY p.id, d.player_id
          LIMIT $1
         """;
 
