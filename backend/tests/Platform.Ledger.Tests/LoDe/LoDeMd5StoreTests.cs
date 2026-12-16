@@ -98,21 +98,25 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
 
     /// <summary>
     /// The database holds the commitment to its string (ck_lode_draw_commitment): a row whose md5 is not the md5 of its draw key, sheet
-    /// and key is refused even from the runtime role, whatever the code would write. Mutation: drop the constraint ⇒ red.
+    /// and key is refused even from the runtime role, whatever the code would write. Mutation: drop the constraint ⇒ red. And it holds
+    /// one open draw per stream (uq_lode_draw_open_stream_md5), whatever the store checks before it inserts — the guard when two drivers
+    /// race. Mutation: make the index not unique ⇒ red.
     /// </summary>
     [Fact]
-    public async Task The_database_refuses_an_md5_that_is_not_its_strings_and_a_scheduled_draw_of_another_game()
+    public async Task The_database_refuses_an_md5_that_is_not_its_strings_a_scheduled_draw_of_another_game_and_a_second_open_draw_of_a_stream()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await Md5World.CreateAsync(db);
         var numbers = string.Join(",", LoDeWorld.North28Oct2026.Numbers.Select(n => $"'{n}'"));
         const string Key = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
-        var origin = $"#20261216-0900{{{string.Join('-', LoDeWorld.North28Oct2026.Numbers)}}}{Key}";
-        string Insert(short game, short status, string md5) =>
+        const string NextKey = "20261216-0901";
+        static string OriginOf(string drawKey) => $"#{drawKey}{{{string.Join('-', LoDeWorld.North28Oct2026.Numbers)}}}{Key}";
+        var origin = OriginOf("20261216-0900");
+        string Insert(short game, short status, string md5, string drawKey = "20261216-0900", string stream = "1") =>
             $"""
              INSERT INTO game.lode_draw (game_id, stream, draw_key, business_day, region, opens_at, closes_at, settles_at, status,
                                          sheet, sheet_from, drawn_at, commit_key, md5)
-             VALUES ({game}, '1', '20261216-0900', '2026-12-16', 1, now() - interval '1 second', now() + interval '1 minute',
+             VALUES ({game}, '{stream}', '{drawKey}', '2026-12-16', 1, now() - interval '1 second', now() + interval '1 minute',
                      now() + interval '1 minute', {status}, ARRAY[{numbers}], 1, now(), '{Key}', '{md5}')
              """;
 
@@ -137,6 +141,12 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
         var closing = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db,
             $"UPDATE game.lode_draw SET status = 2, closed_at = clock_timestamp(), md5 = '{Md5Hex(origin + "x")}' WHERE game_id = 2303"));
         Assert.Equal("GAM02", closing.SqlState);
+
+        // A second open draw of the stream is refused by the database; on another stream it goes in, so the refusal was the index's.
+        var second = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db, Insert(Game, 1, Md5Hex(OriginOf(NextKey)), NextKey)));
+        Assert.Equal(("23505", "uq_lode_draw_open_stream_md5"), (second.SqlState, second.ConstraintName));
+        await AppAsync(db, Insert(Game, 1, Md5Hex(OriginOf(NextKey)), NextKey, stream: "3"));
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_draw WHERE game_id = 2303 AND status = 1"));
     }
 
     /// <summary>

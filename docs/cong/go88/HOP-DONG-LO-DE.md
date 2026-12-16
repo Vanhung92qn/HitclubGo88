@@ -1,7 +1,7 @@
 # Hợp đồng dây — Lô Đề và Lô Đề Siêu Tốc đời B (Go88, Hitclub; lối vào `vgld_1005`, `mn_1005`)
 
-Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã. Lead đã chốt câu 1 và câu 3 (mục 15);
-câu 2 chờ chủ.
+Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Mã phần 2303: `docs/NHAT-KY.md` 16/12.
+Lead đã chốt câu 1 và câu 3 (mục 15); câu 2 chờ chủ.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Cấu hình và quy ước chung · 3 Lô Đề: REST · 4 Lô Đề: Nuôi số ·
 5 Siêu Tốc: REST · 6 Siêu Tốc: socket riêng · 7 Siêu Tốc: MD5 và không lộ · 8 Siêu Tốc: Nuôi số · 9 Chat trên socket mini ·

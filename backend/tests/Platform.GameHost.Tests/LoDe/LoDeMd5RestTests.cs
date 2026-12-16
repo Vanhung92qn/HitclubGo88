@@ -31,7 +31,7 @@ namespace Platform.GameHost.Tests.LoDe;
 /// Siêu Tốc MD5's REST (LoDeMd5Rest; docs/cong/go88/HOP-DONG-LO-DE.md §5, §8) and its sockets' narrator (§6.2) answered by the host's own
 /// pipeline from draws on real PostgreSQL. The "không lộ" check (§7, CLAUDE.md §4): nothing a client can read tells the sheet or the
 /// key of a draw before it is SETTLED — its md5 alone — and once it is settled every call tells it whole, the md5 the md5 of the origin.
-/// Mutations: let the results read an open draw, or the board carry the open draw's sheet ⇒ red.
+/// Mutations: let the results, the search or the statistics read an open draw, or the board carry the open draw's sheet ⇒ red.
 /// </summary>
 public sealed class LoDeMd5RestTests(PostgresFixture fixture)
 {
@@ -145,6 +145,8 @@ public sealed class LoDeMd5RestTests(PostgresFixture fixture)
         };
         Assert.Equal("""{"records":[],"page":{"last":1,"size":0}}""", told[0]);
         Assert.Equal("[]", told[2]);
+        // The statistics count no draw yet: the same as a stream that has none. They count numbers, so a leak shows no key or special.
+        Assert.Equal(await GetAsync(client, "/lodestmd5/games/3/stats?size=10"), told[3]);
         Assert.Equal("RUNNING", JsonNode.Parse(told[4])!["records"]![0]!["status"]!.GetValue<string>());
         var welcome = JsonNode.Parse(told[5])!;
         Assert.Equal((open.Draw.DrawKey, open.Md5), (welcome["cr"]!["no"]!.GetValue<string>(), welcome["cr"]!["md5"]!.GetValue<string>()));
