@@ -21,8 +21,8 @@ namespace Platform.Ledger.Tests.Operations;
 /// </summary>
 public sealed class RemoveLiveGamesMigrationTests(PostgresFixture fixture)
 {
-    /// <summary>V730, the newest migration before V736.</summary>
-    private const string BeforeV736 = "20261221010000_RemoveSunRongQilinXeng";
+    /// <summary>V732, the newest migration before V736.</summary>
+    private const string BeforeV736 = "20261221030000_RemoveSlotGames";
 
     /// <summary>V736: the end these tests were written for.</summary>
     private const string V736 = "20261221070000_RemoveLiveGames305306325329";
