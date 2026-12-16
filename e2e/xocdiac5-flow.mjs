@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The two C5 Xóc Đĩa pages on the REAL client, on this machine (docs/THIET-KE-XOC-DIA-C5.md §9, G4): run by e2e/xocdiac5-local.mjs, one game a
-// run — Xóc Đĩa Techplay (gid 321, bundle c5-xocdialivestream) or Xóc Đĩa Jackpot (gid 329, bundle c5-xocdiajackpot), E2E_GAME. A first fake
+// The C5 Xóc Đĩa page on the REAL client, on this machine (docs/THIET-KE-XOC-DIA-C5.md §9, G4): run by e2e/xocdiac5-local.mjs — Xóc Đĩa
+// Techplay (gid 321, bundle c5-xocdialivestream), E2E_GAME. A first fake
 // Dealer round ("2": two red faces) is laid and revealed before the page comes (its history is not empty). Then one player boots the client,
 // signs up through the lobby's RegisterPopup, opens the game from the lobby (LobbyViewController.playGame, patches #43/#44: the lobby's own
 // session is the page's login), and plays a second fake round (live-fake-round <gid> --result 3: three red faces, Lẻ and 3 Đỏ win):
@@ -9,14 +9,12 @@
 //     the balance label what the ledger holds;
 //   * a line in the chat comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told
 //     DEALER_TIPS naming the round's dealer ("10000-<dealer>", Live polish #1); the chat box shows the line, then the tip, each once (patches #43/#44); the tip ranking (114) lists the player;
-//   * 329 only: the round's two jackpot meters (written into the Dealer's round as the feed writes them) reach the page's meter labels, the
-//     round's slot never while betting, and with the result (the reels stop, no pop); the jackpot history (219) is answered (117);
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
-//   * the Dealer's three red faces: 101 "result" "3"; 104 tells the page {odd, 3_red} at the version's own gross rates (321: 1.96, 3.7 —
-//     329: 1.95, 3.9), the page shows what came back, lights Lẻ and 3 Đỏ, and its balance label is the ledger's;
+//   * the Dealer's three red faces: 101 "result" "3"; 104 tells the page {odd, 3_red} at the game's gross rates (1.96, 3.7), the page
+//     shows what came back, lights Lẻ and 3 Đỏ, and its balance label is the ledger's;
 //   * the bet history (106) has the round's two gates; the win ranking (REST, the game host's) lists the player's day net;
 //   * the video page (a stand-in, below) shows the round's number and its betting countdown, a second at a time, and "00" once the
-//     betting is over (patch #43 for 321; 329's own);
+//     betting is over (patch #43);
 //   * no page error but the video's, every frame of both sockets JSON, no request off the site.
 // With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone, and that
 // guests stand at the table (101's players above ours).
@@ -34,11 +32,10 @@ import { chromium } from 'playwright';
 
 const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
 const GAME = Number(process.env.E2E_GAME ?? 321);
-// Each version as the page and our host name it (XocDiaC5LiveHosting, XocDiaC5JackpotHosting; Define.ts:415 of the lobby), and its rates
-// (XocDiaC5LiveRules, XocDiaC5JackpotRules: 10 000 on Lẻ and 20 000 on 3 Đỏ back).
+// The game as the page and our host name it (XocDiaC5LiveHosting; Define.ts:415 of the lobby), and its rates (XocDiaC5LiveRules: 10 000
+// on Lẻ and 20 000 on 3 Đỏ back).
 const VERSIONS = {
-  321: { prefix: 'C5XDL', table: '77786', room: 'xocdia_77786', odd: 19_600, threeRed: 74_000, jackpot: false },
-  329: { prefix: 'C5XDLJP', table: '77785', room: 'xocdia_77785', odd: 19_500, threeRed: 78_000, jackpot: true },
+  321: { prefix: 'C5XDL', table: '77786', room: 'xocdia_77786', odd: 19_600, threeRed: 74_000 },
 };
 const V = VERSIONS[GAME];
 const GATES = ['even', 'odd', '0_red', '1_red', '2_red', '3_red', '4_red'];
@@ -48,14 +45,10 @@ const JOIN_TIMEOUT_MS = 90_000;
 const BET_SECONDS = 45;                     // the fake Dealer round's betting time: ours closes 3 s before it
 const RESULT_TIMEOUT_MS = 90_000;
 const VIRTUAL = process.env.E2E_VIRTUAL === '1';
-// 329: the meters and the slot written into the Dealer's round while it is open, as the feed writes them (LiveRoundStore.RecordJackpotAsync).
-const GRAND = 625_005_250;
-const MINOR = 11_743_270;
-const SLOT = 'minorJP,2,5,1_red';
 // The video: no ticket is minted on this machine, so the stream token's answer is the test's, and its page a stand-in on the site holding
 // what the operator's page says to the client, word for word: the overlay and its hooks of c5_xdlivejp_withautoplay_0_s.html as served on
-// 2026-11-17 (lines 274-277, 319-328, 481-488) — the page both versions play on (321's own, c5_xocdialive_withautoplay_03w.html, is gone:
-// 404; C5GameOptions.All). What it shows is what the client told it.
+// 2026-11-17 (lines 274-277, 319-328, 481-488) — the page 321 plays on (its own, c5_xocdialive_withautoplay_03w.html, is gone: 404;
+// C5GameOptions.All). What it shows is what the client told it.
 const VIDEO_PAGE = '/__e2e/video/c5_xdlivejp_withautoplay_0_s.html';
 const VIDEO_STAND_IN = `<!doctype html><html><head><meta charset="utf-8"></head><body style="background:#000;color:#F9D3A4">
   <div onmousedown="return false" draggable="false" id="bgCountDown">
@@ -88,7 +81,7 @@ const VIDEO_STAND_IN = `<!doctype html><html><head><meta charset="utf-8"></head>
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
 if (!V || !baseUrl || !artifacts || !process.env.E2E_PG || !process.env.E2E_WORKER_DLL || !process.env.E2E_WORKER_ENV) {
-  console.error('E2E_GAME (321 or 329), BASE_URL, E2E_ARTIFACTS_DIR, E2E_PG, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/xocdiac5-local.mjs)');
+  console.error('E2E_GAME (321), BASE_URL, E2E_ARTIFACTS_DIR, E2E_PG, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/xocdiac5-local.mjs)');
   process.exit(2);
 }
 
@@ -162,9 +155,7 @@ const balanceOf = (username) => Number(psql(`SELECT a.balance FROM ledger.accoun
 // One fake Dealer round by the worker's own command: it opens, waits its betting time and the reveal, then reveals.
 function layFakeRound(result, betSeconds, revealAfter) {
   const dll = process.env.E2E_WORKER_DLL;
-  // 329's results carry its slot's lightning (live-core-15: never recorded without one); this slot names no multiplier: an empty one.
-  const lightning = GAME === 329 ? ['--lightning', ''] : [];
-  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter), ...lightning],
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
     { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
   const fake = { result, out: '', err: '', code: null };
   child.stdout.on('data', (data) => { fake.out += data; });
@@ -210,7 +201,6 @@ function pageHelpers(prefix) {
       const user = this.component(`${prefix}UserInfo`);
       const win = this.any(`${prefix}MoneyWinNoti`);
       const chat = this.any(`${prefix}ChatController`);
-      const meters = this.any(`${prefix}JackpotViewController`);   // registered as C5XDLJPJackpotViewController (its file has an underscore)
       return {
         open: Boolean(this.component(`${prefix}TableManager`)),
         state: data ? data.getGameState() : null,
@@ -222,8 +212,6 @@ function pageHelpers(prefix) {
         money: user ? this.digits(this.text(user._labelMoney)) : null,
         won: win ? this.text(win._labelMoneyWin) : null,
         chat: chat ? chat.chatArray.map((line) => ({ name: line.displayName, message: line.message })) : [],
-        grand: meters && meters.grandJP ? this.digits(meters.grandJP.string) : null,
-        minor: meters && meters.minorJP ? this.digits(meters.minorJP.string) : null,
         gates: this.tables().map((t) => ({
           name: t.resultType,
           mine: this.digits(this.text(t.tableBet._labelBetValue)),
@@ -264,7 +252,6 @@ function pageHelpers(prefix) {
     askHistory() { this.any(`${prefix}HistoryBetPopup`).requestBetHistory(); return true; },
     askRanking() { const p = this.any(`${prefix}RankPopup`); p._data = []; p.requestRanking(); return true; },
     ranking() { const p = this.any(`${prefix}RankPopup`); return p ? p._data.map((row) => ({ name: row.playerName, total: row.moneyWin })) : []; },
-    askJackpotHistory() { this.cls(`${prefix}NetWorkHandler`).getInstance().getJackpotHistory(1); return true; },
   };
 }
 
@@ -376,17 +363,6 @@ async function main() {
       && Number(later?.countDown) < Number(counting.last.countDown) && Number(later?.countDown) > 0, { counting, later }) && ok;
     const closesAt = Date.parse(psql(`SELECT to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.live_bet_round WHERE game_id = ${GAME} AND session_id = ${session}`));
 
-    if (V.jackpot) {
-      // The feed's jackpot sighting of the open round (two meters, the slot), as the owner's database role writes it here.
-      psql(`UPDATE game.live_round SET jackpot_amount = ${GRAND}, jackpot_amount_minor = ${MINOR}, jackpot_raw = '${SLOT}'
-             WHERE game_id = ${GAME} AND session_id = ${session} AND phase = 1`);
-      const meters = await waitUntil(() => rec.gameIn(101).find((f) => f.frame.roundNumber === session && f.frame.jackpotAmounts), STEP_TIMEOUT_MS);
-      ok = rec.step('329: the two meters reach 101 (jackpotAmounts), and the page\'s meter labels show them', meters?.frame.jackpotAmounts?.grandJP === GRAND
-        && meters?.frame.jackpotAmounts?.minorJP === MINOR && await waitFor(page, ({ grand, minor }) => {
-        const t = window.__xd.table();
-        return t.grand === grand && t.minor === minor;
-      }, { grand: GRAND, minor: MINOR }, STEP_TIMEOUT_MS), { meters: meters?.frame, table: await table() }) && ok;
-    }
 
     // 10 000 on Lẻ, then two 10 000 chips on 3 Đỏ, through the chip panel and the gates.
     await page.evaluate(() => window.__xd.chooseChip(10_000) && window.__xd.tap('odd'));
@@ -408,10 +384,6 @@ async function main() {
     } else {
       ok = rec.step('guests stand at the table: 101 counts players beyond ours and money beyond ours', Boolean(await waitUntil(() => rec.gameIn(101).find((f) => f.frame.roundNumber === session
         && f.frame.players > 1 && Object.values(f.frame.tableBets ?? {}).reduce((a, b) => a + b, 0) > 30_000), STEP_TIMEOUT_MS)), rec.gameIn(101).slice(-2).map((f) => f.frame)) && ok;
-    }
-    if (V.jackpot) {
-      ok = rec.step('329: no slot while betting (101 betting never carries jackpot)',
-        rec.gameIn(101).filter((f) => f.frame.state === 'betting').every((f) => !('jackpot' in f.frame) && !('isJackpot' in f.frame)), rec.gameIn(101).slice(-1).map((f) => f.frame)) && ok;
     }
     await shot('2-bets');
 
@@ -453,10 +425,6 @@ async function main() {
       { shown: shown?.frame, fakes: rec.fakes.map(({ done, ...f }) => f) }) && ok;
     const over = await waitForOverlay(page, (o) => o.session === `#${session}` && o.countDown === '00', STEP_TIMEOUT_MS);
     ok = rec.step('the video page\'s countdown is "00" once the betting is over, the round\'s number stays', over.ok, over) && ok;
-    if (V.jackpot) {
-      ok = rec.step('329: the round\'s slot comes with the result, no pop', JSON.stringify(shown?.frame.jackpot) === JSON.stringify(SLOT.split(','))
-        && shown?.frame.isJackpot === false, shown?.frame) && ok;
-    }
     const won = await waitUntil(() => rec.gameIn(104).find((f) => f.frame.result === '3'), RESULT_TIMEOUT_MS);
     ok = rec.step(`104 tells the page what each gate brought back: Lẻ ${V.odd}, 3 Đỏ ${V.threeRed}`, won?.frame.win?.odd === V.odd && won?.frame.win?.['3_red'] === V.threeRed
       && Object.keys(won?.frame.win ?? {}).length === 2, won?.frame) && ok;
@@ -484,12 +452,6 @@ async function main() {
     ok = rec.step(`the win ranking lists the player with its net of the day, ${net}`, await waitFor(page, ({ name, net }) => window.__xd.ranking()
       .some((row) => row.name === name && row.total === net), { name: player.displayName, net }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__xd.ranking())) && ok;
 
-    if (V.jackpot) {
-      const before = rec.gameIn(117).length;
-      await page.evaluate(() => window.__xd.askJackpotHistory());
-      const pops = await waitUntil(() => rec.gameIn(117)[before], STEP_TIMEOUT_MS);
-      ok = rec.step('329: the jackpot history (219) is answered: 117, no pop of the Dealer yet', pops?.frame.history?.count === 0 && Array.isArray(pops?.frame.history?.docs), pops?.frame) && ok;
-    }
     await fake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);

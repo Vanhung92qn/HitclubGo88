@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// Runs e2e/volta-flow.mjs (Volta, gid 313, the bundle volta_game) or e2e/volta-s-flow.mjs (Volta S, gid 325, the bundle volta_balance) on
-// this machine (docs/THIET-KE-VOLTA.md §B.6 G4; nothing leaves it) — e2e/rongholive-local.mjs's harness: a database of its own on the test
+// Runs e2e/volta-flow.mjs (Volta, gid 313, the bundle volta_game) on this machine (docs/THIET-KE-VOLTA.md §B.6 G4; nothing leaves it) — e2e/rongholive-local.mjs's harness: a database of its own on the test
 // cluster, migrated by the real migrator, the game's switch opened in it alone, the real API, game host and worker, and in front of them what
 // Caddy does on the VPS (the client's static files with its bundles' alias, the API's paths — /id, /gw/live/sport/ for get-token —, the game
-// host's paths and sockets — /volta/* (313's REST and the family's video page), /volta-s/* (325's REST and video page), /ws/volta,
-// /ws/volta-s, /ws/volta-s-bet, /ws/sport) and the player site's CSP of deploy/caddy/Caddyfile on every document it serves.
-// No feed runs (Live:Enabled, Live:Volta:Classic:Enabled and Live:Volta:Balance:Enabled off): the flow lays the matches itself, as the feed
-// writes them — the provider's match into game.volta_match and the Dealer round through the worker's own command (live-fake-round,
+// host's paths and sockets — /volta/* (313's REST and the family's video page), /ws/volta, /ws/sport) and the player site's CSP of
+// deploy/caddy/Caddyfile on every document it serves.
+// No relay runs (Live:Mode unset): the flow lays the matches itself, as the relay writes them — the provider's match into game.volta_match and the Dealer round through the worker's own command (live-fake-round,
 // Live:Fake:Allowed for that process alone).
 //
 // Environment:
@@ -16,7 +14,7 @@
 //                       is refused (28P01) once another session's tests migrate
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin host's role (backoffice_app_test there; no admin host runs here)
 //   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
-//   E2E_GAME            313 (default) or 325: the version the run plays
+//   E2E_GAME            313 (the default and the only one)
 //   E2E_CLIENT_ROOT     the web build with patches #54 and #55 (default H:/client-volta/build/web-mobile; read only)
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_PYTHON          python (default on the PATH): the release tool makes the files of a release the server owns
@@ -25,7 +23,7 @@
 //                       800 crowd names are made for it; the flow then reads our player's money from the database only (the page's totals
 //                       hold guests)
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
-//   E2E_FLOW            the flow to run (default volta-flow.mjs for 313, volta-s-flow.mjs for 325)
+//   E2E_FLOW            the flow to run (default volta-flow.mjs)
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -48,12 +46,12 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {
 }
 
 const VOLTA = Number(process.env.E2E_GAME ?? 313);
-if (VOLTA !== 313 && VOLTA !== 325) {
-  console.error(`E2E_GAME is 313 or 325, not ${process.env.E2E_GAME}`);
+if (VOLTA !== 313) {
+  console.error(`E2E_GAME is 313, not ${process.env.E2E_GAME}`);
   process.exit(2);
 }
-// The version's bot switches (VoltaClassicHosting / VoltaBalanceHosting .BotsSection) and its flow.
-const VERSION = VOLTA === 313 ? { bots: 'Volta__Classic__Bots', flow: 'volta-flow.mjs' } : { bots: 'Volta__Balance__Bots', flow: 'volta-s-flow.mjs' };
+// The game's bot switches (VoltaClassicHosting.BotsSection) and its flow.
+const VERSION = { bots: 'Volta__Classic__Bots', flow: 'volta-flow.mjs' };
 const DATABASE = `volta_e2e_${VOLTA}`;
 const SITE_PORT = 18610;
 const API_PORT = 18611;
@@ -153,7 +151,7 @@ start('Platform.GameHost', {
   // The flow's undecided match is voided a minute after our close (the least void-after; the default waits longer).
   [`Live__Betting__Games__${VOLTA}__VoidAfter`]: '00:01:00',
   // No BotSettings__Source here: the host takes its bot settings from the configuration's Crowd:* lines (on the VPS compose sets Database
-  // and V458's / V459's row gives 313 / 325 its numbers — tested on PostgreSQL by VoltaBotSettingsTests; a version saved by the migrator
+  // and V458's row gives 313 its numbers — tested on PostgreSQL by VoltaBotSettingsTests; a version saved by the migrator
   // takes effect 90 s later, and the day's racers are those of the version in force at the day's start).
   ...(VIRTUAL ? {
     [`${VERSION.bots}__Enabled`]: 'true',
@@ -175,9 +173,8 @@ const TYPES = {
 // The C5 pages' win ranking is the game host's (live-core-7, C5Ranking): Caddy routes this one path of /api100/* there.
 const RANKING = '/api100/gameapi/public/ranking';
 const toApi = (pathname) => pathname !== RANKING && (pathname === '/id' || pathname.startsWith('/id/') || pathname.startsWith('/gw/') || pathname.startsWith('/api100/') || pathname.startsWith('/health/'));
-// Volta's REST and video pages are the game host's: Caddy's /volta/* and /volta-s/* (docs/THIET-KE-VOLTA.md §B.5.6, §B.5.7); its sockets
-// ride /ws/*.
-const toHost = (pathname) => pathname === RANKING || pathname.startsWith('/ws/') || pathname.startsWith('/volta/') || pathname.startsWith('/volta-s/')
+// Volta's REST and video pages are the game host's: Caddy's /volta/* (docs/THIET-KE-VOLTA.md §B.5.6, §B.5.7); its sockets ride /ws/*.
+const toHost = (pathname) => pathname === RANKING || pathname.startsWith('/ws/') || pathname.startsWith('/volta/')
   || pathname.startsWith('/socket.io/') || pathname.startsWith('/cc30/');
 const portOf = (pathname) => (toApi(pathname) ? API_PORT : HOST_PORT);
 

@@ -258,7 +258,7 @@ trình monitor.
     không nổ và đã được gỡ (giữ ở `/opt/live-monitor/watchdog-retired/`). Nhánh C5 cùng đồng hồ, chưa gặp lần câm nào trên prod.
   - (a) phía monitor XONG 2026-11-13 (nhánh `game-live/monitor-sunwin-from-db`: `LiveRoundSnapshotReader` + `SunwinDatabaseProvider`;
     một núm `/opt/live-monitor/monitor-db.env` ⇒ `refresh.sh` thêm `--env-file` + `--sunwin-from-db`; runbook ở
-    `deploy/live-monitor/README.md`). Còn chờ: lead đặt `LIVE_MONITOR_DB_PASSWORD` (deploy migrator) khi chủ duyệt chuyển, rồi
+    runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G)). Còn chờ: lead đặt `LIVE_MONITOR_DB_PASSWORD` (deploy migrator) khi chủ duyệt chuyển, rồi
     game-live ghi `monitor-db.env` và tạo lại monitor.
   - (c) chờ (a).
 - **Hợp đồng đọc cho monitor (a), đã thống nhất với làn game-live:** vai trò `live_monitor_reader` (LOGIN, hạ quyền tường minh,

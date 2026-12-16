@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.Volta;
 internal sealed record VoltaBoardGame(short GameId);
 
 /// <summary>
-/// One read of a Volta game on this host: the display table's newest matches and the feed's row (player page, last frame, Volta S's jackpot),
+/// One read of a Volta game on this host: the display table's newest matches and the feed's row (player page, last frame),
 /// read once a second; and the live money's table (our round, totals, players, the mirror's results) as the desk holds it NOW — taken at
 /// each <see cref="VoltaBoard.ReadOf"/>, never kept, so what a page is told of the money is never a second behind the desk.
 /// </summary>

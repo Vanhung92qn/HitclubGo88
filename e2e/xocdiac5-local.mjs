@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // Runs e2e/xocdiac5-flow.mjs on this machine (docs/THIET-KE-XOC-DIA-C5.md §9, G4; nothing leaves it) — e2e/baucualive-local.mjs's harness for
-// the two C5 Xóc Đĩa pages: Xóc Đĩa Techplay (gid 321, bundle c5-xocdialivestream) and Xóc Đĩa Jackpot (gid 329, bundle c5-xocdiajackpot),
-// one per run (E2E_GAME). A database of its own on the test cluster, migrated by the real migrator, the game's switch opened in it alone, the
+// the C5 Xóc Đĩa page: Xóc Đĩa Techplay (gid 321, bundle c5-xocdialivestream; E2E_GAME). A database of its own on the test cluster, migrated by the real migrator, the game's switch opened in it alone, the
 // real API, game host and worker, and in front of them what Caddy does on the VPS (the client's static files with its bundles' alias, the
 // API's paths — /gw/live/c5/config/<bundle>, /gw/live/c5/get-token, /api100/…/refresh-money among them —, the game host's paths and sockets —
 // /ws/c5-live and /ws/c5-chat). No feed runs (Live:Enabled off): the flow lays fake Dealer rounds with the worker's own command
 // (live-fake-round, Live:Fake:Allowed for that process alone).
 //
 // Environment:
-//   E2E_GAME            321 (default) or 329
+//   E2E_GAME            321 (the default and the only one)
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin host's role (the migrator sets it; no admin host runs here)
@@ -39,12 +38,12 @@ const backofficePassword = process.env.E2E_BACKOFFICE_PASSWORD;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
 const clientRoot = process.env.E2E_CLIENT_ROOT ?? 'H:/client-live-c5xocdia/build/web-mobile';
 const GAME = Number(process.env.E2E_GAME ?? 321);
-if (GAME !== 321 && GAME !== 329) {
-  console.error('E2E_GAME is 321 or 329');
+if (GAME !== 321) {
+  console.error('E2E_GAME is 321');
   process.exit(2);
 }
-// The version's bots section (XocDiaC5Table.BotsSection) as the host's environment spells it.
-const BOTS = GAME === 321 ? 'XocDia__C5Live__Bots' : 'XocDia__C5Jackpot__Bots';
+// The game's bots section (XocDiaC5Table.BotsSection) as the host's environment spells it.
+const BOTS = 'XocDia__C5Live__Bots';
 if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {
   console.error('E2E_ADMIN_PG, E2E_APP_PASSWORD, E2E_BACKOFFICE_PASSWORD and E2E_ARTIFACTS_DIR are required');
   process.exit(2);

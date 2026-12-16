@@ -9,12 +9,11 @@ namespace Platform.GameHost.Games.Volta;
 
 /// <summary>
 /// One Volta page's socket (docs/THIET-KE-VOLTA.md §B.5.6–§B.5.7): once a second the page is told what is due — its phases move only when a
-/// frame comes (313: r006/VoltaPopup.ts:1190-1193; 325: r001/JVoltaController.ts:309-311) — and its text is answered (a ping its pong, a 325
-/// bet its answer, one at a time in the order sent). Text frames (both pages read text: r004/VoltaBaseWebSocket.ts:147-153,
-/// r003/JVoltaBaseWebSocket.ts:211-239). One writer, a bounded queue: a page too slow to take its frames is cut off. In the core's registry
-/// of live sockets (<see cref="C5LiveSockets"/>): drained with 1012, closed when its login ends.
+/// frame comes (r006/VoltaPopup.ts:1190-1193) — and its text is answered (a ping its pong, one at a time in the order sent). Text frames
+/// (the page reads text: r004/VoltaBaseWebSocket.ts:147-153). One writer, a bounded queue: a page too slow to take its frames is cut off.
+/// In the core's registry of live sockets (<see cref="C5LiveSockets"/>): drained with 1012, closed when its login ends.
 /// </summary>
-/// <param name="frames">What is due this second (the 325 page's several types, a payout read from the database); null: nothing is told.</param>
+/// <param name="frames">What is due this second, any number of frames read as the page needs them; null: nothing is told.</param>
 /// <param name="answer">The answer to a text the page sent, or null for none.</param>
 internal sealed partial class VoltaSocket(
     WebSocket socket, Session player, short gameId, Func<CancellationToken, ValueTask<IReadOnlyList<string>>>? frames,

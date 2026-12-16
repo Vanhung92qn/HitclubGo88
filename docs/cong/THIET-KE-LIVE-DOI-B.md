@@ -186,7 +186,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     bao giờ "ngắn" ⇒ 1 đỏ; seed chết chờ như thường ⇒ 1 đỏ; kết nối lúc seed chết log như thường ⇒ 1 đỏ. Khôi phục: 21/21 xanh, cây sạch.
 - **L2c phần 2 — bộ ghi khung HITCLUB cho §7 đo 8** (lead cổng 14/12, sau L2e; chỉ chạy ở monitor, tắt mặc định).
   - `Hit/HitFrameRecorder.cs`; `HitFeedClient` nhận nó qua tham số tuỳ chọn, chỉ monitor truyền (`--hit-frames-dir`, chỉ HITCLUB 1310 / 1311,
-    không B52; `deploy/live-monitor/README.md`). Ghi nguyên văn khung mở / kết quả / nổ hũ (15005 / 15006 / 15100, 14005 / 14006 / 14100,
+    không B52; runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G)). Ghi nguyên văn khung mở / kết quả / nổ hũ (15005 / 15006 / 15100, 14005 / 14006 / 14100,
     `HitGame.JackpotCmd`: `T099/TXLiveMessage.ts:22`, `T775/XDLiveMessage.ts:24` của client Hitclub) của ván có `iJp`, từ khung mở tới khung
     mở kế; thêm ván thường đầu tiên mỗi game để so. Trần 5 ván iJp / game và 5 MB / tệp rồi dừng, không xoay vòng.
   - 🔴 Bí mật: token của seed (đọc từ khung đăng nhập) và uid của tài khoản feed (đọc từ khung xác nhận `[1, true, 0, uid, …]`) bị che ở mọi chỗ
@@ -194,7 +194,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     đồng ý 14/12). Lỗi I/O ⇒ log, dừng ghi game đó, feed chạy tiếp.
   - Sửa sau soát lead cổng 14/12: "nguyên văn" ở trên thành "khung viết lại sau khi che": che trên khung đã parse (bắt cả dạng escape
     JSON), đọc lại dòng trước khi ghi, còn bí mật thì không ghi; `Heard` không ném; khung hũ 15100 / 14100 ghi người bằng bí danh
-    (`deploy/live-monitor/README.md`). Đột biến của bản sửa: xem `docs/NHAT-KY.md`, mục bộ ghi khung.
+    (runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G)). Đột biến của bản sửa: xem `docs/NHAT-KY.md`, mục bộ ghi khung.
   - Verify: che token + uid ở mọi vị trí và không che số khác; trần 5 ván + ván thường đầu + bỏ khung 15007; trần byte (1 000 B trong bài) báo một lần,
     game khác vẫn ghi; thư mục là tệp ⇒ Warning, không ném; thiếu token / uid / uid rỗng ⇒ không tệp; e2e: upstream giả gửi ván iJp ⇒ ba khung
     đúng thứ tự, uid trong khung 15100 bị che.
@@ -211,7 +211,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     `ReadBettingAsync` (lô cược thấy `false` ⇒ `RoundClosed`, không ghi gì). Điều kiện: `bet_close_at IS NOT NULL AND (time_bet IS NULL OR
     time_bet <= 600)`.
   - Trần `MostTimeBetSeconds` = 600 s. Lý do: (1) cửa đo được của mọi nguồn ghi `time_bet`: Sunwin 305 35 s, 306 25–30 s
-    (`docs/HOP-DONG-TAI-XIU-LIVE.md:288`, `docs/HOP-DONG-XOC-DIA-LIVE.md:108-110`; bản bắt cũ của Sunwin: 16 / 16 khung 1955 có
+    (hợp đồng Tài Xỉu Live dòng 288 và Xóc Đĩa Live dòng 108-110 của Sunwin, repo Sunwin; bản bắt cũ của Sunwin: 16 / 16 khung 1955 có
     `endBettingTime`, `endBettingTime − startBettingTime` 30–35 s, `timeBet` 25–35), C5 30 s (`docs/THIET-KE-ROULETTE-C5.md:131`); HITCLUB
     chưa có số (§7 đo 3a); Volta không ghi `time_bet`. (2) Bên ghi của ta dài nhất là ván giả: `LiveFakeFeed.MostTime` 10 phút, lệnh
     `live-fake-round --bet-seconds 1-600` dùng cho e2e cục bộ ⇒ trần thấp hơn sẽ làm hỏng công cụ đó (bài ghim `MostTime ≤ trần`). (3) Cửa
@@ -249,7 +249,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - Compose: `Live__Hit__Enabled: "${LIVE_HIT_ENABLED:-false}"`, `Live__Hit__SeedDirectory`, mount chỉ-đọc (§5.3); `DeployConsistencyTests` ghim
   dòng như `Live__Sunwin__Enabled` (`backend/tests/Platform.Architecture.Tests/DeployConsistencyTests.cs:247`).
 - Monitor: `--hit-from-db` đọc mã chuẩn TX / XĐ bằng `LiveRoundSnapshotReader`, hiện ở thẻ 1310 / 1311; từ chối khởi động nếu thiếu
-  `LIVE_MONITOR_DB` (như `mon/Program.cs:35-62`); `refresh.sh` + runbook `deploy/live-monitor/README.md`.
+  `LIVE_MONITOR_DB` (như `mon/Program.cs:35-62`); `refresh.sh` + runbook runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G).
 - Seed cho worker: S-B (§5.3).
 - Verify: (1) công tắc tắt ⇒ không `HitFeedClient` trong DI và upstream giả đếm 0 kết nối sau N giây có seed (đột biến bỏ kiểm công tắc ⇒
   đỏ); (2) Relay + `Hit.Enabled` ⇒ khởi động chết (đột biến bỏ chặn ⇒ đỏ); (3) bật ⇒ ván từ upstream giả vào `game.live_round` của DB nguồn,
@@ -358,7 +358,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - Theo thiết kế hũ Live đã có (`docs/THIET-KE-LIVE.md` §5.14–§5.17): hũ ảo của cổng, nhà cái nạp đúng số phải trả, ván ta huỷ-hoàn thì không trả.
 - **Trạng thái 15/12**: đo 8 CHƯA có. Lead gốc kiểm live-monitor: chạy 19 h, 0 dòng "HITCLUB frame recorder on", không có thư mục ghi.
   Bật cờ `--hit-frames-dir` cần chủ duyệt (khung 15100 / 14100 có người chơi thật của HITCLUB); lead gốc đã hỏi chủ, duyệt thì bật ở lượt
-  restart monitor kế rồi chép tệp theo `deploy/live-monitor/README.md`. Lead cổng giao: soạn trước phần plan không phụ thuộc khung, CHƯA viết mã.
+  restart monitor kế rồi chép tệp theo runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G). Lead cổng giao: soạn trước phần plan không phụ thuộc khung, CHƯA viết mã.
 - **Công tắc 2305 / 2306 chờ hai việc** (lead cổng 15/12): chủ phát hành bản client mang L4e (vá ẩn TV, Go88 `638326123`, Hitclub `5e696be41`:
   có trong ứng viên `6c6370ff7` / `7c84fc633`, CHƯA có trong bản phát hành `41bdc9a86` / `a4589828e`, đo bằng `git merge-base --is-ancestor`),
   và L5. 2306 còn chờ bản sửa parser `d1` (§5 câu 1).

@@ -155,17 +155,15 @@ Luật thuần giữ lại mà không còn game (gói dọn 2C, V732; kế hoạ
 
 | Game | gid | Hợp đồng dây | Thiết kế | Hướng dẫn thử |
 |---|---|---|---|---|
-| Tài Xỉu Live | 305 | [TAI-XIU-LIVE](HOP-DONG-TAI-XIU-LIVE.md) | [TAI-XIU-LIVE](THIET-KE-TAI-XIU-LIVE.md) | [TAI-XIU-LIVE](huong-dan-thu/HUONG-DAN-THU-TAI-XIU-LIVE.md) |
-| Xóc Đĩa Live | 306 | [XOC-DIA-LIVE](HOP-DONG-XOC-DIA-LIVE.md) | [XOC-DIA-LIVE](THIET-KE-XOC-DIA-LIVE.md) | [XOC-DIA-LIVE](huong-dan-thu/HUONG-DAN-THU-XOC-DIA-LIVE.md) |
 | Bầu Cua Live | 323 | [BAU-CUA-LIVE](HOP-DONG-BAU-CUA-LIVE.md) | [BAU-CUA-LIVE](THIET-KE-BAU-CUA-LIVE.md) | [BAU-CUA-LIVE](huong-dan-thu/HUONG-DAN-THU-BAU-CUA-LIVE.md) |
 | Rồng Hổ Live | 320 | [RONG-HO-LIVE](HOP-DONG-RONG-HO-LIVE.md) | [RONG-HO-LIVE](THIET-KE-RONG-HO-LIVE.md) | [RONG-HO-LIVE](huong-dan-thu/HUONG-DAN-THU-RONG-HO-LIVE.md) |
 | Sicbo Live | 322 | [SICBO-LIVE](HOP-DONG-SICBO-LIVE.md) | [SICBO-LIVE](THIET-KE-SICBO-LIVE.md) | [SICBO-LIVE](huong-dan-thu/HUONG-DAN-THU-SICBO-LIVE.md) |
 | Baccarat Live | 324 | [BACCARAT-LIVE](HOP-DONG-BACCARAT-LIVE.md) | [BACCARAT-LIVE](THIET-KE-BACCARAT-LIVE.md) | [BACCARAT-LIVE](huong-dan-thu/HUONG-DAN-THU-BACCARAT-LIVE.md) |
 | Baccarat Long Bảo | 328 | [BACCARAT-LONG-BAO](HOP-DONG-BACCARAT-LONG-BAO.md) | [BACCARAT-LONG-BAO](THIET-KE-BACCARAT-LONG-BAO.md) | [BACCARAT-LONG-BAO](huong-dan-thu/HUONG-DAN-THU-BACCARAT-LONG-BAO.md) |
 | Tài Xỉu Jackpot | 327 | [TAI-XIU-JACKPOT](HOP-DONG-TAI-XIU-JACKPOT.md) | [TAI-XIU-JACKPOT](THIET-KE-TAI-XIU-JACKPOT.md) | [TAI-XIU-JACKPOT](huong-dan-thu/HUONG-DAN-THU-TAI-XIU-JACKPOT.md) |
-| Xóc Đĩa C5 — Techplay · Jackpot | 321 · 329 | [XOC-DIA-C5](HOP-DONG-XOC-DIA-C5.md) | [XOC-DIA-C5](THIET-KE-XOC-DIA-C5.md) | [XOC-DIA-C5](huong-dan-thu/HUONG-DAN-THU-XOC-DIA-C5.md) |
+| Xóc Đĩa C5 — Techplay | 321 | [XOC-DIA-C5](HOP-DONG-XOC-DIA-C5.md) | [XOC-DIA-C5](THIET-KE-XOC-DIA-C5.md) | [XOC-DIA-C5](huong-dan-thu/HUONG-DAN-THU-XOC-DIA-C5.md) |
 | Roulette C5 | 435 | [ROULETTE-C5](HOP-DONG-ROULETTE-C5.md) | [ROULETTE-C5](THIET-KE-ROULETTE-C5.md) | [ROULETTE-C5](huong-dan-thu/HUONG-DAN-THU-ROULETTE-C5.md) |
-| Volta — Bóng Đá Ảo · Volta S | 313 · 325 | [VOLTA](HOP-DONG-VOLTA.md) | [VOLTA](THIET-KE-VOLTA.md) | [VOLTA](huong-dan-thu/HUONG-DAN-THU-VOLTA.md) · [VOLTA-S](huong-dan-thu/HUONG-DAN-THU-VOLTA-S.md) |
+| Volta — Bóng Đá Ảo | 313 | [VOLTA](HOP-DONG-VOLTA.md) | [VOLTA](THIET-KE-VOLTA.md) | [VOLTA](huong-dan-thu/HUONG-DAN-THU-VOLTA.md) |
 | Tài Xỉu Live · Xóc Đĩa Live — bản Hitclub/Go88 (ván từ nguồn live HITCLUB), **chỉ cho cổng đời B**: client 10110 / 10109 (`vgmn_110` / `vgmn_109`). Có trên mọi database, đóng (V587); luật, nguồn, dây, hũ chưa làm. | 2305 · 2306 | (chưa có) | [THIET-KE-LIVE-DOI-B](cong/THIET-KE-LIVE-DOI-B.md) | |
 
 Không có trong danh mục: Ba Cây — client Sunwin không có game này; luật còn ở `../_ke-thua/CardGame-rules/`.

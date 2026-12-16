@@ -788,6 +788,6 @@ trả lời cược.
      (§B.5.7; `NHAT-KY.md`).
    - ✅ G3 + G4 325 2026-11-18: vá #55 (K1–K5, CHỜ GÓI, `VA-CLIENT.md`); e2e client thật `E2E_GAME=325 e2e/volta-local.mjs` +
      `e2e/volta-s-flow.mjs` 36/36 và 37/37 (bàn ảo); giờ khoá trang 325 (§B.5.7), giờ khoá trang 313 lùi một nhịp khung (§B.5.6), `"Settled"`
-     sau tiền; `HUONG-DAN-THU-VOLTA-S.md`. Còn G5.
+     sau tiền; hướng dẫn thử Volta S (gỡ cùng 325 ở gói 2G). Còn G5.
    - ✅ G1 325 2026-11-18: `Games.Volta/Balance/VoltaBalanceRules` (1,96 = 19.600 bp, luật họ), dòng `[325]` của `LiveRulesCatalog`;
      bài canh hũ chỉ hiển thị (không `ILiveJackpotRules`). Đột biến M28 (tỷ lệ 313 trên 325) 4 bài đỏ, M29 (cho luật thành luật hũ) bài canh đỏ.

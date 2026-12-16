@@ -25,7 +25,7 @@ namespace Platform.Infrastructure.Games.Live.Hit;
 /// A jackpot-event frame (15100 / 14100) names the HITCLUB players who won, people of that site: every string in it, and every number under a
 /// name ending in "id" (but the round's <c>sid</c> and the game's <c>gid</c>), is written as an alias <c>p1</c>, <c>p2</c>… — the same value
 /// the same alias for a game while the monitor runs —, its names and its amounts as they are. The clients never read that frame, so which
-/// fields name a person is not known: a numeric id under another name would be kept (deploy/live-monitor/README.md).
+/// fields name a person is not known: a numeric id under another name would be kept (the live monitor's runbook, in the Sunwin repository).
 /// </para>
 /// <para>
 /// Nothing the recorder meets stops the feed: a frame that does not parse, a mask that fails or a write that fails is logged once and ends

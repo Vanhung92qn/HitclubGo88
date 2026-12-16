@@ -4,15 +4,15 @@ using Platform.Infrastructure.Games.Live.Chat;
 
 namespace Platform.GameHost.Games.Volta;
 
-/// <summary>A Volta version's chat room, as its page names it (313 "volta": r001/VoltaConfig.ts:27; 325 "volta_balanced": r000/JVoltaConfig.ts:28).</summary>
+/// <summary>A Volta version's chat room, as its page names it (313 "volta": r001/VoltaConfig.ts:27).</summary>
 internal sealed record VoltaChatRoom(string Name, short GameId);
 
 /// <summary>What a page sent on the chat socket, read: its command, the room it names, its login's token, its line.</summary>
 internal sealed record VoltaChatAsk(string Command, string? RoomName, string? AccessToken, string? Content);
 
 /// <summary>
-/// The Volta chat's frames (docs/HOP-DONG-VOLTA.md §10; both pages: 313 r002/VoltaChatWebSocketHandler.ts:68-88,
-/// r002/VoltaChatController.ts:92-121; 325 r002/JVoltaChatWebSocketHandler.ts, r001/JVoltaChatController.ts:86-116): JSON text objects
+/// The Volta chat's frames (docs/HOP-DONG-VOLTA.md §10; the 313 page: r002/VoltaChatWebSocketHandler.ts:68-88,
+/// r002/VoltaChatController.ts:92-121): JSON text objects
 /// <c>{command, …}</c>. A line's <c>message</c> is itself a JSON string <c>{"chatContent": …}</c> — the page parses it without a guard on a
 /// live line (r002/VoltaChatController.ts:121), so it is always written whole. Pure: no I/O, no clock.
 /// </summary>

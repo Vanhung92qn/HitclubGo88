@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The two C5 Xóc Đĩa pages (gid 321, 329) on the REAL client: client patches #43/#44 (docs/VA-CLIENT.md; #41 of Bầu Cua Live, the owner's
+// The C5 Xóc Đĩa page (gid 321) on the REAL client: client patches #43/#44 (docs/VA-CLIENT.md; #41 of Bầu Cua Live, the owner's
 // 2026-11-16 "chuyển tab quay lại nó load cả game, video mất") — run by e2e/xocdiac5-local.mjs with E2E_FLOW=xocdiac5-tab.mjs, one game a run
 // (E2E_GAME). No video ticket is minted here, so the flow answers the page's stream-token ask itself (POST /gw/live/c5/stream-token,
 // LiveEndpoints.StreamTokenPath) with a fake player page of its own, which tells the page "video_played_signal" as the real one does. Then,
@@ -23,8 +23,8 @@ import { chromium } from 'playwright';
 
 const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
 const GAME = Number(process.env.E2E_GAME ?? 321);
-// The version's class prefix, and its loading view: 321 wraps the lobby's LoadingView (black_screen), 329 draws its own (_blackScreen).
-const VERSIONS = { 321: { prefix: 'C5XDL', ownLoading: false }, 329: { prefix: 'C5XDLJP', ownLoading: true } };
+// The game's class prefix; its loading view is the lobby's LoadingView (black_screen).
+const VERSIONS = { 321: { prefix: 'C5XDL' } };
 const V = VERSIONS[GAME];
 const BOOT_TIMEOUT_MS = 90_000;
 const STEP_TIMEOUT_MS = 20_000;
@@ -34,7 +34,7 @@ const STREAM_TOKEN_PATH = '/gw/live/c5/stream-token';
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
 if (!V || !baseUrl || !artifacts || !process.env.E2E_WORKER_DLL || !process.env.E2E_WORKER_ENV) {
-  console.error('E2E_GAME (321 or 329), BASE_URL, E2E_ARTIFACTS_DIR, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/xocdiac5-local.mjs)');
+  console.error('E2E_GAME (321), BASE_URL, E2E_ARTIFACTS_DIR, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/xocdiac5-local.mjs)');
   process.exit(2);
 }
 
@@ -79,9 +79,7 @@ async function waitUntil(test, timeoutMs, everyMs = 100) {
 // One fake Dealer round by the worker's own command, as xocdiac5-flow.mjs lays it: the page's history must not be empty.
 function layFakeRound(result, betSeconds, revealAfter) {
   const dll = process.env.E2E_WORKER_DLL;
-  // 329's results carry its slot's lightning (live-core-15: never recorded without one); this slot names no multiplier: an empty one.
-  const lightning = GAME === 329 ? ['--lightning', ''] : [];
-  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter), ...lightning],
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
     { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
   const fake = { result, out: '', err: '', code: null };
   child.stdout.on('data', (data) => { fake.out += data; });
@@ -92,7 +90,7 @@ function layFakeRound(result, betSeconds, revealAfter) {
 
 // Runs in the page before any of its scripts: the client's own objects, found by their registered class names; the tab's visibility as
 // the page's handler reads it (document.hidden), switched by the flow; the page's clock, moved on by the flow.
-function pageHelpers({ prefix, ownLoading }) {
+function pageHelpers({ prefix }) {
   let hidden = false;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
@@ -136,11 +134,6 @@ function pageHelpers({ prefix, ownLoading }) {
     },
     markIframe(mark) { const frame = this.iframe(); if (frame) frame.dataset.e2eMark = mark; return Boolean(frame); },
     loading() {
-      if (ownLoading) {
-        const c = this.cls(`${prefix}LoadingView`);
-        const view = c && c.getInstance ? c.getInstance() : null;
-        return view ? { black: view._blackScreen.active, spinner: view._loadingNode.active } : null;
-      }
       const c = this.cls('LoadingView');
       const view = c && c.getInstance ? c.getInstance() : null;
       return view ? { black: view.black_screen.active, spinner: view.loading_node.active } : null;

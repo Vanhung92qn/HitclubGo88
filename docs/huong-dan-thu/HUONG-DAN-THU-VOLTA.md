@@ -3,7 +3,7 @@
 Ngày: 2026-11-18 · Trạng thái: 🟡 CHỜ GỘP — chủ dự án thử Volta (gid 313, bundle `volta_game`) trên prod sau khi lead gộp, deploy, phát hành
 client và mở công tắc. Trận và kết quả là của nhà cung cấp (bóng đá ảo, mỗi trận một bàn thắng vàng); cược, tiền và ván là của ta, quyết toán qua
 lớp tiền Live của lõi. Bàn ảo, chat của khách ảo và top ảo chỉ hiển thị. Thiết kế: `THIET-KE-VOLTA.md` Phần B; hợp đồng client:
-`HOP-DONG-VOLTA.md`. Volta S (325): `HUONG-DAN-THU-VOLTA-S.md`.
+`HOP-DONG-VOLTA.md`. Volta S (325) đã gỡ khỏi dòng này (gói 2G, V736).
 
 ## Trước khi thử
 
