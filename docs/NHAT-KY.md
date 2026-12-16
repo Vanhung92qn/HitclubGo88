@@ -3,6 +3,116 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bầu Cua 2012 (game-dot3 #3): bản `FourReels` của Hitclub/Go88, bốn ô slot, hũ bản 2, dây đời B (nhánh `game/baucua2012`)
+
+- **Việc**: plan B1–B7 (lead gốc duyệt 16/12) theo `cong/go88/HOP-DONG-BAU-CUA.md` §19: Bầu Cua đời B, gid client 14 ↔ mã chuẩn 2012, một
+  phòng nhà cái như bản thường 12, khác đúng một luật: mini-slot bốn ô với hũ bản 2. Migration V640 (+ V641 VALIDATE), công tắc 2012 và
+  khoá hũ ĐÓNG. Dựng trên main `898ab212` (đã có Xóc Đĩa 2009 gói 1 + 2, Bầu Cua Bonus 3012 gói 1–3, Lô Đề MD5 2303, Keno 2415,
+  Xì Dách 2422, Aviator 2506 gói 1).
+- **Commit** (trên main `898ab212`; commit host test biết 3012 của làn đã vào main thành `caf04c66`, lead cherry-pick):
+  - `f4795c00` B1 bốn ô mini-slot (`BauCuaFourReels.Draw`) · `d073bf25` B2 V640/V641, công tắc ĐÓNG · `2e545513` B3 kho `FourReels` + hũ
+    bản 2 · `b73efed0` B4 phòng đời B · `284da27e` B5 dây đời B gid 14 ↔ 2012 · `1066f3fb` bài khung + ván của phòng · `b4d6d8a6` B6 admin ·
+    `8bd62f1e` B7 tài liệu · `e8e678dc` host test và bài hosting biết 2012 · `054702e3` bài driver chờ đồng hồ DB · `b10bbf88` golden host.
+- **Nghiệp vụ**:
+  - Ván 2012 rút ba xí ngầu và bốn ô lúc mở, cùng câu `INSERT`; bốn ô trùng một con thì rút lại (`BauCuaFourReels.Draw`). V640: cột
+    `reel3`, `reel4`; CHECK riêng 2012 (luôn đủ bốn ô, ván mở không bao giờ có bốn ô trùng) đứng cạnh `ck_baucua_round_reels` của V032,
+    `NOT VALID` ở V640, `VALIDATE` ở V641; trigger GAM02 khoá thêm hai cột sau bước 1 → 2; hàm admin trả `reels`. V710 (3012) chạy sau
+    V640 và dùng trigger riêng: không viết lại hàm trigger mà V640 sửa.
+  - Hũ bản 2 (L-B3): mầm 5.000.000, góp 650 phần vạn, không trần. Lệnh nổ của admin đặt bốn ô cùng con của cửa nổ lúc khoá, không đụng xí
+    ngầu (chỉnh cầu cùng ván không huỷ lệnh nổ, L-B4); người thật cược cửa nổ chia hũ, trả ở quyết toán trước khi đóng ván
+    (`PayWalletSharesAsync`, khoá `jackpot:pop:{popId}`); không ai cược cửa nổ thì huỷ lệnh. Bàn ảo 2012 TẮT như 2009 ⇒ không tên ảo chia.
+    Gid 12 và 16 giữ bản 1.
+  - Phòng đời B (`Games/BauCua/FourReels`): `202` (không `jSRs` khi đang cược; `tr` và `jSRs` chỉ của ván đã `1407`), `1404` chỉ cmd,
+    `1400`, `1409` (một lệnh, nhận trọn hoặc từ chối trọn), `1401`, `1407` (trả theo `uid`, `ew` mỗi con một lần, `jpl` luôn có), `1415`,
+    `102` có `dn`, đóng phòng `[4,true,2,0,0,lời]`, vào khi công tắc đóng `[3,false,0,0,lời]`. Mọi con đi qua MỘT bảng `eid` đời B
+    (`BauCuaFourReelsWire.GatesByEid`). Không gửi `7`, `1410`, `1412`, `1416`, `1105`, `1106`, `ruc`, `htr`, `207`, `206`, `ew[].wns`.
+  - Dây: `SocketDialects.SimmsJsonHouses` thêm `[14] = 2012` ⇒ socket card của Hitclub/Go88 đưa `300`/`307`/`308` gid 14 và dải phòng 2012
+    tới game này. Dây Sunwin không đổi (gid 14 của Sunwin là Xóc Đĩa Tứ Linh, socket khác). 2012 dựng ở mọi host như 2009 ⇒ KHÔNG vào
+    `PortalGames` (`docs/cong/README.md` §6); tab admin luôn hiện.
+  - Admin: tab 2012 ở trang Bầu Cua (bốn ô của ván đã khoá và của lịch sử, lời hũ bản 2), dòng Auto thua, tên công tắc, tên game và
+    "cả họ" Bầu Cua ở hộp cấm chat (`gameNames.ts`).
+  - Gộp với Bầu Cua Bonus (#9): `BauCuaRoundStore` giữ thứ tự tham số của 3012 (`configuration, bonus, draws`) và thêm `layout` CUỐI;
+    `BauCuaOptions(…, ReelLayout Reels, BonusSetting? Bonus)`; `OpenAsync` giữ cả hai chốt (Bonus chưa có bảng ⇒ không mở; số ô sai bản ⇒
+    ném lỗi). `GameSwitchTests.BaseStreamSwitches` = số trên main + 1 = 80.
+  - Bài migration của 3012 (`BauCuaBonusMigrationTests`) seed một ván `(2012, 1, 5)` làm "game thứ ba" ở mốc V609, khi 2012 chưa có. V640/V641
+    nay chạy giữa mốc đó và V710, nên CHECK "ván 2012 luôn đủ bốn ô" chặn đúng dòng ấy. Sửa trong commit V640: mốc "trước V710" là V641
+    (migration mới nhất của bảng ván trước V710), ván 2012 seed có đủ bốn ô.
+- **Kiểm** (PostgreSQL riêng :55493; build `Platform.slnx --no-incremental` trên `caf04c66` + nhánh: 0 lỗi, 0 cảnh báo; mỗi lớp chạy riêng; sau rebase lên `898ab212`
+  — main chỉ thêm bài migration Bắn Cá/bàn bài và nhật ký — build lại và chạy lại các lớp ở cuối mục):
+  - Ledger: `BauCua.*` 44/44 (gồm `BauCuaFourReelsStoreTests` 5/5, hai bài nổ hũ chạy cả bộ đối soát), `BauCuaJackpotTests` 10/10,
+    `JackpotCommandsTests` 17/17, `BauCuaCompactionTests` 2/2, `GameSwitchTests` 35/35, `LiveMigrationTests` 16/16, `MigrationStreamTests`
+    8/8, `PlatformFootprintTests` 36/36, `ReconciliationSnapshotTests` 1/1 (không phải ghi lại), `BauCuaReconciliationTests` 9/9,
+    `JackpotReconciliationTests` 5/5, `ReconciliationSetsTests` 18/18, `ReconciliationClaimsTests` 3/3, `WireDialectTests` 13/13.
+  - Host: `BauCuaFourReelsFramesTests` 7/7, `BauCuaFourReelsNarratorTests` 2/2, `HouseWireTests` 8/8, `GameHostCompositionTests` 4/4,
+    `BauCuaDriverTests` 5/5 × 8 lượt, `BauCuaBonusDriverTests` 4/4, `BauCuaBonusFramesTests` 25/25, Rooms 225/225, House 91/91, Tables
+    641/641, `SocketProtocolTests` 282/282, hosting Bầu Cua 2/2 · Xóc Đĩa 2/2 · Aviator 5/5, `BauCuaBetWriterTests` 22/22, khung Classic 11/11
+    · Lộc Thú 16/16, `BauCuaLocThuSlotReelsTests` 2/2, `BauCuaLocThuComposeTests` 4/4, `XocDiaSevenGatesFramesTests` 12/12, bài cổng Bầu
+    Cua (Classic, Lộc Thú, hũ, 2012, Bonus) 31/31.
+  - `Games.BauCua.Tests` 114/114; `GenBBetHistoryTests` 14/14; `PortalGameEndpointTests` 4/4; `Platform.Architecture.Tests` 106/106; admin
+    web `tsc --noEmit` 0 lỗi; `python -B tools/doc_refs.py` OK (80 game khớp 80 công tắc).
+  - Đỏ không do làn này (hiện vật trên một worktree tạm của main `caf04c66`, build `--no-incremental`):
+    - `ApiCompositionTests` 1/2 (hitclub: hai kho lịch sử của 3012 chưa có trong golden API) và `WorkerCompositionTests` 0/2
+      (`KenoTwentyOfEightyReconciliation` chưa có trong golden worker): đỏ y hệt trên main.
+    - `XocDiaSevenGatesGatewayTests` 4/5 lúc chạy lượt hồi quy (cả thảy đỏ 2/9 lần trên nhánh, 0/9 trên main). Câu con của bài 2009
+      (`XocDiaSevenGatesGatewayTests.cs:258`) chọn ván phòng 1 đã trả theo bốn xu `1,1,0,0`. Có dòng chẩn đoán tạm, chạy so le 5 lần mỗi
+      bên: lúc khẳng định, phòng 1 luôn có đúng HAI ván đã trả, ở cả nhánh lẫn main (ván trước, xu ngẫu nhiên; và ván của bài). Ván trước
+      ra `1100` (≈1/16) là bài đổ `21000 more than one row`. Nhánh không thêm ván nào; cách sửa (ngoài làn): chọn ván theo cược của người
+      chơi trong bài, không theo xu.
+  - Sau rebase lên `898ab212`, build `--no-incremental` 0 lỗi 0 cảnh báo: `BauCua.*` 44/44, `GameSwitchTests` 35/35, `LiveMigrationTests`
+    16/16, `MigrationStreamTests` 8/8, `ReconciliationSnapshotTests` 1/1, `BauCuaReconciliationTests` 9/9, khung 2012 7/7, `HouseWireTests`
+    8/8, `GameHostCompositionTests` 4/4, `BauCuaDriverTests` 5/5, `SocketProtocolTests` 282/282, `BauCuaHostingTests` 2/2, Architecture
+    106/106; bài cổng Bầu Cua 30/31: `A_round_is_played_on_the_dual_socket_from_its_start_to_its_payment(json: True)` (Lộc Thú) đỏ một lần,
+    chạy lại 8/8 xanh, không giữ được lời lỗi. Nghi cùng hình dạng với `BauCuaDriverTests`: bài gửi cược khi `BauCuaRoundView.DatabaseNow`
+    (giờ DB lúc đọc + giờ máy trôi từ đó) qua `Times.Betting`, còn kho quyết theo `clock_timestamp()` (ngoài làn; nhánh chỉ đổi
+    `Reels: true` → `ReelLayout.Two` ở Lộc Thú, cùng nghĩa).
+- **Đột biến** (mỗi phép đỏ rồi khôi phục bằng tệp mới; lần xanh sau cùng dựng `--no-incremental`):
+  - B1: `Draw` trả bốn ô đầu dù trùng ⇒ 3/7 đỏ. B2: CHECK 2012 luôn đúng ⇒ 3/3 đỏ; bỏ `reel3`/`reel4` khỏi bộ kết quả của trigger ⇒ 2/3
+    đỏ (GAM02).
+  - B3 (kho): M2 lệnh nổ đặt ba trên bốn ô; M5 không trả ví (2 bài); M6 khoá trả mới mỗi lần; M7 đặt kết quả huỷ lệnh nổ (bài L-B4); M8
+    kết quả thiếu bốn ô (3 bài); M9a bản 1 cho 2012 (4 bài); M9b bản 2 cho 12/16 (4 bài `BauCuaJackpotTests`); M10 cược ví huỷ lệnh nổ của
+    2012 (4 bài).
+  - Phòng và dây: M11 bảng `eid` đổi Bầu ↔ Cua (6/7 bài khung + bài ván qua cổng); M12 `202.jSRs` mang ô của ván đang khoá; M13 `202.tr`
+    mang xí ngầu của ván đang khoá; M14 bỏ lọc lịch sử của người kể; M15 `1404` mang `jpMS`; M16 cược lại chỉ đặt cửa đầu (2 bài); M17
+    `1407.ps` thiếu `uid`; M18 dây đời B không có gid 14 (`HouseWireTests` + bài ván).
+  - M19 người kể 2012 nhận kho lịch sử của 12 (bài hosting); M20 lệnh chat 2012 bỏ `Chat:` (bài cổng chat: "house 2012/102 declares no
+    chat gate"); M21 phép đối soát mới `WHEN 2 THEN 3` → `4` ⇒ bài nổ hũ 2012 đỏ, chỉ `BauCuaRoundReturnsFollowItsDiceAndCells` gọi tên
+    ("stored 15000, due 20000"). MNB (commit đầu nhánh): bỏ phần `IBauCuaBonusCells` khỏi store giả ⇒ `SocketProtocolTests` 28/282 đỏ,
+    `InvalidCastException`.
+- **Cạm bẫy và đánh đổi**:
+  - 🔴 **Hai làn cùng đổi một số đếm thì git gộp IM LẶNG sai**: cả 2012 và 3012 đổi `BaseStreamSwitches` 75 → 76; dòng giống hệt nhau nên
+    rebase không báo xung đột và giữ 76, trong khi đúng là 77. Bốn lần rebase lặp lại y hệt (Lô Đề, Keno, Xì Dách: tới 79 → 80). Sau rebase
+    phải soát mọi số đếm cả hai làn cùng sửa (số công tắc, số game nhà cái, danh sách migration), không chỉ chỗ có dấu xung đột.
+  - Đăng ký module 2012 vào mọi host làm các host test không DB dừng ở chốt `NoBauCua` ("Bầu Cua versions 2012 have no store…"): Rooms,
+    House, Tables, `SocketProtocolTests`, `BauCuaHostingTests` đều đỏ. Thêm game vào host ⇒ chạy cả các lớp dựng trên host test, không chỉ
+    lớp của game.
+  - Cùng chốt đó, phía 3012: host đời B của bài (`FakeHost` cổng Hitclub) dựng 3012 qua `AddPortalGames`, mà `NoBauCua.Versions` chỉ có
+    16 và 12 ⇒ 28 bài đời B của `SocketProtocolTests` đỏ trên main `f4558554`. Thêm 3012 vào `Versions` chưa đủ, mà cũng không đúng:
+    `BauCuaBonusHosting` ép store theo khoá sang `IBauCuaBonusCells` (vẫn 28 đỏ, `InvalidCastException`), và `BauCuaHostingTests` đọc
+    `Versions` là "các bản MỌI host dựng" (0/2 khi có 3012). Commit riêng của làn, lead cherry-pick lên main thành `caf04c66`:
+    `Versions` = bản mọi host dựng (16, 12; 2012 thêm ở commit của làn), `PortalVersions` = [3012], store giả hiện thực
+    `IBauCuaBonusCells` (không ô, không ván đã trả).
+    Bài học: một danh sách trong test mang HAI nghĩa (store giả cho ai / host nào cũng dựng ai) thì bản chỉ-cổng làm vỡ một trong hai.
+  - `SocketProtocolTests.Every_command_spending_a_chat_budget_declares_its_chat_gate` đếm cứng 3 game nhà cái: đã đỏ trên main từ khi 2009
+    vào (4). Làn này báo lead; lead sửa trên main (`51f49afb`, nêu tên gid), làn thêm 2012 vào danh sách trong commit phòng 2012.
+  - `BauCuaDriverTests` chập chờn (2 / 5 lần đỏ trên main `72704889`): bài gửi cược khi giờ MÁY qua `Times.Betting`, còn kho quyết theo
+    `clock_timestamp()` của DB. Đo lúc sửa: DB có thể chậm hơn máy tới ~17 ms; bài thăm vòng 50 ms ⇒ khoảng 1/3 số lần lần đọc rơi vào kẽ đó
+    ⇒ Refused. Sửa: chờ `clock_timestamp() >= betting_at` (như `BauCuaBonusDriverTests`), có hạn 20 s. Cùng hình dạng còn ở
+    `SicboDriverTests`, `XocDiaClassicDriverTests`, `XocDiaTuLinhDriverTests` (chưa sửa, ngoài làn).
+  - Lọc kết quả của người kể (`BauCuaFourReelsNarrator.Shown`) chỉ có tác dụng khi host khởi động giữa lúc ván đang khoá: bài cổng không
+    đi tới đường đó ⇒ tách thành hàm thuần và thử riêng (đột biến M14); trước đó đột biến chỗ này sẽ xanh.
+  - Bàn ảo 2012 vẫn được DỰNG (hũ của bản nhận nó) nhưng không hiện gì: mục `BauCua:FourReels:Bots` không đặt và người kể không mở ván cho
+    nó. Bật mục đó cũng không có khách ảo trong phòng 2012 (người kể không dùng); muốn bàn ảo cho 2012 là việc mới.
+  - Phép đối soát `BauCuaRoundReturnsFollowItsDiceAndCells` (gói 3 của #9) tính lại `returned` từ xí ngầu đã lưu: với 2012 là xí ngầu của
+    ván (lệnh nổ chỉ đặt bốn ô), còn suất hũ của người thật đi giao dịch `JackpotPop` riêng nên không nằm trong `returned`. Hai bài nổ hũ
+    2012 chạy cả bộ đối soát và đều sạch; đột biến M21 chứng minh phép này có nhìn thấy ván 2012 đã nổ.
+  - `LiveMigrationTests` xếp migration theo dấu EF (EF áp theo thứ tự đó): V640/V641 (`2026122003…`) đứng SAU `XocDiaSevenGatesValidate`
+    và TRƯỚC Aviator V670/V671 (`2026122006…`), dù Aviator vào main trước. Gộp sáu danh sách bằng script xếp theo dấu, có khẳng định thứ tự cũ
+    của mỗi phía vẫn là dãy con.
+  - Golden thành phần host ghi lại bằng `HOST_COMPOSITION_RECORD` trên main mới, commit riêng; commit golden cũ của làn bỏ khi rebase.
+  - Raw string C# mở bằng `""""` khi nội dung bắt đầu bằng `"`: nối chuỗi JSON nhiều dòng thì để dấu phẩy ở đầu dòng sau.
+- **Còn lại**: e2e qua dây (pha kiểu `xocdia-wire` của `e2e/genb-local.mjs`) chưa làm — đề xuất lead. Mở công tắc 2012 / khoá hũ: chủ
+  duyệt. `gameNames.ts` cũng thiếu 2009 (ngoài làn, báo lead).
+
 ## 2026-12-16 — Lead: dựng lại VPS (cài lại OS), mở công tắc hai cổng, Live qua relay từ Sunwin
 
 - **Việc**: chủ cài lại VPS từ đầu (xoá sạch). Lead dựng lại ba khối riêng: edge (`C:\Edge`, Caddy 80/443 + TLS), Sunwin (`C:\Sunwin`),
