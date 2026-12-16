@@ -2,14 +2,16 @@
 # which holds 80/443 for the machine and terminates TLS for the portal's domains (deploy/caddy/Caddyfile, the portals' sites) — reaches it
 # as <portal>-door. Plain HTTP, no certificate of its own, every header of the portal's sites set here:
 #   :8080  the game site, <portal>.<host>: the api's public health, the gen B client's REST (the api) and sockets (the game host), Bắn Cá's
-#          socket and jackpot history, Volta's REST and socket (the game host), then the portal's client release
+#          socket and jackpot history, Volta's REST and socket, Xì Dách 2422's cc30 socket and REST (the game host), then the portal's
+#          client release
 #   :8081  the admin site, admin<portal>.<host>: the admin host
 # Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
 # from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
 # 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id) —
 # on this site the gen B client's session check, /api/user/verify?token=<session_id>, its session_id the login's refresh token — and the
-# gen B client's socket handle rides in the Sec-WebSocket-Protocol header (["jwt", <token2>], SimmsJsonSocketDialect): wherever a log is
-# turned on, that query and that header must be filtered out of it too.
+# gen B client's socket handle rides in the Sec-WebSocket-Protocol header (["jwt", <token2>], SimmsJsonSocketDialect), and the Ktek bundle's
+# cc30 socket names the login's socket signature in its query (/socket.io/?token=<sg_…>) and its REST in Authorization: wherever a log is
+# turned on, those queries and those headers must be filtered out of it too.
 {
 	auto_https off
 	servers {
@@ -175,6 +177,45 @@ http://:8080 {
 			fail_duration 2s
 			stream_close_delay 5m
 			stream_buffer_size 4KiB
+		}
+	}
+
+	# Xì Dách 2422's Ktek bundle (ktek_rng_7994; step X3, docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.1, §8.1): its socket.io — SOCKET_URL [] of
+	# the client's /app-config.json, so socket.io-client 2 opens /socket.io/ on the page's origin — to the game host's cc30 door
+	# (Cc30Hosting.SocketPath), whichever colour runs, as @genbFish: the socket settings apply to the socket only.
+	@genbCc30Socket path /socket.io/*
+	handle @genbCc30Socket {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Its REST (the lead's B2, 2026-12-16: no client patch): API_URL "" makes its three calls relative to the page — the token login, the
+	# history popup, the top winners popup —, which the cc30 door serves under /cc30/ (Cc30Rest.Prefix): rewritten there, the query kept, to
+	# whichever game host colour runs. These paths alone; another Ktek game brings its own. Plain REST: no socket settings.
+	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/*
+	handle @genbKtekRest {
+		rewrite * /cc30{uri}
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
 		}
 	}
 

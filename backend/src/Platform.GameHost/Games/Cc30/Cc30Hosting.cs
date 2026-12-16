@@ -46,7 +46,8 @@ internal static partial class Cc30Hosting
                 provider.GetRequiredService<Cc30Clock>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IIdentityService>(),
-                provider.GetService<PlayerRestrictions>()))
+                provider.GetService<PlayerRestrictions>(),
+                provider.GetRequiredService<ICc30Dialect>().RenewsToken))
             .AddSingleton(provider => Games(provider.GetServices<ICc30Game>()))
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
@@ -88,13 +89,13 @@ internal static partial class Cc30Hosting
     }
 
     /// <summary>
-    /// One cc30 socket: <c>?EIO=3&amp;transport=websocket&amp;token=…</c> (GN:1213-1253); the token is the player's access
-    /// token (auth/token/login hands it back unchanged), authenticated through the host's database door before the upgrade.
-    /// The host's cap and its drain hold as for every socket.
+    /// One cc30 socket: <c>?EIO=3&amp;transport=websocket&amp;token=…</c> (GN:1213-1253); the token is the one the portal's lobby
+    /// handed its client (auth/token/login hands it back unchanged), authenticated as the portal's door reads it (<see cref="ICc30Dialect"/>)
+    /// through the host's database door before the upgrade. The host's cap and its drain hold as for every socket.
     /// </summary>
     private static async Task ServeAsync(
         HttpContext http,
-        IIdentityService identity,
+        ICc30Dialect dialect,
         DatabaseGate gate,
         SocketCapacity capacity,
         SocketDrain drain,
@@ -126,7 +127,7 @@ internal static partial class Cc30Hosting
         {
             try
             {
-                player = token.Length == 0 ? null : await gate.RunAsync(t => identity.AuthenticateAccessTokenAsync(token, t), bounded.Token);
+                player = token.Length == 0 ? null : await gate.RunAsync(t => dialect.AuthenticateAsync(token, t), bounded.Token);
             }
             catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
             {

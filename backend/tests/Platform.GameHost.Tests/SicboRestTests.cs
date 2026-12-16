@@ -16,6 +16,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Realtime;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.TaiXiu;
@@ -442,6 +443,8 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             .AddSingleton(db.App)
             .AddSingleton<ILedgerAccounts>(db.Ledger)
             .AddSingleton(identity)
+            // The cc30 REST reads its tokens as Sunwin's door does (the access token): the host's socket dialect registers it.
+            .AddSingleton<ICc30Dialect, SunwinCc30Dialect>()
             .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
             .AddSingleton(clock ?? TimeProvider.System)
             .AddSingleton<RealtimeMetrics>()

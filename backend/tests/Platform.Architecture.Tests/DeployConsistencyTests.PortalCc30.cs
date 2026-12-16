@@ -1,0 +1,92 @@
+using System.Text.RegularExpressions;
+
+namespace Platform.Architecture.Tests;
+
+/// <summary>
+/// Xì Dách 2422's Ktek bundle on the generation-B portals (step X3, docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.1, §8.1 B2): its socket.io at the
+/// page's root and its three REST calls relative to the page (API_URL "") reach the game host's cc30 door — the socket as it is, the REST
+/// rewritten under the door's prefix — and no handle the portal's door asks before takes them.
+/// </summary>
+public sealed partial class DeployConsistencyTests
+{
+    /// <summary>
+    /// What the bundle asks, as the page's root resolves it (docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.1; Go88's assets/scripts/T240/game-network.js:1116-1159,
+    /// subgames/ktek_rng_7994/scripts/T454/G7994DialogHistory.js:190-209 and G7994DialogTopWiner.js:86-100).
+    /// </summary>
+    private static readonly string[] KtekRestAsked = ["/auth/token/login", "/history/getUserHistory", "/action/7994/getTopWinnersInfo"];
+
+    [Fact]
+    public void The_portal_door_sends_the_ktek_bundles_socket_and_rest_to_the_game_hosts_cc30_door_and_no_handle_before_takes_them()
+    {
+        // The door's side in the game host, from its code: the socket's path, the REST's prefix, the login's and the history's paths mapped.
+        var hosting = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/Cc30/Cc30Hosting.cs"));
+        var rest = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/Cc30/Cc30Rest.cs"));
+        var socket = Regex.Match(hosting, @"public const string SocketPath = ""(/[^""]+/)"";").Groups[1].Value;
+        var prefix = Regex.Match(rest, @"public const string Prefix = ""(/[^""]+/)"";").Groups[1].Value;
+        Assert.Equal(("/socket.io/", "/cc30/"), (socket, prefix));
+        Assert.Contains("app.Map(SocketPath, ServeAsync)", hosting, StringComparison.Ordinal);
+        List<string> mapped =
+        [
+            Regex.Match(rest, @"public const string LoginPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
+            Regex.Match(rest, @"public const string UserHistoryPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
+        ];
+        Assert.Equal(["auth/token/login", "history/getUserHistory"], mapped);
+        Assert.Contains("app.MapPost(LoginPath,", rest, StringComparison.Ordinal);
+        Assert.Contains("app.MapGet(UserHistoryPath,", rest, StringComparison.Ordinal);
+
+        var door = ReadLines("deploy/portal/Caddyfile");
+        var socketRoutes = Assert.Single(door, l => l.StartsWith("@genbCc30Socket path ", StringComparison.Ordinal))["@genbCc30Socket path ".Length..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal([socket + "*"], socketRoutes);
+        var restRoutes = Assert.Single(door, l => l.StartsWith("@genbKtekRest path ", StringComparison.Ordinal))["@genbKtekRest path ".Length..]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(["/auth/token/login", "/history/getUserHistory", "/action/7994/*"], restRoutes);
+        Assert.All(KtekRestAsked, path => Assert.True(restRoutes.Any(route => Takes(route, path)), $"The door's @genbKtekRest does not take {path}."));
+
+        // The socket as the fish's: the colours' shared alias, sockets kept past a reload, small copy buffers, the browser's address alone.
+        var socketAt = door.IndexOf("handle @genbCc30Socket {");
+        var socketBlock = BlockAt(door, socketAt);
+        Assert.Contains("name gamehost", socketBlock);
+        Assert.Contains("port 8080", socketBlock);
+        Assert.Contains("stream_close_delay 5m", socketBlock);
+        Assert.Contains("stream_buffer_size 4KiB", socketBlock);
+        Assert.Contains("header_up X-Forwarded-For {client_ip}", socketBlock);
+        Assert.DoesNotContain(socketBlock, l => l.StartsWith("rewrite", StringComparison.Ordinal));
+
+        // The REST under the door's prefix, its query kept ({uri}: the path and the query), to the same colours; no socket's settings.
+        var restAt = door.IndexOf("handle @genbKtekRest {");
+        var restBlock = BlockAt(door, restAt);
+        Assert.Equal("rewrite * " + prefix.TrimEnd('/') + "{uri}", restBlock[0]);
+        Assert.Contains("name gamehost", restBlock);
+        Assert.Contains("port 8080", restBlock);
+        Assert.Contains("header_up X-Forwarded-For {client_ip}", restBlock);
+        Assert.DoesNotContain(restBlock, l => l.StartsWith("stream_", StringComparison.Ordinal));
+        Assert.DoesNotContain(restBlock, l => l.Contains("api:8080", StringComparison.Ordinal) || l.StartsWith("header_up Host", StringComparison.Ordinal));
+
+        // The door serves the first handle that matches, in the order the file writes them: none written before these may take a path the
+        // bundle asks. A handle the reading cannot place fails it.
+        List<string> asked = [socket, .. KtekRestAsked];
+        var site = door.IndexOf("http://:8080 {");
+        Assert.True(site >= 0 && site < socketAt && socketAt < restAt, "@genbCc30Socket and @genbKtekRest are not in the game site, in that order.");
+        var matchers = BlockAt(door, site).Select(l => Regex.Match(l, @"^(@\w+) path (.+)$")).Where(m => m.Success)
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var before = new List<string>();
+        foreach (var line in door.Skip(site + 1).Take(socketAt - site - 1).Where(l => Regex.IsMatch(l, @"^(handle|handle_path|route)\b")))
+        {
+            var named = Regex.Match(line, @"^handle (@\w+) \{$");
+            var inline = Regex.Match(line, @"^(?:handle|handle_path|route) (/\S*) \{$");
+            var routes = named.Success && matchers.TryGetValue(named.Groups[1].Value, out var found) ? found
+                : inline.Success ? [inline.Groups[1].Value] : null;
+            Assert.True(routes is not null, $"The door asks a handle it cannot read before @genbCc30Socket: {line}");
+            Assert.False(routes.Any(route => asked.Any(path => Takes(route, path))), $"{line} takes a path of the Ktek bundle before its handles.");
+            before.Add(line);
+        }
+
+        // The reading saw the handles the file writes before them; neither of the two takes the other's paths.
+        Assert.Equal(
+            ["handle @publicHealth {", "handle @c5Ranking {", "handle @genbRest {", "handle @genbSockets {", "handle @genbFish {", "handle @genbVolta {",
+             "handle @genbLoDeMd5 {", "handle @genbKeno {"],
+            before);
+        Assert.False(socketRoutes.Any(route => KtekRestAsked.Any(path => Takes(route, path))), "@genbCc30Socket takes a REST path of the Ktek bundle.");
+    }
+}

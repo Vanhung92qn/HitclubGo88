@@ -10,13 +10,15 @@ namespace Platform.GameHost.Games.Cc30;
 
 /// <summary>What every cc30 socket of the host shares.</summary>
 /// <param name="Restrictions">The admin's game bans as the host reads them (part B2): null bans nobody (a bare test host).</param>
+/// <param name="RenewsToken">The portal's door renews a socket's token (<see cref="ICc30Dialect.RenewsToken"/>): Sunwin's, as a bare test host.</param>
 internal sealed record Cc30Services(
     ILedgerAccounts Ledger,
     DatabaseWork Database,
     Cc30Clock Clock,
     TimeProvider Time,
     IIdentityService Identity,
-    PlayerRestrictions? Restrictions = null);
+    PlayerRestrictions? Restrictions = null,
+    bool RenewsToken = true);
 
 /// <summary>
 /// One cc30 socket of a logged-in player (docs/HOP-DONG-SICBO.md §3–5, docs/THIET-KE-BACCARAT.md §3.1): its requests answered
@@ -94,7 +96,8 @@ internal sealed partial class Cc30Session : ICc30Protocol
     public async Task RunAsync(CancellationToken stop)
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var renewing = _tokens.RenewWhileSeatedAsync(Seated, RenewOnScheduleAsync, ended.Token);
+        // A token that lives as long as its login is never renewed (ICc30Dialect.RenewsToken): no schedule.
+        var renewing = _services.RenewsToken ? _tokens.RenewWhileSeatedAsync(Seated, RenewOnScheduleAsync, ended.Token) : Task.CompletedTask;
         try
         {
             await foreach (var request in _work.Reader.ReadAllAsync(stop))
@@ -421,11 +424,13 @@ internal sealed partial class Cc30Session : ICc30Protocol
     /// <c>exTkn</c> should a client ever send one — at most once every <see cref="Cc30Tokens.RenewEvery"/>; the socket answers
     /// to the new token and the one before it. Before (owner's decision 2026-10-13, "Gia hạn như live"), the lobby's 15-minute
     /// token ran out under a seated player: its popups were refused, and a reconnect — every deploy's drain — lost it the table.
+    /// None on a portal whose token lives as long as its login (<see cref="ICc30Dialect.RenewsToken"/>: the generation-B clients' socket
+    /// signature): the socket keeps the one it opened with, and the login's end is the sweep's to tell.
     /// </summary>
     /// <returns>False once the login is gone (no token for it): its sweep tells the socket (<see cref="LoginEnded"/>).</returns>
     public async Task<bool> RenewTokenAsync(CancellationToken stop)
     {
-        if (!_tokens.TryStartRenewal())
+        if (!_services.RenewsToken || !_tokens.TryStartRenewal())
         {
             return true;
         }

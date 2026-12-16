@@ -76,7 +76,7 @@ internal static partial class Cc30Rest
     /// <summary>The identity and ledger the login reads, and the database door every call goes through.</summary>
     public static IServiceCollection AddCc30Rest(this IServiceCollection services) =>
         services.AddSingleton(provider => new Cc30RestServices(
-            provider.GetRequiredService<IIdentityService>(),
+            provider.GetRequiredService<ICc30Dialect>(),
             provider.GetRequiredService<ILedgerAccounts>(),
             provider.GetRequiredService<DatabaseWork>(),
             provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Cc30Rest))))
@@ -139,15 +139,16 @@ internal static partial class Cc30Rest
     /// <summary>
     /// GN:827-874 posts form fields <c>token</c> and <c>device</c> and reads <c>data</c>: userId (its presence is the
     /// success), token, displayName, and wallet / walletVersion / pWallet through parseInt (GN:848-857); the rest is the live
-    /// answer's (docs/HOP-DONG-SICBO.md §2). The token is the lobby's access token, answered back as it came: the client
-    /// sends it on every REST call after this one (BGS:1655).
+    /// answer's (docs/HOP-DONG-SICBO.md §2). The token is the one the portal's lobby handed its client — Sunwin's access token, the
+    /// generation-B clients' socket signature (<see cref="ICc30Dialect"/>) —, answered back as it came: the client sends it on every REST
+    /// call after this one (BGS:1655).
     /// </summary>
     private static Task LoginAsync(HttpContext http, Cc30RestServices rest) => RespondAsync(http, rest, async cancellationToken =>
     {
         var token = http.Request.HasFormContentType
             ? (await http.Request.ReadFormAsync(cancellationToken)).TryGetValue("token", out var value) ? value.ToString() : string.Empty
             : string.Empty;
-        var session = await rest.Database.BoundedAsync(ct => rest.Identity.AuthenticateAccessTokenAsync(token, ct), cancellationToken);
+        var session = await rest.Database.BoundedAsync(ct => rest.Dialect.AuthenticateAsync(token, ct), cancellationToken);
         if (session is null)
         {
             return null;
@@ -181,7 +182,7 @@ internal static partial class Cc30Rest
         RespondAsync(http, rest, async cancellationToken =>
         {
             var token = http.Request.Headers.Authorization.ToString();
-            var session = await rest.Database.BoundedAsync(ct => rest.Identity.AuthenticateAccessTokenAsync(token, ct), cancellationToken);
+            var session = await rest.Database.BoundedAsync(ct => rest.Dialect.AuthenticateAsync(token, ct), cancellationToken);
             return session is null ? null : await answer(session, cancellationToken);
         });
 
@@ -289,8 +290,8 @@ internal static partial class Cc30Rest
 /// <summary>Every answer of the calls is <c>{data: …}</c> (GN:847, SR:65-67 → the popups' <c>t.data</c>).</summary>
 internal sealed record Reply<T>([property: JsonPropertyName("data")] T Data);
 
-/// <summary>What the cc30 calls are answered from.</summary>
-internal sealed record Cc30RestServices(IIdentityService Identity, ILedgerAccounts Ledger, DatabaseWork Database, ILogger Logger);
+/// <summary>What the cc30 calls are answered from: the portal's door reads their tokens (<see cref="ICc30Dialect"/>).</summary>
+internal sealed record Cc30RestServices(ICc30Dialect Dialect, ILedgerAccounts Ledger, DatabaseWork Database, ILogger Logger);
 
 /// <summary>
 /// The two REST paths more than one cc30 game calls (docs/THIET-KE-KENO.md §3.1b) — the statistics popup's, whose game is its <c>gameId</c>, and the

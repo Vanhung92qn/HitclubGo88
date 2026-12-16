@@ -1,0 +1,23 @@
+using Platform.Core.Identity;
+
+namespace Platform.GameHost.Games.Cc30;
+
+/// <summary>
+/// The cc30 door on this host's portal (docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.2): who the token a cc30 client names stands for — the one
+/// its socket opens with, its token login's, its popups' — and whether the host renews the socket's token. Registered ONCE, with the host's
+/// socket dialect (<c>SocketDialects</c>, the portal layer): a host without one does not start, and nothing else of the door asks which it is.
+/// </summary>
+internal interface ICc30Dialect
+{
+    /// <summary>
+    /// The login the token stands for — a live one — or null. Run on the host's database door; a token that could not be checked throws (it
+    /// may be good).
+    /// </summary>
+    Task<Session?> AuthenticateAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the host renews the socket's token while its login lives (<see cref="Cc30Session.RenewTokenAsync"/>): a token that runs out
+    /// before its login does. One that lives as long as its login is never renewed.
+    /// </summary>
+    bool RenewsToken { get; }
+}

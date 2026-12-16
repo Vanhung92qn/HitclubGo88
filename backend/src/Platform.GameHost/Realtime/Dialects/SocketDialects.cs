@@ -38,6 +38,7 @@ using Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Volta.Classic;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.Cc30;
 using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.Phom;
@@ -191,7 +192,7 @@ internal static class SocketDialects
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
     /// rooms the host holds. The C5 live pages' game socket as Sunwin's pages speak it (<see cref="SunwinC5Dialect"/>). Bắn Cá as its fish
     /// bundle plays it: Thiềm Thừ (<see cref="SunwinBanCaDialect"/>). Volta 313's page as Sunwin's speaks it: its agent ticket, a 503 for an
-    /// answer not given now (<see cref="VoltaClassicSunwinWire"/>).
+    /// answer not given now (<see cref="VoltaClassicSunwinWire"/>). The cc30 door by the lobby's access token, renewed (<see cref="SunwinCc30Dialect"/>).
     /// </summary>
     private static IServiceCollection AddSunwin(IServiceCollection services) =>
         services
@@ -202,6 +203,7 @@ internal static class SocketDialects
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSunwinWire.Instance)
             .AddSingleton<IC5Dialect, SunwinC5Dialect>()
             .AddSingleton<IBanCaDialect, SunwinBanCaDialect>()
+            .AddSingleton<ICc30Dialect, SunwinCc30Dialect>()
             .AddSingleton<IVoltaClassicWire, VoltaClassicSunwinWire>()
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
@@ -234,7 +236,9 @@ internal static class SocketDialects
     /// socket as the clients' C5 bundles speak it (<see cref="SimmsJsonC5Dialect"/>, docs/cong/THIET-KE-C5-DOI-B.md §5). Bắn Cá as
     /// their fish bundle plays it: Hải Thần (<see cref="SimmsJsonBanCaDialect"/>, docs/cong/go88/HOP-DONG-BAN-CA.md). Volta 313's page as
     /// their Volta bundle speaks it: the lobby's socket signature, a 500 for an answer not given now (<see cref="VoltaClassicSimmsJsonWire"/>,
-    /// docs/cong/THIET-KE-VOLTA-DOI-B.md §5), and its chat on the minigame socket (<see cref="VoltaClassicSimmsJsonChat"/>, §7 V5).
+    /// docs/cong/THIET-KE-VOLTA-DOI-B.md §5), and its chat on the minigame socket (<see cref="VoltaClassicSimmsJsonChat"/>, §7 V5). The cc30
+    /// door as their Ktek bundles use it: the lobby's socket signature, never renewed (<see cref="SimmsJsonCc30Dialect"/>,
+    /// docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.2).
     /// <para>On a host that holds card tables (<c>Tables:Slot</c>; docs/cong/go88/THIET-KE-BAN-CHOI.md): the card socket is its
     /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached — the
     /// card tables' and the house rooms' of the wire's house games (<see cref="SimmsJsonHouses"/>; Xóc Đĩa 2009,
@@ -261,6 +265,7 @@ internal static class SocketDialects
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()
+            .AddSingleton<ICc30Dialect, SimmsJsonCc30Dialect>()
             .AddSingleton<IVoltaClassicWire, VoltaClassicSimmsJsonWire>()
             .AddSingleton<VoltaClassicSimmsJsonChat>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()
