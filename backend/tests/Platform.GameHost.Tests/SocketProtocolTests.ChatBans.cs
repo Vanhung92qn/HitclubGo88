@@ -95,10 +95,11 @@ public sealed partial class SocketProtocolTests
         Assert.All(chats, c => Assert.True(c.Chat is not null, $"{c.Zone}/{c.Plugin}/{c.Command} spends {c.Budget!.Name} and declares no chat gate"));
         Assert.All(commands.Where(c => !Chats(c.Budget)), c => Assert.Null(c.Chat));
 
+        // The house rooms by their games, named: a game that joins them is added here, and its chat is one of houseChats.
         var houses = host.Services.GetServices<IHouseRoomGame>().ToArray();
-        Assert.Equal(3, houses.Length);
+        Assert.Equal([9L, 12L, 13L, 2009L], houses.Select(house => house.GameId).Order());
         var houseChats = houses.SelectMany(house => house.Commands.Select(command => (house.GameId, Command: command))).Where(c => Chats(c.Command.Budget)).ToArray();
-        Assert.Equal(3, houseChats.Length);
+        Assert.Equal(houses.Length, houseChats.Length);
         Assert.All(houseChats, c => Assert.True(c.Command.Chat is not null, $"house {c.GameId}/{c.Command.Command} declares no chat gate"));
     }
 }
