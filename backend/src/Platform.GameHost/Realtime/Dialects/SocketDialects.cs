@@ -57,6 +57,8 @@ using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Games.Aviator;
+using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -268,7 +270,11 @@ internal static class SocketDialects
                     ? new TaiXiuLobbyResults(provider.GetRequiredService<NpgsqlDataSource>(), TaiXiuMd5Game.GameId)
                     : null,
                 // 324's tile clock: the read Sunwin's Live icons make (docs/cong/THIET-KE-C5-DOI-B.md §2.12).
-                new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>())))
+                new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>()),
+                // Aviator Classic's row while its jackpot runs; its switch is read with its pool (docs/cong/go88/HOP-DONG-AVIATOR.md §8).
+                provider.GetRequiredService<AviatorClassicJackpot>().On
+                    ? provider.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId)
+                    : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()

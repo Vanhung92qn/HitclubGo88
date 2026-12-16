@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Outbox;
@@ -240,6 +241,35 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
     }
 
     // Closes the round and takes off with the drawn crash, the jackpot on and nothing shown beside the wallets: the take-off decides the ask.
+    /// <summary>
+    /// The generation-B lobby's row (docs/cong/go88/HOP-DONG-AVIATOR.md §8): the pool as the game has told it — 🔴 a round in the air that
+    /// popped shows the pool its take-off made, never the seed its pop left — and only while the game is open, its switch read in the same
+    /// statement.
+    /// </summary>
+    [Fact]
+    public async Task The_lobbys_row_shows_the_pool_as_the_game_told_it_and_only_while_the_game_is_open()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: Classic);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.Equal(Seed, await world.History.ReadLobbyPoolAsync(Ct));
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
+        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        await TakeOffAsync(world, lease, round.Id, drawn: 500);
+
+        // In the air, popped: the pool is back at its seed, and the row shows what the round popped.
+        var popped = Seed + (10_000L * 650 / 10_000);
+        Assert.Equal(Seed, await db.ScalarAsync<long>($"SELECT amount FROM game.jackpot_pool WHERE game_id = {Classic}"));
+        Assert.Equal(popped, await world.History.ReadLobbyPoolAsync(Ct));
+
+        // The game closed: no row, whatever its pool.
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Classic, open: false, "the tests", "closed for the tests", Ct));
+        Assert.Null(await world.History.ReadLobbyPoolAsync(Ct));
+        Assert.Equal(popped, await world.History.ReadShownPoolAsync(Ct));
+    }
+
     private static async Task TakeOffAsync(AviatorWorld world, AviatorLease lease, long roundId, int drawn)
     {
         await world.ShiftAsync(roundId, TimeSpan.FromSeconds(12), Ct);

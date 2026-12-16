@@ -94,6 +94,18 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         return results;
     }
 
+    // The pool of game.jackpot_pool AS j as the game has told it (ReadShownPoolAsync): what a round still in the air popped, else the pool.
+    private static readonly string ShownAmount = $"""
+        coalesce((SELECT p.amount
+                    FROM game.jackpot_pop AS p
+                    JOIN game.aviator_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                   WHERE p.game_id = j.game_id AND p.status = 2
+                     AND r.status NOT IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided})
+                   ORDER BY p.id DESC
+                   LIMIT 1),
+                 j.amount)
+        """;
+
     /// <summary>
     /// The pool as the game has told it, for the lobby's list (docs/THIET-KE-AVIATOR.md §17.4): the pool, unless a round still in the air
     /// popped it — 🔴 its pop was decided at its take-off and the pool is back at its seed, which would say the round pops before its
@@ -104,16 +116,28 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT coalesce((SELECT p.amount
-                               FROM game.jackpot_pop AS p
-                               JOIN game.aviator_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
-                              WHERE p.game_id = j.game_id AND p.status = 2
-                                AND r.status NOT IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided})
-                              ORDER BY p.id DESC
-                              LIMIT 1),
-                            j.amount)
+            SELECT {ShownAmount}
               FROM game.jackpot_pool AS j
              WHERE j.game_id = $1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
+    }
+
+    /// <summary>
+    /// The pool of the generation-B lobby's row (its 10000, docs/cong/go88/HOP-DONG-AVIATOR.md §8), as <see cref="ReadShownPoolAsync"/> reads
+    /// it — 🔴 only while the game is open, its switch read in the same statement (as Tài Xỉu's row): a game closed shows no row, and no
+    /// switch closed between two reads shows one. Null when the game is closed or has no pool.
+    /// </summary>
+    public async Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT {ShownAmount}
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1 AND {GameSwitchStore.IsOpen("j.game_id")}
             """,
             ReadStatement);
         command.Parameters.Add(Smallint(gameId));

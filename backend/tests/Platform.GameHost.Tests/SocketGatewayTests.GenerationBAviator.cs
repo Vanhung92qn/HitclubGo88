@@ -12,6 +12,8 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Aviator;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.TrenDuoi;
+using Platform.GameHost.Games.Slots;
 
 namespace Platform.GameHost.Tests;
 
@@ -253,6 +255,47 @@ public sealed partial class SocketGatewayTests
         Assert.True(odds.Count >= 5, $"{odds.Count} moments of a 3 s flight");
         Assert.All(odds, odd => Assert.True(odd < 1.2, string.Join(' ', odds)));
         Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+    }
+
+    /// <summary>
+    /// The generation-B lobby's 10000 (§8): Aviator Classic's row under its client's gid 221 — <c>b</c> 0, the pool at its seed, no <c>lRs</c> —
+    /// beside Trên Dưới's, while its jackpot runs and its game is open; its game closed, the row goes at the pump's next reading.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_lobby_tells_aviator_classic_s_jackpot_under_221_while_it_runs_and_its_game_is_open()
+    {
+        await using var host = await GenerationBHostAsync(
+            settings: new Dictionary<string, string> { ["Jackpot:Games:2506:Enabled"] = "true", ["Identity:RegistrationOpen"] = "false" });
+        var switches = new GameSwitchStore(host.Db.App);
+        Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        var player = await host.SignUpAsync("genbav05", "genbavshow5");
+        using var mini = await GenerationBMiniAsync(host, player);
+
+        await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
+        Assert.Equal(
+            $$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}},{"J":50000000,"aid":1,"b":0,"gid":221}]}]""",
+            await ReceiveLobbyRowsAsync(mini));
+
+        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: false, "the tests", "closed for the tests", Ct));
+        host.Clock.Advance(SlotBoard.Every);
+        Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}}]}]""", await ReceiveLobbyRowsAsync(mini));
+    }
+
+    /// <summary>Its game open, its jackpot off (no switch for it): no row of 221 — one without <c>J</c> would show <c>undefined</c>.</summary>
+    [Fact]
+    public async Task A_generation_b_lobby_tells_no_aviator_classic_row_while_its_jackpot_is_off()
+    {
+        await using var host = await GenerationBHostAsync();
+        var switches = new GameSwitchStore(host.Db.App);
+        Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pool WHERE game_id = {AviatorVersions.ClassicGameId}"));
+        var player = await host.SignUpAsync("genbav06", "genbavshow6");
+        using var mini = await GenerationBMiniAsync(host, player);
+
+        await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
+        Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}}]}]""", await ReceiveLobbyRowsAsync(mini));
     }
 
     private async Task<GameHostOverDatabase> GenerationBAviatorHostAsync(int crashRate, RoundSchedule schedule, Action<IServiceCollection>? services = null)
