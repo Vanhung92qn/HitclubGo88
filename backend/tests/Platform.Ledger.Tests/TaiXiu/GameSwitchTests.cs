@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 55;
+    internal const long BaseStreamSwitches = 51;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -86,6 +86,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Less Blackjack's (13, V160), Cờ Úp's (402, V330) and Chắn's (408, V320): V731 takes them away with theirs.
         // Less the sixteen slot games' — the ten cc30 slots (330, 333, 411, 412, 418, 421, 429, 431, 432, 433) and Sunwin's six Simms
         // slots (202, 204, 205, 217, 218, 219): V732 takes them away with their lease rows.
+        // Less Tài Xỉu Live's (305), Xóc Đĩa Live's (306), Xóc Đĩa Jackpot's (329, V356) and Volta S's (325, V450): V736 takes them away
+        // with their lease rows.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -137,18 +139,20 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Null(await switches.ReadAsync(202, Ct));
         Assert.Null(await switches.ReadAsync(219, Ct));
         Assert.Null(await switches.ReadAsync(333, Ct));
-        // The nine live games (V356, docs/THIET-KE-LIVE.md §6.4) come in closed.
-        Assert.False((await switches.ReadAsync(305, Ct))!.Open);
-        Assert.False((await switches.ReadAsync(306, Ct))!.Open);
+        // The nine live games (V356, docs/THIET-KE-LIVE.md §6.4) come in closed; V736 takes 305, 306 and 329 away.
+        Assert.Null(await switches.ReadAsync(305, Ct));
+        Assert.Null(await switches.ReadAsync(306, Ct));
         Assert.False((await switches.ReadAsync(320, Ct))!.Open);
         Assert.False((await switches.ReadAsync(321, Ct))!.Open);
         Assert.False((await switches.ReadAsync(322, Ct))!.Open);
         Assert.False((await switches.ReadAsync(323, Ct))!.Open);
         Assert.False((await switches.ReadAsync(324, Ct))!.Open);
         Assert.False((await switches.ReadAsync(327, Ct))!.Open);
-        Assert.False((await switches.ReadAsync(329, Ct))!.Open);
-        // Đợt Live 2's four (V450) come in closed the same way, each with its lease row.
-        foreach (short game in new short[] { 313, 325, 328, 435 })
+        Assert.Null(await switches.ReadAsync(329, Ct));
+        // Đợt Live 2's four (V450) come in closed the same way, each with its lease row; V736 takes Volta S's (325) away, its lease row with it.
+        Assert.Null(await switches.ReadAsync(325, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id IN (305, 306, 325, 329)"));
+        foreach (short game in new short[] { 313, 328, 435 })
         {
             var live = (await switches.ReadAsync(game, Ct))!;
             Assert.False(live.Open);
@@ -387,6 +391,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Keno TwentyOfEighty's (V690).
         // Less the three V730 takes away (404, 501, 508) and the three V731 takes away (13, 402, 408).
         // Less the sixteen V732 takes away.
+        // Less the four V736 takes away (305, 306, 325, 329).
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
