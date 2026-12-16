@@ -339,15 +339,23 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
     /// <summary>
     /// <c>client-setting-auto-draw-card-request</c> {enable, maxScore; off: no maxScore} (GS:551-583) ⇒ the state naming the command, its
     /// <c>adc</c> the setting as STORED: one the store refused (a score outside 16 to 21) is never told, nor kept in the watch's copy
-    /// (CLAUDE.md rule 12) — the player's setting stands as it was (docs/cong/THIET-KE-XI-DACH-DOI-B.md §4, T6).
+    /// (CLAUDE.md rule 12) — the player's setting stands as it was (docs/cong/THIET-KE-XI-DACH-DOI-B.md §4, T6). Refused here, nothing
+    /// written, the same way: a <c>maxScore</c> that is no whole number an int holds, or none with <c>enable</c> on — only off names none.
     /// </summary>
     private async Task SetAutoDrawAsync(JsonObject data, string? commandId, CancellationToken stop)
     {
         var asked = data["enable"] is JsonValue on && on.TryGetValue<bool>(out var flag) && flag;
-        var askedScore = Number(data, "maxScore") is { } number and >= int.MinValue and <= int.MaxValue ? (int)number : AutoDraw.LeastTarget;
-        var written = await _services.Database.BoundedAsync(token => _services.Store.SetAutoDrawAsync(PlayerId, asked, askedScore, token), stop);
-        var (enabled, score) = written.IsDone
-            ? (asked, askedScore)
+        int? askedScore = (data["maxScore"], Number(data, "maxScore")) switch
+        {
+            (null, _) when !asked => AutoDraw.LeastTarget,
+            (_, { } number and >= int.MinValue and <= int.MaxValue) => (int)number,
+            _ => null,
+        };
+        var written = askedScore is { } toWrite
+            ? await _services.Database.BoundedAsync(token => _services.Store.SetAutoDrawAsync(PlayerId, asked, toWrite, token), stop)
+            : null;
+        var (enabled, score) = written is { IsDone: true }
+            ? (asked, askedScore!.Value)
             : await _services.Database.BoundedAsync(token => _services.Store.ReadAutoDrawAsync(PlayerId, token), stop);
         if (CurrentWatch() is not { } watch || commandId is null)
         {

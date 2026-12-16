@@ -76,11 +76,16 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
         Assert.Equal(("player", tableId), (Str(first["stateType"]), Str(first["tableId"])));
         Assert.Equal(table["version"]!.GetValue<long>(), first["version"]!.GetValue<long>());
 
-        // "Chống non" (GS:551-583): to 21, this version's highest; 22 refused — the answer tells the setting as stored —; then off.
+        // "Chống non" (GS:551-583): to 21, this version's highest; 22 refused — the answer tells the setting as stored —; a score no int
+        // holds, and on with no score, refused alike (each was once stored as 16); then off.
         await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-1", new JsonObject { ["enable"] = true, ["maxScore"] = 21 });
         Assert.Equal("1:21", Str((await seat.AnswerAsync("a-1"))["adc"]));
         await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-2", new JsonObject { ["enable"] = true, ["maxScore"] = 22 });
         Assert.Equal("1:21", Str((await seat.AnswerAsync("a-2"))["adc"]));
+        await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-4", new JsonObject { ["enable"] = true, ["maxScore"] = 4_294_967_312L });
+        Assert.Equal("1:21", Str((await seat.AnswerAsync("a-4"))["adc"]));
+        await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-5", new JsonObject { ["enable"] = true });
+        Assert.Equal("1:21", Str((await seat.AnswerAsync("a-5"))["adc"]));
         Assert.Equal(1L, await host.Db.ScalarAsync<long>(
             $"SELECT count(*) FROM game.xidach_setting WHERE player_id = {player.PlayerId} AND game_id = {GameId} AND auto_draw AND auto_draw_score = 21"));
         await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-3", new JsonObject { ["enable"] = false });
