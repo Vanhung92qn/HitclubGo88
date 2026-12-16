@@ -2,6 +2,7 @@ using Games.BauCua;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Classic;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
@@ -15,7 +16,8 @@ namespace Platform.GameHost.Tests;
 internal static class NoBauCua
 {
     /// <summary>The family's versions as every host registers them: their gids.</summary>
-    public static IReadOnlyList<short> Versions { get; } = [BauCuaLocThuOptions.GameId, BauCuaClassicOptions.GameId];
+    public static IReadOnlyList<short> Versions { get; } =
+        [BauCuaLocThuOptions.GameId, BauCuaClassicOptions.GameId, BauCuaFourReelsOptions.GameId];
 
     /// <summary>
     /// The versions only a portal's host registers (AddPortalGames): Bầu Cua Bonus (3012) on Hitclub and Go88. Every test host gets a

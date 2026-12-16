@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.Classic;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
@@ -18,7 +19,7 @@ namespace Platform.GameHost.Tests;
 /// host reads it, its bet writer, its driver, its crowd and virtual table — are registered under its gid and never without one
 /// (BauCuaHosting; the lead's rule for Xóc Đĩa, 2026-10-16): a part of a version that forgot its key cannot be handed another
 /// version's in silence, the host does not start. And on the running host, every part of every version holds only its own
-/// game's: whatever the parts, the narrators, Lộc Thú's Dual game and ranking and the classic house game hold — however deep —
+/// game's: whatever the parts, the narrators, Lộc Thú's Dual game and ranking and the house games (the classic's, 2012's) hold — however deep —
 /// is the one registered under their version's key.
 /// </summary>
 public sealed class BauCuaHostingTests
@@ -34,7 +35,7 @@ public sealed class BauCuaHostingTests
     public void No_part_of_a_version_is_registered_without_its_games_key()
     {
         var configuration = new ConfigurationBuilder().Build();
-        var services = new ServiceCollection().AddBauCuaLocThu(configuration).AddBauCuaClassic(configuration);
+        var services = new ServiceCollection().AddBauCuaLocThu(configuration).AddBauCuaClassic(configuration).AddBauCuaFourReels(configuration);
 
         foreach (var part in OwnParts)
         {
@@ -70,6 +71,8 @@ public sealed class BauCuaHostingTests
         Assert.Contains(consumers, consumer => consumer is BauCuaLocThuDualGame);
         Assert.Contains(consumers, consumer => consumer is BauCuaClassicNarrator);
         Assert.Contains(consumers, consumer => consumer is BauCuaClassicGame);
+        Assert.Contains(consumers, consumer => consumer is BauCuaFourReelsNarrator);
+        Assert.Contains(consumers, consumer => consumer is BauCuaFourReelsGame);
         Assert.Equal(NoBauCua.Versions.Count, services.GetServices<IHostedService>().Count(service => service is BauCuaDriver));
 
         foreach (var consumer in consumers)
@@ -85,7 +88,7 @@ public sealed class BauCuaHostingTests
     }
 
     /// <remarks>
-    /// The family's room versions (16, 12) only: Bầu Cua Live (323, <c>Platform.GameHost.Games.BauCua.Live</c>) is a live game on the
+    /// The family's room versions (16, 12, 2012) only: Bầu Cua Live (323, <c>Platform.GameHost.Games.BauCua.Live</c>) is a live game on the
     /// core's money and C5 socket, registered by LiveGameCatalog, with no part keyed by a room version.
     /// </remarks>
     private static bool OfBauCua(object service) =>
@@ -107,6 +110,11 @@ public sealed class BauCuaHostingTests
         if (consumer.GetType().Namespace == typeof(BauCuaClassicNarrator).Namespace)
         {
             return BauCuaClassicOptions.GameId;
+        }
+
+        if (consumer.GetType().Namespace == typeof(BauCuaFourReelsNarrator).Namespace)
+        {
+            return BauCuaFourReelsOptions.GameId;
         }
 
         return NoBauCua.Versions.Single(gameId => OwnParts.Any(part =>
