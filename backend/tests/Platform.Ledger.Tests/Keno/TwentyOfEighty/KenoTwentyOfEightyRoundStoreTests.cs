@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using Games.Keno.TwentyOfEighty;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Keno.TwentyOfEighty;
 using Platform.Infrastructure.Ledger;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.Outbox;
 using Platform.Ledger.Tests.TaiXiu;
 
 namespace Platform.Ledger.Tests.Keno.TwentyOfEighty;
@@ -629,9 +631,12 @@ public sealed class KenoTwentyOfEightyRoundStoreTests(PostgresFixture fixture)
         Assert.False((await world.Store.ReadRoundAsync(round.Id, Ct))!.Steered);
     }
 
-    /// <summary>A dial that cannot be read never forces the round, and never stops it: the close goes on with a fair draw.</summary>
+    /// <summary>
+    /// A dial that cannot be read never forces the round, and never stops it: the close goes on with a fair draw — and says so, a warning
+    /// with the database's refusal (the lead's review of 16/12): a grant lost would otherwise silence every lever of every round unseen.
+    /// </summary>
     [Fact]
-    public async Task Levers_that_cannot_be_read_close_the_round_on_a_fair_draw()
+    public async Task Levers_that_cannot_be_read_close_the_round_on_a_fair_draw_and_say_so()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await KenoTwentyOfEightyWorld.CreateAsync(db, Ct, KenoTwentyOfEightyWorld.SignUpClosed);
@@ -645,10 +650,18 @@ public sealed class KenoTwentyOfEightyRoundStoreTests(PostgresFixture fixture)
             await revoke.ExecuteNonQueryAsync(Ct);
         }
 
-        var close = await world.CloseAsync(lease, round.Id, Ct);
+        var logger = new RecordingLogger<KenoTwentyOfEightyRoundStore>();
+        var store = new KenoTwentyOfEightyRoundStore(db.App, db.Ledger, TimeProvider.System, KenoTwentyOfEightyWorld.SignUpClosed, logger);
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(41), Ct);
+        var close = await store.CloseAsync(lease, round.Id, Ct);
 
         Assert.True(close.Closed);
         Assert.Null(close.Lever);
         Assert.False((await world.Store.ReadRoundAsync(round.Id, Ct))!.Steered);
+        var line = Assert.Single(logger.Records);
+        Assert.Equal(LogLevel.Warning, line.Level);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(line.Exception).SqlState);
+        Assert.Contains(
+            $"round {round.Id}: the database refused its levers ({PostgresErrorCodes.InsufficientPrivilege})", line.Message, StringComparison.Ordinal);
     }
 }

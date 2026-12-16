@@ -263,21 +263,18 @@ CREATE TABLE game.keno_twenty_of_eighty_result_override (
     table_id         smallint    NOT NULL,
     -- The twenty balls; the close draws the order they fall in.
     balls            smallint[]  NOT NULL,
-    -- 1 pending (waits for the table's next close) - 2 applied - 3 cancelled (by the admin, or by a close: reason).
+    -- 1 pending (waits for the table's next close) - 2 applied - 3 cancelled (by the admin; a close never cancels one).
     status           smallint    NOT NULL DEFAULT 1,
     created_by       text        NOT NULL,
     note             text,
     created_at       timestamptz NOT NULL DEFAULT now(),
     applied_round_id bigint      REFERENCES game.keno_twenty_of_eighty_round (id),
     applied_at       timestamptz,
-    -- Why a close cancelled it.
-    reason           text,
     CONSTRAINT ck_kteo_table CHECK (table_id IN (1, 2, 20, 21, 22, 23, 24, 25)),
     CONSTRAINT ck_kteo_balls CHECK (game.keno_twenty_of_eighty_balls_are_a_draw(balls)),
     CONSTRAINT ck_kteo_status CHECK (status IN (1, 2, 3)),
     CONSTRAINT ck_kteo_created_by CHECK (created_by ~ '^(admin|worker):[a-z0-9_]{3,32}$'),
-    CONSTRAINT ck_kteo_applied CHECK ((status = 2) = (applied_round_id IS NOT NULL AND applied_at IS NOT NULL)),
-    CONSTRAINT ck_kteo_reason CHECK (reason IS NULL OR status = 3)
+    CONSTRAINT ck_kteo_applied CHECK ((status = 2) = (applied_round_id IS NOT NULL AND applied_at IS NOT NULL))
 );
 
 CREATE UNIQUE INDEX uq_keno_twenty_of_eighty_result_override_pending
@@ -316,9 +313,9 @@ GRANT UPDATE (stake, returned) ON game.keno_twenty_of_eighty_round_player TO pla
 -- A bet is inserted whole and never changed.
 GRANT INSERT (request_id, round_id, player_id, login_id, bet_type, amount, rate) ON game.keno_twenty_of_eighty_bet TO platform_app;
 
--- The admin host writes (and reads) the pending result; a new row is always pending, the game host stamps it applied or refused.
+-- The admin host writes (and reads) the pending result; a new row is always pending, the game host stamps it applied.
 GRANT SELECT ON game.keno_twenty_of_eighty_result_override TO backoffice_app;
 GRANT INSERT (game_id, table_id, balls, created_by, note) ON game.keno_twenty_of_eighty_result_override TO backoffice_app;
 GRANT UPDATE (status) ON game.keno_twenty_of_eighty_result_override TO backoffice_app;
 GRANT SELECT ON game.keno_twenty_of_eighty_result_override TO platform_app;
-GRANT UPDATE (status, applied_round_id, applied_at, reason) ON game.keno_twenty_of_eighty_result_override TO platform_app;
+GRANT UPDATE (status, applied_round_id, applied_at) ON game.keno_twenty_of_eighty_result_override TO platform_app;

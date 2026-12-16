@@ -29,7 +29,8 @@ internal static class KenoTwentyOfEightyHosting
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
-                configuration))
+                configuration,
+                provider.GetService<ILogger<KenoTwentyOfEightyRoundStore>>()))
             .AddSingleton(provider => new KenoTwentyOfEightyHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()))
             .AddSingleton<KenoTwentyOfEightyDriver>()
             .AddHostedService(provider => provider.GetRequiredService<KenoTwentyOfEightyDriver>())

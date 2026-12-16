@@ -530,7 +530,7 @@ internal sealed partial class KenoTwentyOfEightyDriver : BackgroundService, IDra
             _metrics.Transition("close");
             if (close.Lever is { } lever)
             {
-                Log.Steered(_logger, round.Counter, lever, close.Balls);
+                Log.Steered(_logger, round.Counter, lever);
                 _metrics.Transition("steer");
             }
 
@@ -802,8 +802,9 @@ internal sealed partial class KenoTwentyOfEightyDriver : BackgroundService, IDra
         [LoggerMessage(Level = LogLevel.Information, Message = "Keno 2415: round #{Counter} closed")]
         public static partial void Closed(ILogger logger, long counter);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Keno 2415: round #{Counter}: the {Lever} lever chose {Balls}")]
-        public static partial void Steered(ILogger logger, long counter, KenoTwentyOfEightyLever lever, TwentyOfEightyDraw? balls);
+        // Never the balls: this is written at the close, before they are published (§3.4) — the admin's board shows them once settled.
+        [LoggerMessage(Level = LogLevel.Information, Message = "Keno 2415: round #{Counter}: the {Lever} lever chose its balls")]
+        public static partial void Steered(ILogger logger, long counter, KenoTwentyOfEightyLever lever);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Keno 2415: round #{Counter} settled")]
         public static partial void Settled(ILogger logger, long counter);

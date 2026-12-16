@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Games.Keno.TwentyOfEighty;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -26,8 +27,12 @@ namespace Platform.Infrastructure.Games.Keno.TwentyOfEighty;
 /// <see cref="TwentyOfEightyRules.Settle"/>, at the rate each bet was taken at. Times that decide a round are the database's
 /// (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class KenoTwentyOfEightyRoundStore(
-    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IConfiguration? configuration = null) : IKenoTwentyOfEightyRoundStore
+public sealed partial class KenoTwentyOfEightyRoundStore(
+    NpgsqlDataSource dataSource,
+    PostgresLedger ledger,
+    TimeProvider time,
+    IConfiguration? configuration = null,
+    ILogger<KenoTwentyOfEightyRoundStore>? logger = null) : IKenoTwentyOfEightyRoundStore
 {
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Keno 415's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -41,6 +46,9 @@ public sealed class KenoTwentyOfEightyRoundStore(
 
     /// <summary>The close's savepoint before the levers' statements: refused, they are undone and the close goes on with a fair draw.</summary>
     private const string LeverSavepoint = "levers";
+
+    /// <summary>The line of levers the database refused, held back (<see cref="LeverLines"/>); none without a logger.</summary>
+    private readonly LeverLines? _leverLines = logger is null ? null : new LeverLines(logger);
 
     /// <summary>The schedule rounds open on: the game's, or a test's own.</summary>
     public TwentyOfEightySchedule Schedule { get; init; } = TwentyOfEightySchedule.Game;
@@ -243,10 +251,12 @@ public sealed class KenoTwentyOfEightyRoundStore(
             {
                 (balls, lever, appliedOverride) = await PullLeversAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
             }
-            catch (PostgresException)
+            catch (PostgresException error)
             {
+                // Said, as Lô Đề's draw says it (LoDeDrawStore): a refusal that lasts (a grant lost) silences every lever of every round.
                 await transaction.RollbackAsync(LeverSavepoint, cancellationToken).ConfigureAwait(false);
                 (balls, lever, appliedOverride) = (null, null, null);
+                _leverLines?.Write(time, error, roundId);
             }
         }
 
@@ -949,6 +959,50 @@ public sealed class KenoTwentyOfEightyRoundStore(
 
     /// <summary>The frozen round names a player the settlement or void did not lock: everything rolls back.</summary>
     private sealed class LockListOutdatedException() : Exception("The keno 2415 round changed after its accounts to lock were read.");
+
+    /// <summary>
+    /// The line of a close whose levers the database refused, held back as the house fund's failures are (<c>HouseFundMoveService</c>; the
+    /// lead's review of 16/12): one close a round, 73 s apart, but a close that fails after it is tried again each second, and says it again
+    /// each time. The first is written at once, then at most one each <see cref="Window"/>, saying how many were held back since the line before.
+    /// </summary>
+    internal sealed class LeverLines(ILogger logger)
+    {
+        public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+        private readonly Lock _lock = new();
+        private bool _started;
+        private long _nextAt;
+        private long _heldBack;
+
+        public void Write(TimeProvider time, PostgresException error, long roundId)
+        {
+            ArgumentNullException.ThrowIfNull(time);
+            ArgumentNullException.ThrowIfNull(error);
+            var now = time.GetTimestamp();
+            long heldBack;
+            lock (_lock)
+            {
+                if (_started && now < _nextAt)
+                {
+                    _heldBack++;
+                    return;
+                }
+
+                _started = true;
+                _nextAt = now + (long)(Window.TotalSeconds * time.TimestampFrequency);
+                heldBack = _heldBack;
+                _heldBack = 0;
+            }
+
+            Log.LeversRefused(logger, error, roundId, error.SqlState, heldBack);
+        }
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Keno 2415 round {RoundId}: the database refused its levers ({SqlState}); closed on a fair draw — a set result for it stays pending; {HeldBack} more since the last line")]
+        public static partial void LeversRefused(ILogger logger, Exception exception, long roundId, string sqlState, long heldBack);
+    }
 
     /// <summary>A bet refused under lock: the work rolls back, the ledger applies nothing.</summary>
     private sealed class BetRefusedException(KenoTwentyOfEightyBetRefusal refusal, long balance) : Exception("The keno 2415 bet was refused.")
