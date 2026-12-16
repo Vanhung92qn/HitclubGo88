@@ -62,14 +62,6 @@ internal static partial class LoDeSieuTocRest
     private const int OrderBodyLimit = 4 * 1024;
 
     /// <summary>
-    /// How long one order may take to be known: its attempts under ONE request id (the sale's ledger key), each within the
-    /// database door's budget. Past it the outcome is said to be unknown — never retried under a new id (CLAUDE.md rule 10).
-    /// </summary>
-    internal static readonly TimeSpan SaleBudget = TimeSpan.FromSeconds(10);
-
-    private static readonly TimeSpan SaleRetryPause = TimeSpan.FromMilliseconds(250);
-
-    /// <summary>
     /// Lô Đề Nhanh's calls. Requires what the host has from <c>AddPlatformDefaults</c> (the database, the ledger, the clock, the
     /// calendar), <c>AddPlatformIdentity</c>, the realtime services (<see cref="DatabaseWork"/>) and <see cref="LoDeSieuTocHosting"/>.
     /// </summary>
@@ -222,7 +214,7 @@ internal static partial class LoDeSieuTocRest
     /// body's <c>token</c> is not read: Authorization is). Sold ⇒ <c>{success: true, msg: "Đánh đề thành công"}</c>, after the
     /// sale's COMMIT (CLAUDE.md rule 19); refused ⇒ HTTP 4xx and the client's own words where it has them. The request id —
     /// the sale's ledger key — is chosen HERE, once, when the POST arrives: a sale whose outcome is not known is asked again
-    /// under it (<see cref="SellAsync"/>), and a second POST is a second ticket, as the client's double click always was.
+    /// under it (<see cref="LoDeSales.SellAsync"/>), and a second POST is a second ticket, as the client's double click always was.
     /// </summary>
     private static Task OrderAsync(HttpContext http, Rest rest, string gid) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -257,7 +249,7 @@ internal static partial class LoDeSieuTocRest
 
         var order = new LoDeTicketOrder(
             Guid.NewGuid(), LoDeSieuTocOptions.GameId, draw.Id, session.PlayerId, session.LoginId, asked.CategoryId, asked.Numbers, asked.UnitStake, asked.Total);
-        if (await SellAsync((asked, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(asked, t), ct), order, SaleBudget, rest.Time, rest.Logger) is not { } sale)
+        if (await LoDeSales.SellAsync((asked, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(asked, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger) is not { } sale)
         {
             return OrderRefused(StatusCodes.Status503ServiceUnavailable, "Chưa rõ kết quả đặt vé, vui lòng xem lịch sử cược trước khi đặt lại!");
         }
@@ -271,63 +263,11 @@ internal static partial class LoDeSieuTocRest
         {
             LoDeSaleRefusal.InsufficientFunds => OrderRefused(StatusCodes.Status400BadRequest, "Số dư trong tài khoản không đủ!"),
             LoDeSaleRefusal.SessionEnded => OrderRefused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
-            LoDeSaleRefusal.Ticket => OrderRefused(StatusCodes.Status400BadRequest, TicketWords(sale.Ticket, sale.Count)),
-            LoDeSaleRefusal.UnknownCategory => OrderRefused(StatusCodes.Status400BadRequest, NotSoldWords),
+            LoDeSaleRefusal.Ticket => OrderRefused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
+            LoDeSaleRefusal.UnknownCategory => OrderRefused(StatusCodes.Status400BadRequest, LoDeSales.NotSoldWords),
             _ => OrderRefused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken)),
         };
     });
-
-    /// <summary>
-    /// The sale of <paramref name="order"/>, asked under ITS request id until its outcome is known: a COMMIT without an answer,
-    /// a database gone, a budget out — none says whether the ticket was sold, so the same order goes again (its key finds what
-    /// an attempt applied) and never under a new id (CLAUDE.md rule 10). Once <paramref name="budget"/> is out, ONE last attempt
-    /// is made on its own — bounded by the database door alone — and says what the earlier ones did. Not the client's to
-    /// cancel: a sale begun is seen to its end, the page there or not. Null — "not known", never "not sold" — when that last
-    /// attempt cannot tell either, or when an attempt fails in a way the ledger's contract names no outcome for (any fault but
-    /// the named ones, CLAUDE.md §3.3): answered "try again", the player would buy a second ticket while the first may stand
-    /// (review of step 3, LOW 1). <paramref name="sell"/> is one sale of the order it is handed; every attempt is handed this one.
-    /// </summary>
-    internal static async Task<LoDeSale?> SellAsync(
-        Func<LoDeTicketOrder, CancellationToken, Task<LoDeSale>> sell, LoDeTicketOrder order, TimeSpan budget, TimeProvider time, ILogger logger)
-    {
-        ArgumentNullException.ThrowIfNull(sell);
-        ArgumentNullException.ThrowIfNull(order);
-        using var left = new CancellationTokenSource(budget, time);
-        while (true)
-        {
-            // The budget's token, while it lasts; the last attempt's own, after (review of step 3, LOW 4: on the spent token it
-            // never reached the database).
-            var last = left.IsCancellationRequested;
-            try
-            {
-                return await sell(order, last ? CancellationToken.None : left.Token);
-            }
-            catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || DatabaseWork.IsTransient(ex))
-            {
-                if (last)
-                {
-                    Log.SaleUnknown(logger, order.RequestId, order.PlayerId, order.DrawId, DatabaseWork.Describe(ex));
-                    return null;
-                }
-
-                Log.SaleAskedAgain(logger, order.RequestId, DatabaseWork.Describe(ex));
-            }
-            catch (Exception ex)
-            {
-                Log.SaleFaulted(logger, ex, order.RequestId, order.PlayerId, order.DrawId);
-                return null;
-            }
-
-            try
-            {
-                await Task.Delay(SaleRetryPause, time, left.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // The budget ran out in the pause: the last attempt follows.
-            }
-        }
-    }
 
     /// <summary>
     /// SCA:90-116 (the whole body): <c>?&amp;limit=3&amp;page=N</c> pages the stream's revealed draws, newest first, under
@@ -390,7 +330,7 @@ internal static partial class LoDeSieuTocRest
     });
 
     /// <summary>
-    /// SCA:171-183 (rows): the statistics of the stream's <c>limit</c> newest revealed draws (<see cref="LoDeSieuTocAnalytics"/>).
+    /// SCA:171-183 (rows): the statistics of the stream's <c>limit</c> newest revealed draws (<see cref="LoDeNumberStatistics"/>).
     /// </summary>
     private static Task AnalyticsAsync(HttpContext http, Rest rest, string gid) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -409,7 +349,7 @@ internal static partial class LoDeSieuTocRest
             ct => rest.History.ReadRevealedSheetsAsync(LoDeSieuTocOptions.GameId, stream.Key, counted * 2, ct),
             cancellationToken);
         var sheets = draws.Select(draw => draw.Sheet ?? throw new InvalidOperationException($"Lô Đề draw {draw.Id} is drawn without a sheet.")).ToList();
-        var statistics = LoDeSieuTocAnalytics.Count(sheets, counted, ListedNumbers);
+        var statistics = LoDeNumberStatistics.Count(sheets, counted, ListedNumbers);
         return LoDeAnswer.Ok(new Rows<AnalyticsRows>(new AnalyticsRows(
             [.. statistics.LongestOut.Select(item => new LongTimeItem(item.Number, item.DrawsSince))],
             [.. statistics.Most.Select(item => new FrequencyItem(item.Number, item.Appearances, item.Change))],
@@ -444,8 +384,6 @@ internal static partial class LoDeSieuTocRest
 
     private const string NoSuchDrawWords = "Kỳ quay không hợp lệ, vui lòng thử lại!";
 
-    private const string NotSoldWords = "Loại cược không hợp lệ!";
-
     private static LoDeAnswer NoSuchStream => LoDeAnswer.Refused(StatusCodes.Status404NotFound, NoSuchDrawWords);
 
     private static LoDeAnswer OrderRefused(int status, string message) => new(status, new OrderReply(false, message));
@@ -456,19 +394,6 @@ internal static partial class LoDeSieuTocRest
         var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeSieuTocOptions.GameId, ct), cancellationToken);
         return state is { Open: true } ? "Kỳ quay đã đóng, vui lòng đặt kỳ tiếp theo!" : "Trò chơi đang bảo trì";
     }
-
-    /// <summary>The client's own words for a ticket it would refuse itself (LDSTNumberEditBox.ts:114, 116; SC:158, 805, 822).</summary>
-    internal static string TicketWords(TicketRefusal? refusal, int count) => refusal switch
-    {
-        TicketRefusal.NoNumbers => "Vui lòng chọn số!",
-        TicketRefusal.WrongCount => $"Bạn cần chọn {count.ToString(CultureInfo.InvariantCulture)} số!",
-        TicketRefusal.TooManyNumbers => $"Bạn chỉ được chọn tối đa {count.ToString(CultureInfo.InvariantCulture)} số!",
-        TicketRefusal.UnitBelowMinimum => "Tiền cược tối thiểu cho 1 con là 1,000",
-        TicketRefusal.TotalAboveMaximum => "Tổng cược tối đa là 900,000,000",
-        TicketRefusal.TotalMismatch => "Tổng tiền cược không khớp, vui lòng đặt lại!",
-        TicketRefusal.NotOffered or TicketRefusal.ReturnOutOfRange => NotSoldWords,
-        _ => "Số đã chọn không hợp lệ!",
-    };
 
     /// <summary>
     /// The order as SC:158-164 writes it, read strictly: <c>amount</c> and <c>amount_one</c> whole coins (strings of digits, as
@@ -804,40 +729,4 @@ internal static partial class LoDeSieuTocRest
     private sealed record WinnerRow(
         [property: JsonPropertyName("displayName")] string DisplayName,
         [property: JsonPropertyName("amount")] long Amount);
-
-    private static partial class Log
-    {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Lô Đề Nhanh: the sale of request {RequestId} is asked again under the same id: {Reason}")]
-        public static partial void SaleAskedAgain(ILogger logger, Guid requestId, string reason);
-
-        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: the sale of request {RequestId} (player {PlayerId}, draw {DrawId}) is still unknown after its budget: {Reason}; the ticket exists in game.lode_ticket with that request id or nothing was sold")]
-        public static partial void SaleUnknown(ILogger logger, Guid requestId, long playerId, long drawId, string reason);
-
-        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: the sale of request {RequestId} (player {PlayerId}, draw {DrawId}) failed in a way that tells nothing of its outcome; answered as not known: the ticket exists in game.lode_ticket with that request id or nothing was sold")]
-        public static partial void SaleFaulted(ILogger logger, Exception exception, Guid requestId, long playerId, long drawId);
-    }
-}
-
-/// <summary>
-/// Writes a rate kept in ten-thousandths as the decimal number it is — 980000 is 98, 29000 is 2.9 — computed in whole numbers,
-/// never through a double (CLAUDE.md rule 8: rates are whole ten-thousandths; the client prints "1 ăn " + rate, LDSTModePicker.ts:124).
-/// </summary>
-internal sealed class LoDeRateConverter : JsonConverter<long>
-{
-    public override long Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        throw new NotSupportedException("A rate is only ever written.");
-
-    public override void Write(Utf8JsonWriter writer, long value, JsonSerializerOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteRawValue(TextOf(value), skipInputValidation: true);
-    }
-
-    internal static string TextOf(long rateBp)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(rateBp);
-        var whole = (rateBp / Price.RateScale).ToString(CultureInfo.InvariantCulture);
-        var part = rateBp % Price.RateScale;
-        return part == 0 ? whole : whole + "." + part.ToString("D4", CultureInfo.InvariantCulture).TrimEnd('0');
-    }
 }

@@ -71,7 +71,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// <summary>
     /// Bầu Cua's versions that keep a jackpot — a row in game.jackpot_pool —, asked through the family's ask function (V047): Lộc Thú 16
     /// and Classic 12 (V032_baucua_jackpot.sql:21-23), FourReels 2012 (V640_baucua_four_reels.sql:44-45); their gids are the wire's
-    /// (BauCuaLocThuWire.cs:14, BauCuaClassicWire.cs:14, BauCuaFourReelsWire.cs:21). Bonus (3012) keeps none: never asked. A new version
+    /// (BauCuaLocThuWire.cs:14, BauCuaClassicWire.cs:14, BauCuaFourReelsWire.cs:20). Bonus (3012) keeps none: never asked. A new version
     /// with a jackpot is added here on purpose (JackpotPopAdminSwitchTests pins the list against the pools).
     /// </summary>
     public static ImmutableArray<short> BauCuaGameIds { get; } = [16, 12, 2012];

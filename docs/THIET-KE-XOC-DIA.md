@@ -421,7 +421,8 @@ Dây: `docs/HOP-DONG-XOC-DIA.md` §11. Đường phòng nhà cái: `docs/HOP-DON
   bản thường: client tự xếp ghế, 901 TỔNG, MỘT 907). Mỗi bản một người kể, dùng chung các mảnh nhỏ của họ.
 
 **Riêng bản thường — `Games/XocDia/Classic/` + `Platform.Protocol/XocDia/Classic/`:**
-- `XocDiaClassicOptions`: 6 bàn (chỉ số 0..5 ↔ mức), mức tối thiểu, `mM`, phỉnh (chờ §12.4).
+- `XocDiaSevenGatesOptions` (từ 2026-12-17 ở `Games/XocDia/SevenGates/`, bản thường mượn qua `XocDiaClassicHosting.Options`): 6 bàn
+  (chỉ số 0..5 ↔ mức), mức tối thiểu, `mM`, phỉnh (chờ §12.4).
 - `XocDiaClassicGame : IHouseRoomGame` (gid 9): sảnh 300 / 307 / 308; vào / rời (đang có cược trong ván ⇒ từ chối rời); lệnh 900
   (qua bộ ghi cược của họ; `v ≤ 0` ⇒ `{cmd:1,"Cược không hợp lệ"}`), 102 (chat theo bàn, chính sách LiveChat như Tứ Linh).
 - `XocDiaClassicNarrator`: mỗi host tự đọc DB và kể 202 / 200 / 900 / 901 / 904 / 907 / 102 / 1105 / 205 / 7 cho watcher của bàn.
@@ -442,7 +443,7 @@ Dây: `docs/HOP-DONG-XOC-DIA.md` §11. Đường phòng nhà cái: `docs/HOP-DON
 ### 12.4 Số của bàn — ĐÃ CHỐT 2026-10-17 (chủ dự án, qua lead) — xem `HOP-DONG-XOC-DIA.md` §11.8
 
 `mM` = 1 × mức · phỉnh 1/5/10/50/100 × mức · chơi nhanh = bàn mức cao nhất đủ `mM` · cược tối thiểu = mức, không trần — một chỗ:
-`XocDiaClassicOptions.Production`.
+`XocDiaSevenGatesOptions.For` (bản thường: `XocDiaClassicHosting.Options`).
 
 ### 12.6 Bàn ảo — phương án A (lead), mã 2026-10-17, phát hành TẮT
 
@@ -451,8 +452,8 @@ Dây: `docs/HOP-DONG-XOC-DIA.md` §11. Đường phòng nhà cái: `docs/HOP-DON
 - **S1–S6** nâng lên họ: `XocDiaPerson`, `XocDiaVirtualShape` (RoomShape, GateFamily, VirtualRhythm, VirtualChips),
   `XocDiaVirtualPlan` (+PlanSalts), `XocDiaGuests` (+GuestSalts), `XocDiaVirtualTable` trừu tượng (phòng theo chỉ số; bản cung cấp
   shape, tiền khách, phân phòng, kế hoạch), `XocDiaBotChatter` + `IXocDiaChatVoice`. Tứ Linh = lớp con/chuyển tiếp, ghim giữ băm.
-- **C1–C7** bản thường: `BotAudience` 9 ⇒ 100 (chỉ để có độ đầy; ghim tên các game khác giữ băm); `XocDiaClassicVirtualShape` (đề
-  xuất, HOP-DONG §11.10); `XocDiaClassicVirtualTable` + `XocDiaClassicBotChatter` (giọng client bản thường); hosting khoá riêng; 901
+- **C1–C7** bản thường: `BotAudience` 9 ⇒ 100 (chỉ để có độ đầy; ghim tên các game khác giữ băm); `XocDiaSevenGatesVirtualShape` (đề
+  xuất, HOP-DONG §11.10); `XocDiaSevenGatesVirtualTable` + `XocDiaSevenGatesBotChatter` (giọng client bản thường); hosting khoá riêng; 901
   dòng đám đông (bộ ghi riêng, không nới `TableWire.Uid`); xếp ghế có khách; người kể. Ranh giới tiền: test phản chiếu (kiểu ảo
   không giữ writer/store/ledger/balances/DB), e2e canh `ILedgerAccounts` (đọc số dư mã khách ⇒ đỏ), DB chỉ dòng người chơi.
 - **Bật**: hỏi chủ dự án số (lead đưa), rồi một commit compose (HOP-DONG §11.10) + báo các luồng về xáo tên một lần.

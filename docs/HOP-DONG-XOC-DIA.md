@@ -239,7 +239,7 @@ dư về nhà cái (HouseNet). **Không giới hạn** cược (chủ dự án) 
   ván ⇒ `[4,false,0,0,0,"Bạn không thể rời phòng khi đang chơi"]`.
 - Nối lại: cmd 100 có `lr`/`lg` ⇒ client vào lại bàn (XV:654-675), không có ⇒ về danh sách bàn. Client TỰ đóng socket và nối lại
   mỗi khi trang hiện lại (XV:412 → `forceCardGameSocketReconnect`) — chuyển ứng dụng là bị đẩy ra. Sửa (chủ dự án 2026-10-17):
-  socket đứt ở bàn mà KHÔNG rời ⇒ giữ chỗ **60 s** (`XocDiaClassicAway`); đăng nhập sảnh trong hạn ⇒ cmd 100 mang
+  socket đứt ở bàn mà KHÔNG rời ⇒ giữ chỗ **60 s** (`XocDiaSevenGatesAway`); đăng nhập sảnh trong hạn ⇒ cmd 100 mang
   `lr:{rid,sid,gid:9}` (ghế bàn bài đi trước) ⇒ client vào lại, KHÔNG hỏi lại số dư (cược hết vẫn vào lại được); rời bằng
   `[4,…]` ⇒ không giữ. Bộ nhớ: host dừng là quên. Cược đã đặt luôn nằm trong ván.
 
@@ -268,7 +268,7 @@ Không có 1106 (`use_bc_socket` mặc định false — BetGameUserOnlinePopup.
 | **1** lỗi | `mgs` (LUÔN có), `t` | `t==1` ⇒ kiểu báo khác; "Cược không hợp lệ" bị giấu (XV:873-878). |
 | **7** thông báo | `{message, t:3}` | Hộp thoại rồi rời bàn ở 904 kế (XV:655-659, 1055) — dùng khi đóng bàn (công tắc gid 9 đóng). |
 
-Dòng thời gian = lịch RIÊNG của bản thường (`XocDiaClassicOptions.Rounds`, chủ dự án 2026-10-17): 904 (T0) → cược T0+3..T0+23 →
+Dòng thời gian = lịch RIÊNG của bản thường (`XocDiaSevenGatesOptions.Rounds`, chủ dự án 2026-10-17): 904 (T0) → cược T0+3..T0+23 →
 khoá 0,25 s → lật 0,25 s → **907 lúc quyết toán xong, T0+23,5** (mở bát + trả: 0,5 s sau khi thanh đếm hết — chủ dự án chọn; lần
 đầu 2 s, lịch của họ 7 s; production đóng + quyết toán mỗi bước ~20 ms) → 7,5 s cho bát + phỉnh bay (2,7 s) → 904 kế ở T0+31.
 Tứ Linh giữ 33 s. Ván kết quả gieo lúc MỞ (RNG công bằng, không MD5 hiển thị ở bản này).
@@ -305,7 +305,7 @@ Chỉ tên kind 3 của gid 9 (`Crowd:Uses:9`), 0 dòng DB, không ví, không l
 | **300** | `uC` của mỗi bàn = người chơi trên host + khách ảo đang ở bàn (chủ dự án 17/10), tối đa `Mu` 50. Client chỉ hiện "uC/Mu" + thanh (TableItemView.ts:120-127), không chặn/làm mờ bàn theo nó (:156-170; TableViewController.ts:418-432) ⇒ chặn ở `Mu`, không cần `Mu`−1; vào bàn vẫn chỉ xét tiền người thật. |
 | **102** | khách NGỒI GHẾ nói câu nhanh của client bản thường (prefab_xocdia.prefab: 9 câu + `emo_1`…`emo_16`) + gọi cửa; không ghi bảng chat. |
 
-Số đề xuất (`XocDiaClassicVirtualShape`): khách lúc cao điểm 40 / 36 / 32 / 28 / 25 / 22 (bàn 100 … 100K), mỗi bàn 20 khách quen
+Số đề xuất (`XocDiaSevenGatesVirtualShape`): khách lúc cao điểm 40 / 36 / 32 / 28 / 25 / 22 (bàn 100 … 100K), mỗi bàn 20 khách quen
 (8 ghế đủ ở giờ vắng: Poisson(20) ≤ 7 ≈ 0,01 %); tiền khách 50–2.000 × mức, trung vị 200 ×, bội 1/10 mức; khách ngồi click ~3 × mức
 (tối đa 50 ×); đám đông lúc khoá ~150 × mức mỗi cửa Chẵn/Lẻ, ~12 × mỗi cửa vị; chat 20 dòng/phút/bàn. Bật = một commit compose:
 `XocDia__Classic__Virtual__Enabled "true"` + `Crowd__Uses__9__Seats__Size "120"` (5 phút) + `Crowd__Uses__9__Guests__Size "63"` (4

@@ -11,6 +11,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games;
@@ -33,7 +34,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
     private const long Grant = 10_000_000;
 
     /// <summary>About eight seconds a round: 1 s shaking, 4 s betting, 0.5 s locked, 1 s revealing, 1 s finish.</summary>
-    private static readonly XocDiaClassicOptions Short = XocDiaClassicOptions.Production with
+    private static readonly XocDiaSevenGatesOptions Short = XocDiaClassicHosting.Options with
     {
         Schedule = new RoundSchedule(
             shaking: TimeSpan.FromSeconds(1),
@@ -321,7 +322,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
 
         // The operator closes the game: the running round still settles, then — once the table has sat idle past IdleAfter
         // (the game stopped, no next round opened) — the seated socket is told the game is closing and the client leaves.
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaClassicHosting.Options.GameId, open: false, "the tests", "closed for the tests", Ct));
 
         var closing = await client.NextAsync(XocDiaClassicWire.MessageInGame, within: TimeSpan.FromSeconds(25));
         Assert.Equal((3L, TableWords.GameClosed), ((long)closing["t"]!, (string)closing["message"]!));
@@ -342,7 +343,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         if (open)
         {
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: true, "the tests", "open for the tests", Ct));
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicHosting.Options.GameId, open: true, "the tests", "open for the tests", Ct));
         }
 
         var host = new ClassicHost(db, grant, knobs: knobs);

@@ -3,6 +3,7 @@ using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
@@ -34,8 +35,8 @@ public sealed class XocDiaVirtualBoundaryTests
         typeof(XocDiaShownBets), typeof(XocDiaGuestMoney), typeof(XocDiaRoomGuests), typeof(XocDiaVirtualRound), typeof(XocDiaVirtualFrame),
         typeof(XocDiaTuLinhVirtualTable), typeof(XocDiaTuLinhVirtualPlan), typeof(XocDiaTuLinhGuests), typeof(XocDiaTuLinhVirtualShape),
         typeof(XocDiaTuLinhBotChatter), typeof(XocDiaTuLinhChatComposer), typeof(XocDiaTuLinhChatVoice),
-        typeof(XocDiaClassicVirtualTable), typeof(XocDiaClassicVirtualShape), typeof(XocDiaClassicBotChatter), typeof(XocDiaClassicChatComposer),
-        typeof(XocDiaClassicChatVoice), typeof(XocDiaClassicSeating),
+        typeof(XocDiaSevenGatesVirtualTable), typeof(XocDiaSevenGatesVirtualShape), typeof(XocDiaSevenGatesBotChatter), typeof(XocDiaSevenGatesChatComposer),
+        typeof(XocDiaSevenGatesChatVoice), typeof(XocDiaClassicSeating),
         typeof(XocDiaPlannedBets), typeof(XocDiaJackpotNames), typeof(XocDiaTuLinhJackpot),
     ];
 

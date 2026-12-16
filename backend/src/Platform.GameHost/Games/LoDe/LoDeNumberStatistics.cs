@@ -1,7 +1,7 @@
 using System.Globalization;
 using Games.LoDe;
 
-namespace Platform.GameHost.Games.LoDe.SieuToc;
+namespace Platform.GameHost.Games.LoDe;
 
 /// <summary>
 /// The numbers' statistics of the client's analytics popup (docs/HOP-DONG-LO-DE.md §2.9): its three lists, under the scene's
@@ -16,7 +16,7 @@ namespace Platform.GameHost.Games.LoDe.SieuToc;
 /// <c>change</c> that count less the one of as many draws before them, and <c>longtimes</c> how many draws have gone by since
 /// it last came out — all of them when it never did in the counted draws.
 /// </remarks>
-internal static class LoDeSieuTocAnalytics
+internal static class LoDeNumberStatistics
 {
     /// <summary>A number and how often it came out in the counted draws, and how much more than in as many before them.</summary>
     internal sealed record NumberCount(string Number, int Appearances, int Change);

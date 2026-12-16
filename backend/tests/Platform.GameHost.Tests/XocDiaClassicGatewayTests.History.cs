@@ -19,7 +19,7 @@ public sealed partial class XocDiaClassicGatewayTests
     [MemberData(nameof(Codecs))]
     public async Task A_joiner_is_told_the_tables_last_lines_after_its_snapshot_each_once(bool json)
     {
-        var knobs = new TestKnobs(BotKnobsChatTests.Settings(XocDiaClassicOptions.Production.GameId) with { HistoryLines = 2 });
+        var knobs = new TestKnobs(BotKnobsChatTests.Settings(XocDiaClassicHosting.Options.GameId) with { HistoryLines = 2 });
         await using var host = await HostAsync(open: true, knobs: knobs);
         var writer = await host.SignUpAsync("xdclassic21", "xdclassicshow21");
         var joiner = await host.SignUpAsync("xdclassic22", "xdclassicshow22");

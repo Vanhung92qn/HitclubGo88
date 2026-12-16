@@ -77,7 +77,7 @@ của bạn , còn nó có bất buộc theo nó không tự sửa".
 | Chia hũ = tiền cược × tiền hũ ÷ tổng cược ở cửa nổ | ảnh | ảnh = `../../THIET-KE-HU.md` §5: khớp, gồm cả người thật ⇒ bản 2 (§9, L-B3) |
 | Cược lại, giữ nút để tự cược lại | ảnh; BCC:187-236, :347-353 | ảnh; server nhận `1409` (§6.2) |
 | Đặt cược 20 s | ảnh không ghi; client đếm `timeForBettingBC` 20 (GCM:341) | Sunwin bản thường: 20 s |
-| Mức tối thiểu, phỉnh, trần cửa | ảnh không ghi | lead chốt 14/12 (L-B6): như Sunwin bản thường — tối thiểu 1.000 (`BauCuaClassicOptions.cs:19`, kiểm ở `Games.BauCua/BetAdmission.cs:176-178`), trần 100 tr mỗi cửa (`Games.BauCua/BetAdmission.cs:78`), phỉnh 10 nút 1K → 50 tr (`BauCuaClassicWire.cs:47-48`) |
+| Mức tối thiểu, phỉnh, trần cửa | ảnh không ghi | lead chốt 14/12 (L-B6): như Sunwin bản thường — tối thiểu 1.000 (`BauCuaClassicOptions.cs:19`, kiểm ở `Games.BauCua/BetAdmission.cs:176-178`), trần 100 tr mỗi cửa (`Games.BauCua/BetAdmission.cs:78`), phỉnh 10 nút 1K → 50 tr (`BauCuaFourReelsWire.cs:43-44`) |
 | Mầm hũ, phần góp | ảnh không ghi | lead chốt 14/12 (L-B3): như bản thường 12 — 5.000.000 · 650 phần vạn · không trần (`V049_baucua_jackpot_config.sql:6`); công tắc hũ của 2012 ĐÓNG tới khi chủ bật |
 
 ## 1. Vận chuyển, gid, mã chuẩn
@@ -333,7 +333,7 @@ và ít nhất một `1401`. Đột biến gửi `jpMS` trong `1404` ⇒ đỏ.
 
 - Mọi số tiền là số nguyên ≤ 2^53 − 1. `v` của `1400` / `1409` là số CỘNG THÊM.
 - Phỉnh: `coins` của `202`. PF có 18 nút phỉnh và 18 hình phỉnh bay [ĐO]; ít hơn thì client ẩn nút thừa, nhiều hơn thì nhân thêm nút
-  (BCC:428-463); atlas có `chip_1g` … `chip_18g` [ĐO: `bc.plist`]. Đời B: 10 phỉnh 1K → 50 tr như bản thường (`BauCuaClassicWire.Chips`).
+  (BCC:428-463); atlas có `chip_1g` … `chip_18g` [ĐO: `bc.plist`]. Đời B: 10 phỉnh 1K → 50 tr như bản thường (`BauCuaFourReelsWire.Chips`).
 - Cược tối thiểu 1.000, trần 100 tr mỗi cửa (`GateLimits.Default`, `Games.BauCua/BetAdmission.cs:78`), như bản thường (L-B6).
 - Hũ: chia `../../THIET-KE-HU.md` §5; suất người thật trả qua sổ cái lúc quyết toán (bản 2, §9.3).
 
@@ -488,7 +488,7 @@ bài):
 - L-B4. Không huỷ: lệnh nổ chỉ đặt bốn ô, không đụng xí ngầu ⇒ hai cần gạt độc lập. Test và ghi THIET-KE-HU như §9.2 điều 5.
 - L-B5. Hũ tắt: nhãn 0, bốn ô quay rồi dừng, không bao giờ trùng cả bốn — đồng ý, giống Tài Xỉu 100 gửi `tJpV` 0.
 - L-B6. Mức tiền như bản thường — đồng ý. Phỉnh client khớp đúng danh sách server nhận: client dựng nút phỉnh từ `202.coins` (BCC:428-463),
-  server gửi `BauCuaClassicWire.cs:47-48` và nhận mọi số ≥ 1.000 (`Games.BauCua/BetAdmission.cs:176-178`) tới trần cửa ⇒ khớp theo cách dựng.
+  server gửi `BauCuaFourReelsWire.cs:43-44` và nhận mọi số ≥ 1.000 (`Games.BauCua/BetAdmission.cs:176-178`) tới trần cửa ⇒ khớp theo cách dựng.
 
 **Phép đột biến định làm** (mã tiền hũ bản 2; lead cổng chạy PG + đột biến khi xong — mỗi phép phải làm bài tương ứng ĐỎ rồi khôi phục):
 1. Bỏ bước rút lại khi bốn ô trùng ⇒ test RNG tiêm và test nhiều ván đỏ.

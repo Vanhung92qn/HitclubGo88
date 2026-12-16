@@ -146,7 +146,7 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 6. Nổ hũ: tiền hũ đọc từ số dư đã khoá; hũ về mầm cùng giao dịch.
 7. Sau `COMMIT` mới xếp khung gửi (rule 19). Sau `COMMIT` không làm gì có thể ném lỗi.
 
-**Kết quả không rõ** (`LedgerOutcomeUnknownException`, `LedgerUnavailableException`): gửi lại đúng khoá, tối đa như `LoDeSieuTocRest.SellAsync`, không bao giờ khoá mới (rule 10). Vẫn không rõ ⇒ không trả kết quả; `[5,{cmd:1,mgs}]` bận, rồi đọc phiên trả 1500 khi đọc được.
+**Kết quả không rõ** (`LedgerOutcomeUnknownException`, `LedgerUnavailableException`): gửi lại đúng khoá, tối đa như `LoDeSales.SellAsync`, không bao giờ khoá mới (rule 10). Vẫn không rõ ⇒ không trả kết quả; `[5,{cmd:1,mgs}]` bận, rồi đọc phiên trả 1500 khi đọc được.
 
 **Dừng (1503):** như trên, `step` phải khớp, `step ≥ 1`, status mới 2.
 

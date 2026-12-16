@@ -2229,7 +2229,7 @@ Tám người kể ván, nay là `!ReadClosed(g)` (Bầu Cua: `ReadClosed(g)`), 
 - `GH/Games/Sicbo/SicboNarrator.cs:337`;
 - `GH/Games/TaiXiu/TaiXiuNarrator.cs:841`;
 - `GH/Games/Xeng/XengNarrator.cs:393`;
-- `GH/Games/XocDia/Classic/XocDiaClassicNarrator.cs:658`.
+- `GH/Games/XocDia/Classic/XocDiaClassicNarrator.cs:659`.
 
 *Người kể: "cũ" khác "chưa biết" (phương án A, lead gốc chốt).* Cửa (`IsOpen`) coi CŨ như ĐÓNG. Lời báo (`ReadClosed`) coi CŨ như
 câu trả lời cuối. Lý do:

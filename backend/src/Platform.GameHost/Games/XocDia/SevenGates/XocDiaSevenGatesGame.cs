@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Games.XocDia;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.House;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games.XocDia;
@@ -15,13 +14,14 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
 /// The generation-B Xóc Đĩa (2009, SevenGates; docs/cong/go88/HOP-DONG-XOC-DIA.md) on zone "Simms" of the Hitclub and Go88 clients'
-/// card socket: the classic version's six fixed tables with all seven gates, house rooms of 2009's range, named 9 by the client. The
+/// card socket: six fixed tables with all seven gates, house rooms of 2009's range, named 9 by the client. The
 /// lobby's 300 lists the tables, 307 and 308 answer one of them; a join binds the socket to a table, whose narrator tells it the rounds
 /// on that client's wire (<see cref="XocDiaSevenGatesNarrator"/>); a bet on one gate (900) or several at once (909, "đặt lại" and "đặt
 /// x2") goes through the family's bet writer, taken or refused whole; the players' list (915) is read from the table's lists; a chat
-/// line (102) goes to the table's chat. Copied from Sunwin's classic game (XocDiaClassicGame, commit bde4baa9) — its schedule, stakes,
-/// round driver, stores, bet writer and the places kept for a page that lost its socket are that version's own parts, reused as they
-/// are (<see cref="XocDiaSevenGatesHosting"/>).
+/// line (102) goes to the table's chat. Copied from Sunwin's classic game (XocDiaClassicGame, commit bde4baa9). Its schedule, stakes,
+/// round driver and the places kept for a page that lost its socket are its own (<see cref="XocDiaSevenGatesOptions"/>,
+/// <see cref="XocDiaSevenGatesDriver"/>, <see cref="XocDiaSevenGatesAway"/>), its stores and bet writer the family's
+/// (<see cref="XocDiaSevenGatesHosting"/>).
 /// </summary>
 internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 {
@@ -41,8 +41,8 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
     private readonly IXocDiaRoundStore _store;
     private readonly DatabaseWork _database;
     private readonly BalanceReader _balances;
-    private readonly XocDiaClassicOptions _options;
-    private readonly XocDiaClassicAway _away;
+    private readonly XocDiaSevenGatesOptions _options;
+    private readonly XocDiaSevenGatesAway _away;
 
     // The bindings this game answered "left" for: their socket's end that follows is a leave, never a place to keep.
     private readonly ConditionalWeakTable<HouseRoomBinding, object> _left = [];
@@ -54,7 +54,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
         IXocDiaChat chat,
         DatabaseWork database,
         BalanceReader balances,
-        XocDiaClassicOptions options,
+        XocDiaSevenGatesOptions options,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -66,7 +66,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
         _database = database;
         _balances = balances;
         _options = options;
-        _away = new XocDiaClassicAway(time);
+        _away = new XocDiaSevenGatesAway(time);
         Lobby =
         [
             new(TableWire.TableList, new XocDiaSevenGatesTablesCommand(narrator, options)),
@@ -92,8 +92,8 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
     /// <summary>
     /// A join of one of the six tables: refused while the version is closed, at a table whose 50 places are taken
     /// (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1), or for a player whose gold is below the table's least money (<c>mM</c> of its row)
-    /// — the card tables' words — unless it joins back the table its page lost the socket at (<see cref="XocDiaClassicAway"/>; the
-    /// client sends its join again itself, XocDiaClassicAway's 60 s apply); otherwise the socket watches the table, its first turn the
+    /// — the card tables' words — unless it joins back the table its page lost the socket at (<see cref="XocDiaSevenGatesAway"/>; the
+    /// client sends its join again itself, XocDiaSevenGatesAway's 60 s apply); otherwise the socket watches the table, its first turn the
     /// snapshot.
     /// </summary>
     public async ValueTask<HouseJoin> JoinAsync(HouseJoinRequest request, CancellationToken cancellationToken)
@@ -165,7 +165,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 
     /// <summary>
     /// The binding's watch is disposed already, and the narrator forgot it then; bets stay in their round. Unless this game
-    /// answered its leave, the page lost its socket at the table: its place is kept (<see cref="XocDiaClassicAway"/>).
+    /// answered its leave, the page lost its socket at the table: its place is kept (<see cref="XocDiaSevenGatesAway"/>).
     /// </summary>
     public void Detached(HouseRoomBinding binding)
     {
@@ -213,7 +213,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 /// (the client's "bàn chung"), <c>uC</c> who is at it — the players on this host and the virtual table's guests —, <c>mM</c> its least
 /// money, <c>sid</c> the asking socket's server, no password, no <c>jpa</c>. While the version is closed, none.
 /// </summary>
-internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator narrator, XocDiaClassicOptions options) : IHouseLobbyHandler
+internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator narrator, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
     public Task<Closing?> HandleAsync(HouseLobbyRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(request.Request.Reply(ServerFrames.TableList(!narrator.IsOpen ? [] : options.Tables.Select((table, index) => new TableRow(
@@ -241,7 +241,7 @@ internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator nar
 /// asking socket's server, or with the card tables' words — the game closed, a stake not served, a password, a gold below the table's
 /// least. As Sunwin's classic tables answer them (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.2).
 /// </summary>
-internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGatesNarrator narrator, BalanceReader balances, XocDiaClassicOptions options) : IHouseLobbyHandler
+internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGatesNarrator narrator, BalanceReader balances, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
     public async Task<Closing?> HandleAsync(HouseLobbyRequest request, CancellationToken cancellationToken) =>
         request.Request.Reply(await AnswerAsync(request, cancellationToken));
@@ -335,7 +335,7 @@ internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGate
 /// không hợp lệ". A refusal is one error (cmd 1) in the family's words.
 /// </summary>
 internal sealed class XocDiaSevenGatesBetCommand(
-    XocDiaSevenGatesNarrator narrator, XocDiaBetWriter writer, DatabaseWork database, XocDiaClassicOptions options, bool rebet)
+    XocDiaSevenGatesNarrator narrator, XocDiaBetWriter writer, DatabaseWork database, XocDiaSevenGatesOptions options, bool rebet)
     : IHouseRoomCommandHandler, IHouseRoomCommandRefusal
 {
     public async Task<Closing?> HandleAsync(HouseRoomRequest request, CancellationToken cancellationToken)

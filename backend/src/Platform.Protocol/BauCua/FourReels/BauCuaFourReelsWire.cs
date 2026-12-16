@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Platform.Protocol.BauCua.Classic;
 using Platform.Protocol.Jackpot;
 
 namespace Platform.Protocol.BauCua.FourReels;
@@ -37,8 +36,12 @@ public static class BauCuaFourReelsWire
     public const long Rebet = 1409;
     public const long JackpotHistory = 1415;
 
-    /// <summary>The chips the table offers (§14, L-B6): the classic version's ten, 1K to 50M, sent as <c>202.coins</c>.</summary>
-    public static ImmutableArray<long> Chips => BauCuaClassicWire.Chips;
+    /// <summary>
+    /// The chips the table offers (§14, L-B6): ten, 1K to 50M, as Sunwin's classic version offers (lead 2026-12-14), sent as
+    /// <c>202.coins</c> — the client draws its chip buttons from them (BCC:428-463).
+    /// </summary>
+    public static readonly ImmutableArray<long> Chips =
+        [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
 
     /// <summary>
     /// The rounds <c>202.tr</c> carries at most (§4): the client's soi cầu popup draws the last one and the 30 before it

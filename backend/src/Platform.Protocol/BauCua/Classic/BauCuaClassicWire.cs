@@ -42,10 +42,10 @@ public static class BauCuaClassicWire
 
     /// <summary>
     /// The chips the table offers (owner, 2026-10-16: ten, 1K to 50M): the prefab's ten buttons, each labelled with the value
-    /// it is given (ChipPanel.ts:81-90, ChipItem.ts:55-65) — sent in INGAME_JOIN_TABLE_INFOS (<c>coins</c>).
+    /// it is given (ChipPanel.ts:81-90, ChipItem.ts:55-65) — sent in INGAME_JOIN_TABLE_INFOS (<c>coins</c>). The same ten as
+    /// the generation-B table's, whose they are (<see cref="FourReels.BauCuaFourReelsWire.Chips"/>).
     /// </summary>
-    public static readonly ImmutableArray<long> Chips =
-        [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
+    public static ImmutableArray<long> Chips => FourReels.BauCuaFourReelsWire.Chips;
 
     /// <summary>The results the soi cầu board shows (SoiCauPopup.ts:39, <c>max_item</c>): a join carries as many.</summary>
     public const int ResultsShown = 30;

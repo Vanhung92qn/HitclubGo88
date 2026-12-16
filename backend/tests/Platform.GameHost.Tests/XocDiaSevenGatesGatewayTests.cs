@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.XocDia;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
@@ -43,7 +42,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
     private const int ClientGid = 9;
 
     /// <summary>About ten seconds a round: 1 s shaking, 4 s betting, 0.5 s locked, 1 s revealing, 3 s finish (the bowl open).</summary>
-    private static readonly XocDiaClassicOptions Short = XocDiaClassicOptions.For(XocDiaSevenGatesHosting.Version) with
+    private static readonly XocDiaSevenGatesOptions Short = XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version) with
     {
         Schedule = new RoundSchedule(
             shaking: TimeSpan.FromSeconds(1),

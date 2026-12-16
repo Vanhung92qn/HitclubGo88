@@ -1,17 +1,16 @@
 using System.Collections.Concurrent;
 
-namespace Platform.GameHost.Games.XocDia.Classic;
+namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
 /// The players whose page lost its socket at a table — never one that left it —, each kept for <see cref="Grace"/> (owner,
-/// 2026-10-17). The client closes its own socket whenever its page is shown again (XocDiaFullScreenGameView.ts:412,
-/// forceCardGameSocketReconnect) and, logged in again, goes back to the table list unless cmd 100 names a room (<c>lr</c>,
-/// :663-675): named in time, it joins that table back, its balance not asked again — a player who bet it all is still at the
-/// table whose round pays it. In memory, on this host: a host that stops forgets, and a reconnect that lands on ANOTHER host (a
-/// colour switch, a drain) finds no place there — its page goes to the table list, as before: an accepted degradation (lead,
-/// 2026-10-17). Its bets are in their round whatever happens.
+/// 2026-10-17). A page shown again closes its own socket and logs in again; joining back the table it lost in time — the
+/// generation-B client sends its join again itself (<see cref="XocDiaSevenGatesGame.AwayRoom"/>) — its balance is not asked
+/// again: a player who bet it all is still at the table whose round pays it. In memory, on this host: a host that stops forgets,
+/// and a reconnect that lands on ANOTHER host (a colour switch, a drain) finds no place there — its page goes to the table list,
+/// as before: an accepted degradation (lead, 2026-10-17). Its bets are in their round whatever happens.
 /// </summary>
-internal sealed class XocDiaClassicAway(TimeProvider time)
+internal sealed class XocDiaSevenGatesAway(TimeProvider time)
 {
     /// <summary>60 s from the socket's end (owner, 2026-10-17): a page shown again reconnects within a second or two.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(60);

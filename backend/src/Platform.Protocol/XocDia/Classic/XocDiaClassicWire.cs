@@ -20,9 +20,9 @@ public static class XocDiaClassicWire
     /// <summary>
     /// The stakes of the tables, one table each and in this order (owner, 2026-10-16: fixed tables, "Tạo bàn" and "Chơi nhanh"
     /// join one) — the create-table popup's choices (CTP:87, <c>bet_mapping</c>). A table's index is its place here, its rid the house
-    /// room of that index (<see cref="RoomOf"/>).
+    /// room of that index (<see cref="RoomOf"/>). The six of the generation-B tables, whose host parts this version is played on.
     /// </summary>
-    public static readonly ImmutableArray<long> Stakes = [100, 1_000, 5_000, 10_000, 50_000, 100_000];
+    public static ImmutableArray<long> Stakes => SevenGates.XocDiaSevenGatesWire.Stakes;
 
     /// <summary>Seats of every table (<c>Mu</c>): the create-table popup offers 9 or 50; every table has 50 (owner, 2026-10-16).</summary>
     public const long Seats = 50;

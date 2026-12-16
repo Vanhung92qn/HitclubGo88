@@ -17,8 +17,8 @@ internal static class NoXocDia
     public static IReadOnlyList<(short GameId, short Rooms)> Versions { get; } =
         [
             (XocDiaTuLinhOptions.GameId, (short)XocDiaTuLinhOptions.AllRooms.Count),
-            (XocDiaClassicOptions.Production.GameId, (short)XocDiaClassicOptions.Production.Tables.Count),
-            (XocDiaVariants.SevenGatesGameId, (short)XocDiaClassicOptions.For(XocDiaSevenGatesHosting.Version).Tables.Count),
+            (XocDiaClassicHosting.Options.GameId, (short)XocDiaClassicHosting.Options.Tables.Count),
+            (XocDiaVariants.SevenGatesGameId, (short)XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version).Tables.Count),
         ];
 
     /// <summary>

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Platform.Protocol.XocDia.SevenGates;
 
 /// <summary>
@@ -20,6 +22,12 @@ public static class XocDiaSevenGatesWire
     /// (§2.1). A table seats <see cref="PlayersAtMost"/> in truth; the client never refuses a join by <c>Mu</c>.
     /// </summary>
     public const long Seats = 1001;
+
+    /// <summary>
+    /// The stakes of the six tables, one table each and in this order (§2.1; owner, 2026-10-16: fixed tables): a row's <c>b</c> in the
+    /// lobby's 300, the stake a 308 asks a table by. A table's index is its place here, its rid the house room of that index.
+    /// </summary>
+    public static readonly ImmutableArray<long> Stakes = [100, 1_000, 5_000, 10_000, 50_000, 100_000];
 
     /// <summary>The players a table takes, as Sunwin's classic tables: past them a join is refused, the table full (§2.1).</summary>
     public const int PlayersAtMost = 50;
