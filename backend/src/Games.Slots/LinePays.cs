@@ -19,8 +19,8 @@ public sealed class LinePays
     private readonly (short Symbol, long[] RateBp)[] _symbols;
     private readonly long[] _wildRateBp;
 
-    /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>. Null for a version without one (Thủy Cung).</param>
-    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild stands for it only where <paramref name="wildStandsForJackpot"/> says so. Null for a table without one: Hải Tặc's free spins (docs/THIET-KE-SLOT-LON.md HT7).</param>
+    /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>. Null for a version without one.</param>
+    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild stands for it only where <paramref name="wildStandsForJackpot"/> says so. Null for a table without one: a chain's free spins (docs/THIET-KE-SLOT-LON.md HT7).</param>
     /// <param name="multiples">Each paying symbol, the Wild among them, with its pay by run length (index = length), as whole multiples of the stake; 0 where a run pays nothing.</param>
     /// <param name="wildStandsFor">The symbols the Wild may stand for: not the scatter or the bonus symbol, nor the jackpot but where <paramref name="wildStandsForJackpot"/> says so; none without a Wild.</param>
     /// <param name="wildStandsForJackpot">

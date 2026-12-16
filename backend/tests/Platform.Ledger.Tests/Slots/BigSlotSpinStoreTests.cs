@@ -1,7 +1,6 @@
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
-using Games.Slots.ThanTai.Classic;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots;
@@ -21,7 +20,7 @@ namespace Platform.Ledger.Tests.Slots;
 public sealed class BigSlotSpinStoreTests(PostgresFixture fixture)
 {
     private const long Funds = 10_000_000;
-    private const short Game = ThanTaiClassicMachine.Gid;
+    private const short Game = SlotMachines.ThanTaiWildPopsGid;
 
     private static readonly int[] EveryLine = [.. Enumerable.Range(0, 25)];
     private static readonly int[] TenLines = [.. Enumerable.Range(0, 10)];

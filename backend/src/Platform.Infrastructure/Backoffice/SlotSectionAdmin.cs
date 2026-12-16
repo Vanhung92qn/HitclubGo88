@@ -5,18 +5,17 @@ using Platform.Core.Time;
 namespace Platform.Infrastructure.Backoffice;
 
 /// <summary>
-/// The admin panel's Slot section (docs/THIET-KE-ADMIN-SLOT.md, owner 2026-11-21: S1–S4): the reads of the seventeen slot games — the spin
-/// games of game.slot_spin and the cc30 family's play sessions — as backoffice_app, which reaches them only through the
-/// <c>game.slot_admin_*</c> functions (V470–). Read-only: the section's levers stay <see cref="SlotAdmin"/>'s and
-/// <see cref="Cc30SlotAdmin"/>'s, their writes and audit unchanged. Days are the business calendar's (CLAUDE.md rule 14): every bound
-/// handed to SQL is an instant computed here.
+/// The admin panel's Slot section (docs/THIET-KE-ADMIN-SLOT.md, owner 2026-11-21: S1–S4): the reads of the slot games of game.slot_spin
+/// as backoffice_app, which reaches them only through the <c>game.slot_admin_*</c> functions (V470–). Read-only: the section's levers stay
+/// <see cref="SlotAdmin"/>'s, its writes and audit unchanged. Days are the business calendar's (CLAUDE.md rule 14): every bound handed to
+/// SQL is an instant computed here.
 /// </summary>
 public sealed class SlotSectionAdmin(NpgsqlDataSource dataSource, BusinessCalendar calendar, TimeProvider time)
 {
     /// <summary>A person who played within this long of now is playing now (the section's "Đang chơi"), as the Mini Slot page counts it.</summary>
     public static readonly TimeSpan PlayingWithin = SlotAdmin.PlayingWithin;
 
-    /// <summary>A cc30 session untouched this long is waiting long (the overview warns of it).</summary>
+    /// <summary>A play session untouched this long is waiting long: the operations function still takes the bound (V474).</summary>
     public static readonly TimeSpan WaitingLong = TimeSpan.FromHours(1);
 
     /// <summary>A gamble untouched this long is playing long: the hosts' sweeper collects one idle for two minutes (SlotGambleSweeper.Idle).</summary>
@@ -109,9 +108,6 @@ public sealed class SlotSectionAdmin(NpgsqlDataSource dataSource, BusinessCalend
 
     /// <summary>One spin replayed (V471), or null: no such spin, or the compaction took it.</summary>
     public Task<string?> SpinAsync(long id, CancellationToken cancellationToken) => OneAsync("SELECT game.slot_admin_spin($1)::text", id, cancellationToken);
-
-    /// <summary>One cc30 session replayed (V471), or null: no such session, or the compaction took it.</summary>
-    public Task<string?> SessionAsync(long id, CancellationToken cancellationToken) => OneAsync("SELECT game.slot_admin_session($1)::text", id, cancellationToken);
 
     /// <summary>
     /// The statistics of the business days <paramref name="from"/>..<paramref name="to"/> (V473) of <paramref name="games"/> (null: every
@@ -221,18 +217,6 @@ public sealed class SlotSectionAdmin(NpgsqlDataSource dataSource, BusinessCalend
         command.Parameters.Add(Instant(now - WaitingLong));
         command.Parameters.Add(Instant(now - OldOrder));
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
-    }
-
-    /// <summary>
-    /// What the open sessions of <paramref name="ids"/> (null: every open session) drew ahead (V474, docs/THIET-KE-ADMIN-SLOT.md §7): their
-    /// state. A finished session is never answered.
-    /// </summary>
-    public async Task<string> AheadAsync(long[]? ids, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.slot_admin_ahead($1)::text", connection);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = (object?)ids ?? DBNull.Value });
-        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
     }
 
     private async Task<string?> OneAsync(string sql, long id, CancellationToken cancellationToken)

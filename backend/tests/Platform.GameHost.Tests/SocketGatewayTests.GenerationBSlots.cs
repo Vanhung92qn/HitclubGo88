@@ -3,7 +3,6 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.KimCuong.AnyTwo;
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -115,10 +114,10 @@ public sealed partial class SocketGatewayTests
 
         await mini.SendAsync(SlotSubscribe(SlotMachines.KimCuongAnyTwoGid));
         await mini.SendAsync(SlotSpin(SlotMachines.KimCuongAnyTwoGid, 100, [.. Enumerable.Range(0, 20)]));
-        await mini.SendAsync(SlotSubscribe(KimCuongClassicMachine.Gid));
+        await mini.SendAsync(SlotSubscribe(MiniPokerMachine.Gid));
 
-        // One queue, in order: the first answer is 202's.
-        Assert.Equal($$"""[5,{"cmd":1300,"gid":202,"Js":[{{Seeds}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
+        // One queue, in order: the first answer is Mini Poker's.
+        Assert.Equal($$"""[5,{"cmd":1300,"gid":199,"Js":[{{Seeds}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
         Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
     }
 

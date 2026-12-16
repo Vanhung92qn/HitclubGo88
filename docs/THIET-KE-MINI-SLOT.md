@@ -2,6 +2,10 @@
 
 Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-01 (Q1–Q9)**; cách server chạy ba bản mini slot, các quyết định đã chốt và kế hoạch từng bước.
 
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn Kim Cương (202) và Dragon Ball (219) của Sunwin: mất công tắc, dây và host.
+> Mini Poker (199) và Kim Cương AnyTwo (2202, client vẫn gửi 202; lưới `KimCuongLines`) vẫn chạy trên lõi họ ở đây. Mọi đoạn về hai bản đã bỏ
+> dưới đây là lịch sử.
+
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md). Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Hũ · 7 Socket và REST · 8 Can thiệp · 9 Đối soát, nén, lịch sử · 10 Plan · 11 Ngoài phạm vi · 12 Bot quay hũ (duyệt 2026-11-05)

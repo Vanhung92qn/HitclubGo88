@@ -7,7 +7,7 @@ import { SlotReplay } from './SlotReplay'
 import type { ReplayTarget } from './SlotReplay'
 
 // The Slot section's history (docs/THIET-KE-ADMIN-SLOT.md §5, V471): every spin and session of up to 31 business days (what the compaction
-// leaves), newest first, by game, player, level, where the outcome came from, bots, pops and what it paid; a line opens its replay.
+// leaves), newest first, by game, player, level, where the outcome came from, bots, pops and what it paid; a spin's line opens its replay.
 
 export interface SlotJump {
   q?: string
@@ -18,9 +18,7 @@ export interface SlotJump {
 const PAGE = 50
 
 function levelName(line: api.SlotPlayLine): string {
-  const game = slotGame(line.gameId)
-  if (line.family === 'spin') return money(line.level)
-  return game?.version?.levels[line.level - 1] ?? `mức ${line.level}`
+  return line.family === 'spin' ? money(line.level) : `mức ${line.level}`
 }
 
 function Tags({ line }: { line: api.SlotPlayLine }): ReactNode {
@@ -117,11 +115,7 @@ export default function SlotHistory({ onExpired, jump }: { onExpired: () => void
                     {money(s)}
                   </option>
                 ))
-              : single?.version?.levels.map((name, i) => (
-                  <option key={i} value={i + 1}>
-                    {name}
-                  </option>
-                ))}
+              : null}
           </select>
         </label>
         <label>
@@ -177,7 +171,11 @@ export default function SlotHistory({ onExpired, jump }: { onExpired: () => void
                 {page.lines.map((line) => {
                   const game = slotGame(line.gameId)
                   return (
-                    <tr key={`${line.family}:${line.id}`} className="sl-row" onClick={() => setOpen({ family: line.family, id: line.id })}>
+                    <tr
+                      key={`${line.family}:${line.id}`}
+                      className={line.family === 'spin' ? 'sl-row' : undefined}
+                      onClick={line.family === 'spin' ? () => setOpen({ family: 'spin', id: line.id }) : undefined}
+                    >
                       <td>
                         <span className="sl-mono">{clock(line.at)}</span>
                         <span className="sl-sub"> {new Date(line.at).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>

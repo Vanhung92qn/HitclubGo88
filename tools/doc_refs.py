@@ -51,7 +51,6 @@ ELSEWHERE = ("Client/",)
 NOT_HERE = {
     "SERVER-PHU.md": "a file of the secondary server's own copy of the repository (docs/HUONG-DAN-DEPLOY.md)",
     "THIET-KE-VIP.md": "the design to write when VIP levels are built (docs/THIET-KE-BOT-GAME-BAI.md)",
-    "KHAO-SAT-LOC-MAN-HUY.md": "the first name of docs/HOP-DONG-LOC-MA-NHU-Y.md, quoted in its header",
 }
 
 # Files whose paths are test data, not pointers.

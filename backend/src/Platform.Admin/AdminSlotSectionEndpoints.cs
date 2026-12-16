@@ -4,26 +4,24 @@ using Platform.Infrastructure.Backoffice;
 namespace Platform.Admin;
 
 /// <summary>
-/// The admin panel's Slot section (docs/THIET-KE-ADMIN-SLOT.md §5): the reads of the seventeen slot games, each needing a session.
+/// The admin panel's Slot section (docs/THIET-KE-ADMIN-SLOT.md §5): the reads of the slot games, each needing a session.
 /// <list type="bullet">
 /// <item><c>GET /api/admin/slot/overview</c> — each game's tile for the business day of now and the newest reconciliation's slot violations.</item>
 /// <item><c>GET /api/admin/slot/live</c> — every person playing now in any of the games, with their day in it and their last plays.</item>
-/// <item><c>GET /api/admin/slot/plays?from&amp;to&amp;games&amp;q&amp;level&amp;source&amp;bots&amp;pops&amp;least&amp;offset&amp;limit</c> — the spins and
-///   sessions of business days <c>yyyy-MM-dd</c> (today when none is given, none before the oldest the compaction leaves whole:
+/// <item><c>GET /api/admin/slot/plays?from&amp;to&amp;games&amp;q&amp;level&amp;source&amp;bots&amp;pops&amp;least&amp;offset&amp;limit</c> — the spins of
+///   business days <c>yyyy-MM-dd</c> (today when none is given, none before the oldest the compaction leaves whole:
 ///   <see cref="AdminDays"/>), newest first: games a
-///   comma list of gids, q a name or a number, level a spin's stake or a session's bet level, source 1 drawn · 2 an order · 3 the
+///   comma list of gids, q a name or a number, level a spin's stake, source 1 drawn · 2 an order · 3 the
 ///   auto-lose, bots 1 for the bots' spins, pops 1 for pops alone, least what a play paid at the least.</item>
-/// <item><c>GET /api/admin/slot/spins/{id}</c>, <c>GET /api/admin/slot/sessions/{id}</c> — one spin, one session replayed (404 once the
-///   compaction took it).</item>
+/// <item><c>GET /api/admin/slot/spins/{id}</c> — one spin replayed (404 once the compaction took it).</item>
 /// <item><c>GET /api/admin/slot/stats?from&amp;to&amp;games</c> — statistics of up to <see cref="MostStatsDays"/> business days, past the
 ///   compaction from the daily summary (V472).</item>
 /// <item><c>GET /api/admin/slot/players?from&amp;to&amp;q&amp;offset&amp;limit</c>, <c>GET /api/admin/slot/players/{id}?from&amp;to</c> — the people of
 ///   the days <see cref="AdminDays"/> answers, and one of them game by game.</item>
 /// <item><c>GET /api/admin/slot/jackpots?from&amp;to</c> — every pool, and the pops of the days <see cref="AdminDays"/> answers.</item>
-/// <item><c>GET /api/admin/slot/operations</c> — sessions waiting, gambles playing, free spins held, orders waiting, switches, reconciliation runs.</item>
-/// <item><c>GET /api/admin/slot/ahead?ids</c> — what open cc30 sessions drew ahead (their state, docs §7; a finished session is never answered).</item>
+/// <item><c>GET /api/admin/slot/operations</c> — gambles playing, free spins held, orders waiting, switches, reconciliation runs.</item>
 /// </list>
-/// The section's levers are the Mini Slot page's (<see cref="AdminSlotEndpoints"/>, <see cref="AdminCc30SlotEndpoints"/>), unchanged.
+/// The section's levers are the Mini Slot page's (<see cref="AdminSlotEndpoints"/>), unchanged.
 /// </summary>
 public static class AdminSlotSectionEndpoints
 {
@@ -31,13 +29,11 @@ public static class AdminSlotSectionEndpoints
     public const string LivePath = "/api/admin/slot/live";
     public const string PlaysPath = "/api/admin/slot/plays";
     public const string SpinPath = "/api/admin/slot/spins/{id:long}";
-    public const string SessionPath = "/api/admin/slot/sessions/{id:long}";
     public const string StatsPath = "/api/admin/slot/stats";
     public const string PlayersPath = "/api/admin/slot/players";
     public const string PlayerPath = "/api/admin/slot/players/{id:long}";
     public const string JackpotsPath = "/api/admin/slot/jackpots";
     public const string OperationsPath = "/api/admin/slot/operations";
-    public const string AheadPath = "/api/admin/slot/ahead";
 
     /// <summary>The longest range of business days the statistics take: a year and a day (the summary is kept for good).</summary>
     public const int MostStatsDays = 367;
@@ -53,13 +49,11 @@ public static class AdminSlotSectionEndpoints
         app.MapGet(LivePath, LiveAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(PlaysPath, PlaysAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(SpinPath, SpinAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SessionPath, SessionAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(StatsPath, StatsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(PlayersPath, PlayersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(PlayerPath, PlayerAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(JackpotsPath, JackpotsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(OperationsPath, OperationsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(AheadPath, AheadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -117,18 +111,6 @@ public static class AdminSlotSectionEndpoints
         }
 
         return await admin.SpinAsync(id, ct).ConfigureAwait(false) is { } found
-            ? Results.Content(found, "application/json")
-            : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-    }
-
-    private static async Task<IResult> SessionAsync(long id, HttpContext http, BackofficeAuth auth, SlotSectionAdmin admin, CancellationToken ct)
-    {
-        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        return await admin.SessionAsync(id, ct).ConfigureAwait(false) is { } found
             ? Results.Content(found, "application/json")
             : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
@@ -201,36 +183,6 @@ public static class AdminSlotSectionEndpoints
         }
 
         return Results.Content(await admin.OperationsAsync(ct).ConfigureAwait(false), "application/json");
-    }
-
-    private static async Task<IResult> AheadAsync(HttpContext http, BackofficeAuth auth, SlotSectionAdmin admin, CancellationToken ct)
-    {
-        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        var text = http.Request.Query["ids"].ToString();
-        long[]? ids = null;
-        if (text.Length > 0)
-        {
-            var parts = text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            ids = new long[parts.Length];
-            for (var i = 0; i < parts.Length; i++)
-            {
-                if (!long.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out ids[i]))
-                {
-                    return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-                }
-            }
-
-            if (ids.Length > 500)
-            {
-                return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-            }
-        }
-
-        return Results.Content(await admin.AheadAsync(ids, ct).ConfigureAwait(false), "application/json");
     }
 
     /// <summary>The business days of the query: today when neither is given; null when a date does not read, or the range is not one.</summary>

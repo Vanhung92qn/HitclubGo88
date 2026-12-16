@@ -6,7 +6,7 @@ import {
 } from './SlotParts'
 import type { Scope } from './SlotParts'
 
-// The Slot section's overview (docs/THIET-KE-ADMIN-SLOT.md §5, V470): the seventeen games' business day of now — the people's money (a bot's
+// The Slot section's overview (docs/THIET-KE-ADMIN-SLOT.md §5, V470): the slot games' business day of now — the people's money (a bot's
 // apart), who plays now, the pools, the levers — the family's strip, and what needs a look (sessions waiting long, X2 left playing, a game
 // closed with plays, a pool under its seed, the newest reconciliation's slot violations). Polled every 5 s.
 const POLL_MS = 5000
@@ -118,7 +118,7 @@ export default function SlotOverview({ onExpired }: { onExpired: () => void }): 
 
   return (
     <div className="sl">
-      <Hero kicker={`17 game slot · hôm nay ${data?.today ?? ''}`} title="Tổng quan">
+      <Hero kicker={`Game slot · hôm nay ${data?.today ?? ''}`} title="Tổng quan">
         <ScopePicker scope={scope} onPick={setScope} />
         <LiveDot at={at} />
       </Hero>
@@ -166,8 +166,8 @@ export default function SlotOverview({ onExpired }: { onExpired: () => void }): 
         </section>
       ))}
       <p className="sl-hint">
-        Số tiền là của người thật (bot quay hũ tính riêng). Phiên cc30 tính theo ngày mở phiên; tiền trả của phiên còn dở sẽ tăng khi phiên đi
-        tiếp. X2 tính khi phiên X2 kết thúc. RTP thực trên cả nguồn kết quả (rút, lệnh admin, auto thua) — trang Thống kê tách theo nguồn.
+        Số tiền là của người thật (bot quay hũ tính riêng). X2 tính khi phiên X2 kết thúc. RTP thực trên cả nguồn kết quả (rút, lệnh admin,
+        auto thua) — trang Thống kê tách theo nguồn.
       </p>
     </div>
   )

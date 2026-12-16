@@ -16,7 +16,7 @@ public readonly record struct ChainState(int StickyReels, int Multiplier)
 }
 
 /// <summary>
-/// A version whose free spins play a chain of their own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT6–HT9, HT15): their own symbols and pay table, Wilds
+/// A version whose free spins play a chain of their own (docs/THIET-KE-SLOT-LON.md HT6–HT9, HT15; no version this server runs has one): their own symbols and pay table, Wilds
 /// that stick to the end of the chain, a multiplier the winning spin decides. A free spin of it is drawn from the chain's state alone and awards
 /// nothing more — no free spin, no bonus round, no pop — so a chain always plays exactly the spins it was awarded. A version without a chain plays
 /// its free spins as its paid ones.

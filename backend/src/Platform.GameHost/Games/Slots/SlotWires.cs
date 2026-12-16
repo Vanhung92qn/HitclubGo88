@@ -147,35 +147,3 @@ internal static class LineWires
     public static JsonArray Spun(short gameId, SlotSpinTaken spin, long? spinId) =>
         SlotFrames.LinesSpun(gameId, spin.Paid, spin.Symbols, spin.Lines.Select(line => new SlotLineShown(line.Line, line.Jackpot)), spinId);
 }
-
-/// <summary>What the big slots tell alike: a spin with its lines' money, free spins, bonus round and X2.</summary>
-internal static class BigSlotWires
-{
-    public static JsonArray Spun(ISlotMachine machine, SlotSpinTaken spin) => BigSlotFrames.Spun(
-        SlotWire.Spin,
-        spin.GameId,
-        spin.Paid,
-        spin.Symbols,
-        Lines(spin.Lines, spin.JackpotWon),
-        spin.FreeSpinsLeft,
-        Bonus(machine, spin.Bonus, spin.BonusWon),
-        machine.Gamble is not null && !spin.Jackpot && Gamble.CanGamble(spin.Paid, MoneyLimits.MaxAbsoluteAmount) ? spin.Paid : null);
-
-    public static JsonArray Trial(ISlotMachine machine, SlotTrialSpin spin) => BigSlotFrames.Spun(
-        BigSlotWire.Trial, machine.GameId, spin.Paid, spin.Symbols, Lines(spin.Lines, spin.JackpotWon), spin.FreeSpinsLeft, Bonus(machine, spin.Bonus, spin.BonusWon), null);
-
-    public static JsonArray Subscribed(ISlotMachine machine, IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling) =>
-        BigSlotFrames.Subscribed(
-            machine.GameId,
-            jackpots,
-            machine.Lines,
-            [.. freeSpins.Select(free => new BigSlotFreeSpinsShown(free.Stake, free.Left, free.Lines))],
-            machine.Gamble is not null,
-            gambling?.Credit);
-
-    private static IEnumerable<BigSlotLineShown> Lines(IReadOnlyList<LineWin> lines, long jackpotWon) =>
-        lines.Select(line => new BigSlotLineShown(line.Line, line.Jackpot, line.Jackpot ? jackpotWon : line.Amount));
-
-    private static BigSlotBonusShown? Bonus(ISlotMachine machine, PickBonusRound? round, long won) =>
-        round is null ? null : new BigSlotBonusShown(round.Multiplier, round.Items, (machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} told a bonus round it does not have.")).TableOf(round), won);
-}

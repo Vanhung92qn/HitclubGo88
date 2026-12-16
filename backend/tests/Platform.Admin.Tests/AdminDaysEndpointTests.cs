@@ -32,7 +32,6 @@ public sealed class AdminDaysEndpointTests(PostgresFixture fixture)
         ("/api/admin/ban-ca/players?game=2400", HttpStatusCode.OK),
         ("/api/admin/card-stats", HttpStatusCode.OK),
         ("/api/admin/card-players", HttpStatusCode.OK),
-        ("/api/admin/cc30-slots/421/board", HttpStatusCode.OK),
         ("/api/admin/games/302/lode-board", HttpStatusCode.OK),
         ("/api/admin/games/303/lode-board", HttpStatusCode.OK),
         ("/api/admin/slots/199/board", HttpStatusCode.OK),

@@ -35,7 +35,7 @@ public sealed record SimmsJsonBigSlotSpin(
 /// reads it, no naming policy: <c>mX</c>, <c>iJ</c>, <c>hFS</c>, <c>hMG</c>, <c>MG</c>, <c>lss</c>, <c>fss</c> are case-exact. Only what
 /// the client reads: it draws its lines from its own table and reads no <c>ls</c>, <c>Js</c> or <c>taxes</c> in 1300. 🔴 A spin's own
 /// frame never carries the key <c>mgs</c>: the client reads its presence, whatever its value, as a refusal (ThanTaiController.ts:416).
-/// Its 1304 is the mini slots' (<see cref="SlotFrames.Jackpots"/>); its refusals and X2's pick are Sunwin's (<see cref="BigSlotFrames"/>).
+/// Its 1304 is the mini slots' (<see cref="SlotFrames.Jackpots"/>); its refusals and X2's pick are <see cref="BigSlotFrames"/>.
 /// </summary>
 public static class SimmsJsonBigSlotFrames
 {

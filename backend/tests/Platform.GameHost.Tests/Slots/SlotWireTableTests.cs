@@ -1,10 +1,8 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
-using Platform.GameHost.Games.Slots.KimCuong.Classic;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.Infrastructure.Games.Slots;
@@ -14,8 +12,8 @@ namespace Platform.GameHost.Tests.Slots;
 
 /// <summary>
 /// The versions each wire serves, under the gid its client names them by (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1): Sunwin's
-/// names every version by its canonical id; the generation-B wire names Kim Cương AnyTwo, 2202, by 202 and Thần Tài WildPops, 2204, by
-/// 204 — both ways — and serves neither Sunwin's Kim Cương nor any game its client does not play. The generation-B games it has no wire
+/// serves Mini Poker alone, by its canonical id; the generation-B wire names Kim Cương AnyTwo, 2202, by 202 and Thần Tài WildPops, 2204,
+/// by 204 — both ways — and serves no game its client does not play. The generation-B games it has no wire
 /// for yet are paused, not served (docs/cong/go88/HOP-DONG-SLOT-LON.md §2). Two wires under one gid, or for one game, are refused at once.
 /// </summary>
 public sealed class SlotWireTableTests
@@ -36,9 +34,9 @@ public sealed class SlotWireTableTests
         Assert.Equal(MiniPokerMachine.Gid, table.CanonicalOf(MiniPokerMachine.Gid));
         Assert.Equal(MiniPokerMachine.Gid, table.ClientOf(MiniPokerMachine.Gid));
 
-        // No gid 2202 in this client, and Sunwin's Kim Cương is no version of it.
+        // No gid 2202 in this client, and 202 is only its name for 2202: no game of that id is served.
         Assert.Null(table.Of(SlotMachines.KimCuongAnyTwoGid));
-        Assert.Null(table.Serving(KimCuongClassicMachine.Gid));
+        Assert.Null(table.Serving(202));
         // A gid it has no wire for is left as it is: the ban of that very gid, a refusal under it.
         Assert.Equal(219, table.CanonicalOf(219));
         Assert.Equal(219, table.ClientOf(219));
@@ -61,20 +59,19 @@ public sealed class SlotWireTableTests
     }
 
     [Fact]
-    public void Sunwins_wire_names_every_version_by_its_canonical_id_and_never_serves_2202()
+    public void Sunwins_wire_serves_mini_poker_alone_by_its_canonical_id()
     {
         var table = SocketDialects.SunwinSlots;
 
+        Assert.Equal([MiniPokerMachine.Gid], table.All.Select(wire => wire.ClientGameId));
         Assert.All(table.All, wire => Assert.Equal(wire.Machine.GameId, wire.ClientGameId));
-        Assert.Equal(KimCuongClassicMachine.Gid, table.Of(202)!.Machine.GameId);
-        Assert.Equal(202, table.CanonicalOf(202));
-        Assert.Null(table.Of(SlotMachines.KimCuongAnyTwoGid));
+        Assert.Null(table.Of(202));
+        Assert.Null(table.Of(204));
         Assert.Null(table.Serving(SlotMachines.KimCuongAnyTwoGid));
+        Assert.Null(table.Serving(SlotMachines.ThanTaiWildPopsGid));
         Assert.Equal(SlotMachines.KimCuongAnyTwoGid, table.ClientOf(SlotMachines.KimCuongAnyTwoGid));
 
-        // Its 204 is its own Thần Tài, never WildPops; it pauses nothing.
-        Assert.Equal(204, table.Of(204)!.Machine.GameId);
-        Assert.Null(table.Serving(SlotMachines.ThanTaiWildPopsGid));
+        // It pauses nothing.
         foreach (var gid in new[] { 204, 205, 218, 224 })
         {
             Assert.False(table.IsUnwired(gid));
@@ -84,7 +81,7 @@ public sealed class SlotWireTableTests
     [Fact]
     public void Two_wires_under_one_gid_or_for_one_game_and_an_unwired_gid_served_or_named_twice_are_refused()
     {
-        var gid = Assert.Throws<ArgumentException>(() => new SlotWireTable([new KimCuongClassicWire(), new KimCuongAnyTwoWire()]));
+        var gid = Assert.Throws<ArgumentException>(() => new SlotWireTable([new Renamed(new MiniPokerWire(), 202), new KimCuongAnyTwoWire()]));
         Assert.Contains("client's gid 202", gid.Message, StringComparison.Ordinal);
 
         var game = Assert.Throws<ArgumentException>(() => new SlotWireTable([new MiniPokerWire(), new Renamed(new MiniPokerSimmsJsonWire(), 299)]));

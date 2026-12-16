@@ -11,8 +11,7 @@ public readonly record struct WayWin(short Symbol, int Reels, int Ways, int Pay)
 
 /// <summary>
 /// A paying symbol of a <see cref="WaysTable"/>: its coins for a run of 2, 3, 4 and 5 reels (0 for a length that pays nothing), and
-/// the wilds that stand for it. A version whose wilds stand for some symbols and not others names them per symbol: Lân Sinh's gold
-/// Wild <c>KS</c> stands for every symbol but the Scatter, which pays by ways too (docs/HOP-DONG-SLOT-CC30-WAYS.md §2.3-§2.4).
+/// the wilds that stand for it. A version whose wilds stand for some symbols and not others names them per symbol.
 /// </summary>
 /// <param name="Symbol">The symbol.</param>
 /// <param name="Two">Coins for a run of two reels; 0 for most symbols of most versions.</param>
@@ -24,12 +23,12 @@ public sealed record WaysPay(short Symbol, int Two, int Three, int Four, int Fiv
 
 /// <summary>
 /// The family's "all ways" reading (Na Tra's IMG 1: 243 ways on five reels of three): a paying symbol wins when it runs
-/// from the first reel over three reels or more — two, for a symbol whose table pays a run of two (Lân Sinh's horse and
-/// pouch) — each reel showing it or one of its wilds at least once; it takes as many ways as the product of those counts, and
-/// pays its table's coins for the run's length once per way. Each symbol pays only its longest run. A run of wilds alone pays
+/// from the first reel over three reels or more — two, for a symbol whose table pays a run of two — each reel showing it or
+/// one of its wilds at least once; it takes as many ways as the product of those counts, and pays its table's coins for the
+/// run's length once per way. Each symbol pays only its longest run. A run of wilds alone pays
 /// nothing: the run must show the symbol itself at least once (the family's rule, <see cref="LinePays"/>; the base reels of Na
-/// Tra have no Wild on the first reel, so it only reads in a free game). The rows are the caller's, read by read: Tây Du's paid
-/// spin opens from three rows to six (docs/HOP-DONG-SLOT-CC30-WAYS.md §3.4). Cells are laid out by reel, as the client's
+/// Tra have no Wild on the first reel, so it only reads in a free game). The rows are the caller's, read by read: a version may
+/// show more rows on one spin than another. Cells are laid out by reel, as the client's
 /// <c>mx</c>: reel <c>i</c> holds <c>cells[i·rows … i·rows + rows − 1]</c>.
 /// </summary>
 public sealed class WaysTable

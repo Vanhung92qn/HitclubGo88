@@ -2,7 +2,7 @@
 
   <!-- The mini slot family's rules (the family: docs/THIET-KE-MINI-SLOT.md; a spin draws its symbols and reads what they
        pay), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). What is one version's alone lies in a folder
-       named after it: MiniPoker, KimCuong, DragonBall. The random source is injected; money draws use RandomNumberGenerator.
+       named after it: MiniPoker, KimCuong, ThanTai, NaTra, Avenger. The random source is injected; money draws use RandomNumberGenerator.
        Only Platform.Core: enforced by Platform.Architecture.Tests. Wire contract: docs/HOP-DONG-MINI-SLOT.md. -->
 
   <ItemGroup>

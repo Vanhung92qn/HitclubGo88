@@ -1,8 +1,13 @@
 # Hợp đồng dây — họ slot trên cổng cc30 ("mitek"): Na Tra (421) và Ông Đồ (418) đủ, bảy bản khảo sát
 
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — client nói gì với server ở chín bản slot "mitek" chạy trên cổng cc30, đọc trực tiếp từ
-mã, prefab, ảnh luật và **bản ghi khung thật của server cũ** có sẵn trong bundle. Na Tra đọc đủ (§2–§14, đã có mã); Ông Đồ đọc đủ (§18, chưa
-có mã); bảy bản kia ở mức khảo sát (§15), đọc nốt ở phase của từng bản.
+Ngày: 2026-11-06 · Trạng thái: HỒ SƠ NỀN — client nói gì với server ở chín bản slot "mitek" chạy trên cổng cc30, đọc trực tiếp từ
+mã, prefab, ảnh luật và **bản ghi khung thật của server cũ** có sẵn trong bundle. Na Tra đọc đủ (§2–§14); Ông Đồ đọc đủ (§18); bảy bản kia ở
+mức khảo sát (§15).
+
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn game nào của họ slot cc30 — mười bản (Na Tra 421, Ông Đồ 418, Bí Ngô 429,
+> Frankenstein 433, Momotaro 432, Lân Sinh 330, Tây Du 412, Tứ Thần Thú 411, Santa 431, Lộc Mã Như Ý 333) mất công tắc, dây, host, đối soát và
+> trang admin. Còn lại luật thuần Na Tra (`Games.Slots/NaTra`, kể cả Jackpot Pick) với bài test luật, và lõi họ `Games.Slots/Cc30`. Tệp này giữ
+> làm hồ sơ client cho luật đó; các hợp đồng respin, cascade, ways và Lộc Mã Như Ý đã xoá cùng gói.
 
 Thiết kế server và plan: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md). Vận chuyển cc30 (socket.io v2, phong bì XOR, `q52`):
 [`HOP-DONG-SICBO.md`](HOP-DONG-SICBO.md) §3 — **không đổi**. Họ Slots trên socket MiniGame: [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md),
@@ -43,8 +48,8 @@ Mục lục: 1 Chín bản · 2 Khung lệnh chung (khác họ BT) · 3 Vào gam
 | Bí Ngô Ma Quái (prompt: "Bingo Ma Quái") | `BINGOMAQUAI = 429` (:440) | `cc30-haunted-pumpkins-9801`, `g9801L` (:224) | `"9801"` | :49 |
 
 - Lộc Mãn Huy (`LOCMANHUY = 333`, `cc30-gallop-of-prosperity-9756`, `GameInfo.ts:226`) dùng khung khác (0 tệp script trùng tên với Na Tra):
-  **ngoài đợt này**. Khảo sát 2026-11-20: khác Na Tra nhưng **cùng ngăn xếp `slotlib` với Frankenstein (433)** — xem
-  [`HOP-DONG-LOC-MA-NHU-Y.md`](HOP-DONG-LOC-MA-NHU-Y.md).
+  **ngoài đợt này**. Khảo sát 2026-11-20: khác Na Tra nhưng **cùng ngăn xếp `slotlib` với Frankenstein (433)** (hợp đồng riêng của nó đã
+  xoá ở gói dọn 2C).
 - Số tệp script trùng tên (bỏ hậu tố mã) với Na Tra: Ông Đồ 24, Tây Du 26, Tứ Thần Thú 21, Lân Sinh Phú Quý 22, Frankenstein 5, Santa 21,
   Momotaro 23, Bingo Ma Quái 22. Phần dùng chung thật nằm ở `cc-common` (§2), không ở tên tệp của bundle.
 
@@ -294,7 +299,7 @@ Nút chơi thử (`UIManager.switchMode`, `cc-common/…/r011/UIManager.ts:430-4
 gửi gì; từ phiên thứ 6 gửi `ngt` / `fot` / `fgt` / `mgt` (GSS:462-606) và đợi khung `isTrialMode` có `wallet`, `trialJpl` như TDATA. Không ai trả
 lời ⇒ 10 s rồi "lỗi hệ thống" (`recoverEvent "DIE"`). Rời chế độ thử: `lgt` ⇒ `lgtr {status:"0"}` (GSS:963-967). Đề xuất: THIET-KE §2.
 
-## 13. REST (gốc `API_URL`, `Authorization` = token thô; riêng `jackpothistory/slot` server trả không cần token — slotlib gọi nó không có header, xem HOP-DONG-SLOT-CC30-RESPIN §3.9.3)
+## 13. REST (gốc `API_URL`, `Authorization` = token thô; riêng `jackpothistory/slot` server trả không cần token — slotlib gọi nó không có header, xem hợp đồng respin §3.9.3, đã xoá ở gói dọn 2C)
 
 | Lệnh | Tham số | Trả | Nguồn |
 |---|---|---|---|
@@ -395,7 +400,7 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.3 Tứ Thần Thú (411, `"9966"`) — `TT9:` = `cc30-tuthanthu-9948/_restored_scripts/`
 
-- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-CASCADE.md`](HOP-DONG-SLOT-CC30-CASCADE.md) §2** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: thanh `wst`
+- **Đọc đủ ở hợp đồng cascade (đã xoá ở gói dọn 2C) §2** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: thanh `wst`
   đếm ô của mọi cụm (Wild đếm lại ở mỗi cụm), về 0 mỗi lượt trả tiền; `fg` là bước rơi **hoặc** bước thần thú (`uf` rồi `fr`); ngưỡng mặc định 500 ở
   `TT9:r001/ProgressBarFeature9948.ts:74-109`; thắng lớn client tự tính ở 10×; mầm GRAND 1.000 × tổng cược.
 - **5×5 theo cụm** (≥ 4 liền kề ngang/dọc), **rơi tầng**: mỗi bước rơi là một `fg` ở trạng thái `s: 2`, `fRe` do server lái
@@ -415,7 +420,7 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.5 Frankenstein (433, `"9765"`) — `FR:` = `cc30-frankenstein-9765/_restored_scripts/`, `SL` = `_restored_scripts/_chunks_common/slotlib.ts`
 
-- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §3** (2026-11-12); các dòng dưới là khảo sát ban đầu (đúng ở mọi điểm
+- **Đọc đủ ở hợp đồng respin (đã xoá ở gói dọn 2C) §3** (2026-11-12); các dòng dưới là khảo sát ban đầu (đúng ở mọi điểm
   đã kiểm lại).
 - 🔴 **Client dựng trên ngăn xếp khác** (khung "SlotModule" `cc-common` r070–r112 + `eno.Game` trong SL), không dùng `gameStateSlot`; **dây
   vẫn cùng lệnh, cùng sự kiện, cùng khoá ngắn** (`useShortParam`, SL:8753). Khác: **`nm` (nextMode) bắt buộc** (`FAKE_NEXT_MODE: false`,
@@ -427,7 +432,7 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.6 Santa Hậu Đậu (431, `"9780"`) — `SA:` = `cc30-the-xmas-bag-9780/_restored_scripts/`
 
-- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-CASCADE.md`](HOP-DONG-SLOT-CC30-CASCADE.md) §3** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: `ss 81` không có
+- **Đọc đủ ở hợp đồng cascade (đã xoá ở gói dọn 2C) §3** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: `ss 81` không có
   mẫu nào và dòng nguồn dẫn dưới không chứa số đó; `rRe 1` nằm ở khung **trước** `rg` (cả khung Elf không thắng); thang thật 10 mức khoá `a` (Config 6 mức
   sai); mầm GRAND 500 × tổng cược; `pl` cần ≥ 5 trường; thắng lớn theo `bwa`.
 - Khung r011 **biến thể rơi tầng** (`cc-common` r014/r015) + **mua tính năng** (r013): mỗi lần nổ–rơi là một bước **`rg`** do server lái (`s: 8`,
@@ -441,7 +446,7 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 ### 15.7 Momotaro (432, `"9812"`) — `MO:` = `cc30-momotaro-9812/_restored_scripts/`
 
 - Khung r011, không rơi tầng. **6×4, 25 dòng** (`PAY_LINE_ALLWAYS: false`); `pl` có trường 5 = hệ số.
-- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §4** (2026-11-12); các dòng dưới là khảo sát ban đầu.
+- **Đọc đủ ở hợp đồng respin (đã xoá ở gói dọn 2C) §4** (2026-11-12); các dòng dưới là khảo sát ban đầu.
 - Wild `K` chém quỷ; Chó `R1` ⇒ **đổi mới cả ma trận bằng `rg`** (đọc đủ: trừ `K`, `R4`, `JP`), Khỉ `R2` biến ô thành một loại, Trĩ `R3` ×2/×5; Quỷ Binh `R4` bị diệt thành `K4`,
   đẩy **thanh tiến trình theo từng mức cược**; đủ ⇒ 5 lượt miễn phí đánh Quỷ Vương (`JP` 2×2, máu `oKH` 10→0); hạ ⇒ JACKPOT GRAND.
 - 🔴 **Trạng thái bền theo người × mức cược** (tiến trình quỷ) gửi lúc vào trong `eData` `gp:…#okh:…#op:…` — thiếu đoạn nào client ném lỗi
@@ -451,7 +456,7 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.8 Bí Ngô Ma Quái (429, `"9801"`) — `BN:` = `cc30-haunted-pumpkins-9801/_restored_scripts/`
 
-- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §2** (2026-11-12): respin là chuỗi (Wild mới ⇒ thêm một lượt), mặt
+- **Đọc đủ ở hợp đồng respin (đã xoá ở gói dọn 2C) §2** (2026-11-12): respin là chuỗi (Wild mới ⇒ thêm một lượt), mặt
   trăng vào miễn phí, `ss` 81 cho khung respin; các dòng dưới là khảo sát ban đầu.
 - Tên in trên ảnh luật là **"Bí Ngô Ma Quái"** (prompt, icon sảnh: "Bingo Ma Quái"). Khung r011. 5×3, **15 dòng**; `BETS` trong Config khớp TDATA.
 - Ô mang hậu tố: `"K-3"` = Wild ×3, `"A-1"` = Scatter có tăng mốc; Wild lan sang ký hiệu cao cấp kề bên (`sRw`); **Wild dính + 1 respin bằng `rg`** ở

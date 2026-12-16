@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Slots;
+using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -29,6 +30,13 @@ public sealed partial class SocketGatewayTests
     private const string EveryThanTaiLine = "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]";
 
     private const string ThanTaiTenLinesText = "[0,1,2,3,4,5,6,7,8,9]";
+
+    // Grids of Thần Tài's symbols (Wild 0 … Ace 5, King 6, Queen 7, Jack 8, Scatter 9, Lucky Cat 10), reel by reel: five Aces on the
+    // middle row, nothing, three scatters, three lucky cats.
+    private static readonly short[] ThanTaiAces = [7, 6, 8, 8, 8, 5, 5, 5, 5, 5, 7, 6, 8, 8, 8];
+    private static readonly short[] ThanTaiBlank = [7, 6, 8, 8, 8, 7, 6, 8, 8, 8, 7, 6, 8, 8, 8];
+    private static readonly short[] ThanTaiScatters = [7, 6, 8, 9, 8, 7, 6, 8, 8, 8, 7, 6, 9, 8, 9];
+    private static readonly short[] ThanTaiCats = [7, 6, 8, 10, 8, 7, 6, 8, 8, 8, 7, 6, 10, 8, 10];
 
     /// <summary>2204's three pools at their seeds (V608), as 1304 tells them to this client: by stake, no gid on a row.</summary>
     private const string WildPopsJackpots = """[5,{"cmd":1304,"gid":204,"Js":[{"J":500000,"aid":1,"b":100},{"J":5000000,"aid":1,"b":1000},{"J":50000000,"aid":1,"b":10000}]}]""";
@@ -362,19 +370,17 @@ public sealed partial class SocketGatewayTests
     public async Task A_sunwin_host_serves_no_2204_even_open()
     {
         await using var host = await HostAsync(settings: LeversOn);
-        await OpenThanTaiAsync(host);
+        await OpenSlotsAsync(host);
         await OpenWildPopsAsync(host);
         var player = await host.SignUpAsync("slotsun02", "slotsunshow2");
         await using var mini = await MiniGameAsync(host, player, json: false);
 
         await mini.SendAsync(SlotSubscribe(ThanTaiWildPops));
         await mini.SendAsync(SlotSpin(ThanTaiWildPops, 100, [.. Enumerable.Range(0, 25)]));
-        await mini.SendAsync(SlotSubscribe(ThanTai));
+        await mini.SendAsync(SlotSubscribe(MiniPokerMachine.Gid));
 
-        // One queue, in order: the first answer is Sunwin's own 204, its lines in it, one frame.
-        var first = await mini.ReceiveAsync();
-        Assert.Equal((1300L, 204L), (first[1]!["cmd"]!.GetValue<long>(), first[1]!["gid"]!.GetValue<long>()));
-        Assert.Equal(25, first[1]!["ls"]!.AsArray().Count);
+        // One queue, in order: the first answer is Mini Poker's.
+        Assert.Equal($$"""[5,{"cmd":1300,"gid":199,"Js":[{{Seeds}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
     }
 

@@ -23,7 +23,6 @@ using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Games.Slots;
-using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Realtime;
@@ -64,7 +63,6 @@ IGameHostModule[] modules =
     new XiDachHoangGiaModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
-    new Cc30SlotsModule(),
     new PokerAofModule(),
     // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
     new LiveModule(),

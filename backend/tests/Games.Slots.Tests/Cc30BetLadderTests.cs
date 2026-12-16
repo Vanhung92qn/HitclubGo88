@@ -3,7 +3,7 @@ using Games.Slots.Cc30;
 namespace Games.Slots.Tests;
 
 /// <summary>
-/// The family's bet keys (docs/THIET-KE-SLOT-CC30-RESPIN.md §4 L2): the client keys a bet level by the first character of its mb
+/// The family's bet keys (docs/HOP-DONG-SLOT-CC30.md §4): the client keys a bet level by the first character of its mb
 /// entry (Director.ts:404-416), so the tenth level is "a" — Bí Ngô's BETS (Config9801.ts), Frankenstein's and Momotaro's recorded mb.
 /// </summary>
 public sealed class Cc30BetLadderTests

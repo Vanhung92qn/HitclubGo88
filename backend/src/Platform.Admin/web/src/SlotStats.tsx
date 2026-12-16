@@ -45,21 +45,11 @@ function DayChart({ days }: { days: api.SlotStatsDay[] }): ReactNode {
   )
 }
 
-// What a game's features came to, in its own words: a spin game's free spins and bonus rounds, a cc30 version's commands.
+// What a spin game's features came to: its free spins and bonus rounds.
 function features(game: api.SlotStatsGame): string {
-  const g = slotGame(game.gameId)
   const parts: string[] = []
-  if (g?.family === 'spin') {
-    if (game.freeWon > 0 || game.freePlayed > 0) parts.push(`${money(game.freeWon)} lượt MP trúng · ${money(game.freePlayed)} lượt MP quay`)
-    if (game.bonusRounds > 0) parts.push(`${money(game.bonusRounds)} vòng thưởng (1/${Math.round(game.plays / game.bonusRounds)}) trả ${compact(game.bonusWon)}`)
-  } else {
-    const per = (n: number): string => (n > 0 ? ` (1/${Math.round(game.plays / n)})` : '')
-    if (game.withOption > 0) parts.push(`${money(game.withOption)} phiên chọn kiểu${per(game.withOption)}`)
-    if (game.withFree > 0) parts.push(`${money(game.withFree)} phiên có ${game.gameId === 411 ? 'rơi tầng / thần thú' : 'lượt miễn phí'}${per(game.withFree)} · ${money(game.freeSteps)} bước`)
-    if (game.withPick > 0) parts.push(`${money(game.withPick)} phiên mở ô${per(game.withPick)}`)
-    if (game.withRespin > 0) parts.push(`${money(game.withRespin)} phiên ${game.gameId === 431 ? 'rơi tầng' : 'respin'}${per(game.withRespin)} · ${money(game.respinSteps)} bước`)
-    if (game.openPlays > 0) parts.push(`${game.openPlays} phiên còn dở`)
-  }
+  if (game.freeWon > 0 || game.freePlayed > 0) parts.push(`${money(game.freeWon)} lượt MP trúng · ${money(game.freePlayed)} lượt MP quay`)
+  if (game.bonusRounds > 0) parts.push(`${money(game.bonusRounds)} vòng thưởng (1/${Math.round(game.plays / game.bonusRounds)}) trả ${compact(game.bonusWon)}`)
   return parts.join(' · ') || '—'
 }
 
@@ -222,7 +212,7 @@ export default function SlotStats({ onExpired }: { onExpired: () => void }): Rea
             <tbody>
               {(stats?.levels ?? []).map((l) => {
                 const g = slotGame(l.gameId)
-                const name = g?.family === 'spin' ? money(l.level) : `${g?.version?.levels[l.level - 1] ?? l.level}${l.extraLevel > 1 ? ` · nâng ${l.extraLevel}` : ''}`
+                const name = g?.family === 'spin' ? money(l.level) : `${l.level}${l.extraLevel > 1 ? ` · nâng ${l.extraLevel}` : ''}`
                 return (
                   <tr key={`${l.gameId}:${l.level}:${l.extraLevel}`}>
                     <td>{g?.name ?? l.gameId}</td>

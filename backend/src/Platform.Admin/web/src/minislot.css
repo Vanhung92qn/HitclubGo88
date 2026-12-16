@@ -1,4 +1,4 @@
-/* Mini Slot page (Mini Poker 199 · Kim Cương 202 · Dragon Ball 219): two views, Theo dõi (what the house kept, who is spinning
+/* Mini Slot page (Mini Poker 199): two views, Theo dõi (what the house kept, who is spinning
    now) and Chỉnh cầu (one game's jackpots and levers, in the game's own look: the client's art from public/minislot, SOURCES.md).
    Money colours follow the house: blue it kept money, red it lost money (validated, dataviz validate_palette: light on #ffffff,
    dark on #171a22 and #282c34). The panels follow the admin's tokens.
@@ -29,8 +29,6 @@
 
 .ms.all { --ms-bg-1: #1f2a52; --ms-bg-2: #0c1229; --ms-glow: 99, 102, 241; --ms-edge: rgba(129, 140, 248, .45) }
 .ms.minipoker { --ms-bg-1: #0b2f7a; --ms-bg-2: #06173f; --ms-glow: 78, 140, 255; --ms-edge: rgba(120, 170, 255, .45) }
-.ms.kimcuong { --ms-bg-1: #4a1580; --ms-bg-2: #1c0636; --ms-glow: 190, 110, 255; --ms-edge: rgba(214, 160, 255, .45) }
-.ms.dragonball { --ms-bg-1: #7a2a07; --ms-bg-2: #2a0c02; --ms-glow: 255, 140, 40; --ms-edge: rgba(255, 190, 110, .45) }
 
 .ms .pos { color: var(--ms-pos-ink) }
 .ms .neg { color: var(--ms-neg-ink) }
@@ -56,12 +54,6 @@
 .ms-scope-tab.on { border-color: transparent; box-shadow: 0 0 0 2px rgba(var(--g), .9), 0 12px 30px -14px rgba(var(--g), .8) }
 .ms-scope-tab.all { --g: var(--accent-rgb) }
 .ms-scope-tab.minipoker { --g: 78, 140, 255 }
-.ms-scope-tab.kimcuong { --g: 190, 110, 255 }
-.ms-scope-tab.dragonball { --g: 255, 140, 40 }
-.ms-scope-tab.thantai { --g: 230, 60, 50 }
-.ms-scope-tab.thuycung { --g: 40, 150, 220 }
-.ms-scope-tab.avenger { --g: 210, 160, 40 }
-.ms-scope-tab.haitac { --g: 200, 70, 50 }
 .ms-scope-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0 }
 .ms-scope-text b { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em }
 .ms-scope-text small { font-size: 0.84rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -87,18 +79,7 @@
 .ms-badge.sm { width: 30px; height: 30px; border-radius: 9px }
 .ms-badge.all { background: linear-gradient(145deg, var(--accent), #312e81) }
 .ms-badge.minipoker { background: radial-gradient(120% 90% at 30% 15%, #4f8bff, #0b2f7a 75%) }
-.ms-badge.kimcuong { background: radial-gradient(120% 90% at 30% 15%, #c084fc, #4a1580 75%) }
-.ms-badge.dragonball { background: radial-gradient(120% 90% at 30% 15%, #ffb347, #8a2f06 75%) }
-.ms-badge.thantai { background: radial-gradient(120% 90% at 30% 15%, #ff6a4d, #7a0d0d 75%) }
-.ms-badge.thantai img { width: 84%; height: 84%; object-fit: contain }
-.ms-badge.thuycung { background: radial-gradient(120% 90% at 30% 15%, #38bdf8, #0c3a6b 75%) }
-.ms-badge.thuycung img { width: 84%; height: 84%; object-fit: contain }
-.ms-badge.avenger { background: radial-gradient(120% 90% at 30% 15%, #6d5dfc, #1b1446 75%) }
-.ms-badge.avenger img { width: 84%; height: 84%; object-fit: contain }
-.ms-badge.haitac { background: radial-gradient(120% 90% at 30% 15%, #f97316, #4a1406 75%) }
-.ms-badge.haitac img { width: 84%; height: 84%; object-fit: contain }
 .ms-badge img { width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)) }
-.ms-badge.dragonball img { width: 84%; height: 84% }
 .ms-badge.minipoker img { position: absolute; top: 16%; width: 44%; height: auto; border-radius: 3px }
 .ms-badge.minipoker img.a0 { left: 14%; transform: rotate(-13deg) }
 .ms-badge.minipoker img.a1 { right: 14%; transform: rotate(10deg) }
@@ -224,9 +205,6 @@
 .ms-player-last em { font-style: normal; font-weight: 700 }
 .ms-player-last em.live { color: var(--success) }
 .ms-player-last .ms-mini.cards img { width: 24px }
-.ms-player-last .ms-mini-grid.r3 { grid-template-columns: repeat(3, 16px) }
-.ms-player-last .ms-mini-grid.r5 { grid-template-columns: repeat(5, 16px) }
-.ms-player-last .ms-mini-grid img { width: 16px; height: 16px }
 .ms-caret { color: var(--text-faint); transition: transform .15s var(--ease) }
 .ms-player.open .ms-caret { transform: rotate(90deg) }
 .ms-spins { display: flex; flex-direction: column; gap: .35rem; padding: .2rem .9rem .8rem; max-height: 21rem; overflow-y: auto; border-top: 1px dashed var(--border-soft) }
@@ -284,7 +262,6 @@
 @media (prefers-reduced-motion: reduce) { .ms-stage::after, .ms-live.stale::before, .ms-pulse.on, .ms-player.spinning .ms-dot { animation: none } }
 .ms-stage-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem }
 .ms-logo { height: clamp(54px, 9vw, 86px); width: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .5)) }
-.ms-logo.crop { height: clamp(54px, 9vw, 86px); aspect-ratio: 720 / 150; object-fit: cover; object-position: top }
 .ms-stage-flags { display: flex; gap: .45rem; flex-wrap: wrap; margin-left: auto }
 .ms-stage-flags .ms-flag { font-size: 0.78rem; padding: .14rem .5rem; background: rgba(0, 0, 0, .32); border-color: rgba(255, 255, 255, .16) }
 .ms-stage-flags .ms-flag.open { color: var(--ms-ok) }
@@ -403,51 +380,6 @@
 .ms-presets { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .6rem }
 .ms-presets button { font: inherit; font-size: 0.84rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .25); color: var(--ms-ink) }
 .ms-presets button:hover { background: rgba(255, 255, 255, .12) }
-.ms-presets.center { justify-content: center }
-
-.ms-grid { display: grid; gap: 6px; justify-content: center; margin: 0 auto }
-.ms-grid.r3 { grid-template-columns: repeat(3, clamp(46px, 12vw, 64px)) }
-.ms-grid.r5 { grid-template-columns: repeat(5, clamp(40px, 10vw, 60px)) }
-.ms-cell {
-  position: relative; aspect-ratio: 1; padding: 4px; border-radius: 10px; cursor: pointer;
-  background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .12); display: grid; place-items: center;
-}
-.ms-cell img { max-width: 100%; max-height: 100%; object-fit: contain }
-.ms-cell:hover { border-color: rgba(255, 255, 255, .45) }
-.ms-cell.mul { background: rgba(0, 0, 0, .5) }
-.ms-grid.r5 .ms-cell:nth-child(5n + 4) { margin-left: 8px }
-/* Thần Tài: no reel set apart (Dragon Ball's 4–5 are). */
-.ms-grid.tt .ms-cell:nth-child(5n + 4) { margin-left: 0 }
-
-/* Thần Tài's symbols: its client draws them as Spine skeletons with no image of their own, so a word on a colour. */
-.ms-tt {
-  display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box;
-  border-radius: 6px; background: var(--tt, #4b5563); color: #fff; font-weight: 800; font-size: 11px; line-height: 1;
-  letter-spacing: -.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); overflow: hidden; white-space: nowrap
-}
-.ms-tt.s0 { --tt: linear-gradient(145deg, #f7c948, #b45309) }
-.ms-tt.s1 { --tt: linear-gradient(145deg, #fde68a, #ca8a04); color: #5a2d00; text-shadow: none }
-.ms-tt.s2 { --tt: linear-gradient(145deg, #d4a017, #6b4e09) }
-.ms-tt.s3 { --tt: linear-gradient(145deg, #facc15, #a16207) }
-.ms-tt.s4 { --tt: linear-gradient(145deg, #ef4444, #7f1d1d) }
-.ms-tt.s5 { --tt: linear-gradient(145deg, #e879f9, #86198f) }
-.ms-tt.s6 { --tt: linear-gradient(145deg, #f87171, #991b1b) }
-.ms-tt.s7 { --tt: linear-gradient(145deg, #fb923c, #9a3412) }
-.ms-tt.s8 { --tt: linear-gradient(145deg, #60a5fa, #1e3a8a) }
-.ms-tt.s9 { --tt: linear-gradient(145deg, #a78bfa, #4c1d95) }
-.ms-tt.s10 { --tt: linear-gradient(145deg, #2dd4bf, #115e59) }
-.ms-mini-grid .ms-tt { width: 20px; height: 20px; font-size: 6px; border-radius: 3px; letter-spacing: -.04em }
-.ms-player-last .ms-mini-grid .ms-tt { width: 16px; height: 16px; font-size: 5px }
-.ms-palette .ms-tt { font-size: 10px }
-.ms-logo-text { font-size: clamp(26px, 4vw, 40px); font-weight: 900; color: var(--ms-gold, #f7c948); text-shadow: 0 4px 14px rgba(0, 0, 0, .55) }
-.ms-palette { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; margin-top: .7rem }
-.ms-palette button {
-  width: 44px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
-  background: rgba(0, 0, 0, .3); border: 2px solid transparent;
-}
-.ms-palette button img { max-width: 100%; max-height: 100%; object-fit: contain }
-.ms-palette button.on { border-color: var(--ms-gold); box-shadow: 0 0 12px -2px var(--ms-gold) }
-.ms-palette .sep { width: 1px; align-self: stretch; background: rgba(255, 255, 255, .2); margin: 0 .2rem }
 
 /* ---------- orders ---------- */
 .ms-list { display: flex; flex-direction: column; gap: .45rem }
@@ -465,10 +397,6 @@
 .ms-mini { display: flex; gap: 3px; align-items: center; flex-wrap: wrap }
 .ms-mini img { display: block; object-fit: contain }
 .ms-mini.cards img { width: 30px; height: auto }
-.ms-mini-grid { display: inline-grid; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(0, 0, 0, .55) }
-.ms-mini-grid.r3 { grid-template-columns: repeat(3, 20px) }
-.ms-mini-grid.r5 { grid-template-columns: repeat(5, 20px) }
-.ms-mini-grid img { width: 20px; height: 20px; object-fit: contain }
 .ms-empty { padding: 1.2rem; text-align: center; color: var(--text-faint); font-size: 0.97rem; border: 1px dashed var(--border); border-radius: 12px }
 
 @media (max-width: 1100px) {

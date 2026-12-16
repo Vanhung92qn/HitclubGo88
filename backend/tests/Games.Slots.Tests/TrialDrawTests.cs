@@ -1,8 +1,5 @@
 using Games.Slots.Avenger;
-using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai.Classic;
-using Games.Slots.ThuyCung;
 
 namespace Games.Slots.Tests;
 
@@ -15,13 +12,16 @@ public sealed class TrialDrawTests(ITestOutputHelper output)
 {
     private const int Bags = 300;
 
-    public static TheoryData<short> BigSlots => [ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid];
+    public static TheoryData<short> BigSlots => [SlotMachines.ThanTaiWildPopsGid, AvengerMachine.Gid];
+
+    /// <summary>A big slot by its gid: Avenger's rules stand alone, kept as the base of a portal version (docs/KE-HOACH-DON-SUNWIN.md §10).</summary>
+    private static ISlotMachine MachineOf(short game) => game == AvengerMachine.Gid ? new AvengerMachine() : SlotMachines.Of(game)!;
 
     [Theory]
     [MemberData(nameof(BigSlots))]
     public void Every_trial_spin_wins_one_kind_after_another_and_its_free_spins_win_too(short game)
     {
-        var machine = SlotMachines.Of(game)!;
+        var machine = MachineOf(game);
         var random = new CryptoRandomSource();
         int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
         var stake = machine.Stakes[^1];
@@ -71,7 +71,7 @@ public sealed class TrialDrawTests(ITestOutputHelper output)
             Assert.Equal(kinds.Order(), seen.Order());
         }
 
-        // One award a bag at the least (Thủy Cung awards 1, 5 or 15 — mostly 1).
+        // One award a bag at the least.
         Assert.True(freeSpins >= Bags, $"{freeSpins} free spins over {Bags} bags");
         output.WriteLine($"{game}: {Bags} bags of {kinds.Length}, {freeSpins} free spins, every one a win");
     }
@@ -80,9 +80,9 @@ public sealed class TrialDrawTests(ITestOutputHelper output)
     public void A_version_shows_only_the_kinds_it_has()
     {
         TrialKind[] all = [TrialKind.Jackpot, TrialKind.BigWin, TrialKind.Bonus, TrialKind.FreeSpins, TrialKind.Win];
-        foreach (var game in new[] { ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid })
+        foreach (var game in new[] { SlotMachines.ThanTaiWildPopsGid, AvengerMachine.Gid })
         {
-            Assert.Equal(all, TrialDeck.KindsOf(SlotMachines.Of(game)!));
+            Assert.Equal(all, TrialDeck.KindsOf(MachineOf(game)));
         }
 
         // A mini slot has neither a bonus round nor free spins.

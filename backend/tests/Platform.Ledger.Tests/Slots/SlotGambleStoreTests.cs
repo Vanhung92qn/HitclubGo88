@@ -1,6 +1,5 @@
 using Games.Slots;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai.Classic;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,7 +21,7 @@ namespace Platform.Ledger.Tests.Slots;
 public sealed class SlotGambleStoreTests(PostgresFixture fixture)
 {
     private const long Funds = 10_000_000;
-    private const short Game = ThanTaiClassicMachine.Gid;
+    private const short Game = SlotMachines.ThanTaiWildPopsGid;
 
     /// <summary>The win of the forced spin: five Aces on line 1 at stake 100.</summary>
     private const long Win = 15_000;
@@ -124,13 +123,13 @@ public sealed class SlotGambleStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_fifth_win_is_paid_out_on_its_own()
+    public async Task The_third_win_is_paid_out_on_its_own()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, gambles, _) = await WorldAsync(db);
         var player = await WinnerAsync(world);
         var wallet = await world.Players.BalanceAsync(player.Main, Ct);
-        long[] credits = [29_700, 58_806, 116_435, 230_541, 456_471];
+        long[] credits = [29_700, 58_806, 116_435];
         SlotGamblePicked? last = null;
         foreach (var credit in credits)
         {
@@ -139,9 +138,9 @@ public sealed class SlotGambleStoreTests(PostgresFixture fixture)
             Assert.Equal(credit == credits[^1], last.Collected);
         }
 
-        Assert.Equal(wallet - Win + 456_471, await world.Players.BalanceAsync(player.Main, Ct));
+        Assert.Equal(wallet - Win + 116_435, await world.Players.BalanceAsync(player.Main, Ct));
         Assert.Equal(0, await EscrowAsync(db, last!.GambleId));
-        Assert.Equal("15000|456471|5|3|4", await GambleRowAsync(db, last.GambleId));
+        Assert.Equal("15000|116435|3|3|4", await GambleRowAsync(db, last.GambleId));
         Assert.Null(await gambles.ReadPlayingAsync(player.Id, Game, Ct));
         Assert.Equal(SlotGambleRefusal.NothingToGamble, (await gambles.PickAsync(await OrderAsync(gambles, player), Ct)).Refusal);
     }

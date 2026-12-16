@@ -1,6 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
-using Games.Slots.KimCuong.Classic;
+using Games.Slots.MiniPoker;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.Slots;
 using Platform.Infrastructure.Games;
@@ -84,7 +84,7 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await HostAsync();
         var switches = new GameSwitchStore(host.Db.App);
-        Assert.NotNull(await switches.SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct));
+        Assert.NotNull(await switches.SetAsync(MiniPokerMachine.Gid, open: true, "the tests", null, Ct));
         Assert.NotNull(await switches.SetAsync(BaccaratBigWin, open: true, "the tests", null, Ct));
         await RecordLiveRoundAsync(host, BaccaratBigWin, session: 10, jackpot: 7_654_321);
         var player = await host.SignUpAsync("sunkeyed01", "sunkeyedshow1");
@@ -94,7 +94,7 @@ public sealed partial class SocketGatewayTests
         await mini.SendAsync(Frame(6, "MiniGame", "lobbyPlugin", new JsonObject { ["cmd"] = 10001 }));
         await mini.SendAsync(BetHistory());
         Assert.Equal(
-            """[5,{"cmd":10000,"Js":[{"J":500000,"aid":1,"b":100,"gid":202},{"J":5000000,"aid":1,"b":1000,"gid":202},{"J":50000000,"aid":1,"b":10000,"gid":202}]}]""",
+            """[5,{"cmd":10000,"Js":[{"J":500000,"aid":1,"b":100,"gid":199},{"J":5000000,"aid":1,"b":1000,"gid":199},{"J":50000000,"aid":1,"b":10000,"gid":199}]}]""",
             (await mini.ReceiveAsync()).ToJsonString());
         Assert.Equal("""[5,{"cmd":1009,"aid":1,"items":[]}]""", (await mini.ReceiveAsync()).ToJsonString());
         Assert.Empty((await host.Services.GetRequiredService<SlotBoard>().ReadAsync(Ct)).Keyed);

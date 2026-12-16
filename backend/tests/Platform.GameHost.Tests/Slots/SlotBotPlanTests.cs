@@ -1,11 +1,5 @@
 using Games.Slots;
-using Games.Slots.Avenger;
-using Games.Slots.DragonBall;
-using Games.Slots.HaiTac;
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai.Classic;
-using Games.Slots.ThuyCung;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Slots.Bots;
 
@@ -48,9 +42,8 @@ public sealed class SlotBotPlanTests
             }
         }
 
-        // Nine versions, three stakes each: the mini slots, since their second batch the big slots, Kim Cương AnyTwo (2202) and Thần Tài
-        // WildPops (2204).
-        Assert.Equal(27, checkedPools);
+        // Three versions, three stakes each: Mini Poker (199), Kim Cương AnyTwo (2202) and Thần Tài WildPops (2204).
+        Assert.Equal(9, checkedPools);
     }
 
     [Fact]
@@ -72,12 +65,8 @@ public sealed class SlotBotPlanTests
         var peak = SlotBotPlan.PeakSecondsADay(Zone);
 
         Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(MiniPokerMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(KimCuongClassicMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(DragonBallMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(2_500, SlotBotPlan.For(SlotMachines.Of(ThanTaiClassicMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(ThuyCungMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(AvengerMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(25_000, SlotBotPlan.For(SlotMachines.Of(HaiTacMachine.Gid)!, 1_000, 5_000_000, peak).TotalBet);
+        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(SlotMachines.KimCuongAnyTwoGid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(2_500, SlotBotPlan.For(SlotMachines.Of(SlotMachines.ThanTaiWildPopsGid)!, 100, 500_000, peak).TotalBet);
     }
 
     [Fact]

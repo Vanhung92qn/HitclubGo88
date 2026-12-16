@@ -134,7 +134,7 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
       { view: 'carddeal', section: { group: 'Game bài', label: 'Can thiệp game bài', icon: 'trophy' }, render: (page) => <CardDealPage onExpired={page.onExpired} /> },
     ],
   },
-  // The slots' own section (docs/THIET-KE-ADMIN-SLOT.md): the seventeen slot games' day, plays, statistics, players, jackpots and levers.
+  // The slots' own section (docs/THIET-KE-ADMIN-SLOT.md): the slot games' day, plays, statistics, players, jackpots and levers.
   {
     name: 'Slots',
     pages: [

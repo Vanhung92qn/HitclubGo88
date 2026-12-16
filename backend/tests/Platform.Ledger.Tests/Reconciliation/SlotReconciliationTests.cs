@@ -1,6 +1,5 @@
-using Games.Slots.DragonBall;
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
+using Games.Slots;
 using Microsoft.Extensions.Options;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Outbox;
@@ -34,7 +33,7 @@ public sealed class SlotReconciliationTests(PostgresFixture fixture)
         var report = await reconciler.RunAsync(Ct);
 
         Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-        Assert.Equal(13L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
+        Assert.Equal(9L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
     }
 
     [Theory]
@@ -74,7 +73,7 @@ public sealed class SlotReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, _, player) = await PlayAsync(db);
-        var pool = await world.PoolIdAsync(KimCuongClassicMachine.Gid, 100);
+        var pool = await world.PoolIdAsync(SlotMachines.KimCuongAnyTwoGid, 100);
         var pop = await db.ScalarAsync<long>($"SELECT id FROM game.slot_spin WHERE pool_id = {pool} AND jackpot_won > 0 ORDER BY id LIMIT 1");
         await CorruptAsync(
             db,
@@ -128,18 +127,12 @@ public sealed class SlotReconciliationTests(PostgresFixture fixture)
         await world.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct);
         await world.SpinAsync(player, MiniPokerMachine.Gid, 1_000, SlotWorld.OneLine, Ct);
 
-        await world.OrderAsync(player, KimCuongClassicMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
-        await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
-        await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
-        await world.OrderAsync(player, KimCuongClassicMachine.Gid, null, Ct);
-        await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
-        await world.SpinAsync(player, KimCuongClassicMachine.Gid, 10_000, SlotWorld.TwentyLines, Ct);
-
-        await world.SpinAsync(player, DragonBallMachine.Gid, 100, SlotWorld.TwentySevenLines, Ct);
-        await world.SpinAsync(player, DragonBallMachine.Gid, 100, SlotWorld.TwentySevenLines, Ct);
-        await world.OrderAsync(player, DragonBallMachine.Gid, null, Ct);
-        await world.SpinAsync(player, DragonBallMachine.Gid, 100, SlotWorld.TwentySevenLines, Ct);
-        await world.SpinAsync(player, DragonBallMachine.Gid, 1_000, SlotWorld.TwentySevenLines, Ct);
+        await world.OrderAsync(player, SlotMachines.KimCuongAnyTwoGid, SlotWorld.TwoPairsGrid, Ct);
+        await world.SpinAsync(player, SlotMachines.KimCuongAnyTwoGid, 100, SlotWorld.TwentyLines, Ct);
+        await world.SpinAsync(player, SlotMachines.KimCuongAnyTwoGid, 100, SlotWorld.TwentyLines, Ct);
+        await world.OrderAsync(player, SlotMachines.KimCuongAnyTwoGid, null, Ct);
+        await world.SpinAsync(player, SlotMachines.KimCuongAnyTwoGid, 100, SlotWorld.TwentyLines, Ct);
+        await world.SpinAsync(player, SlotMachines.KimCuongAnyTwoGid, 10_000, SlotWorld.TwentyLines, Ct);
 
         // Two lines of a stake a pop's top-up makes interesting: the last spin of the batch.
         await world.SpinAsync(player, MiniPokerMachine.Gid, 10_000, SlotWorld.OneLine, Ct);

@@ -8,20 +8,19 @@ import type { Scope, Span } from './SlotParts'
 import { SlotReplay } from './SlotReplay'
 import type { ReplayTarget } from './SlotReplay'
 
-// The Slot section's jackpots (docs/THIET-KE-ADMIN-SLOT.md §5, V474): every pool of the seventeen games as the ledger holds it (real money),
+// The Slot section's jackpots (docs/THIET-KE-ADMIN-SLOT.md §5, V474): every pool of the slot games as the ledger holds it (real money),
 // its seed, share and last pop; the real pops of a span (up to 31 days: the raw rows); what each game fed its pools and what the house added
 // to bring them back to their seeds. A game's virtual board (pops shown in its history popup that never happened, V350) is said apart.
 
 const POLL_MS = 10_000
 const SHORT = [{ span: 'today' as Span, name: 'Hôm nay' }, { span: '7d' as Span, name: '7 ngày' }, { span: '30d' as Span, name: '30 ngày' }, { span: 'custom' as Span, name: 'Tuỳ chọn' }]
 
-function levelName(gameId: number, family: 'spin' | 'cc30', level: number): string {
-  return family === 'spin' ? money(level) : slotGame(gameId)?.version?.levels[level - 1] ?? `mức ${level}`
+function levelName(family: 'spin' | 'cc30', level: number): string {
+  return family === 'spin' ? money(level) : `mức ${level}`
 }
 
-function tierName(gameId: number, tier: number | null): string {
-  if (tier === null) return 'Hũ'
-  return slotGame(gameId)?.version?.tiers.find((t) => t.tier === tier)?.name ?? `tầng ${tier}`
+function tierName(tier: number | null): string {
+  return tier === null ? 'Hũ' : `tầng ${tier}`
 }
 
 export default function SlotJackpots({ onExpired }: { onExpired: () => void }): ReactNode {
@@ -52,7 +51,7 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
 
   return (
     <div className="sl">
-      <Hero kicker={`Hũ thật của 17 game · nổ hũ ${from} → ${to}`} title="Hũ">
+      <Hero kicker={`Hũ thật của các game slot · nổ hũ ${from} → ${to}`} title="Hũ">
         <ScopePicker scope={scope} onPick={setScope} />
       </Hero>
       <SpanPicker span={span} custom={custom} onSpan={setSpan} onCustom={setCustom} spans={SHORT} min={addDays(today, -30)} />
@@ -96,8 +95,8 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
                       <tbody>
                         {mine.map((p) => (
                           <tr key={`${p.level}:${p.tier ?? 0}`} className={p.balance !== null && p.balance < p.seed ? 'sl-bad' : undefined}>
-                            <td>{levelName(id, p.family, p.level)}</td>
-                            <td>{tierName(id, p.tier)}</td>
+                            <td>{levelName(p.family, p.level)}</td>
+                            <td>{tierName(p.tier)}</td>
                             <td className="num sl-goldtext">{money(p.amount)}</td>
                             <td className="num">{money(p.seed)}</td>
                             <td className="num">{(p.contributionBp / 100).toFixed(2).replace('.', ',')}%</td>
@@ -137,13 +136,17 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
               </thead>
               <tbody>
                 {pops.map((p) => (
-                  <tr key={`${p.family}:${p.id}:${p.tier ?? 0}:${p.at}`} className="sl-row" onClick={() => setOpen({ family: p.family, id: p.id })}>
+                  <tr
+                    key={`${p.family}:${p.id}:${p.tier ?? 0}:${p.at}`}
+                    className={p.family === 'spin' ? 'sl-row' : undefined}
+                    onClick={p.family === 'spin' ? () => setOpen({ family: 'spin', id: p.id }) : undefined}
+                  >
                     <td className="sl-mono">
                       {clock(p.at)} <span className="sl-sub">{new Date(p.at).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                     </td>
                     <td>
                       <span className="sl-game">
-                        <SlotBadge game={slotGame(p.gameId)} size={22} /> {slotGame(p.gameId)?.name}
+                        <SlotBadge game={slotGame(p.gameId)} size={22} /> {slotGame(p.gameId)?.name ?? p.gameId}
                       </span>
                     </td>
                     <td>
@@ -152,7 +155,7 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
                       {p.test ? <span className="sl-pill test">TEST</span> : null}
                     </td>
                     <td>
-                      {levelName(p.gameId, p.family, p.level)} · {tierName(p.gameId, p.tier)}
+                      {levelName(p.family, p.level)} · {tierName(p.tier)}
                     </td>
                     <td className="num sl-goldtext">{money(p.amount)}</td>
                     <td className="num">{p.boost > 0 ? money(p.boost) : '—'}</td>

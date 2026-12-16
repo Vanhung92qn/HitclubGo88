@@ -25,14 +25,17 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
     /// <see cref="LedgerReferenceKind"/> and <see cref="AccountKind"/> with this list. Each package of step 2 adds its own.
     /// </summary>
     private static readonly (string[] References, AccountKind[] Accounts) RetiredKinds = (
-        // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508). 2B: Blackjack (13), Chắn (408), Cờ Úp (402).
+        // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508). 2B: Blackjack (13), Chắn (408), Cờ Úp (402). 2C: the cc30 slots' sessions and pools
+        // (421, 418, 412, 411, 330, 433, 431, 432, 429, 333).
         [
             nameof(LedgerReferenceKind.SunRongRound), nameof(LedgerReferenceKind.XengRound), nameof(LedgerReferenceKind.QilinRound),
             nameof(LedgerReferenceKind.BlackjackRound), nameof(LedgerReferenceKind.ChanRound), nameof(LedgerReferenceKind.CoUpRound),
+            nameof(LedgerReferenceKind.Cc30SlotSession),
         ],
         [
             AccountKind.SunRongRoundEscrow, AccountKind.XengRoundEscrow, AccountKind.QilinRoundEscrow,
             AccountKind.BlackjackRoundEscrow, AccountKind.ChanRoundEscrow, AccountKind.CoUpRoundEscrow,
+            AccountKind.Cc30SlotJackpot,
         ]);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

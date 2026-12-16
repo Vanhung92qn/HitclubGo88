@@ -193,7 +193,10 @@ public sealed class AvengerMachineTests
         Assert.Null(Machine.TotalBet(100, [.. Enumerable.Range(0, 19), 0]));
         Assert.Null(Machine.TotalBet(100, [.. Enumerable.Range(1, 20)]));
         Assert.Null(Machine.TotalBet(500, EveryLine));
-        Assert.Equal(218, SlotMachines.Of(218)!.GameId);
+        Assert.Equal(218, Machine.GameId);
+
+        // Rules alone: no host serves the version (docs/KE-HOACH-DON-SUNWIN.md §10).
+        Assert.Null(SlotMachines.Of(218));
         Assert.Null(((ISlotMachine)Machine).Gamble);
         Assert.True(((ISlotMachine)Machine).HasFreeSpins);
         Assert.True(((ISlotMachine)Machine).JackpotBots);

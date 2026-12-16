@@ -1,23 +1,19 @@
+using Games.Slots;
 using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Games.BanCa;
 using Games.BanCa.ThiemThu;
-using Games.Slots.Cc30;
 using Games.Slots.MiniPoker;
-using Games.Slots.NaTra;
-using Games.Slots.ThanTai.Classic;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Slots;
-using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.BanCa;
-using Platform.Ledger.Tests.Cc30Slot;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Slots;
 using Platform.Ledger.Tests.TaiXiu;
@@ -26,7 +22,7 @@ namespace Platform.Ledger.Tests.Compaction;
 
 /// <summary>
 /// The jackpot histories that read rows P7b deletes (V509, docs/THIET-KE-VONG-DOI-DU-LIEU.md §5.5, step 10): the slots'
-/// (game.slot_spin), the cc30 slots' (game.cc30_slot_step) and Bắn Cá's (game.banca_pop). A batch keeps its pops in its own
+/// (game.slot_spin) and Bắn Cá's (game.banca_pop). A batch keeps its pops in its own
 /// transaction, before it deletes them, so each history reads the same, page by page, before and after — every field, the instant
 /// of its source row among them, pages that span what went and what stayed, a kept pop between two that stayed and one that stayed
 /// between two kept, an operator's pops and drawn ones. A pop kept twice refuses its batch; only the compaction writes what it
@@ -49,11 +45,13 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CompactionWorld.PlayAsync(db);
         var slots = await SlotWorld.CreateAsync(db, Ct);
-        await slots.OpenAsync(ThanTaiClassicMachine.Gid, Ct);
+        await slots.OpenAsync(SlotMachines.ThanTaiWildPopsGid, Ct);
+        await slots.VirtualBoardOnAsync(SlotMachines.ThanTaiWildPopsGid, Ct);
         var player = await slots.Players.PlayerAsync(Funds, Ct);
         var bot = await slots.BotAsync(Funds, Ct);
 
-        // The crowd the virtual boards draw their names from (V350 left the boards on): each history read with them as well.
+        // The crowd the virtual boards draw their names from (V350 left Mini Poker's board on; 2204's is on just above): each history
+        // read with them as well.
         for (var i = 0; i < 3; i++)
         {
             var name = await slots.Players.PlayerAsync(0, Ct);
@@ -83,7 +81,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         var clock = new SetClock(TimeProvider.System.GetUtcNow());
         var real = new SlotHistoryStore(db.App);
         var virtualToo = new SlotHistoryStore(db.App, new SlotVirtualBoards(db.App, clock, CompactionWorld.Calendar));
-        short[] games = [MiniPokerMachine.Gid, ThanTaiClassicMachine.Gid];
+        short[] games = [MiniPokerMachine.Gid, SlotMachines.ThanTaiWildPopsGid];
         var before = new List<string>();
         foreach (var game in games)
         {
@@ -92,7 +90,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         }
 
         Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{MiniPokerMachine.Gid} 4 | "), before[0], StringComparison.Ordinal);
-        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{ThanTaiClassicMachine.Gid} 4 | "), before[2], StringComparison.Ordinal);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{SlotMachines.ThanTaiWildPopsGid} 4 | "), before[2], StringComparison.Ordinal);
         Assert.NotEqual(before[2], before[3]);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
@@ -116,74 +114,6 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         {
             after.Add(await SlotHistoryAsync(real, game));
             after.Add(await SlotHistoryAsync(virtualToo, game));
-        }
-
-        Assert.Equal(before, after);
-        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
-    }
-
-    [Fact]
-    public async Task A_cc30_slots_pop_history_reads_the_same_before_and_after_its_sessions_go()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await CompactionWorld.PlayAsync(db);
-        var game = await Cc30SlotWorld.CreateAsync(db, Ct);
-
-        // Three pops, one after the other; a session that pays nothing and one that plays Đại Chiến out; the newest, which P7b
-        // keeps whatever its age.
-        var first = await PickAsync(game, JackpotTier.Mini);
-        var middle = await PickAsync(game, JackpotTier.Minor);
-        var third = await PickAsync(game, JackpotTier.Mini);
-        var loser = await game.Players.PlayerAsync(Funds, Ct);
-        await game.OrderAsync(loser, NaTraOrders.Nothing, null);
-        Assert.True((await game.SpinAsync(loser, "55", Ct)).Finished);
-        var fighter = await game.Players.PlayerAsync(Funds, Ct);
-        await game.OrderAsync(fighter, NaTraOrders.FreeOption, null);
-        await game.SpinAsync(fighter, "55", Ct);
-        await game.PlayOutAsync(fighter, 1, Ct);
-        var last = await game.Players.PlayerAsync(Funds, Ct);
-        await game.OrderAsync(last, NaTraOrders.Nothing, null);
-        await game.SpinAsync(last, "11", Ct);
-        await world.AgeAsync(Forty);
-
-        // The middle pop's session finished only now: it stays, between two pops that go — the history has to mix what it kept
-        // with what stayed, not lay one after the other.
-        await world.AsOwnerAsync($"UPDATE game.cc30_slot_session SET finished_at = clock_timestamp() WHERE id = {middle}");
-        // The first pop drawn — no operator's order behind it at all: the copy picks pops, not orders.
-        await world.AsOwnerAsync($"""
-            UPDATE game.cc30_slot_session SET outcome_from = 1 WHERE id = {first};
-            DELETE FROM game.cc30_slot_force WHERE applied_session_id = {first};
-            """);
-        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE applied_session_id = {first}"));
-        var kept = await db.ScalarAsync<string>(
-            $"SELECT string_agg(DISTINCT session_id::text, ',') FROM game.cc30_slot_step WHERE jackpot_tier IS NOT NULL AND session_id <> {middle}");
-        Assert.Contains(first.ToString(CultureInfo.InvariantCulture), kept.Split(','));
-        Assert.Contains(third.ToString(CultureInfo.InvariantCulture), kept.Split(','));
-
-        var history = new Cc30SlotHistoryStore(db.App);
-        JackpotTier[][] asked = [[JackpotTier.Mini, JackpotTier.Minor, JackpotTier.Major, JackpotTier.Grand], [JackpotTier.Mini], [JackpotTier.Minor, JackpotTier.Grand], [JackpotTier.Grand]];
-        var before = new List<string>();
-        foreach (var tiers in asked)
-        {
-            before.Add(await Cc30HistoryAsync(history, tiers));
-        }
-
-        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
-
-        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
-        Assert.Equal(kept, await db.ScalarAsync<string>(
-            $"SELECT string_agg(DISTINCT k.session_id::text, ',') FROM game.cc30_slot_pop_kept AS k JOIN ledger.compaction_batch AS b ON b.id = k.batch_id WHERE b.reference_kind = {LedgerReferenceKind.Cc30SlotSession}"));
-        Assert.Equal(middle.ToString(CultureInfo.InvariantCulture), await db.ScalarAsync<string>("SELECT string_agg(session_id::text, ',') FROM game.cc30_slot_step WHERE jackpot_tier IS NOT NULL"));
-        Assert.True(await db.ScalarAsync<bool>(
-            """
-            SELECT (SELECT max(created_at) FROM game.cc30_slot_pop_kept) > (SELECT created_at FROM game.cc30_slot_step WHERE jackpot_tier IS NOT NULL)
-               AND (SELECT created_at FROM game.cc30_slot_step WHERE jackpot_tier IS NOT NULL) > (SELECT min(created_at) FROM game.cc30_slot_pop_kept)
-            """));
-
-        var after = new List<string>();
-        foreach (var tiers in asked)
-        {
-            after.Add(await Cc30HistoryAsync(history, tiers));
         }
 
         Assert.Equal(before, after);
@@ -413,15 +343,15 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
             Assert.False((await slots.Store.SpinAsync(order, Ct)).Taken!.Jackpot);
         }
 
-        int[] lines = [.. Enumerable.Range(0, new ThanTaiClassicMachine().Lines.Count)];
+        int[] lines = [.. Enumerable.Range(0, SlotMachines.Of(SlotMachines.ThanTaiWildPopsGid)!.Lines.Count)];
         for (var i = 0; i < 2; i++)
         {
             await slots.OrderAsync(player, MiniPokerMachine.Gid, null, Ct);
             Assert.True((await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!.Jackpot);
 
             var popper = await slots.Players.PlayerAsync(Funds, Ct);
-            await slots.OrderAsync(popper, ThanTaiClassicMachine.Gid, null, Ct);
-            Assert.True((await slots.Store.SpinAsync(await slots.SpinOrderAsync(popper, ThanTaiClassicMachine.Gid, 100, lines, Ct), Ct)).Taken!.Jackpot);
+            await slots.OrderAsync(popper, SlotMachines.ThanTaiWildPopsGid, null, Ct);
+            Assert.True((await slots.Store.SpinAsync(await slots.SpinOrderAsync(popper, SlotMachines.ThanTaiWildPopsGid, 100, lines, Ct), Ct)).Taken!.Jackpot);
         }
     }
 
@@ -441,42 +371,6 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         Assert.Equal(all, paged);
         return string.Create(CultureInfo.InvariantCulture, $"{game} {count}") + string.Concat(all.Select(pop =>
             string.Create(CultureInfo.InvariantCulture, $" | {pop.DisplayName} {pop.Stake} {pop.Paid} {pop.Description} {pop.At.UtcTicks}")));
-    }
-
-    // -----------------------------------------------------------------------------------------------------------------------------
-    // The cc30 slots
-    // -----------------------------------------------------------------------------------------------------------------------------
-
-    /// <summary>A Thiên Kiếp of a new player that pops <paramref name="tier"/> at its last pick: the session's id.</summary>
-    private static async Task<long> PickAsync(Cc30SlotWorld game, JackpotTier tier)
-    {
-        var picker = await game.Players.PlayerAsync(Funds, Ct);
-        await game.OrderAsync(picker, NaTraOrders.JackpotPick, tier);
-        var opened = await game.SpinAsync(picker, "35", Ct);
-        var picks = await game.PlayOutAsync(picker, 0, Ct);
-        Assert.Equal(tier, picks[^1].JackpotTier);
-        Assert.True(picks[^1].Finished);
-        return opened.SessionId;
-    }
-
-    /// <summary>A cc30 slot's pop history of these tiers read whole: every page of one, one page of all, a page past the end.</summary>
-    private static async Task<string> Cc30HistoryAsync(Cc30SlotHistoryStore history, JackpotTier[] tiers)
-    {
-        var all = await history.PopsAsync(NaTraGame.Gid, tiers, 0, 200, Ct);
-        Assert.Equal(all.Total, all.Lines.Count);
-        var paged = new List<Cc30PopLine>();
-        for (var from = 0; from < all.Total; from++)
-        {
-            var page = await history.PopsAsync(NaTraGame.Gid, tiers, from, 1, Ct);
-            Assert.Equal(all.Total, page.Total);
-            paged.AddRange(page.Lines);
-        }
-
-        Assert.Equal(all.Lines, paged);
-        var past = await history.PopsAsync(NaTraGame.Gid, tiers, (int)all.Total + 3, 2, Ct);
-        Assert.Equal((all.Total, 0), (past.Total, past.Lines.Count));
-        return string.Join(',', tiers) + " " + all.Total.ToString(CultureInfo.InvariantCulture) + string.Concat(all.Lines.Select(pop =>
-            string.Create(CultureInfo.InvariantCulture, $" | {pop.DisplayName} {pop.TotalBet} {pop.Amount} {pop.Tier} {pop.At.UtcTicks}")));
     }
 
     // -----------------------------------------------------------------------------------------------------------------------------

@@ -659,31 +659,6 @@ public readonly record struct ReconciliationCheck
     /// every hand dealt is a position's or a guest's.
     /// </summary>
     public static readonly ReconciliationCheck XiDachGuestsStakeNothing = new(nameof(XiDachGuestsStakeNothing));
-    /// <summary>
-    /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
-    /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that
-    /// moved nothing has no transaction (docs/THIET-KE-SLOT-CC30.md §5, §10).
-    /// </summary>
-    public static readonly ReconciliationCheck Cc30SlotStepMovedAsItSays = new(nameof(Cc30SlotStepMovedAsItSays));
-
-    /// <summary>Every ledger transaction that names a cc30 slot session is one of its steps'.</summary>
-    public static readonly ReconciliationCheck Cc30SlotSessionHasOnlyItsSteps = new(nameof(Cc30SlotSessionHasOnlyItsSteps));
-
-    /// <summary>A cc30 slot session's steps are its versions 1 to the one it stands at, all its player's, and paid what it says it won.</summary>
-    public static readonly ReconciliationCheck Cc30SlotStepsLeadToTheSession = new(nameof(Cc30SlotStepsLeadToTheSession));
-
-    /// <summary>A cc30 slot pool moves only with the steps of its game's sessions at its bet level.</summary>
-    public static readonly ReconciliationCheck Cc30SlotPoolMovesOnlyWithItsSessions = new(nameof(Cc30SlotPoolMovesOnlyWithItsSessions));
-
-    /// <summary>Every cc30 slot pool that was written holds its seed at the least.</summary>
-    public static readonly ReconciliationCheck Cc30SlotPoolHoldsItsSeed = new(nameof(Cc30SlotPoolHoldsItsSeed));
-
-    /// <summary>
-    /// Each pool a cc30 slot step moved moved by its own tier: its share of a paid spin on top of what it held (brought to its seed), or,
-    /// popped, back to its seed after paying all it held — read on the pool's own entry, which the step's sums cannot see.
-    /// </summary>
-    public static readonly ReconciliationCheck Cc30SlotPoolMovedByItsTier = new(nameof(Cc30SlotPoolMovedByItsTier));
-
     /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
     public static readonly ReconciliationCheck PokerHandNetsToItsRake = new(nameof(PokerHandNetsToItsRake));
 

@@ -2,6 +2,10 @@
 
 Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở ba bản mini slot, đọc trực tiếp từ mã, prefab và ảnh luật của client.
 
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn Kim Cương (202) và Dragon Ball (219) của Sunwin: mất công tắc, dây và host.
+> Mini Poker (199) và Kim Cương AnyTwo (2202, client vẫn gửi 202; lưới `KimCuongLines`) vẫn chạy trên lõi họ ở đây. Mọi đoạn về hai bản đã bỏ
+> dưới đây là lịch sử.
+
 Thiết kế server và plan: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Đường dẫn `file:dòng` dưới đây tính từ `Client/assets/`. Viết tắt:
 `MP` = `slot_mnpk/_restored_scripts/r000/`, `KC` = `slot_kimcuong/_restored_scripts/r000/`, `DB` = `dragonball/_restored_scripts/r000/`,
 `MGNC` = `minigame/_restored_scripts/r002/MiniGameNodeController.ts`. `MP:n`, `KC:n`, `DB:n` không kèm tên tệp là GameView của bản đó.

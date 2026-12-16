@@ -6,15 +6,9 @@ using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
-using Platform.GameHost.Games.Slots.Avenger;
-using Platform.GameHost.Games.Slots.DragonBall;
-using Platform.GameHost.Games.Slots.HaiTac;
 using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
-using Platform.GameHost.Games.Slots.KimCuong.Classic;
 using Platform.GameHost.Games.Slots.MiniPoker;
-using Platform.GameHost.Games.Slots.ThanTai.Classic;
 using Platform.GameHost.Games.Slots.ThanTai.WildPops;
-using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.TaiXiu.Md5;
@@ -108,9 +102,8 @@ internal static class SocketDialects
         return services;
     }
 
-    /// <summary>Sunwin's slots: every version its client plays, each under its own gid (docs/HOP-DONG-MINI-SLOT.md, docs/HOP-DONG-SLOT-LON.md).</summary>
-    internal static SlotWireTable SunwinSlots { get; } = new(
-        [new MiniPokerWire(), new KimCuongClassicWire(), new DragonBallWire(), new ThanTaiClassicWire(), new ThuyCungWire(), new AvengerWire(), new HaiTacWire()]);
+    /// <summary>Sunwin's slots that this line serves: Mini Poker, under its own gid (docs/HOP-DONG-MINI-SLOT.md).</summary>
+    internal static SlotWireTable SunwinSlots { get; } = new([new MiniPokerWire()]);
 
     /// <summary>
     /// The generation-B clients' mini slots (docs/cong/go88/HOP-DONG-MINI-SLOT.md): Mini Poker under 199, and Kim Cương AnyTwo — 2202 —

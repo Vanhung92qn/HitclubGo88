@@ -1,6 +1,4 @@
-using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai.Classic;
 
 namespace Games.Slots.Tests;
 
@@ -16,7 +14,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
     /// <summary>Mini Poker's hands that pay 100 stakes at the least.</summary>
     private static readonly string[] MiniPokerBigHands = ["Tứ Quý", "Thùng Phá Sảnh"];
 
-    public static TheoryData<short> Games => [MiniPokerMachine.Gid, 202, 219, ThanTaiClassicMachine.Gid, 205, 218, HaiTacMachine.Gid];
+    public static TheoryData<short> Games => [MiniPokerMachine.Gid, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid];
 
     private static DateTimeOffset DayStart(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
 
@@ -81,7 +79,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
     [Fact]
     public void No_names_no_board_and_two_games_are_two_boards()
     {
-        var thanTai = SlotMachines.Of(ThanTaiClassicMachine.Gid)!;
+        var thanTai = SlotMachines.Of(SlotMachines.ThanTaiWildPopsGid)!;
         var pool = new VirtualPool(100, 500_000, 0);
         var through = SlotVirtualBoard.Epoch.AddDays(60);
 
@@ -89,7 +87,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
         Assert.Empty(SlotVirtualBoard.BigWins(thanTai, [pool], [], SlotVirtualBoard.Epoch, through, DayStart));
         Assert.NotEqual(
             SlotVirtualBoard.Pops(thanTai, pool, Names, through, DayStart).Select(pop => pop.At),
-            SlotVirtualBoard.Pops(SlotMachines.Of(205)!, pool, Names, through, DayStart).Select(pop => pop.At));
+            SlotVirtualBoard.Pops(SlotMachines.Of(SlotMachines.KimCuongAnyTwoGid)!, pool, Names, through, DayStart).Select(pop => pop.At));
         // Mini Poker's words are its hands'.
         Assert.All(
             SlotVirtualBoard.BigWins(SlotMachines.Of(MiniPokerMachine.Gid)!, [pool], Names, SlotVirtualBoard.Epoch, through, DayStart),

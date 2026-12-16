@@ -1,10 +1,7 @@
 using Games.Slots;
-using Games.Slots.Avenger;
-using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
-using Games.Slots.ThanTai.Classic;
-using Games.Slots.ThuyCung;
+using Games.Slots.ThanTai.WildPops;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Slots;
@@ -160,10 +157,10 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
-        await world.OpenAsync(ThanTaiClassicMachine.Gid, Ct);
+        await world.OpenAsync(SlotMachines.ThanTaiWildPopsGid, Ct);
         var bot = await world.BotAsync(Funds, Ct);
         var books = await world.BooksAsync();
-        var machine = SlotMachines.Of(ThanTaiClassicMachine.Gid)!;
+        var machine = SlotMachines.Of(SlotMachines.ThanTaiWildPopsGid)!;
         int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
 
         // Three grids laid in turn: three scatters (free spins), a pop, three bonus symbols. The first two are drawn again.
@@ -173,12 +170,12 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         var bonus = machine.Evaluate(BonusGrid, 100, lines);
         Assert.True(bonus is { OpensBonus: true, FreeSpins: 0, Jackpot: false });
         var rig = new LaidThenDrawn();
-        rig.Lay(ThanTaiClassicMachine.Reel, FreeSpinGrid);
-        rig.Lay(ThanTaiClassicMachine.Reel, pop);
-        rig.Lay(ThanTaiClassicMachine.Reel, BonusGrid);
+        rig.Lay(ThanTaiWildPopsMachine.Reel, FreeSpinGrid);
+        rig.Lay(ThanTaiWildPopsMachine.Reel, pop);
+        rig.Lay(ThanTaiWildPopsMachine.Reel, BonusGrid);
         var store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, rig, SlotWorld.SignUpClosed);
 
-        var spun = (await store.SpinAsync(Order(await world.SpinOrderAsync(bot, ThanTaiClassicMachine.Gid, 100, lines, Ct), 11), Ct)).Taken!;
+        var spun = (await store.SpinAsync(Order(await world.SpinOrderAsync(bot, SlotMachines.ThanTaiWildPopsGid, 100, lines, Ct), 11), Ct)).Taken!;
 
         Assert.Equal(0, rig.Left);
         Assert.Equal(BonusGrid, spun.Symbols);
@@ -186,17 +183,14 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         Assert.NotNull(spun.Bonus);
         Assert.True(spun.BonusWon > 0);
         Assert.Equal(Funds - 2_500 + spun.Paid, await world.Players.BalanceAsync(bot.Main, Ct));
-        Assert.Equal(500_000 + 11, await world.PoolAsync(ThanTaiClassicMachine.Gid, 100, Ct));
+        Assert.Equal(500_000 + 11, await world.PoolAsync(SlotMachines.ThanTaiWildPopsGid, 100, Ct));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_free_spin WHERE player_id = {bot.Id}"));
         Assert.Equal(books, await world.BooksAsync());
     }
 
     /// <summary>Every big slot takes a bot's spin of every line at each of its stakes: its share in the jackpot, nothing kept (BS1).</summary>
     [Theory]
-    [InlineData(ThanTaiClassicMachine.Gid)]
-    [InlineData(ThuyCungMachine.Gid)]
-    [InlineData(AvengerMachine.Gid)]
-    [InlineData(HaiTacMachine.Gid)]
+    [InlineData(SlotMachines.ThanTaiWildPopsGid)]
     public async Task Every_big_slot_takes_a_bot_s_spin_of_every_line_at_each_stake(short game)
     {
         await using var db = await fixture.CreateDatabaseAsync();

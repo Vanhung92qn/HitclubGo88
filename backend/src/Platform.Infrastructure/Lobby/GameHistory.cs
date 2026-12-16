@@ -358,7 +358,6 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.SlotGamble or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound
         or LedgerReferenceKind.KenoRound
         or LedgerReferenceKind.XiDachRound
-        or LedgerReferenceKind.Cc30SlotSession
         or LedgerReferenceKind.BanCaSession
         or LedgerReferenceKind.LiveRound
         or LedgerReferenceKind.JackpotPop;

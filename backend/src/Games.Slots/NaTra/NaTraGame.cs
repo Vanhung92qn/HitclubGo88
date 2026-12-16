@@ -61,7 +61,8 @@ public static class NaTraOrders
 /// <summary>
 /// Na Tra (gid 421, the client's NATRA; bundle cc30-natra-9929, service "9929"): five reels of three, 243 ways, upgraded
 /// symbols by extra level, the free option of Đại Chiến or Luyện Công, the jackpot pick of Thiên Kiếp, four jackpots of each
-/// bet level. Wire: docs/HOP-DONG-SLOT-CC30.md; rules as approved: docs/THIET-KE-SLOT-CC30.md §2–§3.
+/// bet level. Rules alone, kept as the base of a portal version (docs/KE-HOACH-DON-SUNWIN.md §10): no host serves this gid. The
+/// wire it was served on: docs/HOP-DONG-SLOT-CC30.md; rules as approved: docs/THIET-KE-SLOT-CC30.md §2–§3.
 /// </summary>
 public sealed class NaTraGame : ICc30Slot
 {
@@ -96,7 +97,7 @@ public sealed class NaTraGame : ICc30Slot
 
     public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
 
-    // Na Tra carries nothing from one session to the next (docs/THIET-KE-SLOT-CC30.md §16.3): what a player carries is never read.
+    // Na Tra carries nothing from one session to the next: what a player carries is never read.
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
     public bool Fits(Cc30SlotOrder order, CoinBet bet)

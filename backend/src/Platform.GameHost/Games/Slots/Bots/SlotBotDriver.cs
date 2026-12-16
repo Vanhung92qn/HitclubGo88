@@ -46,7 +46,6 @@ internal sealed partial class SlotBotDriver(
     /// A bot below this when the reserve is read is topped up to <see cref="RefillTo"/> from the coin issuance (<see cref="BotFund"/>),
     /// while the bots of a big slot are on (<see cref="RefillsOn"/>): they lose more than they put in the jackpots, giving up their free
     /// spins (docs/THIET-KE-SLOT-LON.md §19.2), and the card tables draw on the same reserve, whose seats want 20 million at the least.
-    /// Thirty million is twelve of Hải Tặc's dearest spins.
     /// </summary>
     public const long RefillFloor = 30_000_000;
 

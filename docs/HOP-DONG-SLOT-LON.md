@@ -2,6 +2,12 @@
 
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở bốn bản slot lớn, đọc trực tiếp từ mã, prefab và ảnh luật. Thần Tài, Thủy Cung, Avenger (2026-11-06) và Hải Tặc (2026-11-07) đọc đủ.
 
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn bốn bản slot lớn của Sunwin — Thần Tài Classic (204), Thủy Cung (205), Hải
+> Tặc (217), Avenger (218) mất công tắc, dây và host. Phần họ dùng chung vẫn chạy cho Thần Tài WildPops (2204, client vẫn gửi 204): lưới
+> `ThanTaiGrid`, `LinePays`, `Gamble` (X2), `PickBonus`, kho lượt, đối soát, lịch sử. Luật thuần Avenger (`Games.Slots/Avenger`, Sáu viên đá) giữ
+> cùng bài test luật, không game. Cơ chế chuỗi miễn phí của Hải Tặc (`FreeSpinChain`, `SlotChainPlaysAsItsStateSays`) còn trong mã, không game
+> nào dùng (chờ bước 6.3). Mọi đoạn về bốn bản đó dưới đây là lịch sử.
+
 Thiết kế server và plan: [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Bốn bản là bản mới của họ Mini Slot ([`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md)): cùng zone, plugin, lệnh 1300/1302/1304 và hũ.
 
 Đường dẫn `file:dòng` tính từ `Client/assets/`. Viết tắt:

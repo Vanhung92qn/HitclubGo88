@@ -125,8 +125,7 @@ internal sealed class ThanTaiWildPopsWire : IBigSlotWire
     private static bool BigWin(long paid, long stake, bool popped) => !popped && paid >= TrialDraw.BigWinStakes * stake;
 
     /// <summary>
-    /// What X2 may gamble after a spin (<c>lsp</c>): its whole pay, unless the spin popped or the pay cannot be doubled. Copied from
-    /// Sunwin's wire (<c>BigSlotWires.Spun</c>) rather than shared: Sunwin's code stays as it is deployed.
+    /// What X2 may gamble after a spin (<c>lsp</c>): its whole pay, unless the spin popped or the pay cannot be doubled.
     /// </summary>
     private long? Gambled(SlotSpinTaken spin) =>
         Machine.Gamble is not null && !spin.Jackpot && Gamble.CanGamble(spin.Paid, MoneyLimits.MaxAbsoluteAmount) ? spin.Paid : null;

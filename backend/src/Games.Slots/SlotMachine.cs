@@ -15,8 +15,8 @@ public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Ja
     public int FreeSpins { get; init; }
 
     /// <summary>
-    /// What the chain of free spins these symbols award multiplies its pay by: 2 for Hải Tặc's five Free symbols (docs/THIET-KE-SLOT-LON.md HT6,
-    /// HT9), else 1. Only a version with a chain of its own (<see cref="ISlotMachine.Chain"/>) awards one above 1.
+    /// What the chain of free spins these symbols award multiplies its pay by (docs/THIET-KE-SLOT-LON.md HT6, HT9), else 1. Only a version
+    /// with a chain of its own (<see cref="ISlotMachine.Chain"/>) awards one above 1.
     /// </summary>
     public int FreeSpinMultiplier { get; init; } = 1;
 
@@ -104,7 +104,7 @@ public interface ISlotMachine
 
     /// <summary>
     /// The "Loại" of a spin that may have opened a bonus round: the version's own words for it, where its ranking ranks the whole
-    /// spin (Thủy Cung, TC9). By default the words of <see cref="Describe(IReadOnlyList{short}, bool)"/>.
+    /// spin. By default the words of <see cref="Describe(IReadOnlyList{short}, bool)"/>.
     /// </summary>
     string Describe(IReadOnlyList<short> symbols, bool jackpot, bool bonus) => Describe(symbols, jackpot);
 
@@ -124,7 +124,7 @@ public interface ISlotMachine
     bool HasFreeSpins => false;
 
     /// <summary>
-    /// The chain this version's free spins play, with symbols, a pay table and sticky Wilds of its own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7–HT9);
+    /// The chain this version's free spins play, with symbols, a pay table and sticky Wilds of its own (docs/THIET-KE-SLOT-LON.md HT7–HT9);
     /// null for a version whose free spins are drawn and read as its paid ones.
     /// </summary>
     IFreeSpinChain? Chain => null;
@@ -142,12 +142,6 @@ public static class SlotMachines
     public static IReadOnlyList<ISlotMachine> All { get; } =
     [
         new MiniPoker.MiniPokerMachine(),
-        new KimCuong.Classic.KimCuongClassicMachine(),
-        new DragonBall.DragonBallMachine(),
-        new ThanTai.Classic.ThanTaiClassicMachine(),
-        new ThuyCung.ThuyCungMachine(),
-        new Avenger.AvengerMachine(),
-        new HaiTac.HaiTacMachine(),
         new KimCuong.AnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
         new ThanTai.WildPops.ThanTaiWildPopsMachine(ThanTaiWildPopsGid),
     ];

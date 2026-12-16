@@ -146,7 +146,7 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
         // The marker (game.lobby_virtual_jackpot_news) is the exactly-once guarantee: dropping its PK turns the re-run assertion RED.
         await using var db = await fixture.CreateDatabaseAsync();
         var names = await SeedCrowdNamesAsync(db, 30);
-        const short gid = 204; // Thần Tài — its pools are the migrations' own.
+        const short gid = 199; // Mini Poker — its pools are the migrations' own.
         await EnableOnlyBoardAsync(db, gid);
         var pools = await PoolsAsync(db, gid);
         Assert.NotEmpty(pools);
@@ -165,7 +165,7 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
         Assert.Equal((long)published, await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE source = 2"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE source = 1"));
         Assert.Equal((long)published, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_virtual_jackpot_news"));
-        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE content LIKE '%Thần Tài%'") >= 1);
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE content LIKE '%Mini Poker%'") >= 1);
         Assert.Equal(1L, await db.ScalarAsync<long>(
             $"SELECT count(*) FROM game.lobby_virtual_jackpot_news WHERE game_id = {gid} AND pop_key = {pop.At.UtcTicks}"));
     }
@@ -198,7 +198,7 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var names = await SeedCrowdNamesAsync(db, 30);
-        const short gid = 204;
+        const short gid = 199;
         await EnableOnlyBoardAsync(db, gid);
         var pop = VirtualPopInDay(gid, await PoolsAsync(db, gid), names);
         var now = pop.At.AddMinutes(5);

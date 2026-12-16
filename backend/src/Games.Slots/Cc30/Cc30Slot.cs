@@ -19,9 +19,8 @@ public enum PlayCommand : short
     MiniGame = 4,
 
     /// <summary>
-    /// <c>rg</c>: a respin (docs/THIET-KE-SLOT-CC30-RESPIN.md §4 L1). What it does is the version's: Bí Ngô's wilds held, Frankenstein's
-    /// pins held in its free game, Momotaro's grid drawn again around what stays. Like <see cref="FreeSpin"/>, it may pay and may pop,
-    /// and never feeds a pool nor charges the wallet.
+    /// <c>rg</c>: a respin. What it does is the version's. Like <see cref="FreeSpin"/>, it may pay and may pop, and never feeds a pool
+    /// nor charges the wallet.
     /// </summary>
     Respin = 5,
 }
@@ -51,17 +50,15 @@ public sealed record Cc30SlotLevers(Cc30SlotOrder? Order, int AutoLoseBp)
 /// store keeps in the step's own transaction; null when the step leaves it as it was, and always for a version that carries nothing.
 /// </param>
 /// <param name="OrderWaits">
-/// A paid spin that was given an order and did not finish it: the order stays waiting, for the player's next paid spin it fits. Ông Đồ's
-/// free game sends a gold in unseen when none is there to take (docs/THIET-KE-SLOT-CC30.md §16.5); the spin of the level after takes it.
+/// A paid spin that was given an order and did not finish it: the order stays waiting, for the player's next paid spin it fits.
 /// </param>
 public sealed record Cc30SlotStep(
     long Won, JackpotPop? Pop, PlayCommand? Next, string State, string Shown, OutcomeSource Source, string? Carry = null, bool OrderWaits = false);
 
 /// <summary>
-/// What a player carries of a version from one session to the next, by bet level (docs/THIET-KE-SLOT-CC30.md §16.3): Ông Đồ's
-/// ribbon of each level, which slides one cell a spin of that level, whatever session the spin opens. The version's own JSON, as a
-/// step's <see cref="Cc30SlotStep.Carry"/> left it (<c>game.cc30_slot_carry</c>); a level the player never played has none, and the
-/// version knows what that level starts from. Na Tra carries nothing.
+/// What a player carries of a version from one session to the next, by bet level (docs/THIET-KE-SLOT-CC30.md): the version's own
+/// JSON, as a step's <see cref="Cc30SlotStep.Carry"/> left it; a level the player never played has none, and the version knows what
+/// that level starts from. Na Tra carries nothing.
 /// </summary>
 public sealed class Cc30SlotCarries
 {
@@ -100,8 +97,8 @@ public interface ICc30Slot
     JackpotLadder Jackpots { get; }
 
     /// <summary>
-    /// What a player carries as trial play begins: what the client shows as it enters trial play (Ông Đồ's DEFAULT_TRIAL_BONUSROLL,
-    /// Config9932.ts:193), so that its first trial spin slides what it shows. Nothing for a version that carries nothing.
+    /// What a player carries as trial play begins: what the client shows as it enters trial play, so that its first trial spin starts
+    /// from what it shows. Nothing for a version that carries nothing.
     /// </summary>
     Cc30SlotCarries TrialCarries { get; }
 
@@ -119,25 +116,4 @@ public interface ICc30Slot
     /// <param name="state">The <see cref="Cc30SlotStep.State"/> of the session's last step.</param>
     /// <param name="argument">The command's argument: the option of <c>fo</c>, the cell of <c>mg</c>; 0 for a command without one.</param>
     Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random);
-}
-
-/// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
-public static class Cc30Slots
-{
-    public static IReadOnlyList<ICc30Slot> All { get; } =
-    [
-        new NaTra.NaTraGame(),
-        new OngDo.OngDoGame(),
-        new BiNgo.BiNgoGame(),
-        new TuThanThu.TuThanThuGame(),
-        new LanSinh.LanSinhGame(),
-        new Frankenstein.FrankensteinGame(),
-        new TayDu.TayDuGame(),
-        new Santa.SantaGame(),
-        new Momotaro.MomotaroGame(),
-        new LocMaNhuY.LocMaNhuYGame(),
-    ];
-
-    /// <summary>The version of a gid; null for one this family does not run.</summary>
-    public static ICc30Slot? Of(long gameId) => All.FirstOrDefault(slot => slot.GameId == gameId);
 }

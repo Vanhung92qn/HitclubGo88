@@ -23,7 +23,7 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>What the run times besides its checks: the counts it opens with, and the notices it ends with.</summary>
-    private static readonly string[] NotChecks = ["counts", "ClosedSwitchSql", "OrphanEscrowNoticeSql", "Cc30SlotWaitingNoticeSql", "SlotDayMissingNoticeSql", "BanCaIdleNoticeSql",
+    private static readonly string[] NotChecks = ["counts", "ClosedSwitchSql", "OrphanEscrowNoticeSql", "SlotDayMissingNoticeSql", "BanCaIdleNoticeSql",
                                                      "MoneyAdjustmentWaitingNoticeSql", "WindowNoticeSql", "CollectSunwinAndTheRulesApartAsync", "CollectJackpotNotStartedAsync",
                                                      "LivestreamBetsAfterARefundedResultNoticeSql", "LivestreamBetsAfterTheLockNoticeSql"];
 

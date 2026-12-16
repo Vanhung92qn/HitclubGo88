@@ -14,7 +14,6 @@ public sealed class AdminDaysWiringTests
     [
         ("AdminBanCaEndpoints.cs", "AdminDays.Answers(", 1),              // the sessions, the stats and the players: one RangeOf
         ("AdminCardTableEndpoints.cs", "AdminDays.Answers(", 1),          // card-stats and card-players: one RangeOf
-        ("AdminCc30SlotEndpoints.cs", "AdminDays.Answers(", 1),           // a cc30 slot's board
         ("AdminGameEndpoints.cs", "AdminDays.Answers(", 1),               // the Lô Đề boards
         ("AdminSlotEndpoints.cs", "AdminDays.Answers(", 1),               // a mini slot's board (not its watch)
         ("AdminSlotSectionEndpoints.cs", "RawRangeOf(http, admin.Today)", 4), // the plays, the players, a player, the jackpots

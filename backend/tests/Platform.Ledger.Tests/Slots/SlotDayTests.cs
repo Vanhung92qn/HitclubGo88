@@ -1,7 +1,5 @@
 using System.Globalization;
-using Games.Slots.Cc30;
-using Games.Slots.KimCuong.Classic;
-using Games.Slots.NaTra;
+using Games.Slots;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -9,7 +7,6 @@ using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
-using Platform.Ledger.Tests.Cc30Slot;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Slots;
@@ -52,12 +49,9 @@ public sealed class SlotDayTests(PostgresFixture fixture)
 
         // What the summary says is what the raw rows add up to: the people's Kim Cương spins of the day, one row a source.
         Assert.Equal(
-            await db.ScalarAsync<long>($"SELECT sum(CASE WHEN free_spin THEN 0 ELSE total_bet END)::bigint FROM game.slot_spin WHERE game_id = {KimCuongClassicMachine.Gid}"),
-            await db.ScalarAsync<long>($"SELECT sum(bet)::bigint FROM report.slot_day WHERE game_id = {KimCuongClassicMachine.Gid}"));
-        Assert.Equal(
-            await db.ScalarAsync<long>($"SELECT sum(won)::bigint FROM game.cc30_slot_session WHERE game_id = {NaTraGame.Gid}"),
-            await db.ScalarAsync<long>($"SELECT sum(paid)::bigint FROM report.slot_day WHERE game_id = {NaTraGame.Gid}"));
-        Assert.Equal(2, await db.ScalarAsync<int>($"SELECT players FROM report.slot_day_game WHERE game_id = {KimCuongClassicMachine.Gid} AND NOT bot"));
+            await db.ScalarAsync<long>($"SELECT sum(CASE WHEN free_spin THEN 0 ELSE total_bet END)::bigint FROM game.slot_spin WHERE game_id = {SlotMachines.KimCuongAnyTwoGid}"),
+            await db.ScalarAsync<long>($"SELECT sum(bet)::bigint FROM report.slot_day WHERE game_id = {SlotMachines.KimCuongAnyTwoGid}"));
+        Assert.Equal(2, await db.ScalarAsync<int>($"SELECT players FROM report.slot_day_game WHERE game_id = {SlotMachines.KimCuongAnyTwoGid} AND NOT bot"));
 
         // Nothing moved after the build: the hourly tick leaves the day as it is.
         var builtAt = await db.ScalarAsync<DateTime>("SELECT built_at FROM report.slot_day_build");
@@ -68,7 +62,7 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         Assert.DoesNotContain(clean.Violations, v => v.Check == ReconciliationCheck.SlotDayMatchesItsRawRows);
 
         // A number of the summary changed behind the builder's back: the day is named.
-        await ExecAsync(db, $"UPDATE report.slot_day SET paid = paid + 1 WHERE game_id = {NaTraGame.Gid}");
+        await ExecAsync(db, $"UPDATE report.slot_day SET paid = paid + 1 WHERE game_id = {SlotMachines.KimCuongAnyTwoGid}");
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Equal(
             [long.Parse(day.ToString("yyyyMMdd", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)],
@@ -76,10 +70,10 @@ public sealed class SlotDayTests(PostgresFixture fixture)
 
         // A row of the summary gone: named too.
         await builder.BuildAsync(day, since, until, Ct);
-        await ExecAsync(db, $"DELETE FROM report.slot_day WHERE game_id = {KimCuongClassicMachine.Gid}");
+        await ExecAsync(db, $"DELETE FROM report.slot_day WHERE game_id = {SlotMachines.KimCuongAnyTwoGid}");
         Assert.Contains(
             (await Reconciler(db).RunAsync(Ct)).Violations,
-            v => v.Check == ReconciliationCheck.SlotDayMatchesItsRawRows && v.Detail.Contains($"game {KimCuongClassicMachine.Gid}", StringComparison.Ordinal));
+            v => v.Check == ReconciliationCheck.SlotDayMatchesItsRawRows && v.Detail.Contains($"game {SlotMachines.KimCuongAnyTwoGid}", StringComparison.Ordinal));
 
         // Built again from the raw rows: clean.
         await builder.BuildAsync(day, since, until, Ct);
@@ -98,7 +92,7 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         // A compaction run whose horizon passed the day: its raw rows may be going; what was built stays as it is.
         await ExecAsync(db, string.Create(CultureInfo.InvariantCulture,
             $"INSERT INTO ledger.compaction_run (started_by, cutoff, finished_at, compacted_until) VALUES ('the tests', '{until.UtcDateTime:O}', clock_timestamp(), '{until.UtcDateTime:O}')"));
-        await ExecAsync(db, $"DELETE FROM game.slot_spin WHERE game_id = {KimCuongClassicMachine.Gid} AND id = (SELECT min(id) FROM game.slot_spin)");
+        await ExecAsync(db, $"DELETE FROM game.slot_spin WHERE game_id = {SlotMachines.KimCuongAnyTwoGid} AND id = (SELECT min(id) FROM game.slot_spin)");
         Assert.Null(await builder.BuildAsync(day, since, until, Ct));
         Assert.Equal(built, await db.ScalarAsync<string>(Rows));
 
@@ -190,8 +184,8 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         $"INSERT INTO ledger.compaction_batch (run_id, reference_kind, rounds, first_round_id, last_round_id, ended_from, ended_until, transactions, entries, escrow_entries, escrows, rows_deleted) VALUES ({run}, {kind}, 1, 1, 1, '{endedUntil.UtcDateTime:O}', '{endedUntil.UtcDateTime:O}', 0, 0, 0, 0, '{{}}') RETURNING id"));
 
     /// <summary>
-    /// A business day three days back played: two people spin Kim Cương, one of them under an auto-lose too, a third plays a Na Tra
-    /// session out; every row moved to the day (as the cluster's admin, the guards set aside: a finished session never changes).
+    /// A business day three days back played: two people spin Kim Cương, one of them under an auto-lose too; every row moved to the day
+    /// (as the cluster's admin, the guards set aside).
     /// </summary>
     private static async Task<(DateOnly Day, DateTimeOffset Since, DateTimeOffset Until)> PlayADayAsync(TestDatabase db)
     {
@@ -200,17 +194,11 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         var b = await spins.Players.PlayerAsync(Funds, Ct);
         for (var i = 0; i < 4; i++)
         {
-            Assert.NotNull((await spins.SpinAsync(a, KimCuongClassicMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
+            Assert.NotNull((await spins.SpinAsync(a, SlotMachines.KimCuongAnyTwoGid, 100, SlotWorld.OneLine, Ct)).Taken);
         }
 
-        await spins.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_000, Ct);
-        Assert.NotNull((await spins.SpinAsync(b, KimCuongClassicMachine.Gid, 1000, SlotWorld.OneLine, Ct)).Taken);
-
-        var sessions = await Cc30SlotWorld.CreateAsync(db, Ct);
-        var c = await sessions.Players.PlayerAsync(Funds, Ct);
-        await sessions.OrderAsync(c, NaTraOrders.JackpotPick, JackpotTier.Mini);
-        await sessions.SpinAsync(c, "11", Ct);
-        await sessions.PlayOutAsync(c, 1, Ct);
+        await spins.SetAutoLoseAsync(SlotMachines.KimCuongAnyTwoGid, 10_000, Ct);
+        Assert.NotNull((await spins.SpinAsync(b, SlotMachines.KimCuongAnyTwoGid, 1000, SlotWorld.OneLine, Ct)).Taken);
 
         var day = Calendar.BusinessDayOf(DateTimeOffset.UtcNow).AddDays(-3);
         var since = Calendar.StartOf(day);
@@ -221,9 +209,6 @@ public sealed class SlotDayTests(PostgresFixture fixture)
              BEGIN;
              SET LOCAL session_replication_role = replica;
              UPDATE game.slot_spin SET created_at = '{at}';
-             UPDATE game.cc30_slot_session
-                SET business_day = '{day:yyyy-MM-dd}', opened_at = '{at}', stepped_at = '{at}', finished_at = CASE WHEN status = 2 THEN '{at}'::timestamptz END;
-             UPDATE game.cc30_slot_step SET created_at = '{at}';
              COMMIT;
              """));
         return (day, since, until);

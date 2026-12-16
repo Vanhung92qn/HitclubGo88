@@ -3,6 +3,12 @@
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-05 (Q1–Q15)**: cách server chạy bốn bản slot lớn trên lõi họ
 Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18), E1–E9 xong, LIVE `df1ee97` (2026-11-07), hướng dẫn thử §18.3**. **Đợt 2 (bot quay hũ, chơi thử dễ trúng, lịch sử hũ ảo + vinh danh ảo, vá client #34): duyệt theo đề xuất 2026-11-08 (§19); F1–F7 xong, chờ lead gộp + deploy + phát hành #34 (§19.5)**.
 
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn bốn bản slot lớn của Sunwin — Thần Tài Classic (204), Thủy Cung (205), Hải
+> Tặc (217), Avenger (218) mất công tắc, dây và host. Phần họ dùng chung vẫn chạy cho Thần Tài WildPops (2204, client vẫn gửi 204): lưới
+> `ThanTaiGrid`, `LinePays`, `Gamble` (X2), `PickBonus`, kho lượt, đối soát, lịch sử. Luật thuần Avenger (`Games.Slots/Avenger`, Sáu viên đá) giữ
+> cùng bài test luật, không game. Cơ chế chuỗi miễn phí của Hải Tặc (`FreeSpinChain`, `SlotChainPlaysAsItsStateSays`) còn trong mã, không game
+> nào dùng (chờ bước 6.3). Mọi đoạn về bốn bản đó dưới đây là lịch sử.
+
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md). Họ Mini Slot: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Chính sách
 can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md). Khuôn phiên nhiều bước có ký quỹ: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §5–§7.
 

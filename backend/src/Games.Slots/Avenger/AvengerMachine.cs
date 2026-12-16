@@ -5,7 +5,9 @@ namespace Games.Slots.Avenger;
 /// line's stake (avenger_bangthuong_2.png). Two Wilds, each on its own reel and covering it whole once it shows (AV2): Captain Marvel on reel 2,
 /// Iron Man on reel 4; they stand for every symbol but the free spins one, the jackpot included (AV3). Jackpots on reels 1, 3, 5 alone: Jackpot ·
 /// Wild · Jackpot · Wild · Jackpot on a line pops the jackpot, once a spin (AV4). Bonus symbols open the six-stone round, free spin symbols award
-/// free spins, both anywhere on the grid (AV6, AV8). No X2. Wire: docs/HOP-DONG-SLOT-LON.md §13; rules as approved: docs/THIET-KE-SLOT-LON.md §17.
+/// free spins, both anywhere on the grid (AV6, AV8). No X2. Rules alone, kept as the base of a portal version (docs/KE-HOACH-DON-SUNWIN.md §10):
+/// not in <see cref="SlotMachines.All"/>, so no host serves this gid. The wire it was served on: docs/HOP-DONG-SLOT-LON.md §13; rules as approved:
+/// docs/THIET-KE-SLOT-LON.md §17.
 /// </summary>
 public sealed class AvengerMachine : ISlotMachine
 {
@@ -46,7 +48,7 @@ public sealed class AvengerMachine : ISlotMachine
 
     /// <summary>
     /// Each line's row on reels 1 to 5, row 0 the bottom one, indexed by the client's lid: line n is lid n − 1, read off avenger_bangthuong_5.png
-    /// (docs/HOP-DONG-SLOT-LON.md §13.4). Line 1 is the TOP row - not Thần Tài's nor Thủy Cung's middle one.
+    /// (docs/HOP-DONG-SLOT-LON.md §13.4). Line 1 is the TOP row - not Thần Tài's middle one.
     /// </summary>
     private static readonly int[][] TheLines =
     [

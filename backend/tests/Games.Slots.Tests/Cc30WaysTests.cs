@@ -3,9 +3,9 @@ using Games.Slots.Cc30;
 namespace Games.Slots.Tests;
 
 /// <summary>
-/// The family's ways reading with what Lân Sinh adds (docs/THIET-KE-SLOT-CC30-WAYS.md §5 W1): a run of two reels that pays, and wilds
-/// named per symbol — its gold Wild <c>KS</c> stands for every symbol but the Scatter, which pays by ways too (LSIMG 1, 4, 5). The grids
-/// are the old server's own (TutorialData9738.json, docs/HOP-DONG-SLOT-CC30-WAYS.md §2.3); the table here is Lân Sinh's pay table.
+/// The family's ways reading with a run of two reels that pays, and wilds named per symbol, on Lân Sinh's pay table (a cc30 client's,
+/// LSIMG 1, 4, 5): its gold Wild <c>KS</c> stands for every symbol but the Scatter, which pays by ways too. The grids are the old
+/// server's own (the client's TutorialData9738.json).
 /// </summary>
 public sealed class Cc30WaysTests
 {

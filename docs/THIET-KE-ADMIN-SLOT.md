@@ -1,6 +1,11 @@
 # Thiết kế: Mục admin "Slot"
 Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A–F xong, chờ lead gộp)
 
+> **Gói dọn 2C (V732, 2026-12-17):** trên dòng Hitclub + Go88 mục Slot còn ba game: Mini Poker (199), Kim Cương AnyTwo (2202), Thần Tài
+> WildPops (2204). Mười sáu game của các bảng dưới (Kim Cương 202, Dragon Ball 219, Thần Tài 204, Thủy Cung 205, Hải Tặc 217, Avenger 218 và mười
+> bản cc30) đã bỏ: không công tắc, không dây; trang không còn phần riêng của họ cc30 (phiên, Rút sẵn, lệnh và bảng cc30) hay của slot lớn Sunwin.
+> Các hàm V470–V474 vẫn đọc bảng của chúng (chờ bước 4), nên ô của các gid đó còn hiện, đóng. Các bảng "17 game" dưới đây là thiết kế lúc làm.
+
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
 8 Ảnh ký hiệu · 9 Plan · 10 Số của làn · 11 Ngoài phạm vi
@@ -62,7 +67,7 @@ Không đổi (đã chốt trước): auto thua của mọi game vẫn đặt �
 | cc30 cascade | Tứ Thần Thú (411), Santa Hậu Đậu (431) | `game.cc30_slot_*` | mỗi lần rơi một bước; mua vòng miễn phí (431) |
 | cc30 slotlib | Lộc Mã Như Ý (333) | `game.cc30_slot_*` | Mã đi bộ, thanh hũ 8 điểm |
 
-RTP thiết kế của từng bản nằm ở `THIET-KE-MINI-SLOT.md`, `THIET-KE-SLOT-LON.md`, `THIET-KE-SLOT-CC30*.md`, `THIET-KE-LOC-MA-NHU-Y.md`;
+RTP thiết kế của từng bản nằm ở `THIET-KE-MINI-SLOT.md`, `THIET-KE-SLOT-LON.md`, `THIET-KE-SLOT-CC30.md` (thiết kế respin, ways, cascade và Lộc Mã Như Ý đã xoá ở gói dọn 2C);
 trang Thống kê so RTP thực tế với số đó (làn gom vào một bảng, dẫn `file:dòng`).
 
 ### 4.1 Bảng 17 game (khảo sát bước A, 2026-11-21)
@@ -91,14 +96,14 @@ Hai dạng dữ liệu:
 | Slot lớn | Avenger (218) | 5 × 3 | lượt (phủ cột Wild), miễn phí, sáu viên đá | **93,50%** — `AvengerRtpTests.cs:31` |
 | cc30 mitek | Na Tra (421) | 5 × 3 (`NaTraSpin.cs:9`) | `ng` `Spin{Matrix,Wins,Scatters,Pick}` · `fo` `Option` · `fg` Đại Chiến `Free{Matrix,…}` hoặc Luyện Công `TopUp{Greens,Blues,Pluses}` (không ma trận: khung dựng lại, `NaTraFrames.cs:464-488`) · `mg` Thiên Kiếp `Pick{Cell,Value}` (`NaTraGame.cs:43`) | **93,50%** mọi mức — `THIET-KE-SLOT-CC30.md:116-120` |
 | cc30 mitek | Ông Đồ (418) | 5 × 3 + dải 7 ô (`OngDoSpin.cs:14,20`) | `ng`, `fg`: `Spin{Matrix,Roll,Wins,Taken,Jackpot}`, `NextRoll` (`OngDoGame.cs:42`) | **93,502%** — `THIET-KE-SLOT-CC30.md:573` |
-| cc30 respin | Bí Ngô Ma Quái (429) | 5 × 3, ô = `{Symbol,Mark}` (`BiNgoSymbols.cs:74-75`) | `ng`, `rg`, `fg`: `Spin{Matrix,Before,Spreads,Lines,NewWilds,Pushes}` (`BiNgoGame.cs:51`) | **92,99%** — `THIET-KE-SLOT-CC30-RESPIN.md:148` |
-| cc30 respin | Frankenstein (433) | 5 × 3 + khối Pin Mega `Megas` (`FrankensteinSymbols.cs:27-28`) | `ng`, `fg`, `rg`: `{Matrix,Megas,Respun,LineCoins,CashCoins,Jackpot}` (`FrankensteinGame.cs:47-56`) | **93,57%** — `THIET-KE-SLOT-CC30-RESPIN.md:206` |
-| cc30 respin | Momotaro (432) | **6 × 4** (`MomotaroSymbols.cs:35-42`) | `ng`, `rg`, `fg`: `Deeds{Drawn,Grid,Slashed,Monkeys,Pheasants,Multipliers,…}`, `KingMultiplier` (`MomotaroGame.cs:64-65`) | **93,61%** — `THIET-KE-SLOT-CC30-RESPIN.md:252` |
-| cc30 ways | Lân Sinh Phú Quý (330) | **5 × 4** (`LanSinhSpin.cs:15`) | `ng`, `fg`: `Spin{Stopped,Matrix,Stack,Turns,Wins,Envelopes}` · `mg` Lì Xì `Pick{Cell,Tier}` (`LanSinhGame.cs:59`) | **93,51%** — `THIET-KE-SLOT-CC30-WAYS.md:53` |
-| cc30 ways | Tây Du (412) | lượt trả tiền: 5 × 6 dừng (`Stopped`), hiện `Rows` hàng dưới (tính, không lưu: `TayDuSpin.cs:32-35,59-80`); miễn phí 5 × 3 | `ng` `Spin{Stopped,Wins}` · `fg` `FreeSpin{Matrix,NewWild,Wins}` · `mg` Tiệc Bàn Đào `Pick{Cell,Tier}` (`TayDuGame.cs:51`) | **93,41%** — `THIET-KE-SLOT-CC30-WAYS.md:91` |
-| cc30 cascade | Tứ Thần Thú (411) | **5 × 5** (`TuThanThuSymbols.cs:10-14`) | `ng`, rồi mỗi lần rơi / thần thú một `fg`: `{Before,Grid,Lines,Feature,Next,Remaining,Jackpot}` (`TuThanThuGame.cs:27-36`) | **93,73%** — `THIET-KE-SLOT-CC30-CASCADE.md:192` |
-| cc30 cascade | Santa Hậu Đậu (431) | **5 × 4**, ô = `{Symbol,Value}` (`SantaSymbols.cs:18-22`) | `ng`, `rg` (rơi tầng), `fg`: `{Before,Grid,Lines,Taken,Elves,Sleigh,GiftCoins,…}` (`SantaGame.cs:70-84`) | **93,27%** lượt thường, 92,91% lượt mua — `THIET-KE-SLOT-CC30-CASCADE.md:276` |
-| cc30 slotlib | Lộc Mã Như Ý (333) | 5 × 3 + 2 ô Bonus (trên cuộn 1, trên cuộn 5) (`LocMaNhuYSymbols.cs:43-51`) | `ng`, `fg`: `Play{Matrix,Before,Left,Right,Gone,Drop,LineCoins,Prize}` (`LocMaNhuYGame.cs:79`) | **93,45%** — `THIET-KE-LOC-MA-NHU-Y.md:50` |
+| cc30 respin | Bí Ngô Ma Quái (429) | 5 × 3, ô = `{Symbol,Mark}` (`BiNgoSymbols.cs:74-75`) | `ng`, `rg`, `fg`: `Spin{Matrix,Before,Spreads,Lines,NewWilds,Pushes}` (`BiNgoGame.cs:51`) | **92,99%** — thiết kế cc30 respin:148 (đã xoá ở gói dọn 2C) |
+| cc30 respin | Frankenstein (433) | 5 × 3 + khối Pin Mega `Megas` (`FrankensteinSymbols.cs:27-28`) | `ng`, `fg`, `rg`: `{Matrix,Megas,Respun,LineCoins,CashCoins,Jackpot}` (`FrankensteinGame.cs:47-56`) | **93,57%** — thiết kế cc30 respin:206 (đã xoá ở gói dọn 2C) |
+| cc30 respin | Momotaro (432) | **6 × 4** (`MomotaroSymbols.cs:35-42`) | `ng`, `rg`, `fg`: `Deeds{Drawn,Grid,Slashed,Monkeys,Pheasants,Multipliers,…}`, `KingMultiplier` (`MomotaroGame.cs:64-65`) | **93,61%** — thiết kế cc30 respin:252 (đã xoá ở gói dọn 2C) |
+| cc30 ways | Lân Sinh Phú Quý (330) | **5 × 4** (`LanSinhSpin.cs:15`) | `ng`, `fg`: `Spin{Stopped,Matrix,Stack,Turns,Wins,Envelopes}` · `mg` Lì Xì `Pick{Cell,Tier}` (`LanSinhGame.cs:59`) | **93,51%** — thiết kế cc30 ways:53 (đã xoá ở gói dọn 2C) |
+| cc30 ways | Tây Du (412) | lượt trả tiền: 5 × 6 dừng (`Stopped`), hiện `Rows` hàng dưới (tính, không lưu: `TayDuSpin.cs:32-35,59-80`); miễn phí 5 × 3 | `ng` `Spin{Stopped,Wins}` · `fg` `FreeSpin{Matrix,NewWild,Wins}` · `mg` Tiệc Bàn Đào `Pick{Cell,Tier}` (`TayDuGame.cs:51`) | **93,41%** — thiết kế cc30 ways:91 (đã xoá ở gói dọn 2C) |
+| cc30 cascade | Tứ Thần Thú (411) | **5 × 5** (`TuThanThuSymbols.cs:10-14`) | `ng`, rồi mỗi lần rơi / thần thú một `fg`: `{Before,Grid,Lines,Feature,Next,Remaining,Jackpot}` (`TuThanThuGame.cs:27-36`) | **93,73%** — thiết kế cc30 cascade:192 (đã xoá ở gói dọn 2C) |
+| cc30 cascade | Santa Hậu Đậu (431) | **5 × 4**, ô = `{Symbol,Value}` (`SantaSymbols.cs:18-22`) | `ng`, `rg` (rơi tầng), `fg`: `{Before,Grid,Lines,Taken,Elves,Sleigh,GiftCoins,…}` (`SantaGame.cs:70-84`) | **93,27%** lượt thường, 92,91% lượt mua — thiết kế cc30 cascade:276 (đã xoá ở gói dọn 2C) |
+| cc30 slotlib | Lộc Mã Như Ý (333) | 5 × 3 + 2 ô Bonus (trên cuộn 1, trên cuộn 5) (`LocMaNhuYSymbols.cs:43-51`) | `ng`, `fg`: `Play{Matrix,Before,Left,Right,Gone,Drop,LineCoins,Prize}` (`LocMaNhuYGame.cs:79`) | **93,45%** — thiết kế Lộc Mã Như Ý:50 (đã xoá ở gói dọn 2C) |
 
 RTP thiết kế tính **cả hũ** (mầm + phần góp), trên lượt trả tiền; X2 (99% mỗi lần lật) không nằm trong đó (`THIET-KE-SLOT-LON.md:34`). Trang
 Thống kê so RTP thực tế của lượt **rút** (nguồn 1, không lệnh, không auto thua, không bot) với cột này.

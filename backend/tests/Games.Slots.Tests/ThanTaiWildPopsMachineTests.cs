@@ -1,4 +1,4 @@
-using Games.Slots.ThanTai.Classic;
+using Games.Slots.ThanTai;
 using Games.Slots.ThanTai.WildPops;
 using static Games.Slots.ThanTai.ThanTaiGrid;
 
@@ -6,7 +6,7 @@ namespace Games.Slots.Tests;
 
 /// <summary>
 /// Thần Tài WildPops, the Hitclub and Go88 version (docs/cong/SO-LUAT-NHOM-A.md §22): the Wild stands for the Jackpot too, five Wilds pay 8,000
-/// line stakes or take the jackpot when it pays more, and everything else is Sunwin's Thần Tài.
+/// line stakes or take the jackpot when it pays more, and everything else is the family's Thần Tài (<see cref="ThanTaiGrid"/>).
 /// </summary>
 public sealed class ThanTaiWildPopsMachineTests
 {
@@ -15,7 +15,6 @@ public sealed class ThanTaiWildPopsMachineTests
     private const long FiveWilds = 8_000 * Stake;
 
     private static readonly ThanTaiWildPopsMachine Machine = new(Gid);
-    private static readonly ThanTaiClassicMachine Sunwin = new();
 
     private static readonly int[] MiddleLine = [0];
 
@@ -29,11 +28,6 @@ public sealed class ThanTaiWildPopsMachineTests
         Assert.Equal(FiveWilds, outcome.Won);
         Assert.Equal(new LineWin(0, FiveWilds, Jackpot: false), outcome.PoolOrPay);
         Assert.Equal([new LineWin(0, FiveWilds, Jackpot: false)], outcome.Lines);
-
-        // Sunwin's five Wilds pay 5,000 and never take the jackpot (Q4, Q5).
-        var sunwin = Sunwin.Evaluate(Grid(Wild, Wild, Wild, Wild, Wild), Stake, MiddleLine);
-        Assert.Equal(5_000 * Stake, sunwin.Won);
-        Assert.Null(sunwin.PoolOrPay);
     }
 
     [Theory]
@@ -51,17 +45,13 @@ public sealed class ThanTaiWildPopsMachineTests
     }
 
     [Fact]
-    public void The_wild_stands_for_the_jackpot_where_sunwins_does_not()
+    public void The_wild_stands_for_the_jackpot()
     {
-        // J W W W W: a pop here, nothing at Sunwin (the Jackpot runs one, the Wilds none).
+        // J W W W W: a pop.
         Assert.True(Middle(Jackpot, Wild, Wild, Wild, Wild).Jackpot);
-        var sunwin = Sunwin.Evaluate(Grid(Jackpot, Wild, Wild, Wild, Wild), Stake, MiddleLine);
-        Assert.False(sunwin.Jackpot);
-        Assert.Equal(0, sunwin.Won);
 
-        // J J W Q K: three Jackpots here (25), two at Sunwin (4).
+        // J J W Q K: three Jackpots (25).
         Assert.Equal(25 * Stake, Middle(Jackpot, Jackpot, Wild, Queen, King).Won);
-        Assert.Equal(4 * Stake, Sunwin.Evaluate(Grid(Jackpot, Jackpot, Wild, Queen, King), Stake, MiddleLine).Won);
 
         // W J Q K Q: two Jackpots (4); W W J Q K: three (25), above the Wilds' two (8).
         Assert.Equal(4 * Stake, Middle(Wild, Jackpot, Queen, King, Queen).Won);
@@ -76,7 +66,7 @@ public sealed class ThanTaiWildPopsMachineTests
     [InlineData(King, 5, 25, 50)]
     [InlineData(Queen, 3, 10, 25)]
     [InlineData(Jack, 2, 5, 10)]
-    public void Every_other_symbol_pays_as_sunwins(short symbol, int three, int four, int five)
+    public void Every_other_symbol_pays_its_row_of_the_table(short symbol, int three, int four, int five)
     {
         var other = symbol == Jack ? Queen : Jack;
         Assert.Equal(three * Stake, Middle(symbol, Wild, symbol, other, other).Won);
@@ -84,11 +74,14 @@ public sealed class ThanTaiWildPopsMachineTests
         Assert.Equal(five * Stake, Middle(symbol, symbol, symbol, symbol, symbol).Won);
         Assert.Equal(50 * Stake, Middle(Wild, Wild, Wild, Scatter, symbol).Won);
         Assert.Equal(1000 * Stake, Middle(Wild, Wild, Wild, Wild, LuckyCat).Won);
+        int[] own = [0, 0, 0, three, four, five];
+        int[] jackpots = [0, 0, 4, 25, 100, 0];
+        int[] wilds = [0, 0, 8, 50, 1000, 8000];
         for (var run = 0; run <= 5; run++)
         {
-            Assert.Equal(ThanTaiClassicMachine.Pays.RateOf(symbol, run), ThanTaiWildPopsMachine.Pays.RateOf(symbol, run));
-            Assert.Equal(ThanTaiClassicMachine.Pays.RateOf(Jackpot, run), ThanTaiWildPopsMachine.Pays.RateOf(Jackpot, run));
-            Assert.Equal(run == 5 ? 8_000 * PayRates.Scale : ThanTaiClassicMachine.Pays.RateOf(Wild, run), ThanTaiWildPopsMachine.Pays.RateOf(Wild, run));
+            Assert.Equal(own[run] * PayRates.Scale, ThanTaiWildPopsMachine.Pays.RateOf(symbol, run));
+            Assert.Equal(jackpots[run] * PayRates.Scale, ThanTaiWildPopsMachine.Pays.RateOf(Jackpot, run));
+            Assert.Equal(wilds[run] * PayRates.Scale, ThanTaiWildPopsMachine.Pays.RateOf(Wild, run));
         }
     }
 
@@ -157,9 +150,9 @@ public sealed class ThanTaiWildPopsMachineTests
         Assert.Throws<InvalidOperationException>(() => new SpinOutcome([new LineWin(1, 0, Jackpot: true), line], FiveWilds, Jackpot: true) { PoolOrPay = line }.AgainstPool(FiveWilds + 1));
         Assert.Throws<InvalidOperationException>(() => new SpinOutcome([], 0, Jackpot: false) { PoolOrPay = line }.AgainstPool(FiveWilds + 1));
 
-        // A version without such a line: the spin stands, whatever the jackpot.
-        var sunwin = Sunwin.Evaluate(Grid(Wild, Wild, Wild, Wild, Wild), Stake, MiddleLine);
-        Assert.Same(sunwin, sunwin.AgainstPool(long.MaxValue));
+        // A spin without such a line: it stands, whatever the jackpot.
+        var plain = new SpinOutcome([new LineWin(0, 5_000 * Stake, Jackpot: false)], 5_000 * Stake, Jackpot: false);
+        Assert.Same(plain, plain.AgainstPool(long.MaxValue));
     }
 
     [Fact]
@@ -175,7 +168,7 @@ public sealed class ThanTaiWildPopsMachineTests
     {
         var pays = new Dictionary<short, int[]> { [Wild] = [0, 0, 8], [Jackpot] = [0, 0, 4], [Jack] = [0, 0, 2] };
 
-        // Listed without the switch, or the switch without the listing: refused. Sunwin's table lists it nowhere.
+        // Listed without the switch, or the switch without the listing: refused.
         Assert.Throws<ArgumentException>(() => new LinePays(Wild, Jackpot, pays, [Jackpot, Jack]));
         Assert.Throws<ArgumentException>(() => new LinePays(Wild, Jackpot, pays, [Jack], wildStandsForJackpot: true));
         Assert.Throws<ArgumentException>(() => new LinePays(null, Jackpot, pays, [], wildStandsForJackpot: true));
@@ -185,28 +178,31 @@ public sealed class ThanTaiWildPopsMachineTests
     }
 
     [Fact]
-    public void Its_reels_are_option_b_sunwins_but_for_the_wild_the_jackpot_and_the_jack()
+    public void Its_reels_are_option_b()
     {
+        // Option B (docs/cong/SO-LUAT-NHOM-A.md §22): the family's first table but for the Wild, the Jackpot and the Jack.
         Assert.Equal(1000, ThanTaiWildPopsMachine.Reel.Total);
-        var sunwin = ThanTaiClassicMachine.Reel.Weights.ToDictionary(entry => entry.Symbol, entry => entry.Weight);
         var mine = ThanTaiWildPopsMachine.Reel.Weights.ToDictionary(entry => entry.Symbol, entry => entry.Weight);
-        Assert.Equal(sunwin.Keys.Order(), mine.Keys.Order());
-        Assert.Equal((83, 19, 261), (mine[Wild], mine[Jackpot], mine[Jack]));
-        Assert.All(mine.Keys.Where(symbol => symbol is not (Wild or Jackpot or Jack)), symbol => Assert.Equal(sunwin[symbol], mine[symbol]));
+        var optionB = new Dictionary<short, int>
+        {
+            [Wild] = 83, [Jackpot] = 19, [Toad] = 45, [Coins] = 54, [Firecracker] = 63, [Ace] = 99, [King] = 138, [Queen] = 176, [Jack] = 261,
+            [Scatter] = 40, [LuckyCat] = 22,
+        };
+        Assert.Equal(optionB.OrderBy(entry => entry.Key), mine.OrderBy(entry => entry.Key));
     }
 
     [Fact]
-    public void It_shares_sunwins_grid_and_runs_under_the_callers_id()
+    public void It_shares_the_family_grid_and_runs_under_the_callers_id()
     {
         ISlotMachine machine = Machine;
         Assert.Equal(Gid, machine.GameId);
-        Assert.Equal(Sunwin.Stakes, machine.Stakes);
+        Assert.Equal(ThanTaiGrid.Stakes, machine.Stakes);
         Assert.Same(LuckyCatTreasure, machine.Bonus);
         Assert.Same(ThanTaiWildPopsMachine.X2, machine.Gamble);
         Assert.True(machine.HasFreeSpins);
         Assert.True(machine.JackpotBots);
         Assert.Null(machine.Chain);
-        Assert.Equal(Sunwin.TotalBet(1_000, EveryLine), machine.TotalBet(1_000, EveryLine));
+        Assert.Equal(ThanTaiGrid.TotalBet(1_000, EveryLine), machine.TotalBet(1_000, EveryLine));
         Assert.Null(machine.TotalBet(500, EveryLine));
         Assert.Equal(18, Machine.Evaluate(Sprinkled(Scatter, 5), Stake, EveryLine).FreeSpins);
         Assert.Equal(4, Machine.Evaluate(Sprinkled(LuckyCat, 4), Stake, EveryLine).BonusSymbols);
@@ -216,8 +212,9 @@ public sealed class ThanTaiWildPopsMachineTests
 
     /// <summary>
     /// The lines as the Hitclub and Go88 clients number and draw them, copied here on their own from T075/LinesBgController.ts:10, where
-    /// row 0 is the top one (T073/DrawLineController.ts:33,38). Read from the other end they are Sunwin's 25 paths, lids 3 and 4, 9 and 10
-    /// swapped: a line read here is the path the client draws for its lid, and a player's first n lines are the client's first n.
+    /// row 0 is the top one (T073/DrawLineController.ts:33,38). Read from the other end they are the family's 25 paths (thantai_bangthuong_3.png),
+    /// lids 3 and 4, 9 and 10 swapped: a line read here is the path the client draws for its lid, and a player's first n lines are the client's
+    /// first n.
     /// </summary>
     [Fact]
     public void Its_lines_are_numbered_as_its_client_draws_them()
@@ -231,14 +228,24 @@ public sealed class ThanTaiWildPopsMachineTests
             [2, 0, 0, 0, 2], [1, 0, 2, 0, 1], [1, 2, 0, 2, 1], [0, 2, 0, 2, 0], [2, 0, 2, 0, 2],
         ];
 
+        // The family's paths, row 0 the bottom one, by path id (thantai_bangthuong_3.png).
+        int[][] paths =
+        [
+            [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [0, 0, 0, 0, 0], [2, 1, 0, 1, 2], [0, 1, 2, 1, 0],
+            [1, 2, 2, 2, 1], [1, 0, 0, 0, 1], [2, 2, 1, 0, 0], [0, 0, 1, 2, 2], [1, 2, 1, 0, 1],
+            [1, 0, 1, 2, 1], [2, 1, 1, 1, 2], [0, 1, 1, 1, 0], [2, 1, 2, 1, 2], [0, 1, 0, 1, 0],
+            [1, 1, 2, 1, 1], [1, 1, 0, 1, 1], [2, 2, 0, 2, 2], [0, 0, 2, 0, 0], [2, 0, 0, 0, 2],
+            [0, 2, 2, 2, 0], [1, 2, 0, 2, 1], [1, 0, 2, 0, 1], [2, 0, 2, 0, 2], [0, 2, 0, 2, 0],
+        ];
+
         Assert.Equal(25, Machine.Lines.Count);
         for (var lid = 0; lid < drawn.Length; lid++)
         {
             Assert.Equal(drawn[lid].Select(row => 2 - row), Machine.Lines[lid]);
-            Assert.Equal(Sunwin.Lines[lid switch { 3 => 4, 4 => 3, 9 => 10, 10 => 9, _ => lid }], Machine.Lines[lid]);
+            Assert.Equal(paths[lid switch { 3 => 4, 4 => 3, 9 => 10, 10 => 9, _ => lid }], Machine.Lines[lid]);
         }
 
-        // Five Wilds along the path the client draws for lid 3, a V from the top row: line 3 here; Sunwin's line 4.
+        // Five Wilds along the path the client draws for lid 3, a V from the top row: line 3 here, the family's path 4.
         var grid = Filler();
         for (var reel = 0; reel < 5; reel++)
         {
@@ -246,7 +253,6 @@ public sealed class ThanTaiWildPopsMachineTests
         }
 
         Assert.Equal(new LineWin(3, FiveWilds, Jackpot: false), Machine.Evaluate(grid, Stake, [3]).PoolOrPay);
-        Assert.Equal([new LineWin(4, 5_000 * Stake, Jackpot: false)], Sunwin.Evaluate(grid, Stake, [4]).Lines);
 
         // A forced pop on lid 10 lays its Jackpots where the client draws lid 10.
         var laid = Machine.DrawJackpot(new SeededRandom(10), [10]);
@@ -254,14 +260,13 @@ public sealed class ThanTaiWildPopsMachineTests
     }
 
     /// <summary>
-    /// X2 stops after three winning picks, as the Hitclub and Go88 clients do on their own (T750/X2Controller.ts:122-125); Sunwin's takes
-    /// five. Both keep 198 of a hundred a win.
+    /// X2 stops after three winning picks, as the Hitclub and Go88 clients do on their own (T750/X2Controller.ts:122-125), and keeps 198 of
+    /// a hundred a win.
     /// </summary>
     [Fact]
     public void Its_x2_takes_three_winning_picks_at_the_most_as_its_client_does()
     {
         Assert.Equal(3, ((ISlotMachine)Machine).Gamble!.MostPicks);
-        Assert.Equal(5, ((ISlotMachine)Sunwin).Gamble!.MostPicks);
         Assert.Equal(1_980, Gamble.Next(1_000));
     }
 

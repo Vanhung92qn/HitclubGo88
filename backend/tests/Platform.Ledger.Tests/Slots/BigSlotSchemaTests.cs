@@ -7,7 +7,7 @@ namespace Platform.Ledger.Tests.Slots;
 
 /// <summary>
 /// What V220 declares must hold whatever the code does (docs/THIET-KE-SLOT-LON.md §6), checked on real PostgreSQL through the
-/// RUNTIME role, as the hosts write: Than Tai brought in closed with its jackpots, free spins that move only with a spin, a gamble
+/// RUNTIME role, as the hosts write: the gamble escrow kind, free spins that move only with a spin, a gamble
 /// that plays and then ends once, one at a time, and a pick that keeps 198/100 or nothing.
 /// </summary>
 public sealed class BigSlotSchemaTests(PostgresFixture fixture)
@@ -15,14 +15,10 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Than_tai_comes_in_closed_with_its_three_jackpots_and_the_gamble_escrow_kind()
+    public async Task The_gamble_escrow_kind_comes_in_and_a_mini_slot_s_spin_waits_for_none_of_the_big_slots_columns()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 204"));
-        Assert.Equal(
-            "100:500000:100,1000:5000000:100,10000:50000000:100",
-            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 204"));
         Assert.Equal("slot_gamble_escrow", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 62"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 62"));
 
@@ -38,16 +34,11 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
                 """));
     }
 
-    /// <summary>V223 (docs/THIET-KE-SLOT-LON.md §16, TC6, TC9): Thủy Cung closed, its jackpots as Thần Tài's, an index for its whole spins.</summary>
+    /// <summary>V223 (docs/THIET-KE-SLOT-LON.md §16, TC9): an index for the whole spins of a version with a bonus round.</summary>
     [Fact]
-    public async Task Thuy_cung_comes_in_closed_with_its_three_jackpots_and_an_index_for_its_whole_spins()
+    public async Task Whole_spins_rank_from_an_index_of_their_own()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-
-        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 205"));
-        Assert.Equal(
-            "100:500000:100,1000:5000000:100,10000:50000000:100",
-            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 205"));
 
         // A version with a bonus round ranks its spins whole, from an index of their own; the mini slots keep theirs as it was.
         Assert.Equal(
@@ -56,32 +47,6 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
         Assert.Equal(
             "CREATE INDEX ix_slot_spin_top ON game.slot_spin USING btree (game_id, ((won + jackpot_won)) DESC, id DESC) WHERE ((won + jackpot_won) > 0)",
             await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'game' AND indexname = 'ix_slot_spin_top'"));
-    }
-
-    /// <summary>V224 (docs/THIET-KE-SLOT-LON.md §17, AV5, AV13): Avenger closed, its jackpots as Thần Tài's; no ranking, so no index of its own.</summary>
-    [Fact]
-    public async Task Avenger_comes_in_closed_with_its_three_jackpots()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-
-        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 218"));
-        Assert.Equal("migration V224", await db.ScalarAsync<string>("SELECT changed_by FROM game.game_switch WHERE game_id = 218"));
-        Assert.Equal(
-            "100:500000:100,1000:5000000:100,10000:50000000:100",
-            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 218"));
-    }
-
-    /// <summary>V225 (docs/THIET-KE-SLOT-LON.md §18, HT4, HT16): Hải Tặc closed, its jackpots at its own stakes; no ranking, so no index of its own.</summary>
-    [Fact]
-    public async Task Hai_tac_comes_in_closed_with_its_three_jackpots_at_its_own_stakes()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-
-        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 217"));
-        Assert.Equal("migration V225", await db.ScalarAsync<string>("SELECT changed_by FROM game.game_switch WHERE game_id = 217"));
-        Assert.Equal(
-            "1000:5000000:100,10000:50000000:100,100000:500000000:100",
-            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 217"));
     }
 
     /// <summary>
@@ -93,15 +58,15 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
-        var key = $"player_id = {player.Id} AND game_id = 217 AND stake = 1000";
+        var key = $"player_id = {player.Id} AND game_id = 2204 AND stake = 1000";
 
         // A first award never opens a chain with a reel stuck: the Wilds of the spin that won it do not carry over.
         Assert.Equal(
             "trg_slot_free_spin_guard",
-            (await Refused(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 217, 10000, 8, '{{0}}', 1, 2, 1)")).ConstraintName);
+            (await Refused(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 2204, 10000, 8, '{{0}}', 1, 2, 1)")).ConstraintName);
 
         // A chain of 8 at ×2, as a paid spin of five Free symbols opens it; then a free spin sticks reel 3 (bit 2).
-        await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 217, 1000, 8, '{{0,1}}', 1, 0, 2)");
+        await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 2204, 1000, 8, '{{0,1}}', 1, 0, 2)");
         await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 7, sticky_reels = 4, last_spin_id = 2 WHERE {key}");
 
         // Not without a spin; a stuck reel never comes unstuck while the chain runs; its multiplier stays.
@@ -128,14 +93,14 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(217, open: true, "the tests", "open for the tests", Ct));
-        var pool = await db.ScalarAsync<long>("SELECT id FROM game.slot_pool WHERE game_id = 217 AND stake = 1000");
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(2204, open: true, "the tests", "open for the tests", Ct));
+        var pool = await db.ScalarAsync<long>("SELECT id FROM game.slot_pool WHERE game_id = 2204 AND stake = 1000");
 
         string Spin(string chain) =>
             $$"""
             INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols, paid_lines,
                                         contribution, top_up, won, jackpot_won, outcome_from, free_spin, sticky_reels, multiplier)
-            VALUES (nextval('game.slot_spin_id_seq'), gen_random_uuid(), 217, {{player.Id}}, {{player.LoginId}}, {{pool}}, 1000, '{0}', 1000,
+            VALUES (nextval('game.slot_spin_id_seq'), gen_random_uuid(), 2204, {{player.Id}}, {{player.LoginId}}, {{pool}}, 1000, '{0}', 1000,
                     '{8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}', '{}', 10, 0, 0, 0, 1, {{chain}})
             """;
 
@@ -152,8 +117,8 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
-        await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id) VALUES ({player.Id}, 204, 100, 3, '{{0,1}}', 1)");
-        var key = $"player_id = {player.Id} AND game_id = 204 AND stake = 100";
+        await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id) VALUES ({player.Id}, 2204, 100, 3, '{{0,1}}', 1)");
+        var key = $"player_id = {player.Id} AND game_id = 2204 AND stake = 100";
 
         var still = await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 2 WHERE {key}");
         Assert.Equal("trg_slot_free_spin_guard", still.ConstraintName);
@@ -221,14 +186,14 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(204, open: true, "the tests", "open for the tests", Ct));
-        var pool = await db.ScalarAsync<long>("SELECT id FROM game.slot_pool WHERE game_id = 204 AND stake = 100");
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(2204, open: true, "the tests", "open for the tests", Ct));
+        var pool = await db.ScalarAsync<long>("SELECT id FROM game.slot_pool WHERE game_id = 2204 AND stake = 100");
 
         string Spin(string bonus) =>
             $$"""
             INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols, paid_lines,
                                         contribution, top_up, won, jackpot_won, outcome_from, bonus_multiplier, bonus_items, bonus_won)
-            VALUES (nextval('game.slot_spin_id_seq'), gen_random_uuid(), 204, {{player.Id}}, {{player.LoginId}}, {{pool}}, 100, '{0}', 100,
+            VALUES (nextval('game.slot_spin_id_seq'), gen_random_uuid(), 2204, {{player.Id}}, {{player.LoginId}}, {{pool}}, 100, '{0}', 100,
                     '{8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}', '{}', 1, 0, 0, 0, 1, {{bonus}})
             """;
 
@@ -250,7 +215,7 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     }
 
     private static string Insert(long id, long playerId, long spinId, int status, long credit) =>
-        $"INSERT INTO game.slot_gamble (id, game_id, player_id, spin_id, base, credit, step, status) VALUES ({id}, 204, {playerId}, {spinId}, 1200, {credit}, 1, {status})";
+        $"INSERT INTO game.slot_gamble (id, game_id, player_id, spin_id, base, credit, step, status) VALUES ({id}, 2204, {playerId}, {spinId}, 1200, {credit}, 1, {status})";
 
     private static async Task ExecuteAsync(TestDatabase db, string sql)
     {

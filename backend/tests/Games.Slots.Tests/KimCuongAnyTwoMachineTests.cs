@@ -1,4 +1,3 @@
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.KimCuong.AnyTwo;
 
 namespace Games.Slots.Tests;
@@ -50,9 +49,6 @@ public sealed class KimCuongAnyTwoMachineTests
         {
             Assert.Equal(ClientLines[line].Select(row => 2 - row), Machine.Lines[line]);
         }
-
-        // The same twenty lines as the Sunwin machine, in the same order.
-        Assert.Equal(new KimCuongClassicMachine().Lines, Machine.Lines);
     }
 
     [Theory]

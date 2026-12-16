@@ -1,19 +1,19 @@
-using Games.Slots.DragonBall;
-using Games.Slots.KimCuong.Classic;
+using Games.Slots.KimCuong.AnyTwo;
 using Games.Slots.MiniPoker;
 
 namespace Games.Slots.Tests;
 
-/// <summary>The three versions against what the client prints and what its samples say (docs/HOP-DONG-MINI-SLOT.md §5).</summary>
+/// <summary>
+/// Mini Poker against what the client prints and what its samples say (docs/HOP-DONG-MINI-SLOT.md §5), and what every version of
+/// <see cref="SlotMachines.All"/> keeps alike: whole amounts, the chooser's order of levers, a spin that never pops.
+/// </summary>
 public sealed class MachineTests
 {
     private static readonly int[] EveryKimCuongLine = [.. Enumerable.Range(0, 20)];
-    private static readonly int[] EveryDragonBallLine = [.. Enumerable.Range(0, 27)];
     private static readonly int[] TheMiniPokerLine = [0];
 
     private static readonly MiniPokerMachine MiniPoker = new();
-    private static readonly KimCuongClassicMachine KimCuong = new();
-    private static readonly DragonBallMachine DragonBall = new();
+    private static readonly KimCuongAnyTwoMachine KimCuong = new(SlotMachines.KimCuongAnyTwoGid);
 
     // suit: 0 Bích, 1 Tép, 2 Rô, 3 Cơ (MauBinh_CardLib.ts:67-69); number 1 is the Ace, as the client's code has it.
     private static short Card(int number, int suit) => (short)((number - 1) * 4 + suit);
@@ -97,227 +97,10 @@ public sealed class MachineTests
     }
 
     [Fact]
-    public void Kim_cuong_pays_the_sample_of_its_history_popup()
+    public void Kim_cuong_and_mini_poker_history_lay_the_symbols_as_spun()
     {
-        // Prefab sample: stake 100, 20 lines, total 2,000, two lines paid, 80 won: two lines of two purple, the rest nothing.
-        // Lines 2 [0,0,0] and 14 [0,0,1] both read purple, purple, then red on either third reel; no other line pays.
-        short[] grid =
-        [
-            KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red,
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-        ];
-        var outcome = KimCuong.Evaluate(grid, 100, EveryKimCuongLine);
-        Assert.Equal(2_000, KimCuong.TotalBet(100, EveryKimCuongLine));
-        Assert.Equal(80, outcome.Won);
-        Assert.Equal([2, 14], outcome.Lines.Select(line => line.Line));
-    }
-
-    [Theory]
-    [InlineData(KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, 8_500)]
-    [InlineData(KimCuongClassicMachine.Orange, KimCuongClassicMachine.Orange, KimCuongClassicMachine.Orange, 2_000)]
-    [InlineData(KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, 700)]
-    [InlineData(KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, 300)]
-    [InlineData(KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, KimCuongClassicMachine.Red, 80)]
-    [InlineData(KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red, 40)]
-    [InlineData(KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, 0)]
-    [InlineData(KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Red, 0)]
-    [InlineData(KimCuongClassicMachine.Red, KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, 0)]
-    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, 8_500)]
-    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Red, 80)]
-    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, 0)]
-    public void Kim_cuong_reads_one_line_by_its_best_row(short first, short second, short third, long won)
-    {
-        // Line 1 is the middle row; the other two rows are all red and pay nothing on it.
-        short[] grid =
-        [
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-            first, second, third,
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-        ];
-        Assert.Equal(won, KimCuong.Evaluate(grid, 100, [1]).Won);
-    }
-
-    [Fact]
-    public void Kim_cuong_pops_once_and_only_on_a_line_played()
-    {
-        short[] top =
-        [
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-            KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild,
-        ];
-        var pop = KimCuong.Evaluate(top, 100, [0]);
-        Assert.True(pop.Jackpot);
-        Assert.Equal(0, pop.Won);
-        Assert.False(KimCuong.Evaluate(top, 100, [1]).Jackpot);
-
-        // Lines 0 and 11 share the first two reels; a second line of three Wilds pays as the best the Wilds stand for.
-        short[] twoLines =
-        [
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
-            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Wild,
-            KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild,
-        ];
-        var both = KimCuong.Evaluate(twoLines, 100, [0, 11]);
-        Assert.True(both.Jackpot);
-        Assert.Equal(8_500, both.Won);
-        Assert.Single(both.Lines, line => line.Jackpot);
-    }
-
-    [Fact]
-    public void Kim_cuong_names_lines_as_the_client_may()
-    {
-        Assert.Equal(100, KimCuong.TotalBet(100, [19]));
-        Assert.Null(KimCuong.TotalBet(100, []));
-        Assert.Null(KimCuong.TotalBet(100, [20]));
-        Assert.Null(KimCuong.TotalBet(100, [-1]));
-        Assert.Null(KimCuong.TotalBet(100, [3, 3]));
-        Assert.Null(KimCuong.TotalBet(101, [3]));
-    }
-
-    [Fact]
-    public void Kim_cuong_forced_pops_land_on_a_line_played()
-    {
-        var random = new SeededRandom(3);
-        for (var i = 0; i < 2_000; i++)
-        {
-            int[] lines = [random.NextBelow(20)];
-            var symbols = KimCuong.DrawJackpot(random, lines);
-            Assert.True(KimCuong.Accepts(symbols));
-            Assert.True(KimCuong.Evaluate(symbols, 100, lines).Jackpot);
-        }
-    }
-
-    [Fact]
-    public void Dragon_ball_has_every_way_across_its_three_reels()
-    {
-        Assert.Equal(27, DragonBall.Lines.Count);
-        Assert.Equal(27, DragonBall.Lines.Select(line => string.Join(',', line)).Distinct().Count());
-        Assert.All(DragonBall.Lines, line => Assert.All(line, row => Assert.InRange(row, 0, 2)));
-    }
-
-    [Fact]
-    public void Dragon_ball_pays_the_example_it_prints()
-    {
-        // tut_0.png: 3 reels with 4 lines of Piccolo, ×10 ×10, stake 100: 4 × 0.35 × 10 × 10 × 100 = 14,000. As drawn:
-        // reel 1 Piccolo once, reel 2 a Wild and a Piccolo, reel 3 Piccolo twice.
-        const short P = DragonBallMachine.Piccolo;
-        const short F = DragonBallMachine.Frieza;
-        const short T = DragonBallMachine.Times10;
-        short[] grid =
-        [
-            P, F, F, F, F,
-            F, P, P, T, T,
-            F, DragonBallMachine.Wild, P, F, F,
-        ];
-        var outcome = DragonBall.Evaluate(grid, 100, [.. EveryDragonBallLine]);
-        Assert.Equal(14_000, outcome.Won);
-        Assert.Equal(4, outcome.Lines.Count);
-        Assert.False(outcome.Jackpot);
-        Assert.Equal(100, DragonBall.TotalBet(100, EveryDragonBallLine));
-    }
-
-    [Theory]
-    [InlineData(DragonBallMachine.Frieza, DragonBallMachine.Times10, 1)]
-    [InlineData(DragonBallMachine.Frieza, DragonBallMachine.Frieza, 1)]
-    [InlineData(DragonBallMachine.Times10, DragonBallMachine.Frieza, 10)]
-    [InlineData(DragonBallMachine.Times3, DragonBallMachine.Times5, 15)]
-    [InlineData(DragonBallMachine.Times10, DragonBallMachine.Times10, 100)]
-    public void Dragon_ball_frieza_voids_what_stands_after_it(short fourth, short fifth, int factor) =>
-        Assert.Equal(factor, DragonBallMachine.Factor(fourth, fifth));
-
-    [Fact]
-    public void Dragon_ball_wild_never_stands_for_goku()
-    {
-        const short G = DragonBallMachine.Goku;
-        const short W = DragonBallMachine.Wild;
-        const short F = DragonBallMachine.Frieza;
-        short[] grid =
-        [
-            F, F, F, F, F,
-            G, W, G, DragonBallMachine.Times3, F,
-            F, F, F, F, F,
-        ];
-        Assert.Equal(0, DragonBall.Evaluate(grid, 100, EveryDragonBallLine).Won);
-    }
-
-    [Fact]
-    public void Dragon_ball_pops_on_three_goku_and_two_tens_once()
-    {
-        const short G = DragonBallMachine.Goku;
-        const short F = DragonBallMachine.Frieza;
-        const short T = DragonBallMachine.Times10;
-        short[] grid =
-        [
-            F, F, G, F, F,
-            G, G, G, T, T,
-            F, F, F, F, F,
-        ];
-        var outcome = DragonBall.Evaluate(grid, 100, EveryDragonBallLine);
-        Assert.True(outcome.Jackpot);
-        Assert.Single(outcome.Lines, line => line.Jackpot);
-
-        // Two lines of three Goku: one pops, the other pays 10 × 100 × 100.
-        Assert.Equal(100_000, outcome.Won);
-
-        // Without both tens it pays as three Goku.
-        short[] notTens =
-        [
-            F, F, F, F, F,
-            G, G, G, T, F,
-            F, F, F, F, F,
-        ];
-        var plain = DragonBall.Evaluate(notTens, 100, EveryDragonBallLine);
-        Assert.False(plain.Jackpot);
-        Assert.Equal(10_000, plain.Won);
-    }
-
-    [Fact]
-    public void Dragon_ball_takes_all_its_lines_or_none()
-    {
-        Assert.Null(DragonBall.TotalBet(100, [0]));
-        Assert.Null(DragonBall.TotalBet(100, [.. Enumerable.Range(0, 26)]));
-        Assert.Null(DragonBall.TotalBet(100, [.. Enumerable.Range(1, 27)]));
-    }
-
-    [Fact]
-    public void Dragon_ball_forced_pops_are_pops()
-    {
-        var random = new SeededRandom(4);
-        for (var i = 0; i < 2_000; i++)
-        {
-            var symbols = DragonBall.DrawJackpot(random, EveryDragonBallLine);
-            Assert.True(DragonBall.Accepts(symbols));
-            Assert.True(DragonBall.Evaluate(symbols, 100, EveryDragonBallLine).Jackpot);
-        }
-    }
-
-    [Fact]
-    public void Dragon_ball_multiplier_reels_hold_only_what_the_client_draws()
-    {
-        var symbols = new short[15];
-        Array.Fill(symbols, DragonBallMachine.Frieza);
-        symbols[3] = DragonBallMachine.Goku;
-        Assert.False(DragonBall.Accepts(symbols));
-        symbols[3] = DragonBallMachine.Times5;
-        symbols[0] = DragonBallMachine.Times5;
-        Assert.False(DragonBall.Accepts(symbols));
-    }
-
-    [Fact]
-    public void Dragon_ball_history_lays_the_grid_reel_by_reel_and_the_others_as_spun()
-    {
-        // Each cell names its own place: row × 5 + reel, as a spin's sbs runs.
-        short[] spun = [.. Enumerable.Range(0, 15).Select(cell => (short)cell)];
-
-        // The detail's cell n is reel × 3 + row, bottom row first (DragonBallBetHistoryDetail.ts:51-60).
-        short[] laid = [0, 5, 10, 1, 6, 11, 2, 7, 12, 3, 8, 13, 4, 9, 14];
-        Assert.Equal(laid, DragonBall.HistorySymbols(spun));
-        Assert.Throws<ArgumentException>(() => DragonBall.HistorySymbols([.. spun.Take(9)]));
-
         short[] grid = [.. Enumerable.Range(0, 9).Select(cell => (short)cell)];
-        Assert.Equal(grid, SlotMachines.Of(KimCuongClassicMachine.Gid)!.HistorySymbols(grid));
+        Assert.Equal(grid, SlotMachines.Of(SlotMachines.KimCuongAnyTwoGid)!.HistorySymbols(grid));
         short[] hand = [1, 2, 3, 4, 5];
         Assert.Equal(hand, SlotMachines.Of(MiniPokerMachine.Gid)!.HistorySymbols(hand));
     }

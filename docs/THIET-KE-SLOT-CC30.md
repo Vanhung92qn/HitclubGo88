@@ -1,8 +1,14 @@
 # Thiết kế và plan — họ slot trên cổng cc30 ("mitek"): Na Tra (421) trước, rồi Ông Đồ (418) và bảy bản còn lại
 
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
+Ngày: 2026-11-06 · Trạng thái: HỒ SƠ NỀN — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
 plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: đủ B–K (quyết định chi tiết §3.1, plan §11),
-LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, OD1–OD9 đã duyệt theo đề xuất (2026-11-07); bước B (§16.5), C (V283), D (kho), E (khung, ghế), F (chơi thử), G (lịch sử, đối soát), H (REST), I (admin) xong.**
+LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo hướng dẫn thử Na Tra (đã xoá ở gói dọn 2C). **Ông Đồ: §16, OD1–OD9 đã duyệt theo đề xuất (2026-11-07); bước B (§16.5), C (V283), D (kho), E (khung, ghế), F (chơi thử), G (lịch sử, đối soát), H (REST), I (admin) xong.**
+
+> **Gói dọn 2C (V732, 2026-12-17):** dòng Hitclub + Go88 không còn game nào của họ slot cc30. Mười bản (421, 418, 429, 433, 432, 330,
+> 412, 411, 431, 333) mất công tắc và lease (V732), dây và host (`Cc30SlotsModule`, `Cc30SlotWire`), kho phiên (`Cc30SlotSessionStore`), bộ
+> đối soát (`Cc30SlotReconciliation`), trang admin và e2e. Còn lại: luật thuần Na Tra (`Games.Slots/NaTra`, kể cả Jackpot Pick) với bài test
+> luật, lõi họ `Games.Slots/Cc30` (`ICc30Slot`, chỉ Na Tra hiện thực), và bảng/hàm/kind sổ cái của họ chờ bước 4. Các phần plan, chơi thử,
+> e2e và mở công tắc dưới đây là lịch sử; các thiết kế respin, cascade, ways, Lộc Mã Như Ý và hướng dẫn thử từng bản đã xoá cùng gói.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
 [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)
@@ -392,7 +398,7 @@ tham chiếu 25. Test có DB chạy trên
 | **G** | Đối soát, V281 nén, `HistoryRounds`/`GameHistory`, `game-status` | Đối soát sạch sau buổi chơi; sửa tay một dòng trên DB nháp ⇒ báo đúng; nén xong số dư và đối soát không đổi; chữ lịch sử | M11 nhánh 25 thiếu trong `round_positions` ⇒ đỏ |
 | **H** | REST 4 đường + nhãn hũ sảnh | `Platform.Api`/GameHost test trên DB thật: phân trang, chỉ thấy phiên của mình, lịch sử hũ mọi người | — |
 | **I** | Admin: V282, `Cc30SlotAdmin`, endpoint, `MiniSlot.tsx`, `AutoLose.tsx` | `AdminDefinerTests`; lệnh áp đúng một lượt; auto thua đo bằng mô phỏng; gọi endpoint thật; `tsc --noEmit`, `vite build`; xem trang bằng Chrome | M12 lệnh không kiểm số dòng ⇒ áp hai lần ⇒ đỏ |
-| **J** | Client thật cục bộ (Chrome): lượt thường, Thiên Kiếp, hai lựa chọn, rớt mạng giữa phiên, `glt` | Ảnh màn hình + đối soát sạch + số dư khớp từng lượt. *Khi làm: `e2e/natra-local.mjs` + `e2e/natra-flow.mjs` (client thật + trang admin trong trình duyệt thứ hai, `reconcile` của worker sau cùng); hai kiểu mất mạng: socket chết lúc gửi (client gửi lại cùng `cId`) và mất lời đáp còn ack (client chờ 5 s ⇒ `glt` ⇒ `state-pushed`); thoát về sảnh giữa Luyện Công rồi vào lại. Tìm ra hũ đứng yên sau khi nối lại ⇒ đẩy hũ theo kênh (hợp đồng §10)* | — |
+| **J** | Client thật cục bộ (Chrome): lượt thường, Thiên Kiếp, hai lựa chọn, rớt mạng giữa phiên, `glt` | Ảnh màn hình + đối soát sạch + số dư khớp từng lượt. *Khi làm: `natra-local.mjs` + `natra-flow.mjs` (e2e, đã xoá ở gói dọn 2C) (client thật + trang admin trong trình duyệt thứ hai, `reconcile` của worker sau cùng); hai kiểu mất mạng: socket chết lúc gửi (client gửi lại cùng `cId`) và mất lời đáp còn ack (client chờ 5 s ⇒ `glt` ⇒ `state-pushed`); thoát về sảnh giữa Luyện Công rồi vào lại. Tìm ra hũ đứng yên sau khi nối lại ⇒ đẩy hũ theo kênh (hợp đồng §10)* | — |
 | **K** | Soát đối kháng 1 vòng trên đường tiền (vòng 2 chỉ khi có lỗi cao về tiền); `test_service_tags.py`; build cả solution; test vùng làn; **hướng dẫn thử cho chủ dự án**; memory; gộp `origin/main` vào nhánh, đẩy, báo lead | Biên bản soát trong `NHAT-KY`; test xanh; tin nhắn cho "Prompt Game" | — |
 
 **Ngoài làn (lead):** gộp `main`, deploy, mở công tắc 421.
@@ -521,8 +527,8 @@ Như §11 (làn, cụm thử, test tuần tự chỉ lớp của phần đổi, 
 | **G** | Đối soát (kiểm cc30 có sẵn chạy theo `game_id`), lịch sử `OD`, `game-status` | Đối soát sạch sau buổi chơi; sửa tay một dòng trên DB nháp ⇒ báo đúng | — |
 | **H** | REST 4 đường (chi tiết bước có dải), nhãn hũ sảnh | Test trên DB thật | — |
 | **I** | Admin: kiểu lệnh Ông Đồ, khối 16 hũ, auto thua #418 | Lệnh áp đúng (tối đa 2 lượt, không đổi ô đã thấy); endpoint thật; `tsc`, `vite build`; xem bằng Chrome | — |
-| **J** | Client thật cục bộ | `e2e/ongdo-local.mjs` + flow: dải trôi sau mỗi lượt; đổi mức thấy dải từng mức; vào miễn phí bằng lệnh admin, +2; hũ bằng lệnh; rớt mạng; về sảnh giữa vòng miễn phí rồi vào lại; lịch sử; auto thua; chơi thử; `reconcile` sạch | — |
-| **K** | Soát đối kháng 1 vòng (dải + kho); build; test làn; `HUONG-DAN-THU-ONGDO.md`; gộp `origin/main`, đẩy, báo lead | Biên bản trong `NHAT-KY` | — |
+| **J** | Client thật cục bộ | `ongdo-local.mjs` + flow (e2e, đã xoá ở gói dọn 2C): dải trôi sau mỗi lượt; đổi mức thấy dải từng mức; vào miễn phí bằng lệnh admin, +2; hũ bằng lệnh; rớt mạng; về sảnh giữa vòng miễn phí rồi vào lại; lịch sử; auto thua; chơi thử; `reconcile` sạch | — |
+| **K** | Soát đối kháng 1 vòng (dải + kho); build; test làn; hướng dẫn thử Ông Đồ (đã xoá ở gói dọn 2C); gộp `origin/main`, đẩy, báo lead | Biên bản trong `NHAT-KY` | — |
 
 **Ngoài làn (lead):** gộp `main`, deploy, mở công tắc 418.
 
@@ -609,14 +615,14 @@ nhẹ; chuỗi Markov tính đúng điều đó.
 
 ## 17. Bí Ngô Ma Quái (429)
 
-Thiết kế, câu hỏi BN1–BN7 và plan: [`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.2, §7, §10.1 (làn `game/cc30-respin`, đợt 10;
+Thiết kế, câu hỏi BN1–BN7 và plan: thiết kế respin (đã xoá ở gói dọn 2C) §3.2, §7, §10.1 (làn `game/cc30-respin`, đợt 10;
 2026-11-12, chờ chủ dự án duyệt). Lõi họ thêm ở bản này: bước `rg` (`PlayCommand.Respin`), thang 10 mức khoá `a`, bộ đọc dòng, thắng lớn do server tính.
 
 ## 18. Frankenstein (433)
 
-[`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.3, §8, §10.2 — khung `slotlib` (`nm`, `fm`, `s 8`), respin Pin dính chỉ trong miễn phí.
+thiết kế respin (đã xoá ở gói dọn 2C) §3.3, §8, §10.2 — khung `slotlib` (`nm`, `fm`, `s 8`), respin Pin dính chỉ trong miễn phí.
 
 ## 19. Momotaro (432)
 
-[`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.4, §9, §10.3 — Chó respin ở cả lượt thường và miễn phí, thanh diệt quỷ theo mức cược,
+thiết kế respin (đã xoá ở gói dọn 2C) §3.4, §9, §10.3 — Chó respin ở cả lượt thường và miễn phí, thanh diệt quỷ theo mức cược,
 vòng đánh Quỷ Vương.

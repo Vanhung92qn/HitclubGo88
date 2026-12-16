@@ -1,7 +1,5 @@
 using Games.Slots;
-using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai.Classic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -47,7 +45,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
 
         var player = await world.Players.PlayerAsync(Funds, Ct);
         await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
-        await world.SetBotsAsync(KimCuongClassicMachine.Gid, enabled: false, Ct);
+        await world.SetBotsAsync(SlotMachines.KimCuongAnyTwoGid, enabled: false, Ct);
         var books = await world.BooksAsync();
         var clock = new FakeTimeProvider(Peak);
         await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 7);
@@ -85,7 +83,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
-        await world.OpenAsync(ThanTaiClassicMachine.Gid, Ct);
+        await world.OpenAsync(SlotMachines.ThanTaiWildPopsGid, Ct);
         var bots = new List<Platform.Ledger.Tests.TaiXiu.TestPlayer>();
         for (var i = 0; i < 3; i++)
         {
@@ -95,7 +93,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
         // Above the floor by more than two minutes of spins can take (40 × 250,000 at the most): at exactly the floor its first lost spin
         // would bring it under, and the next read would refill it as it should — a fourth refill, as the grids fall (a CSPRNG's).
         var rich = await world.BotAsync(SlotBotDriver.RefillFloor + 20_000_000, Ct);
-        await world.SetBotsAsync(ThanTaiClassicMachine.Gid, enabled: true, Ct);
+        await world.SetBotsAsync(SlotMachines.ThanTaiWildPopsGid, enabled: true, Ct);
         var books = await world.BooksAsync();
         var issued = await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}");
         var clock = new FakeTimeProvider(Peak);
@@ -107,7 +105,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
         Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:%:slot-%'"));
         Assert.Equal(issued - (3 * (SlotBotDriver.RefillTo - 1_000_000)), await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}"));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:{rich.Id}:%'"));
-        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE game_id <> {ThanTaiClassicMachine.Gid} OR total_bet <> stake * 25 OR free_spins_won > 0 OR jackpot_won > 0"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE game_id <> {SlotMachines.ThanTaiWildPopsGid} OR total_bet <> stake * 25 OR free_spins_won > 0 OR jackpot_won > 0"));
         foreach (var bot in bots)
         {
             Assert.InRange(await world.Players.BalanceAsync(bot.Main, Ct), SlotBotDriver.RefillFloor, SlotBotDriver.RefillTo * 2);

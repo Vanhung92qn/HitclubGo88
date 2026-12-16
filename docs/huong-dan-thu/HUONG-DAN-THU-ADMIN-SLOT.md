@@ -1,6 +1,10 @@
 # Hướng dẫn thử mục admin "Slot"
 Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ dự án tự thử mục admin "Slot" trên prod (docs/THIET-KE-ADMIN-SLOT.md)
 
+> **Gói dọn 2C (V732, 2026-12-17):** trên dòng Hitclub + Go88 mục Slot còn ba game: Mini Poker (199), Kim Cương AnyTwo (2202), Thần Tài
+> WildPops (2204). Phần cc30 (phiên, Rút sẵn, lệnh cc30) và mười sáu game đã bỏ không còn trên trang; ô của các gid đó còn hiện, đóng, tới bước 4
+> (hàm SQL còn đọc hũ của chúng). Bước nào dưới đây nói về cc30, "17 game" hay slot lớn Sunwin là của bản trước gói này.
+
 Mục "Slot" trên menu trái của trang admin, ngay dưới "Game bài": Tổng quan · Đang chơi · Lịch sử lượt / phiên · Thống kê · Người chơi · Hũ ·
 Vận hành · Chỉnh cầu & cài đặt. Trang chỉ **đọc** — trừ "Chỉnh cầu & cài đặt" (chính là trang Mini Slot cũ, các nút không đổi). Auto thua của
 mọi game vẫn ở trang **Auto thua**. Màu tiền theo nhà cái: **xanh** nhà cái giữ được, **đỏ** nhà cái mất (người chơi lời).

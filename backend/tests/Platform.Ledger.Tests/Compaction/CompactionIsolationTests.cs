@@ -1,19 +1,18 @@
+using Games.Slots;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Games.Slots.KimCuong.Classic;
-using Games.Slots.NaTra;
 using Games.TrenDuoi;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Persistence;
-using Platform.Ledger.Tests.Cc30Slot;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Slots;
 using Platform.Ledger.Tests.TrenDuoi;
@@ -34,11 +33,14 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
     /// <summary>A lock no game takes, which a trigger of the tests waits on while a test holds it.</summary>
     private const long Held = 4242;
 
+    /// <summary>Thần Tài's grid of five Aces on its middle row, as a spin's <c>sbs</c>: line 1 pays.</summary>
+    private static readonly short[] FiveAces = [7, 6, 8, 8, 8, 5, 5, 5, 5, 5, 7, 6, 8, 8, 8];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// Trên Dưới's batch fails (a trigger of the tests refuses its delete): its kind stops alone — the slots before it went, the cc30
-    /// sessions after it go — the run ends partly naming it, not finished, and the books reconcile. The next run, the kind still broken,
+    /// Trên Dưới's batch fails (a trigger of the tests refuses its delete): its kind stops alone — the slots before it went, the X2
+    /// gambles after it go — the run ends partly naming it, not finished, and the books reconcile. The next run, the kind still broken,
     /// is done partly again — not refused; mended, the run after it takes the kind and finishes. No balance moves.
     /// </summary>
     [Fact]
@@ -57,12 +59,12 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
 
         Assert.True(first.Verdict == CompactionVerdict.DonePartly, $"{first.Verdict}: {first.Refusal} {string.Join("; ", first.After?.FirstBooksViolations ?? [])}");
         var slots = Kind(first, LedgerReferenceKind.SlotSpin);
-        Assert.Equal((3L, (string?)null), (slots.Rounds, slots.Failed));
+        Assert.Equal((4L, (string?)null), (slots.Rounds, slots.Failed));
         var trenduoi = Kind(first, LedgerReferenceKind.TrenDuoiSession);
         Assert.Equal((0, 0L), (trenduoi.Batches, trenduoi.Rounds));
         Assert.Equal("P0001 the tests break trenduoi", trenduoi.Failed);
-        var cc30 = Kind(first, LedgerReferenceKind.Cc30SlotSession);
-        Assert.Equal((1L, (string?)null), (cc30.Rounds, cc30.Failed));
+        var x2 = Kind(first, LedgerReferenceKind.SlotGamble);
+        Assert.Equal((1L, (string?)null), (x2.Rounds, x2.Failed));
         Assert.Equal(["trenduoi"], first.FailedKinds.Select(k => k.Game));
         Assert.NotNull(first.RunId);
         Assert.Null(first.CompactedUntil);
@@ -264,8 +266,9 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
     ];
 
     /// <summary>
-    /// The compaction world, four Kim Cương spins (the slots), two lost Trên Dưới sessions and two lost Na Tra sessions (the cc30 slots,
-    /// after Trên Dưới), 40 days old; every slot day of the spins built, the books clean.
+    /// The compaction world, four Kim Cương spins (the slots), two lost Trên Dưới sessions and two Thần Tài wins gambled and lost (two
+    /// more spins, and the X2 gambles, after Trên Dưới; each game's newest spin and gamble stay), 40 days old; every slot day of the spins
+    /// built, the books clean.
     /// </summary>
     private static async Task<CompactionWorld> PlayAsync(TestDatabase db)
     {
@@ -274,7 +277,7 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
         var spinner = await slots.Players.PlayerAsync(Funds, Ct);
         for (var i = 0; i < 4; i++)
         {
-            Assert.NotNull((await slots.SpinAsync(spinner, KimCuongClassicMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
+            Assert.NotNull((await slots.SpinAsync(spinner, SlotMachines.KimCuongAnyTwoGid, 100, SlotWorld.OneLine, Ct)).Taken);
         }
 
         var trenduoi = await TrenDuoiWorld.CreateAsync(db, Ct);
@@ -284,12 +287,15 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
             await trenduoi.GuessAsync(session.SessionId, loser.Id, watch, Direction.Up, Ct);
         }
 
-        var cc30 = await Cc30SlotWorld.CreateAsync(db, Ct);
-        foreach (var bet in new[] { "55", "11" })
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SlotMachines.ThanTaiWildPopsGid, open: true, "the tests", "open for the tests", Ct));
+        var gambles = new SlotGambleStore(db.App, db.Ledger, TimeProvider.System, new Losses(), SlotWorld.SignUpClosed, TimeSpan.Zero);
+        for (var i = 0; i < 2; i++)
         {
-            var player = await cc30.Players.PlayerAsync(Funds, Ct);
-            await cc30.OrderAsync(player, NaTraOrders.Nothing, null);
-            Assert.True((await cc30.SpinAsync(player, bet, Ct)).Finished);
+            var player = await slots.Players.PlayerAsync(Funds, Ct);
+            await slots.OrderAsync(player, SlotMachines.ThanTaiWildPopsGid, FiveAces, Ct);
+            Assert.True((await slots.SpinAsync(player, SlotMachines.ThanTaiWildPopsGid, 100, [.. Enumerable.Range(0, 25)], Ct)).Taken!.Paid > 0);
+            var order = new SlotGambleOrder(await gambles.NextGambleIdAsync(Ct), player.Id, player.LoginId, SlotMachines.ThanTaiWildPopsGid);
+            Assert.False((await gambles.PickAsync(order, Ct)).Picked!.Won);
         }
 
         await world.AgeAsync(TimeSpan.FromDays(40));
@@ -338,5 +344,11 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         return (T)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    /// <summary>X2's picks, every one lost.</summary>
+    private sealed class Losses : global::Games.Slots.IRandomSource
+    {
+        public int NextBelow(int exclusiveMax) => 1 % exclusiveMax;
     }
 }

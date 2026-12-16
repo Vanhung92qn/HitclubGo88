@@ -1,5 +1,5 @@
 /* The Slot section (docs/THIET-KE-ADMIN-SLOT.md): on the system's own surfaces (light, dark, One Dark), the games' own symbols as the
-   accents (public/<version>/SOURCES.md, public/minislot/SOURCES.md), and motion that stops when the machine asks for less
+   accents (public/minislot/SOURCES.md), and motion that stops when the machine asks for less
    (prefers-reduced-motion). A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'; values that move are set
    through the CSSOM. Classes all sl-prefixed: the SPA's CSS is global. */
 
@@ -104,22 +104,6 @@
   background: radial-gradient(circle at 30% 25%, rgba(var(--sl-gold-rgb), .35), rgba(var(--accent-rgb), .18)); border: 1px solid var(--border-soft); }
 .sl-badge img { width: 88%; height: 88%; object-fit: contain; }
 
-/* ---------- symbols and grids ---------- */
-.sl-cell { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.sl-cell > img { width: 100%; height: 100%; object-fit: contain; }
-.sl-cell .sl-overlay { position: absolute; inset: auto 0 0 0; width: 100%; height: 45%; object-fit: contain; }
-.sl-cell .sl-note { position: absolute; right: -2px; bottom: -2px; font-size: .6rem; font-weight: 800; line-height: 1; padding: .1rem .2rem; border-radius: 4px;
-  background: rgba(var(--sl-gold-rgb), .92); color: #1b1300; }
-.sl-word { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 6px; font-size: .62rem; font-weight: 900;
-  background: linear-gradient(160deg, rgba(var(--sl-gold-rgb), .85), rgba(var(--accent-rgb), .75)); color: #fff; }
-.sl-atlas { position: relative; display: inline-block; overflow: hidden; flex: none; }
-.sl-atlas > span { position: absolute; display: block; background-repeat: no-repeat; }
-.sl-grid { display: grid; gap: 3px; padding: 4px; border-radius: 10px; background: var(--surface-2); width: max-content; }
-.sl-grid > span { display: inline-flex; border-radius: 6px; background: var(--surface); }
-.sl-grid > span.lit { box-shadow: 0 0 0 2px var(--sl-gold); }
-.sl-stepgrid { display: inline-flex; flex-direction: column; gap: 3px; }
-.sl-bonusrow { display: flex; justify-content: space-between; padding: 0 4px; }
-
 /* ---------- people playing ---------- */
 .sl-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: .8rem; }
 .sl-player { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); padding: .85rem 1rem; box-shadow: var(--shadow-1);
@@ -175,10 +159,6 @@
 .sl-drawer-head h2 { margin: .1rem 0; font-size: 1.15rem; font-weight: 800; }
 .sl-close { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1.3rem; cursor: pointer; }
 .sl-replay-grid { display: flex; justify-content: center; padding: .6rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-soft); }
-.sl-big .ms-mini-grid { gap: 4px; padding: 6px; }
-.sl-big .ms-mini-grid.r3 { grid-template-columns: repeat(3, 56px); }
-.sl-big .ms-mini-grid.r5 { grid-template-columns: repeat(5, 56px); }
-.sl-big .ms-mini-grid img, .sl-big .ms-mini-grid .ms-tt { width: 56px; height: 56px; font-size: 13px; }
 .sl-big .ms-mini.cards img { width: 64px; }
 .sl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .55rem .8rem; background: var(--surface); border: 1px solid var(--border-soft);
   border-radius: var(--radius); padding: .8rem .9rem; }
@@ -190,13 +170,6 @@
 .sl-gamble ol { margin: 0; padding-left: 1.2rem; font-size: .84rem; display: grid; gap: .2rem; }
 .sl-gamble li.win { color: var(--danger); }
 .sl-gamble li.lose { color: var(--accent); }
-.sl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-.sl-steps > li { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: .65rem .8rem; }
-.sl-steps > li.win { border-left: 3px solid var(--danger); }
-.sl-steps > li.pop { border-left: 3px solid var(--sl-gold); background: linear-gradient(90deg, rgba(var(--sl-gold-rgb), .1), transparent 60%), var(--surface); }
-.sl-step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin-bottom: .45rem; }
-.sl-step-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem 1rem; }
-.sl-step-facts { margin: 0; padding-left: 1rem; font-size: .82rem; color: var(--text-muted); display: grid; gap: .15rem; }
 @keyframes sl-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sl-slide { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -226,9 +199,6 @@
 .sl-sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: .7rem; }
 .sl-session { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: .7rem .8rem; display: flex; flex-direction: column; gap: .55rem; background: var(--surface); }
 .sl-session.old { border-color: rgba(var(--warning-rgb), .55); }
-.sl-ahead { display: flex; flex-direction: column; gap: .25rem; padding: .55rem .7rem; border-radius: var(--radius-sm); border: 1px dashed rgba(var(--sl-gold-rgb), .7);
-  background: linear-gradient(135deg, rgba(var(--sl-gold-rgb), .12), transparent 70%); font-size: .82rem; }
-.sl-ahead ul { margin: .1rem 0 0; padding-left: 1.1rem; display: grid; gap: .15rem; }
 .sl-runs { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .82rem; }
 .sl-runs li { padding: .4rem .6rem; border-radius: var(--radius-sm); background: var(--surface-2); }
 .sl-runs li.bad { border-left: 3px solid var(--danger); }

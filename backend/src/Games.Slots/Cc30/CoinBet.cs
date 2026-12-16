@@ -7,7 +7,7 @@ namespace Games.Slots.Cc30;
 /// c × the coin: the extra level changes the symbols, never the price of a coin.
 /// </summary>
 /// <param name="BetLevel">The bet level's key, 1 for the cheapest coin.</param>
-/// <param name="ExtraLevel">The extra level's key: the ladder's first key (1, or 0 for Ông Đồ's one level) for the fewest coins.</param>
+/// <param name="ExtraLevel">The extra level's key: the ladder's first key (1, or 0 for a version keyed from 0) for the fewest coins.</param>
 /// <param name="Coin">What one coin is worth at this bet level.</param>
 /// <param name="Coins">How many coins one spin costs at this extra level.</param>
 public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, int Coins)
@@ -24,10 +24,9 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
 
 /// <summary>
 /// A version's bets: the coin of each bet level, keyed from 1, and the coins of each extra level, keyed from 1 — or from 0, for a
-/// version whose client keys its one extra level "0" (Ông Đồ: EXTRA_BETS {0: 1}, Config9932.ts:38-41). The client takes each key as
-/// the first character of its entry (Director.ts:404-416): a bet level's key is "1" to "9", and "a" for a tenth (Bí Ngô's BETS,
-/// Config9801.ts; Frankenstein's and Momotaro's mb, docs/HOP-DONG-SLOT-CC30-RESPIN.md §1.2), so a version has at most ten bet levels;
-/// an extra level's key is a digit, so at most nine of those.
+/// version whose client keys its one extra level "0". The client takes each key as the first character of its entry
+/// (Director.ts:404-416): a bet level's key is "1" to "9", and "a" for a tenth, so a version has at most ten bet levels; an extra
+/// level's key is a digit, so at most nine of those.
 /// </summary>
 public sealed class BetLadder
 {

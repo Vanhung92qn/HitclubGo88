@@ -7,7 +7,7 @@ import {
 import type { Span } from './SlotParts'
 import type { SlotJump } from './SlotHistory'
 
-// The Slot section's players (docs/THIET-KE-ADMIN-SLOT.md §5, V473): the people who played any of the seventeen games in a span of up to 31
+// The Slot section's players (docs/THIET-KE-ADMIN-SLOT.md §5, V473): the people who played any of the slot games in a span of up to 31
 // business days (the raw rows), the most put in first — their money, best win, pops, last play — and what they hold now (free spins, X2
 // playing, sessions waiting). One opens game by game; from there, their history.
 
@@ -102,16 +102,13 @@ function PlayerDrawer({ id, from, to, onClose, onJump, onExpired }: {
             ) : null}
             {data.gambles.map((g) => (
               <p key={g.id} className="sl-callout warn">
-                X2 #{g.id} đang chơi ở {slotGame(g.gameId)?.name}: gốc {money(g.base)}, đang giữ {money(g.credit)} sau {g.step} lần lật (lượt #{g.spinId}).
+                X2 #{g.id} đang chơi ở {slotGame(g.gameId)?.name ?? g.gameId}: gốc {money(g.base)}, đang giữ {money(g.credit)} sau {g.step} lần lật (lượt #{g.spinId}).
               </p>
             ))}
             {data.sessions.map((s) => (
               <p key={s.id} className="sl-callout">
-                Phiên #{s.id} {slotGame(s.gameId)?.name} đang dở ở bước {s.version}, chờ {COMMAND_NAMES[s.nextCommand ?? 0]} — cược {money(s.bet)}, đã trả{' '}
-                {money(s.won)}.{' '}
-                <button type="button" className="sl-link" onClick={() => onJump({ q: data.player.username, gameId: s.gameId, open: { family: 'cc30', id: s.id } })}>
-                  Xem phiên
-                </button>
+                Phiên #{s.id} {slotGame(s.gameId)?.name ?? s.gameId} đang dở ở bước {s.version}, chờ {COMMAND_NAMES[s.nextCommand ?? 0]} — cược {money(s.bet)}, đã trả{' '}
+                {money(s.won)}.
               </p>
             ))}
           </>

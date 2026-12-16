@@ -2,13 +2,11 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Poker.Aof;
-using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Poker.Aof;
-using Platform.Protocol.Slots;
 using Platform.Protocol.XiDach.AutoDrawTo21;
 using Platform.Protocol.XiDach.HoangGia;
 
@@ -25,13 +23,6 @@ public sealed class Cc30StakeDeclarationTests
     /// <summary>The games, each with the file of its seat, its declared stakes, and the requests that go on with what is entered.</summary>
     private static readonly Dictionary<string, (Type Game, string File, IReadOnlySet<string> Stakes, string[] GoesOn)> Declared = new()
     {
-        ["slot"] = (typeof(Cc30SlotGame), "Slots/Cc30/Cc30SlotGame.cs", Cc30SlotGame.StakeRequests,
-        [
-            // The join (a session resumed), the session's later steps, its glt; a trial session's later steps (no money) and its end.
-            "Cc30SlotWire.Join", "Cc30SlotWire.FreeSpinOption", "Cc30SlotWire.FreeSpin", "Cc30SlotWire.MiniGame", "Cc30SlotWire.Respin",
-            "Cc30SlotWire.LatestState", "Cc30SlotWire.TrialFreeSpinOption", "Cc30SlotWire.TrialFreeSpin", "Cc30SlotWire.TrialMiniGame",
-            "Cc30SlotWire.TrialRespin", "Cc30SlotWire.TrialLeave",
-        ]),
         ["pokeraof"] = (typeof(PokerAofGame), "Poker/Aof/PokerAofSession.cs", PokerAofGame.StakeRequests,
         [
             // The lobby and the table seen; a hand's all-in and fold; standing up, sitting out and back (between hands a banned
@@ -55,7 +46,7 @@ public sealed class Cc30StakeDeclarationTests
     };
 
     private static readonly Type[] Wires =
-        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
+        [typeof(Cc30Wire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
 
     // An arm of the seat's switch: one request's constant, or several joined by "or", then "=>".
     private static readonly Regex Arm = new(@"^\s+(?<names>[A-Z]\w*\.\w+(?:\s+or\s+[A-Z]\w*\.\w+)*)\s+=>", RegexOptions.Multiline | RegexOptions.CultureInvariant);

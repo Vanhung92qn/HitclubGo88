@@ -253,22 +253,20 @@ public static class AdminSlotEndpoints
 }
 
 /// <summary>
-/// The slots' admin block (the Slot section, docs/THIET-KE-ADMIN-SLOT.md): the mini and big slots' page (this file), the cc30 family's
-/// (AdminCc30SlotEndpoints) and the section's reads (AdminSlotSectionEndpoints).
+/// The slots' admin block (the Slot section, docs/THIET-KE-ADMIN-SLOT.md): the mini and big slots' page (this file) and the section's
+/// reads (AdminSlotSectionEndpoints).
 /// </summary>
 internal sealed class SlotsAdminModule : IAdminModule
 {
     public void AddServices(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<SlotAdmin>();
-        builder.Services.AddSingleton<Cc30SlotAdmin>();
         builder.Services.AddSingleton<SlotSectionAdmin>();
     }
 
     public void MapEndpoints(WebApplication app)
     {
         app.MapAdminSlotEndpoints();
-        app.MapAdminCc30SlotEndpoints();
         app.MapAdminSlotSectionEndpoints();
     }
 }

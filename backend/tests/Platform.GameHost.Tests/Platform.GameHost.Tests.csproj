@@ -47,7 +47,6 @@
     <Compile Include="..\Platform.Ledger.Tests\Aviator\AviatorWorld.cs" Link="Infrastructure\AviatorWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Keno\TwentyOfEighty\KenoTwentyOfEightyWorld.cs" Link="Infrastructure\KenoTwentyOfEightyWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Slots\SlotWorld.cs" Link="Infrastructure\SlotWorld.cs" />
-    <Compile Include="..\Platform.Ledger.Tests\Cc30Slot\Cc30SlotWorld.cs" Link="Infrastructure\Cc30SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TrenDuoi\TrenDuoiWorld.cs" Link="Infrastructure\TrenDuoiWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Live\Money\LiveWorld.cs" Link="Infrastructure\LiveWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
@@ -69,34 +68,6 @@
     <None Include="..\..\..\e2e\testdata\tienlen-money.jsonl" Link="TestData\tienlen-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <!-- The state lottery's results as the two sources served them (LoDeSheetReaderTests), gzipped byte for byte. -->
     <None Update="LoDe\Classic\Pages\*" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Na Tra's tutorial as the client holds it (cc30-natra-9929/scripts/tutorial/TutorialData9929.json), byte for byte: the
-         five sessions the old server played, its paid frames and its trial ones (Slots/NaTraRecording). -->
-    <None Update="Slots/TutorialData9929.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Ông Đồ's tutorial as the client holds it (cc30-ongdo-9932/scripts/tutorial/TutorialData9932.json), byte for byte: the
-         three sessions the old server played (Slots/OngDoRecording). -->
-    <None Update="Slots/TutorialData9932.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Bí Ngô's tutorial as the client holds it (cc30-haunted-pumpkins-9801/scripts/tutorial/TutorialData9801.json), byte for byte:
-         the one session the old server played (Slots/BiNgoFramesTests). -->
-    <None Update="Slots/TutorialData9801.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Tứ Thần Thú's tutorial as the client holds it (cc30-tuthanthu-9948/script/tutorial/TutorialData9948.json), byte for byte:
-         the golden frames of its chains (TuThanThuFramesTests). -->
-    <None Update="Slots/TutorialData9948.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Lân Sinh's tutorial as the client holds it (cc30-lan-sinhphu-quy-9738/TutorialData9738.json), byte for byte: the one
-         session the old server played (Slots/LanSinhFramesTests). -->
-    <None Update="Slots/TutorialData9738.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Frankenstein's tutorial as the client holds it (cc30-frankenstein-9765/scripts/TutorialData9765.json), byte for byte. -->
-    <None Update="Slots/TutorialData9765.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Tây Du's tutorial as the client holds it (cc30-tayduthankhi2-9947/script/tutorial/TutorialData9947.json), byte for byte: the
-         three sessions the old server played (Slots/TayDuFramesTests). -->
-    <None Update="Slots/TutorialData9947.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Santa's tutorial as the client holds it (cc30-the-xmas-bag-9780/data/tutorial/TutorialData9780.json), byte for byte: the one
-         session the old server played (Slots/SantaFramesTests). -->
-    <None Update="Slots/TutorialData9780.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Momotaro's tutorial as the client holds it (cc30-momotaro-9812/scripts/tutorialData/TutorialData9812VND.json), byte for byte. -->
-    <None Update="Slots/TutorialData9812VND.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Lộc Mã Như Ý's tutorial as the client holds it (cc30-gallop-of-prosperity-9756/data/tutorial/9756_Data_Tutorial_VND.json), byte for
-         byte: the one session the old server played (Slots/LocMaNhuYFramesTests). -->
-    <None Update="Slots/TutorialData9756VND.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

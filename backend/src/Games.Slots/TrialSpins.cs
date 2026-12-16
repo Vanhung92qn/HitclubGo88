@@ -153,7 +153,7 @@ public static class TrialDraw
     }
 
     /// <summary>
-    /// One of the trial's free spins: drawn as the version's own free spins are — a chain's from its state (Hải Tặc) — and always a
+    /// One of the trial's free spins: drawn as the version's own free spins are — a chain's from its state — and always a
     /// win that awards nothing more. Returns the grid, its outcome and the chain's state after it.
     /// </summary>
     public static (IReadOnlyList<short> Symbols, SpinOutcome Outcome, ChainState After) Free(

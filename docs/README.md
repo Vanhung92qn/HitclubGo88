@@ -145,18 +145,14 @@ game có công tắc mà thiếu dòng.
 
 | Game | gid | Hợp đồng dây | Thiết kế | Hướng dẫn thử |
 |---|---|---|---|---|
-| Mini Slot — Mini Poker · Kim Cương · Dragon Ball | 199 · 202 · 219 | [MINI-SLOT](HOP-DONG-MINI-SLOT.md) | [MINI-SLOT](THIET-KE-MINI-SLOT.md) | |
+| Mini Slot — Mini Poker | 199 | [MINI-SLOT](HOP-DONG-MINI-SLOT.md) | [MINI-SLOT](THIET-KE-MINI-SLOT.md) | |
 | Kim Cương AnyTwo — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 202, dây đời B ánh xạ sang 2202. Có trên mọi database, đóng; dây Sunwin không phát. | 2202 | [go88/MINI-SLOT](cong/go88/HOP-DONG-MINI-SLOT.md) | [go88/SOCKET-MINI](cong/go88/THIET-KE-SOCKET-MINI.md) | |
-| Slot lớn — Thần Tài · Thủy Cung · Hải Tặc · Avenger | 204 · 205 · 217 · 218 | [SLOT-LON](HOP-DONG-SLOT-LON.md) | [SLOT-LON](THIET-KE-SLOT-LON.md) | |
 | Thần Tài WildPops — bản Hitclub/Go88 (Wild thay cả Jackpot; 5 Wild 8.000 hoặc hũ), **chỉ cho cổng đời B**: client gửi 204; dây đời B chưa nối (làn Phương ngữ cổng). Có trên mọi database, đóng; dây Sunwin không phát. | 2204 | [SLOT-LON](HOP-DONG-SLOT-LON.md) (dây Sunwin) | [SO-LUAT-NHOM-A §22](cong/SO-LUAT-NHOM-A.md) | |
-| Slot cc30 — Na Tra · Ông Đồ | 421 · 418 | [SLOT-CC30](HOP-DONG-SLOT-CC30.md) | [SLOT-CC30](THIET-KE-SLOT-CC30.md) | [NATRA](huong-dan-thu/HUONG-DAN-THU-NATRA.md) · [ONGDO](huong-dan-thu/HUONG-DAN-THU-ONGDO.md) |
-| Slot cc30 respin — Bí Ngô Ma Quái · Frankenstein · Momotaro | 429 · 433 · 432 | [SLOT-CC30-RESPIN](HOP-DONG-SLOT-CC30-RESPIN.md) | [SLOT-CC30-RESPIN](THIET-KE-SLOT-CC30-RESPIN.md) | [BI-NGO](huong-dan-thu/HUONG-DAN-THU-BI-NGO.md) · [FRANKENSTEIN](huong-dan-thu/HUONG-DAN-THU-FRANKENSTEIN.md) · [MOMOTARO](huong-dan-thu/HUONG-DAN-THU-MOMOTARO.md) |
-| Slot cc30 ways — Lân Sinh Phú Quý · Tây Du | 330 · 412 | [SLOT-CC30-WAYS](HOP-DONG-SLOT-CC30-WAYS.md) | [SLOT-CC30-WAYS](THIET-KE-SLOT-CC30-WAYS.md) | [LAN-SINH](huong-dan-thu/HUONG-DAN-THU-LAN-SINH.md) · [TAY-DU](huong-dan-thu/HUONG-DAN-THU-TAY-DU.md) |
-| Slot cc30 cascade — Tứ Thần Thú · Santa Hậu Đậu | 411 · 431 | [SLOT-CC30-CASCADE](HOP-DONG-SLOT-CC30-CASCADE.md) | [SLOT-CC30-CASCADE](THIET-KE-SLOT-CC30-CASCADE.md) | [TU-THAN-THU](huong-dan-thu/HUONG-DAN-THU-TU-THAN-THU.md) · [SANTA](huong-dan-thu/HUONG-DAN-THU-SANTA.md) |
-| Lộc Mã Như Ý | 333 | [LOC-MA-NHU-Y](HOP-DONG-LOC-MA-NHU-Y.md) | [LOC-MA-NHU-Y](THIET-KE-LOC-MA-NHU-Y.md) | [LOC-MA-NHU-Y](huong-dan-thu/HUONG-DAN-THU-LOC-MA-NHU-Y.md) |
 | Trên Dưới (Cao Thấp) | 206 | [TREN-DUOI](HOP-DONG-TREN-DUOI.md) | [TREN-DUOI](THIET-KE-TREN-DUOI.md) | |
 | Bắn Cá | 400 | [BAN-CA](HOP-DONG-BAN-CA.md) | [BAN-CA](THIET-KE-BAN-CA.md) | [BAN-CA](huong-dan-thu/HUONG-DAN-THU-BAN-CA.md) |
 | Bắn Cá Hải Thần — bản đời B (`ktek_fish_1999`), **chỉ cho cổng đời B**. Có trên mọi database, đóng; phòng 1 và 3 (bản sao của 400), phòng 4 chưa có; tiền dùng chung lõi Bắn Cá (B2a), dây đời B chưa làm (B3). | 2400 | [go88/BAN-CA](cong/go88/HOP-DONG-BAN-CA.md) | V590 (`BanCaVersions`, `BanCaSessionStore`) | |
+
+Luật thuần giữ lại mà không còn game (gói dọn 2C, V732; kế hoạch dọn mục 10): Na Tra (`Games.Slots/NaTra`, Jackpot Pick) và Avenger (`Games.Slots/Avenger`, Sáu viên đá) — chỉ còn luật và bài test luật, không công tắc, không dây. Thiết kế: [SLOT-CC30](THIET-KE-SLOT-CC30.md) (hợp đồng dây cũ: [SLOT-CC30](HOP-DONG-SLOT-CC30.md)) · [SLOT-LON](THIET-KE-SLOT-LON.md) (cũng là nền của Thần Tài WildPops).
 
 ### 3.4 Game Live (kết quả lấy từ nguồn live; lớp tiền chung — mục 2.5)
 
