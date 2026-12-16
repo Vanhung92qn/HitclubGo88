@@ -170,6 +170,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         var room = Room(1);
         await a.JoinAsync(room);
         await b.JoinAsync(room);
+        var sinceJoined = b.Count;
         var coins = await CoinsAsync(host.Db);
 
         // A round both watch from its start: the client shakes, then counts the betting down.
@@ -203,20 +204,33 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         Assert.Equal((long)XocDiaSevenGatesPhase.Betting, (long)whileBetting["gS"]!);
         Assert.Null(whileBetting["rsB"]);
 
-        // 901: the rebettor is told the bettor's chips by uid — in one 901 or two, as the beats fall —, never its name.
+        // 901: the rebettor is told the bettor's chips by uid — in one 901 or two, as the beats fall —, never its name. A beat may
+        // fall before the rebettor's own 909 is answered, and that 901 was read past while the answer was awaited: every 901 since
+        // the joins counts.
+        bool NamesBettor(JsonObject body) => body["ps"]!.AsArray().Any(player => (string)player!["uid"]! == Uid(bettor));
         var held = new Dictionary<long, long>();
         JsonObject others;
-        do
+        while (true)
         {
-            others = await b.NextAsync(XocDiaSevenGatesWire.OthersBet, body => body["ps"]!.AsArray().Any(player => (string)player!["uid"]! == Uid(bettor)));
-            var row = others["ps"]!.AsArray().Single(player => (string)player!["uid"]! == Uid(bettor))!;
-            Assert.Null(row["dn"]);
-            foreach (var stake in row["b"]!.AsArray())
+            var told = b.Since(sinceJoined, XocDiaSevenGatesWire.OthersBet).Where(NamesBettor).ToList();
+            held.Clear();
+            foreach (var row in told.Select(body => body["ps"]!.AsArray().Single(player => (string)player!["uid"]! == Uid(bettor))!))
             {
-                held[(long)stake!["eid"]!] = (long)stake["v"]!;
+                Assert.Null(row["dn"]);
+                foreach (var stake in row["b"]!.AsArray())
+                {
+                    held[(long)stake!["eid"]!] = (long)stake["v"]!;
+                }
             }
+
+            if (held.Count >= 2)
+            {
+                others = told[^1];
+                break;
+            }
+
+            await b.NextAsync(XocDiaSevenGatesWire.OthersBet, NamesBettor);
         }
-        while (held.Count < 2);
 
         Assert.Equal(new Dictionary<long, long> { [2] = 1_000, [6] = 1_000 }, held);
         Assert.Equal(XocDiaSevenGatesWire.Gates, others["ets"]!.AsArray().Count);
@@ -417,6 +431,13 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
 
         /// <summary>The bodies of the extension frames of <paramref name="cmd"/> read so far.</summary>
         public IReadOnlyList<JsonObject> Of(long cmd) => [.. _seen.Where(frame => Command(frame) == cmd).Select(frame => (JsonObject)frame[1]!)];
+
+        /// <summary>How many frames were read so far: a mark for <see cref="Since"/>.</summary>
+        public int Count => _seen.Count;
+
+        /// <summary>The bodies of <paramref name="cmd"/> read since <paramref name="mark"/>, those read past while another was awaited among them.</summary>
+        public IReadOnlyList<JsonObject> Since(int mark, long cmd) =>
+            [.. _seen.Skip(mark).Where(frame => Command(frame) == cmd).Select(frame => (JsonObject)frame[1]!)];
 
         /// <summary>A JoinRoom of <paramref name="roomId"/>, answered: <c>[3, true, 0, rid, ""]</c> — then the table's snapshot (202), whose body this is.</summary>
         public async Task<JsonObject> JoinAsync(long roomId)
