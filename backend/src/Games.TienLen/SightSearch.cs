@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Numerics;
-using Games.TienLen.LightBombs;
 
 namespace Games.TienLen;
 
@@ -43,10 +42,6 @@ internal sealed class SightSearch
     private const int Wider = 4;
     private const int WorstScore = 1_000_000;
     private const int MustTakeScore = -1_000_000;
-
-    // What a chop and a held card cost here are LightBombs' prices, whatever table the bots play at: the brains are not
-    // handed the table's rules yet. A table of another variant needs them first (docs/cong/SO-LUAT-NHOM-A.md §7).
-    private static readonly CardCountPrices Prices = LightBombsRules.Prices;
 
     // A move no better than this far below the best of a round the bots cannot get what they want from still does: cards at the end.
     private const int LostAnywaySlack = 3;
@@ -864,7 +859,7 @@ internal sealed class SightSearch
     private static int PriceOf(int table) => table >> PriceShift;
 
     private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? Prices.ChopPriceInUnits(play) : 0);
+        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? BrainRules.Prices.ChopPriceInUnits(play) : 0);
 
     private static int TableOf(CombinationKind kind, int length, int top, int price) =>
         (int)kind | (length << LengthShift) | (top << TopShift) | (price << PriceShift);
@@ -924,7 +919,7 @@ internal sealed class SightSearch
         public int Bill(int mask, bool threeOfSpades)
         {
             var count = BitOperations.PopCount((uint)mask);
-            var line = count == Deal.HandSize ? Prices.NeverPlayed : count;
+            var line = count == Deal.HandSize ? BrainRules.Prices.NeverPlayed : count;
             return (threeOfSpades ? line * 2 : line) + Penalty(mask);
         }
 
@@ -937,12 +932,12 @@ internal sealed class SightSearch
             }
 
             var cards = CardsOf(mask);
-            var penalty = Prices.UnitsOf(Prices.CostliestBombs(cards));
+            var penalty = BrainRules.Prices.UnitsOf(BrainRules.Prices.CostliestBombs(cards));
             foreach (var card in cards)
             {
                 if (card.IsTwo)
                 {
-                    penalty += card.IsRed ? Prices.RedTwo : Prices.BlackTwo;
+                    penalty += card.IsRed ? BrainRules.Prices.RedTwo : BrainRules.Prices.BlackTwo;
                 }
             }
 

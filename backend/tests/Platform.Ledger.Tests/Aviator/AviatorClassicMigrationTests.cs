@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -27,8 +29,8 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 {
     private const string BeforeV670 = "20261215111000_XocDiaSevenGatesValidate";
 
-    private const short SunPhung = AviatorVersions.SunPhungGameId;
-    private const short Classic = AviatorVersions.ClassicGameId;
+    private const short SunPhung = SunPhungRules.GameId;
+    private const short Classic = ClassicRules.GameId;
 
     /// <summary>
     /// Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside. A table keyed by game is read

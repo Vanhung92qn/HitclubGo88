@@ -1,5 +1,6 @@
 using Games.BanCa;
 using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Core.Ledger;
@@ -22,9 +23,9 @@ public sealed class BanCaHaiThanLevelsMigrationTests(PostgresFixture fixture)
 
     private const string V600 = "20261215080000_BanCaHaiThanLevels";
 
-    private const short ThiemThu = BanCaVersions.ThiemThuGameId;
+    private const short ThiemThu = BanCaThiemThuRules.GameId;
 
-    private const short HaiThan = BanCaVersions.HaiThanGameId;
+    private const short HaiThan = BanCaHaiThanRules.GameId;
 
     /// <summary>Hải Thần's rooms as V600 writes them, as values: Sunwin's first seven levels of each room.</summary>
     private const string Levels = "1:{100,200,500,1000,2000,5000,10000}:9600|3:{1000,2000,5000,10000,20000,50000,100000}:9500";

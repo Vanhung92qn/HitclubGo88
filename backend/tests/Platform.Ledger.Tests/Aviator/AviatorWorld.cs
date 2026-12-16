@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -18,7 +19,7 @@ namespace Platform.Ledger.Tests.Aviator;
 /// </summary>
 internal sealed class AviatorWorld
 {
-    public const short GameId = AviatorVersions.SunPhungGameId;
+    public const short GameId = SunPhungRules.GameId;
 
     private AviatorWorld(TestDatabase db, IConfiguration? configuration, short game)
     {

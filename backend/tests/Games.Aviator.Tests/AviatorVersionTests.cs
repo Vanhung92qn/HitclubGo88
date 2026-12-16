@@ -61,7 +61,7 @@ public sealed class AviatorVersionTests
         Assert.Equal(TimeSpan.FromSeconds(7), version.Jackpot!.Rest);
         Assert.True(version.Jackpot.OpenBetsWinAtCrash);
         Assert.Equal(10_000, version.OrdinaryCrash(10_000));
-        Assert.Same(version, AviatorVersions.Of(AviatorVersions.SunPhungGameId));
+        Assert.Same(version, AviatorVersions.Of(SunPhungRules.GameId));
     }
 
     /// <summary>The tests' constant caps are the versions' own.</summary>

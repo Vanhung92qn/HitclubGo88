@@ -1,5 +1,7 @@
 using System.Globalization;
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -43,8 +45,8 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
     private const long GoldenSeed = 10_000_000;
     private const long SilverSeed = 2_000_000;
 
-    private static readonly long GoldenOwner = BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Frog, BanCaPot.Golden);
-    private static readonly long SilverOwner = BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Frog, BanCaPot.Silver);
+    private static readonly long GoldenOwner = BanCaGame.JackpotOwnerOf(BanCaHaiThanRules.GameId, RoomKind.Frog, BanCaPot.Golden);
+    private static readonly long SilverOwner = BanCaGame.JackpotOwnerOf(BanCaHaiThanRules.GameId, RoomKind.Frog, BanCaPot.Silver);
 
     private static readonly ReconciliationCheck[] Family =
         [.. ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets()).Checks
@@ -59,12 +61,12 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         var world = await GodsWorldAsync(db);
 
         Assert.Equal((2_400_000_079_004L, 2_400_000_039_004L), (GoldenOwner, SilverOwner));
-        Assert.True(await world.Store.IsGodsRoomAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct));
-        Assert.False(await world.Store.IsGodsRoomAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
-        Assert.False(await world.Store.IsGodsRoomAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, Ct));
+        Assert.True(await world.Store.IsGodsRoomAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct));
+        Assert.False(await world.Store.IsGodsRoomAsync(BanCaHaiThanRules.GameId, RoomKind.Dragon, Ct));
+        Assert.False(await world.Store.IsGodsRoomAsync(BanCaThiemThuRules.GameId, RoomKind.Frog, Ct));
         Assert.Equal(
             [new BanCaPotRow(BanCaPot.Silver, SilverSeed, 10_000_000), new BanCaPotRow(BanCaPot.Golden, GoldenSeed, 80_000_000)],
-            await world.Store.ReadPotsAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct));
+            await world.Store.ReadPotsAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct));
 
         await DeskAsync(world);
         await DeskAsync(world);
@@ -80,16 +82,16 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
                 """));
         Assert.Equal(
             new Dictionary<BanCaPot, long> { [BanCaPot.Silver] = SilverSeed, [BanCaPot.Golden] = GoldenSeed },
-            await world.Store.SeedRoomJackpotsAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct));
+            await world.Store.SeedRoomJackpotsAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct));
 
         // The room's one jackpot, read as before V605, is refused in a room of the gods: two rows would give the first one's silently.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.ReadVirtualRoomAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.SeedJackpotAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.ReadVirtualRoomAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct));
         Assert.Equal(
             (false, GoldenSeed, 7),
-            await world.Store.ReadVirtualRoomAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, BanCaPot.Golden, Ct) is { } board ? (board.On, board.Seed, board.Bets.Count) : default);
+            await world.Store.ReadVirtualRoomAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, BanCaPot.Golden, Ct) is { } board ? (board.On, board.Seed, board.Bets.Count) : default);
         Assert.Equal(0L, await db.ScalarAsync<long>(
-            $"SELECT count(*) FROM ledger.account WHERE owner_id = {BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Frog)}"));
+            $"SELECT count(*) FROM ledger.account WHERE owner_id = {BanCaGame.JackpotOwnerOf(BanCaHaiThanRules.GameId, RoomKind.Frog)}"));
         await AssertCleanAsync(db);
     }
 
@@ -138,7 +140,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         var desk = await DeskAsync(world);
         var (_, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
         await world.WriteAsync(Gods(session, desk, 1, shots: [new(1, Bullet)]), Ct);
-        var lair = await world.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
+        var lair = await world.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
         var (_, hunter) = await world.OpenAsync(Funds, lair.Id, 0, Ct);
         await world.WriteAsync(Batch(hunter, lair, 1, shots: [new(1, Bullet)]), Ct);
         var before = await StateAsync(db);
@@ -307,7 +309,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         var desk = await DeskAsync(world);
         var (_, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
         await world.WriteAsync(Gods(session, desk, 1, shots: [new(1, Bullet)]), Ct);
-        var lair = await world.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
+        var lair = await world.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
         var (_, hunter) = await world.OpenAsync(Funds, lair.Id, 0, Ct);
         await world.WriteAsync(Batch(hunter, lair, 1, shots: [new(1, Bullet)]), Ct);
         var before = await StateAsync(db);
@@ -356,7 +358,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         var desk = await DeskAsync(world);
         var (player, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
 
-        var none = await world.Store.ReadLeversAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct);
+        var none = await world.Store.ReadLeversAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct);
         Assert.Null(none.PopOrder);
         Assert.Empty(none.GodOrders);
 
@@ -367,7 +369,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         var silverOrder = (long)await OrderAsync(backoffice, $"39::smallint, {player.Id}");
         Assert.Equal(DBNull.Value, await OrderAsync(backoffice, $"79::smallint, {player.Id}"));
 
-        var levers = await world.Store.ReadLeversAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct);
+        var levers = await world.Store.ReadLeversAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct);
         Assert.Null(levers.PopOrder);
         Assert.Equal(
             new Dictionary<BanCaPot, (long, long)> { [BanCaPot.Golden] = (goldenOrder, player.Id), [BanCaPot.Silver] = (silverOrder, player.Id) },
@@ -385,7 +387,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
         Assert.Equal(
             $"4:{goldenOrder}|5:{silverOrder}",
             await db.ScalarAsync<string>("SELECT string_agg(format('%s:%s', cause, pop_order), '|' ORDER BY id) FROM game.banca_pop"));
-        Assert.Empty((await world.Store.ReadLeversAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, Ct)).GodOrders);
+        Assert.Empty((await world.Store.ReadLeversAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, Ct)).GodOrders);
         await AssertCleanAsync(db);
     }
 
@@ -436,7 +438,7 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await GodsWorldAsync(db);
-        var lair = await world.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
+        var lair = await world.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Dragon, seed: 7, preRoll: TimeSpan.Zero, Ct);
         var (_, hunter) = await world.OpenAsync(Funds, lair.Id, 0, Ct);
         await world.WriteAsync(Batch(hunter, lair, 1, shots: [new(1, Bullet)]), Ct);
         await world.WriteAsync(Batch(hunter, lair, 2, hits: [new(1, 900, FishKinds.Dragon, 0) { Award = new BanCaAward(BanCaAwardKind.Ball, 1, 200, 9_600, null) }]), Ct);
@@ -499,12 +501,12 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
     private static async Task<BanCaWorld> GodsWorldAsync(TestDatabase db)
     {
         var world = await CreateAsync(db, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
         return world;
     }
 
     private static Task<BanCaDeskRow> DeskAsync(BanCaWorld world) =>
-        world.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
+        world.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Frog, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
 
     /// <summary>A batch of a desk of the room of the gods, as its seat says it (WorldPlan.Boss).</summary>
     private static BanCaBatch Gods(BanCaOpened session, BanCaDeskRow desk, int seq, BanCaShot[]? shots = null, BanCaHit[]? hits = null, long[]? refunds = null) =>

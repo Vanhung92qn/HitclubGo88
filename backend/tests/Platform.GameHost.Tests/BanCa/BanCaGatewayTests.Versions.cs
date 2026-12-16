@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.BanCa;
 using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Platform.Core.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -27,7 +28,7 @@ public sealed partial class BanCaGatewayTests
     public async Task Sunwins_host_serves_Thiem_Thu_alone_and_writes_nothing_of_Hai_Than()
     {
         await using var host = await HostAsync(sweepEveryMs: 100);
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("bancagw40", "hunter40");
         await SeededAsync(host);
         await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
@@ -47,7 +48,7 @@ public sealed partial class BanCaGatewayTests
                 || ':' || (SELECT count(*) FROM ledger.account WHERE kind = 40 AND owner_id >= g::bigint * 1000000000 AND owner_id < (g::bigint + 1) * 1000000000)
                 || ':' || (SELECT count(*) FROM game.banca_desk WHERE game_id = g)
                 || ':' || (SELECT count(*) FROM game.banca_session WHERE game_id = g), '|' ORDER BY g)
-            FROM unnest(ARRAY[{BanCaVersions.ThiemThuGameId}, {BanCaVersions.HaiThanGameId}]) AS g
+            FROM unnest(ARRAY[{BanCaThiemThuRules.GameId}, {BanCaHaiThanRules.GameId}]) AS g
             """));
     }
 
@@ -103,7 +104,7 @@ public sealed partial class BanCaGatewayTests
     public async Task A_generation_B_host_serves_Hai_Than_alone()
     {
         await using var host = await GenerationBHostAsync(open: false);
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaThiemThuRules.GameId, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("bancagw43", "hunter43");
         await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.Signature));
 
@@ -111,9 +112,9 @@ public sealed partial class BanCaGatewayTests
         Assert.Equal("""{"requestId":1002,"content":{"code":503}}""", Plain(await lobby.ReceiveAsync()));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_session"));
 
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
         await EnterAsync(lobby);
-        Assert.Equal($"{BanCaVersions.HaiThanGameId}:{BanCaVersions.HaiThanGameId}", await host.Db.ScalarAsync<string>(
+        Assert.Equal($"{BanCaHaiThanRules.GameId}:{BanCaHaiThanRules.GameId}", await host.Db.ScalarAsync<string>(
             $"SELECT s.game_id || ':' || d.game_id FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId}"));
     }
 
@@ -176,7 +177,7 @@ public sealed partial class BanCaGatewayTests
         {
             await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = ((int)room).ToString(System.Globalization.CultureInfo.InvariantCulture) });
             Assert.Equal((int)room, (await lobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["kind"]!.GetValue<long>());
-            Assert.Equal($"{BanCaVersions.HaiThanGameId}:{(short)room}", await host.Db.ScalarAsync<string>(
+            Assert.Equal($"{BanCaHaiThanRules.GameId}:{(short)room}", await host.Db.ScalarAsync<string>(
                 $"SELECT d.game_id || ':' || d.room_kind FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId} AND s.status = 1"));
         }
     }
@@ -193,7 +194,7 @@ public sealed partial class BanCaGatewayTests
 
         Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
         await seeder.ExecuteTask!;
-        var (game, dragon) = (BanCaVersions.HaiThanGameId, BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon));
+        var (game, dragon) = (BanCaHaiThanRules.GameId, BanCaGame.JackpotOwnerOf(BanCaHaiThanRules.GameId, RoomKind.Dragon));
         var (silver, golden) = (BanCaGame.JackpotOwnerOf(game, RoomKind.Frog, BanCaPot.Silver), BanCaGame.JackpotOwnerOf(game, RoomKind.Frog, BanCaPot.Golden));
         Assert.Equal(
             $"banca:seed:{game}:3,banca:seed:{game}:4:39,banca:seed:{game}:4:79|{dragon},{silver},{golden}",
@@ -221,7 +222,7 @@ public sealed partial class BanCaGatewayTests
         var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
         Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
         var seed = await host.Db.ScalarAsync<long>(
-            $"SELECT seed FROM game.banca_jackpot WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = {(short)RoomKind.Dragon}");
+            $"SELECT seed FROM game.banca_jackpot WHERE game_id = {BanCaHaiThanRules.GameId} AND room_kind = {(short)RoomKind.Dragon}");
 
         // The diver's lobby: the default avatar of its id; then room 3, and its mate at the same desk.
         await using var diverLobby = await host.ConnectAsync(Lobby(diver.Tokens.Signature));
@@ -460,7 +461,7 @@ public sealed partial class BanCaGatewayTests
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(playerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        Assert.Equal((BanCaVersions.HaiThanGameId, RoomKind.Normal), (desk.GameId, desk.Room));
+        Assert.Equal((BanCaHaiThanRules.GameId, RoomKind.Normal), (desk.GameId, desk.Room));
         var world = BanCaHaiThanRules.Rules.WorldOf(desk.Seed, RoomKind.Normal);
         var parade = Enumerable.Range(0, 200).Select(world.Phase).Select(phase => phase.Parade).First(parade => parade is { Shape.ParadeKind: 0 })!;
         Assert.True(parade.UntilMs - parade.FromMs > 60_000);
@@ -568,7 +569,7 @@ public sealed partial class BanCaGatewayTests
             new BanCaBatch(popper.Id, popper.DeskId, 2, [], [new BanCaHit(1, 900, FishKinds.Dragon, 0) { Pop = new BanCaPopAsk(3, BanCaPopCause.DragonBall, null) }], []), Ct);
         var amount = Assert.Single(popped.Written!.Pops).Amount;
         var levels = await host.Db.ScalarAsync<string>(
-            $"SELECT array_to_string(bets, '-') FROM game.banca_room WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = {(short)RoomKind.Dragon}");
+            $"SELECT array_to_string(bets, '-') FROM game.banca_room WHERE game_id = {BanCaHaiThanRules.GameId} AND room_kind = {(short)RoomKind.Dragon}");
 
         // Page 1 as the popup asks it: four rows, newest first, more than a page in all.
         using var http = host.CreateClient();
@@ -644,7 +645,7 @@ public sealed partial class BanCaGatewayTests
         var (session, god) = await MoveWorldToGoldenGodAsync(host, hunter.PlayerId);
         var (popperSession, popperGod) = await MoveWorldToGoldenGodAsync(host, popper.PlayerId);
         Assert.NotEqual(session.DeskId, popperSession.DeskId);
-        Assert.Equal(2L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_desk WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = 4"));
+        Assert.Equal(2L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_desk WHERE game_id = {BanCaHaiThanRules.GameId} AND room_kind = 4"));
 
         // The hunter sits at desk A: jpifn in 2001; the golden god along its path in 2002, no frog; 2034 once the host read the gods.
         await using var seat = await host.ConnectAsync(ticket);
@@ -783,7 +784,7 @@ public sealed partial class BanCaGatewayTests
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(playerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        Assert.Equal((BanCaVersions.HaiThanGameId, RoomKind.Frog), (desk.GameId, desk.Room));
+        Assert.Equal((BanCaHaiThanRules.GameId, RoomKind.Frog), (desk.GameId, desk.Room));
         var world = BanCaHaiThanRules.Rules.WorldOf(desk.Seed, RoomKind.Frog);
         var god = Enumerable.Range(0, 40).Select(index => world.Phase(index * 2).God).First(visit => visit is { Golden: true })!;
         await ReplicaAsync(host, $"UPDATE game.banca_desk SET world_started_at = to_timestamp({Now() - (god.AtMs + 2_000)} / 1000.0) WHERE id = {desk.Id}");
@@ -815,7 +816,7 @@ public sealed partial class BanCaGatewayTests
         var host = new BanCaHost(await fixture.CreateDatabaseAsync(), Grant, null, null, null) { PortalName = "go88", Draws = draws };
         if (open)
         {
-            Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+            Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
         }
 
         return host;

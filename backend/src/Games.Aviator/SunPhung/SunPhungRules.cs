@@ -6,6 +6,9 @@ namespace Games.Aviator.SunPhung;
 /// </summary>
 public static class SunPhungRules
 {
+    /// <summary>Sunwin's Aviator, Sun Phung: feathers, meteorites, a damped curve, a jackpot.</summary>
+    public const short GameId = 506;
+
     /// <summary>
     /// The client's curve: <c>calculateRate</c> (AviatorHelper.ts:15-18) is e^(GAME_SPEED · (1 − 0.0001 · s) · s), GAME_SPEED .058 by
     /// default (AviatorController.ts:106) and sent as <c>gsr</c>. Its cap is ×100: the client shows no more (AviatorGamePlayPanel.ts:494-495),

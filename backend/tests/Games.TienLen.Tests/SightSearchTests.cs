@@ -60,7 +60,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
 
                         if (table.CanBeChopped)
                         {
-                            Assert.Equal(LightBombsRules.Prices.ChopPriceInUnits(table), SightSearch.PriceOfTable(table));
+                            Assert.Equal(BrainRules.Prices.ChopPriceInUnits(table), SightSearch.PriceOfTable(table));
                         }
                     }
 

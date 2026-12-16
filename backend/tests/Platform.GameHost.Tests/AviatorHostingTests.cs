@@ -1,5 +1,7 @@
 using System.Reflection;
 using Games.Aviator;
+using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -31,9 +33,9 @@ public sealed class AviatorHostingTests
     [Fact]
     public void The_sunwin_wires_gid_is_sun_phungs_version()
     {
-        Assert.Equal(AviatorVersions.SunPhungGameId, AviatorSunPhungWire.GameId);
-        Assert.Equal(AviatorVersions.SunPhungGameId, AviatorSunPhungGame.GameId);
-        Assert.Same(AviatorVersions.Of(AviatorVersions.SunPhungGameId), AviatorSunPhungGame.Production.Version);
+        Assert.Equal(SunPhungRules.GameId, AviatorSunPhungWire.GameId);
+        Assert.Equal(SunPhungRules.GameId, AviatorSunPhungGame.GameId);
+        Assert.Same(AviatorVersions.Of(SunPhungRules.GameId), AviatorSunPhungGame.Production.Version);
     }
 
     [Fact]
@@ -87,8 +89,8 @@ public sealed class AviatorHostingTests
             Assert.Same(services.GetRequiredKeyedService<AviatorMetrics>(gameId), FieldOf(driver, "_metrics"));
         }
 
-        Assert.Same(services.GetRequiredService<AviatorSunPhungJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(AviatorVersions.SunPhungGameId), "_jackpot"));
-        Assert.Same(services.GetRequiredService<AviatorClassicJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(AviatorVersions.ClassicGameId), "_jackpot"));
+        Assert.Same(services.GetRequiredService<AviatorSunPhungJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(SunPhungRules.GameId), "_jackpot"));
+        Assert.Same(services.GetRequiredService<AviatorClassicJackpot>(), FieldOf(services.GetRequiredKeyedService<AviatorDriver>(ClassicRules.GameId), "_jackpot"));
     }
 
     /// <summary>
@@ -103,9 +105,9 @@ public sealed class AviatorHostingTests
         var jackpot = services.GetRequiredService<AviatorClassicJackpot>();
 
         Assert.False(jackpot.On);
-        Assert.Same(jackpot, services.GetRequiredKeyedService<IAviatorJackpotClose>(AviatorVersions.ClassicGameId));
-        Assert.Equal(AviatorVersions.ClassicGameId, (short)FieldOf(jackpot, "_gameId")!);
-        Assert.Same(services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), FieldOf(jackpot, "_history"));
+        Assert.Same(jackpot, services.GetRequiredKeyedService<IAviatorJackpotClose>(ClassicRules.GameId));
+        Assert.Equal(ClassicRules.GameId, (short)FieldOf(jackpot, "_gameId")!);
+        Assert.Same(services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), FieldOf(jackpot, "_history"));
         Assert.Same(JackpotClose.Nothing, jackpot.ShownToTheClose(1));
         Assert.Null(await jackpot.PotAsync(TestContext.Current.CancellationToken));
     }
@@ -143,7 +145,7 @@ public sealed class AviatorHostingTests
 
                 seen++;
                 Assert.True(
-                    ReferenceEquals(services.GetRequiredKeyedService(type, AviatorVersions.SunPhungGameId), part),
+                    ReferenceEquals(services.GetRequiredKeyedService(type, SunPhungRules.GameId), part),
                     $"{consumer.GetType().Name}.{field.Name} holds a {type.Name} that is not game 506's.");
             }
         }

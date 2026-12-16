@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
@@ -2949,7 +2950,7 @@ public sealed partial class BanCaSessionStore(
     internal static string SeedKeyOf(short gameId, RoomKind room, BanCaPot pot)
     {
         ThrowIfNoVersion(gameId);
-        var key = gameId == BanCaVersions.ThiemThuGameId
+        var key = gameId == BanCaThiemThuRules.GameId
             ? string.Create(CultureInfo.InvariantCulture, $"banca:seed:{(short)room}")
             : string.Create(CultureInfo.InvariantCulture, $"banca:seed:{gameId}:{(short)room}");
         return pot == BanCaPot.Room ? key : string.Create(CultureInfo.InvariantCulture, $"{key}:{(short)pot}");
@@ -2957,7 +2958,7 @@ public sealed partial class BanCaSessionStore(
 
     /// <summary><see cref="SeedKeyOf(short, RoomKind)"/> in SQL, of a game id and a room column of the same row (a jackpot's): what the reconciliation reads.</summary>
     internal static string SeedKeySql(string gameId, string room) =>
-        $"(CASE WHEN {gameId} = {BanCaVersions.ThiemThuGameId} THEN format('banca:seed:%s', {room}) ELSE format('banca:seed:%s:%s', {gameId}, {room}) END)";
+        $"(CASE WHEN {gameId} = {BanCaThiemThuRules.GameId} THEN format('banca:seed:%s', {room}) ELSE format('banca:seed:%s:%s', {gameId}, {room}) END)";
 
     /// <summary>
     /// <see cref="SeedKeyOf(short, RoomKind, BanCaPot)"/> in SQL, of a game id, a room and a pot column of the same row (a jackpot's): for pot 0

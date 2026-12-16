@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.BanCa.ThiemThu;
@@ -11,7 +12,7 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// </summary>
 internal sealed class SunwinBanCaDialect(IIdentityService identity) : IBanCaDialect
 {
-    public short GameId => BanCaVersions.ThiemThuGameId;
+    public short GameId => BanCaThiemThuRules.GameId;
 
     /// <summary>The bundle sends no <c>GameId</c> in its 1031 (CC/r044/gfMainController.ts:232-243): nothing is read.</summary>
     public string? GameTag => null;

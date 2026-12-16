@@ -9,10 +9,10 @@ public sealed class AviatorVersionsTests
     [Fact]
     public void Each_versions_id_gives_its_own_rules()
     {
-        Assert.Same(SunPhungRules.Version, AviatorVersions.Of(AviatorVersions.SunPhungGameId));
-        Assert.Same(ClassicRules.Version, AviatorVersions.Of(AviatorVersions.ClassicGameId));
-        Assert.Equal(506, AviatorVersions.SunPhungGameId);
-        Assert.Equal(2506, AviatorVersions.ClassicGameId);
+        Assert.Same(SunPhungRules.Version, AviatorVersions.Of(SunPhungRules.GameId));
+        Assert.Same(ClassicRules.Version, AviatorVersions.Of(ClassicRules.GameId));
+        Assert.Equal(506, SunPhungRules.GameId);
+        Assert.Equal(2506, ClassicRules.GameId);
         Assert.Equal([506, 2506], AviatorVersions.All);
 
         // Classic: the plain curve and a jackpot whose open bets lose; Sun Phung: its damped curve and a jackpot whose open bets win.

@@ -1,4 +1,6 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.BanCa;
@@ -207,9 +209,9 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
                 Assert.True(atMigration.Count == 0, "after V590, before play:\n" + string.Join("\n", atMigration));
 
                 var game = await BanCaWorld.CreateAsync(db, Ct);
-                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
-                var haiThan = await DragonPopAsync(game, BanCaVersions.HaiThanGameId);
-                var thiemThu = await DragonPopAsync(game, BanCaVersions.ThiemThuGameId);
+                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
+                var haiThan = await DragonPopAsync(game, BanCaHaiThanRules.GameId);
+                var thiemThu = await DragonPopAsync(game, BanCaThiemThuRules.GameId);
                 await game.Store.CloseAsync(haiThan.SessionId, Ct);
                 await game.Store.CloseAsync(thiemThu.SessionId, Ct);
                 foreach (var gameId in BanCaVersions.All)

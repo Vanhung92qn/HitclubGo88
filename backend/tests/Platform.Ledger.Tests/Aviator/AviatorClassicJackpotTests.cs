@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,7 +23,7 @@ namespace Platform.Ledger.Tests.Aviator;
 /// </summary>
 public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
 {
-    private const short Classic = AviatorVersions.ClassicGameId;
+    private const short Classic = ClassicRules.GameId;
     private const long Seed = 50_000_000;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -149,7 +150,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var classic = await ClosedRoundAsync(db, Classic);
-        var sunPhung = await ClosedRoundAsync(db, AviatorVersions.SunPhungGameId);
+        var sunPhung = await ClosedRoundAsync(db, SunPhungRules.GameId);
 
         Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(db.App, Fly(classic, 90_001)))).SqlState);
         Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(db.App, Fly(sunPhung, 10_001)))).SqlState);
@@ -229,9 +230,9 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var round = await classic.OpenAsync(lease, Ct);
 
         Assert.Equal("rate", (string?)(await SetAsync(db, Classic, 90_001))["refused"]);
-        Assert.Equal("rate", (string?)(await SetAsync(db, AviatorVersions.SunPhungGameId, 10_001))["refused"]);
+        Assert.Equal("rate", (string?)(await SetAsync(db, SunPhungRules.GameId, 10_001))["refused"]);
         Assert.Equal("rate", (string?)(await SetAsync(db, 999, 200))["refused"]);
-        Assert.Equal("closed", (string?)(await SetAsync(db, AviatorVersions.SunPhungGameId, 10_000))["refused"]);
+        Assert.Equal("closed", (string?)(await SetAsync(db, SunPhungRules.GameId, 10_000))["refused"]);
 
         var order = await SetAsync(db, Classic, 90_000);
         Assert.Equal(("ground", round.Gn), ((string?)order["phase"], (long)order["gn"]!));

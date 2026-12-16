@@ -31,7 +31,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = Hitclub(db);
         using var client = await admin.SignedInAsync(Ct);
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
 
@@ -87,7 +87,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = Hitclub(db);
         using var client = await admin.SignedInAsync(Ct);
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.SunPhungGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: SunPhungRules.GameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
 
@@ -156,7 +156,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         // No switch written for 2506, as production's compose leaves it: its board says so, refused, nothing asked, the refusal audited.
         await using var off = Hitclub(db);
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         await world.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), Ct);
 
         using var client = await off.SignedInAsync(Ct);
@@ -177,7 +177,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
     {
         var db = await fixture.CreateDatabaseAsync();
         await using var on = Hitclub(db, ("Jackpot:Games:2506:Enabled", "true"), ("Jackpot:Games:999:Enabled", "true"));
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         var round = await world.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), Ct);
 
         using var signedIn = await on.SignedInAsync(Ct);
@@ -211,7 +211,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
     {
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = Hitclub(db);
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
         await world.LiftAsync(lease, round.Id, crashRate: 5_000, cancellationToken: Ct);

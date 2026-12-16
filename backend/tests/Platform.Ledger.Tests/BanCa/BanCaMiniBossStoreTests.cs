@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -357,9 +358,9 @@ public sealed class BanCaMiniBossStoreTests(PostgresFixture fixture)
     private static async Task<(BanCaWorld Game, BanCaDeskRow Desk)> HaiThanDeskAsync(TestDatabase db)
     {
         var game = await BanCaWorld.CreateAsync(db, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
-        var desk = await game.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Normal, seed: 1_999, preRoll: TimeSpan.FromSeconds(30), Ct);
-        Assert.Equal(BanCaVersions.HaiThanGameId, desk.GameId);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
+        var desk = await game.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Normal, seed: 1_999, preRoll: TimeSpan.FromSeconds(30), Ct);
+        Assert.Equal(BanCaHaiThanRules.GameId, desk.GameId);
         return (game, desk);
     }
 

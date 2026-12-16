@@ -10,22 +10,29 @@ namespace Games.Aviator;
 /// </summary>
 public static class AviatorVersions
 {
-    /// <summary>Sunwin's Aviator, Sun Phung: feathers, meteorites, a damped curve, a jackpot (<see cref="SunPhungRules"/>).</summary>
-    public const short SunPhungGameId = 506;
-
-    /// <summary>The gen-B clients' plain plane (Go88, Hitclub; client gid 221): no feathers, a jackpot past ×1,000 (<see cref="ClassicRules"/>). 2000 + 506.</summary>
-    public const short ClassicGameId = 2506;
+    /// <summary>Every version, each once: its canonical id and its rules, both its own. A version is one line here, and its folder.</summary>
+    private static readonly ImmutableArray<(short GameId, AviatorVersion Version)> Versions =
+    [
+        (SunPhungRules.GameId, SunPhungRules.Version),
+        (ClassicRules.GameId, ClassicRules.Version),
+    ];
 
     /// <summary>Every version's id, each once.</summary>
-    public static ImmutableArray<short> All { get; } = [SunPhungGameId, ClassicGameId];
+    public static ImmutableArray<short> All { get; } = [.. Versions.Select(version => version.GameId)];
 
     /// <summary>The rules of a canonical game id; null for an id no version of Aviator has.</summary>
-    public static AviatorVersion? Find(int gameId) => gameId switch
+    public static AviatorVersion? Find(int gameId)
     {
-        SunPhungGameId => SunPhungRules.Version,
-        ClassicGameId => ClassicRules.Version,
-        _ => null,
-    };
+        foreach (var version in Versions)
+        {
+            if (version.GameId == gameId)
+            {
+                return version.Version;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The rules of a canonical game id. An id no version has THROWS: no version is assumed.</summary>
     public static AviatorVersion Of(int gameId) =>

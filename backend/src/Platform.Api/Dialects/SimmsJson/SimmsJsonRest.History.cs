@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Games.Aviator.Classic;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.TaiXiu;
@@ -109,7 +110,7 @@ internal static partial class SimmsJsonRest
             BauCuaBonusHistory => await BauCuaBonusBetsAsync(services.GetRequiredService<BauCuaBonusHistoryStore>(), session.PlayerId, skip, take, ct),
             // Aviator Classic is 221 to its client and runs as 2506: a row a bet of a round that ended (SimmsJsonRest.AviatorClassicHistory.cs).
             AviatorClassicHistory => await AviatorClassicBetsAsync(
-                services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), session.PlayerId, skip, take, ct),
+                services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), session.PlayerId, skip, take, ct),
             // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
             var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
             // Any other game, and the all-games "Live Casino" tab (prefix=lc, no game_id: SlotLSCView.ts:63-66; Q3, C6), an empty page.

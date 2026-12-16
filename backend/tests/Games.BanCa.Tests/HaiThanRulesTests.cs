@@ -34,7 +34,7 @@ public sealed class HaiThanRulesTests
     [Fact]
     public void The_catalogue_is_the_contracts_at_the_1999_clients_speeds_and_nothing_else()
     {
-        Assert.Equal(BanCaVersions.HaiThanGameId, HaiThan.GameId);
+        Assert.Equal(BanCaHaiThanRules.GameId, HaiThan.GameId);
         var plain = HaiThan.Kinds.Where(kind => kind.Role is FishRole.Fixed or FishRole.Ranged).ToDictionary(kind => kind.Kind);
         Assert.Equal(Contract.Keys.Order(), plain.Keys.Order());
         Assert.All(Contract, pair => Assert.Equal(pair.Value, (plain[pair.Key].Speed, plain[pair.Key].Multiplier, plain[pair.Key].MaxMultiplier)));
@@ -231,9 +231,9 @@ public sealed class HaiThanRulesTests
     [Fact]
     public void Each_version_has_its_rules_and_an_unknown_one_none()
     {
-        Assert.Equal(BanCaVersions.All, BanCaRules.All.Select(rules => rules.GameId));
-        Assert.Same(HaiThan, BanCaRules.Of(BanCaVersions.HaiThanGameId));
-        Assert.Same(ThiemThu, BanCaRules.Of(BanCaVersions.ThiemThuGameId));
+        Assert.Equal([400, 2400], BanCaVersions.All);
+        Assert.Same(HaiThan, BanCaRules.Of(BanCaHaiThanRules.GameId));
+        Assert.Same(ThiemThu, BanCaRules.Of(BanCaThiemThuRules.GameId));
         Assert.Throws<ArgumentOutOfRangeException>(() => BanCaRules.Of(1999));
     }
 }

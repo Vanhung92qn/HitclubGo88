@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
@@ -46,10 +47,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         await world.DeskAsync(RoomKind.Dragon, Ct);
         Assert.Equal(BossJackpots.Seed, await world.JackpotAsync(RoomKind.Dragon, Ct));
         Assert.Equal(0, await world.JackpotAsync(RoomKind.Frog, Ct));
-        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct));
-        Assert.Equal(BossJackpots.Seed, (await world.Store.ReadJackpotsAsync(BanCaVersions.ThiemThuGameId, Ct))[RoomKind.Dragon]);
+        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaThiemThuRules.GameId, RoomKind.Dragon, Ct));
+        Assert.Equal(BossJackpots.Seed, (await world.Store.ReadJackpotsAsync(BanCaThiemThuRules.GameId, Ct))[RoomKind.Dragon]);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%'"));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(BanCaThiemThuRules.GameId, RoomKind.Normal, Ct));
 
         // The seed the rules say is the seed the rows hold; so is the share.
         Assert.Equal($"3:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}|4:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}", await db.ScalarAsync<string>(
@@ -68,7 +69,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         var world = await CreateAsync(db, Ct);
         var icon = new BanCaJackpotReader(db.App);
 
-        Assert.Equal(BossJackpots.Seed, await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
+        Assert.Equal(BossJackpots.Seed, await icon.ReadIconPoolAsync(BanCaThiemThuRules.GameId, Ct));
 
         // Room 4's jackpot fed by a miss of 1 000; room 3's never seeded.
         var desk = await world.DeskAsync(RoomKind.Frog, Ct);
@@ -77,10 +78,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         await world.WriteAsync(Batch(session, desk, 2, hits: [new(1, 11, Ten, 0)]), Ct);
         Assert.Equal(0, await world.JackpotAsync(RoomKind.Dragon, Ct));
         Assert.Equal(BossJackpots.Seed + 10, await world.JackpotAsync(RoomKind.Frog, Ct));
-        Assert.Equal(BossJackpots.Seed + 10, await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
+        Assert.Equal(BossJackpots.Seed + 10, await icon.ReadIconPoolAsync(BanCaThiemThuRules.GameId, Ct));
 
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: false, "the tests", "closed", Ct));
-        Assert.Null(await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaThiemThuRules.GameId, open: false, "the tests", "closed", Ct));
+        Assert.Null(await icon.ReadIconPoolAsync(BanCaThiemThuRules.GameId, Ct));
         await AssertLedgerHoldsAsync(db);
     }
 
@@ -169,10 +170,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_pop WHERE desk_id = {desk.Id}"));
 
         // The jackpot history: the room's pops of the levels named, the winner's name.
-        var history = await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [], 0, 5, Ct);
+        var history = await world.Store.ReadPopPageAsync(BanCaThiemThuRules.GameId, (short)RoomKind.Dragon, [], 0, 5, Ct);
         Assert.Equal((1L, Bullet, held), (history.Total, history.Lines.Single().Bet, history.Lines.Single().Amount));
-        Assert.Equal(0L, (await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [2_000], 0, 5, Ct)).Total);
-        Assert.Equal((1L, 0), ((await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Total, (await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Lines.Count));
+        Assert.Equal(0L, (await world.Store.ReadPopPageAsync(BanCaThiemThuRules.GameId, (short)RoomKind.Dragon, [2_000], 0, 5, Ct)).Total);
+        Assert.Equal((1L, 0), ((await world.Store.ReadPopPageAsync(BanCaThiemThuRules.GameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Total, (await world.Store.ReadPopPageAsync(BanCaThiemThuRules.GameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Lines.Count));
         await AssertLedgerHoldsAsync(db);
     }
 
@@ -256,7 +257,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
             // A ball paying more than the return over its chance.
             $"INSERT INTO game.banca_award (session_id, bullet_id, desk_id, seq, boss_fish_id, kind, ordinal, bet, chance_bp, rtp_bp, won) VALUES ({session.SessionId}, 3, {desk.Id}, 4, 1, 1, 1, {Bullet}, {Chance}, {Rtp}, {(Bullet * Rtp / Chance) + 1})",
             // A pop of room 4 by the dragon.
-            $"INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed) VALUES ({BanCaVersions.ThiemThuGameId}, 4, {desk.Id}, {session.SessionId}, 3, {Bullet}, 4, 1, 1, 1, 1)",
+            $"INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed) VALUES ({BanCaThiemThuRules.GameId}, 4, {desk.Id}, {session.SessionId}, 3, {Bullet}, 4, 1, 1, 1, 1)",
         ];
         foreach (var sql in broken)
         {

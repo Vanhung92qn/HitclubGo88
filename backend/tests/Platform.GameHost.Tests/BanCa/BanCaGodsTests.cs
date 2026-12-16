@@ -433,7 +433,7 @@ public sealed class BanCaGodsTests
             LeversOn = () => leversOn,
         };
         var desk = new BanCaDesk(
-            new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Frog, Seed, WorldStart, WorldStart, null), Room4, [], services, NullLoggerFactory.Instance, CancellationToken.None)
+            new BanCaDeskRow(1, BanCaHaiThanRules.GameId, RoomKind.Frog, Seed, WorldStart, WorldStart, null), Room4, [], services, NullLoggerFactory.Instance, CancellationToken.None)
         {
             Heard = frame => heard.Add(Decode(frame)),
         };

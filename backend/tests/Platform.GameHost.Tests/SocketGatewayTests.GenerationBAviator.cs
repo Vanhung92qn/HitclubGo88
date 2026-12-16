@@ -212,7 +212,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"cmd":100014,"jpl":[]}""", (await ReceiveAviatorAsync(mini, 100_014)).ToJsonString());
 
         // The game closed: entering the scene is told so in words.
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorVersions.ClassicGameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ClassicRules.GameId, open: false, "the tests", "closed for the tests", Ct));
         Assert.Equal("Game đang bảo trì.", await AviatorWordsAsync(mini, AviatorText(100_000)));
     }
 
@@ -268,7 +268,7 @@ public sealed partial class SocketGatewayTests
             settings: new Dictionary<string, string> { ["Jackpot:Games:2506:Enabled"] = "true", ["Identity:RegistrationOpen"] = "false" });
         var switches = new GameSwitchStore(host.Db.App);
         Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
-        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(ClassicRules.GameId, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("genbav05", "genbavshow5");
         using var mini = await GenerationBMiniAsync(host, player);
 
@@ -277,7 +277,7 @@ public sealed partial class SocketGatewayTests
             $$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}},{"J":50000000,"aid":1,"b":0,"gid":221}]}]""",
             await ReceiveLobbyRowsAsync(mini));
 
-        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(ClassicRules.GameId, open: false, "the tests", "closed for the tests", Ct));
         host.Clock.Advance(SlotBoard.Every);
         Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}}]}]""", await ReceiveLobbyRowsAsync(mini));
     }
@@ -289,8 +289,8 @@ public sealed partial class SocketGatewayTests
         await using var host = await GenerationBHostAsync();
         var switches = new GameSwitchStore(host.Db.App);
         Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
-        Assert.NotNull(await switches.SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
-        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pool WHERE game_id = {AviatorVersions.ClassicGameId}"));
+        Assert.NotNull(await switches.SetAsync(ClassicRules.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pool WHERE game_id = {ClassicRules.GameId}"));
         var player = await host.SignUpAsync("genbav06", "genbavshow6");
         using var mini = await GenerationBMiniAsync(host, player);
 
@@ -303,11 +303,11 @@ public sealed partial class SocketGatewayTests
         var host = await GenerationBHostAsync(services: registered =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
-            registered.AddKeyedSingleton(AviatorVersions.ClassicGameId, AviatorOptions.Of(AviatorVersions.ClassicGameId) with { Schedule = schedule });
-            registered.AddKeyedSingleton<IRandomSource>(AviatorVersions.ClassicGameId, (_, _) => new CrashAt(crashRate));
+            registered.AddKeyedSingleton(ClassicRules.GameId, AviatorOptions.Of(ClassicRules.GameId) with { Schedule = schedule });
+            registered.AddKeyedSingleton<IRandomSource>(ClassicRules.GameId, (_, _) => new CrashAt(crashRate));
             services?.Invoke(registered);
         });
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ClassicRules.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
         return host;
     }
@@ -373,8 +373,8 @@ public sealed partial class SocketGatewayTests
 
         public void Wrap(IServiceCollection services)
         {
-            var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorVersions.ClassicGameId));
-            services.AddKeyedSingleton<IAviatorRoundStore>(AviatorVersions.ClassicGameId, (provider, key) =>
+            var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, ClassicRules.GameId));
+            services.AddKeyedSingleton<IAviatorRoundStore>(ClassicRules.GameId, (provider, key) =>
             {
                 var store = DispatchProxy.Create<IAviatorRoundStore, LateSettleStore>();
                 ((LateSettleStore)(object)store).Bind((IAviatorRoundStore)own.KeyedImplementationFactory!(provider, key), this);

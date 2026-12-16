@@ -1,5 +1,6 @@
 using Games.Aviator;
 using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Platform.Infrastructure.Games.Aviator;
@@ -19,7 +20,7 @@ namespace Platform.Ledger.Tests.Aviator;
 /// </summary>
 public sealed class AviatorAutoRateTests(PostgresFixture fixture)
 {
-    private const short Classic = AviatorVersions.ClassicGameId;
+    private const short Classic = ClassicRules.GameId;
 
     private const int Crash = 150;
 
@@ -30,7 +31,7 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
     /// and the runtime role, in the settlement's own transaction, cannot write the first lost.
     /// </summary>
     [Theory]
-    [InlineData(AviatorVersions.SunPhungGameId)]
+    [InlineData(SunPhungRules.GameId)]
     [InlineData(Classic)]
     public async Task A_bet_the_bird_carried_to_its_automatic_rate_is_paid_it_and_never_written_lost(short game)
     {

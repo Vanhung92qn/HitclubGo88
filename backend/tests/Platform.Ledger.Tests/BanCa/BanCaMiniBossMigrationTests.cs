@@ -1,4 +1,6 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Npgsql;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Infrastructure;
@@ -19,7 +21,7 @@ public sealed class BanCaMiniBossMigrationTests(PostgresFixture fixture)
 
     private const string V602 = "20261215093000_BanCaMiniBossValidate";
 
-    private const short HaiThan = BanCaVersions.HaiThanGameId;
+    private const short HaiThan = BanCaHaiThanRules.GameId;
 
     private const int Five = 3;
 
@@ -136,7 +138,7 @@ public sealed class BanCaMiniBossMigrationTests(PostgresFixture fixture)
     private static async Task SeedAsync(TestDatabase db)
     {
         var world = await BanCaWorld.CreateAsync(db, Ct);
-        await BanCaHaiThanTests.DragonPopAsync(world, BanCaVersions.ThiemThuGameId);
+        await BanCaHaiThanTests.DragonPopAsync(world, BanCaThiemThuRules.GameId);
 
         // The frog: its roar and a coin, then a critical shot; its gun's free bullets, one catching at ×5.
         var pond = await world.DeskAsync(RoomKind.Frog, Ct);

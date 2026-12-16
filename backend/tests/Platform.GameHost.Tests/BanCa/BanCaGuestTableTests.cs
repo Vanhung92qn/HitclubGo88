@@ -38,7 +38,7 @@ public sealed class BanCaGuestTableTests
     [Fact]
     public void Guests_come_one_at_a_time_as_the_hour_wants_each_name_in_one_place_and_all_leave_when_nobody_is_left()
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         var table = new BanCaGuestTable(crowd, new Random(1), Wire);
         var other = new BanCaGuestTable(crowd, new Random(2), Wire);
 
@@ -82,7 +82,7 @@ public sealed class BanCaGuestTableTests
     [Fact]
     public void The_three_rooms_never_seat_the_same_people_and_a_room_shows_other_faces_on_a_return()
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         var seen = new Dictionary<RoomKind, List<HashSet<long>>>();
         foreach (var room in new[] { RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog })
         {
@@ -122,9 +122,9 @@ public sealed class BanCaGuestTableTests
     [InlineData(14, 3)] // 21:00: the peak, three
     public void The_hour_sets_how_many_guests_a_desk_seats(int utcHour, int wanted)
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         Assert.Equal(wanted, crowd.WantedAt(new DateTimeOffset(2026, 11, 7, utcHour, 0, 0, TimeSpan.Zero)));
-        Assert.Equal(1, Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 1).WantedAt(Peak));
+        Assert.Equal(1, Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 1).WantedAt(Peak));
     }
 
     [Theory]
@@ -144,7 +144,7 @@ public sealed class BanCaGuestTableTests
     [Fact]
     public void A_guest_plays_in_bursts_at_its_pace_aimed_and_locked_never_more_than_20_in_the_air_and_catches_only_the_plain_fish_it_fired_at()
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         var table = new BanCaGuestTable(crowd, new Random(4), Wire);
         var plain = ThiemThu.Kinds.Where(kind => SpecialFish.Blastable(ThiemThu, kind.Kind)).Select(kind => kind.Kind).Take(4).ToList();
 
@@ -248,7 +248,7 @@ public sealed class BanCaGuestTableTests
     [Fact]
     public void A_real_player_sitting_sends_the_guest_at_that_seat_away_first_and_no_guest_sits_at_a_players_seat()
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         var table = new BanCaGuestTable(crowd, new Random(3), Wire);
         for (long hostNow = 0; hostNow <= 90_000; hostNow += 100)
         {
@@ -293,7 +293,7 @@ public sealed class BanCaGuestTableTests
         Assert.False(elsewhere.Enabled);
         Assert.Empty(new BanCaGuestTable(elsewhere, new Random(6), Wire).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
 
-        var off = new BanCaCrowd(new BanCaVersion(BanCaVersions.ThiemThuGameId), BanCaBotOptions.Off, Uses(BanCaVersions.ThiemThuGameId), Calendar);
+        var off = new BanCaCrowd(new BanCaVersion(BanCaThiemThuRules.GameId), BanCaBotOptions.Off, Uses(BanCaThiemThuRules.GameId), Calendar);
         off.Know(Names(40));
         Assert.False(off.Enabled);
         Assert.Null(off.Take(Peak, RoomKind.Normal, new Random(7)));
@@ -304,7 +304,7 @@ public sealed class BanCaGuestTableTests
     [Fact]
     public void The_admins_switch_seats_fewer_guests_or_none_within_the_configuration()
     {
-        var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
+        var crowd = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 3);
         var table = new BanCaGuestTable(crowd, new Random(8), Wire);
         long hostNow = 0;
         for (; hostNow <= 90_000; hostNow += 100)
@@ -315,8 +315,8 @@ public sealed class BanCaGuestTableTests
         Assert.Equal(3, table.Guests.Count);
 
         // A count above the configuration's does not raise it.
-        Assert.Equal(2, Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 2).MostPerDesk);
-        var capped = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 2);
+        Assert.Equal(2, Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 2).MostPerDesk);
+        var capped = Crowd(Uses(BanCaThiemThuRules.GameId), mostPerDesk: 2);
         capped.Set(new BanCaBotSettings(true, 3));
         Assert.Equal(2, capped.MostPerDesk);
 
@@ -360,7 +360,7 @@ public sealed class BanCaGuestTableTests
 
     private static BanCaCrowd Crowd(CrowdUses uses, int mostPerDesk)
     {
-        var crowd = new BanCaCrowd(new BanCaVersion(BanCaVersions.ThiemThuGameId), new BanCaBotOptions(true, mostPerDesk), uses, Calendar);
+        var crowd = new BanCaCrowd(new BanCaVersion(BanCaThiemThuRules.GameId), new BanCaBotOptions(true, mostPerDesk), uses, Calendar);
         crowd.Know(Names(60));
         return crowd;
     }

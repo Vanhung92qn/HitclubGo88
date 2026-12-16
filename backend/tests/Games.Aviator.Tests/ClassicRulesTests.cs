@@ -105,7 +105,7 @@ public sealed class ClassicRulesTests
         Assert.Same(ClassicRules.Schedule, ClassicRules.Version.Schedule);
         Assert.Equal(90_000, ClassicRules.Version.OrdinaryCeiling);
         Assert.NotNull(ClassicRules.Version.Jackpot);
-        Assert.Same(ClassicRules.Version, AviatorVersions.Of(AviatorVersions.ClassicGameId));
+        Assert.Same(ClassicRules.Version, AviatorVersions.Of(ClassicRules.GameId));
     }
 
     /// <summary>The admin sets a Classic crash no higher than an ordinary round flies (the lead's (c), 2026-12-16): ×900.</summary>

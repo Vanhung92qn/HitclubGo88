@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BanCa;
@@ -63,7 +64,7 @@ public sealed class BanCaCompactionTests(PostgresFixture fixture)
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
-        Assert.Contains(lifetimes, line => line.Contains(string.Create(CultureInfo.InvariantCulture, $" {BanCaVersions.ThiemThuGameId} 1 0 "), StringComparison.Ordinal));
+        Assert.Contains(lifetimes, line => line.Contains(string.Create(CultureInfo.InvariantCulture, $" {BanCaThiemThuRules.GameId} 1 0 "), StringComparison.Ordinal));
         await world.AgeAsync(TimeSpan.FromDays(40));
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);

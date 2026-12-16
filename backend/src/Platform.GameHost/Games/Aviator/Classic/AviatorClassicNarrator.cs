@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
@@ -28,15 +29,15 @@ namespace Platform.GameHost.Games.Aviator.Classic;
 /// to its version and nothing told after it, so no frame applies twice — the strip would show a crash twice.</para>
 /// </remarks>
 internal sealed partial class AviatorClassicNarrator(
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] IAviatorRoundStore store,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] AviatorHistoryStore history,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] AviatorOptions options,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] ITaiXiuChat chat,
+    [FromKeyedServices(ClassicRules.GameId)] IAviatorRoundStore store,
+    [FromKeyedServices(ClassicRules.GameId)] AviatorHistoryStore history,
+    [FromKeyedServices(ClassicRules.GameId)] AviatorOptions options,
+    [FromKeyedServices(ClassicRules.GameId)] ITaiXiuChat chat,
     AviatorClassicJackpot jackpot,
     DatabaseWork database,
     RetryJitter jitter,
     TimeProvider time,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] AviatorMetrics metrics,
+    [FromKeyedServices(ClassicRules.GameId)] AviatorMetrics metrics,
     ILogger<AviatorClassicNarrator> logger) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read while it is closed: its take-off and its crash are told within this of the database.</summary>

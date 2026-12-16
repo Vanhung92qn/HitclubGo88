@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Games.Slots.Cc30;
 using Games.Slots.MiniPoker;
 using Games.Slots.NaTra;
@@ -531,19 +532,19 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
     private static async Task<string> BanCaHistoryAsync(BanCaSessionStore store, RoomKind kind, long[] bets)
     {
         var room = (short)kind;
-        var all = await store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, room, bets, 0, 200, Ct);
+        var all = await store.ReadPopPageAsync(BanCaThiemThuRules.GameId, room, bets, 0, 200, Ct);
         Assert.Equal(all.Total, all.Lines.Count);
         var paged = new List<BanCaPopLine>();
         for (var from = 0; from < all.Total; from++)
         {
-            var page = await store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, room, bets, from, 1, Ct);
+            var page = await store.ReadPopPageAsync(BanCaThiemThuRules.GameId, room, bets, from, 1, Ct);
             Assert.Equal(all.Total, page.Total);
             paged.AddRange(page.Lines);
-            Assert.Equal(all.Lines.Take(from + 1), (await store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, room, bets, 0, from + 1, Ct)).Lines);
+            Assert.Equal(all.Lines.Take(from + 1), (await store.ReadPopPageAsync(BanCaThiemThuRules.GameId, room, bets, 0, from + 1, Ct)).Lines);
         }
 
         Assert.Equal(all.Lines, paged);
-        var past = await store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, room, bets, (int)all.Total + 3, 2, Ct);
+        var past = await store.ReadPopPageAsync(BanCaThiemThuRules.GameId, room, bets, (int)all.Total + 3, 2, Ct);
         Assert.Equal((all.Total, 0), (past.Total, past.Lines.Count));
         return string.Join(',', bets) + " " + all.Total.ToString(CultureInfo.InvariantCulture) + string.Concat(all.Lines.Select(pop =>
             string.Create(CultureInfo.InvariantCulture, $" | {pop.DisplayName} {pop.Bet} {pop.Amount} {pop.At.UtcTicks}")));

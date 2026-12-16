@@ -1,3 +1,4 @@
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -230,7 +231,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE game.banca_pop SET amount = amount + 1 WHERE session_id = {hunter.SessionId}");
         // A coin into room 4's jackpot from the house, in no batch of its room.
         var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
-        var pondJackpot = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(BanCaVersions.ThiemThuGameId, RoomKind.Frog), Ct);
+        var pondJackpot = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(BanCaThiemThuRules.GameId, RoomKind.Frog), Ct);
         Assert.Equal(PostingStatus.Applied, (await db.Ledger.PostAsync(
             LedgerCommand.Create(IdempotencyKey.From("test:banca-jackpot:1"), TransactionKind.Transfer, [new Posting(house, -1), new Posting(pondJackpot, 1)]),
             Ct)).Status);

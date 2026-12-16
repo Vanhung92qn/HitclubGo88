@@ -313,10 +313,11 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     về. Host phải xử ba sự kiện mới của ván: `PlaceTaken` (một ghế hết bài, ván còn), `NeverPlayedOut` (ghế cóng bị loại lúc người
     đầu về), và `TrickReset` khi không còn ai đỡ được nước của người vừa về (`Round.cs:283-323`). Host Sunwin hôm nay coi ghế hết
     bài đầu tiên là hết ván.
-  - **Não bot tính giá như LightBombs ở mọi bàn**: `ExpertBrain` (`PlayedOutRules`) và `SightSearch` (`Prices`). Lý do:
+  - **Não bot tính giá như LightBombs ở mọi bàn**, bằng luật của chính não (`BrainRules`, tầng họ, cùng số với LightBombs):
+    `ExpertBrain` (`BrainRules.PlayedOut`) và `SightSearch` (`BrainRules.Prices`). Lý do:
     `SeatMemory` chưa mang luật của bàn. Trước khi bật bot ở bàn bản khác, phải đưa `TienLenRules` của bàn vào não bot. Riêng
     Miền Nam, não còn phải biết:
-    - ván chơi tiếp tới khi đủ hạng (`ExpertBrain.PlayedOutRules` đang chơi tiếp theo kiểu người đầu về là hết);
+    - ván chơi tiếp tới khi đủ hạng (`BrainRules.PlayedOut` đang chơi tiếp theo kiểu người đầu về là hết);
     - lệnh cấm mở vòng bằng 4 đôi thông (`FourPairStraightMayLead`). Bộ sinh nước không hỏi luật thì có thể đề xuất nước đó và bị
       từ chối.
 - **Tiến Lên Đếm Lá 1** (hợp đồng khung của làn Phương ngữ):
@@ -2456,7 +2457,7 @@ Bước 3, đặt 2506 lên host (plan lead cổng duyệt 2026-12-14; nhánh `p
   số đo (tag `game`), store, lịch sử, người lái. Dây Sunwin (`AviatorSunPhungHosting`) chỉ nối 506. V573 đưa 2506 vào ĐÓNG: dòng lease và
   công tắc, không gì khác. Đóng thì người lái 2506 chỉ giữ lease, không mở ván.
   - Chưa có: dây đời B của Aviator (zone `MiniGame`, `aviatorPlugin`, lệnh 100000–100016), cần gạt điểm nổ và trang admin cho 2506,
-    hũ đời B (A20). Hằng 506 của trang admin và sảnh hũ trỏ `AviatorVersions.SunPhungGameId`.
+    hũ đời B (A20). Hằng 506 của trang admin và sảnh hũ trỏ `SunPhungRules.GameId`.
 
 ## 24. Lô Đề (gid 1005) — Lô Đề KHỚP, thêm Nuôi số; Siêu Tốc KHÁC: MD5
 

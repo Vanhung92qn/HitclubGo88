@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.BanCa.HaiThan;
@@ -14,7 +15,7 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// </summary>
 internal sealed class SimmsJsonBanCaDialect(IIdentityService identity) : IBanCaDialect
 {
-    public short GameId => BanCaVersions.HaiThanGameId;
+    public short GameId => BanCaHaiThanRules.GameId;
 
     /// <summary>The bundle's 1031 <c>gmId</c> (<c>GameId</c>, F9/T236/gfNetworkParser.js:69): "1999" (F9/T336/Config1999.js:27).</summary>
     public string? GameTag => "1999";

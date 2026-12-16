@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Npgsql;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
@@ -23,7 +24,7 @@ public sealed class JackpotPopResultsTests(PostgresFixture fixture)
         var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
-        Assert.True((await new AviatorJackpotAsker(db.App, AviatorVersions.SunPhungGameId).AskAsync(AviatorVersions.SunPhungGameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, SunPhungRules.GameId).AskAsync(SunPhungRules.GameId, 0, "admin:owner", null, Ct)).Stands);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(12), Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
 
@@ -55,7 +56,7 @@ public sealed class JackpotPopResultsTests(PostgresFixture fixture)
         JackpotStore.CloseRoundWithinAsync(
             connection,
             transaction,
-            AviatorVersions.SunPhungGameId,
+            SunPhungRules.GameId,
             round.Id,
             round.Gn,
             walletStake: 0,

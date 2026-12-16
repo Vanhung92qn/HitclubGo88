@@ -27,7 +27,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         SunPhungRules.Version);
 
     /// <summary>Classic (2506) on the same short schedule, its rules as the host's options take them.</summary>
-    private static readonly AviatorOptions ClassicShort = AviatorOptions.Of(AviatorVersions.ClassicGameId) with { Schedule = Short.Schedule };
+    private static readonly AviatorOptions ClassicShort = AviatorOptions.Of(ClassicRules.GameId) with { Schedule = Short.Schedule };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -233,7 +233,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
     public async Task A_closed_classic_driver_holds_its_lease_and_opens_no_round()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId, open: false);
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId, open: false);
         await using var driver = await StartedAsync(world, "host-a", crashRate: 200, ClassicShort);
 
         await Task.Delay(1_000, Ct);
@@ -252,7 +252,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var sunPhung = await AviatorWorld.CreateAsync(db, Ct);
-        var classic = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId);
         var player = await classic.Players.PlayerAsync(100_000, Ct);
         await using var sunPhungDriver = await StartedAsync(sunPhung, "host-a", crashRate: 130);
         await using var classicDriver = await StartedAsync(classic, "host-a", crashRate: 130, ClassicShort);

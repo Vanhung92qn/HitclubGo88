@@ -1,3 +1,4 @@
+using Games.Aviator.Classic;
 using Games.Lieng;
 using Games.SamLoc;
 using Games.TienLen;
@@ -273,7 +274,7 @@ internal static class SocketDialects
                 new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>()),
                 // Aviator Classic's row while its jackpot runs; its switch is read with its pool (docs/cong/go88/HOP-DONG-AVIATOR.md §8).
                 provider.GetRequiredService<AviatorClassicJackpot>().On
-                    ? provider.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId)
+                    ? provider.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId)
                     : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()

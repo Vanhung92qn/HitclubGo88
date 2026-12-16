@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.GameHost.Realtime;
@@ -11,13 +12,13 @@ namespace Platform.GameHost.Games.Aviator.Classic;
 /// <summary>
 /// Classic's own parts (docs/cong/go88/HOP-DONG-AVIATOR.md), over the family parts its gid has (<see cref="AviatorHosting.AddAviatorVersion"/>):
 /// its jackpot, which its rules have, so its driver requires it under the gid. Every family part it holds is game
-/// <see cref="AviatorVersions.ClassicGameId"/>'s. Requires the realtime services: the database door.
+/// <see cref="ClassicRules.GameId"/>'s. Requires the realtime services: the database door.
 /// </summary>
 internal static class AviatorClassicHosting
 {
     public static IServiceCollection AddAviatorClassic(this IServiceCollection services, IConfiguration configuration)
     {
-        const short GameId = AviatorVersions.ClassicGameId;
+        const short GameId = ClassicRules.GameId;
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
@@ -41,7 +42,7 @@ internal static class AviatorClassicHosting
     /// </summary>
     public static IServiceCollection AddAviatorClassicWire(this IServiceCollection services)
     {
-        const short GameId = AviatorVersions.ClassicGameId;
+        const short GameId = ClassicRules.GameId;
         return services
             .AddKeyedSingleton<ITaiXiuChat>(GameId, (provider, _) => new TaiXiuChatStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
             .AddSingleton<AviatorClassicNarrator>()

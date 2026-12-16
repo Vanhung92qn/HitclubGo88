@@ -1,5 +1,7 @@
 using System.Globalization;
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Npgsql;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Correctness;
@@ -22,9 +24,9 @@ public sealed class BanCaAdminVersionsMigrationTests(PostgresFixture fixture)
     /// <summary>Its end: V600 refuses a 2400 desk, which this test seeds (BanCaHaiThanLevelsMigrationTests).</summary>
     private const string V591 = "20261214061000_BanCaAdminVersions";
 
-    private const short ThiemThu = BanCaVersions.ThiemThuGameId;
+    private const short ThiemThu = BanCaThiemThuRules.GameId;
 
-    private const short HaiThan = BanCaVersions.HaiThanGameId;
+    private const short HaiThan = BanCaHaiThanRules.GameId;
 
     /// <summary>The tables of Bắn Cá's rooms and levers, the column each one's rows are listed by, and the column V591 drops (none but one).</summary>
     private static readonly (string Table, string Order, string Dropped)[] Tables =

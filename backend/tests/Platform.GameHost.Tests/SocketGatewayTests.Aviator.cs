@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Games.Aviator.SunPhung;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
@@ -877,10 +878,10 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await AviatorHostAsync(crashRate: 130, services: registered =>
         {
-            registered.AddKeyedSingleton(AviatorVersions.ClassicGameId, AviatorOptions.Of(AviatorVersions.ClassicGameId) with { Schedule = QuickAviatorRounds });
-            registered.AddKeyedSingleton<IRandomSource>(AviatorVersions.ClassicGameId, (_, _) => new CrashAt(130));
+            registered.AddKeyedSingleton(ClassicRules.GameId, AviatorOptions.Of(ClassicRules.GameId) with { Schedule = QuickAviatorRounds });
+            registered.AddKeyedSingleton<IRandomSource>(ClassicRules.GameId, (_, _) => new CrashAt(130));
         });
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ClassicRules.GameId, open: true, "the tests", "open for the tests", Ct));
         var watcher = await host.SignUpAsync("aviator017", "aviatorwire1");
         var other = await host.SignUpAsync("aviator018", "aviatorwire2");
         var session = (await host.Identity.AuthenticateAccessTokenAsync(other.Tokens.AccessToken, Ct))!;
@@ -891,7 +892,7 @@ public sealed partial class SocketGatewayTests
         await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
 
         // The other player's bet, in Classic's betting round, through Classic's own store.
-        var classic = host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorVersions.ClassicGameId);
+        var classic = host.Services.GetRequiredKeyedService<IAviatorRoundStore>(ClassicRules.GameId);
         long classicRound = 0;
         for (var tries = 0; classicRound == 0; tries++)
         {

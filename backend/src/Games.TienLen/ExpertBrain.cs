@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Games.TienLen.LightBombs;
 
 namespace Games.TienLen;
 
@@ -27,11 +26,6 @@ public sealed class ExpertBrain : ISeatBrain
 
     // The settlement is in stakes: one stake values every move as any other would.
     private const long Stake = 1;
-
-    // The rounds played out are priced as LightBombs prices them, whatever table the seat plays at: SeatMemory does not
-    // carry the table's rules yet. A table of another variant needs them handed to its brains first
-    // (docs/cong/SO-LUAT-NHOM-A.md §7). The instant wins are no part of it: a round played out is already dealt.
-    private static readonly TienLenRules PlayedOutRules = LightBombsRules.OtherRounds;
 
     // A round played out is over long before this; one that is not is a fault of the rules or of the baseline.
     private const int MostMoves = 400;
@@ -167,7 +161,7 @@ public sealed class ExpertBrain : ISeatBrain
         // Whether the play on the table was a chop changes who is paid for a chain, never what a seat pays; and every chop
         // is paid to its chopper under the rules this plays out by. So the play out need not know.
         var state = new RoundState(
-            PlayedOutRules, seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, onTableIsAChop: false, [], null);
+            BrainRules.PlayedOut, seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, onTableIsAChop: false, [], null);
         var played = memory.Played;
         var next = move;
         for (var moves = 0; ; moves++)

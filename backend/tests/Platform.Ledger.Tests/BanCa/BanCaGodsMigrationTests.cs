@@ -1,5 +1,7 @@
 using System.Reflection;
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -193,11 +195,11 @@ public sealed class BanCaGodsMigrationTests(PostgresFixture fixture)
     private static async Task SeedAsync(TestDatabase db)
     {
         var world = await BanCaWorld.CreateAsync(db, Ct);
-        await SwitchToggle.SetAsync(db, BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct);
+        await SwitchToggle.SetAsync(db, BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct);
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
 
-        await BanCaHaiThanTests.DragonPopAsync(world, BanCaVersions.ThiemThuGameId);
-        var (haiThanPlayer, _) = await BanCaHaiThanTests.DragonPopAsync(world, BanCaVersions.HaiThanGameId);
+        await BanCaHaiThanTests.DragonPopAsync(world, BanCaThiemThuRules.GameId);
+        var (haiThanPlayer, _) = await BanCaHaiThanTests.DragonPopAsync(world, BanCaHaiThanRules.GameId);
 
         // An order of Thiềm Thừ's room 3, taken by its player's pop.
         var lair = await world.DeskAsync(RoomKind.Dragon, Ct);

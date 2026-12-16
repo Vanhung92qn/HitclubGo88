@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,7 +23,7 @@ namespace Platform.Identity.Tests;
 /// </summary>
 public sealed partial class GenBBetHistoryTests
 {
-    private const short AviatorClassicGameId = AviatorVersions.ClassicGameId;
+    private const short AviatorClassicGameId = ClassicRules.GameId;
 
     [Fact]
     public async Task Aviator_classic_s_history_is_a_row_a_bet_of_an_ended_round_each_with_its_own_share_of_the_pop()

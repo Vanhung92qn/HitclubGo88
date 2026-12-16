@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Platform.Core.Time;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
@@ -78,11 +79,11 @@ internal sealed class AviatorClassicCommands(
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe),
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.Unsubscribe, QueueClass.Ordered, Unsubscriptions, RequiresLogin: true, unsubscribe),
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet,
-            new ZoneStake(_ => AviatorVersions.ClassicGameId, (_, words) => AviatorClassicFrames.Error(words))),
+            new ZoneStake(_ => ClassicRules.GameId, (_, words) => AviatorClassicFrames.Error(words))),
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.CashOut, QueueClass.Ordered, CashOuts, RequiresLogin: true, cashOut),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.Chat, QueueClass.Droppable, Chats, RequiresLogin: true, chat,
-            Chat: new ZoneChat(_ => AviatorVersions.ClassicGameId, (_, words) => AviatorClassicFrames.Error(words))),
+            Chat: new ZoneChat(_ => ClassicRules.GameId, (_, words) => AviatorClassicFrames.Error(words))),
         new(AviatorClassicWire.Zone, AviatorClassicWire.Plugin, AviatorClassicWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
     ];
 }
@@ -122,7 +123,7 @@ internal sealed class AviatorClassicSubscribeCommand(AviatorClassicNarrator narr
     {
         try
         {
-            return await database.BoundedAsync(token => switches.ReadAsync(AviatorVersions.ClassicGameId, token), cancellationToken) is { Open: true };
+            return await database.BoundedAsync(token => switches.ReadAsync(ClassicRules.GameId, token), cancellationToken) is { Open: true };
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
         {
@@ -156,10 +157,10 @@ internal sealed class AviatorClassicUnsubscribeCommand : IZoneCommandHandler, IZ
 /// round is the one <c>sid</c> names, while it takes bets; the client's own key is none: the store keys the bet by round, player and panel.
 /// </summary>
 internal sealed class AviatorClassicBetCommand(
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] IAviatorRoundStore store,
+    [FromKeyedServices(ClassicRules.GameId)] IAviatorRoundStore store,
     AviatorClassicNarrator narrator,
     DatabaseWork database,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
+    [FromKeyedServices(ClassicRules.GameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -243,7 +244,7 @@ internal static class AviatorClassicRate
         return node is JsonValue value
             && value.GetValueKind() == JsonValueKind.Number
             && value.TryGetValue<double>(out var wire)
-            && BetAdmission.TryReadAutoRate(wire, AviatorVersions.Of(AviatorVersions.ClassicGameId).Curve.Cap, out rate);
+            && BetAdmission.TryReadAutoRate(wire, AviatorVersions.Of(ClassicRules.GameId).Curve.Cap, out rate);
     }
 }
 
@@ -254,11 +255,11 @@ internal static class AviatorClassicRate
 /// shows as it did.
 /// </summary>
 internal sealed class AviatorClassicCashOutCommand(
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] IAviatorRoundStore store,
+    [FromKeyedServices(ClassicRules.GameId)] IAviatorRoundStore store,
     AviatorClassicNarrator narrator,
     DatabaseWork database,
     TimeProvider time,
-    [FromKeyedServices(AviatorVersions.ClassicGameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
+    [FromKeyedServices(ClassicRules.GameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -324,7 +325,7 @@ internal sealed class AviatorClassicCashOutCommand(
 /// <see cref="TaiXiuChatCommand.MaxLength"/> characters, one showable line; the narrator tells it, its writer's zones too. A blank line is
 /// dropped without a word, a long one refused in words.
 /// </summary>
-internal sealed class AviatorClassicChatCommand([FromKeyedServices(AviatorVersions.ClassicGameId)] ITaiXiuChat chat, DatabaseWork database)
+internal sealed class AviatorClassicChatCommand([FromKeyedServices(ClassicRules.GameId)] ITaiXiuChat chat, DatabaseWork database)
     : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)

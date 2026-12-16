@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Games.Volta.Balance;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
@@ -144,9 +145,9 @@ public static class ClientConfigEndpoints
             stakes = [.. stakes, .. (await cc30Slots.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), pool.BetLevel, pool.Amount))];
             // Bắn Cá: one entry, its larger jackpot (FullScreenGameItemView: the icon's one label); none while its switch is closed. The
             // icon of this client is Thiềm Thừ's, the version it plays.
-            if (await banCa.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, http.RequestAborted) is long fish)
+            if (await banCa.ReadIconPoolAsync(BanCaThiemThuRules.GameId, http.RequestAborted) is long fish)
             {
-                stakes = [.. stakes, new JackpotEntry(BanCaVersions.ThiemThuGameId, "400", 0, fish)];
+                stakes = [.. stakes, new JackpotEntry(BanCaThiemThuRules.GameId, "400", 0, fish)];
             }
 
             // A live game with a jackpot (305, 306): one entry, the Sunwin jackpot of its newest Dealer round; none while its switch is closed

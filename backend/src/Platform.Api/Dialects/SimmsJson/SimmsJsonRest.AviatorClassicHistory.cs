@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Jackpot;
@@ -30,8 +31,8 @@ internal static partial class SimmsJsonRest
     /// <summary>The version's reads under its game id: the history, and the ranking.</summary>
     private static void AddAviatorClassicHistory(IServiceCollection services) =>
         services.AddKeyedSingleton(
-            AviatorVersions.ClassicGameId,
-            (provider, _) => new AviatorHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), AviatorVersions.ClassicGameId));
+            ClassicRules.GameId,
+            (provider, _) => new AviatorHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), ClassicRules.GameId));
 
     private static async Task<BetHistoryReply> AviatorClassicBetsAsync(AviatorHistoryStore store, long playerId, int skip, int take, CancellationToken ct)
     {

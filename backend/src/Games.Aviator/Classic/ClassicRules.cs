@@ -8,6 +8,9 @@ namespace Games.Aviator.Classic;
 /// </summary>
 public static class ClassicRules
 {
+    /// <summary>The gen-B clients' plain plane (Go88, Hitclub; client gid 221): no feathers, a jackpot past ×1,000. 2000 + 506.</summary>
+    public const short GameId = 2506;
+
     /// <summary>
     /// The client's curve: <c>calHeSo(t)</c> is <c>Math.pow(Math.E, 6e-5 * t)</c>, t the milliseconds flown (Go88's
     /// T651/AviatorController.ts:645-647; Hitclub's AviatorController is the same). That is e^(0.06 · s) with no damping, written

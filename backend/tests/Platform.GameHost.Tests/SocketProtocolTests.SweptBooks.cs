@@ -88,7 +88,7 @@ public sealed partial class SocketProtocolTests
 
         public long LoginId { get; } = LoginId;
 
-        public short GameId => global::Games.BanCa.BanCaVersions.ThiemThuGameId;
+        public short GameId => global::Games.BanCa.ThiemThu.BanCaThiemThuRules.GameId;
 
         public int? KickCode { get; private set; }
 

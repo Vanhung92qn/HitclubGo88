@@ -84,7 +84,7 @@ public sealed class BanCaRules
         Rooms = [.. _plans.Keys.Order()];
     }
 
-    /// <summary>Every version's rules, each once, in the order of <see cref="BanCaVersions.All"/>.</summary>
+    /// <summary>Every version's rules, each once: a version is one line here, and its folder.</summary>
     public static IReadOnlyList<BanCaRules> All { get; } = [BanCaThiemThuRules.Rules, BanCaHaiThanRules.Rules];
 
     public short GameId { get; }

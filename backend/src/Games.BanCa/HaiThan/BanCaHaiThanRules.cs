@@ -8,6 +8,14 @@ namespace Games.BanCa.HaiThan;
 public static class BanCaHaiThanRules
 {
     /// <summary>
+    /// The gen-B portals' Bắn Cá, Hải Thần (Hitclub, Go88: bundle ktek_fish_1999, lobby id <c>ktf_1999</c>), named after its mini boss
+    /// Trấn Hải Thần (docs/cong/go88/HOP-DONG-BAN-CA.md): the canonical id 2400 the lead registered (docs/cong/README.md §5) — no client
+    /// sends it. Its rows come with V590, its switch closed; its rules with step B3 (its seven levels and its dragon jackpot's seed in
+    /// V600), its wire with step B4.
+    /// </summary>
+    public const short GameId = 2400;
+
+    /// <summary>
     /// Every kind the 1999 client draws that the server may send (the contract's §4.1): the multipliers of kinds 0–25 and 30 are
     /// Thiềm Thừ's (the auto-fire popup's labels, Info_HeSoCa.png); the speeds the client's × 1.005 (NodePoolConfig1999.js:12-285),
     /// four of them other than Thiềm Thừ's — kinds 4, 6, 13 and 16. The mini boss (33) moves with its parade (gfMiniBoss33.js:146-179):
@@ -118,7 +126,7 @@ public static class BanCaHaiThanRules
     /// images (gun1..gun7; the contract's §3.1): an eighth level draws none.
     /// </summary>
     public static BanCaRules Rules { get; } = new(
-        BanCaVersions.HaiThanGameId,
+        GameId,
         Kinds,
         Shapes,
         new Dictionary<RoomKind, WorldPlan>

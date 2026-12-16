@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.Aviator.Classic;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
@@ -103,7 +104,7 @@ internal static partial class SimmsJsonRest
             TrenDuoiHistory => Ranked(await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, take, ct)),
             // Aviator Classic's popup has the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
             AviatorClassicHistory => await AviatorClassicWinnersAsync(
-                services.GetRequiredKeyedService<AviatorHistoryStore>(AviatorVersions.ClassicGameId), calendar, today, query["date"].ToString(), take, ct),
+                services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), calendar, today, query["date"].ToString(), take, ct),
             _ => new TopReply(Ok, OkCode, "", []),
         };
     }

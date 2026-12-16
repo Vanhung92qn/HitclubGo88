@@ -24,7 +24,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        var classic = (await new GameSwitchStore(db.App).ReadAsync(AviatorVersions.ClassicGameId, Ct))!;
+        var classic = (await new GameSwitchStore(db.App).ReadAsync(ClassicRules.GameId, Ct))!;
         Assert.False(classic.Open);
         Assert.Equal("migration V573", classic.ChangedBy);
         Assert.Equal("|0", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') || '|' || epoch FROM game.lease WHERE game_id = 2506"));
@@ -38,7 +38,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
         Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 506") > 0);
 
         // Closed, the opening is refused in its own statement, whoever holds the lease.
-        var world = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId, open: false);
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId, open: false);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, 42, Ct));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_round WHERE game_id = 2506"));
@@ -53,7 +53,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var sunPhung = await AviatorWorld.CreateAsync(db, Ct);
-        var classic = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId);
         var player = await sunPhung.Players.PlayerAsync(100_000, Ct);
 
         var sunPhungLease = await sunPhung.LeaseAsync(cancellationToken: Ct);
@@ -99,7 +99,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var sunPhung = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
-        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         var sunPhungLease = await sunPhung.LeaseAsync(cancellationToken: Ct);
         var sunPhungRound = await sunPhung.OpenAsync(sunPhungLease, Ct);
         var order = await SetAsync(db, 250);
@@ -123,13 +123,13 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     /// rate and its bet lost; the other flies as drawn and pays.
     /// </summary>
     [Theory]
-    [InlineData(AviatorVersions.SunPhungGameId)]
-    [InlineData(AviatorVersions.ClassicGameId)]
+    [InlineData(SunPhungRules.GameId)]
+    [InlineData(ClassicRules.GameId)]
     public async Task Each_version_is_laid_by_its_own_auto_lose_dial_alone(short dialled)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var sunPhung = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
-        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: ClassicRules.GameId);
         var player = await classic.Players.PlayerAsync(100_000, Ct);
         await using (var dial = db.Admin.CreateCommand(
             $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES ({dialled}, true, 100, 'admin:owner')"))
@@ -164,7 +164,7 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
     public async Task Classic_reads_the_bird_down_before_the_settle_its_own_bets_only_and_the_stake_of_a_cash_out()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId);
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);

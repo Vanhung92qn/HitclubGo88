@@ -1,5 +1,7 @@
 using System.Globalization;
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -58,8 +60,8 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         var game = await BanCaWorld.CreateAsync(db, Ct);
         await OpenHaiThanAsync(db);
 
-        var (haiThanPlayer, haiThan) = await DragonPopAsync(game, BanCaVersions.HaiThanGameId);
-        var (thiemThuPlayer, thiemThu) = await DragonPopAsync(game, BanCaVersions.ThiemThuGameId);
+        var (haiThanPlayer, haiThan) = await DragonPopAsync(game, BanCaHaiThanRules.GameId);
+        var (thiemThuPlayer, thiemThu) = await DragonPopAsync(game, BanCaThiemThuRules.GameId);
         var haiThanOut = await game.Store.CloseAsync(haiThan.SessionId, Ct);
         await game.Store.CloseAsync(thiemThu.SessionId, Ct);
 
@@ -88,14 +90,14 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
                          WHERE a.kind = {(short)AccountKind.JackpotReal}
                          GROUP BY a.owner_id) AS j
                 """));
-        Assert.Equal(await game.Db.Ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon), Ct),
-            (await game.Store.ReadJackpotsAsync(BanCaVersions.HaiThanGameId, Ct))[RoomKind.Dragon]);
+        Assert.Equal(await game.Db.Ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(BanCaHaiThanRules.GameId, RoomKind.Dragon), Ct),
+            (await game.Store.ReadJackpotsAsync(BanCaHaiThanRules.GameId, Ct))[RoomKind.Dragon]);
 
         // What the lobbies and the jackpot history read: a version's own pops, never the other's.
-        Assert.Equal([haiThanPlayer.Id], await PopNoticesOfAsync(game, BanCaVersions.HaiThanGameId, db));
-        Assert.Equal([thiemThuPlayer.Id], await PopNoticesOfAsync(game, BanCaVersions.ThiemThuGameId, db));
-        Assert.Equal(1L, (await game.Store.ReadPopPageAsync(BanCaVersions.HaiThanGameId, (short)RoomKind.Dragon, [], 0, 5, Ct)).Total);
-        Assert.Equal(1L, (await game.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [], 0, 5, Ct)).Total);
+        Assert.Equal([haiThanPlayer.Id], await PopNoticesOfAsync(game, BanCaHaiThanRules.GameId, db));
+        Assert.Equal([thiemThuPlayer.Id], await PopNoticesOfAsync(game, BanCaThiemThuRules.GameId, db));
+        Assert.Equal(1L, (await game.Store.ReadPopPageAsync(BanCaHaiThanRules.GameId, (short)RoomKind.Dragon, [], 0, 5, Ct)).Total);
+        Assert.Equal(1L, (await game.Store.ReadPopPageAsync(BanCaThiemThuRules.GameId, (short)RoomKind.Dragon, [], 0, 5, Ct)).Total);
     }
 
     /// <summary>
@@ -133,9 +135,9 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         // Hải Thần's room 4 has the gods' two jackpots (V605), pots 79 and 39: its room's own, pot 0, still has no row.
         (short Game, RoomKind Room, string Key)[] roomless =
         [
-            (BanCaVersions.ThiemThuGameId, RoomKind.Normal, "banca:seed:1"),
-            (BanCaVersions.HaiThanGameId, RoomKind.Frog, "banca:seed:2400:4"),
-            (BanCaVersions.HaiThanGameId, RoomKind.Normal, "banca:seed::"),
+            (BanCaThiemThuRules.GameId, RoomKind.Normal, "banca:seed:1"),
+            (BanCaHaiThanRules.GameId, RoomKind.Frog, "banca:seed:2400:4"),
+            (BanCaHaiThanRules.GameId, RoomKind.Normal, "banca:seed::"),
         ];
         foreach (var (version, room, key) in roomless)
         {
@@ -196,7 +198,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var game = await BanCaWorld.CreateAsync(db, Ct);
-        var (_, hunter) = await DragonPopAsync(game, BanCaVersions.ThiemThuGameId);
+        var (_, hunter) = await DragonPopAsync(game, BanCaThiemThuRules.GameId);
 
         var session = await Assert.ThrowsAsync<PostgresException>(() => AsOwnerWithoutAsync(
             db, "game.banca_session", "trg_banca_session_guard", $"UPDATE game.banca_session SET game_id = 2400 WHERE id = {hunter.SessionId}"));
@@ -241,7 +243,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         var game = await BanCaWorld.CreateAsync(db, Ct);
         await OpenHaiThanAsync(db);
         var lair = await game.DeskAsync(RoomKind.Dragon, Ct);
-        var haiThanLair = await game.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
+        var haiThanLair = await game.Store.OpenDeskAsync(BanCaHaiThanRules.GameId, RoomKind.Dragon, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
         var (_, hunter) = await game.OpenAsync(Funds, lair.Id, 0, Ct);
         await game.WriteAsync(BanCaWorld.Batch(hunter, lair, 1, shots: [.. Enumerable.Range(1, 7).Select(id => new BanCaShot(id, Bullet))]), Ct);
         await game.WriteAsync(BanCaWorld.Batch(hunter, lair, 2, hits: [.. Enumerable.Range(1, 6).Select(n => Ball(n, n))]), Ct);
@@ -267,8 +269,8 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         var world = await CompactionWorld.PlayAsync(db);
         var game = await BanCaWorld.CreateAsync(db, Ct);
         await OpenHaiThanAsync(db);
-        var (_, haiThan) = await DragonPopAsync(game, BanCaVersions.HaiThanGameId);
-        var (_, thiemThu) = await DragonPopAsync(game, BanCaVersions.ThiemThuGameId);
+        var (_, haiThan) = await DragonPopAsync(game, BanCaHaiThanRules.GameId);
+        var (_, thiemThu) = await DragonPopAsync(game, BanCaThiemThuRules.GameId);
         await game.Store.CloseAsync(haiThan.SessionId, Ct);
         await game.Store.CloseAsync(thiemThu.SessionId, Ct);
 
@@ -298,7 +300,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
 
     /// <summary>Version 2400's switch opened, as an operator opens it.</summary>
     private static async Task OpenHaiThanAsync(TestDatabase db) =>
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaHaiThanRules.GameId, open: true, "the tests", "open for the tests", Ct));
 
     /// <summary>A new player's session at a new room-3 desk of <paramref name="gameId"/>: six balls, then the seventh pops its jackpot.</summary>
     internal static async Task<(TestPlayer Player, BanCaOpened Session)> DragonPopAsync(BanCaWorld game, short gameId)

@@ -7,6 +7,9 @@ namespace Games.BanCa.ThiemThu;
 /// </summary>
 public static class BanCaThiemThuRules
 {
+    /// <summary>Sunwin's Bắn Cá, Thiềm Thừ (bundle cc30-fish4-1993, the host lobby's <c>CA</c>, Define.ts:390): room 4 is the golden frog's.</summary>
+    public const short GameId = 400;
+
     /// <summary>
     /// Every kind the client can draw (docs/HOP-DONG-BAN-CA.md §5.7). A kind with no client config is dropped by the client
     /// (NodePoolConfig1993.ts:399-402), so nothing else may ever be spawned. The info page's ranges, in steps of ten: "x20~x60",
@@ -108,7 +111,7 @@ public static class BanCaThiemThuRules
     /// clock. The client draws bullets for levels 0..9 only (NodePoolConfig1993.ts:327-357): an 11th level crashes it.
     /// </summary>
     public static BanCaRules Rules { get; } = new(
-        BanCaVersions.ThiemThuGameId,
+        GameId,
         Kinds,
         Shapes,
         new Dictionary<RoomKind, WorldPlan>

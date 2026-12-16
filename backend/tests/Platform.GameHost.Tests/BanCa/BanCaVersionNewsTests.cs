@@ -1,4 +1,6 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Realtime;
@@ -16,15 +18,15 @@ public sealed class BanCaVersionNewsTests
     public void A_versions_news_reaches_its_own_sockets_only()
     {
         var sockets = new BanCaSockets(TimeProvider.System, NullLogger<BanCaSockets>.Instance);
-        var thiemThu = new NewsSocket(BanCaVersions.ThiemThuGameId, PlayerId: 1);
-        var haiThan = new NewsSocket(BanCaVersions.HaiThanGameId, PlayerId: 2);
-        var haiThanToo = new NewsSocket(BanCaVersions.HaiThanGameId, PlayerId: 3);
+        var thiemThu = new NewsSocket(BanCaThiemThuRules.GameId, PlayerId: 1);
+        var haiThan = new NewsSocket(BanCaHaiThanRules.GameId, PlayerId: 2);
+        var haiThanToo = new NewsSocket(BanCaHaiThanRules.GameId, PlayerId: 3);
         using var a = sockets.Join(thiemThu);
         using var b = sockets.Join(haiThan);
         using var c = sockets.Join(haiThanToo);
 
-        var haiThanPop = News(BanCaVersions.HaiThanGameId, 2_400);
-        var thiemThuMove = News(BanCaVersions.ThiemThuGameId, 400);
+        var haiThanPop = News(BanCaHaiThanRules.GameId, 2_400);
+        var thiemThuMove = News(BanCaThiemThuRules.GameId, 400);
         sockets.Jackpots(haiThanPop);
         sockets.Jackpots(thiemThuMove);
 

@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, bước 1 mục 1.4–1.5 (làn 1Y): bot Tiến Lên có luật riêng; bảng bản Bắn Cá, Aviator mỗi bản một dòng
+
+Nhánh `clean/step1y` (từ main `8b26c46e`). Chỉ đổi tên/chỗ; hành vi, byte trên dây, cấu hình, giá trị DB giữ nguyên.
+
+- **1.4 Bot Tiến Lên** — não bot không còn đọc bản Sunwin.
+  - Trước: `ExpertBrain` đánh tiếp ván bằng `LightBombsRules.OtherRounds`, `SightSearch` tính giá bằng `LightBombsRules.Prices`.
+  - Nay: `Games.TienLen/BrainRules.cs` (tầng họ, `internal`): `Prices` (đếm lá: heo đỏ 6, heo đen 3, ba đôi thông 6, tứ quý 10,
+    bốn đôi thông 10, cóng 26, ăn trắng 26, trần 100) và `PlayedOut` (sáu loại ăn trắng của ván sau ván đầu, chặt nào trả người chặt đó).
+  - Bằng chứng giá trị y hệt: `BrainRulesTests` — bảng giá so bằng record; mọi thuộc tính public của `TienLenRules` so từng cái (danh sách so
+    từng phần tử), đòi đã so ít nhất 5 giá trị. `SightSearchTests` so giá chặt với `BrainRules.Prices`.
+  - Đột biến: `fourOfAKind: 10` → `11` ⇒ `BrainRulesTests` đỏ (bảng giá khác); `EachChopper` → `LastChopper` trong `PlayedOut` ⇒ đỏ.
+  - Để lại cho bước 3.2 (lúc xoá `LightBombs/`): `BrainRulesTests` xoá cùng; `TestRounds.NoInstantWins` và `MaximumLossTests` (chứng minh
+    trần 100) đổi sang `BrainRules.Prices`; cref `LightBombs.LightBombsRules` ở `HeavyBombsRules.cs:5`; hằng `LightBombsGameId` và dòng của
+    nó trong `TienLenVariants.All`.
+- **1.5 Bảng bản** — bỏ một bản = xoá một dòng bảng + thư mục của bản.
+  - `SlotMachines.All` (`SlotMachine.cs`): ĐÃ một dòng mỗi bản, sáu bản Sunwin tự mang gid ⇒ **không đổi**. Hai hằng `KimCuongAnyTwoGid`,
+    `ThanTaiWildPopsGid` vẫn ở lớp bảng (bản giữ); không dời vì nhánh `game/slot2204` chưa gộp đang dùng `SlotMachines.ThanTaiWildPopsGid`.
+  - Bắn Cá: trước mỗi bản ở ba chỗ, hai tệp (hằng gid, `BanCaVersions.All`, `BanCaRules.All`). Nay mã chuẩn nằm ở luật của bản
+    (`BanCaThiemThuRules.GameId` 400, `BanCaHaiThanRules.GameId` 2400); `BanCaRules.All` là bảng duy nhất; `BanCaVersions.All` lấy id từ đó,
+    cùng thứ tự 400, 2400 (chuỗi SQL đối soát `BanCaJackpotOwnerRanges` không đổi).
+  - Aviator: trước mỗi bản ở ba chỗ (hằng, `All`, nhánh `switch` của `Find`). Nay mã chuẩn ở luật của bản (`SunPhungRules.GameId` 506,
+    `ClassicRules.GameId` 2506); `AviatorVersions` giữ một danh sách riêng (gid, luật), `All` và `Find` đọc từ đó.
+  - Dời hằng kéo theo đổi tham chiếu ở 12 tệp src và 41 tệp test (kịch bản thay nguyên token + thêm `using`; một chỗ viết đủ `global::` sửa tay).
+  - `HaiThanRulesTests` so `BanCaVersions.All` với `BanCaRules.All` — nay hiển nhiên đúng — nên đổi thành ghim `[400, 2400]` (thứ tự vào SQL
+    đối soát), như `AviatorVersionsTests` ghim `[506, 2506]`.
+  - Đột biến: đảo thứ tự `BanCaRules.All` ⇒ `HaiThanRulesTests` đỏ; dòng Sun Phụng mang luật Classic ⇒ `AviatorVersionsTests` đỏ.
+    Khôi phục bằng ghi tệp mới, build `--no-incremental`, xanh.
+- **Đánh đổi**: các họ bài (`TienLenVariants`, `LiengVariants`…) vẫn để hằng gid ở lớp bảng; Bắn Cá/Aviator nay để ở luật của bản. Bước 6
+  chọn một kiểu cho cả repo. `BanCaVersions.All` giờ dựng luật cả hai bản khi được đọc lần đầu (trước chỉ là hai số).
+- **Kiểm**: build `--no-incremental` 0 cảnh báo / 0 lỗi. Golden thành phần (gamehost, api, worker) ghi lại: không đổi dòng nào. Số bài
+  trước (main) → sau: Architecture 106 → 106; `*Composition*` GameHost 4 → 4, Api 4 → 4; `Games.TienLen.Tests` 475 → 476 (+1
+  `BrainRulesTests`); GameHost `*TienLen*` 119 → 119, `*Slot*` 134 → 134, `*BanCa*` 156 → 156, `*Aviator*` 50 → 50; `Games.Aviator.Tests` 167 → 167;
+  `Games.BanCa.Tests` 179 → 179 (2 bỏ qua, như main); `Games.Slots.Tests` 585 → 585.
+- **Cạm bẫy**:
+  - `dotnet test … -- --filter-class X --no-build`: mọi thứ sau `--` vào app test ⇒ `dotnet test` BUILD lại và app báo lỗi tham số, 0 bài
+    (exit 5). `--no-build` phải đứng trước `--`.
+  - GameHost `*Slot*` chạy song song đỏ vài bài (slot cc30, bot hũ) vì `53300: too many connections for role "platform_app"` (vai có `CONNECTION LIMIT 180`):
+    main 6 đỏ, nhánh 3 đỏ, cùng nguyên nhân. Chạy lại nhánh với `--max-threads 2`: 134/134 xanh.
+- **Tài liệu**: `THUAT-NGU.md` (sửa hai dòng Aviator, Bắn Cá; thêm một dòng cuối: `BrainRules`, bảng bản mỗi bản một dòng),
+  `cong/README.md` (dòng 2400), `cong/SO-LUAT-NHOM-A.md` (não bot ở §7, hằng 506).
+
 ## 2026-12-17 — Dọn Sunwin bước 1, mục 1.1–1.3 (làn 1X): phần nền Sunwin mà 2009, 2303, 2012 mượn dời về bản cổng hoặc tầng họ
 
 - **Việc gì:** bản cổng không còn mượn kiểu của bản chỉ-Sunwin. Sau này xoá bản Sunwin không phải chạm bản cổng. Chỉ đổi tên và

@@ -246,7 +246,7 @@ public sealed class BanCaHaiThanDeskTests
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
         var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaHaiThanWire(), Draws = draws };
-        return new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Normal, Seed, WorldStart, WorldStart, null), Room1, [], services, NullLoggerFactory.Instance, CancellationToken.None);
+        return new BanCaDesk(new BanCaDeskRow(1, BanCaHaiThanRules.GameId, RoomKind.Normal, Seed, WorldStart, WorldStart, null), Room1, [], services, NullLoggerFactory.Instance, CancellationToken.None);
     }
 
     /// <summary>Draws planned before each decision, each within its range, then always 0.</summary>

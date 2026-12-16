@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Games.BanCa;
 using Platform.Core.Time;
@@ -56,22 +57,22 @@ public sealed class BanCaBotKnobsTests
         Assert.False(Crowd(new FixedKnobs(Row(row => row with { PerDeskMost = 0 }))).Enabled);
 
         // Never above the configuration's.
-        var two = new BanCaCrowd(new BanCaVersion(BanCaVersions.ThiemThuGameId), new BanCaBotOptions(true, 2), Uses(), Calendar, new FixedKnobs(Row(row => row)));
+        var two = new BanCaCrowd(new BanCaVersion(BanCaThiemThuRules.GameId), new BanCaBotOptions(true, 2), Uses(), Calendar, new FixedKnobs(Row(row => row)));
         Assert.Equal(2, two.MostPerDesk);
     }
 
-    private static BanCaCrowd Crowd(FixedKnobs? knobs) => new(new BanCaVersion(BanCaVersions.ThiemThuGameId), new BanCaBotOptions(true, 3), Uses(), Calendar, knobs);
+    private static BanCaCrowd Crowd(FixedKnobs? knobs) => new(new BanCaVersion(BanCaThiemThuRules.GameId), new BanCaBotOptions(true, 3), Uses(), Calendar, knobs);
 
     // The seed's row of Bắn Cá (V441): 24 seats of 14 minutes, three a desk at most, no chat, no top.
     private static BotGameSettings Row(Func<BotGameSettings, BotGameSettings> change) => change(new BotGameSettings(
-        BanCaVersions.ThiemThuGameId, true, new CrowdPlace(24, 14), new CrowdPlace(0, 20), CrowdDay.Shared, 0, PerDeskMost: 3));
+        BanCaThiemThuRules.GameId, true, new CrowdPlace(24, 14), new CrowdPlace(0, 20), CrowdDay.Shared, 0, PerDeskMost: 3));
 
     private static CrowdUses Uses() => CrowdUses.From(new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             [CrowdUses.ReserveKey] = "60",
-            [$"{CrowdUses.UsesKey}:{BanCaVersions.ThiemThuGameId}:Seats:Size"] = "36",
-            [$"{CrowdUses.UsesKey}:{BanCaVersions.ThiemThuGameId}:Seats:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
+            [$"{CrowdUses.UsesKey}:{BanCaThiemThuRules.GameId}:Seats:Size"] = "36",
+            [$"{CrowdUses.UsesKey}:{BanCaThiemThuRules.GameId}:Seats:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
         })
         .Build());
 }
