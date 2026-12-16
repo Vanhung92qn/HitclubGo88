@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Lô Đề Siêu Tốc MD5 (2303): bản `Md5` của họ Lô Đề trên đời B (làn `lode2303`)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md` chat #7, plan lead gốc duyệt 16/12): game 2303 ← client 1005 (`mn_1005`), hợp đồng
+  `docs/cong/go88/HOP-DONG-LO-DE.md` mục 5–8. Nhánh `game/lode2303`; công tắc 2303 tạo ĐÓNG, lead mở sau deploy.
+- **Nghiệp vụ**:
+  - Kỳ 2303 rút bảng giải LÚC MỞ, kèm `commit_key` (32 ký tự, RNG mật mã) và `md5` của `#<mã kỳ>{<27 số nối "-">}<key>`. CHECK
+    `ck_lode_draw_commitment` giữ md5 khớp chuỗi; trigger cấm đổi md5 hay bảng giải về sau (GAM01 / GAM02).
+  - Trạng thái 0 "đã lên lịch", chỉ 2303: Nuôi số mua trước tới 20 kỳ, vé vào ký quỹ của kỳ (AK 26 / RK 13 sẵn có; không dùng AK 78 /
+    RK 40). Driver mở kỳ 0 (kể cả mở muộn, giữ vé). Quá giờ đóng mà chưa mở ⇒ huỷ-hoàn mọi vé trong một giao dịch (`ld:void:<kỳ>`).
+  - Một kỳ mở mỗi dòng: chỉ mục `uq_lode_draw_open_stream_md5` (chặn hai driver đua nhau).
+  - Set kết quả: bảng `game.lode_md5_result_set` (không FK) và hàm `SECURITY DEFINER game.admin_set_lode_md5_result` (chủ
+    `result_setter`, `backoffice_app` được gọi). Lệnh đặt vào kỳ MỞ KẾ TIẾP của dòng khi cần gạt bật. Chưa có endpoint, chưa có giao diện admin.
+  - Không lộ: trước khi quyết toán, `results`, `search`, `stats`, lịch sử và khung chào của socket chỉ có md5; bảng của kỳ mở bị bóc.
+  - Đối soát: kỳ trạng thái 0 là kỳ sống (ký quỹ = tổng vé; lịch của game). Trạng thái công tắc bỏ qua kỳ 0.
+  - Profile đời B gửi `lodeConfig.urlLodeSTMd5`, `urlSocketLodeSTMd5`; Caddyfile cổng đưa `/lodestmd5/*`, `/ws/lodestmd5` về gamehost.
+- **Tệp chính**:
+  - Lược đồ: `V680_lode_md5.sql`, `V681_lode_md5_validate.sql`, migration `20261220070000` / `20261220070100`.
+  - Mã game: `Games.LoDe/Md5/`, `Platform.Infrastructure/Games/LoDe/Md5/LoDeMd5Store.cs`, `Platform.GameHost/Games/LoDe/Md5/`.
+  - Sửa chung: `LoDeDrawStore.cs` (bán vào kỳ 0, huỷ kỳ 0), `LedgerReconciler.LoDe.cs`.
+- **Kiểm** (PG 55497, sau khi rebase lên main `72704889`): build `Platform.slnx` `--no-incremental` 0 lỗi 0 cảnh báo; 30 lớp, 358/358.
+  - Mới: `LoDeMd5CommitmentTests` 4/4, `LoDeMd5StoreTests` 6/6, `LoDeMd5DriverTests` 4/4, `LoDeMd5RestTests` 3/3, lớp kiểm triển khai
+    `DeployConsistencyTests` 27/27 (có `PortalLoDeMd5`).
+  - Lô Đề cũ: `LoDeDrawStoreTests` 22/22, `LoDeLeverTests` 8/8, `LoDeClassicStoreTests` 4/4, `LoDeReconciliationTests` 9/9,
+    `LoDeCompactionTests` 3/3, `LoDeSieuToc*` 37/37, `LoDeClassicDriverTests` 11/11, `LoDeResultAdminTests` 8/8.
+  - Chung: `RoundReconciliationTests` 50/50, `GameStatusCoverageTests` 1/1, `AdminDefinerTests` 13/13, `LedgerBypassTests` 18/18,
+    `CompactionForeignKeyTests` 3/3, `GameSwitchTests` 35/35, `DataRetentionTests` 14/14, `HostCheckTests` 31/31, `LiveMigrationTests`
+    16/16, `MigrationStreamTests` 8/8, `GameHostCompositionTests` 4/4, `GenerationBRestTests` 12/12, `PortalGameEndpointTests` 4/4,
+    `PlayerDetailAdminTests` 3/3.
+  - `python -B tools/doc_refs.py` sạch (76 game / 76 công tắc; đỏ trước khi thêm dòng 2303 vào danh mục).
+- **Đột biến** (mỗi phép đỏ đúng bài, khôi phục bằng ghi tệp mới):
+  - M1: bỏ vế md5 của `ck_lode_draw_commitment` ⇒ bài DB từ chối md5 sai đỏ.
+  - M2: bỏ nhánh kỳ 0 khỏi điều kiện huỷ ⇒ bài huỷ-hoàn ở kho và ở driver đỏ.
+  - M3: đối soát ký quỹ kỳ sống bỏ kỳ 0 ⇒ bài đối soát đỏ.
+  - M4: bảng của socket không bóc kỳ mở ⇒ bài "không lộ" đỏ.
+  - M5: driver không huỷ kỳ 0 lỡ giờ ⇒ bài driver đỏ.
+  - M6: bán vé chỉ vào kỳ mở ⇒ 3 bài kho, 2 bài driver, bài Nuôi số REST đỏ.
+  - M7: `ck_lode_draw_status` cho mọi game trạng thái 0 ⇒ bài DB đỏ.
+  - M8: chỉ mục một kỳ mở không UNIQUE ⇒ bài DB đỏ.
+  - M9, M10, M11: `results`, `search`, `stats` đọc cả kỳ mở ⇒ bài "không lộ" đỏ.
+- **Cạm bẫy, đánh đổi**:
+  - M8 và M11 lần đầu SỐNG. M8: kho tự kiểm `NOT EXISTS` trước khi chèn nên che chỉ mục; giờ test chèn thẳng kỳ mở thứ hai. M11: thống
+    kê đếm số hai chữ số nên không lộ khoá hay giải đặc biệt; giờ test đòi `stats` bằng `stats` của một dòng chưa có kỳ nào.
+  - Huỷ lần hai trả `true`: phát lại cùng khoá, không chuyển tiền.
+  - `OpenAsync` xét cửa sổ mở theo giờ của plan. Plan cũ sau khi dời giờ ⇒ `null` (test đọc lại plan từ dòng).
+  - Golden composition được chép vào `bin` lúc build: ghi lại golden rồi chạy `--no-build` vẫn đỏ. Phải build lại dự án test.
+  - Mã thắng/thua lịch sử: `WIN` khi tiền trả > 0; vé hoàn ghi `REFUND` (câu 6 chờ chủ). Lỗi chưa rõ kết quả của Nuôi số trả
+    `OUTCOME_UNKNOWN`: client không có chữ cho mã này, hiện "Có lỗi xảy ra".
+- **Còn**:
+  - Lô Đề 302 đời B (`vgld_1005`), `urlLode`, `listCSKHLoDe`; chat mục 9 trên socket mini.
+  - Endpoint và giao diện admin cho set kết quả 2303 (hàm SQL đã có).
+  - Quét socket khi đăng nhập lại (`ISweptSocketBook`) chưa nối cho socket 2303.
+  - Kỳ đầu chưa có kỳ nào quyết toán ⇒ `lr` rỗng: client có thể lỗi, chưa thử trên client thật.
+  - Vá client L1, L3, L8 (`VA-CLIENT.md`, chờ gói). E2E trên client thật: chưa chạy.
+- **Chờ chủ**: câu 2 (auto thua: đề xuất A, bản MD5 chỉ có set kết quả, md5 luôn khớp); câu 6 (nhãn vé hoàn).
+
 ## 2026-12-16 — Bầu Cua Bonus 3012 (gid client 97, `vgmn_97`) trên dây đời B: luật ô thưởng, V710–V711, host socket mini, lịch sử / BXH, admin (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #9; hợp đồng `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md`; lead gốc duyệt plan và trả lời 11 câu

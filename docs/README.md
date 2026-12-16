@@ -115,6 +115,7 @@ game có công tắc mà thiếu dòng.
 | Aviator (Sun Phụng) | 506 | [AVIATOR](HOP-DONG-AVIATOR.md) | [AVIATOR](THIET-KE-AVIATOR.md) | |
 | Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ, chưa có hũ), **chỉ cho cổng đời B**: client gửi 221; dây đời B chưa làm. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
 | Lô Đề · Lô Đề Nhanh | 302 · 303 | [LO-DE](HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) | |
+| Lô Đề Siêu Tốc MD5 — bản Hitclub/Go88, bản `Md5` của họ Lô Đề (rút bảng giải và công bố md5 lúc mở kỳ; Nuôi số mua trước kỳ chưa mở), **chỉ cho cổng đời B**: client 1005 (`mn_1005`), REST `/lodestmd5`, socket `/ws/lodestmd5`. Công tắc tạo đóng (V680). | 2303 | [go88/LO-DE](cong/go88/HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) · V680 (`LoDeMd5Store`) | |
 
 ### 3.2 Game bài và cờ
 
