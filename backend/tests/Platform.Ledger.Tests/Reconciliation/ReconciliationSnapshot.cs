@@ -53,6 +53,7 @@ BauCuaPositionsEqualTheirBets
 BauCuaRoundPaidEachPlayerItsReturn
 BauCuaRoundReturnsFollowItsDiceAndCells
 BauCuaPopSharedEveryWalletOnItsGate
+BauCuaFourCellsAlikeExactlyWhenPopped
 BauCuaGameKeepsItsSchedule
 XocDiaEndedRoundEscrowIsEmpty
 XocDiaLiveRoundEscrowHoldsItsBets
@@ -304,6 +305,7 @@ fb4ebad819fb SELECT r.id,
 12fbc6ab02b9 SELECT r.id,
 5a58124a87df SELECT r.id,
 f8f763964f57 SELECT p.id,
+a77e88652ed9 SELECT r.id,
 c93b6eae1a63 SELECT r.id,
 c0eb9028fe8e SELECT r.id,
 89b4c4734beb SELECT r.id,
@@ -540,6 +542,7 @@ BanCaPopPaidWhatItsJackpotHeld books
 BanCaRoarKilledWithinItsWorth books
 BanCaSessionHasOnlyItsTransactions books
 BauCuaEndedRoundEscrowIsEmpty books
+BauCuaFourCellsAlikeExactlyWhenPopped operational
 BauCuaGameKeepsItsSchedule operational
 BauCuaLiveRoundEscrowHoldsItsBets books
 BauCuaPopSharedEveryWalletOnItsGate books
