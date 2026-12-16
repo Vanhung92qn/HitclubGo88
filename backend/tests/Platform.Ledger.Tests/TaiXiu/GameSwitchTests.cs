@@ -85,6 +85,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Tố UncappedThreeStreets (2007, V607), closed too.
         // And Thần Tài WildPops (2204, V608), closed too.
         // And Xóc Đĩa SevenGates (2009, V585), closed too, with its lease row.
+        // And Keno TwentyOfEighty (2415, V690), closed too, with its lease row.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -368,6 +369,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Tố UncappedThreeStreets' (V607).
         // And Thần Tài WildPops' (V608).
         // And Xóc Đĩa SevenGates' (V585).
+        // And Keno TwentyOfEighty's (V690).
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
