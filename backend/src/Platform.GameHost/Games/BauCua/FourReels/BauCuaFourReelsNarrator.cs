@@ -571,16 +571,24 @@ internal sealed partial class BauCuaFourReelsNarrator(
         return read;
     }
 
-    /// <summary>
-    /// The results of the rounds before <paramref name="round"/>, oldest first, at most the soi cầu's — <paramref name="round"/>'s
-    /// own only once it is settled: the database shows a result from its reveal, the client from its 1407 — and the newest one's
-    /// four cells.
-    /// </summary>
+    /// <summary>The results and the newest finished round's cells a room shows while this narrator follows <paramref name="round"/> (<see cref="Shown"/>).</summary>
     private async Task<(ImmutableArray<BauCuaDice> Results, IReadOnlyList<int>? Cells)> ReadResultsAsync(BauCuaRoundRecord round, CancellationToken stop)
     {
         var newestFirst = await database.BackgroundAsync(token => history.ReadLastResultsAsync(BauCuaFourReelsWire.ResultsShown + 1, token), stop);
+        return Shown(newestFirst, round.Gn, round.Status == BauCuaRoundStatus.Settled);
+    }
+
+    /// <summary>
+    /// Of <paramref name="newestFirst"/> — the history's rounds past their reveal, newest first —, the results a room shows while the
+    /// round of <paramref name="roundGn"/> is followed, oldest first, at most the soi cầu's, and the newest one's four cells. That round's
+    /// own only once <paramref name="settled"/>: 🔴 the database shows a result from its reveal, the client from its 1407 (§13) — a host
+    /// that starts while the round is locked must not show it.
+    /// </summary>
+    internal static (ImmutableArray<BauCuaDice> Results, IReadOnlyList<int>? Cells) Shown(IReadOnlyList<BauCuaResultRecord> newestFirst, long roundGn, bool settled)
+    {
+        ArgumentNullException.ThrowIfNull(newestFirst);
         var finished = newestFirst
-            .Where(result => result.Gn != round.Gn || round.Status == BauCuaRoundStatus.Settled)
+            .Where(result => result.Gn != roundGn || settled)
             .Take(BauCuaFourReelsWire.ResultsShown)
             .ToList();
         IReadOnlyList<int>? cells = finished.Count > 0 && finished[0].Reels is { } reels ? Cells(reels) : null;
