@@ -1,6 +1,6 @@
 # Hợp đồng dây — Mậu Binh đời B (Go88, Hitclub; gid client 4 ↔ mã chuẩn 2004)
 
-Ngày: 2026-12-14 · Trạng thái: **lead cổng soát ĐẠT hướng 2026-12-14; L-M1–L-M4 đã trả lời (§18)**. Giai đoạn 1 của làn Game bài 2. Nội dung: dây trong bàn Mậu Binh của client
+Ngày: 2026-12-14 · Trạng thái: **lead cổng soát ĐẠT hướng 2026-12-14; L-M1–L-M4 đã trả lời (§18); D1–D5 đã làm 16/12 (§18, khối "Trạng thái")**. Giai đoạn 1 của làn Game bài 2. Nội dung: dây trong bàn Mậu Binh của client
 đời B, và chỗ khác hợp đồng Sunwin `../../HOP-DONG-MAU-BINH.md`.
 
 Luật của bản đời B đã xong trên main: bản `ScaledScoops`, mã chuẩn 2004, mọi host, công tắc đóng (bước M1–M4 của làn So luật A, SO-LUAT
@@ -410,3 +410,32 @@ cả gid 4 (L-M4; lead chuyển làn Client và làn Bàn game bài).
   biết trước sau đó để chứng minh socket còn sống); và một ván có `608` giữa lúc xếp vẫn tới `602` với tiền đúng luật 2004.
 - e2e client thật hai cổng (Hitclub qua giao diện; Go88 khi có bản build): vào bàn, xếp, Báo Binh được và bị từ chối, Xếp lại, vào lại giữa lúc
   xếp và ở pha kết quả.
+
+**Trạng thái (16/12, chat #5 đợt 3, nhánh `game/maubinh2004` trên `d8280613`; gói gửi lead "Prompt Game")**:
+- D1–D5 đã làm. Không migration (V580 có sẵn, công tắc 2004 vẫn đóng).
+  - D1: dòng 4 ↔ 2004 ở `SocketDialects.cs:139`. Host Sunwin không tới được 2004 (bài
+    `The_generation_b_wire_names_mau_binh_2004_by_the_clients_4_and_sunwins_wire_never_reaches_2004`).
+  - D2: dây chọn một lần theo host: `MauBinhGame(gameId, wire)` (`CardTableModules.cs:138`), `MauBinhRound._wire`. Lời từ chối:
+    `MauBinhFrames.DeclareRefused(TableWireKind)` (`MauBinhFrames.cs:87`), chữ `MauBinhWire.DeclareRefusedWords`; khung 2 là
+    `StillArrangingFrame` (`MauBinhFrameTypes.cs:63`), chỉ gửi khi ghế còn đang xếp: đọc trạng thái ghế của ván
+    (`MauBinhRound.RefusedDeclaration`, `MauBinhRound.cs:178`), không đọc lý do từ chối (lead duyệt 16/12). Dây Sunwin giữ nguyên byte.
+  - D3–D5: không đổi mã. Phần chung của khung bàn đời B đã thêm `As`, `pi`, `a`, `re` và không chạm `gS` 1 / 4 / 5; `608`, `10`, `11`
+    bỏ như M4.
+- Chốt kiểm (mục "Chốt kiểm khi nối" ở trên):
+  - Không PG: `MauBinhGenerationBFramesTests` (bảng gid; lời từ chối hai dây; `202` gS 1 / 4 / 4 / 5 có `As`, `a`, `pi`, không khoá
+    của "xếp bài mới"; `202` vào lại; `602`), `MauBinh/MauBinhGenerationBTests` (ván: từ chối lúc đang xếp, lúc đã xong, sau Báo Binh
+    được nhận; dây Sunwin; mọi khung khác giống nhau ở hai dây).
+  - PG (`GenerationBTablesOnPostgresTests.MauBinh.cs`), host Hitclub thật, dây JSON: (1) ván ba ghế + một người xem: `311` / `307` /
+    `300` dưới gid 4, `202` gS 1, `607` T 7000, `600` từng ghế, `606` / `608` / plugin `10` / `11` không ai nhận gì và socket còn trả
+    `303`, Báo Binh được, Báo Binh bị từ chối lúc đang xếp (hai khung) và lúc đã xong (chỉ lời), Xếp lại, `602` trên sổ: mX
+    1.960.000 / −880.000 / −1.120.000 ở mức 20.000, sổ cân; (2) vào lại lúc đang xếp: `lr` gid 4, `202` gS 4 `re` true, `cs` ở dòng
+    của mình theo lần `606` cuối, không ở dòng khác, chơi tiếp tới `602`.
+  - Đột biến: xem NHAT-KY 16/12.
+  - e2e không trình duyệt: `e2e/genb-maubinh-wire.mjs` (pha `cardswire`, `E2E_CARD_GID=4`), client đang phát hành (Hitclub `a4589828e`,
+    Go88 `41bdc9a86`): mỗi cổng 23 PASS, đối soát sạch — từ chối lúc đang xếp và lúc đã xong, Xếp lại, vào lại lúc đang xếp, `602` khớp
+    sổ. Đột biến bỏ `mgs` ⇒ đỏ đúng bước từ chối.
+- Chưa chép MB1 (re-freeze của bản client ứng viên, `c31d0c87` + `a4f1bebd` trên `archive/portal/rules-a-4`): lead chốt 16/12 bài test
+  phải khớp client đang phát hành. Chờ phát hành MB1 thì chép hai commit đó.
+- Còn mở:
+  - e2e qua giao diện (Hitclub; Go88 khi có bản build): xếp, Báo Binh được và bị từ chối, Xếp lại, vào lại giữa lúc xếp và ở pha kết quả.
+  - Mở 2004 trên cổng: việc của chủ (lead báo phế 2 % và mức giữ 432 × khi xin mở).

@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Mậu Binh 2004 trên dây đời B (chat #5 đợt 3, nhánh `game/maubinh2004`)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md`, dòng #5; plan lead "Prompt Game" duyệt 16/12, bước 1–4): nối dây đời B cho Mậu Binh 2004
+  (`ScaledScoops`, gid client 4), theo `docs/cong/go88/HOP-DONG-MAU-BINH.md` §18 (D1–D5, L-M1). Bước 0 (chép re-freeze MB1, `c31d0c87`
+  + `a4f1bebd`) KHÔNG làm: MB1 thuộc bản client ứng viên chủ chưa phát hành, bài test phải khớp client đang phát hành.
+- **Nghiệp vụ đổi** (chỉ dây đời B; dây Sunwin giữ nguyên byte; tiền không đổi cách tính; không migration, công tắc 2004 vẫn đóng):
+  - gid client 4 ↔ 2004 (`SocketDialects.cs:139`). Host Sunwin không tới được 2004.
+  - Báo Binh bị từ chối (L-M1): người báo nhận `{cmd:1, c:600, mgs:"Báo Binh không thành công!"}`; nếu ghế CÒN đang xếp thì thêm
+    `{cmd:603, uid, iar:false}` riêng nó (mở lại nút Xếp xong và Báo Binh). "Còn đang xếp" đọc từ trạng thái ghế của ván, không từ lý do
+    từ chối (lead duyệt). Ghế đã xếp xong chỉ nhận lời. Bàn không nhận gì.
+  - Dây chọn một lần theo host: `MauBinhGame(gameId, wire)` ← `CardTablesWire()`.
+- **Tệp chính**:
+  - `backend/src/Platform.Protocol/MauBinh/` (`MauBinhWire.cs`, `MauBinhFrames.cs`);
+  - `backend/src/Platform.GameHost/Games/MauBinh/` (`MauBinhFrameTypes.cs`, `MauBinhRound.cs`, `MauBinhGame.cs`);
+  - tệp chung với #4 Phỏm (chỉ thêm dòng): `CardTableModules.cs`, `SocketDialects.cs`, `SteerableGamesTests.cs`,
+    `GenerationBTablesOnPostgresTests.cs` (`PlannedDeals` thêm hàng chia của Mậu Binh);
+  - test mới: `MauBinhGenerationBFramesTests.cs`, `MauBinh/MauBinhGenerationBTests.cs`, `Tables/GenerationBTablesOnPostgresTests.MauBinh.cs`;
+  - e2e: `e2e/genb-maubinh-wire.mjs` (mới), `e2e/genb-local.mjs` (`E2E_CARD_GID=4`).
+- **Kiểm**: (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental` của cả `Platform.slnx`, 0 lỗi 0 cảnh báo)
+  - Trước đột biến, PG bật: mọi lớp `*MauBinh*`, `GenerationBTablesOnPostgresTests` (27 bài), `SteerableGamesTests`, `CardBot*`,
+    `GenerationBTableFramesTests`: 266/266.
+  - Lượt xanh cuối: lớp `*MauBinh*` + `GenerationBTableFramesTests` + `SteerableGamesTests` 89/89; `*mau_binh_2004*` 3/3 (hai ván PG +
+    bài bảng gid); `Platform.Architecture.Tests` 102/102.
+  - Đột biến (7 phép; mỗi phép chạy 61 bài của các lớp `*MauBinh*` rồi 3 bài `*mau_binh_2004*`). Số bài đỏ (lớp / `*mau_binh_2004*`):
+    - lời đời B bỏ `mgs` 3 / 1; `603 iar:false` cả cho ghế đã xếp xong 1 / 1; `603 iar:false` gửi cả bàn 1 / 1;
+    - lời Sunwin có `mgs` 4 / 0; dây Sunwin cũng gửi `603 iar:false` 2 / 0 (bài Sunwin không có ở PG đời B);
+    - bỏ dòng 4 ↔ 2004 1 / 3; bỏ `gr` của dòng có `rr` 1 / 1.
+  - e2e không trình duyệt `cardswire`, `E2E_CARD_GID=4` (khoá 18699; PG của làn; client đang phát hành: Hitclub `a4589828e`, Go88
+    `41bdc9a86`): mỗi cổng 23 bước PASS, đối soát của worker sạch, công tắc 2004 đóng lại như lúc vào. Ván ba ghế mức 20.000: hai lần
+    Báo Binh bị từ chối (đang xếp: lời + `603 iar:false`; đã xong: chỉ lời), Xếp lại, ghế thứ ba mất socket rồi vào lại (`lr` gid 4,
+    `202` `re:true` `gS` 4, `cs` theo lần `606` cuối), `602` khớp sổ (phế 4.800 = 2 % của 240.000). Đột biến bỏ `mgs` ⇒ e2e Hitclub đỏ đúng
+    bước "605 … while it arranges".
+- **Cạm bẫy**:
+  - Codec JSON viết chữ có dấu thành `\u00E1…`: so lời từ chối sau khi giải mã (như trang client), không so byte.
+  - `dn` là ô tên ghế hợp lệ của dòng `202`; D4 chỉ cấm `dn` trong dòng `602`.
+  - Mậu Binh liệt kê mọi mức trong `300` (`TableListing.EveryStake`): đừng chờ một dòng duy nhất như game một mức.
+  - `dotnet test … -- --report-trx` trên dự án không cài TrxReport: "Zero tests ran", exit 5 (lỗi bắt tay), không phải "xanh".
+  - Đếm bài theo lớp: `Platform.GameHost.Tests.exe -list methods -class "…"` (runner xUnit); `dotnet test -- --list-tests` chạy 0 bài.
+  - e2e của cổng thứ hai chờ khoá 18699 của làn khác (50 s) rồi chạy: hai làn chạy e2e cùng lúc là bình thường, không phải lỗi.
+
 ## 2026-12-16 — Slot lớn đời B: Thần Tài 2204 bước 2–5 — 1310 trước 1302, 1309 ở mọi nhánh, REST `vgs_204` / `204`, e2e trên client thật (nhánh `game/slot2204`, chat #1 đợt 3)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #1; plan `docs/cong/go88/THIET-KE-SLOT-LON.md` bước 2–5; lead gốc duyệt 16/12): đưa phần còn lại
