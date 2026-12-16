@@ -39,6 +39,11 @@ public sealed class RetiredNamesTests
     private static readonly (string Phrase, string Why)[] Phrases =
     [
         ("live gen-B snapshots", "the request budget of the gen-B Live snapshot under maintenance, retired with it (4fd9abdd)"),
+        ("PlayedOutRules", "the Tien Len brains play rounds out under their own rules, BrainRules.PlayedOut (cleanup step 1.4)"),
+        ("BanCaVersions.ThiemThuGameId", "a Ban Ca version's id is its rules' own, BanCaThiemThuRules.GameId (cleanup step 1.5)"),
+        ("BanCaVersions.HaiThanGameId", "a Ban Ca version's id is its rules' own, BanCaHaiThanRules.GameId (cleanup step 1.5)"),
+        ("AviatorVersions.SunPhungGameId", "an Aviator version's id is its rules' own, SunPhungRules.GameId (cleanup step 1.5)"),
+        ("AviatorVersions.ClassicGameId", "an Aviator version's id is its rules' own, ClassicRules.GameId (cleanup step 1.5)"),
     ];
 
     /// <summary>Folders not read: the migration history, replayed on every new database as it was written.</summary>

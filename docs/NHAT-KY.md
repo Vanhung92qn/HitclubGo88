@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-17 — Dọn Sunwin, bước 1 mục 1.4–1.5 (làn 1Y): bot Tiến Lên có luật riêng; bảng bản Bắn Cá, Aviator mỗi bản một dòng
 
-Nhánh `clean/step1y` (từ main `8b26c46e`). Chỉ đổi tên/chỗ; hành vi, byte trên dây, cấu hình, giá trị DB giữ nguyên.
+Nhánh `clean/step1y` (làm trên main `8b26c46e`, rebase lên `ed3c6960` sau khi lead gộp bước 0 và 1X). Chỉ đổi tên/chỗ; hành vi, byte trên dây, cấu hình, giá trị DB giữ nguyên.
 
 - **1.4 Bot Tiến Lên** — não bot không còn đọc bản Sunwin.
   - Trước: `ExpertBrain` đánh tiếp ván bằng `LightBombsRules.OtherRounds`, `SightSearch` tính giá bằng `LightBombsRules.Prices`.
@@ -30,12 +30,16 @@ Nhánh `clean/step1y` (từ main `8b26c46e`). Chỉ đổi tên/chỗ; hành vi,
     đối soát), như `AviatorVersionsTests` ghim `[506, 2506]`.
   - Đột biến: đảo thứ tự `BanCaRules.All` ⇒ `HaiThanRulesTests` đỏ; dòng Sun Phụng mang luật Classic ⇒ `AviatorVersionsTests` đỏ.
     Khôi phục bằng ghi tệp mới, build `--no-incremental`, xanh.
+- **`RetiredNamesTests`** thêm năm cụm từ đã nghỉ: `PlayedOutRules`, `BanCaVersions.ThiemThuGameId`, `BanCaVersions.HaiThanGameId`,
+  `AviatorVersions.SunPhungGameId`, `AviatorVersions.ClassicGameId` (cụm có tiền tố lớp: `ClassicGameId` trần còn là tên của Xóc Đĩa).
+  Đột biến: thêm comment `// AviatorVersions.ClassicGameId` vào `AviatorVersions.cs` ⇒ đỏ đúng dòng đó; khôi phục ⇒ 3/3 xanh.
 - **Đánh đổi**: các họ bài (`TienLenVariants`, `LiengVariants`…) vẫn để hằng gid ở lớp bảng; Bắn Cá/Aviator nay để ở luật của bản. Bước 6
   chọn một kiểu cho cả repo. `BanCaVersions.All` giờ dựng luật cả hai bản khi được đọc lần đầu (trước chỉ là hai số).
 - **Kiểm**: build `--no-incremental` 0 cảnh báo / 0 lỗi. Golden thành phần (gamehost, api, worker) ghi lại: không đổi dòng nào. Số bài
   trước (main) → sau: Architecture 106 → 106; `*Composition*` GameHost 4 → 4, Api 4 → 4; `Games.TienLen.Tests` 475 → 476 (+1
   `BrainRulesTests`); GameHost `*TienLen*` 119 → 119, `*Slot*` 134 → 134, `*BanCa*` 156 → 156, `*Aviator*` 50 → 50; `Games.Aviator.Tests` 167 → 167;
-  `Games.BanCa.Tests` 179 → 179 (2 bỏ qua, như main); `Games.Slots.Tests` 585 → 585.
+  `Games.BanCa.Tests` 179 → 179 (2 bỏ qua, như main); `Games.Slots.Tests` 585 → 585. Sau rebase lên `ed3c6960`: build 0/0,
+  Architecture 109/109 (+3 là `RetiredNamesTests` của bước 0), Composition GameHost 4/4, Api 4/4.
 - **Cạm bẫy**:
   - `dotnet test … -- --filter-class X --no-build`: mọi thứ sau `--` vào app test ⇒ `dotnet test` BUILD lại và app báo lỗi tham số, 0 bài
     (exit 5). `--no-build` phải đứng trước `--`.
