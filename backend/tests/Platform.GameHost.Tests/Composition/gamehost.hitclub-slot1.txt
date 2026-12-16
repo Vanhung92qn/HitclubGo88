@@ -57,6 +57,8 @@ Platform.GameHost.Games.Aviator.AviatorMetrics [key 2506] #0: Singleton factory 
 Platform.GameHost.Games.Aviator.AviatorMetrics [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorMetrics
 Platform.GameHost.Games.Aviator.AviatorOptions [key 2506] #0: Singleton instance Platform.GameHost.Games.Aviator.AviatorOptions game 2506
 Platform.GameHost.Games.Aviator.AviatorOptions [key 506] #0: Singleton instance Platform.GameHost.Games.Aviator.AviatorOptions game 506
+Platform.GameHost.Games.Aviator.Classic.AviatorClassicJackpot #0: Singleton factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.GameHost.Games.Aviator.Classic.AviatorClassicJackpot
+Platform.GameHost.Games.Aviator.IAviatorJackpotClose [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.GameHost.Games.Aviator.IAviatorJackpotClose
 Platform.GameHost.Games.Aviator.IAviatorJackpotClose [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHosting -> Platform.GameHost.Games.Aviator.IAviatorJackpotClose
 Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungAutoCashOutCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungAutoCashOutCommand
 Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBetCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBetCommand
