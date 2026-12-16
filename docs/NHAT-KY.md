@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bầu Cua 2012, việc tiếp sau soát của lead: hai phép đối soát hũ, doc `forced` của hũ bản 2 (nhánh `game/baucua2012`)
+
+- **Việc**: ba việc lead giao sau khi gộp gói (main `ec039c5c`), mỗi việc một commit, kèm đột biến.
+  1. Phép sổ sách `BauCuaPopSharedEveryWalletOnItsGate` (`LedgerReconciler.BauCua.cs`): lần nổ đã nổ, từng người cược cửa nổ có đúng
+     một suất người thật bằng tổng cược của mình ở cửa đó; không có suất người thật cho ai khác. Cùng khuôn `RongHoPopSharedEveryWalletOnItsGate`.
+     Một luật cho mọi bản: 2012 chia cho mọi cược ở cửa nổ; 12/16 (bản 1) chỉ nổ ván không có vị thế, nên hai phía đều rỗng; 3012 không có hũ.
+  2. Phép **vận hành** `BauCuaFourCellsAlikeExactlyWhenPopped`: ván có bốn ô trùng cả bốn ⇔ lần nổ của ván đã nổ, và trùng đúng con của
+     cửa nổ. Đây là luật mà V640 không viết được trên dòng.
+  3. Doc của overload bản 2 `JackpotStore.CloseRoundWithinAsync`. Doc cũ ghi "chỉ huỷ khi có kết quả đặt"; doc mới nói rõ:
+     - năm game truyền cờ kết quả đặt;
+     - Keno tự huỷ trước khi gọi;
+     - 2012 luôn truyền `false` (L-B3/L-B4).
+- **Mức của phép 2**: chọn vận hành, nên không chặn nén sổ cái (`LedgerCompactor` chỉ dừng ở phép sổ sách). Lý do: bốn ô không chuyển
+  tiền; bể hũ và các suất đã có phép sổ sách. Phép lệch nghĩa là client chiếu một lần nổ không ai được trả, hoặc trả hũ mà không chiếu.
+- **Cách viết**: chỉ mục `ux_jackpot_pop_round` (V031) bảo đảm mỗi ván có tối đa một lần nổ đã hỏi hoặc đã nổ. Vì vậy phép 2 chỉ là
+  `cửa nổ IS DISTINCT FROM cửa mà bốn ô cùng hiện`: khi không có cả hai, hai phía cùng là NULL. Cả hai phép nối lần nổ với ván theo cả `id`
+  lẫn `game_id`. Phép 1 đọc khi ván còn giữ: nén (V590) xoá ván cùng cược, nên không dùng `EXISTS` cược để lọc. Một ván còn giữ mà mất cược
+  thì bị báo, không bị bỏ qua.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lần xanh cuối dựng `--no-incremental`):
+  - Phép 1:
+    - bỏ người đầu của mỗi cửa: 4/4 đỏ;
+    - chia cửa Cá cho cả cửa Cua: 4/4 đỏ;
+    - phép đếm cả suất khách ảo: bài kho có tên ảo đỏ.
+  - Phép 2:
+    - đặt ba trong bốn ô: ván nổ sạch đỏ;
+    - đặt ô khi lệnh nổ bị huỷ: 1/8 đỏ;
+    - bỏ điều kiện "đúng cửa": 1/8 đỏ.
+  - Việc 3: luồn "có kết quả đặt" vào `forced` của 2012 ⇒ bài L-B4 của kho đỏ, 1/5.
+- **Ảnh chụp đối soát**: ghi lại sau mỗi phép, mỗi lần một commit riêng (+3 dòng mỗi lần; 733 → 739). `ReconciliationTiming` không có
+  danh sách câu cần sửa.
+- **Cạm bẫy**: bài cho phép 2 làm hỏng ô bằng chủ DB, tắt trigger (`GAM02` cấm đổi kết quả sau khi khoá ván). `ck_baucua_round_four_reels`
+  chỉ cấm bốn ô trùng khi ván còn mở (trạng thái 1), nên ván đã khoá vẫn ghi được bốn ô trùng. Chính phép này phải bắt chỗ đó.
+
 ## 2026-12-16 — Bầu Cua 2012 (game-dot3 #3): bản `FourReels` của Hitclub/Go88, bốn ô slot, hũ bản 2, dây đời B (nhánh `game/baucua2012`)
 
 - **Việc**: plan B1–B7 (lead gốc duyệt 16/12) theo `cong/go88/HOP-DONG-BAU-CUA.md` §19: Bầu Cua đời B, gid client 14 ↔ mã chuẩn 2012, một
