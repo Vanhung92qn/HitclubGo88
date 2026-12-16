@@ -12,7 +12,8 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's lever on Aviator's crash and its board (AviatorCrashAdmin over V202), connected as backoffice_app: for the round
 /// running, an order before its flight and a move in flight, refused between two rounds and within a second of the bird, refused
-/// while public sign-up is open, every path audited. What the take-off and the settlement do with it is proved against the store
+/// while public sign-up is open, each refusal of the database by its own reason (a rate past its ceiling, a popping round), every path
+/// audited. What the take-off and the settlement do with it is proved against the store
 /// (AviatorLeverTests).
 /// </summary>
 public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
@@ -63,6 +64,28 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'closed'"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'soon'"));
+    }
+
+    [Fact]
+    public async Task A_rate_past_the_databases_ceiling_and_a_popping_round_are_refused_by_their_own_reason_and_audited_as_such()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var round = await h.OpenRoundAsync(gn: 7, flying: true);
+
+        // The database's ceiling below the rate: refused for the rate — not a closed round.
+        await h.OwnerAsync("UPDATE game.aviator_version SET ordinary_ceiling = 500 WHERE game_id = 506");
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Rate), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 700, actor, "smokeadmin", null, Ip, Ct));
+
+        await h.OwnerAsync("UPDATE game.aviator_version SET ordinary_ceiling = 10000 WHERE game_id = 506");
+        await h.OwnerAsync($"UPDATE game.aviator_round SET jackpot = true WHERE id = {round}");
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Jackpot, 7), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 700, actor, "smokeadmin", null, Ip, Ct));
+
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = 900"));
+        Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'rate'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'jackpot' AND (detail->>'gn')::bigint = 7"));
+        Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused'"));
     }
 
     [Fact]

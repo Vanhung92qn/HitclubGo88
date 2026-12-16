@@ -989,6 +989,7 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
     else if (r.error === 'soon') toast('err', 'Mốc đó quá sát máy bay: phải cách hiện tại ít nhất 1 giây.')
     else if (r.error === 'closed') toast('err', 'Không có ván nào nhận lệnh lúc này: chờ ván mới rồi đặt lại.')
     else if (r.error === 'jackpot') toast('err', 'Ván này đang nổ hũ: không đổi điểm nổ giữa chuyến được.')
+    else if (r.error === 'rate') toast('err', 'DB từ chối mức này: trần điểm nổ của game trong DB khác trần của trang quản trị.')
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
     else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
     else toast('err', 'Không đặt được điểm nổ.')
@@ -1213,7 +1214,7 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
         </div>
 
         <div className="avc-panel avc-jackpot reveal d2">
-          <PanelTitle aside={jackpot ? <span className="avc-dim">mầm {compact(jackpot.seed)} · góp {(jackpot.contributionBps / 100).toFixed(2)}%</span> : null}>Hũ Aviator</PanelTitle>
+          <PanelTitle aside={jackpot ? <span className="avc-dim">{jackpot.on ? 'đang bật' : 'đang tắt'} · mầm {compact(jackpot.seed)} · góp {(jackpot.contributionBps / 100).toFixed(2)}%</span> : null}>Hũ Aviator</PanelTitle>
           {jackpot ? (
             <>
               <div className="avc-jp-bar">
@@ -1223,7 +1224,13 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
                 Ván có lệnh nổ: máy bay qua <b>{rateText(JACKPOT_RATE)}</b> là nổ hũ
               </p>
               <div className={`avc-jp-state${round?.jackpot ? ' on' : ''}`}>{round?.jackpot ? 'Ván này nổ hũ' : 'Ván này không nổ hũ'}</div>
-              <button type="button" className="avc-btn gold" disabled={busy || !betting || askWaiting !== null} onClick={() => void popJackpot()}>
+              <button
+                type="button"
+                className="avc-btn gold"
+                disabled={busy || !jackpot.on || !betting || askWaiting !== null}
+                title={jackpot.on ? undefined : api.JACKPOT_OFF_WORDS}
+                onClick={() => void popJackpot()}
+              >
                 {askWaiting ? `Đã hẹn nổ ván #${askWaiting.gn}` : 'Nổ hũ ván này'}
               </button>
               <p className="avc-hint">

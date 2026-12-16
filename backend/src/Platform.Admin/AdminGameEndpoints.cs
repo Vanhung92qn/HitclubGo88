@@ -942,7 +942,11 @@ public static class AdminGameEndpoints
             AviatorCrashSetResult.Moved => TypedResults.Ok(new AviatorCrashResponse("flight", outcome.Gn, outcome.FromRate)),
             AviatorCrashSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
             AviatorCrashSetResult.TooSoon => AdminHttp.Error(StatusCodes.Status409Conflict, "soon"),
-            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+            AviatorCrashSetResult.Jackpot => AdminHttp.Error(StatusCodes.Status409Conflict, "jackpot"),
+            // The database's ceiling is not this host's: said so, not as a closed round.
+            AviatorCrashSetResult.Rate => AdminHttp.Error(StatusCodes.Status409Conflict, "rate"),
+            AviatorCrashSetResult.Disabled => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+            _ => throw new InvalidOperationException($"No answer for {outcome.Result}."),
         };
     }
 

@@ -2,10 +2,12 @@ using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Games.Aviator;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -27,6 +29,15 @@ public enum AviatorCrashSetResult
 
     /// <summary>In flight, a point less than a second ahead of the bird.</summary>
     TooSoon,
+
+    /// <summary>In flight, a round that pops its jackpot: its crash is the jackpot's, never moved.</summary>
+    Jackpot,
+
+    /// <summary>
+    /// The database refused the rate the host let through: its version's ceiling (game.aviator_version) is not the host's
+    /// (<see cref="CrashLevers.IsCrashRate"/>). Said by its name, never as a closed round.
+    /// </summary>
+    Rate,
 }
 
 /// <summary>What a set came to; <paramref name="Gn"/> is the round it is for (or was refused for), <paramref name="FromRate"/> what a moved crash was.</summary>
@@ -40,13 +51,27 @@ public sealed record AviatorCrashSetOutcome(AviatorCrashSetResult Result, long? 
 /// </summary>
 public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
-    /// <summary>The board, as one JSON document built by the read-only V202 gate.</summary>
+    /// <summary>
+    /// The board, as one JSON document built by the read-only V202 gate; its jackpot says whether it runs (<c>on</c>: JackpotSwitch, the
+    /// game's switch and sign-up closed — the setting the jackpot ask reads), so the page offers no ask the ask would refuse.
+    /// </summary>
     public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.aviator_admin_table($1)::text", connection);
         command.Parameters.Add(Smallint(gameId));
-        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+        var text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        if (text is null || JsonNode.Parse(text) is not JsonObject board)
+        {
+            return text ?? "null";
+        }
+
+        if (board["jackpot"] is JsonObject jackpot)
+        {
+            jackpot["on"] = JackpotSwitch.Read(configuration, gameId).On;
+        }
+
+        return board.ToJsonString();
     }
 
     /// <summary>
@@ -111,12 +136,21 @@ public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguratio
         var at = gn?.ToString(CultureInfo.InvariantCulture) ?? "null";
         if (answer.TryGetProperty("refused", out var refused))
         {
-            var soon = refused.GetString() == "soon";
+            // Each refusal by its own name (V670): a reason this host does not know is not a closed round — it throws, nothing written.
+            var reason = refused.GetString();
+            var result = reason switch
+            {
+                "closed" => AviatorCrashSetResult.Closed,
+                "soon" => AviatorCrashSetResult.TooSoon,
+                "jackpot" => AviatorCrashSetResult.Jackpot,
+                "rate" => AviatorCrashSetResult.Rate,
+                _ => throw new InvalidOperationException($"game.admin_set_aviator_crash refused for '{reason}', a reason this host does not know."),
+            };
             await BackofficeAudit.WriteAsync(
                 connection, transaction, actorUserId, "aviator.crash.set.refused", $"game:{gameId}",
-                $"{{\"crashRate\":{rate},\"gn\":{at},\"reason\":\"{(soon ? "soon" : "closed")}\"}}", ip, cancellationToken).ConfigureAwait(false);
+                $"{{\"crashRate\":{rate},\"gn\":{at},\"reason\":\"{reason}\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-            return new AviatorCrashSetOutcome(soon ? AviatorCrashSetResult.TooSoon : AviatorCrashSetResult.Closed, gn);
+            return new AviatorCrashSetOutcome(result, gn);
         }
 
         int? fromRate = answer.TryGetProperty("fromRate", out var from) ? from.GetInt32() : null;

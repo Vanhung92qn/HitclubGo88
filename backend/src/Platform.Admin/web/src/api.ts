@@ -1517,8 +1517,10 @@ export interface AviatorTable {
     endedAt: string
   }>
   // The jackpot (model A version 2, V203): the pool, and the newest asks — status 1 waiting for the take-off · 2 popped · 3 cancelled,
-  // with the reason; shares: how many it was shared to, realShares/realPaid the real players' part, paid by the house.
+  // with the reason; shares: how many it was shared to, realShares/realPaid the real players' part, paid by the house. on: whether it runs
+  // (JackpotSwitch: the game's jackpot switch and sign-up closed), as the ask reads it — the page offers no ask while it is off.
   jackpot: {
+    on: boolean
     amount: number
     seed: number
     contributionBps: number
