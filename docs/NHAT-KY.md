@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Lead: dựng lại VPS (cài lại OS), mở công tắc hai cổng, Live qua relay từ Sunwin
+
+- **Việc**: chủ cài lại VPS từ đầu (xoá sạch). Lead dựng lại ba khối riêng: edge (`C:\Edge`, Caddy 80/443 + TLS), Sunwin (`C:\Sunwin`),
+  hai cổng (repo này, `tools/vps.sh portal <cổng> init|deploy`). Mọi dữ liệu cũ mất: tài khoản, số dư, khoá relay.
+- **Cổng** (main `d519c3d0`, image `a4225e16`, game-probe PASS 79 mỗi cổng). Mở 22/79 công tắc mỗi cổng:
+  - như trước khi cài lại: 6, 100, 199, 206, 2005, 2007, 2100, 2202 và Live 313, 320–324, 328, 435;
+  - game gộp từ sau: 2004, 2008, 2009, 2204, 2303, 2422.
+  - Vẫn đóng: 2415 (chờ vá client K2), 3012 (chủ chọn bảng ô A/B), 2506 (gói 2–3), 2001/3001, 2400, 327, 2305/2306 (chờ phát hành client),
+    2002 và các Live khác.
+- **Live relay**: khoá mới cấp trên worker Sunwin (`live-relay-key add hitclub|go88`), đi thẳng vào `.env` của cổng, không hiện ra.
+  - Hiện vật: mỗi `.env` +97 byte, 2 dòng `LIVE_RELAY_`, CR 0, vẫn deploy:deploy 600.
+  - Worker cổng có `Live__Mode=Relay`. `max(session_id)` của cả 13 game ở hai cổng trùng với Sunwin. Con trỏ relay được ghi mới trong 1–2 s.
+  - `live_bet_round` của 8 game mở đã có ván mở và ván đã quyết toán. Log không có 401 hay "clock … ms off".
+- **Tài khoản**: `admin` (admin, TOTP mới) và người chơi `admingame` (tên hiển thị `chuphong`, tặng 100.000.000 xu qua sổ cái) trên mỗi cổng.
+- **Kiểm IP thật**: 4 lượt đăng nhập admin (Sunwin, Hitclub, Go88) đều ghi `audit.event.client_ip` là đúng một IP công khai, khác IP của VPS.
+  Chuỗi edge → cửa → host giữ IP thật.
+- **Cạm bẫy**:
+  - Image worker không có shell. Mật khẩu của `create-account` đọc bằng bash phía VPS, không qua `sh -c` trong container.
+  - Tên hiển thị phải khác tên đăng nhập (`DisplayNameSameAsUsername`), chỉ gồm a-z0-9, dài 6–15.
+  - Phép thử đăng nhập vai `live_monitor_reader` qua 127.0.0.1 trong container postgres là xanh giả (pg_hba của image tin cậy 127.0.0.1).
+    Thử qua mạng `platform_backend` (host `postgres`), kèm một lần sai mật khẩu phải bị từ chối.
+
 ## 2026-12-16 — Bài migration mở game bằng `ToggleAsync`, không bằng `SetAsync` (chat #8, chỉ mã test)
 
 - **Cạm bẫy**: `GameSwitchStore.SetAsync` đọc trạng thái bằng câu UNION qua bảng ván của MỌI game. Bài migration nào gieo dữ liệu bằng nó
