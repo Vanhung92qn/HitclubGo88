@@ -35,9 +35,20 @@ Mục mới nhất ở trên cùng.
 
   - Chỉ với kỳ 302/303 (chưa có dòng 2303), hai câu đối soát vẫn Seq Scan (330.014 và 330.015 dòng). Vế trạng thái 0 tự nó gây quét cả
     bảng, không cần có dòng 2303.
-- **Kiểm** (PG 55497, sau rebase lên main `79ddcc94`): KIEM_CHO
-- **Đột biến** (mỗi phép đỏ đúng bài, khôi phục bằng ghi tệp mới). M2 của mục dưới không còn áp được: câu huỷ kỳ 0 nay là câu riêng,
-  M2b thay nó.
+- **Kiểm** (PG 55497, sau rebase lên main `79ddcc94`): build `Platform.slnx` `--no-incremental` 0 lỗi 0 cảnh báo; 16 lớp, 171/171.
+  - Lô Đề MD5: `LoDeMd5CommitmentTests` 4/4, `LoDeMd5StoreTests` 8/8, `LoDeMd5PlanTests` 1/1, `LoDeMd5DriverTests` 4/4,
+    `LoDeMd5RestTests` 5/5.
+  - Mã chung đã sửa: `LoDeDrawStoreTests` 22/22, `LoDeReconciliationTests` 9/9, `ReconciliationTimingTests` 7/7,
+    `LoDeClassicDriverTests` 11/11, `LoDeSieuTocDriverTests` 6/6.
+  - Sau rebase: `GameSwitchTests` 35/35 (đếm 77: 76 của main với 3012, thêm 2303), `MigrationStreamTests` 8/8, `LiveMigrationTests` 16/16,
+    `GameHostCompositionTests` 4/4, `DeployConsistencyTests` 27/27, `PortalGameEndpointTests` 4/4 (`[2100, 2303, 3012]`).
+  - Golden Hitclub ghi lại bằng `HOST_COMPOSITION_RECORD`, commit riêng. Mỗi tệp thêm 20 dòng, dòng nào cũng tên LoDe; không bớt dòng
+    nào; các dòng khác chỉ đổi số `#N`. Golden Sunwin không đổi.
+  - `python -B tools/doc_refs.py` sạch (77 game / 77 công tắc).
+  - Xung đột rebase chỉ là hai bên cùng nối thêm vào một danh sách: migration (LoDeMd5 trước BauCuaBonus, theo mốc EF), game của cổng
+    (`SocketDialects`, `WireDialect`), thuật ngữ, VA-CLIENT, nhật ký. Giữ cả hai bên.
+- **Đột biến** (mỗi phép đỏ đúng bài, khôi phục bằng ghi tệp mới). Chạy trước khi rebase; các tệp bị đột biến giống hệt sau rebase
+  (so mã băm git). M2 của mục dưới không còn áp được: câu huỷ kỳ 0 nay là câu riêng, M2b thay nó.
   - M2b: câu huỷ kỳ 0 nhận trạng thái 1 thay vì 0 ⇒ 3 bài kho và bài huỷ của driver đỏ.
   - M12: câu mở kỳ không hỏi lease ⇒ host đã mất lease vẫn mở được kỳ, bài "mở chờ khoá dòng" đỏ (được kỳ, không được `null`).
   - M13: câu mở kỳ không hỏi `closes_at` ⇒ cùng bài đỏ (trigger ném GAM05 thay vì câu trả `null`).
