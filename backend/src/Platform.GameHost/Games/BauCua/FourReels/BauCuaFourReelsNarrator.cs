@@ -16,8 +16,8 @@ using static Platform.GameHost.Realtime.SocketConnection;
 namespace Platform.GameHost.Games.BauCua.FourReels;
 
 /// <summary>
-/// Tells the sockets in the generation-B Bầu Cua's room what happens to its rounds, on EVERY host — the classic version's narrator
-/// (BauCuaClassicNarrator), copied for the generation-B client's frames (docs/cong/go88/HOP-DONG-BAU-CUA.md §4–§11): it follows the
+/// Tells the sockets in the generation-B Bầu Cua's room what happens to its rounds, on EVERY host, in the generation-B client's
+/// frames (docs/cong/go88/HOP-DONG-BAU-CUA.md §4–§11): it follows the
 /// round as this host reads it (<see cref="BauCuaRoundView"/>) and the database — never another host — and offers each moment to
 /// the watchers of this host's sockets bound to the room (<see cref="BauCuaFourReelsWatcher"/>). Client source: BCC =
 /// subgames/baucua/scripts/T008/BauCuaController.ts.

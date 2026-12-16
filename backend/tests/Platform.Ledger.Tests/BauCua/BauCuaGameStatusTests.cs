@@ -6,7 +6,7 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.BauCua;
 
 /// <summary>
-/// The worker's <c>game-status</c> of Bầu Cua (game 16): its rounds are in game.baucua_round, not game.round. Read without
+/// The worker's <c>game-status</c> of Bầu Cua (game 2012): its rounds are in game.baucua_round, not game.round. Read without
 /// them, a running Bầu Cua said "no round", and the deploy's game probe failed on it once the game was opened (2026-10-15).
 /// Times are <see cref="BauCuaWorld.Schedule"/>'s: betting from 1 s to 21 s after the open, settled from 31 s, ended at 33 s.
 /// </summary>

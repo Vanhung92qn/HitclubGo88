@@ -1,9 +1,7 @@
 using Games.BauCua;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.BauCua.Bonus;
-using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.FourReels;
-using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 
@@ -16,8 +14,7 @@ namespace Platform.GameHost.Tests;
 internal static class NoBauCua
 {
     /// <summary>The family's versions as every host registers them: their gids.</summary>
-    public static IReadOnlyList<short> Versions { get; } =
-        [BauCuaLocThuOptions.GameId, BauCuaClassicOptions.GameId, BauCuaFourReelsOptions.GameId];
+    public static IReadOnlyList<short> Versions { get; } = [BauCuaFourReelsOptions.GameId];
 
     /// <summary>
     /// The versions only a portal's host registers (AddPortalGames): Bầu Cua Bonus (3012) on Hitclub and Go88. Every test host gets a
@@ -55,8 +52,8 @@ internal static class NoBauCua
 /// The round tests run on the real store, over PostgreSQL. It is the Bonus version's cells too (<see cref="IBauCuaBonusCells"/>), as
 /// the real store is: BauCuaBonusHosting reads them from the store under the version's key — and with no round, there is no cell.
 /// </summary>
-/// <param name="gameId">The version's gid: Lộc Thú's unless a test names another.</param>
-internal sealed class NoBauCuaRounds(short gameId = BauCuaLocThuOptions.GameId) : IBauCuaRoundStore, IBauCuaBonusCells
+/// <param name="gameId">The version's gid.</param>
+internal sealed class NoBauCuaRounds(short gameId) : IBauCuaRoundStore, IBauCuaBonusCells
 {
     public short GameId => gameId;
 

@@ -21,12 +21,11 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
     private const int Crab = (int)Animal.Crab;
 
     private static readonly Dice DeerDeerFish = new(Animal.Deer, Animal.Deer, Animal.Fish);
-    private static readonly BauCuaReels FishGourd = new(Animal.Fish, Animal.Gourd);
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
     private static readonly IConfiguration On = Settings(
-        ("Jackpot:Games:16:Enabled", "true"), ("Jackpot:Games:12:Enabled", "true"), ("Identity:RegistrationOpen", "false"));
+        ("Jackpot:Games:2012:Enabled", "true"), ("Identity:RegistrationOpen", "false"));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -36,14 +35,15 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await BettingWithReelsAsync(world, lease);
+        var round = await world.BettingAsync(lease, DeerDeerFish, Ct);
         using var output = new StringWriter();
         using var errors = new StringWriter();
 
-        var popping = PopAsync(db, On, output, errors, ["16", "--gate", "4", "--by", "owner", "--note", "thử"], Wait);
+        var popping = PopAsync(db, On, output, errors, ["2012", "--gate", "4", "--by", "owner", "--note", "thử"], Wait);
         await AskedAsync(db);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
-        // As in BauCuaJackpotTests: 1,000,000 shown staked adds 65,000; Crab's two names share 50,065,000 a quarter each way.
+        // 2012's pool (V640): 5,000,000; 1,000,000 shown staked adds 650 ten-thousandths, 65,000; Crab's two names share
+        // 5,065,000 a quarter and three quarters.
         var closed = await world.Store.CloseAsync(lease, round.Id, Shown(1_000_000, (Crab, 501, "anna", 10_000), (Crab, 502, "binh", 30_000), (Deer, 503, "chi", 5_000)), Ct);
         Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot!.Status);
 
@@ -51,43 +51,35 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         Assert.Equal(string.Empty, errors.ToString());
         var line = Parsed(output.ToString());
         Assert.True(line["ok"]!.GetValue<bool>());
-        Assert.Equal(16, line["game"]!.GetValue<int>());
+        Assert.Equal(2012, line["game"]!.GetValue<int>());
         var pop = line["pop"]!;
-        Assert.Equal((closed.Jackpot.Id, round.Id, round.Gn, Crab, "owner", "thử", "popped", 50_065_000L), (
+        Assert.Equal((closed.Jackpot.Id, round.Id, round.Gn, Crab, "owner", "thử", "popped", 5_065_000L), (
             pop["id"]!.GetValue<long>(), pop["roundId"]!.GetValue<long>(), pop["gn"]!.GetValue<long>(), pop["gate"]!.GetValue<int>(),
             pop["askedBy"]!.GetValue<string>(), pop["note"]!.GetValue<string>(), pop["status"]!.GetValue<string>(), pop["amount"]!.GetValue<long>()));
-        Assert.Equal("[4,4,4,4,4]", pop["results"]!.ToJsonString());
+        // The round's dice as drawn (Deer 0, Deer 0, Fish 3), then Crab on the four cells.
+        Assert.Equal("[0,0,3,4,4,4,4]", pop["results"]!.ToJsonString());
         Assert.Equal(
-            """[{"playerId":502,"name":"binh","stake":30000,"won":37548750},{"playerId":501,"name":"anna","stake":10000,"won":12516250}]""",
+            """[{"playerId":502,"name":"binh","stake":30000,"won":3798750},{"playerId":501,"name":"anna","stake":10000,"won":1266250}]""",
             line["shares"]!.ToJsonString());
     }
 
     [Fact]
-    public async Task An_ask_refused_at_once_cancelled_at_once_or_cancelled_at_its_close_prints_why_and_exits_5()
+    public async Task An_ask_refused_at_once_or_cancelled_at_its_close_prints_why_and_exits_5()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
         // No round taking bets: refused, nothing written — the reason as the operator reads it.
-        var (code, line, _) = await RunPopAsync(db, On, ["16", "--gate", "4", "--by", "owner"], Wait);
+        var (code, line, _) = await RunPopAsync(db, On, ["2012", "--gate", "4", "--by", "owner"], Wait);
         Assert.Equal(JackpotCommands.Refused, code);
-        Assert.Equal("""{"ok":false,"game":16,"reason":"Bầu Cua không có ván đang nhận cược (giữa hai ván, hoặc game đang đóng) — thử lại sau vài giây."}""", line);
+        Assert.Equal("""{"ok":false,"game":2012,"reason":"Bầu Cua không có ván đang nhận cược (giữa hai ván, hoặc game đang đóng) — thử lại sau vài giây."}""", line);
 
-        // A wallet bet in the round: written cancelled at once, the reason told.
-        var round = await BettingWithReelsAsync(world, lease);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, ((int)Animal.Fish, 1_000)));
-        (code, line, _) = await RunPopAsync(db, On, ["16", "--gate", "4", "--by", "owner"], Wait);
-        Assert.Equal(JackpotCommands.Refused, code);
-        Assert.Equal($"Ván #{round.Gn} đang có người thật cược — lệnh nổ bị huỷ, không tác dụng.", Parsed(line)["reason"]!.GetValue<string>());
-        Assert.Equal("cancelled", Parsed(line)["pop"]!["status"]!.GetValue<string>());
-
-        // An ask that stands, of a gate nobody of the virtual table was shown on: cancelled at the close.
-        var next = await NextBettingAsync(world, lease, round);
+        // An ask that stands, of a gate nobody stands on — no player's bet, nobody of the virtual table shown: cancelled at the close.
+        var next = await world.BettingAsync(lease, DeerDeerFish, Ct);
         using var output = new StringWriter();
         using var errors = new StringWriter();
-        var popping = PopAsync(db, On, output, errors, ["16", "--gate", "4", "--by", "owner"], Wait);
+        var popping = PopAsync(db, On, output, errors, ["2012", "--gate", "4", "--by", "owner"], Wait);
         await AskedAsync(db, status: 1);
         await world.ShiftAsync(next.Id, TimeSpan.FromSeconds(22), Ct);
         Assert.Equal(JackpotPopStatus.Cancelled, (await world.Store.CloseAsync(lease, next.Id, Shown(1_000_000, (Deer, 503, "chi", 5_000)), Ct)).Jackpot!.Status);
@@ -106,16 +98,16 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DeerDeerFish, Ct);
 
-        var (code, line, _) = await RunPopAsync(db, Settings(), ["16", "--gate", "4", "--by", "owner"], Wait);
-        Assert.Equal((JackpotCommands.NoJackpot, """{"ok":false,"game":16,"off":"Jackpot:Games:16:Enabled is not true"}"""), (code, line));
+        var (code, line, _) = await RunPopAsync(db, Settings(), ["2012", "--gate", "4", "--by", "owner"], Wait);
+        Assert.Equal((JackpotCommands.NoJackpot, """{"ok":false,"game":2012,"off":"Jackpot:Games:2012:Enabled is not true"}"""), (code, line));
 
         // Its switch on, sign-up not explicitly closed: off all the same.
-        (code, line, _) = await RunPopAsync(db, Settings(("Jackpot:Games:16:Enabled", "true")), ["16", "--gate", "4", "--by", "owner"], Wait);
+        (code, line, _) = await RunPopAsync(db, Settings(("Jackpot:Games:2012:Enabled", "true")), ["2012", "--gate", "4", "--by", "owner"], Wait);
         Assert.Equal(JackpotCommands.NoJackpot, code);
         Assert.StartsWith("public sign-up is open", Parsed(line)["off"]!.GetValue<string>(), StringComparison.Ordinal);
 
-        (code, line, _) = await RunPopAsync(db, Settings(("Jackpot:Games:14:Enabled", "true"), ("Identity:RegistrationOpen", "false")), ["14", "--gate", "1", "--by", "owner"], Wait);
-        Assert.Equal((JackpotCommands.NoJackpot, """{"ok":false,"game":14,"off":"no game family asks for this game"}"""), (code, line));
+        (code, line, _) = await RunPopAsync(db, Settings(("Jackpot:Games:99:Enabled", "true"), ("Identity:RegistrationOpen", "false")), ["99", "--gate", "1", "--by", "owner"], Wait);
+        Assert.Equal((JackpotCommands.NoJackpot, """{"ok":false,"game":99,"off":"no game family asks for this game"}"""), (code, line));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop"));
     }
 
@@ -124,9 +116,9 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
-        var round = await BettingWithReelsAsync(world, await world.LeaseAsync(cancellationToken: Ct));
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DeerDeerFish, Ct);
 
-        var (code, line, _) = await RunPopAsync(db, On, ["16", "--gate", "4", "--by", "owner"], TimeSpan.FromSeconds(1));
+        var (code, line, _) = await RunPopAsync(db, On, ["2012", "--gate", "4", "--by", "owner"], TimeSpan.FromSeconds(1));
 
         Assert.Equal(JackpotCommands.Undecided, code);
         var undecided = Parsed(line);
@@ -137,20 +129,20 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
 
     [Theory]
     [InlineData(new string[0], JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "4" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--by", "owner" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--gate", "4" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--by", "owner" }, JackpotCommands.PopUsage)]
     [InlineData(new[] { "sixteen", "--gate", "4", "--by", "owner" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "-1", "--by", "owner" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "4", "--gate", "3", "--by", "owner" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "4", "--by", "owner", "--force" }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "4", "--by", " " }, JackpotCommands.PopUsage)]
-    [InlineData(new[] { "16", "--gate", "6", "--by", "owner" }, "jackpot-pop: game 16 has gates 0 to 5")]
+    [InlineData(new[] { "2012", "--gate", "-1", "--by", "owner" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--gate", "4", "--gate", "3", "--by", "owner" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--gate", "4", "--by", "owner", "--force" }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--gate", "4", "--by", " " }, JackpotCommands.PopUsage)]
+    [InlineData(new[] { "2012", "--gate", "6", "--by", "owner" }, "jackpot-pop: game 2012 has gates 0 to 5")]
     public async Task Arguments_it_refuses_exit_4_with_the_usage_and_ask_nothing(string[] arguments, string told)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
-        await BettingWithReelsAsync(world, await world.LeaseAsync(cancellationToken: Ct));
+        await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DeerDeerFish, Ct);
 
         var (code, line, errors) = await RunPopAsync(db, On, arguments, Wait);
 
@@ -166,11 +158,11 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         using var errors = new StringWriter();
 
         var code = await JackpotCommands.PopAsync(
-            On, new JackpotStore(unreachable), [new BauCuaJackpotAsker(unreachable, [16, 12], [16])], ["16", "--gate", "4", "--by", "owner"], output, errors, Wait, TimeProvider.System, Ct);
+            On, new JackpotStore(unreachable), [new BauCuaJackpotAsker(unreachable, [2012], [2012])], ["2012", "--gate", "4", "--by", "owner"], output, errors, Wait, TimeProvider.System, Ct);
 
         Assert.Equal(JackpotCommands.CouldNotRun, code);
         Assert.Equal(string.Empty, output.ToString());
-        Assert.StartsWith("jackpot-pop could not run, so no pop was asked of game 16: ", errors.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("jackpot-pop could not run, so no pop was asked of game 2012: ", errors.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -178,32 +170,32 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
-        var round = await BettingWithReelsAsync(world, await world.LeaseAsync(cancellationToken: Ct));
-        Assert.True((await new BauCuaJackpotAsker(db.App, [16, 12], [16]).AskAsync(16, Crab, "owner", null, Ct)).Stands);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DeerDeerFish, Ct);
 
-        var (code, text, _) = await RunStatusAsync(db, On, ["16"]);
-        Assert.Equal(JackpotCommands.Done, code);
+        // Off: shown all the same, with why.
+        var (code, text, _) = await RunStatusAsync(db, Settings(), ["2012"]);
         var line = Parsed(text);
+        Assert.Equal((JackpotCommands.Done, false, "Jackpot:Games:2012:Enabled is not true"), (code, line["on"]!.GetValue<bool>(), line["off"]!.GetValue<string>()));
+        Assert.Equal(5_000_000L, line["pool"]!["amount"]!.GetValue<long>());
+        Assert.Empty(line["asks"]!.AsArray());
+
+        Assert.True((await new BauCuaJackpotAsker(db.App, [2012], [2012]).AskAsync(2012, Crab, "owner", null, Ct)).Stands);
+        (code, text, _) = await RunStatusAsync(db, On, ["2012"]);
+        Assert.Equal(JackpotCommands.Done, code);
+        line = Parsed(text);
         Assert.Equal((true, true), (line["ok"]!.GetValue<bool>(), line["on"]!.GetValue<bool>()));
         Assert.Null(line["off"]);
         var pool = line["pool"]!;
-        // V049: Lộc Thú's seed 50,000,000 and no cap.
-        Assert.Equal((50_000_000L, 50_000_000L, 650, true), (pool["amount"]!.GetValue<long>(), pool["seed"]!.GetValue<long>(), pool["contributionBps"]!.GetValue<int>(), pool["cap"] is null));
+        // V640: 2012's seed 5,000,000 and no cap.
+        Assert.Equal((5_000_000L, 5_000_000L, 650, true), (pool["amount"]!.GetValue<long>(), pool["seed"]!.GetValue<long>(), pool["contributionBps"]!.GetValue<int>(), pool["cap"] is null));
         var ask = Assert.Single(line["asks"]!.AsArray())!;
         Assert.Equal(("asked", round.Id, Crab), (ask["status"]!.GetValue<string>(), ask["roundId"]!.GetValue<long>(), ask["gate"]!.GetValue<int>()));
-
-        // Off: shown all the same, with why.
-        (code, text, _) = await RunStatusAsync(db, Settings(), ["12"]);
-        line = Parsed(text);
-        Assert.Equal((JackpotCommands.Done, false, "Jackpot:Games:12:Enabled is not true"), (code, line["on"]!.GetValue<bool>(), line["off"]!.GetValue<string>()));
-        Assert.Equal(5_000_000L, line["pool"]!["amount"]!.GetValue<long>());
-        Assert.Empty(line["asks"]!.AsArray());
 
         (code, text, _) = await RunStatusAsync(db, On, ["99"]);
         Assert.Equal(JackpotCommands.NoJackpot, code);
         Assert.False(Parsed(text)["ok"]!.GetValue<bool>());
 
-        (code, text, var errors) = await RunStatusAsync(db, On, ["16", "17"]);
+        (code, text, var errors) = await RunStatusAsync(db, On, ["2012", "17"]);
         Assert.Equal((JackpotCommands.CouldNotRun, string.Empty, JackpotCommands.StatusUsage), (code, text, errors.TrimEnd()));
     }
 
@@ -212,9 +204,9 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
     {
         Assert.Null(JackpotCommands.RefusesAnAccount(Settings(), ownerAccount: false));
         // A switch on with sign-up open runs nothing: nothing to guard.
-        Assert.Null(JackpotCommands.RefusesAnAccount(Settings(("Jackpot:Games:16:Enabled", "true")), ownerAccount: false));
+        Assert.Null(JackpotCommands.RefusesAnAccount(Settings(("Jackpot:Games:2012:Enabled", "true")), ownerAccount: false));
         Assert.Equal(
-            "the jackpot of game 12, 16 is on, and it pays no account but the owner's while sign-up is closed: add --owner-account if this account is the owner's",
+            "the jackpot of game 2012 is on, and it pays no account but the owner's while sign-up is closed: add --owner-account if this account is the owner's",
             JackpotCommands.RefusesAnAccount(On, ownerAccount: false));
         Assert.Null(JackpotCommands.RefusesAnAccount(On, ownerAccount: true));
     }
@@ -222,7 +214,7 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
     // ---- Helpers ----
 
     private static Task<int> PopAsync(TestDatabase db, IConfiguration configuration, TextWriter output, TextWriter errors, string[] arguments, TimeSpan wait) =>
-        JackpotCommands.PopAsync(configuration, new JackpotStore(db.App), [new BauCuaJackpotAsker(db.App, [16, 12], [16])], arguments, output, errors, wait, TimeProvider.System, Ct);
+        JackpotCommands.PopAsync(configuration, new JackpotStore(db.App), [new BauCuaJackpotAsker(db.App, [2012], [2012])], arguments, output, errors, wait, TimeProvider.System, Ct);
 
     // The exit code, what stdout printed (one line, its line break off; empty if nothing) and stderr.
     private static async Task<(int Code, string Line, string Errors)> RunPopAsync(TestDatabase db, IConfiguration configuration, string[] arguments, TimeSpan wait)
@@ -250,25 +242,6 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
 
     private static JackpotClose Shown(long virtualStake, params (int Gate, long Id, string Name, long Amount)[] stakes) =>
         new(virtualStake, stakes.GroupBy(stake => stake.Gate).ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)[.. gate.Select(stake => new JackpotStake(stake.Id, stake.Name, stake.Amount))]));
-
-    private static async Task<BauCuaRoundRecord> BettingWithReelsAsync(BauCuaWorld world, BauCuaLease lease)
-    {
-        var round = await world.Store.OpenAsync(lease, BauCuaWorld.Schedule, BauCuaWorld.MinimumStake, DeerDeerFish, FishGourd, Ct)
-            ?? throw new InvalidOperationException("The round did not open.");
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(2), Ct);
-        return round;
-    }
-
-    // Closes the round plainly, settles it, and opens the next past the end of the last.
-    private static async Task<BauCuaRoundRecord> NextBettingAsync(BauCuaWorld world, BauCuaLease lease, BauCuaRoundRecord round)
-    {
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
-        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(60), Ct);
-        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(60), Ct);
-        return await BettingWithReelsAsync(world, lease);
-    }
 
     // The command's ask is written (of that status, or of any).
     private static async Task AskedAsync(TestDatabase db, int? status = null)

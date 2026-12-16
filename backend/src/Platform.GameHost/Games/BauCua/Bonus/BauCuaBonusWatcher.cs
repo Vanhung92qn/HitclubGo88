@@ -7,10 +7,9 @@ namespace Platform.GameHost.Games.BauCua.Bonus;
 
 /// <summary>
 /// A minigame zone watching Bầu Cua Bonus, from its 23000 to its 23001 or the end of its session (<see cref="IZoneWatch"/>): what the
-/// narrator tells it waits here, by version, until the socket's work loop takes it in its turn. As Lộc Thú's watcher, of which it is
-/// a copy (CLAUDE.md §2: a version's parts are its own): a zone that fell behind — more than <see cref="MaxWaitingFrames"/> frames
-/// waiting, a turn that could not be queued, or a moment that waited past the time it may still be told — gets a fresh table (23000)
-/// in their place, never a close.
+/// narrator tells it waits here, by version, until the socket's work loop takes it in its turn. A zone that fell behind — more than
+/// <see cref="MaxWaitingFrames"/> frames waiting, a turn that could not be queued, or a moment that waited past the time it may still
+/// be told — gets a fresh table (23000) in their place, never a close.
 /// </summary>
 /// <remarks>
 /// Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped

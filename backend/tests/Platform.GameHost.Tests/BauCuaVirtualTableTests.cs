@@ -2,7 +2,7 @@ using Games.BauCua;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua;
-using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
@@ -12,10 +12,9 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Bầu Cua's virtual table (docs/THIET-KE-BAU-CUA.md §4.11; docs/THIET-KE-BOT-CHUNG.md §3.1) against the live table it is drawn
-/// to (§11): a pure plan every host draws alike, with the crowd's names the bot layer gives game 16 — about 100 people at the
-/// evening peak, 40 in the small hours, its seats changing as Sunwin's —, bets of the live table's shape, money that never
-/// goes below nothing, the seats the richest and never betting below the richest standing, payments by the game's own
-/// rule. Nothing here touches a database: the table writes nothing anywhere.
+/// to (§11): a pure plan every host draws alike, with the crowd's names the bot layer gives game 2012's seats, bets of the live
+/// table's shape, money that never goes below nothing, the seats the richest and never betting below the richest standing,
+/// payments by the game's own rule. Nothing here touches a database: the table writes nothing anywhere.
 /// </summary>
 public sealed class BauCuaVirtualTableTests
 {
@@ -27,9 +26,6 @@ public sealed class BauCuaVirtualTableTests
     /// <summary>21:00 in Vietnam: the evening peak (the audience full from 21 to 22h).</summary>
     private static readonly DateTimeOffset Peak = new(2026, 10, 15, 14, 0, 0, TimeSpan.Zero);
 
-    /// <summary>04:00 in Vietnam: the small hours.</summary>
-    private static readonly DateTimeOffset SmallHours = new(2026, 10, 15, 21, 0, 0, TimeSpan.Zero);
-
     /// <summary>
     /// The standing guests of these tests' rounds: 500 of the crowd's names, every round — more than the ~90 the bot layer gives
     /// at the peak, so that a few come rich enough to be brought below the seats.
@@ -38,17 +34,20 @@ public sealed class BauCuaVirtualTableTests
 
     private static readonly TimeSpan Window = RoundSchedule.Default.Betting;
 
+    /// <summary>The version's bot switches these tests read: 2012's section.</summary>
+    private const string Bots = BauCuaFourReelsOptions.BotsSection;
+
     [Fact]
     public void A_round_is_drawn_from_its_number_the_same_on_every_host()
     {
-        var once = BauCuaVirtualPlan.ForRound(777, Window, BauCuaLocThuNarrator.BetsTold, Eligible);
-        var again = BauCuaVirtualPlan.ForRound(777, Window, BauCuaLocThuNarrator.BetsTold, Eligible);
-        var next = BauCuaVirtualPlan.ForRound(778, Window, BauCuaLocThuNarrator.BetsTold, Eligible);
+        var once = BauCuaVirtualPlan.ForRound(777, Window, BauCuaFourReelsNarrator.BetsTold, Eligible);
+        var again = BauCuaVirtualPlan.ForRound(777, Window, BauCuaFourReelsNarrator.BetsTold, Eligible);
+        var next = BauCuaVirtualPlan.ForRound(778, Window, BauCuaFourReelsNarrator.BetsTold, Eligible);
 
         Assert.Equal(once.Guests, again.Guests);
         Assert.Equal(Text(once), Text(again));
         Assert.NotEqual(Text(once), Text(next));
-        Assert.Equal(BauCuaVirtualPlan.FramesOf(Window, BauCuaLocThuNarrator.BetsTold), once.Frames.Count);
+        Assert.Equal(BauCuaVirtualPlan.FramesOf(Window, BauCuaFourReelsNarrator.BetsTold), once.Frames.Count);
         Assert.Equal(49, once.Frames.Count);
     }
 
@@ -69,60 +68,11 @@ public sealed class BauCuaVirtualTableTests
         }
     }
 
-    /// <summary>
-    /// The table with the crowd's names as production gives them (docs/THIET-KE-BOT-CHUNG.md §3.1: Crowd:Reserve 15,000; game
-    /// 16's seats 14 names for ~14 minutes, its guests 90 × the hour's fullness for ~6.4): about 104 at the evening peak and 40
-    /// in the small hours, no name both at a seat and standing nor racing in the day's top, and the eight seats changing about
-    /// as Sunwin's live table's did — 0.62 a round (docs/THIET-KE-BAU-CUA.md §11) — over an hour of 32-second rounds.
-    /// </summary>
+    /// <summary>The table on with no name for game 2012 (Crowd:Uses:2012 unset): nobody at it, and the crowd says so.</summary>
     [Fact]
-    public async Task With_the_crowds_names_as_on_production_the_table_fills_as_the_live_one_and_its_seats_change_as_sunwins()
+    public async Task With_no_name_for_its_game_the_table_shows_nobody_and_says_so()
     {
-        var crowd = ProductionCrowd();
-        IReadOnlyList<CrowdIdentity> identities = [.. ProductionNames.Select(name => name.Identity)];
-
-        foreach (var (from, fewest, most) in new[] { (Peak, 92.0, 116.0), (SmallHours, 32.0, 48.0) })
-        {
-            var racers = CrowdNames.InUse(identities, 16, CrowdUseKind.Racers, from, ProductionUses, Calendar).Select(identity => identity.Id).ToHashSet();
-            var table = new BauCuaVirtualTable(crowd);
-            var people = 0;
-            var changes = new List<int>();
-            HashSet<long>? seated = null;
-            for (var r = 0; r < RoundsAnHour; r++)
-            {
-                var round = RoundAt(r + 1, from + (RoundLength * r), new Dice((Animal)(r % 6), (Animal)((r / 6) % 6), Animal.Crab));
-                var guests = await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken);
-                var atSeats = guests.Seats.Select(guest => guest.PlayerId).ToHashSet();
-                Assert.DoesNotContain(guests.Standing, guest => atSeats.Contains(guest.PlayerId));
-                Assert.DoesNotContain(guests.Seats.Concat(guests.Standing), guest => racers.Contains(guest.PlayerId));
-
-                table.Begin(round, round.Times.Betting, BauCuaLocThuNarrator.BetsTold, guests, []);
-                people += table.Guests.Count;
-                var now = table.Guests.OrderByDescending(guest => guest.Money).ThenBy(guest => guest.PlayerId)
-                    .Take(BauCuaVirtualTable.SeatCount).Select(guest => guest.PlayerId).ToHashSet();
-                if (seated is not null)
-                {
-                    changes.Add(now.Except(seated).Count());
-                }
-
-                seated = now;
-                table.Take(round, round.Times.Closes);
-                table.Close(round.Id);
-                table.Paid(round);
-            }
-
-            // Measured 2026-10-16: 99.9 and 42.5 people, 0.56 seat changes a round at either hour — the live table's 0.62 was
-            // counted over 29 of its rounds (±0.1).
-            Assert.InRange(people / (double)RoundsAnHour, fewest, most);
-            Assert.InRange(changes.Average(), 0.40, 0.85);
-        }
-    }
-
-    /// <summary>The table on with no name for game 16 (Crowd:Uses:16 unset): nobody at it, and the crowd says so.</summary>
-    [Fact]
-    public async Task With_no_name_for_game_16_the_table_shows_nobody_and_says_so()
-    {
-        var crowd = new BauCuaCrowd(BauCuaLocThuOptions.Production, Options(), CrowdUses.None, Calendar);
+        var crowd = new BauCuaCrowd(BauCuaFourReelsOptions.Production, Options(), CrowdUses.None, Calendar);
         crowd.Know([.. Enumerable.Range(1, 100).Select(id => new BauCuaCrowdName(1_000_000 + id, $"crowd{id}", Peak))]);
 
         var guests = await crowd.GuestsAtAsync(Round(1, new Dice(Animal.Crab, Animal.Crab, Animal.Crab)), TestContext.Current.CancellationToken);
@@ -130,13 +80,13 @@ public sealed class BauCuaVirtualTableTests
         Assert.True(crowd.Nameless);
         Assert.Empty(guests.Seats);
         Assert.Empty(guests.Standing);
-        Assert.False(new BauCuaCrowd(BauCuaLocThuOptions.Production, Options(enabled: false), CrowdUses.None, Calendar).Nameless);
+        Assert.False(new BauCuaCrowd(BauCuaFourReelsOptions.Production, Options(enabled: false), CrowdUses.None, Calendar).Nameless);
     }
 
     [Fact]
     public async Task The_guests_bet_as_the_live_table_did_and_never_beyond_their_money()
     {
-        // The guests production gives the evening's rounds: they come and go, and bring their money anew when they come back.
+        // The seats production gives the evening's rounds: they come and go, and bring their money anew when they come back.
         var crowd = ProductionCrowd();
         var table = new BauCuaVirtualTable(crowd);
         var bettors = new List<double>();
@@ -146,7 +96,7 @@ public sealed class BauCuaVirtualTableTests
         for (long gn = 1; gn <= 200; gn++)
         {
             var round = Round(gn, new Dice((Animal)(gn % 6), (Animal)((gn / 6) % 6), Animal.Gourd));
-            table.Begin(round, round.Times.Betting, BauCuaLocThuNarrator.BetsTold, await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken), []);
+            table.Begin(round, round.Times.Betting, BauCuaFourReelsNarrator.BetsTold, await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken), []);
             var before = table.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.Money);
             var bets = table.Take(round, round.Times.Closes).Concat(table.Close(round.Id)).ToList();
 
@@ -167,9 +117,9 @@ public sealed class BauCuaVirtualTableTests
             table.Paid(round);
         }
 
-        // The live table: 19 of its 43 bet a round (44 %), 4 entries a bettor (median), 1K/10K/5K the most told amounts,
-        // the gates about even by entries (Cua a little more). Guests with no money cannot bet: a little under 44 %.
-        Assert.InRange(bettors.Average(), 0.33, 0.50);
+        // The live table: 57 % of those with money bet a round, 4 entries a bettor (median), 1K/10K/5K the most told amounts,
+        // the gates about even by entries (Cua a little more). 2012's guests are its seats, every one with money: about 57 %.
+        Assert.InRange(bettors.Average(), BauCuaLiveShape.BetChance - 0.07, BauCuaLiveShape.BetChance + 0.07);
         Assert.InRange(entries.Order().ElementAt(entries.Count / 2), 3, 5);
         Assert.All(amounts.Keys, amount => Assert.Contains(amount, BauCuaLiveShape.EntryAmounts.Select(entry => entry.Amount)));
         Assert.Equal([1_000L, 10_000L, 5_000L], amounts.OrderByDescending(entry => entry.Value).Take(3).Select(entry => entry.Key));
@@ -189,7 +139,7 @@ public sealed class BauCuaVirtualTableTests
         for (long gn = 1; gn <= 40; gn++)
         {
             var round = Round(gn, new Dice((Animal)(gn % 6), (Animal)((gn / 6) % 6), Animal.Gourd));
-            table.Begin(round, round.Times.Betting, BauCuaLocThuNarrator.BetsTold, await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken), []);
+            table.Begin(round, round.Times.Betting, BauCuaFourReelsNarrator.BetsTold, await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken), []);
             // Half-way: some frames told, the rest to come.
             table.Take(round, round.Times.Betting + ((round.Times.Closes - round.Times.Betting) / 2));
             var money = table.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.Money);
@@ -362,17 +312,17 @@ public sealed class BauCuaVirtualTableTests
     [Fact]
     public void The_switches_are_off_unless_set_and_the_chat_and_the_top_only_ever_with_the_table()
     {
-        Assert.False(BauCuaBotOptions.FromConfiguration(Settings()).Enabled);
-        var on = BauCuaBotOptions.FromConfiguration(Settings((BauCuaBotOptions.EnabledKey, "true"), (BauCuaBotOptions.ChatEnabledKey, "true")));
+        Assert.False(BauCuaBotOptions.FromConfiguration(Settings(), Bots).Enabled);
+        var on = BauCuaBotOptions.FromConfiguration(Settings((Bots + ":Enabled", "true"), (Bots + ":ChatEnabled", "true")), Bots);
         Assert.True(on.Enabled);
         Assert.True(on.ChatEnabled);
         Assert.False(on.VirtualTopEnabled);
         Assert.Equal(BauCuaBotOptions.DefaultChatPerHour, on.ChatPerHour);
 
-        var tableOff = BauCuaBotOptions.FromConfiguration(Settings((BauCuaBotOptions.ChatEnabledKey, "true"), (BauCuaBotOptions.VirtualTopEnabledKey, "true")));
+        var tableOff = BauCuaBotOptions.FromConfiguration(Settings((Bots + ":ChatEnabled", "true"), (Bots + ":VirtualTopEnabled", "true")), Bots);
         Assert.False(tableOff.ChatEnabled);
         Assert.False(tableOff.VirtualTopEnabled);
-        Assert.Throws<InvalidOperationException>(() => BauCuaBotOptions.FromConfiguration(Settings((BauCuaBotOptions.EnabledKey, "yes"))));
+        Assert.Throws<InvalidOperationException>(() => BauCuaBotOptions.FromConfiguration(Settings((Bots + ":Enabled", "yes")), Bots));
     }
 
     /// <summary>
@@ -383,24 +333,24 @@ public sealed class BauCuaVirtualTableTests
         table.Begin(
             round,
             round.Times.Betting,
-            BauCuaLocThuNarrator.BetsTold,
+            BauCuaFourReelsNarrator.BetsTold,
             new BauCuaTableGuests(seats ?? [], Eligible),
             playersGold ?? []);
 
     /// <summary>The table on (or off), with no crowd names of its own: these tests give each round its guests.</summary>
-    private static BauCuaCrowd Crowd(bool enabled = true) => new(BauCuaLocThuOptions.Production, Options(enabled), CrowdUses.None, Calendar);
+    private static BauCuaCrowd Crowd(bool enabled = true) => new(BauCuaFourReelsOptions.Production, Options(enabled), CrowdUses.None, Calendar);
 
     private static BauCuaBotOptions Options(bool enabled = true) =>
-        BauCuaBotOptions.FromConfiguration(Settings((BauCuaBotOptions.EnabledKey, enabled ? "true" : "false")));
+        BauCuaBotOptions.FromConfiguration(Settings((Bots + ":Enabled", enabled ? "true" : "false")), Bots);
 
-    /// <summary>The crowd's names split as on production (docs/THIET-KE-BOT-CHUNG.md §2.1; compose's Crowd__* lines for game 16).</summary>
+    /// <summary>
+    /// The crowd's names split for game 2012 as production can split them (docs/THIET-KE-BOT-CHUNG.md §2.1): its seats alone —
+    /// 2012 has no audience curve (CrowdDay), so no standing guest.
+    /// </summary>
     private static readonly CrowdUses ProductionUses = CrowdUses.From(Settings(
         ("Crowd:Reserve", "15000"),
-        ("Crowd:Uses:16:Seats:Size", "14"),
-        ("Crowd:Uses:16:Seats:StayMinutes", "14"),
-        ("Crowd:Uses:16:Guests:Size", "90"),
-        ("Crowd:Uses:16:Guests:StayMinutes", "6.4"),
-        ("Crowd:Uses:16:Racers:Size", "20")));
+        ("Crowd:Uses:2012:Seats:Size", "14"),
+        ("Crowd:Uses:2012:Seats:StayMinutes", "14")));
 
     /// <summary>Production's 15,000 crowd names.</summary>
     private static readonly IReadOnlyList<BauCuaCrowdName> ProductionNames =
@@ -409,16 +359,10 @@ public sealed class BauCuaVirtualTableTests
     /// <summary>A crowd with the table on that knows production's names, split as on production.</summary>
     private static BauCuaCrowd ProductionCrowd()
     {
-        var crowd = new BauCuaCrowd(BauCuaLocThuOptions.Production, Options(), ProductionUses, Calendar);
+        var crowd = new BauCuaCrowd(BauCuaFourReelsOptions.Production, Options(), ProductionUses, Calendar);
         crowd.Know(ProductionNames);
         return crowd;
     }
-
-    /// <summary>A round at Bầu Cua's pace, start to end (32 s).</summary>
-    private static readonly TimeSpan RoundLength = RoundSchedule.Default.TimesFrom(Peak).Ends - Peak;
-
-    /// <summary>The rounds of an hour at that pace.</summary>
-    private static readonly int RoundsAnHour = (int)(TimeSpan.FromHours(1) / RoundLength);
 
     private static IConfiguration Settings(params (string Key, string Value)[] settings) =>
         new ConfigurationBuilder().AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value))).Build();

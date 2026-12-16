@@ -13,9 +13,8 @@ namespace Platform.GameHost.Games.BauCua.FourReels;
 /// card socket: one house room of 2012's range, named 14 by the client. The lobby's 300 lists that room alone — the client joins
 /// the first row at once (§2) —, 307 answers it; a join binds the socket to the room, whose narrator tells it the rounds
 /// (<see cref="BauCuaFourReelsNarrator"/>); a bet on one gate (1400) or several at once (1409, "đặt lại" and "x2") goes through the
-/// family's bet writer, taken or refused whole; a chat line (102) is told to the room; 1415 reads the jackpot's pops. Copied from
-/// the classic version's game (BauCuaClassicGame): its schedule, stakes, round driver, stores and bet writer are the family's
-/// parts under gid 2012 (<see cref="BauCuaFourReelsServiceCollectionExtensions"/>). While the game's switch is closed (game-switch
+/// family's bet writer, taken or refused whole; a chat line (102) is told to the room; 1415 reads the jackpot's pops. Its
+/// schedule, stakes, round driver, stores and bet writer are the family's parts under gid 2012 (<see cref="BauCuaFourReelsServiceCollectionExtensions"/>). While the game's switch is closed (game-switch
 /// 2012), a join is refused with the words of maintenance (§2).
 /// </summary>
 internal sealed partial class BauCuaFourReelsGame(

@@ -135,8 +135,8 @@ public sealed record TableServer(
 /// The classic Bầu Cua's own socket, a path of house rooms only (docs/HOP-DONG-BAU-CUA.md §9, docs/HOP-DONG-PHONG-NHA.md §4):
 /// BEC:348-353 sets BCWSURL from <c>websocketEndpoint</c> (JSON frames only, GameNetworkBauCuaHandler.ts:40, 100) and pushes
 /// the object into GamePlayManager.servers, where a card table's join looks its sid up by <c>id</c> (GamePlayManager.ts:106-122).
-/// The id is the path's own server id in the game host (HousePath "bc", 1012): none of the sids a card room or the lobby gives
-/// (0, the table slots), so no card join is ever sent to this socket. "?token=" is pasted behind the URL: no query here.
+/// The id (1012) is none of the sids a card room or the lobby gives (0, the table slots), so no card join is ever sent to this
+/// socket; no game host here serves the path. "?token=" is pasted behind the URL: no query here.
 /// </summary>
 public sealed record CardGameServer2(
     // GPM:106-108: servers.find(s => s.id == sid). A number, as sid is.

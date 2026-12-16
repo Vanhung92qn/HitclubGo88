@@ -48,17 +48,15 @@ public static class BauCuaJackpotPattern
 }
 
 /// <summary>
-/// Bầu Cua's part of an operator's ask (<see cref="IJackpotRoundAsker"/>) for both its versions: the version's round open now
-/// — betting not yet closed on the database's clock — held FOR SHARE as a bet batch holds it (the round's close waits for this
-/// ask, then reads it, V032), and whether any position is in it already: any account with a wallet that bet. A version with
-/// slot reels (<paramref name="reelGames"/>, Lộc Thú) asks only of a round drawn with them: its pattern is five animals. A version
-/// whose jackpot is shared with the real players (<paramref name="sharingGames"/>, FourReels: docs/THIET-KE-HU.md version 2) is
-/// asked whoever bet: no wallet cancels its ask.
+/// Bầu Cua's part of an operator's ask (<see cref="IJackpotRoundAsker"/>) for its versions with a jackpot: the version's round open
+/// now — betting not yet closed on the database's clock — held FOR SHARE as a bet batch holds it (the round's close waits for this
+/// ask, then reads it, V032), and whether any position is in it already: any account with a wallet that bet. A version whose
+/// jackpot is shared with the real players (<paramref name="sharingGames"/>, FourReels: docs/THIET-KE-HU.md version 2) is asked
+/// whoever bet: no wallet cancels its ask.
 /// </summary>
 public sealed class BauCuaJackpotAsker(
     NpgsqlDataSource dataSource,
     IReadOnlyCollection<short> games,
-    IReadOnlyCollection<short>? reelGames = null,
     IReadOnlyCollection<short>? sharingGames = null) : IJackpotRoundAsker
 {
     public IReadOnlyCollection<short> Games { get; } = games;
@@ -84,7 +82,7 @@ public sealed class BauCuaJackpotAsker(
         bool wallets;
         await using (var round = new NpgsqlCommand(
             $"""
-            SELECT r.id, r.gn, EXISTS (SELECT 1 FROM game.baucua_round_player AS p WHERE p.round_id = r.id), r.reel1 IS NOT NULL
+            SELECT r.id, r.gn, EXISTS (SELECT 1 FROM game.baucua_round_player AS p WHERE p.round_id = r.id)
               FROM game.baucua_round AS r
              WHERE r.game_id = $1 AND r.status = {(short)BauCuaRoundStatus.Open} AND r.closes_at > clock_timestamp()
              ORDER BY r.gn DESC
@@ -104,10 +102,6 @@ public sealed class BauCuaJackpotAsker(
             roundId = reader.GetInt64(0);
             gn = reader.GetInt64(1);
             wallets = reader.GetBoolean(2);
-            if (reelGames?.Contains(gameId) == true && !reader.GetBoolean(3))
-            {
-                return new JackpotAsked(null, $"Ván #{gn.ToString(System.Globalization.CultureInfo.InvariantCulture)} mở trước khi có máy xèng lưu sẵn — thử ván sau.");
-            }
         }
 
         var asked = await JackpotStore.AskWithinAsync(

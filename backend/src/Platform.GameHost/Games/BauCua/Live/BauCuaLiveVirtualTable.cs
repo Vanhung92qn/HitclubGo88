@@ -47,7 +47,7 @@ internal static class BauCuaLiveVirtualPlan
     /// <summary>
     /// How often a guest at the table bets a round: 9 in 10, as 305's, 306's, 322's and 327's (the owner's 7th note of 2026-11-17, for every C5
     /// page: the page's count is of those who put chips down). Bầu Cua Live's own — the family's measured 0.57
-    /// (<see cref="BauCuaLiveShape.BetChance"/>) stays Lộc Thú's and Classic's.
+    /// (<see cref="BauCuaLiveShape.BetChance"/>) stays 2012's.
     /// </summary>
     public const double BetChance = 0.9;
 

@@ -3,8 +3,7 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import './baucua.css'
 
-// eid 0..5 (Games.BauCua/Gate.cs) with the owner's prepared icons (served from /public/baucua/{locthu,thuong}/).
-// Both variants share the icon_* file names; only the folder (artwork) differs. The Hitclub/Go88 version (2012) shows the classic's.
+// eid 0..5 (Games.BauCua/Gate.cs) with the owner's prepared icons (served from /public/baucua/thuong/), on every version.
 // The admin speaks the family's gates on every version: the generation-B client's own eid order never reaches this page.
 const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
   { name: 'Nai', file: 'icon_nai' },
@@ -14,9 +13,9 @@ const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
   { name: 'Cua', file: 'icon_cua' },
   { name: 'Tôm', file: 'icon_tom' },
 ]
-const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú', 2012: 'Bầu Cua 4 ô (Hitclub/Go88)', 3012: 'Bầu Cua Bonus' }
-// 2012 is built on every portal's hosts, its switch closed where unused (docs/cong/README.md §6): always a tab, as 16 and 12.
-const GIDS = [16, 12, 2012]
+const GAMES: Record<number, string> = { 2012: 'Bầu Cua 4 ô (Hitclub/Go88)', 3012: 'Bầu Cua Bonus' }
+// 2012 is built on every portal's hosts, its switch closed where unused (docs/cong/README.md §6): always a tab.
+const GIDS = [2012]
 // The versions only some portals serve (docs/cong/README.md §6): a tab only where /api/admin/portal-games names it.
 const PORTAL_GIDS: readonly number[] = [3012]
 // The versions without a jackpot (Bầu Cua Bonus: docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §1, "Hũ"): no pot, no pop.
@@ -26,8 +25,8 @@ const NO_JACKPOT: readonly number[] = [3012]
 const SHARES_WITH_PLAYERS = 2012
 const POLL_MS = 2000
 
-function iconUrl(gid: number, eid: number): string {
-  return `/baucua/${gid === 16 ? 'locthu' : 'thuong'}/${ANIMALS[eid].file}.png`
+function iconUrl(eid: number): string {
+  return `/baucua/thuong/${ANIMALS[eid].file}.png`
 }
 function fmt(n: number): string {
   return n.toLocaleString('vi-VN')
@@ -37,7 +36,7 @@ type Triple = [number, number, number]
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 
 export default function BauCua({ onExpired }: { onExpired: () => void }): ReactNode {
-  const [gid, setGid] = useState(16)
+  const [gid, setGid] = useState(2012)
   const [table, setTable] = useState<api.BauCuaTable | null>(null)
   const [pick, setPick] = useState<Triple>([-1, -1, -1]) // -1 = chưa chọn (ngẫu nhiên, không ép)
   const [popGate, setPopGate] = useState(0)
@@ -193,7 +192,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         {round?.status === 2 && round.die1 !== null ? (
           <div className="bc-result">
             {[round.die1, round.die2, round.die3].map((d, i) => (
-              <img key={i} className="bc-die" src={iconUrl(gid, d as number)} alt={ANIMALS[d as number].name} />
+              <img key={i} className="bc-die" src={iconUrl(d as number)} alt={ANIMALS[d as number].name} />
             ))}
           </div>
         ) : null}
@@ -201,14 +200,14 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           <div className="bc-pickrow">
             <span className="muted-sm">Ô slot:</span>
             {round.reels.map((c, i) => (
-              <img key={i} className="bc-chosen-die" src={iconUrl(gid, c)} alt={ANIMALS[c].name} />
+              <img key={i} className="bc-chosen-die" src={iconUrl(c)} alt={ANIMALS[c].name} />
             ))}
           </div>
         ) : null}
         <div className="bc-board">
           {ANIMALS.map((a, eid) => (
             <div key={eid} className={`bc-cell${winners.has(eid) ? ' bc-win' : ''}`}>
-              <img className="bc-animal" src={iconUrl(gid, eid)} alt={a.name} />
+              <img className="bc-animal" src={iconUrl(eid)} alt={a.name} />
               <div className="bc-name">{a.name}</div>
               <div className="bc-stake num">{fmt(gateStake(eid))}</div>
             </div>
@@ -225,7 +224,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
             Kết quả chọn:
             {pick.map((d, i) => d < 0
               ? <span key={i} className="bc-chosen-die bc-q">?</span>
-              : <img key={i} className="bc-chosen-die" src={iconUrl(gid, d)} alt={ANIMALS[d].name} />)}
+              : <img key={i} className="bc-chosen-die" src={iconUrl(d)} alt={ANIMALS[d].name} />)}
             {pick.some((d) => d < 0) ? <span className="muted-sm" style={{ marginLeft: '.3rem' }}>(ngẫu nhiên — chưa ép)</span> : null}
           </span>
         </div>
@@ -240,7 +239,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
                 title={a.name}
                 onClick={() => setPick((p) => { const t = [...p] as Triple; t[slot] = eid; return t })}
               >
-                <img src={iconUrl(gid, eid)} alt={a.name} />
+                <img src={iconUrl(eid)} alt={a.name} />
               </button>
             ))}
           </div>
@@ -258,7 +257,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       <div className="card card-pad reveal d2">
         <div className="bc-section-head">
           <span className="t-h">🎰 Nổ hũ</span>
-          <span className="bc-chosen">Cửa chọn: <img className="bc-chosen-die" src={iconUrl(gid, popGate)} alt={ANIMALS[popGate].name} /> {ANIMALS[popGate].name}</span>
+          <span className="bc-chosen">Cửa chọn: <img className="bc-chosen-die" src={iconUrl(popGate)} alt={ANIMALS[popGate].name} /> {ANIMALS[popGate].name}</span>
         </div>
         <p className="muted-sm">
           {gid === SHARES_WITH_PLAYERS
@@ -268,7 +267,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         <div className="bc-pickrow" style={{ marginTop: '.3rem' }}>
           {ANIMALS.map((a, eid) => (
             <button key={eid} type="button" className={`bc-chip${popGate === eid ? ' on' : ''}`} title={a.name} onClick={() => setPopGate(eid)}>
-              <img src={iconUrl(gid, eid)} alt={a.name} />
+              <img src={iconUrl(eid)} alt={a.name} />
             </button>
           ))}
         </div>
@@ -294,11 +293,11 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
             <div key={h.gn} className="bc-hist">
               <div className="bc-hist-gn">#{h.gn}</div>
               <div className="bc-hist-dice">
-                <img src={iconUrl(gid, h.die1)} alt="" /><img src={iconUrl(gid, h.die2)} alt="" /><img src={iconUrl(gid, h.die3)} alt="" />
+                <img src={iconUrl(h.die1)} alt="" /><img src={iconUrl(h.die2)} alt="" /><img src={iconUrl(h.die3)} alt="" />
               </div>
               {h.reels ? (
                 <div className="bc-hist-dice" title="Ô slot">
-                  {h.reels.map((c, i) => <img key={i} src={iconUrl(gid, c)} alt="" style={{ width: 16, height: 16 }} />)}
+                  {h.reels.map((c, i) => <img key={i} src={iconUrl(c)} alt="" style={{ width: 16, height: 16 }} />)}
                 </div>
               ) : null}
             </div>

@@ -127,7 +127,7 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
     /// <summary>A line read this long after it was said (a host that was down, a transaction held) is history, not told live.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(60);
 
-    /// <summary>A player's lines: three, then one every two seconds, across every socket of theirs (as Bầu Cua Lộc Thú's, Aviator's).</summary>
+    /// <summary>A player's lines: three, then one every two seconds, across every socket of theirs.</summary>
     public static readonly RequestBudget LineBudget = new("live-chat", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
 
     /// <summary>The room a game's bot lines are kept under across a deploy (BotChatTails): one a game, as the host's memory of them.</summary>

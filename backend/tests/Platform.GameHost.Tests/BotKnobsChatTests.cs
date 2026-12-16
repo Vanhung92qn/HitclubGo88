@@ -9,7 +9,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Games.BauCua;
-using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.SieuToc;
@@ -106,12 +106,12 @@ public sealed class BotKnobsChatTests
         Assert.Equal((200_000_000L, 500_000_000L), XocDiaTuLinhVirtualTop.LeaderTotal(XocDiaTuLinhRoom.HoaChuTuoc));
     }
 
-    // ---- Bầu Cua (12, 16) ----
+    // ---- Bầu Cua (2012) ----
 
     [Fact]
     public void Bau_cua_guests_talk_with_nobody_watching_only_when_the_settings_say_so()
     {
-        Assert.NotEmpty(BauCuaLines(Settings(BauCuaLocThuOptions.GameId) with { TalkUnwatched = true }, anyViewer: false));
+        Assert.NotEmpty(BauCuaLines(Settings(BauCuaFourReelsOptions.GameId) with { TalkUnwatched = true }, anyViewer: false));
         Assert.Empty(BauCuaLines(null, anyViewer: false));
         Assert.NotEmpty(BauCuaLines(null, anyViewer: true));
     }
@@ -119,7 +119,7 @@ public sealed class BotKnobsChatTests
     [Fact]
     public void Bau_cua_guests_chat_by_the_settings_rate_and_icon_share()
     {
-        var game = BauCuaLocThuOptions.GameId;
+        var game = BauCuaFourReelsOptions.GameId;
 
         // Every chance taken: the code's share makes every line an emotion; the settings' none, no line.
         Assert.All(BauCuaLines(null, anyViewer: true), text => Assert.StartsWith("emo_", text, StringComparison.Ordinal));
@@ -300,9 +300,10 @@ public sealed class BotKnobsChatTests
     private static List<string> BauCuaLines(BotGameSettings? settings, bool anyViewer)
     {
         var clock = new FakeTimeProvider(Evening);
-        var options = BauCuaBotOptions.FromConfiguration(Configuration((BauCuaBotOptions.EnabledKey, "true"), (BauCuaBotOptions.ChatEnabledKey, "true")));
+        var options = BauCuaBotOptions.FromConfiguration(
+            Configuration((BauCuaFourReelsOptions.BotsSection + ":Enabled", "true"), (BauCuaFourReelsOptions.BotsSection + ":ChatEnabled", "true")), BauCuaFourReelsOptions.BotsSection);
         var chatter = new BauCuaBotChatter(
-            options, BauCuaLocThuOptions.ChatVoice, clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings), BauCuaLocThuOptions.GameId);
+            options, BauCuaFourReelsOptions.ChatVoice, clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings), BauCuaFourReelsOptions.GameId);
         IReadOnlyList<BauCuaBot> present = [.. Enumerable.Range(1, 100).Select(id => new BauCuaBot(16_000 + id, $"guest{id}"))];
         var said = new List<string>();
         for (var gn = 1L; gn <= 60; gn++)

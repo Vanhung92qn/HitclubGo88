@@ -13,8 +13,7 @@ namespace Platform.GameHost.Games.XocDia.TuLinh;
 internal sealed record XocDiaTuLinhRacer(long PlayerId, string DisplayName, long Total, double Pace);
 
 /// <summary>
-/// The rooms' virtual top (owner, 2026-10-16: "chưa có top ảo" — as Sicbo's and Bầu Cua's, <see cref="Sicbo.SicboVirtualTop"/>,
-/// <see cref="BauCua.LocThu.BauCuaLocThuVirtualTop"/>): each room's biggest stakers of the day beside the real ones. Tứ Linh's ranking is what
+/// The rooms' virtual top (owner, 2026-10-16: "chưa có top ảo" — as Sicbo's and Bầu Cua's, <see cref="Sicbo.SicboVirtualTop"/>): each room's biggest stakers of the day beside the real ones. Tứ Linh's ranking is what
 /// was STAKED in the room today (1960, <see cref="XocDiaTuLinhRankCommand"/>), so a racer's amount only grows through the day — no
 /// wobble down, as a winner's has. Display-only, as the virtual table it goes with: the crowd's names (kind 3) game 14 races
 /// for the business day (<see cref="CrowdNames"/>, <c>Crowd:Uses:14:Racers</c>) — never at a seat or among the guests that day,

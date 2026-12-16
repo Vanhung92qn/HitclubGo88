@@ -63,15 +63,6 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         Assert.Equal(FishGourdCrabDeer, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Reels);
         Assert.Equal([FishGourdCrabDeer], (await new BauCuaHistoryStore(db.App, FourReels).ReadLastResultsAsync(5, Ct)).Select(result => result.Reels));
-
-        // Lộc Thú's store keeps its two reels, and opens no round with four.
-        var locThu = await BauCuaWorld.CreateAsync(db, Ct, BauCuaWorld.GameId, ReelLayout.Two);
-        var locThuLease = await locThu.LeaseAsync(cancellationToken: Ct);
-        await Assert.ThrowsAsync<ArgumentException>(() => locThu.Store.OpenAsync(
-            locThuLease, BauCuaWorld.Schedule, BauCuaWorld.MinimumStake, DeerDeerFish, FishGourdCrabDeer, Ct));
-        var two = await locThu.Store.OpenAsync(locThuLease, BauCuaWorld.Schedule, BauCuaWorld.MinimumStake, DeerDeerFish, new BauCuaReels(Animal.Fish, Animal.Gourd), Ct);
-        Assert.Equal(new BauCuaReels(Animal.Fish, Animal.Gourd), two!.Reels);
-        Assert.Equal([Animal.Fish, Animal.Gourd], two.Reels!.Value.Animals);
     }
 
     [Fact]
@@ -246,7 +237,20 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await compaction.Reconciler().RunAsync(Ct)));
     }
 
-    private static BauCuaJackpotAsker Asker(TestDatabase db) => new(db.App, [16, 12, FourReels], [16, FourReels], [FourReels]);
+    [Fact]
+    public async Task The_runtime_role_neither_makes_a_pool_nor_changes_its_seed_rate_or_cap()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        await AssertDeniedAsync(db, "INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, updated_at) VALUES (99, 1, 1, 0, now())");
+        await AssertDeniedAsync(db, $"UPDATE game.jackpot_pool SET seed = 1 WHERE game_id = {FourReels}");
+        await AssertDeniedAsync(db, $"UPDATE game.jackpot_pool SET contribution_bps = 10000 WHERE game_id = {FourReels}");
+        await AssertDeniedAsync(db, $"UPDATE game.jackpot_pool SET cap = 1 WHERE game_id = {FourReels}");
+        await AssertDeniedAsync(db, "DELETE FROM game.jackpot_pop");
+        await AssertDeniedAsync(db, "DELETE FROM game.jackpot_share");
+    }
+
+    private static BauCuaJackpotAsker Asker(TestDatabase db) => new(db.App, [FourReels], [FourReels]);
 
     private static JackpotClose Shown(long virtualStake, params (int Gate, long Id, string Name, long Amount)[] stakes) =>
         new(virtualStake, stakes.GroupBy(stake => stake.Gate).ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)[.. gate.Select(stake => new JackpotStake(stake.Id, stake.Name, stake.Amount))]));
@@ -277,5 +281,12 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
     {
         await using var command = db.Admin.CreateCommand(sql);
         await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task AssertDeniedAsync(TestDatabase db, string sql)
+    {
+        await using var command = db.App.CreateCommand(sql);
+        var denied = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => command.ExecuteNonQueryAsync(Ct));
+        Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, denied.SqlState);
     }
 }

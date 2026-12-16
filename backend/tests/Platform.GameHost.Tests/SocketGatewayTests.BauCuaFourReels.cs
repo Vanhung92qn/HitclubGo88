@@ -12,9 +12,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
-using Platform.Protocol.BauCua.Classic;
 using Platform.Protocol.BauCua.FourReels;
-using Platform.Protocol.House;
 
 namespace Platform.GameHost.Tests;
 
@@ -243,10 +241,6 @@ public sealed partial class SocketGatewayTests
         Assert.Single((await FourReelsRoomsAsync(refused))["rs"]!.AsArray());
         await refused.SendAsync(Frame(3, "Simms", BauCuaFourReelsWire.RoomId, ""));
         Assert.Equal("""[3,false,0,0,"Bầu Cua đang bảo trì, mời bạn quay lại sau."]""", (await refused.ReceiveAsync()).ToJsonString(Unescaped));
-
-        // Sunwin's Bầu Cua room (gid 12's range) is no room of the generation-B wire: its view holds the wire's own house games only.
-        await refused.SendAsync(Frame(3, "Simms", BauCuaClassicWire.RoomId, ""));
-        Assert.Equal($$"""[3,false,0,0,"{{HouseFrames.NoSuchRoom}}"]""", (await refused.ReceiveAsync()).ToJsonString(Unescaped));
     }
 
     [Fact]
@@ -265,7 +259,7 @@ public sealed partial class SocketGatewayTests
         // eid 1 is Cua: the family's Crab — the gate the operator asks.
         await room.SendAsync(FourReelsBet(eid: 1, amount: 10_000));
         await ReceiveUntilAsync(room, BauCuaFourReelsWire.SelfBet);
-        var asked = await new BauCuaJackpotAsker(host.Db.App, [BauCuaFourReelsOptions.GameId], [BauCuaFourReelsOptions.GameId], [BauCuaFourReelsOptions.GameId])
+        var asked = await new BauCuaJackpotAsker(host.Db.App, [BauCuaFourReelsOptions.GameId], sharingGames: [BauCuaFourReelsOptions.GameId])
             .AskAsync(BauCuaFourReelsOptions.GameId, (int)Animal.Crab, "the tests", null, Ct);
         Assert.True(asked.Stands, asked.Refusal);
 

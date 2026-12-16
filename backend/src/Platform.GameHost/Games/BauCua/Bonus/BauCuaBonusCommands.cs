@@ -21,10 +21,10 @@ internal sealed class BauCuaBonusCommands(
     BauCuaBonusChatCommand chat,
     BauCuaBonusPlayersCommand players)
 {
-    /// <summary>Bets per PLAYER, as Lộc Thú's (a click is a chip): 10 at once, then one every 200 ms. Over it: "too fast".</summary>
+    /// <summary>Bets per PLAYER (a click is a chip): 10 at once, then one every 200 ms. Over it: "too fast".</summary>
     public static readonly RequestBudget Bets = new("baucua bonus bets", 10, TimeSpan.FromMilliseconds(200), PerPlayer: true);
 
-    /// <summary>Joins (23000) per socket, as Lộc Thú's: 3 at once, then one every 2 s.</summary>
+    /// <summary>Joins (23000) per socket: 3 at once, then one every 2 s.</summary>
     public static readonly RequestBudget Subscriptions = new("baucua bonus subscriptions", 3, TimeSpan.FromSeconds(2));
 
     /// <summary>Chat lines per PLAYER, as Tài Xỉu's minigame chat (contract §5): 2 at once, then one every 3 s.</summary>

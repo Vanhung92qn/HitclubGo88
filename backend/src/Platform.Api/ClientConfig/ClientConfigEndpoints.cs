@@ -292,8 +292,8 @@ public sealed class BootReplies
             MiniGameServer: new MiniGameServer(
                 WebsocketEndpoint: origin.Wss("/ws/minigame-json"),
                 BinaryWebsocketEndpoint: origin.Wss("/ws/minigame")),
-            // The classic Bầu Cua's path of house rooms only and its server id: the game host's HousePath("bc", {12}, 1012)
-            // (Games/BauCua/Classic). Both change together.
+            // No game host here serves this path (its one reader is the classic Bầu Cua's bundle); the boot keeps the field its
+            // client reads (BEC:348-353).
             CardGameServer2: new CardGameServer2(Id: 1012, WebsocketEndpoint: origin.Wss("/ws/bc")),
             ShakediskWsUrl: origin.Wss("/ws/dual"),
             LivestreamConfigs: new LivestreamConfigs(

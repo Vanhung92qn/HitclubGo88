@@ -7,7 +7,6 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Baccarat;
-using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Roulette;
@@ -16,8 +15,6 @@ using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
-using BauCuaAnimal = Games.BauCua.Animal;
-using BauCuaDice = Games.BauCua.Dice;
 using SicboDice = Games.Sicbo.Dice;
 using TaiXiuDice = Games.TaiXiu.Dice;
 using TaiXiuSide = Games.TaiXiu.Side;
@@ -129,31 +126,6 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.True(net > 0);
         Assert.Equal(
             [("Sicbo", $"#SB{round.Gn} - Đặt Tài(1,000), Xỉu(2,000), Đôi(2)(1,000), Tổng(9)(3,000), Kết quả : 9 / XỈU, Thắng " + net.ToString("#,0", CultureInfo.InvariantCulture), net, balance)],
-            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
-    }
-
-    /// <summary>Nai, Nai, Cua: Nai 10,000 pays three times, Bầu is lost (BauCuaRoundStoreTests' own example), on Lộc Thú and on the classic table.</summary>
-    [Theory]
-    [InlineData(BauCuaWorld.GameId, "Bầu Cua Lộc Thú")]
-    [InlineData(BauCuaWorld.ClassicGameId, "Bầu Cua")]
-    public async Task A_bau_cua_round_is_one_line_with_its_animals_and_the_three_it_rolled(short game, string service)
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await BauCuaWorld.CreateAsync(db, Ct, game);
-        var history = new GameHistory(db.App);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var round = await world.BettingAsync(lease, new BauCuaDice(BauCuaAnimal.Deer, BauCuaAnimal.Deer, BauCuaAnimal.Crab), Ct);
-        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, ((int)BauCuaAnimal.Gourd, 5_000), ((int)BauCuaAnimal.Deer, 10_000)));
-
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
-        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
-        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-
-        Assert.Equal(115_000, await world.BalanceAsync(player.Main, Ct));
-        Assert.Equal(
-            [(service, $"#BC{round.Gn} - Đặt Nai(10,000), Bầu(5,000), Kết quả : Nai,Nai,Cua, Thắng 15,000", 15_000L, 115_000L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
@@ -675,8 +647,6 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     /// and took the player's whole history popup with them (production had such a pop, 2026-11-06).
     /// </summary>
     [Theory]
-    [InlineData(16, 2)]
-    [InlineData(12, 3)]
     [InlineData(14, 0)]
     [InlineData(9, 0)]
     [InlineData(507, 1)]

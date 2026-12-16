@@ -10,9 +10,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   7: 'Xì Tố',
   8: 'Phỏm',
   9: 'Xóc Đĩa thường',
-  12: 'Bầu Cua thường',
   14: 'Xóc Đĩa Tứ Linh',
-  16: 'Bầu Cua Lộc Thú',
   100: 'Tài Xỉu',
   199: 'Mini Poker',
   206: 'Trên Dưới',
@@ -46,7 +44,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
 export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
   { name: 'Tài Xỉu', games: [100, 327] },
   { name: 'Xóc Đĩa', games: [9, 14, 321] },
-  { name: 'Bầu Cua', games: [12, 16, 323, 2012, 3012] },
+  { name: 'Bầu Cua', games: [323, 2012, 3012] },
   { name: 'Baccarat', games: [420, 324, 328] },
   { name: 'Rồng Hổ', games: [507, 320] },
   { name: 'Sicbo', games: [407, 322] },

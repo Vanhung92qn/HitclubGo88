@@ -10,19 +10,10 @@ namespace Platform.GameHost.Games.BauCua;
 /// <see cref="ChatPerHour"/>) and the virtual top (<see cref="VirtualTopEnabled"/>), each with a switch of its own and every
 /// one OFF unless set; chat and top only ever while the table is on. Which names are at the table is the bot layer's
 /// (CrowdNames over Crowd:Uses:&lt;gid&gt;, docs/THIET-KE-BOT-CHUNG.md §2.1; owner, 2026-10-16: no wallet bot at a seated table).
-/// Each version reads its own section: Loc Thu's is <see cref="Section"/>, as it was before Bau Cua had a second version (the
-/// compose lines that turn its table on are literal and stay as they are); Classic's is "BauCua:Classic:Bots".
+/// Each version reads its own section (its options' <c>BotsSection</c>, "BauCua:FourReels:Bots" for 2012).
 /// </summary>
 internal sealed class BauCuaBotOptions
 {
-    /// <summary>Loc Thu's section.</summary>
-    public const string Section = "BauCua:Bots";
-
-    public const string EnabledKey = Section + ":Enabled";
-    public const string ChatEnabledKey = Section + ":ChatEnabled";
-    public const string ChatPerHourKey = Section + ":ChatPerHour";
-    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
-
     /// <summary>
     /// Bot chat lines an hour at the table, every bot together: sparse (owner, 2026-10-15) — about one every four minutes,
     /// where the live table had one every eight (docs/THIET-KE-BAU-CUA.md §11).
@@ -51,9 +42,6 @@ internal sealed class BauCuaBotOptions
     /// <see cref="Enabled"/>. Its own switch, so that the invented amounts can be taken off the board alone (as Sicbo's).
     /// </summary>
     public bool VirtualTopEnabled { get; }
-
-    /// <summary>Loc Thu's switches (<see cref="Section"/>).</summary>
-    public static BauCuaBotOptions FromConfiguration(IConfiguration configuration) => FromConfiguration(configuration, Section);
 
     /// <summary>A version's switches, under <paramref name="section"/>.</summary>
     public static BauCuaBotOptions FromConfiguration(IConfiguration configuration, string section)

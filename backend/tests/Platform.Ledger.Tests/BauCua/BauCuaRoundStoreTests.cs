@@ -44,7 +44,7 @@ public sealed class BauCuaRoundStoreTests(PostgresFixture fixture)
         // Default schedule: 1 + 20 + 2 + 8 + 2 = 33 s a round; betting one second after the open.
         Assert.Equal(TimeSpan.FromSeconds(33), round.Times.Ends - round.Times.Opens);
         Assert.Equal(TimeSpan.FromSeconds(1), round.Times.Betting - round.Times.Opens);
-        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, Ct));
+        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, BauCuaWorld.Cells, Ct));
     }
 
     [Fact]
@@ -55,10 +55,10 @@ public sealed class BauCuaRoundStoreTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
         var strangerLease = new BauCuaLease("host-x", Guid.NewGuid(), lease.Epoch + 99);
-        Assert.Null(await world.Store.OpenAsync(strangerLease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, Ct));
+        Assert.Null(await world.Store.OpenAsync(strangerLease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, BauCuaWorld.Cells, Ct));
 
         await new GameSwitchStore(db.App).SetAsync(BauCuaWorld.GameId, open: false, "the tests", "closed", Ct);
-        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, Ct));
+        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, BauCuaWorld.MinimumStake, DeerDeerCrab, BauCuaWorld.Cells, Ct));
     }
 
     // ---- Bets (additive) ----
@@ -315,6 +315,39 @@ public sealed class BauCuaRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(BauCuaRoundStatus.Closed, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Status);
     }
 
+    /// <summary>
+    /// A round's result — its three dice and 2012's four cells — changes only in its close (status 1 -> 2), whatever lays it: the
+    /// drawn dice, the admin's set result, auto-lose, a pop's cells; over positions or none (V046, V640). While the round is open it
+    /// never changes, and once closed never again — not at its settlement either.
+    /// </summary>
+    [Fact]
+    public async Task A_result_changes_only_in_the_close_and_never_once_the_round_is_closed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BauCuaWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DeerDeerCrab, Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 1_000)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
+
+        // Open: never.
+        await AssertRefusedAsync(db, round.Id, "die1 = 4, die2 = 4, die3 = 4");
+        await AssertRefusedAsync(db, round.Id, "reel1 = 4");
+
+        // At its close: any result, a position in the round all the same.
+        await ExecuteAsAppAsync(
+            db, $"UPDATE game.baucua_round SET status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4, reel3 = 4, reel4 = 4 WHERE id = {round.Id}");
+        var laid = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
+        Assert.Equal(
+            (new Dice(Animal.Crab, Animal.Crab, Animal.Crab), (BauCuaReels?)new BauCuaReels(Animal.Crab, Animal.Crab, Animal.Crab, Animal.Crab)),
+            (laid.Dice, laid.Reels));
+
+        // Closed: never again, not at its settlement either.
+        await AssertRefusedAsync(db, round.Id, "die1 = 0, die2 = 0, die3 = 0");
+        await AssertRefusedAsync(db, round.Id, "status = 3, settled_at = clock_timestamp(), die1 = 0, die2 = 0, die3 = 0, reel1 = 0, reel2 = 0, reel3 = 0, reel4 = 0");
+    }
+
     // ---- Reads ----
 
     /// <summary>What the table is told was bet since its last look (OTHERS_BET): the round's bets above an id, in their order.</summary>
@@ -340,5 +373,17 @@ public sealed class BauCuaRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(seen.Concat(since), await world.Store.ReadRoundBetsAsync(round.Id, Ct));
         Assert.Empty(await world.Store.ReadBetsAfterAsync(round.Id, since[^1].BetId, Ct));
         Assert.Empty(await world.Store.ReadBetsAfterAsync(round.Id + 1, 0, Ct));
+    }
+
+    private static async Task AssertRefusedAsync(TestDatabase db, long roundId, string set)
+    {
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsAppAsync(db, $"UPDATE game.baucua_round SET {set} WHERE id = {roundId}"));
+        Assert.True(refused.SqlState is "GAM01" or "GAM02", refused.SqlState);
+    }
+
+    private static async Task ExecuteAsAppAsync(TestDatabase db, string sql)
+    {
+        await using var command = db.App.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
     }
 }

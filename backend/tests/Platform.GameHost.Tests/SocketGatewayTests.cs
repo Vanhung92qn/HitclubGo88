@@ -306,6 +306,57 @@ public sealed partial class SocketGatewayTests(PostgresFixture fixture)
         return frame;
     }
 
+    /// <summary>The crowd's names a virtual table's tests give it: as many as the reserve, so a few sit and a few stand at any hour.</summary>
+    private const int SmallCrowdNames = 40;
+
+    /// <summary>
+    /// <paramref name="count"/> of the crowd's names (kind 3), made as production's are not — players signed up, then made the
+    /// crowd's — named "{prefix}show01" on: their ids.
+    /// </summary>
+    private static async Task<List<long>> CrowdNamesAsync(GameHostOverDatabase host, string prefix, int count)
+    {
+        var ids = new List<long>(count);
+        for (var i = 1; i <= count; i++)
+        {
+            ids.Add((await host.SignUpAsync($"{prefix}{i:00}", $"{prefix}show{i:00}")).PlayerId);
+        }
+
+        await using var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', ids)})");
+        await kind.ExecuteNonQueryAsync(Ct);
+        return ids;
+    }
+
+    /// <summary><paramref name="player"/> on the dual socket, logged in to its "ShakeDisk" zone.</summary>
+    private static async Task<TestSocket> DualAsync(GameHostOverDatabase host, SignedIn player, bool json)
+    {
+        var dual = await host.ConnectAsync("dual", player.Tokens.WsToken, json);
+        await dual.SendAsync(Frame(1, "ShakeDisk", "", "", new JsonObject
+        {
+            ["info"] = """{"username":"x"}""",
+            ["signature"] = player.Tokens.Signature,
+            ["pid"] = 4,
+            ["subi"] = true,
+            ["slom"] = false,
+        }));
+        Assert.Equal("""[1,true]""", (await dual.ReceiveAsync()).ToJsonString());
+        return dual;
+    }
+
+    /// <summary>The body of the next frame of command <paramref name="cmd"/>, the frames before it passed over.</summary>
+    private static async Task<JsonObject> ReceiveUntilAsync(TestSocket socket, long cmd)
+    {
+        for (var frames = 0; frames < 64; frames++)
+        {
+            var frame = await socket.ReceiveAsync();
+            if (frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() == cmd)
+            {
+                return body;
+            }
+        }
+
+        throw new InvalidOperationException($"No frame of cmd {cmd} among the next 64.");
+    }
+
     /// <param name="budgetClock">
     /// The clock the players' budgets count on (<see cref="PlayerBudgets"/>), when a test must hold a budget to the
     /// request: it refills when the test moves it, not while a slow host serves the requests before.

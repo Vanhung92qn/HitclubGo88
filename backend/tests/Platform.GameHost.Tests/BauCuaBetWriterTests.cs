@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.BauCua;
-using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BauCua;
 
@@ -341,7 +341,7 @@ public sealed class BauCuaBetWriterTests
         UnknownOutcomeCause cause, string outcome)
     {
         using var instruments = new BauCuaInstruments(TestMeterFactory.Shared);
-        var metrics = new BauCuaMetrics(instruments, BauCuaLocThuOptions.GameId);
+        var metrics = new BauCuaMetrics(instruments, BauCuaFourReelsOptions.GameId);
         using var recorder = new MeterRecorder(metrics.Meter);
         // A clock that never moves: the pause before the second attempt does not end, whatever the machine is doing.
         var clock = new StagedClock(Noon);
@@ -370,7 +370,7 @@ public sealed class BauCuaBetWriterTests
     public async Task A_batch_whose_commit_has_no_answer_as_the_writer_stops_is_answered_unknown_never_busy()
     {
         using var instruments = new BauCuaInstruments(TestMeterFactory.Shared);
-        var metrics = new BauCuaMetrics(instruments, BauCuaLocThuOptions.GameId);
+        var metrics = new BauCuaMetrics(instruments, BauCuaFourReelsOptions.GameId);
         using var recorder = new MeterRecorder(metrics.Meter);
         var log = new TimedLog(TimeProvider.System);
         var inFlight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -404,7 +404,7 @@ public sealed class BauCuaBetWriterTests
     public async Task A_full_queue_answers_busy_at_once_and_the_queued_requests_are_answered_busy_when_the_writer_ends()
     {
         using var instruments = new BauCuaInstruments(TestMeterFactory.Shared);
-        var metrics = new BauCuaMetrics(instruments, BauCuaLocThuOptions.GameId);
+        var metrics = new BauCuaMetrics(instruments, BauCuaFourReelsOptions.GameId);
         using var recorder = new MeterRecorder(metrics.Meter);
         // Not started: nothing leaves the queue.
         var writer = Writer(new ScriptedStore(), metrics: metrics);
@@ -451,7 +451,7 @@ public sealed class BauCuaBetWriterTests
     public async Task Each_request_is_counted_once_under_its_outcome_and_one_its_batch_has_no_answer_for_is_busy()
     {
         using var instruments = new BauCuaInstruments(TestMeterFactory.Shared);
-        var metrics = new BauCuaMetrics(instruments, BauCuaLocThuOptions.GameId);
+        var metrics = new BauCuaMetrics(instruments, BauCuaFourReelsOptions.GameId);
         using var recorder = new MeterRecorder(metrics.Meter);
         var taken = Request(1);
         var already = Request(2);

@@ -1,6 +1,6 @@
 using Games.BauCua;
 using Platform.GameHost.Games.BauCua;
-using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Ledger.Tests.BauCua;
@@ -17,7 +17,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
 {
     /// <summary>A round of about 3.4 s: 0.5 start, 1.5 betting, 0.3 lock, 0.6 result, 0.5 finish.</summary>
     private static readonly BauCuaOptions Short = new(
-        BauCuaLocThuOptions.Production.GameId,
+        BauCuaFourReelsOptions.GameId,
         new RoundSchedule(
             start: TimeSpan.FromMilliseconds(500),
             betting: TimeSpan.FromMilliseconds(1_500),
@@ -25,11 +25,12 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
             reveal: TimeSpan.FromMilliseconds(600),
             finish: TimeSpan.FromMilliseconds(500)),
         1_000,
-        GateLimits.Default);
+        GateLimits.Default,
+        ReelLayout.Four);
 
     /// <summary>A round of about 14 s, 12 s of it betting.</summary>
     private static readonly BauCuaOptions LongBetting = new(
-        BauCuaLocThuOptions.Production.GameId,
+        BauCuaFourReelsOptions.GameId,
         new RoundSchedule(
             start: TimeSpan.FromMilliseconds(500),
             betting: TimeSpan.FromSeconds(12),
@@ -37,7 +38,8 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
             reveal: TimeSpan.FromMilliseconds(600),
             finish: TimeSpan.FromMilliseconds(500)),
         1_000,
-        GateLimits.Default);
+        GateLimits.Default,
+        ReelLayout.Four);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -70,7 +72,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var switches = new GameSwitchStore(db.App);
-        var store = new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, BauCuaLocThuOptions.Production.GameId);
+        var store = new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, BauCuaFourReelsOptions.GameId, layout: ReelLayout.Four);
         await using var driver = new BauCuaDriver(
             store, Short, new CryptoRandomSource(), TimeProvider.System, BauCuaMetrics.Unread, new RoundDriverHarness.DriverLog("host-a"), "host-a",
             RoundDriverHarness.Fast, switches);
@@ -79,7 +81,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         await Task.Delay(TimeSpan.FromSeconds(2), Ct);
         Assert.Null(await store.ReadLatestRoundAsync(Ct));
 
-        Assert.NotNull(await switches.SetAsync(BauCuaLocThuOptions.Production.GameId, open: true, "the tests", null, Ct));
+        Assert.NotNull(await switches.SetAsync(BauCuaFourReelsOptions.GameId, open: true, "the tests", null, Ct));
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         Assert.Equal(1, (await RoundAsync(world, r => true)).Gn);
     }
@@ -127,7 +129,7 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         var ended = await RoundAsync(world, round.Id, r => r.Status is BauCuaRoundStatus.Settled or BauCuaRoundStatus.Voided);
         Assert.Equal(BauCuaRoundStatus.Settled, ended.Status);
         Assert.Equal(100_000 - 10_000 + (10_000 * Paytable.ReturnMultiple(Animal.Deer, ended.Dice)), await world.BalanceAsync(player.Main, Ct));
-        Assert.Equal("host-green", await db.ScalarAsync<string>($"SELECT holder_host FROM game.lease WHERE game_id = {BauCuaLocThuOptions.Production.GameId}"));
+        Assert.Equal("host-green", await db.ScalarAsync<string>($"SELECT holder_host FROM game.lease WHERE game_id = {BauCuaFourReelsOptions.GameId}"));
     }
 
     /// <summary>

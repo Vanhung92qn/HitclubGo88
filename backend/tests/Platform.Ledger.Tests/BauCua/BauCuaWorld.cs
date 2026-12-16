@@ -14,17 +14,20 @@ namespace Platform.Ledger.Tests.BauCua;
 /// One database with a Bau Cua version's store over it, connected as the RUNTIME role like the hosts. Players are real rows
 /// (made the way Tai Xiu's tests make them); the game's switch, closed by its migration, is opened. Round times move as the
 /// OWNER with the triggers off (<see cref="ShiftAsync"/>) so a test need not wait for a phase. Two worlds over one database
-/// play two versions side by side.
+/// play two versions side by side (2012 and the Bonus version, 3012: BauCuaBonusStoreTests.BonusWorldAsync).
 /// </summary>
 internal sealed class BauCuaWorld
 {
     public const long MinimumStake = 1_000;
 
-    /// <summary>The game whose rounds the tests play: Bầu Cua Lộc Thú, the one V021 adds (its lease and switch rows).</summary>
-    public const short GameId = 16;
+    /// <summary>The game whose rounds the tests play: Bầu Cua FourReels, whose every round opens with four cells (V640).</summary>
+    public const short GameId = 2012;
 
-    /// <summary>Bầu Cua Classic, the one V028 adds: a second version of the family on the same tables.</summary>
-    public const short ClassicGameId = 12;
+    /// <summary>
+    /// The four cells a round of a four-reel store opens with when the test names none (<see cref="OpenAsync"/>): no four alike,
+    /// so no round of them pops a jackpot.
+    /// </summary>
+    public static readonly BauCuaReels Cells = new(Animal.Fish, Animal.Gourd, Animal.Crab, Animal.Deer);
 
     private BauCuaWorld(TestDatabase db, short game, ReelLayout layout, IConfiguration? configuration)
         : this(db, game, new BauCuaRoundStore(db.App, db.Ledger, TimeProvider.System, game, configuration, layout: layout))
@@ -50,11 +53,11 @@ internal sealed class BauCuaWorld
     public TaiXiuWorld Players { get; }
 
     /// <summary>
-    /// The world of <paramref name="game"/>, its switch opened; its store draws the version's <paramref name="layout"/> of reels
-    /// (FourReels, 2012: <see cref="ReelLayout.Four"/>) and reads the admin's levers from <paramref name="configuration"/>.
+    /// The world of <paramref name="game"/>, its switch opened; its store opens its rounds with the version's <paramref name="layout"/>
+    /// of reels (FourReels, 2012: <see cref="ReelLayout.Four"/>) and reads the admin's levers from <paramref name="configuration"/>.
     /// </summary>
     public static async Task<BauCuaWorld> CreateAsync(
-        TestDatabase db, CancellationToken cancellationToken, short game = GameId, ReelLayout layout = ReelLayout.None, IConfiguration? configuration = null)
+        TestDatabase db, CancellationToken cancellationToken, short game = GameId, ReelLayout layout = ReelLayout.Four, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
         return new BauCuaWorld(db, game, layout, configuration);
@@ -83,8 +86,9 @@ internal sealed class BauCuaWorld
         reveal: TimeSpan.FromSeconds(8),
         finish: TimeSpan.FromSeconds(2));
 
+    /// <summary>A round of <paramref name="dice"/>; a four-reel store's with the four <see cref="Cells"/>.</summary>
     public async Task<BauCuaRoundRecord> OpenAsync(BauCuaLease lease, Dice dice, CancellationToken cancellationToken = default) =>
-        await Store.OpenAsync(lease, Schedule, MinimumStake, dice, cancellationToken)
+        await Store.OpenAsync(lease, Schedule, MinimumStake, dice, Store.Layout == ReelLayout.Four ? Cells : null, cancellationToken)
         ?? throw new InvalidOperationException("The round did not open.");
 
     /// <summary>An open round, its betting started (<see cref="Schedule"/>'s phase 0 is one second).</summary>

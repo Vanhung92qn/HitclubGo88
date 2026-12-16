@@ -5,8 +5,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.GameHost.Games.BauCua;
-using Platform.GameHost.Games.BauCua.Classic;
-using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.BauCua.Bonus;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.BauCua;
@@ -16,8 +16,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// The guests' chat at a Bầu Cua virtual table (<see cref="BauCuaBotChatter"/>) and what they say
 /// (<see cref="BauCuaChatComposer"/>), in each version's voice (<see cref="BauCuaChatVoice"/>), driven as a narrator drives it — a
-/// tick every 250 ms, a telling of the bets every 400 ms or so of the betting (Lộc Thú's 901, the classic 1103), the payment once
-/// the round is paid (908, 1104), a round every 32 s (docs/THIET-KE-BAU-CUA.md §11) — on a fake clock, with a seeded
+/// tick every 250 ms, a telling of the bets every 400 ms or so of the betting (2012's 1401), the payment once the round is paid
+/// (1407), a round every 32 s (docs/THIET-KE-BAU-CUA.md §11) — on a fake clock, with a seeded
 /// random source. What the table was told is what the ticks returned. A guest's chance of a call or a reaction is a few per
 /// mille, so a table here holds thousands of guests wherever a test needs lines to look at.
 /// </summary>
@@ -67,9 +67,9 @@ public sealed class BauCuaBotChatterTests
         foreach (var line in EveryKindOfLine(random, 1_000).Concat(EveryPiece()))
         {
             seen++;
-            // The family's lines serve both versions: no longer than the smaller chat box, the classic's.
-            Assert.True(line.Length is > 0 and <= BauCuaClassicChatCommand.MaxLength, $"'{line}' is {line.Length} characters");
-            // Taken as a player's line is (BauCuaLocThuChatCommand): trimmed, then one line that shows — and nothing changed.
+            // The family's lines fit 2012's chat box; a version with a smaller box tells none longer than it (BauCuaBotChatter).
+            Assert.True(line.Length is > 0 and <= BauCuaFourReelsChatCommand.MaxLength, $"'{line}' is {line.Length} characters");
+            // Taken as a player's line is (BauCuaFourReelsChatCommand): trimmed, then one line that shows — and nothing changed.
             Assert.Equal(line, line.Trim());
             Assert.Equal(line, TaiXiuChatCommand.Line(line));
             Assert.True(line.IsNormalized(NormalizationForm.FormC), $"'{line}' is not written composed (NFC), as the client types it");
@@ -180,21 +180,19 @@ public sealed class BauCuaBotChatterTests
     }
 
     [Fact]
-    public void Each_versions_voice_takes_its_own_chat_box_and_the_classic_one_never_names_loc_thu()
+    public void Each_versions_voice_takes_its_own_chat_box_and_never_names_loc_thu()
     {
-        // Lộc Thú's: its box (200) and every idle word of the family, the very list — nothing of its talk changed.
-        Assert.Equal(BauCuaLocThuChatCommand.MaxLength, BauCuaLocThuOptions.ChatVoice.MaxLength);
-        Assert.Same(BauCuaChatComposer.IdleWords, BauCuaLocThuOptions.ChatVoice.IdleWords);
+        // Each its own box (2012's 150, 3012's 50) and the family's idle words, in order, but the two that name Lộc Thú.
+        Assert.Equal(BauCuaFourReelsChatCommand.MaxLength, BauCuaFourReelsOptions.ChatVoice.MaxLength);
+        Assert.Equal(BauCuaBonusChatCommand.MaxLength, BauCuaBonusOptions.ChatVoice.MaxLength);
+        foreach (var voice in new[] { BauCuaFourReelsOptions.ChatVoice, BauCuaBonusOptions.ChatVoice })
+        {
+            Assert.Equal(BauCuaChatComposer.IdleWords.Where(word => !word.Contains("Lộc Thú", StringComparison.Ordinal)), voice.IdleWords);
+            Assert.Equal(BauCuaChatComposer.IdleWords.Length - 2, voice.IdleWords.Count);
+        }
 
-        // The classic's: its box (150) and the family's idle words, in order, but the two that name Lộc Thú.
-        Assert.Equal(BauCuaClassicChatCommand.MaxLength, BauCuaClassicOptions.ChatVoice.MaxLength);
-        Assert.Equal(
-            BauCuaChatComposer.IdleWords.Where(word => !word.Contains("Lộc Thú", StringComparison.Ordinal)),
-            BauCuaClassicOptions.ChatVoice.IdleWords);
-        Assert.Equal(BauCuaChatComposer.IdleWords.Length - 2, BauCuaClassicOptions.ChatVoice.IdleWords.Count);
-
-        // Its guests, idle for a day at a table watched: they talk, and never of Lộc Thú.
-        var table = new Table(guests: 100, perHour: 3_600, voice: BauCuaClassicOptions.ChatVoice);
+        // 2012's guests, idle for a day at a table watched: they talk, and never of Lộc Thú.
+        var table = new Table(guests: 100, perHour: 3_600, voice: BauCuaFourReelsOptions.ChatVoice);
         var rounds = (int)(TimeSpan.FromHours(24) / Table.RoundLength);
         for (var gn = 1; gn <= rounds; gn++)
         {
@@ -219,7 +217,7 @@ public sealed class BauCuaBotChatterTests
 
         Assert.All(boxed.Told, line => Assert.True(line.Text.Length <= 4, $"'{line.Text}' was told"));
 
-        // The same table in Lộc Thú's voice talks.
+        // The same table in 2012's voice talks.
         var talking = new Table(guests: 3_000, perHour: 3_600);
         for (var gn = 1; gn <= 120; gn++)
         {
@@ -559,17 +557,19 @@ public sealed class BauCuaBotChatterTests
 
         private static readonly TimeSpan[] PaidOnce = [PaidAt];
 
-        /// <param name="voice">The version's voice: Lộc Thú's unless set.</param>
+        /// <param name="voice">The version's voice: 2012's unless set.</param>
         public Table(int guests, bool enabled = true, bool chat = true, int? perHour = null, BauCuaChatVoice? voice = null)
         {
-            Options = BauCuaBotOptions.FromConfiguration(Configuration(
-                (BauCuaBotOptions.EnabledKey, enabled ? "true" : "false"),
-                (BauCuaBotOptions.ChatEnabledKey, chat ? "true" : "false"),
-                (BauCuaBotOptions.ChatPerHourKey, perHour?.ToString(CultureInfo.InvariantCulture))));
+            Options = BauCuaBotOptions.FromConfiguration(
+                Configuration(
+                    (BauCuaFourReelsOptions.BotsSection + ":Enabled", enabled ? "true" : "false"),
+                    (BauCuaFourReelsOptions.BotsSection + ":ChatEnabled", chat ? "true" : "false"),
+                    (BauCuaFourReelsOptions.BotsSection + ":ChatPerHour", perHour?.ToString(CultureInfo.InvariantCulture))),
+                BauCuaFourReelsOptions.BotsSection);
             Clock = new FakeTimeProvider(Evening);
             Guests = [.. Enumerable.Range(1, guests).Select(id => new BauCuaBot(id, $"guest{id}"))];
             Present = Guests;
-            Chatter = new BauCuaBotChatter(Options, voice ?? BauCuaLocThuOptions.ChatVoice, Clock, NullLogger.Instance, new Random(7));
+            Chatter = new BauCuaBotChatter(Options, voice ?? BauCuaFourReelsOptions.ChatVoice, Clock, NullLogger.Instance, new Random(7));
         }
 
         public BauCuaBotOptions Options { get; }

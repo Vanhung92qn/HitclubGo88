@@ -102,36 +102,36 @@ public sealed class BauCuaBonusStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Classic_beside_it_on_the_same_tables_takes_no_cell_and_pays_its_classic_odds()
+    public async Task FourReels_beside_it_on_the_same_tables_takes_no_cell_and_pays_its_classic_odds()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var bonus = await BonusWorldAsync(db, new BonusSetting(TwoCells), new ScriptedDraws(4, 2, 0, 2));
-        var classic = await BauCuaWorld.CreateAsync(db, Ct, BauCuaWorld.ClassicGameId);
+        var fourReels = await BauCuaWorld.CreateAsync(db, Ct);
         var bonusLease = await bonus.LeaseAsync(cancellationToken: Ct);
-        var classicLease = await classic.LeaseAsync(cancellationToken: Ct);
+        var fourReelsLease = await fourReels.LeaseAsync(cancellationToken: Ct);
         var triple = new Dice(Animal.Crab, Animal.Crab, Animal.Crab);
         var bonusRound = await bonus.BettingAsync(bonusLease, triple, Ct);
-        var classicRound = await classic.BettingAsync(classicLease, triple, Ct);
-        var player = await classic.Players.PlayerAsync(100_000, Ct);
-        await classic.BetAsync(classicRound.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 10_000)));
+        var fourReelsRound = await fourReels.BettingAsync(fourReelsLease, triple, Ct);
+        var player = await fourReels.Players.PlayerAsync(100_000, Ct);
+        await fourReels.BetAsync(fourReelsRound.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 10_000)));
         await bonus.BetAsync(bonusRound.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 1_000)));
 
         await bonus.ShiftAsync(bonusRound.Id, TimeSpan.FromSeconds(22), Ct);
-        await classic.ShiftAsync(classicRound.Id, TimeSpan.FromSeconds(22), Ct);
+        await fourReels.ShiftAsync(fourReelsRound.Id, TimeSpan.FromSeconds(22), Ct);
         Assert.True(await bonus.Store.CloseAsync(bonusLease, bonusRound.Id, Ct));
-        Assert.True(await classic.Store.CloseAsync(classicLease, classicRound.Id, Ct));
+        Assert.True(await fourReels.Store.CloseAsync(fourReelsLease, fourReelsRound.Id, Ct));
         await bonus.ShiftAsync(bonusRound.Id, TimeSpan.FromSeconds(10), Ct);
-        await classic.ShiftAsync(classicRound.Id, TimeSpan.FromSeconds(10), Ct);
+        await fourReels.ShiftAsync(fourReelsRound.Id, TimeSpan.FromSeconds(10), Ct);
         Assert.True(await bonus.Store.SettleAsync(bonusLease, bonusRound.Id, Ct));
-        Assert.True(await classic.Store.SettleAsync(classicLease, classicRound.Id, Ct));
+        Assert.True(await fourReels.Store.SettleAsync(fourReelsLease, fourReelsRound.Id, Ct));
 
         Assert.Equal([new BonusCell(Animal.Crab, 3, 100), new BonusCell(Animal.Deer, 3, 100)], await bonus.Store.ReadBonusAsync(bonusRound.Id, Ct));
-        Assert.Empty(await classic.Store.ReadBonusAsync(classicRound.Id, Ct));
-        Assert.Empty(await classic.Store.ReadBonusAsync([classicRound.Id], Ct));
+        Assert.Empty(await fourReels.Store.ReadBonusAsync(fourReelsRound.Id, Ct));
+        Assert.Empty(await fourReels.Store.ReadBonusAsync([fourReelsRound.Id], Ct));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.baucua_round WHERE bonus_gates IS NOT NULL"));
-        // Classic: Crab triple, 10,000 x 4 = 40,000. Bonus: the Crab cell asks 3 dice, 1,000 x 101 = 101,000.
+        // 2012: Crab triple, 10,000 x 4 = 40,000. Bonus: the Crab cell asks 3 dice, 1,000 x 101 = 101,000.
         // 100,000 - 10,000 + 40,000 - 1,000 + 101,000.
-        Assert.Equal(230_000, await classic.BalanceAsync(player.Main, Ct));
+        Assert.Equal(230_000, await fourReels.BalanceAsync(player.Main, Ct));
     }
 
     [Fact]

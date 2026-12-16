@@ -50,18 +50,6 @@ x-app: &app
     # a ledger entry. OFF by default; staging keeps it off (e2e/sicbo-flow counts only its own players' money). Turn on with
     # SICBO_BOTS_ENABLED=true + switch. house_capital is topped up from coin_issuance either way.
     Sicbo__Bots__Enabled: "${SICBO_BOTS_ENABLED:-false}"
-    # Bầu Cua's virtual table (owner 2026-10-15/16, docs/THIET-KE-BAU-CUA.md §4.11, docs/THIET-KE-BOT-CHUNG.md §3.1): display
-    # only — the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry.
-    # ON, written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo"). The seed's: seats: 14 names, ~14 minutes each (~0.6 seat changes a round, as Sunwin's
-    # live table), 20-200 M; standing: 90 at the evening's peak scaled by the hour (BotAudience 16), ~6.4 minutes each (~12
-    # rounds, as live); racers of the virtual top: 20 a day.
-    BauCua__Bots__Enabled: "true"
-    # Bầu Cua thường's virtual table (game 12; owner 2026-10-16: as Lộc Thú's, docs/THIET-KE-BAU-CUA.md §12 (c)): display only,
-    # as game 16's — the crowd's names (kind 3) in the room, their money in the gamehost's memory, never a bet, a row or a ledger
-    # entry. ON, written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo").
-    # The seed has Lộc Thú's: seats 14 names, ~14 minutes each, 20-200 M; standing 90 at the
-    # evening's peak scaled by the hour (BotAudience 12), ~6.4 minutes each. No racers: the classic game has no Vinh danh.
-    BauCua__Classic__Bots__Enabled: "true"
     # Rồng Hổ's virtual table (game 507; owner Q3 2026-10-28: as Bầu Cua Lộc Thú's, docs/THIET-KE-RONG-HO.md §7): display only —
     # the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON,
     # written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo"). The seed has Lộc Thú's for six seats: 11 seat names, ~14 minutes each, 20-200 M; standing 90 at
@@ -149,14 +137,6 @@ x-app: &app
     # its numbers in the bot settings (page "Bot & bàn ảo") — the seed's: 24 names on duty, dealt among the three rooms by id (about 8 a room: 2026-11-11, the rooms showed the same people).
     # A change of its share moves the names of the games after 400 (404, 415, 420…) once (CrowdNames orders the places by gid).
     BanCa__Bots__Enabled: "true"
-    # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
-    # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
-    # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in
-    # .env; off is "false". Each runs only while Identity__RegistrationOpen (above) is "false": sign-up open, or that key gone,
-    # turns every jackpot off (JackpotSwitch). The gamehosts, the api and the worker read them alike. The pools' numbers —
-    # seed, share of each round's stakes, cap — are their rows of the database (V032).
-    Jackpot__Games__16__Enabled: "true"
-    Jackpot__Games__12__Enabled: "true"
     # Rồng Hổ's jackpot (507; owner 2026-10-29, docs/THIET-KE-RONG-HO.md §8 Q5-Q8 — LAB ONLY, model A as above): popped only on
     # an operator's ask (the admin's Rồng Hổ page, or jackpot-pop) on 1 Rồng / 2 Hổ / 3 Hòa, in a round no wallet bet in and no
     # result was set for; its pool's numbers are its row of the database (V103).

@@ -188,7 +188,7 @@ internal static class HistoryRounds
             0))];
     }
 
-    // Bầu Cua (game.baucua_round: Lộc Thú 16, thường 12).
+    // Bầu Cua (game.baucua_round).
     private static async Task<List<PlayedRound>> BauCuaAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -744,15 +744,13 @@ internal static class HistoryWords
     public static string Money(long amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 12, 14, 9 and 1; the client has none in words
-    /// for Tài Xỉu, Sicbo and Bầu Cua 16 ("Lộc Thú" is the project's).
+    /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 14, 9 and 1; the client has none in words
+    /// for Tài Xỉu and Sicbo.
     /// </summary>
     public static string ServiceOf(long gameId) => gameId switch
     {
         100 => "Tài Xỉu",
         407 => "Sicbo",
-        16 => "Bầu Cua Lộc Thú",
-        12 => "Bầu Cua",
         14 => "Xóc Đĩa Tứ Linh",
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
@@ -845,7 +843,6 @@ internal static class HistoryWords
     /// <summary>The letters a game's round codes start with, as its family's lines write them: a pop's line uses its round's.</summary>
     public static string RoundCode(short gameId) => gameId switch
     {
-        16 or 12 => "BC",
         14 or 9 => "XD",
         507 => "RH",
         427 => "RL",
@@ -857,7 +854,6 @@ internal static class HistoryWords
     /// <summary>The gate a game's jackpot popped on, in the words its bets' lines use (docs/THIET-KE-HU.md §13).</summary>
     public static string JackpotGate(short gameId, short gate) => gameId switch
     {
-        16 or 12 => BauCuaAnimal(gate),
         14 or 9 => XocDiaDoor(gate),
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),

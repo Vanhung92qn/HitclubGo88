@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.BauCua;
+using Games.BauCua.Bonus;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Ledger.Compaction;
@@ -46,8 +47,8 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
-        // The statistics count Bầu Cua: game 16's rounds of a, a settled one and a voided one apart from the newest.
-        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 16 "), StringComparison.Ordinal));
+        // The statistics count Bầu Cua: game 2012's rounds of a, a settled one and a voided one apart from the newest.
+        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 2012 "), StringComparison.Ordinal));
         await world.AgeAsync(Forty);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
@@ -97,33 +98,35 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Two Bầu Cua versions on one database (the lead, 2026-10-16): Lộc Thú's and Classic's rounds interleaved, 16, 12, 16, 12.
-    /// The compaction keeps EACH game's newest — the newest of the table would be Classic's alone — and what it takes of one
-    /// game it takes whole, leaving the other's untouched.
+    /// Two Bầu Cua versions on one database: FourReels' and Bonus' rounds interleaved, 2012, 3012, 2012, 3012. The compaction keeps
+    /// EACH game's newest — the newest of the table would be 3012's alone — and what it takes of one game it takes whole, leaving the
+    /// other's untouched.
     /// </summary>
     [Fact]
     public async Task Rounds_of_two_versions_go_by_their_own_game_and_each_keeps_its_newest()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CompactionWorld.PlayAsync(db);
-        var locThu = await BauCuaWorld.CreateAsync(db, Ct);
-        var classic = await BauCuaWorld.CreateAsync(db, Ct, BauCuaWorld.ClassicGameId);
-        var lease16 = await locThu.LeaseAsync(cancellationToken: Ct);
-        var lease12 = await classic.LeaseAsync(cancellationToken: Ct);
-        var a = await locThu.Players.PlayerAsync(100_000, Ct);
-        var b = await locThu.Players.PlayerAsync(100_000, Ct);
+        var fourReels = await BauCuaWorld.CreateAsync(db, Ct);
+        // Each close draws two cells: Crab then Deer, each on 2 dice x10.
+        var bonus = await BauCuaBonusStoreTests.BonusWorldAsync(
+            db, new BonusSetting(BauCuaBonusStoreTests.TwoCells), new BauCuaBonusStoreTests.ScriptedDraws(4, 1, 0, 1, 4, 1, 0, 1));
+        var lease2012 = await fourReels.LeaseAsync(cancellationToken: Ct);
+        var lease3012 = await bonus.LeaseAsync(cancellationToken: Ct);
+        var a = await fourReels.Players.PlayerAsync(100_000, Ct);
+        var b = await fourReels.Players.PlayerAsync(100_000, Ct);
 
-        var (old16, _) = await PlaySettledAsync(locThu, lease16, a, b);
-        var (old12, _) = await PlaySettledAsync(classic, lease12, a, b);
-        var (newest16, _) = await PlaySettledAsync(locThu, lease16, a, b);
-        var (newest12, _) = await PlaySettledAsync(classic, lease12, a, b);
-        Assert.True(old16.Id < old12.Id && old12.Id < newest16.Id && newest16.Id < newest12.Id);
+        var (old2012, _) = await PlaySettledAsync(fourReels, lease2012, a, b);
+        var (old3012, _) = await PlaySettledAsync(bonus, lease3012, a, b);
+        var (newest2012, _) = await PlaySettledAsync(fourReels, lease2012, a, b);
+        var (newest3012, _) = await PlaySettledAsync(bonus, lease3012, a, b);
+        Assert.True(old2012.Id < old3012.Id && old3012.Id < newest2012.Id && newest2012.Id < newest3012.Id);
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
-        // The statistics count each game apart: a's lines of game 16 and of game 12.
-        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 16 "), StringComparison.Ordinal));
-        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 12 "), StringComparison.Ordinal));
+        // The statistics count each game apart: a's lines of game 2012 and of game 3012.
+        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 2012 "), StringComparison.Ordinal));
+        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 3012 "), StringComparison.Ordinal));
         await world.AgeAsync(Forty);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
@@ -136,14 +139,14 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
 
         // Each game's newest is left, with its own transactions and escrow; nothing of the two compacted.
         Assert.Equal(
-            string.Create(CultureInfo.InvariantCulture, $"12:{newest12.Id},16:{newest16.Id}"),
+            string.Create(CultureInfo.InvariantCulture, $"2012:{newest2012.Id},3012:{newest3012.Id}"),
             await db.ScalarAsync<string>("SELECT string_agg(game_id || ':' || id, ',' ORDER BY game_id) FROM game.baucua_round"));
         Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
             SELECT count(*) FROM ledger.transaction
-             WHERE reference_kind = {LedgerReferenceKind.BauCuaRound} AND reference_id NOT IN ({newest16.Id}, {newest12.Id})
+             WHERE reference_kind = {LedgerReferenceKind.BauCuaRound} AND reference_id NOT IN ({newest2012.Id}, {newest3012.Id})
             """)));
         Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
-            SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.BauCuaRoundEscrow} AND owner_id IN ({old16.Id}, {old12.Id})
+            SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.BauCuaRoundEscrow} AND owner_id IN ({old2012.Id}, {old3012.Id})
             """)));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }

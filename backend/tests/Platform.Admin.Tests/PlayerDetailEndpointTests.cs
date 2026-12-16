@@ -127,8 +127,8 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT status::bigint FROM identity.player WHERE id = {Player}"));
     }
 
-    private static readonly short[] BauCuaClassic = [12];
-    private static readonly short[] BauCuaFamily = [12, 16, 323];
+    private static readonly short[] BauCuaFourReels = [2012];
+    private static readonly short[] BauCuaFamily = [2012, 3012, 323];
 
     /// <summary>Part B2: a ban of games and its lift — a superadmin with its token, the games named, the outcome read back.</summary>
     [Fact]
@@ -143,7 +143,7 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         var bans = $"/api/admin/players/{Player}/game-bans";
 
         using var owner = await admin.SignedInAsync(Ct);
-        using (var noToken = await owner.PostAsJsonAsync(bans, new { games = BauCuaClassic, reason = "Kiểm tra" }, Ct))
+        using (var noToken = await owner.PostAsJsonAsync(bans, new { games = BauCuaFourReels, reason = "Kiểm tra" }, Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, noToken.StatusCode);
         }
@@ -167,7 +167,7 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
             Assert.Equal(HttpStatusCode.OK, lifted.StatusCode);
         }
 
-        using (var again = await PostAsync(owner, admin, $"{bans}/lift", new { games = BauCuaClassic, reason = "Gỡ" }))
+        using (var again = await PostAsync(owner, admin, $"{bans}/lift", new { games = BauCuaFourReels, reason = "Gỡ" }))
         {
             Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
             Assert.Contains("not_banned", await again.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
@@ -176,7 +176,7 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         // A viewer: refused (its own sign-in, its own token — the owner's posts are all above).
         await db.ScalarAsync<long>("INSERT INTO backoffice.role (name, description, is_superadmin) VALUES ('viewer', 'Reads', false) RETURNING id");
         using var viewer = await admin.SignedInAsync(Ct, "labviewer", "viewer");
-        using (var refused = await PostAsync(viewer, admin, bans, new { games = BauCuaClassic, reason = "Gỡ" }))
+        using (var refused = await PostAsync(viewer, admin, bans, new { games = BauCuaFourReels, reason = "Gỡ" }))
         {
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         }

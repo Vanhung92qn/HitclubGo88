@@ -7,8 +7,6 @@ import * as api from './api'
 // (docs/THIET-KE-ADMIN-CAN-THIEP.md §9). gid -> name, as Games.tsx keeps it (game_switch carries no name).
 const GAMES: Record<number, string> = {
   100: 'Tài Xỉu',
-  12: 'Bầu Cua thường',
-  16: 'Bầu Cua Lộc Thú',
   2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
   14: 'Xóc Đĩa Tứ Linh',
   9: 'Xóc Đĩa thường',
@@ -28,7 +26,7 @@ const GAMES: Record<number, string> = {
   2422: 'Xì Dách (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 2012, 14, 9, 2009, 507, 420, 427, 303, 206, 506, 2506, 407, 400, 2400]
+const SUPPORTED: readonly number[] = [100, 2012, 14, 9, 2009, 507, 420, 427, 303, 206, 506, 2506, 407, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
 const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012]
 

@@ -3,10 +3,10 @@ namespace Games.BauCua.FourReels;
 /// <summary>
 /// The four mini-slot cells of a round of the generation-B Bầu Cua (2012, FourReels; docs/cong/go88/HOP-DONG-BAU-CUA.md §9.2): the
 /// clients' rules picture says "Hũ nổ khi 4 ô mini slot ra cùng 1 linh vật" — the jackpot pops when all four show one animal, whatever
-/// the dice show. A part of the round's result, as Lộc Thú's two reels are: drawn at the open by the round's cryptographic source and
-/// kept on the round's row. The jackpot pops only on an operator's ask (docs/THIET-KE-HU.md model A), so a round that is not popped
-/// NEVER shows four alike — the client would play a pop nobody is paid (the lead, 2026-12-14, L-B2): <see cref="Draw"/> draws again
-/// until they differ. A popped round's cells are its gate's animal four times (<see cref="Popped"/>), laid at the close.
+/// the dice show. A part of the round's result: drawn at the open by the round's cryptographic source and kept on the round's row.
+/// The jackpot pops only on an operator's ask (docs/THIET-KE-HU.md model A), so a round that is not popped NEVER shows four alike —
+/// the client would play a pop nobody is paid (the lead, 2026-12-14, L-B2): <see cref="Draw"/> draws again until they differ. A popped
+/// round's cells are its gate's animal four times (<see cref="Popped"/>), laid at the close.
 /// </summary>
 public readonly record struct BauCuaFourReels
 {

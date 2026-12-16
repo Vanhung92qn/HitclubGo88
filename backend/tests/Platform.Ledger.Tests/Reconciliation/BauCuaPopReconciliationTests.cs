@@ -198,7 +198,7 @@ public sealed class BauCuaPopReconciliationTests(PostgresFixture fixture)
             BauCuaWorld.Request(a, 1, (Crab, 10_000), (Deer, 5_000)),
             BauCuaWorld.Request(b, 1, (Crab, 30_000)),
             BauCuaWorld.Request(c, 1, (Fish, 20_000)));
-        Assert.True((await new BauCuaJackpotAsker(db.App, [16, 12, FourReels], [16, FourReels], [FourReels]).AskAsync(FourReels, askedGate, "owner", null, Ct)).Stands);
+        Assert.True((await new BauCuaJackpotAsker(db.App, [FourReels], [FourReels]).AskAsync(FourReels, askedGate, "owner", null, Ct)).Stands);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
         var pop = (await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Jackpot!;
         var played = new Played(pop, round.Id, a, b, c);

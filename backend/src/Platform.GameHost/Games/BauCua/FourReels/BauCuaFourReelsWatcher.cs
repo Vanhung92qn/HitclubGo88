@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.BauCua.FourReels;
 
 /// <summary>
 /// A socket bound to the generation-B Bầu Cua's room, from its join to the end of its binding (<see cref="IZoneWatch"/>; docs/
-/// HOP-DONG-PHONG-NHA.md §3) — the classic version's watcher (BauCuaClassicWatcher), copied: what the narrator tells it waits
+/// HOP-DONG-PHONG-NHA.md §3): what the narrator tells it waits
 /// here, by version, until the socket's work loop takes it in its turn. A socket that fell behind — more than
 /// <see cref="MaxWaitingFrames"/> frames waiting, a turn that could not be queued, or a moment (a round's start) that waited past
 /// the time it may still be told — gets a fresh room (202) in their place, never a close. It starts that way: its first turn,
@@ -21,7 +21,7 @@ namespace Platform.GameHost.Games.BauCua.FourReels;
 /// </remarks>
 internal sealed class BauCuaFourReelsWatcher : IZoneWatch
 {
-    /// <summary>Frames a socket may have waiting; with more it is behind. An eighth of the socket's send queue (256), as Loc Thu's.</summary>
+    /// <summary>Frames a socket may have waiting; with more it is behind. An eighth of the socket's send queue (256).</summary>
     public const int MaxWaitingFrames = 32;
 
     /// <summary>The deadline of frames as true later as now.</summary>

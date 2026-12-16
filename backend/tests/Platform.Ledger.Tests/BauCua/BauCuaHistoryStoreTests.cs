@@ -455,7 +455,7 @@ public sealed class BauCuaHistoryStoreTests(PostgresFixture fixture)
                    settles_at = settles_at - $1, ends_at = ends_at - $1, closed_at = closed_at - $1, settled_at = settled_at - $1,
                    voided_at = voided_at - $1
             """,
-            "UPDATE game.lease SET acquired_at = acquired_at - $1 WHERE game_id = 16",
+            $"UPDATE game.lease SET acquired_at = acquired_at - $1 WHERE game_id = {BauCuaWorld.GameId}",
         ];
         foreach (var statement in statements)
         {
@@ -507,18 +507,21 @@ public sealed class BauCuaHistoryStoreTests(PostgresFixture fixture)
         Voided,
     }
 
-    /// <summary>A round written whole by the owner — its schedule BauCuaWorld.Schedule's from <paramref name="opensAt"/>, as V021's checks require.</summary>
+    /// <summary>
+    /// A round of 2012 written whole by the owner — its schedule BauCuaWorld.Schedule's from <paramref name="opensAt"/>, as V021's checks
+    /// require, and BauCuaWorld.Cells, as V640's do.
+    /// </summary>
     private static async Task InsertRoundAsync(TestDatabase db, long gn, Ended ended, Dice dice, DateTimeOffset opensAt)
     {
         await using var command = db.Admin.CreateCommand(
             """
             INSERT INTO game.baucua_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                           closed_at, settled_at, voided_at, die1, die2, die3)
-            SELECT 16, $1, $2, 1000, t, t + interval '1 s', t + interval '21 s', t + interval '23 s', t + interval '31 s', t + interval '33 s',
+                                           closed_at, settled_at, voided_at, die1, die2, die3, reel1, reel2, reel3, reel4)
+            SELECT 2012, $1, $2, 1000, t, t + interval '1 s', t + interval '21 s', t + interval '23 s', t + interval '31 s', t + interval '33 s',
                    CASE WHEN $2 = 1 THEN NULL ELSE t + interval '21 s' END,
                    CASE WHEN $2 = 3 THEN t + interval '31 s' END,
                    CASE WHEN $2 = 4 THEN t + interval '22 s' END,
-                   $4, $5, $6
+                   $4, $5, $6, $7, $8, $9, $10
               FROM (SELECT $3::timestamptz AS t) AS v
             """);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
@@ -527,6 +530,11 @@ public sealed class BauCuaHistoryStoreTests(PostgresFixture fixture)
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)dice.First });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)dice.Second });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)dice.Third });
+        foreach (var cell in BauCuaWorld.Cells.Animals)
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)cell });
+        }
+
         Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 }
