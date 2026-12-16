@@ -1,5 +1,6 @@
 using Games.BauCua;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.Infrastructure.Games.BauCua;
@@ -13,11 +14,17 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 internal static class NoBauCua
 {
-    /// <summary>The family's versions as a host registers them: their gids.</summary>
+    /// <summary>The family's versions as every host registers them: their gids.</summary>
     public static IReadOnlyList<short> Versions { get; } = [BauCuaLocThuOptions.GameId, BauCuaClassicOptions.GameId];
 
     /// <summary>
-    /// A store of no round for every version — and a host that registers a version this list does not know stops here, rather
+    /// The versions only a portal's host registers (AddPortalGames): Bầu Cua Bonus (3012) on Hitclub and Go88. Every test host gets a
+    /// store of no round for each too; a host that does not run the version never asks for it.
+    /// </summary>
+    public static IReadOnlyList<short> PortalVersions { get; } = [BauCuaBonusOptions.GameId];
+
+    /// <summary>
+    /// A store of no round for every version — and a host that registers a version these lists do not know stops here, rather
     /// than run a store over a database that is not there.
     /// </summary>
     public static IServiceCollection AddNoBauCua(this IServiceCollection services)
@@ -26,7 +33,7 @@ internal static class NoBauCua
             .Where(descriptor => descriptor.ServiceType == typeof(IBauCuaRoundStore) && descriptor.IsKeyedService)
             .Select(descriptor => descriptor.ServiceKey)
             .ToHashSet();
-        foreach (var gameId in Versions)
+        foreach (var gameId in Versions.Concat(PortalVersions))
         {
             services.AddKeyedSingleton<IBauCuaRoundStore>(gameId, new NoBauCuaRounds(gameId));
             registered.Remove(gameId);
@@ -34,7 +41,7 @@ internal static class NoBauCua
 
         return registered.Count == 0
             ? services
-            : throw new InvalidOperationException($"Bầu Cua versions {string.Join(", ", registered)} have no store of no round here: add them to NoBauCua.Versions.");
+            : throw new InvalidOperationException($"Bầu Cua versions {string.Join(", ", registered)} have no store of no round here: add them to NoBauCua.Versions (every host's) or NoBauCua.PortalVersions.");
     }
 }
 
@@ -43,10 +50,11 @@ internal static class NoBauCua
 /// opened, no lease can be taken, so no bet reaches a batch — and the round view, the driver and the narrator, which the
 /// host runs whatever the test, never wait on a database that is not there. Their waits are set on the host's clock, and a
 /// read that fails late set its next wait in the middle of what a test counts of that clock (RoomStandingTests).
-/// The round tests run on the real store, over PostgreSQL.
+/// The round tests run on the real store, over PostgreSQL. It is the Bonus version's cells too (<see cref="IBauCuaBonusCells"/>), as
+/// the real store is: BauCuaBonusHosting reads them from the store under the version's key — and with no round, there is no cell.
 /// </summary>
 /// <param name="gameId">The version's gid: Lộc Thú's unless a test names another.</param>
-internal sealed class NoBauCuaRounds(short gameId = BauCuaLocThuOptions.GameId) : IBauCuaRoundStore
+internal sealed class NoBauCuaRounds(short gameId = BauCuaLocThuOptions.GameId) : IBauCuaRoundStore, IBauCuaBonusCells
 {
     public short GameId => gameId;
 
@@ -107,4 +115,13 @@ internal sealed class NoBauCuaRounds(short gameId = BauCuaLocThuOptions.GameId) 
 
     public Task<IReadOnlyList<PlacedBet>> ReadBetsAfterAsync(long roundId, long afterBetId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PlacedBet>>([]);
+
+    public Task<IReadOnlyList<BonusCell>> ReadBonusAsync(long roundId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BonusCell>>([]);
+
+    public Task<IReadOnlyDictionary<long, IReadOnlyList<BonusCell>>> ReadBonusAsync(IReadOnlyCollection<long> roundIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<long, IReadOnlyList<BonusCell>>>(new Dictionary<long, IReadOnlyList<BonusCell>>());
+
+    public Task<IReadOnlyList<BauCuaPaidRound>> ReadPaidRoundsAsync(int count, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BauCuaPaidRound>>([]);
 }
