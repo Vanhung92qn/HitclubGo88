@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Xóc Đĩa 2009 (game-dot3 #2), gói 1: bước XB lên main mới, host test biết 2009, bài vàng gid 9 và bài ván 2009 hết chập chờn (nhánh `game/xocdia2009-p1`)
+
+- **Việc**: chép bước XB của làn Game bài 2 (nhánh lưu `archive/portal/cards2-xocdia-xb` = `3c828179`, nhật ký gốc của XB ở mục
+  2026-12-15 của nhánh đó, không gộp) lên main `d0bb0e0f`, sửa lỗi làm XB rơi khỏi lượt gộp cuối, gửi sớm để Bầu Cua 2012 (#3) dùng
+  dây phòng nhà cái đời B (`HouseRooms.ForWire`, `SocketDialects.SimmsJsonHouses`, `ZoneCommands.GenerationBTile`). Công tắc 2009 vẫn
+  ĐÓNG (V585 đã ở main từ XA); không migration mới (dải V630–V639 / EF `2026122002xxxx` để trống).
+- **Commit** (trên `d0bb0e0f`):
+  - `9f57c241` bài vàng gid 9 chờ người vào trước được xếp chỗ (xem Cạm bẫy 1);
+  - `87fdee88` khung đời B · `17030c91` host 2009 chép từ bàn cổ điển · `0ed3ec94` dây đời B tới phòng 2009 + `HouseWireTests` +
+    `XocDiaSevenGatesGatewayTests` + dòng THUAT-NGU · `5c54d854` admin (trang Xóc Đĩa, Auto thua): bốn commit XB, nội dung như gốc trừ
+    `Program.cs`;
+  - `8786ed2f` R1: `NoXocDia.Versions` có 2009; `XocDiaHostingTests` đăng ký và đi qua 2009;
+  - `1bf27672` R2: golden thành phần host, commit riêng, thân commit giải thích từng dòng đổi;
+  - `9ade1fdd` R3: bài ván 2009 gom mọi `901` đã đọc (Cạm bẫy 2).
+- **Tệp chính**: `Games/XocDia/SevenGates/XocDiaSevenGatesModule.cs` (mới: khối của 2009, đứng ngay sau `XocDiaClassicModule` trong danh
+  sách khối của `Program.cs` — B1 đã bỏ dòng `AddXocDiaSevenGates()` kiểu cũ); `tests/Platform.GameHost.Tests/NoXocDiaRounds.cs`,
+  `XocDiaHostingTests.cs`, `XocDiaClassicGoldenTests.cs`, `XocDiaSevenGatesGatewayTests.cs`, `Composition/gamehost.*.txt`.
+- **Nghiệp vụ**: không đổi so với XB. 2009 bảy cửa (Sấp Đôi 2,64 gồm vốn), `909` nhận trọn hoặc từ chối trọn, `901`/`907` gọi người
+  bằng `uid`, `tr` boolean + `trd`, đóng game ⇒ `910`; bàn ảo và chat khách 2009 TẮT. Phòng nhà cái chỉ có trên host có socket bàn
+  (`Tables:Slot`); golden: dòng sảnh 300/307/308 đổi sang `HouseWireLobbyDispatch` chỉ ở `hitclub-slot1`.
+- **Kiểm** (PostgreSQL 18 thật, container riêng; máy chung, CPU 38–100 % do các phiên khác):
+  - Build `Platform.slnx --no-incremental`: 0 lỗi, 0 cảnh báo.
+  - Lớp liên quan GameHost (thành phần host, `XocDiaHostingTests`, khung 2009, `HouseWireTests`, hosting/khung/gateway Xóc Đĩa cổ điển,
+    bài vàng, `HouseRoomRoutingTests`, `RoomTileTests`, `RoomRoutingTests`, `RoomLogInTests`, `BauCuaHostingTests`,
+    `TableHostSocketTests`, `XocDiaTuLinhHostingTests`): 199/199.
+  - `XocDiaSevenGatesGatewayTests` sau bản sửa: 4/4 ×3 (CPU 57 %, 99 %, 99 %). Bài vàng gid 9: xanh ×3 trên gói (CPU 93–100 %), mã băm
+    bằng mã băm ghi trên main.
+  - `Platform.Architecture.Tests`: 102/102 (`LineBoundaryTests` không còn trong repo này).
+- **Đột biến**:
+  - Bỏ dòng 2009 khỏi `NoXocDia.Versions`: `XocDiaHostingTests` + `RoomTileTests` đỏ 58/58 ("versions 2009 have no store of no round
+    here") — đúng lỗi đã chặn XB.
+  - Ép `901` đến trước câu trả lời `909` (tạm chèn trễ 1 s trước khi B gửi `909`): bài ván cũ đỏ ("Nothing came in time"), bài mới xanh
+    2/2. Khôi phục bằng ghi tệp mới, lượt xanh cuối trên build `--no-incremental`.
+- **Cạm bẫy**:
+  1. **Bài vàng gid 9 (H0) chập chờn từ khi viết.** Người kể xếp chỗ người vừa vào ở nhịp kế (250 ms + một lần đọc số dư); bài đọc `202`
+     của D ngay sau khi C vào (và F sau E), nên ảnh có C/E hay không là do nhịp. Trên main xanh 2/2 nhờ may; khi 2009 có mặt (host làm
+     thêm việc lúc đăng nhập) đỏ 2/4, mỗi lần một mã băm khác. Sửa: D và F chờ A được báo `200` (t 1) của C và E rồi mới vào; ghi lại mã
+     băm MỘT lần trên main `d8280613` (3 lần cùng mã, CPU 80–96 %), commit trước XB. Chỉ hai danh sách `ps` đổi.
+  2. **Bài ván 2009 đỏ 28 s không phải do tải.** `901` mang cược đầu của A có thể đến B trước câu trả lời `909` của B; chờ `909` đã đọc qua
+     nó, vòng chờ `901` sau chỉ thấy cửa thứ hai. Đỏ cả lúc CPU 62 %. Sửa trong bài, không nới mốc chờ.
+  3. Lượt kiểm XB cũ chỉ chạy lớp 2009, nên sót lỗi `NoXocDia.Versions`: gói nào thêm khối vào `Program.cs` thì chạy thêm
+     `XocDiaHostingTests` (hoặc bài liệt kê bản) và ít nhất một lớp dựng RoomHost.
+- **Việc sau**: gói 2 — XC1 (`dn` của chat `102`), XC3 (pha e2e `xocdia-wire`), docs (§18 hợp đồng, danh mục hai cổng, `docs/README.md`).
+  Pha trang client thật (XC4): chủ test. Công tắc 2009 mở sau deploy (lead).
+
 ## 2026-12-16 — Phỏm 2008 lên dây đời B (chat #4 đợt 3, nhánh `game/phom2008`)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #4; lead gốc duyệt plan P1–P4 ngày 16/12): bàn Phỏm của client đời B (gid 8) chơi bản 2008
