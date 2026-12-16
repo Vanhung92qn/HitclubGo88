@@ -1,13 +1,8 @@
 using Games.BauCua;
 using Games.BauCua.Bonus;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
-using Npgsql;
 using Platform.Infrastructure.Games.BauCua;
-using Platform.Infrastructure.Outbox;
-using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
-using Platform.Ledger.Tests.Outbox;
 
 namespace Platform.Ledger.Tests.BauCua;
 
@@ -30,10 +25,10 @@ public sealed class BauCuaBonusStoreTests(PostgresFixture fixture)
     private const int Shrimp = (int)Animal.Shrimp;
 
     /// <summary>Two cells a round; a roll of 0, 1 or 2 on the line picks 1 die x5, 2 dice x10 or 3 dice x100.</summary>
-    private static readonly BonusTable TwoCells = new(2, [new BonusRow(1, 5, 1), new BonusRow(2, 10, 1), new BonusRow(3, 100, 1)]);
+    internal static readonly BonusTable TwoCells = new(2, [new BonusRow(1, 5, 1), new BonusRow(2, 10, 1), new BonusRow(3, 100, 1)]);
 
     /// <summary>One cell a round, always 3 dice x100.</summary>
-    private static readonly BonusTable OneTripleCell = new(1, [new BonusRow(3, 100, 1)]);
+    internal static readonly BonusTable OneTripleCell = new(1, [new BonusRow(3, 100, 1)]);
 
     private static readonly IConfiguration SignUpClosed = new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
@@ -193,70 +188,12 @@ public sealed class BauCuaBonusStoreTests(PostgresFixture fixture)
         Assert.Equal(100_000 - 1_000 + 101_000, await world.BalanceAsync(player.Main, Ct));
     }
 
-    /// <summary>
-    /// The family's reconciliation (LedgerReconciler.BauCua.cs) holds the version's rounds too: a round paid by its cell and a refunded
-    /// round reconcile clean, and a return rewritten on the Bonus round is named — the checks saw the version's rows.
-    /// </summary>
-    [Fact]
-    public async Task A_round_paid_by_its_cell_and_a_refunded_round_reconcile_clean_and_a_rewritten_return_is_named()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await BonusWorldAsync(db, new BonusSetting(OneTripleCell), new ScriptedDraws(3, 0));
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var paid = await world.BettingAsync(lease, new Dice(Animal.Fish, Animal.Fish, Animal.Fish), Ct);
-        await world.BetAsync(paid.Id, Ct, BauCuaWorld.Request(player, 1, (Fish, 1_000), (Gourd, 2_000)));
-        await world.ShiftAsync(paid.Id, TimeSpan.FromSeconds(22), Ct);
-        Assert.True(await world.Store.CloseAsync(lease, paid.Id, Ct));
-        await world.ShiftAsync(paid.Id, TimeSpan.FromSeconds(10), Ct);
-        Assert.True(await world.Store.SettleAsync(lease, paid.Id, Ct));
-        var refunded = await world.BettingAsync(lease, new Dice(Animal.Deer, Animal.Gourd, Animal.Crab), Ct);
-        await world.BetAsync(refunded.Id, Ct, BauCuaWorld.Request(player, 1, (Shrimp, 4_000)));
-        Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
-        Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
-        // Fish x3 under its cell: 1,000 x 101 back; Gourd lost; the refund gave the 4,000 back.
-        Assert.Equal(100_000 - 3_000 + 101_000, await world.BalanceAsync(player.Main, Ct));
-
-        var clean = await ReconcileAsync(db);
-        Assert.True(clean.IsClean, string.Join("; ", clean.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-        Assert.Equal($"{BonusGameId}:3,{BonusGameId}:4", await db.ScalarAsync<string>("SELECT string_agg(game_id || ':' || status, ',' ORDER BY id) FROM game.baucua_round"));
-
-        await using (var connection = await db.Admin.OpenConnectionAsync(Ct))
-        await using (var transaction = await connection.BeginTransactionAsync(Ct))
-        {
-            await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
-            {
-                await replica.ExecuteNonQueryAsync(Ct);
-            }
-
-            await using (var rewrite = new NpgsqlCommand(
-                $"UPDATE game.baucua_round_player SET returned = returned - 100_000 WHERE round_id = {paid.Id}", connection, transaction))
-            {
-                Assert.Equal(1, await rewrite.ExecuteNonQueryAsync(Ct));
-            }
-
-            await transaction.CommitAsync(Ct);
-        }
-
-        var broken = await ReconcileAsync(db);
-        var violation = Assert.Single(broken.Violations);
-        Assert.Equal((ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, (long?)paid.Id), (violation.Check, violation.Subject));
-    }
-
-    private static Task<BauCuaWorld> BonusWorldAsync(TestDatabase db, BonusSetting setting, ScriptedDraws draws, IConfiguration? configuration = null) =>
+    internal static Task<BauCuaWorld> BonusWorldAsync(TestDatabase db, BonusSetting setting, ScriptedDraws draws, IConfiguration? configuration = null) =>
         BauCuaWorld.CreateAsync(
             db,
             BonusGameId,
             database => new BauCuaRoundStore(database.App, database.Ledger, TimeProvider.System, BonusGameId, configuration, setting, draws),
             Ct);
-
-    private static async Task<ReconciliationReport> ReconcileAsync(TestDatabase db)
-    {
-        // A threshold no test reaches: no relay runs here, and the outbox fills with the rounds' balance changes.
-        var options = new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) };
-        var reconciler = new LedgerReconciler(db.App, new OutboxMonitor(db.App), Options.Create(options), new RecordingLogger<LedgerReconciler>());
-        return await reconciler.RunAsync(Ct);
-    }
 
     /// <summary>A statement as the OWNER: the admin's writes (a lever armed, a result set) the runtime role may not make.</summary>
     private static async Task OwnerAsync(TestDatabase db, string sql)
@@ -266,7 +203,7 @@ public sealed class BauCuaBonusStoreTests(PostgresFixture fixture)
     }
 
     /// <summary>Hands out the numbers given, each checked against the range asked; counts how many were taken.</summary>
-    private sealed class ScriptedDraws(params int[] numbers) : IRandomSource
+    internal sealed class ScriptedDraws(params int[] numbers) : IRandomSource
     {
         private readonly Queue<int> _numbers = new(numbers);
 

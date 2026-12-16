@@ -254,6 +254,13 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck BauCuaRoundPaidEachPlayerItsReturn = new(nameof(BauCuaRoundPaidEachPlayerItsReturn));
 
+    /// <summary>
+    /// Each player of a settled Bầu Cua round with bonus cells (Bầu Cua Bonus) was stored what its bets get on the round's dice and cells,
+    /// worked out again in SQL from the odds written there (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §8.1): a settlement that pays off
+    /// the wrong multiple stores and posts the same wrong sum, which <see cref="BauCuaRoundPaidEachPlayerItsReturn"/> cannot see.
+    /// </summary>
+    public static readonly ReconciliationCheck BauCuaBonusRoundReturnsFollowItsDiceAndCells = new(nameof(BauCuaBonusRoundReturnsFollowItsDiceAndCells));
+
     /// <summary>No Bầu Cua round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     public static readonly ReconciliationCheck BauCuaGameKeepsItsSchedule = new(nameof(BauCuaGameKeepsItsSchedule), isOperational: true);
 
