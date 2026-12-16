@@ -58,7 +58,8 @@ public sealed class TienLenStakeMultiplesMigrationTests(PostgresFixture fixture)
             {
                 // Sunwin's Tiến Lên opened by the operator; a round playing, one settled, one voided; an open table nobody sits at; a
                 // table of Đếm Lá, whose switch V583 left closed.
-                var world = await CardTableWorld.CreateAsync(db);
+                var world = await CardTableWorld.CreateAsync(db, open: false);
+                await SwitchToggle.SetAsync(db, CardTableWorld.Game, open: true, "the operator", null, Ct);
                 var players = new List<TestPlayer>();
                 for (var i = 0; i < 6; i++)
                 {
@@ -121,7 +122,7 @@ public sealed class TienLenStakeMultiplesMigrationTests(PostgresFixture fixture)
                 var refused = await world.Store.HoldAsync(HoldOf(await world.RoundIdAsync()), Ct);
                 Assert.IsType<HoldRefusal.GameClosed>(Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Refused>(refused).Why);
 
-                Assert.NotNull(await switches.SetAsync(StakeMultiples, true, "the operator", null, Ct));
+                await SwitchToggle.SetAsync(db, StakeMultiples, open: true, "the operator", null, Ct);
                 var round = await world.RoundIdAsync();
                 Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(await world.Store.HoldAsync(HoldOf(round), Ct));
                 Assert.Equal(

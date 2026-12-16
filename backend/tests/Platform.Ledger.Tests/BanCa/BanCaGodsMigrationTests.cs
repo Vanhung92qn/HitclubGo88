@@ -3,7 +3,6 @@ using Games.BanCa;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
@@ -194,7 +193,7 @@ public sealed class BanCaGodsMigrationTests(PostgresFixture fixture)
     private static async Task SeedAsync(TestDatabase db)
     {
         var world = await BanCaWorld.CreateAsync(db, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+        await SwitchToggle.SetAsync(db, BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct);
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
 
         await BanCaHaiThanTests.DragonPopAsync(world, BanCaVersions.ThiemThuGameId);

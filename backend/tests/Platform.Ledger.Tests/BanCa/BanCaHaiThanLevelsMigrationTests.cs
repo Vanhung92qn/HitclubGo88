@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -105,7 +104,7 @@ public sealed class BanCaHaiThanLevelsMigrationTests(PostgresFixture fixture)
             async db =>
             {
                 var world = await BanCaWorld.CreateAsync(db, Ct);
-                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(HaiThan, open: true, "the tests", "open for the tests", Ct));
+                await SwitchToggle.SetAsync(db, HaiThan, open: true, "the tests", "open for the tests", Ct);
                 Assert.Equal(HaiThan, (await world.Store.OpenDeskAsync(HaiThan, RoomKind.Normal, seed: 1_999, preRoll: TimeSpan.FromSeconds(30), Ct)).GameId);
             },
             _ => throw new InvalidOperationException("V600 ran over a 2400 desk."),

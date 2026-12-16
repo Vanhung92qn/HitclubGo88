@@ -1,7 +1,6 @@
 using System.Globalization;
 using Games.BanCa;
 using Npgsql;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
@@ -66,7 +65,7 @@ public sealed class BanCaAdminVersionsMigrationTests(PostgresFixture fixture)
             {
                 // B2a's hosts: a session of each version pops its dragon's jackpot.
                 var world = await BanCaWorld.CreateAsync(db, Ct);
-                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(HaiThan, open: true, "the tests", "open for the tests", Ct));
+                await SwitchToggle.SetAsync(db, HaiThan, open: true, "the tests", "open for the tests", Ct);
                 thiemThuPlayer = (await BanCaHaiThanTests.DragonPopAsync(world, ThiemThu)).Player.Id;
                 await BanCaHaiThanTests.DragonPopAsync(world, HaiThan);
 

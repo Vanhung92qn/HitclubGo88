@@ -5,7 +5,6 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
@@ -15,7 +14,8 @@ namespace Platform.Ledger.Tests.BanCa;
 
 /// <summary>
 /// One database with Bắn Cá's session store over it, connected as the RUNTIME role like the hosts, its switch (closed by
-/// V340) opened. Players are real rows (<see cref="TaiXiuWorld.PlayerAsync"/>); desks are the store's own.
+/// V340) opened by the toggle alone (<see cref="SwitchToggle"/>: migration tests seed with this world). Players are real rows
+/// (<see cref="TaiXiuWorld.PlayerAsync"/>); desks are the store's own.
 /// </summary>
 internal sealed class BanCaWorld
 {
@@ -42,7 +42,7 @@ internal sealed class BanCaWorld
 
     public static async Task<BanCaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: true, "the tests", "open for the tests", cancellationToken));
+        await SwitchToggle.SetAsync(db, BanCaVersions.ThiemThuGameId, open: true, "the tests", "open for the tests", cancellationToken);
         return new BanCaWorld(db);
     }
 

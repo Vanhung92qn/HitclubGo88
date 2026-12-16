@@ -1,6 +1,5 @@
 using Games.BanCa;
 using Npgsql;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -100,7 +99,7 @@ public sealed class BanCaMiniBossMigrationTests(PostgresFixture fixture)
             async db =>
             {
                 var world = await BanCaWorld.CreateAsync(db, Ct);
-                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(HaiThan, open: true, "the tests", "open for the tests", Ct));
+                await SwitchToggle.SetAsync(db, HaiThan, open: true, "the tests", "open for the tests", Ct);
                 var desk = await world.Store.OpenDeskAsync(HaiThan, RoomKind.Normal, seed: 1_999, preRoll: TimeSpan.FromSeconds(30), Ct);
                 var (_, hunter) = await world.OpenAsync(1_000_000, desk.Id, 0, Ct);
                 await world.WriteAsync(BanCaWorld.Batch(hunter, desk, 1, shots: [new(1, 100), new(2, 100)]), Ct);
@@ -169,7 +168,7 @@ public sealed class BanCaMiniBossMigrationTests(PostgresFixture fixture)
             """);
 
         // Hải Thần's bullet catch.
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(HaiThan, open: true, "the tests", "open for the tests", Ct));
+        await SwitchToggle.SetAsync(db, HaiThan, open: true, "the tests", "open for the tests", Ct);
         var sea = await world.Store.OpenDeskAsync(HaiThan, RoomKind.Normal, seed: 1_999, preRoll: TimeSpan.FromSeconds(30), Ct);
         var (_, diver) = await world.OpenAsync(1_000_000, sea.Id, 0, Ct);
         await world.WriteAsync(BanCaWorld.Batch(diver, sea, 1, shots: [new(1, 100)]), Ct);

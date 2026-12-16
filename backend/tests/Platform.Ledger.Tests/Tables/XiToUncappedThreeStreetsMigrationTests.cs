@@ -61,7 +61,7 @@ public sealed class XiToUncappedThreeStreetsMigrationTests(PostgresFixture fixtu
                 // Sunwin's Xì Tố opened by the operator; three tables of two sittings, each bought in; a round playing, one settled, one
                 // voided; an open table nobody sits at.
                 var world = await CardTableWorld.CreateAsync(db, open: false);
-                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Sunwin, true, "the operator", null, Ct));
+                await SwitchToggle.SetAsync(db, Sunwin, open: true, "the operator", null, Ct);
                 var rounds = new List<long>();
                 for (var pair = 0; pair < 3; pair++)
                 {
@@ -124,7 +124,7 @@ public sealed class XiToUncappedThreeStreetsMigrationTests(PostgresFixture fixtu
                 var refused = await world.Store.BuyInAsync(BuyInOf(world, UncappedThreeStreets, table, rows[0], 0, first, 0, 50_000), Ct);
                 Assert.Equal(BuyInRefusal.GameClosed, Assert.IsType<MoneyOutcome<BoughtIn, BuyInRefusal>.Refused>(refused).Why);
 
-                Assert.NotNull(await switches.SetAsync(UncappedThreeStreets, true, "the operator", null, Ct));
+                await SwitchToggle.SetAsync(db, UncappedThreeStreets, open: true, "the operator", null, Ct);
                 await BuyAsync(world, UncappedThreeStreets, table, rows[0], 0, first, 50_000, number: 1);
                 await BuyAsync(world, UncappedThreeStreets, table, rows[1], 1, second, 30_000);
                 var round = await world.RoundIdAsync();

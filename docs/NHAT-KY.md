@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Bài migration mở game bằng `ToggleAsync`, không bằng `SetAsync` (chat #8, chỉ mã test)
+
+- **Cạm bẫy**: `GameSwitchStore.SetAsync` đọc trạng thái bằng câu UNION qua bảng ván của MỌI game. Bài migration nào gieo dữ liệu bằng nó
+  (trực tiếp, hoặc qua một `*World.CreateAsync` gọi nó) trên lược đồ dừng giữa chừng sẽ vỡ 42P01 mỗi khi có game mới thêm bảng ván vào câu
+  đó: V690 (Keno 2415) làm đỏ 13 bài BanCa / Tables trên main `f4558554`. Lược đồ dừng giữa chừng thì mở game bằng
+  `Infrastructure/SwitchToggle.cs` (`ToggleAsync`, chỉ chạm `game.game_switch`) hoặc gieo bằng SQL. `BanCaWorld` đã mở bằng toggle.
+  `CardTableWorld` thì không đổi được (GameHost.Tests liên kết nó, không thấy internals), nên bài TLMN tạo world với `open: false`.
+- **Kiểm**: 13 bài và GameSwitchTests 56/56, BanCa 99/99, Identity 16/16. Đột biến `!open` làm 3/3 bài đại diện đỏ.
+  `TaiXiuMd5BookLockTests (Open)` đỏ khi chạy kèm tải (122 s, lâu hơn khung đặt cửa 50 s) dù chạy riêng thì xanh. Lỗi có từ trước, đã báo lead.
+
 ## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 1: luật theo bản, V670/V671, dây đời B `MiniGame/aviatorPlugin` (nhánh `game/aviator2506`)
 
 - **Việc**: bước 1–3 của plan 6 bước lead duyệt 16/12 (hợp đồng `docs/cong/go88/HOP-DONG-AVIATOR.md`, mười câu lead chốt 14/12). Lead đồng ý
