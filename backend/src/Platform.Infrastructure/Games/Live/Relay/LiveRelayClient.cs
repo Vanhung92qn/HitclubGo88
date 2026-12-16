@@ -26,6 +26,8 @@ namespace Platform.Infrastructure.Games.Live.Relay;
 /// source's wait (<see cref="LiveRelayClock"/>). More than <see cref="LiveRelayClock.MostSkew"/> apart — or not measured yet — no new Dealer
 /// round is taken (a round of ours opens only on one): closed on failure. Logged once a minute while it lasts.</item>
 /// <item>The Volta matches swept as the feed sweeps them (a week), once an hour; the live rounds by the data retention of every server.</item>
+/// <item>Rows of games this server does not serve are passed over (<see cref="LiveRelayRowFate.NotServed"/>): counted, and logged once a
+/// minute at most with their games — a source that ignores the games named hands them on every read.</item>
 /// </list>
 /// </summary>
 public sealed partial class LiveRelayClient(
@@ -57,6 +59,9 @@ public sealed partial class LiveRelayClient(
     private readonly LiveRelayClock _clock = new();
     private DateTimeOffset _lastSkewLog = DateTimeOffset.MinValue;
     private DateTimeOffset _lastLockLog = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastNotServedLog = DateTimeOffset.MinValue;
+    private readonly SortedSet<int> _notServedGames = [];
+    private int _notServed;
 
     /// <summary>The relay's clock check, as the loop last measured it.</summary>
     public LiveRelayClock Clock => _clock;
@@ -153,6 +158,20 @@ public sealed partial class LiveRelayClient(
                 Log.Unwritable(logger, applied.Unwritable);
             }
 
+            if (applied.NotServed > 0)
+            {
+                _notServed += applied.NotServed;
+                _notServedGames.UnionWith(applier.NotServedGames(changes));
+            }
+
+            if (_notServed > 0 && time.GetUtcNow() - _lastNotServedLog >= LogEvery)
+            {
+                _lastNotServedLog = time.GetUtcNow();
+                Log.NotServed(logger, _notServed, string.Join(',', _notServedGames));
+                _notServed = 0;
+                _notServedGames.Clear();
+            }
+
             if (!_clock.NewRoundsAllowed && time.GetUtcNow() - _lastSkewLog >= LogEvery)
             {
                 _lastSkewLog = time.GetUtcNow();
@@ -225,6 +244,9 @@ public sealed partial class LiveRelayClient(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: {Count} round(s) the doors never take are not written here (a lightning out of its one form, a lightning table's round recorded plain before live-core-15)")]
         public static partial void Unwritable(ILogger logger, int count);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: {Count} row(s) of games this server does not serve ({Games}) passed over, never written here")]
+        public static partial void NotServed(ILogger logger, int count, string games);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Live relay: this server's clock is {SkewMs} ms off the source's (most {MostMs}), or not measured yet: no new Dealer round is taken ({Held} held back this read)")]
         public static partial void Skewed(ILogger logger, double? skewMs, double mostMs, int held);

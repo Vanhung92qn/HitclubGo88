@@ -5,8 +5,11 @@ using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.Infrastructure.Games.Live.Relay;
 
-/// <summary>What one read's rows did on a receiving server: written, passed over (nothing newer), held back, or not writable here.</summary>
-public sealed record LiveRelayApplied(int Written, int Older, int Held, int Unwritable)
+/// <summary>
+/// What one read's rows did on a receiving server: written, passed over (nothing newer), held back, not writable here, or of a game this
+/// server does not serve.
+/// </summary>
+public sealed record LiveRelayApplied(int Written, int Older, int Held, int Unwritable, int NotServed = 0)
 {
     public static LiveRelayApplied None { get; } = new(0, 0, 0, 0);
 
@@ -15,6 +18,7 @@ public sealed record LiveRelayApplied(int Written, int Older, int Held, int Unwr
         LiveRelayRowFate.Written => this with { Written = Written + 1 },
         LiveRelayRowFate.Older => this with { Older = Older + 1 },
         LiveRelayRowFate.Held => this with { Held = Held + 1 },
+        LiveRelayRowFate.NotServed => this with { NotServed = NotServed + 1 },
         _ => this with { Unwritable = Unwritable + 1 },
     };
 }
@@ -37,6 +41,13 @@ public enum LiveRelayRowFate
     /// relay for every game.
     /// </summary>
     Unwritable,
+
+    /// <summary>
+    /// A row of a game this server does not serve (not one of <see cref="LiveRelayApplier.Served"/>): a source that ignores the games a
+    /// receiver names hands every game it has. Never written — the receiver's CHECKs admit only its own games, and a row refused every time
+    /// would stop the relay for every game —; counted, logged, and the cursor goes on past it.
+    /// </summary>
+    NotServed,
 }
 
 /// <summary>
@@ -52,10 +63,14 @@ public enum LiveRelayRowFate
 /// that read's rows are applied whatever the marks say, and take the new numbers.</item>
 /// <item><b>No new round while the clocks disagree</b>: a Dealer round the receiver does not have, still open, is held back — its open
 /// rows come again at the source's next frame; a round already here goes on to its result.</item>
+/// <item><b>Its own games only</b> (<see cref="Served"/>): a row of any other game is passed over before anything is read or written.</item>
 /// </list>
 /// </summary>
 public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault, VoltaMatchStore volta)
 {
+    /// <summary>The games whose rows this server writes: its live games (<see cref="LiveFakeFeed.Games"/>), the ones it names to its source.</summary>
+    internal IReadOnlySet<int> Served { get; init; } = LiveFakeFeed.Games;
+
     /// <summary>Applies <paramref name="changes"/>' rows one by one, each in a transaction of its own on <paramref name="connection"/>.</summary>
     public async Task<LiveRelayApplied> ApplyAsync(
         NpgsqlConnection connection, LiveRelayChanges changes, bool restored, bool newRoundsAllowed, CancellationToken cancellationToken)
@@ -65,25 +80,53 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
         var applied = LiveRelayApplied.None;
         foreach (var round in changes.Rounds)
         {
-            applied = applied.Add(await ApplyRoundAsync(connection, round, restored, newRoundsAllowed, cancellationToken).ConfigureAwait(false));
+            applied = applied.Add(
+                Served.Contains(round.GameId)
+                    ? await ApplyRoundAsync(connection, round, restored, newRoundsAllowed, cancellationToken).ConfigureAwait(false)
+                    : LiveRelayRowFate.NotServed);
         }
 
         foreach (var token in changes.VideoTokens)
         {
-            applied = applied.Add(await ApplyTokenAsync(connection, token, restored, cancellationToken).ConfigureAwait(false));
+            applied = applied.Add(
+                Served.Contains(token.GameId)
+                    ? await ApplyTokenAsync(connection, token, restored, cancellationToken).ConfigureAwait(false)
+                    : LiveRelayRowFate.NotServed);
         }
 
         foreach (var match in changes.VoltaMatches)
         {
-            applied = applied.Add(await ApplyMatchAsync(connection, match, restored, cancellationToken).ConfigureAwait(false));
+            applied = applied.Add(
+                Served.Contains(match.GameId)
+                    ? await ApplyMatchAsync(connection, match, restored, cancellationToken).ConfigureAwait(false)
+                    : LiveRelayRowFate.NotServed);
         }
 
         foreach (var feed in changes.VoltaFeeds)
         {
-            applied = applied.Add(await ApplyFeedAsync(connection, feed, restored, cancellationToken).ConfigureAwait(false));
+            applied = applied.Add(
+                Served.Contains(feed.GameId)
+                    ? await ApplyFeedAsync(connection, feed, restored, cancellationToken).ConfigureAwait(false)
+                    : LiveRelayRowFate.NotServed);
         }
 
         return applied;
+    }
+
+    /// <summary>The games of <paramref name="changes"/>' rows this server does not serve, in order.</summary>
+    public IReadOnlyList<int> NotServedGames(LiveRelayChanges changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        return
+        [
+            .. changes.Rounds.Select(row => row.GameId)
+                .Concat(changes.VideoTokens.Select(row => row.GameId))
+                .Concat(changes.VoltaMatches.Select(row => (int)row.GameId))
+                .Concat(changes.VoltaFeeds.Select(row => (int)row.GameId))
+                .Where(game => !Served.Contains(game))
+                .Distinct()
+                .Order(),
+        ];
     }
 
     /// <summary>Whether a source row is newer than what the receiver holds (a row it does not have always is).</summary>

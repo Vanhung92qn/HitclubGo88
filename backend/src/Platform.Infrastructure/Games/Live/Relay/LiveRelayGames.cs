@@ -4,8 +4,9 @@ namespace Platform.Infrastructure.Games.Live.Relay;
 
 /// <summary>
 /// Which live games a receiving server is handed (docs/cong/THIET-KE-LIVE-DOI-B.md §5.2, step L2d; the relay contract v1 only grows:
-/// docs/THIET-KE-NGUON-LIVE-CHUNG.md §8.3). A receiver applies every row it is handed, and one its database refuses makes it read the
-/// same changes again, forever (<see cref="LiveRelayClient"/>): a game its CHECKs do not admit would stop ALL its live games. So:
+/// docs/THIET-KE-NGUON-LIVE-CHUNG.md §8.3). An older receiver applies every row it is handed, and one its database refuses makes it read
+/// the same changes again, forever: a game its CHECKs do not admit would stop ALL its live games (this receiver passes such rows over,
+/// <see cref="LiveRelayRowFate.NotServed"/>). So:
 /// <list type="bullet">
 /// <item>A receiver that names no games — every receiver written before this step, a server that runs a copy of its own among them — is
 /// handed <see cref="Undeclared"/>: the thirteen games every such database admits (V450), frozen. A live game added later is NOT added

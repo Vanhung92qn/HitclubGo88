@@ -479,13 +479,17 @@ Lead duyệt thiết kế mục 1–8 và thêm (A), (B), (C). Mục này ghi nh
   phiên bản cũ đến sau phiên bản mới, không lấy lại được dòng.
 - **Nguồn vừa restore** (`system_identifier` đổi, mục 4): lần đọc đầy đủ đầu tiên được áp, không so dấu. Lý do: số giao dịch của cụm mới bắt
   đầu thấp lại.
-- Bốn kết cục:
+- Năm kết cục (bốn từ bước 4; `NotServed` thêm 2026-12-17, bước 0.3 của `KE-HOACH-DON-SUNWIN.md`):
   - `Written`: đã ghi.
   - `Older`: đã có bản bằng hoặc mới hơn.
   - `Held`: ván Dealer chưa có, còn phase 1, trong lúc đồng hồ chưa đo hoặc đang lệch. Không ghi, nên không có ván của ta trên nó. Khung kế
     của nguồn viết lại dòng, và dòng được giao lại.
   - `Unwritable`: kết quả mà cửa ghi không bao giờ nhận. Đó là ván của bàn lightning ghi trơn từ trước live-core-15, hoặc kết quả không mang
     đúng lightning của nó. Dòng được bỏ qua và ghi log.
+  - `NotServed`: dòng của game mà server nhận không phục vụ (không có trong `LiveFakeFeed.Games`, cũng là danh sách nó khai với nguồn).
+    Xét trước khi đọc hay ghi gì; không ghi; đếm, và log tối đa mỗi phút một dòng kèm các gid; con trỏ vẫn tiến. Lý do: nguồn bỏ qua danh
+    sách khai thì giao mọi game của nó, mà CHECK của bên nhận chỉ nhận game của mình ⇒ một dòng bị từ chối mãi làm relay đứng cho mọi game
+    (rủi ro R1 của kế hoạch dọn).
 - **Khác bản nháp:** bản nháp ném lỗi ở ca `Unwritable`. Một dòng ném mãi làm lần đọc hỏng mãi, nên relay đứng cho cả 13 game. Ca này vì thế
   được xét **trước** khi ghi bất cứ gì.
 
