@@ -1,8 +1,10 @@
+using Games.BauCua.Bonus;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
 
@@ -75,6 +77,7 @@ internal static partial class SimmsJsonRest
         {
             TaiXiuHistory => await TaiXiuWinnersAsync(services.GetRequiredService<ITaiXiuRanking>(), from, until, ct),
             TaiXiuMd5History => await TaiXiuWinnersAsync(services.GetRequiredKeyedService<ITaiXiuRanking>(TaiXiuMd5Game.GameId), from, until, ct),
+            BauCuaBonusHistory => await BauCuaBonusWinnersAsync(services.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaBonusGame.GameId), from, until, ct),
             _ => new TopReply(Ok, OkCode, "", []),
         };
     }

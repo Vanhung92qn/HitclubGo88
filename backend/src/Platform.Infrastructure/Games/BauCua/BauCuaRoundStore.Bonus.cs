@@ -253,7 +253,7 @@ public sealed partial class BauCuaRoundStore : IBauCuaBonusCells
     }
 
     /// <summary>The cells in the three columns from <paramref name="first"/> on. V710's CHECK holds them all three NULL or of one length.</summary>
-    private static IReadOnlyList<BonusCell> CellsOf(NpgsqlDataReader reader, int first)
+    internal static IReadOnlyList<BonusCell> CellsOf(NpgsqlDataReader reader, int first)
     {
         if (reader.IsDBNull(first))
         {

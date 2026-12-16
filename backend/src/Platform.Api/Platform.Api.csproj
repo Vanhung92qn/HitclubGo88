@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <!-- Bầu Cua Bonus's history writes the client's eids from the one map the wire has (BauCuaBonusWire). -->
+    <ProjectReference Include="..\Platform.Protocol\Platform.Protocol.csproj" />
   </ItemGroup>
 
   <ItemGroup>
