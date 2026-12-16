@@ -59,6 +59,7 @@ GET /api/history/jackpots order 0 rate genb-address handler Platform.Api.Dialect
 GET /api/history/ranking/top-jp/{gid}/{period} order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/history/ranking/top/{gid}/{period}/win order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /gw/live-relay/v1/changes order 0 rate - handler Platform.Api.Live.LiveRelayEndpoints.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
