@@ -1,6 +1,7 @@
 # Hợp đồng dây — Bầu Cua đời B (gid client 14; Go88, Hitclub)
 
-Ngày: 2026-12-14 · Trạng thái: lead cổng soát **ĐẠT hướng** 2026-12-14; L-B1–L-B6 đã trả lời, kèm ba điều kiện cho migration (§19). Giai đoạn 1 của làn Game bài 2. Nội dung: dây của phòng Bầu Cua trong
+Ngày: 2026-12-14 · Trạng thái: lead cổng soát **ĐẠT hướng** 2026-12-14; L-B1–L-B6 đã trả lời, kèm ba điều kiện cho migration (§19).
+Mã, migration (V640, V641), dây đời B và trang admin: làn #3 đợt 3 xong B1–B7 trên nhánh `game/baucua2012` 2026-12-16, chờ lead gộp (§19 "Đã làm"). Giai đoạn 1 của làn Game bài 2. Nội dung: dây của phòng Bầu Cua trong
 client đời B, và chỗ khác bản thường Sunwin gid 12 (hợp đồng Sunwin `../../HOP-DONG-BAU-CUA.md` §9, hũ §10).
 
 Bầu Cua là **phòng nhà cái** (`IHouseRoomGame`, `../../HOP-DONG-PHONG-NHA.md`), như Xóc Đĩa (`HOP-DONG-XOC-DIA.md`). Những khung dùng
@@ -87,7 +88,7 @@ của bạn , còn nó có bất buộc theo nó không tự sửa".
   🔴 **Trùng số khác game**: gid 14 của Sunwin là Xóc Đĩa Tứ Linh (`KE-HOACH-HITCLUB-GO88.md` §2.3). Bầu Cua thường của Sunwin là gid 12.
 - **Mã chuẩn 2012, tên bản `FourReels`** — lead cổng chốt 14/12 (L-B1, §19). Theo bảng mã chuẩn (`../README.md` §5): bản chỉ có ở
   cổng, cùng họ, luật khác ⇒ 2000 + gid Sunwin của bản gần nhất. Bản gần nhất là bản thường Sunwin (gid 12: một bàn chung, nhà cái ăn thua,
-  nhịp 32 s, tiền như Lộc Thú) ⇒ **2012** "Bầu Cua · bản Hitclub/Go88" [ĐO: `2012` chưa có trong bảng §5, chưa có trong migration nào]. Khác
+  nhịp 32 s, tiền như Lộc Thú) ⇒ **2012** "Bầu Cua · bản Hitclub/Go88" [ĐO 14/12: `2012` chưa có trong bảng §5, chưa có trong migration nào; nay ở V640 và bảng §5]. Khác
   bản thường đúng một luật: hũ của bốn ô slot. Tên theo luật khác như `SevenGates`, `PairStraights`; chữ "reel" là chữ đã dùng cho hai
   cuộn Lộc Thú (`BauCuaReels`). Mã của bản ở `Games/BauCua/FourReels`. Bảng gid đời B: client 14 ↔ 2012. Phòng: `HouseRoomId.Of(2012, 0)` = 2.120.120.000 (trong dải, `HouseRoomId.cs:14-26`);
   client không đọc gì trong số phòng.
@@ -391,6 +392,18 @@ Giữ lịch của bản thường. Ván nổ: hoạt cảnh nổ chạy 7 s t�
 ⇒ Một bảng dây đời B cho cả hai cổng.
 
 ## 19. Việc phải làm
+
+**Đã làm** (làn #3 đợt 3, nhánh `game/baucua2012`, 2026-12-16; plan B1–B7 lead duyệt 16/12):
+- Số migration thật là **V640** (bốn ô, CHECK `NOT VALID`, trigger, công tắc 2012 ĐÓNG, dòng `game.jackpot_pool`, `game.baucua_admin_table`
+  trả `reels`; mốc EF 20261220030000) và **V641** (`VALIDATE`, mốc EF 20261220031000) — thay V586 / V589 của plan bên dưới (phiếu đợt 3 cấp
+  V640–V649). `ck_baucua_round_reels` của V032 giữ nguyên, CHECK mới đứng cạnh (lead 16/12).
+- B1 luật thuần bốn ô (`Games.BauCua`, `BauCuaFourReels`); B2 migration; B3 kho ván, lịch sử, hũ bản 2 (H3), bộ hỏi nổ của worker; B4 phòng
+  (`Games/BauCua/FourReels`: trò chơi phòng nhà cái, người kể, lệnh, khung; D1, D2, D5, H4, H5); B5 bảng gid đời B 14 ↔ 2012
+  (`SocketDialects.SimmsJsonHouses`, D3, D4) trên khung dây đời B của phòng nhà cái mà gói 1 Xóc Đĩa 2009 đưa vào main; B6 trang admin
+  (H6: tab 2012, bốn ô của ván đã khoá và của lịch sử, chữ của hũ bản 2, dòng Auto thua, tên công tắc); B7 tài liệu.
+- Lệch plan, lead đã chốt: bàn ảo của 2012 TẮT như 2009 (không khách ảo, không chat ảo, không tên ảo chia hũ); không bài vàng mới (bài cũ của
+  12 / 16 là phép hồi quy). Lệnh nổ 2012 chỉ huỷ khi không ai cược cửa nổ (`../../THIET-KE-HU.md` §13.1).
+- H8: hàm nén không đổi (như lead chấp nhận 14/12).
 
 **Host / DB** (thứ tự theo phiếu: sau Poker và Xóc Đĩa):
 - H0. **Bài vàng TRƯỚC khi đổi** (như điều kiện 3 của lead chung cho Xóc Đĩa): ván, khoá ván có nổ, quyết toán của gid 12 và gid 16 (khung

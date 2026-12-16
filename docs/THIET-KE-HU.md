@@ -27,6 +27,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 |---|---|---|
 | Bầu Cua Lộc Thú (16) | 50.000.000 · 650 phần vạn · không trần (V049) | chạy bản 1 (chỉ chia khách ảo, cổng Chặt); chuyển bản 2 sau Rồng Hổ |
 | Bầu Cua thường (12) | 5.000.000 · 650 phần vạn · không trần (V049) | như trên |
+| Bầu Cua 4 ô (2012), dây chỉ ở cổng đời B (Hitclub, Go88) | 5.000.000 · 650 phần vạn · không trần (V640; L-B3 của lead cổng 14/12, như bản thường 12) | **bản 2 từ đầu** (L-B3): người thật cược cửa nổ chia hũ, trả qua sổ cái. Host đăng ký ở mọi cổng; công tắc game (V640) và khoá hũ (`Jackpot:Games:2012:Enabled`) **Tắt** tới khi chủ duyệt bật. Xong trên nhánh `game/baucua2012` 2026-12-16, chờ lead gộp (§13.1; `cong/go88/HOP-DONG-BAU-CUA.md` §9, §19) |
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
 | Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
@@ -187,12 +188,20 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
 ## 13. Luật trúng từng game
 
-### 13.1 Bầu Cua (16, 12)
+### 13.1 Bầu Cua (16, 12, 2012)
 
 - Lộc Thú: 2 cuộn minislot và 3 xí ngầu trong bát ra cùng một con = con của cửa nổ. Client in: "Tiền hũ Bầu Cua sẽ nổ khi: 3 xí ngầu
   trong bát giống với 2 xí ngầu minislot", "5 xí ngầu giống nhau thì nổ hũ". Hai cuộn rút bằng RNG mật mã lúc mở ván, cùng câu
   `INSERT` với xí ngầu.
 - Thường: 3 xí ngầu cùng một con ("3 xí ngầu giống nhau thì nổ hũ").
+- 4 ô (2012, cổng đời B; `cong/go88/HOP-DONG-BAU-CUA.md` §9): mini-slot bốn ô cùng con của cửa nổ; xí ngầu không tham gia. Bốn ô rút
+  bằng RNG mật mã lúc mở ván, cùng câu `INSERT` với xí ngầu, rút lại khi cả bốn trùng một con (`BauCuaFourReels.Draw`); CHECK của V640:
+  ván 2012 luôn đủ bốn ô, ván đang mở không bao giờ có bốn ô trùng. Lệnh nổ chỉ đặt bốn ô ở bước khoá (1 → 2), không đụng xí ngầu ⇒
+  chỉnh cầu, auto thua và nổ hũ là các cần gạt độc lập: nổ cùng ván xí ngầu ép không huỷ (L-B4). Bản 2: cược thật không huỷ lệnh nổ;
+  lệnh chỉ huỷ khi không ai cược cửa nổ; không có tên ảo nào chia (bàn ảo của 2012 tắt: mục `BauCua:FourReels:Bots` không đặt, người kể
+  không mở ván cho nó). Suất người thật trả ở quyết toán, trước khi đóng ván (`JackpotStore.PayWalletSharesAsync`, khoá
+  `jackpot:pop:{popId}`). Lần nổ ghi 7 số (3 xí ngầu + 4 ô) ở `game.jackpot_pop.results` (`BauCuaJackpotPattern.ResultsOf`). Trigger GAM02
+  (V640 thêm `reel3`, `reel4`): như hai bản kia. Dây: `1407.jpl`, `202.jpa`, `1415` — không 206 / 207.
 - Trigger GAM02 (`V021_baucua.sql`, nới ở V046): kết quả (xí ngầu, cuộn) chỉ đổi được ở bước khoá ván (1 → 2), nơi RNG, chỉnh
   cầu, auto thua và nổ hũ đều chốt; khoá rồi thì không đổi nữa. V046 đã thay ngoại lệ chỉ-cho-hũ của V032, nên bản 2 không cần đổi
   DB của Bầu Cua: cổng Chặt của bản 1 chỉ nằm trong mã.
