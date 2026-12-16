@@ -166,6 +166,17 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   của Bầu Cua: `BauCuaPopSharedEveryWalletOnItsGate` (mọi bản, một luật: 2012 chia cho mọi cược ở cửa nổ; 12/16 bản 1 chỉ nổ ván không
   vị thế nên hai phía đều rỗng; 3012 không có hũ). Nối lần nổ với ván theo cả `id` lẫn `game_id`; ván bị nén thì mất dòng cùng cược.
 
+**Giới hạn đã biết** (soát của lead gốc 16/12; ghi lại, chưa sửa):
+
+- **Người thật hiện như tên khách ảo**: suất `wallet = false` của một người thật không cược cửa nổ không bị báo. Chỉ phép của Tài Xỉu có
+  mệnh đề `named` (`LedgerReconciler.TaiXiu.cs`); phép theo cửa của Rồng Hổ, Kỳ Lân, Sun Rồng, Aviator, Keno, Bầu Cua thì không. Suất đó
+  không được trả, nhưng vẫn lấy phần của nó trong hũ theo `stake`, nên các suất người thật nhỏ đi.
+- **Lần nổ trỏ tới ván chưa từng có** trông giống lần nổ của ván đã nén. Các phép theo cửa chỉ đọc ván còn giữ, nên cả hai đều bị bỏ qua
+  im lặng.
+- **`stake` của khách ảo và `amount` của lần nổ không neo vào đâu**: bàn khách ảo không được lưu, và bể hũ không giữ lịch sử từng ván
+  (`game.jackpot_pool` chỉ có số hiện tại). `JackpotPopSharedAsItsAmountSays` buộc các suất theo hai số đó, không buộc hai số đó theo
+  gì. Suất người thật chỉ đúng khi hai số đó đúng.
+
 ## 10. Hiển thị (client)
 
 - Đồng hồ hũ (tăng mượt theo `jackpot_pool.amount`), minislot / mẫu trúng theo game.
