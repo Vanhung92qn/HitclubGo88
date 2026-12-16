@@ -3,6 +3,71 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Slot lớn đời B: Thần Tài 2204 bước 2–5 — 1310 trước 1302, 1309 ở mọi nhánh, REST `vgs_204` / `204`, e2e trên client thật (nhánh `game/slot2204`, chat #1 đợt 3)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md` dòng #1; plan `docs/cong/go88/THIET-KE-SLOT-LON.md` bước 2–5; lead gốc duyệt 16/12): đưa phần còn lại
+  của dây Thần Tài đời B lên main mới của repo này.
+  - Bước 2–4 viết ở làn TX MD5 ngày 15/12 (nhánh `archive/portal/slot-lon-2204`: `2485cf34`, `ced03b9a`, `46a6356c`, WIP `d3719db1`), dừng vì
+    chủ tạm ngưng mọi làn game. Cherry-pick lên main `d8280613`: mã không xung đột; chỉ `THUAT-NGU.md` vướng, giữ cả hai phía. Rồi đổi nền lên
+    `7fedafa0` (deploy riêng của repo, không chạm `backend/`, `e2e/`): chỉ `NHAT-KY.md` vướng, giữ cả hai mục.
+  - Không có migration, không số V/EF (dải V620–V629 trả lại lead). Công tắc 2204 vẫn ĐÓNG (V608); lead mở sau deploy.
+- **Tệp chính**:
+  - `backend/src/Platform.GameHost/Games/Slots/SlotWires.cs`, `SlotCommands.cs`, `ThanTai/WildPops/ThanTaiWildPopsWire.cs`;
+    `backend/src/Platform.Protocol/Slots/SimmsJsonBigSlotFrames.cs` (bước 2–3).
+  - `backend/src/Platform.Infrastructure/Games/Slots/SlotHistoryStore.cs`, `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.BigSlotHistory.cs`
+    (mới), `SimmsJsonRest.History.cs`, `SimmsJsonRest.Boards.cs`, `SimmsJsonWireModels.cs` (bước 4).
+  - Test: `SocketGatewayTests.GenerationBBigSlots.cs` (bước 2–3), `backend/tests/Platform.Identity.Tests/GenBBigSlotHistoryTests.cs` (bước 4).
+  - e2e: `e2e/genb-bigslot-flow.mjs` (mới), pha `bigslot-flow` của `e2e/genb-local.mjs` (bước 5).
+- **Nghiệp vụ đổi gì** (chỉ host đời B, chỉ dây 2204; dây và khung Sunwin không đổi):
+  - **Bước 2**: lượt nổ trả HAI khung trong một lần gửi: `1310 {cmd, gid:204, J}` (J = `jackpot_won` của dòng sổ) rồi 1302. Client đếm màn nổ
+    hũ tới 1310 cuối cùng nó nhận (TTC:447-448, 619); thiếu 1310 thì màn nổ in 0 hoặc số của lần nổ trước. Móc `IBigSlotWire.SpunFrames`
+    (mặc định: chỉ 1302 như cũ).
+  - **Bước 3**: 1309 (Dừng X2) được trả `{cmd:1309, gid:204}` ở MỌI nhánh: sau COMMIT thu ký quỹ; khi không còn gì để thu; khi thu lỗi (ký quỹ
+    vẫn của người chơi, lượt quay kế hoặc máy quét trả về ví); và ở `Refuse`. Khung không mang tiền; số dư đẩy sau COMMIT (317). Client khoá
+    màn X2 tới khi có 1309 (TTC:441-446, X2C:127-162). Móc `IBigSlotWire.Stopped` (mặc định null: Sunwin không trả lời).
+  - **Bước 4**: LSC `vgs_204` và LSH `204` có dữ liệu. `wls` / `jpWL` tính lại từ `symbols` + `paid_lines` bằng bảng dòng của máy 2204, chỉ
+    hiện khi khớp sổ; Σ `wls` = `won + jackpot_won` (HĐ mục 9 câu 6 sửa lại công thức). Lần nổ P7b đã nén: dòng nổ đọc trên cả 25 dòng (K1,
+    lead gốc chốt 16/12, THIET-KE mục 5 câu 7). Hai hàm đọc mới của kho (`ReadBigHistoryAsync`, `ReadBigPopLinesAsync`); câu SQL Sunwin
+    đọc không đổi.
+  - **Bước 5**: e2e trên client thật, qua nút của chính trang (THIET-KE bước 5).
+- **Kiểm** (build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi; PG thật, container của làn 55491; CPU máy 90–97 % vì nhiều phiên):
+  - `Platform.Architecture.Tests` trọn: 102/102.
+  - `Games.Slots.Tests` lớp `ThanTaiWildPops*`: 28/28.
+  - `Platform.GameHost.Tests`: `ZoneRequestReplyTests` + `SlotWireTableTests` 8/8; 16 bài lọc theo tên (7 đời B ở
+    `SocketGatewayTests.GenerationBBigSlots.cs`, 9 Thần Tài Sunwin ở `SocketGatewayTests.BigSlots.cs`, không sửa dòng nào) 25/25 lượt;
+    `GameHostCompositionTests` 4/4.
+  - `Platform.Identity.Tests`: `GenBBigSlotHistoryTests` + `GenBBetHistoryTests` + `GenBBoardsTests` 20/20.
+  - `Platform.Api.Tests` `ApiCompositionTests` 2/2 (golden thành phần host không đổi).
+  - Đột biến đường tiền (bước 3, lần này trên main mới): trả 1309 TRƯỚC khi thu ký quỹ ⇒
+    `A_generation_b_than_tai_stop_is_answered_once_its_escrow_is_paid_and_when_there_is_nothing_left_to_pay` ĐỎ ("The stop was answered
+    before it paid."). Khôi phục bằng ghi tệp mới, build lại `--no-incremental`: hai bài 1309 xanh 2/2.
+  - Đột biến làm ở làn cũ (15/12, nền trước tái cấu trúc; mã không đổi khi cherry-pick): bước 2 (a) đảo thứ tự, (c) bỏ 1310, (m) lệnh không
+    gọi `SpunFrames`, (k) `lsp` ở lượt nổ; bước 3 (a) trả trước khi thu, (b) `Stopped()` mặc định trả khung, (c) bỏ trả lời ở nhánh lỗi; bước 4
+    (a) bỏ `betlines`, (b) `jpWL: []` ở lượt không nổ, (c) `gameId` chuỗi, (d) bảng dòng Sunwin, (e) bỏ `AgainstPool`, (f) nổ đã nén đọc trên
+    0 dòng, (h) bỏ so khớp sổ: đều đỏ.
+  - e2e (`genb-local.mjs` pha `bigslot-flow`, DB riêng trên PG 55491, công tắc 2204 mở trên DB đó):
+    - Go88 (bản `b29a73f3`, bảng `d4af0dba…`), đủ 6 bước: PASS — 1300 + 1304 (gid 204, ba mức); quay năm Ách: `mX` = sổ, nhãn thắng và số
+      dư = sổ; X2 chọn một bao (1306) rồi dừng: 1309 được trả, màn đóng, ký quỹ 0; nổ hũ: 1310 (khung 56) trước 1302 (khung 57), màn nổ in
+      `J` = `jackpot_won`; LSC có dòng "Nổ Hũ" với `jpWL`, LSH có dòng nổ, bấm chi tiết cả hai đều hiện. Đối soát của worker sạch (27 tài
+      khoản, 5 giao dịch, 12 bút toán).
+    - Hitclub (bản `d92db989`), `E2E_BIGSLOT_STEPS=3`: PASS, không lỗi trang; đối soát sạch.
+    - Đột biến e2e: `wls[].lid` thành chuỗi ⇒ Go88 ĐỎ ở bước quay, trang ném `TypeError: Cannot read properties of undefined (reading
+      'stopAllActions')` lúc vẽ dòng thắng. Khôi phục bằng ghi tệp mới, build lại `--no-incremental`, hai bài quay của host xanh 2/2.
+  - `python -B tools/doc_refs.py`: sạch.
+- **Cạm bẫy và đánh đổi**:
+  - LD1 (lỗi đăng nhập của bản Go88 `b29a73f3`, không phải của game này): `genb-bigslot-flow.mjs` làn cũ chưa mang miễn trừ mà
+    `genb-flow.mjs` đã có ⇒ lượt đầu đỏ "no uncaught error" dù mọi bước Thần Tài PASS. Chép nguyên miễn trừ hẹp đó (cùng bảng
+    `LOG_DEVICE_DEFECT`, cùng điều kiện: đúng bản + đúng bảng băm; lỗi ở `JSON.parse` trong `onreadystatechange`; số lỗi = số câu trả lời
+    HTML cho `/?fg=` ≤ số cmd 100), commit riêng. Hai tệp phải giữ cùng bảng; vá LD1 được build thì bỏ cả hai.
+  - Một lượt Go88 đỏ ở bước đăng nhập (toast "Vui lòng nhập mã xác thực": captcha gửi đi không khớp) lúc CPU 97 %; lượt trước và lượt sau
+    PASS. Bộ chạy đọc mã captcha y như `genb-flow.mjs`; chưa sửa.
+  - Thuật ngữ của bước 2–4 (một dòng `THUAT-NGU.md`) giờ nằm trong commit bước 4, không còn ở commit docs.
+- **Còn lại** (lead gốc 16/12: để việc sau):
+  - dòng "Game X2" trong LSC (HĐ 3.12);
+  - bài riêng cho nhánh `Refuse` của 1309;
+  - 1300 của 205 / 218 / 224 vẫn không được trả lời (chưa có dây; HĐ mục 2).
+  - Mở công tắc 2204: lead, sau deploy.
+
 ## 2026-12-16 — Deploy riêng của repo này: chỉ hai cổng, repo trần riêng, sau Caddy cửa trước
 
 - **Việc:** chủ dự án chốt 16/12: VPS cài lại từ đầu; mỗi hệ một repo, một stack. Cổng 80/443 do Caddy cửa trước riêng giữ (`C:\Edge` trên

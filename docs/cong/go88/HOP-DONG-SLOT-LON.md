@@ -124,6 +124,10 @@ TTC:1022-1026; Mèo Tài Lộc SCC:1093-1097 [AGENT]).
     đúng hình từ chối đó (SFC:347-354, AVG:386-392 [ĐỌC], SCC:568-576 [ĐỌC]) ⇒ máy dừng kèm thông báo, không quay mãi
     (`SlotWireTable.IsUnwired`);
   - 1300 của 205 / 218 / 224 vẫn không được trả lời: chưa có dây (mục 4–6).
+- **Sau bước 2–4** (cùng nhánh, gói hai):
+  - lượt nổ trả **1310 rồi 1302** trong một lần gửi (`IBigSlotWire.SpunFrames`, mục 3.3);
+  - 1309 được trả `{cmd:1309, gid:204}` ở **mọi nhánh** của lệnh dừng X2, sau lần thử thu (`IBigSlotWire.Stopped`, mục 3.7 và 9 câu 3);
+  - REST `vgs_204` và `204` có dữ liệu (mục 3.12).
 - Khi đã có dây, game đóng công tắc vẫn được trả lời đủ:
   - 1300 trả hũ; lượt quay bị từ chối với lời "Game đang tạm dừng để bảo trì. Vui lòng quay lại sau." (SC:20, 249, 275-278);
   - chơi thử cũng bị từ chối như vậy (SC:401).
@@ -455,12 +459,24 @@ Như HDMS §6, thêm ba chỗ:
     thiếu cả hai là TypeError khi bấm.
 
 **Phía ta hôm nay**
-- LSC chỉ nhận `vgmn_199`, `vgmn_202` và các game không phải slot (SJH:87-107); LSH chỉ nhận 199 / 202 / 206 (SJB:43-57).
-- Gọi với 204 ⇒ trang rỗng, `total` 0, không hỏng.
+- Trước bước 4: LSC chỉ nhận `vgmn_199`, `vgmn_202` và các game không phải slot; LSH chỉ nhận 199 / 202 / 206. Gọi với 204 ⇒ trang rỗng,
+  `total` 0, không hỏng.
+- **Sau bước 4** (`SimmsJsonRest.BigSlotHistory.cs`):
+  - LSC `vgs_204` trả các lượt 2204 của người giữ phiên. `game_your_bet` luôn có `symbols`, `betlines`, `paylines`. `wls` có khi đọc lại
+    khớp sổ; dòng nổ trong `wls` mang tiền hũ. `jpWL` chỉ ở lượt nổ; `mnrws` khi `bonus_won > 0`; `hFS`, `iFS` chỉ khi đúng (cell coi mọi
+    khoá có mặt là có, TCLS:67-90).
+  - LSH `204` trả lần nổ của 2204: `gameId` là **số** 204, `jpWL` là dòng nổ, `iFS` chỉ ở lượt miễn phí. Không gửi `paylines` thay cho
+    `jpWL`.
+  - Lần nổ mà P7b đã nén (`game.slot_pop_kept`, V509) không còn dòng đã chơi: dòng nổ được đọc trên **cả 25 dòng**, dòng thấp nhất nổ như
+    một lượt chơi đủ dòng; không có `iFS`.
+  - Đọc lại mà không khớp sổ (dòng, tiền dòng, lượt nổ): dòng đó không có `wls`, `jpWL` của lượt nổ là `[]`. Client chịu được cả hai
+    (LSCT:91, 101-105).
+  - Gọi bằng tên khác (`vgmn_204`, `vgs_2204`, `2204`) ⇒ trang rỗng.
+  - Chưa có: dòng "Game X2" (một ván X2 thành một dòng không có `symbols`, TCLS:91-97). Lịch sử chỉ đọc `game.slot_spin`.
 - Cột có sẵn để dựng các ô trên (SSS:364-367):
   - `game.slot_spin.lines` → `betlines`; `paid_lines` → `paylines`;
   - `bonus_won` → `mnrws`; `free_spins_won > 0` → `hFS`; `free_spin` → `iFS`.
-- Sổ **không** giữ tiền từng dòng và dòng nổ hũ ⇒ `wls` / `jpWL`: mục 9 câu 6.
+- Sổ **không** giữ tiền từng dòng và dòng nổ hũ ⇒ `wls` / `jpWL` được tính lại: mục 9 câu 6.
 
 ### 3.13 So với Sunwin (HDSL)
 
@@ -488,6 +504,8 @@ Như HDMS §6, thêm ba chỗ:
 - Không có `iJ` cấp ngoài, `bw`, `hFS` (BSF:106-158); không có 1310; 1309 không được trả lời (SC:543-587).
 - `ZoneRequest.Reply` chỉ gửi một khung. Muốn 1300 + 1304 và 1310 + 1302 trong một lần trả lời thì cần một lối mới (D4, làm ở bước 1).
 - REST: mục 3.12.
+- **Sau bước 1–4**: các dòng trên đã làm, trên dây riêng của 2204 (`ThanTaiWildPopsWire`), không đổi dây Sunwin. Riêng 1300 của 205 / 218 /
+  224 vẫn chưa được trả lời (mục 2).
 
 ### 3.15 Tật của client (server sống được, không vá)
 
@@ -706,7 +724,9 @@ Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` 
    HDSL §4 ghi :531, lệch vì vá client #34 và #60a): `mX ≥ 100 ×` cược dòng và không nổ hũ.
 6. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 3): tính lại. **`wls` / `jpWL` của REST.** Tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột, không cần V609.
    - `jpWL` = dòng nổ của lượt có `jackpot_won > 0`; mỗi lượt nổ tối đa một lần (Q3).
-   - Test kiểm: tổng tiền tính lại = `won − bonus_won` trên mọi lượt mẫu.
+   - Test kiểm: Σ `wls` = `won + jackpot_won` trên mọi lượt mẫu, tức `mX − bonus_won`. **Sửa 15/12 (bước 4)**: bản trước ghi
+     "`won − bonus_won`", sai với cột sổ. Cột `game.slot_spin.won` chỉ là tiền các dòng, không gồm hũ (SSS:345-353). Còn `wls` của dòng nổ
+     mang tiền hũ, như dây Sunwin (`BigSlotWires.Lines`, SW:176-177).
 7. **Đã chốt** (lead cổng 15/12). **1302 gửi lại** (mục 3.10): như HDMS §10 câu 2. Slot lớn theo đúng quyết định của Mini Slot, không tách riêng.
 8. **Tây Du Ký, Bóng Đá, Mèo Tài Lộc**: cần So luật A so luật (bảng trả trong ảnh trợ giúp) trước khi có plan dây.
    - Thứ tự đề xuất: Tây Du Ký (vào được từ sảnh, gần Avenger) → Mèo Tài Lộc (họ máy mới) → Bóng Đá (không vào được từ sảnh).

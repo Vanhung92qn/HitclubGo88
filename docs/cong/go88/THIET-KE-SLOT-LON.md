@@ -1,15 +1,16 @@
 # Thiết kế — Nối Thần Tài 2204 vào host đời B (Go88, Hitclub)
 
 Ngày: 2026-12-15 · Trạng thái: DUYỆT 15/12 — lead cổng duyệt plan (`a56c21b1`); các câu mục 5 đã chốt. Mã viết theo bước 1 → 5, mỗi bước
-một commit; bước 1 gửi thành gói riêng, bước 2–5 là gói thứ hai. **Bước 1 xong** (nhánh `portal/slot-lon-2204`; kiểm và đột biến ở
-`docs/NHAT-KY.md`, 15/12).
+một commit; bước 1 gửi thành gói riêng, bước 2–5 là gói thứ hai. **Bước 1 xong** (lead soát ĐẠT 15/12, trên main). **Bước 2–5 xong** (viết
+15/12 ở nhánh `portal/slot-lon-2204`; đưa lên repo này ở nhánh `game/slot2204` 16/12; kiểm, đột biến, e2e ở `docs/NHAT-KY.md` 16/12). Công
+tắc 2204 vẫn đóng.
 
 Mục lục:
 - 1 Mục tiêu, phạm vi, điều kiện trước
 - 2 Quyết định thiết kế
 - 3 Các bước (verify + đột biến)
 - 4 Tệp sẽ chạm
-- 5 Câu đã chốt (lead cổng 15/12)
+- 5 Câu đã chốt (lead cổng 15/12; câu 7–8 lead gốc 16/12)
 - 6 Ý kiến các làn (nguyên văn tóm tắt)
 
 Hợp đồng dây: [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) (viết tắt HĐ). Hợp đồng và thiết kế Sunwin cùng họ: `../../HOP-DONG-SLOT-LON.md`,
@@ -120,6 +121,17 @@ Cách điền:
 - `SlotPlayedSpin` / `SlotPopLine` thêm ô đọc từ cột có sẵn: `lines`, `paid_lines`, `bonus_won`, `free_spins_won`, `free_spin`,
   `jackpot_won`. Chỉ đọc; Sunwin bỏ qua ô mới.
 - `wls` (tiền từng dòng) và `jpWL` tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột (mục 5 câu 3).
+- **Lúc làm (bước 4)** khác plan ở bốn chỗ:
+  - Kho thêm **hai hàm đọc mới**: `ReadBigHistoryAsync` / `ReadBigPopLinesAsync`, trả `SlotBigPlayedSpin` / `SlotBigPopLine`. Không mở rộng
+    `SlotPlayedSpin` / `SlotPopLine` và câu SQL Sunwin đang đọc, vì Sunwin đóng băng: mã chung chỉ thêm (mục 1).
+  - Đọc lại chạy như kho đọc lại một lượt: `machine.Evaluate(symbols, stake, lines).AgainstPool(jackpot_won)` (SSS:557). Chỉ hiện khi khớp
+    sổ: cùng dòng, cùng thứ tự với `paid_lines`; tiền các dòng = `won`; có một dòng nổ khi và chỉ khi `jackpot_won > 0`. Không khớp ⇒ bỏ
+    `wls`, `jpWL` của lượt nổ là `[]`. Dòng đó vẫn hiện, không làm hỏng cả trang.
+  - Lần nổ đã nén (`slot_pop_kept`) không còn `lines` ⇒ dòng nổ đọc trên cả 25 dòng (HĐ 3.12). Dòng hiện ra luôn là một dòng nổ thật
+    trên lưới đó; khi lưới có hai dòng nổ mà người chơi không chơi dòng thấp hơn thì dòng hiện có thể khác dòng đã trả. Cách khác: `jpWL: []`
+    cho lần nổ đã nén. **Lead gốc chọn cách này (K1) 16/12** (mục 5 câu 7).
+  - Bài kiểm đặt ở `Platform.Identity.Tests` (`GenBBigSlotHistoryTests`), cạnh các bài REST đời B có sẵn (`GenBBetHistoryTests`,
+    `GenBBoardsTests`), không ở `Platform.Api.Tests`.
 
 **D7 — Những gì không phải làm.**
 - Hũ sảnh 10000: dòng 204 tự đi theo `ClientGameId` (SB:32-34).
@@ -166,6 +178,8 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
      - test có DB trên socket thật (JSON): lệnh nổ của admin đặt Jackpot cho lượt kế ⇒ 1310 `J` = `jackpot_won` trong DB, tới **trước**
        1302 có `iJ` truthy; `317` tới sau với số dư bằng DB.
    - Đột biến: (a) đảo thứ tự ⇒ đỏ; (c) bỏ 1310 ⇒ đỏ. ((b) "xếp hàng từng khung" đã làm ở bước 1, phép (j).)
+   - **Xong 15/12**: bài socket thật đi cả socket bài (317). Đột biến (a), (c), thêm (m) "lệnh không gọi `SpunFrames`" và (k) "`lsp` ở lượt
+     nổ": đều đỏ (`docs/NHAT-KY.md`).
 
 3. **1309 có trả lời** (D3 `Stopped`, D5).
    - Verify (test có DB):
@@ -177,15 +191,19 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
      - Sunwin: bài `An_x2_pick_answers_iid_and_crd_and_a_stop_pays_the_wallet_and_answers_nothing` xanh, không sửa.
    - Đột biến: (a) trả lời trước khi thu ⇒ bài "ký quỹ = 0 lúc nhận" đỏ; (b) để `Stopped()` mặc định của Sunwin trả khung ⇒ bài Sunwin đỏ;
      (c) bỏ trả lời ở nhánh lỗi ⇒ bài nhánh lỗi đỏ (ép lỗi bằng tắt sổ cái trong test).
+   - **Xong 15/12**. Nhánh lỗi ép bằng `REVOKE UPDATE (status) ON game.slot_gamble FROM platform_app` (lỗi 42501, không thử lại). (a), (b),
+     (c) đỏ. Nhánh `Refuse` (quá ngân sách / chưa đăng nhập) cũng trả 1309 nhưng chưa có bài riêng.
 
 4. **REST** (D6).
-   - Verify (`Platform.Api.Tests`, PG thật):
+   - Verify (`Platform.Identity.Tests`, PG thật — xem D6 "Lúc làm"):
      - `vgs_204` trả dòng có `symbols`, `betlines`, `paylines`, `wls`; `jpWL` chỉ ở lượt nổ; `mnrws` ở lượt có vòng thưởng; `hFS` / `iFS`
        đúng;
      - `game_id=204` trả `content.gameId` là số 204 và `paylines` / `jpWL`;
      - bài tính lại: trên mọi lượt mẫu (gồm lượt nổ, lượt miễn phí, lượt có vòng thưởng), Σ `wls` = tiền dòng của dòng sổ.
    - Đột biến: (a) bỏ `betlines` ⇒ đỏ; (b) gửi `jpWL: []` ở lượt không nổ ⇒ đỏ; (c) `gameId` thành chuỗi ⇒ đỏ; (d) hàm đọc dòng dùng bảng
      Sunwin ⇒ bài tính lại đỏ.
+   - Thêm lúc làm: (e) bỏ `AgainstPool` khi đọc lại; (f) lần nổ đã nén đọc trên không dòng nào thay vì cả 25; (h) bỏ phép so khớp sổ. Kết
+     quả ở `docs/NHAT-KY.md`.
 
 5. **e2e trên client thật** — `e2e/genb-bigslot-flow.mjs`, cùng khuôn `genb-txmd5-flow.mjs`:
    - Chạy: bản Go88 vá trên trang `genb-local.mjs`, công tắc 2204 mở **trên DB test**. Một lượt mỗi máy (khoá cổng 18699).
@@ -199,6 +217,8 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
    - Chỉ JSON: client đời B chỉ nói JSON (HĐ 3.13 dòng 12).
    - Hitclub: một lượt `genb-bigslot-flow` với bản Hitclub, các bước 1–3.
    - Đột biến: chạy với `wls[].lid` dạng chuỗi ⇒ bước vẽ dòng ném lỗi trong trang ⇒ đỏ.
+   - **Xong 16/12**: Go88 6 bước PASS, Hitclub 3 bước PASS; đột biến `lid` chuỗi đỏ (`TypeError … 'stopAllActions'`). Lỗi LD1 của bản Go88
+     `b29a73f3` (không thuộc game này) được miễn như ở `genb-flow.mjs` (`docs/NHAT-KY.md` 16/12).
 
 6. **Gói gửi lead**: §10 chín mục (commit, test, đột biến, migration "không có", `service_tags`, seam + bằng chứng Sunwin, e2e, quyết định,
    `doc_refs` + `git ls-files --eol`). Công tắc 2204 do lead / chủ mở sau deploy.
@@ -213,17 +233,18 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
 | `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs` | 1300 gọi `SubscribedFrames`; quay / chơi thử gid `unwired` ⇒ "bảo trì"; `SlotSpinCommand` gọi `SpunFrames`; `SlotGambleStopCommand` trả `Stopped()` | 1–3 |
 | `backend/src/Platform.GameHost/Realtime/ZoneCommands.cs` | `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` (tệp nóng, một khối riêng) | 1 |
 | `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs` | một dòng trong `SimmsJsonSlots` + `unwired: [205, 218, 224]` (tệp nóng) | 1 |
-| `backend/src/Platform.Infrastructure/Games/Slots/SlotHistoryStore.cs` | thêm ô đọc cho lịch sử và lần nổ | 4 |
-| `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`, `SimmsJsonRest.Boards.cs` | nhánh `vgs_204`, `204` (tệp nóng) | 4 |
+| `backend/src/Platform.Infrastructure/Games/Slots/SlotHistoryStore.cs` | thêm hai hàm đọc của slot lớn đời B (không sửa câu Sunwin đọc) | 4 |
+| `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`, `SimmsJsonRest.Boards.cs` | nhánh `vgs_204`, `204` (tệp nóng, một dòng mỗi tệp) | 4 |
+| `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.BigSlotHistory.cs` (mới), `SimmsJsonWireModels.cs` | đọc lại dòng, `BigSlotYourBet`, hai ô tuỳ chọn của dòng nổ | 4 |
 | `backend/tests/Platform.GameHost.Tests/SocketGatewayTests.GenerationBBigSlots.cs` (mới, cùng lớp partial) | bài bước 1–3 | 1–3 |
 | `backend/tests/Platform.GameHost.Tests/ZoneRequestReplyTests.cs` (mới) | bài `ZoneRequest.Reply` hai mã hoá | 1 |
-| `backend/tests/Platform.Api.Tests/…` | bài REST | 4 |
-| `e2e/genb-bigslot-flow.mjs` | mới | 5 |
+| `backend/tests/Platform.Identity.Tests/GenBBigSlotHistoryTests.cs` (mới) | bài REST | 4 |
+| `e2e/genb-bigslot-flow.mjs` (mới), `e2e/genb-local.mjs` (pha `bigslot-flow`) | e2e | 5 |
 | `docs/cong/go88/HOP-DONG-SLOT-LON.md`, tệp này, `docs/NHAT-KY.md`, `docs/THUAT-NGU.md` (bước 1: một dòng `IsUnwired` / `SubscribedFrames` / `Reply(list)`) | cập nhật | mỗi bước |
 
 Không chạm: `BigSlotFrames.cs`, các dây Sunwin, migration, Caddy, client.
 
-## 5. Câu đã chốt (lead cổng 15/12)
+## 5. Câu đã chốt (lead cổng 15/12; câu 7–8 lead gốc 16/12)
 
 1. **1309 trả lời ở MỌI nhánh (D5): đồng ý.** Lý do của lead: quy tắc 19 cấm báo "thành công" khi tiền có thể mất vì bên kia ngừng gửi lại.
    Ở đây 1309 không mang tiền và client không gửi lại gì. Thu không được thì ký quỹ X2 vẫn là của người chơi, máy quét chắc chắn trả về ví
@@ -240,6 +261,10 @@ Không chạm: `BigSlotFrames.cs`, các dây Sunwin, migration, Caddy, client.
 5. **1302 gửi lại**: theo HDMS §10 câu 2, như Mini Slot.
 6. **Thứ tự 1 → 5**, mỗi bước một commit. Gói bước 1 gửi RIÊNG để đóng sớm lỗi "quay mãi" của 204 (HĐ mục 2); bước 2–5 là gói thứ hai.
    Docs này đi cùng gói bước 1.
+7. **Lần nổ đã nén trong LSH 204** (lead gốc 16/12, đợt 3): **K1** — dòng nổ đọc trên cả 25 dòng từ `symbols` mà `slot_pop_kept` còn giữ.
+   Điều kiện của lead: đọc được từ dữ liệu còn lưu và tất định (hàm đọc dòng của máy là hàm thuần), không đổi bảng hay cách nén của P7b.
+   Không đạt thì chuyển K2 (`jpWL: []`).
+8. **Để việc sau** (lead gốc 16/12): dòng "Game X2" trong LSC (HĐ 3.12); bài riêng cho nhánh `Refuse` của 1309.
 
 ## 6. Ý kiến các làn (nguyên văn tóm tắt)
 
