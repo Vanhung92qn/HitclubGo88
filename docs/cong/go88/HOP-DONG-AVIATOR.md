@@ -429,6 +429,7 @@ hiện. Ví dụ suất 1.000.001, hai lệnh 100.000 (`eid` 1) và 200.000 (`ei
 | A4 | FAQ `aviator` không có nội dung ⇒ popup lỗi | PBA:59-65 | Như mọi game đời B (C7b); câu hỏi 7 |
 | A5 | Tự chốt không chọn được phần lẻ ,00 (vd. ×2,00) | BBC:25-30; BB:494-500 | Hành vi gốc, giữ |
 | A6 | Xếp hạng, ngày **rỗng**: nhánh rỗng của `showRank` khoá `ButtonPrev` và không lưu `prev`, cũng không bật `DateTimeInfo` (chỉ nhánh có dòng bật). Hôm nay chưa ai thắng ⇒ lần mở đầu không có bộ chọn ngày, không xem được hôm qua; lùi tới một ngày rỗng ⇒ kẹt, chỉ còn `ButtonNext` | PXH:812-829; PXH:757-759 | Vá client: nhánh rỗng bật `DateTimeInfo` và đặt `prev` / `next` như nhánh có dòng (chờ gói; lead duyệt 14/12, câu 10) |
+| A7 | Nhãn "tổng thắng" nhảy lên rồi lùi lại: `updateCashOutResponse` đặt `curTongThang` = `tWA` (đã gồm `ps` của khung, mục 5.4) rồi vẫn cộng `ps[n].wm` của chính khung đó, nên biến lệch lên `Σ wm`. Khung kế chạy số từ con số lệch đó về `tWA` mới. Chỉ là hiển thị, không mất tiền | AC:436-445 | Vá client: bỏ phép cộng `ps[n].wm` khi khung có `tWA` (chờ gói; lead ghi 16/12, đưa vào đợt hỏi chủ phát hành client) |
 
 ## 12. So với Sun Phụng ([`../../HOP-DONG-AVIATOR.md`](../../HOP-DONG-AVIATOR.md))
 
@@ -480,7 +481,7 @@ Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 xong phần lõi và dây 
 7. Lời từ chối mục 5.7 (lead duyệt chữ 14/12, câu 6). FAQ: giữ `popupFAQRemoteConfig: {}` như C7b (câu 7).
 
 Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp): A1, A2, A3 — kỹ thuật, người chơi không thấy khác; A6 —
-sửa lỗi client, không đổi luật; lead duyệt 14/12 (câu 10).
+sửa lỗi client, không đổi luật; lead duyệt 14/12 (câu 10); A7 — nhãn hiển thị, lead ghi chờ gói 16/12.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), ở cả Go88 và Hitclub: mỗi lệnh mục 4; mỗi khung mục 5 (socket mini chỉ có JSON); vào giữa
 chuyến bay (`gS` 3, `cCUCO`), sau khi nổ (`gS` 4); một ván nổ hũ đủ hoạt cảnh; lịch sử cược, xếp hạng, nhãn hũ sảnh.
