@@ -71,7 +71,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_sixteen_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_seventeen_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -91,14 +91,14 @@ public sealed class GenerationBRestTests
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
         // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b — the real site's since the real-like lobby: its
         // tiles, order and jackpot table are their own test's (GenerationBLobbyTests), here only that the configName chose it, never the
-        // portal — Go88's 76 real tiles less 8 left out and 6 tables added, Hitclub's less 7 and 4. bannerInfo likewise
+        // portal — Go88's 76 real tiles less 8 left out and 6 tables added, Hitclub's less 6 and 4. bannerInfo likewise
         // (GenerationBBannerTests): here only its four banners.
         var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
         var go88 = path.StartsWith("/8go88", StringComparison.Ordinal);
         Assert.Equal(
             go88 ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
             lobby.Select(field => field.Key));
-        Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 7 + 4, lobby["lobbyInfo"]!.AsArray().Count);
+        Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 6 + 4, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         var differences = served.Keys.Union(temporary.Keys)
             .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
@@ -112,7 +112,8 @@ public sealed class GenerationBRestTests
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
         // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
-        // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each).
+        // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
+        // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
         // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
         // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
         Assert.Equal(
@@ -122,6 +123,7 @@ public sealed class GenerationBRestTests
                 "cfWeb.isEnabledForLogin: (absent) -> false",
                 "cfWeb.isEnabledForRegister: (absent) -> false",
                 "cfWeb.isEnabledForVerifyToken: (absent) -> false",
+                "comingsoon: (absent) -> \"logdevice\"",
                 "configLivestream.isSubProtocol: (absent) -> true",
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",

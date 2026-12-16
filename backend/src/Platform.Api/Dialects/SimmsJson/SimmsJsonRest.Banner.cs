@@ -6,8 +6,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The lobby's remote images (docs/cong/THIET-KE-SANH-DOI-B.md §3): the banners of the profile's <c>bannerInfo</c> and the remote tile
-/// icon of its lobby (<c>urlIconRemote</c>), copied once from the real Go88 and Hitclub sites (16/12) and served from the portal's own
-/// origin, so the page loads nothing from another (CSP <c>img-src 'self'</c>). The client prefixes a path without "https://" with its
+/// icons of its lobby (<c>urlIconRemote</c>), copied once from the real Go88 and Hitclub sites (16/12; Xóc Đĩa BigWin's icon cut from their
+/// lobby atlas, 17/12) and served from the portal's own origin, so the page loads nothing from another (CSP <c>img-src 'self'</c>). The client prefixes a path without "https://" with its
 /// homeUrl, which no profile of ours sets, so it loads from the page's own origin (BannerController.ts loadRemoteBanner :123-135,
 /// LobbyViewController.ts applyRemoteTileIcons: Hitclub :507-523, Go88 :478-494).
 /// <list type="bullet">

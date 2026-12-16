@@ -130,11 +130,14 @@ khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải 
 - Giá trị mặc định là `""` (GCM:57). Client chỉ ghi đè khi profile có khoá không rỗng (GCM:921; bản `b29a73f3`: `:916`).
 - Hệ quả: profile không có khoá thì trang gọi `/?fg=…` trên chính origin của nó, nhận về `index.html`, rồi `GameHTTPManager` ném
   `SyntaxError` ở `JSON.parse` trong `onreadystatechange` (lỗi không ai bắt).
-- Đường gọi thứ hai (GPM:988, sau đăng nhập) kiểm `"" !=` nên đúng. Hitclub kiểm đúng ở cả hai chỗ (`T592/LoadingScene.ts:653` của
-  `H:\out\hitclub_PROJECT`).
-- Sửa: vá client "Vá LD1" (`VA-CLIENT.md`, mục "Chờ gói"; lead cổng duyệt 14/12). Không đặt khoá thành một URL của ta: client sẽ gọi nó
-  sau mỗi USER_INFO mà không được gì.
-- Cho tới bản build có vá: e2e tha lỗi này chỉ ở bản `b29a73f3`, ràng bằng bảng băm `d4af0dba…` (`e2e/genb-flow.mjs`, `LOG_DEVICE_DEFECT`).
+- Đường gọi thứ hai (GPM:988, sau đăng nhập) kiểm `"" !=` nên đúng. Hitclub kiểm `"" !=` ở `T592/LoadingScene.ts:648`, nhưng
+  `getDeviceInfo` (`T606/GamePlayManager.ts:881-884`, gọi ở `T619/PopupDangNhap.ts:678` sau khi đăng nhập ở popup) không kiểm URL nên cũng
+  gọi (bản `7c84fc633`; dòng cũ ở đây viết "Hitclub kiểm đúng ở cả hai chỗ" là sai).
+- Sửa (17/12, lead chọn): hồ sơ gửi `comingsoon: "logdevice"` cho cả hai client — công tắc của chính client, bỏ qua cả bốn chỗ gọi
+  (`SimmsJsonProfile`; `../THIET-KE-SANH-DOI-B.md` §2.5). Vá client "Vá LD1" (`VA-CLIENT.md`) vì vậy đề xuất bỏ. Không đặt khoá thành một
+  URL của ta: client sẽ gọi nó sau mỗi USER_INFO mà không được gì.
+- e2e tha lỗi này chỉ ở bản đã soát, ràng bằng bảng băm (`e2e/genb-flow.mjs`, `LOG_DEVICE_DEFECT`). Mục tha chỉ tha, không đòi (0 lỗi vẫn
+  qua) ⇒ gỡ được sau lần deploy có công tắc `comingsoon`.
 
 **`eAuthenticator` không gửi** (lead cổng chốt 14/12, bước B6) [TỰ ĐỌC]:
 - Lý do: gửi `{}` thì client gọi GET `/undefined`; gửi URL thật thì nó trỏ vào xác thực hai lớp mà không ai phục vụ.

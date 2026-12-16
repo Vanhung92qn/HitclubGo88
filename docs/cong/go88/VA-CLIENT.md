@@ -859,7 +859,17 @@ khi chúng được phát hành (lead cổng 14/12).
     không đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi.
 
 - **Vá LD1 — `LoadingScene` không gọi `logDeviceURL` khi khoá rỗng** (lead cổng duyệt 14/12: cơ chế đo của nhà vận hành cũ, loại "được
-  sửa thẳng", `CLAUDE.md` §7; e2e của làn Bàn game bài thấy). CHƯA LÀM. Chỉ Go88: Hitclub đã kiểm đúng.
+  sửa thẳng", `CLAUDE.md` §7; e2e của làn Bàn game bài thấy). CHƯA LÀM — và từ 17/12 KHÔNG CẦN: đề xuất BỎ khỏi gói kế (dưới).
+  - **17/12 — công tắc phía server thay vá này.** Hồ sơ đời B gửi `comingsoon: "logdevice"` cho cả hai client (`SimmsJsonProfile`;
+    [`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §2.5; lead chọn cách 1). Client bỏ qua cả bốn chỗ gọi khi danh sách có
+    `logdevice` (Go88 `T592/LoadingScene.ts:642`, `T606/GamePlayManager.ts:988`; Hitclub `T592/LoadingScene.ts:648`,
+    `T606/GamePlayManager.ts:882`), kể cả chỗ của Hitclub mà vá này không chạm.
+    - Dòng "Chỉ Go88: Hitclub đã kiểm đúng" cũ SAI: `getDeviceInfo` của Hitclub (`T606/GamePlayManager.ts:881-884`, gọi ở
+      `T619/PopupDangNhap.ts:678` sau khi đăng nhập ở popup) không kiểm URL, cũng GET `"?fg=…"` trên chính origin.
+    - Bỏ hay giữ làm lớp phụ: BỎ. Lý do: công tắc phủ cả hai client và cả bốn chỗ; bài `GenerationBRestTests`
+      (`…_in_exactly_seventeen_keys`) ghim khoá, gỡ khoá là đỏ; giữ vá là thêm một chỗ sửa client phải build và kiểm mà không bắt thêm lỗi nào.
+    - Mục tha `LOG_DEVICE_DEFECT` của e2e (`e2e/genb-flow.mjs`, `e2e/genb-bigslot-flow.mjs`) chỉ tha, không đòi ⇒ không đỏ khi lỗi hết; gỡ
+      được sau lần deploy có công tắc này.
   - Lỗi: `onUserInfoRespone` (`T592/LoadingScene.ts:640-645` ở `b29a73f31`; `:645-650` ở bản gốc) gọi GET
     `logDeviceURL + "?fg=" + fingerprint` khi khoá khác `null` / `undefined`.
     - Mặc định là `""` (`T606/GameConfigManager.ts:57`); chỉ bị ghi đè khi profile có khoá không rỗng (`:916`).

@@ -18,7 +18,16 @@ T588/JackpotItem.ts setIcon; T588/BannerController.ts initBannerItem):
   - nodeType: a prefab of prefabsLobby, by name; NodeSpine/NodeSpineMini: icon is a spine of spinesLobby, by name, anim one of its
     animations; NodeSpriteLarge/NodeSpriteMini: icon is a frame of spritesLobby. Without that art Hitclub leaves the tile empty; a
     build whose lobby has addIconDefault and whose atlas has the frame "iconDefault" (Go88) draws its default tile with the tile's name
-    instead: DEFAULT, not counted when nothing else is missing.
+    instead: DEFAULT, not counted when nothing else is missing. A sprite tile with a remote icon (urlIconRemote, on the page's own
+    origin) is drawn from it whatever the atlas has (applyRemoteTileIcons puts it in the tile's sprite, restoreTileIcon gives it the
+    cell's size): without the frame, REMOTE, not counted.
+  - a sprite tile's frame must be art for its cell: the frame's size (sourceSize in the atlas's plist) is held to the size of the node
+    that draws it in the nodeType's prefab (its cc.Sprite's node; the sprite's sizeMode is left at TRIMMED, the frame's size). More than
+    FIT_TOLERANCE off in its width or its height is MISFIT, a failure: a large card in a mini cell spills over its neighbours (the real
+    kts_9710 on our 3.26 releases). The tolerance: the frames the lobbies draw today are at most 7.9% off their cell (Go88's
+    icon_tp_rongho_big, 314 wide in a 291 cell), a frame of the other kind at least 22.8% off in width (a mini, 213, in Hitclub's large
+    cell, 276) and about 50% in height; 15% is twice the first and well short of the second. A tile with a remote icon is not held to it
+    (the cell's size).
   - sceneName: a scene of the build (the bundle's config.json "scenes"); outside main and resources, in SCENE_BUNDLE of the built
     main script (_bundle/GameBundleConfig.ts).
   - badges (new, hot, cayHu, live, comingSoon) and jackPotType: prefabs of prefabsLobby.
@@ -34,8 +43,9 @@ T588/JackpotItem.ts setIcon; T588/BannerController.ts initBannerItem):
     shown on the web when action.web.enable is true; a touch runs action.web.gameid, a case of the client's BannerActionHandler
     or else a tile of the lobby (openGame) — neither is MISSING; "url" opens another site, a NOTE.
 
-Prints one line per item: OK, MISSING and what is missing, or HIDDEN / SKIPPED / NOTE. Exit status 0 = no item MISSING, 1 = some item
-MISSING, 2 = usage or a build that does not hold the lobby's own assets. Python 3 standard library and git only.
+Prints one line per item: OK, MISSING and what is missing, MISFIT and what does not fit, or DEFAULT / REMOTE / HIDDEN / SKIPPED / NOTE.
+Exit status 0 = no item MISSING or MISFIT, 1 = some item MISSING or MISFIT, 2 = usage or a build that does not hold the lobby's own
+assets. Python 3 standard library and git only.
 """
 import argparse
 import glob
@@ -49,6 +59,7 @@ import sys
 BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 LOBBY_PREFAB = "assets/_frompack/NewLobby.prefab"
 SPRITE_NODES = ("NodeSpriteLarge", "NodeSpriteMini")
+FIT_TOLERANCE = 0.15
 SPINE_NODES = ("NodeSpine", "NodeSpineMini")
 JACKPOT_PREFABS = {"Mini": "NewMiniGameJackPot", "SingleLarge": "JackPotSingleLarge", "SingleMini": "JackPotSingleMini"}
 BADGES = {"new": "NewGame", "hot": "Hot", "cayHu": "CayHu", "live": "Live"}
@@ -108,6 +119,16 @@ class Source:
 
     def frames(self, uuid):
         return set(plistlib.loads(self.show(self.path(uuid)))["frames"].keys())
+
+    def frame_sizes(self, uuid):
+        """Each frame's untrimmed size, (width, height): sourceSize (plist format 2) or spriteSourceSize (format 3)."""
+        sizes = {}
+        for name, entry in plistlib.loads(self.show(self.path(uuid)))["frames"].items():
+            numbers = re.findall(r"-?\d+", str(entry.get("sourceSize") or entry.get("spriteSourceSize") or ""))
+            if len(numbers) != 2:
+                raise Broken(f"the frame {name} of {self.path(uuid)} has no source size")
+            sizes[name] = (int(numbers[0]), int(numbers[1]))
+        return sizes
 
     def animations(self, uuid):
         return set(json.loads(self.show(self.path(uuid)).decode("utf-8"))["animations"].keys())
@@ -239,6 +260,13 @@ class Lobby:
         self.prefabs = self.load(source, build, [ref["__uuid__"] for ref in lobby["prefabsLobby"]], "prefab")
         self.spines = self.load(source, build, [ref["__uuid__"] for ref in lobby["spinesLobby"]], "spine")
         self.sprites = self.load(source, build, [lobby["spritesLobby"]["__uuid__"]], "atlas")
+        for atlas in self.sprites.values():
+            atlas["sizes"] = source.frame_sizes(atlas["uuid"])
+        self.cells = {}
+        for name, asset in self.prefabs.items():
+            if prefab_name(name) in SPRITE_NODES:
+                tile_prefab = json.loads(source.show(asset["path"]).decode("utf-8"))
+                self.cells[prefab_name(name)] = (sprite_cell(tile_prefab, asset["path"]), asset["path"])
         self.banners = self.load(source, build, [one(prefab, "alatsBanner")["alatsBanner"]["__uuid__"]], "atlas")
         self.jackpots = self.load(source, build, [one(prefab, "spritesIcon")["spritesIcon"]["__uuid__"]], "atlas")
         lobby_uuid = next((u for u, p in source.paths.items() if p == LOBBY_PREFAB), None)
@@ -287,14 +315,34 @@ def one(prefab, key):
     return found[0]
 
 
+def sprite_cell(prefab, path):
+    """The size a sprite tile's prefab draws its icon at: the content size of the node of its one cc.Sprite, times that node's scale."""
+    sprites = [item for item in prefab if isinstance(item, dict) and item.get("__type__") == "cc.Sprite"]
+    if len(sprites) != 1:
+        raise Broken(f"{path} has {len(sprites)} cc.Sprite components, not one")
+    node = prefab[sprites[0]["node"]["__id__"]]
+    size = node.get("_contentSize") or {}
+    trs = (node.get("_trs") or {}).get("array") or [0] * 7 + [1, 1, 1]
+    if not size.get("width") or not size.get("height"):
+        raise Broken(f"{path}: the node of its cc.Sprite has no content size")
+    return round(size["width"] * trs[7]), round(size["height"] * trs[8])
+
+
+def fits(size, cell):
+    """Whether a frame of that size is art for that cell: neither its width nor its height more than FIT_TOLERANCE off the cell's."""
+    return all(abs(have - want) <= FIT_TOLERANCE * want for have, want in zip(size, cell))
+
+
 def prefab_name(name):
     """The lobby's map key of a prefab: its name, a decompile's "_<uuid8>" suffix stripped (LobbyViewController.initMaps)."""
     return re.sub(r"_[0-9a-f]{8}$", "", name)
 
 
 def check_tile(tile, lobby, build):
-    """(missing, found, art): art is what of missing the client's default tile would stand for."""
-    missing, found, art = [], [], []
+    """(missing, found, art, misfit, remote): art is what of missing the client's default tile would stand for, or its remote icon when
+    remote (a path on the page's own origin) — a sprite tile's sprite is the remote icon's then."""
+    missing, found, art, misfit = [], [], [], []
+    remote = tile.get("urlIconRemote")
     prefabs = {prefab_name(name): asset for name, asset in lobby.prefabs.items()}
     node_type = tile.get("nodeType")
     if node_type not in prefabs:
@@ -313,7 +361,11 @@ def check_tile(tile, lobby, build):
         if icon not in atlas["frames"]:
             art.append(f"frame '{icon}' of {os.path.basename(atlas['path'])}")
         else:
-            found.append(f"frame '{icon}' {atlas['where']}")
+            size = atlas["sizes"][icon]
+            found.append(f"frame '{icon}' {size[0]}x{size[1]} {atlas['where']}")
+            cell = lobby.cells.get(node_type)
+            if cell and not (remote and same_origin(remote)) and not fits(size, cell[0]):
+                misfit.append(f"frame '{icon}' {size[0]}x{size[1]} in a {node_type} cell ({cell[0][0]}x{cell[0][1]})")
     missing.extend(art)
     scene = tile.get("sceneName", "")
     if scene:
@@ -330,12 +382,11 @@ def check_tile(tile, lobby, build):
     jackpot = tile.get("jackPotType", "")
     if jackpot and JACKPOT_PREFABS.get(jackpot) not in prefabs:
         missing.append(f"jackpot prefab for '{jackpot}'")
-    remote = tile.get("urlIconRemote")
     if remote and same_origin(remote):
         found.append(f"remote icon {remote} (served by the api)")
     elif remote:
         missing.append(f"remote icon {remote} on another origin")
-    return missing, found, art
+    return missing, found, art, misfit, bool(remote and same_origin(remote) and node_type in SPRITE_NODES)
 
 
 def same_origin(url):
@@ -417,25 +468,34 @@ def main(argv):
             extra = (f", {len(asset['animations'])} animations" if "animations" in asset
                      else f", {len(asset['frames'])} frames" if "frames" in asset else "")
             print(f"#   {kind}: {name} = {asset['path']} -> {asset['where']}{extra}")
-    failures, counts = 0, {"OK": 0, "DEFAULT": 0, "HIDDEN": 0, "SKIPPED": 0, "NOTE": 0}
+    failures, counts = 0, {"OK": 0, "DEFAULT": 0, "REMOTE": 0, "HIDDEN": 0, "SKIPPED": 0, "NOTE": 0, "MISFIT": 0}
     atlas = next(iter(lobby.sprites.values()))
     default_tile = "addIconDefault" in build.main_script and "iconDefault" in atlas["frames"]
     print(f"# default tile with the name: {'yes (addIconDefault in the main script, frame iconDefault)' if default_tile else 'no'}")
+    for node_type, (cell, path) in sorted(lobby.cells.items()):
+        print(f"# cell {node_type}: {cell[0]}x{cell[1]} ({path}); a frame more than {FIT_TOLERANCE:.0%} off it is MISFIT")
     print(f"# gameremove: {','.join(removed) or '-'}")
     sorted_ids = {tab: [i for i in config.get("sortLobby", {}).get(tab, []) if i not in removed] for tab in TABS}
     tiles = {tile["id"] for tile in config.get("lobbyInfo", [])}
     print(f"## lobbyInfo: {len(config.get('lobbyInfo', []))} tiles")
     for tile in config.get("lobbyInfo", []):
-        missing, found, art = check_tile(tile, lobby, build)
+        missing, found, art, misfit, remote = check_tile(tile, lobby, build)
         tabs = ",".join(tab for tab in TABS if tile["id"] in sorted_ids[tab])
         if not tabs:
-            verdict = "HIDDEN" + (" (would miss " + "; ".join(missing) + ")" if missing else "")
+            verdict = "HIDDEN" + (" (would miss " + "; ".join(missing + misfit) + ")" if missing or misfit else "")
             counts["HIDDEN"] += 1
+        elif missing and remote and len(missing) == len(art):
+            verdict = "REMOTE (no " + "; ".join(art) + ": drawn from its remote icon)"
+            counts["REMOTE"] += 1
         elif missing and default_tile and len(missing) == len(art):
             verdict = f"DEFAULT '{tile.get('name', '')}' (no " + "; ".join(art) + ")"
             counts["DEFAULT"] += 1
         elif missing:
-            verdict = "MISSING " + "; ".join(missing)
+            verdict = "MISSING " + "; ".join(missing) + ("; MISFIT " + "; ".join(misfit) if misfit else "")
+            failures += 1
+        elif misfit:
+            verdict = "MISFIT " + "; ".join(misfit)
+            counts["MISFIT"] += 1
             failures += 1
         else:
             verdict = "OK"
@@ -500,8 +560,8 @@ def main(argv):
                 verdict += "; NOTE " + "; ".join(notes)
                 counts["NOTE"] += 1
             print(f"{banner.get('namebanner')}\t{shown}\t{verdict}\t{local}\tremote {remote}")
-    print(f"# {failures} items MISSING; {counts['OK']} OK, {counts['DEFAULT']} DEFAULT, {counts['HIDDEN']} HIDDEN, {counts['SKIPPED']} SKIPPED, "
-          f"{counts['NOTE']} NOTE")
+    print(f"# {failures - counts['MISFIT']} items MISSING, {counts['MISFIT']} MISFIT; {counts['OK']} OK, {counts['DEFAULT']} DEFAULT, "
+          f"{counts['REMOTE']} REMOTE, {counts['HIDDEN']} HIDDEN, {counts['SKIPPED']} SKIPPED, {counts['NOTE']} NOTE")
     return 1 if failures else 0
 
 
