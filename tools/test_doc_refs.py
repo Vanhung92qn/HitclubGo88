@@ -98,5 +98,18 @@ class ThisCheckoutTests(unittest.TestCase):
         self.assertTrue({100, 2100, 2001} <= games, sorted(games))
 
 
+class HistoryTests(unittest.TestCase):
+    """Migrations that have run are history: their pointers to docs are counted, not checked, as the journal's are."""
+
+    def test_the_sql_and_ef_migrations_are_history(self):
+        for path in (f"{doc_refs.MIGRATIONS}/V230_sunrong.sql",
+                     "backend/src/Platform.Infrastructure/Persistence/Migrations/20261001000000_Example.cs"):
+            self.assertTrue(path.startswith(doc_refs.HISTORY), path)
+
+    def test_the_rest_of_the_source_is_not(self):
+        for path in ("backend/src/Platform.Infrastructure/Persistence/LedgerStore.cs", "docs/README.md", "tools/vps.sh"):
+            self.assertFalse(path.startswith(doc_refs.HISTORY), path)
+
+
 if __name__ == "__main__":
     unittest.main()

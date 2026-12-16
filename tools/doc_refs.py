@@ -39,8 +39,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-# History, and what was inherited from the old system as it was: pointers there are counted, not checked.
-HISTORY = ("docs/NHAT-KY.md", "docs/nhat-ky/", "docs/lich-su/", "docs/soat/", "docs/VA-CLIENT.md", "_ke-thua/")
+# History, and what was inherited from the old system as it was: pointers there are counted, not checked. Migrations are history too:
+# one that has run is never edited, so a doc of a game removed since (docs/KE-HOACH-DON-SUNWIN.md step 2) leaves its pointer there.
+HISTORY = ("docs/NHAT-KY.md", "docs/nhat-ky/", "docs/lich-su/", "docs/soat/", "docs/VA-CLIENT.md", "_ke-thua/",
+           "backend/src/Platform.Infrastructure/Persistence/Sql/", "backend/src/Platform.Infrastructure/Persistence/Migrations/")
 
 # Pointers into the client repository, which is not tracked here.
 ELSEWHERE = ("Client/",)

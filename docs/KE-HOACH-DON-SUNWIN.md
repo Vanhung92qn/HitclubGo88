@@ -151,6 +151,12 @@ Các biến thể bài 1/2/4/5/7/8 sang bước 3, vì `SunwinTables` còn trỏ
 
 Theo phương án A (chủ chọn 17/12, mục 3).
 
+- **Dữ liệu cấu hình của gid đã gỡ dọn ở đây, một lần** (lead chốt 17/12 theo làn 2D): bước 0.2 đếm khoảng 3 800 dòng ở 31 bảng. Các gói
+  bước 2 để nguyên các dòng đó và phần mã đọc chúng, ghi vào bảng "để lại cho bước 4". Ví dụ `game.bot_game_settings`: bảng có
+  phiên bản, chỉ chèn thêm; bỏ gid khỏi `CrowdDay.SeedPeak` khi phiên bản đang chạy còn hàng của nó thì `CrowdUses.Problems` báo lỗi và
+  `BotSettingsCache` từ chối cả phiên bản, bot MỌI game ngừng nhận cài đặt. Vì vậy bước 4 chèn một phiên bản mới bỏ mọi gid đã gỡ,
+  cùng một deploy với việc bỏ các mục `CrowdDay` của chúng (tên khách ảo xếp lại một lần).
+
 ### Bước 5 — triển khai, công cụ, tài liệu (hai làn)
 
 - **5.1 Triển khai:**
