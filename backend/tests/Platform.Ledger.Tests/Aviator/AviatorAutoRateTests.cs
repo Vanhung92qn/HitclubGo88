@@ -92,6 +92,70 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// 🔴 A bet keeps its automatic rate when it leaves open — lost, cashed out or refunded (V673; the lead's review of package 2). V672's
+    /// clause reads the rate of the row being written, and the reconciliation the rate as written: a loss that cleared the rate, or moved it
+    /// past the crash, in the same statement would pass both. The runtime role holds UPDATE (auto_rate) for the open bet's change of rate,
+    /// so it is the database that refuses: each move below is refused by the new clause, and the same statement without the rate is written.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_leaving_open_keeps_its_automatic_rate_lost_cashed_out_or_refunded()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: Classic);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+
+        // Lost: a round crashed at x1.50, one bet set to x1.50 (reached: paid), one to x1.51.
+        var lost = await world.OpenAsync(lease, Ct);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, Crash), Ct)).Refusal);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 10_000, Crash + 1), Ct)).Refusal);
+        await world.LiftAsync(lease, lost.Id, Crash, cancellationToken: Ct);
+        await world.ShiftAsync(lost.Id, TimeSpan.FromSeconds(100), Ct);
+        var reached = (await world.BetRowAsync(lost.Id, player.Id, 1, Ct)).Id;
+        var missed = (await world.BetRowAsync(lost.Id, player.Id, 2, Ct)).Id;
+        // The lead's case: the rate cleared as the bet is written lost — V672's clause sees no rate.
+        await AssertRateKeptAsync(db, Settle(lost.Id), $"UPDATE game.aviator_bet SET status = 3, auto_rate = NULL WHERE id = {reached}");
+        // Moved past the crash: V672's clause sees x1.51 > x1.50.
+        await AssertRateKeptAsync(db, Settle(lost.Id), $"UPDATE game.aviator_bet SET status = 3, auto_rate = {Crash + 1} WHERE id = {reached}");
+        // Cleared where the bet loses anyway: the rate is the bet's, whatever it would have changed.
+        await AssertRateKeptAsync(db, Settle(lost.Id), $"UPDATE game.aviator_bet SET status = 3, auto_rate = NULL WHERE id = {missed}");
+        Assert.Equal(1, await RolledBackAsync(db.App, Settle(lost.Id), Lose(missed)));
+        await world.CrashAsync(lease, lost.Id, Ct);
+        await world.ShiftAsync(lost.Id, TimeSpan.FromSeconds(60), Ct);
+
+        // Cashed out by hand at x1.01, mid-flight of a round crashing at x10, the bet set to x9.
+        var flying = await world.OpenAsync(lease, Ct);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 900), Ct)).Refusal);
+        await world.LiftAsync(lease, flying.Id, 1_000, cancellationToken: Ct);
+        var hand = (await world.BetRowAsync(flying.Id, player.Id, 1, Ct)).Id;
+        var cashOut = $"UPDATE game.aviator_bet SET status = 2, cash_rate = 101, won = 10100, cashed_at = clock_timestamp() WHERE id = {hand}";
+        await AssertRateKeptAsync(db, cashOut.Replace(" WHERE", ", auto_rate = NULL WHERE", StringComparison.Ordinal));
+        Assert.Equal(1, await RolledBackAsync(db.App, cashOut));
+        await world.CrashAsync(lease, flying.Id, Ct);
+        await world.ShiftAsync(flying.Id, TimeSpan.FromSeconds(60), Ct);
+
+        // Refunded: a round frozen for a drain, then voided.
+        var drained = await world.OpenAsync(lease, Ct);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 200), Ct)).Refusal);
+        Assert.True(await world.Store.FreezeForDrainAsync(lease, drained.Id, Ct));
+        var refunded = (await world.BetRowAsync(drained.Id, player.Id, 1, Ct)).Id;
+        var voided = $"UPDATE game.aviator_round SET status = 4, voided_at = clock_timestamp() WHERE id = {drained.Id}";
+        await AssertRateKeptAsync(db, voided, $"UPDATE game.aviator_bet SET status = 4, auto_rate = NULL WHERE id = {refunded}");
+        Assert.Equal(1, await RolledBackAsync(db.App, voided, $"UPDATE game.aviator_bet SET status = 4 WHERE id = {refunded}"));
+        Assert.True(await world.Store.VoidAsync(lease, drained.Id, Ct));
+
+        // The rounds ran on, the rates as placed: the first round paid x1.50 and lost x1.51, the second paid x9, the third refunded.
+        Assert.Equal(
+            (AviatorBetStatus.CashedOut, Crash, AviatorBetStatus.Lost, Crash + 1),
+            ((await world.BetRowAsync(lost.Id, player.Id, 1, Ct)).Status, await db.ScalarAsync<int>($"SELECT auto_rate FROM game.aviator_bet WHERE id = {reached}"),
+                (await world.BetRowAsync(lost.Id, player.Id, 2, Ct)).Status, await db.ScalarAsync<int>($"SELECT auto_rate FROM game.aviator_bet WHERE id = {missed}")));
+        Assert.Equal(AviatorBetStatus.CashedOut, (await world.BetRowAsync(flying.Id, player.Id, 1, Ct)).Status);
+        Assert.Equal(AviatorBetStatus.Refunded, (await world.BetRowAsync(drained.Id, player.Id, 1, Ct)).Status);
+        await world.AssertBooksBalanceAsync();
+        await AssertReconcilesCleanAsync(db);
+    }
+
+    /// <summary>
     /// A lost bet whose automatic rate the bird reached — a corruption no role can write — is reported, the crash point itself counting as
     /// reached; one whose rate stayed above the crash is not.
     /// </summary>
@@ -144,6 +208,13 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
     private static string Settle(long roundId) => $"UPDATE game.aviator_round SET status = 3, settled_at = clock_timestamp() WHERE id = {roundId}";
 
     private static string Lose(long betId) => $"UPDATE game.aviator_bet SET status = 3 WHERE id = {betId}";
+
+    // The statements, as the runtime role, refused by the clause that fixes the rate of a bet leaving open (V673), nothing written.
+    private static async Task AssertRateKeptAsync(TestDatabase db, params string[] statements)
+    {
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(db.App, statements));
+        Assert.Equal(("GAM04", true), (refused.SqlState, refused.MessageText.Contains("keeps the automatic rate it had", StringComparison.Ordinal)));
+    }
 
     // The statements in one transaction, rolled back: the rows the last one changed.
     private static async Task<int> RolledBackAsync(NpgsqlDataSource source, params string[] statements)
