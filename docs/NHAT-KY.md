@@ -53,11 +53,11 @@ Mục mới nhất ở trên cùng.
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #4; lead gốc duyệt plan P1–P4 ngày 16/12): bàn Phỏm của client đời B (gid 8) chơi bản 2008
   `RisingEats` trên dây đời B, theo `docs/cong/go88/HOP-DONG-PHOM.md` (lead cổng duyệt 14/12). Công tắc 2008 vẫn **ĐÓNG** (V579); không có
   migration mới, dải V650–V659 không dùng.
-- **Commit** (sha sau khi rebase lên main `5759eeeb`):
-  - `69f48525`: lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung với Sunwin;
+- **Commit** (sha trên main, lead cherry-pick lên sau Mậu Binh `f562694e`):
+  - `e6672665`: lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung với Sunwin;
     từ 16/12 Sunwin là repo riêng. Xung đột duy nhất: việc đăng ký game đã chuyển sang `PhomModule` (`CardTableModules.cs`, bước B1).
-  - `2d9d2bd7`: bot Phỏm đọc ván đang chạy của dây đời B (`gS` 4, `re` true). Trước bản vá, bot vào lại bàn 2008 tưởng mình không trong ván.
-  - `cd297d1f`: hai bài PostgreSQL qua host Hitclub thật.
+  - `f89c214d`: bot Phỏm đọc ván đang chạy của dây đời B (`gS` 4, `re` true). Trước bản vá, bot vào lại bàn 2008 tưởng mình không trong ván.
+  - `af790382`: hai bài PostgreSQL qua host Hitclub thật.
   - commit này: e2e `genb-phom-wire.mjs`, tài liệu.
 - **Nghiệp vụ đổi**:
   - Dây đời B của Phỏm: `851.fP.pS` 4; `853.fP.m` (số dư hiển thị của ghế ăn) và `fP.lm` = −`mX`; `202` của ván có `tft`, `sAMC` ở cấp
@@ -77,8 +77,8 @@ Mục mới nhất ở trên cùng.
   - Lượt xanh cuối, PG bật: mọi lớp `*Phom*` 64/64, 0 bỏ qua: `PhomBotPlayerTests` 15, `PhomGameTests` 15, `PhomTableRunTests` 9,
     `PhomFramesTests` 8, `PhomGenerationBFramesTests` 7, `PhomGenerationBTests` 5, `PhomOnPostgresTests` 3, `PhomVersionsWireTests` 2. Hai bài
     PG đời B 2/2. `Platform.Architecture.Tests` 103/103.
-  - Đột biến bot (`2d9d2bd7`): trước bản vá ca đời B đỏ (14/15); bot không đọc `re` true ⇒ ca đời B đỏ.
-  - Đột biến, chạy trên hai bài PG (`cd297d1f`):
+  - Đột biến bot (`f89c214d`): trước bản vá ca đời B đỏ (14/15); bot không đọc `re` true ⇒ ca đời B đỏ.
+  - Đột biến, chạy trên hai bài PG (`af790382`):
     - bỏ `853.fP.m`: 2/2 đỏ;
     - `855` có lại `ps[].mes`: 1/2 đỏ;
     - `851` bỏ `pS` 4: 1/2 đỏ;
@@ -102,7 +102,7 @@ Mục mới nhất ở trên cùng.
   - Nước đi có hạn mức theo người chơi: 4 nước liền, rồi một nước mỗi 500 ms (`TableCommands.MoveBudget`). Quá hạn mức là "flood": bỏ, không
     trả lời, không đóng socket, chỉ một dòng log debug (`SocketSession.Rooms.cs:410`). e2e đi nhanh hết cỡ thì lượt 1 đỏ "857 không được trả
     lời" mà log host không có gì. Đã sửa: mỗi người chơi cách nhau ít nhất 600 ms giữa hai nước (`MOVE_GAP_MS`).
-  - Dòng THUAT-NGU của `IShownBalancesRound` vào commit tài liệu này, không cùng commit mã (`69f48525` là việc lấy lại nguyên khối).
+  - Dòng THUAT-NGU của `IShownBalancesRound` vào commit tài liệu này, không cùng commit mã (`e6672665` là việc lấy lại nguyên khối).
 - **Còn**:
   - Ván đời B trên PostgreSQL thật cho ù tròn, ù khan, ù đền (F3), ù tròn đền (HĐ §19 "Đã làm").
   - e2e qua giao diện (Hitclub; Go88 chờ bản build mới).

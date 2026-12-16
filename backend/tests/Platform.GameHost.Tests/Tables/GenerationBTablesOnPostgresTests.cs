@@ -385,7 +385,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         /// <summary>The deals of Xì Tố the test plans: drawn after Liêng's, before any other.</summary>
         public Platform.GameHost.Tests.XiTo.PlannedXiToDeals XiToDealing { get; } = new();
 
-        /// <summary>The deals of Mậu Binh the test plans: drawn after Xì Tố's, before any other.</summary>
+        /// <summary>The deals of Mậu Binh the test plans: drawn after Xì Tố's, before Phỏm's.</summary>
         public Platform.GameHost.Tests.MauBinh.PlannedShuffle MauBinhDealing { get; } = new();
 
         /// <summary>The deals of Phỏm the test plans: drawn after Mậu Binh's, before any other.</summary>

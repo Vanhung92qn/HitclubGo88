@@ -537,13 +537,13 @@ Như Sunwin (`../../HOP-DONG-PHOM.md` §9): giữ theo ván; `m` ở dòng ghế
   đền "Vỡ nợ"; vào lại giữa lượt, sau khi gửi, và ngồi xem: không `TypeError`, thanh đồng hồ đúng, nút đúng; đối soát sổ cái sạch.
 
 **Đã làm** (16/12, chat #4 đợt 3, nhánh `game/phom2008` từ main `d8280613`; công tắc 2008 vẫn **ĐÓNG**, V579):
-- D1–D7, H1–H3: `69f48525`, lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung
+- D1–D7, H1–H3: `e6672665`, lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung
   với Sunwin; từ 16/12 Sunwin là repo riêng. Dây đời B ở `PhomFrames.cs` (các bản nhận `TableWireKind`). `PhomGame(gameId, wire)` đăng ký
   theo dây của host (`CardTableModules.cs`, `PhomModule`). Bảng gid 8 ↔ 2008 ở `SocketDialects.cs`.
 - Số `853.fP.m` (L-P1, đường C của lead): bàn đưa ván số dư hiển thị của mỗi ghế được chia **một lần, trước `Begin`** (`IShownBalancesRound`,
   `Tables/Abstractions/ShownBalancesRound.cs`; `TableActor.ShownBalances` = `m` của dòng ghế, gồm phần ván giữ). Chỉ để hiển thị, không
   đọc sổ, không ghi sổ. Ván đời B không có số đó thì từ chối kể nước ăn (`PhomGenerationBTests`).
-- Bot đọc ván đang chạy trên dây đời B (`gS` 4, `re` true): `2d9d2bd7`, `PhomBotPlayer.Snapshot`.
+- Bot đọc ván đang chạy trên dây đời B (`gS` 4, `re` true): `f89c214d`, `PhomBotPlayer.Snapshot`.
 - Bài PostgreSQL thật qua host Hitclub đời B (`GenerationBTablesOnPostgresTests.Phom.cs`; lần chia theo kế hoạch: `PlannedPhomDeals`):
   1. Ván vào bằng chơi nhanh gid 8: ăn 1, 2, 2 cược; vào lại giữa hai lần ăn; ù thường có phỏm (`sMs` ≥ 9 ⇒ `858`); sổ cân.
   2. Ăn chốt 4 cược; vào lại; một người ngồi xem giữa ván; Ù gửi (`fP:{uid, pS:6, lCs:[]}`, `fT` 0 / 12 / 7); ghế ăn chốt cuối đền;
