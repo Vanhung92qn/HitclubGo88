@@ -1,0 +1,267 @@
+# Kế hoạch dọn mã chỉ-Sunwin khỏi HitclubGo88
+
+**Trạng thái: BẢN NHÁP — chờ chủ dự án duyệt (mục 6).** Chưa sửa mã nào theo kế hoạch này.
+
+- Soạn 2026-12-17 trên main `f3534b52`. Một agent soạn (chỉ đọc), lead soát và sửa (mục 8).
+- Bản kiểm kê làm đầu vào: `docs/soat/KIEM-KE-SUNWIN-2026-12-17.md`, đọc ở `745c2641`. Từ đó tới main hiện tại chỉ thêm một mục nhật ký.
+- Quyết định gốc (chủ dự án, 2026-12-17): HitclubGo88 làm "như Sunwin", tức một sản phẩm riêng cho Hitclub + Go88, không còn kiến trúc nhiều cổng.
+  - Game hai bên cùng có: sửa cho cổng.
+  - Mã Sunwin mà cổng đang chạy thật thì giữ và dùng lại: Live qua relay, Poker 6, Tài Xỉu 100, Mini Poker 199, Trên Dưới 206.
+  - Game chỉ Sunwin có: bỏ hẳn.
+  - Chỗ Hitclub khác Go88: giữ làm công tắc của cổng.
+- Đường dẫn tính từ gốc repo; `src/` nghĩa là `backend/src/`.
+
+---
+
+## 1. Mục tiêu và phạm vi
+
+Sau đợt dọn, repo chỉ còn sản phẩm Hitclub + Go88: một dây (Simms JSON đời B), 34 game, Live nhận qua relay. 46 gid chỉ Sunwin có bị bỏ hẳn (mã, test, tài liệu, bảng DB) — ước khoảng 2 060 tệp / 333 000 dòng. Suốt quá trình, hai cổng luôn chạy được và Sunwin (`C:\Sunwin`) không bị chạm.
+
+**Cách đếm gid.** Gộp mọi `INSERT INTO game.game_switch` trong `src/Platform.Infrastructure/Persistence/Sql` ra 80 gid: 34 giữ, 46 bỏ. Con số "khoảng 60 gid Sunwin" nói trước đây là 46 gid bỏ cộng 14 gid nguồn Sunwin được giữ. Đối chiếu lại trên DB thật ở bước 0.2.
+
+| Vùng | Giữ | Bỏ |
+|---|---|---|
+| Game giữ nguyên bản Sunwin (14) | 6, 100, 199, 206, 302\*, 313, 320, 321, 322, 323, 324, 327\*, 328, 435 | — |
+| Bản riêng của cổng (20) | 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305\*, 2306\*, 2400\*, 2415\*, 2422, 2506, 3001, 3012\* | — |
+| Game bỏ (46) | — | 1 2 4 5 7 8 9 12 13 14 16 · 202 204 205 217 218 219 · 303 305 306 325 329 · 330 333 · 400 402 404 407 408 · 411 412 415 418 420 421 422 426 427 429 431 432 433 · 501 506 507 508 |
+| Họ trở nên rỗng | — | Bỏ trọn họ, kể cả project `Games.*` và test: SunRong, Qilin, Xeng, Chan, CoUp, Blackjack. Bỏ gốc Keno (họ còn TwentyOfEighty). Bỏ Poker/Aof và `PokerTableStore*` |
+| Họ còn, bỏ một số bản | Gốc Sicbo/Baccarat/RongHo/Roulette mà Live dùng (bản kiểm kê, mục 6.2). Slots: 199, 2202, 2204, PickBonus. XiDach: 2422 + bảng `xidach_*`. Aviator 2506. BanCa 2400. LoDe 302, 2303. XocDia 2009, 321, 2306. BauCua 2012, 3012, 323 | Các bản Sunwin trong các họ đó |
+| Socket | `SimmsJson*`; MessagePack (Bắn Cá 2400 và bot bài cần); cửa `Games/Cc30` (2422 dùng); `Games/House` (2009, 2012 dùng) | `Sunwin*Dialect`, `TaiXiuClassicSunwinWire`, `VoltaClassicSunwinWire`, `ZoneCommands.ForHost`, `HouseSocketPaths.From`, `Games/Dual`, `SunwinSlots`/`SunwinTables`, `TableWireKind` |
+| REST | `SimmsJsonApiModule`, `SignupLimiter` | ClientConfig, `/id`, Lobby, Paygate, các trang Live của Sunwin, `Lobby/GameHistory.cs`, `HistoryRounds.cs` |
+| Live | Phía nhận relay: `LiveRelayClient`/`Applier`/`Contract`/`Games`, `LiveRoundStore`, `LiveTokenVault`, `VoltaMatchStore`, `Money/`, `Chat/`, `C5GenerationBTables`, `LiveFakeFeed`. Feed Hit: câu hỏi 2 | Phía nguồn: feed Sunwin/C5/Volta, chế độ Upstream, `LiveTokenBroker`, `LiveSunwinPopRecorder`, bộ phát relay, `backend/tools/live-monitor`, `live-bringup`, `deploy/live-monitor` |
+| Admin | Trang của 34 game; vỏ admin, người chơi, tiền | 13 trang Sunwin trong `web/src/gamePages.tsx`, `Admin<Họ>Endpoints`, các Map trong `AdminGameEndpoints.cs`, ảnh trong `aw-public`, cờ `portalGame`, `AdminPortalGameEndpoints` |
+| Triển khai | `compose.portal.yml` (gộp thành một compose), `deploy/portal/Caddyfile`, `portal.sh`, `relay-role.sh`, `compose.relay.yml` | `deploy/caddy`, `compose.staging.yml`, `compose.bench.yml`, `deploy/client`, `deploy/live-monitor`, nhánh chết của `tools/vps.sh`, script Sunwin trong `deploy/scripts` (soát từng tệp) |
+| Công cụ, e2e | `genb-*`, `doc_refs`, `protected_paths`, `service_tags`, `client_release --portal`, game-probe | `src/Platform.LoadGen`, script và test tải, các `tools/*-diff` đọc client Sunwin, e2e client Sunwin (khoảng 237 tệp). e2e admin: chuyển sang cấu hình hitclub |
+| Tài liệu | `docs/cong/**`, thiết kế các họ giữ, nhật ký | Hợp đồng/thiết kế/hướng dẫn thử của game bỏ, `docs/cong/sunwin`. Hợp đồng dây Sunwin của họ giữ chuyển vào `docs/lich-su/` |
+| Test, golden | Golden `*.hitclub*.txt` | Bốn golden `*.sunwin*.txt`; test của game bỏ; test dây Sunwin của game giữ (sau bảng phủ ở bước 3.1) |
+
+\* = công tắc đang đóng.
+
+**Live: cổng là phía nhận relay (đã kiểm).**
+- Worker cổng tắt mọi nguồn nhà cung cấp (`deploy/compose.portal.yml:106-118`).
+- `portal.sh` gắn `compose.relay.yml` khi `.env` có `LIVE_RELAY_URL`. File đó đặt `Live__Mode: "Relay"`.
+- Hiện vật 16/12 trong nhật ký: 13 game có `max(session_id)` trùng Sunwin.
+- **Nguồn ở stack Sunwin không lọc theo game.** `LiveRelayEndpoints.cs:65` chỉ đọc `after`; `LiveRelaySource.cs:98` đọc mọi dòng `live_round`. Vì vậy cổng vẫn nhận ván 305/306/325/329 sau khi đã bỏ các game đó (rủi ro R1).
+
+---
+
+## 2. Các bước
+
+**Chuẩn xanh [X] cho mọi bước:**
+- **[X1]** `dotnet build --no-incremental` 0 cảnh báo, 0 lỗi.
+- **[X2]** `dotnet test --no-build`: 0 bài đỏ. Ghi số bài trước và sau; phần giảm phải khớp với phần đã bỏ.
+- **[X3]** Golden `.hitclub*` của gamehost, api, worker: diff chỉ là dòng `-` của khối bị bỏ. Lead ghi lại golden trong commit riêng.
+- **[X4]** `RetiredNamesTests` (bước 0.5) xanh.
+- **[X5]** Deploy hitclub trước, go88 sau. Mỗi cổng:
+  - `/health/version` trả đúng commit;
+  - game-probe PASS, và số game bằng `count(*)` của `game.game_switch`, đúng tập dự kiến;
+  - `reconcile` sạch;
+  - `python -B tools/doc_refs.py` sạch.
+- **[X6]** Sunwin không bị chạm: `StartedAt` của các container Sunwin và `/health/version` của Sunwin giống hệt trước và sau.
+
+### Bước 0 — chuẩn bị (không đổi hành vi)
+
+| # | Việc | Kiểm bằng hiện vật |
+|---|---|---|
+| 0.1 | Đặt tag `truoc-don-sunwin`. **Không sao lưu** (chủ chốt 11/12). Lưới chặn gồm: tag, số đếm ở 0.2, và thử migration trên bản chép DB cổng trong container test (bước 4) | Tag tồn tại trên origin |
+| 0.2 | Đọc hai DB cổng (chỉ đọc). Với 46 gid bỏ: công tắc đóng, 0 ván ở mọi bảng của game. Với `ledger.account` thuộc các loại chỉ Sunwin (21, 24, 25, 27, 60, 63, 64, 65, 67, 68, 69, 70, 71): số tài khoản, tổng số dư, số bút toán. Thêm `jackpot_pool`, `crowd_pool`, `bot_game_settings`, `slot_pool`, `cc30_slot_pool`, `card_game`, `report.slot_day*`, `live_*` của 305/306/325/329 | Ghi vào nhật ký. Có tiền khác 0 thì **dừng**, lập plan rút qua sổ cái (host cổng dựng driver mọi game từ 16/12 nên chưa chắc bằng 0) |
+| 0.3 | **Lọc ở phía nhận relay.** `LiveRelayApplier` bỏ qua dòng của gid không có trong `LiveFakeFeed.Games`, đếm và ghi log, không ghi DB | Test PostgreSQL thật với bộ thay đổi có dòng 305: 0 dòng 305 được ghi, game khác vẫn ghi, con trỏ vẫn tiến. Đột biến bỏ bộ lọc + thu hẹp CHECK ⇒ đọc lại mãi (đỏ) |
+| 0.4 | `doc_refs.py`: danh mục game = gid được chèn trừ gid có `DELETE FROM game.game_switch` | Đột biến: xoá một gid mà README còn dòng ⇒ exit 1 |
+| 0.5 | Bài kiến trúc `RetiredNamesTests`: tên kiểu và thư mục đã bỏ đếm 0 trong `backend/src`, và bài phải thấy một tệp biết trước. Mỗi gói sau thêm tên của mình vào danh sách | Đột biến: thêm lại một tệp mang tên đã bỏ ⇒ đỏ |
+| 0.6 | Lead cấp trước số V730–V739 và dấu EF cho từng gói | Ghi trong nhật ký |
+
+0.3 phải lên **cả hai cổng** trước gói 2G.
+
+### Bước 1 — dời phần nền dùng chung vào họ của cổng (chỉ đổi tên/chỗ, hành vi giữ nguyên)
+
+| # | Phần nền | Người dùng | Đích |
+|---|---|---|---|
+| 1.1 | `XocDiaClassic{Away, Options, BotChatter, Driver, Version, VirtualTable, TableOptions, Tables}` | `Games/XocDia/SevenGates/*` | Tầng họ hoặc SevenGates |
+| 1.2 | `LoDeSieuTocRest`, `LoDeSieuTocAnalytics`, `LoDeRateConverter`, `CategoryName` | `Games/LoDe/Md5/LoDeMd5Rest.cs` | Tầng họ LoDe |
+| 1.3 | `BauCuaClassicWire.Chips`; `BauCuaJackpotPopShown`/`WinnerShown` (khai ở wire LocThu) | `BauCuaFourReelsWire.cs`, `BauCuaJackpot.cs` | `Protocol/BauCua` (tầng họ) |
+| 1.4 | `LightBombsRules.OtherRounds`, `.Prices` mà bot Tiến Lên dùng | `Games.TienLen/ExpertBrain.cs`, `SightSearch.cs` | Hằng ở tầng họ, giữ giá trị |
+| 1.5 | Bảng phiên bản `SlotMachine.cs`, `BanCaRules.All`, `AviatorVersions` | — | Một dòng mỗi bản, để bỏ một bản = xoá một dòng |
+
+Chạy hai làn song song: X làm 1.1–1.3, Y làm 1.4–1.5.
+→ Kiểm: [X1–X5]. Golden chỉ được đổi tên kiểu, không thêm hay bớt dòng. Chạy thêm test bot Tiến Lên, e2e `genb-local` (pha xocdia-wire) và 2303.
+
+### Bước 2 — gỡ game chỉ Sunwin, mỗi gói deploy riêng
+
+**Mỗi gói gồm:**
+- Mã của gói ở mọi tầng: luật, gamehost, protocol, infra, đối soát, backoffice, admin (C#, web, ảnh), worker, test, e2e, tools, docs.
+- Một dòng đăng ký ở mỗi chỗ:
+  - `Platform.GameHost/Program.cs`, `Platform.Admin/Program.cs`, `Platform.Worker/Program.cs`;
+  - `AdminGameEndpoints.cs`, `gamePages.tsx`;
+  - `ReconciliationCatalog.cs`, `LedgerCompactor.cs`, `JackpotPopCommand.cs`;
+  - `docs/README.md` mục 3.
+- Một migration **xoá công tắc**: xoá hàng `game.game_switch` và các hàng có khoá ngoại tới nó.
+
+**Mỗi gói KHÔNG làm** (dồn cả vào bước 4):
+- không drop bảng;
+- không đụng schema `ledger`;
+- không xoá `game.lease`;
+- không xoá thành viên enum `AccountKind`.
+
+Lý do:
+- game-probe đòi mọi game có hàng công tắc phải đang giữ lease, nên bỏ driver mà còn công tắc thì probe đỏ.
+- Game không có hàng công tắc thì không mở ván, nên host màu cũ trong lúc đổi màu vẫn an toàn.
+- Bảng còn thì các hàm nén SQL không gãy.
+
+→ Kiểm: [X1–X6]. Thêm: `SELECT game_id FROM game.game_switch` ra đúng tập dự kiến; e2e `genb-local` của game cổng cùng họ.
+
+| Gói | gid | Ghi chú |
+|---|---|---|
+| 2A | 501, 508, 404 | Họ rỗng; 501/508 là `IDualGame` |
+| 2B | 408, 402, 13 | Kèm `ChanVoidCommand`, `ChanWorkerModule`, `AdminChanEndpoints` |
+| 2C | Slot cc30 (10 gid), 202, 204, 205, 217, 218, 219 | Bỏ `Cc30SlotsModule`; **giữ** cửa `Games/Cc30` (2422) |
+| 2D | 426, 415 (gốc Keno), 422 | Bảng `xidach_*` và `XiDach.tsx` giữ cho 2422 |
+| 2E | 407, 420, 507, 427 | Tách gốc họ, giữ kiểu Live dùng |
+| 2F | 16, 12, 14, 9, 303, 506, 400 | Sửa registry Dual/House; nhánh khoá `banca:seed` của 400 |
+| 2G | 305, 306, 325, 329 + mã phía nguồn Live | **Chỉ sau 0.3.** `LiveJackpotStore.Games` còn {324, 327}. Bỏ bốn gid khỏi `LiveRulesCatalog`, `LiveGameCatalog`, `LiveBettingOptions`, `LiveFakeFeed` và dòng 329 ở `compose.relay.yml`. Bỏ đăng ký worker và `LiveRelayApiModule` |
+
+Các biến thể bài 1/2/4/5/7/8 sang bước 3, vì `SunwinTables` còn trỏ tới chúng.
+
+### Bước 3 — chỉ còn một dây
+
+| # | Việc |
+|---|---|
+| 3.1 | **Test trước.** Đổi mặc định cổng của factory test sang `hitclub`; hôm nay để trống nghĩa là sunwin. Lập **bảng phủ**: mỗi bài đang chạy trên dây Sunwin của game giữ ứng với bài đời B nào; bài chưa có thì chuyển sang. Ghi bảng phủ vào nhật ký |
+| 3.2 | GameHost: bỏ `AddSunwin`, dây/phương ngữ `Sunwin*`, `Games/Dual`, `ZoneCommands.ForHost`, `HouseSocketPaths.From`, nhánh `TableWireKind.Sunwin`, biến thể bài 1/2/4/5/7/8 (kèm migration xoá công tắc) |
+| 3.3 | Api: `RestDialects` chỉ còn SimmsJson. Song song được với 3.2 |
+| 3.4 | Các lớp Portal theo mục 4 |
+
+→ Kiểm: [X1, X2, X4–X6]. **Ba golden `.hitclub` không đổi một dòng nào ở 3.2–3.4**: bỏ dây Sunwin không được đổi thành phần của host hitclub. Thêm:
+- xoá golden `.sunwin`;
+- `grep -ri sunwin backend/src` chỉ còn mục trong danh sách cho phép;
+- `genb-local` chạy đủ các pha.
+
+### Bước 4 — database
+
+Theo phương án chủ chọn ở mục 3.
+
+### Bước 5 — triển khai, công cụ, tài liệu (hai làn)
+
+- **5.1 Triển khai:**
+  - Gộp `compose.yml` + `compose.portal.yml` thành một compose của cổng.
+  - `portal-guard` thôi đọc Sunwin từ checkout này.
+  - Bỏ `deploy/caddy`, staging, bench, client, live-monitor, và phần kiểm Caddyfile Sunwin trong `ci.sh`.
+  - Viết lại `DeployConsistencyTests`.
+  - → Kiểm: `compose config` trước và sau giống nhau ở mọi khoá cổng dùng; [X5]; [X6].
+- **5.2 Công cụ:** bỏ nhánh chết của `vps.sh`, LoadGen, script và test tải, các `*-diff` của Sunwin.
+  - → Kiểm: `ci.sh` chạy hết `tools/test_*.py` xanh.
+- **5.3 Tài liệu:**
+  - `CLAUDE.md` (mở đầu, §0, ví dụ gid ở §2, ngoại lệ Live, §7, §9) — chủ duyệt văn bản;
+  - `docs/README.md` mục 3 thành danh mục game của cổng;
+  - `docs/cong/README.md`.
+  - → Kiểm: `doc_refs` sạch.
+
+---
+
+## 3. Database: phương án A hay B
+
+| | **A — giữ lịch sử migration, thêm migration xoá** | **B — baseline mới, dựng lại DB hai cổng** |
+|---|---|---|
+| **Dữ liệu đang có** | Giữ hết: admin + TOTP, `admingame` 100 000 000 xu, 450 bot, 25 002 đám đông, 27 công tắc mở, núm bot/hũ, lịch sử từ 16/12 | Mất hết, phải làm lại: admin + quét TOTP lại, `admingame` + cấp xu qua sổ cái, bot/đám đông/quỹ, mở lại 27 công tắc, chỉnh lại núm. Hai cổng phải dừng |
+| **Repo** | Khoảng 78 tệp SQL + 156 tệp EF của Sunwin ở lại mãi mãi (DB mới và DB test phát lại lịch sử) + một migration xoá | Một baseline; bỏ được khoảng 966 tệp migration |
+| **Enum sổ cái** | Xoá 13 hàng `ledger.account_kind` sau khi 0.2 chứng minh 0 tài khoản; xoá enum cùng commit. Bài so enum với DB tiếp tục canh. Hằng `LedgerReferenceKind`: xoá và ghi danh sách số đã nghỉ, không bao giờ dùng lại | Baseline chỉ có các mã giữ |
+| **Hàm SQL nén / báo cáo** | Viết lại 5 hàm, bỏ nhánh bảng Sunwin: `compactable_rounds`, `compact_rounds`, `overdue_rounds`, `sweep_orphan_escrows`, `report.round_positions`. Đây là **đường tiền**: soát đối kháng 2 vòng | Cũng phải viết 5 hàm đó, **cộng** chép đúng mọi trigger, vai trò, `SECURITY DEFINER`, GRANT, default privileges của khoảng 320 migration |
+| **Phần DB còn lại** | Drop khoảng 95 bảng riêng; xoá `lease` của 46 gid và `live_*` của 305/306/325/329; thu hẹp CHECK liệt kê gid (`NOT VALID` rồi `VALIDATE`); drop `live_sunwin_pop`, `live_relay_consumer`, vai trò `live_monitor_reader` | — |
+| **Test** | Test migration xoá chạy trên **bản chép DB cổng thật, đầy dòng** trong container test (CLAUDE.md §4: template rỗng cho xanh giả) | 12 tệp `MigrateThroughAsync` và các bài migration theo mốc phải viết lại. Chốt kiểm: diff `pg_dump -s` (chuẩn hoá) + vai trò/quyền giữa DB baseline và DB theo A bằng 0 |
+| **Rủi ro** | Thấp–vừa: bước nhỏ, thử trước trên bản chép DB thật | Vừa–cao: chép lại một lần mọi bất biến tiền; sót một trigger là mất một bảo đảm mà không ai thấy |
+| **Thời gian** | 1–2 phiên + 2 vòng soát | 3–5 phiên + soát + vận hành dựng lại |
+
+**Kiểm cho A** (trên bản chép DB thật):
+- chạy migration, rồi `ledger-compact` một lượt, rồi `reconcile` sạch;
+- đếm bảng `game.*` đúng dự kiến;
+- đột biến: sót nhánh của một bảng đã drop trong `compact_rounds` ⇒ test nén đỏ;
+- lấy khoá tư vấn của bộ nén trước khi chạy, như V590.
+
+**Khuyến nghị: A**, làm sau bước 2–3. B tốn gần hết việc của A (5 hàm) cộng rủi ro dựng lại bất biến.
+
+Muốn repo gọn thì sau A có thể làm **B′ "nén lịch sử"**: sinh baseline từ DB đã qua A, chứng minh diff schema và quyền bằng 0, rồi thay các hàng lịch sử EF trong một giao dịch. Không phải dựng lại DB. B′ xin duyệt riêng.
+
+---
+
+## 4. "Không còn kiến trúc nhiều cổng" cụ thể là gì
+
+**Giữ:**
+- **`Portal` là tên bản triển khai, chỉ nhận `hitclub` hoặc `go88`.**
+  - Bỏ `Original = "sunwin"` và giá trị mặc định khi để trống; để trống thì dừng khởi động (luật 16).
+  - Giữ dấu cổng của DB (`PortalStamp`, bảng `platform.portal`) và `PortalGuard`: tiến trình hitclub không bao giờ chạy trên DB go88.
+  - Bỏ nhánh "DB có trước khi có cổng".
+- **Hitclub khác Go88 qua:**
+  - `game.game_switch` riêng mỗi DB;
+  - dữ liệu theo client trong `SimmsJsonLobby`, chọn theo `configName` mà client gửi (`/8go88`, `/ahit`), không theo tên cổng;
+  - `.env`/compose: tên miền, thư mục client, khoá relay.
+- Không mã nghiệp vụ nào rẽ nhánh theo tên cổng. Luật R1 của `PortalNeutralityTests` giữ, chỉ còn hai tên.
+- **Giữ nguyên dù sinh ra từ đợt tái cấu trúc:** khối cắm `IHostModule`, đối soát cắm được, admin cắm được. Đó là cách thêm/bỏ một game, và chính chúng làm bước 2 rẻ.
+- **Không đổi tên** `SimmsJson*` / `Dialects` (chỉ sinh thay đổi vô ích).
+
+**Bỏ:**
+- `WireDialect`/`WireDialects`; `BalancePushPolicy` thành hằng.
+- `PortalGames` và mọi chỗ dùng: `AdminPortalGameEndpoints`, cờ `portalGame`, các lần kiểm `Serves`.
+  - Mọi game của repo chạy ở cả hai cổng; cổng không mở game nào thì đóng công tắc game đó.
+  - `AddPortalGames` thành đăng ký thường.
+- `TableWireKind`.
+- Interface phương ngữ chỉ còn một bản cài (`ITaiXiuWire`, `IC5Dialect`, `IBanCaDialect`, `ICc30Dialect`, `IVoltaClassicWire`, `ILobbyJackpotRows`): gộp vào bản cài (CLAUDE.md §2: không trừu tượng cho thứ dùng một lần), trừ chỗ test cần bản giả. Làn 3.4 liệt kê từng cái.
+- Máy luồng migration theo dòng: `LineMigrations.cs`, tham số `lines`, `PlatformFootprint*`, `MigrationStreamTests`.
+- Luật "mã chuẩn = 2000 + gid Sunwin". Mã đã cấp giữ nguyên vì đã là khoá trong DB và sổ cái; mã mới do lead cấp.
+
+---
+
+## 5. Rủi ro và cách chặn
+
+| # | Rủi ro | Cách chặn |
+|---|---|---|
+| R1 | Nguồn Sunwin vẫn gửi ván của gid đã bỏ. Một dòng bị DB cổng từ chối làm phía nhận đọc lại mãi ⇒ **dừng mọi game Live** | 0.3 đi trước 2G; CHECK chỉ thu hẹp ở bước 4; test bằng bộ thay đổi Sunwin đã ghi lại; hợp đồng relay v1 ở phía nhận không đổi |
+| R2 | game-probe đỏ vì game đã bỏ driver mà còn công tắc | Migration xoá công tắc đi cùng gói; kiểm số game probe giảm đúng |
+| R3 | Gãy phần nền mà bản cổng đứng trên (2009, 2303, 2012, 2400, 2506, bot Tiến Lên, gốc họ Live dùng, cửa cc30, House, MessagePack) | Bước 1 đi trước; golden diff; `RetiredNamesTests` |
+| R4 | Hàm nén SQL trỏ tới bảng đã drop, chỉ gãy lúc chạy (plpgsql không theo dõi phụ thuộc) | Không drop bảng ở bước 2; một gói DB duy nhất; soát đối kháng; chạy nén + đối soát trên bản chép DB thật |
+| R5 | Còn tiền trong tài khoản, quỹ hay hũ của game bỏ | 0.2. Khác 0 thì rút qua sổ cái (có khoá chống trùng) trước khi bỏ mã |
+| R6 | Mất độ phủ test: phần lớn test GameHost chạy dây Sunwin theo mặc định | 3.1 (bảng phủ) đi trước khi bỏ dây |
+| R7 | Xung đột giữa các làn ở tệp đăng ký chung, golden, ảnh chụp đối soát, số migration | Lead gộp tuần tự, ghi golden trong commit riêng; số migration cấp trước (0.6) |
+| R8 | Chạm stack Sunwin qua edge, `platform-edge`, relay | [X6] ở mọi lần deploy; `portal-guard` sửa ở 5.1 |
+| R9 | Sau này cần lại một game đã bỏ | Tag `truoc-don-sunwin`; repo `C:\Sunwin` vẫn giữ mã (chép rồi sửa) |
+| R10 | Đứt chỗ dẫn tới tài liệu đã xoá | `doc_refs` (0.4); xoá tài liệu cùng gói với mã |
+
+---
+
+## 6. Câu hỏi cho chủ dự án
+
+1. **Database A hay B?** Khuyến nghị **A** (mục 3). B′ để sau, duyệt riêng.
+2. **Bốn game đang đóng mà dựa trên mã Sunwin** — giữ hay bỏ?
+   - 302 Lô Đề thường: REST `/lotte` chưa làm.
+   - 327 Tài Xỉu Jackpot C5: client chưa có scene.
+   - 2305 / 2306: chưa có nguồn ván. Kế hoạch cũ đặt `HitLiveProvider` trong worker Sunwin, nay Sunwin đã đóng băng.
+
+   Khuyến nghị **giữ cả bốn và giữ mã feed Hit** (`Live/Hit/*`); nguồn cho 2305/2306 quyết riêng sau.
+3. **Game có ô trên sảnh nhưng chưa nối, có thể trùng game Sunwin:** 407 (`vgcg_12`), 13 (`ktcg_100`), 218 (`vgs_218`), slot cc30 so với Ktek, 420 so với `R3997`. Khuyến nghị **bỏ hết**; cần thì chép lại từ `C:\Sunwin` hoặc từ tag.
+4. **Các làn game đang chạy** (2415 K2, 3012, 2400, Aviator…). Khuyến nghị:
+   - bước 0–2: không dừng; tránh tệp đăng ký chung; lead gộp xen kẽ;
+   - bước 3–4: dừng ngắn tới khi deploy xong.
+
+Ngoài phạm vi đợt này, giữ nguyên: giftcode, xác minh SĐT/Telegram, yêu cầu nạp/rút, banner, thư.
+
+---
+
+## 7. Ước lượng
+
+| Bước | Phiên | Làn song song |
+|---|---|---|
+| 0 | 1 | 1 |
+| 1 | 2 | 2 |
+| 2 | khoảng 9 | 4 cùng lúc: đợt 1 = {2A, 2B, 2C, 2G}, đợt 2 = {2D, 2E, 2F} |
+| 3 | 3–4 | 3.1 chia 2 làn; 3.2 + 3.4 một làn; 3.3 một làn |
+| 4 (A) | 1–2 + 2 vòng soát | 1, chạy một mình |
+| 5 | 2–3 | 2 |
+| **Tổng** | **khoảng 20–24 phiên** | **tối đa 4 làn** |
+
+Lead gộp tuần tự. Lịch khoảng 2 tuần (đo lại sau bước 1).
+
+---
+
+## 8. Lead soát (2026-12-17)
+
+- **0.1 sửa:** bản nháp đề xuất sao lưu + restore-drill, trái quyết định "không sao lưu" của chủ (11/12). Đổi thành tag + số đếm 0.2 + thử migration trên bản chép DB trong container test (đó là cách test, không phải chế độ sao lưu).
+- **Số gid khớp:** 46 bỏ + 14 nguồn Sunwin giữ = 60 gid Sunwin trên DB cổng; cộng 20 bản cổng = 80.
+- **Không chồng việc với làn sảnh** (`lobby/real-like`, 17/12): làn đó sửa `SimmsJsonProfile`/`SimmsJsonLobby` và JSON sảnh, đều thuộc phần giữ.
