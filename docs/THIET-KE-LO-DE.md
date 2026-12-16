@@ -285,7 +285,7 @@ lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ củ
 - Công tắc đóng ⇒ người lái không mở kỳ mới (kỳ đang mở vẫn bán tới giờ đóng, được rút và quyết toán như thường); `POST /order` cho một
   kỳ không nhận vé trả "Trò chơi đang bảo trì" khi công tắc đóng; đọc vẫn chạy (`/time-left` báo kỳ theo lịch).
 - **Đặt vé (bước 3):** mã yêu cầu sinh MỘT lần khi POST tới; kết quả không rõ (COMMIT không trả lời, DB mất, hết ngân sách một lần đọc)
-  ⇒ `LoDeSieuTocRest.SellAsync` gửi lại **cùng đơn, cùng mã** tới khi biết (tối đa 10 s, rồi một lần cuối chỉ với ngân sách 5 s của cửa
+  ⇒ `LoDeSales.SellAsync` gửi lại **cùng đơn, cùng mã** tới khi biết (tối đa 10 s, rồi một lần cuối chỉ với ngân sách 5 s của cửa
   DB), không gắn với việc client còn chờ hay không; vẫn không rõ — hoặc một lỗi mà hợp đồng sổ cái không gọi tên — ⇒ 503 "Chưa rõ kết
   quả…" và log mã yêu cầu (vé có trong `game.lode_ticket` với mã đó, hoặc không có gì được bán). Không bao giờ trả "lỗi, thử lại".
 - **Người lái, mỗi nhịp:** mọi bước đóng/mở của mọi dòng kỳ trước, rồi mọi quyết toán tới hạn (quyết toán chờ khoá không làm trễ một lần

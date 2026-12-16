@@ -138,7 +138,7 @@ Mọi thao tác dùng `PostWithinLockedAsync`: khoá tài khoản theo id tăng 
 - **Phòng luôn chạy:** phòng 0 (`BlackjackRoundStore.AlwaysPlaying`) luôn mở ván kể cả không có người (ván không ai cược kết thúc sau pha cược), để `deploy/scripts/game-probe.py` thấy game "di chuyển" khi công tắc mở. Các phòng khác chỉ mở khi có người. Quyết định của làn, chưa có trong bản duyệt: báo chủ dự án.
 - **Ghế:** vào phòng ⇒ chèn `blackjack_seat` (số ghế nhỏ nhất còn trống; `Mu` 5); đầy ⇒ `[3,false,…,"Bàn đã đủ người."]`. Người kể làm mới `last_seen_at` ~5 s cho socket của host mình.
 - **Rời:** không có cược sống ⇒ đóng dòng ghế, `200 t:2`. Có cược sống ⇒ `RefusedWhilePlaying` (client đã tự giữ cờ rời sau ván).
-- **Mất socket:** `Detached` nhớ phòng (khuôn `XocDiaClassicAway`), `AwayRoom` trả về cho `lr`. Tay đang lượt: hết giờ thì Ngưng; ván đi tiếp, tiền vẫn đúng.
+- **Mất socket:** `Detached` nhớ phòng (khuôn `XocDiaSevenGatesAway`), `AwayRoom` trả về cho `lr`. Tay đang lượt: hết giờ thì Ngưng; ván đi tiếp, tiền vẫn đúng.
 - **Ghế ma:** người lái đóng ghế có `last_seen_at` quá 30 s và không cược sống (host chết, đổi màu không nối lại).
 - **Ngồi không cược:** quá `5` ván liên tiếp ⇒ `7 {t:3, message}` rồi đóng ghế (Q8). Không ai ngồi ⇒ bàn không mở ván (không có dòng rác).
 - **Công tắc đóng / `SIGTERM`:** không mở ván mới; ván đang chạy chơi hết rồi quyết toán. Host đang giữ lease trả lease cho màu mới; ván đi tiếp từ DB.

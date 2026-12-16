@@ -291,7 +291,7 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 | G4 | `Cc30Session.HandleAcceptedAsync` / `SeatFor` (`GH/Games/Cc30/Cc30Session.cs:306-348`) | Sicbo, Baccarat, Roulette, Xèng, Keno, Xì Dách 422, Chắn 408, Cờ Úp 402, Poker AOF 426, 10 slot cc30 | `ICc30Game` thêm `GameId` (hôm nay chỉ có `ServiceId`, `ICc30Game.cs:11-21`) |
 | G5 | `ILiveBetDesk.BetAsync` / `TipAsync` (`GH/Games/Live/Shell/LiveBetDesk.cs:157, 186`) + lúc mở socket C5 (`C5LiveHosting.cs:112-139`) + tuyến Volta | tiền của 13 game Live ở mọi đường (trang Sunwin, C5, Volta REST và socket) | — |
 | G6 | `BanCaLobby.EnterAsync` (`GH/Games/BanCa/BanCaLobby.cs:195-205`) + nhánh bàn của `BanCaHosting.AdmitAsync` (:177-185) | Bắn Cá 400 | — |
-| G7 | hai `OrderAsync` REST Lô Đề (`LoDeSieuTocRest.cs:227`, `LoDeClassicRest.cs:202`) | Lô Đề 302, 303 | — |
+| G7 | hai `OrderAsync` REST Lô Đề (`LoDeSieuTocRest.cs:219`, `LoDeClassicRest.cs:201`) | Lô Đề 302, 303 | — |
 
 - Lệnh bị từ chối trả đúng khung "từ chối" có sẵn của từng đường, chữ ở §8. Đường nào không có khung thì im lặng.
 

@@ -2,47 +2,47 @@ using System.Globalization;
 using Games.XocDia;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Sicbo;
-using Platform.Protocol.XocDia.Classic;
+using Platform.Protocol.XocDia.SevenGates;
 
-namespace Platform.GameHost.Games.XocDia.Classic;
+namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// The classic game's guests talk: the family's chatter (<see cref="XocDiaBotChatter"/>) at each of the six tables, in the classic
-/// client's words (<see cref="XocDiaClassicChatComposer"/>). Off unless the classic virtual table and its chat are both on
-/// (<see cref="XocDiaClassicHosting.VirtualChatEnabledKey"/>). Only the guests in the table's seats speak
-/// (<see cref="XocDiaClassicSeating.SeatedGuests"/>), each under its own id: its line shows in its seat's bubble.
+/// The six tables' guests talk: the family's chatter (<see cref="XocDiaBotChatter"/>) at each of the six tables, in the words of
+/// <see cref="XocDiaSevenGatesChatComposer"/>. Off unless the version's virtual table and its chat are both on (its version's
+/// <see cref="XocDiaSevenGatesVersion.VirtualChatEnabledKey"/>). Only the guests in the table's seats speak
+/// (<see cref="XocDiaSevenGatesSeating.SeatedGuests"/>), each under its own id: its line shows in its seat's bubble.
 /// </summary>
-internal sealed class XocDiaClassicBotChatter : XocDiaBotChatter
+internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
 {
     /// <param name="gameId">The version's gid: the bot settings its guests talk by.</param>
-    /// <param name="tableOn">Whether the classic virtual table is on.</param>
+    /// <param name="tableOn">Whether the version's virtual table is on.</param>
     /// <param name="chatOn">Whether its chat is on, as configured: the bot settings' switch stands in for it.</param>
     /// <param name="perMinute">The lines a table's guests may say a minute, all together, as configured.</param>
     /// <param name="knobs">The game's bot settings in force: where they say nothing, the options.</param>
-    public XocDiaClassicBotChatter(short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaClassicBotChatter> logger, IBotKnobs knobs)
-        : base(tableOn, chatOn, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
+    public XocDiaSevenGatesBotChatter(short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaSevenGatesBotChatter> logger, IBotKnobs knobs)
+        : base(tableOn, chatOn, perMinute, XocDiaSevenGatesWire.Stakes.Length, XocDiaSevenGatesChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
     {
     }
 
     /// <param name="gameId">The version's gid: the bot settings its guests talk by.</param>
-    /// <param name="enabled">Whether the guests talk: the classic virtual table's switch and its chat's, both.</param>
+    /// <param name="enabled">Whether the guests talk: the version's virtual table's switch and its chat's, both.</param>
     /// <param name="perMinute">The lines a table's guests may say a minute, all together.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     /// <param name="knobs">The game's bot settings in force, if any.</param>
-    internal XocDiaClassicBotChatter(short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
-        : base(() => enabled, enabled, perMinute, XocDiaClassicWire.Stakes.Length, XocDiaClassicChatVoice.Instance, time, logger, random, knobs, gameId)
+    internal XocDiaSevenGatesBotChatter(short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
+        : base(() => enabled, enabled, perMinute, XocDiaSevenGatesWire.Stakes.Length, XocDiaSevenGatesChatVoice.Instance, time, logger, random, knobs, gameId)
     {
     }
 }
 
 /// <summary>
-/// What a guest of the classic virtual table says: the classic client's own quick lines and emotions (prefab_xocdia.prefab, the
+/// What a guest of the six tables' virtual table says: Sunwin's Xóc Đĩa client's quick lines and emotions (prefab_xocdia.prefab, the
 /// chat popup's <c>text</c> and <c>emotions</c> — <c>emo_1</c> … <c>emo_16</c>, the node names it sends them as) — the words a
 /// player of the table clicks — and a few calls of the gates, as Tứ Linh's guests make. It decides nothing and knows no state: a
 /// call names only a gate the guest clicked, a won line is said only by a guest that won, a lost line by one that lost; an idle
 /// line names no gate and nobody's luck.
 /// </summary>
-internal static class XocDiaClassicChatComposer
+internal static class XocDiaSevenGatesChatComposer
 {
     /// <summary>The client's emotions: <c>emo_1</c> … <c>emo_16</c>.</summary>
     public const int EmotionCount = 16;
@@ -116,30 +116,30 @@ internal static class XocDiaClassicChatComposer
     }
 }
 
-/// <summary>The classic client's words as the family's chatter asks for them (<see cref="XocDiaClassicChatComposer"/>).</summary>
-internal sealed class XocDiaClassicChatVoice : IXocDiaChatVoice
+/// <summary>The words of <see cref="XocDiaSevenGatesChatComposer"/> as the family's chatter asks for them.</summary>
+internal sealed class XocDiaSevenGatesChatVoice : IXocDiaChatVoice
 {
-    public static XocDiaClassicChatVoice Instance { get; } = new();
+    public static XocDiaSevenGatesChatVoice Instance { get; } = new();
 
-    private XocDiaClassicChatVoice()
+    private XocDiaSevenGatesChatVoice()
     {
     }
 
-    public IReadOnlyList<int> WinEmotions => XocDiaClassicChatComposer.WinEmotions;
+    public IReadOnlyList<int> WinEmotions => XocDiaSevenGatesChatComposer.WinEmotions;
 
-    public IReadOnlyList<int> LossEmotions => XocDiaClassicChatComposer.LossEmotions;
+    public IReadOnlyList<int> LossEmotions => XocDiaSevenGatesChatComposer.LossEmotions;
 
-    public IReadOnlyList<int> ThinkingEmotions => XocDiaClassicChatComposer.ThinkingEmotions;
+    public IReadOnlyList<int> ThinkingEmotions => XocDiaSevenGatesChatComposer.ThinkingEmotions;
 
-    public IReadOnlyList<int> IdleEmotions => XocDiaClassicChatComposer.IdleEmotions;
+    public IReadOnlyList<int> IdleEmotions => XocDiaSevenGatesChatComposer.IdleEmotions;
 
-    public string Call(int gate, Random random) => XocDiaClassicChatComposer.Call(gate, random);
+    public string Call(int gate, Random random) => XocDiaSevenGatesChatComposer.Call(gate, random);
 
-    public string Won(bool onEven, Random random) => XocDiaClassicChatComposer.Won(onEven, random);
+    public string Won(bool onEven, Random random) => XocDiaSevenGatesChatComposer.Won(onEven, random);
 
-    public string Lost(bool onOdd, Random random) => XocDiaClassicChatComposer.Lost(onOdd, random);
+    public string Lost(bool onOdd, Random random) => XocDiaSevenGatesChatComposer.Lost(onOdd, random);
 
-    public string Idle(Random random) => XocDiaClassicChatComposer.Idle(random);
+    public string Idle(Random random) => XocDiaSevenGatesChatComposer.Idle(random);
 
-    public string Emotion(IReadOnlyList<int> mood, Random random) => XocDiaClassicChatComposer.Emotion(mood, random);
+    public string Emotion(IReadOnlyList<int> mood, Random random) => XocDiaSevenGatesChatComposer.Emotion(mood, random);
 }

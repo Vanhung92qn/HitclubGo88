@@ -1,19 +1,19 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Ledger;
-using Platform.GameHost.Games.LoDe.SieuToc;
+using Platform.GameHost.Games.LoDe;
 using Platform.Infrastructure.Games.LoDe;
 
 namespace Platform.GameHost.Tests.LoDe;
 
 /// <summary>
-/// An order's sale when its outcome is not known (LoDeSieuTocRest.SellAsync; CLAUDE.md rule 10): it is asked again under the
+/// An order's sale when its outcome is not known (LoDeSales.SellAsync; CLAUDE.md rule 10): it is asked again under the
 /// SAME order — its request id is the ledger key that finds what an earlier attempt applied — never under a new one, and an
 /// outcome still unknown at the end of the budget is said to be unknown, not taken for a refusal. A refusal is the store's
 /// answer and ends the asking; so does a fault that is no "not known". The attempts here are scripted: the store's own
 /// answer to a request id sent twice is its tests' (LoDeDrawStoreTests).
 /// </summary>
-public sealed class LoDeSieuTocSaleTests
+public sealed class LoDeSalesTests
 {
     private static readonly LoDeTicketOrder Order = new(Guid.NewGuid(), 303, 41, 7, 70, 1, ["79"], 1_000, 27_000);
 
@@ -35,7 +35,7 @@ public sealed class LoDeSieuTocSaleTests
             };
         }
 
-        var sale = await LoDeSieuTocRest.SellAsync(Attempt, Order, TimeSpan.FromSeconds(10), TimeProvider.System, NullLogger.Instance);
+        var sale = await LoDeSales.SellAsync(Attempt, Order, TimeSpan.FromSeconds(10), TimeProvider.System, NullLogger.Instance);
 
         Assert.True(sale is { IsSold: true, TicketId: 9 });
         Assert.Equal(3, attempts);
@@ -47,7 +47,7 @@ public sealed class LoDeSieuTocSaleTests
     public async Task A_refusal_ends_the_asking_and_is_answered()
     {
         var attempts = 0;
-        var sale = await LoDeSieuTocRest.SellAsync(
+        var sale = await LoDeSales.SellAsync(
             (_, _) =>
             {
                 attempts++;
@@ -67,7 +67,7 @@ public sealed class LoDeSieuTocSaleTests
     {
         var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
         var attempts = 0;
-        var selling = LoDeSieuTocRest.SellAsync(
+        var selling = LoDeSales.SellAsync(
             (order, _) =>
             {
                 attempts++;
@@ -95,7 +95,7 @@ public sealed class LoDeSieuTocSaleTests
         // The database is back just after the budget: the last attempt — not on the spent token — finds the ticket sold.
         var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
         var tokens = new List<CancellationToken>();
-        var selling = LoDeSieuTocRest.SellAsync(
+        var selling = LoDeSales.SellAsync(
             (_, token) =>
             {
                 tokens.Add(token);
@@ -124,7 +124,7 @@ public sealed class LoDeSieuTocSaleTests
     {
         // Answered "try again", a player whose ticket may stand would buy a second one: it is "not known", never "not sold".
         var attempts = 0;
-        var sale = await LoDeSieuTocRest.SellAsync(
+        var sale = await LoDeSales.SellAsync(
             (_, _) =>
             {
                 attempts++;
@@ -144,7 +144,7 @@ public sealed class LoDeSieuTocSaleTests
     {
         // Attempt 1's COMMIT went unanswered (it may have applied); attempt 2 meets a fault that says nothing (review of step 3, LOW 1).
         var attempts = 0;
-        var sale = await LoDeSieuTocRest.SellAsync(
+        var sale = await LoDeSales.SellAsync(
             (_, _) =>
             {
                 if (++attempts == 1)

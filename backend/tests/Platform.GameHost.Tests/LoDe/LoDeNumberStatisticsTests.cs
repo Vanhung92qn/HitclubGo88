@@ -1,22 +1,22 @@
 using Games.LoDe;
-using Platform.GameHost.Games.LoDe.SieuToc;
+using Platform.GameHost.Games.LoDe;
 using Platform.Ledger.Tests.LoDe;
 
 namespace Platform.GameHost.Tests.LoDe;
 
 /// <summary>
-/// The numbers' statistics (LoDeSieuTocAnalytics; docs/HOP-DONG-LO-DE.md §2.9) on sheets whose lô are counted by hand here.
+/// The numbers' statistics (LoDeNumberStatistics; docs/HOP-DONG-LO-DE.md §2.9) on sheets whose lô are counted by hand here.
 /// The 28 October sheet's lô (last two digits of its 27 prizes) are 75 90 31 68 39 73 08 41 27 88 48 83 50 61 28 17 85 52 75 61
 /// 01 97 49 58 30 05 41: 75, 61 and 41 twice, 21 others once.
 /// </summary>
-public sealed class LoDeSieuTocAnalyticsTests
+public sealed class LoDeNumberStatisticsTests
 {
     [Fact]
     public void A_number_counts_every_prize_it_comes_out_in_and_its_change_is_against_as_many_draws_before()
     {
         // Counted: the two newest (the 28 October sheet twice); compared with: the two before (one sheet of all 00s, one of the 28th).
         var zeros = Zeros();
-        var stats = LoDeSieuTocAnalytics.Count([LoDeWorld.North28Oct2026, LoDeWorld.North28Oct2026, zeros, LoDeWorld.North28Oct2026], 2, 10);
+        var stats = LoDeNumberStatistics.Count([LoDeWorld.North28Oct2026, LoDeWorld.North28Oct2026, zeros, LoDeWorld.North28Oct2026], 2, 10);
 
         // 75, 61 and 41: twice a sheet, four times in the two counted; twice in the two before (the 28th's sheet once).
         Assert.Equal(
@@ -33,7 +33,7 @@ public sealed class LoDeSieuTocAnalyticsTests
     {
         // Newest first: all 00s, then the 28th's sheet, then all 00s. 41 last came out one draw ago; 99 never in the three.
         var zeros = Zeros();
-        var stats = LoDeSieuTocAnalytics.Count([zeros, LoDeWorld.North28Oct2026, zeros], 3, 100);
+        var stats = LoDeNumberStatistics.Count([zeros, LoDeWorld.North28Oct2026, zeros], 3, 100);
 
         var gaps = stats.LongestOut.ToDictionary(gap => gap.Number, gap => gap.DrawsSince);
         Assert.Equal(3, gaps["99"]);
@@ -46,14 +46,14 @@ public sealed class LoDeSieuTocAnalyticsTests
     [Fact]
     public void With_no_draw_counted_every_list_is_empty()
     {
-        var stats = LoDeSieuTocAnalytics.Count([], 100, 10);
+        var stats = LoDeNumberStatistics.Count([], 100, 10);
 
         Assert.Empty(stats.LongestOut);
         Assert.Empty(stats.Most);
         Assert.Empty(stats.Least);
     }
 
-    private static string Show(LoDeSieuTocAnalytics.NumberCount count) =>
+    private static string Show(LoDeNumberStatistics.NumberCount count) =>
         $"{count.Number}:{count.Appearances}:{(count.Change >= 0 ? "+" : string.Empty)}{count.Change}";
 
     /// <summary>A North sheet whose every prize ends in 00.</summary>

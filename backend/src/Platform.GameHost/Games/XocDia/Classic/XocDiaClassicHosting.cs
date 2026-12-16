@@ -1,12 +1,15 @@
+using Games.XocDia;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Protocol.XocDia.Classic;
 
 namespace Platform.GameHost.Games.XocDia.Classic;
 
@@ -18,7 +21,9 @@ namespace Platform.GameHost.Games.XocDia.Classic;
 /// own), the narrator, and the game on zone "Simms" (<see cref="IHouseRoomGame"/>, which the socket reads at startup). Requires the
 /// realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the jitter, the drain, the
 /// balances and the house rooms. While the version's switch is closed — as its migration brought it in — no table plays and every
-/// join is refused.
+/// join is refused. Its options, round driver, virtual table and guests' chat are the six tables' parts of 2009
+/// (<see cref="XocDiaSevenGatesOptions"/>, <see cref="XocDiaSevenGatesDriver"/>, <see cref="XocDiaSevenGatesVirtualTable"/>,
+/// <see cref="XocDiaSevenGatesBotChatter"/>), each its own instance under its own gid.
 /// </summary>
 internal static partial class XocDiaClassicHosting
 {
@@ -29,13 +34,29 @@ internal static partial class XocDiaClassicHosting
     /// </summary>
     public const string VirtualEnabledKey = "XocDia:Classic:Virtual:Enabled";
 
-    /// <summary>Whether the classic virtual table's guests talk (<see cref="XocDiaClassicBotChatter"/>): off unless set, and only with the table on.</summary>
+    /// <summary>Whether the classic virtual table's guests talk (<see cref="XocDiaSevenGatesBotChatter"/>): off unless set, and only with the table on.</summary>
     public const string VirtualChatEnabledKey = "XocDia:Classic:Virtual:ChatEnabled";
 
     /// <summary>The lines a table's guests may say a minute, all together: 0 to 600, Tài Xỉu's and Sicbo's number unless set.</summary>
     public const string VirtualChatPerMinuteKey = "XocDia:Classic:Virtual:ChatPerMinute";
 
-    public static IServiceCollection AddXocDiaClassic(this IServiceCollection services, XocDiaClassicVersion version)
+    /// <summary>Sunwin's classic game, the client's gid 9: six gates, its rows brought in by V027.</summary>
+    public static XocDiaSevenGatesVersion Version { get; } = new(
+        XocDiaVariants.Classic,
+        "Xóc Đĩa (classic)",
+        "V027",
+        VirtualEnabledKey,
+        VirtualChatEnabledKey,
+        VirtualChatPerMinuteKey);
+
+    /// <summary>
+    /// Sunwin's classic game (<see cref="Version"/>) at the six tables, one per stake of the create-table popup
+    /// (<see cref="XocDiaClassicWire.Stakes"/>) and in its order (owner, 2026-10-16: fixed tables, "Tạo bàn" and "Chơi nhanh" join
+    /// one), each table's first chip its own, as the chip panel needs (<see cref="XocDiaClassicWire.ChipSlots"/>).
+    /// </summary>
+    public static XocDiaSevenGatesOptions Options { get; } = XocDiaSevenGatesOptions.For(Version);
+
+    public static IServiceCollection AddXocDiaClassic(this IServiceCollection services, XocDiaSevenGatesVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
 
@@ -51,18 +72,18 @@ internal static partial class XocDiaClassicHosting
         services.AddBotChatTails();
 
         var gameId = version.GameId;
-        var options = XocDiaClassicOptions.For(version);
+        var options = XocDiaSevenGatesOptions.For(version);
 
         // Every hosted service by AddSingleton, never AddHostedService: that one registers by TryAddEnumerable, which takes one
         // hosted service an implementation type — a second version's driver and narrator would never start.
         return services
             .AddKeyedSingleton(gameId, options)
-            .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaClassicDriver>(
+            .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesDriver>(
                 provider,
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
-                provider.GetRequiredKeyedService<XocDiaClassicOptions>(gameId)))
-            .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaClassicDriver>(gameId))
-            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<XocDiaClassicDriver>(gameId))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId)))
+            .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
             // Its store, chat and bet writer, under its gid — the writer's hosted service after the driver's, as Tứ Linh's.
             .AddXocDiaVersion(gameId, (short)options.Tables.Count)
             .AddKeyedSingleton(gameId, (provider, _) =>
@@ -70,8 +91,8 @@ internal static partial class XocDiaClassicHosting
                 var enabled = provider.GetRequiredService<IConfiguration>().GetValue<bool>(version.VirtualEnabledKey);
                 // One name in one place at a time (owner, 2026-10-16): the guests are the crowd's names the version's gid holds —
                 // none set aside, the table stays off rather than show names the other games show.
-                var table = new XocDiaClassicVirtualTable(
-                    provider.GetRequiredKeyedService<XocDiaClassicOptions>(gameId),
+                var table = new XocDiaSevenGatesVirtualTable(
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
                     enabled,
                     provider.GetRequiredService<CrowdTimeline>(),
                     provider.GetRequiredService<BusinessCalendar>(),
@@ -80,7 +101,7 @@ internal static partial class XocDiaClassicHosting
                 // names yet — it asks at each tick, and they come.
                 if (enabled && provider.GetRequiredService<CrowdTimeline>().IsKnown && !table.Enabled)
                 {
-                    Log.NoNames(provider.GetRequiredService<ILogger<XocDiaClassicVirtualTable>>(), version.Name, gameId);
+                    Log.NoNames(provider.GetRequiredService<ILogger<XocDiaSevenGatesVirtualTable>>(), version.Name, gameId);
                 }
 
                 return table;
@@ -91,8 +112,8 @@ internal static partial class XocDiaClassicHosting
                 var chatOn = configuration.GetValue<bool>(version.VirtualChatEnabledKey);
                 var perMinute = configuration.GetValue(version.VirtualChatPerMinuteKey, TaiXiuBotOptions.DefaultChatPerMinute);
                 // The table's switch asked at each tick: whether it has names is the bot settings', read live.
-                var table = provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(gameId);
-                return new XocDiaClassicBotChatter(
+                var table = provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId);
+                return new XocDiaSevenGatesBotChatter(
                     gameId,
                     () => table.Enabled,
                     chatOn,
@@ -100,16 +121,16 @@ internal static partial class XocDiaClassicHosting
                         ? perMinute
                         : throw new InvalidOperationException($"{version.VirtualChatPerMinuteKey} must be a whole number between 0 and 600; got '{perMinute}'."),
                     provider.GetRequiredService<TimeProvider>(),
-                    provider.GetRequiredService<ILogger<XocDiaClassicBotChatter>>(),
+                    provider.GetRequiredService<ILogger<XocDiaSevenGatesBotChatter>>(),
                     provider.GetRequiredService<IBotKnobs>());
             })
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaClassicNarrator>(
                 provider,
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
                 provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
-                provider.GetRequiredKeyedService<XocDiaClassicOptions>(gameId),
-                provider.GetRequiredKeyedService<XocDiaClassicVirtualTable>(gameId),
-                provider.GetRequiredKeyedService<XocDiaClassicBotChatter>(gameId)))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
+                provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId),
+                provider.GetRequiredKeyedService<XocDiaSevenGatesBotChatter>(gameId)))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaClassicNarrator>(gameId))
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaClassicGame>(
                 provider,
@@ -117,7 +138,7 @@ internal static partial class XocDiaClassicHosting
                 provider.GetRequiredKeyedService<XocDiaBetWriter>(gameId),
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
                 provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
-                provider.GetRequiredKeyedService<XocDiaClassicOptions>(gameId)))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId)))
             .AddSingleton<IHouseRoomGame>(provider => provider.GetRequiredKeyedService<XocDiaClassicGame>(gameId));
     }
 

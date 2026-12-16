@@ -1,7 +1,7 @@
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
-using Platform.Protocol.BauCua.LocThu;
+using Platform.Protocol.BauCua;
 using Platform.Protocol.Jackpot;
 
 namespace Platform.GameHost.Games.BauCua;

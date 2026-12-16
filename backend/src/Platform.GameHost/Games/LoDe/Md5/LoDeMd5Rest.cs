@@ -6,7 +6,6 @@ using Games.LoDe;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
-using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
@@ -160,7 +159,7 @@ internal static partial class LoDeMd5Rest
 
     /// <summary>
     /// §5.4: one ticket, for the stream's OPEN draw, sold as ONE ledger transaction under a request id the server chose — asked again under
-    /// that same id until its outcome is known (<see cref="LoDeSieuTocRest.SellAsync"/>). <c>{}</c> once it is sold and committed.
+    /// that same id until its outcome is known (<see cref="LoDeSales.SellAsync"/>). <c>{}</c> once it is sold and committed.
     /// </summary>
     private static Task BetAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -204,7 +203,7 @@ internal static partial class LoDeMd5Rest
             { IsSold: true } => LoDeAnswer.Ok(new Empty()),
             { Refusal: LoDeSaleRefusal.InsufficientFunds } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, FundsWords),
             { Refusal: LoDeSaleRefusal.SessionEnded } => LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
-            { Refusal: LoDeSaleRefusal.Ticket } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, LoDeSieuTocRest.TicketWords(sale.Ticket, sale.Count)),
+            { Refusal: LoDeSaleRefusal.Ticket } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
             { Refusal: LoDeSaleRefusal.UnknownCategory } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, NotSoldWords),
             _ => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken)),
         };
@@ -221,7 +220,7 @@ internal static partial class LoDeMd5Rest
     /// draw and the ones after <c>TRANSACTION_FAILED</c>: scheduling moves no money, and the tickets sold before it stand — a 500 or 503
     /// would have the client send the whole order again, and buy those twice under new ids.
     /// One draw, one ticket, one ledger transaction under its own request id: Lô Đề Nhanh's unit too (303 has no Nuôi số; a POST is
-    /// one ticket under a new id, LoDeSieuTocRest.cs:221-225, 258-260), and what the client's array of answers, a draw each, reads.
+    /// one ticket under a new id, LoDeSieuTocRest.cs:213-217, 250-252), and what the client's array of answers, a draw each, reads.
     /// </summary>
     private static Task PreBetsAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -405,7 +404,7 @@ internal static partial class LoDeMd5Rest
         var sheets = await rest.Database.BoundedAsync(
             ct => rest.Md5.ReadSettledSheetsAsync(LoDeMd5Options.GameId, stream.Key, counted * 2, ct),
             cancellationToken);
-        var statistics = LoDeSieuTocAnalytics.Count(sheets, counted, ListedNumbers);
+        var statistics = LoDeNumberStatistics.Count(sheets, counted, ListedNumbers);
         return LoDeAnswer.Ok(new Stats(
             [.. statistics.Least.Select(item => new StatItem(item.Number, item.Appearances, item.Change))],
             [.. statistics.Most.Select(item => new StatItem(item.Number, item.Appearances, item.Change))],
@@ -421,8 +420,8 @@ internal static partial class LoDeMd5Rest
     {
         var order = new LoDeTicketOrder(
             Guid.NewGuid(), LoDeMd5Options.GameId, drawId, session.PlayerId, session.LoginId, ticket.CategoryId, ticket.Numbers, ticket.UnitStake, ticket.Total);
-        return LoDeSieuTocRest.SellAsync(
-            (asked, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(asked, t), ct), order, LoDeSieuTocRest.SaleBudget, rest.Time, rest.Logger);
+        return LoDeSales.SellAsync(
+            (asked, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(asked, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger);
     }
 
     /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its close (or between two draws).</summary>
@@ -806,12 +805,12 @@ internal sealed record AskedTicket(int GameId, int BetTypeId, int CategoryId, IR
         var total = (Int128)unit * category.Price.PayCount * Entries.Count;
         if (total > MoneyLimits.MaxAbsoluteAmount)
         {
-            return DecidedTicket.Refused(category.Id, LoDeSieuTocRest.TicketWords(TicketRefusal.TotalAboveMaximum, 0), PreBetError.MaxAmount);
+            return DecidedTicket.Refused(category.Id, LoDeSales.TicketWords(TicketRefusal.TotalAboveMaximum, 0), PreBetError.MaxAmount);
         }
 
         var verdict = TicketAdmission.Decide(category.Kind, SheetLayout.North, numbers, unit, category.Price, (long)total);
         return verdict.Refusal is { } refusal
-            ? DecidedTicket.Refused(category.Id, LoDeSieuTocRest.TicketWords(refusal, verdict.Count), PreBetError.Of(refusal) ?? PreBetError.IllegalParam)
+            ? DecidedTicket.Refused(category.Id, LoDeSales.TicketWords(refusal, verdict.Count), PreBetError.Of(refusal) ?? PreBetError.IllegalParam)
             : new DecidedTicket(category.Id, numbers, unit, verdict.Cost, null, null);
     }
 

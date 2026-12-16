@@ -7,7 +7,6 @@ using Games.LoDe;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
-using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
@@ -34,7 +33,7 @@ internal static partial class LoDeClassicRest
     public const string LivePath = Prefix + "/live";
 
     /// <summary>LC:500: an order succeeded only when its <c>msg</c> is exactly these words.</summary>
-    public const string Sold = LoDeSieuTocRest.Sold;
+    public const string Sold = "Đánh đề thành công";
 
     /// <summary>The client's own label for a day whose sale is over (lode/LoDe.scene, LbTimeoutNote; contract §3.3).</summary>
     public const string PastCutoff = "*Đã hết thời gian chốt sổ hôm nay. Vé cược sẽ được tính cho ngày hôm sau";
@@ -196,7 +195,7 @@ internal static partial class LoDeClassicRest
     ///   <c>note</c> and the station's next draw day in <c>date</c>, which the client offers to bet on instead.</item>
     /// <item><b>confirm: true</b> — the sale, everything checked again (step 1 holds nothing): <c>{success: true, msg: "Đánh đề
     ///   thành công"}</c> after its COMMIT (CLAUDE.md rule 19), under a request id chosen here once and asked again under it
-    ///   until known (<see cref="LoDeSieuTocRest.SellAsync"/>).</item>
+    ///   until known (<see cref="LoDeSales.SellAsync"/>).</item>
     /// </list>
     /// </summary>
     private static Task OrderAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
@@ -246,7 +245,7 @@ internal static partial class LoDeClassicRest
 
         var order = new LoDeTicketOrder(
             Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, asked.CategoryId, asked.Numbers, asked.UnitStake, asked.Total);
-        if (await LoDeSieuTocRest.SellAsync((order, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(order, t), ct), order, LoDeSieuTocRest.SaleBudget, rest.Time, rest.Logger) is not { } sale)
+        if (await LoDeSales.SellAsync((order, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(order, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger) is not { } sale)
         {
             return OrderRefused(StatusCodes.Status503ServiceUnavailable, "Chưa rõ kết quả đặt vé, vui lòng xem lịch sử cược trước khi đặt lại!");
         }
@@ -260,7 +259,7 @@ internal static partial class LoDeClassicRest
         {
             LoDeSaleRefusal.InsufficientFunds => OrderRefused(StatusCodes.Status400BadRequest, "Số dư trong tài khoản không đủ!"),
             LoDeSaleRefusal.SessionEnded => OrderRefused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
-            LoDeSaleRefusal.Ticket => OrderRefused(StatusCodes.Status400BadRequest, LoDeSieuTocRest.TicketWords(sale.Ticket, sale.Count)),
+            LoDeSaleRefusal.Ticket => OrderRefused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
             LoDeSaleRefusal.UnknownCategory => OrderRefused(StatusCodes.Status400BadRequest, "Loại cược không hợp lệ!"),
             _ => OrderRefused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken)),
         };

@@ -9,7 +9,6 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.XocDia.SevenGates;
@@ -32,9 +31,9 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 ///   (<see cref="XocDiaSevenGatesSeating"/>); the client seats the seven richest beside itself.</item>
 /// <item>the chat: 102 for each line written at the table, as <see cref="XocDiaLiveChat"/> lets it be told — as a line
 ///   (<see cref="XocDiaWatcher.OfferLine"/>): no snapshot shows chat.</item>
-/// <item>the virtual table (<see cref="XocDiaClassicVirtualTable"/>, OFF for this version — XocDiaSevenGatesHosting): its guests listed and seated with
+/// <item>the virtual table (<see cref="XocDiaSevenGatesVirtualTable"/>, OFF for this version — XocDiaSevenGatesHosting): its guests listed and seated with
 ///   the players, their clicks and the crowd's money told in the 901s and merged into the gates' totals, their payouts in the
-///   907, what the seated ones say (<see cref="XocDiaClassicBotChatter"/>) — told, never written: no guest id reaches a store, a
+///   907, what the seated ones say (<see cref="XocDiaSevenGatesBotChatter"/>) — told, never written: no guest id reaches a store, a
 ///   balance or the bet writer.</item>
 /// </list>
 /// A round first seen in its middle (this host started then, or a read came late) is not told as news: its bets are read and the
@@ -62,7 +61,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// <summary>The most writers' names kept: past it the names are forgotten and read again as their lines come.</summary>
     private const int NamesKept = 10_000;
 
-    private readonly XocDiaClassicOptions _options;
+    private readonly XocDiaSevenGatesOptions _options;
     private readonly IXocDiaRoundStore _store;
     private readonly IXocDiaChat _chat;
     private readonly IXocDiaSevenGatesNames _names;
@@ -75,8 +74,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     private readonly LogThrottle _snapshotFailures;
     private readonly LogThrottle _chatSkips;
     private readonly XocDiaLiveChat _liveChat;
-    private readonly XocDiaClassicVirtualTable _virtual;
-    private readonly XocDiaClassicBotChatter _chatter;
+    private readonly XocDiaSevenGatesVirtualTable _virtual;
+    private readonly XocDiaSevenGatesBotChatter _chatter;
     private readonly IBotKnobs _knobs;
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
@@ -107,9 +106,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         DatabaseWork database,
         BalanceReader balances,
         IGameSwitches switches,
-        XocDiaClassicOptions options,
-        XocDiaClassicVirtualTable virtualTable,
-        XocDiaClassicBotChatter chatter,
+        XocDiaSevenGatesOptions options,
+        XocDiaSevenGatesVirtualTable virtualTable,
+        XocDiaSevenGatesBotChatter chatter,
         TimeProvider time,
         XocDiaMetrics metrics,
         ILogger<XocDiaSevenGatesNarrator> logger,
@@ -915,7 +914,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     }
 
     /// <summary>
-    /// 102 for what the table's seated guests say now (<see cref="XocDiaClassicBotChatter"/>, <see cref="XocDiaSevenGatesSeating.SeatedGuests"/>):
+    /// 102 for what the table's seated guests say now (<see cref="XocDiaSevenGatesBotChatter"/>, <see cref="XocDiaSevenGatesSeating.SeatedGuests"/>):
     /// told to the table's sockets like a player's line — as a line — and kept for a joiner, never written to a store but the room's
     /// tail. A table where no round <paramref name="plays"/>, or nobody watches on this host — unless the bot settings say the guests
     /// talk all the same — is heard by nobody: what waits to be said there is dropped.
@@ -1245,16 +1244,16 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// One table as the narrator knows it. What a snapshot reads — the round, the clock, the version, the totals, the stakes,
     /// the soi cầu, the sockets, the lists — under the narrator's lock; the rest is the narrator's loop's alone.
     /// </summary>
-    private sealed class Table(int index, XocDiaClassicTableOptions options, int gates, KeptChat<XocDiaRoomLine> chat)
+    private sealed class Table(int index, XocDiaSevenGatesTableOptions options, int gates, KeptChat<XocDiaRoomLine> chat)
     {
         public int Index { get; } = index;
 
         /// <summary>The table's last lines, kept for a joiner and across a deploy.</summary>
         public KeptChat<XocDiaRoomLine> Chat { get; } = chat;
 
-        public XocDiaClassicTableOptions Options { get; } = options;
+        public XocDiaSevenGatesTableOptions Options { get; } = options;
 
-        public string Name { get; } = XocDiaClassicTables.Name(options.Stake);
+        public string Name { get; } = XocDiaSevenGatesTables.Name(options.Stake);
 
         public XocDiaRoundRecord? Round { get; set; }
 

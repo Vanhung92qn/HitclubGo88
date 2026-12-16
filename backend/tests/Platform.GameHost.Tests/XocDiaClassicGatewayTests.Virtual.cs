@@ -9,6 +9,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
@@ -179,8 +180,8 @@ public sealed partial class XocDiaClassicGatewayTests
         var line = await client.NextAsync(TableWire.Chat, body => guestUids.Contains((string)body["uid"]!), within: TimeSpan.FromSeconds(30));
 
         string[] calls = ["Chẵn đê 😎", "Chẵn", "Chẵn đi anh em", "Lẻ nào 😀", "Lẻ", "Theo Lẻ", "4 đỏ!", "Đỏ hết đi", "4 trắng!", "Trắng hết đi", "3 đỏ 1 trắng", "3 trắng 1 đỏ"];
-        var words = XocDiaClassicChatComposer.IdleLines.Concat(XocDiaClassicChatComposer.WonLines).Concat(XocDiaClassicChatComposer.LostLines).Concat(calls)
-            .Concat(Enumerable.Range(1, XocDiaClassicChatComposer.EmotionCount).Select(n => $"emo_{n}"));
+        var words = XocDiaSevenGatesChatComposer.IdleLines.Concat(XocDiaSevenGatesChatComposer.WonLines).Concat(XocDiaSevenGatesChatComposer.LostLines).Concat(calls)
+            .Concat(Enumerable.Range(1, XocDiaSevenGatesChatComposer.EmotionCount).Select(n => $"emo_{n}"));
         Assert.Contains((string)line["mgs"]!, words);
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xocdia_chat"));
         Assert.Empty(host.Guard.AskedForGuests);
@@ -193,7 +194,7 @@ public sealed partial class XocDiaClassicGatewayTests
     private async Task<(ClassicHost Host, IReadOnlyList<long> Guests)> VirtualHostAsync(bool chat)
     {
         var db = await fixture.CreateDatabaseAsync();
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.Production.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicHosting.Options.GameId, open: true, "the tests", "open for the tests", Ct));
         var identity = new PostgresIdentityService(
             db.App,
             db.Ledger,

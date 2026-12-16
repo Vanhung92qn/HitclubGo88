@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Games.XocDia;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.House;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games.XocDia;
@@ -35,8 +36,8 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
     private readonly IXocDiaRoundStore _store;
     private readonly DatabaseWork _database;
     private readonly BalanceReader _balances;
-    private readonly XocDiaClassicOptions _options;
-    private readonly XocDiaClassicAway _away;
+    private readonly XocDiaSevenGatesOptions _options;
+    private readonly XocDiaSevenGatesAway _away;
 
     // The bindings this game answered "left" for: their socket's end that follows is a leave, never a place to keep.
     private readonly ConditionalWeakTable<HouseRoomBinding, object> _left = [];
@@ -48,7 +49,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         IXocDiaChat chat,
         DatabaseWork database,
         BalanceReader balances,
-        XocDiaClassicOptions options,
+        XocDiaSevenGatesOptions options,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -60,7 +61,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         _database = database;
         _balances = balances;
         _options = options;
-        _away = new XocDiaClassicAway(time);
+        _away = new XocDiaSevenGatesAway(time);
         Lobby =
         [
             new(TableWire.TableList, new XocDiaClassicTablesCommand(narrator, options)),
@@ -84,7 +85,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
     /// <summary>
     /// A join of one of the six tables: refused while the version is closed, or for a player whose gold is below the table's least
     /// money (<c>mM</c> of its row) — the card tables' words — unless it joins back the table its page lost the socket at
-    /// (<see cref="XocDiaClassicAway"/>); otherwise the socket watches the table, its first turn the snapshot.
+    /// (<see cref="XocDiaSevenGatesAway"/>); otherwise the socket watches the table, its first turn the snapshot.
     /// </summary>
     public async ValueTask<HouseJoin> JoinAsync(HouseJoinRequest request, CancellationToken cancellationToken)
     {
@@ -150,7 +151,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
 
     /// <summary>
     /// The binding's watch is disposed already, and the narrator forgot it then; bets stay in their round. Unless this game
-    /// answered its leave, the page lost its socket at the table: its place is kept (<see cref="XocDiaClassicAway"/>).
+    /// answered its leave, the page lost its socket at the table: its place is kept (<see cref="XocDiaSevenGatesAway"/>).
     /// </summary>
     public void Detached(HouseRoomBinding binding)
     {
@@ -186,7 +187,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
 /// is closed, none: as the lobby answers a game without tables — the game's icon is in the client's list already, and a closed game
 /// shows no table.
 /// </summary>
-internal sealed class XocDiaClassicTablesCommand(XocDiaClassicNarrator narrator, XocDiaClassicOptions options) : IHouseLobbyHandler
+internal sealed class XocDiaClassicTablesCommand(XocDiaClassicNarrator narrator, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
     public Task<Closing?> HandleAsync(HouseLobbyRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(request.Request.Reply(ServerFrames.TableList(!narrator.IsOpen ? [] : options.Tables.Select((table, index) => new TableRow(
@@ -215,7 +216,7 @@ internal sealed class XocDiaClassicTablesCommand(XocDiaClassicNarrator narrator,
 /// (<c>ri</c>) on the asking socket's server, or with the card tables' words — the game closed (b), a stake not served (c), a
 /// password (f), a gold below the table's least (a).
 /// </summary>
-internal sealed class XocDiaClassicTableCommand(long command, XocDiaClassicNarrator narrator, BalanceReader balances, XocDiaClassicOptions options) : IHouseLobbyHandler
+internal sealed class XocDiaClassicTableCommand(long command, XocDiaClassicNarrator narrator, BalanceReader balances, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
     public async Task<Closing?> HandleAsync(HouseLobbyRequest request, CancellationToken cancellationToken) =>
         request.Request.Reply(await AnswerAsync(request, cancellationToken));
@@ -290,7 +291,7 @@ internal sealed class XocDiaClassicTableCommand(long command, XocDiaClassicNarra
 /// Sấp Đôi, eid 6, at Sunwin's six-gate tables) and anything the client never sends are answered "Cược không hợp lệ", the one
 /// error the client does not toast.
 /// </summary>
-internal sealed class XocDiaClassicBetCommand(XocDiaClassicNarrator narrator, XocDiaBetWriter writer, DatabaseWork database, XocDiaClassicOptions options)
+internal sealed class XocDiaClassicBetCommand(XocDiaClassicNarrator narrator, XocDiaBetWriter writer, DatabaseWork database, XocDiaSevenGatesOptions options)
     : IHouseRoomCommandHandler, IHouseRoomCommandRefusal
 {
     public async Task<Closing?> HandleAsync(HouseRoomRequest request, CancellationToken cancellationToken)

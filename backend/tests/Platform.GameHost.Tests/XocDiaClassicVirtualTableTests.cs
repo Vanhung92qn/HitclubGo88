@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.Classic;
@@ -43,8 +44,8 @@ public sealed class XocDiaClassicVirtualTableTests
             ["Crowd:Uses:14:Seats:Size"] = "74",
             ["Crowd:Uses:14:Guests:Size"] = "91",
         }).Build());
-        Assert.False(new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, tuLinhOnly, XocDiaTuLinhGuestsTests.Calendar).Enabled);
-        Assert.False(new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, CrowdUses.None, XocDiaTuLinhGuestsTests.Calendar).Enabled);
+        Assert.False(new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, true, tuLinhOnly, XocDiaTuLinhGuestsTests.Calendar).Enabled);
+        Assert.False(new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, true, CrowdUses.None, XocDiaTuLinhGuestsTests.Calendar).Enabled);
     }
 
     /// <summary>One name in one place at a time: the six tables' guests, whose rounds open together, are names game 9 holds — none Tứ Linh holds — and none at two tables.</summary>
@@ -74,7 +75,7 @@ public sealed class XocDiaClassicVirtualTableTests
         for (var index = 0; index < 6; index++)
         {
             var stake = XocDiaClassicWire.Stakes[index];
-            List<long> money = [.. Enumerable.Range(1, 5_000).Select(id => XocDiaClassicVirtualTable.GuestMoney(index, id))];
+            List<long> money = [.. Enumerable.Range(1, 5_000).Select(id => XocDiaSevenGatesVirtualTable.GuestMoney(index, id))];
 
             Assert.All(money, value => Assert.InRange(value, 50 * stake, 2_000 * stake));
             Assert.All(money, value => Assert.Equal(0, value % (stake / 10)));
@@ -110,7 +111,7 @@ public sealed class XocDiaClassicVirtualTableTests
             var opens = Peak + (RoundLength * k);
             for (var index = 0; index < 6; index++)
             {
-                var options = XocDiaClassicOptions.Production.Of(index);
+                var options = XocDiaClassicHosting.Options.Of(index);
                 var round = Round((k * 6L) + index + 1, index, opens);
                 table.Begin(index, round, opens, []);
                 var shown = new List<XocDiaShownBets>();
@@ -158,7 +159,7 @@ public sealed class XocDiaClassicVirtualTableTests
                 table.Refunded(0, round.Id);
                 foreach (var (guest, gates) in stakes)
                 {
-                    Assert.Equal(Math.Min(XocDiaClassicVirtualShape.Of(0).MostMoney, before[guest] + gates.Values.Sum()), table.MoneyOf(0, guest));
+                    Assert.Equal(Math.Min(XocDiaSevenGatesVirtualShape.Of(0).MostMoney, before[guest] + gates.Values.Sum()), table.MoneyOf(0, guest));
                 }
 
                 Assert.Empty(table.Paid(0, round));
@@ -172,7 +173,7 @@ public sealed class XocDiaClassicVirtualTableTests
                 var bets = stakes[outcome.PlayerId].OrderBy(gate => gate.Key).Select(gate => new PlacedBet(gate.Key + 1, outcome.PlayerId, gate.Key, gate.Value)).ToList();
                 var expected = RoundRules.Settle(bets, round.Draw.Coins).Players.Single();
                 Assert.Equal((expected.Stake, expected.Returned), (outcome.Stake, outcome.Returned));
-                Assert.Equal(Math.Min(XocDiaClassicVirtualShape.Of(0).MostMoney, before[outcome.PlayerId] + outcome.Returned), table.MoneyOf(0, outcome.PlayerId));
+                Assert.Equal(Math.Min(XocDiaSevenGatesVirtualShape.Of(0).MostMoney, before[outcome.PlayerId] + outcome.Returned), table.MoneyOf(0, outcome.PlayerId));
                 paid++;
             }
         }
@@ -184,10 +185,10 @@ public sealed class XocDiaClassicVirtualTableTests
     [Fact]
     public void The_proposed_numbers_size_game_9s_crowd_names()
     {
-        Assert.Equal(120, XocDiaClassicVirtualShape.SeatNames);
-        Assert.Equal(63, XocDiaClassicVirtualShape.StandingAtPeak);
-        Assert.Equal(183, XocDiaClassicVirtualShape.GuestsAtPeak);
-        Assert.All(XocDiaClassicVirtualShape.GuestsAtPeakByTable, guests => Assert.InRange(guests, XocDiaClassicVirtualShape.RegularsPerTable, (int)XocDiaClassicWire.Seats - 10));
+        Assert.Equal(120, XocDiaSevenGatesVirtualShape.SeatNames);
+        Assert.Equal(63, XocDiaSevenGatesVirtualShape.StandingAtPeak);
+        Assert.Equal(183, XocDiaSevenGatesVirtualShape.GuestsAtPeak);
+        Assert.All(XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable, guests => Assert.InRange(guests, XocDiaSevenGatesVirtualShape.RegularsPerTable, (int)XocDiaClassicWire.Seats - 10));
     }
 
     internal static CrowdUses UsesOf(int reserve) => CrowdUses.From(new ConfigurationBuilder()
@@ -199,16 +200,16 @@ public sealed class XocDiaClassicVirtualTableTests
             ["Crowd:Uses:14:Seats:StayMinutes"] = "5",
             ["Crowd:Uses:14:Guests:Size"] = "91",
             ["Crowd:Uses:14:Guests:StayMinutes"] = "4",
-            ["Crowd:Uses:9:Seats:Size"] = XocDiaClassicVirtualShape.SeatNames.ToString(CultureInfo.InvariantCulture),
+            ["Crowd:Uses:9:Seats:Size"] = XocDiaSevenGatesVirtualShape.SeatNames.ToString(CultureInfo.InvariantCulture),
             ["Crowd:Uses:9:Seats:StayMinutes"] = "5",
-            ["Crowd:Uses:9:Guests:Size"] = XocDiaClassicVirtualShape.StandingAtPeak.ToString(CultureInfo.InvariantCulture),
+            ["Crowd:Uses:9:Guests:Size"] = XocDiaSevenGatesVirtualShape.StandingAtPeak.ToString(CultureInfo.InvariantCulture),
             ["Crowd:Uses:9:Guests:StayMinutes"] = "4",
         })
         .Build());
 
-    private static XocDiaClassicVirtualTable Table(bool enabled = true)
+    private static XocDiaSevenGatesVirtualTable Table(bool enabled = true)
     {
-        var table = new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, enabled, Uses, XocDiaTuLinhGuestsTests.Calendar);
+        var table = new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, enabled, Uses, XocDiaTuLinhGuestsTests.Calendar);
         table.Roster([.. XocDiaTuLinhGuestsTests.Identities(3_000).Select(name => new XocDiaCrowdName(name.Id, name.CreatedAt, $"name{name.Id}"))]);
         return table;
     }
@@ -217,7 +218,7 @@ public sealed class XocDiaClassicVirtualTableTests
     {
         var coins = faces.Length == 4 ? new Coins(faces[0], faces[1], faces[2], faces[3]) : new Coins(CoinFace.Red, CoinFace.White, CoinFace.Red, CoinFace.Red);
         return new XocDiaRoundRecord(
-            id, (short)table, 1, XocDiaRoundStatus.Open, XocDiaClassicWire.Stakes[table], XocDiaClassicOptions.Rounds.TimesFrom(opens), null, null, null,
+            id, (short)table, 1, XocDiaRoundStatus.Open, XocDiaClassicWire.Stakes[table], XocDiaSevenGatesOptions.Rounds.TimesFrom(opens), null, null, null,
             new RoundDraw(coins, new string('a', Commitment.KeyLength)));
     }
 }

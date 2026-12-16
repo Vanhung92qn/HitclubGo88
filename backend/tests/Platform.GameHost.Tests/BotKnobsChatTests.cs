@@ -18,6 +18,7 @@ using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.SunRong;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Aviator;
@@ -62,7 +63,7 @@ public sealed class BotKnobsChatTests
     [Fact]
     public void Xoc_dia_guests_chat_by_the_settings_switch_and_rate_and_icon_share()
     {
-        var game = XocDiaClassicOptions.Production.GameId;
+        var game = XocDiaClassicHosting.Options.GameId;
         Assert.True(Classic(Settings(game) with { ChatOn = true }, chatOn: false).Enabled);
         Assert.False(Classic(Settings(game) with { ChatOn = false }, chatOn: true).Enabled);
         Assert.False(Classic(Settings(game, visible: false), chatOn: true).Enabled);
@@ -90,15 +91,15 @@ public sealed class BotKnobsChatTests
             ["Crowd:Uses:9:Seats:Size"] = "120",
             ["Crowd:Uses:9:Guests:Size"] = "63",
         }).Build());
-        var game = XocDiaClassicOptions.Production.GameId;
-        var seed = new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, uses, Calendar);
+        var game = XocDiaClassicHosting.Options.GameId;
+        var seed = new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, true, uses, Calendar);
         Assert.Equal(BotAudience.Count(game, Evening, Calendar.TimeZone), seed.Audience(Evening));
 
         var peak = Settings(game) with { AudiencePeak = 1_000 };
-        var tenfold = new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, uses, Calendar, new TestKnobs(peak));
+        var tenfold = new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, true, uses, Calendar, new TestKnobs(peak));
         Assert.Equal(BotAudience.Count(game, Evening, Calendar.TimeZone, peak), tenfold.Audience(Evening));
         Assert.True(tenfold.Audience(Evening) > 5 * seed.Audience(Evening));
-        Assert.Equal(0, new XocDiaClassicVirtualTable(XocDiaClassicOptions.Production, true, uses, Calendar, new TestKnobs(Settings(game, visible: false))).Audience(Evening));
+        Assert.Equal(0, new XocDiaSevenGatesVirtualTable(XocDiaClassicHosting.Options, true, uses, Calendar, new TestKnobs(Settings(game, visible: false))).Audience(Evening));
 
         // Tứ Linh's leader range: the normal rooms by the settings, Hoàng Kim Long its own.
         var range = Settings(XocDiaTuLinhOptions.GameId) with { LeaderLeast = 1_000_000, LeaderMost = 2_000_000 };
@@ -282,8 +283,8 @@ public sealed class BotKnobsChatTests
     private static List<string> XocDiaLines(bool? talkUnwatched, bool watched, bool plays, BotGameSettings? settings = null, int minutes = 2)
     {
         var clock = new FakeTimeProvider(Evening);
-        settings ??= talkUnwatched is null ? null : Settings(XocDiaClassicOptions.Production.GameId) with { TalkUnwatched = talkUnwatched };
-        var chatter = new XocDiaClassicBotChatter(XocDiaClassicOptions.Production.GameId, true, 600, clock, NullLogger.Instance, new Random(3), settings is null ? null : new TestKnobs(settings));
+        settings ??= talkUnwatched is null ? null : Settings(XocDiaClassicHosting.Options.GameId) with { TalkUnwatched = talkUnwatched };
+        var chatter = new XocDiaSevenGatesBotChatter(XocDiaClassicHosting.Options.GameId, true, 600, clock, NullLogger.Instance, new Random(3), settings is null ? null : new TestKnobs(settings));
         List<long> listed = [.. Enumerable.Range(0, 6).Select(i => 9_000L + i)];
         var said = new List<string>();
         for (var round = 1L; round <= minutes * 6; round++)
@@ -303,8 +304,8 @@ public sealed class BotKnobsChatTests
         return said;
     }
 
-    private static XocDiaClassicBotChatter Classic(BotGameSettings? settings, bool chatOn) =>
-        new(XocDiaClassicOptions.Production.GameId, () => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaClassicBotChatter>.Instance, new TestKnobs(settings));
+    private static XocDiaSevenGatesBotChatter Classic(BotGameSettings? settings, bool chatOn) =>
+        new(XocDiaClassicHosting.Options.GameId, () => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaSevenGatesBotChatter>.Instance, new TestKnobs(settings));
 
     private static List<string> BauCuaLines(BotGameSettings? settings, bool anyViewer)
     {

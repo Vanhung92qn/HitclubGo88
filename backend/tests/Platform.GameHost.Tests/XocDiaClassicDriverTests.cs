@@ -1,6 +1,7 @@
 using Games.XocDia;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Ledger.Tests.Infrastructure;
@@ -21,7 +22,7 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     private const int Odd = 5;
 
     /// <summary>About three seconds a round: 0.3 shaking, 1.5 betting, 0.2 locked, 0.5 revealing, 0.4 finish.</summary>
-    private static readonly XocDiaClassicOptions Short = XocDiaClassicOptions.Production with
+    private static readonly XocDiaSevenGatesOptions Short = XocDiaClassicHosting.Options with
     {
         Schedule = new RoundSchedule(
             shaking: TimeSpan.FromMilliseconds(300),
@@ -67,8 +68,8 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     public async Task While_game_9s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaClassicOptions.Production.GameId, (short)XocDiaClassicOptions.Production.Tables.Count);
-        await using var driver = new XocDiaClassicDriver(
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaClassicHosting.Options.GameId, (short)XocDiaClassicHosting.Options.Tables.Count);
+        await using var driver = new XocDiaSevenGatesDriver(
             store, Short, new CryptoRandomSource(), TimeProvider.System, XocDiaMetrics.Unread, new RoundDriverHarness.DriverLog("host-a"), "host-a",
             RoundDriverHarness.Fast, new GameSwitchStore(db.App));
         await driver.StartAsync(Ct);
@@ -90,13 +91,13 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     [Fact]
     public void A_round_opens_its_bowl_half_a_second_after_the_betting_and_lasts_31_s_tu_linh_keeping_its_own()
     {
-        var times = XocDiaClassicOptions.Production.Schedule.TimesFrom(DateTimeOffset.UnixEpoch);
+        var times = XocDiaClassicHosting.Options.Schedule.TimesFrom(DateTimeOffset.UnixEpoch);
         Assert.Equal(TimeSpan.FromSeconds(3), times.BettingStarts - times.Opens);
         Assert.Equal(TimeSpan.FromSeconds(20), times.Closes - times.BettingStarts);
         // The one 907 goes at the settlement: 0.5 s after the client's bar runs out (owner, 2026-10-17).
         Assert.Equal(TimeSpan.FromMilliseconds(500), times.Settles - times.Closes);
         Assert.Equal(TimeSpan.FromSeconds(31), times.Ends - times.Opens);
-        Assert.Same(XocDiaClassicOptions.Rounds, XocDiaClassicOptions.Production.Schedule);
+        Assert.Same(XocDiaSevenGatesOptions.Rounds, XocDiaClassicHosting.Options.Schedule);
         Assert.Equal(TimeSpan.FromSeconds(33), RoundSchedule.Default.TimesFrom(DateTimeOffset.UnixEpoch).Ends - DateTimeOffset.UnixEpoch);
     }
 
@@ -105,15 +106,15 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     {
         Assert.Equal(
             ["table 100", "table 1K", "table 5K", "table 10K", "table 50K", "table 100K"],
-            XocDiaClassicWire.Stakes.Select(XocDiaClassicTables.Name));
+            XocDiaClassicWire.Stakes.Select(XocDiaSevenGatesTables.Name));
         Assert.Equal(
             ["classic-100", "classic-1k", "classic-5k", "classic-10k", "classic-50k", "classic-100k"],
-            XocDiaClassicWire.Stakes.Select(XocDiaClassicTables.Tag));
+            XocDiaClassicWire.Stakes.Select(XocDiaSevenGatesTables.Tag));
     }
 
-    private static async Task<XocDiaClassicDriver> StartedAsync(XocDiaWorld world, XocDiaClassicOptions options, string host)
+    private static async Task<XocDiaSevenGatesDriver> StartedAsync(XocDiaWorld world, XocDiaSevenGatesOptions options, string host)
     {
-        var driver = new XocDiaClassicDriver(
+        var driver = new XocDiaSevenGatesDriver(
             world.Store, options, new CryptoRandomSource(), TimeProvider.System, XocDiaMetrics.Unread, new RoundDriverHarness.DriverLog(host), host,
             RoundDriverHarness.Fast, new GameSwitchStore(world.Db.App));
         await driver.StartAsync(Ct);

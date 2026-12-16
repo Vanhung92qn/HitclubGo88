@@ -8,7 +8,7 @@ using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.GameHost.Games.Volta.Classic;
 
-/// <summary>Where the 313 page is pointed (absolute, built from the request's host like every game host REST: LoDeClassicRest.cs:96).</summary>
+/// <summary>Where the 313 page is pointed (absolute, built from the request's host like every game host REST: LoDeClassicRest.cs:95).</summary>
 /// <param name="Expose">The page's REST base (<c>domains.expose</c> and <c>domains.betting</c>): <c>https://host/volta</c>.</param>
 /// <param name="Socket">The match socket (<c>domains.socket</c>, no query: the page adds <c>?token=</c>): <c>wss://host/ws/volta</c>.</param>
 /// <param name="Player">The player page base (<c>domains.urlVideoJS</c>): <c>https://host/volta/player</c>, which sends the iframe on to the provider's.</param>

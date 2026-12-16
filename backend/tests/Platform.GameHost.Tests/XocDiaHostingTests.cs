@@ -42,11 +42,11 @@ public sealed class XocDiaHostingTests
             .AddSingleton(TimeProvider.System)
             .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
             .AddXocDiaTuLinh()
-            .AddXocDiaClassic(XocDiaClassicVersion.Classic)
+            .AddXocDiaClassic(XocDiaClassicHosting.Version)
             .AddXocDiaSevenGates();
 
         // The classic version's game and the seven-gate one, each under its gid, and the house game the socket reads.
-        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(XocDiaClassicGame) && Equals(descriptor.ServiceKey, XocDiaClassicVersion.Classic.GameId));
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(XocDiaClassicGame) && Equals(descriptor.ServiceKey, XocDiaClassicHosting.Version.GameId));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(XocDiaSevenGatesGame) && Equals(descriptor.ServiceKey, (short)XocDiaVariants.SevenGatesGameId));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IHouseRoomGame));
         foreach (var part in OwnParts)
@@ -77,7 +77,7 @@ public sealed class XocDiaHostingTests
             .. services.GetServices<IDualGame>().Where(OfXocDia),
             // The test host takes the production house games out (a test's scripted ones take their gids): the classic game is
             // made as the host makes it, under its gid, from the host's own services.
-            services.GetRequiredKeyedService<XocDiaClassicGame>(XocDiaClassicVersion.Classic.GameId),
+            services.GetRequiredKeyedService<XocDiaClassicGame>(XocDiaClassicHosting.Version.GameId),
             services.GetRequiredKeyedService<XocDiaSevenGatesGame>((short)XocDiaVariants.SevenGatesGameId),
             services.GetRequiredService<XocDiaTuLinhVirtualTop>(),
         ];
@@ -85,11 +85,11 @@ public sealed class XocDiaHostingTests
         // The seven-gate version (2009) runs the classic version's driver: a driver's version is the key it is registered under, not its folder.
         var drivers = NoXocDia.Versions
             .Where(version => version.GameId != XocDiaTuLinhOptions.GameId)
-            .ToDictionary(version => (object)services.GetRequiredKeyedService<XocDiaClassicDriver>(version.GameId), version => version.GameId, ReferenceEqualityComparer.Instance);
+            .ToDictionary(version => (object)services.GetRequiredKeyedService<XocDiaSevenGatesDriver>(version.GameId), version => version.GameId, ReferenceEqualityComparer.Instance);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDriver);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDualGame);
-        Assert.Equal(2, consumers.Count(consumer => consumer is XocDiaClassicDriver));
+        Assert.Equal(2, consumers.Count(consumer => consumer is XocDiaSevenGatesDriver));
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicGame);
         Assert.Contains(consumers, consumer => consumer is XocDiaSevenGatesNarrator);
@@ -144,10 +144,10 @@ public sealed class XocDiaHostingTests
     private static short GameOf(object consumer, Dictionary<object, short> drivers) => consumer switch
     {
         XocDiaBetWriter writer => writer.GameId,
-        XocDiaClassicDriver driver => drivers[driver],
+        XocDiaSevenGatesDriver driver => drivers[driver],
         _ when consumer.GetType().Namespace == typeof(XocDiaSevenGatesNarrator).Namespace => XocDiaVariants.SevenGatesGameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaTuLinhDriver).Namespace => XocDiaTuLinhOptions.GameId,
-        _ when consumer.GetType().Namespace == typeof(XocDiaClassicDriver).Namespace => XocDiaClassicOptions.Production.GameId,
+        _ when consumer.GetType().Namespace == typeof(XocDiaSevenGatesDriver).Namespace => XocDiaClassicHosting.Options.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaLiveNarrator).Namespace => XocDiaLiveRules.LiveGameId,
         _ when IsC5(consumer) => C5VersionOf(consumer).GameId,
         _ => throw new InvalidOperationException($"{consumer.GetType().FullName} is of no Xóc Đĩa version this test knows."),

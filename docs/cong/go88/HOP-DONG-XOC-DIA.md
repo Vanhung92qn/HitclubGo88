@@ -72,7 +72,7 @@ của bạn , còn nó có bất buộc theo nó không tự sửa".
 | **Tỉ lệ trả** | nhãn cửa `xd.png` (G = H): "1:2", "1:4", "1:16", "1:2.65"; không có ảnh luật, nhãn không nói gì về phí. Đây ĐÚNG bộ nhãn chủ đã xét ngày 2026-10-16 (`../../THIET-KE-XOC-DIA.md` §0): đọc kiểu gồm vốn; giữ nhãn, và giữ phí 1% mọi cửa: trả 1,98 / 3,96 / 15,84 / 2,64 gồm vốn (`Paytable.cs:40-46`), "đừng mở lại" | phí theo chủ 16/10 + chủ 14/12 "ảnh không ghi ⇒ lead chốt"; lead cổng và lead chung giữ 14/12 (L-X2) |
 | Không MD5, không hũ | chủ chốt A17 b, c (13/12) | chủ |
 | Đặt cược 20 s | ảnh không ghi; client đếm `timeForBettingXD` 20 (GCM:342) | Sunwin bản thường: 20 s |
-| Mức bàn, phỉnh, cược tối thiểu, không trần | ảnh không ghi | lead chốt 14/12: theo Sunwin bản thường (`XocDiaClassicOptions.Production`; `../../HOP-DONG-XOC-DIA.md` §11.8) |
+| Mức bàn, phỉnh, cược tối thiểu, không trần | ảnh không ghi | lead chốt 14/12: theo Sunwin bản thường (`XocDiaSevenGatesOptions.For`, mức `XocDiaSevenGatesWire.Stakes`; `../../HOP-DONG-XOC-DIA.md` §11.8) |
 
 ## 1. Vận chuyển, gid, mã chuẩn
 
@@ -129,7 +129,7 @@ Danh sách (TLR): bỏ dòng `Mu == roomMaxUserIgnore` (mặc định 103, GCM:3
 - Rời: đang có cược trong ván (và không `misc.canForceLeave`) ⇒ client chỉ hẹn "Bạn sẽ rời phòng khi kết thúc ván." rồi gửi `[4,…]` lúc ván
   xong (XDC:1466-1482, :1384-1387). Server vẫn từ chối `[4]` khi còn cược trong ván, như Sunwin.
 - Vào lại: socket card nối lại mà cmd 100 không có `lr` ⇒ client tự gửi lại `[3]` vào phòng đang xem (XVM:38-44). Có `lr` ⇒ đường chung
-  (`HOP-DONG-BAN-CHOI` §4; `lr.gid` là gid client 9). Giữ chỗ 60 s của Sunwin (`XocDiaClassicAway.Grace`, `XocDiaClassicAway.cs:16-17`)
+  (`HOP-DONG-BAN-CHOI` §4; `lr.gid` là gid client 9). Giữ chỗ 60 s của Sunwin (`XocDiaSevenGatesAway.Grace`, `XocDiaSevenGatesAway.cs:15-16`)
   dùng lại được.
 
 ## 3. Cửa, kết quả
@@ -211,13 +211,13 @@ xử lý khung (`HOP-DONG-BAN-CHOI` §1): ô đọc không kiểm mà thiếu th
 - Tiền: **một `BetRequest` nhiều `BetIncrement`**, nhận hoặc từ chối TRỌN (`Games.XocDia/BetAdmission.cs:5-14`). Một giao dịch sổ cái như
   mọi lô của `XocDiaBetWriter`. Cửa lặp hay `v ≤ 0` ⇒ lệnh sai dạng (client không gửi).
 - Từ chối: một lỗi `1` cho cả lệnh; thiếu tiền cho cả lệnh ⇒ lời thiếu số dư như `900`.
-- Ngân sách lệnh: `909` tính một lệnh trong ngân sách cược `XocDiaClassicGame.Bets` (`XocDiaClassicGame.cs:28`).
+- Ngân sách lệnh: `909` tính một lệnh trong ngân sách cược `XocDiaClassicGame.Bets` (`XocDiaClassicGame.cs:29`).
 
 ## 7. `901` — cược của người khác
 
 `otherBet` (XDC:1030-1076):
 - 🔴 XRH bỏ mọi `901` đến cách cái trước dưới **200 ms** (XRH:30-37). Sunwin kể mỗi 500 ms trong pha cược
-  (`XocDiaClassicNarrator.BettingEvery`, `XocDiaClassicNarrator.cs:47`) ⇒ giữ nhịp đó, không gửi dày hơn.
+  (`XocDiaClassicNarrator.BettingEvery`, `XocDiaClassicNarrator.cs:48`) ⇒ giữ nhịp đó, không gửi dày hơn.
 - Bỏ qua cả khung khi thanh còn < 5% hoặc không đếm (`isEndCountdown`, :1035, :1803-1805; `getPercenntPlay` trả 0 khi thanh tắt, :1027-1029).
 - `tTU` (tuỳ chọn) ⇒ bộ đếm.
 - `ps[]` (tuỳ chọn): `{uid, m, b:[{eid, v}]}` — `v` = TỔNG người đó trên cửa; client bay phần chênh với cái đã vẽ (:1048), đặt tiền `m`
@@ -298,7 +298,7 @@ cược ⇒ đỏ; đột biến thêm ván đang chạy vào `tr` ⇒ đỏ.
 
 ## 14. Thời gian
 
-| | Sunwin bản thường (`XocDiaClassicOptions.Rounds`; `../../HOP-DONG-XOC-DIA.md` §11.6) | Client đời B |
+| | Sunwin bản thường (`XocDiaSevenGatesOptions.Rounds`; `../../HOP-DONG-XOC-DIA.md` §11.6) | Client đời B |
 |---|---|---|
 | Lắc | 3 s | hoạt cảnh 3,3 s rồi mới đếm (XDC:532-537) |
 | Cược | 20 s, T0+3 … T0+23 | `timeForBettingXD` 20 (GCM:342; cấu hình đổi được, GCM:1161-1162) ⇒ thanh T0+3,3 … T0+23,3 |
@@ -350,8 +350,8 @@ mặc định.
   vẫn xanh" không đủ.
 - H1. Bản Xóc Đĩa đời B (mã chuẩn 2009, tên `SevenGates`, lead duyệt 14/12): host bản thường (`Games/XocDia/Classic/`) nhận bố cục cửa làm tham
   số — 6 (`SixGateLayout`) cho gid 9, 7 (`Gates.All`) cho 2009. Một chỗ duy nhất mã chuẩn chọn luật + bố cục cửa, theo khuôn
-  `SamLocVariants` / `MauBinhVariants` (mã lạ ném lỗi). Hằng `XocDiaClassicWire.Gates` (6) đang ghi cứng ở lệnh cược (`XocDiaClassicGame.cs:291`), người
-  kể (`XocDiaClassicNarrator.cs:562`, `:775`, `:813`, `:1147`), bàn ảo (`XocDiaClassicVirtualTable.cs:82`) và khung
+  `SamLocVariants` / `MauBinhVariants` (mã lạ ném lỗi). Hằng `XocDiaClassicWire.Gates` (6) đang ghi cứng ở lệnh cược (`XocDiaClassicGame.cs:292`), người
+  kể (`XocDiaClassicNarrator.cs:563`, `:776`, `:814`, `:1148`), bàn ảo (`XocDiaSevenGatesVirtualTable.cs:82`) và khung
   (`XocDiaClassicFrames.cs:284`, `:335`) ⇒ đổi thành bố cục của bản. Luật thuần không đổi (bảng trả, gieo, quyết toán của họ). Bàn, mức,
   lịch như bản thường.
 - H2. Migration V585, mốc EF 20261215110000–110959, và V609, mốc EF 20261215111000–111959 (lead cổng cấp lại 15/12; dải 102000–102959
