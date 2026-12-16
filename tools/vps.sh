@@ -209,22 +209,30 @@ slot_lock() { # $1 = the lock file, under $HOME
     flock -n 8 || { echo 'waiting for the slot (another run of it is in progress)' >&2; flock 8; };"
 }
 
-# The refs past runs left on the VPS, deleted a day on — by production's copy of the sweep, the deploy checkout's: never the
-# run's, the commit under test, whose edit of the sweep ran against the shared repository before its own tests (review P4.6
-# round 7). A production without it skips the sweep. A sweep that fails stops no run: it is housekeeping (round 6).
-prune_run_refs='{ [ ! -f /opt/platform/deploy/scripts/prune-run-refs.sh ] || bash /opt/platform/deploy/scripts/prune-run-refs.sh || echo "warning: the refs of past runs were not swept" >&2; };'
+# The refs past runs left on the VPS, deleted a day on. Sunwin's repository runs its production's copy of the sweep (review P4.6
+# round 7: never the commit under test's); this repository has no production of Sunwin's (the owner, 2026-12-16), so the run's
+# own checkout sweeps its own bare repository, /srv/git/hitclubgo88.git. A sweep that fails stops no run: it is housekeeping
+# (round 6).
+prune_run_refs='{ [ ! -f deploy/scripts/prune-run-refs.sh ] || PLATFORM_GIT=/srv/git/hitclubgo88.git bash deploy/scripts/prune-run-refs.sh || echo "warning: the refs of past runs were not swept" >&2; };'
 # The staging checkout leaves no untracked file behind: one — a load run killed while it wrote its V10 probe — made
 # service_tags.py refuse every later stage, load and stage-down until someone removed it by hand (review P4.6 round 2).
 # Staging only: it is scratch; the deploy checkout is not.
 staging_clean='git clean -fdq;'
 
 checkout() { # $1 = working copy on the VPS, $2 = the commit (default: this checkout's)
-  echo "set -e; mkdir -p $(dirname "$1"); [ -d $1/.git ] || git clone --quiet /srv/git/platform.git $1; cd $1;" \
+  echo "set -e; mkdir -p $(dirname "$1"); [ -d $1/.git ] || git clone --quiet /srv/git/hitclubgo88.git $1; cd $1;" \
        "git fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*';" \
        "git checkout --quiet --force --detach ${2:-$sha};"
 }
 
 case "${1:-}" in
+  # This repository is the Hitclub/Go88 line (the owner, 2026-12-16): its stacks are the portals' alone (portal <portal> …, below).
+  # Every command that drives Sunwin's stack — its production (/opt/platform, /srv/client) or its staging — is Sunwin's repository's.
+  stage | stage-down | load | load-self-test | taixiu-server-self-test | migrator-drill | switch-drill | deploy | rollback | switch | ps \
+    | client | client-stage | client-rollback | client-status)
+    echo "$1 refused: tools/vps.sh $1 drives Sunwin's stack; this is the Hitclub/Go88 repository (tools/vps.sh portal <hitclub|go88> …)" >&2
+    exit 1
+    ;;
   test)
     slot="$(slot_of "${2:-}")" || exit 2
     push_run_ref "ci/$slot"
@@ -256,10 +264,6 @@ case "${1:-}" in
     ssh varder4-deploy "$staging_lock $(checkout /home/deploy/stage) $staging_clean $prune_run_refs $run"
     ;;
   deploy | rollback)
-    # This repository is the Hitclub/Go88 line (the owner, 2026-12-16): production here is /opt/platform, Sunwin's stack. Sunwin
-    # deploys from its own repository; this repository's deploy to the VPS is rebuilt with its own stacks.
-    echo "$1 refused: tools/vps.sh $1 targets Sunwin's production (/opt/platform); this is the Hitclub/Go88 repository" >&2
-    exit 1
     lab=""
     if [ "$1" = deploy ] && [ "${2:-}" = --without-staging ] && [ $# -eq 2 ]; then
       lab="export GATE_WITHOUT_STAGING=1;"

@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Deploy riêng của repo này: chỉ hai cổng, repo trần riêng, sau Caddy cửa trước
+
+- **Việc:** chủ dự án chốt 16/12: VPS cài lại từ đầu; mỗi hệ một repo, một stack. Cổng 80/443 do Caddy cửa trước riêng giữ (`C:\Edge` trên
+  máy viết code, `/opt/edge` trên VPS). Nó tạo mạng `platform-edge`, nên chạy trước mọi hệ. Cửa của mỗi cổng (Caddy riêng, `:8080`/`:8081`)
+  vẫn như cũ, chỉ đổi người đứng trước: trước là Caddy của Sunwin, nay là cửa trước.
+- **Tệp:**
+  - `tools/vps.sh`: một nhánh `case` đầu tiên từ chối mọi lệnh lái stack Sunwin (`stage`, `stage-down`, `load…`, `deploy`, `rollback`,
+    `switch`, `ps`, `client…`). Bỏ khối chặn cũ trong `deploy | rollback`. `checkout` clone từ `/srv/git/hitclubgo88.git`. Quét ref cũ
+    chạy bản trong checkout của lượt chạy với `PLATFORM_GIT=/srv/git/hitclubgo88.git` (repo này không có production Sunwin để mượn bản).
+  - `deploy/scripts/portal.sh`: lời từ chối khi thiếu `platform-edge` nói cửa trước tạo mạng (không còn là stack Sunwin).
+  - `docs/HUONG-DAN-DEPLOY.md`: ghi chú đầu tệp.
+- **Giữ nguyên:** `deploy/compose.portal.yml` (mạng ngoài `platform-edge`, bí danh `<cổng>-door`), `deploy/portal/Caddyfile`,
+  `deploy/scripts/portal-guard.py`. Guard vẫn đọc phía Sunwin từ `deploy/compose.yml` của repo này. Mô tả đó nay chỉ còn là bản lưu,
+  nhưng các điều nó giữ cho cửa cổng vẫn đúng.
+- **Kiểm:**
+  - `bash -n tools/vps.sh`.
+  - `tools/test_portal.py` xanh.
+  - `tools/test_prune_run_refs.py` đỏ 7/7 trên Windows (bash nhận đường dẫn `C:\…`), giống trước khi sửa; tệp quét không đổi.
+- **Remote:** `vps` = `varder4-deploy:/srv/git/hitclubgo88.git` (cấu hình máy, không trong repo).
+
 ## 2026-12-16 — Tách hai repo: HitclubGo88 (repo này) và Sunwin
 
 - **Quyết định của chủ** (16/12): gom chung Sunwin với Hitclub/Go88 là đi sai, gom càng nhiều càng rối. Mỗi dòng một repo riêng, không có mã

@@ -2,6 +2,11 @@
 
 > Viết cho đội dev nhận bàn giao. Mục tiêu: **dựng và chạy được hệ thống trên một VPS**, không đi sâu kiến trúc.
 > Muốn hiểu sâu từng phần: xem `docs/` (mục 11). Cập nhật lần cuối: **29/11/2026**.
+>
+> 🔴 **Từ 16/12/2026 (chủ dự án tách repo):** repo này chỉ deploy hai cổng Hitclub và Go88, bằng `tools/vps.sh portal <hitclub|go88> …`.
+> Mọi lệnh lái stack Sunwin (`deploy`, `rollback`, `switch`, `client…`, `stage…`) bị từ chối; Sunwin deploy từ repo Sunwin. Repo trần trên
+> VPS của repo này là `/srv/git/hitclubgo88.git` (remote `vps`). Cổng 80/443 và chứng chỉ do Caddy cửa trước riêng giữ (`C:\Edge`, `/opt/edge`),
+> stack đó tạo mạng `platform-edge` nên chạy trước. Các mục dưới nói về stack Sunwin là lịch sử của repo gốc.
 
 ---
 

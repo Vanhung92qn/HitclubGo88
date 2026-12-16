@@ -133,9 +133,9 @@ done
 relay="$(bash deploy/scripts/relay-role.sh --portal "$portal" "$env_file" "${PLATFORM_LIVE_MONITOR_DIR:-/opt/live-monitor}")"
 read -r -a relay_files <<< "$relay"
 
-# The door joins platform-edge, which Sunwin's stack makes: never made here — Compose would then refuse it to Sunwin's stack.
+# The door joins platform-edge, which the machine's edge stack makes: never made here — Compose would then refuse it to the edge.
 docker network inspect platform-edge > /dev/null 2>&1 \
-  || refuse "the network platform-edge does not exist: Sunwin's stack makes it (deploy/compose.yml), and the portal's door joins it — Sunwin's comes first"
+  || refuse "the network platform-edge does not exist: the machine's edge Caddy makes it (its own stack, /opt/edge), and the portal's door joins it — the edge comes first"
 
 compose=(docker compose -p "$project" -f deploy/compose.yml -f deploy/compose.portal.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$env_file")
 source deploy/scripts/tags.sh "$project" "$state"
