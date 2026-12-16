@@ -54,6 +54,7 @@ const GAMES: Record<number, string> = {
   422: 'Xì Dách Hoàng Gia',
   426: 'Poker AOF',
   507: 'Rồng Hổ',
+  2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
   2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
   2422: 'Xì Dách (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus (Hitclub/Go88)',

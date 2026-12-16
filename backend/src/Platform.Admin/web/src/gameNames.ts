@@ -62,6 +62,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   506: 'Aviator',
   507: 'Rồng Hổ',
   508: 'Kỳ Lân',
+  2012: 'Bầu Cua 4 ô',
   2202: 'Kim Cương AnyTwo',
   2204: 'Thần Tài WildPops',
   2400: 'Bắn Cá Hải Thần',
@@ -73,7 +74,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
 export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
   { name: 'Tài Xỉu', games: [100, 305, 327] },
   { name: 'Xóc Đĩa', games: [9, 14, 306, 321, 329] },
-  { name: 'Bầu Cua', games: [12, 16, 323, 3012] },
+  { name: 'Bầu Cua', games: [12, 16, 323, 2012, 3012] },
   { name: 'Baccarat', games: [420, 324, 328] },
   { name: 'Rồng Hổ', games: [507, 320] },
   { name: 'Sicbo', games: [407, 322] },

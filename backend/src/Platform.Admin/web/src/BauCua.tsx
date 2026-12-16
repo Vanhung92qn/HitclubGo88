@@ -4,7 +4,8 @@ import * as api from './api'
 import './baucua.css'
 
 // eid 0..5 (Games.BauCua/Gate.cs) with the owner's prepared icons (served from /public/baucua/{locthu,thuong}/).
-// Both variants share the icon_* file names; only the folder (artwork) differs.
+// Both variants share the icon_* file names; only the folder (artwork) differs. The Hitclub/Go88 version (2012) shows the classic's.
+// The admin speaks the family's gates on every version: the generation-B client's own eid order never reaches this page.
 const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
   { name: 'Nai', file: 'icon_nai' },
   { name: 'Bầu', file: 'icon_bau' },
@@ -13,12 +14,16 @@ const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
   { name: 'Cua', file: 'icon_cua' },
   { name: 'Tôm', file: 'icon_tom' },
 ]
-const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú', 3012: 'Bầu Cua Bonus' }
-const GIDS = [16, 12]
+const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú', 2012: 'Bầu Cua 4 ô (Hitclub/Go88)', 3012: 'Bầu Cua Bonus' }
+// 2012 is built on every portal's hosts, its switch closed where unused (docs/cong/README.md §6): always a tab, as 16 and 12.
+const GIDS = [16, 12, 2012]
 // The versions only some portals serve (docs/cong/README.md §6): a tab only where /api/admin/portal-games names it.
 const PORTAL_GIDS: readonly number[] = [3012]
 // The versions without a jackpot (Bầu Cua Bonus: docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §1, "Hũ"): no pot, no pop.
 const NO_JACKPOT: readonly number[] = [3012]
+// 2012's jackpot (docs/THIET-KE-HU.md, model A version 2): a pop lays its four cells alike and shares among the real players on the
+// gate — bets do not cancel it, nobody on the gate does.
+const SHARES_WITH_PLAYERS = 2012
 const POLL_MS = 2000
 
 function iconUrl(gid: number, eid: number): string {
@@ -133,7 +138,9 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     const r = await api.popJackpot(gid, popGate, null)
     setBusy(false)
     if (r.ok) toast(r.value === 'asked' ? 'ok' : 'info', r.value === 'asked'
-      ? `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — ván đang chạy sẽ nổ khi chốt (nếu không có cược ví).`
+      ? gid === SHARES_WITH_PLAYERS
+        ? `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — khi chốt, bốn ô cùng con này, chia cho người cược cửa này (không ai cược thì huỷ hẹn).`
+        : `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — ván đang chạy sẽ nổ khi chốt (nếu không có cược ví).`
       : 'Chưa nổ được (chưa có ván đang chạy / đã hẹn rồi).')
     else if (r.status === 401) onExpired()
     else if (r.error === 'disabled') toast('err', api.JACKPOT_OFF_WORDS)
@@ -187,6 +194,14 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           <div className="bc-result">
             {[round.die1, round.die2, round.die3].map((d, i) => (
               <img key={i} className="bc-die" src={iconUrl(gid, d as number)} alt={ANIMALS[d as number].name} />
+            ))}
+          </div>
+        ) : null}
+        {round?.status === 2 && round.reels ? (
+          <div className="bc-pickrow">
+            <span className="muted-sm">Ô slot:</span>
+            {round.reels.map((c, i) => (
+              <img key={i} className="bc-chosen-die" src={iconUrl(gid, c)} alt={ANIMALS[c].name} />
             ))}
           </div>
         ) : null}
@@ -245,7 +260,11 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           <span className="t-h">🎰 Nổ hũ</span>
           <span className="bc-chosen">Cửa chọn: <img className="bc-chosen-die" src={iconUrl(gid, popGate)} alt={ANIMALS[popGate].name} /> {ANIMALS[popGate].name}</span>
         </div>
-        <p className="muted-sm">Chọn cửa (bấm con) rồi Nổ hũ; ván trống kế tiếp nổ, chia cho tên ảo.</p>
+        <p className="muted-sm">
+          {gid === SHARES_WITH_PLAYERS
+            ? 'Chọn cửa (bấm con) rồi Nổ hũ; ván đang chạy nổ khi chốt: bốn ô cùng con đó, chia cho người cược cửa đó.'
+            : 'Chọn cửa (bấm con) rồi Nổ hũ; ván trống kế tiếp nổ, chia cho tên ảo.'}
+        </p>
         <div className="bc-pickrow" style={{ marginTop: '.3rem' }}>
           {ANIMALS.map((a, eid) => (
             <button key={eid} type="button" className={`bc-chip${popGate === eid ? ' on' : ''}`} title={a.name} onClick={() => setPopGate(eid)}>
@@ -277,6 +296,11 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
               <div className="bc-hist-dice">
                 <img src={iconUrl(gid, h.die1)} alt="" /><img src={iconUrl(gid, h.die2)} alt="" /><img src={iconUrl(gid, h.die3)} alt="" />
               </div>
+              {h.reels ? (
+                <div className="bc-hist-dice" title="Ô slot">
+                  {h.reels.map((c, i) => <img key={i} src={iconUrl(gid, c)} alt="" style={{ width: 16, height: 16 }} />)}
+                </div>
+              ) : null}
             </div>
           ))}
           {(table?.history ?? []).length === 0 ? <span className="muted-sm">Chưa có.</span> : null}

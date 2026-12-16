@@ -1409,7 +1409,8 @@ export async function clearBaccaratResult(id: number): Promise<Result<boolean>> 
 }
 
 // The live Bầu Cua table the redesigned board shows (round + countdown + per-gate stakes + history + pending + jackpot).
-// round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed.
+// round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed. reels: the slot cells
+// (V640) — Lộc Thú's two, the Hitclub/Go88 version's four (2012) — as gates, null until the round is closed and on a game without them.
 export interface BauCuaTable {
   now: string
   round: {
@@ -1423,9 +1424,10 @@ export interface BauCuaTable {
     die1: number | null
     die2: number | null
     die3: number | null
+    reels: number[] | null
   } | null
   gates: Array<{ gate: number; stake: number }>
-  history: Array<{ gn: number; die1: number; die2: number; die3: number }>
+  history: Array<{ gn: number; die1: number; die2: number; die3: number; reels: number[] | null }>
   pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
   jackpot: { pot: number; seed: number; cap: number | null } | null
 }
