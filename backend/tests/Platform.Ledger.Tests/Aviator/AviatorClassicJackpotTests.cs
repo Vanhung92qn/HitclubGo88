@@ -259,8 +259,10 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
     }
 
     // The take-off's UPDATE as the store writes it, at the given crash, not popping.
+    // One reading of the clock: the table's CHECK holds crash_at to flying_at + crash_ms to the microsecond, and two readings differ by one
+    // whenever a microsecond passes between them.
     private static string Fly(long roundId, int crashRate) =>
-        $"UPDATE game.aviator_round SET flying_at = clock_timestamp(), crash_ms = 1000, crash_rate = {crashRate}, crash_at = clock_timestamp() + interval '1 second' WHERE id = {roundId}";
+        $"UPDATE game.aviator_round SET flying_at = now.at, crash_ms = 1000, crash_rate = {crashRate}, crash_at = now.at + interval '1 second' FROM (SELECT clock_timestamp() AS at) AS now WHERE id = {roundId}";
 
     // The statements in one transaction, rolled back: the rows the last one changed.
     private static async Task<int> RolledBackAsync(NpgsqlDataSource source, params string[] statements)
