@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { Recorder, psql } from './xihoanggia-flow.mjs';
+import { Recorder, psql } from './harness.mjs';
 
 const STEP_MS = 20_000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

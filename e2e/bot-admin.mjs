@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { Recorder, psql } from './xihoanggia-flow.mjs';
+import { Recorder, psql } from './harness.mjs';
 
 const STEP_MS = 30_000;
 // A saved version holds 90 s after it is saved (BotAdmin.HoldsAfter); a host reads every 10 s.

@@ -26,7 +26,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { Recorder, psql, attach, waitFor, shot, sleep } from './xihoanggia-flow.mjs';
+import { Recorder, psql, attach, waitFor, shot, sleep } from './harness.mjs';
 
 const CHAN = 408;
 const BAN_CA = 400;
