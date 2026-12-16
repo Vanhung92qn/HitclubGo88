@@ -1,5 +1,4 @@
 using System.Net;
-using Platform.Api.Live;
 using Platform.Api.Tests.ClientConfig;
 
 namespace Platform.Api.Tests.Dialects;
@@ -40,17 +39,17 @@ public sealed class RestDialectTests
     [InlineData(null)]
     [InlineData("hitclub")]
     [InlineData("go88")]
-    public async Task Health_and_the_live_relay_are_served_on_every_wire(string? portal)
+    public async Task Health_is_served_on_every_wire_and_no_live_relay_source(string? portal)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
 
         using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
-        // No key: refused before any read — the route is there.
-        using var relay = await client.GetAsync(new Uri(LiveRelayEndpoints.ChangesPath, UriKind.Relative), Ct);
+        // This line receives a relay, it serves none.
+        using var relay = await client.GetAsync(new Uri("/gw/live-relay/v1/changes", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, relay.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, relay.StatusCode);
     }
 
     [Fact]

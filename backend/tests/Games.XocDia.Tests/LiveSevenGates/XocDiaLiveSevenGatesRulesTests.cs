@@ -1,5 +1,4 @@
 using System.Globalization;
-using Games.XocDia.Live;
 using Games.XocDia.LiveSevenGates;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
@@ -140,12 +139,13 @@ public sealed class XocDiaLiveSevenGatesRulesTests
     [Fact]
     public void The_six_gates_Sunwins_306_has_keep_its_numbers()
     {
-        Assert.Equal((short)XocDiaLiveGate.Even, (short)XocDiaLiveSevenGate.Even);
-        Assert.Equal((short)XocDiaLiveGate.Odd, (short)XocDiaLiveSevenGate.Odd);
-        Assert.Equal((short)XocDiaLiveGate.RedX4, (short)XocDiaLiveSevenGate.FourRed);
-        Assert.Equal((short)XocDiaLiveGate.WhiteX4, (short)XocDiaLiveSevenGate.FourWhite);
-        Assert.Equal((short)XocDiaLiveGate.RedX3, (short)XocDiaLiveSevenGate.ThreeRed);
-        Assert.Equal((short)XocDiaLiveGate.WhiteX3, (short)XocDiaLiveSevenGate.ThreeWhite);
+        // The numbers Sunwin's Xóc Đĩa Live stored its six gates under, kept for the gen-B version's rows.
+        Assert.Equal(1, (short)XocDiaLiveSevenGate.Even);
+        Assert.Equal(2, (short)XocDiaLiveSevenGate.Odd);
+        Assert.Equal(3, (short)XocDiaLiveSevenGate.FourRed);
+        Assert.Equal(4, (short)XocDiaLiveSevenGate.FourWhite);
+        Assert.Equal(5, (short)XocDiaLiveSevenGate.ThreeRed);
+        Assert.Equal(6, (short)XocDiaLiveSevenGate.ThreeWhite);
     }
 
     [Fact]

@@ -1,11 +1,7 @@
 using System.Globalization;
-using System.Net.WebSockets;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live;
-using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
@@ -343,7 +339,7 @@ public sealed class LiveLightningTests(PostgresFixture fixture)
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // The fake Dealer and the C5 feed
+    // The fake Dealer
     // -----------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -359,152 +355,6 @@ public sealed class LiveLightningTests(PostgresFixture fixture)
             $"SELECT lightning || ' ' || (CASE WHEN locked_at IS NOT NULL THEN 't' ELSE 'f' END) FROM game.live_round WHERE game_id = 435 AND session_id = {played.SessionId.ToString(CultureInfo.InvariantCulture)}"));
     }
 
-    /// <summary>
-    /// The C5 feed of a lightning table, as captured from Roulette C5 (17/11): the history rows carry their multipliers; a round's betting
-    /// frames none, its 'locked' frames them (here '{}' first, then the numbers), its 'result' frame the result and them, its 104 the result
-    /// alone. The round is recorded locked, and its result with the result frame's multipliers; the 104 is not used; a history row without
-    /// multipliers is not recorded; a result frame without them is not either, and the 'starting' frame that carries them is.
-    /// </summary>
-    [Fact]
-    public async Task The_C5_feed_records_a_lightning_tables_lock_and_its_results_with_their_own_multipliers()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var upstream = await FakeLiveUpstream.StartAsync(RouletteRounds);
-        var (feed, game) = Feed(db, upstream, 435, "77886", "roul_77886");
-        using var stop = new CancellationTokenSource();
-        var running = feed.ServeAsync(game, "token", stop.Token);
-
-        try
-        {
-            await WaitAsync(db, "SELECT count(*) FROM game.live_round WHERE game_id = 435 AND phase = 2", 3);
-        }
-        finally
-        {
-            await StopAsync(stop, running);
-        }
-
-        Assert.Equal(
-            "900000:7|straight:7=50:t 900001:19|straight:15=40,straight:5=200:t 900002:5|straight:9=88:t",
-            await db.ScalarAsync<string>(
-                """
-                SELECT string_agg(session_id || ':' || result_raw || ':' || (CASE WHEN locked_at IS NOT NULL THEN 't' ELSE 'f' END), ' ' ORDER BY session_id)
-                  FROM game.live_round WHERE game_id = 435 AND phase = 2
-                """));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE game_id = 435 AND session_id = 899999"));
-    }
-
-    /// <summary>
-    /// Baccarat Long Bảo's frames (capture of 17/11), were it a lightning table: '{}' on every betting frame — no lock, our round may open —;
-    /// '{}' on the first 'locked' frame and the multiplier a second later; its result holds the separator of its own.
-    /// </summary>
-    [Fact]
-    public async Task The_C5_feed_takes_no_betting_frame_for_a_lock_and_a_late_multiplier_for_the_round_s_own()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var betting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var upstream = await FakeLiveUpstream.StartAsync((socket, ready, ct) => LongBaoRound(socket, ready, betting.Task, ct));
-        var (feed, game) = Feed(db, upstream, 328, "77779", "bacca_77779");
-        using var stop = new CancellationTokenSource();
-        var running = feed.ServeAsync(game, "token", stop.Token);
-
-        try
-        {
-            await WaitAsync(db, "SELECT count(*) FROM game.live_round WHERE game_id = 328 AND session_id = 242741", 1);
-            await Task.Delay(500, Ct); // the second betting frame read too
-            Assert.Equal("1 - - f", await LongBaoAsync(db));
-            betting.SetResult();
-            await WaitAsync(db, "SELECT count(*) FROM game.live_round WHERE game_id = 328 AND phase = 2", 1);
-        }
-        finally
-        {
-            betting.TrySetResult();
-            await StopAsync(stop, running);
-        }
-
-        Assert.Equal("2 s1v11-s1v4-s2v2|s4v1-s2v2-s1v3|tie::9|either_pair=20 either_pair=20 t", await LongBaoAsync(db));
-    }
-
-    /// <summary>Any 101 state but 'betting' is past the Dealer's lock — one not known yet too (a brake fails closed); no state says nothing.</summary>
-    [Theory]
-    [InlineData("betting", false)]
-    [InlineData("locked", true)]
-    [InlineData("waiting", true)]
-    [InlineData("result", true)]
-    [InlineData("starting", true)]
-    [InlineData("showResults", true)]
-    [InlineData("dealing", true)]
-    [InlineData(null, false)]
-    public void A_frame_past_betting_is_a_lock_whatever_its_state_is_called(string? state, bool locked)
-    {
-        var frame = state is null ? """{"code":101,"roundNumber":1}""" : $$"""{"code":101,"roundNumber":1,"state":"{{state}}"}""";
-        using var document = System.Text.Json.JsonDocument.Parse(frame);
-
-        Assert.Equal(locked, C5FeedClient.IsLocked(document.RootElement));
-    }
-
-    private static async Task RouletteRounds(WebSocket socket, Action ready, CancellationToken cancellationToken)
-    {
-        using var sending = new SemaphoreSlim(1, 1);
-        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
-        foreach (var frame in new[]
-                 {
-                     """{"code":100,"roundNumber":900001,"roundId":"r-900001","state":"betting","history":[{"roundId":"r-900000","roundNumber":900000,"result":"7","multipliers":{"straight:7":50}},{"roundId":"r-899999","roundNumber":899999,"result":"3"}]}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"betting","timer":30,"dealerName":"SAPPHIRE"}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"locked","timer":0,"multipliers":{}}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"locked","timer":0,"multipliers":{"straight:5":200,"straight:15":40}}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"waiting","timer":0,"multipliers":{"straight:5":200,"straight:15":40}}""",
-                     """{"code":104,"roundId":"r-900001","tableId":"77886","result":"0","win_options":["straight:0"],"win":{}}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"result","timer":0,"result":"19","multipliers":{"straight:5":200,"straight:15":40}}""",
-                     """{"code":101,"roundNumber":900001,"roundId":"r-900001","state":"starting","timer":0,"result":"19","multipliers":{"straight:5":200,"straight:15":40}}""",
-                     """{"code":101,"roundNumber":900002,"roundId":"r-900002","state":"betting","timer":30,"dealerName":"SAPPHIRE"}""",
-                     """{"code":101,"roundNumber":900002,"roundId":"r-900002","state":"locked","timer":0,"multipliers":{"straight:9":88}}""",
-                     """{"code":101,"roundNumber":900002,"roundId":"r-900002","state":"result","timer":0,"result":"5"}""",
-                     """{"code":101,"roundNumber":900002,"roundId":"r-900002","state":"starting","timer":0,"result":"5","multipliers":{"straight:9":88}}""",
-                 })
-        {
-            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
-        }
-
-        ready();
-        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
-        {
-        }
-    }
-
-    private static async Task LongBaoRound(WebSocket socket, Action ready, Task betting, CancellationToken cancellationToken)
-    {
-        using var sending = new SemaphoreSlim(1, 1);
-        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
-        await FakeLiveUpstream.SendAsync(sending, socket,
-            """{"code":101,"roundNumber":242741,"roundId":"77779-1","state":"betting","timer":30,"dealerName":"Mai","multipliers":{}}""", cancellationToken);
-        await FakeLiveUpstream.SendAsync(sending, socket,
-            """{"code":101,"roundNumber":242741,"roundId":"77779-1","state":"betting","timer":29,"dealerName":"Mai","multipliers":{}}""", cancellationToken);
-        await betting.WaitAsync(cancellationToken);
-        foreach (var frame in new[]
-                 {
-                     """{"code":101,"roundNumber":242741,"roundId":"77779-1","state":"locked","timer":0,"multipliers":{}}""",
-                     """{"code":101,"roundNumber":242741,"roundId":"77779-1","state":"locked","timer":0,"multipliers":{"either_pair":20}}""",
-                     """{"code":101,"roundNumber":242741,"roundId":"77779-1","state":"result","timer":0,"result":"s1v11-s1v4-s2v2|s4v1-s2v2-s1v3|tie::9","multipliers":{"either_pair":20}}""",
-                 })
-        {
-            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
-        }
-
-        ready();
-        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
-        {
-        }
-    }
-
-    private static (C5FeedClient Feed, C5GameOptions Game) Feed(TestDatabase db, FakeLiveUpstream upstream, int gameId, string table, string serverGameId) =>
-        (new C5FeedClient(
-             new LiveRoundStore(db.App),
-             SunwinProxy.From(null),
-             new LiveConfigResolver(new ServiceCollection().AddHttpClient().BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), NullLogger<LiveConfigResolver>.Instance),
-             TimeProvider.System,
-             NullLogger<C5FeedClient>.Instance),
-         new C5GameOptions(gameId, "test", table, serverGameId, upstream.Url.ToString(), "", "", "", "", false, Jackpot: null, HasLightning: true));
-
     private static async Task WaitAsync(TestDatabase db, string count, long least)
     {
         for (var waited = TimeSpan.Zero; await db.ScalarAsync<long>(count) < least; waited += TimeSpan.FromMilliseconds(100))
@@ -513,26 +363,6 @@ public sealed class LiveLightningTests(PostgresFixture fixture)
             await Task.Delay(100, Ct);
         }
     }
-
-    private static async Task StopAsync(CancellationTokenSource stop, Task running)
-    {
-        await stop.CancelAsync();
-        try
-        {
-            await running.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        }
-        catch (OperationCanceledException)
-        {
-            // The feed ends with its cancellation.
-        }
-    }
-
-    private static Task<string> LongBaoAsync(TestDatabase db) =>
-        db.ScalarAsync<string>(
-            """
-            SELECT phase || ' ' || coalesce(result_raw, '-') || ' ' || coalesce(lightning, '-') || ' ' || (CASE WHEN locked_at IS NOT NULL THEN 't' ELSE 'f' END)
-              FROM game.live_round WHERE game_id = 328 AND session_id = 242741
-            """);
 
     private static Task<string> MirrorAsync(TestDatabase db, LiveWorld world, long session) =>
         db.ScalarAsync<string>(

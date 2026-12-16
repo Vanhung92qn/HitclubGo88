@@ -292,20 +292,17 @@ internal static class XocDiaC5VirtualPlan
 
 /// <summary>
 /// A C5 Xóc Đĩa version's virtual table on this host: the plan of each of our rounds, drawn once and shared by every page and the guests' chat.
-/// Off ⇒ nothing. For Xóc Đĩa Jackpot (329) it is also what the core asks, as a round closes, of the guests it showed (<see cref="ILiveShownStakes"/>):
-/// the upstream's pop on the round is shared among our players and them, by stake, as 305's and 306's (the owner, 2026-11-18).
+/// Off ⇒ nothing.
 /// </summary>
-internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> crowd, IBotKnobs? knobs = null) : ILiveShownStakes
+internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> crowd, IBotKnobs? knobs = null)
     where TVersion : IXocDiaC5Version
 {
-    /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result (306's).</summary>
+    /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result.</summary>
     public const int PlansKept = 4;
 
     private readonly Lock _lock = new();
-    private readonly Dictionary<long, Drawn> _plans = [];
+    private readonly Dictionary<long, XocDiaC5VirtualRound> _plans = [];
     private readonly Queue<long> _drawn = new();
-
-    public short GameId => TVersion.Table.GameId;
 
     /// <summary>The guests' money on each gate of <paramref name="round"/> and their number as shown at <paramref name="now"/>; none while off.</summary>
     public (IReadOnlyDictionary<short, long> Totals, int Players) ShownAt(LiveBetRoundRecord round, DateTimeOffset now)
@@ -329,8 +326,7 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
 
     /// <summary>
     /// Draws <paramref name="round"/>'s plan once on this host — its guests as they stood when it opened, betting as often as the bot settings
-    /// said as it was drawn — and keeps it for <see cref="PlansKept"/> rounds: what every page is shown of it and what its close is told. None
-    /// while off, or while this host cannot draw the guests yet (<see cref="XocDiaC5Crowd{TVersion}.Ready"/>): nothing is kept then, so no round
+    /// said as it was drawn — and keeps it for <see cref="PlansKept"/> rounds: what every page is shown of it. None while off, or while this host cannot draw the guests yet (<see cref="XocDiaC5Crowd{TVersion}.Ready"/>): nothing is kept then, so no round
     /// is remembered without the guests other hosts show. The same round gives the same plan on every host (pure, seeded by its number).
     /// </summary>
     public XocDiaC5VirtualRound? Draw(LiveBetRoundRecord round)
@@ -345,7 +341,7 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
         {
             if (_plans.TryGetValue(round.Id, out var kept))
             {
-                return kept.Plan;
+                return kept;
             }
         }
 
@@ -354,21 +350,21 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
             return null;
         }
 
-        // Out of the lock: the close asks it inside a transaction, and must never wait on a draw.
+        // Out of the lock: a page's tell never waits on a draw.
         var guests = crowd.GuestsAt(round.OpensAt);
         var plan = XocDiaC5VirtualPlan.ForRound(
             round.SessionId,
             round.ClosesAt - round.OpensAt,
             guests,
-            LiveBotKnobs.BetChance(knobs?.Now(GameId), XocDiaC5VirtualPlan.BetChance));
+            LiveBotKnobs.BetChance(knobs?.Now(TVersion.Table.GameId), XocDiaC5VirtualPlan.BetChance));
         lock (_lock)
         {
             if (_plans.TryGetValue(round.Id, out var drawnMeanwhile))
             {
-                return drawnMeanwhile.Plan;
+                return drawnMeanwhile;
             }
 
-            _plans[round.Id] = new Drawn(plan, guests);
+            _plans[round.Id] = plan;
             _drawn.Enqueue(round.Id);
             while (_drawn.Count > PlansKept)
             {
@@ -379,96 +375,5 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
         }
     }
 
-    /// <summary>
-    /// The core, inside its close's transaction: the guests' stakes this table showed on the Dealer's round <paramref name="sessionId"/> — all
-    /// its chips, every one down before our close (<see cref="XocDiaC5VirtualPlan.LastShare"/>) — one line a guest and gate. None when the table
-    /// shows no guest now (off, or the bot settings hide them: the pages show none at the close); null when this host drew no plan for the round
-    /// (it restarted, it could not draw the guests yet): a pop of the round then pays nothing rather than on a guess. Memory only, a short lock.
-    /// </summary>
-    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
-    {
-        if (!Showing())
-        {
-            return [];
-        }
-
-        Drawn? shown;
-        lock (_lock)
-        {
-            shown = _plans.Values.FirstOrDefault(drawn => drawn.Plan.SessionId == sessionId);
-        }
-
-        return shown is null ? null : StakesOf(shown.Plan, shown.Guests);
-    }
-
-    /// <summary>A plan's chips, one line a guest and gate, by the names of <paramref name="guests"/> it was drawn from (pure).</summary>
-    internal static IReadOnlyList<LiveShownStake> StakesOf(XocDiaC5VirtualRound plan, IReadOnlyList<XocDiaC5Guest> guests)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        ArgumentNullException.ThrowIfNull(guests);
-        var names = new Dictionary<long, string>();
-        foreach (var guest in guests)
-        {
-            names.TryAdd(guest.PlayerId, guest.DisplayName);
-        }
-
-        return [.. plan.Bets.GroupBy(bet => (bet.PlayerId, bet.Gate))
-            .Select(chips => new LiveShownStake(chips.Key.PlayerId, names[chips.Key.PlayerId], chips.Key.Gate, chips.Sum(bet => bet.Amount)))];
-    }
-
-    private bool Showing() => crowd.Enabled && LiveBotKnobs.Shown(knobs?.Now(GameId));
-
-    /// <summary>A round's plan as drawn here, and the guests it was drawn from (their names, for the close).</summary>
-    private sealed record Drawn(XocDiaC5VirtualRound Plan, IReadOnlyList<XocDiaC5Guest> Guests);
-}
-
-/// <summary>
-/// Xóc Đĩa Jackpot's virtual table follows our rounds on EVERY host (the core's B2, 2026-11-18): once a second it draws the plan of our newest
-/// round on the table this host reads — whether or not a page or the guests' chat asks —, so whichever host holds the game's lease can tell
-/// the close what its table showed (<see cref="XocDiaC5VirtualTable{TVersion}.AtClose"/>). Memory only; off with the virtual table.
-/// </summary>
-internal sealed class XocDiaC5GuestFollower<TVersion>(
-    XocDiaC5BotOptions<TVersion> options,
-    XocDiaC5VirtualTable<TVersion> table,
-    ILiveBetDesk desk,
-    TimeProvider time,
-    ILogger<XocDiaC5GuestFollower<TVersion>> logger) : BackgroundService
-    where TVersion : IXocDiaC5Version
-{
-    public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!options.Enabled)
-        {
-            return;
-        }
-
-        var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
-        using var timer = new PeriodicTimer(Tick, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
-        {
-            try
-            {
-                Follow(table, desk.TableOf(TVersion.Table.GameId));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-            {
-                if (failures.TryWrite(out var heldBack))
-                {
-                    XocDiaC5Log.FollowFailed(logger, ex, TVersion.Table.Name, heldBack);
-                }
-            }
-        }
-    }
-
-    /// <summary>One look: the plan of our newest round on <paramref name="view"/>, drawn if this host has not drawn it yet.</summary>
-    internal static void Follow(XocDiaC5VirtualTable<TVersion> table, LiveTableView? view)
-    {
-        ArgumentNullException.ThrowIfNull(table);
-        if (view?.Table.Round is { } round)
-        {
-            table.Draw(round);
-        }
-    }
+    private bool Showing() => crowd.Enabled && LiveBotKnobs.Shown(knobs?.Now(TVersion.Table.GameId));
 }

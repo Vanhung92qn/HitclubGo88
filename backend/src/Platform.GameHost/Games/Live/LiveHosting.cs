@@ -32,8 +32,8 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
             .Where(game => catalog.RulesOf(game) is not null)
             .Select(game => new LiveRoundDriver(
                 store, game, options.TimingOf(game), time, logger, Environment.MachineName, LeaseTiming.Production,
-                // Only a jackpot game (305, 306) whose rules pop decides pops and keeps its guests at close (§5.14): a lane's registration
-                // for another game is ignored — the tables hold pops and guests to those two (review of live-core-4, L4).
+                // Only a jackpot game (LiveJackpotStore.Games) whose rules pop decides pops and keeps its guests at close (§5.14): a lane's
+                // registration for another game is ignored — the tables hold pops and guests to those games (review of live-core-4, L4).
                 HasJackpot(catalog, game) ? jackpot : null,
                 HasJackpot(catalog, game) ? shown.LastOrDefault(table => table.GameId == game) : null,
                 // A game whose rules say why a result does not read (live-core-12): its freezes for an unreadable result log the code.

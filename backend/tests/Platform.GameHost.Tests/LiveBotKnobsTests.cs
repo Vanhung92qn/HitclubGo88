@@ -1,20 +1,15 @@
 using System.Globalization;
 using Games.BauCua.Live;
-using Games.XocDia.Live;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
-using Platform.GameHost.Games.TaiXiu.Live;
-using Platform.GameHost.Games.XocDia.Live;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live.Money;
-using Platform.Infrastructure.Games.XocDia.Live;
 
 namespace Platform.GameHost.Tests;
 
@@ -65,8 +60,6 @@ public sealed class LiveBotKnobsTests
 
         // The seed's share is the very constant of the pages: a host on the seed draws every plan as before.
         Assert.Equal(BauCuaLiveVirtualPlan.BetChance, LiveBotKnobs.BetChance(seed, BauCuaLiveVirtualPlan.BetChance));
-        Assert.Equal(XocDiaLiveVirtualPlan.BetChance, LiveBotKnobs.BetChance(seed, XocDiaLiveVirtualPlan.BetChance));
-        Assert.Equal(TaiXiuLiveVirtualPlan.BetChance, LiveBotKnobs.BetPercent(seed, TaiXiuLiveVirtualPlan.BetChance));
     }
 
     [Fact]
@@ -126,36 +119,12 @@ public sealed class LiveBotKnobsTests
         Assert.Empty(BauCuaLiveVirtualPlan.ForRound(861_818, window, guests, betChance: 0).Bets);
         Assert.Equal(guests.Count, BauCuaLiveVirtualPlan.ForRound(861_818, window, guests, betChance: 1).Bets.Select(bet => bet.PlayerId).Distinct().Count());
 
-        IReadOnlyList<TaiXiuLiveGuestName> named = [.. guests.Select(guest => new TaiXiuLiveGuestName(guest.PlayerId, guest.DisplayName))];
-        Assert.Empty(TaiXiuLiveVirtualPlan.ForRound(861_818, window, named, betChance: 0));
-        Assert.Equal(named.Count, TaiXiuLiveVirtualPlan.ForRound(861_818, window, named, betChance: 100).Select(bet => bet.PlayerId).Distinct().Count());
-
         // A C5 table shows nothing while its game hides its bots.
         var knobs = new TestBotKnobs();
         var table = new BauCuaLiveVirtualTable(new BauCuaLiveCrowd(new BauCuaLiveBotOptions { Enabled = true }, CrowdUses.None, Vietnam), knobs);
         Assert.NotNull(table.PlanOf(Round(BauCuaLiveRules.Id)));
         knobs.InForce[Game] = TestBotKnobs.Seed(Game) with { Visible = false };
         Assert.Null(table.PlanOf(Round(BauCuaLiveRules.Id)));
-    }
-
-    [Fact]
-    public void Xoc_dia_live_draws_a_round_without_guests_while_hidden_and_its_close_knows_it_showed_none()
-    {
-        var knobs = new TestBotKnobs();
-        var table = XocDiaTable(knobs);
-        knobs.InForce[XocDiaLiveRules.LiveGameId] = TestBotKnobs.Seed(XocDiaLiveRules.LiveGameId) with { Visible = false };
-        var hidden = table.RoundOf(Round(XocDiaLiveRules.LiveGameId, id: 7, sessionId: 2_585_954))!;
-        Assert.Empty(hidden.Bets);
-        // Known, not unknown: a Sunwin pop on the round is shared by the players alone.
-        Assert.Empty(table.AtClose(2_585_954)!);
-
-        // Shown again, the next round's guests bet — every one, at the settings' 100 %.
-        knobs.InForce[XocDiaLiveRules.LiveGameId] = TestBotKnobs.Seed(XocDiaLiveRules.LiveGameId) with { BetPercent = 100 };
-        var shown = table.RoundOf(Round(XocDiaLiveRules.LiveGameId, id: 8, sessionId: 2_585_955))!;
-        Assert.NotEmpty(shown.Bets);
-        Assert.NotEmpty(table.AtClose(2_585_955)!);
-        var all = XocDiaTable(new TestBotKnobs()).GuestsAt(Opens);
-        Assert.Equal(all.Count, shown.Bets.Select(bet => bet.PlayerId).Distinct().Count());
     }
 
     [Fact]
@@ -202,35 +171,6 @@ public sealed class LiveBotKnobsTests
         Assert.Equal(shown.Select(winner => winner.Amount), hiddenThenShown.Select(winner => winner.Amount));
     }
 
-    [Fact]
-    public void The_sunwin_pages_guests_chat_by_the_settings_switch_once_their_compose_line_is_gone()
-    {
-        var time = TimeProvider.System;
-        var clock = new LiveChatClock(time, Vietnam);
-        var knobs = new TestBotKnobs();
-
-        // The table mounted, its chat switch no longer in compose: off without settings, as before; on with the seed's.
-        var taiXiu = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(enabled: true, chatEnabled: false, 20), time, clock, NullLogger.Instance, new Random(3), knobs);
-        var xocDia = new XocDiaLiveBotChatter(new XocDiaLiveBotOptions { Enabled = true }, time, clock, NullLogger.Instance, new Random(3), knobs);
-        Assert.False(taiXiu.Enabled);
-        Assert.False(xocDia.Enabled);
-        knobs.InForce[TaiXiuLiveNarrator.GameId] = TestBotKnobs.Seed(TaiXiuLiveNarrator.GameId);
-        knobs.InForce[XocDiaLiveRules.LiveGameId] = TestBotKnobs.Seed(XocDiaLiveRules.LiveGameId);
-        Assert.True(taiXiu.Enabled);
-        Assert.True(xocDia.Enabled);
-        Assert.True(taiXiu.Talks(() => false));
-
-        // Hidden, or told not to talk to nobody while nobody watches.
-        knobs.InForce[TaiXiuLiveNarrator.GameId] = TestBotKnobs.Seed(TaiXiuLiveNarrator.GameId) with { TalkUnwatched = false };
-        Assert.False(taiXiu.Talks(() => false));
-        Assert.True(taiXiu.Talks(() => true));
-        knobs.InForce[XocDiaLiveRules.LiveGameId] = TestBotKnobs.Seed(XocDiaLiveRules.LiveGameId) with { Visible = false };
-        Assert.False(xocDia.Enabled);
-
-        // The table off in compose: nothing the settings say turns it on.
-        Assert.False(new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(enabled: false, chatEnabled: false, 20), time, clock, NullLogger.Instance, new Random(3), knobs).Enabled);
-    }
-
     // A call of Ann's chips (second 3) and her reaction to the Dealer's two chickens (second 46), the pace reading `knobs`.
     private static (string Call, string Reaction) Reactions(Random random, Func<BotGameSettings?> knobs)
     {
@@ -257,21 +197,6 @@ public sealed class LiveBotKnobsTests
 
     private static LiveBetRoundRecord Round(short gameId, long id = 7, long sessionId = 861_818) =>
         new(id, gameId, sessionId, LiveBetRoundStatus.Open, Opens, Opens.AddSeconds(47), Opens.AddSeconds(50), null, null, null, null, null);
-
-    private static XocDiaLiveVirtualTable XocDiaTable(TestBotKnobs knobs)
-    {
-        var uses = CrowdUses.From(new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                [CrowdUses.ReserveKey] = "400",
-                [$"{CrowdUses.UsesKey}:306:Guests:Size"] = "60",
-                [$"{CrowdUses.UsesKey}:306:Guests:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
-            })
-            .Build());
-        var crowd = new XocDiaLiveCrowd(new XocDiaLiveBotOptions { Enabled = true }, uses, Vietnam);
-        crowd.Know([.. Enumerable.Range(1, 1_000).Select(i => new XocDiaLiveCrowdName(5_000 + i, DateTimeOffset.UnixEpoch, "khách " + i.ToString(CultureInfo.InvariantCulture)))]);
-        return new XocDiaLiveVirtualTable(crowd, knobs);
-    }
 
     /// <summary>A random source whose every draw is <paramref name="value"/> (within its range) and every fraction 0.</summary>
     private sealed class Fixed(int value) : Random

@@ -1,6 +1,5 @@
 using Platform.Api;
 using Platform.Api.Dialects;
-using Platform.Api.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Hosting.Modules;
 
@@ -19,7 +18,6 @@ IApiModule[] modules =
     new ApiFrameModule(),
     // The client's REST, on the wire of the portal this API runs for: chosen once, here (RestDialects).
     .. builder.Configuration.RestModules(),
-    new LiveRelayApiModule(),
 ];
 builder.AddModules(modules);
 

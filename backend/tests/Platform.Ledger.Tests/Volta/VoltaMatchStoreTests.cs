@@ -7,7 +7,7 @@ namespace Platform.Ledger.Tests.Volta;
 /// <summary>
 /// What the Volta pages show of the provider's matches (V457; docs/THIET-KE-VOLTA.md §B.5.5), on the real database as the runtime role
 /// writes it: a match recorded and read back; a later sighting that leaves a value out keeps what is known; a sighting that changes nothing
-/// writes nothing; the feed row (player page, last frame, Volta S's jackpot); the week's sweep; and the table's own checks.
+/// writes nothing; the feed row (player page, last frame); the week's sweep; and the table's own checks.
 /// </summary>
 public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
 {
@@ -40,7 +40,6 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
         Assert.Equal("https://cdn/1-abc/x.m3u8", match.VideoLink);
         Assert.Equal(("6ad3c6ba", "_{1,0}_"), (match.Hash, match.ResultCode));
         Assert.Equal("""{"5": ["W", "L"]}""", match.HeadToHeadJson);
-        Assert.Empty(await store.ReadNewestAsync(325, 10, Ct));
     }
 
     [Fact]
@@ -59,21 +58,18 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_feed_row_keeps_the_player_page_the_last_frame_and_the_jackpot()
+    public async Task The_feed_row_keeps_the_player_page_and_the_last_frame()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var store = new VoltaMatchStore(db.App);
-        Assert.Null(await store.ReadFeedAsync(325, Ct));
+        Assert.Null(await store.ReadFeedAsync(313, Ct));
 
-        await store.RecordFrameAsync(325, "https://player.example", Ct);
-        await store.RecordFrameAsync(325, null, Ct);
-        await store.RecordJackpotAsync(325, 123_456_789, "1,2,3,4,5", true, Ct);
+        await store.RecordFrameAsync(313, "https://player.example", Ct);
+        await store.RecordFrameAsync(313, null, Ct);
 
-        var feed = await store.ReadFeedAsync(325, Ct);
+        var feed = await store.ReadFeedAsync(313, Ct);
         Assert.NotNull(feed);
         Assert.Equal("https://player.example", feed.VideoBase);
-        Assert.Equal((123_456_789L, "1,2,3,4,5", true), (feed.JackpotAmount, feed.JackpotSlots, feed.JackpotWon));
-        Assert.NotNull(feed.JackpotSeenAt);
     }
 
     [Fact]
@@ -117,9 +113,14 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
         var game = await Assert.ThrowsAsync<PostgresException>(() =>
             store.RecordMatchAsync(VoltaMatchSighting.Of(320, 1, "A", "B", Start, null, null, null, null, null, null, null)!, Ct));
         Assert.Equal(PostgresErrorCodes.CheckViolation, game.SqlState);
-        var reels = await Assert.ThrowsAsync<PostgresException>(() => store.RecordJackpotAsync(325, 1, "1,2,3,4,6", false, Ct));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, reels.SqlState);
-        var four = await Assert.ThrowsAsync<PostgresException>(() => store.RecordJackpotAsync(325, 1, "1,2,3,4", false, Ct));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, four.SqlState);
+        // The jackpot columns as the relay's writer keeps them: five reels of one to five.
+        await using var connection = await db.App.OpenConnectionAsync(Ct);
+        foreach (var slots in new[] { "1,2,3,4,6", "1,2,3,4" })
+        {
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            var reels = await Assert.ThrowsAsync<PostgresException>(
+                () => store.On(connection, transaction).RecordJackpotAsync(313, 1, slots, false, Start, Ct));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, reels.SqlState);
+        }
     }
 }

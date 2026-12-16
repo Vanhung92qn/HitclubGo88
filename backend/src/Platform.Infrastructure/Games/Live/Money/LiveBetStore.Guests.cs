@@ -4,8 +4,8 @@ using NpgsqlTypes;
 namespace Platform.Infrastructure.Games.Live.Money;
 
 /// <summary>
-/// What a live table's virtual table showed of its guests as a round closed (docs/THIET-KE-LIVE.md §5.14): a Sunwin pop on the round is
-/// shared among our players AND these guests, by stake. The lane gives it (305, 306), registered in its catalog line; the round driver of
+/// What a live table's virtual table showed of its guests as a round closed (docs/THIET-KE-LIVE.md §5.14): an upstream pop on the round is
+/// shared among our players AND these guests, by stake. The lane gives it (324, 327), registered in its catalog line; the round driver of
 /// the host holding the game's lease asks it inside the close's transaction.
 /// </summary>
 public interface ILiveShownStakes

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Games.XocDia.C5;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -7,7 +6,6 @@ using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
-using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -17,8 +15,8 @@ using Platform.Ledger.Tests.TaiXiu;
 namespace Platform.Ledger.Tests.Live.Money;
 
 /// <summary>
-/// The C5 jackpot's steps B1 and B2 (the owner, 2026-11-17 and 2026-11-18: shared as 305/306): a C5 jackpot table (Baccarat 324, Tài Xỉu JP
-/// 327, the two-tier Xóc Đĩa JP 329) pays its pops like Sunwin 305/306, but the pool is the amount the round froze at its RESULT (<c>jackpot_amount_at_result</c>, the progressive meter at the lock), NOT
+/// The C5 jackpot's steps B1 and B2 (the owner, 2026-11-17 and 2026-11-18: shared by stake): a C5 jackpot table (Baccarat 324, Tài Xỉu JP
+/// 327) pays its pops on the popped gates, the pool the amount the round froze at its RESULT (<c>jackpot_amount_at_result</c>, the progressive meter at the lock), NOT
 /// the amount it opened with — the meter ticked up through the betting, so open and result differing is normal and no "amounts disagree"
 /// (<see cref="LiveJackpotPoolSource.ResultAmount"/>). The pop records that pool as its jackpot, shares it on the popped gates by stake, the
 /// players paid and the guests shown, and the reconciliation is clean. On a real PostgreSQL, as the runtime role.
@@ -95,91 +93,8 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Step B2, on Xóc Đĩa JP 329's own rules: a MINOR pop — its round as the live pop of 18/11 (the GRAND's meter 382,673,580 when it opened,
-    /// slot "minorJP,minorJP,minorJP,4_red", bowl "4", the 104's pool 45,473,620) — pays the MINOR's pool on the bonus gate 4 Đỏ by stake,
-    /// not the GRAND meter it opened with; Chẵn, a winning gate too, is no popped gate.
-    /// </summary>
-    [Fact]
-    public async Task A_two_tier_pop_pays_the_popped_tiers_pool_on_the_bonus_gate_not_the_grand_meter_it_opened_with()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await C5World.CreateAsync(db, new LiveRulesCatalog().RulesOf(329)!);
-        var fourRed = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.FourRed);
-        var even = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.Even);
-        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
-        var carol = await world.Players.PlayerAsync(1_000_000, Ct);
-
-        var round = await world.OpenAsync(862_022, openMeter: 382_673_580);
-        await world.BetAsync(round.Id, (alice, fourRed, 300_000), (carol, even, 200_000));
-        var house = await world.HouseCapitalAsync();
-        await world.CloseAsync(round.Id, [new(7, "khach7", fourRed, 100_000)]);
-        await world.DealerAsync(862_022, "4", "minorJP,minorJP,minorJP,4_red", resultPool: 45_473_620, popped: true);
-
-        var pop = Assert.IsType<LiveJackpotPop>(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
-
-        // The MINOR's pool on 4 Đỏ: alice 300 000 + the guest 100 000 = 400 000 ⇒ alice 3/4, the guest 1/4, nothing left over.
-        Assert.Equal((LiveJackpotReason.Shared, 45_473_620L, 400_000L, 34_105_215L), (pop.Reason, pop.Jackpot!.Value, pop.Staked, pop.Paid));
-        Assert.Equal([fourRed], pop.Gates);
-        Assert.Equal(
-            [(true, alice.Id, 300_000L, 34_105_215L), (false, 7L, 100_000L, 11_368_405L)],
-            pop.Shares.Select(s => (s.Wallet, s.PersonId, s.Stake, s.Won)).OrderByDescending(s => s.Wallet).ThenBy(s => s.PersonId).ToList());
-        Assert.Equal(house - 34_105_215, await world.HouseCapitalAsync());
-
-        // The round settles as the page pays (4 Đỏ 15.5, Chẵn 1.95) and the reconciliation sees nothing wrong.
-        Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
-        Assert.Equal(1_000_000 - 300_000 + 34_105_215 + 4_650_000, await world.Balance(alice));
-        Assert.Equal(1_000_000 - 200_000 + 390_000, await world.Balance(carol));
-        Assert.DoesNotContain(
-            (await world.ReconcileAsync()).Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// 329's upstream raises its pop flag on a slot of three reels on one NUMBER too, the bowl winning its bonus gate (7 rounds of the prod
-    /// mirror 17–18/11: the slot's multiplier, none of them a pop of
-    /// its history). Such a round pops nothing of ours — no pop, no transfer, no violation — and is no notice of the upstream and the rules
-    /// apart (<see cref="ILiveJackpotRules.FlagIsNotAPop"/>). A slot of one TIER flagged where the bowl does not win the bonus gate is still
-    /// noticed: it may be a pop the rules miss. The control: a flagged tier pop the rules name is no notice either.
-    /// </summary>
-    [Fact]
-    public async Task A_flag_on_a_slot_of_one_number_pops_nothing_and_is_no_notice_but_a_flagged_tier_slot_the_rules_do_not_pop_is()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await C5World.CreateAsync(db, new LiveRulesCatalog().RulesOf(329)!);
-        var odd = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.Odd);
-        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
-
-        // A slot of one number, flagged, the bowl on its gate (Lẻ, "1"): nothing is shared.
-        var round = await world.OpenAsync(71, openMeter: 382_673_580);
-        await world.BetAsync(round.Id, (alice, odd, 100_000));
-        var house = await world.HouseCapitalAsync();
-        await world.CloseAsync(round.Id, []);
-        await world.DealerAsync(71, "1", "2,2,2,odd", resultPool: null, popped: true);
-        Assert.Null(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
-        Assert.Equal(house, await world.HouseCapitalAsync());
-        Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
-
-        // 72: a tier's slot flagged, but the bowl ("2") does not win its bonus gate 4 Đỏ · 73: a tier's pop the rules name.
-        await using (var rounds = db.Admin.CreateCommand(
-            """
-            INSERT INTO game.live_round (game_id, session_id, phase, result_raw, lightning, result_at, result_recorded_at, jackpot_raw, is_jackpot)
-            VALUES (329, 72, 2, '2|', '', now(), now(), 'minorJP,minorJP,minorJP,4_red', true),
-                   (329, 73, 2, '4|', '', now(), now(), 'grandJP,grandJP,grandJP,4_red', true)
-            """))
-        {
-            Assert.Equal(2, await rounds.ExecuteNonQueryAsync(Ct));
-        }
-
-        var report = await world.ReconcileAsync();
-
-        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
-        var apart = report.Notices.Where(n => n.Detail.Contains("Sunwin", StringComparison.Ordinal)).ToList();
-        Assert.Equal([72L], apart.Select(n => n.Subject));
-        Assert.Contains("narrower than Sunwin's", apart[0].Detail, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     /// The game's jackpot start (V434; the lead's review of step B, 2026-11-18). A C5 jackpot table turned on keeps, in the reconciliation's
-    /// two-day window, the rounds its old hosts settled with no decision — prod had 9 of 324, 4 of 327 and 17 of 329 whose Dealer popped —:
+    /// two-day window, the rounds its old hosts settled with no decision — prod had 9 of 324 and 4 of 327 whose Dealer popped —:
     /// they are before the game's start and no violation. The first decision of a host that pays its pops starts it, once; a round settled
     /// after it with no decision is a missed pop, a violation. While the start is not set and the game's rounds settle, a notice says the
     /// check is blind. The start is set once, from not yet to an instant: the runtime role moves it neither on nor back.
@@ -338,10 +253,7 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
             }
 
             var flag = popped ?? ((ILiveJackpotRules)Rules).PoppedGates(result, jackpotRaw) is { Count: > 0 };
-            // A table whose results carry a lightning (329, live-core-15) settles with its slot's, as the feed does.
-            var settled = C5GameOptions.All.Single(game => game.GameId == GameId).SlotLightning is { } lightningOf
-                ? await Mirror.SettleWithLightningAsync(GameId, session, result, lightningOf(jackpotRaw)!, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct)
-                : await Mirror.SettleAsync(GameId, session, result, null, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct);
+            var settled = await Mirror.SettleAsync(GameId, session, result, null, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct);
             Assert.Equal(LiveSettleResult.Settled, settled.Result);
         }
 

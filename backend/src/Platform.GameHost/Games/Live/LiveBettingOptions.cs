@@ -16,13 +16,11 @@ internal sealed class LiveBettingOptions
     public const string SectionName = "Live:Betting";
 
     /// <summary>
-    /// The live games (docs/THIET-KE-LIVE.md §1): the nine, and Đợt Live 2's four — Volta 313, Volta S 325, Baccarat Long Bảo C5 328,
-    /// Roulette C5 435 (live-core-10, with V450), and the gen-B portals' Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (with V587). A game runs
-    /// here only once its lane gives its rules (catalog.RulesOf); a lane never edits this list but with the database's lists, in one step.
-    /// The database's lists (V587) and <see cref="Platform.Infrastructure.Games.Live.LiveFakeFeed.Games"/> hold the same gids
-    /// (LiveGameListTests).
+    /// The live games this line serves (docs/THIET-KE-LIVE.md §1): the C5 tables, Volta 313, and the portals' Live Tài Xỉu 2305 and Live Xóc
+    /// Đĩa 2306 (V587). A game runs here only once its lane gives its rules (catalog.RulesOf). The same gids as
+    /// <see cref="Platform.Infrastructure.Games.Live.LiveFakeFeed.Games"/> (LiveGameListTests).
     /// </summary>
-    public static readonly IReadOnlyList<short> LiveGames = [305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306];
+    public static readonly IReadOnlyList<short> LiveGames = [313, 320, 321, 322, 323, 324, 327, 328, 435, 2305, 2306];
 
     public TimeSpan CloseMargin { get; set; } = LiveRoundTiming.Default.CloseMargin;
 

@@ -23,7 +23,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
         XocDiaC5VirtualTable<TVersion> guests,
-        LiveJackpotStore jackpots,
         TimeProvider time,
         ILogger<XocDiaC5Game<TVersion>> logger)
     {
@@ -31,7 +30,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         ArgumentNullException.ThrowIfNull(catalog);
         Table = TVersion.Table;
         Guests = guests;
-        Jackpots = jackpots;
         Desk = desk;
         Ledger = ledger;
         Database = database;
@@ -51,9 +49,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
     public string WireGameId => Table.WireGameId;
 
     internal ILiveBetDesk Desk { get; }
-
-    /// <summary>The core's jackpot pops (the jackpot page, 329: a player's share at 104, the history 117/118 - read only).</summary>
-    internal LiveJackpotStore Jackpots { get; }
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §6).</summary>
     internal XocDiaC5VirtualTable<TVersion> Guests { get; }
@@ -107,7 +102,4 @@ internal static partial class XocDiaC5Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s bot chat failed; the table goes on without it ({HeldBack} more failures held back)")]
     public static partial void ChatFailed(ILogger logger, Exception exception, string game, long heldBack);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: drawing our round's guests failed; a pop of it may be shared on nobody ({HeldBack} more failures held back)")]
-    public static partial void FollowFailed(ILogger logger, Exception exception, string game, long heldBack);
 }

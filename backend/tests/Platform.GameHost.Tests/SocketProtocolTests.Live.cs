@@ -18,6 +18,12 @@ public sealed partial class SocketProtocolTests
 {
     private const string TaiXiuLivePath = "/ws/tx-live";
 
+    /// <summary>Two games of this test's own on the live page's zone, each on its plugin.</summary>
+    private const short FirstLiveGame = 321;
+    private const short SecondLiveGame = 322;
+    private const string FirstLivePlugin = "FirstLivestreamPlugin";
+    private const string SecondLivePlugin = "SecondLivestreamPlugin";
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -93,20 +99,20 @@ public sealed partial class SocketProtocolTests
     [InlineData(true)]
     public async Task A_live_request_reaches_the_game_of_its_plugin_and_no_other(bool json)
     {
-        var taiXiu = new WatchingGame(LiveWire.TaiXiuGameId, LiveWire.TaiXiuPlugin);
-        var xocDia = new WatchingGame(LiveWire.XocDiaGameId, LiveWire.XocDiaPlugin);
-        await using var host = new FakeHost(commands: () => DualCommands(taiXiu, xocDia));
+        var first = new WatchingGame(FirstLiveGame, FirstLivePlugin);
+        var second = new WatchingGame(SecondLiveGame, SecondLivePlugin);
+        await using var host = new FakeHost(commands: () => DualCommands(first, second));
         using var socket = await host.ConnectAsync(TaiXiuLivePath);
         await SendAsync(socket, LiveLogIn("sg_fake"), json);
         Assert.Equal("""[1,true]""", (await ReceiveAsync(socket, json)).ToJsonString());
         Assert.Equal(100L, (await ReceiveAsync(socket, json))[1]!["cmd"]!.GetValue<long>());
 
         // TXN:61-66: the page's 1950 on its plugin.
-        await SendAsync(socket, Frame(6, LiveWire.Zone, LiveWire.TaiXiuPlugin, new JsonObject { ["cmd"] = DualWire.Subscribe }), json);
+        await SendAsync(socket, Frame(6, LiveWire.Zone, FirstLivePlugin, new JsonObject { ["cmd"] = DualWire.Subscribe }), json);
 
-        Assert.Equal("""[5,{"cmd":1950,"watching":"TaiXiuLivestreamPlugin","gid":305}]""", (await ReceiveAsync(socket, json)).ToJsonString());
-        Assert.Equal("""[5,{"cmd":904,"plugin":"TaiXiuLivestreamPlugin","gid":305}]""", (await ReceiveAsync(socket, json)).ToJsonString());
-        Assert.Equal((1, 0), (taiXiu.Created, xocDia.Created));
+        Assert.Equal("""[5,{"cmd":1950,"watching":"FirstLivestreamPlugin","gid":321}]""", (await ReceiveAsync(socket, json)).ToJsonString());
+        Assert.Equal("""[5,{"cmd":904,"plugin":"FirstLivestreamPlugin","gid":321}]""", (await ReceiveAsync(socket, json)).ToJsonString());
+        Assert.Equal((1, 0), (first.Created, second.Created));
     }
 
     /// <summary>The live LogIn as the page sends it (TXN:95-104).</summary>

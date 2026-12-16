@@ -4,15 +4,14 @@ using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.Live.Money;
 
-/// <summary>A live game's jackpot as its lobby icon shows it: the Sunwin jackpot of its newest Dealer round.</summary>
+/// <summary>A live game's jackpot as its lobby icon shows it: the upstream's jackpot of its newest Dealer round.</summary>
 public sealed record LiveJackpotIcon(short GameId, long Amount);
 
 /// <summary>
-/// The lobby icons' jackpots of the live games with one (<see cref="LiveJackpotStore.Games"/>: Tài Xỉu 305, Xóc Đĩa 306) for
-/// <c>/api100/gameapi/public/jackpot/all</c> (ClientConfigEndpoints.JackpotsAsync; the client reads it once at startup, BEConfigLoaderView.ts:
-/// 461-471). Read, never decided: the amount is the Sunwin jackpot the feed recorded from 1955 (V388, <c>game.live_round.jackpot_amount</c>)
-/// on the game's newest Dealer round that has one — the number the game's own table shows. A game whose switch is closed, or with no such
-/// round yet, has no entry: never a 0 made up.
+/// The lobby icons' jackpots of the live games with one (<see cref="LiveJackpotStore.Games"/>) for <c>/api100/gameapi/public/jackpot/all</c>
+/// (ClientConfigEndpoints.JackpotsAsync; the client reads it once at startup, BEConfigLoaderView.ts:461-471). Read, never decided: the amount
+/// is the upstream's jackpot the relay brought (V388, <c>game.live_round.jackpot_amount</c>) on the game's newest Dealer round that has one —
+/// the number the game's own table shows. A game whose switch is closed, or with no such round yet, has no entry: never a 0 made up.
 /// </summary>
 public sealed class LiveJackpotIcons(NpgsqlDataSource dataSource)
 {

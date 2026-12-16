@@ -38,9 +38,12 @@
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Lobby\BannerPictures.cs" Link="Infrastructure\BannerPictures.cs" />
-    <!-- A relay's receiving server end to end (LiveRelayReceiverEndToEndTests): the live money layer over the receiver, and the mirror's columns. -->
+    <!-- A relay's receiving server end to end (LiveRelayReceiverEndToEndTests): the live money layer over the receiver, the mirror's columns,
+         and the source it reads, as the Sunwin stack serves it. -->
     <Compile Include="..\Platform.Ledger.Tests\Live\Money\LiveWorld.cs" Link="Infrastructure\LiveWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Live\Relay\RelayMirror.cs" Link="Infrastructure\RelayMirror.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Live\Relay\RelaySource.cs" Link="Infrastructure\RelaySource.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Live\Relay\RelaySourceHandler.cs" Link="Infrastructure\RelaySourceHandler.cs" />
   </ItemGroup>
 
 </Project>

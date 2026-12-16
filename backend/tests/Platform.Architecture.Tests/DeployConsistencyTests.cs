@@ -261,14 +261,13 @@ public sealed partial class DeployConsistencyTests
     {
         // A relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): deploy/compose.relay.yml over the production stack. Its worker
         // in Relay mode, each operator switch off by name (the lead's review of step 4), the source and the key from that server's .env alone;
-        // 329 and 435 closing a second earlier, on both colours (Q-R2). Production names no mode — Upstream from Live__Enabled, as before —
-        // and no relay setting.
+        // 435 closing a second earlier, on both colours (Q-R2). Production names no mode — Off — and no relay setting.
         var relay = ReadLines("deploy/compose.relay.yml");
         foreach (var line in new[]
                  {
                      "Live__Mode: \"Relay\"", "Live__Enabled: \"false\"", "Live__Sunwin__Enabled: \"false\"", "Live__Video__Enabled: \"false\"",
                      "Live__Relay__Url: \"${LIVE_RELAY_URL:?LIVE_RELAY_URL is not set}\"", "Live__Relay__Key: \"${LIVE_RELAY_KEY:?LIVE_RELAY_KEY is not set}\"",
-                     "Live__Betting__Games__329__CloseMargin: \"00:00:04\"", "Live__Betting__Games__435__CloseMargin: \"00:00:04\"",
+                     "Live__Betting__Games__435__CloseMargin: \"00:00:04\"",
                  })
         {
             Assert.Single(relay, l => l == line);

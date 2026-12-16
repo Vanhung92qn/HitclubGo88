@@ -6,8 +6,8 @@ namespace Games.XocDia.C5Live;
 /// The rules of Xóc Đĩa Techplay (gid 321, the C5 table 77786; docs/THIET-KE-XOC-DIA-C5.md §3): what a winning gate returns, the stake
 /// included, as the page's bet table shows it — the <c>rate</c> labels of scenes/C5XocDiaLiveScene.scene (…/TableBet/top/Even|Odd/rate
 /// "1:1.96", …/top/2_Red/rate "1:2.55", …/bottom/1_Red|3_Red/rate "1:3.7", …/bottom/0_Red|4_Red/rate "1:14.5"), read as N times the stake
-/// (the owner's XC1 of 2026-11-17; the upstream's own 118 frame pays 3_red so on table 329). Its Dealer's "super win" multipliers are not
-/// paid (XC2 = A). The rest is the page's, shared with 329 (<see cref="XocDiaC5Rules"/>).
+/// (the owner's XC1 of 2026-11-17; the upstream's own 118 frame pays 3_red so on its jackpot table). Its Dealer's "super win" multipliers are
+/// not paid (XC2 = A). The rest is the page's (<see cref="XocDiaC5Rules"/>).
 /// </summary>
 public sealed class XocDiaC5LiveRules : XocDiaC5Rules
 {

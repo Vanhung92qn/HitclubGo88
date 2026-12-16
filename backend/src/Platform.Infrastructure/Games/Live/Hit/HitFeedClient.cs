@@ -9,7 +9,7 @@ namespace Platform.Infrastructure.Games.Live.Hit;
 /// One HITCLUB live-feed WebSocket connection (docs/NHIEM-VU-GAME-LIVESTREAM.md — the third live operator, v.hitclub.dealer).
 /// HITCLUB is a Cocos 2.1.3 client on a different backend (hytsocesk.com), but its live protocol is the SAME readable
 /// array-envelope family as Sunwin (opcode 5 data, 6 zone-plugin, 7 keep-alive), NOT the WASM the engine also ships. So this
-/// is a close cousin of <see cref="SunwinFeedClient"/>: connect, replay the seed's auth frame, subscribe the game's gateway
+/// is a close cousin of Sunwin's own feed client: connect, replay the seed's auth frame, subscribe the game's gateway
 /// plugin on zone <c>MiniGame2</c>, keep-alive every second, and mirror the round (a new session opens, a result settles, and
 /// the initial state's history backfills). Verified live 2026-11-08: the auth frame is
 /// <c>[1,"MiniGame2","","",{"agentId":"1","accessToken":&lt;token&gt;,"reconnect":false}]</c>, the Tài Xỉu gateway speaks

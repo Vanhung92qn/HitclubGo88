@@ -3,15 +3,14 @@ namespace Platform.Core.Live;
 /// <summary>
 /// The pure rules of one live game version (docs/THIET-KE-LIVE.md §5.12): the gates its players bet on, what a bet on each returns
 /// under the Dealer's result as <c>game.live_round</c> stores it, and the limits of a bet. No I/O, no clock, no randomness — the
-/// result comes from the Dealer. A game lane implements it in its family's version folder (305 <c>Games.TaiXiu/Live</c>, 327
-/// <c>Games.TaiXiu/C5Jackpot</c>, 306 <c>Games.XocDia/Live</c>, 321 <c>Games.XocDia/C5Live</c>, 329 <c>Games.XocDia/C5Jackpot</c>,
-/// 323 <c>Games.BauCua/Live</c>, 322 <c>Games.Sicbo/Live</c>, 320 <c>Games.RongHo/Live</c>, 324 <c>Games.Baccarat/Live</c>) and
-/// names it in the catalog the money layer reads. It lives in Platform.Core because a rule project may reference Platform.Core
+/// result comes from the Dealer. A game lane implements it in its family's version folder (327 <c>Games.TaiXiu/C5Jackpot</c>, 321
+/// <c>Games.XocDia/C5Live</c>, 323 <c>Games.BauCua/Live</c>, 322 <c>Games.Sicbo/Live</c>, 320 <c>Games.RongHo/Live</c>, 324
+/// <c>Games.Baccarat/Live</c>…) and names it in the catalog the money layer reads. It lives in Platform.Core because a rule project may reference Platform.Core
 /// alone (Platform.Architecture.Tests).
 /// </summary>
 public interface ILiveRules
 {
-    /// <summary>The client's gid this version is played under (one of the nine).</summary>
+    /// <summary>The client's gid this version is played under.</summary>
     short GameId { get; }
 
     /// <summary>
@@ -47,8 +46,8 @@ public interface ILiveRules
 }
 
 /// <summary>
-/// The jackpot rule of a live game whose Dealer's table has one (Sunwin's Tài Xỉu Live 305 and Xóc Đĩa Live 306, and the C5 jackpot tables
-/// Baccarat 324, Tài Xỉu JP 327 and Xóc Đĩa JP 329; docs/THIET-KE-LIVE.md §5.14): the gates of OUR table a pop is shared on, and where the
+/// The jackpot rule of a live game whose Dealer's table has one (the C5 jackpot tables Baccarat 324 and Tài Xỉu JP 327;
+/// docs/THIET-KE-LIVE.md §5.14): the gates of OUR table a pop is shared on, and where the
 /// pool is read from. The lane's rules implement it beside <see cref="ILiveRules"/>; a game whose rules do not has no jackpot. Pure.
 /// </summary>
 public interface ILiveJackpotRules
@@ -70,15 +69,6 @@ public interface ILiveJackpotRules
     /// meter is not compared with it. The default is Sunwin's; a C5 table's rules say <see cref="LiveJackpotPoolSource.ResultAmount"/>.
     /// </summary>
     LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.OpenAmount;
-
-    /// <summary>
-    /// Whether the upstream's pop flag on this round (<c>is_jackpot</c>) marks something of its slot that is NOT a pop of the jackpot, so the
-    /// rules naming no gate there is expected, not a pop missed. Xóc Đĩa JP 329 raises <c>isJackpot</c> when its slot's three reels show one
-    /// NUMBER and the bowl wins the bonus gate (<c>"5,5,5,1_red"</c> on "1"; 7 rounds of the prod mirror 17–18/11, none in the upstream's pop
-    /// history 117): the slot's multiplier on that gate, no tier — only three reels on one tier's key pop one. Read by the reconciliation's
-    /// notice of the upstream and the rules apart, never by the money: a round pays on <see cref="PoppedGates"/> alone. Default: no such flag.
-    /// </summary>
-    bool FlagIsNotAPop(string resultRaw, string jackpotRaw) => false;
 }
 
 /// <summary>Where a pop's pool is read from the round's mirror (<see cref="ILiveJackpotRules.PoolSource"/>).</summary>
@@ -86,13 +76,13 @@ public enum LiveJackpotPoolSource
 {
     /// <summary>
     /// The amount the round OPENED with (<c>game.live_round.jackpot_amount</c>), which must equal the amount at its result, else nothing is
-    /// paid: Sunwin's Tài Xỉu Live 305 and Xóc Đĩa Live 306, whose jackpot is fixed per round.
+    /// paid: a table whose jackpot is fixed per round (the default; no table served here has one).
     /// </summary>
     OpenAmount = 0,
 
     /// <summary>
     /// The amount at the round's RESULT (<c>game.live_round.jackpot_amount_at_result</c>), the progressive meter frozen at the lock; the open
-    /// meter ticks and is not compared with it: a C5 jackpot table (Baccarat 324, Tài Xỉu JP 327, Xóc Đĩa JP 329).
+    /// meter ticks and is not compared with it: a C5 jackpot table (Baccarat 324, Tài Xỉu JP 327).
     /// </summary>
     ResultAmount = 1,
 }

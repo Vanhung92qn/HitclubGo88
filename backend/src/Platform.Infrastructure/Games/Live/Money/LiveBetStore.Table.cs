@@ -22,11 +22,11 @@ public sealed partial class LiveBetStore
                    (SELECT count(*)::integer FROM game.live_bet_player AS p WHERE p.round_id = r.id),
                    d.bet_open_at,
                    (SELECT max(n.session_id) FROM game.live_round AS n WHERE n.game_id = $1 AND n.phase = 2),
-                   d.jackpot_amount, d.jackpot_amount_minor, d.jackpot_raw, d.is_jackpot, d.lightning, d.locked_at
+                   d.jackpot_amount, d.jackpot_raw, d.is_jackpot, d.lightning, d.locked_at
               FROM (SELECT 1) AS one
               LEFT JOIN LATERAL (SELECT l.session_id, l.phase, LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') AS closes_at,
                                         l.dealer_name, l.result_raw, l.result_recorded_at, l.bet_open_at, l.jackpot_amount,
-                                        l.jackpot_amount_minor, l.jackpot_raw, l.is_jackpot, l.lightning, l.locked_at
+                                        l.jackpot_raw, l.is_jackpot, l.lightning, l.locked_at
                                    FROM game.live_round AS l
                                   WHERE l.game_id = $1
                                   ORDER BY l.session_id DESC
@@ -60,11 +60,10 @@ public sealed partial class LiveBetStore
             : new LiveDealerRound(reader.GetInt64(0), reader.GetInt16(1) == 2, MaybeAt(2), MaybeText(3), MaybeText(4), MaybeAt(5), MaybeAt(22))
             {
                 JackpotAmount = reader.IsDBNull(24) ? null : reader.GetInt64(24),
-                JackpotMinor = reader.IsDBNull(25) ? null : reader.GetInt64(25),
-                JackpotRaw = MaybeText(26),
-                IsJackpot = !reader.IsDBNull(27) && reader.GetBoolean(27),
-                Lightning = MaybeText(28),
-                LockedAt = MaybeAt(29),
+                JackpotRaw = MaybeText(25),
+                IsJackpot = !reader.IsDBNull(26) && reader.GetBoolean(26),
+                Lightning = MaybeText(27),
+                LockedAt = MaybeAt(28),
             };
         var round = reader.IsDBNull(6)
             ? null

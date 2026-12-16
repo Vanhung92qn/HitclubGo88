@@ -85,7 +85,7 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     /// <summary>
     /// The longest betting window, in seconds, a Dealer round may say it has (<c>game.live_round.time_bet</c>) and still be bet on: the
     /// longest a writer of ours writes — the fake feed, <see cref="LiveFakeFeed.MostTime"/> — while every upstream measured bets for at
-    /// most 35 s (Sunwin 305 / 306: 25–35 s; C5 30 s). A window of one second or more written in milliseconds is 1 000 or more, so the
+    /// most 35 s (C5 30 s). A window of one second or more written in milliseconds is 1 000 or more, so the
     /// unit slip of docs/cong/THIET-KE-LIVE-DOI-B.md §3 item 5 (48 000 for 48 s: a ~13-hour window) is always over it.
     /// </summary>
     public const int MostTimeBetSeconds = 600;

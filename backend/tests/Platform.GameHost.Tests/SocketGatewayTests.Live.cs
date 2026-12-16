@@ -17,7 +17,7 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The live shell end to end on the real game host and a real database (docs/THIET-KE-LIVE.md §6.1, C3a.3): a fake Dealer opens a round of
-/// Tài Xỉu Live, the host's driver opens ours on it, a live page logs in on /ws/tx-live and bets through a game's command at the desk, the
+/// a live game, the host's driver opens ours on it, a live page logs in on /ws/tx-live and bets through a game's command at the desk, the
 /// driver closes the round, the Dealer gives its result and the driver pays it — in JSON and in MessagePack. The game is this test's own
 /// (<see cref="DeskGame"/>): the lane's commands and frames are the lane's; what is proven here is the core's way through.
 /// </summary>
@@ -26,28 +26,34 @@ public sealed partial class SocketGatewayTests
     /// <summary>This test's game's one command: a bet of {gate, amount}, answered with what became of it.</summary>
     private const long DeskBet = 9_001;
 
+    /// <summary>This test's game: Sicbo Live's gid, whose switch the database has, with the lane's real game taken out.</summary>
+    private const short DeskGameId = 322;
+
+    /// <summary>This test's game's plugin on the live page's zone.</summary>
+    private const string DeskPlugin = "DeskLivestreamPlugin";
+
     [Theory]
     [MemberData(nameof(BothCodecs))]
     public async Task A_live_page_bets_at_the_desk_on_the_round_the_driver_opened_and_is_paid_on_the_dealers_result(bool json)
     {
         await using var host = await HostAsync(services: services =>
         {
-            // Not the lane's real game on that plugin, if its line is in the catalog: two games on one plugin stop the host.
+            // Not the lanes' real games: this test's game takes Sicbo Live's gid.
             services.WithoutTheLanesGames();
 
             // The drivers' and the tables' loops on real time: this test moves no clock.
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, LiveWire.TaiXiuGameId)));
+            services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, DeskGameId)));
             services.AddSingleton<IDualGame>(provider => new DeskGame(provider.GetRequiredService<ILiveBetDesk>()));
         });
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(LiveWire.TaiXiuGameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(DeskGameId, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("live001", "liveshow1");
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
 
         var session = feed.NextSessionId();
-        await feed.OpenAsync(LiveWire.TaiXiuGameId, session, TimeSpan.FromMinutes(1), Ct);
-        var round = (await UntilLiveAsync(() => desk.TableOf(LiveWire.TaiXiuGameId)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
+        await feed.OpenAsync(DeskGameId, session, TimeSpan.FromMinutes(1), Ct);
+        var round = (await UntilLiveAsync(() => desk.TableOf(DeskGameId)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
 
         await using var page = await host.ConnectAsync("tx-live", player.Tokens.WsToken, json);
         await page.SendAsync(Frame(1, LiveWire.Zone, "", "", new JsonObject
@@ -61,15 +67,15 @@ public sealed partial class SocketGatewayTests
         // A live page is told its SET_USER_INFO (cmd 100) right after its LogIn (SocketProtocolTests.Live; the owner, 2026-11-16): read
         // here, or it stands where the desk's answer is awaited.
         Assert.Equal(100L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
-        await page.SendAsync(Frame(6, LiveWire.Zone, LiveWire.TaiXiuPlugin, new JsonObject { ["cmd"] = DeskBet, ["gate"] = (int)LiveWorld.A, ["amount"] = 10_000 }));
-        Assert.Equal($$"""[5,{"cmd":9001,"fate":"Taken","round":{{round}},"gid":305}]""", (await page.ReceiveAsync()).ToJsonString());
+        await page.SendAsync(Frame(6, LiveWire.Zone, DeskPlugin, new JsonObject { ["cmd"] = DeskBet, ["gate"] = (int)LiveWorld.A, ["amount"] = 10_000 }));
+        Assert.Equal($$"""[5,{"cmd":9001,"fate":"Taken","round":{{round}},"gid":322}]""", (await page.ReceiveAsync()).ToJsonString());
         Assert.Equal(Grant - 10_000, await MainBalanceAsync(host, "live001"));
 
         // Our close: the round's window moved into the past, as the owner; the driver closes it. Then the Dealer's result: it settles it.
         await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
-        await UntilLiveAsync(() => desk.TableOf(LiveWire.TaiXiuGameId)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round ? closed : null);
-        await feed.RevealAsync(LiveWire.TaiXiuGameId, session, "A", Ct);
-        await UntilLiveAsync(() => desk.TableOf(LiveWire.TaiXiuGameId)?.Table.Round is { Status: LiveBetRoundStatus.Settled } settled && settled.Id == round ? settled : null);
+        await UntilLiveAsync(() => desk.TableOf(DeskGameId)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round ? closed : null);
+        await feed.RevealAsync(DeskGameId, session, "A", Ct);
+        await UntilLiveAsync(() => desk.TableOf(DeskGameId)?.Table.Round is { Status: LiveBetRoundStatus.Settled } settled && settled.Id == round ? settled : null);
 
         Assert.Equal(Grant - 10_000 + 19_500, await MainBalanceAsync(host, "live001"));
     }
@@ -183,15 +189,15 @@ public sealed partial class SocketGatewayTests
         await transaction.CommitAsync(Ct);
     }
 
-    /// <summary>A live game of this test's own on Tài Xỉu Live's plugin: one command, a bet at the core's desk.</summary>
+    /// <summary>A live game of this test's own on its own plugin: one command, a bet at the core's desk.</summary>
     private sealed class DeskGame(ILiveBetDesk desk) : IDualGame
     {
-        public long GameId => LiveWire.TaiXiuGameId;
+        public long GameId => DeskGameId;
 
-        public IReadOnlyList<string> Plugins { get; } = [LiveWire.TaiXiuPlugin];
+        public IReadOnlyList<string> Plugins { get; } = [DeskPlugin];
 
         public IReadOnlyList<DualCommand> Commands =>
-            [new DualCommand(LiveWire.TaiXiuPlugin, DeskBet, QueueClass.Ordered, null, RequiresLogin: true, new Bet(desk))];
+            [new DualCommand(DeskPlugin, DeskBet, QueueClass.Ordered, null, RequiresLogin: true, new Bet(desk))];
 
         private sealed class Bet(ILiveBetDesk desk) : IZoneCommandHandler
         {
@@ -200,8 +206,8 @@ public sealed partial class SocketGatewayTests
                 var session = request.Session!;
                 Assert.True(FrameValues.TryInteger(request.Body["gate"], out var gate));
                 Assert.True(FrameValues.TryInteger(request.Body["amount"], out var amount));
-                var answer = await desk.BetAsync(LiveWire.TaiXiuGameId, session.PlayerId, session.LoginId, [new LiveBetLine((short)gate, amount)], cancellationToken);
-                return request.Reply(DualFrames.Extension(LiveWire.TaiXiuGameId, new JsonObject
+                var answer = await desk.BetAsync(DeskGameId, session.PlayerId, session.LoginId, [new LiveBetLine((short)gate, amount)], cancellationToken);
+                return request.Reply(DualFrames.Extension(DeskGameId, new JsonObject
                 {
                     ["cmd"] = DeskBet,
                     ["fate"] = answer.Placement.Answer?.Fate.ToString() ?? (answer.NoRound ? "NoRound" : "Unanswered"),

@@ -3,7 +3,7 @@ using Platform.Core.Live;
 namespace Games.XocDia.C5;
 
 /// <summary>
-/// What Xóc Đĩa's two C5 versions share in their rules (docs/THIET-KE-XOC-DIA-C5.md §3): the seven gates (<see cref="XocDiaC5Gates"/>),
+/// What Xóc Đĩa's C5 versions share in their rules (docs/THIET-KE-XOC-DIA-C5.md §3): the seven gates (<see cref="XocDiaC5Gates"/>),
 /// the Dealer's result read as the count of red faces, the limits, no rake and no gates a player may not mix — the page lets a player bet
 /// Chẵn and Lẻ in one round (r005/C5XDLTableManager.ts:157-176), the owner kept it so (XC3, 2026-11-17). What a winning gate returns is each
 /// version's own table, as its bet table shows it (<see cref="WinningReturnBp"/>). Pure: the result comes from the Dealer.

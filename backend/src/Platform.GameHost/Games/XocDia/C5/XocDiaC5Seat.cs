@@ -37,17 +37,11 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     /// <summary>Our round a bet of this page MAY be in (no answer to its COMMIT): its totals are read again at the next tell.</summary>
     private long? _resync;
 
-    /// <summary>When each pop of the last jackpot history (117) told popped: its details (118) say it when our table had no round on it.</summary>
-    private Dictionary<long, DateTimeOffset> _poppedAt = [];
-
-    /// <summary>The most pages of the jackpot history the page may ask (five pops a page).</summary>
-    public const int MostJackpotPages = 200;
-
     public async Task TellAsync(LiveTableView view, bool heartbeat, CancellationToken stop)
     {
         // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
-        var scene = XocDiaC5Frames.SceneOf(view, now, game.Timing, _last, game.Table.Jackpot);
+        var scene = XocDiaC5Frames.SceneOf(view, now, game.Timing, _last);
         var shown = game.Shown(scene, now);
         if (!_opened)
         {
@@ -88,14 +82,6 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
 
             case XocDiaC5Wire.TopTip:
                 await TellTopTippersAsync(stop);
-                break;
-
-            case XocDiaC5Wire.JackpotHistory when game.Table.Jackpot:
-                await TellJackpotHistoryAsync(command, stop);
-                break;
-
-            case XocDiaC5Wire.JackpotHistoryDetails when game.Table.Jackpot:
-                await TellJackpotDetailsAsync(command, stop);
                 break;
         }
     }
@@ -147,7 +133,6 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
-        (string, long)? jackpot = null;
         var bet = false;
         if (scene.Round is { } round)
         {
@@ -168,23 +153,9 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
                     XocDiaC5Log.DoesNotAddUp(game.Logger, game.Table.Name, round.Id, socket.PlayerId);
                 }
             }
-
-            // A pop the upstream said on a slot of one tier: the player's own share, decided and paid by the core before the round settled. Its
-            // flag on a slot of one NUMBER whose bonus gate the bowl wins is the slot's multiplier, no pop: no share to wait for there, the 104
-            // goes as it is (waiting would hold it back for good).
-            if (scene.IsJackpot && round.Status == LiveBetRoundStatus.Settled && bet
-                && global::Games.XocDia.C5Jackpot.XocDiaC5JackpotSlot.TryRead(scene.JackpotSlot, out var slot) && slot.Tier is not null)
-            {
-                if (await JackpotShareAsync(scene, stop) is not { } share)
-                {
-                    return;
-                }
-
-                jackpot = share.Amount > 0 ? share : null;
-            }
         }
 
-        socket.Send(socket.WithRoundId(XocDiaC5Frames.WinResult(raw, wins, jackpot), scene.RoundNumber));
+        socket.Send(socket.WithRoundId(XocDiaC5Frames.WinResult(raw, wins), scene.RoundNumber));
         _winTold = scene.RoundNumber;
         if (bet && await BalanceAsync(stop) is { } balance)
         {
@@ -331,83 +302,6 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         }
 
         socket.Send(XocDiaC5Frames.BetHistory(game.Rules, rounds.Rounds, round => XocDiaC5Log.DoesNotAddUp(game.Logger, game.Table.Name, round.RoundId, socket.PlayerId)));
-    }
-
-    /// <summary>
-    /// The player's share of the pop of <paramref name="scene"/>'s round, under its tier's key: 0 when it had none; null when the pop could not
-    /// be read - 104 waits for the next tell (never told a share that is not the core's).
-    /// </summary>
-    private async Task<(string TierKey, long Amount)?> JackpotShareAsync(XocDiaC5Scene scene, CancellationToken stop)
-    {
-        if (!global::Games.XocDia.C5Jackpot.XocDiaC5JackpotSlot.TryRead(scene.JackpotSlot, out var slot) || slot.Tier is not { } tier)
-        {
-            return null;
-        }
-
-        LiveJackpotPop? pop;
-        try
-        {
-            pop = await game.Database.BoundedAsync(token => game.Jackpots.ReadPopAsync(game.GameId, scene.RoundNumber, token), stop);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
-        {
-            Failed(ex);
-            return null;
-        }
-
-        var won = pop?.Shares.Where(share => share.Wallet && share.PersonId == socket.PlayerId).Sum(share => share.Won) ?? 0;
-        return (XocDiaC5Frames.TierKey(tier), won);
-    }
-
-    /// <summary>219 to 117: a page of the jackpot's pops (the core's record of every pop the upstream said, newest first). A failed read tells nothing.</summary>
-    private async Task TellJackpotHistoryAsync(JsonObject command, CancellationToken stop)
-    {
-        var page = PageOf(command, "page", MostJackpotPages);
-        LiveSunwinPops pops;
-        try
-        {
-            pops = await game.Database.BoundedAsync(
-                token => game.Jackpots.ReadSunwinPopsAsync(game.GameId, (page - 1) * XocDiaC5Wire.JackpotHistoryPage, XocDiaC5Wire.JackpotHistoryPage, 100, token), stop);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
-        {
-            Failed(ex);
-            return;
-        }
-
-        _poppedAt = pops.Pops.ToDictionary(pop => pop.SessionId, pop => pop.PoppedAt);
-        socket.Send(XocDiaC5Frames.JackpotHistory(pops));
-    }
-
-    /// <summary>220 to 118: one pop's winners at our table, a page of twenty. A round that is no number, or a failed read, tells nothing.</summary>
-    private async Task TellJackpotDetailsAsync(JsonObject command, CancellationToken stop)
-    {
-        if (command["roundId"] is not JsonValue id || !id.TryGetValue<string>(out var text)
-            || !long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var sessionId))
-        {
-            return;
-        }
-
-        LiveJackpotPop? pop;
-        try
-        {
-            pop = await game.Database.BoundedAsync(token => game.Jackpots.ReadPopAsync(game.GameId, sessionId, token), stop);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
-        {
-            Failed(ex);
-            return;
-        }
-
-        var page = PageOf(command, "playerBetsPage", int.MaxValue / XocDiaC5Wire.JackpotDetailsPage);
-        socket.Send(XocDiaC5Frames.JackpotHistoryDetails(sessionId, _poppedAt.TryGetValue(sessionId, out var at) ? at : null, pop, page));
-    }
-
-    /// <summary>A page number of a command: 1 when missing or not a whole number, at most <paramref name="most"/>.</summary>
-    internal static int PageOf(JsonObject command, string name, int most)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        return command[name] is JsonValue value && value.TryGetValue<int>(out var page) ? Math.Clamp(page, 1, most) : 1;
     }
 
     private void Told(long roundId, IReadOnlyDictionary<short, long> stakes)

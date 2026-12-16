@@ -557,7 +557,7 @@ internal static class HistoryRounds
         return rounds;
     }
 
-    // The live games (game.live_bet_round: 305, 306, 320-324, 327, 329 — one money layer, docs/THIET-KE-LIVE.md §5.11): the gates the
+    // The live games (game.live_bet_round: 313, 320-324, 327, 328, 435 — one money layer, docs/THIET-KE-LIVE.md §5.11): the gates the
     // player bet, summed per gate, and the Dealer's result, in the words of the game's own rules (ILiveRules.GateWords, ResultWords).
     // The number is the Dealer's round, as the table shows it. Only a settled round: a refund nets to nothing.
     private static async Task<List<PlayedRound>> LiveAsync(
@@ -774,10 +774,7 @@ internal static class HistoryWords
         199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
-        // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
-        // (available-games.json:20, gameDisplayName); the history says the owner's.
-        305 => "Tài Xỉu Live",
-        306 => "Xóc Đĩa Live",
+        // the C5 Xóc Đĩa (321) "Techplay".
         320 => "Rồng Hổ Live",
         321 => "Xóc Đĩa Techplay",
         322 => "Sicbo Live",
@@ -785,9 +782,7 @@ internal static class HistoryWords
         324 => "Baccarat Live",
         327 => "Tài Xỉu Jackpot",
         328 => "Baccarat Long Bảo",
-        329 => "Xóc Đĩa Jackpot",
         313 => "Volta",
-        325 => "Volta S",
         435 => "Roulette Live",   // the C5 Roulette table; its rules picture says "ROULETTE" (sprites/BigAtlas/Tut.png), 427 is "Roulette"
         _ => "Game bài",
     };
@@ -795,8 +790,6 @@ internal static class HistoryWords
     /// <summary>The two letters of a live game's round code (docs/THIET-KE-LIVE.md §5.11: the history's own, one per game).</summary>
     public static string LiveCodeOf(long gameId) => gameId switch
     {
-        305 => "LT",
-        306 => "LX",
         320 => "LR",
         321 => "LD",
         322 => "LC",
@@ -804,9 +797,7 @@ internal static class HistoryWords
         324 => "LA",
         327 => "LK",
         328 => "LG",
-        329 => "LJ",
         313 => "VT",
-        325 => "VS",
         435 => "LO",
         _ => "LV",
     };

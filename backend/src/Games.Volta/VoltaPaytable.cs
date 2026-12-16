@@ -6,7 +6,7 @@ namespace Games.Volta;
 /// <summary>
 /// What a Volta bet returns: a fixed rate, the stake included, on the winning gate, nothing on the other — the owner's Q-V1 of 2026-11-18
 /// (docs/THIET-KE-VOLTA.md §B.4): one fixed rate on every match, the provider's own when the capture shows it uses one. The capture
-/// (game-live, 2026-11-18 03:11–03:31 UTC) did: 1.98 for Volta 313, 1.96 for Volta S 325 — each version names its rate. The display string
+/// (game-live, 2026-11-18 03:11–03:31 UTC) did: 1.98 for Volta 313 — each version names its rate. The display string
 /// is made from the same basis points, so what a page shows and what is paid never part.
 /// </summary>
 public static class VoltaPaytable
@@ -16,7 +16,7 @@ public static class VoltaPaytable
 
     /// <summary>
     /// What a winning <paramref name="stake"/> returns at <paramref name="winBp"/>, as the money layer pays it (⌊stake × bp / 10 000⌋, no rake):
-    /// the 313 bet answer's <c>winnings</c> and the 325 one's <c>winning</c>.
+    /// the 313 bet answer's <c>winnings</c>.
     /// </summary>
     public static long WinningOf(long stake, int winBp)
     {

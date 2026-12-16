@@ -80,13 +80,12 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// The games whose Dealer's table has a jackpot we share: Sunwin's Tài Xỉu Live 305 and Xóc Đĩa Live 306, and the C5 jackpot tables
-    /// Baccarat 324, Tài Xỉu JP 327 and Xóc Đĩa JP 329 (the owner, 2026-11-17). This drives the pop recorder, the lobby jackpot icons and
-    /// the reconciliation (which further takes only the ones whose rules are in the catalog). The paying driver is wired per game, not from
-    /// this set: only a game here whose rules are jackpot rules gets a jackpot store — all five since the C5 jackpot's step B (V434 widened the
-    /// pop and guest checks of V389 to 324/327, V435 to 329).
+    /// The games whose Dealer's table has a jackpot we share: the C5 jackpot tables Baccarat 324 and Tài Xỉu JP 327 (the owner, 2026-11-17).
+    /// This drives the lobby jackpot icons and the reconciliation (which further takes only the ones whose rules are in the catalog). The
+    /// paying driver is wired per game, not from this set: only a game here whose rules are jackpot rules gets a jackpot store (V434 widened
+    /// the pop and guest checks of V389 to 324/327).
     /// </summary>
-    public static IReadOnlySet<short> Games { get; } = new HashSet<short> { 305, 306, 324, 327, 329 };
+    public static IReadOnlySet<short> Games { get; } = new HashSet<short> { 324, 327 };
 
     /// <summary>The key of a pop's transfer: one per round of ours, for ever.</summary>
     public static string KeyOf(long roundId) => $"live:jackpot:{roundId.ToString(CultureInfo.InvariantCulture)}";
@@ -269,7 +268,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     public const int MostSunwinPopsPerPage = 100;
 
     /// <summary>
-    /// Sunwin's own pops on <paramref name="gameId"/> (305, 306; live-core-7: the clients' jackpot history, 1963) — every one the feed saw,
+    /// The upstream's own pops on <paramref name="gameId"/> (live-core-7: the clients' jackpot history, 1963) — every one the mirror held,
     /// whether our table had a round on it or anyone bet there (<see cref="LiveSunwinPopRecorder"/>) — newest first by the Dealer's number, a
     /// page of <paramref name="count"/> (1 … <see cref="MostSunwinPopsPerPage"/>) after skipping <paramref name="skip"/>, each with what OUR
     /// table shared on it, if it had a round there (<see cref="LiveSunwinPop.Ours"/>: its first <paramref name="sharesEach"/> shares, largest

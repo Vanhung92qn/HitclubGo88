@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Live;
@@ -15,7 +14,7 @@ namespace Platform.Ledger.Tests.Live.Relay;
 
 /// <summary>
 /// A relay's receiving server on real PostgreSQL (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, step 4): a source database whose rows the feeds'
-/// doors write and the source side reads (<see cref="LiveRelaySource"/>), and a receiving database the <see cref="LiveRelayApplier"/> writes
+/// doors write and the source side reads (<see cref="RelaySource"/>, as the Sunwin stack runs it), and a receiving database the <see cref="LiveRelayApplier"/> writes
 /// through the same doors — the source's instants kept, each row whole in one transaction, a newer row only, no new round while the clocks
 /// disagree — and our money layer plays on (<see cref="LiveWorld"/>).
 /// </summary>
@@ -36,17 +35,16 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
         {
             var rounds = new LiveRoundStore(db.App);
             var volta = new VoltaMatchStore(db.App);
-            await rounds.OpenWithKeyAsync(305, 1, "305-1", past, past.AddSeconds(30), 30, false, "Rully", Ct);
-            Assert.Equal(LiveSettleResult.Settled, (await rounds.SettleAsync(305, 1, "345", null, null, null, false, past.AddSeconds(40), Ct)).Result);
+            await rounds.OpenWithKeyAsync(GameId, 1, "77777-1", past, past.AddSeconds(30), 30, false, "Rully", Ct);
+            Assert.Equal(LiveSettleResult.Settled, (await rounds.SettleAsync(GameId, 1, "A", null, null, null, false, past.AddSeconds(40), Ct)).Result);
             await rounds.OpenWithKeyAsync(435, 2, "77886-2", past, past.AddSeconds(30), 30, false, "Mia", Ct);
             Assert.True(await rounds.RecordLockAsync(435, 2, "straight:5=200", Ct));
             // A round first seen with its result (a history row): seen, locked and recorded by the clock.
             Assert.Equal(LiveSettleResult.Settled, (await rounds.SettleWithLightningAsync(435, 3, "19", "straight:5=200", null, null, false, past.AddSeconds(45), Ct)).Result);
             await volta.RecordFrameAsync(313, "https://player/", Ct);
-            await volta.RecordJackpotAsync(325, 7_000, "1,2,3,4,5", false, Ct);
 
             Assert.Equal(
-                "305:1 seen=now locked=- recorded=now; 435:2 seen=now locked=now recorded=-; 435:3 seen=now locked=now recorded=now | 313 frame=now jackpot=-; 325 frame=now jackpot=now",
+                "321:1 seen=now locked=- recorded=now; 435:2 seen=now locked=now recorded=-; 435:3 seen=now locked=now recorded=now | 313 frame=now jackpot=-",
                 await InstantsAsync(db, past));
         }
 
@@ -57,8 +55,8 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
             await using (var transaction = await connection.BeginTransactionAsync(Ct))
             {
                 var writer = new LiveRoundStore(db.App).On(connection, transaction);
-                await writer.OpenWithKeyAsync(305, 1, "305-1", past, past.AddSeconds(30), 30, false, "Rully", past.AddSeconds(1), Ct);
-                Assert.Equal(LiveSettleResult.Settled, (await writer.SettleAsync(305, 1, "345", null, null, null, false, past.AddSeconds(40), past.AddSeconds(41), Ct)).Result);
+                await writer.OpenWithKeyAsync(GameId, 1, "77777-1", past, past.AddSeconds(30), 30, false, "Rully", past.AddSeconds(1), Ct);
+                Assert.Equal(LiveSettleResult.Settled, (await writer.SettleAsync(GameId, 1, "A", null, null, null, false, past.AddSeconds(40), past.AddSeconds(41), Ct)).Result);
                 await writer.OpenWithKeyAsync(435, 2, "77886-2", past, past.AddSeconds(30), 30, false, "Mia", past.AddSeconds(2), Ct);
                 Assert.True(await writer.RecordLockAsync(435, 2, "straight:5=200", past.AddSeconds(28), Ct));
                 await writer.OpenWithKeyAsync(435, 3, "77886-3", past, past.AddSeconds(30), 30, false, "Mia", past.AddSeconds(3), Ct);
@@ -67,12 +65,12 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
                     (await writer.SettleWithLightningAsync(435, 3, "19", "straight:5=200", null, null, false, past.AddSeconds(45), past.AddSeconds(46), past.AddSeconds(29), Ct)).Result);
                 var feed = new VoltaMatchStore(db.App).On(connection, transaction);
                 await feed.RecordFrameAsync(313, "https://player/", past.AddSeconds(4), Ct);
-                await feed.RecordJackpotAsync(325, 7_000, "1,2,3,4,5", false, past.AddSeconds(5), Ct);
+                await feed.RecordJackpotAsync(313, 7_000, "1,2,3,4,5", false, past.AddSeconds(5), Ct);
                 await transaction.CommitAsync(Ct);
             }
 
             Assert.Equal(
-                "305:1 seen=1 locked=- recorded=41; 435:2 seen=2 locked=28 recorded=-; 435:3 seen=3 locked=29 recorded=46 | 313 frame=4 jackpot=-; 325 frame=5 jackpot=5",
+                "321:1 seen=1 locked=- recorded=41; 435:2 seen=2 locked=28 recorded=-; 435:3 seen=3 locked=29 recorded=46 | 313 frame=5 jackpot=5",
                 await InstantsAsync(db, past));
         }
     }
@@ -161,7 +159,7 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
         var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
         // A round first seen in a history: its result, then its open time in a transaction of its own (SettleFromHistoryAsync's two writes,
-        // the step 6 trial's 305 round 2553749). The receiver reads between the two.
+        // seen in the step 6 trial). The receiver reads between the two.
         Assert.Equal(LiveSettleResult.Settled, (await rounds.SettleAsync(GameId, 7, "B", null, null, null, false, now, Ct)).Result);
         var settled = await relay.ReadAsync(null, Ct);
         Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await ApplyAsync(receiver, settled));
@@ -304,18 +302,18 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
     {
         await using var source = await fixture.CreateDatabaseAsync();
         await using var receiver = await fixture.CreateDatabaseAsync();
-        // Xóc Đĩa Jackpot 329's round recorded plain before its table carried a lightning (live-core-15): its doors never write one now.
+        // A lightning table's round recorded plain, as one was before its table carried a lightning (live-core-15): its doors never write one.
         await AsOwnerAsync(
             source,
             """
             INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at, written_xid)
-            VALUES (329, 1, 2, '3', now(), now(), pg_current_xact_id())
+            VALUES (435, 1, 2, '3', now(), now(), pg_current_xact_id())
             """);
-        await new LiveRoundStore(source.App).OpenAsync(305, 2, At, At.AddSeconds(30), 30, false, "Rully", Ct);
-        var full = await Source(source).ReadAsync(null, Ct);
+        await new LiveRoundStore(source.App).OpenAsync(GameId, 2, At, At.AddSeconds(30), 30, false, "Rully", Ct);
+        var full = await new RelaySource(source.App).ReadAsync(null, Ct);
         // And three no source writes: a result that does not end with its lightning, and two lightnings out of their one form — a round
         // still open, locked (the lock's door refuses it with an ArgumentException), and one with its result (so does the composing).
-        var open = full.Rounds.Single(r => r.GameId == 305);
+        var open = full.Rounds.Single(r => r.GameId == GameId);
         var crooked = open with { GameId = 435, SessionId = 3, Phase = 2, Lightning = "a=2", ResultRaw = "19|b=2" };
         var lockedOutOfForm = open with { GameId = 435, SessionId = 4, LockedAt = At.AddSeconds(25), Lightning = "B=2" };
         var settledOutOfForm = open with { GameId = 435, SessionId = 5, Phase = 2, Lightning = "a=0", ResultRaw = "19|a=0" };
@@ -325,10 +323,9 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
         Assert.Equal("2:1", await PhasesAsync(receiver));
     }
 
-    private static LiveRelaySource Source(TestDatabase db) => new(db.App, NullLogger<LiveRelaySource>.Instance);
+    private static RelaySource Source(TestDatabase db) => new(db.App);
 
-    private static LiveRelayCursor Cursor(LiveRelayChanges changes) =>
-        LiveRelayCursor.TryRead(changes.Next) ?? throw new InvalidOperationException($"not a cursor: {changes.Next}");
+    private static RelayCursor Cursor(LiveRelayChanges changes) => RelayCursor.Of(changes);
 
     private static async Task<LiveRelayApplied> ApplyAsync(
         TestDatabase receiver, LiveRelayChanges changes, bool restored = false, bool newRoundsAllowed = true)
@@ -341,9 +338,9 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
     /// <summary>One version of a row in each of the four tables, written by the feeds' doors, <paramref name="word"/> in it.</summary>
     private static async Task WriteVersionAsync(TestDatabase db, string word)
     {
-        await new LiveRoundStore(db.App).OpenWithKeyAsync(305, 1, "305-1", At, At.AddSeconds(30), 30, false, word, Ct);
+        await new LiveRoundStore(db.App).OpenWithKeyAsync(GameId, 1, "77777-1", At, At.AddSeconds(30), 30, false, word, Ct);
         await new LiveTokenVault(db.App).WriteVideoTokenAsync(
-            new LiveVideoToken(305, "Nanocosmos", "stream-305", word, At, At.AddMinutes(20), At.AddMinutes(30), "https://player.example/stream", null), Ct);
+            new LiveVideoToken(GameId, "Nanocosmos", $"stream-{GameId}", word, At, At.AddMinutes(20), At.AddMinutes(30), "https://player.example/stream", null), Ct);
         var volta = new VoltaMatchStore(db.App);
         await volta.RecordMatchAsync(
             VoltaMatchSighting.Of(313, 406203, "Napoli", "Tottenham", At, null, "https://logo/home.png", null, $"https://cdn/{word}.m3u8", "6ad3c6ba", "_{1,0}_", null)!,

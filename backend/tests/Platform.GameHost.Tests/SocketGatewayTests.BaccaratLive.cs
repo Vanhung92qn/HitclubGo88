@@ -204,7 +204,7 @@ public sealed partial class SocketGatewayTests
         var beforePop = await MainBalanceAsync(host, "bcr001");
         await ShiftLiveRoundAsync(host, popped, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(BaccaratLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == popped ? closed : null);
-        await feed.RevealAsync(BaccaratLive, session + 3, kingNine, new LiveFakeJackpot(94_027_771, C5JackpotShape.SlotlessRaw), Ct);
+        await feed.RevealAsync(BaccaratLive, session + 3, kingNine, new LiveFakeJackpot(94_027_771, "jp"), Ct);
         var poppedFinish = await ReceiveBaccaratAsync(back, frame => frame["code"]!.GetValue<int>() == 104 && frame["roundId"]!.GetValue<string>() == $"77778-{session + 3}");
         Assert.True(poppedFinish["isJackpot"]!.GetValue<bool>());
         Assert.Equal("""{"player":20000,"jackpot":94027771}""", poppedFinish["win"]!.ToJsonString());
@@ -213,7 +213,7 @@ public sealed partial class SocketGatewayTests
         // The pop, recorded as the core's recorder does once the rules say the gate (step B): the history shows it, and 220 asks it back by
         // the id it was given (r004/C5BCRL_JackpotView.ts:117) — alice, the one of ours who shared it.
         await using (var record = host.Db.Admin.CreateCommand(
-            $"INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, jackpot, result_raw, jackpot_raw, gates) VALUES ({BaccaratLive}, {session + 3}, '2026-11-16T09:11:05.123Z', 94027771, '{kingNine}', '{C5JackpotShape.SlotlessRaw}', '{{1}}')"))
+            $"INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, jackpot, result_raw, jackpot_raw, gates) VALUES ({BaccaratLive}, {session + 3}, '2026-11-16T09:11:05.123Z', 94027771, '{kingNine}', 'jp', '{{1}}')"))
         {
             Assert.Equal(1, await record.ExecuteNonQueryAsync(Ct));
         }

@@ -30,10 +30,10 @@ public sealed record LiveSunwinPop(
 public sealed record LiveSunwinPops(int Total, IReadOnlyList<LiveSunwinPop> Pops);
 
 /// <summary>
-/// Records every Sunwin jackpot pop on Tài Xỉu Live (305) and Xóc Đĩa Live (306) the feed saw (docs/THIET-KE-LIVE.md §5.15, live-core-7; the
-/// owner's choice (b) of 13/11) — whatever our table did on it, open or closed, bet on or not — once, for ever. A pop is a Dealer round of the
-/// mirror (<c>game.live_round</c>) that Sunwin itself says popped (<c>is_jackpot</c>, written once with its result — live-core-8), its gates
-/// those the game's own rules name (<see cref="LiveJackpotStore.GatesOf"/>, the reading the shares are paid by). Runs in ONE process, the
+/// Records every upstream jackpot pop on the live games with a jackpot (<see cref="LiveJackpotStore.Games"/>) the relayed mirror holds
+/// (docs/THIET-KE-LIVE.md §5.15, live-core-7; the owner's choice (b) of 13/11) — whatever our table did on it, open or closed, bet on or
+/// not — once, for ever. A pop is a Dealer round of the mirror (<c>game.live_round</c>) that the upstream itself says popped (<c>is_jackpot</c>,
+/// written once with its result — live-core-8), its gates those the game's own rules name (<see cref="LiveJackpotStore.GatesOf"/>, the reading the shares are paid by). Runs in ONE process, the
 /// worker; moves no money.
 /// <para>
 /// Every <see cref="Every"/> it reads each game's rounds with a jackpot result newer than its cursor, a page of <see cref="PageSize"/> at a

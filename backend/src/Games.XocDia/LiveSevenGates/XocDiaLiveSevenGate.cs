@@ -2,8 +2,7 @@ namespace Games.XocDia.LiveSevenGates;
 
 /// <summary>
 /// The seven gates of Xóc Đĩa Live's gen-B version (gid 2306), numbered as the live money layer stores them (<c>game.live_bet.gate</c>,
-/// 1..999): the six of Sunwin's 306 keep their numbers there (<c>Games.XocDia.Live.XocDiaLiveGate</c>), and 2 Đỏ 2 Trắng, the gen-B clients'
-/// seventh, is 7. The clients name a gate by an <c>eid</c> 0..6 (0 4 Đỏ, 1 3 Đỏ - 1 Trắng, 2 2 Đỏ - 2 Trắng, 3 1 Đỏ - 3 Trắng, 4 4 Trắng,
+/// 1..999): the six of Sunwin's 306 keep the numbers it stored them under (1..6), and 2 Đỏ 2 Trắng, the gen-B clients' seventh, is 7. The clients name a gate by an <c>eid</c> 0..6 (0 4 Đỏ, 1 3 Đỏ - 1 Trắng, 2 2 Đỏ - 2 Trắng, 3 1 Đỏ - 3 Trắng, 4 4 Trắng,
 /// 5 Chẵn, 6 Lẻ: Hitclub T775 and Go88 T774/TableCellLSHXocDiaLive.ts:95-111); the wire maps it to these (step L4), not the money.
 /// </summary>
 public enum XocDiaLiveSevenGate : short

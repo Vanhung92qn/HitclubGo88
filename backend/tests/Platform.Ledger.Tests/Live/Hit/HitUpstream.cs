@@ -20,8 +20,8 @@ internal static class HitUpstream
     public static readonly string AuthFrame =
         $"[1,\"MiniGame2\",\"\",\"\",{{\"agentId\":\"1\",\"accessToken\":\"{Token}\",\"reconnect\":false}}]";
 
-    public static StaticFeedSeedSource Seeds(int gameId, FakeLiveUpstream upstream) =>
-        new(new Dictionary<int, FeedSeed> { [gameId] = new(AuthFrame, upstream.Url.ToString(), 1) });
+    /// <summary>The seed of <paramref name="gameId"/> on <paramref name="upstream"/>: generation 1, as long as the test refreshes none.</summary>
+    public static ReplaceableSeeds Seeds(int gameId, FakeLiveUpstream upstream) => new(gameId, upstream.Url.ToString());
 
     /// <summary>Takes the auth frame, acknowledges it, and takes the two subscribe frames (a keep-alive in between is skipped).</summary>
     public static async Task<SemaphoreSlim> HandshakeAsync(WebSocket socket, CancellationToken cancellationToken)

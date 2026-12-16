@@ -5,7 +5,6 @@ using Platform.Core.Live;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
-using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -13,7 +12,7 @@ using Platform.Infrastructure.Reconciliation;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The C5 jackpot's step B end to end on the real game host and a real database: Baccarat 324, Tài Xỉu JP 327 and Xóc Đĩa JP 329 with their
+/// The C5 jackpot's step B end to end on the real game host and a real database: Baccarat 324 and Tài Xỉu JP 327 with their
 /// lanes' own rules and registrations — no stand-in. A fake Dealer opens a round with its meter, the host's driver opens ours, a player bets
 /// the gate that will pop, the driver closes the round (asking the lane's virtual table what it showed: off here, so none — the player shares
 /// it all), the Dealer pops at the result with the pool its 104 froze, and the driver pays the pop before it settles. What is proven here is
@@ -24,13 +23,12 @@ public sealed partial class SocketGatewayTests
 {
     /// <summary>
     /// Each game's pop as its live capture had it: the gate bet and popped, the Dealer's result, the slot (324's placeholder), the open meter,
-    /// the 104's pool (324 of 18/11, 327 of 17/11, 329's MINOR of 18/11).
+    /// the 104's pool (324 of 18/11, 327 of 17/11).
     /// </summary>
     public static TheoryData<short, short, string, string, long, long> C5Pops() => new()
     {
-        { 324, global::Games.Baccarat.Live.BaccaratLiveGates.Stored(global::Games.Baccarat.Gate.Banker), "2-0-s1v3:s1v11-s2v9:s2v13-", C5JackpotShape.SlotlessRaw, 222_930_300, 223_394_180 },
+        { 324, global::Games.Baccarat.Live.BaccaratLiveGates.Stored(global::Games.Baccarat.Gate.Banker), "2-0-s1v3:s1v11-s2v9:s2v13-", "jp", 222_930_300, 223_394_180 },
         { 327, (short)global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotGate.Tai, "6,6,6", "6,6", 88_411_900, 88_634_800 },
-        { 329, global::Games.XocDia.C5.XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.FourRed), "4", "minorJP,minorJP,minorJP,4_red", 382_673_580, 45_473_620 },
     };
 
     [Theory]
@@ -60,9 +58,7 @@ public sealed partial class SocketGatewayTests
 
         // The Dealer pops at the result, its 104 carrying the pool; the driver pays it, then settles.
         var jackpot = new LiveFakeJackpot(openMeter, slot, AmountAtResult: pool);
-        _ = LiveRoundStore.CarriesLightning.Contains(game)
-            ? await feed.RevealWithLightningAsync(game, dealer, result, LightningOfSlot(game, slot), jackpot, Ct)
-            : await feed.RevealAsync(game, dealer, result, jackpot, Ct);
+        await feed.RevealAsync(game, dealer, result, jackpot, Ct);
         await UntilLiveAsync(() => desk.TableOf(game)?.Table.Round is { Status: LiveBetRoundStatus.Settled } settled && settled.Id == round ? settled : null);
 
         // The whole pool to the one on the popped gate, read at the result (not the open meter), then the gate's return.
@@ -77,8 +73,4 @@ public sealed partial class SocketGatewayTests
             NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
     }
-
-    /// <summary>The lightning the core's feed composes a lightning table's result with, from its slot (329: the lane's own rule).</summary>
-    private static string LightningOfSlot(int game, string slot) =>
-        C5GameOptions.All.Single(options => options.GameId == game).SlotLightning!(slot)!;
 }

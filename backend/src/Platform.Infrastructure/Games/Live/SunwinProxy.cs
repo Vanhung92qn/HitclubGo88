@@ -3,10 +3,10 @@ using System.Net;
 namespace Platform.Infrastructure.Games.Live;
 
 /// <summary>
-/// The optional outbound proxy the Live lane's HTTP and WebSocket traffic goes through
-/// (docs/NHIEM-VU-GAME-LIVESTREAM.md §6): on a host whose own IP the upstream does not allow, everything — the login
-/// capture, auth-stream, and the feed — must leave through the SAME clean VN proxy so the IP the upstream sees matches the
-/// one the token was issued to. A SOCKS5 or HTTP URL, with optional user:pass, e.g. <c>socks5://user:pass@host:port</c>.
+/// The optional outbound proxy the Hit feed's HTTP and WebSocket traffic goes through
+/// (docs/NHIEM-VU-GAME-LIVESTREAM.md §6): on a host whose own IP the upstream does not allow, the feed must leave through a
+/// clean VN proxy so the IP the upstream sees matches the one the token was issued to. A SOCKS5 or HTTP URL, with optional
+/// user:pass, e.g. <c>socks5://user:pass@host:port</c>.
 /// <see cref="None"/> (no proxy) when the host's own IP is allowed.
 /// </summary>
 public sealed class SunwinProxy

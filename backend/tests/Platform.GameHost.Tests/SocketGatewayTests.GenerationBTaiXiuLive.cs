@@ -3,13 +3,16 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Protocol.Dual;
 using Platform.Protocol.Live;
 
 namespace Platform.GameHost.Tests;
@@ -254,18 +257,29 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// The gen-B versions are no Dual games (ILiveGenerationBGame): a Sunwin host, their switches open, answers none of their commands on
-    /// the Sunwin Live socket and writes nothing — the first answer is Sunwin's own table, asked after them.
+    /// the Sunwin Live socket and writes nothing — the first answer is this test's own Dual game's, asked after them.
     /// </summary>
     [Fact]
     public async Task A_sunwin_host_serves_no_gen_B_live_game_even_open()
     {
-        await using var host = await HostAsync(services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<IDualGame>(new AnsweringGame());
+        });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaLiveGenB, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("gbtxl05", "gbtxlshow5");
         await using var page = await host.ConnectAsync("tx-live", player.Tokens.WsToken, json: true);
-        await LiveLogInAsync(page, player.Tokens.Signature);
-        // A Sunwin Live page's USER_INFO after [1,true] (SunwinSocketDialect.LoggedIn): then nothing until Sunwin's table, asked after them.
+        await page.SendAsync(Frame(1, LiveWire.Zone, "", "", new JsonObject
+        {
+            ["info"] = """{"username":"x"}""",
+            ["signature"] = player.Tokens.Signature,
+            ["pid"] = 4,
+            ["subi"] = true,
+        }));
+        Assert.Equal("""[1,true]""", (await page.ReceiveAsync()).ToJsonString());
+        // A Sunwin Live page's USER_INFO after [1,true] (SunwinSocketDialect.LoggedIn): then nothing until this test's game, asked after them.
         Assert.Equal(100L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
 
         foreach (var body in new[]
@@ -287,8 +301,8 @@ public sealed partial class SocketGatewayTests
             await page.SendAsync(Frame(6, LiveWire.Zone, XocDiaLiveGenBPlugin, JsonNode.Parse(body)!.AsObject()));
         }
 
-        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1950 }));
-        Assert.Equal(1950L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
+        await page.SendAsync(Frame(6, LiveWire.Zone, AnsweringGame.Plugin, new JsonObject { ["cmd"] = AnsweringGame.Command }));
+        Assert.Equal(AnsweringGame.Command, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_bet WHERE player_id = {player.PlayerId}"));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_tip WHERE player_id = {player.PlayerId}"));
     }
@@ -357,5 +371,26 @@ public sealed partial class SocketGatewayTests
             !Failing && Store is { } store
                 ? store.ReadAsync(gameId, cancellationToken)
                 : Task.FromException<GameSwitchRow?>(new TimeoutException("The switches cannot be read."));
+    }
+
+    /// <summary>A Dual game of this test's own on the live page's zone, answering its one command: the answer read after the gen-B commands.</summary>
+    private sealed class AnsweringGame : IDualGame
+    {
+        public const string Plugin = "AnsweringLivestreamPlugin";
+
+        public const long Command = 9_002;
+
+        public long GameId => 9_002;
+
+        public IReadOnlyList<string> Plugins { get; } = [Plugin];
+
+        public IReadOnlyList<DualCommand> Commands { get; } =
+            [new DualCommand(Plugin, Command, QueueClass.Ordered, null, RequiresLogin: true, new Answer())];
+
+        private sealed class Answer : IZoneCommandHandler
+        {
+            public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
+                Task.FromResult(request.Reply(DualFrames.Extension(Command, new JsonObject { ["cmd"] = Command })));
+        }
     }
 }

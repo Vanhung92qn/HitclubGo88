@@ -81,9 +81,9 @@ STALE_AFTER_SECONDS = 30
 # waits 58 s closed at its 95th percentile, Live Tài Xỉu 29 s; the one number of 30 s failed a deploy on 435's).
 CADENCE_TIMES = 2
 CADENCE_LEAST_ROUNDS = 20
-# A live game's feed runs in the worker; one started anew may be without its Dealer's frames for a while — a socket is given
-# 180 s before it is given up (GameSilence.FirstLimit) — so a live game that stood still while the worker is younger than
-# this is waited for. Past it, the game is judged as any other.
+# A live game's rounds come through the worker's relay client; one started anew may be without its Dealer's frames for a
+# while — its lock, its first full read — so a live game that stood still while the worker is younger than this is waited
+# for. Past it, the game is judged as any other.
 LIVE_FEED_WINDOW_SECONDS = 240
 # The whole probe's wait: no game is looked at past MOST_SECONDS after the first answer (the answers' clock, the database's),
 # nor past MOST_LOOKS looks — for answers whose clock says nothing; a look takes a second at the least.

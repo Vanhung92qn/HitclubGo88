@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace Platform.Infrastructure.Games.Live.Relay;
 
@@ -95,46 +93,3 @@ public sealed record LiveRelayVoltaFeed(
     [property: JsonPropertyName("jackpot_slots")] string? JackpotSlots,
     [property: JsonPropertyName("jackpot_won")] bool JackpotWon,
     [property: JsonPropertyName("jackpot_seen_at")] DateTimeOffset? JackpotSeenAt);
-
-/// <summary>
-/// Where a receiver is in the source's history: the source cluster's <c>system_identifier</c> and the snapshot the receiver last read
-/// with (<c>pg_snapshot</c> text, <c>xmin:xmax:xip,…</c>). On the wire <c>&lt;system identifier&gt;/&lt;snapshot&gt;</c>. A row is new to
-/// the receiver when its writer was not visible in that snapshot: each committed write is handed exactly once, whatever order the
-/// writers' numbers and their commits came in, and however long another transaction holds the cluster's xmin back.
-/// </summary>
-public sealed partial record LiveRelayCursor(string SystemIdentifier, string Snapshot)
-{
-    /// <summary>The longest cursor read: a snapshot names every transaction in progress, a few hundred at most here.</summary>
-    public const int MostLength = 16384;
-
-    /// <summary>The snapshot's xmin: every writer below it is visible in it, or never committed.</summary>
-    public ulong Xmin => ulong.Parse(Snapshot.AsSpan(0, Snapshot.IndexOf(':', StringComparison.Ordinal)), NumberStyles.None, CultureInfo.InvariantCulture);
-
-    /// <summary>The snapshot's xmax: no writer at or above it was visible in it.</summary>
-    public ulong Xmax
-    {
-        get
-        {
-            var first = Snapshot.IndexOf(':', StringComparison.Ordinal) + 1;
-            var second = Snapshot.IndexOf(':', first);
-            return ulong.Parse(Snapshot.AsSpan(first, second - first), NumberStyles.None, CultureInfo.InvariantCulture);
-        }
-    }
-
-    /// <inheritdoc />
-    public override string ToString() => $"{SystemIdentifier}/{Snapshot}";
-
-    /// <summary>A cursor read from its wire form, or null for anything else (never a cursor guessed from a part).</summary>
-    public static LiveRelayCursor? TryRead(string? text)
-    {
-        if (text is null || text.Length > MostLength || Form().Match(text) is not { Success: true } match)
-        {
-            return null;
-        }
-
-        return new LiveRelayCursor(match.Groups["system"].Value, match.Groups["snapshot"].Value);
-    }
-
-    [GeneratedRegex(@"^(?<system>[0-9]{1,20})/(?<snapshot>[0-9]{1,20}:[0-9]{1,20}:([0-9]{1,20}(,[0-9]{1,20})*)?)$", RegexOptions.CultureInvariant)]
-    private static partial Regex Form();
-}

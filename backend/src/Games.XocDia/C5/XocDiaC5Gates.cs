@@ -3,8 +3,7 @@ using Platform.Core.Live;
 namespace Games.XocDia.C5;
 
 /// <summary>
-/// The seven gates of Xóc Đĩa's C5 page, shared by its two C5 versions — Xóc Đĩa Techplay (gid 321, <c>c5-xocdialivestream</c>) and Xóc
-/// Đĩa Jackpot (gid 329, <c>c5-xocdiajackpot</c>); docs/HOP-DONG-XOC-DIA-C5.md §4. The page names a gate by the number of RED faces it
+/// The seven gates of Xóc Đĩa's C5 page — Xóc Đĩa Techplay (gid 321, <c>c5-xocdialivestream</c>); docs/HOP-DONG-XOC-DIA-C5.md §4. The page names a gate by the number of RED faces it
 /// wins on (<c>"0_red"</c>…<c>"4_red"</c>) or by its parity (<c>"even"</c>, <c>"odd"</c>) — r000/C5XDLDataManager.ts:48-57, the bet table's
 /// <c>_tableName</c>s (scenes/C5XocDiaLiveScene.scene) —, and the Dealer's result is the count of red faces, "0" to "4" (docs/THIET-KE-LIVE.md
 /// §4.3; measured on production 2026-11-16). Who wins is the family's own condition (<see cref="Gates.Wins"/>, read off the white
@@ -98,9 +97,8 @@ public static class XocDiaC5Gates
 
     /// <summary>
     /// The red faces of a result in either of its stored forms: the plain one (<see cref="TryReadReds"/>, <c>"4"</c>) or a lightning
-    /// result (<see cref="LiveLightning"/>: <c>"1|1_red=3"</c>, <c>"4|"</c> — Xóc Đĩa Jackpot's rounds from live-core-15 on) whose result is
-    /// a plain one. For what the page shows and what the jackpot reads: what a gate RETURNS is the version's own rules, which read the
-    /// lightning strictly (an unreadable one pays nothing).
+    /// result (<see cref="LiveLightning"/>: <c>"1|1_red=3"</c>, <c>"4|"</c>, live-core-15) whose result is a plain one. For what the page
+    /// shows: what a gate RETURNS is the version's own rules, which read the plain form alone (any other pays nothing).
     /// </summary>
     public static bool TryReadRedsInEitherForm(string? resultRaw, out int reds)
     {

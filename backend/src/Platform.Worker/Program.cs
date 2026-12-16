@@ -53,11 +53,10 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [TablesListCommand.Name] = TablesListCommand.RunAsync,
     // An operator's void of a round nobody else will end — quarantined, in doubt, or of a slot taken since — by a person.
     [TablesVoidCommand.Name] = TablesVoidCommand.RunAsync,
-    // One fake Dealer round of a live game, where no feed runs and Live:Fake:Allowed says so (docs/THIET-KE-LIVE.md §6.5) — by a person.
+    // One fake Dealer round of a live game, where no relay runs and Live:Fake:Allowed says so (docs/THIET-KE-LIVE.md §6.5) — by a person.
     [LiveFakeRoundCommand.Name] = LiveFakeRoundCommand.RunAsync,
     // An operator's void of a live round nothing else will end (its settlement or refund fails every time) — by a person.
     [LiveVoidCommand.Name] = LiveVoidCommand.RunAsync,
-    [LiveRelayKeyCommand.Name] = LiveRelayKeyCommand.RunAsync,
     // The pending card rake collected into house_rake — by a person, or a schedule.
     [TablesCollectRakeCommand.Name] = TablesCollectRakeCommand.RunAsync,
     // The delivered outbox messages past the retention deleted now, as the worker's timer does every hour — by a person,
@@ -179,21 +178,14 @@ builder.Services.AddOpsAlerts(builder.Configuration);
 // a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.
 builder.Services.AddBotLoginKeeping();
 
-// The Live lane's video-ticket broker (docs/THIET-KE-LIVE.md §6.3): one process keeps each live game's video ticket fresh in
-// the vault, with the relogin seed's access token. OFF unless Live:Enabled and Live:Video:Enabled. (Live lane.)
-builder.Services.AddLiveTokenBroker(builder.Configuration);
-// The Live lane's feeds (docs/THIET-KE-LIVE.md §4.2): one process keeps the round mirror (game.live_round) current for the nine
-// live games — Sunwin 305/306 and the seven C5 tables — off the relogin's seed.json, each feed isolated from the others; the
-// game host settles against it. OFF unless Live:Enabled. (Live lane.)
-builder.Services.AddLiveIngestion(builder.Configuration);
 // A relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): the round mirror, the video tickets and the Volta rows from a relay's
-// source instead of the operators. OFF unless Live:Mode is Relay, which refuses the feeds, the broker and a seed. (Live lane.)
+// source. OFF unless Live:Mode is Relay. (Live lane.)
 builder.Services.AddLiveRelayClient(builder.Configuration);
-// Every Sunwin jackpot pop of 305 and 306 the mirror holds, recorded once for the clients' jackpot history (live-core-7). OFF unless
-// Live:Enabled. (Live lane.)
+// Every upstream jackpot pop of the live games with a jackpot the mirror holds, recorded once for the clients' jackpot history
+// (live-core-7). OFF unless Live:Mode is Relay. (Live lane.)
 builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);
-// The C5 live pages' expired agent tickets deleted hourly (docs/THIET-KE-LIVE.md §6.2), whatever Live:Enabled is: the Api issues
-// them either way. (Live lane.)
+// The C5 live pages' expired agent tickets deleted hourly (docs/THIET-KE-LIVE.md §6.2), whatever Live:Mode is: the Api and the game
+// hosts issue them either way. (Live lane.)
 builder.Services.AddLiveAgentTicketSweep();
 builder.Services.AddLivestreamChatSweep();
 // The blocks' services, last, in their order: the slot games' daily summary (SlotsWorkerModule).

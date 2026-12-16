@@ -2,8 +2,8 @@ namespace Games.Volta;
 
 /// <summary>
 /// The two gates of every Volta version, as the live money layer stores them (<c>game.live_bet.gate</c>): the home team and the away team.
-/// There is no draw, no handicap, no total — the pages show two buttons (313 <c>homeBet</c>/<c>awayBet</c>, r006/VoltaPopup.ts:1084-1090;
-/// 325 the two team views, r008/JVoltaTeamView.ts:140-145), and the provider's game is decided by one golden goal.
+/// There is no draw, no handicap, no total — the page shows two buttons (313 <c>homeBet</c>/<c>awayBet</c>, r006/VoltaPopup.ts:1084-1090),
+/// and the provider's game is decided by one golden goal.
 /// </summary>
 public enum VoltaGate : short
 {
@@ -28,9 +28,8 @@ public static class VoltaGates
     }
 
     /// <summary>
-    /// The gate's letter: the 325 bet command's <c>o</c> and its answer's <c>outcome</c> (<c>"h"</c> / <c>"a"</c>,
-    /// r003/JVoltaEventSocket.ts:88-96, r004/JVoltaBettingView.ts:196-198), and the last letter of the provider's selection id
-    /// (<c>"406203h"</c>, <see cref="VoltaSelections"/>).
+    /// The gate's letter (<c>"h"</c> / <c>"a"</c>): the last letter of the provider's selection id (<c>"406203h"</c>,
+    /// <see cref="Classic.VoltaClassicMarket"/>).
     /// </summary>
     public static char LetterOf(VoltaGate gate) => gate switch
     {
@@ -57,9 +56,7 @@ public static class VoltaGates
     }
 
     /// <summary>
-    /// The gate's name in English: the 325 HTTP bet's <c>selection</c> (r008/JVoltaTeamView.ts:125-129, prefab <c>'Home'</c>/<c>'Away'</c>),
-    /// its bet history's <c>selectionName</c> and jackpot history's <c>selection</c>, and the 313 bet history's <c>oddsName</c>
-    /// (r007/VoltaHistoryItemView.ts:65-85).
+    /// The gate's name in English: the 313 bet history's <c>oddsName</c> (r007/VoltaHistoryItemView.ts:65-85).
     /// </summary>
     public static string NameOf(VoltaGate gate) => gate switch
     {
@@ -67,23 +64,6 @@ public static class VoltaGates
         VoltaGate.Away => "Away",
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Volta gate is Home or Away."),
     };
-
-    /// <summary>The gate an English name names — exactly <c>"Home"</c> or <c>"Away"</c>.</summary>
-    public static bool TryGateOfName(string? name, out VoltaGate gate)
-    {
-        switch (name)
-        {
-            case "Home":
-                gate = VoltaGate.Home;
-                return true;
-            case "Away":
-                gate = VoltaGate.Away;
-                return true;
-            default:
-                gate = default;
-                return false;
-        }
-    }
 
     /// <summary>The gate in the player's words, as the 313 bet slip titles it (prefab <c>homeTitle</c> / <c>awayTitle</c>, scene #348).</summary>
     public static string WordsOf(VoltaGate gate) => gate switch

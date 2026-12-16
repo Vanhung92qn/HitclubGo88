@@ -11,8 +11,8 @@ public sealed record XocDiaC5CrowdName(long Id, DateTimeOffset CreatedAt, string
 }
 
 /// <summary>
-/// The crowd's names for the virtual tables of Xóc Đĩa's two C5 versions (docs/THIET-KE-XOC-DIA-C5.md §6): as every live table reads them
-/// (Tài Xỉu's crowd, Xóc Đĩa Live's, Bầu Cua Live's) — kind 3, no test account, none of Tài Xỉu's pools, which hold real money
+/// The crowd's names for the virtual tables of Xóc Đĩa's C5 versions (docs/THIET-KE-XOC-DIA-C5.md §6): as every live table reads them
+/// (Tài Xỉu's crowd, Bầu Cua Live's) — kind 3, no test account, none of Tài Xỉu's pools, which hold real money
 /// (docs/THIET-KE-BOT-CHUNG.md §2.1). Names only: a guest's money at the table is the table's own. Reads only.
 /// </summary>
 public sealed class XocDiaC5CrowdStore(NpgsqlDataSource dataSource)

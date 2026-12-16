@@ -3,17 +3,17 @@ using Platform.Core.Live;
 namespace Games.Volta;
 
 /// <summary>
-/// What the two Volta versions share as live rules (docs/THIET-KE-VOLTA.md §B.5.2, the owner's answers of 2026-11-18): the gates Home and
+/// What the Volta versions share as live rules (docs/THIET-KE-VOLTA.md §B.5.2, the owner's answers of 2026-11-18): the gates Home and
 /// Away, which a player may not mix in one match (Q-V3); the version's fixed rate on the winning gate, nothing on the other (Q-V1); the
-/// limits (Q-V4); no rake. The versions differ in their rate only. The result comes from the provider; a string that is not one of its
+/// limits (Q-V4); no rake. A version names its rate. The result comes from the provider; a string that is not one of its
 /// results returns nothing, so the round is refunded. Pure.
 /// </summary>
 public static class VoltaRules
 {
     /// <summary>
-    /// The limits the owner approved (Q-V4): the smallest chip both pages have (1.000) at least and in whole steps of it — every chip and every
-    /// repeat or double of one is (313 r006/VoltaPopup.ts:44; 325 r004/JVoltaBettingView.ts:109) — and 50 million a gate, which, a player
-    /// holding one gate only, is also the most of a match (the 325 page's own default <c>maxStake</c>, r004/JVoltaBettingView.ts:84-93).
+    /// The limits the owner approved (Q-V4): the page's smallest chip (1.000) at least and in whole steps of it — every chip and every repeat
+    /// or double of one is (313 r006/VoltaPopup.ts:44) — and 50 million a gate, which, a player holding one gate only, is also the most of a
+    /// match (Q-V4).
     /// </summary>
     public static LiveStakeLimits StakeLimits { get; } =
         new(LeastBet: 1_000, StakeUnit: 1_000, MostPerGate: 50_000_000, MostPerRound: 50_000_000);

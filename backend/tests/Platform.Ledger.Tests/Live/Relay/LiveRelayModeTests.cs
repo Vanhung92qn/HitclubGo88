@@ -5,34 +5,26 @@ using Platform.Infrastructure.Games.Live.Relay;
 namespace Platform.Ledger.Tests.Live.Relay;
 
 /// <summary>
-/// A worker's Live mode (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, the lead's Q-R5): production's configuration — no mode named — is Upstream as
-/// it is today; a receiving server is Relay with every operator switch off; a configuration mixing the two is refused at the start. And the
-/// clock check a receiver takes new Dealer rounds under (§8.4, the lead's (C)).
+/// A worker's Live mode (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, the lead's Q-R5): a configuration that names no mode is Off, whatever operator
+/// keys it still carries — a server of this line reads no operator; a receiving server is Relay; a relay half set, or a mode this line has
+/// not got, is refused at the start. And the clock check a receiver takes new Dealer rounds under (§8.4, the lead's (C)).
 /// </summary>
-public sealed class LiveRelayModeTests : IDisposable
+public sealed class LiveRelayModeTests
 {
-    private readonly string _seed = Directory.CreateTempSubdirectory("live-relay-seed-").FullName;
-
-    public void Dispose() => Directory.Delete(_seed, recursive: true);
-
     [Fact]
-    public void Productions_configuration_names_no_mode_and_is_upstream_and_a_server_with_the_lane_off_is_off()
+    public void A_configuration_that_names_no_mode_is_off_whatever_operator_keys_it_carries()
     {
-        // The worker's Live keys of deploy/compose.yml with LIVE_ENABLED, LIVE_SUNWIN_ENABLED and LIVE_VIDEO_ENABLED true, its seed present.
-        File.WriteAllText(Path.Combine(_seed, LiveSeedFile.FileName), "{}");
+        // The worker's Live keys of deploy/compose.yml with LIVE_ENABLED, LIVE_SUNWIN_ENABLED and LIVE_VIDEO_ENABLED true: read by nothing.
         var production = Bind(
             ("Enabled", "true"), ("Sunwin:Enabled", "true"), ("Video:Enabled", "true"), ("Volta:Classic:Enabled", "true"),
-            ("Volta:Balance:Enabled", "true"), ("SeedDirectory", _seed), ("ProxyUrl", "socks5://live-gost:1080"));
+            ("Volta:Balance:Enabled", "true"), ("SeedDirectory", "/seed"), ("ProxyUrl", "socks5://live-gost:1080"));
         production.Validate();
-        Assert.Equal(LiveMode.Upstream, production.EffectiveMode);
-
-        var off = Bind(("Enabled", "false"), ("Sunwin:Enabled", "false"), ("Video:Enabled", "false"), ("SeedDirectory", _seed));
-        off.Validate();
-        Assert.Equal(LiveMode.Off, off.EffectiveMode);
+        Assert.Equal(LiveMode.Off, production.EffectiveMode);
+        Assert.Equal(LiveMode.Off, Bind(("Mode", "Off")).EffectiveMode);
     }
 
     [Fact]
-    public void A_receiving_server_is_relay_with_every_operator_switch_off_and_no_seed()
+    public void A_receiving_server_is_relay_whatever_operator_keys_it_carries()
     {
         var relay = Bind(Receiver());
         relay.Validate();
@@ -41,32 +33,24 @@ public sealed class LiveRelayModeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Enabled", "true")]
-    [InlineData("Sunwin:Enabled", "true")]
-    [InlineData("Video:Enabled", "true")]
     [InlineData("Relay:Url", "http://source.example")]
     [InlineData("Relay:Url", "https://source.example/?x=1")]
     [InlineData("Relay:Url", "https://user@source.example")]
     [InlineData("Relay:Key", "")]
-    public void A_relay_with_an_operator_switch_on_or_its_source_unsound_is_refused(string key, string value)
+    public void A_relay_whose_source_is_unsound_is_refused(string key, string value)
     {
         var settings = Receiver().Where(s => s.Key != key).Append((key, value)).ToArray();
         Assert.Throws<InvalidOperationException>(() => Bind(settings).Validate());
     }
 
     [Fact]
-    public void A_relay_beside_a_seed_and_a_mode_against_its_flags_are_refused()
+    public void A_relay_half_set_and_a_mode_this_line_has_not_got_are_refused()
     {
-        // The relogin's seed beside a receiving server: an operator's account where none belongs.
-        File.WriteAllText(Path.Combine(_seed, LiveSeedFile.FileName), "{}");
-        Assert.Throws<InvalidOperationException>(() => Bind(Receiver()).Validate());
-
-        Assert.Throws<InvalidOperationException>(() => Bind(("Mode", "Upstream"), ("Enabled", "false")).Validate());
-        Assert.Throws<InvalidOperationException>(() => Bind(("Mode", "Off"), ("Enabled", "true"), ("SeedDirectory", _seed)).Validate());
-        // The relay's settings under Upstream, and under no mode at all: a configuration half switched.
-        Assert.Throws<InvalidOperationException>(
-            () => Bind(("Enabled", "true"), ("SeedDirectory", _seed), ("Relay:Url", "https://source.example"), ("Relay:Key", "k")).Validate());
+        // The relay's settings under Off, and under no mode at all: a configuration half switched.
+        Assert.Throws<InvalidOperationException>(() => Bind(("Mode", "Off"), ("Relay:Url", "https://source.example"), ("Relay:Key", "k")).Validate());
         Assert.Throws<InvalidOperationException>(() => Bind(("Relay:Url", "https://source.example"), ("Relay:Key", "k")).Validate());
+        // An operator's own feed is no mode of this line: the binding fails, the worker stops at its start.
+        Assert.Throws<InvalidOperationException>(() => Bind(("Mode", "Upstream")));
     }
 
     [Fact]
@@ -103,11 +87,11 @@ public sealed class LiveRelayModeTests : IDisposable
         Assert.True(clock.NewRoundsAllowed);
     }
 
-    /// <summary>A receiving server's Live keys, as deploy/compose.relay.yml sets them over the worker's (the seed directory mounted empty).</summary>
-    private (string Key, string Value)[] Receiver() =>
+    /// <summary>A receiving server's Live keys, as deploy/compose.relay.yml sets them over the worker's.</summary>
+    private static (string Key, string Value)[] Receiver() =>
     [
         ("Mode", "Relay"), ("Enabled", "false"), ("Sunwin:Enabled", "false"), ("Video:Enabled", "false"),
-        ("Volta:Classic:Enabled", "true"), ("Volta:Balance:Enabled", "true"), ("SeedDirectory", _seed), ("ProxyUrl", "socks5://live-gost:1080"),
+        ("Volta:Classic:Enabled", "true"), ("Volta:Balance:Enabled", "true"), ("SeedDirectory", "/seed"), ("ProxyUrl", "socks5://live-gost:1080"),
         ("Relay:Url", "https://source.example"), ("Relay:Key", "lr_key"),
     ];
 

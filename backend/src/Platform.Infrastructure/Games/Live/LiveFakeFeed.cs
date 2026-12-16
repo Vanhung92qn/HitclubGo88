@@ -22,18 +22,18 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     public static readonly TimeSpan MostTime = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The live games: the nine, Đợt Live 2's four (313, 325, 328, 435; live-core-10, V450) and the gen-B portals' two (Live Tài Xỉu 2305,
-    /// Live Xóc Đĩa 2306; docs/cong/THIET-KE-LIVE-DOI-B.md, V587). A lane never edits this set but with the database's lists, in one step.
+    /// The live games this line serves: the C5 tables (320–324, 327, 328, 435), Volta 313, and the portals' Live Tài Xỉu 2305 and Live Xóc
+    /// Đĩa 2306 (docs/cong/THIET-KE-LIVE-DOI-B.md, V587). What the relay names and applies; the database's lists admit these and four
+    /// more, 305, 306, 325 and 329, until step 4 of docs/KE-HOACH-DON-SUNWIN.md narrows them (LiveGameListTests).
     /// </summary>
-    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306 };
+    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 313, 320, 321, 322, 323, 324, 327, 328, 435, 2305, 2306 };
 
     /// <summary>Whether a session id is a fake round's.</summary>
     public static bool IsFake(long sessionId) => sessionId >= FirstSessionId;
 
     /// <summary>
     /// Why no fake round may be written with <paramref name="configuration"/>, or null when one may: only with <see cref="AllowedKey"/>
-    /// set, with the feeds off (<c>Live:Enabled</c>) and no relay (<c>Live:Mode</c> Relay) — beside real rounds a fake one would be taken
-    /// for the newest Dealer round.
+    /// set and no relay (<c>Live:Mode</c> Relay) — beside real rounds a fake one would be taken for the newest Dealer round.
     /// </summary>
     public static string? Refusal(IConfiguration configuration)
     {
@@ -43,14 +43,9 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
             return $"fake rounds are not allowed here ({AllowedKey} is not set)";
         }
 
-        if (configuration.GetValue<LiveMode?>($"{LiveOptions.SectionName}:{nameof(LiveOptions.Mode)}") == LiveMode.Relay)
-        {
-            // A receiving server's rounds are its relay's source's (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, the lead's Q-R8).
-            return "this server takes its rounds from a relay (Live:Mode is Relay): a fake round would sit beside the source's";
-        }
-
-        return configuration.GetValue<bool>($"{LiveOptions.SectionName}:{nameof(LiveOptions.Enabled)}")
-            ? "the live feeds run here (Live:Enabled): a fake round would sit beside the real ones"
+        // A receiving server's rounds are its relay's source's (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, the lead's Q-R8).
+        return configuration.GetValue<LiveMode?>($"{LiveOptions.SectionName}:{nameof(LiveOptions.Mode)}") == LiveMode.Relay
+            ? "this server takes its rounds from a relay (Live:Mode is Relay): a fake round would sit beside the source's"
             : null;
     }
 
@@ -129,31 +124,14 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     /// Gives fake round <paramref name="sessionId"/> of a lightning table its Dealer result with the multipliers of the same frame, as a C5
     /// feed records a 101 'result' frame: '&lt;result&gt;|&lt;lightning&gt;', the first result written wins.
     /// </summary>
-    public Task<LiveSettleOutcome> RevealWithLightningAsync(int gameId, long sessionId, string resultRaw, string lightning, CancellationToken cancellationToken) =>
-        RevealWithLightningAsync(gameId, sessionId, resultRaw, lightning, jackpot: null, cancellationToken);
-
-    /// <summary>
-    /// <see cref="RevealWithLightningAsync(int, long, string, string, CancellationToken)"/> with the round's jackpot, as a C5 feed records the
-    /// 104 of a table whose slot names its lightning (live-core-15, Xóc Đĩa JP 329): the pool at the result kept first, then the result with
-    /// the slot's lightning, the slot and the pop flag.
-    /// </summary>
     public async Task<LiveSettleOutcome> RevealWithLightningAsync(
-        int gameId, long sessionId, string resultRaw, string lightning, LiveFakeJackpot? jackpot, CancellationToken cancellationToken)
+        int gameId, long sessionId, string resultRaw, string lightning, CancellationToken cancellationToken)
     {
         Check(gameId, sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
-        if (jackpot is not null)
-        {
-            await store.RecordJackpotAsync(
-                    gameId, sessionId,
-                    new LiveJackpotSighting(AmountAtResult: jackpot.AmountAtResult ?? jackpot.Amount, Accumulation: jackpot.Accumulation, Raw: jackpot.Raw),
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-
         var json = JsonSerializer.Serialize(new Dictionary<string, object?> { ["result"] = resultRaw, ["lightning"] = lightning, ["fake"] = true });
         return await store.SettleWithLightningAsync(
-                gameId, sessionId, resultRaw, lightning, json, jackpotRaw: jackpot?.Raw, isJackpot: jackpot?.Popped ?? false, time.GetUtcNow(), cancellationToken)
+                gameId, sessionId, resultRaw, lightning, json, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken)
             .ConfigureAwait(false);
     }
 

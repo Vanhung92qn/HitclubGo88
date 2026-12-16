@@ -78,7 +78,7 @@ public static partial class LiveEndpoints
         app.MapGet(SportPath, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, SportAnswer(http, tickets)));
         app.MapGet(RefreshMoneyPath, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, BalanceAnswer(http, accounts)));
         app.MapGet(ConfigPath + "/{bundle}", (HttpContext http, string bundle) => ConfigAsync(http, configs, bundle));
-        MapLiveVideo(app, identity, logger);
+        MapLiveVideo(app, logger);
         return app;
     }
 

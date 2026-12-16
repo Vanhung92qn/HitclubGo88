@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
-using Platform.Infrastructure.Games.Live.Volta;
 using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.Infrastructure.Games.Live.Relay;
@@ -181,7 +180,7 @@ public sealed partial class LiveRelayClient(
             if (time.GetUtcNow() - lastSweep >= SweepEvery)
             {
                 lastSweep = time.GetUtcNow();
-                await volta.SweepAsync(VoltaFeedCourse.Keep, stoppingToken).ConfigureAwait(false);
+                await volta.SweepAsync(VoltaMatchStore.Keep, stoppingToken).ConfigureAwait(false);
             }
         }
     }

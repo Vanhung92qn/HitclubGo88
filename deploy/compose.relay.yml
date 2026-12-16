@@ -2,8 +2,9 @@
 # stack (deploy/compose.yml) whose worker takes the live games' rounds from a source server instead of from the operators:
 #   docker compose -p platform -f deploy/compose.yml -f deploy/compose.relay.yml --env-file /opt/platform-env/.env …
 # Only what MUST differ. The source and this server's key come from this server's own .env (LIVE_RELAY_URL, LIVE_RELAY_KEY — the key
-# printed once by the source's `live-relay-key add <name>`), never from this file. The worker refuses to start on a mixed configuration
-# (LiveOptions.Validate): a Relay mode with an operator's switch on, or with the relogin's seed.json in its seed directory.
+# printed once by the source's `live-relay-key add <name>`), never from this file. The worker refuses to start on relay settings without
+# the Relay mode, or on an incomplete relay (LiveOptions.Validate). This code has no operator feed: the Live__*__Enabled lines are read by
+# nothing (docs/KE-HOACH-DON-SUNWIN.md step 5.1 removes them).
 # The receiver's clock MUST be kept by chrony (or NTP): the relay takes no new Dealer round while the two clocks are more than a second
 # apart, but a round of ours already open still takes bets until its close by THIS server's clock (§11.5).
 
@@ -18,12 +19,11 @@ services:
       Live__Relay__Url: "${LIVE_RELAY_URL:?LIVE_RELAY_URL is not set}"
       Live__Relay__Key: "${LIVE_RELAY_KEY:?LIVE_RELAY_KEY is not set}"
 
-  # Xóc Đĩa Jackpot 329 and Roulette C5 435 show their lucky numbers when the Dealer locks, and their Dealers lock as early as 11 s before
-  # our close (prod, from 18/11): here the lock comes a relay's latency late, so their rounds of ours close a second earlier (the lead's
-  # Q-R2). Both colours; production keeps 3 s.
+  # Roulette C5 435 shows its lucky numbers when the Dealer locks, and its Dealer locks as early as 11 s before our close (prod, from
+  # 18/11): here the lock comes a relay's latency late, so its rounds of ours close a second earlier (the lead's Q-R2). Both colours;
+  # production keeps 3 s.
   gamehost-blue:
     environment: &relay-gamehost
-      Live__Betting__Games__329__CloseMargin: "00:00:04"
       Live__Betting__Games__435__CloseMargin: "00:00:04"
 
   gamehost-green:

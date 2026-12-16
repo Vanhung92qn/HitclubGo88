@@ -9,7 +9,7 @@ internal static class XocDiaC5Hosting
 {
     /// <summary>
     /// The page's chat room as its client checks a line (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.7, family A): 20 000 to chat
-    /// (r001/C5XDLChatController.ts:230), the version's input box (321: 60, 329: 128), no word over 8 (r001/C5XDLChatController.ts:111, 233).
+    /// (r001/C5XDLChatController.ts:230), the version's input box (321: 60), no word over 8 (r001/C5XDLChatController.ts:111, 233).
     /// Its id is the one the opening frame names.
     /// </summary>
     public static LivestreamChatRoom ChatRoomOf(XocDiaC5Table table)
@@ -38,16 +38,6 @@ internal static class XocDiaC5Hosting
             .AddHostedService<XocDiaC5BotChatter<TVersion>>()
             .AddSingleton(ChatRoomOf(TVersion.Table))
             .AddSingleton<IC5LiveGame, XocDiaC5Game<TVersion>>();
-        if (TVersion.Table.Jackpot)
-        {
-            // Xóc Đĩa Jackpot's pop is shared with the guests its table showed (the owner, 2026-11-18: as 305/306): the core asks the table
-            // at each close — once the version's rules are jackpot rules (its part B); before, the core ignores it —, and every host draws
-            // each round's plan as it opens, not when a page first asks, so whichever host holds the lease can say.
-            services
-                .AddSingleton<ILiveShownStakes>(provider => provider.GetRequiredService<XocDiaC5VirtualTable<TVersion>>())
-                .AddHostedService<XocDiaC5GuestFollower<TVersion>>();
-        }
-
         return services;
     }
 }

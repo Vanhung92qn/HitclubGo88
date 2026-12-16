@@ -254,7 +254,7 @@ public static class LedgerReferenceKind
     /// <summary>(Live) A player's tip to a live table's dealer (<c>game.live_tip.id</c>, V385): one transfer of the tip from the player's main account to <see cref="AccountKind.LiveTips"/>. A standalone transaction, like a safe move: never compacted.</summary>
     public const short LiveTip = 33;
 
-    /// <summary>(Live) A Sunwin jackpot pop on one of our rounds of Tài Xỉu Live 305 or Xóc Đĩa Live 306 (<c>game.live_jackpot_pop.round_id</c>, V389): one transfer from <see cref="AccountKind.HouseCapital"/> of exactly the players' shares into their main accounts, before the round's settlement (docs/THIET-KE-LIVE.md §5.14; the owner's F1, 2026-11-13). A standalone transaction: never compacted.</summary>
+    /// <summary>(Live) An upstream jackpot pop on one of our rounds of a live game with a jackpot (<c>game.live_jackpot_pop.round_id</c>, V389): one transfer from <see cref="AccountKind.HouseCapital"/> of exactly the players' shares into their main accounts, before the round's settlement (docs/THIET-KE-LIVE.md §5.14; the owner's F1, 2026-11-13). A standalone transaction: never compacted.</summary>
     public const short LiveJackpotPop = 34;
 
     /// <summary>

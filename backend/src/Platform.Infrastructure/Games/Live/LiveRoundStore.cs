@@ -94,9 +94,9 @@ public sealed record LiveJackpotSighting(
 /// </summary>
 public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStore
 {
-    /// <summary>The games whose results carry a lightning (<see cref="C5.C5GameOptions.CarriesLightning"/>): never settled without one.</summary>
+    /// <summary>The games whose results carry a lightning (<see cref="C5.C5GameOptions.HasLightning"/>): never settled without one.</summary>
     public static IReadOnlySet<int> CarriesLightning { get; } =
-        new HashSet<int>(C5.C5GameOptions.All.Where(game => game.CarriesLightning).Select(game => game.GameId));
+        new HashSet<int>(C5.C5GameOptions.All.Where(game => game.HasLightning).Select(game => game.GameId));
 
     /// <summary>
     /// The same doors on a transaction of the caller's, with the instants the caller gives instead of the database's clock — a relay's
@@ -133,7 +133,7 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
     /// (<c>result_recorded_at</c>). Returns whether it settled the round, or found one already settled — with the same result or
     /// (an upstream anomaly) a different one, whose stored result it carries back and which is recorded as a conflict.
     /// <para>
-    /// 🔴 A table whose results carry a lightning (<see cref="C5.C5GameOptions.CarriesLightning"/>) is never settled here, without one: it
+    /// 🔴 A table whose results carry a lightning (<see cref="C5.C5GameOptions.HasLightning"/>) is never settled here, without one: it
     /// would pay as if the Dealer named no multiplier (live-core-15: Xóc Đĩa JP's rules read a result without its lightning as an old round's,
     /// at the base rate). Its result goes through <see cref="SettleWithLightningAsync"/>; this throws, nothing written.
     /// </para>
@@ -473,8 +473,8 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
     /// <summary>
     /// A round recorded PLAIN — before its table carried a lightning, so with none stored — told again with the same result and no
     /// lightning: upstream contradicts nothing. The result is the one stored, and the stored row said nothing of a lightning (prod, 19/11,
-    /// the deploy of live-core-15: each connection's history backfill met 329's last 100 rounds, recorded plain, and wrote '3' against '3|'
-    /// as 100 conflicts and 100 errors). The same result WITH a lightning stays a contradiction: it names a multiplier the round was not
+    /// the deploy of live-core-15: each connection's history backfill met a lightning table's last 100 rounds, recorded plain, and wrote '3'
+    /// against '3|' as 100 conflicts and 100 errors). The same result WITH a lightning stays a contradiction: it names a multiplier the round was not
     /// settled on. A row recorded with its lightning is compared whole, its result alone never (a result may hold the separator itself).
     /// </summary>
     private static bool IsItsPlainForm(string? stored, string? storedLightning, string resultRaw, string lightning) =>
