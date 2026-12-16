@@ -1,6 +1,6 @@
 # Hợp đồng dây — Phỏm đời B (Go88, Hitclub; gid client 8 ↔ mã chuẩn 2008)
 
-Ngày: 2026-12-14 · Trạng thái: **lead cổng duyệt 2026-12-14; L-P1–L-P6 đã trả lời (§19)** (Giai đoạn 1 của làn Game bài 2). Nội dung: dây trong bàn Phỏm của client đời B,
+Ngày: 2026-12-14 · Trạng thái: **lead cổng duyệt 2026-12-14; L-P1–L-P6 đã trả lời (§19); đã nối 16/12 trên nhánh `game/phom2008`, chờ lead gộp (§19 "Đã làm")** (Giai đoạn 1 của làn Game bài 2). Nội dung: dây trong bàn Phỏm của client đời B,
 và chỗ khác hợp đồng Sunwin [`../../HOP-DONG-PHOM.md`](../../HOP-DONG-PHOM.md).
 
 Luật: bản mới **`RisingEats`** của họ `Phom`, lead cổng chốt ngày 2026-12-14 theo hai ảnh luật của client (SO-LUAT §17.1, bản trên nhánh
@@ -535,3 +535,22 @@ Như Sunwin (`../../HOP-DONG-PHOM.md` §9): giữ theo ván; `m` ở dòng ghế
 - e2e client thật hai cổng (Hitclub qua giao diện; Go88 qua dây tới khi có bản build mới, phiếu chung mục 7.5): lá đánh về đúng chiếu, đồng hồ lượt
   chạy (`pS` 4); ăn hiện +`mX` / −`mX`, số dưới tên không đổi tới `855`; ù có phỏm: phỏm mọi ghế hiện **một lần**; Ù gửi: nhãn Ù (hoặc Ù Đền), ghế
   đền "Vỡ nợ"; vào lại giữa lượt, sau khi gửi, và ngồi xem: không `TypeError`, thanh đồng hồ đúng, nút đúng; đối soát sổ cái sạch.
+
+**Đã làm** (16/12, chat #4 đợt 3, nhánh `game/phom2008` từ main `d8280613`; công tắc 2008 vẫn **ĐÓNG**, V579):
+- D1–D7, H1–H3: `69f48525`, lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung
+  với Sunwin; từ 16/12 Sunwin là repo riêng. Dây đời B ở `PhomFrames.cs` (các bản nhận `TableWireKind`). `PhomGame(gameId, wire)` đăng ký
+  theo dây của host (`CardTableModules.cs`, `PhomModule`). Bảng gid 8 ↔ 2008 ở `SocketDialects.cs`.
+- Số `853.fP.m` (L-P1, đường C của lead): bàn đưa ván số dư hiển thị của mỗi ghế được chia **một lần, trước `Begin`** (`IShownBalancesRound`,
+  `Tables/Abstractions/ShownBalancesRound.cs`; `TableActor.ShownBalances` = `m` của dòng ghế, gồm phần ván giữ). Chỉ để hiển thị, không
+  đọc sổ, không ghi sổ. Ván đời B không có số đó thì từ chối kể nước ăn (`PhomGenerationBTests`).
+- Bot đọc ván đang chạy trên dây đời B (`gS` 4, `re` true): `2d9d2bd7`, `PhomBotPlayer.Snapshot`.
+- Bài PostgreSQL thật qua host Hitclub đời B (`GenerationBTablesOnPostgresTests.Phom.cs`; lần chia theo kế hoạch: `PlannedPhomDeals`):
+  1. Ván vào bằng chơi nhanh gid 8: ăn 1, 2, 2 cược; vào lại giữa hai lần ăn; ù thường có phỏm (`sMs` ≥ 9 ⇒ `858`); sổ cân.
+  2. Ăn chốt 4 cược; vào lại; một người ngồi xem giữa ván; Ù gửi (`fP:{uid, pS:6, lCs:[]}`, `fT` 0 / 12 / 7); ghế ăn chốt cuối đền;
+     H3: sau `856` chỉ có `855`, kể cả qua 25 s đồng hồ. Ngồi xem: `202` của ván (`pi` true ở dòng được chia), rồi `202` thường lúc hết
+     pha kết quả, mọi dòng `pi:false`.
+- e2e qua dây: `e2e/genb-phom-wire.mjs` (pha `cardswire`, `E2E_CARD_GID=8`, ba ghế, tối đa 3 ván tới khi có lần ăn). 16/12, client ứng
+  viên: Go88 `b29a73f3` 17/17 PASS, Hitclub `d92db989` 17/17 PASS; đối soát của worker sạch; công tắc 2008 đóng lại như lúc vào.
+- Chốt kiểm khi nối **chưa** có ván đời B trên PostgreSQL thật cho từng kiểu kết: ù tròn, ù khan, ù đền (F3), ù tròn đền. Hai kiểu
+  "chơi hết" và "ù", cùng hạ / gửi còn một lá, đã chạy qua `TableActor` thật trên dây đời B (`PhomTableRunTests`, kho giả, tiền so
+  với luật). Tiền của từng kiểu kết do luật 2008 kiểm (`RisingEatsTests`). e2e qua giao diện (Hitclub; Go88 chờ bản build mới) chưa làm.

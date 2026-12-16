@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Phỏm 2008 lên dây đời B (chat #4 đợt 3, nhánh `game/phom2008`)
+
+- **Việc** (phiếu `game-dot3-CHUNG.md` dòng #4; lead gốc duyệt plan P1–P4 ngày 16/12): bàn Phỏm của client đời B (gid 8) chơi bản 2008
+  `RisingEats` trên dây đời B, theo `docs/cong/go88/HOP-DONG-PHOM.md` (lead cổng duyệt 14/12). Công tắc 2008 vẫn **ĐÓNG** (V579); không có
+  migration mới, dải V650–V659 không dùng.
+- **Commit** (sha sau khi rebase lên main `5759eeeb`):
+  - `69f48525`: lấy nguyên việc đã gác `8b79d220` (`archive/portal/phom-genb`). Việc đó dừng vì chạm `TableActor`, dùng chung với Sunwin;
+    từ 16/12 Sunwin là repo riêng. Xung đột duy nhất: việc đăng ký game đã chuyển sang `PhomModule` (`CardTableModules.cs`, bước B1).
+  - `2d9d2bd7`: bot Phỏm đọc ván đang chạy của dây đời B (`gS` 4, `re` true). Trước bản vá, bot vào lại bàn 2008 tưởng mình không trong ván.
+  - `cd297d1f`: hai bài PostgreSQL qua host Hitclub thật.
+  - commit này: e2e `genb-phom-wire.mjs`, tài liệu.
+- **Nghiệp vụ đổi**:
+  - Dây đời B của Phỏm: `851.fP.pS` 4; `853.fP.m` (số dư hiển thị của ghế ăn) và `fP.lm` = −`mX`; `202` của ván có `tft`, `sAMC` ở cấp
+    ngoài, `pS` 7 → 5; `202` thường mọi dòng `pi:false`; `855` không `ps[].mes`; Ù gửi `fP:{uid, pS:6, lCs:[]}`. Dây Sunwin giữ nguyên
+    byte (bản ghi vàng của `PhomTableRunTests`).
+  - Số dư hiển thị của ván (`IShownBalancesRound`, đường C của lead cổng): bàn đưa ván `m` của dòng mỗi ghế được chia, gồm phần ván giữ,
+    một lần trước `Begin`. Chỉ để hiển thị: không đọc sổ giữa ván, không ghi sổ. Tiền tính như luật 2008 đã trên main.
+- **Tệp chính**:
+  - `backend/src/Platform.Protocol/Phom/PhomFrames.cs`; `backend/src/Platform.GameHost/Games/Phom/` (`PhomFrameTypes.cs`, `PhomRound.cs`,
+    `PhomGame.cs`, `PhomBotPlayer.cs`); `Games/CardTableModules.cs`; `Realtime/Dialects/SocketDialects.cs`;
+  - `backend/src/Platform.GameHost/Tables/Abstractions/ShownBalancesRound.cs` (mới), `Tables/TableActor.Round.cs`;
+  - test: `PhomGenerationBFramesTests.cs`, `Phom/PhomGenerationBTests.cs`, `Tables/GenerationBTablesOnPostgresTests.Phom.cs` (mới);
+    `Phom/PhomTableRunTests.cs`, `CardBots/PhomBotPlayerTests.cs` (thêm ca đời B); `Phom/PhomKit.cs` (`PlannedPhomDeals`);
+  - e2e: `e2e/genb-phom-wire.mjs` (mới), `e2e/genb-local.mjs` (`E2E_CARD_GID=8`).
+- **Kiểm**: (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`)
+  - Build `Platform.slnx` `--no-incremental` 0 cảnh báo, 0 lỗi (lần cuối, sau khi khôi phục đột biến).
+  - Lượt xanh cuối, PG bật: mọi lớp `*Phom*` 64/64, 0 bỏ qua: `PhomBotPlayerTests` 15, `PhomGameTests` 15, `PhomTableRunTests` 9,
+    `PhomFramesTests` 8, `PhomGenerationBFramesTests` 7, `PhomGenerationBTests` 5, `PhomOnPostgresTests` 3, `PhomVersionsWireTests` 2. Hai bài
+    PG đời B 2/2. `Platform.Architecture.Tests` 103/103.
+  - Đột biến bot (`2d9d2bd7`): trước bản vá ca đời B đỏ (14/15); bot không đọc `re` true ⇒ ca đời B đỏ.
+  - Đột biến, chạy trên hai bài PG (`cd297d1f`):
+    - bỏ `853.fP.m`: 2/2 đỏ;
+    - `855` có lại `ps[].mes`: 1/2 đỏ;
+    - `851` bỏ `pS` 4: 1/2 đỏ;
+    - số dư hiển thị lấy số dư chính thay vì `m` của dòng ghế: 2/2 đỏ (`fP.m` 6.600.000 thay vì 10.000.000);
+    - `202` bỏ `tft`: 2/2 đỏ;
+    - `202` thường giữ `pi` của dòng được chia: 1/2 đỏ (bài có người xem).
+  - e2e `cardswire` gid 8 (client ứng viên: Go88 `b29a73f3`, Hitclub `d92db989`; khoá 18699):
+    - Go88 17/17 PASS: ván chơi hết, 1 lần ăn, 3 lần hạ, 1 lần gửi, 3 nước đánh bị từ chối;
+    - Hitclub 17/17 PASS: ván chơi hết, 3 lần ăn, 3 lần hạ, 12 nước đánh bị từ chối;
+    - mỗi lượt có một trang vào lại giữa ván; đối soát của worker sạch; công tắc 2008 đóng lại như lúc vào;
+    - trước khi thêm nhịp giữa các nước: Go88 lượt 1 đỏ ("857 không được trả lời", Cạm bẫy), lượt 2 xanh (ù sau 2 lần ăn).
+  - `python -B tools/doc_refs.py` sạch.
+- **Cạm bẫy**:
+  - Người mới vào bàn qua **bể** (vé `307`, `ri.rid`); chỉ ghế đang có ván mới vào lại bằng id bàn (`lr.rid`). Vào bằng id bàn mà không
+    có ghế ⇒ socket bị đóng 1012 "join unserved" (`SocketSession.Rooms.cs:292`).
+  - Đột biến bỏ `pi:false` của `202` thường vẫn xanh khi bàn không có người xem: `pi` theo `Dealt`, mà lúc bàn chờ chưa ai được chia. Chỉ
+    người ngồi xem qua hết pha kết quả mới thấy: bàn kể `202` thường cho người xem (`TellViewers`) trước khi xoá dấu được chia
+    (`TableActor.Round.cs:1207` rồi `:1223`).
+  - Một phép đột biến không biên dịch (CA1822: hàm không còn đọc dữ liệu của đối tượng) ⇒ bài chạy trên DLL của phép trước, kết quả vô
+    nghĩa. Đọc mã thoát của build trước khi tin số bài đỏ.
+  - Nước đi có hạn mức theo người chơi: 4 nước liền, rồi một nước mỗi 500 ms (`TableCommands.MoveBudget`). Quá hạn mức là "flood": bỏ, không
+    trả lời, không đóng socket, chỉ một dòng log debug (`SocketSession.Rooms.cs:410`). e2e đi nhanh hết cỡ thì lượt 1 đỏ "857 không được trả
+    lời" mà log host không có gì. Đã sửa: mỗi người chơi cách nhau ít nhất 600 ms giữa hai nước (`MOVE_GAP_MS`).
+  - Dòng THUAT-NGU của `IShownBalancesRound` vào commit tài liệu này, không cùng commit mã (`69f48525` là việc lấy lại nguyên khối).
+- **Còn**:
+  - Ván đời B trên PostgreSQL thật cho ù tròn, ù khan, ù đền (F3), ù tròn đền (HĐ §19 "Đã làm").
+  - e2e qua giao diện (Hitclub; Go88 chờ bản build mới).
+  - Lead gộp, deploy, rồi mở công tắc 2008.
+
 ## 2026-12-16 — Mậu Binh 2004 trên dây đời B (chat #5 đợt 3, nhánh `game/maubinh2004`)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md`, dòng #5; plan lead "Prompt Game" duyệt 16/12, bước 1–4): nối dây đời B cho Mậu Binh 2004
