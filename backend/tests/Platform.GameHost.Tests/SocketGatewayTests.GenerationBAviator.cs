@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Aviator;
@@ -150,7 +151,7 @@ public sealed partial class SocketGatewayTests
         Assert.NotNull(hand);
         var rate = hand["odd"]!.GetValue<double>();
         Assert.InRange(rate, 1.05, 1.29);
-        var won = Payout.Won(10_000, (int)Math.Round(rate * 100));
+        var won = Payout.Won(10_000, (int)Math.Round(rate * 100), ClassicRules.Version);
         Assert.Equal($$"""{"cmd":100003,"eid":1,"uid":"{{uid}}","dn":"genbavshow1","b":10000,"odd":{{rate.ToString(CultureInfo.InvariantCulture)}},"wm":{{won}}}""", hand.ToJsonString());
         Assert.Contains(cashLines, line => line["eid"]!.GetValue<long>() == 1 && line["wm"]!.GetValue<long>() == won);
 

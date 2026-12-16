@@ -195,7 +195,7 @@ internal sealed class AviatorSunPhungVirtualTable(AviatorSunPhungCrowd crowd, [F
                 foreach (var bet in _waiting.Where(bet => flown >= options.Version.Curve.MsOf(bet.TargetRate) + (long)TellGrace.TotalMilliseconds).OrderBy(bet => bet.TargetRate).ToList())
                 {
                     _waiting.Remove(bet);
-                    var won = Payout.Won(bet.Stake, bet.TargetRate);
+                    var won = Payout.Won(bet.Stake, bet.TargetRate, options.Version);
                     _money[bet.PlayerId] += won;
                     _won += won;
                     var line = _lines[(bet.PlayerId, bet.Panel)] with { Rate = bet.TargetRate, Won = won };
@@ -260,7 +260,7 @@ internal sealed class AviatorSunPhungVirtualTable(AviatorSunPhungCrowd crowd, [F
             {
                 foreach (var bet in _waiting)
                 {
-                    var won = Payout.Won(bet.Stake, rate);
+                    var won = Payout.Won(bet.Stake, rate, options.Version);
                     _money[bet.PlayerId] = _money.GetValueOrDefault(bet.PlayerId) + won;
                     _won += won;
                     var line = _lines[(bet.PlayerId, bet.Panel)] with { Rate = rate, Won = won };

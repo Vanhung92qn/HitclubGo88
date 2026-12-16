@@ -52,7 +52,7 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
 
         await world.CrashAsync(lease, round.Id, Ct);
         var paid = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
-        Assert.Equal((AviatorBetStatus.CashedOut, (int?)Crash, (long?)Payout.Won(10_000, Crash), true), (paid.Status, paid.CashRate, paid.Won, paid.Auto));
+        Assert.Equal((AviatorBetStatus.CashedOut, (int?)Crash, (long?)Payout.Won(10_000, Crash, AviatorVersions.Of(game)), true), (paid.Status, paid.CashRate, paid.Won, paid.Auto));
         Assert.Equal(AviatorBetStatus.Lost, (await world.BetRowAsync(round.Id, player.Id, 2, Ct)).Status);
         await world.AssertBooksBalanceAsync();
         await AssertReconcilesCleanAsync(db);
@@ -85,7 +85,7 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
 
         await world.CrashAsync(lease, round.Id, Ct);
         var paid = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
-        Assert.Equal((AviatorBetStatus.CashedOut, (int?)200, (long?)Payout.Won(10_000, 200)), (paid.Status, paid.CashRate, paid.Won));
+        Assert.Equal((AviatorBetStatus.CashedOut, (int?)200, (long?)Payout.Won(10_000, 200, ClassicRules.Version)), (paid.Status, paid.CashRate, paid.Won));
         Assert.Equal(AviatorBetStatus.Lost, (await world.BetRowAsync(round.Id, player.Id, 2, Ct)).Status);
         Assert.True(await db.ScalarAsync<int>($"SELECT crash_rate FROM game.aviator_round WHERE id = {round.Id}") >= ClassicJackpotFlight.CrashFloor);
         await AssertReconcilesCleanAsync(db);

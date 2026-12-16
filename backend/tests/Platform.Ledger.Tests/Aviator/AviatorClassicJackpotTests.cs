@@ -185,7 +185,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var paid = await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(
             db.App,
             settle,
-            $"UPDATE game.aviator_bet SET status = 2, jackpot = true, cash_rate = {crash}, won = {Payout.Won(10_000, crash)}, cashed_at = clock_timestamp() WHERE id = {bet}"));
+            $"UPDATE game.aviator_bet SET status = 2, jackpot = true, cash_rate = {crash}, won = {Payout.Won(10_000, crash, ClassicRules.Version)}, cashed_at = clock_timestamp() WHERE id = {bet}"));
         Assert.Equal("GAM04", paid.SqlState);
     }
 
@@ -210,7 +210,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var crash = ClassicJackpotFlight.CrashFloor;
         await CorruptAsync(
             db,
-            $"UPDATE game.aviator_bet SET status = 2, jackpot = true, cash_rate = {crash}, won = {Payout.Won(10_000, crash)}, cashed_at = now() WHERE id = {bet.Id}");
+            $"UPDATE game.aviator_bet SET status = 2, jackpot = true, cash_rate = {crash}, won = {Payout.Won(10_000, crash, ClassicRules.Version)}, cashed_at = now() WHERE id = {bet.Id}");
 
         var log = new RecordingLogger<LedgerReconciler>();
         var reconciler = new LedgerReconciler(db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }), log);

@@ -138,7 +138,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         // Told once, and not before the grace is over.
         var due = SunPhungRules.Curve.MsOf(bet.TargetRate) + (long)AviatorSunPhungVirtualTable.TellGrace.TotalMilliseconds;
         Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(9, 8_000, due - 1));
-        var won = Payout.Won(bet.Stake, bet.TargetRate);
+        var won = Payout.Won(bet.Stake, bet.TargetRate, SunPhungRules.Version);
         Assert.Equal(new AviatorSunPhungGuestCashOut(5, bet.TargetRate, won), Assert.Single(table.Advance(9, 8_000, due).CashedOut));
         Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(9, 8_000, due + 1_000));
         Assert.Equal(money - bet.Stake + won, table.Guests[0].Money);

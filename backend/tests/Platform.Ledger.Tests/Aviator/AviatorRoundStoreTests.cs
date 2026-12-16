@@ -148,7 +148,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
 
         Assert.Equal(AviatorCashOutFate.CashedOut, outcome.Fate);
         Assert.InRange(outcome.Rate!.Value, SunPhungRules.Curve.AtMs(12_000), SunPhungRules.Curve.AtMs(14_000));
-        Assert.Equal(Payout.Won(1_001, outcome.Rate.Value), outcome.Won);
+        Assert.Equal(Payout.Won(1_001, outcome.Rate.Value, SunPhungRules.Version), outcome.Won);
         Assert.Equal(100_000 - 1_001 + outcome.Won, outcome.Balance);
         Assert.Equal(outcome.Balance, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));

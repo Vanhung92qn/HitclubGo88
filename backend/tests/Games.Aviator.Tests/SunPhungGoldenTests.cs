@@ -194,7 +194,7 @@ public sealed class SunPhungGoldenTests
                     open.Add(new OpenBet(random.NextInt64(1, long.MaxValue), random.NextInt64(1, long.MaxValue), stake, autoRate));
                 }
 
-                var outcome = RoundRules.Crash(open, crashRate, jackpot);
+                var outcome = RoundRules.Crash(open, crashRate, SunPhungRules.Version, jackpot);
                 record.Append(CultureInfo.InvariantCulture, $"crash {crashRate} escrow {outcome.Escrow} returned {outcome.Returned} house {outcome.HouseNet}\n");
                 foreach (var settled in outcome.Bets)
                 {
@@ -221,7 +221,7 @@ public sealed class SunPhungGoldenTests
         {
             foreach (var rate in new[] { RateCurve.Least, 101, 199, 250, 1_000, 9_999, SunPhungRules.Curve.Cap })
             {
-                record.Append(CultureInfo.InvariantCulture, $"won {stake} {rate} {Payout.Won(stake, rate)}\n");
+                record.Append(CultureInfo.InvariantCulture, $"won {stake} {rate} {Payout.Won(stake, rate, SunPhungRules.Version)}\n");
             }
         }
 

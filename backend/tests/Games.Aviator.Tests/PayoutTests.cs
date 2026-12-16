@@ -1,3 +1,4 @@
+using Games.Aviator.Classic;
 using Games.Aviator.SunPhung;
 
 namespace Games.Aviator.Tests;
@@ -16,7 +17,7 @@ public sealed class PayoutTests
     [InlineData(1_999, 197, 3_938)] // 3,938.03
     [InlineData(1_111, 199, 2_210)] // 2,210.89 is rounded down, not up.
     [InlineData(100_000_000, 10_000, 10_000_000_000)]
-    public void A_stake_returns_its_rate_rounded_down(long stake, int rate, long won) => Assert.Equal(won, Payout.Won(stake, rate));
+    public void A_stake_returns_its_rate_rounded_down(long stake, int rate, long won) => Assert.Equal(won, Payout.Won(stake, rate, SunPhungRules.Version));
 
     [Fact]
     public void The_part_rounded_away_is_never_more_than_a_coin_and_never_negative()
@@ -25,7 +26,7 @@ public sealed class PayoutTests
         {
             for (var rate = RateCurve.Least; rate <= Caps.SunPhung; rate += 37)
             {
-                var kept = (stake * rate) - (Payout.Won(stake, rate) * 100);
+                var kept = (stake * rate) - (Payout.Won(stake, rate, SunPhungRules.Version) * 100);
                 Assert.InRange(kept, 0, 99);
             }
         }
@@ -33,7 +34,18 @@ public sealed class PayoutTests
 
     [Fact]
     public void A_return_past_what_the_wire_can_carry_is_refused() =>
-        Assert.Throws<OverflowException>(() => Payout.Won(Payout.MostOnTheWire, 10_000));
+        Assert.Throws<OverflowException>(() => Payout.Won(Payout.MostOnTheWire, 10_000, SunPhungRules.Version));
+
+    [Fact]
+    public void A_rate_past_its_versions_curve_is_refused_though_another_version_pays_it()
+    {
+        // Sun Phung's curve stops at ×100; Classic's goes on to ×2,000, the family's ceiling. The database holds the same (V670).
+        Assert.Equal(100_000, Payout.Won(1_000, SunPhungRules.Curve.Cap, SunPhungRules.Version));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Payout.Won(1_000, SunPhungRules.Curve.Cap + 1, SunPhungRules.Version));
+        Assert.Equal(100_010, Payout.Won(1_000, SunPhungRules.Curve.Cap + 1, ClassicRules.Version));
+        Assert.Equal(2_000_000, Payout.Won(1_000, ClassicRules.Curve.Cap, ClassicRules.Version));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Payout.Won(1_000, ClassicRules.Curve.Cap + 1, ClassicRules.Version));
+    }
 
     [Fact]
     public void An_automatic_rate_on_the_crash_point_wins_and_one_above_loses()

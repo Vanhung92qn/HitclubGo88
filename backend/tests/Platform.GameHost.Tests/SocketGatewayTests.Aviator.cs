@@ -815,7 +815,7 @@ public sealed partial class SocketGatewayTests
         var pool = 50_000_000 + (10_000L * 650 / 10_000);
         var uid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
         var balance = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
-        Assert.Equal(Grant - 10_000 + Payout.Won(10_000, rate) + pool, balance);
+        Assert.Equal(Grant - 10_000 + Payout.Won(10_000, rate, SunPhungRules.Version) + pool, balance);
         Assert.Equal($$"""[{"uid":"{{uid}}","jW":{{pool}}}]""", popped["Jws"]!.ToJsonString());
         Assert.Equal($$"""[{"uid":"{{uid}}","m":{{balance}}}]""", popped["ps"]!.ToJsonString());
         Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorSunPhungWire.JackpotMeter))["ba"]!.GetValue<long>());

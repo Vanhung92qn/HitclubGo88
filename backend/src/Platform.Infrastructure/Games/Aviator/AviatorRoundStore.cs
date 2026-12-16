@@ -740,7 +740,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
                         // A popping round's open bets win at the crash where the version's client draws them so (Sun Phung, J6), lose where it
                         // paints them lost (Classic): the database's game.aviator_version holds the same.
-                        var outcome = RoundRules.Crash(open, crashRate, jackpot: popped && _jackpot is { OpenBetsWinAtCrash: true });
+                        var outcome = RoundRules.Crash(open, crashRate, _version, jackpot: popped && _jackpot is { OpenBetsWinAtCrash: true });
                         if (balances[escrow] != outcome.Escrow)
                         {
                             throw new AviatorEscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {outcome.Escrow} staked on open bets");
@@ -1162,7 +1162,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                             rate = _curve.AtMs(flownMs);
                         }
 
-                        var won = Payout.Won(bet.Stake, rate);
+                        var won = Payout.Won(bet.Stake, rate, _version);
                         var balance = balances[main] + won;
                         await using (var pay = context.CreateCommand(
                             $"""

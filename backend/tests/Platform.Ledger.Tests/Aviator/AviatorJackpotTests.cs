@@ -65,7 +65,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         await world.CrashAsync(lease, round.Id, Ct);
 
         var share = pool - (pool * 2 / 3);
-        Assert.Equal(100_000 - 15_000 + share + Payout.Won(10_000, crash) + 7_500, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(100_000 - 15_000 + share + Payout.Won(10_000, crash, SunPhungRules.Version) + 7_500, await world.BalanceAsync(player.Main, Ct));
         var hand = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
         Assert.Equal((AviatorBetStatus.CashedOut, crash, false, true), (hand.Status, hand.CashRate!.Value, hand.Auto, hand.Jackpot));
         var auto = await world.BetRowAsync(round.Id, player.Id, 2, Ct);
@@ -100,7 +100,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var crash = (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate!.Value;
         var pool = Seed + (45_000L * 650 / 10_000);
         var share = pool - (pool * 2 / 3);
-        var won = Payout.Won(10_000, crash) + 7_500;
+        var won = Payout.Won(10_000, crash, SunPhungRules.Version) + 7_500;
 
         var board = await ReadAsync(backoffice, "SELECT game.aviator_admin_table(506::smallint)::text");
         Assert.Equal([player.Id, player.Id], board["bets"]!.AsArray().Select(bet => (long)bet!["playerId"]!));
@@ -165,7 +165,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         Assert.False(again!.AppliedNow);
         Assert.Equal(first.TransactionId, again.TransactionId);
         Assert.Equal(1, await PopTransactionsAsync(db));
-        Assert.Equal(paidOnce + Payout.Won(20_000, (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate!.Value), await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(paidOnce + Payout.Won(20_000, (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate!.Value, SunPhungRules.Version), await world.BalanceAsync(player.Main, Ct));
         await AssertReconcilesCleanAsync(db);
     }
 

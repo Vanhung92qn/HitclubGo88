@@ -20,17 +20,17 @@ public sealed record CrashOutcome(IReadOnlyList<SettledBet> Bets, long Escrow, l
 public static class RoundRules
 {
     /// <summary>
-    /// The fate of the bets still open at the crash: one with an automatic rate the bird reached is paid exactly that rate —
-    /// however late the driver came — and the others are lost.
+    /// The fate of the bets still open at the crash of a round of <paramref name="version"/>: one with an automatic rate the bird reached
+    /// is paid exactly that rate — however late the driver came — and the others are lost.
     /// </summary>
-    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate) => Crash(open, crashRate, jackpot: false);
+    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate, AviatorVersion version) => Crash(open, crashRate, version, jackpot: false);
 
     /// <summary>
-    /// <see cref="Crash(IEnumerable{OpenBet}, int)"/> for a round that popped the jackpot when <paramref name="jackpot"/>: nobody loses there —
+    /// <see cref="Crash(IEnumerable{OpenBet}, int, AviatorVersion)"/> for a round that popped the jackpot when <paramref name="jackpot"/>: nobody loses there —
     /// a bet the bird did not carry to its automatic rate wins at the crash, as the client draws it at the round's end
     /// (AviatorGamePlayBetDefault.ts:562-582; docs/THIET-KE-AVIATOR.md §17, J6).
     /// </summary>
-    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate, bool jackpot)
+    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate, AviatorVersion version, bool jackpot)
     {
         ArgumentNullException.ThrowIfNull(open);
         var settled = new List<SettledBet>();
@@ -41,13 +41,13 @@ public static class RoundRules
             escrow += bet.Stake;
             if (bet.AutoRate is { } rate && Payout.AutoWins(rate, crashRate))
             {
-                var won = Payout.Won(bet.Stake, rate);
+                var won = Payout.Won(bet.Stake, rate, version);
                 returned += won;
                 settled.Add(new SettledBet(bet.BetId, bet.PlayerId, bet.Stake, rate, won));
             }
             else if (jackpot)
             {
-                var won = Payout.Won(bet.Stake, crashRate);
+                var won = Payout.Won(bet.Stake, crashRate, version);
                 returned += won;
                 settled.Add(new SettledBet(bet.BetId, bet.PlayerId, bet.Stake, crashRate, won, Jackpot: true));
             }

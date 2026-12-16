@@ -7,15 +7,17 @@ public static class Payout
     public const long MostOnTheWire = (1L << 53) - 1;
 
     /// <summary>
-    /// What a stake returns at <paramref name="rate"/>, the stake included: rounded DOWN. The stake sits in the round's escrow
-    /// and the house adds the rest, so the part rounded away never leaves <c>house_capital</c>: no coin evaporates. A rate is
-    /// at most the family's ceiling (<see cref="RateCurve.Ceiling"/>), as the database holds it: a version's own cap is its curve's.
+    /// What a stake returns at <paramref name="rate"/> in <paramref name="version"/>, the stake included: rounded DOWN. The stake sits
+    /// in the round's escrow and the house adds the rest, so the part rounded away never leaves <c>house_capital</c>: no coin evaporates.
+    /// A rate is at most its version's curve's cap (Sun Phung ×100, Classic ×2,000): a rate past it THROWS. The database holds the same
+    /// for each game (game.aviator_version.curve_cap, V670) — two walls, so that neither alone pays Sun Phung past ×100.
     /// </summary>
-    public static long Won(long stake, int rate)
+    public static long Won(long stake, int rate, AviatorVersion version)
     {
+        ArgumentNullException.ThrowIfNull(version);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stake);
         ArgumentOutOfRangeException.ThrowIfLessThan(rate, RateCurve.Least);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(rate, RateCurve.Ceiling);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rate, version.Curve.Cap);
         var won = (Int128)stake * rate / RateCurve.Least;
         return won <= MostOnTheWire
             ? (long)won

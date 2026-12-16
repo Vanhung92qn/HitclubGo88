@@ -1,3 +1,6 @@
+using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
+
 namespace Games.Aviator.Tests;
 
 public sealed class RoundRulesTests
@@ -13,7 +16,7 @@ public sealed class RoundRulesTests
             new(4, 30, 7_000, 251),      // above it: lost.
         ];
 
-        var outcome = RoundRules.Crash(open, 250);
+        var outcome = RoundRules.Crash(open, 250, SunPhungRules.Version);
 
         Assert.Equal([null, 150, 250, null], outcome.Bets.Select(b => b.Rate));
         Assert.Equal([0L, 7_501L, 50_000L, 0L], outcome.Bets.Select(b => b.Returned));
@@ -23,9 +26,19 @@ public sealed class RoundRulesTests
     }
 
     [Fact]
+    public void A_crash_past_its_versions_curve_pays_nobody_there()
+    {
+        // ×100.01, reached by an automatic rate: no Sun Phung round flies there, so none is paid there; a Classic round is.
+        OpenBet[] open = [new(1, 10, 1_000, 10_001)];
+        Assert.Throws<ArgumentOutOfRangeException>(() => RoundRules.Crash(open, 10_001, SunPhungRules.Version));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RoundRules.Crash([new OpenBet(1, 10, 1_000, null)], 10_001, SunPhungRules.Version, jackpot: true));
+        Assert.Equal(100_010, Assert.Single(RoundRules.Crash(open, 10_001, ClassicRules.Version).Bets).Returned);
+    }
+
+    [Fact]
     public void Nobody_left_is_nothing_to_settle()
     {
-        var outcome = RoundRules.Crash([], 100);
+        var outcome = RoundRules.Crash([], 100, SunPhungRules.Version);
         Assert.Empty(outcome.Bets);
         Assert.Equal(0, outcome.Escrow + outcome.Returned + outcome.HouseNet);
     }
@@ -40,7 +53,7 @@ public sealed class RoundRulesTests
             var open = Enumerable.Range(0, source.NextBelow(6))
                 .Select(i => new OpenBet(i, i, 1_000 + source.NextBelow(1_000_000), source.NextBelow(2) == 0 ? null : 101 + source.NextBelow(9_899)))
                 .ToArray();
-            var outcome = RoundRules.Crash(open, crash);
+            var outcome = RoundRules.Crash(open, crash, SunPhungRules.Version);
             Assert.Equal(outcome.Escrow, outcome.Returned + outcome.HouseNet);
             Assert.All(outcome.Bets, b => Assert.True(b.Rate is null ? b.Returned == 0 : b.Rate <= crash && b.Returned >= b.Stake));
         }

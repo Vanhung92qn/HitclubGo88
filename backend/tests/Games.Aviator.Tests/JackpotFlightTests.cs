@@ -108,7 +108,7 @@ public sealed class JackpotFlightTests
             new(4, 30, 7_001, 251),      // above it: wins at the crash, 17,502.5 rounded down.
         ];
 
-        var outcome = RoundRules.Crash(open, 250, jackpot: true);
+        var outcome = RoundRules.Crash(open, 250, SunPhungRules.Version, jackpot: true);
 
         Assert.Equal([250, 150, 250, 250], outcome.Bets.Select(b => b.Rate));
         Assert.Equal([2_500L, 7_501L, 50_000L, 17_502L], outcome.Bets.Select(b => b.Returned));
@@ -118,7 +118,7 @@ public sealed class JackpotFlightTests
         Assert.Equal(outcome.Escrow - outcome.Returned, outcome.HouseNet);
 
         // The same bets in a round that does not pop: the two above lose, nothing else changes.
-        var plain = RoundRules.Crash(open, 250);
+        var plain = RoundRules.Crash(open, 250, SunPhungRules.Version);
         Assert.Equal([null, 150, 250, null], plain.Bets.Select(b => b.Rate));
         Assert.All(plain.Bets, b => Assert.False(b.Jackpot));
     }
