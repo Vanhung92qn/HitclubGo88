@@ -6,14 +6,14 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Production's compose runs the model-A jackpots (docs/THIET-KE-HU.md — LAB ONLY): the switches of Bầu Cua's games 16 and 12,
-/// of Tứ Linh's 14, of Roulette's 427, of Sun Rồng's 501, of Aviator's 506, of Kỳ Lân's 508 (since 10bd17d), of Keno's 415 (owner 2026-11-08) and of Rồng Hổ's 507 on, and sign-up closed — without which every jackpot is off — as
+/// of Tứ Linh's 14, of Roulette's 427, of Aviator's 506, of Keno's 415 (owner 2026-11-08) and of Rồng Hổ's 507 on, and sign-up closed — without which every jackpot is off — as
 /// the game hosts, the api and the worker read them (<see cref="JackpotSwitch.On"/>). Tài Xỉu's virtual jackpot (100, Pha 3 step 4b) is
 /// written OFF, not left to a missing key; the portals' stacks write their own (<see cref="A_portals_compose_writes_tai_xius_jackpot_off_for_every_process"/>).
 /// </summary>
 public sealed partial class BauCuaLocThuComposeTests
 {
     [Fact]
-    public void Productions_compose_runs_the_jackpots_of_games_16_12_14_415_427_501_506_507_and_508_with_sign_up_closed_and_100_written_off()
+    public void Productions_compose_runs_the_jackpots_of_games_16_12_14_415_427_506_and_507_with_sign_up_closed_and_100_written_off()
     {
         var settings = new Dictionary<string, string?>();
         foreach (var line in File.ReadAllLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml")))
@@ -24,7 +24,7 @@ public sealed partial class BauCuaLocThuComposeTests
             }
         }
 
-        Assert.Equal([12, 14, 16, 415, 427, 501, 506, 507, 508], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+        Assert.Equal([12, 14, 16, 415, 427, 506, 507], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
         Assert.Equal("false", settings["Jackpot:Games:100:Enabled"]);
 
         // And every process reads it alike: the admin that pops and the hosts that would run it.

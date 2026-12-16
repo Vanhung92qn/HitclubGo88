@@ -59,12 +59,6 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
 
     public const short RouletteGameId = 427;
 
-    /// <summary>Sun Rồng's gid: its pops go through its own ask function (V233), on a colour, gates 1 to 7.</summary>
-    public const short SunRongGameId = 501;
-
-    /// <summary>Kỳ Lân's gid: its pops go through its own ask function (V293), on a gate, 0 to 6.</summary>
-    public const short QilinGameId = 508;
-
     /// <summary>Tài Xỉu's gid: its pops go through its own ask function (V577), on a side, gates 1 Tài and 2 Xỉu.</summary>
     public const short TaiXiuGameId = 100;
 
@@ -89,8 +83,6 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
         {
             RongHoGameId => "SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)::text",
             RouletteGameId => "SELECT game.admin_ask_roulette_jackpot($1, $2, $3, $4)::text",
-            SunRongGameId => "SELECT game.admin_ask_sunrong_jackpot($1, $2, $3, $4)::text",
-            QilinGameId => "SELECT game.admin_ask_qilin_jackpot($1, $2, $3, $4)::text",
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
             _ when AviatorVersions.Find(gameId) is not null => "SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text",
             _ when BauCuaGameIds.Contains(gameId) => "SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)",

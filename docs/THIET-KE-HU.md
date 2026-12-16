@@ -32,8 +32,6 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
-| Sun Rồng (501) | 10.000.000 · 100 phần vạn · không trần (V235, chủ dự án 2026-11-08; trước đó 50.000.000 · 650 phần vạn, V230) | bản 2 từ đầu (V233), LIVE prod 2026-11-06; số mới trên nhánh `game/sunrong-admin`, chờ gộp (`THIET-KE-SUN-RONG.md` §10) |
-| Kỳ Lân / Sun Lân (508) | 50.000.000 · 650 phần vạn · không trần (V293; Q8 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/qilin` 2026-11-06 (V293), chờ lead gộp (`THIET-KE-QILIN.md` §11) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin và ở cả hai cổng tới khi chủ duyệt bật (§13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
@@ -264,28 +262,10 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   (`PublicJackpots.PoppedBeforeTheResult`): `jackpot/all` trả số hũ như game đã kể (ván nổ còn bay: số ván đó đã nổ, không phải mầm),
   `fetchCardGameJackpot` không liệt kê nó. Game nào quyết nổ trước khi kết quả lộ cũng phải vậy.
 
-### 13.6 Sun Rồng (501)
+### 13.6, 13.7 (không còn)
 
-- Luật client (ảnh hướng dẫn): ba viên cùng màu ⇒ người cược màu đó chia hũ theo tiền cược. Cửa = **màu** 1–7 (Vàng · Hồng · Đỏ · Tím ·
-  Lam · Lục · Trắng); một người một suất theo tổng cược màu đó.
-- Quyết lúc **đóng cược** (kết quả được rút và ghi ở đó), thứ tự §7: màu admin đặt cho ván ⇒ lệnh nổ huỷ; lệnh sắp nổ ⇒ auto thua không
-  chạy. Không ai cược màu đó ⇒ huỷ, có lý do.
-- Ván nổ: bánh xe dừng ở một ô của màu, máy hiện ba viên màu đó (`1956 jackpot: true`), nghỉ sau ván dài thêm 10 s. Phần người thật trả
-  trước giao dịch quyết toán (`1956`: `jW` trong `wm`, `m` đã gồm).
-- Dây: `1956`, `1963` — `HOP-DONG-SUN-RONG.md` §5.2, §5.4. 🔴 Không có trên `jackpot/all` và `fetchCardGameJackpot`: lần nổ có lúc đóng,
-  trước khi bánh xe dừng (`PublicJackpots.ToldInTheGameAlone`).
-
-### 13.7 Kỳ Lân / Sun Lân (508)
-
-- Luật client (ảnh hướng dẫn): ba viên giống nhau **và** trùng cửa thắng ⇒ nổ hũ cửa đó; người cược cửa đó chia hũ theo tiền cược. Cửa =
-  0 Chẵn · 1 Lẻ · 2 Vàng · 3 Hồng · 4 Đỏ · 5 Tím · 6 Lam; một người một suất theo tổng cược cửa đó.
-- Quyết lúc **đóng cược** (xúc xắc được rút và ghi ở đó), thứ tự §7: ô admin đặt cho ván ⇒ lệnh nổ huỷ; lệnh sắp nổ ⇒ auto thua không
-  chạy. Không ai cược cửa đó ⇒ huỷ, có lý do.
-- Ván nổ: xúc xắc rút đều trong các cách gieo đưa kỳ lân tới một ô thắng cửa đó (`Steering.Winning`), máy hiện ba viên của cửa (`907`),
-  nghỉ sau ván dài thêm 3 s. Phần người thật trả trước giao dịch quyết toán; `206` (`ba` = hũ về mầm, `wns` = uid người thật) đi
-  **trước** `908`, dòng của mình trong `908` có suất trong `wm`, `m` đã gồm.
-- Dây: `207`, `206`, `1963` — `HOP-DONG-QILIN.md` §8. Danh sách hũ của sảnh hiện số hũ như game đã kể (lần nổ có lúc đóng, trước khi kỳ
-  lân dừng); đường lịch sử nổ không liệt kê 508 (`PublicJackpots.PoppedBeforeTheResult`).
+Sun Rồng (501) và Kỳ Lân (508) đã gỡ khỏi dòng này (gói 2A, V730); bảng hũ của chúng còn trong database tới bước 4 của
+`KE-HOACH-DON-SUNWIN.md`.
 
 ### 13.8 Tài Xỉu (100, cổng đời B)
 

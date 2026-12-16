@@ -4,7 +4,7 @@ import * as api from './api'
 import type { PokerAofBoard, PokerAofBotsInput, PokerAofDay, PokerAofHand, PokerAofHandSeat, PokerAofTableRow } from './api'
 import './pokeraof.css'
 
-// Poker AOF (gid 426), the admin page's version 2 (docs/THIET-KE-POKER-AOF.md §11.1), in Sun Rồng's version 2 style: every table drawn as
+// Poker AOF (gid 426), the admin page's version 2 (docs/THIET-KE-POKER-AOF.md §11.1): every table drawn as
 // the client draws it — its felt, its cards, the dealer and blind marks, the players' avatars, the result labels (public/pokeraof/SOURCES.md)
 // — with every hole face up (the admin sees them all), the turn's clock running round the player to act, the board turning card by card;
 // the levers (set hand at the next deal, the bias by label, set winner at the close) beside it, the bots, the orders, the business day

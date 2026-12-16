@@ -1,4 +1,4 @@
-/* "Banner & CSKH" (Banners.tsx; V530, V531) — in the manner of the news page (newsmail.css) and Sun Rồng's the owner liked: the system's own
+/* "Banner & CSKH" (Banners.tsx; V530, V531) — in the manner of the news page (newsmail.css): the system's own
    surfaces in all three themes, a gold accent, each banner drawn in the lobby's own frame (258 × 423, the picture stretched to it as the
    client does), motion only where it serves, none when the machine asks for less. A bundled stylesheet: the admin CSP has no
    'unsafe-inline'. Classes all bn-prefixed: the SPA's CSS is global. */

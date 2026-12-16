@@ -364,7 +364,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// <see cref="JackpotStake"/> marked <c>Wallet</c>, read after the family's lock) — a real player's share written as one,
     /// for <see cref="PayWalletSharesAsync"/> to pay at the round's settlement. Cancelled only when nobody stands on the gate, or
     /// when <paramref name="forced"/> (its own reason): the caller passes whether a result was set over what the pop lays — Tài Xỉu,
-    /// Rồng Hổ, Qilin, SunRong, Aviator. Two pass false whatever was set: Keno cancels such an ask itself before this close, with its
+    /// Rồng Hổ, Aviator. Two pass false whatever was set: Keno cancels such an ask itself before this close, with its
     /// own reasons; Bầu Cua FourReels (2012) lays its pop on the four slot cells and keeps the dice an admin or auto-lose set, so its
     /// ask stands over a set result (the lead, L-B3 and L-B4; docs/cong/go88/HOP-DONG-BAU-CUA.md §9.2). The rest as the other closes.
     /// </summary>

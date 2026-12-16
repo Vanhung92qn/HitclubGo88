@@ -484,7 +484,7 @@ internal sealed partial class XiDachHoangGiaSession : ICc30Seat
     /// </summary>
     private Task ChatAsync(JsonObject data)
     {
-        var text = Platform.GameHost.Games.Xeng.XengSession.ChatLine(Text(data, "content"), _socket.UserId);
+        var text = Cc30ChatLine.Of(Text(data, "content"), _socket.UserId);
         var watch = CurrentWatch();
         lock (_lock)
         {

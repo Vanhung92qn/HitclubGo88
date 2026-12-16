@@ -16,7 +16,7 @@ internal sealed record XocDiaLiveRacer(long PlayerId, string DisplayName, long T
 
 /// <summary>
 /// The day's top winners Xóc Đĩa Live's table shows beside the real ones in its "BET" ranking (1960; docs/THIET-KE-XOC-DIA-LIVE.md §9.5) — Tài Xỉu
-/// Live's virtual top for the same page, Sun Rồng's and Aviator's way: 20 racers a day, the leader ending it with 200–800 million (the owner's range,
+/// Live's virtual top for the same page, Aviator's way: 20 racers a day, the leader ending it with 200–800 million (the owner's range,
 /// approved for 305 and applied to both Sunwin pages). The names are those the bot layer gives game 306's top for the day (Crowd:Uses:306:Racers),
 /// never among its guests that day.
 /// </summary>

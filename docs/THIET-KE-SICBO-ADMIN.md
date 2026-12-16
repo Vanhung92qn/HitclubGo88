@@ -295,7 +295,7 @@ Lệnh đặt lúc ván đã khoá cược (hoặc còn dưới 1 giây) bị t�
 ## 10. Trang admin bản 2 (V302, 2026-11-11)
 
 Chủ dự án (2026-11-11): "thiết kế lại mang chất riêng của Sicbo, hiện đại xịn xò, animation, đẹp, đầy đủ thông tin, dễ nhìn dễ sử dụng, sang trọng
-hơn, đặc biệt nhiều animation". Khuôn: Sun Rồng bản 2 / Kỳ Lân bản 2 (`THIET-KE-SUN-RONG.md` §9.2), mẫu chủ đã khen 2026-11-08. Không có ô auto
+hơn, đặc biệt nhiều animation". Khuôn: Sun Rồng bản 2 / Kỳ Lân bản 2, mẫu chủ đã khen 2026-11-08. Không có ô auto
 thua trên trang (chủ dự án 2026-11-08: % chỉ ở mục Auto thua). **Đường tiền, cần gạt, luật: không đổi** — chỉ thêm hàm đọc và trang.
 
 ### 10.1 Trang (`Sicbo.tsx`, `taiphu.css`)

@@ -1,5 +1,5 @@
-/* Bắn Cá's admin section (docs/THIET-KE-BAN-CA.md §11.2): its pages on the system's own surfaces (light, dark, One Dark) in the manner of
-   Sun Rồng's version 2 — the sea as the accent, the client's own fish as the icons (public/banca/SOURCES.md), and motion: the waves of
+/* Bắn Cá's admin section (docs/THIET-KE-BAN-CA.md §11.2): its pages on the system's own surfaces (light, dark, One Dark),
+   with the sea as the accent, the client's own fish as the icons (public/banca/SOURCES.md), and motion: the waves of
    the head, the numbers that run, the jackpots that shine, the live dot. Every infinite or large motion stops when the machine asks for
    less (prefers-reduced-motion). A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'; the few values
    that move (a fish's place on its sheet, a bar's width) are set through the CSSOM. Classes all bca-prefixed: the SPA's CSS is global. */

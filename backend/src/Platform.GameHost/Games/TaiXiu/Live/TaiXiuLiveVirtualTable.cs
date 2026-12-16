@@ -120,8 +120,8 @@ internal static class TaiXiuLiveVirtualPlan
 }
 
 /// <summary>
-/// Tài Xỉu Live's virtual table (docs/THIET-KE-TAI-XIU-LIVE.md §14; the owner, 2026-11-13: the table's people and bets our own, with bots), Sun Rồng's
-/// way: what a guest does is shown, never written — no bet, no row, no ledger entry, no wallet, no purse: it shows every bet of the plan. 🔴 Nothing it
+/// Tài Xỉu Live's virtual table (docs/THIET-KE-TAI-XIU-LIVE.md §14; the owner, 2026-11-13: the table's people and bets our own, with bots):
+/// what a guest does is shown, never written — no bet, no row, no ledger entry, no wallet, no purse: it shows every bet of the plan. 🔴 Nothing it
 /// shows before the result depends on the result: it is told how long our round has been open, and its bets are the plan's, all put down before our
 /// close; it learns the dice only once the result is told (<see cref="Finish"/>).
 /// </summary>

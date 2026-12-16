@@ -9,13 +9,10 @@ using Platform.Ledger.Tests.Aviator;
 using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
-using Platform.Ledger.Tests.Qilin;
 using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Roulette;
-using Platform.Ledger.Tests.SunRong;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
-using Platform.Ledger.Tests.Xeng;
 using BaccaratGate = Games.Baccarat.Gate;
 using BaccaratWinner = Games.Baccarat.Winner;
 using BauCuaAnimal = Games.BauCua.Animal;
@@ -23,8 +20,6 @@ using BauCuaDice = Games.BauCua.Dice;
 using RongHoCoupKind = Games.RongHo.CoupKind;
 using RongHoGate = Games.RongHo.Gate;
 using TaiXiuSide = Games.TaiXiu.Side;
-using XengGate = Games.Xeng.Gate;
-using XengSymbol = Games.Xeng.SymbolKind;
 using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Security;
@@ -300,117 +295,6 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Sun Rồng's set result and board (V232) as the backoffice runs them over a whole round: a colour set for the round taking bets,
-    /// the board showing its real money and bettor, the order waiting and 🔴 no turn while bets are taken (V230 holds none); closed on
-    /// the colour set, the order applied with the colour the wheel had drawn; settled, the round first in the history, marked by its
-    /// source; and the admin's clear of an order that waits.
-    /// </summary>
-    [Fact]
-    public async Task The_sun_rong_set_result_and_board_run_as_the_backoffice_over_a_whole_round()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var world = await SunRongWorld.CreateAsync(db, Ct, SunRongWorld.SignUpClosed);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var round = await world.OpenAsync(lease, Ct);
-        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Games.SunRong.Gem.Purple, 6_000)), Ct)).Taken);
-
-        var set = JsonNode.Parse((await ScalarAsync<string>(
-            backoffice, "SELECT game.admin_set_sunrong_result($1, 4::smallint, 'admin:owner', NULL)::text", SunRongWorld.GameId))!)!;
-        Assert.Equal(round.Gn, (long)set["gn"]!);
-
-        var open = await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId);
-        Assert.Equal((round.Gn, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!));
-        Assert.Null(open["round"]!["segment"]);
-        Assert.Null(open["round"]!["gem"]);
-        var bettor = Assert.Single(open["players"]!.AsArray())!;
-        Assert.Equal((player.Id, 6_000L), ((long)bettor["id"]!, (long)bettor["stake"]!));
-        var colour = Assert.Single(bettor["gates"]!.AsArray())!;
-        Assert.Equal((4, 6_000L), ((int)colour["gem"]!, (long)colour["stake"]!));
-        Assert.Equal((4, 6_000L), ((int)open["gates"]![0]!["gem"]!, (long)open["gates"]![0]!["stake"]!));
-        Assert.Equal(4, (int)open["pending"]!["gem"]!);
-
-        await world.CloseAsync(lease, round.Id, SunRongWorld.On(Games.SunRong.Gem.White), Ct);
-        var closed = await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId);
-        Assert.Equal((4, 2), ((int)closed["round"]!["gem"]!, (int)closed["round"]!["source"]!));
-        Assert.Equal((1, 2, 7), ((int)closed["lever"]!["kind"]!, (int)closed["lever"]!["status"]!, (int)closed["lever"]!["fromGem"]!));
-        Assert.Null(closed["pending"]);
-
-        await world.ShiftAsync(round.Id, Games.SunRong.RoundSchedule.LongestSpin, Ct);
-        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-        var settled = Assert.Single((await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId))["history"]!.AsArray())!;
-        Assert.Equal((round.Gn, 4, 2, 6_000L, 72_000L), ((long)settled["gn"]!, (int)settled["gem"]!, (int)settled["source"]!, (long)settled["stake"]!, (long)settled["returned"]!));
-
-        await world.ShiftAsync(round.Id, SunRongWorld.Schedule.Result, Ct);
-        await world.OpenAsync(lease, Ct);
-        await ScalarAsync<string>(backoffice, "SELECT game.admin_set_sunrong_result($1, 1::smallint, 'admin:owner', NULL)::text", SunRongWorld.GameId);
-        await using (var clear = backoffice.CreateCommand("UPDATE game.sunrong_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = 501 AND status = 1"))
-        {
-            Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
-        }
-
-        Assert.Null((await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId))["pending"]);
-    }
-
-    /// <summary>
-    /// Kỳ Lân's set result and board (V292) as the backoffice runs them over a whole round: a tile set for the round taking bets, the
-    /// board showing its real money and bettor, where the round starts, the order waiting and 🔴 no throw while bets are taken (V290
-    /// holds none); closed on the tile set, the order applied with the tile the dice had drawn; settled, the round first in the history,
-    /// marked by its source; the next round starting where it stopped; and the admin's clear of an order that waits.
-    /// </summary>
-    [Fact]
-    public async Task The_qilin_set_result_and_board_run_as_the_backoffice_over_a_whole_round()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var world = await QilinWorld.CreateAsync(db, Ct, QilinWorld.SignUpClosed);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var round = await world.OpenAsync(lease, Ct);
-        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, round, (Games.Qilin.Gate.Blue, 6_000)), Ct)).Taken);
-
-        var set = JsonNode.Parse((await ScalarAsync<string>(
-            backoffice, "SELECT game.admin_set_qilin_result($1, 10::smallint, false, 'admin:owner', NULL)::text", QilinWorld.GameId))!)!;
-        Assert.Equal(round.Gn, (long)set["gn"]!);
-
-        var open = await BoardAsync(backoffice, "SELECT game.qilin_admin_table($1)", QilinWorld.GameId);
-        Assert.Equal((round.Gn, 1, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!, (int)open["round"]!["start"]!));
-        Assert.Null(open["round"]!["end"]);
-        Assert.Null(open["round"]!["d1"]);
-        Assert.Null(open["round"]!["gem1"]);
-        var bettor = Assert.Single(open["players"]!.AsArray())!;
-        Assert.Equal((player.Id, 6_000L), ((long)bettor["id"]!, (long)bettor["stake"]!));
-        var gate = Assert.Single(bettor["gates"]!.AsArray())!;
-        Assert.Equal((6, 6_000L), ((int)gate["gate"]!, (long)gate["stake"]!));
-        Assert.Equal((6, 6_000L), ((int)open["gates"]![0]!["gate"]!, (long)open["gates"]![0]!["stake"]!));
-        Assert.Equal((10, false), ((int)open["pending"]!["tile"]!, (bool)open["pending"]!["triple"]!));
-
-        await world.CloseAsync(lease, round.Id, QilinWorld.DiceTo(1, 12), Ct);
-        var closed = await BoardAsync(backoffice, "SELECT game.qilin_admin_table($1)", QilinWorld.GameId);
-        Assert.Equal((10, 2), ((int)closed["round"]!["end"]!, (int)closed["round"]!["source"]!));
-        Assert.Equal((1, 2, 12), ((int)closed["lever"]!["kind"]!, (int)closed["lever"]!["status"]!, (int)closed["lever"]!["fromTile"]!));
-        Assert.Null(closed["pending"]);
-
-        await world.ShiftAsync(round.Id, QilinWorld.Schedule.Reveal, Ct);
-        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-        var settled = Assert.Single((await BoardAsync(backoffice, "SELECT game.qilin_admin_table($1)", QilinWorld.GameId))["history"]!.AsArray())!;
-        Assert.Equal(
-            (round.Gn, 1, 10, 2, 6_000L, 18_000L),
-            ((long)settled["gn"]!, (int)settled["start"]!, (int)settled["end"]!, (int)settled["source"]!, (long)settled["stake"]!, (long)settled["returned"]!));
-
-        await world.ShiftAsync(round.Id, QilinWorld.Schedule.Rest, Ct);
-        Assert.Equal(10, (await world.OpenAsync(lease, Ct)).StartPosition);
-        await ScalarAsync<string>(backoffice, "SELECT game.admin_set_qilin_result($1, 14::smallint, false, 'admin:owner', NULL)::text", QilinWorld.GameId);
-        await using (var clear = backoffice.CreateCommand("UPDATE game.qilin_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = 508 AND status = 1"))
-        {
-            Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
-        }
-
-        Assert.Null((await BoardAsync(backoffice, "SELECT game.qilin_admin_table($1)", QilinWorld.GameId))["pending"]);
-    }
-
-    /// <summary>
     /// Baccarat's board (V152) as the backoffice reads it, over a round taking bets: its gates, its real bettor with its gates,
     /// wallets, lifetime net and IP, the pending set result — and 🔴 no card while the bets are open (CLAUDE.md rule 17: the
     /// coup dealt at the opening may still be steered at the close). Closed by the set result and settled: its cards, of the
@@ -506,49 +390,6 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal(29_000L, (long)paid["pnl"]!);
         var first = settled["history"]!.AsArray()[0]!;
         Assert.Equal((round.Gn, 17, true), ((long)first["gn"]!, (int)first["number"]!, (bool)first["steered"]!));
-    }
-
-    /// <summary>
-    /// 🔴 Xèng's result does not reach the board until the bets are closed; a lever's result is marked; the payout and the lifetime net once settled. As the backoffice: the
-    /// definer's grants are all it reads with (report.player_lifetime over every game's rounds included).
-    /// </summary>
-    [Fact]
-    public async Task The_xeng_board_runs_as_the_backoffice_and_shows_a_rounds_result_only_once_its_bets_are_closed()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var world = await XengWorld.CreateAsync(db, Ct, XengWorld.SignUpClosed);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        await world.BetAsync(round.Id, Ct, XengWorld.Request(player, "c1", (XengGate.Big, 6_000), (XengGate.Bar, 1_000)));
-        await world.SetResultAsync(9, XengSymbol.BarX100);
-
-        var open = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
-        Assert.Equal((round.Gn, 1, 1L), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!, (long)open["round"]!["players"]!));
-        Assert.Null(open["round"]!["score"]);
-        Assert.Null(open["round"]!["cells"]);
-        Assert.Equal("1:6000:1,8:1000:1", string.Join(',', open["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}:{(long)gate["players"]!}")));
-        var bettor = Assert.Single(open["bettors"]!.AsArray())!;
-        Assert.Equal((player.Id, 7_000L, 93_000L), ((long)bettor["id"]!, (long)bettor["stake"]!, (long)bettor["balance"]!));
-        Assert.Null(bettor["returned"]);
-        Assert.Equal("1:6000,8:1000", string.Join(',', bettor["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}")));
-        Assert.Equal((9, 11, 0), ((int)open["pending"]!["score"]!, (int)open["pending"]!["stopSymbol"]!, open["pending"]!["luckySymbols"]!.AsArray().Count));
-        Assert.Empty(open["history"]!.AsArray());
-
-        await world.CloseAsync(lease, round.Id, Ct);
-        var locked = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
-        var cell = XengWorld.CellOf(XengSymbol.BarX100);
-        Assert.Equal((9, $"[{cell}]", true), ((int)locked["round"]!["score"]!, locked["round"]!["cells"]!.ToJsonString(), (bool)locked["round"]!["steered"]!));
-        Assert.Null(locked["pending"]);
-
-        await world.SettleAsync(lease, round.Id, Ct);
-        var settled = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
-        var paid = Assert.Single(settled["bettors"]!.AsArray())!;
-        // Tài 6,000 x 2 and BAR 1,000 x 100.
-        Assert.Equal((112_000L, 105_000L, 205_000L), ((long)paid["returned"]!, (long)paid["pnl"]!, (long)paid["balance"]!));
-        var first = settled["history"]!.AsArray()[0]!;
-        Assert.Equal((round.Gn, 9, $"[{cell}]", true), ((long)first["gn"]!, (int)first["score"]!, first["cells"]!.ToJsonString(), (bool)first["steered"]!));
     }
 
     private static async Task<JsonNode> BoardAsync(NpgsqlDataSource backoffice, string sql, short gameId) =>

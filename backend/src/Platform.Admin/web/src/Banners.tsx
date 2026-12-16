@@ -25,9 +25,9 @@ const NAMES: Record<number, string> = {
   218: 'Avenger', 302: 'Lô Đề', 303: 'Lô Đề Nhanh', 305: 'Tài Xỉu Live', 306: 'Xóc Đĩa Live', 313: 'Volta', 320: 'Rồng Hổ Live',
   321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live', 323: 'Bầu Cua Live', 324: 'Baccarat Live', 325: 'Volta S', 327: 'Tài Xỉu Jackpot',
   328: 'Baccarat Long Bảo', 329: 'Xóc Đĩa Jackpot', 330: 'Lân Sinh Phú Quý', 333: 'Lộc Mã Như Ý', 400: 'Bắn Cá', 402: 'Cờ Úp',
-  404: 'Xèng Tài Xỉu', 407: 'Sicbo', 408: 'Chắn', 411: 'Tứ Thần Thú', 412: 'Tây Du', 415: 'Keno', 418: 'Ông Đồ', 420: 'Baccarat Kim Tài',
+  407: 'Sicbo', 408: 'Chắn', 411: 'Tứ Thần Thú', 412: 'Tây Du', 415: 'Keno', 418: 'Ông Đồ', 420: 'Baccarat Kim Tài',
   421: 'Na Tra', 422: 'Xì Dách Hoàng Gia', 426: 'Poker AOF', 427: 'Roulette', 429: 'Bí Ngô Ma Quái', 431: 'Santa Hậu Đậu',
-  432: 'Momotaro', 433: 'Frankenstein', 435: 'Roulette Live', 501: 'Sun Rồng', 506: 'Aviator', 507: 'Rồng Hổ', 508: 'Kỳ Lân',
+  432: 'Momotaro', 433: 'Frankenstein', 435: 'Roulette Live', 506: 'Aviator', 507: 'Rồng Hổ',
 }
 
 const ERRORS: Record<string, string> = {

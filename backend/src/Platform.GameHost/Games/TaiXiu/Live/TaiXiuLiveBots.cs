@@ -21,7 +21,7 @@ internal sealed class TaiXiuLiveBotOptions
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
     public const string TipEverySecondsKey = Section + ":TipEverySeconds";
 
-    /// <summary>Bot chat lines a minute at the table, every guest together: Sun Rồng's pace.</summary>
+    /// <summary>Bot chat lines a minute at the table, every guest together.</summary>
     public const int DefaultChatPerMinute = 20;
 
     /// <summary>About this long between two of the guests' tips (shown only; owner 2026-11-16: far more tips): 0.8 to 1.2 times it, 12–18 s.</summary>
@@ -76,7 +76,7 @@ internal sealed class TaiXiuLiveBotOptions
 internal readonly record struct TaiXiuLiveGuestName(long PlayerId, string DisplayName);
 
 /// <summary>
-/// Who Tài Xỉu Live's virtual table knows beyond this host's sockets, names and never money (docs/THIET-KE-BOT-CHUNG.md §2.1; Sun Rồng's crowd): the
+/// Who Tài Xỉu Live's virtual table knows beyond this host's sockets, names and never money (docs/THIET-KE-BOT-CHUNG.md §2.1): the
 /// crowd's names as last read, and which of them are at the table when a round opens. The table has no seats: <see cref="CrowdUseKind.Seats"/> gives
 /// the regulars, as many at any hour, and <see cref="CrowdUseKind.Guests"/> as many more as the hour fills the room.
 /// </summary>

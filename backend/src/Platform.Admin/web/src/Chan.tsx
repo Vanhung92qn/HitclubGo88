@@ -4,7 +4,7 @@ import * as api from './api'
 import type { ChanBoard, ChanDay, ChanEvent, ChanPlayer, ChanRoundBody, ChanSettingsInput, ChanStep, ChanTableRow } from './api'
 import './chan.css'
 
-// Chắn (gid 408), the admin page's version 2 (docs/THIET-KE-CHAN.md §15.9), in Sun Rồng's version 2 style on the system's own surfaces,
+// Chắn (gid 408), the admin page's version 2 (docs/THIET-KE-CHAN.md §15.9), on the system's own surfaces,
 // with Chắn's own things as the accents: the client's red mat with the Đông Sơn drum, its long cards, its porcelain plate for the stock,
 // its "Ù" and "Xướng ù" letters, its avatars (public/chan/SOURCES.md). Every card of every round in play is here — the admin sees them all,
 // the stock in its order and the card a draw takes next. The levers (docs/TINH-NANG-CHO-PHEP.md): a player's order for its next round

@@ -5,7 +5,7 @@ import type { GameTable, HouseFundBoard } from './api'
 import './taixiumd5.css'
 
 // Tài Xỉu MD5 (canonical id 2100; the gen-B clients' gid 101), the admin page of the portals whose hosts serve it — the menu shows it
-// only where /api/admin/portal-games names 2100 (docs/cong/README.md §6). Sun Rồng's page version 2 is its model (sunrong.css). It shows
+// only where /api/admin/portal-games names 2100 (docs/cong/README.md §6). It shows
 // the round on the table with the md5 its players saw before the bets, the set-result lever on the round running, the real bettors, and
 // the game's own house fund: its balance, what the live round holds in its escrow, the moves asked of the worker. The dice drawn for a
 // round still taking bets are never shown (the portals' lead, M4 Q2): the admin sees the dice when the round closes, as for Tài Xỉu 100.

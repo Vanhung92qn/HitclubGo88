@@ -19,7 +19,7 @@ public sealed class ReconciliationSetsTests
     {
         var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
 
-        Assert.Equal(38, sets.CheckSets.Count);
+        Assert.Equal(35, sets.CheckSets.Count);
         Assert.Equal(9, sets.NoticeSets.Count);
         Assert.Equal(sets.Checks.Count, sets.Checks.Select(check => check.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(LedgerReconciler.OwnChecks, sets.Checks.Take(LedgerReconciler.OwnChecks.Length));
@@ -40,7 +40,7 @@ public sealed class ReconciliationSetsTests
             .Select(field => (ReconciliationCheck)field.GetValue(null)!)
             .ToList();
 
-        Assert.True(named.Count >= 227, $"{named.Count} checks named on the struct");
+        Assert.True(named.Count >= 214, $"{named.Count} checks named on the struct");
         Assert.Contains(ReconciliationCheck.AccountKindHasItsChecks, named);
         Assert.Empty(named.Except(sets.Checks).Select(check => check.Name));
         Assert.Empty(sets.Checks.Except(named).Select(check => check.Name));

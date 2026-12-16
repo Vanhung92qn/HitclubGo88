@@ -27,7 +27,7 @@ internal static class TaiXiuLiveWords
 
     public const string TipsClosed = "Tính năng Tip đang tạm đóng.";
 
-    /// <summary>Chat lines too fast: Sun Rồng's and Kỳ Lân's words, told as a red line in the writer's chat box only (§12).</summary>
+    /// <summary>Chat lines too fast: told as a red line in the writer's chat box only (§12).</summary>
     public const string ChatSpam = "Bạn không thể spam chat";
 
     /// <summary>A chat with less than the room's balance: the client's own red line (TXLiveStreamChatController.ts:139), word for word.</summary>

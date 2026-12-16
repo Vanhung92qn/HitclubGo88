@@ -29,7 +29,7 @@ internal sealed class XocDiaLiveGame(
     XocDiaLiveTipCommand tip,
     XocDiaLiveJackpotHistoryCommand jackpotHistory) : IDualGame
 {
-    /// <summary>Bets per PLAYER: ten at once, then one every 100 ms (Sun Rồng's).</summary>
+    /// <summary>Bets per PLAYER: ten at once, then one every 100 ms.</summary>
     public static readonly RequestBudget Bets = new("xocdia-live bets", 10, TimeSpan.FromMilliseconds(100), PerPlayer: true);
 
     /// <summary>Joins (1950) per socket: 3 at once, then one every 2 s. The client sends one at each login and each time its tab shows.</summary>
@@ -294,7 +294,7 @@ internal sealed class XocDiaLiveHistoryCommand(ILiveBetDesk desk, DatabaseWork d
 /// <c>"TIP"</c>, the game's top tippers (ReadTopTippersAsync); <c>"BET"</c>, its top winners — net of the settled rounds, the jackpot shares in
 /// (ReadTopWinnersAsync, live-core-6; r004/XocDiaLiveStreamBetRankItemView.ts: the amount under <c>txt_win_amount</c>) — with the day's racers
 /// beside them while the virtual top is on (<see cref="XocDiaLiveVirtualTop"/>: invented amounts in this answer alone), read at most once every
-/// <see cref="Kept"/> for the whole host (Tài Xỉu Live's and Sun Rồng's way). Ten rows, as the page has. Always answered: the last ranking read
+/// <see cref="Kept"/> for the whole host (Tài Xỉu Live's way). Ten rows, as the page has. Always answered: the last ranking read
 /// when the database fails or the player is over budget.
 /// </summary>
 internal sealed class XocDiaLiveTopCommand(

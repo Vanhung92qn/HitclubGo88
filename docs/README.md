@@ -112,11 +112,8 @@ game có công tắc mà thiếu dòng.
 | Rồng Hổ | 507 | [RONG-HO](HOP-DONG-RONG-HO.md) | [RONG-HO](THIET-KE-RONG-HO.md) | |
 | Baccarat Kim Tài | 420 | [BACCARAT](HOP-DONG-BACCARAT.md) | [BACCARAT](THIET-KE-BACCARAT.md) | |
 | Roulette 3D | 427 | [ROULETTE](HOP-DONG-ROULETTE.md) | [ROULETTE](THIET-KE-ROULETTE.md) | |
-| Xèng | 404 | [XENG](HOP-DONG-XENG.md) | [XENG](THIET-KE-XENG.md) | |
 | Keno | 415 | [KENO](HOP-DONG-KENO.md) | [KENO](THIET-KE-KENO.md) | |
 | Keno 2415 — bản Hitclub/Go88 (20 bi trong 80, 19 cửa theo tổng, không vé), **chỉ cho cổng đời B**: client gửi 129873 (`vgkn_1003`), REST `/keno/` + socket `/ws/keno`. Có trên mọi database, đóng (V690); host, dây, chat, trang admin, đối soát xong 16/12 (nhánh `game/keno2415`); lead giữ đóng tới khi vá client K2 phát hành; dây Sunwin không phát. | 2415 | [go88/KENO](cong/go88/HOP-DONG-KENO.md) | [go88/KENO](cong/go88/HOP-DONG-KENO.md) §13 | |
-| Sun Rồng | 501 | [SUN-RONG](HOP-DONG-SUN-RONG.md) | [SUN-RONG](THIET-KE-SUN-RONG.md) | [SUN-RONG](huong-dan-thu/HUONG-DAN-THU-SUN-RONG.md) |
-| Kỳ Lân (Sun Lân) | 508 | [QILIN](HOP-DONG-QILIN.md) | [QILIN](THIET-KE-QILIN.md) | [QILIN](huong-dan-thu/HUONG-DAN-THU-QILIN.md) |
 | Aviator (Sun Phụng) | 506 | [AVIATOR](HOP-DONG-AVIATOR.md) | [AVIATOR](THIET-KE-AVIATOR.md) | |
 | Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ; hũ mô hình A ở mốc ×1.000, Tắt), **chỉ cho cổng đời B**: client gửi 221; dây đời B `MiniGame/aviatorPlugin` có (gói 1, 2026-12-16), sảnh `10000` + REST `vgmn_221` và admin chưa. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR đời B](cong/go88/HOP-DONG-AVIATOR.md) · [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
 | Lô Đề · Lô Đề Nhanh | 302 · 303 | [LO-DE](HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) | |

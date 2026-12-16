@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs e2e/sicbo-steer-flow.mjs on this machine (docs/THIET-KE-SICBO-ADMIN.md §5, step 1; nothing leaves it) — e2e/xeng-local.mjs's
-// harness for Sicbo: a database of its own on the test cluster, migrated by the real migrator, Sicbo's switch opened in it alone, the
+// Runs e2e/sicbo-steer-flow.mjs on this machine (docs/THIET-KE-SICBO-ADMIN.md §5, step 1; nothing leaves it): a
+// database of its own on the test cluster, migrated by the real migrator, Sicbo's switch opened in it alone, the
 // real API, game host and worker, and in front of them what Caddy does on the VPS (deploy/caddy/Caddyfile): the client's static files
 // with its bundles' alias, the API's paths, the game host's paths and sockets. The game host's sign-up is CLOSED (the lab gate: the
 // admin's levers run), the API's open for the flow to sign up. Nothing here is the VPS's.

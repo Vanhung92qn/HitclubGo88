@@ -7,8 +7,7 @@ namespace Platform.Infrastructure.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu's jackpot as it may be shown away from its round (docs/THIET-KE-HU.md §13.8): the history of its pops (generation B's 1013) and
-/// the pool the lobby's list shows. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/> — on the
-/// pattern of Sun Rồng's history store.
+/// the pool the lobby's list shows. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/>.
 /// </summary>
 /// <remarks>
 /// 🔴 No read here can carry a result before its time. The close decides a pop and lays its dice, and puts the pool back at its seed, in

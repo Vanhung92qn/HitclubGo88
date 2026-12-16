@@ -157,9 +157,9 @@ export function vars(values: Record<string, string | number>): CSSProperties {
   return values as CSSProperties
 }
 
-// The avatar the game shows a player with: avatar_NN, NN = |id mod 20| + 1 (Platform.GameHost Avatars.UrlFor) — Sun Rồng's copies.
+// The avatar the game shows a player with: avatar_NN, NN = |id mod 20| + 1 (Platform.GameHost Avatars.UrlFor; public/banca/SOURCES.md).
 function avatarOf(playerId: number): string {
-  return `/sunrong/avatars/avatar_${String((Math.abs(playerId) % 20) + 1).padStart(2, '0')}.png`
+  return `/banca/avatars/avatar_${String((Math.abs(playerId) % 20) + 1).padStart(2, '0')}.png`
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

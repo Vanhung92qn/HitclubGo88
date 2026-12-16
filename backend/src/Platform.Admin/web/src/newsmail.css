@@ -1,4 +1,4 @@
-/* The lobby's news, mail and ticker page (NewsMail.tsx), version 2 — in the manner of Sun Rồng's page the owner liked (sunrong.css): the
+/* The lobby's news, mail and ticker page (NewsMail.tsx), version 2: the
    system's own surfaces in all three themes, a gold accent, a stage at the top that shows the ticker exactly as a player reads it, and
    motion that serves: the ticker fades a line in and out as the client does, the tabs glide, panes and rows rise in, switches slide,
    toasts count down. Every animation and transition stops when the machine asks for less (prefers-reduced-motion). A bundled stylesheet:

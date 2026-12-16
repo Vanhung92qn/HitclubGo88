@@ -322,7 +322,7 @@ internal sealed class TaiXiuLiveGame(
     private sealed class TopCommand(ILiveBetDesk desk, TaiXiuLiveVirtualTop virtualTop, TaiXiuLiveBotOptions bots, DatabaseWork database, TimeProvider time)
         : IZoneCommandHandler, IZoneCommandRefusal
     {
-        /// <summary>How long a read of the winners board serves every player (Sun Rồng's).</summary>
+        /// <summary>How long a read of the winners board serves every player.</summary>
         public static readonly TimeSpan WinnersKept = TimeSpan.FromSeconds(10);
 
         private IReadOnlyList<TaiXiuLiveTopRow> _winners = [];

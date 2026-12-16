@@ -1,5 +1,5 @@
-/* Tài Xỉu MD5's admin page (2100; the gen-B portals alone, docs/cong/README.md §6): Sun Rồng's page version 2 as the model
-   (sunrong.css) — the system's own surfaces in light, dark and One Dark, cards, figures, a live mark, toasts — with the Tài Xỉu board
+/* Tài Xỉu MD5's admin page (2100; the gen-B portals alone, docs/cong/README.md §6): the system's own surfaces in light, dark and
+   One Dark, cards, figures, a live mark, toasts — with the Tài Xỉu board
    of index.css (.xb, .xside, .xball…) for the round. A real stylesheet (bundled, served from 'self'): the admin CSP has no
    'unsafe-inline'. Classes all tm-prefixed: the SPA's CSS is global. Motion stops when the machine asks for less. */
 

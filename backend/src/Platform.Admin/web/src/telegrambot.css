@@ -1,5 +1,5 @@
-/* Hệ thống › Bot Telegram (docs/THIET-KE-XAC-MINH-SDT.md §9): the players' bot that sends the phone codes. The look of the Sun Rồng page
-   the owner liked (sunrong.css) on the system's own surfaces (light, dark, One Dark), with Telegram's blue as the accent. A real
+/* Hệ thống › Bot Telegram (docs/THIET-KE-XAC-MINH-SDT.md §9): the players' bot that sends the phone codes. Cards and a status pill
+   on the system's own surfaces (light, dark, One Dark), with Telegram's blue as the accent. A real
    stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. Every motion stops when the machine asks for less.
    Classes all tg-prefixed: the SPA's CSS is global. */
 

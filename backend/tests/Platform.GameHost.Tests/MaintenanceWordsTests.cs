@@ -13,12 +13,12 @@ public sealed class MaintenanceWordsTests
 {
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
-    /// <summary>Every game id production runs (game.game_switch on 2026-12-12).</summary>
+    /// <summary>Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730).</summary>
     private static readonly short[] ProductionGames =
     [
         1, 2, 4, 5, 6, 7, 8, 9, 12, 13, 14, 16, 100, 199, 202, 204, 205, 206, 217, 218, 219, 302, 303, 305, 306, 313, 320, 321, 322, 323, 324,
-        325, 327, 328, 329, 330, 333, 400, 402, 404, 407, 408, 411, 412, 415, 418, 420, 421, 422, 426, 427, 429, 431, 432, 433, 435, 501, 506,
-        507, 508,
+        325, 327, 328, 329, 330, 333, 400, 402, 407, 408, 411, 412, 415, 418, 420, 421, 422, 426, 427, 429, 431, 432, 433, 435, 506,
+        507,
     ];
 
     [Fact]

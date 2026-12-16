@@ -247,7 +247,7 @@ Trả lời 200 (HUONG-DAN §2.4) — chỉ sau COMMIT, client bỏ qua khung 1 
 
 ## 7. Nối client (vá **#35**, lead cấp 2026-11-12; nhánh `live-baucua/client` từ `origin/main` repo client, worktree `H:\client-live-baucua`)
 
-- **Vá đăng nhập (Q10 = B, khuôn Qilin `THIET-KE-QILIN.md` §4.2):** `C5BCLGameController.getLoginInfo` không gọi HTTP — đọc lại
+- **Vá đăng nhập (Q10 = B):** `C5BCLGameController.getLoginInfo` không gọi HTTP — đọc lại
   `localStorage.user_token` / `refresh_token` của sảnh vào `C5BCLGameInfo` (như `C5BCLGameInfo.init`, `r007/C5BCLGameInfo.ts:30-35`) rồi
   `getAgentLoginAccessToken()`. Không đổi tên hàm, thuộc tính prefab, sự kiện. Họ A không có mốc `tokenExpireTime`/`expireIn` (HUONG-DAN
   §2.6 chỉ cho họ B, C): mỗi lần nối lại tự xin vé.

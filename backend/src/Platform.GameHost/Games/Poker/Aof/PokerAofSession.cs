@@ -467,7 +467,7 @@ internal sealed partial class PokerAofSession : ICc30Seat
     /// <summary><c>chat-message</c> to the table: a seated player's line, under its own id, at most <see cref="ChatMaxLength"/> characters, one every <see cref="ChatEvery"/>.</summary>
     private Task ChatAsync(JsonObject data)
     {
-        var text = Platform.GameHost.Games.Xeng.XengSession.ChatLine(Text(data, "content"), _socket.UserId);
+        var text = Cc30ChatLine.Of(Text(data, "content"), _socket.UserId);
         var watch = CurrentWatch();
         lock (_lock)
         {

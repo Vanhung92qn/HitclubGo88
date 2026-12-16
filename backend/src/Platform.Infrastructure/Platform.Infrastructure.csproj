@@ -21,16 +21,13 @@
     <ProjectReference Include="..\Games.XocDia\Games.XocDia.csproj" />
     <ProjectReference Include="..\Games.RongHo\Games.RongHo.csproj" />
     <ProjectReference Include="..\Games.Aviator\Games.Aviator.csproj" />
-    <ProjectReference Include="..\Games.SunRong\Games.SunRong.csproj" />
     <ProjectReference Include="..\Games.LoDe\Games.LoDe.csproj" />
     <ProjectReference Include="..\Games.Baccarat\Games.Baccarat.csproj" />
     <ProjectReference Include="..\Games.Slots\Games.Slots.csproj" />
     <ProjectReference Include="..\Games.TrenDuoi\Games.TrenDuoi.csproj" />
     <ProjectReference Include="..\Games.Roulette\Games.Roulette.csproj" />
     <ProjectReference Include="..\Games.Blackjack\Games.Blackjack.csproj" />
-    <ProjectReference Include="..\Games.Xeng\Games.Xeng.csproj" />
     <ProjectReference Include="..\Games.Keno\Games.Keno.csproj" />
-    <ProjectReference Include="..\Games.Qilin\Games.Qilin.csproj" />
     <ProjectReference Include="..\Games.XiDach\Games.XiDach.csproj" />
     <ProjectReference Include="..\Games.Poker\Games.Poker.csproj" />
     <ProjectReference Include="..\Games.Chan\Games.Chan.csproj" />

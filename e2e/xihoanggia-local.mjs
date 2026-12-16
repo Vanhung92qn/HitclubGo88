@@ -2,7 +2,6 @@
 // Runs e2e/xihoanggia-flow.mjs on this machine (docs/THIET-KE-XI-HOANG-GIA.md §11, step G; nothing leaves it): a database of its own on the test cluster, migrated by the
 // real migrator, Xì Hoàng Gia's switch (422) opened in it alone, the real API, game host and worker, and in front of them what Caddy does on the VPS
 // (deploy/caddy/Caddyfile): the client's static files with its bundles' alias, the API's paths, the game host's paths and sockets. Nothing here is the VPS's.
-// The shape of e2e/xeng-local.mjs, without its virtual table and admin host.
 //
 // Environment:
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)

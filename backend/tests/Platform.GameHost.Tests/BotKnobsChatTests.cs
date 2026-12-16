@@ -13,9 +13,7 @@ using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.SieuToc;
-using Platform.GameHost.Games.Qilin;
 using Platform.GameHost.Games.RongHo;
-using Platform.GameHost.Games.SunRong;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
@@ -181,23 +179,15 @@ public sealed class BotKnobsChatTests
         Assert.NotEqual(0.5, RongHoVirtualTop.DayShare(start, start.AddDays(1), start.AddHours(12), Calendar.TimeZone), 3);
     }
 
-    // ---- Aviator (506), Sun Rồng (501), Kỳ Lân (508) ----
+    // ---- Aviator (506) ----
 
     [Fact]
-    public void Aviator_and_qilin_guests_talk_with_nobody_watching_only_when_the_settings_say_so_and_sun_rong_falls_silent_when_they_say_not()
+    public void Aviator_guests_talk_with_nobody_watching_only_when_the_settings_say_so()
     {
         Assert.NotEmpty(AviatorLines(Settings(AviatorSunPhungGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
         Assert.Empty(AviatorLines(null, anyViewer: false));
-        Assert.NotEmpty(QilinLines(Settings(QilinGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
-        Assert.Empty(QilinLines(null, anyViewer: false));
 
-        // Sun Rồng talks to a room nobody watches as it always did — unless the settings say its guests do not.
-        Assert.NotEmpty(SunRongLines(null, anyViewer: false));
-        Assert.Empty(SunRongLines(Settings(SunRongGame.GameId) with { TalkUnwatched = false }, anyViewer: false));
-        Assert.NotEmpty(SunRongLines(Settings(SunRongGame.GameId) with { TalkUnwatched = false }, anyViewer: true));
-        Assert.Empty(SunRongLines(Settings(SunRongGame.GameId) with { ChatOn = false }, anyViewer: true));
-
-        // Their guests bet by the settings' share: none at 0 %, all of them at 100 %.
+        // Its guests bet by the settings' share: none at 0 %, all of them at 100 %.
         IReadOnlyList<AviatorBot> guests = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
         Assert.Empty(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 0));
         Assert.Equal(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests), AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, AviatorSunPhungVirtualPlan.BetChance));
@@ -384,43 +374,6 @@ public sealed class BotKnobsChatTests
         {
             said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
             chatter.Placed(gn, [.. present.Select(guest => new AviatorSunPhungGuestBet(guest.PlayerId, 200))]);
-            for (var tick = 0; tick < 40; tick++)
-            {
-                clock.Advance(TimeSpan.FromMilliseconds(250));
-                said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            }
-        }
-
-        return said;
-    }
-
-    private static List<string> QilinLines(BotGameSettings? settings, bool anyViewer)
-    {
-        var clock = new FakeTimeProvider(Evening);
-        var chatter = new QilinBotChatter(new QilinBotOptions(true, true, 20, false), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings));
-        IReadOnlyList<QilinGuest> present = [.. Enumerable.Range(1, 20).Select(id => new QilinGuest(id, $"guest{id}", 1_000_000))];
-        var said = new List<string>();
-        for (var gn = 1L; gn <= 5; gn++)
-        {
-            said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            for (var tick = 0; tick < 40; tick++)
-            {
-                clock.Advance(TimeSpan.FromMilliseconds(250));
-                said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            }
-        }
-
-        return said;
-    }
-
-    private static List<string> SunRongLines(BotGameSettings? settings, bool anyViewer)
-    {
-        var clock = new FakeTimeProvider(Evening);
-        var chatter = new SunRongBotChatter(new SunRongBotOptions(true, true, 20, false), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings));
-        IReadOnlyList<SunRongGuest> present = [.. Enumerable.Range(1, 20).Select(id => new SunRongGuest(id, $"guest{id}", 1_000_000))];
-        var said = new List<string>();
-        for (var gn = 1L; gn <= 5; gn++)
-        {
             for (var tick = 0; tick < 40; tick++)
             {
                 clock.Advance(TimeSpan.FromMilliseconds(250));

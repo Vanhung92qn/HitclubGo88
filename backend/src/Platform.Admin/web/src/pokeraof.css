@@ -1,4 +1,4 @@
-/* Poker AOF's admin page, version 2 (docs/THIET-KE-POKER-AOF.md §11.1), in Sun Rồng's version 2 style (sunrong.css, qilin.css): the
+/* Poker AOF's admin page, version 2 (docs/THIET-KE-POKER-AOF.md §11.1): the
    system's own surfaces (light, dark, One Dark) for the panels; each table drawn with the client's own art (public/pokeraof/SOURCES.md):
    its felt (the left half mirrored, as the client does), its cards, the dealer and blind marks, the avatars, the result labels, the
    lobby's level badges. Motion: the cards fly in at the deal, the board turns card by card, the turn's clock runs round the player to act,

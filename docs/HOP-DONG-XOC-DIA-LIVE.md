@@ -130,7 +130,7 @@ của sảnh (`VC:553`).
 dealerName, jackpotResultRaw, jackpotAmount, jackpotAccumulation, totalBetJackpotAmount: 0, isJackpot: false, …}` — **không có ô `id`**:
 với upstream ô cầu mới mang `sessionID` = `undefined` (vô hại: chỉ trang cầu của tài khoản Dealer đọc nó). Ta gửi `id` = số phiên.
 
-Nghĩa của `wm` (bản bắt không có người cược): theo quy ước họ Sunwin của ta (`HOP-DONG-SUN-RONG.md:142-143`): **tiền về gồm vốn, ≥ 0**.
+Nghĩa của `wm` (bản bắt không có người cược): theo quy ước họ Sunwin của ta: **tiền về gồm vốn, ≥ 0**.
 
 ### 3.4 `1952` — cược của mình (trả lời `1952` và `1953`)
 

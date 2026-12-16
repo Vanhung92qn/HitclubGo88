@@ -5,7 +5,7 @@ import type { CoUpBoard, CoUpDay, CoUpLine, CoUpPlayer, CoUpRoundBody, CoUpSeatR
 import './coup.css'
 
 // Cờ Úp (gid 402), the admin page's version 2 (docs/THIET-KE-CO-UP.md §11.5; the owner, 2026-11-11: "mang chất riêng của Cờ Úp, hiện đại,
-// animation, đầy đủ thông tin, dễ nhìn dễ sử dụng"), in Sun Rồng's version 2 style on the system's own surfaces, with Cờ Úp's own things
+// animation, đầy đủ thông tin, dễ nhìn dễ sử dụng"), on the system's own surfaces, with Cờ Úp's own things
 // as the accents: the client's moonlit night behind the board, its board and pieces, its marks of the last move, its "Chiếu Tướng", "Bí",
 // "Ép", "Thắng", "Thua", "Hòa" brush letters, its avatars and their frame (public/coup/SOURCES.md). The page header stays slim (no picture,
 // no caption — the owner on Chắn's, 2026-11-11). Every face-down piece is shown as what it really is (Q18 — this page only; no frame of the

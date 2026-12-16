@@ -277,7 +277,7 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
 ### 2.9 Vá client (Q10 = B)
 
 - **Không gọi `loginAccessToken`.** Lấy thông tin đăng nhập của sảnh (localStorage `user_token`, `refresh_token`, chữ ký, thông tin đăng
-  nhập), như Qilin đã làm (`THIET-KE-QILIN.md` §4.2).
+  nhập).
 - **Mốc hết hạn phải ≥ hạn vé** (tối đa 12 h, theo login):
   - Họ B dùng `tokenExpireTime` (mốc ms): qua mốc là xin vé lại (`C5SBL_GameController.ts:286, 759`).
   - Họ C dùng `expireIn` (mốc ms): qua mốc là đóng game (`C5_RHLViewController.ts:554-560`).

@@ -35,13 +35,10 @@ import ChanPage from './Chan'
 import CoUpPage from './CoUp'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
-import XengPage from './Xeng'
 import KenoPage from './Keno'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import AviatorPage from './Aviator'
 import AviatorClassicPage from './AviatorClassic'
-import SunRongPage from './SunRong'
-import QilinPage from './Qilin'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
 
@@ -220,10 +217,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     pages: [{ view: 'roulette', control: { label: 'Roulette', icon: 'target' }, render: (page) => <RoulettePage onExpired={page.onExpired} /> }],
   },
   {
-    name: 'Xeng',
-    pages: [{ view: 'xeng', control: { label: 'Xèng', icon: 'cube' }, render: (page) => <XengPage onExpired={page.onExpired} /> }],
-  },
-  {
     name: 'Keno',
     pages: [
       { view: 'keno', control: { label: 'Keno', icon: 'target' }, render: (page) => <KenoPage onExpired={page.onExpired} /> },
@@ -245,14 +238,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         render: (page) => <AviatorClassicPage onExpired={page.onExpired} />,
       },
     ],
-  },
-  {
-    name: 'SunRong',
-    pages: [{ view: 'sunrong', control: { label: 'Sun Rồng', icon: 'target' }, render: (page) => <SunRongPage onExpired={page.onExpired} /> }],
-  },
-  {
-    name: 'Qilin',
-    pages: [{ view: 'qilin', control: { label: 'Kỳ Lân', icon: 'target' }, render: (page) => <QilinPage onExpired={page.onExpired} /> }],
   },
   {
     name: 'LoDe',

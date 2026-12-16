@@ -29,7 +29,7 @@ internal sealed class XocDiaLiveBotOptions
 
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
-    /// <summary>The guests' lines a minute at most, on each host (Sun Rồng's).</summary>
+    /// <summary>The guests' lines a minute at most, on each host.</summary>
     public const int DefaultChatPerMinute = 20;
 
     /// <summary>The typical gap between a guest tipping the dealer (the owner, 2026-11-16, round 3: 12–18 s); a tip is not a chat line and does not eat <see cref="ChatPerMinute"/>.</summary>

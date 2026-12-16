@@ -577,33 +577,6 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck AviatorAutoRateReachedIsNeverLost = new(nameof(AviatorAutoRateReachedIsNeverLost));
 
-    /// <summary>A Xèng round settled or refunded has emptied its escrow (docs/THIET-KE-XENG.md §4.9).</summary>
-    public static readonly ReconciliationCheck XengEndedRoundEscrowIsEmpty = new(nameof(XengEndedRoundEscrowIsEmpty));
-
-    /// <summary>A live Xèng round's escrow, its bets and its positions hold the same stakes.</summary>
-    public static readonly ReconciliationCheck XengLiveRoundEscrowHoldsItsBets = new(nameof(XengLiveRoundEscrowHoldsItsBets));
-
-    /// <summary>Every Xèng position's stake is the sum of its player's bets, and no bet is without its position.</summary>
-    public static readonly ReconciliationCheck XengPositionsEqualTheirBets = new(nameof(XengPositionsEqualTheirBets));
-
-    /// <summary>Every Xèng gate total is the sum of the gate's bets.</summary>
-    public static readonly ReconciliationCheck XengGateTotalsEqualTheBets = new(nameof(XengGateTotalsEqualTheBets));
-
-    /// <summary>
-    /// The ledger moved each player of a Xèng round as its rows say: debited what they staked; credited, once the round is
-    /// settled, its stored return, once it is refunded, the stake, and nothing while it is live.
-    /// </summary>
-    public static readonly ReconciliationCheck XengRoundPaidEachPlayerItsReturn = new(nameof(XengRoundPaidEachPlayerItsReturn));
-
-    /// <summary>No Xèng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    public static readonly ReconciliationCheck XengGameKeepsItsSchedule = new(nameof(XengGameKeepsItsSchedule), isOperational: true);
-
-    /// <summary>
-    /// What each player of a Xèng round settled lately stores as its return is what the game's rules give for its bets and the round's score and
-    /// cells: the other checks compare the money with the stored returns; only this one says whether those returns are the result's.
-    /// </summary>
-    public static readonly ReconciliationCheck XengRoundGotWhatItsResultSays = new(nameof(XengRoundGotWhatItsResultSays));
-
     /// <summary>A Keno round settled or refunded has emptied its escrow (docs/THIET-KE-KENO.md §4.11).</summary>
     public static readonly ReconciliationCheck KenoEndedRoundEscrowIsEmpty = new(nameof(KenoEndedRoundEscrowIsEmpty));
 
@@ -665,75 +638,6 @@ public readonly record struct ReconciliationCheck
     /// whether those returns are the balls'.
     /// </summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyRoundGotWhatItsBallsSay = new(nameof(KenoTwentyOfEightyRoundGotWhatItsBallsSay));
-
-    /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
-    public static readonly ReconciliationCheck SunRongEndedRoundEscrowIsEmpty = new(nameof(SunRongEndedRoundEscrowIsEmpty));
-
-    /// <summary>A live Sun Rồng round's escrow, its bets, its positions and its colour totals hold the same stakes.</summary>
-    public static readonly ReconciliationCheck SunRongLiveRoundEscrowHoldsItsBets = new(nameof(SunRongLiveRoundEscrowHoldsItsBets));
-
-    /// <summary>
-    /// Every Sun Rồng position is the sum of its player's bets in the round, every colour total the sum of the colour's bets,
-    /// and no bet is without them.
-    /// </summary>
-    public static readonly ReconciliationCheck SunRongPositionsEqualTheirBets = new(nameof(SunRongPositionsEqualTheirBets));
-
-    /// <summary>
-    /// A settled Sun Rồng round credited each player the return it stored, a refunded one each player's stake, and a live one
-    /// neither stored nor paid anything.
-    /// </summary>
-    public static readonly ReconciliationCheck SunRongRoundPaidEachPlayerItsReturn = new(nameof(SunRongRoundPaidEachPlayerItsReturn));
-
-    /// <summary>No Sun Rồng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    public static readonly ReconciliationCheck SunRongGameKeepsItsSchedule = new(nameof(SunRongGameKeepsItsSchedule), isOperational: true);
-
-    /// <summary>
-    /// A settled Sun Rồng round returned each player its bets on the colour the round stored at that colour's odds — what the client
-    /// was shown (docs/THIET-KE-SUN-RONG.md §6.6).
-    /// </summary>
-    public static readonly ReconciliationCheck SunRongRoundReturnedWhatItsColourPays = new(nameof(SunRongRoundReturnedWhatItsColourPays));
-
-    /// <summary>No Sun Rồng bet was placed at or after its round's betting deadline (closes_at).</summary>
-    public static readonly ReconciliationCheck SunRongNoBetAfterTheClose = new(nameof(SunRongNoBetAfterTheClose));
-
-    /// <summary>
-    /// A popped Sun Rồng jackpot shared every wallet on its colour exactly what it bet there, and no real player's share is of anyone
-    /// else (docs/THIET-KE-SUN-RONG.md §10; while the round keeps its bets).
-    /// </summary>
-    public static readonly ReconciliationCheck SunRongPopSharedEveryWalletOnItsColour = new(nameof(SunRongPopSharedEveryWalletOnItsColour));
-
-    /// <summary>A Kỳ Lân round settled or refunded has emptied its escrow (docs/THIET-KE-QILIN.md §8.6).</summary>
-    public static readonly ReconciliationCheck QilinEndedRoundEscrowIsEmpty = new(nameof(QilinEndedRoundEscrowIsEmpty));
-
-    /// <summary>A live Kỳ Lân round's escrow, its bets, its positions and its gate totals hold the same stakes.</summary>
-    public static readonly ReconciliationCheck QilinLiveRoundEscrowHoldsItsBets = new(nameof(QilinLiveRoundEscrowHoldsItsBets));
-
-    /// <summary>Every Kỳ Lân position is the sum of its player's bets in the round, every gate total the sum of the gate's bets.</summary>
-    public static readonly ReconciliationCheck QilinPositionsEqualTheirBets = new(nameof(QilinPositionsEqualTheirBets));
-
-    /// <summary>A settled Kỳ Lân round credited each player its stored return, a refunded one each stake, a live one nothing.</summary>
-    public static readonly ReconciliationCheck QilinRoundPaidEachPlayerItsReturn = new(nameof(QilinRoundPaidEachPlayerItsReturn));
-
-    /// <summary>No Kỳ Lân round is still live past its settlement time and the grace.</summary>
-    public static readonly ReconciliationCheck QilinGameKeepsItsSchedule = new(nameof(QilinGameKeepsItsSchedule), isOperational: true);
-
-    /// <summary>
-    /// A settled Kỳ Lân round returned each player its bets on the gates its stored stop wins at their multiples, x1.5 on a triple —
-    /// what the client was shown.
-    /// </summary>
-    public static readonly ReconciliationCheck QilinRoundReturnedWhatItsGatesPay = new(nameof(QilinRoundReturnedWhatItsGatesPay));
-
-    /// <summary>No Kỳ Lân bet was placed at or after its round's betting deadline (closes_at).</summary>
-    public static readonly ReconciliationCheck QilinNoBetAfterTheClose = new(nameof(QilinNoBetAfterTheClose));
-
-    /// <summary>Every Kỳ Lân round starts where the round numbered just before it left the qilin.</summary>
-    public static readonly ReconciliationCheck QilinRoundStartsWhereTheLastLeftTheQilin = new(nameof(QilinRoundStartsWhereTheLastLeftTheQilin));
-
-    /// <summary>
-    /// A popped Kỳ Lân jackpot shared every wallet on its gate exactly what it bet there, and no real player's share is of anyone else
-    /// (docs/THIET-KE-QILIN.md §11; while the round keeps its bets).
-    /// </summary>
-    public static readonly ReconciliationCheck QilinPopSharedEveryWalletOnItsGate = new(nameof(QilinPopSharedEveryWalletOnItsGate));
 
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));

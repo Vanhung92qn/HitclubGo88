@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import * as api from './api'
 import './aviatorclassic.css'
 
-// Aviator Classic (gid 2506, the Hitclub and Go88 clients' vgmn_221), the admin page, version 2 (the Sun Rồng page's template, as Sun
+// Aviator Classic (gid 2506, the Hitclub and Go88 clients' vgmn_221), the admin page, version 2 (as Sun
 // Phụng's Aviator.tsx): the round running on the client's own art, the crash lever and the jackpot; who bet and what each one won or
 // lost — this round, any past round, the business day. Auto-lose is set on the Auto thua page alone (the owner, 2026-11-08).
 // Rates are whole hundredths on the wire (1.05 is 105). Money is the real players' alone: the virtual table's guests write no row.

@@ -19,9 +19,6 @@ using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
-using Platform.GameHost.Games.SunRong;
-using Platform.GameHost.Games.Qilin;
-using Platform.GameHost.Games.Xeng;
 using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
@@ -66,7 +63,6 @@ IGameHostModule[] modules =
     new SicboModule(),
     new BaccaratModule(),
     new RouletteModule(),
-    new XengModule(),
     new KenoModule(),
     new XiDachHoangGiaModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
@@ -91,8 +87,6 @@ IGameHostModule[] modules =
     new XocDiaSevenGatesModule(),
     new RongHoModule(),
     new AviatorModule(),
-    new SunRongModule(),
-    new QilinModule(),
     new BlackjackModule(),
     new LoDeSieuTocModule(),
     new LoDeClassicModule(),

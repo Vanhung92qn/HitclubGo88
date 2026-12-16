@@ -13,7 +13,7 @@ internal sealed record BauCuaLiveRacer(long PlayerId, string DisplayName, long T
 
 /// <summary>
 /// The day's top winners Bầu Cua Live's page shows beside the real ones in its "Xếp hạng" (the owner, 2026-11-13: as Tài Xỉu Live's and Xóc Đĩa Live's
-/// — the real winners of the day and 20 racers): Sun Rồng's and Xóc Đĩa Live's way, 20 racers a day, the day's leader ending it with 200–800 million
+/// — the real winners of the day and 20 racers): Xóc Đĩa Live's way, 20 racers a day, the day's leader ending it with 200–800 million
 /// (the owner's range for the live pages). The names are those the bot layer gives game 323's top for the day (Crowd:Uses:323:Racers), never among
 /// its guests that day.
 /// </summary>

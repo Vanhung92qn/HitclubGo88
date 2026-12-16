@@ -84,23 +84,6 @@ AviatorGameKeepsItsSchedule
 AviatorPopRoundIsItsPopAndLosesNoBet
 AviatorPopSharedEveryWallet
 AviatorAutoRateReachedIsNeverLost
-SunRongEndedRoundEscrowIsEmpty
-SunRongLiveRoundEscrowHoldsItsBets
-SunRongPositionsEqualTheirBets
-SunRongRoundPaidEachPlayerItsReturn
-SunRongGameKeepsItsSchedule
-SunRongRoundReturnedWhatItsColourPays
-SunRongNoBetAfterTheClose
-SunRongPopSharedEveryWalletOnItsColour
-QilinEndedRoundEscrowIsEmpty
-QilinLiveRoundEscrowHoldsItsBets
-QilinPositionsEqualTheirBets
-QilinRoundPaidEachPlayerItsReturn
-QilinGameKeepsItsSchedule
-QilinRoundReturnedWhatItsGatesPay
-QilinNoBetAfterTheClose
-QilinRoundStartsWhereTheLastLeftTheQilin
-QilinPopSharedEveryWalletOnItsGate
 Cc30SlotStepMovedAsItSays
 Cc30SlotSessionHasOnlyItsSteps
 Cc30SlotStepsLeadToTheSession
@@ -152,13 +135,6 @@ BlackjackLiveRoundEscrowHoldsWhatStands
 BlackjackRoundMoneyIsWhatItsRowsSay
 BlackjackRoundPaidByTheRules
 BlackjackGameKeepsItsSchedule
-XengEndedRoundEscrowIsEmpty
-XengLiveRoundEscrowHoldsItsBets
-XengPositionsEqualTheirBets
-XengGateTotalsEqualTheBets
-XengRoundPaidEachPlayerItsReturn
-XengGameKeepsItsSchedule
-XengRoundGotWhatItsResultSays
 KenoEndedRoundEscrowIsEmpty
 KenoLiveRoundEscrowHoldsItsStakes
 KenoPositionsEqualTheirBetsAndTickets
@@ -338,23 +314,6 @@ caeeb25301fa SELECT r.id,
 0a493a805587 SELECT r.id,
 4572025fe035 SELECT p.id,
 5f53e6bc0a1c SELECT b.id,
-f283bdddf8db SELECT r.id,
-ea6e1defeeda SELECT r.id,
-ed5f742550d9 WITH broken AS (
-30e1cbb40409 SELECT r.id,
-20673bc01fb3 SELECT r.id,
-08fe843856f5 SELECT r.id,
-d0752a25ee0a SELECT r.id,
-5e22b27760fa SELECT p.id,
-79a5e58cdbb0 SELECT r.id,
-97157ee9dbe1 SELECT r.id,
-ce3c0431f039 WITH broken AS (
-309d0be30cb3 SELECT r.id,
-d45aff241f51 SELECT r.id,
-c51edf3bb2bb SELECT r.id,
-28a9d3f32bb1 SELECT r.id,
-62a272b6f3a5 SELECT x.id,
-9d0e1911f101 SELECT p.id,
 e7331d50ab53 SELECT t.session_id,
 121d31a4df05 SELECT x.reference_id,
 5a8d2281ec85 SELECT s.id,
@@ -408,13 +367,6 @@ ea788e2d4272 SELECT r.id,
 41d8606509d3 SELECT coalesce(p.round_id, m.round_id),
 ae2e78a4ee05 SELECT r.id,
 a3643d233cf1 SELECT r.id,
-ef9df3f7e13f SELECT r.id,
-077cc98cee18 SELECT r.id,
-758c692e3587 SELECT coalesce(p.round_id, b.round_id),
-b5a65494690c SELECT coalesce(g.round_id, b.round_id),
-87c75bcd0489 SELECT r.id,
-19b6edadac6f SELECT r.id,
-5963897081d6 SELECT r.id, r.score, r.cells, p.player_id, coalesce(p.returned, -1), b.id, b.gate, b.amou
 3a257311133a SELECT r.id,
 e5c990e81d0d SELECT r.id,
 17c438a80da6 SELECT coalesce(p.round_id, s.round_id),
@@ -660,15 +612,6 @@ PokerHandPostedAsItsRows books
 PokerStackEmptyOffTheTables books
 PokerStackMovesOnlyAtTheTables books
 PokerStackStillWhileDealt books
-QilinEndedRoundEscrowIsEmpty books
-QilinGameKeepsItsSchedule operational
-QilinLiveRoundEscrowHoldsItsBets books
-QilinNoBetAfterTheClose books
-QilinPopSharedEveryWalletOnItsGate books
-QilinPositionsEqualTheirBets books
-QilinRoundPaidEachPlayerItsReturn books
-QilinRoundReturnedWhatItsGatesPay books
-QilinRoundStartsWhereTheLastLeftTheQilin books
 ReferenceKindHasItsChecks books
 RolledUpDayHasItsTableStacks books
 RongHoEndedRoundEscrowIsEmpty books
@@ -714,14 +657,6 @@ SlotJackpotMovesOnlyWithASpin books
 SlotSpinMovedWhatItSays books
 StatisticsMatchCompactedLedger books
 StatisticsMatchRoundRows books
-SunRongEndedRoundEscrowIsEmpty books
-SunRongGameKeepsItsSchedule operational
-SunRongLiveRoundEscrowHoldsItsBets books
-SunRongNoBetAfterTheClose books
-SunRongPopSharedEveryWalletOnItsColour books
-SunRongPositionsEqualTheirBets books
-SunRongRoundPaidEachPlayerItsReturn books
-SunRongRoundReturnedWhatItsColourPays books
 TaiXiuPopSharedEveryRealPlayerOnItsSide books
 TransactionHasAtLeastTwoEntries books
 TransactionSumsToZeroPerAsset books
@@ -731,13 +666,6 @@ TrenDuoiMainMovedAsTheSessionSays books
 TrenDuoiNoSessionIsLeftBehind books
 TrenDuoiOpenEscrowHoldsTheCredit books
 TrenDuoiStepsLeadToTheSession books
-XengEndedRoundEscrowIsEmpty books
-XengGameKeepsItsSchedule operational
-XengGateTotalsEqualTheBets books
-XengLiveRoundEscrowHoldsItsBets books
-XengPositionsEqualTheirBets books
-XengRoundGotWhatItsResultSays books
-XengRoundPaidEachPlayerItsReturn books
 XiDachEndedRoundEscrowIsEmpty books
 XiDachGameKeepsItsSchedule operational
 XiDachGuestsStakeNothing books

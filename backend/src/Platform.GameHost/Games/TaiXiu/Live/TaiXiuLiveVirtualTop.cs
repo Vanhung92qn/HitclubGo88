@@ -14,11 +14,11 @@ internal sealed record TaiXiuLiveRacer(long PlayerId, string DisplayName, long T
 
 /// <summary>
 /// The day's winners board (1960 <c>t: "BET"</c>, "Xếp Hạng / Tiền Thắng") as the virtual table fills it beside the real winners
-/// (docs/THIET-KE-TAI-XIU-LIVE.md §15; the owner, 2026-11-13: a virtual board, its leader ending the day between 200 and 800 million): Sun Rồng's
-/// virtual top. The names are those the bot layer gives game 305's top for the day (Crowd:Uses:305:Racers), never among its guests that day.
+/// (docs/THIET-KE-TAI-XIU-LIVE.md §15; the owner, 2026-11-13: a virtual board, its leader ending the day between 200 and 800 million).
+/// The names are those the bot layer gives game 305's top for the day (Crowd:Uses:305:Racers), never among its guests that day.
 /// </summary>
 /// <remarks>
-/// 🔴 The owner's rule, as Sicbo's and Sun Rồng's: the invented amounts appear ONLY in this game's board (1960), never in chat, history, reports or
+/// 🔴 The owner's rule, as Sicbo's: the invented amounts appear ONLY in this game's board (1960), never in chat, history, reports or
 /// anything persisted. No row is written; a real player keeps its real amount. Its own switch (<see cref="TaiXiuLiveBotOptions.VirtualTopEnabled"/>)
 /// takes them off the board alone.
 /// </remarks>

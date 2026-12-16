@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.XocDia.Live;
 
 /// <summary>
 /// A zone watching Xóc Đĩa Live, from its 1950 to its 1951 or the end of its session (<see cref="IZoneWatch"/>; docs/THIET-KE-XOC-DIA-LIVE.md
-/// §5) — Sun Rồng's watcher, for this game: what the narrator tells it waits here, by version, until the socket's work loop takes
+/// §5): what the narrator tells it waits here, by version, until the socket's work loop takes
 /// it in ONE turn; at most one turn of the zone waits in the socket's queue, so a bet's answer never queues behind what is told. A
 /// zone that fell behind gets a fresh table (1950) in place of what waits, never a close.
 /// </summary>

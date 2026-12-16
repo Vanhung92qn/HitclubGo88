@@ -4,7 +4,7 @@ import * as api from './api'
 import type { XiDachBet, XiDachHand, XiDachPerson, XiDachRound, XiDachTableRow } from './api'
 import './xihoanggia.css'
 
-// Xì Hoàng Gia (gid 422), the admin page's version 2 (docs/THIET-KE-XI-HOANG-GIA.md §18.7), in Sun Rồng's version 2 style: the tables as the
+// Xì Hoàng Gia (gid 422), the admin page's version 2 (docs/THIET-KE-XI-HOANG-GIA.md §18.7): the tables as the
 // game's lobby shows them; the chosen table on the client's own felt — the dealer's tray, the seats round the curve, the game's card faces and
 // its result badges — moving with the round (cards dealt and drawn fly in, the hand to play glows, the dealer's badge and the results pop);
 // the set result (the dealer's hand at the end of its turn and its pair, for the table's next deal with a main stake); the four gates' real

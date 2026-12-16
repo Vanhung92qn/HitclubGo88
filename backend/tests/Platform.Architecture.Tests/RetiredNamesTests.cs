@@ -27,12 +27,46 @@ public sealed class RetiredNamesTests
         ("ThanTaiMachine", "Than Tai split into its family grid and its Classic version (5186076c)"),
         ("XiDachClock", "a Xi Dach version's values come from XiDachVariants (dc15c809)"),
         ("XiDachModule", "the Xi Dach family's host parts keyed by gid (682f5822)"),
+        ("SunRong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730): its admin page, and the last part of its namespaces"),
+        ("SunRongModule", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("SunRongHistoryStore", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("SunRongResultAdmin", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("SunRongReconciliation", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("ISunRongRoundStore", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("Qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730): its admin page, and the last part of its namespaces"),
+        ("QilinModule", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("QilinHistoryStore", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("QilinResultAdmin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("QilinReconciliation", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("IQilinRoundStore", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("Xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730): its admin page, and the last part of its namespaces"),
+        ("XengModule", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("XengHistoryStore", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("XengResultAdmin", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("XengReconciliation", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("IXengRoundStore", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("XengSession", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
     ];
 
     /// <summary>Retired folders, from the repository's root.</summary>
     private static readonly (string Folder, string Why)[] Folders =
     [
         ("backend/src/Games.Slots/KimCuongAnyTwo", "Kim Cuong split into its versions' folders, KimCuong/Classic and KimCuong/AnyTwo (e498be95)"),
+        ("backend/src/Games.SunRong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Protocol/SunRong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Infrastructure/Games/SunRong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.GameHost/Games/SunRong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Admin/web/public/sunrong", "Sun Rong (501) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Games.Qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Protocol/Qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Infrastructure/Games/Qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.GameHost/Games/Qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Admin/web/public/qilin", "Ky Lan (508) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Games.Xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Protocol/Xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Infrastructure/Games/Xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.GameHost/Games/Xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
+        ("backend/src/Platform.Admin/web/public/xeng", "Xeng (404) leaves the Hitclub + Go88 line (cleanup 2A, V730)"),
     ];
 
     /// <summary>Retired phrases.</summary>

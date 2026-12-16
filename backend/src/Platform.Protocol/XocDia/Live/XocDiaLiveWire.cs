@@ -96,7 +96,7 @@ public static class XocDiaLiveWire
         /// <summary>The page's own words for a balance below the chat's least (XDLiveStreamChatController.ts:166).</summary>
         public const string ChatTooPoor = "Số dư của bạn phải trên 20.000 để có thể chat";
 
-        /// <summary>Sun Rồng's words for a chat over its budget.</summary>
+        /// <summary>The words for a chat over its budget.</summary>
         public const string ChatTooFast = "Bạn không thể spam chat";
 
         public const string ChatTooLong = "Tin nhắn quá dài!";

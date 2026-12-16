@@ -13,8 +13,6 @@ using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
-using Platform.Infrastructure.Games.SunRong;
-using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.Volta;
 using Platform.Infrastructure.Hosting;
@@ -67,8 +65,6 @@ public static class ClientConfigEndpoints
                 new JackpotStore(dataSource),
                 new SlotPoolReader(dataSource),
                 new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
-                new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId),
-                new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId),
                 new KenoHistoryStore(dataSource, PublicJackpots.KenoGameId),
                 new TaiXiuClassicJackpotHistoryStore(dataSource));
         });
@@ -332,7 +328,7 @@ public sealed class BootReplies
                 LodeEndpoint: origin.Https("/lode/"),
                 LodesieutocEndpoint: origin.Https("/lodesieutoc"),
                 LodeWsEndpoint: origin.Wss("/lode/live")),
-            // Sun Rồng (gid 501) opens its socket here (SunRongXGame: zone "XGame" on the Dual socket, docs/HOP-DONG-SUN-RONG.md §11).
+            // No game here reads it (its one reader is the superdragonball bundle); it stays a URL because the boot builds one from it (LP:421,466).
             DragonBallWsUrl: origin.Wss("/ws/dual"),
             WsSportDomain: origin.Wss("/ws/sport"),
             // The C5 live pages' sockets and video ticket (docs/THIET-KE-LIVE.md §6.2 step 5), the same URLs the Api's REST hands out.

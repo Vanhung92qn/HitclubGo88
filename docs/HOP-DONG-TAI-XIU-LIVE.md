@@ -120,7 +120,7 @@ Client lúc nhận:
 
 - Chỉ gửi sau COMMIT (CLAUDE.md quy tắc 19).
 - Nếu cả hai nút đặt lại / x2 đang bật, client tắt chúng và xoá bộ nhớ cược cũ (`TXC:684`).
-- Bắt gói không có khung trả lời cược nào. Hai điều là thiết kế của ta, thống nhất với làn 306, khuôn Sun Rồng `HOP-DONG-SUN-RONG.md:88`:
+- Bắt gói không có khung trả lời cược nào. Hai điều là thiết kế của ta, thống nhất với làn 306:
   - 1953 trả bằng khung 1952;
   - `bs` chỉ có cửa > 0.
 

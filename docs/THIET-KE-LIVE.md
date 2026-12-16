@@ -58,7 +58,7 @@ game TRÊN lõi này: `docs/HUONG-DAN-VIET-GAME-LIVE.md`.
 | `game_id` của bảng ván | cả 17 bảng ván tiền (`game.round` V006 … `game.coup_round` V330) là `smallint`; chỉ `game.live_round` (V352:15) là `integer` | giữ `live_round` nguyên `integer` (gương, không đổi kiểu); `live_bet_round` theo chuẩn bảng ván tiền `smallint` (`round_positions`, `game_switch`, `lease` đều `smallint`); FK chéo kiểu `smallint → integer` hợp lệ (cùng họ toán tử) |
 | get-bid không trả URL socket live nào | `BootWireModels.cs:39-41` ("left out on purpose"); client đọc `livestreamConfigs.tx_/xd_livestream_ws_url` (`BEConfigLoaderView.ts:359-367`); chuỗi rỗng làm hỏng đăng nhập (`LobbyViewController.ts:1458`) | thêm khoá ở get-bid (C3) |
 | Bản build client không có trang player | không có `internal/livestream_page/` trong `build-templates` lẫn bản build | vá client (C3, §6.3) |
-| `/id` không có `loginAccessToken` (bundle C5 gọi) | `IdentityEndpoints.cs:62-78`; `HOP-DONG-DANG-NHAP.md:293`; Qilin đã vá client thay vì thêm lệnh (`THIET-KE-QILIN.md` §4.2) | câu hỏi Q10 |
+| `/id` không có `loginAccessToken` (bundle C5 gọi) | `IdentityEndpoints.cs:62-78`; `HOP-DONG-DANG-NHAP.md:293` | câu hỏi Q10 |
 | VPS: mạng, proxy, seed | `docker ps`: mọi container ở `platform_backend`; `live-gost` chạy `-L=socks5://:1080` (không auth) `-F=<proxy VN có auth>`; `/opt/live-monitor/seed/seed.json` 644 root, khoá `accessToken, authFrame, txUrl, xdUrl`; `live-refresh.timer` mỗi 15 phút | worker (uid 1654) đọc được seed; dùng `socks5://live-gost:1080` |
 
 ## 3. Kiến trúc

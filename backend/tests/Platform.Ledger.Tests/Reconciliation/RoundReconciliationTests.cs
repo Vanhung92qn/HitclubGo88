@@ -620,42 +620,6 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Kỳ Lân's forgotten pause is told like any game's (V290): its rounds are rows of game.qilin_round. Game 508 is closed by its
-    /// migration and has never played: no line. Once it has had a round — one refunded before it threw, the qilin still on tile 1 —
-    /// and is closed for a day, every run says so.
-    /// </summary>
-    [Fact]
-    public async Task Qilin_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        const string QilinClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 508 AND NOT open";
-        await CorruptAsync(db, QilinClosedADayAgo);
-        var (reconciler, log) = CreateReconciler(db);
-
-        var neverPlayed = await reconciler.RunAsync(Ct);
-
-        // A round refunded long ago, before it threw: its money is done, so nothing else of the reconciler has a word to say about it.
-        await CorruptAsync(
-            db,
-            """
-            INSERT INTO game.qilin_round (game_id, gn, status, min_stake, max_stake, opens_at, closes_at, settles_at, ends_at, closed_at,
-                                          voided_at, start_position)
-            SELECT 508, 1, 4, 1000, 100000000, t, t + interval '28 s', t + interval '41.5 s', t + interval '47.5 s', t + interval '10 s',
-                   t + interval '11 s', 1
-              FROM (SELECT now() - interval '2 days' AS t) AS v
-            """);
-        var played = await reconciler.RunAsync(Ct);
-
-        Assert.True(neverPlayed.IsClean && played.IsClean, string.Join("; ", neverPlayed.Violations.Concat(played.Violations).Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-        Assert.Empty(neverPlayed.Notices);
-        var notice = Assert.Single(played.Notices);
-        Assert.Equal(508L, notice.Subject);
-        Assert.StartsWith("game 508 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
-        Assert.EndsWith("; it opens no round until it is opened again (game-switch 508 open)", notice.Detail, StringComparison.Ordinal);
-        Assert.Single(log.Records, r => r.Level == LogLevel.Warning);
-    }
-
-    /// <summary>
     /// A live game's forgotten pause is told like any game's (V356): its rounds are rows of game.live_bet_round — never of the
     /// Dealer mirror game.live_round, which the feed fills whatever the switch says. Game 305 is closed by its migration and the
     /// mirror holds a Dealer round: no line. Once it has had a round of ours — one refunded long ago — and is closed for a day,

@@ -20,14 +20,25 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
 {
     private const int Xiu = 4;
 
+    /// <summary>
+    /// The kinds of the games this line no longer has (docs/KE-HOACH-DON-SUNWIN.md step 2): no set claims them, and step 4 takes them out of
+    /// <see cref="LedgerReferenceKind"/> and <see cref="AccountKind"/> with this list. Each package of step 2 adds its own.
+    /// </summary>
+    private static readonly (string[] References, AccountKind[] Accounts) RetiredKinds = (
+        // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508).
+        [nameof(LedgerReferenceKind.SunRongRound), nameof(LedgerReferenceKind.XengRound), nameof(LedgerReferenceKind.QilinRound)],
+        [AccountKind.SunRongRoundEscrow, AccountKind.XengRoundEscrow, AccountKind.QilinRoundEscrow]);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// Every kind there is, of transaction and of account, is claimed by the catalog or by the reconciler: what every host runs today
-    /// reports no kind of its own code as unclaimed. A kind added without a claim turns this red before any run does.
+    /// Every kind there is, of transaction and of account, is claimed by the catalog or by the reconciler, but the retired ones
+    /// (<see cref="RetiredKinds"/>), which none is: what every host runs today reports no kind of its own code as unclaimed. A kind added
+    /// without a claim turns this red before any run does, and so does a claim taken away without its kind retired, or a kind retired that
+    /// is still claimed.
     /// </summary>
     [Fact]
-    public void Every_kind_there_is_is_claimed_by_a_set_of_the_catalog_or_by_the_reconciler()
+    public void Every_kind_there_is_is_claimed_by_a_set_of_the_catalog_or_by_the_reconciler_but_the_retired_ones()
     {
         var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
 
@@ -36,13 +47,15 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
             .ToDictionary(field => field.Name, field => (short)field.GetRawConstantValue()!);
         Assert.True(references.Count >= 37, $"{references.Count} reference kinds read");
         Assert.Equal(37, references[nameof(LedgerReferenceKind.HouseFundMove)]);
-        Assert.Empty(references.Where(kind => !sets.ClaimedReferenceKinds.Contains(kind.Value)).Select(kind => kind.Key));
+        Assert.Equal(
+            RetiredKinds.References.Order(StringComparer.Ordinal),
+            references.Where(kind => !sets.ClaimedReferenceKinds.Contains(kind.Value)).Select(kind => kind.Key).Order(StringComparer.Ordinal));
         Assert.Empty(sets.ClaimedReferenceKinds.Except(references.Values));
 
         var accounts = Enum.GetValues<AccountKind>();
         Assert.True(accounts.Length >= 39, $"{accounts.Length} account kinds read");
         Assert.Contains(AccountKind.MoneyRequestHold, accounts);
-        Assert.Empty(accounts.Where(kind => !sets.ClaimedAccountKinds.Contains((short)kind)).Select(kind => kind.ToString()));
+        Assert.Equal(RetiredKinds.Accounts.Order(), accounts.Where(kind => !sets.ClaimedAccountKinds.Contains((short)kind)).Order());
         Assert.Empty(sets.ClaimedAccountKinds.Except(accounts.Select(kind => (short)kind)));
     }
 

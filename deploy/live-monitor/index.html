@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Varder4 · Live Monitor</title>
 <!--
-  Live Monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5) — a light, clean showcase page in the Platform Admin "chỉnh cầu
-  Sun Rồng" style. The Dealer video plays straight from the CDN through the upstream player iframe; the round data + health
+  Live Monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5) — a light, clean showcase page in the
+  Platform Admin's style. The Dealer video plays straight from the CDN through the upstream player iframe; the round data + health
   come from this origin's /api/live/state. Designed by Varder4.
 -->
 <style>
@@ -75,7 +75,7 @@
     overflow:hidden;opacity:0;transform:translateY(14px);animation:fadeUp .55s var(--expo) forwards;transition:box-shadow .3s var(--ease)}
   .card:nth-child(2){animation-delay:.09s}
   .card.live{box-shadow:var(--shadow-2)}
-  /* rotating accent ring around the card when the feed is live (like the Sun Rồng sr-gate.chosen effect) */
+  /* rotating accent ring around the card when the feed is live */
   .card.live::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.6px;pointer-events:none;z-index:2;
     background:conic-gradient(from var(--ring),transparent 0 70%,var(--accent) 83%,#fff 88%,var(--accent) 93%,transparent 100%);
     -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;

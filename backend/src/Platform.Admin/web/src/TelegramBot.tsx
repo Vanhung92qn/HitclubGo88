@@ -5,7 +5,7 @@ import './telegrambot.css'
 
 // Hệ thống › Bot Telegram (docs/THIET-KE-XAC-MINH-SDT.md §9; the owner, 2026-11-24): the players' bot that sends the phone codes — its
 // token pasted here (sealed by the admin host, never shown again), its switch, and what the worker learned of it. The page never holds
-// the token longer than the request that sends it. Look of the Sun Rồng page the owner liked (sunrong.css): cards, a status pill, motion
+// the token longer than the request that sends it. Its look: cards, a status pill, motion
 // that stops when the machine asks for less. Classes all tg-prefixed: the SPA's CSS is global.
 const POLL_MS = 15000
 // While a new token is being checked (the worker asks Telegram within seconds), the page looks again sooner.

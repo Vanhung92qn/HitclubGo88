@@ -15,7 +15,7 @@ internal readonly record struct TaiXiuLiveGuestLine(string DisplayName, string T
 
 /// <summary>
 /// The guests of Tài Xỉu Live's virtual table talk (docs/THIET-KE-TAI-XIU-LIVE.md §12; the owner, 2026-11-13: our chat and bot chat; 2026-11-16: "giống
-/// người"), Sun Rồng's way (<c>SunRongBotChatter</c>). The table's chat is each host's own, so this runs on every host, driven by its narrator: it is
+/// người"). The table's chat is each host's own, so this runs on every host, driven by its narrator: it is
 /// handed what the guests put down, what the result did to them and the road the results drew, and asked at each look what is to be said now.
 /// <list type="bullet">
 /// <item>Its pace follows the round: thick around a result (reactions, the road, banter), thin in the middle of the betting.</item>

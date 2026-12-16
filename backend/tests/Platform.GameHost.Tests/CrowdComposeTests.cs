@@ -66,7 +66,7 @@ public sealed class CrowdComposeTests
     private static List<(string Key, string Value)> Environment() =>
         [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
             .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno|SunRong|Qilin|XiDach|TaiXiuLive|TaiXiuC5Jackpot)__\w+:"))
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Keno|XiDach|TaiXiuLive|TaiXiuC5Jackpot)__\w+:"))
             .Select(line => line.Split(':', 2))
             .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
 
