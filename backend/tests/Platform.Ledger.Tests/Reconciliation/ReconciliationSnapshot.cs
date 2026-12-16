@@ -82,6 +82,7 @@ AviatorCashOutIsWithinTheFlight
 AviatorGameKeepsItsSchedule
 AviatorPopRoundIsItsPopAndLosesNoBet
 AviatorPopSharedEveryWallet
+AviatorAutoRateReachedIsNeverLost
 SunRongEndedRoundEscrowIsEmpty
 SunRongLiveRoundEscrowHoldsItsBets
 SunRongPositionsEqualTheirBets
@@ -334,6 +335,7 @@ f7e809b210ac SELECT s.id,
 caeeb25301fa SELECT r.id,
 0a493a805587 SELECT r.id,
 4572025fe035 SELECT p.id,
+5f53e6bc0a1c SELECT b.id,
 f283bdddf8db SELECT r.id,
 ea6e1defeeda SELECT r.id,
 ed5f742550d9 WITH broken AS (
@@ -510,6 +512,7 @@ e0e99f74bcc7 SELECT r.game_id, count(*)
 14b8dd56d3f9 SELECT count(*),
 ## names: every check, and whether it is about the running of the games (operational) or the books
 AccountKindHasItsChecks books
+AviatorAutoRateReachedIsNeverLost books
 AviatorCashOutIsWithinTheFlight books
 AviatorEndedRoundIsEmpty books
 AviatorGameKeepsItsSchedule operational
