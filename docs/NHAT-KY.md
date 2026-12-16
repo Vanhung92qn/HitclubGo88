@@ -3,6 +3,68 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, bước 0: số đếm hai DB cổng, lọc ở phía nhận relay, `doc_refs` biết xoá công tắc, `RetiredNamesTests`
+
+Làn bước 0 của `KE-HOACH-DON-SUNWIN.md` (nhánh `clean/step0` từ main `8b26c46e`). 0.1 (tag) và 0.6 (dải số) lead đã làm.
+
+- **0.2 — đếm hai DB cổng, chỉ đọc** (`BEGIN TRANSACTION READ ONLY` … `ROLLBACK`, qua `docker exec -i <cổng>-postgres-1 psql`; tên cột tra
+  `information_schema` trước). Hai cổng ra cùng số, trừ chỗ ghi riêng. **Tiền của 46 gid bỏ: 0 ⇒ không phải dừng.**
+
+  | Hạng mục | Hitclub | Go88 |
+  |---|---|---|
+  | `game.game_switch` | 80 hàng, 27 mở; đủ 46 gid bỏ, **0 mở**; 34 còn lại đúng tập giữ ở mục 1 | như Hitclub |
+  | `ledger.account` 13 loại chỉ Sunwin (21 24 25 27 60 63 64 65 67 68 69 70 71) | 0 tài khoản, tổng số dư 0, 0 bút toán | như Hitclub |
+  | Giao dịch có loại tham chiếu chỉ Sunwin (5 11 12 14 17 20 21 22 25 26 27 28 29 31) | 0 | 0 |
+  | Tài khoản loại dùng chung mà chủ là ván/quỹ của gid bỏ (20 qua `round`/`card_round`, 22, 23, 26, 28, 61, 62, 66, 72, 73, 75) | 0 | 0 |
+  | Ký quỹ khác 0 duy nhất | AK 20 (`RoundEscrow`) của một ván Tài Xỉu 100 đang mở (game giữ) | như Hitclub |
+  | Bảng ván/cược (mọi bảng có `game_id`: 125 bảng đã quét, `game_switch` trong đó) | 0 dòng ván/cược của 46 gid | 0 |
+  | Bảng họ không có `game_id` (sunrong, qilin, xeng, sicbo, baccarat, rongho, roulette, keno 415) | 0 dòng | 0 |
+  | Bảng họ chỉ có cấu hình | chan 145 (group 90, hall 6, hall_rule 30, hall_stake 18, settings 1), coup 2, blackjack_room 12, poker AOF 18 (level 16), `cc30_slot_pool` 160; `chan_round`, `coup_round`, `cc30_slot_session/step` = 0 | như Hitclub |
+  | `live_round` (bản soi relay, không phải tiền) 305/306/325/329 | 707 / 751 / 559 / 774, vẫn cập nhật lúc đếm | 705 / 750 / 559 / 774 |
+  | `live_bet_round` 305/306/325/329 | 0 | 0 |
+  | Live khác của 4 gid | `live_jackpot_start` 3, `live_video_token` 3, `live_sunwin_pop` 4 (306:1, 329:3), `volta_match` 325: 558, `volta_feed` 325: 1 | như Hitclub |
+  | `jackpot_pool` | 8 hàng (12, 14, 16, 427, 501, 506, 507, 508), `amount` = `seed`, tổng 315 000 000 — **số hiển thị, không phải tiền** (V031:8-11: không tài khoản, không giao dịch; loại 40/41 có 0 tài khoản) | như Hitclub |
+  | `crowd_pool` / `report.slot_day*` | 0 / 0 (`slot_day`, `slot_day_game` rỗng cả bảng) | 0 / 0 |
+  | Hàng cấu hình khác | `bot_game_settings` 96 (19 gid × 5, 325 × 1), `card_game` + `card_bot_settings` 6 + 6 (1 2 4 5 7 8), `slot_pool` 18 + `slot_virtual_board` 6 (202 204 205 217 218 219), `session_game` 11, `lode_category` 303: 13, `banca_*` 400: 8, `aviator_version` 506: 1, `xidach_table` 422: 6, `bot_chat_tail` 3 | như Hitclub |
+  | `game.lease` của gid bỏ | 23 (host dựng driver mọi game) | 23 |
+  | Lịch sử EF | 322 dòng, `20261004213216_Baseline` … `20261220101000_XiDachAutoDrawTo21`; dấu cổng 16/12 07:46Z | dấu cổng 16/12 07:49Z |
+
+  Câu truy vấn: quét `information_schema.columns` lấy mọi bảng có `game_id`, đếm bằng `query_to_xml` (một câu `SELECT`), chi tiết theo gid
+  bằng `\gexec`. Bẫy: `WHERE` có `query_to_xml` bị planner đẩy xuống trước bộ lọc `column_name = 'game_id'` (lỗi "column game_id does not
+  exist" trên `__EFMigrationsHistory`) ⇒ phải `WITH … AS MATERIALIZED`.
+- **0.3 — lọc ở phía nhận relay** (`LiveRelayApplier`, `LiveRelayClient`): dòng của gid không có trong `LiveFakeFeed.Games` (đúng danh sách bên
+  nhận khai với nguồn) bị bỏ qua **trước** khi đọc hay ghi gì: kết cục mới `NotServed`, đếm trong `LiveRelayApplied.NotServed`, log Warning tối
+  đa mỗi phút một dòng kèm các gid, con trỏ vẫn lưu sau lần đọc. Áp cho cả 4 loại dòng (ván, vé video, trận Volta, khung Volta). Hôm nay danh
+  sách còn đủ 15 game ⇒ prod không đổi hành vi; hiệu lực khi gói 2G bỏ 4 gid. Vé video 316 của Sunwin cũng bị bỏ qua: DB hai cổng không có
+  dòng 316 nào (đã đếm), không trang nào đọc nó.
+  - Test PG thật `Rows_of_games_the_receiver_does_not_serve_are_passed_over_and_logged_and_its_cursor_goes_on` (Identity.Tests, đầu–cuối qua
+    `LiveRelayClient` thật): nguồn bị cắt danh sách `games=` (như nguồn không lọc), bên nhận phục vụ 15 game trừ 305/306/325/329, CHECK bốn bảng
+    thu hẹp như sau bước 4. Kết quả: 0 dòng của 4 gid, dòng 321/313 được ghi, con trỏ lưu rồi tiến sau lần ghi thứ hai, log "4 row(s) … (305,325)".
+  - Bộ áp lấy danh sách qua thuộc tính `internal init` `Served` (mặc định `LiveFakeFeed.Games`) để test giả lập trạng thái sau 2G; DI không đổi.
+  - **Đột biến:** bỏ bộ lọc (bốn `Served.Contains(x.GameId)` → `x.GameId > 0`) ⇒ ĐỎ "Not within 30 s: the served games' rows on the receiver,
+    and its cursor saved"; log PG cùng lúc: `new row for relation "live_round" violates check constraint "ck_live_round_game"` ×5 (đọc lại mãi).
+    Khôi phục bằng ghi tệp mới, build `--no-incremental`, chạy lại XANH.
+  - Tài liệu: `THIET-KE-NGUON-LIVE-CHUNG.md` §11.1 thêm kết cục thứ năm; comment `LiveRelayGames` sửa theo.
+- **0.4 — `tools/doc_refs.py`**: danh mục game = gid có `INSERT INTO game.game_switch` trừ gid có `DELETE FROM game.game_switch WHERE game_id =
+  n | IN (n, …)`; một câu xoá công tắc hình dạng khác ⇒ báo lỗi (không đoán). Test mới `tools/test_doc_refs.py` (7 bài).
+  - **Đột biến 1:** `switched_games` trả `inserted` (bỏ qua xoá) ⇒ 3/7 bài ĐỎ.
+  - **Đột biến 2:** thêm tạm `V999_mutation_probe.sql` xoá công tắc 501 khi README còn dòng 501 ⇒ `doc_refs.py` exit 1: "the catalog lists game
+    501, which no migration gives a switch". Xoá tệp ⇒ exit 0.
+- **0.5 — `RetiredNamesTests`** (Architecture.Tests): ba danh sách (kiểu, thư mục, cụm từ), mỗi dòng một tên kèm lý do; gói sau chỉ thêm dòng.
+  Quét mọi tệp `backend/src` trừ `bin`/`obj`/`node_modules`/`dist` và lịch sử migration (`Persistence/Sql`, `Persistence/Migrations`: DB mới
+  phát lại nguyên văn). Kiểu khớp nguyên từ (cả comment) hoặc tên tệp; cụm từ không phân biệt hoa thường. Bài phải thấy > 1000 tệp và
+  `LedgerPrimitives.cs`; một bài tự kiểm chứng ba bộ so khớp tìm ra tên có thật.
+  - Hạt giống (đã vắng hôm nay, có commit gỡ): kiểu `SunwinFeed` (d7ba6dc3), `SicboSockets` (1f55a128), `AviatorServiceCollectionExtensions`
+    (5c4190b9), `LiveMaintenanceSnapshot`, `TaiXiuLiveBigSmallCommands`, `TaiXiuLiveBigSmallNarration`, `XocDiaLiveSevenGatesCommands` (4fd9abdd),
+    `ThanTaiMachine` (5186076c), `XiDachClock` (dc15c809), `XiDachModule` (682f5822); thư mục `Games.Slots/KimCuongAnyTwo` (e498be95); cụm từ
+    "live gen-B snapshots" (4fd9abdd). Ứng viên "relogin seed" bị chính bài bắt còn trong comment `Platform.Worker/Program.cs:183` ⇒ không dùng.
+  - **Đột biến:** thêm lại `Games/Live/SunwinFeed.cs` (`class SunwinFeed`) ⇒ ĐỎ (2 dòng: kiểu + tên tệp); tạo lại thư mục `KimCuongAnyTwo` ⇒ ĐỎ.
+    Xoá ⇒ XANH.
+- **Chạy kiểm** (PG riêng `clean0-pg` cổng 55491, build `--no-incremental` 0 cảnh báo 0 lỗi): Architecture 109/109; Ledger `*LiveRelay*`,
+  `*LiveFakeFeed*`, `*LiveGameList*` 62/62; Api composition 4/4; GameHost composition; `test_doc_refs` 7/7; `doc_refs.py` sạch.
+  `LiveRelayReceiverEndToEndTests` (11 bài): bài mới xanh, nhưng các bài đo thời gian cũ chập chờn trên máy này — bài đồng hồ lệch 3 s đỏ 3/4
+  lần **trên mã main** (stash thay đổi của làn, build lại; số đo 3,64 / 2,35 / 3,89 s ngoài khoảng 2,5–3,5), các bài chờ 20 s thỉnh thoảng hết giờ.
+
 ## 2026-12-17 — Chủ duyệt kế hoạch dọn mã chỉ-Sunwin; bot và đám đông hai cổng; sảnh khác bản thật vì profile
 
 - **Kế hoạch dọn** (`KE-HOACH-DON-SUNWIN.md`): chủ duyệt cả bốn khuyến nghị.
