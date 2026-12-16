@@ -848,7 +848,7 @@ trên dây; socket ở `T643/` thay `T642/`). CHỜ GÓI, chưa sửa nguồn; s
 
 Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
 (hợp đồng [`../go88/HOP-DONG-KENO.md`](../go88/HOP-DONG-KENO.md) mục 8). Làn Keno 2415 chỉ đọc client: làn Client làm commit; chưa build.
-🔴 **K2 là vá bảo mật**, đi đầu gói.
+🔴 **K2 là vá bảo mật**, đi đầu gói: lead giữ công tắc 2415 ĐÓNG tới khi K2 được phát hành (16/12).
 - K3 của hợp đồng đã làm: vá C-2 ở trên (`112ad8a0e`, trong bản build `7c84fc633`).
 - Dòng dẫn là của HEAD `4902cd4a6` của nhánh `portal/hitclub-m1` (đọc 16/12, bằng `git show`). Mã Keno của Hitclub trùng Go88 trừ dòng của
   `T126/KenoController.ts` (dòng ≤ 148 giống; Go88 150–1002 = Hitclub trừ 1; Go88 ≥ 1005 = Hitclub trừ 2; hợp đồng mục 0):

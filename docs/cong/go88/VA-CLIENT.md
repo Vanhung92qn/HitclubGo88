@@ -1604,8 +1604,8 @@ commit, chưa build, chưa phát hành.**
   [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
 - K3 của hợp đồng (mặc định `kenoSocket` của Hitclub) **đã làm**: vá C-2 của Hitclub (`112ad8a0e`, có trong bản build `7c84fc633`). Go88
   vốn là `""`.
-- Server không chờ các vá này: công tắc 2415 mở được khi backend deploy (profile luôn gửi `urlKeno`, `kenoSocket`; không gửi
-  `broadCastKeno*`, `server_vg.keno`). K2 nên đi trước khi công tắc mở.
+- Server không cần vá nào để chạy (profile luôn gửi `urlKeno`, `kenoSocket`; không gửi `broadCastKeno*`, `server_vg.keno`), nhưng lead
+  **giữ công tắc 2415 ĐÓNG tới khi K2 được phát hành**, dù backend đã deploy (lead 16/12).
 
 - 🔴 **Vá K2 — VÁ BẢO MẬT: bỏ nút "PlayWeb" của màn Keno (token trên URL).** Tệp `T126/KenoController.ts`,
   `subgames/keno/Keno/Keno.fire`.
