@@ -25,9 +25,12 @@ public sealed record KenoTwentyOfEightyPlayerBet(KenoTwentyOfEightyBetRecord Bet
     public bool Won => RoundStatus == KenoTwentyOfEightyRoundStatus.Settled && Balls is { } balls && TwentyOfEightyOutcome.Of(balls).Wins(Bet.Type);
 }
 
+/// <summary>A bet as the room's chat tells it (docs/cong/go88/HOP-DONG-KENO.md §6): who placed it — the name the pages show —, its gate, its coins, when.</summary>
+public sealed record KenoTwentyOfEightyTicket(long BetId, string PlayerName, TwentyOfEightyBetType Type, long Amount, DateTimeOffset PlacedAt);
+
 /// <summary>
-/// What Keno 2415's REST reads (docs/cong/go88/HOP-DONG-KENO.md §4): the table, the published rounds, a player's days and bets. Read-only;
-/// a round's balls leave here only once it is settled — the settlement's COMMIT is what publishes them.
+/// What Keno 2415's REST reads (docs/cong/go88/HOP-DONG-KENO.md §4): the table, the published rounds, a player's days and bets — and the
+/// chat's newest tickets (§6). Read-only; a round's balls leave here only once it is settled — the settlement's COMMIT is what publishes them.
 /// </summary>
 public sealed class KenoTwentyOfEightyHistoryStore(NpgsqlDataSource dataSource)
 {
@@ -183,6 +186,36 @@ public sealed class KenoTwentyOfEightyHistoryStore(NpgsqlDataSource dataSource)
         }
 
         return bets;
+    }
+
+    /// <summary>
+    /// The game's newest <paramref name="count"/> bets, oldest first, each under its player's display name: the tickets a page that opens the
+    /// chat is told (§6). Every bet placed, whatever became of its round — a ticket tells a bet made, not its result.
+    /// </summary>
+    public async Task<IReadOnlyList<KenoTwentyOfEightyTicket>> ReadRecentTicketsAsync(int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT b.id, p.display_name, b.bet_type, b.amount, b.placed_at
+              FROM game.keno_twenty_of_eighty_bet AS b
+              JOIN identity.player AS p ON p.id = b.player_id
+             ORDER BY b.id DESC
+             LIMIT $1
+            """,
+            Quick);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = count });
+        var tickets = new List<KenoTwentyOfEightyTicket>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tickets.Add(new KenoTwentyOfEightyTicket(
+                reader.GetInt64(0), reader.GetString(1), (TwentyOfEightyBetType)reader.GetInt16(2), reader.GetInt64(3),
+                reader.GetFieldValue<DateTimeOffset>(4)));
+        }
+
+        tickets.Reverse();
+        return tickets;
     }
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

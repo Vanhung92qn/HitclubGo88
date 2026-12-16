@@ -18,6 +18,7 @@ using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Volta.Classic;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Platform.GameHost.Games.Keno.TwentyOfEighty;
 
 namespace Platform.GameHost.Realtime;
 
@@ -259,6 +260,10 @@ internal sealed class ZoneCommands
     /// With <paramref name="tables"/>, the house games as this wire names them (<see cref="HouseRooms.ForWire"/>): the table list, quick
     /// play and a new table whose gid names one — Xóc Đĩa's 9, 2009 — are that game's to answer (docs/cong/go88/HOP-DONG-XOC-DIA.md §2).
     /// </param>
+    /// <param name="kenoChat">
+    /// Keno 2415's chat, "kenoChatPlugin" (<see cref="KenoTwentyOfEightyChat"/>, docs/cong/go88/HOP-DONG-KENO.md §6), on a portal that
+    /// serves the game. Null: none of it.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -272,7 +277,8 @@ internal sealed class ZoneCommands
         VoltaClassicSimmsJsonChat voltaChat,
         BauCuaBonusCommands bauCuaBonus,
         LobbyTables? tables = null,
-        HouseRooms? houses = null)
+        HouseRooms? houses = null,
+        KenoTwentyOfEightyChat? kenoChat = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -312,6 +318,7 @@ internal sealed class ZoneCommands
             .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
             .. bauCuaBonus.Declared,
+            .. kenoChat is null ? [] : kenoChat.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,
                 RequiresLogin: true, new LobbyUnsubscribeCommand(followers)),

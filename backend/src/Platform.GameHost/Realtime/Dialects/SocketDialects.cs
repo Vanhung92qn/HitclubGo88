@@ -278,7 +278,8 @@ internal static class SocketDialects
                 provider.GetRequiredService<VoltaClassicSimmsJsonChat>(),
                 provider.GetRequiredService<BauCuaBonusCommands>(),
                 provider.GetService<LobbyTables>(),
-                Houses(provider)))
+                Houses(provider),
+                provider.GetService<KenoTwentyOfEightyChat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

@@ -148,11 +148,12 @@ internal sealed partial class KenoTwentyOfEightyRoutes : ILiveRoutes
     /// <c>bet</c> <c>{session_id, odds_id, round_id, amount, rate, bet_type, ip}</c> (KC:437-446): one gate, a whole number of K, on the open
     /// round, at the rate the client shows — the round's. One ledger transaction under a request id made here for this HTTP request: sent again
     /// with that SAME id while the database could not answer; told taken only after its COMMIT; told "not known" when no attempt could say.
-    /// <c>odds_id</c> and <c>ip</c> are not read.
+    /// A bet taken is told to the chat as its ticket (<see cref="KenoTwentyOfEightyChat.Tell"/>) after its COMMIT — taken again under its own
+    /// request id is this request's bet, whose first attempt had no answer: told once. <c>odds_id</c> and <c>ip</c> are not read.
     /// </summary>
     private static async Task<IResult> BetAsync(
-        HttpContext http, IIdentityService identity, IKenoTwentyOfEightyRoundStore store, KenoTwentyOfEightyMetrics metrics, TimeProvider time,
-        ILogger<KenoTwentyOfEightyRoutes> logger)
+        HttpContext http, IIdentityService identity, IKenoTwentyOfEightyRoundStore store, KenoTwentyOfEightyChat chat,
+        KenoTwentyOfEightyMetrics metrics, TimeProvider time, ILogger<KenoTwentyOfEightyRoutes> logger)
     {
         var (session, refused) = await SessionAsync(http, identity);
         if (session is null)
@@ -234,6 +235,7 @@ internal sealed partial class KenoTwentyOfEightyRoutes : ILiveRoutes
             {
                 case { Verdict: KenoTwentyOfEightyBetVerdict.Taken or KenoTwentyOfEightyBetVerdict.AlreadyTaken, Bet: { } bet }:
                     metrics.Bet("taken");
+                    chat.Tell(new KenoTwentyOfEightyTicket(bet.Id, session.DisplayName, bet.Type, bet.Amount, bet.PlacedAt));
                     return Ok(KenoTwentyOfEightyBodies.Bet(bet));
                 case { Refusal: KenoTwentyOfEightyBetRefusal.NotEnoughCoins }:
                     metrics.Bet("not-enough");
