@@ -18,7 +18,7 @@ namespace Platform.GameHost.Tests.MauBinh;
 /// </summary>
 public sealed partial class MauBinhGameTests
 {
-    private static readonly MauBinhGame Game = new(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId);
+    private static readonly MauBinhGame Game = new(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, TableWireKind.Sunwin);
 
     // Seat 0 a dragon, seat 1 thirteen ordinary cards; the dealt order is the wire order of the hand.
     private const string Dragon = "As 2c 3d 4h 5s | 6s 7c 8d 9h Ts | Jc Qd Kh";

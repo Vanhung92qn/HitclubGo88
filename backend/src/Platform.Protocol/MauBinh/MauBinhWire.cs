@@ -38,6 +38,13 @@ public static class MauBinhWire
     /// <summary>The <c>c</c> of the <c>cmd 1</c> the client reads as "Báo Binh không thành công!" (AloneBinhMessageManager.ts:144).</summary>
     public const long DeclareRefusedCode = 600;
 
+    /// <summary>
+    /// <c>mgs</c> of a refused declaration on the generation-B wire: that page has no words of its own for it and shows a <c>cmd 1</c>
+    /// by its <c>mgs</c> alone (MainGameViewModel.ts:165-176 of Go88). Sunwin's page's own words (AloneBinhMessageManager.ts:146),
+    /// copied (docs/cong/go88/HOP-DONG-MAU-BINH.md §7.2, L-M1).
+    /// </summary>
+    public const string DeclareRefusedWords = "Báo Binh không thành công!";
+
     /// <summary><c>gS</c> of a waiting table, a countdown running or not [this server's own value, HOP-DONG §2.1].</summary>
     public const long TableWaiting = 1;
 

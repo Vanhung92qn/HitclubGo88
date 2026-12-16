@@ -22,9 +22,14 @@ namespace Platform.GameHost.Games.MauBinh;
 /// <para>A version per canonical game id (<see cref="MauBinhVariants"/>): Sunwin's under 4, Hitclub's and Go88's under 2004. Its
 /// hold, its rounds, their settlement and its rake are all of the one version the id names; the table itself — sizes, stakes,
 /// clocks, the commands it takes — is the same for both.</para>
+/// <para>Its frames are drawn for the host's wire (<see cref="TableWireKind"/>): Sunwin's as they always were; on the generation-B wire
+/// the table's own frames draw that wire's rows (<see cref="TableSnapshot.Wire"/>), and a round tells a refused declaration as that
+/// page reads it (<see cref="MauBinhRound"/>; docs/cong/go88/HOP-DONG-MAU-BINH.md §7.2). The wire names no version: a host's table of
+/// gids decides which version its pages play.</para>
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
-internal sealed class MauBinhGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on: the host's, one for all its tables.</param>
+internal sealed class MauBinhGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): a Mậu Binh the seat can declare.</summary>
     public const string NaturalHand = "natural";
@@ -91,7 +96,7 @@ internal sealed class MauBinhGame(int gameId) : ITableGame, ISteerableDeal
     }
 
     public ITableRound Round(DealRequest request, object drawn) =>
-        MauBinhRound.Dealt(request, (MauBinhRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints);
+        MauBinhRound.Dealt(request, (MauBinhRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints, wire);
 
     public long Strength(object drawn, int seat) => MauBinhStrength.Of(CardsOf(drawn, seat));
 

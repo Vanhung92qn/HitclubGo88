@@ -79,6 +79,23 @@ public static class MauBinhFrames
     public static JsonArray DeclareRefused() =>
         Extension(new JsonObject { ["cmd"] = Int(TableWire.Error), ["c"] = Int(MauBinhWire.DeclareRefusedCode) });
 
+    /// <summary>
+    /// The refused declaration as <paramref name="wire"/> spells it: Sunwin's <see cref="DeclareRefused()"/>, byte for byte; on the
+    /// generation-B wire the same with <c>mgs</c> (<see cref="MauBinhWire.DeclareRefusedWords"/>) — that page has no branch for
+    /// <c>c: 600</c> and, without words, shows nothing (docs/cong/go88/HOP-DONG-MAU-BINH.md §7.2).
+    /// </summary>
+    public static JsonArray DeclareRefused(TableWireKind wire) => wire switch
+    {
+        TableWireKind.Sunwin => DeclareRefused(),
+        TableWireKind.GenerationB => Extension(new JsonObject
+        {
+            ["cmd"] = Int(TableWire.Error),
+            ["c"] = Int(MauBinhWire.DeclareRefusedCode),
+            ["mgs"] = MauBinhWire.DeclareRefusedWords,
+        }),
+        _ => throw new ArgumentOutOfRangeException(nameof(wire), wire, "No table frames are drawn for this wire."),
+    };
+
     /// <summary>607, the table's countdown before a deal (BM:136 → PK:677-689): <c>T</c> in milliseconds.</summary>
     public static JsonArray Countdown(long milliseconds) =>
         Extension(new JsonObject

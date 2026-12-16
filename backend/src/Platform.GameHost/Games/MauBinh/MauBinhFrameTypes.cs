@@ -42,12 +42,29 @@ internal sealed record DeclaredFrame(int OwnSeat, long PlayerId, NaturalKind Nat
     public override JsonArray ToWire() => MauBinhFrames.Arranged(PlayerId, done: true, naturalCode: (int)Natural);
 }
 
-/// <summary><c>{cmd:1, c:600}</c> to the seat whose declaration was refused: the client's own "Báo Binh không thành công!".</summary>
-internal sealed record DeclareRefusedFrame(int OwnSeat) : SeatFrame
+/// <summary>
+/// <c>{cmd:1, c:600}</c> to the seat whose declaration was refused: Sunwin's page says its own "Báo Binh không thành công!"; on the
+/// generation-B wire the words go with it as <c>mgs</c> (<see cref="MauBinhFrames.DeclareRefused(TableWireKind)"/>).
+/// </summary>
+/// <param name="Wire">The wire the table is told on: the host's.</param>
+internal sealed record DeclareRefusedFrame(int OwnSeat, TableWireKind Wire) : SeatFrame
 {
     public override int Seat => OwnSeat;
 
-    public override JsonArray ToWire() => MauBinhFrames.DeclareRefused();
+    public override JsonArray ToWire() => MauBinhFrames.DeclareRefused(Wire);
+}
+
+/// <summary>
+/// 603 with <c>iar: false</c> to the declarer alone, after its declaration was refused while it still arranges — on the generation-B
+/// wire, whose page locks "Xếp Xong" and "Báo Binh" when it declares and has no branch for the refusal: its own 603 of arranging again
+/// (<c>xepLaiResponse</c>) gives both back (MauBinhController.ts:712-729, :918-937, :881-897 of Go88; docs/cong/go88/HOP-DONG-MAU-BINH.md
+/// §7.2, L-M1). Nobody else is told: the seat was arranging and still is.
+/// </summary>
+internal sealed record StillArrangingFrame(int OwnSeat, long PlayerId) : SeatFrame
+{
+    public override int Seat => OwnSeat;
+
+    public override JsonArray ToWire() => MauBinhFrames.Arranged(PlayerId, done: false);
 }
 
 /// <summary>

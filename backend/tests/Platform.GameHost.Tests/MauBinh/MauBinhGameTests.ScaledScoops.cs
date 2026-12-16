@@ -5,6 +5,7 @@ using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Protocol.MauBinh;
+using Platform.Protocol.Tables;
 using static Platform.GameHost.Tests.MauBinh.MauBinhKit;
 
 namespace Platform.GameHost.Tests.MauBinh;
@@ -15,7 +16,7 @@ namespace Platform.GameHost.Tests.MauBinh;
 /// </summary>
 public sealed partial class MauBinhGameTests
 {
-    private static readonly MauBinhGame Go88 = new(MauBinhVariants.ScaledScoopsGameId);
+    private static readonly MauBinhGame Go88 = new(MauBinhVariants.ScaledScoopsGameId, TableWireKind.Sunwin);
 
     // Seat 0: four nines behind, a full house in the middle, a triple in front — a bonus in every row, at either portal. Seat 1:
     // two pairs, a pair, a queen. Seat 0 takes every row: "Sập Hầm".
@@ -46,7 +47,7 @@ public sealed partial class MauBinhGameTests
         // No version is assumed for an id no version has.
         foreach (var other in new[] { 0, 2, 1004, 2002, 3004 })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new MauBinhGame(other));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new MauBinhGame(other, TableWireKind.Sunwin));
         }
     }
 

@@ -41,6 +41,7 @@ using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using Platform.Protocol.TienLen.StakeMultiples;
 using Platform.Protocol.XiTo;
+using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -122,8 +123,9 @@ internal static class SocketDialects
     /// Tiến Lên Đếm Lá under the client's 1 is 2001 — never Sunwin's 1; Tiến Lên Miền Nam under the client's 11 is 3001; Poker under
     /// the client's 6 is Sunwin's 6, whose rules its pictures match (docs/cong/go88/HOP-DONG-POKER.md §1); Liêng under the client's 5 is
     /// 2005 — Sunwin's rules with three full betting rounds (docs/cong/go88/HOP-DONG-LIENG.md §1) —, never Sunwin's 5; Xì Tố under the
-    /// client's 7 is 2007 — three streets from the third card, no cap (docs/cong/go88/HOP-DONG-XI-TO.md §1) —, never Sunwin's 7. Drawn the
-    /// generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// client's 7 is 2007 — three streets from the third card, no cap (docs/cong/go88/HOP-DONG-XI-TO.md §1) —, never Sunwin's 7; Mậu Binh
+    /// under the client's 4 is 2004 — rows, scoops and fouls priced by its help image (docs/cong/go88/HOP-DONG-MAU-BINH.md §1) —, never
+    /// Sunwin's 4. Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
@@ -134,6 +136,7 @@ internal static class SocketDialects
             new(PokerWire.GameId, PokerWire.GameId),
             new(LiengWire.GameId, LiengVariants.ThreeBettingRoundsGameId),
             new(XiToWire.GameId, XiToVariants.UncappedThreeStreetsGameId),
+            new(MauBinhWire.GameId, MauBinhVariants.ScaledScoopsGameId),
         ]);
 
     /// <summary>

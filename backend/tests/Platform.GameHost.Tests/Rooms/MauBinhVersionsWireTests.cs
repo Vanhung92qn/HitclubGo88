@@ -122,7 +122,7 @@ public sealed class MauBinhVersionsWireTests
     {
         var host = await RoomHost.StartAsync(
             tiles: true,
-            games: [new MauBinhGame(MauBinhVariants.FlatScoopsGameId), new MauBinhGame(MauBinhVariants.ScaledScoopsGameId)]);
+            games: [new MauBinhGame(MauBinhVariants.FlatScoopsGameId, TableWireKind.Sunwin), new MauBinhGame(MauBinhVariants.ScaledScoopsGameId, TableWireKind.Sunwin)]);
         host.Serving.Games = [new GameSwitch(MauBinhVariants.FlatScoopsGameId, Open: true), new GameSwitch(MauBinhVariants.ScaledScoopsGameId, Open: true)];
         return host;
     }

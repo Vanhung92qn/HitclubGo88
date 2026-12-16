@@ -21,8 +21,9 @@ namespace Platform.GameHost.Games.MauBinh;
 /// closed, its result, whose 602 shows every card.</para>
 /// <para><b>Commands to frames</b> (docs/HOP-DONG-MAU-BINH.md §5.3-§5.4): <c>606</c> is taken and told to nobody;
 /// <c>603</c> a 603 to everybody; <c>604</c> a 603 with <c>iar: false</c> to everybody; <c>605</c> accepted a 603 with
-/// <c>r</c> to the declarer and one without to everybody else, refused <c>{cmd:1,c:600}</c> to the declarer alone. The
-/// last seat done ends the round at once — no 603 for it: the 602 tells it, after the settlement.</para>
+/// <c>r</c> to the declarer and one without to everybody else, refused <c>{cmd:1,c:600}</c> to the declarer alone — on the
+/// generation-B wire with its words, and a 603 of arranging again to a declarer that still arranges (<see cref="RefusedDeclaration"/>).
+/// The last seat done ends the round at once — no 603 for it: the 602 tells it, after the settlement.</para>
 /// <para><b>Total.</b> <see cref="Handle"/> answers anything a player sends with a refusal or a step: the body is read by
 /// <see cref="Codes"/>, which takes an array of thirteen whole numbers and nothing else, and every judgement after it is
 /// the rules', whose refusals are values. <see cref="Elapsed"/> takes no input of a player: it closes the round, the rules
@@ -37,11 +38,12 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
     private readonly MauBinhRules.Round _round;
     private readonly bool _begun;
     private readonly bool _closed;
+    private readonly TableWireKind _wire;
 
     // The clock this round asked for last: only Begin asks for one — the whole table's — and the round ends when it runs out.
     private readonly long _clock;
 
-    private MauBinhRound(ImmutableArray<DealtSeat> seats, long stake, int rakeBasisPoints, MauBinhRules.Round round, bool begun, bool closed, long clock)
+    private MauBinhRound(ImmutableArray<DealtSeat> seats, long stake, int rakeBasisPoints, MauBinhRules.Round round, bool begun, bool closed, long clock, TableWireKind wire)
     {
         _seats = seats;
         _stake = stake;
@@ -50,11 +52,13 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
         _begun = begun;
         _closed = closed;
         _clock = clock;
+        _wire = wire;
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
     /// <param name="rules">The version's rules the round is played, and settled, under.</param>
-    public static MauBinhRound Dealt(DealRequest request, Deal deal, IMauBinhRules rules, int rakeBasisPoints)
+    /// <param name="wire">The wire the table is told on: the host's.</param>
+    public static MauBinhRound Dealt(DealRequest request, Deal deal, IMauBinhRules rules, int rakeBasisPoints, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -63,7 +67,7 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        return new MauBinhRound(request.Seats, request.Stake, rakeBasisPoints, MauBinhRules.Round.Start(deal, rules), begun: false, closed: false, clock: 0);
+        return new MauBinhRound(request.Seats, request.Stake, rakeBasisPoints, MauBinhRules.Round.Start(deal, rules), begun: false, closed: false, clock: 0, wire);
     }
 
     public RoundStep Begin()
@@ -112,8 +116,8 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
                 var declared = _round.Declare(seat, Codes(body));
                 if (!declared.Accepted || declared.Natural is not { } natural)
                 {
-                    // The client's own words, and Xếp Xong back (BM:142-144): nothing else changes.
-                    return Keep(this, [new Narration.Private(new DeclareRefusedFrame(seat))]);
+                    // Nothing changes: the declarer alone is told.
+                    return Keep(this, RefusedDeclaration(seat, player));
                 }
 
                 return declared.Next.AllSubmitted ? Close(With(declared.Next), machineMoveFor: null)
@@ -163,8 +167,21 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
             : new MauBinhSeatState(player.PlayerId, Dealt: false, Done: false)),
     ];
 
+    /// <summary>
+    /// What a refused declaration tells its declarer, and nobody else. Sunwin's page says its own words and gives Xếp Xong back
+    /// (BM:142-144): <c>{cmd:1, c:600}</c>. The generation-B page has no branch for it — it shows a <c>cmd 1</c> by its <c>mgs</c> alone
+    /// and keeps "Xếp Xong" and "Báo Binh" locked (MainGameViewModel.ts:165-176; MauBinhController.ts:712-729 of Go88) —: the words go
+    /// in <c>mgs</c>, and a seat that still arranges is told so by its own 603 of arranging again, which gives both buttons back
+    /// (<see cref="StillArrangingFrame"/>). Whether it still arranges is the round's to say, not the refusal's: a seat done is not
+    /// told, or its page would open rows the round holds as laid out (docs/cong/go88/HOP-DONG-MAU-BINH.md §7.2, L-M1).
+    /// </summary>
+    private ImmutableArray<Narration> RefusedDeclaration(int seat, long player) =>
+        _wire == TableWireKind.GenerationB && !_round.SeatOf(seat).Submitted
+            ? [new Narration.Private(new DeclareRefusedFrame(seat, _wire)), new Narration.Private(new StillArrangingFrame(seat, player))]
+            : [new Narration.Private(new DeclareRefusedFrame(seat, _wire))];
+
     private MauBinhRound With(MauBinhRules.Round round, bool? begun = null, long? clock = null) =>
-        new(_seats, _stake, _rakeBasisPoints, round, begun ?? _begun, _closed, clock ?? _clock);
+        new(_seats, _stake, _rakeBasisPoints, round, begun ?? _begun, _closed, clock ?? _clock, _wire);
 
     private static RoundStep.Moved Keep(MauBinhRound next, ImmutableArray<Narration> tell) =>
         new(next, tell, new ClockRequest.Keep(), MachineMoveFor: null, Finished: null);
@@ -186,7 +203,7 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
             new RoundRecord(RoundTranscript.Format, RoundTranscript.Of(round._round, closed).Encode()),
             Memory: null,
             new MauBinhRoundResult(closed, _seats));
-        var finished = new MauBinhRound(_seats, _stake, _rakeBasisPoints, round._round, begun: true, closed: true, round._clock);
+        var finished = new MauBinhRound(_seats, _stake, _rakeBasisPoints, round._round, begun: true, closed: true, round._clock, _wire);
         var machine = byClock && !closed.Arranged.IsEmpty ? closed.Arranged[0] : machineMoveFor;
         return new RoundStep.Moved(finished, [], new ClockRequest.None(), machine, end)
         {

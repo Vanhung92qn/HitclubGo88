@@ -130,10 +130,12 @@ internal sealed class MauBinhModule : IGameHostModule
 {
     public void AddServices(WebApplicationBuilder builder)
     {
+        var wire = builder.Configuration.CardTablesWire();
         foreach (var variant in MauBinhVariants.All)
         {
-            // Sunwin's 4, Hitclub's and Go88's 2004 on every host, as Sâm Lốc's versions (its switch, V080 / V580).
-            builder.Services.AddSingleton<ITableGame>(new MauBinhGame(variant.GameId));
+            // Sunwin's 4, Hitclub's and Go88's 2004 on every host, as Sâm Lốc's versions (its switch, V080 / V580). Its frames are
+            // drawn for the host's wire.
+            builder.Services.AddSingleton<ITableGame>(new MauBinhGame(variant.GameId, wire));
         }
 
         foreach (var variant in MauBinhVariants.All)
