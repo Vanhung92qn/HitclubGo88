@@ -1660,3 +1660,22 @@ commit, chưa build, chưa phát hành.**
   - Vá: hai mặc định thành `""`.
   - **Người chơi thấy gì khác:** không.
   - Cách kiểm: bản build: không còn `keno.vngapi.info`, `wspub-keno.ggclick.net` trong bundle; Preview màn Keno vẫn mở như trước.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — sảnh: ô có ảnh từ xa không giữ nhãn ô mặc định (lead, 17/12)
+
+- **Vá L-RI1 — ô có `urlIconRemote` mà atlas thiếu frame thì nhãn tên game đè lên ảnh.** Tệp `scripts/T589/LobbyViewController.ts`.
+  - Lỗi (đo trên prod 17/12, làn sảnh đợt 3, ảnh `go88-02-xocdia-bigwin-321.png` trong scratchpad của lead): ô Xóc Đĩa BigWin (321,
+    `lctp_xocdia_77786`) gửi `icon: "icon_xocdia_bigwin_big"` (frame của 3.27, atlas 3.26 không có) kèm `urlIconRemote`. `initGameIcons`
+    không thấy frame ⇒ `o = false` ⇒ `addIconDefault` (`:380-383`, thân `:648-672`) đặt frame `iconDefault` và THÊM một `cc.Label` mang
+    tên game. Sau đó `applyRemoteTileIcons` (`:478-494`) → `loadRemoteIcon` (`:453-477`) chỉ thay `spriteFrame`, không gỡ nhãn ⇒ chữ vàng
+    "Xóc Đĩa Bigwin" nằm giữa ảnh thật. Hitclub không bị (bản phát hành chưa có ô mặc định kèm nhãn, C7b-(c)).
+  - Vá: trong lời gọi thành công của `loadRemoteIcon` từ `applyRemoteTileIcons`, gỡ nhãn mà `addIconDefault` đã thêm vào sprite của ô
+    (đánh dấu nhãn đó lúc tạo, vd. đặt tên node, rồi xoá đúng node đó; không xoá nhãn nào khác).
+  - **Người chơi thấy gì khác:** ô 321 trên Go88 chỉ còn ảnh thật, hết dòng chữ đè.
+  - Cách kiểm: Preview sảnh với hồ sơ `/8go88` của prod ⇒ ô 321 không có nhãn; ô không có `urlIconRemote` mà thiếu frame vẫn hiện ô
+    mặc định có nhãn như cũ.
+  - Phía server không đổi: đặt `icon` của 321 thành một frame có sẵn (vd. `icon_tp_rongho_big`) thì hết nhãn nhưng ô hiện nhầm ảnh Rồng Hổ
+    trong lúc tải ảnh từ xa; `iconDefault` (291×162) thì `tools/lobby_art_check.py` báo MISFIT. Chờ vá client.
+- **Ghi nhận, chưa tìm chỗ:** popup "Cảnh báo" của Go88 gọi iframe ở đường dẫn `/&enableSound=…&token=…` (thiếu `?`, 404; làn sảnh 17/12).
+  Token phiên nằm trong path; Caddy của cổng không ghi access log (`deploy/portal/Caddyfile`), nên không lộ ra tệp log. Làn client tìm
+  chỗ ghép URL rồi vá cùng gói.
