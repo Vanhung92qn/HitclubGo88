@@ -9,22 +9,28 @@ Mục mới nhất ở trên cùng.
   129873) chơi mã chuẩn **2415** (lead cấp 16/12: 2000 + 415), bản `TwentyOfEighty` của họ Keno, theo `docs/cong/go88/HOP-DONG-KENO.md`.
   Lead (Q-A): bản tự đủ, bảng `game.keno_twenty_of_eighty_*` riêng, không dùng gì của 415 ⇒ 415 (mã chỉ Sunwin) để nguyên, không tách
   `TenOfForty`. Công tắc 2415 **ĐÓNG** (V690). Dải V690–V699 (dùng V690, V691), mốc EF `2026122008xxxx` (dùng `…080000`, `…080100`).
-- **Commit** (nhánh `game/keno2415`, đã rebase lên main `72704889`):
-  - `200ab8b7` K1 luật thuần (`Games.Keno/TwentyOfEighty/`): rút 20 trong 80 từ nguồn tiêm vào, 19 cửa trong sáu nhóm, bảng tỉ lệ phần
+- **Commit** (nhánh `game/keno2415`, đã rebase lên main `51f49afb`; gói đầu gửi lead trên `72704889`):
+  - `b1026b7e` K1 luật thuần (`Games.Keno/TwentyOfEighty/`): rút 20 trong 80 từ nguồn tiêm vào, 19 cửa trong sáu nhóm, bảng tỉ lệ phần
     trăm là dữ liệu, quyết toán nguyên xu, auto thua chọn bộ tệ nhất cho người chơi trong 2.000 bộ rút thử.
-  - `3b383da9` K2 lược đồ V690: ván, người của ván, cược, set kết quả; loại tài khoản 76 (ký quỹ ván), loại tham chiếu 38; công tắc và
+  - `57ad6a76` K2 lược đồ V690: ván, người của ván, cược, set kết quả; loại tài khoản 76 (ký quỹ ván), loại tham chiếu 38; công tắc và
     `game.lease` của 2415; trigger chỉ khẳng định (chuyển trạng thái có điều kiện, cược chỉ khi ván mở, bi là 20 số khác nhau trong 1..80).
-  - `777921d5` K3 đường tiền (`KenoTwentyOfEightyRoundStore`): cược = một giao dịch sổ cái (khoá `kn80:bet:<request>`); khoá ván rút bi
+  - `5b4f7d8d` K3 đường tiền (`KenoTwentyOfEightyRoundStore`): cược = một giao dịch sổ cái (khoá `kn80:bet:<request>`); khoá ván rút bi
     theo thứ tự set kết quả > auto thua > RNG mật mã; quyết toán cả ván một giao dịch (ký quỹ → người chơi theo tỉ lệ của từng cược,
     `house_capital` nhận hay bù phần còn lại); ván đóng băng hoàn trọn.
-  - `69fe0b61` K4, K5: driver (lease 2415, lịch 40/43/73 s, khôi phục, xả) và người kể; REST dưới `/keno/` (`X-TOKEN`), socket `/ws/keno`;
+  - `7fd98ac0` K4, K5: driver (lease 2415, lịch 40/43/73 s, khôi phục, xả) và người kể; REST dưới `/keno/` (`X-TOKEN`), socket `/ws/keno`;
     profile `urlKeno`, `kenoSocket`; Caddy `@genbKeno`. Chỉ ghép cho cổng đời B (`WireDialects.GamesOf`).
-  - `9b9a54d9` K6 chat `kenoChatPlugin` (zone MiniGame) trong phòng chat live lõi (game 2415; số dư ≥ 20.000, câu ≤ 40 ký tự).
-  - `7347da68` K7 đối soát: bộ `KenoTwentyOfEightyReconciliation` nhận tham chiếu 38 và tài khoản 76; sáu phép kiểm.
-  - `33722f90` K7 admin: V691 `game.keno_twenty_of_eighty_admin_table` (SECURITY DEFINER, chủ `admin_board_reader`),
+  - `2920ad65` K6 chat `kenoChatPlugin` (zone MiniGame) trong phòng chat live lõi (game 2415; số dư ≥ 20.000, câu ≤ 40 ký tự).
+  - `670274c7` K7 đối soát: bộ `KenoTwentyOfEightyReconciliation` nhận tham chiếu 38 và tài khoản 76; sáu phép kiểm.
+  - `52366afd` K7 admin: V691 `game.keno_twenty_of_eighty_admin_table` (SECURITY DEFINER, chủ `admin_board_reader`),
     `KenoTwentyOfEightyResultAdmin`, đường `keno80-table|preview|best|result`, trang "Chỉnh cầu → Keno 2415", dòng Auto thua.
-  - `7dd3a918` bản ghi vàng ghép host đời B (ghi lại sau rebase); `445eb4d4` tên dòng Auto thua.
-  - commit này: K8 tài liệu.
+  - `1655bb80` tên dòng Auto thua; `c95707bd` K8 tài liệu.
+  - Soát đối kháng của lead (16/12, không điểm CHẶN): `6707e0b2` gửi lại sau "không rõ" do khoá sổ cái quyết (`PlaceBetAgainAsync`);
+    `a645f01c` dòng Warning có hãm khi DB từ chối đòn bẩy, bỏ bi khỏi dòng log lúc khoá, V690 bỏ cột `reason` và quyền `UPDATE` trên nó;
+    `ef0f3659` tài liệu.
+  - Sau rebase lên `51f49afb` (mỗi thứ một commit riêng, theo lead): `14f3cb9f` công tắc dòng gốc 78; `da3a04d3` bản ghi vàng ghép host
+    Hitclub; `9261b671` tài liệu (công tắc giữ đóng tới vá K2, 2303 trong danh sách game riêng cổng); `dbb8d694` `WireDialectTests` có
+    2303; `68177bec` snapshot đối soát ghi lại (715 → 733 dòng); `e563cace` `ReconciliationSetsTests` 38 bộ.
+  - commit này: nhật ký.
 - **Nghiệp vụ đổi**: game mới 2415 trên hai cổng (đóng). Câu lead 16/12 (hợp đồng mục 12): xác thực `X-TOKEN` (A); chỉ trần mỗi lệnh
   1–50.000 K; nhịp 73 s; `amount_win` ròng; số dư đẩy ngay sau COMMIT (không trễ 4 s); ván huỷ-hoàn tạm `status "3"`, `amount_win` 0
   (nhãn "Hoàn tiền" chờ chủ). Không đụng tiền hay dây của game khác; tệp chung chỉ thêm (`SocketDialects`, `ZoneCommands.ForGenerationB`
@@ -38,25 +44,29 @@ Mục mới nhất ở trên cùng.
   - `deploy/portal/Caddyfile` (`@genbKeno`); `Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`;
   - tài liệu: `docs/cong/go88/HOP-DONG-KENO.md` (mục 12 câu trả lời, mục 13 "Đã làm"), `docs/cong/README.md` §5 dòng 2415, `docs/README.md`,
     `docs/cong/go88/README.md`, hai `VA-CLIENT.md` (hàng chờ gói K1, K2, K4, K5, K6).
-- **Kiểm** (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`, PG 55498):
+- **Kiểm** (khôi phục sau đột biến bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental` của nhánh trên main `51f49afb`, PG 55498):
   - Build `Platform.slnx` `--no-incremental`: 0 cảnh báo, 0 lỗi.
   - Lượt xanh cuối (bộ chạy xunit, báo cáo XML từng bài), 0 đỏ, 0 bỏ qua:
     - `Games.Keno.Tests`: `TwentyOfEightyOddsTests` 40/40, `TwentyOfEightyRulesTests` 47/47;
-    - `Platform.Ledger.Tests`: `KenoTwentyOfEightyRoundStoreTests` 25/25, `…SchemaTests` 8/8, `…HistoryStoreTests` 3/3,
-      `…ReconciliationTests` 9/9, `…AdminTests` 9/9; chung: `RoundReconciliationTests` 50/50, `GameSwitchTests` 35/35,
-      `LiveMigrationTests` 16/16, `AdminDefinerTests` 13/13, `WireDialectTests` 13/13, `MigrationStreamTests` 8/8,
-      `ReconciliationClaimsTests` 3/3, `ReconciliationSnapshotTests` 1/1, `GameStatusCoverageTests` 1/1;
-    - `Platform.GameHost.Tests`: `SocketGatewayTests` (bốn bài `Keno_2415_*`: REST + socket, từ chối, driver thật, chat) 4/4,
-      `KenoTwentyOfEightyChatFramesTests` 3/3, `GameHostCompositionTests` 4/4;
+    - `Platform.Ledger.Tests` (518 bài): `KenoTwentyOfEightyRoundStoreTests` 26/26, `…LeverLinesTests` 2/2, `…SchemaTests` 8/8,
+      `…HistoryStoreTests` 3/3, `…ReconciliationTests` 9/9, `…AdminTests` 9/9; mọi lớp `*Reconcil*` (46 lớp, có
+      `ReconciliationSnapshotTests` 1/1, `ReconciliationSetsTests` 18/18, `ReconciliationTimingTests` 7/7, `ReconciliationClaimsTests` 3/3,
+      `RoundReconciliationTests` 50/50); chung: `GameSwitchTests` 35/35, `LiveMigrationTests` 16/16, `AdminDefinerTests` 13/13,
+      `WireDialectTests` 13/13, `MigrationStreamTests` 8/8, `GameStatusCoverageTests` 1/1;
+    - `Platform.GameHost.Tests`: `SocketGatewayTests` (năm bài `Keno_2415_*`: REST + socket, từ chối, driver thật, chat, câu trả lời lần
+      đầu mất) 5/5, `KenoTwentyOfEightyChatFramesTests` 3/3, `GameHostCompositionTests` 4/4, `SocketProtocolTests` cổng chat 1/1;
     - `Platform.Admin.Tests`: `KenoTwentyOfEightyLeverEndpointTests` 2/2, `PortalGameEndpointTests` 4/4, `AdminHostListingTests` 2/2;
-    - `Platform.Api.Tests`: `GenerationBRestTests` 12/12; `Platform.Architecture.Tests`: `DeployConsistencyTests` 27/27.
-  - Admin web: `npm ci` + `npm run build` (tsc + vite) exit 0.
+    - `Platform.Api.Tests`: `GenerationBRestTests` 12/12; `Platform.Architecture.Tests`: `DeployConsistencyTests` 28/28.
+  - Admin web: `npm run build` (tsc + vite) exit 0.
   - `python -B tools/doc_refs.py` sạch.
   - Đột biến (mỗi cái đỏ rồi khôi phục):
     - luật: Tài từ 810 thay 811 ⇒ 5 bài đỏ (bốn số đếm đúng và biên);
     - lược đồ: phép kiểm bi nhận bi 81 ⇒ bài lược đồ bi đỏ (1/8);
     - đường tiền: bỏ `clock_timestamp() < r.closes_at` khỏi cửa sổ cược ⇒ bài cược muộn đỏ (1/24);
-    - bỏ tra cược cũ khi gửi lại cùng khoá sau khi ván khoá ⇒ đỏ (1/36); ngày cược cắt theo nửa đêm UTC ⇒ đỏ (1/36);
+    - ngày cược cắt theo nửa đêm UTC ⇒ đỏ (1/36);
+    - gửi lại (soát của lead, thay đột biến "bỏ tra cược cũ" của gói đầu): xét giờ đóng cả lần gửi lại ⇒ hai bài gửi lại đỏ ("The resend
+      answered before the first attempt committed"); tuyến gửi lại bằng `PlaceBetAsync` ⇒ bài host đỏ (409 thay 200);
+    - dòng đòn bẩy bị từ chối: bỏ dòng log ⇒ bài đòn bẩy đỏ (`Assert.Single`: rỗng); bỏ hãm ⇒ `LeverLinesTests` đỏ (121 dòng thay 3);
     - `result/get` và dòng kết quả nhận ván đã khoá chưa công bố (lộ bi) ⇒ đỏ (lịch sử 1/3, đầu–cuối 1/3);
     - `no1..no20` thành chuỗi ⇒ đỏ (2/3); `status` thành số ⇒ đỏ (2/3);
     - chat: phát lại 1212 của trang ⇒ đỏ (50.000.000 giả tới trang); lịch sử mới nhất trước ⇒ đỏ cả hai;
@@ -77,6 +87,16 @@ Mục mới nhất ở trên cùng.
   - Rebase lên main: xung đột ở `THUAT-NGU.md` (giữ cả hai dòng), `SocketDialects.cs` / `ZoneCommands.ForGenerationB` (gộp tham số của
     hai làn: `houses` của Xóc Đĩa 2009 và `kenoChat`), bản ghi vàng ghép host (lấy của main rồi ghi lại cuối cùng).
   - K3 của hợp đồng (mặc định `kenoSocket` Hitclub) làn Client đã vá từ trước (C-2 `112ad8a0e`); đọc nhánh client trước khi ghi hàng chờ gói.
+  - Rebase lần hai (main `79ddcc94` → `c2995b69` → `e50bf971` → `51f49afb`, main chạy trong lúc làm): commit "công tắc 77" của làn bị git
+    BỎ vì main cũng sửa 76 → 77 (Lô Đề) — số phải đặt tay 78; `LiveMigrationTests` xếp theo mốc EF (Lô Đề `…0700xx` < Keno `…0800xx` <
+    Bầu Cua Bonus `…0900xx`), giải bằng kịch bản có khẳng định hai phía; danh sách game riêng cổng `[2100, 2303, 2415, 3012]`; profile
+    đời B 16 khoá (Lô Đề +1 `lodeConfig`, Keno +2).
+  - Main `e50bf971` đỏ sẵn hai lớp (Lô Đề quên): `WireDialectTests` (thiếu 2303) — sửa ở nhánh này; `ReconciliationSnapshotTests` (ba câu
+    Lô Đề đổi) — lead sửa trên main `ad0f7f10`. Snapshot của Keno tách khỏi commit K7 thành commit riêng cuối nhánh (như bản ghi vàng):
+    rebase sau ghi lại, không gộp.
+  - `ReconciliationSetsTests` (đếm bộ kiểm) đỏ từ K7 mà gói đầu không chạy: chạy trọn `*Reconcil*` khi thêm một bộ đối soát.
+  - `ReconciliationTimingTests.A_run_that_stops_in_a_check_says_which_and_still_throws` cho lượt chạy 1 s: trong lượt 518 bài song song
+    trên máy chung nó đỏ một lần (chưa xong bước `counts`); chạy riêng lớp trên cùng build xanh 7/7 — bài nhạy tải, không do Keno.
 - **Còn**:
   - Nén ván P7b của 2415; cộng 2415 vào `report.round_positions` / `report.player_lifetime` (cột lãi lỗ của trang admin chưa có 2415).
   - Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: làn Client, lần build gộp kế.
