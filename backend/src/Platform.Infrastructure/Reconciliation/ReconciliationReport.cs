@@ -270,6 +270,15 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck BauCuaPopSharedEveryWalletOnItsGate = new(nameof(BauCuaPopSharedEveryWalletOnItsGate));
 
+    /// <summary>
+    /// A Bầu Cua round with four slot cells (2012's) shows them alike exactly when its jackpot popped, and on the popped gate
+    /// (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.2; V640 could not write "four alike ⇒ it popped" on the row). Operational: the
+    /// cells move no money — the pool is held to its pops and the shares to the bets (<see cref="BauCuaPopSharedEveryWalletOnItsGate"/>)
+    /// — but four alike without a pop is a jackpot the client shows and nobody is paid, and a pop without them one paid unseen.
+    /// The subject is the round.
+    /// </summary>
+    public static readonly ReconciliationCheck BauCuaFourCellsAlikeExactlyWhenPopped = new(nameof(BauCuaFourCellsAlikeExactlyWhenPopped), isOperational: true);
+
     /// <summary>No Bầu Cua round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     public static readonly ReconciliationCheck BauCuaGameKeepsItsSchedule = new(nameof(BauCuaGameKeepsItsSchedule), isOperational: true);
 

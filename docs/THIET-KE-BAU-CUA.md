@@ -110,6 +110,10 @@ kiểm khác không thấy. Hũ không bao giờ nằm trong `returned` (Mô hì
 Cũng 16/12 thêm `BauCuaPopSharedEveryWalletOnItsGate` (docs/THIET-KE-HU.md §9): lần nổ đã nổ, từng người cược cửa nổ có đúng một suất
 người thật bằng tổng cược của mình ở cửa đó, và không suất người thật nào của ai khác. Lý do: chia sót hay chia nhầm cửa thì giao dịch
 hũ vẫn khớp các dòng suất, tiền trả vẫn khớp xí ngầu, chỉ phép này thấy.
+Cũng 16/12 thêm `BauCuaFourCellsAlikeExactlyWhenPopped`, phép **vận hành** (không chặn nén sổ cái): ván có bốn ô (2012) trùng cả bốn
+khi và chỉ khi lần nổ của ván đã nổ, và trùng đúng con của cửa nổ. V640 không viết được luật này trên dòng (lần nổ nằm ở `game.jackpot_pop`).
+Bốn ô không chuyển tiền (bể hũ và các suất đã có phép sổ sách); lệch nghĩa là client chiếu một lần nổ không ai được trả, hoặc trả hũ mà
+không chiếu.
 Khi store xong: gửi lead **bảng ván + loại tham chiếu/ký quỹ + nghĩa vị thế** (cược/trả/huỷ/hoàn) để lead đưa vào nén/thống kê P7b.
 
 ### 4.10 Công tắc, vận hành

@@ -264,6 +264,8 @@ không kiểm mà thiếu thì phần sau của khung bị bỏ dở.
    không trả là client chiếu một lần nổ hũ giả ⇒ chốt ở luật thuần + test của 2012. Test RNG tiêm vào cho bốn ô trùng ở lần đầu ⇒ phải rút
    lại; test nhiều ván; đột biến bỏ bước rút lại ⇒ đỏ.
 4. Ván nổ: bốn ô = con của cửa nổ, tiền chia theo `../../THIET-KE-HU.md` §5, khung khớp sổ. Đột biến ô lệch cửa nổ ⇒ đỏ.
+   Trên DB, điều 3 và 4 có phép đối soát vận hành `BauCuaFourCellsAlikeExactlyWhenPopped` (16/12): bốn ô trùng ⇔ ván có lần nổ đã nổ, trùng
+   đúng con của cửa nổ (`../../THIET-KE-BAU-CUA.md` §4.9).
 5. Xí ngầu bị ép (admin đặt kết quả, auto thua) và lệnh nổ cùng ván: **không huỷ** lệnh nổ (lead 14/12, L-B4). Ở bản này lệnh nổ chỉ đặt bốn
    ô, không đụng xí ngầu ⇒ hai cần gạt độc lập. Test: xí ngầu đúng như ép, bốn ô trùng con của cửa nổ, hũ trả đúng một lần. Ghi vào
    `../../THIET-KE-HU.md`, phần bản 2012.

@@ -11,7 +11,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // a void commits its rows and its entries together. Each names the round that breaks it. The same shape as Sicbo's checks
 // (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds. A settled round is held twice: the ledger to the returns its
 // settlement stored; and those returns to its dice and its bonus cells (the Bonus version's, V710), worked out again here. A
-// popped jackpot's real players are held to the bets on its gate (the pool and its payment: LedgerReconciler.Jackpot.cs).
+// popped jackpot's real players are held to the bets on its gate (the pool and its payment: LedgerReconciler.Jackpot.cs), and 2012's
+// four cells to its pop — what the players were shown, an operational check.
 public sealed class BauCuaReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -29,6 +30,7 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
         new SqlCheck(ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql),
         new SqlCheck(ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, BauCuaRoundReturnsSql),
         new SqlCheck(ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, BauCuaPopWalletsSql),
+        new SqlCheck(ReconciliationCheck.BauCuaFourCellsAlikeExactlyWhenPopped, BauCuaFourCellsSql),
         new SqlCheck(ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql),
     ];
 
@@ -166,6 +168,27 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
          WHERE p.status = {{(short)JackpotPopStatus.Popped}}
            AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
          ORDER BY p.id
+         LIMIT $1
+        """;
+
+    // A round with four cells (2012's; reel4 is NULL for every other version's) against its pop: the four alike on one animal exactly
+    // when its jackpot popped, and on the popped gate. The open draws them never four alike (ck_baucua_round_four_reels, V640) and only
+    // a pop lays four alike, at the close — in that close's transaction, so every status is read: an open round has no pop popped and
+    // no four alike, a refunded one was frozen before any close. A round has at most one pop asked or popped (ux_jackpot_pop_round,
+    // V031): the gate it popped on against the gate its cells show alike, NULL on both sides when neither.
+    private static readonly string BauCuaFourCellsSql = $$"""
+        SELECT r.id,
+               format('Bau Cua round %s (#%s, game %s, status %s): its four cells show %s %s %s %s, its jackpot %s',
+                      r.id, r.gn, r.game_id, r.status, r.reel1, r.reel2, r.reel3, r.reel4,
+                      CASE WHEN p.id IS NULL THEN 'did not pop' ELSE format('popped on gate %s (pop %s)', p.gate, p.id) END),
+               count(*) OVER ()
+          FROM game.baucua_round AS r
+          LEFT JOIN game.jackpot_pop AS p
+                 ON p.game_id = r.game_id AND p.round_id = r.id AND p.status = {{(short)JackpotPopStatus.Popped}}
+         CROSS JOIN LATERAL (SELECT CASE WHEN r.reel2 = r.reel1 AND r.reel3 = r.reel1 AND r.reel4 = r.reel1 THEN r.reel1 END AS gate) AS alike
+         WHERE r.reel4 IS NOT NULL
+           AND p.gate IS DISTINCT FROM alike.gate
+         ORDER BY r.id
          LIMIT $1
         """;
 
