@@ -46,6 +46,13 @@ internal interface ICc30Game
     {
     }
 
+    /// <summary>
+    /// The player's login ended (signed out, or in elsewhere): told as the game's client hears it before its socket is closed — <c>ep</c> 0033,
+    /// which the cc30 games read as "gone" (BGT:178-183); a client that does not hear <c>ep</c> says it its own way (Xì Dách 2422's Ktek bundle).
+    /// </summary>
+    void TellLoginEnded(Cc30Session socket) =>
+        socket.SendPrivate(Cc30Wire.Error, Cc30Frames.Error(Cc30Wire.LoginGone, null), ServiceId);
+
     /// <summary>A player's balances, from the bus or read: whatever the game keeps of them (its table's copy).</summary>
     void Offer(PlayerBalances balances);
 }

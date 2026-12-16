@@ -97,7 +97,7 @@ Cột **Vào được**:
 | 13 | Sicbo | SICBO=12 (:92) · vgcg_12 (:138) | không có | Không | — |
 | 14 | Chắn (PIJR:101) | CHAN_GTS=20 (:93) · vgcg_20 (:139) | không có trong GBC; ô `comingSoon` "ChanScene" (CL:817) không có `.fire` | Không | Chan (408) |
 | 15 | Xì Dách nhà cái (nhãn analytics) | BLACK_JACK=10 (:94) · ktcg_100 (:140) | không có | Không | — |
-| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach, nhà cung cấp Ktek — chưa đối chiếu với cc30, làm khi tới lượt ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
+| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach `AutoDrawTo21` (2422) trên cửa cc30, dây Ktek: [`HOP-DONG-XI-DACH.md`](HOP-DONG-XI-DACH.md) (đối chiếu nhà cung cấp: [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 
 **Mini game (socket mini)**
 

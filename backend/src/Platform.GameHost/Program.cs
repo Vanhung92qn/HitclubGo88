@@ -22,6 +22,7 @@ using Platform.GameHost.Games.SunRong;
 using Platform.GameHost.Games.Qilin;
 using Platform.GameHost.Games.Xeng;
 using Platform.GameHost.Games.CoUp;
+using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
@@ -67,6 +68,8 @@ IGameHostModule[] modules =
     new XengModule(),
     new KenoModule(),
     new XiDachHoangGiaModule(),
+    // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
+    new XiDachAutoDrawTo21Module(),
     new CoUpModule(),
     new Cc30SlotsModule(),
     new PokerAofModule(),

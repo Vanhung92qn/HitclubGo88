@@ -1,10 +1,12 @@
 using System.Collections;
 using System.Reflection;
 using Games.XiDach;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.XiDach;
@@ -20,24 +22,42 @@ namespace Platform.GameHost.Tests.XiDach;
 /// </summary>
 public sealed class XiDachHostingTests
 {
-    private static readonly Type[] OwnParts =
+    /// <summary>The parts every version has of the family's, each registered under the version's gid.</summary>
+    private static readonly Type[] FamilyParts =
     [
         typeof(XiDachRoundStore), typeof(XiDachBotOptions), typeof(XiDachGuests), typeof(XiDachBotChatter), typeof(XiDachVirtualTop),
-        typeof(XiDachDriver), typeof(XiDachHoangGiaNarrator), typeof(IXiDachNarrator),
+        typeof(XiDachDriver), typeof(IXiDachNarrator),
     ];
+
+    /// <summary>Each version's narrator, its own type, registered under its gid too.</summary>
+    private static readonly Dictionary<short, Type> Narrators = new()
+    {
+        [XiDachVariants.HoangGiaGameId] = typeof(XiDachHoangGiaNarrator),
+        [XiDachVariants.AutoDrawTo21GameId] = typeof(XiDachAutoDrawTo21Narrator),
+    };
+
+    private static readonly Type[] OwnParts = [.. FamilyParts, .. Narrators.Values];
+
+    private static Type[] PartsOf(XiDachVariant variant) => [.. FamilyParts, Narrators[variant.GameId]];
 
     [Fact]
     public void No_part_of_a_version_is_registered_without_its_games_key()
     {
-        var services = new ServiceCollection().AddXiDachHoangGia();
-
-        foreach (var part in OwnParts)
+        var empty = new ConfigurationBuilder().Build();
+        foreach (var (variant, services) in new[]
         {
-            Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
-            // Hoàng Gia's composition registers its own gid's parts alone.
-            Assert.Equal(
-                [(object)XiDachVariants.HoangGia.GameId],
-                services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
+            (XiDachVariants.HoangGia, new ServiceCollection().AddXiDachHoangGia()),
+            (XiDachVariants.AutoDrawTo21, new ServiceCollection().AddXiDachAutoDrawTo21(empty)),
+        })
+        {
+            foreach (var part in PartsOf(variant))
+            {
+                Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
+                // A version's composition registers its own gid's parts alone.
+                Assert.Equal(
+                    [(object)variant.GameId],
+                    services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
+            }
         }
     }
 
@@ -46,27 +66,38 @@ public sealed class XiDachHostingTests
     {
         await using var host = await RoomHost.StartAsync();
         var services = host.Services;
-        // The versions Sunwin's host serves: Hoàng Gia. AutoDrawTo21 (2422) is no version of Sunwin's client.
-        XiDachVariant[] hosted = [XiDachVariants.HoangGia];
 
+        // The versions Sunwin's host serves: Hoàng Gia. AutoDrawTo21 (2422) is no version of Sunwin's client: none of its parts is there.
+        var consumers = EachPartHoldsItsOwn(services, [XiDachVariants.HoangGia]);
+        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaNarrator);
+        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaGame);
+        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaHistory);
+        Assert.Null(services.GetKeyedService<XiDachRoundStore>(XiDachVariants.AutoDrawTo21GameId));
+        Assert.DoesNotContain(services.GetServices<ICc30Game>(), game => game.GameId == XiDachVariants.AutoDrawTo21GameId);
+    }
+
+    /// <summary>
+    /// On a running host serving <paramref name="hosted"/>: whatever each version's driver, narrator, cc30 game, services and history hold —
+    /// however deep — is the one registered under that version's key. The consumers looked at.
+    /// </summary>
+    internal static IReadOnlyList<object> EachPartHoldsItsOwn(IServiceProvider services, XiDachVariant[] hosted)
+    {
         object[] consumers =
         [
             .. services.GetServices<IHostedService>().Where(OfXiDach),
             .. services.GetServices<ICc30Game>().Where(OfXiDach),
             .. services.GetServices<ICc30History>().Where(OfXiDach),
-            services.GetRequiredService<XiDachHoangGiaServices>(),
-            .. hosted.SelectMany(variant => OwnParts.Select(part => services.GetRequiredKeyedService(part, variant.GameId))),
+            .. new object?[] { services.GetService<XiDachHoangGiaServices>(), services.GetService<XiDachAutoDrawTo21Services>() }.OfType<object>(),
+            .. hosted.SelectMany(variant => PartsOf(variant).Select(part => services.GetRequiredKeyedService(part, variant.GameId))),
         ];
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaNarrator);
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaGame);
-        Assert.Contains(consumers, consumer => consumer is XiDachHoangGiaHistory);
         Assert.Equal(hosted.Length, services.GetServices<IHostedService>().Count(service => service is XiDachDriver));
 
         var looked = 0;
         foreach (var consumer in consumers)
         {
             var gameId = GameOf(services, consumer);
-            foreach (var (part, type) in PartsOf(consumer))
+            Assert.Contains(hosted, variant => variant.GameId == gameId);
+            foreach (var (part, type) in HeldBy(consumer))
             {
                 looked++;
                 Assert.True(
@@ -76,7 +107,8 @@ public sealed class XiDachHostingTests
         }
 
         // It saw the parts: the narrator's store and chatter, the driver's store, guests and narrator, the services' store and narrator…
-        Assert.True(looked >= 10, $"Only {looked} parts were looked at.");
+        Assert.True(looked >= 10 * hosted.Length, $"Only {looked} parts were looked at.");
+        return consumers;
     }
 
     private static bool OfXiDach(object service) =>
@@ -88,9 +120,12 @@ public sealed class XiDachHostingTests
     /// </summary>
     private static short GameOf(IServiceProvider services, object consumer)
     {
-        if (consumer.GetType().Namespace == typeof(XiDachHoangGiaNarrator).Namespace)
+        foreach (var (gameId, narrator) in Narrators)
         {
-            return XiDachVariants.HoangGiaGameId;
+            if (consumer.GetType().Namespace == narrator.Namespace)
+            {
+                return gameId;
+            }
         }
 
         return XiDachVariants.All.Single(variant => OwnParts.Any(part =>
@@ -102,7 +137,7 @@ public sealed class XiDachHostingTests
     /// of the games' own types (Platform.GameHost.Games.*), of their lists and of their lambdas' captures. A part is not looked into: it is a
     /// consumer of its own.
     /// </summary>
-    private static IEnumerable<(object Part, Type Type)> PartsOf(object root)
+    private static IEnumerable<(object Part, Type Type)> HeldBy(object root)
     {
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance) { root };
         var pending = new Stack<object>();

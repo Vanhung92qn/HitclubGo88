@@ -271,7 +271,7 @@ internal sealed partial class Cc30Session : ICc30Protocol
         }
     }
 
-    /// <summary>The login ended: the client leaves the game (<c>0033</c>, BGT:178-183), and the socket is closed.</summary>
+    /// <summary>The login ended: the client leaves the game (<see cref="ICc30Game.TellLoginEnded"/>), and the socket is closed.</summary>
     public void LoginEnded()
     {
         ICc30Game game;
@@ -280,7 +280,7 @@ internal sealed partial class Cc30Session : ICc30Protocol
             game = _game ?? _firstGame;
         }
 
-        SendPrivate(Cc30Wire.Error, Cc30Frames.Error(Cc30Wire.LoginGone, null), game.ServiceId);
+        game.TellLoginEnded(this);
         Close(Closing.LoginEnded);
     }
 

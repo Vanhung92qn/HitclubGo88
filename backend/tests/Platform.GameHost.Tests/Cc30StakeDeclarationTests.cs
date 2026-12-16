@@ -6,12 +6,14 @@ using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.XiDach;
+using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Chan;
 using Platform.Protocol.CoUp;
 using Platform.Protocol.Poker.Aof;
 using Platform.Protocol.Slots;
+using Platform.Protocol.XiDach.AutoDrawTo21;
 using Platform.Protocol.XiDach.HoangGia;
 
 namespace Platform.GameHost.Tests;
@@ -65,10 +67,16 @@ public sealed class Cc30StakeDeclarationTests
             "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "XiDachHoangGiaWire.WalletInfo", "Cc30Wire.LeaveTable", "XiDachHoangGiaWire.ConfirmBet",
             "XiDachHoangGiaWire.SoloDraw", "XiDachHoangGiaWire.Stand", "XiDachHoangGiaWire.SetAutoDraw", "Cc30Wire.ReadChat", "Cc30Wire.SendChat", "XiDachHoangGiaWire.Draw",
         ]),
+        ["xidach2422"] = (typeof(XiDachAutoDrawTo21Game), "XiDach/AutoDrawTo21/XiDachAutoDrawTo21Session.cs", XiDachAutoDrawTo21Game.StakeRequests,
+        [
+            // The lobby seen (a seated player back at its table); a round's draws, stand, auto-draw; leaving; chat.
+            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "Cc30Wire.LeaveTable", "XiDachAutoDrawTo21Wire.Draw", "XiDachAutoDrawTo21Wire.Stand",
+            "XiDachAutoDrawTo21Wire.SetAutoDraw", "Cc30Wire.SendChat",
+        ]),
     };
 
     private static readonly Type[] Wires =
-        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(CoUpWire), typeof(ChanWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire)];
+        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(CoUpWire), typeof(ChanWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
 
     // An arm of the seat's switch: one request's constant, or several joined by "or", then "=>".
     private static readonly Regex Arm = new(@"^\s+(?<names>[A-Z]\w*\.\w+(?:\s+or\s+[A-Z]\w*\.\w+)*)\s+=>", RegexOptions.Multiline | RegexOptions.CultureInvariant);
