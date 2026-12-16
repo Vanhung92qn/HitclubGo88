@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Outbox;
@@ -123,7 +125,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
     // Sun Phung's rounds of every state, then Classic's one: the lease Sun Phung's last round is held by, the two players, and that round.
     private static async Task<(AviatorLease Lease, TestPlayer First, TestPlayer Second, long Live)> SeedAsync(TestDatabase db)
     {
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
+        var world = await WorldBeforeV670Async(db, AviatorWorld.GameId, AviatorWorld.SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var first = await world.Players.PlayerAsync(1_000_000, Ct);
         var second = await world.Players.PlayerAsync(1_000_000, Ct);
@@ -181,7 +183,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         Assert.Equal("ground", (string?)(await SetAsync(db, 250))["phase"]);
 
         // Classic, settled: a hand lost, an automatic rate paid.
-        var classic = await AviatorWorld.CreateAsync(db, Ct, game: Classic);
+        var classic = await WorldBeforeV670Async(db, Classic);
         var classicLease = await classic.LeaseAsync(cancellationToken: Ct);
         var round = await classic.OpenAsync(classicLease, Ct);
         Assert.Null((await classic.Store.PlaceBetAsync(AviatorWorld.Bet(first, 1, 10_000), Ct)).Refusal);
@@ -204,6 +206,20 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 
     private static Task<string> RowsAsync(TestDatabase db, string table, string order, string where) =>
         db.ScalarAsync<string>($"SELECT coalesce(json_agg(t ORDER BY {order})::text, '[]') FROM game.{table} AS t WHERE {where}");
+
+    // A game's world on the schema before V670, its switch opened through the store's toggle alone: SetAsync reads the game's status
+    // beside the toggle, and that read names round tables of migrations after V670 (Keno 2415's, V690).
+    private static async Task<AviatorWorld> WorldBeforeV670Async(TestDatabase db, short game, IConfiguration? configuration = null)
+    {
+        await using (var connection = await db.App.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            Assert.NotNull(await GameSwitchStore.ToggleAsync(connection, transaction, game, open: true, "the tests", "open for the tests", Ct));
+            await transaction.CommitAsync(Ct);
+        }
+
+        return await AviatorWorld.CreateAsync(db, Ct, configuration, game, open: false);
+    }
 
     private static async Task<JsonNode> SetAsync(TestDatabase db, int crashRate)
     {
