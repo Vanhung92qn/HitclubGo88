@@ -117,15 +117,6 @@ RouletteGateTotalsEqualTheBets
 RouletteRoundPaidEachPlayerItsReturn
 RouletteGameKeepsItsSchedule
 RouletteRoundGotWhatItsNumberSays
-KenoEndedRoundEscrowIsEmpty
-KenoLiveRoundEscrowHoldsItsStakes
-KenoPositionsEqualTheirBetsAndTickets
-KenoGateTotalsEqualTheBets
-KenoRoundPaidEachPlayerItsReturn
-KenoTicketsBoughtWhileOpen
-KenoGameKeepsItsSchedule
-KenoRoundGotWhatItsBallsSay
-KenoPopSharedEveryWinningTicket
 KenoTwentyOfEightyEndedRoundEscrowIsEmpty
 KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets
 KenoTwentyOfEightyPositionsEqualTheirBets
@@ -156,11 +147,6 @@ XiDachGameKeepsItsSchedule
 XiDachRoundGotWhatItsCardsSay
 XiDachShortDoubleLossLeftTheWalletEmpty
 XiDachGuestsStakeNothing
-PokerHandNetsToItsRake
-PokerHandPostedAsItsRows
-PokerStackMovesOnlyAtTheTables
-PokerStackEmptyOffTheTables
-PokerStackStillWhileDealt
 BanCaEscrowHoldsWhatTheSessionSays
 BanCaBatchMovedAsItSays
 BanCaMainMovedAsTheSessionSays
@@ -320,15 +306,6 @@ d7544fddeb91 SELECT p.round_id,
 f1c92464bf39 SELECT r.id,
 2eb728ce3c5d SELECT r.id,
 5682b8f97515 SELECT r.id, r.result, p.player_id,
-3a257311133a SELECT r.id,
-e5c990e81d0d SELECT r.id,
-17c438a80da6 SELECT coalesce(p.round_id, s.round_id),
-5fffe3eaa21a SELECT coalesce(g.round_id, b.round_id),
-7f24a976b975 SELECT r.id,
-01b8cb244b7f SELECT r.id,
-a54e2696356c SELECT r.id,
-7cc2f2809b19 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
-be52c3f00d66 SELECT p.id,
 60017f564133 SELECT r.id,
 af528a4b31e9 SELECT r.id,
 800bf525a590 SELECT coalesce(p.round_id, s.round_id),
@@ -359,11 +336,6 @@ ad614b257929 SELECT r.id,
 fa4beb7beb73 SELECT r.id, r.gn, r.solo, r.dealer_cards FROM game.xidach_round AS r
 6ea8abf5b657 SELECT r.id,
 78c1d860d814 SELECT x.round_id,
-d380abafda8f SELECT h.id,
-8fa5796fe279 WITH tx AS (
-4433d270553b SELECT t.id,
-6911cffc3cd3 SELECT a.owner_id,
-92ab58d94762 SELECT h.id,
 77d489164f9e SELECT s.id,
 b6a4df5670c8 WITH capped AS MATERIALIZED (
 0890766d2084 SELECT s.id,
@@ -477,15 +449,6 @@ HouseFundRoundNetsItsOutcome books
 JackpotPopPaidItsRealPlayers books
 JackpotPopSharedAsItsAmountSays books
 JackpotRealPlayersPaidInTime operational
-KenoEndedRoundEscrowIsEmpty books
-KenoGameKeepsItsSchedule operational
-KenoGateTotalsEqualTheBets books
-KenoLiveRoundEscrowHoldsItsStakes books
-KenoPopSharedEveryWinningTicket books
-KenoPositionsEqualTheirBetsAndTickets books
-KenoRoundGotWhatItsBallsSay books
-KenoRoundPaidEachPlayerItsReturn books
-KenoTicketsBoughtWhileOpen books
 KenoTwentyOfEightyEndedRoundEscrowIsEmpty books
 KenoTwentyOfEightyGameKeepsItsSchedule operational
 KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets books
@@ -527,11 +490,6 @@ NoCardRoundOutlivesItsHost operational
 NoQuarantinedCardRound operational
 NoRoundTransactionOutlivesItsRound books
 OutboxLagWithinThreshold operational
-PokerHandNetsToItsRake books
-PokerHandPostedAsItsRows books
-PokerStackEmptyOffTheTables books
-PokerStackMovesOnlyAtTheTables books
-PokerStackStillWhileDealt books
 ReferenceKindHasItsChecks books
 RolledUpDayHasItsTableStacks books
 RongHoEndedRoundEscrowIsEmpty books

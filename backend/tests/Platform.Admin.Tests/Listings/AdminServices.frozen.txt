@@ -32,7 +32,6 @@ Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Ba
 Platform.Infrastructure.Backoffice.GiftcodeAdmin -> Platform.Infrastructure.Backoffice.GiftcodeAdmin | Singleton
 Platform.Infrastructure.Backoffice.HouseFundAdmin -> Platform.Infrastructure.Backoffice.HouseFundAdmin | Singleton
 Platform.Infrastructure.Backoffice.JackpotPopAdmin -> Platform.Infrastructure.Backoffice.JackpotPopAdmin | Singleton
-Platform.Infrastructure.Backoffice.KenoResultAdmin -> Platform.Infrastructure.Backoffice.KenoResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin -> Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LoDeResultAdmin -> Platform.Infrastructure.Backoffice.LoDeResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.Backoffice.LobbyBannerAdmin | Singleton
@@ -46,7 +45,6 @@ Platform.Infrastructure.Backoffice.PhoneAdmin -> Platform.Infrastructure.Backoff
 Platform.Infrastructure.Backoffice.PlayerAccountAdmin -> Platform.Infrastructure.Backoffice.PlayerAccountAdmin | Singleton
 Platform.Infrastructure.Backoffice.PlayerDetailAdmin -> Platform.Infrastructure.Backoffice.PlayerDetailAdmin | Singleton
 Platform.Infrastructure.Backoffice.PlayerDirectory -> Platform.Infrastructure.Backoffice.PlayerDirectory | Singleton
-Platform.Infrastructure.Backoffice.PokerAofAdmin -> Platform.Infrastructure.Backoffice.PokerAofAdmin | Singleton
 Platform.Infrastructure.Backoffice.RongHoResultAdmin -> Platform.Infrastructure.Backoffice.RongHoResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.RouletteResultAdmin -> Platform.Infrastructure.Backoffice.RouletteResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.ServerAdmin -> Platform.Infrastructure.Backoffice.ServerAdmin | Singleton

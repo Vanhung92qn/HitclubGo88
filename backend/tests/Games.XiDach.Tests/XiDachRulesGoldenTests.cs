@@ -87,7 +87,7 @@ public sealed class XiDachRulesGoldenTests
         ("dealerNatural", 500), ("dealerDoubleAces", 40), ("dealerBlackjack", 500), ("dealerFiveCards", 170), ("dealerBusted", 2_500), ("dealerPair", 550),
         ("handBlackjack", 1_500), ("handDoubleAces", 140), ("handFiveCards", 390), ("handBusted", 5_000), ("handOverPoint", 100), ("handUnderage", 5_900), ("handPair", 1_900),
         ("stepReveal", 9_000), ("stepDraw", 8_000), ("stepCheck", 12_000), ("stepCheckAll", 8_000),
-        ("autoDrawInRound", 6_000), ("autoDrew", 1_200), ("autoDrawTarget", 3), ("autoDrawRefused", 7),
+        ("autoDrawInRound", 6_000), ("autoDrew", 1_200), ("autoDrawTarget", 6), ("autoDrawRefused", 4),
         ("kindBlackjack", 64), ("kindDoubleAces", 6), ("kindFiveCards", 500), ("kindOverPoint", 12_000), ("kindBusted", 8_000), ("kindPoint", 9_000),
         ("showdownWin", 4_500), ("showdownWinDouble", 2_300), ("showdownLose", 10_000), ("showdownLoseDouble", 2_000), ("showdownTie", 3_800), ("showdownRefused", 5_000),
         ("betTaken", 490), ("betNoChange", 1_200), ("TooSmall", 330), ("TooLarge", 900), ("NotEnoughMoney", 280), ("KeepForDoubleLoss", 380), ("NeedsMainBet", 690),

@@ -96,12 +96,6 @@ DELETE /api/admin/games/{id:int}/baccarat-result | SuperadminWrite/Never | rate 
 GET /api/admin/games/{id:int}/roulette-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRouletteTableAsync | order 0
 POST /api/admin/games/{id:int}/roulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetRouletteResultAsync | order 0
 DELETE /api/admin/games/{id:int}/roulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearRouletteResultAsync | order 0
-GET /api/admin/games/{id:int}/keno-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetKenoTableAsync | order 0
-GET /api/admin/games/{id:int}/keno-preview | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetKenoPreviewAsync | order 0
-GET /api/admin/games/{id:int}/keno-best | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetKenoBestAsync | order 0
-POST /api/admin/games/{id:int}/keno-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetKenoResultAsync | order 0
-DELETE /api/admin/games/{id:int}/keno-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearKenoResultAsync | order 0
-POST /api/admin/games/{id:int}/keno-jackpot | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.PopKenoJackpotAsync | order 0
 GET /api/admin/games/{id:int}/keno80-table | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.TableAsync | order 0
 GET /api/admin/games/{id:int}/keno80-preview | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.PreviewAsync | order 0
 GET /api/admin/games/{id:int}/keno80-best | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.BestAsync | order 0
@@ -185,14 +179,6 @@ GET /api/admin/games/{id:int}/xidach-day | Read/Never | rate admin-address | Pla
 GET /api/admin/games/{id:int}/xidach-round/{gn:long} | Read/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.RoundAsync | order 0
 POST /api/admin/games/{id:int}/xidach-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.SetResultAsync | order 0
 DELETE /api/admin/games/{id:int}/xidach-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.ClearResultAsync | order 0
-GET /api/admin/games/{id:int}/poker-table | Read/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.TableAsync | order 0
-GET /api/admin/games/{id:int}/poker-day | Read/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.DayAsync | order 0
-POST /api/admin/games/{id:int}/poker-bias | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.BiasAsync | order 0
-POST /api/admin/games/{id:int}/poker-hole | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.HoleAsync | order 0
-DELETE /api/admin/games/{id:int}/poker-hole | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.CancelHoleAsync | order 0
-POST /api/admin/games/{id:int}/poker-winner | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.WinnerAsync | order 0
-DELETE /api/admin/games/{id:int}/poker-winner | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.CancelWinnerAsync | order 0
-POST /api/admin/games/{id:int}/poker-bots | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPokerAofEndpoints.BotsAsync | order 0
 GET /api/admin/bots | Read/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.PageAsync | order 0
 POST /api/admin/bots/preview | Write/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.PreviewAsync | order 0
 POST /api/admin/bots/save | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.SaveAsync | order 0
