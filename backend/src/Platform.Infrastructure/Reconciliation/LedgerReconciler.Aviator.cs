@@ -26,6 +26,7 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
         new SqlCheck(ReconciliationCheck.AviatorGameKeepsItsSchedule, AviatorScheduleSql),
         new SqlCheck(ReconciliationCheck.AviatorPopRoundIsItsPopAndLosesNoBet, AviatorPopRoundSql),
         new SqlCheck(ReconciliationCheck.AviatorPopSharedEveryWallet, AviatorPopWalletsSql),
+        new SqlCheck(ReconciliationCheck.AviatorAutoRateReachedIsNeverLost, AviatorAutoRateLostSql),
     ];
 
     // An Aviator round settled or refunded has emptied its escrow, and has no bet left open.
@@ -144,6 +145,20 @@ public sealed class AviatorReconciliation : IReconciliationCheckSet
            AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
            AND EXISTS (SELECT 1 FROM game.aviator_bet AS kept WHERE kept.round_id = p.round_id)
          ORDER BY p.id
+         LIMIT $1
+        """;
+
+    // A bet lost by its round's settlement with an automatic rate the bird reached — on the crash point itself too (RoundRules.Crash,
+    // Payout.AutoWins) —, in any round of any version: the settlement owed it that rate (V672 guards it; the lead's review of 2026-12-16).
+    // The subject is the bet.
+    private static readonly string AviatorAutoRateLostSql = $$"""
+        SELECT b.id,
+               format('Aviator bet %s (round %s, crash %s): lost, with an automatic rate of %s the bird reached', b.id, r.id, r.crash_rate, b.auto_rate),
+               count(*) OVER ()
+          FROM game.aviator_bet AS b
+          JOIN game.aviator_round AS r ON r.id = b.round_id
+         WHERE b.status = {{(short)AviatorBetStatus.Lost}} AND b.auto_rate <= r.crash_rate
+         ORDER BY b.id
          LIMIT $1
         """;
 

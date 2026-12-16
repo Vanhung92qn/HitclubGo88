@@ -562,6 +562,13 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck AviatorPopSharedEveryWallet = new(nameof(AviatorPopSharedEveryWallet));
 
+    /// <summary>
+    /// An Aviator bet lost by its round's settlement had no automatic rate, or one above its round's crash: the bird reaching a rate on the
+    /// crash point itself too (RoundRules.Crash, Payout.AutoWins), a bet it carried there is paid that rate, in every round of every version
+    /// (V672 guards it). The subject is the bet.
+    /// </summary>
+    public static readonly ReconciliationCheck AviatorAutoRateReachedIsNeverLost = new(nameof(AviatorAutoRateReachedIsNeverLost));
+
     /// <summary>A Xèng round settled or refunded has emptied its escrow (docs/THIET-KE-XENG.md §4.9).</summary>
     public static readonly ReconciliationCheck XengEndedRoundEscrowIsEmpty = new(nameof(XengEndedRoundEscrowIsEmpty));
 

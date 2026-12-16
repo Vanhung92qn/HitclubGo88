@@ -886,5 +886,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 )
 | phòng Bầu Cua đời B (2012: game nhà cái, người kể, người xem của một socket) / bảng `eid` đời B ↔ cửa của họ (0 Bầu, 1 Cua, 2 Tôm, 3 Cá, 4 Gà, 5 Nai; một chỗ cho mọi ô mang con) | `BauCuaFourReelsGame` · `BauCuaFourReelsNarrator` · `BauCuaFourReelsWatcher` / `BauCuaFourReelsWire.EidOf` · `GateOf` | | khung đời B của phòng (`202`, `1404`, `1400`, `1409`, `1401`, `1407` có `jpl[0]`, `1415`, đóng phòng `[4,true,2,…]`) / các lần nổ cho `1415` | `BauCuaFourReelsFrames` / `BauCuaJackpot.PopsAsync` |
 )
+| lệnh tự chốt mà máy bay đã tới hệ số tự chốt của nó (cả khi nổ đúng hệ số đó): luôn được trả, không bao giờ ghi thua, kể cả trong ván nổ hũ của Classic (trigger lệnh V672 + phép đối soát) | `AviatorAutoRateReachedIsNeverLost` (`game.aviator_bet_assert_update`, V672; `Payout.AutoWins`) | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
