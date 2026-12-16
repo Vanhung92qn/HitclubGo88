@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin bước 1, mục 1.1–1.3 (làn 1X): phần nền Sunwin mà 2009, 2303, 2012 mượn dời về bản cổng hoặc tầng họ
+
+- **Việc gì:** bản cổng không còn mượn kiểu của bản chỉ-Sunwin. Sau này xoá bản Sunwin không phải chạm bản cổng. Chỉ đổi tên và
+  chỗ: byte trên dây, SQL, khoá cấu hình, giá trị trong DB giữ nguyên. Bản Sunwin vẫn biên dịch, tham chiếu sang kiểu đã dời.
+- **1.1 Xóc Đĩa → bản SevenGates** (phần riêng của "sáu bàn cố định"; Tứ Linh có bộ riêng):
+  - `XocDiaClassic{Away, Options, TableOptions, Version, Tables, Driver, VirtualTable, VirtualShape, BotChatter, ChatComposer,
+    ChatVoice}` → `XocDiaSevenGates*`, tệp dời từ `Games/XocDia/Classic/` sang `Games/XocDia/SevenGates/`.
+  - Mức cược sáu bàn: `XocDiaSevenGatesWire.Stakes` (cùng sáu số). `XocDiaClassicWire.Stakes` đọc lại từ đó.
+  - Bản thường gid 9 giữ version và tuỳ chọn của nó ở `XocDiaClassicHosting.Version` / `.Options` (trước là
+    `XocDiaClassicVersion.Classic` / `XocDiaClassicOptions.Production`).
+- **1.2 Lô Đề → tầng họ** (302 và 2303 cùng dùng):
+  - `LoDeSales` (mới): `SellAsync`, `Budget` (trước `SaleBudget`), `TicketWords`, `NotSoldWords`, ba dòng log bán vé; cắt ra từ
+    `LoDeSieuTocRest`.
+  - `LoDeSieuTocAnalytics` → `LoDeNumberStatistics`; `LoDeRateConverter` giữ tên, lên tầng họ.
+  - `LoDeClassicRest.Sold` thành literal riêng (cùng chữ, LC:500), không trỏ sang `LoDeSieuTocRest.Sold`.
+  - `CategoryName`: không có gì để dời. 2303 đọc `LoDeTicketLine.CategoryName` (Infrastructure, đã ở tầng họ);
+    record `LoDeSieuTocRest.CategoryName` chỉ 303 dùng.
+- **1.3 Bầu Cua:**
+  - `BauCuaJackpotPopShown`, `BauCuaJackpotWinnerShown` dời từ wire LocThu sang `Platform.Protocol.BauCua` (tầng họ, giữ tên).
+  - Phỉnh là của từng bản (LocThu 13 nút, Live riêng) ⇒ vào bản đời B: `BauCuaFourReelsWire.Chips` (cùng mười số);
+    `BauCuaClassicWire.Chips` đọc lại từ đó.
+- **Không đổi chuỗi nào:** so mọi literal chuỗi trong `backend/src` trước/sau: tập giống hệt (16 674 chuỗi khác nhau). Khác duy nhất:
+  `"Đánh đề thành công"` có thêm một lần xuất hiện (Classic tự giữ), và một lỗ `{…Stakes.Length}` trong thông điệp lỗi đổi tên kiểu
+  (cùng giá trị 6). Cố ý giữ: thẻ metric `"classic-…"` của `XocDiaSevenGatesTables.Tag`, log "Lô Đề Nhanh: the sale…" (giờ của
+  `LoDeSales`), thông điệp "The classic game has … tables", "Not one of the classic table's six gates." — đổi thuộc bước 6.2.
+- **Đổi người thấy được:** category log `ILogger<T>` theo tên kiểu mới (`XocDiaSevenGates*`, `LoDeSales`). Không cấu hình nào lọc
+  theo các category này (grep json/yml/env/py/sh/ts: 0).
+- **Golden:** bốn tệp gamehost (hitclub, hitclub-slot1, sunwin, sunwin-slot1) mỗi tệp đổi đúng 10 dòng: 8 dòng đăng ký keyed
+  (gid 9 và 2009) đổi tên nên đổi chỗ theo thứ tự chữ, 2 dòng `IDrainParticipant` đổi tại chỗ. Áp bảng đổi tên lên tệp cũ rồi sắp
+  xếp ⇒ trùng khớp, số dòng giữ nguyên (1152/1245/1100/1189). Golden API và worker không đổi.
+- **Kiểm:** build 0 cảnh báo / 0 lỗi. Số bài trước (gốc 8b26c46e) = sau, tổng 1 429:
+  - Architecture 106; `*Composition*` GameHost 4, Api 4; GameHost `*XocDia*` 345, `*LoDe*` 137, `*BauCua*` 186,
+    `*BotKnobsChatTests` 11; 16 phương thức gateway Bầu Cua (18 bài); Games.XocDia 350, Games.LoDe 154, Games.BauCua 114.
+  - Đỏ thật bắt được: `XocDiaHostingTests` (bảng thư mục → gid) đi theo tên đổi, coi narrator/game gid 9 là "không bản nào".
+    Sửa ở commit riêng: thư mục Classic ↔ gid 9 theo namespace của `XocDiaClassicNarrator`. Build lại, chạy lại
+    `*XocDia*` (345) và `*Composition*` (4): bài này xanh.
+  - Đỏ chập chờn, có ở cả gốc lẫn sau, chạy riêng thì xanh: hai bài driver (cược tới sau khi đóng cược ⇒ `Refused`), gateway
+    Tứ Linh hidden users, gateway Bầu Cua 2012 (khung 1401 chụp giữa hai cược của một lần "đặt lại"; chạy riêng xanh hai lần) và
+    hũ Bầu Cua (máy đang chạy song song làn 1Y).
+  - Đột biến: sửa một dòng golden trong bin (`IDrainParticipant #24` về tên cũ) ⇒ `GameHostCompositionTests(hitclub)` đỏ;
+    sửa một literal trong bản chép (`PopTimeFormat`) ⇒ phép so literal báo khác. Khôi phục rồi build lại.
+- **Để lại:**
+  - Gói 2F (xoá Xóc Đĩa Classic): các test driver, bàn ảo, bot chat, `BotKnobsChatTests`, `XocDiaVirtualBoundaryTests` đang
+    kiểm phần đã dời qua tuỳ chọn của gid 9 ⇒ chuyển sang tuỳ chọn của SevenGates, đừng xoá.
+  - Bước 6.2: comment gốc gác "Copied from Sunwin's classic …" ở SevenGates; cref sang `SieuToc.*` trong
+    `LoDeClassicBotChatter.cs:15`, `LoDeClassicDriver.cs:36`, `LoDeMd5Driver.cs:30`; con trỏ `LoDeSieuTocRest.cs:213-217, 250-252`
+    trong `LoDeMd5Rest.cs:223`.
+  - Bước 6.3: `BauCuaJackpot.HistoryAsync` chỉ LocThu gọi ⇒ mã chết khi xoá LocThu.
+- **Tệp chính:** `Games/XocDia/SevenGates/XocDiaSevenGates{Options,Driver,Away,VirtualTable,VirtualShape,BotChatter}.cs`,
+  `Games/XocDia/Classic/XocDiaClassicHosting.cs`, `Games/LoDe/{LoDeSales,LoDeRateConverter,LoDeNumberStatistics}.cs`,
+  `Platform.Protocol/BauCua/BauCuaJackpotPopShown.cs`, `BauCuaFourReelsWire.cs`, `XocDiaSevenGatesWire.cs`.
+
 ## 2026-12-17 — Chủ duyệt kế hoạch dọn mã chỉ-Sunwin; bot và đám đông hai cổng; sảnh khác bản thật vì profile
 
 - **Kế hoạch dọn** (`KE-HOACH-DON-SUNWIN.md`): chủ duyệt cả bốn khuyến nghị.
