@@ -52,6 +52,7 @@ BauCuaLiveRoundEscrowHoldsItsBets
 BauCuaPositionsEqualTheirBets
 BauCuaRoundPaidEachPlayerItsReturn
 BauCuaRoundReturnsFollowItsDiceAndCells
+BauCuaPopSharedEveryWalletOnItsGate
 BauCuaGameKeepsItsSchedule
 XocDiaEndedRoundEscrowIsEmpty
 XocDiaLiveRoundEscrowHoldsItsBets
@@ -302,6 +303,7 @@ fb4ebad819fb SELECT r.id,
 836393773c52 SELECT coalesce(p.round_id, b.round_id),
 12fbc6ab02b9 SELECT r.id,
 5a58124a87df SELECT r.id,
+f8f763964f57 SELECT p.id,
 c93b6eae1a63 SELECT r.id,
 c0eb9028fe8e SELECT r.id,
 89b4c4734beb SELECT r.id,
@@ -540,6 +542,7 @@ BanCaSessionHasOnlyItsTransactions books
 BauCuaEndedRoundEscrowIsEmpty books
 BauCuaGameKeepsItsSchedule operational
 BauCuaLiveRoundEscrowHoldsItsBets books
+BauCuaPopSharedEveryWalletOnItsGate books
 BauCuaPositionsEqualTheirBets books
 BauCuaRoundPaidEachPlayerItsReturn books
 BauCuaRoundReturnsFollowItsDiceAndCells books
