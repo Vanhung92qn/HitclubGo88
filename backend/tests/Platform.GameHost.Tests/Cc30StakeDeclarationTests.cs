@@ -1,16 +1,12 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Platform.GameHost.Games.Cc30;
-using Platform.GameHost.Games.Chan;
-using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.Protocol.Cc30;
-using Platform.Protocol.Chan;
-using Platform.Protocol.CoUp;
 using Platform.Protocol.Poker.Aof;
 using Platform.Protocol.Slots;
 using Platform.Protocol.XiDach.AutoDrawTo21;
@@ -36,23 +32,6 @@ public sealed class Cc30StakeDeclarationTests
             "Cc30SlotWire.LatestState", "Cc30SlotWire.TrialFreeSpinOption", "Cc30SlotWire.TrialFreeSpin", "Cc30SlotWire.TrialMiniGame",
             "Cc30SlotWire.TrialRespin", "Cc30SlotWire.TrialLeave",
         ]),
-        ["coup"] = (typeof(CoUpGame), "CoUp/CoUpSession.cs", CoUpGame.StakeRequests,
-        [
-            // The lobby and the table seen; a game's moves, draw, resign; ready and its confirm, auto-ready and auto-rematch (the
-            // start refuses a banned person: CoUpLeave.Banned); leaving; chat.
-            "Cc30Wire.JoinGame", "Cc30Wire.LatestState", "CoUpWire.FindByCode", "CoUpWire.JoinById", "Cc30Wire.LeaveTable", "CoUpWire.Ready",
-            "CoUpWire.AutoReady", "CoUpWire.ConfirmReady", "CoUpWire.Move", "CoUpWire.OfferDraw", "CoUpWire.AnswerDraw", "CoUpWire.QuitInfo",
-            "CoUpWire.Resign", "CoUpWire.AutoRematch", "CoUpWire.Active", "Cc30Wire.ReadChat", "Cc30Wire.SendChat",
-        ]),
-        ["chan"] = (typeof(ChanGame), "Chan/ChanSession.cs", ChanGame.StakeRequests,
-        [
-            // The lobby and a table seen; ready and the owner's start (the start takes a banned person's mark back); a round's draw of the
-            // dealer, moves, win and call; leaving; chat.
-            "ChanWire.JoinGame", "Cc30Wire.LatestState", "ChanWire.TableInfo", "ChanWire.ReadHelp", "ChanWire.JoinLobby", "ChanWire.LeaveLobby",
-            "ChanWire.LeaveTable", "ChanWire.Ready", "ChanWire.HostStart", "ChanWire.DealerDraw", "ChanWire.Draw", "ChanWire.Eat",
-            "ChanWire.Discard", "ChanWire.Pass", "ChanWire.Claim", "ChanWire.SkipClaim", "ChanWire.ReturnCard", "ChanWire.DeclareWin",
-            "ChanWire.SkipWin", "ChanWire.ClaimWin", "ChanWire.SkipClaimWin", "ChanWire.Call", "Cc30Wire.ReadChat", "ChanWire.Active",
-        ]),
         ["pokeraof"] = (typeof(PokerAofGame), "Poker/Aof/PokerAofSession.cs", PokerAofGame.StakeRequests,
         [
             // The lobby and the table seen; a hand's all-in and fold; standing up, sitting out and back (between hands a banned
@@ -76,7 +55,7 @@ public sealed class Cc30StakeDeclarationTests
     };
 
     private static readonly Type[] Wires =
-        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(CoUpWire), typeof(ChanWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
+        [typeof(Cc30Wire), typeof(Cc30SlotWire), typeof(PokerAofWire), typeof(XiDachHoangGiaWire), typeof(XiDachAutoDrawTo21Wire)];
 
     // An arm of the seat's switch: one request's constant, or several joined by "or", then "=>".
     private static readonly Regex Arm = new(@"^\s+(?<names>[A-Z]\w*\.\w+(?:\s+or\s+[A-Z]\w*\.\w+)*)\s+=>", RegexOptions.Multiline | RegexOptions.CultureInvariant);

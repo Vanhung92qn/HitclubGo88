@@ -32,7 +32,6 @@
     <ProjectReference Include="..\..\src\Games.Poker\Games.Poker.csproj" />
     <!-- Xì Tố's rounds are played behind the table seams with its pure rules (XiTo/). -->
     <ProjectReference Include="..\..\src\Games.XiTo\Games.XiTo.csproj" />
-    <ProjectReference Include="..\..\src\Games.Blackjack\Games.Blackjack.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -50,7 +49,6 @@
     <Compile Include="..\Platform.Ledger.Tests\Slots\SlotWorld.cs" Link="Infrastructure\SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Cc30Slot\Cc30SlotWorld.cs" Link="Infrastructure\Cc30SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TrenDuoi\TrenDuoiWorld.cs" Link="Infrastructure\TrenDuoiWorld.cs" />
-    <Compile Include="..\Platform.Ledger.Tests\Blackjack\BlackjackWorld.cs" Link="Infrastructure\BlackjackWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Live\Money\LiveWorld.cs" Link="Infrastructure\LiveWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\LedgerProbe.cs" Link="Infrastructure\LedgerProbe.cs" />
@@ -59,8 +57,7 @@
     <Compile Include="..\Platform.Ledger.Tests\Tables\CardTableWorld.cs" Link="Infrastructure\CardTableWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Poker\PokerWorld.cs" Link="Infrastructure\PokerWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\XiDach\XiDachWorld.cs" Link="Infrastructure\XiDachWorld.cs" />
-    <!-- How the code before V500-V502 opens a round or deals a hand: the drivers must take over what it left (docs/THIET-KE-VONG-DOI-DU-LIEU.md §12). -->
-    <Compile Include="..\Platform.Ledger.Tests\Blackjack\BlackjackBeforeV500.cs" Link="Infrastructure\BlackjackBeforeV500.cs" />
+    <!-- How the code before V501-V502 opens a round or deals a hand: the drivers must take over what it left (docs/THIET-KE-VONG-DOI-DU-LIEU.md §12). -->
     <Compile Include="..\Platform.Ledger.Tests\XiDach\XiDachBeforeV501.cs" Link="Infrastructure\XiDachBeforeV501.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Poker\PokerBeforeV502.cs" Link="Infrastructure\PokerBeforeV502.cs" />
     <!-- The client's verdicts on what may be played on what (tools/tlmn-diff), and their judge: the rules are held against

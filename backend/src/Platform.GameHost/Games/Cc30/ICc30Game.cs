@@ -23,7 +23,7 @@ internal interface ICc30Game
     /// <summary>
     /// The game's requests that move money from the player's wallet into a round or a table — a sitting, a bet, a paid spin (part B2 of
     /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, Q5). Declared: a person the admin banned from the game keeps a seat, so a session or a round
-    /// already entered goes on (a slot's free spins and its jackpot pick, a Cờ Úp game against the clock) and the tables are watched;
+    /// already entered goes on (a slot's free spins and its jackpot pick) and the tables are watched;
     /// only these are refused, each as it comes. Null: the game needs nothing of the player once a bet is in (its rounds settle alone):
     /// no seat is made for a banned person (gate G4) and the book closes a seated one's socket.
     /// </summary>

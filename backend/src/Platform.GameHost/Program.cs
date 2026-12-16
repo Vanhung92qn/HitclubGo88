@@ -6,9 +6,7 @@ using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.BanCa;
-using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
-using Platform.GameHost.Games.Chan;
 using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
@@ -19,7 +17,6 @@ using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
-using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XiDach.HoangGia;
 using Platform.GameHost.Games.XocDia.Classic;
@@ -67,10 +64,8 @@ IGameHostModule[] modules =
     new XiDachHoangGiaModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
-    new CoUpModule(),
     new Cc30SlotsModule(),
     new PokerAofModule(),
-    new ChanModule(),
     // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
     new LiveModule(),
     // The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.
@@ -87,7 +82,6 @@ IGameHostModule[] modules =
     new XocDiaSevenGatesModule(),
     new RongHoModule(),
     new AviatorModule(),
-    new BlackjackModule(),
     new LoDeSieuTocModule(),
     new LoDeClassicModule(),
     // Siêu Tốc MD5 (2303): mapped on a portal that serves it (PortalGames); its services are the portal games' (SocketDialects).

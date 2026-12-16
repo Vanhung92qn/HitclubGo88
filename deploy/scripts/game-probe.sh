@@ -81,15 +81,13 @@ if printf '%s\n' "$games" | grep -qv '^[0-9]\{1,5\}$'; then
 fi
 
 # Which of them NO LEASE DRIVES, as the database says it: hosted by their tables (game.card_game, V013; Poker AOF's cc30
-# tables, game.poker_level, V310; Chắn, gid 408, whose rounds start only when people sit: its groups, game.chan_group, V320;
-# Cờ Úp, gid 402, whose rounds start only when two people sit: its one row of bot settings, game.coup_bot_settings, V332)
-# or played spin by spin (game.slot_pool, V170). What a game LACKS cannot say
+# tables, game.poker_level, V310) or played spin by spin (game.slot_pool, V170). What a game LACKS cannot say
 # it: a lease-driven game whose host never came up has no lease and no round either — and that one must fail.
 hosted=""
 listed=false
 for _ in $(seq 1 "$tries"); do
   if hosted="$(docker exec "$project-postgres-1" psql -U platform_owner -d platform -At -c \
-      "SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.poker_level UNION SELECT DISTINCT 408::smallint FROM game.chan_group UNION SELECT game_id FROM game.coup_bot_settings UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" 2> "$errors")"; then
+      "SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.poker_level UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" 2> "$errors")"; then
     listed=true
     break
   fi

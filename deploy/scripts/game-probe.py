@@ -236,7 +236,7 @@ def classify(code, document, error, hosted_by_tables=False, served_by_sessions=F
         return GOOD, "is %s: no lease drives it and it has no rounds — each player's session is its own (the database says so: game.session_game)" % (
             "open" if is_open else "closed"), None
     if hosted_by_tables:
-        hosted = "no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.poker_level, game.chan_group, game.slot_pool)"
+        hosted = "no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.poker_level, game.slot_pool)"
         if is_open:
             return GOOD, ("is open: %s. Whether it is being SERVED is not judged by this probe yet (that is step P6.6's to add): "
                           "look at its host by hand" % hosted), None

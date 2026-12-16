@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 77;
+    internal const long BaseStreamSwitches = 74;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -46,7 +46,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // brings, of Xóc Đĩa Tứ Linh (14) that V023 brings, of the classic Xóc Đĩa (9) that V027 brings, of Bầu Cua Classic
         // (12) that V028 brings, and of the six card games of the lanes — Sâm Lốc (2, V051), Mậu Binh (4, V080), Liêng (5,
         // V060), Poker (6, V110), Xì Tố (7, V120), Phỏm (8, V070) — and of Rồng Hổ (507, V100), Lô Đề's two (302, 303, V130)
-        // and Baccarat Kim Tài (420, V150), the mini slots' three (199, 202, 219, V170), Trên Dưới (206, V180), Roulette 3D (427, V190), Aviator (506, V200), Blackjack (13, V160) and Thần Tài (204, V220), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
+        // and Baccarat Kim Tài (420, V150), the mini slots' three (199, 202, 219, V170), Trên Dưới (206, V180), Roulette 3D (427, V190), Aviator (506, V200) and Thần Tài (204, V220), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
         // card games' and the others here: each opens with its game-switch open).
         // And Keno (415, V240), closed too.
         // And Thần Tài (204, V220), closed too.
@@ -55,9 +55,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Hoàng Gia (422, V260), closed too.
         // And Avenger (218, V224), closed too.
         // And Poker AOF (426, V310), closed too.
-        // And Chắn (408, V320), closed too.
         // And Ông Đồ (418, V283), closed too.
-        // And Cờ Úp (402, V330), closed too.
         // And Bắn Cá (400, V340), closed too.
         // And Hải Tặc (217, V225), closed too.
         // And the nine live games (305, 306, 320, 321, 322, 323, 324, 327, 329, V356), closed too.
@@ -88,6 +86,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Lô Đề MD5 (2303, V680), closed too.
         // And Bầu Cua Bonus (3012, V710), closed too, with its lease row.
         // Less Xèng's (404, V250), Sun Rồng's (501, V230) and Kỳ Lân's (508, V290): V730 takes them away with their lease rows.
+        // Less Blackjack's (13, V160), Cờ Úp's (402, V330) and Chắn's (408, V320): V731 takes them away with theirs.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -102,6 +101,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         }
 
         Assert.Null(await switches.ReadAsync(404, Ct));
+        Assert.Null(await switches.ReadAsync(13, Ct));
+        Assert.Null(await switches.ReadAsync(402, Ct));
+        Assert.Null(await switches.ReadAsync(408, Ct));
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
         Assert.False((await switches.ReadAsync(5, Ct))!.Open);
@@ -349,7 +351,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
 
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
         // V028), Xóc Đĩa's two (V023, V027), the six card games' of the lanes (V051, V080, V060, V110, V120, V070), Rồng Hổ's
-        // (V100), Lô Đề's two (V130), Baccarat's (V150), the mini slots' three (V170), Trên Dưới's (V180), Roulette's (V190), Aviator's (V200), Blackjack's (V160), as before.
+        // (V100), Lô Đề's two (V130), Baccarat's (V150), the mini slots' three (V170), Trên Dưới's (V180), Roulette's (V190), Aviator's (V200), as before.
         // And Keno's (V240).
         // And Thần Tài's (V220).
         // And Thủy Cung's (V223).
@@ -357,9 +359,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xì Hoàng Gia's (V260).
         // And Avenger's (V224).
         // And Poker AOF's (V310).
-        // And Chắn's (V320).
         // And Ông Đồ's (V283).
-        // And Cờ Úp's (V330).
         // And Bắn Cá's (V340).
         // And Hải Tặc's (V225).
         // And the nine live games' (V356).
@@ -386,7 +386,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Thần Tài WildPops' (V608).
         // And Xóc Đĩa SevenGates' (V585).
         // And Keno TwentyOfEighty's (V690).
-        // Less the three V730 takes away (404, 501, 508).
+        // Less the three V730 takes away (404, 501, 508) and the three V731 takes away (13, 402, 408).
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 

@@ -30,8 +30,6 @@ IAdminModule[] games =
     new SicboAdminModule(),
     new XiDachAdminModule(),
     new PokerAofAdminModule(),
-    new ChanAdminModule(),
-    new CoUpAdminModule(),
 ];
 
 var builder = WebApplication.CreateBuilder(args);

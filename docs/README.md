@@ -138,9 +138,6 @@ game có công tắc mà thiếu dòng.
 | Xì Tố | 7 | [XI-TO](HOP-DONG-XI-TO.md) | [XI-TO](THIET-KE-XI-TO.md) | |
 | Xì Tố UncappedThreeStreets — bản Hitclub/Go88 (không trần tố, tố từ lá thứ ba), **chỉ cho cổng đời B**: client gửi 7; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2007 | [XI-TO](HOP-DONG-XI-TO.md) (dây Sunwin) · [go88/HOP-DONG-XI-TO](cong/go88/HOP-DONG-XI-TO.md) | [SO-LUAT-NHOM-A §16.1](cong/SO-LUAT-NHOM-A.md) | |
 | Poker AOF | 426 | [POKER-AOF](HOP-DONG-POKER-AOF.md) | [POKER-AOF](THIET-KE-POKER-AOF.md) | |
-| Chắn | 408 | [CHAN](HOP-DONG-CHAN.md) | [CHAN](THIET-KE-CHAN.md) | [CHAN](huong-dan-thu/HUONG-DAN-THU-CHAN.md) |
-| Cờ Úp | 402 | [CO-UP](HOP-DONG-CO-UP.md) | [CO-UP](THIET-KE-CO-UP.md) | [CO-UP](huong-dan-thu/HUONG-DAN-THU-CO-UP.md) |
-| Blackjack | 13 | [BLACKJACK](HOP-DONG-BLACKJACK.md) | [BLACKJACK](THIET-KE-BLACKJACK.md) | |
 | Xì Dách — Hoàng Gia | 422 | [XI-HOANG-GIA](HOP-DONG-XI-HOANG-GIA.md) | [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) | |
 | Xì Dách AutoDrawTo21 — bản đời B (chống non tới 21, không bàn solo), **chỉ cho cổng đời B**: client 7994 (`ktek_rng_7994`) trên cửa cc30. Có trên mọi database, đóng (V721); dây 7994 đã nối (X4), chạy ở cả Hitclub và Go88; khách/bot tắt (nợ). | 2422 | [cong/go88/HOP-DONG-XI-DACH](cong/go88/HOP-DONG-XI-DACH.md) | [cong/THIET-KE-XI-DACH-DOI-B](cong/THIET-KE-XI-DACH-DOI-B.md) · [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) (luật chung của họ) | |
 

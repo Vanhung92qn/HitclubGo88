@@ -37,11 +37,8 @@ public sealed partial class GameRulesPurityTests
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Slots/SlotMachine.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.TrenDuoi/SessionRules.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Aviator/RoundRules.cs");
-        Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Blackjack/Round.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Keno/RoundRules.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.XiDach/Settlement.cs");
-        Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Chan/HandShape.cs");
-        Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.CoUp/Round.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.BanCa/CatchOdds.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.Volta/VoltaResult.cs");
 

@@ -220,7 +220,7 @@ phần rút sẵn" đúng cả với `shown`:
 
 - 7 game `SlotAdmin`: ảnh đã có ở `web/public/minislot/` (Thần Tài là chữ trên nền màu: client vẽ bằng Spine).
 - 10 game cc30: chép **nguyên byte** ảnh ký hiệu từ client (`Client/assets/**`), mỗi bản một thư mục, kèm `SOURCES.md` (đường dẫn
-  nguồn + sha256), như `public/coup/SOURCES.md`, `public/xidach/SOURCES.md`. Ký hiệu chỉ có dạng Spine/không có ảnh tĩnh ⇒ chữ trên
+  nguồn + sha256), như `public/xidach/SOURCES.md`. Ký hiệu chỉ có dạng Spine/không có ảnh tĩnh ⇒ chữ trên
   nền màu như Thần Tài, ghi trong `SOURCES.md`.
 - Lưới vẽ đúng chiều client vẽ (hàng 0 ở dưới với Mini Slot; cc30 theo khung của từng bản) — dẫn `file:dòng` client.
 
@@ -250,7 +250,7 @@ mã dây đúng như hàm `Name`/`Code` của bản (§4.1), rồi ra ảnh.
 Mọi ký hiệu của 10 bản đều có **ảnh tĩnh** (Spine chỉ dùng cho hoạt cảnh thắng) — không bản nào phải dùng chữ trên nền màu như Thần Tài.
 **Cách chép**: PNG rời chép nguyên byte vào `web/public/slot/<bản>/`. Ba bản atlas không có ảnh rời ⇒ chép **nguyên byte tệp atlas** (`.png` +
 `.plist`) và trang vẽ từng khung bằng CSS (vùng của khung trong `.plist`; khung xoay được xoay lại, khung cắt được đặt lại đúng chỗ trong ô
-200 × 200 gốc), không cắt ảnh ra tệp mới. Mỗi thư mục có `SOURCES.md` (đường dẫn nguồn + sha256), như `public/coup/SOURCES.md`.
+200 × 200 gốc), không cắt ảnh ra tệp mới. Mỗi thư mục có `SOURCES.md` (đường dẫn nguồn + sha256), như `public/xidach/SOURCES.md`.
 
 ## 9. Plan
 

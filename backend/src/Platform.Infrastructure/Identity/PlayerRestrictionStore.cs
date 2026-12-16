@@ -78,7 +78,7 @@ public static class PlayerRestrictionSql
 
     /// <summary>
     /// The condition a statement that takes a person's money for a game carries (the card tables' hold and deal, Poker AOF's sittings
-    /// and deal, Cờ Úp's and Chắn's start): the person <paramref name="player"/> is banned from no game <paramref name="game"/> (each a
+    /// and deal): the person <paramref name="player"/> is banned from no game <paramref name="game"/> (each a
     /// parameter or a column). On the database's clock, always — the one a ban's until is written on (V542): it takes no time from the
     /// caller, so no statement can hand it the host's (B2 review: two card table statements did). Read inside the statement's
     /// transaction: a failed read fails the transaction (closed).

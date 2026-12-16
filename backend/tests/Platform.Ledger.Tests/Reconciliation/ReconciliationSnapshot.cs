@@ -91,13 +91,6 @@ Cc30SlotPoolMovesOnlyWithItsSessions
 Cc30SlotPoolHoldsItsSeed
 Cc30SlotPoolMovedByItsTier
 SlotDayMatchesItsRawRows
-CoUpEndedRoundEscrowIsEmpty
-CoUpLiveRoundEscrowHoldsItsStakes
-CoUpRoundPaidEachPlayerItsNet
-CoUpHouseTookTheRake
-CoUpRoundMovesOnlyItsOwn
-CoUpGameKeepsItsSchedule
-CoUpRoundGotWhatItsMovesSay
 LoDeEndedDrawEscrowIsEmpty
 LoDeLiveDrawEscrowHoldsItsTickets
 LoDeDrawPaidEachBuyerItsReturn
@@ -130,11 +123,6 @@ RouletteGateTotalsEqualTheBets
 RouletteRoundPaidEachPlayerItsReturn
 RouletteGameKeepsItsSchedule
 RouletteRoundGotWhatItsNumberSays
-BlackjackEndedRoundEscrowIsEmpty
-BlackjackLiveRoundEscrowHoldsWhatStands
-BlackjackRoundMoneyIsWhatItsRowsSay
-BlackjackRoundPaidByTheRules
-BlackjackGameKeepsItsSchedule
 KenoEndedRoundEscrowIsEmpty
 KenoLiveRoundEscrowHoldsItsStakes
 KenoPositionsEqualTheirBetsAndTickets
@@ -179,13 +167,6 @@ PokerHandPostedAsItsRows
 PokerStackMovesOnlyAtTheTables
 PokerStackEmptyOffTheTables
 PokerStackStillWhileDealt
-ChanEndedRoundEscrowIsEmpty
-ChanLiveRoundEscrowHoldsItsHolds
-ChanRoundPaidEachSeatItsNet
-ChanRoundMovesOnlyItsOwn
-ChanRoundRakeIsTheHouses
-ChanGameKeepsItsSchedule
-ChanRoundGotWhatItsCardsSay
 BanCaEscrowHoldsWhatTheSessionSays
 BanCaBatchMovedAsItSays
 BanCaMainMovedAsTheSessionSays
@@ -321,13 +302,6 @@ e7331d50ab53 SELECT t.session_id,
 b5bd5712ed5d SELECT p.id,
 b3296c734549 SELECT t.session_id,
 c660d8da1d02 WITH horizon AS (
-fd135af3dc17 SELECT r.id,
-b8c44c8a7d91 SELECT r.id,
-ca00b267413d SELECT r.id,
-368f7c7fd1b9 SELECT r.id,
-9ad53095f758 WITH strange AS (
-c78447353a26 SELECT r.id,
-80c295c69198 SELECT id, gn FROM game.coup_round WHERE status = 3 AND settled_at > now() - $1 * interval
 96a7296c5960 SELECT d.id,
 da7f6a1717ae SELECT d.id,
 ad47d5e4430f SELECT d.id,
@@ -362,11 +336,6 @@ d7544fddeb91 SELECT p.round_id,
 f1c92464bf39 SELECT r.id,
 2eb728ce3c5d SELECT r.id,
 5682b8f97515 SELECT r.id, r.result, p.player_id,
-99f296156a6a SELECT r.id,
-ea788e2d4272 SELECT r.id,
-41d8606509d3 SELECT coalesce(p.round_id, m.round_id),
-ae2e78a4ee05 SELECT r.id,
-a3643d233cf1 SELECT r.id,
 3a257311133a SELECT r.id,
 e5c990e81d0d SELECT r.id,
 17c438a80da6 SELECT coalesce(p.round_id, s.round_id),
@@ -411,13 +380,6 @@ d380abafda8f SELECT h.id,
 4433d270553b SELECT t.id,
 6911cffc3cd3 SELECT a.owner_id,
 92ab58d94762 SELECT h.id,
-3497f635a225 SELECT r.id,
-0d33dccebf52 SELECT r.id,
-aa71b9ea0035 SELECT r.id,
-0669d0d041b1 SELECT t.reference_id,
-94d72e89ea8b SELECT r.id,
-f6d9b84fdb7c SELECT r.id,
-d714a85caf22 SELECT r.id, r.gn, r.rule, r.den_lang, r.stake, r.most_points, r.rake_bp, r.cap, r.player_
 77d489164f9e SELECT s.id,
 b6a4df5670c8 WITH capped AS MATERIALIZED (
 0890766d2084 SELECT s.id,
@@ -506,11 +468,6 @@ BauCuaPopSharedEveryWalletOnItsGate books
 BauCuaPositionsEqualTheirBets books
 BauCuaRoundPaidEachPlayerItsReturn books
 BauCuaRoundReturnsFollowItsDiceAndCells books
-BlackjackEndedRoundEscrowIsEmpty books
-BlackjackGameKeepsItsSchedule operational
-BlackjackLiveRoundEscrowHoldsWhatStands books
-BlackjackRoundMoneyIsWhatItsRowsSay books
-BlackjackRoundPaidByTheRules books
 CardRakeIsAccountedFor books
 CardRoundHasExactlyItsTransactions books
 CardRoundPostsWhatItsRowsSay books
@@ -526,20 +483,6 @@ Cc30SlotPoolMovesOnlyWithItsSessions books
 Cc30SlotSessionHasOnlyItsSteps books
 Cc30SlotStepMovedAsItSays books
 Cc30SlotStepsLeadToTheSession books
-ChanEndedRoundEscrowIsEmpty books
-ChanGameKeepsItsSchedule operational
-ChanLiveRoundEscrowHoldsItsHolds books
-ChanRoundGotWhatItsCardsSay books
-ChanRoundMovesOnlyItsOwn books
-ChanRoundPaidEachSeatItsNet books
-ChanRoundRakeIsTheHouses books
-CoUpEndedRoundEscrowIsEmpty books
-CoUpGameKeepsItsSchedule operational
-CoUpHouseTookTheRake books
-CoUpLiveRoundEscrowHoldsItsStakes books
-CoUpRoundGotWhatItsMovesSay books
-CoUpRoundMovesOnlyItsOwn books
-CoUpRoundPaidEachPlayerItsNet books
 CompactedTableStacksNetToZero books
 CompactionBatchBalances books
 CompactionHorizonHolds books

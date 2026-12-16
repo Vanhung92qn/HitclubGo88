@@ -27,11 +27,8 @@ COPY src/Games.Poker/Games.Poker.csproj src/Games.Poker/
 COPY src/Games.XiTo/Games.XiTo.csproj src/Games.XiTo/
 COPY src/Games.Slots/Games.Slots.csproj src/Games.Slots/
 COPY src/Games.TrenDuoi/Games.TrenDuoi.csproj src/Games.TrenDuoi/
-COPY src/Games.Blackjack/Games.Blackjack.csproj src/Games.Blackjack/
 COPY src/Games.Keno/Games.Keno.csproj src/Games.Keno/
 COPY src/Games.XiDach/Games.XiDach.csproj src/Games.XiDach/
-COPY src/Games.Chan/Games.Chan.csproj src/Games.Chan/
-COPY src/Games.CoUp/Games.CoUp.csproj src/Games.CoUp/
 COPY src/Games.BanCa/Games.BanCa.csproj src/Games.BanCa/
 COPY src/Games.Volta/Games.Volta.csproj src/Games.Volta/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
@@ -90,7 +87,7 @@ FROM runtime AS worker
 # The one-shot commands this worker has (src/Platform.Worker/Program.cs), space-separated. The end-to-end harness asks a
 # worker only for a command its image lists (e2e/run.sh: worker_has) — an image without the label lists none, and an
 # older worker took any word it did not know for "start the worker". tools/test_worker_commands.py holds it to the code.
-LABEL platform.worker.commands="e2e-transfer reconcile reconcile-catch-up e2e-mark-test-account game-switch game-status tables-switch tables-list tables-void chan-void live-fake-round live-void live-relay-key tables-collect-rake create-account create-bots rename-bots create-crowd create-crowd-pools crowd-settings bot-report outbox-prune ledger-compact data-retention host-report lobby-mail lobby-news jackpot-pop jackpot-status"
+LABEL platform.worker.commands="e2e-transfer reconcile reconcile-catch-up e2e-mark-test-account game-switch game-status tables-switch tables-list tables-void live-fake-round live-void live-relay-key tables-collect-rake create-account create-bots rename-bots create-crowd create-crowd-pools crowd-settings bot-report outbox-prune ledger-compact data-retention host-report lobby-mail lobby-news jackpot-pop jackpot-status"
 COPY --from=build /out/worker .
 ENTRYPOINT ["dotnet", "Platform.Worker.dll"]
 

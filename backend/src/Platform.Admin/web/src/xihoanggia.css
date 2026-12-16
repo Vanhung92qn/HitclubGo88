@@ -4,7 +4,7 @@
    badges and results pop, the winners light up, numbers run. Every infinite or large motion stops when the machine asks for less
    (prefers-reduced-motion, mirrored by .xh.calm). A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'; the
    few values that move (a place, a fraction) are custom properties set through the CSSOM. Classes all xh-prefixed: the SPA's CSS is global
-   (xidach.css keeps the version 1 classes Chắn and Poker AOF borrow, xocdia.css has its own xd- ones). */
+   (xidach.css keeps the version 1 classes Poker AOF borrows, xocdia.css has its own xd- ones). */
 
 .xh {
   --xh-gold: #d08a00;

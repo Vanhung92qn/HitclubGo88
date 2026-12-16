@@ -25,7 +25,7 @@ if (!process.env.E2E_ADMIN_URL || !process.env.E2E_ADMIN_OTPAUTH || !dir || !gam
   process.exit(2);
 }
 
-// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise): e2e/coup-admin.mjs's.
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise).
 function totp(uri, at = Date.now()) {
   const query = new URL(uri).searchParams;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

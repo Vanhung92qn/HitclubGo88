@@ -489,7 +489,7 @@ function Stock({ page }: { page: Page }) {
       <div className="bm-grid2">
         <div className="bm-card">
           <h2>Bot ví — {fmt(w.total)} tài khoản, tiền thật trong sổ</h2>
-          <p className="bm-hint">Dùng chung cho game bài, Poker AOF, Cờ Úp, Chắn, slot, Trên Dưới. Chỉnh chi tiết ở trang riêng của từng game.</p>
+          <p className="bm-hint">Dùng chung cho game bài, Poker AOF, slot, Trên Dưới. Chỉnh chi tiết ở trang riêng của từng game.</p>
           <div className="bm-hbars">
             {busy.length === 0 && <p className="bm-dim">Không bot ví nào đang bận.</p>}
             {busy.map(([system, n]) => (

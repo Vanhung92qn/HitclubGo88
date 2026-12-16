@@ -45,7 +45,7 @@ public sealed class AdminAccessTests(PostgresFixture fixture)
         var endpoints = EndpointsOf(admin);
 
         // The check saw the endpoints: all of them, and the ones it knows.
-        Assert.True(endpoints.Count >= 240, $"{endpoints.Count} admin endpoints seen");
+        Assert.True(endpoints.Count >= 225, $"{endpoints.Count} admin endpoints seen");
         var problems = new List<string>();
         foreach (var endpoint in endpoints)
         {

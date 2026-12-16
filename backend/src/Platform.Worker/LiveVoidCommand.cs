@@ -9,7 +9,7 @@ namespace Platform.Worker;
 
 /// <summary>
 /// <c>dotnet Platform.Worker.dll live-void --round &lt;id&gt; --by &lt;name&gt; --note &lt;why&gt;</c>: an operator's void of one live round
-/// (<see cref="LiveBetStore.VoidByOperatorAsync"/>, docs/THIET-KE-LIVE.md §5.6; the owner's approval of 2026-11-12, after chan-void) — open,
+/// (<see cref="LiveBetStore.VoidByOperatorAsync"/>, docs/THIET-KE-LIVE.md §5.6; the owner's approval of 2026-11-12) — open,
 /// closed or frozen, and nothing else will end it: its settlement or its refund fails every time. Every stake goes back from the round's
 /// escrow, one ledger transaction keyed <c>live:operator-void:{round}</c>: run again, it does nothing twice. With the worker's own
 /// configuration and database role, run once in its container (docker exec) by a person. Prints one JSON line on stdout — no log line, no

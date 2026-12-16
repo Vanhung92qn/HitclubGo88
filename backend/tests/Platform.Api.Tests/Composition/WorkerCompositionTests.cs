@@ -34,7 +34,7 @@ public sealed class WorkerCompositionTests
         lines.AddRange(Commands());
 
         // The lines were read off the host, not off nothing.
-        Assert.Contains(lines, line => line == "chan-void");
+        Assert.Contains(lines, line => line == "reconcile");
         Assert.Contains(lines, line => line.StartsWith('#') && line.Contains("SlotDayBuilder", StringComparison.Ordinal));
         if (configuration == "sunwin")
         {

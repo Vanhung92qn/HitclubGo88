@@ -84,7 +84,7 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
 
 // The worker's blocks (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3): a game's commands and services. Made with new, before the host: a command runs
 // in a container without it. Their services are added last, in this order; their commands join the table above.
-IWorkerModule[] modules = [new ChanWorkerModule(), new SlotsWorkerModule()];
+IWorkerModule[] modules = [new SlotsWorkerModule()];
 foreach (var command in modules.SelectMany(module => module.Commands))
 {
     // Add, never the indexer: a word claimed twice — by two blocks, or by a block and the table above — stops the worker here.

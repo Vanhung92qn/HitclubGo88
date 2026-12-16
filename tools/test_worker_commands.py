@@ -1,5 +1,5 @@
 """The one-shot commands of Platform.Worker — reconcile, reconcile-catch-up, e2e-transfer, e2e-mark-test-account, game-switch, game-status,
-tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void, live-relay-key, tables-collect-rake, create-account,
+tables-switch, tables-list, tables-void, live-fake-round, live-void, live-relay-key, tables-collect-rake, create-account,
 create-bots, rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, host-report,
 lobby-mail, lobby-news, jackpot-pop, jackpot-status —
 are named in four places that no compiler holds to each other (review P5.6, C-10):
@@ -11,7 +11,7 @@ are named in four places that no compiler holds to each other (review P5.6, C-10
   what the scripts ask          deploy/scripts/*.sh: `docker exec <worker> dotnet Platform.Worker.dll <command>` (the load
                                 tooling, the rollout's probe, the nightly maintenance's host-report)
   what an operator is told      docs/VAN-HANH.md: the same line, for the commands a PERSON runs (game-switch, game-status,
-                                tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void, live-relay-key,
+                                tables-switch, tables-list, tables-void, live-fake-round, live-void, live-relay-key,
                                 tables-collect-rake, reconcile-catch-up, create-account, create-bots, rename-bots, create-crowd, create-crowd-pools,
                                 crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, lobby-mail, lobby-news,
                                 jackpot-pop, jackpot-status)
@@ -31,7 +31,7 @@ ASKED = re.compile(r"dotnet Platform\.Worker\.dll\s+(\S+)")
 # probe (game-probe.sh) and the switch drill (switch-drill.sh), two scripts do.
 OPERATOR = {"game-switch", "game-status", "tables-switch", "tables-list", "tables-void", "tables-collect-rake", "create-account", "create-bots", "bot-report",
             "rename-bots", "create-crowd", "create-crowd-pools", "crowd-settings", "outbox-prune", "ledger-compact", "lobby-mail", "lobby-news", "jackpot-pop",
-            "jackpot-status", "chan-void", "live-fake-round", "live-void", "live-relay-key", "data-retention", "reconcile-catch-up"}
+            "jackpot-status", "live-fake-round", "live-void", "live-relay-key", "data-retention", "reconcile-catch-up"}
 # The ONE word a script asks a worker for on purpose that no worker has: the switch drill's proof — on staging, of the
 # worker of the checkout it runs on — that a word that is no command is refused and starts nothing (C-10). Named here
 # with the script that may ask it; any other word that is no command, or this one anywhere else, fails below.
@@ -84,7 +84,7 @@ class WorkerCommandsTests(unittest.TestCase):
         # What a caller compares against (e2e/run.sh: " $commands " == *" $1 "*): plain words, one blank between them.
         for name in listed:
             self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
-        self.assertEqual(["bot-report", "chan-void", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
+        self.assertEqual(["bot-report", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
                           "data-retention", "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "host-report", "jackpot-pop",
                           "jackpot-status",
                           "ledger-compact", "live-fake-round", "live-relay-key", "live-void", "lobby-mail", "lobby-news", "outbox-prune", "reconcile", "reconcile-catch-up", "rename-bots",
@@ -95,7 +95,7 @@ class WorkerCommandsTests(unittest.TestCase):
         # A command written and never entered would be refused as unknown by the worker that carries it.
         classes = sorted(path.stem for path in WORKER.glob("*Command.cs"))
         self.assertEqual(classes, sorted(worker_table().values()))
-        self.assertEqual(29, len(classes))
+        self.assertEqual(28, len(classes))
 
     def test_a_command_named_again_by_the_code_it_runs_is_named_alike(self):
         # Two classes say these commands' names: the worker's (its table reads it) and the one that words the command's messages and

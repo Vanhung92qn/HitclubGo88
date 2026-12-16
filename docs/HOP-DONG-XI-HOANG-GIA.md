@@ -41,7 +41,7 @@ Chưa bắt khung bản live nào ⇒ mọi tham số game (thời lượng, tr�
 | Sảnh | bật: `{"gameID": 422, "prefabName": "data/prefabs/ico_node_xi", "position": 4, "type": 2, "isEnable": true, "typeGame": 4}` | `deploy/client/available-games.json:65` [TỰ ĐỌC] |
 | Mã dịch vụ trên dây | `"3966"` (khác gid) | CFG:48-51 [TỰ ĐỌC] |
 | Tên game client tự gọi | "Xì Dách Hoàng Gia" (`USER_BLOCKED`) | CFG:299 [TỰ ĐỌC] |
-| Bản khác cùng luật trong client | **không có**. Blackjack gid 13 (`tlmn_sam_poker`, luật quốc tế, giao thức Simms) là game khác hẳn | GameInfo.ts:82-83 [TỰ ĐỌC]; `HOP-DONG-BLACKJACK.md` |
+| Bản khác cùng luật trong client | **không có**. Blackjack gid 13 (`tlmn_sam_poker`, luật quốc tế, giao thức Simms) là game khác hẳn | GameInfo.ts:82-83 [TỰ ĐỌC] |
 | Hũ | **không có**: `isJPMode()` = false, không scene nào có hũ; chuỗi `NO_JP_HISTORY` là đồ thừa | GS:132-134; CFG:289 [TỰ ĐỌC]; grep `R3966*.scene` = 0 |
 
 Một game, **hai kiểu bàn** cùng một luật [ẢNH IMGS]:

@@ -3,7 +3,7 @@
 // migrator (V440-V444 seed the bot settings' version 1), crowd names and wallet bots made by the worker's own commands, the real game host reading the bot
 // settings from the database (BotSettings__Source=Database, no Crowd__ line, as deploy/compose.yml gives it), and the admin host behind an https origin of
 // its own (its cookies are __Host-), its SPA from backend/src/Platform.Admin/web/dist (npm run build first), an admin bootstrapped with a password and a TOTP
-// made for the run. No client, no API: the page and the host's report are what the flow looks at. The shape of e2e/coup-local.mjs.
+// made for the run. No client, no API: the page and the host's report are what the flow looks at.
 //
 // Environment:
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)

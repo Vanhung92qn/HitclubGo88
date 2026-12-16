@@ -31,8 +31,6 @@ import BanCaPage from './BanCa'
 import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
 import PokerAofPage from './PokerAof'
-import ChanPage from './Chan'
-import CoUpPage from './CoUp'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import KenoPage from './Keno'
@@ -199,14 +197,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'PokerAof',
     pages: [{ view: 'pokeraof', control: { label: 'Poker AOF', icon: 'cube' }, render: (page) => <PokerAofPage onExpired={page.onExpired} /> }],
-  },
-  {
-    name: 'Chan',
-    pages: [{ view: 'chan', control: { label: 'Chắn', icon: 'cube' }, render: (page) => <ChanPage onExpired={page.onExpired} /> }],
-  },
-  {
-    name: 'CoUp',
-    pages: [{ view: 'coup', control: { label: 'Cờ Úp', icon: 'cube' }, render: (page) => <CoUpPage onExpired={page.onExpired} /> }],
   },
   {
     name: 'Baccarat',

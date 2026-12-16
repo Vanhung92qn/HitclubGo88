@@ -9,7 +9,7 @@ namespace Platform.Infrastructure.Games.Live.Money;
 public sealed partial class LiveBetStore
 {
     /// <summary>
-    /// An operator's void of a live round nothing else will end (live-void; the owner's approval of 2026-11-12, after chan-void): a round
+    /// An operator's void of a live round nothing else will end (live-void; the owner's approval of 2026-11-12): a round
     /// open, closed or frozen whose settlement or refund fails every time — a winner's main account carried past 2^53 − 1, say. It is
     /// frozen (1|2 → 5, <see cref="LiveVoidReason.Operator"/>; a round frozen already keeps its reason) and refunded (5 → 4) in ONE ledger
     /// transaction keyed <c>live:operator-void:{round}</c>, every stake back from the escrow, behind the escrow brake. No lease: the

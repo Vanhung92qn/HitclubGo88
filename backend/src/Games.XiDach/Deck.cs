@@ -19,7 +19,7 @@ public sealed class CryptoRandomSource : IRandomSource
 /// One deck of 52, fresh for every round (the rules image: "bộ bài tây 52 lá"; owner 2026-11-06, Q18). There is no shuffled stack
 /// anywhere: each card is drawn uniformly from those not yet out in the round, when it is needed — the same as dealing the top of a
 /// uniformly shuffled deck, with no future card in existence to leak. What is out is all a deck needs to know, so a round read back
-/// from the database goes on drawing as if it had never left memory (Blackjack's shoe, docs/THIET-KE-BLACKJACK.md §4).
+/// from the database goes on drawing as if it had never left memory.
 /// </summary>
 public static class Deck
 {

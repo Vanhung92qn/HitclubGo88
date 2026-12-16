@@ -295,7 +295,7 @@ Sicbo 407 có công tắc chủ `${SICBO_BOTS_ENABLED:-false}` (prod `.env` = tr
 | Host: lỗi đọc giữ bản cũ, bản sai bị bỏ | `BotSettingsCache.ReadAsync` với DB tắt / bản sai | nuốt lỗi kiểu trả bản rỗng |
 | Chặn vượt kho bot ví | `CardBotAdmin.SetAsync` với `list_peak` quá kho ⇒ từ chối | bỏ chặn |
 | Chat nói khi không ai xem + dòng cũ | đơn vị từng chatter; e2e vào bàn nhận N dòng (MessagePack + JSON) | đặt lại cổng `PlayerCount == 0` |
-| Trang | `e2e/bot-admin.mjs` (Playwright, như `coup-admin.mjs`): đổi cao nhất một game ⇒ lưu ⇒ chờ hiệu lực ⇒ số hiện đổi; nhật ký có dòng | |
+| Trang | `e2e/bot-admin.mjs` (Playwright): đổi cao nhất một game ⇒ lưu ⇒ chờ hiệu lực ⇒ số hiện đổi; nhật ký có dòng | |
 
 **Chốt đang đọc compose phải chuyển sang kiểm bản gieo / bản DB (có đột biến)** — lead nhắc 18/11: `CrowdComposeTests` (Σ ≤ 0,5, Reserve, top bật ⇒ có người đua), `BauCuaLocThuComposeTests` (+ `.Jackpot`), `XocDiaTuLinhComposeTests`, `XocDiaTuLinhGuestsTests`, `XocDiaTuLinhHostingTests`, `XocDiaClassicHostingTests`, `SicboVirtualTableTests`, `BotAudienceTests` (danh sách `git grep compose.yml` trên origin/main 53bfb026); `DeployConsistencyTests` (Architecture) hôm nay không đọc khoá bot nào, giữ nguyên nhưng soát lại khi xoá dòng compose. Các bài cổng (`SocketGatewayTests.*`) đặt khoá bot bằng cấu hình trong bộ nhớ ⇒ chuyển sang nạp bản cài đặt thử.
 
