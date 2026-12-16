@@ -1,7 +1,8 @@
 # Hợp đồng dây — Aviator đời B (Go88, Hitclub; gid client 221, lối vào `vgmn_221`; mã chuẩn 2506)
 
-Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã dây; luật `Classic` đã có (V573, đóng).
-Lead cổng đã chốt cả mười câu (mục 15) ngày 14/12.
+Ngày: 2026-12-14 · Trạng thái: lead cổng đã chốt cả mười câu (mục 15) ngày 14/12. Mã (làn game-dot3 #6, nhánh `game/aviator2506`):
+gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 (sảnh `10000`, REST mục 10) và gói 3 (admin) chưa.
+Tình trạng từng việc: mục 14. Công tắc 2506 và hũ 2506 giữ ĐÓNG / Tắt tới khi lead mở sau triển khai.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
 6 Hệ số và nhịp 100009 · 7 Không lộ điểm nổ · 8 Hũ · 9 Số dư · 10 REST và cấu hình · 11 Lỗi sẵn của client · 12 So với Sun Phụng ·
@@ -457,7 +458,9 @@ Không khác gì trên dây [ĐO, mục 0]. Khác thư mục (`T###` + 1 cho mã
 
 ## 14. Việc phải làm
 
-Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration V597–V599):
+Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration thật: V670–V671, EF `20261220060000`, `20261220061000`).
+Tình trạng 2026-12-16: 1, 2, 3, 7 xong (gói 1); 4 xong phần lõi và dây (`eI`, `iJp`, `etW`, `100014`, nghỉ thêm), còn `10000` (gói 2);
+5 chưa (gói 2); 6 chưa (gói 3). Nhịp thật: `100008` gộp 400 ms, `100009` mỗi 250 ms, `100016` sau `100007` 1 s (`ClassicRules.Schedule`).
 1. Dây đời B: plugin `aviatorPlugin` của zone `MiniGame` → 2506; lệnh mục 4; watch theo đăng ký `100000` / `100001`.
 2. Người kể đời B trên `AviatorRoundView` của họ: `100005`; `100008` gộp 400 ms; `100006`; `100009` mỗi ≤ 500 ms; `100007` khi đọc thấy
    ván đã quyết toán; `100016` sau đó 1 s. Bài kiểm `odd` khớp `calHeSo` và bài không lộ (mục 6, 7), có đột biến.

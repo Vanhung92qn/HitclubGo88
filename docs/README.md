@@ -115,7 +115,7 @@ game có công tắc mà thiếu dòng.
 | Sun Rồng | 501 | [SUN-RONG](HOP-DONG-SUN-RONG.md) | [SUN-RONG](THIET-KE-SUN-RONG.md) | [SUN-RONG](huong-dan-thu/HUONG-DAN-THU-SUN-RONG.md) |
 | Kỳ Lân (Sun Lân) | 508 | [QILIN](HOP-DONG-QILIN.md) | [QILIN](THIET-KE-QILIN.md) | [QILIN](huong-dan-thu/HUONG-DAN-THU-QILIN.md) |
 | Aviator (Sun Phụng) | 506 | [AVIATOR](HOP-DONG-AVIATOR.md) | [AVIATOR](THIET-KE-AVIATOR.md) | |
-| Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ, chưa có hũ), **chỉ cho cổng đời B**: client gửi 221; dây đời B chưa làm. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
+| Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ; hũ mô hình A ở mốc ×1.000, Tắt), **chỉ cho cổng đời B**: client gửi 221; dây đời B `MiniGame/aviatorPlugin` có (gói 1, 2026-12-16), sảnh `10000` + REST `vgmn_221` và admin chưa. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR đời B](cong/go88/HOP-DONG-AVIATOR.md) · [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
 | Lô Đề · Lô Đề Nhanh | 302 · 303 | [LO-DE](HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) | |
 | Lô Đề Siêu Tốc MD5 — bản Hitclub/Go88, bản `Md5` của họ Lô Đề (rút bảng giải và công bố md5 lúc mở kỳ; Nuôi số mua trước kỳ chưa mở), **chỉ cho cổng đời B**: client 1005 (`mn_1005`), REST `/lodestmd5`, socket `/ws/lodestmd5`. Công tắc tạo đóng (V680). | 2303 | [go88/LO-DE](cong/go88/HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) · V680 (`LoDeMd5Store`) | |
 

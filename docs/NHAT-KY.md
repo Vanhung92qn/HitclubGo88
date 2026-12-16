@@ -3,6 +3,99 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Aviator Classic 2506 (game-dot3 #6), gói 1: luật theo bản, V670/V671, dây đời B `MiniGame/aviatorPlugin` (nhánh `game/aviator2506`)
+
+- **Việc**: bước 1–3 của plan 6 bước lead duyệt 16/12 (hợp đồng `docs/cong/go88/HOP-DONG-AVIATOR.md`, mười câu lead chốt 14/12). Lead đồng ý
+  tách gói: gói 1 = bước 1–3; gói 2 = sảnh `10000` + REST `vgmn_221` (C7a, C7b chọn ngày); gói 3 = admin. Công tắc 2506 và hũ 2506 giữ
+  ĐÓNG / Tắt; lead mở sau triển khai. Migration V670, V671 (EF `20261220060000`, `20261220061000`).
+- **Commit** (trên main `f4558554`):
+  - bước 1: `b96f3964` trần đường cong, trần ván thường, luật hũ theo bản · `e55feacc` golden: hũ Classic dưới khoá 2506;
+  - bước 2: `58b3aaa3` V670/V671, `AviatorPopResults`, mệnh đề theo bản trong đối soát · `6314ec94` bài trần ghi cất cánh bằng một lần đọc
+    đồng hồ (Cạm bẫy 2);
+  - bước 3: `a4225e16` dây đời B · `ce7bd905` bài migration V670 chỉ so các game có trước nó (Cạm bẫy 5) · `03e26d4c` ghi lại ảnh chụp
+    đối soát với hai câu V670 đổi (Cạm bẫy 7) · `da7a45e1` bài migration V670 mở công tắc bằng riêng bước lật (Cạm bẫy 8) · `58762b4e`
+    golden thành phần host ghi trên `f4558554` (commit riêng, thân commit kể từng dòng đổi);
+  - commit này: nhật ký, trạng thái hợp đồng §14, catalog `docs/README.md`, `docs/cong/README.md`, `docs/cong/go88/README.md`.
+- **Tệp chính**:
+  - luật: `Games.Aviator/RateCurve.cs` (`Ceiling` 200000 chung, `Cap` theo đường cong), `AviatorVersion` (`OrdinaryCeiling`, `OrdinaryCrash`),
+    `Classic/ClassicRules.cs`, `ClassicJackpotFlight`;
+  - DB: `V670_aviator_classic_jackpot.sql` (`game.aviator_version`, dòng quỹ 2506, ba CHECK hệ số NOT VALID, bộ gác ván/lệnh/cần gạt đọc số
+    của bản), `V671_…_validate.sql`; `AviatorPopResults`; mệnh đề theo bản trong đối soát;
+  - dây: `Platform.Protocol/Aviator/Classic/` (`AviatorClassicWire`, `AviatorClassicFrames`), `Games/Aviator/Classic/`
+    (`AviatorClassicNarrator`, `AviatorClassicWatcher`, `AviatorClassicCommands`, `AviatorClassicHosting.AddAviatorClassicWire`),
+    `Games/Aviator/AviatorRetry.cs` (chuyển từ Sun Phụng lên họ, thân không đổi); `ZoneCommands.ForGenerationB` và `SocketDialects` thêm
+    tham số `aviator` SAU `bauCuaBonus` (chỉ thêm, không đổi thứ tự; trong danh sách lệnh: dòng riêng sau dòng chat Keno 2415);
+  - kho ván: `AviatorRoundView.Down`, `IAviatorRoundStore.ReadOwnBetsAsync` (`AviatorOwnBet`), `AviatorCashOutOutcome.Stake`,
+    `AviatorHistoryStore.ReadCrashRatesAsync`; `AviatorClassicJackpot.PotAsync` đọc số hũ như đã kể (`ReadShownPoolAsync`).
+- **Nghiệp vụ**:
+  - Classic bay `e^(0,06 s)` tới ×2.000; ván thường kẹp ×900 (số rút, lệnh admin, auto thua đều dưới mốc này); ván nổ hũ nổ không dưới
+    ×1.197,27 (×1.000 + 3 s), lệnh còn mở THUA (Sun Phụng: thắng ở điểm nổ). Sun Phụng 506 giữ ×100 từng byte (bản ghi vàng xanh).
+  - Dòng `game.jackpot_pool` 2506 (50 tr, 650 phần vạn): đồng hồ hũ ảo của mô hình A, ngoài sổ cái, không phải số dư; "Dòng jackpot_pool 2506
+    (50tr, 650 bps) đi cùng khuôn với 506/501/508/100" (lead, 16/12).
+  - `jackpot_pop.results` là smallint[]: Classic ghi [phần nguyên, phần trăm] (lead duyệt cách B); `JackpotStore.PopAsync` ném lỗi khi kết
+    quả vượt smallint thay vì ghi tràn.
+  - Dây: `sid` = `gn` của ván. Cược chỉ nhận khi `sid` là ván đang mở cược. Rút tiền với `sid` của ván đã qua ⇒ "Máy bay đã nổ". Rút lại một
+    lệnh đã rút ⇒ luôn trả `100003` từ số đã lưu (§5.7, không lệch). `100006` gửi lúc ván bắt đầu bay. `100009` gửi mỗi 250 ms, ngừng khi
+    ván đã qua giờ nổ trên đồng hồ DB mà chưa quyết toán (`Down`). `100007` gửi sau khi quyết toán, `100016` 1 s sau. Suất hũ (`etW`) chỉ gửi
+    đúng người có suất.
+- **Kiểm** (PostgreSQL 18 thật, container riêng, cổng 55496; máy chung, tải cao):
+  - Build `Platform.slnx --no-incremental`: 0 lỗi, 0 cảnh báo.
+  - Trên main `f4558554` (lượt cuối, build `--no-incremental`): GameHost lớp `*viator*` 49/49, phương thức `*viator*` 81/81 (gồm 3 bài
+    đầu–cuối đời B và mọi bài đầu–cuối Sun Phụng), `HostComposition` 4/4; Ledger lớp `*Aviator*` 103/103, `ReconciliationSnapshotTests` 1/1,
+    `ReconciliationSetsTests` 18/18, `ReconciliationClaimsTests` 3/3, `LiveMigrationTests` 16/16, `MigrationStreamTests` 8/8,
+    `JackpotPopResultsTests` 1/1, `GameSwitchTests` 35/35, `WireDialectTests` 13/13; Identity `AviatorCrashAdminTests` 6/6,
+    `JackpotPopAdminSwitchTests` 13/13; `Games.Aviator.Tests` 165/165; `Platform.Architecture.Tests` 106/106.
+  - Đỏ có sẵn trên main, không do làn này (báo lead, tệp của làn khác không sửa): `SocketProtocolTests` 254/282 (28 bài host đời B giả đều
+    "Bầu Cua versions 3012 have no store of no round here": `NoBauCua.Versions` thiếu 3012, mà `NoBauCuaRounds` cũng chưa đáp
+    `IBauCuaBonusCells` mà `BauCuaBonusHosting` ép kiểu); `BanCaGodsMigrationTests` 1/2 (42P01, Cạm bẫy 8).
+  - Riêng bước 3: `AviatorClassicFramesTests` 7/7; bài PG kho ván Classic (`Down`, lệnh của chính mình, `Stake`) trong
+    `AviatorClassicTests` 4/4.
+  - `python -B tools/doc_refs.py`: mọi con trỏ tới nơi.
+  - Kiểm đầu–cuối trên client thật: CHƯA chạy (công tắc 2506 đóng; chờ lead mở sau triển khai).
+- **Đột biến** (mỗi phép đỏ rồi khôi phục bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`):
+  - bước 1: `OrdinaryCrash` không kẹp ⇒ 2 đỏ; trần Sun Phụng 10001 ⇒ 7 đỏ (gồm bản ghi vàng); hũ Classic nhận kho lịch sử của 506 ⇒ đỏ;
+  - bước 2: `PopAsync` ghi tràn thay vì ném lỗi; bộ gác lệnh từ chối thua ở mọi ván nổ (như V203); bộ gác ván bỏ trần của bản; đối soát rút
+    tiền bỏ mệnh đề bản; đối soát ván nổ bỏ mệnh đề bản; `AviatorPopResults` phần trăm `% 10` — đỏ cả sáu;
+  - bước 3: tốc độ đường cong 0,061 (bài `calTimeFly`); `ps` null khi rỗng; `Down` luôn false; `ReadOwnBetsAsync` bỏ lọc người chơi; người
+    kể bỏ `Down` (kể ×1,21–1,25 sau điểm nổ ×1,20); bỏ kiểm `sid` lúc cược; bỏ kiểm `sid` lúc rút; `b` của `100003` lấy tiền thắng — đỏ cả tám.
+  - bài migration V670: lật công tắc 506 ngay trước lần so ⇒ đỏ; bước gieo lật công tắc thành đóng ⇒ đỏ. Ảnh chụp đối soát (chốt có sẵn
+    của main) đỏ trước khi ghi lại.
+- **Cạm bẫy**:
+  1. **plpgsql: `CASE` trong điều kiện `IF` phải đặt trong ngoặc.** Viết trần thì `THEN` của `CASE` bị đọc làm `THEN` của `IF`, câu lệnh bị cắt
+     và báo lỗi cú pháp ở chỗ khác (V670, bộ gác ván).
+  2. **CHECK so khớp tới micro giây + hai lần `clock_timestamp()` = bài chập chờn.** `ck_aviator_round_crash` đòi `crash_at = flying_at +
+     crash_ms`; bài trần của bước 2 ghi hai mốc bằng hai lần đọc đồng hồ, chỉ xanh khi hai lần rơi vào cùng một micro giây. Máy tải nặng ⇒
+     đỏ (23514). Sửa: một lần đọc (`FROM (SELECT clock_timestamp() AS at)`), xanh 7/7 ba lần, commit riêng.
+  3. **Bài đầu–cuối chờ một khung tối đa 15 s; khi đang mở cược mà không ai cược thì không có khung nào được gửi.** Mở cược 15 s ⇒ lần chờ `100005`
+     quá hạn khi vào ngay sau một `100005`. Cửa cược của bài phải ngắn hơn hạn chờ (11 s).
+  4. **Phép đột biến phải hoàn lại được bằng chính chuỗi của nó.** Đột biến `reader.GetBoolean(16)); → false);` khôi phục bằng `false);` khớp
+     71 chỗ ⇒ không hoàn; phép sau chạy chồng lên phép trước. Khôi phục từ bản sao (ghi tệp mới), chạy lại riêng phép sau; công cụ kiểm mã
+     băm năm tệp bị đột biến sau mỗi lượt.
+  5. **Bài migration chụp nguyên một bảng theo game thì vỡ khi làn khác thêm game.** `AviatorClassicMigrationTests` chạy hết luồng sau V670 và
+     so mọi dòng `game_switch`/`jackpot_pool`; rebase lên main có V710 (Bầu Cua Bonus) ⇒ dòng công tắc 3012 lọt vào lần so ⇒ đỏ. Sửa: bảng
+     theo game chỉ so các game đã có trước V670 (đột biến lật công tắc 506 ngay trước lần so ⇒ đỏ). Danh sách migration của
+     `LiveMigrationTests` xếp theo dấu EF: Aviator `…06…` trước Lô Đề MD5 `…07…` trước Bầu Cua Bonus `…09…`.
+  6. Bài Sun Phụng `An_aviator_round_crashes_where_the_admin_set_it_and_where_the_admin_moved_it(json: True)` chập chờn khi máy tải nặng:
+     đỏ ở lượt 70/71 của bước 2 và ở lượt 80/81 trên main `79ddcc94` ("No frame of cmd 900 among the next 64", 2 phút 36 giây); chạy
+     riêng xanh 2/2 cả hai lần; lượt cuối trên `e50bf971` xanh. Có sẵn, không do làn này (lead ghi nhận).
+  7. **Đổi câu SQL của đối soát ⇒ chạy `ReconciliationSnapshotTests`.** Bước 2 thêm mệnh đề theo bản vào hai câu đối soát Aviator (rút tiền
+     trong chuyến bay, ván nổ hũ); ảnh chụp đối soát giữ mã băm từng câu ⇒ đỏ ("line 315 of 715") mà lớp `*Aviator*` không thấy. Ghi lại bằng
+     `RECONCILIATION_SNAPSHOT_WRITE=1`: đúng hai dòng đổi (`SELECT b.id`, `SELECT r.id`), không dòng nào khác.
+  8. **Bài migration gieo dòng bằng kho của hôm nay trên lược đồ cũ: kho đọc bảng của migration sau.** Từ Keno 2415, `GameSwitchStore.SetAsync`
+     đọc trạng thái game cạnh bước lật, câu đọc đó có `game.keno_twenty_of_eighty_round` (V690) ⇒ trên lược đồ trước V670 báo 42P01. Bài
+     V670 mở 506/2506 bằng `GameSwitchStore.ToggleAsync` (chỉ chạm `game.game_switch`); đột biến lật thành đóng ⇒ "The round did not open".
+     `BanCaGodsMigrationTests` của main gieo cùng cách nên đỏ cùng lỗi (báo lead).
+  9. **`--no-build` chạy hiện vật của lần build trước**: golden thành phần host chép ra `bin` lúc build, ảnh chụp đối soát là tệp `.cs` biên
+     dịch vào DLL ⇒ ghi lại rồi chạy `--no-build` vẫn so với bản cũ (đỏ giả). Ghi lại xong phải build lại.
+- **Soát người đọc `jackpot_pop.results`** (lead yêu cầu): chỉ `AviatorHistoryStore` đọc `results[1]`; vai bảng admin không có quyền
+  `SELECT` cột này; đối soát và nén P7b không đọc; `ck_jackpot_pop_results` cho 1..8 phần tử; lệnh `JackpotCommands` của worker in thô mảng.
+  Sảnh loại 506 khỏi lịch sử hũ công khai: khi thêm 2506 vào danh sách hũ công khai thì thêm cả vào chỗ loại đó.
+- **Client** (đề xuất, chưa vá): A1–A3, A6 của hợp đồng §11 giữ nguyên. Thêm một chỗ có thể là A7: `updateCashOutResponse` cộng `ps[n].wm` vào
+  `curTongThang` sau khi đã đặt nó bằng `tWA` (AC), nên nhãn tổng thắng nhảy lên rồi lùi lại ở khung kế. Không mất tiền, chỉ hiển thị;
+  chờ lead quyết có vá không.
+- **Còn lại**: gói 2 (dòng sảnh `{gid:221, b:0, aid:1, J}` khi hũ bật; REST lịch sử cược C7a với suất hũ theo lệnh, xếp hạng C7b có chọn
+  ngày); gói 3 (cần gạt điểm nổ + trang admin 2506, `AutoLose.tsx`); kiểm trên client thật ở cả hai cổng (chưa chạy).
+
 ## 2026-12-16 — Bầu Cua, gói 3 của chat #9: phép tính lại tiền trả giữ cả họ (`BauCuaRoundReturnsFollowItsDiceAndCells`) (nhánh `game/baucuabonus3012`)
 
 - **Việc**: lead gốc gộp gói 2 (cherry-pick `0af0706d` / `b8ec49c1` / `e50bf971`) và duyệt đề xuất của gói đó: bỏ lọc `bonus_gates`, để
