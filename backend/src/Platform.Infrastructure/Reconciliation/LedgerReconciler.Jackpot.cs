@@ -8,7 +8,7 @@ namespace Platform.Infrastructure.Reconciliation;
 // accounts in one transfer referenced to the pop (JackpotPop, pop id) before the round's settlement. Three checks: that
 // transfer is exactly those shares; no shared pop stays unpaid; and (by game, while its bets are kept) everyone with a wallet
 // on the popped gate has its share — that one in the game's own set (Rồng Hổ's in LedgerReconciler.RongHo.cs, Tài Xỉu's in
-// LedgerReconciler.TaiXiu.cs).
+// LedgerReconciler.TaiXiu.cs, Bầu Cua's in LedgerReconciler.BauCua.cs).
 public sealed class JackpotReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>

@@ -156,7 +156,9 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Mọi cược ví ở cửa nổ của ván nổ có đúng một suất người thật, `stake` = tổng cược của người đó ở cửa đó.
 - Tài Xỉu (100), theo phần **khớp** chứ không theo tiền đặt (§13.8): mỗi người thật (`identity.player.kind = 1`) khớp > 0 ở cửa nổ có
   đúng một suất người thật bằng phần khớp đó; không suất người thật nào của kind khác; không người thật nào chỉ hiện như tên khách ảo
-  (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, kiểm khi ván còn giữ cược). Bản của Rồng Hổ: `RongHoPopSharedEveryWalletOnItsGate`.
+  (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, kiểm khi ván còn giữ cược). Bản của Rồng Hổ: `RongHoPopSharedEveryWalletOnItsGate`. Bản
+  của Bầu Cua: `BauCuaPopSharedEveryWalletOnItsGate` (mọi bản, một luật: 2012 chia cho mọi cược ở cửa nổ; 12/16 bản 1 chỉ nổ ván không
+  vị thế nên hai phía đều rỗng; 3012 không có hũ). Nối lần nổ với ván theo cả `id` lẫn `game_id`; ván bị nén thì mất dòng cùng cược.
 
 ## 10. Hiển thị (client)
 

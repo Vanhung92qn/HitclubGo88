@@ -107,6 +107,9 @@ kết quả `FINISH_GAME`, trả thưởng `PAY_MONEY`), bản riêng từng ng�
 Từ 16/12 thêm `BauCuaRoundReturnsFollowItsDiceAndCells`: mỗi ván đã trả, mọi bản, `returned` phải bằng tiền tính lại bằng SQL từ xúc xắc
 đã lưu (và ô thưởng nếu có; tỉ lệ viết trong câu, không đọc `Paytable`). Lý do: trả sai bội số thì lưu và ghi sổ cùng số sai, các phép
 kiểm khác không thấy. Hũ không bao giờ nằm trong `returned` (Mô hình A không đi qua sổ; hũ bản 2 trả bằng giao dịch riêng).
+Cũng 16/12 thêm `BauCuaPopSharedEveryWalletOnItsGate` (docs/THIET-KE-HU.md §9): lần nổ đã nổ, từng người cược cửa nổ có đúng một suất
+người thật bằng tổng cược của mình ở cửa đó, và không suất người thật nào của ai khác. Lý do: chia sót hay chia nhầm cửa thì giao dịch
+hũ vẫn khớp các dòng suất, tiền trả vẫn khớp xí ngầu, chỉ phép này thấy.
 Khi store xong: gửi lead **bảng ván + loại tham chiếu/ký quỹ + nghĩa vị thế** (cược/trả/huỷ/hoàn) để lead đưa vào nén/thống kê P7b.
 
 ### 4.10 Công tắc, vận hành

@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Jackpot;
 using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
@@ -9,7 +10,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // them. Each check reads game.baucua_* against the ledger's own entries in the same snapshot: a bet batch, a settlement or
 // a void commits its rows and its entries together. Each names the round that breaks it. The same shape as Sicbo's checks
 // (LedgerReconciler.Sicbo.cs), with Bầu Cua's tables and kinds. A settled round is held twice: the ledger to the returns its
-// settlement stored; and those returns to its dice and its bonus cells (the Bonus version's, V710), worked out again here.
+// settlement stored; and those returns to its dice and its bonus cells (the Bonus version's, V710), worked out again here. A
+// popped jackpot's real players are held to the bets on its gate (the pool and its payment: LedgerReconciler.Jackpot.cs).
 public sealed class BauCuaReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -26,6 +28,7 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
         new SqlCheck(ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql),
         new SqlCheck(ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql),
         new SqlCheck(ReconciliationCheck.BauCuaRoundReturnsFollowItsDiceAndCells, BauCuaRoundReturnsSql),
+        new SqlCheck(ReconciliationCheck.BauCuaPopSharedEveryWalletOnItsGate, BauCuaPopWalletsSql),
         new SqlCheck(ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql),
     ];
 
@@ -135,6 +138,34 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
            AND (due.unknown > 0 OR p.returned IS DISTINCT FROM due.amount)
          GROUP BY r.id
          ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A popped Bầu Cua jackpot against its round's bets on the popped gate, player by player, both ways: everyone that bet the gate
+    // has a real player's share of exactly its stake there, and no real player's share is of anyone else. Every version by one rule:
+    // 2012's (version 2) shares with every bet on the gate (BauCuaRoundStore.CloseFourReelsJackpotAsync); 16's and 12's (version 1)
+    // pop only a round without a position, so neither side has a row; 3012 has no jackpot. The pop is joined to its round by the
+    // round's id AND game (a jackpot_pop's round_id is of its game's own table). Read while the round is kept: a compaction deletes
+    // the round with its bets (V590), and the pop's shares stay; a kept round whose bets are gone is reported, not passed over.
+    private static readonly string BauCuaPopWalletsSql = $$"""
+        SELECT p.id,
+               format('Bau Cua jackpot pop %s (game %s, round %s, gate %s): player %s bet %s on the gate, its real player''s share holds a stake of %s',
+                      p.id, p.game_id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+          JOIN game.baucua_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+         CROSS JOIN LATERAL (
+               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                 FROM (SELECT bet.player_id, sum(bet.amount) AS staked
+                         FROM game.baucua_bet AS bet
+                        WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                        GROUP BY bet.player_id) AS b
+                 FULL JOIN (SELECT x.player_id, x.stake
+                              FROM game.jackpot_share AS x
+                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
+         WHERE p.status = {{(short)JackpotPopStatus.Popped}}
+           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+         ORDER BY p.id
          LIMIT $1
         """;
 

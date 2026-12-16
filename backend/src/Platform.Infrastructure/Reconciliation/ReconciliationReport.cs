@@ -262,6 +262,14 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck BauCuaRoundReturnsFollowItsDiceAndCells = new(nameof(BauCuaRoundReturnsFollowItsDiceAndCells));
 
+    /// <summary>
+    /// A popped Bầu Cua jackpot shared every player that bet its gate, each with its stake there, and no other real player
+    /// (docs/THIET-KE-HU.md §5; 2012's version 2) — read while the round is kept. The shares' transfer is held to the shares
+    /// (<see cref="JackpotPopPaidItsRealPlayers"/>) and the returns to the dice: a share left out or given to the wrong gate's
+    /// player passes both. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck BauCuaPopSharedEveryWalletOnItsGate = new(nameof(BauCuaPopSharedEveryWalletOnItsGate));
+
     /// <summary>No Bầu Cua round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     public static readonly ReconciliationCheck BauCuaGameKeepsItsSchedule = new(nameof(BauCuaGameKeepsItsSchedule), isOperational: true);
 
