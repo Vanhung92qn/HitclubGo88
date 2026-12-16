@@ -11,8 +11,8 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
-/// pops: Bầu Cua 16 and 12, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Sun Rồng 501, Aviator 506, Rồng Hổ 507, Kỳ Lân 508
-/// and Tài Xỉu 100 (its virtual jackpot, V577: on a side, 1 Tài).
+/// pops: Bầu Cua 16, 12 and 2012, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Sun Rồng 501, Aviator 506 and 2506, Rồng Hổ 507,
+/// Kỳ Lân 508 and Tài Xỉu 100 (its virtual jackpot, V577: on a side, 1 Tài). A gid of no game it pops is refused before all of that.
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
 /// every game production's compose switches on is still asked (Keno's 415 pops through its own page, KenoResultAdmin), Tài Xỉu's
@@ -29,10 +29,12 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     [
         (16, null, 0),
         (12, null, 0),
+        (2012, null, 0),
         (14, 0, 0),
         (427, null, 1),
         (501, null, 1),
         (506, null, 0),
+        (2506, null, 0),
         (507, null, 1),
         (508, null, 0),
         (100, null, 1),
@@ -40,6 +42,18 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>The one game of <see cref="Popped"/> production's compose writes OFF: Tài Xỉu, whose Sunwin client shows no pool.</summary>
     private const short WrittenOff = 100;
+
+    /// <summary>
+    /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Bầu Cua 4 ô (2012) and
+    /// Aviator Classic (2506), whose jackpots wait for the owner.
+    /// </summary>
+    private static readonly short[] NotWritten = [2012, 2506];
+
+    /// <summary>
+    /// The pools that pop through a page of their own, not this one: Keno 415's two jackpots, JP6 and JP8 (V243_keno_jackpot.sql:24-26,
+    /// KenoResultAdmin).
+    /// </summary>
+    private static readonly short[] PoppedElsewhere = [4156, 4158];
 
     public static TheoryData<short, int?, int> Games
     {
@@ -82,24 +96,123 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         Assert.Equal(1, await CountAsync(db, $"SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.asked' AND target = 'game:{gameId}'"));
     }
 
-    /// <summary>
-    /// A gid with no switch written — Tài Xỉu's 100, as a host without its key reads it; a gid no game has — is refused by the switch,
-    /// so it never reaches an ask function (a gid no branch names would reach the default one, Bầu Cua's).
-    /// </summary>
-    [Theory]
-    [InlineData((short)100)]
-    [InlineData((short)999)]
-    public async Task A_gid_without_a_switch_is_refused_before_the_default_ask(short gameId)
+    /// <summary>A game it pops with no switch written — Tài Xỉu's 100, as a host without its key reads it — is refused by the switch.</summary>
+    [Fact]
+    public async Task A_game_without_a_switch_written_is_refused_by_the_switch()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         var actor = await InsertAdminAsync(db);
+        await OpenRoundAsync(db, 100);
         var pops = new JackpotPopAdmin(backoffice, Settings(("Identity:RegistrationOpen", "false")));
 
-        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Disabled), await pops.AskAsync(gameId, 0, null, actor, "smokeadmin", null, Ip, Ct));
-        Assert.Equal(1, await CountAsync(db, $"SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.refused' AND target = 'game:{gameId}' AND detail->>'reason' = 'jackpot_off'"));
-        Assert.Equal(0, await CountAsync(db, $"SELECT count(*) FROM audit.event WHERE action IN ('jackpot.pop.asked', 'jackpot.pop.not_asked') AND target = 'game:{gameId}'"));
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Disabled), await pops.AskAsync(100, 1, null, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(1, await CountAsync(db, "SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.refused' AND target = 'game:100' AND detail->>'reason' = 'jackpot_off'"));
+        Assert.Equal(0, await CountAsync(db, "SELECT count(*) FROM audit.event WHERE action IN ('jackpot.pop.asked', 'jackpot.pop.not_asked') AND target = 'game:100'"));
         Assert.Equal(0, await CountAsync(db, "SELECT count(*) FROM game.jackpot_pop"));
+    }
+
+    /// <summary>
+    /// A gid this panel does not pop — no game has it (999); a game with no pool, its round taking bets (Bầu Cua Bonus 3012) or not
+    /// (Xóc Đĩa Classic 9); a game asked the other way, with a room or without one (14 without its room, 16 and 2506 with one), its round
+    /// taking bets — is refused first, whatever its switch says (on here), sign-up closed: its audit row alone, no ask function reached,
+    /// no jackpot_pop row. It used to reach Bầu Cua's ask, the default one.
+    /// </summary>
+    [Theory]
+    [InlineData((short)999, null)]
+    [InlineData((short)3012, null)]
+    [InlineData((short)9, null)]
+    [InlineData((short)14, null)]
+    [InlineData((short)16, 0)]
+    [InlineData((short)2506, 0)]
+    public async Task A_gid_this_panel_does_not_pop_is_refused_first_whatever_its_switch_with_its_audit_alone(short gameId, int? room)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var actor = await InsertAdminAsync(db);
+        if (gameId is not (999 or 9))
+        {
+            await OpenRoundAsync(db, gameId);
+        }
+
+        Assert.False(JackpotPopAdmin.Pops(gameId, room is not null));
+        var pops = new JackpotPopAdmin(backoffice, Settings(("Identity:RegistrationOpen", "false"), ($"Jackpot:Games:{gameId}:Enabled", "true")));
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.UnknownGame), await pops.AskAsync(gameId, 0, room, actor, "smokeadmin", "unknown", Ip, Ct));
+
+        Assert.Equal(1, await CountAsync(db, $"SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.refused' AND target = 'game:{gameId}' AND detail->>'reason' = 'unknown_game'"));
+        Assert.Equal(1, await CountAsync(db, "SELECT count(*) FROM audit.event"));
+        Assert.Equal(0, await CountAsync(db, "SELECT count(*) FROM game.jackpot_pop"));
+    }
+
+    /// <summary>
+    /// An audit row that cannot be written fails the call — for a gid refused as much as for an ask — and nothing is asked: the refusal
+    /// is never answered without its row (a brake fails closed, CLAUDE.md rule 16), and the ask's row is in the ask's transaction.
+    /// </summary>
+    [Fact]
+    public async Task An_audit_that_cannot_be_written_fails_the_call_and_nothing_is_asked()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var actor = await InsertAdminAsync(db);
+        await OpenRoundAsync(db, 2506);
+        await using (var broken = db.Admin.CreateCommand(
+            """
+            CREATE FUNCTION audit.test_refuse_event() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'the audit is down' USING ERRCODE = 'XX001';
+            END
+            $$;
+            CREATE TRIGGER trg_test_refuse_event BEFORE INSERT ON audit.event FOR EACH ROW EXECUTE FUNCTION audit.test_refuse_event();
+            """))
+        {
+            await broken.ExecuteNonQueryAsync(Ct);
+        }
+
+        var pops = new JackpotPopAdmin(
+            backoffice, Settings(("Identity:RegistrationOpen", "false"), ("Jackpot:Games:999:Enabled", "true"), ("Jackpot:Games:2506:Enabled", "true")));
+        foreach (var gameId in new short[] { 999, 2506 })
+        {
+            var failed = await Assert.ThrowsAsync<PostgresException>(() => pops.AskAsync(gameId, 0, null, actor, "smokeadmin", null, Ip, Ct));
+            Assert.Equal("XX001", failed.SqlState);
+        }
+
+        Assert.Equal(0, await CountAsync(db, "SELECT count(*) FROM game.jackpot_pop"));
+        Assert.Equal(0, await CountAsync(db, "SELECT count(*) FROM audit.event"));
+    }
+
+    /// <summary>
+    /// Bầu Cua's versions with a jackpot, pinned: a new one is added to <see cref="JackpotPopAdmin.BauCuaGameIds"/> on purpose. Every
+    /// pool of the migrated database is popped by this panel or by a page of its own (Keno's), and every Bầu Cua version it pops has
+    /// one; Bầu Cua Bonus (3012) has none, and is not popped.
+    /// </summary>
+    [Fact]
+    public async Task Bau_Cua_versions_with_a_jackpot_are_pinned_and_every_pool_is_popped_somewhere()
+    {
+        Assert.Equal(new short[] { 12, 16, 2012 }, JackpotPopAdmin.BauCuaGameIds.Order());
+
+        await using var db = await fixture.CreateDatabaseAsync();
+        var pools = new List<short>();
+        await using (var read = db.Admin.CreateCommand("SELECT game_id FROM game.jackpot_pool ORDER BY game_id"))
+        await using (var reader = await read.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                pools.Add(reader.GetInt16(0));
+            }
+        }
+
+        // The read saw the pools: those of the games named here among them.
+        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 12, 14, 16, 100, 427, 501, 506, 507, 508, 2012, 2506, 4156, 4158 });
+        foreach (var gameId in pools)
+        {
+            Assert.True(
+                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || PoppedElsewhere.Contains(gameId),
+                $"game.jackpot_pool has game {gameId}, which no admin page pops.");
+        }
+
+        Assert.All(JackpotPopAdmin.BauCuaGameIds, gameId => Assert.Contains(gameId, pools));
+        Assert.DoesNotContain((short)3012, pools);
+        Assert.False(JackpotPopAdmin.Pops(3012, room: false));
     }
 
     /// <summary>Sign-up open says no first, with its own reason, whatever the switch says.</summary>
@@ -146,6 +259,12 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         Assert.Equal("false", settings["Identity:RegistrationOpen"]);
         foreach (var (gameId, _, _) in Popped)
         {
+            if (NotWritten.Contains(gameId))
+            {
+                Assert.False(settings.ContainsKey($"Jackpot:Games:{gameId}:Enabled"));
+                continue;
+            }
+
             Assert.Equal(gameId == WrittenOff ? "false" : "true", settings[$"Jackpot:Games:{gameId}:Enabled"]);
         }
 
@@ -162,7 +281,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         {
             await OpenRoundAsync(db, gameId);
             var result = (await pops.AskAsync(gameId, gate, room, actor, "smokeadmin", null, Ip, Ct)).Result;
-            if (gameId == WrittenOff)
+            if (gameId == WrittenOff || NotWritten.Contains(gameId))
             {
                 Assert.DoesNotContain(gameId, JackpotSwitch.On(compose));
                 Assert.Equal(JackpotPopAskResult.Disabled, result);
@@ -174,7 +293,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
             asked.Add(gameId);
         }
 
-        Assert.Equal(0, await CountAsync(db, $"SELECT count(*) FROM game.jackpot_pop WHERE game_id = {WrittenOff}"));
+        Assert.Equal(0, await CountAsync(db, $"SELECT count(*) FROM game.jackpot_pop WHERE game_id IN ({WrittenOff}, {string.Join(", ", NotWritten)})"));
 
         // Every game switched on but Keno's (its own page and its own check, KenoResultAdmin) was asked here.
         Assert.Equal(JackpotSwitch.On(compose).Where(game => game != 415).Order(), asked.Order());
@@ -192,11 +311,19 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     {
         var sql = gameId switch
         {
-            16 or 12 =>
+            16 or 12 or 3012 =>
                 $"""
                 INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3)
                 VALUES ({gameId}, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
                         now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2)
+                """,
+            // FourReels: its four slot cells drawn at the open, never four alike while it takes bets (V640).
+            2012 =>
+                """
+                INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3,
+                                               reel1, reel2, reel3, reel4)
+                VALUES (2012, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
+                        now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2, 0, 1, 2, 3)
                 """,
             14 =>
                 """
@@ -217,11 +344,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                 INSERT INTO game.sunrong_round (game_id, gn, min_stake, max_stake, opens_at, closes_at, settles_at, ends_at)
                 VALUES (501, 7, 1000, 100000000, now() - interval '2 seconds', now() + interval '20 seconds', now() + interval '50 seconds', now() + interval '57 seconds')
                 """,
-            506 =>
-                """
+            506 or 2506 =>
+                $"""
                 INSERT INTO game.aviator_round (game_id, gn, opens_at, ends_at, crash_to_end_ms, rest_ms, script_seed,
                                                 closes_at, flies_at, status, closed_at, flying_at, crash_ms, crash_rate, crash_at)
-                VALUES (506, 7, now() - interval '20 seconds', now() + interval '100 seconds', 2000, 3000, 42,
+                VALUES ({gameId}, 7, now() - interval '20 seconds', now() + interval '100 seconds', 2000, 3000, 42,
                         now() + interval '10 seconds', now() + interval '12 seconds', 1, NULL, NULL, NULL, NULL, NULL)
                 """,
             507 =>

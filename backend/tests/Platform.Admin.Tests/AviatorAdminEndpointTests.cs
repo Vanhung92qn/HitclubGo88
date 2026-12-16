@@ -13,11 +13,12 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Admin.Tests;
 
 /// <summary>
-/// Aviator's crash lever and board through the REAL endpoints the panel uses (<c>/api/admin/games/{id}/aviator-*</c>), for every version
-/// <see cref="AviatorVersions"/> names, each on its own numbers: its ceiling (Sun Phung ×100, Classic ×900 — ordinary rounds held below its
-/// jackpot) and its curve (when its bird reaches the rate set in flight). A gid of no version is not found, before anything is written.
+/// Aviator's crash lever, board and jackpot ask through the REAL endpoints the panel uses (<c>/api/admin/games/{id}/aviator-*</c>,
+/// <c>/jackpot-pop</c>), for every version <see cref="AviatorVersions"/> names, each on its own numbers: its ceiling (Sun Phung ×100,
+/// Classic ×900 — ordinary rounds held below its jackpot) and its curve (when its bird reaches the rate set in flight); its jackpot asked on
+/// gate 0 alone. A gid of no version is not found, before anything is written.
 /// </summary>
-public sealed class AviatorCrashLeverEndpointTests(PostgresFixture fixture)
+public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -146,12 +147,72 @@ public sealed class AviatorCrashLeverEndpointTests(PostgresFixture fixture)
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'aviator.crash.%'"));
     }
 
-    /// <summary>The admin host of a Hitclub portal over <paramref name="db"/>, sign-up closed (the levers' lab gate).</summary>
-    private static AdminOverDatabase Hitclub(TestDatabase db) => new(
-        db,
-        new FakeTimeProvider(DateTimeOffset.UtcNow),
-        new Dictionary<string, string?> { [Portal.ConfigurationKey] = "hitclub", ["Identity:RegistrationOpen"] = "false" },
-        services: services => services.AddSingleton<IPortalStampReader>(new Stamp("hitclub")));
+    [Fact]
+    public async Task Classic_jackpot_is_refused_while_its_switch_is_off_as_production_leaves_it()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        await world.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), Ct);
+
+        // No switch written for 2506, as production's compose leaves it: refused, nothing asked, the refusal audited.
+        await using var off = Hitclub(db);
+        using var client = await off.SignedInAsync(Ct);
+        using (var refused = await SendAsync(client, off.Csrf, HttpMethod.Post, "/api/admin/games/2506/jackpot-pop", new { gate = 0 }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal("disabled", (string)JsonNode.Parse(await refused.Content.ReadAsStringAsync(Ct))!["error"]!);
+        }
+
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop"));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            "SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.refused' AND target = 'game:2506' AND detail->>'reason' = 'jackpot_off'"));
+    }
+
+    [Fact]
+    public async Task Classic_jackpot_is_asked_on_gate_0_alone_and_a_gid_of_no_game_is_not_found()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var round = await world.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), Ct);
+
+        await using var on = Hitclub(db, ("Jackpot:Games:2506:Enabled", "true"), ("Jackpot:Games:999:Enabled", "true"));
+        using var signedIn = await on.SignedInAsync(Ct);
+        using (var gate1 = await SendAsync(signedIn, on.Csrf, HttpMethod.Post, "/api/admin/games/2506/jackpot-pop", new { gate = 1 }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, gate1.StatusCode);
+        }
+
+        using (var unknown = await SendAsync(signedIn, on.Csrf, HttpMethod.Post, "/api/admin/games/999/jackpot-pop", new { gate = 0 }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        }
+
+        using (var asked = await SendAsync(signedIn, on.Csrf, HttpMethod.Post, "/api/admin/games/2506/jackpot-pop", new { gate = 0, note = "thử" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+            var answer = JsonNode.Parse(await asked.Content.ReadAsStringAsync(Ct))!;
+            Assert.Equal(("asked", round.Gn), ((string)answer["status"]!, (long)answer["gn"]!));
+        }
+
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 2506 AND round_id = {round.Id} AND gate = 0 AND status = 1 AND note = 'thử'"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop"));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            "SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.refused' AND target = 'game:999' AND detail->>'reason' = 'unknown_game'"));
+    }
+
+    /// <summary>The admin host of a Hitclub portal over <paramref name="db"/>, sign-up closed (the levers' lab gate), with <paramref name="more"/> settings.</summary>
+    private static AdminOverDatabase Hitclub(TestDatabase db, params (string Key, string Value)[] more)
+    {
+        var settings = new Dictionary<string, string?> { [Portal.ConfigurationKey] = "hitclub", ["Identity:RegistrationOpen"] = "false" };
+        foreach (var (key, value) in more)
+        {
+            settings[key] = value;
+        }
+
+        return new AdminOverDatabase(
+            db, new FakeTimeProvider(DateTimeOffset.UtcNow), settings, services: services => services.AddSingleton<IPortalStampReader>(new Stamp("hitclub")));
+    }
 
     private static async Task<JsonNode> GetAsync(HttpClient client, string path)
     {
