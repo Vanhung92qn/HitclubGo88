@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Lô Đề MD5 2303: sửa theo soát đối kháng của lead gốc (làn `lode2303`)
+
+- **Việc**: lead gốc soát đối kháng đường tiền của gói `27f8bfa1` (mục dưới). Không có điểm chặn. Bốn mục cần sửa hoặc kiểm, sửa trên
+  cùng nhánh `game/lode2303`.
+- **Nghiệp vụ, mã**:
+  - Mở kỳ (`LoDeMd5Store.OpenAsync`). Trước đây host đã mất lease, hoặc đã quá giờ đóng, vẫn mở được kỳ; `VoidMissed` của host kia
+    rồi huỷ kỳ vừa mở. Giờ câu `UPDATE` (kỳ 0 → 1) và câu `INSERT` (kỳ mở mới) tự hỏi lease (`HeldBy`) và
+    `closes_at > clock_timestamp()` ngay trong câu. Trigger của V680 thêm nhánh 0 → 1: mở khi đã quá `closes_at` ⇒ GAM05.
+  - Huỷ kỳ 0: hàm riêng `LoDeDrawStore.VoidScheduledAsync`, chỉ nhận trạng thái 0 đã tới giờ mở. Câu huỷ chung `VoidAsync` (302/303)
+    về lại câu của main (trạng thái 1, 2). Driver 2303 gọi hàm mới ở cả hai chỗ huỷ.
+    - Câu huỷ chờ khoá dòng xong thì xét lại `WHERE` trên bản mới của dòng (READ COMMITTED). Kỳ được mở trong lúc chờ không bị huỷ,
+      và vé của kỳ đó vẫn được trả thưởng.
+  - Nuôi số (`LoDeMd5Rest.PreBetsAsync`). Trước đây lỗi khi lên lịch kỳ j (`ScheduleAsync`) thành HTTP 500/503, dù các kỳ trước đã
+    thu tiền. Giờ kỳ j và các kỳ sau trả `TRANSACTION_FAILED`, lệnh dừng ở đó, vé đã bán vẫn giữ.
+    - 303 không có ca này: một POST là một vé, kỳ được đọc trước khi bán (`LoDeSieuTocRest.cs:221-225, 258-260`).
+  - Mốc của Nuôi số lấy đồng hồ DB (`LoDeMd5Store.ReadClockAsync`), không lấy đồng hồ host. Host lệch DB thì đếm sai kỳ đầu.
+  - Chỉ mục mới trong V680: `ix_lode_draw_live_md5 (game_id, id) WHERE status IN (0, 1, 2)`.
+    - `ix_lode_draw_live` (V130) chỉ phủ `status IN (1, 2)`. Câu driver 2303 và hai câu đối soát (làn này thêm vế trạng thái 0) hỏi
+      `status IN (0, 1, 2)`, nên PostgreSQL không dùng được chỉ mục đó: `IN (0, 1, 2)` không suy ra `IN (1, 2)`.
+    - Một chỉ mục riêng `status = 0` cũng không giúp: PostgreSQL không tách danh sách `IN` thành BitmapOr.
+- **Số đo** (`LoDeMd5PlanTests`). Dữ liệu: 430.000 kỳ đã huỷ (300.000 kỳ 303, 30.000 kỳ 302, 100.000 kỳ 2303) và 14 kỳ sống.
+  Đơn vị: số dòng `lode_draw` mỗi câu đọc. Bài đòi ≤ 1.000.
+
+  | Câu | Không có chỉ mục mới | Có chỉ mục mới |
+  |---|---|---|
+  | Driver 2303 đọc kỳ sống | 100.013 (`ix_lode_draw_day`) | 13 (Bitmap Heap Scan) |
+  | Đối soát ký quỹ kỳ sống | 430.013 (Seq Scan) | 14 |
+  | Đối soát lịch của game | 430.014 (Seq Scan) | 14 |
+  | Đối soát kỳ đã trả | 0 (đi từ vé) | 0 |
+
+  - Chỉ với kỳ 302/303 (chưa có dòng 2303), hai câu đối soát vẫn Seq Scan (330.014 và 330.015 dòng). Vế trạng thái 0 tự nó gây quét cả
+    bảng, không cần có dòng 2303.
+- **Kiểm** (PG 55497, sau rebase lên main `79ddcc94`): KIEM_CHO
+- **Đột biến** (mỗi phép đỏ đúng bài, khôi phục bằng ghi tệp mới). M2 của mục dưới không còn áp được: câu huỷ kỳ 0 nay là câu riêng,
+  M2b thay nó.
+  - M2b: câu huỷ kỳ 0 nhận trạng thái 1 thay vì 0 ⇒ 3 bài kho và bài huỷ của driver đỏ.
+  - M12: câu mở kỳ không hỏi lease ⇒ host đã mất lease vẫn mở được kỳ, bài "mở chờ khoá dòng" đỏ (được kỳ, không được `null`).
+  - M13: câu mở kỳ không hỏi `closes_at` ⇒ cùng bài đỏ (trigger ném GAM05 thay vì câu trả `null`).
+  - M14: bỏ nhánh 0 → 1 quá giờ đóng của trigger ⇒ bài đỏ ở chỗ `UPDATE` thẳng phải ném GAM05.
+  - M15: câu huỷ kỳ 0 nhận cả kỳ đang mở ⇒ bài "huỷ chờ khoá dòng" đỏ.
+  - M16: Nuôi số chỉ bắt `TimeoutException` khi lên lịch ⇒ bài "kỳ không lên lịch được" đỏ (HTTP 500).
+  - M17: bỏ `ix_lode_draw_live_md5` ⇒ `LoDeMd5PlanTests` đỏ.
+  - M18: mốc Nuôi số lấy đồng hồ host ⇒ bài "đồng hồ DB" đỏ (host lệch +30 phút).
+- **Cạm bẫy**:
+  - `ExecuteScalar` đọc `timestamptz` ra `DateTime`, ép sang `DateTimeOffset` ném lỗi ⇒ bài Nuôi số được 500. Đọc bằng
+    `GetFieldValue<DateTimeOffset>`.
+  - Bài số đo seed bằng vai chủ, tắt trigger. Bài đòi đúng số dòng đã seed, để chứng minh câu đã nhìn thấy dữ liệu.
+
 ## 2026-12-16 — Lô Đề Siêu Tốc MD5 (2303): bản `Md5` của họ Lô Đề trên đời B (làn `lode2303`)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` chat #7, plan lead gốc duyệt 16/12): game 2303 ← client 1005 (`mn_1005`), hợp đồng
