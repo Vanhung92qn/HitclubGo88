@@ -141,6 +141,21 @@ internal sealed partial class BauCuaJackpot
             [.. item.Winners.Select(winner => new BauCuaJackpotWinnerShown(winner.DisplayName, winner.Won, winner.Stake))]))], count);
     }
 
+    /// <summary>
+    /// The version's newest pops as they were decided — each with its round, its gate, its amount and time — and their largest
+    /// shares (FourReels' 1415, docs/cong/go88/HOP-DONG-BAU-CUA.md §10): none while the jackpot is off.
+    /// </summary>
+    public async Task<IReadOnlyList<(JackpotPop Pop, IReadOnlyList<JackpotShare> Winners)>> PopsAsync(int limit, CancellationToken cancellationToken)
+    {
+        if (!On)
+        {
+            return [];
+        }
+
+        var (items, _) = await _database.BackgroundAsync(token => _store.ReadHistoryAsync(_gameId, limit, 0, token), cancellationToken);
+        return items;
+    }
+
     // A narrator's read that failed or took past ReadBudget: logged at most once a window, and the round goes on without it.
     // The host stopping is no such failure: it ends the narration as before.
     private bool Unread(Exception exception, string what, CancellationToken cancellationToken)

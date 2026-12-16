@@ -884,5 +884,7 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 )
 | kết quả của một lần nổ 2012 (ba xí ngầu như đã rút hay đã ép, rồi bốn ô = con của cửa nổ: bảy số) / bốn ô của một ván trong kho ván (hai cuộn Lộc Thú, hay bốn ô của 2012) | `BauCuaJackpotPattern.ResultsOf` / `BauCuaReels` (`Third`, `Fourth`, `Of`, `Animals`) | | các bản Bầu Cua chia hũ cho người thật (hũ bản 2: ví cược cửa nổ không huỷ lệnh nổ) / khoá ván của bản bốn ô (lệnh nổ chỉ đặt bốn ô, không đụng xí ngầu) | `BauCuaJackpotAsker` (`sharingGames`) / `BauCuaRoundStore.Layout` (`ReelLayout.Four`) |
 )
+| phòng Bầu Cua đời B (2012: game nhà cái, người kể, người xem của một socket) / bảng `eid` đời B ↔ cửa của họ (0 Bầu, 1 Cua, 2 Tôm, 3 Cá, 4 Gà, 5 Nai; một chỗ cho mọi ô mang con) | `BauCuaFourReelsGame` · `BauCuaFourReelsNarrator` · `BauCuaFourReelsWatcher` / `BauCuaFourReelsWire.EidOf` · `GateOf` | | khung đời B của phòng (`202`, `1404`, `1400`, `1409`, `1401`, `1407` có `jpl[0]`, `1415`, đóng phòng `[4,true,2,…]`) / các lần nổ cho `1415` | `BauCuaFourReelsFrames` / `BauCuaJackpot.PopsAsync` |
+)
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

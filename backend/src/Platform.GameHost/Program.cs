@@ -2,6 +2,7 @@ using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.BauCua.Classic;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.BanCa;
@@ -82,6 +83,8 @@ IGameHostModule[] modules =
     new Cc30Module(),
     new BauCuaLocThuModule(),
     new BauCuaClassicModule(),
+    // The generation-B clients' Bầu Cua (2012): on every host, its switch closed until the owner opens it.
+    new BauCuaFourReelsModule(),
     new XocDiaTuLinhModule(),
     new XocDiaClassicModule(),
     // The generation-B clients' Xóc Đĩa (2009): on every host, its switch closed until the owner opens it.
