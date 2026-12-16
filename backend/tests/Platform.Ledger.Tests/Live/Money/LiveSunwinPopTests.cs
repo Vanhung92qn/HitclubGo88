@@ -7,12 +7,16 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.Live.Money;
 
 /// <summary>
-/// Sunwin's own jackpot pops (docs/THIET-KE-LIVE.md §5.15, live-core-7; the owner's choice (b) of 13/11): the worker records every pop of
-/// 305 and 306 the mirror holds — by the games' own rules, whatever our table did — once, for ever, a capped page at a time, a late result
-/// caught by the overlap; the lanes read them newest first with what our table shared on them. On a real PostgreSQL, as the runtime role.
+/// The Dealer's own jackpot pops (docs/THIET-KE-LIVE.md §5.15, live-core-7; the owner's choice (b) of 13/11): the worker records every pop of
+/// the jackpot games (<see cref="LiveJackpotStore.Games"/>) the mirror holds — by the games' own rules, whatever our table did — once, for
+/// ever, a capped page at a time, a late result caught by the overlap; the lanes read them newest first with what our table shared on them.
+/// Here Tài Xỉu Jackpot (327): three faces, its slot's pair, the pool the amount at the result. On a real PostgreSQL, as the runtime role.
 /// </summary>
 public sealed class LiveSunwinPopTests(PostgresFixture fixture)
 {
+    /// <summary>Tài Xỉu Jackpot, a jackpot game of <see cref="LiveJackpotStore.Games"/>.</summary>
+    private const short Game = 327;
+
     private static readonly LiveRulesCatalog Catalog = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -21,23 +25,23 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
     public async Task Every_pop_the_mirror_holds_is_recorded_once_by_the_games_rules_whether_or_not_our_table_had_a_round()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        // 305: 1 no pop · 2 pops (both amounts) · 3 still open · 4 no jackpot result recorded · 5 pops (the open's amount alone) · 6 unreadable.
-        await DealerAsync(db, 305, 1, "345", "3,4", 500_000, 500_000);
-        await DealerAsync(db, 305, 2, "333", "3,3", 500_000, 500_000);
-        await DealerAsync(db, 305, 3, null, null, 600_000, null);
-        await DealerAsync(db, 305, 4, "666", null, 600_000, 600_000);
-        await DealerAsync(db, 305, 5, "666", "6,6", 700_000, null);
-        await DealerAsync(db, 305, 6, "x", "1,1", 700_000, 700_000);
-        // 306: 10 pops on face 2 (four red, and four red won) · 11 no pop · 12 four alike faces the rules called a pop, Sunwin's no (prod 2586621, 13/11).
-        await DealerAsync(db, 306, 10, "4", "2,2,2,2", 900_000, 900_000);
-        await DealerAsync(db, 306, 11, "2", "5,3,2,1", 900_000, 900_000);
-        await DealerAsync(db, 306, 12, "3", "3,3,3,3", 900_000, 900_000, sunwinPopped: false);
+        // 1 no pop · 2 pops (both amounts) · 3 still open · 4 no jackpot result recorded · 5 pops (the result's amount alone) · 6 unreadable.
+        await DealerAsync(db, Game, 1, "3,4,5", "3,4", 500_000, 500_000);
+        await DealerAsync(db, Game, 2, "1,1,1", "1,1", 500_000, 500_000);
+        await DealerAsync(db, Game, 3, null, null, 600_000, null);
+        await DealerAsync(db, Game, 4, "6,6,6", null, 600_000, 600_000);
+        await DealerAsync(db, Game, 5, "6,6,6", "6,6", null, 700_000);
+        await DealerAsync(db, Game, 6, "x", "1,1", 700_000, 700_000);
+        // 10 pops · 11 no pop · 12 a pair the rules call a pop, the Dealer's no (live-core-8: its word first).
+        await DealerAsync(db, Game, 10, "1,1,1", "1,1", 900_000, 900_000);
+        await DealerAsync(db, Game, 11, "2,3,4", "5,3", 900_000, 900_000);
+        await DealerAsync(db, Game, 12, "6,6,6", "6,6", 900_000, 900_000, sunwinPopped: false);
         var recorder = Recorder(db);
 
         Assert.Equal(3, await recorder.RecordAsync(Ct));
 
         Assert.Equal(
-            [$"305 2 {Gates(305, "333", "3,3")} 500000 333 3,3", $"305 5 {Gates(305, "666", "6,6")} 700000 666 6,6", $"306 10 {Gates(306, "4", "2,2,2,2")} 900000 4 2,2,2,2"],
+            [$"327 2 {Gates("1,1,1", "1,1")} 500000 1,1,1 1,1", $"327 5 {Gates("6,6,6", "6,6")} 700000 6,6,6 6,6", $"327 10 {Gates("1,1,1", "1,1")} 900000 1,1,1 1,1"],
             await RowsAsync(db));
         // Its time is the result's as the database recorded it; its opening the Dealer's.
         Assert.Equal(0L, await db.ScalarAsync<long>(
@@ -48,7 +52,7 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
 
         // Read again (the overlap): nothing more. The open round's result comes in late, a pop: the next pass records it.
         Assert.Equal(0, await recorder.RecordAsync(Ct));
-        await ResultAsync(db, 305, 3, "222", "2,2");
+        await ResultAsync(db, Game, 3, "1,1,1", "1,1");
         Assert.Equal(1, await recorder.RecordAsync(Ct));
         // A restarted worker reads from behind its newest pop: nothing twice.
         Assert.Equal(0, await Recorder(db).RecordAsync(Ct));
@@ -76,8 +80,8 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
         await using (var rounds = db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture,
             $"""
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
-            SELECT 305, g, 2, now(), now(), 60,
-                   CASE WHEN g IN (10, {backlog + 40}) THEN '111' ELSE '345' END, now(), now(),
+            SELECT 327, g, 2, now(), now(), 60,
+                   CASE WHEN g IN (10, {backlog + 40}) THEN '1,1,1' ELSE '3,4,5' END, now(), now(),
                    CASE WHEN g IN (10, {backlog + 40}) THEN '1,1' ELSE '1,2' END, g IN (10, {backlog + 40})
               FROM generate_series(1, {backlog + 50}) AS g
             """)))
@@ -87,9 +91,9 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
 
         var recorder = Recorder(db);
         Assert.Equal(1, await recorder.RecordAsync(Ct));
-        Assert.Equal(["305 10"], await SessionsAsync(db));
+        Assert.Equal(["327 10"], await SessionsAsync(db));
         Assert.Equal(1, await recorder.RecordAsync(Ct));
-        Assert.Equal(["305 10", $"305 {backlog + 40}"], await SessionsAsync(db));
+        Assert.Equal(["327 10", $"327 {backlog + 40}"], await SessionsAsync(db));
     }
 
     [Fact]
@@ -98,46 +102,46 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         foreach (var session in new long[] { 21, 22, 23 })
         {
-            await DealerAsync(db, 305, session, "555", "5,5", 800_000 + session, 800_000 + session);
+            await DealerAsync(db, Game, session, "1,1,1", "1,1", 800_000 + session, 800_000 + session);
         }
 
-        await DealerAsync(db, 305, 24, "123", "1,2", 900_000, 900_000);
+        await DealerAsync(db, Game, 24, "1,2,3", "1,2", 900_000, 900_000);
         Assert.Equal(3, await Recorder(db).RecordAsync(Ct));
         // Our table had a round on 22 and shared it: two players and a guest.
         await using (var ours = db.Admin.CreateCommand(
             """
             INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason)
-            VALUES (305, 22, 4242, '{2,1}', '555', '5,5', 800022, 300, 600000, 0);
+            VALUES (327, 22, 4242, '{2,1}', '1,1,1', '1,1', 800022, 300, 600000, 0);
             INSERT INTO game.live_jackpot_share (game_id, session_id, wallet, person_id, name, stake, won)
-            VALUES (305, 22, true, 1, 'alice', 100, 266674), (305, 22, true, 2, 'bob', 125, 333348), (305, 22, false, 7, 'khach7', 75, 200000);
+            VALUES (327, 22, true, 1, 'alice', 100, 266674), (327, 22, true, 2, 'bob', 125, 333348), (327, 22, false, 7, 'khach7', 75, 200000);
             """))
         {
             await ours.ExecuteNonQueryAsync(Ct);
         }
 
         var store = new LiveJackpotStore(db.App, db.Ledger, Catalog);
-        var first = await store.ReadSunwinPopsAsync(305, 0, 2, 2, Ct);
+        var first = await store.ReadSunwinPopsAsync(Game, 0, 2, 2, Ct);
 
         Assert.Equal(3, first.Total);
         Assert.Equal([23L, 22L], first.Pops.Select(p => p.SessionId));
         Assert.Null(first.Pops[0].Ours);
-        Assert.Equal((800_023L, "555", "5,5"), (first.Pops[0].Jackpot!.Value, first.Pops[0].ResultRaw, first.Pops[0].JackpotRaw));
+        Assert.Equal((800_023L, "1,1,1", "1,1"), (first.Pops[0].Jackpot!.Value, first.Pops[0].ResultRaw, first.Pops[0].JackpotRaw));
         var shared = first.Pops[1].Ours;
         Assert.NotNull(shared);
         Assert.Equal((4242L, LiveJackpotReason.Shared, 600_000L), (shared.RoundId, shared.Reason, shared.Paid));
         // At most the shares asked, largest first.
         Assert.Equal([2L, 1L], shared.Shares.Select(s => s.PersonId));
-        var second = await store.ReadSunwinPopsAsync(305, 2, 2, 25, Ct);
+        var second = await store.ReadSunwinPopsAsync(Game, 2, 2, 25, Ct);
         Assert.Equal((3, 21L), (second.Total, second.Pops.Single().SessionId));
-        Assert.Empty((await store.ReadSunwinPopsAsync(306, 0, 10, 25, Ct)).Pops);
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadSunwinPopsAsync(305, 0, LiveJackpotStore.MostSunwinPopsPerPage + 1, 25, Ct));
+        Assert.Empty((await store.ReadSunwinPopsAsync(324, 0, 10, 25, Ct)).Pops);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadSunwinPopsAsync(Game, 0, LiveJackpotStore.MostSunwinPopsPerPage + 1, 25, Ct));
     }
 
     private static LiveSunwinPopRecorder Recorder(TestDatabase db) =>
         new(db.App, Catalog, TimeProvider.System, NullLogger<LiveSunwinPopRecorder>.Instance);
 
-    private static string Gates(short game, string result, string jackpot) =>
-        string.Join(",", ((ILiveJackpotRules)Catalog.RulesOf(game)!).PoppedGates(result, jackpot)!.Distinct().Order());
+    private static string Gates(string result, string jackpot) =>
+        string.Join(",", ((ILiveJackpotRules)Catalog.RulesOf(Game)!).PoppedGates(result, jackpot)!.Distinct().Order());
 
     /// <summary>
     /// A Dealer round as the feed leaves it: open (no result), or with its result, jackpot result, amounts and Sunwin's own word on whether it

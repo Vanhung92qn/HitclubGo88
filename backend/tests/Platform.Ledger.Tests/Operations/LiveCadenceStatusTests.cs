@@ -14,7 +14,7 @@ namespace Platform.Ledger.Tests.Operations;
 /// </summary>
 public sealed class LiveCadenceStatusTests(PostgresFixture fixture)
 {
-    private const short Live = 305;
+    private const short Live = 321;
 
     private const short TaiXiu = 100;
 

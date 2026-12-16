@@ -57,7 +57,7 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A jackpot game's driver (§5.14): it keeps what the table showed of its guests in the close, and decides a Sunwin pop — paying the
+    /// A jackpot game's driver (§5.14): it keeps what the table showed of its guests in the close, and decides a pop — paying the
     /// players — BEFORE the round's settlement, by itself.
     /// </summary>
     [Fact]
@@ -65,34 +65,34 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LiveWorld.CreateAsync(db, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(305, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(327, open: true, "the tests", "open for the tests", Ct));
         var catalog = new LiveWorld.TestCatalog(new JackpotRules());
         var store = new LiveBetStore(db.App, db.Ledger, catalog, TimeProvider.System);
         var mirror = new LiveRoundStore(db.App);
         var alice = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = new LiveRoundDriver(
-            store, 305, LiveWorld.Timing, TimeProvider.System, NullLogger.Instance, "host-a", LeaseTiming.Production,
+            store, 327, LiveWorld.Timing, TimeProvider.System, NullLogger.Instance, "host-a", LeaseTiming.Production,
             new LiveJackpotStore(db.App, db.Ledger, catalog), new Guests());
         driver.Start();
 
         await using (var open = db.Admin.CreateCommand(
-            "INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES (305, 8, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)"))
+            "INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES (327, 8, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)"))
         {
             await open.ExecuteNonQueryAsync(Ct);
         }
 
-        await mirror.RecordJackpotAsync(305, 8, new LiveJackpotSighting(Amount: 1_000_000), Ct);
+        await mirror.RecordJackpotAsync(327, 8, new LiveJackpotSighting(Amount: 1_000_000), Ct);
         driver.Wake();
-        var round = await UntilAsync(() => store.ReadRoundOfSessionAsync(305, 8, Ct), r => r is { Status: LiveBetRoundStatus.Open });
+        var round = await UntilAsync(() => store.ReadRoundOfSessionAsync(327, 8, Ct), r => r is { Status: LiveBetRoundStatus.Open });
         var request = LiveWorld.Request(alice, (LiveWorld.A, 10_000));
         Assert.Equal(LiveBetFate.Taken, (await store.PostBetBatchAsync(LiveWorld.Batch(round!.Id, request), Ct)).Answers[request.RequestId].Fate);
 
         await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(2), Ct);
         await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
         Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_guest_stake WHERE round_id = {round.Id}"));
-        await mirror.RecordJackpotAsync(305, 8, new LiveJackpotSighting(AmountAtResult: 1_000_000, Raw: "3,3"), Ct);
-        // Sunwin itself says it popped (1956's isJackpot): a pop needs it (live-core-8).
-        await mirror.SettleAsync(305, 8, "A", null, null, "3,3", true, DateTimeOffset.UtcNow, Ct);
+        await mirror.RecordJackpotAsync(327, 8, new LiveJackpotSighting(AmountAtResult: 1_000_000, Raw: "3,3"), Ct);
+        // The Dealer's table itself says it popped (the mirror's is_jackpot): a pop needs it (live-core-8).
+        await mirror.SettleAsync(327, 8, "A", null, null, "3,3", true, DateTimeOffset.UtcNow, Ct);
         driver.Wake();
         await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Settled });
 
@@ -103,12 +103,12 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
         await driver.DrainAsync(Ct);
     }
 
-    /// <summary>305 by the tests' rules: LiveWorld's gates and returns, the jackpot popping on the winning gate for "3,3".</summary>
+    /// <summary>Tài Xỉu C5 Jackpot 327 by the tests' rules: LiveWorld's gates and returns, the jackpot popping on the winning gate for "3,3".</summary>
     private sealed class JackpotRules : Platform.Core.Live.ILiveRules, Platform.Core.Live.ILiveJackpotRules
     {
-        private readonly LiveWorld.TestRules _rules = new(0, 305);
+        private readonly LiveWorld.TestRules _rules = new(0, 327);
 
-        public short GameId => 305;
+        public short GameId => 327;
 
         public IReadOnlyList<short> Gates => _rules.Gates;
 
@@ -128,10 +128,10 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
         public string ResultWords(string resultRaw) => resultRaw;
     }
 
-    /// <summary>The table of 305 as the tests see it: one guest on A at every close.</summary>
+    /// <summary>The table of 327 as the tests see it: one guest on A at every close.</summary>
     private sealed class Guests : ILiveShownStakes
     {
-        public short GameId => 305;
+        public short GameId => 327;
 
         public IReadOnlyList<LiveShownStake>? AtClose(long sessionId) => [new(3, "khach3", LiveWorld.A, 10_000)];
     }
@@ -182,7 +182,7 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
             ["Live:Betting:Games:321:VoidAfter"] = "00:15:00",
         });
 
-        Assert.Equal(new LiveRoundTiming(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(10)), options.TimingOf(305));
+        Assert.Equal(new LiveRoundTiming(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(10)), options.TimingOf(322));
         Assert.Equal(new LiveRoundTiming(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(15)), options.TimingOf(321));
     }
 

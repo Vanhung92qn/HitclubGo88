@@ -9,7 +9,7 @@ using static Platform.Ledger.Tests.Live.Money.LiveWorld;
 namespace Platform.Ledger.Tests.Live;
 
 /// <summary>
-/// The fake Dealer (LiveFakeFeed, docs/THIET-KE-LIVE.md §6.5): written only where it is allowed and no feed runs; its rounds take session
+/// The fake Dealer (LiveFakeFeed, docs/THIET-KE-LIVE.md §6.5): written only where it is allowed and no relay runs; its rounds take session
 /// ids from the fake range, under 2^53; written through the mirror's own store, a fake round is a round the money layer opens, takes bets on
 /// and settles like any other.
 /// </summary>
@@ -20,13 +20,13 @@ public sealed class LiveFakeFeedTests(PostgresFixture fixture)
     [Theory]
     [InlineData(null, null, false)]
     [InlineData("false", null, false)]
-    [InlineData("true", "true", false)]
-    [InlineData("true", "false", true)]
+    [InlineData("true", "Relay", false)]
+    [InlineData("true", "Off", true)]
     [InlineData("true", null, true)]
-    public void A_fake_round_is_written_only_where_it_is_allowed_and_no_feed_runs(string? allowed, string? liveEnabled, bool written)
+    public void A_fake_round_is_written_only_where_it_is_allowed_and_no_relay_runs(string? allowed, string? mode, bool written)
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { [LiveFakeFeed.AllowedKey] = allowed, ["Live:Enabled"] = liveEnabled })
+            .AddInMemoryCollection(new Dictionary<string, string?> { [LiveFakeFeed.AllowedKey] = allowed, ["Live:Mode"] = mode })
             .Build();
 
         Assert.Equal(written, LiveFakeFeed.Refusal(configuration) is null);

@@ -515,18 +515,17 @@ public sealed class LiveBetStoreTests(PostgresFixture fixture)
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Đợt Live 2 (V450, live-core-10): the four new games plug into the money layer as it is
+    // Đợt Live 2 (V450, live-core-10): the new games plug into the money layer as it is
     // -----------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Each of the four games V450 brings — Volta 313, Volta S 325, Baccarat Long Bảo C5 328, Roulette C5 435 — runs the money
+    /// Each game V450 brings and this repository keeps — Volta 313, Baccarat Long Bảo C5 328, Roulette C5 435 (Volta S 325 went with V736) — runs the money
     /// layer through the runtime role exactly as the nine: its lease and switch are there, the Dealer's round enters the mirror, our
     /// round opens on it, a bet is taken in one transaction and the settlement pays on the Dealer's result. Before V450 the
     /// database refused each of them (ck_live_round_game, ck_live_bet_round_game).
     /// </summary>
     [Theory]
     [InlineData(313)]
-    [InlineData(325)]
     [InlineData(328)]
     [InlineData(435)]
     public async Task Each_new_live_game_opens_takes_a_bet_and_pays_through_the_runtime_role(short game)

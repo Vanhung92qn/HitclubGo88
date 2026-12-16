@@ -17,7 +17,7 @@ public sealed class LiveGamesTests
 
         Assert.Equal([.. LiveFakeFeed.Games.Order()], host);
         Assert.Equal(host.Length, host.Distinct().Count());
-        // The nine, Đợt Live 2's four (V450) and the gen-B portals' two (2305, 2306: V587).
-        Assert.Equal(15, host.Length);
+        // The nine and Đợt Live 2's four (V450) but Sunwin's own four (305, 306, 325, 329: V736), and the gen-B portals' two (2305, 2306: V587).
+        Assert.Equal(11, host.Length);
     }
 }

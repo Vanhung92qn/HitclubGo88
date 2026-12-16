@@ -173,11 +173,11 @@ public sealed class RetiredNamesTests
         ("LiveRelayTimings", "the relay's emitter: Hitclub/Go88 only receive, the Sunwin stack serves (cleanup 2G)"),
         ("LiveRelayGate", "the relay's emitter: Hitclub/Go88 only receive, the Sunwin stack serves (cleanup 2G)"),
         ("VoltaBalanceRules", "Volta S (325), a Sunwin-only Live game (cleanup 2G)"),
-        ("XocDiaC5JackpotRules", "Xoc Dia Hu (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
-        ("XocDiaC5JackpotSlot", "Xoc Dia Hu (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
-        ("XocDiaC5JackpotConfig", "Xoc Dia Hu (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
-        ("XocDiaC5GuestFollower", "Xoc Dia Hu (329)'s guests on the jackpot pot, gone with 329 (cleanup 2G)"),
-        ("C5JackpotShape", "Xoc Dia Hu (329)'s jackpot slots, gone with 329 (cleanup 2G)"),
+        ("XocDiaC5JackpotRules", "Xoc Dia Jackpot (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
+        ("XocDiaC5JackpotSlot", "Xoc Dia Jackpot (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
+        ("XocDiaC5JackpotConfig", "Xoc Dia Jackpot (329), a Sunwin-only Live game; the C5 lane keeps 321 (cleanup 2G)"),
+        ("XocDiaC5GuestFollower", "Xoc Dia Jackpot (329)'s guests on the jackpot pot, gone with 329 (cleanup 2G)"),
+        ("C5JackpotShape", "Xoc Dia Jackpot (329)'s jackpot slots, gone with 329 (cleanup 2G)"),
         ("LivePlayerPaths", "the Sunwin source's self-hosted player pages, gone with the source side (cleanup 2G)"),
     ];
 
@@ -277,9 +277,9 @@ public sealed class RetiredNamesTests
         ("backend/src/Platform.Protocol/XocDia/Live", "Xoc Dia Live (306), a Sunwin-only Live game (cleanup 2G)"),
         ("backend/src/Games.Volta/Balance", "Volta S (325), a Sunwin-only Live game (cleanup 2G)"),
         ("backend/src/Platform.GameHost/Games/Volta/Balance", "Volta S (325), a Sunwin-only Live game (cleanup 2G)"),
-        ("backend/src/Games.XocDia/C5Jackpot", "Xoc Dia Hu (329), a Sunwin-only Live game (cleanup 2G)"),
-        ("backend/src/Platform.GameHost/Games/XocDia/C5Jackpot", "Xoc Dia Hu (329), a Sunwin-only Live game (cleanup 2G)"),
-        ("backend/src/Platform.Infrastructure/Games/XocDia/C5Jackpot", "Xoc Dia Hu (329), a Sunwin-only Live game (cleanup 2G)"),
+        ("backend/src/Games.XocDia/C5Jackpot", "Xoc Dia Jackpot (329), a Sunwin-only Live game (cleanup 2G)"),
+        ("backend/src/Platform.GameHost/Games/XocDia/C5Jackpot", "Xoc Dia Jackpot (329), a Sunwin-only Live game (cleanup 2G)"),
+        ("backend/src/Platform.Infrastructure/Games/XocDia/C5Jackpot", "Xoc Dia Jackpot (329), a Sunwin-only Live game (cleanup 2G)"),
         ("backend/src/Platform.Infrastructure/Games/Live/Volta", "the Volta feed, a part of the Live source side (cleanup 2G)"),
     ];
 

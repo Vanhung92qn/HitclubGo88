@@ -70,7 +70,7 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
             }
 
             Assert.Equal(
-                "321:1 seen=1 locked=- recorded=41; 435:2 seen=2 locked=28 recorded=-; 435:3 seen=3 locked=29 recorded=46 | 313 frame=5 jackpot=5",
+                "321:1 seen=1 locked=- recorded=41; 435:2 seen=2 locked=28 recorded=-; 435:3 seen=3 locked=29 recorded=46 | 313 frame=4 jackpot=5",
                 await InstantsAsync(db, past));
         }
     }

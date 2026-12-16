@@ -45,7 +45,6 @@ public sealed partial class PortalNeutralityTests
     /// <summary>Live sources named as a portal is (CLAUDE.md §9: "nguồn live"), by file and literal.</summary>
     private static readonly (string File, string Literal)[] LiveSources =
     [
-        ("backend/src/Platform.Infrastructure/Games/Live/SunwinLiveProvider.cs", "Sunwin"),
         ("backend/src/Platform.Infrastructure/Games/Live/Hit/HitLiveProvider.cs", "HITCLUB"),
     ];
 

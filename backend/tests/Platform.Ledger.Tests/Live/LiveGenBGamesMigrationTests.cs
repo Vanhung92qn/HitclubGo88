@@ -19,6 +19,12 @@ public sealed class LiveGenBGamesMigrationTests(PostgresFixture fixture)
     /// <summary>V587 itself: the CHECKs widened NOT VALID, V588 still to come.</summary>
     private const string V587 = "20261214040000_LiveGenBGames";
 
+    /// <summary>
+    /// V588, where the first test stops: later migrations ask more of these rows (V736 refuses a live betting round of the games it
+    /// removes), and what this test proves is V587 and V588's.
+    /// </summary>
+    private const string V588 = "20261214041000_LiveGenBGamesValidate";
+
     private const string CheckViolation = "23514";
 
     /// <summary>The four CHECKs, as "name=valid" joined by ',' in the names' order.</summary>
@@ -141,7 +147,8 @@ public sealed class LiveGenBGamesMigrationTests(PostgresFixture fixture)
                     var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(owner, statement));
                     Assert.Equal((CheckViolation, check), (refused.SqlState, refused.ConstraintName));
                 }
-            });
+            },
+            V588);
     }
 
     /// <summary>

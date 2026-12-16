@@ -175,10 +175,11 @@ public sealed class LiveTipTests(PostgresFixture fixture)
         Assert.Equal(0, await CountAsync(db, "game.live_tip"));
     }
 
-    /// <summary>Đợt Live 2's four (V450, live-core-10) tip as the nine do: their switch open, V385's CHECK lets the tip in.</summary>
+    /// <summary>
+    /// Đợt Live 2's games (V450, live-core-10) tip as the nine do: their switch open, V385's CHECK lets the tip in. Volta S 325 went with V736.
+    /// </summary>
     [Theory]
     [InlineData(313)]
-    [InlineData(325)]
     [InlineData(328)]
     [InlineData(435)]
     public async Task A_tip_of_each_new_live_game_is_taken(short game)

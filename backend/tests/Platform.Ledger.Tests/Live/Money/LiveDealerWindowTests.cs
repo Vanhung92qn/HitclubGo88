@@ -76,8 +76,6 @@ public sealed class LiveDealerWindowTests(PostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData(305, 35)]    // Sunwin Tài Xỉu Live
-    [InlineData(306, 30)]    // Sunwin Xóc Đĩa Live
     [InlineData(313, null)]  // Volta: a close, no window
     [InlineData(321, 30)]    // C5
     [InlineData(2305, 48)]   // HITCLUB on the portals (generation-B Tài Xỉu Live, V587)

@@ -4,10 +4,9 @@ using Platform.Infrastructure.Games.Live.Money;
 namespace Platform.Ledger.Tests.Live.Money;
 
 /// <summary>
-/// After the C5 jackpot's steps B1 and B2 (the owner, 2026-11-17 and 2026-11-18: shared as 305/306), Baccarat 324, Tài Xỉu JP 327 and the
-/// two-tier Xóc Đĩa JP 329 PAY their pops like Sunwin 305/306 — their rules are <see cref="ILiveJackpotRules"/> and the money tables' game
-/// checks are widened to them (V434, V435). Every jackpot game of <see cref="LiveJackpotStore.Games"/> now pays; a game that joins it later
-/// (shown first, paid later, as 329 was) starts on the shown-only side of this guard.
+/// After the C5 jackpot's step B1 (the owner, 2026-11-17: shared as Sunwin's own Live tables were), Baccarat 324 and Tài Xỉu JP 327 PAY their
+/// pops — their rules are <see cref="ILiveJackpotRules"/> and the money tables' game checks are widened to them (V434). Every jackpot game of
+/// <see cref="LiveJackpotStore.Games"/> pays; a game that joins it later (shown first, paid later) starts on the shown-only side of this guard.
 /// <para>
 /// 🔴 A game moves to the paying side by flipping three things in the SAME change: this guard, the <c>ck_live_jackpot_pop_game</c> /
 /// <c>ck_live_guest_close_game</c> checks (LiveGameListTests reads them against this list), and the game's rules (declare the interface with
@@ -20,26 +19,31 @@ public sealed class LiveJackpotRulesGuardTests
 {
     private static readonly LiveRulesCatalog Catalog = new();
 
+    private static readonly short[] PayingGames = [324, 327];
+
     /// <summary>
-    /// The paying jackpot games — Sunwin 305/306 and the C5 tables 324/327 (step B1) and 329 (step B2) — DO carry the interface, and they are
-    /// every jackpot game there is: none is left shown but not paid.
+    /// The paying jackpot games — the C5 tables 324 and 327 (step B1) — DO carry the interface, and they are every jackpot game there is: none
+    /// is left shown but not paid.
     /// </summary>
     [Theory]
-    [InlineData((short)305)]
-    [InlineData((short)306)]
     [InlineData((short)324)]
     [InlineData((short)327)]
-    [InlineData((short)329)]
     public void The_paying_jackpot_games_rules_are_jackpot_rules(short game)
     {
         Assert.Contains(game, LiveJackpotStore.Games);
         Assert.IsAssignableFrom<ILiveJackpotRules>(Catalog.RulesOf(game));
     }
 
+    [Fact]
+    public void The_paying_jackpot_games_are_those_two()
+    {
+        Assert.Equal(PayingGames, LiveJackpotStore.Games.Order());
+    }
+
     /// <summary>
     /// No live game outside the jackpot games carries the interface: the driver gives a jackpot store only to the games
     /// <see cref="LiveJackpotStore.Games"/> names, so such rules would be a pop rule nobody decides on — a rule written ahead of its step. The
-    /// control: the five jackpot games are seen to carry it above, and the others asked here are not none.
+    /// control: the two jackpot games are seen to carry it above, and the others asked here are not none.
     /// </summary>
     [Fact]
     public void No_other_live_game_has_jackpot_rules()
@@ -53,16 +57,12 @@ public sealed class LiveJackpotRulesGuardTests
     }
 
     /// <summary>
-    /// Each paying game's rules read their pool from the right place: Sunwin 305/306 the amount the round OPENED with (fixed, open must equal
-    /// result), the C5 tables 324/327/329 the amount at its RESULT (the progressive meter frozen at the lock; for 329 the popped tier's). A game
-    /// paying the open meter of a C5 table would pay a ticking mid-bet number — 329's the GRAND's on a MINOR pop — and brake every pop.
+    /// Each paying game's rules read their pool from the right place: the C5 tables 324/327 the amount at its RESULT (the progressive meter
+    /// frozen at the lock). A game paying the open meter of a C5 table would pay a ticking mid-bet number and brake every pop.
     /// </summary>
     [Theory]
-    [InlineData((short)305, LiveJackpotPoolSource.OpenAmount)]
-    [InlineData((short)306, LiveJackpotPoolSource.OpenAmount)]
     [InlineData((short)324, LiveJackpotPoolSource.ResultAmount)]
     [InlineData((short)327, LiveJackpotPoolSource.ResultAmount)]
-    [InlineData((short)329, LiveJackpotPoolSource.ResultAmount)]
     public void The_jackpot_games_rules_read_their_pool_from_the_right_place(short game, LiveJackpotPoolSource source)
     {
         Assert.Equal(source, Assert.IsAssignableFrom<ILiveJackpotRules>(Catalog.RulesOf(game)).PoolSource);

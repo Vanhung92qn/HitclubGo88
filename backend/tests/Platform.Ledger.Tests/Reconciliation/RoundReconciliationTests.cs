@@ -621,7 +621,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
 
     /// <summary>
     /// A live game's forgotten pause is told like any game's (V356): its rounds are rows of game.live_bet_round — never of the
-    /// Dealer mirror game.live_round, which the feed fills whatever the switch says. Game 305 is closed by its migration and the
+    /// Dealer mirror game.live_round, which the feed fills whatever the switch says. Game 321 (Xóc Đĩa C5) is closed by its migration and the
     /// mirror holds a Dealer round: no line. Once it has had a round of ours — one refunded long ago — and is closed for a day,
     /// every run says so.
     /// </summary>
@@ -629,14 +629,14 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     public async Task A_live_game_closed_by_its_switch_is_told_once_it_has_had_a_round_of_ours_and_not_for_the_dealers()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        const string LiveClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 305 AND NOT open";
+        const string LiveClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 321 AND NOT open";
         await CorruptAsync(db, LiveClosedADayAgo);
         await CorruptAsync(
             db,
             """
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, first_seen_at,
                                          result_raw, result_at, result_recorded_at)
-            SELECT 305, 1, 2, t, t + interval '30 s', 30, t, '345', t + interval '50 s', t + interval '50 s'
+            SELECT 321, 1, 2, t, t + interval '30 s', 30, t, '345', t + interval '50 s', t + interval '50 s'
               FROM (SELECT now() - interval '2 days' AS t) AS v
             """);
         var (reconciler, log) = CreateReconciler(db);
@@ -648,7 +648,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             db,
             """
             INSERT INTO game.live_bet_round (game_id, session_id, status, opens_at, closes_at, dealer_closes_at, closed_at, voided_at, void_reason)
-            SELECT 305, 1, 4, t, t + interval '27 s', t + interval '30 s', t + interval '27 s', t + interval '11 min', 1
+            SELECT 321, 1, 4, t, t + interval '27 s', t + interval '30 s', t + interval '27 s', t + interval '11 min', 1
               FROM (SELECT now() - interval '2 days' AS t) AS v
             """);
         var played = await reconciler.RunAsync(Ct);
@@ -656,9 +656,9 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         Assert.True(dealerOnly.IsClean && played.IsClean, string.Join("; ", dealerOnly.Violations.Concat(played.Violations).Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
         Assert.Empty(dealerOnly.Notices);
         var notice = Assert.Single(played.Notices);
-        Assert.Equal(305L, notice.Subject);
-        Assert.StartsWith("game 305 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
-        Assert.EndsWith("; it opens no round until it is opened again (game-switch 305 open)", notice.Detail, StringComparison.Ordinal);
+        Assert.Equal(321L, notice.Subject);
+        Assert.StartsWith("game 321 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("; it opens no round until it is opened again (game-switch 321 open)", notice.Detail, StringComparison.Ordinal);
         Assert.Single(log.Records, r => r.Level == LogLevel.Warning);
     }
 

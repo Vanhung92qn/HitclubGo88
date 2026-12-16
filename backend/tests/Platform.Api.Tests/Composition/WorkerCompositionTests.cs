@@ -6,15 +6,16 @@ using Platform.Tests.Composition;
 namespace Platform.Api.Tests.Composition;
 
 /// <summary>
-/// The worker as its Program.cs composes it — Sunwin's, its live feeds on, and a portal's (hitclub), its live feeds off as
-/// deploy/compose.portal.yml has them — held line for line to the golden files recorded from the host before its blocks (step B1 of
+/// The worker as its Program.cs composes it — Sunwin's, with the live feeds' keys deploy/compose.yml still sets, and a portal's (hitclub), its
+/// live feeds off as deploy/compose.portal.yml has them — held line for line to the golden files recorded from the host before its blocks (step B1 of
 /// docs/KE-HOACH-TAI-CAU-TRUC.md): its services, its hosted services, its endpoints, and its one-shot commands.
 /// </summary>
 /// <remarks>
 /// <para>No database, no file, no feed: every value is a stand-in (an address that resolves nowhere, a directory that is not there), and
-/// no hosted service runs (<see cref="ComposedHost{TEntryPoint}"/>). The keys are those of deploy/compose.yml that decide what the worker
-/// registers: <c>Live:Enabled</c>, <c>Live:Sunwin:Enabled</c>, <c>Live:Video:Enabled</c> (the feeds, the video broker); the rest set an
-/// option's value.</para>
+/// no hosted service runs (<see cref="ComposedHost{TEntryPoint}"/>). The keys are those of deploy/compose.yml that once decided what the worker
+/// registered: <c>Live:Enabled</c>, <c>Live:Sunwin:Enabled</c>, <c>Live:Video:Enabled</c> (the feeds, the video broker). The feeds left with
+/// cleanup 2G (docs/KE-HOACH-DON-SUNWIN.md): no key of theirs registers anything now, so both configurations compose the same worker — the
+/// golden files say so until compose.yml drops the keys.</para>
 /// <para>The commands are read as the worker tells them: asked for one it does not have, it names every one it has (HostArguments.Refusal).
 /// The console's error stream is the worker's to write to then: these tests run alone.</para>
 /// </remarks>

@@ -27,7 +27,7 @@ namespace Platform.Ledger.Tests.Live.Money;
 /// </summary>
 public sealed class LiveJackpotTests(PostgresFixture fixture)
 {
-    private const short Game = 305;
+    private const short Game = 327;
     private const short A = 1;
     private const short B = 2;
     private const short Tie = 3;
@@ -119,7 +119,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal([bob.Id], (await world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 1, Ct)).Select(w => w.PlayerId));
         // Another day, another game: nobody.
         Assert.Empty(await world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(-1), 10, Ct));
-        Assert.Empty(await world.Store.ReadTopWinnersAsync(306, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct));
+        Assert.Empty(await world.Store.ReadTopWinnersAsync(324, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, LiveBetStore.MostWinners + 1, Ct));
     }
@@ -314,8 +314,8 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await AssertCleanAsync(world);
 
         // What the old reading wrote: a pop of our table (paid nothing) and one for the history, on a round Sunwin did not pop.
-        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 57, {round.Id}, '{{1}}', 'A', '3,3', 600000, 0, 0, 5)");
-        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 57, now(), 'A', '3,3', '{1}')");
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (327, 57, {round.Id}, '{{1}}', 'A', '3,3', 600000, 0, 0, 5)");
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (327, 57, now(), 'A', '3,3', '{1}')");
         var report = await world.ReconcileAsync();
         Assert.Equal(new long?[] { 57, round.Id }.Order(), Of(report, ReconciliationCheck.LivestreamJackpotOnSunwinsWord));
         Assert.Equal([round.Id], Of(report, ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay));
@@ -335,11 +335,11 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await Exec(db.Admin,
             """
             INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
-            VALUES (305, 61, 2, 'A', now(), now(), '1,2', true),
-                   (305, 62, 2, 'A', now(), now(), NULL, true),
-                   (305, 63, 2, 'A', now(), now(), '3,3', false),
-                   (305, 64, 2, 'A', now(), now(), '3,3', true),
-                   (305, 65, 2, 'B', now(), now(), '1,2', false)
+            VALUES (327, 61, 2, 'A', now(), now(), '1,2', true),
+                   (327, 62, 2, 'A', now(), now(), NULL, true),
+                   (327, 63, 2, 'A', now(), now(), '3,3', false),
+                   (327, 64, 2, 'A', now(), now(), '3,3', true),
+                   (327, 65, 2, 'B', now(), now(), '1,2', false)
             """);
 
         var report = await world.ReconcileAsync();
@@ -366,16 +366,16 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         var wrong = await world.OpenAsync(58, jackpot: 600_000);
         await world.CloseAsync(wrong.Id, []);
         await world.DealerAsync(58, "A", "3,3", 600_000, sunwinPopped: false);
-        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 58, {wrong.Id}, '{{1}}', 'A', '3,3', 600000, 50000, 0, 0)");
-        await Exec(db.Admin, "INSERT INTO game.live_jackpot_share (game_id, session_id, wallet, person_id, name, stake, won) VALUES (305, 58, false, 7, 'khach7', 50000, 600000)");
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (327, 58, {wrong.Id}, '{{1}}', 'A', '3,3', 600000, 50000, 0, 0)");
+        await Exec(db.Admin, "INSERT INTO game.live_jackpot_share (game_id, session_id, wallet, person_id, name, stake, won) VALUES (327, 58, false, 7, 'khach7', 50000, 600000)");
         var real = await world.PopAsync(59, (alice, A, 100_000));
         Assert.Equal(1, await world.RecorderRecordAsync());
-        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 58, now(), 'A', '3,3', '{1}')");
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (327, 58, now(), 'A', '3,3', '{1}')");
 
         await Exec(db.Admin, EmbeddedSql.Read("V431_live_jackpot_sunwins_word.sql"));
 
         Assert.Equal($"{real.Id}", await db.ScalarAsync<string>("SELECT string_agg(round_id::text, ',') FROM game.live_jackpot_pop"));
-        Assert.Equal("305:59", await db.ScalarAsync<string>("SELECT string_agg(game_id || ':' || session_id, ',') FROM game.live_sunwin_pop"));
+        Assert.Equal("327:59", await db.ScalarAsync<string>("SELECT string_agg(game_id || ':' || session_id, ',') FROM game.live_sunwin_pop"));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_share WHERE session_id = 58"));
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_share WHERE session_id = 59"));
 
@@ -383,8 +383,8 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         var paid = await world.OpenAsync(60, jackpot: 600_000);
         await world.CloseAsync(paid.Id, []);
         await world.DealerAsync(60, "A", "3,3", 600_000, sunwinPopped: false);
-        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 60, {paid.Id}, '{{1}}', 'A', '3,3', 600000, 100000, 1000, 0)");
-        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 60, now(), 'A', '3,3', '{1}')");
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (327, 60, {paid.Id}, '{{1}}', 'A', '3,3', 600000, 100000, 1000, 0)");
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (327, 60, now(), 'A', '3,3', '{1}')");
         var stopped = await Assert.ThrowsAsync<PostgresException>(() => Exec(db.Admin, EmbeddedSql.Read("V431_live_jackpot_sunwins_word.sql")));
         Assert.Equal("GAM02", stopped.SqlState);
         Assert.Equal(2, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
@@ -399,7 +399,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         var round = await world.OpenAsync(47, jackpot: 900_000);
 
         // Still open, its close not due: nothing of its guests may be written; nor once closed.
-        var early = await Assert.ThrowsAsync<PostgresException>(() => Exec(db.App, $"INSERT INTO game.live_guest_close (round_id, game_id, session_id, known) VALUES ({round.Id}, 305, 47, true)"));
+        var early = await Assert.ThrowsAsync<PostgresException>(() => Exec(db.App, $"INSERT INTO game.live_guest_close (round_id, game_id, session_id, known) VALUES ({round.Id}, 327, 47, true)"));
         Assert.Equal("GAM02", early.SqlState);
         await world.CloseAsync(round.Id, [new(7, "khach7", A, 0)]);
         Assert.Equal("false", await db.ScalarAsync<string>($"SELECT known::text FROM game.live_guest_close WHERE round_id = {round.Id}"));
@@ -449,12 +449,12 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
                 new LedgerReference(LedgerReferenceKind.LiveJackpotPop, twice.Id)),
             Ct);
         // Two coins moved from one guest's share to the other's, still adding up: both off their part.
-        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won + 2 WHERE game_id = 305 AND session_id = 49 AND person_id = 7");
-        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won - 2 WHERE game_id = 305 AND session_id = 49 AND person_id = 8");
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won + 2 WHERE game_id = 327 AND session_id = 49 AND person_id = 7");
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won - 2 WHERE game_id = 327 AND session_id = 49 AND person_id = 8");
         // Bob's share taken from the pop, alice given all of it: the sums hold, the bets do not.
-        await Exec(db.Admin, "DELETE FROM game.live_jackpot_share WHERE game_id = 305 AND session_id = 50 AND person_id = " + bob.Id.ToString(CultureInfo.InvariantCulture));
-        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET stake = 200000, won = 600000 WHERE game_id = 305 AND session_id = 50");
-        await Exec(db.Admin, "UPDATE game.live_jackpot_pop SET paid = 600000 WHERE game_id = 305 AND session_id = 50");
+        await Exec(db.Admin, "DELETE FROM game.live_jackpot_share WHERE game_id = 327 AND session_id = 50 AND person_id = " + bob.Id.ToString(CultureInfo.InvariantCulture));
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET stake = 200000, won = 600000 WHERE game_id = 327 AND session_id = 50");
+        await Exec(db.Admin, "UPDATE game.live_jackpot_pop SET paid = 600000 WHERE game_id = 327 AND session_id = 50");
         // Settled undecided: its rules say it popped, there is no pop.
         Assert.True(await world.Store.SettleAsync(world.Lease, missed.Id, Ct));
 
@@ -514,7 +514,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await world.BetAsync(round.Id, (alice, A, 100_000));
         await world.CloseAsync(round.Id, []);
         await world.DealerAsync(53, "A", "3,3", 600_000);
-        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 305");
+        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 327");
 
         await Assert.ThrowsAnyAsync<Exception>(() => world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
 
@@ -538,7 +538,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
         Assert.Equal("1", await db.ScalarAsync<string>($"SELECT status::text FROM game.live_bet_round WHERE id = {round.Id}"));
 
-        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() + interval '5 minutes' WHERE game_id = 305");
+        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() + interval '5 minutes' WHERE game_id = 327");
         Assert.Equal(1, await world.Store.CloseDueAsync(world.Lease, new JackpotWorld.Shown([new(7, "khach7", A, 1_000)]), Ct));
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_stake"));
     }
@@ -600,7 +600,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Game 305 over a real database as the runtime role: the tests' jackpot rules, its switch open, a lease, the Dealer's rounds written as
+    /// Game 327 over a real database as the runtime role: the tests' jackpot rules, its switch open, a lease, the Dealer's rounds written as
     /// the feed writes them (with their jackpot), our rounds opened, bet, closed with what the table showed, as the driver does.
     /// </summary>
     private sealed class JackpotWorld
@@ -644,7 +644,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         public async Task<LiveBetRoundRecord> OpenAsync(long session, long? jackpot)
         {
             await Exec(Db.Admin, string.Create(CultureInfo.InvariantCulture,
-                $"INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES (305, {session}, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)"));
+                $"INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES (327, {session}, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)"));
             if (jackpot is { } amount)
             {
                 await Mirror.RecordJackpotAsync(Game, session, new LiveJackpotSighting(Amount: amount), Ct);
@@ -722,14 +722,14 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
         {
             Asked = true;
-            using var command = admin.CreateCommand("UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 305");
+            using var command = admin.CreateCommand("UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 327");
             command.ExecuteNonQuery();
             return [new(7, "khach7", A, 1_000)];
         }
     }
 
     /// <summary>
-    /// The tests' rules of 305: gates A, B and Tie as LiveWorld's ("A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B
+    /// The tests' rules of 327: gates A, B and Tie as LiveWorld's ("A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B
     /// back), none exclusive; the jackpot pops on "3,3" — on the winning gate, on A and B for "T" — and on no other pair; anything else is
     /// unreadable.
     /// </summary>
