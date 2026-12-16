@@ -1,4 +1,4 @@
-# Hợp đồng dây — Bầu Cua Bonus đời B (Go88, Hitclub; gid client 97, lối vào `vgmn_97`; mã chuẩn: chờ lead cấp)
+# Hợp đồng dây — Bầu Cua Bonus đời B (Go88, Hitclub; gid client 97, lối vào `vgmn_97`; mã chuẩn 3012)
 
 Ngày: 2026-12-15 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã. **Bảng ô thưởng (mục 2) chờ chủ duyệt
 trước khi viết mã** (A16).
@@ -456,7 +456,7 @@ Dây: **không khác** (mục 0). Chỉ khác đường dẫn và số dòng:
 
 ## 15. Việc phải làm
 
-Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration V597–V599):
+Server (plan gửi lead gốc 2026-12-16, đợt 3 chat #9; migration V710–V719):
 1. **Luật thuần** `Games.BauCua/Bonus/`: ô thưởng (con, `mc`, `pm`), bảng đã duyệt, rút bằng `IRandomSource` tiêm vào, bảng trả có ô.
    Bài vét cạn 216 × sáu con × bảng ⇒ đúng `97/100`. Đột biến: đổi một trọng số; `k == mc` thành `k >= mc`; `1 + pm` thành `pm` — mỗi cái phải đỏ.
 2. **Họ nhận bản**: `RoundRules.Settle` nhận ô; trả lớn nhất theo bản (201); `AutoLose.Worst` tính `HouseNet` có ô; `RoundSchedule`
@@ -478,8 +478,8 @@ vào lúc `gS` 1, `gS` 2 trước và sau khi đóng, `gS` 3; một ván thắng
 
 ## 16. Câu hỏi cho lead cổng
 
-1. **Mã chuẩn.** Bầu Cua Bonus là một bản của họ `BauCua`. Đề xuất **2012** (2000 + 12, gid Sunwin của bản `Classic`: bàn riêng, không
-   hũ, như Bonus). Cách khác: 2016 (theo Lộc Thú). Lead cấp và ghi vào `../README.md` §5.
+1. **Mã chuẩn** — ĐÃ CHỐT: **3012**, lead chung cấp 2026-12-16 (bản chỉ-cổng thứ hai của họ `BauCua`: 3000 + 12; 2012 đã là bản
+   `FourReels` của Bầu Cua 14). Ghi ở `../README.md` §5.
 2. **Bảng ô thưởng** (chủ duyệt, A16): bảng A (một ô mỗi ván, tới ×200, trúng 1/66 cược) hay bảng B (hai ô, tới ×100, trúng 1/40), hay
    bảng khác. Cả hai ra đúng RTP 97/100 (mục 2).
 3. **Mã thương hiệu**: (b) vá client cho game này (đề xuất), hay (a) profile gửi `app_info.brandCode` G0 và soát 50 chỗ đọc (mục 11)?

@@ -44,7 +44,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Lô Đề (`vgld_1005`) và Lô Đề Siêu Tốc MD5 (`mn_1005`): REST riêng, socket Siêu Tốc, Nuôi số, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) |
 | Keno (`vgkn_1003`, gid client 129873): REST và socket riêng ở vai nhà cung cấp, một bàn, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md) |
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (nháp, chờ lead soát) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
-| Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn chờ lead cấp): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng RTP 97 % chờ chủ duyệt (nháp, chờ lead soát) | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
+| Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng RTP 97 % chờ chủ duyệt (nháp, chờ lead soát) | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
