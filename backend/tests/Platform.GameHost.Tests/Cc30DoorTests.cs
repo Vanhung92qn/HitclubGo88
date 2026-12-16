@@ -12,14 +12,18 @@ using Platform.Infrastructure.Games.Sicbo;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Protocol.Cc30;
+using Platform.Protocol.XiDach.AutoDrawTo21;
 using static Platform.GameHost.Tests.SicboGatewayTests;
+using XiDachVariants = global::Games.XiDach.XiDachVariants;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The cc30 door by the portal (step X3, docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.2): the token its socket opens with, its token login and its
 /// popups' calls are read as the portal's lobby hands it out (<see cref="ICc30Dialect"/>) — Sunwin's access token, renewed while its login
-/// lives; the generation-B clients' socket signature, never renewed — and the other portal's token is refused at each.
+/// lives; the generation-B clients' socket signature, never renewed — and the other portal's token is refused at each. A generation-B door's
+/// socket serves the portal's own cc30 game alone (<see cref="ICc30Dialect.Serves"/>).
 /// </summary>
 public sealed class Cc30DoorTests(PostgresFixture fixture)
 {
@@ -57,8 +61,8 @@ public sealed class Cc30DoorTests(PostgresFixture fixture)
 
     /// <summary>
     /// A generation-B socket keeps the signature it opened with: no update-token at its join, at a glt, nor on an exTkn — told in the order
-    /// asked, the two glts' answers come with nothing between them — and the signature still opens a socket after. (Sunwin's renews at
-    /// each: SicboGatewayTests.A_socket_renews_its_token_at_the_join_and_answers_to_the_new_one_and_the_one_before.)
+    /// asked, the two glts' answers come with nothing between them — and the signature still opens a socket after. Its game is the portal's
+    /// own, Xì Dách 7994. (Sunwin's renews at each: SicboGatewayTests.A_socket_renews_its_token_at_the_join_and_answers_to_the_new_one_and_the_one_before.)
     /// </summary>
     [Fact]
     public async Task A_generation_B_socket_never_renews_its_signature()
@@ -67,21 +71,65 @@ public sealed class Cc30DoorTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("cc30door3", "doorshow3");
         var signature = player.Tokens.Signature;
         await using var client = await host.ConnectAsync(signature);
-        await client.JoinAsync(signature);
+        await client.RequestAsync(Cc30Wire.JoinGame, Ask(signature, XiDachAutoDrawTo21Wire.ServiceId, "j-1"));
+        var joined = await client.NextAsync(m => m.Event is XiDachAutoDrawTo21Wire.JoinGameResult or "update-token", Ct);
+        Assert.Equal(XiDachAutoDrawTo21Wire.JoinGameResult, joined.Event);
 
-        await client.RequestAsync("glt", new JsonObject { ["token"] = signature, ["serviceId"] = "3979", ["commandId"] = "g-1" });
+        await client.RequestAsync(Cc30Wire.LatestState, Ask(signature, XiDachAutoDrawTo21Wire.ServiceId, "g-1"));
         await client.RequestAsync("exTkn", new JsonObject { ["tkn"] = signature, ["cId"] = "x-1", ["sId"] = "0000" });
-        await client.RequestAsync("glt", new JsonObject { ["token"] = signature, ["serviceId"] = "3979", ["commandId"] = "g-2" });
+        await client.RequestAsync(Cc30Wire.LatestState, Ask(signature, XiDachAutoDrawTo21Wire.ServiceId, "g-2"));
         var told = new List<string>();
         while (told.Count < 2)
         {
-            var message = await client.NextAsync(m => m.Event is "mst" or "update-token", Ct);
-            told.Add(message.Event == "mst" ? message.Data["cId"]!.GetValue<string>() : "update-token");
+            var message = await client.NextAsync(m => m.Event is XiDachAutoDrawTo21Wire.MultiState or "update-token", Ct);
+            told.Add(message.Event == XiDachAutoDrawTo21Wire.MultiState ? message.Data["commandId"]!.GetValue<string>() : "update-token");
         }
 
         Assert.Equal(["g-1", "g-2"], told);
         await using var again = await host.ConnectAsync(signature);
     }
+
+    /// <summary>
+    /// 🔴 A generation-B door's socket serves the portal's own cc30 game alone — Xì Dách 2422, service 7994 — never one the host composes
+    /// for the line, though its switch is open: a join of Sicbo (3979) or of Xì Hoàng Gia (3966) is answered nothing, as one naming no game of
+    /// the host. Asked before 7994's join and glt on the same socket: every message read until the glt's answer is 7994's, and the one join
+    /// result is 7994's. (Sunwin's door serves them all: SicboGatewayTests and the Xì Hoàng Gia gateway's run on its host.)
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_door_serves_its_portals_own_game_alone()
+    {
+        await using var host = await HostAsync(portal: "go88");
+        var player = await host.SignUpAsync("cc30door4", "doorshow4");
+        var signature = player.Tokens.Signature;
+        await using var client = await host.ConnectAsync(signature);
+        // Sicbo's join as its bundle sends it (env 0, SicboGatewayTests.Cc30Client.JoinAsync): answered nlr, or ep before its first round.
+        await client.RequestAsync(Cc30Wire.JoinGame, Ask(signature, "3979", "s-1", env: 0));
+        await client.RequestAsync(Cc30Wire.JoinGame, Ask(signature, "3966", "h-1"));
+        await client.RequestAsync(Cc30Wire.JoinGame, Ask(signature, XiDachAutoDrawTo21Wire.ServiceId, "x-1"));
+        await client.RequestAsync(Cc30Wire.LatestState, Ask(signature, XiDachAutoDrawTo21Wire.ServiceId, "x-2"));
+
+        // Read until the glt's answer — or a join answered for another game (Sicbo's nlr or ep; Xì Hoàng Gia's join result, which names no
+        // 7994), after which the socket would hold that game and drop every request of 7994's.
+        var told = new List<Cc30Message>();
+        await client.NextAsync(
+            m =>
+            {
+                told.Add(m);
+                return m.Event is "nlr" or "ep"
+                    || (m.Event == XiDachAutoDrawTo21Wire.JoinGameResult && m.Data[XiDachAutoDrawTo21Wire.ServiceId] is null)
+                    || (m.Event == XiDachAutoDrawTo21Wire.MultiState && m.Data["commandId"]?.GetValue<string>() == "x-2");
+            },
+            Ct);
+
+        Assert.DoesNotContain(told, m => m.Event is "nlr" or "ep");
+        var joined = Assert.Single(told, m => m.Event == XiDachAutoDrawTo21Wire.JoinGameResult);
+        Assert.NotNull(joined.Data[XiDachAutoDrawTo21Wire.ServiceId]);
+        Assert.Equal(XiDachAutoDrawTo21Wire.MultiState, told[^1].Event);
+    }
+
+    /// <summary>A request of the game <paramref name="serviceId"/> as a cc30 bundle sends it: its token, service and command.</summary>
+    private static JsonObject Ask(string token, string serviceId, string commandId, int env = 1) =>
+        new() { ["token"] = token, ["serviceId"] = serviceId, ["env"] = env, ["lang"] = "vi", ["commandId"] = commandId };
 
     /// <summary>The socket opens (its engine.io opening read whole), the login answers the token back for the player, a popup's call is answered.</summary>
     private static async Task AdmittedAsync(DoorHost host, long playerId, string token)
@@ -130,8 +178,14 @@ public sealed class Cc30DoorTests(PostgresFixture fixture)
     private async Task<DoorHost> HostAsync(string? portal)
     {
         var db = await fixture.CreateDatabaseAsync();
-        // Sicbo, a cc30 game every host serves: its join and glt are the socket's.
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", Ct));
+        // Sicbo and Xì Hoàng Gia, cc30 games every host composes (Sunwin's door serves them, a generation-B door does not), and the
+        // generation-B portals' own Xì Dách 2422: each open, so only the door can keep a socket out.
+        var switches = new GameSwitchStore(db.App);
+        foreach (var game in new[] { SicboRoundStore.GameId, XiDachVariants.HoangGia.GameId, XiDachVariants.AutoDrawTo21GameId })
+        {
+            Assert.NotNull(await switches.SetAsync(game, open: true, "the tests", "open for the tests", Ct));
+        }
+
         return new DoorHost(db, portal);
     }
 

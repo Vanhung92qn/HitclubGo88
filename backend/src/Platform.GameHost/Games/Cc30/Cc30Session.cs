@@ -54,7 +54,7 @@ internal sealed partial class Cc30Session : ICc30Protocol
     private ICc30Seat? _seat;
     private long _walletSeq = -1;
 
-    /// <param name="games">The host's cc30 games, in the order they were registered; at least one.</param>
+    /// <param name="games">The host's cc30 games the door serves (<see cref="ICc30Dialect.Serves"/>), in the order they were registered; at least one.</param>
     public Cc30Session(Cc30Connection connection, Session player, string token, Cc30Services services, IReadOnlyList<ICc30Game> games, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(connection);

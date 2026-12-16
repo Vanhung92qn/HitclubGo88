@@ -91,7 +91,8 @@ internal static partial class Cc30Hosting
     /// <summary>
     /// One cc30 socket: <c>?EIO=3&amp;transport=websocket&amp;token=…</c> (GN:1213-1253); the token is the one the portal's lobby
     /// handed its client (auth/token/login hands it back unchanged), authenticated as the portal's door reads it (<see cref="ICc30Dialect"/>)
-    /// through the host's database door before the upgrade. The host's cap and its drain hold as for every socket.
+    /// through the host's database door before the upgrade. The socket is handed the games the door serves alone
+    /// (<see cref="ICc30Dialect.Serves"/>); a door that serves none of the host's is 404. The host's cap and its drain hold as for every socket.
     /// </summary>
     private static async Task ServeAsync(
         HttpContext http,
@@ -110,6 +111,13 @@ internal static partial class Cc30Hosting
         {
             // The client opens a WebSocket of engine.io 3 only (transports ["websocket"], GN:1224, 1244): never a poll.
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var served = games.All.Where(game => dialect.Serves(game.GameId)).ToList();
+        if (served.Count == 0)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
 
@@ -146,7 +154,7 @@ internal static partial class Cc30Hosting
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
         var connection = new Cc30Connection(socket, Guid.NewGuid().ToString(), time, loggers.CreateLogger<Cc30Connection>());
-        var session = new Cc30Session(connection, player, token, services, games.All, loggers.CreateLogger<Cc30Session>());
+        var session = new Cc30Session(connection, player, token, services, served, loggers.CreateLogger<Cc30Session>());
         using var membership = sockets.Join(session);
         await connection.RunAsync(session, http.RequestAborted);
     }
