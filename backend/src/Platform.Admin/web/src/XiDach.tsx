@@ -1424,8 +1424,15 @@ const HISTORY_FILTERS: Array<[HistoryFilter, string]> = [
 ]
 const ORDER_STATES: Record<number, string> = { 1: 'Chờ lần chia', 2: 'Đã áp', 3: 'Đã huỷ' }
 
-// gameId: the version shown — a gid of Games.XiDach.XiDachVariants (422 Xì Hoàng Gia).
+// The versions' names on the page (Games.XiDach.XiDachVariants): Xì Hoàng Gia's art is its own client's, so the gen-B version shows none.
+const VERSIONS: Record<number, { title: string; logo: boolean }> = {
+  422: { title: 'Xì Hoàng Gia', logo: true },
+  2422: { title: 'Xì Dách (Hitclub/Go88)', logo: false },
+}
+
+// gameId: the version shown — a gid of Games.XiDach.XiDachVariants (422 Xì Hoàng Gia, 2422 the gen-B portals' Xì Dách).
 export default function XiDach({ gameId, onExpired }: { gameId: number; onExpired: () => void }): ReactNode {
+  const version = VERSIONS[gameId] ?? { title: `Xì Dách ${gameId}`, logo: false }
   const [board, setBoard] = useState<api.XiDachTable | null>(null)
   const [day, setDay] = useState<api.XiDachDay | null>(null)
   const [stale, setStale] = useState(false)
@@ -1593,9 +1600,9 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
   return (
     <div className={`xh${reduced ? ' calm' : ''}`}>
       <header className="xh-hero">
-        <img className="xh-hero-logo" src={`${ART}logo.png`} alt="Xì Dách Hoàng Gia" />
+        {version.logo ? <img className="xh-hero-logo" src={`${ART}logo.png`} alt="Xì Dách Hoàng Gia" /> : null}
         <div className="xh-hero-text">
-          <h1 className="page-title">Xì Hoàng Gia · Chỉnh cầu</h1>
+          <h1 className="page-title">{version.title} · Chỉnh cầu</h1>
           <p className="page-sub">
             Lệnh đặt cho <b>một bàn</b>, áp ở lần chia kế tiếp có tụ chính: máy chọn 2 lá đầu nhà cái và các lá nhà cái rút để nhà cái kết thúc đúng
             kết cục đã chọn. Lá người chơi không đổi. Tiền ở đây là tiền <b>người thật</b>; khách ảo cầm bài thật nhưng không có tiền.

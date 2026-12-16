@@ -188,7 +188,15 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'XiDach',
-    pages: [{ view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage gameId={422} onExpired={page.onExpired} /> }],
+    pages: [
+      { view: 'xidach', control: { label: 'Xì Hoàng Gia', icon: 'cube' }, render: (page) => <XiDachPage key={422} gameId={422} onExpired={page.onExpired} /> },
+      // The gen-B portals' version (AutoDrawTo21, docs/cong/go88/HOP-DONG-XI-DACH.md): only where their hosts serve it.
+      {
+        view: 'xidach2422',
+        control: { label: 'Xì Dách (Hitclub/Go88)', icon: 'cube', portalGame: 2422 },
+        render: (page) => <XiDachPage key={2422} gameId={2422} onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'PokerAof',
