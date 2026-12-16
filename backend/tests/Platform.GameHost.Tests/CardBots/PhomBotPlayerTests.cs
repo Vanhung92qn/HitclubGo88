@@ -262,6 +262,39 @@ public sealed class PhomBotPlayerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new PhomBotGame(1008));
     }
 
+    /// <summary>
+    /// A 202 of a running round reads alike on both wires: Sunwin's says <c>gS</c> 3 and <c>re</c> 1, the generation-B wire's (Hitclub,
+    /// Go88; 2008's tables) <c>gS</c> 4 and <c>re</c> true (TableFrames.Snapshot, TableFrames.ResumeMark). A seat back in its round
+    /// takes its turn; a seat that watches it says nothing — no "ready" while the round runs.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public void A_running_round_reads_alike_on_either_wire_a_seat_back_in_it_plays_its_turn_and_a_watcher_waits(TableWireKind wire)
+    {
+        var seats = new[] { Other, Me, 8 }.Select((player, seat) => new TableSeat(player, seat, "player" + player, 1_000_000, IsOwner: seat == 0, "1", IsReady: false)).ToArray();
+        var progress = new[]
+        {
+            new PhomSeatProgress(Me, PhomSeatStatus.ToTake, 9, [], []), new PhomSeatProgress(Other, PhomSeatStatus.Waiting, 9, [51], []),
+        };
+        var playing = new TableSnapshot(1_000, TablePhase.Playing, 4, 5_000, [seats[0] with { Dealt = true }, seats[1] with { Dealt = true }]) { Wire = wire };
+        var resume = Wire(PhomFrames.ResumeSnapshot(playing, new PhomResume(
+            Me, Nine, Me, 10_000, StockLeft: 7, [], progress, new PhomTurnHints(null, new PhomHints([], [], [])))));
+        Assert.Equal(wire == TableWireKind.GenerationB ? (4, "true") : (3, "1"), ((int)resume[1]!["gS"]!, resume[1]!["re"]!.ToJsonString()));
+
+        var bot = Bot();
+        bot.Read(resume);
+        Assert.True(bot.InRound);
+        Assert.Equal(PhomWire.Draw, Assert.IsType<CardBotIntent>(bot.Want(Now)).Command);
+
+        // The third seat sat down after the deal: a watcher's 202, no hand — it is not in the round, and the round is on.
+        var watching = new TableSnapshot(1_000, TablePhase.Playing, 4, 5_000, [seats[0] with { Dealt = true }, seats[1] with { Dealt = true }, seats[2]]) { Wire = wire };
+        var watcher = new PhomBotPlayer(8, FlatEatsRules.Rules, new BaselineBrain(), new CryptoShuffleSource());
+        watcher.Read(Wire(PhomFrames.WatchSnapshot(watching, new PhomWatch(8, Me, 10_000, StockLeft: 7, [], [.. progress, new PhomSeatProgress(8, PhomSeatStatus.NotDealt, 0, [], [])]))));
+        Assert.False(watcher.InRound);
+        Assert.Null(watcher.Want(Now));
+    }
+
     [Fact]
     public void After_a_resume_or_a_turn_that_is_not_the_next_seats_it_plays_without_the_table()
     {

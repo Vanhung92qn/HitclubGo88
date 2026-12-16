@@ -224,8 +224,10 @@ internal sealed class PhomBotPlayer(long playerId, PhomRuleSet rules, ISeatBrain
         _readyEchoed = false;
         _table = null;
         _places = TryInteger(payload["Mu"], out var places) ? (int)places : _places;
-        _playing = TryInteger(payload["gS"], out var phase) && phase == (long)TablePhase.Playing;
-        var resume = _playing && TryInteger(payload["re"], out var again) && again == 1;
+        // A running round says gS 3 and, to a seat back in it, re 1 on Sunwin's wire; gS 4 and re true on the generation-B wire
+        // (TableFrames.Snapshot, TableFrames.ResumeMark), where 2008's tables are told.
+        _playing = TryInteger(payload["gS"], out var phase) && (phase == (long)TablePhase.Playing || phase == TableFrames.GenerationBRunning);
+        var resume = _playing && ((TryInteger(payload["re"], out var again) && again == 1) || IsTrue(payload["re"]));
         JsonObject? mine = null;
         foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())
         {
