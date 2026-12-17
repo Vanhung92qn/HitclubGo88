@@ -34,7 +34,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
-| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin và ở cả hai cổng tới khi chủ duyệt bật (§13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
+| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin; **Bật** ở cả hai cổng từ 2026-12-17 (chủ duyệt; §13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
 | Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
@@ -292,6 +292,8 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
     phải thấy cùng một giá trị.
 - Bật = đổi một giá trị ở `&portal-env`, bật **cả hai** cổng (chung tệp). Commit riêng, chủ duyệt riêng (số quỹ chủ đã chốt 14/12;
   lời chốt số không gồm việc bật).
+- **2026-12-17: BẬT** ở cả hai cổng (chủ dự án, trực tiếp ở phiên lead: "Bật hết"). Lúc bật, lệnh `create-account` của worker từ chối
+  (§11); cần tạo tài khoản thì tắt tạm.
 
 **Lệnh nổ**
 - Cửa nổ là cửa cược: 1 Tài ⇒ xúc xắc 6-6-6; 2 Xỉu ⇒ 1-1-1 (`TaiXiuJackpotRule`).

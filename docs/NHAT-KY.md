@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Bật hũ ảo Tài Xỉu (100) ở hai cổng (lead, chủ duyệt)
+
+- **Việc gì:** chủ dự án báo "hũ vẫn mức 50tr không tăng theo từng ván, chưa có lịch sử nổ hũ", rồi duyệt bật ("Bật hết", 17/12, trực tiếp
+  ở phiên lead). Gốc: `Jackpot__Games__100__Enabled: "false"` ở `&portal-env` (`deploy/compose.portal.yml`).
+- **Đổi:** giá trị đó thành `"true"`, cả hai cổng (chung tệp). Mã hũ có từ C4a–C4c (THIET-KE-HU §13.8): mỗi ván góp 100 phần vạn phần
+  khớp (cả đám đông) vào dòng `game.jackpot_pool`, mầm 50.000.000, không trần; admin nổ; dòng 100 của khung `10000` (số hũ + chấm cầu ở
+  sảnh) đi kèm (`LobbyJackpotRows.cs`).
+- **Hệ quả:** lúc bật, `create-account` của worker từ chối (`JackpotSwitch`). Lịch sử nổ hũ chỉ có sau lần nổ đầu tiên (admin đặt lệnh).
+- **Kiểm sau deploy:** khung `10000` có dòng gid 100; số hũ tăng qua vài ván; game-probe PASS.
+- **Còn mở:** ảnh luật của client ghi hũ tự nổ khi ra 1-1-1 / 6-6-6; chủ muốn cả hai ("bật hết") ⇒ làm ở phiếu sửa lỗi TX (việc đường tiền,
+  plan trước).
+
 ## 2026-12-17 — Tạm ẩn cảnh báo lừa đảo ở sảnh hai cổng (lead, chủ yêu cầu)
 
 - **Việc gì:** chủ dự án (17/12, trực tiếp ở phiên lead): "tạm thời ẩn tắt đi popup CẢNH BÁO LỪA ĐẢO… hiện tại chưa làm nên tạm ẩn".

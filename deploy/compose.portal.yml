@@ -20,10 +20,10 @@ name: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
 x-portal-env: &portal-env
   Platform__Portal: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
   Platform__PublicOrigin: "https://${PORTAL_SITE_HOST:?PORTAL_SITE_HOST is not set}"
-  # Tài Xỉu's virtual jackpot (100; docs/THIET-KE-HU.md section 13.8 - lab only): OFF, the portal's own value (deploy/compose.yml writes
-  # Sunwin's), read alike by the gamehosts, the api, the worker and the admin. Turned on - for both portals, which share this file - by its
-  # own one-line commit, once the owner has fixed the pool's numbers (V576) and approved it.
-  Jackpot__Games__100__Enabled: "false"
+  # Tài Xỉu's virtual jackpot (100; docs/THIET-KE-HU.md section 13.8 - lab only): ON, the portal's own value (deploy/compose.yml writes
+  # Sunwin's), read alike by the gamehosts, the api, the worker and the admin. Turned on for both portals, which share this file, by the
+  # owner on 2026-12-17 (the pool's numbers his of 2026-12-14, V577). While it is on the worker's create-account refuses (JackpotSwitch).
+  Jackpot__Games__100__Enabled: "true"
 
 # The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
 x-portal-app-env: &portal-app-env
