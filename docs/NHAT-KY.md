@@ -69,6 +69,128 @@ Mục mới nhất ở trên cùng.
   - Chữ chạy MD5 kể cả những khoản thắng không có thật (của khách ảo). Lead chấp nhận khi chọn cách B, cùng tinh thần với tổng cửa đã hiện
     (hợp đồng MD5 mục 13, "Đánh đổi").
 
+## 2026-12-17 — Tam Hoa 602 (làn Bát Môn + Tam Hoa), TH1–TH8: họ mới trên dây đời B; công tắc 602 đóng, chờ gói client X
+
+- **Việc gì:** Tam Hoa (Go88, Hitclub; client `vgmn_89`, bundle `dynastywheel`, mã chuẩn **602**) chạy trên socket mini đời B của hai cổng.
+  - Hợp đồng: `docs/cong/go88/HOP-DONG-TAM-HOA.md`. Lead gốc duyệt TH1–TH8 ngày 17/12 (câu trả lời ở mục 16).
+  - Họ mới, chép khuôn Bát Môn 601 rồi sửa; không sửa mã Bát Môn (lead, câu 14). Ngoại lệ lead cho: một bài test Bát Môn đỏ trên main (cạm bẫy).
+  - Công tắc 602 **đóng** sau khi gộp. Client chưa vào được game khi chưa có vá V-TH-1 (gói client X) và ô sảnh (frame `TQ`).
+- **Tệp chính, theo bước** (mỗi bước một commit `feat(tamhoa): THn …`, ghi đủ đột biến của bước đó; golden và danh sách admin ở commit riêng):
+  - **TH1**, luật thuần `Games.TamHoa`:
+    - một bánh ba cửa; hệ số 294/100, RTP ghim đúng 49/50;
+    - cược bội 1.000, trần 100 tr mỗi cửa mỗi người mỗi ván;
+    - chuỗi cam kết `#sid{rs}key`, SHA-256 chữ thường; `ResultSource`;
+    - `JackpotReels` rút lại khi 4 số bằng nhau; `AutoLose.Worst`; lịch 10/15/43 s;
+    - dòng `COPY` trong `Dockerfile`.
+  - **TH2**, V790:
+    - `game.tamhoa_round`, `_round_player`, `_bet`, `_result_override`;
+    - AK 78, RK 40; công tắc 602 đóng; lease; hũ (mầm 5.000.000, 100 phần vạn, không trần);
+    - `CHECK`: cam kết khớp chính nó; nguồn 1 ⇒ kết quả hiện = kết quả rút; nguồn 4 ⇔ ván nổ;
+      trả là bội 2.940 và ≤ 2,94 × cược.
+  - **TH3**, kho ván `TamHoaRoundStore`:
+    - mở = rút + khoá + băm trong một giao dịch;
+    - đóng = cần gạt theo thứ tự (đặt → nổ → auto thua → rút), mỗi ván mang dấu nguồn;
+    - quyết toán một giao dịch sổ;
+    - mọi đường đọc chỉ trả kết quả, khoá và `jpR` của ván đã quyết toán, không bao giờ trả kết quả rút.
+  - **TH4**, host và dây:
+    - lệnh 11000–11016; người kể (narrator);
+    - `11010` trả bằng MỘT `11002`;
+    - số của bàn và `11016` qua một giao diện (`ITamHoaTableFigures`);
+    - sửa chú thích `SlotCommands.cs:34` (lệnh `1301` client có gửi).
+  - **TH5**, REST: lịch sử cược `vgmn_89` và xếp hạng `top/vgmn_89/daily/win`.
+  - **TH6**, admin:
+    - V792: bảng xem `game.tamhoa_admin_table`, KHÔNG được cấp cột `drawn` và `result_key`;
+      hàm ask nổ hũ `admin_ask_tamhoa_jackpot` có `FOR SHARE`;
+    - `TamHoaResultAdmin`; ba đường dẫn `tamhoa-table`, `tamhoa-preview`, `tamhoa-result`;
+    - nổ hũ qua lối chung (cửa 1..3) và worker `jackpot-pop`;
+    - trang `TamHoa.tsx` chép `BatMon.tsx`; 602 thêm vào `AutoLose.tsx`;
+    - phần hũ 602 trong `docs/VAN-HANH.md`.
+  - **TH7**, đối soát `TamHoaReconciliation`: 8 phép.
+    - Phép "cam kết khớp" chỉ bỏ qua ván có dấu nguồn 2, 3, 4, và so với kết quả HIỆN.
+    - Ký quỹ ván đã xong; ký quỹ ván sống; vị thế; `RoundPaid` hai chiều.
+    - Chia hũ đủ mọi ví trên cửa nổ; lịch ván; cửa sổ có `game_id`; tính lại tiền theo 294/100.
+  - **TH8**: e2e `genb-local` pha `tamhoa-wire` (`e2e/genb-tamhoa-wire.mjs`); `VA-CLIENT.md` hai cổng mục V-TH-1 "Chờ gói".
+- **Nghiệp vụ:**
+  - Ván 43 s: cược 10 s (client tự khoá ở T + 10 s), quyết toán ở T + 15 s rồi gửi `11006`.
+  - Cửa thắng trả cược × 2,94, gồm vốn. Suất hũ đi riêng trong `jpV`, không nằm trong `wm`.
+  - Kết quả rút lúc mở và cam kết bằng `md5` (thực là SHA-256). Admin lái ván ở lúc đóng (phương án A):
+    - ván bị lái thì `rs.t` không băm ra `md5`, trừ khi kết quả hiện trùng kết quả rút;
+    - DB ghi dấu `result_source`;
+    - đối soát đỏ nếu một ván lái mà không có dấu.
+- **Kiểm (số theo lớp, lần chạy cuối):**
+  - Nhánh rebase lên main 844f78037 (lần hai, lead cho vì main tiến trước khi làn báo gộp). Build `--no-incremental`: 0 cảnh báo, 0 lỗi.
+  - Theo lớp: `Games.TamHoa.Tests` 62 (Commitment 13, Draw 12, Paytable 13, RoundRules 24); Ledger: TamHoaSchema 17, TamHoaRoundStore 32,
+    TamHoaRoundReads 3, TamHoaHistoryStore 2, TamHoaAdmin 12, TamHoaReconciliation 16; GameHost: TamHoaDriver 4, TamHoaFrames 23,
+    SocketGatewayTests (tam hoa) 6; Identity: GenBBetHistoryTests (tam hoa) 1; Admin: TamHoaLeverEndpointTests 4. Tất cả xanh.
+  - Đủ bộ: Core 100/100, Identity 958/959, Admin 97/97, Api 163/163, Architecture 116/116, Ledger 3077/3084 (2 đỏ, 5 bỏ qua), GameHost
+    4675/4686 (3 đỏ, 8 bỏ qua). Không bài đỏ nào của Tam Hoa hay Bát Môn. Chạy lại riêng từng bài, 3 lần:
+    - `LobbyAutoMailTests.A_paid_jackpot_share_is_not_a_big_win` 1/3 đỏ (trong danh sách chập chờn của lead);
+    - `LiveRelayReceiverEndToEndTests.A_receiver_whose_clock_is_three_seconds_off_takes_no_new_round_and_opens_none` 1/3 (lệch đo 2,33 s, khoảng
+      2,5–3,5 s: đồng hồ VM của Docker lệch 0–0,6 s so với Windows trong đêm, đo bằng `docker exec … date`);
+    - `SicboDriverTests.A_round_is_opened_closed_settled_and_followed_by_the_next_and_its_bets_are_paid` 1/3;
+    - `LivestreamChatTests.A_rooms_history_is_its_newest_lines_and_the_hosts_own_oldest_first` 1/3 (lần đủ bộ trên 6557d435a cũng đỏ, riêng 2/3);
+    - `SocketGatewayTests.The_crowd_bets_a_round_in_chunks_each_a_real_bet_of_its_shares_and_never_past_the_loss_ceiling` 0/3;
+    - 🔴 `TrenDuoiSessionStoreTests.A_second_guess_right_after_a_step_does_not_guess_on_the_card_unseen` 3/3 đỏ, và 3/3 đỏ trên worktree main
+      844f78037 sạch: lần đoán đầu về "được phục vụ" (`Unserved.None`) mà `Step` rỗng. Xanh ở lần đủ bộ trên 6557d435a. Ngoài làn, báo lead.
+  - Bát Môn (sau sửa bài người kể): bài đó riêng 3/3 xanh; BatMonDriverTests + BatMonFramesTests 33/33; `*bat_mon*` của socket 7/7.
+  - Golden: ghi lại trên 844f78037 ra đúng từng byte đã có (bỏ chỉ số `#N` thì: mỗi golden host hitclub thêm 27 dòng Tam Hoa, mỗi golden
+    worker thêm 1, không bớt dòng nào); ảnh đối soát ghi lại không đổi; danh sách admin xanh.
+  - e2e `genb-local` pha `tamhoa-wire` trên nhánh đã rebase: PASS Go88 và Hitclub (13 bước). Hai lần đều rút cửa 2 = cửa admin đặt ⇒ `rs.t`
+    băm ra đúng `md5` (lần trước rebase rút cửa 1 ⇒ không khớp, đúng như kỳ vọng: cả hai nhánh của bước cam kết đã chạy trên dây thật). `317`
+    tới trước `11006` 182 ms (Go88), 98 ms (Hitclub). Đối soát của worker sạch: 26 tài khoản, 6 giao dịch, 13 bút toán.
+- **Đột biến (đều đỏ, khôi phục bằng ghi tệp mới, build `--no-incremental`; chỉ ở mã tiền và chỗ giấu kết quả, lead):**
+  - TH1 (9): hệ số 295; bỏ kiểm bội; làm tròn cược lẻ; auto thua chọn cửa trả nhiều nhất; trần 100.001.000; cửa thua được hoàn; chuỗi cam kết
+    thiếu ngoặc; băm chữ hoa; khoá 31 ký tự.
+  - TH2 (9): bỏ `CHECK` cam kết; bỏ `CHECK` dấu ván lái; cam kết sửa được; nguồn sửa được sau khi đóng; nổ không có ask; reels không kiểm; trả
+    năm lần cược; cược không bội 1.000; cược sau khi đóng.
+  - TH3 (13+): lộ kết quả trước quyết toán (4 chỗ); cầu và lịch sử hũ trước quyết toán; hũ hiện mầm trước `11006`; bỏ kiểm ký quỹ; bỏ kiểm
+    cược–vị thế; quyết toán trả theo kết quả rút; giữ cược sai cửa; set kết quả không huỷ ask; suất hũ gộp vào trả; auto thua và set kết quả
+    không dấu; ký quỹ thiếu.
+  - TH4 (5): `wm` gồm suất hũ; đặt lại cược mọi ván; đặt lại một cửa hai lần (xem cạm bẫy); báo hoàn không tới; suất hũ trước quyết toán.
+  - TH5 (3): lịch sử gồm ván đã đóng chưa quyết toán; lịch sử hiện kết quả rút; xếp hạng đếm mọi ví. `ranking_unsettled` xanh theo cấu trúc.
+  - TH6 (11): vai bảng đọc đủ cột; bảng đọc `drawn`; ask cửa 0..4; ask không `FOR SHARE`; ask không ép; set khi đăng ký mở; tiền nhà không
+    trang trí; tiền không trần cửa; vỏ cửa 0..4; không asker cho 602; worker thiếu asker.
+  - TH7 (14): phép cam kết bỏ qua mọi ván / băm kết quả rút / bỏ qua theo kết quả thay vì dấu / không bỏ ván nào (11 đỏ); sáu phép mù (ký quỹ
+    xong, ký quỹ sống, vị thế, trả người, trả chiều kia, chia hũ); lịch mù; cửa sổ bỏ tiền; tính lại mù; bỏ khai báo loại.
+  - Sửa sau rebase (2, chỉ mã test): bài người kể Bát Môn mở công tắc trước như cũ ⇒ đỏ; `TakeAsync` không dời ván, ván dời lùi 10 s trước
+    lệnh cược thứ hai ⇒ đỏ "(Refused, BettingClosed)".
+  - Bộ chạy đột biến TH6 từng nuốt lỗi build: `if (false)` là lỗi CS0162 (cảnh báo thành lỗi), bộ chạy `continue` trước khi in ⇒ đột biến
+    `set_signup_open` âm thầm không chạy. Sửa bộ chạy in BUILD-FAIL; đột biến viết lại thành điều kiện luôn sai ⇒ đỏ.
+- **Cạm bẫy và đánh đổi:**
+  - 🔴 **Lỗi người kể của Bát Môn — chưa sửa** (lead, đk 14): nó chỉ đọc ván hiện tại mỗi 250 ms. Driver huỷ-hoàn một ván rồi mở ván kế
+    ngay; lần đọc nào bỏ lỡ ván đã huỷ thì người cược không được báo hoàn tiền. Tiền vẫn hoàn đúng; chỉ khung báo không tới.
+    Tam Hoa đã vá: `TamHoaNarrator.NewRoundAsync` đọc lại ván nó vừa rời.
+  - Đột biến `rebet_gate_twice` (TH4) lúc đầu XANH. Kho ván cũng từ chối cửa lặp lại (`BetAdmission.Check` ⇒ Malformed ⇒ "Cược không hợp
+    lệ"), nên bỏ phép kiểm hình dạng của lệnh không đổi gì. Bài đổi sang gửi `sid` cũ: khi đó chỉ phép kiểm của lệnh trả được "không hợp lệ".
+  - Đột biến `ranking_unsettled` (TH5) xanh theo cấu trúc: `settled_at` chỉ có ở trạng thái 3 (`ck_tamhoa_round_settled`), nên bỏ lọc trạng
+    thái không đổi dòng nào.
+  - Các `CHECK` của V790 chặn chính phép làm hỏng dữ liệu mà bài đối soát cần dựng (băm khác, ván lái không dấu, trả lệch). Bài gỡ đúng `CHECK`
+    đó trong DB của bài rồi mới sửa dòng. Trả lệch dùng −2.940 để vẫn hợp `ck_tamhoa_round_player_returned`.
+  - `ReconciliationSnapshot.cs` là tệp được biên dịch: ghi lại (`RECONCILIATION_SNAPSHOT_WRITE=1`) xong phải build lại Ledger.Tests mới thấy
+    xanh. Mã băm `GameSwitches` đổi theo khi thêm 602 (TH2).
+  - Chuỗi thô nội suy một `$` không chứa được `{{`: mảng SQL viết `ARRAY[1, 2, 3, 4]::smallint[]` (CS9006).
+  - 🔴 **Gộp im lặng một hằng đếm**: rebase lên 844f78037, `GameSwitchTests.BaseStreamSwitches` hai bên cùng đổi 45 → 46 (main thêm 604, nhánh
+    thêm 602) ⇒ git gộp KHÔNG báo xung đột, ra 46; đúng là 47. Sau rebase phải soát mọi hằng đếm hai bên cùng sửa (công tắc, bộ phép đối
+    soát, danh sách AK/RK, danh sách migration), không chỉ tệp xung đột.
+  - **Bài lịch ván Tam Hoa đỏ một lần trong cả bộ Ledger** (`A_round_still_live_long_after_it_was_due_to_settle_is_reported`, 9,6 s): lệnh cược
+    thứ hai của bước dựng bị từ chối. Đăng nhập, số dư, cửa đều hợp lệ ⇒ chỉ còn BettingClosed: ván nhận cược 10 s theo đồng hồ THẬT của DB
+    (`clock_timestamp()`), và lần chạy nặng tiêu hết 10 s giữa lúc mở và lệnh thứ hai. Không phải bẫy đồng hồ ảo (`TamHoaWorld` chạy
+    `TimeProvider.System`). Sửa: `TamHoaWorld.TakeAsync` dời cả ván (bốn mốc cùng một khoảng, giữ 10/15/43 s) khi còn dưới 5 s nhận cược, và
+    kiểm cả lời từ chối nên lần đỏ sau tự nói lý do. Dời lùi 9,5 s thì lệnh vẫn kịp (xanh cả hai phía); dời 10 s mới tái hiện được.
+  - **Bài người kể Bát Môn đỏ trên main 844f78037** (`SocketGatewayTests.A_bat_mon_narrator_started_between_a_pops_close_and_its_payment_shows_what_it_popped`,
+    bài của làn, điểm 3 lần lead soát Bát Môn): 3/3 đỏ trên worktree main sạch, 3/3 trên nhánh. Host mở công tắc 601 TRƯỚC khi socket đăng ký
+    ⇒ ván #1 mở trước (socket 04.011, ván 04.467), lời đáp `6000` đã là bảng của ván #1 nên không có `6005` cho nó. Lịch SlowPayment 42 s một
+    ván, hạn nhận một khung 15 s ⇒ hết giờ. Bài Bát Môn khác chạy ván 9 s nên lỡ một ván vẫn kịp. Sửa (lead mở ngoại lệ đk 14, chỉ mã test,
+    commit riêng đặt trước các commit Tam Hoa): `BatMonHostAsync(openSwitch: true)` mặc định; bài này đăng ký rồi mới mở công tắc. Bộ gộp
+    Cào Rùa của lead không bắt được vì lọc GameHost không có `*BatMon*`; lead sẽ thêm lớp của mọi game đã gộp vào lọc GameHost.
+  - Thêm loại tiền hay bảng ⇒ chạy ĐỦ Ledger (bài học B2 của Bát Môn). Ở TH7 nhóm lớn bắt được `ReconciliationSetsTests` (đếm bộ phép tăng 1).
+- **Để lại:**
+  - V-TH-1 (gói client X) và ô sảnh `TQ` (gói ảnh 3.27).
+  - Kiểm đầu–cuối trên client thật (hợp đồng mục 15): làm sau khi có hai thứ trên.
+  - Đám đông ảo cho 601/602: bước sau, cắm vào `ITamHoaTableFigures`.
+  - Lỗi người kể Bát Môn bỏ lỡ ván huỷ-hoàn (cạm bẫy trên): chưa sửa, chờ lead.
+  - Bài Trên Dưới `A_second_guess_right_after_a_step_does_not_guess_on_the_card_unseen` đỏ trên main 844f78037: báo lead, ngoài làn.
+
 ## 2026-12-17 — Cào Rùa (mã chuẩn 604, gid client 15): luật, dây, host, V763, bot, admin, e2e — làn Catte + Cào Rùa, nhánh `game/catte`
 
 - **Việc:** Cào Rùa (họ mới `CaoRua`, ô sảnh `vgcg_15`, bundle `bacay`) trên bàn bài đời B, một hiện thực cho cả Go88 và Hitclub (dây giống
