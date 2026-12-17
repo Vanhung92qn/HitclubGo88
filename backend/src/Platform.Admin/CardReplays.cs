@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Catte = global::Games.Catte;
 using Lieng = global::Games.Lieng;
 using MauBinh = global::Games.MauBinh;
 using Phom = global::Games.Phom;
@@ -18,7 +19,7 @@ public sealed record ReplaySeat(int Seat, IReadOnlyList<int> Cards, long? Chips)
 /// <para>Kinds — Tiến Lên, Sâm: <c>play</c> · <c>pass</c> · (Sâm) <c>declare</c> · <c>decline</c>. Phỏm: <c>draw</c> ·
 /// <c>eat</c> · <c>lay</c> · <c>send</c> · <c>discard</c> · <c>declare</c> (ù). Liêng, Poker, Xì Tố: <c>check</c> · <c>call</c>
 /// · <c>raise</c> · <c>fold</c> · (Liêng) <c>show</c> · <c>open</c> · (Poker) <c>runout</c> · (Xì Tố) <c>reveal</c> ·
-/// <c>revealTimeout</c>.</para>
+/// <c>revealTimeout</c>. Catte: <c>play</c> (a card face up) · <c>down</c> (a card face down, "thiệp").</para>
 /// </summary>
 /// <param name="Seat">The seat that took it; null for a step no seat takes (Liêng's opening, Poker's run-out, Xì Tố's timeout).</param>
 /// <param name="Cards">The cards it moved: played, laid, sent, discarded, shown, revealed — and the card a Phỏm draw or eat took.</param>
@@ -83,6 +84,9 @@ public static class CardReplays
 
                 // Each version of Xì Tố (Sunwin's 7, Hitclub's and Go88's 2007) played again under its own rules.
                 _ when XiTo.XiToVariants.Find(gameId) is { } xiTo => OfXiTo(xiTo.Rules, format, record),
+
+                // Catte (603): one version, the family's rules.
+                CatteGameId => OfCatte(format, record),
                 _ => null,
             };
         }
@@ -92,6 +96,9 @@ public static class CardReplays
             return Unread($"Bản chép ván không đọc được: {e.Message}");
         }
     }
+
+    // Catte's one game id (Platform.Protocol.Catte.CatteWire.CanonicalGameId; docs/cong/README.md §5).
+    private const short CatteGameId = 603;
 
     private static CardReplay Unread(string problem) => new([], [], null, null, null, null, [], [], Replayed: false, problem);
 
@@ -103,6 +110,18 @@ public static class CardReplays
             .Select(m => new ReplayStep(m.Seat, m.Move.IsPass ? "pass" : "play", Codes(m.Move.Cards.Select(c => c.Code)), 0, m.ByMachine, null))
             .ToList();
         var problem = Try(() => transcript.Replay(variant.RulesOf(IsOpening(parameters))));
+        return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
+    }
+
+    // A Catte round: six cards a seat, then one card a step, face up or face down; an instant win has no step.
+    private static CardReplay OfCatte(short format, byte[] record)
+    {
+        var transcript = Catte.RoundTranscript.Decode(format, record);
+        var deal = transcript.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Hand.Select(c => c.Code)), null)).ToList();
+        var steps = transcript.Moves
+            .Select(m => new ReplayStep(m.Seat, m.Move.FaceUp ? "play" : "down", [m.Move.Card.Code], 0, m.ByMachine, null))
+            .ToList();
+        var problem = Try(() => transcript.Replay());
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 

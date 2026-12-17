@@ -13,6 +13,7 @@ const GAMES: Record<number, string> = {
   6: 'Poker',
   7: 'Xì Tố',
   8: 'Phỏm',
+  603: 'Catte',
 }
 
 // A named hand of a set hand, as the owner calls it, by game: the server's codes (ISteerableDeal.NamedHands).
@@ -26,6 +27,9 @@ const NAMED: Record<string, string> = {
   '6:straight_flush': 'Thùng Phá Sảnh',
   '7:straight_flush': 'Thùng phá sảnh',
   '7:four_of_a_kind': 'Tứ quý',
+  '603:four_of_a_kind': 'Ăn trắng tứ quý',
+  '603:same_suit': 'Ăn trắng đồng chất',
+  '603:all_below_six': 'Ăn trắng 6 lá nhỏ hơn 6',
 }
 
 // A seat's rank in the bias, as its game's ranks gave its effective label (V034; ranks V097, 0–4): by default 3 TEST ·

@@ -25,9 +25,9 @@ public sealed class BackofficeReplayTests
     [Fact]
     public void The_reader_is_in_the_admin_host_and_reads_every_card_game()
     {
-        // Not a stale exception: the file is there, and it is what the guards let through — the seven games' transcripts.
+        // Not a stale exception: the file is there, and it is what the guards let through — the eight games' transcripts.
         Assert.True(Sources.Value.TryGetValue(File, out var reader), $"{File} is gone: drop its exception from the card games' guards.");
-        foreach (var transcript in new[] { "TienLen.RoundTranscript", "SamLoc.SamLocRoundTranscript", "MauBinh.RoundTranscript", "Lieng.LiengRoundTranscript", "Phom.RoundTranscript", "Poker.PokerRoundTranscript", "XiTo.XiToRoundTranscript" })
+        foreach (var transcript in new[] { "TienLen.RoundTranscript", "SamLoc.SamLocRoundTranscript", "MauBinh.RoundTranscript", "Lieng.LiengRoundTranscript", "Phom.RoundTranscript", "Poker.PokerRoundTranscript", "XiTo.XiToRoundTranscript", "Catte.RoundTranscript" })
         {
             Assert.Contains(transcript, reader, StringComparison.Ordinal);
         }

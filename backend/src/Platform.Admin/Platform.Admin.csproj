@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Games.Phom\Games.Phom.csproj" />
     <ProjectReference Include="..\Games.Poker\Games.Poker.csproj" />
     <ProjectReference Include="..\Games.XiTo\Games.XiTo.csproj" />
+    <ProjectReference Include="..\Games.Catte\Games.Catte.csproj" />
   </ItemGroup>
 
   <ItemGroup>

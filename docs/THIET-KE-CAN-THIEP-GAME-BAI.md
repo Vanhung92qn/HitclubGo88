@@ -82,6 +82,7 @@ Mỗi game một hàm thuần `điểm(tay bài lúc chia)` — số càng lớn
 | Tiến Lên | ăn trắng trước (`InstantWin`); không thì: số heo, hàng (tứ quý, đôi thông), lá lớn, ít lá lẻ | Ăn trắng (tứ quý 2, sảnh rồng, …) |
 | Sâm | tới trắng trước (đồng hoa, tứ quý 2, 3 xám, 5 đôi, sảnh rồng); không thì như Tiến Lên theo số | Tới trắng |
 | Phỏm | điểm rác thấp nhất của bộ phỏm tốt nhất + số cạ | — |
+| Catte (603, 2026-12-17) | ăn trắng trên hết, kiểu mạnh hơn cao hơn (tứ quý > đồng chất > 6 lá nhỏ hơn 6); không thì tổng bình phương (hạng lá − 1): át 169, K 144, 2 là 1 — chỉ để xếp thứ tự, tùng ăn bằng cách đánh (`CatteGame.Strength`) | Ăn trắng tứ quý · đồng chất · 6 lá nhỏ hơn 6 (`four_of_a_kind` · `same_suit` · `all_below_six`) |
 
 ## 6. Móc vào đâu (không sửa mối nối đóng băng)
 

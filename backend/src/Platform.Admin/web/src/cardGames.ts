@@ -9,6 +9,7 @@ export const CARD_GAMES: Readonly<Record<number, string>> = {
   6: 'Poker',
   7: 'Xì Tố',
   8: 'Phỏm',
+  603: 'Catte',
 }
 
 export function gameName(gameId: number): string {
@@ -105,7 +106,8 @@ export const VOID_REASON: Readonly<Record<number, string>> = {
   6: 'huỷ trước khi chia bài',
 }
 
-// What a step of a record is called, by its kind (CardReplays on the server); Phỏm's discard is "Đánh" too, its declare "Ù".
+// What a step of a record is called, by its kind (CardReplays on the server); Phỏm's discard is "Đánh" too, its declare "Ù";
+// Catte's card face up is a play, its card face down "Thiệp".
 const STEP_NAMES: Readonly<Record<string, string>> = {
   play: 'Đánh',
   pass: 'Bỏ lượt',
@@ -124,6 +126,7 @@ const STEP_NAMES: Readonly<Record<string, string>> = {
   runout: 'Lật lá chung',
   reveal: 'Chọn lá ngửa',
   revealTimeout: 'Hết giờ chọn, máy lật',
+  down: 'Thiệp',
 }
 
 export function stepName(gameId: number, kind: string): string {

@@ -58,7 +58,7 @@ public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration co
     /// The named hands each card game knows — the game host's own lists (<c>ISteerableDeal.NamedHands</c>; a test holds
     /// the two equal): Tiến Lên and Sâm "instant_win" (the seat wins at the deal), Mậu Binh "natural", Liêng "triple"
     /// (Sáp) and "straight" (Liêng), Poker "four_of_a_kind" and "straight_flush", Xì Tố "straight_flush" and
-    /// "four_of_a_kind", Phỏm none.
+    /// "four_of_a_kind", Phỏm none, Catte (603) its three instant wins "four_of_a_kind", "same_suit" and "all_below_six".
     /// </summary>
     public static IReadOnlyDictionary<short, IReadOnlyList<string>> NamedHands { get; } = new Dictionary<short, IReadOnlyList<string>>
     {
@@ -69,6 +69,7 @@ public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration co
         [6] = ["four_of_a_kind", "straight_flush"],
         [7] = ["straight_flush", "four_of_a_kind"],
         [8] = [],
+        [603] = ["four_of_a_kind", "same_suit", "all_below_six"],
     };
 
     /// <summary>Whether the game host applies the levers now: public sign-up is closed.</summary>
