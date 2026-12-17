@@ -12,9 +12,10 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Bầu Cua's virtual table (docs/THIET-KE-BAU-CUA.md §4.11; docs/THIET-KE-BOT-CHUNG.md §3.1) against the live table it is drawn
-/// to (§11): a pure plan every host draws alike, with the crowd's names the bot layer gives game 2012's seats, bets of the live
-/// table's shape, money that never goes below nothing, the seats the richest and never betting below the richest standing,
-/// payments by the game's own rule. Nothing here touches a database: the table writes nothing anywhere.
+/// to (§11): a pure plan every host draws alike, with the crowd's names the bot layer gives game 2012's seats (and a game with an
+/// audience its standing guests), bets of the live table's shape, money that never goes below nothing, the seats the richest and
+/// never betting below the richest standing, payments by the game's own rule. Nothing here touches a database: the table writes
+/// nothing anywhere.
 /// </summary>
 public sealed class BauCuaVirtualTableTests
 {
@@ -25,6 +26,9 @@ public sealed class BauCuaVirtualTableTests
 
     /// <summary>21:00 in Vietnam: the evening peak (the audience full from 21 to 22h).</summary>
     private static readonly DateTimeOffset Peak = new(2026, 10, 15, 14, 0, 0, TimeSpan.Zero);
+
+    /// <summary>04:00 in Vietnam: the small hours.</summary>
+    private static readonly DateTimeOffset SmallHours = new(2026, 10, 15, 21, 0, 0, TimeSpan.Zero);
 
     /// <summary>
     /// The standing guests of these tests' rounds: 500 of the crowd's names, every round — more than the ~90 the bot layer gives
@@ -65,6 +69,66 @@ public sealed class BauCuaVirtualTableTests
             Assert.Equal(blue.Take(round, round.Times.Closes), green.Take(round, round.Times.Closes));
             Assert.Equal(blue.Paid(round), green.Paid(round));
             Assert.Equal(blue.Guests, green.Guests);
+        }
+    }
+
+    /// <summary>
+    /// The table with the crowd's names as production gives a game with an audience (docs/THIET-KE-BOT-CHUNG.md §3.1: Crowd:Reserve
+    /// 15,000; its seats 14 names for ~14 minutes, its guests 90 × the hour's fullness for ~6.4): about 104 at the evening peak and
+    /// 40 in the small hours, no name both at a seat and standing nor racing in the day's top, and the eight seats changing about
+    /// as the live table's did — 0.62 a round (docs/THIET-KE-BAU-CUA.md §11) — over an hour of 32-second rounds.
+    /// </summary>
+    [Fact]
+    public async Task With_an_audience_the_crowds_names_fill_the_table_as_the_live_one_and_its_seats_change_as_its_did()
+    {
+        // Gid 323 only for an audience: CrowdDay.SeedPeak of 2012 is 0 today. Once the owner turns 2012's crowd on (in
+        // SeedPeak), this test moves to 2012.
+        const short game = 323;
+        var uses = CrowdUses.From(Settings(
+            ("Crowd:Reserve", "15000"),
+            ($"Crowd:Uses:{game}:Seats:Size", "14"),
+            ($"Crowd:Uses:{game}:Seats:StayMinutes", "14"),
+            ($"Crowd:Uses:{game}:Guests:Size", "90"),
+            ($"Crowd:Uses:{game}:Guests:StayMinutes", "6.4"),
+            ($"Crowd:Uses:{game}:Racers:Size", "20")));
+        var crowd = new BauCuaCrowd(BauCuaFourReelsOptions.Production with { GameId = game }, Options(), uses, Calendar);
+        crowd.Know(ProductionNames);
+        IReadOnlyList<CrowdIdentity> identities = [.. ProductionNames.Select(name => name.Identity)];
+
+        foreach (var (from, fewest, most) in new[] { (Peak, 92.0, 116.0), (SmallHours, 32.0, 48.0) })
+        {
+            var racers = CrowdNames.InUse(identities, game, CrowdUseKind.Racers, from, uses, Calendar).Select(identity => identity.Id).ToHashSet();
+            var table = new BauCuaVirtualTable(crowd);
+            var people = 0;
+            var changes = new List<int>();
+            HashSet<long>? seated = null;
+            for (var r = 0; r < RoundsAnHour; r++)
+            {
+                var round = RoundAt(r + 1, from + (RoundLength * r), new Dice((Animal)(r % 6), (Animal)((r / 6) % 6), Animal.Crab));
+                var guests = await crowd.GuestsAtAsync(round, TestContext.Current.CancellationToken);
+                var atSeats = guests.Seats.Select(guest => guest.PlayerId).ToHashSet();
+                Assert.DoesNotContain(guests.Standing, guest => atSeats.Contains(guest.PlayerId));
+                Assert.DoesNotContain(guests.Seats.Concat(guests.Standing), guest => racers.Contains(guest.PlayerId));
+
+                table.Begin(round, round.Times.Betting, BauCuaFourReelsNarrator.BetsTold, guests, []);
+                people += table.Guests.Count;
+                var now = table.Guests.OrderByDescending(guest => guest.Money).ThenBy(guest => guest.PlayerId)
+                    .Take(BauCuaVirtualTable.SeatCount).Select(guest => guest.PlayerId).ToHashSet();
+                if (seated is not null)
+                {
+                    changes.Add(now.Except(seated).Count());
+                }
+
+                seated = now;
+                table.Take(round, round.Times.Closes);
+                table.Close(round.Id);
+                table.Paid(round);
+            }
+
+            // Measured 2026-10-16: 99.9 and 42.5 people, 0.56 seat changes a round at either hour — the live table's 0.62 was
+            // counted over 29 of its rounds (±0.1).
+            Assert.InRange(people / (double)RoundsAnHour, fewest, most);
+            Assert.InRange(changes.Average(), 0.40, 0.85);
         }
     }
 
@@ -363,6 +427,12 @@ public sealed class BauCuaVirtualTableTests
         crowd.Know(ProductionNames);
         return crowd;
     }
+
+    /// <summary>A round at Bầu Cua's pace, start to end (32 s).</summary>
+    private static readonly TimeSpan RoundLength = RoundSchedule.Default.TimesFrom(Peak).Ends - Peak;
+
+    /// <summary>The rounds of an hour at that pace.</summary>
+    private static readonly int RoundsAnHour = (int)(TimeSpan.FromHours(1) / RoundLength);
 
     private static IConfiguration Settings(params (string Key, string Value)[] settings) =>
         new ConfigurationBuilder().AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value))).Build();
