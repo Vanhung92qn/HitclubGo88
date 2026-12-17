@@ -3,6 +3,56 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Ba việc mở sau Phiếu B: hũ trong phép tính của server (cách A'), notice "đủ luật mà không nổ", CHECK V774
+
+- **Việc gì:** lead giao ba việc mở của Phiếu B trên main `cb4137d2e` và duyệt plan cả ba; việc 3 đổi từ cách A sang A' (lead duyệt 18/12).
+  1. `LobbyAutoMailTests` chập chờn: tìm gốc, sửa đúng chỗ, nói rõ ảnh hưởng prod.
+  2. M3-a: notice đối soát cho ván TX 100 đủ luật nổ mà không có dòng nổ.
+  3. M3-b: CHECK `origin = 1 OR game_id = 100` trên `game.jackpot_pop`.
+- **Tệp chính** (nhánh `fix/tx-pop-open-items`, 4 commit mã + golden + docs):
+  - Việc 1: `Lobby/GameHistory.cs` (`ReadRoundsAsync`), `Lobby/HistoryRounds.cs` (`PopServicesAsync`), `LobbyAutoMailTests`,
+    `LobbyGoldenBoardTests`.
+  - Việc 2: `Reconciliation/LedgerReconciler.TaiXiu.cs` (`TaiXiuJackpotReconciliation` thành cả bộ notice; `ReadAsShownAsync` dùng chung),
+    `ReconciliationCatalog.cs`, `TaiXiuJackpotTests.RuleRoundWithoutPop.cs`, snapshot / timing / sets của đối soát, golden worker (+1 dòng `#8`).
+  - Việc 3: `V774_jackpot_pop_rule_game.sql` + EF `20261224100000_JackpotPopRuleGame`, `JackpotPopRuleGameMigrationTests`, `LiveMigrationTests`.
+- **Gốc của bài chập chờn (việc 1):**
+  - `GameHistory.ReadRoundsAsync` là phép tính phía server, dùng cho thư thắng lớn và bảng vàng. Nó đọc suất hũ (kind 24) qua
+    `HistoryRounds.JackpotPopsAsync`, chỗ dựng chữ cho popup lịch sử. Chỗ đó gọi `HistoryWords.RoundCode` / `JackpotGate`, mà hai hàm này
+    chỉ có chữ cho 507/427/506/4156/4158 ⇒ suất hũ của game khác (TX 100, gid đời B) ném `ArgumentOutOfRangeException`.
+  - Bài test chập chờn vì đồng hồ giả lấy giờ của MÁY CHẠY TEST, còn sổ đóng dấu bằng giờ DB. Giờ máy chậm hơn DB ⇒ khoản trả nằm ngoài
+    cửa sổ ⇒ bài xanh mà không chứng minh gì. Giờ máy nhanh hơn ⇒ khoản trả lọt vào ⇒ ném lỗi ⇒ đỏ. Đã đo bằng đột biến lệch ±1 s quanh giờ DB.
+  - Sửa (A'): `ReadRoundsAsync` tự đọc suất hũ bằng `PopServicesAsync`: cùng tập nổ với dòng popup, chỉ lấy dịch vụ của game, không dùng chữ
+    popup. Các loại khác vẫn đi qua `HistoryRounds`. Popup Sunwin (`ReadPageAsync`) không đổi.
+  - Test: hũ đổi 16 → 100; mọi đồng hồ giả = giờ DB + 1 s; bài hũ khẳng định cửa sổ có chứa suất (`Tài Xỉu`, 3.000.000); thêm bài bảng vàng
+    với suất hũ 100.
+- **Ảnh hưởng prod thật (việc 1)**, theo số lead đo: `big_win_since` NULL và `golden_board_on` = f ở cả hai cổng; 0 giao dịch kind 24; 0 dòng
+  "Auto mail: the pass failed" ⇒ **chưa từng xảy ra**. Nhưng nếu chủ bật thư thắng lớn hoặc bảng vàng, chỉ cần một người thật trúng hũ TX 100
+  là đủ hỏng (hũ nay tự nổ theo luật): loại "thắng lớn" hỏng ở mọi lượt (60 s một lần), và bảng vàng của ngày đó không bao giờ dựng được.
+- **Notice M3-a (việc 2):** `TaiXiuRuleRoundWithoutPop` (THIET-KE-HU §9). Ván 100 đã trả trong cửa sổ, ra bộ ba, `GateByRule` ra một cửa có
+  tiền khớp > 0, mà không có dòng nổ nào ⇒ notice; chủ thể là ván, chi tiết luôn mở đầu bằng nhãn. Notice không làm bẩn lần chạy.
+  - Chỉ đọc ván mà bước hũ đã đi qua (`last_round_id` ≥ ván) và còn giữ cược.
+  - Giới hạn: quỹ không ghi bước hũ của từng ván, nên ván khoá lúc hũ tắt vẫn bị kể khi một ván sau đã chạy bước hũ.
+  - Test tái hiện bước hũ bị từ chối THẬT: chủ DB thêm tạm `CHECK (origin <> 2) NOT VALID` ⇒ savepoint lùi, y như trên prod.
+- **CHECK V774 (việc 3):** thêm và kiểm ngay một bước (lead đo: hitclub 0 dòng `origin` 2, go88 2 dòng đều 100). Bài migration chạy trên dòng
+  THẬT (`MigrateThroughAsync` từ TamHoaAdmin, 7 dòng của 100/2012/601 đủ trạng thái, đủ hai nguồn), không trên template rỗng. Bài
+  `A_pop_by_the_rule_of_a_game_no_rule_pops_is_reported` nay gỡ CHECK trước; phép đối soát vẫn giữ để bắt trường hợp CHECK bị gỡ.
+- **Đột biến (đều ĐỎ rồi khôi phục bằng ghi tệp mới; xanh lại trên build `--no-incremental`):**
+  - kind 24 đi lại qua `HistoryRounds` ⇒ bài hũ của thư và bài bảng vàng đỏ (`RoundCode`);
+  - đồng hồ giả = giờ DB − 1 s ⇒ chốt "cửa sổ chứa suất" và bài thắng lớn đỏ;
+  - tắt đường nổ theo luật trong `JackpotStore` ⇒ bài "ván đã nổ" đỏ ngay ở notice;
+  - bỏ điều kiện "không có dòng nổ" ⇒ bài nổ theo luật và bài lệnh admin đỏ;
+  - bỏ `last_round_id` ⇒ bài hũ tắt và nửa "quỹ chưa tới" của bài bị từ chối đỏ;
+  - kể cả cửa không có tiền khớp ⇒ bài hoàn hết đỏ;
+  - V774 bỏ `ADD CONSTRAINT` ⇒ cả hai bài migration đỏ ở chỗ chèn sai bị từ chối / migration dừng.
+- **Kiểm:** `LobbyAutoMailTests` 5/5 lần liền; Ledger `*Jackpot*` `*Reconcil*` `*LiveMigration*` `*Lobby*` `*GameHistory*` 630/630; Identity
+  `*BackofficeSchema*` 161/161; GameHost `*Migration*` `*Composition*` `*Jackpot*` 56/56; Api `*Composition*` 6/6; Architecture 116/116.
+- **Còn lại, ngoài phạm vi (không sửa, đã báo lead):**
+  - popup lịch sử Sunwin (`ReadPageAsync` → `RoundCode`) vẫn ném lỗi với nổ của game lạ;
+  - `ServiceOf` trả "Game bài" cho gid đời B, nên suất hũ của các gid đó vào bảng vàng dưới chữ này;
+  - `JackpotCodes` không có 100 (cả 2012, 2506, 601, 602): thư trúng hũ TX ghi "từ hũ (phiên #…)" không tên game, và tin sảnh "Nổ hũ lớn!"
+    bỏ qua các nổ đó (`LobbyAutoNewsStore.PublishJackpotNewsAsync`);
+  - bảng vàng: suất hũ TX là một dòng "ở Tài Xỉu" riêng, cạnh dòng xếp hạng TX ⇒ một người có thể có hai dòng "ở Tài Xỉu".
+
 ## 2026-12-18 — Tài Xỉu MD5 (2100): bàn ảo đông như Tài Xỉu, top ảo trong "Tổng thắng" (Phiếu B, M4; V773)
 
 - **Việc gì:** chủ: "Md5 có bot cược ảo không sao nó ít so với tài xỉu thường vậy? thấy bot cược ít tiền cũng ít" và "Md5 cũng chưa có xếp

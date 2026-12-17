@@ -172,13 +172,19 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Tài Xỉu (100), lần nổ theo luật (`origin` 2; `TaiXiuRulePopMatchesItsRound`, từ 17/12, §13.8). Với ván còn giữ cược, phép này đếm lại
   số lần cược mỗi cửa bằng đúng hàm của bước hũ (`CrowdDisplay.RowsOnEachSide`), rồi đòi `GateByRule(xúc xắc ván, Tài, Xỉu)` ra đúng
   cửa của lần nổ. Báo khi:
-  - lần nổ theo luật thuộc game khác 100;
+  - lần nổ theo luật thuộc game khác 100 (từ V774, 18/12, DB cũng từ chối dòng như vậy bằng `ck_jackpot_pop_rule_game`; phép này còn
+    để bắt trường hợp có người gỡ CHECK);
   - ván không có xúc xắc;
   - ván không đếm được (hoàn chưa ghi, chunk thiếu);
   - luật không ra cửa đó: sai mẫu, số lần lẻ hoặc 0.
 
   Suất của lần nổ theo luật đã nằm trong hai phép trên (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, `JackpotPopSharedAsItsAmountSays`),
   y như lần nổ của admin.
+- Tài Xỉu (100), chiều ngược lại — **notice** `TaiXiuRuleRoundWithoutPop` (từ 18/12, Phiếu B M3-a; notice chứ không phải vi phạm: không
+  làm bẩn lần chạy, không chặn deploy). Ván 100 đã trả trong cửa sổ đối soát, ra bộ ba, đếm cược như bước hũ mà `GateByRule` ra một cửa
+  có tiền khớp > 0, nhưng không có dòng nổ nào (của luật hay của lệnh admin) ⇒ một notice, chủ thể là ván, chi tiết luôn mở đầu bằng
+  nhãn. Nghĩa là bước hũ lúc khoá ván đã lỗi và lùi savepoint (log `JackpotRefused`), hoặc hũ đang tắt lúc ván khoá. Chỉ đọc ván mà
+  bước hũ của quỹ đã đi qua (`jackpot_pool.last_round_id` ≥ ván) và còn giữ cược; ván không đếm được thì báo kèm lý do.
 
 **Giới hạn đã biết** (soát của lead gốc 16/12; ghi lại, chưa sửa):
 
@@ -190,8 +196,9 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - **`stake` của khách ảo và `amount` của lần nổ không neo vào đâu**: bàn khách ảo không được lưu, và bể hũ không giữ lịch sử từng ván
   (`game.jackpot_pool` chỉ có số hiện tại). `JackpotPopSharedAsItsAmountSays` buộc các suất theo hai số đó, không buộc hai số đó theo
   gì. Suất người thật chỉ đúng khi hai số đó đúng.
-- **Tự nổ Tài Xỉu: chỉ kiểm một chiều** (lead chốt 17/12). Ván đủ luật mà không nổ thì không bị báo: lúc khoá ván đó công tắc hũ có
-  thể đang tắt, hoặc bước hũ đã lỗi và lùi savepoint (§13.8). Đối soát không biết hai điều này của từng ván.
+- **Tự nổ Tài Xỉu: chiều "đủ luật mà không nổ" chỉ là notice** (lead chốt 17/12; notice từ 18/12). Quỹ không ghi bước hũ của từng
+  ván, chỉ ván cuối (`last_round_id`). Vì vậy ván khoá lúc hũ **tắt** vẫn bị kể (như ván có bước hũ lỗi) khi một ván sau đã chạy bước hũ:
+  notice không phân biệt được hai trường hợp này.
 
 ## 10. Hiển thị (client)
 
@@ -366,6 +373,10 @@ Lược đồ V772 (EF `20261222220000_TaiXiuJackpotByRule`):
   "lệnh admin" nổ sẵn, trigger `trg_jackpot_pop_born_popped` (`BEFORE INSERT`, chỉ khẳng định) từ chối dòng chèn ở trạng thái 2 mà
   `origin` ≠ 2 (`GAM02`). Không cấp `UPDATE (origin)`;
 - bảng admin `game.taixiu_admin_jackpot` thêm `origin`; trang admin ghi "Tự nổ (luật)" ở cột "Bởi".
+
+Lược đồ V774 (EF `20261224100000_JackpotPopRuleGame`, 18/12, Phiếu B M3-b): `ck_jackpot_pop_rule_game CHECK (origin = 1 OR game_id = 100)`
+— dòng của luật chỉ được là của Tài Xỉu. Thêm và kiểm ngay một bước (lead đo trước: hitclub 0 dòng `origin` 2; go88 2 dòng, đều 100).
+Game nào sau này nổ theo luật riêng thì nới CHECK bằng migration của chính nó.
 
 **Lúc khoá ván** (cùng giao dịch khoá, sau câu khoá đã chờ hết các lô cược)
 - Thứ tự (từ 17/12, cơ chế A lead duyệt):
