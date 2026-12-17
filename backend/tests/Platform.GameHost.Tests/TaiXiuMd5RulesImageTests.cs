@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Games.TaiXiu;
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.Configuration;
@@ -11,21 +9,12 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Tài Xỉu MD5's remote FAQ images (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; step M6): their text and numbers live in
 /// tools/faq-images/txmd5.json, tools/faq-images/render.mjs draws them and writes their lock beside them
-/// (backend/src/Platform.Api/Dialects/SimmsJson/Faq). Here: every number in them is what the code does — a host without settings —, the
-/// example is a true commitment, every line names a source that exists, and the images are the ones drawn from the sources as they are now:
-/// a number changed in the code, or a line changed without drawing again, fails.
+/// (backend/src/Platform.Api/Dialects/SimmsJson/Faq). Here: every number in them is what the code does — a host without settings —, and
+/// the example is a true commitment: a number changed in the code fails. Every line's source and the lock: <see cref="FaqImagesTests"/>.
 /// </summary>
-public sealed partial class TaiXiuMd5RulesImageTests
+public sealed class TaiXiuMd5RulesImageTests
 {
-    private static readonly string Root = RepositoryRoot();
-
-    private static readonly string Tools = Path.Combine(Root, "tools", "faq-images");
-
-    private static readonly string Faq = Path.Combine(Root, "backend", "src", "Platform.Api", "Dialects", "SimmsJson", "Faq");
-
-    private static readonly JsonElement Manifest = Read(Path.Combine(Tools, "txmd5.json"));
-
-    private static readonly JsonElement Lock = Read(Path.Combine(Faq, "txmd5.lock.json"));
+    private static readonly JsonElement Manifest = FaqImageFiles.Manifest("txmd5");
 
     [Fact]
     public void Every_number_in_the_images_is_what_the_code_does()
@@ -76,111 +65,5 @@ public sealed partial class TaiXiuMd5RulesImageTests
         Assert.Equal(Md5Commitment.Md5Of(resultString), example.GetProperty("md5").GetString());
     }
 
-    [Fact]
-    public void Every_line_names_a_source_and_fills_only_known_marks()
-    {
-        var marks = Manifest.GetProperty("numbers").EnumerateObject().Select(n => n.Name)
-            .Concat(["sid", "rs", "md5", "key"]).ToHashSet(StringComparer.Ordinal);
-        var lines = Manifest.GetProperty("sections").EnumerateObject()
-            .SelectMany(s => s.Value.GetProperty("lines").EnumerateArray()).ToList();
-        var sources = lines.Select(l => l.GetProperty("source").GetString())
-            .Concat(Manifest.GetProperty("numbers").EnumerateObject().Select(n => n.Value.GetProperty("source").GetString()))
-            .Append(Manifest.GetProperty("example").GetProperty("source").GetString())
-            .Append(Manifest.GetProperty("guide").GetProperty("source").GetString())
-            .ToList();
-        var checkedInRepository = 0;
-
-        Assert.All(lines, line => Assert.All(
-            Mark().Matches(line.GetProperty("text").GetString()!).Select(m => m.Groups["name"].Value),
-            name => Assert.Contains(name, marks)));
-        foreach (var source in sources)
-        {
-            Assert.False(string.IsNullOrWhiteSpace(source));
-            foreach (var part in source!.Split("; "))
-            {
-                Assert.True(part.StartsWith("repo:", StringComparison.Ordinal) || part.StartsWith("client:", StringComparison.Ordinal), part);
-                var repository = RepositorySource().Match(part);
-                if (!part.StartsWith("repo:", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                Assert.True(repository.Success, part);
-                var file = Path.Combine(Root, repository.Groups["path"].Value);
-                Assert.True(File.Exists(file), part);
-                var last = repository.Groups["lines"].Value.Split(',', '-').Select(int.Parse).Max();
-                Assert.True(File.ReadAllLines(file).Length >= last, part);
-                checkedInRepository++;
-            }
-        }
-
-        // Seen: the lines and the sources were there to check (a manifest read wrongly would pass on nothing).
-        Assert.True(lines.Count >= 15 && checkedInRepository >= 25, $"{lines.Count} lines, {checkedInRepository} sources of this repository");
-    }
-
-    [Fact]
-    public void The_images_are_the_ones_drawn_from_the_sources_as_they_are()
-    {
-        var lockedSources = Lock.GetProperty("sources").EnumerateObject().ToDictionary(s => s.Name, s => s.Value.GetString(), StringComparer.Ordinal);
-        var sourceFiles = Directory.EnumerateFiles(Tools, "*", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(Root, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
-        var lockedImages = Lock.GetProperty("images").EnumerateObject().ToList();
-        var drawn = Manifest.GetProperty("images").EnumerateArray().ToList();
-
-        // Every file of tools/faq-images is locked, as it is now.
-        Assert.Equal(sourceFiles, lockedSources.Keys.Order(StringComparer.Ordinal));
-        Assert.All(sourceFiles, f => Assert.Equal(lockedSources[f], Sha256(Path.Combine(Root, f))));
-
-        // Every image the manifest draws is in the api's folder, as drawn, and nothing else is.
-        Assert.Equal(
-            drawn.Select(i => $"{i.GetProperty("name").GetString()}.png").Order(StringComparer.Ordinal),
-            Directory.EnumerateFiles(Faq, "*.png").Select(Path.GetFileName).Order(StringComparer.Ordinal));
-        Assert.Equal(drawn.Select(i => i.GetProperty("name").GetString()).Order(StringComparer.Ordinal), lockedImages.Select(i => i.Name).Order(StringComparer.Ordinal));
-        foreach (var image in drawn)
-        {
-            var name = image.GetProperty("name").GetString()!;
-            var locked = Lock.GetProperty("images").GetProperty(name);
-            var file = Path.Combine(Faq, $"{name}.png");
-            Assert.Equal(locked.GetProperty("sha256").GetString(), Sha256(file));
-            Assert.Equal(image.GetProperty("key").GetString(), locked.GetProperty("key").GetString());
-            Assert.Equal(
-                (image.GetProperty("width").GetInt32(), image.GetProperty("height").GetInt32()),
-                PngSize(file));
-        }
-    }
-
-    private static long Number(string name) => Manifest.GetProperty("numbers").GetProperty(name).GetProperty("value").GetInt64();
-
-    private static JsonElement Read(string file)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllBytes(file));
-        return document.RootElement.Clone();
-    }
-
-    private static string Sha256(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
-
-    // A PNG's width and height: the IHDR chunk, big-endian, at bytes 16-23 after the signature.
-    private static (int Width, int Height) PngSize(string file)
-    {
-        var head = File.ReadAllBytes(file).AsSpan(0, 24);
-        Assert.True(head[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }), file);
-        return (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[16..20]), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[20..24]));
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "backend", "src")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository's root was not found.");
-    }
-
-    [GeneratedRegex(@"\$\{(?<name>[A-Za-z][A-Za-z0-9]*)(?:\|ratio)?\}")]
-    private static partial Regex Mark();
-
-    [GeneratedRegex(@"^repo:(?<path>[^:]+):(?<lines>\d+(?:[-,]\d+)*)$")]
-    private static partial Regex RepositorySource();
+    private static long Number(string name) => FaqImageFiles.Number(Manifest, name);
 }

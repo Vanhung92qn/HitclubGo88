@@ -82,7 +82,9 @@ internal static class SimmsJsonProfile
             // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null). Still empty after
             // C7b (lead, 14/12): the portrait FAQ popup shows a 1195 px image in a 614 px view that scrolls only up and down
             // (PopupFAQ/PopupFAQRemote_portrait.prefab, sizeMode RAW), so the built-in rules images are not served; HOP-DONG-MINI-SLOT.md §7.4.
-            ["popupFAQRemoteConfig"] = new JsonObject(),
+            // Our own images (Tài Xỉu MD5's and Tài Xỉu 100's rules) are written in SimmsJsonFaq.ProfileEntry, which stays {} until the releases
+            // load a remote image at all (the client patch FAQ-1, package X).
+            ["popupFAQRemoteConfig"] = SimmsJsonFaq.ProfileEntry(origin),
             // Every switch off, all four named: the client takes the object whole (Hitclub GCM:815, Go88 GCM:803), so a switch left
             // out is undefined. Not sent, its own defaults (Hitclub GCM:151-156, Go88 GCM:170-175) have isEnabled and
             // isEnabledForRegister on, and a sign-up calls getSignedInUser (PopupDangKy.ts:221), which no build of ours defines:

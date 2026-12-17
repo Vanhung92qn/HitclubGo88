@@ -110,10 +110,6 @@
           "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:152-163"
         },
         {
-          "text": "Mỗi phiên có **hạn mức nhận cược** theo quỹ; đạt hạn mức thì lệnh mới bị từ chối.",
-          "source": "repo:backend/src/Games.TaiXiu/Md5/Md5BetAdmission.cs:194-200"
-        },
-        {
           "text": "**Phiên lỗi**: hoàn toàn bộ tiền cược.",
           "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/Md5/TaiXiuMd5RoundStore.cs:604-607"
         }

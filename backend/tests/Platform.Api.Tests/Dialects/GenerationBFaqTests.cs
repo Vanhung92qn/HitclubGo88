@@ -1,16 +1,22 @@
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Platform.Api.Dialects.SimmsJson;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Tests.Dialects;
 
 /// <summary>
-/// The remote FAQ's images (Tài Xỉu MD5 step M6, part 1; docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3): on a generation-B api, each
-/// image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c> alone, GET alone; on Sunwin's, none. Nothing points the
-/// client at them yet: GenerationBRestTests pins popupFAQRemoteConfig to <c>{}</c> on every profile until the clients with FAQ-1 are out.
+/// The remote FAQ's images (Tài Xỉu MD5 step M6, part 1, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules,
+/// docs/cong/go88/HOP-DONG-TAI-XIU.md §6): on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
+/// alone, GET alone; on Sunwin's, none. Nothing points the client at them yet: GenerationBRestTests pins popupFAQRemoteConfig to <c>{}</c>
+/// on every profile while <see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/> is false; what it will send once true is pinned here.
 /// </summary>
 public sealed class GenerationBFaqTests
 {
-    private static readonly string Faq = Path.Combine(RepositoryRoot(), "backend", "src", "Platform.Api", "Dialects", "SimmsJson", "Faq");
+    private static readonly string Root = RepositoryRoot();
+
+    private static readonly string Faq = Path.Combine(Root, "backend", "src", "Platform.Api", "Dialects", "SimmsJson", "Faq");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -32,9 +38,10 @@ public sealed class GenerationBFaqTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the four images were there to serve (a folder read wrongly would pass on nothing).
-        Assert.Equal(4, images.Count);
+        // Seen: the six images were there to serve, MD5's four and Tài Xỉu 100's two (a folder read wrongly would pass on nothing).
+        Assert.Equal(6, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
+        Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
         var known = images.Keys.First();
         string[] unknown =
@@ -72,8 +79,73 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(4, images.Count);
+        Assert.Equal(6, images.Count);
     }
+
+    [Theory]
+    [InlineData("hitclub", "/ahit")]
+    [InlineData("go88", "/8go88")]
+    public async Task Until_the_releases_load_remote_images_the_profile_sends_an_empty_object(string portal, string path)
+    {
+        // Off until the owner releases package X (the client patch FAQ-1) on both portals. Turning it on is SimmsJsonFaq's switch and this
+        // test, in one commit (docs/NHAT-KY.md, 17/12, F5); the profile's other tests follow the switch on their own.
+        await using var api = ApiHost.Create(portal: portal);
+        using var client = api.CreateClient();
+
+        var profile = JsonNode.Parse(await client.GetStringAsync(new Uri($"{path}?key=1", UriKind.Relative), Ct))!;
+
+        Assert.Equal("{}", profile["popupFAQRemoteConfig"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("hitclub")]
+    [InlineData("go88")]
+    public async Task Once_the_releases_load_remote_images_each_help_button_is_pointed_at_its_own_images_the_api_serves(string portal)
+    {
+        await using var api = ApiHost.Create(portal: portal);
+        using var client = api.CreateClient();
+        var config = SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse(ApiHost.Origin), releaseLoadsRemoteImages: true);
+        var keyOf = ImageKeys();
+        var pointedAt = new List<string>();
+
+        // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then the three help buttons, in the client's keys.
+        Assert.Equal(["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck"], config.Select(p => p.Key));
+        Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
+        foreach (var (key, landscapePrefab, portraitPrefab) in new[]
+        {
+            ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
+            ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait"),
+            ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
+        })
+        {
+            var entry = config[key]!.AsObject();
+            // All twelve fields of the client's own class, in its order (T616/PopupFAQRemote.ts:14-25): it takes the entry whole.
+            Assert.Equal(
+                "{\"URLs\":[\"" + entry["URLs"]![0] + "\"],\"URLsPortrait\":[\"" + entry["URLsPortrait"]![0] + "\"],"
+                    + $"\"path\":\"{landscapePrefab}\",\"pathPortrait\":\"{portraitPrefab}\",\"isShowPage\":false,\"isChangeTitleContent\":false,"
+                    + "\"titleContent\":\"\",\"isScrollView\":false,\"isScrollViewPortrait\":false,\"isStackImages\":false,"
+                    + "\"openLinksAction\":null,\"openLinksActionPortrait\":null}",
+                entry.ToJsonString());
+            foreach (var served in new[] { entry["URLs"]![0]!.GetValue<string>(), entry["URLsPortrait"]![0]!.GetValue<string>() })
+            {
+                // Served, and drawn for this very key (each manifest's image names the key it is for).
+                using var response = await client.GetAsync(new Uri("/faq/" + served, UriKind.Relative), Ct);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal(key, keyOf[served[..^"-00000000.png".Length]]);
+                pointedAt.Add(served);
+            }
+        }
+
+        // Every image is pointed at, once: none drawn for nothing.
+        Assert.Equal(Images().Keys.Order(StringComparer.Ordinal), pointedAt.Order(StringComparer.Ordinal));
+        Assert.Contains(pointedAt, name => name.StartsWith("taixiu-rules-landscape-", StringComparison.Ordinal));
+    }
+
+    /// <summary>Each image tools/faq-images draws, by its name, with the key of the help button it is for.</summary>
+    private static Dictionary<string, string> ImageKeys() =>
+        Directory.GetFiles(Path.Combine(Root, "tools", "faq-images"), "*.json")
+            .SelectMany(file => JsonNode.Parse(File.ReadAllBytes(file))!["images"]!.AsArray())
+            .ToDictionary(image => image!["name"]!.GetValue<string>(), image => image!["key"]!.GetValue<string>(), StringComparer.Ordinal);
 
     /// <summary>Each image in the repository by the name the api must serve it under: <c>&lt;image&gt;-&lt;sha8 of its bytes&gt;.png</c>.</summary>
     private static Dictionary<string, byte[]> Images() =>

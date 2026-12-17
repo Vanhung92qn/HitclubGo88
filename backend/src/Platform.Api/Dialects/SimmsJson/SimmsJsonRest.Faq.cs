@@ -1,10 +1,13 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The remote FAQ's images (Tài Xỉu MD5 step M6; docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3). The client's PopupFAQRemote loads
+/// The remote FAQ's images (Tài Xỉu MD5 step M6, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules, docs/cong/go88/
+/// HOP-DONG-TAI-XIU.md §6). The client's PopupFAQRemote loads
 /// <c>popupFAQRemoteConfig.url + URLs[i]</c> as an image (T616/PopupFAQRemote.ts fetchImg: Go88 :142-153, Hitclub :151-162).
 /// <list type="bullet">
 /// <item>Served: <c>GET /faq/&lt;image&gt;-&lt;sha8&gt;.png</c>, the image one of those tools/faq-images draws (Faq/*.png, embedded),
@@ -12,9 +15,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Those names only: any other path under <c>/faq/</c> is a 404, and nothing lists them. GET only.</item>
 /// <item>On this wire alone (<see cref="RestDialects"/>): Sunwin's api has no such path.</item>
 /// </list>
-/// Nothing asks for them yet. <c>popupFAQRemoteConfig</c> stays <c>{}</c> until the owner releases both clients with the patch FAQ-1:
-/// fetchImg reads <c>getContent</c> off what <c>cc.loader.load</c> gives, which Cocos 2.4.15 never has, so today any image it loads ends
-/// in a TypeError and an empty popup (the lead, 15/12).
+/// Nothing asks for them yet: <c>popupFAQRemoteConfig</c> stays <c>{}</c> while <see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/> is
+/// false (<see cref="SimmsJsonFaq.ProfileEntry(PublicOrigin)"/>).
 /// </summary>
 internal static partial class SimmsJsonRest
 {
@@ -36,13 +38,90 @@ internal static partial class SimmsJsonRest
     }
 }
 
-/// <summary>The remote FAQ's images, embedded, by their served name (<see cref="SimmsJsonRest.FaqPath"/>).</summary>
+/// <summary>
+/// The remote FAQ's images, embedded, by their served name (<see cref="SimmsJsonRest.FaqPath"/>), and the profile's
+/// <c>popupFAQRemoteConfig</c> that points the client's help buttons at them.
+/// </summary>
 internal static class SimmsJsonFaq
 {
+    /// <summary>
+    /// Whether the releases the players run load a remote FAQ image: the client patch FAQ-1, in the Client lane's package X for both
+    /// portals. True in the commit that goes out with the owner's release of that package, never before: the running releases' fetchImg
+    /// reads <c>getContent</c> off what <c>cc.loader.load</c> gives, which Cocos 2.4.15 never has (T616/PopupFAQRemote.ts:162 of both
+    /// releases, Go88 6c6370ff7 and Hitclub 7c84fc633), so an entry here would turn today's toast "Không thể kết nối đến máy chủ" into a TypeError and an empty popup (the
+    /// lead, 15/12). One switch for both portals: package X carries FAQ-1 for both. How to turn it on: docs/NHAT-KY.md, 17/12, F5.
+    /// </summary>
+    internal const bool ReleaseLoadsRemoteImages = false;
+
     private const string ResourcePrefix = "SimmsJsonFaq.";
+
+    /// <summary>
+    /// Each help button's entry: the key the client asks with, the prefab it opens in landscape and in portrait
+    /// (CommonPrefabsManager.showPopupFAQRemote: <c>path</c>, <c>pathPortrait</c> in portrait, Hitclub T642 :2131-2142, Go88 T641 :1983-1994),
+    /// and the image each shows, as tools/faq-images names it (each manifest's <c>key</c> says the same).
+    /// <list type="bullet">
+    /// <item><c>taixiuBalance</c>: Tài Xỉu 100's "?" (TXController.ts:516, both clients), in the popup the client opens with no path of
+    /// its own; its images are the size of MD5's check image, measured whole in that popup (HOP-DONG-TAI-XIU-MD5.md §11 item 3).</item>
+    /// <item><c>taiXiuMD5</c>: Tài Xỉu MD5's rules (TaiXiuMd5Controller.ts:550-552), in MD5's own popups, measured on 15/12.</item>
+    /// <item><c>taiXiuMD5GuideCheck</c>: the button drawn in MD5's rules, the FAQ button and Thống kê phiên's help
+    /// (TaiXiuMd5Controller.ts:1803-1805, TKPTXMD5.ts:400, TaiXiuMD5FAQ.ts:17).</item>
+    /// </list>
+    /// </summary>
+    private static readonly (string Key, string Path, string PathPortrait, string Landscape, string Portrait)[] Entries =
+    [
+        ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "taixiu-rules-landscape", "taixiu-rules-portrait"),
+        ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait", "txmd5-rules-landscape", "txmd5-rules-portrait"),
+        ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "txmd5-check-landscape", "txmd5-check-portrait"),
+    ];
 
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>
     public static FrozenDictionary<string, byte[]> Images { get; } = Load();
+
+    /// <summary>The profile's <c>popupFAQRemoteConfig</c>: <c>{}</c> until <see cref="ReleaseLoadsRemoteImages"/>.</summary>
+    public static JsonObject ProfileEntry(PublicOrigin origin) => ProfileEntry(origin, ReleaseLoadsRemoteImages);
+
+    /// <summary>
+    /// <c>{}</c>, or, once the releases load remote images, <c>url</c> (the images' folder, on the portal's origin: fetchImg loads
+    /// <c>url + URLs[i]</c>) and one entry per help button (<see cref="Entries"/>). The client takes an entry whole, with no defaults merged
+    /// (a missing <c>URLsPortrait</c> is a TypeError in portrait), so each has all twelve fields of its own class, in that class's order
+    /// (T616/PopupFAQRemote.ts:14-25), the values MD5's measuring run gave (15/12): one image per orientation, no pages, no scrolling, the
+    /// prefab's own title, nothing clickable but what the prefab has.
+    /// </summary>
+    internal static JsonObject ProfileEntry(PublicOrigin origin, bool releaseLoadsRemoteImages)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        if (!releaseLoadsRemoteImages)
+        {
+            return [];
+        }
+
+        var config = new JsonObject { ["url"] = origin.Https(SimmsJsonRest.FaqPath) };
+        foreach (var entry in Entries)
+        {
+            config[entry.Key] = new JsonObject
+            {
+                ["URLs"] = new JsonArray(ServedNameOf(entry.Landscape)),
+                ["URLsPortrait"] = new JsonArray(ServedNameOf(entry.Portrait)),
+                ["path"] = entry.Path,
+                ["pathPortrait"] = entry.PathPortrait,
+                ["isShowPage"] = false,
+                ["isChangeTitleContent"] = false,
+                ["titleContent"] = string.Empty,
+                ["isScrollView"] = false,
+                ["isScrollViewPortrait"] = false,
+                ["isStackImages"] = false,
+                ["openLinksAction"] = null,
+                ["openLinksActionPortrait"] = null,
+            };
+        }
+
+        return config;
+    }
+
+    /// <summary>An image's served name by the name tools/faq-images gave it; none embedded is an error, never a name that 404s.</summary>
+    private static string ServedNameOf(string image) =>
+        Images.Keys.SingleOrDefault(name => name.Length == image.Length + "-00000000.png".Length && name.StartsWith(image + "-", StringComparison.Ordinal))
+        ?? throw new InvalidOperationException($"No FAQ image {image} is embedded.");
 
     private static FrozenDictionary<string, byte[]> Load()
     {

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Draws Tai Xiu MD5's remote FAQ images (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3) from txmd5.json and template.html, in the
-// bundled fonts alone (fonts/, SIL OFL 1.1), and writes them with their lock where the api embeds them:
-//   backend/src/Platform.Api/Dialects/SimmsJson/Faq/<name>.png and txmd5.lock.json (the sha256 of every source and every image).
-// Platform.GameHost.Tests TaiXiuMd5RulesImageTests pins the manifest's numbers to the code and the lock to the files: a number or a line
-// changed without running this again fails it.
+// Draws the remote FAQ images of the generation-B clients from each manifest here (txmd5.json: Tai Xiu MD5, docs/cong/go88/
+// HOP-DONG-TAI-XIU-MD5.md §11 item 3; taixiu.json: Tai Xiu 100, HOP-DONG-TAI-XIU.md §6) and template.html, in the bundled fonts alone
+// (fonts/, SIL OFL 1.1), and writes them with one lock per manifest where the api embeds them:
+//   backend/src/Platform.Api/Dialects/SimmsJson/Faq/<name>.png and <manifest>.lock.json (the sha256 of every source and every image).
+// Platform.GameHost.Tests pins each manifest's numbers to the code (TaiXiuMd5RulesImageTests, TaiXiuRulesImageTests) and every lock to
+// the files (FaqImagesTests): a number or a line changed without running this again fails them.
 // Chromium is the e2e harness's Playwright (e2e/package.json): no package of its own. The browser is the machine's Chrome, as the e2e
 // flows run it (FAQ_CHROME, else E2E_CHROME, else Chrome's usual path on Windows). Each image is drawn twice and must come out the same,
 // byte for byte; a line that leaves its zone, text under the drawn button, a zone below the part a popup shows, or a glyph from any font
-// but the bundled ones stops the run with nothing written.
+// but the bundled ones stops the run with nothing written — for any image of any manifest.
 //   node tools/faq-images/render.mjs                   (FAQ_PREVIEW_DIR=<dir>: every draw there too, kept or not)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -20,24 +21,32 @@ const repo = path.resolve(here, '..', '..');
 const out = path.join(repo, 'backend', 'src', 'Platform.Api', 'Dialects', 'SimmsJson', 'Faq');
 const { chromium } = createRequire(path.join(repo, 'e2e', 'package.json'))('playwright');
 
-const SOURCES = ['txmd5.json', 'template.html', 'render.mjs', 'fonts/BeVietnamPro-Regular.ttf', 'fonts/BeVietnamPro-Bold.ttf', 'fonts/OFL.txt'];
+// What every image is drawn from, its manifest besides.
+const SHARED = ['template.html', 'render.mjs', 'fonts/BeVietnamPro-Regular.ttf', 'fonts/BeVietnamPro-Bold.ttf', 'fonts/OFL.txt'];
 const FONT_FAMILY = 'Be Vietnam Pro';
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const relative = (file) => path.relative(repo, file).split(path.sep).join('/');
 
-const manifest = JSON.parse(fs.readFileSync(path.join(here, 'txmd5.json'), 'utf8'));
+// Every manifest: each *.json here.
+const manifests = fs.readdirSync(here).filter((f) => f.endsWith('.json')).sort()
+  .map((file) => ({ file, base: file.slice(0, -'.json'.length), ...JSON.parse(fs.readFileSync(path.join(here, file), 'utf8')) }));
 const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
 const fontUrl = (file) => `data:font/ttf;base64,${fs.readFileSync(path.join(here, 'fonts', file)).toString('base64')}`;
 
 // "1.000.000.000": the client's own grouping (vi-VN), done here rather than by Intl, whose output follows the machine's ICU.
 const grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-// "1,98": basis points as a ratio, a comma for the decimal point, no trailing zero.
+// "1,98": basis points as a ratio, a comma for the decimal point, no trailing zero. "2": basis points as a percentage, the same way.
 const ratio = (basisPoints) => String(basisPoints / 10_000).replace('.', ',');
-function fill(text) {
-  const filled = text.replace(/\$\{([A-Za-z][A-Za-z0-9]*)(?:\|(ratio))?\}/g, (_, name, format) => {
+const percent = (basisPoints) => String(basisPoints / 100).replace('.', ',');
+function fill(manifest, text) {
+  const filled = text.replace(/\$\{([A-Za-z][A-Za-z0-9]*)(?:\|(ratio|percent))?\}/g, (_, name, format) => {
     const number = manifest.numbers[name];
-    if (number) return format === 'ratio' ? ratio(number.value) : (number.value >= 1_000 ? grouped(number.value) : String(number.value));
-    if (!format && Object.hasOwn(manifest.example, name)) return String(manifest.example[name]);
+    if (number) {
+      if (format === 'ratio') return ratio(number.value);
+      if (format === 'percent') return percent(number.value);
+      return number.value >= 1_000 ? grouped(number.value) : String(number.value);
+    }
+    if (!format && manifest.example && Object.hasOwn(manifest.example, name)) return String(manifest.example[name]);
     throw new Error(`no number or example field "${name}"${format ? ` with |${format}` : ''}`);
   });
   if (filled.includes('${')) throw new Error(`a mark left unfilled: ${filled}`);
@@ -45,14 +54,14 @@ function fill(text) {
 }
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // **bold**, after escaping, and a new line: the two marks a line may carry.
-const markup = (text) => escape(fill(text)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+const markup = (manifest, text) => escape(fill(manifest, text)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
-function body(image) {
+function body(manifest, image) {
   const zones = image.zones.map((zone) => {
     const sections = zone.sections.map((id) => {
       const section = manifest.sections[id];
       if (!section) throw new Error(`${image.name}: no section "${id}"`);
-      const lines = section.lines.map((line) => `<div class="line">${markup(line.text)}</div>`).join('');
+      const lines = section.lines.map((line) => `<div class="line">${markup(manifest, line.text)}</div>`).join('');
       return `<div class="section ${id}"><div class="label">${escape(section.label)}</div>${lines}</div>`;
     }).join('');
     return `<div class="zone" style="left:${zone.x}px;top:${zone.y}px;width:${zone.width}px;height:${zone.height}px">${sections}</div>`;
@@ -63,7 +72,7 @@ function body(image) {
   return zones + guide;
 }
 
-function page(image) {
+function page(manifest, image) {
   return template
     .replace('/*FONT_REGULAR*/', fontUrl('BeVietnamPro-Regular.ttf'))
     .replace('/*FONT_BOLD*/', fontUrl('BeVietnamPro-Bold.ttf'))
@@ -72,7 +81,7 @@ function page(image) {
     .replace('/*FONT_SIZE*/', String(image.fontSize ?? 19))
     .replace('/*LINE_HEIGHT*/', String(image.lineHeight ?? 1.36))
     .replace('/*LINE_GAP*/', String(image.lineGap ?? 5))
-    .replace('/*BODY*/', body(image));
+    .replace('/*BODY*/', body(manifest, image));
 }
 
 // What a drawn page must hold to be kept: every zone's sections inside it, nothing written under the drawn button, nothing below the part
@@ -126,10 +135,10 @@ async function check(browserPage, image) {
   return { problems, glyphs, families: [...families] };
 }
 
-async function draw(browser, image) {
+async function draw(browser, manifest, image) {
   const context = await browser.newContext({ viewport: { width: image.width, height: image.height }, deviceScaleFactor: 1 });
   const browserPage = await context.newPage();
-  await browserPage.setContent(page(image), { waitUntil: 'load' });
+  await browserPage.setContent(page(manifest, image), { waitUntil: 'load' });
   await browserPage.evaluate(() => document.fonts.ready);
   const verdict = await check(browserPage, image);
   const png = await browserPage.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: image.width, height: image.height } });
@@ -144,16 +153,18 @@ const browser = await chromium.launch({
 const browserVersion = browser.version();
 const drawn = [];
 let failed = false;
+const names = manifests.flatMap((m) => m.images.map((i) => i.name));
+if (new Set(names).size !== names.length) throw new Error(`an image name is drawn by two manifests: ${names.join(', ')}`);
 try {
-  for (const image of manifest.images) {
-    const first = await draw(browser, image);
-    const second = await draw(browser, image);
+  for (const manifest of manifests) for (const image of manifest.images) {
+    const first = await draw(browser, manifest, image);
+    const second = await draw(browser, manifest, image);
     const same = first.png.equals(second.png);
     for (const problem of first.problems) console.log(`FAIL ${image.name}: ${problem}`);
     if (!same) console.log(`FAIL ${image.name}: two draws differ`);
     failed ||= first.problems.length > 0 || !same;
     console.log(`${first.problems.length === 0 && same ? 'ok  ' : 'FAIL'} ${image.name} ${image.width}x${image.height}: ${first.glyphs} glyphs in ${first.families.join(', ')}, sha256 ${sha256(first.png)}`);
-    drawn.push({ image, png: first.png });
+    drawn.push({ manifest, image, png: first.png });
     // A look before anything is kept: FAQ_PREVIEW_DIR gets every first draw, kept or not.
     if (process.env.FAQ_PREVIEW_DIR) fs.writeFileSync(path.join(process.env.FAQ_PREVIEW_DIR, `${image.name}.png`), first.png);
   }
@@ -166,13 +177,15 @@ if (failed) {
 }
 
 fs.mkdirSync(out, { recursive: true });
-const images = {};
-for (const { image, png } of drawn) {
-  const file = path.join(out, `${image.name}.png`);
-  fs.writeFileSync(file, png);
-  images[image.name] = { file: relative(file), key: image.key, width: image.width, height: image.height, sha256: sha256(png) };
+for (const manifest of manifests) {
+  const images = {};
+  for (const { image, png } of drawn.filter((d) => d.manifest === manifest)) {
+    const file = path.join(out, `${image.name}.png`);
+    fs.writeFileSync(file, png);
+    images[image.name] = { file: relative(file), key: image.key, width: image.width, height: image.height, sha256: sha256(png) };
+  }
+  const sources = Object.fromEntries([manifest.file, ...SHARED].map((s) => [`tools/faq-images/${s}`, sha256(fs.readFileSync(path.join(here, s)))]));
+  const lock = { about: 'Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.', browser: browserVersion, sources, images };
+  fs.writeFileSync(path.join(out, `${manifest.base}.lock.json`), `${JSON.stringify(lock, null, 2)}\n`);
+  console.log(`wrote ${Object.keys(images).length} images and ${manifest.base}.lock.json to ${relative(out)}`);
 }
-const sources = Object.fromEntries(SOURCES.map((s) => [`tools/faq-images/${s}`, sha256(fs.readFileSync(path.join(here, s)))]));
-const lock = { about: 'Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.', browser: browserVersion, sources, images };
-fs.writeFileSync(path.join(out, 'txmd5.lock.json'), `${JSON.stringify(lock, null, 2)}\n`);
-console.log(`wrote ${Object.keys(images).length} images and txmd5.lock.json to ${relative(out)}`);

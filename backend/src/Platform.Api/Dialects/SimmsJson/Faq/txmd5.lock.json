@@ -1,10 +1,10 @@
 {
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
-  "browser": "159.0.8154.58",
+  "browser": "159.0.8154.59",
   "sources": {
-    "tools/faq-images/txmd5.json": "242f1fdb68d30b259d63b6a5b626e625b1252395122956e52e41627fc188eb8a",
-    "tools/faq-images/template.html": "faf7cf1f2708b664bfa9a1dc8e1ee066842cc3a50e6956f06e2c9b34325601c5",
-    "tools/faq-images/render.mjs": "623075fa220ceafd0f1700e3b6b805ff997ce62c2e4e8b9c543821db2995e03d",
+    "tools/faq-images/txmd5.json": "60fd9810ad608c9c3744bf300632a82966f4d490ed8f29781b11f2c7549119b6",
+    "tools/faq-images/template.html": "7b416a95113ad71acc65cd414c59a0a372c197469f5369372a28e79219acca91",
+    "tools/faq-images/render.mjs": "54185c053498173fc847ec150e379167659a2709efa3c7ae1bbc9c66fd866f74",
     "tools/faq-images/fonts/BeVietnamPro-Regular.ttf": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
     "tools/faq-images/fonts/BeVietnamPro-Bold.ttf": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847",
     "tools/faq-images/fonts/OFL.txt": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"
@@ -15,14 +15,14 @@
       "key": "taiXiuMD5",
       "width": 1130,
       "height": 530,
-      "sha256": "14965a409ee8375183e06b575e764826eadef3398b4275318e0daa738f9246a4"
+      "sha256": "2239531d3a4af442b8187d5a39e76e764b3a5e5f663af4814aa8540226db2851"
     },
     "txmd5-rules-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-rules-portrait.png",
       "key": "taiXiuMD5",
       "width": 588,
       "height": 1584,
-      "sha256": "ec693e5856dc419c290e737a3623181a4a065147095cdc8b0b806799e902fe13"
+      "sha256": "57476c5be57d2aa170183a0beebd7bdd0e32641f849786c2e8f3c78c679181fe"
     },
     "txmd5-check-landscape": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-check-landscape.png",

@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Api.Dialects.SimmsJson;
 using Platform.Core.Identity;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Tests.Dialects;
 
@@ -103,6 +105,7 @@ public sealed class GenerationBRestTests
         var differences = served.Keys.Union(temporary.Keys)
             .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
             .Where(key => !key.StartsWith("bannerInfo.", StringComparison.Ordinal))
+            .Where(key => key != "popupFAQRemoteConfig" && !key.StartsWith("popupFAQRemoteConfig.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
@@ -114,8 +117,9 @@ public sealed class GenerationBRestTests
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
         // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
-        // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
-        // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
+        // popupFAQRemoteConfig is SimmsJsonFaq's, below: the empty object the door sent (C7b), the FAQ's images served but not pointed at,
+        // until the owner releases the clients with FAQ-1 — before, any image their PopupFAQRemote loads ends in a TypeError and an empty
+        // popup. That it is still off: GenerationBFaqTests; what it sends once on: GenerationBFaqTests too.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         Assert.Equal(
             [
@@ -167,7 +171,9 @@ public sealed class GenerationBRestTests
             text,
             StringComparison.Ordinal);
         // Every help button reads popupFAQRemoteConfig[...]: an object, even empty. No public lobby (the owner, 13/12).
-        Assert.Equal("{}", served["popupFAQRemoteConfig"]);
+        Assert.Equal(
+            SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse(ApiHost.Origin)).ToJsonString(),
+            JsonNode.Parse(bytes)!["popupFAQRemoteConfig"]!.ToJsonString());
         Assert.DoesNotContain(served.Keys, key => key.StartsWith("activePublicLobby", StringComparison.Ordinal));
     }
 

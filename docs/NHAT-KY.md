@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Ảnh luật nút "?" Tài Xỉu 100 + cấu hình FAQ từ xa viết sẵn, để TẮT; ảnh MD5 bỏ dòng quỹ (phiếu A, F5)
+
+- **Việc gì:** nút "?" của Tài Xỉu 100 (khoá `taixiuBalance`, `TXController.ts:516`) hôm nay ra toast "Không thể kết nối đến máy chủ" vì
+  profile gửi `popupFAQRemoteConfig` = `{}`. Lead chốt 17/12: "Làm ảnh FAQ, sửa txmd5.json:113, viết sẵn cấu hình nhưng để TẮT tới khi gói
+  X phát hành. Viết thành một commit riêng để lead bật bằng một thay đổi nhỏ lúc phát hành". Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU.md` §6,
+  `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §11 mục 3.
+- **Ảnh:**
+  - `tools/faq-images/taixiu.json` (mới): năm mục (giới thiệu, cân cửa, trả thưởng, giới hạn, hũ), mỗi câu một nguồn `file:dòng`. Ảnh
+    `taixiu-rules-landscape` 1200×520 và `taixiu-rules-portrait` 588×1120, popup mặc định của client (cỡ ảnh kiểm tra MD5 đã đo hiện trọn).
+  - `tools/faq-images/txmd5.json`: bỏ dòng "Mỗi phiên có hạn mức nhận cược theo quỹ…" (chủ bỏ quỹ nhà cái của MD5, phiếu B). Vẽ lại hai ảnh
+    luật MD5; hai ảnh kiểm tra không đổi byte nào.
+  - `render.mjs` vẽ mọi `*.json` trong thư mục, mỗi manifest một khoá `<manifest>.lock.json`. Thêm định dạng `|percent` (200 phần vạn ⇒
+    "2"). Hai manifest vẽ trùng tên ảnh ⇒ dừng.
+- **Cấu hình** (`Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Faq.cs`):
+  - `SimmsJsonFaq.ReleaseLoadsRemoteImages = false`: công tắc, theo tiền lệ `HitclubReleaseDrawsDefaultTile`.
+  - `SimmsJsonFaq.ProfileEntry(origin)`: tắt ⇒ `{}`. Bật ⇒ `{url: "<origin>/faq/", taixiuBalance, taiXiuMD5, taiXiuMD5GuideCheck}`, mỗi
+    khoá đủ 12 ô theo thứ tự lớp của client (T616/PopupFAQRemote.ts:14-25). `URLs` / `URLsPortrait` là tên phục vụ có băm. Thiếu ảnh ⇒
+    ném lỗi lúc dựng profile, không trỏ vào tên 404.
+  - `SimmsJsonProfile` gọi nó thay cho `new JsonObject()`.
+  - Bảng mọi chỗ client đọc `popupFAQRemoteConfig`, `{}` so với đối tượng mới: `HOP-DONG-TAI-XIU-MD5.md` §11 mục 3. Không chỗ nào tệ đi.
+- 🔴 **Cách bật (lead, lúc chủ phát hành gói X):**
+  1. Chỉ bật khi bản có vá FAQ-1 đã chạy ở CẢ HAI cổng: một công tắc cho cả Hitclub và Go88, không rẽ theo cổng. Bản đang chạy hôm nay
+     (Go88 6c6370ff7, Hitclub 7c84fc633) chưa có FAQ-1 (`getContent` ở T616/PopupFAQRemote.ts:162).
+  2. Đọc lại bảng chỗ đọc (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3) trên đúng mã của bản phát hành.
+  3. Commit bật, hai chỗ:
+     - `SimmsJsonRest.Faq.cs`: `ReleaseLoadsRemoteImages = true`;
+     - `GenerationBFaqTests.Until_the_releases_load_remote_images_the_profile_sends_an_empty_object`: đổi tên thành "…sends the remote
+       config" và so `profile["popupFAQRemoteConfig"]` với `SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse(ApiHost.Origin), true).ToJsonString()`.
+  4. Không sửa test nào khác: `GenerationBRestTests` (bỏ `popupFAQRemoteConfig` khỏi danh sách khác biệt) và `GenBBoardsTests` so với
+     `SimmsJsonFaq.ProfileEntry(origin)`, tự theo công tắc. Golden Composition không đổi.
+  5. Sau deploy: GET profile hai cổng có `popupFAQRemoteConfig.url` = `https://<cổng>/faq/`, từng URL trả 200. Chạy M6.3 (e2e hai cổng:
+     ngang + dọc, vùng bấm, Thống kê phiên, nút "?" Tài Xỉu 100, 0 vi phạm CSP). Lượt này cũng là lần đầu đo ảnh TX 100 trên bản build.
+  - Đã thử trên cây làm việc (không commit): đặt `true` thì Api 162 bài chỉ đỏ đúng 2 bài của bước 3, `GenBBoardsTests` 4/4 xanh, build
+    0 cảnh báo. Đặt lại `false`.
+- **Test:**
+  - `FaqImagesTests` (GameHost, mới), cho từng manifest: mỗi câu có nguồn tồn tại; chỉ điền dấu mà `render.mjs` điền; khoá khớp mọi tệp
+    nguồn và mọi ảnh; thư mục Faq của api đúng bằng hợp các ảnh và các khoá. Hai bài chung chuyển từ `TaiXiuMd5RulesImageTests` sang đây;
+    bài số và bài ví dụ MD5 giữ nguyên chỗ cũ.
+  - `TaiXiuRulesImageTests` (mới): mọi số của `taixiu.json` = số của mã (216 bộ xúc xắc, mặc định `TaiXiuOptions`, ví dụ hoàn 100.000
+    và trả 19.800 qua `RoundRules.Resolve`). Các câu cân cửa: hoàn từ lệnh sau cùng, cửa không ai đặt, tiền hoàn thắng hay thua, cửa thua.
+  - `GenerationBFaqTests`: phục vụ 6 ảnh; đối tượng khi bật (bốn khoá, 12 ô đúng byte, mỗi URL 200 và vẽ cho đúng khoá, mỗi ảnh trỏ đúng
+    một lần); profile hai cổng vẫn gửi `{}`.
+  - Đột biến (không bắt buộc, không mã tiền): đổi ảnh giữa `taiXiuMD5` và `taiXiuMD5GuideCheck` ⇒ bài cấu hình đỏ hai cổng; sửa một câu
+    `taixiu.json` không vẽ lại ⇒ `FaqImagesTests` (taixiu) đỏ. Khôi phục bằng ghi tệp mới, build `--no-incremental`.
+  - Chạy trên nền main `036b621d3`, build cả solution 0 cảnh báo: Api.Tests 162/162; GameHost ảnh + `*Composition*` 13/13 (golden không
+    đổi); Identity `GenBBoardsTests` 4/4; Architecture 116/116; `doc_refs` OK.
+- **Cạm bẫy, đánh đổi:**
+  - 🔴 Mục hũ của ảnh TX nói luật hôm nay: chỉ nhà cái nổ (`THIET-KE-HU.md` §2). Phiếu B M3 thêm hũ tự nổ ⇒ sửa câu "Hũ chỉ nổ khi nhà
+    cái mở hũ" trong `taixiu.json`, chạy `render.mjs`, cùng gói với M3. Không sửa thì `FaqImagesTests` vẫn xanh: test chỉ kiểm số, không
+    hiểu câu.
+  - Ký tự lạ trong câu (gạch nối không ngắt U+2011 ở "6‑6‑6") rơi sang font hệ thống ⇒ bộ vẽ dừng, không ghi gì. Dùng gạch thường, để
+    xúc xắc trên dòng riêng.
+  - `render.mjs` không có `node_modules` riêng: chạy với `NODE_PATH` trỏ vào `e2e/node_modules` của một worktree đã cài Playwright 1.63.0.
+  - Ảnh TX dùng popup mặc định với cỡ ảnh kiểm tra MD5. [SUY] Hiện trọn như ảnh MD5, chưa đo trên bản build (bước 5).
+
 ## 2026-12-17 — Sảnh đời B: chữ chạy "Tài Xỉu <tên> thắng <số>" ở thanh trái, `cmd 10` (phiếu A, F4)
 
 - **Việc gì:** thanh trái đầu sảnh (`BroadCastBigWin`, cả hai client) ở ta luôn trống. Trang Hitclub thật hiện "Tài Xỉu 45huong thắng

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Api.Dialects.SimmsJson;
 using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games;
@@ -231,8 +232,10 @@ public sealed class GenBBoardsTests(PostgresFixture fixture)
         var top = profile.RootElement.GetProperty("dua_top_tx").GetString()!;
         Assert.Equal("https://lab.example/api/history/jackpots", jackpots);
         Assert.Equal("https://lab.example/api/history/top", top);
-        // No remote FAQ (C7b, lead 14/12): the object stays empty.
-        Assert.Empty(profile.RootElement.GetProperty("popupFAQRemoteConfig").EnumerateObject());
+        // The remote FAQ's entry is SimmsJsonFaq's: empty until the releases load remote images (C7b, lead 14/12; still off: GenerationBFaqTests).
+        Assert.Equal(
+            SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse("https://lab.example")).ToJsonString(),
+            profile.RootElement.GetProperty("popupFAQRemoteConfig").GetRawText());
 
         using var history = await ReadAsync(await client.GetAsync(new Uri(new Uri(jackpots).AbsolutePath + "?game_id=206&offset=0&limit=6", UriKind.Relative), Ct));
         Assert.Equal(0, AssertJackpotPage(history).Total);

@@ -414,6 +414,29 @@ PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.R
 - `gid` khác `vgmn_100`, hay kỳ khác `daily`/`weekly` ⇒ `data` rỗng ⇒ popup hiện "Chưa có lịch sử thắng" / "Chưa có lịch sử nổ hũ".
   Tài Xỉu MD5 (`isEnableChooseType` gồm nó, PXH:362) thêm nhánh gid của nó ở hai hàm `RankingWinsAsync`, `RankingJackpotsAsync`.
 
+**Đã làm, để TẮT — ảnh luật của nút "?" (phiếu A F5, 2026-12-17).** Nút "?" của cửa sổ Tài Xỉu mở FAQ từ xa theo khoá `taixiuBalance`
+(`TXController.ts:516`, hai client). Hôm nay profile gửi `popupFAQRemoteConfig` = `{}` ⇒ không có mục ⇒ toast "Không thể kết nối đến máy
+chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T641:1983-2020).
+- Ảnh có sẵn trong client (`resources/Help/luatCHoiTaiXiu.png`) không phải luật của ta (RTP, hũ tự nổ) ⇒ ảnh riêng, vẽ như ảnh MD5
+  (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3): nội dung ở `tools/faq-images/taixiu.json`, mỗi câu một nguồn `file:dòng`; `render.mjs` vẽ
+  `taixiu-rules-landscape` 1200×520 và `taixiu-rules-portrait` 588×1120 vào `Platform.Api/Dialects/SimmsJson/Faq/`, khoá `taixiu.lock.json`.
+- Năm mục, số nào cũng là số của mã (host không cấu hình, như production):
+  - giới thiệu: 11–18 Tài, 3–10 Xỉu; 50 giây cược rồi 15 giây mở kết quả và trả;
+  - cân cửa: cửa nhiều tiền hơn được hoàn phần chênh, từ lệnh đặt sau cùng ngược lên (ví dụ Tài 300.000, Xỉu 200.000 ⇒ Tài được hoàn
+    100.000); cửa không ai đặt thì cửa kia được hoàn toàn bộ; tiền hoàn về ví lúc trả, thắng hay thua;
+  - trả thưởng: gấp đôi phần khớp trừ phí 2% phần khớp, phí làm tròn xuống (khớp 10.000 ⇒ nhận 19.800); cửa thua mất phần khớp;
+  - giới hạn: một cửa mỗi phiên, cộng dồn; tối thiểu 1.000 mỗi lần đặt; phiên lỗi hoàn toàn bộ;
+  - hũ: tăng theo tổng tiền khớp hai cửa; chỉ nổ khi nhà cái mở hũ (`../../THIET-KE-HU.md` §2, §13.8); cửa Tài nổ ra 6-6-6, cửa Xỉu
+    1-1-1; chia theo tiền khớp ở cửa nổ, cửa nổ vẫn được trả như thường.
+- Kiểm: `TaiXiuRulesImageTests` ghim từng số (216 bộ xúc xắc, mặc định `TaiXiuOptions`, hai ví dụ qua `RoundRules.Resolve`) và các câu
+  cân cửa; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest; `GenerationBFaqTests` kiểm cấu hình khi bật.
+- Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
+  (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. [SUY] Ảnh TX chưa đo
+  trên bản build: đo cùng lượt M6.3 của MD5, trên bản gói X.
+- 🔴 Mục hũ nói luật hôm nay. Phiếu B M3 thêm hũ tự nổ ⇒ sửa câu "Hũ chỉ nổ khi nhà cái mở hũ" trong `taixiu.json`, vẽ lại, cùng gói với M3.
+- Cấu hình: `SimmsJsonFaq.ProfileEntry`, TẮT (`SimmsJsonFaq.ReleaseLoadsRemoteImages = false`) tới khi chủ phát hành gói X có vá FAQ-1.
+  Bật trước thì toast hôm nay thành TypeError và popup rỗng. Cách bật: `docs/NHAT-KY.md` 17/12, mục F5.
+
 ## 7. So với Sunwin
 
 | Mục | Sunwin (`../../HOP-DONG-TAI-XIU.md`) | Đời B | Kết luận |

@@ -1,0 +1,202 @@
+{
+  "about": "Tai Xiu 100 (generation B, both portals): the text of its remote FAQ popup (taixiuBalance, TXController.onClickHelp) and every number in it, the server's own rules — not the client's built-in image (resources/Help/luatCHoiTaiXiu.png: an RTP and a jackpot that pops on its own, neither ours). render.mjs draws the images from it; Platform.GameHost.Tests TaiXiuRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike). The jackpot section says what the server does on 17/12: only the house pops it (docs/THIET-KE-HU.md §2, §13.8); phiếu B's M3 makes it pop on its own too, and this section changes with it.",
+  "numbers": {
+    "taiFrom": {
+      "value": 11,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "taiTo": {
+      "value": 18,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "xiuFrom": {
+      "value": 3,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "xiuTo": {
+      "value": 10,
+      "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+    },
+    "bettingSeconds": {
+      "value": 50,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:24"
+    },
+    "payingSeconds": {
+      "value": 15,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:26"
+    },
+    "rakeBasisPoints": {
+      "value": 200,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:28"
+    },
+    "minimumStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:30"
+    },
+    "exampleTai": {
+      "value": 300000,
+      "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-136"
+    },
+    "exampleXiu": {
+      "value": 200000,
+      "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-136"
+    },
+    "exampleRefund": {
+      "value": 100000,
+      "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-136"
+    },
+    "exampleMatched": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:146-150"
+    },
+    "examplePayout": {
+      "value": 19800,
+      "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:146-150,167-168"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "GIỚI THIỆU",
+      "lines": [
+        {
+          "text": "Ba xúc xắc: tổng **${taiFrom}–${taiTo}** là **Tài**, **${xiuFrom}–${xiuTo}** là **Xỉu**.",
+          "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+        },
+        {
+          "text": "Mỗi phiên: **${bettingSeconds} giây** đặt cược, rồi **${payingSeconds} giây** mở kết quả và trả thưởng.",
+          "source": "repo:backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuOptions.cs:24-26"
+        }
+      ]
+    },
+    "balance": {
+      "label": "CÂN CỬA",
+      "lines": [
+        {
+          "text": "Hết giờ cược, cửa nhiều tiền hơn được **hoàn phần chênh lệch**, từ lệnh đặt **sau cùng** ngược lên, để hai cửa bằng nhau.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-136"
+        },
+        {
+          "text": "Ví dụ: Tài ${exampleTai}, Xỉu ${exampleXiu} thì cửa Tài được hoàn **${exampleRefund}**.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-136"
+        },
+        {
+          "text": "Cửa không ai đặt: cửa kia được **hoàn toàn bộ**.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:116-118"
+        },
+        {
+          "text": "Tiền hoàn về ví lúc trả thưởng, dù cửa đó thắng hay thua.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:15-21"
+        }
+      ]
+    },
+    "payout": {
+      "label": "TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Cửa thắng nhận **gấp đôi phần tiền khớp**, trừ phí **${rakeBasisPoints|percent}%** phần khớp (phí làm tròn xuống). Ví dụ: khớp ${exampleMatched}, thắng nhận **${examplePayout}**.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:146-150,167-168"
+        },
+        {
+          "text": "Cửa thua mất phần tiền khớp.",
+          "source": "repo:backend/src/Games.TaiXiu/RoundRules.cs:144-151"
+        }
+      ]
+    },
+    "limits": {
+      "label": "GIỚI HẠN",
+      "lines": [
+        {
+          "text": "Mỗi phiên chỉ đặt **một cửa**; đặt nhiều lần cùng cửa được cộng dồn.",
+          "source": "repo:backend/src/Games.TaiXiu/BetAdmission.cs:97-100; repo:backend/src/Games.TaiXiu/RoundRules.cs:84-92"
+        },
+        {
+          "text": "Tối thiểu **${minimumStake}** mỗi lần đặt.",
+          "source": "repo:backend/src/Games.TaiXiu/BetAdmission.cs:92-95"
+        },
+        {
+          "text": "**Phiên lỗi**: hoàn toàn bộ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:841-848"
+        }
+      ]
+    },
+    "jackpot": {
+      "label": "HŨ",
+      "lines": [
+        {
+          "text": "Mỗi phiên, hũ tăng theo **tổng tiền khớp** của hai cửa.",
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:25-40"
+        },
+        {
+          "text": "Hũ chỉ nổ khi **nhà cái mở hũ** cho một phiên.",
+          "source": "repo:docs/THIET-KE-HU.md:52"
+        },
+        {
+          "text": "Phiên nổ hũ cửa Tài ra **6-6-6**, cửa Xỉu ra **1-1-1**.",
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:10-16"
+        },
+        {
+          "text": "Tiền hũ chia cho **mọi người có tiền khớp ở cửa nổ**: Tiền khớp × Tiền hũ ÷ Tổng tiền khớp cửa nổ. Cửa nổ vẫn được trả thưởng như thường.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:712,736; repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:85-93"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "taixiu-rules-landscape",
+      "key": "taixiuBalance",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 19,
+      "lineHeight": 1.34,
+      "lineGap": 4,
+      "zones": [
+        {
+          "x": 8,
+          "y": 6,
+          "width": 584,
+          "height": 508,
+          "sections": [
+            "intro",
+            "balance",
+            "limits"
+          ]
+        },
+        {
+          "x": 608,
+          "y": 6,
+          "width": 584,
+          "height": 508,
+          "sections": [
+            "payout",
+            "jackpot"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (TXController.onClickHelp opens taixiuBalance; no path of its own: CommonPrefabsManager.showPopupFAQRemote's default): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "taixiu-rules-portrait",
+      "key": "taixiuBalance",
+      "width": 588,
+      "height": 1120,
+      "fontSize": 21,
+      "zones": [
+        {
+          "x": 14,
+          "y": 6,
+          "width": 560,
+          "height": 1108,
+          "sections": [
+            "intro",
+            "balance",
+            "payout",
+            "limits",
+            "jackpot"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    }
+  ]
+}
