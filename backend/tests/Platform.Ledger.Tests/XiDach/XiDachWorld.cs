@@ -57,6 +57,25 @@ internal sealed class XiDachWorld
     }
 
     /// <summary>
+    /// The world on a database migrated part of the way (a migration's test): its switch opened by the owner. <see cref="GameSwitchStore"/>
+    /// reads every family's rounds, and a family that comes later in the stream has no table yet.
+    /// </summary>
+    public static async Task<XiDachWorld> PartWayAsync(TestDatabase db, short version = GameId)
+    {
+        Assert.Equal(
+            1L,
+            await db.ScalarAsync<long>(
+                $"""
+                WITH opened AS (
+                    UPDATE game.game_switch SET open = true, changed_at = clock_timestamp(), changed_by = 'the tests', note = 'open for the tests'
+                     WHERE game_id = {version}
+                    RETURNING game_id)
+                SELECT count(*) FROM opened
+                """));
+        return new XiDachWorld(db, configuration: null, version);
+    }
+
+    /// <summary>
     /// The admin's set result for a table, written as the admin host writes it: game.admin_set_xidach_result run by backoffice_app (V262).
     /// The id written, or null when it was refused.
     /// </summary>
