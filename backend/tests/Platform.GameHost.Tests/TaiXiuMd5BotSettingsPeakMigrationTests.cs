@@ -34,6 +34,7 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
     public async Task Md5s_row_as_V771_left_it_takes_the_guests_and_the_top_and_every_other_game_stays_as_it_was()
     {
         long standing = 0, cancelled = 0;
+        (decimal Placed, decimal Placeable, string Verdict) check = default;
         await fixture.MigrateThroughAsync(
             JustBeforeV773,
             async owner =>
@@ -48,6 +49,10 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
 
                 var notices = await DryRunAsync(owner);
                 Assert.Empty(notices);
+
+                // The lead's check before the deploy, on these rows: what V773's version will take of the names (compared below).
+                check = await BeforeCheckAsync(owner);
+                Assert.Equal("go", check.Verdict);
             },
             async owner =>
             {
@@ -70,6 +75,15 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
                 var version = read.Versions.Single(v => v.Version == peak);
                 Assert.Empty(version.Problems());
                 Assert.Contains(cancelled, read.Cancelled);
+
+                // deploy/scripts/md5-peak-before.sql reckoned it as the hosts do (CrowdUses), to its four places.
+                AssertCheckIs(check, version.Crowd);
+
+                // deploy/scripts/md5-peak-applied.sql: a host on V773's version reads back as applied.
+                await ExecuteAsync(owner, $"INSERT INTO game.bot_settings_host (host, applied_version, newest_seen, refused, seen_at) VALUES ('gamehost-1', {peak}, {peak}, NULL, now())");
+                Assert.Equal(
+                    $"(gamehost-1,{peak},{peak},,{peak})",
+                    await ScalarAsync<string>(owner, $"SELECT ROW(host, applied, newest_seen, refused, v773)::text FROM ({File.ReadAllText(RepositoryFile("deploy", "scripts", "md5-peak-applied.sql")).TrimEnd().TrimEnd(';')}) AS applied"));
             },
             end: V773);
     }
@@ -78,6 +92,7 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
     public async Task Guests_set_by_hand_stay_as_the_owner_left_them_and_the_top_still_comes()
     {
         long edited = 0;
+        (decimal Placed, decimal Placeable, string Verdict) check = default;
         await fixture.MigrateThroughAsync(
             JustBeforeV773,
             async owner =>
@@ -87,6 +102,7 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
 
                 var notices = await DryRunAsync(owner);
                 Assert.Equal([$"V773: game 2100's guests were changed by hand in version {edited} since V771 (300 for 10.0 minutes): kept"], notices);
+                check = await BeforeCheckAsync(owner);
             },
             async owner =>
             {
@@ -94,6 +110,10 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
                 Assert.Equal(edited + 1, peak);
                 Assert.StartsWith("(t,0,20.0,300,10.0,20,,90,100,t,900,,t,,,,t,200000000,800000000,", await Md5RowAsync(owner, peak));
                 await AssertOthersAsAsync(owner, edited, peak);
+
+                // The check kept the owner's guests as V773 does.
+                var read = await new BotSettingsStore(owner).ReadAsync(0, Always, Ct);
+                AssertCheckIs(check, read.Versions.Single(v => v.Version == peak).Crowd);
             },
             end: V773);
     }
@@ -145,6 +165,40 @@ public sealed class TaiXiuMd5BotSettingsPeakMigrationTests(PostgresFixture fixtu
                 Assert.Equal(edited, await NewestAsync(owner));
             },
             end: V773);
+    }
+
+    // deploy/scripts/md5-peak-before.sql on these rows: its placed_after, placeable_after and verdict.
+    private static async Task<(decimal Placed, decimal Placeable, string Verdict)> BeforeCheckAsync(NpgsqlDataSource owner)
+    {
+        await using var command = owner.CreateCommand(File.ReadAllText(RepositoryFile("deploy", "scripts", "md5-peak-before.sql")));
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        Assert.True(await reader.ReadAsync(Ct));
+        var check = (
+            reader.GetFieldValue<decimal>(reader.GetOrdinal("placed_after")),
+            reader.GetFieldValue<decimal>(reader.GetOrdinal("placeable_after")),
+            reader.GetString(reader.GetOrdinal("verdict")));
+        Assert.False(await reader.ReadAsync(Ct));
+        return check;
+    }
+
+    // The check's numbers are the hosts' (CrowdUses.Share, CrowdUses.Placeable) for the version V773 made, rounded as it prints them.
+    private static void AssertCheckIs((decimal Placed, decimal Placeable, string Verdict) check, Platform.Infrastructure.Games.Crowd.CrowdUses crowd)
+    {
+        var placed = crowd.Uses.Sum(use => crowd.Share(use, Platform.Infrastructure.Games.Crowd.CrowdUseKind.Seats) + crowd.Share(use, Platform.Infrastructure.Games.Crowd.CrowdUseKind.Guests));
+        Assert.Equal(Math.Round((decimal)placed, 4, MidpointRounding.AwayFromZero), check.Placed);
+        Assert.Equal(Math.Round((decimal)crowd.Placeable, 4, MidpointRounding.AwayFromZero), check.Placeable);
+        Assert.InRange(check.Placed, 0.3m, 0.5m);
+    }
+
+    private static string RepositoryFile(params string[] parts)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "deploy", "scripts")))
+        {
+            directory = directory.Parent;
+        }
+
+        return Path.Combine([directory?.FullName ?? throw new InvalidOperationException("The repository's root was not found."), .. parts]);
     }
 
     // Runs V773's script in a transaction rolled back, and hands back its NOTICEs: what the migrator logs when it runs it for real.
