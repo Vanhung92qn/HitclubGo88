@@ -62,6 +62,8 @@ public static class CrowdDay
         16 or 12 or 9 or 507 or 303 or 302 or 506 or 501 or 508 => 100,
         // The Live and C5 pages; Volta 313 and Volta S 325 (V458, V459: standing guests on their pages).
         305 or 306 or 313 or 320 or 321 or 322 or 323 or 324 or 325 or 327 or 328 or 329 or 435 => 100,
+        // Tài Xỉu MD5's virtual table (2100; Phiếu B M2, 2026-12-17): standing guests, as the C5 pages'.
+        2100 => 100,
         _ => 0,
     };
 

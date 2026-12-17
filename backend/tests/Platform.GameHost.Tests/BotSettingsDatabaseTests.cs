@@ -55,6 +55,26 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Tai_xiu_md5s_virtual_table_has_its_row_in_the_newest_version_and_takes_guests_alone()
+    {
+        // V771 (Phiếu B M2, 2026-12-17): game 2100's row, in a version of its own on the one before — whose games it keeps (above).
+        await using var db = await fixture.CreateDatabaseAsync();
+        var read = await new BotSettingsStore(db.App).ReadAsync(0, Always, Ct);
+        var newest = read.Versions[^1];
+        var md5 = newest.Games[2100];
+
+        Assert.Equal(
+            (true, 0L, 150L, 15.0, 0L, (short?)90, 100, (bool?)true, 900, (bool?)true),
+            (md5.Visible, md5.Seats.Size, md5.Guests.Size, md5.Guests.StayMinutes, md5.Racers, md5.BetPercent, md5.AudiencePeak, md5.ChatOn,
+                md5.ChatPerHour, md5.TalkUnwatched));
+        Assert.Equal(CrowdDay.Shared, md5.Day);
+        Assert.Equal((null, null, null, null, null), (md5.IconPermille, md5.HistoryLines, md5.TipEverySeconds, md5.TipsPerMinute, md5.TopOn));
+        Assert.True(CrowdDay.HasAudience(2100));
+        Assert.Empty(newest.Problems());
+        Assert.DoesNotContain(read.Versions.SkipLast(1), version => version.Games.ContainsKey(2100));
+    }
+
+    [Fact]
     public async Task A_version_is_saved_as_its_bases_next_a_minute_ahead_and_never_changed()
     {
         await using var db = await fixture.CreateDatabaseAsync();

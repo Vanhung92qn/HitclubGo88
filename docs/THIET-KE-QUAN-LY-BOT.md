@@ -272,6 +272,7 @@ bản cài đặt; "giữ" = bảng hiện có.
 | 422 | Xì Hoàng Gia | G 12/10 · khách mỗi bàn 1–3 theo giờ · % 85 · C (bàn có người) · ★ | |
 | 501 · 506 · 508 | Sun Rồng · Aviator · Kỳ Lân | Q 12/15 · 14/14 · 12/15 · K 70/6 · 90/6,4 · 70/6 · % 55/60/55 · C · ★ (20–80 tr) | |
 | 507 | Rồng Hổ | G 11/14 · K 90/6,4 · % 57 · C · ★ (15–40 tr) | |
+| 2100 | Tài Xỉu MD5 (đời B; V771, Phiếu B M2 17/12) | K 150/15 · % 90 · C 900/giờ (chỉ khách hiển thị, không tiền; `HOP-DONG-TAI-XIU-MD5.md` §13) | |
 | 1 2 4 5 6 7 8 | Game bài | | `card_bot_settings` (`list_peak`, `bots_per_table`…) |
 | 426 · 402 · 408 | Poker AOF · Cờ Úp · Chắn | | `poker_bot_settings` · `coup_bot_settings` · `chan_settings.bots` |
 | 199 202 219 204 205 217 218 | Slot | | bot quay hũ `slot_bots` · bảng ảo `slot_virtual_board` |

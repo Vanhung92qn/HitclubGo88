@@ -74,9 +74,14 @@ internal sealed class TaiXiuMd5Commands(
 /// one refunded whole as itself (<c>ended</c> false: "Phiên lỗi - Hoàn tiền"). Anything else — a session still running or not yet paid, an
 /// unknown one, a request it cannot serve, a database that fails — is told "not ended" under a session the client then says "Phiên chưa
 /// kết thúc" of: never the dice, the key or the <c>rs</c> of a round that has not ended (§6). The client puts up an overlay until its
-/// answer: every request is answered.
+/// answer: every request is answered. With the virtual table on (<paramref name="table"/>), an ended session lists its guests' chips beside
+/// its bets: the client adds the list up itself (TKP5:152-183), and its sums are the totals the round showed (§13).
 /// </summary>
-internal sealed class TaiXiuMd5SessionDetailCommand(ITaiXiuMd5Commitments sessions, DatabaseWork database, TaiXiuRoundView view)
+internal sealed class TaiXiuMd5SessionDetailCommand(
+    ITaiXiuMd5Commitments sessions,
+    DatabaseWork database,
+    TaiXiuRoundView view,
+    TaiXiuMd5VirtualTable? table = null)
     : IZoneCommandHandler, IZoneCommandRefusal
 {
     private static TaiXiuMd5SimmsJsonWire Wire => TaiXiuMd5SimmsJsonWire.Instance;
@@ -110,7 +115,7 @@ internal sealed class TaiXiuMd5SessionDetailCommand(ITaiXiuMd5Commitments sessio
             TaiXiuLog.SessionDetailAtBound(request.Logger, session.Sid, TaiXiuSessionDetailCommand.MaxBets);
         }
 
-        return request.Reply(TaiXiuMd5SimmsJsonWire.SessionDetail(session));
+        return request.Reply(TaiXiuMd5SimmsJsonWire.SessionDetail(table?.WithGuests(session) ?? session));
     }
 
     /// <summary>Over the budget, or from a zone not logged in: "not ended" all the same.</summary>

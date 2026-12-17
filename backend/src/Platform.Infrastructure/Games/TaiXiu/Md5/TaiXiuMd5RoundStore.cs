@@ -43,6 +43,9 @@ public sealed record Md5Session(long Sid, DateTimeOffset OpensAt, string Md5, Di
 {
     /// <summary>Whether the round paid on its dice; false for one refunded whole.</summary>
     public bool Settled => Shown is not null;
+
+    /// <summary>When the round stopped taking bets: with <see cref="OpensAt"/>, the betting its virtual table's chips went down over.</summary>
+    public DateTimeOffset ClosesAt { get; init; }
 }
 
 /// <summary>One bet of an ended session: its player — the detail groups their bets —, the name shown, the side, the stake and when it went in.</summary>
@@ -259,12 +262,13 @@ public sealed class TaiXiuMd5RoundStore(
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         long roundId;
         DateTimeOffset opensAt;
+        DateTimeOffset closesAt;
         string md5;
         Dice? shown = null;
         string? resultString = null;
         await using (var command = dataSource.CreateCommand(
             $"""
-            SELECT r.id, r.status, r.opens_at, r.die1, r.die2, r.die3, c.md5, c.key
+            SELECT r.id, r.status, r.opens_at, r.die1, r.die2, r.die3, c.md5, c.key, r.closes_at
               FROM game.round AS r
               JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
              WHERE r.game_id = $1 AND r.sid = $2
@@ -281,6 +285,7 @@ public sealed class TaiXiuMd5RoundStore(
 
             roundId = reader.GetInt64(0);
             opensAt = reader.GetFieldValue<DateTimeOffset>(2);
+            closesAt = reader.GetFieldValue<DateTimeOffset>(8);
             md5 = reader.GetString(6);
             if ((RoundStatus)reader.GetInt16(1) == RoundStatus.Settled)
             {
@@ -314,7 +319,7 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         read.Reverse();
-        return new Md5Session(sid, opensAt, md5, shown, resultString, read);
+        return new Md5Session(sid, opensAt, md5, shown, resultString, read) { ClosesAt = closesAt };
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

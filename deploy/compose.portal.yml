@@ -29,6 +29,11 @@ x-portal-env: &portal-env
 x-portal-app-env: &portal-app-env
   <<: *portal-env
   ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_app;Password=${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set};Maximum Pool Size=10;GSS Encryption Mode=Disable"
+  # Tài Xỉu MD5's virtual table (2100, a generation-B game: Sunwin's host has none; Phiếu B M2, 2026-12-17, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md
+  # section 13): display only - the crowd's names (kind 3) shown betting in its totals, its players and its session detail, and chatting in its
+  # room - never a bet, a row or a ledger entry. ON, written here and not in .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2):
+  # its guests, their bet share and chat are its row of the bot settings (V771, page "Bot & bàn ảo"). Only the gamehost reads it.
+  TaiXiu__Md5__Bots__Enabled: "true"
 
 services:
   postgres:

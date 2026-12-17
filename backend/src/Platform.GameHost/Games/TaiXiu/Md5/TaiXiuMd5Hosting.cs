@@ -2,10 +2,12 @@ using System.Diagnostics.Metrics;
 using Games.TaiXiu;
 using Games.TaiXiu.Md5;
 using Npgsql;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Realtime;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu.Md5;
 using Platform.Infrastructure.Ledger;
@@ -18,8 +20,10 @@ namespace Platform.GameHost.Games.TaiXiu.Md5;
 /// (<see cref="TaiXiuMd5RoundStore"/>), chat room and numbers, each registered under 2100 and NONE without a key, as Aviator's versions
 /// (AviatorHosting): Tài Xỉu 100's unkeyed parts (<see cref="TaiXiuServiceCollectionExtensions.AddTaiXiu"/>) are never handed this game's,
 /// nor this game's theirs. What the two share is Tài Xỉu 100's to register: the switches' store and the dice source (the driver's roll,
-/// which this game's store does not use: its result was drawn at the open). No bots, no crowd. Registered by the generation-B dialect
-/// alone (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 2100.
+/// which this game's store does not use: its result was drawn at the open). No bots betting, no crowd pool: its virtual table
+/// (<see cref="TaiXiuMd5VirtualTable"/>, Phiếu B M2) shows crowd names betting and chatting — display only, no money, no bet row — under
+/// <c>TaiXiu:Md5:Bots:Enabled</c>; its parts are registered whatever the switch says, and do nothing while it is off. Registered by the
+/// generation-B dialect alone (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 2100.
 /// </summary>
 internal static class TaiXiuMd5Hosting
 {
@@ -33,8 +37,32 @@ internal static class TaiXiuMd5Hosting
         ArgumentNullException.ThrowIfNull(configuration);
         const short game = TaiXiuMd5Game.GameId;
         var options = TaiXiuMd5Options.FromConfiguration(configuration);
+        var bots = TaiXiuMd5BotOptions.From(configuration);
         return services
+            .AddCrowdTimeline()
             .AddKeyedSingleton(game, options)
+            .AddKeyedSingleton(game, bots)
+            .AddKeyedSingleton(game, (provider, _) => new TaiXiuMd5Crowd(
+                bots,
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<IBotKnobs>()))
+            .AddKeyedSingleton(game, (provider, _) => new TaiXiuMd5VirtualTable(provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game)))
+            .AddSingleton<IHostedService>(provider => new TaiXiuMd5CrowdRoster(
+                provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game),
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<TaiXiuMd5CrowdRoster>>()))
+            .AddSingleton<IHostedService>(provider => new TaiXiuMd5GuestChatter(
+                provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game),
+                provider.GetRequiredKeyedService<TaiXiuMd5VirtualTable>(game),
+                bots,
+                provider.GetRequiredKeyedService<RoundDriver>(game),
+                provider.GetRequiredKeyedService<TaiXiuRoundView>(game),
+                provider.GetRequiredKeyedService<TaiXiuNarrator>(game),
+                provider.GetRequiredKeyedService<ITaiXiuChat>(game),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<TaiXiuMd5GuestChatter>>()))
             .AddKeyedSingleton(game, (provider, _) => new TaiXiuMetrics(provider.GetRequiredService<IMeterFactory>(), game))
             .AddKeyedSingleton(game, (provider, _) => new TaiXiuMd5RoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
@@ -86,7 +114,8 @@ internal static class TaiXiuMd5Hosting
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredKeyedService<TaiXiuMetrics>(game),
                 provider.GetRequiredService<ILogger<TaiXiuNarrator>>(),
-                provider.GetRequiredKeyedService<TaiXiuMd5RoundStore>(game)))
+                provider.GetRequiredKeyedService<TaiXiuMd5RoundStore>(game),
+                guests: provider.GetRequiredKeyedService<TaiXiuMd5VirtualTable>(game)))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<TaiXiuNarrator>(game))
             .AddSingleton(provider =>
             {
@@ -99,7 +128,7 @@ internal static class TaiXiuMd5Hosting
                     new TaiXiuBetCommand(view, provider.GetRequiredKeyedService<BetWriter>(game), narrator, wire, new TaiXiuMd5Bets(store, database)),
                     new TaiXiuSubscribeCommand(narrator, wire),
                     new TaiXiuUnsubscribeCommand(wire),
-                    new TaiXiuMd5SessionDetailCommand(store, database, view),
+                    new TaiXiuMd5SessionDetailCommand(store, database, view, provider.GetRequiredKeyedService<TaiXiuMd5VirtualTable>(game)),
                     new TaiXiuChatCommand(provider.GetRequiredKeyedService<ITaiXiuChat>(game), database, wire),
                     new TaiXiuClassicJackpotHistoryCommand(store, database, wire, provider.GetRequiredService<BusinessCalendar>()),
                     new TaiXiuLobbyFollower(narrator));

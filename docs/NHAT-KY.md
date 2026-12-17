@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Tài Xỉu MD5 (2100): bàn ảo và chat, chỉ hiển thị (Phiếu B, M2; V771)
+
+- **Việc gì:** phiếu B M2 (lead 17/12): "bàn ảo không tiền, không dòng DB" + chat, như Sicbo "Ảo toàn bộ" và Tài Xỉu Jackpot 327. Trước
+  đó `TaiXiuMd5Hosting` ghi "No bots, no crowd": phòng MD5 chỉ có tiền và chat của người chơi thật. Hợp đồng: `HOP-DONG-TAI-XIU-MD5.md` §13.
+- **Tệp chính:**
+  - `GameHost/Games/TaiXiu/Md5/TaiXiuMd5VirtualTable.cs`: kế hoạch ván thuần `TaiXiuMd5VirtualPlan.ForRound` (hạt = số phiên + id khách
+    ⇒ mọi host vẽ như nhau; một cửa mỗi khách, 1–3 lệnh, phỉnh của cửa sổ TXM:118, mọi phỉnh trong 90 % đầu giờ cược) và bàn
+    `TaiXiuMd5VirtualTable` (giữ 64 phiên; `Shown` cộng vào tổng; `WithGuests` cho 2009).
+  - `TaiXiuMd5Guests.cs`: công tắc `TaiXiu:Md5:Bots:Enabled`, `TaiXiuMd5Crowd` (tên đám đông qua `CrowdNames`, núm ở DB),
+    `TaiXiuMd5CrowdRoster` (đọc tên 5 phút một lần). `Infrastructure/.../Md5/TaiXiuMd5CrowdStore.cs`: đọc tên loại 3 không thuộc bể nào.
+  - `TaiXiuMd5GuestChatter.cs`: chat theo khuôn `TaiXiuClassicCrowdChatter`, chỉ host giữ lease.
+  - `GameHost/Games/TaiXiu/ITaiXiuShownGuests.cs` + `TaiXiuNarrator` (tham số tuỳ chọn `guests`): cộng phỉnh vào tổng ở Begin, retell khi mở
+    muộn, Close (⇒ 2006 `tUB`/`tUS`), CatchUp và TotalsAsync (2007 + 1015). Ván mới (2005) giữ 0 như cũ. TX 100 không truyền gì: không đổi.
+  - `TaiXiuMd5SessionDetailCommand`: 2009 ghép phỉnh của khách vào cược thật theo thời gian. `Md5Session.ClosesAt` (đọc `closes_at`).
+  - V771 + EF `20261222210000_TaiXiuMd5BotSettings`: bản cài đặt bot mới theo `THIET-KE-QUAN-LY-BOT.md` §16 (mẫu V455), dòng 2100: K 150/15,
+    % 90, khán giả 100, chat 900 câu/giờ, nói cả khi không ai xem. `CrowdDay.SeedPeak` thêm 2100. `Bots.tsx`: NAMES + LIVE (bước 60 câu/giờ).
+  - `deploy/compose.portal.yml`: `TaiXiu__Md5__Bots__Enabled: "true"` (chỉ công tắc chính; Sunwin không có 2100).
+- **Nghiệp vụ đổi gì:** người chơi MD5 thấy khách cược và nói trong phòng. Tiền không đổi: khách không có `game.bet`, tài khoản hay bút toán;
+  nhà cái chỉ trả cược thật; MD5 không cân cửa nên tổng ảo không chạm đồng nào. Thẻ "Nhà cái" (M1) chỉ tính tiền thật.
+- **Kiểm:**
+  - `TaiXiuMd5VirtualTableTests` (8, thuần): cùng phiên cùng phỉnh, một cửa, phỉnh của cửa sổ, ≤ 90 % giờ cược, `ShownAt`/`All`, 2009 cộng
+    ra đúng tổng, tắt/ẩn không thêm gì, đọc tên ra 0 thì không giữ ván, giữ 64 phiên.
+  - `SocketGatewayTests.Tai_xiu_md5s_guests_show_in_every_total_and_in_the_sessions_detail_and_chat_and_write_no_bet_nor_ledger_entry` (DB
+    thật, host đời B): một cược thật 30.000 + 20 tên đám đông, 10 đứng ở bàn. 2007 = cược thật + mọi phỉnh (khớp kế hoạch của bàn); 1015{2007},
+    2000 `bs`, 2011 `bs` cùng số; 2006 `tUB`/`tUS` = 1 + khách mỗi cửa; 2009: số dòng = phỉnh + 1, tổng và số tên mỗi cửa = tổng ván; khách
+    có câu trong `game.chat_message`. 🔴 Tiền: 0 `game.bet` của khách, 0 tài khoản người chơi của khách; giao dịch từ trước cược chỉ là của
+    ván (`tx:md5-bet`, `tx:md5-settle`, chứng minh đã thấy) và nạp vốn nhà cái `house-topup`; bút toán tài khoản người chơi chỉ của người
+    chơi thật; vốn nhà cái di chuyển đúng 30.000 − trả.
+  - `BotSettingsDatabaseTests.Tai_xiu_md5s_virtual_table_has_its_row_in_the_newest_version_and_takes_guests_alone`: dòng 2100 trong bản mới
+    nhất, đúng số, bản qua mọi luật; bản trước không có 2100.
+  - `LiveMigrationTests`: thêm V771 (`TaiXiuMd5BotSettings`) vào các danh sách migration đã áp (5 bài đỏ khi chưa thêm).
+  - Golden GameHost `hitclub`, `hitclub-slot1`: +5 dòng mỗi tệp (BotOptions, Crowd, VirtualTable có khoá 2100 + 2 hosted service);
+    Sunwin không đổi. Commit riêng.
+- **Đột biến (mỗi cái build `--no-incremental`, đỏ, khôi phục bằng ghi tệp mới):**
+  1. `TotalsAsync` không cộng khách ⇒ bài socket đỏ (2007 chỉ còn cược thật).
+  2. `CloseAsync` không cộng khách ⇒ bài socket đỏ (2006 `tUB`/`tUS`).
+  3. 2009 trả phiên không ghép khách (`table` vẫn được đọc, không tác dụng) ⇒ bài socket đỏ (13 dòng mong, 1 dòng thật). Lần đầu viết
+     `SessionDetail(session)` thì không build được (CS9113 tham số không đọc) — đột biến phải giữ tham số.
+  4. Phỉnh rải tới lúc đóng (bỏ `LastShare`) ⇒ 2 bài thuần đỏ.
+  5. Đọc tên ra 0 vẫn coi là "đã biết" ⇒ 1 bài thuần + bài socket đỏ.
+  6. Thêm một bút toán lạ (nhà cái cho người xem 1 xu) trước phần kiểm tiền ⇒ bài socket đỏ.
+  7. Bỏ 2100 khỏi `CrowdDay.SeedPeak` ⇒ 2 bài `BotSettingsDatabaseTests` đỏ.
+- **Cạm bẫy:**
+  - `ManualClock` của test chỉ giả "bây giờ"; `TaiXiuRoundView.Since` đo bằng timestamp thật ⇒ bài socket chờ thật 9 s (giờ cược 10 s) cho
+    mọi phỉnh xuống, rồi mới đẩy đồng hồ 1 s để có 2007.
+  - Lần đọc tên đầu của roster lúc host khởi động ra 0 tên (test tạo tên sau): nếu coi đó là "đã biết", ván đầu bị giữ trống. Đọc ra 0 ⇒
+    chưa biết.
+  - Zone đã mở cửa sổ MD5 (2000) không nhận icon (2011) nữa (TXN5:217-240): kiểm 2011 bằng một socket chưa mở cửa sổ.
+  - `ledger.account.owner_id` của ký quỹ là id ván: kiểm "khách không có tài khoản" phải lọc loại tài khoản người chơi.
+  - Trong cùng cửa sổ giao dịch có `house-topup:31:*` (nạp vốn nhà cái từ phát hành): việc của nhà cái, không phải của khách.
+  - `THUAT-NGU.md`: dòng M1 nằm sau dòng trống (ngoài bảng) — chuyển vào bảng cùng dòng M2.
+- **Đánh đổi:** tổng hiện lớn hơn tiền thật (ý của phiếu). Đổi cài đặt áp từ ván vẽ sau. Hai host đọc tên ở hai lúc có thể vẽ khác ván đầu
+  sau khi đổi tên. e2e đời B (`genb-local.mjs`) không bật bàn ảo (môi trường riêng của nó), nên các bước MD5 cũ giữ nguyên; bàn ảo chỉ có bài
+  socket trên DB thật, chưa chạy trên stack.
+
 ## 2026-12-17 — Tài Xỉu MD5 (2100) không quỹ: nhà cái trả từ vốn nhà cái (Phiếu B, M1; V770)
 
 - **Việc gì:** chủ dự án chốt 17/12: "MD5 không có quỹ: nhà cái trả từ vốn nhà cái (HouseCapital), được âm, không trần; giữ luật MD5

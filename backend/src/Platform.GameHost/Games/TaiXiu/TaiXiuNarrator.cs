@@ -38,6 +38,10 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// Where a settled round's winners are read, for a wire whose lobby ticker tells them (<see cref="ITaiXiuWire.BigWinLine"/>): none given,
 /// the ticker tells nothing.
 /// </param>
+/// <param name="guests">
+/// A virtual table's chips, told with the round's own positions wherever the sides' totals are (<see cref="ITaiXiuShownGuests"/>: Tài Xỉu MD5's,
+/// Phiếu B M2) — display only; none for a version whose crowd is in its positions already (Tài Xỉu 100).
+/// </param>
 internal sealed partial class TaiXiuNarrator(
     short gameId,
     TaiXiuRoundView view,
@@ -52,7 +56,8 @@ internal sealed partial class TaiXiuNarrator(
     TaiXiuMetrics metrics,
     ILogger<TaiXiuNarrator> logger,
     ITaiXiuMd5Commitments? commitments = null,
-    ITaiXiuRoundWinners? winners = null) : BackgroundService, IAsyncDisposable
+    ITaiXiuRoundWinners? winners = null,
+    ITaiXiuShownGuests? guests = null) : BackgroundService, IAsyncDisposable
 {
     /// <summary>Results a snapshot carries (<c>htr</c>): the client's grid has 100 cells (TaiXiuGameView.ts:626-642).</summary>
     public const int HistoryLength = 100;
@@ -881,7 +886,7 @@ internal sealed partial class TaiXiuNarrator(
     private async Task BeginAsync(RoundRecord current, CancellationToken stop)
     {
         var history = await database.BackgroundAsync(token => store.ReadHistoryAsync(HistoryLength, token), stop);
-        var totals = await database.BackgroundAsync(token => store.ReadSideTotalsAsync(current.Id, token), stop);
+        var totals = Shown(current, await database.BackgroundAsync(token => store.ReadSideTotalsAsync(current.Id, token), stop));
         var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(current.Id, token), stop);
         IReadOnlyList<ChatLineRecord> lines;
         try
@@ -1016,7 +1021,7 @@ internal sealed partial class TaiXiuNarrator(
             var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(current.Id, token), stop);
             Log.ToldLate(logger, "new round", current.Sid, (long)lag.TotalMilliseconds);
             metrics.Narrated("retell");
-            Retell(_told! with { Round = current, Totals = TotalsOf(positions), Commitment = commitment }, positions);
+            Retell(_told! with { Round = current, Totals = Shown(current, TotalsOf(positions)), Commitment = commitment }, positions);
             metrics.Lag("open", view.Since(current.OpensAt));
             _totalsDue = time.GetUtcNow() + TotalsInterval;
             return;
@@ -1075,7 +1080,7 @@ internal sealed partial class TaiXiuNarrator(
         {
             Round = round,
             History = Appended(told.History, round),
-            Totals = TotalsOf(positions),
+            Totals = Shown(round, TotalsOf(positions)),
             JackpotShown = jackpot?.Pool ?? told.JackpotShown,
             Commitment = commitment,
         };
@@ -1177,6 +1182,13 @@ internal sealed partial class TaiXiuNarrator(
 
         return frames;
     }
+
+    /// <summary>
+    /// What <paramref name="round"/> shows of its sides: <paramref name="positions"/>, with its virtual table's chips when this version has one
+    /// (<see cref="ITaiXiuShownGuests"/>) — those down by now, on the clock that stamped its opening.
+    /// </summary>
+    private SideTotals Shown(RoundRecord round, SideTotals positions) =>
+        guests is null ? positions : guests.Shown(round, positions, view.Since(round.OpensAt));
 
     /// <summary>Each side's stake and players as a round's positions add up to: what game.round_side holds for it.</summary>
     private static SideTotals TotalsOf(IReadOnlyList<PositionRecord> positions)
@@ -1322,7 +1334,7 @@ internal sealed partial class TaiXiuNarrator(
     private async Task CatchUpAsync(RoundRecord current, CancellationToken stop)
     {
         var history = await database.BackgroundAsync(token => store.ReadHistoryAsync(HistoryLength, token), stop);
-        var totals = await database.BackgroundAsync(token => store.ReadSideTotalsAsync(current.Id, token), stop);
+        var totals = Shown(current, await database.BackgroundAsync(token => store.ReadSideTotalsAsync(current.Id, token), stop));
         // Once, for every zone's snapshot — and for the notice of a round refunded.
         var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(current.Id, token), stop);
         var refunds = await RefundsAsync(history, current, positions, stop);
@@ -1353,7 +1365,8 @@ internal sealed partial class TaiXiuNarrator(
         }
 
         _totalsDue = now + TotalsInterval;
-        var totals = await database.BackgroundAsync(token => store.ReadSideTotalsAsync(round.Id, token), stop);
+        // With a virtual table's chips: they go down while nobody bets, and are told as a bet is.
+        var totals = Shown(round, await database.BackgroundAsync(token => store.ReadSideTotalsAsync(round.Id, token), stop));
         var told = _told!;
         if (totals == told.Totals)
         {

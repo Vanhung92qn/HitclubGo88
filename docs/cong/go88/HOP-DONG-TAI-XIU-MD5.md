@@ -5,9 +5,11 @@ Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng 
 `TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d (`e2e/genb-txmd5-wire.mjs`
 dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`). Quản trị: M4
 (mục 12). **Không quỹ từ V770** (chủ chốt 17/12, Phiếu B M1): nhà cái trả từ vốn nhà cái; câu từ chối "quỹ" bỏ (mục 0, 3.9, 12).
+**Bàn ảo và chat từ V771** (Phiếu B M2, 17/12): khách hiển thị, không tiền (mục 13).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
-6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị
+6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị ·
+13 Bàn ảo và chat
 
 **Nguồn:**
 - Go88 `H:\out\go88_moi_PROJECT` (HEAD `e50fabe2a`), gốc `assets/scripts/`.
@@ -486,6 +488,7 @@ Cấu hình của host (M3b, `TaiXiuMd5Options`). Khoá riêng của MD5; khoá 
 | Băm | không | `md5` lúc mở, `rs` lúc đóng |
 | Chi tiết phiên | `1007`, ô kiểu TX | `2009`: `bs` gom theo người, có `md5`, `rs`, `st` |
 | Lịch sử trong ảnh chụp | `htr` | `htr` (không dùng `hst`) |
+| Đám đông | bể đám đông cược tiền thật (P7c) | bàn ảo: khách hiển thị, không tiền, không dòng cược (mục 13) |
 
 ## 10. Hitclub khác gì
 
@@ -636,3 +639,68 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
     - khi cửa sổ lùi quá 2 giờ: một ghi chú (không phải vi phạm) trên trang Vận hành.
   - Cửa sổ rộng tới mức lượt định kỳ không đọc kịp: lệnh `reconcile-catch-up` của người vận hành (M5c, mục 11.6; `docs/VAN-HANH.md` §6).
 - **e2e**: pha `txmd5-admin` của `e2e/genb-local.mjs` (`e2e/txmd5-admin.mjs`).
+
+## 13. Bàn ảo và chat
+
+Phiếu B M2 (lead giao 17/12: "bàn ảo không tiền, không dòng DB", như Sicbo "Ảo toàn bộ" và Tài Xỉu Jackpot 327). Trước đó 2100 không có
+bot hay đám đông nào: phòng chỉ có tiền và chat của người chơi thật.
+
+**Khách.** Tên đám đông (người chơi loại 3, không thuộc bể đám đông nào: `TaiXiuMd5CrowdStore`) mà `CrowdNames` cho chỗ "Guests" của game
+2100. Số khách, thời gian ở, ngày, tỉ lệ cược và chat là dòng 2100 của cài đặt bot (V771; trang "Bot & bàn ảo"):
+- khách 150 lúc đông, ở 15 phút, ngày như các trang live; không ghế, không người đua;
+- 90 % khách cược mỗi ván;
+- chat bật, 900 câu/giờ, nói cả khi không ai xem.
+
+Ẩn bot của game (`visible` false) ⇒ không ai. `CrowdDay.SeedPeak` có 2100 (thiếu thì mọi host từ chối cả bản cài đặt).
+
+**Kế hoạch ván** (`TaiXiuMd5VirtualPlan.ForRound`). Là hàm thuần của số phiên, thời gian cược và danh sách khách ⇒ mọi host vẽ cùng một
+ván. Không đọc xúc xắc hay cược của ai (CLAUDE.md luật 17). Mỗi khách:
+- có cược theo tỉ lệ cược của cài đặt;
+- **một cửa** (như người chơi, mục 0), 1–3 lệnh;
+- mỗi lệnh là một phỉnh của cửa sổ, bấm 1–3 lần. Phỉnh lấy từ TXM:118 `listDataBet` 1K…50M; 10M và 50M hiếm;
+- mọi lệnh xuống trong **90 % đầu** thời gian cược, muộn nhiều hơn sớm ⇒ không lệnh nào hiện sau khi đóng.
+
+Bộ sinh là `Random` có hạt: không quyết định đồng tiền nào.
+
+**Hiện ở đâu.** Người kể (`TaiXiuNarrator`, qua `ITaiXiuShownGuests`) cộng phỉnh của bàn ảo vào tổng của ván ở mọi chỗ client đọc tổng:
+
+| Khung | Ô | Ghi chú |
+|---|---|---|
+| `2000` | `bs[].v`, `bs[].bc` | ảnh chụp |
+| `2007` | `bs[].v`, `bs[].bc` | mỗi giây khi tổng đổi: phỉnh xuống cả khi không ai cược thật |
+| `1015{2007}`, `2011` | `bs[].v` | icon sảnh, mục 3.10 |
+| `2006` | `tUB`, `tUS` | số người mỗi cửa lúc đóng |
+
+- Đang nhận cược: chỉ những phỉnh đã xuống tới lúc đó, tính theo đồng hồ của DB (đồng hồ đóng dấu giờ mở ván).
+- Đã đóng: mọi phỉnh.
+- Mỗi khách đếm một lần ở cửa của mình.
+
+**`2009`.** Phiên đã kết thúc liệt kê mọi phỉnh dưới tên khách, xen với cược thật theo thời gian. `crt` = giờ mở + thời điểm xuống.
+Client tự cộng danh sách (TKP5:152-183) ⇒ tổng hai cửa và số tên mỗi cửa bằng đúng tổng ván đã hiện.
+
+**Khi nào vẽ.**
+- Host vẽ một ván lần đầu được hỏi tới và giữ kế hoạch của 64 phiên gần nhất. Phiên cũ hơn được vẽ lại khi `2009` hỏi tới: giống hệt nếu
+  tên đám đông và cài đặt không đổi.
+- Cài đặt (ẩn bot, tỉ lệ cược) đọc lúc vẽ ⇒ đổi cài đặt áp từ ván vẽ sau. Ván đã vẽ giữ nguyên tới hết, để `2009` khớp tổng đã hiện.
+- Host chưa biết ai đứng ở bàn thì không giữ ván nào, chỉ hiện cược thật. "Chưa biết" là: chưa đọc cài đặt bot, hoặc chưa đọc ra tên
+  nào. Biết rồi thì vẽ, và ván đang chạy nhảy một lần.
+
+**Chat** (`TaiXiuMd5GuestChatter`, theo khuôn `TaiXiuClassicCrowdChatter`). Chỉ host giữ lease ván nói: một phòng, một giọng.
+- Câu vu vơ mỗi 3–6 s, do một khách đang ở bàn nói.
+- Khi phỉnh đầu của một khách xuống, 30 % khách đó gọi cửa mình, mỗi ván tối đa một lần.
+- Ngân sách cả phòng: `chat_per_hour` ÷ 60 câu/phút (V771: 15), dạng xô token.
+- Câu ghi vào `game.chat_message` dưới id của khách (như đám đông của TX 100) và người kể gửi bằng `2008`.
+
+**Tiền: không.** Khách không có `game.bet`, không có tài khoản sổ cái, không có bút toán. Nhà cái chỉ trả cược thật; MD5 không cân cửa
+nên tổng ảo không đổi đồng tiền nào. Bài `SocketGatewayTests.Tai_xiu_md5s_guests_show_in_every_total_and_in_the_sessions_detail_and_chat_and_write_no_bet_nor_ledger_entry`
+chứng minh trên DB thật. Thẻ "Nhà cái" của trang quản trị (mục 12) chỉ tính tiền thật.
+
+**Công tắc.**
+- `TaiXiu:Md5:Bots:Enabled` là công tắc chính, mặc định tắt. Compose cổng ghi `TaiXiu__Md5__Bots__Enabled: "true"`
+  (`deploy/compose.portal.yml`).
+- Mọi núm khác ở DB. Không có dòng `Crowd__*` nào (`docs/THIET-KE-QUAN-LY-BOT.md` §16.2).
+- Không có cài đặt bot (test): `TaiXiu:Md5:Bots:ChatEnabled` bật chat, trần 20 câu/phút.
+
+**Đánh đổi.**
+- Tổng người chơi thấy lớn hơn tiền thật.
+- Hai host đọc tên ở hai lúc khác nhau có thể vẽ khác nhau ván đầu tiên sau khi đổi tên. Chỉ ảnh hưởng hiển thị.
