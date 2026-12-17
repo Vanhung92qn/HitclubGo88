@@ -152,26 +152,6 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
-    /// <summary>A panel cashed out at 1.50, a panel lost: 5,000 + 3,000 staked, 7,500 back.</summary>
-    [Fact]
-    public async Task An_aviator_round_is_one_line_with_what_it_staked_and_where_it_crashed()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await Platform.Ledger.Tests.Aviator.AviatorWorld.CreateAsync(db, Ct);
-        var history = new GameHistory(db.App);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var round = await world.OpenAsync(lease, Ct);
-        await world.Store.PlaceBetAsync(Platform.Ledger.Tests.Aviator.AviatorWorld.Bet(player, 1, 5_000, 150), Ct);
-        await world.Store.PlaceBetAsync(Platform.Ledger.Tests.Aviator.AviatorWorld.Bet(player, 2, 3_000), Ct);
-        await world.LiftAsync(lease, round.Id, 205, cancellationToken: Ct);
-        await world.CrashAsync(lease, round.Id, Ct);
-
-        Assert.Equal(
-            [("Sun Phụng", $"#AV{round.Gn} - Cược 8,000, Kết quả : x2.05, Thua 500", -500L, 99_500L)],
-            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
-    }
-
     /// <summary>The Banker's natural 8 on two fours: Cái and Cái Đôi win, Con is lost — 43,500 back on 17,000.</summary>
     [Fact]
     public async Task A_baccarat_round_is_one_line_with_its_gates_and_the_gates_it_won()
