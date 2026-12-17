@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 46;
+    internal const long BaseStreamSwitches = 47;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -90,6 +90,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Phụng's (506): V735 takes them away with their lease rows.
         // Less Tài Xỉu Live's (305), Xóc Đĩa Live's (306), Xóc Đĩa Jackpot's (329, V356) and Volta S's (325, V450): V736 takes them away
         // with their lease rows.
+        // And Bát Môn (601, V750), closed too, with its lease row and its jackpot pool.
         // And Catte (603, V760), closed too.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
@@ -404,6 +405,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Less the sixteen V732 takes away.
         // Less the six V735 takes away (9, 12, 14, 16, 303, 506).
         // Less the four V736 takes away (305, 306, 325, 329).
+        // And Bát Môn's (V750).
         // And Catte's (V760).
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }

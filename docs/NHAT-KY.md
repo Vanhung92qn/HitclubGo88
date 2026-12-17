@@ -25,6 +25,40 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `209e30230` (2G), chạy đủ bốn bộ lớn
+
+- **Rebase:**
+  - `LiveMigrationTests`: V750, V752 xếp sau V736 theo mốc EF.
+  - Golden `gamehost.hitclub*` ghi lại trên nền mới, commit riêng. Thêm 27 đăng ký Bát Môn; `JackpotStore` giờ do Bát Môn `TryAdd`
+    trước Bầu Cua, cùng một factory.
+  - `GameSwitchTests.BaseStreamSwitches` 51 → 52 (công tắc 601 của V750).
+- 🔴 **Thêm đỏ ngầm từ B2, chạy đủ bộ mới thấy:**
+  - `GameSwitchTests`: số công tắc chưa cộng 601. Đã sửa ở trên.
+  - Năm bài migration của làn dọn (`RetiredGamesMigrationTests` V730, V731, V733; `RemoveSlotGamesMigrationTests` V732;
+    `RemoveLiveGamesMigrationTests` V736) báo `42P01 relation "game.batmon_round" does not exist`.
+    - Nguyên nhân: các bài này dừng DB ở migration của chúng (tham số `end` của `MigrateThroughWithStoresAsync`) rồi chạy bộ đối soát
+      HIỆN TẠI.
+    - Câu SQL của `GameSwitches` (B2 thêm `game.batmon_round`) và bộ `BatMon` (B7) đọc bảng của V750, mà V750 chưa chạy trên DB đó.
+    - Keno 2415 (V690) và 3012 (V710) không gặp vì bảng của họ có trước V730.
+    - Mọi họ mới sau V736 (Catte V760, Tam Hoa) sẽ gặp đúng lỗi này.
+    - Chưa sửa: cách sửa chạm fixture chung và bài của các làn dọn, nên đã hỏi lead (phương án ở báo cáo B8).
+- **Lỗi sẵn trên main, không do làn này:** `AviatorClassicMigrationTests.Rows_of_every_state_stay…`.
+  - Bài này ghi `game_switch` của các game có trước V670, rồi chạy hết luồng migration và so lại.
+  - V731 (2B) xoá công tắc 13 (Blackjack), nên bên mong đợi có `game_id 13` còn bên thực tế không.
+  - Báo lead.
+- **Chạy sau rebase** (build `--no-incremental`, 0 cảnh báo):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | `Games.BatMon.Tests` | 38/38 |
+  | GameHost `*BatMon*` `*Composition*` `*GenerationB*` `*WireDialect*` `*PortalGame*` | 151/151 |
+  | Ledger, đủ bộ | 3078/3084; 6 đỏ là 5 bài migration và 1 bài Aviator nói trên |
+  | Identity, đủ bộ | 982/982 |
+  | Admin, đủ bộ | 91/91 |
+  | Api, đủ bộ | 153/153 |
+  | Architecture | 109/109 |
+  | e2e `batmon-wire` | PASS Go88, PASS Hitclub |
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B8: e2e `genb-local` pha `batmon-wire`, hai cổng
 
 - **Việc gì:** pha `batmon-wire` của `e2e/genb-local.mjs`, chạy `e2e/genb-batmon-wire.mjs`: một ván Bát Môn không trình duyệt, đúng các
