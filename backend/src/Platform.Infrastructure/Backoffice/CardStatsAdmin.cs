@@ -16,6 +16,8 @@ public readonly record struct CardStatsDay(DateOnly Day, DateTimeOffset Since, D
 /// <param name="Seats">Seats dealt in the settled rounds (each person or bot once per round).</param>
 /// <param name="AverageSeconds">How long a settled round played, from the deal to the settlement, on average.</param>
 /// <param name="PersonTurns">The turns people played in the settled rounds; <paramref name="PersonMachineTurns"/> of them the server played for them.</param>
+/// <param name="HousePaid">What the house paid into the settled rounds (V761: Cào Rùa's bonus; 0 at every other game): the people's and the bots' nets and
+/// the rake of a round sum to it. <paramref name="StagedHousePaid"/> of it into the rounds no person was dealt into.</param>
 public sealed record CardDayStat(
     DateOnly Day,
     short GameId,
@@ -30,10 +32,13 @@ public sealed record CardDayStat(
     long Seats,
     long AverageSeconds,
     long PersonTurns,
-    long PersonMachineTurns);
+    long PersonMachineTurns,
+    long HousePaid,
+    long StagedHousePaid);
 
 /// <summary>One card game at one stake over a range of days: its settled rounds, their rake, what the people and the bots took.</summary>
-public sealed record CardStakeStat(short GameId, long Stake, long Settled, long WithPeople, long Rake, long PeopleNet, long BotNet, long People);
+/// <param name="HousePaid">What the house paid into the settled rounds (V761: Cào Rùa's bonus; 0 at every other game).</param>
+public sealed record CardStakeStat(short GameId, long Stake, long Settled, long WithPeople, long Rake, long PeopleNet, long BotNet, long People, long HousePaid);
 
 /// <summary>A player's settled rounds of one card game over the range.</summary>
 public sealed record CardPlayerGame(short GameId, long Rounds, long Won, long Net);
@@ -80,7 +85,7 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
         await using var command = dataSource.CreateCommand(
             """
             WITH bounds AS (SELECT u.day, u.since, u.until FROM unnest($1::date[], $2::timestamptz[], $3::timestamptz[]) AS u(day, since, until)),
-            ended AS (SELECT b.day, r.id, r.game_id, r.status, r.rake, r.held_at, r.ended_at,
+            ended AS (SELECT b.day, r.id, r.game_id, r.status, r.rake, r.house_paid, r.held_at, r.ended_at,
                              EXISTS (SELECT 1 FROM game.card_round_seat AS o JOIN identity.player AS op ON op.id = o.player_id
                                       WHERE o.round_id = r.id AND op.kind <> 2) AS peopled
                         FROM bounds AS b
@@ -92,6 +97,8 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
                               count(*) FILTER (WHERE e.status = 3) AS voided,
                               coalesce(sum(e.rake) FILTER (WHERE e.status = 2), 0)::bigint AS rake,
                               coalesce(sum(e.rake) FILTER (WHERE e.status = 2 AND NOT e.peopled), 0)::bigint AS staged_rake,
+                              coalesce(sum(e.house_paid) FILTER (WHERE e.status = 2), 0)::bigint AS house_paid,
+                              coalesce(sum(e.house_paid) FILTER (WHERE e.status = 2 AND NOT e.peopled), 0)::bigint AS staged_house_paid,
                               coalesce(round(avg(extract(epoch FROM e.ended_at - e.held_at)) FILTER (WHERE e.status = 2)), 0)::bigint AS seconds
                          FROM ended AS e
                         GROUP BY 1, 2),
@@ -109,7 +116,7 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
                        GROUP BY 1, 2)
             SELECT r.day, r.game_id, r.settled, r.with_people, r.voided, r.rake, r.staged_rake,
                    coalesce(s.people_net, 0), coalesce(s.bot_net, 0), coalesce(s.people, 0), coalesce(s.seats, 0), r.seconds,
-                   coalesce(s.person_turns, 0), coalesce(s.person_machine_turns, 0)
+                   coalesce(s.person_turns, 0), coalesce(s.person_machine_turns, 0), r.house_paid, r.staged_house_paid
               FROM rounds AS r
               LEFT JOIN seats AS s ON s.day = r.day AND s.game_id = r.game_id
              ORDER BY r.day, r.game_id
@@ -136,7 +143,9 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
                 reader.GetInt64(10),
                 reader.GetInt64(11),
                 reader.GetInt64(12),
-                reader.GetInt64(13)));
+                reader.GetInt64(13),
+                reader.GetInt64(14),
+                reader.GetInt64(15)));
         }
 
         return rows;
@@ -147,13 +156,13 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
     {
         await using var command = dataSource.CreateCommand(
             """
-            WITH ended AS (SELECT r.id, r.game_id, r.stake, r.rake,
+            WITH ended AS (SELECT r.id, r.game_id, r.stake, r.rake, r.house_paid,
                                   EXISTS (SELECT 1 FROM game.card_round_seat AS o JOIN identity.player AS op ON op.id = o.player_id
                                            WHERE o.round_id = r.id AND op.kind <> 2) AS peopled
                              FROM game.card_round AS r
                             WHERE r.status = 2 AND r.ended_at >= $1 AND r.ended_at < $2 AND ($3::smallint IS NULL OR r.game_id = $3)),
             rounds AS (SELECT e.game_id, e.stake, count(*) AS settled, count(*) FILTER (WHERE e.peopled) AS with_people,
-                              coalesce(sum(e.rake), 0)::bigint AS rake
+                              coalesce(sum(e.rake), 0)::bigint AS rake, coalesce(sum(e.house_paid), 0)::bigint AS house_paid
                          FROM ended AS e
                         GROUP BY 1, 2),
             seats AS (SELECT e.game_id, e.stake,
@@ -164,7 +173,8 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
                         JOIN game.card_round_seat AS rs ON rs.round_id = e.id
                         JOIN identity.player AS p ON p.id = rs.player_id
                        GROUP BY 1, 2)
-            SELECT r.game_id, r.stake, r.settled, r.with_people, r.rake, coalesce(s.people_net, 0), coalesce(s.bot_net, 0), coalesce(s.people, 0)
+            SELECT r.game_id, r.stake, r.settled, r.with_people, r.rake, coalesce(s.people_net, 0), coalesce(s.bot_net, 0), coalesce(s.people, 0),
+                   r.house_paid
               FROM rounds AS r
               LEFT JOIN seats AS s ON s.game_id = r.game_id AND s.stake = r.stake
              ORDER BY r.game_id, r.stake
@@ -184,7 +194,8 @@ public sealed class CardStatsAdmin(NpgsqlDataSource dataSource)
                 reader.GetInt64(4),
                 reader.GetInt64(5),
                 reader.GetInt64(6),
-                reader.GetInt64(7)));
+                reader.GetInt64(7),
+                reader.GetInt64(8)));
         }
 
         return rows;

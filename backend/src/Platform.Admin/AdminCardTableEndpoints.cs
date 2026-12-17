@@ -120,7 +120,8 @@ public static class AdminCardTableEndpoints
             round.QuarantinedAt,
             round.VoidedBy,
             round.VoidNote,
-            replay));
+            replay,
+            round.HousePaid));
     }
 
     private static async Task<IResult> StatsAsync(HttpContext http, BackofficeAuth auth, CardStatsAdmin stats, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
@@ -235,7 +236,10 @@ public static class AdminCardTableEndpoints
     /// <summary>The players of the card games over the business days [<paramref name="From"/>, <paramref name="To"/>].</summary>
     public sealed record PlayersResponse(DateOnly From, DateOnly To, IReadOnlyList<CardPlayerStat> Players);
 
-    /// <summary>One round in full; <paramref name="Replay"/> is its record as the game reads it, null when it has none (not settled).</summary>
+    /// <summary>
+    /// One round in full; <paramref name="Replay"/> is its record as the game reads it, null when it has none (not settled);
+    /// <paramref name="HousePaid"/> what the house paid into it (V761: Cào Rùa's bonus; 0 at every other game).
+    /// </summary>
     public sealed record RoundResponse(
         CardRoundLine Round,
         long Hold,
@@ -246,7 +250,8 @@ public static class AdminCardTableEndpoints
         DateTimeOffset? QuarantinedAt,
         string? VoidedBy,
         string? VoidNote,
-        CardReplay? Replay);
+        CardReplay? Replay,
+        long HousePaid);
 }
 
 /// <summary>

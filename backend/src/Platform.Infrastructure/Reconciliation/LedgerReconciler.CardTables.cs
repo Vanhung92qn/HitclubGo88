@@ -309,9 +309,10 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
 
     // What each ledger transaction of a round posted, account by account, against what the round's rows say it posts:
     // the hold — each seat's main −hold and its OWN table stack +hold; the settlement — each seat's stack −hold, its main
-    // +(hold + net) (nothing when that is 0: a zero entry is not posted), and the round's rake on the pending account its id
-    // names; the void — each seat's stack −hold and main +hold. Per account and per player, not per total: a hold that took
-    // A's main twice and B's not at all sums right, and is found here.
+    // +(hold + net) (nothing when that is 0: a zero entry is not posted), the round's rake on the pending account its id
+    // names, and what the house paid into it off the house's capital (V761: −house_paid, nothing when that is 0); the void —
+    // each seat's stack −hold and main +hold. Per account and per player, not per total: a hold that took A's main twice and
+    // B's not at all sums right, and is found here.
     private static readonly string CardRoundPostingsSql = $$"""
         WITH tx AS (
             SELECT t.id, t.kind, t.reference_id AS round_id
@@ -337,6 +338,12 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
               JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.HouseRakePending}}
                                       AND a.owner_id = mod(r.id, {{CardTableStore.RakeShards}}) AND a.asset = 1
              WHERE tx.kind = {{(short)TransactionKind.Settle}} AND r.rake <> 0
+            UNION ALL
+            SELECT tx.round_id, tx.id, a.id, -r.house_paid
+              FROM tx
+              JOIN game.card_round AS r ON r.id = tx.round_id
+              JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.HouseCapital}} AND a.owner_id IS NULL AND a.asset = 1
+             WHERE tx.kind = {{(short)TransactionKind.Settle}} AND r.house_paid <> 0
         ), posted AS (
             SELECT tx.round_id, e.transaction_id, e.account_id, e.amount
               FROM tx
@@ -416,13 +423,16 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
         """;
 
     // A round's own rows add up, as the settlement's brake required — re-read from what was written: every seat dealt in
-    // has a row holding the round's hold; a settled round has every seat's result, its nets and its rake sum to zero, its
-    // rake is its seats' rake, its base and its rake are within their bounds (an integer division: the bound is exact at
-    // every amount); and each seat's balance after is where its main account's entry left it. (A seat that lost exactly
-    // its hold has no entry on its main account, and nothing to compare.) A round of the TABLE STACK (R2): each seat holds
-    // its chips at the deal — at least the stake, at most the round's hold, the largest of them —; the base is within what
-    // every seat but the poorest holds; and each seat's chips after are its chips and its net, where the settlement's entry
-    // on its stack left them (a seat with a net of 0 has no entry, and its chips after are its chips).
+    // has a row holding the round's hold; a settled round has every seat's result, its nets and its rake sum to what the
+    // house paid into it (V761: 0 but at a game whose rounds the house pays), its rake is its seats' rake, its base and its
+    // rake are within their bounds (an integer division: the bound is exact at every amount); and each seat's balance after
+    // is where its main account's entry left it. What the house paid a round is within 0 and its stake times its game's
+    // house_bonus_stakes as the game says it NOW (a migration that lowers a game's bound finds its rounds above it here), and
+    // is 0 but on a settled round of the hold model. (A seat that lost exactly its hold has no entry on its main account, and
+    // nothing to compare.) A round of the TABLE STACK (R2): each seat holds its chips at the deal — at least the stake, at
+    // most the round's hold, the largest of them —; the base is within what every seat but the poorest holds; and each seat's
+    // chips after are its chips and its net, where the settlement's entry on its stack left them (a seat with a net of 0 has
+    // no entry, and its chips after are its chips).
     //
     // That last entry is found among the settlement's OWN entries — the entry joined to its account, the pair joined to the
     // settlement and the seat's player — not from the stacks: joining the account first (kind, asset, player), the planner
@@ -438,7 +448,14 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
                         THEN format('%s seats hold chips above the round''s largest %s or below its stake %s', s.other_hold, r.hold, r.stake)
                         WHEN s.other_hold > 0 THEN format('%s seats hold other than the round''s hold %s', s.other_hold, r.hold) END,
                    CASE WHEN r.status = 2 AND s.unsettled > 0 THEN format('%s seats have no result', s.unsettled) END,
-                   CASE WHEN r.status = 2 AND s.nets + r.rake <> 0 THEN format('the nets and the rake sum to %s', s.nets + r.rake) END,
+                   CASE WHEN r.status = 2 AND s.nets + r.rake <> r.house_paid
+                        THEN CASE WHEN r.house_paid = 0 THEN format('the nets and the rake sum to %s', s.nets + r.rake)
+                                  ELSE format('the nets and the rake sum to %s, not to the %s the house paid', s.nets + r.rake, r.house_paid) END END,
+                   CASE WHEN r.house_paid < 0 OR r.house_paid > r.stake * coalesce(g.house_bonus_stakes, 0)
+                        THEN format('the house paid %s, not within 0 and %s (its stake times its game''s house_bonus_stakes)',
+                                    r.house_paid, r.stake * coalesce(g.house_bonus_stakes, 0))
+                        WHEN r.house_paid <> 0 AND (r.status <> 2 OR r.money_model <> {{(short)CardMoneyModel.HoldPerRound}})
+                        THEN format('the house paid %s into a round that is not a settled round of the hold model', r.house_paid) END,
                    CASE WHEN r.status = 2 AND s.rakes <> r.rake THEN format('the rake %s is not its seats'' rake %s', r.rake, s.rakes) END,
                    CASE WHEN r.status = 2 AND (r.collected < 0 OR r.collected > s.others_hold)
                         THEN format('the rake''s base %s is not within what the other seats hold', r.collected) END,
@@ -449,6 +466,7 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
                    CASE WHEN r.status = 2 AND c.wrong > 0 THEN format('%s seats'' chips after are not their chips and their net where the settlement left their stack', c.wrong) END)),
                count(*) OVER ()
           FROM game.card_round AS r
+          LEFT JOIN game.card_game AS g ON g.game_id = r.game_id
          CROSS JOIN LATERAL (SELECT count(*) AS seats,
                                     count(*) FILTER (WHERE CASE r.money_model WHEN {{(short)CardMoneyModel.TableStack}}
                                                                 THEN seat.hold > r.hold OR seat.hold < r.stake
@@ -480,7 +498,9 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
                                 AND (seat.chips_after IS DISTINCT FROM seat.hold + seat.net
                                      OR (e.transaction_id IS NOT NULL AND e.balance_after IS DISTINCT FROM seat.chips_after))) AS c
          WHERE s.seats <> r.dealt OR s.other_hold > 0
-            OR (r.status = 2 AND (s.unsettled > 0 OR s.nets + r.rake <> 0 OR s.rakes <> r.rake OR s.below_hold > 0 OR b.wrong > 0 OR c.wrong > 0
+            OR r.house_paid < 0 OR r.house_paid > r.stake * coalesce(g.house_bonus_stakes, 0)
+            OR (r.house_paid <> 0 AND (r.status <> 2 OR r.money_model <> {{(short)CardMoneyModel.HoldPerRound}}))
+            OR (r.status = 2 AND (s.unsettled > 0 OR s.nets + r.rake <> r.house_paid OR s.rakes <> r.rake OR s.below_hold > 0 OR b.wrong > 0 OR c.wrong > 0
                                   OR r.collected < 0 OR r.collected > s.others_hold
                                   OR r.rake < 0 OR r.rake > div(r.collected::numeric * r.rake_bp, 10000)))
          ORDER BY r.id

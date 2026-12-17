@@ -219,13 +219,13 @@ d14ec71523aa SELECT v.subject, v.detail, count(*) OVER ()
 82eea2a70326 SELECT r.id,
 b4ee06bc7a4a SELECT l.game_id::bigint,
 d84930e1f327 SELECT coalesce(a.owner_id, h.player_id),
-1ac7ac1c6c12 WITH tx AS (
+23fae57f6611 WITH tx AS (
 b2968bfdc436 WITH tx AS (
 ce794bae4bbd WITH last AS (
 3df58b15b402 -- NOT MATERIALIZED is a fence for the planner, not a slip (the comment above): computed o
 b746c34499c1 SELECT t.id,
 77fbe47a4e4c SELECT t.id,
-76151970f8c2 SELECT r.id,
+e3a6cecccec1 SELECT r.id,
 6037c1a3d90c SELECT v.subject, v.detail, count(*) OVER ()
 3ebe343b1dd9 SELECT v.subject, v.detail, count(*) OVER ()
 10c7c765c620 SELECT r.id,

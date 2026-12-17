@@ -53,6 +53,7 @@ public sealed record CardRoundQuery(short? GameId, long? TableId, short? Status,
 /// <summary>One round in full: its line, its rules and parameters, how it ended, and its record (the deal and every move).</summary>
 /// <param name="RecordFormat">How <paramref name="Record"/> is encoded; null when the round is not settled (it has no record).</param>
 /// <param name="Parameters">What the game was told at the deal, as JSON text (Tiến Lên: whether it was the table's opening round).</param>
+/// <param name="HousePaid">What the house paid into the round (V761: Cào Rùa's bonus); 0 at every other game and on a round not settled.</param>
 public sealed record CardRoundDetail(
     CardRoundLine Line,
     long Hold,
@@ -64,7 +65,8 @@ public sealed record CardRoundDetail(
     string? VoidedBy,
     string? VoidNote,
     short? RecordFormat,
-    byte[]? Record);
+    byte[]? Record,
+    long HousePaid);
 
 /// <summary>
 /// The card games' round history (docs/THIET-KE-ADMIN-GAME-BAI.md, step 3), connected as backoffice_app and reading only
@@ -153,7 +155,7 @@ public sealed class CardRoundsAdmin(NpgsqlDataSource dataSource)
             $"""
             SELECT r.id, r.table_id, r.game_id, r.stake, r.status, r.dealt, r.held_at, r.ended_at, r.rake, r.void_reason, r.money_model, {Peopled},
                    r.hold, r.rake_bp, r.rules_version, r.parameters::text, r.collected, r.quarantined_at, r.voided_by, r.void_note,
-                   r.record_format, r.record
+                   r.record_format, r.record, r.house_paid
               FROM game.card_round AS r
              WHERE r.id = $1
             """,
@@ -189,7 +191,8 @@ public sealed class CardRoundsAdmin(NpgsqlDataSource dataSource)
                     reader.IsDBNull(18) ? null : reader.GetString(18),
                     reader.IsDBNull(19) ? null : reader.GetString(19),
                     reader.IsDBNull(20) ? null : reader.GetInt16(20),
-                    reader.IsDBNull(21) ? null : reader.GetFieldValue<byte[]>(21));
+                    reader.IsDBNull(21) ? null : reader.GetFieldValue<byte[]>(21),
+                    reader.GetInt64(22));
             }
         }
 

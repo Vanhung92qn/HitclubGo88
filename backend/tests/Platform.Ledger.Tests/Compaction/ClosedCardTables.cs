@@ -28,6 +28,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// <item>The hold model: Cid and Dan play a round at <see cref="HoldClosed"/> (Cid wins 7,000, 6,860 after its 140), leave, and the
 ///   table closes; then they play a newer round at <see cref="HoldOpen"/>, still seated — the newest round of the game, which P7b
 ///   keeps.</item>
+/// <item>With <c>housePays</c>: game 1 is given Cào Rùa's bound (3 stakes) and the house pays 3,000 into the round at
+///   <see cref="HoldClosed"/> (docs/cong/go88/HOP-DONG-CAO-RUA.md §18): Dan, who lost it, is paid them.</item>
 /// </list>
 /// Every instant is then <see cref="Age"/> back: the tables closed long before the cut-off of a run.
 /// </summary>
@@ -90,13 +92,14 @@ internal sealed class ClosedCardTables
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <param name="bobSitsAgain">False: Bob does not sit down again — his sitting at <see cref="Closed"/> stays his last.</param>
-    public static async Task<ClosedCardTables> PlayAsync(TestDatabase db, bool holdModelToo = true, bool age = true, bool bobSitsAgain = true)
+    /// <param name="housePays">True: the house pays 3,000 into the round at <see cref="HoldClosed"/> (game 1 given a bound of 3 stakes).</param>
+    public static async Task<ClosedCardTables> PlayAsync(TestDatabase db, bool holdModelToo = true, bool age = true, bool bobSitsAgain = true, bool housePays = false)
     {
         var world = new ClosedCardTables(await CardTableStackWorld.CreateAsync(db));
         await world.PlayStacksAsync(bobSitsAgain);
         if (holdModelToo)
         {
-            await world.PlayHoldAsync();
+            await world.PlayHoldAsync(housePays);
         }
 
         if (age)
@@ -148,13 +151,20 @@ internal sealed class ClosedCardTables
         return round;
     }
 
-    private async Task PlayHoldAsync()
+    private async Task PlayHoldAsync(bool housePays)
     {
         var cards = Stack.Cards;
         Cid = await cards.PlayerAsync();
         Dan = await cards.PlayerAsync();
         (HoldClosed, HoldRound) = await cards.HeldAsync(Cid, Dan);
-        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await Store.SettleAsync(cards.SettlementOf(HoldRound, 7_000, 7_000, -7_000), Ct));
+        var settlement = cards.SettlementOf(HoldRound, 7_000, 7_000, -7_000);
+        if (housePays)
+        {
+            await cards.AsOwnerAsync($"UPDATE game.card_game SET house_bonus_stakes = 3 WHERE game_id = {CardTableWorld.Game}");
+            settlement = settlement with { Seats = [settlement.Seats[0], settlement.Seats[1] with { Net = -7_000 + 3_000 }], HousePaid = 3_000 };
+        }
+
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await Store.SettleAsync(settlement, Ct));
         foreach (var row in await SittingsAtAsync(HoldClosed))
         {
             Assert.True(Done(await Store.EndSeatAsync(row, Ct)));
