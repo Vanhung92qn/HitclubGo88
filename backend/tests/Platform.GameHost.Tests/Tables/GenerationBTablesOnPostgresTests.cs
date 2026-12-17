@@ -215,6 +215,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         Assert.Equal(WebSocketState.Open, stranger.Socket.State);
     }
 
+    // The last of Sunwin's own game ids (docs/cong/README.md §5).
+    private const int LastSunwinGameId = 508;
+
     [Fact]
     public async Task The_wires_tables_name_the_games_a_host_registers_and_sunwins_names_every_one_of_its_own()
     {
@@ -223,8 +226,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         await host.OpenAsync();
         var games = host.Services.GetServices<ITableGame>().Select(game => game.GameId).ToHashSet();
 
-        // Every game of Sunwin's own ids — below 2000 — is on its wire under that id; every game of a wire is one the host plays.
-        Assert.Equal(games.Where(id => id < 2000).Order(), SocketDialects.SunwinTables.Games.Select(game => game.GameId).Order());
+        // Every game of Sunwin's own ids — 508 and below: a family Sunwin has not takes 601-999, a second version 2000 and up
+        // (docs/cong/README.md §5) — is on its wire under that id; every game of a wire is one the host plays.
+        Assert.Equal(games.Where(id => id <= LastSunwinGameId).Order(), SocketDialects.SunwinTables.Games.Select(game => game.GameId).Order());
         Assert.All(SocketDialects.SimmsJsonTables.Games, game => Assert.Contains(game.GameId, games));
         Assert.Same(SocketDialects.SimmsJsonTables, host.Services.GetRequiredService<TableWireTable>());
         Assert.Equal(TableWireKind.GenerationB, host.Services.GetRequiredService<TableServices>().Wire);
