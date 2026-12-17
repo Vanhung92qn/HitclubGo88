@@ -134,7 +134,7 @@ public sealed class TableActorHousePaidTests
     }
 
     /// <summary>
-    /// Every card game a host serves lets the house pay nothing into its rounds but Cào Rùa (604, three stakes, a later step): the
+    /// Every card game a host serves lets the house pay nothing into its rounds but Cào Rùa (604, three stakes): the
     /// leg is additive, and every other game's settlement is what it was (docs/cong/go88/HOP-DONG-CAO-RUA.md §18.6, item 1).
     /// </summary>
     [Fact]

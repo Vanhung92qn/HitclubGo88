@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 45;
+    internal const long BaseStreamSwitches = 46;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -94,6 +94,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // with their lease rows.
         // And Bát Môn (601, V750), closed too, with its lease row and its jackpot pool.
         // And Catte (603, V760), closed too.
+        // And Cào Rùa (604, V763), closed too.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -282,6 +283,14 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V760", catte.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 603 AND money_model = 1"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 603"));
+
+        // Cào Rùa (V763), a family Sunwin has not, comes in closed as a card game of the tables: its row of game.card_game, the house
+        // paying three stakes at most (the bonus of J♥ Q♥ K♥, its C# rules' bound: CardTableSchemaTests holds the two equal), no lease.
+        var caoRua = (await switches.ReadAsync(604, Ct))!;
+        Assert.False(caoRua.Open);
+        Assert.Equal("migration V763", caoRua.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 604 AND money_model = 1 AND house_bonus_stakes = 3"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 604"));
     }
 
     /// <summary>
@@ -410,6 +419,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Less the four V736 takes away (305, 306, 325, 329).
         // And Bát Môn's (V750).
         // And Catte's (V760).
+        // And Cào Rùa's (V763).
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 

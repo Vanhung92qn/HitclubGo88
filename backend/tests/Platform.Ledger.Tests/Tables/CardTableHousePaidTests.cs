@@ -55,7 +55,7 @@ public sealed class CardTableHousePaidTests(PostgresFixture fixture)
         Assert.Equal(0L, await world.CountAsync($"ledger.entry AS e JOIN ledger.transaction AS t ON t.id = e.transaction_id WHERE t.idempotency_key = 'tx:card-settle:{round}' AND e.account_id = {HouseCapital}"));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT house_paid FROM game.card_round WHERE id = {round}"));
 
-        // Every card game the migrations bring, Cào Rùa's aside (its own migration, later, writes its bound): the house pays none
+        // Every card game the migrations bring, Cào Rùa's aside (its own migration, V763, writes its bound): the house pays none
         // of them a coin. The count proves the look saw them (fifteen when the house's leg came in).
         Assert.Equal(0L, await world.CountAsync("game.card_game WHERE game_id <> 604 AND house_bonus_stakes <> 0"));
         Assert.True(await world.CountAsync("game.card_game WHERE game_id <> 604") >= 15);

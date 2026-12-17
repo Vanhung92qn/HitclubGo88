@@ -18,6 +18,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Protocol.CaoRua;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.GameHost.Tests.SamLoc;
@@ -232,6 +233,28 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         Assert.All(SocketDialects.SimmsJsonTables.Games, game => Assert.Contains(game.GameId, games));
         Assert.Same(SocketDialects.SimmsJsonTables, host.Services.GetRequiredService<TableWireTable>());
         Assert.Equal(TableWireKind.GenerationB, host.Services.GetRequiredService<TableServices>().Wire);
+    }
+
+    /// <summary>
+    /// What a card game's C# rules say of its money is what its row of game.card_game says, for every card game a host registers and
+    /// every row the migrations bring: its money model (a game of the table stack has its buy-in) and the most the house may pay into
+    /// one of its rounds — Cào Rùa's three stakes (V763), none for any other game. The frame holds a round to the rules, the store and
+    /// the database to the row (GAM20): apart, one refuses what the other settles.
+    /// </summary>
+    [Fact]
+    public async Task Every_card_game_a_host_registers_has_the_money_of_its_rules_in_its_row_of_card_game()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.OpenAsync();
+        var games = host.Services.GetServices<ITableGame>().OrderBy(game => game.GameId).ToList();
+
+        // Cào Rùa's rules are among them, with the bound its row must carry.
+        Assert.Equal(3, Assert.Single(games, game => game.GameId == CaoRuaWire.CanonicalGameId).Rules.HouseBonusStakes);
+        Assert.Equal(
+            string.Join(",", games.Select(game => $"{game.GameId}:{(game.Rules.BuyIn is null ? 1 : 2)}:{game.Rules.HouseBonusStakes}")),
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(game_id || ':' || money_model || ':' || house_bonus_stakes, ',' ORDER BY game_id) FROM game.card_game"));
     }
 
     /// <summary>
