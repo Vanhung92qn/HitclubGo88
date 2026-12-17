@@ -1800,3 +1800,39 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
   - Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1`; bundle `bacay` và `PlayerView.ts` không đổi từ bản phát hành `6c6370ff7`
     (`git diff` rỗng), và hai phép cộng có trong `assets/bacay/index.dd06b.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
     `H:\clients\_build\go88-1712` có cùng `bacay/index.dd06b.js` ⇒ chưa có vá này.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
+
+Một vá cho Tam Hoa (gid client 89, `vgmn_89`, bundle `dynastywheel`, mã chuẩn 602), hợp đồng [`HOP-DONG-TAM-HOA.md`](HOP-DONG-TAM-HOA.md)
+§12 (TH1), câu 11. Lead gốc 17/12: vào gói client X; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+🔴 **Không có vá này thì không mở được game** ⇒ công tắc 602 ĐÓNG sau khi gộp backend, tới khi gói X phát hành.
+- Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1` (đã có V-BCB-4 và V-BM-2). `DW` = `assets/subgames/dynastywheel/scripts`. Mã game
+  trùng Hitclub từng byte sau khi đổi tên `T###`, cùng dòng (hợp đồng §0).
+- Server không đổi theo vá: dây ở hợp đồng; nhánh backend `game/tamhoa`.
+
+- **Vá V-TH-1 — mã thương hiệu: thiếu `app_info` thì Tam Hoa lấy nhóm G0.** Bốn tệp, năm chỗ đọc; dùng lại hàm của V-BCB-4.
+  - Lỗi (đọc mã): `getBrandCodeConfig()` là `getAppInfoConfig().brandCode` (`assets/scripts/T607/RMCAppInfoConfig.ts:5-7`); profile cổng
+    không gửi `app_info` ⇒ `getConfig` trả `null` ⇒ **TypeError**. Tam Hoa đọc mã ở 5 chỗ:
+    - `DW/T053/DWChatController.ts:22` — `_initUI` lúc nạp scene ⇒ scene không dựng xong, không vào được game;
+    - `DW/T053/DWConfig.ts:15`, `:19` — danh sách phỉnh;
+    - `assets/scripts/T053/DWMD5.ts:36` — mỗi lần hiện chuỗi cam kết (`11000`, `11005`, `11006`);
+    - `DW/T057/DWPopupPlayerListItem.ts:24` — mỗi dòng danh sách người chơi.
+  - Vá: năm chỗ đọc trên `getBrandCodeConfig()` → `getBrandCodeConfigOrG0()`, và tên trong bốn dòng import:
+    `DW/T053/DWChatController.ts:6`, `DW/T053/DWConfig.ts:3`, `assets/scripts/T053/DWMD5.ts:6`, `DW/T057/DWPopupPlayerListItem.ts:2`. Hàm
+    `getBrandCodeConfigOrG0` đã có (`T607/RMCAppInfoConfig.ts:10-13`, vá V-BCB-4): trả `"bc114102"` (`BRAND_CODE.BC102`, nhóm G0,
+    `T117/GbBrandChecker.ts:2`, `:20`) khi không có `app_info`. Đường dẫn import giữ nguyên, chỉ đổi tên hàm. Không thêm hàm mới, không đổi
+    `RMCAppInfoConfig.ts`. Chú thích tiếng Anh một dòng ở mỗi tệp, theo khuôn V-BCB-4:
+    `// Portal patch (V-TH-1): the portal's profile sends no app_info; Tam Hoa then reads the G0 group (bc114102).`
+  - **Người chơi thấy gì khác:** vào được game (trước: TypeError, scene không dựng). Nhóm G0:
+    - phỉnh `1K · 5K · 10K · 100K · 500K · 1 tr · 5 tr · 10 tr · 50 tr`, mặc định thứ 3 (10K) (`DW/T053/DWConfig.ts:11`, `:22-24`) — khớp
+      mức tối thiểu 1.000, bội 1.000 của server (hợp đồng câu 5);
+    - khung chat `chatPrefabHit` (`DW/T053/DWChatController.ts:27`);
+    - khung chuỗi cam kết dùng bố cục `hX`/`hWidth`/`hMaxchar` khi hiện đủ chuỗi (`assets/scripts/T053/DWMD5.ts:43-47`);
+    - danh sách người chơi: không đổi (`DW/T057/DWPopupPlayerListItem.ts:27` gọi `isG0()` rồi bỏ kết quả).
+  - Cách kiểm:
+    - tĩnh: `grep -c "getBrandCodeConfig()"` trên bốn tệp = 0; trên toàn `assets` 41 → 36; `grep -c "getBrandCodeConfigOrG0()"` trên bốn tệp
+      = 5;
+    - Preview với profile cổng (không `app_info`): mở scene `TamHoa` (bundle `dynastywheel`) ⇒ không lỗi console, 9 nút phỉnh 1K…50M, phỉnh 10K
+      chọn sẵn. Đối chứng `cea147504`: TypeError `Cannot read properties of null (reading 'brandCode')` ở `_initUI`;
+    - trên server thật (sau khi mở công tắc 602, chỉ khi chủ dự án cho): đăng ký nhận `11000` ⇒ chuỗi `md5` hiện ở khung cam kết, không lỗi
+      console; mở danh sách người chơi ⇒ hiện tên và số dư.

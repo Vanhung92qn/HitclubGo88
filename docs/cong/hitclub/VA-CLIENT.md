@@ -891,3 +891,14 @@ Cùng vá W-a với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-C
   `scripts/T608/PlayerView.ts:420-422` cùng dòng. Đọc ở HEAD `7800956ec` của `portal/hitclub-m1`; không đổi từ bản phát hành `7c84fc633`
   (`git diff` rỗng), hai phép cộng có trong `assets/bacay/index.926e1.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
   `H:\clients\_build\hitclub-1712` có cùng `bacay/index.926e1.js` ⇒ chưa có vá này.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
+
+Cùng vá V-TH-1 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (năm chỗ đọc, bốn dòng import), người chơi thấy
+gì khác và cách kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-TAM-HOA.md`](../go88/HOP-DONG-TAM-HOA.md) §12, TH1, câu 11). Lead gốc 17/12: vào
+gói client X; làn game không sửa repo client. Chưa commit, chưa build. 🔴 Không có vá này thì không mở được game ⇒ công tắc 602 ĐÓNG tới khi
+gói X phát hành.
+- Dòng dẫn đọc ở HEAD `7800956ec` của `portal/hitclub-m1` (đã có V-BCB-4). `DWChatController.ts:6`, `:22`; `DWConfig.ts:3`, `:15`, `:19`;
+  `DWMD5.ts:6`, `:36`; `DWPopupPlayerListItem.ts:2`, `:24`: cùng đường dẫn, cùng dòng Go88 [ĐO 17/12, `grep -n`]. `getBrandCodeConfigOrG0`
+  ở `assets/scripts/T607/RMCAppInfoConfig.ts:10-13`, `T117/GbBrandChecker.ts:2`, `:20`: cùng dòng. `grep -c "getBrandCodeConfig()"` toàn
+  `assets` = 41 trước vá, như Go88 ⇒ 36 sau vá.
