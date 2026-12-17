@@ -48,7 +48,10 @@
 //                       batmon-wire is genb-batmon-wire.mjs (no browser: a round of Bát Môn 601, the client's vgmn_99 —
 //                       docs/cong/go88/HOP-DONG-BAT-MON.md, step B8): the hosts run with its jackpot on (Jackpot:Games:601:Enabled), the
 //                       script opens 601's switch on this run's own database by the worker's game-switch and closes it again, and the
-//                       run's own admin host sets the round's result by its API (no SPA)
+//                       run's own admin host sets the round's result by its API (no SPA);
+//                       tamhoa-wire is genb-tamhoa-wire.mjs (no browser: a round of Tam Hoa 602, the client's vgmn_89 —
+//                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
+//                       switch opened and closed again by the script, the round's result set by the run's own admin host)
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
@@ -113,7 +116,7 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs',
+  'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -152,6 +155,8 @@ if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
 // Bát Môn 601 (V750 brings its switch in closed): its script opens the switch on the run's database and closes it again; the hosts run
 // with its jackpot on, so its lobby row, its pool and its 6006's tJpV are on the wire.
 const BATMON = phases.includes('batmon-wire');
+// Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
+const TAMHOA = phases.includes('tamhoa-wire');
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -215,8 +220,8 @@ const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
 const ADMIN_PHASES = ['txmd5-admin', 'fish4'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
-// Xóc Đĩa's sets a room's result; Bát Môn's sets the round's result.
-const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON;
+// Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA;
 // The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
 // portal's door.
 const FISH_PHASES = ['fish', 'fish4'];
@@ -325,6 +330,7 @@ const common = {
   // Tài Xỉu MD5's phases wait for whole rounds: 20 s of bets instead of 50.
   ...(phases.some((p) => p.startsWith('txmd5')) ? { TaiXiu__Md5__BettingSeconds: '20' } : {}),
   ...(BATMON ? { Jackpot__Games__601__Enabled: 'true' } : {}),
+  ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -666,6 +672,7 @@ for (const phase of code === 0 ? phases : []) {
       fish4: `---- ${portal}: Bắn Cá's room 4, its gods, their items and an admin's order, through Sunwin's Caddy and the portal's door`,
       'xocdia-wire': `---- ${portal}: a round of Xóc Đĩa 2009 (gid 9) at a house room without a browser, its result set by the run's admin`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
+      'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -722,7 +729,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
-      ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire'
+      ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
         : {}),
     },
