@@ -57,6 +57,28 @@ Mục mới nhất ở trên cùng.
 - **Đánh đổi:** tổng hiện lớn hơn tiền thật (ý của phiếu). Đổi cài đặt áp từ ván vẽ sau. Hai host đọc tên ở hai lúc có thể vẽ khác ván đầu
   sau khi đổi tên. e2e đời B (`genb-local.mjs`) không bật bàn ảo (môi trường riêng của nó), nên các bước MD5 cũ giữ nguyên; bàn ảo chỉ có bài
   socket trên DB thật, chưa chạy trên stack.
+- **Rebase M1 + M2 + sửa soát (một lần) lên main 90fdddb89 (có F5 của phiếu A, Bát Môn):**
+  - Xung đột và cách giải:
+    - `LiveMigrationTests`: danh sách của main (`BatMon, BatMonAdmin` trước `CatteTable`) + `TaiXiuMd5HouseCapital`,
+      `TaiXiuMd5BotSettings`. Mốc EF của Bát Môn (20261222010000/020000) đứng trước V770/V771 nên thứ tự migration không đổi.
+    - `AdminDefinerTests`: `taixiu_md5_admin` chèn cạnh chỗ cũ của nó trong chuỗi của main (sau `taixiu_admin_table`).
+    - `TaiXiuNarrator`: giữ cả `winners` (main, chữ chạy sảnh) lẫn `guests` (M2). Host MD5 truyền bàn ảo **theo tên** (`guests:`), vì
+      truyền theo vị trí thì bàn ảo rơi vào `winners`.
+    - `HOP-DONG-TAI-XIU-MD5.md` §11, `THUAT-NGU.md` (dòng của main + dòng M1, M2 trong bảng), `NHAT-KY.md` (giữ cả hai): lời của main
+      cộng phần của làn.
+    - Golden GameHost ghi lại trên chính cây sau rebase: so với main đúng +5 dòng mỗi tệp hitclub, Sunwin không đổi.
+  - Sau rebase, chạy trên build `--no-incremental` của HEAD:
+    - GameHost `*TaiXiu*`, `*Composition*`, `*BotSettings*`, `*Crowd*`, `*LoDeMd5*` 547 + 5 bỏ qua (benchmark), cùng các bài tên có
+      `tai_xiu`/`md5` 90;
+    - Api `*Composition*` 5; Admin `*TaiXiuMd5*`, `*AdminHostListing*`, `*Bot*` 6; Identity `*BackofficeSchema*` 161; Architecture 116;
+      Games.TaiXiu 251;
+    - Ledger `*Reconcil*` (gồm `ReconciliationTimingTests`), `*LiveMigration*`, `*AdminDefiner*`, `*TaiXiuMd5*`, `*HouseFund*`,
+      `*MigrationTests*`, `*TaiXiuLobbyResults*`, `*BackofficeSchema*` 494.
+  - Identity `BackofficeSchemaTests` đỏ 5 ca sau rebase: bảng quyền "hiện hành" của `backoffice_app` còn ghi `INSERT` 5 cột của
+    `house_fund_move` = true. Sửa thành false (V770 thu hồi). Đây là chốt thứ hai bắt đúng việc thu hồi: đỏ khi chưa sửa. Lẽ ra phải chạy
+    nó trước commit sửa soát.
+  - Thấy trên main, không sửa (ngoài làn): `THUAT-NGU.md` có 5 dòng (đối soát Bát Môn, hũ bàn Bát Môn, chữ chạy sảnh `cmd 10`, công tắc
+    FAQ từ xa…) nằm **sau** dòng chân bảng "Gặp khái niệm chưa có…" ⇒ ngoài bảng. Đã báo lead.
 
 ## 2026-12-17 — Tài Xỉu MD5 (2100) không quỹ: nhà cái trả từ vốn nhà cái (Phiếu B, M1; V770)
 

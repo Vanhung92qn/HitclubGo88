@@ -217,12 +217,13 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.cc30_slot_session", "state", "SELECT", false)]
     [InlineData("game.cc30_slot_step", "shown", "SELECT", false)]
     [InlineData("game.slot_spin", "symbols", "SELECT", false)]
-    // A house fund move (V582): the five columns a request names; never its answer, its time, its id.
-    [InlineData("game.house_fund_move", "game_id", "INSERT", true)]
-    [InlineData("game.house_fund_move", "amount", "INSERT", true)]
-    [InlineData("game.house_fund_move", "requested_by", "INSERT", true)]
-    [InlineData("game.house_fund_move", "note", "INSERT", true)]
-    [InlineData("game.house_fund_move", "request_id", "INSERT", true)]
+    // A house fund move: V582 gave the admin the five columns a request names; V770 revoked them all (Tài Xỉu MD5 has no fund; the lead's
+    // money review of M1, 2026-12-17) — no move is written any more. Never its answer, its time, its id.
+    [InlineData("game.house_fund_move", "game_id", "INSERT", false)]
+    [InlineData("game.house_fund_move", "amount", "INSERT", false)]
+    [InlineData("game.house_fund_move", "requested_by", "INSERT", false)]
+    [InlineData("game.house_fund_move", "note", "INSERT", false)]
+    [InlineData("game.house_fund_move", "request_id", "INSERT", false)]
     [InlineData("game.house_fund_move", "status", "INSERT", false)]
     [InlineData("game.house_fund_move", "fund_after", "INSERT", false)]
     [InlineData("game.house_fund_move", "answer", "INSERT", false)]
