@@ -40,7 +40,7 @@ public sealed class AdminHostListingTests(PostgresFixture fixture)
         var adminEndpoints = endpoints.Where(e => e.RoutePattern.RawText?.StartsWith("/api/admin", StringComparison.Ordinal) == true).ToList();
 
         // The check saw the endpoints: all of them, and one it knows.
-        Assert.True(adminEndpoints.Count >= 201, $"{adminEndpoints.Count} admin endpoints seen");
+        Assert.True(adminEndpoints.Count >= 194, $"{adminEndpoints.Count} admin endpoints seen");
         var lines = endpoints.Select(EndpointLine).ToList();
         Assert.Contains(
             "POST /api/admin/games/{id:int}/switch | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminGameEndpoints.SetSwitchAsync | order 0",
@@ -82,7 +82,7 @@ public sealed class AdminHostListingTests(PostgresFixture fixture)
             .ToList();
 
         // The check saw the services: the shell's and a game's.
-        Assert.True(lines.Count >= 70, $"{lines.Count} services seen");
+        Assert.True(lines.Count >= 68, $"{lines.Count} services seen");
         Assert.Contains("Platform.Infrastructure.Backoffice.BackofficeAuth -> Platform.Infrastructure.Backoffice.BackofficeAuth | Singleton", lines);
         Assert.Contains("Platform.Infrastructure.Backoffice.BauCuaResultAdmin -> Platform.Infrastructure.Backoffice.BauCuaResultAdmin | Singleton", lines);
 

@@ -10,7 +10,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
-using Platform.Infrastructure.Games.Roulette;
+using Platform.Infrastructure.Games.Roulette.Live;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 
@@ -77,7 +77,7 @@ public sealed partial class SocketGatewayTests
 
         // The host started after the names were made, so its roster's first read saw them: read them too, as it does, until they stand.
         var crowd = host.Services.GetRequiredService<RouletteLiveCrowd>();
-        var names = await new RouletteHistoryStore(host.Db.App, RouletteLive).ReadCrowdNamesAsync(Ct);
+        var names = await new RouletteLiveCrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());
         await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 

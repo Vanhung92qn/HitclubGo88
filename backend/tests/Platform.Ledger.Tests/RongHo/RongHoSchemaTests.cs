@@ -6,7 +6,7 @@ namespace Platform.Ledger.Tests.RongHo;
 
 /// <summary>
 /// What V100 declares must hold for Rồng Hổ's rounds whatever the code does (docs/THIET-KE-RONG-HO.md §4), checked on real
-/// PostgreSQL through the RUNTIME role (platform_app), as the hosts write: the game brought in closed, one live round, the
+/// PostgreSQL through the RUNTIME role (platform_app), as the family's store writes: the round escrow kind, one live round, the
 /// cards and gems changing only at the close, the schedule never, bets only while the round is open, gates 1..7.
 /// </summary>
 public sealed class RongHoSchemaTests(PostgresFixture fixture)
@@ -16,12 +16,10 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_game_comes_in_closed_with_its_lease_and_its_escrow_kind()
+    public async Task The_round_escrow_kind_is_declared_and_never_negative()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {GameId}"));
-        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id = {GameId}"));
         Assert.Equal("rong_ho_round_escrow", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 25"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative FROM ledger.account_kind WHERE code = 25"));
     }

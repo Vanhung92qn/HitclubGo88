@@ -37,7 +37,6 @@ public sealed class GameIdRangeEndpointTests(PostgresFixture fixture)
         ("POST", "xocdia-result?room=0", new { coin1 = 0, coin2 = 1, coin3 = 0, coin4 = 1 }),
         ("DELETE", "xocdia-result?room=0", null),
         ("POST", "jackpot-pop", new { gate = 0 }),
-        ("DELETE", "roulette-result", null),
         ("GET", "baccarat-result", null),
         ("POST", "baccarat-result", new { winner = 1, playerPair = false, bankerPair = false }),
         ("DELETE", "baccarat-result", null),

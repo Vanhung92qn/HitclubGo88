@@ -260,14 +260,13 @@ public sealed class RongHoLiveBotTests
     }
 
     [Fact]
-    public void Nine_in_ten_guests_at_the_table_put_chips_down_a_round_and_507_keeps_its_own_share()
+    public void Nine_in_ten_guests_at_the_table_put_chips_down_a_round()
     {
         // The owner's 7th note of 2026-11-17, every C5 game: the page's count is of those who put chips down - 9 in 10 of the guests at the
-        // table, as the other live pages'. Rồng Hổ 507's measured share is its own table's and stays as it is.
+        // table, as the other live pages'.
         var rounds = Enumerable.Range(0, 400).Select(round => RongHoLiveVirtualPlan.ForRound(3_000_000 + round, TimeSpan.FromSeconds(17), Sixty)).ToList();
         var share = rounds.Average(round => round.Bets.Select(bet => bet.PlayerId).Distinct().Count() / (double)Sixty.Count);
         Assert.InRange(share, 0.87, 0.93);
-        Assert.Equal(0.57, Platform.GameHost.Games.RongHo.RongHoLiveShape.BetChance);
     }
 
     [Fact]

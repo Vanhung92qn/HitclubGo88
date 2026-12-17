@@ -11,8 +11,8 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
-/// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Aviator Classic 2506, Rồng Hổ 507, Tài Xỉu
-/// 100 (its virtual jackpot, V577: on a side, 1 Tài) and Bát Môn 601 (V752: on a gate 0..7). A gid of no game it pops is refused before all of that.
+/// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Aviator Classic 2506, Tài Xỉu 100 (its virtual jackpot, V577: on a side,
+/// 1 Tài) and Bát Môn 601 (V752: on a gate 0..7). A gid of no game it pops is refused before all of that.
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
 /// every game production's compose switches on is still asked, Tài Xỉu's written off.
@@ -28,9 +28,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     [
         (2012, null, 0),
         (14, 0, 0),
-        (427, null, 1),
         (2506, null, 0),
-        (507, null, 1),
         (100, null, 1),
         (601, null, 3),
     ];
@@ -46,11 +44,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     private static readonly short[] NotWritten = [14, 2012, 2506, 601];
 
     /// <summary>
-    /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Sun Rồng 501, Aviator Sun Phụng 506, Kỳ Lân 508, and Keno
-    /// 415's two jackpots, JP6 and JP8 (V243_keno_jackpot.sql:24-26) —, which no page pops: their rows stay in the database until its
-    /// cleanup step drops them (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
+    /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Roulette 3D 427, Sun Rồng 501, Aviator Sun Phụng 506, Rồng
+    /// Hổ 507, Kỳ Lân 508, and Keno 415's two jackpots, JP6 and JP8 (V243_keno_jackpot.sql:24-26) —, which no page pops: their rows stay in
+    /// the database until its cleanup step drops them (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
     /// </summary>
-    private static readonly short[] RetiredPools = [12, 16, 501, 506, 508, 4156, 4158];
+    private static readonly short[] RetiredPools = [12, 16, 427, 501, 506, 507, 508, 4156, 4158];
 
     public static TheoryData<short, int?, int> Games
     {
@@ -233,7 +231,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// Production's compose (deploy/compose.yml): the switches in the shared &amp;app-env block, which the admin service merges and does
-    /// not override. Every game this panel pops is switched on there and still asked, but Tài Xỉu's, written off and refused.
+    /// not override. It switches on no game this panel pops: Tài Xỉu's is written off and the others have no switch there, and each is
+    /// refused. A game switched on there is asked.
     /// </summary>
     [Fact]
     public async Task Every_game_productions_compose_switches_on_is_still_asked()
@@ -270,8 +269,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         }
 
         var compose = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        // What the block switches on, read the way the hosts read it: the check below has seen every one of them.
-        Assert.Equal([427, 507], JackpotSwitch.On(compose));
+        // What the block switches on, read the way the hosts read it: no game. One switched on there is asked by the check below.
+        Assert.Empty(JackpotSwitch.On(compose));
 
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
@@ -334,25 +333,12 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                        now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 1, 0, 1, 0, k, md5('1-0-1-0|' || k)
                   FROM (SELECT repeat('a', 32) AS k) AS v
                 """,
-            427 =>
-                """
-                INSERT INTO game.roulette_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, settles_at, ends_at)
-                VALUES (427, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
-                        now() + interval '30 seconds', now() + interval '35 seconds')
-                """,
             2506 =>
                 $"""
                 INSERT INTO game.aviator_round (game_id, gn, opens_at, ends_at, crash_to_end_ms, rest_ms, script_seed,
                                                 closes_at, flies_at, status, closed_at, flying_at, crash_ms, crash_rate, crash_at)
                 VALUES ({gameId}, 7, now() - interval '20 seconds', now() + interval '100 seconds', 2000, 3000, 42,
                         now() + interval '10 seconds', now() + interval '12 seconds', 1, NULL, NULL, NULL, NULL, NULL)
-                """,
-            507 =>
-                """
-                INSERT INTO game.rongho_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                               dragon_card, tiger_card, gem1, gem2, gem3, gem4, gem5)
-                VALUES (507, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
-                        now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 47, 3, 1, 2, 3, 4, 5)
                 """,
             100 =>
                 """

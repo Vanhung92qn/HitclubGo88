@@ -1,13 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
+using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// Part B2 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.6, gate G1): the admin's game ban is asked only by a zone command that declares a stake.
-/// A game added later that forgets it would take a banned person's bets with no test turning red — so every command spending a bets or a
-/// spins budget on this host must declare one (the Live pages' bets are asked at the desk instead, gate G5), and what goes on with a round
-/// already taken must not (a cash-out, a gamble, a Trên Dưới guess or stop).
+/// Part B2 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.6, gates G1 and G3): the admin's game ban is asked only by a zone command that declares a
+/// stake, and by a house room command that declares it stakes. A game added later that forgets it would take a banned person's bets with no
+/// test turning red — so every command spending a bets or a spins budget on this host must declare one (the Live pages' bets are asked at
+/// the desk instead, gate G5), and what goes on with a round already taken must not (a cash-out, a gamble, a Trên Dưới guess or stop).
 /// </summary>
 public sealed partial class SocketProtocolTests
 {
@@ -18,15 +19,21 @@ public sealed partial class SocketProtocolTests
         var commands = host.Services.GetRequiredService<ZoneCommands>();
         var all = Enumerable.Range(0, commands.Count).Select(i => commands[i]).ToArray();
 
-        static bool Spends(ZoneCommand command) =>
-            command.Budget is { Name: var name } && (name.EndsWith(" bets", StringComparison.Ordinal) || name == "slot spins") && !name.Contains("-live", StringComparison.Ordinal);
+        static bool Spends(RequestBudget? budget) =>
+            budget is { Name: var name } && (name.EndsWith(" bets", StringComparison.Ordinal) || name == "slot spins") && !name.Contains("-live", StringComparison.Ordinal);
 
-        var spending = all.Where(Spends).ToArray();
-        // It saw the host's commands: Tài Xỉu's bet, a slot's spin and trial, at least one Dual game's bets.
+        var spending = all.Where(c => Spends(c.Budget)).ToArray();
+        // It saw the host's zone commands: Tài Xỉu's bet, a slot's spin; the house rooms' are below.
         Assert.Contains(spending, c => (c.Plugin, c.Command) == ("taixiuPlugin", 1000));
         Assert.Contains(spending, c => (c.Plugin, c.Command) == ("slotMachinePlugin", 1302));
-        Assert.Contains(spending, c => c.Zone == "ShakeDisk");
         Assert.All(spending, c => Assert.True(c.Stake is not null, $"{c.Zone}/{c.Plugin}/{c.Command} spends {c.Budget!.Name} and declares no stake"));
+
+        // The house rooms by their games, named: a game that joins them is added here, and its bets are among houseSpending.
+        var houses = host.Services.GetServices<IHouseRoomGame>().ToArray();
+        Assert.Equal([2009L, 2012L], houses.Select(house => house.GameId).Order());
+        var houseSpending = houses.SelectMany(house => house.Commands.Select(command => (house.GameId, Command: command))).Where(c => Spends(c.Command.Budget)).ToArray();
+        Assert.Equal(houses.Select(house => house.GameId).Order(), houseSpending.Select(c => c.GameId).Distinct().Order());
+        Assert.All(houseSpending, c => Assert.True(c.Command.Stakes, $"house {c.GameId}/{c.Command.Command} spends {c.Command.Budget!.Name} and declares no stake"));
 
         // Trên Dưới: only the start stakes; a guess and a stop go on with the session.
         var trenDuoi = all.Where(c => c.Plugin == "updownPlugin").ToArray();

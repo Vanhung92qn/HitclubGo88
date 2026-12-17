@@ -3,7 +3,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Roulette.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live.C5;
-using Platform.Infrastructure.Games.Roulette;
+using Platform.Infrastructure.Games.Roulette.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -93,7 +93,7 @@ public sealed class RouletteLiveVirtualTopTests
                 [$"{CrowdUses.UsesKey}:435:Racers:Size"] = "20",
             })
             .Build());
-        var names = Enumerable.Range(1, 400).Select(i => new RouletteCrowdName(5_000 + i, "khách " + i, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))).ToList();
+        var names = Enumerable.Range(1, 400).Select(i => new RouletteLiveCrowdName(5_000 + i, "khách " + i, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))).ToList();
         var day = new DateOnly(2026, 11, 13);
         var evening = Vietnam.StartOf(day).AddHours(22);
 

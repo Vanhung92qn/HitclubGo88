@@ -10,7 +10,6 @@ using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.RongHo;
-using Platform.Ledger.Tests.Roulette;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
 using BaccaratGate = Games.Baccarat.Gate;
@@ -339,53 +338,6 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         var first = settled["history"]!.AsArray()[0]!;
         Assert.Equal((round.Gn, true), ((long)first["gn"]!, (bool)first["steered"]!));
         Assert.Equal(shown["playerCards"]!.ToJsonString(), first["playerCards"]!.ToJsonString());
-    }
-
-    /// <summary>
-    /// 🔴 The number does not reach the board until the bets are closed; a cancelled bet is off the money and off the players' gates, its amount named apart. As the backoffice: the definer's
-    /// grants are all it reads with (report.player_lifetime over every game's rounds included).
-    /// </summary>
-    [Fact]
-    public async Task The_roulette_board_runs_as_the_backoffice_and_shows_a_rounds_number_only_once_its_bets_are_closed()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var world = await RouletteWorld.CreateAsync(db, Ct, RouletteWorld.SignUpClosed);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        await world.BetAsync(round.Id, Ct, RouletteWorld.Request(player, 1, (RouletteWorld.Black, 3_000)));
-        await world.Store.CancelBetsAsync(RouletteWorld.Cancel(round.Id, player), Ct);
-        await world.BetAsync(round.Id, Ct, RouletteWorld.Request(player, 2, (RouletteWorld.Red, 6_000), (18, 1_000)));
-        await world.SetResultAsync(17);
-
-        var open = await BoardAsync(backoffice, "SELECT game.roulette_admin_table($1)", RouletteWorld.GameId);
-        Assert.Equal((round.Gn, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!));
-        Assert.Null(open["round"]!["result"]);
-        Assert.Equal(1L, (long)open["round"]!["players"]!);
-        // Black, cancelled: on the board at 0, with nobody on it.
-        Assert.Equal(
-            "18:1000:1,155:6000:1,156:0:0",
-            string.Join(',', open["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}:{(long)gate["players"]!}")));
-        var bettor = Assert.Single(open["bettors"]!.AsArray())!;
-        Assert.Equal((player.Id, 7_000L, 3_000L, 93_000L), ((long)bettor["id"]!, (long)bettor["stake"]!, (long)bettor["cancelled"]!, (long)bettor["balance"]!));
-        Assert.Equal("18:1000,155:6000", string.Join(',', bettor["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}")));
-        Assert.Equal(17, (int)open["pending"]!["number"]!);
-        Assert.Empty(open["history"]!.AsArray());
-
-        var close = await world.CloseAsync(lease, round.Id, Ct);
-        Assert.Equal(17, close.Result);
-        var locked = await BoardAsync(backoffice, "SELECT game.roulette_admin_table($1)", RouletteWorld.GameId);
-        Assert.Equal((17, true), ((int)locked["round"]!["result"]!, (bool)locked["round"]!["steered"]!));
-        Assert.Null(locked["pending"]);
-
-        await world.SettleAsync(lease, round.Id, Ct);
-        var settled = await BoardAsync(backoffice, "SELECT game.roulette_admin_table($1)", RouletteWorld.GameId);
-        var paid = Assert.Single(settled["bettors"]!.AsArray())!;
-        Assert.Equal(36_000L, (long)paid["returned"]!);
-        Assert.Equal(29_000L, (long)paid["pnl"]!);
-        var first = settled["history"]!.AsArray()[0]!;
-        Assert.Equal((round.Gn, 17, true), ((long)first["gn"]!, (int)first["number"]!, (bool)first["steered"]!));
     }
 
     private static async Task<JsonNode> BoardAsync(NpgsqlDataSource backoffice, string sql, short gameId) =>

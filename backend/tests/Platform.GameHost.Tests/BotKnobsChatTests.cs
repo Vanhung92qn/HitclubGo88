@@ -11,17 +11,11 @@ using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.Classic;
-using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
-using Platform.Infrastructure.Games.RongHo;
-using RongHoCard = Games.RongHo.Card;
-using RongHoCoup = Games.RongHo.Coup;
-using RongHoSchedule = Games.RongHo.RoundSchedule;
-using RongHoSlotGems = Games.RongHo.SlotGems;
 
 namespace Platform.GameHost.Tests;
 
@@ -124,51 +118,6 @@ public sealed class BotKnobsChatTests
         Assert.True(lively > 10 * sparse, $"{lively} lines against {sparse}");
         Assert.Empty(BauCuaLines(Settings(game) with { ChatOn = false }, anyViewer: true));
         Assert.Empty(BauCuaLines(Settings(game, visible: false), anyViewer: true));
-    }
-
-    // ---- Rồng Hổ (507) ----
-
-    [Fact]
-    public void Rong_ho_guests_talk_with_nobody_watching_only_when_the_settings_say_so_and_bet_by_their_share()
-    {
-        var game = RongHoGame.GameId;
-        Assert.NotEmpty(RongHoLines(Settings(game) with { TalkUnwatched = true }, anyViewer: false));
-        Assert.Empty(RongHoLines(null, anyViewer: false));
-        Assert.All(RongHoLines(Settings(game) with { IconPermille = 1_000 }, anyViewer: true), text => Assert.StartsWith("emo_", text, StringComparison.Ordinal));
-
-        // The share of guests that bet: none at 0 %, as the live table's 57 % without settings.
-        Assert.Empty(RongHoBets(Settings(game) with { BetPercent = 0 }));
-        var asTheLiveTable = RongHoBets(null);
-        Assert.NotEmpty(asTheLiveTable);
-        Assert.Equal(asTheLiveTable, RongHoBets(Settings(game) with { BetPercent = 57 }));
-        Assert.True(RongHoBets(Settings(game) with { BetPercent = 100 }).Select(bet => bet.PlayerId).Distinct().Count()
-            > asTheLiveTable.Select(bet => bet.PlayerId).Distinct().Count());
-    }
-
-    [Fact]
-    public void A_virtual_top_shows_by_the_settings_switch_and_races_to_their_leader_range_weighted_by_their_day()
-    {
-        var game = RongHoGame.GameId;
-        var off = RongHoBotOptions.FromConfiguration(Configuration((RongHoBotOptions.EnabledKey, "true")));
-        var on = RongHoBotOptions.FromConfiguration(Configuration((RongHoBotOptions.EnabledKey, "true"), (RongHoBotOptions.VirtualTopEnabledKey, "true")));
-        Assert.True(Top(Settings(game) with { TopOn = true }).Shows(off));
-        Assert.False(Top(Settings(game) with { TopOn = false }).Shows(on));
-        Assert.False(Top(Settings(game, visible: false) with { TopOn = true }).Shows(on));
-        Assert.True(Top(Settings(game)).Shows(on));
-        Assert.False(Top(null).Shows(off));
-        Assert.True(Top(null).Shows(on));
-
-        // The day's leader ends within the settings' range.
-        var day = Calendar.BusinessDayOf(Evening);
-        IReadOnlyList<RongHoBot> names = [.. Enumerable.Range(1, 40).Select(id => new RongHoBot(70_000 + id, $"racer{id}"))];
-        Assert.InRange(RongHoVirtualTop.RacersOf(day, names, 20, 1_000_000_000, 2_000_000_000).Max(racer => racer.Total), 1_000_000_000, 2_000_000_000);
-        Assert.Equal(RongHoVirtualTop.RacersOf(day, names, 20), RongHoVirtualTop.RacersOf(day, names, 20, RongHoVirtualTop.LeastLeaderTotal, RongHoVirtualTop.MostLeaderTotal));
-
-        // A flat day: the share gone by is the time gone by.
-        var start = Calendar.StartOf(day);
-        var flat = Settings(game) with { Day = [.. Enumerable.Repeat((short)1_000, 24)] };
-        Assert.Equal(0.5, RongHoVirtualTop.DayShare(start, start.AddDays(1), start.AddHours(12), Calendar.TimeZone, flat), 3);
-        Assert.NotEqual(0.5, RongHoVirtualTop.DayShare(start, start.AddDays(1), start.AddHours(12), Calendar.TimeZone), 3);
     }
 
     // ---- Lô Đề (302) ----
@@ -298,49 +247,6 @@ public sealed class BotKnobsChatTests
 
         return said;
     }
-
-    private static List<string> RongHoLines(BotGameSettings? settings, bool anyViewer)
-    {
-        var clock = new FakeTimeProvider(Evening);
-        var options = RongHoBotOptions.FromConfiguration(Configuration((RongHoBotOptions.EnabledKey, "true"), (RongHoBotOptions.ChatEnabledKey, "true")));
-        var chatter = new RongHoBotChatter(options, RongHoGame.ChatVoice, clock, NullLogger.Instance, new Random(5), settings is null ? null : new TestKnobs(settings), RongHoGame.GameId);
-        IReadOnlyList<RongHoBot> present = [.. Enumerable.Range(1, 30).Select(id => new RongHoBot(50_700 + id, $"guest{id}"))];
-        var said = new List<string>();
-        for (var gn = 1L; gn <= 20; gn++)
-        {
-            said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            chatter.Betting(gn, [.. present.Select(guest => new RongHoGuestBets(guest.PlayerId, new Dictionary<int, long> { [1 + (int)(gn % 7)] = 1_000 }))]);
-            chatter.Paid(gn, [.. present.Select(guest => new RongHoGuestResult(guest.PlayerId, guest.PlayerId % 2 == 0 ? 1_000 : -1_000))]);
-            for (var tick = 0; tick < 40; tick++)
-            {
-                clock.Advance(TimeSpan.FromMilliseconds(250));
-                said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            }
-        }
-
-        return said;
-    }
-
-    private static List<RongHoVirtualBet> RongHoBets(BotGameSettings? settings)
-    {
-        var crowd = new RongHoCrowd(
-            RongHoGame.Production, RongHoBotOptions.FromConfiguration(Configuration((RongHoBotOptions.EnabledKey, "true"))), CrowdUses.None, Calendar);
-        var table = new RongHoVirtualTable(crowd, settings is null ? null : new TestKnobs(settings));
-        IReadOnlyList<RongHoBot> eligible = [.. Enumerable.Range(1, 200).Select(id => new RongHoBot(20_000 + id, $"guest{id}"))];
-        var bets = new List<RongHoVirtualBet>();
-        for (long gn = 1; gn <= 5; gn++)
-        {
-            var round = new RongHoRoundRecord(
-                gn, gn, RongHoRoundStatus.Settled, 1_000, RongHoSchedule.Default.TimesFrom(Evening.AddSeconds(32 * gn)), null, null, null,
-                new RongHoCoup(RongHoCard.FromWire("ks"), RongHoCard.FromWire("2h")), new RongHoSlotGems(1, 2, 3, 4, 5));
-            table.Begin(round, round.Times.Betting, RongHoNarrator.BetsTold, new RongHoTableGuests([], eligible), []);
-            bets.AddRange(table.Close(round.Id));
-        }
-
-        return bets;
-    }
-
-    private static RongHoVirtualTop Top(BotGameSettings? settings) => new(null!, null!, CrowdUses.None, Calendar, new TestKnobs(settings));
 
     private static LoDeClassicBotChatter LoDeChatter(LoDeClassicBotOptions options, BotGameSettings? settings) =>
         new((_, _) => { }, options, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));

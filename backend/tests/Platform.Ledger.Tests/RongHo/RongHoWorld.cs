@@ -12,14 +12,19 @@ namespace Platform.Ledger.Tests.RongHo;
 
 /// <summary>
 /// One database with Rồng Hổ's store over it, connected as the RUNTIME role like the hosts. Players are real rows (made the
-/// way Tài Xỉu's tests make them); the game's switch, closed by its migration, is opened. Round times move as the OWNER with
-/// the triggers off (<see cref="ShiftAsync"/>) so a test need not wait for a phase.
+/// way Tài Xỉu's tests make them); the game's lease and switch are made as a migration adding the game makes them (V100), and the
+/// switch is opened. Round times move as the OWNER with the triggers off (<see cref="ShiftAsync"/>) so a test need not wait for
+/// a phase.
 /// </summary>
 internal sealed class RongHoWorld
 {
     public const long MinimumStake = 1_000;
 
-    /// <summary>Rồng Hổ, the game V100 adds (its lease and switch rows).</summary>
+    /// <summary>
+    /// The gid the family's tables, reconciler and jackpot trigger (V104) know. The line has no game 507 since V734: the family's
+    /// store, reconciler and compaction stay for a later version, so <see cref="CreateAsync"/> makes the lease and switch rows a
+    /// migration adding the game would.
+    /// </summary>
     public const short GameId = 507;
 
     private RongHoWorld(TestDatabase db, IConfiguration? configuration)
@@ -46,6 +51,18 @@ internal sealed class RongHoWorld
 
     public static async Task<RongHoWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
+        // As V100 adds the game: its lease row, and its switch closed. A second world on the same database finds them made.
+        await using (var game = db.Admin.CreateCommand(
+            $"""
+            INSERT INTO game.lease (game_id) VALUES ({GameId}) ON CONFLICT (game_id) DO NOTHING;
+            INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
+            VALUES ({GameId}, false, now(), 'the tests', 'Rong Ho is brought in closed, as V100 brought it')
+            ON CONFLICT (game_id) DO NOTHING;
+            """))
+        {
+            await game.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
         return new RongHoWorld(db, configuration);
     }

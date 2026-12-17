@@ -26,7 +26,7 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
     /// </summary>
     private static readonly (string[] References, AccountKind[] Accounts) RetiredKinds = (
         // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508). 2B: Blackjack (13), Chắn (408), Cờ Úp (402). 2C: the cc30 slots' sessions and pools
-        // (421, 418, 412, 411, 330, 433, 431, 432, 429, 333). 2D: Keno (415), Poker AOF (426).
+        // (421, 418, 412, 411, 330, 433, 431, 432, 429, 333). 2D: Keno (415), Poker AOF (426). 2E: Roulette 3D (427).
         [
             // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508).
             nameof(LedgerReferenceKind.SunRongRound), nameof(LedgerReferenceKind.XengRound), nameof(LedgerReferenceKind.QilinRound),
@@ -36,12 +36,15 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
             nameof(LedgerReferenceKind.Cc30SlotSession),
             // 2D: Keno (415), Poker AOF (426).
             nameof(LedgerReferenceKind.KenoRound), nameof(LedgerReferenceKind.PokerHand), nameof(LedgerReferenceKind.PokerSeat),
+            // 2E: Roulette 3D (427).
+            nameof(LedgerReferenceKind.RouletteRound),
         ],
         [
             AccountKind.SunRongRoundEscrow, AccountKind.XengRoundEscrow, AccountKind.QilinRoundEscrow,
             AccountKind.BlackjackRoundEscrow, AccountKind.ChanRoundEscrow, AccountKind.CoUpRoundEscrow,
             AccountKind.Cc30SlotJackpot,
             AccountKind.KenoRoundEscrow, AccountKind.PokerSeatStack,
+            AccountKind.RouletteRoundEscrow,
         ]);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

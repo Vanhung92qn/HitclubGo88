@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 47;
+    internal const long BaseStreamSwitches = 45;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -86,6 +86,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Less Blackjack's (13, V160), Cờ Úp's (402, V330) and Chắn's (408, V320): V731 takes them away with theirs.
         // Less the sixteen slot games' — the ten cc30 slots (330, 333, 411, 412, 418, 421, 429, 431, 432, 433) and Sunwin's six Simms
         // slots (202, 204, 205, 217, 218, 219): V732 takes them away with their lease rows.
+        // Less Keno's (415, V240), Xì Dách Hoàng Gia's (422, V260) and Poker AOF's (426, V310): V733 takes them away with theirs.
+        // Less Roulette 3D's (427, V190) and Rồng Hổ's (507, V100): V734 takes them away with theirs.
         // Less Bầu Cua Lộc Thú's (16) and Classic's (12), Xóc Đĩa Tứ Linh's (14) and Classic's (9), Lô Đề Nhanh's (303) and Aviator Sun
         // Phụng's (506): V735 takes them away with their lease rows.
         // Less Tài Xỉu Live's (305), Xóc Đĩa Live's (306), Xóc Đĩa Jackpot's (329, V356) and Volta S's (325, V450): V736 takes them away
@@ -114,7 +116,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(5, Ct))!.Open);
         Assert.False((await switches.ReadAsync(6, Ct))!.Open);
         Assert.False((await switches.ReadAsync(8, Ct))!.Open);
-        Assert.False((await switches.ReadAsync(507, Ct))!.Open);
+        Assert.Null(await switches.ReadAsync(507, Ct));
         Assert.Null(await switches.ReadAsync(506, Ct));
         Assert.Null(await switches.ReadAsync(501, Ct));
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
@@ -131,6 +133,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Null(await switches.ReadAsync(421, Ct));
         Assert.Null(await switches.ReadAsync(218, Ct));
         Assert.Null(await switches.ReadAsync(426, Ct));
+        Assert.Null(await switches.ReadAsync(427, Ct));
         Assert.Null(await switches.ReadAsync(418, Ct));
         Assert.False((await switches.ReadAsync(400, Ct))!.Open);
         Assert.Null(await switches.ReadAsync(217, Ct));
@@ -402,7 +405,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Xóc Đĩa SevenGates' (V585).
         // And Keno TwentyOfEighty's (V690).
         // Less the three V730 takes away (404, 501, 508) and the three V731 takes away (13, 402, 408).
-        // Less the sixteen V732 takes away.
+        // Less the sixteen V732 takes away, the three V733 takes away (415, 422, 426) and the two V734 takes away (427, 507).
         // Less the six V735 takes away (9, 12, 14, 16, 303, 506).
         // Less the four V736 takes away (305, 306, 325, 329).
         // And Bát Môn's (V750).
