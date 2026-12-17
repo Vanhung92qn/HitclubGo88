@@ -18,7 +18,7 @@ namespace Platform.Identity.Tests;
 /// business ones: rows laid at each bound's first second and at the second before it. Every key as ItemPoint reads it, every number against
 /// the rows written, and a player named by its display name alone.
 /// </summary>
-public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
+public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
 {
     private const string Password = "secret123";
 
