@@ -67,7 +67,8 @@ public sealed class BatMonRoundReadsTests(PostgresFixture fixture)
     /// <summary>
     /// The lead's (2026-12-17): a pop is decided and written at its round's close, three seconds before the 6006 tells the round's result —
     /// its pattern — so the history (6011) lists it only once its round is settled; the lobby's row shows what it popped until then, never the
-    /// seed the pool went back to.
+    /// seed the pool went back to. So does the table's pool (ReadShownPoolAsync, the lead's review of 2026-12-17, point 3), whatever the game's
+    /// switch says.
     /// </summary>
     [Fact]
     public async Task A_pop_is_in_the_jackpot_history_only_once_its_round_is_settled_and_the_lobby_shows_what_it_popped_until_then()
@@ -84,6 +85,7 @@ public sealed class BatMonRoundReadsTests(PostgresFixture fixture)
 
         // Betting: the pool as it stands — a round's 1 % goes in at its close.
         Assert.Equal(50_000_000, await world.Store.ReadLobbyPoolAsync(Ct));
+        Assert.Equal(50_000_000, await world.Store.ReadShownPoolAsync(Ct));
         var close = await world.CloseAsync(lease, round.Id, Ct);
 
         // Closed, popped — the pool with the round's 1 % of the 40,000 —, not paid: the pool is back at its seed, yet neither the history
@@ -92,6 +94,7 @@ public sealed class BatMonRoundReadsTests(PostgresFixture fixture)
         Assert.Equal(50_000_000, await world.PoolAsync());
         Assert.Empty(await world.Store.ReadJackpotHistoryAsync(50, 25, Ct));
         Assert.Equal(50_000_400, await world.Store.ReadLobbyPoolAsync(Ct));
+        Assert.Equal(50_000_400, await world.Store.ReadShownPoolAsync(Ct));
 
         await world.LayAsync(round.Id, [3, 3, 3, 3], [3, 0, 0, 0], Ct);
         await world.SettleAsync(lease, round.Id, Ct);
@@ -104,9 +107,11 @@ public sealed class BatMonRoundReadsTests(PostgresFixture fixture)
         Assert.Equal([(a.Id, 30_000L, 37_500_300L, true), (b.Id, 10_000L, 12_500_100L, true)], line.Winners.Select(share => (share.PlayerId, share.Stake, share.Won, share.Wallet)));
         Assert.Equal(a.Id, Assert.Single(Assert.Single(await world.Store.ReadJackpotHistoryAsync(50, 1, Ct)).Winners).PlayerId);
         Assert.Equal(50_000_000, await world.Store.ReadLobbyPoolAsync(Ct));
+        Assert.Equal(50_000_000, await world.Store.ReadShownPoolAsync(Ct));
 
-        // The game closed: no row at all.
+        // The game closed: no row at all in the lobby; a table still shows its pool.
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BatMonWorld.GameId, open: false, "the tests", "closed for the tests", Ct));
         Assert.Null(await world.Store.ReadLobbyPoolAsync(Ct));
+        Assert.Equal(50_000_000, await world.Store.ReadShownPoolAsync(Ct));
     }
 }

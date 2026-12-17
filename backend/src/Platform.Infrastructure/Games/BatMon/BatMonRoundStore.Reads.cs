@@ -107,7 +107,13 @@ public sealed partial class BatMonRoundStore
         return [.. pops.Select(pop => new BatMonJackpotLine(pop.PopId, pop.RoundId, pop.At, pop.Amount, pop.Outcome, winners[pop.PopId]))];
     }
 
-    public async Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken)
+    public Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken) =>
+        ReadPoolAsTellingAsync(GameSwitchStore.IsOpen("j.game_id"), cancellationToken);
+
+    public Task<long?> ReadShownPoolAsync(CancellationToken cancellationToken) => ReadPoolAsTellingAsync("true", cancellationToken);
+
+    /// <summary>The pool, or what a round neither paid nor refunded popped (the lobby's and the table's), where <paramref name="filter"/> holds of it.</summary>
+    private async Task<long?> ReadPoolAsTellingAsync(string filter, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             $"""
@@ -120,7 +126,7 @@ public sealed partial class BatMonRoundStore
                               LIMIT 1),
                             j.amount)
               FROM game.jackpot_pool AS j
-             WHERE j.game_id = $1 AND {GameSwitchStore.IsOpen("j.game_id")}
+             WHERE j.game_id = $1 AND {filter}
             """,
             QuickStatement);
         command.Parameters.Add(Smallint(GameId));

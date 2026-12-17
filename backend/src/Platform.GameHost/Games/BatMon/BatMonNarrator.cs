@@ -27,7 +27,9 @@ namespace Platform.GameHost.Games.BatMon;
 /// <para>The table is the players watching here (the lead: no virtual table, no bot chat): its count, its chat — a line told to every zone
 /// here, kept for a joiner (its last <see cref="ChatShown"/>) and across a deploy with the bot settings in the database.</para>
 /// <para>The jackpot's pool is read as a round opens and once it is paid — never at its close: a pool back at its seed between the close
-/// and the 6006 would tell a pop before the wheels do. While the jackpot is off (<see cref="JackpotSwitch"/>) no pool is told.</para>
+/// and the 6006 would tell a pop before the wheels do. And read as the table shows it (<see cref="IBatMonRoundStore.ReadShownPoolAsync"/>):
+/// a narrator that starts between a pop's close and its payment — a host started mid-round — tells the amount popped, never the seed the
+/// pool is already back at. While the jackpot is off (<see cref="JackpotSwitch"/>) no pool is told.</para>
 /// <para>A zone joining (6000), or one that fell behind, gets the table as it stands (<see cref="TableAsync"/>). What it tells is published
 /// before the version that tells it: a table read at a version shows every moment told up to it, so what waits up to that version is
 /// dropped when it is shown. As Bầu Cua Bonus's narrator, of which it is a copy (CLAUDE.md §2).</para>
@@ -35,7 +37,6 @@ namespace Platform.GameHost.Games.BatMon;
 internal sealed partial class BatMonNarrator(
     BatMonRoundView view,
     IBatMonRoundStore store,
-    JackpotStore jackpots,
     IConfiguration configuration,
     DatabaseWork database,
     BalanceReader balances,
@@ -555,7 +556,10 @@ internal sealed partial class BatMonNarrator(
         return [.. newestFirst.Reverse().Select(paid => new BatMonPast(paid.Counter, paid.Outcome.Cells))];
     }
 
-    /// <summary>The pool while the jackpot runs; null while it is off. A pool row missing is a fault, never shown as 0 (CLAUDE.md rule 20).</summary>
+    /// <summary>
+    /// The pool while the jackpot runs, as the table shows it (<see cref="IBatMonRoundStore.ReadShownPoolAsync"/>); null while it is off. A pool
+    /// row missing is a fault, never shown as 0 (CLAUDE.md rule 20).
+    /// </summary>
     private async Task<long?> ReadPoolAsync(CancellationToken stop)
     {
         if (!_jackpotOn)
@@ -563,8 +567,8 @@ internal sealed partial class BatMonNarrator(
             return null;
         }
 
-        var pool = await database.BackgroundAsync(token => jackpots.ReadPoolAsync(BatMonGame.GameId, token), stop);
-        return pool?.Amount ?? throw new InvalidOperationException($"Game {BatMonGame.GameId} has no jackpot pool: V750 inserts it.");
+        var pool = await database.BackgroundAsync(store.ReadShownPoolAsync, stop);
+        return pool ?? throw new InvalidOperationException($"Game {BatMonGame.GameId} has no jackpot pool: V750 inserts it.");
     }
 
     private static ImmutableArray<BatMonPast> Appended(ImmutableArray<BatMonPast> history, BatMonPast past)

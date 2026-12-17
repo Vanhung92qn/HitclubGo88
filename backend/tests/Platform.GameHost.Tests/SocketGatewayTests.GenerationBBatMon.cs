@@ -12,6 +12,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.Slots;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.TrenDuoi;
@@ -29,6 +30,10 @@ public sealed partial class SocketGatewayTests
 {
     private static readonly RoundSchedule QuickBatMonRounds =
         new(closes: TimeSpan.FromSeconds(6), settles: TimeSpan.FromSeconds(7), ends: TimeSpan.FromSeconds(9), jackpotExtra: TimeSpan.FromSeconds(1));
+
+    /// <summary>The same bets for 6 s, then a payment 34 s after the close: a closed round that stays unpaid while a test looks at it.</summary>
+    private static readonly RoundSchedule SlowPaymentBatMonRounds =
+        new(closes: TimeSpan.FromSeconds(6), settles: TimeSpan.FromSeconds(40), ends: TimeSpan.FromSeconds(42), jackpotExtra: TimeSpan.FromSeconds(1));
 
     [Fact]
     public async Task A_bat_mon_round_is_played_on_the_minigame_socket_its_X2_told_at_its_close_and_its_result_at_its_payment()
@@ -264,6 +269,46 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// A narrator that starts between a pop's close and its payment — a host started mid-round (the lead's review of 2026-12-17, point 3) —
+    /// tells the amount popped, never the seed the pool is already back at: that would tell the pop before the 6006. A second narrator from the
+    /// host's own services, started while the popped round waits 34 s for its payment: its table's pool (tJpV) is what the round popped.
+    /// </summary>
+    [Fact]
+    public async Task A_bat_mon_narrator_started_between_a_pops_close_and_its_payment_shows_what_it_popped()
+    {
+        await using var host = await BatMonHostAsync(
+            new Dictionary<string, string> { ["Identity:RegistrationOpen"] = "false", ["Jackpot:Games:601:Enabled"] = "true" },
+            SlowPaymentBatMonRounds);
+        var player = await host.SignUpAsync("batmon012", "batmonshow12");
+        using var mini = await GenerationBMiniAsync(host, player);
+        await SendTextAsync(mini, BatMonText(BatMonWire.Subscribe));
+        await BatMonFrameAsync(mini, BatMonWire.Subscribe, []);
+        var seen = new List<JsonObject>();
+        var sid = await BatMonBettingAsync(mini, seen);
+        var round = host.Services.GetRequiredService<BatMonRoundView>().Current!;
+        await SendTextAsync(mini, BatMonText(BatMonWire.Bet, $""" "b":10000,"sid":{sid},"aid":1,"eid":103 """));
+        await BatMonFrameAsync(mini, BatMonWire.Bet, seen);
+        var asked = await new BatMonJackpotAsker(host.Services.GetRequiredService<NpgsqlDataSource>()).AskAsync(BatMonGame.GameId, 3, "the tests", null, Ct);
+        Assert.True(asked.Stands, asked.Refusal);
+        await BatMonFrameAsync(mini, BatMonWire.BonusEntries, seen, retold: table => table["bse"] is not null);
+        var popped = await host.Db.ScalarAsync<long>($"SELECT amount FROM game.jackpot_pop WHERE round_id = {round.Id} AND status = 2");
+        Assert.Equal(50_000_100L, popped);
+        Assert.Equal(50_000_000L, await host.Db.ScalarAsync<long>($"SELECT amount FROM game.jackpot_pool WHERE game_id = {BatMonGame.GameId}"));
+
+        await using var late = ActivatorUtilities.CreateInstance<BatMonNarrator>(host.Services);
+        await late.StartAsync(Ct);
+        var watcher = late.Watch(player.PlayerId, "batmonshow12", new InlineZone());
+        SocketConnection.Outgoing[]? table = null;
+        await UntilAsync(async () => (table = await late.TableAsync(watcher, WebSocketMessageType.Text, Ct)) is null ? null : "told", TimeSpan.FromSeconds(15));
+
+        var body = JsonNode.Parse(Assert.Single(table!).Bytes)!.AsArray()[1]!.AsObject();
+        Assert.Equal(BatMonWire.Subscribe, body["cmd"]!.GetValue<long>());
+        Assert.Equal(popped, body["tJpV"]!.GetValue<long>());
+        // Read while the round still waited for its payment.
+        Assert.Equal(BatMonRoundStatus.Closed, (await host.Services.GetRequiredService<IBatMonRoundStore>().ReadRoundAsync(round.Id, Ct))!.Status);
+    }
+
+    /// <summary>
     /// The generation-B lobby's 10000 (§11): Bát Môn's row under its client's gid 99 — <c>b</c> 0, the pool at its seed, no <c>lRs</c> —
     /// beside Trên Dưới's, while its jackpot runs and its game is open; its game closed, the row goes at the pump's next reading.
     /// </summary>
@@ -321,7 +366,7 @@ public sealed partial class SocketGatewayTests
     /// one resolved) — and on the real clock, as Keno 2415's (its driver waits on its clock, its store decides on the database's), its
     /// switch opened.
     /// </summary>
-    private async Task<GameHostOverDatabase> BatMonHostAsync(IReadOnlyDictionary<string, string>? settings = null)
+    private async Task<GameHostOverDatabase> BatMonHostAsync(IReadOnlyDictionary<string, string>? settings = null, RoundSchedule? schedule = null)
     {
         var host = await GenerationBHostAsync(settings: settings, services: services =>
         {
@@ -333,7 +378,7 @@ public sealed partial class SocketGatewayTests
                 provider.GetRequiredService<IConfiguration>(),
                 provider.GetService<ILogger<BatMonRoundStore>>())
             {
-                Schedule = QuickBatMonRounds,
+                Schedule = schedule ?? QuickBatMonRounds,
             });
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BatMonGame.GameId, open: true, "the tests", "open for the tests", Ct));

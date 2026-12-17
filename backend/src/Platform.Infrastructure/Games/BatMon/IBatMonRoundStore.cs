@@ -36,6 +36,14 @@ public interface IBatMonRoundStore
     /// </summary>
     Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The pool as a table tells it (6000, 6005, 6006; the narrator), masked as <see cref="ReadLobbyPoolAsync"/>'s — the pool, unless a round
+    /// neither paid nor refunded popped it, then what that round popped — whatever the game's switch says: a narrator that starts between a
+    /// pop's close and its payment (a host started mid-round) would otherwise tell the seed, and the pop before the 6006. Null when the game
+    /// has no pool.
+    /// </summary>
+    Task<long?> ReadShownPoolAsync(CancellationToken cancellationToken);
+
     /// <summary>A round of the game by its id; null when it is not one.</summary>
     Task<BatMonRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken);
 
