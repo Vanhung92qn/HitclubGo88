@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -148,8 +149,15 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
 
         Assert.True(await h.Admin.SetBiasAsync(1, 150, actor, "smokeadmin", Ip, Ct));
         Assert.False(await h.Admin.SetBiasAsync(100, 50, actor, "smokeadmin", Ip, Ct));
+        // One row for every card game the schema holds, in order, the portal versions with Sunwin's; only game 1 was set.
+        var cardGames = (await h.ScalarAsync<string>("SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.card_game"))
+            .Split(',')
+            .Select(id => int.Parse(id, CultureInfo.InvariantCulture))
+            .ToList();
+        Assert.Contains(1, cardGames);
+        Assert.Contains(2001, cardGames);
         var bias = await h.Admin.BiasAsync(Ct);
-        Assert.Equal([(1, 100), (2, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)], bias.Select(row => ((int)row.GameId, (int)row.Percent)));
+        Assert.Equal(cardGames.Select(game => (game, game == 1 ? 100 : 0)), bias.Select(row => ((int)row.GameId, (int)row.Percent)));
 
         Assert.Equal(CardSetHandResult.UnknownHand, await h.Admin.SetHandAsync(8, "cardtest4", "named:triple", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NotACardGame, await h.Admin.SetHandAsync(100, "cardtest4", "strongest", null, actor, "smokeadmin", Ip, Ct));
