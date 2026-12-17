@@ -620,7 +620,10 @@ public sealed partial class CardTableStore
             }
         }
 
-        return same
+        // A round of the table stack is never paid by the house (ck_card_round_house_paid): a request that has it pay one states
+        // what no settled round of the stack holds — never its replay.
+        return request.HousePaid == 0
+            && same
             && stored.Count > 0
             && stored.Order().SequenceEqual(request.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake, seat.Turns, seat.MachineTurns)).Order());
     }

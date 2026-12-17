@@ -219,6 +219,39 @@ public sealed class CardTableHousePaidTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// §18.6 item 3, THE TABLE STACK, A SETTLEMENT THAT MOVES NO CHIP (the lead's review of H1): every net 0, no rake, but the house
+    /// paying — Invalid while the round plays; and once the round is settled by the settlement that moves no chip (its row is its key,
+    /// no ledger key says so), a request that has the house pay it is a CONFLICT, never a replay of it. The same request without the
+    /// house is the replay it always was. Nothing moves.
+    /// </summary>
+    [Fact]
+    public async Task A_settlement_of_the_table_stack_that_moves_no_chip_is_not_replayed_by_one_the_house_pays_into()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        await world.Cards.AsOwnerAsync($"UPDATE game.card_game SET house_bonus_stakes = {Bound} WHERE game_id = {CardTableStackWorld.Game}");
+        var (ann, bob) = (await world.PlayerAsync(), await world.PlayerAsync());
+        var (table, rows) = await world.TableOfAsync(ann, bob);
+        await world.BuyAsync(table, rows[0], 0, ann, 0, 30_000);
+        await world.BuyAsync(table, rows[1], 1, bob, 0, 30_000);
+        var (round, _) = await world.DealtAsync(table, ann, bob);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+        var still = new SettleRequest(world.Cards.Host, round, [new SeatSettlement(0, 0, 0, 3, 0), new SeatSettlement(1, 0, 0, 3, 1)], 0, 0, 1, new byte[] { 9 });
+
+        var playing = await world.Store.SettleAsync(still with { HousePaid = 1_000 }, Ct);
+        var first = await world.Store.SettleAsync(still, Ct);
+        var paid = await world.Store.SettleAsync(still with { HousePaid = 1_000 }, Ct);
+        var again = await world.Store.SettleAsync(still, Ct);
+
+        Assert.Contains("the house would pay 1000 into a round of the table stack", Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Invalid>(playing).Detail, StringComparison.Ordinal);
+        Assert.False(Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(first).Replayed);
+        Assert.Equal(0L, Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Conflict>(paid).AppliedTransactionId);
+        Assert.True(Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(again).Replayed);
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
+        Assert.Equal((CardRoundStatus.Settled, 0L), ((await world.Cards.RoundAsync(round))!.Status, await db.ScalarAsync<long>($"SELECT house_paid FROM game.card_round WHERE id = {round}")));
+    }
+
+    /// <summary>
     /// §18.6 item 4, THE SCHEMA'S WALLS, met by the runtime role with no brake before them (one statement each, on one database: a
     /// statement refused changes nothing): a round is paid by the house only as it is settled, only under the hold model, never below
     /// zero and never above its stake times its game's bound — GAM20, AFTER the row is written; a round that plays is not rewritten.
