@@ -817,6 +817,16 @@ Theo từng game:
   player_id, seated_at, left_at)`, `card_round (table_id, game_id, held_at, ended_at)`, `card_round_seat (rake)`. Không lá bài, không
   địa chỉ, không thiết bị.
 
+**Game chưa có dòng (2026-12-18, bot bài đời B, bước B2):** `GET /api/admin/card-bots` trả thêm `unstored`. Đó là các game có trong
+`game.card_game` nhưng chưa có dòng `card_bot_settings`. Mỗi game trả về đúng dòng mà DB sẽ tạo khi Lưu: lấy mặc định của cột
+(`CardBotAdmin.Unstored`). Test `CardBotAdminTests` ghim `Unstored` khớp với mặc định cột thật: đổi mặc định V094/V095/V098 mà quên
+sửa `Unstored` thì test đỏ.
+- Trang ghép `settings` và `unstored` rồi chỉ hiện các game bot chơi được: 1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008.
+- Dòng chưa lưu ghi "chưa có dòng: Lưu để tạo". Lưu (`POST …/{id}`) tạo dòng như trước.
+- Tiến Lên 2001/3001 vẫn có trong `unstored` nhưng trang không hiện: bot chưa chơi dây đời B của hai game này.
+- Tên "Sâm Lốc" cho cả gid 2 và 2002 (tương tự Mậu Binh, Liêng, Xì Tố, Phỏm): dòng dưới tên có `#gameId` để phân biệt. Lead quyết để
+  nguyên (Q5).
+
 ### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
 
 - Trước 2026-10-29 thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
@@ -923,6 +933,19 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   0–3 lá từng lá theo thứ tự ngẫu nhiên rồi "Lật tất cả" (ba mã, như trang gửi), lần đầu 3–10 s sau chia, mỗi lần sau 0,4–1,6 s, không
   lần nào quá 12 s (đồng hồ 15 s, nút rung ở 13,5 s); nối lại thì lật cả ba một lần. "Nhả" và "thắng" đi qua chia bài. Gần cuối:
   §4.8. V763 **không** thêm dòng `game.card_bot_settings` ⇒ bot Cào Rùa tắt tới khi có dòng. Chi tiết: `docs/NHAT-KY.md`.
+- **Bot bài đời B (2026-12-18, làn Catte + Cào Rùa, nhánh `bots/genb-card`, V764):** bật bot cho các bản đời B, cả Hitclub và Go88:
+  Catte 603, Cào Rùa 604, Sâm 2002, Mậu Binh 2004, Liêng 2005, Xì Tố 2007, Phỏm 2008. Bật thêm Poker 6.
+  - **Bàn thật (B1):** test bàn thật có thêm hàng cho dây đời B (`TableWireKind.GenerationB`): Sâm, Liêng, Phỏm, Mậu Binh, Xì Tố.
+    Bot đọc đúng khung đời B; dây đời B chỉ thêm ô mà bot không đọc. Bot tự đánh mọi lượt (`machine_turns = 0`).
+  - **V764:** mỗi game trên có một dòng `enabled = true`. Các số khác lấy mặc định của cột (mặc định chủ dự án đã chốt).
+    `bots_per_table` = bàn lớn nhất − 1: Catte 5, Cào Rùa 8, Sâm 4, Mậu Binh 3, Liêng 8, Xì Tố 4, Phỏm 3.
+    - Dòng đã có thì giữ nguyên (`ON CONFLICT DO NOTHING`).
+    - Poker 6 chỉ được bật khi dòng còn là của seed (`updated_by = 'worker:seed'`): dòng admin đã lưu giữ nguyên.
+    - Tiến Lên 2001/3001 không có dòng: bot chưa chơi dây đời B (`TienLenBotGame` gid 1). Đây là gói sau.
+  - **Kho bot:** lúc cao điểm, các game bật có `list_peak` cộng lại 7 × 40 + Poker 40 = 320 bot. Room của kho là 450 − 45 = 405
+    (prod 18/12: 450 bot mỗi cổng), nên không bị thu nhỏ. Bot ngồi cạnh người không phụ thuộc room; chỉ cần ví đủ tiền.
+  - **Kiểm:** e2e cục bộ `genb-local.mjs` pha `cardsbots`: một người vào bàn 604 / 2005, bot ngồi cạnh, ván quyết toán có bot tự đánh,
+    trang admin hiện bot ngồi và "Hôm nay", đối soát sạch. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

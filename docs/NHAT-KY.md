@@ -3,6 +3,73 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Bot bài đời B: bot ngồi bàn Catte, Cào Rùa, Sâm, Mậu Binh, Liêng, Xì Tố, Phỏm của Hitclub/Go88 (V764) — làn Catte + Cào Rùa, nhánh `bots/genb-card`
+
+- **Việc gì:** chủ dự án muốn Hitclub/Go88 có bot bàn bài như Sunwin. Lead duyệt plan B0–B6 (gồm e2e cục bộ) và trả lời Q1–Q5:
+  - Q1: prod có 450 bot mỗi cổng ⇒ room = 450 − 45 = 405. Công tắc 2002/2004/2005/2007/2008/603/604/6 đều đang mở.
+  - Q2: `enabled = true`, `list_peak` 40.
+  - Q3: bật Poker 6, nhưng chỉ khi dòng còn là của seed.
+  - Q4: dùng số của seed, không đọc prod Sunwin.
+  - Q5: trang admin làm theo cách A.
+- **Commit:**
+  - B1 `a336e4ced`: test bàn thật trên dây đời B.
+  - B2 `5b9b1077d`: trang admin hiện game chưa có dòng.
+  - B3 `5527cf0cd`: V764 + EF `20261226100000_CardBotsGenerationB`.
+  - B5 `794d0ed0f`: pha e2e `cardsbots`.
+  - B6: tài liệu (commit này).
+- **Nghiệp vụ đổi:**
+  - V764 thêm một dòng `game.card_bot_settings` đang BẬT cho 603, 604, 2002, 2004, 2005, 2007, 2008.
+    - Các cột khác lấy mặc định của cột, tức số chủ dự án đã chốt cho Sunwin (V094/V095/V098).
+    - `bots_per_table` = bàn lớn nhất − 1: Catte 5, Cào Rùa 8, Sâm 4, Mậu Binh 3, Liêng 8, Xì Tố 4, Phỏm 3.
+    - Dòng đã có thì giữ nguyên (`ON CONFLICT DO NOTHING`).
+  - Poker 6: `UPDATE … WHERE updated_by = 'worker:seed' AND NOT enabled`. Dòng admin đã lưu giữ nguyên.
+  - Tiến Lên 2001/3001 không có dòng: `TienLenBotGame` cố định gid 1. Đây là gói sau, sẽ gửi plan khi gói này gộp xong.
+  - Xì Dách 2422 không phải `card_game`, nên không thuộc gói này.
+  - Lúc cao điểm, `list_peak` các game bật cộng lại 7 × 40 + 40 = 320, dưới room 405 ⇒ không bị thu nhỏ.
+  - Trang "Bot game bài": `GET /api/admin/card-bots` trả thêm `unstored`, là dòng DB sẽ tạo cho game chưa có dòng
+    (`CardBotAdmin.Unstored`). Trang hiện 14 game bot chơi được; dòng chưa lưu ghi "chưa có dòng: Lưu để tạo".
+- **Kiểm:**
+  - Build `--no-incremental` cả solution.
+  - Arch 116/116.
+  - Ledger 833/835 (*Card*, *Reconcil*, *Compaction*, *MigrationTests, *GameSwitch*): 1 bỏ qua (benchmark) và 1 đỏ, xem "Cạm bẫy".
+  - Identity 168/168 (*CardBot*, *BackofficeSchema*).
+  - Api *Composition* 6/6. Admin 97/97.
+  - GameHost 1138/1138 (*Table*, *CardBot*, *Steer*, *Composition*, *Reconcil*, *CaoRua*, *Catte*, *GenerationB*): golden Composition không đổi.
+  - Trang admin: tsc 0, `npm run build` 0.
+  - e2e cục bộ, sau mỗi lượt đối soát sạch:
+    - Go88 604: bot ngồi sau 3,8 s, ván có bot tự lật bài.
+    - Hitclub 2005: bot ngồi sau 7,4 s, ván có 3 bot đều tự cược (`machine_turns = 0`), còn lượt của người do máy đánh.
+- **Đột biến (khôi phục bằng ghi tệp mới; tất cả đều đỏ):**
+  - B1:
+    - bot Sâm và bot Phỏm đọc `tPx`: 4/4 hàng đỏ;
+    - Liêng bỏ khung mở cược, chỉ trên dây đời B: hàng 2005 mức 2 đỏ;
+    - Xì Tố bỏ `tP` ở khung chia lá, chỉ trên dây đời B: hàng 2007 đỏ;
+    - bot Mậu Binh bỏ lời mời sẵn sàng: cả hai hàng đỏ.
+  - B2: `UnstoredAsync` trả rỗng; mặc định C# lệch mặc định cột (`bots_per_table` 8→7, `give_auto` true→false).
+  - B3:
+    - `ON CONFLICT DO UPDATE` (ghi đè dòng admin 2004);
+    - 2002 `bots_per_table` 4→8;
+    - UPDATE Poker bỏ điều kiện `updated_by` (bật dòng admin);
+    - thêm dòng 2001;
+    - UPDATE Poker `WHERE false`.
+  - B5:
+    - ví bot 1–2 xu: đỏ ở bước "bot ngồi";
+    - `CaoRuaBotPlayer` không lật bài: đỏ ở bước ván quyết toán (bot 0 lượt);
+    - V764 thiếu dòng 2005: đỏ ở bước trang admin.
+- **Cạm bẫy và đánh đổi:**
+  - Deploy là bot chạy ngay: các công tắc trên prod đã mở và dòng V764 đang bật. Tắt bằng "Gọi bot rời hết" hoặc bỏ chọn từng game ở
+    trang "Bot game bài" (director đọc lại mỗi 2 s).
+  - `card_round_seat.actor_kind` luôn là 1, kể cả ghế bot: không mã C# nào ghi cột này (mặc định V013), bot vào bàn bằng login của nó.
+    Phân biệt bot bằng `identity.player.kind = 2`. Chỉ ghi lại, không sửa.
+  - `concat_ws` in bool là `t`/`f` (khác `::text` là `true`/`false`): bài migration so chuỗi theo dạng đó.
+  - `CardSittingPaidBackCheckTests…reads_the_rounds_from_the_tables…` (đo kế hoạch truy vấn đối soát R3) đỏ một lần khi chạy cùng nhóm
+    lớn: đọc 41.200 ván thay vì của các bàn bàn-chip. Chạy riêng 3 lần đều xanh 3/3. Truy vấn không đọc `card_bot_settings`, nên đây là
+    bài chập chờn theo mẫu ANALYZE khi tải nặng, không do V764.
+  - Tên trùng trên trang bot: "Sâm Lốc" cho gid 2 và 2002 (tương tự Mậu Binh, Liêng, Xì Tố, Phỏm). Dòng dưới tên có `#gameId` để phân
+    biệt. Lead chốt để nguyên (Q5).
+  - `CardBotDirector` ngồi cạnh người không phụ thuộc room, chỉ cần một bot rảnh có đủ tiền mua vào. Kho ít bot thì log
+    `NoBotWithMoney`, không lỗi.
+
 ## 2026-12-18 — Popup "Lịch sử nổ hũ" Tài Xỉu 100: `pBig`/`pSl` gửi phần trăm nguyên, tổng 100 (lead giao, chủ báo)
 
 - **Việc gì:** chủ báo 18/12 kèm ảnh: popup lịch sử nổ hũ TX 100 in "Nổ Tài: 33.333333333333336%", chữ số tràn đè lên "Nổ Xỉu:".
