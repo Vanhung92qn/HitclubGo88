@@ -66,7 +66,7 @@ Mục mới nhất ở trên cùng.
 - **3012 cùng hình dạng phía server** (`317` của quyết toán cũng đi outbox, có thể tới trước `23006`; hợp đồng 3012 §7, §9 cũng ghi "sau"),
   nhưng client 3012 đã có cờ ở đúng chỗ: `noMoreBet` tắt `isCanGetREFRESH_MONEY` lúc tự ngừng cược (Go88
   `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s, trước quyết toán T + 19 s) và `23005` bật lại (`:178-180`)
-  ⇒ nhãn 3012 không chạy sớm, không cần vá client. Chỉ câu chữ hợp đồng 3012 sai; làn này không sửa tài liệu của làn khác — đã báo lead.
+  ⇒ nhãn 3012 không chạy sớm, không cần vá client. Chỉ câu chữ hợp đồng 3012 sai; lead sửa trên main (`dad0da394`).
 
 ## 2026-12-17 — Dọn Sunwin, gói 2F (làn 2A+2B): bỏ Bầu Cua Lộc Thú (16) và thường (12), Xóc Đĩa Tứ Linh (14) và thường (9), Lô Đề Nhanh (303), Aviator Sun Phụng (506) — V735
 
