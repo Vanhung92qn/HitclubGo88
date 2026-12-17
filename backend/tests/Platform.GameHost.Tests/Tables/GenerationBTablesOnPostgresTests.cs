@@ -390,7 +390,8 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
     /// database, holding <paramref name="slot"/>: everything the program registers; the clock is the test's, the deals the ones it plans.
     /// <paramref name="wires"/>, when given, stands in for the wire's table of games: a test's own mapping, never the program's.
     /// </summary>
-    private sealed class GenerationBSlice(TestDatabase db, int slot, string? portal = "hitclub", TableWireTable? wires = null) : GameHostFactory
+    /// <param name="levers">The admin's levers over the deals read (<see cref="DealLevers"/>): public sign-up closed, the lab gate.</param>
+    private sealed class GenerationBSlice(TestDatabase db, int slot, string? portal = "hitclub", TableWireTable? wires = null, bool levers = false) : GameHostFactory
     {
         private static readonly ClientInfo Device = new("device-0001", 4, IPAddress.Loopback, "test-agent/1.0");
 
@@ -420,6 +421,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         /// <summary>The deals of Catte the test plans: drawn after Phỏm's, before any other.</summary>
         public Platform.GameHost.Tests.Catte.PlannedCatteDeals CatteDealing { get; } = new();
+
+        /// <summary>The deals of Cào Rùa the test plans: drawn after Catte's, before any other.</summary>
+        public Platform.GameHost.Tests.CaoRua.PlannedCaoRuaDeals CaoRuaDealing { get; } = new();
 
         public RoomLogs Logs { get; } = new();
 
@@ -684,7 +688,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         /// <summary>
         /// The host's one source of chance: the Poker deals planned first, then Liêng's, then Xì Tố's, then Mậu Binh's, then Phỏm's,
-        /// then Tiến Lên's, then Sâm's — a number nobody planned throws.
+        /// then Catte's, then Cào Rùa's, then Tiến Lên's, then Sâm's — a number nobody planned throws.
         /// </summary>
         private sealed class PlannedDeals(
             Platform.GameHost.Tests.Poker.PlannedPokerDeals poker,
@@ -693,6 +697,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             Platform.GameHost.Tests.MauBinh.PlannedShuffle mauBinh,
             Platform.GameHost.Tests.Phom.PlannedPhomDeals phom,
             Platform.GameHost.Tests.Catte.PlannedCatteDeals catte,
+            Platform.GameHost.Tests.CaoRua.PlannedCaoRuaDeals caoRua,
             Platform.GameHost.Tests.TienLen.DealingSource tienLen,
             DealingSource sam) : IRandomSource
         {
@@ -703,6 +708,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
                 : mauBinh.Left > 0 ? mauBinh.NextBelow(exclusiveUpperBound)
                 : phom.Left > 0 ? phom.NextBelow(exclusiveUpperBound)
                 : catte.Left > 0 ? catte.NextBelow(exclusiveUpperBound)
+                : caoRua.Left > 0 ? caoRua.NextBelow(exclusiveUpperBound)
                 : tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound)
                 : sam.NextBelow(exclusiveUpperBound);
         }
@@ -715,6 +721,11 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             if (portal is not null)
             {
                 builder.UseSetting(Portal.ConfigurationKey, portal);
+            }
+
+            if (levers)
+            {
+                builder.UseSetting(Platform.Infrastructure.Identity.IdentityOptions.RegistrationOpenKey, "false");
             }
 
             builder.ConfigureLogging(logging =>
@@ -743,7 +754,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
-                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, XiToDealing, MauBinhDealing, PhomDealing, CatteDealing, TienLenDealing, Dealing));
+                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, XiToDealing, MauBinhDealing, PhomDealing, CatteDealing, CaoRuaDealing, TienLenDealing, Dealing));
 
                 // The switches through the real store, the tables' pass of them watched: the clock waits for it (SwitchesAtRestAsync).
                 services.RemoveAll<IGameSwitches>();

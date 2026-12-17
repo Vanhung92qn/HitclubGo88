@@ -351,6 +351,12 @@ Chạy kiểm: build `dotnet build Platform.slnx --no-incremental -nodeReuse:fal
 Khung bàn chung đổi hai chỗ: chân nhà trả (§18, H1–H3) và móc dựng bài đích danh của người chia (Q13; mặc định không dựng ⇒ mọi game khác
 đi đúng lối cũ).
 
+R6 đo được (2026-12-17): `house_capital` là tài khoản đơn của nhà, và giám đốc bot Sicbo (`SicboBotDirector.cs:20-47`, mỗi phút khi giữ
+khế ước) nạp nó từ `coin_issuance` lên 1.000.000.000 khi xuống dưới 100.000.000 (`BotFund.TopUpSystemAsync`) — trong host đầy đủ, chênh
+số dư trước/sau ván thưởng lẫn cả khoản nạp ⇒ R6 (và R10) kiểm **bút toán của chính ván** trên `house_capital` (−3 × b, chỉ ván thưởng),
+không kiểm chênh số dư. Trả thừa 1 xu cho người thắng (sổ vẫn cân) làm đỏ HAI kiểm của bộ đối soát, cùng một ván:
+`CardRoundPostsWhatItsRowsSay` và `CardRoundRowsAddUp` (số dư sau ván ghi trên dòng ghế).
+
 ## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
 | # | Câu hỏi | Quyết định |
