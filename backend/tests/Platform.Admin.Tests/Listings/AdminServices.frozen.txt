@@ -50,6 +50,7 @@ Platform.Infrastructure.Backoffice.SicboResultAdmin -> Platform.Infrastructure.B
 Platform.Infrastructure.Backoffice.SlotAdmin -> Platform.Infrastructure.Backoffice.SlotAdmin | Singleton
 Platform.Infrastructure.Backoffice.SlotSectionAdmin -> Platform.Infrastructure.Backoffice.SlotSectionAdmin | Singleton
 Platform.Infrastructure.Backoffice.TaiXiuMd5Admin -> Platform.Infrastructure.Backoffice.TaiXiuMd5Admin | Singleton
+Platform.Infrastructure.Backoffice.TamHoaResultAdmin -> Platform.Infrastructure.Backoffice.TamHoaResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.TelegramBotAdmin -> Platform.Infrastructure.Backoffice.TelegramBotAdmin | Singleton
 Platform.Infrastructure.Backoffice.TotpSecretProtector -> Platform.Infrastructure.Backoffice.TotpSecretProtector | Singleton
 Platform.Infrastructure.Backoffice.TrenDuoiAdmin -> Platform.Infrastructure.Backoffice.TrenDuoiAdmin | Singleton
