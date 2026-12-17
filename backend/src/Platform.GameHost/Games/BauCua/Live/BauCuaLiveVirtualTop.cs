@@ -4,6 +4,7 @@ using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.BauCua.Live;

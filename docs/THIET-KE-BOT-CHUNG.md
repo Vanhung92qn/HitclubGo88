@@ -157,7 +157,7 @@ Chủ dự án, 2026-10-16:
 
 - **Vinh danh ảo (số bịa).**
   - 20 người đua kind 3 mỗi ngày; tiền là hàm thuần của ngày + giờ; người thật xếp chung theo tiền.
-  - Chia tiền chung một lớp `CrowdRace` (Games/Bots; 17/10, server-2d duyệt): đích cuối ngày + nhịp + độ lệch của MỖI người đua rút từ
+  - Chia tiền chung một lớp `CrowdRace` (17/10, server-2d duyệt; từ 18/12 ở `Platform.Infrastructure/Games/Crowd` để Api dùng cho top ảo MD5): đích cuối ngày + nhịp + độ lệch của MỖI người đua rút từ
     băm (ngày, id) của chính nó, KHÔNG theo chỉ số/hạng trong danh sách ⇒ thêm/bớt một tên chỉ đổi dòng của nó (+ dòng dẫn đầu nếu
     chính nó dẫn). Dẫn đầu = tên băm thấp nhất, đích = L của ngày (đúng dải cũ); tên khác hướng tới L × k^-Decay, k = max(2, (Size+1)
     × băm). Sicbo 407, Bầu Cua 16, Xóc Đĩa 14 (mỗi phòng Size ÷ 4) dùng chung; không dòng `Crowd__Uses__<gid>__Racers` ⇒ không người

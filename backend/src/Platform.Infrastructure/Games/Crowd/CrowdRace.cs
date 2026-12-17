@@ -1,10 +1,8 @@
-using Platform.Infrastructure.Games.Crowd;
-
-namespace Platform.GameHost.Games.Bots;
+namespace Platform.Infrastructure.Games.Crowd;
 
 /// <summary>One racer of a day's virtual top: its name, the total it ends the day with, and how late it gets there.</summary>
 /// <param name="Pace">Above 1, it gets there late in the day; below 1, early: racers overtake one another as the day goes.</param>
-internal readonly record struct CrowdRacer<T>(T Name, long Total, double Pace);
+public readonly record struct CrowdRacer<T>(T Name, long Total, double Pace);
 
 /// <summary>
 /// How a game's virtual top (Vinh danh ảo) shares a business day out among its racers — the names <see cref="CrowdNames"/>
@@ -22,7 +20,7 @@ internal readonly record struct CrowdRacer<T>(T Name, long Total, double Pace);
 /// <param name="Decay">The k-th racer heads for the leader's total × k^-Decay.</param>
 /// <param name="EarliestPace">The earliest a racer gets to its total: the day's share to this power.</param>
 /// <param name="LatestPace">The latest a racer gets to its total: the day's share to this power.</param>
-internal sealed record CrowdRace(
+public sealed record CrowdRace(
     ulong Salt, int MostRacers, long LeastLeaderTotal, long MostLeaderTotal, double Decay, double TotalSpread, double EarliestPace, double LatestPace)
 {
     private const ulong PlacePart = 1;
@@ -54,7 +52,7 @@ internal sealed record CrowdRace(
             .OrderBy(name => name.Place).ThenBy(name => name.Id)
             .Take(MostRacers)
             .ToList();
-        var leader = LeastLeaderTotal + (Uniform(BotPresence.Mix(BotPresence.Mix((ulong)day.DayNumber ^ Salt) ^ LeaderPart)) * (MostLeaderTotal - LeastLeaderTotal));
+        var leader = LeastLeaderTotal + (Uniform(CrowdMix.Mix(CrowdMix.Mix((ulong)day.DayNumber ^ Salt) ^ LeaderPart)) * (MostLeaderTotal - LeastLeaderTotal));
         var racers = new List<CrowdRacer<T>>(drawn.Count);
         foreach (var (name, id, place) in drawn)
         {
@@ -68,11 +66,11 @@ internal sealed record CrowdRace(
     }
 
     // A name's own draw for the day, one for each part of what it gets: uniform in [0; 1). Each part is spread over all 64 bits
-    // and mixed twice: BotPresence.Mix is one multiply, under which two parts a few bits apart would draw nearly alike (the
+    // and mixed twice: CrowdMix.Mix is one multiply, under which two parts a few bits apart would draw nearly alike (the
     // leader, the place drawn lowest, would then always get about the same pace).
     private double Draw(DateOnly day, long id, ulong part) =>
-        Uniform(BotPresence.Mix(BotPresence.Mix(
-            BotPresence.Mix(BotPresence.Mix(((ulong)id * 0x9E3779B97F4A7C15UL) ^ Salt) ^ ((ulong)day.DayNumber * 0xC2B2AE3D27D4EB4FUL))
+        Uniform(CrowdMix.Mix(CrowdMix.Mix(
+            CrowdMix.Mix(CrowdMix.Mix(((ulong)id * 0x9E3779B97F4A7C15UL) ^ Salt) ^ ((ulong)day.DayNumber * 0xC2B2AE3D27D4EB4FUL))
             ^ (part * 0xD6E8FEB86659FD93UL))));
 
     // A uniform draw in [0; 1) from a well-mixed 64-bit value: its top 53 bits.
