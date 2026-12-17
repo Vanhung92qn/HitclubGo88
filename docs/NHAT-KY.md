@@ -3,6 +3,72 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Tài Xỉu MD5 (2100): bàn ảo đông như Tài Xỉu, top ảo trong "Tổng thắng" (Phiếu B, M4; V773)
+
+- **Việc gì:** chủ: "Md5 có bot cược ảo không sao nó ít so với tài xỉu thường vậy? thấy bot cược ít tiền cũng ít" và "Md5 cũng chưa có xếp
+  hạng ảo". Lead duyệt 18/12: (1) 2100 = 2.000 khách lúc đông, ở 20 phút, cược 90 %; không đụng chỗ của game khác, không nâng
+  `MostPlaced`, không thêm tên vào bể; (2) xếp hạng cách B: top ảo có người đua theo khuôn `TaiXiuC5JackpotVirtualTop`, người thật lấy lãi
+  thật từ DB, trộn, cắt 20; ghi giá ở hợp đồng §8/§13. Hợp đồng: `HOP-DONG-TAI-XIU-MD5.md` §3.11, §8, §13; `THIET-KE-QUAN-LY-BOT.md` §11.
+- **Tệp chính (nhánh `fix/md5-crowd-look`, 6 commit mã + 1 docs):**
+  - V773 + EF `20261222230000_TaiXiuMd5BotSettingsPeak`: bản cài đặt mới (base = bản mới nhất, hiệu lực now()+90 s, `created_by` NULL) chép
+    mọi game của bản đang giữ (bản mới nhất chưa huỷ); dòng 2100 đổi **từng nhóm cột**, chỉ khi nhóm còn đúng như V771: khách 150/15 ⇒
+    2.000/20; top (`racers` 0, `top_on`/`leader_*` NULL) ⇒ 20 người đua, bật, 200.000.000–800.000.000. Nhóm đã bị chủ sửa tay thì giữ, NOTICE
+    nêu giá trị đang có; cả hai nhóm bị sửa ⇒ không tạo bản, NOTICE nói vì sao. Không có dòng 2100 ⇒ NOTICE, không tạo bản.
+  - `deploy/scripts/md5-peak-before.sql` (chỉ đọc, chạy TRƯỚC deploy trên từng cổng bằng `psql -x`): `placed_after` (phần ghế + khách sau
+    V773, `CrowdUses.MostPlaced` ≤ 0,5), `placeable_after` (≥ 0,5), `verdict` `go`/`STOP`. `deploy/scripts/md5-peak-applied.sql` (SAU deploy,
+    vài phút sau migrator): mỗi host `applied` = `v773`, `refused` rỗng.
+  - `CrowdRace` chuyển nguyên từ GameHost sang `Infrastructure/Games/Crowd/CrowdRace.cs` (public; `BotPresence.Mix` ⇒ `CrowdMix.Mix`) để Api
+    dùng được; 9 top ảo thêm `using`, không đổi chữ ký. Commit riêng.
+  - `Infrastructure/Games/TaiXiu/Md5/TaiXiuMd5VirtualTop.cs` (thuần): người đua của ngày = `CrowdNames.InUse(…, Racers, đầu ngày)` theo cài
+    đặt lúc ngày bắt đầu, khoảng dẫn đầu của ngày, tổng lên dần theo hình ngày của 2100 (`DayShare`), ngày đã qua đứng yên; tuần = tổng ngày;
+    `Shows` = 2100 hiện bot và bật top theo cài đặt hiệu lực bây giờ.
+  - `Api/Dialects/SimmsJson/TaiXiuMd5RankingRacers.cs`: đọc tên + mọi bản cài đặt khi có người hỏi và lần đọc trước quá 60 s (không đọc nền,
+    một lần đọc một lúc), bỏ bản huỷ và bản có `Problems()` như host; lỗi đọc ⇒ log cảnh báo, trả "không người đua" ⇒ bảng chỉ người thật,
+    lần hỏi sau 10 s đọc lại. `SimmsJsonRest.Ranking.cs`: nhánh `vgmn_101` = lãi ròng > 0 người thật (`TaiXiuNetsAsync`, tách từ
+    `TaiXiuWinnersAsync`) + người đua (id không trùng), lãi lớn trước, bằng nhau theo id, cắt 20.
+  - Golden Api `api.hitclub.txt`: +1 dòng (dòng 9, `TaiXiuMd5RankingRacers` Singleton); `api.sunwin.txt`, worker, GameHost không đổi. Commit riêng.
+  - `THUAT-NGU.md`: `TaiXiuMd5VirtualTop`/`Racer`/`TopWinner`, `CrowdRace` (chỗ mới), `TaiXiuMd5RankingRacers`, `TaiXiuNetsAsync`.
+- **Nghiệp vụ đổi gì:** phòng MD5 lúc đông 2.000 khách (lúc vắng ~28 % ⇒ ~560), tổng mỗi cửa lúc đông kỳ vọng ~0,74 tỉ (tính từ bảng phỉnh,
+  chưa đo trên host). Chat giữ 900 câu/giờ (xô token 15 câu/phút: đông hơn không nói nhiều hơn). Chữ chạy sảnh: đo 20.000 ván mỗi cỡ (bài đo
+  tạm, không commit) — 560 khách 4,21 tên/ván, 99,4 % ván có khung; 2.000 khách 5,00 tên, 99,99 % ván đủ 5 tên (§3.11). Popup xếp hạng MD5
+  "Tổng thắng" ngày/tuần có người đua; người thật giữ lãi thật. 🔴 Không đổi đồng tiền nào: khách và người đua không có `game.bet`, tài khoản
+  hay bút toán; số bịa chỉ có trong câu trả lời xếp hạng.
+- **Số đo chỗ đám đông (`CrowdUses`, trên bản cài đặt các migration tạo ra; cổng mà chủ đã sửa tay có thể khác ⇒ `md5-peak-before.sql`):** 2.000/20 ⇒ `placed` 0,4818 (≤ 0,5); 2.500 bị từ chối
+  (0,536 ở 15 phút, 0,502 ở 20 phút) ⇒ chọn 2.000. Chủ sửa tay 300/10 ⇒ giữ, `placed` 0,4252. `placeable` 0,9737 với 20 người đua.
+- **Kiểm (DB thật, PG 55504):**
+  - `TaiXiuMd5BotSettingsPeakMigrationTests` (4, `MigrateThroughAsync` từ V772 với bản đã có dòng, kể cả một bản tay đã huỷ): chưa sửa tay ⇒
+    bản mới đúng số, game khác y hệt (`EXCEPT` hai chiều, ≥ 20 game, có 327), `Problems()` rỗng; tay sửa khách ⇒ giữ khách, thêm top; tay sửa
+    người đua ⇒ giữ, đổi khách; tay sửa cả hai ⇒ không bản, V773 vẫn ghi lịch sử. Chạy kịch bản trong giao dịch huỷ để bắt NOTICE (khớp
+    nguyên văn). Cùng bài chạy hai tệp `deploy/scripts` và so với `CrowdUses` (làm tròn 4 chữ số): 0,4818 / 0,4252 / 0,9737 / `go`; tệp
+    "applied" ra `(gamehost-1,peak,peak,,peak)`.
+  - `BotSettingsDatabaseTests`: hai bản cuối có 2100 (V771 rồi V773, đúng số), không bản cũ nào có.
+  - `LiveMigrationTests`: thêm `TaiXiuMd5BotSettingsPeak` vào 6 danh sách.
+  - `TaiXiuMd5VirtualTopTests` (7, thuần): tất định; ≤ 20 và người dẫn trong khoảng; lên dần (cùng `DayShare` 6 h ∈ [0,1; 0,2], 4 h tối >
+    1/6 + 0,05); tuần = tổng ngày (bể 200 tên để tên đua nhiều ngày); tắt/ẩn/không dòng ⇒ không; khoảng mới đợi ngày sau; người đua không là
+    ghế/khách/rảnh.
+  - `GenBTaiXiuRankingTests.Md5Top` (Identity, 4, REST thật): người thật A đứng thứ 3 giữa người đua, B bị cắt, C lỗ không hiện,
+    `vgmn_100` không người đua; tắt top chỉ thấy sau 61 s; bản bị từ chối (khách 3.000) không theo; `REVOKE SELECT` bảng phiên bản ⇒ chỉ người
+    thật, +0 s vẫn chỉ người thật, +11 s người đua trở lại.
+- **Đột biến (mỗi cái đỏ, khôi phục bằng ghi tệp mới, xanh lại trên build `--no-incremental`):** V773 bỏ chặn nhóm khách (2 đỏ), bỏ chặn
+  nhóm top (2 đỏ), đọc bản mới nhất kể cả đã huỷ (1 đỏ); kịch bản trước-deploy bỏ hệ số 20/ở (2 đỏ); top thuần: bỏ công tắc, ngày đã qua không
+  đứng yên, núm theo bây giờ thay vì đầu ngày, tuần không cộng, bỏ lọc tên, bỏ trọng số hình ngày (6 đỏ); Api: không trộn (4), không cắt (4),
+  lỗi đọc ném ra (1), chu kỳ đọc lại (2), theo bản bị từ chối (1), cửa sổ 8 ngày (1).
+- **Bộ đã chạy (build sạch `--no-incremental`):** GameHost `*Composition*`/`*VirtualTop*`/`*TaiXiuMd5*`/`*BotSettings*`/`*CrowdCompose*` 94,
+  các top live/C5 dùng `CrowdRace` 317, `*CrowdRace*` 28; Architecture 116; Api `*Composition*` 5; Identity `*GenB*` 50; Ledger
+  `*LiveMigration*` + hai bài migration của Phiếu B 24.
+- **Cạm bẫy:**
+  - Top chỉ hiện từ **ngày nghiệp vụ sau** ngày V773 có hiệu lực: người đua theo bản đang giữ lúc 00:00 giờ VN. Ngày deploy bảng vẫn chỉ có
+    người thật — không phải lỗi.
+  - Api đọc cài đặt với sàn 8 ngày thì mất bản host còn áp dụng khi có một bản mới hơn bị từ chối (sàn = bản mới nhất có hiệu lực trước mốc
+    — chính bản bị từ chối). Bài "bản bị từ chối" bắt được; Api giờ đọc mọi bản (vài chục bản, mỗi bản ~30 dòng).
+  - Architecture `PortalNeutralityTests` gom mọi `class X` dưới `Dialects/` và đòi tên ngắn không xuất hiện ngoài lớp: lớp lồng `Log`,
+    `Known` bị bắt ⇒ đặt tên riêng (`RacersLog`, `RacersRead`).
+  - Golden Composition đọc từ thư mục build: ghi (`HOST_COMPOSITION_RECORD`) rồi phải build lại mới chạy xanh.
+  - Bài Identity dùng lỗ −5.000 trên cược 1.000 ⇒ vi phạm `ck_round_player_outcome`; dùng −800.
+  - Công tắc compose `TaiXiu__Md5__Bots__Enabled` không tắt top (Api không đọc nó): tắt top bằng núm "Top ảo" hoặc ẩn bot 2100.
+- **Đánh đổi:** khoảng 20 tên mỗi ngày làm người đua thì không làm khách hay ghế ở đâu cả ngày (lead chấp nhận, ghi §13). Chữ chạy sảnh có
+  khung MD5 đủ 5 tên gần như mỗi ván. Một bản cài đặt mới của chủ đổi người đua/khoảng dẫn đầu chỉ áp từ ngày sau.
+
 ## 2026-12-18 — Dọn Sunwin, gói 2D-solo (làn 2D+2E): Xì Dách chỉ còn bàn chung, mỗi người một tay — V737
 
 Nhánh `clean/2d-solo`, rebase một lần lên main `413f3e67f` (2E đã gộp và chạy ở hai cổng; main đã có Cào Rùa và phiếu B M1–M3). Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2. Lead duyệt plan B0–B9

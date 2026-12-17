@@ -6,7 +6,8 @@ Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng 
 dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`). Quản trị: M4
 (mục 12). **Không quỹ từ V770** (chủ chốt 17/12, Phiếu B M1): nhà cái trả từ vốn nhà cái; câu từ chối "quỹ" bỏ (mục 0, 3.9, 12).
 **Bàn ảo và chat từ V771** (Phiếu B M2, 17/12): khách hiển thị, không tiền (mục 13). **Chữ chạy sảnh `cmd 10`** (Phiếu A F4 phần MD5,
-17/12): người thật và khách bàn ảo thắng lớn (mục 3.11).
+17/12): người thật và khách bàn ảo thắng lớn (mục 3.11). **Đông như Tài Xỉu và top ảo từ V773** (Phiếu B M4, lead duyệt 18/12): bàn ảo
+2.000 khách lúc đông, ở 20 phút; "Tổng thắng" xếp người thật giữa 20 người đua của ngày (mục 8, 13).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị ·
@@ -432,8 +433,13 @@ Client như Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.10): cùng thanh trái đ�
 | 75 | 0,69 | 49,7 % | 0,08 % |
 | 100 | 0,91 | 60,0 % | 0,24 % |
 | 150 | 1,38 | 75,0 % | 1,22 % |
+| 560 | 4,21 | 99,4 % | 59,64 % |
+| 1.000 | 4,93 | 100,0 % | 95,44 % |
+| 2.000 | 5,00 | 100,0 % | 99,99 % |
 
-V771: 150 khách lúc đông, 28–100 % theo giờ ⇒ 42–150 khách.
+V771: 150 khách lúc đông, 28–100 % theo giờ ⇒ 42–150 khách. **V773** (Phiếu B M4, 18/12): 2.000 khách lúc đông ⇒ 560–2.000 khách: gần
+như mọi ván có một khung, phần lớn đủ 5 tên, cả lúc vắng. Ba dòng cuối đo ngày 18/12 bằng bài đo tạm như trên (khách `guest1`…, sid 1–20.000,
+cửa thắng xen kẽ; dòng 150 đo lại ra 1,40 / 75,5 % / 1,30 %). Tải vẫn như cũ: một khung mỗi ván, ≤ 5 tên.
 
 **Nguồn 1,98.** Một chỗ: `Md5Settlement.ReturnOf` (`Games.TaiXiu/Md5/Md5Settlement.cs`), cũng là hàm `Md5BetAdmission` dùng. Bộ đối soát
 (`LedgerReconciler.HouseFund.cs`, `Md5WinReturnBasisPoints = 19_800`) giữ một bản sao **có chủ ý**, làm nhân chứng độc lập — không phải
@@ -515,7 +521,7 @@ Chế độ nặn: `2006` khoá vẽ số dư tới lúc lộ (TXM:784) ⇒ `317
 | Thứ | Client | Ta |
 |---|---|---|
 | Lịch sử cược (nút LSC) | `SlotLSCView.showData("vgmn_101")` (TXM:525-537) | REST lịch sử cược đời B của làn Phương ngữ (C7a) rẽ theo gid. **M3c**: nhánh `vgmn_101` đọc ván 2100 của người giữ phiên (`TaiXiuBetHistoryStore.ReadPageAsync(2100, withRefunded: true, …)`): ván đã quyết toán, kèm xúc xắc và `game_your_bet` = `""` (ô vẽ chữ đè lên xúc xắc, `contentLscMD5`; lead cổng chốt hướng A 17/12, chi tiết `HOP-DONG-TAI-XIU.md` §6); ván huỷ-hoàn cả ván là một dòng riêng, giữ chữ `Tổng đặt … - Hoàn trả … - Nhận 0`: hoàn = tiền cược, nhận 0, lãi 0, `result` rỗng (ô MD5 ẩn xúc xắc khi không có, T106/LSCTXItemMD5.ts:35-59). Ván còn sống (đang nhận cược, đã đóng chờ trả) không hiện. `vgmn_100` giữ nguyên: chỉ ván 100 đã quyết toán |
-| Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). Popup gọi bằng `GameReplace.TaiXiuMD5Variant.gameID` = `vgmn_101` (PXH:180-181). **M3c**: `top/vgmn_101/{daily,weekly}/win` = lãi ròng các ván 2100 (một `TaiXiuRankingStore` gid 2100, đăng ký keyed theo 2100; cộng bằng `TaiXiuWinnersAsync`); `top-jp/vgmn_101/…` rỗng (không hũ; popup ẩn bảng trái của MD5, PXH:428-444) |
+| Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). Popup gọi bằng `GameReplace.TaiXiuMD5Variant.gameID` = `vgmn_101` (PXH:180-181). **M3c**: `top/vgmn_101/{daily,weekly}/win` = lãi ròng các ván 2100 (một `TaiXiuRankingStore` gid 2100, đăng ký keyed theo 2100; cộng bằng `TaiXiuWinnersAsync`); `top-jp/vgmn_101/…` rỗng (không hũ; popup ẩn bảng trái của MD5, PXH:428-444). **Phiếu B M4 (V773, 18/12)**: `top/vgmn_101/…/win` trộn lãi ròng > 0 của người thật (`TaiXiuNetsAsync`, câu SQL như trên) với người đua của top ảo (`TaiXiuMd5VirtualTop` qua `TaiXiuMd5RankingRacers`, mục 13 "Top ảo"), lãi lớn trước, bằng nhau theo id, cắt 20 dòng. Người thật dùng số thật từ DB; người đua là tên đám đông. Cache: tên đám đông và cài đặt bot đọc lại khi có người hỏi xếp hạng và lần đọc trước đã quá 60 s (không đọc nền: cổng không ai mở xếp hạng thì không đọc gì; một lần đọc một lúc); đọc lỗi ⇒ chỉ người thật (không bao giờ bảng rỗng vì lỗi đọc người đua), lần hỏi sau 10 s đọc lại. Lỗi đọc lãi người thật vẫn như trước M4. `vgmn_100` không đổi |
 | Top (màu chat) | `GPM.getTopTXMd5` gọi `top_user_url?type=turnover&from=0&size=20&gid=vgmn_101` mỗi `2005` (GPM:859-891) | `top_user_url` không phục vụ (lối webcc tắt) ⇒ client không gọi. Không làm |
 | FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | Ảnh luật của ta (M6): bốn PNG ở `/faq/<ảnh>-<sha8>.png` (api, chỉ dây đời B). `popupFAQRemoteConfig` vẫn `{}` ⇒ nút hiện toast "Không thể kết nối đến máy chủ. Xin Thử lại!", vì hai bản client đang chạy không vẽ được ảnh FAQ từ xa nào (vá FAQ-1, mục 11 mục 3). Dòng config (M6.2 phần 2) chỉ gửi sau khi chủ phát hành bản có FAQ-1 |
 | `gameReplaceConfig.taiXiuMd5` | GRV:1-60 | Không gửi: mặc định của client đúng |
@@ -705,8 +711,9 @@ Phiếu B M2 (lead giao 17/12: "bàn ảo không tiền, không dòng DB", như 
 bot hay đám đông nào: phòng chỉ có tiền và chat của người chơi thật.
 
 **Khách.** Tên đám đông (người chơi loại 3, không thuộc bể đám đông nào: `TaiXiuMd5CrowdStore`) mà `CrowdNames` cho chỗ "Guests" của game
-2100. Số khách, thời gian ở, ngày, tỉ lệ cược và chat là dòng 2100 của cài đặt bot (V771; trang "Bot & bàn ảo"):
-- khách 150 lúc đông, ở 15 phút, ngày như các trang live; không ghế, không người đua;
+2100. Số khách, thời gian ở, ngày, tỉ lệ cược và chat là dòng 2100 của cài đặt bot (V771, V773; trang "Bot & bàn ảo"):
+- khách 2.000 lúc đông, ở 20 phút (V773, Phiếu B M4 18/12; V771: 150 khách, 15 phút), ngày như các trang live; không ghế;
+- 20 người đua cho top ảo (V773; V771: 0), mục "Top ảo" dưới đây;
 - 90 % khách cược mỗi ván;
 - chat bật, 900 câu/giờ, nói cả khi không ai xem.
 
@@ -748,8 +755,28 @@ Client tự cộng danh sách (TKP5:152-183) ⇒ tổng hai cửa và số tên 
 **Chat** (`TaiXiuMd5GuestChatter`, theo khuôn `TaiXiuClassicCrowdChatter`). Chỉ host giữ lease ván nói: một phòng, một giọng.
 - Câu vu vơ mỗi 3–6 s, do một khách đang ở bàn nói.
 - Khi phỉnh đầu của một khách xuống, 30 % khách đó gọi cửa mình, mỗi ván tối đa một lần.
-- Ngân sách cả phòng: `chat_per_hour` ÷ 60 câu/phút (V771: 15), dạng xô token.
+- Ngân sách cả phòng: `chat_per_hour` ÷ 60 câu/phút (V771: 15), dạng xô token. V773 giữ 900 câu/giờ: 2.000 khách không làm phòng nói quá
+  15 câu/phút, chỉ làm nhiều người nói hơn.
 - Câu ghi vào `game.chat_message` dưới id của khách (như đám đông của TX 100) và người kể gửi bằng `2008`.
+
+**Top ảo** (Phiếu B M4, lead duyệt 18/12, cách B; chủ: "Md5 cũng chưa có xếp hạng ảo"). `TaiXiuMd5VirtualTop` (Infrastructure, thuần) theo
+khuôn top ảo của Tài Xỉu Jackpot 327 (`TaiXiuC5JackpotVirtualTop`, cùng các con số); Api đọc qua `TaiXiuMd5RankingRacers` (mục 8).
+- **Người đua của một ngày nghiệp vụ**: tên đám đông `CrowdNames` cho chỗ "Racers" của 2100 ngày đó, theo cài đặt đang hiệu lực lúc ngày bắt
+  đầu (`racers` 20, V773). Người dẫn đầu kết thúc ngày trong khoảng `leader_least`–`leader_most` của ngày (V773: 200.000.000–800.000.000);
+  tổng của mỗi người lên dần trong ngày theo hình ngày của 2100 (`day_permille`, nhanh nhất buổi tối), bội 1.000. Tuần = tổng các ngày từ
+  thứ Hai. Ngày đã qua đứng yên như lúc hết ngày.
+- 🔴 **Giá phải trả**: người đua của một ngày **không là khách hay ghế của game nào trong ngày đó**, cũng không phải tên rảnh (`CrowdNames`: người đua của mọi top rút
+  theo ngày trước, ghế và khách chia trong phần tên còn lại, `CrowdUses.Placeable` ≥ 0,5). Mỗi ngày khoảng 20 tên (± căn bậc hai) rời bể
+  khách chung; top hiện tối đa 20.
+- **Từ ngày nào**: người đua vẽ theo cài đặt lúc ngày bắt đầu ⇒ top chỉ hiện từ **ngày nghiệp vụ sau** ngày V773 có hiệu lực. Ngày deploy
+  bảng vẫn chỉ có người thật. Đổi số người đua hay khoảng dẫn đầu cũng đợi tới ngày sau; số không bao giờ nhảy giữa ngày.
+- **Bật/tắt**: top hiện khi dòng 2100 của cài đặt hiệu lực *bây giờ* hiện bot (`visible`) và bật top (`top_on`): núm "Top ảo" hoặc ẩn bot
+  2100 trên trang "Bot & bàn ảo" tắt khi bản cài đặt có hiệu lực (Api thấy sau ≤ 60 s nữa). Công tắc compose `TaiXiu:Md5:Bots:Enabled` (mục "Công tắc") **không** tắt
+  top: nó là công tắc của host game, Api không đọc.
+- **Cài đặt Api theo**: Api đọc mọi bản cài đặt (cửa sổ 3.650 ngày), bỏ bản đã huỷ và bản có lỗi (`Problems()`) như host. Cửa sổ ngắn từng
+  làm mất bản host còn đang áp dụng khi bản mới hơn bị từ chối (bắt bằng bài test bản bị từ chối, 18/12).
+- 🔴 Số bịa **chỉ** có trong câu trả lời xếp hạng: không vào chat, lịch sử, chữ chạy sảnh, báo cáo hay bất kỳ dòng DB nào. Người thật giữ
+  đúng lãi thật của mình.
 
 **Tiền: không.** Khách không có `game.bet`, không có tài khoản sổ cái, không có bút toán. Nhà cái chỉ trả cược thật; MD5 không cân cửa
 nên tổng ảo không đổi đồng tiền nào. Bài `SocketGatewayTests.Tai_xiu_md5s_guests_show_in_every_total_and_in_the_sessions_detail_and_chat_and_write_no_bet_nor_ledger_entry`
@@ -764,3 +791,6 @@ chứng minh trên DB thật. Thẻ "Nhà cái" của trang quản trị (mục 
 **Đánh đổi.**
 - Tổng người chơi thấy lớn hơn tiền thật.
 - Hai host đọc tên ở hai lúc khác nhau có thể vẽ khác nhau ván đầu tiên sau khi đổi tên. Chỉ ảnh hưởng hiển thị.
+- V773 (2.000 khách): tổng mỗi cửa lúc đông kỳ vọng cỡ 0,74 tỉ (tính từ bảng phỉnh: ~594.000 mỗi lệnh × 1,38 lệnh × ~900 khách mỗi cửa; chưa
+  đo trên host). Chữ chạy sảnh gần như mỗi ván một khung đủ 5 tên MD5 (mục 3.11).
+- Top ảo: 20 tên mỗi ngày không làm khách ở đâu được (mục "Top ảo").
