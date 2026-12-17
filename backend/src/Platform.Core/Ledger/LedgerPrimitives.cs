@@ -85,6 +85,8 @@ public enum AccountKind : short
     KenoTwentyOfEightyRoundEscrow = 76,
     /// <summary>A Bát Môn round's escrow (gid 601, a family of its own: the Hitclub and Go88 vgmn_99): owned by its <c>game.batmon_round.id</c> (V750). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
     BatMonRoundEscrow = 77,
+    /// <summary>A Tam Hoa round's escrow (gid 602, a family of its own: the Hitclub and Go88 vgmn_89): owned by its <c>game.tamhoa_round.id</c> (V790). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
+    TamHoaRoundEscrow = 78,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -286,6 +288,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Bát Môn round (<c>game.batmon_round.id</c>, V750): each of its bet requests, its settlement or its void (the lead, 2026-12-17).</summary>
     public const short BatMonRound = 39;
+
+    /// <summary>A Tam Hoa round (<c>game.tamhoa_round.id</c>, V790): each of its bet requests, its settlement or its void (the lead, 2026-12-17).</summary>
+    public const short TamHoaRound = 40;
 }
 
 public static class MoneyLimits

@@ -41,9 +41,9 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
         Assert.Equal("table_hold", await db.ScalarAsync<string>($"SELECT name FROM ledger.transaction_kind WHERE code = {(short)TransactionKind.TableHold}"));
 
         // Every account kind of every migration (75: V581's house fund; 76: V690's Keno 20/80 round escrow; 77: V750's Bát Môn round
-        // escrow). A migration that adds an account kind changes this list in the same commit.
+        // escrow; 78: V790's Tam Hoa round escrow). A migration that adds an account kind changes this list in the same commit.
         Assert.Equal(
-            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,90,91",
+            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,90,91",
             await db.ScalarAsync<string>("SELECT string_agg(code::text, ',' ORDER BY code) FROM ledger.account_kind"));
 
         // The rake's sixteen pending accounts (measurement M1): open, empty, each where its shard's number says.

@@ -274,7 +274,7 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // Keno's (V240) are in game.keno_round, in Roulette's shape. Keno 2415's (V690) in game.keno_twenty_of_eighty_round, the same codes, numbered
     // per table (counter): its newest is the one opened last in any table (the highest id), and the next is due at its ends_at.
     // Bát Môn's (V750) in game.batmon_round, the same codes, numbered by counter (the client's sid); the next is due at its ends_at (moved
-    // 5 s later at the close when the round pops).
+    // 5 s later at the close when the round pops). Tam Hoa's (V790) in game.tamhoa_round, in Bát Môn's shape (its ends_at never moves).
     // Xì Dách's (V260) are in game.xidach_round, its codes told as these: 1 betting is open; 2 drawing and 3 the dealer's turn are
     // "closed" (everything dealt); 4 settled and 5 ended with nobody staked are settled; 6 voided. Its tables play at once, one of
     // them always, so its newest moves; betting closes at closes_at, and the next is due at its ends_at, or at its next step until then.
@@ -358,6 +358,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.batmon_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.tamhoa_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.qilin_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)

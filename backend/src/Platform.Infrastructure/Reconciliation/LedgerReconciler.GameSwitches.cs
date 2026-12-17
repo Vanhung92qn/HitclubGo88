@@ -38,7 +38,7 @@ public sealed class GameSwitchesReconciliation : IReconciliationCheckSet, IRecon
     // closed switch forgets nothing by leaving it out. Pha C's money table game.live_bet_round (V356) IS one, and is looked in.
     // Xì Dách's rounds (V260) are rows of game.xidach_round; Chắn's (V320) of game.chan_round.
     // Cờ Úp's rounds (V330) are rows of game.coup_round. Keno 2415's (V690) of game.keno_twenty_of_eighty_round. Bát Môn's (V750) of
-    // game.batmon_round.
+    // game.batmon_round. Tam Hoa's (V790) of game.tamhoa_round.
     private static readonly string ClosedSwitchSql = $$"""
         SELECT s.game_id::bigint,
                format('game %s has been closed by its switch for %s — by %s, at %s%s; it opens no round until it is opened again (game-switch %s open)',
@@ -64,6 +64,7 @@ public sealed class GameSwitchesReconciliation : IReconciliationCheckSet, IRecon
                 OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.keno_twenty_of_eighty_round AS kte WHERE kte.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.batmon_round AS bm WHERE bm.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.tamhoa_round AS th WHERE th.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xidach_round AS xd WHERE xd.game_id = s.game_id)
