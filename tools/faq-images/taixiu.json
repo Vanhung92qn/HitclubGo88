@@ -127,12 +127,12 @@
           "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:52-67"
         },
         {
-          "text": "Hũ nổ khi phiên ra **1-1-1** và số lần cược cửa Xỉu **chẵn**, hoặc ra **6-6-6** và số lần cược cửa Tài **chẵn**.",
-          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:19-43; repo:backend/src/Platform.Infrastructure/Games/Crowd/CrowdDisplay.cs:70-83; repo:docs/THIET-KE-HU.md:318-334"
+          "text": "Hũ nổ khi phiên ra **1-1-1** và số lần cược cửa Xỉu **chẵn**.",
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:30-33,42; repo:backend/src/Platform.Infrastructure/Games/Crowd/CrowdDisplay.cs:70-83; repo:docs/THIET-KE-HU.md:318-334"
         },
         {
-          "text": "Phiên nổ hũ cửa Tài ra **6-6-6**, cửa Xỉu ra **1-1-1**.",
-          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:11-17"
+          "text": "Hũ cũng nổ khi phiên ra **6-6-6** và số lần cược cửa Tài **chẵn**.",
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:35-38,42; repo:backend/src/Platform.Infrastructure/Games/Crowd/CrowdDisplay.cs:70-83; repo:docs/THIET-KE-HU.md:318-334"
         },
         {
           "text": "Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp: Tiền khớp × Tiền hũ ÷ Tổng tiền khớp cửa nổ. Cửa nổ vẫn được trả thưởng như thường.",

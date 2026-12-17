@@ -88,8 +88,10 @@ public sealed class TaiXiuRulesImageTests
 
     /// <summary>
     /// The jackpot's lines say the rule the close pops by (docs/THIET-KE-HU.md §13.8, the lead 2026-12-17): 1-1-1 with the bets on Xỉu
-    /// even, 6-6-6 with those on Tài even — each read against <see cref="TaiXiuClassicJackpotRule.GateByRule"/>, an odd count or the other
-    /// side's count popping nothing —; the split by the matched stake; and no line left saying only the house opens it.
+    /// even, 6-6-6 with those on Tài even, one line each as the clients' image has one bullet each — each read against
+    /// <see cref="TaiXiuClassicJackpotRule.GateByRule"/>, an odd count or the other side's count popping nothing —; no other line names
+    /// either pattern (the old "Tài 6-6-6, Xỉu 1-1-1" line told it without the parity); the split by the matched stake; and no line left
+    /// saying only the house opens it.
     /// </summary>
     [Fact]
     public void The_jackpot_lines_say_the_rule_it_pops_by()
@@ -99,9 +101,10 @@ public sealed class TaiXiuRulesImageTests
             .ToList();
         Assert.True(lines.Count >= 3, string.Join(" | ", lines));
 
-        var rule = Assert.Single(lines, line => line.Contains("**chẵn**", StringComparison.Ordinal));
-        Assert.Contains("ra **1-1-1** và số lần cược cửa Xỉu **chẵn**", rule, StringComparison.Ordinal);
-        Assert.Contains("ra **6-6-6** và số lần cược cửa Tài **chẵn**", rule, StringComparison.Ordinal);
+        var xiu = Assert.Single(lines, line => line.Contains("1-1-1", StringComparison.Ordinal));
+        Assert.Contains("ra **1-1-1** và số lần cược cửa Xỉu **chẵn**", xiu, StringComparison.Ordinal);
+        var tai = Assert.Single(lines, line => line.Contains("6-6-6", StringComparison.Ordinal));
+        Assert.Contains("ra **6-6-6** và số lần cược cửa Tài **chẵn**", tai, StringComparison.Ordinal);
         Assert.Equal((int)Side.Xiu, TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), taiBets: 1, xiuBets: 2));
         Assert.Null(TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), taiBets: 2, xiuBets: 3));
         Assert.Equal((int)Side.Tai, TaiXiuClassicJackpotRule.GateByRule(new Dice(6, 6, 6), taiBets: 4, xiuBets: 1));

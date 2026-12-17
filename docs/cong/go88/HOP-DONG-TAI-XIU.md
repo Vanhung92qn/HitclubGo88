@@ -428,9 +428,10 @@ chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T64
     100.000); cửa không ai đặt thì cửa kia được hoàn toàn bộ; tiền hoàn về ví lúc trả, thắng hay thua;
   - trả thưởng: gấp đôi phần khớp trừ phí 2% phần khớp, phí làm tròn xuống (khớp 10.000 ⇒ nhận 19.800); cửa thua mất phần khớp;
   - giới hạn: một cửa mỗi phiên, cộng dồn; tối thiểu 1.000 mỗi lần đặt; phiên lỗi hoàn toàn bộ;
-  - hũ: tăng theo tổng tiền khớp hai cửa; nổ khi phiên ra 1-1-1 và số lần cược cửa Xỉu chẵn, hoặc 6-6-6 và số lần cược cửa Tài chẵn
-    (`../../THIET-KE-HU.md` §13.8, từ Phiếu B M3 17/12; ảnh không nói tới nút nổ của admin); cửa Tài nổ ra 6-6-6, cửa Xỉu 1-1-1; tiền hũ
-    chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp, cửa nổ vẫn được trả như thường.
+  - hũ: tăng theo tổng tiền khớp hai cửa; nổ khi phiên ra 1-1-1 và số lần cược cửa Xỉu chẵn; cũng nổ khi ra 6-6-6 và số lần cược cửa
+    Tài chẵn — hai dòng, như hai gạch đầu dòng của ảnh client (`../../THIET-KE-HU.md` §13.8, từ Phiếu B M3 17/12; ảnh không nói tới nút
+    nổ của admin; câu cũ "phiên nổ hũ cửa Tài ra 6-6-6, cửa Xỉu ra 1-1-1" đã bỏ 17/12 vì trùng và thiếu "chẵn"); tiền hũ chia cho người
+    chơi cửa thắng theo tỷ lệ tiền cược được khớp, cửa nổ vẫn được trả như thường.
 - Kiểm: `TaiXiuRulesImageTests` ghim từng số (216 bộ xúc xắc, mặc định `TaiXiuOptions`, hai ví dụ qua `RoundRules.Resolve`) và các câu
   cân cửa; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest; `GenerationBFaqTests` kiểm cấu hình khi bật.
 - Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
