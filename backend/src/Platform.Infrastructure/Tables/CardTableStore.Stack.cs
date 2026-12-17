@@ -666,6 +666,13 @@ public sealed partial class CardTableStore
             return "the request does not name every seat of the deal once";
         }
 
+        // A round of the table stack is between its seats alone: the house pays nothing into it (docs/cong/go88/HOP-DONG-CAO-RUA.md
+        // §18.1, I3), and its postings have no leg for the house's capital.
+        if (request.HousePaid != 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"the house would pay {request.HousePaid} into a round of the table stack");
+        }
+
         Int128 nets = 0;
         Int128 rakes = 0;
         foreach (var seat in round.Seats)

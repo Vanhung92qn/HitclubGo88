@@ -567,13 +567,23 @@ public sealed partial class CardTableStore
             toLock.Add(round.RakePending);
         }
 
+        // What the house pays into a round comes from its capital, a singleton every house-banked game posts on: locked only by a
+        // settlement that posts on it, and last of all — its id is above every other (docs/cong/go88/HOP-DONG-CAO-RUA.md §18.3). A
+        // settlement the house pays nothing into neither reads nor locks it.
+        AccountId? house = null;
+        if (request.HousePaid > 0)
+        {
+            house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+            toLock.Add(house.Value);
+        }
+
         var (posted, outcome) = await PostAsync<SettledRound, SettleRefusal>(() => ledger.PostWithinLockedAsync(
                 SettleKey(request.RoundId),
                 TransactionKind.Settle,
                 ReferenceOf(request.RoundId),
                 SettleIntent(request),
                 toLock,
-                (context, balances, token) => SettleWorkAsync(context, balances, round, request, token),
+                (context, balances, token) => SettleWorkAsync(context, balances, round, request, house, token),
                 cancellationToken))
             .ConfigureAwait(false);
         if (posted is null)
@@ -593,9 +603,14 @@ public sealed partial class CardTableStore
         IReadOnlyDictionary<AccountId, long> balances,
         RoundFacts round,
         SettleRequest request,
+        AccountId? house,
         CancellationToken cancellationToken)
     {
-        if (SettlementBrake(round, request, balances) is { } failed)
+        // The most the house may pay into the round — its stake times its game's house_bonus_stakes (V761) — read in the transaction,
+        // and only by a settlement that says the house pays something: one that pays nothing reads and writes exactly what it did
+        // before the house could pay a round.
+        var houseMost = request.HousePaid == 0 ? 0 : await ReadHouseMostAsync(context, request.RoundId, cancellationToken).ConfigureAwait(false);
+        if (SettlementBrake(round, request, balances, houseMost) is { } failed)
         {
             // The contract's order: a round that is not this host's to settle is REFUSED, whatever its numbers; only a
             // round that is, and whose numbers do not add up, is invalid. The round's row is locked for the look, so
@@ -609,7 +624,7 @@ public sealed partial class CardTableStore
         var bySeat = request.Seats.ToDictionary(seat => seat.Seat);
         var written = new List<(int Seat, long PlayerId, long Hold)>(round.Seats.Length);
         (long Hold, int Dealt, int RakeBasisPoints)? moved = null;
-        await using (var settle = context.CreateCommand(SettleSql))
+        await using (var settle = context.CreateCommand(request.HousePaid == 0 ? SettleSql : HouseSettleSql))
         {
             settle.CommandTimeout = Seconds(MoneyStatement);
             settle.Parameters.Add(Bigint(request.RoundId));
@@ -627,6 +642,11 @@ public sealed partial class CardTableStore
             settle.Parameters.Add(Bigints(round.Seats.Select(seat => checked(balances[seat.Main] + seat.Hold + bySeat[seat.Seat].Net))));
             settle.Parameters.Add(Integers(round.Seats.Select(seat => bySeat[seat.Seat].Turns)));
             settle.Parameters.Add(Integers(round.Seats.Select(seat => bySeat[seat.Seat].MachineTurns)));
+            if (request.HousePaid != 0)
+            {
+                settle.Parameters.Add(Bigint(request.HousePaid));
+            }
+
             await using var reader = await settle.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -666,16 +686,26 @@ public sealed partial class CardTableStore
             postings.Add(new Posting(round.RakePending, request.Rake));
         }
 
+        if (request.HousePaid > 0)
+        {
+            postings.Add(new Posting(house ?? throw new InvalidOperationException("The house pays into a round whose settlement did not lock its capital."), -request.HousePaid));
+        }
+
         return postings;
     }
 
     // $1 round · $2 slot · $3 epoch · $4 incarnation · $5 collected · $6 rake · $7 record format · $8 record · $9 seats ·
     // $10 nets · $11 rakes · $12 balances after · $13 turns · $14 machine turns.
-    private static readonly string SettleSql = $"""
+    private static readonly string SettleSql = SettleStatement(house: false);
+
+    // The same, for a round the house pays into: $15 what it pays, written to the round (V761).
+    private static readonly string HouseSettleSql = SettleStatement(house: true);
+
+    private static string SettleStatement(bool house) => $"""
         WITH moved AS (
             UPDATE game.card_round AS r
                SET status = {(short)CardRoundStatus.Settled}, ended_at = clock_timestamp(),
-                   collected = $5, rake = $6, record_format = $7, record = $8
+                   collected = $5, rake = $6, record_format = $7, record = $8{(house ? ", house_paid = $15" : "")}
              WHERE r.id = $1 AND r.status = {(short)CardRoundStatus.Playing}
                AND r.host_slot = $2 AND r.host_epoch = $3 AND {Fence("$2", "$3", "$4")}
             RETURNING r.id, r.hold, r.dealt, r.rake_bp
@@ -697,7 +727,8 @@ public sealed partial class CardTableStore
     /// THE BRAKE of a settlement (<see cref="ITableMoney.SettleAsync"/>): null when every line holds, or which line does
     /// not — for the log, never a card. Pure: the round's facts, the request, the balances the lock found.
     /// </summary>
-    private static string? SettlementBrake(RoundFacts round, SettleRequest request, IReadOnlyDictionary<AccountId, long> balances)
+    /// <param name="houseMost">The most the house may pay into the round (<see cref="ReadHouseMostAsync"/>); 0 when the request says it pays nothing.</param>
+    private static string? SettlementBrake(RoundFacts round, SettleRequest request, IReadOnlyDictionary<AccountId, long> balances, long houseMost)
     {
         if (request.Seats.IsDefault
             || request.Seats.Length != round.Seats.Length
@@ -735,9 +766,18 @@ public sealed partial class CardTableStore
             return string.Create(CultureInfo.InvariantCulture, $"the rake {request.Rake} is not the sum of the seats' rake, {rakes}");
         }
 
-        if (nets + request.Rake != 0)
+        // What the house pays into the round is within what the round's game lets it pay — nothing, at every game but those it pays
+        // into — and it is what the nets and the rake sum to (docs/cong/go88/HOP-DONG-CAO-RUA.md §18.1, I1-I2).
+        if (request.HousePaid < 0 || request.HousePaid > houseMost)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"the nets and the rake sum to {nets + request.Rake}, not to zero");
+            return string.Create(CultureInfo.InvariantCulture, $"the house would pay {request.HousePaid}, not within 0 and {houseMost}, the most the round's game lets it pay");
+        }
+
+        if (nets + request.Rake != request.HousePaid)
+        {
+            return request.HousePaid == 0
+                ? string.Create(CultureInfo.InvariantCulture, $"the nets and the rake sum to {nets + request.Rake}, not to zero")
+                : string.Create(CultureInfo.InvariantCulture, $"the nets and the rake sum to {nets + request.Rake}, not to the {request.HousePaid} the house pays");
         }
 
         // The rake's base is what the request SAYS — never worked out from the nets, which cannot say it — within what
@@ -774,7 +814,11 @@ public sealed partial class CardTableStore
         }
 
         text.Append(CultureInfo.InvariantCulture, $"|collected {request.Collected}|rake {request.Rake}|format {request.RecordFormat}");
-        return text.Append("|record ").Append(Convert.ToHexString(SHA256.HashData(request.Record.Span))).ToString();
+        text.Append("|record ").Append(Convert.ToHexString(SHA256.HashData(request.Record.Span)));
+
+        // Said only when there is something to say: a settlement the house pays nothing into states, byte for byte, what it stated
+        // before the house could pay a round — the intent of a key already used never changes.
+        return request.HousePaid != 0 ? text.Append(CultureInfo.InvariantCulture, $"|house {request.HousePaid}").ToString() : text.ToString();
     }
 
     private async Task<ImmutableArray<SettledSeat>> ReadSettledAsync(long roundId, CancellationToken cancellationToken)
@@ -1192,6 +1236,22 @@ public sealed partial class CardTableStore
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
             ? ((CardRoundStatus)reader.GetInt16(0), reader.GetBoolean(1))
+            : throw new InvalidOperationException($"Round {roundId} was read before its transaction and is not there in it: a round is never deleted.");
+    }
+
+    /// <summary>
+    /// The most the house may pay into a round: its stake times its game's <c>house_bonus_stakes</c> (V761) — read inside the
+    /// settlement's transaction. The stake is fixed once the round exists (V013's transition trigger); a game's bound changes
+    /// only by a migration.
+    /// </summary>
+    private static async Task<long> ReadHouseMostAsync(LedgerTransactionContext context, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = context.CreateCommand(
+            "SELECT r.stake * g.house_bonus_stakes FROM game.card_round AS r JOIN game.card_game AS g ON g.game_id = r.game_id WHERE r.id = $1");
+        command.CommandTimeout = Seconds(MoneyStatement);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long most
+            ? most
             : throw new InvalidOperationException($"Round {roundId} was read before its transaction and is not there in it: a round is never deleted.");
     }
 

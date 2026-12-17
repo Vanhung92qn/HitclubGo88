@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework pack (snapshot, start policy, table list, undealt narration); REVISION 4 on 2026-10-27, the p6-framework-2 pack (the table stack: TableRules.BuyIn, DealRequest.Chips, SeatPayout.Chips; Moved.MachineMovesAlsoFor; TableListing.EveryTable); REVISION 5 on 2026-10-29 (BuyInRules.DealtFromStakes, for Poker's big blind). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework pack (snapshot, start policy, table list, undealt narration); REVISION 4 on 2026-10-27, the p6-framework-2 pack (the table stack: TableRules.BuyIn, DealRequest.Chips, SeatPayout.Chips; Moved.MachineMovesAlsoFor; TableListing.EveryTable); REVISION 5 on 2026-10-29 (BuyInRules.DealtFromStakes, for Poker's big blind); REVISION 6 on 2026-12-17 by the lead's decision (the house-paid leg: TableRules.HouseBonusStakes, RoundEnd.HousePaid, additive, default 0 - docs/cong/go88/HOP-DONG-CAO-RUA.md section 18). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
 // The code of backend/src/Platform.GameHost/Tables/Abstractions/TableGame.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -25,7 +25,8 @@ internal sealed record TableRules(
     int RakeBasisPoints,
     TimeSpan ResultDisplay,
     TableListing Listing,
-    BuyInRules? BuyIn = null);
+    BuyInRules? BuyIn = null,
+    int HouseBonusStakes = 0);
 internal sealed record BuyInRules(int LeastStakes, int MostStakes, int DealtFromStakes = 1);
 internal abstract record StartPolicy
 {
@@ -106,4 +107,5 @@ internal sealed record RoundEnd(
     TimeSpan ResultPhase,
     RoundRecord Record,
     object? Memory,
-    IRoundResult Result);
+    IRoundResult Result,
+    long HousePaid = 0);

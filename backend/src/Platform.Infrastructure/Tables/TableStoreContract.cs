@@ -731,7 +731,10 @@ public readonly record struct SeatSettlement(int Seat, long Net, long Rake, int 
 
 /// <summary>Everything a settlement states. All of it is its intent — the record by its SHA-256.</summary>
 /// <param name="Host">The claim of the host that played the round.</param>
-/// <param name="Seats">Every seat the hold named, once. Σ Net + <paramref name="Rake"/> = 0. A net is of either sign whoever the seat is.</param>
+/// <param name="Seats">
+/// Every seat the hold named, once. Σ Net + <paramref name="Rake"/> = <paramref name="HousePaid"/> (0 but in a round the house pays
+/// into). A net is of either sign whoever the seat is.
+/// </param>
 /// <param name="Collected">
 /// THE RAKE'S BASE, as the game said it: what the rake was taken from. Written to the round as it is — the store never
 /// derives it from the nets, which cannot say it (a seat that went out first may end below zero; what the seats below
@@ -745,6 +748,13 @@ public readonly record struct SeatSettlement(int Seat, long Net, long Rake, int 
 /// </param>
 /// <param name="RecordFormat">How <paramref name="Record"/> is encoded.</param>
 /// <param name="Record">The deal, every move, which moves the machine made: written here, when all of it is public.</param>
+/// <param name="HousePaid">
+/// What the HOUSE pays into the round from its capital (<c>AccountKind.HouseCapital</c>), in this settlement's transaction —
+/// Cào Rùa's bonus of J♥ Q♥ K♥; in the receiving seat's net, no part of <paramref name="Collected"/>. 0 ≤ HousePaid ≤ the
+/// round's stake × its game's <c>house_bonus_stakes</c> (V761), and 0 for a round of the table stack. Written to the round
+/// (<c>house_paid</c>). 0 — every game but those the house pays into — leaves the settlement, its locks, its postings and its
+/// intent exactly as they were before the field existed.
+/// </param>
 public sealed record SettleRequest(
     SlotClaim Host,
     long RoundId,
@@ -752,7 +762,8 @@ public sealed record SettleRequest(
     long Collected,
     long Rake,
     short RecordFormat,
-    ReadOnlyMemory<byte> Record);
+    ReadOnlyMemory<byte> Record,
+    long HousePaid = 0);
 
 /// <summary>A seat's row of a settled round, read back after the COMMIT.</summary>
 /// <param name="BalanceAfter">

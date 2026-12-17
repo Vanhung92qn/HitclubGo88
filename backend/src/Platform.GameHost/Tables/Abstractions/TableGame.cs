@@ -86,6 +86,12 @@ internal interface ITableGame
 /// a seat buys chips (cmd 699, served by the frame), is dealt in when it has <see cref="BuyInRules.DealtFromStakes"/>
 /// stakes of them at least, and keeps what it has across rounds; <see cref="ITableGame.HoldFor"/> is never asked.
 /// </param>
+/// <param name="HouseBonusStakes">
+/// The most the HOUSE may pay into one round of the game, in stakes of its table (<see cref="RoundEnd.HousePaid"/>): 0 for
+/// every game whose rounds the house pays nothing — all but Cào Rùa (3: its bonus of J♥ Q♥ K♥). The same number as the
+/// game's row of <c>game.card_game</c> (<c>house_bonus_stakes</c>, V761), which the store and the database hold a round to.
+/// Only a game held per round has one: a table stack's round is never paid by the house.
+/// </param>
 internal sealed record TableRules(
     ImmutableArray<int> TableSizes,
     ImmutableArray<long> Stakes,
@@ -95,7 +101,8 @@ internal sealed record TableRules(
     int RakeBasisPoints,
     TimeSpan ResultDisplay,
     TableListing Listing,
-    BuyInRules? BuyIn = null);
+    BuyInRules? BuyIn = null,
+    int HouseBonusStakes = 0);
 
 /// <summary>
 /// How a seat buys its chips at a table of the table stack (docs/THIET-KE-VI-BAN.md §3 T1), in stakes of the table. The
@@ -385,7 +392,8 @@ internal interface IRoundResult
 
 /// <summary>A finished round.</summary>
 /// <param name="Seats">
-/// Every seat of the deal, once. Σ Net + <paramref name="Rake"/> = 0, and no Net is below −what its seat brought
+/// Every seat of the deal, once. Σ Net + <paramref name="Rake"/> = <paramref name="HousePaid"/> (0 but in a round the house
+/// pays into), and no Net is below −what its seat brought
 /// (<see cref="DealRequest.Chips"/>: the hold). A net is of either sign WHOEVER the seat is — the seat that went out first
 /// too (Tiến Lên: a winner that was chopped ends below zero).
 /// </param>
@@ -401,6 +409,12 @@ internal interface IRoundResult
 /// </param>
 /// <param name="ResultPhase">How long the table shows the result before it may deal again: at least the client's own display of it.</param>
 /// <param name="Memory">What the game wants back at this table's next deal (<see cref="DealRequest.Memory"/>).</param>
+/// <param name="HousePaid">
+/// What the HOUSE pays into the round, from its capital, in the round's own settlement (Cào Rùa: the bonus of J♥ Q♥ K♥) —
+/// in the receiving seat's Net, no part of <paramref name="Collected"/>: it pays no rake. 0 ≤ HousePaid ≤
+/// <see cref="TableRules.HouseBonusStakes"/> × the table's stake; 0 for every game whose rounds the house pays nothing, and
+/// then Σ Net + Rake = 0 as ever. The frame checks it, the store's brake again, the database a third time (V761).
+/// </param>
 internal sealed record RoundEnd(
     ImmutableArray<SeatResult> Seats,
     long Collected,
@@ -408,4 +422,5 @@ internal sealed record RoundEnd(
     TimeSpan ResultPhase,
     RoundRecord Record,
     object? Memory,
-    IRoundResult Result);
+    IRoundResult Result,
+    long HousePaid = 0);

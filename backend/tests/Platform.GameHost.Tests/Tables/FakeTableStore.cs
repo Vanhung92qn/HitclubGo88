@@ -91,6 +91,9 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
     /// <summary>What the house's rake account received.</summary>
     public long HouseRake { get; private set; }
 
+    /// <summary>The house's capital: what it paid into rounds (Cào Rùa's bonus) takes it below zero, as the ledger's may go.</summary>
+    public long HouseCapital { get; private set; }
+
     /// <summary>
     /// While set, every call of a round's money waits for <see cref="Gate"/>'s release before it does anything — the
     /// database is slow. <see cref="Arrived"/> completes when a call reaches the gate.
@@ -226,8 +229,8 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
 
     public long StackOf(long playerId) => _accounts[playerId].Stack;
 
-    /// <summary>Every coin the store knows of: players' main balances and table stacks, and the house's rake.</summary>
-    public long Total => _accounts.Values.Sum(account => account.Main + account.Stack) + HouseRake;
+    /// <summary>Every coin the store knows of: players' main balances and table stacks, the house's rake and its capital.</summary>
+    public long Total => _accounts.Values.Sum(account => account.Main + account.Stack) + HouseRake + HouseCapital;
 
     public void SetMain(long playerId, long main) => _accounts[playerId] = _accounts[playerId] with { Main = main, Sequence = _accounts[playerId].Sequence + 1 };
 
@@ -947,7 +950,8 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         }
 
         if (!request.Seats.Select(seat => seat.Seat).Order().SequenceEqual(round.Seats.Select(seat => seat.Seat).Order())
-            || request.Seats.Sum(seat => seat.Net) + request.Rake != 0
+            || request.HousePaid < 0
+            || request.Seats.Sum(seat => seat.Net) + request.Rake != request.HousePaid
             || request.Seats.Sum(seat => seat.Rake) != request.Rake
             || request.Seats.Any(seat => seat.Net < -round.Hold || seat.Rake < 0)
             || round.Seats.Any(seat => _accounts[seat.PlayerId].Stack < round.Hold)
@@ -978,6 +982,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         }
 
         HouseRake += request.Rake;
+        HouseCapital -= request.HousePaid;
         var transaction = ++_lastTransaction;
         _keys[key] = request;
         _rounds[request.RoundId] = round with { Status = CardRoundStatus.Settled, Settled = settled.ToImmutable(), EndTransaction = transaction, Collected = request.Collected };
@@ -992,6 +997,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
     {
         var chips = round.FundsAtHold.ToDictionary(seat => seat.Seat, seat => seat.Chips);
         if (!request.Seats.Select(seat => seat.Seat).Order().SequenceEqual(round.Seats.Select(seat => seat.Seat).Order())
+            || request.HousePaid != 0
             || request.Seats.Sum(seat => seat.Net) + request.Rake != 0
             || request.Seats.Sum(seat => seat.Rake) != request.Rake
             || request.Seats.Any(seat => seat.Net < -chips[seat.Seat] || seat.Rake < 0)

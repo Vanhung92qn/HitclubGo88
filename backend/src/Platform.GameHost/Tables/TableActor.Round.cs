@@ -788,9 +788,9 @@ internal sealed partial class TableActor
 
     /// <summary>
     /// A round's end as the settlement will take it, checked here first: every seat of the deal once, no seat losing
-    /// more than its hold, the nets and the rake summing to nothing — and the house taking no more of the rake's base
-    /// than the round's own rate. The store's brake and the table's constraints check the same again; here a wrong end
-    /// stops before any of it is sent.
+    /// more than its hold, the nets and the rake summing to what the house pays into the round — nothing but where its game
+    /// lets the house pay, and within that — and the house taking no more of the rake's base than the round's own rate. The
+    /// store's brake and the table's constraints check the same again; here a wrong end stops before any of it is sent.
     /// </summary>
     /// <remarks>
     /// THE RAKE'S BASE is the game's to SAY (<see cref="RoundEnd.Collected"/>), and nothing here works it out from the
@@ -819,9 +819,17 @@ internal sealed partial class TableActor
             rake = checked(rake + seat.RakePaid);
         }
 
-        if (end.Rake != rake || checked(sum + rake) != 0)
+        // What the house pays into the round (Cào Rùa's bonus) is within its game's bound, and only a round held per round has
+        // any: a table stack's round is between its seats alone (docs/cong/go88/HOP-DONG-CAO-RUA.md §18.1, I2-I3).
+        var housePays = _buyIn is null ? (Int128)_game.Rules.HouseBonusStakes * _stake : 0;
+        if (end.HousePaid < 0 || end.HousePaid > housePays)
         {
-            throw new InvalidOperationException("A round's end does not balance: its nets and its rake must sum to zero.");
+            throw new InvalidOperationException("A round's end has the house pay below zero, or above what its game lets the house pay a round.");
+        }
+
+        if (end.Rake != rake || checked(sum + rake) != end.HousePaid)
+        {
+            throw new InvalidOperationException("A round's end does not balance: its nets and its rake must sum to what the house pays into it.");
         }
 
         // The base is within what the OTHER seats brought: Σ of the deal − the least of it ((seats − 1) × hold, holding per round).
@@ -1027,7 +1035,8 @@ internal sealed partial class TableActor
                 end.Collected,
                 end.Rake,
                 end.Record.Format,
-                end.Record.Bytes);
+                end.Record.Bytes,
+                end.HousePaid);
 
             var began = Now;
             _inDoubt = true;
