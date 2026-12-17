@@ -592,6 +592,45 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck BatMonRoundGotWhatItsWheelsSay = new(nameof(BatMonRoundGotWhatItsWheelsSay));
 
+    /// <summary>A Tam Hoa round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-TAM-HOA.md §8.2).</summary>
+    public static readonly ReconciliationCheck TamHoaEndedRoundEscrowIsEmpty = new(nameof(TamHoaEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Tam Hoa round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck TamHoaLiveRoundEscrowHoldsItsBets = new(nameof(TamHoaLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Tam Hoa position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck TamHoaPositionsEqualTheirBets = new(nameof(TamHoaPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Tam Hoa round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's. And the other way:
+    /// a round's transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck TamHoaRoundPaidEachPlayerItsReturn = new(nameof(TamHoaRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// A popped Tam Hoa jackpot shared every player that bet its gate, each with all it staked there, and no one else (docs/THIET-KE-HU.md
+    /// §5; as <see cref="BatMonPopSharedEveryWalletOnItsGate"/>) — read while its round is recent. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck TamHoaPopSharedEveryWalletOnItsGate = new(nameof(TamHoaPopSharedEveryWalletOnItsGate));
+
+    /// <summary>
+    /// 🔴 A settled Tam Hoa round of the draw (result_source 1) shows the result its hash was made of: '#&lt;counter&gt;{&lt;result shown&gt;}&lt;key&gt;'
+    /// hashes to the md5 its open published (docs/cong/go88/HOP-DONG-TAM-HOA.md §7). A round a lever chose is skipped by its mark alone
+    /// (result_source 2, 3, 4), never by the result it shows (the lead, 2026-12-17): a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck TamHoaRoundOfTheDrawKeepsItsCommitment = new(nameof(TamHoaRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>No Tam Hoa round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck TamHoaGameKeepsItsSchedule = new(nameof(TamHoaGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Tam Hoa round settled lately stores as its return is what the game's rules give for its bets and the gate the
+    /// round showed (2.94 times the stake on it): the other checks compare the money with the stored returns; only this one says whether those
+    /// returns are the result's.
+    /// </summary>
+    public static readonly ReconciliationCheck TamHoaRoundGotWhatItsResultSays = new(nameof(TamHoaRoundGotWhatItsResultSays));
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 

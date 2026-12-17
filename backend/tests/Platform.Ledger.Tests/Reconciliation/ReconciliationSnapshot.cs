@@ -123,6 +123,14 @@ BatMonRoundPaidEachPlayerItsReturn
 BatMonPopSharedEveryWalletOnItsGate
 BatMonGameKeepsItsSchedule
 BatMonRoundGotWhatItsWheelsSay
+TamHoaEndedRoundEscrowIsEmpty
+TamHoaLiveRoundEscrowHoldsItsBets
+TamHoaPositionsEqualTheirBets
+TamHoaRoundPaidEachPlayerItsReturn
+TamHoaPopSharedEveryWalletOnItsGate
+TamHoaRoundOfTheDrawKeepsItsCommitment
+TamHoaGameKeepsItsSchedule
+TamHoaRoundGotWhatItsResultSays
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -312,6 +320,14 @@ ad2e1c31550f WITH recent AS (SELECT r.id
 88fa644a62e7 WITH recent AS (SELECT r.id
 4df2cd242071 SELECT r.id,
 993258d5fead SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
+2d527adf0882 SELECT r.id,
+47739690a4cd SELECT r.id,
+7df22f2af1bf WITH recent AS (SELECT r.id
+9e6e7a078b97 WITH recent AS (SELECT r.id
+b7e6302b74fe WITH recent AS (SELECT r.id
+9464228f5635 WITH recent AS (SELECT r.id
+1ebc300539cd SELECT r.id,
+9529871af18a SELECT r.id, coalesce(r.result, 0), p.player_id, coalesce(p.returned, -1)
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -370,7 +386,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-c1013dec71cd SELECT s.game_id::bigint,
+c19c1bd10e28 SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 4adc82e4231b WITH horizon AS (
 4c1197473b5f SELECT s.id,
@@ -536,6 +552,14 @@ StatisticsMatchCompactedLedger books
 StatisticsMatchRoundRows books
 TaiXiuPopSharedEveryRealPlayerOnItsSide books
 TaiXiuRulePopMatchesItsRound books
+TamHoaEndedRoundEscrowIsEmpty books
+TamHoaGameKeepsItsSchedule operational
+TamHoaLiveRoundEscrowHoldsItsBets books
+TamHoaPopSharedEveryWalletOnItsGate books
+TamHoaPositionsEqualTheirBets books
+TamHoaRoundGotWhatItsResultSays books
+TamHoaRoundOfTheDrawKeepsItsCommitment books
+TamHoaRoundPaidEachPlayerItsReturn books
 TransactionHasAtLeastTwoEntries books
 TransactionSumsToZeroPerAsset books
 TrenDuoiEndedEscrowIsEmpty books
