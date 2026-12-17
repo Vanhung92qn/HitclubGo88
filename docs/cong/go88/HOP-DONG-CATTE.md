@@ -110,21 +110,24 @@ Ba kiểu (ẢNH), số `wcr` của client (CC:1159-1192: hiệu ứng 1 = bài 
 | 3 | tứ quý | 4 lá cùng giá trong 6 lá |
 
 Có người ăn trắng ⇒ ván kết ngay lúc chia: không đánh vòng nào, không có `1800`, chỉ `1801` dạng ăn trắng (§7.3). Người ăn trắng ăn
-**12 × cược của mỗi người còn lại**. Nhiều người cùng ăn trắng: câu hỏi Q3.
+**12 × cược của mỗi người còn lại**. Nhiều người cùng ăn trắng (lead chốt, Q3): kiểu cao hơn thắng (tứ quý 3 > đồng chất 2 > nhỏ hơn 6 1);
+cùng kiểu thì người gần người đi đầu hơn theo thứ tự lượt; chỉ dòng người thắng mang `wcr`. Client vẽ được nhiều hiệu ứng ăn trắng cùng
+lúc (CC:1159-1192 nhân bản nút hiệu ứng khi nút đầu đang chạy) và coi mọi dòng `mX > 0` là thắng (CC:527-533), nên một người thắng là đủ
+cho màn.
 
 ### 4.3 Vòng 1–4 (vòng tùng)
 
 - Người đi đầu đánh **ngửa** một lá bất kỳ (`1803`). Không được thiệp khi đi đầu (client ẩn nút thiệp khi vòng chưa có lá, CC:669-676).
 - Người sau, mỗi người một lá: **đánh ngửa** (`1803`, "Bắt") chỉ khi lá cùng chất với lá đi đầu và **lớn hơn mọi lá ngửa** đang có
-  trong vòng (CC:691-705); hoặc **thiệp** (`1804`) một lá bất kỳ, úp. Client cho thiệp cả khi bắt được (CC:693-695; câu hỏi Q4).
+  trong vòng (CC:691-705); hoặc **thiệp** (`1804`) một lá bất kỳ, úp. Client cho thiệp cả khi bắt được (CC:693-695); lead chốt: cho (Q4).
 - **Tùng** của vòng = lá ngửa lớn nhất (cùng chất lá đi đầu). Chủ tùng đi đầu vòng sau và được tính một tùng.
 
 ### 4.4 Văng tùng, cháy A
 
 - Hết vòng 4, ai **không có tùng nào** là văng tùng [SUY: ẢNH "úp bài cả 4 vòng chơi"; lá ngửa bị bắt cũng bị client lật úp, CC:289-296
   — nên "úp cả 4 vòng" = không giữ được tùng nào]. Người văng không chơi vòng 5, 6 (client khoá bài của mình, CC:195-203).
-- Người văng thua **8 × cược**, cộng **2 × cược cho mỗi lá A còn giữ** (cháy A). "Còn giữ" là hai lá còn trên tay sau vòng 4 hay cả 6
-  lá được chia: câu hỏi Q1.
+- Người văng thua **8 × cược**, cộng **2 × cược cho mỗi lá A còn giữ** (cháy A): lá A trong hai lá còn trên tay sau vòng 4; lá A đã thiệp
+  thì không còn giữ (lead chốt, Q1).
 - Chỉ còn **một** người không văng ⇒ người đó thắng ngay, không có vòng 5, 6 (client: CC:407-419, hiệu ứng "GietTung" CC:443-450).
 
 ### 4.5 Vòng 5 (trưng)
@@ -146,12 +149,11 @@ Người thắng `W`; mỗi người còn lại `L` trả `W` (cược = mức c
 | Cách kết | `L` trả |
 |---|---|
 | Ăn trắng | 12 × cược |
-| `L` văng tùng | 8 × cược + 2 × cược × số lá A còn giữ (Q1) |
-| `L` thua ở vòng 6 | (6 − số tùng của `L`) × cược (số tùng đếm vòng 1–4 hay 1–5: câu hỏi Q2) |
+| `L` văng tùng | 8 × cược + 2 × cược × số lá A **còn trên tay sau vòng 4** (Q1) |
+| `L` thua ở vòng 6 | (6 − số tùng của `L` ở vòng 1–4) × cược (Q2) |
 
-`W` nhận tổng, trừ phế 2 % (§2). Lỗ lớn nhất của một ghế: 12 × cược nếu A đếm trên tay sau vòng 4 (văng 8 + 2 lá A × 2); 14 × cược
-nếu đếm cả 6 lá (tối đa 3 lá A — 4 lá A đã là tứ quý ăn trắng). Khung giữ đúng số đó mỗi ghế (`HoldFor`), một bài kiểm chạm đúng mức
-(§16 C1).
+`W` nhận tổng, trừ phế 2 % (§2). Lỗ lớn nhất của một ghế: **12 × cược** — văng với hai lá A
+trên tay (8 + 2 × 2), bằng thua ăn trắng (12). Khung giữ đúng số đó mỗi ghế (`HoldFor`), một bài kiểm chạm đúng mức (§16 C1).
 
 ### 4.8 Hết giờ — nước máy [ĐỊNH NGHĨA]
 
@@ -253,7 +255,7 @@ Khung chung dựng `202` (`TableFrames.Snapshot`); Catte thêm:
 - `dCs` [ĐỊNH NGHĨA]: một lá đánh ra ghi mã khi **trên màn của người chơi lúc đó nó còn ngửa**: tùng đã ăn của vòng 1–4, lá ngửa lớn nhất
   của vòng đang đánh, mọi lá vòng 5. Lá bị bắt (client đã lật úp, CC:289-296) và lá thiệp ghi `-1` — kể cả trên dòng của chính mình
   (màn của chính họ cũng úp lá đó, CC:217-224). Lá ngửa đã từng công khai nên gửi mã cũng không lộ gì; chọn "như màn" để ảnh chụp không
-  hiện hơn lúc chơi (câu hỏi Q12).
+  hiện hơn lúc chơi (lead chốt "như màn", Q12).
 - Client dựng lại vòng đang đánh từ lá cuối của các ghế đã đánh nhiều hơn ghế tới lượt và có mã ≥ 0 (CC:994-1001): đủ cho kiểm "bắt
   được" vì lá ngửa lớn nhất có trong đó.
 - `rmT` = thời gian còn lại của lượt trừ biên (§13), không âm.
@@ -287,15 +289,19 @@ riêng [ĐO: `grep mgs` trên CC: 0 dòng] ⇒ một popup của phần chung. C
 | `1801` `c` | lá thứ sáu của người chơi vòng 6 (xổ) | cả bàn, sau quyết toán |
 | `1801` `cs` | 6 lá mọi ghế khi ăn trắng | cả bàn, sau quyết toán |
 
-Không bao giờ lộ: lá thiệp (trừ cho chính người thiệp), hai lá còn lại của người văng, bài của ai trước khi xổ. Não bot nhận đúng các
-khung trên của ghế nó (`CLAUDE.md` rule 17).
+Không bao giờ lộ **trên dây**: lá thiệp (trừ cho chính người thiệp), hai lá còn lại của người văng, bài của ai trước khi xổ.
+
+Bot (lead chốt, theo chủ dự án 2026-10-31): não "Siêu cao thủ" của game bài **nhìn bài thật của mọi ghế** trong tiến trình
+(`ITableRound.ViewOf` → `IMachineWatch.SeeTruth`) và biết "nhả" (`RoundIntent.Give`), như mọi game bài đang có
+(`docs/THIET-KE-BOT-GAME-BAI.md` §4.9 phần F; `docs/TINH-NANG-CHO-PHEP.md`). Đây là chỗ cố ý vượt rule 17; phần bảo mật của rule 17 giữ:
+không lá úp nào ra socket thật.
 
 Chốt (§16 C4): ở bàn thật, mỗi socket chỉ thấy mã của bài mình cộng các lá đã công khai tới thời điểm đó; quét **mọi** khung gửi tới
 từng socket. Đột biến: chép `iGC` vào khung `AllExcept` ⇒ đỏ; gửi `cs` của ghế khác ở `202` ⇒ đỏ; gửi `c` cho người văng ⇒ đỏ.
 
 ## 12. Tiền
 
-- Giữ theo ván: lúc chia khung giữ `HoldFor(cược, số ghế)` = 12 × cược mỗi ghế (14 nếu Q1 chọn "cả 6 lá"); quyết toán cả ván một giao
+- Giữ theo ván: lúc chia khung giữ `HoldFor(cược, số ghế)` = 12 × cược mỗi ghế (Q1); quyết toán cả ván một giao
   dịch (`RoundEnd`: Σ ròng + phế = 0, không ghế nào âm quá phần giữ, `Collected` = tổng người thua trả). Ghế có số dư dưới phần giữ thì
   không được chia (khung).
 - Sổ cái, tài khoản, kiểu tham chiếu: của bàn bài chung (V013). **Không** kiểu tài khoản / tham chiếu mới; **không** bộ đối soát riêng:
@@ -339,13 +345,13 @@ Họ mới **`Catte`** (một bản ⇒ mã ở tầng họ, `CLAUDE.md` §2). M
 | # | Bước | Verify | Đột biến |
 |---|---|---|---|
 | C0 | Hợp đồng này; dòng 5003 ở `docs/cong/README.md` §5; dòng thuật ngữ cuối `docs/THUAT-NGU.md` (đi cùng commit mã đầu tiên) | `python -B tools/doc_refs.py` sạch | — |
-| C1 | Luật thuần `backend/src/Games.Catte` + `tests/Games.Catte.Tests`: chia, ăn trắng 3 kiểu, nước hợp lệ từng vòng, tùng, văng, vòng 5, 6, quyết toán, `MaximumLoss` | bài kiểm từng luật §4 + chạy ngẫu nhiên hàng vạn ván (Σ = 0, lỗ ≤ phần giữ, ván nào cũng kết); `MaximumLossTests` chạm đúng 12× (hoặc 14×) | bỏ điều kiện cùng chất ⇒ đỏ; phần giữ 11× ⇒ đỏ; tính văng 7× ⇒ đỏ; ăn trắng bỏ kiểu "nhỏ hơn 6" ⇒ đỏ |
+| C1 | Luật thuần `backend/src/Games.Catte` + `tests/Games.Catte.Tests`: chia, ăn trắng 3 kiểu, nước hợp lệ từng vòng, tùng, văng, vòng 5, 6, quyết toán, `MaximumLoss` | bài kiểm từng luật §4 + chạy ngẫu nhiên hàng vạn ván (Σ = 0, lỗ ≤ phần giữ, ván nào cũng kết); `MaximumLossTests` chạm đúng 12× | bỏ điều kiện cùng chất ⇒ đỏ; phần giữ 11× ⇒ đỏ; tính văng 7× ⇒ đỏ; ăn trắng bỏ kiểu "nhỏ hơn 6" ⇒ đỏ |
 | C2 | Khung dây `Platform.Protocol/Catte` (`CatteWire`, `CatteFrames`): `1800`, `1802` (hai khung khi thiệp), `1801` ba dạng, `202` | bài vàng từng khung, tên ô đúng từng ký tự (thuộc tính tường minh) | `iGC` → `igc` ⇒ đỏ; `tP.r` đếm từ 1 ⇒ đỏ; `fP` lặp trong `ps` ⇒ đỏ |
 | C3 | Khối host `Platform.GameHost/Games/Catte`: `CatteGame` (`ITableGame`, `ISteerableDeal`), `CatteRound`, `CatteClock`, `CatteWords`; `CatteModule` trong `CardTableModules`; `new(18, 5003)` trong `SimmsJsonTables` | bài kiểm vòng đời ván (như `PhomGameTests`): lượt, nước máy khi hết giờ, đồng hồ cũ không đổi gì, vào lại thấy đúng §8, mọi lệnh là nước đi hoặc từ chối | bỏ kiểm "tới lượt" ⇒ đỏ; nước máy thiệp khi đi đầu ⇒ khung `Checked` từ chối ⇒ đỏ |
 | C4 | Chốt lộ bài ở bàn thật (như `PhomTableRunTests`): mọi khung tới mỗi socket | đếm số khung đã quét > 0 và có mặt một lá biết trước của chính ghế | ba đột biến ở §11 |
 | C5 | Migration V760: `game.game_switch` (5003, **đóng**) rồi `game.card_game` (5003), khuôn V579; EF `20261222100000_CatteTable` (+ `.Designer.cs`); sửa `GameSwitchTests`, `LiveMigrationTests`; dòng `docs/README.md` §3 | test migration xanh; `doc_refs` thấy công tắc 5003 có dòng | công tắc mở ⇒ `GameSwitchTests` đỏ |
 | C6 | PG thật (Hitclub host): ba ván — thường, kết sớm, ăn trắng (lái bài) — quyết toán đúng §4.7 trên sổ; `CardTablesReconciliation` sạch | `COUNT`/tổng trên `ledger.*` khớp bảng tiền; bộ đối soát chạy trên ván Catte (đếm > 0) | lệch ròng 1 đồng ⇒ khung `CheckEnd` từ chối; xoá một bút toán ⇒ đối soát đỏ |
-| C7 | Bot: `CatteBotGame` + `CatteBotPlayer` (Novice / Baseline / Expert) chỉ đọc khung của ghế nó; không dùng `See` (phần F) | ván toàn bot ở bàn thật chạy hết, không lời từ chối nào | bot đọc `iGC` của người khác: không có trên dây của nó ⇒ bài kiểm "não chỉ nhận khung ghế mình" |
+| C7 | Bot (phần F): `Games.Catte/SuperExpertBrain` nhìn sự thật (`RoundIntent.Give` để nhả), rơi về não `skill` (Novice / Baseline / Expert) khi sự thật không khớp khung; `CatteBotGame` + `CatteBotPlayer` (`See`) như Liêng, Phỏm; `ISteerableDeal` cho `win_deals`; trang "Bot game bài" có Catte | ván toàn bot ở bàn thật chạy hết, không lời từ chối nào; ngoài tuyến vài nghìn ván: bot có sự thật thắng nhiều hơn bot không có; `Give` làm tỉ lệ người thắng tăng | lá úp không ra socket thật (đột biến như C4); bỏ sự thật ⇒ bài "thắng nhiều hơn" đỏ; bỏ `Give` ⇒ bài "nhả" đỏ |
 | C8 | Admin: `CardReplays` (phát lại 5003 theo luật Catte), `CardDealAdmin.NamedHands[5003]` (ăn trắng 3 kiểu), tên bước ("Đánh", "Thiệp"), `CARD_GAMES[5003] = 'Catte'` | `CardReplayCatteTests`; trang "Game bài" lọc được 5003 | phát lại sai luật ⇒ đỏ |
 | C9 | Golden Composition ghi lại (commit riêng) | `*Composition*` của GameHost.Tests và Api.Tests xanh | — |
 | C10 | e2e `genb-local` (gid 18): đăng nhập, sảnh, vào bàn Catte, một ván có tiền với bot, kiểm số dư và sổ | kịch bản PASS cả hai cổng | — |
@@ -354,20 +360,22 @@ Họ mới **`Catte`** (một bản ⇒ mã ở tầng họ, `CLAUDE.md` §2). M
 Chạy kiểm: build `dotnet build Platform.slnx --no-incremental -nodeReuse:false`, rồi `dotnet test --project tests/<P> --no-build --
 --filter-class "*Catte*"` + Architecture + Composition + `*Reconcil*` + test migration.
 
-## 17. Câu hỏi cho lead
+## 17. Câu hỏi cho lead — đã trả lời 2026-12-17
 
-| # | Câu hỏi | Đề xuất |
+Lead duyệt hợp đồng và kế hoạch ngày 2026-12-17. Cột cuối là câu trả lời.
+
+| # | Câu hỏi | Chốt |
 |---|---|---|
-| Q1 | "Cháy A" đếm lá A còn trên tay sau vòng 4 (tối đa 2) hay trong cả 6 lá được chia (tối đa 3)? Cộng thêm vào 8× của văng? | trên tay; cộng thêm ⇒ giữ 12× |
-| Q2 | "Số Tùng" của người thua vòng 6 đếm vòng 1–4 hay cả vòng 5? | vòng 1–4 (ẢNH gọi vòng 5 là "trưng") |
-| Q3 | Hai người cùng ăn trắng một ván? | kiểu cao hơn thắng (tứ quý 3 > đồng chất 2 > nhỏ hơn 6 1); cùng kiểu: người gần người đi đầu hơn theo thứ tự lượt |
-| Q4 | Bắt được mà vẫn thiệp? | cho (client cho) |
-| Q5 | Vòng 5 đánh lá bất kỳ? | cho (client cho) |
-| Q6 | Phế 2 % tiền người thắng thu | như mọi game bài |
-| Q7 | Người đi đầu vòng 1: người thắng ván trước, không thì rút | như Phỏm |
-| Q8 | Admin: không trang riêng; cắm vào mục "Game bài" chung (phát lại, lái bài, bot, bàn, ván). Không Auto thua (game người–người, không nhà cái; `AutoLose.tsx` không có game bài nào) | như đề xuất |
-| Q9 | Bot không có phần F (nhìn mọi tay bài) | không — luật 17 của phiếu |
-| Q10 | Không kiểu tài khoản / tham chiếu mới, không bộ đối soát riêng (dùng `CardTablesReconciliation`) | xác nhận |
-| Q11 | Ăn trắng: không gửi `1800`, chỉ `1801` (client tự diễn chia bài) | như đề xuất |
-| Q12 | `dCs` vào lại: "như màn" (lá bị bắt, lá thiệp `-1`) hay mã mọi lá ngửa từng đánh | "như màn" |
-| Q13 | Thời gian §13 (lượt 21 s, `tfeg` 5 s, `tfegTb` 9 s) | như đề xuất |
+| Q1 | "Cháy A" đếm lá A còn trên tay sau vòng 4 (tối đa 2) hay trong cả 6 lá được chia (tối đa 3)? Cộng thêm vào 8× của văng? | **trên tay, cộng vào 8×** ⇒ `HoldFor` = 12×, bài kiểm chạm đúng 12× |
+| Q2 | "Số Tùng" của người thua vòng 6 đếm vòng 1–4 hay cả vòng 5? | **vòng 1–4** (client không hiện số tùng nào ở `1801`) |
+| Q3 | Hai người cùng ăn trắng một ván? | **như đề xuất**: kiểu cao hơn thắng (tứ quý 3 > đồng chất 2 > nhỏ hơn 6 1); cùng kiểu: người gần người đi đầu hơn (§4.2) |
+| Q4 | Bắt được mà vẫn thiệp? | **cho** (client cho) |
+| Q5 | Vòng 5 đánh lá bất kỳ? | **cho** (client cho) |
+| Q6 | Phế 2 % tiền người thắng thu | **như mọi game bài** |
+| Q7 | Người đi đầu vòng 1: người thắng ván trước, không thì rút | **như Phỏm** |
+| Q8 | Admin: không trang riêng; cắm vào mục "Game bài" chung (phát lại, lái bài, bot, bàn, ván). Không Auto thua (game người–người, không nhà cái; `AutoLose.tsx` không có game bài nào) | **như đề xuất**; phong cách SunRong chỉ cho game có trang riêng |
+| Q9 | Bot không có phần F (nhìn mọi tay bài) | **có phần F** — câu của phiếu sai; bot như mọi game bài (§11, §16 C7) |
+| Q10 | Không kiểu tài khoản / tham chiếu mới, không bộ đối soát riêng (dùng `CardTablesReconciliation`) | **đồng ý**, với điều kiện chứng minh bộ đó phủ ván 5003: đột biến quyết toán trả thừa 1 xu cho người thắng (hoặc giữ ký quỹ không nhả) ⇒ đối soát ĐỎ, ghi vào nhật ký |
+| Q11 | Ăn trắng: không gửi `1800`, chỉ `1801` (client tự diễn chia bài) | **như đề xuất** |
+| Q12 | `dCs` vào lại: "như màn" (lá bị bắt, lá thiệp `-1`) hay mã mọi lá ngửa từng đánh | **"như màn"** |
+| Q13 | Thời gian §13 (lượt 21 s, `tfeg` 5 s, `tfegTb` 9 s) | **như đề xuất** |
