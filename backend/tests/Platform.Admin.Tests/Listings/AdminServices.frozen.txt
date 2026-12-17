@@ -17,6 +17,7 @@ Platform.Infrastructure.Backoffice.BackgroundTaskAdmin -> Platform.Infrastructur
 Platform.Infrastructure.Backoffice.BackofficeAuth -> Platform.Infrastructure.Backoffice.BackofficeAuth | Singleton
 Platform.Infrastructure.Backoffice.BackofficeOptions -> instance Platform.Infrastructure.Backoffice.BackofficeOptions | Singleton
 Platform.Infrastructure.Backoffice.BanCaAdmin -> Platform.Infrastructure.Backoffice.BanCaAdmin | Singleton
+Platform.Infrastructure.Backoffice.BatMonResultAdmin -> Platform.Infrastructure.Backoffice.BatMonResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.BauCuaResultAdmin -> Platform.Infrastructure.Backoffice.BauCuaResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.BotAdmin -> Platform.Infrastructure.Backoffice.BotAdmin | Singleton
 Platform.Infrastructure.Backoffice.CardBotAdmin -> Platform.Infrastructure.Backoffice.CardBotAdmin | Singleton
