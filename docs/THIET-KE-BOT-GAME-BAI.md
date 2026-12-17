@@ -265,6 +265,7 @@ không ai vào thì giữ ván tối đa 30 phút rồi bot đánh nốt; ván c
    | Phỏm | nọc còn ≤ 1 lá mỗi ghế: vòng bốc cuối (sau một lần nối lại thì không biết ⇒ không giữ) |
    | Mậu Binh | mọi ghế khác đã "Xếp Xong": bot là ghế cuối |
    | Liêng | tới lượt bot, và mọi ghế khác còn trong ván đã đi ít nhất một nước: nước này có thể khép vòng cược |
+   | Catte (603) | vòng 5 "trưng": lá cuối mỗi ghế còn đánh; vòng 6 là của máy (`CatteBotPlayer.NearTheEnd`). Sau một lần nối lại vẫn biết: số lá mỗi ghế đã đánh (`dCs`) nói vòng |
 
 4. **Giữ:** tới nước của mình, gần cuối, bàn chỉ có bot ⇒ bot giữ nước lại và xin bàn giữ đồng hồ (`ITableStaging.HoldAsync`): bàn
    kéo dài đồng hồ đang chạy thành 30 phút (`TablePolicy.StagedHold`) — đúng hợp đồng "khung được để đồng hồ chạy lâu hơn, không
@@ -343,6 +344,7 @@ khung — thì rơi về não `skill`, V098 đặt mọi game về 3):
 | Liêng | Luật trên bài đã biết: `Extract` (biết thắng thì moi tiền), `InCompany`, `Behind` có tỉ lệ tố lừa, `AmongBots` | `Giving`: theo nhẹ rồi bỏ đúng lúc |
 | Mậu Binh | Best response bằng quyết toán thật. **Bot cuối đợi người xếp xong** (`LastBot`, `LastBotWaits` 50 s) rồi đáp đúng các chi đó; các bot khác xếp theo nhịp thường | Xếp mạnh nhất mà vẫn thua, không binh lủng |
 | Phỏm | Lấy mẫu chỉ trên **thứ tự nọc** (bài đã thấy), giá trị cả phe bằng quyết toán thật | `GivingMove`: không ăn, không ù khi còn đường, nhả lá người cần |
+| Catte (603) | Đánh thử mọi nước hợp lệ tới hết ván trên bài thật (Mốc ở mọi ghế, nước người thỉnh thoảng ngẫu nhiên; 8 lượt thử), giá trị cả phe bằng quyết toán thật (tùng, văng, cháy át, xổ) | Nước để người thắng mà bot trả ít nhất; trong lượt thử các bot khác đánh lá mạnh nhất ở vòng 5, giữ lá yếu nhất cho vòng 6 |
 
 **Phần B2 — "nhả" và ván thường** (`TableDealer`, nhật ký `card_deal_rigging` lever 4 và 5; thứ tự: set bài > gỡ lỗ > nhả > bias > ván thường):
 - **Nhả** (lever 4, `give`): mỗi ván có người, nguồn mật mã của bàn bốc theo `GiveShare`; trúng ⇒ `DealChoice.Biased` đưa bài mạnh về người
@@ -910,6 +912,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 - **Bước 11 XONG + kiểm sống (2026-10-31, prod `1c556c9`):** phần F (§4.9). Mỗi bể đúng một bàn, ô = số người ở bàn; rời bàn ⇒ 16 s sau ba bot tự chia ván, 0 nước máy,
   vào lại đúng bàn đang chơi; cần gạt `give` · `win` ở cả 5 game có nhật ký; net + phế = 0; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 12 đợt 1 XONG + kiểm sống (2026-11-02, prod `aeaecb2`):** ô rẻ 2–3 bot 81%, 5–6 bot 16%, đổi số khoảng 7 lần trong 35 phút; bấm 20 lần ở 5 ô rẻ Tiến Lên 4 ghế thì 11 lần vào giữa ván; nước đầu 7,3–10,9 s sau chia; 183 ván, 0 nước máy, 0 dòng Error, `reconcile` sạch. Đợt 2 chờ chủ dự án chơi. Chi tiết: `docs/NHAT-KY.md`.
+- **Bot Catte (603, 2026-12-17, làn Catte C7):** `CatteBotPlayer` đọc đúng khung ghế nhận (`1800`, `1802` kể cả `iGC` lá úp của chính
+  mình, `1801`, `202` nối lại); một não Siêu cao thủ (§4.9 phần B), sự thật không khớp khung thì về não `skill` (Mốc / Mới tập — Catte
+  chưa có Cao thủ riêng); gần cuối = vòng 5 (§4.8). Ăn trắng không có `1800`: bot biết mình được chia qua dòng của nó trong `1801`.
+  V760 **không** thêm dòng `game.card_bot_settings` (như các bản đời B 2001–2008) ⇒ bot Catte tắt tới khi có dòng. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
