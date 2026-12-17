@@ -185,8 +185,7 @@ POST /api/admin/telegram-bot/enabled | SuperadminWrite/Never | rate admin-addres
 GET /api/admin/maintenance | Read/Never | rate admin-address | Platform.Admin.AdminMaintenanceEndpoints.ReadAsync | order 0
 GET /api/admin/server | Read/Never | rate admin-address | Platform.Admin.AdminServerEndpoints.ReadAsync | order 0
 GET /api/admin/portal-games | Read/Never | rate admin-address | Platform.Admin.AdminPortalGameEndpoints.ReadAsync | order 0
-GET /api/admin/games/{id:int}/house-fund | Read/Never | rate admin-address | Platform.Admin.AdminHouseFundEndpoints.BoardAsync | order 0
-POST /api/admin/games/{id:int}/house-fund/moves | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminHouseFundEndpoints.MoveAsync | order 0
+GET /api/admin/games/{id:int}/taixiu-md5 | Read/Never | rate admin-address | Platform.Admin.AdminTaiXiuMd5Endpoints.BoardAsync | order 0
 GET /api/admin/ops-alerts | Read/Never | rate admin-address | Platform.Admin.AdminOpsAlertEndpoints.ReadAsync | order 0
 POST /api/admin/ops-alerts/token | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminOpsAlertEndpoints.SetTokenAsync | order 0
 POST /api/admin/ops-alerts/enabled | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminOpsAlertEndpoints.SetEnabledAsync | order 0

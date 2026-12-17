@@ -31,7 +31,6 @@ Platform.Infrastructure.Backoffice.GameAdmin -> Platform.Infrastructure.Backoffi
 Platform.Infrastructure.Backoffice.GameAutoLoseAdmin -> Platform.Infrastructure.Backoffice.GameAutoLoseAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Backoffice.GameResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.GiftcodeAdmin -> Platform.Infrastructure.Backoffice.GiftcodeAdmin | Singleton
-Platform.Infrastructure.Backoffice.HouseFundAdmin -> Platform.Infrastructure.Backoffice.HouseFundAdmin | Singleton
 Platform.Infrastructure.Backoffice.JackpotPopAdmin -> Platform.Infrastructure.Backoffice.JackpotPopAdmin | Singleton
 Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin -> Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LoDeResultAdmin -> Platform.Infrastructure.Backoffice.LoDeResultAdmin | Singleton
@@ -50,6 +49,7 @@ Platform.Infrastructure.Backoffice.ServerAdmin -> Platform.Infrastructure.Backof
 Platform.Infrastructure.Backoffice.SicboResultAdmin -> Platform.Infrastructure.Backoffice.SicboResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.SlotAdmin -> Platform.Infrastructure.Backoffice.SlotAdmin | Singleton
 Platform.Infrastructure.Backoffice.SlotSectionAdmin -> Platform.Infrastructure.Backoffice.SlotSectionAdmin | Singleton
+Platform.Infrastructure.Backoffice.TaiXiuMd5Admin -> Platform.Infrastructure.Backoffice.TaiXiuMd5Admin | Singleton
 Platform.Infrastructure.Backoffice.TelegramBotAdmin -> Platform.Infrastructure.Backoffice.TelegramBotAdmin | Singleton
 Platform.Infrastructure.Backoffice.TotpSecretProtector -> Platform.Infrastructure.Backoffice.TotpSecretProtector | Singleton
 Platform.Infrastructure.Backoffice.TrenDuoiAdmin -> Platform.Infrastructure.Backoffice.TrenDuoiAdmin | Singleton
