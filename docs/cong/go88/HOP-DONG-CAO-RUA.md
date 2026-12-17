@@ -387,6 +387,11 @@ vào một ván; **`HouseBonusStakes`** — trần của khoản đó ở một 
 | I4 | Không đổi: ròng ≥ −phần giữ; `Collected` (gốc phế) không gồm thưởng; phế ≤ ⌊`Collected` × `rake_bp` / 10.000⌋ ⇒ thưởng không chịu phế | như cũ | như cũ |
 | I5 | Bút toán của quyết toán: mỗi ghế table stack −hold, main +(hold + ròng); pending phế +phế; **`house_capital` −nhà trả** (chỉ khi > 0). Tổng: −Σhold + Σhold + Σròng + phế − nhà trả = 0 ⇔ I1 | không có chân nhà | sổ cái; đối soát từng tài khoản |
 
+**Trần chỉ được tăng** (lead soát H1/H2, 2026-12-17): `house_bonus_stakes` của một game chỉ được tăng; muốn tắt thưởng thì đổi luật C#
+(`TableRules.HouseBonusStakes = 0`), **không** hạ cột DB. Hạ cột thì các ván đã quyết toán có `house_paid` trên trần mới: đối soát
+`CardRoundRowsAddUp` báo chúng (nó so với trần hiện hành, `LedgerReconciler.CardTables.cs:430`, :454), và mọi `UPDATE` sau đó trên các dòng
+ấy vướng `GAM20`. Không có trigger trên `card_game` giữ luật này: là luật của người viết migration, soát khi duyệt (ghi cả ở chú thích V761).
+
 ### 18.2 Tài khoản
 
 - **`house_capital`** (kind 31): đã có từ V002 — singleton, id `8000000000000031`, `allow_negative` true (V002:107, :159) — vốn nhà của mọi
@@ -411,7 +416,7 @@ vào một ván; **`HouseBonusStakes`** — trần của khoản đó ở một 
 | 1 | `Platform.GameHost/Tables/Abstractions/TableGame.cs` — **seam đóng băng 2** (`FrozenSeamsTests`) | `RoundEnd` (:404) thêm `long HousePaid = 0`, tham số cuối; `TableRules` (:89) thêm `int HouseBonusStakes = 0`, tham số cuối. `TableGame.frozen.txt` lên REVISION 6, **cùng commit** (luật của bản đóng băng) | không sửa dòng nào: mặc định 0 |
 | 2 | `Platform.GameHost/Tables/TableActor.Round.cs` | `CheckEnd` (:801-834): `sum + rake == HousePaid` thay `== 0`; `HousePaid < 0` hoặc `> HouseBonusStakes × stake` (Int128) ⇒ ném. `SettleAsync` (:1023-1030) truyền `end.HousePaid` | cùng phép kiểm, với 0 |
 | 3 | `Platform.Infrastructure/Tables/TableStoreContract.cs` — **seam đóng băng 1** | `SettleRequest` (:748) thêm `long HousePaid = 0`, tham số cuối; `TableStoreContract.frozen.txt` sửa cùng commit | mặc định 0 |
-| 4 | `CardTableStore.Money.cs` | `ReadRoundAsync` (:1203-1245): đọc thêm trần `r.stake × g.house_bonus_stakes` (nối `game.card_game`) vào `RoundFacts`. `toLock` (:564-568): + `house_capital` khi `HousePaid` > 0. `SettlementBrake` (:700-753): `nets + rake == HousePaid`; `HousePaid` ngoài [0, trần] ⇒ phanh. `SettleWorkAsync` (:657-667): + bút toán (`house_capital`, −`HousePaid`) khi > 0. `SettleSql` (:674-694): ghi `house_paid`. `SettleIntent` (:764-778): nối `\|house {HousePaid}` **chỉ khi > 0** | chuỗi ý định giữ nguyên từng byte; không khoá thêm; bút toán như cũ |
+| 4 | `CardTableStore.Money.cs` | `ReadHouseMostAsync` (mới, :1247-1256): đọc trần `r.stake × g.house_bonus_stakes` (nối `game.card_game`) **trong** giao dịch quyết toán, chỉ khi `HousePaid` > 0 (:612); `ReadRoundAsync` không đổi. `toLock` (:564-568): + `house_capital` khi `HousePaid` > 0. `SettlementBrake` (:700-753): `nets + rake == HousePaid`; `HousePaid` ngoài [0, trần] ⇒ phanh. `SettleWorkAsync` (:657-667): + bút toán (`house_capital`, −`HousePaid`) khi > 0. `SettleSql` (:674-694): ghi `house_paid`. `SettleIntent` (:764-778): nối `\|house {HousePaid}` **chỉ khi > 0** | chuỗi ý định giữ nguyên từng byte; không khoá thêm; bút toán như cũ |
 | 5 | `CardTableStore.Stack.cs` | `StackSettlementBrake` (:660): `HousePaid` ≠ 0 ⇒ phanh | ví bàn như cũ |
 | 6 | **SQL V761** (sống bên cạnh game, khuôn V050) | `game.card_game ADD COLUMN house_bonus_stakes smallint NOT NULL DEFAULT 0` + `CHECK (0..100)` (bảng nhỏ). `game.card_round ADD COLUMN house_paid bigint NOT NULL DEFAULT 0` (mặc định hằng: không viết lại bảng) + `ck_card_round_house_paid CHECK (house_paid >= 0 AND (house_paid = 0 OR (status = 2 AND money_model = 1))) NOT VALID`. Trigger chỉ khẳng định `trg_card_round_assert_house_paid` AFTER UPDATE `WHEN (NEW.house_paid <> 0)`: `house_paid ≤ stake × card_game.house_bonus_stakes` của game của ván, `GAM20` (mã trống kế tiếp: GAM01–GAM19 đã dùng [ĐO grep]). `GRANT UPDATE (house_paid)` cho `platform_app` (V013:610 cấp theo cột), `GRANT SELECT (house_paid)` cho `backoffice_app` (V210:10-12). **V762**: `VALIDATE CONSTRAINT ck_card_round_house_paid` trong giao dịch riêng (khuôn V059: SHARE UPDATE EXCLUSIVE, không chặn người ghi) | mọi dòng nhận 0 từ mặc định; trigger không chạy (điều kiện `WHEN`); **không backfill, không `UPDATE` nào** ⇒ không có bẫy "backfill xanh giả trên template rỗng" (`CLAUDE.md` §4) |
 | 7 | `LedgerReconciler.CardTables.cs` | `CardRoundPostingsSql` (:315-366): `expected` thêm dòng `house_capital` = −`r.house_paid` cho giao dịch `Settle` khi `house_paid` <> 0 (so từng tài khoản, hai chiều — sẵn có). `CardRoundRowsSql` (:433-488): `s.nets + r.rake <> 0` → `<> r.house_paid`; thêm vế: `house_paid` < 0, > `stake × house_bonus_stakes` của game (nối `game.card_game`), hoặc ≠ 0 ở ván chưa quyết toán / ví bàn. `Claims` không đổi (RK 3 của bộ; `house_capital` của `OwnClaims`) | điều kiện cũ là trường hợp `house_paid` = 0 |
@@ -421,9 +426,12 @@ vào một ván; **`HouseBonusStakes`** — trần của khoản đó ở một 
 
 ### 18.5 Đường lỗi
 
-- Phanh của kho ⇒ `Invalid` ⇒ khung xuống một bậc: huỷ-hoàn hoặc cách ly ván (`TableActor.Round.cs:1068-1073`); không đồng nào đi.
-- Tường DB (`GAM20`, `ck_card_round_house_paid`) chỉ chạm tới khi cả khung lẫn phanh đã sai: giao dịch rollback; kết quả gọi là "không rõ",
-  gửi lại **cùng khoá** — đóng, không tiền nào đi (như `GAM12`/`GAM13` hiện có; §3.2 quy tắc 10, 16).
+- Phanh của kho ⇒ `Invalid` ⇒ khung xuống một bậc: huỷ-hoàn hoặc cách ly ván (`TableActor.Round.cs:1077-1082`); không đồng nào đi.
+- Tường DB (`GAM20`, `ck_card_round_house_paid`) chỉ chạm tới khi cả khung lẫn phanh đã sai. Lỗi nổ **trước** `COMMIT` ⇒ giao dịch đã
+  rollback, không đồng nào đi. Kho gọi `PostgresException` không thoáng qua là `Invalid` (`CardTableStore.Money.cs:1203-1209`; ví bàn:
+  `InvalidOf`, `CardTableStore.Stack.cs`) ⇒ khung đi đúng đường của phanh: huỷ-hoàn ván (`TableActor.Round.cs:1077-1082`). **Không** gửi lại
+  cùng khoá: cùng yêu cầu gặp lại cùng tường — gửi lại là lặp mãi. (Bản trước của mục này ghi "không rõ, gửi lại cùng khoá" — sai; lead
+  soát H1/H2, 2026-12-17.)
 - `house_capital` âm được ⇒ không có lỗi "nhà hết tiền".
 
 ### 18.6 Test (PostgreSQL thật, `Platform.Ledger.Tests`; khung ở `Platform.GameHost.Tests`)

@@ -4,6 +4,10 @@
 -- transaction (kind 21, reference kind 3): no account kind, no reference kind, no transaction kind is added. Its bounds:
 --   * a game names how many stakes of its tables the house may pay a round: house_bonus_stakes, 0 for every game but those
 --     that pay one (Cào Rùa's own migration writes 3);
+--     a game's bound only ever goes UP (the lead's review of H1, 2026-12-17): a game that should pay no bonus changes its C#
+--     rules (TableRules.HouseBonusStakes = 0), never this column — lowered, the rounds it paid before sit above the new bound:
+--     the reconciliation reports them and any later UPDATE of such a row meets GAM20. No trigger on card_game holds this: a
+--     rule for whoever writes a migration;
 --   * a round records what the house paid it: house_paid, 0 but on a SETTLED round of the hold model
 --     (ck_card_round_house_paid), and never above its stake times its game's house_bonus_stakes (GAM20, below).
 -- Σ of a settled round's nets + its rake = its house_paid: the store's brake, the frame and the reconciliation hold it; the
