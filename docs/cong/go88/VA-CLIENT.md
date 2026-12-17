@@ -1680,9 +1680,9 @@ commit, chưa build, chưa phát hành.**
   Token phiên nằm trong path; Caddy của cổng không ghi access log (`deploy/portal/Caddyfile`), nên không lộ ra tệp log. Làn client tìm
   chỗ ghép URL rồi vá cùng gói.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bát Môn (5001), làn Bát Môn + Tam Hoa
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bát Môn (601), làn Bát Môn + Tam Hoa
 
-Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 5001), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §12 (BM2). Lead gốc 17/12:
+Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §12 (BM2). Lead gốc 17/12:
 vào gói client X đang làm; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
 - Dòng dẫn đọc ở HEAD `346b388ab` của `portal/go88-m1`. Mã game `assets/scripts/T058/` trùng Hitclub từng byte sau khi đổi tên `T###`, cùng
   dòng (hợp đồng §0). Ô sảnh Go88 (V-BM-3 của bản hợp đồng đầu) **không làm**: lead đưa 12 khung mới của 3.27, trong đó có `batmon`, vào gói X.

@@ -1,4 +1,4 @@
-# Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 5001)
+# Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 601)
 
 Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-18), câu trả lời ở mục 16. Bảng
 X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: đang làm (mục 15).
@@ -142,7 +142,7 @@ nhất. 97,69 % gần Tài Xỉu (98 %)." Bảng là **một hằng**; bài vét
   Xuống: `[5,{cmd,…}]`.
 - Mọi khung xuống qua `MiniGameNode.onReceiveMessageMiniGame` (MGN:894-911) rồi sự kiện `WS_RECIEVE_MINIGAME_MESSAGE`; EGC chỉ xử khi
   đang ở game (`IsInGameEightGate`, EGC:164-168) và lọc theo `cmd` (EGC:311-378).
-- Định tuyến server: (zone `MiniGame`, plugin `eightGatesPlugin`) → mã chuẩn 5001, không theo `cmd` (CLAUDE.md §8).
+- Định tuyến server: (zone `MiniGame`, plugin `eightGatesPlugin`) → mã chuẩn 601, không theo `cmd` (CLAUDE.md §8).
 
 ## 4. Vòng đời ván và nhịp
 
@@ -323,14 +323,14 @@ Trong giao dịch đóng, theo thứ tự:
 2. **đặt kết quả** (chỉnh cầu) nếu có lệnh: 4 cửa, không được là mẫu nổ (mẫu nổ chỉ qua lệnh nổ hũ). Tiền trả vẫn tính theo X2 vừa rút
    (lead 17/12);
 3. không thì **nổ hũ** nếu có lệnh và hũ bật: kết quả = 4 bánh cùng cửa nổ;
-4. không thì **auto thua** (mức % của gid 5001, `AutoLose.tsx`): chọn trong 4.088 kết quả cái giữ cho nhà cái nhiều nhất, **khi đã biết
+4. không thì **auto thua** (mức % của gid 601, `AutoLose.tsx`): chọn trong 4.088 kết quả cái giữ cho nhà cái nhiều nhất, **khi đã biết
    X2**;
 5. không thì rút ngẫu nhiên đều (RNG mật mã), rút lại khi ra mẫu nổ.
 
 ### 8.4 Hũ (`THIET-KE-HU.md`, Mô hình A bản 2; checklist §12)
 
-- Hũ ảo, ngoài sổ cái, không bao giờ tự nổ. Dòng `game.jackpot_pool` gid 5001: mầm **50.000.000**, góp **100 phần vạn** tổng cược,
-  không trần (như số chủ chốt cho Tài Xỉu đời B), ghi ở V750 — lead chốt 17/12 (câu 3); chủ muốn số khác thì sửa bằng một V sau. Công tắc `Jackpot:Games:5001:Enabled` tạo **Tắt**.
+- Hũ ảo, ngoài sổ cái, không bao giờ tự nổ. Dòng `game.jackpot_pool` gid 601: mầm **50.000.000**, góp **100 phần vạn** tổng cược,
+  không trần (như số chủ chốt cho Tài Xỉu đời B), ghi ở V750 — lead chốt 17/12 (câu 3); chủ muốn số khác thì sửa bằng một V sau. Công tắc `Jackpot:Games:601:Enabled` tạo **Tắt**.
 - Mẫu nổ = 4 bánh cùng cửa. Lệnh nổ của admin (cửa g) áp vào ván đang nhận cược; ván đó ra `[g, 8+g, 16+g, 24+g]`.
 - Chia: mọi người thật cược cửa g, theo tiền cược (`JackpotShares.Split`). Không bàn ảo (câu 8) ⇒ không khách ảo. Không ai cược g ⇒
   lệnh huỷ (`THIET-KE-HU.md` §4).
@@ -420,19 +420,19 @@ Dây: **không khác** (mục 0). Chỉ khác ngoài `T058`:
 
 ## 15. Việc phải làm
 
-Server — kế hoạch lead gốc duyệt 2026-12-17 (mã chuẩn 5001; migration V750–V759; mốc EF 20261222010000 … 20261222090000). Mỗi bước có phép
+Server — kế hoạch lead gốc duyệt 2026-12-17 (mã chuẩn 601; migration V750–V759; mốc EF 20261222010000 … 20261222090000). Mỗi bước có phép
 kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` khi làm:
 1. **Luật thuần** `Games.BatMon` (dự án mới, tầng họ; một bản ⇒ chưa có thư mục bản, CLAUDE.md §2): bi, cửa, rút 4 bánh bỏ mẫu nổ, rút
    X2 theo bảng đã duyệt, bảng trả, mẫu nổ, `AutoLose.Worst`. Bài vét cạn ra đúng các phân số mục 2.
-2. **Migration** V750 (bảng họ, AK 77, RK 39, công tắc 5001 ĐÓNG, lease, `game.jackpot_pool` 5001, `CHECK`, trigger chỉ khẳng định, quyền
+2. **Migration** V750 (bảng họ, AK 77, RK 39, công tắc 601 ĐÓNG, lease, `game.jackpot_pool` 601, `CHECK`, trigger chỉ khẳng định, quyền
    cột) + V751 (validate). Thử bằng `PostgresFixture.MigrateThroughAsync` trên DB có dòng ở mọi trạng thái.
 3. **Kho ván**: mở, cược (khoá `request_id`), đóng (X2, cần gạt, hũ), quyết toán, huỷ-hoàn; lease theo epoch; trên PostgreSQL thật.
 4. **Host + dây đời B**: khối cắm, lịch mục 4, lệnh mục 5, khung mục 6, `317` sau `6006`, bài không lộ (mục 7); cắm plugin
-   `eightGatesPlugin` → 5001 ở chỗ cắm của game cổng; dòng `10000`.
+   `eightGatesPlugin` → 601 ở chỗ cắm của game cổng; dòng `10000`.
 5. **REST**: nhánh `vgmn_99` ở C7a, C7c.
-6. **Admin**: trang Bát Môn (theo mẫu `SunRong.tsx`): đặt kết quả, nổ hũ, xem ván; gid 5001 vào `AutoLose.tsx`.
+6. **Admin**: trang Bát Môn (theo mẫu `SunRong.tsx`): đặt kết quả, nổ hũ, xem ván; gid 601 vào `AutoLose.tsx`.
 7. **Đối soát**: bộ của họ vào `ReconciliationCatalog` và các chỗ liệt kê bảng ván; tính lại tiền từ kết quả + X2.
-8. e2e `genb-local`; tài liệu (dòng 5001 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md` Chờ gói, `NHAT-KY.md`).
+8. e2e `genb-local`; tài liệu (dòng 601 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md` Chờ gói, `NHAT-KY.md`).
 
 Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng; làn client áp trong gói X): V-BM-2 (`jpl` rỗng), đặc tả đã gửi lead 17/12. Ô sảnh Go88:
 khung `batmon` trong gói X (câu 9).
@@ -442,9 +442,10 @@ gS 3; một ván thắng có X2; một ván nổ hũ; lịch sử cược, xếp
 
 ## 16. Câu hỏi cho lead cổng
 
-Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát Môn (5001), B1–B8"):
+Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát Môn (5001, nay 601), B1–B8"):
 
-1. **Mã chuẩn 5001** (phiếu cấp): ghi dòng ở `../README.md` §5 trong commit đầu tiên có mã.
+1. **Mã chuẩn 5001** (phiếu cấp): ghi dòng ở `../README.md` §5 trong commit đầu tiên có mã. — **Lead đổi sang 601** (họ mới lấy số
+   601–999: mã ≥ 4096 không có số bể `PoolNumber.MostGames`, mã > 4700 không có phòng nhà `HouseRoomId.LastGameId`; `../README.md` §5).
 2. **Bảng X2**: C, A hay B (mục 2)? — **Lead: A**, một X2 mỗi bánh, 1141/1168. Một hằng; vét cạn ghim phân số.
 3. **Số hũ**: mầm 50.000.000 · góp 100 phần vạn · không trần (mục 8.4)? — **Lead: như đề xuất**, ghi ở V750; chủ đổi thì một V sau.
 4. **Nhịp**: cược 25 s (server đóng ở 22 s cùng lúc client khoá, X2 hiện 3 s), quay 10 s + kết quả 8 s ⇒ 43 s một ván; ván nổ thêm 5 s

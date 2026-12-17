@@ -1,4 +1,4 @@
--- Bát Môn 5001: a new family (docs/cong/go88/HOP-DONG-BAT-MON.md; the lead approved the contract and the plan B1-B8, 2026-12-17). The
+-- Bát Môn 601: a new family (docs/cong/go88/HOP-DONG-BAT-MON.md; the lead approved the contract and the plan B1-B8, 2026-12-17). The
 -- Hitclub and Go88 mini game the client calls vgmn_99 (bundle eightgates, plugin eightGatesPlugin on the mini socket): four wheels of eight
 -- gates turn once a round; a bet on a gate returns stake x (1 + count) — each wheel stopping on the gate counts 1, on its X2 cell 2 —, or
 -- nothing when no wheel stops there (table A, the lead's 2026-12-17; Games.BatMon.Paytable). The canonical id is the lead's (docs/cong/
@@ -24,7 +24,7 @@
 -- (PostgresLedger.PostWithinLockedAsync). The jackpot is the virtual pool of docs/THIET-KE-HU.md (model A, version 2): no money of it here.
 --
 -- On EVERY database (the migrations are one for all portals): while the game is closed nothing writes a row of it; its switch comes in
--- CLOSED, and its jackpot is off until Jackpot__Games__5001__Enabled is set.
+-- CLOSED, and its jackpot is off until Jackpot__Games__601__Enabled is set.
 --
 -- Live-safe: new functions, tables, a kind, a lease, a switch and a pool row, grants. One foreign key into a table that already exists —
 -- the positions' into identity.player — takes its SHARE ROW EXCLUSIVE lock until this migration commits: a sign-up or a player's update
@@ -59,7 +59,7 @@ $$;
 
 CREATE TABLE game.batmon_round (
     id           bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The canonical id (5001): the lease, the switch, the pool and the levers are the game's.
+    -- The canonical id (601): the lease, the switch, the pool and the levers are the game's.
     game_id      smallint    NOT NULL,
     -- The game's number of the round, from 1, one more each round: the client's sid (a number — "Đặt lại" keeps the last round's bets
     -- only when the new sid is the old + 1, T058/EightGateController.ts:530-540).
@@ -325,17 +325,17 @@ INSERT INTO ledger.account_kind (code, name, allow_negative, singleton) VALUES
     (77, 'bat_mon_round_escrow', false, false);
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- The game's lease row, its switch CLOSED (the lead opens it after the deploy: game-switch 5001 open), and its jackpot pool: 50,000,000
+-- The game's lease row, its switch CLOSED (the lead opens it after the deploy: game-switch 601 open), and its jackpot pool: 50,000,000
 -- to start and after every pop, 100 ten-thousandths of every round's stakes, no cap (the lead, 2026-12-17, question 3; the owner changes
--- them with a later migration). The pool only grows while Jackpot__Games__5001__Enabled is set.
+-- them with a later migration). The pool only grows while Jackpot__Games__601__Enabled is set.
 -- ---------------------------------------------------------------------------------------------------------------------
 
-INSERT INTO game.lease (game_id) VALUES (5001);
+INSERT INTO game.lease (game_id) VALUES (601);
 
 INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
-VALUES (5001, false, now(), 'migration V750', 'Bát Môn (Hitclub, Go88) is brought in closed: it opens with game-switch 5001 open');
+VALUES (601, false, now(), 'migration V750', 'Bát Môn (Hitclub, Go88) is brought in closed: it opens with game-switch 601 open');
 
-INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, cap, updated_at) VALUES (5001, 50000000, 50000000, 100, NULL, now());
+INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, cap, updated_at) VALUES (601, 50000000, 50000000, 100, NULL, now());
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Privileges of the runtime role: rows are added and moved forward, never rewritten or deleted.

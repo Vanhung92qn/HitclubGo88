@@ -862,7 +862,7 @@ Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-
     `ChatKenoController.ts:100-103` cùng dòng;
   - K6: `T126/KenoController.ts:69-70`, cùng dòng Go88.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bát Môn (5001), làn Bát Môn + Tam Hoa
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bát Môn (601), làn Bát Môn + Tam Hoa
 
 Cùng vá V-BM-2 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
 (hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §12, BM2). Lead gốc 17/12: vào gói client X; làn game không sửa repo

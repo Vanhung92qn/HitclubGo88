@@ -6,6 +6,9 @@ namespace Games.BatMon;
 /// </summary>
 public static class BatMonGame
 {
-    /// <summary>The canonical id (docs/cong/README.md §5): the lease, the switch, the jackpot pool and the levers are the game's.</summary>
-    public const short GameId = 5001;
+    /// <summary>
+    /// The canonical id (docs/cong/README.md §5): the lease, the switch, the jackpot pool and the levers are the game's. A new family's,
+    /// 601-999 — under the table pools' (4096) and the house rooms' (4700) limits.
+    /// </summary>
+    public const short GameId = 601;
 }

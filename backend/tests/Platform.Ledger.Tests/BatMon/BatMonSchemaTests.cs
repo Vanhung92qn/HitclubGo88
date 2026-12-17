@@ -13,7 +13,7 @@ namespace Platform.Ledger.Tests.BatMon;
 /// </summary>
 public sealed class BatMonSchemaTests(PostgresFixture fixture)
 {
-    private const short GameId = 5001;
+    private const short GameId = 601;
 
     // Wheel 0 on gate 1, wheel 1 on gate 2, wheel 2 on gate 3, wheel 3 on gate 4.
     private const string Result = "ARRAY[1,10,19,28]::smallint[]";
