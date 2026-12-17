@@ -34,6 +34,10 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// Where a round's commitment is read, for a wire that shows one (<see cref="ITaiXiuWire.ShowsCommitment"/>: Tài Xỉu MD5) — required
 /// then, and not read for any other wire.
 /// </param>
+/// <param name="winners">
+/// Where a settled round's winners are read, for a wire whose lobby ticker tells them (<see cref="ITaiXiuWire.BigWinLine"/>): none given,
+/// the ticker tells nothing.
+/// </param>
 internal sealed partial class TaiXiuNarrator(
     short gameId,
     TaiXiuRoundView view,
@@ -47,7 +51,8 @@ internal sealed partial class TaiXiuNarrator(
     TimeProvider time,
     TaiXiuMetrics metrics,
     ILogger<TaiXiuNarrator> logger,
-    ITaiXiuMd5Commitments? commitments = null) : BackgroundService, IAsyncDisposable
+    ITaiXiuMd5Commitments? commitments = null,
+    ITaiXiuRoundWinners? winners = null) : BackgroundService, IAsyncDisposable
 {
     /// <summary>Results a snapshot carries (<c>htr</c>): the client's grid has 100 cells (TaiXiuGameView.ts:626-642).</summary>
     public const int HistoryLength = 100;
@@ -962,10 +967,15 @@ internal sealed partial class TaiXiuNarrator(
                 break;
 
             case (RoundStatus.Open, RoundStatus.Voiding):
-            case (RoundStatus.Closed, RoundStatus.Settled):
-                // Nothing to tell: betting stopped (the client stops at 00 on its own), or the money moved — the client
-                // asks for its balance when it reveals the dice (contract §4).
+                // Nothing to tell: betting stopped (the client stops at 00 on its own).
                 Tell(_told! with { Round = current });
+                break;
+
+            case (RoundStatus.Closed, RoundStatus.Settled):
+                // Nothing to tell the window: the money moved — the client asks for its balance when it reveals the dice (contract
+                // §4). The lobby's ticker, on a wire that has one: the settlement comes after every reveal (RoundDriver.SettleDelay).
+                Tell(_told! with { Round = current });
+                await TellBigWinsAsync(current, stop);
                 break;
 
             default:

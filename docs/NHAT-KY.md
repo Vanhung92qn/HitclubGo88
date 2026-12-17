@@ -3,6 +3,70 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Sảnh đời B: chữ chạy "Tài Xỉu <tên> thắng <số>" ở thanh trái, `cmd 10` (phiếu A, F4)
+
+- **Việc gì:** thanh trái đầu sảnh (`BroadCastBigWin`, cả hai client) ở ta luôn trống. Trang Hitclub thật hiện "Tài Xỉu 45huong thắng
+  29.595.000" (ảnh chủ gửi 17/12). Lead cổng duyệt cách A: phát `cmd 10` khi ván Tài Xỉu 100 quyết toán có người thắng lớn. Q1–Q4 lead
+  chốt: kể cả đám đông, lãi ròng, ngưỡng 5.000.000, ≤ 5 người một khung, MD5 sau phiếu B. Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU.md` §3.10.
+- **Dây:** `[5,{"cmd":10,"mgs":"Tài Xỉu %c thắng %y\t…","params":[tên, "29.595.000", …]}]`, socket mini, mỗi người một đoạn nối bằng `\t`.
+  Client thay `%c`/`%y` đầu tiên còn lại bằng từng cặp `params` (`T602/BroadCast.ts`:98-111) ⇒ số viết sẵn có dấu chấm.
+- **Tệp chính:**
+  - `Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundWinners.cs` (mới): `ITaiXiuRoundWinners`, một câu SQL. Chỉ ván `status = 3` của đúng
+    game. Người + bot: `refund + payout − stake`, bỏ test / kind 3 / status 3 như `TaiXiuRankingStore`. Tên đám đông: từng phần của chunk,
+    tính bằng `CrowdDisplay.RefundShares` + `ShareNet` (như chi tiết phiên `1007`). Cộng theo tên.
+  - `Platform.GameHost/Games/TaiXiu/TaiXiuBigWins.cs` (mới, thuần): `Pick` (ngưỡng, tên chỉ chữ/số/dấu cách, lớn trước, bằng nhau theo
+    tên, ≤ 5), `Frame`, `Amount`.
+  - `ITaiXiuWire.BigWinLine` (mặc định null; `TaiXiuClassicSimmsJsonWire` = `"Tài Xỉu %c thắng %y"`; Sunwin, MD5 null).
+  - `TaiXiuNarrator.Lobby.cs` `TellBigWinsAsync`: gọi ở bước Closed → Settled (`TaiXiuNarrator.cs`, `AdvanceAsync`). Mỗi sid một lần;
+    đọc trễ hơn `BigWinsTellableFor` (30 s, đồng hồ DB) ⇒ không đọc, không kể (`taixiu.narrations{kind=bigwins-late}`); đọc qua
+    `database.BackgroundAsync`, lỗi ⇒ `Report`, không kể.
+  - `TaiXiuLobbyWatch.Announce`: khung chữ chạy đi kèm lượt kế của zone, **cả khi icon đang tạm ngưng** (zone đang xem TX).
+  - `SocketDialects.AddSimmsJson`: đăng ký `ITaiXiuRoundWinners`. Người kể MD5 dựng tay ⇒ không nhận ⇒ không đọc gì.
+- 🔴 **"Một ván chỉ kể một lần trên toàn cổng, kể cả xanh/lục" (điều kiện của lead):** người kể Tài Xỉu KHÔNG có cơ chế "chỉ host giữ
+  lease mới kể", và không nên có.
+  - Lease chỉ quyết host nào lái ván: `RoundDriver.cs`:58-62 ("Drives Tài Xỉu's rounds from the host that holds the lease"). Bot cũng
+    theo lease (`TaiXiuClassicBotDirector.cs`:15).
+  - Người kể thì mỗi host một cái, chỉ kể cho zone của chính host đó, đọc từ DB: `TaiXiuNarrator.cs`:16-23 ("one per game host … never
+    from another host, never from the bus"). Zone sảnh cũng chỉ nằm trong danh sách của host mình (`TaiXiuNarrator.Lobby.cs`,
+    `WatchFromLobby`).
+  - Một socket chỉ nằm trên một host ⇒ mỗi host kể mỗi sid một lần cho zone của nó = mỗi người nhận đúng một lần, dù hai host cùng thấy
+    Settled. Dựa vào lease thì zone trên host không giữ lease không bao giờ nhận (không có bus).
+  - Ca biên: socket chuyển host đúng trong vài giây giữa hai lần kể ⇒ có thể thấy cùng dòng hai lần. Vô hại: thanh vốn lặp dòng cuối
+    (`BroadCastBigWin.ts`:83-89).
+- **Test** (PG 55503):
+  - `TaiXiuBigWinsTests` (mới, 23): ngưỡng gồm cả mốc; thứ tự; giới hạn 5; tên có `<`, `}`, `>`, `%c`, `_`, tab, xuống dòng, rỗng ⇒ bỏ;
+    tên tiếng Việt có dấu ⇒ giữ; số; khung đúng từng ký tự; chữ của dây có đúng một `%c`, một `%y`, không tab.
+  - `TaiXiuNarratorTests.BigWins` (mới, 5):
+    - một khung cho cả zone sảnh lẫn zone đang xem TX, đọc đúng một lần rồi im;
+    - dưới ngưỡng ⇒ không gì;
+    - đọc trễ ⇒ không đọc (đếm `bigwins-late` để chứng minh người kể đã thấy ván);
+    - đọc lỗi ⇒ không gì, ván sau kể như thường;
+    - Sunwin ⇒ không đọc (chứng minh người kể đã bước qua Settled bằng một dòng chat đi sau).
+  - `TaiXiuRoundWinnersTests` (Ledger, mới): người, bot, đám đông theo phần (một tên ở hai chunk hai cửa; một phần hoàn trọn = 0); test,
+    quỹ kind 3, người đã đóng bị bỏ; chưa đóng, đã đóng chưa trả, ván trống, game khác, ván không có ⇒ rỗng.
+  - `SocketGatewayTests.GenerationBTaiXiuBigWins` (GameHost, JSON đầu–cuối): hai người 6.000.000 hai cửa ⇒ zone đã gửi `10001` nhận
+    `cmd 10` với tên người thắng và `"5.880.000"`.
+  - Chạy trên nền main `41504660a`, build cả solution 0 cảnh báo:
+    - GameHost `*TaiXiu*|*Lobby*|*GenerationB*|*WireDialect*`: 573/578, 5 bỏ qua là benchmark;
+    - Ledger `*TaiXiu*|*Crowd*`: 298/298;
+    - Api.Tests: 158/158;
+    - Architecture: 116/116.
+  - `*Composition*`: GameHost 4/4 và Api 5/5, sau khi ghi lại golden (commit riêng). `gamehost.hitclub*.txt` thêm đúng một dòng
+    `ITaiXiuRoundWinners`; Sunwin không đổi.
+  - Không đột biến: không đụng mã tiền (phiếu).
+- **Cạm bẫy, đánh đổi:**
+  - Chủ chốt 23/11 "chữ chạy không hiện dòng thắng nào" (`HOP-DONG-TAI-KHOAN-SANH.md` §3.5). Quyết định đó là cho thanh **Notify**: `bcm`
+    của `cmd 104`, ở đời B là thanh PHẢI, lớp `BroadCast`. F4 là thanh TRÁI `BroadCastBigWin`, chủ yêu cầu trong phiếu A ⇒ không mâu thuẫn.
+    Ghi ra để ai đọc sau không lẫn hai thanh.
+  - Bộ ghi JSON của host viết tiếng Việt dạng `\uXXXX`. `JSON.parse` của client trả lại đúng chữ; bài so chữ sau khi parse.
+  - `BigWinLine` là thành viên mặc định của interface ⇒ gọi qua `ITaiXiuWire`, không qua lớp cụ thể.
+  - Tên hiển thị người chơi là `[a-z0-9]{6,15}` (CHECK ở DB). Bộ lọc tên chỉ để phòng: bot hay đám đông mà sau này có ký tự lạ thì bị bỏ,
+    không làm vỡ RichText.
+- **Còn mở:**
+  - MD5 (chữ "Tài Xỉu MD5 %c thắng %y" đã duyệt): sau khi phiếu B gộp, vì dây MD5 thuộc phiếu B.
+  - Thanh PHẢI (`bcm` của `cmd 104`) vẫn trống. Trang thật hiện "Hệ thống đã tối ưu tốc độ giao dịch, NẠP/RÚT thông suốt"; chữ phải được
+    chủ duyệt (Q5, lead 17/12).
+
 ## 2026-12-17 — Lead: deploy Bát Môn hỏng ở bước build ảnh (Dockerfile thiếu `Games.BatMon`), sửa và thêm phép kiểm
 
 - **Chuyện gì:** deploy `88086cc1e` (Bát Môn 601) dừng ở cả hai cổng, trước mọi thay đổi trên production. Hai cổng vẫn chạy `ccabd5028`,

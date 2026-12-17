@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using Platform.Protocol.TaiXiu.Classic;
 
@@ -21,6 +22,16 @@ internal sealed partial class TaiXiuNarrator
 
     // Under _gate: the icon's 1016 as last built, served for SharedSnapshotLife within its version.
     private SharedSnapshot? _lobbyShared;
+
+    // The loop's: the session whose ticker line was told, or not told for good (TellBigWinsAsync).
+    private long _bigWinsToldFor;
+
+    /// <summary>
+    /// How long after a round's settlement its ticker line may still be told: a settlement this host read later than this — the database
+    /// away, the host just started — is not told at all. The next round opens a few seconds after the settlement (its paying time from the
+    /// close, RoundDriver.SettleDelay before it): told later, the line would come in the middle of another round.
+    /// </summary>
+    public static readonly TimeSpan BigWinsTellableFor = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Work loop, the lobby's 10001 of a generation-B zone: its icon follows the round from now on — suspended while the zone watches the
@@ -131,6 +142,62 @@ internal sealed partial class TaiXiuNarrator
         {
             watch.Offer(version, lobby.In(watch.Codec), paced, staleAfter);
         }
+    }
+
+    /// <summary>
+    /// The lobby ticker's line of <paramref name="settled"/>, a round this loop just read go from closed to settled (generation B's cmd 10,
+    /// <see cref="TaiXiuBigWins"/>): its biggest winners, to every zone of THIS host that follows from the lobby — those watching the game
+    /// as well: the ticker is the header's (<see cref="TaiXiuLobbyWatch.Announce"/>). Once a round on this host. Each zone lives on one host,
+    /// and each host tells its own zones what it read from the database (this narrator's rule): a player is told a round once however many
+    /// hosts run — two colours during a deploy included —, and no host waits on a lease or the bus for it. Nothing for a wire without a
+    /// ticker (<see cref="ITaiXiuWire.BigWinLine"/>), nor without winners to read; nothing either for a settlement read more than
+    /// <see cref="BigWinsTellableFor"/> late, nor for a round nobody won enough in. A read that fails is reported and the line not told:
+    /// the ticker is no part of the round, the narration goes on.
+    /// </summary>
+    private async Task TellBigWinsAsync(RoundRecord settled, CancellationToken stop)
+    {
+        if (wire.BigWinLine is not { } line || winners is null || settled.SettledAt is not { } settledAt || _bigWinsToldFor == settled.Sid)
+        {
+            return;
+        }
+
+        _bigWinsToldFor = settled.Sid;
+        if (view.Since(settledAt) > BigWinsTellableFor)
+        {
+            metrics.Narrated("bigwins-late");
+            return;
+        }
+
+        IReadOnlyList<TaiXiuRoundWinner> read;
+        try
+        {
+            read = await database.BackgroundAsync(token => winners.ReadAsync(settled.Id, token), stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Report(ex);
+            return;
+        }
+
+        var told = TaiXiuBigWins.Pick(read);
+        if (told.Count == 0)
+        {
+            return;
+        }
+
+        var frame = Shared.Of(TaiXiuBigWins.Frame(line, told));
+        TaiXiuLobbyWatch[] watching;
+        lock (_gate)
+        {
+            watching = LobbyToTell(frame);
+        }
+
+        foreach (var watch in watching)
+        {
+            watch.Announce(frame.In(watch.Codec));
+        }
+
+        metrics.Narrated("bigwins");
     }
 
     /// <summary>A lobby frame of this narration, for a wire whose icon follows the round; null for any other: nothing is built.</summary>

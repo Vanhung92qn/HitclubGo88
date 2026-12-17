@@ -286,6 +286,9 @@ internal static class SocketDialects
                 new XocDiaLobbyResults(
                     provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable)))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
+            // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
+            .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(
+                provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TaiXiuOptions>().GameId))
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()
             .AddSingleton<ICc30Dialect, SimmsJsonCc30Dialect>()

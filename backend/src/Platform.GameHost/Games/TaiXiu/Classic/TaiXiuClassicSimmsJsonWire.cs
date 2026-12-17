@@ -62,6 +62,9 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
 
     public bool ShowsLobby => true;
 
+    /// <summary>The real Hitclub's line, word for word (the owner's screenshot, 17/12; <see cref="TaiXiuBigWins"/>).</summary>
+    public string? BigWinLine => "Tài Xỉu %c thắng %y";
+
     /// <summary>
     /// 1016 as the lobby icon reads it (TXN:221-229 = T095/TXMinigameNode.ts): <c>rmT</c> it counts down, <c>tFP</c> the paying phase's
     /// length, <c>gS</c>, and in the result phase alone the round's dice at the root — the icon then shows Tài or Xỉu. Never a die before

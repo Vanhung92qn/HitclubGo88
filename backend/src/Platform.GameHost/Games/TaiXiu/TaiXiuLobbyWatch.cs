@@ -54,6 +54,9 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
     private bool _suspended;
     private bool _disposed;
 
+    // Under _gate: the ticker's line waiting for the zone's next turn (Announce), whatever the icon does.
+    private Outgoing[]? _announced;
+
     private int _queued;
 
     public TaiXiuLobbyWatch(TaiXiuNarrator narrator, IZoneWatches zone, bool suspended)
@@ -104,6 +107,27 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
         {
             Queue();
         }
+    }
+
+    /// <summary>
+    /// The narrator: the lobby ticker's line of a settled round (<see cref="TaiXiuBigWins"/>), sent at the zone's next turn — while the zone
+    /// watches the game too (the ticker is the header's, not the icon's), and whether the icon fell behind or not. It is not the icon's: no
+    /// 1016 replaces it. One waits at most: a newer line takes the place of one not sent yet, so a zone that takes no turn holds one line.
+    /// </summary>
+    public void Announce(Outgoing[] frames)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _announced = frames;
+        }
+
+        Queue();
     }
 
     /// <summary>The narrator: what the icon was told no longer adds up to the round — a retelling. Its next turn is a 1016.</summary>
@@ -170,26 +194,41 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
     }
 
     /// <summary>
-    /// Work loop: what waits for the icon — the 1015s told since it was last taken, or a 1016 in their place when it fell behind. Read
-    /// from what the narrator remembers, never the database: nothing to wait for.
+    /// Work loop: what waits for the icon — the 1015s told since it was last taken, or a 1016 in their place when it fell behind —, then
+    /// the ticker's line when one waits (<see cref="Announce"/>). Read from what the narrator remembers, never the database: nothing to wait
+    /// for.
     /// </summary>
     public ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken)
     {
         // Before anything is taken: what is told from now on queues another turn.
         Volatile.Write(ref _queued, NoTurn);
+        Outgoing[]? announced;
+        lock (_gate)
+        {
+            announced = _disposed ? null : _announced;
+            _announced = null;
+        }
+
+        var icon = TakeIcon();
+        return ValueTask.FromResult(announced is null ? icon : icon.Length == 0 ? announced : [.. icon, .. announced]);
+    }
+
+    /// <summary>Work loop, <see cref="TakeAsync"/>: what waits for the icon.</summary>
+    private Outgoing[] TakeIcon()
+    {
         var late = false;
         lock (_gate)
         {
             if (_disposed || _suspended)
             {
-                return ValueTask.FromResult<Outgoing[]>([]);
+                return [];
             }
 
             if (!_stale)
             {
                 if (!WaitedTooLong())
                 {
-                    return ValueTask.FromResult(TakeWaiting());
+                    return TakeWaiting();
                 }
 
                 // A new round or a close that waited past its instant for this turn: told now, the icon would count from it late.
@@ -206,14 +245,14 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
         if (_narrator.LobbySnapshot(Codec) is not { } snapshot)
         {
             // Nothing told yet: the narrator's first telling marks the zone stale, and brings it its turn.
-            return ValueTask.FromResult<Outgoing[]>([]);
+            return [];
         }
 
         lock (_gate)
         {
             if (_disposed || _suspended)
             {
-                return ValueTask.FromResult<Outgoing[]>([]);
+                return [];
             }
 
             _shown = Math.Max(_shown, snapshot.Version);
@@ -226,11 +265,11 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
             if (_stale)
             {
                 // A retelling came while the 1016 was read: the turn it queued brings a newer one, and what waits follows that.
-                return ValueTask.FromResult(snapshot.Frames);
+                return snapshot.Frames;
             }
 
             var after = TakeWaiting();
-            return ValueTask.FromResult<Outgoing[]>(after.Length == 0 ? snapshot.Frames : [.. snapshot.Frames, .. after]);
+            return after.Length == 0 ? snapshot.Frames : [.. snapshot.Frames, .. after];
         }
     }
 
@@ -259,6 +298,7 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
 
             _disposed = true;
             _waiting.Clear();
+            _announced = null;
         }
 
         Volatile.Write(ref _queued, NoTurn);

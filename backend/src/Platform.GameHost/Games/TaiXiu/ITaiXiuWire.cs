@@ -120,6 +120,14 @@ internal interface ITaiXiuWire
     JsonArray LobbyClose(int die1, int die2, int die3, long matched);
 
     /// <summary>
+    /// The line the lobby's ticker tells of each big winner of a settled round (generation B's cmd 10, <see cref="TaiXiuBigWins"/>;
+    /// docs/cong/go88/HOP-DONG-TAI-XIU.md §3.10): one <c>%c</c> for the name and one <c>%y</c> for the amount. Null — every wire unless it
+    /// says otherwise — tells none: the narrator then reads nothing for it. Only a wire that shows the lobby (<see cref="ShowsLobby"/>) has
+    /// zones to tell it to.
+    /// </summary>
+    string? BigWinLine => null;
+
+    /// <summary>
     /// 1013, a page of the jackpot's history — generation B's alone: Sunwin's host never routes the request. <paramref name="page"/> null: an
     /// answer with no pop. Its times are told on <paramref name="calendar"/>'s clock (CLAUDE.md rule 14).
     /// </summary>

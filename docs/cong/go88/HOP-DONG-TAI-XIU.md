@@ -283,6 +283,54 @@ các socket đã gửi `10001` (câu hỏi 1, mục 9).
   - Mỗi ván thật (65 s), mỗi socket: `1015{1002}` (34 B) + tối đa 50 `1015{1008}` (≤ 1/giây, chỉ khi đổi) + `1015{1004}` ⇒ trần
     ≈ 52 khung, ≈ 3,1 KB. Ván không ai cược: 2 khung, khoảng 100 B. Lúc `10001` / `1006`: thêm `1016` + `1015{1008}` một lần.
 
+### 3.10 `10` — chữ chạy "Tài Xỉu <tên> thắng <số>" ở thanh trái đầu sảnh
+
+Phiếu A F4, 17/12. Đọc ở client Go88 `go88-m1` cea147504 và Hitclub `hitclub` 7800956ec; hai bản giống từng dòng, trừ thư mục handler
+(`T642/` / `T643/`) [TỰ ĐỌC]. Số dòng `T602/BroadCast.ts` khớp bản phát hành G 6c6370ff7 / H 7c84fc633.
+- **Client.** `cmd 10` = `Global_Message.BROADCAST_MESSAGE` (MCH G :218, H :216).
+  - Socket mini đưa khung cho `onReceiveBroadCast` (WMH:147-148); socket card cũng vậy (WCH:344).
+  - Cả hai được gắn vào thanh trái `BroadCastBigWin` (`T602/BroadCastBigWin.ts`:29-32). Thanh này kế thừa `BroadCast` (:13) và nằm
+    ở header (MGN G :661, H :656).
+  - Thanh chỉ hiện khi đã đăng nhập (:48) và header đang bật (:52). Khung đến lúc đang trong game thì vào hàng đợi.
+  - `BroadCast.onReceiveBroadCast` (`T602/BroadCast.ts`:98-111):
+    - mỗi `\t` của `mgs` thành 6 dấu cách;
+    - rồi lần lượt từng `params[n]`: `n` chẵn thay `%c` đầu tiên còn lại bằng `<color=#ff6600> …</c>` (cam), `n` lẻ thay `%y` đầu tiên
+      còn lại bằng `<color=#f71e1e> …</c>` (đỏ);
+    - giá trị chèn **nguyên văn** ⇒ server tự viết số có dấu chấm.
+  - `popMessage` (:83-89): hết hàng thì trả lại dòng CUỐI ⇒ thanh lặp dòng cuối tới khung kế. Dòng mặc định "Chúc mừng … hôm nay"
+    (:20-28, từ `top_user_url`, cần ≥ 3 tên) chỉ hiện khi chưa có `cmd 10` nào. Ta không gửi `top_user_url` (HOP-DONG-DANG-NHAP.md).
+- **Khung** (chỉ socket mini đời B):
+  `[5,{"cmd":10,"mgs":"Tài Xỉu %c thắng %y\tTài Xỉu %c thắng %y","params":["45huong","29.595.000","abcdef1","12.000.000"]}]`.
+  - Chữ `Tài Xỉu %c thắng %y` lấy từ ảnh trang Hitclub thật chủ gửi 17/12: "Tài Xỉu 45huong thắng 29.595.000", tên cam, số đỏ.
+    Ngay bên trái là đuôi "…0" của người trước trên cùng dòng ⇒ một `mgs` chở nhiều người, nối bằng `\t` [SUY từ :102 và ảnh].
+  - Tiếng Việt đi dạng `\uXXXX` (bộ ghi JSON của host); `JSON.parse` trả lại đúng chữ.
+- **Ai được kể** (lead cổng chốt 17/12): người thật, bot và tên đám đông có **lãi ròng ≥ 5.000.000** trong ván. Một khung tối đa 5 người,
+  lãi lớn trước; lãi bằng nhau thì theo tên (thứ tự byte), để host nào cũng ra cùng dòng.
+  - Lãi = trả về − cược (`refund + payout − stake`), cộng theo tên hiển thị.
+  - Tên đám đông: từng phần của mỗi mẩu cược (chunk), tính như chi tiết phiên `1007` (`CrowdDisplay.RefundShares` / `ShareNet`).
+  - Bỏ ra như bảng xếp hạng ngày: tài khoản test, quỹ đám đông (kind 3), người chơi đã đóng (status 3).
+  - Tên không phải toàn chữ cái, chữ số và dấu cách ⇒ **bỏ người đó**, không thoát ký tự: tên nằm trong thẻ `<color>` của RichText.
+- **Lúc nào.** Một lần mỗi ván, khi người kể của host đọc thấy ván chuyển Closed → Settled.
+  - Lúc đó tiền đã COMMIT. Khung đóng (`1003`/`1004`, `1015{1004}`) đã kể trước, và quyết toán chỉ đến `RoundDriver.SettleDelay` sau
+    đóng ⇒ không lộ xúc xắc trước hoạt cảnh.
+  - Ván đọc thấy quyết toán trễ hơn 30 s (`TaiXiuNarrator.BigWinsTellableFor`; đo theo đồng hồ DB, vd. host vừa khởi động) ⇒ không
+    kể, không kể bù.
+  - Không ai đạt ngưỡng ⇒ không khung. Đọc lỗi ⇒ báo lỗi, không kể; người kể vẫn chạy.
+- **Ai nhận.** Mọi zone của host đã gửi `10001` (client gửi sau mỗi LogIn mini), **kể cả** zone đang xem Tài Xỉu (`1005`): icon ngừng,
+  chữ chạy thì không. Mỗi zone có hàng chờ riêng, không chặn người kể (`TaiXiuLobbyWatch.Announce`). Dòng mới chưa gửi thay dòng cũ
+  chưa gửi.
+- **Một lần mỗi người, cả cổng, kể cả hai host xanh/lục.**
+  - Mỗi host chỉ kể cho zone của chính nó, mỗi sid một lần. Một socket chỉ nằm trên một host ⇒ mỗi người nhận một lần.
+  - Không dựa vào lease. Lease chỉ quyết host nào **lái ván** (RoundDriver.cs:58-62). Người kể thì mỗi host một cái và chỉ kể cho zone
+    của mình (TaiXiuNarrator.cs:16-23). Chỉ cho host giữ lease kể thì zone của host kia không bao giờ nhận gì (không có bus).
+  - Ca biên: socket chuyển host đúng trong vài giây giữa hai lần kể ⇒ có thể thấy cùng dòng hai lần. Thanh vốn lặp dòng cuối (:83-89).
+- **Sunwin, MD5.** `ITaiXiuWire.BigWinLine` = null ⇒ người kể không đọc gì.
+  - MD5 (chữ "Tài Xỉu MD5 %c thắng %y" đã được duyệt) làm sau khi phiếu B gộp: dây MD5 thuộc phiếu B.
+- **Tải.** Một câu SQL mỗi ván trên mỗi host, đọc ván + người chơi + chunk (`TaiXiuRoundWinners`), qua cổng DB nền của host. Một khung
+  ≤ 5 người, ≈ 200 B, dựng một lần và dùng chung cho mọi zone.
+- **Còn mở.** Thanh PHẢI (lớp `BroadCast`, profile `broadcast` / `bcm` của `cmd 104`) ở ta vẫn trống. Trang thật hiện "Hệ thống đã tối
+  ưu tốc độ giao dịch, NẠP/RÚT thông suốt"; chữ phải được chủ duyệt.
+
 ## 4. Nhịp ván
 
 - Chu kỳ phía client (TXC:728, 1098-1135 [TỰ ĐỌC]): `1002` ⇒ đếm `tFB` → `1004` → `1003` → chờ 2 s, xúc xắc bay 2,15 s → lộ → đếm
