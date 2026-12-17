@@ -86,6 +86,7 @@ internal static partial class SimmsJsonRest
         AddRanking(builder.Services);
         AddBauCuaBonusHistory(builder.Services);
         AddBatMonHistory(builder.Services);
+        AddTamHoaHistory(builder.Services);
         AddAviatorClassicHistory(builder.Services);
         builder.Services.AddRateLimiter(options =>
         {

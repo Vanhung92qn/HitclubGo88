@@ -33,6 +33,8 @@
     <Compile Include="..\Platform.Ledger.Tests\BauCua\BauCuaWorld.cs" Link="Infrastructure\BauCuaWorld.cs" />
     <!-- Bát Môn rounds played through the real store of 601: its history and ranking (GenBBetHistoryTests.BatMon). -->
     <Compile Include="..\Platform.Ledger.Tests\BatMon\BatMonWorld.cs" Link="Infrastructure\BatMonWorld.cs" />
+    <!-- Tam Hoa rounds played through the real store of 602: its history and ranking (GenBBetHistoryTests.TamHoa). -->
+    <Compile Include="..\Platform.Ledger.Tests\TamHoa\TamHoaWorld.cs" Link="Infrastructure\TamHoaWorld.cs" />
     <!-- Aviator Classic rounds played through the real store of 2506: its history (GenBBetHistoryTests.AviatorClassic). -->
     <Compile Include="..\Platform.Ledger.Tests\Aviator\AviatorWorld.cs" Link="Infrastructure\AviatorWorld.cs" />
     <!-- Lô Đề draws played through the real store: what the admin page's board tells of them (LoDeResultAdminTests). -->
