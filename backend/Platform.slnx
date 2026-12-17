@@ -34,6 +34,7 @@
     <Project Path="src/Games.CaoRua/Games.CaoRua.csproj" />
     <Project Path="src/Games.Catte/Games.Catte.csproj" />
     <Project Path="src/Games.BatMon/Games.BatMon.csproj" />
+    <Project Path="src/Games.TamHoa/Games.TamHoa.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -68,5 +69,6 @@
     <Project Path="tests/Games.CaoRua.Tests/Games.CaoRua.Tests.csproj" />
     <Project Path="tests/Games.Catte.Tests/Games.Catte.Tests.csproj" />
     <Project Path="tests/Games.BatMon.Tests/Games.BatMon.Tests.csproj" />
+    <Project Path="tests/Games.TamHoa.Tests/Games.TamHoa.Tests.csproj" />
   </Folder>
 </Solution>
