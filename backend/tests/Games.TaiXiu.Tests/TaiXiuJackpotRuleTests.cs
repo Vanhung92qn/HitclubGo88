@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.TaiXiu.Classic;
 
 namespace Games.TaiXiu.Tests;
@@ -31,6 +32,65 @@ public sealed class TaiXiuJackpotRuleTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicJackpotRule.DiceFor(gate));
         Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicJackpotRule.ResultsFor(gate));
+    }
+
+    /// <summary>
+    /// The rules image, every case: all 216 dice against every count of bets from 0 to 5 on each side. 1-1-1 pops Xỉu when Xỉu's bets
+    /// are even and more than none, 6-6-6 pops Tài on the same terms, whatever the other side holds; nothing else ever pops.
+    /// </summary>
+    [Fact]
+    public void A_round_pops_only_on_one_one_one_with_xiu_bets_even_or_six_six_six_with_tai_bets_even()
+    {
+        var checkedCases = 0;
+        var pops = new Dictionary<int, int>();
+        foreach (var dice in from a in Enumerable.Range(1, 6) from b in Enumerable.Range(1, 6) from c in Enumerable.Range(1, 6) select new Dice(a, b, c))
+        {
+            for (var tai = 0; tai <= 5; tai++)
+            {
+                for (var xiu = 0; xiu <= 5; xiu++)
+                {
+                    int? expected = (dice.First, dice.Second, dice.Third) switch
+                    {
+                        (1, 1, 1) when xiu is 2 or 4 => 2,
+                        (6, 6, 6) when tai is 2 or 4 => 1,
+                        _ => null,
+                    };
+                    var gate = TaiXiuClassicJackpotRule.GateByRule(dice, tai, xiu);
+                    Assert.True(expected == gate, $"{dice.First}-{dice.Second}-{dice.Third}, Tài {tai}, Xỉu {xiu}: {gate?.ToString(CultureInfo.InvariantCulture) ?? "none"}");
+                    if (gate is { } popped)
+                    {
+                        Assert.Equal(TaiXiuClassicJackpotRule.DiceFor(popped), dice);
+                        pops[popped] = pops.GetValueOrDefault(popped) + 1;
+                    }
+
+                    checkedCases++;
+                }
+            }
+        }
+
+        Assert.Equal(216 * 36, checkedCases);
+        // Each pattern pops on 2 Xỉu (or Tài) counts of the 6, whatever the other side's 6: 12 cases each.
+        Assert.Equal(12, pops[1]);
+        Assert.Equal(12, pops[2]);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1, 0, 1_000, 2)]
+    [InlineData(1, 1, 1, 1, 9_998, 2)]
+    [InlineData(1, 1, 1, 7, 9_999, null)]
+    [InlineData(6, 6, 6, 20_000, 3, 1)]
+    [InlineData(6, 6, 6, 19_999, 0, null)]
+    [InlineData(2, 2, 2, 2, 2, null)]
+    [InlineData(5, 5, 5, 4, 4, null)]
+    [InlineData(1, 1, 6, 2, 2, null)]
+    public void Large_counts_pop_by_their_parity_alone(int first, int second, int third, int taiBets, int xiuBets, int? gate) =>
+        Assert.Equal(gate, TaiXiuClassicJackpotRule.GateByRule(new Dice(first, second, third), taiBets, xiuBets));
+
+    [Fact]
+    public void A_negative_count_is_a_fault()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), -1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), 2, -2));
     }
 
     [Fact]

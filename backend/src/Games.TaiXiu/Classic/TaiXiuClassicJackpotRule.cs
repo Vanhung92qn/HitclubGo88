@@ -3,7 +3,8 @@ namespace Games.TaiXiu.Classic;
 /// <summary>
 /// Tài Xỉu's virtual jackpot (docs/THIET-KE-HU.md §13.8, LAB ONLY): the gate a pop is asked on is a side, numbered as the side
 /// (<see cref="Side.Tai"/> 1, <see cref="Side.Xiu"/> 2 — the client's <c>eid</c>), and a pop lays that side's pattern: Tài
-/// 6-6-6, Xỉu 1-1-1. What a round adds to the pool is taken from one number, <see cref="ContributionBase"/>. Pure.
+/// 6-6-6, Xỉu 1-1-1. A round pops it by its own result too (<see cref="GateByRule"/>). What a round adds to the pool is taken from
+/// one number, <see cref="ContributionBase"/>. Pure.
 /// </summary>
 public static class TaiXiuClassicJackpotRule
 {
@@ -14,6 +15,32 @@ public static class TaiXiuClassicJackpotRule
         (int)Side.Xiu => new Dice(1, 1, 1),
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Tài Xỉu jackpot gate is 1 (Tài) or 2 (Xỉu)."),
     };
+
+    /// <summary>
+    /// The gate the round's own result pops the jackpot on (docs/THIET-KE-HU.md §13.8, the clients' rules image
+    /// <c>resources/Help/luatCHoiTaiXiu.png</c>): 1-1-1 when the bets on Xỉu are an even number, 6-6-6 when the bets on Tài are —
+    /// Xỉu (2), Tài (1) — or null: any other dice, an odd number, or no bet at all (zero is even, but nobody stands there).
+    /// <paramref name="dice"/> are the round's final dice, whoever laid them; <paramref name="taiBets"/> and <paramref name="xiuBets"/>
+    /// are the bets its session detail lists on each side (<c>CrowdDisplay.RowsOnEachSide</c>).
+    /// </summary>
+    public static int? GateByRule(Dice dice, int taiBets, int xiuBets)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(taiBets);
+        ArgumentOutOfRangeException.ThrowIfNegative(xiuBets);
+        if (dice == DiceFor((int)Side.Xiu))
+        {
+            return Pops(xiuBets) ? (int)Side.Xiu : null;
+        }
+
+        if (dice == DiceFor((int)Side.Tai))
+        {
+            return Pops(taiBets) ? (int)Side.Tai : null;
+        }
+
+        return null;
+
+        static bool Pops(int bets) => bets > 0 && bets % 2 == 0;
+    }
 
     /// <summary>The pop's dice as its ask stores them (game.jackpot_pop.results): the three faces, in order.</summary>
     public static IReadOnlyList<int> ResultsFor(int gate)
