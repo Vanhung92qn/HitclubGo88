@@ -25,6 +25,44 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B7: đối soát
+
+- **Việc gì:** bộ đối soát `BatMonReconciliation` (tên `BatMon`) vào `ReconciliationCatalog`, ngay sau bộ Keno 2415. Bộ nhận tham chiếu 39
+  `BatMonRound` và tài khoản 77 `BatMonRoundEscrow`, khuôn `LedgerReconciler.KenoTwentyOfEighty.cs`.
+- **Tệp chính:** `Reconciliation/LedgerReconciler.BatMon.cs` (mới); `ReconciliationReport.cs` (6 phép kiểm mới); `ReconciliationCatalog.cs`;
+  test `Ledger.Tests/BatMon/BatMonReconciliationTests.cs` (10 bài); `ReconciliationSetsTests` 29 → 30; `ReconciliationSnapshot.cs` ghi lại.
+- **Sáu phép kiểm:**
+  - `BatMonEndedRoundEscrowIsEmpty`: ván đã quyết toán hay đã huỷ-hoàn thì ký quỹ của ván bằng 0;
+  - `BatMonLiveRoundEscrowHoldsItsBets`: ván còn sống (mở, đóng, đang huỷ) thì ký quỹ = tổng cược = tổng vị thế;
+  - `BatMonPositionsEqualTheirBets`: vị thế mỗi người = tổng các dòng cược của người đó (so hai chiều, `FULL JOIN`);
+  - `BatMonRoundPaidEachPlayerItsReturn`: sổ chuyển cho mỗi người đúng `returned` đã lưu (ván quyết toán), hoặc đúng tiền cược (ván huỷ-hoàn);
+  - `BatMonGameKeepsItsSchedule` (vận hành): không ván nào còn sống quá hạn trả tiền;
+  - `BatMonRoundGotWhatItsWheelsSay`: mọi ván quyết toán trong 2 ngày được quyết toán LẠI bằng `RoundRules.Settle` từ kết quả, X2 và cược
+    đã lưu, rồi so với `returned` của từng người. Luật từ chối đọc một ván (ô sai bánh, cược quá trần cửa) cũng là vi phạm. Phép này bắt
+    trường hợp quyết toán trả sai hệ số mà sổ và `returned` vẫn khớp nhau (hợp đồng §8.2).
+- **Test (PostgreSQL thật):** 10 bài, chơi thật ba ván (một ván quyết toán có người thắng và người thua, một ván huỷ-hoàn, một ván còn sống)
+  rồi sửa ngầm từng thứ: chuyển tiền khỏi ký quỹ, xoá dòng cược, viết lại kết quả, viết lại X2, đổi cửa của một cược, `returned` + 1.000,
+  thêm một bút toán hoàn dưới tham chiếu ván, lùi lịch 1 giờ. Mỗi bài đòi đúng phép kiểm của nó báo, các phép khác vẫn sạch.
+  - Chạy lại sau build `--no-incremental`: Ledger `*Reconcil*` + `*BatMon*` 372/372; Composition GameHost 4/4, Api 4/4; Architecture 109/109.
+  - Golden Composition của worker (`worker.hitclub.txt`, `worker.sunwin.txt`) ghi lại vì danh sách bộ đối soát thêm một bộ, commit riêng.
+- 🔴 **Hai test đỏ ngầm từ B2 (72ddbb96d), B7 sửa:**
+  - `ReconciliationClaimsTests.Every_kind_there_is_is_claimed…`: RK 39 và AK 77 chưa có bộ nào nhận.
+  - `ReconciliationSnapshotTests`: B2 thêm dòng `batmon_round` vào câu SQL của bộ `GameSwitches`, câu đổi mà bản chụp chưa ghi lại.
+  - Với B6 (`JackpotPopAdminSwitchTests`) là ba bài đỏ từ B2. Lý do chung: B2 chỉ chạy test của game và migration. Bài học đã ghi ở B6:
+    migration thêm loại tiền, loại tham chiếu hay hũ thì chạy cả `*Reconcil*` và `*JackpotPopAdminSwitch*`.
+- **Đột biến (8), đều ĐỎ.** Mỗi lần khôi phục bằng ghi tệp mới; sau cùng build `--no-incremental` và chạy lại xanh:
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | `resettle_bonus` (quyết toán lại dùng kết quả thay cho X2) | ĐỎ, 5 bài: ván sạch bị báo |
+  | `resettle_off` (không bao giờ báo phép quyết toán lại) | ĐỎ, 3 bài: kết quả, X2, cửa cược |
+  | `ended_status` (chỉ kiểm ký quỹ ván huỷ-hoàn) | ĐỎ, bài ký quỹ ván xong |
+  | `live_escrow` (bỏ so ký quỹ với cược) | ĐỎ, bài ký quỹ ván sống |
+  | `positions_join` (`FULL JOIN` → `JOIN`) | ĐỎ, bài xoá dòng cược |
+  | `paid_settled` (bỏ nhánh ván quyết toán) | ĐỎ, bài sổ không chuyển đúng |
+  | `schedule_open` (bỏ trạng thái mở khỏi phép lịch) | ĐỎ, bài ván quá hạn |
+  | `catalog_drop` (bỏ bộ khỏi `ReconciliationCatalog`) | ĐỎ, 11 bài, kể cả `ReconciliationClaims` |
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B6: trang admin — chỉnh cầu, nổ hũ, xem ván; auto thua 601
 
 - **Việc gì:** trang "Chỉnh cầu — Bát Môn" (mẫu `SunRong.tsx` của `f6603847b~1`), chỉ hiện ở cổng có 601 (`portalGame: 601`). Trang gồm:

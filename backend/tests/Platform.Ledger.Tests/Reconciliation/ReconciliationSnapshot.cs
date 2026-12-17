@@ -123,6 +123,12 @@ KenoTwentyOfEightyPositionsEqualTheirBets
 KenoTwentyOfEightyRoundPaidEachPlayerItsReturn
 KenoTwentyOfEightyGameKeepsItsSchedule
 KenoTwentyOfEightyRoundGotWhatItsBallsSay
+BatMonEndedRoundEscrowIsEmpty
+BatMonLiveRoundEscrowHoldsItsBets
+BatMonPositionsEqualTheirBets
+BatMonRoundPaidEachPlayerItsReturn
+BatMonGameKeepsItsSchedule
+BatMonRoundGotWhatItsWheelsSay
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -312,6 +318,12 @@ af528a4b31e9 SELECT r.id,
 61a7cb66ad50 SELECT r.id,
 cd10cba8299f SELECT r.id,
 9d1c69dc0ef9 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
+ad79fa874ad9 SELECT r.id,
+67b71224117d SELECT r.id,
+41aa8fc4441b SELECT coalesce(p.round_id, s.round_id),
+dc5beff19a12 SELECT r.id,
+4df2cd242071 SELECT r.id,
+2c61580b69e7 SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -370,7 +382,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-7e13cce27704 SELECT s.game_id::bigint,
+c1013dec71cd SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 4adc82e4231b WITH horizon AS (
 4c1197473b5f SELECT s.id,
@@ -415,6 +427,12 @@ BanCaMiniBossBrokeInOrder books
 BanCaPopPaidWhatItsJackpotHeld books
 BanCaRoarKilledWithinItsWorth books
 BanCaSessionHasOnlyItsTransactions books
+BatMonEndedRoundEscrowIsEmpty books
+BatMonGameKeepsItsSchedule operational
+BatMonLiveRoundEscrowHoldsItsBets books
+BatMonPositionsEqualTheirBets books
+BatMonRoundGotWhatItsWheelsSay books
+BatMonRoundPaidEachPlayerItsReturn books
 BauCuaEndedRoundEscrowIsEmpty books
 BauCuaFourCellsAlikeExactlyWhenPopped operational
 BauCuaGameKeepsItsSchedule operational

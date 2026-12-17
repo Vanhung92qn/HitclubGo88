@@ -587,6 +587,31 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyRoundGotWhatItsBallsSay = new(nameof(KenoTwentyOfEightyRoundGotWhatItsBallsSay));
 
+    /// <summary>A Bát Môn round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-BAT-MON.md §8.2).</summary>
+    public static readonly ReconciliationCheck BatMonEndedRoundEscrowIsEmpty = new(nameof(BatMonEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Bát Môn round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck BatMonLiveRoundEscrowHoldsItsBets = new(nameof(BatMonLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Bát Môn position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck BatMonPositionsEqualTheirBets = new(nameof(BatMonPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Bát Môn round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's.
+    /// </summary>
+    public static readonly ReconciliationCheck BatMonRoundPaidEachPlayerItsReturn = new(nameof(BatMonRoundPaidEachPlayerItsReturn));
+
+    /// <summary>No Bát Môn round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck BatMonGameKeepsItsSchedule = new(nameof(BatMonGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Bát Môn round settled lately stores as its return is what the game's rules give for its bets, the gate each wheel
+    /// stopped on and the wheels' X2 cells: the other checks compare the money with the stored returns; only this one says whether those
+    /// returns are the wheels'.
+    /// </summary>
+    public static readonly ReconciliationCheck BatMonRoundGotWhatItsWheelsSay = new(nameof(BatMonRoundGotWhatItsWheelsSay));
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 
