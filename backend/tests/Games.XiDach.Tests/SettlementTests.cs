@@ -5,8 +5,8 @@ namespace Games.XiDach.Tests;
 /// <summary>The round's money by the rules (docs/THIET-KE-XI-HOANG-GIA.md §6 M7): the paytable, the extra of a double loss, the pairs.</summary>
 public sealed class SettlementTests
 {
-    private static readonly HandKey Ann = new(1, 0);
-    private static readonly HandKey Bob = new(2, 0);
+    private const long Ann = 1;
+    private const long Bob = 2;
 
     [Theory]
     [InlineData(HandResult.WinDouble, 3000, 0)]
@@ -70,26 +70,6 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_solo_player_has_three_hands_and_the_dealer_pair_rides_on_the_middle_one()
-    {
-        // The dealer: a pair of kings, 20. Middle 19 loses; left a Xì Dách wins; right 6 + 6 + 9 = 21 wins, its own pair too.
-        var settled = Settlement.Settle(
-            H("KC", "KH"),
-            [
-                new HandBets(new HandKey(7, 0), H("KB", "9B"), 2, 1_000, 0),
-                new HandBets(new HandKey(7, 1), H("AB", "MR"), 2, 1_000, 0),
-                new HandBets(new HandKey(7, 2), H("6B", "6R", "9R"), 2, 1_000, 1_000),
-            ],
-            [new DealerPairBet(7, 1_000)],
-            []);
-
-        Assert.Equal(HandResult.Lose, settled.Results[new HandKey(7, 0)]);
-        Assert.Equal(HandResult.Win, settled.Results[new HandKey(7, 1)]);
-        Assert.Equal(HandResult.Win, settled.Results[new HandKey(7, 2)]);
-        Assert.Equal([new PlayerSettlement(7, 5_000, 4_000 + 16_000 + 16_000, 0)], settled.Players);
-    }
-
-    [Fact]
     public void A_settlement_refuses_cards_and_bets_the_rules_cannot_have_made()
     {
         // A card twice.
@@ -100,7 +80,7 @@ public sealed class SettlementTests
         Assert.Throws<ArgumentException>(() => Settlement.Settle(H("KC", "7C"), [new HandBets(Ann, H("KB", "9B"), 3, 1_000, 0)], [], []));
         Assert.Throws<ArgumentException>(() => Settlement.Settle(H("AC", "KC", "2C"), [new HandBets(Ann, H("KB", "9B"), 2, 1_000, 0)], [], []));
 
-        // A hand twice; a main stake of nothing; a dealer pair or a cross bet on no hand 0; a cross bet on oneself.
+        // A hand twice; a main stake of nothing; a dealer pair or a cross bet on no hand; a cross bet on oneself.
         Assert.Throws<ArgumentException>(() => Settlement.Settle(H("KC", "7C"), [new HandBets(Ann, H("KB", "9B"), 2, 1_000, 0), new HandBets(Ann, H("KR", "9R"), 2, 1_000, 0)], [], []));
         Assert.Throws<ArgumentException>(() => Settlement.Settle(H("KC", "7C"), [new HandBets(Ann, H("KB", "9B"), 2, 0, 0)], [], []));
         Assert.Throws<ArgumentException>(() => Settlement.Settle(H("KC", "7C"), [new HandBets(Ann, H("KB", "9B"), 2, 1_000, 0)], [new DealerPairBet(2, 1_000)], []));

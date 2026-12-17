@@ -52,7 +52,7 @@ public sealed class XiDachBotKnobsTests
     public void A_guest_bets_in_the_settings_share_of_rounds_and_without_them_in_85_percent()
     {
         var sight = new XiDachGuestSight(
-            new XiDachTableRow(7, GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0),
+            new XiDachTableRow(7, GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0),
             1,
             [new XiDachGuestRow(1, T0, 10_000_000), new XiDachGuestRow(2, T0, 10_000_000)],
             new HashSet<long>(),
@@ -76,7 +76,7 @@ public sealed class XiDachBotKnobsTests
         }).Build());
         var options = XiDachBotOptions.FromConfiguration(On(EnabledKey), Bots);
         var sight = new XiDachGuestSight(
-            new XiDachTableRow(7, GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0), 1, [], new HashSet<long>(), T0);
+            new XiDachTableRow(7, GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0), 1, [], new HashSet<long>(), T0);
 
         var shown = new XiDachGuests(null!, GameId, options, uses, Calendar, new SeededSource(1), Knobs(row => row));
         var hidden = new XiDachGuests(null!, GameId, options, uses, Calendar, new SeededSource(1), Knobs(row => row with { Visible = false }));
@@ -121,14 +121,14 @@ public sealed class XiDachBotKnobsTests
     {
         var options = XiDachBotOptions.FromConfiguration(chat ? On(EnabledKey, ChatEnabledKey) : On(EnabledKey), Bots);
         var chatter = new XiDachBotChatter(options, GameId, TimeProvider.System, NullLogger.Instance, new Random(5), knobs);
-        var betting = T0 + XiDachTimings.AutoDrawTo21.Start(solo: false);
+        var betting = T0 + XiDachTimings.AutoDrawTo21.Start;
         var round = new XiDachRoundRow(
-            1, 7, 1, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
-            T0, betting, betting + XiDachTimings.AutoDrawTo21.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], []);
+            1, 7, 1, XiDachRoundStatus.Betting, 1_000, 200_000, 1_000, 20_000,
+            T0, betting, betting + XiDachTimings.AutoDrawTo21.Betting, null, null, null, null, null, null, null, null, [], false, [], [], []);
         long[] guests = [101, 102, 103];
         var read = new XiDachTableRead(
             T0,
-            new XiDachTableRow(7, GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
+            new XiDachTableRow(7, GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
             [new XiDachSeatRow(1, T0, T0, 0)],
             round,
             guests.ToDictionary(guest => guest, guest => $"khach{guest}"))

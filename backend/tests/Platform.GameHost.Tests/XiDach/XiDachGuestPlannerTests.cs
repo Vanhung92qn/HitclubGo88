@@ -13,7 +13,7 @@ public sealed class XiDachGuestPlannerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 7, 13, 0, 0, TimeSpan.Zero);
 
-    private static readonly XiDachTableRow Table = new(7, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0);
+    private static readonly XiDachTableRow Table = new(7, 422, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 0);
 
     private static XiDachGuestSight Sight(int players, IReadOnlyList<XiDachGuestRow> seated, params long[] elsewhere) =>
         new(Table, players, seated, elsewhere.ToHashSet(), Now);

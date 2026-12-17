@@ -16,7 +16,7 @@ namespace Platform.Ledger.Tests.XiDach;
 /// Xì Dách AutoDrawTo21 (2422, the gen-B portals' Xì Dách; step X2 of docs/cong/THIET-KE-XI-DACH-DOI-B.md) on the family's money path, on
 /// PostgreSQL through the runtime role: its own tables, lease and switch (V721), a round played, settled, reconciled clean and compacted;
 /// the points of its own (§4): a bet resent into the next round is refused (T1), the double-loss reserve at its edge (T3), "chống non" up
-/// to 21 (T5), no solo table.
+/// to 21 (T5).
 /// Cards: rank A 2…9 M(10) J Q K, suit C ♥ · R ♦ · H ♣ · B ♠.
 /// </summary>
 public sealed class XiDachAutoDrawTo21Tests(PostgresFixture fixture)
@@ -38,6 +38,13 @@ public sealed class XiDachAutoDrawTo21Tests(PostgresFixture fixture)
         Assert.All(tables, row => Assert.Equal(4, row.Table.Capacity));
         Assert.Equal(6L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_table WHERE game_id = {AutoDrawTo21} AND id IN ({string.Join(',', tables.Select(row => row.Table.Id))})"));
 
+        // Each row as the lobby reads it is its table's row, every column where the store's column list puts it.
+        Assert.Equal(
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(concat_ws('/', id, game_id, stake, entry, main_most, side_least, side_most, capacity, always_on), ',' ORDER BY id) FROM game.xidach_table WHERE game_id = {AutoDrawTo21}"),
+            string.Join(',', tables.Select(row => row.Table).OrderBy(t => t.Id).Select(t =>
+                FormattableString.Invariant($"{t.Id}/{t.GameId}/{t.Stake}/{t.Entry}/{t.MainMost}/{t.SideLeast}/{t.SideMost}/{t.Capacity}/{(t.AlwaysOn ? "t" : "f")}"))));
+
         var table = tables[1].Table.Id;
         var a = await world.SeatedAsync(table, 100_000, Ct);
         var b = await world.SeatedAsync(table, 100_000, Ct);
@@ -53,6 +60,13 @@ public sealed class XiDachAutoDrawTo21Tests(PostgresFixture fixture)
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, a.Id, Command(), Ct));
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, b.Id, Command(), Ct));
         await world.PlanAsync(lease, round, deck, Ct);
+
+        // The dealer's turn as 2422 times it: its lead, its steps (the hidden card turned over, then the check) and a margin; the result; the
+        // end, no one losing twice.
+        var laid = await world.RoundAsync(round, Ct);
+        Assert.Equal(XiDachTimings.AutoDrawTo21.Host(laid.Plan()), laid.ResultAt - laid.HostAt);
+        Assert.True(XiDachTimings.AutoDrawTo21.Host(laid.Plan()) > XiDachTimings.AutoDrawTo21.Host(null));
+        Assert.Equal(XiDachTimings.AutoDrawTo21.Finish(doubleLoss: false), laid.EndAt - laid.FinishAt);
         await world.SettleAsync(lease, round, Ct);
 
         Assert.Equal(XiDachRoundStatus.Settled, (await world.RoundAsync(round, Ct)).Status);
@@ -143,23 +157,9 @@ public sealed class XiDachAutoDrawTo21Tests(PostgresFixture fixture)
         // Past its "chống non" (20 s of drawing, 6 s before its end), before the dealer's turn.
         await world.ShiftAsync(round, TimeSpan.FromSeconds(10), Ct);
         Assert.Equal(1, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
-        var hand = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == player.Id);
+        var hand = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.PlayerId == player.Id);
         Assert.Equal(["2C", "4H", "5R", "KC"], hand.Cards.Select(c => c.Code));
         Assert.True(hand.AutoDrawn);
-    }
-
-    [Fact]
-    public async Task A_2422_store_makes_no_solo_table_and_writes_nothing()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await CreateAsync(db, Ct, version: AutoDrawTo21);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var tables = await db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_table");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.EnsureSoloTableAsync(player.Id, Ct));
-
-        Assert.Equal(tables, await db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_table"));
-        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_table WHERE game_id = {AutoDrawTo21} AND kind = 2"));
     }
 
     [Fact]

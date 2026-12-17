@@ -53,8 +53,8 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         // A cross bet on a guest whose bet does not show yet is refused, whole; on one whose bet shows, taken.
         Assert.Equal(
             XiDachAnswer.RefusedBy(BetRefusal.TargetHasNoMainBet),
-            await world.BetAsync(round, table, a, Command(), MainBet(5_000), new BetAsk(BetGate.Cross, 0, g2, 1_000)));
-        Assert.True((await world.BetAsync(round, table, a, Command(), MainBet(5_000), new BetAsk(BetGate.Cross, 0, g1, 1_000))).IsDone);
+            await world.BetAsync(round, table, a, Command(), MainBet(5_000), new BetAsk(BetGate.Cross, g2, 1_000)));
+        Assert.True((await world.BetAsync(round, table, a, Command(), MainBet(5_000), new BetAsk(BetGate.Cross, g1, 1_000))).IsDone);
 
         // The deal: A 9+7 = 16, g1 a pair of fives, g2 K+8 = 18, the dealer 9+6 = 15; then g1's two cards and the dealer's one.
         var deck = Deal([(a.Id, "9C", "7R"), (g1, "5H", "5B"), (g2, "KH", "8H")], ("9B", "6R"), "4C", "3R", "2H");
@@ -79,7 +79,7 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         await world.SettleAsync(lease, round, Ct);
         var settled = await world.RoundAsync(round, Ct);
         var results = XiDachRoundStore.SettlementOf(settled).Results;
-        Assert.Equal((HandResult.Lose, HandResult.Win, HandResult.Win), (results[new HandKey(a.Id, 0)], results[new HandKey(g1, 0)], results[new HandKey(g2, 0)]));
+        Assert.Equal((HandResult.Lose, HandResult.Win, HandResult.Win), (results[a.Id], results[g1], results[g2]));
 
         // Money: A's main lost, its cross bet on g1's pair of fives paid 16 times. Only A has a position; the guests hold no account at all.
         Assert.Equal([(a.Id, 6_000L, (long?)16_000L)], settled.Positions.Select(position => (position.PlayerId, position.Stake, position.Returned)));
@@ -115,7 +115,7 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         // K+6 = 16 stood when the draw ended, against the dealer's 17: the guest lost its shown 4,000 — and no coin moved anywhere.
         var settled = await world.RoundAsync(round, Ct);
         Assert.Equal((XiDachRoundStatus.Settled, 0), (settled.Status, settled.Positions.Count));
-        Assert.Equal(HandResult.Lose, XiDachRoundStore.SettlementOf(settled).Results[new HandKey(guest, 0)]);
+        Assert.Equal(HandResult.Lose, XiDachRoundStore.SettlementOf(settled).Results[guest]);
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.XiDachRound} AND reference_id = {round}"));
         Assert.Null(await world.EscrowAsync(round, Ct));
         Assert.Equal(9_996_000L, (await world.Store.ReadGuestsAsync(table, Ct)).Single().WalletShown);
@@ -262,9 +262,9 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         var deck = Deal([(a.Id, "9C", "3R"), (guest, "9H", "4B")], ("AB", "KC"));
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
         // The deal of three hands gone and 1 s of the draw phase: inside its 5 s.
-        await world.ShiftAsync(round, XiDachTimings.AutoDrawTo21.Deal(3, solo: false) + TimeSpan.FromSeconds(1), Ct);
+        await world.ShiftAsync(round, XiDachTimings.AutoDrawTo21.Deal(3) + TimeSpan.FromSeconds(1), Ct);
 
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.DrawAsync(round, a.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.DrawAsync(round, a.Id, Command(), deck, Ct));
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, a.Id, Command(), Ct));
         Assert.Equal(XiDachGuestAct.None, await world.Store.GuestMoveAsync(lease, round, guest, deck, Ct));
         Assert.Equal(4L, await db.ScalarAsync<long>($"SELECT sum(cardinality(cards)) FROM game.xidach_hand WHERE round_id = {round}"));

@@ -178,7 +178,7 @@ public sealed class XiDachVersionTests(PostgresFixture fixture)
         await world.DrawingAsync(round, Ct);
         await world.ShiftAsync(round, TimeSpan.FromSeconds(10), Ct);
         Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
-        var hand = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == a.Id);
+        var hand = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.PlayerId == a.Id);
         Assert.Equal(["2C", "4H"], hand.Cards.Select(c => c.Code));
         Assert.False(hand.AutoDrawn);
     }

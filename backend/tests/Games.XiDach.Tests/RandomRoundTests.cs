@@ -1,8 +1,8 @@
 namespace Games.XiDach.Tests;
 
 /// <summary>
-/// A hundred thousand rounds of every shape — public tables of one to five players with cross bets, solo tables of one to three hands —
-/// dealt from one deck, played by random players, the dealer by its plan, settled by the rules; every rule that must hold, holds.
+/// A hundred thousand rounds of every shape — tables of one to five players with cross bets — dealt from one deck, played by random
+/// players, the dealer by its plan, settled by the rules; every rule that must hold, holds.
 /// </summary>
 public sealed class RandomRoundTests(ITestOutputHelper output)
 {
@@ -18,11 +18,7 @@ public sealed class RandomRoundTests(ITestOutputHelper output)
         var dealerNaturals = 0;
         for (var round = 0; round < 100_000; round++)
         {
-            var solo = random.NextBelow(4) == 0;
-            var playerIds = Enumerable.Range(1, solo ? 1 : 1 + random.NextBelow(5)).Select(i => (long)i).ToList();
-            var keys = solo
-                ? Enumerable.Range(0, 1 + random.NextBelow(3)).Select(no => new HandKey(1, no)).ToList()
-                : playerIds.Select(id => new HandKey(id, 0)).ToList();
+            var keys = Enumerable.Range(1, 1 + random.NextBelow(5)).Select(i => (long)i).ToList();
 
             var used = new List<Card>();
             var draw = Deck.Drawer(used, random);
@@ -89,10 +85,8 @@ public sealed class RandomRoundTests(ITestOutputHelper output)
                 plan?.CheckedAt.GetValueOrDefault(key, 2) ?? 2,
                 1_000L * (1 + random.NextBelow(100)),
                 random.NextBelow(3) == 0 ? 1_000L * (1 + random.NextBelow(10)) : 0)).ToList();
-            var dealerPairs = playerIds.Where(_ => random.NextBelow(4) == 0).Select(id => new DealerPairBet(id, 1_000)).ToList();
-            var crosses = solo
-                ? []
-                : playerIds.SelectMany(id => playerIds.Where(target => target != id && random.NextBelow(6) == 0).Select(target => new CrossBet(id, target, 2_000))).ToList();
+            var dealerPairs = keys.Where(_ => random.NextBelow(4) == 0).Select(id => new DealerPairBet(id, 1_000)).ToList();
+            var crosses = keys.SelectMany(id => keys.Where(target => target != id && random.NextBelow(6) == 0).Select(target => new CrossBet(id, target, 2_000))).ToList();
 
             var settled = Settlement.Settle(dealerCards, hands, dealerPairs, crosses);
 
@@ -100,15 +94,15 @@ public sealed class RandomRoundTests(ITestOutputHelper output)
             foreach (var bets in hands)
             {
                 var expected = Showdown.Of(Hand.Of(bets.Cards), Hand.Of(dealerCards.Take(bets.DealerCount).ToList()));
-                Assert.Equal(expected, settled.Results[bets.Key]);
+                Assert.Equal(expected, settled.Results[bets.PlayerId]);
                 if (Showdown.LosesWhateverTheDealer(Hand.Of(bets.Cards)) && !dealerNatural)
                 {
-                    Assert.Equal(HandResult.Lose, settled.Results[bets.Key]);
+                    Assert.Equal(HandResult.Lose, settled.Results[bets.PlayerId]);
                 }
 
                 mainStaked += bets.MainStake;
-                mainBack += Paytable.MainReturned(bets.MainStake, settled.Results[bets.Key]);
-                extras += Paytable.MainExtra(bets.MainStake, settled.Results[bets.Key]);
+                mainBack += Paytable.MainReturned(bets.MainStake, settled.Results[bets.PlayerId]);
+                extras += Paytable.MainExtra(bets.MainStake, settled.Results[bets.PlayerId]);
             }
 
             // The money: what each player staked, got back and owes on top adds up to the bets and the paytable.
@@ -118,7 +112,7 @@ public sealed class RandomRoundTests(ITestOutputHelper output)
             Assert.All(settled.Players, p => Assert.InRange(p.Returned, 0, Paytable.PairReturnMultiple * p.Stake));
             pairStaked += hands.Sum(h => h.PlayerPairStake) + dealerPairs.Sum(b => b.Stake) + crosses.Sum(b => b.Stake);
             pairBack += settled.Players.Sum(p => p.Returned)
-                - hands.Sum(h => Paytable.MainReturned(h.MainStake, settled.Results[h.Key]));
+                - hands.Sum(h => Paytable.MainReturned(h.MainStake, settled.Results[h.PlayerId]));
         }
 
         var mainReturn = (double)(mainBack - extras) / mainStaked;

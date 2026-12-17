@@ -12,11 +12,6 @@ namespace Games.XiDach.Tests;
 /// guests, the dealer's plan, the settlement and its clock —; and the admin's levers on fixed deals. Each part is hashed by block into the golden file, the words as they
 /// are, the tally of what the run saw as its last line.
 /// <para>
-/// What a solo table plays — its clock, its bets on three hands, its rounds — is recorded apart: its own streams, its own tally, every line
-/// of it starting "solo ". The public table's lines never draw from a solo stream, nor print a hand's number: taking the solo table away
-/// takes its lines away and leaves every other line as it is.
-/// </para>
-/// <para>
 /// The golden file holds what the rules write: a change that changes anything a round does is red here, block by block. It is written
 /// only by hand, from rules known to be right: set <c>XIDACH_WRITE_RULES_GOLDEN=1</c> and run this class once. Rewriting it to make the
 /// test green defeats it.
@@ -30,8 +25,6 @@ public sealed class XiDachRulesGoldenTests
 
     private const int Rounds = 20_000;
 
-    private const int SoloRounds = 5_000;
-
     private const int RoundsPerLine = 40;
 
     // An odd stake among them, and one past what a table takes: the rules count whatever they are given.
@@ -44,9 +37,7 @@ public sealed class XiDachRulesGoldenTests
     {
         var lines = new List<string>();
         var tally = new Dictionary<string, int>(StringComparer.Ordinal);
-        var soloTally = new Dictionary<string, int>(StringComparer.Ordinal);
         void Saw(string what) => tally[what] = tally.GetValueOrDefault(what) + 1;
-        void SoloSaw(string what) => soloTally[what] = soloTally.GetValueOrDefault(what) + 1;
 
         RecordConstants(lines);
         RecordClock(lines);
@@ -54,21 +45,17 @@ public sealed class XiDachRulesGoldenTests
         RecordShowdown(lines, Saw);
         RecordAutoDraw(lines, Saw);
         RecordBets(lines, Saw);
-        RecordSoloBets(lines, SoloSaw);
-        RecordRounds(lines, Saw, solo: false);
-        RecordRounds(lines, SoloSaw, solo: true);
+        RecordRounds(lines, Saw);
         RecordLevers(lines, Saw);
         RecordGuests(lines, Saw);
 
-        // What the record holds, as its last lines: pinned with the rest.
-        lines.Add("seen " + Seen(tally));
-        lines.Add("solo seen " + Seen(soloTally));
+        // What the record holds, as its last line: pinned with the rest.
+        lines.Add("seen " + string.Join(", ", tally.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => Inv($"{x.Key} {x.Value}"))));
 
         var path = GoldenPath();
         if (Environment.GetEnvironmentVariable(WriteVariable) == "1")
         {
-            AssertSawEnough(tally, Floors);
-            AssertSawEnough(soloTally, SoloFloors);
+            AssertSawEnough(tally);
             File.WriteAllText(path, string.Join('\n', lines) + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             return;
         }
@@ -81,17 +68,13 @@ public sealed class XiDachRulesGoldenTests
         }
 
         Assert.Equal(golden.Length, lines.Count);
-        AssertSawEnough(tally, Floors);
-        AssertSawEnough(soloTally, SoloFloors);
+        AssertSawEnough(tally);
     }
 
-    private static string Seen(Dictionary<string, int> tally) =>
-        string.Join(", ", tally.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => Inv($"{x.Key} {x.Value}")));
-
-    /// <summary>It saw every way a hand, a bet and a round can go: about half of what the run that wrote the golden file met (its last lines).</summary>
-    private static void AssertSawEnough(Dictionary<string, int> tally, (string What, int Floor)[] floors)
+    /// <summary>It saw every way a hand, a bet and a round can go: about half of what the run that wrote the golden file met (its last line).</summary>
+    private static void AssertSawEnough(Dictionary<string, int> tally)
     {
-        foreach (var (what, floor) in floors)
+        foreach (var (what, floor) in Floors)
         {
             Assert.True(tally.GetValueOrDefault(what) >= floor, $"Saw {what} {tally.GetValueOrDefault(what)} times, fewer than {floor}.");
         }
@@ -113,13 +96,6 @@ public sealed class XiDachRulesGoldenTests
         ("guestDraws", 480), ("guestStands", 1_500),
     ];
 
-    private static readonly (string What, int Floor)[] SoloFloors =
-    [
-        ("solo", 2_500), ("Win", 1_600), ("Lose", 2_700), ("Tie", 440), ("WinDouble", 87), ("LoseDouble", 54),
-        ("dealerNatural", 130), ("handUnderage", 1_000), ("stepReveal", 2_300), ("stepDraw", 1_900), ("stepCheck", 1_800), ("stepCheckAll", 1_700),
-        ("betTaken", 110), ("betNoChange", 330), ("NeedsMainBet", 160), ("NeedsMiddleHand", 47), ("DealerPairOnHandZeroOnly", 330), ("NoSuchHand", 930),
-    ];
-
     // ---------------------------------------------------------------------------------------------------------------------
     // Words: the constants, the paytable, the clock
     // ---------------------------------------------------------------------------------------------------------------------
@@ -128,7 +104,6 @@ public sealed class XiDachRulesGoldenTests
     {
         lines.Add("cards " + string.Join(' ', Enumerable.Range(0, Card.Count).Select(index => new Card(index).Code)));
         lines.Add(Inv($"hand best {Hand.Best} most {Hand.MostCards} playerAge {Hand.PlayerAge} dealerAge {Hand.DealerAge} overPointFrom {Hand.OverPointFrom}"));
-        lines.Add(Inv($"solo hands {HandKey.SoloHands}"));
         lines.Add("aces " + string.Join(' ', Enumerable.Range(2, Hand.MostCards - 1).Select(cards =>
         {
             var (low, high) = Hand.AceValues(cards);
@@ -148,14 +123,9 @@ public sealed class XiDachRulesGoldenTests
         var clock = XiDachTimings.AutoDrawTo21;
         lines.Add(Inv($"clock betting {Span(clock.Betting)} draw {Span(clock.Draw)} drawEarliestEnd {Span(clock.DrawEarliestEnd)} drawQuiet {Span(clock.DrawQuiet)} autoDrawLead {Span(clock.AutoDrawLead)} naturalDraw {Span(clock.NaturalDraw)}"));
         lines.Add(Inv($"clock result {Span(clock.Result)} end {Span(clock.End)}"));
-        lines.Add(Inv($"clock start {Span(clock.Start(solo: false))} endBetting {Span(clock.EndBetting(solo: false))} hostLead {Span(clock.HostLead(solo: false))} hostWithoutPlan {Span(clock.Host(null, solo: false))} finish {Span(clock.Finish(solo: false, doubleLoss: false))} finishDoubleLoss {Span(clock.Finish(solo: false, doubleLoss: true))}"));
-        lines.Add("clock deal " + string.Join(' ', Enumerable.Range(1, 7).Select(hands => Inv($"{hands}:{Bounded(() => clock.Deal(hands, solo: false))}"))));
+        lines.Add(Inv($"clock start {Span(clock.Start)} endBetting {Span(clock.EndBetting)} hostLead {Span(clock.HostLead)} hostWithoutPlan {Span(clock.Host(null))} finish {Span(clock.Finish(doubleLoss: false))} finishDoubleLoss {Span(clock.Finish(doubleLoss: true))}"));
+        lines.Add("clock deal " + string.Join(' ', Enumerable.Range(1, 7).Select(hands => Inv($"{hands}:{Bounded(() => clock.Deal(hands))}"))));
         lines.Add("clock step " + string.Join(' ', Enum.GetValues<DealerStepKind>().Select(kind => Inv($"{kind}:{Span(clock.StepLength(kind))}"))));
-
-        lines.Add(Inv($"solo clock turn {Span(clock.SoloTurn)} afterDraw {Span(clock.SoloAfterDraw)} afterStand {Span(clock.SoloAfterStand)}"));
-        lines.Add(Inv($"solo clock start {Span(clock.Start(solo: true))} endBetting {Span(clock.EndBetting(solo: true))} hostLead {Span(clock.HostLead(solo: true))} hostWithoutPlan {Span(clock.Host(null, solo: true))} finish {Span(clock.Finish(solo: true, doubleLoss: false))} finishDoubleLoss {Span(clock.Finish(solo: true, doubleLoss: true))}"));
-        lines.Add("solo clock deal " + string.Join(' ', Enumerable.Range(1, 7).Select(hands => Inv($"{hands}:{Bounded(() => clock.Deal(hands, solo: true))}"))));
-        lines.Add("solo clock drawMost " + string.Join(' ', Enumerable.Range(0, 6).Select(hands => Inv($"{hands}:{Bounded(() => clock.SoloDrawMost(hands))}"))));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -280,17 +250,15 @@ public sealed class XiDachRulesGoldenTests
         }
     }
 
-    /// <summary>The public tables' three tiers (V721): one hand each.</summary>
+    /// <summary>The tables' three tiers (V721).</summary>
     private static readonly TableLimits[] Limits =
     [
-        new(1_000, 200_000, 1_000, 20_000, 1),
-        new(10_000, 2_000_000, 10_000, 200_000, 1),
-        new(100_000, 20_000_000, 100_000, 2_000_000, 1),
+        new(1_000, 200_000, 1_000, 20_000),
+        new(10_000, 2_000_000, 10_000, 200_000),
+        new(100_000, 20_000_000, 100_000, 2_000_000),
     ];
 
-    private static readonly TableLimits SoloLimits = new(1_000, 200_000_000, 1_000, 20_000_000, HandKey.SoloHands);
-
-    /// <summary>A public table's asks: the player's one hand, as the gen-B client always names it.</summary>
+    /// <summary>The asks at a table of each tier: the stakes already on, a gate, a target, a total and a wallet around it.</summary>
     private static void RecordBets(List<string> lines, Action<string> saw)
     {
         var random = new GoldenGenerator(20261218);
@@ -309,51 +277,17 @@ public sealed class XiDachRulesGoldenTests
                     crosses[2] = limits.SideLeast * (1 + random.NextBelow(2));
                 }
 
-                var stakes = new PlayerStakes([main], [pair], dealerPair, crosses);
+                var stakes = new PlayerStakes(main, pair, dealerPair, crosses);
                 var gate = (BetGate)(1 + random.NextBelow(4));
                 long target = 1 + random.NextBelow(3);
                 var (total, wallet) = TotalAndWallet(limits, main, random);
                 var targetHasMain = random.NextBelow(2) == 0;
-                var verdict = BetRules.Admit(1, new BetAsk(gate, 0, target, total), stakes, limits, wallet, targetHasMain);
+                var verdict = BetRules.Admit(1, new BetAsk(gate, target, total), stakes, limits, wallet, targetHasMain);
                 block.Append(Inv($"{limits.Stake} {main} {pair} {dealerPair} {string.Join(',', crosses.Select(c => $"{c.Key}:{c.Value}"))} | {gate} {target} {total} {wallet} {targetHasMain} => {verdict.Delta} {verdict.Refusal?.ToString() ?? "-"}\n"));
                 saw(verdict.Refusal?.ToString() ?? (verdict.IsNoChange ? "betNoChange" : "betTaken"));
             }
 
             lines.Add(Inv($"bets {line} {Hash(block)}"));
-        }
-    }
-
-    /// <summary>A solo table's asks: three hands, a hand named past them too; no cross bet.</summary>
-    private static void RecordSoloBets(List<string> lines, Action<string> saw)
-    {
-        var random = new GoldenGenerator(20261222);
-        var limits = SoloLimits;
-        for (var line = 0; line < 5; line++)
-        {
-            var block = new StringBuilder();
-            for (var i = 0; i < 1_000; i++)
-            {
-                var mains = new long[limits.Hands];
-                var pairs = new long[limits.Hands];
-                for (var hand = 0; hand < limits.Hands; hand++)
-                {
-                    mains[hand] = random.NextBelow(3) == 0 ? 0 : limits.Stake * (1 + random.NextBelow(5));
-                    pairs[hand] = mains[hand] > 0 && random.NextBelow(3) == 0 ? limits.SideLeast * (1 + random.NextBelow(3)) : 0;
-                }
-
-                var dealerPair = mains[0] > 0 && random.NextBelow(3) == 0 ? limits.SideLeast : 0;
-                var stakes = new PlayerStakes(mains, pairs, dealerPair, new Dictionary<long, long>());
-                var gate = (BetGate)(1 + random.NextBelow(4));
-                var handNo = random.NextBelow(limits.Hands + 1);
-                long target = 1 + random.NextBelow(3);
-                var (total, wallet) = TotalAndWallet(limits, stakes.MainTotal, random);
-                var targetHasMain = random.NextBelow(2) == 0;
-                var verdict = BetRules.Admit(1, new BetAsk(gate, handNo, target, total), stakes, limits, wallet, targetHasMain);
-                block.Append(Inv($"{string.Join(',', mains)} {string.Join(',', pairs)} {dealerPair} | {gate} {handNo} {target} {total} {wallet} {targetHasMain} => {verdict.Delta} {verdict.Refusal?.ToString() ?? "-"}\n"));
-                saw(verdict.Refusal?.ToString() ?? (verdict.IsNoChange ? "betNoChange" : "betTaken"));
-            }
-
-            lines.Add(Inv($"solo bets {line} {Hash(block)}"));
         }
     }
 
@@ -382,24 +316,17 @@ public sealed class XiDachRulesGoldenTests
     // Rounds, as the store deals and plays them
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The rounds of one kind of table, each from its own stream: a public table's 20,000, then a solo table's 5,000. A public hand is
-    /// written by its player alone, a solo one by its player and its number.
-    /// </summary>
-    private static void RecordRounds(List<string> lines, Action<string> saw, bool solo)
+    /// <summary>The rounds, each hand written by its player: one to five players, now and then a guest or two.</summary>
+    private static void RecordRounds(List<string> lines, Action<string> saw)
     {
-        var random = new GoldenGenerator(solo ? 20261223 : 20261219);
-        string Name(HandKey key) => solo ? Inv($"{key.PlayerId}.{key.HandNo}") : Inv($"{key.PlayerId}");
+        var random = new GoldenGenerator(20261219);
         var block = new StringBuilder();
-        var rounds = solo ? SoloRounds : Rounds;
-        for (var r = 0; r < rounds; r++)
+        for (var r = 0; r < Rounds; r++)
         {
-            List<HandKey> players = solo
-                ? [.. Enumerable.Range(0, 1 + random.NextBelow(HandKey.SoloHands)).Select(handNo => new HandKey(1, handNo))]
-                : [.. Enumerable.Range(1, 1 + random.NextBelow(5)).Select(id => new HandKey(id, 0))];
-            // A public table seats five: guests take what the players leave, two at most here.
-            List<HandKey> guests = solo ? [] : [.. Enumerable.Range(0, Math.Min(random.NextBelow(3), 5 - players.Count)).Select(i => new HandKey(100 + i, 0))];
-            var keys = players.Concat(guests).OrderBy(key => key.PlayerId).ThenBy(key => key.HandNo).ToList();
+            List<long> players = [.. Enumerable.Range(1, 1 + random.NextBelow(5)).Select(id => (long)id)];
+            // A table seats five: guests take what the players leave, two at most here.
+            List<long> guests = [.. Enumerable.Range(0, Math.Min(random.NextBelow(3), 5 - players.Count)).Select(i => 100L + i)];
+            var keys = players.Concat(guests).Order().ToList();
 
             // The store's deal (XiDachRoundStore.DealAsync): a first card each in order, the dealer's, a second card each, the dealer's.
             var used = new List<Card>();
@@ -450,30 +377,27 @@ public sealed class XiDachRulesGoldenTests
             var open = dealerNatural ? [] : XiDachOpen(keys, cards);
             var plan = dealerNatural ? null : DealerPlan.Make(dealerTwo, open, draw);
             var dealerCards = plan?.DealerCards ?? dealerTwo;
-            int DealerCount(HandKey key) => dealerNatural || Hand.Of(cards[key]).IsNatural ? 2 : plan!.CheckedAt[key];
+            int DealerCount(long key) => dealerNatural || Hand.Of(cards[key]).IsNatural ? 2 : plan!.CheckedAt[key];
 
-            // The bets: a main stake on every hand of a player, now and then a pair, a dealer pair, a cross bet on a player or a guest.
+            // The bets: a main stake on every player's hand, now and then a pair, a dealer pair, a cross bet on a player or a guest.
             var hands = players.Select(key => new HandBets(
                 key,
                 cards[key],
                 DealerCount(key),
                 MainStakes[random.NextBelow(MainStakes.Length)],
                 random.NextBelow(3) == 0 ? PairStakes[random.NextBelow(PairStakes.Length)] : 0)).ToList();
-            var shown = guests.Select(key => new GuestHand(key.PlayerId, cards[key], DealerCount(key))).ToList();
-            var bettors = players.Select(key => key.PlayerId).Distinct().ToList();
-            var dealerPairs = bettors.Where(_ => random.NextBelow(4) == 0).Select(id => new DealerPairBet(id, PairStakes[random.NextBelow(PairStakes.Length)])).ToList();
-            var crosses = solo
-                ? []
-                : bettors.SelectMany(id => keys.Select(key => key.PlayerId).Where(target => target != id && random.NextBelow(5) == 0)
-                    .Select(target => new CrossBet(id, target, PairStakes[random.NextBelow(PairStakes.Length)]))).ToList();
+            var shown = guests.Select(key => new GuestHand(key, cards[key], DealerCount(key))).ToList();
+            var dealerPairs = players.Where(_ => random.NextBelow(4) == 0).Select(id => new DealerPairBet(id, PairStakes[random.NextBelow(PairStakes.Length)])).ToList();
+            var crosses = players.SelectMany(id => keys.Where(target => target != id && random.NextBelow(5) == 0)
+                .Select(target => new CrossBet(id, target, PairStakes[random.NextBelow(PairStakes.Length)]))).ToList();
             var settled = Settlement.Settle(dealerCards, hands, shown, dealerPairs, crosses);
             var doubleLoss = settled.Results.Values.Any(result => result == HandResult.LoseDouble);
 
             block.Append(Inv($"round {r}\n"));
             foreach (var key in keys)
             {
-                var bets = hands.SingleOrDefault(h => h.Key == key);
-                block.Append(Inv($"hand {Name(key)} {Codes(cards[key])} {(bets is null ? "guest" : $"{bets.MainStake} {bets.PlayerPairStake}")}\n"));
+                var bets = hands.SingleOrDefault(h => h.PlayerId == key);
+                block.Append(Inv($"hand {key} {Codes(cards[key])} {(bets is null ? "guest" : $"{bets.MainStake} {bets.PlayerPairStake}")}\n"));
             }
 
             block.Append(Inv($"dealer {Codes(dealerCards)}\n"));
@@ -481,19 +405,19 @@ public sealed class XiDachRulesGoldenTests
             {
                 foreach (var step in plan.Steps)
                 {
-                    block.Append(Inv($"step {step.Kind} {step.DealerCount} {step.Card?.Code ?? "-"} {string.Join(',', step.Hands.Select(Name))}\n"));
+                    block.Append(Inv($"step {step.Kind} {step.DealerCount} {step.Card?.Code ?? "-"} {string.Join(',', step.Players)}\n"));
                     saw("step" + step.Kind);
                 }
 
-                block.Append("checked " + string.Join(' ', plan.CheckedAt.OrderBy(c => c.Key.PlayerId).ThenBy(c => c.Key.HandNo).Select(c => Inv($"{Name(c.Key)}:{c.Value}"))) + "\n");
-                block.Append("offsets " + string.Join(' ', XiDachTimings.AutoDrawTo21.StepOffsets(plan, solo).Select(Span)) + "\n");
+                block.Append("checked " + string.Join(' ', plan.CheckedAt.OrderBy(c => c.Key).Select(c => Inv($"{c.Key}:{c.Value}"))) + "\n");
+                block.Append("offsets " + string.Join(' ', XiDachTimings.AutoDrawTo21.StepOffsets(plan).Select(Span)) + "\n");
                 block.Append(Inv($"houseNet {AutoLose.HouseNetOf(plan, hands, shown, dealerPairs, crosses)}\n"));
             }
 
-            block.Append(Inv($"host {Span(XiDachTimings.AutoDrawTo21.Host(plan, solo))} finish {Span(XiDachTimings.AutoDrawTo21.Finish(solo, doubleLoss))} deal {Span(XiDachTimings.AutoDrawTo21.Deal(keys.Count + 1, solo))}\n"));
-            foreach (var (key, result) in settled.Results.OrderBy(x => x.Key.PlayerId).ThenBy(x => x.Key.HandNo))
+            block.Append(Inv($"host {Span(XiDachTimings.AutoDrawTo21.Host(plan))} finish {Span(XiDachTimings.AutoDrawTo21.Finish(doubleLoss))} deal {Span(XiDachTimings.AutoDrawTo21.Deal(keys.Count + 1))}\n"));
+            foreach (var (key, result) in settled.Results.OrderBy(x => x.Key))
             {
-                block.Append(Inv($"result {Name(key)} {result}\n"));
+                block.Append(Inv($"result {key} {result}\n"));
                 saw(result.ToString());
             }
 
@@ -503,22 +427,23 @@ public sealed class XiDachRulesGoldenTests
             }
 
             block.Append(Inv($"dealerPair {settled.DealerPair} house {settled.HouseNet}\n"));
-            Tally(solo, guests.Count, dealerCards, dealerNatural, keys.Select(key => Hand.Of(cards[key])), crosses.Count, saw);
+            Tally(guests.Count, dealerCards, dealerNatural, keys.Select(key => Hand.Of(cards[key])), crosses.Count, saw);
             if ((r + 1) % RoundsPerLine == 0)
             {
-                lines.Add(Inv($"{(solo ? "solo rounds" : "rounds")} {r + 1 - RoundsPerLine}-{r} {Hash(block)}"));
+                lines.Add(Inv($"rounds {r + 1 - RoundsPerLine}-{r} {Hash(block)}"));
                 block.Clear();
             }
         }
     }
 
-    /// <summary>The hands the plan checks, in the store's order (XiDachRoundRow.PlannedHands): every hand but the naturals, by player and hand.</summary>
-    private static List<OpenHand> XiDachOpen(List<HandKey> keys, Dictionary<HandKey, List<Card>> cards) =>
-        [.. keys.Where(key => !Hand.Of(cards[key]).IsNatural).OrderBy(key => key.PlayerId).ThenBy(key => key.HandNo).Select(key => new OpenHand(key, cards[key].Count))];
+    /// <summary>The hands the plan checks, in the store's order (XiDachRoundRow.PlannedHands): every hand but the naturals, by player.</summary>
+    private static List<OpenHand> XiDachOpen(List<long> keys, Dictionary<long, List<Card>> cards) =>
+        [.. keys.Where(key => !Hand.Of(cards[key]).IsNatural).Order().Select(key => new OpenHand(key, cards[key].Count))];
 
-    private static void Tally(bool solo, int guests, IReadOnlyList<Card> dealerCards, bool dealerNatural, IEnumerable<Hand> hands, int crosses, Action<string> saw)
+    private static void Tally(int guests, IReadOnlyList<Card> dealerCards, bool dealerNatural, IEnumerable<Hand> hands, int crosses, Action<string> saw)
     {
-        saw(solo ? "solo" : "public");
+        // Every round is a public table's: the tally's name, as the golden file has it.
+        saw("public");
         if (guests > 0)
         {
             saw("withGuests");
@@ -600,7 +525,7 @@ public sealed class XiDachRulesGoldenTests
         for (var round = 0; round < 12; round++)
         {
             // A public round as the plan finds it: one to four players, each hand dealt and drawn, the dealer two cards of no natural.
-            var keys = Enumerable.Range(1, 1 + random.NextBelow(4)).Select(id => new HandKey(id, 0)).ToList();
+            var keys = Enumerable.Range(1, 1 + random.NextBelow(4)).Select(id => (long)id).ToList();
             var used = new List<Card>();
             var draw = Deck.Drawer(used, random);
             var cards = keys.ToDictionary(key => key, _ => new List<Card> { draw(used), draw(used) });
@@ -626,8 +551,8 @@ public sealed class XiDachRulesGoldenTests
             }
 
             var hands = keys.Select(key => new HandBets(key, cards[key], 2, MainStakes[random.NextBelow(MainStakes.Length)], 0)).ToList();
-            var dealerPairs = keys.Where(_ => random.NextBelow(3) == 0).Select(key => new DealerPairBet(key.PlayerId, 1_000)).ToList();
-            var crosses = keys.Skip(1).Select(key => new CrossBet(keys[0].PlayerId, key.PlayerId, 1_000)).ToList();
+            var dealerPairs = keys.Where(_ => random.NextBelow(3) == 0).Select(key => new DealerPairBet(key, 1_000)).ToList();
+            var crosses = keys.Skip(1).Select(key => new CrossBet(keys[0], key, 1_000)).ToList();
             var lost = AutoLose.Draws(firstTwo, open, hands, dealerPairs, crosses, outCards, random);
             var laid = DealerTurns.Lay(firstTwo, open, lost);
             block.Append(Inv($"autoLose {Codes(lost)} houseNet {AutoLose.HouseNetOf(laid, hands, dealerPairs, crosses)} turns {DealerTurns.All(firstTwo, open, outCards).Count}\n"));

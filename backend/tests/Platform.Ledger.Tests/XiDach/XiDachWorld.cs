@@ -165,13 +165,13 @@ internal sealed class XiDachWorld
     /// <summary>A command id as the client makes one: a fresh UUID (game-network.ts:301).</summary>
     public static string Command() => Guid.NewGuid().ToString();
 
-    public static BetAsk MainBet(long total, int hand = 0) => new(BetGate.Main, hand, 0, total);
+    public static BetAsk MainBet(long total) => new(BetGate.Main, 0, total);
 
-    public static BetAsk PlayerPair(long total, int hand = 0) => new(BetGate.PlayerPair, hand, 0, total);
+    public static BetAsk PlayerPair(long total) => new(BetGate.PlayerPair, 0, total);
 
-    public static BetAsk DealerPair(long total) => new(BetGate.DealerPair, 0, 0, total);
+    public static BetAsk DealerPair(long total) => new(BetGate.DealerPair, 0, total);
 
-    public static BetAsk Cross(TestPlayer target, long total) => new(BetGate.Cross, 0, target.Id, total);
+    public static BetAsk Cross(TestPlayer target, long total) => new(BetGate.Cross, target.Id, total);
 
     /// <summary>Betting over and the round dealt from <paramref name="deck"/>.</summary>
     public async Task<XiDachDealOutcome> DealAsync(XiDachLease lease, long roundId, ScriptedDeck deck, CancellationToken cancellationToken = default)

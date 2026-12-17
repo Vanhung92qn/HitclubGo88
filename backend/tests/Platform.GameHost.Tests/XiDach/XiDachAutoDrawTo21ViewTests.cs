@@ -28,37 +28,37 @@ public sealed class XiDachAutoDrawTo21ViewTests
         public Scene(string first, string second, bool settled = false)
         {
             var opens = T0;
-            var betting = opens + Timings.Start(solo: false);
+            var betting = opens + Timings.Start;
             var closes = betting + Timings.Betting;
-            DealtAt = closes + Timings.EndBetting(solo: false);
-            DrawAt = DealtAt + Timings.Deal(3, solo: false);
+            DealtAt = closes + Timings.EndBetting;
+            DrawAt = DealtAt + Timings.Deal(3);
             HostAt = DrawAt + Timings.DrawEarliestEnd;
             IReadOnlyList<Card> dealer = [Card.Parse("9B"), Card.Parse("6R")];
             IReadOnlyList<XiDachHandRow> hands =
             [
-                new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], true, false, null),
-                new(new HandKey(Other, 0), [Card.Parse(first), Card.Parse(second)], true, false, null),
+                new(Me, [Card.Parse("9C"), Card.Parse("7R")], true, false, null),
+                new(Other, [Card.Parse(first), Card.Parse(second)], true, false, null),
             ];
             var draws = new Queue<Card>([Card.Parse("2H")]);
             var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
-            ResultAt = HostAt + Timings.Host(plan, solo: false);
+            ResultAt = HostAt + Timings.Host(plan);
             FinishAt = ResultAt + Timings.Result;
-            var endAt = FinishAt + Timings.Finish(solo: false, doubleLoss: false);
+            var endAt = FinishAt + Timings.Finish(doubleLoss: false);
             Round = new XiDachRoundRow(
-                21, 9, 321, settled ? XiDachRoundStatus.Settled : XiDachRoundStatus.Dealer, false, 1_000, 200_000, 1_000, 20_000,
+                21, 9, 321, settled ? XiDachRoundStatus.Settled : XiDachRoundStatus.Dealer, 1_000, 200_000, 1_000, 20_000,
                 opens, betting, closes, DealtAt, DrawAt, DrawAt + Timings.Draw - Timings.AutoDrawLead, HostAt, ResultAt, FinishAt, endAt,
-                endAt + Timings.End, null, null, plan.DealerCards, false,
-                [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })],
+                endAt + Timings.End, plan.DealerCards, false,
+                [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.PlayerId] })],
                 [
-                    new(Me, 0, BetGate.Main, null, 5_000),
-                    new(Me, 0, BetGate.DealerPair, null, 1_000),
-                    new(Me, 0, BetGate.Cross, Other, 1_000),
-                    new(Other, 0, BetGate.Main, null, 8_000),
+                    new(Me, BetGate.Main, null, 5_000),
+                    new(Me, BetGate.DealerPair, null, 1_000),
+                    new(Me, BetGate.Cross, Other, 1_000),
+                    new(Other, BetGate.Main, null, 8_000),
                 ],
                 [new(Me, 7_000, null, null, null), new(Other, 8_000, null, null, null)]);
             Read = new XiDachTableRead(
                 T0,
-                new XiDachTableRow(9, XiDachVariants.AutoDrawTo21GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 4, false, 9),
+                new XiDachTableRow(9, XiDachVariants.AutoDrawTo21GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 4, false, 9),
                 [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
                 Round,
                 new Dictionary<long, string> { [Me] = "an", [Other] = "binh" });
@@ -188,7 +188,7 @@ public sealed class XiDachAutoDrawTo21ViewTests
             State(drawing with { Round = round with { Status = XiDachRoundStatus.Betting } }, round.BettingAt).Actions);
         Assert.Equal([XiDachAutoDrawTo21Wire.MayDraw, XiDachAutoDrawTo21Wire.MayStand], State(drawing, round.DrawAt!.Value).Actions);
 
-        var autoDrawn = drawing with { Round = round with { Hands = [.. round.Hands.Select(hand => hand.Key.PlayerId == Me ? hand with { AutoDrawn = true } : hand)] } };
+        var autoDrawn = drawing with { Round = round with { Hands = [.. round.Hands.Select(hand => hand.PlayerId == Me ? hand with { AutoDrawn = true } : hand)] } };
         Assert.Equal([XiDachAutoDrawTo21Wire.MayStand], State(autoDrawn, round.DrawAt!.Value).Actions);
 
         var settled = new Scene("8R", "7B", settled: true);
@@ -226,26 +226,26 @@ public sealed class XiDachAutoDrawTo21ViewTests
     private static XiDachTableRead Drawing(string first, string second, string third, bool stood)
     {
         var opens = T0;
-        var betting = opens + Timings.Start(solo: false);
+        var betting = opens + Timings.Start;
         var closes = betting + Timings.Betting;
-        var dealtAt = closes + Timings.EndBetting(solo: false);
-        var drawAt = dealtAt + Timings.Deal(2, solo: false);
+        var dealtAt = closes + Timings.EndBetting;
+        var drawAt = dealtAt + Timings.Deal(2);
         var hostAt = drawAt + Timings.Draw;
         IReadOnlyList<XiDachHandRow> hands =
         [
-            new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], false, false, null),
-            new(new HandKey(Other, 0), [Card.Parse(first), Card.Parse(second), Card.Parse(third)], stood, false, null),
+            new(Me, [Card.Parse("9C"), Card.Parse("7R")], false, false, null),
+            new(Other, [Card.Parse(first), Card.Parse(second), Card.Parse(third)], stood, false, null),
         ];
         return new XiDachTableRead(
             T0,
-            new XiDachTableRow(9, XiDachVariants.AutoDrawTo21GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 4, false, 9),
+            new XiDachTableRow(9, XiDachVariants.AutoDrawTo21GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 4, false, 9),
             [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
             new XiDachRoundRow(
-                21, 9, 321, XiDachRoundStatus.Drawing, false, 1_000, 200_000, 1_000, 20_000,
+                21, 9, 321, XiDachRoundStatus.Drawing, 1_000, 200_000, 1_000, 20_000,
                 opens, betting, closes, dealtAt, drawAt, hostAt - Timings.AutoDrawLead, hostAt, null, null, null,
-                null, null, null, [Card.Parse("9B"), Card.Parse("6R")], false,
+                null, [Card.Parse("9B"), Card.Parse("6R")], false,
                 hands,
-                [new(Me, 0, BetGate.Main, null, 5_000), new(Other, 0, BetGate.Main, null, 8_000)],
+                [new(Me, BetGate.Main, null, 5_000), new(Other, BetGate.Main, null, 8_000)],
                 [new(Me, 5_000, null, null, null), new(Other, 8_000, null, null, null)]),
             new Dictionary<long, string> { [Me] = "an", [Other] = "binh" });
     }

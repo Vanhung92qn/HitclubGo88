@@ -96,7 +96,7 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
         var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, Command(), deck, Ct));
         foreach (var player in new[] { a, b, c })
         {
             Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));

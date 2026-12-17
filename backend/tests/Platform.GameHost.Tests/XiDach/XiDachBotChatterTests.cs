@@ -32,16 +32,16 @@ public sealed class XiDachBotChatterTests
     /// <summary>A public table taking bets, its guests seated and each guest's bet shown since <paramref name="opens"/>.</summary>
     private static XiDachTableRead Table(long tableId, long roundId, DateTimeOffset opens, params long[] guests)
     {
-        var betting = opens + XiDachTimings.AutoDrawTo21.Start(solo: false);
+        var betting = opens + XiDachTimings.AutoDrawTo21.Start;
         var round = new XiDachRoundRow(
-            roundId, tableId, roundId, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
-            opens, betting, betting + XiDachTimings.AutoDrawTo21.Betting, null, null, null, null, null, null, null, null, null, null, [], false, [], [], [])
+            roundId, tableId, roundId, XiDachRoundStatus.Betting, 1_000, 200_000, 1_000, 20_000,
+            opens, betting, betting + XiDachTimings.AutoDrawTo21.Betting, null, null, null, null, null, null, null, null, [], false, [], [], [])
         {
             GuestBets = [.. guests.Select(guest => new XiDachGuestBet(guest, 2_000, betting))],
         };
         return new XiDachTableRead(
             opens,
-            new XiDachTableRow(tableId, XiDachVariants.AutoDrawTo21GameId, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
+            new XiDachTableRow(tableId, XiDachVariants.AutoDrawTo21GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 1),
             [new XiDachSeatRow(1, opens, opens, 0)],
             round,
             guests.ToDictionary(guest => guest, guest => $"khach{guest}"))
@@ -129,6 +129,43 @@ public sealed class XiDachBotChatterTests
         var busted = Enumerable.Range(0, 200).Select(_ => XiDachChatComposer.Result(HandResult.Lose, HandKind.Busted, underage: false, random)).ToList();
         Assert.Contains(busted, line => line.StartsWith("quắc", StringComparison.Ordinal));
         Assert.DoesNotContain(busted, line => line.StartsWith("xì", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_guests_reaction_is_to_how_its_own_hand_did()
+    {
+        // Two guests a round, a hundred rounds: 101's K♥ 9♥ (19) wins and 102's K♦ 7♦ (17) loses against the dealer's K♣ 8♣ (18), each
+        // checked at the dealer's two cards. The results are keyed by the guest: each reacts to its own hand, never to the other's.
+        var chatter = new XiDachBotChatter(Options(enabled: true, chat: true, perMinute: 600), XiDachVariants.AutoDrawTo21GameId, TimeProvider.System, NullLogger.Instance, new Random(5));
+        var said = new List<XiDachGuestLine>();
+        for (var round = 1; round <= 100; round++)
+        {
+            var opens = T0.AddMinutes(round);
+            var finishAt = opens.AddSeconds(40);
+            var table = Table(7, round, opens, 101, 102);
+            var settled = table.Round! with
+            {
+                Status = XiDachRoundStatus.Settled,
+                FinishAt = finishAt,
+                DealerCards = [Card.Parse("KH"), Card.Parse("8H")],
+                Hands =
+                [
+                    new XiDachHandRow(101, [Card.Parse("KC"), Card.Parse("9C")], true, false, 2),
+                    new XiDachHandRow(102, [Card.Parse("KR"), Card.Parse("7R")], true, false, 2),
+                ],
+            };
+            chatter.Saw(table with { Round = settled }, finishAt);
+            for (var second = 0; second < 20; second++)
+            {
+                said.AddRange(chatter.Due(7, finishAt.AddSeconds(second)));
+            }
+        }
+
+        static bool Won(XiDachGuestLine line) => XiDachChatComposer.WonWords.Any(word => line.Text.StartsWith(word, StringComparison.Ordinal));
+        static bool Lost(XiDachGuestLine line) => XiDachChatComposer.LostWords.Any(word => line.Text.StartsWith(word, StringComparison.Ordinal));
+        Assert.Contains(said, line => line.GuestId == 101 && Won(line));
+        Assert.Contains(said, line => line.GuestId == 102 && Lost(line));
+        Assert.DoesNotContain(said, line => (line.GuestId == 101 && Lost(line)) || (line.GuestId == 102 && Won(line)));
     }
 
     [Fact]

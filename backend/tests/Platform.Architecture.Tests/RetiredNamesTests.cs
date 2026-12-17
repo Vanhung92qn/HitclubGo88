@@ -251,6 +251,8 @@ public sealed class RetiredNamesTests
         ("AviatorSunPhungWire", "Aviator Sun Phung (506) leaves the Hitclub + Go88 line (cleanup 2F, V735)"),
         ("AviatorSunPhungFrames", "Aviator Sun Phung (506) leaves the Hitclub + Go88 line (cleanup 2F, V735)"),
         ("AviatorJackpotAsker", "Aviator Sun Phung (506) leaves the Hitclub + Go88 line (cleanup 2F, V735)"),
+        ("HandKey", "Xi Dach plays public tables alone: a player has one hand, keyed by its id (cleanup 2D-solo, V737)"),
+        ("XiDachTableKind", "Xi Dach plays public tables alone: no solo table (cleanup 2D-solo, V737)"),
     ];
 
     /// <summary>Retired folders, from the repository's root.</summary>

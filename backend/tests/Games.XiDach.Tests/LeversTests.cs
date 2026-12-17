@@ -9,7 +9,7 @@ namespace Games.XiDach.Tests;
 /// </summary>
 public sealed class LeversTests
 {
-    private static readonly HandKey Long = new(1, 0);
+    private const long Long = 1;
 
     private static readonly IReadOnlyList<DealerTarget> Plain =
     [
@@ -397,14 +397,14 @@ public sealed class LeversTests
                     cards.Add(deck[next++]);
                 }
 
-                bets.Add(new HandBets(new HandKey(player, 0), cards, 2, 1_000 * (1 + random.NextBelow(9)), random.NextBelow(2) * 1_000));
+                bets.Add(new HandBets(player, cards, 2, 1_000 * (1 + random.NextBelow(9)), random.NextBelow(2) * 1_000));
             }
 
             // What a small deck needs: the cards of the round out, then most of the rest, leaving 12 to 16 to draw from.
             var left = 12 + random.NextBelow(5);
             var outCards = deck.Take(Card.Count - left).ToList();
-            var open = bets.Where(b => !Hand.Of(b.Cards).IsNatural).Select(b => new OpenHand(b.Key, b.Cards.Count)).ToList();
-            var dealerPairs = bets.Where(_ => random.NextBelow(2) == 0).Select(b => new DealerPairBet(b.Key.PlayerId, 500)).ToList();
+            var open = bets.Where(b => !Hand.Of(b.Cards).IsNatural).Select(b => new OpenHand(b.PlayerId, b.Cards.Count)).ToList();
+            var dealerPairs = bets.Where(_ => random.NextBelow(2) == 0).Select(b => new DealerPairBet(b.PlayerId, 500)).ToList();
             var crosses = players > 1 ? new List<CrossBet> { new(1, 2, 700) } : [];
             return new Table(firstTwo, open, bets, dealerPairs, crosses, outCards);
         }

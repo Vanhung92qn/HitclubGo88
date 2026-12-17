@@ -169,6 +169,72 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(14_000, await db.ScalarAsync<long>($"SELECT sum(stake)::bigint FROM game.xidach_round_player WHERE round_id = {round}"));
     }
 
+    /// <summary>
+    /// One player's bet commands at once, each a higher main total: whatever order the table's lock puts them in, the player stakes its
+    /// highest total once — one position, each bet row taking what its total adds over the row before, one hand at the deal (a player's
+    /// stakes and hand are keyed by its id alone, cleanup 2D-solo).
+    /// </summary>
+    [Fact]
+    public async Task One_players_bets_at_once_add_up_to_its_highest_total_on_one_position_and_one_hand()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        var answers = await Task.WhenAll(Enumerable.Range(1, 8).Select(i => world.BetAsync(round, table, player, $"c{i}", MainBet(1_000 * i))));
+
+        Assert.All(answers, answer => Assert.True(answer.IsDone, $"{answer}"));
+        Assert.Equal(92_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(8_000, await world.EscrowAsync(round, Ct));
+        Assert.Equal("1/8000", await db.ScalarAsync<string>($"SELECT count(*) || '/' || sum(stake) FROM game.xidach_round_player WHERE round_id = {round}"));
+        var rows = (await db.ScalarAsync<string>($"SELECT string_agg(total || '/' || amount, ',' ORDER BY id) FROM game.xidach_bet WHERE round_id = {round}")).Split(',');
+        long before = 0;
+        foreach (var row in rows)
+        {
+            var (total, amount) = (long.Parse(row.Split('/')[0], CultureInfo.InvariantCulture), long.Parse(row.Split('/')[1], CultureInfo.InvariantCulture));
+            Assert.True(total > before, $"the totals climb: {string.Join(',', rows)}");
+            Assert.Equal(total - before, amount);
+            before = total;
+        }
+
+        Assert.Equal(8_000, before);
+        Assert.Equal(rows.Length, await world.TransactionsAsync(round, TransactionKind.Bet));
+        Assert.Equal(8_000, (await world.RoundAsync(round, Ct)).StakesOf(player.Id).Main);
+
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("9C", "9B", "7R", "6R"), Ct));
+        var dealt = await world.RoundAsync(round, Ct);
+        Assert.Equal(player.Id, Assert.Single(dealt.Hands).PlayerId);
+        Assert.Equal(8_000, dealt.MainOn(player.Id));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_hand WHERE round_id = {round}"));
+    }
+
+    /// <summary>
+    /// A bet's ledger intent names hand 0 in every ask, as it did while a solo table's hands were numbered (gate.hand.target.total): a bet
+    /// command posted before cleanup 2D-solo and sent again after it (the gen-B client resends one up to 99 times) states the same intent,
+    /// so the ledger answers it as applied — another text would be its key reused for other content (<see cref="IdempotencyConflictException"/>).
+    /// </summary>
+    [Fact]
+    public async Task A_bets_ledger_intent_names_hand_0_as_before_so_a_command_sent_across_cleanup_2D_solo_is_applied_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "c1", PlayerPair(1_000), MainBet(10_000), DealerPair(1_000)));
+
+        var stated = $"xidach bet round {round} player {player.Id} table {table} asks 1.0.0.10000;2.0.0.1000;3.0.0.1000";
+        var intent = IntentHash.OfWithinLocked(TransactionKind.Bet, new LedgerReference(LedgerReferenceKind.XiDachRound, round), stated);
+        Assert.Equal(
+            Convert.ToHexString(intent),
+            await db.ScalarAsync<string>($"SELECT upper(encode(intent_hash, 'hex')) FROM ledger.transaction WHERE idempotency_key = 'xd:bet:{round}:{player.Id}:c1'"));
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // The deal and the draws
     // ---------------------------------------------------------------------------------------------------------------------
@@ -193,10 +259,10 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var dealt = await world.RoundAsync(round, Ct);
         Assert.Equal(XiDachRoundStatus.Drawing, dealt.Status);
         Assert.Equal(["9B", "6R"], dealt.DealerCards.Select(c => c.Code));
-        Assert.Equal(["AB", "KC"], dealt.Hands.Single(h => h.Key.PlayerId == a.Id).Cards.Select(c => c.Code));
-        Assert.Equal(2, dealt.Hands.Single(h => h.Key.PlayerId == a.Id).DealerCount);
-        Assert.Null(dealt.Hands.Single(h => h.Key.PlayerId == b.Id).DealerCount);
-        Assert.Equal(dealt.DealtAt + XiDachTimings.AutoDrawTo21.Deal(3, solo: false), dealt.DrawAt);
+        Assert.Equal(["AB", "KC"], dealt.Hands.Single(h => h.PlayerId == a.Id).Cards.Select(c => c.Code));
+        Assert.Equal(2, dealt.Hands.Single(h => h.PlayerId == a.Id).DealerCount);
+        Assert.Null(dealt.Hands.Single(h => h.PlayerId == b.Id).DealerCount);
+        Assert.Equal(dealt.DealtAt + XiDachTimings.AutoDrawTo21.Deal(3), dealt.DrawAt);
         Assert.Equal(dealt.DrawAt + XiDachTimings.AutoDrawTo21.Draw, dealt.HostAt);
         Assert.Equal(dealt.HostAt - XiDachTimings.AutoDrawTo21.AutoDrawLead, dealt.AutoDrawAt);
         Assert.Equal(
@@ -276,15 +342,15 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
 
         // The client resends a public draw up to 100 times under one id while it hears nothing (GameState3966.ts:718-732).
         var draw = Command();
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, draw, deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, draw, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, draw, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, draw, deck, Ct));
         Assert.Equal(["2C", "3R", "4B"], (await world.RoundAsync(round, Ct)).Hands.Single().Cards.Select(c => c.Code));
 
         var stand = Command();
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, stand, Ct));
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, stand, Ct));
         Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.DrawAsync(round, player.Id, 0, "no such id", deck, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.DrawAsync(round, player.Id, "no such id", deck, Ct));
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_move WHERE round_id = {round}"));
     }
 
@@ -312,15 +378,48 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         // About 16 s into the draw phase: past "chống non"'s 14 s, before its 20 s end.
         await world.ShiftAsync(round, TimeSpan.FromSeconds(12), Ct);
         Assert.Equal(1, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
-        var drawn = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == a.Id);
+        var drawn = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.PlayerId == a.Id);
         Assert.Equal(["2C", "4H", "MH"], drawn.Cards.Select(c => c.Code));
         Assert.True(drawn.AutoDrawn);
 
         // The rules image: once the system draws, the player draws no more (the client's 0039) — it may still stand.
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.AutoDrawn), await world.Store.DrawAsync(round, a.Id, 0, Command(), deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.AutoDrawn), await world.Store.DrawAsync(round, a.Id, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, Command(), deck, Ct));
         Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, a.Id, Command(), Ct));
         Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
+        Assert.Equal(0, deck.Left);
+    }
+
+    /// <summary>
+    /// The dealer checks each hand of three cards or more alone, in the order of the players' ids: the order the store hands the plan its
+    /// hands in (a player's one hand, keyed by its id — cleanup 2D-solo), and so the order the table shows the checks in.
+    /// </summary>
+    [Fact]
+    public async Task The_dealer_checks_the_long_hands_one_at_a_time_in_the_order_of_the_players_ids()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        Assert.True(a.Id < b.Id);
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, "a", MainBet(5_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, b, "b", MainBet(5_000)));
+
+        // A: 2♥ 3♥, then 4♥ · B: 2♦ 3♦, then 4♦ · the dealer: 9♠ 6♣ (15), who draws no more and checks each hand of three cards alone.
+        var deck = new ScriptedDeck("2C", "2R", "9B", "3C", "3R", "6H", "4C", "4R");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, a.Id, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, Command(), deck, Ct));
+        await world.PlanAsync(lease, round, deck, Ct);
+
+        var plan = (await world.RoundAsync(round, Ct)).Plan();
+        Assert.NotNull(plan);
+        Assert.Equal([DealerStepKind.Reveal, DealerStepKind.Check, DealerStepKind.Check], plan.Steps.Select(step => step.Kind));
+        Assert.Equal([a.Id, b.Id], plan.Steps.Where(step => step.Kind == DealerStepKind.Check).Select(step => Assert.Single(step.Players)));
         Assert.Equal(0, deck.Left);
     }
 
@@ -349,7 +448,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
         await world.DealAsync(lease, round, deck, Ct);
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, Command(), deck, Ct));
         foreach (var player in new[] { a, b, c })
         {
             Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
@@ -358,7 +457,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await world.PlanAsync(lease, round, deck, Ct);
         var planned = await world.RoundAsync(round, Ct);
         Assert.Equal(["9B", "6R", "4H"], planned.DealerCards.Select(card => card.Code));
-        Assert.Equal($"{a.Id}:3,{b.Id}:3,{c.Id}:2", string.Join(',', planned.Hands.Select(h => $"{h.Key.PlayerId}:{h.DealerCount}")));
+        Assert.Equal($"{a.Id}:3,{b.Id}:3,{c.Id}:2", string.Join(',', planned.Hands.Select(h => $"{h.PlayerId}:{h.DealerCount}")));
         Assert.NotNull(planned.Plan());
 
         await world.SettleAsync(lease, round, Ct);
@@ -402,6 +501,11 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var deck = new ScriptedDeck("9C", "MH", "AB", "7R", "8R", "AR");
         await world.DealAsync(lease, round, deck, Ct);
         await world.PlanAsync(lease, round, deck, Ct);
+
+        // The end lasts longer when someone loses twice; the dealer's natural leaves its turn no step.
+        var laid = await world.RoundAsync(round, Ct);
+        Assert.Equal(XiDachTimings.AutoDrawTo21.Host(null), laid.ResultAt - laid.HostAt);
+        Assert.Equal(XiDachTimings.AutoDrawTo21.Finish(doubleLoss: true), laid.EndAt - laid.FinishAt);
         await world.SettleAsync(lease, round, Ct);
 
         Assert.Equal(0, await world.BalanceAsync(short_.Main, Ct));
@@ -429,13 +533,13 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         // A♠ A♥ against 9♠ 6♦; the other's 10♣ 8♦ times out, the dealer draws a 5♣ (20) and takes it.
         var deck = new ScriptedDeck("AB", "MH", "9B", "AC", "8R", "6R", "5H");
         await world.DealAsync(lease, round, deck, Ct);
-        Assert.Equal(2, (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == lucky.Id).DealerCount);
+        Assert.Equal(2, (await world.RoundAsync(round, Ct)).Hands.Single(h => h.PlayerId == lucky.Id).DealerCount);
         await world.PlanAsync(lease, round, deck, Ct);
         await world.SettleAsync(lease, round, Ct);
 
         Assert.Equal(120_000, await world.BalanceAsync(lucky.Main, Ct));
         Assert.Equal(90_000, await world.BalanceAsync(other.Main, Ct));
-        Assert.True((await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == other.Id).Stood);
+        Assert.True((await world.RoundAsync(round, Ct)).Hands.Single(h => h.PlayerId == other.Id).Stood);
     }
 
     /// <summary>
@@ -469,10 +573,10 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await world.PlanAsync(lease, round, deck, Ct);
 
         var planned = await world.RoundAsync(round, Ct);
-        var drawn = planned.Hands.Single(h => h.Key.PlayerId == a.Id);
+        var drawn = planned.Hands.Single(h => h.PlayerId == a.Id);
         Assert.Equal(["2C", "4H", "MH"], drawn.Cards.Select(c => c.Code));
         Assert.True(drawn is { AutoDrawn: true, Stood: true });
-        var late = planned.Hands.Single(h => h.Key.PlayerId == b.Id);
+        var late = planned.Hands.Single(h => h.PlayerId == b.Id);
         Assert.Equal(["3R", "5B"], late.Cards.Select(c => c.Code));
         Assert.True(late is { AutoDrawn: false, Stood: true });
         Assert.DoesNotContain(planned.DealerCards, card => card.Code == "MH");

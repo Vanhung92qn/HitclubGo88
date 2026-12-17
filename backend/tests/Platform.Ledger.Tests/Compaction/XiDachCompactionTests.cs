@@ -53,7 +53,7 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         await xiDach.DealAsync(lease, played, deck, Ct);
         await xiDach.DrawingAsync(played, Ct);
         var draw = Command();
-        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.DrawAsync(played, c.Id, 0, draw, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.DrawAsync(played, c.Id, draw, deck, Ct));
         var stands = new[] { a, b, c }.Select(player => (Player: player, Command: Command())).ToArray();
         foreach (var (player, command) in stands)
         {
@@ -170,7 +170,7 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
             Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.PlaceBetsAsync(bet, Ct));
         }
 
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.DrawAsync(played, c.Id, 0, draw, new ScriptedDeck(), Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.DrawAsync(played, c.Id, draw, new ScriptedDeck(), Ct));
         foreach (var (player, command) in stands)
         {
             Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.StandAsync(played, player.Id, command, Ct));

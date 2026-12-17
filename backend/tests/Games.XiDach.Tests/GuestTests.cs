@@ -8,9 +8,8 @@ namespace Games.XiDach.Tests;
 /// </summary>
 public sealed class GuestTests
 {
-    private static readonly HandKey Ann = new(1, 0);
+    private const long Ann = 1;
     private const long Guest = 900;
-    private static readonly HandKey GuestKey = new(Guest, 0);
 
     [Fact]
     public void A_cross_bet_on_a_guest_is_paid_by_the_guest_s_own_first_two_cards()
@@ -24,7 +23,7 @@ public sealed class GuestTests
             [new CrossBet(1, Guest, 1_000)]);
 
         Assert.Equal([new PlayerSettlement(1, 11_000, 20_000 + 16_000, 0)], paired.Players);
-        Assert.Equal(HandResult.Win, paired.Results[GuestKey]);
+        Assert.Equal(HandResult.Win, paired.Results[Guest]);
 
         // No pair in the guest's first two cards: the cross bet is lost, whatever the guest's hand does after.
         var unpaired = Settlement.Settle(
@@ -47,7 +46,7 @@ public sealed class GuestTests
 
         Assert.Equal(alone.Players, withGuest.Players);
         Assert.Equal(alone.HouseNet, withGuest.HouseNet);
-        Assert.Equal(HandResult.LoseDouble, withGuest.Results[GuestKey]);
+        Assert.Equal(HandResult.LoseDouble, withGuest.Results[Guest]);
         Assert.DoesNotContain(withGuest.Players, player => player.PlayerId == Guest);
     }
 
@@ -77,9 +76,9 @@ public sealed class GuestTests
     public void The_dealer_plays_against_a_guest_as_against_a_player_and_auto_lose_weighs_only_the_real_money()
     {
         // The dealer at 15 checks the guest's three cards alone, draws a 2 for Ann's two cards, then checks Ann at 17.
-        IReadOnlyList<OpenHand> open = [new OpenHand(Ann, 2), new OpenHand(GuestKey, 3)];
+        IReadOnlyList<OpenHand> open = [new OpenHand(Ann, 2), new OpenHand(Guest, 3)];
         var plan = DealerTurns.Lay(H("9C", "6C"), open, H("2H"));
-        Assert.Equal(2, plan.CheckedAt[GuestKey]);
+        Assert.Equal(2, plan.CheckedAt[Guest]);
         Assert.Equal(3, plan.CheckedAt[Ann]);
 
         IReadOnlyList<HandBets> hands = [new HandBets(Ann, H("KB", "7B"), 2, 10_000, 0)];

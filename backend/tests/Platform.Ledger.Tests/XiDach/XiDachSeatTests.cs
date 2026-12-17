@@ -62,7 +62,7 @@ public sealed class XiDachSeatTests(PostgresFixture fixture)
         Assert.True(after!.Table.Seq > seq);
         Assert.Equal([staking.Id], after.Seats.Select(s => s.PlayerId));
         Assert.Equal(round, after.Round!.Id);
-        Assert.Equal(5_000, after.Round.MainOn(new HandKey(staking.Id, 0)));
+        Assert.Equal(5_000, after.Round.MainOn(staking.Id));
     }
 
     [Fact]

@@ -7,15 +7,14 @@ namespace Games.XiDach.Tests;
 public sealed class XiDachVariantsTests
 {
     [Fact]
-    public void AutoDrawTo21_is_2422_with_chong_non_up_to_21_its_own_timings_and_no_solo_table()
+    public void AutoDrawTo21_is_2422_with_chong_non_up_to_21_and_its_own_timings()
     {
-        // The gen-B client's setting offers 16 to 21 (PopupSetting7994.js:44); it has public tables only (docs/cong/THIET-KE-XI-DACH-DOI-B.md §1).
+        // The gen-B client's setting offers 16 to 21 (PopupSetting7994.js:44).
         var autoDrawTo21 = XiDachVariants.Of(2422);
         Assert.Same(XiDachVariants.AutoDrawTo21, autoDrawTo21);
         Assert.Equal((short)2422, autoDrawTo21.GameId);
         Assert.Equal(21, autoDrawTo21.AutoDrawMost);
         Assert.Same(XiDachTimings.AutoDrawTo21, autoDrawTo21.Timings);
-        Assert.False(autoDrawTo21.HasSolo);
         Assert.Equal([(short)2422], XiDachVariants.All.Select(variant => variant.GameId));
     }
 

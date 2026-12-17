@@ -41,7 +41,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         Assert.True(dealt.Steered);
         Assert.NotEqual(["QR", "KR"], dealt.DealerCards.Select(c => c.Code));
         Assert.False(Showdown.IsPair(dealt.DealerCards) || Hand.Of(dealt.DealerCards).IsNatural);
-        Assert.Equal(["KC", "7R"], dealt.Hands.Single(h => h.Key.PlayerId == a.Id).Cards.Select(c => c.Code));
+        Assert.Equal(["KC", "7R"], dealt.Hands.Single(h => h.PlayerId == a.Id).Cards.Select(c => c.Code));
         Assert.Equal(((short)2, (long?)round, (bool?)null, (string?)null), await world.SetResultRowAsync(order!.Value, Ct));
 
         await PlanFairlyAsync(world, lease, round);
@@ -166,7 +166,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
         Assert.False((await world.RoundAsync(round, Ct)).Steered);
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, Command(), deck, Ct));
 
         await PlanFairlyAsync(world, lease, round);
         await world.SettleAsync(lease, round, Ct);
@@ -176,7 +176,7 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         // The most any turn could leave the house, by the rules, over every way the dealer's turn could go — and the round left exactly it.
         IReadOnlyList<Card> firstTwo = [settled.DealerCards[0], settled.DealerCards[1]];
         var open = XiDachRoundRow.PlannedHands(settled.Hands);
-        var bets = settled.Hands.Select(h => new HandBets(h.Key, h.Cards, 2, settled.MainOn(h.Key), 0)).ToList();
+        var bets = settled.Hands.Select(h => new HandBets(h.PlayerId, h.Cards, 2, settled.MainOn(h.PlayerId), 0)).ToList();
         var most = DealerTurns.All(firstTwo, open, [.. settled.Hands.SelectMany(h => h.Cards)])
             .Max(turn => AutoLose.HouseNetOf(turn.Plan, bets, [], []));
         Assert.Equal(most, settled.Positions.Sum(p => p.Stake + p.ExtraDue!.Value - p.Returned!.Value));
