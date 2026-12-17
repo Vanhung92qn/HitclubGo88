@@ -54,7 +54,14 @@ public sealed class TaiXiuRoundStore(
     public short Game => gameId;
 
     /// <summary>The cryptographic die source for admin "auto thua" (<see cref="AutoLose"/>): stateless, so one shared instance serves every close.</summary>
-    private static readonly IDieSource AutoLoseDice = new CryptoDieSource();
+    private static readonly IDieSource CryptoAutoLoseDice = new CryptoDieSource();
+
+    /// <summary>
+    /// The die source auto-lose rolls with — it rolls until the side it forces wins: always <see cref="CryptoAutoLoseDice"/> (CLAUDE.md
+    /// rule 15). Internal: a test lays the dice to see the jackpot's rule read what auto-lose left (docs/THIET-KE-HU.md §13.8); no host
+    /// can set it, the assembly showing its internals to the ledger's and the identity's tests alone.
+    /// </summary>
+    internal IDieSource AutoLoseDice { get; init; } = CryptoAutoLoseDice;
 
     private static readonly Action<ILogger, long, Exception?> JackpotRefused = LoggerMessage.Define<long>(
         LogLevel.Error, default, "Tài Xỉu: the jackpot of round {RoundId} could not be decided: the round closes without it, its ask is cancelled at the next close");
@@ -459,43 +466,15 @@ public sealed class TaiXiuRoundStore(
         // and no batch can start until this transaction ends.
         var bets = await ReadBetsAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
 
-        // The virtual jackpot (docs/THIET-KE-HU.md §7, §13.8): after the set result, before auto-lose. Its step runs in a savepoint
-        // and counts only once that savepoint is released: a step that failed leaves the dice, auto-lose and the round as they would
-        // be with no jackpot at all (CLAUDE.md rule 12). Off, none of it runs.
-        var popped = false;
-        if (_jackpotOn)
-        {
-            JackpotPop? decided;
-            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
-            try
-            {
-                decided = await CloseJackpotAsync(connection, transaction, gameId, roundId, bets, rakeBasisPoints, overrideApplied, cancellationToken).ConfigureAwait(false);
-                await transaction.ReleaseAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException)
-            {
-                // The database, or the close's own checks (a crowd's bet without its chunk, shares that do not add up): no pop and no
-                // contribution this round — the round still closes, and its ask is cancelled at the next close. Never a cancellation
-                // or a broken connection: the whole close stops, and its driver asks again.
-                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
-                JackpotRefused(logger ?? (ILogger)NullLogger.Instance, roundId, refused);
-                decided = null;
-            }
-
-            if (decided is { Status: JackpotPopStatus.Popped } pop)
-            {
-                popped = true;
-                dice = TaiXiuClassicJackpotRule.DiceFor(pop.Gate);
-            }
-        }
-
         // Admin "auto thua" (standing per game, docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): consulted only when no one-shot
         // set-result won this close, and only while sign-up is closed (the same lab gate as the override). The result is
         // forced onto the side holding the LEAST staked money — the heavier side (whoever bet big) loses. Read in THIS
         // transaction, after the claim waited out every bet batch, so the positions are final; any trouble reading it, or
         // a round nobody bet in, leaves the crypto roll (the brake never forces a loss on uncertainty, CLAUDE.md rule 16).
+        // Rolled BEFORE the jackpot step (docs/THIET-KE-HU.md §13.8, the lead 2026-12-17): an admin's pop still lays its pattern
+        // over these dice — set result > pop > auto-lose, as before (§7) —, and the jackpot's own rule reads the round's FINAL dice.
+        // Nothing of auto-lose is written but the dice, so a round that does not pop comes out as it did when it ran after the step.
         if (!overrideApplied
-            && !popped
             && bets.Count > 0
             && configuration is not null
             && IdentityOptions.RegistrationClosed(configuration))
@@ -549,6 +528,35 @@ public sealed class TaiXiuRoundStore(
                 dice = Dice.RollOn(
                     AutoLoseDice,
                     taiReal > 0 || xiuReal > 0 ? (taiReal <= xiuReal ? Side.Tai : Side.Xiu) : AutoLose.Winner(bets));
+            }
+        }
+
+        // The virtual jackpot (docs/THIET-KE-HU.md §7, §13.8): after the set result and auto-lose, on the dice they left. Its step runs
+        // in a savepoint and counts only once that savepoint is released: a step that failed leaves the dice and the round as they would
+        // be with no jackpot at all (CLAUDE.md rule 12). Off, none of it runs.
+        if (_jackpotOn)
+        {
+            JackpotPop? decided;
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                decided = await CloseJackpotAsync(connection, transaction, gameId, roundId, bets, rakeBasisPoints, overrideApplied, dice, cancellationToken).ConfigureAwait(false);
+                await transaction.ReleaseAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException or CrowdDisplayException)
+            {
+                // The database, or the close's own checks (a crowd's bet without its chunk, shares that do not add up): no pop and no
+                // contribution this round — the round still closes, and its ask is cancelled at the next close. Never a cancellation
+                // or a broken connection: the whole close stops, and its driver asks again.
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? (ILogger)NullLogger.Instance, roundId, refused);
+                decided = null;
+            }
+
+            if (decided is { Status: JackpotPopStatus.Popped } pop)
+            {
+                // An admin's pop lays its pattern; the round's own rule pops on the pattern it already shows.
+                dice = TaiXiuClassicJackpotRule.DiceFor(pop.Gate);
             }
         }
 
@@ -634,7 +642,9 @@ public sealed class TaiXiuRoundStore(
     /// (<paramref name="forced"/>) —, a pop shared out by stake. A real player (<c>identity.player.kind</c> = 1, read here) stands
     /// with its wallet: its share is paid before the settlement. Every other kind stands as a name and is never paid: a crowd pool
     /// as the names and amounts its chunk shows in the session detail (game.crowd_chunk, the bet's refund spread over its shares as
-    /// <see cref="CrowdDisplay.RefundShares"/> spreads it), anyone else under its own name.
+    /// <see cref="CrowdDisplay.RefundShares"/> spreads it), anyone else under its own name. The round pops by its own result too
+    /// (<see cref="TaiXiuClassicJackpotRule.GateByRule"/>): <paramref name="dice"/> — what the set result and auto-lose left — against
+    /// the bets the round's session detail lists on each side (<see cref="CrowdDisplay.RowsOnEachSide"/>), when no ask popped it.
     /// </summary>
     private static async Task<JackpotPop?> CloseJackpotAsync(
         NpgsqlConnection connection,
@@ -644,6 +654,7 @@ public sealed class TaiXiuRoundStore(
         IReadOnlyList<PlacedBet> bets,
         int rakeBasisPoints,
         bool forced,
+        Dice dice,
         CancellationToken cancellationToken)
     {
         var balanced = RoundRules.Resolve(bets, AnyDice, rakeBasisPoints);
@@ -658,7 +669,7 @@ public sealed class TaiXiuRoundStore(
         }
 
         // Each bet's bettor as the close finds it, and a crowd pool's chunk: its identities, their names joined now, its amounts.
-        var bettors = new Dictionary<long, (short Kind, string Name, long[]? Ids, string[] Names, long[]? Amounts)>();
+        var bettors = new Dictionary<long, (short Kind, string Name, long[]? Ids, string[] Names, long[]? Amounts, Guid RequestId, DateTimeOffset PlacedAt)>();
         await using (var read = new NpgsqlCommand(
             """
             SELECT b.id, p.kind, p.display_name, c.identity_ids,
@@ -666,7 +677,7 @@ public sealed class TaiXiuRoundStore(
                            FROM unnest(c.identity_ids) WITH ORDINALITY AS u (id, k)
                            JOIN identity.player AS n ON n.id = u.id
                           ORDER BY u.k),
-                   c.amounts
+                   c.amounts, b.request_id, b.placed_at
               FROM game.bet AS b
               JOIN identity.player AS p ON p.id = b.player_id
               LEFT JOIN game.crowd_chunk AS c ON c.request_id = b.request_id AND c.round_id = b.round_id
@@ -685,7 +696,9 @@ public sealed class TaiXiuRoundStore(
                      reader.GetString(2),
                      reader.IsDBNull(3) ? null : reader.GetFieldValue<long[]>(3),
                      reader.GetFieldValue<string[]>(4),
-                     reader.IsDBNull(5) ? null : reader.GetFieldValue<long[]>(5)));
+                     reader.IsDBNull(5) ? null : reader.GetFieldValue<long[]>(5),
+                     reader.GetGuid(6),
+                     reader.GetFieldValue<DateTimeOffset>(7)));
             }
         }
 
@@ -743,6 +756,22 @@ public sealed class TaiXiuRoundStore(
             throw new InvalidOperationException($"Round {roundId}: the real players matched more than the round.");
         }
 
+        // The round's own result (docs/THIET-KE-HU.md §13.8): its final dice against the bets its session detail lists on each side —
+        // counted as the detail shows them, by the one count the reconciliation uses too.
+        var listed = CrowdDisplay.RowsOnEachSide(
+            roundId,
+            [.. bets.Select(bet =>
+            {
+                var bettor = bettors[bet.BetId];
+                return new ReadBet(bet.Side, bettor.Name, bet.Amount, refunds.GetValueOrDefault(bet.BetId), bettor.PlacedAt, bettor.RequestId, bettor.Kind == CrowdKind);
+            })],
+            bettors.Values
+                .Where(bettor => bettor.Ids is not null)
+                .ToDictionary(bettor => bettor.RequestId, bettor => new StoredChunk(bettor.Names, bettor.Amounts ?? [])));
+        var byRule = TaiXiuClassicJackpotRule.GateByRule(dice, listed.Tai, listed.Xiu) is { } ruleGate
+            ? new JackpotByRule(ruleGate, TaiXiuClassicJackpotRule.ResultsFor(ruleGate))
+            : null;
+
         return await JackpotStore.CloseRoundWithinAsync(
                 connection,
                 transaction,
@@ -754,6 +783,7 @@ public sealed class TaiXiuRoundStore(
                 forced,
                 new JackpotClose(shown, names.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<JackpotStake>)entry.Value)),
                 TaiXiuClassicJackpotRule.ResultsFor,
+                byRule,
                 cancellationToken)
             .ConfigureAwait(false);
 

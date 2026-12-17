@@ -19,6 +19,22 @@ public enum JackpotPopStatus : short
     Cancelled = 3,
 }
 
+/// <summary>Who popped a jackpot: the numbers of game.jackpot_pop.origin (V772).</summary>
+public enum JackpotPopOrigin : short
+{
+    /// <summary>An operator asked it (<see cref="JackpotPopStatus"/> 1), and the round's close decided the ask.</summary>
+    Admin = 1,
+
+    /// <summary>The round's own result popped it by the game's rule: born popped, never asked or cancelled (Tài Xỉu 100, docs/THIET-KE-HU.md §13.8).</summary>
+    Rule = 2,
+}
+
+/// <summary>
+/// A pop the round's own result makes by the game's rule (docs/THIET-KE-HU.md §13.8): its gate, and the result as the game lays it
+/// there — which the round shows already. The close makes it when no operator's ask popped the round.
+/// </summary>
+public sealed record JackpotByRule(int Gate, IReadOnlyList<int> Results);
+
 /// <summary>
 /// An operator's ask that a round pop the jackpot on a gate, and what came of it (game.jackpot_pop): <see cref="Results"/> is
 /// the round's result as the game laid it for the gate, written when it pops.

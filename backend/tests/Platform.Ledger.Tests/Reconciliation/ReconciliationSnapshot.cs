@@ -70,6 +70,7 @@ JackpotPopPaidItsRealPlayers
 JackpotPopSharedAsItsAmountSays
 JackpotRealPlayersPaidInTime
 TaiXiuPopSharedEveryRealPlayerOnItsSide
+TaiXiuRulePopMatchesItsRound
 TrenDuoiOpenEscrowHoldsTheCredit
 TrenDuoiEndedEscrowIsEmpty
 TrenDuoiMainMovedAsTheSessionSays
@@ -259,6 +260,7 @@ cf6b26cc5223 WITH paid AS (
 03a768de73a8 SELECT p.id,
 b3a2f21a8076 SELECT p.id,
 87b806619e6a SELECT p.id,
+a26a318846f3 SELECT p.id, p.game_id, p.round_id, p.gate,
 a6e1f6a215aa SELECT s.id,
 3e78f606d331 SELECT s.id,
 bdc4e523cb8a SELECT s.id,
@@ -533,6 +535,7 @@ SlotSpinMovedWhatItSays books
 StatisticsMatchCompactedLedger books
 StatisticsMatchRoundRows books
 TaiXiuPopSharedEveryRealPlayerOnItsSide books
+TaiXiuRulePopMatchesItsRound books
 TransactionHasAtLeastTwoEntries books
 TransactionSumsToZeroPerAsset books
 TrenDuoiEndedEscrowIsEmpty books

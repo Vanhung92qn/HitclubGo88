@@ -238,6 +238,73 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(20_000, own["b"]!.GetValue<long>() - own["rf"]!.GetValue<long>());
     }
 
+    /// <summary>
+    /// Phiếu B M3 on the real database, the jackpot on (docs/THIET-KE-HU.md §13.8, the client's rules image): no ask, a set result of
+    /// 6-6-6 (the rule reads the round's last dice, whoever laid them — lead 17/12, Q3) and two bets on Tài — an even count — by one
+    /// player, 10,000 each, against 20,000 on Xỉu: everything matched, 400 into the pool. The round pops by the game's rule (origin 2),
+    /// and is told as an operator's pop is: the 1003 with <c>iJp</c> true and what popped, the label at the seed; once settled, 1013
+    /// lists it with the player's 20,000 matched; the player is paid from the house (the pop's one transfer).
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_tai_xiu_round_popped_by_the_rule_is_told_in_its_1003_and_listed_by_1013_as_an_operators_pop_is()
+    {
+        await using var host = await GenerationBHostAsync(
+            settings: new Dictionary<string, string> { ["Jackpot:Games:100:Enabled"] = "true", ["Identity:RegistrationOpen"] = "false" });
+        await host.StartBusAsync();
+        var round = await OpenTaiXiuRoundAsync(host);
+        var tai = await host.SignUpAsync("genbrule01", "genbruleshow1");
+        var xiu = await host.SignUpAsync("genbrule02", "genbruleshow2");
+        var peeker = await host.SignUpAsync("genbrule03", "genbruleshow3");
+        using var mini = await GenerationBMiniAsync(host, tai);
+        using var other = await GenerationBMiniAsync(host, xiu);
+        using var peek = await GenerationBMiniAsync(host, peeker);
+        await using (var insert = host.Db.Admin.CreateCommand(
+            $"INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES ({TaiXiuClassicGame.GameId}, 6, 6, 6, 'admin:tester')"))
+        {
+            Assert.Equal(1, await insert.ExecuteNonQueryAsync(Ct));
+        }
+
+        // Watching the game (its 1005): the close's 1004 and 1003 come to it.
+        await SendTextAsync(mini, TaiXiuText(1005));
+        Assert.Equal(50_000_000, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["tJpV"]!.GetValue<long>());
+        await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":10000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
+        Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":10000,"tEB":10000,"tU":1}]""", (await UntilCommandAsync(mini, 1000))[^1]);
+        await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":10000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
+        Assert.Equal(20_000, JsonNode.Parse((await UntilCommandAsync(mini, 1000))[^1])![1]!["tB"]!.GetValue<long>());
+        await SendTextAsync(other, TaiXiuText(1000, $$""" "b":20000,"sid":{{round.Sid}},"aid":1,"eid":2,"sqe":false,"a":false """));
+        Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":2,"tB":20000,"tEB":20000,"tU":1}]""", (await UntilCommandAsync(other, 1000))[^1]);
+
+        var clock = Stopwatch.StartNew();
+        var playing = PlayOutAsync(host, round);
+        await UntilCommandAsync(mini, 1004);
+        var result = await CloseResultAsync(mini, clock);
+        if (result.Retold)
+        {
+            AssertRetold(result.Frame, (6, 6, 6), pool: 50_000_000);
+        }
+        else
+        {
+            Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":50000000,"iJp":true,"jpV":50000400}]""", result.Frame);
+        }
+
+        Assert.Equal(RoundStatus.Settled, (await playing).Status);
+        Assert.Equal("1:2:rule:50000400", await host.Db.ScalarAsync<string>(
+            $"SELECT gate || ':' || origin || ':' || asked_by || ':' || amount FROM game.jackpot_pop WHERE round_id = {round.Id} AND status = 2"));
+        Assert.Equal($"{tai.PlayerId}:50000400", await host.Db.ScalarAsync<string>(
+            $"""
+            SELECT string_agg(a.owner_id || ':' || e.amount, ',')
+              FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id JOIN ledger.transaction AS t ON t.id = e.transaction_id
+             WHERE t.idempotency_key = 'jackpot:pop:' || (SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id}) AND e.amount > 0
+            """));
+
+        var decidedAt = new DateTimeOffset(await host.Db.ScalarAsync<DateTime>($"SELECT decided_at FROM game.jackpot_pop WHERE round_id = {round.Id} AND status = 2"));
+        var at = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).LocalTimeOf(decidedAt).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        Assert.Equal(
+            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbruleshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
+            Unescape(await ReceiveTextAsync(peek)));
+    }
+
     /// <summary>The <c>gold</c> of a 317 frame.</summary>
     private static long Gold(string frame) => JsonNode.Parse(frame)![1]!["As"]!["gold"]!.GetValue<long>();
 

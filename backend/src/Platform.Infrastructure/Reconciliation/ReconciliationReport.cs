@@ -819,6 +819,15 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck TaiXiuPopSharedEveryRealPlayerOnItsSide = new(nameof(TaiXiuPopSharedEveryRealPlayerOnItsSide));
 
     /// <summary>
+    /// A jackpot popped by the game's rule (game.jackpot_pop.origin 2, V772) is Tài Xỉu 100's, and its round's dice with the bets its
+    /// session detail lists on each side (CrowdDisplay.RowsOnEachSide, the close's one count) pop exactly its side by the rule
+    /// (TaiXiuClassicJackpotRule.GateByRule: 1-1-1 with Xỉu's bets even, 6-6-6 with Tài's; docs/THIET-KE-HU.md §13.8) — read for the
+    /// pops decided within the house-banked games' window, while their round's bets are kept. A round the rule would pop and did not is
+    /// not looked for: the switch may have been off, or the step refused. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck TaiXiuRulePopMatchesItsRound = new(nameof(TaiXiuRulePopMatchesItsRound));
+
+    /// <summary>
     /// A live round of a house-banked game (game.house_fund, V581: Tài Xỉu MD5) holds in its escrow its bets AND its reserve — what its
     /// winners could take above the stakes, moved there from the house's capital by its bet batches (from the game's fund before V770).
     /// The subject is the round.

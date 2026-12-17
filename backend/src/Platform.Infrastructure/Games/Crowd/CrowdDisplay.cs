@@ -68,6 +68,21 @@ public static class CrowdDisplay
     }
 
     /// <summary>
+    /// The bets a round's session detail (1007) lists on each side — the jackpot's "số lần cược của cửa" (docs/THIET-KE-HU.md §13.8,
+    /// the lead 2026-12-17): the rows of <see cref="Expand"/>, which the detail shows, counted by side; so a bet of a player or a bot
+    /// is one, a crowd pool's chunk as many as its shares, and a bet given back whole is one as the detail lists it. The ONE count of
+    /// them: the close (TaiXiuRoundStore) and the reconciliation (TaiXiuRulePopMatchesItsRound) both call it. Throws as
+    /// <see cref="Expand"/> does.
+    /// </summary>
+    /// <param name="bets">The round's bets; their order does not change the count.</param>
+    /// <param name="chunks">The round's chunks by the request id of their bet.</param>
+    public static (int Tai, int Xiu) RowsOnEachSide(long roundId, IReadOnlyList<ReadBet> bets, IReadOnlyDictionary<Guid, StoredChunk> chunks)
+    {
+        var rows = Expand(roundId, bets, chunks);
+        return (rows.Count(row => row.Side == Side.Tai), rows.Count(row => row.Side == Side.Xiu));
+    }
+
+    /// <summary>
     /// What a share shown <paramref name="amount"/> with <paramref name="refund"/> of it given back won or lost (P7d): its
     /// matched part m = amount − refund, paid 2m − rake when its side won (the game's own <see cref="RoundRules.RakeOf"/>), so
     /// it won m − rake; lost, it lost m. The day's top adds these for a big name — exactly what its session detail rows show.

@@ -1,5 +1,11 @@
+using System.Globalization;
 using Games.TaiXiu;
+using Games.TaiXiu.Classic;
+using Npgsql;
+using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Jackpot;
 using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
@@ -278,7 +284,10 @@ public sealed class TaiXiuScheduleReconciliation : IReconciliationCheckSet
         """;
 }
 
-/// <summary>Tài Xỉu's jackpot: every real player on the popped side has its share (the pops' money is <see cref="JackpotReconciliation"/>'s).</summary>
+/// <summary>
+/// Tài Xỉu's jackpot: every real player on the popped side has its share (the pops' money is <see cref="JackpotReconciliation"/>'s), and a
+/// pop by the game's rule is what its round's result says.
+/// </summary>
 public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -291,7 +300,176 @@ public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet
     public IReadOnlyList<ReconciliationStep> Checks { get; } =
     [
         new SqlCheck(ReconciliationCheck.TaiXiuPopSharedEveryRealPlayerOnItsSide, TaiXiuPopWalletsSql),
+        new CollectedCheck(
+            ReconciliationCheck.TaiXiuRulePopMatchesItsRound,
+            (run, cancellationToken) => CollectRulePopsAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
     ];
+
+    private const short GameId = TaiXiuClassicGame.GameId;
+
+    /// <summary>
+    /// <see cref="ReconciliationCheck.TaiXiuRulePopMatchesItsRound"/>: every pop by the game's rule (origin 2, V772) decided within the window
+    /// (<see cref="HouseFundWindowOpens"/>) — a round's bets and dice do not change once it closed, so one look is enough — is game 100's,
+    /// and its round's dice with the bets its session detail lists on each side, counted as the close counts them
+    /// (<see cref="CrowdDisplay.RowsOnEachSide"/>), pop its side by <see cref="TaiXiuClassicJackpotRule.GateByRule"/>. A round whose bets
+    /// are gone (compacted) is passed by, as the other Tài Xỉu checks pass it by.
+    /// </summary>
+    /// <returns>The pops it read: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectRulePopsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ICollection<ReconciliationViolation> violations,
+        CancellationToken cancellationToken)
+    {
+        var pops = new List<(long Id, short Game, long RoundId, short Gate, short[]? Dice)>();
+        await using (var command = new NpgsqlCommand(
+            $"""
+            SELECT p.id, p.game_id, p.round_id, p.gate,
+                   CASE WHEN r.die1 IS NULL THEN NULL ELSE ARRAY[r.die1, r.die2, r.die3] END
+              FROM game.jackpot_pop AS p
+              LEFT JOIN game.round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+             WHERE p.origin = {(short)JackpotPopOrigin.Rule} AND p.decided_at >= {HouseFundWindowOpens}
+               AND (p.game_id <> {GameId} OR EXISTS (SELECT 1 FROM game.bet AS kept WHERE kept.round_id = p.round_id))
+             ORDER BY p.id
+            """,
+            connection,
+            transaction))
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pops.Add((reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetInt16(3), reader.IsDBNull(4) ? null : reader.GetFieldValue<short[]>(4)));
+            }
+        }
+
+        var rounds = pops.Where(pop => pop.Game == GameId).Select(pop => pop.RoundId).Distinct().ToArray();
+        var bets = rounds.ToDictionary(round => round, _ => new List<ReadBet>());
+        var chunks = rounds.ToDictionary(round => round, _ => new Dictionary<Guid, StoredChunk>());
+        var unread = new Dictionary<long, string>();
+        if (rounds.Length > 0)
+        {
+            // Each bet as the session detail reads it (TaiXiuRoundStore.ReadSessionDetailAsync), and each chunk as it shows it.
+            await using (var command = new NpgsqlCommand(
+                """
+                SELECT b.round_id, b.id, b.side, p.display_name, b.amount, b.refund, b.placed_at, b.request_id, p.kind = 3
+                  FROM game.bet AS b
+                  JOIN identity.player AS p ON p.id = b.player_id
+                 WHERE b.round_id = ANY ($1)
+                 ORDER BY b.round_id, b.id
+                """,
+                connection,
+                transaction))
+            {
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = rounds });
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var round = reader.GetInt64(0);
+                    if (reader.IsDBNull(5))
+                    {
+                        unread.TryAdd(round, string.Create(CultureInfo.InvariantCulture, $"its bet {reader.GetInt64(1)} has no refund written"));
+                        continue;
+                    }
+
+                    bets[round].Add(new ReadBet(
+                        (Side)reader.GetInt16(2),
+                        reader.GetString(3),
+                        reader.GetInt64(4),
+                        reader.GetInt64(5),
+                        reader.GetFieldValue<DateTimeOffset>(6),
+                        reader.GetGuid(7),
+                        reader.GetBoolean(8)));
+                }
+            }
+
+            await using (var command = new NpgsqlCommand(
+                """
+                SELECT c.round_id, c.request_id,
+                       ARRAY(SELECT p.display_name
+                               FROM unnest(c.identity_ids) WITH ORDINALITY AS u (id, n)
+                               JOIN identity.player AS p ON p.id = u.id
+                              ORDER BY u.n),
+                       c.amounts
+                  FROM game.crowd_chunk AS c
+                 WHERE c.round_id = ANY ($1)
+                """,
+                connection,
+                transaction))
+            {
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = rounds });
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    chunks[reader.GetInt64(0)][reader.GetGuid(1)] = new StoredChunk(reader.GetFieldValue<string[]>(2), reader.GetFieldValue<long[]>(3));
+                }
+            }
+        }
+
+        long broken = 0;
+        var listed = 0;
+        foreach (var pop in pops)
+        {
+            var detail = Detail(pop);
+            if (detail is null)
+            {
+                continue;
+            }
+
+            broken++;
+            if (listed < MaxListedPerCheck)
+            {
+                violations.Add(new ReconciliationViolation(ReconciliationCheck.TaiXiuRulePopMatchesItsRound, pop.Id, detail));
+                listed++;
+            }
+        }
+
+        if (broken > listed)
+        {
+            violations.Add(new ReconciliationViolation(
+                ReconciliationCheck.TaiXiuRulePopMatchesItsRound,
+                null,
+                $"{broken - listed} more violations of {ReconciliationCheck.TaiXiuRulePopMatchesItsRound} are not listed"));
+        }
+
+        return pops.Count;
+
+        string? Detail((long Id, short Game, long RoundId, short Gate, short[]? Dice) pop)
+        {
+            var what = string.Create(CultureInfo.InvariantCulture, $"Jackpot pop {pop.Id} by the game's rule (game {pop.Game}, round {pop.RoundId}, side {pop.Gate})");
+            if (pop.Game != GameId)
+            {
+                return $"{what}: no rule pops this game's jackpot";
+            }
+
+            if (pop.Dice is not [var first, var second, var third])
+            {
+                return $"{what}: its round has no dice";
+            }
+
+            if (unread.TryGetValue(pop.RoundId, out var why))
+            {
+                return $"{what}: its round cannot be counted, {why}";
+            }
+
+            int tai;
+            int xiu;
+            try
+            {
+                (tai, xiu) = CrowdDisplay.RowsOnEachSide(pop.RoundId, bets[pop.RoundId], chunks[pop.RoundId]);
+            }
+            catch (Exception unreadable) when (unreadable is CrowdDisplayException or ArgumentException)
+            {
+                return $"{what}: its round cannot be counted as its session detail shows it: {unreadable.Message}";
+            }
+
+            var gate = TaiXiuClassicJackpotRule.GateByRule(new Dice(first, second, third), tai, xiu);
+            return gate == pop.Gate
+                ? null
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{what}: its round's dice {first}-{second}-{third} with {tai} bet(s) on Tài and {xiu} on Xỉu pop {(gate is { } side ? $"side {side}" : "nothing")}");
+        }
+    }
 
     // A popped Tài Xỉu jackpot (docs/THIET-KE-HU.md §13.8) against its round's bets on the popped side, player by player, both
     // ways: every real player (identity.player.kind = 1 — the close's own predicate) whose bets there matched something has a real
