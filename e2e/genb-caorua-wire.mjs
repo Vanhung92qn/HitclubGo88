@@ -19,7 +19,7 @@
 //      {gid:15, rid, pwd:""}, joined with true: 202 re:true gS 4, rmT within the 15 s, its own row cs its three cards and rr 3, no other
 //      row with cs —; the owner presses "Lật tất cả" (cs all three) — every socket told the two cards nobody had seen, and those alone —
 //      and presses it again: nobody told anything, no refusal; the second presses it: every socket told its three; the third turns
-//      nothing, so the round ends when its 15 s run out (ended_at − held_at ≥ 15 s)
+//      nothing, so the round ends when its 15 s run out (the owner's 1502 at least 15 s after its 1500, on this host's clock)
 //   5. the 1502 of a round, the same on every socket: a row of each seat dealt, its three cards and tp the client's own score of them
 //      (BaCayController.ts:1074-1094: 999 for Ba Tây); acps [] without a tie at the best score, else each round of draws its tied seats in
 //      deal order with one card each (cs a number), the last round won by one draw alone (BaCayController.ts:1095-1108); the winner the
@@ -27,7 +27,7 @@
 //      stakes more; every m the ledger's balance and every mX the seat's move on the ledger in the round
 //   6. the steered round: the run's own admin host sets the third player's J♥ Q♥ K♥ (POST /api/admin/card-deal/set-hand, kind
 //      "named:jqk_hearts", as CardDeal.tsx sends it); its 1500 is 43, 47 and 51; the three turn all their cards at once, so the round ends
-//      a second after the last (ended_at − held_at under 15 s); the house paid three stakes into it — game.card_round.house_paid and the
+//      a second after the last (the owner's 1502 under 10 s after its 1500); the house paid three stakes into it — game.card_round.house_paid and the
 //      house's capital's entry of its settlement, both −3 stakes on the round's own transactions —, every seat's net and the rake summing
 //      to that; the admin's page shows the set hand applied to it, the goal reached
 //   7. no frame carried a card its socket may not see: a 1500's cs its own seat's alone; a 1504's cs the cards of the seat it names, never
@@ -306,6 +306,17 @@ async function playRound(round, { ids, seatOf, labelOf, sessions, tableId, stake
   for (const id of ids) countdowns.push((await seatOf[id].card.next(cmd(COUNTDOWN), 15_000, starts.get(seatOf[id])))?.[1]);
   step(`round ${round}: the three readies told to the table ({cmd:5, uid}); 1503 T 7000 to each`,
     told.every(Boolean) && countdowns.every((c) => c?.T === COUNTDOWN_MS), { T: countdowns.map((c) => c?.T ?? null) });
+  // How long the round lasted, on this host's clock — the game host's own, whose clock request ends the round — from the 1500 reaching the
+  // owner's socket to its 1502. Not the database's ended_at − held_at: its clock_timestamp() runs in Docker's VM on a Windows machine,
+  // which runs about 3 % slow and is stepped forward ~0.7 s by its time sync every ~25 s [measured 17/12], so a 15 s round reads
+  // anything from 14.6 s to 15.6 s there; that figure is told beside, never checked.
+  const reached = {};
+  const mark = (e) => {
+    if (typeof e.data !== 'string') return;
+    const f = JSON.parse(e.data);
+    for (const c of [DEAL, FINISH]) if (cmd(c)(f) && reached[c] === undefined) reached[c] = performance.now();
+  };
+  owner.card.socket.addEventListener('message', mark);
   owner.card.send(room(tableId, { cmd: START }));
   const deals = {};
   for (const id of ids) deals[id] = (await seatOf[id].card.next(cmd(DEAL), 15_000, starts.get(seatOf[id])))?.[1];
@@ -340,10 +351,14 @@ async function playRound(round, { ids, seatOf, labelOf, sessions, tableId, stake
   const finish = finishes[0][1];
   step(`round ${round}: the same 1502 on every open socket`, finishes.length === 3 && finishes.every(([, f]) => JSON.stringify(f) === JSON.stringify(finish)),
     { sockets: finishes.map(([label]) => label) });
-  const lasted = Number(query(`SELECT extract(epoch FROM ended_at - held_at) FROM game.card_round WHERE id = ${roundId}`));
-  step(steer ? `round ${round}: every seat turned its three cards, so it ended a second after the last, well inside the 15 s (${lasted.toFixed(2)} s from the deal)`
-    : `round ${round}: a seat turned nothing, so it ended when the 15 s ran out (${lasted.toFixed(2)} s from the deal)`,
-  steer ? lasted < 10 : lasted >= REVEAL_MS / 1000, { seconds: lasted });
+  owner.card.socket.removeEventListener('message', mark);
+  const lasted = (reached[FINISH] - reached[DEAL]) / 1000;
+  const inDatabase = Number(query(`SELECT extract(epoch FROM ended_at - held_at) FROM game.card_round WHERE id = ${roundId}`));
+  // A timer of the game host may fire up to a tick (15.6 ms on Windows) before a high-resolution clock says it is due; the settlement's
+  // transaction runs before the 1502 goes out. A round that ended early would end a second after its last turn, seconds earlier.
+  step(steer ? `round ${round}: every seat turned its three cards, so it ended a second after the last, well inside the 15 s (the owner's 1502 ${lasted.toFixed(2)} s after its 1500)`
+    : `round ${round}: a seat turned nothing, so it ended when the 15 s ran out (the owner's 1502 ${lasted.toFixed(2)} s after its 1500)`,
+  steer ? lasted < 10 : lasted >= REVEAL_MS / 1000 - 0.05, { seconds: lasted, inDatabase });
 
   const net = roundNet(query, roundId);
   const moved = (id) => net.net.filter((a) => a.kind === 'player_main' && a.owner === id).reduce((s, a) => s + a.delta, 0);

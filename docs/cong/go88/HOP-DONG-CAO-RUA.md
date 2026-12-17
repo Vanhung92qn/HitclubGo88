@@ -372,13 +372,19 @@ R10 đo được (2026-12-17): `e2e/genb-caorua-wire.mjs` qua `genb-local` (`E2E
 `card_bot_settings`) PASS cả hai cổng trên bản build `--no-incremental`; đối soát của worker sạch (32 tài khoản, 7 giao dịch, 29 bút toán).
 Bàn 9 ghế ở mức cao nhất `311` đưa (50.000). `308` trả `ri.rid` của bàn (…235), khác `rid` của dòng mức đó ở `300` (…234, dòng của pool):
 kịch bản tìm dòng `300` theo gid / `Mu` / `b`, người thứ hai và thứ ba bấm dòng đó và vào đúng bàn (như Catte). Ván 1: một ghế không lật
-⇒ kết khi hết giờ, 15,2 s sau `1500`; vào lại giữa pha lật: `202 re:true`, `gS` 4, `rmT` ≈ 12.200 ms, `cs` + `rr` 3 chỉ ở dòng mình;
+⇒ kết khi hết giờ, `1502` của chủ bàn tới 15,07–15,17 s sau `1500` của nó; vào lại giữa pha lật: `202 re:true`, `gS` 4, `rmT` ≈ 12.200 ms,
+`cs` + `rr` 3 chỉ ở dòng mình;
 "Lật tất cả" sau một lá đã kéo chỉ báo hai lá mới, bấm lại thì im lặng; lá không phải của mình bị từ chối riêng ghế đó, sổ không đổi.
 Một lần chạy Go88 gặp hoà 8 – 8: `acps` một vòng rút thêm, người rút cao hơn thắng. Ván 2 (admin set `named:jqk_hearts`): ghế thứ ba nhận
-đúng 43 / 47 / 51, mọi ghế lật đủ ⇒ kết 1,3–1,9 s sau `1500`; `house_paid` 150.000 = −(bút toán `house_capital` của chính ván);
+đúng 43 / 47 / 51, mọi ghế lật đủ ⇒ kết 1,2–1,4 s sau `1500`; `house_paid` 150.000 = −(bút toán `house_capital` của chính ván);
 Σ ròng 148.000 + phế 2.000 = nhà trả; `1502` mang số thật cho người nhận (`mX` 248.000 = 98.000 + 3 × b, W-a). Quét lộ bài tới `1502`:
 43–44 khung ván 1, 28 khung ván 2, không lộ. Đột biến `1504` mang cả tay (`_state.Deal.HandOf(seat)` thay `revealed.Turned`) ⇒ đỏ đúng
 bước "the owner drags a card over" (khung mang ba lá), đối soát vẫn sạch.
+
+Thời gian ván đo bằng đồng hồ của máy chạy kịch bản (cũng là đồng hồ của host game), từ lúc `1500` tới socket chủ bàn đến lúc `1502` tới. Không
+dùng `ended_at − held_at` của DB: trên máy này PG chạy trong VM của Docker Desktop, đồng hồ VM chậm ~3 % và cứ ~25 s bị đồng bộ giật tới
+~0,7 s [ĐO 17/12], nên một ván 15 s đọc ra 14,6–15,6 s (sau rebase một lượt Go88 đỏ vì 14,60 s). Số của DB vẫn in kèm, không kiểm.
+Đột biến đồng hồ lật ngắn đi 0,5 s (`T` vẫn 15000) ⇒ đỏ: 14,66 s theo đồng hồ máy, trong khi DB ghi 15,23 s — phép kiểm cũ bằng DB để lọt.
 
 ## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
