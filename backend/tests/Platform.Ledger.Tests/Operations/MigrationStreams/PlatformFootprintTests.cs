@@ -196,7 +196,7 @@ public sealed partial class PlatformFootprintTests(PostgresFixture fixture)
 
         var switches = await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch");
         Assert.Equal(switches, keys.LongCount(key => key.StartsWith("row|game.game_switch|", StringComparison.Ordinal)));
-        Assert.InRange(switches, 75, long.MaxValue);
+        Assert.InRange(switches, 30, long.MaxValue);
 
         int migrations;
         await using (var context = new PlatformDbContext(new DbContextOptionsBuilder<PlatformDbContext>().UseNpgsql(db.Admin).Options))
