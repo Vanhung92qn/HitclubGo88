@@ -103,7 +103,9 @@ internal static class SimmsJsonLobby
     /// Phoenix room's jackpot, "Hũ Phụng", which its lobby row carries (from 17/12 to then both were taken out, 2009 having none).
     /// <c>lctp_xocdia_77786</c> (321) is sent as captured: the three frames of its tiles (<c>icon_xocdia_bigwin_big</c>,
     /// <c>icon_xocdia_bigwin_small</c>, <c>icon_tp_xocdiaBigwin_small</c>) are 3.27's, added to both clients' lobby atlas by patch X1
-    /// (VA-CLIENT.md of both portals; before it, a remote icon cut from the site's atlas stood in).
+    /// (VA-CLIENT.md of both portals; before it, a remote icon cut from the site's atlas stood in). So are the eight tiles whose frames
+    /// X1 adds too (<c>TQ</c>, <c>aztec</c>, <c>batmon</c>, <c>bongdanova</c>, <c>coquay</c>, <c>hachong</c>, <c>longtu</c>,
+    /// <c>thoquaduong</c>; 3.27's <c>capybara</c> with them, no tile's yet), until then left out or ours.
     /// The packed ones from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals serve: the
     /// portal lead, 15/12), their art checked against the releases built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons
     /// and draws the others as its default tile: the other three frames exist only in game_chung's atlas, Hitclub's style and 38 px narrower
@@ -121,10 +123,8 @@ internal static class SimmsJsonLobby
             DrawsDefaultTile: true,
             // None: 324 is a default tile here, with no "$" box — a bare number sits on its frame. A clock waits for Go88-style art (lead, Q2).
             JackpotClocks: new Dictionary<short, (int X, int Y)>(),
-            ArtMissing:
-            [
-                "kts_9967", "chan", "vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec", "gps_football",
-            ]),
+            // The eight tiles patch X1's frames draw (hachong, batmon, TQ, coquay, longtu, thoquaduong, aztec, bongdanova) left it.
+            ArtMissing: ["kts_9967", "chan"]),
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
@@ -142,11 +142,8 @@ internal static class SimmsJsonLobby
             DrawsDefaultTile: HitclubReleaseDrawsDefaultTile,
             // icon_tp_baccaratBigWin_big has its "$" box at the bottom: the packed kts_9985's place puts the label in it (e2e, §2.12).
             JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) },
-            ArtMissing:
-            [
-                "kts_9697", "kts_9967", "vgcg_15", "chan", "vgmn_88", "vgmn_99", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec",
-                "gps_football",
-            ]),
+            // The eight tiles patch X1's frames draw left it, as on Go88.
+            ArtMissing: ["kts_9967", "vgcg_15", "chan"]),
     ];
 
     /// <summary>The name of the client that asks its profile at <paramref name="configPath"/> (<c>go88</c>, <c>hitclub</c>); null for any other.</summary>

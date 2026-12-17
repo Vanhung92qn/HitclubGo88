@@ -30,20 +30,14 @@ public sealed class GenerationBLobbyTests
     };
 
     /// <summary>
-    /// The real tiles whose art the release lacks (tools/lobby_art_check.py on the capture and H:\clients\_build\*-1512; its output in
-    /// docs/cong/THIET-KE-SANH-DOI-B.md §2), copied by hand: the ones the client's packed lobby has a tile for (ours kept in their place), the
-    /// C5 table's that it draws (ours), and the ones left out.
+    /// The real tiles whose art the release lacks (tools/lobby_art_check.py on the capture and H:\clients\_build\*-1512, less the twelve
+    /// frames of patch X1; its output in docs/cong/THIET-KE-SANH-DOI-B.md §2), copied by hand: the ones the client's packed lobby has a tile
+    /// for (ours kept in their place), the C5 table's that it draws (ours), and the ones left out (none since X1).
     /// </summary>
     private static readonly Dictionary<string, (string[] Packed, string[] Table, string[] LeftOut)> ArtMissing = new(StringComparer.Ordinal)
     {
-        ["go88"] = (
-            ["kts_9967", "chan"],
-            [],
-            ["vgmn_88", "vgmn_99", "vgmn_89", "vgmn_98", "vgmn_203", "kts_9697", "gp-slot-aztec", "gps_football"]),
-        ["hitclub"] = (
-            ["kts_9967", "vgcg_15", "chan", "vgmn_88", "vgmn_99"],
-            [],
-            ["kts_9697", "vgmn_98", "vgmn_89", "vgmn_203", "gp-slot-aztec", "gps_football"]),
+        ["go88"] = (["kts_9967", "chan"], [], []),
+        ["hitclub"] = (["kts_9967", "vgcg_15", "chan"], [], []),
     };
 
     /// <summary>
@@ -88,6 +82,18 @@ public sealed class GenerationBLobbyTests
     /// portals; Go88 346b388ab, Hitclub 2deca15b2), copied by hand from those plists.
     /// </summary>
     private static readonly string[] XocDiaBigWinFrames = ["icon_xocdia_bigwin_big", "icon_xocdia_bigwin_small", "icon_tp_xocdiaBigwin_small"];
+
+    /// <summary>
+    /// The real lobby's tiles drawn with the other nine frames patch X1 adds (3.27's <c>TQ</c>, <c>aztec</c>, <c>batmon</c>, <c>bongdanova</c>,
+    /// <c>capybara</c>, <c>coquay</c>, <c>hachong</c>, <c>longtu</c>, <c>thoquaduong</c>; Go88 09ac6411e, Hitclub 277630339), by tile and frame,
+    /// copied by hand from the capture: tools/lobby_art_check.py found each lacking that frame alone on H:\clients\_build\*-1512. No tile uses
+    /// <c>capybara</c> yet.
+    /// </summary>
+    private static readonly (string Id, string Frame)[] X1Tiles =
+    [
+        ("vgmn_88", "hachong"), ("vgmn_99", "batmon"), ("vgmn_89", "TQ"), ("vgmn_98", "coquay"), ("vgmn_203", "longtu"),
+        ("kts_9697", "thoquaduong"), ("gp-slot-aztec", "aztec"), ("gps_football", "bongdanova"),
+    ];
 
     /// <summary>
     /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 321 and 328, whose tiles the real
@@ -267,8 +273,14 @@ public sealed class GenerationBLobbyTests
 
         Assert.True(JsonNode.DeepEquals(expected, lobby["configJackpotsNode"]), lobby["configJackpotsNode"]!.ToJsonString());
         Assert.Equal(["1K", "5K", "10K", "100K"], expected["mucCuoc"]!.AsArray().Select(level => (string)level!));
-        // Seen: Tam Quốc and Cò Quay Nga (and Thỏ Ngố at Go88) have lines in the real table, at every level they are left out of.
-        Assert.Equal(client == "go88" ? 11 : 8, removed);
+        // None left out since patch X1. Seen: the lines of the tiles X1 draws are served — Tam Quốc's and Cò Quay Nga's (and Thỏ Ngố's at
+        // Go88), once left out, and at Hitclub also the eight it kept when its own tiles stood in for vgmn_88 and vgmn_99.
+        Assert.Equal(0, removed);
+        Assert.Equal(
+            client == "go88" ? 11 : 16,
+            lobby["configJackpotsNode"]!["mucCuocJackpots"]!.AsArray()
+                .SelectMany(level => level!.AsArray())
+                .Count(line => X1Tiles.Any(tile => tile.Id == (string)line!["gameId"]!)));
         Assert.Equal(
             client == "go88" ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
             lobby.Select(field => field.Key));
@@ -444,6 +456,32 @@ public sealed class GenerationBLobbyTests
         string[] configNames = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
         Assert.Equal(configNames, SimmsJsonProfile.Paths);
         Assert.Equal(["go88", "go88", "hitclub", "hitclub"], configNames.Select(SimmsJsonLobby.ClientOf));
+    }
+
+    /// <summary>
+    /// The eight real tiles patch X1's other frames draw: each sent as captured (no longer left out, nor ours in its place), in every tab the
+    /// real lobby puts it in, its frame the one the capture names.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task The_tiles_patch_x1_draws_are_sent_as_captured(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var served = lobby["lobbyInfo"]!.AsArray();
+        var real = Captured(client);
+        foreach (var (id, frame) in X1Tiles)
+        {
+            var captured = Assert.Single(real["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == id)!;
+            Assert.Equal(frame, (string?)captured["icon"]);
+            var sent = Assert.Single(served, tile => (string?)tile!["id"] == id)!;
+            Assert.True(JsonNode.DeepEquals(captured, sent), $"{client} {id}: {sent.ToJsonString()}");
+            foreach (var (tab, ids) in real["sortLobby"]!.AsObject())
+            {
+                var inReal = ids!.AsArray().Any(entry => (string?)entry == id);
+                var inServed = lobby["sortLobby"]![tab]!.AsArray().Any(entry => (string?)entry == id);
+                Assert.True(inReal == inServed, $"{client} {id} in tab {tab}: real {inReal}, served {inServed}");
+            }
+        }
     }
 
     /// <summary>

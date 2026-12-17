@@ -98,14 +98,14 @@ public sealed class GenerationBRestTests
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
         // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b — the real site's since the real-like lobby: its
         // tiles, order and jackpot table are their own test's (GenerationBLobbyTests), here only that the configName chose it, never the
-        // portal — Go88's 76 real tiles less 8 left out and 6 tables added, Hitclub's less 6 and 4. bannerInfo likewise
+        // portal — Go88's 76 real tiles and 6 tables added, Hitclub's and 4 (none left out since patch X1). bannerInfo likewise
         // (GenerationBBannerTests): here only its four banners.
         var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
         var go88 = path.StartsWith("/8go88", StringComparison.Ordinal);
         Assert.Equal(
             go88 ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
             lobby.Select(field => field.Key));
-        Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 6 + 4, lobby["lobbyInfo"]!.AsArray().Count);
+        Assert.Equal(go88 ? 76 + 6 : 76 + 4, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels) and Bát
         // Môn's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left to the client.

@@ -77,40 +77,47 @@ cổng. configName khác ⇒ `configLobby: {}`, không `bannerInfo`.
 4. Bàn C5 mà bản thật không có ô: ô của ta, sau một `"line"` ở CUỐI tab `live`, và chỉ tab đó. Đầu mọi tab giữ như bản thật.
 5. Game ta không chạy vẫn giữ ô (luật C7b: không ẩn/hiện ô theo công tắc). Trang thật ẩn một số ô bằng `gameremove`; hồ sơ gửi y như họ (§2.5).
 6. H không vẽ ô mặc định (`HitclubReleaseDrawsDefaultTile = false`, chờ vá C7b-(c)): ô H thiếu ảnh mà không có bản thay ⇒ bỏ (luật 2, bước 3).
-   Ô có `urlIconRemote` thì vẽ được dù thiếu frame (321).
+   Ô có `urlIconRemote` thì vẽ được dù thiếu frame (321 trước gói client X).
 
 ### 2.3 Kết quả
 
-Go88: bắt 76 ô, phát 74 ô = 68 ô của bản bắt + 6 ô C5 thêm; bỏ 8. Trong 68 ô: 2 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích (§2.1),
-`urlIconRemote` của 328 và 321 trỏ ảnh của ta.
+Từ gói client X (commit server chờ phát hành cùng bản build mang vá X1: 12 frame 3.27 thêm vào atlas sảnh) không ô nào bị bỏ: 321 và tám ô
+chỉ thiếu frame (`tools/lobby_art_check.py` trên `*-1512`: `vgmn_88` `hachong`, `vgmn_99` `batmon`, `vgmn_89` `TQ`, `vgmn_98` `coquay`,
+`vgmn_203` `longtu`, `kts_9697` `thoquaduong`, `gp-slot-aztec` `aztec`, `gps_football` `bongdanova`; không ô nào thiếu thêm scene) gửi
+nguyên văn. Trước gói X: Go88 phát 74 ô (bỏ 8), Hitclub 74 (bỏ 6), số trong hai bảng dưới là của gói X.
+
+Go88: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm. Trong 76 ô: 2 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích (§2.1),
+`urlIconRemote` của 328 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
 |---|---|---|
 | `kts_9967`, `chan` | ô đóng gói | ô thật thiếu frame `55` / scene `ChanScene`. Cả hai bị ẩn (`gameremove`, hoặc không ở tab nào) |
-| `kts_9710`, `ktf_1999`, `lctp_xocdia_77786` (321) | ô thật, sửa có chủ đích | §2.1. Bắn Cá nay hiện spine thật (trước là ô mặc định "Ban Ca": ô đóng gói dùng frame `33`, atlas không có); 321 hiện ảnh của nó |
+| `kts_9710`, `ktf_1999` | ô thật, sửa có chủ đích | §2.1. Bắn Cá nay hiện spine thật (trước là ô mặc định "Ban Ca": ô đóng gói dùng frame `33`, atlas không có) |
+| `lctp_xocdia_77786` (321) | ô thật nguyên văn (gói X) | frame `icon_xocdia_bigwin_big` từ vá X1 (trước: `urlIconRemote` ảnh cắt từ trang 3.27) |
 | `vgcg_9` | ô thật | từ 26/12 có nhãn hũ và 4 dòng bảng hũ: Hũ Phụng (§2.1) |
 | `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
-| `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova`; sảnh đóng gói G không có ô của các game đó |
+| `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | ô thật nguyên văn (gói X) | frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova` từ vá X1 (trước: bỏ, sảnh đóng gói G không có ô của các game đó) |
 | 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`, `lctp_dragontiger_314` (frame `icon_tp_rongho_big`), `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`; năm ô không frame là ô mặc định có tên |
 
-Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; bỏ 6. Trong 70 ô: 5 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích,
-`urlIconRemote` của 328 và 321 trỏ ảnh của ta.
+Hitclub: bắt 76 ô, phát 80 ô = 76 ô của bản bắt + 4 ô C5 thêm. Trong 76 ô: 3 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích,
+`urlIconRemote` của 328 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
 |---|---|---|
-| `vgmn_88`, `vgmn_99` | ô đóng gói | ô thật thiếu frame `hachong` / `batmon` trong `Hit_IconGame` |
+| `vgmn_88`, `vgmn_99` | ô thật nguyên văn (gói X) | frame `hachong` / `batmon` từ vá X1 (trước: ô đóng gói) |
 | `kts_9967`, `vgcg_15`, `chan` | ô đóng gói (trùng ô thật hoặc bị ẩn) | ô thật thiếu frame `55` / `37` / scene `ChanScene`; cả ba không hiện ở tab nào |
-| `kts_9710`, `ktf_1999`, `lctp_xocdia_77786` (321) | ô thật, sửa có chủ đích | §2.1. 321 về đúng chỗ của bản thật, vẽ bằng ảnh từ xa |
+| `kts_9710`, `ktf_1999` | ô thật, sửa có chủ đích | §2.1 |
+| `lctp_xocdia_77786` (321) | ô thật nguyên văn (gói X) | frame từ vá X1 (trước: vẽ bằng ảnh từ xa) |
 | `vgcg_9` | ô thật | từ 26/12 có nhãn hũ và 4 dòng bảng hũ: Hũ Phụng (§2.1) |
 | `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
-| `kts_9697`, `vgmn_98`, `vgmn_89`, `vgmn_203`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame, không có ô đóng gói, H không có ô mặc định |
+| `kts_9697`, `vgmn_98`, `vgmn_89`, `vgmn_203`, `gp-slot-aztec`, `gps_football` | ô thật nguyên văn (gói X) | frame từ vá X1 (trước: bỏ — không có ô đóng gói, H không có ô mặc định) |
 | 320, 324, 322, 435 | thêm cuối `live` | `lctp_dragontiger_314`, `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`, đều có frame. 327 và 323 vào khi `HitclubReleaseDrawsDefaultTile` thành true |
 
 - Đầu `allGame` (cả hai): `vgmn_100, vgmn_101, vgcg_9, qs_txgo-101, qs_xocdia-102`, năm bàn Live của nhà (ẩn bởi `gameremove`),
   `lctp_baccarat_77779`, `lctp_xocdia_77786`, rồi `line`. Đúng như bản thật ở cả hai client.
 - Ô nhỏ lẻ (một hàng nhỏ số ô lẻ để trống một chỗ): chỉ `vgkn_1003` ở `slots` và `khac`, cả hai client — giống bản thật.
-- Bảng hũ: bỏ các dòng của game bị bỏ. Go88 bỏ 11 dòng: `kts_9697` ×3, `vgmn_89` ×4, `vgmn_98` ×4. Hitclub bỏ 8 dòng: `vgmn_89` ×4,
-  `vgmn_98` ×4. `mucCuocJackpots` của Hitclub giữ nguyên văn.
+- Bảng hũ: bỏ các dòng của game bị bỏ — từ gói X không dòng nào. Trước gói X: Go88 bỏ 11 dòng (`kts_9697` ×3, `vgmn_89` ×4, `vgmn_98` ×4),
+  Hitclub bỏ 8 (`vgmn_89` ×4, `vgmn_98` ×4). `mucCuocJackpots` của Hitclub giữ nguyên văn.
 - Số hũ tràn khỏi ô (ảnh chủ gửi): ô cũ của ta dùng `jackPotType: "Mini"` có ba nhãn; ô thật dùng `"SingleMini"`, nay lấy theo ô thật —
   trừ `kts_9710` (§2.1).
 - Chấm cầu ở ô soi cầu đầu sảnh (cả hai client): server gửi trong khung `10000` của socket mini, mỗi ô một dòng `{gid, b:0, aid:1, J, lRs}`.
@@ -264,6 +271,8 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   - hai ô sửa có chủ đích (§2.1), từng trường viết tay: `kts_9710` bằng `jackPot`/`jackPotDefault` của `vgmn_224`; `ktf_1999` mở
     `ktf1999Loading`;
   - (gói X) 321 nguyên văn bản thật, không `urlIconRemote`, frame có trong atlas của ta (X1), hai đường ảnh cũ `c5_xocdia_bigwin-*` trả 404;
+  - (gói X) tám ô frame X1 (`The_tiles_patch_x1_draws_are_sent_as_captured`): mỗi ô nguyên văn bản bắt, frame đúng tên, có mặt ở đúng các tab
+    của bản thật; bảng hũ phát đủ dòng của chúng (G 11, H 16);
   - sáu tab = bản thật trừ ô bỏ; đầu `allGame` đúng danh sách; ô C5 thêm chỉ ở cuối `live`;
   - bảng hũ = bản thật trừ dòng của ô bỏ; thứ tự khoá; `mucCuocJackpots` nguyên văn;
   - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`;
@@ -277,7 +286,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   - cổng Sunwin không phục vụ ảnh nào;
   - `bannerInfo` mỗi client: đúng khoá, bốn banner đúng thứ tự, `action` đúng từng ký tự, GET ảnh của từng banner ra đúng tệp của client.
 - `GenerationBRestTests`: thêm khoá mới vào danh sách khác biệt có chủ đích (từ 17/12 có `comingsoon: "logdevice"`; bài đổi tên
-  `…_in_exactly_twenty_one_keys`); đếm ô theo configName (G 74, H 74).
+  `…_in_exactly_twenty_one_keys`); đếm ô theo configName (G 74, H 74; từ gói X G 82, H 80).
 - `DeployConsistencyTests` (Architecture): `BannerPath` có trong `@genbRest`.
 - Golden `api.hitclub.txt`: thêm đúng một dòng `GET /banner/{name}`. Ghi bằng `HOST_COMPOSITION_RECORD`, trùng từng byte; commit riêng.
 - Đột biến C# (một lần build, khôi phục bằng ghi tệp mới, build lại `--no-incremental`):
@@ -293,6 +302,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | (17/12) `ktf_1999` trả về scene `ktf1999Loading-VI` | `The_three_tiles…`, 4/4 |
   | (17/12) bỏ `urlIconRemote` của 321 | `The_three_tiles…`, 4/4 |
   | (gói X) mã nguồn về trước gói X (321 còn `urlIconRemote`, hai ảnh còn nhúng), test giữ bản mới | `Xoc_dia_bigwin_321…` 4/4 ở dòng so ô; cùng đỏ: hai bài ảnh (đếm 9 ≠ 7) và các bài ghim sha256 |
+  | (gói X) `vgmn_99` trả về `ArtMissing` của Go88 | `The_tiles_patch_x1…` 2/2 trường hợp Go88; cùng đỏ: bài ô, bài tab, bài đếm ô của `GenerationBRestTests` |
   | (17/12) không gửi `comingsoon` | `…_in_exactly_twenty_one_keys`, 8/8 |
 
 ## 5. Còn để lại
