@@ -27,7 +27,6 @@ using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
-using MauBinhFlatScoops = Games.MauBinh.FlatScoops.FlatScoopsRules;
 using PhomRules = Games.Phom;
 using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
@@ -696,12 +695,16 @@ public sealed partial class CardBotTableTests
     }
 
     /// <param name="skill">2 the baseline · 3 the expert, through the real frames and the bot's own reader.</param>
+    /// <param name="gameId">The version: Sunwin's 2, or the generation-B clients' 2002 — pair straights — on their wire.</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either.</param>
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played(short skill)
+    [InlineData(2, global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, TableWireKind.Sunwin)]
+    [InlineData(3, global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, TableWireKind.Sunwin)]
+    [InlineData(2, global::Games.SamLoc.SamLocVariants.PairStraightsGameId, TableWireKind.GenerationB)]
+    [InlineData(3, global::Games.SamLoc.SamLocVariants.PairStraightsGameId, TableWireKind.GenerationB)]
+    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played(short skill, int gameId, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, TableWireKind.Sunwin), new SamLocBotGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), seats: 5);
+        await using var world = await World.StartAsync(new SamLocGame(gameId, wire), new SamLocBotGame(gameId), seats: 5, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -713,7 +716,8 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
-        var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.NoviceBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
+        var rules = global::Games.SamLoc.SamLocVariants.Of(gameId).Rules;
+        var client = new SamLocBotPlayer(Person, rules, new SamLocRules.NoviceBrain(rules), new SamLocRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(SamLocWire.Finish), "the round's result");
 
         // A win at the deal ends the round before anybody is asked (one deal in a hundred or so): nothing to answer or play.
@@ -732,6 +736,7 @@ public sealed partial class CardBotTableTests
         }
 
         Assert.Empty(world.Log.Errors);
+        BotsPlayedTheirOwnTurns(world);
         Assert.Equal(coins, world.Store.Total);
 
         await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
@@ -739,10 +744,14 @@ public sealed partial class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_mau_binh_table_the_bots_say_ready_lay_out_their_rows_and_leave_once_the_round_is_settled()
+    /// <param name="gameId">The version: Sunwin's 4, or the generation-B clients' 2004 — scaled scoops — on their wire.</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either.</param>
+    [Theory]
+    [InlineData(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, TableWireKind.Sunwin)]
+    [InlineData(global::Games.MauBinh.MauBinhVariants.ScaledScoopsGameId, TableWireKind.GenerationB)]
+    public async Task At_a_mau_binh_table_the_bots_say_ready_lay_out_their_rows_and_leave_once_the_round_is_settled(int gameId, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhBotGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), seats: 4);
+        await using var world = await World.StartAsync(new MauBinhGame(gameId, wire), new MauBinhBotGame(gameId), seats: 4, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -755,7 +764,8 @@ public sealed partial class CardBotTableTests
 
         // The person — the owner, whose page says "ready" by itself when invited — and the bots, each ready as it sits: the
         // table counts down and deals the ready seats; everybody lays out rows; the round settles.
-        var client = new MauBinhBotPlayer(Person, MauBinhFlatScoops.Rules, new MauBinhRules.BaselineArranger(MauBinhFlatScoops.Rules), new MauBinhRules.CryptoRandomSource());
+        var rules = global::Games.MauBinh.MauBinhVariants.Of(gameId).Rules;
+        var client = new MauBinhBotPlayer(Person, rules, new MauBinhRules.BaselineArranger(rules), new MauBinhRules.CryptoRandomSource());
         DateTimeOffset? dealtAt = null;
         DateTimeOffset? settledAt = null;
         await world.RunAsync(director, (person, client), () =>
@@ -879,12 +889,16 @@ public sealed partial class CardBotTableTests
     }
 
     /// <param name="skill">2 the baseline · 3 the expert, reading every seat's raises from the real frames.</param>
+    /// <param name="gameId">The version: Sunwin's 5, or the generation-B clients' 2005 — three betting rounds — on their wire.</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either.</param>
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
+    [InlineData(2, global::Games.Lieng.LiengVariants.OneBettingRoundGameId, TableWireKind.Sunwin)]
+    [InlineData(3, global::Games.Lieng.LiengVariants.OneBettingRoundGameId, TableWireKind.Sunwin)]
+    [InlineData(2, global::Games.Lieng.LiengVariants.ThreeBettingRoundsGameId, TableWireKind.GenerationB)]
+    [InlineData(3, global::Games.Lieng.LiengVariants.ThreeBettingRoundsGameId, TableWireKind.GenerationB)]
+    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill, int gameId, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, TableWireKind.Sunwin), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(gameId, wire), new LiengBotGame(gameId), seats: 5, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -897,7 +911,7 @@ public sealed partial class CardBotTableTests
 
         // The person buys chips and says "ready" as its page does; each bot books the table, joins it, buys its chips and
         // says "ready"; the table counts down and deals the ready seats; everybody bets; the round settles.
-        var client = new LiengBotPlayer(Person, global::Games.Lieng.OneBettingRound.OneBettingRoundRules.Rules, new LiengRules.NoviceBrain(), new LiengRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new LiengBotPlayer(Person, global::Games.Lieng.LiengVariants.Of(gameId).Rules, new LiengRules.NoviceBrain(), new LiengRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(LiengWire.Finish), "the round's result");
 
         Assert.Empty(world.Log.Errors);
@@ -907,6 +921,7 @@ public sealed partial class CardBotTableTests
         Assert.NotEmpty(dealtBots);
         Assert.Superset(dealtBots, boughtIn);
         Assert.Contains(MovesIn(person.Watch, LiengWire.Turn), move => Bots.Contains(move.Player));
+        BotsPlayedTheirOwnTurns(world);
         Assert.Equal(coins, world.Store.Total);
 
         // Their round played, the bots leave — and their chips go back to their wallets when their sittings' rows end.
@@ -921,12 +936,16 @@ public sealed partial class CardBotTableTests
     }
 
     /// <param name="skill">2 the baseline · 3 the expert, weighing its eats and throws over the whole table it read from the real frames.</param>
+    /// <param name="gameId">The version: Sunwin's 8, or the generation-B clients' 2008 — rising eats — on their wire.</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either.</param>
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played(short skill)
+    [InlineData(2, global::Games.Phom.PhomVariants.FlatEatsGameId, TableWireKind.Sunwin)]
+    [InlineData(3, global::Games.Phom.PhomVariants.FlatEatsGameId, TableWireKind.Sunwin)]
+    [InlineData(2, global::Games.Phom.PhomVariants.RisingEatsGameId, TableWireKind.GenerationB)]
+    [InlineData(3, global::Games.Phom.PhomVariants.RisingEatsGameId, TableWireKind.GenerationB)]
+    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played(short skill, int gameId, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, TableWireKind.Sunwin), new PhomBotGame(global::Games.Phom.PhomVariants.FlatEatsGameId), seats: 4);
+        await using var world = await World.StartAsync(new PhomGame(gameId, wire), new PhomBotGame(gameId), seats: 4, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -939,7 +958,7 @@ public sealed partial class CardBotTableTests
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         // The person — the owner — starts, and the round is played to its end: every bot draws or eats and throws its cards.
-        var client = new PhomBotPlayer(Person, PhomRules.FlatEats.FlatEatsRules.Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        var client = new PhomBotPlayer(Person, global::Games.Phom.PhomVariants.Of(gameId).Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PhomWire.Finish), "the round's result");
 
         Assert.Empty(world.Log.Errors);
@@ -949,11 +968,25 @@ public sealed partial class CardBotTableTests
             .Select(payload => PlayerOf(payload["fP"]!["uid"]!))
             .ToHashSet();
         Assert.Superset(Bots.ToHashSet(), thrownBy);
+        BotsPlayedTheirOwnTurns(world);
         Assert.Equal(coins, world.Store.Total);
 
         await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
         Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
         Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// The first round settled: every bot dealt into it played its own turns — none by the table's clock, which plays a seat's turn for
+    /// it when its bar runs out, and whose moves count as the bot's in the frames.
+    /// </summary>
+    private static void BotsPlayedTheirOwnTurns(World world)
+    {
+        var settled = world.Store.Calls.First(call => call.What == "settle").RoundId;
+        var held = ((HoldRequest)world.Store.Calls.First(call => call.What == "hold" && call.RoundId == settled).Request!).Seats;
+        var botSeats = held.Where(seat => Bots.Contains(seat.PlayerId)).Select(seat => seat.Seat).ToHashSet();
+        Assert.NotEmpty(botSeats);
+        Assert.All(SettledSeats(world, settled).Where(seat => botSeats.Contains(seat.Seat)), seat => Assert.Equal(0, seat.MachineTurns));
     }
 
     /// <summary>

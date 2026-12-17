@@ -17,10 +17,14 @@ namespace Platform.GameHost.Tests.CardBots;
 /// </summary>
 public sealed partial class CardBotTableTests
 {
-    [Fact]
-    public async Task At_a_xito_table_the_bots_book_buy_their_chips_choose_a_card_bet_and_leave_with_them_once_the_round_is_settled()
+    /// <param name="gameId">The version: Sunwin's 7, or the generation-B clients' 2007 — three streets, no cap — on their wire.</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either.</param>
+    [Theory]
+    [InlineData(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin)]
+    [InlineData(global::Games.XiTo.XiToVariants.UncappedThreeStreetsGameId, TableWireKind.GenerationB)]
+    public async Task At_a_xito_table_the_bots_book_buy_their_chips_choose_a_card_bet_and_leave_with_them_once_the_round_is_settled(int gameId, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(gameId, wire), new XiToBotGame(gameId), seats: 5, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -30,7 +34,7 @@ public sealed partial class CardBotTableTests
 
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, 3);
-        var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new XiToBotPlayer(Person, global::Games.XiTo.XiToVariants.Of(gameId).Rules, new XiToRules.NoviceBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(XiToWire.Finish), "the round's result");
 
         Assert.Empty(world.Log.Errors);
