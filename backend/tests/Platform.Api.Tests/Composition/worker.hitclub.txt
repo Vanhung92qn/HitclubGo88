@@ -105,6 +105,7 @@ Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #4: Singleton in
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #5: Singleton instance Platform.Infrastructure.Reconciliation.WindowReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #6: Singleton instance Platform.Infrastructure.Reconciliation.LiveReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #7: Singleton instance Platform.Infrastructure.Reconciliation.LiveJackpotReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #8: Singleton instance Platform.Infrastructure.Reconciliation.TaiXiuJackpotReconciliation
 Platform.Infrastructure.Reconciliation.LedgerReconciler #0: Singleton factory Platform.Infrastructure.Reconciliation.ReconciliationServiceCollectionExtensions -> Platform.Infrastructure.Reconciliation.LedgerReconciler
 Platform.Infrastructure.Reconciliation.ReconcileRunStore #0: Singleton type Platform.Infrastructure.Reconciliation.ReconcileRunStore
 Platform.Infrastructure.Retention.DataRetention #0: Singleton type Platform.Infrastructure.Retention.DataRetention
