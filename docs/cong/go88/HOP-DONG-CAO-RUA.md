@@ -384,6 +384,7 @@ hồ chung** của bàn (đã đo ở bàn thật). Bàn Cào Rùa chỉ có lo�
 | Q11 | `1504` | Duyệt: chỉ lá mới; không mã mới thì im lặng; mã lạ thì từ chối |
 | Q12 | `202` pha kết quả | Duyệt: `gS` 5 + `fi` (`acps` rỗng) |
 | Q13 | Set `named:jqk_hearts`: một ghế cho trước có J♥Q♥K♥ một lần trong 22.100 ván, người chia dò 20.000 ván rút (`TableDealer.NamedCandidates`) ⇒ trúng ~60 %. Giữ (A), nâng số ván dò (B), hay để game dựng bài (C)? | **C** (lead, 17/12), kèm điều kiện: móc TUỲ CHỌN trong `ISteerableDeal` (`DrawHolding`, mặc định `null` ⇒ dò như cũ), game khác không đổi byte nào (golden và bài Catte, Sâm, Phỏm, Liêng, Xì Tố xanh, không ghi lại); ván dựng là hoán vị đủ 52 lá, ghế được set có đúng J♥Q♥K♥, phần còn lại xáo bằng nguồn ngẫu nhiên mật mã của bàn (`Deal.Around`); chỉ dùng khi admin ĐÃ set. Ba Tây (~1 % mỗi ván) vẫn dò. Đo: 1.000 lần set, 2–9 ghế, trúng 1.000; đột biến móc trả `null` ⇒ 586/1.000 |
+| Q14 | Auto thua của 604? | **Không** (lead, 17/12), như Catte Q8 (`HOP-DONG-CATTE.md`:378): `AutoLose.tsx` chỉ có game có giờ đóng, server không có auto thua cho bàn bài ⇒ một dòng 604 ở đó là nút chết. Trang đặt bài không có ô auto thua. "Cho người thua" đi qua cần gạt "Ván thường, bài mạnh nhất về bot" ở trang Bot (`CardBots.tsx`; R7 đo `WonReached == Won`). Không làm cần gạt auto thua mới trong `TableDealer` |
 
 Số: V761 + EF 20261222110000 đúng dải (§16 dùng V761–V763, EF …110000–…130000, cùng dải). `BaseStreamSwitches` theo thứ tự gộp (Bát Môn gộp
 trước).

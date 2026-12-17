@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using CaoRua = global::Games.CaoRua;
 using Catte = global::Games.Catte;
 using Lieng = global::Games.Lieng;
 using MauBinh = global::Games.MauBinh;
@@ -19,13 +20,14 @@ public sealed record ReplaySeat(int Seat, IReadOnlyList<int> Cards, long? Chips)
 /// <para>Kinds — Tiến Lên, Sâm: <c>play</c> · <c>pass</c> · (Sâm) <c>declare</c> · <c>decline</c>. Phỏm: <c>draw</c> ·
 /// <c>eat</c> · <c>lay</c> · <c>send</c> · <c>discard</c> · <c>declare</c> (ù). Liêng, Poker, Xì Tố: <c>check</c> · <c>call</c>
 /// · <c>raise</c> · <c>fold</c> · (Liêng) <c>show</c> · <c>open</c> · (Poker) <c>runout</c> · (Xì Tố) <c>reveal</c> ·
-/// <c>revealTimeout</c>. Catte: <c>play</c> (a card face up) · <c>down</c> (a card face down, "thiệp").</para>
+/// <c>revealTimeout</c>. Catte: <c>play</c> (a card face up) · <c>down</c> (a card face down, "thiệp"). Cào Rùa: <c>flip</c> (a card
+/// turned over, "lật") · <c>extraDraw</c> (a card a seat tied at the top drew from the stock, "rút thêm").</para>
 /// </summary>
 /// <param name="Seat">The seat that took it; null for a step no seat takes (Liêng's opening, Poker's run-out, Xì Tố's timeout).</param>
 /// <param name="Cards">The cards it moved: played, laid, sent, discarded, shown, revealed — and the card a Phỏm draw or eat took.</param>
 /// <param name="Amount">A raise: what it put in above a call. 0 otherwise.</param>
 /// <param name="Machine">The server made it for a seat whose time ran out.</param>
-/// <param name="Street">Poker: the street after the step (0 preflop · 1 flop · 2 turn · 3 river). Xì Tố: the cards each seat has face up after it (1–4). Null otherwise.</param>
+/// <param name="Street">Poker: the street after the step (0 preflop · 1 flop · 2 turn · 3 river). Xì Tố: the cards each seat has face up after it (1–4). Cào Rùa: 0 while the seats turn their cards, then the round of draws after a tie (1, 2, …). Null otherwise.</param>
 public sealed record ReplayStep(int? Seat, string Kind, IReadOnlyList<int> Cards, long Amount, bool Machine, int? Street);
 
 /// <summary>Mậu Binh: how a seat laid its thirteen cards out — the back row (5 cards), the middle (5), the front (3) — and the Mậu Binh it declared.</summary>
@@ -87,6 +89,9 @@ public static class CardReplays
 
                 // Catte (603): one version, the family's rules.
                 CatteGameId => OfCatte(format, record),
+
+                // Cào Rùa (604): one version, the family's rules.
+                CaoRuaGameId => OfCaoRua(format, record),
                 _ => null,
             };
         }
@@ -99,6 +104,9 @@ public static class CardReplays
 
     // Catte's one game id (Platform.Protocol.Catte.CatteWire.CanonicalGameId; docs/cong/README.md §5).
     private const short CatteGameId = 603;
+
+    // Cào Rùa's one game id (Platform.Protocol.CaoRua.CaoRuaWire.CanonicalGameId; docs/cong/README.md §5).
+    private const short CaoRuaGameId = 604;
 
     private static CardReplay Unread(string problem) => new([], [], null, null, null, null, [], [], Replayed: false, problem);
 
@@ -123,6 +131,20 @@ public static class CardReplays
             .ToList();
         var problem = Try(() => transcript.Replay());
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
+    }
+
+    // A Cào Rùa round: three cards a seat; every card a seat turned over, one a step, in the order the round saw them (a card left face
+    // down until the clock ran out has no step: the result showed it); then, after a tie at the top, the cards the tied seats drew
+    // from the stock, a round of draws at a time — the deal's alone (RoundOutcome.Of), as the settlement paid it.
+    private static CardReplay OfCaoRua(short format, byte[] record)
+    {
+        var transcript = CaoRua.RoundTranscript.Decode(format, record);
+        var deal = transcript.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Cards.Select(c => c.Code)), null)).ToList();
+        var turned = transcript.Reveals.Select(r => new ReplayStep(r.Seat, "flip", [r.Card.Code], 0, false, 0));
+        var drawn = CaoRua.RoundOutcome.Of(transcript.Deal).ExtraRounds
+            .SelectMany((round, at) => round.Select(d => new ReplayStep(d.Seat, "extraDraw", [d.Card.Code], 0, false, at + 1)));
+        var problem = Try(() => transcript.Replay());
+        return new CardReplay(deal, [], null, null, null, null, [.. turned, .. drawn], [], problem is null, problem);
     }
 
     private static CardReplay OfSamLoc(SamLoc.SamLocRules rules, short format, byte[] record)
