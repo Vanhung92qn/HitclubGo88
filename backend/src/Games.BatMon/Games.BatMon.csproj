@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Bat Mon's rules (Eight Gates; the generation-B portals' game, client gid 99, lobby vgmn_99), the game family's shared core
+       (CLAUDE.md §2 "game family"; one version so far, so its code sits at the family level), pure: no I/O, no clock, no randomness of
+       their own (CLAUDE.md §8). The random source is injected; the one used for money draws with RandomNumberGenerator. Only
+       Platform.Core: enforced by Platform.Architecture.Tests. Wire: docs/cong/go88/HOP-DONG-BAT-MON.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>
