@@ -111,7 +111,7 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
         <div>
           <h1 className="page-title reveal">Game bài · Tổng quan</h1>
           <p className="page-sub reveal d1">
-            Bảy game bài theo bàn. "Hôm nay" tính từ 00:00 giờ Việt Nam{page ? ` (${clock(page.since)})` : ''}: các ván đã kết thúc, phế và
+            Các game bài theo bàn. "Hôm nay" tính từ 00:00 giờ Việt Nam{page ? ` (${clock(page.since)})` : ''}: các ván đã kết thúc, phế và
             số ròng của người và bot (số của sổ cái). Tự làm mới mỗi 5 giây.
           </p>
         </div>

@@ -156,7 +156,7 @@ export default function CardRounds({ onExpired }: { onExpired: () => void }): Re
         <div>
           <h1 className="page-title reveal">Game bài · Lịch sử ván</h1>
           <p className="page-sub reveal d1">
-            Mọi ván của bảy game bài, mới nhất trước: ai ngồi, ai thắng thua bao nhiêu, phế. Bấm một ván để xem bài chia của mọi ghế và
+            Mọi ván của các game bài, mới nhất trước: ai ngồi, ai thắng thua bao nhiêu, phế. Bấm một ván để xem bài chia của mọi ghế và
             chơi lại từng nước (đọc từ bản chép ván lưu lúc quyết toán).
           </p>
         </div>

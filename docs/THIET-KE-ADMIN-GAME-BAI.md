@@ -279,7 +279,7 @@ chụp (`CardOperationsAdmin`):
 
 Deploy gồm migrator (V210–V212), admin, gamehost (bộ ghi trực tiếp + `IRecordedRound`) và worker (lệnh huỷ + lưu lượt đối
 soát). Mỗi lần deploy `--without-ci` cần chủ dự án duyệt. Sau đó:
-1. **Tổng quan**: bảy game, số bàn / ván hôm nay khớp cảm nhận; nút "Đóng game" / "Mở game".
+1. **Tổng quan**: mọi game bài theo bàn, số bàn / ván hôm nay khớp cảm nhận; nút "Đóng game" / "Mở game".
 2. **Bàn & ván dở**: chọn một bàn đang có ván → "Xem trực tiếp": thấy bài của mọi ghế, mỗi nước mới hiện trong khoảng 1–2 s.
    Đóng khung xem; khoảng 15 s sau, `game.card_table_live` không còn dòng của bàn đó.
 3. **Lịch sử ván**: mở một ván của mỗi game → "Tự chạy"; dòng "luật chơi lại đủ N bước" phải có.
