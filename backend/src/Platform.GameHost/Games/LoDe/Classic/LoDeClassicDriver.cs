@@ -32,8 +32,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// read again until they agree or the draw is voided. 302 has no lever (§11): its results are the state's.
 /// </summary>
 /// <remarks>
-/// The lease, its keeper on its own clock, the self-fence and the drain's hand-over are Lô Đề Nhanh's driver's
-/// (<see cref="SieuToc.LoDeSieuTocDriver"/>, itself Tài Xỉu's <see cref="RoundDriver"/>), unchanged in what they do.
+/// The lease, its keeper on its own clock, the self-fence and the drain's hand-over are Tài Xỉu's <see cref="RoundDriver"/>'s,
+/// unchanged in what they do.
 /// </remarks>
 internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParticipant, IAsyncDisposable
 {
@@ -64,7 +64,7 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures;
 
-    // The step loop's alone (the drain steps only after that loop has ended), as Lô Đề Nhanh's.
+    // The step loop's alone (the drain steps only after that loop has ended).
     // Draws known to exist or to be past their sale — never asked to open again this run.
     private readonly HashSet<(string Station, string Key)> _known = [];
 

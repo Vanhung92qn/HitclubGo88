@@ -89,7 +89,7 @@ internal static partial class LoDeClassicRest
     // The calls
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The remote configuration, base64 of its JSON (CA:38-42), on the host the request came to — as 303's.</summary>
+    /// <summary>The remote configuration, base64 of its JSON (CA:38-42), on the host the request came to.</summary>
     private static Task ConfigAsync(HttpContext http)
     {
         var host = http.Request.Host.ToUriComponent();
@@ -675,7 +675,7 @@ internal static partial class LoDeClassicRest
         }
     }
 
-    /// <summary>BH:169-171 (and its detail): the prizes a ticket came out in, as 303's, with the Central and South's eighth.</summary>
+    /// <summary>BH:169-171 (and its detail): the prizes a ticket came out in, with the Central and South's eighth.</summary>
     internal sealed record WonPrizes(
         [property: JsonPropertyName("SPECIAL")] string Special,
         [property: JsonPropertyName("PRIZE1")] string Prize1,

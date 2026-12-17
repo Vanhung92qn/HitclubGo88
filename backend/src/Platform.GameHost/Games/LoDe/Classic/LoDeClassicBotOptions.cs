@@ -13,7 +13,7 @@ internal sealed class LoDeClassicBotOptions
     public const string ChatPerMinuteKey = "LoDe:Classic:Bots:ChatPerMinute";
     public const string VirtualTopEnabledKey = "LoDe:Classic:Bots:VirtualTopEnabled";
 
-    /// <summary>Bot chat lines a minute in the room, every name together: Lô Đề Nhanh's ~10 (owner, 2026-10-29).</summary>
+    /// <summary>Bot chat lines a minute in the room, every name together: ~10 (owner, 2026-10-29).</summary>
     public const int DefaultChatPerMinute = 10;
 
     private LoDeClassicBotOptions(bool chatEnabled, int chatPerMinute, bool virtualTopEnabled)
@@ -34,7 +34,7 @@ internal sealed class LoDeClassicBotOptions
 
     /// <summary>
     /// Whether a day's ranking shows the virtual top's crowd names beside the real winners (<see cref="LoDeClassicVirtualTop"/>):
-    /// off by default. A switch of its own, as Lô Đề Nhanh's, so that the invented amounts can be taken off the board alone —
+    /// off by default. A switch of its own, so that the invented amounts can be taken off the board alone —
     /// before real money, at a grand opening — the chat left on.
     /// </summary>
     public bool VirtualTopEnabled { get; }

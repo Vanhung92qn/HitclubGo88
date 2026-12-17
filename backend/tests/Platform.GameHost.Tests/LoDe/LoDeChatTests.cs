@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.LoDe.Classic;
-using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
@@ -16,17 +15,17 @@ using Platform.Ledger.Tests.TaiXiu;
 namespace Platform.GameHost.Tests.LoDe;
 
 /// <summary>
-/// Lô Đề Nhanh's chat end to end — the real game host pipeline, a real database, players signed up and logged in for real,
-/// the socket spoken as LDSTWebSocketHandler.ts speaks it (docs/HOP-DONG-LO-DE.md §2.11): every frame compared WHOLE with
-/// what the client parses.
+/// Lô Đề's chat end to end, on game 302's socket — the real game host pipeline, a real database, players signed up and logged in
+/// for real, the socket spoken as the client speaks it (docs/HOP-DONG-LO-DE.md §2.11): every frame compared WHOLE with what the
+/// client parses.
 /// </summary>
 public sealed class LoDeChatTests(PostgresFixture fixture)
 {
-    private const string Room = "lodesieutoc_new";
+    private const string Room = LoDeClassicHosting.ChatRoom;
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
-    /// <summary>The fields of a <c>chat</c> frame, in order (LDSTChatController.ts:56-60).</summary>
+    /// <summary>The fields of a <c>chat</c> frame, in order (contract §2.11).</summary>
     private static readonly string[] ChatFields = ["command", "roomName", "fromUser", "message"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -45,25 +44,25 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
         await two.SendAsync($$"""{"command":"login","accessToken":"{{binh.Tokens.AccessToken}}"}""");
         Assert.Equal("""{"command":"login"}""", await two.ReceiveAsync());
 
-        await one.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
-        Assert.Equal("""{"command":"fetchChatBox","roomName":"lodesieutoc_new","messages":[]}""", await one.ReceiveAsync());
+        await one.SendAsync("""{"command":"fetchChatBox","roomName":"lode"}""");
+        Assert.Equal("""{"command":"fetchChatBox","roomName":"lode","messages":[]}""", await one.ReceiveAsync());
 
-        // As LDSTChatView.ts:152 writes a line: its text inside JSON inside the frame; a ping between, answered by nothing.
+        // As the client writes a line: its text inside JSON inside the frame; a ping between, answered by nothing.
         await one.SendAsync("""{"c":"p","id":1}""");
         await one.SendAsync(Line("  Chào cả nhà  "));
-        var told = Unescaped("""{"command":"chat","roomName":"lodesieutoc_new","fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"}""");
+        var told = Unescaped("""{"command":"chat","roomName":"lode","fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"}""");
         Assert.Equal(told, Unescaped(await one.ReceiveAsync()));
         Assert.Equal(told, Unescaped(await two.ReceiveAsync()));
 
-        // A second line within the second is dropped, as the client would have kept it (LDSTChatView.ts:150).
+        // A second line within the second is dropped, as the client would have kept it (LoDeChatSocket.ChatEvery).
         await one.SendAsync(Line("quá nhanh"));
         await Task.Delay(TimeSpan.FromSeconds(1.1), Ct);
         await one.SendAsync(Line("lô 79"));
         Assert.Contains("lô 79", Unescaped(await two.ReceiveAsync()), StringComparison.Ordinal);
 
-        await two.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
+        await two.SendAsync("""{"command":"fetchChatBox","roomName":"lode"}""");
         Assert.Equal(
-            Unescaped("""{"command":"fetchChatBox","roomName":"lodesieutoc_new","messages":[{"fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"},{"fromUser":"anhlode","message":"{\"chatContent\":\"lô 79\"}"}]}"""),
+            Unescaped("""{"command":"fetchChatBox","roomName":"lode","messages":[{"fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"},{"fromUser":"anhlode","message":"{\"chatContent\":\"lô 79\"}"}]}"""),
             Unescaped(await two.ReceiveAsync()));
     }
 
@@ -96,7 +95,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
         await speaker.SendAsync($$"""{"command":"login","accessToken":"{{poorToken}}"}""");
         Assert.Equal("""{"command":"login"}""", await speaker.ReceiveAsync());
         await speaker.SendAsync(Line("dưới hai mươi nghìn"));
-        await speaker.SendAsync(Line("phòng khác").Replace(Room, "lode", StringComparison.Ordinal));
+        await speaker.SendAsync(Line("another", "phòng khác"));
 
         // The listener speaks last: its own line is the first it hears — nothing of the speaker came before it.
         await listener.SendAsync(Line("chỉ dòng này"));
@@ -105,28 +104,8 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Part B3, gate C6, and B3b, in Lô Đề Nhanh (303): a line of a person whose chat the admin closed — everywhere — is told to nobody; the
-    /// person alone is answered the §8 words on the page's own warning line ("SystemWarning", LDSTChatItemView.ts:58), the time as Việt Nam
-    /// reads it (past midnight UTC); muted in Lô Đề thường (302) only, the person is heard here.
-    /// </summary>
-    [Fact]
-    public async Task A_person_whose_chat_is_closed_is_answered_alone_on_the_pages_warning_line_and_a_ban_of_the_other_lo_de_closes_nothing()
-    {
-        await using var host = await HostAsync();
-        await ExpectTheWarningAsync(
-            host,
-            LoDeSieuTocRest.SocketPath,
-            LoDeSieuTocHosting.ChatRoom,
-            "SystemWarning",
-            otherGame: "302",
-            thisGame: "NULL",
-            until: "2099-06-30T17:05:00Z",
-            words: "Bạn đang bị khoá chat tới 00:05 ngày 01/07.");
-    }
-
-    /// <summary>
     /// B3b in Lô Đề thường (302): the person alone is answered on 302's own warning line — from no one, "" (ChatController.ts:116,
-    /// LoDeChatItem.ts:66-69) — and nobody else in "lode" hears a thing; muted in Lô Đề Nhanh (303) only, the person is heard here.
+    /// LoDeChatItem.ts:66-69) — and nobody else in "lode" hears a thing; muted in Siêu Tốc MD5 (2303) only, the person is heard here.
     /// </summary>
     [Fact]
     public async Task A_person_whose_chat_is_closed_in_lo_de_thuong_is_answered_alone_on_its_pages_warning_line()
@@ -137,7 +116,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
             LoDeClassicRest.SocketPath,
             LoDeClassicHosting.ChatRoom,
             "",
-            otherGame: "303",
+            otherGame: "2303",
             thisGame: "302",
             until: "2099-01-02T18:30:00Z",
             words: "Bạn đang bị khoá chat tới 01:30 ngày 03/01.");
@@ -233,7 +212,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
 
     private async Task<ChatHost> HostAsync() => new(await fixture.CreateDatabaseAsync());
 
-    /// <summary>The real game host on an in-memory server and a fresh database (Lô Đề Nhanh's switch closed: its driver idles).</summary>
+    /// <summary>The real game host on an in-memory server and a fresh database (Lô Đề's switch closed: its driver idles).</summary>
     private sealed class ChatHost : GameHostFactory
     {
         public ChatHost(TestDatabase db)
@@ -260,7 +239,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
             return result.Value!;
         }
 
-        public async Task<ChatClient> ConnectAsync(string path = LoDeSieuTocRest.SocketPath)
+        public async Task<ChatClient> ConnectAsync(string path = LoDeClassicRest.SocketPath)
         {
             var client = Server.CreateWebSocketClient();
             return new ChatClient(await client.ConnectAsync(new Uri(Server.BaseAddress, path), Ct));

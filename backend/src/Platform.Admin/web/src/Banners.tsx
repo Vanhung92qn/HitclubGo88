@@ -21,7 +21,7 @@ const ACTIONS: { value: number; label: string }[] = [
 // gid -> name for the games a banner may open (the lobby's full-screen icons).
 const NAMES: Record<number, string> = {
   1: 'Tiến Lên Miền Nam', 2: 'Sâm Lốc', 4: 'Mậu Binh', 5: 'Liêng', 6: 'Poker', 7: 'Xì Tố', 8: 'Phỏm',
-  302: 'Lô Đề', 303: 'Lô Đề Nhanh',
+  302: 'Lô Đề',
   313: 'Volta', 320: 'Rồng Hổ Live', 321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live',
   323: 'Bầu Cua Live', 324: 'Baccarat Live', 327: 'Tài Xỉu Jackpot', 328: 'Baccarat Long Bảo',
   400: 'Bắn Cá', 407: 'Sicbo', 415: 'Keno', 420: 'Baccarat Kim Tài', 422: 'Xì Dách Hoàng Gia',

@@ -10,7 +10,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
 /// The virtual winners Lô Đề's ranking (gid 302) shows beside the real ones (docs/THIET-KE-LO-DE.md §19; owner 2026-10-29:
-/// "Chưa có bảng xếp hạng ảo"): Lô Đề Nhanh's racers (<see cref="LoDeVirtualTop.RacersOf"/>: the crowd's names CrowdNames gives
+/// "Chưa có bảng xếp hạng ảo"): the family's racers (<see cref="LoDeVirtualTop.RacersOf"/>: the crowd's names CrowdNames gives
 /// game 302's top for the day — Crowd:Uses:302:Racers —, the leader ending at 300 million to a billion) on the state lottery's
 /// calendar. Each racer won on one station of its day (its own hash) and shows its whole total once that station's sheet is
 /// kept — a lottery's win comes with its result, at once —; every station of a day gone by. Display-only: no row is written,

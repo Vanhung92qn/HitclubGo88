@@ -11,11 +11,10 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 internal sealed record SaleStation(LoDeStation Station, DateOnly Day, DateTimeOffset ClosesAt);
 
 /// <summary>
-/// The crowd's names talk in Lô Đề's chat room (gid 302; docs/THIET-KE-LO-DE.md §19; owner 2026-10-29: "Chưa có chat ảo") —
-/// Lô Đề Nhanh's chatter (<see cref="SieuToc.LoDeSieuTocBotChatter"/>) on the state lottery's calendar. The room is each host's
-/// own (<see cref="LoDeChatRoom"/>), so this runs on EVERY host from its own loop (<see cref="LoDeClassicBotChatterLoop"/>),
-/// on with nobody in the room; its names are those <see cref="CrowdNames"/> gives game 302 as its guests now
-/// (Crowd:Uses:302:Guests), a name in ONE place at a time.
+/// The crowd's names talk in Lô Đề's chat room (gid 302; docs/THIET-KE-LO-DE.md §19; owner 2026-10-29: "Chưa có chat ảo") on the
+/// state lottery's calendar. The room is each host's own (<see cref="LoDeChatRoom"/>), so this runs on EVERY host from its own loop
+/// (<see cref="LoDeClassicBotChatterLoop"/>), on with nobody in the room; its names are those <see cref="CrowdNames"/> gives game 302
+/// as its guests now (Crowd:Uses:302:Guests), a name in ONE place at a time.
 /// <list type="bullet">
 /// <item><b>A call</b>: every <see cref="CallEvery"/> or so at the evening's peak — more often in the hour and a half before a
 ///   cutoff, more seldom as the room thins —, a name calls what it would play on a station on sale (the North's most), a kind

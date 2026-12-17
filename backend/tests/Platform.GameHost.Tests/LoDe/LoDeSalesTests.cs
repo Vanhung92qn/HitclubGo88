@@ -15,7 +15,7 @@ namespace Platform.GameHost.Tests.LoDe;
 /// </summary>
 public sealed class LoDeSalesTests
 {
-    private static readonly LoDeTicketOrder Order = new(Guid.NewGuid(), 303, 41, 7, 70, 1, ["79"], 1_000, 27_000);
+    private static readonly LoDeTicketOrder Order = new(Guid.NewGuid(), 302, 41, 7, 70, 1, ["79"], 1_000, 27_000);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Games.LoDe;
 using Platform.GameHost.Games.LoDe;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.Ledger.Tests.LoDe;
 
 namespace Platform.GameHost.Tests.LoDe;
@@ -80,9 +81,9 @@ public sealed class LoDeChatComposerTests
         var read = 0;
         for (var i = 0; i < 3_000; i++)
         {
-            var result = LoDeChatComposer.Result(sheet, i % 3 == 0 ? "5p " : "", random);
+            var result = LoDeChatComposer.Result(sheet, i % 3 == 0 ? "MB " : "", random);
             var call = LoDeChatComposer.DrawCall(random);
-            foreach (var line in new[] { result, LoDeChatComposer.Call(call, "3p ", i % 2 == 0, random), LoDeChatComposer.Idle(i % 2 == 1, random) })
+            foreach (var line in new[] { result, LoDeChatComposer.Call(call, "MB ", i % 2 == 0, random), LoDeChatComposer.Idle(LoDeClassicBotChatter.IdleWords, i % 2 == 1, random) })
             {
                 Assert.InRange(line.Length, 1, LoDeChatComposer.MaxLength);
                 Assert.DoesNotContain('\n', line);

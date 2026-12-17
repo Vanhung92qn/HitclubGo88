@@ -20,6 +20,7 @@ namespace Platform.Ledger.Tests.Reconciliation;
 /// </summary>
 public sealed class LoDeReconciliationTests(PostgresFixture fixture)
 {
+    // The North's catalog (V132).
     private const short Lo2 = 1;
     private const short DeDacBiet = 9;
 
@@ -60,7 +61,7 @@ public sealed class LoDeReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(3), Ct);
+        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(), Ct);
         Assert.True((await played.World.Store.SellAsync(LoDeWorld.Order(played.Loser, live.Id, DeDacBiet, 2_000, 2_000, "75"), Ct)).IsSold);
         var escrow = await db.Ledger.EnsureAccountAsync(AccountKind.LoDeDrawEscrow, live.Id, Ct);
         await db.Ledger.PostAsync(Transfer("reconcile:lode:live", escrow, played.Loser.Main, 1), Ct);
@@ -159,7 +160,7 @@ public sealed class LoDeReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(3), Ct);
+        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(), Ct);
         Assert.True((await played.World.Store.SellAsync(LoDeWorld.Order(played.Loser, live.Id, DeDacBiet, 2_000, 2_000, "75"), Ct)).IsSold);
         await CorruptAsync(db, $"UPDATE game.lode_draw SET status = 4, closed_at = now(), voided_at = now() WHERE id = {live.Id}");
         var (reconciler, log) = CreateReconciler(db);
@@ -169,19 +170,21 @@ public sealed class LoDeReconciliationTests(PostgresFixture fixture)
         AssertExactly(report, log, live.Id, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, ReconciliationCheck.LoDeDrawPaidEachBuyerItsReturn);
     }
 
-    /// <summary>A settlement that keeps failing leaves the draw closed past its time: its money sits in its escrow.</summary>
+    /// <summary>
+    /// A draw waiting for the state's results that is neither settled nor voided a day past its time: its money sits in its escrow.
+    /// </summary>
     [Fact]
     public async Task A_draw_still_live_long_after_it_was_due_is_reported()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(3), Ct);
+        var live = await played.World.OpenAsync(played.Lease, LoDeWorld.Plan(), Ct);
         Assert.True((await played.World.Store.SellAsync(LoDeWorld.Order(played.Loser, live.Id, DeDacBiet, 2_000, 2_000, "75"), Ct)).IsSold);
         await played.World.MakeDueAsync(live.Id, cancellationToken: Ct);
-        Assert.True(await played.World.Store.CloseAsync(played.Lease, live.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        Assert.True(await played.World.Store.CloseAsync(played.Lease, live.Id, chooser: null, Ct));
         await CorruptAsync(
             db,
-            $"UPDATE game.lode_draw SET opens_at = now() - interval '20 minutes', closes_at = now() - interval '10 minutes', settles_at = now() - interval '9 minutes', closed_at = now() - interval '10 minutes' WHERE id = {live.Id}");
+            $"UPDATE game.lode_draw SET opens_at = now() - interval '26 hours', closes_at = now() - interval '25 hours', settles_at = now() - interval '25 hours', closed_at = now() - interval '25 hours' WHERE id = {live.Id}");
         var (reconciler, log) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
@@ -201,13 +204,13 @@ public sealed class LoDeReconciliationTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var winner = await world.Players.PlayerAsync(100_000, Ct);
         var loser = await world.Players.PlayerAsync(100_000, Ct);
-        var settled = await world.OpenAsync(lease, LoDeWorld.Plan(1), Ct);
+        var settled = await world.OpenAsync(lease, LoDeWorld.Plan(LoDeWorld.Day.AddDays(-2)), Ct);
         Assert.True((await world.Store.SellAsync(LoDeWorld.Order(winner, settled.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
         Assert.True((await world.Store.SellAsync(LoDeWorld.Order(loser, settled.Id, Lo2, 1_000, 27_000, "12"), Ct)).IsSold);
         await world.MakeDueAsync(settled.Id, cancellationToken: Ct);
-        Assert.True(await world.Store.CloseAsync(lease, settled.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        await world.CloseOnAsync(lease, settled, cancellationToken: Ct);
         Assert.True(await world.Store.SettleAsync(lease, settled.Id, Ct));
-        var refunded = await world.OpenAsync(lease, LoDeWorld.Plan(2), Ct);
+        var refunded = await world.OpenAsync(lease, LoDeWorld.Plan(LoDeWorld.Day.AddDays(-1)), Ct);
         Assert.True((await world.Store.SellAsync(LoDeWorld.Order(loser, refunded.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
         Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
         return new Played(world, lease, settled, refunded, winner, loser);

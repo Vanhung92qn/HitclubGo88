@@ -149,8 +149,8 @@ public sealed record LodeConfigs(
     // BEC:409 -> LDdomainURL -> Lô Đề's Config.LoDeURL (lode/…/r001/Config.ts:36). It ENDS with "/": the 302 client appends
     // "user" and "live-schedule" with none (CallApi.ts:28, 229) and every other path with one, which its prefix folds.
     [property: JsonPropertyName("lodeEndpoint")] string LodeEndpoint,
-    // BEC:408 -> LDSTdomainURL -> LDSTConfig.LoDeURL (lodesieutoc/…/r001/LDSTConfig.ts:39). No "/" at the end: the 303 client
-    // starts every path with one (LDSTCallApi.ts:26-193).
+    // BEC:408 -> LDSTdomainURL -> LDSTConfig.LoDeURL (lodesieutoc/…/r001/LDSTConfig.ts:39). No game host here serves this path
+    // (its one reader is the lodesieutoc bundle); the boot keeps the field its client reads. No "/" at the end (LDSTCallApi.ts:26-193).
     [property: JsonPropertyName("lodesieutocEndpoint")] string LodesieutocEndpoint,
     // BEC:410 -> LDLivedomainURL -> Config.LodeLiveWS (lode/…/r001/Config.ts:37): the 302 client's live results socket.
     [property: JsonPropertyName("lodeWsEndpoint")] string LodeWsEndpoint);

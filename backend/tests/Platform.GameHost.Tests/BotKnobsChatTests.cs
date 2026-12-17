@@ -12,7 +12,7 @@ using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
-using Platform.GameHost.Games.LoDe.SieuToc;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
@@ -189,20 +189,20 @@ public sealed class BotKnobsChatTests
         Assert.Equal(guests.Count, AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 100).Select(bet => bet.PlayerId).Distinct().Count());
     }
 
-    // ---- Lô Đề (302, 303) ----
+    // ---- Lô Đề (302) ----
 
     [Fact]
     public void Lo_de_chat_and_top_go_on_and_off_by_the_settings_and_a_fetch_chat_box_gives_their_lines()
     {
-        var game = LoDeSieuTocOptions.GameId;
-        var off = LoDeSieuTocBotOptions.FromConfiguration(Configuration());
+        var game = LoDeClassicOptions.GameId;
+        var off = LoDeClassicBotOptions.FromConfiguration(Configuration());
         Assert.False(LoDeChatter(off, null).On);
         Assert.True(LoDeChatter(off, Settings(game) with { ChatOn = true }).On);
-        Assert.False(LoDeChatter(LoDeSieuTocBotOptions.FromConfiguration(Configuration((LoDeSieuTocBotOptions.ChatEnabledKey, "true"))), Settings(game, visible: false)).On);
+        Assert.False(LoDeChatter(LoDeClassicBotOptions.FromConfiguration(Configuration((LoDeClassicBotOptions.ChatEnabledKey, "true"))), Settings(game, visible: false)).On);
 
-        Assert.True(new LoDeVirtualTop(null!, null!, game, Calendar, CrowdUses.None, topOn: false, new TestKnobs(Settings(game) with { TopOn = true })).Shows);
-        Assert.False(new LoDeVirtualTop(null!, null!, game, Calendar, CrowdUses.None, topOn: true, new TestKnobs(Settings(game) with { TopOn = false })).Shows);
-        Assert.False(new LoDeVirtualTop(null!, null!, game, Calendar, CrowdUses.None, topOn: false).Shows);
+        Assert.True(LoDeTop(topOn: false, Settings(game) with { TopOn = true }).Shows);
+        Assert.False(LoDeTop(topOn: true, Settings(game) with { TopOn = false }).Shows);
+        Assert.False(LoDeTop(topOn: false, null).Shows);
         Assert.Equal((5L, 9L), LoDeVirtualTop.LeaderOf(Settings(game) with { LeaderLeast = 5, LeaderMost = 9 }));
 
         // A fetchChatBox: the room's last 30, or as many as the settings give.
@@ -380,14 +380,17 @@ public sealed class BotKnobsChatTests
         return said;
     }
 
-    private static LoDeSieuTocBotChatter LoDeChatter(LoDeSieuTocBotOptions options, BotGameSettings? settings) =>
-        new((_, _) => { }, options, LoDeSieuTocOptions.Production, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));
+    private static LoDeClassicBotChatter LoDeChatter(LoDeClassicBotOptions options, BotGameSettings? settings) =>
+        new((_, _) => { }, options, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));
+
+    private static LoDeClassicVirtualTop LoDeTop(bool topOn, BotGameSettings? settings) =>
+        new(null!, null!, null!, Calendar, CrowdUses.None, topOn, settings is null ? null : new TestKnobs(settings));
 
     private static LoDeChatRoom ChatRoom(BotGameSettings? settings, int lines)
     {
         var clock = new FakeTimeProvider(Evening);
         var room = new LoDeChatRoom(
-            "lodesieutoc_new", LoDeSieuTocHosting.WarningName, clock, new NoBus(), NullLogger<LoDeChatRoom>.Instance, LoDeSieuTocOptions.GameId,
+            LoDeClassicHosting.ChatRoom, LoDeClassicHosting.WarningName, clock, new NoBus(), NullLogger<LoDeChatRoom>.Instance, LoDeClassicOptions.GameId,
             new BotChatTails(null, clock, NullLogger<BotChatTails>.Instance, "test"), new TestKnobs(settings));
         for (var i = 0; i < lines; i++)
         {

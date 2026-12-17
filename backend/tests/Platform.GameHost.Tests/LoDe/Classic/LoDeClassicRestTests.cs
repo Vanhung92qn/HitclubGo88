@@ -310,7 +310,7 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
         var token = identity.TokenOf(player);
         foreach (var (who, drawId, number) in new[] { (player, canTho.Id, "55"), (player, canTho.Id, "11"), (player, dongNai.Id, "55"), (player, tayNinh.Id, "55"), (tester, canTho.Id, "55"), (tester, canTho.Id, "55"), (loser, canTho.Id, "11") })
         {
-            Assert.True((await world.Store.SellAsync(LoDeWorld.Order(who, drawId, DeDacBiet, 1_000, 1_000, number) with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+            Assert.True((await world.Store.SellAsync(LoDeWorld.Order(who, drawId, DeDacBiet, 1_000, 1_000, number), Ct)).IsSold);
         }
 
         await db.ScalarAsync<int>($"UPDATE identity.player SET username = 'e2e' || lpad({tester.Id}::text, 9, '0'), is_test_account = true WHERE id = {tester.Id} RETURNING 1");
@@ -371,7 +371,7 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
         var canTho = await world.OpenAsync(lease, Plan("cantho"), Ct);
         var winner = await world.Players.PlayerAsync(1_000_000_000, Ct);
         var token = identity.TokenOf(winner);
-        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(winner, canTho.Id, DeDacBiet, 2_000_000, 2_000_000, "55") with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(winner, canTho.Id, DeDacBiet, 2_000_000, 2_000_000, "55"), Ct)).IsSold);
         await world.MakeDueAsync(canTho.Id, cancellationToken: Ct);
         Assert.True(await world.Store.CloseAsync(lease, canTho.Id, chooser: null, Ct));
         await classic.KeepSheetAsync("cantho", Region.South, Day, CanTho, LoDeSheetSource.Sources, Ct);

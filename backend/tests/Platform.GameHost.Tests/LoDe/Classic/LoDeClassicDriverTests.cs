@@ -20,7 +20,7 @@ namespace Platform.GameHost.Tests.LoDe.Classic;
 /// </summary>
 public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
 {
-    // Đề Đặc Biệt: the North's 9 (as Lô Đề Nhanh's), the South's 10 (V132).
+    // Đề Đặc Biệt: the North's 9, the South's 10 (V132).
     private const short NorthDe = 9;
     private const short SouthDe = 10;
 
@@ -412,7 +412,7 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
     }
 
     private static LoDeTicketOrder Order(TestPlayer player, long drawId, short category, string number) =>
-        LoDeWorld.Order(player, drawId, category, 1_000, 1_000, number) with { GameId = LoDeWorld.Classic };
+        LoDeWorld.Order(player, drawId, category, 1_000, 1_000, number);
 
     /// <summary>Every station day of the week from <paramref name="now"/>'s business day still on sale at <paramref name="now"/>.</summary>
     private static HashSet<(string Station, string Key)> OnSale(IReadOnlyList<LoDeStation> stations, DateTimeOffset now)

@@ -27,8 +27,8 @@ namespace Platform.GameHost.Games.LoDe.Md5;
 /// A stream's failure is said and asked again; the other streams go on.
 /// </summary>
 /// <remarks>
-/// The lease, its keeper on its own clock, the self-fence and the drain are Lô Đề Nhanh's driver's (<c>LoDeSieuTocDriver</c>, itself
-/// Tài Xỉu's <see cref="RoundDriver"/>'s), unchanged in what they do. A missed close costs nothing but time: no ticket is taken after a
+/// The lease, its keeper on its own clock, the self-fence and the drain are Tài Xỉu's <see cref="RoundDriver"/>'s, unchanged in what
+/// they do. A missed close costs nothing but time: no ticket is taken after a
 /// draw's close — the database refuses it on its own clock — and its sheet was committed at its opening, so a draw closed late is settled
 /// on the very sheet its md5 promised. A draw that never opened has no sheet and no md5: it is refunded.
 /// </remarks>

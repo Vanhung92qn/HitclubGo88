@@ -219,8 +219,7 @@ internal static partial class LoDeMd5Rest
     /// <c>TRANSACTION_FAILED</c> — nothing was tried for them. A draw that could not be scheduled (the database failed) stops it too, that
     /// draw and the ones after <c>TRANSACTION_FAILED</c>: scheduling moves no money, and the tickets sold before it stand — a 500 or 503
     /// would have the client send the whole order again, and buy those twice under new ids.
-    /// One draw, one ticket, one ledger transaction under its own request id: Lô Đề Nhanh's unit too (303 has no Nuôi số; a POST is
-    /// one ticket under a new id, LoDeSieuTocRest.cs:213-217, 250-252), and what the client's array of answers, a draw each, reads.
+    /// One draw, one ticket, one ledger transaction under its own request id: what the client's array of answers, a draw each, reads.
     /// </summary>
     private static Task PreBetsAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {

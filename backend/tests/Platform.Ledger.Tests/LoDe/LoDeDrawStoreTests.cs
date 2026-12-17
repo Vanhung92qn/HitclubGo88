@@ -7,15 +7,15 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.LoDe;
 
 /// <summary>
-/// Lô Đề's draws in the database (docs/THIET-KE-LO-DE.md §6–7): a draw opened once per key and stream, tickets sold whole
-/// and never twice nor after the close, the sheet drawn at the close with the tickets frozen, a settlement against the
-/// house to the coin only once the reveal is over, voids, the escrow brake — on real PostgreSQL, through the runtime role,
+/// Lô Đề's draws in the database (docs/THIET-KE-LO-DE.md §6–7): a draw opened once per station and day, tickets sold whole
+/// and never twice nor after the close, the state's sheet written to the closed draw once and for good, a settlement against
+/// the house to the coin only once the reveal is over, voids, the escrow brake — on real PostgreSQL, through the runtime role,
 /// every money result read back from the ledger. Expected amounts are worked out by hand from the published sheet of
 /// 28 October 2026, never by the code under test.
 /// </summary>
 public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
 {
-    // Lô Đề Nhanh's catalog (V130): ids as the client sends them back.
+    // The North's catalog (V132): ids as the client sends them back.
     private const short Lo2 = 1;
     private const short Xien2 = 3;
     private const short DeDacBiet = 9;
@@ -26,20 +26,19 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     // ---- Opening ----
 
     [Fact]
-    public async Task A_draw_opens_once_and_a_stream_has_one_open_draw()
+    public async Task A_draw_opens_once_for_its_station_and_day()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
-        var draw = await world.OpenAsync(lease, LoDeWorld.Plan(754), Ct);
+        var draw = await world.OpenAsync(lease, LoDeWorld.Plan(), Ct);
 
         Assert.Equal(LoDeDrawStatus.Open, draw.Status);
-        Assert.Equal("20261028-0754", draw.DrawKey);
+        Assert.Equal((LoDeWorld.North, "20261028"), (draw.Stream, draw.DrawKey));
         Assert.Null(draw.Sheet);
-        Assert.Null(await world.Store.OpenAsync(lease, LoDeWorld.Plan(754), Ct));                 // the same draw
-        Assert.Null(await world.Store.OpenAsync(lease, LoDeWorld.Plan(755), Ct));                 // the stream has one open
-        Assert.NotNull(await world.Store.OpenAsync(lease, LoDeWorld.Plan(755, stream: "180"), Ct)); // another stream may
+        Assert.Null(await world.Store.OpenAsync(lease, LoDeWorld.Plan(), Ct));                                           // the same draw
+        Assert.NotNull(await world.Store.OpenAsync(lease, LoDeWorld.Plan(station: "cantho", region: Region.South), Ct)); // another station's
     }
 
     [Fact]
@@ -47,10 +46,10 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var store = new LoDeDrawStore(db.App, db.Ledger, TimeProvider.System);
-        var lease = await store.TryAcquireLeaseAsync(LoDeWorld.Nhanh, "host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
+        var lease = await store.TryAcquireLeaseAsync(LoDeWorld.Classic, "host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
         Assert.NotNull(lease);
 
-        // V130 brings both games in closed.
+        // V130 brings the game in closed.
         Assert.Null(await store.OpenAsync(lease, LoDeWorld.Plan(), Ct));
 
         var world = await LoDeWorld.CreateAsync(db, Ct);
@@ -102,7 +101,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         var unknown = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, 99, 1_000, 1_000, "75"), Ct);
         var poor = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, Lo2, 1_000, 27_000, "75"), Ct);
         var ended = await world.Store.SellAsync(LoDeWorld.Order(revoked, draw.Id, DeDacBiet, 1_000, 1_000, "75"), Ct);
-        var otherGame = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, DeDacBiet, 1_000, 1_000, "75") with { GameId = LoDeWorld.Classic }, Ct);
+        var otherGame = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, DeDacBiet, 1_000, 1_000, "75") with { GameId = 2303 }, Ct);
         var xienOfOne = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, Xien2, 1_000, 1_000, "75"), Ct);
         await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
         var late = await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, DeDacBiet, 1_000, 1_000, "75"), Ct);
@@ -275,7 +274,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     // ---- Closing ----
 
     [Fact]
-    public async Task A_close_draws_the_sheet_with_the_tickets_frozen_and_the_sheet_never_changes()
+    public async Task A_close_ends_the_sale_and_the_sheet_written_never_changes()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
@@ -283,18 +282,16 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         var draw = await world.OpenAsync(lease, cancellationToken: Ct);
         var buyer = await world.Players.PlayerAsync(100_000, Ct);
         Assert.True((await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
-        var chooser = new FixedSheet(LoDeWorld.North28Oct2026);
 
-        Assert.False(await world.Store.CloseAsync(lease, draw.Id, chooser, Ct));   // not yet due
+        Assert.False(await world.Store.CloseAsync(lease, draw.Id, chooser: null, Ct));   // not yet due
         await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
-        Assert.True(await world.Store.CloseAsync(lease, draw.Id, chooser, Ct));
-        Assert.False(await world.Store.CloseAsync(lease, draw.Id, chooser, Ct));  // closed once
+        await world.CloseOnAsync(lease, draw, cancellationToken: Ct);
+        Assert.False(await world.Store.CloseAsync(lease, draw.Id, chooser: null, Ct));   // closed once
 
         var closed = (await world.Store.ReadDrawAsync(draw.Id, Ct))!;
         Assert.Equal(LoDeDrawStatus.Closed, closed.Status);
         Assert.Equal(LoDeWorld.North28Oct2026, closed.Sheet);
-        Assert.Equal(LoDeSheetSource.Drawn, closed.SheetFrom);
-        Assert.Equal(["75"], Assert.Single(chooser.Seen!).Numbers);
+        Assert.Equal(LoDeSheetSource.Sources, closed.SheetFrom);
         var rewrite = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync(
             $"UPDATE game.lode_draw SET sheet[1] = '00000' WHERE id = {draw.Id}", Ct));
         var rewriteAtSettlement = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync(
@@ -314,9 +311,9 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
             + "'5728','8517','1385','6152','3575','1561','001','997','249','58','30','05','41']";
 
         var early = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync(
-            $"UPDATE game.lode_draw SET status = 2, closed_at = now(), sheet = {sheet}, sheet_from = 1, drawn_at = now() WHERE id = {draw.Id}", Ct));
+            $"UPDATE game.lode_draw SET status = 2, closed_at = now() WHERE id = {draw.Id}", Ct));
         var peek = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync(
-            $"UPDATE game.lode_draw SET sheet = {sheet}, sheet_from = 1, drawn_at = now() WHERE id = {draw.Id}", Ct));
+            $"UPDATE game.lode_draw SET sheet = {sheet}, sheet_from = 4, drawn_at = now() WHERE id = {draw.Id}", Ct));
 
         Assert.Equal("GAM05", early.SqlState);
         // An open draw with a sheet: the transition trigger refuses it before the CHECK would.
@@ -328,14 +325,9 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
-        var classic = new LoDeClassicStore(db.App);
-        var lease = await world.LeaseAsync(LoDeWorld.Classic, cancellationToken: Ct);
-        var now = DateTimeOffset.UtcNow;
-        var plan = new LoDeDrawPlan("cantho", "20261028", new DateOnly(2026, 10, 28), Region.South, now - TimeSpan.FromHours(1), now + TimeSpan.FromMinutes(5), now + TimeSpan.FromMinutes(5));
-        var draw = await world.OpenAsync(lease, plan, Ct);
-        var southern = new PrizeSheet(
-            SheetLayout.CentralAndSouth,
-            ["155455", "71298", "81976", "02541", "36560", "63510", "35884", "14690", "59504", "54504", "43938", "42228", "2295", "7001", "1504", "3205", "043", "59"]);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var draw = await world.OpenAsync(lease, LoDeWorld.Plan(station: "cantho", region: Region.South), Ct);
+        var southern = LoDeWorld.CanTho28Oct2026;
         await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
 
         // Lô Đề settles on the state's results only: a drawn sheet is refused at the close, and as a source.
@@ -351,7 +343,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         // The state's results are its station's sheet of its day, kept (game.lode_sheet): none kept yet, refused loudly.
         var unkept = await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, southern, LoDeSheetSource.Sources, Ct));
         Assert.Equal("GAM02", unkept.SqlState);
-        await classic.KeepSheetAsync("cantho", Region.South, new DateOnly(2026, 10, 28), southern, LoDeSheetSource.Sources, Ct);
+        await world.Sheets.KeepSheetAsync("cantho", Region.South, LoDeWorld.Day, southern, LoDeSheetSource.Sources, Ct);
         // Kept: not with a number changed, nor as kept from elsewhere.
         var changed = new PrizeSheet(SheetLayout.CentralAndSouth, [.. southern.Numbers.Take(17), "60"]);
         Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, changed, LoDeSheetSource.Sources, Ct))).SqlState);
@@ -391,7 +383,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
 
         var house = await world.HouseCapitalAsync();
         await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
-        Assert.True(await world.Store.CloseAsync(lease, draw.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        await world.CloseOnAsync(lease, draw, cancellationToken: Ct);
 
         Assert.True(await world.Store.SettleAsync(lease, draw.Id, Ct));
 
@@ -420,7 +412,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         var buyer = await world.Players.PlayerAsync(100_000, Ct);
         Assert.True((await world.Store.SellAsync(LoDeWorld.Order(buyer, draw.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
         await world.MakeDueAsync(draw.Id, settleIn: TimeSpan.FromMinutes(1), cancellationToken: Ct);
-        Assert.True(await world.Store.CloseAsync(lease, draw.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        await world.CloseOnAsync(lease, draw, cancellationToken: Ct);
 
         Assert.False(await world.Store.SettleAsync(lease, draw.Id, Ct));
         var early = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync(
@@ -479,7 +471,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         }
 
         await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
-        Assert.True(await world.Store.CloseAsync(lease, draw.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        await world.CloseOnAsync(lease, draw, cancellationToken: Ct);
 
         await Assert.ThrowsAsync<LoDeEscrowMismatchException>(() => world.Store.SettleAsync(lease, draw.Id, Ct));
 
@@ -529,31 +521,6 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
 
     // ---- The catalog ----
 
-    [Fact]
-    public async Task The_catalog_of_lo_de_nhanh_is_the_approved_one_in_the_clients_shape()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var store = new LoDeDrawStore(db.App, db.Ledger, TimeProvider.System);
-
-        var catalog = await store.ReadCatalogAsync(LoDeWorld.Nhanh, Region.North, Ct);
-
-        // The client keeps exactly these six groups, in this order (LDSTController.ts:572-584), and knows these codes (LDSTUtils.ts:81-82).
-        Assert.Equal(["loto", "loxien", "lotruot", "dauduoi", "de", "3cang"], catalog.Select(c => c.Type).Distinct());
-        Assert.Equal(
-            ["loto_2so", "loto_3so", "loxien_2so", "loxien_3so", "loxien_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dau", "de_dacbiet", "3cang"],
-            catalog.Select(c => c.Code));
-        Assert.All(catalog, c =>
-        {
-            Assert.Equal(Paytable.Approved(c.Kind, SheetLayout.North), c.Price);
-            Assert.Contains(". ", c.Guide, StringComparison.Ordinal);
-            Assert.Contains("{{ODDS}}", c.Guide, StringComparison.Ordinal);
-            Assert.True(c.Enabled);
-        });
-        // The client's history tells trượt tickets by their ids (LDSTBettingHistory.ts:254).
-        Assert.Equal([11, 12, 13], catalog.Where(c => c.Type == "lotruot").Select(c => (int)c.Id));
-        Assert.Equal([BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10], catalog.Where(c => c.Type == "lotruot").Select(c => c.Kind));
-    }
-
     public static TheoryData<Region, string[], string[], BetKind[]> ClassicCatalogs => new()
     {
         // The groups as each region's client shows them (docs/THIET-KE-LO-DE.md §4.3), every sub-mode in its group's order —
@@ -585,7 +552,7 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var store = new LoDeDrawStore(db.App, db.Ledger, TimeProvider.System);
 
-        var catalog = await store.ReadCatalogAsync(302, region, Ct);
+        var catalog = await store.ReadCatalogAsync(LoDeWorld.Classic, region, Ct);
 
         Assert.Equal(types, catalog.Select(c => c.Type).Distinct());
         Assert.Equal(codes, catalog.Select(c => c.Code));

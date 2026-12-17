@@ -41,15 +41,9 @@ public static class AdminGameEndpoints
     public const string AviatorDayPath = "/api/admin/games/{id:int}/aviator-day";
     public const string AviatorRoundPath = "/api/admin/games/{id:int}/aviator-round/{gn:long}";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
-    public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
-    public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
 
-    /// <summary>Lô Đề's games with a board: Lô Đề (302) and Lô Đề Nhanh (303); only 303's results are set (302's are the state's).</summary>
+    /// <summary>Lô Đề's game with a board: Lô Đề (302), whose results are the state's.</summary>
     private const int LoDeClassicGameId = 302;
-    private const int LoDeSieuTocGameId = 303;
-
-    /// <summary>Lô Đề Nhanh's streams, their seconds (LoDeSieuTocOptions.Production): a set result names one.</summary>
-    private static readonly string[] LoDeStreams = ["60", "180", "300"];
 
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
@@ -168,15 +162,12 @@ public static class AdminGameEndpoints
         return app;
     }
 
-    /// <summary>Lô Đề's boards, set result and exposure.</summary>
+    /// <summary>Lô Đề's board.</summary>
     public static WebApplication MapAdminLoDeEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(LoDeResultPath, SetLoDeResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(LoDeExposurePath, GetLoDeExposureAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -990,7 +981,7 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
-    // ---- Lô Đề: the board of 302 or 303 (a span of business days); 303's set result; superadmin + CSRF to set; audited. ----
+    // ---- Lô Đề: the board of 302 (a span of business days). ----
 
     private static async Task<IResult> GetLoDeBoardAsync(
         int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
@@ -1001,7 +992,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (id is not (LoDeClassicGameId or LoDeSieuTocGameId))
+        if (id != LoDeClassicGameId)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
@@ -1014,116 +1005,6 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await lode.BoardAsync((short)id, from, to, ct).ConfigureAwait(false), "application/json");
-    }
-
-    private static async Task<IResult> SetLoDeResultAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        if (id != LoDeSieuTocGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        SetLoDeResultRequest? request;
-        try
-        {
-            request = await http.Request.ReadFromJsonAsync<SetLoDeResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        // A stream of the game, a special prize of five digits, and a whole sheet only as the North's 27 numbers, the special
-        // first: the set function reads every number again (V133).
-        if (request is null
-            || request.Stream is null || !LoDeStreams.Contains(request.Stream)
-            || request.Special is null || request.Special.Length != 5 || !request.Special.All(char.IsAsciiDigit)
-            || request.Numbers is { } numbers && (numbers.Count != 27 || numbers[0] != request.Special || numbers.Any(number => number is null || number.Length is < 2 or > 5 || !number.All(char.IsAsciiDigit)))
-            || request.Note is { Length: > MaxNoteLength })
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        var outcome = await lode.SetAsync(
-            request.Stream, request.Special, request.Numbers, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-
-        // The set is for the stream's draw on sale: refused between two draws or in its last second ("closed").
-        return outcome.Result switch
-        {
-            LoDeResultSetResult.Ok => TypedResults.Ok(new LoDeResultResponse(request.Stream, outcome.DrawKey)),
-            LoDeResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
-            LoDeResultSetResult.Refused => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request"),
-            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
-        };
-    }
-
-    private static async Task<IResult> ClearLoDeResultAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        if (id != LoDeSieuTocGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        string? stream = http.Request.Query["stream"];
-        if (stream is null || !LoDeStreams.Contains(stream))
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        var cleared = await lode.ClearAsync(stream, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-        return TypedResults.Ok(new ClearResultResponse(cleared));
-    }
-
-    // Lô Đề Nhanh's draws on sale, number by number: what a special prize would pay (the board's admins read it, as they read the board).
-    private static async Task<IResult> GetLoDeExposureAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (id != LoDeSieuTocGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        var streams = await lode.ExposureAsync(ct).ConfigureAwait(false);
-        return TypedResults.Ok(new LoDeExposureResponse([.. streams.Select(s => new LoDeStreamExposureDto(
-            s.Stream, s.DrawKey, s.ClosesAt, s.Exposure.Tickets, s.Exposure.Cost, s.Exposure.SpecialCost, s.Exposure.TripleCost,
-            s.Exposure.Numbers, s.Exposure.Triples, [.. s.Exposure.Kinds.Select(k => new LoDeKindCountDto((int)k.Kind, k.Tickets, k.Cost))]))]));
     }
 
     private static RongHoResultDto? ToRongHoDto(RongHoResultOverrideRow? row) =>
@@ -1410,33 +1291,6 @@ public static class AdminGameEndpoints
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
     public sealed record BaccaratResultResponse(BaccaratResultDto? Result);
-
-    /// <summary><paramref name="Numbers"/>: the whole sheet, the North's 27 (the special first), or null — every other number drawn at the close.</summary>
-    public sealed record SetLoDeResultRequest(string? Stream, string? Special, IReadOnlyList<string>? Numbers, string? Note);
-
-    /// <summary><paramref name="DrawKey"/>: the draw the set is for.</summary>
-    public sealed record LoDeResultResponse(string Stream, string? DrawKey);
-
-    /// <summary>Lô Đề Nhanh's draws on sale, a stream each (Games.LoDe.Exposure: what each number would cost the house).</summary>
-    public sealed record LoDeExposureResponse(IReadOnlyList<LoDeStreamExposureDto> Streams);
-
-    /// <param name="SpecialCost">What the đầu, đuôi and đề đặc biệt tickets cost.</param>
-    /// <param name="TripleCost">What the 3 càng tickets cost.</param>
-    /// <param name="Numbers">The two-digit numbers some ticket stakes on or pays on; one not listed is all zero.</param>
-    public sealed record LoDeStreamExposureDto(
-        string Stream,
-        string DrawKey,
-        DateTimeOffset ClosesAt,
-        int Tickets,
-        long Cost,
-        long SpecialCost,
-        long TripleCost,
-        IReadOnlyList<Games.LoDe.NumberExposure> Numbers,
-        IReadOnlyList<Games.LoDe.TripleExposure> Triples,
-        IReadOnlyList<LoDeKindCountDto> Kinds);
-
-    /// <param name="Kind">Games.LoDe.BetKind's value (game.lode_ticket.bet_kind).</param>
-    public sealed record LoDeKindCountDto(int Kind, int Tickets, long Cost);
 }
 
 // The admin blocks of the games whose endpoints are mapped above (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each its back-office

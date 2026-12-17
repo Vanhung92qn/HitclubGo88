@@ -71,7 +71,7 @@ public sealed class LoDeClassicBotChatterTests
             var inRoom = CrowdNames.InUse(identities, Game, CrowdUseKind.Guests, line.At, Uses, Calendar).Select(identity => names[identity.Id]);
             Assert.Contains(line.FromUser, inRoom);
             Assert.InRange(line.Text.Length, 1, LoDeChatComposer.MaxLength);
-            // Lô Đề's words: no stream of minutes, as Lô Đề Nhanh's room speaks of.
+            // Lô Đề's words: no stream of minutes.
             Assert.DoesNotMatch(@"\b[135]p\b", line.Text.ToLowerInvariant());
         });
         Assert.Contains(told, line => line.Text.Contains("Bình Định", StringComparison.OrdinalIgnoreCase));

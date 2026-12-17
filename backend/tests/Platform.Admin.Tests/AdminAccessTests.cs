@@ -45,7 +45,7 @@ public sealed class AdminAccessTests(PostgresFixture fixture)
         var endpoints = EndpointsOf(admin);
 
         // The check saw the endpoints: all of them, and the ones it knows.
-        Assert.True(endpoints.Count >= 204, $"{endpoints.Count} admin endpoints seen");
+        Assert.True(endpoints.Count >= 201, $"{endpoints.Count} admin endpoints seen");
         var problems = new List<string>();
         foreach (var endpoint in endpoints)
         {
@@ -146,7 +146,7 @@ public sealed class AdminAccessTests(PostgresFixture fixture)
         }
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
-        Assert.True(sent >= 630, $"{sent} requests sent");
+        Assert.True(sent >= 621, $"{sent} requests sent");
         return;
 
         async Task<(int Status, string? Error)> Send(HttpClient client, string method, string path, string? csrf)

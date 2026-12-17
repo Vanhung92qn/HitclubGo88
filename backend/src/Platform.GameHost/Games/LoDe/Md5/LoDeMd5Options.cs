@@ -19,7 +19,7 @@ internal sealed record LoDeMd5Stream(int Id, string Name)
 }
 
 /// <summary>
-/// What Siêu Tốc MD5 (2303) is played under: 303's three streams of one, three and five minutes (contract §5.3), the North's sheet,
+/// What Siêu Tốc MD5 (2303) is played under: three streams of one, three and five minutes (contract §5.3), the North's sheet,
 /// and no reveal window — a draw is settled as it closes, and the frame 201 follows the settlement (§6.2): the client's own popup
 /// shows the sheet for eleven seconds after it. Not configurable: nobody asked for it, and a change is the owner's decision.
 /// </summary>

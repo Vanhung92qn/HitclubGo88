@@ -2016,8 +2016,7 @@ export async function cancelCardHand(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// ---- Lô Đề (302) and Lô Đề Nhanh (303): the board over a span of business days (V133, V134); 303's set result (V133) and its
-// draws on sale mapped number by number (V134, Games.LoDe.Exposure). region: 1 Bắc, 2 Trung, 3 Nam (Games.LoDe.Region). ----
+// ---- Lô Đề (302): the board over a span of business days (V133, V134). region: 1 Bắc, 2 Trung, 3 Nam (Games.LoDe.Region). ----
 
 export interface LoDeTotals {
   draws: number
@@ -2039,7 +2038,7 @@ export interface LoDeKindRow {
   returned: number
 }
 
-// A stream of 303 ("60", "180", "300") or a station of 302 (its code, name).
+// A station of 302 (its code, name).
 export interface LoDeStreamRow {
   stream: string
   name: string | null
@@ -2078,7 +2077,7 @@ export interface LoDeRecentDraw {
   returned: number
 }
 
-// 303: a stream's draw on sale. 302: a station's draw not settled yet — status 1 on sale, 2 closed awaiting the results.
+// A station's draw not settled yet — status 1 on sale, 2 closed awaiting the results.
 export interface LoDeLiveDraw {
   stream: string
   name: string | null
@@ -2122,68 +2121,6 @@ export interface LoDeBoard {
 export async function getLoDeBoard(id: number, from: string, to: string): Promise<Result<LoDeBoard>> {
   const res = await fetch(`/api/admin/games/${id}/lode-board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as LoDeBoard } : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-// A set is for the stream's draw on sale: refused with 409 'closed' (between two draws, or its last second), 409 'disabled'
-// (public sign-up open), 400 'bad_request' (the special or the whole sheet does not read). numbers: the whole sheet, the
-// North's 27 (the special first), or null — every other number drawn at the close.
-export async function setLoDeResult(stream: string, special: string, numbers: string[] | null, note: string | null): Promise<Result<{ stream: string; drawKey: string | null }>> {
-  const res = await fetch(`/api/admin/games/303/lode-result`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ stream, special, numbers, note }),
-  })
-  return res.ok
-    ? { ok: true, value: (await res.json()) as { stream: string; drawKey: string | null } }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-// A number of a draw on sale: what the Đề Đặc Biệt tickets staked on it; what the đầu, đuôi and đề đặc biệt tickets get back
-// if the special ends in it (exactly, as the settlement pays); what the Lô 2 số tickets staked on it and get back per match.
-export interface LoDeNumberExposure {
-  number: string
-  staked: number
-  paysIfSpecial: number
-  loStaked: number
-  loPaysPerMatch: number
-}
-
-// A 3 càng number: what it staked, and what it gets back if the special's last three are it.
-export interface LoDeTripleExposure {
-  number: string
-  staked: number
-  paysIfSpecial: number
-}
-
-// numbers: only those some ticket stakes on or pays on — one not listed is all zero. kind: Games.LoDe.BetKind.
-export interface LoDeStreamExposure {
-  stream: string
-  drawKey: string
-  closesAt: string
-  tickets: number
-  cost: number
-  specialCost: number
-  tripleCost: number
-  numbers: LoDeNumberExposure[]
-  triples: LoDeTripleExposure[]
-  kinds: { kind: number; tickets: number; cost: number }[]
-}
-
-export async function getLoDeExposure(): Promise<Result<LoDeStreamExposure[]>> {
-  const res = await fetch(`/api/admin/games/303/lode-exposure`, { headers: { Accept: 'application/json' } })
-  return res.ok
-    ? { ok: true, value: ((await res.json()) as { streams: LoDeStreamExposure[] }).streams }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-export async function clearLoDeResult(stream: string): Promise<Result<boolean>> {
-  const res = await fetch(`/api/admin/games/303/lode-result?stream=${stream}`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-  })
-  return res.ok
-    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
-    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12; game.admin_slot_board, V172 then V173). source: 1 drawn,

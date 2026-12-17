@@ -94,7 +94,7 @@ internal static class LoDeClassicHosting
                 LoDeClassicOptions.GameId,
                 provider.GetRequiredService<BotChatTails>(),
                 provider.GetRequiredService<IBotKnobs>()))
-            // Not AddHostedService: one hosted service an implementation type, and 303's room is a LoDeChatRoom too.
+            // Not AddHostedService, which keeps one hosted service an implementation type: the room is the game's, keyed by its gid.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
@@ -121,7 +121,7 @@ internal static class LoDeClassicHosting
         return app;
     }
 
-    /// <summary>One chat socket, as Lô Đề Nhanh's: its login the first message, its room this host's "lode".</summary>
+    /// <summary>One chat socket: its login the first message, its room this host's "lode".</summary>
     private static async Task ServeChatAsync(
         HttpContext http,
         IIdentityService identity,

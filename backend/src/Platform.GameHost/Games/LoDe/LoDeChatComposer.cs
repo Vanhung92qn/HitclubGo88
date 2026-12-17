@@ -43,15 +43,6 @@ internal static class LoDeChatComposer
     internal static readonly string[] WonTails = ["", "", "", " =))", " hehe", "!!", " ngon", " ae ơi", " kkk"];
     internal static readonly string[] LostTails = ["", "", "", " haizz", " hic", " :(", " cay", " chán", " ..."];
 
-    internal static readonly string[] IdleWords =
-    [
-        "chào cả nhà", "nay đánh con gì ae", "xin số ae", "ae nuôi con gì", "kỳ này về đầu mấy nhỉ", "hóng kết quả",
-        "chơi nhẹ thôi", "vui là chính", "nuôi số mệt ghê", "ai theo 1p không", "5p chờ lâu quá", "quay nhanh ghê",
-        "đánh đều tay thôi", "nay máu phết", "xin vía ae", "ai chỉ số với", "soi cầu mỏi mắt", "ae ơi", "alo", "hóng", "kkk",
-        ":D", "=))", "lai rai thôi", "về bờ chưa ae", "nay đỏ không ae", "chơi tiếp nào", "ai còn thức không", "3p vừa nhịp",
-        "tính đề tính lô", "nay cầu khó ghê", "ghi số đi ae",
-    ];
-
     internal static readonly string[] IdleSlang = ["vl", "vãi", "căng vl", "hóng vl", "đen vl"];
     internal static readonly string[] IdleTails = ["", "", "", "", " =))", " hehe", " :D", " kkk", " ^^"];
     private static readonly string[] IdlePrefixes = ["", "", "", "", "", "ê ", "ôi ", "chà ", "mà ", "haiz "];
@@ -171,10 +162,7 @@ internal static class LoDeChatComposer
         return Fit(Noise(streamTag + core, random) + Pick(IdleTails, random), core);
     }
 
-    /// <summary>An idle word: a greeting, a laugh, a wish — never a claim about the board.</summary>
-    public static string Idle(bool slang, Random random) => Idle(IdleWords, slang, random);
-
-    /// <summary>An idle word of <paramref name="words"/> — a game's own (Lô Đề's speaks of stations, Lô Đề Nhanh's of streams) —, typed as a person types.</summary>
+    /// <summary>An idle word of <paramref name="words"/> — a greeting, a laugh, a wish, never a claim about the board —, typed as a person types.</summary>
     public static string Idle(IReadOnlyList<string> words, bool slang, Random random)
     {
         ArgumentNullException.ThrowIfNull(words);

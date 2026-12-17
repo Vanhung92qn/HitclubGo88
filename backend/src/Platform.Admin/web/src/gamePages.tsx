@@ -36,7 +36,6 @@ import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import AviatorPage from './Aviator'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
-import LoDeSieuTocPage from './LoDeSieuToc'
 
 /* ---------------------------------------------------------------------------
    The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
@@ -225,7 +224,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     name: 'LoDe',
     pages: [
       { view: 'lode', control: { label: 'Lô Đề', icon: 'chart' }, render: (page) => <LoDeClassicPage onExpired={page.onExpired} /> },
-      { view: 'lodesieutoc', control: { label: 'Lô Đề Nhanh', icon: 'bolt' }, render: (page) => <LoDeSieuTocPage onExpired={page.onExpired} /> },
     ],
   },
 ]

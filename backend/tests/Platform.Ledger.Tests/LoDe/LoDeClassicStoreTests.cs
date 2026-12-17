@@ -84,7 +84,7 @@ public sealed class LoDeClassicStoreTests(PostgresFixture fixture)
         var empty = await world.OpenAsync(lease, Plan("tayninh", Day.AddDays(1)), Ct);
         var other = await world.OpenAsync(lease, Plan("dongnai"), Ct);
         var player = await world.Players.PlayerAsync(10_000, Ct);
-        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, sold.Id, DeDacBiet, 1_000, 1_000, "55") with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, sold.Id, DeDacBiet, 1_000, 1_000, "55"), Ct)).IsSold);
         foreach (var draw in new[] { sold, empty, other })
         {
             await world.MakeDueAsync(draw.Id, cancellationToken: Ct);

@@ -122,15 +122,15 @@ public sealed class LoDeMd5StoreTests(PostgresFixture fixture)
 
         var wrong = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db, Insert(Game, 1, Md5Hex(origin + "x"))));
         Assert.Equal(("23514", "ck_lode_draw_commitment"), (wrong.SqlState, wrong.ConstraintName));
-        var otherGame = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db, Insert(303, 1, Md5Hex(origin))));
+        var otherGame = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db, Insert(LoDeWorld.Classic, 1, Md5Hex(origin))));
         Assert.Equal("23514", otherGame.SqlState);
-        // With a sheet, so that the status alone is what is refused.
-        var scheduled303 = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db,
+        // Lô Đề's draw of its station and day, with the state's sheet, so that the status alone is what is refused.
+        var scheduledElsewhere = await Assert.ThrowsAsync<PostgresException>(() => AppAsync(db,
             $"""
              INSERT INTO game.lode_draw (game_id, stream, draw_key, business_day, region, opens_at, closes_at, settles_at, status, sheet, sheet_from, drawn_at)
-             VALUES (303, '60', '20261216-0900', '2026-12-16', 1, now(), now() + interval '1 minute', now() + interval '1 minute', 0, ARRAY[{numbers}], 1, now())
+             VALUES ({LoDeWorld.Classic}, '{LoDeWorld.North}', '20261216', '2026-12-16', 1, now(), now() + interval '1 minute', now() + interval '1 minute', 0, ARRAY[{numbers}], 4, now())
              """));
-        Assert.Equal(("23514", "ck_lode_draw_status"), (scheduled303.SqlState, scheduled303.ConstraintName));
+        Assert.Equal(("23514", "ck_lode_draw_status"), (scheduledElsewhere.SqlState, scheduledElsewhere.ConstraintName));
 
         // The right md5 goes in: the refusal above was the md5's.
         await AppAsync(db, Insert(Game, 1, Md5Hex(origin)));

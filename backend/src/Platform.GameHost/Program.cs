@@ -9,7 +9,6 @@ using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
-using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Roulette;
@@ -66,7 +65,6 @@ IGameHostModule[] modules =
     new XocDiaSevenGatesModule(),
     new RongHoModule(),
     new AviatorModule(),
-    new LoDeSieuTocModule(),
     new LoDeClassicModule(),
     // Siêu Tốc MD5 (2303): mapped on a portal that serves it (PortalGames); its services are the portal games' (SocketDialects).
     new LoDeMd5Module(),

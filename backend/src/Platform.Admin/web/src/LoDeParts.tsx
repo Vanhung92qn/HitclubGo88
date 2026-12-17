@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 
-// What Lô Đề's two admin pages share (docs/THIET-KE-LO-DE.md §20.6) — Lô Đề (302, LoDeClassic.tsx) and Lô Đề Nhanh (303,
-// LoDeSieuToc.tsx): the board read every few seconds, a sheet laid out prize by prize as the clients lay it out, its lô tô,
-// the balls a special is drawn on, and the statistics of a span of business days. Each page brings its game's art.
+// The pieces of Lô Đề's admin page (docs/THIET-KE-LO-DE.md §20.6; LoDeClassic.tsx, 302): the board read every few seconds, a
+// sheet laid out prize by prize as the client lays it out, its lô tô, the balls a special is drawn on, and the statistics of a
+// span of business days.
 
 export const POLL_MS = 3000
 
@@ -38,7 +38,7 @@ const CENTRAL_AND_SOUTH: ReadonlyArray<Tier> = [
   { prize: 8, count: 1, digits: 2 },
 ]
 
-/** A region's layout: the North (and Lô Đề Nhanh) 27 numbers, the Central and South 18. */
+/** A region's layout: the North 27 numbers, the Central and South 18. */
 export function tiersOf(region: number): ReadonlyArray<Tier> {
   return region === 1 ? NORTH : CENTRAL_AND_SOUTH
 }
@@ -120,17 +120,6 @@ export function prizesOf(sheet: ReadonlyArray<string>, region: number): Readonly
   })
 }
 
-/** A digit string from the browser's cryptographic generator. */
-export function randomDigits(length: number): string {
-  const bytes = new Uint8Array(length * 2)
-  crypto.getRandomValues(bytes)
-  let out = ''
-  for (let i = 0; out.length < length && i < bytes.length; i++) {
-    if (bytes[i] < 250) out += String(bytes[i] % 10)
-  }
-  return out.length === length ? out : randomDigits(length)
-}
-
 // ---------- reading ----------
 
 /** The board of a game over [from, to], read every few seconds; skew is the database's clock less this browser's. */
@@ -175,38 +164,6 @@ export function useLoDeBoard(game: number, from: string, to: string, onExpired: 
   }, [game, from, to, tick, onExpired])
 
   return { board, skew, error, reload: () => setTick((x) => x + 1) }
-}
-
-/** This browser's clock, every <paramref name="ms"/>. */
-export function useNow(ms: number): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const h = window.setInterval(() => setNow(Date.now()), ms)
-    return () => window.clearInterval(h)
-  }, [ms])
-  return now
-}
-
-export type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
-
-export function useToasts(): [Toast[], (kind: Toast['kind'], text: string) => void] {
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const id = useRef(0)
-  function toast(kind: Toast['kind'], text: string): void {
-    const at = (id.current += 1)
-    setToasts((list) => [...list, { id: at, kind, text }])
-    window.setTimeout(() => setToasts((list) => list.map((t) => (t.id === at ? { ...t, leaving: true } : t))), 4200)
-    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== at)), 4500)
-  }
-  return [toasts, toast]
-}
-
-export function Toasts({ list }: { list: Toast[] }): ReactNode {
-  return (
-    <div className="toasts">
-      {list.map((t) => <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
-    </div>
-  )
 }
 
 // ---------- the game's pieces ----------

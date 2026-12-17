@@ -21,7 +21,6 @@ const GAMES: Record<number, string> = {
   427: 'Roulette',
   506: 'Aviator',
   302: 'Lô Đề',
-  303: 'Lô Đề Nhanh',
   320: 'Rồng Hổ Live',
   321: 'Xóc Đĩa Techplay (Live)',
   322: 'Sicbo Live',
