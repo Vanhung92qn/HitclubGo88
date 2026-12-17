@@ -95,6 +95,8 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("""[5,{"cmd":104,"ur":2,"bcm":[],"na":0}]""", (await ReceiveTextAsync(jsonTab)).ToJsonString());
         Assert.Equal("""[5,{"cmd":104,"ur":2,"bcm":[],"na":0}]""", (await ReceiveAsync(elsewhere)).ToJsonString());
         await AssertNextReplyOfTheWorkLoopIsTheSentinelAsync(other);
+        // cmd 104 is this wire's bell: nothing follows it (generation B's SERVER_MESSAGE t=3 is its own wire's, ticket C).
+        await AssertNextReplyOfTheWorkLoopIsTheSentinelAsync(binaryTab);
     }
 
     [Fact]

@@ -22,8 +22,9 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>;
 /// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
-/// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
-/// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>,
+/// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
+/// (ticket C, C1) <c>inbox</c>, the inbox's five calls. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
 /// </para>
@@ -75,6 +76,16 @@ internal static class SimmsJsonProfile
             // PopupXepHangGame "?type=turnover&from=0&size=20&gid=vgmn_N" (GCM:754 dua_top_tx, duatopTxURL).
             ["jackpot_history_url"] = origin.Https(SimmsJsonRest.JackpotHistoryPath),
             ["dua_top_tx"] = origin.Https(SimmsJsonRest.TopPath),
+            // The inbox (ticket C, C1; SimmsJsonRest.Inbox.cs): the client takes each key it finds as one call's URL (Go88 GCM:918, Hitclub
+            // GCM:932) and POSTs to it as it is. Without them each URL stays "", the page's own: the bell never counts, the mail never lists.
+            ["inbox"] = new JsonObject
+            {
+                ["list"] = origin.Https(SimmsJsonRest.InboxUserPath),
+                ["system"] = origin.Https(SimmsJsonRest.InboxSystemPath),
+                ["read"] = origin.Https(SimmsJsonRest.InboxReadPath),
+                ["delete"] = origin.Https(SimmsJsonRest.InboxDeletePath),
+                ["count"] = origin.Https(SimmsJsonRest.InboxCountPath),
+            },
             // Tài Xỉu's ranking (Pha 3, C7c): PopupXepHangGame appends "top/vgmn_100/daily|weekly/win" or "top-jp/vgmn_100/daily|weekly"
             // to urlRanking (GCM:1283-1284). Only urlRanking: the popup opens on the client's own tabs (Tổng thắng, the week; PXH:111-125).
             ["rankingConfig"] = new JsonObject { ["urlRanking"] = origin.Https(SimmsJsonRest.RankingRoot) },

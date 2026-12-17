@@ -121,6 +121,45 @@ Mục mới nhất ở trên cùng.
   - `XocDiaChatStoreTests` "phòng thứ bảy" (room 6) nay hợp lệ với 2009 ⇒ đổi thành room 10.
 - **Còn lại:** gói 2 (khách ảo ở bốn phòng nhà cái: đỉnh Long 18, Hổ 10, Sư 12, Phụng 567; bỏ khách ở bàn), gói 3 (hũ Phụng: đề xuất phân
   phối slot có số trước khi viết mã). Client: gỡ VX-2, VX-3 (làn Client gói X). Công tắc 2009 vẫn theo lead.
+## 2026-12-18 — Sảnh đời B, phiếu C, phần C1: hộp thư Hitclub/Go88 (năm lời gọi `/api/inbox/*`) và chuông thư trên socket bài
+
+- **Việc gì:** phiếu C "sảnh đời B" (lead duyệt plan 18/12, thứ tự C1 → C3a → C2a; C2b, C3b là phiếu sau). C1 mở hộp thư cho hai cổng đời B:
+  trước đây profile không gửi `inbox` (client ẩn hộp thư) và REST đời B không có tuyến thư — mọi thư worker / admin ghi vào `lobby.mail` chỉ
+  trang admin thấy.
+- **Dây lấy từ client** (hai client cùng mã `T621/PopupMail.ts`, `T621/ItemMail.ts`; chi tiết + `file:dòng`: `HOP-DONG-DANG-NHAP.md` §4.7):
+  - profile `inbox` {list, system, read, delete, count} → `https://<origin>/api/inbox/{user,system,read,delete,count}`;
+  - `list`: 50 thư mới nhất chưa xoá (`LobbyMailbox.InboxSize`, lead Q3), mọi thư `type: "USER"` (lead Q2 A — `system` luôn `data: []`),
+    `description` = tiêu đề, `status` "READ"/"UNREAD", `created_time` "dd/MM/yyyy HH:mm:ss" giờ Asia/Ho_Chi_Minh qua `BusinessCalendar` (Q1);
+  - `read` / `delete` `{"id": n}` ⇒ OK; id lạ / của người khác / thân không có id ⇒ FAIL 404 "Thư không tồn tại", không dòng nào đổi;
+  - `count` (thân rỗng) ⇒ `[{inbox_user: <chưa đọc>, inbox_system: 0}]`;
+  - không phiên ⇒ FAIL 401; `Origin` lạ ⇒ 403. Caddy: `@genbRest` thêm `/api/inbox/*`.
+- **Chuông:** `PlayerInboxChanged` (báo lúc commit) đã đẩy cmd 104 `ur` cho sảnh; nay khi số chưa đọc TĂNG, socket bài đời B gửi thêm
+  `[5,{"cmd":7,"t":3}]` (SERVER_MESSAGE MAIL_NOTIFICATION) để client gọi lại `inbox.count`. Giảm (đọc/xoá) không gửi. Dây Sunwin không có khung
+  này (`ISocketDialect.MailArrived()` = null ở `SunwinSocketDialect`) — bài Sunwin đòi không có khung thừa.
+- **Tệp chính** (nhánh `feat/genb-lobby-c` từ main `510919d52`):
+  - mới `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Inbox.cs`; `SimmsJsonRest.cs` (năm `MapPost`, `ReadJsonAsync<T>`),
+    `SimmsJsonWireModels.cs` (`InboxReply`, `InboxMail`, `InboxCountReply`, `InboxCount`, `MailIdForm`), `SimmsJsonProfile.cs` (`inbox`);
+  - GameHost: `ISocketDialect.MailArrived`, `SimmsJsonSocketDialect`, `SunwinSocketDialect`, `SocketSession.SendMailBell`;
+  - `deploy/portal/Caddyfile`; test `GenBInboxTests` (Identity, mới), `SocketGatewayTests.GenerationBInbox` (GameHost, mới),
+    `SocketProtocolTests.Badges`, `DeployConsistencyTests.PortalDoor` (13 → 18 tuyến); golden `api.hitclub.txt` (commit riêng);
+  - tài liệu: `HOP-DONG-DANG-NHAP.md` (bảng khác biệt profile, §4.7 mới), `THUAT-NGU.md`.
+- **Không có migration, không đụng đường tiền.** `LobbyMailbox` dùng nguyên (đọc/đánh dấu/xoá theo `player_id`).
+- **Cạm bẫy / đánh đổi:**
+  - Bộ đếm "đã báo" của chuông nằm theo phiên socket và theo đối tượng sảnh ⇒ đăng nhập lại bắt đầu từ 0: sảnh còn thư chưa đọc nhận một `t=3`
+    sau lần đọc chuông đầu tiên — vô hại (client đếm lại).
+  - Socket mini không xử lý cmd 7 (`WSMiniGamesHandle.ts:142-159`) ⇒ chỉ socket bài gửi.
+  - Bài `A_generation_b_lobby_zone_is_told_a_settled_md5_round_s_big_winners…` (MD5, khách ảo ngẫu nhiên) đỏ một lần khi chạy cả lớp socket
+    (508/509, máy tải nặng, 33 phút) — chạy riêng thì xanh; không liên quan hộp thư. Ghi lại để làn sau biết là bài chập chờn khi tải nặng.
+- **Kiểm sau deploy** (Caddy): `curl -s -X POST https://<cổng>/api/inbox/count` không `X-TOKEN` ⇒ `{"status":"FAIL","code":401,…}`, không phải
+  trang SPA.
+- **Đột biến (đều ĐỎ đúng bài định bắt, rồi khôi phục bằng ghi tệp mới; xanh lại trên build `--no-incremental`):**
+  - `status` null ⇒ bài danh sách đỏ; `system` trả `data: null` ⇒ bài danh sách + hai bài profile đỏ; `inbox_user` → `inbox_users` ⇒ bài
+    đọc/xoá/đếm + hai bài profile đỏ;
+  - SQL đánh dấu đọc của `LobbyMailbox` bỏ lọc `player_id` ⇒ bài "đọc thư của người khác ⇒ 404, dòng không đổi" đỏ;
+  - `created_time` theo UTC thay giờ Việt Nam ⇒ bài danh sách (so với `to_char(sent_at AT TIME ZONE 'Asia/Ho_Chi_Minh', …)` trên DB) đỏ;
+  - chuông không bao giờ gửi `t=3` ⇒ bài socket đời B đỏ; dây Sunwin gửi khung thừa khi có thư ⇒ bài chuông Sunwin (khung kế tiếp phải là
+    lính canh) đỏ;
+  - bỏ `/api/inbox/*` khỏi `@genbRest` của Caddy ⇒ `DeployConsistencyTests` đỏ.
 
 ## 2026-12-18 — Popup "Lịch sử nổ hũ" Tài Xỉu 100: `pBig`/`pSl` gửi phần trăm nguyên, tổng 100 (lead giao, chủ báo)
 

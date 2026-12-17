@@ -224,3 +224,43 @@ internal sealed record TopRow(
     [property: JsonPropertyName("username")] string Username,
     [property: JsonPropertyName("fullname")] string Fullname,
     [property: JsonPropertyName("game_winlost")] long GameWinlost);
+
+/// <summary>The inbox's lists (T621/PopupMail.ts:64-96): <c>data</c>, the mails, the user list's and the system list's alike.</summary>
+internal sealed record InboxReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<InboxMail> Data);
+
+/// <summary>A mail as T621/ItemMail.initItem and PopupMail.onItemClick read it.</summary>
+/// <param name="Id">The mail's own id: the list's order (newest first) and what a read or a delete names.</param>
+/// <param name="Type">"SYSTEM" counts as a system mail, anything else as the player's own (ItemMail.ts:35-39).</param>
+/// <param name="Title">The list's line, upper-cased by the client (ItemMail.ts:44): never null.</param>
+/// <param name="Description">The open mail's heading, through processLink (PopupMail.ts:117, :230-245): never null.</param>
+/// <param name="Content">The open mail's text: <c>[link=…]…[/link]</c>, <c>[link]…[/link]</c> and <c>&lt;gc&gt;…&lt;/gc&gt;</c> are drawn (:118-123, :225-250).</param>
+/// <param name="Status">"READ" or "UNREAD", read unguarded (PopupMail.ts:74).</param>
+/// <param name="CreatedTime">When it was sent, "dd/MM/yyyy HH:mm:ss" in the business time zone: the list shows its first ten characters (ItemMail.ts:41-42).</param>
+internal sealed record InboxMail(
+    [property: JsonPropertyName("id")] long Id,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("content")] string Content,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("created_time")] string CreatedTime);
+
+/// <summary>The bell's count (Go88 T606/GamePlayManager.ts:892-903, Hitclub :813-822): <c>data[0]</c>.</summary>
+internal sealed record InboxCountReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<InboxCount> Data);
+
+/// <param name="InboxUser">The player's unread mails: countInbox_CaNhan.</param>
+/// <param name="InboxSystem">The system list's, always 0: countInbox_HeThong.</param>
+internal sealed record InboxCount(
+    [property: JsonPropertyName("inbox_user")] int InboxUser,
+    [property: JsonPropertyName("inbox_system")] int InboxSystem);
+
+/// <summary>A read's or a delete's body (PopupMail.ts:126-130, :146-149): the mail's id, as the list sent it.</summary>
+internal sealed record MailIdForm([property: JsonPropertyName("id")] long? Id);

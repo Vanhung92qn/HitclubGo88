@@ -258,6 +258,7 @@ mục 2.1):
 | `jackpot_history_url` | không có | `https://<host>/api/history/jackpots` | nút lịch sử nổ hũ của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.2). Client (GCM:754) nối `?game_id=<số>&offset=…&limit=…`, không token |
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
+| `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.6). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
@@ -266,7 +267,7 @@ mục 2.1):
   đời B đang chạy không vẽ được ảnh FAQ từ xa nào. Config chỉ gửi sau khi chủ phát hành bản có vá FAQ-1 (`HOP-DONG-TAI-XIU-MD5.md` §11
   mục 3).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `inbox.count`, `quest.count`, `gameStatusConfig` (chưa phục vụ). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
+  `quest.count`, `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.6). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
   `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
   HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
@@ -752,6 +753,34 @@ Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
   client gọi lại. **cmd 104 `ur` / `na` không điều khiển chuông** — khác Sunwin.
 - Top Tài Xỉu: GET `top_user_url?type=turnover&from=0&size=20&gid=vgmn_100` ⇒ `data[] {agency_id, user_id, fullname, game_winlost}`.
 - Nhiệm vụ: POST `quest.count` ⇒ `data[0].normal | daily.{total_finished, total_start, data[]}`.
+
+### 4.7 Hộp thư — cổng phục vụ (phiếu C, C1; lead cổng duyệt 18/12)
+
+Hai client chạy cùng một mã (`T621/PopupMail.ts`, `T621/ItemMail.ts`; đã diff). Mã server: `SimmsJsonRest.Inbox.cs`; kho thư dùng
+lại `LobbyMailbox` (`lobby.mail`) — nơi mọi nguồn thư của cổng ghi vào (thư tự động hũ / thắng lớn / chào mừng, tiền, giftcode, admin đăng,
+lệnh worker `lobby-mail`). Không phục vụ `LobbyApiModule` (dây Sunwin).
+
+| Lời gọi | Client gửi | Server trả |
+|---|---|---|
+| `inbox.list` → `POST /api/inbox/user` | `{"from":0,"size":1000}` (PopupMail.ts:65-69), không đọc | `data[]` = 50 thư mới nhất chưa xoá (`LobbyMailbox.InboxSize`), id giảm dần: `{id, type: "USER", title, description: title, content, status: "READ"\|"UNREAD", created_time: "dd/MM/yyyy HH:mm:ss"}` giờ Asia/Ho_Chi_Minh (BusinessCalendar) |
+| `inbox.system` → `POST /api/inbox/system` | như trên (:79) | luôn `data: []` |
+| `inbox.read` → `POST /api/inbox/read` | `{"id": n}` (:126-130) | `{status: "OK", code: 200, message: ""}`; đọc lại vẫn OK |
+| `inbox.delete` → `POST /api/inbox/delete` | `{"id": n}` (:146-149) | như read |
+| `inbox.count` → `POST /api/inbox/count` | thân rỗng `""` (Go88 GPM:892-903, Hitclub :813-822) | `data: [{inbox_user: <số chưa đọc>, inbox_system: 0}]` |
+
+- Mọi lời gọi cần phiên ở `X-TOKEN`; phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data`. `Origin` lạ ⇒ 403.
+- read / delete id lạ, id của người khác, hoặc thân không có id ⇒ `{status: "FAIL", code: 404, message: "Thư không tồn tại"}`, không dòng nào đổi.
+- Vì sao mọi thư ở `list` (lead, Q2 A): PopupMail.ts:74 đọc `status` của mục `list` KHÔNG kiểm ⇒ luôn có; :80 chỉ hiện danh sách khi `system`
+  có `data` ⇒ `system` luôn trả mảng; hai danh sách gộp lại sắp theo `id` (:104-106), read/delete không nói danh sách nào ⇒ một danh sách thì
+  id không bao giờ trùng. `type` chỉ quyết định bộ đếm (ItemMail.ts:35-39).
+- `description` = tiêu đề: dòng đầu của thư đang mở, qua `processLink` (gọi `.replace` ⇒ phải là chuỗi). `content` được client dựng
+  `[link=url]…[/link]`, `[link]url[/link]`, `<gc>mã</gc>` (:225-250).
+- Chuông: khi số thư chưa đọc của sảnh TĂNG (thư mới ghi vào `lobby.mail` báo lúc commit, `PlayerInboxChanged`), socket bài đời B gửi cmd 104
+  rồi `[5,{"cmd":7,"t":3}]` (SERVER_MESSAGE MAIL_NOTIFICATION, `T063/GameDefine.ts`:262-264) ⇒ client gọi lại `inbox.count` (Go88
+  T642/WSCardGameHandle.ts:433-435, Hitclub T643:432-434). Số giảm (đọc / xoá) không gửi `t=3`: client tự trừ bộ đếm (PopupMail.ts:117).
+  Đăng nhập lại bắt đầu từ 0 ⇒ sảnh có thư chưa đọc nhận một `t=3` sau lần đọc chuông đầu tiên (vô hại: đếm lại). Dây Sunwin không có khung
+  này (`MailArrived()` = null). Socket mini không xử lý cmd 7 (WSMiniGamesHandle.ts:142-159) — chỉ sảnh bài nhận.
+- Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/inbox/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]
 

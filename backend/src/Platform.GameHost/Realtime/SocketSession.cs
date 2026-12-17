@@ -196,6 +196,11 @@ internal sealed partial class SocketSession(
     // 1 while a ticker push waits in the queue: it sends the lines current in its turn (the bus sets it, the work loop clears it).
     private int _tickerQueued;
 
+    // The unread mails the lobby was last told of, and the lobby it was (a new LogIn starts again from 0): a wire whose bell is not
+    // cmd 104's is told a mail arrived when they rise (ISocketDialect.MailArrived). Work loop only.
+    private LobbyMember? _bellMember;
+    private int _unreadTold;
+
     private int _loginState;
     private int _loginsInProgress;
 
@@ -1037,16 +1042,35 @@ internal sealed partial class SocketSession(
         }
 
         // Encoded once per frame type and badge for every lobby (TickerBoard.Push), not here for each. Counted as the balances are.
-        var push = _ticker.Push(_lobbyCodec, _lobbyMember?.Badge ?? default);
+        var badge = _lobbyMember?.Badge ?? default;
+        var push = _ticker.Push(_lobbyCodec, badge);
         if (push.Length == 0)
         {
             _metrics.Pushed(PushKind.Ticker, PushOutcome.Unspoken);
-            return null;
+            return SendMailBell(badge.UnreadMail);
         }
 
         var closing = _connection.Enqueue(push);
         _metrics.Pushed(PushKind.Ticker, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
-        return closing;
+        return closing ?? SendMailBell(badge.UnreadMail);
+    }
+
+    /// <summary>
+    /// A wire whose bell is a call of its own (generation B: the inbox's REST count, which SERVER_MESSAGE <c>t=3</c> asks again; ticket C)
+    /// is told a mail arrived when the lobby's unread mails rise above what it was last told. A fall — mail read or deleted, here or in
+    /// another tab — is the client's own doing, and its counter falls by itself (T621/PopupMail.ts:117).
+    /// </summary>
+    private Closing? SendMailBell(int unread)
+    {
+        if (!ReferenceEquals(_bellMember, _lobbyMember))
+        {
+            _bellMember = _lobbyMember;
+            _unreadTold = 0;
+        }
+
+        var rose = unread > _unreadTold;
+        _unreadTold = unread;
+        return rose && _dialect.MailArrived() is { } frame ? _connection.Reply(_lobbyCodec, frame) : null;
     }
 
     /// <summary>

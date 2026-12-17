@@ -136,6 +136,12 @@ internal interface ISocketDialect
 
     /// <summary>The lobby's ticker lines with its bell and news mark, pushed when they change; null when this wire has no such push yet.</summary>
     JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews);
+
+    /// <summary>
+    /// The lobby's unread mails rose: the frame that tells a client whose bell is not <see cref="MessagesAndNews"/>'s to count them again;
+    /// null on a wire whose cmd 104 is its bell.
+    /// </summary>
+    JsonArray? MailArrived();
 }
 
 /// <summary>What a LogIn that succeeded read, for its answer.</summary>

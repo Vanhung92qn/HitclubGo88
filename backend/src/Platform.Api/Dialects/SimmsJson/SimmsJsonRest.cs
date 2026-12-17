@@ -12,7 +12,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <summary>
 /// The generation-B clients' REST (Hitclub, Go88; step 2.1 of docs/cong/KE-HOACH-HITCLUB-GO88.md): the profile, the image captcha, login,
 /// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; and the mini games'
-/// bet history (Pha 3, SimmsJsonRest.History.cs), their jackpot history and ranking (SimmsJsonRest.Boards.cs), Tài Xỉu's ranking (SimmsJsonRest.Ranking.cs). Names in the client:
+/// bet history (Pha 3, SimmsJsonRest.History.cs), their jackpot history and ranking (SimmsJsonRest.Boards.cs), Tài Xỉu's ranking (SimmsJsonRest.Ranking.cs),
+/// the inbox (ticket C, SimmsJsonRest.Inbox.cs). Names in the client:
 /// [H] is the patched Hitclub client's <c>assets/scripts/</c> (Go88's patched client has the same code).
 /// <list type="bullet">
 /// <item>Every reply is HTTP 200 with <c>{status, code, message, …}</c>, rate limits included: the client reads a body only for HTTP
@@ -88,6 +89,7 @@ internal static partial class SimmsJsonRest
         AddBatMonHistory(builder.Services);
         AddTamHoaHistory(builder.Services);
         AddAviatorClassicHistory(builder.Services);
+        AddInbox(builder.Services);
         builder.Services.AddRateLimiter(options =>
         {
             // Per client address, as Sunwin's /id: generous, many players share an address behind a carrier's NAT. The client itself
@@ -150,6 +152,16 @@ internal static partial class SimmsJsonRest
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(RankingJackpotsPath + "/{gid}/{period}", (HttpContext http, string gid, string period) =>
                 ReplyAsync(http, logger, RankingJackpotsAsync(http, identity, gid, period, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(InboxUserPath, (HttpContext http) => ReplyAsync(http, logger, InboxUserAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(InboxSystemPath, (HttpContext http) => ReplyAsync(http, logger, InboxSystemAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(InboxReadPath, (HttpContext http) => ReplyAsync(http, logger, InboxReadAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(InboxDeletePath, (HttpContext http) => ReplyAsync(http, logger, InboxDeleteAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(InboxCountPath, (HttpContext http) => ReplyAsync(http, logger, InboxCountAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImage(http, name));
@@ -373,7 +385,11 @@ internal static partial class SimmsJsonRest
     }
 
     /// <summary>The login or sign-up body, at most <see cref="MaxBodyBytes"/>; null when it is not a JSON object of the expected types.</summary>
-    private static async Task<SimmsJsonForm?> ReadFormAsync(HttpContext http, CancellationToken ct)
+    private static Task<SimmsJsonForm?> ReadFormAsync(HttpContext http, CancellationToken ct) => ReadJsonAsync<SimmsJsonForm>(http, ct);
+
+    /// <summary>A JSON body, at most <see cref="MaxBodyBytes"/>; null when it is not a JSON object of the expected types.</summary>
+    private static async Task<T?> ReadJsonAsync<T>(HttpContext http, CancellationToken ct)
+        where T : class
     {
         if (http.Request.ContentLength is > MaxBodyBytes)
         {
@@ -395,7 +411,7 @@ internal static partial class SimmsJsonRest
                 body.Write(buffer, 0, read);
             }
 
-            return JsonSerializer.Deserialize<SimmsJsonForm>(body.GetBuffer().AsSpan(0, (int)body.Length), Json);
+            return JsonSerializer.Deserialize<T>(body.GetBuffer().AsSpan(0, (int)body.Length), Json);
         }
         catch (JsonException)
         {

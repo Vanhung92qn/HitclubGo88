@@ -182,6 +182,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
     public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) =>
         ServerFrames.MessagesAndNews(unread, tickerLines, newNews);
 
+    /// <summary>None: cmd 104's <c>ur</c> is this client's bell (docs/HOP-DONG-TAI-KHOAN-SANH.md §3.4).</summary>
+    public JsonArray? MailArrived() => null;
+
     /// <summary>
     /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
     /// login replaced, 1 "removed from the system" for a revoked token, a locked account or an admin's ending (V541), 0 (silent) for a sign-out

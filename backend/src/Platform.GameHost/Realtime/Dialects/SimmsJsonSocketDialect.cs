@@ -50,11 +50,15 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     // The lobby's commands (Global_Message, MCH:209-231).
     private const long UserInfoCommand = 100;
     private const long MessagesAndNewsCommand = 104;
+    private const long ServerMessageCommand = 7;
     private const long BalancesCommand = 310;
     private const long BalancesPushCommand = 317;
 
     /// <summary>A LogIn's code for a token past its time: <c>tokenExpireCallback</c>, set on every socket (BS:89-91; WHB:428-430).</summary>
     private const long TokenExpiredCode = 105;
+
+    /// <summary>SERVER_MESSAGE's <c>t</c> MAIL_NOTIFICATION (T063/GameDefine.ts:262-264): the client asks the inbox's count again.</summary>
+    private const long MailNotification = 3;
 
     /// <summary>
     /// The card socket, the minigame socket and the Live socket, at the paths the profile of this portal names (step 2.1; L4a): the
@@ -240,6 +244,13 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// (WCH:349-353) — its bell is the inbox's REST count (HOP-DONG-DANG-NHAP.md §4.6). Sent as they are.
     /// </summary>
     public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) => News(unread, tickerLines, newNews);
+
+    /// <summary>
+    /// cmd 7 SERVER_MESSAGE, <c>t</c> 3: the card socket's lobby calls GamePlayManager.getInbox, the inbox's REST count (Go88
+    /// T642/WSCardGameHandle.ts:433-435, Hitclub T643:432-434; ticket C, C1) — its only bell. No <c>message</c>: the domain popup the client
+    /// tries first reads it only when it is there (T608/NotificationManager.ts:25).
+    /// </summary>
+    public JsonArray? MailArrived() => Extension(new JsonObject { ["cmd"] = Int(ServerMessageCommand), ["t"] = Int(MailNotification) });
 
     /// <summary>The ends the client's code 105 is for (the lead's Q3, 13/12): a login past its lifetime, or idle too long.</summary>
     private static bool EndsByTime(LoginEnd end) => end is LoginEnd.Expired or LoginEnd.Idle;
