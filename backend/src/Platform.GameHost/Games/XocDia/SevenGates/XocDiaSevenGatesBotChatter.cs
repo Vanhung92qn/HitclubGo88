@@ -38,7 +38,7 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
 /// <summary>
 /// What a guest of the six tables' virtual table says: Sunwin's Xóc Đĩa client's quick lines and emotions (prefab_xocdia.prefab, the
 /// chat popup's <c>text</c> and <c>emotions</c> — <c>emo_1</c> … <c>emo_16</c>, the node names it sends them as) — the words a
-/// player of the table clicks — and a few calls of the gates, as Tứ Linh's guests make. It decides nothing and knows no state: a
+/// player of the table clicks — and a few calls of the gates. It decides nothing and knows no state: a
 /// call names only a gate the guest clicked, a won line is said only by a guest that won, a lost line by one that lost; an idle
 /// line names no gate and nobody's luck.
 /// </summary>
@@ -73,7 +73,7 @@ internal static class XocDiaSevenGatesChatComposer
     /// <summary>The client's quick line of a guest that just bet on Lẻ.</summary>
     public const string CallOdd = "Lẻ nào 😀";
 
-    /// <summary>A guest's call of the gate it just clicked — one of the table's six: what a player says as it bets.</summary>
+    /// <summary>A guest's call of the gate it just clicked — one of six, none yet for Sấp Đôi: what a player says as it bets.</summary>
     public static string Call(int gate, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
@@ -85,7 +85,7 @@ internal static class XocDiaSevenGatesChatComposer
             Gate.FourWhite => ["4 trắng!", "Trắng hết đi"],
             Gate.ThreeRed => ["3 đỏ 1 trắng"],
             Gate.ThreeWhite => ["3 trắng 1 đỏ"],
-            _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "Not one of the classic table's six gates."),
+            _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "Not one of the six gates a guest calls."),
         };
         return Pick(calls, random);
     }

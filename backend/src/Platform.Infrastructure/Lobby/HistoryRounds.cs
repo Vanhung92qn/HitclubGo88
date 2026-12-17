@@ -216,7 +216,7 @@ internal static class HistoryRounds
             0))];
     }
 
-    // Xóc Đĩa (game.xocdia_round: Tứ Linh 14 in four rooms, thường 9).
+    // Xóc Đĩa (game.xocdia_round).
     private static async Task<List<PlayedRound>> XocDiaAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -744,14 +744,13 @@ internal static class HistoryWords
     public static string Money(long amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 14, 9 and 1; the client has none in words
-    /// for Tài Xỉu and Sicbo.
+    /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 1; the client has none in words for Tài Xỉu and
+    /// Sicbo.
     /// </summary>
     public static string ServiceOf(long gameId) => gameId switch
     {
         100 => "Tài Xỉu",
         407 => "Sicbo",
-        14 => "Xóc Đĩa Tứ Linh",
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
         420 => "Baccarat",
@@ -761,7 +760,6 @@ internal static class HistoryWords
         422 => "Xì Dách Hoàng Gia",  // the client's own name for the game (Config3966.ts:299, USER_BLOCKED)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
-        9 => "Xóc Đĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
         4 => "Mậu Binh",
@@ -843,7 +841,6 @@ internal static class HistoryWords
     /// <summary>The letters a game's round codes start with, as its family's lines write them: a pop's line uses its round's.</summary>
     public static string RoundCode(short gameId) => gameId switch
     {
-        14 or 9 => "XD",
         507 => "RH",
         427 => "RL",
         506 => "AV",
@@ -854,7 +851,6 @@ internal static class HistoryWords
     /// <summary>The gate a game's jackpot popped on, in the words its bets' lines use (docs/THIET-KE-HU.md §13).</summary>
     public static string JackpotGate(short gameId, short gate) => gameId switch
     {
-        14 or 9 => XocDiaDoor(gate),
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
         // Aviator pops on gate 0 alone: every bet of the round (V203, AviatorRoundStore.JackpotGate).

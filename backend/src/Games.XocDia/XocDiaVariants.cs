@@ -43,20 +43,14 @@ public sealed record XocDiaVariant(int GameId, IReadOnlyList<Gate> Layout)
 /// </summary>
 public static class XocDiaVariants
 {
-    /// <summary>Sunwin's classic Xóc Đĩa: six gates, no Sấp Đôi (its client's <c>my_bet</c> has six; <see cref="Gates.SixGateLayout"/>).</summary>
-    public const int ClassicGameId = 9;
-
     /// <summary>The Hitclub and Go88 Xóc Đĩa: the classic tables with all seven gates, Sấp Đôi among them (<see cref="Gates.All"/>). 2000 + 9.</summary>
     public const int SevenGatesGameId = 2009;
-
-    /// <summary>Sunwin's classic version, gid 9.</summary>
-    public static XocDiaVariant Classic { get; } = new(ClassicGameId, Gates.SixGateLayout);
 
     /// <summary>The Hitclub and Go88 version, 2009.</summary>
     public static XocDiaVariant SevenGates { get; } = new(SevenGatesGameId, Gates.All);
 
     /// <summary>Every version, each id once.</summary>
-    public static ImmutableArray<XocDiaVariant> All { get; } = [Classic, SevenGates];
+    public static ImmutableArray<XocDiaVariant> All { get; } = [SevenGates];
 
     /// <summary>The version of a canonical game id; null for an id no version at the classic tables has.</summary>
     public static XocDiaVariant? Find(int gameId)

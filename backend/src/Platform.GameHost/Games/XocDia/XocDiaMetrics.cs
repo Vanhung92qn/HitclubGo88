@@ -39,7 +39,7 @@ internal sealed class XocDiaMetrics : IDisposable
     /// <summary>For drivers and writers built without a host (tests): numbers nobody reads, shared.</summary>
     public static XocDiaMetrics Unread { get; } = new(new Meter(TaiXiu.TaiXiuMetrics.MeterName));
 
-    /// <param name="room">The room's tag, one of a few the version names (Tứ Linh's: <see cref="TuLinh.XocDiaTuLinhRooms.Tag"/>).</param>
+    /// <param name="room">The room's tag, one of a few the version names (2009's: <see cref="SevenGates.XocDiaSevenGatesTables.Tag"/>).</param>
     public void Transition(string kind, string room) =>
         _transitions.Add(1, new KeyValuePair<string, object?>("kind", kind), new KeyValuePair<string, object?>("room", room));
 

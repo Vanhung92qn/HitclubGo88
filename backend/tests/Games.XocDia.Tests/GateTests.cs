@@ -51,8 +51,6 @@ public sealed class GateTests
     {
         Assert.Equal(7, Gates.Count);
         Assert.Equal([0, 1, 2, 3, 4, 5, 6], Gates.All.Select(gate => (int)gate));
-        Assert.Equal([0, 1, 2, 3, 4, 5], Gates.SixGateLayout.Select(gate => (int)gate));
-        Assert.DoesNotContain(Gate.DoublePair, Gates.SixGateLayout);
     }
 
     [Theory]

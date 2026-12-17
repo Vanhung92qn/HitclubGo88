@@ -65,7 +65,7 @@ public sealed class XocDiaReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(FourRed), Ct);
+        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(FourRed), Ct);
         await played.World.BetAsync(live.Id, Ct, XocDiaWorld.Request(played.Loser, (Odd, 2_000)));
         var escrow = await db.Ledger.EnsureAccountAsync(AccountKind.XocDiaRoundEscrow, live.Id, Ct);
         await db.Ledger.PostAsync(Transfer("reconcile:xocdia:live", escrow, played.Loser.Main, 1), Ct);
@@ -110,7 +110,7 @@ public sealed class XocDiaReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(FourRed), Ct);
+        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(FourRed), Ct);
         await played.World.BetAsync(live.Id, Ct, XocDiaWorld.Request(played.Loser, (Odd, 2_000)));
         await CorruptAsync(db, $"UPDATE game.xocdia_round SET status = 4, closed_at = now(), voided_at = now() WHERE id = {live.Id}");
         var (reconciler, log) = CreateReconciler(db);
@@ -126,7 +126,7 @@ public sealed class XocDiaReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
-        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(FourRed), Ct);
+        var live = await played.World.BettingAsync(played.Lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(FourRed), Ct);
         await played.World.BetAsync(live.Id, Ct, XocDiaWorld.Request(played.Loser, (Odd, 2_000)));
         await played.World.ShiftAsync(live.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await played.World.Store.CloseAsync(played.Lease, live.Id, Ct));
@@ -141,37 +141,6 @@ public sealed class XocDiaReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The family's two versions in the same room index (V027): the classic game's round in room 0 beside Tứ Linh's. Both
-    /// reconcile clean; then the classic round's escrow is given money after it ended, and the check names that round alone —
-    /// with its game, for "room 0, #1" is a round of each — not Tứ Linh's of the same room and number.
-    /// </summary>
-    [Fact]
-    public async Task Two_versions_in_one_room_index_reconcile_round_by_round_and_a_break_names_its_game()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var played = await PlayAsync(db);
-        var classic = await XocDiaWorld.CreateAsync(db, XocDiaWorld.ClassicGameId, XocDiaWorld.ClassicRooms, Ct);
-        var classicLease = await classic.LeaseAsync(cancellationToken: Ct);
-        var round = await classic.BettingAsync(classicLease, 0, XocDiaWorld.Draw(FourRed), Ct);
-        await classic.BetAsync(round.Id, Ct, XocDiaWorld.Request(played.Winner, (Even, 2_000)), XocDiaWorld.Request(played.Loser, (Odd, 3_000)));
-        await classic.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
-        Assert.True(await classic.Store.CloseAsync(classicLease, round.Id, Ct));
-        Assert.True(await classic.Store.SettleAsync(classicLease, round.Id, Ct));
-        Assert.Equal((played.Settled.Room, played.Settled.Gn), (round.Room, round.Gn));
-        var (reconciler, log) = CreateReconciler(db);
-
-        var clean = await reconciler.RunAsync(Ct);
-        Assert.True(clean.IsClean, string.Join("; ", clean.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-
-        var escrow = await db.Ledger.EnsureAccountAsync(AccountKind.XocDiaRoundEscrow, round.Id, Ct);
-        await db.Ledger.PostAsync(Transfer("reconcile:xocdia:classic", played.Winner.Main, escrow, 100), Ct);
-        var report = await reconciler.RunAsync(Ct);
-
-        AssertOnly(report, log, ReconciliationCheck.XocDiaEndedRoundEscrowIsEmpty, round.Id);
-        Assert.Contains("(game 9, room 0, #1, status 3)", report.Violations[0].Detail, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     /// One round settled in room 0 — the winner on Chẵn in two 5,000 increments (one 10,000 position, 19,800 back), the
     /// loser on Lẻ (5,000) — and one refunded in room 2 (the loser's 1,000 back): what every check above breaks from.
     /// </summary>
@@ -182,14 +151,14 @@ public sealed class XocDiaReconciliationTests(PostgresFixture fixture)
         var winner = await world.Players.PlayerAsync(100_000, Ct);
         var loser = await world.Players.PlayerAsync(100_000, Ct);
 
-        var settled = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(FourRed), Ct);
+        var settled = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(FourRed), Ct);
         await world.BetAsync(settled.Id, Ct, XocDiaWorld.Request(winner, (Even, 5_000)), XocDiaWorld.Request(loser, (Odd, 5_000)));
         await world.BetAsync(settled.Id, Ct, XocDiaWorld.Request(winner, (Even, 5_000)));
         await world.ShiftAsync(settled.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await world.Store.CloseAsync(lease, settled.Id, Ct));
         Assert.True(await world.Store.SettleAsync(lease, settled.Id, Ct));
 
-        var refunded = await world.BettingAsync(lease, XocDiaWorld.HaiHuyenVu, XocDiaWorld.Draw(FourRed), Ct);
+        var refunded = await world.BettingAsync(lease, XocDiaWorld.Table5K, XocDiaWorld.Draw(FourRed), Ct);
         await world.BetAsync(refunded.Id, Ct, XocDiaWorld.Request(loser, (Odd, 1_000)));
         Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
         Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));

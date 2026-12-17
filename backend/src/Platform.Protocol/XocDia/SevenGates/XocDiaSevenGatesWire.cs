@@ -29,7 +29,7 @@ public static class XocDiaSevenGatesWire
     /// </summary>
     public static readonly ImmutableArray<long> Stakes = [100, 1_000, 5_000, 10_000, 50_000, 100_000];
 
-    /// <summary>The players a table takes, as Sunwin's classic tables: past them a join is refused, the table full (§2.1).</summary>
+    /// <summary>The players a table takes: past them a join is refused, the table full (§2.1).</summary>
     public const int PlayersAtMost = 50;
 
     /// <summary>The places the client seats at a "bàn chung" (XDC:1538, <c>maxPositionPlayer</c>): its count shows the others (<c>tTU</c> − 8).</summary>
@@ -56,7 +56,7 @@ public static class XocDiaSevenGatesWire
     /// <summary>The page the client asks the players' list by (XDC:145, <c>requestSize</c>): the largest a 915 is answered with.</summary>
     public const int PageSize = 50;
 
-    /// <summary>The characters the table's chat box takes, as Sunwin's classic table's: a line longer is no client's.</summary>
+    /// <summary>The characters the table's chat box takes: a line longer is no client's.</summary>
     public const int ChatLength = 150;
 }
 

@@ -15,8 +15,7 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
 /// Tells each of the generation-B Xóc Đĩa's six tables (2009, SevenGates) what happens at it, on that client's wire
-/// (docs/cong/go88/HOP-DONG-XOC-DIA.md §4–§11) — copied from Sunwin's classic narrator (XocDiaClassicNarrator, commit bde4baa9), its
-/// rounds, reads and money untouched, its frames the generation-B ones. Every game host runs one — whichever host drives the rounds, the database is the
+/// (docs/cong/go88/HOP-DONG-XOC-DIA.md §4–§11). Every game host runs one — whichever host drives the rounds, the database is the
 /// truth — and every <see cref="Tick"/> it reads each table's newest round with the database's clock, and tells the sockets
 /// bound to the table on THIS host:
 /// <list type="bullet">
@@ -407,7 +406,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
     /// <summary>
     /// Every tick ONE permit of the background lane for the tick's two statements (<see cref="ReadAsync"/>): the tables' chat
-    /// and their newest rounds, as Tứ Linh's narrator. Then the chat is told, and each table's step taken on its read — and
+    /// and their newest rounds. Then the chat is told, and each table's step taken on its read — and
     /// whether any table plays is what <see cref="IsOpen"/> answers. While no round plays at any table, a tick every
     /// <see cref="IdleEvery"/>. Once the host stops, whatever a read in flight then throws ends the loop quietly.
     /// </summary>

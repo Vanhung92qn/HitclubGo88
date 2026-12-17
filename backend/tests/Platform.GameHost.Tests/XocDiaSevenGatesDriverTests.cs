@@ -1,28 +1,28 @@
 using Games.XocDia;
 using Platform.GameHost.Games.XocDia;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.XocDia;
-using Platform.Protocol.XocDia.Classic;
+using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The classic game's round driver over the real store: the family's driver — whose rules Tứ Linh's driver tests prove — over
-/// game 9's six tables. Each table's rounds are opened at its stake's minimum and paid to the coin, under game 9's own lease and
-/// none of Tứ Linh's; and while game 9's switch is closed, as V027 brought it in, no table opens a round. Real time on short
-/// schedules, waits with room.
+/// 2009's round driver over the real store, at its six tables. Each table's rounds are opened at its stake's minimum and paid to
+/// the coin, under 2009's own lease; and while 2009's switch is closed, as V585 brought it in, no table opens a round. Real time
+/// on short schedules, waits with room.
 /// </summary>
-public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
+public sealed class XocDiaSevenGatesDriverTests(PostgresFixture fixture)
 {
     private const int Even = 2;
     private const int Odd = 5;
 
+    private static readonly XocDiaSevenGatesOptions Production = XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version);
+
     /// <summary>About three seconds a round: 0.3 shaking, 1.5 betting, 0.2 locked, 0.5 revealing, 0.4 finish.</summary>
-    private static readonly XocDiaSevenGatesOptions Short = XocDiaClassicHosting.Options with
+    private static readonly XocDiaSevenGatesOptions Short = Production with
     {
         Schedule = new RoundSchedule(
             shaking: TimeSpan.FromMilliseconds(300),
@@ -35,10 +35,10 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Every_table_plays_its_rounds_at_its_stake_under_game_9s_own_lease_and_a_bet_is_paid_to_the_coin()
+    public async Task Every_table_plays_its_rounds_at_its_stake_under_2009s_own_lease_and_a_bet_is_paid_to_the_coin()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await XocDiaWorld.CreateAsync(db, XocDiaWorld.ClassicGameId, XocDiaWorld.ClassicRooms, Ct);
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, Short, "host-a");
 
@@ -53,63 +53,62 @@ public sealed class XocDiaClassicDriverTests(PostgresFixture fixture)
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
         Assert.True(settled.SettledAt >= settled.Times.Settles, "settled before the bowl was opened, on the database's clock");
 
-        for (short table = 0; table < XocDiaWorld.ClassicRooms; table++)
+        for (short table = 0; table < XocDiaWorld.Rooms; table++)
         {
             var second = await RoundAsync(world, table, r => r.Gn >= 2);
-            Assert.Equal(XocDiaClassicWire.Stakes[table], second.MinimumStake);
+            Assert.Equal(XocDiaSevenGatesWire.Stakes[table], second.MinimumStake);
         }
 
-        Assert.Equal("host-a", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') FROM game.lease WHERE game_id = 9"));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT epoch FROM game.lease WHERE game_id = 14"));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.xocdia_round WHERE game_id <> 9"));
+        Assert.Equal("host-a", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') FROM game.lease WHERE game_id = 2009"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.xocdia_round WHERE game_id <> 2009"));
     }
 
     [Fact]
-    public async Task While_game_9s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened()
+    public async Task While_2009s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaClassicHosting.Options.GameId, (short)XocDiaClassicHosting.Options.Tables.Count);
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, Production.GameId, (short)Production.Tables.Count);
         await using var driver = new XocDiaSevenGatesDriver(
             store, Short, new CryptoRandomSource(), TimeProvider.System, XocDiaMetrics.Unread, new RoundDriverHarness.DriverLog("host-a"), "host-a",
             RoundDriverHarness.Fast, new GameSwitchStore(db.App));
         await driver.StartAsync(Ct);
 
         await Task.Delay(TimeSpan.FromSeconds(2), Ct);
-        for (short table = 0; table < XocDiaWorld.ClassicRooms; table++)
+        for (short table = 0; table < XocDiaWorld.Rooms; table++)
         {
             Assert.Null(await store.ReadLatestRoundAsync(table, Ct));
         }
 
         // Opened as an operator opens it.
-        var world = await XocDiaWorld.CreateAsync(db, XocDiaWorld.ClassicGameId, XocDiaWorld.ClassicRooms, Ct);
-        for (short table = 0; table < XocDiaWorld.ClassicRooms; table++)
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        for (short table = 0; table < XocDiaWorld.Rooms; table++)
         {
             Assert.Equal(1, (await RoundAsync(world, table, _ => true)).Gn);
         }
     }
 
     [Fact]
-    public void A_round_opens_its_bowl_half_a_second_after_the_betting_and_lasts_31_s_tu_linh_keeping_its_own()
+    public void A_round_opens_its_bowl_half_a_second_after_the_betting_and_lasts_31_s_the_familys_default_keeping_its_own()
     {
-        var times = XocDiaClassicHosting.Options.Schedule.TimesFrom(DateTimeOffset.UnixEpoch);
+        var times = Production.Schedule.TimesFrom(DateTimeOffset.UnixEpoch);
         Assert.Equal(TimeSpan.FromSeconds(3), times.BettingStarts - times.Opens);
         Assert.Equal(TimeSpan.FromSeconds(20), times.Closes - times.BettingStarts);
         // The one 907 goes at the settlement: 0.5 s after the client's bar runs out (owner, 2026-10-17).
         Assert.Equal(TimeSpan.FromMilliseconds(500), times.Settles - times.Closes);
         Assert.Equal(TimeSpan.FromSeconds(31), times.Ends - times.Opens);
-        Assert.Same(XocDiaSevenGatesOptions.Rounds, XocDiaClassicHosting.Options.Schedule);
+        Assert.Same(XocDiaSevenGatesOptions.Rounds, Production.Schedule);
         Assert.Equal(TimeSpan.FromSeconds(33), RoundSchedule.Default.TimesFrom(DateTimeOffset.UnixEpoch).Ends - DateTimeOffset.UnixEpoch);
     }
 
     [Fact]
-    public void The_tables_are_named_and_tagged_by_their_stake_never_as_a_tu_linh_room()
+    public void The_tables_are_named_and_tagged_by_their_stake()
     {
         Assert.Equal(
             ["table 100", "table 1K", "table 5K", "table 10K", "table 50K", "table 100K"],
-            XocDiaClassicWire.Stakes.Select(XocDiaSevenGatesTables.Name));
+            XocDiaSevenGatesWire.Stakes.Select(XocDiaSevenGatesTables.Name));
         Assert.Equal(
             ["classic-100", "classic-1k", "classic-5k", "classic-10k", "classic-50k", "classic-100k"],
-            XocDiaClassicWire.Stakes.Select(XocDiaSevenGatesTables.Tag));
+            XocDiaSevenGatesWire.Stakes.Select(XocDiaSevenGatesTables.Tag));
     }
 
     private static async Task<XocDiaSevenGatesDriver> StartedAsync(XocDiaWorld world, XocDiaSevenGatesOptions options, string host)

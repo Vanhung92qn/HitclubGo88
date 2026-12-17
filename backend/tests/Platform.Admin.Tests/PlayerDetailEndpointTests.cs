@@ -182,7 +182,7 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         }
     }
 
-    private static readonly short[] XocDiaFamily = [9, 14, 306];
+    private static readonly short[] XocDiaFamily = [2009, 321, 2306];
 
     /// <summary>Part B3: a chat ban — everywhere, then a family — and its lifts; a superadmin with its token, the outcome read back.</summary>
     [Fact]

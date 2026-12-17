@@ -30,9 +30,9 @@ internal class XocDiaLiveChat(TimeProvider time, short rooms)
     public const int LinesPerSecond = 4;
 
     /// <summary>
-    /// Lines one read takes, of all the rooms: four reads a second are 256 lines a second, sixteen times what four rooms may
-    /// be told — at a line every 3 s an account (Tứ Linh's <see cref="TuLinh.XocDiaTuLinhDualGame.Chat"/>), 768 accounts writing
-    /// without a pause.
+    /// Lines one read takes, of all the rooms: four reads a second are 256 lines a second, ten times what six tables may be
+    /// told — at a line every 3 s an account (<see cref="SevenGates.XocDiaSevenGatesGame.Chat"/>), 768 accounts writing without
+    /// a pause.
     /// </summary>
     public const int ReadBound = 64;
 

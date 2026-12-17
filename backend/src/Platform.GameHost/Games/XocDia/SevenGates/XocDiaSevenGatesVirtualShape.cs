@@ -11,8 +11,7 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// stake, around 200 ×; a seated guest clicking about 3 × the stake, 50 × at the most;
 /// the crowd's money at the lock about 150 × the stake on Chẵn and on Lẻ, 12 × on each long-odds gate, at the peak. A click and
 /// the crowd's money are whole stakes — the table's chips are 1 / 5 / 10 / 50 / 100 × it (<see cref="XocDiaSevenGatesOptions"/>) — a
-/// guest's money tenths of it. Its game's own: no
-/// number here is Tứ Linh's, nor read from it.
+/// guest's money tenths of it.
 /// </summary>
 internal static class XocDiaSevenGatesVirtualShape
 {

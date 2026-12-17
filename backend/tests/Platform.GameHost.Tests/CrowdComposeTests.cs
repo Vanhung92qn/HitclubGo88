@@ -1,7 +1,4 @@
-using System.Text.RegularExpressions;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.Infrastructure.Games.Sicbo;
-using Platform.Protocol.XocDia.Classic;
 using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
@@ -46,38 +43,6 @@ public sealed class CrowdComposeTests
         Assert.All(games.Where(game => game.Racers > 0), game => Assert.True(game.TopOn is not null, $"game {game.GameId} races names and has no top"));
     }
 
-    /// <summary>
-    /// The classic Xóc Đĩa's virtual table (2026-10-17) has its crowd names exactly when production switches it on (the compose file's
-    /// master switch): on with none, it would show nobody; off with some, it would hold names nobody shows.
-    /// </summary>
-    [Fact]
-    public void The_classic_xoc_dias_virtual_table_has_its_crowd_names_exactly_when_it_is_on()
-    {
-        var uses = ProductionUses();
-        var on = Environment().Any(line => line.Key == XocDiaClassicHosting.VirtualEnabledKey && string.Equals(line.Value, "true", StringComparison.OrdinalIgnoreCase));
-        var named = uses.Of(XocDiaClassicWire.GameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
-        Assert.True(on == named, $"{XocDiaClassicHosting.VirtualEnabledKey} on: {on}; game 9's names in the seed: {named}");
-    }
-
     // Production's crowd split: the bot settings' seed, as a host reads it.
     internal static CrowdUses ProductionUses() => SeedBotSettings.Uses;
-
-    // The compose file's environment lines of the games (Area__Key: "value"), each key as configuration reads it (Area:Key).
-    private static List<(string Key, string Value)> Environment() =>
-        [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
-            .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Keno|XiDach|TaiXiuLive|TaiXiuC5Jackpot)__\w+:"))
-            .Select(line => line.Split(':', 2))
-            .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "backend", "src")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository's root was not found.");
-    }
 }

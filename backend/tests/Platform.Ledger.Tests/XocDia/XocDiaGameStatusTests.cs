@@ -6,9 +6,9 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.XocDia;
 
 /// <summary>
-/// The worker's <c>game-status</c> of Xóc Đĩa (game 14): its rounds are in game.xocdia_round — read without them, a running
-/// Xóc Đĩa would say "no round" and the deploy's game probe fail on it once the game is opened, as Sicbo's once did. Its four
-/// rooms number their rounds each from 1, so the game's newest round is the one opened last in ANY room — by id, not by gn.
+/// The worker's <c>game-status</c> of Xóc Đĩa (game 2009): its rounds are in game.xocdia_round — read without them, a running
+/// Xóc Đĩa would say "no round" and the deploy's game probe fail on it once the game is opened, as Sicbo's once did. Its six
+/// tables number their rounds each from 1, so the game's newest round is the one opened last in ANY room — by id, not by gn.
 /// </summary>
 public sealed class XocDiaGameStatusTests(PostgresFixture fixture)
 {
@@ -26,14 +26,14 @@ public sealed class XocDiaGameStatusTests(PostgresFixture fixture)
         Assert.Null((await switches.ReadStatusAsync(XocDiaWorld.GameId, Ct))!.Round);
 
         // Room 0 plays a round to its end and opens its second: #2 of room 0.
-        var first = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(FourRed), Ct);
+        var first = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(FourRed), Ct);
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await world.Store.CloseAsync(lease, first.Id, Ct));
         Assert.True(await world.Store.SettleAsync(lease, first.Id, Ct));
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(5), Ct);
-        var second = await world.OpenAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(FourRed), Ct);
+        var second = await world.OpenAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(FourRed), Ct);
         // Room 3 opens its first after it: #1 of room 3, the game's newest round.
-        var newest = await world.OpenAsync(lease, XocDiaWorld.PhongBachHo, XocDiaWorld.Draw(FourRed), Ct);
+        var newest = await world.OpenAsync(lease, XocDiaWorld.Table10K, XocDiaWorld.Draw(FourRed), Ct);
         Assert.Equal((2L, 1L), (second.Gn, newest.Gn));
         Assert.True(newest.Id > second.Id);
 

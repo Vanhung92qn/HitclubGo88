@@ -9,14 +9,13 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// A version's virtual table at the six tables (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the
 /// family's (<see cref="XocDiaVirtualTable"/>) at each of the six tables — the crowd's names the version's gid holds as the table's
 /// guests (<c>Crowd:Uses:&lt;gid&gt;</c>: one name in one place at a time; ten regulars a table among them), the table's numbers
-/// (<see cref="XocDiaSevenGatesVirtualShape"/>), its chips, the version's gates and the six tables' own salts: nothing of it is Tứ
-/// Linh's (owner, 2026-10-17: the two versions are independent). No bet, no row, no ledger entry, no money: what its guests and its crowd
-/// bet is told, never written. A guest comes with money drawn from its id and the table (<see cref="GuestMoney"/>), a regular
-/// and a standing guest alike. The narrator's loop is its one caller.
+/// (<see cref="XocDiaSevenGatesVirtualShape"/>), its chips, the version's gates and the six tables' own salts. No bet, no row, no
+/// ledger entry, no money: what its guests and its crowd bet is told, never written. A guest comes with money drawn from its id and
+/// the table (<see cref="GuestMoney"/>), a regular and a standing guest alike. The narrator's loop is its one caller.
 /// </summary>
 internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
 {
-    // The six tables' salts: no draw of theirs is one of Tứ Linh's.
+    // The six tables' salts.
     private const ulong SeatSalt = 0x5D5D_C1A5_0000_0002UL;
     private const ulong CrowdSalt = 0x5D5D_C1A5_0000_0003UL;
     private const ulong MoneySalt = 0x5D5D_C1A5_0000_0004UL;
@@ -38,7 +37,7 @@ internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
     {
         if (options.Tables.Count != XocDiaSevenGatesWire.Stakes.Length)
         {
-            throw new ArgumentException($"The classic game has {XocDiaSevenGatesWire.Stakes.Length} tables; got {options.Tables.Count}.", nameof(options));
+            throw new ArgumentException($"A version has {XocDiaSevenGatesWire.Stakes.Length} tables; got {options.Tables.Count}.", nameof(options));
         }
 
         _options = options;

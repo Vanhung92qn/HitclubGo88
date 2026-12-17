@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Realtime.Dialects;
@@ -22,7 +23,6 @@ using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol;
 using Platform.Protocol.House;
 using Platform.Protocol.Tables;
-using Platform.Protocol.XocDia.Classic;
 using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Tests;
@@ -31,12 +31,12 @@ namespace Platform.GameHost.Tests;
 /// The generation-B Xóc Đĩa (2009, seven gates; docs/cong/go88/HOP-DONG-XOC-DIA.md §18) end to end: the real game host of a Hitclub
 /// portal on an in-memory server and a database of its own, the card socket <c>/ws/card</c> with the <c>jwt</c> subprotocol in JSON
 /// text as the client opens it, the frames as the client reads them. The lobby lists the six tables under the client's gid 9 and
-/// rooms of 2009; a closed game refuses them, and Sunwin's gid-9 rooms are no room of this wire; a join is shown the table and its
+/// rooms of 2009; a closed game refuses them, and a room of gid 9's range is none of this wire; a join is shown the table and its
 /// people; a round takes bets on the seven gates — one chip (900) and a rebet (909) —, pays them by uid (907) and to the coin in the
 /// database, the ledger unmoved in all; a rebet the gold cannot cover whole writes no gate; closing the game tells the seated 910.
 /// The coins are the admin's set-cầu (sign-up closed, the lab gate), so the payouts are known before the round closes.
 /// </summary>
-public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
+public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
 {
     private const long Grant = 10_000_000;
     private const int ClientGid = 9;
@@ -57,7 +57,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
     private static long Room(int table) => HouseRoomId.Of(XocDiaVariants.SevenGatesGameId, table);
 
     [Fact]
-    public async Task A_closed_game_lists_no_table_and_refuses_its_rooms_and_sunwins_rooms_are_none_of_this_wire()
+    public async Task A_closed_game_lists_no_table_and_refuses_its_rooms_and_a_room_of_gid_9s_range_is_none_of_this_wire()
     {
         // As V585 brought it in: closed.
         await using var host = await HostAsync(open: false);
@@ -73,8 +73,8 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         var refused = await client.AnswerAsync(TableWire.JoinRoomResponse);
         Assert.Equal((false, TableWords.GameClosed), ((bool)refused[1]!, (string)refused[4]!));
 
-        // Sunwin's classic room of the same table — gid 9's own range — is no room of the generation-B wire: its six gates are not the client's seven.
-        await client.SendAsync(ClientFrames.Join(XocDiaClassicWire.RoomOf(1)));
+        // The same table in gid 9's range — the client's gid, not the game's — is no room of this wire: 2009's rooms are of its own range.
+        await client.SendAsync(ClientFrames.Join(HouseRoomId.Of(ClientGid, 1)));
         refused = await client.AnswerAsync(TableWire.JoinRoomResponse);
         Assert.Equal((false, HouseFrames.NoSuchRoom), ((bool)refused[1]!, (string)refused[4]!));
     }
@@ -263,10 +263,11 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         Assert.Equal(coins, await CoinsAsync(host.Db));
         await LedgerProbe.AssertReconciledAsync(host.Db, (await LedgerProbe.SnapshotAsync(host.Db, Ct)).Transactions, Ct);
 
-        // The operator closes the game: the seated are told the table is closing — 910, the generation-B client's own.
+        // The operator closes the game: the seated are told the table is closing — 910, the generation-B client's own, never a
+        // GLOBAL_MESSAGE (7).
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaVariants.SevenGatesGameId, open: false, "the tests", "closed for the tests", Ct));
         Assert.Equal("""{"cmd":910}""", (await a.NextAsync(XocDiaSevenGatesWire.TableClosed, within: TimeSpan.FromSeconds(30))).ToJsonString());
-        Assert.Empty(a.Of(XocDiaClassicWire.MessageInGame));
+        Assert.Empty(a.Of(7));
     }
 
     [Fact]
@@ -368,7 +369,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
         await insert.ExecuteNonQueryAsync(Ct);
     }
 
-    private async Task<SevenGatesHost> HostAsync(bool open, long grant = Grant)
+    private async Task<SevenGatesHost> HostAsync(bool open, long grant = Grant, IBotKnobs? knobs = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -376,7 +377,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaVariants.SevenGatesGameId, open: true, "the tests", "open for the tests", Ct));
         }
 
-        var host = new SevenGatesHost(db, grant);
+        var host = new SevenGatesHost(db, grant, knobs: knobs);
         if (open)
         {
             await host.PlaysAsync();
@@ -387,15 +388,20 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
 
     /// <summary>
     /// The real game host of a Hitclub portal — the generation-B wire, its card socket on slot 1 — on an in-memory server and a fresh
-    /// database, 2009 on the short schedule, the lab gate closed (sign-up closed) so that the set-cầu holds.
+    /// database, 2009 on the short schedule, the lab gate closed (sign-up closed) so that the set-cầu holds; its virtual table on when
+    /// <paramref name="virtualTable"/> says so, every balance read then watched for a guest's id; the bot settings
+    /// <paramref name="knobs"/> when given.
     /// </summary>
-    private sealed class SevenGatesHost(TestDatabase db, long grant) : GameHostFactory
+    private sealed class SevenGatesHost(TestDatabase db, long grant, SevenGatesVirtual? virtualTable = null, IBotKnobs? knobs = null) : GameHostFactory
     {
         private const string PortalName = "hitclub";
 
         private static readonly ClientInfo Device = new("device-xdseven", 4, IPAddress.Loopback, "test-agent/1.0");
 
         public TestDatabase Db { get; } = db;
+
+        /// <summary>The watch on the host's balance reads: a host with its virtual table on only.</summary>
+        public GuestGuard Guard => virtualTable?.Guard ?? throw new InvalidOperationException("The virtual table is off in this host.");
 
         /// <summary>2009's reads of its chat writers' names: the real store's, failed at the test's word.</summary>
         public ToggledNames Names { get; private set; } = null!;
@@ -442,6 +448,7 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
             builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
             builder.UseSetting(TableHostOptions.SlotKey, "1");
             builder.UseSetting(Portal.ConfigurationKey, PortalName);
+            virtualTable?.Configure(builder);
             builder.ConfigureServices(services =>
             {
                 // 2009's options under its gid, in place of the host's own (the last registration is the one resolved).
@@ -449,6 +456,12 @@ public sealed class XocDiaSevenGatesGatewayTests(PostgresFixture fixture)
                 services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(PortalName));
                 services.AddSingleton<IXocDiaSevenGatesNames>(provider =>
                     Names = new ToggledNames(new XocDiaSevenGatesNameStore(provider.GetRequiredService<NpgsqlDataSource>())));
+                virtualTable?.Register(services);
+                if (knobs is not null)
+                {
+                    // The bot settings in force, in place of the host's own (the last registration is the one resolved).
+                    services.AddSingleton(knobs);
+                }
             });
         }
 

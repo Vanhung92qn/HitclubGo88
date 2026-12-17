@@ -32,7 +32,7 @@ internal sealed record XocDiaSevenGatesVersion(
 /// <summary>
 /// What a version's rounds at the six tables are played under (docs/THIET-KE-XOC-DIA.md §12): its version, its own schedule
 /// (<see cref="XocDiaSevenGatesOptions.Rounds"/>) and each table's options. The rules, the paytable and how a result is drawn are
-/// the family's, as Tứ Linh's: a table differs only in what it takes and offers, and a version only in the gates it takes. Not
+/// the family's: a table differs only in what it takes and offers, and a version only in the gates it takes. Not
 /// configurable: a change is a decision.
 /// </summary>
 internal sealed record XocDiaSevenGatesOptions(XocDiaSevenGatesVersion Version, RoundSchedule Schedule, IReadOnlyList<XocDiaSevenGatesTableOptions> Tables)
@@ -62,10 +62,10 @@ internal sealed record XocDiaSevenGatesOptions(XocDiaSevenGatesVersion Version, 
     /// The six tables' schedule (owner, 2026-10-17): the bowl opens 0.5 s after the client's bar runs out — the family's
     /// schedule opened it 7 s after, this game's first one 2 s. Shaking 3 s and betting 20 s are the client's own count
     /// (XocDiaFullScreenGameView.ts:1045-1053); locked 0.25 s and revealing 0.25 s, where production closes a round and
-    /// settles it within some 20 ms each of their time (a slower one only tells its 907 later) — the family's 5 s reveal is
-    /// Tứ Linh's, on its own frame, while here ONE 907 at the settlement opens the bowl and pays (docs/HOP-DONG-XOC-DIA.md
-    /// §11.6); then 7.5 s for that 907's bowl and chips (the chips fly 2.7 s in, payChips XocDiaFullScreenGameView.ts:
-    /// 1215-1245) before the next 904: 31 s a round, against Tứ Linh's 33.
+    /// settles it within some 20 ms each of their time (a slower one only tells its 907 later) — here ONE 907 at the settlement
+    /// opens the bowl and pays (docs/HOP-DONG-XOC-DIA.md §11.6), where the family's schedule gives the reveal 5 s of its own; then
+    /// 7.5 s for that 907's bowl and chips (the chips fly 2.7 s in, payChips XocDiaFullScreenGameView.ts:1215-1245) before the next
+    /// 904: 31 s a round, against the family's 33 (<see cref="RoundSchedule.Default"/>).
     /// </summary>
     public static RoundSchedule Rounds { get; } = new(
         shaking: TimeSpan.FromSeconds(3),
@@ -78,7 +78,7 @@ internal sealed record XocDiaSevenGatesOptions(XocDiaSevenGatesVersion Version, 
     /// A version's options (docs/cong/go88/HOP-DONG-XOC-DIA.md §18 H1: every version alike): the six tables, one per stake and in
     /// its order (<see cref="XocDiaSevenGatesWire.Stakes"/>; owner, 2026-10-16: fixed tables, "Tạo bàn" and "Chơi nhanh" join one),
     /// and the schedule. The numbers are the owner's (2026-10-17, docs/HOP-DONG-XOC-DIA.md §11.8): the least money the stake itself
-    /// ("bàn 100 thì có 100 là thỏa mãn"), the least bet the stake (no cap, as Tứ Linh), chips 1 / 5 / 10 / 50 / 100 × the stake —
+    /// ("bàn 100 thì có 100 là thỏa mãn"), the least bet the stake (no cap), chips 1 / 5 / 10 / 50 / 100 × the stake —
     /// each table's first chip its own.
     /// </summary>
     public static XocDiaSevenGatesOptions For(XocDiaSevenGatesVersion version) => new(
@@ -102,7 +102,7 @@ internal static class XocDiaSevenGatesTables
 
     /// <summary>
     /// The table's tag in the family's numbers (<see cref="XocDiaMetrics.Transition"/>): "classic-100" … "classic-100k", the tags
-    /// the six tables have always had there — never one of Tứ Linh's room tags, whose numbers carry no game.
+    /// the six tables have always had there.
     /// </summary>
     public static string Tag(long stake) => "classic-" + Short(stake, "k");
 

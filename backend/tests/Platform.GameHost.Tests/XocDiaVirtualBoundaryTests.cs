@@ -2,9 +2,7 @@ using System.Reflection;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.XocDia;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
-using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
@@ -33,11 +31,8 @@ public sealed class XocDiaVirtualBoundaryTests
         typeof(XocDiaVirtualTable), typeof(XocDiaVirtualPlan), typeof(XocDiaGuests), typeof(XocDiaVirtualRhythm), typeof(XocDiaVirtualChips),
         typeof(XocDiaRoomShape), typeof(XocDiaBotChatter), typeof(IXocDiaChatVoice), typeof(XocDiaPerson), typeof(XocDiaGuest),
         typeof(XocDiaShownBets), typeof(XocDiaGuestMoney), typeof(XocDiaRoomGuests), typeof(XocDiaVirtualRound), typeof(XocDiaVirtualFrame),
-        typeof(XocDiaTuLinhVirtualTable), typeof(XocDiaTuLinhVirtualPlan), typeof(XocDiaTuLinhGuests), typeof(XocDiaTuLinhVirtualShape),
-        typeof(XocDiaTuLinhBotChatter), typeof(XocDiaTuLinhChatComposer), typeof(XocDiaTuLinhChatVoice),
         typeof(XocDiaSevenGatesVirtualTable), typeof(XocDiaSevenGatesVirtualShape), typeof(XocDiaSevenGatesBotChatter), typeof(XocDiaSevenGatesChatComposer),
-        typeof(XocDiaSevenGatesChatVoice), typeof(XocDiaClassicSeating),
-        typeof(XocDiaPlannedBets), typeof(XocDiaJackpotNames), typeof(XocDiaTuLinhJackpot),
+        typeof(XocDiaSevenGatesChatVoice), typeof(XocDiaSevenGatesSeating),
     ];
 
     private const BindingFlags Everything = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;

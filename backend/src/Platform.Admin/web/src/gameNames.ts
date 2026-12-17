@@ -9,8 +9,6 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   6: 'Poker',
   7: 'Xì Tố',
   8: 'Phỏm',
-  9: 'Xóc Đĩa thường',
-  14: 'Xóc Đĩa Tứ Linh',
   100: 'Tài Xỉu',
   199: 'Mini Poker',
   206: 'Trên Dưới',
@@ -43,7 +41,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
 // The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".
 export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
   { name: 'Tài Xỉu', games: [100, 327] },
-  { name: 'Xóc Đĩa', games: [9, 14, 321] },
+  { name: 'Xóc Đĩa', games: [321] },
   { name: 'Bầu Cua', games: [323, 2012, 3012] },
   { name: 'Baccarat', games: [420, 324, 328] },
   { name: 'Rồng Hổ', games: [507, 320] },

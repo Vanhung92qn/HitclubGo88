@@ -313,7 +313,7 @@ public sealed partial class DeployConsistencyTests
     {
         // One source (docs/THIET-KE-QUAN-LY-BOT.md §5): the crowd's split and each game's chat, tips, top and guests a desk are the bot
         // settings in the database, edited on the admin page; a line left here would be dead — or, for Crowd:Uses, stop every game host
-        // at start (BotSettingsCache). The masters (<Game>__Bots__Enabled, XocDia__*Virtual__Enabled) and Tài Xỉu's own (game 100 is
+        // at start (BotSettingsCache). The masters (<Game>__Bots__Enabled) and Tài Xỉu's own (game 100 is
         // not in the settings) stay.
         var compose = ReadLines("deploy/compose.yml");
 

@@ -152,35 +152,14 @@ x-app: &app
     # left to a missing key. The Sunwin client shows no pool beside Tài Xỉu; the gen-B portals' clients do (deploy/compose.portal.yml
     # writes their own). Off, a round's close touches no jackpot table, and the admin's and the worker's pops of 100 are refused.
     Jackpot__Games__100__Enabled: "false"
-    # Xóc Đĩa Tứ Linh's virtual table (owner 2026-10-15/16, docs/THIET-KE-XOC-DIA.md §4.12, docs/THIET-KE-BOT-CHUNG.md §3.1):
-    # display only — the crowd's names (kind 3) in the four rooms, their money in the gamehost's memory, a crowd's chips, an
-    # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env;
-    # its numbers in the bot settings (page "Bot & bàn ảo"). The seed's seats: 74 names at any hour, 5 minutes each — Hoàng Kim Long's 14 seat candidates, 100–200 M, and 20 regulars in each
-    # small room, of its band, so that every room's 8 seats are full at the quietest hour (owner 2026-10-16: "ghế không được
-    # trống"); standing: 91 in the four rooms at the evening's peak scaled by the hour (BotAudience 14), 4 minutes each —
-    # measured, 1–2 seat changes a round. Racers of the rooms' virtual top: 120 names a day, some 30 a room, of which 20 race
-    # (a room's full ranking on all but a day in many thousands). Its guests' chat follows the table (on only with it); its
-    # virtual top (invented amounts in the rooms' 1960 only) has a switch of its own on the page — off alone before real money or a
-    # grand opening.
-    XocDia__Virtual__Enabled: "true"
-    # Tứ Linh's jackpot (Hoàng Kim Long; docs/THIET-KE-HU.md model A — LAB ONLY; on main by the owner's order, 2026-10-22): on
-    # only while public sign-up is closed (Identity__RegistrationOpen above); the worker's jackpot-pop asks a pop.
-    Jackpot__Games__14__Enabled: "true"
-    # Xóc Đĩa thường's virtual table (gid 9; owner 2026-10-17: "duyệt các đề xuất … deploy và bật luôn"; docs/HOP-DONG-XOC-DIA.md
-    # §11.10, docs/THIET-KE-XOC-DIA.md §12.6): display only, as Tứ Linh's — the crowd's names (kind 3) game 9 holds at the six
-    # tables, their money in the gamehost's memory, a crowd's chips, never a bet, a row or a ledger entry — and its own: this
-    # switch and game 9's settings, never Tứ Linh's (off is "false"); its numbers in the bot settings (page "Bot & bàn ảo"). The seed's seats: 120 names at any hour, 5 minutes each — 20 regulars a table, of its band (50–2,000 × the stake), so that its 8
-    # seats are full at the quietest hour; standing: 63 at the evening's peak (20/16/12/8/5/2 by table, 100 … 100K) scaled by
-    # the hour (BotAudience 9), 4 minutes each. Its guests' chat follows the table.
-    XocDia__Classic__Virtual__Enabled: "true"
     # The games a bot may roam between (BotPresence). Sicbo's bots are display-only since 2026-10-13 (owner): no bot roams to 407.
     Bots__ActiveGames: "100"
     # The bots' settings (docs/THIET-KE-QUAN-LY-BOT.md; owner 2026-11-18): the crowd's names split between the games, each game's day,
     # its guests' bet share and audience, its chat, tips and virtual top live in the database (game.bot_settings_version, seeded by
     # V441 with the numbers these lines had) and are edited on the admin page "Bot & bàn ảo": every gamehost reads them every 10 s and a
     # saved version holds on every host at once, 90 s on. No Crowd__* line and no game's chat, tip or top line belongs here any more —
-    # a gamehost reading the database refuses to start with a Crowd:Uses line. The <Game>__Bots__Enabled and XocDia__*Virtual__Enabled
-    # lines above stay the masters: off, the game's bots never run, whatever the page says. The numbers in the comments are the seed's.
+    # a gamehost reading the database refuses to start with a Crowd:Uses line. The <Game>__Bots__Enabled lines above stay the
+    # masters: off, the game's bots never run, whatever the page says. The numbers in the comments are the seed's.
     BotSettings__Source: "Database"
     # The worker's daily ledger compaction at 04:30 business time (docs/THIET-KE-P7B.md §8): OFF by default. Turn on with
     # LEDGER_COMPACTION_SCHEDULE_ENABLED=true in the VPS .env and recreating the worker — only once the drill on a restored

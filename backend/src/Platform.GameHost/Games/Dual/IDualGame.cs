@@ -3,9 +3,8 @@ using Platform.GameHost.Realtime;
 namespace Platform.GameHost.Games.Dual;
 
 /// <summary>
-/// One game of the Dual socket — zone "ShakeDisk" on /ws/dual (docs/HOP-DONG-DUAL.md §3): Bầu Cua Lộc Thú (gid 16) and Xóc
-/// Đĩa Tứ Linh (gid 14) share it, two at once on one socket. Registered by the game from its own folder; the gateway reads
-/// every one at startup (<see cref="DualGateway"/>).
+/// One game of the Dual socket — zone "ShakeDisk" on /ws/dual (docs/HOP-DONG-DUAL.md §3): the games on it share it, two at once
+/// on one socket. Registered by the game from its own folder; the gateway reads every one at startup (<see cref="DualGateway"/>).
 /// </summary>
 internal interface IDualGame
 {
@@ -13,8 +12,7 @@ internal interface IDualGame
     long GameId { get; }
 
     /// <summary>
-    /// The plugins the client reaches the game by — one per room: Tứ Linh its table list and four rooms, Bầu Cua one. None of
-    /// them another game's.
+    /// The plugins the client reaches the game by — one per room. None of them another game's.
     /// </summary>
     IReadOnlyList<string> Plugins { get; }
 

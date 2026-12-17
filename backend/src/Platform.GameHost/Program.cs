@@ -15,9 +15,7 @@ using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
-using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
@@ -64,8 +62,6 @@ IGameHostModule[] modules =
     new Cc30Module(),
     // The generation-B clients' Bầu Cua (2012): on every host, its switch closed until the owner opens it.
     new BauCuaFourReelsModule(),
-    new XocDiaTuLinhModule(),
-    new XocDiaClassicModule(),
     // The generation-B clients' Xóc Đĩa (2009): on every host, its switch closed until the owner opens it.
     new XocDiaSevenGatesModule(),
     new RongHoModule(),

@@ -40,9 +40,10 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Bầu Cua 4 ô (2012) and
-    /// Aviator Classic (2506), whose jackpots wait for the owner.
+    /// Aviator Classic (2506), whose jackpots wait for the owner; Tứ Linh (14), whose host is gone and whose room ask stays until step 4
+    /// of docs/KE-HOACH-DON-SUNWIN.md drops it.
     /// </summary>
-    private static readonly short[] NotWritten = [2012, 2506];
+    private static readonly short[] NotWritten = [14, 2012, 2506];
 
     /// <summary>
     /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Sun Rồng 501, Kỳ Lân 508, and Keno 415's two jackpots, JP6
@@ -269,7 +270,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
         var compose = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         // What the block switches on, read the way the hosts read it: the check below has seen every one of them.
-        Assert.Equal([14, 427, 506, 507], JackpotSwitch.On(compose));
+        Assert.Equal([427, 506, 507], JackpotSwitch.On(compose));
 
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));

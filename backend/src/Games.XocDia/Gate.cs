@@ -45,10 +45,6 @@ public static class Gates
     public static IReadOnlyList<Gate> All { get; } =
         [Gate.FourRed, Gate.ThreeRed, Gate.Even, Gate.ThreeWhite, Gate.FourWhite, Gate.Odd, Gate.DoublePair];
 
-    /// <summary>The six-gate layout: every gate but <see cref="Gate.DoublePair"/>.</summary>
-    public static IReadOnlyList<Gate> SixGateLayout { get; } =
-        [Gate.FourRed, Gate.ThreeRed, Gate.Even, Gate.ThreeWhite, Gate.FourWhite, Gate.Odd];
-
     public static bool IsValid(int eid) => eid is >= 0 and <= 6;
 
     public static Gate Of(int eid) =>

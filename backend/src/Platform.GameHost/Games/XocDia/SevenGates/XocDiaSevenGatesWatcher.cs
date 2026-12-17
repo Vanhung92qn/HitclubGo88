@@ -5,8 +5,7 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// <summary>
 /// A socket bound to one of the generation-B Xóc Đĩa's tables — from the join the game accepted to its binding's end: the family's
 /// watch (<see cref="XocDiaWatcher"/>), its turns asked of the house room's socket (<see cref="IHouseRoomSocket.Waiting"/>), its
-/// snapshot, its falls behind, its retries' pause and its end answered by the table's narrator. Copied from Sunwin's classic watcher
-/// (XocDiaClassicWatcher, commit bde4baa9).
+/// snapshot, its falls behind, its retries' pause and its end answered by the table's narrator.
 /// </summary>
 internal sealed class XocDiaSevenGatesWatcher(XocDiaSevenGatesNarrator narrator, IHouseRoomSocket socket, int table, long playerId, string displayName)
     : XocDiaWatcher(Name, playerId, displayName, socket.PushCodec, socket.Waiting)

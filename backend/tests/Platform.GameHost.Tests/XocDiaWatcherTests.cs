@@ -9,9 +9,7 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// The family's watch of one room (<see cref="XocDiaWatcher"/>): frames by the room's version — cut by the snapshot that shows
 /// them — and chat lines, which no snapshot shows (the client keeps no chat). A line waits in order with the frames, is kept
-/// through a refresh and follows the snapshot, whatever the snapshot's version; only a watch that is behind drops it
-/// (2026-10-16: a line told just before a refresh was lost, its writer's own among them — XocDiaTuLinhGatewayTests' chat test on
-/// a loaded box).
+/// through a refresh and follows the snapshot, whatever the snapshot's version; only a watch that is behind drops it.
 /// </summary>
 public sealed class XocDiaWatcherTests
 {

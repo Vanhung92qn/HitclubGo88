@@ -169,35 +169,6 @@ internal abstract class XocDiaVirtualTable
         Count(state, DueBy(state, round, now));
     }
 
-    /// <summary>
-    /// Everything round <paramref name="roundId"/>'s plan bets in <paramref name="room"/>, told or not — its guests' clicks
-    /// and its crowd's money by gate — with the guests who stand (they sit at no seat: the crowd is theirs to be named by) and
-    /// every guest's name: what a jackpot is shared to the names of (<see cref="XocDiaJackpotNames"/>). Nothing when the
-    /// room has no plan of that round.
-    /// </summary>
-    public XocDiaPlannedBets Planned(int room, long roundId)
-    {
-        var state = _rooms[room];
-        if (state.Plan is not { } plan || plan.RoundId != roundId)
-        {
-            return XocDiaPlannedBets.None;
-        }
-
-        var crowd = new Dictionary<int, long>();
-        var clicks = new List<PlacedBet>();
-        foreach (var frame in plan.Frames)
-        {
-            foreach (var (gate, amount) in frame.Crowd)
-            {
-                crowd[gate] = crowd.GetValueOrDefault(gate) + amount;
-            }
-
-            clicks.AddRange(frame.Guests);
-        }
-
-        return new XocDiaPlannedBets(clicks, crowd, [.. plan.Guests.Skip(state.Seated)], plan.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName));
-    }
-
     /// <summary>The guests in <paramref name="room"/> now, the richest first (ties: the lower id): who sits, who stands.</summary>
     public IReadOnlyList<XocDiaGuestMoney> Guests(int room)
     {

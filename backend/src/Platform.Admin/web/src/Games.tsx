@@ -13,8 +13,6 @@ const GAMES: Record<number, string> = {
   6: 'Poker',
   7: 'Xì Tố',
   8: 'Phỏm',
-  9: 'Xóc Đĩa thường',
-  14: 'Xóc Đĩa Tứ Linh',
   100: 'Tài Xỉu',
   199: 'Mini Poker',
   407: 'Sicbo',
@@ -38,7 +36,6 @@ const GAMES: Record<number, string> = {
   2506: 'Aviator (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus (Hitclub/Go88)',
 }
-const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 
 export default function Games({ onExpired }: { onExpired: () => void }): ReactNode {
   const [games, setGames] = useState<AdminGame[] | null>(null)
@@ -128,7 +125,7 @@ export default function Games({ onExpired }: { onExpired: () => void }): ReactNo
                 <tr key={game.id}>
                   <td>
                     <div className="acct">
-                      <span className="av"><Icon name={ICON[game.id] ?? 'dice'} /></span>
+                      <span className="av"><Icon name="dice" /></span>
                       <div>
                         <div className="nm">{GAMES[game.id] ?? `Game ${game.id}`}</div>
                         <div className="id">#{game.id}</div>

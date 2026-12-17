@@ -246,7 +246,7 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         var history = new GameHistory(db.App);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (5, 10_000), (0, 10_000), (2, 10_000)));
 
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
@@ -255,40 +255,7 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
 
         Assert.Equal(1_148_200, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
-            [("Xóc Đĩa Tứ Linh", $"#XD{round.Gn} - Đặt 4 Đỏ(10,000), Chẵn(10,000), Lẻ(10,000), Kết quả : Chẵn/4 Đỏ, Thắng 148,200", 148_200L, 1_148_200L)],
-            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
-    }
-
-    /// <summary>
-    /// Two white, two red is "Sấp Đôi" only on a table that has that door (XocDiaFullScreenGameView.ts:717,
-    /// XocDiaTuLinhGameView.ts:886-903): Tứ Linh's Hoa Chu Tước and Hải Huyền Vũ; not Hoàng Kim Long, Phong Bạch Hổ, nor
-    /// the classic game's six doors.
-    /// </summary>
-    [Theory]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoaChuTuoc, "Xóc Đĩa Tứ Linh", "Chẵn/Sấp Đôi")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HaiHuyenVu, "Xóc Đĩa Tứ Linh", "Chẵn/Sấp Đôi")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoangKimLong, "Xóc Đĩa Tứ Linh", "Chẵn")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.PhongBachHo, "Xóc Đĩa Tứ Linh", "Chẵn")]
-    [InlineData(XocDiaWorld.ClassicGameId, (short)0, "Xóc Đĩa", "Chẵn")]
-    [InlineData(XocDiaWorld.ClassicGameId, (short)5, "Xóc Đĩa", "Chẵn")]
-    public async Task Two_white_coins_are_named_sap_doi_only_where_the_table_has_that_door(short game, short room, string service, string result)
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = game == XocDiaWorld.GameId
-            ? await XocDiaWorld.CreateAsync(db, Ct)
-            : await XocDiaWorld.CreateAsync(db, XocDiaWorld.ClassicGameId, XocDiaWorld.ClassicRooms, Ct);
-        var history = new GameHistory(db.App);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        var round = await world.BettingAsync(lease, room, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct);
-        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (5, 1_000)));
-
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
-        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
-        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-
-        Assert.Equal(
-            [(service, $"#XD{round.Gn} - Đặt Lẻ(1,000), Kết quả : {result}, Thua 1,000", -1_000L, 99_000L)],
+            [(HistoryWords.ServiceOf(XocDiaWorld.GameId), $"#XD{round.Gn} - Đặt 4 Đỏ(10,000), Chẵn(10,000), Lẻ(10,000), Kết quả : Chẵn/4 Đỏ, Thắng 148,200", 148_200L, 1_148_200L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
@@ -647,8 +614,6 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     /// and took the player's whole history popup with them (production had such a pop, 2026-11-06).
     /// </summary>
     [Theory]
-    [InlineData(14, 0)]
-    [InlineData(9, 0)]
     [InlineData(507, 1)]
     [InlineData(427, 17)]
     [InlineData(506, 0)]

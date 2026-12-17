@@ -105,7 +105,7 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException($"Game {GameId} has no lease row: the migration that brings a version in inserts it (V023 for game 14).");
+            throw new InvalidOperationException($"Game {GameId} has no lease row: the migration that brings a version in inserts it (V585 for game 2009).");
         }
 
         var holder = reader.IsDBNull(0) ? null : new XocDiaLease(reader.GetString(0), reader.GetGuid(1), reader.GetInt64(2));

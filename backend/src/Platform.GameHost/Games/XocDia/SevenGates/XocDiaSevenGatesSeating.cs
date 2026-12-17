@@ -8,8 +8,8 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// Who a socket's list shows of a table and how many are in the room (docs/cong/go88/HOP-DONG-XOC-DIA.md §4, §11): the table's people —
 /// its players on this host and the guests of its virtual table — richest first. A socket's list is the <see cref="Listed"/> richest
 /// OTHERS — the client adds its own player itself when the list leaves it out (XocDiaController.ts:392-399) — of whom the client seats
-/// the seven richest beside itself; the count of everyone (<c>tTU</c>) it shows past its seats. Immutable: the narrator replaces it.
-/// Copied from Sunwin's classic seating (XocDiaClassicSeating, commit bde4baa9): its 1105 is a 206 here.
+/// the seven richest beside itself; the count of everyone (<c>tTU</c>) it shows past its seats, told in a 206. Immutable: the narrator
+/// replaces it.
 /// </summary>
 internal sealed class XocDiaSevenGatesSeating
 {

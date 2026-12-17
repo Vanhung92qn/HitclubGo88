@@ -18,20 +18,19 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// lobby's 300 lists the tables, 307 and 308 answer one of them; a join binds the socket to a table, whose narrator tells it the rounds
 /// on that client's wire (<see cref="XocDiaSevenGatesNarrator"/>); a bet on one gate (900) or several at once (909, "đặt lại" and "đặt
 /// x2") goes through the family's bet writer, taken or refused whole; the players' list (915) is read from the table's lists; a chat
-/// line (102) goes to the table's chat. Copied from Sunwin's classic game (XocDiaClassicGame, commit bde4baa9). Its schedule, stakes,
-/// round driver and the places kept for a page that lost its socket are its own (<see cref="XocDiaSevenGatesOptions"/>,
-/// <see cref="XocDiaSevenGatesDriver"/>, <see cref="XocDiaSevenGatesAway"/>), its stores and bet writer the family's
-/// (<see cref="XocDiaSevenGatesHosting"/>).
+/// line (102) goes to the table's chat. Its schedule, stakes, round driver and the places kept for a page that lost its socket are
+/// its own (<see cref="XocDiaSevenGatesOptions"/>, <see cref="XocDiaSevenGatesDriver"/>, <see cref="XocDiaSevenGatesAway"/>), its
+/// stores and bet writer the family's (<see cref="XocDiaSevenGatesHosting"/>).
 /// </summary>
 internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 {
     /// <summary>
-    /// Bets per player, a 900 or a 909 alike: 20 at once, then one more every 100 ms, as the classic tables'. The client sends a 900
+    /// Bets per player, a 900 or a 909 alike: 20 at once, then one more every 100 ms. The client sends a 900
     /// for every chip clicked and one 909 for "đặt lại" or "đặt x2" (XocDiaController.ts:1236-1306). Over it, "too fast".
     /// </summary>
     public static readonly RequestBudget Bets = new("xocdia seven-gates bets", 20, TimeSpan.FromMilliseconds(100), PerPlayer: true);
 
-    /// <summary>Chat lines per player: 2 at once, then one every 3 s, as the classic tables'. Over it, "too fast".</summary>
+    /// <summary>Chat lines per player: 2 at once, then one every 3 s. Over it, "too fast".</summary>
     public static readonly RequestBudget Chat = new("xocdia seven-gates chat", 2, TimeSpan.FromSeconds(3), PerPlayer: true);
 
     /// <summary>The players' list per player: 5 at once, then one every 200 ms — a click or a page each. Over it, dropped: the client's spinner ends on its own.</summary>
@@ -195,7 +194,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
             ? index
             : null;
 
-    /// <summary>The words of a bet refused, the family's (<see cref="XocDiaMessages"/>), as the classic tables say them.</summary>
+    /// <summary>The words of a bet refused, the family's (<see cref="XocDiaMessages"/>).</summary>
     internal static string Words(BetRefusal? refusal, long minimum) => refusal switch
     {
         BetRefusal.InsufficientFunds => XocDiaMessages.InsufficientFunds,
@@ -239,7 +238,7 @@ internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator nar
 /// 307 (quick play: the table of the highest stake whose least money the player's gold covers) and 308 (the table of the stake asked
 /// — none is made) — ALWAYS answered, the client's overlay having no deadline: with the table (<c>ri</c>, the client's gid 9) on the
 /// asking socket's server, or with the card tables' words — the game closed, a stake not served, a password, a gold below the table's
-/// least. As Sunwin's classic tables answer them (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.2).
+/// least (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.2).
 /// </summary>
 internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGatesNarrator narrator, BalanceReader balances, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
@@ -443,14 +442,13 @@ internal sealed class XocDiaSevenGatesListCommand(XocDiaSevenGatesNarrator narra
 }
 
 /// <summary>
-/// 102, <c>{mgs}</c>: a line written at the table the socket is bound to — as the classic tables take it (XocDiaClassicChatCommand,
-/// commit bde4baa9). The narrator tells it to the table as <see cref="XocDiaLiveChat"/> lets it, and to its writer's own sockets in
+/// 102, <c>{mgs}</c>: a line written at the table the socket is bound to. The narrator tells it to the table as <see cref="XocDiaLiveChat"/> lets it, and to its writer's own sockets in
 /// every case. Nothing answers a line written. A line the client could not show as one line of text is dropped without a word; one
 /// longer than the box is told back to its writer alone.
 /// </summary>
 internal sealed partial class XocDiaSevenGatesChatCommand(IXocDiaChat chat, DatabaseWork database) : IHouseRoomCommandHandler, IHouseRoomCommandRefusal
 {
-    /// <summary>The words a line too long is told back with, the classic tables' (XocDiaClassicWire.ChatTooLong).</summary>
+    /// <summary>The words a line too long is told back with.</summary>
     public const string ChatTooLong = "Không được chat quá dài!";
 
     public async Task<Closing?> HandleAsync(HouseRoomRequest request, CancellationToken cancellationToken)

@@ -22,16 +22,12 @@ const RESULTS: ReadonlyArray<{ rt: number; name: string; coins: [number, number,
   { rt: 3, name: '1 Đỏ · 3 Trắng', coins: [1, 1, 1, 0] },
   { rt: 4, name: '4 Trắng', coins: [1, 1, 1, 1] },
 ]
-// 2009, the Hitclub/Go88 version of the classic tables (all seven gates, Sấp Đôi among them): its own rooms, set like gid 9's.
-const GAMES: Record<number, string> = { 14: 'Xóc Đĩa Tứ Linh', 9: 'Xóc Đĩa thường', 2009: 'Xóc Đĩa 7 cửa (Hitclub/Go88)' }
-const GIDS = [14, 9, 2009]
+// 2009, the Hitclub/Go88 version of the classic tables (all seven gates, Sấp Đôi among them): its six rooms.
+const GAMES: Record<number, string> = { 2009: 'Xóc Đĩa 7 cửa (Hitclub/Go88)' }
+const GIDS = [2009]
 const ROOMS: Record<number, string[]> = {
-  14: ['Hoàng Kim Long', 'Hoả Chu Tước', 'Hải Huyền Vũ', 'Phong Bạch Hổ'],
-  9: ['Phòng 1', 'Phòng 2', 'Phòng 3', 'Phòng 4', 'Phòng 5', 'Phòng 6'],
   2009: ['Phòng 1', 'Phòng 2', 'Phòng 3', 'Phòng 4', 'Phòng 5', 'Phòng 6'],
 }
-const JACKPOT_GID = 14
-const JACKPOT_ROOM = 0
 const POLL_MS = 2000
 
 function fmt(n: number): string {
@@ -52,11 +48,10 @@ function Coins({ rt }: { rt: number }): ReactNode {
 }
 
 export default function XocDia({ onExpired }: { onExpired: () => void }): ReactNode {
-  const [gid, setGid] = useState(14)
+  const [gid, setGid] = useState(2009)
   const [room, setRoom] = useState(0)
   const [table, setTable] = useState<api.XocDiaTable | null>(null)
   const [pickRt, setPickRt] = useState(-1) // -1 = chưa chọn (ngẫu nhiên, không ép)
-  const [popGate, setPopGate] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
   const [busy, setBusy] = useState(false)
@@ -109,7 +104,6 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
   const winners = revealed !== null
     ? new Set<number>(GATES.map((g, eid) => (g.wins(revealed) ? eid : -1)).filter((e) => e >= 0))
     : new Set<number>()
-  const showPop = gid === JACKPOT_GID && room === JACKPOT_ROOM
 
   function changeGid(g: number): void {
     setGid(g)
@@ -152,24 +146,12 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
     else toast('err', 'Không huỷ được.')
   }
 
-  async function pop(): Promise<void> {
-    setBusy(true)
-    const r = await api.popJackpot(gid, popGate, null, room)
-    setBusy(false)
-    if (r.ok) toast(r.value === 'asked' ? 'ok' : 'info', r.value === 'asked'
-      ? `Đã hẹn nổ hũ cửa ${GATES[popGate].name} — ván đang chạy sẽ nổ khi chốt (nếu không có cược ví).`
-      : 'Chưa nổ được (chưa có ván đang chạy / đã hẹn rồi).')
-    else if (r.status === 401) onExpired()
-    else if (r.error === 'disabled') toast('err', api.JACKPOT_OFF_WORDS)
-    else toast('err', 'Không nổ được hũ.')
-  }
-
   return (
     <>
       <div className="page-head">
         <div>
-          <h1 className="page-title reveal">Xóc Đĩa — chỉnh cầu & hũ</h1>
-          <p className="page-sub reveal d1">Ép kết quả ván đang chạy theo từng phòng, và nổ hũ. Chỉ áp khi đăng ký đóng.</p>
+          <h1 className="page-title reveal">Xóc Đĩa — chỉnh cầu</h1>
+          <p className="page-sub reveal d1">Ép kết quả ván đang chạy theo từng phòng. Chỉ áp khi đăng ký đóng.</p>
         </div>
         <div className="page-actions reveal d2">
           <div className="bc-tabs">
@@ -188,7 +170,7 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
         <div className="xd-rooms">
           {rooms.map((name, r) => (
             <button key={r} type="button" className={`bc-tab${r === room ? ' on' : ''}`} onClick={() => changeRoom(r)}>
-              {name}{r === JACKPOT_ROOM && gid === JACKPOT_GID ? ' 🏆' : ''}
+              {name}
             </button>
           ))}
         </div>
@@ -235,8 +217,8 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
         </div>
       </div>
 
-      {/* Chỉnh cầu (trái) + Nổ hũ (phải, chỉ phòng hũ) */}
-      <div className={showPop ? 'grid-2' : ''} style={{ marginTop: '1rem' }}>
+      {/* Chỉnh cầu */}
+      <div style={{ marginTop: '1rem' }}>
         <div className="card card-pad reveal d2">
           <div className="bc-section-head">
             <span className="t-h">🎯 Chỉnh cầu (ép kết quả ván đang chạy)</span>
@@ -263,21 +245,6 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
           </div>
         </div>
 
-        {showPop ? (
-          <div className="card card-pad reveal d2">
-            <div className="bc-section-head">
-              <span className="t-h">🎰 Nổ hũ</span>
-              <span className="bc-chosen">Cửa chọn: {GATES[popGate].name}</span>
-            </div>
-            <p className="muted-sm">Chọn cửa rồi Nổ hũ; ván trống kế tiếp nổ, chia cho tên ảo. (Chỉ phòng {ROOMS[JACKPOT_GID][JACKPOT_ROOM]}.)</p>
-            <div className="xd-gates">
-              {GATES.slice(0, 6).map((g, eid) => (
-                <button key={eid} type="button" className={`xd-res${popGate === eid ? ' on' : ''}`} onClick={() => setPopGate(eid)}>{g.name}</button>
-              ))}
-            </div>
-            <button type="button" className="btn danger" style={{ marginTop: '.6rem' }} disabled={busy} onClick={pop}>Nổ hũ cửa {GATES[popGate].name}</button>
-          </div>
-        ) : null}
       </div>
 
       <div className="toasts">

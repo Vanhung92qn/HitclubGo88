@@ -11,8 +11,7 @@ namespace Platform.Ledger.Tests.XocDia;
 
 /// <summary>
 /// One database with a Xóc Đĩa version's stores over it — its rounds' and its chat's — connected as the RUNTIME role like the
-/// hosts: Tứ Linh's, or the version a test names (two worlds on one database are the family's two versions side by side,
-/// sharing its players and its ledger). Players are real rows (made the way Tài Xỉu's tests make them,
+/// hosts: SevenGates' (2009), the version these tests play. Players are real rows (made the way Tài Xỉu's tests make them,
 /// <see cref="TaiXiuWorld.PlayerAsync"/>); the version's switch, closed by its migration, is opened. Round times move as the
 /// OWNER with the triggers off (<see cref="ShiftAsync"/>) so a test need not wait for a phase.
 /// </summary>
@@ -20,27 +19,22 @@ internal sealed class XocDiaWorld
 {
     public const long MinimumStake = 1_000;
 
-    /// <summary>Tứ Linh's game, whose rounds these tests play: gid 14, four rooms (V023).</summary>
-    public const short GameId = 14;
+    /// <summary>SevenGates' game: gid 2009, six tables (V585).</summary>
+    public const short GameId = 2009;
 
-    public const short Rooms = 4;
+    public const short Rooms = 6;
 
-    /// <summary>The classic game, the family's other version: gid 9, six rooms — its six tables (V027).</summary>
-    public const short ClassicGameId = 9;
+    // 2009's tables by the index game.xocdia_round.room holds, named by their stake.
+    public const short Table100 = 0;
+    public const short Table1K = 1;
+    public const short Table5K = 2;
+    public const short Table10K = 3;
 
-    public const short ClassicRooms = 6;
-
-    // Tứ Linh's rooms by the index game.xocdia_round.room holds for game 14.
-    public const short HoangKimLong = 0;
-    public const short HoaChuTuoc = 1;
-    public const short HaiHuyenVu = 2;
-    public const short PhongBachHo = 3;
-
-    private XocDiaWorld(TestDatabase db, short gameId, short rooms)
+    private XocDiaWorld(TestDatabase db)
     {
         Db = db;
-        Store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, rooms);
-        Chat = new XocDiaChatStore(db.App, gameId);
+        Store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, Rooms);
+        Chat = new XocDiaChatStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }
 
@@ -53,14 +47,10 @@ internal sealed class XocDiaWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    /// <summary>Tứ Linh's world.</summary>
-    public static Task<XocDiaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken) =>
-        CreateAsync(db, GameId, Rooms, cancellationToken);
-
-    public static async Task<XocDiaWorld> CreateAsync(TestDatabase db, short gameId, short rooms, CancellationToken cancellationToken)
+    public static async Task<XocDiaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(gameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new XocDiaWorld(db, gameId, rooms);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
+        return new XocDiaWorld(db);
     }
 
     /// <summary>A round drawn with the given coins and a fixed key.</summary>

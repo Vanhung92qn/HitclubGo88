@@ -14,13 +14,13 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
 /// The generation-B Xóc Đĩa (2009, SevenGates; docs/cong/go88/HOP-DONG-XOC-DIA.md) in the game host, every part of it under 2009 —
-/// keyed services, beside Sunwin's classic version (gid 9) and none of its parts handed to it. Its tables are its own: its options
-/// (<see cref="XocDiaSevenGatesOptions.For"/>), its round driver (<see cref="XocDiaSevenGatesDriver"/>, a drain participant), its
-/// virtual table and its guests' chat; its stores and bet writer are the family's (<see cref="XocDiaHosting.AddXocDiaVersion"/>).
-/// Its narrator and game speak the generation-B wire (<see cref="XocDiaSevenGatesNarrator"/>, <see cref="XocDiaSevenGatesGame"/>) —
-/// copied from the classic version's (commit bde4baa9), which stays Sunwin's alone. The virtual table and its guests' chat are
+/// keyed services. Its tables are its own: its options (<see cref="XocDiaSevenGatesOptions.For"/>), its round driver
+/// (<see cref="XocDiaSevenGatesDriver"/>, a drain participant), its virtual table and its guests' chat; its stores and bet writer are
+/// the family's (<see cref="XocDiaHosting.AddXocDiaVersion"/>). Its narrator and game speak the generation-B wire
+/// (<see cref="XocDiaSevenGatesNarrator"/>, <see cref="XocDiaSevenGatesGame"/>). The virtual table and its guests' chat are
 /// registered under 2009 with switches of their own, and stay OFF: the seven-gate table has no crowd curve of its own nor lines for
-/// Sấp Đôi yet — its switch set, the table stays off and the host says why. While 2009's switch is closed — as V585 brought it in — no table plays and every join is refused.
+/// Sấp Đôi yet — its switch set, the table stays off and the host says why. While 2009's switch is closed — as V585 brought it in —
+/// no table plays and every join is refused.
 /// Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>).
 /// </summary>
 internal static partial class XocDiaSevenGatesHosting
@@ -58,8 +58,8 @@ internal static partial class XocDiaSevenGatesHosting
         var gameId = version.GameId;
         var options = XocDiaSevenGatesOptions.For(version);
 
-        // Every hosted service by AddSingleton, never AddHostedService (TryAddEnumerable takes one hosted service a type: the classic
-        // version's driver is of the same type).
+        // Every hosted service by AddSingleton, never AddHostedService (TryAddEnumerable takes one hosted service a type: a second
+        // version's driver would be of the same type).
         return services
             .AddKeyedSingleton(gameId, options)
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesDriver>(
@@ -72,7 +72,7 @@ internal static partial class XocDiaSevenGatesHosting
             .AddKeyedSingleton(gameId, (provider, _) =>
             {
                 var configuration = provider.GetRequiredService<IConfiguration>();
-                // Read as the classic version reads its own, so that a word that is not a boolean stops the host all the same.
+                // Read as a boolean, so that a word that is not one stops the host all the same.
                 if (configuration.GetValue<bool>(version.VirtualEnabledKey))
                 {
                     Log.VirtualTableRefused(provider.GetRequiredService<ILogger<XocDiaSevenGatesVirtualTable>>(), version.Name, version.VirtualEnabledKey);

@@ -38,7 +38,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
         // (a) Allowed: a round opened all-red (rt 0) has its coins rewritten all-white (rt 4) in the 1 -> 2 close.
-        var closing = await world.OpenAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var closing = await world.OpenAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await using (var force = db.Admin.CreateCommand(
             $"UPDATE game.xocdia_round SET coin1 = 1, coin2 = 1, coin3 = 1, coin4 = 1, md5 = md5('1-1-1-1|' || result_key), "
             + $"status = 2, closed_at = clock_timestamp() WHERE id = {closing.Id}"))
@@ -47,7 +47,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         }
 
         // (b) Blocked: once a round is closed, rewriting its coins in the 2 -> 3 settle is refused (GAM02).
-        var closed = await world.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var closed = await world.OpenAsync(lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.ShiftAsync(closed.Id, TimeSpan.FromMinutes(5), Ct);
         Assert.True(await world.Store.CloseAsync(lease, closed.Id, Ct));
         await using var rewrite = db.Admin.CreateCommand(
@@ -65,10 +65,10 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaWorld.GameId, XocDiaWorld.Rooms, LabClosed);
         var lease = await store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held elsewhere.");
 
-        // Opened all-red (rt 0) in a non-jackpot room (the plain close path); the admin forces all-white (rt 4).
-        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+        // Opened all-red (rt 0); the admin forces all-white (rt 4).
+        var round = await store.OpenAsync(lease, XocDiaWorld.Table1K, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
             ?? throw new InvalidOperationException("The round did not open.");
-        await SetOverrideAsync(db, XocDiaWorld.HoaChuTuoc, 1, 1, 1, 1);
+        await SetOverrideAsync(db, XocDiaWorld.Table1K, 1, 1, 1, 1);
         await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(5), Ct);
 
         Assert.True(await store.CloseAsync(lease, round.Id, Ct));
@@ -79,7 +79,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
             await db.ScalarAsync<string>($"SELECT md5('1-1-1-1|' || result_key) FROM game.xocdia_round WHERE id = {round.Id}"),
             await db.ScalarAsync<string>($"SELECT md5 FROM game.xocdia_round WHERE id = {round.Id}"));
         Assert.Equal(1, await db.ScalarAsync<int>(
-            $"SELECT count(*)::int FROM game.xocdia_result_override WHERE game_id = {XocDiaWorld.GameId} AND room = {XocDiaWorld.HoaChuTuoc} AND status = 2 AND applied_round_id = {round.Id} AND applied_at IS NOT NULL"));
+            $"SELECT count(*)::int FROM game.xocdia_result_override WHERE game_id = {XocDiaWorld.GameId} AND room = {XocDiaWorld.Table1K} AND status = 2 AND applied_round_id = {round.Id} AND applied_at IS NOT NULL"));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         await ArmAutoLoseAsync(db, 100);
         var player = await world.Players.PlayerAsync(100_000_000, Ct);
 
-        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+        var round = await store.OpenAsync(lease, XocDiaWorld.Table1K, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
             ?? throw new InvalidOperationException("The round did not open.");
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(6), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 5_000_000L)));
@@ -114,13 +114,13 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         await ArmAutoLoseAsync(db, 100);
         var player = await world.Players.PlayerAsync(100_000_000, Ct);
 
-        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+        var round = await store.OpenAsync(lease, XocDiaWorld.Table1K, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
             ?? throw new InvalidOperationException("The round did not open.");
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(6), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 5_000_000L)));
         await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(5), Ct);
         // Auto-thua would force an ODD count (Even loses); set-cầu forces rt 4 (EVEN) and must win.
-        await SetOverrideAsync(db, XocDiaWorld.HoaChuTuoc, 1, 1, 1, 1);
+        await SetOverrideAsync(db, XocDiaWorld.Table1K, 1, 1, 1, 1);
 
         Assert.True(await store.CloseAsync(lease, round.Id, Ct));
 
@@ -158,10 +158,10 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var coins = XocDiaWorld.CoinsWithWhiteCount(0);
         var draw = XocDiaWorld.Draw(coins);
 
-        var round = await world.OpenAsync(lease, XocDiaWorld.HoangKimLong, draw, Ct);
+        var round = await world.OpenAsync(lease, XocDiaWorld.Table100, draw, Ct);
 
         Assert.Equal(1, round.Gn);
-        Assert.Equal(XocDiaWorld.HoangKimLong, round.Room);
+        Assert.Equal(XocDiaWorld.Table100, round.Room);
         Assert.Equal(XocDiaRoundStatus.Open, round.Status);
         Assert.Equal(coins, round.Draw.Coins);
         Assert.Equal(draw.Md5, await db.ScalarAsync<string>($"SELECT md5 FROM game.xocdia_round WHERE id = {round.Id}"));
@@ -169,10 +169,10 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(TimeSpan.FromSeconds(3), round.Times.BettingStarts - round.Times.Opens);
 
         // No second live round in the same room; a different room opens its own round #1.
-        Assert.Null(await world.Store.OpenAsync(lease, XocDiaWorld.HoangKimLong, RoundSchedule.Default, XocDiaWorld.MinimumStake, draw, Ct));
-        var other = await world.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, draw, Ct);
+        Assert.Null(await world.Store.OpenAsync(lease, XocDiaWorld.Table100, RoundSchedule.Default, XocDiaWorld.MinimumStake, draw, Ct));
+        var other = await world.OpenAsync(lease, XocDiaWorld.Table1K, draw, Ct);
         Assert.Equal(1, other.Gn);
-        Assert.Equal(XocDiaWorld.HoaChuTuoc, other.Room);
+        Assert.Equal(XocDiaWorld.Table1K, other.Room);
     }
 
     [Fact]
@@ -184,12 +184,12 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         Assert.NotNull(lease);
 
         // V023 brings the game in closed.
-        Assert.Null(await store.OpenAsync(lease, XocDiaWorld.HoangKimLong, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
+        Assert.Null(await store.OpenAsync(lease, XocDiaWorld.Table100, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
 
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var stranger = new XocDiaLease("host-b", Guid.NewGuid(), lease.Epoch);
-        Assert.Null(await world.Store.OpenAsync(stranger, XocDiaWorld.HoangKimLong, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
-        Assert.NotNull(await world.Store.OpenAsync(lease, XocDiaWorld.HoangKimLong, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
+        Assert.Null(await world.Store.OpenAsync(stranger, XocDiaWorld.Table100, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
+        Assert.NotNull(await world.Store.OpenAsync(lease, XocDiaWorld.Table100, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct));
     }
 
     // ---- Betting ----
@@ -201,7 +201,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
 
         var outcome = await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 10_000), (Odd, 5_000)));
 
@@ -223,7 +223,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var poor = await world.Players.PlayerAsync(500, Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
 
         var small = await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 999)));
         Assert.Equal(BetRefusal.BelowMinimum, small.Answers.Single().Value.Refusal);
@@ -249,7 +249,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var b = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         // rt = 0 (four red): 4 Đỏ and Chẵn win; everything else loses.
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
 
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (FourRed, 10_000), (Even, 10_000), (Odd, 10_000)));
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(b, (Odd, 20_000), (FourWhite, 5_000)));
@@ -277,7 +277,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
 
         // Two 1_001 chips on Chẵn, which wins at rt = 0. The position is 2_002: 2_002 × 1.98 = 3_963.96 → 3_963.
         // Flooring each 1_001 (1_981.98 → 1_981) would pay 3_962 and quietly keep a coin from the player.
@@ -307,23 +307,23 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
-        var settled = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(3)), Ct);
+        var settled = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(3)), Ct);
         await world.BetAsync(settled.Id, Ct, XocDiaWorld.Request(player, (Odd, 10_000)));
         await world.ShiftAsync(settled.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await world.Store.CloseAsync(lease, settled.Id, Ct));
         Assert.True(await world.Store.SettleAsync(lease, settled.Id, Ct));
         await world.ShiftAsync(settled.Id, TimeSpan.FromSeconds(5), Ct);
-        var refunded = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var refunded = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(refunded.Id, Ct, XocDiaWorld.Request(player, (Even, 5_000)));
         Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
         Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
-        var open = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(4)), Ct);
+        var open = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(4)), Ct);
         await world.BetAsync(open.Id, Ct, XocDiaWorld.Request(player, (FourWhite, 1_000), (Even, 2_000)));
-        var elsewhere = await world.BettingAsync(lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(1)), Ct);
+        var elsewhere = await world.BettingAsync(lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(1)), Ct);
         await world.BetAsync(elsewhere.Id, Ct, XocDiaWorld.Request(player, (Even, 1_000)));
 
-        var first = await world.Store.ReadPlayerHistoryAsync(XocDiaWorld.HoangKimLong, player.Id, limit: 2, skip: 0, Ct);
-        var second = await world.Store.ReadPlayerHistoryAsync(XocDiaWorld.HoangKimLong, player.Id, limit: 2, skip: 2, Ct);
+        var first = await world.Store.ReadPlayerHistoryAsync(XocDiaWorld.Table100, player.Id, limit: 2, skip: 0, Ct);
+        var second = await world.Store.ReadPlayerHistoryAsync(XocDiaWorld.Table100, player.Id, limit: 2, skip: 2, Ct);
 
         Assert.Equal([open.Gn, refunded.Gn], first.Select(round => round.Gn));
         Assert.Equal((XocDiaRoundStatus.Open, 3_000L, (int?)null), (first[0].Status, first[0].Stake, first[0].WhiteCount));
@@ -351,7 +351,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         }
 
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct);
         await world.BetAsync(
             round.Id, Ct,
             XocDiaWorld.Request(small, (Even, 10_000)), XocDiaWorld.Request(big, (Odd, 20_000), (FourRed, 10_000)), XocDiaWorld.Request(tester, (Even, 500_000)));
@@ -359,16 +359,16 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(5), Ct);
-        var refunded = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var refunded = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(refunded.Id, Ct, XocDiaWorld.Request(small, (Even, 1_000_000)));
         Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
         Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
-        var elsewhere = await world.BettingAsync(lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(1)), Ct);
+        var elsewhere = await world.BettingAsync(lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(1)), Ct);
         await world.BetAsync(elsewhere.Id, Ct, XocDiaWorld.Request(small, (Even, 2_000_000)));
         var now = DateTimeOffset.UtcNow;
 
-        var today = await world.Store.ReadTopBettorsAsync(XocDiaWorld.HoangKimLong, now.AddHours(-1), now.AddHours(1), 10, Ct);
-        var later = await world.Store.ReadTopBettorsAsync(XocDiaWorld.HoangKimLong, now.AddHours(1), now.AddHours(2), 10, Ct);
+        var today = await world.Store.ReadTopBettorsAsync(XocDiaWorld.Table100, now.AddHours(-1), now.AddHours(1), 10, Ct);
+        var later = await world.Store.ReadTopBettorsAsync(XocDiaWorld.Table100, now.AddHours(1), now.AddHours(2), 10, Ct);
 
         Assert.Equal([(big.Id, 30_000L), (small.Id, 10_000L)], today.Select(bettor => (bettor.PlayerId, bettor.Total)));
         Assert.Equal(await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {big.Id}"), today[0].DisplayName);
@@ -377,24 +377,23 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
 
     // ---- The narrator's reads ----
 
-    /// <summary>One statement for the four rooms: each room's newest round — none for a room that has none — and the database's clock.</summary>
+    /// <summary>One statement for the six tables: each table's newest round — none for a table that has none — and the database's clock.</summary>
     [Fact]
-    public async Task The_four_rooms_newest_rounds_are_read_together_each_its_own()
+    public async Task The_six_tables_newest_rounds_are_read_together_each_its_own()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var long1 = await world.OpenAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
-        var hoA = await world.OpenAsync(lease, XocDiaWorld.PhongBachHo, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(3)), Ct);
+        var first = await world.OpenAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var fourth = await world.OpenAsync(lease, XocDiaWorld.Table10K, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(3)), Ct);
         var before = await db.ScalarAsync<DateTime>("SELECT clock_timestamp()");
 
         var seen = await world.Store.ReadLatestRoundsSeenAsync(Ct);
 
-        Assert.Equal([XocDiaWorld.HoangKimLong, XocDiaWorld.HoaChuTuoc, XocDiaWorld.HaiHuyenVu, XocDiaWorld.PhongBachHo], seen.Rounds.Keys.Order());
-        Assert.Equal(long1.Id, seen.Rounds[XocDiaWorld.HoangKimLong]!.Id);
-        Assert.Null(seen.Rounds[XocDiaWorld.HoaChuTuoc]);
-        Assert.Null(seen.Rounds[XocDiaWorld.HaiHuyenVu]);
-        Assert.Equal((hoA.Id, 3), (seen.Rounds[XocDiaWorld.PhongBachHo]!.Id, seen.Rounds[XocDiaWorld.PhongBachHo]!.Draw.Coins.WhiteCount));
+        Assert.Equal(Enumerable.Range(0, XocDiaWorld.Rooms).Select(room => (short)room), seen.Rounds.Keys.Order());
+        Assert.Equal(first.Id, seen.Rounds[XocDiaWorld.Table100]!.Id);
+        Assert.All([XocDiaWorld.Table1K, XocDiaWorld.Table5K, (short)4, (short)5], room => Assert.Null(seen.Rounds[room]));
+        Assert.Equal((fourth.Id, 3), (seen.Rounds[XocDiaWorld.Table10K]!.Id, seen.Rounds[XocDiaWorld.Table10K]!.Draw.Coins.WhiteCount));
         Assert.True(seen.Clock.UtcDateTime >= before, "the clock is the database's, read with the rounds");
     }
 
@@ -407,7 +406,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var a = await world.Players.PlayerAsync(1_000_000, Ct);
         var b = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table1K, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (Even, 10_000)));
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(b, (Odd, 5_000), (FourWhite, 1_000)));
         var nameOfA = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {a.Id}");
@@ -445,7 +444,7 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (FourRed, 10_000), (Even, 5_000)));
 
         // Freeze the open round to void it (the game stops with nobody to hand it to), then void.

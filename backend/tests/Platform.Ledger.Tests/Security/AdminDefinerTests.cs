@@ -157,23 +157,18 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {asked} AND status = 1"));
     }
 
-    /// <summary>Xóc Đĩa's board of Hoàng Kim Long over the round taking bets, and the jackpot's ask of it.</summary>
+    /// <summary>Xóc Đĩa's board of a table over the round taking bets.</summary>
     [Fact]
-    public async Task The_xoc_dia_board_and_its_jackpot_ask_run_as_the_backoffice_over_the_round_taking_bets()
+    public async Task The_xoc_dia_board_runs_as_the_backoffice_over_the_round_taking_bets()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         var world = await XocDiaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var round = await world.BettingAsync(lease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
 
-        var board = await BoardAsync(backoffice, $"SELECT game.xocdia_admin_table($1, {XocDiaWorld.HoangKimLong}::smallint)", XocDiaWorld.GameId);
+        var board = await BoardAsync(backoffice, $"SELECT game.xocdia_admin_table($1, {XocDiaWorld.Table100}::smallint)", XocDiaWorld.GameId);
         Assert.Equal(round.Gn, (long)board["round"]!["gn"]!);
-
-        var asked = await ScalarAsync<long?>(
-            backoffice, $"SELECT game.admin_ask_xocdia_jackpot($1, {XocDiaWorld.HoangKimLong}::smallint, 0::smallint, 'owner', NULL)", XocDiaWorld.GameId);
-        Assert.NotNull(asked);
-        Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {asked} AND status = 1"));
     }
 
     /// <summary>

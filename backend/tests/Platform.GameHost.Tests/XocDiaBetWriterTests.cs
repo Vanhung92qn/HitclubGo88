@@ -2,7 +2,6 @@ using Games.XocDia;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.XocDia;
-using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XocDia;
 
@@ -229,7 +228,7 @@ public sealed class XocDiaBetWriterTests
         Func<XocDiaBetBatch, CancellationToken, Task<XocDiaBetBatchOutcome>> post,
         Func<XocDiaBetBatch, CancellationToken, Task<XocDiaBetBatchOutcome?>> fate)
     {
-        var writer = new XocDiaBetWriter(XocDiaTuLinhOptions.GameId, post, fate, RetryJitter.None, TimeProvider.System, XocDiaMetrics.Unread, NullLogger.Instance);
+        var writer = new XocDiaBetWriter(XocDiaVariants.SevenGatesGameId, post, fate, RetryJitter.None, TimeProvider.System, XocDiaMetrics.Unread, NullLogger.Instance);
         await writer.StartAsync(Ct);
         return writer;
     }

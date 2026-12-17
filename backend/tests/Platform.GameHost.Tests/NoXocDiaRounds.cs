@@ -1,8 +1,6 @@
 using Games.XocDia;
 using Microsoft.Extensions.DependencyInjection;
-using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.SevenGates;
-using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.Infrastructure.Games.XocDia;
 
 namespace Platform.GameHost.Tests;
@@ -16,8 +14,6 @@ internal static class NoXocDia
     /// <summary>The family's versions as a host registers them: its gid and its rooms.</summary>
     public static IReadOnlyList<(short GameId, short Rooms)> Versions { get; } =
         [
-            (XocDiaTuLinhOptions.GameId, (short)XocDiaTuLinhOptions.AllRooms.Count),
-            (XocDiaClassicHosting.Options.GameId, (short)XocDiaClassicHosting.Options.Tables.Count),
             (XocDiaVariants.SevenGatesGameId, (short)XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version).Tables.Count),
         ];
 
@@ -51,9 +47,9 @@ internal static class NoXocDia
 /// that failed late set its next wait in the middle of what a test counts of that clock (RoomStandingTests). The round tests
 /// run on the real store, over PostgreSQL.
 /// </summary>
-/// <param name="gameId">The version's gid: Tứ Linh's unless a test names another.</param>
-/// <param name="rooms">The version's rooms: Tứ Linh's four unless a test names another number.</param>
-internal sealed class NoXocDiaRounds(short gameId = XocDiaTuLinhOptions.GameId, short rooms = 4) : IXocDiaRoundStore
+/// <param name="gameId">The version's gid.</param>
+/// <param name="rooms">The version's rooms.</param>
+internal sealed class NoXocDiaRounds(short gameId, short rooms) : IXocDiaRoundStore
 {
     private readonly IReadOnlyDictionary<short, XocDiaRoundRecord?> _noRounds =
         Enumerable.Range(0, rooms).ToDictionary(room => (short)room, _ => (XocDiaRoundRecord?)null);
@@ -135,7 +131,7 @@ internal sealed class NoXocDiaRounds(short gameId = XocDiaTuLinhOptions.GameId, 
 }
 
 /// <summary>Xóc Đĩa's chat for a game host without a database: nothing was ever written, and nothing can be.</summary>
-internal sealed class NoXocDiaChat(short gameId = XocDiaTuLinhOptions.GameId) : IXocDiaChat
+internal sealed class NoXocDiaChat(short gameId) : IXocDiaChat
 {
     public short GameId => gameId;
 

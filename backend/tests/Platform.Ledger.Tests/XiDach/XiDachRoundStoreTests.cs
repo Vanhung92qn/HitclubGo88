@@ -531,7 +531,7 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var player = await world.SeatedAsync(table, 100_000, Ct);
 
         // Four red: Chẵn (gate 2) wins 1.98x.
-        var xocDiaRound = await xocDia.BettingAsync(xocDiaLease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        var xocDiaRound = await xocDia.BettingAsync(xocDiaLease, XocDiaWorld.Table100, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await xocDia.BetAsync(xocDiaRound.Id, Ct, XocDiaWorld.Request(other, (2, 10_000)));
         await xocDia.ShiftAsync(xocDiaRound.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await xocDia.Store.CloseAsync(xocDiaLease, xocDiaRound.Id, Ct));
