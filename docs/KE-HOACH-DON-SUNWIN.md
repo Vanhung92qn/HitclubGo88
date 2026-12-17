@@ -128,7 +128,7 @@ Lý do:
 | 2C | Slot cc30 (10 gid), 202, 204, 205, 217, 218, 219 | Bỏ `Cc30SlotsModule`; **giữ** cửa `Games/Cc30` (2422) |
 | 2D | 426, 415 (gốc Keno), 422 | Bảng `xidach_*` và `XiDach.tsx` giữ cho 2422 |
 | 2E | 427, dây Dual của 507 | Tách gốc họ, giữ kiểu Live dùng. 407, 420 giữ; 507 giữ luật + kho ván + tiền của họ (mục 10) |
-| 2F | 16, 12, 14, 9, 303, 506, 400 | Sửa registry Dual/House; nhánh khoá `banca:seed` của 400 |
+| 2F | 16, 12, 14, 9, 303, 506 | Sửa registry Dual/House. 400 sang bước 3.5 |
 | 2G | 305, 306, 325, 329 + mã phía nguồn Live | **Chỉ sau 0.3.** `LiveJackpotStore.Games` còn {324, 327}. Bỏ bốn gid khỏi `LiveRulesCatalog`, `LiveGameCatalog`, `LiveBettingOptions`, `LiveFakeFeed` và dòng 329 ở `compose.relay.yml`. Bỏ đăng ký worker và `LiveRelayApiModule` |
 
 Các biến thể bài 1/2/4/5/7/8 sang bước 3, vì `SunwinTables` còn trỏ tới chúng.
@@ -141,6 +141,7 @@ Các biến thể bài 1/2/4/5/7/8 sang bước 3, vì `SunwinTables` còn trỏ
 | 3.2 | GameHost: bỏ `AddSunwin`, dây/phương ngữ `Sunwin*`, `Games/Dual`, `ZoneCommands.ForHost`, `HouseSocketPaths.From`, nhánh `TableWireKind.Sunwin`, biến thể bài 1/2/4/5/7/8 (kèm migration xoá công tắc) |
 | 3.3 | Api: `RestDialects` chỉ còn SimmsJson. Song song được với 3.2 |
 | 3.4 | Các lớp Portal theo mục 4 |
+| 3.5 | Bỏ Bắn Cá Thiềm Thừ (400) cùng dây Sunwin, vì mỗi phương ngữ socket phải có một `IBanCaDialect` và dây Sunwin đăng ký 400 (`backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86` đọc game và dây Bắn Cá từ đó; lead chốt 17/12). Cùng gói: migration xoá công tắc 400; nhánh khoá `banca:seed` của 400 (`BanCaSessionStore.cs:2952-2954, 2961`); e2e `banca-token-*`; các bài GameHost và Ledger của 400. Phòng ếch và súng vàng vẫn để bước 4 |
 
 → Kiểm: [X1, X2, X4–X6]. **Ba golden `.hitclub` không đổi một dòng nào ở 3.2–3.4**: bỏ dây Sunwin không được đổi thành phần của host hitclub. Thêm:
 - xoá golden `.sunwin`;
@@ -347,7 +348,7 @@ theo `docs/HOP-DONG-*.md` (máy không có client Sunwin). Bảng đầy đủ k
 | 218 Avenger | Tây Du Ký `vgs_218` (bundle slottayduky, có ô sảnh): AVGController cờ `isInGameAvenger`, vai ký hiệu như Avenger, 20 dòng, bảng dòng trùng trừ lid 0↔1; bảng trả chưa so | GẦN, có thể trùng | **Giữ** `Games.Slots/Avenger` + StoneBonus làm nền; bỏ bản (AvengerWire Sunwin, công tắc) |
 | 202 Kim Cương, 204 Thần Tài | Bản cổng 2202/2204 đã dùng phần họ (`KimCuongLines`; `ThanTaiGrid`, PickBonus, LinePays, Gamble) | GẦN, đã tận dụng | Bỏ bản Classic như cũ |
 | 418 412 411 330 433 431 432 429 333 (slot cc30), 205, 217, 219 | Chỉ cùng thể loại (tên chủ đề trùng không phải cùng game: 9991 ≠ 411, 9831 ≠ 412, 9968 ≠ 418, 9775 ≠ 330) | KHÔNG | Bỏ |
-| 16, 12, 14, 9, 303, 506, 400 | Bản Sunwin của họ mà cổng giữ; bản cổng đã có (2012, 2009, 2303, 2506, 2400) hoặc chưa có bản (Bầu Cua Mini `ktmn_5998` gần luật họ, không gần mã LocThu) | Phần dùng chung đã dời ở bước 1 | Bỏ bản như cũ |
+| 16, 12, 14, 9, 303, 506, 400 | Bản Sunwin của họ mà cổng giữ; bản cổng đã có (2012, 2009, 2303, 2506, 2400) hoặc chưa có bản (Bầu Cua Mini `ktmn_5998` gần luật họ, không gần mã LocThu) | Phần dùng chung đã dời ở bước 1 | Bỏ bản như cũ: sáu gid ở gói 2F (V735); 400 ở bước 3.5, cùng dây Sunwin |
 | 305, 306, 325, 329 | Bản cổng 2305/2306 khác nguồn (HITCLUB) và khác dây; Volta chỉ 313; Xóc Đĩa C5 chỉ 321 | KHÔNG (ngoài lớp tiền Live chung) | Bỏ; nhánh hũ 329 trong mã C5 dùng chung với 321 bỏ theo (321 không có hũ) |
 
 **Hệ quả.**

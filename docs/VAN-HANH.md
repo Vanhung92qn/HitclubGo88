@@ -2342,37 +2342,6 @@ của worker.
 và DB là **giả định theo thiết kế**, kể cả ba giá trị của `switch_unknown_to_driver` (viết theo luật của vòng soát 5, khi
 nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói được hệ thật làm gì.
 
-### Lô Đề Nhanh (gid 303) — công tắc, người lái, tuyến (2026-10-29, `THIET-KE-LO-DE.md` §5.1, §8)
-
-- **V130 chèn công tắc 303 ĐÓNG** (production từ 2026-10-29, main `519aa6d`: người lái lấy lease, game-probe "paused on purpose").
-  **Đã MỞ trên production 2026-10-29 04:10:58 UTC** (`--by owner`, chủ dự án thử tay). Mở/đóng: trang admin, hoặc
-  `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"` — auto mode của
-  agent chặn lệnh này ("Feature Flag Writes") khi agent tự làm; chạy được khi chủ dự án yêu cầu trong phiên.
-  Nén P7b cho Lô Đề (V131) đã ở production cùng lượt: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc quá 30 ngày (dòng `"lode"`
-  trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
-- **Đóng công tắc:** không mở kỳ mới; kỳ đang mở của mỗi dòng kỳ (1/3/5 phút) vẫn bán tới giờ đóng, được rút và quyết toán như
-  thường — không vé nào bị huỷ. Người chơi: đồng hồ vẫn đếm theo lịch, máy quay mở lúc đóng kỳ rồi tự tắt (không có kỳ để hiện),
-  đặt vé nhận "Trò chơi đang bảo trì". `game-status 303` đọc kỳ mở sau cùng (`sid` = id của kỳ), kỳ kế tới hạn lúc kỳ đó đóng.
-- **Người lái** (gamehost, một lease cho cả ba dòng kỳ): log `Lô Đề Nhanh: this host (…) drives the draws now (lease epoch N)`;
-  mở/đóng/quyết toán từng kỳ ở mức Debug (~6.600 dòng/ngày nếu bật); bất thường ở Warning/Error, có chặn log dồn (mỗi 10 s):
-  `stream S could not settle draw K` (vd. phanh ký quỹ — kỳ đứng ở "đã đóng", đối soát `LoDeGameKeepsItsSchedule` báo sau 60 s).
-  Server chết thì không có huỷ-hoàn: lên lại là đóng muộn + rút + quyết toán bù (DB không nhận vé sau giờ đóng, nên đóng muộn vẫn
-  công bằng); kỳ của những phút host vắng mặt không có (không có dòng).
-- **Tuyến Caddy:** `/lodesieutoc/*` → gamehost (REST `/lodesieutoc/user`, `/order/60`…, cấu hình `/lodesieutoc/config`, socket chat
-  `/lodesieutoc/ws`). get-bid trả `lodeConfigs` (`lodesieutocEndpoint` = `https://<host>/lodesieutoc`). Client: vá #14
-  (`VA-CLIENT.md` — endpoints.json `lodesieutoc.RemoteConfigURL` = `/lodesieutoc/config` tương đối, gia hạn token khi 401, V2).
-  `caddy-selftest.sh` có 11 phép kiểm `/lodesieutoc/` (tổng 133).
-- **Chat:** phòng trong bộ nhớ của từng gamehost (như Sicbo): lúc chuyển màu, người ở hai màu không thấy chat của nhau; khởi động lại
-  là phòng trống.
-- **Bot chat + Vinh danh ảo** (2026-10-29, `THIET-KE-LO-DE.md` §18; chỉ hiển thị, 0 dòng DB): hai công tắc trong `deploy/compose.yml`,
-  bật mặc định — tắt riêng từng cái bằng `.env` rồi tạo lại gamehost: `LODE_SIEUTOC_BOTS_CHAT_ENABLED=false` (không tên nào nói),
-  `LODE_SIEUTOC_VIRTUAL_TOP_ENABLED=false` (bảng xếp hạng chỉ còn người thật). Nhịp chat `LoDe__SieuToc__Bots__ChatPerMinute` (mặc
-  định 10). Tên trong phòng / người đua: `Crowd__Uses__303__Guests__*` / `__Racers__Size` — đổi cùng công tắc trong một commit.
-  Chat bật mà thiếu dòng Guests ⇒ log Error lúc khởi động `… names no guests: nobody talks`; bước hỏng ⇒ Warning có chặn log dồn
-  (30 s) `Lô Đề Nhanh bot chat failed a step`, phòng vẫn chạy.
-- **Đặt vé không rõ kết quả** (log Error `the sale of request <uuid> … is still unknown after its budget`): tra
-  `SELECT * FROM game.lode_ticket WHERE request_id = '<uuid>'` — có dòng là vé đã bán (tiền đã ở ký quỹ), không có là không có gì.
-
 ### Lô Đề (gid 302) — công tắc, nguồn kết quả, bảng giải giữ mãi (2026-10-29, `THIET-KE-LO-DE.md` §5.2, §8)
 
 - **Vinh danh ảo 302** (`THIET-KE-LO-DE.md` §19): `LoDe__Classic__Bots__VirtualTopEnabled` (compose: BẬT trừ khi
@@ -2380,7 +2349,7 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 - **Bot chat 302** (§19): `LoDe__Classic__Bots__ChatEnabled` (BẬT trừ khi `LODE_CLASSIC_BOTS_CHAT_ENABLED=false`), `Crowd__Uses__302__Guests__*`
   (40 tên lúc đông, 15 phút mỗi tên), 10 dòng/phút mỗi host. Log cần xem: `Lô Đề bot chat is on and Crowd:Uses:302 names no guests` (Error).
 - **Công tắc 302 MỞ** từ 2026-10-29 10:26 UTC (chủ dự án duyệt; V130 đưa game vào ĐÓNG). V132 (`20261029163000_LoDeClassic`) thêm lịch 36 đài (`game.lode_station`), bảng giải giữ mãi
-  (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng như 303: `game-switch 302 open --by
+  (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng: `game-switch 302 open --by
   <tên> --note "<lý do>"`. Đóng: không mở kỳ mới; kỳ đang bán vẫn bán tới chốt sổ, vẫn được đọc kết quả và quyết toán.
 - **Người lái** (gamehost, một lease): giữ sẵn kỳ của mọi đài từ hôm nay tới +7 ngày (~50 kỳ); chốt sổ 15 phút trước giờ xổ (Nam 16:00,
   Trung 17:00, Bắc 18:00); từ giờ xổ đọc hai nguồn của miền 30 s một lần trong 45 phút, rồi 10 phút một lần nếu còn kỳ chờ, hay (game
@@ -2402,33 +2371,17 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
   khi đã tự xem kết quả trên trang chính thức.
 - **Tuyến Caddy:** `/lode/*` → gamehost, gộp `//` (client ghép `"/lode/" + "/cities"`); `caddy-selftest.sh` thêm 16 phép kiểm `/lode/`
   (tổng 149). get-bid: `lodeEndpoint` = `https://<host>/lode/`, `lodeWsEndpoint` = `wss://<host>/lode/live`.
-- **Chat và live:** phòng `lode` trong bộ nhớ từng gamehost như 303; phòng vé `lode_ticket` (client gửi sau mỗi lần đặt) server bỏ
+- **Chat và live:** phòng `lode` trong bộ nhớ từng gamehost (như Sicbo); phòng vé `lode_ticket` (client gửi sau mỗi lần đặt) server bỏ
   qua. Bảng live hiện đài đã giữ bảng, và đài đang quay thì hiện dần những số hai đường trực tiếp cùng có (`THIET-KE-LO-DE.md` §5.2).
 - **Hiện dần số (chỉ để xem, không chạm tiền):** host chỉ đọc hai đường trực tiếp trong cửa sổ xổ của miền và khi có người mở socket live.
   Log cần xem: `Lô Đề live box: {nguồn}'s live feed of the {miền} did not read: …` (Warning, một lần mỗi đợt): nguồn đó đổi hình dạng hay
   không đọc được, hộp live về hiện cả bảng lúc đủ, tiền không ảnh hưởng. Nguồn đổi hình dạng hẳn thì sửa `XsktLiveReader` / `MinhNgocLiveReader`
   theo mẫu mới. Không có công tắc riêng: muốn ngừng đọc phải sửa mã rồi deploy.
 
-### Lô Đề trên trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (2026-10-29, `THIET-KE-LO-DE.md` §20)
-- **Hai trang** (nhóm Chỉnh cầu, từ 2026-10-30, `THIET-KE-LO-DE.md` §20.6): **`Lô Đề`** (302, chỉ xem: lịch xổ ba miền, bảng giải, thống
-  kê) và **`Lô Đề Nhanh`** (303: ba máy, chỉnh kết quả, lưới tiền 00–99, auto thua, thống kê). Khoảng ngày tối đa 62 ngày, tự làm mới 3 s.
-  Đọc `GET /api/admin/games/{302|303}/lode-board?from=&to=` (hàm `game.lode_admin_board`, V133, V134) và, riêng 303,
-  `GET /api/admin/games/303/lode-exposure` (vé các kỳ đang bán qua `game.lode_admin_exposure`, V134; tính bằng `Games.LoDe.Exposure`).
-- **Lưới tiền 00–99 (303)**: ô đỏ đậm = đầu, đuôi, đề đặc biệt phải trả nhiều nếu 2 số cuối ĐB là số đó (chính xác theo luật quyết toán);
-  tab "Tiền lô" tô theo tiền lô 2 số. Bấm một ô ⇒ lấy số đó làm 2 số cuối ĐB đang nhập. Xem tay bằng psql (vai trò chủ):
-  `SELECT stream, draw_key, count(ticket_id), coalesce(sum(cost), 0) FROM game.lode_admin_exposure() GROUP BY 1, 2;`
-- **Set kết quả 303** (chỉ superadmin, khi đăng ký công khai ĐÓNG): chọn dòng kỳ 1p / 3p / 5p, nhập ĐB (26 số còn lại rút lúc đóng) hoặc
-  cả 27 số ⇒ áp cho **kỳ đang bán** của dòng đó, lúc kỳ đóng. Đặt lại thay lệnh cũ; nút huỷ huỷ lệnh chờ. Còn ≤ 1 s tới giờ đóng ⇒ từ chối
-  ("closed"), đặt lại cho kỳ sau.
-- **Auto thua 303**: trang Auto thua (đã có 303). Kỳ không vé không bị auto thua.
-- **Xem lệnh** bằng psql (vai trò chủ):
-  `SELECT id, stream, draw_id, special, numbers IS NOT NULL AS whole, status, created_by, applied_at, reason FROM game.lode_result_override ORDER BY id DESC LIMIT 20;`
-  — `status` 1 chờ · 2 đã áp · 3 đã huỷ (có lý do). Kỳ đã áp: `SELECT draw_key, sheet[1], sheet_from FROM game.lode_draw WHERE id = <draw_id>;`
-  (`sheet_from` 2 = admin đặt, 3 = auto thua, 1 = rút). Audit: `SELECT * FROM audit.event WHERE action LIKE 'lode.%' ORDER BY id DESC;`
-- **Lệnh chờ không áp:** kỳ của nó đóng lúc cần gạt đọc lỗi ⇒ kỳ rút RNG, lệnh còn chờ tới lần đóng sau của dòng (huỷ, lý do "Kỳ … đã đóng
-  khi lệnh chưa áp"). Đó là thiết kế (phanh hỏng thì không ép gì). Log gamehost có dòng **Error**
-  `Lô Đề draw <kỳ> (stream <dòng>): its levers could not be read (<SQLSTATE>)` — lặp lại mỗi kỳ ⇒ cần gạt đã tắt lặng (vd. mất quyền
-  `SELECT` trên `game.lode_result_override`): sửa quyền, đừng bỏ qua.
+### Lô Đề trên trang admin — thống kê 302 (2026-10-29, `THIET-KE-LO-DE.md` §20)
+- **Trang `Lô Đề`** (nhóm Chỉnh cầu, từ 2026-10-30, `THIET-KE-LO-DE.md` §20.6): 302, chỉ xem — lịch xổ ba miền, bảng giải, thống kê.
+  Khoảng ngày tối đa 62 ngày, tự làm mới 3 s. Đọc `GET /api/admin/games/302/lode-board?from=&to=` (hàm `game.lode_admin_board`, V133,
+  V134).
 
 ## 16. Slot của máy chủ bàn bài: xem, đổi slot phục vụ (P6.2b)
 
@@ -3035,56 +2988,6 @@ tiến trình, thư mục có trần.
 - **Thử trên máy viết code:** như trang Bảo trì (`node e2e/maintenance-admin-local.mjs`): chạy xong luồng Bảo trì thì bộ chạy bật worker
   thật đọc một thư mục trong artifacts, và `e2e/server-admin.mjs` thả mẫu vào đó.
 
-### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
-
-Thiết kế: `docs/THIET-KE-BAU-CUA.md` §4.11 (hình dạng theo số đo live §11) và mẫu chung `docs/THIET-KE-BOT-CHUNG.md` §3.1 (loại 1,
-nguồn ghế (b)). **Mọi khách là TÊN ẢO kind 3** (chủ dự án 16/10: bot ví chỉ cho game bài), lớp bot chia tên giữa các game
-(`CrowdNames`, mỗi tên một nơi một lúc): **tên ghế** (14, mỗi tên ở ~14 phút, tiền rải đều theo log 20–200 tr) và **khách đứng**
-(90 × độ đầy giờ đó theo `BotAudience` 16, mỗi tên ở ~6,4 phút, tiền theo phân vị bàn live, luôn dưới tên ghế nghèo nhất); 20 **người
-đua** Vinh danh ảo mỗi ngày, không bao giờ ngồi bàn hôm đó. Đo mô phỏng (16/10, 15.000 tên): 21h ~100 người, 4h ~42, ghế đổi 0,56/ván
-(Sunwin 0,62). **Tiền và cược của khách là ẢO, chỉ trong bộ nhớ gamehost**: không dòng `baucua_bet`/`baucua_round_player`, không bút
-toán sổ cái. Bàn liệt kê hết người (`ruc` 0); client tự xếp 8 người GIÀU NHẤT vào ghế ở mỗi START_GAME (người thật như khách); khách
-ngồi ghế không cược xuống dưới người đứng giàu nhất trong lúc cược (sau 908 người đứng thắng lớn có thể vượt ghế tới ván sau, như live).
-
-| Khoá cấu hình (gamehost) | Đặt ở đâu (`deploy/compose.yml`) | Việc |
-|---|---|---|
-| `BauCua__Bots__Enabled` | viết thẳng, cạnh các dòng `Crowd__Uses__16__*` (lead) | bàn ảo |
-| `Crowd__Uses__16__Seats__Size` / `__StayMinutes` | `"14"` / `"14"` | tên ghế: số tên, phút ở bàn (⇒ ~0,6 ghế đổi/ván) |
-| `Crowd__Uses__16__Guests__Size` / `__StayMinutes` | `"90"` / `"6.4"` | khách đứng lúc đỉnh, phút ở bàn (~12 ván như live) |
-| `Crowd__Uses__16__Racers__Size` | `"20"` | người đua Vinh danh ảo mỗi ngày |
-| `Crowd__Reserve` | `"15000"` — dòng CHUNG của lớp bot (server-17), không phải của Bầu Cua | số tên kind 3 trên production |
-| `BauCua__Bots__ChatEnabled` | `${BAUCUA_BOTS_CHAT_ENABLED:-true}` | bot chat thưa: trần 15 dòng/giờ cả bàn (`BauCua:Bots:ChatPerHour`, mặc định trong mã) |
-| `BauCua__Bots__VirtualTopEnabled` | `${BAUCUA_VIRTUAL_TOP_ENABLED:-true}` | Vinh danh ảo |
-
-Bầu Cua thường (gid 12, `baucua`; chủ dự án 16/10: "như Lộc Thú") dùng CHUNG mã bàn ảo + bot chat của họ Bầu Cua, khoá RIÊNG, số
-của Lộc Thú, KHÔNG Vinh danh (bản thường không có); khách nói bằng "giọng" bản thường (câu ≤ 150 ký tự — ô chat của nó —, không câu
-nào nhắc "Lộc Thú"). Bàn ảo 12 chỉ hiện khi công tắc 12 MỞ (có ván):
-
-| Khoá cấu hình (gamehost) | Đặt ở đâu (`deploy/compose.yml`) | Việc |
-|---|---|---|
-| `BauCua__Classic__Bots__Enabled` | viết thẳng, cạnh các dòng `Crowd__Uses__12__*` | bàn ảo của 12 |
-| `Crowd__Uses__12__Seats__Size` / `__StayMinutes` | `"14"` / `"14"` | tên ghế |
-| `Crowd__Uses__12__Guests__Size` / `__StayMinutes` | `"90"` / `"6.4"` | khách đứng lúc đỉnh (`BotAudience` 12) |
-| `BauCua__Classic__Bots__ChatEnabled` | `${BAUCUA_CLASSIC_BOTS_CHAT_ENABLED:-true}` | bot chat thưa: trần 15 dòng/giờ cả bàn |
-
-Chat và Vinh danh chỉ chạy khi bàn ảo bật. Giá trị sai (không phải `true`/`false`, khoá lạ dưới `Crowd:Uses`, tổng phần tên vượt
-`Crowd:Reserve`) ⇒ gamehost không khởi động. Bàn 12 bật mà thiếu `Crowd:Uses:12` ⇒ log Error `Bau Cua Classic's virtual table is
-on and the crowd gives game 12 no name`.
-
-- **Bật / tắt:** MỘT commit đổi `BauCua__Bots__Enabled` cùng các dòng `Crowd__Uses__16__*` (bật: `"true"` + có các dòng; tắt:
-  `"false"` + bỏ các dòng — tên trả về cho đám đông Tài Xỉu), rồi deploy (thay đổi nhỏ: đường nhanh của lead). Bàn bật mà thiếu
-  `Crowd:Uses:16` ⇒ log Error `Bau Cua's virtual table is on and the crowd gives game 16 no name` — bàn không có ai.
-- **Kiểm sau deploy:** log gamehost KHÔNG có dòng `no name` ở trên; cờ trên container đúng (`docker exec <gamehost> printenv | grep -E
-  'BauCua__|Crowd__'`); bàn có khách (202 liệt kê tên ảo); câu "không dòng nào của khách" dưới ra 0.
-- 🔴 **Vinh danh ảo** (quyết định của chủ dự án, như Sicbo `d2e0c04`): số tiền bịa CHỈ có trong câu trả lời Vinh danh (1960) của Bầu
-  Cua — không ở chat, thông báo, bảng khác, lịch sử, bot-report, VIP hay thứ gì được lưu; người thật giữ số thật. Trước tiền thật /
-  ngày khai trương: `BAUCUA_VIRTUAL_TOP_ENABLED=false` trong `/opt/platform-env/.env` + `tools/vps.sh switch` — tắt riêng nó, bàn ảo
-  vẫn chạy.
-- **Kiểm "không dòng nào của khách"** — phải luôn ra 0 (một dòng của tên kind 3 ở đây là khách lọt vào DB — sự cố, tắt bàn ảo và báo;
-  quỹ đám đông của Tài Xỉu không bao giờ cược Bầu Cua):
-  `SELECT count(*) FROM game.baucua_bet b JOIN identity.player p ON p.id = b.player_id WHERE p.kind = 3;`
-- Tên đọc lại mỗi 5 phút (kind 3, trừ quỹ đám đông và tài khoản test): tên mới tạo bằng `create-crowd` vào bàn trong ≤ 5 phút.
-
 ### Tạo tài khoản admin (P8 — panel quản trị)
 
 Admin panel (`Platform.Admin`, origin `admin.varder4.online`) có đăng nhập RIÊNG (mật khẩu + TOTP), nối DB bằng vai `backoffice_app`. Tạo admin đầu (hoặc thêm admin) chạy TRONG container admin đang chạy — **KHÔNG** dùng `docker compose run` (nó render cả stack nên đòi mọi `${*_TAG:?}`):
@@ -3540,52 +3443,37 @@ hứa; gạch đi (kèm commit) khi xong.
 - **Chung (lead 2026-10-16):** icon của game chưa có máy chủ — `deploy/client/available-games.json` là bản sao nguyên văn cấu
   hình Sunwin (68 icon bật, đa số chưa có máy chủ; vd. Bầu Cua thường gid 12 tới khi xong, bấm vào là quay mãi): tắt hay báo bảo
   trì — chủ dự án quyết.
-- **Xóc Đĩa (gid 14):** viết e2e trình duyệt `e2e/xocdia-flow` theo khuôn `sicbo-flow` (hai người chơi trên client thật, tiền
-  đối chiếu luật/DB/số dư, MD5 cam kết–tiết lộ, đột biến tự kiểm) và nối `stage.sh` mở game 14 — chủ dự án + lead (2026-10-16) cho
-  hoãn theo chính sách lab: lên production với CI + e2e socket `/ws/dual` (`XocDiaGatewayTests`) + bước dò + chủ dự án test tay.
-- **Xóc Đĩa (gid 14):** xem lại "không giới hạn" cược/trần thua (THIET-KE-XOC-DIA §0, §8 — chỉ là cấu hình).
-- **Xóc Đĩa (gid 14):** quyết top ảo trước tiền thật — `XocDia__Virtual__TopEnabled` trong `deploy/compose.yml` (số tiền bịa CHỈ ở
-  1960 của 4 phòng; tắt riêng được, như Sicbo/Bầu Cua).
 
-## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh + Rồng Hổ + Roulette — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
+## 20. Hũ Bầu Cua + Rồng Hổ + Roulette — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
 
 Hũ chỉ chạy khi **cả hai**: `Jackpot__Games__<gid>__Enabled=true` (khối `&app-env` của `deploy/compose.yml`) VÀ đăng ký đóng
 (`Identity__RegistrationOpen=false`, cùng khối). Thiếu một ⇒ hũ TẮT: không đồng hồ, không nổ, lịch sử rỗng; game host log
 Error nếu công tắc bật mà đăng ký chưa đóng. Hũ **không bao giờ tự nổ**: chỉ nổ khi người vận hành đặt lệnh.
 
 Hai bản đang cùng chạy (chuyển dần từng game, `THIET-KE-HU.md` §1):
-- **Bản 1** (Bầu Cua, Xóc Đĩa, Roulette — tới khi chuyển): chỉ nổ ở ván không có cược tiền thật nào (cổng Chặt; Roulette: theo
+- **Bản 1** (Roulette — tới khi chuyển): chỉ nổ ở ván không có cược tiền thật nào (cổng Chặt; Roulette: theo
   cửa); suất chia cho tên đám đông (kind 3), chỉ hiển thị — không sổ cái.
-- **Bản 2** (Rồng Hổ, từ V270): người thật cược cửa nổ được chia như tên ảo, phần của họ là xu thật nhà cái trả qua sổ cái.
+- **Bản 2** (Rồng Hổ từ V270; Bầu Cua 4 ô 2012 từ V640): người thật cược cửa nổ được chia như tên ảo, phần của họ là xu thật nhà cái trả qua sổ cái.
 
 Xem hũ (đang chạy không, tiền hũ, mầm/tỉ lệ góp/trần, 10 lệnh gần nhất):
 
 ```bash
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 16
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 2012
 ```
 
-Đặt lệnh nổ cho ván đang nhận cược (gid 16 Lộc Thú hoặc 12 thường; cửa 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm):
+Đặt lệnh nổ cho ván đang nhận cược (Bầu Cua 4 ô, gid 2012; cửa 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm):
 
 ```bash
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 16 --gate 4 --by hung --note "thử nổ"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 2012 --gate 4 --by hung --note "thử nổ"
 ```
 
-- Lệnh áp vào ván **đang nhận cược**; lúc khoá ván: có cược tiền thật ⇒ huỷ (lý do in ra); không ai của bàn ảo cược cửa đó ⇒ huỷ;
-  còn lại ⇒ NỔ: kết quả ván đặt theo mẫu (Lộc Thú: 3 xí ngầu + 2 cuộn cùng con; thường: 3 xí ngầu cùng con), hũ chia cho tên
-  đã hiện cược cửa đó, về mầm. Lộc Thú chỉ nhận lệnh ở ván có cuộn lưu sẵn.
+- Lệnh áp vào ván **đang nhận cược**; lúc khoá ván: không ai cược cửa đó ⇒ huỷ (lý do in ra); còn lại ⇒ NỔ: bốn ô mini-slot cùng
+  con của cửa nổ, xí ngầu không đổi; hũ chia cho mọi cược ở cửa nổ theo tiền cược (người thật nhận xu thật qua sổ cái), về mầm
+  (`THIET-KE-HU.md` §13.1).
 - Lệnh chờ ván quyết (tối đa 90 s), in **một dòng JSON**. Mã thoát: **0** đã nổ, **3** game không có hũ (hoặc hũ tắt — lý do
   trong dòng), **4** không chạy được (sai tham số, không vào được DB), **5** bị từ chối hoặc bị huỷ (lý do trong dòng), **6**
   chờ hết hạn mà ván chưa quyết (xem lại bằng `jackpot-status`).
 - Mỗi ván một lệnh. Lệnh không quyết được (ván hoàn tiền, lỗi phần hũ lúc khoá) bị huỷ ở lần khoá ván sau.
-
-**Xóc Đĩa Tứ Linh (gid 14):** chỉ phòng Hoàng Kim Long; mầm 50 tr, không trần, góp 0,5% tổng cược bàn.
-Cửa: 0 4 Đỏ, 1 3 Đỏ, 2 Chẵn, 3 3 Trắng, 4 4 Trắng, 5 Lẻ (không có Sấp Đôi). Nổ ⇒ minislot dừng 4 mặt của cửa (4 Đỏ 2, 3 Đỏ 5,
-Chẵn 6, 3 Trắng 3, 4 Trắng 4, Lẻ 1); bát (xu) KHÔNG đổi. Lệnh áp vào ván HKL đang mở (cả lúc lắc bát), cổng như trên:
-
-```bash
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 14 --gate 2 --by hung --note "thử nổ Chẵn"
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
-```
 
 **Rồng Hổ (gid 507):** mầm 50 tr, không trần, góp 6,5% tổng cược ván (người thật + bàn ảo) — chủ dự án chốt 2026-10-29 (Q7).
 - Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
