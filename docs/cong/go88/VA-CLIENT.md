@@ -1679,3 +1679,40 @@ commit, chưa build, chưa phát hành.**
 - **Ghi nhận, chưa tìm chỗ:** popup "Cảnh báo" của Go88 gọi iframe ở đường dẫn `/&enableSound=…&token=…` (thiếu `?`, 404; làn sảnh 17/12).
   Token phiên nằm trong path; Caddy của cổng không ghi access log (`deploy/portal/Caddyfile`), nên không lộ ra tệp log. Làn client tìm
   chỗ ghép URL rồi vá cùng gói.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bát Môn (5001), làn Bát Môn + Tam Hoa
+
+Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 5001), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §12 (BM2). Lead gốc 17/12:
+vào gói client X đang làm; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+- Dòng dẫn đọc ở HEAD `346b388ab` của `portal/go88-m1`. Mã game `assets/scripts/T058/` trùng Hitclub từng byte sau khi đổi tên `T###`, cùng
+  dòng (hợp đồng §0). Ô sảnh Go88 (V-BM-3 của bản hợp đồng đầu) **không làm**: lead đưa 12 khung mới của 3.27, trong đó có `batmon`, vào gói X.
+
+- **Vá V-BM-2 — lịch sử hũ rỗng làm vòng chờ treo 20 s.** Tệp `assets/scripts/T058/EightGateController.ts:374-375`.
+  - Lỗi (đọc mã): nút lịch sử hũ bật vòng chờ rồi gửi `6011` (`:1058-1062`). Nhánh `6011` chỉ mở popup khi `jpl` khác rỗng (`:374-375`), còn
+    lại không làm gì. Vòng chờ chỉ tự tắt sau 20 s (`T641/CommonPrefabsManager.ts:208-230`, `delayTime(i)`, `i` mặc định 20). Server gửi
+    `jpl: []` khi game chưa nổ hũ lần nào hoặc hũ tắt (hợp đồng §6.8) ⇒ trong 20 s đó vòng chờ phủ màn hình. Nhánh `6016` ngay trên
+    (`:369-373`) đã tắt vòng chờ khi danh sách rỗng.
+  - Vá: thay hai dòng `:374-375` bằng
+    ```ts
+            case CMD8Gate.JACKPOT_HISTORY:
+              if (n.hasOwnProperty("jpl") && n.jpl.length > 0) {
+                this.showPopupJackpotHistory(n.jpl);
+              } else {
+                CommonPrefabsManager.getInstance().hideLoading();
+                this.showMessageUtil(this.GetLocalizeString("NoDataFound", "No data found"));
+              }
+    ```
+    `CommonPrefabsManager` đã được import trong tệp (`:371` dùng nó). Khoá `NoDataFound` có sẵn trong bảng chữ của game:
+    `subgames/eightgates/_frompack/8Gates_Localization.csv:17`, cột VN "Không tìm thấy dữ liệu".
+  - **Người chơi thấy gì khác:** bấm lịch sử hũ khi chưa có lần nổ nào thì thấy ngay "Không tìm thấy dữ liệu" (trước: vòng chờ 20 s, không
+    báo gì).
+  - Cách kiểm (Preview, có đối chứng). Server Bát Môn chưa có, nên gọi thẳng hàm đã biên dịch như các vá trước (module đọc bằng
+    `window.__require`):
+    - Mở scene `EightGate` (bundle `eightgates`). Trong console:
+      `C = window.__require("EightGateController").default.instance; P = window.__require("CommonPrefabsManager").default.getInstance()`.
+    - Lượt rỗng: `P.showLoading(); C.OnReceiveMessageMiniGame(6011, null, {cmd: 6011, jpl: []})`.
+      - Đã vá: `P.loadingUI.node.active` là `false` ngay sau lời gọi; toast "Không tìm thấy dữ liệu" hiện.
+      - Đối chứng (cùng lệnh trên Preview chưa vá, hoặc bản build `6c6370ff7`): vòng chờ còn tới giây thứ 20, không toast.
+    - Lượt có dữ liệu (không được đổi): `P.showLoading(); C.OnReceiveMessageMiniGame(6011, null, {cmd: 6011, jpl: [{T: Date.now(),
+      tJpV: 50000000, rs: [3, 11, 19, 27], us: [{u: "a", b: 1000, jpV: 50000000}]}]})` ⇒ popup lịch sử hũ mở, một dòng, bốn bi màu cửa 3,
+      vòng chờ tắt — giống hệt trước vá.

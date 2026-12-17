@@ -861,3 +861,13 @@ Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-
   - K5: `case 1211` ở `T126/KenoController.ts:695-696`; khuôn Lô Đề cùng chỗ Go88 (`T590/LodeController.ts:1246`, `case 1111`);
     `ChatKenoController.ts:100-103` cùng dòng;
   - K6: `T126/KenoController.ts:69-70`, cùng dòng Go88.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bát Môn (5001), làn Bát Môn + Tam Hoa
+
+Cùng vá V-BM-2 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
+(hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §12, BM2). Lead gốc 17/12: vào gói client X; làn game không sửa repo
+client. Chưa commit, chưa build.
+- Dòng dẫn đọc ở HEAD `2deca15b2` của `portal/hitclub-m1`. `assets/scripts/T058/EightGateController.ts:374-375` và `:1058-1062`, bảng chữ
+  `subgames/eightgates/_frompack/8Gates_Localization.csv:17`: cùng dòng Go88 (hợp đồng §0, 30 tệp 0 khác).
+- Khác Go88 duy nhất: `CommonPrefabsManager` ở `T642/CommonPrefabsManager.ts`, `showLoading` `:209` (Go88 `T641/…:208`); cùng hành vi
+  tự tắt sau 20 s. Câu console của cách kiểm dùng tên lớp nên giữ nguyên.
