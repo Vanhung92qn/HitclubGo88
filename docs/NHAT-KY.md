@@ -25,6 +25,34 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `69f68988b` (gói `atLatest` + đồng hồ test của Catte), gửi gộp
+
+- **Rebase:** chỉ NHAT-KY xung đột (hai bên cùng thêm mục ở đầu). Giữ cả hai, mục Bát Môn ở trên. Golden không đổi: hai gói mới trên main
+  chỉ đổi test. `GameSwitchTests.BaseStreamSwitches` vẫn **52** (51 của main + 601).
+- **Năm bài migration của làn dọn giờ xanh khi có bộ BatMon:** đối soát chạy ở cuối luồng (`atLatest`), qua V750–V752.
+- **Chạy sau rebase** (build `--no-incremental`, 0 cảnh báo):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | Ledger `RetiredGames`, `RemoveSlotGames`, `RemoveLiveGames`, `LiveMigration`, `GameSwitch` | 81/81 |
+  | `Games.BatMon.Tests` | 38/38 |
+  | GameHost `*BatMon*` `*Composition*` `*GenerationB*` `*WireDialect*` `*PortalGame*` | 151/151 |
+  | Ledger, đủ bộ | 3077/3084, 5 bỏ qua, 2 đỏ: `AviatorClassicMigrationTests` (đỏ sẵn trên main, 2F sửa), `LobbyAutoMailTests.A_big_win…` (dưới) |
+  | Identity | 982/982 |
+  | Admin | 91/91 |
+  | Api | 154/154 |
+  | Architecture | 109/109 |
+
+- **`LobbyAutoMailTests.A_big_win…` đỏ chập chờn cả trên main, chạy riêng:**
+  - Chạy riêng lớp 5 lần mỗi bên: main `69f68988b` đỏ 2/5, nhánh này 1/5. Cùng một chỗ đỏ: `LobbyAutoMailTests.cs:143`,
+    `Assert.Single` trên `GameHistory.ReadRoundsAsync(tai.Id, since, time.GetUtcNow())` ra rỗng.
+  - Nhánh này không đổi `GameHistory.cs` hay tệp nào của thư tự động sảnh (diff với main rỗng).
+  - [SUY] Mốc `time` của bài lấy từ đồng hồ máy (`new FakeTimeProvider(DateTimeOffset.UtcNow)`), còn giờ của ván lấy từ đồng hồ DB.
+    Đồng hồ container lệch thì ván rơi ra ngoài khoảng `[since, now]`. Mục 2G đã ghi Docker lệch ~1,5 s.
+  - Mục 2G ghi bài này "chỉ đỏ ở lần chạy trọn", và lần chạy trên nhánh `test/migrate-at-latest` xanh 3/3. Cả hai là may.
+- **e2e không chạy lại.** Từ lần chạy trước (PASS hai cổng) tới giờ chỉ có: mã test của main, và việc tách danh sách asker của lệnh worker
+  `jackpot-pop` (e2e không đi qua lệnh này).
+
 ## 2026-12-17 — Bát Môn: bài hẹp "worker `jackpot-pop` phục vụ 601" (nhánh `game/batmon`, mục 5 lead)
 
 - **Việc**: lead yêu cầu một bài để đột biến bỏ `BatMonJackpotAsker` khỏi danh sách của worker phải ĐỎ. Bài chung "mọi game có hũ đều có
