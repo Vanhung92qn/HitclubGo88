@@ -22,8 +22,11 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// </summary>
 public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
 {
-    /// <summary>The migration before V772 on the branch that brought it (main's newest then).</summary>
-    private const string BeforeV772 = "20261222100000_CatteTable";
+    /// <summary>
+    /// The migration right before V772 (V771, MD5's bot settings): the rows are seeded there, and V772 is the one migration run over them
+    /// (with any a later merge puts after it).
+    /// </summary>
+    private const string JustBeforeV772 = "20261222210000_TaiXiuMd5BotSettings";
 
     private const short GameId = TaiXiuClassicGame.GameId;
 
@@ -45,7 +48,7 @@ public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
         long standing = 0;
         TestPlayer? player = null;
         await fixture.MigrateThroughWithStoresAsync(
-            BeforeV772,
+            JustBeforeV772,
             async db =>
             {
                 Assert.Equal(0L, await db.ScalarAsync<long>(

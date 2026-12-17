@@ -497,8 +497,12 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
             if (shares.Count == 0)
             {
                 // Nobody on the gate before forced: a gate-scoped game's auto-lose may strike a round whose ask could not pop for
-                // want of names, and no result was set there (the review of 2026-10-29).
-                var reason = blocked ? walletReason(gn) : (standing.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn) : Reasons.ForcedAtClose(gn);
+                // want of names, and no result was set there (the review of 2026-10-29). A set result the round's own result pops by
+                // says so: the ask did nothing, the round popped (the lead's review of 2026-12-17).
+                var reason = blocked ? walletReason(gn)
+                    : (standing.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn)
+                    : byRule is not null && ByRuleShares(byRule).Count > 0 ? Reasons.ForcedAtClosePoppedByRule(gn)
+                    : Reasons.ForcedAtClose(gn);
                 decided = await CancelAsync(connection, transaction, ask.Id, reason, cancellationToken).ConfigureAwait(false);
             }
             else
@@ -511,7 +515,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         // The round's own result (docs/THIET-KE-HU.md §13.8): only when no ask popped it — one round, one pop.
         if (decided is not { Status: JackpotPopStatus.Popped } && byRule is not null)
         {
-            var shares = JackpotShares.Split(amount, StandingOn(byRule.Gate, $"The jackpot of round {roundId} by the game's rule"));
+            var shares = ByRuleShares(byRule);
             if (shares.Count > 0)
             {
                 decided = await PopByRuleAsync(connection, transaction, gameId, roundId, gn, byRule, amount, shares, cancellationToken).ConfigureAwait(false);
@@ -526,6 +530,10 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         update.Parameters.Add(Bigint(roundId));
         await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         return decided;
+
+        // What the round's own result shares: the pool as no ask popped it (read only then — an ask that pops leaves the rule nothing).
+        IReadOnlyList<JackpotShare> ByRuleShares(JackpotByRule rule) =>
+            JackpotShares.Split(amount, StandingOn(rule.Gate, $"The jackpot of round {roundId} by the game's rule"));
 
         // Everyone on a gate: the virtual table's names and the wallets, each marked as what it is.
         IReadOnlyList<JackpotStake> StandingOn(int gate, string what)
@@ -880,6 +888,10 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         public static string WalletsAtClose(long gn) => $"Ván #{Number(gn)} có người thật vào cược sau lệnh nổ — lệnh nổ bị huỷ, không tác dụng.";
 
         public static string ForcedAtClose(long gn) => $"Ván #{Number(gn)} đã được đặt kết quả (chỉnh cầu) — lệnh nổ bị huỷ, không tác dụng.";
+
+        /// <summary>A set result the round's own result pops the jackpot by (Tài Xỉu 100, docs/THIET-KE-HU.md §13.8): the ask is not needed.</summary>
+        public static string ForcedAtClosePoppedByRule(long gn) =>
+            $"Ván #{Number(gn)} đã được đặt kết quả (chỉnh cầu) — lệnh nổ bị huỷ; ván nổ hũ theo luật, lệnh admin không cần.";
 
         public static string NobodyOnTheGate(long gn) => $"Ván #{Number(gn)} không có ai cược cửa nổ — lệnh nổ bị huỷ.";
 

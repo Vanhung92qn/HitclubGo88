@@ -238,7 +238,8 @@ public sealed partial class TaiXiuJackpotTests
 
     /// <summary>
     /// A set result of 1-1-1 over an ask on Tài: the set result comes first and cancels the ask (as ever), and the round's own result —
-    /// 1-1-1, two bets on Xỉu — pops Xiu by the rule: the cancelled ask (origin 1) and the pop (origin 2) side by side.
+    /// 1-1-1, two bets on Xỉu — pops Xiu by the rule: the cancelled ask (origin 1) and the pop (origin 2) side by side, the ask's reason
+    /// saying the round popped by the rule (a set result the rule does not pop keeps the plain one: the test of a result set after the ask).
     /// </summary>
     [Fact]
     public async Task A_set_result_of_one_one_one_cancels_the_ask_and_pops_xiu_by_the_rule()
@@ -260,7 +261,7 @@ public sealed partial class TaiXiuJackpotTests
 
         Assert.Equal("1:1:1", await db.ScalarAsync<string>($"SELECT die1 || ':' || die2 || ':' || die3 FROM game.round WHERE id = {round.Id}"));
         Assert.Equal(
-            $"1:3:1:{JackpotStore.Reasons.ForcedAtClose(round.Sid)},2:2:2:-",
+            $"1:3:1:{JackpotStore.Reasons.ForcedAtClosePoppedByRule(round.Sid)},2:2:2:-",
             await db.ScalarAsync<string>($"SELECT string_agg(gate || ':' || status || ':' || origin || ':' || coalesce(reason, '-'), ',' ORDER BY id) FROM game.jackpot_pop WHERE round_id = {round.Id}"));
         var pop = await db.ScalarAsync<long>($"SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id} AND status = 2");
         // 10,000 matched a side: 200 in, 2,000,200 half and half.
@@ -354,6 +355,88 @@ public sealed partial class TaiXiuJackpotTests
         var (reconciler, log) = Reconciler(db);
 
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.TaiXiuRulePopMatchesItsRound, pop);
+    }
+
+    /// <summary>
+    /// A pop by the rule of a game no rule pops — Tài Xỉu's moved to Bát Môn (601, a pool of its own) and to a round with no bet of Tài
+    /// Xỉu's, so neither half of the read's filter keeps it but the game's — is reported by its check alone, as a game with no such rule
+    /// (the bots' shares still add up to it; Bát Môn's own checks read their own rounds).
+    /// </summary>
+    [Fact]
+    public async Task A_pop_by_the_rule_of_a_game_no_rule_pops_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var table = await TableAsync(db);
+        var round = await table.OpenAsync();
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Xiu, 10_000);
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Xiu, 10_000);
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Tai, 20_000);
+        await table.World.MakeDueAsync(round.Id, Ct);
+        Assert.True(await table.Store.CloseAsync(table.Lease, round.Id, OneOneOne, Ct));
+        Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
+        var pop = await db.ScalarAsync<long>($"SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id} AND origin = 2");
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 601"));
+        await CorruptAsync(db, $"UPDATE game.jackpot_pop SET game_id = 601, round_id = (SELECT max(id) + 1 FROM game.round) WHERE id = {pop}");
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.bet WHERE round_id = (SELECT round_id FROM game.jackpot_pop WHERE id = {pop})"));
+        var (reconciler, log) = Reconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        AssertOnly(report, log, ReconciliationCheck.TaiXiuRulePopMatchesItsRound, pop);
+        Assert.EndsWith("(game 601, round " + (round.Id + 1) + ", side 2): no rule pops this game's jackpot", Assert.Single(report.Violations).Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A pop by the rule whose round its session detail cannot show — the crowd chunk of two names on Xỉu now names one nobody is — is
+    /// reported by its check alone, as a round that cannot be counted (no other check reads a chunk's names).
+    /// </summary>
+    [Fact]
+    public async Task A_pop_by_the_rule_whose_round_cannot_be_counted_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var table = await TableAsync(db);
+        var round = await table.OpenAsync();
+        await table.CrowdAsync(round.Id, Side.Xiu, (801, 10_000), (802, 10_000));
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Tai, 20_000);
+        await table.World.MakeDueAsync(round.Id, Ct);
+        Assert.True(await table.Store.CloseAsync(table.Lease, round.Id, OneOneOne, Ct));
+        Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
+        var pop = await db.ScalarAsync<long>($"SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id} AND origin = 2");
+        await CorruptAsync(db, $"UPDATE game.crowd_chunk SET identity_ids[1] = -1 WHERE round_id = {round.Id}");
+        var (reconciler, log) = Reconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        AssertOnly(report, log, ReconciliationCheck.TaiXiuRulePopMatchesItsRound, pop);
+        Assert.Contains(": its round cannot be counted as its session detail shows it: ", Assert.Single(report.Violations).Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A pop by the rule over a bet whose refund is gone — its round settled, the refund wiped — is reported by its check as a round that
+    /// cannot be counted (the round's own checks have their say too: only this check's line is asked for).
+    /// </summary>
+    [Fact]
+    public async Task A_pop_by_the_rule_over_a_bet_with_no_refund_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var table = await TableAsync(db);
+        var round = await table.OpenAsync();
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Xiu, 10_000);
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Xiu, 10_000);
+        await table.BetAsync(round.Id, await table.BotAsync(1_000_000), Side.Tai, 20_000);
+        await table.World.MakeDueAsync(round.Id, Ct);
+        Assert.True(await table.Store.CloseAsync(table.Lease, round.Id, OneOneOne, Ct));
+        Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
+        var pop = await db.ScalarAsync<long>($"SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id} AND origin = 2");
+        var bet = await db.ScalarAsync<long>($"SELECT min(id) FROM game.bet WHERE round_id = {round.Id} AND side = 2");
+        await CorruptAsync(db, $"UPDATE game.bet SET refund = NULL WHERE id = {bet}");
+        var (reconciler, _) = Reconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        var violation = Assert.Single(report.Violations, v => v.Check == ReconciliationCheck.TaiXiuRulePopMatchesItsRound);
+        Assert.Equal(pop, violation.Subject);
+        Assert.EndsWith($": its round cannot be counted, its bet {bet} has no refund written", violation.Detail, StringComparison.Ordinal);
     }
 
     // One face, again and again.
