@@ -251,6 +251,39 @@ Mục mới nhất ở trên cùng.
   `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s, trước quyết toán T + 19 s) và `23005` bật lại (`:178-180`)
   ⇒ nhãn 3012 không chạy sớm, không cần vá client. Chỉ câu chữ hợp đồng 3012 sai; lead sửa trên main (`dad0da394`).
 
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B1–B3: luật thuần, V750, kho ván; đổi mã 5001 → 601
+
+Mục này ghi bù khi làm B8: lúc làm B1–B3 chỉ ghi vào commit, chưa ghi nhật ký (CLAUDE.md §6.3). Chi tiết đầy đủ ở các commit dẫn dưới.
+
+- **B1 — luật thuần `Games.BatMon`** (`62d4513b1`; chỉ phụ thuộc `Platform.Core`):
+  - 4 bánh × 8 cửa. Ván thường không bao giờ ra 4 bánh cùng cửa (mẫu nổ, chỉ do lệnh admin), nên có 4.088 kết quả đều nhau.
+  - Mỗi bánh một ô X2, rút lúc đóng. Trả = cược × (1 + đếm): bánh dừng ở cửa đếm 1, dừng đúng ô X2 đếm 2 (bảng A, lead 17/12).
+  - Bài vét cạn ghim đúng phân số, không lấy mẫu: 1141/1168 trên mọi kết quả và mọi lần rút X2; 267/292 khi cửa không có X2; 607/584 nếu
+    biết X2 trước khi cược (lý do rút X2 lúc đóng).
+  - Đột biến, đều đỏ: bỏ vốn khỏi tiền trả (12 bài); X2 đếm 3 (9); không rút lại mẫu nổ (2); auto thua chọn kết quả trả nhiều nhất (2); rút
+    X2 bỏ cửa 7 (1); trần cửa 100.000.001 (2).
+- **B2 — V750** (`72ddbb96d`):
+  - bảng `game.batmon_round`, `batmon_round_player`, `batmon_bet`, `batmon_result_override`;
+  - AK 77 `BatMonRoundEscrow`, RK 39 `BatMonRound`;
+  - công tắc 601 **đóng**, lease, hũ (mầm 50.000.000, 100 phần vạn, không trần);
+  - `CHECK`: kết quả và X2 ghi một lần lúc đóng, đúng bánh; mẫu nổ khi và chỉ khi ván có lệnh nổ đã nổ;
+  - trigger chỉ khẳng định bất biến; quyền theo cột cho vai runtime.
+  - Bài schema 9/9. Đột biến V750, đều đỏ: cờ nổ không kiểm lệnh nổ; X2 không kiểm; kết quả sửa được sau khi đóng; tiền trả không chặn trần;
+    thứ tự bánh tự do; cược sau khi đóng; mốc kết thúc dời tự do.
+  - 🔴 B2 chỉ chạy test của game và migration. Ba bài ở chỗ khác đỏ ngầm từ đây: `JackpotPopAdminSwitch` (B6 sửa), `ReconciliationClaims`
+    và `ReconciliationSnapshot` (B7 sửa).
+- **B3 — kho ván `BatMonRoundStore`** (`c56379907`, khuôn Keno 2415):
+  - lease theo epoch; mở ván theo lịch 22/25/43 s, ván nổ thêm 5 s;
+  - yêu cầu cược (`6002` một cửa, `6010` nhiều cửa) nhận cả hoặc từ chối cả, khoá `request_id`; gửi lại khi kết quả không rõ thì cùng khoá;
+  - đóng trong MỘT giao dịch: rút X2 trước, rồi cần gạt theo thứ tự (kết quả đặt → lệnh nổ → auto thua dưới X2 vừa rút → rút đều), mỗi cần
+    gạt sau một savepoint;
+  - quyết toán một giao dịch sổ bằng `RoundRules.Settle`, sau phần suất hũ (`JackpotStore.PayWalletSharesAsync`); ký quỹ, vị thế và cược
+    lệch nhau thì không trả gì (`BatMonEscrowMismatchException`);
+  - huỷ-hoàn ván đã khoá.
+  - `BatMonRoundStoreTests` 29/29. 14 đột biến, đều đỏ (danh sách trong commit).
+- **Đổi mã 5001 → 601** (`1b05349bd`): theo luật lead trên main (`3a49ae8c6`), họ mới lấy số 601–999. 5001 vượt `PoolNumber.MostGames` (4096)
+  và `HouseRoomId.LastGameId` (4700). V750 chưa lên main nên sửa tại chỗ. AK 77 và RK 39 giữ nguyên.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2F (làn 2A+2B): bỏ Bầu Cua Lộc Thú (16) và thường (12), Xóc Đĩa Tứ Linh (14) và thường (9), Lô Đề Nhanh (303), Aviator Sun Phụng (506) — V735
 
 Nhánh `clean/2f`, trên main `1e3ba8c4a` (đã có 2A–2D, 2G, bản vá `StagedClock`, `atLatest` của fixture và Catte 603). Commit V735 `ca1489fbf`, tài liệu `eba8b5e27`,
