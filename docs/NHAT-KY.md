@@ -121,6 +121,7 @@ Mục mới nhất ở trên cùng.
   - `XocDiaChatStoreTests` "phòng thứ bảy" (room 6) nay hợp lệ với 2009 ⇒ đổi thành room 10.
 - **Còn lại:** gói 2 (khách ảo ở bốn phòng nhà cái: đỉnh Long 18, Hổ 10, Sư 12, Phụng 567; bỏ khách ở bàn), gói 3 (hũ Phụng: đề xuất phân
   phối slot có số trước khi viết mã). Client: gỡ VX-2, VX-3 (làn Client gói X). Công tắc 2009 vẫn theo lead.
+
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C1: hộp thư Hitclub/Go88 (năm lời gọi `/api/inbox/*`) và chuông thư trên socket bài
 
 - **Việc gì:** phiếu C "sảnh đời B" (lead duyệt plan 18/12, thứ tự C1 → C3a → C2a; C2b, C3b là phiếu sau). C1 mở hộp thư cho hai cổng đời B:
