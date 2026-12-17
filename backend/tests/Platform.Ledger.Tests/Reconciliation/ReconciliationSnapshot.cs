@@ -349,7 +349,7 @@ ad614b257929 SELECT r.id,
 0fadee5ec411 SELECT coalesce(p.round_id, b.round_id),
 72ef81956535 SELECT r.id,
 28fd114869e8 SELECT r.id,
-fa4beb7beb73 SELECT r.id, r.gn, r.solo, r.dealer_cards FROM game.xidach_round AS r
+ee9f52fd88bb SELECT r.id, r.gn, r.dealer_cards FROM game.xidach_round AS r
 6ea8abf5b657 SELECT r.id,
 78c1d860d814 SELECT x.round_id,
 77d489164f9e SELECT s.id,

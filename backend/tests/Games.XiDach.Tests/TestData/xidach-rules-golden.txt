@@ -1,6 +1,5 @@
 cards AC 2C 3C 4C 5C 6C 7C 8C 9C MC JC QC KC AR 2R 3R 4R 5R 6R 7R 8R 9R MR JR QR KR AH 2H 3H 4H 5H 6H 7H 8H 9H MH JH QH KH AB 2B 3B 4B 5B 6B 7B 8B 9B MB JB QB KB
 hand best 21 most 5 playerAge 16 dealerAge 15 overPointFrom 28
-solo hands 3
 aces 2:10/11 3:1/10 4:1/1 5:1/1
 autoDraw least 16 most 21
 dealerPlan checksAloneFrom 3 drawsOnAtMost 16 mostDraws 3
@@ -13,10 +12,6 @@ clock result 00:00:02 end 00:00:01
 clock start 00:00:02 endBetting 00:00:01 hostLead 00:00:02 hostWithoutPlan 00:00:03 finish 00:00:05 finishDoubleLoss 00:00:06.5000000
 clock deal 1:refused 2:00:00:03 3:00:00:03.6000000 4:00:00:04.2000000 5:00:00:04.8000000 6:00:00:05.4000000 7:refused
 clock step Reveal:00:00:01 Draw:00:00:01.5000000 Check:00:00:02 CheckAll:00:00:00
-solo clock turn 00:00:15 afterDraw 00:00:02.5000000 afterStand 00:00:00.5000000
-solo clock start 00:00:01 endBetting 00:00:00.5000000 hostLead 00:00:01.3000000 hostWithoutPlan 00:00:02.3000000 finish 00:00:03 finishDoubleLoss 00:00:04.5000000
-solo clock deal 1:refused 2:00:00:01.5499999 3:00:00:01.8500000 4:00:00:02.1500000 5:00:00:02.4499999 6:00:00:02.7500000 7:refused
-solo clock drawMost 0:refused 1:00:00:23.5000000 2:00:00:47 3:00:01:10.5000000 4:refused 5:refused
 two AC 7691d2e5748227c6
 two 2C 6d17df0b47aef956
 two 3C c3fcf2802f10c049
@@ -399,11 +394,6 @@ bets 16 2c95cef1ae9ffbc5
 bets 17 512d003c107e5938
 bets 18 4af839a43beb8c4b
 bets 19 a5711d9aa47f42fb
-solo bets 0 df01269836fa3b32
-solo bets 1 538d0e6dc91958b5
-solo bets 2 5b9f7fdc9bdfaf76
-solo bets 3 a7dcf624a0bef488
-solo bets 4 d5638b5e86155dad
 rounds 0-39 690c962121e4634c
 rounds 40-79 f488c3a05871e988
 rounds 80-119 aee69c6e7939021e
@@ -904,131 +894,6 @@ rounds 19840-19879 f1a6c6c11d1f4870
 rounds 19880-19919 2cb2d59986214c65
 rounds 19920-19959 1b2227458e5e38bd
 rounds 19960-19999 fa42c01ed476f39d
-solo rounds 0-39 ddab4805bc7adcf5
-solo rounds 40-79 747759b97ad8e678
-solo rounds 80-119 e7c1f4d86f5621b2
-solo rounds 120-159 9d0d6ee75b162bb4
-solo rounds 160-199 e83950de43852838
-solo rounds 200-239 52f7ea8aca4a9909
-solo rounds 240-279 98742c32e4f16077
-solo rounds 280-319 84eefd6da28d8812
-solo rounds 320-359 4a677e8e21c38a5d
-solo rounds 360-399 8add96acf341dae4
-solo rounds 400-439 73e23dde4b73c2e0
-solo rounds 440-479 ada4914e2f36339a
-solo rounds 480-519 0df9a082c0cfa170
-solo rounds 520-559 ef94237ccbc648b5
-solo rounds 560-599 33ece230df562041
-solo rounds 600-639 7c62f4710a579184
-solo rounds 640-679 70cbc1c3fe983a9e
-solo rounds 680-719 84403b82a2673484
-solo rounds 720-759 26a37a212dcc225a
-solo rounds 760-799 d32c3b3031dd88a8
-solo rounds 800-839 4d8afe1e2084f0c6
-solo rounds 840-879 92064b330c61b409
-solo rounds 880-919 3af415fac2d92b02
-solo rounds 920-959 0f5a09287b822215
-solo rounds 960-999 55d460b6be4a51c2
-solo rounds 1000-1039 2ba90d99b84df1a7
-solo rounds 1040-1079 634aa05face87fac
-solo rounds 1080-1119 14311f3a1eca91cd
-solo rounds 1120-1159 d6e127a52129fae0
-solo rounds 1160-1199 7b44649d752e38a0
-solo rounds 1200-1239 3cf1c2f10a67ff8f
-solo rounds 1240-1279 2eaeda33b399c187
-solo rounds 1280-1319 a23a0e7ab81df028
-solo rounds 1320-1359 ac6850eaa06bad94
-solo rounds 1360-1399 cddc981b06bfd12f
-solo rounds 1400-1439 b128bce74c6e482d
-solo rounds 1440-1479 4583becb721c504c
-solo rounds 1480-1519 a23d4d6bebb50f35
-solo rounds 1520-1559 1c8bfefe8812ea6a
-solo rounds 1560-1599 30d86e3b7d6d9821
-solo rounds 1600-1639 56f9001a3b2f2d1f
-solo rounds 1640-1679 6612d738ce090a95
-solo rounds 1680-1719 1dfc05a096f6abb3
-solo rounds 1720-1759 27b4bb4e08278abd
-solo rounds 1760-1799 8d32b25b5dd37d39
-solo rounds 1800-1839 670b7bb6a20bb19f
-solo rounds 1840-1879 bcb19a1b0b4fcc6d
-solo rounds 1880-1919 791bba2ceae8e279
-solo rounds 1920-1959 20f5e2cb992957d6
-solo rounds 1960-1999 642a21acd9f9fd0c
-solo rounds 2000-2039 899abd82d3ddaed8
-solo rounds 2040-2079 7550f58ff089b2ef
-solo rounds 2080-2119 d4a362977afe9d5b
-solo rounds 2120-2159 184455934db4fb87
-solo rounds 2160-2199 1a9c8566643daebf
-solo rounds 2200-2239 38ac52f03585f952
-solo rounds 2240-2279 c125e1458080494c
-solo rounds 2280-2319 9f2340b7009c6786
-solo rounds 2320-2359 46b301b66e620c1c
-solo rounds 2360-2399 644e59830ea867e1
-solo rounds 2400-2439 72d64bd2c6db1eb3
-solo rounds 2440-2479 63c9d3fb27419ef7
-solo rounds 2480-2519 0ea04e49cf322822
-solo rounds 2520-2559 45277d7a8f794605
-solo rounds 2560-2599 f9d3488f6ab491bc
-solo rounds 2600-2639 ea64b6fef8613b80
-solo rounds 2640-2679 dfb3e562b99921e1
-solo rounds 2680-2719 c71e579b4179ac7c
-solo rounds 2720-2759 a444d6d9cec4f6de
-solo rounds 2760-2799 51fff6fb9f915bfb
-solo rounds 2800-2839 a0ab8971de174fe8
-solo rounds 2840-2879 3a9c6c174299afc6
-solo rounds 2880-2919 5f204c13bd24589b
-solo rounds 2920-2959 30fbe95f70e0b4b4
-solo rounds 2960-2999 b45e1eebffe9a122
-solo rounds 3000-3039 8ffd53cb73b9c7af
-solo rounds 3040-3079 340312282417bd65
-solo rounds 3080-3119 96b432df165e6b5b
-solo rounds 3120-3159 68621f176ae81565
-solo rounds 3160-3199 af073e7accfed213
-solo rounds 3200-3239 ef68558bd8eefd7d
-solo rounds 3240-3279 63546a491058c1f9
-solo rounds 3280-3319 576deed5871b0eac
-solo rounds 3320-3359 b60a298115c08efe
-solo rounds 3360-3399 f4b1a646a7b960c0
-solo rounds 3400-3439 fe536a985af55296
-solo rounds 3440-3479 b999378bead15eea
-solo rounds 3480-3519 bfa461f6552daf38
-solo rounds 3520-3559 95704358063b444f
-solo rounds 3560-3599 1256644d3ccbe332
-solo rounds 3600-3639 632796f583b55070
-solo rounds 3640-3679 5016aadede822459
-solo rounds 3680-3719 b535e2597751a726
-solo rounds 3720-3759 86ffcf3b668bfbca
-solo rounds 3760-3799 322de1913fd30a4a
-solo rounds 3800-3839 04d311ff2345a410
-solo rounds 3840-3879 7433d43b2d2bb4b7
-solo rounds 3880-3919 84d77686cea87894
-solo rounds 3920-3959 37005a1f1cca948e
-solo rounds 3960-3999 b1d74771d999f8c6
-solo rounds 4000-4039 8e6e78a0e6475880
-solo rounds 4040-4079 52b83730ff8fc3f9
-solo rounds 4080-4119 931777f02bf111bc
-solo rounds 4120-4159 59ca6762a115e9c7
-solo rounds 4160-4199 b58c13e175075b43
-solo rounds 4200-4239 9600ef514494970e
-solo rounds 4240-4279 77831314566f618d
-solo rounds 4280-4319 5cf184992c3e1549
-solo rounds 4320-4359 0576d9cb4428da4c
-solo rounds 4360-4399 25f2266705fb6c77
-solo rounds 4400-4439 228333574885b79b
-solo rounds 4440-4479 3320f3a209f649d2
-solo rounds 4480-4519 27bb0aeb3308597e
-solo rounds 4520-4559 bd0e5cd27806bd39
-solo rounds 4560-4599 9c7d078995a4e7ff
-solo rounds 4600-4639 6c659993e9d15741
-solo rounds 4640-4679 86cedd71443747e1
-solo rounds 4680-4719 5599e7c106dfabe9
-solo rounds 4720-4759 fd712a89af3e7558
-solo rounds 4760-4799 934e3de1802367b3
-solo rounds 4800-4839 67548f3f37519a61
-solo rounds 4840-4879 725d1d2f1eed972e
-solo rounds 4880-4919 9774fa60b66c4811
-solo rounds 4920-4959 08e78186760bf8b2
-solo rounds 4960-4999 34c6a56d01455160
 levers deal 0 ecce49d0bf7a75c5
 levers deal 1 d57e9be3509d2438
 levers round 0 25bee215de9bab83
@@ -1049,4 +914,3 @@ guests 1 bee432924bfe53bd
 guests 2 64c7ae0872af4d54
 guests 3 99cb72744ba008cd
 seen KeepForDoubleLoss 1516, Lose 39112, LoseDouble 1194, NeedsMainBet 2762, NotEnoughMoney 1154, OwnHand 1403, TargetHasNoMainBet 1303, Tie 6854, TooLarge 3629, TooSmall 1259, Win 25969, WinDouble 1367, autoDrawInRound 13417, autoDrawRefused 4, autoDrawTarget 6, autoDrew 6556, autoDrewNothing 5444, autoLose 12, betNoChange 5010, betTaken 1964, dealerBlackjack 967, dealerBusted 5136, dealerDoubleAces 96, dealerFiveCards 373, dealerNatural 1063, dealerPair 1187, dealerPoint 13428, guestDraws 974, guestStands 3026, handBlackjack 3673, handBusted 13879, handDoubleAces 342, handFiveCards 1029, handOverPoint 1001, handPair 4385, handPoint 54572, handUnderage 13095, kindBlackjack 128, kindBusted 16543, kindDoubleAces 12, kindFiveCards 1026, kindOverPoint 25422, kindPoint 19521, leverDraws 60, leverDrawsNone 156, leverFirstTwo 62, leverFirstTwoNone 18, public 20000, showdownLose 21646, showdownLoseDouble 3984, showdownRefused 10234, showdownTie 7642, showdownWin 9443, showdownWinDouble 4651, stepCheck 28909, stepCheckAll 16725, stepDraw 16947, stepReveal 18937, withCrosses 14136, withGuests 10714
-solo seen DealerPairOnHandZeroOnly 677, KeepForDoubleLoss 201, Lose 5427, LoseDouble 109, NeedsMainBet 339, NeedsMiddleHand 94, NoSuchHand 1869, NotEnoughMoney 165, OwnHand 95, TargetHasNoMainBet 85, Tie 889, TooLarge 416, TooSmall 152, Win 3362, WinDouble 175, autoDrawInRound 2230, betNoChange 678, betTaken 229, dealerBlackjack 250, dealerBusted 1167, dealerDoubleAces 16, dealerFiveCards 71, dealerNatural 266, dealerPair 284, dealerPoint 3496, handBlackjack 486, handBusted 1968, handDoubleAces 40, handFiveCards 135, handOverPoint 181, handPair 596, handPoint 7152, handUnderage 2005, solo 5000, stepCheck 3757, stepCheckAll 3477, stepDraw 3930, stepReveal 4734
