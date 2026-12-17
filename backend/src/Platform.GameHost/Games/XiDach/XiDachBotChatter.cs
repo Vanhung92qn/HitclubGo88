@@ -77,13 +77,13 @@ internal sealed partial class XiDachBotChatter
         _options.Enabled && (knobs is null ? _options.ChatEnabled : knobs.Visible && (knobs.ChatOn ?? _options.ChatEnabled));
 
     /// <summary>
-    /// A public table as the narrator just read it, at the database's <paramref name="now"/>: the guests seated now, the bets that show by now
+    /// A table as the narrator just read it, at the database's <paramref name="now"/>: the guests seated now, the bets that show by now
     /// (a call may follow), the results once told (a reaction may follow). Lines wait for <see cref="Due"/>.
     /// </summary>
     public void Saw(XiDachTableRead read, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(read);
-        if (!On(Knobs) || read.Table.Solo)
+        if (!On(Knobs))
         {
             return;
         }
@@ -117,14 +117,13 @@ internal sealed partial class XiDachBotChatter
                     var results = XiDachRoundStore.SettlementOf(round).Results;
                     foreach (var bet in round.GuestBets.Where(bet => talk.Present.ContainsKey(bet.PlayerId)))
                     {
-                        var key = new HandKey(bet.PlayerId, 0);
-                        if (!results.TryGetValue(key, out var result) || XiDachRoundStore.ShownNet(bet.Amount, result) == 0
+                        if (!results.TryGetValue(bet.PlayerId, out var result) || XiDachRoundStore.ShownNet(bet.Amount, result) == 0
                             || !talk.Reacted.Add(bet.PlayerId) || _random.Next(100) >= ReactionChance)
                         {
                             continue;
                         }
 
-                        var hand = round.Hands.Single(row => row.Key == key).Hand;
+                        var hand = round.Hands.Single(row => row.PlayerId == bet.PlayerId).Hand;
                         talk.Waiting.Add(new Waiting(
                             now + Delay(ReactionDelay), bet.PlayerId, XiDachChatComposer.Result(result, hand.Kind, hand.IsUnderage(Hand.PlayerAge), _random)));
                     }

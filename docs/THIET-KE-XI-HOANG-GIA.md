@@ -4,6 +4,12 @@ luật và tham số (§4), đường tiền (§6), can thiệp admin (§18), kh
 sảnh và người kể cc30 ở đây là lịch sử. Hợp đồng dây của 422: [`lich-su/HOP-DONG-XI-HOANG-GIA.md`](lich-su/HOP-DONG-XI-HOANG-GIA.md) (viết tắt client
 ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
+> **Bàn solo đã gỡ ở 2D-solo** (gói dọn 2D-solo, V737, 2026-12-17): họ Xì Dách chỉ còn bàn chung, mỗi người một tay (khoá theo id
+> người chơi; `HandKey`, `XiDachTableKind`, `SoloLimits`, `ConfirmBetsAsync`, `OpenNextSoloAsync`, `EndSoloTurnAsync`, các thời lượng solo
+> đều bỏ) — §0 và §1 phần bàn solo, R12, các hàng bàn solo của §4.3 (mức, thời lượng, Q17), lượt tay `cpl` của §7.2, §7.5, ảnh
+> `table_solo.webp` của trang admin. V737 chặn mọi dòng solo mới. Lược đồ (§5) chưa đổi: cột `solo`, `kind`, `owner_id`, `turn_hand`,
+> `turn_ends_at`, `hand_no` (luôn 0, vẫn nằm trong khoá chính / UNIQUE) và các CHECK của V260 chờ bước 4 (`KE-HOACH-DON-SUNWIN.md`).
+
 **Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, bản, dùng lại gì · 3 Kiến trúc · 4 Luật và tham số · 5 Lược đồ · 6 Đường tiền ·
 7 Người lái, đồng hồ, người kể, sảnh, bàn · 8 🔴 Lá úp · 9 Đối soát, P7b, vận hành · 10 Vá client · 11 Kiểm chứng · 12 Plan ·
 13 Câu hỏi cho chủ dự án · 14 Tệp dùng chung · 15 Rủi ro · 16 Thuật ngữ đề xuất
@@ -106,7 +112,7 @@ phụ thuộc — rồi lộ dần theo lịch (§7.3).
 | R9 | **Cái Đôi** = hai lá đầu nhà cái là đôi; **Con Đôi** = hai lá đầu của tụ là đôi; **đôi = cùng hạng** (Q8: cùng điểm ⇒ hoàn 210 %) | IMG1, IMG2; [TÍNH] |
 | R10 | Tụ phụ chỉ khi đã có tụ chính; đánh biên chỉ vào người đã có tụ chính; không hoàn tác cược | IMG1 |
 | R11 | Chống non: gần hết giờ rút mà < 16 ⇒ hệ thống tự rút tới ≥ 16; đã tự rút thì người chơi không rút được (`0039`); bàn solo luôn bật | IMG4, IMGS |
-| R12 | Bàn solo: luật + tỷ lệ như bàn chung; "Bắt đầu" chia ngay; "Ván mới" chơi ngay, bỏ hoạt cảnh | IMGS |
+| R12 | (đã gỡ ở 2D-solo) Bàn solo: luật + tỷ lệ như bàn chung; "Bắt đầu" chia ngay; "Ván mới" chơi ngay, bỏ hoạt cảnh | IMGS |
 | R13 | Tối đa 5 lá mỗi tay; 21 điểm, Xì Bàng/Xì Dách, Ngũ Linh, Quắc ⇒ tay tự dừng | client 5 ô lá (CM:197, 660); suy từ luật |
 
 ### 4.2 Luật — chỗ ảnh chưa nói (đề xuất, chờ duyệt §13)
@@ -136,16 +142,16 @@ Hệ quả (đặt vào `Games.XiDach.Showdown`, ghim bằng bảng vét cạn):
 | Hạng mục | Đề xuất | Lý do |
 |---|---|---|
 | Bàn chung (Q12) | **3 hạng × 2 bàn = 6 bàn, 5 ghế**: mức cược 1.000 / 100.000 / 1.000.000 · tiền vào bàn 2.000 / 200.000 / 2.000.000 · tụ chính tối đa 200.000 / 20.000.000 / 200.000.000 · tụ phụ, đánh biên tối đa mỗi cửa = 1/10 tụ chính tối đa | ba nền hàng sảnh của client đúng ba mức "tiền vào bàn" 2K/200K/2M (RI:22-24); tiền vào bàn = 2 × mức cược = đủ một cược nhỏ nhất + dự trữ chung gấp đôi; tối đa = 100 × tiền vào bàn = nhãn ẩn của client (`maxBet`), hạng cao = "Tối đa 200M" của ảnh bàn solo |
-| Bàn solo | mỗi người một bàn (server tạo khi cần, giữ lại); tụ chính 1.000 – 200.000.000 mỗi tay (`pt` = `"1:200000"`); tiền vào 2.000 | ảnh IMGS "Tối đa 200M" |
+| Bàn solo (đã gỡ ở 2D-solo) | mỗi người một bàn (server tạo khi cần, giữ lại); tụ chính 1.000 – 200.000.000 mỗi tay (`pt` = `"1:200000"`); tiền vào 2.000 | ảnh IMGS "Tối đa 200M" |
 | Phỉnh `rob` | mặc định client (1K…50M); server tự kiểm tối thiểu/tối đa | CFG:311 |
 | Phế | **0 %** — biên nằm trong luật | như Blackjack |
 | Bộ bài | **1 bộ 52 lá, mới mỗi ván**, rút lúc cần, RNG mật mã | ảnh "bộ bài tây 52 lá"; ván độc lập |
 | Thời lượng bàn chung (Q13) | 0 = 2 s · 4 = **15 s** (ảnh) · 5 = 1 s · 6 = `0,2(2N−1)+0,7` + 0,5 s · 7 = **25 s** (đủ 12,2 s nặn + nghĩ + rút; mọi tay xong ⇒ kết thúc sớm theo §7.3) · 8 = theo kế hoạch nhà cái (§7.3) · 9 = 3,5 s · 10 = 5 s (+1,5 s nếu có thua x2) · 11 = 1 s | hợp đồng §7 (thời lượng tối thiểu client) |
-| Thời lượng bàn solo | cược tới 15 s hoặc "Bắt đầu"; mỗi tay 15 s (`cpl`); 8–11 như bàn chung; "Ván mới" bỏ phần còn lại của 10–11 | IMGS |
+| Thời lượng bàn solo (đã gỡ ở 2D-solo) | cược tới 15 s hoặc "Bắt đầu"; mỗi tay 15 s (`cpl`); 8–11 như bàn chung; "Ván mới" bỏ phần còn lại của 10–11 | IMGS |
 | Chống non (Q14) | bàn chung: theo cài đặt người chơi (mặc định tắt như client `adc` `""`), điểm 16; tự rút khi còn **6 s** (đủ 3 lá × 2 s hoạt cảnh); bàn solo: luôn bật, hết giờ tay mà < 16 ⇒ tự rút rồi dằn | IMG4, IMGS; PCS:187 |
 | Không cược (Q15) | ngồi mà không tụ chính: 2 ván ⇒ `le.wnb` (cảnh báo "sau 3 ván nữa"); 5 ván ⇒ `ep 0027` + `ltb` về sảnh; bàn solo như vậy | CFG:305 |
 | Đánh biên (Q16) | chỉ cần **người bị đánh** đã có tụ chính (ván này, cùng bàn); người đánh **không** cần tụ chính của mình | IMG1 ("các tụ CON ĐÔI của người chơi khác"); client chỉ chặn theo người bị đánh |
-| Bàn solo (Q17) | tay Trái/Phải cần tay Giữa có tụ chính; Cái Đôi chỉ ở tay Giữa (client gắn cửa 4 vào tay Giữa); Con Đôi mỗi tay; thứ tự rút Giữa → Trái → Phải | GS:342-389; `pac` cho phép từng tay |
+| Bàn solo (Q17, đã gỡ ở 2D-solo) | tay Trái/Phải cần tay Giữa có tụ chính; Cái Đôi chỉ ở tay Giữa (client gắn cửa 4 vào tay Giữa); Con Đôi mỗi tay; thứ tự rút Giữa → Trái → Phải | GS:342-389; `pac` cho phép từng tay |
 
 ### 4.4 Chiến lược nhà cái (Q9) — thuần, tất định, **chỉ dùng thứ nhà cái thật nhìn thấy** (số lá của từng tụ)
 
@@ -268,7 +274,7 @@ lật mọi tụ (kèm `winLose`); pha 8 chỉ mở màn; rồi 9–11. **Kết 
   cược sống ⇒ người lái đóng.
 - "Phòng luôn chạy": bàn chung đầu tiên luôn mở ván kể cả không ai (ván không cược đi 4→5→0) để `game-probe` thấy game chạy (khuôn Blackjack).
 
-### 7.5 Bàn solo
+### 7.5 Bàn solo (đã gỡ ở 2D-solo)
 Mỗi người một dòng `xidach_table` kind 2 (tạo lần đầu, giữ lại). Ván chỉ mở khi chủ bàn đang ngồi. Pha cược: `bcs` = `st:nt` (15 s); `ac` có `cb`
 khi đã có tụ chính ⇒ `confirm-bet` kết thúc pha cược ngay (M4 sớm). Sau quyết toán: `ac` có `png` ⇒ `private-next-game` mở ván mới ngay
 (bỏ phần còn lại của 10–11; client chuyển 10→11→0 hoặc 10→0 đều hợp lệ). Không cược 5 ván ⇒ `0027` (hợp đồng §5.7).

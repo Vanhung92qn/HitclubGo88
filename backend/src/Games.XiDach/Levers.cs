@@ -238,10 +238,10 @@ public static class AutoLose
         ArgumentNullException.ThrowIfNull(hands);
         ArgumentNullException.ThrowIfNull(guests);
         var fixedAt = hands
-            .Select(h => h with { DealerCount = Hand.Of(h.Cards).IsNatural ? 2 : plan.CheckedAt[h.Key] })
+            .Select(h => h with { DealerCount = Hand.Of(h.Cards).IsNatural ? 2 : plan.CheckedAt[h.PlayerId] })
             .ToList();
         var guestsFixedAt = guests
-            .Select(g => g with { DealerCount = Hand.Of(g.Cards).IsNatural ? 2 : plan.CheckedAt[g.Key] })
+            .Select(g => g with { DealerCount = Hand.Of(g.Cards).IsNatural ? 2 : plan.CheckedAt[g.PlayerId] })
             .ToList();
         return Settlement.Settle(plan.DealerCards, fixedAt, guestsFixedAt, dealerPairs, crosses).HouseNet;
     }

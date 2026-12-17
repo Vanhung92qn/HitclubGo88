@@ -16,11 +16,11 @@ public enum DealerStepKind
     CheckAll = 4,
 }
 
-/// <summary>One step: what, with how many dealer cards after it, the card drawn (a draw), the hands checked (a check).</summary>
-public sealed record DealerStep(DealerStepKind Kind, int DealerCount, Card? Card, IReadOnlyList<HandKey> Hands);
+/// <summary>One step: what, with how many dealer cards after it, the card drawn (a draw), the players whose hands it checks (a check).</summary>
+public sealed record DealerStep(DealerStepKind Kind, int DealerCount, Card? Card, IReadOnlyList<long> Players);
 
 /// <summary>A hand the dealer has to check, as the dealer sees it: whose, and how many cards — never which (THIET-KE §4.4).</summary>
-public sealed record OpenHand(HandKey Key, int CardCount);
+public sealed record OpenHand(long PlayerId, int CardCount);
 
 /// <summary>
 /// The dealer's turn, decided once, when the players are done (docs/THIET-KE-XI-HOANG-GIA.md §4.4, owner 2026-11-06 Q9): turn the two cards
@@ -37,7 +37,7 @@ public sealed class DealerPlan
     /// <summary>Past its age, the dealer draws again while it has at most this, and hands are left to check.</summary>
     public const int DrawsOnAtMost = 16;
 
-    private DealerPlan(IReadOnlyList<Card> dealerCards, IReadOnlyList<DealerStep> steps, IReadOnlyDictionary<HandKey, int> checkedAt)
+    private DealerPlan(IReadOnlyList<Card> dealerCards, IReadOnlyList<DealerStep> steps, IReadOnlyDictionary<long, int> checkedAt)
     {
         DealerCards = dealerCards;
         Steps = steps;
@@ -50,8 +50,8 @@ public sealed class DealerPlan
     /// <summary>The turn, step by step: a reveal first, then draws and checks, a "check all" last when hands are left.</summary>
     public IReadOnlyList<DealerStep> Steps { get; }
 
-    /// <summary>For each hand, how many of the dealer's cards there were when the dealer checked it: what its result is fixed against.</summary>
-    public IReadOnlyDictionary<HandKey, int> CheckedAt { get; }
+    /// <summary>For each hand, by its player, how many of the dealer's cards there were when the dealer checked it: what its result is fixed against.</summary>
+    public IReadOnlyDictionary<long, int> CheckedAt { get; }
 
     public static DealerPlan Make(IReadOnlyList<Card> firstTwo, IReadOnlyList<OpenHand> hands, Func<IReadOnlyList<Card>, Card> nextCard)
     {
@@ -69,13 +69,13 @@ public sealed class DealerPlan
             throw new ArgumentException("A dealer's natural ends the round at the deal: it has no turn.", nameof(firstTwo));
         }
 
-        if (hands.Select(h => h.Key).Distinct().Count() != hands.Count || hands.Any(h => h.CardCount is < 2 or > Hand.MostCards))
+        if (hands.Select(h => h.PlayerId).Distinct().Count() != hands.Count || hands.Any(h => h.CardCount is < 2 or > Hand.MostCards))
         {
             throw new ArgumentException("Each open hand once, with 2 to 5 cards.", nameof(hands));
         }
 
         var steps = new List<DealerStep> { new(DealerStepKind.Reveal, 2, null, []) };
-        var checkedAt = new Dictionary<HandKey, int>();
+        var checkedAt = new Dictionary<long, int>();
         if (hands.Count == 0)
         {
             return new DealerPlan([.. dealer.Cards], steps, checkedAt);
@@ -98,8 +98,8 @@ public sealed class DealerPlan
         {
             foreach (var alone in left.Where(h => h.CardCount >= ChecksAloneFrom).ToList())
             {
-                steps.Add(new DealerStep(DealerStepKind.Check, dealer.Cards.Count, null, [alone.Key]));
-                checkedAt[alone.Key] = dealer.Cards.Count;
+                steps.Add(new DealerStep(DealerStepKind.Check, dealer.Cards.Count, null, [alone.PlayerId]));
+                checkedAt[alone.PlayerId] = dealer.Cards.Count;
                 left.Remove(alone);
             }
 
@@ -111,10 +111,10 @@ public sealed class DealerPlan
 
         if (left.Count > 0)
         {
-            steps.Add(new DealerStep(DealerStepKind.CheckAll, dealer.Cards.Count, null, [.. left.Select(h => h.Key)]));
+            steps.Add(new DealerStep(DealerStepKind.CheckAll, dealer.Cards.Count, null, [.. left.Select(h => h.PlayerId)]));
             foreach (var hand in left)
             {
-                checkedAt[hand.Key] = dealer.Cards.Count;
+                checkedAt[hand.PlayerId] = dealer.Cards.Count;
             }
         }
 
@@ -123,8 +123,8 @@ public sealed class DealerPlan
 }
 
 /// <summary>
-/// "Chống non": near the end of the time to draw, a hand under its target draws until it reaches it (the rules image; at a solo table
-/// always, at a public table when the player turned it on — Q14). How high a target may go is the version's
+/// "Chống non": near the end of the time to draw, a hand under its target draws until it reaches it (the rules image; when the player
+/// turned it on — Q14). How high a target may go is the version's
 /// (<see cref="XiDachVariant.AutoDrawMost"/>), never above <see cref="CeilingTarget"/>.
 /// </summary>
 public static class AutoDraw

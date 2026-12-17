@@ -38,14 +38,8 @@ public sealed partial class XiDachRoundStore(
     /// <summary>From this many rounds without any stake, the seat is warned (<c>le.wnb</c>, Q15).</summary>
     public const int IdleWarningFrom = 2;
 
-    /// <summary>The most gates one request may name: a main, two pairs and four cross bets; a solo table's three hands and their pairs.</summary>
+    /// <summary>The most gates one request may name: a main, two pairs and four cross bets fit under it.</summary>
     public const int MostAsks = 8;
-
-    /// <summary>A solo table's limits (THIET-KE §4.3, Q12: the solo frame "1K–200M"): made with the table, kept after.</summary>
-    public static readonly TableLimits SoloLimits = new(1_000, 200_000_000, 1_000, 20_000_000, HandKey.SoloHands);
-
-    /// <summary>What it takes to sit at a solo table.</summary>
-    public const long SoloEntry = 2_000;
 
     /// <summary>
     /// The Xì Dách version whose tables these are (<see cref="XiDachVariants"/>): its values — the highest "chống non", the phases'
@@ -115,44 +109,8 @@ public sealed partial class XiDachRoundStore(
     // Tables and seats
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The player's solo table: made at its first visit with <see cref="SoloLimits"/>, kept after.</summary>
-    public async Task<long> EnsureSoloTableAsync(long playerId, CancellationToken cancellationToken)
-    {
-        if (!Variant.HasSolo)
-        {
-            // Its client has public tables only: a solo table of it would be played under values nobody checked (CLAUDE.md rule 16).
-            throw new InvalidOperationException($"Xi Dach {GameId} has no solo table.");
-        }
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var insert = new NpgsqlCommand(
-            """
-            INSERT INTO game.xidach_table (game_id, kind, owner_id, stake, entry, main_most, side_least, side_most, capacity)
-            VALUES ($1, 2, $2, $3, $4, $5, $6, $7, 1)
-            ON CONFLICT (game_id, owner_id) WHERE kind = 2 DO NOTHING
-            """,
-            connection))
-        {
-            insert.Parameters.Add(Smallint(GameId));
-            insert.Parameters.Add(Bigint(playerId));
-            insert.Parameters.Add(Bigint(SoloLimits.Stake));
-            insert.Parameters.Add(Bigint(SoloEntry));
-            insert.Parameters.Add(Bigint(SoloLimits.MainMost));
-            insert.Parameters.Add(Bigint(SoloLimits.SideLeast));
-            insert.Parameters.Add(Bigint(SoloLimits.SideMost));
-            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        await using var read = new NpgsqlCommand("SELECT id FROM game.xidach_table WHERE game_id = $1 AND kind = 2 AND owner_id = $2", connection);
-        read.Parameters.Add(Smallint(GameId));
-        read.Parameters.Add(Bigint(playerId));
-        return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?
-            ?? throw new InvalidOperationException($"Xi Dach: player {playerId} has no solo table after making one.");
-    }
-
     /// <summary>
-    /// Sits a player at a table (THIET-KE §7.4): the game open, the wallet at least the table's entry, a seat free, and — a solo table —
-    /// its owner. A seat the player keeps at another table ends first, unless its money stands in that table's live round: then the
+    /// Sits a player at a table (THIET-KE §7.4): the game open, the wallet at least the table's entry, a seat free. A seat the player keeps at another table ends first, unless its money stands in that table's live round: then the
     /// answer is <see cref="XiDachRefusal.Elsewhere"/> and <paramref name="elsewhere"/> names that table. Sitting where it sits already
     /// is done. <paramref name="wallet"/> is the balance the host read: no money moves here, every bet checks the wallet again under lock.
     /// A player has one live seat in the whole family (<c>uq_xidach_seat_player</c>, V260; docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.7) but this
@@ -208,11 +166,6 @@ public sealed partial class XiDachRoundStore(
                     return (XiDachAnswer.Refused(XiDachRefusal.SwitchClosed), null);
                 }
 
-                if (table.Solo && table.OwnerId != playerId)
-                {
-                    return (XiDachAnswer.Refused(XiDachRefusal.BadRequest), null);
-                }
-
                 if (wallet < table.Entry)
                 {
                     return (XiDachAnswer.Refused(XiDachRefusal.NotEnoughMoney), null);
@@ -230,10 +183,7 @@ public sealed partial class XiDachRoundStore(
 
                 // A guest gives its seat up to a player when it can (docs/THIET-KE-XI-HOANG-GIA.md §19.3); a guest still in the live round keeps
                 // it, and counts as a seat taken.
-                if (!table.Solo)
-                {
-                    await MakeRoomForAPlayerAsync(sql, table, token).ConfigureAwait(false);
-                }
+                await MakeRoomForAPlayerAsync(sql, table, token).ConfigureAwait(false);
 
                 await using (var insert = sql(
                     """
@@ -405,7 +355,7 @@ public sealed partial class XiDachRoundStore(
             },
             cancellationToken);
 
-    /// <summary>The lobby's list (<c>tl</c>): the public tables in their order, each with its seats taken — its guests' too (§19).</summary>
+    /// <summary>The lobby's list (<c>tl</c>): the tables in their order, each with its seats taken — its guests' too (§19).</summary>
     public Task<IReadOnlyList<(XiDachTableRow Table, int Seated)>> ReadPublicTablesAsync(CancellationToken cancellationToken) =>
         PlainAsync<IReadOnlyList<(XiDachTableRow, int)>>(
             async (sql, token) =>
@@ -415,7 +365,7 @@ public sealed partial class XiDachRoundStore(
                     SELECT {TableColumns}, ((SELECT count(*) FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
                                           + (SELECT count(*) FROM game.xidach_guest AS g WHERE g.table_id = t.id AND g.left_at IS NULL))::integer
                       FROM game.xidach_table AS t
-                     WHERE t.game_id = $1 AND t.kind = 1
+                     WHERE t.game_id = $1
                      ORDER BY t.stake, t.id
                     """);
                 read.Parameters.Add(Smallint(GameId));
@@ -480,11 +430,11 @@ public sealed partial class XiDachRoundStore(
         }
 
         var round = roundId is { } id ? (await ReadRoundAsync(sql, id, cancellationToken).ConfigureAwait(false)).Round : null;
-        var guests = table.Solo ? [] : await ReadGuestsAsync(sql, tableId, cancellationToken).ConfigureAwait(false);
+        var guests = await ReadGuestsAsync(sql, tableId, cancellationToken).ConfigureAwait(false);
         var people = seats.Select(seat => seat.PlayerId)
             .Concat(guests.Select(guest => guest.PlayerId))
             .Concat(round?.Positions.Select(position => position.PlayerId) ?? [])
-            .Concat(round?.Hands.Select(hand => hand.Key.PlayerId) ?? [])
+            .Concat(round?.Hands.Select(hand => hand.PlayerId) ?? [])
             .Concat(round?.GuestBets.Select(bet => bet.PlayerId) ?? [])
             .Distinct()
             .ToArray();
@@ -537,21 +487,18 @@ public sealed partial class XiDachRoundStore(
     /// uq_xidach_round_live), else the one the table names (<c>latest_round_id</c>, written where a round opens, V501) — each read by an
     /// index: a LATERAL "newest round of the table" walked the rounds of the table that always plays for every other table (104 ms a look
     /// on production, docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #2). The live round first, so that a round opened by code that does not name it
-    /// is still found and driven: a host of the code before V501 during a deploy — and "Ván mới" (<see cref="OpenNextSoloAsync"/>) opens
-    /// without the lease, so it can do so after a driver took the lease and caught the tables up (<see cref="CatchUpNewestRoundsAsync"/>).
-    /// An id compaction deleted reads as no round.
+    /// is still found and driven: a host of the code before V501 during a deploy. An id compaction deleted reads as no round.
     /// </summary>
     internal const string LookAtTablesSql =
         """
-        SELECT t.id, t.kind, t.always_on,
+        SELECT t.id, t.always_on,
                (SELECT count(*) FROM game.xidach_seat AS s
                  WHERE s.table_id = t.id AND s.left_at IS NULL AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond')::integer,
-               r.id, r.status, r.closes_at, r.auto_draw_at, r.turn_ends_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
+               r.id, r.status, r.closes_at, r.auto_draw_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
           FROM game.xidach_table AS t
           LEFT JOIN game.xidach_round AS live ON live.table_id = t.id AND live.status IN (1, 2, 3)
           LEFT JOIN game.xidach_round AS r ON r.id = coalesce(live.id, t.latest_round_id)
          WHERE t.game_id = $1
-           AND (t.kind = 1 OR r.status IN (1, 2, 3) OR EXISTS (SELECT 1 FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL))
          ORDER BY t.id
         """;
 
@@ -584,8 +531,7 @@ public sealed partial class XiDachRoundStore(
             cancellationToken);
 
     /// <summary>
-    /// What the driver needs of every table worth a look — the public ones, and the solo ones someone sits at or whose round is live:
-    /// seats alive, and the newest round's status and next times.
+    /// What the driver needs of every table: seats alive, and the newest round's status and next times.
     /// </summary>
     public Task<XiDachTablesLook> LookAtTablesAsync(CancellationToken cancellationToken) =>
         PlainAsync(
@@ -601,18 +547,16 @@ public sealed partial class XiDachRoundStore(
                 {
                     looks.Add(new XiDachTableLook(
                         reader.GetInt64(0),
-                        (XiDachTableKind)reader.GetInt16(1),
-                        reader.GetBoolean(2),
-                        reader.GetInt32(3),
-                        reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                        reader.IsDBNull(5) ? null : (XiDachRoundStatus)reader.GetInt16(5),
+                        reader.GetBoolean(1),
+                        reader.GetInt32(2),
+                        reader.IsDBNull(3) ? null : reader.GetInt64(3),
+                        reader.IsDBNull(4) ? null : (XiDachRoundStatus)reader.GetInt16(4),
+                        AtOrNull(reader, 5),
                         AtOrNull(reader, 6),
                         AtOrNull(reader, 7),
                         AtOrNull(reader, 8),
-                        AtOrNull(reader, 9),
-                        AtOrNull(reader, 10),
-                        AtOrNull(reader, 11)));
-                    clock = reader.GetFieldValue<DateTimeOffset>(12);
+                        AtOrNull(reader, 9)));
+                    clock = reader.GetFieldValue<DateTimeOffset>(10);
                 }
 
                 await reader.DisposeAsync().ConfigureAwait(false);
@@ -630,23 +574,21 @@ public sealed partial class XiDachRoundStore(
     // ---------------------------------------------------------------------------------------------------------------------
 
     private const string TableColumns =
-        "t.id, t.game_id, t.kind, t.owner_id, t.stake, t.entry, t.main_most, t.side_least, t.side_most, t.capacity, t.always_on, t.seq";
+        "t.id, t.game_id, t.stake, t.entry, t.main_most, t.side_least, t.side_most, t.capacity, t.always_on, t.seq";
 
-    private const int TableColumnCount = 12;
+    private const int TableColumnCount = 10;
 
     private static XiDachTableRow ReadTable(NpgsqlDataReader reader) => new(
         reader.GetInt64(0),
         reader.GetInt16(1),
-        (XiDachTableKind)reader.GetInt16(2),
-        reader.IsDBNull(3) ? null : reader.GetInt64(3),
+        reader.GetInt64(2),
+        reader.GetInt64(3),
         reader.GetInt64(4),
         reader.GetInt64(5),
         reader.GetInt64(6),
-        reader.GetInt64(7),
-        reader.GetInt64(8),
-        reader.GetInt16(9),
-        reader.GetBoolean(10),
-        reader.GetInt64(11));
+        reader.GetInt16(7),
+        reader.GetBoolean(8),
+        reader.GetInt64(9));
 
     /// <summary>The tables' rows locked, in ascending id order (CLAUDE.md rule 11), and read.</summary>
     private static async Task<Dictionary<long, XiDachTableRow>> LockTablesAsync(Sql sql, IReadOnlyCollection<long> tableIds, CancellationToken cancellationToken)

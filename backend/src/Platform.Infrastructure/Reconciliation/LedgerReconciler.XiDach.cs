@@ -188,10 +188,10 @@ public sealed class XiDachReconciliation : IReconciliationCheckSet
         ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
-        var rounds = new Dictionary<long, (long Gn, bool Solo, IReadOnlyList<Card> Dealer, List<XiDachHandRow> Hands, List<XiDachBetTotal> Bets, List<XiDachPosition> Positions, List<XiDachGuestBet> GuestBets)>();
+        var rounds = new Dictionary<long, (long Gn, IReadOnlyList<Card> Dealer, List<XiDachHandRow> Hands, List<XiDachBetTotal> Bets, List<XiDachPosition> Positions, List<XiDachGuestBet> GuestBets)>();
         await using (var command = new NpgsqlCommand(
             $$"""
-            SELECT r.id, r.gn, r.solo, r.dealer_cards FROM game.xidach_round AS r
+            SELECT r.id, r.gn, r.dealer_cards FROM game.xidach_round AS r
              WHERE r.status = {{(short)XiDachRoundStatus.Settled}} AND r.settled_at > now() - $1 * interval '1 millisecond'
              ORDER BY r.id
             """,
@@ -202,7 +202,7 @@ public sealed class XiDachReconciliation : IReconciliationCheckSet
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                rounds[reader.GetInt64(0)] = (reader.GetInt64(1), reader.GetBoolean(2), [.. reader.GetFieldValue<short[]>(3).Select(index => new Card(index))], [], [], [], []);
+                rounds[reader.GetInt64(0)] = (reader.GetInt64(1), [.. reader.GetFieldValue<short[]>(2).Select(index => new Card(index))], [], [], [], []);
             }
         }
 
@@ -211,11 +211,12 @@ public sealed class XiDachReconciliation : IReconciliationCheckSet
             return 0;
         }
 
+        // A hand's and a bet's hand_no is 0 on every row (V737): read with the rest of their keys, and not needed.
         var ids = rounds.Keys.ToArray();
         await ReadEachAsync(
             "SELECT round_id, player_id, hand_no, cards, stood, auto_drawn, dealer_count FROM game.xidach_hand WHERE round_id = ANY ($1) ORDER BY round_id, player_id, hand_no",
             reader => rounds[reader.GetInt64(0)].Hands.Add(new XiDachHandRow(
-                new HandKey(reader.GetInt64(1), reader.GetInt16(2)),
+                reader.GetInt64(1),
                 [.. reader.GetFieldValue<short[]>(3).Select(index => new Card(index))],
                 reader.GetBoolean(4),
                 reader.GetBoolean(5),
@@ -223,7 +224,7 @@ public sealed class XiDachReconciliation : IReconciliationCheckSet
         await ReadEachAsync(
             "SELECT round_id, player_id, hand_no, gate, target_id, max(total) FROM game.xidach_bet WHERE round_id = ANY ($1) GROUP BY round_id, player_id, hand_no, gate, target_id ORDER BY 1, 2, 3, 4",
             reader => rounds[reader.GetInt64(0)].Bets.Add(new XiDachBetTotal(
-                reader.GetInt64(1), reader.GetInt16(2), (BetGate)reader.GetInt16(3), reader.IsDBNull(4) ? null : reader.GetInt64(4), reader.GetInt64(5))));
+                reader.GetInt64(1), (BetGate)reader.GetInt16(3), reader.IsDBNull(4) ? null : reader.GetInt64(4), reader.GetInt64(5))));
         await ReadEachAsync(
             "SELECT round_id, player_id, stake, returned, extra_due, extra_paid FROM game.xidach_round_player WHERE round_id = ANY ($1) ORDER BY round_id, player_id",
             reader => rounds[reader.GetInt64(0)].Positions.Add(new XiDachPosition(
@@ -243,8 +244,8 @@ public sealed class XiDachReconciliation : IReconciliationCheckSet
             try
             {
                 var row = new XiDachRoundRow(
-                    id, 0, round.Gn, XiDachRoundStatus.Settled, round.Solo, 1, 1, 1, 1,
-                    default, default, default, null, null, null, null, null, null, null, null, null, null,
+                    id, 0, round.Gn, XiDachRoundStatus.Settled, 1, 1, 1, 1,
+                    default, default, default, null, null, null, null, null, null, null, null,
                     round.Dealer, false, round.Hands, round.Bets, round.Positions) { GuestBets = round.GuestBets };
                 _ = row.Plan();
                 var given = XiDachRoundStore.SettlementOf(row).Players.ToDictionary(player => player.PlayerId);

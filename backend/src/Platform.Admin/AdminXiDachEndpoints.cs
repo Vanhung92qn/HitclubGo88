@@ -11,9 +11,8 @@ namespace Platform.Admin;
 /// The admin panel's Xì Dách page (docs/THIET-KE-XI-HOANG-GIA.md §18), for each version of <see cref="XiDachVariants.All"/> by its gid
 /// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §3.2):
 /// <list type="bullet">
-/// <item><c>GET /api/admin/games/{id}/xidach-table</c> — the board: every public table and every solo table in use, each with its newest
-///   round (the dealer's cards, the hands, the bets), its pending set result; the people; the newest set results; sixty settled rounds.
-///   Needs a session.</item>
+/// <item><c>GET /api/admin/games/{id}/xidach-table</c> — the board: every table, each with its newest round (the dealer's cards, the
+///   hands, the bets), its pending set result; the people; the newest set results; sixty settled rounds. Needs a session.</item>
 /// <item><c>GET /api/admin/games/{id}/xidach-day</c> — the business day so far (from 00:00 Asia/Ho_Chi_Minh, the business calendar): the
 ///   rounds real money was in, their totals, each gate's stake, the levers, each player's, the dealer's outcomes. Needs a session.</item>
 /// <item><c>GET /api/admin/games/{id}/xidach-round/{gn}</c> — one round by its number, as the page opens it from the history: the dealer, every

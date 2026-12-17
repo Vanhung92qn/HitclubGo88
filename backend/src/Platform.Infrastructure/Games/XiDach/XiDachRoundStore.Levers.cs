@@ -250,13 +250,8 @@ public sealed partial class XiDachRoundStore
     private static (IReadOnlyList<HandBets> Hands, IReadOnlyList<GuestHand> Guests, IReadOnlyList<DealerPairBet> DealerPairs, IReadOnlyList<CrossBet> Crosses) BetsOf(
         XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands) =>
         (
-            [.. hands.Where(h => !round.IsGuest(h.Key)).Select(h => new HandBets(
-                h.Key,
-                h.Cards,
-                2,
-                round.MainOn(h.Key),
-                round.Bets.Where(b => b.PlayerId == h.Key.PlayerId && b.HandNo == h.Key.HandNo && b.Gate == BetGate.PlayerPair).Select(b => b.Total).DefaultIfEmpty(0).Max()))],
-            [.. hands.Where(h => round.IsGuest(h.Key)).Select(h => new GuestHand(h.Key.PlayerId, h.Cards, 2))],
+            [.. hands.Where(h => !round.IsGuest(h.PlayerId)).Select(h => new HandBets(h.PlayerId, h.Cards, 2, round.MainOn(h.PlayerId), round.PairOn(h.PlayerId)))],
+            [.. hands.Where(h => round.IsGuest(h.PlayerId)).Select(h => new GuestHand(h.PlayerId, h.Cards, 2))],
             [.. round.Bets.Where(b => b.Gate == BetGate.DealerPair).Select(b => new DealerPairBet(b.PlayerId, b.Total))],
             [.. round.Bets.Where(b => b.Gate == BetGate.Cross).Select(b => new CrossBet(b.PlayerId, b.TargetId!.Value, b.Total))]);
 

@@ -71,7 +71,7 @@ public sealed partial class XiDachRoundStore
                         : throw new InvalidOperationException($"Xi Dach round {id} was read as settled and then was not."));
                 }
 
-                var people = rounds.SelectMany(round => round.Positions.Select(position => position.PlayerId).Concat(round.Hands.Select(hand => hand.Key.PlayerId)))
+                var people = rounds.SelectMany(round => round.Positions.Select(position => position.PlayerId).Concat(round.Hands.Select(hand => hand.PlayerId)))
                     .Distinct()
                     .ToArray();
                 var names = new Dictionary<long, string>();

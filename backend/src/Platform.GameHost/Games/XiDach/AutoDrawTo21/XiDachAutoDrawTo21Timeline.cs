@@ -18,13 +18,13 @@ internal sealed class XiDachAutoDrawTo21Timeline
     private readonly XiDachRoundRow _round;
     private readonly DateTimeOffset _revealAt;
     private readonly IReadOnlyList<DateTimeOffset> _dealerCardAt;
-    private readonly IReadOnlyDictionary<HandKey, DateTimeOffset> _resultAt;
+    private readonly IReadOnlyDictionary<long, DateTimeOffset> _resultAt;
 
     private XiDachAutoDrawTo21Timeline(
         XiDachRoundRow round,
         DateTimeOffset revealAt,
         IReadOnlyList<DateTimeOffset> dealerCardAt,
-        IReadOnlyDictionary<HandKey, DateTimeOffset> resultAt)
+        IReadOnlyDictionary<long, DateTimeOffset> resultAt)
     {
         _round = round;
         _revealAt = revealAt;
@@ -39,16 +39,16 @@ internal sealed class XiDachAutoDrawTo21Timeline
         var never = DateTimeOffset.MaxValue;
         if (round.DealtAt is not { } dealtAt || round.DrawAt is not { } drawAt || round.DealerCards.Count < 2)
         {
-            return new XiDachAutoDrawTo21Timeline(round, never, [], new Dictionary<HandKey, DateTimeOffset>());
+            return new XiDachAutoDrawTo21Timeline(round, never, [], new Dictionary<long, DateTimeOffset>());
         }
 
         var dealerNatural = Hand.Of([round.DealerCards[0], round.DealerCards[1]]).IsNatural;
-        var resultAt = new Dictionary<HandKey, DateTimeOffset>();
+        var resultAt = new Dictionary<long, DateTimeOffset>();
 
         // A natural on either side is turned over and settled at the start of phase 7 (R6).
         foreach (var hand in round.Hands.Where(h => dealerNatural || h.Hand.IsNatural))
         {
-            resultAt[hand.Key] = drawAt;
+            resultAt[hand.PlayerId] = drawAt;
         }
 
         if (dealerNatural)
@@ -62,7 +62,7 @@ internal sealed class XiDachAutoDrawTo21Timeline
             return new XiDachAutoDrawTo21Timeline(round, never, [dealtAt, dealtAt], resultAt);
         }
 
-        var offsets = XiDachVariants.AutoDrawTo21.Timings.StepOffsets(plan, round.Solo);
+        var offsets = XiDachVariants.AutoDrawTo21.Timings.StepOffsets(plan);
         var revealAt = never;
         // The dealer's two cards are out from the deal (phase 6 deals them face down); a drawn card at its step.
         var cardAt = new List<DateTimeOffset> { dealtAt, dealtAt };
@@ -79,17 +79,17 @@ internal sealed class XiDachAutoDrawTo21Timeline
                     cardAt.Add(at);
                     break;
                 case DealerStepKind.Check:
-                    foreach (var key in step.Hands)
+                    foreach (var player in step.Players)
                     {
-                        resultAt[key] = at;
+                        resultAt[player] = at;
                     }
 
                     break;
                 case DealerStepKind.CheckAll:
                     // "Xét hết" plays as phase 9 begins: its first frame carries every line (FST:77-220, L6); the hands left turn over then.
-                    foreach (var key in step.Hands)
+                    foreach (var player in step.Players)
                     {
-                        resultAt[key] = checkAll;
+                        resultAt[player] = checkAll;
                     }
 
                     break;
@@ -117,7 +117,7 @@ internal sealed class XiDachAutoDrawTo21Timeline
 
                 return now < round.ClosesAt
                     ? new(XiDachAutoDrawTo21Wire.PhaseBetting, round.BettingAt, round.ClosesAt)
-                    : new(XiDachAutoDrawTo21Wire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachVariants.AutoDrawTo21.Timings.EndBetting(round.Solo));
+                    : new(XiDachAutoDrawTo21Wire.PhaseEndBetting, round.ClosesAt, round.ClosesAt + XiDachVariants.AutoDrawTo21.Timings.EndBetting);
             case XiDachRoundStatus.Empty:
                 return new(XiDachAutoDrawTo21Wire.PhaseEndBetting, round.ClosesAt, round.EndsAt!.Value);
             case XiDachRoundStatus.Voided:
@@ -170,8 +170,8 @@ internal sealed class XiDachAutoDrawTo21Timeline
     /// <summary>Whether the dealer is turned over at <paramref name="now"/>.</summary>
     public bool DealerRevealed(DateTimeOffset now) => now >= _revealAt;
 
-    /// <summary>Whether the hand's result may be told at <paramref name="now"/>.</summary>
-    public bool ResultShown(HandKey hand, DateTimeOffset now) => _resultAt.TryGetValue(hand, out var at) && now >= at;
+    /// <summary>Whether the player's hand's result may be told at <paramref name="now"/>.</summary>
+    public bool ResultShown(long playerId, DateTimeOffset now) => _resultAt.TryGetValue(playerId, out var at) && now >= at;
 
     /// <summary>The next moment after <paramref name="now"/> at which something here becomes seeable: when a narrator looks again.</summary>
     public DateTimeOffset? NextChange(DateTimeOffset now)

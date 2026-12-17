@@ -161,7 +161,7 @@ giữ ván mới nhất theo từng `game_id`, `Sql/V261_xihoanggia_compaction.s
 
 ### 3.3 Cây thư mục sau tách
 
-- `Games.XiDach/`: luật thuần của họ, cộng `XiDachVariants.cs` (gid ↔ mốc chống non, thời lượng, có bàn solo hay không). Không thư mục con:
+- `Games.XiDach/`: luật thuần của họ, cộng `XiDachVariants.cs` (gid ↔ mốc chống non, thời lượng; cờ bàn solo `HasSolo` bỏ ở 2D-solo). Không thư mục con:
   hai bản cùng luật, chỉ khác tham số.
 - `XD/`: tầng họ (người lái, khách ảo, đăng ký theo bản).
   - `XD/HoangGia/`: `XiDachHoangGiaSession`, `…Narrator`, `…PublicView`, `…SoloView`, `…SoloEvents`, `…Timeline`, `…Rest`, `…Hosting`.

@@ -50,7 +50,6 @@ CARDS_PNG = "main_ui/PackAtlas/cards/cards.png"
 AVATAR_PLIST = "main_ui/player/avatar.plist"
 AVATAR_PNG = "main_ui/player/avatar.png"
 TABLE = "main_ui/boardgame.png"
-TABLE_SOLO = "main_ui/boardgame_private.png"
 BACKDROP = "main_ui/backgound.jpg"
 
 CARD_W, CARD_H, CARD_COLUMNS, CARD_ROWS = 128, 172, 13, 5
@@ -142,15 +141,14 @@ def main() -> None:
               f"Ảnh đại diện {n} của game (người chơi có |id mod 20| + 1 = {n}).")
 
     # The table: the client's left half and its mirror, side by side, made smaller.
-    for name, source, what in (("table.webp", TABLE, "Mặt bàn chung (nỉ xanh, viền vàng)"), ("table_solo.webp", TABLE_SOLO, "Mặt bàn riêng (solo)")):
-        half_bytes = git_bytes(args.client, rev, BUNDLE + source)
-        half = Image.open(io.BytesIO(half_bytes)).convert("RGBA")
-        whole = Image.new("RGBA", (half.width * 2, half.height), (0, 0, 0, 0))
-        whole.paste(half, (0, 0))
-        whole.paste(half.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (half.width, 0))
-        whole = whole.resize((TABLE_WIDTH, round(whole.height * TABLE_WIDTH / whole.width)), Image.Resampling.LANCZOS)
-        write(name, webp(whole, 86), source, half_bytes,
-              f"{what}: nửa trái của client và ảnh lật của nó ghép thành cả bàn (client tự lật nửa phải), thu về rộng {TABLE_WIDTH}. WebP q86.")
+    half_bytes = git_bytes(args.client, rev, BUNDLE + TABLE)
+    half = Image.open(io.BytesIO(half_bytes)).convert("RGBA")
+    whole = Image.new("RGBA", (half.width * 2, half.height), (0, 0, 0, 0))
+    whole.paste(half, (0, 0))
+    whole.paste(half.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (half.width, 0))
+    whole = whole.resize((TABLE_WIDTH, round(whole.height * TABLE_WIDTH / whole.width)), Image.Resampling.LANCZOS)
+    write("table.webp", webp(whole, 86), TABLE, half_bytes,
+          f"Mặt bàn chung (nỉ xanh, viền vàng): nửa trái của client và ảnh lật của nó ghép thành cả bàn (client tự lật nửa phải), thu về rộng {TABLE_WIDTH}. WebP q86.")
 
     backdrop_bytes = git_bytes(args.client, rev, BUNDLE + BACKDROP)
     backdrop = Image.open(io.BytesIO(backdrop_bytes)).convert("RGB")

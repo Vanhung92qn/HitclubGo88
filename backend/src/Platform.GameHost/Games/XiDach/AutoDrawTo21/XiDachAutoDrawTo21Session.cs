@@ -308,7 +308,7 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
 
         if (await ReadSeatedAsync(watch.TableId, stop) is { Round: { } round })
         {
-            var answer = await _services.Database.BoundedAsync(token => _services.Store.DrawAsync(round.Id, PlayerId, 0, commandId, _services.Random, token), stop);
+            var answer = await _services.Database.BoundedAsync(token => _services.Store.DrawAsync(round.Id, PlayerId, commandId, _services.Random, token), stop);
             if (answer.Refusal == XiDachRefusal.AutoDrawn)
             {
                 Refuse(commandId, XiDachAutoDrawTo21Wire.AutoDrawn);
@@ -509,7 +509,7 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
                 return false;
             }
 
-            asks = [new BetAsk(BetGate.Main, 0, 0, total)];
+            asks = [new BetAsk(BetGate.Main, 0, total)];
             return true;
         }
 
@@ -530,13 +530,13 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
             switch (Number(one, "type"))
             {
                 case XiDachAutoDrawTo21Wire.DealerPairGate when target is null:
-                    list.Add(new BetAsk(BetGate.DealerPair, 0, 0, total));
+                    list.Add(new BetAsk(BetGate.DealerPair, 0, total));
                     break;
                 case XiDachAutoDrawTo21Wire.PlayerPairGate when target is null:
-                    list.Add(new BetAsk(BetGate.PlayerPair, 0, 0, total));
+                    list.Add(new BetAsk(BetGate.PlayerPair, 0, total));
                     break;
                 case XiDachAutoDrawTo21Wire.PlayerPairGate when target is > 0:
-                    list.Add(new BetAsk(BetGate.Cross, 0, target.Value, total));
+                    list.Add(new BetAsk(BetGate.Cross, target.Value, total));
                     break;
                 default:
                     return false;

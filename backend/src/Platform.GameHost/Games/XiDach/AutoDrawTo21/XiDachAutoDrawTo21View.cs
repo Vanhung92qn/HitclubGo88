@@ -49,11 +49,6 @@ internal static class XiDachAutoDrawTo21View
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(wallets);
-        if (read.Table.Solo)
-        {
-            throw new InvalidOperationException($"Xi Dach table {read.Table.Id} is a solo table: AutoDrawTo21 has none.");
-        }
-
         if (read.Guests.Count > 0 || read.Round is { GuestBets.Count: > 0 })
         {
             // A guest would sit among the players with a wallet and cards of the crowd's: this version has no such line (its bots are off).
@@ -92,12 +87,12 @@ internal static class XiDachAutoDrawTo21View
         var drawing = round.DrawAt is { } drawAt && now >= drawAt;
         var dealerShown = timeline.DealerRevealed(now);
         var settled = round.Status == XiDachRoundStatus.Settled && phase.Number >= XiDachAutoDrawTo21Wire.PhaseFinish;
-        XiDachHandRow? HandOf(long player) => dealt ? round.Hands.SingleOrDefault(hand => hand.Key == new HandKey(player, 0)) : null;
+        XiDachHandRow? HandOf(long player) => dealt ? round.Hands.SingleOrDefault(hand => hand.PlayerId == player) : null;
 
         // A hand is turned over for everyone at its result's moment; a pair on it is known to its owner from phase 7.
-        bool Revealed(long player) => HandOf(player) is { } hand && timeline.ResultShown(hand.Key, now);
+        bool Revealed(long player) => HandOf(player) is not null && timeline.ResultShown(player, now);
         bool PairKnownTo(long player) => Revealed(player) || (player == viewer.PlayerId && drawing);
-        long MainOf(long player) => round.MainOn(new HandKey(player, 0));
+        long MainOf(long player) => round.MainOn(player);
 
         XiDachAutoDrawTo21Line Line(long player)
         {
@@ -133,9 +128,9 @@ internal static class XiDachAutoDrawTo21View
                 results.Add(Result(XiDachAutoDrawTo21Wire.DealerPairGate, Showdown.IsPair(round.DealerCards), stakes.DealerPair));
             }
 
-            if (stakes.PlayerPairs[0] > 0 && HandOf(player) is { } hand && PairKnownTo(player))
+            if (stakes.PlayerPair > 0 && HandOf(player) is { } hand && PairKnownTo(player))
             {
-                results.Add(Result(XiDachAutoDrawTo21Wire.PlayerPairGate, Showdown.IsPair(hand.Cards), stakes.PlayerPairs[0]));
+                results.Add(Result(XiDachAutoDrawTo21Wire.PlayerPairGate, Showdown.IsPair(hand.Cards), stakes.PlayerPair));
             }
 
             return results;
@@ -222,7 +217,7 @@ internal static class XiDachAutoDrawTo21View
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(viewer);
         if (before is not null && before.PlaySession == now.PlaySession && now.PlaySession is not null
-            && read.Round is { } round && round.Hands.Any(hand => hand.Key == new HandKey(viewer.PlayerId, 0) && hand.AutoDrawn)
+            && read.Round is { } round && round.Hands.Any(hand => hand.PlayerId == viewer.PlayerId && hand.AutoDrawn)
             && now.Me.Hand.NumOfCards > before.Me.Hand.NumOfCards)
         {
             return new JsonObject { ["bad"] = 1 };
@@ -241,7 +236,7 @@ internal static class XiDachAutoDrawTo21View
     private static XiDachAutoDrawTo21WireHand HandView(XiDachRoundRow round, XiDachAutoDrawTo21Timeline timeline, XiDachHandRow hand, long stake, bool mine, bool drawing, DateTimeOffset now)
     {
         var value = hand.Hand;
-        var revealed = timeline.ResultShown(hand.Key, now);
+        var revealed = timeline.ResultShown(hand.PlayerId, now);
         var known = revealed || mine;
         string? winLose = null;
         long won = 0;
@@ -295,9 +290,9 @@ internal static class XiDachAutoDrawTo21View
             yield return new XiDachAutoDrawTo21Side(XiDachAutoDrawTo21Wire.DealerPairGate, stakes.DealerPair);
         }
 
-        if (stakes.PlayerPairs[0] > 0)
+        if (stakes.PlayerPair > 0)
         {
-            yield return new XiDachAutoDrawTo21Side(XiDachAutoDrawTo21Wire.PlayerPairGate, stakes.PlayerPairs[0]);
+            yield return new XiDachAutoDrawTo21Side(XiDachAutoDrawTo21Wire.PlayerPairGate, stakes.PlayerPair);
         }
     }
 

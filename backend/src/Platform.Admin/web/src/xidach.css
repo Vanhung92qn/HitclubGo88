@@ -70,7 +70,6 @@
 .xh-tag.admin { background: var(--danger); color: #fff; }
 .xh-tag.vip { background: linear-gradient(90deg, #ffb300, #ffd666); color: #4a2a00; }
 .xh-tag.guest { background: rgba(148, 163, 184, .2); color: #94a3b8; border: 1px dashed rgba(148, 163, 184, .55); }
-.xh-tag.hand { background: rgba(var(--xh-gold-rgb), .2); color: var(--xh-gold); }
 .xh-lever { display: inline-flex; align-items: center; font-size: .6rem; font-weight: 900; letter-spacing: .06em; padding: .14rem .45rem; border-radius: 6px; white-space: nowrap; }
 .xh-lever.set { background: rgba(var(--accent-rgb), .16); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .35); }
 .xh-lever.auto { background: rgba(var(--warning-rgb), .18); color: var(--warning); box-shadow: inset 0 0 0 1px rgba(var(--warning-rgb), .35); }
@@ -188,9 +187,7 @@
 .xh-tile.on::after { content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: calc(var(--radius) - 2px); background: linear-gradient(160deg, rgba(var(--xh-gold-rgb), .14), transparent 60%), var(--surface); }
 .xh-tile.money { background: linear-gradient(160deg, rgba(var(--success-rgb), .1), transparent 55%), var(--surface); }
 .xh-tile-head { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
-.xh-tile-kind { font-size: .6rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; padding: .1rem .45rem; border-radius: 6px; }
-.xh-tile-kind.k1 { background: rgba(31, 170, 87, .16); color: #1faa57; }
-.xh-tile-kind.k2 { background: rgba(var(--xh-gold-rgb), .2); color: var(--xh-gold); }
+.xh-tile-kind { font-size: .6rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; padding: .1rem .45rem; border-radius: 6px; background: rgba(31, 170, 87, .16); color: #1faa57; }
 .xh-tile-flag { font-size: .6rem; font-weight: 800; padding: .1rem .4rem; border-radius: 6px; background: var(--surface-2); color: var(--text-muted); }
 .xh-tile-flag.gold { background: linear-gradient(90deg, #ffb300, #ffd666); color: #4a2a00; animation: xh-glow 1.4s ease-in-out infinite; }
 .xh-tile-main { display: flex; align-items: center; gap: .6rem; min-width: 0; }
@@ -200,7 +197,7 @@
 .xh-tile-phase { font-size: .7rem; font-weight: 800; color: var(--text-muted); margin-top: .1rem; }
 .xh-tile-phase.betting, .xh-tile-phase.start { color: var(--accent); }
 .xh-tile-phase.closing { color: var(--danger); }
-.xh-tile-phase.deal, .xh-tile-phase.draw, .xh-tile-phase.turn, .xh-tile-phase.auto, .xh-tile-phase.dealer { color: var(--warning); }
+.xh-tile-phase.deal, .xh-tile-phase.draw, .xh-tile-phase.auto, .xh-tile-phase.dealer { color: var(--warning); }
 .xh-tile-phase.result, .xh-tile-phase.settled { color: var(--success); }
 .xh-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .xh-tile-seats { display: inline-flex; gap: .22rem; }
@@ -218,7 +215,7 @@
 .xh-ring b { position: relative; font-size: .82rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .xh-ring.closing .left { stroke: var(--danger); }
 .xh-ring.closing b { color: var(--danger); animation: xh-heartbeat .5s ease-in-out infinite; }
-.xh-ring.deal .left, .xh-ring.draw .left, .xh-ring.turn .left, .xh-ring.auto .left, .xh-ring.dealer .left { stroke: var(--warning); }
+.xh-ring.deal .left, .xh-ring.draw .left, .xh-ring.auto .left, .xh-ring.dealer .left { stroke: var(--warning); }
 .xh-ring.result .left { stroke: var(--success); }
 .xh-ring.big { width: 3.6rem; height: 3.6rem; }
 .xh-ring.big b { font-size: 1.25rem; color: #fff; }
@@ -254,8 +251,8 @@
 .xh-phase::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 .xh-phase.betting, .xh-phase.start { color: #7dd3fc; background: rgba(125, 211, 252, .12); border-color: rgba(125, 211, 252, .35); }
 .xh-phase.closing { color: #ff8a8a; background: rgba(255, 107, 107, .14); border-color: rgba(255, 107, 107, .4); }
-.xh-phase.closing::before, .xh-phase.deal::before, .xh-phase.draw::before, .xh-phase.turn::before, .xh-phase.auto::before, .xh-phase.dealer::before { animation: xh-blink .9s ease-in-out infinite; }
-.xh-phase.deal, .xh-phase.draw, .xh-phase.turn, .xh-phase.auto, .xh-phase.dealer { color: #ffd666; background: rgba(255, 214, 102, .12); border-color: rgba(255, 214, 102, .4); }
+.xh-phase.closing::before, .xh-phase.deal::before, .xh-phase.draw::before, .xh-phase.auto::before, .xh-phase.dealer::before { animation: xh-blink .9s ease-in-out infinite; }
+.xh-phase.deal, .xh-phase.draw, .xh-phase.auto, .xh-phase.dealer { color: #ffd666; background: rgba(255, 214, 102, .12); border-color: rgba(255, 214, 102, .4); }
 .xh-phase.result, .xh-phase.settled { color: #4ade80; background: rgba(74, 222, 128, .12); border-color: rgba(74, 222, 128, .38); }
 .xh-phase.void { color: #fbbf24; }
 

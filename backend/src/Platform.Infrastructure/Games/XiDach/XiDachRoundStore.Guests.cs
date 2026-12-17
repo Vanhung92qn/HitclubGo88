@@ -95,15 +95,14 @@ public sealed partial class XiDachRoundStore
                 }
 
                 var (round, clock) = await ReadRoundAsync(sql, roundId, token).ConfigureAwait(false);
-                if (round is not { Status: XiDachRoundStatus.Drawing, Solo: false, DrawAt: { } drawAt, AutoDrawAt: { } autoDrawAt, HostAt: { } hostAt }
+                if (round is not { Status: XiDachRoundStatus.Drawing, DrawAt: { } drawAt, AutoDrawAt: { } autoDrawAt, HostAt: { } hostAt }
                     || clock < drawAt || clock >= autoDrawAt || clock >= hostAt)
                 {
                     return XiDachGuestAct.None;
                 }
 
                 // A hand fixed at the deal (a natural on either side: nobody had a turn, R6, Q5) decides nothing.
-                var key = new HandKey(guestId, 0);
-                if (!round.IsGuest(key) || round.Hands.SingleOrDefault(hand => hand.Key == key) is not { IsDone: false, DealerCount: null } hand)
+                if (!round.IsGuest(guestId) || round.Hands.SingleOrDefault(hand => hand.PlayerId == guestId) is not { IsDone: false, DealerCount: null } hand)
                 {
                     return XiDachGuestAct.None;
                 }
@@ -112,8 +111,8 @@ public sealed partial class XiDachRoundStore
                 var commandId = string.Create(CultureInfo.InvariantCulture, $"g{(draws ? 'd' : 's')}{hand.Cards.Count}");
                 var after = draws ? hand with { Cards = [.. hand.Cards, Deck.Draw(AllCards(round), random)] } : hand with { Stood = true };
                 await WriteHandAsync(sql, roundId, hand, after, token).ConfigureAwait(false);
-                await WriteMoveAsync(sql, roundId, guestId, commandId, draws ? MoveDraw : MoveStand, 0, token).ConfigureAwait(false);
-                await AfterHandAsync(sql, round, Replace(round.Hands, after), clock, TimeSpan.Zero, token).ConfigureAwait(false);
+                await WriteMoveAsync(sql, roundId, guestId, commandId, draws ? MoveDraw : MoveStand, token).ConfigureAwait(false);
+                await AfterHandAsync(sql, round, Replace(round.Hands, after), clock, token).ConfigureAwait(false);
                 await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                 return draws ? XiDachGuestAct.Drew : XiDachGuestAct.Stood;
             },
@@ -340,7 +339,7 @@ public sealed partial class XiDachRoundStore
     {
         foreach (var bet in round.GuestBets)
         {
-            if (!settlement.Results.TryGetValue(new HandKey(bet.PlayerId, 0), out var result))
+            if (!settlement.Results.TryGetValue(bet.PlayerId, out var result))
             {
                 continue;
             }

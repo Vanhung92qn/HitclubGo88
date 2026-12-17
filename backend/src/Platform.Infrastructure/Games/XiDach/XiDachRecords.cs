@@ -21,13 +21,6 @@ public enum XiDachRoundStatus : short
     Voided = 6,
 }
 
-/// <summary>A public table of the lobby's list, or one player's solo table.</summary>
-public enum XiDachTableKind : short
-{
-    Public = 1,
-    Solo = 2,
-}
-
 /// <summary>The driver's hold on the game.</summary>
 public sealed record XiDachLease(string Host, Guid HolderId, long Epoch);
 
@@ -42,9 +35,6 @@ public enum XiDachRefusal
 
     /// <summary>The player has no hand in the round.</summary>
     NotInRound = 3,
-
-    /// <summary>A solo table: another hand's turn.</summary>
-    NotYourTurn = 4,
 
     /// <summary>The hand stood, or may not draw (a natural, 21, five cards, bust).</summary>
     HandDone = 5,
@@ -91,7 +81,7 @@ public sealed record XiDachAnswer(XiDachRefusal? Refusal, BetRefusal? Rule = nul
 
 /// <summary>
 /// A bet request as the client sends it: the TOTALS it wants on its gates (docs/lich-su/HOP-DONG-XI-HOANG-GIA.md §4) — one gate for a main bet,
-/// several for side and cross bets, several hands at a solo table. <see cref="CommandId"/> is the client's: a UUID made per command and
+/// several for side and cross bets. <see cref="CommandId"/> is the client's: a UUID made per command and
 /// kept when the command is sent again (game-network.ts:301-352), so it is the request's idempotency key: the same command again is
 /// applied once, and another command asking a total already taken changes nothing.
 /// </summary>
@@ -111,12 +101,10 @@ public enum XiDachDealOutcome
     SwitchClosed = 3,
 }
 
-/// <summary>A table as it is configured, and the counter its narrators follow.</summary>
+/// <summary>A table of the lobby's list as it is configured, and the counter its narrators follow.</summary>
 public sealed record XiDachTableRow(
     long Id,
     short GameId,
-    XiDachTableKind Kind,
-    long? OwnerId,
     long Stake,
     long Entry,
     long MainMost,
@@ -126,16 +114,14 @@ public sealed record XiDachTableRow(
     bool AlwaysOn,
     long Seq)
 {
-    public bool Solo => Kind == XiDachTableKind.Solo;
-
-    public TableLimits Limits => new(Stake, MainMost, SideLeast, SideMost, Solo ? HandKey.SoloHands : 1);
+    public TableLimits Limits => new(Stake, MainMost, SideLeast, SideMost);
 }
 
 /// <summary>A player seated at a table: since when, last seen, how many rounds in a row without a main stake.</summary>
 public sealed record XiDachSeatRow(long PlayerId, DateTimeOffset JoinedAt, DateTimeOffset LastSeenAt, short IdleRounds);
 
-/// <summary>A dealt hand as stored: its cards in order, whether it stood or was auto-drawn, what its result is fixed against.</summary>
-public sealed record XiDachHandRow(HandKey Key, IReadOnlyList<Card> Cards, bool Stood, bool AutoDrawn, int? DealerCount)
+/// <summary>A player's dealt hand as stored: its cards in order, whether it stood or was auto-drawn, what its result is fixed against.</summary>
+public sealed record XiDachHandRow(long PlayerId, IReadOnlyList<Card> Cards, bool Stood, bool AutoDrawn, int? DealerCount)
 {
     public Hand Hand => Hand.Of(Cards);
 
@@ -144,14 +130,14 @@ public sealed record XiDachHandRow(HandKey Key, IReadOnlyList<Card> Cards, bool 
 }
 
 /// <summary>A gate's confirmed total: the highest total taken on it.</summary>
-public sealed record XiDachBetTotal(long PlayerId, int HandNo, BetGate Gate, long? TargetId, long Total);
+public sealed record XiDachBetTotal(long PlayerId, BetGate Gate, long? TargetId, long Total);
 
 /// <summary>A player's position in a round: its stakes, and — once settled — what came back, what a double loss asked, what was paid of it.</summary>
 public sealed record XiDachPosition(long PlayerId, long Stake, long? Returned, long? ExtraDue, long? ExtraPaid);
 
 /// <summary>
 /// A guest's main bet as its seat shows it from <see cref="ShownAt"/> (docs/THIET-KE-XI-HOANG-GIA.md §19.3): display only — no position, no
-/// escrow, no ledger. A guest with one is dealt a hand (hand 0) of real cards.
+/// escrow, no ledger. A guest with one is dealt a hand of real cards.
 /// </summary>
 public sealed record XiDachGuestBet(long PlayerId, long Amount, DateTimeOffset ShownAt);
 
@@ -195,7 +181,6 @@ public sealed record XiDachRoundRow(
     long TableId,
     long Gn,
     XiDachRoundStatus Status,
-    bool Solo,
     long Stake,
     long MainMost,
     long SideLeast,
@@ -211,21 +196,19 @@ public sealed record XiDachRoundRow(
     DateTimeOffset? FinishAt,
     DateTimeOffset? EndAt,
     DateTimeOffset? EndsAt,
-    int? TurnHand,
-    DateTimeOffset? TurnEndsAt,
     IReadOnlyList<Card> DealerCards,
     bool Steered,
     IReadOnlyList<XiDachHandRow> Hands,
     IReadOnlyList<XiDachBetTotal> Bets,
     IReadOnlyList<XiDachPosition> Positions)
 {
-    public TableLimits Limits => new(Stake, MainMost, SideLeast, SideMost, Solo ? HandKey.SoloHands : 1);
+    public TableLimits Limits => new(Stake, MainMost, SideLeast, SideMost);
 
-    /// <summary>The guests' shown bets (docs/THIET-KE-XI-HOANG-GIA.md §19): each guest with one is dealt hand 0 — real cards, no money.</summary>
+    /// <summary>The guests' shown bets (docs/THIET-KE-XI-HOANG-GIA.md §19): each guest with one is dealt a hand — real cards, no money.</summary>
     public IReadOnlyList<XiDachGuestBet> GuestBets { get; init; } = [];
 
-    /// <summary>Whether the hand is a guest's: hand 0 of a player with a shown bet in the round.</summary>
-    public bool IsGuest(HandKey key) => key.HandNo == 0 && GuestBets.Any(bet => bet.PlayerId == key.PlayerId);
+    /// <summary>Whether the player is a guest of the round: one with a shown bet in it.</summary>
+    public bool IsGuest(long playerId) => GuestBets.Any(bet => bet.PlayerId == playerId);
 
     /// <summary>The guest's shown bet in the round, if it has one.</summary>
     public XiDachGuestBet? GuestBetOf(long playerId) => GuestBets.FirstOrDefault(bet => bet.PlayerId == playerId);
@@ -233,9 +216,8 @@ public sealed record XiDachRoundRow(
     /// <summary>The player's confirmed stakes, as the bet rules read them.</summary>
     public PlayerStakes StakesOf(long playerId)
     {
-        var hands = Solo ? HandKey.SoloHands : 1;
-        var mains = new long[hands];
-        var pairs = new long[hands];
+        long main = 0;
+        long pair = 0;
         long dealerPair = 0;
         var crosses = new Dictionary<long, long>();
         foreach (var bet in Bets.Where(b => b.PlayerId == playerId))
@@ -243,10 +225,10 @@ public sealed record XiDachRoundRow(
             switch (bet.Gate)
             {
                 case BetGate.Main:
-                    mains[bet.HandNo] = bet.Total;
+                    main = bet.Total;
                     break;
                 case BetGate.PlayerPair:
-                    pairs[bet.HandNo] = bet.Total;
+                    pair = bet.Total;
                     break;
                 case BetGate.DealerPair:
                     dealerPair = bet.Total;
@@ -257,12 +239,17 @@ public sealed record XiDachRoundRow(
             }
         }
 
-        return new PlayerStakes(mains, pairs, dealerPair, crosses);
+        return new PlayerStakes(main, pair, dealerPair, crosses);
     }
 
-    /// <summary>The main total on a hand: 0 without one.</summary>
-    public long MainOn(HandKey key) =>
-        Bets.Where(b => b.PlayerId == key.PlayerId && b.HandNo == key.HandNo && b.Gate == BetGate.Main).Select(b => b.Total).DefaultIfEmpty(0).Max();
+    /// <summary>The player's main total: 0 without one.</summary>
+    public long MainOn(long playerId) => TotalOn(playerId, BetGate.Main);
+
+    /// <summary>The player's own pair total: 0 without one.</summary>
+    public long PairOn(long playerId) => TotalOn(playerId, BetGate.PlayerPair);
+
+    private long TotalOn(long playerId, BetGate gate) =>
+        Bets.Where(b => b.PlayerId == playerId && b.Gate == gate).Select(b => b.Total).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// The dealer's turn laid at the plan, played again from the stored cards: the same hands in the same order, the dealer's drawn cards
@@ -282,7 +269,7 @@ public sealed record XiDachRoundRow(
             PlannedHands(Hands),
             _ => drawn.MoveNext() ? drawn.Current : throw new InvalidOperationException($"Xi Dach round {Id}: its plan asks for more dealer cards than it stored."));
         if (!plan.DealerCards.SequenceEqual(DealerCards)
-            || Hands.Any(h => !h.Hand.IsNatural && (h.DealerCount is not { } count || plan.CheckedAt[h.Key] != count)))
+            || Hands.Any(h => !h.Hand.IsNatural && (h.DealerCount is not { } count || plan.CheckedAt[h.PlayerId] != count)))
         {
             throw new InvalidOperationException($"Xi Dach round {Id}: its plan played again does not end where it was stored.");
         }
@@ -292,7 +279,7 @@ public sealed record XiDachRoundRow(
 
     /// <summary>The hands the dealer's plan checks, as it sees them, in the order it takes them: every hand but the naturals, fixed at the deal.</summary>
     public static IReadOnlyList<OpenHand> PlannedHands(IEnumerable<XiDachHandRow> hands) =>
-        [.. hands.Where(h => !h.Hand.IsNatural).OrderBy(h => h.Key.PlayerId).ThenBy(h => h.Key.HandNo).Select(h => new OpenHand(h.Key, h.Cards.Count))];
+        [.. hands.Where(h => !h.Hand.IsNatural).OrderBy(h => h.PlayerId).Select(h => new OpenHand(h.PlayerId, h.Cards.Count))];
 }
 
 /// <summary>
@@ -306,21 +293,19 @@ public sealed record XiDachTableRead(
     XiDachRoundRow? Round,
     IReadOnlyDictionary<long, string>? Names = null)
 {
-    /// <summary>The guests seated at the table now (a public table's; docs/THIET-KE-XI-HOANG-GIA.md §19), in the order they came.</summary>
+    /// <summary>The guests seated at the table now (docs/THIET-KE-XI-HOANG-GIA.md §19), in the order they came.</summary>
     public IReadOnlyList<XiDachGuestRow> Guests { get; init; } = [];
 }
 
 /// <summary>What the driver needs of a table: whether to open a round, and when its newest round's next step is due.</summary>
 public sealed record XiDachTableLook(
     long TableId,
-    XiDachTableKind Kind,
     bool AlwaysOn,
     int SeatsAlive,
     long? RoundId,
     XiDachRoundStatus? Status,
     DateTimeOffset? ClosesAt,
     DateTimeOffset? AutoDrawAt,
-    DateTimeOffset? TurnEndsAt,
     DateTimeOffset? HostAt,
     DateTimeOffset? FinishAt,
     DateTimeOffset? EndsAt);

@@ -10,9 +10,7 @@ namespace Games.XiDach;
 /// <param name="GameId">The canonical id: what the database, the ledger and the admin know the version by.</param>
 /// <param name="AutoDrawMost">The highest "chống non" target a player of this version may set (<see cref="AutoDraw"/>).</param>
 /// <param name="Timings">Its phases' lengths.</param>
-/// <param name="HasSolo">Whether its client plays a solo table (one player's, three hands); the gen-B client has public tables only
-/// (docs/cong/THIET-KE-XI-DACH-DOI-B.md §1).</param>
-public sealed record XiDachVariant(short GameId, int AutoDrawMost, XiDachTimings Timings, bool HasSolo);
+public sealed record XiDachVariant(short GameId, int AutoDrawMost, XiDachTimings Timings);
 
 /// <summary>
 /// The versions of Xì Dách by canonical game id — the ONE place a game id picks a version's values. The store, the host and the admin
@@ -30,7 +28,7 @@ public static class XiDachVariants
     /// AutoDrawTo21 (canonical id 2422): the family's rules, "chống non" up to 21 (the client's setting offers 16 to 21,
     /// PopupSetting7994.js:44), its client's own timings, public tables only.
     /// </summary>
-    public static XiDachVariant AutoDrawTo21 { get; } = new(AutoDrawTo21GameId, AutoDrawMost: 21, XiDachTimings.AutoDrawTo21, HasSolo: false);
+    public static XiDachVariant AutoDrawTo21 { get; } = new(AutoDrawTo21GameId, AutoDrawMost: 21, XiDachTimings.AutoDrawTo21);
 
     /// <summary>Every version, each id once.</summary>
     public static ImmutableArray<XiDachVariant> All { get; } = [AutoDrawTo21];

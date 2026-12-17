@@ -251,7 +251,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     /// count and kind: each hand's result once the dealer's cards it was checked against are laid (<c>result</c>, <see cref="HandResult"/>:
     /// −2..2; the dealer's first <c>dealerCount</c> cards against the hand's, as the settlement does) and its pair; the dealer's pair; each
     /// bet's return and the extra a double loss asks once its gate's result is known (the main gate by its hand's result, every pair gate —
-    /// Cái Đôi the dealer's first two, Con Đôi the hand's, a cross bet the target's hand 0 — by <see cref="Showdown.IsPair"/>, as
+    /// Cái Đôi the dealer's first two, Con Đôi the hand's, a cross bet the target's hand — by <see cref="Showdown.IsPair"/>, as
     /// <see cref="Paytable"/> pays); and each gate's stake, bettors, return and extra, the return null while a bet on it waits.
     /// </summary>
     private static void DescribeRound(JsonObject round)
@@ -263,15 +263,16 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             round["dealerPair"] = Showdown.IsPair(dealer);
         }
 
-        var cards = new Dictionary<(long Player, int Hand), IReadOnlyList<Card>>();
-        var results = new Dictionary<(long Player, int Hand), HandResult>();
+        // A player has one hand (V737): the hands and the bets are keyed by player.
+        var cards = new Dictionary<long, IReadOnlyList<Card>>();
+        var results = new Dictionary<long, HandResult>();
         foreach (var node in round["hands"]?.AsArray() ?? [])
         {
             var hand = node!.AsObject();
             Describe(hand, "cards", Hand.PlayerAge, "total", "label");
-            var key = ((long)hand["playerId"]!, (int)hand["handNo"]!);
+            var player = (long)hand["playerId"]!;
             var held = CardsOf(hand["cards"]);
-            cards[key] = held;
+            cards[player] = held;
             if (held.Count < 2)
             {
                 continue;
@@ -282,7 +283,7 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             {
                 var result = Showdown.Of(Hand.Of(held), Hand.Of([.. dealer.Take(count)]));
                 hand["result"] = (int)result;
-                results[key] = result;
+                results[player] = result;
             }
         }
 
@@ -297,17 +298,17 @@ public sealed class XiDachResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             long extra = 0;
             switch (gate)
             {
-                case 1 when results.TryGetValue((player, (int)bet["handNo"]!), out var result):
+                case 1 when results.TryGetValue(player, out var result):
                     returned = Paytable.MainReturned(total, result);
                     extra = Paytable.MainExtra(total, result);
                     break;
                 case 2 when dealer.Count >= 2:
                     returned = Paytable.PairReturned(total, Showdown.IsPair(dealer));
                     break;
-                case 3 when cards.TryGetValue((player, (int)bet["handNo"]!), out var own) && own.Count >= 2:
+                case 3 when cards.TryGetValue(player, out var own) && own.Count >= 2:
                     returned = Paytable.PairReturned(total, Showdown.IsPair(own));
                     break;
-                case 4 when bet["targetId"] is JsonValue target && cards.TryGetValue(((long)target, 0), out var crossed) && crossed.Count >= 2:
+                case 4 when bet["targetId"] is JsonValue target && cards.TryGetValue((long)target, out var crossed) && crossed.Count >= 2:
                     returned = Paytable.PairReturned(total, Showdown.IsPair(crossed));
                     break;
             }

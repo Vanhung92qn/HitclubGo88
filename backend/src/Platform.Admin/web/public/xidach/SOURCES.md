@@ -1,5 +1,5 @@
 # Ảnh trang admin Xì Dách — nguồn trong client Xì Hoàng Gia
-Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — 38 ảnh lấy từ client Xì Hoàng Gia (3966) cho trang admin Xì Dách (`src/XiDach.tsx`), tổng 819.541 byte; mỗi tệp: nguồn, cỡ, sha256 nguồn và sha256 bản ra.
+Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — 37 ảnh lấy từ client Xì Hoàng Gia (3966) cho trang admin Xì Dách (`src/XiDach.tsx`), tổng 757.657 byte; mỗi tệp: nguồn, cỡ, sha256 nguồn và sha256 bản ra.
 
 - **Nguồn**: repo client, đọc từ đối tượng git ở commit `b903f6eb` (không đọc thư mục làm việc); đường dẫn tính từ `assets/cc30-xi-hoang-gia-3966/resources/images/`.
 - **Dựng lại**: `python -B tools/xidach_admin_art.py <repo client> --rev b903f6eb` ghi lại đúng các byte này.
@@ -45,5 +45,4 @@ Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — 38 ảnh lấy từ cl
 | `avatars/avatar_19.webp` | `main_ui/player/avatar.png + avatar.plist (avatar_19)` | 150×150 | 7.786 | Ảnh đại diện 19 của game (người chơi có |id mod 20| + 1 = 19). | `2e2a989e11cc2cf71c6bb7f3486927e30216b3803ed71ca5d7621118a2056a2a` | `808b4fc161eaa3e71fbf068712c5fda25e254316b09f6738881ea9cd9f16742c` |
 | `avatars/avatar_20.webp` | `main_ui/player/avatar.png + avatar.plist (avatar_20)` | 150×150 | 8.514 | Ảnh đại diện 20 của game (người chơi có |id mod 20| + 1 = 20). | `2e2a989e11cc2cf71c6bb7f3486927e30216b3803ed71ca5d7621118a2056a2a` | `c4d1480a1be02b80d1ee0b755bd6d25341e81c459ae7c0444b9916e0574340ee` |
 | `table.webp` | `main_ui/boardgame.png` | 1200×546 | 67.398 | Mặt bàn chung (nỉ xanh, viền vàng): nửa trái của client và ảnh lật của nó ghép thành cả bàn (client tự lật nửa phải), thu về rộng 1200. WebP q86. | `108072ebe68b30090b5ebfbfdaf5c0fcf2ecb41f8561044c5c6670de929d0e29` | `323b71e12bb527cf4b59e65a88fe3ae78f46b737a98f53ce191f4af90fe2e170` |
-| `table_solo.webp` | `main_ui/boardgame_private.png` | 1200×546 | 61.884 | Mặt bàn riêng (solo): nửa trái của client và ảnh lật của nó ghép thành cả bàn (client tự lật nửa phải), thu về rộng 1200. WebP q86. | `8616a330df88fd69f043a2a4cb283ec497d8f08d7ee191c54031b8b393c94745` | `710904e7393bd142c5a43d47642446fb9440ad918104b27614eb3169ead04f42` |
 | `backdrop.webp` | `main_ui/backgound.jpg` | 1400×664 | 25.016 | Nền phòng kho báu sau bàn chơi (tên tệp gốc của client viết sai "backgound"), thu về rộng 1400. WebP q72. | `8e5ab85477a2cbb41c86d11acf8c46dc624420695f5f549d62a00cdb1ae9fc27` | `8b8de274a5327cf946d2dac8bf33351a16d1210c85d476d4b01421f5e33a5d4b` |

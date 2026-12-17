@@ -20,8 +20,6 @@ const CLOSING_MS = 5000
 
 const SUITS = ['♥', '♦', '♣', '♠']
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-// A solo table's hands (Games.XiDach.HandKey: 0 Giữa · 1 Trái · 2 Phải).
-const HANDS = ['Giữa', 'Trái', 'Phải']
 // The four gates (Games.XiDach.BetGate) and what each pays (Games.XiDach.Paytable).
 const GATES: ReadonlyArray<{ code: number; name: string; rate: string; art: string | null }> = [
   { code: 1, name: 'Tụ chính', rate: '1 ăn 1 · Xì Bàng, Ngũ Linh 1 ăn 2', art: null },
@@ -71,15 +69,14 @@ const LABELS: Record<number, { name: string; cls: string }> = {
   6: { name: 'TEST', cls: 'test' },
   7: { name: 'VIP', cls: 'vip' },
 }
-// Where the seats sit on the felt, in % of it: a public table's five round the curve, a solo table's three hands (Trái · Giữa · Phải).
-const PUBLIC_SEATS: ReadonlyArray<[number, number]> = [
+// Where the seats sit on the felt, in % of it: five round the curve.
+const SEATS: ReadonlyArray<[number, number]> = [
   [11, 42],
   [27, 70],
   [50, 80],
   [73, 70],
   [89, 42],
 ]
-const SOLO_SEATS: Record<number, [number, number]> = { 1: [22, 66], 0: [50, 78], 2: [78, 66] }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Small helpers
@@ -140,10 +137,10 @@ function targetName(kind: number, points: number | null, pair: boolean): string 
   const name = targetOf(kind, points)?.name ?? `kết cục ${kind}`
   return kind === 5 || kind === 4 ? name : `${name} · ${pair ? 'Cái Đôi' : 'không đôi'}`
 }
-type Named = { kind: number; stake: number; id: number; owner?: { username: string } | null }
+type Named = { stake: number; id: number }
 function tableName(table: Named | undefined, id: number): string {
   if (!table) return `Bàn #${id}`
-  return table.kind === 2 ? `Bàn riêng · ${table.owner?.username ?? '—'}` : `Bàn ${compact(table.stake)} · #${table.id}`
+  return `Bàn ${compact(table.stake)} · #${table.id}`
 }
 // A round's house net: what the gates took less what they paid, once every gate's result is known; null before.
 function houseOf(round: XiDachRound | null | undefined): number | null {
@@ -353,10 +350,6 @@ function phaseOf(round: XiDachRound | null, now: number): Phase {
     case 2: {
       const draw = ms(round.drawAt)
       if (draw !== null && now < draw) return { key: 'deal', name: 'Đang chia bài', from: ms(round.dealtAt) ?? Date.parse(round.closesAt), until: draw }
-      if (round.solo) {
-        const hand = round.turnHand
-        return { key: 'turn', name: hand === null ? 'Người chơi rút bài' : `Lượt tụ ${HANDS[hand] ?? hand}`, from: draw, until: ms(round.turnEndsAt) ?? ms(round.hostAt) }
-      }
       const auto = ms(round.autoDrawAt)
       if (auto !== null && now >= auto) return { key: 'auto', name: 'Chống non', from: auto, until: ms(round.hostAt) }
       return { key: 'draw', name: 'Người chơi rút bài', from: draw, until: ms(round.hostAt) }
@@ -384,7 +377,7 @@ function stepsOf(round: XiDachRound | null, now: number): Array<{ name: string; 
   const steps: Array<[string, number | null, number | null]> = [
     ['Cược', Date.parse(round.bettingAt), Date.parse(round.closesAt)],
     ['Chia bài', Date.parse(round.closesAt), ms(round.drawAt)],
-    [round.solo ? 'Lượt từng tụ' : 'Rút bài', ms(round.drawAt), ms(round.hostAt)],
+    ['Rút bài', ms(round.drawAt), ms(round.hostAt)],
     ['Nhà cái', ms(round.hostAt), ms(round.resultAt)],
     ['Kết quả', ms(round.resultAt), ms(round.endsAt)],
   ]
@@ -407,13 +400,13 @@ function TableTile({ table, now, chosen, onPick }: { table: XiDachTableRow; now:
   const phase = phaseOf(round, now)
   const left = phase.until === null ? null : Math.max(0, phase.until - now)
   const money = (round?.positions ?? []).reduce((s, p) => s + p.stake, 0)
-  const seats = table.kind === 2 ? 3 : table.capacity
-  const people = table.kind === 2 ? 3 : Math.min(table.capacity, table.seated)
-  const taken = table.kind === 2 ? 3 : Math.min(table.capacity, table.seated + table.guests)
+  const seats = table.capacity
+  const people = Math.min(table.capacity, table.seated)
+  const taken = Math.min(table.capacity, table.seated + table.guests)
   return (
     <button type="button" className={`xh-tile${chosen ? ' on' : ''}${table.pending ? ' pending' : ''}${money > 0 ? ' money' : ''}`} onClick={onPick} aria-pressed={chosen}>
       <span className="xh-tile-head">
-        <span className={`xh-tile-kind k${table.kind}`}>{table.kind === 2 ? 'Bàn riêng' : 'Bàn chung'}</span>
+        <span className="xh-tile-kind">Bàn chung</span>
         {table.alwaysOn ? <span className="xh-tile-flag">luôn chạy</span> : null}
         {table.pending ? (
           <span className="xh-tile-flag gold" title="Có lệnh chỉnh cầu đang chờ">
@@ -430,16 +423,16 @@ function TableTile({ table, now, chosen, onPick }: { table: XiDachTableRow; now:
           <b>{left === null ? '·' : Math.ceil(left / 1000)}</b>
         </span>
         <span className="xh-tile-text">
-          <b>{table.kind === 2 ? (table.owner?.username ?? '—') : `Cược ${compact(table.stake)}`}</b>
+          <b>{`Cược ${compact(table.stake)}`}</b>
           <small>
-            {table.kind === 2 ? `Cược ${compact(table.stake)}` : `Vào bàn ${compact(table.entry)}`} · #{table.id}
+            {`Vào bàn ${compact(table.entry)}`} · #{table.id}
             {round ? ` · ván #${round.gn}` : ''}
           </small>
           <span className={`xh-tile-phase ${phase.key}`}>{phase.name}</span>
         </span>
       </span>
       <span className="xh-tile-foot">
-        <span className="xh-tile-seats" aria-label={table.kind === 2 ? 'Ba tụ' : `${table.seated} người, ${table.guests} khách / ${seats} ghế`}>
+        <span className="xh-tile-seats" aria-label={`${table.seated} người, ${table.guests} khách / ${seats} ghế`}>
           {Array.from({ length: seats }, (_, i) => (
             <i key={i} className={i < people ? 'person' : i < taken ? 'guest' : ''} />
           ))}
@@ -461,37 +454,17 @@ type Seat = {
   label?: number
   guest: boolean
   hand: XiDachHand | null
-  handNo: number
   main: number
   sides: Array<{ gate: number; total: number; returned?: number }>
 }
 
-// Who sits where: a solo table's three hands; a public table's people and guests in the order they came, then whoever holds a hand
-// without a seat any more (left in the round).
+// Who sits where: the people and guests in the order they came, then whoever holds a hand without a seat any more (left in the round).
 function seatsOf(table: XiDachTableRow, round: XiDachRound | null, labels: Map<number, number>): Seat[] {
   const hands = round?.hands ?? []
   const bets = round?.bets ?? []
-  const mainOf = (playerId: number, handNo: number): number =>
-    bets.filter((b) => b.playerId === playerId && b.handNo === handNo && b.gate === 1).reduce((s, b) => s + b.total, 0)
-  const sidesOf = (playerId: number, handNo: number): Seat['sides'] =>
-    bets
-      .filter((b) => b.playerId === playerId && b.gate !== 1 && (b.gate === 3 ? b.handNo === handNo : handNo === 0))
-      .map((b) => ({ gate: b.gate, total: b.total, returned: b.returned }))
-  if (table.kind === 2) {
-    const owner = table.owner
-    if (!owner) return []
-    return [1, 0, 2].map((handNo) => ({
-      key: `h${handNo}`,
-      playerId: owner.id,
-      name: HANDS[handNo],
-      label: owner.effLabel,
-      guest: false,
-      hand: hands.find((h) => h.handNo === handNo) ?? null,
-      handNo,
-      main: mainOf(owner.id, handNo),
-      sides: sidesOf(owner.id, handNo),
-    }))
-  }
+  const mainOf = (playerId: number): number => bets.filter((b) => b.playerId === playerId && b.gate === 1).reduce((s, b) => s + b.total, 0)
+  const sidesOf = (playerId: number): Seat['sides'] =>
+    bets.filter((b) => b.playerId === playerId && b.gate !== 1).map((b) => ({ gate: b.gate, total: b.total, returned: b.returned }))
   const order = [
     ...table.seats.map((s) => ({ id: s.playerId, name: s.name, at: s.joinedAt, guest: false })),
     ...table.guestSeats.map((g) => ({ id: g.playerId, name: g.name, at: g.joinedAt, guest: true })),
@@ -499,8 +472,8 @@ function seatsOf(table: XiDachTableRow, round: XiDachRound | null, labels: Map<n
   for (const h of hands) {
     if (!order.some((o) => o.id === h.playerId)) order.push({ id: h.playerId, name: h.name, at: '', guest: h.guestBet != null })
   }
-  return order.slice(0, PUBLIC_SEATS.length).map((o) => {
-    const hand = hands.find((h) => h.playerId === o.id && h.handNo === 0) ?? null
+  return order.slice(0, SEATS.length).map((o) => {
+    const hand = hands.find((h) => h.playerId === o.id) ?? null
     return {
       key: `p${o.id}`,
       playerId: o.id,
@@ -508,18 +481,17 @@ function seatsOf(table: XiDachTableRow, round: XiDachRound | null, labels: Map<n
       label: labels.get(o.id),
       guest: o.guest || hand?.guestBet != null,
       hand,
-      handNo: 0,
-      main: hand?.guestBet ?? mainOf(o.id, 0),
-      sides: sidesOf(o.id, 0),
+      main: hand?.guestBet ?? mainOf(o.id),
+      sides: sidesOf(o.id),
     }
   })
 }
 
-function SeatView({ seat, round, phase, at, solo, reduced }: { seat: Seat; round: XiDachRound | null; phase: Phase; at: [number, number]; solo: boolean; reduced: boolean }): ReactNode {
+function SeatView({ seat, round, phase, at, reduced }: { seat: Seat; round: XiDachRound | null; phase: Phase; at: [number, number]; reduced: boolean }): ReactNode {
   const hand = seat.hand
   const live = round?.status === 2
   const shown = phase.key === 'result' || phase.key === 'settled'
-  const turn = live && hand !== null && !handDone(hand) && (solo ? round?.turnHand === seat.handNo : phase.key === 'draw' || phase.key === 'auto')
+  const turn = live && hand !== null && !handDone(hand) && (phase.key === 'draw' || phase.key === 'auto')
   const won = shown && (hand?.result ?? 0) > 0
   const lost = shown && (hand?.result ?? 0) < 0
   const idle = seat.main === 0 && !hand
@@ -543,7 +515,7 @@ function SeatView({ seat, round, phase, at, solo, reduced }: { seat: Seat; round
         </span>
       </div>
       <div className="xh-seat-meta">
-        {seat.guest ? <Tag guest /> : solo ? <span className="xh-tag hand">TỤ {seat.name.toUpperCase()}</span> : <Tag label={seat.label} />}
+        {seat.guest ? <Tag guest /> : <Tag label={seat.label} />}
         {seat.main > 0 ? (
           <span className={`xh-seat-bet${seat.guest ? ' shown' : ''}`} title={seat.guest ? 'Cược hiển thị của khách ảo — không có tiền' : 'Tụ chính'}>
             {compact(seat.main)}
@@ -588,7 +560,6 @@ function Stage({
   reduced: boolean
   onOpen: (gn: number) => void
 }): ReactNode {
-  const solo = table.kind === 2
   const phase = phaseOf(round, now)
   const left = phase.until === null ? null : Math.max(0, phase.until - now)
   const seats = seatsOf(table, round, labels)
@@ -603,7 +574,7 @@ function Stage({
   const lastHouse = houseOf(last)
 
   return (
-    <section className={`xh-stage ${phase.key}${solo ? ' solo' : ''}`}>
+    <section className={`xh-stage ${phase.key}`}>
       <div className="xh-stage-top">
         <div className="xh-stage-id">
           <span className="xh-kicker">{tableName(table, table.id)}</span>
@@ -626,7 +597,7 @@ function Stage({
       </div>
 
       <div className="xh-felt">
-        <img className="xh-felt-bg" src={`${ART}${solo ? 'table_solo.webp' : 'table.webp'}`} alt="" />
+        <img className="xh-felt-bg" src={`${ART}table.webp`} alt="" />
         <img className="xh-felt-rules" src={`${ART}rules_line.png`} alt="" />
         <div className="xh-dealer">
           <img className="xh-dealer-tray" src={`${ART}tray.png`} alt="" />
@@ -647,8 +618,7 @@ function Stage({
             seat={seat}
             round={round}
             phase={phase}
-            at={solo ? (SOLO_SEATS[seat.handNo] ?? [50, 78]) : (PUBLIC_SEATS[i] ?? [50, 80])}
-            solo={solo}
+            at={SEATS[i] ?? [50, 80]}
             reduced={reduced}
           />
         ))}
@@ -702,8 +672,8 @@ function Stage({
           <HandBadge label={last.dealerLabel} total={last.dealerTotal} small />
           <span className="xh-lastline-hands">
             {last.hands.slice(0, 6).map((h) => (
-              <span key={`${h.playerId}-${h.handNo}`} className={`xh-mini ${h.result !== undefined ? RESULTS[h.result]?.cls : ''}`} title={`${h.name}: ${h.label ?? ''}`}>
-                {last.solo ? HANDS[h.handNo] : h.name}
+              <span key={h.playerId} className={`xh-mini ${h.result !== undefined ? RESULTS[h.result]?.cls : ''}`} title={`${h.name}: ${h.label ?? ''}`}>
+                {h.name}
               </span>
             ))}
           </span>
@@ -858,7 +828,7 @@ function GateCards({ round }: { round: XiDachRound | null }): ReactNode {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The people of a round: one row a person, its hands and gates inside
+// The people of a round: one row a person, its hand and gates inside
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 type PersonRow = {
@@ -890,7 +860,6 @@ function GateChips({ bets, round }: { bets: XiDachBet[]; round: XiDachRound }): 
           >
             <em>
               {GATES.find((g) => g.code === b.gate)?.name}
-              {round.solo && (b.gate === 1 || b.gate === 3) ? ` ${HANDS[b.handNo]}` : ''}
               {b.gate === 4 ? ` → ${nameOf(b.targetId)}` : ''}
             </em>
             {fmt(b.total)}
@@ -936,8 +905,7 @@ function PeopleTable({ rows, round, empty, compactView }: { rows: PersonRow[]; r
                   <div className="xh-handcells">
                     {hands.length === 0 ? <span className="xh-dim">chưa chia</span> : null}
                     {hands.map((h) => (
-                      <span key={h.handNo} className="xh-handcell">
-                        {round?.solo ? <small>{HANDS[h.handNo]}</small> : null}
+                      <span key={h.playerId} className="xh-handcell">
                         <Cards cards={h.cards} size="sm" />
                         <HandBadge label={h.label} total={h.total} small />
                         <ResultChip result={h.result} />
@@ -1274,7 +1242,7 @@ function RoundDrawer({
         <header className="xh-drawer-head">
           {art ? <img className="xh-drawer-art" src={`${ART}${art}`} alt="" /> : r?.dealerLabel ? <HandBadge label={r.dealerLabel} total={r.dealerTotal} /> : null}
           <div>
-            <span className="xh-kicker">Chi tiết ván · {r ? tableName({ kind: r.table.kind, stake: r.stake, id: r.table.id, owner: r.table.owner }, r.table.id) : '…'}</span>
+            <span className="xh-kicker">Chi tiết ván · {r ? tableName({ stake: r.stake, id: r.table.id }, r.table.id) : '…'}</span>
             <h3>
               #{gn} {r?.dealerLabel ? <span className="xh-drawer-name">nhà cái {r.dealerLabel}</span> : null}
             </h3>
@@ -1325,12 +1293,12 @@ function RoundDrawer({
               </div>
               {r.hands.map((h) => {
                 const person = r.players.find((p) => p.id === h.playerId)
-                const main = r.bets.filter((b) => b.playerId === h.playerId && b.handNo === h.handNo && b.gate === 1).reduce((s, b) => s + b.total, 0)
+                const main = r.bets.filter((b) => b.playerId === h.playerId && b.gate === 1).reduce((s, b) => s + b.total, 0)
                 return (
-                  <div key={`${h.playerId}-${h.handNo}`} className={`xh-drawer-hand ${h.result !== undefined ? RESULTS[h.result]?.cls : ''}`}>
+                  <div key={h.playerId} className={`xh-drawer-hand ${h.result !== undefined ? RESULTS[h.result]?.cls : ''}`}>
                     <Who
                       id={h.playerId}
-                      name={r.solo ? `${h.name} · ${HANDS[h.handNo]}` : h.name}
+                      name={h.name}
                       username={person?.username}
                       label={person?.effLabel}
                       guest={h.guestBet != null}
@@ -1370,7 +1338,6 @@ function RoundDrawer({
                       <span className={`xh-move k${m.kind}`}>{m.kind === 1 ? 'RÚT' : 'DẰN'}</span>
                       <div>
                         <b>{m.name}</b>
-                        {r.solo ? ` · tụ ${HANDS[m.handNo]}` : ''}
                         <div className="xh-dim">{timeText(m.madeAt)}</div>
                       </div>
                     </li>
@@ -1514,7 +1481,6 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
     const m = new Map<number, number>()
     for (const t of tables) {
       for (const s of t.seats) m.set(s.playerId, s.effLabel)
-      if (t.owner) m.set(t.owner.id, t.owner.effLabel)
       for (const p of t.last?.players ?? []) m.set(p.id, p.effLabel)
     }
     for (const b of board?.bettors ?? []) m.set(b.id, b.effLabel)
@@ -1592,8 +1558,6 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
   const nowRows = chosen ? bettors.filter((b) => b.tableId === chosen.id).map(fromBettor) : []
   const lastRows = chosen && last ? personRows(last.players, chosen.id) : []
   const allRows = bettors.map(fromBettor)
-  const publicTables = tables.filter((t) => t.kind === 1)
-  const soloTables = tables.filter((t) => t.kind === 2)
   const dayGateTotal = (day?.gates ?? []).reduce((s, g) => s + g.stake, 0)
 
   return (
@@ -1655,21 +1619,11 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
       </div>
 
       <section className="xh-lobby">
-        {publicTables.length > 0 ? (
+        {tables.length > 0 ? (
           <div className="xh-lobby-group">
-            <span className="xh-kicker">Bàn chung · {publicTables.length}</span>
+            <span className="xh-kicker">Bàn chung · {tables.length}</span>
             <div className="xh-tiles">
-              {publicTables.map((t) => (
-                <TableTile key={t.id} table={t} now={serverNow} chosen={chosen?.id === t.id} onPick={() => setTableId(t.id)} />
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {soloTables.length > 0 ? (
-          <div className="xh-lobby-group">
-            <span className="xh-kicker">Bàn riêng đang dùng · {soloTables.length}</span>
-            <div className="xh-tiles">
-              {soloTables.map((t) => (
+              {tables.map((t) => (
                 <TableTile key={t.id} table={t} now={serverNow} chosen={chosen?.id === t.id} onPick={() => setTableId(t.id)} />
               ))}
             </div>
@@ -1927,7 +1881,7 @@ export default function XiDach({ gameId, onExpired }: { gameId: number; onExpire
                     <span className="xh-link">#{h.gn}</span>
                   </td>
                   <td className="xh-dim">{timeText(h.settledAt)}</td>
-                  <td>{tableName(byId(h.tableId) ?? { kind: h.solo ? 2 : 1, stake: h.stake, id: h.tableId }, h.tableId)}</td>
+                  <td>{tableName(byId(h.tableId) ?? { stake: h.stake, id: h.tableId }, h.tableId)}</td>
                   <td>
                     <span className="xh-handcell">
                       <Cards cards={h.dealer} size="sm" />

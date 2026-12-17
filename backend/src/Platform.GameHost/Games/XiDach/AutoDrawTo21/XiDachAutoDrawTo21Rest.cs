@@ -90,20 +90,19 @@ internal sealed class XiDachAutoDrawTo21History(XiDachRoundStore store, Database
 
         var settlement = XiDachRoundStore.SettlementOf(round);
         var stakes = round.StakesOf(playerId);
-        var key = new HandKey(playerId, 0);
-        var main = round.MainOn(key);
-        var hand = round.Hands.SingleOrDefault(row => row.Key == key);
+        var main = round.MainOn(playerId);
+        var hand = round.Hands.SingleOrDefault(row => row.PlayerId == playerId);
         var gates = new List<XiDachAutoDrawTo21HistoryGate>();
         XiDachAutoDrawTo21HistoryCards? mine = null;
         if (main > 0 && hand is not null)
         {
-            gates.Add(new XiDachAutoDrawTo21HistoryGate(MainGate, main, checked(main * (int)settlement.Results[key])));
+            gates.Add(new XiDachAutoDrawTo21HistoryGate(MainGate, main, checked(main * (int)settlement.Results[playerId])));
             if (stakes.DealerPair > 0)
             {
                 gates.Add(Pair(XiDachAutoDrawTo21Wire.DealerPairGate, stakes.DealerPair, settlement.DealerPair));
             }
 
-            if (stakes.PlayerPairs[0] is var pair and > 0)
+            if (stakes.PlayerPair is var pair and > 0)
             {
                 gates.Add(Pair(XiDachAutoDrawTo21Wire.PlayerPairGate, pair, Showdown.IsPair(hand.Cards)));
             }
@@ -116,7 +115,7 @@ internal sealed class XiDachAutoDrawTo21History(XiDachRoundStore store, Database
             .OrderBy(cross => cross.Key)
             .Select(cross =>
             {
-                var target = round.Hands.Single(row => row.Key == new HandKey(cross.Key, 0));
+                var target = round.Hands.Single(row => row.PlayerId == cross.Key);
                 return new XiDachAutoDrawTo21HistoryCross(
                     names.GetValueOrDefault(cross.Key) ?? cross.Key.ToString(CultureInfo.InvariantCulture),
                     cross.Value,

@@ -3100,7 +3100,7 @@ export async function getSicboPeriod(from: string, to: string): Promise<Result<S
 }
 
 // Xì Dách's board (a version's gid; game.xidach_admin_table, V266, with what XiDachResultAdmin adds by the rules; docs/THIET-KE-XI-HOANG-GIA.md
-// §18.6, §18.7): every public table and every solo table in use, each with its limits, who sits (people and guests), its newest round and the
+// §18.6, §18.7): every table, each with its limits, who sits (people and guests), its newest round and the
 // round that ended before it ('last', with its people) — the dealer's cards and every hand's (card indexes suit × 13 + rank − 1, hearts
 // diamonds clubs spades), each hand's result once checked, the bets with what each paid, each gate's money, the positions, the lever — and its
 // pending set result; the people; the newest set results; the newest sixty settled rounds real money was in. kind (a set result's):
@@ -3118,7 +3118,6 @@ export interface XiDachSetResult {
 export interface XiDachHand {
   playerId: number
   name: string
-  handNo: number
   cards: number[]
   stood: boolean
   autoDrawn: boolean
@@ -3132,7 +3131,6 @@ export interface XiDachHand {
 }
 export interface XiDachBet {
   playerId: number
-  handNo: number
   gate: number
   targetId: number | null
   total: number
@@ -3167,7 +3165,6 @@ export interface XiDachRound {
   gn: number
   tableId: number
   status: number
-  solo: boolean
   stake: number
   mainMost: number
   sideLeast: number
@@ -3185,8 +3182,6 @@ export interface XiDachRound {
   endsAt: string | null
   settledAt: string | null
   voidedAt: string | null
-  turnHand: number | null
-  turnEndsAt: string | null
   dealer: number[] | null
   dealerTotal?: number
   dealerLabel?: string
@@ -3212,7 +3207,6 @@ export interface XiDachRound {
 }
 export interface XiDachTableRow {
   id: number
-  kind: number
   stake: number
   entry: number
   mainMost: number
@@ -3220,7 +3214,6 @@ export interface XiDachTableRow {
   sideMost: number
   capacity: number
   alwaysOn: boolean
-  owner: { id: number; name: string; username: string; effLabel: number } | null
   seated: number
   guests: number
   seats: { playerId: number; name: string; username: string; kind: number; effLabel: number; joinedAt: string; idleRounds: number }[]
@@ -3267,7 +3260,6 @@ export interface XiDachTable {
   history: {
     gn: number
     tableId: number
-    solo: boolean
     stake: number
     dealer: number[]
     dealerTotal: number
@@ -3321,7 +3313,6 @@ export interface XiDachDay {
   rounds: {
     gn: number
     tableId: number
-    solo: boolean
     level: number
     endedAt: string
     voided: boolean
@@ -3344,9 +3335,9 @@ export interface XiDachDay {
 
 // One round by its number (game.xidach_admin_round, V266): the body as the board's, its table, its people and its moves (kind 1 a draw, 2 a stand).
 export interface XiDachRoundDetail extends XiDachRound {
-  table: { id: number; kind: number; capacity: number; owner: { id: number; name: string; username: string } | null }
+  table: { id: number; capacity: number }
   players: XiDachPerson[]
-  moves: { playerId: number; name: string; kind: number; handNo: number; madeAt: string }[]
+  moves: { playerId: number; name: string; kind: number; madeAt: string }[]
 }
 
 // Each call names the version by its gid (a version of Games.XiDach.XiDachVariants: 2422); any other id answers 404.
