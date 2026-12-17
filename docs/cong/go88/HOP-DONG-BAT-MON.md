@@ -163,7 +163,7 @@ Nhịp [ĐỊNH NGHĨA; câu 4]. Mốc T là lúc gửi `6005`:
 |---|---|---|
 | T | Mở ván; gửi `6005 {sid}` | Betting, đồng hồ `tFB` = 25 s (EGC:329-333, 730-742) |
 | T + 22 s | **Đóng** (một giao dịch, mục 7, 8.3): ngừng nhận cược, rút X2, chốt kết quả (cần gạt, nổ hũ). Sau `COMMIT` gửi `6026 {sid, bse}` | Đã ở WaitingForSpin từ T + 22 s; hiện X2 (EGC:326-328) |
-| T + 25 s | Nếu nổ: trả suất hũ người thật (giao dịch riêng, `THIET-KE-HU.md` §6). **Quyết toán** một giao dịch; sau `COMMIT` gửi `6006` cho từng người, rồi `317` | Quay 10 s, rồi hiện kết quả 8 s (ván nổ 13 s) |
+| T + 25 s | Nếu nổ: trả suất hũ người thật (giao dịch riêng, `THIET-KE-HU.md` §6). **Quyết toán** một giao dịch; sau `COMMIT` gửi `6006` cho từng người. `317` đi đường outbox riêng, thường tới **trước** `6006` (mục 9) | Quay 10 s, rồi hiện kết quả 8 s (ván nổ 13 s) |
 | T + 43 s (ván nổ T + 48 s) | Ván kế: `6005` | Ván mới: dọn kết quả, đẩy kết quả cũ vào bảng thống kê (EGC:730-742) |
 
 - `tFB` 25.000 = giá trị mặc định của trường client (EGC:120); `tFP` 18.000; `tfjpA` 5.000 chỉ ở ván nổ.
@@ -293,7 +293,8 @@ theo bộ chữ E8 mà 3012 dùng]:
   đóng, CLAUDE.md quy tắc 18).
 - Không khung nào trước `COMMIT` của giao dịch đóng có `bse`: `6000` ở gS 2 trước khi đóng không có `bse`; `6007` không bao giờ có.
 - Không khung nào trước `6006` có `rs` của ván: `6000` sau khi đóng mà trước `6006` vẫn là gS 2, không `rs`.
-- `317` của quyết toán đi **sau** `6006` (mục 9).
+- `317` của quyết toán có thể tới **trước** `6006` (mục 9): nhãn số dư của client chưa vá chạy sớm. Chỉ là hiển thị; lead gốc 17/12 nhận
+  điều này, vá client V-BM-4 ở gói client sau gói X (mục 12, BM6).
 - Vì sao bắt buộc: biết X2 thì cửa có X2 kỳ vọng > 1 (mục 2).
 - Bài kiểm: ghi mọi khung xuống của một ván; khẳng định không khung nào trước lúc đóng có `bse` khác rỗng, không khung nào trước `6006`
   có `rs` của ván đó. Đột biến rút X2 lúc mở và đưa vào `6000` phải đỏ.
@@ -345,8 +346,15 @@ Trong giao dịch đóng, theo thứ tự:
 Như Tài Xỉu (`HOP-DONG-TAI-XIU.md` §5): server đẩy `[5,{cmd:317, As:{vip,gold,chip,safe}}]` trên **socket card** mỗi khi số dư đổi;
 client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `canUpdateUserBalance` (EGC:211-221).
 - Sau mỗi cược được nhận: cờ bật ⇒ nhãn chạy ngay.
-- Sau quyết toán: gửi **sau** `6006`. `6006` tắt cờ (EGC:749) tới ShowResult (EGC:760), nhãn vẽ lại khi màn thắng chạy
-  (`checkNeedUpdateBalance`, EGC:815-826). `317` tới trước `6006` thì nhãn chạy trước khi quay ⇒ lộ kết quả.
+- Sau quyết toán: `6006` tắt cờ (EGC:749, pha Spinning) tới ShowResult (EGC:760), nhãn vẽ lại khi màn thắng chạy
+  (`checkNeedUpdateBalance`, EGC:815-826). Nhưng `317` **có thể tới trước** `6006`: `317` đi đường outbox (`LedgerBalancePublisher`) ngay
+  sau `COMMIT` của quyết toán, còn `6006` do người kể gửi khi lần đọc DB kế (mỗi 250 ms) thấy ván đã quyết toán. Khi đó client còn ở
+  WaitingForSpin, cờ còn bật (WaitingForSpin không đụng cờ, EGC:743-746) ⇒ nhãn số dư chạy tới số sau quyết toán **sớm khoảng 10 s**,
+  trước khi bánh quay xong. [ĐỊNH NGHĨA, lead gốc 17/12] Nhận như vậy: chỉ là hiển thị, tiền đã `COMMIT`; không đổi server (không hoãn
+  `317`). e2e ghi lại thứ tự `317`/`6006` đo được. Vá client **V-BM-4** (mục 12, BM6) tắt cờ ở WaitingForSpin, vào gói client sau gói X.
+  3012 cùng thứ tự phía server nhưng client 3012 đã tắt cờ lúc tự ngừng cược
+  (`noMoreBet`, `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s) và bật lại ở `23005` (`:178-180`), nên
+  nhãn không chạy sớm.
 - Cũng vì thế quyết toán ở T + 25 s chứ không lúc đóng (T + 22 s): trong 3 s chờ quay cờ còn bật, một `317` bất kỳ (cược game khác
   cùng lúc) sẽ mang số dư đã gồm tiền thắng [SUY].
 
@@ -403,6 +411,7 @@ J}` vào `10000` (như Aviator, `HOP-DONG-AVIATOR.md` §8). Go88 không có dòn
 | BM3 | "Đặt lại" / "x2" gửi `6010` ở mọi pha (chỉ kiểm khi danh sách rỗng) | EGC:1007-1038 | Server từ chối "Đã hết thời gian đặt cược." Không vá |
 | BM4 | `U8.ConvertArrayToFrequencyGateId` **sửa mảng đầu vào** (id → cửa) | U8:10-15; EGC:782, 942 | Không ảnh hưởng dây (client dùng mảng sau khi đã vẽ bánh). Không vá |
 | BM5 | Go88 thiếu ô sảnh | mục 11 | Không vá ô: gói client X thêm khung `batmon` vào atlas; làn client gửi ô thật (câu 9) |
+| BM6 | WaitingForSpin không tắt cờ số dư ⇒ `317` của quyết toán tới trước `6006` làm nhãn chạy sớm ~10 s (mục 9) | EGC:743-746, 749, 730-742 | Vá **V-BM-4**: tắt cờ ở WaitingForSpin, bật lại ở Betting (như 3012). Gói client sau gói X |
 
 ## 13. Không có bản Sunwin
 
@@ -427,15 +436,15 @@ kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` kh
 2. **Migration** V750 (bảng họ, AK 77, RK 39, công tắc 601 ĐÓNG, lease, `game.jackpot_pool` 601, `CHECK`, trigger chỉ khẳng định, quyền
    cột) + V751 (validate). Thử bằng `PostgresFixture.MigrateThroughAsync` trên DB có dòng ở mọi trạng thái.
 3. **Kho ván**: mở, cược (khoá `request_id`), đóng (X2, cần gạt, hũ), quyết toán, huỷ-hoàn; lease theo epoch; trên PostgreSQL thật.
-4. **Host + dây đời B**: khối cắm, lịch mục 4, lệnh mục 5, khung mục 6, `317` sau `6006`, bài không lộ (mục 7); cắm plugin
-   `eightGatesPlugin` → 601 ở chỗ cắm của game cổng; dòng `10000`.
+4. **Host + dây đời B**: khối cắm, lịch mục 4, lệnh mục 5, khung mục 6, `317` có thể trước `6006` (mục 9, e2e ghi thứ tự), bài không
+   lộ (mục 7); cắm plugin `eightGatesPlugin` → 601 ở chỗ cắm của game cổng; dòng `10000`.
 5. **REST**: nhánh `vgmn_99` ở C7a, C7c.
 6. **Admin**: trang Bát Môn (theo mẫu `SunRong.tsx`): đặt kết quả, nổ hũ, xem ván; gid 601 vào `AutoLose.tsx`.
 7. **Đối soát**: bộ của họ vào `ReconciliationCatalog` và các chỗ liệt kê bảng ván; tính lại tiền từ kết quả + X2.
 8. e2e `genb-local`; tài liệu (dòng 601 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md` Chờ gói, `NHAT-KY.md`).
 
 Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng; làn client áp trong gói X): V-BM-2 (`jpl` rỗng), đặc tả đã gửi lead 17/12. Ô sảnh Go88:
-khung `batmon` trong gói X (câu 9).
+khung `batmon` trong gói X (câu 9). V-BM-4 (cờ số dư ở WaitingForSpin, mục 9): gói client sau gói X.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), Go88 và Hitclub: mỗi lệnh mục 5; mỗi khung mục 6; đăng ký lúc gS 2 trước và sau khi đóng,
 gS 3; một ván thắng có X2; một ván nổ hũ; lịch sử cược, xếp hạng, danh sách người chơi, chat, lịch sử hũ.

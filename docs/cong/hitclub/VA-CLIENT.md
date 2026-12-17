@@ -871,3 +871,14 @@ client. Chưa commit, chưa build.
   `subgames/eightgates/_frompack/8Gates_Localization.csv:17`: cùng dòng Go88 (hợp đồng §0, 30 tệp 0 khác).
 - Khác Go88 duy nhất: `CommonPrefabsManager` ở `T642/CommonPrefabsManager.ts`, `showLoading` `:209` (Go88 `T641/…:208`); cùng hành vi
   tự tắt sau 20 s. Câu console của cách kiểm dùng tên lớp nên giữ nguyên.
+
+### Chờ gói (gói client KẾ, sau gói X) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
+
+Cùng vá V-BM-4 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (bốn chỗ), người chơi thấy gì khác và cách
+kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §9, §12, BM6). Lead gốc 17/12: **không** vào gói X,
+vào gói client kế; làn game không sửa repo client. Chưa commit, chưa build.
+- Dòng dẫn đọc ở HEAD `7800956ec` của `portal/hitclub-m1` (đã có V-BM-2). `assets/scripts/T058/EightGateController.ts` `:42-47`, `:204-207`,
+  `:211-221`, `:329-344`, `:402-410`, `:737-767`, `:827-832`, `:930-932`: cùng dòng Go88 HEAD `cea147504` (dòng 280–1300 của hai tệp chỉ khác
+  một dòng chú thích của V-BM-2, dòng 376). `T606/GamePlayManager.ts`: cùng đường dẫn, câu console giữ nguyên.
+- Khuôn 3012 ở Hitclub: `subgames/baucuabonus/scripts/T009/BauCuaBonusController.ts` (Go88 `T010/…`), cùng dòng: `noMoreBet` `:624-629`,
+  bật lại ở `23005` `:180`.

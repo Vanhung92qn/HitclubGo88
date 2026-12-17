@@ -1716,3 +1716,64 @@ vào gói client X đang làm; làn game không sửa repo client. Chưa commit,
     - Lượt có dữ liệu (không được đổi): `P.showLoading(); C.OnReceiveMessageMiniGame(6011, null, {cmd: 6011, jpl: [{T: Date.now(),
       tJpV: 50000000, rs: [3, 11, 19, 27], us: [{u: "a", b: 1000, jpV: 50000000}]}]})` ⇒ popup lịch sử hũ mở, một dòng, bốn bi màu cửa 3,
       vòng chờ tắt — giống hệt trước vá.
+
+### Chờ gói (gói client KẾ, sau gói X) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
+
+Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §9, §12 (BM6). Lead gốc
+17/12: **không** vào gói X, vào gói client kế; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+- Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1` (đã có V-BM-2 ⇒ từ dòng 376 trở đi lệch +7 so với hợp đồng, hợp đồng đọc ở
+  `346b388ab`). Hitclub cùng dòng ở HEAD `7800956ec` (mục Hitclub cùng tên).
+
+- **Vá V-BM-4 — nhãn số dư chạy tới số sau quyết toán trước khi bánh quay.** Tệp `assets/scripts/T058/EightGateController.ts`.
+  - Lỗi (đọc mã): nhãn số dư chỉ vẽ lại khi cờ `canUpdateUserBalance` bật (`onUserInfoUpdate`, `checkNeedUpdateBalance`, `:211-221`). Cờ
+    chỉ tắt ở Spinning (`:756`, do `6006`, `:334-344`) và bật lại ở ShowResult (`:767`); nhãn vẽ lại khi màn thắng chạy (`:827`, `:832`).
+    WaitingForSpin (`:750-753`; client tự vào khi đồng hồ còn ≤ 3 s, `:930-932`; người vào giữa chừng, `:410`) không đụng cờ. Server
+    quyết toán ở T + 25 s; `317` của quyết toán đi đường outbox ngay sau `COMMIT`, còn `6006` tới ở lần đọc DB kế của người kể (≤ 250 ms)
+    ⇒ `317` thường tới **trước** `6006`, lúc client còn ở WaitingForSpin, cờ còn bật ⇒ nhãn chạy tới số đã gồm tiền thắng khoảng 10 s
+    trước khi bánh dừng (lộ thắng/thua). Tiền đúng; chỉ là hiển thị (hợp đồng §9, lead nhận cho tới khi có vá này).
+  - Vá: bốn chỗ, cùng một cờ.
+    - `changeStateGame`, `case a.WaitingForSpin:` (`:750`) — dòng đầu của nhánh:
+      ```ts
+            case a.WaitingForSpin:
+              this.canUpdateUserBalance = false;
+      ```
+    - `changeStateGame`, `case a.Betting:` (`:737`) — dòng đầu của nhánh:
+      ```ts
+            case a.Betting:
+              if (!this.canUpdateUserBalance) {
+                this.canUpdateUserBalance = true;
+                this.checkNeedUpdateBalance();
+              }
+      ```
+      Cần vì ván huỷ-hoàn không có `6006` (hợp đồng §4): client đi WaitingForSpin → Betting (`6005`, `:329-333`) mà không qua ShowResult;
+      thiếu chỗ này cờ tắt suốt ván kế, kể cả `317` hoàn cược. Ván thường thì tới Betting cờ đã bật (ShowResult), nhánh không chạy.
+    - `handleSubscribe`, gS 2 (`:408`, `:410`) — sau mỗi dòng gán pha:
+      ```ts
+                this.gameState = a.Betting;
+                this.canUpdateUserBalance = true;
+              } else {
+                this.gameState = a.WaitingForSpin;
+                this.canUpdateUserBalance = false;
+      ```
+      Người vào (hoặc nối lại, `onWsReconnected` `:204-207` chỉ đăng ký lại, không gọi `resetAllForNewGame`) giữa WaitingForSpin gán pha
+      thẳng, không qua `changeStateGame` ⇒ cần tắt cờ ở đây. Nối lại lúc Spinning (cờ tắt) rồi ảnh chụp mới là Betting ⇒ bật lại; nhãn
+      lấy số `p.m` của ảnh chụp ngay sau đó (`:459`, `:493-496`).
+    - Đúng khuôn client Bầu Cua Bonus 3012 (`subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts`): tắt cờ lúc tự ngừng cược
+      (`noMoreBet`, `:624-629`), bật lại ở `23005` (`:178-180`).
+  - **Người chơi thấy gì khác:** nhãn số dư đứng yên từ lúc "Ngừng nhận cược, chờ kết quả" tới màn thắng (trước: chạy tới số mới ngay lúc
+    server quyết toán, khi bánh chưa quay). Cược nhận ở sát giây cuối mà `317` tới sau lúc client tự ngừng cược: nhãn trừ ở màn kết quả
+    thay vì ngay. Ván huỷ: nhãn cộng tiền hoàn lúc `6005` ván kế.
+  - Cách kiểm (Preview, có đối chứng). Gọi thẳng hàm đã biên dịch như V-BM-2 (module đọc bằng `window.__require`; pha: Betting 0,
+    WaitingForSpin 1, `:42-47`):
+    - Mở scene `EightGate` (bundle `eightgates`). Trong console:
+      `C = window.__require("EightGateController").default.instance; G = window.__require("GamePlayManager").default.getInstance(); g0 = G.gold`.
+    - Giữ ở WaitingForSpin: `C.changeStateGame(1); G.gold = g0 + 123000; C.onUserInfoUpdate(); [C.canUpdateUserBalance, C.moneyTemp === G.gold]`.
+      - Đã vá: `[false, false]`, nhãn đứng yên.
+      - Đối chứng (cùng lệnh trên Preview chưa vá, hoặc bản build của gói X): `[true, true]`, nhãn chạy tới số mới.
+    - Thả ở Betting (ván huỷ): tiếp ngay `C.changeStateGame(0); [C.canUpdateUserBalance, C.moneyTemp === G.gold]` ⇒ đã vá `[true, true]`,
+      nhãn chạy tới số mới.
+    - Người vào giữa WaitingForSpin: `C.handleSubscribe({sid: 1, gS: 2, rmT: 2000, tFB: 25000, tFD: 3000}); C.canUpdateUserBalance` ⇒ đã vá
+      `false`, đối chứng `true`. Rồi `C.handleSubscribe({sid: 2, gS: 2, rmT: 20000, tFB: 25000, tFD: 3000}); C.canUpdateUserBalance` ⇒
+      `true` ở cả hai.
+    - Không được đổi: ở Betting, `G.gold += 1000; C.onUserInfoUpdate(); C.moneyTemp === G.gold` ⇒ `true` ở cả hai (nhãn chạy ngay sau mỗi
+      cược như trước). Xong: `G.gold = g0`, tải lại scene.

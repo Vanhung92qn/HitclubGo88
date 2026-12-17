@@ -25,6 +25,20 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): `317` của quyết toán tới trước `6006`; vá client V-BM-4 chờ gói
+
+- **Việc gì:** hợp đồng Bát Môn hứa "`317` của quyết toán đi sau `6006`" — server không làm được điều đó: `317` đi đường outbox
+  (`LedgerBalancePublisher`) ngay sau `COMMIT`, còn `6006` do người kể gửi ở lần đọc DB kế (mỗi 250 ms). Client Bát Môn chỉ tắt cờ số dư
+  `canUpdateUserBalance` ở Spinning (do `6006`), nên lúc `317` tới (WaitingForSpin) nhãn chạy tới số sau quyết toán sớm khoảng 10 s.
+- **Lead gốc chốt 17/12:** (a) nhận như vậy, ghi rõ ở hợp đồng §9 (chỉ là hiển thị, tiền đã `COMMIT`), e2e ghi thứ tự `317`/`6006` đo
+  được; (b) vá client **V-BM-4** ở mục "Chờ gói" `VA-CLIENT.md` hai cổng, cho gói client sau gói X; (c) hoãn `317` phía server: không làm.
+- **Tệp:** `docs/cong/go88/HOP-DONG-BAT-MON.md` §4, §7, §9, §12 (BM6), §15; `docs/cong/go88/VA-CLIENT.md`, `docs/cong/hitclub/VA-CLIENT.md`.
+- **Vá V-BM-4:** tắt cờ ở WaitingForSpin (`changeStateGame` và `handleSubscribe` gS 2), bật lại ở Betting — chỗ bật cần cho ván huỷ-hoàn
+  (không có `6006` nên không qua ShowResult, nơi duy nhất bật cờ).
+- **3012 cùng hình dạng phía server** (`317` của quyết toán cũng đi outbox, có thể tới trước `23006`; hợp đồng 3012 §7, §9 cũng ghi "sau"),
+  nhưng client 3012 đã có cờ ở đúng chỗ: `noMoreBet` tắt `isCanGetREFRESH_MONEY` lúc tự ngừng cược (Go88
+  `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s, trước quyết toán T + 19 s) và `23005` bật lại (`:178-180`)
+  ⇒ nhãn 3012 không chạy sớm, không cần vá client. Chỉ câu chữ hợp đồng 3012 sai; làn này không sửa tài liệu của làn khác — đã báo lead.
 
 ## 2026-12-17 — Dọn Sunwin, gói 2F (làn 2A+2B): bỏ Bầu Cua Lộc Thú (16) và thường (12), Xóc Đĩa Tứ Linh (14) và thường (9), Lô Đề Nhanh (303), Aviator Sun Phụng (506) — V735
 
