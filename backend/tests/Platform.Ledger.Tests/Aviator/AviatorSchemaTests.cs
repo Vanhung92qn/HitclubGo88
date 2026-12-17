@@ -16,8 +16,8 @@ public sealed class AviatorSchemaTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 506"));
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 506"));
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 2506"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2506"));
         Assert.Equal("aviator_round_escrow", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 61"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative FROM ledger.account_kind WHERE code = 61"));
     }
@@ -161,7 +161,7 @@ public sealed class AviatorSchemaTests(PostgresFixture fixture)
         await using var command = db.App.CreateCommand(
             $"""
             INSERT INTO game.aviator_round (game_id, gn, opens_at, closes_at, flies_at, ends_at, crash_to_end_ms, rest_ms, script_seed)
-            VALUES (506, {gn}, now(), now() + interval '8 seconds', now() + interval '11 seconds', now() + interval '100 seconds', 1000, 3000, 7)
+            VALUES (2506, {gn}, now(), now() + interval '8 seconds', now() + interval '11 seconds', now() + interval '100 seconds', 1000, 3000, 7)
             RETURNING id
             """);
         return (long)(await command.ExecuteScalarAsync(Ct))!;

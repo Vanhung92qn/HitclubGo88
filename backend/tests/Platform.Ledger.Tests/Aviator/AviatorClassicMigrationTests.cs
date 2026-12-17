@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -22,60 +21,63 @@ namespace Platform.Ledger.Tests.Aviator;
 /// "V670 widens CHECKs on tables shared with 506"): at the migration before them, Sun Phung (506) rounds of every state — settled with a
 /// hand's, an automatic and a lost bet; popped, its open bet paid at the crash by the jackpot; its crash moved in flight; laid by auto-lose;
 /// refunded; taking bets with an order waiting — and a Classic (2506) round settled. After them every row is as it was; the three CHECKs
-/// are the wider ones, validated; the versions and Classic's pool are in; the reconciliation is clean over all of it; and the round that
-/// was taking bets flies to its waiting order and settles under the new guards.
+/// are the wider ones, validated; the versions and Classic's pool are in; and the reconciliation is clean over all of it.
 /// </summary>
 public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 {
     private const string BeforeV670 = "20261215111000_XocDiaSevenGatesValidate";
 
-    private const short SunPhung = SunPhungRules.GameId;
+    // Sun Phung's gid: its game left the line in cleanup 2F, its rows before V670 are this test's.
+    private const short SunPhung = 506;
     private const short Classic = ClassicRules.GameId;
 
     /// <summary>
-    /// Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside. A table keyed by game is read
-    /// for the games it held before V670 alone: V670 adds Classic's pool, and the migrations of other games after it add their own rows
-    /// (V710's switch of 3012) — the stream runs to its end.
+    /// Sun Phung as it played before V670, in numbers: its damped curve to ×100, its schedule (8 s, 3 s, 1 s, 3 s), an ordinary round
+    /// flying to the cap, and a pop crashing at ×5.00 at least, resting 7 s longer, its open bets won at the crash.
     /// </summary>
-    private static readonly (string Table, string Order, bool ByGame)[] Tables =
+    private static readonly AviatorVersion SunPhungBeforeV670 = new(
+        new RateCurve(speedPerSecond: 0.058, dampingPerSecond: 0.0001, cap: 10_000),
+        new RoundSchedule(TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)),
+        10_000,
+        new AviatorJackpotRule((crashRate, _) => Math.Max(crashRate, 500), TimeSpan.FromSeconds(7), openBetsWinAtCrash: true));
+
+    /// <summary>
+    /// Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside. A table keyed by game is read
+    /// for the Aviator games it held before V670 that the stream keeps to its end — the stream runs to its end, and the migrations after
+    /// V670 add their games' rows (V710's switch of 3012) and take away others' (V735's switch of 506): the pools, Sun Phung's, the one
+    /// before Classic's, which V670 adds; the switches, Classic's.
+    /// </summary>
+    private static readonly (string Table, string Order, string? Games)[] Tables =
     [
-        ("aviator_round", "t.id", false),
-        ("aviator_bet", "t.id", false),
-        ("aviator_crash_order", "t.id", false),
-        ("jackpot_pop", "t.id", false),
-        ("jackpot_share", "t.pop_id, t.player_id", false),
-        ("jackpot_pool", "t.game_id", true),
-        ("game_switch", "t.game_id", true),
+        ("aviator_round", "t.id", null),
+        ("aviator_bet", "t.id", null),
+        ("aviator_crash_order", "t.id", null),
+        ("jackpot_pop", "t.id", null),
+        ("jackpot_share", "t.pop_id, t.player_id", null),
+        ("jackpot_pool", "t.game_id", "506"),
+        ("game_switch", "t.game_id", "2506"),
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Rows_of_every_state_stay_the_checks_are_wider_and_validated_and_sun_phung_plays_on()
+    public async Task Rows_of_every_state_stay_and_the_checks_are_wider_and_validated()
     {
         var rows = new Dictionary<string, string>();
-        var where = new Dictionary<string, string>();
-        AviatorLease? sunPhungLease = null;
-        TestPlayer? first = null;
-        TestPlayer? second = null;
-        long live = 0;
         await fixture.MigrateThroughWithStoresAsync(
             BeforeV670,
             async db =>
             {
                 Assert.Equal(0L, await db.ScalarAsync<long>(
                     "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'game' AND table_name = 'aviator_version'"));
-                (sunPhungLease, first, second, live) = await SeedAsync(db);
-                foreach (var (table, order, byGame) in Tables)
+                await SeedAsync(db);
+                foreach (var (table, order, games) in Tables)
                 {
-                    where[table] = byGame
-                        ? $"t.game_id IN ({await db.ScalarAsync<string>($"SELECT string_agg(game_id::text, ',') FROM game.{table}")})"
-                        : "true";
-                    rows[table] = await RowsAsync(db, table, order, where[table]);
+                    rows[table] = await RowsAsync(db, table, order, games);
                 }
 
                 // Classic's pool is not there yet: V670 brings it.
-                Assert.DoesNotContain("2506", where["jackpot_pool"], StringComparison.Ordinal);
+                Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2506"));
 
                 // The rows of every state are there: rounds settled (2506's too), refunded and taking bets; bets of the four fates, one paid
                 // by the jackpot; orders of the three kinds, applied, cancelled and waiting; a pop with its shares.
@@ -89,10 +91,10 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
             },
             async db =>
             {
-                foreach (var (table, order, _) in Tables)
+                foreach (var (table, order, games) in Tables)
                 {
                     Assert.True(rows[table].Length > 2, $"{table}: no rows seeded before V670");
-                    Assert.Equal(rows[table], await RowsAsync(db, table, order, where[table]));
+                    Assert.Equal(rows[table], await RowsAsync(db, table, order, games));
                 }
 
                 // The three CHECKs: the wider ones, validated (V671).
@@ -111,23 +113,13 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
                 Assert.Equal("50000000|50000000|650|", await db.ScalarAsync<string>(
                     "SELECT amount || '|' || seed || '|' || contribution_bps || '|' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2506"));
                 await AssertReconcilesCleanAsync(db);
-
-                // Sun Phung plays on: the round that was taking bets flies to the order waiting for it and settles under the new guards.
-                var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
-                await world.LiftAsync(sunPhungLease!, live, 900, cancellationToken: Ct);
-                Assert.Equal(250, (await world.Store.ReadRoundAsync(live, Ct))!.CrashRate);
-                await world.CrashAsync(sunPhungLease!, live, Ct);
-                Assert.Equal(AviatorBetStatus.Lost, (await world.BetRowAsync(live, first!.Id, 1, Ct)).Status);
-                Assert.Equal((AviatorBetStatus.CashedOut, (int?)200), Fate(await world.BetRowAsync(live, second!.Id, 1, Ct)));
-                await world.AssertBooksBalanceAsync();
-                await AssertReconcilesCleanAsync(db);
             });
     }
 
-    // Sun Phung's rounds of every state, then Classic's one: the lease Sun Phung's last round is held by, the two players, and that round.
-    private static async Task<(AviatorLease Lease, TestPlayer First, TestPlayer Second, long Live)> SeedAsync(TestDatabase db)
+    // Sun Phung's rounds of every state, then Classic's one.
+    private static async Task SeedAsync(TestDatabase db)
     {
-        var world = await WorldBeforeV670Async(db, AviatorWorld.GameId, AviatorWorld.SignUpClosed);
+        var world = await WorldBeforeV670Async(db, SunPhung, AviatorWorld.SignUpClosed, SunPhungBeforeV670);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var first = await world.Players.PlayerAsync(1_000_000, Ct);
         var second = await world.Players.PlayerAsync(1_000_000, Ct);
@@ -148,7 +140,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         var popped = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(first, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(second, 1, 10_000, 150), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, SunPhung).AskAsync(SunPhung, 0, "admin:owner", null, Ct)).Stands);
+        Assert.NotNull((await AskAsync(db))["id"]);
         await world.ShiftAsync(popped.Id, TimeSpan.FromSeconds(12), Ct);
         Assert.True(await world.Store.CloseAsync(lease, popped.Id, Ct));
         Assert.True(await world.Store.FlyAsync(lease, popped.Id, new AviatorFlightDraw(120, 0), JackpotClose.Nothing, Ct));
@@ -179,7 +171,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await world.ShiftAsync(refunded.Id, TimeSpan.FromSeconds(60), Ct);
 
         // Taking bets, an order waiting for its take-off.
-        var live = await world.OpenAsync(lease, Ct);
+        await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(first, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(second, 1, 10_000, 200), Ct)).Refusal);
         Assert.Equal("ground", (string?)(await SetAsync(db, 250))["phase"]);
@@ -194,7 +186,6 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await classic.CrashAsync(classicLease, round.Id, Ct);
 
         await world.AssertBooksBalanceAsync();
-        return (lease, first, second, live.Id);
     }
 
     // Past the round's crash, settled, and past its rest: the next round may open.
@@ -204,14 +195,12 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await world.ShiftAsync(roundId, TimeSpan.FromSeconds(60), Ct);
     }
 
-    private static (AviatorBetStatus Status, int? Rate) Fate(AviatorBetRow row) => (row.Status, row.CashRate);
-
-    private static Task<string> RowsAsync(TestDatabase db, string table, string order, string where) =>
-        db.ScalarAsync<string>($"SELECT coalesce(json_agg(t ORDER BY {order})::text, '[]') FROM game.{table} AS t WHERE {where}");
+    private static Task<string> RowsAsync(TestDatabase db, string table, string order, string? games) =>
+        db.ScalarAsync<string>($"SELECT coalesce(json_agg(t ORDER BY {order})::text, '[]') FROM game.{table} AS t WHERE {(games is null ? "true" : $"t.game_id IN ({games})")}");
 
     // A game's world on the schema before V670, its switch opened through the store's toggle alone: SetAsync reads the game's status
     // beside the toggle, and that read names round tables of migrations after V670 (Keno 2415's, V690).
-    private static async Task<AviatorWorld> WorldBeforeV670Async(TestDatabase db, short game, IConfiguration? configuration = null)
+    private static async Task<AviatorWorld> WorldBeforeV670Async(TestDatabase db, short game, IConfiguration? configuration = null, AviatorVersion? version = null)
     {
         await using (var connection = await db.App.OpenConnectionAsync(Ct))
         await using (var transaction = await connection.BeginTransactionAsync(Ct))
@@ -220,7 +209,15 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
             await transaction.CommitAsync(Ct);
         }
 
-        return await AviatorWorld.CreateAsync(db, Ct, configuration, game, open: false);
+        return await AviatorWorld.CreateAsync(db, Ct, configuration, game, open: false, version);
+    }
+
+    // Game 506's ask, as the panel asked it before V670: its ask function (V203) as backoffice_app. JackpotPopAdmin pops no 506 now.
+    private static async Task<JsonNode> AskAsync(TestDatabase db)
+    {
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using var command = backoffice.CreateCommand("SELECT game.admin_ask_aviator_jackpot(506::smallint, 0::smallint, 'admin:owner', NULL)::text");
+        return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
     }
 
     private static async Task<JsonNode> SetAsync(TestDatabase db, int crashRate)
@@ -228,7 +225,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         await using var command = backoffice.CreateCommand("SELECT game.admin_set_aviator_crash(506::smallint, $1, $2, 'admin:owner', NULL)::text");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashRate });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)Games.Aviator.SunPhung.SunPhungRules.Curve.MsOf(crashRate) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)SunPhungBeforeV670.Curve.MsOf(crashRate) });
         return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
     }
 
@@ -236,7 +233,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
     {
         await using var command = db.Admin.CreateCommand(
             $"""
-            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES (506, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:owner')
+            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES ({SunPhung}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:owner')
             ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
             """);
         await command.ExecuteNonQueryAsync(Ct);

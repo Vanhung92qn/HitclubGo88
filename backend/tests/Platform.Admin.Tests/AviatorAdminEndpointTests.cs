@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -15,9 +14,9 @@ namespace Platform.Admin.Tests;
 
 /// <summary>
 /// Aviator's crash lever, board and jackpot ask through the REAL endpoints the panel uses (<c>/api/admin/games/{id}/aviator-*</c>,
-/// <c>/jackpot-pop</c>), for every version <see cref="AviatorVersions"/> names, each on its own numbers: its ceiling (Sun Phung ×100,
-/// Classic ×900 — ordinary rounds held below its jackpot) and its curve (when its bird reaches the rate set in flight); its jackpot asked on
-/// gate 0 alone, its board saying whether its jackpot runs; a refusal in flight said by its own reason. A gid of no version is not found,
+/// <c>/jackpot-pop</c>), for every version <see cref="AviatorVersions"/> names — Classic 2506 —, on its own numbers: its ceiling (×900,
+/// ordinary rounds held below its jackpot) and its curve (when its bird reaches the rate set in flight); its jackpot asked on gate 0
+/// alone, its board saying whether its jackpot runs; a refusal in flight said by its own reason. A gid of no version is not found,
 /// before anything is written. Each host is made on the line after its database: it owns it and drops it when disposed, so nothing can
 /// throw between the two and leave the database behind.
 /// </summary>
@@ -59,7 +58,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         var flying = await GetAsync(client, "/api/admin/games/2506/aviator-table");
         Assert.Equal((90_000, ClassicRules.Curve.MsOf(90_000)), ((int)flying["round"]!["crashRate"]!, (long)flying["round"]!["crashMs"]!));
 
-        // Moved in flight, its crash comes when Classic's bird reaches ×5 — not when Sun Phung's would.
+        // Moved in flight, its crash comes when Classic's bird reaches ×5.
         using (var moved = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/games/2506/aviator-crash", new { crashRate = 500 }))
         {
             Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
@@ -67,7 +66,6 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
             Assert.Equal(("flight", round.Gn, 90_000), ((string)answer["phase"]!, (long)answer["gn"]!, (int)answer["fromRate"]!));
         }
 
-        Assert.NotEqual(ClassicRules.Curve.MsOf(500), SunPhungRules.Curve.MsOf(500));
         var moved500 = await GetAsync(client, "/api/admin/games/2506/aviator-table");
         Assert.Equal((500, ClassicRules.Curve.MsOf(500)), ((int)moved500["round"]!["crashRate"]!, (long)moved500["round"]!["crashMs"]!));
         Assert.Equal(1L, await db.ScalarAsync<long>(
@@ -81,41 +79,9 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         Assert.False((bool)JsonNode.Parse(await clear.Content.ReadAsStringAsync(Ct))!["cleared"]!);
     }
 
-    [Fact]
-    public async Task Sun_Phung_is_as_it_was_x100_taken_x101_refused_on_its_own_curve()
-    {
-        var db = await fixture.CreateDatabaseAsync();
-        await using var admin = Hitclub(db);
-        using var client = await admin.SignedInAsync(Ct);
-        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: SunPhungRules.GameId);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.OpenAsync(lease, Ct);
-
-        using (var over = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/games/506/aviator-crash", new { crashRate = 10_100 }))
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, over.StatusCode);
-        }
-
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_crash_order"));
-        using (var set = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/games/506/aviator-crash", new { crashRate = 10_000 }))
-        {
-            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
-            Assert.Equal("ground", (string)JsonNode.Parse(await set.Content.ReadAsStringAsync(Ct))!["phase"]!);
-        }
-
-        await world.LiftAsync(lease, round.Id, crashRate: 150, cancellationToken: Ct);
-        using (var moved = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/games/506/aviator-crash", new { crashRate = 500 }))
-        {
-            Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
-            Assert.Equal(10_000, (int)JsonNode.Parse(await moved.Content.ReadAsStringAsync(Ct))!["fromRate"]!);
-        }
-
-        var board = await GetAsync(client, "/api/admin/games/506/aviator-table");
-        Assert.Equal((500, SunPhungRules.Curve.MsOf(500)), ((int)board["round"]!["crashRate"]!, (long)board["round"]!["crashMs"]!));
-    }
-
     [Theory]
     [InlineData(221)]
+    [InlineData(506)]
     [InlineData(507)]
     [InlineData(0)]
     public async Task A_gid_of_no_Aviator_version_is_not_found_on_every_lever_and_board_and_nothing_is_written(int gid)
@@ -123,7 +89,7 @@ public sealed class AviatorAdminEndpointTests(PostgresFixture fixture)
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = Hitclub(db);
         using var client = await admin.SignedInAsync(Ct);
-        // A round of each version running: a gid that is neither reaches neither.
+        // A round of each version running: a gid of none reaches none.
         foreach (var game in AviatorVersions.All)
         {
             var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: game);

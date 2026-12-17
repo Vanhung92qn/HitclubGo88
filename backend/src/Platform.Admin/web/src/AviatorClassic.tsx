@@ -3,9 +3,9 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import * as api from './api'
 import './aviatorclassic.css'
 
-// Aviator Classic (gid 2506, the Hitclub and Go88 clients' vgmn_221), the admin page, version 2 (as Sun
-// Phụng's Aviator.tsx): the round running on the client's own art, the crash lever and the jackpot; who bet and what each one won or
-// lost — this round, any past round, the business day. Auto-lose is set on the Auto thua page alone (the owner, 2026-11-08).
+// Aviator Classic (gid 2506, the Hitclub and Go88 clients' vgmn_221), the admin page, version 2: the round running on the client's
+// own art, the crash lever and the jackpot; who bet and what each one won or lost — this round, any past round, the business day.
+// Auto-lose is set on the Auto thua page alone (the owner, 2026-11-08).
 // Rates are whole hundredths on the wire (1.05 is 105). Money is the real players' alone: the virtual table's guests write no row.
 // The art is the Go88 client's own (public/aviatorclassic, SOURCES.md); the rate colours are its history chips' (rateColor).
 // Classic's numbers (Games.Aviator.Classic.ClassicRules, docs/cong/go88/HOP-DONG-AVIATOR.md §8): the curve e^(0.06 s) up to ×2,000;
@@ -1234,8 +1234,8 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
                 {askWaiting ? `Đã hẹn nổ ván #${askWaiting.gn}` : 'Nổ hũ ván này'}
               </button>
               <p className="avc-hint">
-                Hẹn cho ván đang nhận cược, quyết lúc cất cánh: máy bay qua ×1.000 là nổ hũ, rơi ở điểm nổ không dưới ×1.197,27; lệnh chưa chốt thì thua
-                (khác Sun Phụng). Hũ chia theo tổng cược cho mọi người cược ván đó (người thật nhận tiền thật do nhà cái trả), rồi về mầm. Đặt điểm nổ cho ván
+                Hẹn cho ván đang nhận cược, quyết lúc cất cánh: máy bay qua ×1.000 là nổ hũ, rơi ở điểm nổ không dưới ×1.197,27; lệnh chưa chốt thì thua.
+                Hũ chia theo tổng cược cho mọi người cược ván đó (người thật nhận tiền thật do nhà cái trả), rồi về mầm. Đặt điểm nổ cho ván
                 đó thì lệnh nổ bị huỷ.
               </p>
             </>

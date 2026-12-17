@@ -5,7 +5,7 @@ using Platform.Infrastructure.Games.Jackpot;
 namespace Platform.GameHost.Games.Aviator.Classic;
 
 /// <summary>
-/// Classic's jackpot in the host (docs/cong/go88/HOP-DONG-AVIATOR.md §8; docs/THIET-KE-HU.md model A, version 2 — LAB ONLY), as Sun Phung's
+/// Classic's jackpot in the host (docs/cong/go88/HOP-DONG-AVIATOR.md §8; docs/THIET-KE-HU.md model A, version 2 — LAB ONLY),
 /// without a virtual table: whether it runs (<see cref="JackpotSwitch"/>: its switch on and public sign-up explicitly closed; off, the game
 /// sends no <c>eI</c> and its take-off decides no ask), what a take-off shares a pop between (only the wallets that bet: the gen-B client
 /// shows no guests), and what the narrator and the history read. It pops nothing itself: an operator asks, the take-off decides, in the

@@ -1,11 +1,10 @@
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 
 namespace Games.Aviator.Tests;
 
 /// <summary>
-/// What a pop records of its round's crash (game.jackpot_pop.results, smallint[]): Sun Phung one number as ever, Classic its whole
-/// multiplier and its hundredths — every rate its curve reaches written in numbers a smallint holds and read back the same; and a shape
+/// What a pop records of its round's crash (game.jackpot_pop.results, smallint[]): a version whose rates a smallint holds one number,
+/// Classic its whole multiplier and its hundredths — every rate its curve reaches written in numbers a smallint holds and read back the same; and a shape
 /// the version does not write refused, never guessed at.
 /// </summary>
 public sealed class AviatorPopResultsTests
@@ -27,20 +26,19 @@ public sealed class AviatorPopResultsTests
     [InlineData(100)]
     [InlineData(5_432)]
     [InlineData(10_000)]
-    public void Sun_phung_records_its_crash_as_one_number_as_ever(int crash)
+    public void A_version_whose_rates_a_smallint_holds_records_its_crash_as_one_number(int crash)
     {
-        Assert.Equal([crash], AviatorPopResults.Of(SunPhungRules.Version, crash));
-        Assert.Equal(crash, AviatorPopResults.CrashOf(SunPhungRules.Version, [crash]));
+        Assert.Equal([crash], AviatorPopResults.Of(TestCurves.DampedVersion, crash));
+        Assert.Equal(crash, AviatorPopResults.CrashOf(TestCurves.DampedVersion, [crash]));
     }
 
-    /// <summary>🔴 Every rate each version's curve reaches: written in numbers a smallint holds, read back the same.</summary>
+    /// <summary>🔴 Every rate each version's curve reaches, and the damped one's: written in numbers a smallint holds, read back the same.</summary>
     [Fact]
     public void Every_rate_of_every_version_fits_and_comes_back()
     {
         var seen = 0;
-        foreach (var gameId in AviatorVersions.All)
+        foreach (var version in AviatorVersions.All.Select(gameId => AviatorVersions.Of(gameId)).Append(TestCurves.DampedVersion))
         {
-            var version = AviatorVersions.Of(gameId);
             for (var crash = RateCurve.Least; crash <= version.Curve.Cap; crash++)
             {
                 var results = AviatorPopResults.Of(version, crash);
@@ -58,7 +56,7 @@ public sealed class AviatorPopResultsTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AviatorPopResults.Of(ClassicRules.Version, RateCurve.Ceiling + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AviatorPopResults.Of(ClassicRules.Version, 99));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AviatorPopResults.Of(SunPhungRules.Version, 10_001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AviatorPopResults.Of(TestCurves.DampedVersion, 10_001));
     }
 
     /// <summary>A shape the version does not write — another version's, none, hundredths past 99, past the cap — is refused.</summary>
@@ -71,10 +69,10 @@ public sealed class AviatorPopResultsTests
             Assert.Throws<InvalidOperationException>(() => AviatorPopResults.CrashOf(ClassicRules.Version, results));
         }
 
-        int[][] sunPhung = [[100, 0], [99], [10_001], []];
-        foreach (var results in sunPhung)
+        int[][] oneNumber = [[100, 0], [99], [10_001], []];
+        foreach (var results in oneNumber)
         {
-            Assert.Throws<InvalidOperationException>(() => AviatorPopResults.CrashOf(SunPhungRules.Version, results));
+            Assert.Throws<InvalidOperationException>(() => AviatorPopResults.CrashOf(TestCurves.DampedVersion, results));
         }
 
         Assert.Throws<InvalidOperationException>(() => AviatorPopResults.CrashOf(ClassicRules.Version, null));

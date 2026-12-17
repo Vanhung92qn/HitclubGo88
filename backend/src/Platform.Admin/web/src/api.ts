@@ -1229,7 +1229,7 @@ export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Aviator's board and crash lever, every version's (Sun Phung's gid 506, V202; Classic's 2506, V670). Rates are whole hundredths
+// Aviator's board and crash lever, every version's (Classic's 2506, V670). Rates are whole hundredths
 // (1.05 is 105). round.status: 1 open · 2 closed (taking off until flyingAt is set, in flight after) · 3 settled · 4 refunded ·
 // 5 refunding; its crash is null until it flies. bets are the wallets' alone: status 1 open · 2 cashed out · 3 lost · 4 refunded.
 // An order: kind 1 set before the flight · 2 moved in flight · 3 auto-lose; status 1 waiting · 2 applied · 3 cancelled.

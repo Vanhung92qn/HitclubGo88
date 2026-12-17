@@ -33,7 +33,6 @@ import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
-import AviatorPage from './Aviator'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 
@@ -211,7 +210,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'Aviator',
     pages: [
-      { view: 'aviator', control: { label: 'Aviator', icon: 'bolt' }, render: (page) => <AviatorPage onExpired={page.onExpired} /> },
       // Classic (2506), the Hitclub and Go88 clients' own: its engine runs on every host, as 2012's and 2009's.
       {
         view: 'aviatorclassic',

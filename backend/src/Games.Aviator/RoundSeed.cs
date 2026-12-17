@@ -1,8 +1,8 @@
 namespace Games.Aviator;
 
 /// <summary>
-/// The seed a round is opened with (game.aviator_round.script_seed, V200): the family draws it, a version reads its sky from it
-/// (Sun Phung: <see cref="SunPhung.SunPhungFlightScript.Of(long, bool)"/>).
+/// The seed a round is opened with (game.aviator_round.script_seed, V200): the family draws it, and hands it to a version's jackpot crash
+/// (<see cref="JackpotCrash"/>).
 /// </summary>
 public static class RoundSeed
 {

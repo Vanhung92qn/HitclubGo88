@@ -1,8 +1,7 @@
 /* Aviator Classic (gid 2506) admin page, version 2, in the Go88 client's look: its night sky and its plane (copied into
-   public/aviatorclassic — SOURCES.md) on deep space navy, the gold frames of its jackpot bar, its history chips' colours. Built from
-   Sun Phụng's page (aviator.css), its own classes (avc-) so the two never meet. The game surfaces keep their colours in every admin
-   theme — they are the game's, not the page's. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'.
-   The house curve keeps Sun Phụng's gold (#c4831f). */
+   public/aviatorclassic — SOURCES.md) on deep space navy, the gold frames of its jackpot bar, its history chips' colours, its own
+   classes (avc-). The game surfaces keep their colours in every admin theme — they are the game's, not the page's. A real stylesheet
+   (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. The house curve is gold (#c4831f). */
 
 .avc {
   --avc-ink: #eef2ff;

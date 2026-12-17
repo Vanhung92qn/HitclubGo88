@@ -1,6 +1,3 @@
-using Games.Aviator;
-using Games.Aviator.SunPhung;
-
 namespace Games.Aviator.Tests;
 
 /// <summary>The rules of the admin's levers on the crash (docs/THIET-KE-AVIATOR.md §15).</summary>
@@ -12,7 +9,7 @@ public sealed class CrashLeversTests
     [InlineData(99, false)]
     [InlineData(10_001, false)]
     public void A_crash_rate_is_on_the_curve(int rate, bool expected) =>
-        Assert.Equal(expected, CrashLevers.IsCrashRate(rate, SunPhungRules.Version));
+        Assert.Equal(expected, CrashLevers.IsCrashRate(rate, TestCurves.DampedVersion));
 
     [Theory]
     [InlineData(5_000, 6_000, true)]

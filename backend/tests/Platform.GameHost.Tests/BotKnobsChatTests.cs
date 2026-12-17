@@ -6,8 +6,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Cluster;
 using Platform.Core.Time;
-using Platform.GameHost.Games.Aviator;
-using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
@@ -17,7 +15,6 @@ using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Bots;
-using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.RongHo;
@@ -172,21 +169,6 @@ public sealed class BotKnobsChatTests
         var flat = Settings(game) with { Day = [.. Enumerable.Repeat((short)1_000, 24)] };
         Assert.Equal(0.5, RongHoVirtualTop.DayShare(start, start.AddDays(1), start.AddHours(12), Calendar.TimeZone, flat), 3);
         Assert.NotEqual(0.5, RongHoVirtualTop.DayShare(start, start.AddDays(1), start.AddHours(12), Calendar.TimeZone), 3);
-    }
-
-    // ---- Aviator (506) ----
-
-    [Fact]
-    public void Aviator_guests_talk_with_nobody_watching_only_when_the_settings_say_so()
-    {
-        Assert.NotEmpty(AviatorLines(Settings(AviatorSunPhungGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
-        Assert.Empty(AviatorLines(null, anyViewer: false));
-
-        // Its guests bet by the settings' share: none at 0 %, all of them at 100 %.
-        IReadOnlyList<AviatorBot> guests = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
-        Assert.Empty(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 0));
-        Assert.Equal(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests), AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, AviatorSunPhungVirtualPlan.BetChance));
-        Assert.Equal(guests.Count, AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 100).Select(bet => bet.PlayerId).Distinct().Count());
     }
 
     // ---- Lô Đề (302) ----
@@ -359,26 +341,6 @@ public sealed class BotKnobsChatTests
     }
 
     private static RongHoVirtualTop Top(BotGameSettings? settings) => new(null!, null!, CrowdUses.None, Calendar, new TestKnobs(settings));
-
-    private static List<string> AviatorLines(BotGameSettings? settings, bool anyViewer)
-    {
-        var clock = new FakeTimeProvider(Evening);
-        var chatter = new AviatorSunPhungBotChatter(new AviatorSunPhungBotOptions(true, true, 20, false), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings));
-        IReadOnlyList<AviatorSunPhungGuest> present = [.. Enumerable.Range(1, 20).Select(id => new AviatorSunPhungGuest(id, $"guest{id}", 1_000_000))];
-        var said = new List<string>();
-        for (var gn = 1L; gn <= 5; gn++)
-        {
-            said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            chatter.Placed(gn, [.. present.Select(guest => new AviatorSunPhungGuestBet(guest.PlayerId, 200))]);
-            for (var tick = 0; tick < 40; tick++)
-            {
-                clock.Advance(TimeSpan.FromMilliseconds(250));
-                said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            }
-        }
-
-        return said;
-    }
 
     private static LoDeClassicBotChatter LoDeChatter(LoDeClassicBotOptions options, BotGameSettings? settings) =>
         new((_, _) => { }, options, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));

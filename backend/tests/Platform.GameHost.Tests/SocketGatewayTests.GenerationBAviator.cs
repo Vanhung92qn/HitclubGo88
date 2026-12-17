@@ -418,4 +418,42 @@ public sealed partial class SocketGatewayTests
                 : targetMethod.Invoke(_store, args);
         }
     }
+
+    /// <summary>The source of a test's crash points: every crash the rate asked, whatever else is drawn from it being a draw like any other.</summary>
+    private sealed class CrashAt(int rate) : IRandomSource
+    {
+        private readonly CryptoRandomSource _others = new();
+        private int _draws;
+
+        // A round draws: seed (two below int.MaxValue), crash (two below 2^26). Only the crash's are answered with the point's draw.
+        public int NextBelow(int exclusiveMax)
+        {
+            if (exclusiveMax != 1 << 26)
+            {
+                return _others.NextBelow(exclusiveMax);
+            }
+
+            var draw = DrawFor(rate);
+            return _draws++ % 2 == 0 ? (int)(draw >> 26) : (int)(draw & ((1L << 26) - 1));
+        }
+
+        private static long DrawFor(int rate)
+        {
+            var (below, above) = (-1L, CrashPoint.Draws - 1);
+            while (above - below > 1)
+            {
+                var middle = below + ((above - below) / 2);
+                if (CrashPoint.FromDraw(middle, CrashPoint.DefaultEdgeBp, ClassicRules.Curve.Cap) >= rate)
+                {
+                    above = middle;
+                }
+                else
+                {
+                    below = middle;
+                }
+            }
+
+            return above;
+        }
+    }
 }

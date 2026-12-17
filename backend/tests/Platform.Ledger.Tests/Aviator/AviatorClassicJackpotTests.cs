@@ -1,11 +1,11 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
@@ -18,8 +18,8 @@ namespace Platform.Ledger.Tests.Aviator;
 
 /// <summary>
 /// Aviator Classic's numbers and jackpot on real PostgreSQL (V670; docs/cong/go88/HOP-DONG-AVIATOR.md §4, §8): a round that does not pop
-/// crashes at ×900 at most, and so does the admin's order; 🔴 a round that pops flies past ×1,000 and its open bets LOSE at its crash
-/// (Sun Phung's win there), the pool shared to the wallets that bet; the database holds each version to its numbers, as the code has them.
+/// crashes at ×900 at most, and so does the admin's order; 🔴 a round that pops flies past ×1,000 and its open bets LOSE at its crash, the
+/// pool shared to the wallets that bet; the database holds each version to its numbers, as the code has them.
 /// </summary>
 public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
 {
@@ -28,7 +28,10 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>🔴 What the guards read of each version (game.aviator_version) is what the code plays: every version, no other row.</summary>
+    /// <summary>
+    /// 🔴 What the guards read of each version (game.aviator_version) is what the code plays: every version, with its numbers. The one other
+    /// row is Sun Phung's (506), whose game left the line in cleanup 2F: its rounds' guards read it until step 4 takes it with them.
+    /// </summary>
     [Fact]
     public async Task The_databases_versions_are_the_codes()
     {
@@ -39,12 +42,16 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
             var version = AviatorVersions.Of(gameId);
             return $"{gameId}:{version.Curve.Cap}:{version.OrdinaryCeiling}:{(version.Jackpot!.OpenBetsWinAtCrash ? "t" : "f")}";
         }));
-        Assert.Equal("506:10000:10000:t,2506:200000:90000:f", code);
+        Assert.Equal("2506:200000:90000:f", code);
+        var played = string.Join(", ", AviatorVersions.All);
         Assert.Equal(code, await db.ScalarAsync<string>(
-            """
+            $"""
             SELECT string_agg(game_id || ':' || curve_cap || ':' || ordinary_ceiling || ':' || CASE WHEN open_bets_win_on_pop THEN 't' ELSE 'f' END, ',' ORDER BY game_id)
               FROM game.aviator_version
+             WHERE game_id IN ({played})
             """));
+        Assert.Equal("506", await db.ScalarAsync<string>(
+            $"SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.aviator_version WHERE game_id NOT IN ({played})"));
     }
 
     /// <summary>A draw past ×900 flies at ×900 — the hand that never cashed out loses, an automatic rate under it is paid.</summary>
@@ -93,7 +100,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(first, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(first, 2, 5_000, 150), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(second, 1, 30_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
 
         await TakeOffAsync(world, lease, round.Id, drawn: 500);
 
@@ -102,7 +109,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         Assert.Equal(ClassicJackpotFlight.CrashFloor, flown.CrashRate);
         Assert.True(flown.CrashRate > ClassicJackpotFlight.JackpotRate);
         Assert.Equal((int)ClassicRules.Curve.MsOf(ClassicJackpotFlight.CrashFloor), flown.CrashMs);
-        Assert.Equal(RoundSchedule.Default.Rest + ClassicRules.JackpotRest, TimeSpan.FromMilliseconds(flown.RestMs));
+        Assert.Equal(ClassicRules.Schedule.Rest + ClassicRules.JackpotRest, TimeSpan.FromMilliseconds(flown.RestMs));
 
         // The pool with the round's stakes in it, shared by stake between the two wallets, to the coin, back to its seed.
         var pool = Seed + (45_000L * 650 / 10_000);
@@ -123,7 +130,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(100), Ct);
         await world.CrashAsync(lease, round.Id, Ct);
 
-        // 🔴 The hands open at the crash lose (Sun Phung would pay them at it); the automatic rate the bird passed is paid.
+        // 🔴 The hands open at the crash lose; the automatic rate the bird passed is paid.
         var hand = await world.BetRowAsync(round.Id, first.Id, 1, Ct);
         Assert.Equal((AviatorBetStatus.Lost, false), (hand.Status, hand.Jackpot));
         var auto = await world.BetRowAsync(round.Id, first.Id, 2, Ct);
@@ -143,18 +150,15 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
 
     /// <summary>
     /// 🔴 Whatever the code decided, the database holds a take-off to its version: past the ordinary ceiling no round flies that does not
-    /// pop (Classic ×900, Sun Phung ×100 — the table's CHECK alone now lets ×2,000), and a game no version names flies nothing.
+    /// pop (Classic ×900 — the table's CHECK alone lets ×2,000), and a game no version names flies nothing.
     /// </summary>
     [Fact]
     public async Task No_round_flies_past_its_versions_ceiling_whatever_the_code_decided()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var classic = await ClosedRoundAsync(db, Classic);
-        var sunPhung = await ClosedRoundAsync(db, SunPhungRules.GameId);
 
         Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(db.App, Fly(classic, 90_001)))).SqlState);
-        Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(db.App, Fly(sunPhung, 10_001)))).SqlState);
-        Assert.Equal(1, await RolledBackAsync(db.App, Fly(sunPhung, 10_000)));
 
         // A game no version names: the guard finds no row and refuses (the owner's statements, rolled back with the row they took away).
         Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => RolledBackAsync(
@@ -163,9 +167,8 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// 🔴 The runtime role at a popped Classic round's settlement, past the code: an open bet may be lost (Sun Phung's may not), and may
-    /// never be paid at the crash by the jackpot (Sun Phung's is). Statements of the runtime role, the round settled in the same
-    /// transaction, then rolled back.
+    /// 🔴 The runtime role at a popped Classic round's settlement, past the code: an open bet may be lost, and may never be paid at the crash
+    /// by the jackpot. Statements of the runtime role, the round settled in the same transaction, then rolled back.
     /// </summary>
     [Fact]
     public async Task A_classic_pop_loses_its_open_bets_and_pays_none_at_the_crash_whatever_the_code_decided()
@@ -176,7 +179,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
         await TakeOffAsync(world, lease, round.Id, drawn: 500);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(200), Ct);
         var bet = (await world.BetRowAsync(round.Id, player.Id, 1, Ct)).Id;
@@ -201,7 +204,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
         await TakeOffAsync(world, lease, round.Id, drawn: 500);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(100), Ct);
         await world.CrashAsync(lease, round.Id, Ct);
@@ -220,7 +223,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         Assert.Contains(violations, violation => violation.Check == ReconciliationCheck.AviatorCashOutIsWithinTheFlight && violation.Subject == bet.Id);
     }
 
-    /// <summary>🔴 The admin's crash lever: at most the game's ordinary ceiling (Classic ×900, Sun Phung ×100); a game no version names is refused.</summary>
+    /// <summary>🔴 The admin's crash lever: at most the game's ordinary ceiling (Classic ×900); a game no version names is refused.</summary>
     [Fact]
     public async Task The_admins_order_is_held_to_the_games_ordinary_ceiling()
     {
@@ -230,9 +233,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var round = await classic.OpenAsync(lease, Ct);
 
         Assert.Equal("rate", (string?)(await SetAsync(db, Classic, 90_001))["refused"]);
-        Assert.Equal("rate", (string?)(await SetAsync(db, SunPhungRules.GameId, 10_001))["refused"]);
         Assert.Equal("rate", (string?)(await SetAsync(db, 999, 200))["refused"]);
-        Assert.Equal("closed", (string?)(await SetAsync(db, SunPhungRules.GameId, 10_000))["refused"]);
 
         var order = await SetAsync(db, Classic, 90_000);
         Assert.Equal(("ground", round.Gn), ((string?)order["phase"], (long)order["gn"]!));
@@ -257,7 +258,7 @@ public sealed class AviatorClassicJackpotTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         Assert.Equal(Seed, await world.History.ReadLobbyPoolAsync(Ct));
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
         await TakeOffAsync(world, lease, round.Id, drawn: 500);
 
         // In the air, popped: the pool is back at its seed, and the row shows what the round popped.

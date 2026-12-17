@@ -25,7 +25,7 @@ public sealed class ClassicRulesTests
     [InlineData(70_212, 6_753)]
     [InlineData(76_752, 9_999)]
     [InlineData(76_753, 10_000)]
-    // Past ×100, where Sun Phung's cap would stop it (contract §15 question 3): ×900, ×1,000, the jackpot's floor, the cap.
+    // Past ×100, where a cap of ×100 would stop it (contract §15 question 3): ×900, ×1,000, the jackpot's floor, the cap.
     [InlineData(113_373, 89_998)]
     [InlineData(113_374, 90_004)]
     [InlineData(115_129, 99_998)]
@@ -123,7 +123,7 @@ public sealed class ClassicRulesTests
     public void A_draw_under_its_cap_reaches_two_thousand_and_no_more()
     {
         Assert.Equal(RateCurve.Ceiling, CrashPoint.FromDraw(CrashPoint.Draws - 1, CrashPoint.DefaultEdgeBp, ClassicRules.Curve.Cap));
-        Assert.Equal(Caps.SunPhung, CrashPoint.FromDraw(CrashPoint.Draws - 1, CrashPoint.DefaultEdgeBp, Caps.SunPhung));
+        Assert.Equal(TestCurves.Hundred, CrashPoint.FromDraw(CrashPoint.Draws - 1, CrashPoint.DefaultEdgeBp, TestCurves.Hundred));
         Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(0, CrashPoint.DefaultEdgeBp, RateCurve.Ceiling + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(0, CrashPoint.DefaultEdgeBp, RateCurve.Least));
     }

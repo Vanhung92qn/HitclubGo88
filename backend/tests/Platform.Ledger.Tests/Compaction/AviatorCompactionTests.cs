@@ -40,7 +40,7 @@ public sealed class AviatorCompactionTests(PostgresFixture fixture)
 
         await aviator.LiftAsync(lease, voided.Id, 900, flownMs: 2_000, Ct);
         Assert.Equal(AviatorCashOutFate.CashedOut, (await aviator.Store.CashOutAsync(a.Id, 1, Ct)).Fate);
-        await using (var expire = db.Admin.CreateCommand("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = 506"))
+        await using (var expire = db.Admin.CreateCommand("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = 2506"))
         {
             await expire.ExecuteNonQueryAsync(Ct);
         }
@@ -53,7 +53,7 @@ public sealed class AviatorCompactionTests(PostgresFixture fixture)
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
-        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 506 "), StringComparison.Ordinal));
+        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{a.Id} 2506 "), StringComparison.Ordinal));
         await world.AgeAsync(TimeSpan.FromDays(40));
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);

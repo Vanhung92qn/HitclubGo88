@@ -19,7 +19,6 @@ const GAMES: Record<number, string> = {
   420: 'Baccarat Kim Tài',
   206: 'Trên Dưới',
   427: 'Roulette',
-  506: 'Aviator',
   302: 'Lô Đề',
   320: 'Rồng Hổ Live',
   321: 'Xóc Đĩa Techplay (Live)',

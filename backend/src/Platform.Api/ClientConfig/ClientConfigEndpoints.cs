@@ -5,7 +5,6 @@ using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
 using Platform.Infrastructure.Games.TrenDuoi;
-using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
@@ -62,7 +61,6 @@ public static class ClientConfigEndpoints
                 jackpots,
                 new JackpotStore(dataSource),
                 new SlotPoolReader(dataSource),
-                new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
                 new TaiXiuClassicJackpotHistoryStore(dataSource));
         });
         // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).

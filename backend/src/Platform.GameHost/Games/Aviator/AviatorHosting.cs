@@ -2,7 +2,6 @@ using Games.Aviator;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.GameHost.Games.Aviator.Classic;
-using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
@@ -21,8 +20,7 @@ internal static class AviatorHosting
 {
     /// <summary>
     /// Every version's family parts — its driver runs on every host, and each game's switch decides whether its rounds open — then each
-    /// version's own: Sun Phung's wire on the Sunwin gateway (<see cref="AviatorSunPhungHosting"/>), Classic's jackpot
-    /// (<see cref="AviatorClassicHosting"/>).
+    /// version's own: Classic's jackpot (<see cref="AviatorClassicHosting"/>).
     /// </summary>
     public static IServiceCollection AddAviator(this IServiceCollection services, IConfiguration configuration)
     {
@@ -31,7 +29,7 @@ internal static class AviatorHosting
             services.AddAviatorVersion(configuration, AviatorOptions.Of(gameId));
         }
 
-        return services.AddAviatorSunPhung(configuration).AddAviatorClassic(configuration);
+        return services.AddAviatorClassic(configuration);
     }
 
     /// <summary>

@@ -3,8 +3,8 @@ namespace Games.Aviator;
 /// <summary>
 /// The multiplier against the time flown, in whole hundredths (1.05 is 105): floor(100 · e^(speed · (1 − damping · s) · s)) at
 /// s seconds, held at the cap once it reaches it. Each version's client draws its own curve between frames, so the server must
-/// climb with it: a version names its two numbers and its cap (Sun Phung: <see cref="SunPhung.SunPhungRules.Curve"/>, ×100; Classic:
-/// <see cref="Classic.ClassicRules.Curve"/>, ×2,000), and the family has no curve of its own. <c>Math.Exp</c> is used here and nowhere else: the table is built once per curve, and from it on every
+/// climb with it: a version names its two numbers and its cap (Classic: <see cref="Classic.ClassicRules.Curve"/>, ×2,000), and the
+/// family has no curve of its own. <c>Math.Exp</c> is used here and nowhere else: the table is built once per curve, and from it on every
 /// rate is a whole number — what a round and the ledger keep is never recomputed from a double.
 /// </summary>
 public sealed class RateCurve

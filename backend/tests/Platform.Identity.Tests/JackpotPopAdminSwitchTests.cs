@@ -11,7 +11,7 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
-/// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Aviator 506 and 2506, Rồng Hổ 507 and Tài Xỉu
+/// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Aviator Classic 2506, Rồng Hổ 507 and Tài Xỉu
 /// 100 (its virtual jackpot, V577: on a side, 1 Tài). A gid of no game it pops is refused before all of that.
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
@@ -29,7 +29,6 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         (2012, null, 0),
         (14, 0, 0),
         (427, null, 1),
-        (506, null, 0),
         (2506, null, 0),
         (507, null, 1),
         (100, null, 1),
@@ -46,11 +45,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     private static readonly short[] NotWritten = [14, 2012, 2506];
 
     /// <summary>
-    /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Sun Rồng 501, Kỳ Lân 508, and Keno 415's two jackpots, JP6
-    /// and JP8 (V243_keno_jackpot.sql:24-26) —, which no page pops: their rows stay in the database until its cleanup step drops them
-    /// (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
+    /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Sun Rồng 501, Aviator Sun Phụng 506, Kỳ Lân 508, and Keno
+    /// 415's two jackpots, JP6 and JP8 (V243_keno_jackpot.sql:24-26) —, which no page pops: their rows stay in the database until its
+    /// cleanup step drops them (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
     /// </summary>
-    private static readonly short[] RetiredPools = [12, 16, 501, 508, 4156, 4158];
+    private static readonly short[] RetiredPools = [12, 16, 501, 506, 508, 4156, 4158];
 
     public static TheoryData<short, int?, int> Games
     {
@@ -110,8 +109,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A gid this panel does not pop — no game has it (999); a game with no pool, its round taking bets (Bầu Cua Bonus 3012) or not
-    /// (Xóc Đĩa Classic 9); a game asked the other way, with a room or without one (14 without its room, 2012 and 2506 with one), its round
+    /// A gid this panel does not pop — no game has it (999), or a game this repository no longer has (Xóc Đĩa Classic 9, Aviator Sun
+    /// Phụng 506); a game with no pool, its round taking bets (Bầu Cua Bonus 3012); a game asked the other way, with a room or without one (14 without its room, 2012 and 2506 with one), its round
     /// taking bets — is refused first, whatever its switch says (on here), sign-up closed: its audit row alone, no ask function reached,
     /// no jackpot_pop row. It used to reach Bầu Cua's ask, the default one.
     /// </summary>
@@ -119,6 +118,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     [InlineData((short)999, null)]
     [InlineData((short)3012, null)]
     [InlineData((short)9, null)]
+    [InlineData((short)506, null)]
     [InlineData((short)14, null)]
     [InlineData((short)2012, 0)]
     [InlineData((short)2506, 0)]
@@ -127,7 +127,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         var actor = await InsertAdminAsync(db);
-        if (gameId is not (999 or 9))
+        if (gameId is not (999 or 9 or 506))
         {
             await OpenRoundAsync(db, gameId);
         }
@@ -199,7 +199,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         }
 
         // The read saw the pools: those of the games named here among them.
-        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 506, 507, 2012, 2506, 4156, 4158 });
+        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 2012, 2506 });
         Assert.Subset(pools.ToHashSet(), RetiredPools.ToHashSet());
         foreach (var gameId in pools)
         {
@@ -270,7 +270,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
         var compose = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         // What the block switches on, read the way the hosts read it: the check below has seen every one of them.
-        Assert.Equal([427, 506, 507], JackpotSwitch.On(compose));
+        Assert.Equal([427, 507], JackpotSwitch.On(compose));
 
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
@@ -339,7 +339,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                 VALUES (427, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
                         now() + interval '30 seconds', now() + interval '35 seconds')
                 """,
-            506 or 2506 =>
+            2506 =>
                 $"""
                 INSERT INTO game.aviator_round (game_id, gn, opens_at, ends_at, crash_to_end_ms, rest_ms, script_seed,
                                                 closes_at, flies_at, status, closed_at, flying_at, crash_ms, crash_rate, crash_at)

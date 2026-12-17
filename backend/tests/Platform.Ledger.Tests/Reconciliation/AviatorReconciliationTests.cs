@@ -124,7 +124,7 @@ public sealed class AviatorReconciliationTests(PostgresFixture fixture)
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(other, 1, 20_000), Ct);
         await world.LiftAsync(lease, voided.Id, 900, flownMs: 2_000, Ct);
         Assert.Equal(AviatorCashOutFate.CashedOut, (await world.Store.CashOutAsync(player.Id, 1, Ct)).Fate);
-        await using (var expire = db.Admin.CreateCommand("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = 506"))
+        await using (var expire = db.Admin.CreateCommand("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = 2506"))
         {
             await expire.ExecuteNonQueryAsync(Ct);
         }

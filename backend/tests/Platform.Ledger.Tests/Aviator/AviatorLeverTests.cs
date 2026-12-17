@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
-using Games.Aviator.SunPhung;
+using Games.Aviator.Classic;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Aviator;
@@ -36,7 +36,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
 
         var flown = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
         Assert.Equal(250, flown.CrashRate);
-        Assert.Equal((int)SunPhungRules.Curve.MsOf(250), flown.CrashMs);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(250), flown.CrashMs);
         Assert.Equal(flown.FlyingAt!.Value.AddMilliseconds(flown.CrashMs!.Value), flown.CrashAt);
         Assert.Equal("2|500|", await OrderAsync(db, (long)second["id"]!));
         Assert.Equal("3||Thay bằng lệnh mới.", await db.ScalarAsync<string>("SELECT status || '|' || coalesce(from_rate::text, '') || '|' || reason FROM game.aviator_crash_order WHERE crash_rate = 300"));
@@ -121,7 +121,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         Assert.Equal(500, (int)moved["fromRate"]!);
         var record = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
         Assert.Equal(170, record.CrashRate);
-        Assert.Equal((int)SunPhungRules.Curve.MsOf(170), record.CrashMs);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(170), record.CrashMs);
         Assert.Equal(record.FlyingAt!.Value.AddMilliseconds(record.CrashMs!.Value), record.CrashAt);
         Assert.Equal("2|500|", await OrderAsync(db, (long)moved["id"]!));
 
@@ -153,7 +153,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         Assert.Equal("flight", (string?)(await SetAsync(db, 300))["phase"]);
 
         // A settlement asked at the old point finds the new one: it does not apply.
-        await world.ShiftAsync(round.Id, TimeSpan.FromMilliseconds(SunPhungRules.Curve.MsOf(130) + 100), Ct);
+        await world.ShiftAsync(round.Id, TimeSpan.FromMilliseconds(ClassicRules.Curve.MsOf(130) + 100), Ct);
         Assert.False(await world.Store.SettleAsync(lease, round.Id, Ct));
 
         await world.CrashAsync(lease, round.Id, Ct);
@@ -174,12 +174,12 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         await world.LiftAsync(lease, round.Id, 500, Flown, Ct);
 
         // Ahead of the bird but within the second first: only the function's own check refuses this one, the round's guard would let it.
-        Assert.Equal("soon", (string?)(await SetAsync(db, SunPhungRules.Curve.AtMs(Flown + 500)))["refused"]);
+        Assert.Equal("soon", (string?)(await SetAsync(db, ClassicRules.Curve.AtMs(Flown + 500)))["refused"]);
         Assert.Equal("soon", (string?)(await SetAsync(db, 110))["refused"]);
         Assert.Equal(500, (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate);
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_crash_order"));
 
-        Assert.Equal("flight", (string?)(await SetAsync(db, SunPhungRules.Curve.AtMs(Flown + 15_000)))["phase"]);
+        Assert.Equal("flight", (string?)(await SetAsync(db, ClassicRules.Curve.AtMs(Flown + 15_000)))["phase"]);
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
-        await world.LiftAsync(lease, round.Id, 120, SunPhungRules.Curve.MsOf(120) + 200, Ct);
+        await world.LiftAsync(lease, round.Id, 120, ClassicRules.Curve.MsOf(120) + 200, Ct);
 
         // Past its crash, its settlement still to come.
         Assert.Equal("closed", (string?)(await SetAsync(db, 500))["refused"]);
@@ -224,7 +224,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         }
 
         var flown = await db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round WHERE id = {round.Id}");
-        var pulled = SetAtAsync(db, SunPhungRules.Curve.AtMs(flown + 1_200), (int)(flown + 1_200));
+        var pulled = SetAtAsync(db, ClassicRules.Curve.AtMs(flown + 1_200), (int)(flown + 1_200));
         await Task.Delay(TimeSpan.FromMilliseconds(600), Ct);
         await transaction.CommitAsync(Ct);
 
@@ -245,7 +245,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         await world.LiftAsync(lease, round.Id, 900, 10_000, Ct);
         Assert.Equal(AviatorCashOutFate.CashedOut, (await world.Store.CashOutAsync(player.Id, 1, Ct)).Fate);
         var paidAt = (await world.BetRowAsync(round.Id, player.Id, 1, Ct)).CashRate!.Value;
-        var ahead = SunPhungRules.Curve.MsOf(800);
+        var ahead = ClassicRules.Curve.MsOf(800);
 
         // The runtime role writes the crash at take-off and never after; the owner neither.
         await AssertRefusedAsync("GAM01", MoveAsync(db.App, round.Id, 800, ahead));
@@ -261,9 +261,9 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
 
         // Past the crash, and settled.
         await world.ShiftAsync(round.Id, TimeSpan.FromMilliseconds(ahead), Ct);
-        await AssertRefusedAsync("GAM01", MoveAsync(db.Admin, round.Id, 900, SunPhungRules.Curve.MsOf(900) * 2, "result_setter"));
+        await AssertRefusedAsync("GAM01", MoveAsync(db.Admin, round.Id, 900, ClassicRules.Curve.MsOf(900) * 2, "result_setter"));
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-        await AssertRefusedAsync("GAM01", MoveAsync(db.Admin, round.Id, 900, SunPhungRules.Curve.MsOf(900) * 2, "result_setter"));
+        await AssertRefusedAsync("GAM01", MoveAsync(db.Admin, round.Id, 900, ClassicRules.Curve.MsOf(900) * 2, "result_setter"));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -310,7 +310,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
                 async () =>
                 {
                     await start.Task;
-                    return await SetAtAsync(db, SunPhungRules.Curve.AtMs(crashMs), (int)crashMs);
+                    return await SetAtAsync(db, ClassicRules.Curve.AtMs(crashMs), (int)crashMs);
                 },
                 Ct);
             start.SetResult();
@@ -363,7 +363,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
             var round = await world.OpenAsync(lease, Ct);
             Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
             const int Crash = 102;
-            await world.LiftAsync(lease, round.Id, Crash, SunPhungRules.Curve.MsOf(Crash) - (5 + (attempt % 6 * 10)), Ct);
+            await world.LiftAsync(lease, round.Id, Crash, ClassicRules.Curve.MsOf(Crash) - (5 + (attempt % 6 * 10)), Ct);
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var settle = Task.Run(
                 async () =>
@@ -556,12 +556,12 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
     }
 
     /// <summary>The set function as the admin host calls it, its time the curve's for the rate.</summary>
-    private static Task<JsonNode> SetAsync(TestDatabase db, int crashRate) => SetAtAsync(db, crashRate, (int)SunPhungRules.Curve.MsOf(crashRate));
+    private static Task<JsonNode> SetAsync(TestDatabase db, int crashRate) => SetAtAsync(db, crashRate, (int)ClassicRules.Curve.MsOf(crashRate));
 
     private static async Task<JsonNode> SetAtAsync(TestDatabase db, int crashRate, int crashMs)
     {
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        await using var command = backoffice.CreateCommand("SELECT game.admin_set_aviator_crash(506::smallint, $1, $2, 'admin:owner', NULL)::text");
+        await using var command = backoffice.CreateCommand("SELECT game.admin_set_aviator_crash(2506::smallint, $1, $2, 'admin:owner', NULL)::text");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashRate });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashMs });
         return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
@@ -574,7 +574,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
     {
         await using var command = db.Admin.CreateCommand(
             $"""
-            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES (506, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:owner')
+            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES (2506, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:owner')
             ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
             """);
         await command.ExecuteNonQueryAsync(Ct);

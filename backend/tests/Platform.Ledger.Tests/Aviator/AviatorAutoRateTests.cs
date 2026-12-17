@@ -1,8 +1,8 @@
 using Games.Aviator;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Outbox;
@@ -27,16 +27,14 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// An ordinary round of each version crashing at ×1.50: the bet set to ×1.50 is paid ×1.50 at the crash, the one set to ×1.51 is lost —
-    /// and the runtime role, in the settlement's own transaction, cannot write the first lost.
+    /// An ordinary round crashing at ×1.50: the bet set to ×1.50 is paid ×1.50 at the crash, the one set to ×1.51 is lost — and the runtime
+    /// role, in the settlement's own transaction, cannot write the first lost.
     /// </summary>
-    [Theory]
-    [InlineData(SunPhungRules.GameId)]
-    [InlineData(Classic)]
-    public async Task A_bet_the_bird_carried_to_its_automatic_rate_is_paid_it_and_never_written_lost(short game)
+    [Fact]
+    public async Task A_bet_the_bird_carried_to_its_automatic_rate_is_paid_it_and_never_written_lost()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await AviatorWorld.CreateAsync(db, Ct, game: game);
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: Classic);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
@@ -53,7 +51,7 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
 
         await world.CrashAsync(lease, round.Id, Ct);
         var paid = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
-        Assert.Equal((AviatorBetStatus.CashedOut, (int?)Crash, (long?)Payout.Won(10_000, Crash, AviatorVersions.Of(game)), true), (paid.Status, paid.CashRate, paid.Won, paid.Auto));
+        Assert.Equal((AviatorBetStatus.CashedOut, (int?)Crash, (long?)Payout.Won(10_000, Crash, ClassicRules.Version), true), (paid.Status, paid.CashRate, paid.Won, paid.Auto));
         Assert.Equal(AviatorBetStatus.Lost, (await world.BetRowAsync(round.Id, player.Id, 2, Ct)).Status);
         await world.AssertBooksBalanceAsync();
         await AssertReconcilesCleanAsync(db);
@@ -73,7 +71,7 @@ public sealed class AviatorAutoRateTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 200), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 10_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App, Classic).AskAsync(Classic, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(12), Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
         Assert.True(await world.Store.FlyAsync(lease, round.Id, new AviatorFlightDraw(500, 0), JackpotClose.Nothing, Ct));

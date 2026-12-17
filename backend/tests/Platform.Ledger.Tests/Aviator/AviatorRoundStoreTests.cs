@@ -1,5 +1,5 @@
 using Games.Aviator;
-using Games.Aviator.SunPhung;
+using Games.Aviator.Classic;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Ledger.Tests.Infrastructure;
@@ -147,8 +147,8 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         var outcome = await world.Store.CashOutAsync(player.Id, 1, Ct);
 
         Assert.Equal(AviatorCashOutFate.CashedOut, outcome.Fate);
-        Assert.InRange(outcome.Rate!.Value, SunPhungRules.Curve.AtMs(12_000), SunPhungRules.Curve.AtMs(14_000));
-        Assert.Equal(Payout.Won(1_001, outcome.Rate.Value, SunPhungRules.Version), outcome.Won);
+        Assert.InRange(outcome.Rate!.Value, ClassicRules.Curve.AtMs(12_000), ClassicRules.Curve.AtMs(14_000));
+        Assert.Equal(Payout.Won(1_001, outcome.Rate.Value, ClassicRules.Version), outcome.Won);
         Assert.Equal(100_000 - 1_001 + outcome.Won, outcome.Balance);
         Assert.Equal(outcome.Balance, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
@@ -221,7 +221,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await using var _db = db;
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct);
-        await world.LiftAsync(lease, round.Id, 150, flownMs: SunPhungRules.Curve.MsOf(150) + 50, Ct);
+        await world.LiftAsync(lease, round.Id, 150, flownMs: ClassicRules.Curve.MsOf(150) + 50, Ct);
 
         // The round is still "flying" in its status: the driver is late, the clock is not.
         var late = await world.Store.ReadRoundAsync(round.Id, Ct);
@@ -375,7 +375,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await using var _db = db;
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct);
-        await world.LiftAsync(lease, round.Id, 200, flownMs: SunPhungRules.Curve.MsOf(200) + 100, Ct);
+        await world.LiftAsync(lease, round.Id, 200, flownMs: ClassicRules.Curve.MsOf(200) + 100, Ct);
 
         // Past the crash time, not settled yet: 1.50 would be below the crash point, and the settlement would pay it.
         Assert.Equal(AviatorAutoFate.TooLate, await world.Store.SetAutoRateAsync(player.Id, 1, 150, Ct));
@@ -440,10 +440,10 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(100), Ct);
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
 
-        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, 1, Ct));
+        Assert.Null(await world.Store.OpenAsync(lease, ClassicRules.Schedule, 1, Ct));
 
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(5), Ct);
-        var next = await world.Store.OpenAsync(lease, RoundSchedule.Default, 1, Ct);
+        var next = await world.Store.OpenAsync(lease, ClassicRules.Schedule, 1, Ct);
         Assert.Equal(round.Gn + 1, next!.Gn);
     }
 
@@ -504,9 +504,9 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await world.AssertBooksBalanceAsync();
 
         // Refunded, the game goes on once the end has been told: not at once, the narrator looks four times a second.
-        Assert.Null(await world.Store.OpenAsync(successor, RoundSchedule.Default, 1, Ct));
+        Assert.Null(await world.Store.OpenAsync(successor, ClassicRules.Schedule, 1, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(5), Ct);
-        Assert.NotNull(await world.Store.OpenAsync(successor, RoundSchedule.Default, 1, Ct));
+        Assert.NotNull(await world.Store.OpenAsync(successor, ClassicRules.Schedule, 1, Ct));
     }
 
     [Fact]
@@ -576,7 +576,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         var settled = await world.Store.ReadLatestViewAsync(Ct);
         Assert.Equal(150, settled!.CrashRate);
-        Assert.Equal((int)SunPhungRules.Curve.MsOf(150), settled.CrashMs);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(150), settled.CrashMs);
     }
 
     [Fact]
@@ -595,7 +595,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.VoidAsync(successor, round.Id, Ct));
 
         Assert.Null((await world.Store.ReadLatestViewAsync(Ct))!.CrashRate);
-        Assert.Empty(await world.History.ReadResultsAsync(10, Ct));
+        Assert.Empty(await world.History.ReadCrashRatesAsync(10, Ct));
     }
 
     [Fact]
@@ -607,16 +607,17 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 120), Ct);
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 5_000), Ct);
         await world.LiftAsync(lease, round.Id, 200, cancellationToken: Ct);
-        Assert.Equal(0, (await world.History.ReadPlayerBetsAsync(player.Id, 0, 6, Ct)).Total);
+        Assert.Equal(0, (await world.History.ReadBetLinesAsync(player.Id, 0, 6, Ct)).Total);
+        Assert.Empty(await world.History.ReadCrashRatesAsync(10, Ct));
 
         await world.CrashAsync(lease, round.Id, Ct);
 
-        var page = await world.History.ReadPlayerBetsAsync(player.Id, 0, 6, Ct);
+        var page = await world.History.ReadBetLinesAsync(player.Id, 0, 6, Ct);
         Assert.Equal(2, page.Total);
-        Assert.Equal((200, AviatorBetStatus.Lost, 5_000L), (page.Bets[0].CrashRate, page.Bets[0].Status, page.Bets[0].Stake));
+        Assert.Equal((2, AviatorBetStatus.Lost, 5_000L), (page.Bets[0].Eid, page.Bets[0].Status, page.Bets[0].Stake));
         Assert.Equal((AviatorBetStatus.CashedOut, 120, 12_000L), (page.Bets[1].Status, page.Bets[1].CashRate, page.Bets[1].Won));
-        Assert.Single((await world.History.ReadPlayerBetsAsync(player.Id, 1, 6, Ct)).Bets);
-        Assert.Equal([200], await world.History.ReadResultsAsync(10, Ct));
+        Assert.Single((await world.History.ReadBetLinesAsync(player.Id, 1, 6, Ct)).Bets);
+        Assert.Equal([200], await world.History.ReadCrashRatesAsync(10, Ct));
 
         var top = await world.History.ReadTopWinnersAsync(round.OpensAt.AddHours(-1), round.OpensAt.AddHours(1), 10, Ct);
         Assert.DoesNotContain(top, w => w.Net <= 0);

@@ -1,6 +1,3 @@
-using Games.Aviator;
-using Games.Aviator.SunPhung;
-using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -14,23 +11,19 @@ namespace Platform.Api.ClientConfig;
 /// list of the lobby's icons and the classic Bầu Cua's history (<c>fetchCardGameJackpot</c>) show. None: the empty answers.
 /// </summary>
 public sealed class PublicJackpots(
-    IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, TaiXiuClassicJackpotHistoryStore taiXiu)
+    IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, TaiXiuClassicJackpotHistoryStore taiXiu)
 {
-    /// <summary>Aviator's gid, Sun Phung's (the one version with a jackpot): its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
-    public const short AviatorGameId = SunPhungRules.GameId;
-
     /// <summary>Tài Xỉu's gid (its virtual jackpot, docs/THIET-KE-HU.md §13.8): decided at its close, before the dice show; its pool is read as
     /// the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short TaiXiuGameId = 100;
 
     /// <summary>
-    /// 🔴 The games whose pop is decided before their round's result shows: Aviator (506) decides it at its take-off, writing it with the
-    /// crash it lays, and its pool is back at the seed from then (docs/THIET-KE-AVIATOR.md §17.4); Tài Xỉu (100) at its close, and its dice show once the shake is over, its round settled after
-    /// (docs/cong/go88/HOP-DONG-TAI-XIU.md §4). The lobby's list shows each one's pool as the game has told it — what a round not yet
-    /// ended popped, never the seed it left — and the history route does not list any of them: it reads every pop, ended or not. The
-    /// game's own socket tells the history of the rounds that ended (Tài Xỉu's: 1013 of the gen-B wire).
+    /// 🔴 The games whose pop is decided before their round's result shows: Tài Xỉu (100) at its close, and its dice show once the shake is
+    /// over, its round settled after (docs/cong/go88/HOP-DONG-TAI-XIU.md §4). The lobby's list shows each one's pool as the game has told
+    /// it — what a round not yet ended popped, never the seed it left — and the history route does not list any of them: it reads every
+    /// pop, ended or not. The game's own socket tells the history of the rounds that ended (Tài Xỉu's: 1013 of the gen-B wire).
     /// </summary>
-    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, TaiXiuGameId };
+    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { TaiXiuGameId };
 
     /// <summary>The games whose jackpot runs: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = games;
@@ -44,9 +37,8 @@ public sealed class PublicJackpots(
     public SlotPoolReader Slots { get; } = slots;
 
     /// <summary>
-    /// The pools of <see cref="Games"/>, Aviator's and Tài Xỉu's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>,
-    /// <see cref="TaiXiuClassicJackpotHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
-    /// popped, and one that ended, the pool it left.
+    /// The pools of <see cref="Games"/>, Tài Xỉu's as the game has told it (<see cref="TaiXiuClassicJackpotHistoryStore.ReadShownPoolAsync"/>):
+    /// read after the pools, so a round that popped between the two reads shows what it popped, and one that ended, the pool it left.
     /// </summary>
     public async Task<IReadOnlyList<JackpotPool>> ReadPoolsAsync(CancellationToken cancellationToken)
     {
@@ -56,17 +48,8 @@ public sealed class PublicJackpots(
         }
 
         var pools = await Store.ReadPoolsAsync(Games, cancellationToken);
-        var shown = new Dictionary<short, long>();
-        if (pools.Any(pool => pool.GameId == AviatorGameId) && await aviator.ReadShownPoolAsync(cancellationToken) is long flying)
-        {
-            shown[AviatorGameId] = flying;
-        }
-
-        if (pools.Any(pool => pool.GameId == TaiXiuGameId) && await taiXiu.ReadShownPoolAsync(cancellationToken) is long shaking)
-        {
-            shown[TaiXiuGameId] = shaking;
-        }
-
-        return shown.Count == 0 ? pools : [.. pools.Select(pool => shown.TryGetValue(pool.GameId, out var amount) ? pool with { Amount = amount } : pool)];
+        return pools.Any(pool => pool.GameId == TaiXiuGameId) && await taiXiu.ReadShownPoolAsync(cancellationToken) is long shaking
+            ? [.. pools.Select(pool => pool.GameId == TaiXiuGameId ? pool with { Amount = shaking } : pool)]
+            : pools;
     }
 }

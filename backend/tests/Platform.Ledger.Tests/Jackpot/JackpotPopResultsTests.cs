@@ -1,6 +1,5 @@
-using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Npgsql;
+using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Ledger.Tests.Aviator;
@@ -11,7 +10,7 @@ namespace Platform.Ledger.Tests.Jackpot;
 /// <summary>
 /// 🔴 A pop's results go in a smallint[] (game.jackpot_pop.results, V031) every game shares: a result it cannot hold is refused before
 /// anything of the pop is written — never wrapped (an Aviator Classic crash of 119727 was written as -11345 before the check) — and the
-/// largest it holds is written as it is. On a Sun Phung round, whose pop the generic close decides.
+/// largest it holds is written as it is. On an Aviator round, whose pop the generic close decides.
 /// </summary>
 public sealed class JackpotPopResultsTests(PostgresFixture fixture)
 {
@@ -24,7 +23,7 @@ public sealed class JackpotPopResultsTests(PostgresFixture fixture)
         var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
-        Assert.True((await new AviatorJackpotAsker(db.App, SunPhungRules.GameId).AskAsync(SunPhungRules.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(db, Ct)).Result);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(12), Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
 
@@ -56,7 +55,7 @@ public sealed class JackpotPopResultsTests(PostgresFixture fixture)
         JackpotStore.CloseRoundWithinAsync(
             connection,
             transaction,
-            SunPhungRules.GameId,
+            AviatorWorld.GameId,
             round.Id,
             round.Gn,
             walletStake: 0,

@@ -1,5 +1,4 @@
 using Npgsql;
-using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
@@ -33,7 +32,7 @@ internal static class JackpotPopCommand
                 .AddPlatformDatabase(configuration)
                 .BuildServiceProvider();
             var dataSource = services.GetRequiredService<NpgsqlDataSource>();
-            IReadOnlyList<IJackpotRoundAsker> askers = [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new AviatorJackpotAsker(dataSource, game: 506), new TaiXiuClassicJackpotAsker(dataSource)];
+            IReadOnlyList<IJackpotRoundAsker> askers = [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new TaiXiuClassicJackpotAsker(dataSource)];
             using var timeout = new CancellationTokenSource(JackpotCommands.DecisionWait + TimeSpan.FromSeconds(30));
             return await JackpotCommands.PopAsync(
                 configuration, new JackpotStore(dataSource), askers, args[1..], Console.Out, Console.Error, JackpotCommands.DecisionWait, TimeProvider.System, timeout.Token);

@@ -6,6 +6,7 @@ using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
@@ -43,7 +44,7 @@ public sealed partial class GenBBetHistoryTests
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(mine, 1, 100_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(mine, 2, 200_000, 150), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(theirs, 1, 50_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(api.Db.App, AviatorClassicGameId).AskAsync(AviatorClassicGameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(JackpotPopAskResult.Asked, (await AviatorWorld.AskPopAsync(api.Db, Ct, AviatorClassicGameId)).Result);
         await world.ShiftAsync(popped.Id, TimeSpan.FromSeconds(12), Ct);
         Assert.True(await world.Store.CloseAsync(lease, popped.Id, Ct));
         Assert.True(await world.Store.FlyAsync(lease, popped.Id, new AviatorFlightDraw(500, 0), JackpotClose.Nothing, Ct));

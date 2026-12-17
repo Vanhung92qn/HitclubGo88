@@ -28,18 +28,18 @@ public sealed class BetAdmissionTests
     [InlineData(double.PositiveInfinity, false, null)]
     public void A_rate_from_the_wire_is_whole_hundredths_or_refused(double wire, bool read, int? rate)
     {
-        Assert.Equal(read, BetAdmission.TryReadAutoRate(wire, Caps.SunPhung, out var got));
+        Assert.Equal(read, BetAdmission.TryReadAutoRate(wire, TestCurves.Hundred, out var got));
         Assert.Equal(rate, got);
     }
 
     /// <summary>
-    /// The wire's bound is the version's cap: ×100.00 reads under Classic's ×2,000 as it does under Sun Phung's ×100, and is refused at the
+    /// The wire's bound is the version's cap: ×100.00 reads under Classic's ×2,000 as it does under a cap of ×100, and is refused at the
     /// check all the same — a client chooses at most 99.99 (BBC:25-30), whichever version.
     /// </summary>
     [Theory]
-    [InlineData(100.01, Caps.SunPhung, false, null)]
-    [InlineData(100.01, Caps.Classic, true, 10_001)]
-    [InlineData(2_000.01, Caps.Classic, false, null)]
+    [InlineData(100.01, TestCurves.Hundred, false, null)]
+    [InlineData(100.01, TestCurves.Classic, true, 10_001)]
+    [InlineData(2_000.01, TestCurves.Classic, false, null)]
     public void The_wires_bound_is_the_versions_cap(double wire, int cap, bool read, int? rate)
     {
         Assert.Equal(read, BetAdmission.TryReadAutoRate(wire, cap, out var got));
@@ -56,7 +56,7 @@ public sealed class BetAdmissionTests
             {
                 // As the client builds it: Number(left + "." + two digits).
                 var wire = double.Parse($"{left}.{right:00}", System.Globalization.CultureInfo.InvariantCulture);
-                Assert.True(BetAdmission.TryReadAutoRate(wire, Caps.SunPhung, out var rate), $"{wire}");
+                Assert.True(BetAdmission.TryReadAutoRate(wire, TestCurves.Hundred, out var rate), $"{wire}");
                 Assert.Equal((left * 100) + right, rate);
             }
         }

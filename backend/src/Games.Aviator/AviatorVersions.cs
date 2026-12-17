@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 
 namespace Games.Aviator;
 
@@ -13,7 +12,6 @@ public static class AviatorVersions
     /// <summary>Every version, each once: its canonical id and its rules, both its own. A version is one line here, and its folder.</summary>
     private static readonly ImmutableArray<(short GameId, AviatorVersion Version)> Versions =
     [
-        (SunPhungRules.GameId, SunPhungRules.Version),
         (ClassicRules.GameId, ClassicRules.Version),
     ];
 

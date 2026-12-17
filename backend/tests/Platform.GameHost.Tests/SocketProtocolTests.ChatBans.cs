@@ -88,9 +88,8 @@ public sealed partial class SocketProtocolTests
         static bool Chats(RequestBudget? budget) => budget is { Name: var name } && name.EndsWith(" chat", StringComparison.Ordinal);
 
         var chats = commands.Where(c => Chats(c.Budget)).ToArray();
-        // It saw the host's chats: Tài Xỉu's, Aviator's brag, a Dual game's.
+        // It saw the host's chats: Tài Xỉu's, a Dual game's.
         Assert.Contains(chats, c => (c.Plugin, c.Command) == ("taixiuPlugin", Platform.Protocol.TaiXiu.Classic.TaiXiuClassicWire.Chat));
-        Assert.Contains(chats, c => c.Command == Platform.Protocol.Aviator.SunPhung.AviatorSunPhungWire.Brag);
         Assert.Contains(chats, c => c.Zone == "ShakeDisk");
         Assert.All(chats, c => Assert.True(c.Chat is not null, $"{c.Zone}/{c.Plugin}/{c.Command} spends {c.Budget!.Name} and declares no chat gate"));
         Assert.All(commands.Where(c => !Chats(c.Budget)), c => Assert.Null(c.Chat));

@@ -845,7 +845,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
         }
 
-        // Every Aviator version has a board, each its own rounds (AviatorVersions): Sun Phung's 506, Classic's 2506.
+        // Every Aviator version has a board, each its own rounds (AviatorVersions): Classic's 2506.
         if (AviatorVersions.Find(id) is null)
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");

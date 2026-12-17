@@ -10,7 +10,7 @@ public static class ClassicJackpotFlight
     /// <summary>×1,000: the rate past which the client lights the jackpot, the <c>mOdd</c> the server sends.</summary>
     public const int JackpotRate = 100_000;
 
-    /// <summary>How long the plane flies on after ×1,000, at least, before it may crash: as Sun Phung's after its fifth feather.</summary>
+    /// <summary>How long the plane flies on after ×1,000, at least, before it may crash.</summary>
     public const int LeadMs = 3_000;
 
     /// <summary>

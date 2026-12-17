@@ -1,6 +1,5 @@
 using Games.Aviator;
 using Games.Aviator.Classic;
-using Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Aviator;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
@@ -16,18 +15,15 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class AviatorDriverTests(PostgresFixture fixture)
 {
-    private static readonly AviatorOptions Short = new(
-        AviatorWorld.GameId,
-        new RoundSchedule(
+    /// <summary>Classic (2506) on a short schedule, its rules as the host's options take them from the one table of versions.</summary>
+    private static readonly AviatorOptions Short = AviatorOptions.Of(ClassicRules.GameId) with
+    {
+        Schedule = new RoundSchedule(
             betting: TimeSpan.FromMilliseconds(1_500),
             takeOff: TimeSpan.FromMilliseconds(300),
             crashToEnd: TimeSpan.FromMilliseconds(100),
             rest: TimeSpan.FromMilliseconds(100)),
-        CrashPoint.DefaultEdgeBp,
-        SunPhungRules.Version);
-
-    /// <summary>Classic (2506) on the same short schedule, its rules as the host's options take them.</summary>
-    private static readonly AviatorOptions ClassicShort = AviatorOptions.Of(ClassicRules.GameId) with { Schedule = Short.Schedule };
+    };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -45,6 +41,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
 
         var settled = await WaitAsync(world, r => r.Id == round.Id && r.Status == AviatorRoundStatus.Settled);
         Assert.Equal(115, settled.CrashRate);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(115), settled.CrashMs);
         Assert.True(settled.SettledAt >= settled.CrashAt);
 
         // 1.05 paid exactly, by the beat or by the crash, the other lost; the books as they must be.
@@ -74,7 +71,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
 
         var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
         Assert.Equal(moved, settled.CrashRate);
-        // Well below the 17 s the old point was still away, on a machine however loaded.
+        // Well below the 22 s the old point was still away, on a machine however loaded.
         Assert.InRange((settled.SettledAt!.Value - settled.CrashAt!.Value).TotalMilliseconds, 0, 5_000);
         Assert.True(settled.CrashAt < flying.CrashAt);
         Assert.Equal(100_000 - 10_000, await world.BalanceAsync(player.Main, Ct));
@@ -95,7 +92,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 135), Ct)).Refusal);
         var flying = await WaitAsync(world, round.Id, r => r.IsFlying);
 
-        var moved = await MoveAheadAsync(world, flying, leadMs: (SunPhungRules.Curve.MsOf(130) - 300) + 2_000);
+        var moved = await MoveAheadAsync(world, flying, leadMs: (ClassicRules.Curve.MsOf(130) - 300) + 2_000);
 
         var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
         Assert.Equal(moved, settled.CrashRate);
@@ -234,7 +231,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId, open: false);
-        await using var driver = await StartedAsync(world, "host-a", crashRate: 200, ClassicShort);
+        await using var driver = await StartedAsync(world, "host-a", crashRate: 200);
 
         await Task.Delay(1_000, Ct);
 
@@ -243,43 +240,12 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         Assert.Null(await world.Store.ReadLatestRoundAsync(Ct));
     }
 
-    /// <summary>
-    /// 🔴 Both versions driven at once on one database: Classic's round flies on Classic's curve (its options from the one table of versions),
-    /// pays its automatic rate and adds nothing to any jackpot; Sun Phung's flies on its own.
-    /// </summary>
-    [Fact]
-    public async Task A_classic_round_flies_on_its_own_curve_beside_sun_phungs()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var sunPhung = await AviatorWorld.CreateAsync(db, Ct);
-        var classic = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId);
-        var player = await classic.Players.PlayerAsync(100_000, Ct);
-        await using var sunPhungDriver = await StartedAsync(sunPhung, "host-a", crashRate: 130);
-        await using var classicDriver = await StartedAsync(classic, "host-a", crashRate: 130, ClassicShort);
-
-        var round = await WaitAsync(classic, r => r.Status == AviatorRoundStatus.Open);
-        Assert.Null((await classic.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 105), Ct)).Refusal);
-
-        var settled = await WaitAsync(classic, r => r.Id == round.Id && r.Status == AviatorRoundStatus.Settled);
-        Assert.Equal(130, settled.CrashRate);
-        Assert.Equal((int)ClassicRules.Curve.MsOf(130), settled.CrashMs);
-        Assert.Equal(2506, await db.ScalarAsync<short>($"SELECT game_id FROM game.aviator_round WHERE id = {round.Id}"));
-        Assert.Equal(100_000 - 10_000 + 10_500, await classic.BalanceAsync(player.Main, Ct));
-        Assert.Equal(0, await classic.EscrowAsync(round.Id, Ct));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE game_id = 2506"));
-        await classic.AssertBooksBalanceAsync();
-
-        var other = await WaitAsync(sunPhung, r => r.Status == AviatorRoundStatus.Settled);
-        Assert.Equal((int)SunPhungRules.Curve.MsOf(130), other.CrashMs);
-        Assert.NotEqual(other.CrashMs, settled.CrashMs);
-    }
-
     /// <summary>The admin's move, <paramref name="leadMs"/> ahead of the bird on the database's clock; returns the crash it asked for.</summary>
     private static async Task<int> MoveAheadAsync(AviatorWorld world, AviatorRoundRecord flying, long leadMs)
     {
         var flown = await world.Db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round WHERE id = {flying.Id}");
-        var rate = SunPhungRules.Curve.AtMs(flown + leadMs);
-        var answer = await world.Db.ScalarAsync<string>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {SunPhungRules.Curve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
+        var rate = ClassicRules.Curve.AtMs(flown + leadMs);
+        var answer = await world.Db.ScalarAsync<string>($"SELECT game.admin_set_aviator_crash({AviatorWorld.GameId}::smallint, {rate}, {ClassicRules.Curve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
         Assert.Equal("flight", answer);
         return rate;
     }

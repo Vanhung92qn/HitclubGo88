@@ -46,7 +46,7 @@ internal sealed partial class AviatorClassicNarrator(
     /// <summary>How often the round is read on the ground.</summary>
     public static readonly TimeSpan GroundLook = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>The bets placed meanwhile, told together (100008): as Sun Phung's 1955 (§5.4).</summary>
+    /// <summary>The bets placed meanwhile, told together (100008).</summary>
     public static readonly TimeSpan BetsTold = TimeSpan.FromMilliseconds(400);
 
     /// <summary>

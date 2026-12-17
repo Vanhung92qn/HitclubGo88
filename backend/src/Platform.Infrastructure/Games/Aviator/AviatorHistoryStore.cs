@@ -19,62 +19,20 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
 
-    /// <summary>The most rates the client keeps (AviatorDataManager.ts:242).</summary>
-    public const int MostResults = 100;
-
-    /// <summary>
-    /// What a round that popped the jackpot adds to its rate in the strip: the client draws a rate above ×100 on the jackpot's ground and
-    /// shows it less 100 (AviatorSessionRateItemView.ts:82; its own round's end adds the same, AviatorDataManager.ts:259).
-    /// </summary>
-    public const int JackpotMark = 10_000;
-
     /// <summary>The shares a pop's line in the history carries, the largest first: the detail scrolls.</summary>
     public const int WinnersShown = 25;
-
-    /// <summary>The crowd's names: kind 3, never a test account, never one of Tài Xỉu's two pools (docs/THIET-KE-BOT-CHUNG.md §2.1).</summary>
-    public async Task<IReadOnlyList<AviatorCrowdName>> ReadCrowdIdentitiesAsync(CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand(
-            """
-            SELECT p.id, p.display_name, p.created_at
-              FROM identity.player AS p
-             WHERE p.kind = 3
-               AND NOT p.is_test_account
-               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
-             ORDER BY p.id
-            """,
-            ReadStatement);
-        var names = new List<AviatorCrowdName>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            names.Add(new AviatorCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
-        }
-
-        return names;
-    }
-
-    /// <summary>
-    /// The last settled rounds' crash points in whole hundredths, oldest first (<c>gr</c>); a round that popped the jackpot carries
-    /// <see cref="JackpotMark"/> on top, as the client marks it.
-    /// </summary>
-    public Task<IReadOnlyList<int>> ReadResultsAsync(int count, CancellationToken cancellationToken) =>
-        ReadCrashesAsync(count, JackpotMark, cancellationToken);
 
     /// <summary>
     /// The last settled rounds' crash points in whole hundredths, oldest first, as they are: a round that popped carries no mark (Classic's
     /// <c>htr</c>, docs/cong/go88/HOP-DONG-AVIATOR.md §5.1 — its client shows the rate it is given).
     /// </summary>
-    public Task<IReadOnlyList<int>> ReadCrashRatesAsync(int count, CancellationToken cancellationToken) =>
-        ReadCrashesAsync(count, 0, cancellationToken);
-
-    private async Task<IReadOnlyList<int>> ReadCrashesAsync(int count, int popMark, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<int>> ReadCrashRatesAsync(int count, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT last.crash_rate + CASE WHEN last.jackpot THEN {popMark} ELSE 0 END
-              FROM (SELECT r.gn, r.crash_rate, r.jackpot
+            SELECT last.crash_rate
+              FROM (SELECT r.gn, r.crash_rate
                       FROM game.aviator_round AS r
                      WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Settled}
                      ORDER BY r.gn DESC
@@ -221,54 +179,6 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     }
 
     /// <summary>
-    /// A page of a player's ended bets, newest first, with how many there are. A bet of a live round has no line yet: its round's crash
-    /// point must not leave, and its fate is not known.
-    /// </summary>
-    public async Task<AviatorPlayerHistoryPage> ReadPlayerBetsAsync(long playerId, int skip, int limit, CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(skip);
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        var ended = $"r.game_id = $1 AND b.player_id = $2 AND r.status IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided})";
-        await using var command = dataSource.CreateCommand(
-            $"""
-            SELECT (SELECT count(*) FROM game.aviator_bet AS b JOIN game.aviator_round AS r ON r.id = b.round_id WHERE {ended}),
-                   page.gn, page.crash, page.status, page.stake, page.cash_rate, page.won
-              FROM (SELECT 1) AS one
-              LEFT JOIN LATERAL (
-                   SELECT r.gn, CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_rate END AS crash, b.status, b.stake, b.cash_rate, b.won
-                     FROM game.aviator_bet AS b
-                     JOIN game.aviator_round AS r ON r.id = b.round_id
-                    WHERE {ended}
-                    ORDER BY b.id DESC
-                   OFFSET $3 LIMIT $4) AS page ON true
-            """,
-            ReadStatement);
-        command.Parameters.Add(Smallint(gameId));
-        command.Parameters.Add(Bigint(playerId));
-        command.Parameters.Add(Integer(skip));
-        command.Parameters.Add(Integer(limit));
-        long total = 0;
-        var bets = new List<AviatorPlayerBet>(limit);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            total = reader.GetInt64(0);
-            if (!reader.IsDBNull(1))
-            {
-                bets.Add(new AviatorPlayerBet(
-                    reader.GetInt64(1),
-                    reader.IsDBNull(2) ? null : reader.GetInt32(2),
-                    (AviatorBetStatus)reader.GetInt16(3),
-                    reader.GetInt64(4),
-                    reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                    reader.IsDBNull(6) ? null : reader.GetInt64(6)));
-            }
-        }
-
-        return new AviatorPlayerHistoryPage(total, bets);
-    }
-
-    /// <summary>
     /// A page of a player's bets of rounds that ended — settled or refunded —, newest first, with how many there are, for the
     /// generation-B bet history (<see cref="AviatorBetLine"/>): each with the player's share of its round's pop, if one was decided — a
     /// decided pop is paid whichever way its round ends —, and all of the player's bets in that round, those off the page too. 🔴 A bet
@@ -329,28 +239,6 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         }
 
         return new AviatorBetLinePage(total, bets);
-    }
-
-    /// <summary>The cash-out of the player's newest bet on the panel, when that bet was won: what a brag tells, from what it stored.</summary>
-    public async Task<(int Rate, long Won)?> ReadNewestWinAsync(long playerId, int panel, CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand(
-            $"""
-            SELECT b.status, b.cash_rate, b.won
-              FROM game.aviator_bet AS b
-              JOIN game.aviator_round AS r ON r.id = b.round_id
-             WHERE r.game_id = $1 AND b.player_id = $2 AND b.eid = $3
-             ORDER BY b.id DESC
-             LIMIT 1
-            """,
-            ReadStatement);
-        command.Parameters.Add(Smallint(gameId));
-        command.Parameters.Add(Bigint(playerId));
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)panel });
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && reader.GetInt16(0) == (short)AviatorBetStatus.CashedOut
-            ? (reader.GetInt32(1), reader.GetInt64(2))
-            : null;
     }
 
     /// <summary>

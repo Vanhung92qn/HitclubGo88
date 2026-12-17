@@ -7,8 +7,7 @@ namespace Platform.GameHost.Games.Aviator.Classic;
 
 /// <summary>
 /// A minigame zone watching Aviator Classic, from its 100000 to its 100001 or the end of its session (<see cref="IZoneWatch"/>;
-/// docs/cong/go88/HOP-DONG-AVIATOR.md §2): Sun Phung's watcher (<c>AviatorSunPhungWatcher</c>) for this version's narrator. What the narrator
-/// tells it waits here, by version, until the socket's work loop takes it in ONE turn: however much is told, at most one turn of the zone
+/// docs/cong/go88/HOP-DONG-AVIATOR.md §2). What the narrator tells it waits here, by version, until the socket's work loop takes it in ONE turn: however much is told, at most one turn of the zone
 /// waits in the socket's queue, so a hand's cash-out never queues behind the sky (docs/THIET-KE-AVIATOR.md §8.4). A zone that fell behind
 /// gets a fresh snapshot (100000) in place of what waits, never a close.
 /// </summary>
