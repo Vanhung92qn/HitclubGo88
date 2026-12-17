@@ -367,6 +367,18 @@ ghế khác đã lật đủ ba lá (đếm mã mới trong `1504`), bot còn l�
 hồ chung** của bàn (đã đo ở bàn thật). Bàn Cào Rùa chỉ có loại 9 ghế ⇒ bài cần gạt ở bàn thật dùng bàn 9 ghế, một bot. Chỗ đăng ký
 `CaoRuaBotGame` trong `CaoRuaModule` do golden Composition giữ (R9 ghi): bài bàn thật đưa bot thẳng vào bàn thử, không qua module.
 
+R10 đo được (2026-12-17): `e2e/genb-caorua-wire.mjs` qua `genb-local` (`E2E_CARD_GID=15`, ba người thật, bot tắt — 604 không có dòng
+`card_bot_settings`) PASS cả hai cổng trên bản build `--no-incremental`; đối soát của worker sạch (32 tài khoản, 7 giao dịch, 29 bút toán).
+Bàn 9 ghế ở mức cao nhất `311` đưa (50.000). `308` trả `ri.rid` của bàn (…235), khác `rid` của dòng mức đó ở `300` (…234, dòng của pool):
+kịch bản tìm dòng `300` theo gid / `Mu` / `b`, người thứ hai và thứ ba bấm dòng đó và vào đúng bàn (như Catte). Ván 1: một ghế không lật
+⇒ kết khi hết giờ, 15,2 s sau `1500`; vào lại giữa pha lật: `202 re:true`, `gS` 4, `rmT` ≈ 12.200 ms, `cs` + `rr` 3 chỉ ở dòng mình;
+"Lật tất cả" sau một lá đã kéo chỉ báo hai lá mới, bấm lại thì im lặng; lá không phải của mình bị từ chối riêng ghế đó, sổ không đổi.
+Một lần chạy Go88 gặp hoà 8 – 8: `acps` một vòng rút thêm, người rút cao hơn thắng. Ván 2 (admin set `named:jqk_hearts`): ghế thứ ba nhận
+đúng 43 / 47 / 51, mọi ghế lật đủ ⇒ kết 1,3–1,9 s sau `1500`; `house_paid` 150.000 = −(bút toán `house_capital` của chính ván);
+Σ ròng 148.000 + phế 2.000 = nhà trả; `1502` mang số thật cho người nhận (`mX` 248.000 = 98.000 + 3 × b, W-a). Quét lộ bài tới `1502`:
+43–44 khung ván 1, 28 khung ván 2, không lộ. Đột biến `1504` mang cả tay (`_state.Deal.HandOf(seat)` thay `revealed.Turned`) ⇒ đỏ đúng
+bước "the owner drags a card over" (khung mang ba lá), đối soát vẫn sạch.
+
 ## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
 | # | Câu hỏi | Quyết định |

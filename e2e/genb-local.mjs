@@ -58,13 +58,15 @@
 //                       a raise, betting from the third card, chips bought at the join), 4 Mậu Binh (2004: rows, scoops and fouls priced by
 //                       the client's help image; its hold on the main account), 8 Phỏm (2008: eats priced 1, 2, 2 and 4, a lay or a send
 //                       down to one card wins; a hold per round), 18 Catte (603: four tricks, the shown round and the sixth card; a
+//                       hold per round), 15 Cào Rùa (604: three cards turned over, draws again on a tie, J♥ Q♥ K♥ paid by the house; a
 //                       hold per round).
 //                       Its switch is the one opened on this run's database; with 1 or 11 cardswire is genb-tienlen-wire.mjs, with 6
 //                       genb-poker-wire.mjs (four players: three seats and one who sits down to watch), with 5 genb-lieng-wire.mjs (three
 //                       seats), with 7 genb-xito-wire.mjs (three seats), with 4 genb-maubinh-wire.mjs (three seats), with 8
 //                       genb-phom-wire.mjs (three seats), with 18 genb-catte-wire.mjs (three seats at a table of six; the run's own
-//                       admin host sets one round's instant win), and cards plays Poker through the page against two seats on node's
-//                       sockets. cardsplaces and cards4 are 11's alone; 4, 5, 7, 8 and 18 run cardswire alone
+//                       admin host sets one round's instant win), with 15 genb-caorua-wire.mjs (three seats at a table of nine; the run's
+//                       own admin host sets one round's J♥ Q♥ K♥), and cards plays Poker through the page against two seats on node's
+//                       sockets. cardsplaces and cards4 are 11's alone; 4, 5, 7, 8, 15 and 18 run cardswire alone
 //   E2E_CLIENT_ROLE     served | candidate: whether the build at E2E_CLIENT_ROOT is the one the portal serves or a candidate for release,
 //                       written into every artifact of the run beside its commit and its table (required with a card phase)
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
@@ -121,11 +123,11 @@ const SCRIPTS = {
 // Binh 2004 offers the stakes whose four-seat hold (432 stakes) the balance covers (10,000,000: 20,000) and plays one round. Phỏm
 // holds 17 stakes for every other seat, 51 at its four seats (10,000,000: 100,000): a seat at three loses 34 stakes at the most a round.
 // Catte holds 12 stakes a seat at any size; its table of six takes the stake whose three rounds' worst, 36 stakes, the balance covers
-// (10,000,000: 200,000).
+// (10,000,000: 200,000). Cào Rùa holds one stake a seat; its table of nine takes the highest stake, 50,000 (5,000,000: a hundred stakes).
 const CARD_GAMES = {
   2: { book: 2002, coins: '5000000' }, 1: { book: 2001, coins: '5000000' }, 11: { book: 3001, coins: '7000000' }, 6: { book: 6, coins: '10000000' },
   5: { book: 2005, coins: '10000000' }, 7: { book: 2007, coins: '10000000' }, 4: { book: 2004, coins: '10000000' }, 8: { book: 2008, coins: '10000000' },
-  18: { book: 603, coins: '10000000' },
+  18: { book: 603, coins: '10000000' }, 15: { book: 604, coins: '5000000' },
 };
 const cardGid = Number(process.env.E2E_CARD_GID ?? '2');
 const cardGame = CARD_GAMES[cardGid];
@@ -134,8 +136,8 @@ const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4'];
 const FOUR_SEATS = ['cardsplaces', 'cards4'];
 const clientRole = process.env.E2E_CLIENT_ROLE ?? '';
 if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
-  || ([4, 5, 7, 8, 18].includes(cardGid) && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire'))) {
-  console.error(`E2E_CARD_GID is 2, 1, 11, 6, 5, 7, 4, 8 or 18 (cardsplaces, cards4: 11 alone; 4, 5, 7, 8, 18: cardswire alone), got ${process.env.E2E_CARD_GID}`);
+  || ([4, 5, 7, 8, 15, 18].includes(cardGid) && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire'))) {
+  console.error(`E2E_CARD_GID is 2, 1, 11, 6, 5, 7, 4, 8, 15 or 18 (cardsplaces, cards4: 11 alone; 4, 5, 7, 8, 15, 18: cardswire alone), got ${process.env.E2E_CARD_GID}`);
   process.exit(2);
 }
 // Xóc Đĩa 2009 (the client's gid 9; V585 brings its switch in closed): its phases sit at a house room, each player made with coins enough
@@ -156,10 +158,13 @@ if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && 
   console.error('E2E_CLIENT_ROLE (served | candidate) is required with a card or Xóc Đĩa phase: the artifacts say which build they ran');
   process.exit(2);
 }
-// Tiến Lên's round, Poker's, Liêng's, Xì Tố's, Mậu Binh's, Phỏm's and Catte's without a browser are scripts of their own; Sâm's stays genb-cards-wire.mjs.
+// Tiến Lên's round, Poker's, Liêng's, Xì Tố's, Mậu Binh's, Phỏm's, Catte's and Cào Rùa's without a browser are scripts of their own; Sâm's
+// stays genb-cards-wire.mjs.
 if (cardGid !== 2) {
-  SCRIPTS.cardswire = { 6: 'genb-poker-wire.mjs', 5: 'genb-lieng-wire.mjs', 7: 'genb-xito-wire.mjs', 4: 'genb-maubinh-wire.mjs', 8: 'genb-phom-wire.mjs', 18: 'genb-catte-wire.mjs' }[cardGid]
-    ?? 'genb-tienlen-wire.mjs';
+  SCRIPTS.cardswire = {
+    6: 'genb-poker-wire.mjs', 5: 'genb-lieng-wire.mjs', 7: 'genb-xito-wire.mjs', 4: 'genb-maubinh-wire.mjs', 8: 'genb-phom-wire.mjs', 18: 'genb-catte-wire.mjs',
+    15: 'genb-caorua-wire.mjs',
+  }[cardGid] ?? 'genb-tienlen-wire.mjs';
 }
 if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
   console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
@@ -209,9 +214,9 @@ const WORKER_PORT = 18703;
 const ADMIN_PORT = 18704;
 const ADMIN_SITE_PORT = 18705;
 const ADMIN_PHASES = ['txmd5-admin', 'fish4'];
-// Poker's round without a browser (E2E_CARD_GID 6) and Catte's (18) set a hand through it too, by its API alone (no SPA); Xóc Đĩa's sets a
-// room's result; Bát Môn's sets the round's result.
-const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON;
+// Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
+// Xóc Đĩa's sets a room's result; Bát Môn's sets the round's result.
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON;
 // The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
 // portal's door.
 const FISH_PHASES = ['fish', 'fish4'];
@@ -394,21 +399,21 @@ if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);
 }
-// A table's other seats (cardswire: the second — Poker's: three more, Liêng's, Xì Tố's, Mậu Binh's, Phỏm's and Catte's: two more —; cardsplaces:
-// three more; Xóc Đĩa's room: three more), made alike.
+// A table's other seats (cardswire: the second — Poker's: three more, Liêng's, Xì Tố's, Mậu Binh's, Phỏm's, Catte's and Cào Rùa's: two more —;
+// cardsplaces: three more; Xóc Đĩa's room: three more), made alike.
 const extraName = () => `e2e${crypto.randomInt(100000000, 999999999)}`;
 const extraPassword = () => `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
 const others = [2, 3, 4].map(() => [extraName(), extraPassword()]);
 const [[username2, password2], [username3, password3], [username4, password4]] = others;
 let switchBefore = null;
 if (TABLES) {
-  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 || XOCDIA ? others : others.slice(0, [4, 5, 7, 8, 18].includes(cardGid) ? 2 : 1);
+  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 || XOCDIA ? others : others.slice(0, [4, 5, 7, 8, 15, 18].includes(cardGid) ? 2 : 1);
   let made2 = { status: 0 };
   for (const [i, [name, secret]] of seats.entries()) {
     if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, runGame.coins, '--owner-account');
   }
   // Sâm 2002 (V572), Đếm Lá 2001 (V583), Miền Nam 3001 (V584), Poker 6 (V110), Liêng 2005 (V604), Xì Tố 2007 (V607), Mậu Binh 2004 (V580), Phỏm 2008 (V579),
-  // Catte 603 (V760),
+  // Catte 603 (V760), Cào Rùa 604 (V763),
   // Xóc Đĩa 2009 (V585) come in closed: the run's game is opened here on this run's database alone, as an operator opens it — and closed
   // again once the phases are over.
   const gameNote = XOCDIA ? 'genb-local xocdia 2009' : `genb-local gid ${cardGid}`;
@@ -653,7 +658,7 @@ for (const phase of code === 0 ? phases : []) {
   console.log(phase === 'closed' || phase === 'open'
     ? `---- ${portal}: the flow with sign-up ${phase}`
     : {
-      cardswire: `---- ${portal}: ${{ 2: 'a round of Sâm', 6: 'a round of Poker 6', 5: 'a round of Liêng 2005', 7: 'two rounds of Xì Tố 2007', 4: 'a round of Mậu Binh 2004', 8: 'rounds of Phỏm 2008', 18: 'rounds of Catte 603, one an instant win the admin set' }[cardGid] ?? `rounds of ${cardGame.book}`} at a card table without a browser`,
+      cardswire: `---- ${portal}: ${{ 2: 'a round of Sâm', 6: 'a round of Poker 6', 5: 'a round of Liêng 2005', 7: 'two rounds of Xì Tố 2007', 4: 'a round of Mậu Binh 2004', 8: 'rounds of Phỏm 2008', 18: 'rounds of Catte 603, one an instant win the admin set', 15: 'two rounds of Cào Rùa 604, one J♥ Q♥ K♥ the admin set' }[cardGid] ?? `rounds of ${cardGame.book}`} at a card table without a browser`,
       cards: `---- ${portal}: a round of ${{ 2: 'Sâm', 6: 'Poker 6' }[cardGid] ?? cardGame.book} through the page`,
       cardsplaces: `---- ${portal}: four seats of 3001 without a browser, places and knock-outs counted`,
       cards4: `---- ${portal}: a table of four of 3001 made and played through the page, three seats on node's sockets`,
