@@ -186,8 +186,10 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
     /// 1013 as the popup reads it (TXC:815-817; LSH:40-46; ILSH:18-89; docs/cong/go88/HOP-DONG-TAI-XIU.md §3.8). <c>jpL</c> empty ⇒ the
     /// client toasts "Chưa có lịch sử nổ hũ" and opens nothing; so an answer with no pop carries nothing else. Otherwise:
     /// <list type="bullet">
-    /// <item><c>pBig</c>, <c>pSl</c>: how many pops each side has had — the popup prints Tài's share as <c>100·pBig/(pBig+pSl)</c> beside
-    /// "Nổ Tài:" and the rest beside "Nổ Xỉu:" (LSH:41-44; the prefab's labels).</item>
+    /// <item><c>pBig</c>, <c>pSl</c>: each side's share of the pops in whole percents that add up to 100 (<see cref="PopPercents"/>). The
+    /// popup prints Tài's as <c>100·pBig/(pBig+pSl)</c> with <c>toString()</c>, unrounded, beside "Nổ Tài:" and 100 less it beside "Nổ Xỉu:"
+    /// (LSH:41-44; the prefab's labels): sent as the counts, one Tài and two Xỉu printed "33.333333333333336%" over "Nổ Xỉu:" (the owner,
+    /// 2026-12-18). Two whole numbers adding up to 100 print as they are.</item>
     /// <item>Each pop: <c>sid</c> its session; <c>eid</c> the side as a word — the item compares it, lower-cased, with "tài" (ILSH:25-36);
     /// <c>tB</c> what every name matched on that side (shown when not 0, ILSH:37-42); <c>tJpV</c> what popped (ILSH:43); <c>us</c> its
     /// shares, <c>{u, jpV, tB}</c>: the name, its share, what it matched (ILSH:44-61; the item sorts them by <c>jpV</c> and shows 20, its
@@ -224,9 +226,45 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
             })]),
             ["T"] = calendar.LocalTimeOf(pop.At).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture),
         })]);
-        body["pBig"] = Int(page.TaiPops);
-        body["pSl"] = Int(page.XiuPops);
+        var (tai, xiu) = PopPercents(page.TaiPops, page.XiuPops);
+        body["pBig"] = Int(tai);
+        body["pSl"] = Int(xiu);
         return Frame(body);
+    }
+
+    /// <summary>
+    /// Each side's share of <paramref name="taiPops"/> + <paramref name="xiuPops"/> pops in whole percents adding up to 100, by the largest
+    /// remainder: each side its whole part, and the point the two leave (one at most: their remainders add up to 0 or to the pops) to the
+    /// side whose remainder is larger — on a tie (each exactly half a point over) the side with fewer pops, so that both sides are treated
+    /// alike. One Tài, two Xỉu: 33 and 67; Tài alone: 100 and 0; one Tài, seven Xỉu: 13 and 87. A history that lists pops has some.
+    /// </summary>
+    internal static (long Tai, long Xiu) PopPercents(long taiPops, long xiuPops)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(taiPops);
+        ArgumentOutOfRangeException.ThrowIfNegative(xiuPops);
+        var pops = checked(taiPops + xiuPops);
+        if (pops == 0)
+        {
+            throw new InvalidOperationException("Tài Xỉu's jackpot history lists pops and counts none on either side.");
+        }
+
+        var tai = checked(100 * taiPops);
+        var xiu = checked(100 * xiuPops);
+        var (taiWhole, taiRest) = (tai / pops, tai % pops);
+        var (xiuWhole, xiuRest) = (xiu / pops, xiu % pops);
+        if (taiWhole + xiuWhole < 100)
+        {
+            if (taiRest > xiuRest || (taiRest == xiuRest && taiPops < xiuPops))
+            {
+                taiWhole++;
+            }
+            else
+            {
+                xiuWhole++;
+            }
+        }
+
+        return (taiWhole, xiuWhole);
     }
 
     private static NotSupportedException NoCommitment() =>

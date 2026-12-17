@@ -110,15 +110,73 @@ public sealed class TaiXiuSimmsJsonWireTests
             XiuPops: 1);
 
         // LSH:40-46, ILSH:18-89 (docs/cong/go88/HOP-DONG-TAI-XIU.md §3.8): eid a word, tB every name's match, T the business clock's text —
-        // 17:05:09 UTC is 00:05:09 of the next day in Asia/Ho_Chi_Minh.
+        // 17:05:09 UTC is 00:05:09 of the next day in Asia/Ho_Chi_Minh; pBig, pSl the sides' shares in whole percents (3 and 1: 75, 25).
         Assert.Equal(
             """[5,{"cmd":1013,"jpL":[{"sid":1201,"eid":"Tài","tB":70000,"tJpV":2001400,"us":["""
             + """{"u":"crowdname801","jpV":857743,"tB":30000},{"u":"genbtxshow1","jpV":857743,"tB":30000},{"u":"bot01","jpV":285914,"tB":10000}],"T":"15/12/2026"""
             + """ 00:05:09"},{"sid":1190,"eid":"Xỉu","tB":10000,"tJpV":1000200,"us":[{"u":"genbtxshow2","jpV":1000200,"tB":10000}],"T":"14/12/2026"""
-            + """ 06:59:59"}],"pBig":3,"pSl":1}]""",
+            + """ 06:59:59"}],"pBig":75,"pSl":25}]""",
             Unescaped(GenerationB.JackpotHistory(page, Calendar)));
         // The item compares eid, lower-cased, with "tài" (ILSH:26): the word itself, never an escape the client would not read back.
         Assert.Equal("tài", JsonNode.Parse(Json(GenerationB.JackpotHistory(page, Calendar)))![1]!["jpL"]![0]!["eid"]!.GetValue<string>().ToLowerInvariant());
+    }
+
+    [Theory]
+    [InlineData(1, 2, 33, 67)]
+    [InlineData(2, 1, 67, 33)]
+    [InlineData(1, 0, 100, 0)]
+    [InlineData(0, 1, 0, 100)]
+    [InlineData(3, 1, 75, 25)]
+    [InlineData(1, 1, 50, 50)]
+    [InlineData(1, 5, 17, 83)]
+    [InlineData(2, 1_000, 0, 100)]
+    // Each exactly half a point over: the side with fewer pops takes the point, whichever it is.
+    [InlineData(1, 7, 13, 87)]
+    [InlineData(7, 1, 87, 13)]
+    [InlineData(1, 199, 1, 99)]
+    [InlineData(199, 1, 99, 1)]
+    public void A_jackpot_history_tells_each_sides_share_of_the_pops_in_whole_percents_that_add_up_to_100(long tai, long xiu, long taiPercent, long xiuPercent)
+    {
+        Assert.Equal((taiPercent, xiuPercent), TaiXiuClassicSimmsJsonWire.PopPercents(tai, xiu));
+    }
+
+    [Fact]
+    public void Every_count_of_pops_prints_two_whole_percents_adding_up_to_100_each_within_a_point_of_its_share()
+    {
+        var checkedPairs = 0;
+        for (var tai = 0L; tai <= 120; tai++)
+        {
+            for (var xiu = 0L; xiu <= 120; xiu++)
+            {
+                if (tai + xiu == 0)
+                {
+                    continue;
+                }
+
+                var (taiPercent, xiuPercent) = TaiXiuClassicSimmsJsonWire.PopPercents(tai, xiu);
+                Assert.Equal(100, taiPercent + xiuPercent);
+                // |percent − 100·pops/total| < 1, in whole numbers.
+                Assert.True(Math.Abs((taiPercent * (tai + xiu)) - (100 * tai)) < tai + xiu, $"{tai}/{xiu} ⇒ {taiPercent}");
+                Assert.Equal((xiuPercent, taiPercent), TaiXiuClassicSimmsJsonWire.PopPercents(xiu, tai));
+                // LSH:42-44: what the popup prints, 100·pBig/(pBig+pSl) and 100 less it, is the whole number itself.
+                var shown = 100.0 * taiPercent / (taiPercent + xiuPercent);
+                Assert.Equal(taiPercent, shown);
+                Assert.Equal(xiuPercent, 100 - shown);
+                checkedPairs++;
+            }
+        }
+
+        Assert.Equal((121 * 121) - 1, checkedPairs);
+    }
+
+    [Fact]
+    public void A_jackpot_history_that_lists_pops_and_counts_none_or_less_than_none_is_refused()
+    {
+        Assert.Throws<InvalidOperationException>(() => TaiXiuClassicSimmsJsonWire.PopPercents(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicSimmsJsonWire.PopPercents(-1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuClassicSimmsJsonWire.PopPercents(2, -1));
+        var pop = new TaiXiuJackpotPopLine(1, TaiXiuClassicWire.Tai, 1, DateTimeOffset.UnixEpoch, 1, []);
+        Assert.Throws<InvalidOperationException>(() => GenerationB.JackpotHistory(new TaiXiuJackpotPage([pop], 0, 0), Calendar));
     }
 
     [Fact]

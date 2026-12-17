@@ -430,7 +430,7 @@ Game nào sau này nổ theo luật riêng thì nới CHECK bằng migration c�
     dòng quỹ. Lỗ lộ ghi ở C4a đã đóng;
   - lịch sử nổ của client đời B (`1013`, `TaiXiuJackpotHistoryCommand`): chỉ lần nổ của ván đã quyết toán, mới nhất trước; mỗi lần nổ:
     phiên, cửa, tiền nổ, tổng phần khớp của mọi tên ở cửa nổ, tối đa 100 suất lớn nhất (tên, khớp, suất), giờ theo múi giờ nghiệp vụ;
-    `pBig`/`pSl` = số lần nổ mỗi cửa. Dây ở `../cong/go88/HOP-DONG-TAI-XIU.md` §3.8.
+    `pBig`/`pSl` = phần trăm nguyên số lần nổ mỗi cửa, tổng 100 (từ 18/12). Dây ở `../cong/go88/HOP-DONG-TAI-XIU.md` §3.8.
 - Đối soát: §9.
 
 ## 14. Lịch sử quyết định

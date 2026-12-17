@@ -232,7 +232,8 @@ nguyên**, không về 0. Khung cho một `aid` client chưa có (chưa nhận `
 
 TXC:815-817, LSH:40-53 [TỰ ĐỌC]; ILSH:18-89 [TỰ ĐỌC, C4b]. Hitclub: cùng hai tệp, chỉ khác đường import.
 - `jpL` rỗng hoặc thiếu ⇒ toast "Chưa có lịch sử nổ hũ"; chỉ khung `1013` gỡ lớp "đang tải" (TXC:816).
-- `pBig`, `pSl` ⇒ % Tài = `100·pBig/(pBig+pSl)`, in bằng `toString()` (không làm tròn) cạnh chữ "Nổ Tài:" / "Nổ Xỉu:" của prefab.
+- `pBig`, `pSl` ⇒ % Tài = `100·pBig/(pBig+pSl)`, in bằng `toString()` (không làm tròn) cạnh chữ "Nổ Tài:"; cạnh "Nổ Xỉu:" là 100 trừ
+  số đó (LSH:41-44). Hai ô này chỉ hai popup đọc: LSH và LSH5 của MD5 (grep `pBig` / `pSl` cả hai client, 18/12).
 - Mỗi mục `jpL`: `sid`; `eid` là chữ, so (sau khi thường hoá) với "tài" (ILSH:26); `tB` (chỉ hiện khi khác 0, in thô, ILSH:37-42);
   `tJpV` tiền nổ (ILSH:43); `us[]{u,jpV,tB?}` (client tự sắp theo `jpV`, hiện 20 dòng, nút "Xem thêm" hiện nốt, ILSH:44-61, 90-100);
   `T` chuỗi giờ, in thô (ILSH:84).
@@ -244,8 +245,15 @@ Server (C4b, `TaiXiuJackpotHistoryCommand`, ngân sách chung với `1007`):
 - Chỉ lần nổ của ván **đã quyết toán**, mới nhất trước: lần nổ không lộ trước khi client lộ xúc xắc.
 - `eid` = "Tài" / "Xỉu"; `tB` = tổng phần khớp của mọi tên ở cửa nổ (bằng tổng `stake` các suất); `us` tối đa 100 suất lớn nhất, `u` =
   tên mà `1007` của phiên đó hiện, `tB` = phần khớp của tên đó; `T` = `dd/MM/yyyy HH:mm:ss` theo múi giờ nghiệp vụ (chữ mẫu của prefab
-  dọc là "dd/mm/yyyy" [TỰ ĐỌC, `_frompack/contentLshuTx_portrait_7c3e8077.prefab`]); `pBig`/`pSl` = số lần nổ của mỗi cửa (ván đã quyết toán).
-- Lần tự nổ theo luật (M3, 17/12, `origin` 2) được liệt kê và đếm vào `pBig`/`pSl` y như lần nổ admin: `1013` không phân biệt nguồn.
+  dọc là "dd/mm/yyyy" [TỰ ĐỌC, `_frompack/contentLshuTx_portrait_7c3e8077.prefab`]).
+- `pBig`/`pSl` = phần trăm **nguyên** của mỗi cửa trong số lần nổ (ván đã quyết toán), tổng đúng 100 (từ 18/12;
+  `TaiXiuClassicSimmsJsonWire.PopPercents`):
+  - làm tròn kiểu phần dư lớn nhất: mỗi cửa lấy phần nguyên, điểm còn thiếu (tối đa một) cho cửa có phần dư lớn hơn;
+  - hoà (mỗi cửa dư đúng nửa điểm) ⇒ điểm cho cửa ít lần nổ hơn, để hai cửa được đối xử như nhau;
+  - ví dụ: 1 Tài 2 Xỉu ⇒ 33 / 67; chỉ Tài ⇒ 100 / 0; 3 Tài 1 Xỉu ⇒ 75 / 25; 1 Tài 7 Xỉu ⇒ 13 / 87;
+  - client chia lại ra đúng số nguyên đó ⇒ in "33%" / "67%";
+  - trước 18/12 server gửi số lần nổ ⇒ 1 Tài 2 Xỉu in "33.333333333333336%", tràn đè lên chữ "Nổ Xỉu:" (chủ báo kèm ảnh, 18/12).
+- Lần tự nổ theo luật (M3, 17/12, `origin` 2) được liệt kê và tính vào `pBig`/`pSl` y như lần nổ admin: `1013` không phân biệt nguồn.
 
 ### 3.9 `1015`, `1016` — chỉ cho icon sảnh
 

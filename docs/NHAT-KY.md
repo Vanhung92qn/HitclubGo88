@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Popup "Lịch sử nổ hũ" Tài Xỉu 100: `pBig`/`pSl` gửi phần trăm nguyên, tổng 100 (lead giao, chủ báo)
+
+- **Việc gì:** chủ báo 18/12 kèm ảnh: popup lịch sử nổ hũ TX 100 in "Nổ Tài: 33.333333333333336%", chữ số tràn đè lên "Nổ Xỉu:".
+  - Gốc: client tự tính `100·pBig/(pBig+pSl)` rồi `toString()`, không làm tròn (Go88 và Hitclub `T097/PopupTaiXIuLSHu.ts`:41-44; MD5
+    `T106/PopupTaiXIuLSHuMD5.ts`:36-39). Hai client giống từng dòng, trừ `import`.
+  - Server gửi hai ô này là SỐ LẦN nổ mỗi cửa ⇒ 1 Tài 2 Xỉu ra số lẻ vô hạn.
+  - Sửa phía server (hướng của lead), không đụng client: gửi phần trăm **nguyên**, tổng 100. Client chia lại ra đúng số đó ⇒ in "33%" /
+    "67%". Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU.md` §3.8.
+- **Kiểm trước khi sửa:**
+  - grep `pBig` / `pSl` (truy cập thuộc tính) trên cả hai client chỉ ra hai popup trên. Không chỗ nào khác đọc.
+  - MD5 không gửi hai ô này: `TaiXiuMd5SimmsJsonWire.JackpotHistory` cố ý bỏ, vì 0/0 in "NaN%" (hợp đồng MD5 §3.8) ⇒ không đổi.
+  - Không có gói bắt nào từ site gốc cho `1013` ⇒ không biết server gốc gửi số lần hay phần trăm. Với client này, hai cách cho cùng phép
+    chia; chỉ phần trăm nguyên mới in gọn.
+- **Tệp chính:**
+  - `TaiXiuClassicSimmsJsonWire.PopPercents` (mới, thuần): phần trăm nguyên theo phần dư lớn nhất. Mỗi cửa lấy phần nguyên; điểm còn
+    thiếu (tối đa một, vì hai phần dư cộng lại bằng 0 hoặc bằng số lần nổ) cho cửa dư nhiều hơn. Hoà (mỗi cửa dư đúng nửa điểm, vd. 1 Tài 7
+    Xỉu = 12,5 / 87,5) ⇒ cửa ít lần nổ hơn được điểm ⇒ 13 / 87, đối xứng giữa hai cửa. Không lần nổ nào mà vẫn có dòng ⇒ ném lỗi, không gửi
+    "NaN".
+  - `TaiXiuClassicSimmsJsonWire.JackpotHistory` gọi nó. Kho (`TaiXiuJackpotPage.TaiPops`/`XiuPops`) vẫn đếm số lần; chỉ dây đổi.
+- **Test** (PG 55503):
+  - `TaiXiuSimmsJsonWireTests`:
+    - bảng 12 ca: 1/2 ⇒ 33/67, 1/0 ⇒ 100/0, 3/1 ⇒ 75/25, 1/5 ⇒ 17/83, 2/1000 ⇒ 0/100, các ca hoà hai chiều (1/7, 1/199);
+    - mọi cặp 0–120 × 0–120 (14.640 cặp, đếm để chứng minh đã chạy): tổng 100; lệch phần thật < 1 điểm; đổi chỗ hai cửa thì đổi chỗ
+      kết quả; phép chia của client ra đúng số nguyên đó;
+    - 0/0 và số âm bị từ chối;
+    - bài khung cũ: 3 Tài 1 Xỉu nay là `"pBig":75,"pSl":25`.
+  - `SocketGatewayTests.A_generation_b_jackpot_history_tells_each_sides_share_of_the_pops_in_whole_percents_adding_up_to_100` (mới, dây
+    JSON, PG): không lần nổ ⇒ `{"cmd":1013,"jpL":[]}` như cũ; một lần Tài ⇒ 100/0; thêm hai lần Xỉu ⇒ 33/67, và phép tính của popup in
+    "33%" / "67%". Lần nổ ghi thẳng bằng vai chủ bảng, của ván đã nén (không còn dòng ván ⇒ đã kết thúc).
+  - Hai bài e2e nổ thật (lệnh admin, tự nổ theo luật M3): một lần nổ Tài nay là `"pBig":100,"pSl":0`.
+  - Trên main `510919d52`, build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi. Các bộ:
+    - GameHost lớp `*TaiXiu*|*Composition*`: 475/480, 5 bỏ qua là bài đo hiệu năng; golden không đổi;
+    - GameHost `SocketGatewayTests` bài `*1013*|*jackpot*|*eneration_b_tai_xiu*` (đầu–cuối, PG): 32/32;
+    - Api.Tests: 163/163; Architecture: 116/116.
+  - Không đột biến: không đụng mã tiền.
+- **Đánh đổi:**
+  - Phần trăm nguyên có thể in 0 % cho một cửa đã nổ, khi cửa đó dưới nửa điểm (vd. 2 Tài 1.000 Xỉu ⇒ 0 / 100). Đó là cái giá của số nguyên
+    tổng 100. Ca hoà đúng nửa điểm thì cửa ít lần hơn được điểm ⇒ 1 Tài 199 Xỉu in 1 / 99.
+  - Nhãn của prefab tên là `lbSoLanSoTai` ("số lần"), nhưng client đã in phần trăm ⇒ giữ nghĩa phần trăm.
+
 ## 2026-12-18 — Chữ sảnh cho hũ và game đời B: tên game Hitclub/Go88, mã hũ, dòng "Hũ Tài Xỉu" trên bảng vàng
 
 - **Việc gì:** lead gom ba phát hiện ngoài phạm vi của Phiếu B thành một phiếu và chọn phương án A (chỉ sửa chữ, không migration):

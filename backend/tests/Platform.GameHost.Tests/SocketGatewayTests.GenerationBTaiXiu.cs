@@ -226,7 +226,7 @@ public sealed partial class SocketGatewayTests
         var at = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).LocalTimeOf(decidedAt).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
         await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
         Assert.Equal(
-            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbjpshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
+            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbjpshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":100,"pSl":0}]""",
             Unescape(await ReceiveTextAsync(peek)));
         // The next page: none.
         await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":1 """));
@@ -301,8 +301,59 @@ public sealed partial class SocketGatewayTests
         var at = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).LocalTimeOf(decidedAt).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
         await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
         Assert.Equal(
-            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbruleshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
+            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbruleshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":100,"pSl":0}]""",
             Unescape(await ReceiveTextAsync(peek)));
+    }
+
+    /// <summary>
+    /// The owner's 18/12 (docs/cong/go88/HOP-DONG-TAI-XIU.md §3.8): the popup prints Tài's share as 100·pBig/(pBig+pSl) unrounded, so a
+    /// history of one Tài and two Xỉu sent as counts printed "33.333333333333336%" over "Nổ Xỉu:". On the real database and the JSON wire:
+    /// no pop ⇒ jpL empty and nothing else; one Tài ⇒ 100 and 0; then two Xỉu ⇒ 33 and 67, which the popup prints "33%" and "67%". The pops
+    /// are written whole, of rounds compacted away (no round row: they ended), as a migrator would; the history counts every one.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_jackpot_history_tells_each_sides_share_of_the_pops_in_whole_percents_adding_up_to_100()
+    {
+        await using var host = await GenerationBHostAsync();
+        var peeker = await host.SignUpAsync("genbpct01", "genbpctshow1");
+        using var peek = await GenerationBMiniAsync(host, peeker);
+
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        Assert.Equal("""[5,{"cmd":1013,"jpL":[]}]""", await ReceiveTextAsync(peek));
+
+        await PopOfAnEndedRoundAsync(host, 900_001, TaiXiuClassicWire.Tai);
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        var tai = JsonNode.Parse(await ReceiveTextAsync(peek))![1]!.AsObject();
+        Assert.Equal(["cmd", "jpL", "pBig", "pSl"], tai.Select(field => field.Key));
+        Assert.Equal(900_001, Assert.Single(tai["jpL"]!.AsArray())!["sid"]!.GetValue<long>());
+        Assert.Equal((100, 0), (tai["pBig"]!.GetValue<long>(), tai["pSl"]!.GetValue<long>()));
+
+        await PopOfAnEndedRoundAsync(host, 900_002, TaiXiuClassicWire.Xiu);
+        await PopOfAnEndedRoundAsync(host, 900_003, TaiXiuClassicWire.Xiu);
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        var mixed = JsonNode.Parse(await ReceiveTextAsync(peek))![1]!.AsObject();
+        Assert.Equal(900_003, Assert.Single(mixed["jpL"]!.AsArray())!["sid"]!.GetValue<long>());
+        var (big, small) = (mixed["pBig"]!.GetValue<long>(), mixed["pSl"]!.GetValue<long>());
+        Assert.Equal((33, 67), (big, small));
+        // LSH:42-44 as the popup computes it: Tài's share, then 100 less it, each printed as it is.
+        var shown = 100.0 * big / (big + small);
+        Assert.Equal("33%", shown.ToString(CultureInfo.InvariantCulture) + "%");
+        Assert.Equal("67%", (100 - shown).ToString(CultureInfo.InvariantCulture) + "%");
+    }
+
+    /// <summary>
+    /// A popped pop of Tài Xỉu 100's jackpot on <paramref name="gate"/>, of a round that is no longer there (compacted, P7b: it ended), its
+    /// session <paramref name="sid"/>: written whole by the table's owner, as a migrator would.
+    /// </summary>
+    private static async Task PopOfAnEndedRoundAsync(GameHostOverDatabase host, long sid, int gate)
+    {
+        await using var insert = host.Db.Admin.CreateCommand(
+            $"""
+            INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+            VALUES ({TaiXiuClassicGame.GameId}, {sid}, {sid}, {gate}, '2026-12-14T01:00:30Z', 'the tests', 2, '2026-12-14T01:00:50Z', 50000000,
+                    ARRAY[6, 6, 6]::smallint[])
+            """);
+        Assert.Equal(1, await insert.ExecuteNonQueryAsync(Ct));
     }
 
     /// <summary>The <c>gold</c> of a 317 frame.</summary>
