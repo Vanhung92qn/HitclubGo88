@@ -71,7 +71,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_seventeen_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -107,7 +107,7 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The fourteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The fifteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
         // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
@@ -116,6 +116,7 @@ public sealed class GenerationBRestTests
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
         // popupFAQRemoteConfig stays the empty object the door sent (C7b), the FAQ's images served but not pointed at (TX MD5 M6 part 1):
         // until the owner releases the clients with FAQ-1, any image their PopupFAQRemote loads ends in a TypeError and an empty popup.
+        // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         Assert.Equal(
             [
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
@@ -147,6 +148,7 @@ public sealed class GenerationBRestTests
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
                 "voltaConfig.urlGetLivestream: (absent) -> \"/streaming/get-live-link/@event-id?brand=@brand-id\"",
                 "voltaConfig.urlWebSocket: (absent) -> \"?clientId=@client-id" + EscapedAmpersand + "token=@token-id\"",
+                "warningPhishing.active: (absent) -> false",
             ],
             differences);
         // voltaConfig byte for byte, its two keys spelled as the page reads them (RMCVoltaConfig.ts:10, :16), its ampersand escaped (any JSON

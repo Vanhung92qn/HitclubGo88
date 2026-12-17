@@ -22,7 +22,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>;
 /// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
-/// <c>"logdevice"</c> alone, which turns the client's device log off (below). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>,
 /// <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -106,6 +106,11 @@ internal static class SimmsJsonProfile
             // is read for tiles, jackpot lines and banners by their ids too (LobbyViewController.ts Go88 :399, Hitclub :428;
             // JackpotContent.ts:23; BannerController.ts:139): none is named so. The releases' sources: Go88 6c6370ff7, Hitclub 7c84fc633.
             ["comingsoon"] = LogDeviceOff,
+            // The phishing warning, off: the owner (17/12) hides it until it is made. Both clients merge this over their own defaults
+            // (WarningPhishingConfigManager.ts, Hitclub T631 :16 and :28, Go88 T630 the same lines; active true) and open the popup on
+            // every lobby start only while active (PopupWarningPhishing.ts:111, both clients; called from T589/LobbyPopupHandler.ts:20-42).
+            // The lobby's "CẢNH BÁO" button goes with it: DeActiveInNative shows its node only while active (T078/DeActiveInNative.ts:9).
+            ["warningPhishing"] = new JsonObject { ["active"] = false },
             // An object, never null: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
             // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Its lobbyInfo and
             // sortLobby, when sent, replace the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in Hitclub, :328-330 in

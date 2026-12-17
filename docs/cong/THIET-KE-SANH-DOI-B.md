@@ -255,7 +255,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   - cổng Sunwin không phục vụ ảnh nào;
   - `bannerInfo` mỗi client: đúng khoá, bốn banner đúng thứ tự, `action` đúng từng ký tự, GET ảnh của từng banner ra đúng tệp của client.
 - `GenerationBRestTests`: thêm khoá mới vào danh sách khác biệt có chủ đích (từ 17/12 có `comingsoon: "logdevice"`; bài đổi tên
-  `…_in_exactly_seventeen_keys`); đếm ô theo configName (G 74, H 74).
+  `…_in_exactly_eighteen_keys`); đếm ô theo configName (G 74, H 74).
 - `DeployConsistencyTests` (Architecture): `BannerPath` có trong `@genbRest`.
 - Golden `api.hitclub.txt`: thêm đúng một dòng `GET /banner/{name}`. Ghi bằng `HOST_COMPOSITION_RECORD`, trùng từng byte; commit riêng.
 - Đột biến C# (một lần build, khôi phục bằng ghi tệp mới, build lại `--no-incremental`):
@@ -270,7 +270,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | (17/12) `kts_9710` trả về ô thật trong tệp bắt, sha256 ghim lại | `The_three_tiles…`, 4/4 trường hợp; 41 bài khác xanh |
   | (17/12) `ktf_1999` trả về scene `ktf1999Loading-VI` | `The_three_tiles…`, 4/4 |
   | (17/12) bỏ `urlIconRemote` của 321 | `The_three_tiles…`, 4/4 |
-  | (17/12) không gửi `comingsoon` | `…_in_exactly_seventeen_keys`, 8/8 |
+  | (17/12) không gửi `comingsoon` | `…_in_exactly_eighteen_keys`, 8/8 |
 
 ## 5. Còn để lại
 

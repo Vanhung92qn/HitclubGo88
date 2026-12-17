@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Tạm ẩn cảnh báo lừa đảo ở sảnh hai cổng (lead, chủ yêu cầu)
+
+- **Việc gì:** chủ dự án (17/12, trực tiếp ở phiên lead): "tạm thời ẩn tắt đi popup CẢNH BÁO LỪA ĐẢO… hiện tại chưa làm nên tạm ẩn".
+- **Cách làm:** hồ sơ đời B gửi thêm `warningPhishing: {active: false}` (`SimmsJsonProfile.cs`). Không build lại client.
+  - Hai client trộn khoá này đè lên mặc định `active: true` (`WarningPhishingConfigManager.ts`: Hitclub `T631`, Go88 `T630`, dòng 16 và 28).
+  - Popup chỉ mở khi `active` (`PopupWarningPhishing.ts:111`, gọi từ `T589/LobbyPopupHandler.ts:20-42` mỗi lần vào sảnh).
+  - Nút "CẢNH BÁO" ở sảnh ẩn theo, vì `DeActiveInNative` chỉ hiện node khi `active` (`T078/DeActiveInNative.ts:9`).
+- **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
+  `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
+- **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2F (làn 2A+2B): bỏ Bầu Cua Lộc Thú (16) và thường (12), Xóc Đĩa Tứ Linh (14) và thường (9), Lô Đề Nhanh (303), Aviator Sun Phụng (506) — V735
 
 Nhánh `clean/2f`, trên main `1e3ba8c4a` (đã có 2A–2D, 2G, bản vá `StagedClock`, `atLatest` của fixture và Catte 603). Commit V735 `ca1489fbf`, tài liệu `eba8b5e27`,
