@@ -157,10 +157,23 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
 | hồ sơ `/ahit` (17/12, sau bốn ô sửa) | H | exit 0 — `0 items MISSING, 0 MISFIT; 158 OK, 0 DEFAULT, 1 REMOTE, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
 | bản thật Go88, nguyên văn | G | exit 1 — `1 items MISSING, 1 MISFIT; 160 OK, 8 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 10 NOTE` |
 | bản thật Hitclub, nguyên văn | H | exit 1 — `9 items MISSING, 1 MISFIT; 165 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 10 NOTE` |
+| hồ sơ `/8go88` của nhánh `client/goi-x` (17/12, sau X1) | `go88-1512` (`6c6370ff7`) | exit 0 — `0 items MISSING, 0 MISFIT; 160 OK, 13 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| như trên | `go88-1712` (`cea147504`) | exit 0 — `0 items MISSING, 0 MISFIT; 168 OK, 5 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| hồ sơ `/ahit` của nhánh `client/goi-x` (17/12, sau X1) | `hitclub-1512` (`7c84fc633`) | exit 1 — `8 items MISSING, 0 MISFIT; 168 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| như trên | `hitclub-1712` (`7800956ec`) | exit 0 — `0 items MISSING, 0 MISFIT; 176 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| như trên, thử `HitclubReleaseDrawsDefaultTile` = true (tạm) | `hitclub-1512` | exit 1 — `10 items MISSING, 0 MISFIT; 168 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| như trên | `hitclub-1712` | exit 0 — `0 items MISSING, 0 MISFIT; 176 OK, 2 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` |
 
 - 5 DEFAULT của Go88: năm ô C5 thêm không có frame (327, 323, 324, 322, 435). REMOTE (cả hai): 321.
 - Khi ô `vgcg_9` còn đủ 4 dòng hũ (trước 17/12, và lại từ 26/12): 149 OK (G), 162 OK (H) — bốn dòng hũ của nó; ô `vgcg_9` OK (spine, scene
   `MainXocDia`).
+- Hồ sơ của nhánh `client/goi-x` (`1e4df28ef`, `bc74ff49f`) gửi 321 và tám ô thật như bản thật, đợi bản client mang X1. Trên bản build
+  cũ (`*-1512`), các ô đó thiếu frame: Go88 vẽ ô mặc định (13 DEFAULT = 321, bảy ô sprite và năm ô C5), Hitclub báo 8 MISSING (321 và bảy
+  ô sprite; `bongdanova` thuộc ô bị ẩn). Trên bản build gói X (`*-1712`), chín ô vẽ bằng frame thật: Go88 còn năm ô C5 DEFAULT, Hitclub sạch. Vì vậy
+  hai commit server này chỉ phát hành sau, hoặc cùng lúc với, bản client gói X ([`go88/VA-CLIENT.md`](go88/VA-CLIENT.md),
+  [`hitclub/VA-CLIENT.md`](hitclub/VA-CLIENT.md), mục "Kết quả build và kiểm").
+- Công tắc `HitclubReleaseDrawsDefaultTile` = true thêm cho Hitclub hai ô C5 không có frame (327, 323). Trên `hitclub-1712` chúng là 2
+  DEFAULT, vẽ ô mặc định có tên; trên `hitclub-1512` là MISSING. Công tắc lật cùng lúc phát hành bản Hitclub gói X.
 - Bản thật: MISFIT là `kts_9710` ở cả hai (`icon_ndsc` G 291×439 trong ô Mini 213×221, H 276×433 trong 213×223). MISSING của Go88: scene của
   `ktf_1999`; của Hitclub: scene đó và tám frame (`thoquaduong`, `hachong`, `batmon`, `coquay`, `TQ`, `longtu`, `aztec`,
   `icon_xocdia_bigwin_big`). Tám DEFAULT của Go88: bảy frame thiếu đó (trừ `bongdanova`, ô bị ẩn) và 321.

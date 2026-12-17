@@ -24,6 +24,8 @@ chỗ đó; ghi commit client nguồn. Chỉ sửa tệp client thì người ch
   `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô: 321 về đúng chỗ của bản thật, 327 và 323 vào cuối
   tab `live` (từ 17/12, `../THIET-KE-SANH-DOI-B.md` §2.3). Đổi hằng đó CHỈ trong commit đi cùng
   đợt chủ phát hành bản build mang vá (lead cổng 15/12): bản đang chạy sẽ vẽ ba ô thành ô trống mà vẫn nhấn được.
+  - Vá C7b-(c) là commit `e2f08bed6`, vào bản build `7800956ec` (gói X, 17/12, mục cuối tệp). Hằng server chưa đổi: đổi khi chủ phát hành
+    bản đó. Từ X1, ô 321 có frame thật trong atlas của chính bản đó.
 
 **Client**: repo `C:\Hitclubgo88\Client\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ
 `portal/hitclub` @ `a2227eca9`. `a2227eca9` là commit tài liệu bàn giao của bản tham chiếu sạch b24k; so với mã cuối `5cde3ad30` chỉ đổi
@@ -836,6 +838,8 @@ cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.
 Cùng bốn vá V-BCB-2, V-BCB-3, V-BCB-4, V-BCB-5 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi
 thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game không sửa repo client; chưa commit, chưa build.
 🔴 Vào được game trên client thật cần V-BCB-4 và V-BCB-5.
+- **V-BCB-5 KHÔNG LÀM** (lead gốc 17/12, phiếu gói X): sảnh do server phát đã có ô `vgmn_97`. V-BCB-2/3/4 ở bản build `7800956ec` (mục
+  cuối tệp).
 - Dòng dẫn đọc ở HEAD `4902cd4a6` của `portal/hitclub-m1`. Mã game trùng Go88 từng dòng (hợp đồng §0), chỉ khác số thư mục:
   - bundle `T009/…` thay `T010/…` (Controller, Config, ChatController, ChipSelectorItem), `T012/…` thay `T013/…` (ChipItem, Statistic) —
     cùng dòng;
@@ -905,3 +909,133 @@ gói X phát hành.
   `DWMD5.ts:6`, `:36`; `DWPopupPlayerListItem.ts:2`, `:24`: cùng đường dẫn, cùng dòng Go88 [ĐO 17/12, `grep -n`]. `getBrandCodeConfigOrG0`
   ở `assets/scripts/T607/RMCAppInfoConfig.ts:10-13`, `T117/GbBrandChecker.ts:2`, `:20`: cùng dòng. `grep -c "getBrandCodeConfig()"` toàn
   `assets` = 41 trước vá, như Go88 ⇒ 36 sau vá.
+
+## Bản build `7800956ec` — gói X 3.27 (2026-12-17)
+
+Cùng phiếu và cùng các vá với mục "Bản build `cea147504` — gói X 3.27" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người
+chơi thấy gì khác, công cụ và kiểm ghi ở đó; dưới đây chỉ ghi chỗ Hitclub khác. Build sau Go88, không chạy hai editor cùng lúc.
+**Trạng thái: ĐÃ PREVIEW, ĐÃ BUILD (`hitclub-1712`), ĐÃ KIỂM (mục kết quả dưới); CHƯA PHÁT HÀNH** (chỉ chủ duyệt phát hành; làn không rsync).
+- Commit `7800956ec` trên `portal/hitclub-m1` (chưa push). Bản build trước là `7c84fc633` (`hitclub-1512`, build 05:29 15/12).
+- Mười commit đầu sau `7c84fc633`, đã kiểm ở mục "Chờ gói" của chúng (kiểm lại trên bản build ở bước kiểm sau build): `c49550542` Đếm Lá,
+  `d5574792a` C-3, `d604683b5` D-3, `7c3bbf652` D-1, `6121d0047` hũ sảnh không có dòng Thần Tài, `c67e138c7` B5.3, `e2f08bed6` C7b-(c),
+  `58165b1f8` D-CAM, `f65a29fbc` FAQ-1, `3af144a63` V-C8-1/2/3. Gói X, sau `3af144a63`:
+
+  | Commit | Vá |
+  |---|---|
+  | `622d4c7d5` | V-VO-1, V-VO-2, V-VO-3 |
+  | `29c906ac1` | K2 |
+  | `dcea53a12` | K1, K4, K5, K6 |
+  | `1c022e47c` | L1, L3, L8 |
+  | `c1ef5777d` | V-BCB-2, V-BCB-3, V-BCB-4 |
+  | `36a85a0a4` | W-PH1 |
+  | `88f5ec881` | VL-2 (X2 của 3.27) |
+  | `9518ed716`, `d3deb9999` | X1 (3 khung ô 321, rồi 9 khung) |
+  | `7800956ec` | V-BM-2 |
+
+- Không làm (lead gốc 17/12): V-BCB-5, L-RI1 (Hitclub vốn không bị), V-BM-3.
+- Reword 17/12, như Go88 (cây từng commit giữ nguyên, diff 0). Cũ → mới: `4902cd4a6` → `622d4c7d5`, `c0e372cc5` → `29c906ac1`,
+  `c3e89361b` → `dcea53a12`, `58e9d25cc` → `1c022e47c`, `c9b9ae4be` → `c1ef5777d`, `2e6660d65` → `36a85a0a4`, `de367fd5c` → `88f5ec881`,
+  `2deca15b2` → `9518ed716`, `277630339` → `d3deb9999`, `92506fb1f` → `7800956ec`. Dòng dẫn "ở `4902cd4a6`" trong các mục trên vẫn đúng ở
+  `622d4c7d5`.
+- Dòng dẫn là của `7800956ec`. Mã các vá trùng Go88 từng dòng, trừ:
+  - W-PH1: `T631/WarningPhishingLiveStreamViewController.ts:116-121` (Go88 `T630/`);
+  - V-BM-2: `T058/EightGateController.ts:374-382`, nút `:1065-1069`, chữ `NoDataFound` ở
+    `subgames/eightgates/_frompack/8Gates_Localization.csv:17`: cùng dòng Go88. Vòng tải tự tắt sau 20 s ở `T642/CommonPrefabsManager.ts:229`;
+  - VL-2: `subgames/lieng/scripts/T585/LiengController.ts`, cùng dòng Go88;
+  - X1: atlas `_atlas/Hit_IconGame.png` / `.plist` / `.plist.meta` / `.png.meta`. Trang 2243×2177 → 2526×2177 (`9518ed716`) → 2810×2177
+    (`d3deb9999`); bộ nhớ RGBA 19,5 MB → 24,5 MB. `verify-x1.py`: 63/63 rồi 66/66 frame cũ trùng điểm ảnh, 3/3 rồi 9/9 khung mới bằng PNG
+    giao; bốn đột biến ĐỎ. Server (`bc74ff49f`): `ArtMissing` của Hitclub còn `kts_9967`, `vgcg_15`, `chan`.
+- 26 tệp chữ đổi từ `3af144a63`: LF, không BOM. Biên dịch TS 0 lỗi.
+
+### Kiểm bằng Preview (17/12)
+
+Cùng kịch bản, cùng cách chạy với Go88. Trước: bản build `7c84fc633` (`H:\clients\_build\hitclub-1512`, CSP cổng). Sau: Preview trên
+`7800956ec` (`settings/project.json` mở thẳng Login trong lúc Preview, rồi trả về `"current"`, không commit). **Mọi ô của bảng Go88 ra
+cùng kết quả**, trước lẫn sau (so tệp kết quả bằng máy; chỉ câu K4 hai dòng khác, vì được chọn ngẫu nhiên), trừ X1:
+- X1 trước: atlas 62 frame, 0/12 frame mới, trang 2243×2013 (18,1 MB). Bản 1512 build trước C7b-(c), nên chưa có `iconDefault`; nguồn ngay
+  trước X1 là 2243×2177.
+- X1 sau: 75 frame, 12/12, rect khớp plist 13/13 (kèm `icon_tp_rongho_big`, frame xoay, vẽ đúng chiều), trang 2810×2177.
+- Ảnh: `H:\clients\_anh-preview\goi-x\hit-prev-sau-x1.png`, đối chứng `hit-build-truoc.png`.
+
+### Kết quả build và kiểm (bản build `7800956ec`, 2026-12-17)
+
+Build bằng dòng lệnh như Go88 (`platform=web-mobile;debug=false;md5Cache=true;buildPath=../_build/hitclub-1712`), sau khi build Go88 xong:
+10:21:29–12:37:33, exit 0. Khoá `editor-build` do làn giữ; một editor. `temp/` đã xoá trước build.
+- Ra thư mục mới `H:\clients\_build\hitclub-1712\web-mobile`. `hitclub-1512` không đổi: `sha256sum -c` theo bảng của nó đạt, bảng vẫn
+  `d5e7a35c…`.
+- Tải máy (mẫu 5 phút, 27 mẫu): CPU trung vị 77 %, 7 mẫu từ 90 % trở lên; RAM trống 4,1–27,6 GB; editor dùng tới 25,2 GB.
+- Kiểm trước build (`buildcheck.py pre`) và sau build (`buildcheck.py post`) đạt hết, như Go88:
+  - nhật ký 1 037 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 325 tệp, 0 dấu `RB_INIT`; `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, `IPMaster1` = `"/ws/banca"` (B5.3); bản build không mang profile `/ahit`.
+- Bảng băm. Lệnh: `cd H:/clients/_build/hitclub-1712/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `9a49fb98cc632619258e3d1f433c910980bf27c02766ba1df958f1eca0a419c3`.
+- So với bản `7c84fc633` (bảng `d5e7a35c…`):
+  - 12 304 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `app-config.json` (thêm `IPMaster1`), `index.html` (trỏ `main` và `settings` mới);
+  - đổi tên băm, 19 tệp cũ thành 19 tệp mới: `main.*.js`; `settings`; index và config của bảy bundle `main`, `keno`, `ktek_fish_1999`, `lieng`,
+    `lodest`, `baucuabonus`, `tldl`; một tệp import của `keno` (`Keno.fire`, K2); tệp import gói của `main` chứa `NewLobby` (C7b-(c)) và
+    SpriteAtlas `Hit_IconGame.plist` (`iconDefault` và 12 frame X1); texture atlas sảnh `40dda3cb…` (X1);
+  - đúng các bundle chứa 39 tệp đổi từ `7c84fc633`. Texture trong bản build trùng từng byte `assets/_atlas/Hit_IconGame.png` ở `7800956ec`.
+- `build-info.json` cạnh `web-mobile` do `buildinfo.py` của làn viết sau commit tài liệu này.
+
+Kiểm trên bản build, máy chủ tĩnh của làn có CSP cổng, cùng kịch bản với Go88 (`goix\post-checks.sh hitclub`, năm lượt, exit 0). Đối chứng là
+`hitclub-1512`, chạy cùng kịch bản:
+- `goix-test.js` và `vvo-test.js`: trùng kết quả Preview từng ô (`cmp-out.py`, 251 và 51 ô), trừ `mode`, cỡ vùng nhìn thấy, và câu K4 hai
+  dòng (chọn ngẫu nhiên). Gồm X2 (VL-2).
+- D-CAM: 5 chạm ⇒ 5 điểm ngắm, 5 `ON_SEND_FIRE`, 0 TypeError; `_camera` null, `Camera.main` "Main Camera". Đối chứng: 0 lần bắn, 5 TypeError.
+- FAQ-1: 3 lượt, popup vẽ ảnh, 0 lỗi. Đối chứng: 3 lượt `i.getContent is not a function`.
+- V-C8: ô TXJ ⇒ cảnh `C5TaiXiuJackpotBuild`, `gameID` `lctp_sicbo_77782`, có `verifyToken`; Baccarat `lctp_baccarat_77779`; không cấu hình
+  ⇒ 0 socket; FALLBACK 0 khoá, 0 host cũ; 0 yêu cầu ra ngoài origin. Đối chứng: FALLBACK 6 khoá và 28 host cũ; TXJ `gameID` `VC8_SENTINEL`,
+  không `verifyToken`; lượt không cấu hình mở 2 socket và 1 iframe ra ngoài origin.
+- Sảnh, với sảnh do server của nhánh `client/goi-x` dựng (`SimmsJsonProfile.Build`, `HitclubReleaseDrawsDefaultTile` = false):
+  - `assets/main/import` có 8 tên prefab sảnh trần, 0 hậu tố `_<uuid8>`;
+  - `lobby-test.js`: `mapPrefabLobby` 8/8, icon 80/80, 6 tab và 0 lỗi `sortTab`. Đột biến bỏ khoá `Icoline` ⇒ ĐỎ (5 trên 6 tab ném lỗi);
+  - `x1tile-test.js`: 9/9 ô X1 vẽ bằng frame thật, 0 nhãn, kể cả 321; atlas 75 frame. Còn hai ô mặc định, đều ẩn trên sảnh: `kts_9967`
+    (frame `55`, `gameremove`) và `vgcg_15` (frame `37`), nay vẽ `iconDefault` thay vì trống. Đột biến đổi `icon` của 321 ⇒ ô mặc định có
+    nhãn "Xóc Đĩa Bigwin" (C7b-(c) chạy), ĐỎ. Đối chứng `hitclub-1512`: 9 ô trống, không nhãn;
+  - `tools/lobby_art_check.py`: exit 0, `0 items MISSING, 0 MISFIT; 176 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` (đối chứng
+    `hitclub-1512`: exit 1, 8 MISSING).
+- Lỗi ngoài phép đo, có cả ở bản build và đối chứng: `configJackpotsNode` null; `"not found" is not valid JSON` (máy chủ tĩnh trả 404).
+- Ảnh: `H:\clients\_anh-preview\goi-x\hit-1712-*.png`; đối chứng sảnh `hit-1512-x1-sanh.png`.
+
+e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=candidate`, như Go88; backend của nhánh `client/goi-x`.
+- `hitclub-1712` (bảng `9a49fb98…`), 12 lượt: 9 PASS trọn pha, 3 ĐỎ ở bước boot (dưới). Trên main `dad0da394`: 10 lượt, 8 PASS (năm lượt
+  chạy với đầu dò tạm, chỉ thêm một bước ghi). Trên main `209e30230` (như Go88): 1 ĐỎ ở boot rồi 1 PASS (won 300, đối
+  soát 29 giao dịch / 58 bút toán). Mọi lượt qua boot cho cùng kết quả:
+  - D-IPM: `IPMaster1` `"/ws/banca"`;
+  - boot, login (nhãn 5,000,000 = sổ), ô cá ⇒ 1031 `gmId` "1999", 1001; lịch sử hũ HTTP 200 "no jackpot"; phòng 1: 1006 trả
+    `wss://hitclub.test:18706/ws/banca`, 2001;
+  - D-CAM: 1 bộ nghe `TouchListener`, `_camera` lúc gọi null, `Camera.main` "Main Camera", ngắm được;
+  - bắn: 25 lần 2005, trang không gán camera, 25 trúng; phiên 2400 status 1, buy-in 5 000 000, staked 2 500, 25 viên;
+  - 0 vi phạm CSP, 0 lỗi không bắt, 0 yêu cầu ra ngoài origin, 0 HTTP 5xx; đối soát sạch (29 tài khoản, 26–30 giao dịch, gấp đôi số
+    bút toán); công tắc 2400 đóng lại như lúc vào.
+- Đối chứng `hitclub-1512`, cùng lệnh, 5 lượt: D-IPM ĐỎ (`IPMaster1` null); boot và login qua cả 5; ô cá ĐỎ (cảnh `ktf1999Loading`, không
+  socket sảnh cá). Go88: 7/7 lượt qua boot.
+- Ba lượt ĐỎ ở boot dừng trước mọi bước của gói X. Nguyên nhân không ở gói X:
+  - trang có 29 popup `PopupDangNhap`. Popup đầu không có ô captcha (ảnh mặc định 2×2); 28 popup sau đều có ảnh 200×50 của server.
+    `live('PopupDangNhap')` của e2e luôn lấy popup đầu, nên bấm lại mỗi 5 s tới hết 150 s;
+  - mỗi lần bấm "Đăng nhập" là một popup mới (`T642/CommonPrefabsManager.ts:1162-1164`). Popup quyết định có ô captcha một lần, ở `start()`
+    (`T619/PopupDangNhap.ts:117`, `checkNeedShowCaptcha`), theo `CaptchaManager.needAuth()`. Hàm này chỉ đúng khi đã có trả lời
+    `/api/user/auth` (`T024/CaptchaManager.ts:59-61`, `data.auth > 0`). Popup mở trước trả lời đó không có ô captcha;
+  - giờ bấm đầu so với giờ e2e thấy trả lời `/api/user/auth`, 5 lượt: −23, +150, −20, +119, −26 ms (cả 5 qua). Nút "Đăng nhập" bấm được
+    gần như cùng lúc trả lời về, nên `start()` chạy trước hay sau khi client lưu `auth` là cuộc đua một hai khung hình;
+  - các tệp này không đổi từ `7c84fc633`. Người chơi gặp trường hợp này thì lần đăng nhập đầu nhận 400 `auth: 1` của server, client toast
+    rồi tự hiện ô captcha (`T619/PopupDangNhap.ts:531-532`; [`../go88/HOP-DONG-DANG-NHAP.md`](../go88/HOP-DONG-DANG-NHAP.md) mục 2.7,
+    "Đăng nhập" bước 1);
+  - đo bằng đầu dò tạm trong `genb-flow.mjs` (liệt kê mọi popup; giờ bấm), rồi khôi phục đúng từng byte.
+  Việc sửa e2e (chỉ bấm sau khi client có `auth`, hoặc đọc popup mới nhất) để lead gốc quyết.
+- Ảnh: bàn `H:\clients\_anh-preview\goi-x\hit-1712-e2e-fish-desk.png` (số dư 4,999,000 = 5 000 000 − 2 500 + 1 500); lượt boot đỏ
+  `hit-1712-e2e-boot-hai-popup.png`.
+
+Thử công tắc `HitclubReleaseDrawsDefaultTile` (17/12, tạm, không commit): đặt `true` ở `SimmsJsonLobby.cs:90`, build `Platform.Api`, dump hồ
+sơ bằng `SimmsJsonProfile.Build`, rồi trả tệp nguồn về đúng từng byte.
+- Hồ sơ `/ahit` thêm đúng hai ô ở cuối tab Live, `icon` rỗng: `lctp_sicbo_77782` "Tài Xỉu Jackpot" (327) và `lctp_baucua_77784` "Bầu Cua
+  Live" (323); 80 → 82 ô. Hồ sơ `/8go88` không đổi.
+- Trên `hitclub-1712`:
+  - `x1tile-test.js` (bản sao thêm hai ô này vào danh sách kiểm): cả hai vẽ `iconDefault` có nhãn tên game; 321 vẫn vẽ frame thật;
+  - `lobby-test.js`: icon 82/82, 6 tab, 0 lỗi;
+  - `lobby_art_check.py`: exit 0, `176 OK, 2 DEFAULT`.
+- Trên `hitclub-1512`, cùng hồ sơ: `lobby_art_check.py` exit 1, 10 MISSING (tám ô X1 và hai ô này).
+- Vậy công tắc lật trong commit đi cùng lần phát hành bản `7800956ec`, không trước. Ảnh: `hit-1712-x1-sanh-cong-tac-o-mac-dinh.png`. Dải ảnh
+  có 9 chỗ, nên hai ô C5 che 321 và Hắc Hồng.

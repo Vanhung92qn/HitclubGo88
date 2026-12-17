@@ -19,6 +19,7 @@ client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
 - Ô C5 của Go88: 320 có ảnh (`icon_tp_rongho_big`), 328 là ô thật (ảnh từ xa `/banner/c5_longbao-…png`), sáu ô kia là ô mặc định có tên
   (`addIconDefault`, LobbyViewController.ts:638-660). **Không vá** atlas sảnh (làn Client chốt 15/12): ba frame 324 / 322 / 435 chỉ có trong atlas của
   `game_chung`, kiểu Hitclub, hẹp hơn 38 px, khung vàng. Giữ vậy tới khi có ảnh đúng kiểu Go88; phía server Go88 không cần đổi gì.
+  Từ bản build `cea147504` (vá X1, 17/12) ô 321 có ảnh thật: frame của 3.27 thêm vào atlas sảnh; ba ô 324 / 322 / 435 vẫn như trên.
 
 **Client**: repo `C:\Hitclubgo88\Client\go88`, nhánh `portal/go88-m1` (worktree `C:\Hitclubgo88\Client\go88-m1`), tách từ `portal/go88` @ `943b859c0`.
 `943b859c0` là bản dựng lại có bản build tham chiếu b24d. Build: Cocos Creator 2.4.15 chính hãng, engine tuỳ biến
@@ -1504,6 +1505,8 @@ chưa build, chưa phát hành.
   (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). `B` = `assets/subgames/baucuabonus/scripts`.
 - 🔴 **Vào được game trên client thật cần V-BCB-4 và V-BCB-5** (câu 3 và câu 4 của hợp đồng, lead chốt: 3 → (b) vá client, 4 → (a) vá
   `configLobby.json`). V-BCB-2, V-BCB-3 là lỗi sẵn của client (câu 11).
+  - **V-BCB-5 KHÔNG LÀM** (lead gốc 17/12, phiếu gói X): sảnh do server phát (đầu tệp) đã có ô `vgmn_97`, và hồ sơ gửi `configLobby` thì
+    client không đọc `_frompack/configLobby.json`. V-BCB-2/3/4 ở bản build `cea147504` (mục cuối tệp).
 - Server không đổi theo vá: dây ở hợp đồng; nhánh backend `game/baucuabonus3012`. Công tắc 3012 tạo ĐÓNG; bảng ô thưởng chờ chủ (§2) —
   chưa có bảng thì host không mở ván (gS 1 mãi, không ai cược được).
 
@@ -1666,6 +1669,8 @@ commit, chưa build, chưa phát hành.**
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — sảnh: ô có ảnh từ xa không giữ nhãn ô mặc định (lead, 17/12)
 
+- **KHÔNG LÀM — thay bằng X1** (lead gốc 17/12, phiếu gói X): atlas có frame thật của ô 321 thì `addIconDefault` không chạy, không sinh
+  nhãn; server gửi ô 321 nguyên văn, không `urlIconRemote` của ta. Đặc tả cũ giữ dưới đây để tra.
 - **Vá L-RI1 — ô có `urlIconRemote` mà atlas thiếu frame thì nhãn tên game đè lên ảnh.** Tệp `scripts/T589/LobbyViewController.ts`.
   - Lỗi (đo trên prod 17/12, làn sảnh đợt 3, ảnh `go88-02-xocdia-bigwin-321.png` trong scratchpad của lead): ô Xóc Đĩa BigWin (321,
     `lctp_xocdia_77786`) gửi `icon: "icon_xocdia_bigwin_big"` (frame của 3.27, atlas 3.26 không có) kèm `urlIconRemote`. `initGameIcons`
@@ -1681,7 +1686,7 @@ commit, chưa build, chưa phát hành.**
     trong lúc tải ảnh từ xa; `iconDefault` (291×162) thì `tools/lobby_art_check.py` báo MISFIT. Chờ vá client.
 - **Ghi nhận, chưa tìm chỗ:** popup "Cảnh báo" của Go88 gọi iframe ở đường dẫn `/&enableSound=…&token=…` (thiếu `?`, 404; làn sảnh 17/12).
   Token phiên nằm trong path; Caddy của cổng không ghi access log (`deploy/portal/Caddyfile`), nên không lộ ra tệp log. Làn client tìm
-  chỗ ghép URL rồi vá cùng gói.
+  chỗ ghép URL rồi vá cùng gói. **Đã tìm và vá: W-PH1** (bản build `cea147504`, mục dưới).
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bát Môn (601), làn Bát Môn + Tam Hoa
 
@@ -1839,3 +1844,184 @@ Một vá cho Tam Hoa (gid client 89, `vgmn_89`, bundle `dynastywheel`, mã chu�
       chọn sẵn. Đối chứng `cea147504`: TypeError `Cannot read properties of null (reading 'brandCode')` ở `_initUI`;
     - trên server thật (sau khi mở công tắc 602, chỉ khi chủ dự án cho): đăng ký nhận `11000` ⇒ chuỗi `md5` hiện ở khung cam kết, không lỗi
       console; mở danh sách người chơi ⇒ hiện tên và số dư.
+
+## Bản build `cea147504` — gói X 3.27 (2026-12-17)
+
+Phiếu lead gốc `client-goi-x-327` (17/12): một bản build mỗi cổng, Go88 trước, gom mọi vá của các mục "Chờ gói (lần build gộp kế, sau bản
+build `6c6370ff7`)" ở trên, đường X của so sánh 3.27 với 3.26 (X1, X2 = VL-2), và V-BM-2 của làn Bát Môn 5001. **Trạng thái: ĐÃ PREVIEW,
+ĐÃ BUILD (`go88-1712`), ĐÃ KIỂM (mục kết quả dưới); CHƯA PHÁT HÀNH** (chỉ chủ duyệt phát hành; làn không rsync).
+- Commit `cea147504e41c28cd136d1840685a5d9af9f15d3` trên `portal/go88-m1` (chưa push). Bản build trước là `6c6370ff7` (`go88-1512`).
+- Tám commit đầu sau `6c6370ff7`, đã kiểm ở mục "Chờ gói" của chúng (kiểm lại trên bản build ở bước kiểm sau build): `471c9ebbd` Đếm Lá,
+  `d222f755c` D-3, `e31220967` D-1, `7aa7b1547` hũ sảnh không có dòng Thần Tài, `68860225c` B5.3, `cdc3ceff2` D-CAM, `064cb30a2` FAQ-1,
+  `fd806d6ac` V-C8-1/2/3. Gói X, sau `fd806d6ac`:
+
+  | Commit | Vá | Đặc tả |
+  |---|---|---|
+  | `7f5fa3a2f` | V-VO-1, V-VO-2, V-VO-3 | mục "Chờ gói … V7 Volta" |
+  | `5c01c26e6` | K2 | mục "Chờ gói … Keno 2415" |
+  | `5d0168bb9` | K1, K4, K5, K6 | như trên |
+  | `c148a781f` | L1, L3, L8 | mục "Chờ gói … Lô Đề Siêu Tốc MD5" |
+  | `7fc3bc73a` | V-BCB-2, V-BCB-3, V-BCB-4 | mục "Chờ gói … Bầu Cua Bonus 97" |
+  | `4e8ab0591` | W-PH1 | dưới đây |
+  | `6f16bdebb` | VL-2 (X2 của 3.27) | dưới đây |
+  | `5ff3298b0`, `2e78ac011` | X1 (3 khung ô 321, rồi 9 khung) | dưới đây |
+  | `cea147504` | V-BM-2 | dưới đây |
+
+- Không làm (lead gốc 17/12): V-BCB-5 (sảnh server phát đã có `vgmn_97`); L-RI1 (thay bằng X1); V-BM-3.
+- Dòng dẫn trong mục này là của `cea147504`. Mỗi chỗ đổi trong mã có chú thích `Portal patch (<mã vá>)`. Biên dịch TS 0 lỗi. 26 tệp chữ đổi từ `fd806d6ac`: LF, không BOM.
+- **Reword 17/12.** V-VO lên nhánh 15/12 bằng commit "wip:" `d7158991d`: Preview chưa chạy được (máy tắt nâng RAM). Preview đạt 17/12 ⇒
+  dựng lại 10 commit bằng git plumbing (công cụ `reword.py` của làn), chỉ đổi lời commit V-VO; cây từng commit giữ nguyên, diff cây cũ/mới
+  bằng 0. Cũ → mới: `d7158991d` → `7f5fa3a2f`, `48263167c` → `5c01c26e6`, `ba81e77c0` → `5d0168bb9`, `e03ce1871` → `c148a781f`,
+  `35ddf5c0f` → `7fc3bc73a`, `dbb614486` → `4e8ab0591`, `1fba74710` → `6f16bdebb`, `346b388ab` → `5ff3298b0`, `09ac6411e` → `2e78ac011`,
+  `a96d6da50` → `cea147504`. Dòng dẫn "ở `d7158991d`" trong các mục trên vẫn đúng ở `7f5fa3a2f` (cùng cây).
+
+### Vá mới trong gói X (không có mục "Chờ gói")
+
+- **Vá W-PH1 — popup "Cảnh báo" không nạp trang khi cổng không có trang cho luồng của nó.** Tệp
+  `T630/WarningPhishingLiveStreamViewController.ts:116-121` (`loadWebView`).
+  - Lỗi (đọc mã; làn sảnh ghi nhận 17/12, mục "sảnh: ô có ảnh từ xa…" ở trên): `PopupWarningPhishing` hiện lúc đăng nhập khi
+    `warningPhishing.active` (mặc định true). `loadWebView` đặt `webView.url` = `homeUrl` + `urlHtml("vgmn_115")` + `"&enableSound=…&token=…"`
+    (`addParamToUrl` luôn nối bằng `&`). Hồ sơ cổng không có mục `livestreamGames` cho `vgmn_115` ⇒ `urlHtml` rỗng ⇒ iframe hỏi chính origin
+    `/&enableSound=…&token=…`: token phiên nằm trong path, và trang trả về không phải trang cảnh báo.
+  - Vá: `urlHtml` rỗng ⇒ `return`, không đặt `url`. Popup vẫn hiện như cũ. Lead chọn cách (b) này, thay cho tắt popup bằng hồ sơ (người
+    chơi sẽ thấy khác).
+  - **Người chơi thấy gì khác:** khung trong popup trống thay vì một trang sai; không còn yêu cầu nào mang token trên đường dẫn.
+- **Vá VL-2 (X2 của 3.27) — Liêng theo client 3.27.** Tệp `subgames/lieng/scripts/T585/LiengController.ts` (`setOtherPlayerCards` `:637`, chú
+  thích `:646`; `changeTurn` `:830`, vá `:865-866`).
+  - Nguồn: đường X của so sánh 3.27 với 3.26 (chủ chốt): client ta giữ 3.26 và nhận đúng hai chỗ 3.27 đổi trong `LiengController`, lấy từ
+    diff đã chuẩn hoá của làn "HITCLUB + GO88" (gói `giao_x`, cùng byte cho hai site). Phần còn lại của diff thô là đổi tên do minifier. Mã
+    VL-1 không nằm trong hai đoạn này.
+  - `setOtherPlayerCards`: 3.26 chỉ dựng ghế khi `gameState` khác 5, ngược lại xoá về 0. 3.27 đổi 5 thành 0, luôn dựng ghế, rồi tắt
+    `_dangPhatBai`. Không chỗ nào của client (3.26 hay 3.27) đặt `gameState` = 5, và server gửi `gS` 1 hoặc 4 (`LiengFrames.cs:321`) ⇒ không
+    bàn nào ta phục vụ đổi hành vi. Giữ để theo 3.27.
+  - `changeTurn`: `playerBetBefore` đọc 0 cho ghế không có ô cược, thay vì ném `TypeError` ở `h.tableBetUI.money`.
+  - **Người chơi thấy gì khác:** không, trừ ghế không có ô cược (trước: lỗi JS giữa lượt).
+- **Vá X1 — 12 khung mới của sảnh 3.27 vào atlas sảnh.** Tệp `assets/_atlas/gameIcon.png`, `gameIcon.plist`, `gameIcon.plist.meta`,
+  `gameIcon.png.meta`.
+  - Lỗi (đo, làn sảnh 17/12; `tools/lobby_art_check.py` trên `H:\clients\_build\go88-1512`): sảnh server phát (bản chép từ trang thật) gọi
+    frame của atlas 3.27 mà atlas 3.26 của ta không có ⇒ ô rơi về `addIconDefault`. Ô 321 (Xóc Đĩa BigWin) cần `icon_xocdia_bigwin_big`,
+    `icon_xocdia_bigwin_small`, `icon_tp_xocdiaBigwin_small`; 8 ô khác cần một trong 9 frame `TQ`, `aztec`, `batmon`, `bongdanova`, `capybara`,
+    `coquay`, `hachong`, `longtu`, `thoquaduong` (chưa ô nào dùng `capybara`).
+  - Vá: 12 PNG lấy từ trang 3.27 (làn HITCLUB + GO88 giao `giao_x`, `giao_x2`: không xoay, offset 0, không cắt), xếp vào chỗ trống của
+    `gameIcon.png`: cách 2 px trong suốt, không đè điểm ảnh cũ nào, thiếu chỗ thì mở cột mới bên phải. Vẫn một trang. Mọi frame cũ giữ rect,
+    điểm ảnh và subMeta; subMeta mới mang uuid frame của 3.27 (không trùng `.meta` nào khác). Trang 1752×1975 → 2070×1975 (`5ff3298b0`) →
+    2388×1975 (`2e78ac011`). Bộ nhớ texture RGBA 13,8 MB → 18,9 MB (lead chấp nhận atlas lớn hơn).
+  - Công cụ của làn (ngoài repo): `apply-x1b.py` xếp và ghi bốn tệp; `verify-x1.py` so với HEAD: 57/57 frame cũ trùng điểm ảnh, trang
+    không đổi ngoài khung mới, 9/9 khung mới bằng PNG giao, vòng 2 px trong suốt, không chồng nhau. Bốn đột biến (một điểm ảnh cũ, một rect
+    cũ, một điểm ảnh mới, một uuid mới) đều ĐỎ.
+  - Server đi cùng, chờ phát hành (nhánh `client/goi-x` của repo nền tảng): `1e4df28ef` gửi ô 321 nguyên văn (bỏ `urlIconRemote` và ảnh banner
+    của ta); `bc74ff49f` bỏ 8 ô X1 vẽ được khỏi `ArtMissing` (Go88 còn `kts_9967`, `chan`). 🔴 **Hai commit đó phải lên cùng bản build
+    này**: sảnh mới với client cũ ⇒ 9 ô về ô mặc định; client mới với sảnh cũ ⇒ ô 321 vẫn có chữ đè.
+  - **Người chơi thấy gì khác:** 9 ô sảnh có ảnh thật (trước: ô mặc định có tên game); ô 321 hết chữ đè (lỗi L-RI1).
+- **Vá V-BM-2 — Bát Môn: lịch sử hũ rỗng thì tắt vòng tải và báo.** Tệp `T058/EightGateController.ts:374-382`.
+  - Lỗi (đọc mã, làn Bát Môn 5001): nút lịch sử hũ gửi 6011 rồi bật vòng tải (`onClickShowPopupJackpotHistory`, `:1065-1069`); câu trả 6011 chỉ mở popup khi `jpl` không rỗng,
+    ngược lại không làm gì ⇒ vòng tải ở lại tới hạn 20 s (`T641/CommonPrefabsManager.ts:208-230`). Server gửi `jpl: []` khi chưa ai trúng hũ.
+  - Vá: như câu trả `PLAYER_LIST` ngay trên, `jpl` rỗng hay thiếu ⇒ `hideLoading()` rồi `showMessageUtil` khoá `NoDataFound` ("Không tìm thấy
+    dữ liệu", `8Gates_Localization.csv:17`). Có dòng ⇒ mở popup như cũ.
+  - **Người chơi thấy gì khác:** bấm lịch sử hũ khi chưa có hũ ⇒ thông báo ngay, không còn vòng tải 20 s.
+
+### Kiểm bằng Preview (17/12)
+
+Khoá `editor-build` của văn phòng chung do làn giữ từ 07:27 (BANG_TIN); một editor. Kịch bản `goix-test.js` của làn (cùng một bản cho bốn
+lượt), cùng `vvo-test.js` cho V-VO: gọi đúng hàm đã vá trên một `this` thay thế hay trên thể hiện của lớp, ghi kết quả. Mọi POST HTTP và hàm
+mở URL bị thay trong lúc gọi (không gửi gì). Atlas X1 đọc như sảnh dùng: `LobbyViewController.spritesLobby` trong prefab `NewLobby` của scene
+`LobbyNew`.
+- Trước: bản build `6c6370ff7` (`H:\clients\_build\go88-1512`, máy chủ tĩnh của làn có CSP cổng). Sau: Preview editor 2.4.15 trên
+  `cea147504`, qua proxy của làn không CSP (trang Preview có script nội tuyến; CSP kiểm trên bản build).
+
+  | Vá | Trước (`6c6370ff7`) | Sau (Preview) |
+  |---|---|---|
+  | K1 | 128,639 / +1,004 (ô và tổng ngày) | 128,640 / +1,005 |
+  | K2 | node `PlayWeb` bật; `onPlayWebView` mở `…&token=…` | node tắt; 0 URL mở |
+  | K4 | 1 câu và 0 câu: vòng chọn câu không thoát (bộ canh 200 000 lần `Math.random` trong một khung nổ) | 1 câu hiện câu đó; 0 câu giữ chữ; 0 lần nổ |
+  | K5 | 0 dòng hiện | 2 dòng (`tst` trùng hiện 1 lần); tên mình vàng, người khác cam |
+  | K6 | `keno.vngapi.info`, `wspub-keno.ggclick.net` | `""`, `""` |
+  | L1 | `2009.9999999999998` ở cả ba đường | `2010` |
+  | L3 | callback không được gọi | callback nhận `null` |
+  | L8 | lưu số `480`; kỳ đầu ngày sau và F5 ngày sau bị bỏ popup | lưu `"20261217-0480"`; hai trường hợp đó hiện popup |
+  | V-BCB-4 | TypeError `brandCode` (`setPlayerInfo`, danh sách phỉnh) | nhóm G0, `setPlayerInfo` chạy |
+  | V-BCB-3 | mặc định `true`; `gS` 2 hết giờ, `gS` 1, pha thưởng: cho bấm | mặc định `false`; chỉ `gS` 2 còn giờ cho bấm |
+  | V-BCB-2 | lịch sử 1 ván + 2 ván mới ⇒ `[3]` | `[1, 2, 3]`; đầy 30 vẫn bỏ ván cũ nhất |
+  | W-PH1 | iframe `…/&enableSound=…&token=…` | `url` rỗng, 0 yêu cầu |
+  | VL-2 | `gameState` 5: ghế không dựng; `changeTurn` ném TypeError `money` | ghế dựng, cược 500; không ném, `playerBetBefore` 0 |
+  | V-BM-2 | `jpl` rỗng hay thiếu: vòng tải còn, 0 thông báo | vòng tải tắt, "No data found"; `jpl` có dòng ⇒ popup |
+  | X1 | atlas 54 frame, 0/12 frame mới, 1752×1975 | 66 frame, 12/12, rect khớp plist 13/13 (kèm `icon_tp_rongho_big`), 2388×1975 |
+  | V-VO-1 | 0 lần 1805 sau login mini | Volta, hộp chat mở: đúng 1; hộp chat đóng: 0; sảnh: 0 |
+  | V-VO-2 | `"500"` giữ chuỗi, nhãn NaN | số 1500, nhãn 1,500 |
+  | V-VO-3 | lớp "đang tải" còn sau cược bị từ chối | `hideLoading` trước popup |
+
+- Ảnh: `H:\clients\_anh-preview\goi-x\go88-prev-sau-x1.png` (12 frame mới và Rồng Hổ vẽ bằng `cc.Sprite` trên màn Login), đối chứng
+  `go88-build-truoc.png`.
+- Lỗi ngoài phép đo, có cả trước lẫn sau: `configJackpotsNode` null lúc nạp sảnh (như ở V-C8); bốn dòng "Failed to `new X()` under the
+  hood" (đã ghi ở trên). Bản đối chứng còn 111 TypeError `opacity`: do chính bộ canh K4 ném giữa `ActionManager.update`.
+
+### Kết quả build và kiểm (bản build `cea147504`, 2026-12-17)
+
+Build bằng dòng lệnh như bản `6c6370ff7` (`platform=web-mobile;debug=false;md5Cache=true;buildPath=../_build/go88-1712`), 08:03:27–10:18:05,
+exit 0. Khoá `editor-build` của văn phòng chung do làn giữ; một editor.
+- Ra thư mục mới `H:\clients\_build\go88-1712\web-mobile`. `go88-1512` không đổi: `sha256sum -c` theo bảng của nó đạt, bảng vẫn `cab7c117…`.
+- Tải máy (mẫu 5 phút, 26 mẫu): CPU trung vị 96,5 %, 20 mẫu từ 90 % trở lên; RAM trống 0,4–24,4 GB trên 63,8 GB; editor dùng tới 24,8 GB.
+- Kiểm trước build (`buildcheck.py pre`) đạt hết: editor chính hãng, cây sạch, `temp/` đã xoá.
+- Kiểm sau build (`buildcheck.py post`) đạt hết:
+  - builtin-extensions không đổi; HEAD không đổi; cây sạch;
+  - nhật ký 1 036 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 308 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, `IPMaster1` = `"/ws/banca"` (B5.3); không `config-enc-v2.json`, không wasm; bản build không mang profile `/8go88`.
+- Bảng băm. Lệnh: `cd H:/clients/_build/go88-1712/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `3aad45e27739391b13102a6f770aa2756d56ef9d8a94faca042e2a2b5053de2e`.
+- So với bản `6c6370ff7` (bảng `cab7c117…`):
+  - 12 287 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `app-config.json` (thêm `IPMaster1`), `index.html` (trỏ `main` và `settings` mới);
+  - đổi tên băm, 19 tệp cũ thành 19 tệp mới: `main.*.js`; `settings`; index và config của bảy bundle `main`, `keno`, `ktek_fish_1999`, `lieng`,
+    `lodest`, `baucuabonus`, `tldl`; một tệp import của `keno` (`Keno.fire`, K2); tệp import gói của `main` chứa SpriteAtlas `gameIcon.plist`
+    (thêm 12 frame X1); texture atlas sảnh `b5fe3530…` (X1);
+  - đúng các bundle chứa 37 tệp đổi từ `6c6370ff7`. Texture trong bản build trùng từng byte `assets/_atlas/gameIcon.png` ở `cea147504`.
+- `build-info.json` cạnh `web-mobile` do `buildinfo.py` của làn viết sau commit tài liệu này (`platformCommit` = commit đó).
+
+Kiểm trên bản build, máy chủ tĩnh của làn có CSP cổng; cùng kịch bản với Preview (`goix\post-checks.sh` của làn chạy cả năm lượt):
+- `goix-test.js` và `vvo-test.js`: trùng kết quả Preview từng ô (`cmp-out.py`, 251 và 51 ô), trừ `mode` và cỡ vùng nhìn thấy (cửa sổ khác).
+  Gồm X2 (VL-2) và mọi vá trong bảng Preview ở trên; đối chứng `go88-1512` mang các lỗi cũ như cột "Trước".
+- D-CAM (`dcam-test.js`): 5 chạm ⇒ 5 điểm ngắm, 5 `ON_SEND_FIRE`, 0 TypeError; `_camera` null, `Camera.main` "Main Camera". Đối chứng
+  `go88-1512`: 0 lần bắn, 5 TypeError.
+- FAQ-1 (`faq1-test.js`): 3 lượt, popup vẽ ảnh, 0 lỗi. Đối chứng: 3 lượt `i.getContent is not a function`.
+- V-C8 (`vc8-test.js`): ô TXJ ⇒ cảnh `C5TaiXiuJackpotBuild`, `gameID` `lctp_sicbo_77782`, có `verifyToken`; Baccarat `lctp_baccarat_77779`;
+  không cấu hình ⇒ 0 socket; FALLBACK 0 khoá, 0 host cũ; 0 yêu cầu ra ngoài origin. Đối chứng: FALLBACK 6 khoá và 28 host cũ, TXJ không
+  có `gameID` của nó.
+- Sảnh, với sảnh do server của nhánh `client/goi-x` dựng (`SimmsJsonProfile.Build`, gồm `1e4df28ef` và `bc74ff49f`):
+  - `assets/main/import` có 8 tên prefab sảnh trần, 0 hậu tố `_<uuid8>`;
+  - `lobby-test.js`: `mapPrefabLobby` 8/8, icon 82/82, 6 tab và 0 lỗi `sortTab`. Đột biến bỏ khoá `Icoline` ⇒ ĐỎ (5 trên 6 tab ném lỗi);
+  - `x1tile-test.js`: 9/9 ô X1 vẽ bằng frame thật, 0 nhãn, kể cả 321 (`icon_xocdia_bigwin_big`); atlas 66 frame. Còn vẽ ô mặc định:
+    `kts_9967` (frame `55`; ẩn bởi `gameremove`) và năm ô C5 có `icon` rỗng (327, 323, 324, 322, 435). Đột biến đổi `icon` của 321 ⇒ ô mặc
+    định có nhãn, ĐỎ. Đối chứng `go88-1512`: 9 ô về ô mặc định có nhãn;
+  - `tools/lobby_art_check.py`: exit 0, `0 items MISSING, 0 MISFIT; 168 OK, 5 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 9 NOTE` (đối chứng
+    `go88-1512`: 160 OK, 13 DEFAULT).
+- Lỗi ngoài phép đo, có ở cả bản build và đối chứng: `configJackpotsNode` null; `"not found" is not valid JSON` (máy chủ tĩnh trả 404 cho
+  `/auth/token/login`, `/loyalty/ext/v1/profile`). Riêng Go88, V-C8 có một rejection `Cannot read properties of null (reading 'node')`
+  (lượt không cấu hình), đối chứng `go88-1512` có ở cùng lượt. Hitclub không có.
+- Ảnh: `H:\clients\_anh-preview\goi-x\go88-1712-*.png`; đối chứng sảnh `go88-1512-x1-sanh.png`.
+
+e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=candidate`, cụm PostgreSQL test riêng của làn.
+- PASS trên `go88-1712` (bảng `3aad45e2…`), backend của nhánh `client/goi-x` trên main `209e30230`:
+  - build `--no-incremental` 0 cảnh báo; test `GenerationBLobby`, `GenerationBRest`, `GenerationBBanner`, `Composition` 52/52, GameHost
+    `Composition` 4/4; hồ sơ `/8go88` và `/ahit` trùng từng byte bản đã kiểm sảnh;
+  - won 1 000, đối soát 30 giao dịch / 60 bút toán;
+  - sau đó nhánh rebase lên `3223e8481`, chỉ thêm mã test `StagedClock` và nhật ký.
+
+  Lần trên main `dad0da394`, chi tiết:
+  - D-IPM: `IPMaster1` `"/ws/banca"`;
+  - boot, login (nhãn 5,000,000 = sổ), ô cá ⇒ 1031 `gmId` "1999", 1001; lịch sử hũ HTTP 200 "no jackpot"; phòng 1: 1006 trả wss của site, 2001;
+  - D-CAM: 1 bộ nghe `TouchListener`, `_camera` lúc gọi null, `Camera.main` "Main Camera", ngắm được;
+  - bắn: 25 lần 2005, trang không gán camera; phiên 2400 status 1, buy-in 5 000 000, staked 2 500, won 2 700, 25 viên;
+  - 0 vi phạm CSP, 0 lỗi không bắt, 0 yêu cầu ra ngoài origin, 0 HTTP 5xx; đối soát sạch (29 tài khoản, 31 giao dịch, 62 bút toán);
+    công tắc 2400 đóng lại như lúc vào.
+  - Lần chạy trên backend trước rebase (main `121e62698`) cũng PASS: 25 lần 2005, won 4 000, đối soát sạch.
+- Bước "D-CAM" trước đây đòi `_camera` khác null nên ĐỎ trên bản này. Lead gốc chọn kiểm theo hành vi (17/12, [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md)
+  §3.3; commit `d95e0f04d`).
+- Đột biến (backend trước rebase; bước D-CAM chỉ đọc trang), ĐỎ đúng ở bước D-CAM:
+  - bản sao bỏ vá D-CAM: `cp -al H:/clients/_build/go88-1712/web-mobile H:/clients/_lan-client-x-1712/dcam-mut/web-mobile`; rồi
+    `assets/ktek_fish_1999/index.fec44.js` ghi thành tệp mới, `(this._camera||cc.Camera.main).getScreenToWorldPoint` ⇒
+    `this._camera.getScreenToWorldPoint` (tệp `ac24275d…`, gốc `27864d19…` không đổi). Bảng `53a20db12f27c686b59d4a00813ecdfa6fb8a681041c0326c9e4131f72c24cfa`.
+    Kết quả `aimed: false`, `Cannot read properties of null (reading 'getScreenToWorldPoint')`;
+  - đầu dò tìm một lớp không có ⇒ `aims: []`, FAIL. Khôi phục đúng từng byte.
+- Ảnh bàn: `H:\clients\_anh-preview\goi-x\go88-1712-e2e-fish-desk.png`, từ lần chạy trước rebase (số dư 5,001,500 = 5 000 000 − 2 500 + 4 000).

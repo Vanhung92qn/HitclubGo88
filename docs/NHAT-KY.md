@@ -3239,6 +3239,63 @@ Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gó
   sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
   migration sau đổi thứ đối soát thấy: lúc đó đo lại.
 
+## 2026-12-17 — Client gói X 3.27: build ứng viên Go88 `cea147504` và Hitclub `7800956ec`, kiểm sau build, e2e Bắn Cá bản phát hành (nhánh `client/goi-x`)
+
+Phiếu `client-goi-x-327`: mỗi cổng một bản build mang mọi vá "Chờ gói" của `VA-CLIENT.md`, cùng X1 (frame ô sảnh) và X2 (VL-2, Liêng
+`gameState` 5). Build Go88 trước, Hitclub sau, một editor một lúc. Làn không phát hành: lead trình chủ.
+
+- **Việc gì:**
+  - Build vào thư mục mới, không đè `*-1512`:
+    - `H:\clients\_build\go88-1712`, 08:03–10:18, bảng sha256 `3aad45e2…`;
+    - `hitclub-1712`, 10:21–12:37, bảng `9a49fb98…`.
+
+    Lệnh băm ở `VA-CLIENT.md` mỗi cổng. So với `*-1512`, chỉ đổi `app-config.json` (`IPMaster1`), `index.html` và 19 tệp đổi tên băm,
+    đúng ở các bundle có mã đổi.
+  - Kiểm sau build trên cả hai bản, mỗi phép có đối chứng là bản `*-1512` chạy cùng kịch bản:
+    - X1, X2 và các vá gói X: trùng kết quả Preview;
+    - D-CAM, FAQ-1, V-C8;
+    - tên prefab sảnh, `lobby-test`, `x1tile-test`, `tools/lobby_art_check.py` trên sảnh do server nhánh này dựng.
+
+    Kết quả từng ô ở `cong/go88/VA-CLIENT.md` và `cong/hitclub/VA-CLIENT.md`, mục "Kết quả build và kiểm".
+  - e2e `genb-local.mjs` pha `fish` với `E2E_FISH_RELEASED=1`: PASS trên cả hai bản ứng viên (D-IPM, D-CAM, 25 lần 2005, phiên 2400, đối
+    soát sạch). Chạy cả trên backend đã rebase lên main `209e30230` (nhánh sau đó lên `3223e8481`: chỉ thêm mã test); ở đó test lobby/REST/banner/Composition của Api đạt 52/52, Composition
+    của GameHost 4/4.
+  - Thử tạm `HitclubReleaseDrawsDefaultTile` = true (không commit):
+    - hồ sơ `/ahit` thêm 327 và 323;
+    - `hitclub-1712` vẽ hai ô đó là ô mặc định có tên;
+    - `hitclub-1512` báo MISSING.
+  - `THIET-KE-SANH-DOI-B.md` §2.4: sáu dòng kết quả `lobby_art_check`.
+- **Tệp chính:**
+  - e2e: `e2e/genb-flow.mjs` (`fishAim`, bước "D-CAM"); `e2e/genb-local.mjs` (chú thích);
+  - tài liệu: `cong/go88/HOP-DONG-BAN-CA.md` §0, §3.3, §7.1; hai `VA-CLIENT.md`; `THIET-KE-SANH-DOI-B.md`;
+  - server của nhánh, chờ phát hành: `1e4df28ef` (321 như bản thật), `bc74ff49f` (`ArtMissing` rút gọn), `3bc90701b` (chú thích test
+    dẫn băm client).
+- **Nghiệp vụ đổi:** bước "D-CAM" của e2e bản phát hành kiểm hành vi, không kiểm `_camera` (lead gốc chọn cách A, 17/12; commit
+  `d95e0f04d`). Lý do: vá D-CAM đã duyệt (cách a) để `_camera` null, nên bước cũ, đòi `_camera` khác null, đỏ trên bản đúng.
+  - Cách kiểm mới: trang không gán camera. `fishAim` gọi `_updateTouchPos` của mọi bộ nghe, ghi `_camera` và `Camera.main` lúc gọi.
+    Bước đỏ khi không thấy bộ nghe nào, hoặc một bộ nghe ném lỗi.
+  - Đột biến:
+    - bản sao bỏ vá D-CAM ⇒ đỏ đúng ở D-CAM, `Cannot read properties of null (reading 'getScreenToWorldPoint')`;
+    - đầu dò tìm một lớp không có ⇒ `aims: []`, đỏ.
+- **Cạm bẫy:**
+  - `buildcheck.py post` không viết `build-info.json`. Tệp đó do `buildinfo.py` viết, sau khi commit `VA-CLIENT.md` (nó lấy commit cuối
+    chạm tệp đó).
+  - e2e Hitclub đỏ ở bước boot 3/12 lượt trên `hitclub-1712`. Đối chứng `hitclub-1512` 0/5, Go88 0/7.
+    - Cơ chế: mỗi lần bấm "Đăng nhập" là một `PopupDangNhap` mới. Popup mở trước khi client lưu trả lời `/api/user/auth` thì không có ô
+      captcha. Nút bấm được gần như cùng lúc trả lời về (đo −26…+150 ms).
+    - Khi đó `live()` của e2e luôn đọc popup đầu, nên bước không bao giờ thấy captcha.
+    - Mã client liên quan không đổi từ `7c84fc633`. Chưa sửa e2e, chờ lead.
+  - Hai cách lưu kết quả khác nhau: thư mục `scratch` lưu giá trị trần, `run-page.mjs` lưu dưới khoá `__…Out`. So bằng phán quyết, không
+    so thô.
+  - Lỗi ngoài phép đo, có cả ở đối chứng: `configJackpotsNode` null; `"not found" is not valid JSON` (máy chủ tĩnh trả 404). Riêng Go88
+    có thêm một rejection `reading 'node'` ở V-C8.
+- **Còn lại lúc phát hành (chủ duyệt):**
+  - lật `HitclubReleaseDrawsDefaultTile` cùng bản Hitclub mới;
+  - bật `popupFAQRemoteConfig`;
+  - mở 327 trên hai cổng, mở 2400;
+  - phát hành `1e4df28ef` và `bc74ff49f` cùng lúc hoặc sau bản client;
+  - giữ Keno 2415 đóng tới khi K2 ra.
+
 ## 2026-12-17 — Đồng hồ giả của test: bước chỉ dời đồng hồ khi cổng đánh thức của `FakeTimeProvider` đang mở (nhánh `test/staged-clock-gate`, làn Catte)
 
 - **Việc**: gói nhỏ lead chọn (phương án A), sau khi làn Catte lần ra gốc của bài PG Catte đỏ hiếm (~1/10). Chỉ mã test:
