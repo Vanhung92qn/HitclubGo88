@@ -6,6 +6,7 @@ Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Cons
 Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
 Platform.Api.Dialects.SimmsJson.C5HistoryWarnings #0: Singleton type Platform.Api.Dialects.SimmsJson.C5HistoryWarnings
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
+Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers #0: Singleton type Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
