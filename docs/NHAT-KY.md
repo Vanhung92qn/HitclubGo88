@@ -58,6 +58,248 @@ Mục mới nhất ở trên cùng.
   - `render.mjs` không có `node_modules` riêng: chạy với `NODE_PATH` trỏ vào `e2e/node_modules` của một worktree đã cài Playwright 1.63.0.
   - Ảnh TX dùng popup mặc định với cỡ ảnh kiểm tra MD5. [SUY] Hiện trọn như ảnh MD5, chưa đo trên bản build (bước 5).
 
+## 2026-12-17 — Dọn Sunwin, gói 2E (làn 2D+2E): bỏ Roulette 3D (427) và host Rồng Hổ trên dây Dual (507) — V734
+
+Nhánh `clean/2e`, trên main `036b621d3` (sau 2G, gói đồng hồ test, `atLatest`, Catte 603, 2F, hai commit cổng của lead, Bát Môn 601, hai sửa
+sảnh/lịch sử và chữ chạy sảnh F4 của phiếu A; tám lần rebase 17/12). Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2, hàng 2E. Lead duyệt phương án B cho 507 (17/12): công tắc 507
+đi trong V734 cùng hàng khoá ngoại và lease; trang admin 507 bỏ; họ Rồng Hổ giữ luật, kho ván và đường tiền cho bản cổng sau (gid 2507,
+kế hoạch mục 10).
+Commit: V734 `74f950628`, mã `80abe2e2e`, test `73f0874d7`, golden `786e27ffb`.
+
+- **Roulette 3D (427) — bỏ ở mọi tầng:**
+  - luật: `Games.Roulette` bỏ `BetAdmission`, `Levers`, `RoundRules`, `RoundSchedule`, `RoundStatistics`; `Wheel` bỏ `Spin` (và
+    `IRandomSource`). Giữ `Gate`, `Gates`, `Wheel`, `Paytable` — Roulette C5 (435, `Live/`) đọc;
+  - host `Games/Roulette` (21 tệp gốc), dây `Protocol/Roulette`; kho `RouletteRoundStore`, `RouletteHistoryStore`, `RouletteRecords`,
+    `RouletteJackpotAsker`; đối soát `LedgerReconciler.Roulette` (8 check); back office `RouletteResultAdmin`; endpoint admin
+    `roulette-*`; trang `Roulette.tsx`, `roulette.css`; e2e `roulette-flow`, `roulette-local`; test của 427 ở mọi dự án;
+  - `Cc30SharedRoutes` (`Cc30Rest.cs`): đuôi REST chung của Keno 415 + Roulette 427 (`history/getStatisticHistoryFull`,
+    `jackpothistory/rng`). 415 đi ở 2D, 427 ở 2E ⇒ không còn ai; Baccarat và Bắn Cá có đường riêng.
+  - Phần 435 còn dùng, dời ra khỏi tệp bị xoá: `RouletteGateFamily` (họ cửa của bàn ảo, tầng họ `Games/Roulette`), `RouletteChatWords`
+    (từ của bot chat, từ `RouletteChatComposer`), `Live/RouletteLiveCrowdStore` (`RouletteLiveCrowdName` + `ReadCrowdNamesAsync`, trước ở
+    `RouletteHistoryStore`). `RouletteLiveChat`, `RouletteLiveCrowd` sửa theo kiểu mới.
+- **Rồng Hổ trên dây Dual (507) — bỏ:** 21 tệp gốc `Platform.GameHost/Games/RongHo` (người lái, người kể, cổng, bàn ảo, bot chat, Vinh danh
+  ảo, hũ), `Protocol/RongHo`, dòng `RongHoModule`; endpoint admin Rồng Hổ, `RongHoResultAdmin`, `RongHo.tsx` + `rongho.css`; 507 ở
+  AutoLose, `JackpotPopAdmin`, `gamePages`/`gameNames`/`Games.tsx`; `RongHoJackpotAsker` khỏi danh sách hỏi của worker; test host/dây/admin.
+  - Giữ (lead): luật `Games.RongHo` + test; kho `Infrastructure/Games/RongHo`, bảng V100–V105; `LedgerReconciler.RongHo` và nén; RK 12 /
+    AK 25 vẫn được nhận ⇒ không vào `RetiredKinds`. `RongHoJackpotAsker` (Infrastructure) giữ: `RongHoJackpotTests` và
+    `JackpotReconciliationTests:171` dùng nó để dựng lần nổ trên kho.
+  - `DualGateway.cs:85-86`: comment nêu khung lỗi của game Dual bằng tên kiểu `RongHoFrames`; 2E đổi sang hai kiểu Dual còn lại lúc đó,
+    2F bỏ cả hai ⇒ giờ chỉ nói khung lỗi Dual (`RetiredNamesTests` bắt được sau rebase).
+  - Tầng `Games/RongHo` còn cho Rồng Hổ Live (320): `RongHoChatComposer` (kho câu họ, chỉ đọc) và `RongHoLiveShape` cắt còn phần 320 dùng;
+    `RongHoLiveBotTests` đổi tên theo.
+  - Ảnh lá bài của trang Trên Dưới (206) trỏ `public/rongho/cards`: đổi sang bản của Mini Poker `public/minislot/minipoker/cards` (52 tệp,
+    sha256 trùng từng tệp), rồi bỏ cả `public/rongho` (55 tệp). `SOURCES.md` của hai thư mục ghi lại.
+- **Dòng đăng ký đã bỏ:** `Platform.GameHost/Program.cs` (`RouletteModule`, `RongHoModule`), `Platform.Admin/Program.cs`
+  (`RouletteAdminModule`, `RongHoAdminModule`), `ReconciliationCatalog` (`RouletteReconciliation`), `JackpotPopCommand` (hai asker),
+  `JackpotPopAdmin` (hằng, nhánh, tài liệu), cổng hũ của endpoint nổ (`gateOk`: Roulette `gate` số, Rồng Hổ 1–3), `deploy/compose.yml`
+  (`RongHo__Bots__*`, `Roulette__Bots__Enabled`, `Jackpot__Games__507`/`427`), trang admin `gamePages.tsx`, `gameNames.ts`, `Games.tsx`,
+  `AutoLose.tsx`, `api.ts`.
+- **V734 + EF `20261221050000_RemoveGames427And507`**, một giao dịch, cùng khuôn V731/V733:
+  - Dừng (`P0001`), không đổi gì, khi: ký quỹ ván Roulette (AK 60) hay Rồng Hổ (AK 25) còn xu; một ván `rongho_round` của 507 đang mở, đã
+    khoá hay đang huỷ (status 1, 2, 5 — kho còn, không host nào kết thúc nó); 427/507 có `crowd_pool` hay `house_fund`.
+  - Rồi xoá hàng 427/507 ở 14 bảng có khoá ngoại tới `game.game_switch` (trước đó `chan_steer`/`coup_rigging` trỏ lệnh sắp xoá), rồi
+    `game.lease`, rồi `game.game_switch`.
+  - Ván `rongho_round` đã quyết toán ở lại (bảng còn, họ dùng lại).
+  - Cuối luồng (DB template của lượt chạy sau rebase cuối, 332 migration): 45 công tắc (`GameSwitchTests.BaseStreamSwitches` 47 → 45;
+    có 601 của Bát Môn), 24 lease, lease nào cũng có công tắc; không còn 427, 507.
+  - Số thứ tự: V734 (`…050000`) đứng trước V735 của 2F (`…060000`), V736 của 2G (`…070000`), V750/V752 Bát Môn (`20261222010000`,
+    `…020000`) và V760 Catte. V735, V736, V760 đã chạy trên production (mốc mới nhất ở đó: `20261222100000_CatteTable`). EF chạy
+    migration còn thiếu theo mốc nên V734 vẫn chạy sau chúng; các migration không đụng cùng gid.
+- **Test V734** trong `RetiredGamesMigrationTests` (2 phương thức, 8 ca; DB có dòng, từ V733): một hàng của hai game ở từng bảng không giữ
+  tiền, một ván Rồng Hổ đã quyết toán (ở lại); sau V734 mỗi bảng còn đúng dòng cũ trừ 427/507, công tắc và lease = trước trừ hai gid, sổ
+  cái nguyên.
+  - Đối soát chạy ở cuối luồng (`atLatest`, theo mẫu V730–V733 trên main), so với danh sách đo sẵn `V734Violations` (5 dòng, đo trên
+    `69f68988b` với mã 2E): `AccountKindHasItsChecks 60`, `ReferenceKindHasItsChecks 17` (kiểu ký quỹ và tham chiếu Roulette không còn bộ
+    kiểm); 3 × `NoRoundTransactionOutlivesItsRound 1` (hai giao dịch Roulette và tài khoản ký quỹ nêu ván 1, không có ván Roulette nào
+    đứng sau). Tiền Rồng Hổ nêu ván đã quyết toán mà bài dựng nên không ra dòng nào. Không có `GameHasItsSwitch`.
+  - `V733Violations` không đổi khi V734 nằm trong luồng: bài V733 xanh.
+  - V734 đứng trước V735 trong luồng ⇒ hai bài V735 của 2F đi từ V734 (migration ngay trước nó), không từ V733 — đi từ V733 thì bước
+    "trước → sau" của chúng gồm cả V734, thấy 427/507 biến mất. Truy vấn `RowsOfV733` mà bài V733, V734, V735 cùng đọc đổi tên
+    `ReferencingRows`; tài liệu của `Referencing` ghi V732–V734 / V733–V735.
+  - Sáu ca dừng: xu ký quỹ 60, xu ký quỹ 25, ván 507 mở / khoá / đang huỷ, `crowd_pool`, `house_fund`.
+- **Đột biến** (khôi phục bằng ghi tệp mới, sha256 trùng; xanh lại 8/8):
+  - A+E: bỏ xoá lease, bỏ kiểm ván 507, bỏ chặn `house_fund`, bỏ AK 25 khỏi kiểm xu ⇒ 6 đỏ (bài chính: lease còn; năm ca dừng);
+  - B+C: cho qua ván đang huỷ, để lại hàng `card_game` ⇒ 2 đỏ (ca đang huỷ; bài chính `23503`);
+  - D: chặn mọi ký quỹ của hai game kể cả đã trả về 0 ⇒ bài chính đỏ `P0001`;
+  - F (sau `atLatest`): V734 bỏ câu xoá lease, kèm bỏ phép so công tắc/lease trong `after` của bài V734 ⇒ bài V734 đỏ chỉ nhờ đối soát
+    cuối luồng (`GameHasItsSwitch 427`, `507`); bài V730, V731, V733, V736 cũng đỏ cùng lý do (5/34);
+  - G: bài V734 bỏ đối số `atLatest` ⇒ đỏ `Assert.NotNull() Failure: Value is null`.
+- **Golden** (commit riêng):
+  - Composition (sau khi chuẩn hoá `#N`): `api.*` không đổi; `worker.*` −1 (bộ đối soát Roulette); `gamehost.hitclub*` −62;
+    `gamehost.sunwin*` −72 và +1. Dòng thêm: `JackpotStore #0: Singleton factory …BauCua.BauCuaHosting`. `JackpotStore` đăng ký bằng
+    `TryAddSingleton` ở mỗi họ có hũ; trên host Sunwin `RouletteHosting` đăng ký trước nên bản của nó thắng, giờ là bản của Bầu Cua (host
+    Hitclub vốn đã là dòng này). Cùng một kiểu, cùng vòng đời.
+  - Listing admin: endpoint −7, dịch vụ −2. Snapshot đối soát: −24 (8 check × 3 phần). Chỉ dòng `-`.
+- **Test sửa theo:** `GameSwitchTests` (44, `Assert.Null` cho 427/507; thêm dòng comment V733 mà 2D chưa ghi), `MaintenanceWordsTests`,
+  `JackpotPopAdminSwitchTests` (`RetiredPools` thêm 427, 507; compose production không còn bật hũ game nào ⇒ `Assert.Empty`, vòng
+  kiểm vẫn đi qua bốn game của trang, mỗi game `Disabled`), `ReconciliationClaimsTests.RetiredKinds` (dòng `// 2E:`, RK
+  17, AK 60), `RetiredNamesTests` (15 kiểu Roulette, `RouletteChatComposer`, `Cc30SharedRoutes`, 14 kiểu Rồng Hổ; thư mục
+  `Protocol/Roulette`, `Protocol/RongHo`, `public/rongho`), `LiveMigrationTests` (V734 theo mốc, trước V735, V736 và V760, trong mọi danh sách), `BotKnobsChatTests` (bỏ hai bài
+  507), `Cc30BotKnobsTests` (còn Sicbo, Baccarat), `GameHistoryTests` và `AdminDefinerTests` (bỏ bài dựng ván Roulette — như 2A),
+  `LedgerCompactionTests` (comment), `GameIdRangeEndpointTests` (bỏ route `roulette-result`), `GameRulesPurityTests` (mốc "đã nhìn thấy
+  dữ liệu" `Games.Roulette/RoundRules.cs` → `Games.Roulette/Live/RouletteLiveRules.cs`).
+  - **`RongHoWorld` (lead chọn A, 17/12):** kho, đối soát và nén Rồng Hổ được giữ, nhưng V734 xoá công tắc và lease 507 mà kho cần. Lượt chạy
+    trọn trước rebase đỏ 48 bài dựng `RongHoWorld` (`RongHoRoundStoreTests` 21, `RongHoJackpotTests` 15, `JackpotReconciliationTests` 7,
+    `AdminDefinerTests` 2, `GameHistoryTests` 1, `RongHoCompactionTests` 1). Giờ `RongHoWorld.CreateAsync` tự chèn lease + công tắc đóng
+    của gid nó (qua `db.Admin`, như V100:280-283) rồi mới mở; chỉ chèn ở chỗ đó. Bài V734 chạy trên DB không có `RongHoWorld` nên vẫn
+    chứng minh production không còn 507.
+  - `RongHoSchemaTests`: bài `The_game_comes_in_closed_with_its_lease_and_its_escrow_kind` khẳng định công tắc đóng + lease 507 của V100
+    ⇒ đỏ sau V734 (chỉ lượt chạy trọn cuối bắt được). Giờ là `The_round_escrow_kind_is_declared_and_never_negative` (AK 25 còn); công tắc
+    và lease 507 biến mất do bài V734 khẳng định.
+  - Số đếm (main → nhánh): `ReconciliationSetsTests` 30 → 29 bộ, sàn check có tên 175 → 167 (2E bỏ 8; đếm thật: main 179 có 4 của Bát Môn, nhánh
+    171); `ReconciliationSnapshotTests` sàn
+    `> 180` → `> 170` cho check (177) và câu lệnh; `AdminAccessTests` sàn endpoint 201 → 194 (−7, như 2F hạ 204 → 201 cho 3 endpoint),
+    số yêu cầu 621 → 600 (−21); `AdminHostListingTests` sàn endpoint 201 → 194, sàn dịch vụ 70 → 68.
+  - **`SocketProtocolTests`, sửa sau bộ test gộp của lead (17/12).** Lead chạy trên `3780bde97`, đỏ hai bài:
+    `Every_command_spending_a_bets_or_spins_budget_…` và `Every_command_spending_a_chat_budget_…`. Cả hai đòi có một lệnh trên zone
+    `ShakeDisk` (mốc "đã nhìn thấy dữ liệu", ghi "a Dual game's"). Sau 2F, game Dual cuối cùng trên zone đó là Rồng Hổ 507; 2E gỡ nó nên host
+    mặc định không còn lệnh `ShakeDisk` nào. Đo bằng một bài dò tạm (đã xoá): host mặc định có 20 lệnh zone, `MiniGame` 15 và `Simms` 5
+    (chỉ hỏi sảnh). Ngoài `MiniGame`, không zone nào có ngân sách cược hay chat. Bát Môn chỉ chạy ở host hitclub/go88. Neo mới (lead duyệt) là
+    phòng bàn nhà `[5,"Simms",rid,…]` (`IHouseRoomGame` 2009, 2012):
+    - bài cược: bỏ dòng `ShakeDisk`, thêm phần bàn nhà theo khuôn bài chat. Hai game có tên [2009, 2012]; mọi lệnh phòng có ngân sách `… bets`
+      phải khai `Stakes` (cổng G3, trước đây chưa bài nào đòi); mỗi game có ít nhất một lệnh như vậy (thấy 4). `Spends` nhận `RequestBudget`.
+    - bài chat: bỏ dòng `ShakeDisk`; phần bàn nhà ngay dưới vốn đã neo một câu chat mỗi game và đòi có cổng.
+    - Đột biến (khôi phục bằng ghi tệp mới, diff rỗng; xanh lại 2/2): `Stakes: false` ở lệnh cược của 2009 ⇒ đỏ "house 2009/900 spends
+      xocdia seven-gates bets and declares no stake" (1/4); bỏ `Chat:` ở lệnh chat của 2009 ⇒ đỏ "house 2009/102 declares no chat gate" (1/2).
+    - Gộp vào commit test bằng `fixup!` + `rebase --autosquash` (không `-i`), trong lần rebase lên `036b621d3`.
+- **Kiểm:**
+  - Build solution `--no-incremental`: 0 cảnh báo, 0 lỗi. Web admin `tsc --noEmit` exit 0. `doc_refs` OK (45 game danh mục khớp 45 công tắc; sàn 40 — 2F đã hạ, 2E không đổi `tools/doc_refs.py`).
+  - Danh sách bài (phương thức `[Fact]`/`[Theory]`, main `4ce222654` → nhánh): 8.286 → 8.066 (−220). Bỏ 224, mọi bài đều của 427/507
+    (`Games.Roulette.Tests` 44, GameHost 92, Identity 12, Ledger 76); hai tên không chứa Roulette/RongHo vẫn là bài 507
+    (`BotKnobsChatTests.A_virtual_top_shows_…` — Vinh danh ảo 507; `SocketGatewayTests.A_real_player_on_the_popped_side_…` — hũ Rồng Hổ).
+    Thêm 4: hai bài V734, hai bài đổi tên (`RongHoLiveBotTests.Nine_in_ten_…`, `RongHoSchemaTests.The_round_escrow_kind_…`).
+  - Chạy trọn mọi dự án trên `1e3ba8c4a` (trước rebase lên 2F; `dotnet test --no-build` từng dự án, cụm test riêng), rồi chạy riêng từng bài
+    đỏ ×3, rồi sau rebase chạy lại các lớp bị đụng (lead: không chạy trọn lại — mã 2E không đổi):
+
+    | Lượt | Dự án / lớp | Bài | Đỏ |
+    |---|---|---|---|
+    | Trọn, `1e3ba8c4a` | 23 dự án `Games.*` | 3.679 | 0 |
+    | Trọn | Admin 90 · Api 153 · Architecture 115 · Core 100 · Identity 965 | 1.423 | 0 |
+    | Trọn | GameHost | 4.822 | 6 |
+    | Trọn | Ledger (cả `RongHoReconciliationTests`, kho/hũ Rồng Hổ, `JackpotReconciliationTests`) | 2.936 | 4 |
+    | Sau rebase, `be165eba2` | Ledger `*Migration*` `*Reconcil*` `*GameSwitch*` `*CardTableSchema*` `*RongHo*` | 534 | 0 |
+    | Sau rebase | GameHost `*Composition*` `*MaintenanceWords*` `*BotKnobsChat*` (sau build lại) | 15 | 0 |
+    | Sau rebase | Identity `*JackpotPopAdminSwitch*` · Api · Architecture · Admin (ba dự án trọn) | 16 · 153 · 115 · 90 | 0 |
+    | Sau rebase lên Bát Môn, `4ce222654` | Ledger `*Migration*` `*Reconcil*` `*GameSwitch*` `*AdminDefiner*` `*RongHo*` `*BatMon*` | 606 | 0 |
+    | Sau rebase lên Bát Môn | GameHost `*Composition*` `*MaintenanceWords*` `*BotKnobsChat*` `*BatMon*` · Identity `*JackpotPopAdminSwitch*` `*BatMon*` | 48 · 17 | 0 |
+    | Sau rebase lên Bát Môn | Api · Architecture · Admin (ba dự án trọn) | 154 · 116 · 93 | 0 |
+    | Sau rebase lên F4, `036b621d3` (kèm sửa `SocketProtocolTests`) | GameHost (trọn; 8 bỏ qua) | 4.584 | 2 (xem mục Rebase) |
+    | Sau rebase lên F4 | GameHost `*Composition*` · Api `*Composition*` · hai bài neo lại | 4 · 5 · 2 | 0 |
+
+    Mười bài đỏ của lượt trọn, chạy riêng ×3 trên cùng build:
+
+    | Bài | Đỏ ở lượt trọn | Xanh khi chạy riêng | Kết luận |
+    |---|---|---|---|
+    | `LivestreamChatTests.A_rooms_history_is_its_newest_lines…` | có | 1/3 | Đỏ sẵn: main đỏ 4/4 (mục gói 2G bên dưới); đồng hồ VM Docker (lead) |
+    | `XocDiaTuLinhDriverTests.A_round_a_drain_left_open…` | có | 3/3 | Tải; lớp này đi cùng 2F |
+    | `SocketGatewayTests.Aviator_A_narrator_that_saw_nothing…(130)` | có | 3/3 | Tải |
+    | `SocketGatewayTests.A_rebet_the_player_cannot_pay_whole…` | có | 3/3 | Tải |
+    | `SocketGatewayTests.Aviator_latency_of_a_cash_out…` | có | 3/3 | Tải |
+    | `SocketGatewayTests.A_round_is_played_on_the_dual_socket…(json: False)` | có | 3/3 | Tải |
+    | `CardTableServingTests.A_retiring_slot_is_marked_stopped…` | có | 3/3 | Tải |
+    | `AviatorClassicMigrationTests.Rows_of_every_state…` | có | 0/3 | Đỏ sẵn trên `1e3ba8c4a`; 2F sửa (`a57e43370`); sau rebase xanh trong `*Migration*` |
+    | `RongHoSchemaTests.The_game_comes_in_closed…` | có | — | **Do 2E** (công tắc + lease 507 của V100): sửa, cả lớp 18/18 ×3 |
+    | `LedgerFuzzTests.Concurrent_random_postings…` | có | 2/3 | Xem dưới |
+
+    `LedgerFuzzTests`: lần đỏ (lượt trọn và 1/3 chạy riêng) là một thao tác KHÔNG có sự cố tiêm nhận `LedgerUnavailableException`
+    ("the database is unavailable") — kết nối/DB, không phải logic sổ. Không chứng minh được đỏ trên main: build main `be165eba2` (worktree
+    tách, đã gỡ) xanh 8/8; build nhánh chạy lại ngay sau, cùng điều kiện, cũng xanh 8/8. 2E không đổi mã sổ cái (`Platform.Ledger`,
+    `Platform.Core`: 0 tệp); V734 chỉ xoá hàng `game.*`. Ghi là chập chờn theo môi trường, chưa gọi là "có từ trước".
+
+- **Tài liệu:**
+  - `THIET-KE-ROULETTE.md`, `HOP-DONG-ROULETTE.md` vào `lich-su/` (dòng lưu trữ ghi lý do giữ: 435 dùng bảng cửa §6 và §10.Q1 của họ;
+    `THIET-KE-HU` dẫn dây hũ). `Games.Roulette.csproj`, `Paytable.cs`, `tools/roulette-diff` trỏ bản lưu trữ.
+  - `HOP-DONG-RONG-HO.md` giữ (README và `THIET-KE-HU` dẫn tới, tới 6.4); `THIET-KE-RONG-HO.md` giữ, các đoạn về host 507 ghi "đã gỡ ở 2E";
+    `HOP-DONG-DUAL.md` giữ (lead; dây Dual là dây Sunwin, đi ở bước 3).
+  - `README.md` bỏ hàng 507, 427 (một đoạn nói phần họ Rồng Hổ còn); `VAN-HANH.md` §20 bỏ phần vận hành hũ 507/427 và trang Rồng Hổ
+    (gộp với bản 2F: §20 thành "Hũ Bầu Cua" — 2012 chạy bản 2, bản 1 không còn game nào; một dòng nói quỹ hũ 427/507 còn tới bước 4), bỏ
+    `RouletteRoundPaidEachPlayerItsReturn` khỏi danh sách theo dõi; `THIET-KE-HU.md` bỏ hai hàng ở §1, §13.3/§13.4 thành "không còn" (như
+    13.6/13.7 của 2A); `THIET-KE-RONG-HO-LIVE.md`, `THIET-KE-ROULETTE-C5.md` sửa theo tên kiểu mới. `THUAT-NGU.md` giữ dòng của hai game
+    (bỏ một lần ở 6.4).
+- **Để lại cho bước 4**:
+
+| Chỗ | Đọc / giữ gì | Vì sao |
+|---|---|---|
+| `CrowdDay.cs:60,62`; `SeedBotSettings.cs`, `BotSettingsTests`, `BotAudienceTests` (507); `web/src/Bots.tsx:14,25` | mức đỉnh và hàng `bot_game_settings` của 427/507 | Như 2D: bỏ gid khỏi `SeedPeak` khi hàng bot còn ⇒ `CrowdUses` từ chối |
+| hàng `jackpot_pool` 427/507; `TaiXiuJackpotPoolSchemaTests` (hàng 507); `JackpotPopAdminSwitchTests.RetiredPools` | quỹ hũ ảo | Bảng không khoá ngoại tới công tắc |
+| hàng `game.result_control` 427/507 | lệnh auto-lose | Không khoá ngoại |
+| hàm DEFINER `game.admin_ask_roulette_jackpot`, `game.roulette_admin_table`, `game.admin_ask_rongho_jackpot`, `game.admin_set_rongho_result`, `game.rongho_admin_table`; danh sách hàm trong `AdminDefinerTests` | hàm SQL của trang admin đã bỏ | Bước 4 drop cùng bảng (Rồng Hổ: bản cổng sau quyết giữ hay bỏ) |
+| `HistoryRounds.cs:82-83,103-104,248-273,482-505,757,761,859-860,871-872,910,942`; `GameHistory.cs:358`; `JackpotCodes.cs:16,18`; `GameHistoryTests` `InlineData(507,1)`/`(427,17)` | lịch sử ván, mã hũ RL/RH | Lịch sử sảnh Sunwin, bước 3 |
+| `LedgerCompactor.cs:68`; `LedgerReconciler.Compaction.cs:204-285` (nhánh Roulette) | nén sổ `RouletteRound`, ký quỹ 60 | Hàm nén SQL còn bảng Roulette |
+| `GameSwitches.cs:268,336`; `LedgerReconciler.GameSwitches.cs:33,58` | `game.roulette_round` | SQL đọc bảng chưa drop |
+| `LedgerPrimitives.cs` RK 17, AK 60 (và RK 12 / AK 25 còn dùng) | thành viên enum | Bước 4 xoá cùng `RetiredKinds` |
+| `BannerCommands.cs:62`; `web/src/Banners.tsx:28` | gid banner | Banner ngoài phạm vi (kế hoạch) |
+| `deploy/client/available-games.json`; comment thứ tự `CrowdNames` trong `deploy/compose.yml` | icon, ghi chú | Cấu hình client / đi cùng `CrowdDay` |
+| bảng `roulette_*`, `rongho_*` | dữ liệu | Không drop ở bước 2; `rongho_*` họ còn dùng |
+| trigger hũ `V104_rongho_running_round.sql:331` (`NEW.game_id = 507`) | gid ghi cứng ở tầng họ (trái CLAUDE.md §2) | Port 2507: migration đổi trigger nhận gid, rồi dời `RongHoWorld` sang 2507 |
+| `RongHoWorld.CreateAsync` chèn công tắc + lease 507 | test world dựng thứ migration thêm game vẫn dựng | Bỏ khi bản 2507 có migration của nó |
+| `JackpotReconciliationTests` lấy Rồng Hổ làm xe chở các chốt hũ chung (`JackpotPopPaidItsRealPlayers`…) | test của chốt Bầu Cua/Xóc Đĩa Tứ Linh bản 2 | Bước 4 / 6 xem có dời sang một game còn chạy |
+
+- **Báo lead / ngoài gói:**
+  - `HOP-DONG-SLOT-CC30.md:311`, `THIET-KE-SLOT-CC30.md:313` (game 2C) còn nhắc `Cc30SharedRoutes`: tài liệu của game đã bỏ, để 6.4.
+  - `VAN-HANH.md` §20 còn khối hũ Sun Rồng (501), Kỳ Lân (508) và danh sách theo dõi còn `QilinRoundPaidEachPlayerItsReturn`,
+    `SunRongRoundPaidEachPlayerItsReturn`, `XengRoundPaidEachPlayerItsReturn`, `BlackjackRoundMoneyIsWhatItsRowsSay` (game 2A/2B): không
+    sửa ở 2E.
+- **Còn mở** (lead giao sau, không sửa ở 2E):
+  - Chưa bài nào đòi các câu chat trên host đời B khai cổng chat: MD5 `taixiuKCBPlugin` 2008, Bầu Cua Bonus 23008, Bát Môn 6008, Aviator
+    100010. Đời B có bài cho lệnh cược (`Every_command_a_generation_b_host_serves_that_spends_a_spins_budget_declares_its_stake`), cho chat
+    thì chưa. Hôm nay cả bốn lệnh đều khai `Chat` (bài dò: chat=1).
+- **Rebase:**
+  - lên 2G (`209e30230`): xung đột ở 4 tệp test (`RetiredNamesTests`, `MaintenanceWordsTests`, `LiveMigrationTests`, `GameSwitchTests`),
+    gộp cả hai phía. Golden ghi lại sau rebase: đúng số dòng như trước rebase (worker −1, hitclub −62, sunwin −72 +1, listing −7/−2,
+    snapshot −24);
+  - lên `69f68988b` (đồng hồ test + `atLatest`): xung đột ở `RetiredGamesMigrationTests` (hằng `V733Violations` của main cạnh
+    `WorldOfV734`), gộp cả hai; bài V734 chuyển sang `atLatest` ngay trong commit V734. Hàm `ViolationsAsync` của bài V734 cũ (đối soát ở
+    V733 và V734) bỏ: nó chạy đối soát hiện tại trên schema cũ, đỏ `42P01` khi một họ mới có bảng sau mốc;
+  - lên `1e3ba8c4a` (Catte 603, V760): xung đột ở `GameSwitchTests` (52 → 50) và `LiveMigrationTests` (6 danh sách: V734 chèn trước V736;
+    kiểm bằng máy rằng kết quả = danh sách của 2E cộng `CatteTable` của main). Golden ghi lại lần ba: cùng số dòng, dòng Catte của main giữ;
+  - lên `be165eba2` (2F, V735; lead báo sau lượt chạy trọn): commit V734 xung đột ở `RetiredGamesMigrationTests` (bài V735 cùng chỗ bài
+    V734; gộp cả hai, V734 trước), phần còn lại xung đột 26 tệp. Năm tệp 2F xoá mà 2E chỉ sửa comment (`AviatorSunPhung*` ×4,
+    `BauCuaLocThuComposeTests.Jackpot`): nhận xoá. `AdminGameEndpoints.cs`, `BotKnobsChatTests.cs`: dựng lại từ bản main rồi áp đúng các
+    khối 2E xoá (đếm: `BotKnobsChatTests` −94 dòng, như trên `1e3ba8c4a`). `LiveMigrationTests`: V734 chèn trước V735, kiểm bằng máy như
+    lần trước. `RemoveLiveGamesMigrationTests` giữ bản main (`BeforeV736` = V735). Golden ghi lại lần bốn: cùng số dòng;
+  - lên `20656b9f0` (hai commit của lead: hũ ảo Tài Xỉu bật ở `deploy/compose.portal.yml`, cảnh báo lừa đảo tắt ở `SimmsJsonProfile`):
+    chỉ xung đột ở mục nhật ký này; `THIET-KE-HU.md` tự gộp (dòng "Bật" của main giữ). `JackpotPopAdminSwitchTests` đọc `deploy/compose.yml`
+    (Sunwin), không đọc `compose.portal.yml` ⇒ `Assert.Empty` vẫn đúng. Build `--no-incremental` 0 cảnh báo; chạy lại Api, Architecture,
+    Admin (trọn), GameHost `*Composition*` (golden không đổi), Identity `*JackpotPopAdminSwitch*`, Ledger `*GameSwitch*`
+    `*RetiredGamesMigration*`: 449 bài, 0 đỏ.
+  - lên `4ce222654` (Bát Môn 601: V750/V752, bộ đối soát, trang admin, hỏi hũ của worker; vá Dockerfile `Games.BatMon`): xung đột ở
+    `AdminGameEndpoints.cs` (comment của `gateOk`, theo thứ tự mã: Tài Xỉu, Aviator, Bát Môn, còn lại), `Games.tsx` / `gameNames.ts` (bỏ
+    507, giữ 601), `JackpotPopCommand.cs` (main tách `Askers()`; bỏ asker Rồng Hổ, Roulette trong đó, giữ Bát Môn),
+    `JackpotPopAdminSwitchTests` (tài liệu), `GameSwitchTests` (47 → 45), `ReconciliationSetsTests` (30 → 29), `LiveMigrationTests` (6
+    danh sách; kiểm bằng máy: kết quả = danh sách main chèn V734 trước V735, hai phía chỉ khác `BatMon`, `BatMonAdmin`). Golden: lấy
+    bản main rồi ghi lại trên mã sau rebase (listing admin tự gộp, xanh); so với main cùng số dòng như mọi lần (hitclub −62; sunwin −72
+    +1 `JackpotStore`; worker −1; listing −7/−2; snapshot −24). Build `--no-incremental` 0 cảnh báo, `tsc` 0, `doc_refs` 45/45; chạy lại
+    1.034 bài, 0 đỏ (bảng ở mục Kiểm).
+  - lên `41504660a` (phiếu A: chấm cầu ô Xóc Đĩa ở sảnh, lịch sử Tài Xỉu / MD5): không xung đột (nhật ký tự gộp, 0 dòng main bị mất), không
+    tệp chung nào khác, mã mới của main không nhắc tên nào 2E bỏ. Build `--no-incremental` 0 cảnh báo; Composition GameHost 4 + Api 5,
+    Architecture 116: 0 đỏ; `doc_refs` 45/45.
+  - lên `036b621d3` (F4 phiếu A: chữ chạy Tài Xỉu thắng lớn ở sảnh đời B), cùng lần sửa `SocketProtocolTests` (một lần, `--autosquash`):
+    chỉ xung đột ở nhật ký này (giữ cả hai mục, mục 2E ở trên; 0 dòng main bị mất). Golden hitclub tự gộp, giữ dòng `ITaiXiuRoundWinners`
+    của F4; so với main (chuẩn hoá `#N`), cùng số dòng như mọi lần. Build `--no-incremental` 0 cảnh báo, 0 lỗi; `doc_refs` 45/45. GameHost
+    chạy trọn: 4.584 bài, 8 bỏ qua, 2 đỏ. Chạy riêng ×3:
+    - `LivestreamChatTests.A_rooms_history_…`: xanh 1/3, đỏ sẵn trên main (như các lượt trước);
+    - `LoadGeneratorTests.Bettors_bet_on_the_rounds_…(json: True)`: chạy riêng trên nhánh đỏ 1/3, cùng dòng `LoadGeneratorTests.TaiXiu.cs:85`
+      (`Sent` ≠ `taken + closed`, 18/16). Build main `036b621d3` (worktree tách, đã gỡ), chạy xen kẽ với nhánh ×3: main đỏ 1/3 ở cùng dòng
+      (21/20), nhánh xanh 3/3. Chập chờn do thời gian thật (host thật, 2 s đặt cược), có sẵn trên main; 2E không đụng tệp nào của Tài Xỉu,
+      LoadGen hay `Realtime/`.
+- **Cạm bẫy:**
+  - Gói chen một migration số nhỏ hơn vào trước migration của gói đã gộp (V734 trước V735) ⇒ bài của migration kia phải đi từ migration
+    ngay trước nó trong luồng mới; build và xung đột không báo, chỉ chạy bài mới thấy.
+  - Bài schema của một họ (`RongHoSchemaTests`) khẳng định công tắc/lease mà migration thêm game đã dựng: grep `game_switch WHERE game_id`
+    và `lease WHERE game_id` theo gid bị bỏ trong `backend/tests`.
+  - `TryAddSingleton` dùng chung giữa các họ: bỏ một họ thì golden có thể có dòng `+` của họ khác (cùng dịch vụ, đăng ký sau). Đọc từng dòng
+    `+` trước khi nhận golden.
+  - Ảnh trong `public/<game>` có thể đang được trang của game khác dùng: tìm theo đường dẫn trước khi xoá thư mục.
+  - Giữ kho của một họ mà xoá công tắc của gid duy nhất nó chạy ⇒ test của kho cần dòng mà migration vừa xoá. Build xanh không báo; chỉ
+    lượt chạy trọn Ledger bắt được (48 đỏ). Chạy trọn Ledger trước khi báo.
+  - Bài dùng mốc "đã nhìn thấy dữ liệu" theo đường dẫn tệp (`GameRulesPurityTests`) và bài quét route theo chuỗi (`GameIdRangeEndpointTests`)
+    không đỏ khi build: grep chuỗi đường dẫn và route của tệp bị xoá trong `backend/tests`.
+  - Mốc "đã nhìn thấy dữ liệu" neo vào cả một loại game (`ShakeDisk` = game Dual bất kỳ) đổi nghĩa khi gói khác bỏ các game cùng loại. Lượt
+    chạy trọn GameHost của 2E trên `1e3ba8c4a` xanh vì còn game Dual khác. Sau rebase lên 2F, 507 là game cuối và 2E gỡ nó. Sau rebase chỉ chạy
+    lại các lớp bị đụng nên không thấy (đúng bài học 2B, `SocketProtocolTests`). Rebase lên một gói bỏ game cùng socket hay zone ⇒ chạy lại
+    TRỌN GameHost, dù mã của gói mình không đổi.
+
 ## 2026-12-17 — Sảnh đời B: chữ chạy "Tài Xỉu <tên> thắng <số>" ở thanh trái, `cmd 10` (phiếu A, F4)
 
 - **Việc gì:** thanh trái đầu sảnh (`BroadCastBigWin`, cả hai client) ở ta luôn trống. Trang Hitclub thật hiện "Tài Xỉu 45huong thắng
