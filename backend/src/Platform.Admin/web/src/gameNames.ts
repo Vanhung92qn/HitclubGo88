@@ -27,6 +27,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   427: 'Roulette',
   435: 'Roulette Live',
   507: 'Rồng Hổ',
+  601: 'Bát Môn',
   2012: 'Bầu Cua 4 ô',
   2202: 'Kim Cương AnyTwo',
   2204: 'Thần Tài WildPops',

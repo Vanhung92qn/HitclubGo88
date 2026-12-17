@@ -1129,6 +1129,153 @@ export async function clearKenoTwentyOfEightyResult(id: number): Promise<Result<
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Bát Môn 601's board (the gen-B portals' eight gates on four wheels; game.batmon_admin_table, V752, with what BatMonResultAdmin adds by the game's
+// rules): the newest round (or the one asked by number) — its cells (rs.d: a cell per wheel, wheel × 8 + gate) and X2 cells only once its bets are
+// closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), with the gate each wheel stopped on, the wheels on their X2 cell (hits),
+// what the round took, paid and left the house; lever 1 chỉnh cầu · 2 auto thua; jackpot: the round popped —, its real money per gate (0..7),
+// its real bettors, the newest 100 settled rounds, the set result waiting, the jackpot and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+export interface BatMonTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    cells: number[] | null
+    bonus: number[] | null
+    lever: number | null
+    jackpot: boolean
+    players: number
+    gates?: number[]
+    bonusGates?: number[]
+    hits?: number[]
+    staked?: number
+    paid?: number
+    houseNet?: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    cells: number[]
+    bonus: number[]
+    lever: number | null
+    jackpot: boolean
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+    gates: number[]
+    bonusGates: number[]
+    hits: number[]
+  }>
+  pending: { cells: number[]; gates: number[]; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    cap: number | null
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+// What four gates (one per wheel) would do to Bát Môn 601's newest round (BatMonResultAdmin, by RoundRules.Settle): the X2 cells are drawn at the
+// close whatever is set, so the return lies between least (no wheel on its X2 cell) and most (every one); returned / houseNet: under the round's
+// own X2 cells, once drawn (null before).
+export interface BatMonPreview {
+  gates: number[]
+  staked: number
+  leastReturned: number
+  mostReturned: number
+  returned: number | null
+  leastHouseNet: number
+  mostHouseNet: number
+  houseNet: number | null
+}
+
+export interface BatMonSetResult {
+  gates: number[]
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getBatMonTable(id: number, counter: number | null = null): Promise<Result<BatMonTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/batmon-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BatMonTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewBatMon(id: number, gates: number[]): Promise<Result<BatMonPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/batmon-preview?gates=${gates.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BatMonPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setBatMonResult(id: number, gates: number[], note: string | null): Promise<Result<BatMonSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/batmon-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gates, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BatMonSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearBatMonResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/batmon-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Bát Môn's jackpot ask (V752): of the round taking bets, on a gate 0..7 — its close lays the four wheels on it. status 'asked' | 'not_asked';
+// reason why not: 'closed' (no round taking bets, or its last second) · 'forced' (a set result waits) · 'standing' (the round has an ask) ·
+// 'gate' · 'no_pool'. gn: the round. 409 'disabled': the game's jackpot switch is off.
+export async function askBatMonJackpot(id: number, gate: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.

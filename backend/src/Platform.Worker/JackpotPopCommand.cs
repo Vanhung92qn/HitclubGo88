@@ -1,4 +1,5 @@
 using Npgsql;
+using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
@@ -14,7 +15,8 @@ namespace Platform.Worker;
 /// asks the game's round taking bets to pop its jackpot on a gate (docs/THIET-KE-HU.md model A — LAB ONLY; docs/VAN-HANH.md
 /// "Hũ"), and waits for that round's close to decide (<see cref="JackpotCommands.PopAsync"/>): popped only in a round no
 /// wallet bet in, with names of the virtual table on the gate; Bầu Cua's 2012 (FourReels) pops whoever bet, its pop shared with the
-/// real players (docs/THIET-KE-HU.md version 2). One JSON line; exit 0 popped, 3 no jackpot for the game, 4 could not run, 5 refused
+/// real players (docs/THIET-KE-HU.md version 2); Bát Môn's 601 on a gate 0 to 7, the client's eid less 100
+/// (docs/cong/go88/HOP-DONG-BAT-MON.md §8.4). One JSON line; exit 0 popped, 3 no jackpot for the game, 4 could not run, 5 refused
 /// or cancelled, 6 still undecided after the wait.
 /// </summary>
 internal static class JackpotPopCommand
@@ -32,7 +34,7 @@ internal static class JackpotPopCommand
                 .AddPlatformDatabase(configuration)
                 .BuildServiceProvider();
             var dataSource = services.GetRequiredService<NpgsqlDataSource>();
-            IReadOnlyList<IJackpotRoundAsker> askers = [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new TaiXiuClassicJackpotAsker(dataSource)];
+            IReadOnlyList<IJackpotRoundAsker> askers = [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource)];
             using var timeout = new CancellationTokenSource(JackpotCommands.DecisionWait + TimeSpan.FromSeconds(30));
             return await JackpotCommands.PopAsync(
                 configuration, new JackpotStore(dataSource), askers, args[1..], Console.Out, Console.Error, JackpotCommands.DecisionWait, TimeProvider.System, timeout.Token);

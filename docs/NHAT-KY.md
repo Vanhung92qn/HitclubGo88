@@ -25,6 +25,63 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B6: trang admin — chỉnh cầu, nổ hũ, xem ván; auto thua 601
+
+- **Việc gì:** trang "Chỉnh cầu — Bát Môn" (mẫu `SunRong.tsx` của `f6603847b~1`), chỉ hiện ở cổng có 601 (`portalGame: 601`). Trang gồm:
+  - ván đang chạy (pha, đếm ngược), kết quả và ô X2;
+  - tiền thật trên 8 cửa;
+  - đặt kết quả: một cửa mỗi bánh, kèm phần nhà cái giữ được;
+  - hũ: số hũ, nổ trên một cửa 0..7, 10 lệnh nổ mới nhất;
+  - 40 ván gần nhất, xem lại một ván theo số, người cược thật.
+
+  Auto thua chỉ ở trang Auto thua (`AutoLose.tsx`: 601 vào `PORTAL_SUPPORTED`); trang chỉnh cầu không có ô auto thua.
+- **Tệp chính:**
+  - `V752_batmon_admin.sql`:
+    - `game.batmon_admin_table`, definer `admin_board_reader`: kết quả và X2 chỉ khi ván ở trạng thái 2/3;
+    - `game.admin_ask_batmon_jackpot`, definer `jackpot_asker`: từ chối `gate` / `no_pool` / `closed` (còn dưới 1 s) / `forced` (có kết quả đặt đang chờ, §8.3) / `standing`.
+  - `Backoffice/BatMonResultAdmin.cs`, `AdminBatMonEndpoints.cs`: `batmon-table` (`?counter=`), `batmon-preview?gates=`, `batmon-result` POST/DELETE.
+  - Nhánh 601 ở `JackpotPopAdmin.AskOf`, ở `/jackpot-pop` (cửa 0..7) và ở lệnh worker `jackpot-pop`.
+  - Web: `BatMon.tsx`, `batmon.css`, `api.ts`, `gamePages.tsx`, `AutoLose.tsx`, `gameNames.ts`, `Games.tsx`.
+- **Nghiệp vụ:**
+  - Kết quả đặt là 4 cửa và không được là mẫu nổ (4 bánh cùng cửa chỉ ra bằng lệnh nổ).
+  - Đặt kết quả bị từ chối, có ghi audit, khi đăng ký đang mở.
+  - X2 vẫn rút ngẫu nhiên lúc đóng, nên trang hiện phần nhà cái giữ trong một khoảng:
+    - mức "ít" là không bánh nào dừng trên ô X2 của nó;
+    - mức "nhiều" là mọi bánh đều dừng trên ô X2;
+    - khi ván đã đóng thì có thêm số đúng theo X2 đã rút.
+  - Số trên trang tính bằng `RoundRules.Settle` của luật, không chép công thức. Tiền một cửa được cắt theo `MostPerGate` vì `ReturnOf` từ chối cược lớn hơn mức đó.
+- **Test (PostgreSQL thật):**
+  - Ledger `BatMonAdminTests`, 12 bài: bảng trước/sau khi đóng, xem trước, đặt/thay/huỷ có audit, đăng ký mở, 5 bộ cửa sai, lệnh nổ của admin tới lúc đóng, lệnh worker, quyền.
+  - Admin `BatMonLeverEndpointTests`, 3 bài đi qua endpoint thật: đặt kết quả → lúc đóng ra đúng kết quả; auto thua 100 % → người thật thua; `/jackpot-pop` cửa 8 → 400, cửa 7 khi hũ tắt → 409.
+  - `AdminEndpoints.frozen.txt` +4 dòng, `AdminServices.frozen.txt` +1 (`BatMonResultAdmin`).
+  - `AdminDefinerTests` +2 hàm, `LiveMigrationTests` +1 migration, `JackpotPopAdminSwitchTests` +601.
+  - Đều xanh, kèm Architecture 109/109, Composition GameHost 4/4 + Api 4/4 (golden không đổi), `npm run build`.
+- 🔴 **Test đỏ ngầm từ B2 (72ddbb96d):**
+  - `JackpotPopAdminSwitchTests.…every_pool_is_popped_somewhere` báo "game.jackpot_pool has game 601, which no admin page pops". B6 sửa: 601 vào `AskOf`.
+  - `ReconciliationClaimsTests.Every_kind_there_is_is_claimed…` đỏ vì RK 39 `BatMonRound` / AK 77 chưa có bộ đối soát nào nhận. B7 sửa.
+  - Bài học: sau mỗi migration thêm loại tiền hoặc hũ, chạy cả `*Reconcil*` và `*JackpotPopAdminSwitch*`, không chỉ test của game.
+- **Đột biến (10). Mỗi lần khôi phục bằng ghi tệp mới, rồi build `--no-incremental` và chạy lại xanh:**
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | `ask_margin` (bỏ khoảng 1 s) | ĐỎ, bài lệnh nổ |
+  | `ask_forced` (bỏ kiểm kết quả đặt đang chờ) | ĐỎ, bài lệnh nổ |
+  | `set_pattern` (cho đặt mẫu nổ) | ĐỎ, `[3, 3, 3, 3]` |
+  | `set_signup` (bỏ chốt đăng ký) | ĐỎ |
+  | `preview_least` (mức "ít" dùng X2 = kết quả) | ĐỎ |
+  | `money_cut` (không cắt theo `MostPerGate`) | ĐỎ, bài xem trước |
+  | `decorate_hits` (bỏ các bánh dừng trên ô X2) | ĐỎ |
+  | `pop_gate_601` (cửa 0..5) | ĐỎ, bài endpoint |
+  | `askof_601` (bỏ nhánh 601) | ĐỎ, 3 bài `JackpotPopAdminSwitch` |
+  | `worker_asker` (bỏ `BatMonJackpotAsker` khỏi danh sách của worker) | **xanh** |
+
+  Danh sách asker trong `JackpotPopCommand.cs:40` không bài nào kiểm, với mọi game. Test của Tài Xỉu, Xóc Đĩa, Bát Môn đều tự dựng danh sách asker riêng. Lỗ hổng chung, không phải của 601. Báo lead trong báo cáo B8, đề xuất bài "mọi game có hũ đều có asker ở worker". Không tự sửa vì là mã worker dùng chung.
+
+  Bỏ `CASE` ẩn kết quả khi ván mở trong bảng là đột biến không thể đỏ: `CHECK` của V750 đã buộc `result`/`bonus` NULL ngoài trạng thái 2/3, nên `CASE` chỉ là lớp thứ hai. Chốt chính là `CHECK`.
+- **Cạm bẫy:**
+  - Đột biến kiểu `break` trong vòng `for` làm phần tăng biến thành mã không tới được: `CS0162`, mà cảnh báo là lỗi nên build hỏng. Viết đột biến sao cho vẫn biên dịch được (`left = 0`).
+  - Python `open(…, 'w', newline=…)` với tham số sai: tệp đã bị mở để ghi rồi mới báo lỗi, nên tệp bị cắt rỗng. Ghi lại từ bản đầy đủ.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B5: lịch sử cược và xếp hạng `vgmn_99`
 
 - **Việc gì:** tuyến C7a (`GET {bet_history_url}/?game_id=vgmn_99`) và C7c (`top/vgmn_99/{daily|weekly}/win`) có nhánh Bát Môn, theo hợp

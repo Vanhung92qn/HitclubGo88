@@ -3515,3 +3515,15 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 501
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 508 --gate 6 --by hung --note "thử nổ Lam"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 508
 ```
+
+- **Bát Môn (601, cổng Hitclub/Go88)**
+  - Nổ theo **cửa**. `--gate` là `eid` của client trừ 100: 0 Vàng · 1 Lục · 2 Ngọc · 3 Lam · 4 Đỏ · 5 Hồng · 6 Tím · 7 Xám.
+  - Lệnh áp cho phiên đang nhận cược. Phiên đó ra 4 bánh cùng cửa (`docs/cong/go88/HOP-DONG-BAT-MON.md` §8.4).
+  - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối (`forced`). Không ai cược cửa đó thì lệnh huỷ lúc đóng.
+  - Nút trên trang admin "Bát Môn" gọi hàm `game.admin_ask_batmon_jackpot` (V752). Lý do từ chối: `closed` · `forced` · `standing` · `gate` · `no_pool`.
+  - Công tắc `Jackpot:Games:601:Enabled` tạo **Tắt**.
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 601 --gate 3 --by hung --note "thử nổ Lam"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 601
+```

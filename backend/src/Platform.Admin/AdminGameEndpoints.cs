@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
+using Games.BatMon;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Hosting.Modules;
@@ -683,7 +684,7 @@ public static class AdminGameEndpoints
 
         // Rồng Hổ pops on its three sides (1 Rồng, 2 Hổ, 3 Hòa) and has one table; the others on eid 0..5, Xóc Đĩa per room.
         // Roulette on a number's straight gate, the number + 1. Aviator, every version, on gate 0 alone: every bet of the round. Tài Xỉu
-        // on a side, 1 Tài or 2 Xỉu.
+        // on a side, 1 Tài or 2 Xỉu. Bát Môn on its eight gates, 0..7 (the client's eid less 100).
         var gateOk = id == JackpotPopAdmin.TaiXiuGameId
             ? request?.Gate is 1 or 2 && request.Room is null
             : id == RongHoGameId
@@ -692,6 +693,8 @@ public static class AdminGameEndpoints
             ? request?.Gate is >= 1 and <= 37 && request.Room is null
             : AviatorVersions.Find(id) is not null
             ? request?.Gate == 0 && request.Room is null
+            : id == BatMonGame.GameId
+            ? request?.Gate is >= 0 and <= 7 && request.Room is null
             : request?.Gate is >= 0 and <= 5;
         if (request?.Gate is null || !gateOk || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
         {

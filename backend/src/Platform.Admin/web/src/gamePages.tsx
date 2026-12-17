@@ -33,6 +33,7 @@ import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
+import BatMonPage from './BatMon'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 
@@ -204,6 +205,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'keno2415',
         control: { label: 'Keno 2415', icon: 'target', portalGame: 2415 },
         render: (page) => <KenoTwentyOfEightyPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'BatMon',
+    pages: [
+      // The gen-B portals' eight gates on four wheels (docs/cong/go88/HOP-DONG-BAT-MON.md): only where their hosts serve it.
+      {
+        view: 'batmon',
+        control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
+        render: (page) => <BatMonPage onExpired={page.onExpired} />,
       },
     ],
   },

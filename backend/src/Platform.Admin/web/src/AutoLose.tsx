@@ -21,10 +21,11 @@ const GAMES: Record<number, string> = {
   2415: 'Keno 2415 (Hitclub/Go88)',
   2422: 'Xì Dách (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus',
+  601: 'Bát Môn (Hitclub/Go88)',
 }
 const SUPPORTED: readonly number[] = [100, 2012, 2009, 507, 420, 427, 206, 2506, 407, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
-const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012]
+const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
