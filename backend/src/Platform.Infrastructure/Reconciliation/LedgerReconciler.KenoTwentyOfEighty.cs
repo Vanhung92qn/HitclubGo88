@@ -195,30 +195,55 @@ public sealed class KenoTwentyOfEightyReconciliation : IReconciliationCheckSet
     // What the ledger did to each player's MAIN account in a round, against its rows: debited all they staked, and credited what the round
     // stored for them — a settled round its return (every player of it has one), a refunded round the stake, a live round nothing yet. A loser
     // is credited nothing, and has no entry for it.
+    //
+    // And the other way (the lead's review of Bát Môn, 2026-12-17: the same hole here): every entry of a round's transaction made in the
+    // window (HouseFundWindowOpens, LedgerReconciler.Window.cs) is on the main account of one of its players, on its own escrow or on the
+    // house's capital — the only accounts its bets, settlement and refund move (KenoTwentyOfEightyRoundStore). The first half reads the
+    // players' main accounts alone: an entry paying someone with no position in the round, or any other account, or a transaction naming no
+    // round, passes it. Listed by the transaction, under its round's reference.
     private static readonly string RoundPaidSql = $$"""
-        SELECT r.id,
-               format('Keno 2415 round %s (#%s, status %s): %s players were not moved as their position says, the first is player %s',
-                      r.id, r.counter, r.status, count(*), min(p.player_id)),
-               count(*) OVER ()
-          FROM game.keno_twenty_of_eighty_round AS r
-          JOIN game.keno_twenty_of_eighty_round_player AS p ON p.round_id = r.id
-          LEFT JOIN (SELECT t.reference_id AS round_id, a.owner_id AS player_id,
-                            sum(e.amount) FILTER (WHERE e.amount > 0) AS credited,
-                            sum(-e.amount) FILTER (WHERE e.amount < 0) AS debited
-                       FROM ledger.transaction AS t
-                       JOIN ledger.entry AS e ON e.transaction_id = t.id
-                       JOIN ledger.account AS a ON a.id = e.account_id
-                      WHERE t.reference_kind = {{LedgerReferenceKind.KenoTwentyOfEightyRound}}
-                        AND a.kind = {{(short)AccountKind.PlayerMain}}
-                      GROUP BY t.reference_id, a.owner_id) AS moved
-                 ON moved.round_id = r.id AND moved.player_id = p.player_id
-         WHERE coalesce(moved.debited, 0) <> p.stake
-            OR (r.status = {{(short)KenoTwentyOfEightyRoundStatus.Settled}} AND (p.returned IS NULL OR coalesce(moved.credited, 0) <> p.returned))
-            OR (r.status = {{(short)KenoTwentyOfEightyRoundStatus.Voided}} AND coalesce(moved.credited, 0) <> p.stake)
-            OR (r.status NOT IN ({{(short)KenoTwentyOfEightyRoundStatus.Settled}}, {{(short)KenoTwentyOfEightyRoundStatus.Voided}})
-                AND (p.returned IS NOT NULL OR coalesce(moved.credited, 0) <> 0))
-         GROUP BY r.id
-         ORDER BY r.id
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT r.id AS subject,
+                       format('Keno 2415 round %s (#%s, status %s): %s players were not moved as their position says, the first is player %s',
+                              r.id, r.counter, r.status, count(*), min(p.player_id)) AS detail
+                  FROM game.keno_twenty_of_eighty_round AS r
+                  JOIN game.keno_twenty_of_eighty_round_player AS p ON p.round_id = r.id
+                  LEFT JOIN (SELECT t.reference_id AS round_id, a.owner_id AS player_id,
+                                    sum(e.amount) FILTER (WHERE e.amount > 0) AS credited,
+                                    sum(-e.amount) FILTER (WHERE e.amount < 0) AS debited
+                               FROM ledger.transaction AS t
+                               JOIN ledger.entry AS e ON e.transaction_id = t.id
+                               JOIN ledger.account AS a ON a.id = e.account_id
+                              WHERE t.reference_kind = {{LedgerReferenceKind.KenoTwentyOfEightyRound}}
+                                AND a.kind = {{(short)AccountKind.PlayerMain}}
+                              GROUP BY t.reference_id, a.owner_id) AS moved
+                         ON moved.round_id = r.id AND moved.player_id = p.player_id
+                 WHERE coalesce(moved.debited, 0) <> p.stake
+                    OR (r.status = {{(short)KenoTwentyOfEightyRoundStatus.Settled}} AND (p.returned IS NULL OR coalesce(moved.credited, 0) <> p.returned))
+                    OR (r.status = {{(short)KenoTwentyOfEightyRoundStatus.Voided}} AND coalesce(moved.credited, 0) <> p.stake)
+                    OR (r.status NOT IN ({{(short)KenoTwentyOfEightyRoundStatus.Settled}}, {{(short)KenoTwentyOfEightyRoundStatus.Voided}})
+                        AND (p.returned IS NOT NULL OR coalesce(moved.credited, 0) <> 0))
+                 GROUP BY r.id
+                UNION ALL
+                SELECT t.reference_id,
+                       format('Keno 2415 round %s%s: ledger transaction %s moves %s accounts that are none of its players'' main accounts, its escrow or the house''s capital, the first is account %s (kind %s, owner %s) by %s',
+                              t.reference_id, CASE WHEN r.id IS NULL THEN ' (no such round)' ELSE '' END, t.id, count(*),
+                              (array_agg(a.id ORDER BY a.id))[1], (array_agg(a.kind ORDER BY a.id))[1],
+                              (array_agg(a.owner_id ORDER BY a.id))[1], (array_agg(e.amount ORDER BY a.id))[1])
+                  FROM ledger.transaction AS t
+                  JOIN ledger.entry AS e ON e.transaction_id = t.id
+                  JOIN ledger.account AS a ON a.id = e.account_id
+                  LEFT JOIN game.keno_twenty_of_eighty_round AS r ON r.id = t.reference_id
+                 WHERE t.reference_kind = {{LedgerReferenceKind.KenoTwentyOfEightyRound}} AND t.created_at >= {{HouseFundWindowOpens}}
+                   AND (r.id IS NULL
+                        OR NOT (a.kind = {{(short)AccountKind.HouseCapital}}
+                                OR (a.kind = {{(short)AccountKind.KenoTwentyOfEightyRoundEscrow}} AND a.owner_id = r.id)
+                                OR (a.kind = {{(short)AccountKind.PlayerMain}}
+                                    AND EXISTS (SELECT 1
+                                                  FROM game.keno_twenty_of_eighty_round_player AS p
+                                                 WHERE p.round_id = r.id AND p.player_id = a.owner_id))))
+                 GROUP BY t.reference_id, r.id, t.id) AS v
+         ORDER BY v.subject
          LIMIT $1
         """;
 

@@ -8,6 +8,7 @@ using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
+using Platform.Ledger.Tests.Reconciliation;
 using Platform.Ledger.Tests.TaiXiu;
 using static Platform.Ledger.Tests.Outbox.OutboxTestSupport;
 
@@ -140,6 +141,80 @@ public sealed class KenoTwentyOfEightyReconciliationTests(PostgresFixture fixtur
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.KenoTwentyOfEightyRoundPaidEachPlayerItsReturn, played.Voided.Id);
     }
 
+    /// <summary>
+    /// A transaction under the settled round's reference that pays 1,000 of the house's capital to a player with no position in it: every
+    /// player of the round was moved as its position says, and only the other way — every account a round's transaction moves — sees it.
+    /// </summary>
+    [Fact]
+    public async Task A_round_transaction_paying_someone_with_no_position_in_the_round_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        var outsider = await played.World.Players.PlayerAsync(100_000, Ct);
+        var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+        await db.Ledger.PostAsync(RoundTransfer("reconcile:keno2415:outsider", house, outsider.Main, 1_000, played.Settled.Id), Ct);
+        var (reconciler, log) = CreateReconciler(db);
+
+        AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.KenoTwentyOfEightyRoundPaidEachPlayerItsReturn, played.Settled.Id);
+    }
+
+    /// <summary>
+    /// Another round's escrow moved under the settled round's reference: 1,000 of the house's capital into the refunded round's escrow
+    /// under ITS reference (what a round may do), then out again to the house under the settled round's. Every escrow is back where it was.
+    /// </summary>
+    [Fact]
+    public async Task A_round_transaction_moving_another_rounds_escrow_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+        var escrow = await db.Ledger.EnsureAccountAsync(AccountKind.KenoTwentyOfEightyRoundEscrow, played.Voided.Id, Ct);
+        await db.Ledger.PostAsync(RoundTransfer("reconcile:keno2415:escrow:in", house, escrow, 1_000, played.Voided.Id), Ct);
+        await db.Ledger.PostAsync(RoundTransfer("reconcile:keno2415:escrow:out", escrow, house, 1_000, played.Settled.Id), Ct);
+        var (reconciler, log) = CreateReconciler(db);
+
+        AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.KenoTwentyOfEightyRoundPaidEachPlayerItsReturn, played.Settled.Id);
+    }
+
+    /// <summary>
+    /// A transaction under the reference of a round that does not exist, parking 1,000 of the house's capital in that round's escrow: no
+    /// round reads that escrow, and its entries are the house's and the escrow of the round it names — only the round missing says so.
+    /// </summary>
+    [Fact]
+    public async Task A_round_transaction_naming_no_round_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        var missing = played.Live.Id + 1_000;
+        var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+        var escrow = await db.Ledger.EnsureAccountAsync(AccountKind.KenoTwentyOfEightyRoundEscrow, missing, Ct);
+        await db.Ledger.PostAsync(RoundTransfer("reconcile:keno2415:missing", house, escrow, 1_000, missing), Ct);
+        var (reconciler, log) = CreateReconciler(db);
+
+        AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.KenoTwentyOfEightyRoundPaidEachPlayerItsReturn, missing);
+    }
+
+    /// <summary>
+    /// The other way reads the window alone: the same payment to an outsider, made 3 hours ago, the last run completed a minute ago — its
+    /// window opens 2 hours and a minute back. Not reported: a run 3 hours ago read it.
+    /// </summary>
+    [Fact]
+    public async Task A_round_transaction_older_than_the_window_is_not_read_the_other_way()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        var outsider = await played.World.Players.PlayerAsync(100_000, Ct);
+        var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+        var posted = await db.Ledger.PostAsync(RoundTransfer("reconcile:keno2415:old", house, outsider.Main, 1_000, played.Settled.Id), Ct);
+        await RewriteAsync(db, $"UPDATE ledger.transaction SET created_at = created_at - interval '3 hours' WHERE id = {posted.TransactionId}");
+        await ReconcileRunRows.CompletedAsync(db, "1 minute");
+        var (reconciler, _) = CreateReconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+    }
+
     [Fact]
     public async Task A_round_still_live_long_after_it_was_due_to_settle_is_reported()
     {
@@ -178,6 +253,12 @@ public sealed class KenoTwentyOfEightyReconciliationTests(PostgresFixture fixtur
         await world.TakeAsync(live.Id, loser, TwentyOfEightyBetType.Gold, 1_000, Ct);
         return new Played(world, settled, voided, live, winner, loser);
     }
+
+    /// <summary>A transfer of <paramref name="amount"/> under the reference of round <paramref name="roundId"/>: one no round posts.</summary>
+    private static LedgerCommand RoundTransfer(string key, AccountId from, AccountId to, long amount, long roundId) =>
+        LedgerCommand.Create(
+            IdempotencyKey.From(key), TransactionKind.Transfer, [new Posting(from, -amount), new Posting(to, amount)],
+            new LedgerReference(LedgerReferenceKind.KenoTwentyOfEightyRound, roundId));
 
     /// <summary>Rewrites a row as the OWNER, the triggers off: damage no code path could do.</summary>
     private static async Task RewriteAsync(TestDatabase db, string statement)

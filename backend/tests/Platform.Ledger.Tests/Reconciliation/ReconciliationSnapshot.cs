@@ -316,7 +316,7 @@ f1c92464bf39 SELECT r.id,
 60017f564133 SELECT r.id,
 af528a4b31e9 SELECT r.id,
 800bf525a590 SELECT coalesce(p.round_id, s.round_id),
-61a7cb66ad50 SELECT r.id,
+6fdda09b3960 SELECT v.subject, v.detail, count(*) OVER ()
 cd10cba8299f SELECT r.id,
 9d1c69dc0ef9 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
 ad79fa874ad9 SELECT r.id,

@@ -573,7 +573,8 @@ public readonly record struct ReconciliationCheck
 
     /// <summary>
     /// The ledger moved each player of a Keno 2415 round as its rows say: debited all they staked; credited what the round stored for them (a
-    /// settled round its return, a refunded one the stake).
+    /// settled round its return, a refunded one the stake). And the other way, of the transactions made in the window: a round's transaction
+    /// moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
     /// </summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyRoundPaidEachPlayerItsReturn = new(nameof(KenoTwentyOfEightyRoundPaidEachPlayerItsReturn));
 
