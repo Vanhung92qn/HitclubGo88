@@ -26,7 +26,8 @@ public sealed class LobbyGoldenBoardStore(NpgsqlDataSource dataSource, ITaiXiuRa
 
     /// <summary>
     /// The board of the business day [<paramref name="dayStart"/>, <paramref name="dayEnd"/>): Tài Xỉu's ranking of it, and each real
-    /// player's net at every other game summed over the day — Tài Xỉu's own rounds are in its ranking already, never counted twice.
+    /// player's net at every other game summed over the day — Tài Xỉu's own rounds are in its ranking already, never counted twice, and
+    /// its jackpot shares are a line of their own (<see cref="GoldenBoard.TaiXiuJackpot"/>), never a second "Tài Xỉu" for one person.
     /// </summary>
     public async Task<IReadOnlyList<GoldenEntry>> BuildAsync(DateTimeOffset dayStart, DateTimeOffset dayEnd, CancellationToken cancellationToken)
     {
@@ -39,7 +40,7 @@ public sealed class LobbyGoldenBoardStore(NpgsqlDataSource dataSource, ITaiXiuRa
         foreach (var (playerId, name) in await PeopleAsync(cancellationToken).ConfigureAwait(false))
         {
             var rounds = await history.ReadRoundsAsync(playerId, dayStart, dayEnd, cancellationToken).ConfigureAwait(false);
-            foreach (var game in rounds.Where(round => round.Kind != LedgerReferenceKind.GameRound).GroupBy(round => round.Service, StringComparer.Ordinal))
+            foreach (var game in rounds.Where(round => round.Kind != LedgerReferenceKind.GameRound).GroupBy(BoardGame, StringComparer.Ordinal))
             {
                 var net = game.Sum(round => round.Net);
                 if (net > 0)
@@ -77,6 +78,10 @@ public sealed class LobbyGoldenBoardStore(NpgsqlDataSource dataSource, ITaiXiuRa
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
+
+    // A round's game on the board: its service, but a Tài Xỉu jackpot share's is its own — the ranking's line is "Tài Xỉu".
+    private static string BoardGame(DayRound round) =>
+        round.Kind == LedgerReferenceKind.JackpotPop && round.Service == GoldenBoard.TaiXiu ? GoldenBoard.TaiXiuJackpot : round.Service;
 
     // The real players (kind 1), never a test account: the people whose wins the board may name — in public, as Tài Xỉu's ranking does.
     private async Task<List<(long Id, string Name)>> PeopleAsync(CancellationToken cancellationToken)

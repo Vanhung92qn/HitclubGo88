@@ -90,32 +90,37 @@ public sealed class LobbyGoldenBoardTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_tai_xiu_pop_share_counts_on_the_board_as_tai_xiu_and_its_amount()
+    public async Task A_tai_xiu_pop_share_counts_on_the_board_as_its_jackpot_and_its_amount()
     {
         // The lane's finding (2026-12-18): the scan read a pop through the history popup's words, which name no Tài Xỉu pop (100) — a
-        // paid share of one threw, and the day had no board. A share is the pop's own ledger transaction, read with its game's service.
+        // paid share of one threw, and the day had no board. A share is the pop's own ledger transaction, read with its game's service,
+        // and on the board it is the jackpot's line, never "Tài Xỉu" (the lead, 2026-12-18).
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await (await SicboWorld.CreateAsync(db, Ct)).Players.PlayerAsync(1_000, Ct);
-        await using (var pop = db.Admin.CreateCommand(
-            $"""
-            INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, updated_at) VALUES (100, 1, 1, 0, now()) ON CONFLICT (game_id) DO NOTHING;
-            WITH popped AS (
-                INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
-                VALUES (100, 910001, 7, 1, now(), 'test', 2, now(), 3000000, ARRAY[6,6,6]::smallint[])
-                RETURNING id)
-            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet)
-            SELECT id, {player.Id}, 'n', 1000, 3000000, true FROM popped
-            """))
-        {
-            await pop.ExecuteNonQueryAsync(Ct);
-        }
-
-        Assert.NotNull(await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, 100, 910001, Ct));
+        await PayTaiXiuShareAsync(db, player.Id, 910001, 3_000_000);
         var now = new DateTimeOffset(DateTime.SpecifyKind(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"), DateTimeKind.Utc));
 
         var board = await new LobbyGoldenBoardStore(db.App, new TaiXiuRankingStore(db.App), new GameHistory(db.App))
             .BuildAsync(now - TimeSpan.FromHours(1), now + TimeSpan.FromHours(1), Ct);
-        Assert.Equal([new GoldenEntry($"name{player.Id}", GoldenBoard.TaiXiu, 3_000_000)], board);
+        Assert.Equal([new GoldenEntry($"name{player.Id}", GoldenBoard.TaiXiuJackpot, 3_000_000)], board);
+    }
+
+    [Fact]
+    public async Task A_tai_xiu_winner_paid_a_pop_share_is_two_lines_never_two_tai_xiu_ones()
+    {
+        // The ranking names the round's winner "ở Tài Xỉu"; the share they were paid is the jackpot's line beside it — one person, one
+        // line a game (the lead's d2, 2026-12-18).
+        await using var db = await fixture.CreateDatabaseAsync();
+        var day = await PlayAsync(db);
+        await PayTaiXiuShareAsync(db, day.Tai, 910002, 3_000_000);
+
+        var board = await new LobbyGoldenBoardStore(db.App, new TaiXiuRankingStore(db.App), new GameHistory(db.App))
+            .BuildAsync(Calendar.StartOf(day.Day), Calendar.StartOf(day.Day.AddDays(1)), Ct);
+        var tai = board.Where(entry => entry.Name == $"name{day.Tai}").ToArray();
+        Assert.Equal(
+            [(GoldenBoard.TaiXiuJackpot, 3_000_000L), (GoldenBoard.TaiXiu, 2_940L)],
+            tai.Select(entry => (entry.Game, entry.Amount)).ToArray());
+        Assert.Equal(board.Count, board.Select(entry => (entry.Name, entry.Game)).Distinct().Count());
     }
 
     [Fact]
@@ -216,6 +221,26 @@ public sealed class LobbyGoldenBoardTests(PostgresFixture fixture)
         }
 
         return new PlayedDay(Calendar.BusinessDayOf(DateTimeOffset.UtcNow), tai.Id, xiu.Id, winner.Id, net, tester.Id);
+    }
+
+    /// <summary>A Tài Xỉu pop (100) of round <paramref name="round"/> paying <paramref name="won"/> into the player's wallet, paid now.</summary>
+    private static async Task PayTaiXiuShareAsync(TestDatabase db, long playerId, long round, long won)
+    {
+        await using (var pop = db.Admin.CreateCommand(
+            $"""
+            INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, updated_at) VALUES (100, 1, 1, 0, now()) ON CONFLICT (game_id) DO NOTHING;
+            WITH popped AS (
+                INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+                VALUES (100, {round}, 7, 1, now(), 'test', 2, now(), {won}, ARRAY[6,6,6]::smallint[])
+                RETURNING id)
+            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet)
+            SELECT id, {playerId}, 'n', 1000, {won}, true FROM popped
+            """))
+        {
+            await pop.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.NotNull(await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, 100, round, Ct));
     }
 
     private static LobbyAutoNewsService Service(TestDatabase db, TimeProvider time, ITaiXiuRanking ranking) =>

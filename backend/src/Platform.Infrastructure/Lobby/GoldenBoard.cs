@@ -19,6 +19,12 @@ public static class GoldenBoard
     /// <summary>Tài Xỉu's name on the board — the history's "Dịch Vụ" for it too (HistoryRounds.ServiceOf(100)).</summary>
     public const string TaiXiu = "Tài Xỉu";
 
+    /// <summary>
+    /// A Tài Xỉu jackpot share's name on the board (the lead, 2026-12-18): never <see cref="TaiXiu"/>, which is its ranking's line — a
+    /// player the ranking names and a pop paid is two lines, each what its own board says (the ranking; the game's jackpot history).
+    /// </summary>
+    public const string TaiXiuJackpot = "Hũ Tài Xỉu";
+
     /// <summary>Rounds one ranking read adds, as the lobby's ranking reads them (MiniGameRanking.RoundsPerRead).</summary>
     public const int TaiXiuRoundsPerRead = 100;
 
