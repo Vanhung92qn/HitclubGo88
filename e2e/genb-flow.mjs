@@ -18,8 +18,8 @@
 //        it as for a kick (MiniGameNode.showPopupYouAreLogout: its t[2] is a string) — and MessageLogOut[2] its expiry words, which a kick
 //        never leaves; its OK reloads the site (currDomain): the login popup with its image
 //     8. condition 12: a stored session that ended, with a saved password and auto-login on: the session check 401, the session cleared,
-//        the loading scene's login buttons (not stuck behind its loading); "Đăng nhập" ⇒ the login popup with a captcha image, any login
-//        with the saved password answered 400 or 203
+//        the loading scene's login buttons (not stuck behind its loading); "Đăng nhập", pressed once the page holds the captcha check's
+//        answer as a player who waits for it ⇒ the login popup with a captcha image, any login with the saved password answered 400 or 203
 //     9. logged in again, then out from the user's popup: the socket's LogOut answered, /api/user/logout sent (the page's own navigation
 //        drops its answer), the login revoked as signed out
 //    10. sign-up while closed: the toast, no player made (COUNT unchanged)
@@ -272,6 +272,16 @@ function installHelpers() {
       return button ? this.press(button) : false;
     },
     pressAnywhere(handler) { return this.pressIn(this.scene(), handler); },
+    // The loading scene's "Đăng nhập", pressed as a player who waits for the page: only once the client holds the answer of
+    // /api/user/auth asking for a captcha (CaptchaManager.data.auth > 0, its needAuth; -1 before it is asked, 0 after a reset). A popup
+    // opened before decides once, at its start(), that it needs no captcha (PopupDangNhap.checkNeedShowCaptcha) and keeps no captcha box,
+    // and the button can be pressed about as the answer comes in (docs/cong/hitclub/VA-CLIENT.md, package X e2e).
+    pressLogin() {
+      const m = this.manager('CaptchaManager');
+      const auth = m && m.data ? m.data.auth : null;
+      if (!(auth > 0)) return { auth, pressed: false };
+      return { auth, pressed: this.pressAnywhere('onClickDangNhap') };
+    },
     logIn(username, password, captcha, autoLogin) {
       const p = this.live('PopupDangNhap');
       if (!p || !this.seen(p.node)) return 'no login popup';
@@ -979,21 +989,26 @@ async function signUpPopupWithImage(page) {
 
 // The login popup shown with a captcha image: the server's 200 x 50 PNG, as a texture from a data: URL. Shown by the client itself after
 // boot, or after a press of the loading scene's own login button when it waits for one.
-// The loading scene's button is pressed only once it is shown, again every 5 s while no popup is, as a player taps again.
+// The loading scene's button is pressed only once it is shown and the client holds the captcha check's answer (pressLogin: the page
+// waited for), again every 5 s while no popup is, as a player taps again. Each press is logged with the client's auth at that moment.
 async function loginPopupWithImage(page, timeoutMs, pressLogin) {
   const deadline = Date.now() + timeoutMs;
-  let pressed = 0;
+  const presses = [];
   let lastPress = 0;
+  let auth = null;
   for (;;) {
     const s = await page.evaluate(() => (window.__genb ? window.__genb.state() : null)).catch(() => null);
     const l = s?.login;
-    if (l?.seen && l.box && imageIsTheServers(l) && !l.loading) return { ok: true, pressed, state: s };
-    if (pressLogin && s && !l?.seen && Date.now() - lastPress > 5_000
-        && await page.evaluate(() => window.__genb.pressAnywhere('onClickDangNhap')).catch(() => false)) {
-      pressed += 1;
-      lastPress = Date.now();
+    if (l?.seen && l.box && imageIsTheServers(l) && !l.loading) return { ok: true, pressed: presses.length, presses, authLastSeen: auth, state: s };
+    if (pressLogin && s && !l?.seen && Date.now() - lastPress > 5_000) {
+      const tried = await page.evaluate(() => window.__genb.pressLogin()).catch(() => null);
+      if (tried) auth = tried.auth;
+      if (tried?.pressed) {
+        presses.push({ auth: tried.auth });
+        lastPress = Date.now();
+      }
     }
-    if (Date.now() > deadline) return { ok: false, pressed, state: s };
+    if (Date.now() > deadline) return { ok: false, pressed: presses.length, presses, authLastSeen: auth, state: s };
     await page.waitForTimeout(250);
   }
 }
@@ -1031,7 +1046,7 @@ async function closedPhase(browser, rec, shots) {
   // 1. Boot.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const profile = rec.profiles[0];
   const urls = [];
   const walk = (v) => (Array.isArray(v) ? v.forEach(walk) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : typeof v === 'string' && /^(https?|wss?):\/\//.test(v) && urls.push(v));
@@ -1158,15 +1173,16 @@ async function closedPhase(browser, rec, shots) {
   const okPressed = await page.evaluate(() => window.__genb.pressLogoutOk());
   const afterExpiry = await loginPopupWithImage(page, 60_000, true);
   rec.step('its OK: the site again, the login popup with a captcha image', okPressed === 'pressed' && afterExpiry.ok && imageIsTheServers(afterExpiry.state.login),
-    { ok: okPressed, login: afterExpiry.state?.login ?? null, scene: afterExpiry.state?.scene ?? null });
+    { ok: okPressed, presses: afterExpiry.presses, login: afterExpiry.state?.login ?? null, scene: afterExpiry.state?.scene ?? null });
 
   // 8. Condition 12: a stored session that ended, a saved password, auto-login on (what a build that saved passwords leaves —
   // RMCAutoSavePassword, PopupDangKy after a sign-up), reloaded on a phone. Hitclub's LoadingScene (patched source): the session check
   // answers 401 ⇒ resettoken clears the stored session and showLoginUi follows (LS:476-482); with no session left _showLoginUi goes to
   // loadPublicLobby, and with no public lobby to showUiLogin — the progress bar off, the login buttons on (LS:1069, :542-555). The player
   // presses "Đăng nhập": the captcha is always asked (needAuth), so onClickDangNhap turns auto-login off and shows the popup as it is (LS:584)
-  // — a login with the saved password, hidden behind a popup of scale 0, would come only before the captcha's answer is in, and the server
-  // asks for the captcha (code 400, auth 1). Either way the player must end on the popup with an image, not behind the loading.
+  // — a login with the saved password, hidden behind a popup of scale 0, would come only before the captcha's answer is in (the test presses
+  // after it, as every press of that button: pressLogin), and the server asks for the captcha (code 400, auth 1). Either way the player must
+  // end on the popup with an image, not behind the loading.
   mark = rec.rest.length;
   await page.evaluate(([u, p]) => {
     const [key, value] = JSON.parse(sessionStorage.getItem('__genbEndedSession') || '[null, null]');
@@ -1193,7 +1209,7 @@ async function closedPhase(browser, rec, shots) {
   await page.screenshot({ path: path.join(cfg.artifacts, shots.condition12) });
   rec.step('condition 12: "Đăng nhập" ⇒ the login popup with a captcha image; a saved-password login, if any, asked for the captcha',
     condition12.ok && imageIsTheServers(condition12.state.login) && autoLogins.every((r) => r.http === 200 && (r.code === 400 || r.code === 203)),
-    { autoLogins, autoLogin: condition12.state?.autoLogin ?? null, login: condition12.state?.login ?? null, scene: condition12.state?.scene ?? null });
+    { autoLogins, presses: condition12.presses, autoLogin: condition12.state?.autoLogin ?? null, login: condition12.state?.login ?? null, scene: condition12.state?.scene ?? null });
 
   // 9. Logged in again, then out from the user's popup: its OK sends the socket's LogOut [2,"Simms"] (PopupUserInfo.onBtnLogoutClicked,
   // CGR:55-58); the answer [2,true,0] runs onWSCardLogOut, which POSTs logout_url and, logged out from the UI, sets location.href to
@@ -1217,7 +1233,7 @@ async function closedPhase(browser, rec, shots) {
   const backToLogin = await loginPopupWithImage(page, 60_000, true);
   rec.step('logged out from the user\'s popup: LogOut on the card socket answered, /api/user/logout sent, the login revoked as signed out, the login popup',
     Boolean(logOutSent) && logOutAnswered?.frame?.[1] === true && Boolean(logoutAsked) && Boolean(revoked) && backToLogin.ok,
-    { taps, logOut: logOutAnswered?.frame ?? null, logoutAsked: Boolean(logoutAsked), revoked: Boolean(revoked) });
+    { taps, logOut: logOutAnswered?.frame ?? null, logoutAsked: Boolean(logoutAsked), revoked: Boolean(revoked), presses: backToLogin.presses });
 
   // 10. Sign-up while closed.
   const count = players();
@@ -1245,7 +1261,7 @@ async function openPhase(browser, rec, shots) {
   await watchPage(context, page, rec);
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { login: booted.state?.login ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { presses: booted.presses, login: booted.state?.login ?? null });
 
   const signupShown = await signUpPopupWithImage(page);
   const opened = signupShown.taps;
@@ -1302,7 +1318,7 @@ async function cardsPhase(browser, rec, shots) {
   // 1. In, with auto-login on: the reload of step 5 comes back through the session check, as a player's page does.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
@@ -1561,7 +1577,7 @@ async function tienLenCardsPhase(browser, rec, shots) {
   // 1. In, with auto-login on.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
@@ -1862,7 +1878,7 @@ async function pokerCardsPhase(browser, rec, shots) {
   // 1. In, the tile, the room list.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, before.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: before });
@@ -2181,7 +2197,7 @@ async function pokerServedPhase(browser, rec, shots) {
   // 1. The page booted to its login popup.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
 
   // 2. The page's account and two others at a round of 6 on node's sockets.
   const sockets = {};
@@ -2417,7 +2433,7 @@ async function fishIn(browser, rec, shots) {
   // 1. In.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, false);
   const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore });
@@ -2923,7 +2939,7 @@ async function tienLenFourPhase(browser, rec, shots) {
   // 1. In, the game's tile, its room list (as tienLenCardsPhase).
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const ledgerBefore = ledger(cfg.username);
   const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);

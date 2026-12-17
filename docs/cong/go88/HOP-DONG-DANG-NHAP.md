@@ -574,7 +574,9 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
      công khai ⇒ `showUiLogin`: tắt thanh tải, hiện các nút đăng nhập ([H] LS:476-482, 1069, 542-555);
    - người chơi bấm "Đăng nhập": captcha luôn bị đòi (`needAuth`) nên `onClickDangNhap` tắt `isAutoLogin` và hiện popup như thường, có
      ảnh ([H] LS:584);
-   - lần đăng nhập ẩn bằng mật khẩu đã lưu chỉ xảy ra nếu bấm trước khi trả lời `auth` về; khi đó server trả 400 `auth: 1`.
+   - lần đăng nhập ẩn bằng mật khẩu đã lưu chỉ xảy ra nếu bấm trước khi trả lời `auth` về; khi đó server trả 400 `auth: 1`. e2e bấm như
+     người chơi chờ trang tải xong: chỉ khi `CaptchaManager.data.auth > 0` (giá trị đầu là -1), nên không đi nhánh này; mỗi lần bấm ghi
+     `auth` lúc bấm (lead gốc, 17/12).
    Client chỉ lưu mật khẩu khi profile có `autoSavePassWordConfig.allowSave` và máy không phải trình duyệt máy tính
    (`T607/RMCAutoSavePassword.ts`); profile của ta không gửi khoá đó, nên bước 8 tự đặt sẵn localStorage như một bản build từng lưu mật khẩu.
 2. Tiêu captcha thất bại (lạ, hết hạn, đã dùng) hoặc đáp án sai ⇒ `code: 203, message: "Mã xác thực không đúng"`. Client xin captcha mới,

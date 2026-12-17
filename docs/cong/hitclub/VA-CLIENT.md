@@ -1024,7 +1024,30 @@ e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=ca
     rồi tự hiện ô captcha (`T619/PopupDangNhap.ts:531-532`; [`../go88/HOP-DONG-DANG-NHAP.md`](../go88/HOP-DONG-DANG-NHAP.md) mục 2.7,
     "Đăng nhập" bước 1);
   - đo bằng đầu dò tạm trong `genb-flow.mjs` (liệt kê mọi popup; giờ bấm), rồi khôi phục đúng từng byte.
-  Việc sửa e2e (chỉ bấm sau khi client có `auth`, hoặc đọc popup mới nhất) để lead gốc quyết.
+  Sửa e2e (lead gốc chọn A, 17/12; commit riêng trên `client/goi-x`): `genb-flow.mjs` chỉ bấm "Đăng nhập" của màn tải khi client đã có
+  trả lời `/api/user/auth` đòi captcha (`CaptchaManager.data.auth > 0`, như `needAuth`), như người chơi chờ trang tải xong; mỗi lần bấm ghi
+  `auth` lúc bấm (`presses` trong chi tiết bước). Mọi chỗ gọi hàm đó theo: bảy bước boot, boot của pha `open`, và ba bước của pha `closed`
+  (sau 105, điều kiện 12, sau đăng xuất).
+  - Điều kiện là `> 0`, không `≠ 0`: `auth` bắt đầu ở -1, chưa hỏi (`T024/CaptchaManager.ts:21`); 0 sau `reset()` hay `logOut()`.
+  - `hitclub-1712`, pha `fish`, 12 lượt: 12 PASS, mỗi lượt đúng một lần bấm, lúc `auth` 1. Thêm một lượt thử trước đó: PASS.
+  - Đột biến, bằng bản sao tạm của `genb-flow.mjs` (khôi phục đúng từng byte sau mỗi lượt):
+    - bỏ chờ, trả lời `/api/user/auth` chậm 2 s (route Playwright): ĐỎ ở boot; lần bấm đầu lúc `auth` -1, 29 lần bấm, popup đầu không có ô
+      captcha (ảnh 2×2), đúng dạng ba lượt đỏ ở trên;
+    - giữ chờ, cùng độ chậm 2 s: PASS, một lần bấm, lúc `auth` 1;
+    - bỏ chờ, không làm chậm, 4 lượt: 4 PASS. Hai lượt bấm lúc `auth` -1 mà vẫn qua: popup quyết định ở `start()`, một khung sau lần bấm,
+      và trả lời kịp về trước đó. Đua tự nhiên hiếm, nên phép đột biến dùng độ chậm.
+  - Go88 `go88-1712`, pha `fish`: PASS, một lần bấm, `auth` 1.
+  - Pha `closed` + `open`: `open` PASS ở mọi lượt. `closed` với bản sửa: Hitclub 2/4, Go88 1/2 PASS; ở mọi lượt PASS, bốn chỗ gọi (boot, sau
+    105, điều kiện 12, sau đăng xuất) mỗi chỗ một lần bấm, lúc `auth` 1. Các lượt đỏ đều ở bước 7 ("the login past its lifetime"), trước mọi
+    chỗ gọi của bản sửa.
+    - Đối chứng, `genb-flow.mjs` của HEAD, cùng lệnh, Hitclub 8 lượt: 3 PASS; 3 ĐỎ ở bước 7 như trên; 1 ĐỎ ở bước "its OK…" (chỗ gọi sau
+      105, popup ảnh 2×2) và 1 ĐỎ ở boot (29 lần bấm, ảnh 2×2). Hai lượt cuối là đúng cuộc đua bản sửa chữa.
+    - Cơ chế bước 7 đỏ, đọc từ các khung đã ghi: sau khi tải lại trang, socket `/ws/live` (MiniGame2) mở khoảng 5 s sau socket card, gần
+      đúng lúc bước 6 thấy sảnh. Hitclub: e2e cho phiên hết hạn trong DB trước khi LogIn của `/ws/live` tới ⇒ server trả `[1,false,105]`
+      cho LogIn đó, client đóng cả ba socket trước khi lượt quét gửi 105 lên card và mini. Go88: lượt quét gửi 105 lên live và mini trước,
+      client đóng cả ba socket sau 17 ms, card chưa kịp nhận.
+    - Không do gói X hay bản sửa: sau khi tải lại, trang không còn gì của lúc boot. Từng gặp ở làn khác (`../../NHAT-KY.md`, mục "Dưới tải,
+      bước "the login past its lifetime"…"). Việc sửa bước 7 để lead gốc quyết.
 - Ảnh: bàn `H:\clients\_anh-preview\goi-x\hit-1712-e2e-fish-desk.png` (số dư 4,999,000 = 5 000 000 − 2 500 + 1 500); lượt boot đỏ
   `hit-1712-e2e-boot-hai-popup.png`.
 

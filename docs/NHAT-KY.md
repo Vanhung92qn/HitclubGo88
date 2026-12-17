@@ -3239,6 +3239,28 @@ Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gó
   sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
   migration sau đổi thứ đối soát thấy: lúc đó đo lại.
 
+## 2026-12-17 — e2e đời B: bấm "Đăng nhập" của màn tải chỉ khi client đã có trả lời captcha (nhánh `client/goi-x`, lead gốc chọn A)
+
+- **Việc gì:** `e2e/genb-flow.mjs` bấm nút "Đăng nhập" của màn tải chỉ khi `CaptchaManager.data.auth > 0`, như người chơi chờ trang tải
+  xong, và ghi `auth` mỗi lần bấm. Sửa ba lượt đỏ ở bước boot của Hitclub (mục dưới, "Cạm bẫy"). Không đổi nghiệp vụ, chỉ e2e.
+- **Tệp chính:** `e2e/genb-flow.mjs` (`__genb.pressLogin`, `loginPopupWithImage`, chi tiết các bước gọi nó); `cong/hitclub/VA-CLIENT.md`
+  (đoạn e2e của gói X: số lượt, đột biến); `cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.7 (điều kiện 12).
+- **Kết quả:**
+  - `hitclub-1712`, pha `fish`: 12/12 PASS, mỗi lượt một lần bấm lúc `auth` 1. Go88 `fish`: PASS.
+  - Đột biến bỏ chờ, ép bằng trả lời `/api/user/auth` chậm 2 s: ĐỎ ở boot, lần bấm đầu lúc `auth` -1. Bản sửa với cùng độ chậm: PASS.
+  - Pha `closed`, bản sửa: 3/6 PASS (Hitclub 2/4, Go88 1/2); ở các lượt PASS, mỗi chỗ gọi một lần bấm lúc `auth` 1. Ba lượt đỏ đều ở
+    bước 7, trước các chỗ gọi của bản sửa.
+  - Đối chứng, pha `closed` với `genb-flow.mjs` của HEAD, Hitclub 8 lượt: 3 PASS, 3 ĐỎ ở bước 7, 1 ĐỎ ở chỗ gọi sau 105 (popup ảnh 2×2),
+    1 ĐỎ ở boot (29 lần bấm). Hai lượt cuối là đúng cuộc đua bản sửa chữa.
+- **Cạm bẫy:**
+  - Lead viết "auth ≠ 0". `auth` bắt đầu ở -1 (`T024/CaptchaManager.ts:21`), nên "≠ 0" không chờ lúc boot. Dùng `> 0`, đúng `needAuth()`.
+  - Lần bấm lúc `auth` -1 không chắc gây đỏ: popup quyết định có ô captcha ở `start()`, một khung sau lần bấm. Bỏ chờ mà không làm chậm,
+    4 lượt PASS cả 4 (hai lượt bấm lúc -1). Nên phép đột biến ép bằng độ chậm, không chờ đua tự nhiên.
+  - Cùng hình dạng, chưa sửa (tệp của làn khác, đã báo lead): `e2e/genb-txmd5-flow.mjs:275`, `e2e/genb-bigslot-flow.mjs:327` bấm ngay khi
+    nút hiện, và chỉ đòi có token captcha, không đòi ô captcha.
+  - Bước 7 của pha `closed` đua với socket `/ws/live` mở sau khi tải lại trang (cơ chế ở `cong/hitclub/VA-CLIENT.md`, đoạn e2e). Chưa sửa,
+    chờ lead.
+
 ## 2026-12-17 — Client gói X 3.27: build ứng viên Go88 `cea147504` và Hitclub `7800956ec`, kiểm sau build, e2e Bắn Cá bản phát hành (nhánh `client/goi-x`)
 
 Phiếu `client-goi-x-327`: mỗi cổng một bản build mang mọi vá "Chờ gói" của `VA-CLIENT.md`, cùng X1 (frame ô sảnh) và X2 (VL-2, Liêng
@@ -3284,7 +3306,7 @@ Phiếu `client-goi-x-327`: mỗi cổng một bản build mang mọi vá "Chờ
     - Cơ chế: mỗi lần bấm "Đăng nhập" là một `PopupDangNhap` mới. Popup mở trước khi client lưu trả lời `/api/user/auth` thì không có ô
       captcha. Nút bấm được gần như cùng lúc trả lời về (đo −26…+150 ms).
     - Khi đó `live()` của e2e luôn đọc popup đầu, nên bước không bao giờ thấy captcha.
-    - Mã client liên quan không đổi từ `7c84fc633`. Chưa sửa e2e, chờ lead.
+    - Mã client liên quan không đổi từ `7c84fc633`. Sửa e2e ở mục trên (lead gốc chọn A).
   - Hai cách lưu kết quả khác nhau: thư mục `scratch` lưu giá trị trần, `run-page.mjs` lưu dưới khoá `__…Out`. So bằng phán quyết, không
     so thô.
   - Lỗi ngoài phép đo, có cả ở đối chứng: `configJackpotsNode` null; `"not found" is not valid JSON` (máy chủ tĩnh trả 404). Riêng Go88
