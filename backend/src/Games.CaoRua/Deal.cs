@@ -161,6 +161,61 @@ public sealed class Deal
         return new Deal(chosen, rest);
     }
 
+    /// <summary>
+    /// A deal in which the seat of <paramref name="chosen"/> holds its three cards, and everything else is drawn from
+    /// <paramref name="source"/> as <see cref="Shuffle"/> draws a deal: the three cards in a shuffled order (2 choices); the rest of
+    /// the deck shuffled (48 choices) and dealt to the other seats in the deal's order, so that the k-th other seat by ascending
+    /// seat (from 0) takes cards 3k, 3k + 1 and 3k + 2 of it; what is left is the stock, in that order. This is the admin's named
+    /// hand BUILT for its seat (contract §16 R8), for a hand too rare for drawn deals to find: a given seat is dealt J♥ Q♥ K♥ once
+    /// in 22,100 deals.
+    /// </summary>
+    /// <param name="seats">Every seat of the round, the chosen one among them.</param>
+    public static Deal Around(IReadOnlyCollection<int> seats, SeatHand chosen, IShuffleSource source)
+    {
+        ArgumentNullException.ThrowIfNull(seats);
+        ArgumentNullException.ThrowIfNull(source);
+        if (seats.Count is < MinimumPlayers or > MaximumPlayers)
+        {
+            throw new ArgumentException($"A round has {MinimumPlayers} to {MaximumPlayers} players, not {seats.Count}.", nameof(seats));
+        }
+
+        if (seats.Distinct().Count() != seats.Count)
+        {
+            throw new ArgumentException("A seat is given twice.", nameof(seats));
+        }
+
+        if (!seats.Contains(chosen.Seat))
+        {
+            throw new ArgumentException($"Seat {chosen.Seat} is not in the round.", nameof(chosen));
+        }
+
+        if (chosen.Cards.IsDefault || chosen.Cards.Length != HandSize)
+        {
+            throw new ArgumentException($"Seat {chosen.Seat} holds {(chosen.Cards.IsDefault ? 0 : chosen.Cards.Length)} cards, not {HandSize}.", nameof(chosen));
+        }
+
+        var own = chosen.Cards.ToArray();
+        Mix(own, source);
+        var taken = new bool[Card.DeckSize];
+        foreach (var card in own)
+        {
+            taken[card.Code] = true;
+        }
+
+        var rest = Enumerable.Range(0, Card.DeckSize).Where(code => !taken[code]).Select(code => new Card(code)).ToArray();
+        Mix(rest, source);
+        var others = seats.Where(seat => seat != chosen.Seat).Order().ToArray();
+        var hands = new SeatHand[others.Length + 1];
+        hands[0] = new SeatHand(chosen.Seat, [.. own]);
+        for (var k = 0; k < others.Length; k++)
+        {
+            hands[k + 1] = new SeatHand(others[k], [.. rest.AsSpan(k * HandSize, HandSize)]);
+        }
+
+        // The constructor holds the rest: a card given twice, a seat given twice, a deck not whole.
+        return new Deal(hands, rest.AsSpan(others.Length * HandSize).ToArray());
+    }
+
     private static void Mix(Card[] cards, IShuffleSource source)
     {
         for (var last = cards.Length - 1; last > 0; last--)

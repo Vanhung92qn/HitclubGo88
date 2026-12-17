@@ -118,7 +118,10 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
     /// <summary>The strongest or the weakest of this many deals for a set hand.</summary>
     public const int SetHandCandidates = 200;
 
-    /// <summary>A named hand is looked for among this many deals; none of them has it: the strongest of the first <see cref="SetHandCandidates"/>.</summary>
+    /// <summary>
+    /// A named hand is looked for among this many deals; none of them has it: the strongest of the first <see cref="SetHandCandidates"/>.
+    /// A hand the game builds (<see cref="ISteerableDeal.DrawHolding"/>) is not looked for: <see cref="SetHandCandidates"/> built deals at most.
+    /// </summary>
     public const int NamedCandidates = 20_000;
 
     private const int Percent = 100;
@@ -379,11 +382,17 @@ internal static class DealChoice
     /// <summary>
     /// The first deal of <paramref name="candidates"/> that gives the seat at <paramref name="target"/> the named hand and
     /// leaves it the strongest of the table; else the first that gives it the hand at all; else — the hand was never
-    /// dealt — the strongest for that seat among the first <paramref name="fallback"/> (not reached).
+    /// dealt — the strongest for that seat among the first <paramref name="fallback"/> (not reached). A hand the game BUILDS
+    /// (<see cref="ISteerableDeal.DrawHolding"/>) is not looked for: <see cref="Built"/>.
     /// </summary>
     public static Chosen Named(ISteerableDeal game, DealRequest request, IRandomSource random, int target, string named, int candidates, int fallback)
     {
         var seat = request.Seats[target].Seat;
+        if (game.DrawHolding(request, random, seat, named) is { } built)
+        {
+            return Built(game, request, random, target, named, built, fallback);
+        }
+
         var strongest = new Extreme(game, request, target, strongest: true);
         Chosen? found = null;
         for (var drawn = 1; drawn <= candidates; drawn++)
@@ -409,6 +418,40 @@ internal static class DealChoice
         }
 
         return found is not null ? found with { Candidates = candidates } : strongest.Best(candidates) with { Reached = false };
+    }
+
+    /// <summary>
+    /// A named hand the game builds, <paramref name="first"/> the first deal it built: the first of <paramref name="candidates"/>
+    /// built deals that leaves the seat at <paramref name="target"/> the strongest of the table, else the first built — as
+    /// <see cref="Named"/> chooses among the deals that hold the hand. A built deal that does not hold it is the game's fault:
+    /// it throws, and the round is dealt the plain way (a lever is no brake).
+    /// </summary>
+    private static Chosen Built(ISteerableDeal game, DealRequest request, IRandomSource random, int target, string named, object first, int candidates)
+    {
+        var seat = request.Seats[target].Seat;
+        var deal = first;
+        Chosen? found = null;
+        for (var drawn = 1; ; drawn++)
+        {
+            if (!game.Holds(deal, seat, named))
+            {
+                throw new InvalidOperationException($"A deal built to hold {named} does not hold it.");
+            }
+
+            var strengths = StrengthsOf(game, deal, request.Seats);
+            if (IsAlone(strengths, target, strongest: true))
+            {
+                return new Chosen(deal, drawn, Reached: true, strengths);
+            }
+
+            found ??= new Chosen(deal, drawn, Reached: true, strengths);
+            if (drawn >= candidates)
+            {
+                return found with { Candidates = candidates };
+            }
+
+            deal = game.DrawHolding(request, random, seat, named) ?? throw new InvalidOperationException($"A game built {named} once, then not.");
+        }
     }
 
     private static ImmutableArray<long> StrengthsOf(ISteerableDeal game, object deal, ImmutableArray<DealtSeat> seats)

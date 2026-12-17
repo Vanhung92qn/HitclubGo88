@@ -42,6 +42,9 @@ internal sealed class CaoRuaGame : ITableGame, ISteerableDeal
     private const long WinnerFloor = 1_000_000;
     private const long PerRank = 100;
 
+    /// <summary>J♥ Q♥ K♥, the hand <see cref="DrawHolding"/> builds.</summary>
+    private static readonly ImmutableArray<Card> JqkHearts = [.. RoundOutcome.JqkHeartsCodes.Select(code => new Card(code))];
+
     /// <summary>One size: nine seats (TaoBanViewController.ts:102-107; contract §1).</summary>
     private static readonly int[] TableSizes = [CaoRuaRules.Deal.MaximumPlayers];
 
@@ -116,6 +119,21 @@ internal sealed class CaoRuaGame : ITableGame, ISteerableDeal
         var outcome = RoundOutcome.Of((CaoRuaRules.Deal)drawn);
         var rounds = outcome.ExtraRounds.Count(round => round.Any(draw => draw.Seat == seat));
         return (outcome.Winners.Contains(seat) ? WinnerFloor : 0) + (outcome.ScoreOf(seat).Rank * PerRank) + rounds;
+    }
+
+    /// <summary>
+    /// J♥ Q♥ K♥ BUILT for the seat (<see cref="CaoRuaRules.Deal.Around"/>; the lead's choice C, 2026-12-17): a given seat is dealt it
+    /// once in 22,100 deals, and the frame's 20,000 drawn deals would miss it four times in ten. Every other card is drawn from the
+    /// frame's source, as a deal's are. Null for Ba Tây, which a seat is dealt about once in a hundred deals: the frame finds it
+    /// among the deals it draws.
+    /// </summary>
+    public object? DrawHolding(DealRequest request, IRandomSource random, int seat, string named)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(random);
+        return named == JqkHeartsHand
+            ? CaoRuaRules.Deal.Around([.. request.Seats.Select(dealt => dealt.Seat)], new SeatHand(seat, JqkHearts), new Shuffle(random))
+            : null;
     }
 
     public bool Holds(object drawn, int seat, string named)

@@ -171,6 +171,63 @@ public sealed class TableDealerTests
     }
 
     [Fact]
+    public void A_game_that_builds_no_named_hand_has_it_looked_for_among_the_deals_it_draws_as_before()
+    {
+        // StrengthGame builds nothing: the seam's default answers null, and the frame draws its deals — all 20,000 of them when none
+        // holds the hand, as it always has.
+        var game = new StrengthGame { LuckyEver = false };
+        Assert.Null(((ISteerableDeal)game).DrawHolding(TwoSeats, new SeededRandom(1), 0, StrengthGame.Lucky));
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(17, 101, SetHandKind.Named, StrengthGame.Lucky)));
+
+        new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 14, TwoSeats, new SeededRandom(11));
+
+        Assert.Equal(TableDealer.NamedCandidates, game.Draws);
+        Assert.True(levers.Steered.Single() is { Goal: "named:lucky", Reached: false, Candidates: TableDealer.NamedCandidates });
+    }
+
+    [Fact]
+    public void A_named_hand_the_game_builds_is_never_looked_for_and_the_first_build_with_its_seat_on_top_is_played()
+    {
+        // The first build gives seat 0 the hand under seat 2's 9,000; the second puts it on top: the second is played, nothing drawn.
+        var game = new BuildingGame(Lucky(5_007, 9_000), Lucky(8_007, 1_000), Lucky(9_007, 1_000));
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(18, 101, SetHandKind.Named, StrengthGame.Lucky)));
+
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 15, TwoSeats, new SeededRandom(12));
+
+        Assert.Equal([8_007, 1_000], round.Strengths);
+        Assert.Equal((2, 0, 0), (game.Built, game.Draws, game.Deals));
+        Assert.True(levers.Steered.Single() is { Lever: DealLever.SetHand, Goal: "named:lucky", Reached: true, Candidates: 2, SetHand.Id: 18 });
+    }
+
+    [Fact]
+    public void A_named_hand_the_game_builds_never_on_top_is_its_first_build()
+    {
+        var game = new BuildingGame(Lucky(5_007, 9_000), Lucky(6_007, 9_000));
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(19, 101, SetHandKind.Named, StrengthGame.Lucky)));
+
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 16, TwoSeats, new SeededRandom(13));
+
+        Assert.Equal([5_007, 9_000], round.Strengths);
+        Assert.Equal((TableDealer.SetHandCandidates, 0), (game.Built, game.Draws));
+        Assert.True(levers.Steered.Single() is { Goal: "named:lucky", Reached: true, Candidates: TableDealer.SetHandCandidates });
+    }
+
+    [Fact]
+    public void A_built_deal_without_its_named_hand_deals_the_games_own_round_and_steers_nothing()
+    {
+        // The game's fault: the frame does not play a deal that does not hold what the admin asked; the plain deal, as any steering
+        // that throws.
+        var game = new BuildingGame(Lucky(5_000, 1_000));
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(20, 101, SetHandKind.Named, StrengthGame.Lucky)));
+
+        var round = new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 17, TwoSeats, new SeededRandom(14));
+
+        Assert.IsType<StrengthRound>(round);
+        Assert.Equal((1, 1), (game.Built, game.Deals));
+        Assert.Empty(levers.Steered);
+    }
+
+    [Fact]
     public void A_set_hand_comes_before_the_bias()
     {
         var game = new StrengthGame();
@@ -450,8 +507,13 @@ public sealed class TableDealerTests
 
         public JsonArray Snapshot(TableSnapshot table) => [];
 
-        public object Draw(DealRequest request, IRandomSource random) =>
-            request.Seats.ToDictionary(dealt => dealt.Seat, _ => (long)random.NextBelow(1_000_000));
+        public int Draws { get; private set; }
+
+        public object Draw(DealRequest request, IRandomSource random)
+        {
+            Draws++;
+            return request.Seats.ToDictionary(dealt => dealt.Seat, _ => (long)random.NextBelow(1_000_000));
+        }
 
         public long Strength(object drawn, int seat) =>
             StrengthThrows ? throw new InvalidOperationException("A game's strength that breaks.") : ((Dictionary<int, long>)drawn)[seat];
@@ -460,5 +522,46 @@ public sealed class TableDealerTests
 
         public ITableRound Round(DealRequest request, object drawn) =>
             new StrengthRound([.. request.Seats.Select(dealt => ((Dictionary<int, long>)drawn)[dealt.Seat])]);
+    }
+
+    // A deal of TwoSeats: seat 0's strength, then seat 2's.
+    private static Dictionary<int, long> Lucky(long first, long second) => new() { [0] = first, [2] = second };
+
+    /// <summary>A <see cref="StrengthGame"/> that BUILDS its named hand: each build the next of <paramref name="builds"/>, the last one again and again.</summary>
+    private sealed class BuildingGame(params Dictionary<int, long>[] builds) : ITableGame, ISteerableDeal
+    {
+        private readonly StrengthGame _game = new();
+
+        public int Built { get; private set; }
+
+        public int Draws => _game.Draws;
+
+        public int Deals => _game.Deals;
+
+        public int GameId => _game.GameId;
+
+        public TableRules Rules => _game.Rules;
+
+        public IReadOnlySet<long> RoomCommands => _game.RoomCommands;
+
+        public ImmutableArray<string> NamedHands => _game.NamedHands;
+
+        public long HoldFor(long stake, int dealt) => _game.HoldFor(stake, dealt);
+
+        public string ParametersOf(DealRequest request) => _game.ParametersOf(request);
+
+        public ITableRound Deal(DealRequest request, IRandomSource random) => _game.Deal(request, random);
+
+        public JsonArray Snapshot(TableSnapshot table) => _game.Snapshot(table);
+
+        public object Draw(DealRequest request, IRandomSource random) => _game.Draw(request, random);
+
+        public long Strength(object drawn, int seat) => _game.Strength(drawn, seat);
+
+        public bool Holds(object drawn, int seat, string named) => _game.Holds(drawn, seat, named);
+
+        public ITableRound Round(DealRequest request, object drawn) => _game.Round(request, drawn);
+
+        public object? DrawHolding(DealRequest request, IRandomSource random, int seat, string named) => builds[Math.Min(Built++, builds.Length - 1)];
     }
 }

@@ -348,7 +348,8 @@ Catte C0–C11. **Trình tự (lead 2026-12-17)**: R0 thiết kế B1 (§18) →
 Chạy kiểm: build `dotnet build Platform.slnx --no-incremental -nodeReuse:false`, rồi `dotnet test --project tests/<P> --no-build --
 --filter-class "*CaoRua*"` + Architecture + Composition + `*Reconcil*` + test migration.
 
-Khung bàn chung đổi đúng một chỗ: chân nhà trả (§18, H1–H3).
+Khung bàn chung đổi hai chỗ: chân nhà trả (§18, H1–H3) và móc dựng bài đích danh của người chia (Q13; mặc định không dựng ⇒ mọi game khác
+đi đúng lối cũ).
 
 ## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
@@ -366,6 +367,7 @@ Khung bàn chung đổi đúng một chỗ: chân nhà trả (§18, H1–H3).
 | Q10 | Danh sách | Duyệt: `EveryStake`, chỉ bàn 9 ghế |
 | Q11 | `1504` | Duyệt: chỉ lá mới; không mã mới thì im lặng; mã lạ thì từ chối |
 | Q12 | `202` pha kết quả | Duyệt: `gS` 5 + `fi` (`acps` rỗng) |
+| Q13 | Set `named:jqk_hearts`: một ghế cho trước có J♥Q♥K♥ một lần trong 22.100 ván, người chia dò 20.000 ván rút (`TableDealer.NamedCandidates`) ⇒ trúng ~60 %. Giữ (A), nâng số ván dò (B), hay để game dựng bài (C)? | **C** (lead, 17/12), kèm điều kiện: móc TUỲ CHỌN trong `ISteerableDeal` (`DrawHolding`, mặc định `null` ⇒ dò như cũ), game khác không đổi byte nào (golden và bài Catte, Sâm, Phỏm, Liêng, Xì Tố xanh, không ghi lại); ván dựng là hoán vị đủ 52 lá, ghế được set có đúng J♥Q♥K♥, phần còn lại xáo bằng nguồn ngẫu nhiên mật mã của bàn (`Deal.Around`); chỉ dùng khi admin ĐÃ set. Ba Tây (~1 % mỗi ván) vẫn dò. Đo: 1.000 lần set, 2–9 ghế, trúng 1.000; đột biến móc trả `null` ⇒ 586/1.000 |
 
 Số: V761 + EF 20261222110000 đúng dải (§16 dùng V761–V763, EF …110000–…130000, cùng dải). `BaseStreamSwitches` theo thứ tự gộp (Bát Môn gộp
 trước).

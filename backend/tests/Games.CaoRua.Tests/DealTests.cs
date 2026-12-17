@@ -75,4 +75,62 @@ public sealed class DealTests
         Assert.Equal(46, deal.Stock.Length);
         Assert.DoesNotContain(deal.Stock, card => H("Jh Qh Kh 9s 9c 9d").Contains(card));
     }
+
+    [Fact]
+    public void A_deal_around_a_chosen_hand_draws_50_choices_and_deals_the_rest_as_a_shuffle_does()
+    {
+        var source = new ScriptedShuffleSource(bound => bound / 3);
+        var deal = Deal.Around([7, 2, 5], new SeatHand(5, H("Jh Qh Kh")), source);
+
+        // Two choices order the chosen hand, 48 shuffle the 49 cards left.
+        Assert.Equal([3, 2, .. Enumerable.Range(2, 48).Reverse()], source.Bounds);
+        Assert.Equal([2, 5, 7], deal.Hands.Select(hand => hand.Seat));
+        Assert.Equal(H("Jh Qh Kh").Select(card => card.Code).Order(), deal.HandOf(5).Select(card => card.Code).Order());
+        Assert.Equal(Card.DeckSize - 9, deal.Stock.Length);
+
+        // The rest dealt in the deal's order: seat 2 takes its first three cards, seat 7 the next three, the stock the others.
+        var rest = deal.HandOf(2).Concat(deal.HandOf(7)).Concat(deal.Stock).ToArray();
+        Assert.Equal(Enumerable.Range(0, Card.DeckSize).Except(H("Jh Qh Kh").Select(card => card.Code)), rest.Select(card => card.Code).Order());
+        var again = Deal.Around([2, 5, 7], new SeatHand(5, H("Jh Qh Kh")), new ScriptedShuffleSource(bound => bound / 3));
+        Assert.Equal(rest, again.HandOf(2).Concat(again.HandOf(7)).Concat(again.Stock));
+    }
+
+    [Fact]
+    public void Deals_around_a_chosen_hand_keep_it_at_its_seat_and_spread_every_other_card_everywhere()
+    {
+        var random = new Random(20261217);
+        var orders = new HashSet<string>();
+        var dealt = new HashSet<(int Seat, int Code)>();
+        for (var seed = 1; seed <= 3_000; seed++)
+        {
+            var seats = Enumerable.Range(0, 9).OrderBy(_ => random.Next()).Take(random.Next(2, 10)).ToArray();
+            var chosen = seats[random.Next(seats.Length)];
+            var deal = Deal.Around(seats, new SeatHand(chosen, H("Jh Qh Kh")), new SeededShuffleSource(seed));
+
+            Assert.Equal(seats.Order(), deal.Hands.Select(hand => hand.Seat));
+            Assert.Equal(H("Jh Qh Kh").Select(card => card.Code).Order(), deal.HandOf(chosen).Select(card => card.Code).Order());
+            Assert.Equal(Enumerable.Range(0, Card.DeckSize), deal.Hands.SelectMany(hand => hand.Cards).Concat(deal.Stock).Select(card => card.Code).Order());
+            orders.Add(string.Join(' ', deal.HandOf(chosen)));
+            foreach (var hand in deal.Hands.Where(hand => hand.Seat != chosen))
+            {
+                dealt.UnionWith(hand.Cards.Select(card => (hand.Seat, card.Code)));
+            }
+        }
+
+        // The chosen hand in each of its six orders; every card left, at every seat.
+        Assert.Equal(6, orders.Count);
+        Assert.Equal(9 * (Card.DeckSize - 3), dealt.Count);
+    }
+
+    [Fact]
+    public void A_deal_around_a_hand_that_is_no_hand_of_the_round_deals_nothing()
+    {
+        Assert.Throws<ArgumentException>(() => Deal.Around([0, 1], new SeatHand(4, H("Jh Qh Kh")), new SeededShuffleSource(1)));
+        Assert.Throws<ArgumentException>(() => Deal.Around([0, 1], new SeatHand(1, H("Jh Qh")), new SeededShuffleSource(1)));
+        Assert.Throws<ArgumentException>(() => Deal.Around([0, 1], new SeatHand(1, H("Jh Jh Kh")), new SeededShuffleSource(1)));
+        Assert.Throws<ArgumentException>(() => Deal.Around([0, 1, 1], new SeatHand(0, H("Jh Qh Kh")), new SeededShuffleSource(1)));
+        Assert.Throws<ArgumentException>(() => Deal.Around([1], new SeatHand(1, H("Jh Qh Kh")), new SeededShuffleSource(1)));
+        Assert.Throws<ArgumentException>(() => Deal.Around([.. Enumerable.Range(0, 10)], new SeatHand(1, H("Jh Qh Kh")), new SeededShuffleSource(1)));
+        Assert.Throws<InvalidOperationException>(() => Deal.Around([0, 1], new SeatHand(1, H("Jh Qh Kh")), new ScriptedShuffleSource(_ => 52)));
+    }
 }
