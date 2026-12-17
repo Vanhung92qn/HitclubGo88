@@ -351,7 +351,8 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
   sau `COMMIT` của quyết toán, còn `6006` do người kể gửi khi lần đọc DB kế (mỗi 250 ms) thấy ván đã quyết toán. Khi đó client còn ở
   WaitingForSpin, cờ còn bật (WaitingForSpin không đụng cờ, EGC:743-746) ⇒ nhãn số dư chạy tới số sau quyết toán **sớm khoảng 10 s**,
   trước khi bánh quay xong. [ĐỊNH NGHĨA, lead gốc 17/12] Nhận như vậy: chỉ là hiển thị, tiền đã `COMMIT`; không đổi server (không hoãn
-  `317`). e2e ghi lại thứ tự `317`/`6006` đo được. Vá client **V-BM-4** (mục 12, BM6) tắt cờ ở WaitingForSpin, vào gói client sau gói X.
+  `317`). e2e ghi lại thứ tự `317`/`6006` đo được [ĐO, `genb-local` pha `batmon-wire`, 17/12]: `317` tới trước ở cả 3 lần (Go88 29 ms,
+  172 ms; Hitclub 250 ms). Vá client **V-BM-4** (mục 12, BM6) tắt cờ ở WaitingForSpin, vào gói client sau gói X.
   3012 cùng thứ tự phía server nhưng client 3012 đã tắt cờ lúc tự ngừng cược
   (`noMoreBet`, `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s) và bật lại ở `23005` (`:178-180`), nên
   nhãn không chạy sớm.

@@ -25,6 +25,56 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B8: e2e `genb-local` pha `batmon-wire`, hai cổng
+
+- **Việc gì:** pha `batmon-wire` của `e2e/genb-local.mjs`, chạy `e2e/genb-batmon-wire.mjs`: một ván Bát Môn không trình duyệt, đúng các
+  khung client gửi, Origin của site, trên stack thật của một cổng (api, game host, worker, admin; DB riêng của lần chạy, migrator thật).
+  Hai cổng PASS: Go88 (client `b29a73f31`, bảng `d4af0dba…`) và Hitclub (`d92db989d`, bảng `241d60ee…`). Khoá `127.0.0.1:18699` như mọi
+  lần chạy `genb-local`, không va lần chạy nào khác.
+- **Tệp chính:** `e2e/genb-batmon-wire.mjs` (mới); `e2e/genb-local.mjs`:
+  - tên pha, kịch bản, dòng tiêu đề;
+  - host chạy với `Jackpot__Games__601__Enabled=true` khi có pha này;
+  - admin host của lần chạy bật, `E2E_ADMIN_*` vào môi trường kịch bản.
+- **Kịch bản kiểm, theo thứ tự:**
+  1. Đăng nhập như client: profile, captcha, login, kiểm phiên; mở hai socket, LogIn được nhận ở cả hai.
+  2. Công tắc 601 vào lần chạy ở trạng thái đóng (V750). Worker `game-switch` mở; có một ván đang nhận cược.
+  3. Sảnh `10001`: dòng gid 99 `{J: 50.000.000, b: 0, aid: 1}`.
+  4. `6000` đủ ô, `sid` = số đếm ván, `p.m` = số dư trong sổ, chưa có `htr` (BM1), gS 2 chưa có X2 hay kết quả.
+  5. Admin của lần chạy đăng nhập bằng TOTP, đặt kết quả cửa 2, 2, 5, 7; bảng admin hiện kết quả đó đang chờ.
+  6. Cược: `6002` 10.000 vào `eid` 102, rồi 5.000 vào `eid` 100, mỗi lần trả `6002` đủ 8 cửa và có `317`. Thêm một `6002` mang `sid` ván
+     trước: chỉ nhận khung lỗi `{cmd, mgs}` "Đã hết thời gian đặt cược.", không tiền nào chuyển.
+  7. `6026` mang 4 ô X2 đúng như ván lưu; trước nó không khung nào lộ X2.
+  8. `6006`:
+     - `rs.d` = 4 ô đã đặt, `tFP` 18000, `iJp` false;
+     - `tJpV` = 50.000.150 (góp 1 % của 15.000), khớp `game.jackpot_pool`;
+     - `p.wm` = số kịch bản tự tính bằng bảng trả từ X2 vừa rút;
+     - trước nó không khung nào lộ kết quả.
+  9. Sổ:
+     - số dư = trước − 15.000 + `wm`, có `317` báo;
+     - ván có đúng 3 giao dịch (2 cược + quyết toán), tổng theo tài khoản chỉ chạm người chơi (`wm − 15.000`), ký quỹ (0) và
+       `house_capital` (`15.000 − wm`);
+     - ngoài ván, số dư người chơi không đổi chỗ nào khác.
+  10. Gửi lại `6000`: gS 3, `htr` kết thúc bằng ván vừa chơi. `6011` trả `jpl` rỗng. `6016` có người chơi với số dư đúng và avatar.
+  11. REST: lịch sử `vgmn_99` (một dòng, Win, `game_your_bet` có ô, cược theo `eid`, vị trí bi X2); xếp hạng `{fullname, total}`.
+  12. Bảng admin của ván: ô như đã đặt, `lever` 1, X2, phần trả của người chơi; không còn gì chờ; override `2|round`. Sảnh `J` = 50.000.150.
+  13. Gửi `6001`; worker đóng lại công tắc 601, đọc lại thấy đóng.
+
+  Sau pha, `genb-local` chạy đối soát của worker và bản bắt kịp của người vận hành: sạch cả hai cổng (26 tài khoản, 4 giao dịch, 9 bút toán).
+- **Đo thứ tự `317`/`6006`** (hợp đồng §9, chỉ ghi lại, không ép): `317` tới trước ở cả 3 lần chạy: Go88 29 ms và 172 ms, Hitclub 250 ms.
+- **Đột biến (bên server, chạy lại e2e Go88), đều ĐỎ đúng bước. Khôi phục bằng ghi tệp mới:**
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | `e2e_wm` (`6006` gửi `wm + 1`) | ĐỎ, bước 8 (trả tiền) |
+  | `e2e_rank` (dòng xếp hạng `total` → `game_winlost`) | ĐỎ, bước 11 (xếp hạng) |
+
+- **Cạm bẫy:**
+  - Tên loại tài khoản 77 trong sổ là `bat_mon_round_escrow` (dạng snake_case của `BatMonRoundEscrow`), không phải `batmon_round_escrow`.
+    Lần chạy đầu đỏ ở bước sổ vì kịch bản viết sai tên này.
+  - Cả 3 lần chạy, X2 rút ra không trùng bi nào trên cửa 2, nên `wm` = 30.000. Trường hợp X2 trùng bi đã có bài host và bài đối soát;
+    kịch bản e2e tính `wm` từ chính `bse` của ván nên vẫn đúng khi trùng.
+  - Khi soạn e2e mới thấy lỗi xếp hạng của B5 (mục ngay dưới). Viết e2e bắt đọc lại client: bài test của B5 chỉ ghim lại đúng thứ mã đã gửi.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): sửa xếp hạng `vgmn_99` của B5 — dòng là `{fullname, total}`
 
 - 🔴 **Lỗi của B5 (8f5986230), thấy khi soạn e2e B8:** dòng xếp hạng Bát Môn gửi `TopRow` của các game khác (`uid`, `username`, `fullname`,
