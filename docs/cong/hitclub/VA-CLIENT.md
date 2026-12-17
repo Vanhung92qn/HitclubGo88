@@ -1051,6 +1051,40 @@ e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=ca
       client đóng cả ba socket sau 17 ms, card chưa kịp nhận.
     - Không do gói X hay bản sửa: sau khi tải lại, trang không còn gì của lúc boot. Từng gặp ở làn khác (`../../NHAT-KY.md`, mục "Dưới tải,
       bước "the login past its lifetime"…"). Việc sửa bước 7 để lead gốc quyết.
+  Sửa bước 6 và 7 (lead gốc chọn A, 17/12; commit riêng trên `client/goi-x`). e2e kiểm cái người chơi thấy; vế "server gửi 105 cho
+  mọi socket" đã có bài GameHost (`SocketGatewayTests.GenerationB.cs:153-160`), nên không đòi trình duyệt nhận khung đang bay.
+  - Bước 6 chỉ xong khi mọi socket đã LogIn trước lần tải lại (card, mini, `/ws/live`) LogIn lại `[1,true]`. Trước lần tải lại cũng chờ
+    socket live. Dạng H hết: không còn LogIn nào tới server sau khi login hết hạn.
+  - Bước 7, ba vế:
+    1. trang đọc một 105 của lượt quét: không socket nào gửi LogIn từ lúc login hết hạn tới 105 đầu;
+    2. trong 1 s sau 105 đầu, chính trang đóng mọi socket. Đo bằng cách bọc `WebSocket.prototype.close` từ bước 7, không sửa client:
+       `onTokenExpired` → `closeSocket` trên ba handle (Go88 BS:150-152, Hitclub BS:151-153) → `close()` của socket (WHB:160);
+    3. không nhận gì khác 105, trừ pong: không cú đá `[2,…]`, không LogIn bị từ chối vì lý do khác.
+  - Chi tiết bước ghi, với từng socket: `told105` (ms sau 105 đầu, `null` nếu không đọc được), `closedByPage`, `closed`. Kèm
+    `logInSentSinceTheEnd`.
+  - Lệch so với ba vế lead duyệt, hai chỗ, đều để đột biến có nghĩa (đo được):
+    - Vế 2 đòi CHÍNH TRANG đóng. Với "nhận 105 hay bị trang đóng", đột biến (b) vẫn xanh: socket nào cũng nhận 105 của nó rồi bị server đóng.
+      Thử trước "trang bỏ `session_id`" cũng không đủ: chặn `onTokenExpired` thì socket live nối lại, bị từ chối mã 0, và `session_id`
+      vẫn bị xoá sau 102 ms qua một đường khác của client (`onWSCardLogOut` cũng xoá nó, MGN:506).
+    - Vế 1 đòi 105 của lượt quét. Thiếu nó, đột biến "bỏ chờ ở bước 6 + giữ khung live 3 s" XANH: LogIn trễ của live bị trả 105
+      (`LogInRefused`), và trang đóng mọi socket y hệt, nên lượt quét không được thử.
+  - Đột biến (bản sao tạm của `genb-flow.mjs`, khôi phục đúng từng byte, kiểm `cmp`):
+    - (a) server không gửi 105 nào: `SocketConnection.Reply` bỏ mọi khung `[1,false,105,…]`, dựng lại `--no-incremental`, rồi khôi phục và
+      dựng lại. Không dùng route Playwright được: `routeWebSocket` có lọc thì giấu khung khỏi trang, nhưng `page.on('websocket')` vẫn ghi nhận
+      khung đó (đầu dò tạm). Kết quả: ĐỎ vế 1, `first: null`. Server đóng im ba socket; socket live nối lại và chỉ nhận `[1,false,0,…]`;
+    - (b) chặn `onTokenExpired`: `tokenExpireCallback` của ba handle và của socket live thành hàm rỗng ngay trước khi cho hết hạn. ĐỎ vế 2,
+      `closedByPage` null cả ba; server đóng chúng 15 ms sau 105;
+    - bỏ chờ ở bước 6 + giữ khung gửi của `/ws/live` 3 s: ĐỎ vế 1, `logInSentSinceTheEnd: ["/ws/live"]`. Bản sửa, cùng giữ khung: PASS.
+  - Pha `closed`, bản cuối: Hitclub 8/8 PASS, Go88 4/4 PASS.
+    - Hai lượt Hitclub là dạng G (một socket bị chính trang đóng trước khi đọc 105 của nó: `/ws/mini` một lượt, `/ws/live` một lượt). Hai
+      lượt đó qua nhờ vế 2.
+    - Mọi lượt, trang gọi `close()` cả ba socket từ 0 tới 66 ms TRƯỚC lúc bộ ghi Playwright ghi 105 đầu: bộ ghi nhận sự kiện trễ hơn trang.
+  - Cùng hình dạng (lead gốc giao, 17/12): `genb-txmd5-flow.mjs` và `genb-bigslot-flow.mjs` thêm `pressLogin` như `__genb.pressLogin`
+    (chỉ bấm khi `CaptchaManager.data.auth > 0`), và ghi `presses` ở bước boot.
+    - Mỗi pha một lượt trên bản build 1712, đều PASS, 0 FAIL, boot đúng một lần bấm lúc `auth` 1: `txmd5-flow` Hitclub và Go88;
+      `bigslot-flow` Hitclub (`E2E_BIGSLOT_STEPS=3`) và Go88.
+    - Không có self-test cho hai tệp này: `e2e/self-test.mjs` chỉ phủ `boot-to-login.mjs` của Sunwin. Đột biến của cùng hình dạng đã làm ở
+      `genb-flow.mjs`.
 - Ảnh: bàn `H:\clients\_anh-preview\goi-x\hit-1712-e2e-fish-desk.png` (số dư 4,999,000 = 5 000 000 − 2 500 + 1 500); lượt boot đỏ
   `hit-1712-e2e-boot-hai-popup.png`.
 

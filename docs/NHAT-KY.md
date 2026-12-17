@@ -3239,6 +3239,32 @@ Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gó
   sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
   migration sau đổi thứ đối soát thấy: lúc đó đo lại.
 
+## 2026-12-17 — e2e đời B: bước 7 pha `closed` kiểm cái người chơi thấy khi login hết hạn (nhánh `client/goi-x`, lead gốc chọn A)
+
+- **Việc gì:**
+  - Bước 6 chờ mọi socket (cả `/ws/live`) LogIn lại sau khi tải lại trang.
+  - Bước 7 kiểm ba vế: trang đọc 105 của lượt quét; trong 1 s chính trang đóng mọi socket; không nhận gì khác.
+  - `genb-txmd5-flow.mjs` và `genb-bigslot-flow.mjs` bấm "Đăng nhập" của màn tải như `__genb.pressLogin`.
+  - Không đổi nghiệp vụ, chỉ e2e.
+- **Tệp chính:** `e2e/genb-flow.mjs` (bước 6, 7, chú thích đầu tệp); `e2e/genb-txmd5-flow.mjs`, `e2e/genb-bigslot-flow.mjs` (`pressLogin`);
+  `cong/hitclub/VA-CLIENT.md` (đoạn e2e gói X: vế, đột biến, số lượt); `cong/go88/HOP-DONG-DANG-NHAP.md` (trang không chắc đọc mọi 105).
+- **Kết quả:**
+  - Pha `closed`, bản cuối: Hitclub 8/8 PASS, Go88 4/4 PASS. Hai lượt Hitclub là dạng G (một socket bị chính trang đóng trước khi đọc 105
+    của nó), qua nhờ vế 2.
+  - Đột biến, đều ĐỎ: (a) server không gửi 105 nào (sửa tạm `SocketConnection.Reply`) ⇒ vế 1; (b) chặn `onTokenExpired` ⇒ vế 2; bỏ chờ ở
+    bước 6 + giữ khung live 3 s ⇒ vế 1. Bản sửa, cùng giữ khung: PASS.
+  - `pressLogin` ở hai tệp kia: mỗi pha một lượt trên bản build 1712, đều PASS, boot một lần bấm lúc `auth` 1 (`txmd5-flow` Hitclub, Go88;
+    `bigslot-flow` Hitclub với `E2E_BIGSLOT_STEPS=3`, Go88). Hai tệp không có self-test.
+- **Cạm bẫy:**
+  - Dạng G: server gửi 105 cho cả ba socket trong cùng 1 ms, nhưng trang đóng mọi socket khi đọc 105 đầu, nên 105 còn đang bay tới socket
+    khác không bao giờ được đọc. Đòi "105 trên mọi socket" ở trình duyệt là đòi một cuộc đua; bài GameHost đã chứng minh phía server.
+  - Hai vế lệch lời lead duyệt, để đột biến có nghĩa. "Nhận 105 hay bị đóng" không bắt được trang bỏ qua 105, vì server cũng đóng. "Trang bỏ
+    `session_id`" cũng không bắt được: client vẫn xoá nó qua đường khác sau lần nối lại bị từ chối. Nên vế 2 đòi chính trang gọi `close()`.
+    Thiếu "105 của lượt quét" thì LogIn trễ bị trả 105 cũng qua, và lượt quét không được thử.
+  - Route Playwright không làm được đột biến (a): `routeWebSocket` có lọc thì giấu khung khỏi trang, nhưng bộ ghi `page.on('websocket')`
+    vẫn thấy khung. Phải sửa tạm phía server, rồi khôi phục bằng tệp mới và dựng lại `--no-incremental`.
+- **Còn lại:** rebase lên main khi chủ duyệt phát hành (lead gốc báo); chạy lại `buildinfo.py` hai bản build.
+
 ## 2026-12-17 — Sảnh Hitclub vẽ ô mặc định có tên: `HitclubReleaseDrawsDefaultTile` = true, đi cùng lần phát hành gói X (nhánh `client/goi-x`)
 
 - **Việc gì:** commit riêng lật hằng (lead gốc giao, 17/12). Lead gốc gộp nó cùng bản build Hitclub `7800956ec` (mang vá C7b-(c)) khi chủ

@@ -12,11 +12,14 @@
 //     3. the right one: the lobby; card socket opened with ["jwt", handle]; LogIn accepted, cmd 100 and 104; the balance shown = the ledger's
 //     4. a transfer in the ledger (worker e2e-transfer): cmd 317, the label follows
 //     5. focus lost then regained: cmd 310 sent and answered with the ledger's balances
-//     6. the page reloaded: back in the lobby through /api/user/verify, no login, no captcha
-//     7. the login ended in the database (past its lifetime), found by the game host's sweep: [1,false,105,…] on BOTH sockets, then their
-//        close (the portal lead's S1); the page's onTokenExpired, once: ONE popup, "Tài khoản đã bị đăng xuất" — the client's words for
-//        it as for a kick (MiniGameNode.showPopupYouAreLogout: its t[2] is a string) — and MessageLogOut[2] its expiry words, which a kick
-//        never leaves; its OK reloads the site (currDomain): the login popup with its image
+//     6. the page reloaded: back in the lobby through /api/user/verify, no login, no captcha; every socket it had logged in on before the
+//        reload logged in again ([1, true]), the Live socket among them, before step 7 ends the login
+//     7. the login ended in the database (past its lifetime), found by the game host's sweep: the page reads the sweep's [1,false,105,…]
+//        (no LogIn sent since the end) and, within 1 s, closes every socket of it itself — the server tells every socket (the portal
+//        lead's S1, proven in the game host's tests), the page closes them all at the first it reads; nothing else received; the page's
+//        onTokenExpired, once: ONE popup, "Tài khoản đã bị đăng xuất" — the client's words for it as for a kick
+//        (MiniGameNode.showPopupYouAreLogout: its t[2] is a string) — and MessageLogOut[2] its expiry words, which a kick never leaves;
+//        its OK reloads the site (currDomain): the login popup with its image
 //     8. condition 12: a stored session that ended, with a saved password and auto-login on: the session check 401, the session cleared,
 //        the loading scene's login buttons (not stuck behind its loading); "Đăng nhập", pressed once the page holds the captcha check's
 //        answer as a player who waits for it ⇒ the login popup with a captcha image, any login with the saved password answered 400 or 203
@@ -1128,16 +1131,32 @@ async function closedPhase(browser, rec, shots) {
   rec.step('focus regained: cmd 310 asked, answered with the ledger\'s balances', Boolean(asked) && answered?.frame?.[1]?.As?.gold === moved.gold && answered.frame[1].As.safe === moved.safe,
     { cmd310: answered?.frame?.[1]?.As ?? null });
 
-  // 6. Reloaded: back in through the session check, no login.
+  // 6. Reloaded: back in through the session check, no login. Then every socket the page had logged in on before the reload logged in
+  // again, before step 7 ends the login — the Live socket among them, waited for before the reload too. It opens with the phishing
+  // warning over the lobby (PopupWarningPhishing.show → WSLiveGamesHandle.connectWS; Go88 T630, Hitclub T631, :192), about 5 s after the
+  // card socket: about when the lobby shows. Its LogIn, reaching the server after the login ended, would be refused with the same 105
+  // (LogInRefused), and the page closes every socket at once on the first 105 it reads (onTokenExpired): the sweep never tried, which
+  // step 7 refuses.
+  const loggedIn = (f) => f.direction === 'received' && f.type === 1 && f.frame?.[1] === true;
+  const liveBefore = await frameAfter(rec, 0, (f) => f.path === '/ws/live' && loggedIn(f), 30_000);
+  const socketsBefore = [...new Set(rec.frames.filter(loggedIn).map((f) => f.path))].sort();
   mark = rec.rest.length;
   frames = rec.frames.length;
   await page.reload();
   const back = await lobbyShowing(page, moved.gold, 120_000);
+  const relogged = {};
+  for (const socketPath of socketsBefore) {
+    relogged[socketPath] = (await frameAfter(rec, frames, (f) => f.path === socketPath && loggedIn(f), 30_000))?.atMs ?? null;
+  }
   const verified = rec.rest.slice(mark).find((r) => r.path === '/api/user/verify');
-  rec.step('reloaded: back in the lobby through /api/user/verify, no login', back.ok && verified?.http === 200 && verified.status === 'OK' && verified.data === 1
-    && !rec.rest.slice(mark).some((r) => r.path === '/api/user/login') && rec.frames.slice(frames).some((f) => f.direction === 'received' && f.cmd === 100), { verify: verified ?? null });
+  rec.step('reloaded: back in the lobby through /api/user/verify, no login; every socket logged in again', back.ok && verified?.http === 200
+    && verified.status === 'OK' && verified.data === 1 && !rec.rest.slice(mark).some((r) => r.path === '/api/user/login')
+    && rec.frames.slice(frames).some((f) => f.direction === 'received' && f.cmd === 100)
+    && Boolean(liveBefore) && socketsBefore.every((socketPath) => relogged[socketPath] !== null),
+    { verify: verified ?? null, sockets: relogged });
 
-  // 7. The login ends in the database, found by the sweep (2 s here): 105 on both sockets, one popup, its OK back to the login popup.
+  // 7. The login ends in the database, found by the sweep (2 s here): the page reads a 105 and leaves, one popup, its OK back to the login
+  // popup.
   const id = playerId(cfg.username);
   // The session the client stored (localStorage <env>session_id, LoadingScene), kept in the tab for step 8: never read out of the page.
   const kept = await page.evaluate(() => {
@@ -1148,16 +1167,51 @@ async function closedPhase(browser, rec, shots) {
   });
   frames = rec.frames.length;
   mark = rec.rest.length;
-  await page.evaluate(() => { window.__genbPopup1Asked = 0; });
+  // Which sockets the page closes itself, and when: onTokenExpired calls closeSocket on all three handles (Go88 BS:150-152, Hitclub
+  // BS:151-153), each its socket's close() (WHB:160). Watched on WebSocket.prototype.close, the client left as it is; a close from the
+  // server is not one.
+  await page.evaluate(() => {
+    window.__genbPopup1Asked = 0;
+    window.__genbClosedByPage = [];
+    const close = WebSocket.prototype.close;
+    WebSocket.prototype.close = function (...args) {
+      window.__genbClosedByPage.push([new URL(this.url).pathname, Date.now()]);
+      return close.apply(this, args);
+    };
+  });
   query(`UPDATE identity.login SET expires_at = now() - interval '1 second' WHERE player_id = ${id} AND revoked_at IS NULL`);
-  const told105 = (socketPath) => (f) => f.path === socketPath && f.direction === 'received' && f.type === 1 && f.frame?.[1] === false && f.frame?.[2] === 105;
-  const onCard = await frameAfter(rec, frames, told105('/ws/card'), 30_000);
-  const onMini = await frameAfter(rec, frames, told105('/ws/mini'), 10_000);
-  // Nothing but the 105 on either socket after the expiry, pongs aside ([6,0,n], the client's ping every 5 s): no kick [2,…] (the other way
-  // out), nothing after it.
-  const afterExpiryFrames = rec.frames.slice(frames).filter((f) => f.direction === 'received' && (f.path === '/ws/card' || f.path === '/ws/mini') && f.type !== 6);
-  rec.step('the login past its lifetime: [1,false,105,…] on the card socket and on the minigame socket, nothing else',
-    Boolean(onCard) && Boolean(onMini) && afterExpiryFrames.length === 2, { card: onCard?.frame ?? null, mini: onMini?.frame ?? null, received: afterExpiryFrames.map((f) => f.frame ?? f.text ?? null) });
+  // The server tells EVERY socket [1,false,105,…] then closes it (SimmsJsonSocketDialect.cs:190-197; proven, card, mini and Live, in
+  // SocketGatewayTests.GenerationB.cs:153-160); the page's onTokenExpired runs at the first it reads and closes every socket at once,
+  // so a 105 still in flight to another socket may never be read. What the player gets is what is checked: a 105 read, then
+  // within 1 s every socket closed by the page itself (a page that heard nothing would be closed by the server alone); nothing else
+  // received, pongs aside ([6,0,n], the client's ping every 5 s): no kick [2,…] (the other way out), no LogIn refused for another reason.
+  const is105 = (f) => f.direction === 'received' && f.type === 1 && f.frame?.[1] === false && f.frame?.[2] === 105;
+  const first105 = await frameAfter(rec, frames, (f) => socketsBefore.includes(f.path) && is105(f), 30_000);
+  // The sweep's 105, not a LogIn's answer: no socket sent a LogIn [1,…] between the end and the first 105.
+  const loggingIn = first105
+    ? rec.frames.slice(frames).filter((f) => f.direction === 'sent' && f.type === 1 && socketsBefore.includes(f.path) && f.atMs <= first105.atMs)
+    : [];
+  const msAfter = (socketPath, test) => {
+    const found = rec.frames.slice(frames).find((f) => f.path === socketPath && test(f));
+    return found && first105 ? found.atMs - first105.atMs : null;
+  };
+  const isClosed = (f) => f.direction === 'closed';
+  if (first105) await until(() => socketsBefore.every((socketPath) => msAfter(socketPath, isClosed) !== null), 1_500);
+  const byPage = (await page.evaluate(() => window.__genbClosedByPage).catch(() => null)) ?? [];
+  const closedByPage = (socketPath) => {
+    const found = byPage.find(([closedPath]) => closedPath === socketPath);
+    return found && first105 ? found[1] - rec.startedAt - first105.atMs : null;
+  };
+  const sockets = Object.fromEntries(socketsBefore.map((socketPath) => [socketPath, {
+    told105: msAfter(socketPath, is105), closedByPage: closedByPage(socketPath), closed: msAfter(socketPath, isClosed),
+  }]));
+  const others = rec.frames.slice(frames).filter((f) => f.direction === 'received' && socketsBefore.includes(f.path) && f.type !== 6 && !is105(f));
+  rec.step('the login past its lifetime: the sweep\'s [1,false,105,…] read; within 1 s every socket closed by the page; nothing else received',
+    Boolean(first105) && loggingIn.length === 0
+      && Object.values(sockets).every((socket) => socket.closedByPage !== null && socket.closedByPage <= 1_000 && socket.closed !== null)
+      && others.length === 0,
+    { first: first105 ? { socket: first105.path, frame: first105.frame } : null, logInSentSinceTheEnd: loggingIn.map((f) => f.path), sockets,
+      others: others.map((f) => f.frame ?? f.text ?? null) });
   // MiniGameNode.onWSCardLogOut shows its popup 0.7 s on; then 3 s more, for a second one that must not come.
   const popupDeadline = Date.now() + 15_000;
   let popups = await page.evaluate(() => window.__genb.logoutPopups());

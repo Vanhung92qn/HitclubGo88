@@ -720,6 +720,8 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
     `message`, nhưng chỉ trên trình duyệt di động khi `ishtml` là `"true"`, và không chỗ nào của client đọc lại khoá đó.
   - Khác cú đá ở phía client: `onTokenExpired` xoá `<env>session_id` trong localStorage, tắt nối lại và tự đóng cả ba socket.
   - Gửi cho cả hai socket để trang rời sảnh cùng một đường, bất kể socket nào đọc trước.
+    Trang không chắc đọc được mọi 105: `onTokenExpired` đóng cả ba socket ở 105 đầu, nên 105 còn đang bay tới socket khác bị bỏ. e2e
+    (`genb-flow.mjs`, pha `closed`, bước 7) chỉ đòi một 105 của lượt quét, rồi chính trang đóng mọi socket trong 1 s.
   - Bấm OK ⇒ `currDomain` (trang hiện tại, bỏ query; Go88 GCM:546) ⇒ popup đăng nhập có ảnh captcha.
   - Dây Sunwin không đổi: `ISocketDialect.ClosesWhenKicked` của Sunwin là false. Có bài ghim khung và việc socket còn mở với Expired và Idle,
     ở cả hai mã hoá.
