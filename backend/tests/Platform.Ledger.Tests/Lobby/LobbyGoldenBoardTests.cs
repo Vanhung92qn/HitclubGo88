@@ -5,6 +5,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Lobby;
@@ -86,6 +87,35 @@ public sealed class LobbyGoldenBoardTests(PostgresFixture fixture)
         Assert.DoesNotContain($"name{day.TestAccount} ", content, StringComparison.Ordinal);
         Assert.DoesNotContain("name" + day.Xiu + " ", content, StringComparison.Ordinal); // lost: not a winner
         Assert.DoesNotContain("xu ", content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_tai_xiu_pop_share_counts_on_the_board_as_tai_xiu_and_its_amount()
+    {
+        // The lane's finding (2026-12-18): the scan read a pop through the history popup's words, which name no Tài Xỉu pop (100) — a
+        // paid share of one threw, and the day had no board. A share is the pop's own ledger transaction, read with its game's service.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await (await SicboWorld.CreateAsync(db, Ct)).Players.PlayerAsync(1_000, Ct);
+        await using (var pop = db.Admin.CreateCommand(
+            $"""
+            INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, updated_at) VALUES (100, 1, 1, 0, now()) ON CONFLICT (game_id) DO NOTHING;
+            WITH popped AS (
+                INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+                VALUES (100, 910001, 7, 1, now(), 'test', 2, now(), 3000000, ARRAY[6,6,6]::smallint[])
+                RETURNING id)
+            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet)
+            SELECT id, {player.Id}, 'n', 1000, 3000000, true FROM popped
+            """))
+        {
+            await pop.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.NotNull(await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, 100, 910001, Ct));
+        var now = new DateTimeOffset(DateTime.SpecifyKind(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"), DateTimeKind.Utc));
+
+        var board = await new LobbyGoldenBoardStore(db.App, new TaiXiuRankingStore(db.App), new GameHistory(db.App))
+            .BuildAsync(now - TimeSpan.FromHours(1), now + TimeSpan.FromHours(1), Ct);
+        Assert.Equal([new GoldenEntry($"name{player.Id}", GoldenBoard.TaiXiu, 3_000_000)], board);
     }
 
     [Fact]

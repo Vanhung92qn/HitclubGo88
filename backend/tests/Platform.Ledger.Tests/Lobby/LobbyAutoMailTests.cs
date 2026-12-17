@@ -35,8 +35,11 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
 
     private const string Domain = "GAME.TEST";
 
-    /// <summary>A pop's jackpot code with no pop trigger of its own (Bầu Cua Lộc Thú).</summary>
-    private const short Code = 16;
+    /// <summary>
+    /// Tài Xỉu's own jackpot (game 100): its pop has no round code or gate in the history popup's words, so a reckoning that needed
+    /// them threw on its share (the lane's finding of 2026-12-18) — the pop these tests pay is one of those.
+    /// </summary>
+    private const short Code = 100;
 
     [Fact]
     public void The_words_follow_the_owners_rules()
@@ -60,7 +63,7 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = (await SicboWorld.CreateAsync(db, Ct)).Players;
         var older = await world.PlayerAsync(1_000, Ct);
-        var service = Service(db, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var service = Service(db, await ClockAsync(db));
 
         Assert.Equal(0, await service.PassAsync(Ct)); // off by default
         await SetMailAsync(db, welcome: true);
@@ -91,7 +94,7 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
         var world = (await SicboWorld.CreateAsync(db, Ct)).Players;
         var early = await world.PlayerAsync(1_000, Ct);
         var winner = await world.PlayerAsync(1_000, Ct);
-        var service = Service(db, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var service = Service(db, await ClockAsync(db));
 
         // A pop paid before the switch went on: never mailed.
         await PayAsync(db, await PopAsync(db, 41, (early.Id, 500_000, true)));
@@ -134,7 +137,7 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
         Assert.True(await sicbo.Store.SettleAsync(sbLease, table.Id, Ct));
         Assert.InRange(await sicbo.BalanceAsync(small.Main, Ct) - 100_000, 1, 2_499);
 
-        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var time = await ClockAsync(db);
         var service = Service(db, time);
         var sent = await service.PassAsync(Ct);
 
@@ -166,9 +169,17 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
         await TaiXiuRoundAsync(world, lease, tai, xiu); // +2,940: under the threshold
         await PayAsync(db, await PopAsync(db, 7, (tai.Id, 3_000_000, true))); // over it
 
-        Assert.Equal(1, await Service(db, new FakeTimeProvider(DateTimeOffset.UtcNow)).PassAsync(Ct));
+        var time = await ClockAsync(db);
+        Assert.Equal(1, await Service(db, time).PassAsync(Ct));
         Assert.Equal([AutoMail.Jackpot(3_000_000, JackpotCodes.NameOf(Code), 7)], await MailsAsync(db, tai.Id));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_big_win_mail"));
+
+        // The pass's window held the paid share — Tài Xỉu's, of the pop's own kind — and mailed no big win for it: a clock behind the
+        // database's would leave the share out, and the test prove nothing.
+        var since = (await new LobbyAutoMailStore(db.App).ReadSettingsAsync(Ct)).BigWinSince!.Value;
+        var share = Assert.Single(
+            await new GameHistory(db.App).ReadRoundsAsync(tai.Id, since, time.GetUtcNow(), Ct), round => round.Kind == LedgerReferenceKind.JackpotPop);
+        Assert.Equal(("Tài Xỉu", 3_000_000L), (share.Service, share.Net));
     }
 
     [Fact]
@@ -259,6 +270,14 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
     private static LobbyAutoMailService Service(TestDatabase db, TimeProvider time) =>
         new(new LobbyAutoMailStore(db.App), new GameHistory(db.App), Calendar, new LobbyAutoMailOptions(Domain), time,
             NullLogger<LobbyAutoMailService>.Instance);
+
+    /// <summary>
+    /// The service's clock: the database's own instant, a second on. The ledger stamps a movement by the database's clock and a pass reads
+    /// up to its own "now" — the host's clock, behind the database's, left the round or share just paid out of the window (the test then
+    /// proved nothing), and ahead of it let it in: the test flipped with the two clocks (2026-12-18).
+    /// </summary>
+    private static async Task<FakeTimeProvider> ClockAsync(TestDatabase db) =>
+        new(new DateTimeOffset(DateTime.SpecifyKind(await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"), DateTimeKind.Utc)) + TimeSpan.FromSeconds(1));
 
     private static NpgsqlDataSource Backoffice(TestDatabase db) => NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
 

@@ -668,6 +668,36 @@ internal static class HistoryRounds
         return pops;
     }
 
+    /// <summary>
+    /// The pops a player shared as a real player, as the server's own reckoning reads them (GameHistory.ReadRoundsAsync: the golden
+    /// board, the big-win mail) — each with its game's service and nothing of the popup's words: a pop's round code and gate are named
+    /// only for the games the history popup shows (<see cref="HistoryWords.RoundCode"/>, <see cref="HistoryWords.JackpotGate"/>), and
+    /// they throw for any other — Tài Xỉu's own pop (100) among them. The same pops as <see cref="JackpotPopsAsync"/> reads.
+    /// </summary>
+    public static async Task<List<(RoundRef Ref, string Service)>> PopServicesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var pops = new List<(RoundRef, string)>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT p.id, p.game_id
+              FROM game.jackpot_pop AS p
+              JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.player_id = $2 AND s.wallet
+             WHERE p.id = ANY($1) AND p.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            pops.Add((new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)), HistoryWords.ServiceOf(reader.GetInt16(1))));
+        }
+
+        return pops;
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)

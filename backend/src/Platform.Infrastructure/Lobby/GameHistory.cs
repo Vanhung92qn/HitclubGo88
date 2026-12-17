@@ -190,15 +190,32 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
             return [];
         }
 
-        // Which have ended, and their game's words: the history's own reading.
-        var ended = (await HistoryRounds.ReadAsync(connection, transaction, playerId, [.. touched.Select(t => t.Round)], _liveRules, cancellationToken)
+        // Which have ended, and their service: the history's own reading for a round; a pop read here without the popup's words
+        // (HistoryRounds.PopServicesAsync), which name the pops of the popup's games alone — any game's pop counts in this reckoning.
+        var ended = (await HistoryRounds.ReadAsync(
+                    connection,
+                    transaction,
+                    playerId,
+                    [.. touched.Select(t => t.Round).Where(round => round.Kind != LedgerReferenceKind.JackpotPop)],
+                    _liveRules,
+                    cancellationToken)
                 .ConfigureAwait(false))
-            .ToDictionary(played => played.Ref);
+            .ToDictionary(played => played.Ref, played => played.Service);
+        var pops = touched.Where(t => t.Round.Kind == LedgerReferenceKind.JackpotPop).Select(t => t.Round.Id).ToArray();
+        if (pops.Length > 0)
+        {
+            foreach (var (pop, service) in await HistoryRounds.PopServicesAsync(connection, transaction, playerId, pops, cancellationToken)
+                .ConfigureAwait(false))
+            {
+                ended.Add(pop, service);
+            }
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return [.. touched
             .Where(t => ended.ContainsKey(t.Round))
             .OrderBy(t => t.At)
-            .Select(t => new DayRound(t.At, t.Round.Kind, t.Round.Id, ended[t.Round].Service, t.Net))];
+            .Select(t => new DayRound(t.At, t.Round.Kind, t.Round.Id, ended[t.Round], t.Net))];
     }
 
     /// <summary>The player's main account, and the instant from which a line is shown; null when the player has no main account.</summary>
