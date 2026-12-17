@@ -3,6 +3,71 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Chữ sảnh cho hũ và game đời B: tên game Hitclub/Go88, mã hũ, dòng "Hũ Tài Xỉu" trên bảng vàng
+
+- **Việc gì:** lead gom ba phát hiện ngoài phạm vi của Phiếu B thành một phiếu và chọn phương án A (chỉ sửa chữ, không migration):
+  - (b) `HistoryWords.ServiceOf` trả "Game bài" cho mọi gid đời B ⇒ phép tính của server (bảng vàng, thư thắng lớn) và chữ chạy bảo trì
+    ("Game #2100") không gọi được tên game;
+  - (c) `JackpotCodes` thiếu 100, 601, 602, 2012, 2506 ⇒ thư trúng hũ không tên game, tin "Nổ hũ lớn!" bỏ qua (Go88 đã nổ 3 lần không tin);
+  - (d) bảng vàng có thể hai dòng "ở Tài Xỉu" cho cùng một người (dòng xếp hạng + suất hũ, từ cách A').
+  - Popup lịch sử Sunwin (a) để nguyên.
+- **Phát hiện chính (báo lead trước khi làm):** Hitclub/Go88 chưa có chỗ nào cho người chơi đọc tin sảnh hay hộp thư.
+  - REST đời B chỉ dựng `SimmsJsonApiModule` (`RestDialects.cs:39`); `LobbyApiModule` (tin, thư) chỉ dựng cho Sunwin (`:35`).
+  - Profile đời B không gửi `inbox` (`SimmsJsonProfile.cs:25-27`), dù client có hộp thư (go88-m1 `T621/PopupMail.ts:69,79,130,149`,
+    `T606/GameConfigManager.ts:225-229`).
+  - Worker vẫn ghi tin/thư ở mọi cổng (`Platform.Worker/Program.cs:152`) ⇒ (c), (d) chỉ làm đúng dữ liệu; chỉ trang admin thấy. (b) lộ ra người
+    chơi đời B ở đúng một chỗ: dòng bảo trì trong `bcm` (USER_INFO / cmd 104).
+  - Lead chốt: B (báo nổ hũ trên chữ chạy cmd 10) KHÔNG làm — client không có câu sẵn, không bịa chữ người chơi thấy; C (hộp thư đời B) là
+    phiếu riêng, lead báo chủ.
+- **Tên (lead chốt 18/12):** chữ client HIỂN THỊ cho người chơi; ưu tiên đích của `gameNameConvert` (`T606/GamePlayManager.ts`, Go88 dòng N,
+  Hitclub N+1), rồi lời mời (`PopupInveteJoinRoom.ts`, Go88 T641 / Hitclub T642, cùng dòng) hoặc chữ chạy thắng lớn (`T602/BroadCastBigWin.ts`),
+  cuối cùng `gameName` bảng hũ sảnh (`capturedLobby.json`); viết hoa từng tiếng. Hai client giống hệt ⇒ không công tắc cổng.
+  - 2001 Tiến Lên Đếm Lá · 3001 Tiến Lên MN · 2002 Sâm Lốc · 604 Cào Rùa · 2004 Mậu Binh · 603 Catte · 2005 Liêng · 2007 Xì Tố · 2008 Phỏm ·
+    2009 Xóc Đĩa · 2012 Bầu Cua · 2422 Xì Dách (lời mời :64–:104);
+  - 2100 Tài Xỉu MD5 ("Tài Xỉu KCB" :144) · 602 Tam Quốc Đại Chiến ("Tam Hoa" :156) · 2400 Tỷ Phú Đại Dương (:132) · 2305 Tài Xỉu Livestream
+    (:150) · 2306 Xóc Đĩa Livestream (:149);
+  - 2506 Aviator · 601 Bát Môn · 2202 Kim Cương · 2204 Thần Tài (sảnh) · 2415 Keno (`T063/GameDefine.ts:86`) · 3012 Bầu Cua Bonus (lead; client
+    không có chữ) · 2303 Lô Đề Siêu Tốc (`MaintenanceWords`, cạnh 302).
+  - 2305/2306 không có trong bảng plan; làn áp đúng luật lead chốt và báo lại. Tên Live cũ (313/320–328/435) giữ nguyên.
+- **Điều kiện lead đặt trước khi đổi `ServiceOf`** (gameNameConvert đổi tên SERVER gửi ⇒ tuyến nào client cho qua nó thì server phải gửi KHOÁ):
+  - Hai client chỉ gọi `GamePlayManager.getNameGame` (bảng `gameNameConvert`) ở `LSCAllItem.ts:50` (Go88 `T625`, Hitclub `T626`), ô `game_name`
+    của lịch sử TẤT CẢ game (`TX/LSCAll` → `SlotLSCView.showData("")`, `T626/PopupUserInfo.ts:289-300`); `GameController.ts:147` là hàm
+    `getNameGame()` riêng của bàn, không đọc bảng.
+  - Server trả trang RỖNG cho lịch sử tất cả game (`SimmsJsonRest.History.cs:122-123`, nhánh `_`), và hàng lịch sử không có ô `game_name`
+    (`BetHistorySource`, `SimmsJsonWireModels.cs:110-118`).
+  - `HistoryWords` / `MaintenanceWords` / `JackpotCodes` / `GoldenBoard` không được dùng ở `Platform.Api` hay `Platform.GameHost` (grep);
+    chữ bảo trì đi vào `bcm`, mà `bcm` không qua `gameNameConvert`.
+  - ⇒ Không tuyến nào: đổi được, không cần giữ khoá.
+- **Tệp chính** (nhánh `fix/genb-lobby-words` từ main `de2eb8631`):
+  - `Lobby/HistoryRounds.cs` (`ServiceOf`), `Maintenance/MaintenanceWords.cs` (2303), `Lobby/JackpotCodes.cs`;
+  - `Lobby/GoldenBoard.cs` (`TaiXiuJackpot` = "Hũ Tài Xỉu"), `Lobby/LobbyGoldenBoardStore.cs` (`BoardGame`);
+  - test: `LobbyGameNamesTests` (mới), `GameHistoryTests`, `LobbyAutoNewsTests`, `LobbyAutoMailTests`, `LobbyGoldenBoardTests`,
+    `MaintenanceWordsTests`; tài liệu `HOP-DONG-TAI-KHOAN-SANH.md` §3.5c §3.5d, `THUAT-NGU.md`.
+- **Chốt kiểm mới — bài chặn trên DB đã migrate** (`LobbyGameNamesTests`), không dựa danh sách viết tay:
+  - mọi gid của `game.game_switch` có tên của nó (`MaintenanceWords.NameOf` không ra "Game #…"); đòi thấy 100, 2100, 2303;
+  - mọi hũ (`game.jackpot_pool`) của game còn trong switch mang đúng tên game (`JackpotCodes.NameOf` = `ServiceOf`, ≠ "Game bài"); đòi thấy 100.
+  - Thêm game/hũ mới mà quên tên ⇒ đỏ.
+- **Bảng vàng (d2):** suất hũ TX đã trả mang nhãn "Hũ Tài Xỉu"; người vừa ở top xếp hạng vừa trúng hũ có HAI dòng khác nhãn, mỗi dòng đúng bảng
+  của nó; không bao giờ hai dòng "ở Tài Xỉu". Game khác vẫn cộng suất hũ vào dòng game như cũ.
+- **`MaintenanceWordsTests`:** danh sách game production cập nhật theo `game_switch` hiện tại (thêm 24 gid đời B). Bài "tên không trùng" bỏ ra
+  bản bài Sunwin 1, 2, 4, 5, 7, 8: chúng trùng tên bản đời B cùng game, nhưng không cổng nào với tới cả hai (`SocketDialects.SimmsJsonTables`:
+  "never Sunwin's N").
+- **Lúc deploy:** nổ thật chưa có dấu tin trong 24 h gần nhất (`RecentPopWindow`) sẽ được đăng tin nếu công tắc tin hũ bật (vd. pop #3 Go88
+  20:53Z 18/12) — chỉ admin thấy (lead: OK).
+- **Đột biến (đều ĐỎ đúng bài định bắt, rồi khôi phục bằng ghi tệp mới; xanh lại trên build `--no-incremental`):**
+  - 2100 mất tên (`2100_0`) ⇒ bài chặn switch, bài tên 2100, hai bài `MaintenanceWordsTests` đỏ;
+  - 2303 mất tên ⇒ bài chặn switch, hai bài `MaintenanceWordsTests` đỏ;
+  - mã hũ 100 lạ ⇒ bài chặn hũ, tin 100, thư "từ hũ Tài Xỉu" đỏ;
+  - hũ 602 mang tên khác game ("Tam Quốc") ⇒ bài chặn hũ, tin 602 đỏ;
+  - suất hũ TX trở lại nhãn "Tài Xỉu" ⇒ hai bài bảng vàng đỏ.
+- **Kiểm** (build `--no-incremental`, 0 cảnh báo): Ledger `*Lobby*` `*GameHistory*` `*Jackpot*` `*Reconcil*` 645/645; GameHost
+  `*Maintenance*` `*Composition*` `*Lobby*` 37/37; Api `*Composition*` 6/6; Architecture 116/116. Golden composition không đổi (không thêm dịch vụ).
+- **Cạm bẫy:** Git Bash đổi tham số bắt đầu bằng `//` thành `/` khi gọi chương trình Windows (python) ⇒ đột biến "comment dòng bằng `//`" ra mã
+  sai cú pháp; lần đầu build đỏ, script vẫn chạy test trên bản build cũ. Đột biến dùng `2100_0` (đổi hằng), và script dừng khi build đỏ.
+- **Ngoài phạm vi (chỉ báo):** ván Bát Môn (RK 39), Tam Hoa (RK 40), Lô Đề, chồng bàn (RK 9) không nằm trong sổ lịch sử (`GameHistory.cs`
+  `IsRound`) ⇒ không vào bảng vàng / thư thắng lớn, chỉ suất hũ 601/602 vào; TX MD5 2100 (GameRound) bị bảng vàng loại và xếp hạng TX chỉ đọc
+  100 ⇒ MD5 không lên bảng. Cả hai chỉ có nghĩa khi đời B đọc được tin (phiếu C).
+
 ## 2026-12-18 — Ba việc mở sau Phiếu B: hũ trong phép tính của server (cách A'), notice "đủ luật mà không nổ", CHECK V774
 
 - **Việc gì:** lead giao ba việc mở của Phiếu B trên main `cb4137d2e` và duyệt plan cả ba; việc 3 đổi từ cách A sang A' (lead duyệt 18/12).

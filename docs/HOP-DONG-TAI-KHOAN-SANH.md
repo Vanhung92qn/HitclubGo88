@@ -343,6 +343,12 @@ Một TIN TỰ ĐỘNG mỗi ngày nghiệp vụ trong popup tin tức (KHÔNG �
   bút toán cuối trên ví chính trong ngày, ròng cả ván), bỏ ván Tài Xỉu (tham chiếu 2 — chỉ `TaiXiuRoundStore` ghi; không đếm hai lần), cộng theo
   "Dịch Vụ" của lịch sử chơi, chỉ tổng > 0 — kể cả phần hũ người đó được trả (lịch sử chơi hiện nó thành dòng riêng của game, tham chiếu 24,
   HistoryRounds.cs:886-913), đúng như popup lịch sử của người đó. Gộp hai phần, lớn nhất trước (bằng nhau theo game rồi tên), ≤ 10 dòng.
+  Phần hũ Tài Xỉu (100) mang nhãn riêng **"Hũ Tài Xỉu"** (`GoldenBoard.TaiXiuJackpot`, lead chốt 18/12): "Tài Xỉu" là dòng của bảng xếp hạng ⇒
+  một người có thể có hai dòng, mỗi dòng đúng bảng của nó, không bao giờ hai dòng "ở Tài Xỉu". Game của Hitclub/Go88 mang tên client của chúng
+  hiện cho người chơi (`HistoryWords.ServiceOf`, lead chốt 18/12), không còn "Game bài".
+- **Hitclub/Go88 chưa có chỗ đọc** tin và thư: REST đời B chỉ dựng `SimmsJsonApiModule` (`backend/src/Platform.Api/Dialects/RestDialects.cs:39`),
+  profile không gửi `inbox` (`SimmsJsonProfile.cs`). Worker vẫn ghi bảng vàng, tin nổ hũ, thư vào bảng; chỉ trang admin thấy. Hộp thư đời B
+  (client có sẵn: go88-m1 `T621/PopupMail.ts`, `api_inbox_*`) là phiếu riêng (lead 18/12).
 - **Chữ:** tiêu đề "Bảng vàng ngày dd/MM"; nội dung "Những người thắng lớn nhất ngày dd/MM:" rồi mỗi dòng "{n}. {tên} thắng {#,0 vi-VN}đ ở {game}"
   (chữ thuần, "tiền"/"đ", không "xu").
 - **Đúng một lần:** dấu `game.lobby_golden_board` (PK `business_day`, V481) chèn CÙNG giao dịch với tin + `TransactionalNotify`; hai lượt đua
@@ -371,7 +377,8 @@ một giao dịch THƯ (`LobbyMailbox.SendToPlayerAsync` + chuông) cùng dấu 
 - **Trúng hũ** (mỗi 10 s): phần ví (`game.jackpot_share.wallet AND won > 0`) của pop đã nổ — **chỉ khi giao dịch trả cho người thật đã COMMIT**
   (`ledger.transaction` tham chiếu 24 `JackpotPop` = pop, JackpotStore.PayWalletSharesAsync; share chèn lúc khoá ván, tiền trả lúc quyết toán ⇒
   quy tắc 19) và giao dịch đó ≥ `jackpot_mail_since`. Tên khách ảo (wallet false) không bao giờ. Chữ: "Chúc mừng bạn trúng hũ" / "Bạn nhận
-  {won}đ từ hũ {game} (phiên #{gn}). Tiền đã vào tài khoản." (`JackpotCodes.NameOf(mã hũ)`; mã lạ ⇒ không tên game). Dấu
+  {won}đ từ hũ {game} (phiên #{gn}). Tiền đã vào tài khoản." (`JackpotCodes.NameOf(mã hũ)`; mã lạ ⇒ không tên game; hũ của game còn trong
+  `game.game_switch` — 100, 601, 602, 2012, 2506 — mang đúng tên game, có bài chặn `LobbyGameNamesTests`). Dấu
   `game.lobby_jackpot_mail` PK (source, source_id, player_id) — source 1 = jackpot_share (pop); nguồn khác (Live RK 34, Bắn Cá, Trên Dưới…)
   thêm sau bằng số source mới, không đổi lược đồ (lead chốt đợt này chỉ jackpot_share).
 - **Thắng lớn** (mỗi 60 s): mỗi người kind 1, `GameHistory.ReadRoundsAsync(người, max(big_win_since, bây giờ − 1 h), bây giờ)` — "bây giờ" từ
