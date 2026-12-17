@@ -9,7 +9,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// §2.11). The client builds its lobby from the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent,
 /// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
 /// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
-/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, three tiles of it edited to fit our art: <see cref="Clients"/>):
+/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, three tiles of it edited to fit our art and Xóc Đĩa's to our
+/// game: <see cref="Clients"/>):
 /// every tile, every tab, the jackpot table — but where a tile needs art the release we serve lacks (tools/lobby_art_check.py), and the C5
 /// tables the real site has no tile for, at the end of the Live tab. Chosen by the configName it asks, never by the portal.
 /// <list type="bullet">
@@ -93,13 +94,18 @@ internal static class SimmsJsonLobby
     /// <summary>
     /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
     /// without logging in, keys in the capture's order), values verbatim but for three tiles edited to fit the release we serve, the art of
-    /// the real sites' client being 3.27 and ours 3.26 (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
+    /// the real sites' client being 3.27 and ours 3.26, and Xóc Đĩa's edited to fit our game (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
     /// <list type="bullet">
     /// <item><c>kts_9710</c>: a large tile with three jackpot labels, as <c>vgmn_224</c> (its place, its three defaults): our
     /// <c>icon_ndsc</c> is the large card with its three-line box printed on, 3.27's a mini.</item>
     /// <item><c>ktf_1999</c>: opens <c>ktf1999Loading</c>, the scene our release has (3.27's <c>ktf1999Loading-VI</c> is not in it).</item>
     /// <item><c>lctp_xocdia_77786</c> (321): a remote icon, 3.27's <c>icon_xocdia_bigwin_big</c> cut from the site's lobby atlas, which ours
     /// lacks.</item>
+    /// <item><c>vgcg_9</c> (Xóc Đĩa, our 2009): no jackpot label (<c>jackPotType ""</c>: LobbyViewController.setupJackpotForIcon makes
+    /// none, Go88 6c6370ff7 :519-554, Hitclub 7c84fc633 :548-584), and none of its four lines in the jackpot table
+    /// (<c>configJackpotsNode.mucCuocJackpots</c>, read by JackpotsNode.ts:40-46): 2009 has no jackpot (A17), and both would draw "$0" from
+    /// the 0 its lobby row carries (the lead of the portals, way (a), 17/12). Hitclub's top-level <c>mucCuocJackpots</c>, which no code
+    /// reads, keeps its lines as captured.</item>
     /// </list>
     /// The packed ones from the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633; the same bytes as the releases the portals serve: the
     /// portal lead, 15/12), their art checked against the releases built from those (H:\clients\_build\*-1512). Go88 keeps its two C5 icons
@@ -111,7 +117,7 @@ internal static class SimmsJsonLobby
         new(
             "go88",
             ["/8go88", "/8go88demo"],
-            "5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e",
+            "97bf0a723f87925cb8dcee0a1523fc9275326d4f9c043085776b3664653f03b3",
             "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
@@ -125,7 +131,7 @@ internal static class SimmsJsonLobby
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
-            "5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785",
+            "701678329d3667958bfd4e2f1139bcc97f347a05398bb9747b7447e0d55fa8cc",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
             // _atlas/Hit_IconGame.plist; without a frame the tile's sprite is left empty (LobbyViewController.ts:400-403).
             new Dictionary<short, string>

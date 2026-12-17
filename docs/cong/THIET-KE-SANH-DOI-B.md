@@ -31,12 +31,12 @@ nhúng sai sha256 thì API không khởi động.
 
 | Tệp | Là gì | sha256 |
 |---|---|---|
-| `go88.capturedLobby.json` | `configLobby` của trang thật Go88: 76 ô, sáu tab, `configJackpotsNode` | `5219026ac952cb94…` |
-| `hitclub.capturedLobby.json` | `configLobby` của trang thật Hitclub: 76 ô, sáu tab, `configJackpotsNode`, `mucCuocJackpots` | `5f4f2f568d1b6e32…` |
+| `go88.capturedLobby.json` | `configLobby` của trang thật Go88: 76 ô, sáu tab, `configJackpotsNode` | `97bf0a723f87925c…` |
+| `hitclub.capturedLobby.json` | `configLobby` của trang thật Hitclub: 76 ô, sáu tab, `configJackpotsNode`, `mucCuocJackpots` | `701678329d366795…` |
 | `go88.configLobby.json` | sảnh đóng gói của G (ô của ta), giữ từ C7b | `0cdae5a46a8c4344…` |
 | `hitclub.configLobby.json` | sảnh đóng gói của H (ô của ta), giữ từ C7b | `a991d3dbf07d5dee…` |
 
-- Hai tệp bắt: giá trị nguyên văn trừ ba ô sửa có chủ đích (bảng dưới), thứ tự khoá như bắt; ghi lại bằng JSON thụt một dấu cách, LF,
+- Hai tệp bắt: giá trị nguyên văn trừ bốn ô sửa có chủ đích (hai bảng dưới), thứ tự khoá như bắt; ghi lại bằng JSON thụt một dấu cách, LF,
   không BOM.
 - Hai tệp `configSortLobby.json` của C7b bị bỏ. Thứ tự tab nay lấy từ bản thật.
 
@@ -49,6 +49,13 @@ từng trường bằng tay.
 | `kts_9710` (Nhịp Điệu Sân Cỏ) | `NodeSpriteMini`, `SingleMini`, `jackPot` G (-58,-43) / H (-60,-51), `jackPotDefault` `["3,000,000,000"]` | `NodeSpriteLarge`, `Mini`, `jackPot` và `jackPotDefault` của `vgmn_224` ngay cạnh: G (-93,-218) / H (-105,-205), `["500,000","5,000,000","50,000,000"]` | frame `icon_ndsc` của 3.26 là thẻ lớn in sẵn khung hũ ba dòng (G 291×439, H 276×433); của 3.27 là thẻ nhỏ (G 213×217, H 212×210). Thẻ lớn trong ô nhỏ tràn sang ô bên — chỗ lệch chủ thấy. Công cụ kiểm ảnh báo MISFIT (§2.4) |
 | `ktf_1999` (Bắn Cá) | scene `ktf1999Loading-VI` | scene `ktf1999Loading` | scene của 3.27 không có trong bản build của ta; `ktf1999Loading` là scene mà Bắn Cá 2400 mở hôm nay. Spine `1999_BanCa_Banner` và animation `animation_banca_xmas` có trong cả hai bản build (G 3 animation, H 4) ⇒ ô hiện ảnh thật |
 | `lctp_xocdia_77786` (Xóc Đĩa BigWin, 321) | frame `icon_xocdia_bigwin_big`, không có `urlIconRemote` | thêm `"urlIconRemote": "/banner/c5_xocdia_bigwin.png"` | atlas sảnh 3.26 không có frame đó. Ảnh cắt từ atlas sảnh của bản web 3.27 (§3.3). `applyRemoteTileIcons` đặt ảnh vào sprite của ô dù frame thiếu (LVC G :478-494, H :507-523, chạy sau `initGameIcons`: G :246-249, H :262-265) ⇒ H không cần ô mặc định |
+
+**Ô sửa cho hợp game của ta** (lead chốt 17/12, phiếu A F2, cách (a)). Xóc Đĩa của ta (2009, gid client 9) không có hũ (hợp đồng A17). Cả hai
+client, sửa trong tệp bắt; bài `Xoc_dia_s_tile_has_no_jackpot_label_and_the_jackpot_table_no_line_of_it` ghim cả ô bằng tay.
+
+| Ô | Bản thật | Ta gửi | Vì sao |
+|---|---|---|---|
+| `vgcg_9` (Xóc Đĩa) | `jackPotType: "SingleLarge"`; bảng hũ có 4 dòng `gameId: "vgcg_9"`, `gameIdJackpot` 9 (một dòng mỗi mức) | `jackPotType: ""`; bỏ 4 dòng đó khỏi `configJackpotsNode.mucCuocJackpots`. `mucCuocJackpots` ngoài cùng của Hitclub (client không đọc) giữ nguyên văn | có nhãn mà không có số thì ô hiện số mặc định; gửi `J: 0` thì hiện "$0". `jackPotType` rỗng ⇒ `setupJackpotForIcon` không gắn nhãn (LVC G :519-554, H :548-584). Chấm cầu của ô vẫn chạy: dòng `gid 9` của khung `10000` (§2.3) |
 
 ### 2.2 Luật dựng (`SimmsJsonLobby.Build`)
 
@@ -72,18 +79,19 @@ cổng. configName khác ⇒ `configLobby: {}`, không `bannerInfo`.
 
 ### 2.3 Kết quả
 
-Go88: bắt 76 ô, phát 74 ô = 68 ô của bản bắt + 6 ô C5 thêm; bỏ 8. Trong 68 ô: 2 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích (§2.1),
+Go88: bắt 76 ô, phát 74 ô = 68 ô của bản bắt + 6 ô C5 thêm; bỏ 8. Trong 68 ô: 2 ô thay bằng ô đóng gói, 4 ô sửa có chủ đích (§2.1),
 `urlIconRemote` của 328 và 321 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
 |---|---|---|
 | `kts_9967`, `chan` | ô đóng gói | ô thật thiếu frame `55` / scene `ChanScene`. Cả hai bị ẩn (`gameremove`, hoặc không ở tab nào) |
 | `kts_9710`, `ktf_1999`, `lctp_xocdia_77786` (321) | ô thật, sửa có chủ đích | §2.1. Bắn Cá nay hiện spine thật (trước là ô mặc định "Ban Ca": ô đóng gói dùng frame `33`, atlas không có); 321 hiện ảnh của nó |
+| `vgcg_9` | ô thật, sửa có chủ đích | §2.1: không nhãn hũ, bảng hũ không dòng của nó |
 | `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
 | `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova`; sảnh đóng gói G không có ô của các game đó |
 | 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`, `lctp_dragontiger_314` (frame `icon_tp_rongho_big`), `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`; năm ô không frame là ô mặc định có tên |
 
-Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; bỏ 6. Trong 70 ô: 5 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích,
+Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; bỏ 6. Trong 70 ô: 5 ô thay bằng ô đóng gói, 4 ô sửa có chủ đích,
 `urlIconRemote` của 328 và 321 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
@@ -91,6 +99,7 @@ Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; b�
 | `vgmn_88`, `vgmn_99` | ô đóng gói | ô thật thiếu frame `hachong` / `batmon` trong `Hit_IconGame` |
 | `kts_9967`, `vgcg_15`, `chan` | ô đóng gói (trùng ô thật hoặc bị ẩn) | ô thật thiếu frame `55` / `37` / scene `ChanScene`; cả ba không hiện ở tab nào |
 | `kts_9710`, `ktf_1999`, `lctp_xocdia_77786` (321) | ô thật, sửa có chủ đích | §2.1. 321 về đúng chỗ của bản thật, vẽ bằng ảnh từ xa |
+| `vgcg_9` | ô thật, sửa có chủ đích | §2.1: không nhãn hũ, bảng hũ không dòng của nó |
 | `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
 | `kts_9697`, `vgmn_98`, `vgmn_89`, `vgmn_203`, `gp-slot-aztec`, `gps_football` | bỏ | thiếu frame, không có ô đóng gói, H không có ô mặc định |
 | 320, 324, 322, 435 | thêm cuối `live` | `lctp_dragontiger_314`, `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`, đều có frame. 327 và 323 vào khi `HitclubReleaseDrawsDefaultTile` thành true |
@@ -99,10 +108,14 @@ Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; b�
   `lctp_baccarat_77779`, `lctp_xocdia_77786`, rồi `line`. Đúng như bản thật ở cả hai client.
 - Ô nhỏ lẻ (một hàng nhỏ số ô lẻ để trống một chỗ): chỉ `vgkn_1003` ở `slots` và `khac`, cả hai client — giống bản thật.
 - Bảng hũ: bỏ các dòng của game bị bỏ. Go88 bỏ 11 dòng: `kts_9697` ×3, `vgmn_89` ×4, `vgmn_98` ×4. Hitclub bỏ 8 dòng: `vgmn_89` ×4,
-  `vgmn_98` ×4. `mucCuocJackpots` của Hitclub giữ nguyên văn.
+  `vgmn_98` ×4. `mucCuocJackpots` của Hitclub giữ nguyên văn. Thêm 4 dòng `vgcg_9` đã bỏ ngay trong tệp bắt, cả hai (§2.1).
 - Số hũ tràn khỏi ô (ảnh chủ gửi): ô cũ của ta dùng `jackPotType: "Mini"` có ba nhãn; ô thật dùng `"SingleMini"`, nay lấy theo ô thật —
   trừ `kts_9710` (§2.1).
-- Ô soi cầu ở đầu sảnh Go88 (`vgcg_9`, `vgmn_100`, `vgmn_101`, `qs_*`) có thể để trống chấm cầu: luồng số liệu đó ngoài phạm vi đợt này.
+- Chấm cầu ở ô soi cầu đầu sảnh (cả hai client): server gửi trong khung `10000` của socket mini, mỗi ô một dòng `{gid, b:0, aid:1, J, lRs}`.
+  `vgmn_100` (Tài Xỉu 100) và `vgmn_101` (MD5 2100) có từ trước. `vgcg_9` (từ 17/12, phiếu A F2): dòng `gid 9`, `J: 0`, `lRs` = số mặt trắng
+  của các ván đã quyết toán ở **bàn 100** của Xóc Đĩa 2009 (room 0), cũ trước mới sau, chỉ khi công tắc 2009 mở. Client lấy chẵn/lẻ của số đó
+  (`T589/LobbySoiCauManager.ts` `convertXocDiaData`). 2009 có sáu bàn độc lập, ô chỉ có một cầu ⇒ lead chốt bàn 100; đổi bàn là đổi hằng
+  `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`. `qs_*` vẫn trống chấm cầu.
 
 ### 2.4 Kiểm ảnh — `tools/lobby_art_check.py`
 
@@ -131,12 +144,13 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
 
 | Sảnh kiểm | Bản build | Kết quả |
 |---|---|---|
-| hồ sơ `/8go88` (17/12, sau ba ô sửa) | G | exit 0 — `0 items MISSING, 0 MISFIT; 149 OK, 5 DEFAULT, 1 REMOTE, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
-| hồ sơ `/ahit` (17/12, sau ba ô sửa) | H | exit 0 — `0 items MISSING, 0 MISFIT; 162 OK, 0 DEFAULT, 1 REMOTE, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| hồ sơ `/8go88` (17/12, sau bốn ô sửa) | G | exit 0 — `0 items MISSING, 0 MISFIT; 145 OK, 5 DEFAULT, 1 REMOTE, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
+| hồ sơ `/ahit` (17/12, sau bốn ô sửa) | H | exit 0 — `0 items MISSING, 0 MISFIT; 158 OK, 0 DEFAULT, 1 REMOTE, 12 HIDDEN, 9 SKIPPED, 9 NOTE` |
 | bản thật Go88, nguyên văn | G | exit 1 — `1 items MISSING, 1 MISFIT; 160 OK, 8 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 10 NOTE` |
 | bản thật Hitclub, nguyên văn | H | exit 1 — `9 items MISSING, 1 MISFIT; 165 OK, 0 DEFAULT, 0 REMOTE, 13 HIDDEN, 9 SKIPPED, 10 NOTE` |
 
 - 5 DEFAULT của Go88: năm ô C5 thêm không có frame (327, 323, 324, 322, 435). REMOTE (cả hai): 321.
+- Hồ sơ trước ô `vgcg_9` sửa: 149 OK (G), 162 OK (H). Bớt đúng 4 OK: bốn dòng hũ của nó; ô `vgcg_9` vẫn OK (spine, scene `MainXocDia`).
 - Bản thật: MISFIT là `kts_9710` ở cả hai (`icon_ndsc` G 291×439 trong ô Mini 213×221, H 276×433 trong 213×223). MISSING của Go88: scene của
   `ktf_1999`; của Hitclub: scene đó và tám frame (`thoquaduong`, `hachong`, `batmon`, `coquay`, `TQ`, `longtu`, `aztec`,
   `icon_xocdia_bigwin_big`). Tám DEFAULT của Go88: bảy frame thiếu đó (trừ `bongdanova`, ô bị ẩn) và 321.
@@ -243,13 +257,17 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
 
 ## 4. Test và đột biến
 
-- `GenerationBLobbyTests` (21 bài; giá trị viết TAY từ client và bản bắt):
+- `GenerationBLobbyTests` (25 bài; giá trị viết TAY từ client và bản bắt):
   - từng ô so với bản bắt; ô thay đúng nguồn; `urlIconRemote` trỏ ảnh của client đó trong thư mục Banner (bản riêng nếu có, không thì bản chung);
   - ba ô sửa có chủ đích (§2.1), từng trường viết tay: `kts_9710` bằng `jackPot`/`jackPotDefault` của `vgmn_224`; `ktf_1999` mở
     `ktf1999Loading`; 321 có `urlIconRemote` đúng `sha8` của client, frame không có trong atlas của ta, GET ảnh ra đúng tệp, PNG đúng cỡ;
   - sáu tab = bản thật trừ ô bỏ; đầu `allGame` đúng danh sách; ô C5 thêm chỉ ở cuối `live`;
   - bảng hũ = bản thật trừ dòng của ô bỏ; thứ tự khoá; `mucCuocJackpots` nguyên văn;
-  - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`.
+  - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`;
+  - (17/12) ô `vgcg_9` viết tay cả ô mỗi client (`jackPotType` rỗng), bảng hũ đủ 4 mức, mức nào cũng có dòng `vgs_100` và không dòng nào của
+    game 9; `mucCuocJackpots` ngoài cùng của Hitclub vẫn có `vgcg_9` ở 4 mức.
+- Chấm cầu `vgcg_9` (dòng `gid 9` của `10000`): `XocDiaLobbyResultsTests` (Ledger, PG thật: công tắc đóng ⇒ không dòng; chỉ bàn 0 của game 2009,
+  chỉ ván đã quyết toán, đúng thứ tự, đúng giới hạn) và bài socket `A_generation_b_lobby_tells_xoc_dia_s_road_…` (GameHost, JSON đầu–cuối).
 - `GenerationBBannerTests` (7 bài):
   - chín ảnh qua HTTP (từ 17/12; hai bản `c5_xocdia_bigwin`): đúng byte, đúng loại, đúng Cache-Control; tên lạ 404; HEAD/POST/PUT/DELETE 405;
   - cổng Sunwin không phục vụ ảnh nào;
@@ -284,6 +302,6 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   frame Xóc Đĩa BigWin; không có frame ô cho 327, 323, 324, 322, 435 (chỉ biểu tượng nhỏ của bảng hũ: `Small_Icon_baccaratbigwin`,
   `Small_Icon_baucua`, `Small_Icon_taixiu`, `icon_RussianRoulette`). H có các `icon_tp_*` của 324, 328, 322, 435, 320 (đã có ở 3.26) và ba frame
   Xóc Đĩa BigWin; 327 và 323 không có. Chưa nối ô nào trong số đó (lead chốt 17/12).
-- Ngoài phạm vi: số hũ thật và luồng số liệu hũ, chấm soi cầu, chữ chạy thắng lớn.
+- Ngoài phạm vi: số hũ thật và luồng số liệu hũ, chấm cầu của `qs_*`, chữ chạy thắng lớn (phiếu A F4).
 - Đổi mùa (`Season`), đổi banner hay bắt lại sảnh thật: một commit. Bắt lại ⇒ chạy `tools/lobby_art_check.py` trên bản bắt mới, cập nhật
   `ArtMissing` và sha256.

@@ -355,8 +355,8 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
   `jackpotKeys` rỗng, `indexKey` "2" (JackpotConfigManager.ts:90-93) ⇒ nhãn thứ ba không có (LobbyViewController.ts:1120-1143); bảng hũ
   không có gid 101. Thiếu `J` thì client nhận `undefined`.
 - `lRs`: tổng xúc xắc **hiện** của ≤ 10 ván **đã quyết toán** gần nhất, cũ trước. Ít hơn 10 thì gửi bấy nhiêu, không đệm (Q3) — như dòng 100.
-- Hitclub vẽ soi cầu từ `lRs` (`soiCauData` của gid 101 trong cấu hình sảnh; LobbySoiCauManager.ts:49-74, tổng > 10 là Tài). Go88 không
-  có soi cầu nên bỏ qua `lRs`.
+- Hitclub vẽ soi cầu từ `lRs` (`soiCauData` của gid 101 trong cấu hình sảnh; LobbySoiCauManager.ts:49-74, tổng > 10 là Tài). Go88 cũng vẽ
+  từ 17/12: sảnh Go88 nay là sảnh thật, có `soiCauData` của gid 101 (`../THIET-KE-SANH-DOI-B.md`); trước đó sảnh đóng gói không có.
 
 **Mã**: `TaiXiuMd5SimmsJsonWire` (`LobbySnapshot`, `LobbyNewRound`, `LobbyTotals`, `LobbyClose`), `TaiXiuLobbyWatch.KeyOf`,
 `TaiXiuLobbyResults`, `SimmsJsonLobbyJackpotRows`.

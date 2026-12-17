@@ -36,14 +36,6 @@
      "sceneName": "MainBauCua"
     },
     {
-     "gameIcon": "smallIconXocdia",
-     "gameId": "vgcg_9",
-     "gameIdJackpot": "9",
-     "gameName": "Xóc Đĩa",
-     "mucCuoc": "",
-     "sceneName": "MainXocDia"
-    },
-    {
      "gameIcon": "Small_Icon_baucuamini",
      "gameId": "ktmn_5998",
      "gameIdJackpot": "ktmn_5998",
@@ -315,14 +307,6 @@
      "sceneName": "MainBauCua"
     },
     {
-     "gameIcon": "smallIconXocdia",
-     "gameId": "vgcg_9",
-     "gameIdJackpot": "9",
-     "gameName": "Xóc Đĩa",
-     "mucCuoc": "",
-     "sceneName": "MainXocDia"
-    },
-    {
      "gameIcon": "Small_Icon_baucuamini",
      "gameId": "ktmn_5998",
      "gameIdJackpot": "ktmn_5998",
@@ -545,14 +529,6 @@
      "min": 50000000,
      "mucCuoc": "",
      "sceneName": "MainBauCua"
-    },
-    {
-     "gameIcon": "smallIconXocdia",
-     "gameId": "vgcg_9",
-     "gameIdJackpot": "9",
-     "gameName": "Xóc Đĩa",
-     "mucCuoc": "",
-     "sceneName": "MainXocDia"
     },
     {
      "gameIcon": "Small_Icon_baucuamini",
@@ -797,14 +773,6 @@
      "min": 50000000,
      "mucCuoc": "",
      "sceneName": "MainBauCua"
-    },
-    {
-     "gameIcon": "smallIconXocdia",
-     "gameId": "vgcg_9",
-     "gameIdJackpot": "9",
-     "gameName": "Xóc Đĩa",
-     "mucCuoc": "",
-     "sceneName": "MainXocDia"
     },
     {
      "gameIcon": "Small_Icon_baucuamini",
@@ -1238,7 +1206,7 @@
    "jackPotDefault": [
     "0,000,000"
    ],
-   "jackPotType": "SingleLarge",
+   "jackPotType": "",
    "lsc": false,
    "name": "Xoc Dia",
    "new": false,

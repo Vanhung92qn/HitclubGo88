@@ -20,6 +20,7 @@ using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
+using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Hosting;
 using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Games.Live.GenerationB;
@@ -280,7 +281,10 @@ internal static class SocketDialects
                 provider.GetRequiredService<PortalGames>().Serves(BatMonGame.GameId)
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
                     ? provider.GetRequiredService<IBatMonRoundStore>()
-                    : null))
+                    : null,
+                // Xóc Đĩa 2009's road on its tile, the table of 100's (the wire's house game: SimmsJsonHouses; its switch read in the statement).
+                new XocDiaLobbyResults(
+                    provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable)))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()

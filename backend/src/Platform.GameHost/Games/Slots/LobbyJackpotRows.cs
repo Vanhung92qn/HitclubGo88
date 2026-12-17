@@ -10,6 +10,8 @@ using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Protocol.BatMon;
+using Platform.Infrastructure.Games.XocDia;
+using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.Slots;
 
@@ -60,10 +62,15 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// (<see cref="TaiXiuClassicJackpotHistoryStore.ReadLobbyRowAsync"/>). Its jackpot off, no row: a row without <c>J</c> would show
 /// <c>undefined</c> — and the Hitclub icon's road (<c>lRs</c>) waits for it (docs/cong/go88/HOP-DONG-TAI-XIU.md §1).</item>
 /// <item>Tài Xỉu MD5 (2100, the client's gid 101 — the row is written under it), on a portal that serves it (<paramref name="taiXiuMd5"/>)
-/// and while its game is open: <c>{gid:101, b:0, aid:1, J:0, lRs}</c> for the Hitclub tile's road (configLobby.json <c>soiCauData</c>
-/// <c>jackpotGameID</c> 101; Go88's lobby has none and reads no <c>lRs</c>). <c>lRs</c> the totals of the last <see cref="ResultsShown"/>
+/// and while its game is open: <c>{gid:101, b:0, aid:1, J:0, lRs}</c> for the tile's road (configLobby.json <c>soiCauData</c>
+/// <c>jackpotGameID</c> 101: Hitclub's, and Go88's since its lobby is the real site's, 17/12). <c>lRs</c> the totals of the last <see cref="ResultsShown"/>
 /// SETTLED rounds, fewer while it has fewer — the tile's first marks stay blank then, as Tài Xỉu 100's (the lead's Q3 of M3e, 2026-12-15).
 /// <c>J</c> is <see cref="Md5Jackpot"/>: MD5 has no jackpot.</item>
+/// <item>Xóc Đĩa SevenGates (2009, the client's gid 9 — the row is written under it), when <paramref name="xocDia"/> is given and while its
+/// game is open: <c>{gid:9, b:0, aid:1, J:0, lRs}</c> for both tiles' road (configLobby.json <c>soiCauData</c> <c>jackpotGameID</c> 9;
+/// LobbySoiCauManager.ts:119-135 reads each mark's parity, Chẵn or Lẻ). <c>lRs</c> the white counts (<c>rt</c>, 0 to 4) of the last
+/// <see cref="ResultsShown"/> SETTLED rounds of the table <see cref="XocDiaRoadTable"/> alone — the six tables play apart, and the road is
+/// one table's. <c>J</c> is <see cref="XocDiaJackpot"/>: 2009 has no jackpot (A17).</item>
 /// <item>Aviator Classic (2506, the client's gid 221 — the row is written under it), only while its jackpot runs (<paramref name="aviatorClassic"/>:
 /// its history store when <c>AviatorClassicJackpot.On</c>, else null) and its game is open, its switch read in the same statement: one row,
 /// <c>b</c> 0, <c>J</c> the pool as the game has told it (<see cref="AviatorHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for its
@@ -86,7 +93,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     TaiXiuLobbyResults? taiXiuMd5,
     LiveJackpotIcons liveJackpots,
     AviatorHistoryStore? aviatorClassic = null,
-    IBatMonRoundStore? batMon = null) : ILobbyJackpotRows
+    IBatMonRoundStore? batMon = null,
+    XocDiaLobbyResults? xocDia = null) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
@@ -105,6 +113,20 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     /// </summary>
     public const long Md5Jackpot = 0;
 
+    /// <summary>
+    /// The 2009 table whose road the Xóc Đĩa tile shows: the table of 100 (<see cref="XocDiaSevenGatesWire.Stakes"/>[0]), the first row of
+    /// the room list and the one "Chơi nhanh" joins with little money — a player who enters it sees the tile's marks there (the lead of the
+    /// portals, 17/12). Another table is another index here.
+    /// </summary>
+    public const short XocDiaRoadTable = 0;
+
+    /// <summary>
+    /// <c>J</c> of Xóc Đĩa's row: 0, a constant of the wire, as <see cref="Md5Jackpot"/>. No client draws it: the tile sent has no jackpot
+    /// label (<c>jackPotType ""</c>) and the jackpot table no line of gid 9 (SimmsJsonLobby, way (a) of the lead, 17/12); were a label ever
+    /// back, it would show "$0", never <c>undefined</c> (MiniGameData.ts:128).
+    /// </summary>
+    public const long XocDiaJackpot = 0;
+
     public async Task<IReadOnlyList<LobbyJackpotShown>> ReadAsync(CancellationToken cancellationToken)
     {
         var rows = (await trenDuoi.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
@@ -118,6 +140,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (taiXiuMd5 is not null && await taiXiuMd5.ReadAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } totals)
         {
             rows.Add(new LobbyJackpotShown(TaiXiuMd5Wire.ClientGameId, 0, Md5Jackpot, totals));
+        }
+
+        if (xocDia is not null && await xocDia.ReadAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } whites)
+        {
+            rows.Add(new LobbyJackpotShown((short)XocDiaSevenGatesWire.GameId, 0, XocDiaJackpot, whites));
         }
 
         if (aviatorClassic is not null && await aviatorClassic.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } pool)

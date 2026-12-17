@@ -14,6 +14,43 @@ Mục mới nhất ở trên cùng.
   được đều có dòng `COPY` riêng. Phép kiểm thấy dữ liệu: đòi có `Platform.Core` và `Games.Catte`.
   - Đột biến: chạy trước khi sửa thì ĐỎ, `Actual: ["Games.BatMon"]`; thêm dòng thì xanh.
 - **Cho game mới sau này** (Cào Rùa `Games.CaoRua`, Tam Hoa…): phép kiểm này đỏ ngay ở làn nếu quên dòng Dockerfile.
+
+## 2026-12-17 — Sảnh: chấm cầu ô Xóc Đĩa (`vgcg_9`) và bỏ nhãn hũ của nó (phiếu A, F2)
+
+- **Việc gì:** ô Xóc Đĩa ở đầu sảnh (cả hai client) có khung soi cầu (`soiCauData.jackpotGameID` 9) nhưng không chấm nào, và có nhãn hũ
+  `SingleLarge` cùng bốn dòng trong bảng Nổ Hũ — trong khi Xóc Đĩa 2009 của ta không có hũ (A17).
+- **Chấm cầu:** khung `10000` của socket mini thêm dòng `{J:0, aid:1, b:0, gid:9, lRs}`. `lRs` = số xu trắng của ≤ 10 ván đã quyết toán gần
+  nhất, cũ trước, **của bàn 100** (room 0) của 2009; chỉ khi công tắc 2009 mở. Client vẽ chẵn/lẻ (`LobbySoiCauManager.convertXocDiaData`).
+  - 🔴 **Ô sảnh là cầu bàn 100.** 2009 có sáu bàn độc lập, ô chỉ có một cầu; lead chốt bàn 100 (17/12). Đổi bàn là đổi một hằng số:
+    `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`.
+  - Tệp chính: `Platform.Infrastructure/Games/XocDia/XocDiaLobbyResults.cs` (mới: một câu SELECT, công tắc đọc trong cùng câu, giới hạn bằng
+    `XocDiaRoundStore.QuickStatement`), `Platform.GameHost/Games/Slots/LobbyJackpotRows.cs` (dòng gid 9 sau dòng MD5),
+    `Realtime/Dialects/SocketDialects.cs` (nối ở đời B; Sunwin không có dòng nào, khung y byte).
+  - `J` = hằng 0 như dòng MD5: không đọc từ đâu, không ô nào vẽ (dưới).
+- **Ô và bảng hũ (cách (a) của lead):** sửa thẳng trong hai tệp bắt `*.capturedLobby.json`: `vgcg_9` `jackPotType` `SingleLarge` → `""`,
+  bỏ bốn dòng `vgcg_9` khỏi `configJackpotsNode.mucCuocJackpots`. `mucCuocJackpots` ngoài cùng của Hitclub (client không đọc) giữ nguyên.
+  sha256 ghim lại: Go88 `97bf0a72…`, Hitclub `70167832…`. Ghi lại bằng vòng JSON đã thử trùng từng byte với tệp cũ trước khi sửa.
+  - Đọc client (bản phát hành G 6c6370ff7, H 7c84fc633): `jackPotType` rỗng ⇒ `setupJackpotForIcon` không gắn nhãn; dòng gid 9 đến thì
+    `updateJackpotWithGameIdLobby` không tìm thấy nhãn nào ⇒ không vẽ, không ném (H :1120-1143). Bảng hũ đọc `configJackpotsNode`
+    (`JackpotsNode.ts:40-46`).
+- **Test** (PG 55503):
+  - `XocDiaLobbyResultsTests` (Ledger, mới): công tắc đóng ⇒ không dòng; mở ⇒ rỗng; chỉ bàn 0 của game 2009, chỉ ván đã quyết toán, cũ
+    trước, đúng giới hạn; đóng lại ⇒ không dòng.
+  - `SocketGatewayTests.GenerationBXocDiaLobby` (GameHost, JSON đầu–cuối): 11 ván bàn 0 + ván huỷ + ván bàn 1 + ván game 9 ⇒ khung `10000`
+    đúng một dòng `gid 9`, `lRs` = 10 ván cuối của bàn 0.
+  - `GenerationBLobbyTests` 21 → 25: bài mới `Xoc_dia_s_tile_has_no_jackpot_label_and_the_jackpot_table_no_line_of_it` (4 trường hợp, cả ô
+    viết tay mỗi client).
+  - `*Composition*` GameHost 4/4, Api 4/4: golden không đổi (chỉ đổi đối số của một đăng ký sẵn có).
+  - Kiểm ảnh `tools/lobby_art_check.py` trên hồ sơ API dựng: cả hai exit 0; OK bớt đúng 4 (G 149 → 145, H 162 → 158) — bốn dòng hũ; ô
+    `vgcg_9` vẫn OK.
+- **Tài liệu:** `cong/THIET-KE-SANH-DOI-B.md` (§2.1 bảng ô sửa thứ hai + sha256, §2.3, §2.4, §4, §5), `cong/go88/HOP-DONG-XOC-DIA.md` §2.3
+  (mới), `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §3.10 (Go88 nay cũng vẽ soi cầu MD5: sảnh thật có `soiCauData` 101 — câu cũ "Go88 không có soi
+  cầu" đã sai từ 17/12; chú thích cùng ý trong `LobbyJackpotRows.cs` cũng sửa), `THUAT-NGU.md` (một dòng cuối: đường soi cầu sảnh Xóc Đĩa).
+- **Cạm bẫy, đánh đổi:**
+  - `gameIdJackpot` trong bảng hũ lúc là số, lúc là chuỗi (`9` và `"9"` đều có) — test so cả hai dạng.
+  - Bài socket xếp ván TRƯỚC khi mở công tắc 2009: công tắc mở là driver 2009 mở ván thật ở cả sáu bàn, ván của bài sẽ lẫn với ván của driver.
+  - Không cần migration (chỉ đọc `game.xocdia_round` sẵn có).
+
 ## 2026-12-17 — Lịch sử cược Tài Xỉu (100) và MD5 (2100): bỏ chữ đè lên xúc xắc (phiếu A, F1)
 
 - **Việc gì:** chủ dự án báo ảnh (17/12): cột "Chi Tiết Chơi" của lịch sử cược TX vẽ chữ `Tổng đặt … - Hoàn trả … - Nhận …` đè lên ba

@@ -132,6 +132,19 @@ Danh sách (TLR): bỏ dòng `Mu == roomMaxUserIgnore` (mặc định 103, GCM:3
   (`HOP-DONG-BAN-CHOI` §4; `lr.gid` là gid client 9). Giữ chỗ 60 s của Sunwin (`XocDiaSevenGatesAway.Grace`, `XocDiaSevenGatesAway.cs:15-16`)
   dùng lại được.
 
+### 2.3 Ô sảnh `vgcg_9`: chấm cầu, không hũ (17/12, phiếu A F2)
+
+- Ô `vgcg_9` của sảnh thật có `soiCauData.jackpotGameID` 9 (cả hai client, `../THIET-KE-SANH-DOI-B.md` §2.3). Chấm cầu đến từ khung `10000` của
+  socket mini: dòng `{J:0, aid:1, b:0, gid:9, lRs}`. Client lấy `t % 2` của mỗi số (chẵn ⇒ đỏ, lẻ ⇒ trắng; `T589/LobbySoiCauManager.ts`
+  `convertXocDiaData`).
+- `lRs` = số xu trắng (`rt`, 0…4) của ≤ 10 ván **đã quyết toán** gần nhất ở **bàn 100** (room 0), cũ trước. Ít hơn 10 thì gửi bấy nhiêu.
+  Ván huỷ, ván đang mở không vào. Chỉ có khi công tắc 2009 mở (đọc trong cùng câu truy vấn).
+- Sáu bàn độc lập, ô chỉ có một cầu ⇒ lead chốt bàn 100 (17/12). Đổi bàn là đổi hằng `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`.
+- `J` = hằng 0, không đọc từ đâu (A17: không hũ). Không ô nào vẽ nó: ô `vgcg_9` gửi `jackPotType: ""`, bảng hũ không dòng của gid 9
+  (`../THIET-KE-SANH-DOI-B.md` §2.1).
+- Mã: `XocDiaLobbyResults`, `SimmsJsonLobbyJackpotRows`. Kiểm: `XocDiaLobbyResultsTests` (PG), `SocketGatewayTests.GenerationBXocDiaLobby`
+  (JSON đầu–cuối: chỉ bàn 0, bỏ ván huỷ, đúng thứ tự, đúng 10).
+
 ## 3. Cửa, kết quả
 
 `eid` = thứ tự nút trong mảng `listBtnEntry` của PF: `listBtnEntry[i].init(this, i)` (XDC:250-254), nút bấm gửi `onBeatting(index)`

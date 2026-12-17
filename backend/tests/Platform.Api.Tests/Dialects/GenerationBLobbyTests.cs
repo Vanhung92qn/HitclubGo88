@@ -21,13 +21,14 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>),
-    /// three tiles of it edited to fit our art (<see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), and the client's
+    /// three tiles of it edited to fit our art (<see cref="The_three_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>) and Xóc Đĩa's to fit
+    /// our game (<see cref="Xoc_dia_s_tile_has_no_jackpot_label_and_the_jackpot_table_no_line_of_it"/>), and the client's
     /// packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
     private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
-        ["go88"] = ("5219026ac952cb944bb99abd75f395f126df2b82e064739687d160d777cf307e", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
-        ["hitclub"] = ("5f4f2f568d1b6e323cc19fa8c9b8365a980bfdffbc51e8786e287f9115839785", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+        ["go88"] = ("97bf0a723f87925cb8dcee0a1523fc9275326d4f9c043085776b3664653f03b3", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
+        ["hitclub"] = ("701678329d3667958bfd4e2f1139bcc97f347a05398bb9747b7447e0d55fa8cc", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
     };
 
     /// <summary>
@@ -366,6 +367,52 @@ public sealed class GenerationBLobbyTests
         // Its width and height: IHDR's first two fields, big-endian.
         var size = (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
         Assert.Equal(go88 ? (314, 453) : (279, 446), size);
+    }
+
+    /// <summary>
+    /// Xóc Đĩa's tile (<c>vgcg_9</c>, our 2009, which has no jackpot: A17), edited in the capture to fit our game (the lead of the portals,
+    /// way (a), 17/12), every field written here by hand: no jackpot label — <c>jackPotType ""</c>, so LobbyViewController.setupJackpotForIcon
+    /// makes none (Go88 6c6370ff7 :519-554, Hitclub 7c84fc633 :548-584) and the 0 of its lobby row (SimmsJsonLobbyJackpotRows.XocDiaJackpot)
+    /// is drawn nowhere —, its road kept (<c>soiCauData</c>, jackpotGameID 9); and no line of it in the jackpot table JackpotsNode reads, at
+    /// any level, where the real site has one at each of its four. Hitclub's top-level <c>mucCuocJackpots</c>, which no code reads, keeps its
+    /// lines as captured.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Xoc_dia_s_tile_has_no_jackpot_label_and_the_jackpot_table_no_line_of_it(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var go88 = client == "go88";
+
+        var tile = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == "vgcg_9")!;
+        var expected = go88
+            ? """
+              {"anim":"xocdia","checkDownload":false,"comingSoon":false,"icon":"icon lobby","id":"vgcg_9","jackPot":[{"x":-80,"y":-110}],
+               "jackPotDefault":["0,000,000"],"jackPotType":"","lsc":false,"name":"Xoc Dia","new":false,"nodeType":"NodeSpine",
+               "sceneName":"MainXocDia","soiCauData":{"jackpotGameID":9,"position":{"x":0,"y":-177}},"type":"Card"}
+              """
+            : """
+              {"anim":"xocdia","checkDownload":false,"comingSoon":false,"icon":"icon lobby2","id":"vgcg_9","jackPot":[{"x":-88,"y":-116}],
+               "jackPotDefault":["0,000,000"],"jackPotType":"","lsc":false,"name":"Xoc Dia","new":false,"nodeType":"NodeSpine",
+               "sceneName":"MainXocDia","soiCauData":{"jackpotGameID":9,"position":{"x":0,"y":-195}},"type":"Card"}
+              """;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), tile), $"{client}: {tile.ToJsonString()}");
+
+        // The table: four levels, each with lines (Tài Xỉu's among them, so it was read), none of Xóc Đĩa's.
+        var levels = lobby["configJackpotsNode"]!["mucCuocJackpots"]!.AsArray();
+        Assert.Equal(4, levels.Count);
+        foreach (var lines in levels.Select(level => level!.AsArray()))
+        {
+            Assert.Contains(lines, line => (string?)line!["gameId"] == "vgs_100");
+            // gameIdJackpot is a string or a number, line by line (JackpotContent.ts:43 compares its text).
+            Assert.DoesNotContain(
+                lines, line => (string?)line!["gameId"] == "vgcg_9" || line["gameIdJackpot"]?.ToJsonString() is "9" or "\"9\"");
+        }
+
+        if (!go88)
+        {
+            Assert.Equal(4, lobby["mucCuocJackpots"]!.AsArray().Count(level => level!.AsArray().Any(line => (string?)line!["gameId"] == "vgcg_9")));
+        }
     }
 
     [Fact]
