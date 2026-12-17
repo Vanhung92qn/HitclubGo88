@@ -183,7 +183,8 @@ Nhận `1003`, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`) t�
 
 Ván nổ hũ (từ C4a; luật ở `../../THIET-KE-HU.md` §13.8): `d1..d3` là xúc xắc mẫu — 6-6-6 khi nổ cửa Tài, 1-1-1 khi nổ cửa Xỉu; `tJpV` là
 số của dòng quỹ đã về mầm. Server gửi `iJp` và `jpV` ở **mọi** `1003` (C4b): ván nổ ⇒ `true` và tiền nổ (cả hũ, cùng một số cho mọi
-người nhận); ván thường ⇒ `false` và `0`.
+người nhận); ván thường ⇒ `false` và `0`. Ván tự nổ theo luật (Phiếu B M3, 17/12) đi đúng như lần nổ admin: cùng `iJp`, `jpV`, `tJpV`,
+xúc xắc vốn đã là mẫu. Dây không đổi.
 
 ### 3.5 `1000` — xác nhận cược; `1008` — tổng
 
@@ -244,6 +245,7 @@ Server (C4b, `TaiXiuJackpotHistoryCommand`, ngân sách chung với `1007`):
 - `eid` = "Tài" / "Xỉu"; `tB` = tổng phần khớp của mọi tên ở cửa nổ (bằng tổng `stake` các suất); `us` tối đa 100 suất lớn nhất, `u` =
   tên mà `1007` của phiên đó hiện, `tB` = phần khớp của tên đó; `T` = `dd/MM/yyyy HH:mm:ss` theo múi giờ nghiệp vụ (chữ mẫu của prefab
   dọc là "dd/mm/yyyy" [TỰ ĐỌC, `_frompack/contentLshuTx_portrait_7c3e8077.prefab`]); `pBig`/`pSl` = số lần nổ của mỗi cửa (ván đã quyết toán).
+- Lần tự nổ theo luật (M3, 17/12, `origin` 2) được liệt kê và đếm vào `pBig`/`pSl` y như lần nổ admin: `1013` không phân biệt nguồn.
 
 ### 3.9 `1015`, `1016` — chỉ cho icon sảnh
 
@@ -426,14 +428,16 @@ chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T64
     100.000); cửa không ai đặt thì cửa kia được hoàn toàn bộ; tiền hoàn về ví lúc trả, thắng hay thua;
   - trả thưởng: gấp đôi phần khớp trừ phí 2% phần khớp, phí làm tròn xuống (khớp 10.000 ⇒ nhận 19.800); cửa thua mất phần khớp;
   - giới hạn: một cửa mỗi phiên, cộng dồn; tối thiểu 1.000 mỗi lần đặt; phiên lỗi hoàn toàn bộ;
-  - hũ: tăng theo tổng tiền khớp hai cửa; chỉ nổ khi nhà cái mở hũ (`../../THIET-KE-HU.md` §2, §13.8); cửa Tài nổ ra 6-6-6, cửa Xỉu
-    1-1-1; chia theo tiền khớp ở cửa nổ, cửa nổ vẫn được trả như thường.
+  - hũ: tăng theo tổng tiền khớp hai cửa; nổ khi phiên ra 1-1-1 và số lần cược cửa Xỉu chẵn, hoặc 6-6-6 và số lần cược cửa Tài chẵn
+    (`../../THIET-KE-HU.md` §13.8, từ Phiếu B M3 17/12; ảnh không nói tới nút nổ của admin); cửa Tài nổ ra 6-6-6, cửa Xỉu 1-1-1; tiền hũ
+    chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp, cửa nổ vẫn được trả như thường.
 - Kiểm: `TaiXiuRulesImageTests` ghim từng số (216 bộ xúc xắc, mặc định `TaiXiuOptions`, hai ví dụ qua `RoundRules.Resolve`) và các câu
   cân cửa; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest; `GenerationBFaqTests` kiểm cấu hình khi bật.
 - Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
   (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. [SUY] Ảnh TX chưa đo
   trên bản build: đo cùng lượt M6.3 của MD5, trên bản gói X.
-- 🔴 Mục hũ nói luật hôm nay. Phiếu B M3 thêm hũ tự nổ ⇒ sửa câu "Hũ chỉ nổ khi nhà cái mở hũ" trong `taixiu.json`, vẽ lại, cùng gói với M3.
+- Mục hũ nói luật của Phiếu B M3 (17/12): câu "Hũ chỉ nổ khi nhà cái mở hũ" đã bỏ, thay bằng câu điều kiện tự nổ và câu chia; ảnh vẽ
+  lại cùng gói với M3. `TaiXiuRulesImageTests` kiểm hai câu đó theo `TaiXiuClassicJackpotRule.GateByRule`.
 - Cấu hình: `SimmsJsonFaq.ProfileEntry`, TẮT (`SimmsJsonFaq.ReleaseLoadsRemoteImages = false`) tới khi chủ phát hành gói X có vá FAQ-1.
   Bật trước thì toast hôm nay thành TypeError và popup rỗng. Cách bật: `docs/NHAT-KY.md` 17/12, mục F5.
 

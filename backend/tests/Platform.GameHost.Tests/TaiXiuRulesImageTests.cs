@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Games.TaiXiu;
+using Games.TaiXiu.Classic;
 using Microsoft.Extensions.Configuration;
 using Platform.GameHost.Games.TaiXiu;
 
@@ -83,6 +84,32 @@ public sealed class TaiXiuRulesImageTests
         // "Cửa thua mất phần tiền khớp": Xỉu, losing, gets nothing back of its matched stake.
         var lost = Resolve(new Dice(6, 6, 5), (Side.Tai, 10_000), (Side.Xiu, 10_000)).Players.Single(p => p.Side == Side.Xiu);
         Assert.Equal((0L, 0L), (lost.Refund, lost.Payout));
+    }
+
+    /// <summary>
+    /// The jackpot's lines say the rule the close pops by (docs/THIET-KE-HU.md §13.8, the lead 2026-12-17): 1-1-1 with the bets on Xỉu
+    /// even, 6-6-6 with those on Tài even — each read against <see cref="TaiXiuClassicJackpotRule.GateByRule"/>, an odd count or the other
+    /// side's count popping nothing —; the split by the matched stake; and no line left saying only the house opens it.
+    /// </summary>
+    [Fact]
+    public void The_jackpot_lines_say_the_rule_it_pops_by()
+    {
+        var lines = Manifest.GetProperty("sections").GetProperty("jackpot").GetProperty("lines").EnumerateArray()
+            .Select(line => line.GetProperty("text").GetString()!)
+            .ToList();
+        Assert.True(lines.Count >= 3, string.Join(" | ", lines));
+
+        var rule = Assert.Single(lines, line => line.Contains("**chẵn**", StringComparison.Ordinal));
+        Assert.Contains("ra **1-1-1** và số lần cược cửa Xỉu **chẵn**", rule, StringComparison.Ordinal);
+        Assert.Contains("ra **6-6-6** và số lần cược cửa Tài **chẵn**", rule, StringComparison.Ordinal);
+        Assert.Equal((int)Side.Xiu, TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), taiBets: 1, xiuBets: 2));
+        Assert.Null(TaiXiuClassicJackpotRule.GateByRule(new Dice(1, 1, 1), taiBets: 2, xiuBets: 3));
+        Assert.Equal((int)Side.Tai, TaiXiuClassicJackpotRule.GateByRule(new Dice(6, 6, 6), taiBets: 4, xiuBets: 1));
+        Assert.Null(TaiXiuClassicJackpotRule.GateByRule(new Dice(6, 6, 6), taiBets: 1, xiuBets: 2));
+        Assert.Null(TaiXiuClassicJackpotRule.GateByRule(new Dice(2, 2, 2), taiBets: 2, xiuBets: 2));
+
+        Assert.Single(lines, line => line.Contains("Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("nhà cái mở hũ", StringComparison.Ordinal));
     }
 
     /// <summary>One bet per player, in the order given, under the host's own rake.</summary>

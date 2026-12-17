@@ -1,5 +1,5 @@
 {
-  "about": "Tai Xiu 100 (generation B, both portals): the text of its remote FAQ popup (taixiuBalance, TXController.onClickHelp) and every number in it, the server's own rules — not the client's built-in image (resources/Help/luatCHoiTaiXiu.png: an RTP and a jackpot that pops on its own, neither ours). render.mjs draws the images from it; Platform.GameHost.Tests TaiXiuRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike). The jackpot section says what the server does on 17/12: only the house pops it (docs/THIET-KE-HU.md §2, §13.8); phiếu B's M3 makes it pop on its own too, and this section changes with it.",
+  "about": "Tai Xiu 100 (generation B, both portals): the text of its remote FAQ popup (taixiuBalance, TXController.onClickHelp) and every number in it, the server's own rules — not the client's built-in image (resources/Help/luatCHoiTaiXiu.png: an RTP that is not ours, and a jackpot split by the stake placed where ours goes by the stake matched). render.mjs draws the images from it; Platform.GameHost.Tests TaiXiuRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike). The jackpot section says what the server does since phiếu B's M3 (17/12): it pops by the rule that image prints — 1-1-1 with the bets on Xỉu even, 6-6-6 with those on Tài even — besides the house's ask, which players are not told of (docs/THIET-KE-HU.md §13.8).",
   "numbers": {
     "taiFrom": {
       "value": 11,
@@ -115,7 +115,7 @@
         },
         {
           "text": "**Phiên lỗi**: hoàn toàn bộ tiền cược.",
-          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:841-848"
+          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:871-878"
         }
       ]
     },
@@ -124,19 +124,19 @@
       "lines": [
         {
           "text": "Mỗi phiên, hũ tăng theo **tổng tiền khớp** của hai cửa.",
-          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:25-40"
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:52-67"
         },
         {
-          "text": "Hũ chỉ nổ khi **nhà cái mở hũ** cho một phiên.",
-          "source": "repo:docs/THIET-KE-HU.md:52"
+          "text": "Hũ nổ khi phiên ra **1-1-1** và số lần cược cửa Xỉu **chẵn**, hoặc ra **6-6-6** và số lần cược cửa Tài **chẵn**.",
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:19-43; repo:backend/src/Platform.Infrastructure/Games/Crowd/CrowdDisplay.cs:70-83; repo:docs/THIET-KE-HU.md:318-334"
         },
         {
           "text": "Phiên nổ hũ cửa Tài ra **6-6-6**, cửa Xỉu ra **1-1-1**.",
-          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:10-16"
+          "source": "repo:backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:11-17"
         },
         {
-          "text": "Tiền hũ chia cho **mọi người có tiền khớp ở cửa nổ**: Tiền khớp × Tiền hũ ÷ Tổng tiền khớp cửa nổ. Cửa nổ vẫn được trả thưởng như thường.",
-          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:712,736; repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:85-93"
+          "text": "Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp: Tiền khớp × Tiền hũ ÷ Tổng tiền khớp cửa nổ. Cửa nổ vẫn được trả thưởng như thường.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/TaiXiu/TaiXiuRoundStore.cs:725,749; repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:101-109"
         }
       ]
     }

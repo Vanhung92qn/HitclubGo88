@@ -2,7 +2,7 @@
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
   "browser": "159.0.8154.59",
   "sources": {
-    "tools/faq-images/taixiu.json": "24a3188d11b631b21be760aaa6f3dff18bbaf65e6f395bb19f6e3145c742b8df",
+    "tools/faq-images/taixiu.json": "8376910a0cc383677e2e81c08ef7357414f3d045c14d8483c4720af39d8c4478",
     "tools/faq-images/template.html": "7b416a95113ad71acc65cd414c59a0a372c197469f5369372a28e79219acca91",
     "tools/faq-images/render.mjs": "54185c053498173fc847ec150e379167659a2709efa3c7ae1bbc9c66fd866f74",
     "tools/faq-images/fonts/BeVietnamPro-Regular.ttf": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
@@ -15,14 +15,14 @@
       "key": "taixiuBalance",
       "width": 1200,
       "height": 520,
-      "sha256": "49f5b7e400bac4b6c66780815e38e1482043a8bb399b532bf5d6148c9ab654f2"
+      "sha256": "1212fff3e7aec156db49ce60321b6a588b82b7549a0b85d201e7007800875392"
     },
     "taixiu-rules-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/taixiu-rules-portrait.png",
       "key": "taixiuBalance",
       "width": 588,
       "height": 1120,
-      "sha256": "c2368ab449daf0da7d484372522a8dc3ce22de328a4864d305fa280ef9ac45ea"
+      "sha256": "b0ad1af4e8d345f3ea090d3beb672d11ecaed07ccf7a00ae8b7331ef5b5b166a"
     }
   }
 }

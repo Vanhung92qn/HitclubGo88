@@ -79,7 +79,7 @@ Nhãn của từng khẳng định:
   - mỗi ván chép phế vào cột `game.round.rake_bp` (V006).
   Stack của cổng đặt `TaiXiu:RakeBasisPoints=100` trong cấu hình của nó. Nghiệp vụ không rẽ nhánh theo tên cổng (`CLAUDE.md` §9).
 
-### 2.3 Hũ — client có luật tự nổ; chủ chọn không dùng (2026-12-12)
+### 2.3 Hũ — client có luật tự nổ; chủ chọn không dùng (2026-12-12), rồi dùng thêm (2026-12-17)
 
 - Luật của client [MÃ] `Help/luatCHoiTaiXiu.png`:
   - "một phần lớn tiền phế sẽ cộng vào Hũ";
@@ -101,6 +101,14 @@ Nhãn của từng khẳng định:
 
   Lead cổng chốt 14/12: ảnh đó không buộc, giữ quyết định chủ 12/12 (hũ ảo, admin nổ). **Không bao giờ phục vụ ảnh đó cho Tài Xỉu
   qua FAQ từ xa (`popupFAQRemoteConfig`) khi luật hũ của nó còn khác luật đang chạy.**
+- **2026-12-17, chủ đổi** [CHỦ, trực tiếp ở phiên lead; Phiếu B M3]: "bật hết", và thêm **tự nổ theo ảnh luật của client**, giữ cả nút
+  nổ của admin. Lead chốt cách đọc ảnh (Q1–Q6) ở [`THIET-KE-HU.md`](../THIET-KE-HU.md) §13.8:
+  - "số lần cược của cửa" = số dòng `1007` liệt kê ở cửa đó;
+  - chia vẫn theo phần **khớp**, không theo tiền đặt;
+  - góp vẫn 100 phần vạn phần khớp.
+
+  Ảnh FAQ từ xa của ta (`tools/faq-images/taixiu.json`) nói luật mới. Ảnh gốc `luatCHoiTaiXiu.png` vẫn không phục vụ: câu chia của nó ghi
+  "Tổng tiền đặt".
 
 ## 3. Tài Xỉu MD5 (gid 101) — KHÁC: bản mới
 
@@ -449,7 +457,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 
 | Game | Câu hỏi | Trả lời [CHỦ] | Mục |
 |---|---|---|---|
-| Tài Xỉu 100 | Hũ tự nổ của client hay hũ ảo? | "Hũ ảo, admin nổ" (2026-12-12) | §2.3 |
+| Tài Xỉu 100 | Hũ tự nổ của client hay hũ ảo? | "Hũ ảo, admin nổ" (2026-12-12); 2026-12-17 thêm tự nổ theo ảnh, giữ nút admin (Phiếu B) | §2.3 |
 | Tài Xỉu 100 | Phế | "hitclub go88 ghi bao nhiêu thì chọn bấy nhiêu" (2026-12-12) ⇒ 1% | §2.2 |
 | Tài Xỉu MD5 101 | Cân cửa, tỉ lệ thắng | "Không cân cửa, 1,98×" (2026-12-12) | §3.2 |
 | Kim Cương 202 | Luật nào | "Cứ theo luật hitclub mà làm" (2026-12-12) | §5 |
@@ -2060,7 +2068,7 @@ Nguồn:
 | Trả thưởng | Ảnh: "Trúng 1 linh vật: x1 tiền cược", x2, x3 (tiền lời) | Trả 2 / 3 / 4 lần, gồm vốn (`Paytable.cs`) | KHỚP |
 | Phế | Ảnh không ghi | 0%, lợi thế nằm trong tỉ lệ (`Paytable.cs`) | Ảnh không ghi ⇒ lead chốt 14/12: 0%, lợi thế nằm trong tỉ lệ |
 | Người làm cái | Client còn tên lệnh làm cái, bán cửa (`SET_HOST`, `HOST_SELL_ENTRY`…), nhưng mọi nhánh đó chỉ rơi xuống xử lý mở ván / kết ván (`:342-366`) | Nhà cái là hệ thống | KHỚP: không có người làm cái |
-| **Hũ** | Ảnh: "Hũ nổ khi 4 ô mini slot ra cùng 1 linh vật. Người chơi có đặt cược vào ô linh vật đó sẽ thắng hũ", chia "Tiền cược * Tiền hũ / Tổng tiền đặt trong ô nổ hũ". Server gửi bốn ô slot mỗi ván (`jpl[0].jpMS`, nối lại `jSRs`) và cờ nổ `jpf` (`:500-503`, `:907-935`) | Mô hình A bản 2: hũ ảo, chỉ nổ khi admin đặt lệnh, chia cho mọi người cược cửa nổ theo tiền cược (THIET-KE-HU §0, §5). Chủ chọn "Hũ ảo, admin nổ" cho Tài Xỉu 100 (§2.3) | Cách chia KHỚP. Điều kiện nổ: theo Mô hình A, server không tự nổ. Tần suất nổ và ai quyết nổ: ảnh không ghi ⇒ giữ quyết định chủ (Mô hình A bản 2, THIET-KE-HU §14, dòng 2026-10-18) |
+| **Hũ** | Ảnh: "Hũ nổ khi 4 ô mini slot ra cùng 1 linh vật. Người chơi có đặt cược vào ô linh vật đó sẽ thắng hũ", chia "Tiền cược * Tiền hũ / Tổng tiền đặt trong ô nổ hũ". Server gửi bốn ô slot mỗi ván (`jpl[0].jpMS`, nối lại `jSRs`) và cờ nổ `jpf` (`:500-503`, `:907-935`) | Mô hình A bản 2: hũ ảo, chỉ nổ khi admin đặt lệnh, chia cho mọi người cược cửa nổ theo tiền cược (THIET-KE-HU §0, §5). Chủ chọn "Hũ ảo, admin nổ" cho Tài Xỉu 100 (§2.3; 17/12 Tài Xỉu thêm tự nổ theo ảnh của nó, Bầu Cua không đổi) | Cách chia KHỚP. Điều kiện nổ: theo Mô hình A, server không tự nổ. Tần suất nổ và ai quyết nổ: ảnh không ghi ⇒ giữ quyết định chủ (Mô hình A bản 2, THIET-KE-HU §14, dòng 2026-10-18) |
 | Chip | Mặc định 100 … 5.000.000 (`:33`); server gửi `coins` thì dùng `coins` (`:430`) | `Classic`: 10 nút 1K → 50 tr | Cấu hình bàn |
 | Đồng hồ | Đặt cược 20 s (`GameConfigManager.ts:341`, hồ sơ đổi được: `:1159`); kết ván 7 s (`BauCuaController.ts:137`) | Nhịp Lộc Thú 32 s | Dây và cấu hình |
 | Đặt lại | Cược lại ×1 và ×2 (`onClickDatX2`, `reBet`, `:1366`, `:1399`) | Có ở `Classic` | Dây |
