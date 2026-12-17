@@ -1230,7 +1230,7 @@ M1 đặt ngay ở P6.2** (§5.18), có luật quyết định viết trước; 
 ngăn rồi `worker` gom về `house_rake` mỗi phút — cần một loại tài khoản mới, nên phải quyết **trước** khi migration của P6.2 gộp.
 Outbox: một bản tin mỗi giao dịch sổ cái ⇒ ~100 bản tin/s ⇒ `worker` đọc lại số dư và phát `player.balance` — đo ở P6.8 (P6-R7).
 
-**Chân nhà trả** (V761, 2026-12-18 — thiết kế, bất biến, test và đột biến: `docs/cong/go88/HOP-DONG-CAO-RUA.md` §18). Một ván giữ theo ván
+**Chân nhà trả** (V761, 2026-12-17 — thiết kế, bất biến, test và đột biến: `docs/cong/go88/HOP-DONG-CAO-RUA.md` §18). Một ván giữ theo ván
 có thể nhận tiền nhà cái **trong chính giao dịch quyết toán**: `RoundEnd.HousePaid` → `SettleRequest.HousePaid`; bất biến của bảng trên
 thành **`Σ net + rake = HousePaid`**, với `0 ≤ HousePaid ≤ stake × game.card_game.house_bonus_stakes` (0 ở mọi game trừ Cào Rùa 604, = 3).
 Giao dịch thêm một bút toán `house_capital` (loại 31, singleton, được âm) −`HousePaid`, khoá **cuối cùng** (id 8e15 + 31) và **chỉ khi** > 0;
