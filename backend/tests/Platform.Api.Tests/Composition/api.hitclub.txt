@@ -27,6 +27,7 @@ Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platf
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking
 Platform.Infrastructure.Games.TaiXiu.TaiXiuBetHistoryStore #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuBetHistoryStore
+Platform.Infrastructure.Games.TamHoa.TamHoaHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.TamHoa.TamHoaHistoryStore
 Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore #0: Singleton type Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore
 Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
 Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
