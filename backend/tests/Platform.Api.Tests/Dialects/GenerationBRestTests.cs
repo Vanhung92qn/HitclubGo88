@@ -58,8 +58,8 @@ public sealed class GenerationBRestTests
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
     private const string EscapedAmpersand = @"\u0026";
 
-    /// <summary>What is no client's, on every wire: health, the live relay.</summary>
-    private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version", "GET /gw/live-relay/v1/changes"];
+    /// <summary>What is no client's, on every wire: health. The live relay's source door is the Sunwin repository's: this line only receives.</summary>
+    private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
