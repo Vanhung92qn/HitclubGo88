@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Chân "nhà trả" của ván bàn bài (B1 cho Cào Rùa 604): khung, kho, V761/V762, đối soát, admin (làn Catte + Cào Rùa, nhánh `game/catte`)
+
+- **Việc:** phần dùng chung mà Cào Rùa cần cho thưởng J♥Q♥K♥ (nhà cái trả 3 × b, hợp đồng §17 Q1 = B1). Một ván **giữ theo ván** nhận tiền
+  nhà cái **trong chính giao dịch quyết toán**. Thiết kế: `docs/cong/go88/HOP-DONG-CAO-RUA.md` §18. Lead duyệt kèm bốn điều kiện (§18.8);
+  điều kiện 4: soát đối kháng H1–H3 **trước** khi viết phần game R3+.
+- **Commit** (chưa đẩy; lead gộp):
+
+  | Bước | Commit | Nội dung |
+  |---|---|---|
+  | H1 | `839a5b28a` | seam đóng băng (REVISION 6 / 5), `CheckEnd`, kho, phanh ví bàn, V761/V762, thuật ngữ, bài PG + khung |
+  | H2 | `47bbb4f45` | đối soát (`CardRoundPostsWhatItsRowsSay`, `CardRoundRowsAddUp`), API admin, bài đối soát / nén / admin |
+  | H3 | commit này | con trỏ ở `THIET-KE-P6.md` §5.6, mục này |
+
+- **Nghiệp vụ:** bất biến quyết toán thành **Σ ròng + phế = `HousePaid`**, `0 ≤ HousePaid ≤ stake × game.card_game.house_bonus_stakes`
+  (0 ở mọi game; Cào Rùa ghi 3 ở migration riêng của nó). Bút toán thêm `house_capital` (loại 31) −`HousePaid`, khoá cuối cùng, chỉ khi > 0.
+  Ván ghi `card_round.house_paid`. **Ván nhà không trả gì: cùng câu lệnh, cùng khoá dòng, cùng chuỗi ý định từng byte như trước.**
+- **Lệch so với §18.4 (báo lead):**
+  - Trần không đọc trong `ReadRoundAsync`. `ReadHouseMostAsync` đọc nó riêng, **trong** giao dịch, chỉ khi `HousePaid` ≠ 0. Bản đầu đọc
+    `g.house_bonus_stakes` ở mọi lần quyết toán thì làm đỏ 4 bài migration (`42703`): chúng quyết toán qua kho HEAD trên lược đồ trước V761.
+  - `|house N` nối vào chuỗi ý định khi `HousePaid` ≠ 0 (thiết kế ghi > 0). Chặt hơn: khoản âm cũng đổi chuỗi, và phanh từ chối nó.
+  - Admin: chỉ API. `HousePaid` có ở chi tiết ván, theo ngày và theo mức. `StagedHousePaid` tách ván chỉ có bot, như `StagedRake`, để số
+    của trang khép: người + bot + phế − phế dàn sẵn = nhà trả − nhà trả dàn sẵn. Giao diện web để R9: worktree không có `node_modules` để
+    `tsc`.
+- **Kiểm:**
+  - PG: `CardTableHousePaidTests` 13, `CardRoundHousePaidMigrationTests` 3 (điều kiện 2), `CardRoundHousePaidReconciliationTests` 6,
+    `CardTableHousePaidCompactionTests` 1, `CardHousePaidAdminTests` 1;
+  - khung: `TableActorHousePaidTests` 8;
+  - bộ trên build `--no-incremental`: Architecture 115/115 · Ledger 742/744 (1 bỏ qua; `AviatorClassicMigrationTests` đỏ sẵn trên main) · GameHost 948/948 ·
+    Api Composition 4/4 (golden không đổi) · Admin 90/90.
+- **Đột biến** (đều đỏ, khôi phục bằng ghi mới):
+  - H1–H15 (danh sách ở commit H1). Trong đó GAM20 chỉ `UPDATE` làm đỏ bài `INSERT` của chủ DB (điều kiện 1). Kho khoá `house_capital`
+    cả khi không trả làm đỏ bài "phiên khác giữ `FOR UPDATE`".
+  - R1–R6: đối soát bỏ chân nhà · lại so với 0 · bỏ trần · bỏ điều kiện trạng thái / mô hình; admin đếm nhầm ván dàn sẵn · mức bỏ nhà trả.
+- **Cạm bẫy:**
+  - Kho HEAD phải chạy trên lược đồ cũ: các bài migration gieo dữ liệu bằng nó. Cột mới chỉ được chạm khi `HousePaid` ≠ 0.
+  - Đột biến `if (false)` không build: CS0162 là lỗi. Dùng điều kiện chỉ biết lúc chạy (`request.RoundId < 0`).
+  - Đối soát ở bài migration thấy ván cách ly (`NoQuarantinedCardRound`). Đúng: bài đòi đúng một vi phạm đó.
+  - Bàn giữ theo ván đã đóng chỉ thành ứng viên nén **sau khi** ván của nó (loại 3) đã nén trong cùng lượt.
+  - `ReconciliationSnapshotTests` ghim băm từng câu lệnh của một lượt đối soát. Đổi SQL một phép kiểm thì ghi lại snapshot
+    (`RECONCILIATION_SNAPSHOT_WRITE=1`) trong cùng commit. H2: diff đúng 2 dòng băm (chân nhà ở `CardRoundPostingsSql`, tổng / trần ở
+    `CardRoundRowsSql`), 551 dòng giữ nguyên.
+  - Hạ trần của một game sau này: đối soát báo những ván cũ vượt trần mới, vì nó so với trần **hiện tại**. Muốn hạ thì nén các ván đó trước.
+- **Còn lại:** lead soát đối kháng H1–H3. Sau đó R3–R12 theo bảng §16 (R5: `BaseStreamSwitches` +1 sau Bát Môn). Rebase khi Bát Môn
+  gộp, rồi kiểm `OwnClaims` của `house_capital` (điều kiện 3).
 ## 2026-12-17 — Tài Xỉu MD5 (2100): bàn ảo và chat, chỉ hiển thị (Phiếu B, M2; V771)
 
 - **Việc gì:** phiếu B M2 (lead 17/12): "bàn ảo không tiền, không dòng DB" + chat, như Sicbo "Ảo toàn bộ" và Tài Xỉu Jackpot 327. Trước
