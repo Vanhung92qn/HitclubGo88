@@ -77,12 +77,13 @@ Mục mới nhất ở trên cùng.
   - **Hàm `game.taixiu_md5_admin(gid, ngày, tuần)`** (SECURITY DEFINER của `admin_board_reader`, EXECUTE cho `backoffice_app`): ván đang
     sống (sid, md5, trả nếu Tài / Xỉu thắng, `reserve`, tổng cược) và lãi/lỗ của nhà cái hôm nay và 7 ngày (Q5: chỉ thêm một tham số mốc).
     Mốc ngày tính ở C# (`AdminDays.Today`, `BusinessCalendar.StartOf`).
-- **Chuyển tiếp (Q6, mã đúng cả khi không đóng công tắc):** trước V770 một lô chỉ được nhận khi quỹ giữ nổi phần `reserve`, mà quỹ prod
-  bằng 0 ⇒ chỉ lô cân (`reserve` 0) được nhận; chân quỹ 0 bị `LedgerCommand` gộp bỏ ⇒ không có bút toán quỹ nào. Chốt trước của V770
-  chứng minh điều đó trên chính DB. Vì vậy đối soát mới **không cần mốc thời gian**: ván nhận lô bằng mã cũ, quyết toán bằng mã mới có
-  vốn nhà cái = Σ(cược − trả) như mọi ván. Host màu cũ còn chạy sau migration mà quyết toán vào quỹ thì ghi bút toán quỹ thật ⇒ bị báo
-  (đúng). Bài riêng: `TaiXiuMd5HouseCapitalMigrationTests` (lô nhận trước V770 bằng `MigrateThroughWithStoresAsync`, quyết toán sau,
-  đối soát sạch ở cuối luồng).
+- **Chuyển tiếp (Q6, mã đúng cả khi không đóng công tắc):** với quỹ prod bằng 0, mã cũ **không nhận lô nào**: `Md5BetAdmission` cũ xét
+  từng cược theo thứ tự, cược đầu luôn làm `reserve` tăng ≥ 1 > quỹ 0 ⇒ `FundExhausted` (lời ghi trước đây "chỉ lô cân được nhận" là SAI
+  lý do — lead chỉ ra lúc soát tiền). Vì vậy không ván nào của mã cũ giữ `reserve` hay có bút toán quỹ; **chốt trước của V770** (4 ca, đã
+  đột biến) chứng minh điều đó trên chính DB. Đối soát mới **không cần mốc thời gian**: ván nào cũng có vốn nhà cái = Σ(cược − trả). Host
+  màu cũ còn chạy sau migration mà quyết toán vào quỹ thì ghi bút toán quỹ thật ⇒ bị báo (đúng). Bài riêng
+  `TaiXiuMd5HouseCapitalMigrationTests`: lô do **store MỚI** nhận trên lược đồ trước V770 (lô cân, chân vốn 0 bị gộp bỏ), quyết toán sau
+  V770, đối soát sạch ở cuối luồng — bài này kiểm lược đồ chuyển tiếp, không phải lô của mã cũ.
 - **Đối soát** (`LedgerReconciler.HouseFund.cs`; tên bài giữ, mô tả ghi "tên từ trước V770"):
   - `HouseFundRoundNetsItsOutcome`: bút toán vốn nhà cái của các giao dịch tham chiếu ván = Σ(cược − trả) khi quyết toán, 0 khi huỷ,
     −`reserve` khi còn sống. Ván đọc: ván đang sống + kết thúc trong cửa sổ, cộng mọi ván mà một giao dịch tạo trong cửa sổ có bút toán
@@ -118,9 +119,52 @@ Mục mới nhất ở trên cùng.
   | Dòng `game.house_fund` của 2100 | 🔴 Là **dấu HouseBanked** của đối soát (`HouseBankedRecentRounds`, ký quỹ ván, sổ, cam kết). **Bước 4 phải thay dấu HouseBanked trước khi drop** |
   | Bảng `game.house_fund_move`, TK 75 (`AccountKind.HouseFund`), loại 75, tham chiếu 37 (`HouseFundMove`) | Lệnh quỹ cũ và kiểu của nó; không ván nào dùng |
   | Hàm `game.house_fund_admin` (V582) | Trang không gọi nữa |
-  | `HouseFundStore`, `HouseFundMoveService` (worker) | Worker vẫn thực hiện lệnh chờ nếu có |
-  | Quyền `INSERT` của `backoffice_app` trên `house_fund_move` (V582) | Không còn endpoint nào ghi; chỉ ghi được bằng SQL. Có thể thu hồi ngay nếu lead muốn (chưa làm: ngoài plan) |
+  | `HouseFundStore`, `HouseFundMoveService`, `AddHouseFundMoves` | Lớp còn, **không host nào đăng ký** (soát tiền M1: worker bỏ `AddHouseFundMoves`); bài `HouseFundMoveServiceTests`, `HouseFundMoveFailureLinesTests` vẫn chạy trên lớp. Bước 4 xoá cùng bảng quỹ |
+  | Quyền `UPDATE (status, fund_after, answer, done_at)` của `platform_app` trên `house_fund_move` (V581) | Không ai ghi lệnh mới (V770 thu hồi `INSERT` của `backoffice_app`) nên không có gì để cập nhật; bước 4 bỏ cùng bảng |
 
+- **Soát tiền độc lập (lead, 17/12, trên 70f628c61):** không lỗi tiền loại chặn (sổ cân, khoá tăng dần, không trả hai lần, vốn 31 âm
+  đúng thiết kế, đối soát được siết). Sửa ở commit mới (không amend M1):
+  1. 🔴 **V770 chưa kín trong cửa sổ blue/green:** khối DO chỉ đọc, không khoá `game.house_fund_move`; `backoffice_app` còn `INSERT` (V582,
+     cấp theo cột) và worker còn đăng ký `HouseFundMoveService`. Kịch bản: admin host màu cũ ghi một lệnh nạp quỹ sau khi khối DO kiểm,
+     worker chuyển vào quỹ 75, host game màu cũ lấy `reserve` từ quỹ, host mới quyết toán trả phần dư về vốn 31 ⇒ sổ cân nhưng quỹ hụt mãi
+     R, `HouseFundMovesOnlyWithItsRoundsAndMoves` báo mãi. Sửa (V770 chưa lên prod nên sửa thẳng tệp):
+     - đầu V770, trước khối DO: `LOCK TABLE game.house_fund_move IN EXCLUSIVE MODE;` (chỉ chặn GHI bảng đó trong lúc migration chạy; đọc
+       vẫn được; không ván nào đọc hay giữ bảng này) và `REVOKE INSERT ON game.house_fund_move FROM backoffice_app;`. Thu hồi cấp bảng gỡ
+       luôn quyền theo cột: đã đọc trên PG 18.7 bằng `has_column_privilege` / `attacl` (không đoán), và bài mới đọc lại trên DB test;
+     - worker bỏ `AddHouseFundMoves()` (`Platform.Worker/Program.cs`); lớp để bước 4 (bảng trên). Câu lỗi "move waiting" của chốt trước
+       giờ nói worker màu cũ (không còn worker mới nào làm lệnh);
+     - câu "Live-safe… nothing … is locked" ở đầu tệp sửa cho đúng.
+     - Bài: `After_V770_the_admin_host_can_no_longer_write_a_house_fund_move` (trước V770: quyền `INSERT` cả 5 cột, `INSERT` thật đi được
+       rồi huỷ; sau V770: 5 cột `false`, `INSERT` ⇒ 42501, `SELECT` còn, 0 dòng) và
+       `V770_waits_on_a_move_being_written_and_stops_on_it_once_it_is_written` (một `INSERT` của `backoffice_app` chưa commit; V770 phải
+       chờ nó trên `pg_locks`, rồi chốt trước thấy lệnh chờ ⇒ P0001).
+     - `HouseFundAdminSchemaTests.The_backoffice_writes_a_waiting_move…` (V582: admin ghi lệnh chờ một lần theo khoá) chạy trên DB migrate
+       tới V582 (`MigrateThroughWithStoresAsync(V582, …, V582)`), không trên DB mới nhất: từ V770 quyền đó bị thu hồi (bài đỏ 42501 khi
+       chưa chuyển — đúng là thứ V770 phải làm).
+     - Cạm bẫy của bài chờ: fixture migrate dưới **khoá dựng cụm** mà mọi bộ test có DB cùng lấy ⇒ V770 có khi vài phút mới tới lượt. Hạn
+       hỏi `pg_locks` 20 s ban đầu hết trước (chạy riêng xanh, chạy cả bộ Ledger đỏ "V770 never waited"); giờ hạn 5 phút — chỉ một V770
+       không chờ mới chạm tới, còn V770 đi qua thì DB bị xoá và kết nối chết theo. `pg_locks` lọc theo database: oid của một quan hệ chỉ
+       duy nhất trong DB của nó.
+  2. Lời bài chuyển tiếp và mục "Chuyển tiếp" ở trên: sửa lý do (xem trên).
+  3. Bài đua thành Theory hai ca: Tài ∥ Tài (như cũ) và **Tài ∥ Xỉu**: lô nào trước cũng lấy `reserve` 980.000 từ vốn, lô sau trả lại ⇒ sổ
+     cân, ký quỹ 2.000.000, vốn chỉ đổi +400.000 của chuyển khoản. Một cùng cửa thì `reserve` chỉ cộng dồn, mất cập nhật không lộ ở ký quỹ.
+  - Đột biến của đợt sửa (mỗi cái build `--no-incremental`, khôi phục bằng ghi tệp mới):
+    (a) bỏ `REVOKE` ⇒ bài quyền đỏ (sau V770 vẫn `true` cả 5 cột);
+    (b) bỏ `LOCK TABLE` ⇒ bài chờ đỏ: V770 đọc qua lệnh chưa commit và đi tiếp ("V770 went through"). Lần chạy đầu đỏ gián tiếp (DB bị
+        xoá giết kết nối đang hỏi `pg_locks`, 57P01) ⇒ đổi thứ tự kiểm (kết quả của V770 trước) cho lời đỏ nói đúng lý do;
+    (c) `reserve` giảm không trả về vốn (`Math.Min(0, …)`) ⇒ ca Tài ∥ Xỉu đỏ (ký quỹ 2.980.000 thay 2.000.000), ca Tài ∥ Tài vẫn xanh —
+        đúng chỗ ca mới thêm được.
+  - Golden worker (`worker.hitclub.txt`, `worker.sunwin.txt`): mỗi tệp −2 dòng (`HouseFundStore`, `HouseFundMoveService`), phần còn lại là
+    số `#N` của hosted service dịch 1.
+  - **Ghi chú deploy / còn mở** (lead):
+    - **Quay lui:** lược đồ không đổi nên host cũ chạy được sau V770, nhưng nếu quay lui SAU khi mã mới đã nhận cược thì mã cũ trả
+      S + R − P vào quỹ 75 trong khi R lấy từ vốn 31. Muốn quay lui: đóng 2100, quyết toán hoặc huỷ ván sống trước.
+    - Trong cửa sổ deploy, đối soát của **worker cũ** đọc chân quỹ ⇒ báo `HouseFundRoundNetsItsOutcome` giả cho ván của mã mới tới khi
+      worker được thay. Lead đóng 2100 trước deploy (đã hẹn) nên chỉ ghi lại.
+    - **Vốn 31 thành dòng nóng:** mỗi lô MD5 giữ khoá dòng vốn suốt phần ghi; slot / Bắn Cá / Aviator / Live cũng khoá dòng đó. Không vòng
+      khoá chết, thứ tự đúng (`PostgresLedger.cs:223`); cái giá là độ trễ, có thể chạm `lock_timeout` 5 s khi dồn tải. Không chặn gộp. Còn
+      mở: đo sau khi chạy prod.
+  - Lúc gộp lead chạy trọn Ledger `*Reconcil*` (gồm `ReconciliationTimingTests`) vì ba câu SQL đối soát đã đổi. M1 gộp cùng d6796ee8a.
 - **Cạm bẫy:**
   - Người chơi test được nạp từ `CoinIssuance`, không từ vốn nhà cái ⇒ vốn nhà cái của DB test bắt đầu ở 0; bài "vốn nhà cái âm" phải tự
     chuyển 1 tỉ ra khỏi vốn nhà cái trước.

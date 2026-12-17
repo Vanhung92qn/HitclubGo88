@@ -564,14 +564,22 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
     // ---- Races on the house's capital ----
 
     /// <summary>
-    /// Two batches, each on its own connection, both on Tài alone, and a transfer between a player and the house's capital — all three in
-    /// flight at once (the lead's condition to plan M1, 2026-12-17: a real race, behind a barrier). The barrier is the capital's row, held
-    /// by the test until all three wait (on it, or on the round's escrow the first batch holds): then let go. The capital is among the
-    /// accounts each batch locks, last (the highest id); every one goes through, none waits on another in a cycle, and the books add up
-    /// to the coin.
+    /// Two batches, each on its own connection, and a transfer between a player and the house's capital — all three in flight at once (the
+    /// lead's condition to plan M1, 2026-12-17: a real race, behind a barrier). The barrier is the capital's row, held by the test until all
+    /// three wait (on it, or on the round's escrow the first batch holds): then let go. The capital is among the accounts each batch locks,
+    /// last (the highest id); every one goes through, none waits on another in a cycle, and the books add up to the coin.
+    /// <list type="bullet">
+    /// <item>Both on Tài: the reserve grows twice, to 1,960,000.</item>
+    /// <item>Tài against Xỉu (the lead's money review of M1: with one side the reserve only adds up, and a lost update would not show in the
+    /// escrow): whichever goes first moves a reserve of 980,000 out of the capital, and the other gives it back — the book is balanced. A
+    /// batch that read the round's book or reserve as it stood before the other's commit would leave the 980,000 in the escrow.</item>
+    /// </list>
     /// </summary>
-    [Fact]
-    public async Task Two_batches_and_a_transfer_of_the_house_s_capital_in_flight_at_once_all_go_through_in_turn_on_its_lock()
+    [Theory]
+    [InlineData(Side.Tai, 3_960_000L, 0L, 1_960_000L)]
+    [InlineData(Side.Xiu, 1_980_000L, 1_980_000L, 0L)]
+    public async Task Two_batches_and_a_transfer_of_the_house_s_capital_in_flight_at_once_all_go_through_in_turn_on_its_lock(
+        Side second, long returnTai, long returnXiu, long reserve)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
@@ -585,7 +593,7 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         var house = await world.CapitalAccountAsync(Ct);
         var capital = await world.CapitalAsync(Ct);
 
-        Task<BetBatchOutcome> first, second;
+        Task<BetBatchOutcome> first, other;
         Task transfer;
         await using (var barrier = await db.Admin.OpenConnectionAsync(Ct))
         {
@@ -596,7 +604,7 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
             }
 
             first = Task.Run(() => world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 1_000_000)), Ct), Ct);
-            second = Task.Run(() => world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(b, Side.Tai, 1_000_000)), Ct), Ct);
+            other = Task.Run(() => world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(b, second, 1_000_000)), Ct), Ct);
             transfer = Task.Run(() => db.Ledger.PostAsync(Commands.Transfer("test:md5-race-out", c.Main, house, 400_000), Ct), Ct);
 
             // All three wait at once — the runtime role gives up at its lock timeout (5 s): let go as soon as they do.
@@ -612,14 +620,14 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
             await hold.RollbackAsync(Ct);
         }
 
-        var outcomes = await Task.WhenAll(first, second);
+        var outcomes = await Task.WhenAll(first, other);
         await transfer;
 
         Assert.All(outcomes, o => Assert.Single(o.Taken));
-        // S = 2,000,000, R_tài = 3,960,000: a reserve of 1,960,000 out of the capital, and the transfer's 400,000 into it.
-        Assert.Equal((3_960_000L, 0L, 1_960_000L), await world.BookAsync(round.Id, Ct));
-        Assert.Equal(3_960_000, await world.EscrowAsync(round.Id, Ct));
-        Assert.Equal(capital - 1_960_000 + 400_000, await world.CapitalAsync(Ct));
+        // S = 2,000,000: the reserve is max(R_tài, R_xỉu) − S out of the capital, and the transfer's 400,000 into it.
+        Assert.Equal((returnTai, returnXiu, reserve), await world.BookAsync(round.Id, Ct));
+        Assert.Equal(2_000_000 + reserve, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(capital - reserve + 400_000, await world.CapitalAsync(Ct));
         Assert.Equal(600_000, await world.BalanceAsync(c.Main, Ct));
         Assert.Equal(2, await db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
         await AssertCleanAsync(world);

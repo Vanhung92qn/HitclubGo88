@@ -25,7 +25,6 @@ Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledge
 Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
 Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
 Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
-Platform.Infrastructure.Games.HouseFund.HouseFundStore #0: Singleton type Platform.Infrastructure.Games.HouseFund.HouseFundStore
 Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore #0: Singleton type Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore
 Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
 Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
@@ -127,22 +126,21 @@ Platform.Infrastructure.Tables.ITableSlots #0: Singleton factory Platform.Infras
 #11: type Platform.Infrastructure.Tables.DoubtResolverService
 #12: type Platform.Infrastructure.Tables.CardVoidOrderService
 #13: type Platform.Infrastructure.MoneyAdjustments.MoneyAdjustmentService
-#14: type Platform.Infrastructure.Games.HouseFund.HouseFundMoveService
-#15: type Platform.Infrastructure.Lobby.LobbyPostingService
-#16: type Platform.Infrastructure.Lobby.LobbyNewsScheduleService
-#17: type Platform.Infrastructure.Lobby.LobbyAutoNewsService
-#18: type Platform.Infrastructure.Lobby.LobbyMoneyMailService
-#19: type Platform.Infrastructure.Lobby.LobbyAutoMailService
-#20: type Platform.Infrastructure.Identity.IdentityHousekeeping
-#21: factory Platform.Infrastructure.Identity.PlayerLockExpiryServiceCollectionExtensions -> Platform.Infrastructure.Identity.PlayerLockExpiry
-#22: factory Platform.Infrastructure.Maintenance.MaintenanceWindowServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.MaintenanceWindowService
-#23: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
-#24: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
-#25: type Platform.Infrastructure.Identity.BotLoginKeeper
-#26: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
-#27: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
-#28: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
-#29: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#14: type Platform.Infrastructure.Lobby.LobbyPostingService
+#15: type Platform.Infrastructure.Lobby.LobbyNewsScheduleService
+#16: type Platform.Infrastructure.Lobby.LobbyAutoNewsService
+#17: type Platform.Infrastructure.Lobby.LobbyMoneyMailService
+#18: type Platform.Infrastructure.Lobby.LobbyAutoMailService
+#19: type Platform.Infrastructure.Identity.IdentityHousekeeping
+#20: factory Platform.Infrastructure.Identity.PlayerLockExpiryServiceCollectionExtensions -> Platform.Infrastructure.Identity.PlayerLockExpiry
+#21: factory Platform.Infrastructure.Maintenance.MaintenanceWindowServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.MaintenanceWindowService
+#22: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
+#23: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
+#24: type Platform.Infrastructure.Identity.BotLoginKeeper
+#25: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
+#26: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
+#27: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
+#28: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

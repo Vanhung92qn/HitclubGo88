@@ -623,8 +623,9 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
   - `day`, `week`: `{rounds, staked, paid, net}` của các ván đã quyết toán từ đầu ngày nghiệp vụ hôm nay / từ đầu ngày nghiệp vụ 6 ngày
     trước (7 ngày). `net` = Σ(cược − trả) = lãi (dương) / lỗ (âm) của nhà cái. Mốc ngày tính ở C# (`AdminDays.Today`,
     `BusinessCalendar.StartOf`), SQL chỉ nhận mốc.
-  - Không còn lệnh quỹ: endpoint `house-fund` và `house-fund/moves` bỏ cùng V770. Bảng, hàm và worker của quỹ còn lại cho bước 4
-    (`docs/NHAT-KY.md`, 2026-12-17).
+  - Không còn lệnh quỹ: endpoint `house-fund` và `house-fund/moves` bỏ cùng V770; V770 khoá ghi bảng lệnh trong lúc chạy và thu hồi
+    `INSERT` của `backoffice_app`, worker không còn đăng ký lượt làm lệnh (soát tiền M1 của lead, 17/12). Bảng, hàm và lớp của quỹ còn lại
+    cho bước 4 (`docs/NHAT-KY.md`, 2026-12-17).
 - **Đối soát**: các bài theo ván của game nhà cái ăn đọc ván đang sống và ván kết thúc trong 2 giờ gần nhất (`HouseFundCheckWindow`,
   M4 N1). Bài vốn nhà cái theo ván (`HouseFundRoundNetsItsOutcome`, tên từ trước V770) đọc thêm mọi giao dịch tham chiếu ván tạo trong
   2 giờ đó có bút toán vốn nhà cái, và đòi bút toán vốn nhà cái của mỗi ván = Σ(cược − trả) khi đã quyết toán, 0 khi huỷ, −`reserve`

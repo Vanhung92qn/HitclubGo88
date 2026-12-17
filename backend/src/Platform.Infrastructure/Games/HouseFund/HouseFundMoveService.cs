@@ -124,6 +124,10 @@ public static class HouseFundMoveServiceCollectionExtensions
     /// The worker's carrying out of the house fund moves (<see cref="HouseFundMoveService"/>, V581). Requires <c>AddPlatformDatabase</c>
     /// and <see cref="LedgerServiceCollectionExtensions.AddPlatformLedger"/>.
     /// </summary>
+    /// <remarks>
+    /// No host calls it since V770 (Tài Xỉu MD5 pays out of the house's capital; the lead's money review of M1, 2026-12-17): no move is
+    /// written any more (V770 revokes backoffice_app's INSERT), so none is carried out. Left for step 4 to drop with the fund's tables.
+    /// </remarks>
     public static IServiceCollection AddHouseFundMoves(this IServiceCollection services)
     {
         services.TryAddSingleton<HouseFundStore>();

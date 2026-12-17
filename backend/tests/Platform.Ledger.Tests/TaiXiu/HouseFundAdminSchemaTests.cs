@@ -27,66 +27,74 @@ public sealed class HouseFundAdminSchemaTests(PostgresFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>
+    /// On V582's schema, where it held: from V770 the admin host writes no move at all — its INSERT revoked (the lead's money review of M1,
+    /// 2026-12-17; TaiXiuMd5HouseCapitalMigrationTests) — so what V582 gave it is tested on a database migrated through V582 only.
+    /// </summary>
     [Fact]
     public async Task The_backoffice_writes_a_waiting_move_once_under_its_key_and_nothing_else_of_a_move()
     {
-        await using var db = await fixture.CreateDatabaseAsync();
-        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var key = Guid.NewGuid();
-
-        var id = await ScalarAsync<long>(
-            backoffice,
-            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (2100, 5000, 'admin:owner01', 'nạp quỹ', $1) RETURNING id",
-            key);
-        Assert.Equal(
-            $"2100|5000|admin:owner01|0|{key}|t",
-            await db.ScalarAsync<string>(
-                $"SELECT concat_ws('|', game_id, amount, requested_by, status, request_id, requested_at IS NOT NULL) FROM game.house_fund_move WHERE id = {id}"));
-
-        // The same key twice is one move: the second is refused by the key's constraint, whatever it carries.
-        var again = await Assert.ThrowsAsync<PostgresException>(() => ScalarAsync<long>(
-            backoffice,
-            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (2100, 7000, 'admin:owner01', 'khác', $1) RETURNING id",
-            key));
-        Assert.Equal((PostgresErrorCodes.UniqueViolation, "uq_house_fund_move_request"), (again.SqlState, again.ConstraintName));
-
-        // A move with no key is refused: no default draws one.
-        var keyless = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
-            backoffice, "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (2100, 1, 'admin:owner01', 'x')"));
-        Assert.Equal((PostgresErrorCodes.NotNullViolation, "request_id"), (keyless.SqlState, keyless.ColumnName));
-
-        // A game with no fund takes no move.
-        var fundless = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
-            backoffice,
-            $"INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES ({OtherGame}, 1, 'admin:owner01', 'x', gen_random_uuid())"));
-        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, fundless.SqlState);
-
-        // Only a waiting move, and only through the five columns a request names: never its answer, never a change or a removal, never
-        // a table of the funds or the rounds.
-        foreach (var write in new[]
-                 {
-                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, status, fund_after, done_at) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 1, 1, now())",
-                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, status) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 2)",
-                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, answer) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 'x')",
-                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, requested_at) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), now() - interval '1 day')",
-                     "INSERT INTO game.house_fund_move (id, game_id, amount, requested_by, note, request_id) OVERRIDING SYSTEM VALUE VALUES (999999, 2100, 1, 'admin:owner01', 'x', gen_random_uuid())",
-                     $"UPDATE game.house_fund_move SET status = 1, fund_after = 5000, done_at = now() WHERE id = {id}",
-                     $"UPDATE game.house_fund_move SET amount = 1 WHERE id = {id}",
-                     $"DELETE FROM game.house_fund_move WHERE id = {id}",
-                     "SELECT count(*) FROM game.house_fund",
-                     "SELECT count(*) FROM game.taixiu_md5_round",
-                 })
+        await fixture.MigrateThroughWithStoresAsync(V582, async db =>
         {
-            var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(backoffice, write));
-            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
-        }
+            await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+            var key = Guid.NewGuid();
 
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.house_fund_move"));
-        Assert.Equal(0, await db.ScalarAsync<int>($"SELECT status::int FROM game.house_fund_move WHERE id = {id}"));
+            var id = await ScalarAsync<long>(
+                backoffice,
+                "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (2100, 5000, 'admin:owner01', 'nạp quỹ', $1) RETURNING id",
+                key);
+            Assert.Equal(
+                $"2100|5000|admin:owner01|0|{key}|t",
+                await db.ScalarAsync<string>(
+                    $"SELECT concat_ws('|', game_id, amount, requested_by, status, request_id, requested_at IS NOT NULL) FROM game.house_fund_move WHERE id = {id}"));
 
-        // The window is the backoffice's alone: the runtime may not open it.
-        var runtime = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db.App, "SELECT game.house_fund_admin(2100::smallint)"));
-        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, runtime.SqlState);
+            // The same key twice is one move: the second is refused by the key's constraint, whatever it carries.
+            var again = await Assert.ThrowsAsync<PostgresException>(() => ScalarAsync<long>(
+                backoffice,
+                "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (2100, 7000, 'admin:owner01', 'khác', $1) RETURNING id",
+                key));
+            Assert.Equal((PostgresErrorCodes.UniqueViolation, "uq_house_fund_move_request"), (again.SqlState, again.ConstraintName));
+
+            // A move with no key is refused: no default draws one.
+            var keyless = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+                backoffice, "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (2100, 1, 'admin:owner01', 'x')"));
+            Assert.Equal((PostgresErrorCodes.NotNullViolation, "request_id"), (keyless.SqlState, keyless.ColumnName));
+
+            // A game with no fund takes no move.
+            var fundless = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+                backoffice,
+                $"INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES ({OtherGame}, 1, 'admin:owner01', 'x', gen_random_uuid())"));
+            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, fundless.SqlState);
+
+            // Only a waiting move, and only through the five columns a request names: never its answer, never a change or a removal, never
+            // a table of the funds or the rounds.
+            foreach (var write in new[]
+                     {
+                         "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, status, fund_after, done_at) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 1, 1, now())",
+                         "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, status) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 2)",
+                         "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, answer) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), 'x')",
+                         "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id, requested_at) VALUES (2100, 1, 'admin:owner01', 'x', gen_random_uuid(), now() - interval '1 day')",
+                         "INSERT INTO game.house_fund_move (id, game_id, amount, requested_by, note, request_id) OVERRIDING SYSTEM VALUE VALUES (999999, 2100, 1, 'admin:owner01', 'x', gen_random_uuid())",
+                         $"UPDATE game.house_fund_move SET status = 1, fund_after = 5000, done_at = now() WHERE id = {id}",
+                         $"UPDATE game.house_fund_move SET amount = 1 WHERE id = {id}",
+                         $"DELETE FROM game.house_fund_move WHERE id = {id}",
+                         "SELECT count(*) FROM game.house_fund",
+                         "SELECT count(*) FROM game.taixiu_md5_round",
+                     })
+            {
+                var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(backoffice, write));
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+            }
+
+            Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.house_fund_move"));
+            Assert.Equal(0, await db.ScalarAsync<int>($"SELECT status::int FROM game.house_fund_move WHERE id = {id}"));
+
+            // The window is the backoffice's alone: the runtime may not open it.
+            var runtime = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db.App, "SELECT game.house_fund_admin(2100::smallint)"));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, runtime.SqlState);
+        },
+        _ => Task.CompletedTask,
+        V582);
     }
 
     [Fact]

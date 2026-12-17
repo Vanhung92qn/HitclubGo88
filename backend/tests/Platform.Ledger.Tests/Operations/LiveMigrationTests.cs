@@ -818,7 +818,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
 
     /// <summary>V760, after it: Catte (603) — its switch (closed) and its row of game.card_game: new rows only, no table altered.</summary>
     private const string CatteTable = "20261222100000_CatteTable";
-    /// <summary>V770, after it: Tài Xỉu MD5 pays out of the house's capital — a precondition that reads, a function and grants: no table altered.</summary>
+    /// <summary>V770, after it: Tài Xỉu MD5 pays out of the house's capital — game.house_fund_move locked against writes while it runs, an INSERT revoked, a precondition that reads, a function and grants: no table altered.</summary>
     private const string TaiXiuMd5HouseCapital = "20261222200000_TaiXiuMd5HouseCapital";
     /// <summary>V771, after it: Tài Xỉu MD5's virtual table — a new bot settings version with its row: new rows only, no table altered.</summary>
     private const string TaiXiuMd5BotSettings = "20261222210000_TaiXiuMd5BotSettings";

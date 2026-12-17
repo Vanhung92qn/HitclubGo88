@@ -12,6 +12,13 @@
 -- reconciliation (LedgerReconciler.HouseBanked), so step 4 replaces that marker before it drops the table.
 --
 -- What it brings:
+--   * No move can be written any more, nor slip in while the precondition reads (the lead's independent money review of M1, 2026-12-17):
+--     the moves' table is locked against writes first, so a move an admin host of the colour before writes (blue/green) is either
+--     committed before the lock — and then read by the precondition below — or waits on it, and finds its INSERT revoked once this
+--     version commits. Without it, such a move, carried out by the worker into the fund and drawn on by a game host of the colour before,
+--     would leave the fund short of a reserve the capital got back. backoffice_app's INSERT (V582, granted per column) is revoked at the
+--     table, which revokes it on every column too. Nothing writes a move from this version: the admin's page has no fund, and the worker no
+--     longer carries moves out (HouseFundMoveService is left unregistered, for step 4 to drop).
 --   * A precondition: no house fund has ever moved — balance 0, no ledger entry (nor one compacted away), no move waiting. Then no round
 --     before this version holds a reserve (a reserve came out of the fund) or moved a fund at its settlement, and the reconciliation
 --     can hold every round of a house-banked game to its capital leg and every fund entry to a move, from the first, with no date to
@@ -25,7 +32,15 @@
 --     role that migrates), EXECUTE to backoffice_app alone, search_path pinned. The live round's DRAWN dice and its key are never in it,
 --     nor readable by its owner: the admin sees the dice when the round closes, as for Tài Xỉu 100 (V582's rule, unchanged).
 --
--- Live-safe: one read of a handful of rows, a function and grants; no table altered, nothing a running round reads or holds is locked.
+-- Live-safe: one read of a handful of rows, a function and grants; no table altered. The one lock is on game.house_fund_move, and it
+-- stops only writes to it, while the migration runs: no round reads or holds that table (its readers, SELECT, are not stopped).
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- No move written from here on, nor while the precondition reads
+-- ---------------------------------------------------------------------------------------------------------------------
+
+LOCK TABLE game.house_fund_move IN EXCLUSIVE MODE;
+REVOKE INSERT ON game.house_fund_move FROM backoffice_app;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The precondition: no fund has ever moved
@@ -51,7 +66,7 @@ BEGIN
                 v_fund.game_id, v_fund.account_id;
         END IF;
         IF EXISTS (SELECT 1 FROM game.house_fund_move AS m WHERE m.game_id = v_fund.game_id AND m.status = 0) THEN
-            RAISE EXCEPTION 'V770: the house fund of game % has a move waiting: the worker would carry it out after this version',
+            RAISE EXCEPTION 'V770: the house fund of game % has a move waiting: a worker of the colour before would carry it out, and none after this version answers it',
                 v_fund.game_id;
         END IF;
     END LOOP;
