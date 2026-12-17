@@ -25,6 +25,19 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn: bài hẹp "worker `jackpot-pop` phục vụ 601" (nhánh `game/batmon`, mục 5 lead)
+
+- **Việc**: lead yêu cầu một bài để đột biến bỏ `BatMonJackpotAsker` khỏi danh sách của worker phải ĐỎ. Bài chung "mọi game có hũ đều có
+  asker" để sang bước 6.
+- **Tệp**:
+  - `JackpotPopCommand`: danh sách asker tách khỏi `RunAsync` thành `internal static Askers(NpgsqlDataSource)`; danh sách không đổi.
+  - `Platform.Api.Tests/Composition/WorkerJackpotPopTests.cs` mới: đúng một asker phục vụ 601, `Gates(601) = 8`, và danh sách có 16
+    (đã đọc được danh sách, không phải danh sách rỗng). Không cần DB: asker chỉ mở kết nối khi được hỏi.
+  - Api.Tests đã có `InternalsVisibleTo` và tham chiếu worker (alias `worker`), nên không cần thêm gì.
+- **Kiểm** (build `--no-incremental`, 0 cảnh báo): Api.Tests 154/154 (thêm 1, gồm golden composition của worker); Architecture 109/109.
+- **Đột biến** (khôi phục bằng ghi tệp mới): bỏ `new BatMonJackpotAsker(dataSource)` khỏi danh sách ⇒ đỏ,
+  `Assert.Single() Failure: The collection did not contain any matching items`.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `209e30230` (2G), chạy đủ bốn bộ lớn
 
 - **Rebase:**

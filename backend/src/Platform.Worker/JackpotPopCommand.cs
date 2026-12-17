@@ -34,7 +34,7 @@ internal static class JackpotPopCommand
                 .AddPlatformDatabase(configuration)
                 .BuildServiceProvider();
             var dataSource = services.GetRequiredService<NpgsqlDataSource>();
-            IReadOnlyList<IJackpotRoundAsker> askers = [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource)];
+            var askers = Askers(dataSource);
             using var timeout = new CancellationTokenSource(JackpotCommands.DecisionWait + TimeSpan.FromSeconds(30));
             return await JackpotCommands.PopAsync(
                 configuration, new JackpotStore(dataSource), askers, args[1..], Console.Out, Console.Error, JackpotCommands.DecisionWait, TimeProvider.System, timeout.Token);
@@ -46,4 +46,8 @@ internal static class JackpotPopCommand
             return JackpotCommands.CouldNotRun;
         }
     }
+
+    /// <summary>The families the command asks, one asker each; internal for the test that holds a game to it (WorkerJackpotPopTests).</summary>
+    internal static IReadOnlyList<IJackpotRoundAsker> Askers(NpgsqlDataSource dataSource) =>
+        [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new RongHoJackpotAsker(dataSource), new RouletteJackpotAsker(dataSource), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource)];
 }
