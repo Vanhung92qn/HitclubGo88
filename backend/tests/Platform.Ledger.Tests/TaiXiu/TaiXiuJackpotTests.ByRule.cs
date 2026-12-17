@@ -360,7 +360,8 @@ public sealed partial class TaiXiuJackpotTests
     /// <summary>
     /// A pop by the rule of a game no rule pops — Tài Xỉu's moved to Bát Môn (601, a pool of its own) and to a round with no bet of Tài
     /// Xỉu's, so neither half of the read's filter keeps it but the game's — is reported by its check alone, as a game with no such rule
-    /// (the bots' shares still add up to it; Bát Môn's own checks read their own rounds).
+    /// (the bots' shares still add up to it; Bát Môn's own checks read their own rounds). Since V774 the database refuses such a row
+    /// (ck_jackpot_pop_rule_game): the owner drops that CHECK first — the one way it can arise — and the check still tells it.
     /// </summary>
     [Fact]
     public async Task A_pop_by_the_rule_of_a_game_no_rule_pops_is_reported()
@@ -376,6 +377,7 @@ public sealed partial class TaiXiuJackpotTests
         Assert.True(await table.Store.SettleAsync(table.Lease, round.Id, Ct));
         var pop = await db.ScalarAsync<long>($"SELECT id FROM game.jackpot_pop WHERE round_id = {round.Id} AND origin = 2");
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 601"));
+        await ExecuteAsync(db, "ALTER TABLE game.jackpot_pop DROP CONSTRAINT ck_jackpot_pop_rule_game", rows: false);
         await CorruptAsync(db, $"UPDATE game.jackpot_pop SET game_id = 601, round_id = (SELECT max(id) + 1 FROM game.round) WHERE id = {pop}");
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.bet WHERE round_id = (SELECT round_id FROM game.jackpot_pop WHERE id = {pop})"));
         var (reconciler, log) = Reconciler(db);
