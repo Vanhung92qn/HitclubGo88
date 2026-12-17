@@ -77,7 +77,11 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
   Dây của từng client ánh xạ gid client ↔ mã chuẩn, cả hai chiều.
 - **Bản chỉ có ở cổng** (cùng họ game với một game Sunwin, nhưng luật hay máy khác): mã chuẩn = 2000 + gid Sunwin của họ. Bản thứ
   hai như thế của cùng họ: 3000 + gid, và cứ thế.
-- Game không có họ nào ở Sunwin: lead cấp từng số, ngoài các dải trên.
+- Game không có họ nào ở Sunwin (họ mới của cổng): lead cấp từng số trong dải **601–999** (gid Sunwin dừng ở 508; lead chốt 2026-12-18).
+  Bản thứ hai của một họ như thế: 2000 + số đó, như trên (vd. 2601).
+- Giới hạn kỹ thuật của mã chuẩn, ngoài cột `smallint`: game bàn bài < 4096 (số bể bàn trên dây, `PoolNumber.MostGames`,
+  `backend/src/Platform.GameHost/Tables/PoolNumber.cs`); game phòng nhà ≤ 4700 (`HouseRoomId.LastGameId`,
+  `backend/src/Platform.Protocol/House/HouseRoomId.cs`). Bản đầu của đợt 18/12 cấp 5001–5004 vượt cả hai, nên đổi sang 601–604.
 - Không dùng dải 13xx: đó là mã của các nguồn Live (1305, 1306, 1310, 1311, 1320, 1321, 1330–1335, 1340).
 - Mã chuẩn ≤ 32767 (cột `smallint`), không trùng số nào trong `game.game_switch`.
 - Gid của client không suy ra mã chuẩn: client đời B dùng cả 7994, 9968, 10109, 129873 (`T642/MessageCardGameHandler.ts:96-113`).
