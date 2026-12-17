@@ -3,6 +3,72 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Sảnh đời B: chữ chạy "Tài Xỉu MD5 <tên> thắng <số>", người thật và khách bàn ảo (phiếu A, F4 phần MD5)
+
+- **Việc gì:** phần MD5 của F4, sau khi phiếu B M1+M2 gộp (main `6557d435a`). Chữ lead đã duyệt: "Tài Xỉu MD5 %c thắng %y". MD5 không có
+  bot cược hay đám đông, chỉ có khách bàn ảo của M2 (hiển thị, không tiền). Làn hỏi lead: chỉ kể người thật (cách A) hay kể cả khách ảo
+  thắng (cách B)? Lead chốt cách B, 17/12. Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §3.11.
+- **Tệp chính:**
+  - `TaiXiuMd5SimmsJsonWire.BigWinLine` = `"Tài Xỉu MD5 %c thắng %y"`.
+  - `TaiXiuMd5Hosting`: người kể 2100 nhận `TaiXiuRoundWinners(…, 2100)`, cùng câu SQL với TX 100. Quyết toán MD5 ghi `refund` 0 và cả
+    tiền trả về vào `payout` (`TaiXiuMd5RoundStore`) ⇒ `refund + payout − stake` là lãi. Không đăng ký DI mới ⇒ golden không đổi.
+  - `ITaiXiuShownGuests.WinnersOf(settled)` → `TaiXiuMd5VirtualTable.WinnersOf` → `TaiXiuMd5DrawnRound.WinnersOf(dice)`: các lệnh của
+    khách ở cửa thắng, mỗi lệnh `Md5Settlement.ReturnOf(amount) − amount`, cộng theo khách. Bàn tắt, host chưa biết ai đứng ở bàn, hay ván
+    chưa có xúc xắc ⇒ rỗng.
+  - `TaiXiuNarrator.TellBigWinsAsync`: `TaiXiuBigWins.Pick(người ++ khách)`. Đọc người lỗi ⇒ dừng trước, không kể cả phần khách.
+- **Điều kiện của lead, đáp thế nào:**
+  - Tên và lãi chỉ lấy từ kế hoạch ván (`TaiXiuMd5VirtualPlan`, thuần, gieo theo sid và id khách): không đọc DB thêm, không ghi dòng nào,
+    host nào vẽ cùng sid cũng ra cùng tên, cùng lãi.
+  - Lãi = ⌊1,98 × tiền cửa thắng⌋ − cược, bằng đúng hàm MD5 trả cược thật: quyết toán gọi `ReturnOf` từng lệnh
+    (`Games.TaiXiu/Md5/Md5Settlement.cs`:84). Phỉnh là bội của 1.000 ⇒ ×1,98 không có phần lẻ.
+  - 🔴 **Nguồn 1,98: một chỗ.** `Md5Settlement.WinReturnBasisPoints` / `ReturnOf` (`Md5Settlement.cs`:50-53), cũng là hàm
+    `Md5BetAdmission` dùng (:50-51). `LedgerReconciler.HouseFund.cs`:33-35 có hằng riêng `Md5WinReturnBasisPoints = 19_800`. Đó là bản
+    sao **có chủ ý**: nhân chứng độc lập của đối soát, đổi số của game thì đối soát kêu tới khi bản sao theo. Không phải hai nguồn lệch.
+  - Khách cửa thua không bao giờ ra; lãi ≤ 0 không ra (dưới ngưỡng).
+  - Ngưỡng 5.000.000, ≤ 5 tên một khung, lớn trước, lọc tên, mỗi sid một lần mỗi host: như TX 100 (`TaiXiuBigWins.Pick`).
+  - **Không nhiều chữ hơn TX 100:** TX 100 có giới hạn (một khung mỗi ván, ≤ 5 tên) ⇒ MD5 theo đúng giới hạn đó. Số đo (bài đo tạm, không
+    commit; 20.000 ván mỗi cỡ bàn, chỉ khách):
+    - 42 khách: 0,39 tên/ván, 32,2 % ván có khung, 0,01 % ván đủ 5 tên;
+    - 75 khách: 0,69 · 49,7 % · 0,08 %;
+    - 100 khách: 0,91 · 60,0 % · 0,24 %;
+    - 150 khách: 1,38 · 75,0 % · 1,22 %.
+    V771 đặt 150 khách lúc đông, 28–100 % theo giờ ⇒ 42–150 khách.
+  - Người thật và khách chung một danh sách xếp hạng. Tên hiển thị là duy nhất (`uq_player_display_name`, `V003_identity.sql`:51), khách là
+    người chơi loại 3 mà câu SQL người thật bỏ ra ⇒ không tên nào ở cả hai.
+  - **[SUY]** Không xác minh được server gốc có kể khách ảo ở chữ chạy hay không: client chỉ hiện chữ server gửi (`T602/BroadCast.ts`:98-111),
+    và ta không có gói bắt từ MD5 thật.
+- **Test** (PG 55503, trên HEAD sau rebase lên main `413f3e67f`, đã có M3 của phiếu B):
+  - `TaiXiuMd5GuestWinnersTests` (mới, 3 — đúng ba bài lead đòi):
+    - (a) sid 77.001, 80 khách, xúc xắc 6-6-5 ⇒ tên và lãi từng khách thắng đúng phép tính tay; khung chọn `guest49` 29.400.000 và `guest31`
+      9.800.000;
+    - (b) 200 ván × hai kết quả: không khách cửa thua nào ra, mọi khách cửa thắng có mặt (đếm > 1.000 lần kể để chứng minh đã thấy dữ liệu);
+    - (c) hai bàn vẽ cùng sid ⇒ cùng danh sách; bàn tắt, ván chưa có xúc xắc ⇒ rỗng.
+  - `TaiXiuNarratorTests.BigWins` (+3): khách và người chung một khung, lớn trước; ván chỉ khách đủ ngưỡng; đọc người lỗi ⇒ không kể khách.
+  - `TaiXiuRoundWinnersTests` (Ledger, +1): ván MD5 thật trên PG, người đọc theo tiền quyết toán đã trả; bộ đọc của game 100 ra rỗng.
+  - `TaiXiuBigWinsTests`: bài chữ thành Theory hai game.
+  - e2e dây JSON (PG): `SocketGatewayTests.A_generation_b_lobby_zone_is_told_a_settled_md5_round_s_big_winners_its_person_and_its_guests_in_md5_s_line`.
+    Bàn 150 khách; ván 1 người thật 6.000.000 cửa thắng ⇒ 5.880.000; chơi tiếp tới khi một khách được kể (tối đa 6 ván); khung mỗi ván so
+    với `Pick` tính từ kế hoạch ván. Lần chạy: ván 2 kể `md5bigshow048` 9.849.000.
+  - Build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi. Các bộ:
+    - GameHost lớp `*TaiXiu*|*Lobby*|*Composition*|*Narrator*`: 482/487, 5 bỏ qua là bài đo hiệu năng (như F4);
+    - GameHost `SocketGatewayTests` bài `*eneration_b*|*ai_xiu*|*md5*|*lobby*` (đầu–cuối, PG): 91/91;
+    - Ledger `*TaiXiu*|*Crowd*`: 328/328;
+    - Api.Tests: 162/162;
+    - Architecture: 116/116;
+    - `*Composition*` xanh mà không ghi lại golden: không đăng ký DI mới.
+  - Rebase hai lần: lần đầu lên `844f78037` (đã chạy đủ các bộ trên, cùng kết quả trừ số bài M3 thêm). M3 vào main ngay sau đó, mà lead
+    dặn trước là M3 chạm cùng vùng ⇒ rebase lại lên `413f3e67f` trước khi báo, để lead không phải gỡ xung đột. Xung đột chỉ ở tài liệu
+    (cuối `THUAT-NGU.md`, mục NHAT-KY), mã gộp sạch.
+  - Không đột biến: không đụng mã tiền (phiếu).
+- **Cạm bẫy, đánh đổi:**
+  - Bài e2e cần một khách đủ 5.000.000, nhưng id khách do `ProvisionCrowdIdentityAsync` cấp ngẫu nhiên ⇒ không chọn trước được ván nào có.
+    Bàn 150 khách cho 75 % ván có khách đủ ngưỡng; trượt cả 6 ván là 1/4.096. Mỗi ván thêm ≈ 15 s (thời gian trả của MD5, đồng hồ DB).
+  - Kho tên đám đông phải lớn hơn cỡ bàn: cài đặt bot chung từ chối khi các phần cộng lại vượt kho (`CrowdUses.From`). Bài dùng 300 tên cho
+    bàn 150.
+  - Tên hiển thị tối đa 15 ký tự (`IdentityRules`): bài đầu dùng 17 ký tự và đỏ ở bước dựng khách.
+  - Chữ chạy MD5 kể cả những khoản thắng không có thật (của khách ảo). Lead chấp nhận khi chọn cách B, cùng tinh thần với tổng cửa đã hiện
+    (hợp đồng MD5 mục 13, "Đánh đổi").
+
 ## 2026-12-17 — Cào Rùa (mã chuẩn 604, gid client 15): luật, dây, host, V763, bot, admin, e2e — làn Catte + Cào Rùa, nhánh `game/catte`
 
 - **Việc:** Cào Rùa (họ mới `CaoRua`, ô sảnh `vgcg_15`, bundle `bacay`) trên bàn bài đời B, một hiện thực cho cả Go88 và Hitclub (dây giống
