@@ -138,10 +138,11 @@ Mục mới nhất ở trên cùng.
   gộp, rồi kiểm `OwnClaims` của `house_capital` (điều kiện 3).
 ## 2026-12-17 — Hũ Tài Xỉu 100 tự nổ theo ảnh luật của client, bên cạnh nút nổ admin (Phiếu B, M3; V772)
 
-- **Việc gì:** chủ dự án 17/12, ở phiên lead: "Thêm **tự nổ theo ảnh luật của client**, giữ cả nút nổ của admin". Ảnh
+- **Việc gì:** chủ 17/12, trả lời câu hỏi của lead ("Hũ giữ kiểu admin bấm nổ, hay làm tự nổ theo ảnh luật?"): "Bật hết", thay quyết
+  định 12/12 ⇒ thêm **tự nổ theo ảnh luật của client**, giữ cả nút nổ của admin. Ảnh
   `resources/Help/luatCHoiTaiXiu.png` (hai client cùng sha256): hũ nổ khi ra 1:1:1 và tổng số lần cược cửa Xỉu chia hết cho 2, hoặc ra
   6:6:6 và số lần cược cửa Tài chia hết cho 2. Lead duyệt plan (cơ chế A) và chốt Q1–Q6: ghi nguyên văn ảnh cùng cách đọc ở
-  `THIET-KE-HU.md` §13.8. Ngày 12/12 chủ đã chọn không dùng luật này (`cong/SO-LUAT-NHOM-A.md` §2.3); quyết định 17/12 thay quyết định đó.
+  `THIET-KE-HU.md` §13.8. Ngày 12/12 chủ đã chọn không dùng luật này; `cong/SO-LUAT-NHOM-A.md` §2.3 ghi cả hai quyết định.
 - **Luật thuần:** `TaiXiuClassicJackpotRule.GateByRule(dice, taiBets, xiuBets)`. Ra 1-1-1 và số lần ở Xỉu chẵn, > 0 ⇒ nổ Xỉu; ra 6-6-6 và
   số lần ở Tài chẵn, > 0 ⇒ nổ Tài; còn lại không nổ. Kiểm vét cạn 216 bộ × số lần 0..5 mỗi cửa.
 - **"Số lần cược của cửa"** (Q1 = a) là số dòng mà `1007` liệt kê ở cửa đó: lần đặt của người hay bot = 1, chunk đám đông = số tên, cược
@@ -172,8 +173,13 @@ Mục mới nhất ở trên cùng.
   `RowsOnEachSide` và đòi `GateByRule(xúc xắc ván)` ra đúng cửa. Không kiểm chiều ngược (lead chốt; giới hạn ghi ở §9).
 - **FAQ** (`tools/faq-images/taixiu.json`, vẽ lại bằng `render.mjs`, khoá `taixiu.lock.json`):
   - bỏ câu "Hũ chỉ nổ khi nhà cái mở hũ";
-  - thêm câu điều kiện nổ (1-1-1/6-6-6 và **chẵn**) và câu chia "Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp";
-  - `TaiXiuRulesImageTests` kiểm các câu đó theo `GateByRule`.
+  - điều kiện nổ thành hai dòng, mỗi dòng một gạch đầu dòng của ảnh client: "ra **1-1-1** và số lần cược cửa Xỉu **chẵn**" và "cũng nổ
+    khi ra **6-6-6** và số lần cược cửa Tài **chẵn**". Thêm câu chia "Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được
+    khớp";
+  - bỏ câu cũ "Phiên nổ hũ cửa Tài ra 6-6-6, cửa Xỉu ra 1-1-1" (lead 17/12, sau khi báo gộp: trùng câu mới và thiếu "chẵn"). Tách câu
+    điều kiện làm hai thay vì gộp nên mục hũ vẫn 4 dòng, cả ảnh vẫn 15 dòng: `FaqImagesTests` đòi ít nhất 15 (chốt "đã nhìn thấy"),
+    không phải hạ ngưỡng đó;
+  - `TaiXiuRulesImageTests` kiểm các câu đó theo `GateByRule`; mỗi mẫu 1-1-1 / 6-6-6 nằm ở đúng một dòng, và dòng đó có "chẵn".
 - **Kiểm** (PG thật 55504, cây cuối trên main 6557d435a, build `Platform.slnx --no-incremental` 0 lỗi):
   - Games.TaiXiu 261/261, Architecture 116/116, Admin 91/91, Api 162/162 (gồm Composition), GameHost 4594/4602 (8 bỏ qua là bài đo).
     Có thêm bài mới: ván tự nổ được kể trong `1003` và liệt kê ở `1013`; `TaiXiuRulesImageTests` kiểm câu luật hũ theo `GateByRule`.
@@ -184,7 +190,7 @@ Mục mới nhất ở trên cùng.
       `Code = 16`.
     - `A_big_win_is_mailed_once…`: lịch sử rỗng ở dòng 143.
 
-    Không sửa ở M3.
+    **Còn mở**: không sửa ở M3, lead giao riêng.
   - Đã chạy riêng: test migration V772 trên DB có lệnh ở đủ ba trạng thái; 17 bài `TaiXiuJackpotTests.ByRule`; 23 bài hũ cũ xanh mà
     không đổi kỳ vọng sau khi đổi chỗ auto thua.
 - **Đột biến** (mỗi lần build `--no-incremental`; khôi phục bằng ghi tệp mới, mtime mới):
@@ -198,6 +204,15 @@ Mục mới nhất ở trên cùng.
   - r7 khoá ván đếm dòng `game.bet` (chunk = 1) thay dòng của 1007 ⇒ bài chunk đám đông đỏ.
 
   Sau khôi phục, build lại: 37/37 (`TaiXiuJackpotTests` + migration), luật thuần xanh lại.
+- **Sau khi báo gộp** (lead 17/12; thêm commit, không amend):
+  - FAQ: bỏ câu cũ, tách câu điều kiện làm hai (mục FAQ ở trên); vẽ lại, khoá mới. `HOP-DONG-TAI-XIU.md` (go88) sửa theo.
+  - `cong/SO-LUAT-NHOM-A.md` §2.3 và bảng trả lời: ghi "chủ 17/12, trả lời câu hỏi của lead ('Bật hết'), thay quyết định 12/12".
+  - Trang admin (web): `npm ci` rồi `npm run build` (`tsc --noEmit` + `vite build`) trong `backend/src/Platform.Admin/web` của worktree:
+    exit 0, không lỗi kiểu. `dist/` bị `.gitignore` bỏ qua.
+  - Trigger `trg_jackpot_pop_born_popped` giữ nguyên, cùng phần miễn cho chủ bảng (lead chốt; người soát sẽ xem kỹ phần miễn đó).
+  - Kiểm: build `--no-incremental` 0 lỗi; GameHost `TaiXiuRulesImageTests` + `FaqImagesTests` 8/8; Api `GenerationBFaqTests` 7/7.
+    Đột biến: chèn lại câu cũ vào `taixiu.json` ⇒ `The_jackpot_lines_say_the_rule_it_pops_by` đỏ ("Assert.Single() … 2 matching
+    items"); khôi phục bằng ghi tệp mới ⇒ 8/8.
 - **Cạm bẫy:**
   - Backfill của V772 chỉ là giá trị mặc định của cột. Test migration vẫn chạy trên DB có lệnh ở đủ ba trạng thái (bài học V554).
   - 1007 cắt ở 20.000 dòng (`MaxBets`, "mức không ván nào định chạm"); phép đếm dùng cả danh sách của `Expand`, không cắt.

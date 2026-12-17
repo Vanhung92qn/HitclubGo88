@@ -101,8 +101,9 @@ Nhãn của từng khẳng định:
 
   Lead cổng chốt 14/12: ảnh đó không buộc, giữ quyết định chủ 12/12 (hũ ảo, admin nổ). **Không bao giờ phục vụ ảnh đó cho Tài Xỉu
   qua FAQ từ xa (`popupFAQRemoteConfig`) khi luật hũ của nó còn khác luật đang chạy.**
-- **2026-12-17, chủ đổi** [CHỦ, trực tiếp ở phiên lead; Phiếu B M3]: "bật hết", và thêm **tự nổ theo ảnh luật của client**, giữ cả nút
-  nổ của admin. Lead chốt cách đọc ảnh (Q1–Q6) ở [`THIET-KE-HU.md`](../THIET-KE-HU.md) §13.8:
+- **Chủ 17/12, trả lời câu hỏi của lead ("Bật hết"), thay quyết định 12/12** [CHỦ, trực tiếp ở phiên lead; Phiếu B M3]. Lead hỏi:
+  "Hũ giữ kiểu admin bấm nổ, hay làm tự nổ theo ảnh luật?"; chủ trả lời "Bật hết" ⇒ thêm **tự nổ theo ảnh luật của client**, giữ cả
+  nút nổ của admin. Lead chốt cách đọc ảnh (Q1–Q6) ở [`THIET-KE-HU.md`](../THIET-KE-HU.md) §13.8:
   - "số lần cược của cửa" = số dòng `1007` liệt kê ở cửa đó;
   - chia vẫn theo phần **khớp**, không theo tiền đặt;
   - góp vẫn 100 phần vạn phần khớp.
@@ -457,7 +458,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 
 | Game | Câu hỏi | Trả lời [CHỦ] | Mục |
 |---|---|---|---|
-| Tài Xỉu 100 | Hũ tự nổ của client hay hũ ảo? | "Hũ ảo, admin nổ" (2026-12-12); 2026-12-17 thêm tự nổ theo ảnh, giữ nút admin (Phiếu B) | §2.3 |
+| Tài Xỉu 100 | Hũ tự nổ của client hay hũ ảo? | "Hũ ảo, admin nổ" (2026-12-12); chủ 17/12 trả lời lead "Bật hết", thay quyết định 12/12: thêm tự nổ theo ảnh, giữ nút admin (Phiếu B) | §2.3 |
 | Tài Xỉu 100 | Phế | "hitclub go88 ghi bao nhiêu thì chọn bấy nhiêu" (2026-12-12) ⇒ 1% | §2.2 |
 | Tài Xỉu MD5 101 | Cân cửa, tỉ lệ thắng | "Không cân cửa, 1,98×" (2026-12-12) | §3.2 |
 | Kim Cương 202 | Luật nào | "Cứ theo luật hitclub mà làm" (2026-12-12) | §5 |
