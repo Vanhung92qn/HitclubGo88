@@ -3,6 +3,130 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Dọn Sunwin, gói 2D-solo (làn 2D+2E): Xì Dách chỉ còn bàn chung, mỗi người một tay — V737
+
+Nhánh `clean/2d-solo`, rebase một lần lên main `413f3e67f` (2E đã gộp và chạy ở hai cổng; main đã có Cào Rùa và phiếu B M1–M3). Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2. Lead duyệt plan B0–B9
+và bốn điểm D1–D4 (17/12): D1 bỏ `HandKey`/`HandNo`, khoá theo id người chơi (phương án A) · D2 snapshot đối soát đổi đúng một câu lệnh ·
+D3 xoá bài `A_2422_store_makes_no_solo_table_and_writes_nothing`, không thay · D4 tách golden luật trên luật CŨ trước khi gỡ. Prod hai cổng:
+0 bàn kind 2, 0 ván solo (lead). Không đổi lược đồ.
+Commit: V737 `7e352c1d2`, tách golden `3aa9074d3`, mã `8ab10679a`, test `56f3b23bd`, golden `aefda5c66`.
+
+- **Bỏ ở mọi tầng** (bàn solo — một người, ba tay — là của Xì Hoàng Gia 422, bỏ ở 2D; 2422 không có):
+  - luật `Games.XiDach`: `HandKey` (`HandNo`, `SoloHands`), `XiDachVariant.HasSolo`, các thời lượng solo của `XiDachTimings` (giá trị
+    bàn chung giữ, bỏ tiền tố `Public`: `Start`, `EndBetting`, `DealStepSeconds`…; `Deal(hands)`, `StepOffsets(plan)`, `Host(plan)`,
+    `Finish(doubleLoss)`), ba lý do từ chối `NeedsMiddleHand` (6), `DealerPairOnHandZeroOnly` (7), `NoSuchHand` (10). `TableLimits` bỏ
+    `Hands`; `PlayerStakes(Main, PlayerPair, DealerPair, Crosses)` vô hướng; `BetAsk(Gate, Target, Total)`; `HandBets`, `GuestHand`,
+    `OpenHand`, `DealerStep.Players`, `DealerPlan.CheckedAt`, `Settlement.Results`, đòn bẩy: khoá theo id người chơi;
+  - kho `XiDachRoundStore`: `EnsureSoloTableAsync`, `SoloLimits`, `SoloEntry`, `OpenNextSoloAsync` ("Ván mới"), `ConfirmBetsAsync`
+    ("Bắt đầu"), `EndSoloTurnAsync`; nhánh solo ở mở ván, chia (lượt tay), rút/dằn (`OpenHandAsync`, `AfterHandAsync`), tự rút muộn,
+    lập kế hoạch, ngồi (kiểm chủ bàn), sảnh (`kind = 1`), nhìn bàn (`kind`, `turn_ends_at`). `XiDachTableKind`, `XiDachRefusal.NotYourTurn`
+    (4). Bản ghi `XiDachTableRow`, `XiDachRoundRow`, `XiDachHandRow`, `XiDachBetTotal`, `XiDachTableLook` bỏ `Kind`, `OwnerId`, `Solo`,
+    `TurnHand`, `TurnEndsAt`, `HandNo`; thêm `PairOn(player)` cạnh `MainOn(player)`;
+  - host: nhánh hết lượt tay solo và điều kiện `Kind == Public` của `XiDachDriver` (khách ảo luôn được lập), `XiDachBotChatter`, View /
+    Timeline / Rest / Session của 2422;
+  - admin: `XiDach.tsx` (ghế solo, chip loại bàn, nhóm sảnh theo chủ, `handNo`, pha lượt), `xidach.css`, `api.ts`; ảnh `table_solo.webp`
+    cùng `tools/xidach_admin_art.py` và `SOURCES.md` (còn 37 ảnh, 757.657 byte); `XiDachResultAdmin.DescribeRound` khoá tay theo người chơi
+    (bỏ qua `handNo` của JSON);
+  - đối soát: câu đọc ván bỏ `r.solo`; câu đọc tay và cược giữ nguyên chữ (vẫn đọc `hand_no`, không dùng) để snapshot chỉ đổi một câu (D2).
+- **Ghi DB giữ hình dạng cũ (lược đồ để bước 4):** mở ván ghi `solo = false`; tay, cược, nước đi ghi `hand_no = 0` bằng hằng trong câu
+  `INSERT`; đọc tay và cược theo người chơi (cược nhóm theo `player_id, gate, target_id`, lấy `max(total)`).
+- **Ý định sổ của lệnh cược giữ nguyên chữ** `gate.0.target.total`: sổ băm cả mô tả (`IntentHash.OfWithinLocked`, `PostgresLedger.cs:229`).
+  Lệnh cược gửi trước deploy và gửi lại sau (client đời B gửi lại tới 99 lần, cùng `commandId`) phải ra cùng băm, không thì
+  `IdempotencyConflictException`. Session cũ luôn gửi tay 0 (`XiDachAutoDrawTo21Session.cs:512-539` ở `413f3e67f`). Bài mới ghim băm
+  của chữ cũ.
+- **V737 + EF `20261221080000_XiDachPublicTablesOnly`** (không DDL, commit B1): dừng `P0001`, không đổi gì, khi còn bàn `kind <> 1`, ván
+  `solo`, hay tay / cược / nước đi có `hand_no <> 0` — mọi game, cả hàng 422 còn lại. Test `XiDachPublicTablesOnlyMigrationTests` (từ V736,
+  DB có dòng: 12 bàn = 6 của 422 + 6 của 2422, một ván 2422 quyết toán xong, 2 tay, 4 cược, 2 nước): không đổi dòng nào, sổ cái nguyên,
+  đối soát cuối luồng sạch (`atLatest`); năm ca dừng. `LiveMigrationTests`: V737 sau V736 trong mọi danh sách.
+- **Golden:**
+  - luật (D4): B2 (`3aa9074d3`) tách mọi dòng solo ra luồng RNG riêng, trên luật cũ (136 dòng, tiền tố `solo `); B3 sau khi gỡ: 1.052 → 916
+    dòng, `diff` = 136 dòng `-` (đều `solo `), 0 dòng `+`; `grep -v '^solo '` của bản B2 trùng từng byte bản mới;
+  - snapshot đối soát (D2): đúng một dòng, `fa4beb7beb73 SELECT r.id, r.gn, r.solo, r.dealer_cards FROM game.xidach_round AS r` →
+    `ee9f52fd88bb SELECT r.id, r.gn, r.dealer_cards FROM game.xidach_round AS r`;
+  - Composition GameHost / Api / worker và listing admin: không đổi dòng nào — nhánh không chạm tệp golden nào ngoài hai tệp trên
+    (`git diff --name-only main`), và các bài so golden đó xanh ở lượt chạy trọn sau rebase.
+- **Test:** bỏ 3 (hai bài solo của `BetRulesTests`, `SettlementTests`; D3), thêm 6, đổi tên 2
+  (`A_side_bet_needs_the_main_stake_and_keeps_within_the_side_limit`, `AutoDrawTo21_is_2422_with_chong_non_up_to_21_and_its_own_timings`).
+  Bài thêm — bốn bài sau cùng và ba phép kiểm thêm vào bài cũ là để bịt các đột biến xanh ở lượt đầu (mục Đột biến):
+  - `XiDachRoundStoreTests.One_players_bets_at_once_add_up_to_its_highest_total_on_one_position_and_one_hand` (bài đua của D1): tám lệnh
+    cược cùng người, cùng ván, cùng lúc (tụ chính 1.000…8.000) ⇒ mọi lệnh xong, ví 92.000, ký quỹ 8.000, một vị thế, các dòng cược tăng dần
+    và mỗi dòng lấy đúng phần chênh, số giao dịch Bet = số dòng; chia xong đúng một tay;
+  - `XiDachRoundStoreTests.A_bets_ledger_intent_names_hand_0_as_before_so_a_command_sent_across_cleanup_2D_solo_is_applied_once`;
+  - `XiDachRoundStoreTests.The_dealer_checks_the_long_hands_one_at_a_time_in_the_order_of_the_players_ids` (thứ tự tay đưa vào kế hoạch);
+  - `XiDachDriverTests.The_driver_draws_chong_non_once_the_round_reaches_auto_draw_at_before_the_dealers_turn` (người lái tự rút ở
+    `auto_draw_at` mọi bàn; cột `auto_draw_at` đọc đúng chỗ sau khi câu nhìn bàn bỏ hai cột);
+  - `XiDachDriverTests.The_driver_opens_a_round_with_guests_beside_the_player_seated_at_its_table` (người lái truyền bộ lập khách ảo mọi bàn:
+    60 tên đám đông, `Seats:Size` 36, một người ngồi ⇒ 1–2 khách);
+  - `XiDachBotChatterTests.A_guests_reaction_is_to_how_its_own_hand_did` (kết quả khoá theo khách: khách thắng chỉ nói lời thắng, khách thua
+    chỉ nói lời thua);
+  - phép kiểm thêm: `XiDachAutoDrawTo21Tests` (mỗi dòng sảnh = dòng `xidach_table`, đủ 9 cột; `result_at − host_at = Host(plan)`,
+    `end_at − finish_at = Finish(false)`), bài thua đôi của `XiDachRoundStoreTests` (`Host(null)`, `Finish(true)`);
+  - sửa theo kiểu mới: test luật (khoá `long`), `XiDachWorld` (`MainBet`, `PlayerPair`, `DealerPair`, `Cross` ba đối số; `DrawAsync`
+    không số tay), các bài kho / khách / đòn bẩy / admin / nén / phiên bản, bài host (View, BotChatter, BotKnobs, GuestPlanner);
+    `RetiredNamesTests` thêm `HandKey`, `XiDachTableKind`.
+- **Đột biến** (`mut.py` ở scratchpad: thay đúng một đoạn, build dự án test, chạy lớp, ghi lại tệp gốc — mtime mới, so từng byte; sau cùng
+  build `--no-incremental` và chạy trọn xanh). 37 phép, 36 đỏ, 1 tương đương:
+  - luật (`Games.XiDach.Tests`, 7/7 đỏ, golden đỏ ở cả 7): tổng đã nhận của tụ chính đọc Con Đôi; phần giữ cho thua đôi tính trên Con Đôi;
+    kết quả khoá `id + 1`; bước xét riêng ghi người 0; `Deal` thêm một nhịp; `Finish` đảo thua đôi; `StepOffsets` bỏ `HostLead`;
+  - kho, đối soát, back office (Ledger `*XiDach*`, 21/21 đỏ): `max(total)` → `min` (bài đua + bài lệnh lặp); `TotalOn` bỏ lọc người (12 đỏ);
+    `StakesOf` ghi tụ chính vào Con Đôi; mốc mở ván `Start` gấp đôi (70 đỏ); `playable` đảo; `Deal` thêm một tay; kết thúc sớm pha rút
+    không bao giờ; `OpenHandAsync` lấy tay người khác; cửa sổ tự rút đóng; tự rút muộn không đọc cài đặt; `Host(plan)` → `Host(null)` và
+    `Finish(doubleLoss)` → `Finish(!doubleLoss)` (bài 2422, bài thua đôi); `Canonical` bỏ kiểm trùng; chữ ý định `.0.` → `.1.` (bài ghim);
+    ngồi không nhường ghế khách; `Replace` đảo (19 đỏ); thứ tự tay vào kế hoạch đảo (bài thứ tự xét); đối soát đọc `dealer_cards[1:2]` (5
+    đỏ) và người cược `+ 1` (11 đỏ); `XiDachResultAdmin` khoá lá `+ 1` (bài bảng admin); cột bàn `side_least`/`side_most` đổi chỗ (bài
+    2422, dòng sảnh);
+  - host (GameHost `*XiDach*`, 8/8 đỏ): người lái không truyền bộ lập khách; người lái không tự rút ở `auto_draw_at`; câu nhìn bàn đọc
+    `host_at` vào chỗ `auto_draw_at`; timeline khoá kết quả `+ 1`; view đọc cược của người khác, lấy tay người khác; REST đọc tụ chính
+    người khác; bot chat khoá kết quả `+ 1`;
+  - tương đương: `BetsOf` của đòn bẩy đưa tụ chính vào chỗ Con Đôi — Con Đôi trả theo hai lá đầu của tụ, không theo lá nhà cái, nên cộng
+    cùng một hằng vào mọi phương án `HouseNetOf`: lựa chọn của auto-lose không đổi, không bài nào bắt được;
+  - lượt đầu 8 phép xanh (I11, I17, I21 + G1, G2, G3, G8 và phép tương đương); bảy phép đầu đỏ sau khi thêm các bài và phép kiểm ở mục Test.
+    Một phép không build (`FirstOrDefault()` vướng CA1826): làm lại dạng `!=`, đỏ 8.
+- **Tài liệu:** `THIET-KE-XI-HOANG-GIA.md` khối "Bàn solo đã gỡ ở 2D-solo" đầu tệp, §7.5 và các hàng solo của §4.1/§4.3 ghi "đã gỡ ở
+  2D-solo"; `cong/THIET-KE-XI-DACH-DOI-B.md` §3.3 bỏ cờ `HasSolo`; `THUAT-NGU.md` năm dòng Xì Dách: tên cũ ghi "đã bỏ".
+- **Kiểm:**
+  - Build `--no-incremental` cả solution: 0 cảnh báo, 0 lỗi (trước và sau rebase). doc_refs OK (46 game / 46 công tắc); admin web
+    `tsc --noEmit` và `vite build` qua.
+  - Số bài (đếm `[Fact]`/`[Theory]` trong `backend/tests`): main `413f3e67f` 8.227 → nhánh 8.232 (+8 −3: V737 thêm 2 — một `[Fact]`, một
+    `[Theory]` năm ca; gói thêm 6, bỏ 3).
+  - Chạy trọn mọi dự án sau rebase: mọi `Games.*` 0 đỏ (`Games.XiDach` 163/163), Admin 93, Api 162 (gồm Composition), Architecture 116,
+    Core 100 đều 0 đỏ; GameHost 4.659 / 4 đỏ, Identity 957 / 1 đỏ, Ledger 3.031 / 2 đỏ — không bài nào của Xì Dách. Chạy riêng mỗi bài ×3:
+    `SocketProtocolTests.The_sweep_finds_a_login_ended…`, `CardBotTableTests` (phỏm, skill 3), `XocDiaSevenGatesGatewayTests`,
+    `SocketGatewayTests.With_the_face_bots_off…`, `LiveRelayReceiverEndToEndTests`, `CardSittingPaidBackCheckTests` xanh 3/3 (chập chờn khi
+    chạy trọn); `LobbyAutoMailTests.A_paid_jackpot_share_is_not_a_big_win` đỏ 3/3 — `HistoryWords.RoundCode(16)` ném lỗi, có sẵn trên main
+    từ 2F (`6ceec5db8`), mục M3 phiếu B đã ghi "còn mở, lead giao riêng".
+  - Lượt chạy trọn trước rebase (trên 2E cũ `3780bde97`): hai bài `SocketProtocolTests.Every_command_spending_a_…` đỏ 3/3 vì nền 2E cũ
+    không còn game Dual nào (`ShakeDisk`); main sửa ở `49e821e4f`, sau rebase xanh. Chạy riêng ×3 các bài đỏ khác: `CardBotTableTests`
+    (catte) đỏ 0/3, `LivestreamChatTests` 1/3, `XocDiaSevenGatesDriverTests` 1/3 (chập chờn); `LobbyAutoMailTests` như trên.
+- **Rebase** (một lần, `git rebase --onto main 3780bde97`): một xung đột, `LiveMigrationTests` — V737 chèn sau V736 trong sáu danh sách,
+  kiểm bằng máy: bỏ V737 ra thì tệp trùng từng byte bản của main. `git range-diff`: bốn commit sau V737 giữ nguyên bản vá (`=`).
+- **Trước deploy** (chỉ đọc, mỗi cổng; cả năm số phải 0, không thì V737 dừng `P0001`):
+  `SELECT (SELECT count(*) FROM game.xidach_table WHERE kind <> 1), (SELECT count(*) FROM game.xidach_round WHERE solo),
+  (SELECT count(*) FROM game.xidach_hand WHERE hand_no <> 0), (SELECT count(*) FROM game.xidach_bet WHERE hand_no <> 0),
+  (SELECT count(*) FROM game.xidach_move WHERE hand_no <> 0)`.
+- **Không sửa, ghi lại:** `THIET-KE-CHI-TIET-NGUOI-CHOI.md:358` còn kể các lệnh solo của Xì Dách 422 — tài liệu lịch sử của 422 (bỏ ở
+  2D), ngoài phạm vi gói.
+- **Để lại cho bước 4**:
+
+| Chỗ | Đọc / giữ gì | Vì sao |
+|---|---|---|
+| `V260_xihoanggia.sql:31-34,48-50,55` `xidach_table.kind`, `owner_id`, `ck_xidach_table_kind`, `_owner`, `_capacity`, `_always_on`; `:60` `uq_xidach_table_solo` | cột loại bàn và chủ bàn | Không đổi lược đồ ở bước 2; mã ghi bàn không còn (bàn do migration tạo, kind 1) |
+| `V260:149,169-171,197` `xidach_round.solo`, `turn_hand`, `turn_ends_at` + CHECK lượt; `XiDachRoundStore.Play.cs` `OpenAsync` ghi `false` | cột ván solo | Mã ghi hằng `false`; bước 4 drop cột rồi bỏ hằng |
+| `V260:293,303-304` `xidach_hand.hand_no` trong KHOÁ CHÍNH `(round_id, player_id, hand_no)`; `:385,389` `xidach_move.hand_no`; `:427,435,438` `xidach_bet.hand_no` trong `uq_xidach_bet_total` và `ck_xidach_bet_gate` | số tay, luôn 0 | `INSERT` ghi hằng 0 (`Play.cs`: cược, tay, nước đi). Bước 4 drop cột thì ĐỔI khoá chính của `xidach_hand` thành `(round_id, player_id)` và `uq_xidach_bet_total` bỏ `hand_no` cùng lúc |
+| `V260:226-258`, `V262_xihoanggia_steering.sql:39-71` (trigger ván: `solo`, "Bắt đầu", lượt solo); `V264_xihoanggia_guests.sql:130,196-203` (cược khách: `r.solo`, `hand_no = 0`); `V260:346` (trigger tay) | nhánh solo của trigger chỉ khẳng định | Không ván nào đi vào nhánh đó nữa (V737 chặn dòng solo) |
+| `V260:554,564-569,575,578` GRANT `INSERT`/`UPDATE` gồm `kind`, `owner_id`, `solo`, `turn_hand`, `turn_ends_at`, `hand_no` | quyền cột | Đi cùng cột |
+| `V263_xihoanggia_admin_board.sql:28-139,176,197`, `V264:247-318,388`, `V266_xihoanggia_admin_v2.sql:50-93,160,177` | hàm admin xuất `kind`, `owner`, `solo`, `turnHand`, `turnEndsAt`, `handNo` | Trang admin bỏ qua các ô đó (`api.ts` không khai, `XiDachResultAdmin` không đọc) |
+| `LedgerReconciler.XiDach.cs` câu đọc tay và cược (`hand_no` đọc mà không dùng) | giữ chữ câu lệnh | D2: snapshot chỉ đổi câu đọc ván; bước 4 drop `hand_no` thì sửa hai câu này và ghi lại snapshot |
+| `XiDachRoundStore.Play.cs` `Describe` ghi `gate.0.target.total` | chữ ý định sổ của lệnh cược | Đổi là xung đột khoá với lệnh gửi lại qua deploy; giữ được mãi, đổi chỉ khi không còn lệnh nào gửi lại được (bài ghim ý định phải đổi cùng) |
+| hàng `game.xidach_*` của 422 (6 bàn của V260, ván, tay, cược, ghế, cài đặt) | dữ liệu của game đã bỏ | Như V733 ghi: bước 4 xoá cùng bảng |
+| `XiDachWorld.ShiftAsync` (test) dời cả `turn_ends_at` | cột còn trong lược đồ | Bước 4 drop cột thì bỏ dòng đó |
+
+- **Cạm bẫy:**
+  - Sổ băm cả mô tả mà người gọi đưa: bỏ một trường khỏi lệnh (ở đây số tay) mà đổi chữ mô tả thì lệnh gửi lại qua deploy thành
+    `IdempotencyConflictException`. Không bài nào ghim chữ đó trước gói này (đột biến `.0.` → `.1.` xanh nếu thiếu bài ghim).
+  - Bỏ một cột khỏi câu `SELECT` của đối soát đổi băm câu lệnh trong snapshot; giữ chữ các câu khác thì snapshot chỉ đổi đúng một dòng.
+  - Golden luật: dòng của nhánh bị bỏ phải chạy trên luồng RNG riêng TRƯỚC khi gỡ (B2), không thì gỡ nhánh làm lệch mọi dòng sau nó.
+
 ## 2026-12-17 — Sảnh đời B: chữ chạy "Tài Xỉu MD5 <tên> thắng <số>", người thật và khách bàn ảo (phiếu A, F4 phần MD5)
 
 - **Việc gì:** phần MD5 của F4, sau khi phiếu B M1+M2 gộp (main `6557d435a`). Chữ lead đã duyệt: "Tài Xỉu MD5 %c thắng %y". MD5 không có
