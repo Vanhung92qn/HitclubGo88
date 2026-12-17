@@ -3,6 +3,231 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2F (làn 2A+2B): bỏ Bầu Cua Lộc Thú (16) và thường (12), Xóc Đĩa Tứ Linh (14) và thường (9), Lô Đề Nhanh (303), Aviator Sun Phụng (506) — V735
+
+Nhánh `clean/2f`, trên main `1e3ba8c4a` (đã có 2A–2D, 2G, bản vá `StagedClock`, `atLatest` của fixture và Catte 603). Commit V735 `ca1489fbf`, tài liệu `eba8b5e27`,
+điểm đầu bài V736 `844996633`, golden `2bedf6265`, bài Aviator Classic huỷ ván 506 ở V733 `a57e43370`. Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2, hàng 2F.
+
+Bắn Cá Thiềm Thừ (400) không nằm trong gói này: lead chọn B (17/12), 400 sang bước 3.5. Lý do: mỗi phương ngữ socket phải có một `IBanCaDialect`, và dây
+Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gói còn sáu gid.
+
+- **Việc gì:** sáu bản Sunwin của bốn họ rời mọi tầng. Họ ở lại với các bản dòng này giữ: Bầu Cua 2012, 3012, 323; Xóc Đĩa 2009, 321, 2306, Live; Lô Đề 302, 2303;
+  Aviator 2506. Mỗi họ một commit, mỗi commit build và test của họ xanh:
+  - Bầu Cua (`6ceec5db8`):
+    - bỏ module, dây, khung, watcher, options, Vinh danh ảo và ảnh admin của `LocThu` và `Classic`;
+    - bỏ đường house `/ws/bc` của 12. Đó là `HousePath` duy nhất của host;
+    - test họ dời sang 2012, sang 3012 ở chỗ cần hai bản cạnh nhau;
+    - helper gateway dùng chung (`DualAsync`, `ReceiveUntilAsync`, `CrowdNamesAsync`) dời về `SocketGatewayTests.cs`;
+    - `0de3e4ada`: bài khách đứng chạy lại trên 323, vì 2012 chưa có đường cong khán giả (`CrowdDay.SeedPeak` 0).
+  - Xóc Đĩa (`69cefc9a8`):
+    - bỏ module, dây, khung, asker hũ, tên, kế hoạch cược và bố cục sáu cửa của `TuLinh` và `Classic`;
+    - `XocDiaVariants` chỉ còn SevenGates;
+    - test họ dời sang 2009; bài khán giả chạy trên 321 tới khi chủ bật đám đông 2009.
+  - Lô Đề (`7d88e9421`):
+    - bỏ `Games/LoDe/SieuToc`, các endpoint admin set-result / exposure và trang `LoDeSieuToc.tsx`;
+    - bỏ thứ chỉ 303 dùng: `Games.LoDe.Exposure`, phần đọc theo dòng kỳ của `LoDeHistoryStore`, người đua theo host của `LoDeVirtualTop`, câu chờ theo dòng
+      kỳ của bộ chat;
+    - bài tiền dùng chung dời sang 302 (đóng không bảng, giữ bảng của nhà nước, rồi quyết toán), không mất bài nào: bán và ký quỹ, từ chối, đua số dư,
+      request id, trả thưởng, phanh ký quỹ, huỷ, nén, đối soát;
+    - bài của đường chooser đi cùng 303.
+  - Aviator (`1566d6a90`):
+    - bỏ luật, kịch bản bay và bay hũ của `SunPhung`;
+    - bỏ phần host: hosting, narrator, lệnh, đám đông, bàn ảo, top, bot chat, hũ;
+    - bỏ dây và khung, `AviatorJackpotAsker`, phần `AviatorHistoryStore` chỉ Sun Phụng đọc, nhánh Aviator của `PublicJackpots`, trang admin và ảnh;
+    - bỏ `RoundSchedule.Default` (chỉ Sun Phụng chơi);
+    - test hỏi nổ hũ đi qua đường admin thật (lead chọn A): `AviatorWorld.AskPopAsync` → `JackpotPopAdmin` (vai `backoffice_app`) → V203. Nhánh
+      "forced" dời vào đó; một bài khẳng định đúng một lần hỏi của 2506;
+    - `AviatorClassicMigrationTests` hỏi nổ 506 bằng V203 trực tiếp, vì `JackpotPopAdmin` không còn nổ 506;
+    - `AviatorWorld.History` tạo khi cần: `AviatorHistoryStore(…, 506)` ném lỗi qua `AviatorVersions.Of`.
+  - Test kèm:
+    - `978040e4a`: bài chặn chat chỉ còn phòng house của 2009 và 2012;
+    - `da9f2835a`: `RetiredNamesTests` thêm tên kiểu và thư mục của 2F;
+    - `b68c185e4`: bài lịch sử sảnh của ván Aviator đi cùng 506. `AviatorWorld` mặc định 2506 nên ván không còn mang tên "Sun Phụng". Bộ Ledger trọn bắt
+      được; lượt kiểm của commit Aviator lọc `*Aviator*` nên không thấy.
+  - e2e (`686036761`; lead chọn A 17/12, theo tiền lệ 2B/2D):
+    - bỏ `e2e/baucua-flow.mjs`, `baucua-frames.mjs`, `baucua-rules.mjs` cùng hai `.test.mjs`, và `tools/test_e2e_baucua.py`;
+    - `e2e/run.sh` bỏ mode `baucua-flow` / `baucua-self-test` và hook `baucua-round`;
+    - `deploy/scripts/stage.sh` bỏ suite khỏi bộ mặc định, bỏ số sign-up của nó và bước mở 16/12. Để lại thì sau V735 mọi lượt staging sẽ FAIL ở bước mở 16;
+    - `deploy/scripts/virtual-seats.mjs` chỉ còn đọc bàn Sicbo (407): năm phòng Dual của 16 và 14 đi, kéo theo hàm đọc socket Dual.
+- **Dòng đăng ký đã bỏ:**
+  - host và worker: `Platform.GameHost/Program.cs` (5 module, 5 `using`), `AviatorHosting`, `AviatorVersions` (chỉ Classic),
+    `JackpotPopAdmin.BauCuaGameIds` (= [2012]), `JackpotPopCommand` (asker Bầu Cua chỉ 2012; bỏ asker 14 và 506);
+  - API: `PublicJackpots`, `ClientConfigEndpoints` (dòng kho lịch sử Aviator);
+  - `HistoryRounds` (bỏ 16, 12, 14, 9);
+  - admin: `AdminGameEndpoints` (3 endpoint `lode-result` / `lode-exposure`), trang `gamePages.tsx`, `gameNames.ts`, `Games.tsx`, `AutoLose.tsx`,
+    `Banners.tsx`;
+  - triển khai và e2e: `deploy/compose.yml` (bot, chat, bàn ảo, công tắc hũ của 16/12/14/9/506), `e2e/run.sh`, `deploy/scripts/stage.sh`.
+  - Solution, `backend/Dockerfile` và csproj không đổi: bốn dự án họ còn phục vụ bản giữ.
+- **V735 + EF `20261221060000_RemoveSunwinVersions`**, một giao dịch, cùng khuôn V731/V733:
+  - Dừng (`P0001`), không đổi gì, trong ba trường hợp:
+    - còn ván hay kỳ chưa quyết toán hoặc chưa huỷ: Bầu Cua, Xóc Đĩa, Aviator ở trạng thái 1, 2, 5; Lô Đề 303 ở 1, 2 (trạng thái 0 chỉ CHECK cho 2303);
+    - có `crowd_pool` của sáu gid;
+    - có `house_fund` của sáu gid.
+  - Rồi xoá hàng của sáu gid ở 12 bảng có khoá ngoại tới `game_switch` mà không giữ tiền. Trước đó xoá `chan_steer` / `coup_rigging` trỏ tới lệnh sắp xoá.
+    Rồi xoá `game.lease`, rồi `game.game_switch`.
+  - **400 không đụng tới.** 400 không có hàng lease nào (`V340_banca.sql:318`: "No lease, no round: each player's session serves it"), nên test khẳng
+    định 400 giữ công tắc và không có lease, cả trước lẫn sau V735.
+  - Để nguyên cho bước 4: ván, kỳ, hũ (`jackpot_pool` 16/12/14/506), `bot_game_settings`, hàng 506 của `game.aviator_version`.
+  - Sau V735: `GameSwitchTests.BaseStreamSwitches` 52 → 46 (main đã có V736 của 2G và V760 của Catte); `Assert.Null` cho 9, 12, 14, 16, 303, 506.
+- **Test V735** trong `RetiredGamesMigrationTests` (6 → 8 phương thức; 1 bài chính + 8 ca dừng), DB có dòng qua `MigrateThroughWithStoresAsync` từ V733,
+  đối soát ở cuối luồng (`atLatest` của fixture):
+  - tập bảng có khoá ngoại đọc từ `pg_constraint`, so với danh sách viết tay;
+  - gieo một hàng của sáu gid ở từng bảng, cạnh hàng của game ở lại: Tài Xỉu 100, cửa sổ toàn site, ván 2506 và 3012;
+  - sau V735:
+    - mỗi bảng còn đúng các dòng cũ trừ dòng của sáu gid; steer và rigging 2 → 1;
+    - công tắc và lease bằng trước trừ sáu gid; 400 còn công tắc, không lease;
+    - ván và kỳ giữ nguyên, của sáu gid lẫn hàng xóm;
+    - mọi tài khoản sổ cái giữ nguyên;
+    - đối soát ở cuối luồng sạch (`NotNull`, `AccountsExamined > 0`, không vi phạm nào, nên không có `GameHasItsSwitch`). Bài V733 vẫn khớp
+      `V733Violations` đo sẵn: V735 không đổi danh sách đó;
+  - ca dừng: ván Bầu Cua 16 mở, 12 đóng băng; Xóc Đĩa 14 đóng, 9 mở; Aviator 506 đóng; kỳ 303 đang bán; `crowd_pool` 14; `house_fund` 303.
+- **Test lịch sử phải đổi điểm cuối** (khuôn của fixture: "a test of a migration that a later one changes again names that migration as its end"). Hai test
+  migration cũ giữ ván sống của sáu gid nên dừng V735, giờ dừng ở migration trước nó:
+  - `XocDiaSevenGatesMigrationTests` → V609;
+  - `AviatorClassicMigrationTests` → V733: phần V670 cho 2506 giữ; phần "chơi tiếp" với 506 đã bỏ (lead). Đối soát ở V733 sẽ đỏ 42P01 khi họ
+    đầu tiên có bảng sau V733 vào (Bát Môn V750), mà `atLatest` không qua được V735 vì bài giữ một ván 506 đang nhận cược. Lead chọn B (`a57e43370`):
+    ở V733, sau các phép so hàng, bài huỷ ván đó qua đường drain có sẵn của store (`FreezeForDrainAsync` rồi `VoidAsync`), đúng cách người vận
+    hành drain 506 trước V735. Đọc lại từ DB: ván ở trạng thái huỷ, ký quỹ 20.000 → 0, mỗi người cược được cộng đúng số đã cược, hai cược ở
+    trạng thái hoàn. Rồi `atLatest` chạy V735 tới cuối luồng và đối soát sạch. Dữ liệu gieo giữ nguyên. Lệnh crash chờ cất cánh của ván đó
+    ở lại sau khi huỷ, và đối soát không báo gì;
+  - `MigrationStreamTests` chỉ gieo ván Xóc Đĩa đã quyết toán hoặc huỷ;
+  - `RoundReconciliationTests` (bài Xóc Đĩa quên dừng) và `GameAdminTests.Refuses_opening_a_game_with_no_driver` (Identity) chạy trên 2009;
+  - `LiveMigrationTests` thêm V735 vào sáu danh sách, trước V736 và V760 (xếp theo mốc EF: 20261221060000 trước 20261221070000 và 20261222100000);
+  - `RemoveLiveGamesMigrationTests` (bài V736 của 2G, `844996633`) gieo ở V735 thay V733: V735 nằm giữa nên lượt migrate của bài đó cũng bỏ sáu công tắc
+    của 2F, trong khi bài so công tắc sau V736 với công tắc lúc gieo trừ bốn gid của V736 (lead: sửa theo mốc).
+- **Golden** (commit riêng):
+  - Composition, sau khi chuẩn hoá `#N`, chỉ có dòng `-`: `gamehost.hitclub` và `-slot1` −147, `gamehost.sunwin` và `-slot1` −213; `api.*`, `worker.*` không đổi.
+  - Mọi dòng bỏ thuộc sáu bản: driver, drain, watcher, zone của `BauCuaPlugin` (16), bốn phòng `SD_*Plugin` (14) và `SunPhungPlugin` (506), phần host
+    Lô Đề 303, đường house `/ws/bc` (`HousePath`, chỉ 12 tạo). Trên Sunwin đường đó có phục vụ nên mất luôn các zone sảnh riêng của nó (channelPlugin
+    300, 307, 308, 310, 313); trên hitclub nó chỉ được liệt kê, không phục vụ.
+  - Snapshot đối soát và listing admin: không đổi ở 2F. Listing admin đã bỏ 3 endpoint `lode-*` ở commit Lô Đề.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lần xanh cuối chạy trên build `--no-incremental`):
+  - các commit họ: xem từng commit, gồm phanh ký quỹ Lô Đề, `Shows` của top ảo 302, hạn 24 giờ của 302, `XocDiaVirtualTable.Enabled`, khách đứng 323,
+    `RetiredNamesTests`;
+  - V735, mỗi phép một build riêng:
+    - tắt ba chốt dừng (ván sống, `crowd_pool`, `house_fund`) ⇒ 8/8 ca dừng đỏ, bài chính xanh;
+    - thêm 400 vào lệnh xoá công tắc ⇒ bài chính đỏ (400 mất công tắc);
+    - bỏ lệnh xoá lease ⇒ bài chính đỏ (còn lease 9, 12, 14, 16, 303);
+    - bỏ lệnh xoá `maintenance_window` ⇒ bài chính đỏ (23503 `maintenance_window_game_id_fkey`);
+    - bốn phép trên đo trước khi đối soát chuyển sang `atLatest`; SQL của V735 và các phép khẳng định chúng làm đỏ không đổi;
+  - `AviatorClassicMigrationTests`: bỏ bước drain ⇒ đỏ ở V735, P0001 "a round or draw of 16, 12, 14, 9, 303 or 506 is still live"; khôi phục,
+    sha256 bằng bản gốc, xanh lại;
+  - staging: đưa `baucua-flow` lại vào bộ mặc định của `stage.sh` ⇒ `test_stage.py` đỏ 17 bài.
+- **Số bài** (phương thức `[Fact]`/`[Theory]`, main `1e3ba8c4a` → nhánh): 8.515 → 8.169 (−346):
+
+  | Dự án | Trước | Sau | Ghi chú |
+  |---|---|---|---|
+  | `Platform.GameHost.Tests` | 3.706 | 3.429 | −277: dây/khung/host của 16, 12, 14, 9, 303, 506 (`SocketGatewayTests` −20 từ tệp Aviator; `AviatorCrowdTests` −11, `AviatorFramesTests` −10…) |
+  | `Platform.Ledger.Tests` | 2.160 | 2.119 | −41: bài chỉ của sáu bản, gồm cả +2 bài V735 và `GameHistoryTests` 21 → 20 |
+  | `Games.Aviator.Tests` | 66 | 52 | `FlightScriptTests` 5 → 0, `JackpotFlightTests` 6 → 0, `SunPhungGoldenTests` 1 → 0… |
+  | `Platform.Identity.Tests` | 516 | 508 | `JackpotEndpointContractTests` 6 → 5… |
+  | `Games.LoDe.Tests` | 69 | 64 | `Exposure` |
+  | `Platform.Admin.Tests` | 83 | 82 | `AviatorAdminEndpointTests` 6 → 5 |
+
+  Số từng lớp trước/sau nằm trong thông điệp của từng commit họ. Dự án khác không đổi.
+- **Kiểm:**
+  - Build solution `--no-incremental`: 0 cảnh báo, 0 lỗi. Web admin `tsc` và `vite build` exit 0 (commit Aviator). `doc_refs` OK: 46 game khớp 46 công tắc.
+  - `tools/test_*` trên Linux (ảnh Playwright noble, chép cây vào): `test_stage` 32, `test_e2e_sicbo` 8, `test_e2e_taixiu` 7, `test_e2e_tienlen` 7, `test_ci` 36,
+    xanh hết. Trên máy Windows này `test_stage.py` đỏ sẵn 35 (bash `-c`, kho client release): như `test_game_probe.py`, phải chạy trên Linux.
+  - Chạy trọn sáu dự án trên build `--no-incremental` cuối (HEAD `a57e43370` trên main `1e3ba8c4a`, build 0 cảnh báo 0 lỗi; 15:25–16:43,
+    các làn khác cùng chạy test trên máy):
+
+    | Dự án | Tổng | Xanh | Đỏ | Bỏ qua |
+    |---|---|---|---|---|
+    | `Platform.Architecture.Tests` | 115 | 115 | 0 | 0 |
+    | `Platform.Admin.Tests` | 90 | 90 | 0 | 0 |
+    | `Platform.Api.Tests` | 153 | 153 | 0 | 0 |
+    | `Platform.Identity.Tests` | 970 | 969 | 1 | 0 |
+    | `Platform.Ledger.Tests` | 2.973 | 2.963 | 5 | 5 (đo hiệu năng, chỉ chạy khi bật cờ môi trường) |
+    | `Platform.GameHost.Tests` | 4.630 | 4.618 | 4 | 8 (đo hiệu năng, như trên) |
+
+    Mười bài đỏ, chạy lại từng bài riêng ba lần trên cùng build (16:44–16:57). Không tệp test nào trong số này đổi ở 2F (`git diff main` rỗng):
+
+    | Bài | Đỏ trong lượt trọn | Chạy riêng xanh/tổng |
+    |---|---|---|
+    | Identity `LiveRelayReceiverEndToEndTests.A_receiver_whose_clock_is_three_seconds_off_takes_no_new_round_and_opens_none` | 1 | 0/3, rồi 3/3 (xem dưới) |
+    | Ledger `CardTableSettleTests.A_settlement_and_a_void_fired_together_end_each_round_exactly_one_way` | 1 | 3/3 |
+    | Ledger `RouletteCancelTests.A_close_that_comes_during_a_cancel_waits_for_it_and_the_money_is_back_once` | 1 | 0/3, rồi 3/3 (xem dưới) |
+    | Ledger `TrenDuoiSessionStoreTests.A_second_guess_right_after_a_step_does_not_guess_on_the_card_unseen` | 1 | 2/3 |
+    | Ledger `RongHoRoundStoreTests.The_history_shows_a_round_only_once_its_cards_are_shown_and_its_gates_as_settled` | 1 | 3/3 |
+    | Ledger `LedgerFuzzTests.Concurrent_random_postings_with_crashes_keep_every_ledger_invariant` | 1 | 3/3 |
+    | GameHost `Cc30RoutingTests.A_game_that_declares_its_stakes_seats_a_banned_player_refuses_only_them_and_its_socket_stays` | 1 | 3/3 |
+    | GameHost `LivestreamChatTests.A_rooms_history_is_its_newest_lines_and_the_hosts_own_oldest_first` | 1 | 2/3 |
+    | GameHost `LoadGeneratorTests.The_few_bettors_of_a_ramp_are_asked_for_no_more_than_a_player_bets_and_the_real_host_refuses_none_too_fast` | 1 | 3/3 |
+    | GameHost `SocketGatewayTests.A_real_player_on_the_popped_side_has_its_share_in_the_payments_gold_and_its_own_line_in_the_pop(json: True)` | 1 | 2/3 |
+
+    - Hai bài đỏ 0/3 khi chạy riêng lúc 16:44–16:52 (bài relay đo 1,45 s, cần 2,5–3,5 s; bài Roulette "The close did not wait for the
+      cancel"). Cả hai so đồng hồ tường. Đã kiểm trên main `1e3ba8c4a` (worktree tạm, đã xoá): 3/3 xanh mỗi bài. Sau đó chạy xen kẽ nhánh và main,
+      mỗi bên ba lần: 3/3 xanh mỗi bài ở cả hai bên (đọc tổng từ tệp kết quả). Vậy là một quãng của môi trường, không do 2F. Độ lệch đồng hồ VM
+      Docker so với máy là 0,6 s buổi sáng và 0,08 s lúc 17:00, nên có thể đồng hồ VM được chỉnh trong quãng đó (giả thuyết, chưa đo được).
+    - Các lượt trọn trước trong ngày, trên các nền cũ, đỏ những bài khác: Keno 2415 `A_bet_resent_while_its_first_attempt…`, poker đời B
+      `…side_pot…as_6` (nền `209e30230`); `OutboxRelayTests.Failing_handler_is_retried_after_backoff_until_it_succeeds` (nền `69f68988b`).
+      Chỉ `LivestreamChatTests` và `TrenDuoiSessionStoreTests` đỏ ở hơn một lượt.
+- **Tài liệu:**
+  - `README.md` mục 3: bỏ hàng Bầu Cua Lộc Thú · thường, Xóc Đĩa Tứ Linh · thường, Aviator (Sun Phụng); Lô Đề chỉ còn 302; hàng 2012 dẫn
+    `HOP-DONG-BAU-CUA.md` (dây Sunwin). `tools/doc_refs.py`: sàn "switched game" / "catalog game" 50 → 40 (còn 46). Đột biến: đổi tên đề mục "## 3." ⇒
+    FAIL "catalog game".
+  - `VAN-HANH.md` (theo tiền lệ 2B/2D):
+    - bỏ các mục chỉ của bản đã gỡ: "Lô Đề Nhanh (gid 303)", "Bàn ảo Bầu Cua (gid 16…)", ba việc gid 14 ở §19, khối Tứ Linh ở §20;
+    - trang admin Lô Đề chỉ còn bảng 302;
+    - §20: khối Bầu Cua giờ là 2012 (bản 2, `THIET-KE-HU.md` §13.1); `jackpot-pop 2012` đi qua asker của worker;
+    - "Xem bàn ảo như một người xem" chỉ còn Sicbo.
+  - `KE-HOACH-DON-SUNWIN.md`: hàng 2F còn sáu gid; bước 3 thêm 3.5 (400 cùng dây Sunwin, cùng e2e `banca-token-*`, test GameHost/Ledger của 400; ếch,
+    súng vàng ở bước 4); hàng mục 10.
+  - Giữ (lead): `HOP-DONG-*`, `THIET-KE-*` của các bản đã gỡ; `THIET-KE-BAU-CUA.md` chỉ ghi e2e hai bản đã bỏ ở 2F. `THUAT-NGU.md` giữ tới bước 6.4.
+- **Để lại cho bước 4** (dữ liệu và mã đọc dữ liệu):
+
+  | Chỗ | Đọc / giữ gì | Vì sao |
+  |---|---|---|
+  | `JackpotPopAdmin.cs:79-80`; `AdminGameEndpoints.cs:684, 695` (`Room`); `XocDiaJackpot.cs` (`XocDiaJackpotRoom`); `XocDiaRoundStore.cs:137-196, 386-411`; `JackpotPopAdminSwitchTests` (`NotWritten`) | đường nổ hũ phòng 14 | Lead chốt: giữ tới bước 4 cùng `admin_ask_xocdia_jackpot` và hàng hũ |
+  | `JackpotCodes.cs:12-17`; `JackpotPopAdminSwitchTests.RetiredPools` | tên hũ 9, 14, 12, 16, 506 | Hàng `jackpot_pool` còn, bảng không khoá ngoại tới công tắc |
+  | `HistoryRounds.cs:277, 755, 855, 866`; `GameHistoryTests` `InlineData(506, 0)` | lịch sử ván Aviator 506 | Như hũ 4156/4158 của 2D; lịch sử sảnh Sunwin bỏ nguyên tệp ở bước 3 |
+  | `LoDeDrawStore.cs:185-223` (`CloseAsync`, `ILoDeSheetChooser`, cần gạt); `LoDeRecords.cs:42-44`; hàm DB set-result (`V133_lode_admin.sql`, `V134_lode_admin_pages.sql`, `V555_compaction_lode_set_results.sql`) | đường chooser và cần gạt của 303 | Lead chốt: giữ tới bước 4; bảng `lode_result_override` còn |
+  | `AviatorRoundStore.cs:743` (`OpenBetsWinAtCrash`); nhánh một số của `AviatorPopResults`; giảm chấn `RateCurve`; hàng 506 của `game.aviator_version` | phần luật Aviator chỉ 506 dùng | Hàng phiên bản còn trong DB |
+  | `CrowdDay.cs:62`; `Bots.tsx:11, 14, 18, 26`; `e2e/bot-admin.mjs:152` | mức đỉnh và tên bot của 9, 12, 14, 16, 303, 506 | Như 2D: bỏ gid khỏi `SeedPeak` khi phiên bản bot đang chạy còn hàng của nó thì `CrowdUses` từ chối cả phiên bản |
+  | `BootWireModels` (`lodesieutocEndpoint`) | ô boot client đọc | Lead chốt: giữ |
+  | `LedgerPrimitives.cs` (AK, RK của 303/506 trong comment); bảng `baucua_*`, `xocdia_*`, `lode_*`, `aviator_*` | dữ liệu | Không drop ở bước 2 |
+
+- **Để lại cho bước khác:**
+
+  | Chỗ | Bước | Vì sao |
+  |---|---|---|
+  | `HouseRooms.cs:19` (`HousePath`), `HouseSocketPaths.cs:42`, `ZoneCommands.cs:398` (`ForHousePath`) | 3.2 | Không còn nơi đăng ký `HousePath` (chỉ 12 tạo nó) nên `HouseSocketPaths` trống. Kế hoạch bỏ `HouseSocketPaths.From` ở 3.2 |
+  | Bí danh XGame (`SunwinSocketDialect.ZoneOf`, `DualWire.XGameZone`) | 3 | Dây Sunwin |
+  | Cả 400 (dây, `banca:seed` ở `BanCaSessionStore.cs:2952-2954, 2961`, e2e `banca-token-*`, test 400) | 3.5 | Lead chọn B |
+  | `ReelLayout.cs:13` (`Two`), `BauCuaDriver.cs:675`, `BauCuaRoundStore` mở ván hai cuộn, mẫu nổ hai cuộn | 6.3 | Không bản nào còn hai cuộn (Lộc Thú). Vẫn có tham chiếu (nhánh switch, store) nên không thuộc luật "0 tham chiếu thì bỏ" |
+  | `deploy/caddy/Caddyfile:11, 228-250`, `deploy/scripts/caddy-selftest.sh:176-186` (`/lodesieutoc/*`); `deploy/client/available-games.json` (9, 12, 14, 16, 303, 506) | 5.1 | Bỏ nguyên `deploy/caddy`, `deploy/client` |
+  | `e2e/*-local.mjs` (`/lodesieutoc/` trong `toHost`) | 3, 5 | Khung chạy client Sunwin |
+  | `BannerCommands.cs:60-62`, `Banners.tsx:28` (506) | — | Banner ngoài phạm vi (kế hoạch mục 6) |
+  | Comment tầng họ còn nhắc 16/12/14/9/303/506/LDST: `DrawStreamSchedule.cs:14`, `PrizeSheet.cs:68`, `LoDeMd5Game.cs:5`, `LoDeChatRoom.cs:57`, `LoDeChatSocket.cs:26`, `LoDeSales.cs:10`, `LoDeDrawStore.cs:16`, `LedgerPrimitives.cs:38, 52, 197`, `BauCuaHistoryStore.cs:11`, `BauCuaJackpot.cs:11`, `BauCuaRecords.cs:21, 34`, `BauCuaRoundStore.cs:39, 53, 190`, `IBauCuaRoundStore.cs:31`, `DualWire.cs:5, 15`, `TaiXiuLiveWire.cs:8`, `AviatorPopResults.cs:6`, `AviatorVersion.cs:35, 72`, `BetAdmission.cs:60`, `Payout.cs:12-13`, `AviatorRecords` ("frame 1963"), `SunwinSocketDialect.cs:111`, `SocketSession.cs:326`, `LiveWire.cs:5`, `deploy/scripts/game-probe.py:34` (ví dụ có ngày, gid 9); comment họ Xóc Đĩa nhắc 14/9 | 6.2 | Lead chốt |
+  | `VAN-HANH.md` ví dụ `Crowd__Uses__16__*` ở mục chia tên đám đông | 6.4 | Ví dụ khuôn cũ (dòng `Crowd__Uses` hết từ V441), không chỉ của 16 |
+
+- **Ghi nhận, không sửa ở 2F:**
+  - `e2e/player-detail-admin.mjs:175-176` (cấm cả họ Bầu Cua, đòi `'12,16,323'`): đã lệch từ trước 2F (ở main họ có 5 gid).
+  - Hai khoảng hở lịch sử (lead: chỉ ghi): `HistoryRounds.ServiceOf` thiếu mọi gid đời B; Sấp Đôi của 2009.
+  - `CrashLevers.CanMoveTo` chỉ test dùng (có sẵn trước 2F).
+  - `PublicJackpots`: tuyến Sunwin không có 2506.
+- **Cạm bẫy:**
+  - Test migration lịch sử gieo ván sống của game mà migration sau sẽ gỡ thì dừng migration đó: phải đặt điểm cuối trước nó, không sửa dữ liệu gieo.
+  - Ván Lô Đề 303 đã đóng (2) phải có bảng (`ck_lode_draw_sheet_when`), nên ca dừng dùng kỳ đang bán (1).
+  - `poker_bot_settings` cần `changed_by`.
+  - Lượt kiểm lọc theo tên lớp không thấy bài ở lớp khác dùng thế giới đã đổi mặc định (`GameHistoryTests` dùng `AviatorWorld`). Đổi mặc định của một thế
+    giới test thì chạy trọn dự án.
+  - Golden composition chép cả `.sunwin*` (sáu bản đều có trên host Sunwin).
+  - Rebase lên 2G (`209e30230`) đụng các danh sách hai gói cùng sửa: `Banners.tsx`, `gameNames.ts`, `Games.tsx`, `XocDiaHostingTests`,
+    `RetiredNamesTests`, `MaintenanceWordsTests`, `LiveMigrationTests`, `GameSwitchTests`. Cách giải: lấy danh sách của main rồi bỏ sáu gid của 2F
+    (`RetiredNamesTests` giữ cả hai phần). Golden ghi lại sau rebase: tập dòng bỏ y hệt trước rebase (hitclub −147, sunwin −213). Sau rebase chỉ
+    build và test cây cuối; các commit giữa không build lại. Ba lần rebase sau đó (`3223e8481` bản vá `StagedClock`; `69f68988b` `atLatest`;
+    `1e3ba8c4a` Catte V760) chỉ xung đột ở `RetiredGamesMigrationTests` (giữ cả hai phần hằng), sáu danh sách `LiveMigrationTests` và
+    `BaseStreamSwitches`. Golden ghi lại sau lần cuối: y hệt bản đã gộp (hai dòng Catte của main ở `*-slot1` giữ nguyên), so với main vẫn chỉ
+    −147 / −213.
+  - Đồng hồ VM Docker của máy này lệch so với đồng hồ máy, và độ lệch đổi trong ngày: đo 17/12 là +0,6 s buổi sáng, +0,08 s lúc 17:00. Bài
+    chờ một khoảng theo đồng hồ máy rồi so với mốc do DB ghi thì đỏ theo độ lệch, không theo tải:
+    `TrenDuoiSessionStoreTests.A_second_guess_right_after_a_step…` chờ `quiet + 100 ms`, đỏ 3/3 khi chạy riêng lúc lệch 0,6 s, xanh 2/3 lúc
+    lệch nhỏ. 2F không đổi gì của Trên Dưới. Trước khi kết luận một bài đỏ do mã, chạy cùng bài trên main xen kẽ với nhánh.
+- **Tệp chính:** `Persistence/Sql/V735_remove_sunwin_versions.sql`, `Migrations/20261221060000_RemoveSunwinVersions.cs`,
+  `tests/Platform.Ledger.Tests/Operations/RetiredGamesMigrationTests.cs`, `TaiXiu/GameSwitchTests.cs`, `RetiredNamesTests.cs`, `deploy/scripts/stage.sh`, `e2e/run.sh`.
+
 ## 2026-12-17 — Catte 603: họ game mới trên dây đời B (làn Catte + Cào Rùa, nhánh `game/catte`)
 
 - **Việc** (phiếu `game-catte-caorua.md`; lead "Prompt Game" duyệt hợp đồng và kế hoạch C1–C11 ngày 17/12): họ game mới **Catte**.
