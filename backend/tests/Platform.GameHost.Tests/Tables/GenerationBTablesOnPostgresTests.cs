@@ -391,6 +391,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         /// <summary>The deals of Phỏm the test plans: drawn after Mậu Binh's, before any other.</summary>
         public Platform.GameHost.Tests.Phom.PlannedPhomDeals PhomDealing { get; } = new();
 
+        /// <summary>The deals of Catte the test plans: drawn after Phỏm's, before any other.</summary>
+        public Platform.GameHost.Tests.Catte.PlannedCatteDeals CatteDealing { get; } = new();
+
         public RoomLogs Logs { get; } = new();
 
         /// <summary>The database budgets of the host, counted: the clock moves on only once none is alive (<see cref="StepAsync"/>).</summary>
@@ -662,6 +665,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             Platform.GameHost.Tests.XiTo.PlannedXiToDeals xiTo,
             Platform.GameHost.Tests.MauBinh.PlannedShuffle mauBinh,
             Platform.GameHost.Tests.Phom.PlannedPhomDeals phom,
+            Platform.GameHost.Tests.Catte.PlannedCatteDeals catte,
             Platform.GameHost.Tests.TienLen.DealingSource tienLen,
             DealingSource sam) : IRandomSource
         {
@@ -671,6 +675,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
                 : xiTo.Left > 0 ? xiTo.NextBelow(exclusiveUpperBound)
                 : mauBinh.Left > 0 ? mauBinh.NextBelow(exclusiveUpperBound)
                 : phom.Left > 0 ? phom.NextBelow(exclusiveUpperBound)
+                : catte.Left > 0 ? catte.NextBelow(exclusiveUpperBound)
                 : tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound)
                 : sam.NextBelow(exclusiveUpperBound);
         }
@@ -711,7 +716,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
-                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, XiToDealing, MauBinhDealing, PhomDealing, TienLenDealing, Dealing));
+                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, XiToDealing, MauBinhDealing, PhomDealing, CatteDealing, TienLenDealing, Dealing));
 
                 // The switches through the real store, the tables' pass of them watched: the clock waits for it (SwitchesAtRestAsync).
                 services.RemoveAll<IGameSwitches>();
