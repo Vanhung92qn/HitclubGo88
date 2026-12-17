@@ -3,6 +3,95 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Cào Rùa (mã chuẩn 604, gid client 15): luật, dây, host, V763, bot, admin, e2e — làn Catte + Cào Rùa, nhánh `game/catte`
+
+- **Việc:** Cào Rùa (họ mới `CaoRua`, ô sảnh `vgcg_15`, bundle `bacay`) trên bàn bài đời B, một hiện thực cho cả Go88 và Hitclub (dây giống
+  nhau, không công tắc cổng). Bàn 9 ghế, 8 mức (100 … 50.000), giữ 1 × b mỗi ghế mỗi ván, phế 2 % phần người thắng thu (làm tròn xuống),
+  hoà thì rút thêm (so riêng lá vừa rút; cạn bộ thì chia đều). Thưởng J♥Q♥K♥ 3 × b do **nhà cái trả** trong chính giao dịch quyết toán
+  (chân "nhà trả", mục kế bên dưới). Hợp đồng và thiết kế: `docs/cong/go88/HOP-DONG-CAO-RUA.md` (§16 kế hoạch R0–R12, §17 quyết định của
+  lead, §18 thiết kế B1).
+- **Commit** (sau rebase một lần lên main `6557d435a`; chưa đẩy, lead gộp):
+
+  | Bước | Commit | Nội dung |
+  |---|---|---|
+  | R0 | `5dd433429`, `95e9a5628`, `8fdbbfa86` | hợp đồng dây + kế hoạch; câu trả lời của lead + thiết kế §18; lead duyệt §18 kèm bốn điều kiện |
+  | R1 | `1760d1b7a` | luật thuần `Games.CaoRua` (chấm điểm, bộ bài, rút thêm, nhà trả) |
+  | R2 | `f843bad4c` | khung dây `Platform.Protocol/CaoRua` |
+  | H1–H3 | `cb2f001f7`, `35c676ff5`, `a966c6232`, `39314443c` | chân nhà trả: khung + kho + V761/V762; đối soát + admin; sổ tay; ngày duyệt |
+  | R3 | `a951635ca`, `da3850e30`, `fa7531cff` | khối host `Platform.GameHost/Games/CaoRua`; hai sửa sau soát H1/H2 |
+  | R4 | `5c6573a00` | chốt lộ bài ở bàn thật (`CaoRuaTableRunTests`, 120 bàn 2–9 ghế) |
+  | R5 | `624915bf6` | V763 + EF `20261222130000_CaoRuaTable`: công tắc 604 **đóng**, `card_game` 604 `house_bonus_stakes` 3 |
+  | móc C | `e6f0fc7d8` | `ISteerableDeal.DrawHolding`: game dựng bài đích danh (J♥Q♥K♥ trúng 1.000/1.000) |
+  | R6 | `c53583797` | ba ván trên host Hitclub thật, PG thật |
+  | R7 | `e1f14165a` | bot: sẵn sàng theo `204`, lật theo nhịp người |
+  | R8 | `3063ba3d2` | admin: phát lại 604, bài đặt sẵn `three_faces` / `jqk_hearts` |
+  | R9 | `e4a1859bf`, `d871e5a8f` | admin hiện nhà trả (tổng quan khép, ngày bot, các trang); bỏ "bảy game bài" |
+  | R10 | `b3c263dc6`, `9f08e15f9` | e2e `genb-caorua-wire.mjs` (gid 15) cả hai cổng; thời gian ván đo bằng đồng hồ của máy, không bằng DB |
+  | R11 | `163955e5a`, commit này | vá client W-a "Chờ gói" hai cổng + sửa §8; mục này |
+  | golden | `f770a0bcf` | golden Composition ghi lại bằng máy trên main sau rebase: đúng 4 dòng 604 mỗi tệp slot1 |
+
+- **Nghiệp vụ đổi gì:** thêm game 604, công tắc vào **đóng**; bot tắt tới khi admin bật (không dòng `card_bot_settings`, Q8). Ván không có
+  J♥Q♥K♥: tiền như mọi bàn bài giữ theo ván. Ván có: `house_capital` (loại 31) −3 × b trong cùng giao dịch, `card_round.house_paid` ghi số đó,
+  Σ ròng + phế = nhà trả. Không auto thua (Q14). Admin set được `named:jqk_hearts` (game dựng bài, móc C) và `named:three_faces` (Ba Tây).
+- **Kiểm** (từng bước ở thân commit; đột biến nào cũng đỏ rồi khôi phục bằng ghi tệp mới):
+  - R1 47 bài: mọi lá và cả 22.100 tay ba lá so với bản chép từng dòng `getTotalScore` / `getScoreOfCard` của client; hàng vạn ván ngẫu
+    nhiên (Σ ròng + phế = nhà trả, lỗ ≤ b). R2 11 bài vàng. R3 `CaoRuaGameTests` 13. R4 ba đột biến §11. R5 hai đột biến (công tắc mở; 604
+    ghi 2). Móc C: móc trả `null` ⇒ 586/1.000. R6: lệch ròng 1 xu ⇒ `CheckEnd` từ chối; trả thừa 1 xu ⇒ đối soát đỏ. R7 M1–M6 (M5 chỉ golden
+    giữ). R8 A1–A4. R9 B1–B5 + tsc. R10 `1504` mang cả tay ⇒ đỏ đúng bước.
+  - e2e R10 (trước rebase, build `--no-incremental`): Go88 + Hitclub PASS, đối soát của worker sạch (32 tài khoản, 7 giao dịch, 29 bút toán).
+  - **Sau rebase** (build `--no-incremental`): Architecture 116/116 · Games.CaoRua 50/50 · Ledger (`*Card*`, `*Reconcil*`, `*Compaction*`,
+    `*LiveMigration*`, `*MigrationTests`, `*GameSwitch*`, `*MigrationStream*`, `*Steer*`, `*HouseFund*`, `*TaiXiuMd5*`, `*AdminDefiner*`)
+    951 + 1 bỏ qua · GameHost (`*Table*` — gồm `TableDealerTests` —, `*CardBot*`, `*Steer*`, `*Composition*`, `*Reconcil*`, `*CaoRua*`,
+    `*Catte*`, `*StagedClock*`, `*GenerationB*`, `*Dialect*`; `--max-threads 4`) 1.143/1.143 · Identity `*CardBot*` + `*BackofficeSchema*`
+    167/167 · Api `*Composition*` 5/5 · Admin 93/93. Trang admin: `npm ci`, `tsc --noEmit` 0, `npm run build` 0.
+  - e2e R10 sau rebase, build `--no-incremental`: Go88 PASS, Hitclub PASS, đối soát của worker sạch (32 tài khoản, 7 giao dịch, 29 bút
+    toán); DB của lần chạy sau migrate có 46 công tắc, đúng một dòng 604.
+- **Rebase một lần lên main `6557d435a`** (có Bát Môn, 2E bỏ 427/507, phiếu B MD5), `--autosquash` (commit `amend!` gộp vào H1). Xung đột:
+  - `DependencyRulesTests`, `GameRulesPurityTests`, `THUAT-NGU.md`, `NHAT-KY.md`, hai `VA-CLIENT.md`: giữ cả hai bên (của main trước, của
+    làn sau; riêng `NHAT-KY.md` mục của làn ở trên).
+  - `LiveMigrationTests` (6 danh sách): danh sách của main + `CardRoundHousePaid`, `CardRoundHousePaidValidate`, `CaoRuaTable` chèn sau
+    `CatteTable`, trước `TaiXiuMd5HouseCapital` — đúng thứ tự mốc EF (…100000 < …110000/120000/130000 < …200000).
+  - `backend/Dockerfile`: dòng `COPY src/Games.CaoRua/…` SAU dòng Bát Môn (lead).
+  - `GameSwitchTests.BaseStreamSwitches`: main 45 (sau 2E), làn ghi 53 trên main cũ ⇒ **46**, đếm bằng máy: bài
+    `GameSwitchTests` trên PG thật đếm `count(*)` của `game.game_switch` sau migrate = 46, trong đó đúng một dòng 604. Thân commit R5 còn ghi 53
+    (số của main cũ).
+  - `e2e/genb-local.mjs`: điều kiện `ADMIN` có cả `15` của làn lẫn `BATMON` của main.
+  - Golden: commit golden cũ của làn bị bỏ lúc rebase; ghi lại trên cây sau rebase, diff với main đúng 4 dòng 604 mỗi tệp slot1, hai tệp
+    không slot không đổi (commit riêng `f770a0bcf`, lead đồng ý).
+  - `OwnClaims` đã có `HouseCapital` từ trước (một dòng, `LedgerReconciler.cs:210`); làn không đụng. Các phép kiểm `house_capital` của
+    MD5 / Bát Môn lọc theo loại tham chiếu của chúng (`GameRound`, `HouseFundMove`), ván bàn bài là `TableRound` ⇒ không chồng nhau.
+- **Client đang phát hành chơi 604 được không (câu của lead):** chơi được, tiền đúng; thiếu W-a chỉ sai một chỗ hiển thị, hiếm. Nhưng
+  hôm nay chưa ai vào được 604 từ sảnh.
+  - Sảnh: ô `vgcg_15` trong `capturedLobby` của cả hai cổng là `comingSoon: true` và không nằm trong tab nào (main `6557d435a`:
+    `Lobby/go88.capturedLobby.json` `lobbyInfo[33]`, `Lobby/hitclub.capturedLobby.json` `lobbyInfo[36]`). Bấm ô `comingSoon` ⇒ popup
+    "sắp ra mắt", không mở game (`T589/LobbyGameLaunchHandler.ts:112-115`, hai cổng cùng dòng). Đường vào là R12 (sau gói X).
+  - Thiếu W-a: ván có J♥Q♥K♥, trang đã vẽ hiệu ứng "+b×3" trước `1502` cộng thêm 3 × b vào `mX` và `m` của người nhận
+    (`BaCayController.ts:781-790`; cờ bật ở `T608/PlayerView.ts:420-422`, gọi từ `:722` khi `1504` công khai đủ ba lá của người khác và
+    `:961` khi tự lật đủ ba lá). `showResultTable` (`:1160-1162`) hiện tiền thắng và số dư dưới tên người nhận dư 3 × b (mức 50.000:
+    +398.000 thay vì +248.000) tới `1502` ván sau hoặc `202` khi trang vào lại. Sổ đúng, ví đầu trang không bị cộng (`finishThisGame` chỉ
+    đặt `_winnings` / `_money` của ghế). Khoảng N / 22.100 ván ở bàn N người, cộng ván admin set.
+  - Bản phát hành Go88 `6c6370ff7`, Hitclub `7c84fc633` có đúng hai phép cộng (`assets/bacay/index.dd06b.js`, `index.926e1.js`); nguồn
+    `bacay` và `PlayerView.ts` không đổi từ hai bản đó tới HEAD. Bản ứng viên 17/12 (`H:\clients\_build\*-1712`) cùng bundle `bacay` ⇒
+    gói X hiện chưa có W-a.
+- **Còn mở (không sửa ở làn này):**
+  - `SocketGatewayTests.BauCuaFourReels.Nothing_told_before_a_rounds_1407…` treo không hạn giờ khi chạy cả bộ GameHost (riêng thì xanh).
+  - Vai `platform_app` trần 180 kết nối: bộ GameHost đầy đủ chạy song song mặc định ra `53300`; chạy `--max-threads 4`.
+  - `RoundReconciliationTests.A_settlement_that_paid_one_players_outcome_to_another_is_reported` chập chờn (Tài Xỉu `VoidAsync` false), một
+    lần khi chạy nhóm; riêng 3/3 xanh.
+- **Để lại (lead chốt):**
+  - Sau P7b, "nhà trả theo ngày" không còn ở `report.player_day`; tổng vẫn ở `compaction_account` loại 31.
+  - Chân nhà của `CardRoundPostingsSql` (`LedgerReconciler.CardTables.cs`) nối lại `Settle` như chân phế.
+  - `ReadHouseMostAsync` đọc `card_game` không khoá.
+  - Vá client W-a ở "Chờ gói" của `VA-CLIENT.md` hai cổng (commit `163955e5a`); R12 (ô sảnh 603 + 604) sau gói X, nhánh mới từ main.
+- **Cạm bẫy:**
+  - `308` trả `ri.rid` của bàn (…235), khác `rid` dòng mức của `300` (…234, dòng pool): e2e tìm dòng `300` theo gid / `Mu` / `b`.
+  - Khung `5` (sẵn sàng) chỉ có `uid`: số dư ghế chỉ được ghi lại bởi `1502` ván sau hoặc `202` (§8 hợp đồng đã sửa).
+  - Golden Composition đỏ CÓ CHỦ Ý từ R3 tới R9 (4 dòng 604): đăng ký bot trong module chỉ golden giữ.
+  - Đồng hồ của PG trong VM Docker Desktop chậm ~3 % và bị đồng bộ giật ~0,7 s mỗi ~25 s [ĐO 17/12]: khoảng thời gian tính bằng
+    `clock_timestamp()` trên máy này lệch ±0,6 s. e2e đo thời gian ván bằng đồng hồ của máy (`1500` → `1502` ở socket chủ bàn); đột biến
+    đồng hồ ngắn 0,5 s: máy 14,66 s (đỏ), DB 15,23 s (phép kiểm cũ để lọt).
+  - Mục H của làn (ở dưới) thiếu một dòng trống trước mục MD5 sau rebase: sửa trong commit này.
+
 ## 2026-12-17 — Chân "nhà trả" của ván bàn bài (B1 cho Cào Rùa 604): khung, kho, V761/V762, đối soát, admin (làn Catte + Cào Rùa, nhánh `game/catte`)
 
 - **Việc:** phần dùng chung mà Cào Rùa cần cho thưởng J♥Q♥K♥ (nhà cái trả 3 × b, hợp đồng §17 Q1 = B1). Một ván **giữ theo ván** nhận tiền
@@ -47,6 +136,7 @@ Mục mới nhất ở trên cùng.
   - Hạ trần của một game sau này: đối soát báo những ván cũ vượt trần mới, vì nó so với trần **hiện tại**. Muốn hạ thì nén các ván đó trước.
 - **Còn lại:** lead soát đối kháng H1–H3. Sau đó R3–R12 theo bảng §16 (R5: `BaseStreamSwitches` +1 sau Bát Môn). Rebase khi Bát Môn
   gộp, rồi kiểm `OwnClaims` của `house_capital` (điều kiện 3).
+
 ## 2026-12-17 — Tài Xỉu MD5 (2100): bàn ảo và chat, chỉ hiển thị (Phiếu B, M2; V771)
 
 - **Việc gì:** phiếu B M2 (lead 17/12): "bàn ảo không tiền, không dòng DB" + chat, như Sicbo "Ảo toàn bộ" và Tài Xỉu Jackpot 327. Trước
