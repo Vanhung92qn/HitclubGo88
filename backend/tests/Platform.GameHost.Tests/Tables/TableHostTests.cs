@@ -145,6 +145,33 @@ public sealed class TableHostTests
     }
 
     /// <summary>
+    /// Every card game on a host has a pool number for each of its stakes and sizes, to join and to create: the lobby answers a
+    /// stake tile with one (308, 313), a bot sits with one — a game whose id the number cannot carry closed the socket of whoever
+    /// tapped its tile. Each number reads back as the pool it was made of.
+    /// </summary>
+    [Fact]
+    public async Task With_the_switch_every_card_game_on_the_host_has_a_pool_number_for_each_stake_and_size()
+    {
+        var services = TableBlocks(
+            new Dictionary<string, string?>
+            {
+                [TableHostOptions.SlotKey] = "1",
+                ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
+            },
+            first => first.AddLogging().AddMetrics().AddSingleton(TimeProvider.System));
+        await using var provider = services.BuildServiceProvider();
+
+        var pools = (
+            from game in provider.GetServices<ITableGame>()
+            from stakeIndex in Enumerable.Range(0, game.Rules.Stakes.Length)
+            from seats in game.Rules.TableSizes
+            from createNew in (bool[])[false, true]
+            select new PoolNumber(game.GameId, stakeIndex, seats, createNew)).ToList();
+        Assert.Contains(pools, pool => pool.GameId == Platform.Protocol.Catte.CatteWire.CanonicalGameId);
+        Assert.All(pools, pool => Assert.True(PoolNumber.TryDecode(pool.Encode(), out var read) && read == pool, $"{pool}"));
+    }
+
+    /// <summary>
     /// A host's tables speak the wire its portal chooses for its socket (WireDialects.From), read from the configuration as the socket
     /// reads it — not from the container: a host composed without the socket's services (as here) still draws its tables for its
     /// portal, and Sunwin's — no portal set, or "sunwin" — stays Sunwin's.
