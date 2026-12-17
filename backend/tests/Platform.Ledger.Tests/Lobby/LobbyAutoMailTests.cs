@@ -108,6 +108,9 @@ public sealed class LobbyAutoMailTests(PostgresFixture fixture)
         Assert.Equal(1, await service.PassAsync(Ct));
         Assert.Equal(0, await service.PassAsync(Ct)); // once
         Assert.Equal([AutoMail.Jackpot(3_000_000, JackpotCodes.NameOf(Code), 42)], await MailsAsync(db, winner.Id));
+        // The pool's game by name: a Tài Xỉu share's mail was "từ hũ (phiên #42)" before (the lead, 2026-12-18).
+        Assert.Equal(
+            ("Chúc mừng bạn trúng hũ", "Bạn nhận 3.000.000đ từ hũ Tài Xỉu (phiên #42). Tiền đã vào tài khoản."), Assert.Single(await MailsAsync(db, winner.Id)));
         Assert.Empty(await MailsAsync(db, early.Id));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_jackpot_mail")); // the virtual name: none
     }

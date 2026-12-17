@@ -240,6 +240,40 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(service, HistoryWords.ServiceOf(gameId));
     }
 
+    /// <summary>
+    /// The Hitclub and Go88 versions are named as their clients show them to a player (the lead, 2026-12-18): gameNameConvert's target
+    /// first (T606/GamePlayManager.ts), then the invite's (PopupInveteJoinRoom.ts) or the big-win ticker's, last the lobby's jackpot table —
+    /// never "Game bài", which the server's reckoning told for every one of them before.
+    /// </summary>
+    [Theory]
+    [InlineData(2001, "Tiến Lên Đếm Lá")]
+    [InlineData(3001, "Tiến Lên MN")]
+    [InlineData(2002, "Sâm Lốc")]
+    [InlineData(604, "Cào Rùa")]
+    [InlineData(2004, "Mậu Binh")]
+    [InlineData(603, "Catte")]
+    [InlineData(2005, "Liêng")]
+    [InlineData(2007, "Xì Tố")]
+    [InlineData(2008, "Phỏm")]
+    [InlineData(2009, "Xóc Đĩa")]
+    [InlineData(2012, "Bầu Cua")]
+    [InlineData(2422, "Xì Dách")]
+    [InlineData(2100, "Tài Xỉu MD5")]
+    [InlineData(2305, "Tài Xỉu Livestream")]
+    [InlineData(2306, "Xóc Đĩa Livestream")]
+    [InlineData(602, "Tam Quốc Đại Chiến")]
+    [InlineData(2400, "Tỷ Phú Đại Dương")]
+    [InlineData(2202, "Kim Cương")]
+    [InlineData(2204, "Thần Tài")]
+    [InlineData(2506, "Aviator")]
+    [InlineData(601, "Bát Môn")]
+    [InlineData(2415, "Keno")]
+    [InlineData(3012, "Bầu Cua Bonus")]
+    public void A_hitclub_and_go88_game_is_named_by_its_clients_name(long gameId, string service)
+    {
+        Assert.Equal(service, HistoryWords.ServiceOf(gameId));
+    }
+
     // ---- Rounds only, the order, the page ----
 
     /// <summary>

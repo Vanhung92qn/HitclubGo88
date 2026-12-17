@@ -104,6 +104,28 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_jackpot_news"));
     }
 
+    /// <summary>
+    /// The Hitclub and Go88 jackpots' pops are news too, naming the game as its client shows it (the lead, 2026-12-18): their codes were
+    /// unknown, so a pop of theirs — Go88's Tài Xỉu popped three times — had no news.
+    /// </summary>
+    [Theory]
+    [InlineData(100, "Tài Xỉu")]
+    [InlineData(601, "Bát Môn")]
+    [InlineData(602, "Tam Quốc Đại Chiến")]
+    [InlineData(2012, "Bầu Cua")]
+    [InlineData(2506, "Aviator")]
+    public async Task A_hitclub_and_go88_jackpots_pop_is_news_naming_its_game(int code, string game)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var now = new DateTimeOffset(2026, 12, 18, 21, 0, 0, TimeSpan.Zero);
+        await SetSettingsAsync(db, jackpotOn: true, perHour: 6);
+        await PopAsync(db, code, amount: 2_000_000_000, decidedAt: now.AddHours(-1));
+
+        Assert.Equal(1, await Service(db, now).PassAsync(Ct));
+        Assert.Equal($"Nổ hũ lớn!|{game} vừa nổ hũ 2 tỷ! Chúc mừng người chơi may mắn.",
+            await db.ScalarAsync<string>("SELECT title || '|' || content FROM lobby.news WHERE auto_retract_at IS NOT NULL"));
+    }
+
     [Fact]
     public async Task Jackpot_news_is_off_by_default_and_respects_the_threshold_window_and_rate()
     {

@@ -16,12 +16,21 @@ public sealed class MaintenanceWordsTests
     /// <summary>
     /// Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730; less 13, 402 and 408: V731; less the
     /// sixteen slot games of V732; less 415, 422 and 426: V733; less 427 and 507: V734; less 9, 12, 14, 16, 303 and 506: V735;
-    /// less 305, 306, 325 and 329: V736).
+    /// less 305, 306, 325 and 329: V736) — and the Hitclub and Go88 versions the switch holds, from V571 to V790 (2026-12-18; the
+    /// database's own list is checked against the names by LobbyGameNamesTests).
     /// </summary>
     private static readonly short[] ProductionGames =
     [
         1, 2, 4, 5, 6, 7, 8, 100, 199, 206, 302, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407, 420, 435,
+        601, 602, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305, 2306, 2400, 2415, 2422, 2506,
+        3001, 3012,
     ];
+
+    /// <summary>
+    /// Sunwin's own card versions, which share their names with the Hitclub and Go88 versions of the same games: no portal reaches both —
+    /// the generation-B tables take 2001, 3001, 2002, 2004, 2005, 2007 and 2008, "never Sunwin's" (SocketDialects.SimmsJsonTables).
+    /// </summary>
+    private static readonly short[] SunwinCardVersions = [1, 2, 4, 5, 7, 8];
 
     [Fact]
     public void The_lines_say_what_closes_from_when_to_when_in_Vietnams_time()
@@ -36,17 +45,21 @@ public sealed class MaintenanceWordsTests
             "Lô Đề sẽ tạm đóng để bảo trì từ 23:00 ngày 13/12 đến 01:00 ngày 14/12.",
             Line(302, new DateTimeOffset(2026, 12, 13, 16, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 13, 18, 0, 0, TimeSpan.Zero), running: false));
         Assert.Equal("Game #9999 sẽ tạm đóng để bảo trì từ 10:00 đến 12:30 ngày 13/12.", Line(9999, starts, ends, running: false));
+        Assert.Equal("Tài Xỉu MD5 đang tạm đóng để bảo trì đến 12:30 ngày 13/12.", Line(2100, starts, ends, running: true));
+        Assert.Equal("Lô Đề Siêu Tốc sẽ tạm đóng để bảo trì từ 10:00 đến 12:30 ngày 13/12.", Line(2303, starts, ends, running: false));
     }
 
     [Fact]
     public void Every_game_production_runs_has_a_name_of_its_own()
     {
-        // The lobby history names every game but one (302), which the schedule names itself; "Game bài", its name for a game it does
-        // not know, is never told as a game's.
+        // The lobby history names every game but the two Lô Đề (302, 2303), which the schedule names itself; "Game bài", its name for a
+        // game it does not know, is never told as a game's.
         var names = ProductionGames.Select(MaintenanceWords.NameOf).ToArray();
         Assert.All(names, name => Assert.False(name.StartsWith("Game ", StringComparison.Ordinal), name));
-        Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
+        var reachedTogether = ProductionGames.Except(SunwinCardVersions).Select(MaintenanceWords.NameOf).ToArray();
+        Assert.Equal(reachedTogether.Length, reachedTogether.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal("Lô Đề", MaintenanceWords.NameOf(302));
+        Assert.Equal("Lô Đề Siêu Tốc", MaintenanceWords.NameOf(2303));
     }
 
     [Fact]

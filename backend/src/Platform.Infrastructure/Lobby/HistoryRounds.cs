@@ -810,6 +810,34 @@ internal static class HistoryWords
         328 => "Baccarat Long Bảo",
         313 => "Volta",
         435 => "Roulette Live",   // the C5 Roulette table; its rules picture says "ROULETTE" (sprites/BigAtlas/Tut.png), 427 is "Roulette"
+        // The Hitclub and Go88 versions (the lead, 2026-12-18): the name their clients show a player, alike in both — first the target of
+        // gameNameConvert (T606/GamePlayManager.ts, Go88 :N, Hitclub :N+1), then the invite's (PIJR: PopupInveteJoinRoom.ts, Go88 T641,
+        // Hitclub T642, same lines) or the big-win ticker's (BCB: T602/BroadCastBigWin.ts), last the lobby jackpot table's gameName
+        // (backend/src/Platform.Api/Dialects/SimmsJson/Lobby/*.capturedLobby.json), each word capitalised. No such name flows back
+        // through gameNameConvert: the one line it renames, the all-games history's game_name, is not served (SimmsJsonRest.History.cs).
+        2001 => "Tiến Lên Đếm Lá",       // PIJR:64
+        3001 => "Tiến Lên MN",           // PIJR:67
+        2002 => "Sâm Lốc",               // PIJR:70
+        604 => "Cào Rùa",                // PIJR:73
+        2004 => "Mậu Binh",              // PIJR:76
+        603 => "Catte",                  // PIJR:79
+        2005 => "Liêng",                 // PIJR:82
+        2007 => "Xì Tố",                 // PIJR:88
+        2008 => "Phỏm",                  // PIJR:91
+        2009 => "Xóc Đĩa",               // PIJR:94
+        2012 => "Bầu Cua",               // PIJR:97
+        2422 => "Xì Dách",               // gameNameConvert "Xi Dach" (Go88 :151); PIJR:104
+        2100 => "Tài Xỉu MD5",           // gameNameConvert "Tài Xỉu KCB" (Go88 :144); BCB:26
+        2305 => "Tài Xỉu Livestream",    // gameNameConvert "Tài Xỉu Live" (Go88 :150)
+        2306 => "Xóc Đĩa Livestream",    // gameNameConvert "Xóc Đĩa Live" (Go88 :149)
+        602 => "Tam Quốc Đại Chiến",     // gameNameConvert "Tam Hoa" (Go88 :156); the lobby's tile says "Tam Quốc"
+        2400 => "Tỷ Phú Đại Dương",      // gameNameConvert "TiPhuDaiDuong" (Go88 :132); the lobby's gameName of ktf_1999 (go88 :15)
+        2202 => "Kim Cương",             // T089/KimCuongController.ts:366; the lobby's gameName of vgmn_202 (go88 :65)
+        2204 => "Thần Tài",              // the lobby's gameName of vgs_204 (go88 :49)
+        2506 => "Aviator",               // the lobby's gameName of vgmn_221 (go88 :202, hitclub :192)
+        601 => "Bát Môn",                // the lobby's gameName of vgmn_99 (hitclub :248)
+        2415 => "Keno",                  // T063/GameDefine.ts:86
+        3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
         _ => "Game bài",
     };
 
