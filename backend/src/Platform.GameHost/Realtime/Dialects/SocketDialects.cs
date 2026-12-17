@@ -39,6 +39,7 @@ using Platform.GameHost.Games.Volta.Classic;
 using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Cc30;
+using Platform.Protocol.CaoRua;
 using Platform.Protocol.Catte;
 using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
@@ -147,7 +148,8 @@ internal static class SocketDialects
     /// under the client's 4 is 2004 — rows, scoops and fouls priced by its help image (docs/cong/go88/HOP-DONG-MAU-BINH.md §1) —, never
     /// Sunwin's 4; Phỏm under the client's 8 is 2008 — eats priced 1, 2, 2 and 4, a lay or a send down to one card wins
     /// (docs/cong/go88/HOP-DONG-PHOM.md §0) —, never Sunwin's 8; Catte under the client's 18 is 603, a game Sunwin has not
-    /// (docs/cong/go88/HOP-DONG-CATTE.md §1). Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// (docs/cong/go88/HOP-DONG-CATTE.md §1); Cào Rùa under the client's 15 is 604, a game Sunwin has not either
+    /// (docs/cong/go88/HOP-DONG-CAO-RUA.md §1). Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
@@ -161,6 +163,7 @@ internal static class SocketDialects
             new(MauBinhWire.GameId, MauBinhVariants.ScaledScoopsGameId),
             new(PhomWire.GameId, PhomVariants.RisingEatsGameId),
             new(CatteWire.GameId, CatteWire.CanonicalGameId),
+            new(CaoRuaWire.GameId, CaoRuaWire.CanonicalGameId),
         ]);
 
     /// <summary>

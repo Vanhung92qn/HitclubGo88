@@ -32,6 +32,8 @@
     <ProjectReference Include="..\Games.XiTo\Games.XiTo.csproj" />
     <!-- Catte's pure rules, put at a table by Games/Catte. -->
     <ProjectReference Include="..\Games.Catte\Games.Catte.csproj" />
+    <!-- Cao Rua's pure rules, put at a table by Games/CaoRua. -->
+    <ProjectReference Include="..\Games.CaoRua\Games.CaoRua.csproj" />
   </ItemGroup>
 
   <ItemGroup>

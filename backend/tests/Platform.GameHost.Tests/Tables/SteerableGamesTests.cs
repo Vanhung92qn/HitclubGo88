@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Platform.GameHost.Games.CaoRua;
 using Platform.GameHost.Games.Catte;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
@@ -10,6 +11,7 @@ using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Lieng;
 using Platform.Infrastructure.Backoffice;
+using CaoRuaRules = Games.CaoRua;
 using CatteRules = Games.Catte;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
@@ -25,7 +27,7 @@ namespace Platform.GameHost.Tests.Tables;
 /// </summary>
 public sealed class SteerableGamesTests
 {
-    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter", "XiTo", "Catte", "CatteAfter"];
+    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter", "XiTo", "Catte", "CatteAfter", "CaoRua"];
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -187,6 +189,49 @@ public sealed class SteerableGamesTests
     }
 
     [Fact]
+    public void Cao_Rua_names_ba_tay_and_jqk_hearts_and_its_strongest_seat_alone_is_the_seat_that_wins()
+    {
+        var game = new CaoRuaGame();
+        Assert.Equal(["three_faces", "jqk_hearts"], game.NamedHands);
+
+        // Two Ba Tây, J♥ Q♥ K♥ one of them: the tie draws 2♠ and 9♣ — seat 1 wins; seat 0 was tied to the end of the draws; seat 2 at 9.
+        var deal = global::Platform.GameHost.Tests.CaoRua.CaoRuaCards.DealOf([(0, "Jh Qh Kh"), (1, "Js Qc Kd"), (2, "4s 5s Ks")], stockFirst: "2s 9c");
+        Assert.True(game.Holds(deal, 0, CaoRuaGame.ThreeFacesHand));
+        Assert.True(game.Holds(deal, 0, CaoRuaGame.JqkHeartsHand));
+        Assert.True(game.Holds(deal, 1, CaoRuaGame.ThreeFacesHand));
+        Assert.False(game.Holds(deal, 1, CaoRuaGame.JqkHeartsHand));
+        Assert.False(game.Holds(deal, 2, CaoRuaGame.ThreeFacesHand));
+        Assert.False(game.Holds(deal, 0, "anything"));
+        Assert.True(game.Strength(deal, 1) > game.Strength(deal, 0));
+        Assert.True(game.Strength(deal, 0) > game.Strength(deal, 2));
+
+        // Over many deals: the strongest seat alone is the seat the rules say wins, extra draws and all; seats that share the pot (the
+        // stock ran out on a tie) are the strongest together; a seat holds a named hand exactly when the rules see it in its cards.
+        var (alone, shared, drawn) = (0, 0, 0);
+        var random = new Random(20261217);
+        for (var seed = 1; seed <= 20_000; seed++)
+        {
+            var count = random.Next(2, 10);
+            var request = new DealRequest(
+                [.. Enumerable.Range(0, 9).OrderBy(_ => random.Next()).Take(count).Order().Select(seat => new DealtSeat(seat, 1001 + seat))], 1_000, Memory: null);
+            var dealt = (CaoRuaRules.Deal)game.Draw(request, new SeededRandom(seed));
+            var outcome = CaoRuaRules.RoundOutcome.Of(dealt);
+            var strengths = request.Seats.Select(seat => (seat.Seat, Strength: game.Strength(dealt, seat.Seat))).ToList();
+            var top = strengths.Max(seat => seat.Strength);
+            Assert.Equal(outcome.Winners, strengths.Where(seat => seat.Strength == top).Select(seat => seat.Seat));
+            Assert.All(strengths, seat => Assert.InRange(seat.Strength, 0, (1L << 53) - 1));
+            (alone, shared, drawn) = (alone + (outcome.Winners.Length == 1 ? 1 : 0), shared + (outcome.Winners.Length > 1 ? 1 : 0), drawn + (outcome.ExtraRounds.IsEmpty ? 0 : 1));
+            foreach (var seat in request.Seats)
+            {
+                Assert.Equal(CaoRuaRules.HandScore.Of(dealt.HandOf(seat.Seat)).IsThreeFaces, game.Holds(dealt, seat.Seat, CaoRuaGame.ThreeFacesHand));
+                Assert.Equal(outcome.JqkHeartsSeat == seat.Seat, game.Holds(dealt, seat.Seat, CaoRuaGame.JqkHeartsHand));
+            }
+        }
+
+        Assert.True(alone > 15_000 && drawn > 1_000, $"{alone} won alone, {shared} shared, {drawn} drew");
+    }
+
+    [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
         ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new CatteGame()];
@@ -211,6 +256,7 @@ public sealed class SteerableGamesTests
         "XiTo" => (new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 2_000, 50_000] }),
         "Catte" => (new CatteGame(), new DealRequest([new(0, 1), new(2, 2), new(5, 3)], 1_000, Memory: null)),
         "CatteAfter" => (new CatteGame(), new DealRequest([new(1, 1), new(3, 2)], 1_000, new global::Platform.GameHost.Games.Catte.LastWinner(2))),
+        "CaoRua" => (new CaoRuaGame(), new DealRequest([new(0, 1), new(4, 2), new(8, 3)], 1_000, Memory: null)),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such game."),
     };
 

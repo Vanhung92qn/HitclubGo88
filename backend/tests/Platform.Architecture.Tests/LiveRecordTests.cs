@@ -8,7 +8,7 @@ namespace Platform.Architecture.Tests;
 /// </summary>
 public sealed class LiveRecordTests
 {
-    private static readonly string[] Games = ["TienLen", "SamLoc", "Phom", "Lieng", "Poker", "XiTo", "MauBinh", "Catte"];
+    private static readonly string[] Games = ["TienLen", "SamLoc", "Phom", "Lieng", "Poker", "XiTo", "MauBinh", "Catte", "CaoRua"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
         Directory.EnumerateFiles(Path.Combine(RepositoryLayout.BackendRoot, "src"), "*.cs", SearchOption.AllDirectories)
