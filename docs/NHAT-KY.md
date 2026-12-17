@@ -160,6 +160,10 @@ Mục mới nhất ở trên cùng.
   - chuông không bao giờ gửi `t=3` ⇒ bài socket đời B đỏ; dây Sunwin gửi khung thừa khi có thư ⇒ bài chuông Sunwin (khung kế tiếp phải là
     lính canh) đỏ;
   - bỏ `/api/inbox/*` khỏi `@genbRest` của Caddy ⇒ `DeployConsistencyTests` đỏ.
+- **Sửa sau lần báo gộp đầu (cùng ngày):** làn chỉ chạy `*Composition*` của `Platform.Api.Tests` ⇒ `GenerationBRestTests` đỏ 10/12 (ghim từng
+  khoá profile khác bản tạm và từng tuyến api đời B). Đã xin lead hoãn, sửa bằng commit mới: thêm 5 khoá `inbox.*` và 5 tuyến `POST /api/inbox/*`,
+  bài đổi tên `…_in_exactly_nineteen_keys` (tài liệu dẫn tên bài sửa theo), chỗ dẫn mục hộp thư trỏ đúng §4.7. Sau đó chạy TRỌN Api.Tests,
+  Architecture.Tests, Identity.Tests, GameHost.Tests.
 
 ## 2026-12-18 — Popup "Lịch sử nổ hũ" Tài Xỉu 100: `pBig`/`pSl` gửi phần trăm nguyên, tổng 100 (lead giao, chủ báo)
 

@@ -267,7 +267,7 @@ mục 2.1):
   đời B đang chạy không vẽ được ảnh FAQ từ xa nào. Config chỉ gửi sau khi chủ phát hành bản có vá FAQ-1 (`HOP-DONG-TAI-XIU-MD5.md` §11
   mục 3).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `quest.count`, `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.6). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
+  `quest.count`, `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
   `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
   HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 

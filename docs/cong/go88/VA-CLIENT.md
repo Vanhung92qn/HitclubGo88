@@ -867,7 +867,7 @@ khi chúng được phát hành (lead cổng 14/12).
     - Dòng "Chỉ Go88: Hitclub đã kiểm đúng" cũ SAI: `getDeviceInfo` của Hitclub (`T606/GamePlayManager.ts:881-884`, gọi ở
       `T619/PopupDangNhap.ts:678` sau khi đăng nhập ở popup) không kiểm URL, cũng GET `"?fg=…"` trên chính origin.
     - Bỏ hay giữ làm lớp phụ: BỎ. Lý do: công tắc phủ cả hai client và cả bốn chỗ; bài `GenerationBRestTests`
-      (`…_in_exactly_eighteen_keys`) ghim khoá, gỡ khoá là đỏ; giữ vá là thêm một chỗ sửa client phải build và kiểm mà không bắt thêm lỗi nào.
+      (`…_in_exactly_nineteen_keys`) ghim khoá, gỡ khoá là đỏ; giữ vá là thêm một chỗ sửa client phải build và kiểm mà không bắt thêm lỗi nào.
     - Mục tha `LOG_DEVICE_DEFECT` của e2e (`e2e/genb-flow.mjs`, `e2e/genb-bigslot-flow.mjs`) chỉ tha, không đòi ⇒ không đỏ khi lỗi hết; gỡ
       được sau lần deploy có công tắc này.
   - Lỗi: `onUserInfoRespone` (`T592/LoadingScene.ts:640-645` ở `b29a73f31`; `:645-650` ở bản gốc) gọi GET

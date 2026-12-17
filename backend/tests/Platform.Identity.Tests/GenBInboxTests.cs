@@ -10,7 +10,7 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Identity.Tests;
 
 /// <summary>
-/// The generation-B inbox (ticket C, C1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.6) through the real API of a hitclub portal, on a real
+/// The generation-B inbox (ticket C, C1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.7) through the real API of a hitclub portal, on a real
 /// database, each call as T621/PopupMail.ts and GamePlayManager.getInbox send it: a POST with the session in <c>X-TOKEN</c> and a JSON
 /// Content-Type, the list's <c>{"from":0,"size":1000}</c>, a read's or a delete's <c>{"id": n}</c>, the count's empty body. Every key as
 /// ItemMail reads it, every mail against its row in <c>lobby.mail</c>, the session holder's mail alone, and no data for a session the server

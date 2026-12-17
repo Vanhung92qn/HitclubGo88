@@ -6,7 +6,7 @@ using Platform.Infrastructure.Lobby;
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The generation-B inbox (ticket C, C1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.6): the player's mail as <c>lobby.mail</c> keeps it, the
+/// The generation-B inbox (ticket C, C1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.7): the player's mail as <c>lobby.mail</c> keeps it, the
 /// one store every mail of the portal is written to (the auto mails, money, giftcodes, the admin's posts, the worker's <c>lobby-mail</c>).
 /// Both clients run the same code (T621/PopupMail.ts, T621/ItemMail.ts; the profile's <c>inbox.*</c> at GCM:918 in Go88, :932 in Hitclub):
 /// <list type="bullet">

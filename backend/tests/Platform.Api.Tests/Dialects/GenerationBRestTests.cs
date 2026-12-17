@@ -55,6 +55,7 @@ public sealed class GenerationBRestTests
         "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}",
+        "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
     ];
 
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
@@ -73,7 +74,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_nineteen_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -110,7 +111,7 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The fifteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The sixteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
         // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
@@ -121,6 +122,7 @@ public sealed class GenerationBRestTests
         // until the owner releases the clients with FAQ-1 — before, any image their PopupFAQRemote loads ends in a TypeError and an empty
         // popup. That it is still off: GenerationBFaqTests; what it sends once on: GenerationBFaqTests too.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
+        // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests).
         Assert.Equal(
             [
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
@@ -139,6 +141,11 @@ public sealed class GenerationBRestTests
                 "gameStatusConfig.lsHot: (absent) -> {}",
                 "gameStatusConfig.lsNew: (absent) -> {}",
                 "gameremove: (absent) -> \"kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775\"",
+                "inbox.count: (absent) -> \"https://lab.example/api/inbox/count\"",
+                "inbox.delete: (absent) -> \"https://lab.example/api/inbox/delete\"",
+                "inbox.list: (absent) -> \"https://lab.example/api/inbox/user\"",
+                "inbox.read: (absent) -> \"https://lab.example/api/inbox/read\"",
+                "inbox.system: (absent) -> \"https://lab.example/api/inbox/system\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
