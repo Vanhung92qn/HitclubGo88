@@ -1,7 +1,7 @@
 # Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 5001)
 
-Ngày: 2026-12-17 · Trạng thái: **bản đề xuất, chờ lead soát** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-18). Chưa có mã server.
-Bảng ô X2 (mục 2) và số hũ (mục 8.4) chờ chủ chọn; câu hỏi ở mục 16.
+Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-18), câu trả lời ở mục 16. Bảng
+X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: đang làm (mục 15).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng trả và ô X2 (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô X2 và kết quả · 8 Tiền và hũ · 9 Số dư · 10 REST và cấu hình · 11 Ô sảnh và bảng hũ sảnh ·
@@ -102,8 +102,8 @@ phép đo dưới khẳng định].
 
 | Phương án | Cách rút X2 mỗi ván | RTP | Ghi chú |
 |---|---|---|---|
-| **C — đề xuất** | 3 ô (trọng số 5.628) hoặc 4 ô (7.147) trên 12.775; các ô khác nhau, đều trên 32 ô | **97/100** đúng | Như mức chủ chọn cho Bầu Cua Bonus (A16). Hai bánh có thể cùng có X2 |
-| A | Mỗi bánh đúng một ô X2, cửa đều trên 8 | 1141/1168 ≈ 97,688 % | Đơn giản nhất, nhìn đều |
+| C | 3 ô (trọng số 5.628) hoặc 4 ô (7.147) trên 12.775; các ô khác nhau, đều trên 32 ô | 97/100 đúng | Đề xuất đầu của làn. Hai bánh có thể cùng có X2 |
+| **A — lead chốt 17/12** | Mỗi bánh đúng một ô X2, cửa đều trên 8, bốn bánh độc lập | **1141/1168** ≈ 97,688 % | Đơn giản nhất, khớp hình: client vẽ X2 theo từng bi (lịch sử cược có 4 nút đè 4 bi, mục 10) |
 | B | Đúng 3 ô, đều trên 32 ô | 4491/4672 ≈ 96,126 % | |
 
 - Trả lớn nhất: ván thường ×7 (3 bi cùng cửa đều trên X2); ván nổ ×9 (4 bi trên X2), chưa kể suất hũ. Trần 100 tr ⇒ 900 tr ≤ 2^53 − 1
@@ -133,7 +133,8 @@ print(rtp(uni(3)), F(5628, 12775) * rtp(uni(3)) + F(7147, 12775) * rtp(uni(4))) 
 
 Phép đo có thấy dữ liệu [ĐO]: cho X2 đếm 3 thay 2 ⇒ A thành 1,0394 (> 1); bỏ `1 +` ở trả ⇒ nền đổi.
 
-Mã giữ bảng đã duyệt là **một hằng**; chưa có bảng thì host không mở ván (như 3012).
+**Lead chốt A** (17/12): "client vẽ X2 theo từng bi (4 nút đè 4 bi, `bse` là vị trí bi), nên một ô X2 mỗi bánh khớp hình nhất và đơn giản
+nhất. 97,69 % gần Tài Xỉu (98 %)." Bảng là **một hằng**; bài vét cạn ghim đúng `1141/1168`, đột biến đổi hằng phải đỏ.
 
 ## 3. Socket và định tuyến
 
@@ -226,7 +227,7 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 
 ### 6.4 Ô X2: `6026` (gửi mọi người đang nghe)
 
-`{cmd: 6026, sid, bse: [id, …]}` — gửi **sau** `COMMIT` của giao dịch đóng (mục 7). Client bật X2 ở từng ô (EGC:326-328, 666-672); tắt
+`{cmd: 6026, sid, bse: [id, …]}` — gửi **sau** `COMMIT` của giao dịch đóng (mục 7). Bảng A: đúng 4 id, phần tử i ở bánh i. Client bật X2 ở từng ô (EGC:326-328, 666-672); tắt
 hết ở đầu ván kế (EGC:741).
 
 ### 6.5 Mở ván: `6005` (gửi mọi người đang nghe)
@@ -306,10 +307,10 @@ Như mục 2. Phế 0. Lợi thế nhà cái nằm trong bảng.
 ### 8.2 Đường tiền (họ mới `BatMon`, CLAUDE.md §3)
 
 - Họ mới, khuôn bảng của Keno 2415 (V690): `game.batmon_round` (có `counter` = `sid`), `game.batmon_bet` (`request_id` UNIQUE),
-  ký quỹ riêng của họ (AK mới đề xuất **77 `BatMonRoundEscrow`**), tham chiếu riêng (RK mới đề xuất **39 `BatMonRound`**) — câu 13.
+  ký quỹ riêng của họ (AK mới **77 `BatMonRoundEscrow`**), tham chiếu riêng (RK mới **39 `BatMonRound`**) — câu 13, lead kiểm lại lúc gộp.
 - Cược: trừ ví, vào ký quỹ ván, một giao dịch. Quyết toán cả ván: **một** giao dịch nhiều bút toán, tổng 0; nhà cái trả phần thắng từ
   `HouseCapital` như Keno 2415. Mọi số nguyên, không phép chia (trả = cược × hệ số nguyên).
-- Kết quả, X2 lưu ở ván kèm `CHECK` (4 id đúng bánh: phần tử i ∈ [8i, 8i+7]; X2 ⊂ 0..31, không trùng, 3–4 phần tử theo bảng; ván
+- Kết quả, X2 lưu ở ván kèm `CHECK` (4 id đúng bánh: phần tử i ∈ [8i, 8i+7]; X2 đúng 4 phần tử, phần tử i ∈ [8i, 8i+7] (bảng A); ván
   thường không mẫu nổ trừ khi có lần nổ).
 - Đối soát tính lại tiền từ kết quả + X2 đã lưu, tỉ lệ viết ngay trong câu SQL, so với `returned` đã lưu (như
   `BauCuaRoundReturnsFollowItsDiceAndCells` của 3012): quyết toán trả sai hệ số thì lưu và ghi sổ cùng một số sai, phép "trả đúng số
@@ -319,7 +320,8 @@ Như mục 2. Phế 0. Lợi thế nhà cái nằm trong bảng.
 
 Trong giao dịch đóng, theo thứ tự:
 1. rút X2 (luôn ngẫu nhiên; admin không đặt X2 — câu 16);
-2. **đặt kết quả** (chỉnh cầu) nếu có lệnh: 4 cửa, không được là mẫu nổ (mẫu nổ chỉ qua lệnh nổ hũ);
+2. **đặt kết quả** (chỉnh cầu) nếu có lệnh: 4 cửa, không được là mẫu nổ (mẫu nổ chỉ qua lệnh nổ hũ). Tiền trả vẫn tính theo X2 vừa rút
+   (lead 17/12);
 3. không thì **nổ hũ** nếu có lệnh và hũ bật: kết quả = 4 bánh cùng cửa nổ;
 4. không thì **auto thua** (mức % của gid 5001, `AutoLose.tsx`): chọn trong 4.088 kết quả cái giữ cho nhà cái nhiều nhất, **khi đã biết
    X2**;
@@ -327,8 +329,8 @@ Trong giao dịch đóng, theo thứ tự:
 
 ### 8.4 Hũ (`THIET-KE-HU.md`, Mô hình A bản 2; checklist §12)
 
-- Hũ ảo, ngoài sổ cái, không bao giờ tự nổ. Dòng `game.jackpot_pool` gid 5001: đề xuất mầm **50.000.000**, góp **100 phần vạn** tổng
-  cược, không trần (như số chủ chốt cho Tài Xỉu đời B) — **chủ chốt số** (câu 3). Công tắc `Jackpot:Games:5001:Enabled` tạo **Tắt**.
+- Hũ ảo, ngoài sổ cái, không bao giờ tự nổ. Dòng `game.jackpot_pool` gid 5001: mầm **50.000.000**, góp **100 phần vạn** tổng cược,
+  không trần (như số chủ chốt cho Tài Xỉu đời B), ghi ở V750 — lead chốt 17/12 (câu 3); chủ muốn số khác thì sửa bằng một V sau. Công tắc `Jackpot:Games:5001:Enabled` tạo **Tắt**.
 - Mẫu nổ = 4 bánh cùng cửa. Lệnh nổ của admin (cửa g) áp vào ván đang nhận cược; ván đó ra `[g, 8+g, 16+g, 24+g]`.
 - Chia: mọi người thật cược cửa g, theo tiền cược (`JackpotShares.Split`). Không bàn ảo (câu 8) ⇒ không khách ảo. Không ai cược g ⇒
   lệnh huỷ (`THIET-KE-HU.md` §4).
@@ -379,10 +381,11 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
 **Ô sảnh** — `THIET-KE-SANH-DOI-B.md` §2.3:
 - Hitclub: phát **ô đóng gói** `vgmn_99` (`_frompack/configLobby.json`: `type: "None"`, `icon: "icon lobby 3"`, `anim: "batmon"`,
   `nodeType: "NodeSpine"`, `jackPotType: "SingleLarge"`) [ĐO]. Vào được game.
-- Go88: **bỏ ô** (ô thật thiếu frame `batmon`; sảnh đóng gói Go88 có 47 ô, không có `vgmn_99` [ĐO]) ⇒ không vào được game. Spine
-  `Spines/icon lobby 2` của Go88 có sẵn hoạt cảnh `batmon` [ĐO]. Đề xuất vá client **V-BM-3**: thêm ô vào `_frompack/configLobby.json` của
-  Go88, cùng dạng ô Hitclub, `icon: "icon lobby 2"` (như V-BCB-5); rồi bản sao sảnh đóng gói của backend nhận ô đó (luật 2.1 của §2.2
-  ở đó tự chọn "ô cùng id của sảnh đóng gói"). Câu 9.
+- Go88: **bỏ ô** (ô thật thiếu frame `batmon`; sảnh đóng gói Go88 có 47 ô, không có `vgmn_99` [ĐO]) ⇒ chưa vào được game.
+  - Bản hợp đồng đầu đề xuất vá V-BM-3 (thêm ô đóng gói dùng spine `icon lobby 2`/`batmon` có sẵn).
+  - **Lead 17/12: không làm V-BM-3.** Sảnh thật dùng khung `batmon` của atlas 3.27, một trong 12 khung mới của 3.27. Gói client X đưa cả
+    12 khung vào atlas 3.26 của hai client. Khi bản đó phát hành, server gửi nguyên văn ô thật `vgmn_99`; phần server đó do làn client
+    làm. Làn này không sửa bản sao sảnh. Câu 9.
 
 **Nhãn hũ trên ô sảnh**: JCM không ánh xạ `vgmn_99` (`gameIdMapping`, JCM:8) và profile không gửi `jackpotConfig` [ĐO: `grep` backend
 rỗng] ⇒ ô hiện `jackPotDefault` tĩnh. Câu 10.
@@ -399,7 +402,7 @@ J}` vào `10000` (như Aviator, `HOP-DONG-AVIATOR.md` §8). Go88 không có dòn
 | BM2 | `jpl` rỗng (chưa nổ lần nào, hoặc hũ tắt) ⇒ không `hideLoading`, vòng chờ treo 20 s | EGC:374-375; CPM:208-230 | Vá **V-BM-2**: `jpl` rỗng ⇒ `hideLoading()` và báo "Không tìm thấy dữ liệu" (`NoDataFound`, CSV:17). Chờ gói |
 | BM3 | "Đặt lại" / "x2" gửi `6010` ở mọi pha (chỉ kiểm khi danh sách rỗng) | EGC:1007-1038 | Server từ chối "Đã hết thời gian đặt cược." Không vá |
 | BM4 | `U8.ConvertArrayToFrequencyGateId` **sửa mảng đầu vào** (id → cửa) | U8:10-15; EGC:782, 942 | Không ảnh hưởng dây (client dùng mảng sau khi đã vẽ bánh). Không vá |
-| BM5 | Go88 thiếu ô sảnh | mục 11 | Vá **V-BM-3** (câu 9). Chờ gói |
+| BM5 | Go88 thiếu ô sảnh | mục 11 | Không vá ô: gói client X thêm khung `batmon` vào atlas; làn client gửi ô thật (câu 9) |
 
 ## 13. Không có bản Sunwin
 
@@ -417,7 +420,7 @@ Dây: **không khác** (mục 0). Chỉ khác ngoài `T058`:
 
 ## 15. Việc phải làm
 
-Server — kế hoạch gửi lead gốc 2026-12-17 (mã chuẩn 5001; migration V750–V759; mốc EF 20261222010000 … 20261222090000). Mỗi bước có phép
+Server — kế hoạch lead gốc duyệt 2026-12-17 (mã chuẩn 5001; migration V750–V759; mốc EF 20261222010000 … 20261222090000). Mỗi bước có phép
 kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` khi làm:
 1. **Luật thuần** `Games.BatMon` (dự án mới, tầng họ; một bản ⇒ chưa có thư mục bản, CLAUDE.md §2): bi, cửa, rút 4 bánh bỏ mẫu nổ, rút
    X2 theo bảng đã duyệt, bảng trả, mẫu nổ, `AutoLose.Worst`. Bài vét cạn ra đúng các phân số mục 2.
@@ -431,29 +434,32 @@ kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` kh
 7. **Đối soát**: bộ của họ vào `ReconciliationCatalog` và các chỗ liệt kê bảng ván; tính lại tiền từ kết quả + X2.
 8. e2e `genb-local`; tài liệu (dòng 5001 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md` Chờ gói, `NHAT-KY.md`).
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng; làn client áp): V-BM-2 (`jpl` rỗng), V-BM-3 (ô sảnh Go88).
+Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng; làn client áp trong gói X): V-BM-2 (`jpl` rỗng), đặc tả đã gửi lead 17/12. Ô sảnh Go88:
+khung `batmon` trong gói X (câu 9).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), Go88 và Hitclub: mỗi lệnh mục 5; mỗi khung mục 6; đăng ký lúc gS 2 trước và sau khi đóng,
 gS 3; một ván thắng có X2; một ván nổ hũ; lịch sử cược, xếp hạng, danh sách người chơi, chat, lịch sử hũ.
 
 ## 16. Câu hỏi cho lead cổng
 
+Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát Môn (5001), B1–B8"):
+
 1. **Mã chuẩn 5001** (phiếu cấp): ghi dòng ở `../README.md` §5 trong commit đầu tiên có mã.
-2. **Bảng X2** (chủ duyệt): C (đúng 97/100, đề xuất), A (một X2 mỗi bánh, 97,69 %) hay B (3 ô, 96,13 %) — mục 2. Chưa có bảng thì host
-   không mở ván.
-3. **Số hũ** (chủ chốt): mầm 50.000.000 · góp 100 phần vạn · không trần (mục 8.4)?
+2. **Bảng X2**: C, A hay B (mục 2)? — **Lead: A**, một X2 mỗi bánh, 1141/1168. Một hằng; vét cạn ghim phân số.
+3. **Số hũ**: mầm 50.000.000 · góp 100 phần vạn · không trần (mục 8.4)? — **Lead: như đề xuất**, ghi ở V750; chủ đổi thì một V sau.
 4. **Nhịp**: cược 25 s (server đóng ở 22 s cùng lúc client khoá, X2 hiện 3 s), quay 10 s + kết quả 8 s ⇒ 43 s một ván; ván nổ thêm 5 s
-   (mục 4)?
-5. **`6010` trả bằng một khung `6002`** (đủ 8 cửa, cộng dồn), không gửi khung `6010` (mục 6.2)?
-6. **`wm` gồm vốn và gồm suất hũ** (số tiền về ví ở ván đó, mục 6.6)? Lịch sử cược thì không gồm suất hũ (mục 10).
-7. **Không đuổi khỏi bàn**: không bao giờ gửi `6021` (mục 6.11)?
-8. **Không bàn ảo, không bot chat** (game mới, không có mã sẵn; 3012 cũng TẮT)?
-9. **Ô sảnh Go88**: vá V-BM-3 (thêm ô đóng gói, `icon lobby 2`/`batmon`) — và ai cập nhật bản sao sảnh đóng gói của backend: làn này hay
-   làn sảnh?
-10. **Nhãn hũ trên ô sảnh**: để tĩnh (`jackPotDefault`) như hiện nay, hay profile gửi `jackpotConfig` cho `vgmn_99`?
-11. **Vá client** V-BM-2 (`jpl` rỗng treo 20 s) vào hàng Chờ gói?
-12. **Mức cược**: tối thiểu 1.000 (bằng phỉnh nhỏ nhất), trần 100 tr mỗi cửa mỗi người mỗi ván?
-13. **AK 77 `BatMonRoundEscrow`, RK 39 `BatMonRound`** (lead kiểm trùng lúc gộp)?
-14. **FAQ**: rỗng như 3012 (client hiện "tải thất bại")?
-15. **Chat**: luật chat socket mini của Tài Xỉu, nhịp 3 tin / 5 s theo CSV?
-16. **Admin đặt X2**: không (X2 luôn ngẫu nhiên)?
+   (mục 4)? — **Lead: 43 s (ván nổ 48 s).**
+5. **`6010` trả bằng một khung `6002`** (đủ 8 cửa, cộng dồn), không gửi khung `6010` (mục 6.2)? — **Lead: có**, theo client.
+6. **`wm` gồm vốn và gồm suất hũ** (mục 6.6); lịch sử cược không gồm suất hũ (mục 10)? — **Lead: có**, theo client.
+7. **Không đuổi khỏi bàn**: không bao giờ gửi `6021` (mục 6.11)? — **Lead: đồng ý.**
+8. **Không bàn ảo, không bot chat**? — **Lead: đồng ý.**
+9. **Ô sảnh Go88**: vá V-BM-3? — **Lead: không.** Khung `batmon` vào gói client X; làn client gửi ô thật khi bản đó phát hành; làn này chỉ
+   thêm dòng `10000` `{gid: 99, b: 0, aid: 1, J}` (mục 11).
+10. **Nhãn hũ trên ô sảnh**: để tĩnh? — **Lead: tĩnh.**
+11. **Vá client** V-BM-2 (`jpl` rỗng treo 20 s)? — **Lead: vào gói client X.** Đặc tả ở `VA-CLIENT.md` hai cổng, đã gửi lead 17/12.
+12. **Mức cược**: tối thiểu 1.000, trần 100 tr mỗi cửa mỗi người mỗi ván? — **Lead: đồng ý.**
+13. **AK 77 `BatMonRoundEscrow`, RK 39 `BatMonRound`**? — **Lead: còn trống trên main** (cuối là AK 76, RK 38); lead kiểm lại lúc gộp.
+14. **FAQ** rỗng? — **Lead: đồng ý.**
+15. **Chat** như Tài Xỉu, nhịp 3 tin / 5 s? — **Lead: đồng ý.**
+16. **Admin đặt X2**: không? — **Lead: đồng ý**; nhưng đặt kết quả 4 bánh vẫn tính đúng X2 đã rút, auto thua dùng `Worst` khi đã biết X2
+    (mục 8.3).
