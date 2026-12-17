@@ -1,7 +1,7 @@
 # Hợp đồng dây — Cào Rùa (Go88, Hitclub; gid client 15 ↔ mã chuẩn 604)
 
-Ngày: 2026-12-17 · Trạng thái: **DỰ THẢO — chờ lead duyệt** (hợp đồng, kế hoạch §16, câu hỏi §17). Cào Rùa là họ game mới, không có ở
-Sunwin; mã chuẩn **604** do lead cấp (phiếu `game-catte-caorua`, đổi từ 5004 cùng đợt với Catte 603: `docs/cong/README.md` §5).
+Ngày: 2026-12-17 · Trạng thái: **ĐÃ DUYỆT 2026-12-17** (lead "Prompt Game": hợp đồng, kế hoạch §16, các câu §17), **trừ §18 — thiết kế
+chân "nhà trả" của bàn bài chung, chờ lead duyệt trước khi viết mã phần đó** (Q1 = B1). Cào Rùa là họ game mới, không có ở Sunwin; mã chuẩn **604** do lead cấp (phiếu `game-catte-caorua`, đổi từ 5004 cùng đợt với Catte 603: `docs/cong/README.md` §5).
 
 Khung bàn chung (sảnh, vào / ra, dòng ghế, `200`, `203`, `204`, `5`, `698`, chat, lỗi, vào lại) ở [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md)
 và [`THIET-KE-BAN-CHOI.md`](THIET-KE-BAN-CHOI.md). Cào Rùa gần Mậu Binh nhất — kế `GameController`, ván bắt đầu bằng đếm ngược, không có
@@ -9,7 +9,7 @@ lượt — nên nhiều chỗ dẫn [`HOP-DONG-MAU-BINH.md`](HOP-DONG-MAU-BINH.
 
 Mục lục: 0 Tóm tắt · 1 Vận chuyển, gid, sảnh · 2 Phần của khung bàn chung · 3 Lá bài, điểm · 4 Luật · 5 `1503` · 6 `1500` · 7 `1504` ·
 8 `1502` · 9 `202` · 10 Lệnh client gửi · 11 Lá úp — ai thấy gì · 12 Tiền · 13 Thời gian · 14 Hành vi sẵn của client · 15 Hitclub khác
-gì · 16 Việc phải làm · 17 Câu hỏi cho lead
+gì · 16 Việc phải làm · 17 Câu hỏi cho lead · 18 Thiết kế B1: chân "nhà trả" của bàn bài
 
 **Nguồn.** Mã client dịch ngược, chỉ đọc: Go88 `H:\clients\go88-m1` (HEAD `cea147504`), Hitclub `H:\clients\hitclub` (HEAD `7800956ec`),
 gốc `assets/`. Mười tệp của bundle `bacay` (Go88 `T002/`, `T641/` ↔ Hitclub `T001/`, `T642/`) giống hệt nhau trừ dòng `import` (đường thư
@@ -47,7 +47,7 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
 
 1. **gid 15 ↔ 604**, chỉ dây đời B (`SimmsJsonTables`); dây Sunwin không có Cào Rùa. Bundle `bacay`, cảnh `BaCayScene` (BS:379-380).
    🔴 Ô sảnh `vgcg_15` có trong `capturedLobby` của cả hai cổng nhưng `"comingSoon": true` và **không nằm trong tab nào** ⇒ người chơi
-   không mở được từ sảnh (§1, câu Q7).
+   không mở được từ sảnh (§1). Q7: sửa ô **sau khi gói X phát hành**, một commit sảnh cho cả 603 và 604 (§16 R12).
 2. **Bốn mã riêng còn sống** (BCM:2-10; BCC:200-245): `1503` đếm ngược tới ván, `1500` chia, `1504` lật bài (hai chiều), `1502` kết ván.
    `603`–`606` là mã chép từ Mậu Binh, không bao giờ đi trên dây (§10).
 3. **Bắt đầu như Mậu Binh**: `StartPolicy.ReadyThenCountdown(1503, 7 s)` — `204` mời, `5` từ mọi ghế, `1503 {T:7000}`, chủ bàn bấm `698`
@@ -55,8 +55,9 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
 4. **Bàn 9 ghế**, 2–9 người, bộ 52 lá, mỗi người 3 lá. Mọi người góp **tiền sàn = mức bàn**. Sau khi chia **không có lượt, không cược**:
    người chơi chỉ **lật (cào)** bài của mình — thuần hình ảnh, không đổi kết quả. Hết 15 s, hoặc mọi người đã lật hết ⇒ so bài, rút thêm
    lá khi hoà, quyết toán, `1502`.
-5. **Tiền giữ theo ván** như mọi game bài đời B: khung giữ `HoldFor` lúc chia, quyết toán một giao dịch.
-6. **Thưởng J♥Q♥K♥ ×3 mức cược** (ẢNH): ai trả là câu Q1; client **tự cộng** khoản thưởng vào `mX`, `m` của `1502` — câu Q2.
+5. **Tiền giữ theo ván** như mọi game bài đời B: khung giữ `HoldFor` = **1 × b** lúc chia, quyết toán một giao dịch.
+6. **Thưởng J♥Q♥K♥ ×3 mức cược** (ẢNH): **nhà cái trả** (Q1 = B1) trong chính giao dịch quyết toán — một chân mới của bàn bài chung,
+   thiết kế ở §18. Server gửi số thật ở `1502`; client tự cộng thêm thì vá ở client, mục "Chờ gói" (Q2 = W-a, §8).
 7. Không ẩn danh (BaCay không đặt `isGameAnDanh`; chỉ Catte, Mậu Binh, Phỏm, Sâm, Tiến Lên đặt [ĐO: grep]); không hũ; không lịch sử
    trong bàn; chat đi khung chung, câu chat mẫu do client tự có (BCC:1294-1296).
 
@@ -70,7 +71,11 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
 - **Ô sảnh.** Server dựng sảnh từ `capturedLobby` (`docs/cong/THIET-KE-SANH-DOI-B.md` §2). Ô `vgcg_15` ("Cao Rua", scene `BaCayScene`,
   icon `37`) có ở `lobbyInfo` của cả hai tệp bắt, `"comingSoon": true`, và **không có trong `sortLobby`** [ĐO: duyệt JSON 2026-12-17].
   Bấm một ô `comingSoon` ⇒ popup "sắp ra mắt", không mở game (LGLH:112-115). Hitclub còn thiếu frame `37` trong atlas sảnh
-  (`docs/cong/hitclub/VA-CLIENT.md`, mục ô mặc định). Mở ô là việc của sảnh chung, không phải của làn này ⇒ câu Q7.
+  (`docs/cong/hitclub/VA-CLIENT.md`, mục ô mặc định). **Q7 (lead 2026-12-17)**: sửa sau khi gói X phát hành (gói X đang giữ hai commit
+  sửa `SimmsJsonLobby`) — làn làm MỘT commit sảnh theo cơ chế "ô sửa có chủ đích": `comingSoon` false, vào tab; ảnh thiếu ở Hitclub đi
+  bằng ô mặc định có tên (`HitclubReleaseDrawsDefaultTile` bật cùng gói X); kèm bài test sảnh và `lobby_art_check` (§16 R12). Ô Catte
+  `vgcg_18` không vướng gì [ĐO 2026-12-17]: `comingSoon` false, có trong cả sáu tab ở hai cổng, không trong `gameremove` hay
+  `lsCommingSoon`, không trong `ArtMissing` của cổng nào (`SimmsJsonLobby.cs` :127-128, :143-145).
 - **Danh sách bàn** (RC:99-102: icon `37`, `avtiveTab` tắt hết — không phải danh sách chống quay, như Liêng):
   - client lấy các dòng server gửi, rồi tự thêm một dòng "tạo bàn" (`rid` −1, `uC` 0, `Mu` 9) cho mỗi mức cược mà mọi dòng của nó đều
     có người (TLRN:173-175 → `createEmtyRoom` :299-340, `Mu = 9` ở :335-337);
@@ -137,17 +142,19 @@ Không có `699` (không mua chip: tiền giữ theo ván), không `315`.
 - Nhiều ghế **cùng hạng cao nhất** (cùng điểm, hoặc cùng Ba Tây) ⇒ **vòng rút thêm**: mỗi ghế còn hoà rút một lá (thứ tự chia); so **riêng
   lá vừa rút** theo K=Q=J=10 < A < 2 < … < 9 (= `getScoreOfCard`); ai cao nhất một mình thắng; còn hoà thì thêm một vòng cho đúng những
   ghế đó [ĐỊNH NGHĨA: ẢNH chỉ nói "rút thêm 1 lá"; client nhận nhiều vòng — `acps` là mảng các vòng, mỗi vòng 5 s, BCC:796-806].
-- Bộ bài không đủ cho mọi ghế còn hoà ở một vòng (9 người × 3 = 27 lá, còn ≥ 25 lá: cần chuỗi hoà rất dài) [ĐỊNH NGHĨA, Q4] ⇒ các ghế đó
-  **chia đều** tiền sàn của những người thua; phần lẻ (đơn vị xu) về ghế còn hoà đứng đầu theo thứ tự chia — không đồng nào bốc hơi.
+- Bộ bài không đủ cho mọi ghế còn hoà ở một vòng (9 người × 3 = 27 lá, còn ≥ 25 lá: cần chuỗi hoà rất dài) [ĐỊNH NGHĨA, Q4 duyệt] ⇒
+  các ghế đó **chia đều** tiền sàn của những người thua, sau phế; phần lẻ (đơn vị xu) về ghế còn hoà đứng đầu theo thứ tự chia — không
+  đồng nào bốc hơi. Ghế đứng đầu đó trả cả phế (`RakePaid`; khung cho game tự chỉ ghế trả phế).
 
 ### 4.4 Tiền của ván
 
 - Người thắng ăn tiền sàn của mọi người còn lại: mỗi người thua **−b**; người thắng **+(n − 1) × b − phế**.
-- Phế: 200 phần vạn (2 %) của khoản người thắng thu, làm tròn xuống, như mọi game bài đời B [ĐỊNH NGHĨA, Q5].
+- Phế: 200 phần vạn (2 %) của khoản người thắng thu (`Collected` = tiền sàn của người thua), làm tròn xuống, như mọi game bài đời B
+  [ĐỊNH NGHĨA, Q5 duyệt].
 - **Thưởng J♥Q♥K♥**: ghế được chia đúng ba lá 43, 47, 51 nhận **3 × b**, thắng hay thua ván ("nhận thưởng ngay"). Bộ này là duy nhất
-  trong bộ bài ⇒ mỗi ván nhiều nhất một ghế. Ai trả: câu **Q1** — đề xuất **B2**: các ghế được chia còn lại cùng trả đúng 3 × b, chia đều
-  theo số nguyên; phần lẻ mỗi ghế thêm 1 xu, lần lượt từ ghế ngay sau người nhận theo thứ tự chia. Thưởng không chịu phế.
-- Lỗ nhiều nhất của một ghế (B2): tiền sàn + phần thưởng phải góp; hai người ⇒ **4 × b** ⇒ `HoldFor` = 4 × b mọi số người (§12).
+  trong bộ bài ⇒ mỗi ván nhiều nhất một ghế. **Nhà cái trả** (Q1 = B1): `house_capital` −3 × b trong chính giao dịch quyết toán (§18);
+  thưởng nằm trong `Net` của ghế nhận, không nằm trong `Collected` ⇒ không chịu phế. Người nhận mà thua ván: ròng −b + 3 × b = **+2 × b**.
+- Lỗ nhiều nhất của một ghế: tiền sàn ⇒ `HoldFor` = **1 × b**, mọi số người (§12) — khớp Go88 thật (8 bàn hệ thống `mM` = `b` [ĐO HĐC §1]).
 
 ### 4.5 Lật bài
 
@@ -225,7 +232,10 @@ Mọi ghế được chia đã công khai đủ 3 lá ⇒ ván kết sau **1 s**
 - 🔴 **Thưởng J♥Q♥K♥ do client tự cộng.** Ghế nào trang đã vẽ hiệu ứng "+b×3" TRƯỚC khi nhận `1502` thì `mX += b×3` và `m += b×3` (:781-790).
   Cờ bật khi: người khác công khai đủ bộ qua `1504` (§7.3); chính mình lật đủ ba lá bằng tay (`flipAllCard` → `showAnim3TayOfMe` :979-990 →
   `addScoreUI` :930-978 vẽ hiệu ứng ở :961). Trang bật "Tự động lật" thì **không** vẽ hiệu ứng cho chính mình trước `1502` (đường tự lật
-  không gọi `flipAllCard`). ⇒ Server gửi số thật thì có trang cộng thêm 3 × b; gửi số trừ thưởng thì có trang thiếu 3 × b. Câu **Q2**.
+  không gọi `flipAllCard`). ⇒ Server gửi số thật thì có trang cộng thêm 3 × b; gửi số trừ thưởng thì có trang thiếu 3 × b.
+- **Q2 = W-a (lead 2026-12-17)**: server gửi **số thật** (`mX` = ròng gồm thưởng, `m` = số dư sau quyết toán). Vá client "Chờ gói" ở
+  `docs/cong/go88/VA-CLIENT.md` và `docs/cong/hitclub/VA-CLIENT.md`: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng "+b×3". Chưa vá: trang đã
+  vẽ hiệu ứng trước `1502` thấy số dư **dư 3 × b tới ván sau** (khung `202` / `5` kế tiếp mang số thật), khoảng 1/22.100 tay.
 - Nhịp client (:796-806): không hoà — `showResult` ở 0, 4 s sau `showResultTable` (tiền, chip về người thắng), 1 s sau
   `handlePendingPlayers` (về chờ); mỗi vòng rút thêm +5 s (`showResultExtraTime` :1109-1140, lá rút lật và hiện điểm riêng).
 
@@ -270,12 +280,13 @@ khác ⇒ đỏ.
 
 ## 12. Tiền
 
-- **Giữ theo ván**: lúc chia khung giữ `HoldFor(b, n)` mỗi ghế; quyết toán cả ván một giao dịch (`RoundEnd`: Σ ròng + phế = 0, không ghế
-  nào âm quá phần giữ; `Collected` = tiền sàn người thua trả người thắng, không gồm thưởng). Ghế số dư dưới phần giữ không được chia (khung).
-- Phần giữ theo Q1: **B2 ⇒ 4 × b** (hai người, người kia có J♥Q♥K♥: tiền sàn + cả 3 × b); B1 ⇒ 1 × b. `mM` của dòng `300` = phần giữ.
+- **Giữ theo ván**: lúc chia khung giữ `HoldFor(b, n)` = **b** mỗi ghế; quyết toán cả ván một giao dịch (`RoundEnd`: Σ ròng + phế =
+  **khoản nhà trả** — 3 × b khi có J♥Q♥K♥, 0 còn lại; không ghế nào âm quá phần giữ; `Collected` = tiền sàn người thua trả người thắng,
+  không gồm thưởng). Ghế số dư dưới phần giữ không được chia (khung). `mM` của dòng `300` = b.
 - Ghế được chia **không rời bàn giữa ván** (`MayLeave` = false): bấm thoát lúc đang chơi thì client tự hẹn rời cuối ván (HĐC §5.9 d).
-- Sổ cái, tài khoản, kiểu tham chiếu: của bàn bài chung (V013) **nếu Q1 = B2**. Không bộ đối soát riêng: `CardTablesReconciliation` phủ mọi
-  ván theo `game.card_game` — chứng minh bằng đột biến như Catte Q10.
+- Sổ cái, tài khoản, kiểu tham chiếu: của bàn bài chung (V013), cộng chân nhà trả của §18 (tài khoản `house_capital` sẵn có, không AK,
+  không RK mới). Không bộ đối soát riêng: `CardTablesReconciliation` (mở rộng ở §18) phủ mọi ván theo `game.card_game` — chứng minh bằng
+  đột biến như Catte Q10.
 - Số trên dây ≤ 2^53 − 1: mức lớn nhất 50.000 (Q3) × 8 người thua + thưởng = 550.000.
 
 ## 13. Thời gian
@@ -294,7 +305,7 @@ khác ⇒ đỏ.
 
 - Vào lại giữa pha lật: lá người khác đã công khai hiện úp tới `1502` (§9).
 - Trang người xem (VIEWING) không chạy `showResult` ⇒ không thấy bảng điểm của ai (`showResult` chỉ vẽ khi PLAYING, :863-929).
-- Thưởng J♥Q♥K♥ cộng hai lần hoặc thiếu (§8, Q2).
+- Thưởng J♥Q♥K♥ cộng hai lần ở trang đã vẽ hiệu ứng, tới khi vá client "Chờ gói" (§8, Q2 = W-a).
 - Chip trên bàn chỉ vẽ được 8 mức (CCR:138-195: 100, 500, 1.000, 2.000, 5.000, 10.000, 20.000, 50.000); mức khác không có chip (Q3). Mức
   2.000 vẽ 100 + 500 + 500 (:150-154) — chỉ hình.
 - Bộ đếm "không tương tác" tự rời bàn (`configCaoRua`, :161-171; `_soVanKhongThaoTac` 3 ván) là của client; server không gửi
@@ -308,50 +319,137 @@ khác ⇒ đỏ.
 
 ## 16. Việc phải làm
 
-**Họ mới `CaoRua`** (một bản ⇒ mã ở tầng họ, `CLAUDE.md` §2; lý do chọn tên ở Q9). Migration SQL **V761** (dải làn V760–V769; Catte giữ
-V760), EF **20261222110000**. PG test: container `game-catte-pg`, cổng 55502, `-m 2g`. Mỗi bước một commit (tiếng Anh). Thứ tự và khuôn
-như Catte C0–C11.
+**Họ mới `CaoRua`** (một bản ⇒ mã ở tầng họ, `CLAUDE.md` §2; Q9 duyệt). Migration SQL **V761–V763** (dải làn V760–V769; Catte giữ V760):
+V761 chân nhà trả (chung), V762 xác nhận ràng buộc của V761 (giao dịch riêng, khuôn V059), V763 Cào Rùa; EF **20261222110000**,
+**…120000**, **…130000**. PG test: container `game-catte-pg`, cổng 55502, `-m 2g`. Mỗi bước một commit (tiếng Anh). Thứ tự và khuôn như
+Catte C0–C11. **Trình tự (lead 2026-12-17)**: R0 thiết kế B1 (§18) → lead duyệt → H1–H3; R1, R2 làm song song trong lúc chờ. Phần chung
+(H1–H3) ở commit riêng, để lead soát độc lập trước khi gộp.
 
 | # | Bước | Verify | Đột biến |
 |---|---|---|---|
-| R0 | Hợp đồng này; dòng 604 ở `docs/cong/README.md` §5; dòng thuật ngữ cuối `docs/THUAT-NGU.md` (cùng commit mã đầu tiên) | `python -B tools/doc_refs.py` sạch | — |
-| R1 | Luật thuần `backend/src/Games.CaoRua` + `tests/Games.CaoRua.Tests`: chấm điểm (công thức §3), hạng, rút thêm nhiều vòng, chia đều khi cạn bộ, thưởng J♥Q♥K♥ (Q1), phế, `MaximumLoss`; ghi ván (bộ bài, lá công khai) | bài kiểm từng luật §4; so bộ chấm với `getTotalScore` / `getScoreOfCard` trên cả 22.100 tay ba lá và 52 lá đơn; chạy ngẫu nhiên hàng vạn ván (Σ = 0, lỗ ≤ phần giữ, đúng một người thắng hoặc chia đều) | 10 tính là "tây" ⇒ đỏ; bù (0) cao nhất ⇒ đỏ; rút thêm cộng dồn lá các vòng ⇒ đỏ; phần lẻ của thưởng rơi mất 1 xu ⇒ đỏ; phần giữ 3 × b ⇒ `MaximumLossTests` đỏ |
+| R0 | Hợp đồng này + thiết kế §18; dòng 604 ở `docs/cong/README.md` §5; dòng thuật ngữ cuối `docs/THUAT-NGU.md` (cùng commit mã đầu tiên) | `python -B tools/doc_refs.py` sạch | — |
+| H1 | **Chân nhà trả, phần khung + kho** (§18.4 mục 1–6): seam `RoundEnd.HousePaid`, `TableRules.HouseBonusStakes`, `SettleRequest.HousePaid` (bản đóng băng sửa cùng commit), `CheckEnd`, phanh, bút toán, khoá, ý định; SQL V761 + V762; EF | §18.6: mọi bài bàn bài có sẵn xanh KHÔNG sửa; bài mới khung + PG | §18.7 |
+| H2 | **Chân nhà trả, đối soát + admin** (§18.4 mục 7, 9) | §18.6 đối soát, nén | §18.7 |
+| H3 | Sổ tay: `docs/THIET-KE-P6.md` §5.6 trỏ về §18; dòng thuật ngữ | `doc_refs` sạch | — |
+| R1 | Luật thuần `backend/src/Games.CaoRua` + `tests/Games.CaoRua.Tests`: chấm điểm (công thức §3), hạng, rút thêm nhiều vòng, chia đều khi cạn bộ, thưởng J♥Q♥K♥ do nhà trả (B1: `HousePaid` = 3 × b, trong `Net` người nhận), phế, `MaximumLoss` = b; ghi ván (bộ bài, lá công khai) | bài kiểm từng luật §4; so bộ chấm với `getTotalScore` / `getScoreOfCard` trên cả 22.100 tay ba lá và 52 lá đơn; chạy ngẫu nhiên hàng vạn ván (Σ ròng + phế = nhà trả, nhà trả ∈ {0, 3 × b}, lỗ ≤ b, đúng một người thắng hoặc chia đều) | 10 tính là "tây" ⇒ đỏ; bù (0) cao nhất ⇒ đỏ; rút thêm cộng dồn lá các vòng ⇒ đỏ; bỏ thưởng ⇒ đỏ; phần lẻ khi chia đều rơi mất 1 xu ⇒ đỏ |
 | R2 | Khung dây `Platform.Protocol/CaoRua` (`CaoRuaWire`, `CaoRuaFrames`): `1503`, `1500` (có / không bài), `1504`, `1502`, `202` ba dạng | bài vàng từng khung; tên ô đúng từng ký tự (thuộc tính tường minh) | `acps[k][i].cs` thành mảng ⇒ đỏ; `acps` vắng khi không hoà ⇒ đỏ; dòng mình ở `202 re` thiếu `rr` ⇒ đỏ |
 | R3 | Khối host `Platform.GameHost/Games/CaoRua`: `CaoRuaGame` (`ITableGame`, `ISteerableDeal`), `CaoRuaRound`, `CaoRuaClock`, `CaoRuaWords`, `CaoRuaFrameTypes`; `ReadyThenCountdown(1503, 7 s)`, `EveryStake`, bàn 9 ghế, 8 mức (Q3); `CaoRuaModule` trong `CardTableModules`; `new(15, 604)` trong `SimmsJsonTables` | bài vòng đời ván (như `MauBinhGameTests`): `1504` lá mới / lá cũ im lặng / mã lạ bị từ chối, kết sớm khi mọi ghế lật đủ, kết khi hết giờ, đồng hồ cũ không đổi gì, vào lại thấy đúng §9, mọi lệnh là bước hoặc lời từ chối | `1504` gửi lại lá cũ ⇒ bài "im lặng" đỏ; bỏ kết sớm ⇒ đỏ |
 | R4 | Chốt lộ bài ở bàn thật (như `CatteTableRunTests`): mọi khung tới mỗi socket | đếm khung đã quét > 0 và có mặt một lá biết trước của chính ghế | ba đột biến §11 |
-| R5 | Migration V761: `game.game_switch` (604, **đóng**) rồi `game.card_game` (604), khuôn V760; EF `20261222110000_CaoRuaTable` (+ `.Designer.cs`); sửa `GameSwitchTests` (`BaseStreamSwitches` +1 — 53 hoặc 54 tuỳ thứ tự gộp với Bát Môn), `LiveMigrationTests`; dòng `docs/README.md` §3 | test migration xanh; `doc_refs` thấy công tắc 604 có dòng | công tắc mở ⇒ `GameSwitchTests` đỏ |
-| R6 | PG thật (host Hitclub): ván thường, ván hoà có rút thêm, ván J♥Q♥K♥ (lái bài) — quyết toán đúng §4.4 trên sổ; `CardTablesReconciliation` sạch | `COUNT` / tổng trên `ledger.*` khớp bảng tiền; bộ đối soát chạy trên ván 604 (đếm > 0) | lệch ròng 1 xu ⇒ khung `CheckEnd` từ chối; trả thừa 1 xu cho người thắng ⇒ đối soát đỏ |
+| R5 | Migration V763: `game.game_switch` (604, **đóng**) rồi `game.card_game` (604, `house_bonus_stakes` 3), khuôn V760; EF `20261222130000_CaoRuaTable` (+ `.Designer.cs`); sửa `GameSwitchTests` (`BaseStreamSwitches` +1 theo thứ tự gộp — Bát Môn gộp trước ⇒ 53), `LiveMigrationTests`; dòng `docs/README.md` §3 | test migration xanh; `doc_refs` thấy công tắc 604 có dòng; `house_bonus_stakes` của 604 = `CaoRuaGame.Rules.HouseBonusStakes` | công tắc mở ⇒ `GameSwitchTests` đỏ; 604 ghi 2 ⇒ bài khớp cap đỏ |
+| R6 | PG thật (host Hitclub): ván thường, ván hoà có rút thêm, ván J♥Q♥K♥ (lái bài) — quyết toán đúng §4.4 trên sổ, `house_capital` −3 × b đúng ván thưởng; `CardTablesReconciliation` sạch | `COUNT` / tổng trên `ledger.*` khớp bảng tiền; bộ đối soát chạy trên ván 604 (đếm > 0, có ván `house_paid` > 0) | lệch ròng 1 xu ⇒ khung `CheckEnd` từ chối; trả thừa 1 xu cho người thắng ⇒ đối soát đỏ |
 | R7 | Bot: `CaoRuaBotGame` + `CaoRuaBotPlayer` (`See`) — sẵn sàng theo `204`, lật bài theo nhịp người (kéo từng lá hoặc lật tất cả, 3–10 s sau chia). Không não "Siêu cao thủ": ván không có quyết định nào (Q8). "Nhả" và ván thường đi qua lái chia: `ISteerableDeal.Strength` = kết cục thật của ghế (thắng trước, kể cả các vòng rút thêm; rồi hạng) | ván toàn bot ở bàn thật chạy hết, 0 lời từ chối, 0 nước máy; `Strength` cao nhất một mình đúng là người thắng trên hàng vạn bộ; `TopNotAmong` / `Biased` đưa người thắng đúng nơi | `Strength` bỏ vòng rút thêm ⇒ bài "người thắng một mình" đỏ |
 | R8 | Admin: `CardReplays` (phát lại 604 theo luật Cào Rùa: chia, lật, rút thêm, quyết toán), `CardDealAdmin.NamedHands[604]` (`three_faces` = Ba Tây, `jqk_hearts`), tên bước ("Lật"), `CARD_GAMES[604] = 'Cào Rùa'` | `CardReplayCaoRuaTests`; trang "Game bài" lọc được 604 | phát lại sai luật ⇒ đỏ |
 | R9 | Golden Composition ghi lại (commit riêng) | `*Composition*` của GameHost.Tests và Api.Tests xanh | — |
-| R10 | e2e `genb-local` (gid 15, `e2e/genb-caorua-wire.mjs`, không trình duyệt): bàn 9 ghế qua `308` `Mu:9`, ba người thật (bot tắt như Catte (a)); `204` → `5` → `1503` → `698` → `1500`; một người kéo từng lá rồi "Lật tất cả" (người khác chỉ nhận lá mới), một người lật cả ba, một người không lật (ván kết khi hết giờ); một mã lạ bị từ chối, sổ không đổi; vào lại giữa pha lật (`202 re:true`, `cs` 3 lá, `rr` 3); một ván admin set `named:jqk_hearts` (thưởng trả đúng Q1); kiểm số dư và sổ, cả hai cổng | kịch bản PASS cả hai cổng, đối soát của worker sạch | `1504` mang cả tay ⇒ đỏ đúng bước |
-| R11 | `docs/NHAT-KY.md`, báo lead: bảng commit, số bài, đột biến, golden, migration | — | — |
+| R10 | e2e `genb-local` (gid 15, `e2e/genb-caorua-wire.mjs`, không trình duyệt): bàn 9 ghế qua `308` `Mu:9`, ba người thật (bot tắt như Catte (a)); `204` → `5` → `1503` → `698` → `1500`; một người kéo từng lá rồi "Lật tất cả" (người khác chỉ nhận lá mới), một người lật cả ba, một người không lật (ván kết khi hết giờ); một mã lạ bị từ chối, sổ không đổi; vào lại giữa pha lật (`202 re:true`, `cs` 3 lá, `rr` 3); một ván admin set `named:jqk_hearts` (nhà trả 3 × b: `house_capital` giảm đúng, `1502` mang số thật); kiểm số dư và sổ, cả hai cổng | kịch bản PASS cả hai cổng, đối soát của worker sạch | `1504` mang cả tay ⇒ đỏ đúng bước |
+| R11 | `docs/NHAT-KY.md`, báo lead: bảng commit, số bài, đột biến, golden, migration; mục "Chờ gói" W-a ở `VA-CLIENT.md` hai cổng | — | — |
+| R12 | **Sau khi gói X phát hành** (Q7): một commit sảnh cho 603 + 604 theo cơ chế "ô sửa có chủ đích" (`SimmsJsonLobby`), bài test sảnh, `lobby_art_check` | bài sảnh xanh; ô 604 có trong tab ở cả hai cổng | bỏ ô khỏi tab ⇒ bài sảnh đỏ |
 
 Chạy kiểm: build `dotnet build Platform.slnx --no-incremental -nodeReuse:false`, rồi `dotnet test --project tests/<P> --no-build --
 --filter-class "*CaoRua*"` + Architecture + Composition + `*Reconcil*` + test migration.
 
-Không đổi khung bàn chung, trừ khi Q1 chọn B1 (xem đó).
+Khung bàn chung đổi đúng một chỗ: chân nhà trả (§18, H1–H3).
 
-## 17. Câu hỏi cho lead
+## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
-**Cần quyết trước khi viết mã:**
-
-| # | Câu hỏi | Đề xuất |
+| # | Câu hỏi | Quyết định |
 |---|---|---|
-| Q1 | **Ai trả thưởng J♥Q♥K♥ (3 × b)?** ẢNH chỉ ghi "nhận thưởng ngay x3 mức cược". **B2**: các ghế được chia còn lại cùng trả đúng 3 × b (§4.4); phần giữ 4 × b; không đổi gì ở khung, sổ, đối soát. **B1**: nhà cái trả từ một tài khoản có tên — khớp Go88 thật (8 bàn hệ thống `mM` = `b`, tức người thua chỉ mất tiền sàn [ĐO HĐC §1]), phần giữ 1 × b; nhưng phải mở `RoundEnd` cho một chân nhà cái (hiện Σ ròng + phế = 0), sửa kho quyết toán bàn bài, bộ đối soát, có thể thêm kiểu tài khoản — đường tiền của bàn chung, mọi game bài chạy qua | **B2** |
-| Q2 | **`mX`, `m` của `1502` cho người nhận thưởng?** Client tự cộng 3 × b khi đã vẽ hiệu ứng trước `1502` (§8). **W-a**: gửi số thật, và viết mục "Chờ gói" ở `VA-CLIENT.md` hai cổng: bỏ hai phép cộng BCC:781-790 (hiệu ứng "+b×3" giữ nguyên). Trước khi vá: trang đã vẽ hiệu ứng thấy dư 3 × b tới ván sau. **W-b**: không vá client; gửi số trừ thưởng nếu ghế đó đã công khai đủ ba lá trước khi kết ván (server biết qua `1504`), không thì số thật. Lệch còn lại: trang của chính người nhận bật "Tự động lật" thấy thiếu 3 × b tới ván sau. Bộ J♥Q♥K♥ ~1/22.100 tay | **W-a** |
-| Q3 | **Mức cược?** 8 mức của bảng chip client (100 … 50.000; Go88 thật cũng đúng 8 mức này [ĐO HĐC §1]) hay 15 mức như Catte / Tiến Lên (mức ngoài 8 số không vẽ chip) | **8 mức** |
-| Q7 | **Ô sảnh `vgcg_15`**: `comingSoon` và ngoài mọi tab ở cả hai cổng ⇒ mở công tắc 604 vẫn không ai vào được từ sảnh. (a) Thêm vào danh sách "ô sửa có chủ đích" của sảnh (`comingSoon` false + một tab; Hitclub thiếu ảnh `37`) — việc của sảnh chung, ai làm? (b) Để nguyên tới khi chủ muốn mở | hỏi lead |
+| Q1 | Ai trả thưởng J♥Q♥K♥ (3 × b)? | **B1 — nhà cái trả.** Lý do của lead: B2 bắt giữ 4 × b ở MỌI ván để trả một sự kiện 1/22.100; người có số dư từ b tới 4b bị chặn ở mọi ván, khác hẳn Go88 thật (bàn `mM` = b, người thua chỉ mất tiền sàn). B1 khớp bản thật, giữ 1 × b; chủ muốn "giống real nhất". Vì B1 chạm đường tiền chung của mọi game bài: **thiết kế trước (§18), lead duyệt rồi mới viết mã**; test và đột biến tối thiểu như §18.6–18.7; lead cho soát độc lập phần chung trước khi gộp |
+| Q2 | `mX`, `m` của `1502` cho người nhận thưởng? | **W-a.** Server gửi số thật; vá "Chờ gói" ở `VA-CLIENT.md` hai cổng: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng. Ghi rõ hệ quả khi chưa vá (§8) |
+| Q3 | Mức cược? | **8 mức** theo bảng chip client (100 … 50.000), khớp Go88 thật |
+| Q7 | Ô sảnh `vgcg_15` | **Sửa, nhưng sau khi gói X phát hành** (gói X giữ hai commit server sửa `SimmsJsonLobby`; làm bây giờ sẽ đè nhau). Ngay bây giờ: báo ô `vgcg_18` có cùng vấn đề không — đã báo: không (§1). Sau gói X: MỘT commit sảnh cho 603 + 604 (§16 R12) |
+| Q4 | Rút thêm, cạn bộ | Duyệt: so riêng lá vừa rút; cạn bộ thì chia đều (§4.3) |
+| Q5 | Phế | Duyệt: 2 % tiền sàn người thắng thu; thưởng không chịu phế |
+| Q6 | Thời gian | Duyệt: 7 / 15 / kết sớm 1 / 6,5 + 5N s (§13) |
+| Q8 | Bot | Duyệt: chỉ nhịp sẵn sàng / lật; nhả qua lái chia, `Strength` = kết cục thật; không dòng `card_bot_settings` |
+| Q9 | Tên họ | Duyệt: **`CaoRua`** |
+| Q10 | Danh sách | Duyệt: `EveryStake`, chỉ bàn 9 ghế |
+| Q11 | `1504` | Duyệt: chỉ lá mới; không mã mới thì im lặng; mã lạ thì từ chối |
+| Q12 | `202` pha kết quả | Duyệt: `gS` 5 + `fi` (`acps` rỗng) |
 
-**Xác nhận đề xuất** (làm theo nếu lead không nói khác):
+Số: V761 + EF 20261222110000 đúng dải (§16 dùng V761–V763, EF …110000–…130000, cùng dải). `BaseStreamSwitches` theo thứ tự gộp (Bát Môn gộp
+trước).
 
-| # | Câu hỏi | Đề xuất |
-|---|---|---|
-| Q4 | Rút thêm: mỗi vòng so riêng lá vừa rút, hoà thì thêm vòng; cạn bộ thì chia đều, phần lẻ về ghế đứng đầu theo thứ tự chia (§4.3) | như §4.3 |
-| Q5 | Phế 2 % tiền sàn người thắng thu; thưởng không chịu phế | như mọi game bài |
-| Q6 | Thời gian: đếm ngược 7 s; pha lật 15 s; kết sớm 1 s sau khi mọi ghế lật đủ; pha kết quả 6,5 + 5N s (§13) | như §13 |
-| Q8 | Bot không có não "Siêu cao thủ" (ván không có quyết định), chỉ có nhịp sẵn sàng / lật; nhả và ván thường qua lái chia (`Strength` = kết cục thật). Không dòng `card_bot_settings` (như Catte (a)) | như đề xuất |
-| Q9 | Tên họ **`CaoRua`** (không `BaCay`): §2 cho dùng tên riêng của game; tên người chơi thấy là "Cào Rùa" (PIJR:73, BCC:1291-1293, ô sảnh "Cao Rua", `configCaoRua`, `ChipCaoRua`, `ParticleCaoRua`). "Ba Cây" là tên chung của cả một nhóm game ba lá, trong đó có bản cầm cái của hệ cũ (36 lá, 10 là cao nhất, chương) — đặt `BaCay` dễ hiểu nhầm là bản đó. Tên trên dây giữ nguyên của client (`BACAY`, `bacay`, `BaCayScene`) | `CaoRua` |
-| Q10 | Danh sách `EveryStake`, chỉ bàn 9 ghế; `307` không `b`/`Mu` theo mặc định của khung | như §1 |
-| Q11 | `1504`: chỉ lá mới, gửi cả bàn; không mã mới thì im lặng; mã lạ thì từ chối. Không gửi thêm `1504` sau `202` vào lại (cần mở `ViewOf`) | như §7, §9 |
-| Q12 | `202` pha kết quả: `gS` 5 + `fi` (`acps` rỗng), như Mậu Binh | như §9 |
+## 18. Thiết kế B1 — chân "nhà trả" của bàn bài [CHỜ LEAD DUYỆT]
+
+Mục tiêu: một ván bàn bài **giữ theo ván** nhận được tiền nhà cái trong **chính giao dịch quyết toán** — Cào Rùa: thưởng J♥Q♥K♥ 3 × b.
+Mọi game bài khác **không đổi hành vi, không đổi số, không đổi chuỗi ý định** (khoá chống trùng so nội dung). Không thêm loại tài khoản,
+không thêm loại tham chiếu, không thêm loại giao dịch. Tên trong mã (dòng thuật ngữ mới cùng commit H1): **`HousePaid`** — khoản nhà cái trả
+vào một ván; **`HouseBonusStakes`** — trần của khoản đó ở một game, tính bằng số mức cược của bàn.
+
+### 18.1 Bất biến
+
+| # | Bất biến | Trước | Chặn ở |
+|---|---|---|---|
+| I1 | **Σ ròng + phế = khoản nhà trả** | Σ ròng + phế = 0 | khung `CheckEnd`, phanh của kho, đối soát; và tổng bút toán = 0 của sổ (ràng buộc hoãn tới `COMMIT`, §3.2 quy tắc 7) |
+| I2 | 0 ≤ nhà trả ≤ `HouseBonusStakes` × mức bàn; `HouseBonusStakes` = 0 ở mọi game trừ 604 (= 3) ⇒ ở mọi game khác nhà trả = 0 và I1 về đúng bất biến cũ | — | khung, phanh, trigger DB, đối soát |
+| I3 | Nhà trả ≠ 0 chỉ ở ván **đã quyết toán** của mô hình **giữ theo ván**: ví bàn (Liêng, Poker, Xì Tố) không có chân nhà | — | `CHECK` trên dòng ván, phanh của ví bàn, đối soát |
+| I4 | Không đổi: ròng ≥ −phần giữ; `Collected` (gốc phế) không gồm thưởng; phế ≤ ⌊`Collected` × `rake_bp` / 10.000⌋ ⇒ thưởng không chịu phế | như cũ | như cũ |
+| I5 | Bút toán của quyết toán: mỗi ghế table stack −hold, main +(hold + ròng); pending phế +phế; **`house_capital` −nhà trả** (chỉ khi > 0). Tổng: −Σhold + Σhold + Σròng + phế − nhà trả = 0 ⇔ I1 | không có chân nhà | sổ cái; đối soát từng tài khoản |
+
+### 18.2 Tài khoản
+
+- **`house_capital`** (kind 31): đã có từ V002 — singleton, id `8000000000000031`, `allow_negative` true (V002:107, :159) — vốn nhà của mọi
+  game nhà cái (Bắn Cá `BanCaSessionStore.cs:190`, Aviator `AviatorRoundStore.cs:704`, hũ Live). Loại khai báo tường minh (§3.1 quy tắc 5),
+  thuộc `OwnClaims` của bộ đối soát (`LedgerReconciler.cs:207-212`). **Không AK mới, không RK mới**: giao dịch vẫn là `Settle` (21) tham
+  chiếu `TableRound` (RK 3).
+- Được âm ⇒ thưởng không bao giờ bị từ chối vì nhà hết vốn: ván đã chơi đúng luật, từ chối nghĩa là huỷ một ván đúng — không có đường đó.
+
+### 18.3 Một giao dịch, thứ tự khoá
+
+- Vẫn **một** giao dịch sổ cái `PostWithinLockedAsync` (`CardTableStore.Money.cs:570-578`), khoá tăng dần theo `account_id`
+  (`PostgresLedger.cs:223`: `Distinct().Order()`).
+- Id: tài khoản ghế (id thường) < pending phế (7e15 + 3200 + shard, V013:44-57) < `house_capital` (8e15 + 31) ⇒ `house_capital` khoá
+  **cuối cùng**, giữ ngắn nhất.
+- Chỉ khoá `house_capital` **khi nhà trả > 0** — như pending phế chỉ khoá khi phế > 0 (`CardTableStore.Money.cs:564-568`). Ván không
+  thưởng của Cào Rùa (≈ 22.099/22.100) và mọi ván của game khác **không chạm** hàng `house_capital` (hàng nóng của mọi game nhà cái).
+
+### 18.4 Mọi chỗ chạm
+
+| # | Chỗ | Đổi | Mọi game khác |
+|---|---|---|---|
+| 1 | `Platform.GameHost/Tables/Abstractions/TableGame.cs` — **seam đóng băng 2** (`FrozenSeamsTests`) | `RoundEnd` (:404) thêm `long HousePaid = 0`, tham số cuối; `TableRules` (:89) thêm `int HouseBonusStakes = 0`, tham số cuối. `TableGame.frozen.txt` lên REVISION 6, **cùng commit** (luật của bản đóng băng) | không sửa dòng nào: mặc định 0 |
+| 2 | `Platform.GameHost/Tables/TableActor.Round.cs` | `CheckEnd` (:801-834): `sum + rake == HousePaid` thay `== 0`; `HousePaid < 0` hoặc `> HouseBonusStakes × stake` (Int128) ⇒ ném. `SettleAsync` (:1023-1030) truyền `end.HousePaid` | cùng phép kiểm, với 0 |
+| 3 | `Platform.Infrastructure/Tables/TableStoreContract.cs` — **seam đóng băng 1** | `SettleRequest` (:748) thêm `long HousePaid = 0`, tham số cuối; `TableStoreContract.frozen.txt` sửa cùng commit | mặc định 0 |
+| 4 | `CardTableStore.Money.cs` | `ReadRoundAsync` (:1203-1245): đọc thêm trần `r.stake × g.house_bonus_stakes` (nối `game.card_game`) vào `RoundFacts`. `toLock` (:564-568): + `house_capital` khi `HousePaid` > 0. `SettlementBrake` (:700-753): `nets + rake == HousePaid`; `HousePaid` ngoài [0, trần] ⇒ phanh. `SettleWorkAsync` (:657-667): + bút toán (`house_capital`, −`HousePaid`) khi > 0. `SettleSql` (:674-694): ghi `house_paid`. `SettleIntent` (:764-778): nối `\|house {HousePaid}` **chỉ khi > 0** | chuỗi ý định giữ nguyên từng byte; không khoá thêm; bút toán như cũ |
+| 5 | `CardTableStore.Stack.cs` | `StackSettlementBrake` (:660): `HousePaid` ≠ 0 ⇒ phanh | ví bàn như cũ |
+| 6 | **SQL V761** (sống bên cạnh game, khuôn V050) | `game.card_game ADD COLUMN house_bonus_stakes smallint NOT NULL DEFAULT 0` + `CHECK (0..100)` (bảng nhỏ). `game.card_round ADD COLUMN house_paid bigint NOT NULL DEFAULT 0` (mặc định hằng: không viết lại bảng) + `ck_card_round_house_paid CHECK (house_paid >= 0 AND (house_paid = 0 OR (status = 2 AND money_model = 1))) NOT VALID`. Trigger chỉ khẳng định `trg_card_round_assert_house_paid` AFTER UPDATE `WHEN (NEW.house_paid <> 0)`: `house_paid ≤ stake × card_game.house_bonus_stakes` của game của ván, `GAM20` (mã trống kế tiếp: GAM01–GAM19 đã dùng [ĐO grep]). `GRANT UPDATE (house_paid)` cho `platform_app` (V013:610 cấp theo cột), `GRANT SELECT (house_paid)` cho `backoffice_app` (V210:10-12). **V762**: `VALIDATE CONSTRAINT ck_card_round_house_paid` trong giao dịch riêng (khuôn V059: SHARE UPDATE EXCLUSIVE, không chặn người ghi) | mọi dòng nhận 0 từ mặc định; trigger không chạy (điều kiện `WHEN`); **không backfill, không `UPDATE` nào** ⇒ không có bẫy "backfill xanh giả trên template rỗng" (`CLAUDE.md` §4) |
+| 7 | `LedgerReconciler.CardTables.cs` | `CardRoundPostingsSql` (:315-366): `expected` thêm dòng `house_capital` = −`r.house_paid` cho giao dịch `Settle` khi `house_paid` <> 0 (so từng tài khoản, hai chiều — sẵn có). `CardRoundRowsSql` (:433-488): `s.nets + r.rake <> 0` → `<> r.house_paid`; thêm vế: `house_paid` < 0, > `stake × house_bonus_stakes` của game (nối `game.card_game`), hoặc ≠ 0 ở ván chưa quyết toán / ví bàn. `Claims` không đổi (RK 3 của bộ; `house_capital` của `OwnClaims`) | điều kiện cũ là trường hợp `house_paid` = 0 |
+| 8 | Nén P7b (`ledger.compact_rounds`, V590:690) | **không đổi**: lô ghi mọi tài khoản không phải ký quỹ vào `ledger.compaction_account` theo (tài khoản, game) (V590:1059-1117) ⇒ chân `house_capital` được ghi như mọi tài khoản; tổng ghi = 0. N3 (main = vị thế): vị thế bàn bài lấy từ `seat.net` (`report.round_positions`, V016:240-253), mà ròng đã gồm thưởng ⇒ khớp. Kiểm bằng bài (§18.6) | — |
+| 9 | Admin | `CardRoundsAdmin` chi tiết ván (:154-218): thêm `house_paid` ("Nhà trả thưởng"). `CardStatsAdmin` theo ngày / mức (:83-111, :150-167): cộng `house_paid` để số của trang vẫn khép (người + bot + phế = nhà trả). Phát lại (`CardReplays`) không đọc sổ: bản phát lại 604 nêu ghế nhận thưởng (R8) | cột = 0 |
+| 10 | Thống kê / lịch sử người chơi (`report.round_positions`, `HistoryRounds`) | **không đổi**: đọc `seat.net` | — |
+
+### 18.5 Đường lỗi
+
+- Phanh của kho ⇒ `Invalid` ⇒ khung xuống một bậc: huỷ-hoàn hoặc cách ly ván (`TableActor.Round.cs:1068-1073`); không đồng nào đi.
+- Tường DB (`GAM20`, `ck_card_round_house_paid`) chỉ chạm tới khi cả khung lẫn phanh đã sai: giao dịch rollback; kết quả gọi là "không rõ",
+  gửi lại **cùng khoá** — đóng, không tiền nào đi (như `GAM12`/`GAM13` hiện có; §3.2 quy tắc 10, 16).
+- `house_capital` âm được ⇒ không có lỗi "nhà hết tiền".
+
+### 18.6 Test (PostgreSQL thật, `Platform.Ledger.Tests`; khung ở `Platform.GameHost.Tests`)
+
+1. **Mọi game bài khác giữ nguyên số**: không sửa một bài có sẵn nào của `Tables/`, `Reconciliation/Card*`, `Compaction/Card*`, khung
+   bàn, golden Composition (chỉ thêm 604 ở R9); bài mới: chuỗi ý định của `HousePaid` 0 trùng từng byte chuỗi vàng của bản cũ; mọi
+   `TableRules` của `CardTableModules` trừ 604 có `HouseBonusStakes` 0, mọi dòng `game.card_game` trừ 604 có `house_bonus_stakes` 0.
+2. **Ván thưởng đi thật** (game thử có trần 3): `house_capital` −3 × b, người nhận +ròng đúng, phế chỉ trên `Collected`; đối soát sạch và
+   đã thấy dữ liệu (đếm ván `house_paid` > 0 ≥ 1); ván thưởng mà người nhận thua ván (+2 × b).
+3. **Phanh**: nhà trả thừa / thiếu 1 xu so với Σ ròng + phế; nhà trả ở game trần 0; nhà trả âm; nhà trả ở ví bàn ⇒ `Invalid`, sổ không
+   đổi (đếm `ledger.entry`).
+4. **Tường DB** (vai runtime, không qua phanh): `UPDATE` `house_paid` ở ván đang chơi, ở game trần 0, trên trần, ở ví bàn ⇒ lỗi đúng mã.
+5. **Đối soát bắt lệch** (vai chủ, `session_replication_role = replica`, như các bài đối soát sẵn có): sửa `house_paid` của dòng ván ⇒
+   `CardRoundRowsAddUp` đỏ; sửa bút toán `house_capital` ⇒ `CardRoundPostsWhatItsRowsSay` đỏ.
+6. **Nén**: một lô có ván thưởng ⇒ lô qua, `compaction_account` có dòng `house_capital`, đối soát sau nén sạch.
+7. **Khung**: `CheckEnd` nhận ván thưởng đúng; từ chối Σ ≠ nhà trả, nhà trả âm, nhà trả ở game `HouseBonusStakes` 0.
+
+### 18.7 Đột biến (ba cái tối thiểu của lead, cộng các tầng)
+
+| Đột biến | Phải đỏ |
+|---|---|
+| Kho ghi `house_paid` = `HousePaid` + 1 trên dòng ván (bút toán đúng) | đối soát: `CardRoundRowsAddUp` và `CardRoundPostsWhatItsRowsSay` |
+| Bút toán `house_capital` −(`HousePaid` − 1) | tổng bút toán ≠ 0 ⇒ sổ không commit (bài PG 2) |
+| Chân nhà lọt vào game khác (Tiến Lên trả 1 xu nhà): lần lượt bỏ từng tầng | `CheckEnd` (bài khung) → bỏ nó: phanh (bài PG 3) → bỏ phanh: `GAM20` (bài PG 4) → bỏ trigger: đối soát (bài PG 5) |
+| Bỏ chân nhà (luật Cào Rùa không trả thưởng) | bài luật thuần R1 + bài PG R6: người nhận thiếu 3 × b |
+| Luôn nối `\|house 0` vào chuỗi ý định | bài chuỗi vàng (18.6 mục 1) |
+| `CHECK` cho `house_paid` ≠ 0 ở ván chưa quyết toán | bài PG 4 |
+
+Commit: H1 (khung + kho + SQL + bản đóng băng + bài 1–4, 7), H2 (đối soát + admin + bài 5–6), H3 (tài liệu) — tách khỏi commit Cào Rùa
+để lead soát độc lập phần chung.
