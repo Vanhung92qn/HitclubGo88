@@ -473,6 +473,7 @@ export default function CardRoundView({ roundId, onClose, onExpired }: { roundId
         {line.status === 2 ? (
           <>
             Phế {money(line.rake ?? 0)} (tỉ lệ {(round.rakeBasisPoints / 100).toLocaleString('vi-VN')}% trên gốc {money(round.collected ?? 0)}) ·{' '}
+            {round.housePaid > 0 ? <>Nhà trả vào ván {money(round.housePaid)} (nằm trong cột Thắng / thua của ghế nhận) · </> : null}
           </>
         ) : null}
         {line.status === 3 ? <>Huỷ-hoàn: {VOID_REASON[line.voidReason ?? 0] ?? `lý do ${line.voidReason}`}{round.voidedBy ? ` — ${round.voidedBy}: “${round.voidNote}”` : ''} · </> : null}

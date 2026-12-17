@@ -808,8 +808,8 @@ Theo từng game:
 | Phần | Lấy từ đâu |
 |---|---|
 | Bot đang ngồi | Lần ngồi đang mở (`game.card_seat`, `left_at` rỗng) của người chơi kind 2: game, bàn, mức cược, ghế, ngồi từ; số ván và net = các ván ĐÃ quyết toán ở bàn đó từ lúc ngồi (`CardBotSitting`); ví chính lúc này; cột "Đang" (từ 2026-10-29): "Chờ người" khi bàn chỉ có bot, "Chơi" khi có người (`Waiting`) |
-| Hôm nay | Các ván quyết toán từ 00:00 giờ VN (`BusinessCalendar`, như gỡ lỗ): theo game — số ván có bot, số bot, net của bot (số của sổ), phế bot trả (`CardBotDay`). Người chơi không tính vào; ván chỉ có bot (dàn sẵn, §4.8) không tính |
-| Ván dàn sẵn hôm nay | Chỉ đọc (lead soát phần E, L3; chủ dự án 2026-10-30): theo game — số ván chỉ có bot đã quyết toán từ 00:00 VN và phế bot trả trong các ván đó (`CardBotStagedDay`, `CardBotAdmin.StagedDayAsync`): khoản đi từ ví bot sang nhà cái mà bảng trên không hiện |
+| Hôm nay | Các ván quyết toán từ 00:00 giờ VN (`BusinessCalendar`, như gỡ lỗ): theo game — số ván có bot, số bot, net của bot (số của sổ), phế bot trả (`CardBotDay`); từ 2026-12-17 (Cào Rùa R9) thêm nhà trả vào các ván đó (`HousePaid`: thưởng J♥ Q♥ K♥ của 604, tính một lần mỗi ván; phần bot nhận đã nằm trong net; mọi game khác 0). Người chơi không tính vào; ván chỉ có bot (dàn sẵn, §4.8) không tính |
+| Ván dàn sẵn hôm nay | Chỉ đọc (lead soát phần E, L3; chủ dự án 2026-10-30): theo game — số ván chỉ có bot đã quyết toán từ 00:00 VN và phế bot trả trong các ván đó (`CardBotStagedDay`, `CardBotAdmin.StagedDayAsync`): khoản đi từ ví bot sang nhà cái mà bảng trên không hiện; từ 2026-12-17 thêm nhà trả bot (`HousePaid`, Cào Rùa): khoản đi từ nhà cái sang ví bot |
 | Kho bot | Số bot và tổng xu theo dải ví chính: < 20 tr, 20–50, 50–100, 100–200, 200–500, ≥ 500 tr (`CardBotBand`). Thay cho "bao nhiêu bot đủ tiền ngồi ở từng mức": số tiền tối thiểu là luật của game ở host, trang admin không có — dải tiền đủ để thấy kho còn sức không |
 | Gọi bot rời hết | `POST /api/admin/card-bots/stop`: một giao dịch tắt `enabled` mọi game, audit `card.bots.stop`; bot rời sau ván đang chơi (director đọc trong 2 s) |
 

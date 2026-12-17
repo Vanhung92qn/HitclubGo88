@@ -9,7 +9,7 @@ namespace Platform.Ledger.Tests.Tables;
 /// What the house paid into card rounds (V761; docs/cong/go88/HOP-DONG-CAO-RUA.md §18.4 row 9) as the admin reads it, as backoffice_app:
 /// a round's own, and a day's and a stake's sums — with the part paid into the rounds no person was dealt into apart, as their rake is,
 /// so that the day's numbers close: the people's and the bots' nets and the rake of the rounds a person was in sum to what the house
-/// paid those rounds.
+/// paid those rounds. The overview and the bots' day read it too.
 /// </summary>
 public sealed class CardHousePaidAdminTests(PostgresFixture fixture)
 {
@@ -49,5 +49,44 @@ public sealed class CardHousePaidAdminTests(PostgresFixture fixture)
         Assert.Equal((1_000L, 1_960L), (day.PeopleNet, day.BotNet));
         Assert.Equal(day.HousePaid - day.StagedHousePaid, day.PeopleNet + day.BotNet + day.Rake - day.StagedRake);
         Assert.Equal((5_000L, 60L), (stake.HousePaid, stake.Rake));
+    }
+
+    /// <summary>
+    /// The overview (CardTablesAdmin) and the bots' day (CardBotAdmin) read what the house paid as the day does, and count it once a
+    /// round: two bots in each round, so that a sum over the bots' seats would read it twice; and the overview's numbers close.
+    /// </summary>
+    [Fact]
+    public async Task The_overview_and_the_bots_day_read_what_the_house_paid_once_a_round_and_the_overview_closes()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableWorld.CreateAsync(db);
+        await world.AsOwnerAsync($"UPDATE game.card_game SET house_bonus_stakes = 3 WHERE game_id = {CardTableWorld.Game}");
+        var (ann, bob, cat, dan, eve) = (await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync());
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id IN ({ann.Id}, {bob.Id}, {dan.Id}, {eve.Id})");
+
+        // A round of the bots ann and bob and the person cat: ann wins a base of 2,000 (40 of rake), bob and cat lost 1,000 each and
+        // cat is paid 3,000. A round of the bots dan and eve alone: dan wins a base of 1,000 (20 of rake), eve lost it and is paid 2,000.
+        var (_, peopled) = await world.HeldAsync(ann, bob, cat);
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(
+            new SettleRequest(world.Host, peopled, [new SeatSettlement(0, 1_960, 40, 1, 0), new SeatSettlement(1, -1_000, 0, 1, 0), new SeatSettlement(2, 2_000, 0, 1, 0)],
+                2_000, 40, 1, new byte[] { 1 }, HousePaid: 3_000),
+            Ct));
+        var (_, staged) = await world.HeldAsync(dan, eve);
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(
+            new SettleRequest(world.Host, staged, [new SeatSettlement(0, 980, 20, 1, 0), new SeatSettlement(1, 1_000, 0, 1, 0)], 1_000, 20, 1, new byte[] { 2 }, HousePaid: 2_000),
+            Ct));
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var since = TimeProvider.System.GetUtcNow().AddDays(-1);
+
+        var glance = Assert.Single(await new CardTablesAdmin(backoffice).GlanceAsync(since, Ct), g => g.GameId == CardTableWorld.Game);
+        var bots = Assert.Single(await new CardBotAdmin(backoffice).DayAsync(since, Ct));
+        var stagedDay = Assert.Single(await new CardBotAdmin(backoffice).StagedDayAsync(since, Ct));
+
+        Assert.Equal((2L, 1L, 60L, 20L), (glance.Settled, glance.WithPeople, glance.Rake, glance.StagedRake));
+        Assert.Equal((5_000L, 2_000L), (glance.HousePaid, glance.StagedHousePaid));
+        Assert.Equal((2_000L, 960L), (glance.PeopleNet, glance.BotNet));
+        Assert.Equal(glance.HousePaid - glance.StagedHousePaid, glance.PeopleNet + glance.BotNet + glance.Rake - glance.StagedRake);
+        Assert.Equal(((short)CardTableWorld.Game, 1L, 2L, 960L, 40L, 3_000L), (bots.GameId, bots.Rounds, bots.Bots, bots.Net, bots.Rake, bots.HousePaid));
+        Assert.Equal(((short)CardTableWorld.Game, 1L, 20L, 2_000L), (stagedDay.GameId, stagedDay.Rounds, stagedDay.Rake, stagedDay.HousePaid));
     }
 }

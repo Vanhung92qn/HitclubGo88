@@ -21,6 +21,8 @@ const ZERO: Totals = {
   averageSeconds: 0,
   personTurns: 0,
   personMachineTurns: 0,
+  housePaid: 0,
+  stagedHousePaid: 0,
 }
 
 // Adds rows up. `people` is per day and game, so a sum counts a person once per day and game: the page calls it that.
@@ -40,6 +42,8 @@ function total(rows: readonly CardDayStat[]): Totals {
       averageSeconds: t.averageSeconds + r.averageSeconds * r.settled,
       personTurns: t.personTurns + r.personTurns,
       personMachineTurns: t.personMachineTurns + r.personMachineTurns,
+      housePaid: t.housePaid + r.housePaid,
+      stagedHousePaid: t.stagedHousePaid + r.stagedHousePaid,
     }),
     ZERO,
   )
@@ -67,6 +71,7 @@ function Cells({ t }: { t: Totals }): ReactNode {
       <td style={{ textAlign: 'right' }} className="num">{money(t.voided)}</td>
       <td style={{ textAlign: 'right' }} className="num">{money(t.rake)}</td>
       <td style={{ textAlign: 'right' }} className="num">{money(t.stagedRake)}</td>
+      <td style={{ textAlign: 'right' }} className="num">{money(t.housePaid)} ({money(t.stagedHousePaid)})</td>
       <td style={{ textAlign: 'right', color: t.peopleNet > 0 ? 'var(--success)' : t.peopleNet < 0 ? 'var(--danger)' : undefined }} className="num">{signed(t.peopleNet)}</td>
       <td style={{ textAlign: 'right' }} className="num">{signed(t.botNet)}</td>
       <td style={{ textAlign: 'right' }} className="num">{money(t.people)}</td>
@@ -84,6 +89,7 @@ const HEAD = (
     <th style={{ textAlign: 'right' }}>Huỷ</th>
     <th style={{ textAlign: 'right' }}>Phế</th>
     <th style={{ textAlign: 'right' }}>Phế dàn sẵn</th>
+    <th style={{ textAlign: 'right' }}>Nhà trả (dàn sẵn)</th>
     <th style={{ textAlign: 'right' }}>Người ròng</th>
     <th style={{ textAlign: 'right' }}>Bot ròng</th>
     <th style={{ textAlign: 'right' }}>Lượt người</th>
@@ -129,7 +135,7 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
   const kpis: ReadonlyArray<{ icon: string; tone: string; label: string; value: string; foot: string }> = [
     { icon: 'play', tone: '', label: 'Ván xong', value: money(all.settled), foot: `${money(all.withPeople)} ván có người · ${money(all.voided)} huỷ` },
     { icon: 'coins', tone: 'ok', label: 'Phế', value: money(all.rake), foot: `${money(all.stagedRake)} từ ván dàn sẵn (chỉ bot)` },
-    { icon: 'users', tone: 'warn', label: 'Người ròng', value: signed(all.peopleNet), foot: `bot ròng ở ván có người ${signed(all.botNet)}` },
+    { icon: 'users', tone: 'warn', label: 'Người ròng', value: signed(all.peopleNet), foot: `bot ròng ở ván có người ${signed(all.botNet)}${all.housePaid > 0 ? ` · nhà trả ${money(all.housePaid)}` : ''}` },
     { icon: 'bot', tone: 'dn', label: 'Máy đánh hộ người', value: share(all.personMachineTurns, all.personTurns), foot: `${money(all.personMachineTurns)} / ${money(all.personTurns)} lượt` },
   ]
 
@@ -193,7 +199,7 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
                 <Cells t={total(rows.filter((r) => r.gameId === g))} />
               </tr>
             ))}
-            {page && games.length === 0 ? <tr><td colSpan={12} className="tbl-empty">Không có ván nào kết thúc trong khoảng này.</td></tr> : null}
+            {page && games.length === 0 ? <tr><td colSpan={13} className="tbl-empty">Không có ván nào kết thúc trong khoảng này.</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -241,6 +247,7 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
               <th style={{ textAlign: 'right' }}>Ván xong</th>
               <th style={{ textAlign: 'right' }}>Có người</th>
               <th style={{ textAlign: 'right' }}>Phế</th>
+              <th style={{ textAlign: 'right' }}>Nhà trả</th>
               <th style={{ textAlign: 'right' }}>Người ròng</th>
               <th style={{ textAlign: 'right' }}>Bot ròng</th>
               <th style={{ textAlign: 'right' }}>Người chơi</th>
@@ -254,6 +261,7 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
                 <td style={{ textAlign: 'right' }} className="num">{money(s.settled)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{money(s.withPeople)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{money(s.rake)}</td>
+                <td style={{ textAlign: 'right' }} className="num">{money(s.housePaid)}</td>
                 <td style={{ textAlign: 'right', color: s.peopleNet > 0 ? 'var(--success)' : s.peopleNet < 0 ? 'var(--danger)' : undefined }} className="num">{signed(s.peopleNet)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{signed(s.botNet)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{money(s.people)}</td>
@@ -263,8 +271,10 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
         </table>
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
-        "Phế dàn sẵn": phế của ván chỉ có bot (tiền đi từ ví bot sang nhà cái). "Người ròng" / "Bot ròng": thắng thua sau phế của người,
-        và của bot ở các ván có người. "Lượt người": số người khác nhau mỗi ngày mỗi game, cộng lại — một người chơi ba ngày được đếm ba
+        "Phế dàn sẵn": phế của ván chỉ có bot (tiền đi từ ví bot sang nhà cái). "Nhà trả (dàn sẵn)": tiền nhà cái trả vào ván (Cào Rùa:
+        thưởng J♥ Q♥ K♥, đã nằm trong ròng của ghế nhận; mọi game khác là 0), trong ngoặc phần của ván chỉ có bot. "Người ròng" / "Bot ròng":
+        thắng thua sau phế của người, và của bot ở các ván có người; ở các ván có người, người ròng + bot ròng + phế (trừ phế dàn sẵn) = nhà
+        trả (trừ phần dàn sẵn). "Lượt người": số người khác nhau mỗi ngày mỗi game, cộng lại — một người chơi ba ngày được đếm ba
         lần (danh sách từng người ở trang "Người chơi"). "Máy đánh hộ": phần lượt của người mà server đánh thay vì hết giờ.
       </p>
     </>

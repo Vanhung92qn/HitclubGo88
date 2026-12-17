@@ -1922,8 +1922,9 @@ export interface CardBotsPage {
   }>
   today: {
     since: string
-    games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }>
-    staged: Array<{ gameId: number; rounds: number; rake: number }>
+    // housePaid: what the house paid into those rounds (Cào Rùa's bonus; 0 at every other game), once a round; a bot's part is in net.
+    games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number; housePaid: number }>
+    staged: Array<{ gameId: number; rounds: number; rake: number; housePaid: number }>
   }
 }
 
@@ -2355,6 +2356,10 @@ export interface CardGameGlance {
   peopleNet: number
   botNet: number
   people: number
+  // What the house paid into the settled rounds (Cào Rùa's bonus; 0 at every other game): peopleNet + botNet + rake − stagedRake
+  // = housePaid − stagedHousePaid.
+  housePaid: number
+  stagedHousePaid: number
 }
 
 export interface CardOverview {
@@ -2470,6 +2475,8 @@ export type CardRound = {
   voidedBy: string | null
   voidNote: string | null
   replay: CardReplay | null
+  /** What the house paid into the round (Cào Rùa's bonus); 0 at every other game and on a round not settled. */
+  housePaid: number
 }
 
 export type CardRoundFilter = { game?: number; table?: number; status?: number; player?: string; people?: boolean; before?: number }
@@ -2508,9 +2515,22 @@ export type CardDayStat = {
   averageSeconds: number
   personTurns: number
   personMachineTurns: number
+  /** What the house paid into the settled rounds (Cào Rùa's bonus; 0 at every other game); stagedHousePaid of it into the rounds of bots alone. */
+  housePaid: number
+  stagedHousePaid: number
 }
 
-export type CardStakeStat = { gameId: number; stake: number; settled: number; withPeople: number; rake: number; peopleNet: number; botNet: number; people: number }
+export type CardStakeStat = {
+  gameId: number
+  stake: number
+  settled: number
+  withPeople: number
+  rake: number
+  peopleNet: number
+  botNet: number
+  people: number
+  housePaid: number
+}
 
 export type CardStats = { from: string; to: string; days: CardDayStat[]; stakes: CardStakeStat[] }
 

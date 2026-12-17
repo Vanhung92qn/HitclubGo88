@@ -376,8 +376,9 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Hôm nay</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
         Từ 00:00 giờ Việt Nam{page ? ` (${clock(page.today.since)})` : ''}, các ván đã quyết toán có bot ngồi và có người chơi được
-        chia. Lãi/lỗ là số của sổ cái: dương là bot thắng, âm là người chơi thắng bot. Ván chỉ có bot (dàn sẵn chờ người) không tính
-        ở đây: xem bảng dưới. Cập nhật mỗi 5 giây.
+        chia. Lãi/lỗ là số của sổ cái: dương là bot thắng, âm là người chơi thắng bot. "Nhà trả vào ván": tiền nhà cái trả vào các ván
+        đó (Cào Rùa: thưởng J♥ Q♥ K♥, cho người hay bot giữ bộ đó; phần bot nhận đã nằm trong lãi/lỗ; mọi game khác là 0). Ván chỉ có
+        bot (dàn sẵn chờ người) không tính ở đây: xem bảng dưới. Cập nhật mỗi 5 giây.
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">
@@ -388,11 +389,12 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Bot đã chơi</th>
               <th>Lãi/lỗ của bot (xu)</th>
               <th>Phế bot trả (xu)</th>
+              <th>Nhà trả vào ván (xu)</th>
             </tr>
           </thead>
           <tbody>
             {page && page.today.games.length === 0 ? (
-              <tr><td colSpan={5} className="muted-sm">Chưa có ván nào có bot hôm nay.</td></tr>
+              <tr><td colSpan={6} className="muted-sm">Chưa có ván nào có bot hôm nay.</td></tr>
             ) : null}
             {(page?.today.games ?? []).map((g) => (
               <tr key={g.gameId}>
@@ -401,6 +403,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                 <td>{money(g.bots)}</td>
                 <td><span className={`pill ${g.net >= 0 ? 'ok' : 'fail'}`}>{money(g.net)}</span></td>
                 <td>{money(g.rake)}</td>
+                <td>{money(g.housePaid)}</td>
               </tr>
             ))}
           </tbody>
@@ -410,7 +413,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Ván dàn sẵn hôm nay</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
         Ván chỉ có bot, đánh tới gần cuối rồi đứng chờ người vào xem tối đa 6 phút (khoảng 30% lần bấm ô gặp lúc này). Không tính vào
-        bảng trên và không tính vào gỡ lỗ; phế các ván này đi từ ví bot sang nhà cái. Chỉ đọc.
+        bảng trên và không tính vào gỡ lỗ; phế các ván này đi từ ví bot sang nhà cái, "nhà trả bot" (Cào Rùa: thưởng J♥ Q♥ K♥) đi từ nhà
+        cái sang ví bot. Chỉ đọc.
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">
@@ -419,17 +423,19 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Game</th>
               <th>Ván dàn sẵn</th>
               <th>Phế bot trả (xu)</th>
+              <th>Nhà trả bot (xu)</th>
             </tr>
           </thead>
           <tbody>
             {page && page.today.staged.length === 0 ? (
-              <tr><td colSpan={3} className="muted-sm">Chưa có ván dàn sẵn nào quyết toán hôm nay.</td></tr>
+              <tr><td colSpan={4} className="muted-sm">Chưa có ván dàn sẵn nào quyết toán hôm nay.</td></tr>
             ) : null}
             {(page?.today.staged ?? []).map((g) => (
               <tr key={g.gameId}>
                 <td>{GAMES[g.gameId] ?? `Game ${g.gameId}`}</td>
                 <td>{money(g.rounds)}</td>
                 <td>{money(g.rake)}</td>
+                <td>{money(g.housePaid)}</td>
               </tr>
             ))}
           </tbody>

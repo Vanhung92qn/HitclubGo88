@@ -81,7 +81,8 @@ bài", "Can thiệp game bài".
 - **Tổng quan** (`CardOverview.tsx`):
   - 4 ô số: bàn mở / bàn đang có ván, người / bot đang ngồi, ván hôm nay / ván có người, phế hôm nay / ròng của người và bot.
   - Hộp "Cần xem" nêu các trường hợp: ván cách ly, ván chơi quá 45 phút, công tắc đóng, ván huỷ-hoàn hôm nay.
-  - Bảng theo game: công tắc, bot, bàn, ván, huỷ · cách ly, phế (trong ngoặc là phần của ván dàn sẵn), ròng.
+  - Bảng theo game: công tắc, bot, bàn, ván, huỷ · cách ly, phế (trong ngoặc là phần của ván dàn sẵn), nhà trả (cùng cách ghi;
+    từ 2026-12-17, Cào Rùa R9: thưởng J♥ Q♥ K♥, mọi game khác 0), ròng. Ở các ván có người: người ròng + bot ròng + phế = nhà trả.
 - **Bàn & ván dở** (`CardTables.tsx`):
   - Mọi bàn mở. Lọc theo game và theo bàn (mọi bàn / đang có ván / có người / chỉ bot).
   - Mỗi bàn cho biết ván đang chơi (số ván, chạy bao lâu, mấy ghế được chia).
@@ -159,6 +160,7 @@ thêm một lời gọi `CardReplays.` ở tệp khác thì `BackofficeReplayTes
 
 **Trang**:
 - "Thống kê" (`CardStats.tsx`): 4 ô số; bảng theo game; bảng theo ngày (bấm một ngày để tách theo game); bảng theo mức cược.
+  Từ 2026-12-17 (Cào Rùa R9) có cột nhà trả (`HousePaid`, `StagedHousePaid` của H2); trang chi tiết ván nêu nhà trả khi > 0.
 - "Người chơi" (`CardPlayers.tsx`): bấm một người để xem số liệu từng game và 50 ván gần nhất. Bấm một ván trong đó để mở
   `CardRoundView` (phát lại).
 - Hai trang dùng chung bộ chọn khoảng ngày `CardRangePicker.tsx`: Từ, Đến, Game; nút nhanh Hôm nay / 7 ngày / 30 ngày.

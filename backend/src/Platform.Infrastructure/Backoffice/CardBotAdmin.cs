@@ -19,13 +19,17 @@ public sealed record CardBotSitting(
     short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance, bool Waiting);
 
 /// <summary>One card game's bots since an instant: the rounds settled with a bot dealt in, how many bots, their net and the rake they paid.</summary>
-public sealed record CardBotDay(short GameId, long Rounds, long Bots, long Net, long Rake);
+/// <param name="HousePaid">What the house paid into those rounds (V761: Cào Rùa's bonus; 0 at every other game), once a round: to a person or
+/// to a bot — the part a bot took is in <paramref name="Net"/>.</param>
+public sealed record CardBotDay(short GameId, long Rounds, long Bots, long Net, long Rake, long HousePaid);
 
 /// <summary>
 /// One card game's rounds of bots alone since an instant — staged for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.8): how many
 /// were settled, and the rake the bots paid in them (what goes from the bots' wallets to the house, and nowhere in <see cref="CardBotDay"/>).
 /// </summary>
-public sealed record CardBotStagedDay(short GameId, long Rounds, long Rake);
+/// <param name="HousePaid">What the house paid into them (V761: Cào Rùa's bonus; 0 at every other game), once a round: all of it to the bots,
+/// from the house against the rake.</param>
+public sealed record CardBotStagedDay(short GameId, long Rounds, long Rake, long HousePaid);
 
 /// <summary>The bots whose main balance is at least <paramref name="Least"/> and under <paramref name="Most"/> (null: no top), and their coins.</summary>
 public sealed record CardBotBand(long Least, long? Most, long Bots, long Coins);
@@ -129,28 +133,33 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource, TimeProvider? time
     /// </summary>
     public async Task<IReadOnlyList<CardBotDay>> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
-        // The first round that ended since then bounds the walk to the day's (as the host's recovery reads it).
+        // The first round that ended since then bounds the walk to the day's (as the host's recovery reads it). What the house paid
+        // is the round's, not a seat's: summed over the rounds, not over their bots' seats.
         await using var command = dataSource.CreateCommand(
             """
-            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $1)
-            SELECT r.game_id, count(DISTINCT r.id), count(DISTINCT rs.player_id), coalesce(sum(rs.net), 0)::bigint, coalesce(sum(rs.rake), 0)::bigint
-              FROM day, game.card_round_seat AS rs
-              JOIN game.card_round AS r ON r.id = rs.round_id
-              JOIN identity.player AS p ON p.id = rs.player_id
-             WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1 AND p.kind = 2
-               AND EXISTS (SELECT 1
-                             FROM game.card_round_seat AS o
-                             JOIN identity.player AS op ON op.id = o.player_id
-                            WHERE o.round_id = r.id AND op.kind <> 2)
-             GROUP BY r.game_id
-             ORDER BY r.game_id
+            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $1),
+            seats AS (SELECT r.game_id, r.id AS round_id, r.house_paid, rs.player_id, rs.net, rs.rake
+                        FROM day, game.card_round_seat AS rs
+                        JOIN game.card_round AS r ON r.id = rs.round_id
+                        JOIN identity.player AS p ON p.id = rs.player_id
+                       WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1 AND p.kind = 2
+                         AND EXISTS (SELECT 1
+                                       FROM game.card_round_seat AS o
+                                       JOIN identity.player AS op ON op.id = o.player_id
+                                      WHERE o.round_id = r.id AND op.kind <> 2)),
+            paid AS (SELECT DISTINCT s.round_id, s.game_id, s.house_paid FROM seats AS s)
+            SELECT s.game_id, count(DISTINCT s.round_id), count(DISTINCT s.player_id), coalesce(sum(s.net), 0)::bigint, coalesce(sum(s.rake), 0)::bigint,
+                   (SELECT coalesce(sum(h.house_paid), 0)::bigint FROM paid AS h WHERE h.game_id = s.game_id)
+              FROM seats AS s
+             GROUP BY s.game_id
+             ORDER BY s.game_id
             """);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var rows = new List<CardBotDay>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            rows.Add(new CardBotDay(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)));
+            rows.Add(new CardBotDay(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5)));
         }
 
         return rows;
@@ -163,27 +172,32 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource, TimeProvider? time
     /// </summary>
     public async Task<IReadOnlyList<CardBotStagedDay>> StagedDayAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
-        // The day's rounds as DayAsync bounds them; the rounds no seat of which is anybody but a bot.
+        // The day's rounds as DayAsync bounds them; the rounds no seat of which is anybody but a bot. What the house paid, once a
+        // round, as DayAsync.
         await using var command = dataSource.CreateCommand(
             """
-            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $1)
-            SELECT r.game_id, count(DISTINCT r.id), coalesce(sum(rs.rake), 0)::bigint
-              FROM day, game.card_round_seat AS rs
-              JOIN game.card_round AS r ON r.id = rs.round_id
-             WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1
-               AND NOT EXISTS (SELECT 1
-                                 FROM game.card_round_seat AS o
-                                 JOIN identity.player AS op ON op.id = o.player_id
-                                WHERE o.round_id = r.id AND op.kind <> 2)
-             GROUP BY r.game_id
-             ORDER BY r.game_id
+            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $1),
+            seats AS (SELECT r.game_id, r.id AS round_id, r.house_paid, rs.rake
+                        FROM day, game.card_round_seat AS rs
+                        JOIN game.card_round AS r ON r.id = rs.round_id
+                       WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1
+                         AND NOT EXISTS (SELECT 1
+                                           FROM game.card_round_seat AS o
+                                           JOIN identity.player AS op ON op.id = o.player_id
+                                          WHERE o.round_id = r.id AND op.kind <> 2)),
+            paid AS (SELECT DISTINCT s.round_id, s.game_id, s.house_paid FROM seats AS s)
+            SELECT s.game_id, count(DISTINCT s.round_id), coalesce(sum(s.rake), 0)::bigint,
+                   (SELECT coalesce(sum(h.house_paid), 0)::bigint FROM paid AS h WHERE h.game_id = s.game_id)
+              FROM seats AS s
+             GROUP BY s.game_id
+             ORDER BY s.game_id
             """);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var rows = new List<CardBotStagedDay>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            rows.Add(new CardBotStagedDay(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2)));
+            rows.Add(new CardBotStagedDay(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3)));
         }
 
         return rows;

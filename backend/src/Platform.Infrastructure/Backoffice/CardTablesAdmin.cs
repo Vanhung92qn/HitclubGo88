@@ -12,6 +12,9 @@ namespace Platform.Infrastructure.Backoffice;
 /// <param name="BotsOn">The game's bots are on; null when the game has no row of bot settings (it has no bots).</param>
 /// <param name="StagedRake">The rake of the settled rounds no person was dealt into: what goes from the bots' wallets to the house.</param>
 /// <param name="BotNet">What the bots took in the rounds a person was dealt into.</param>
+/// <param name="HousePaid">What the house paid into the settled rounds (V761: Cào Rùa's bonus; 0 at every other game), in a seat's net:
+/// <paramref name="PeopleNet"/>, <paramref name="BotNet"/> and the rake of the rounds a person was dealt into sum to it less
+/// <paramref name="StagedHousePaid"/>, the part paid into the rounds no person was dealt into.</param>
 public sealed record CardGameGlance(
     short GameId,
     bool Open,
@@ -29,7 +32,9 @@ public sealed record CardGameGlance(
     long StagedRake,
     long PeopleNet,
     long BotNet,
-    long People);
+    long People,
+    long HousePaid,
+    long StagedHousePaid);
 
 /// <summary>A seat taken now at an open table: who, a bot or not, its label, since when, its main balance, dealt into the round on.</summary>
 /// <param name="Kind">1 a player · 2 a bot · 3 the crowd (identity.player.kind).</param>
@@ -75,7 +80,7 @@ public sealed class CardTablesAdmin(NpgsqlDataSource dataSource)
                          JOIN identity.player AS p ON p.id = s.player_id
                         WHERE s.left_at IS NULL
                         GROUP BY 1),
-            ended AS (SELECT r.id, r.game_id, r.status, r.rake,
+            ended AS (SELECT r.id, r.game_id, r.status, r.rake, r.house_paid,
                              EXISTS (SELECT 1
                                        FROM game.card_round_seat AS o
                                        JOIN identity.player AS op ON op.id = o.player_id
@@ -87,7 +92,9 @@ public sealed class CardTablesAdmin(NpgsqlDataSource dataSource)
                                     count(*) FILTER (WHERE e.status = 2 AND e.peopled) AS with_people,
                                     count(*) FILTER (WHERE e.status = 3) AS voided,
                                     coalesce(sum(e.rake) FILTER (WHERE e.status = 2), 0)::bigint AS rake,
-                                    coalesce(sum(e.rake) FILTER (WHERE e.status = 2 AND NOT e.peopled), 0)::bigint AS staged_rake
+                                    coalesce(sum(e.rake) FILTER (WHERE e.status = 2 AND NOT e.peopled), 0)::bigint AS staged_rake,
+                                    coalesce(sum(e.house_paid) FILTER (WHERE e.status = 2), 0)::bigint AS house_paid,
+                                    coalesce(sum(e.house_paid) FILTER (WHERE e.status = 2 AND NOT e.peopled), 0)::bigint AS staged_house_paid
                                FROM ended AS e
                               GROUP BY 1),
             ended_seats AS (SELECT e.game_id,
@@ -103,7 +110,8 @@ public sealed class CardTablesAdmin(NpgsqlDataSource dataSource)
             SELECT g.game_id, coalesce(sw.open, false), b.enabled, coalesce(ot.tables, 0), coalesce(pl.rounds, 0), pl.oldest,
                    coalesce(se.people, 0), coalesce(se.bots, 0),
                    coalesce(er.settled, 0), coalesce(er.with_people, 0), coalesce(er.voided, 0), coalesce(q.rounds, 0),
-                   coalesce(er.rake, 0), coalesce(er.staged_rake, 0), coalesce(es.people_net, 0), coalesce(es.bot_net, 0), coalesce(es.people, 0)
+                   coalesce(er.rake, 0), coalesce(er.staged_rake, 0), coalesce(es.people_net, 0), coalesce(es.bot_net, 0), coalesce(es.people, 0),
+                   coalesce(er.house_paid, 0), coalesce(er.staged_house_paid, 0)
               FROM game.card_game AS g
               LEFT JOIN game.game_switch AS sw ON sw.game_id = g.game_id
               LEFT JOIN game.card_bot_settings AS b ON b.game_id = g.game_id
@@ -137,7 +145,9 @@ public sealed class CardTablesAdmin(NpgsqlDataSource dataSource)
                 reader.GetInt64(13),
                 reader.GetInt64(14),
                 reader.GetInt64(15),
-                reader.GetInt64(16)));
+                reader.GetInt64(16),
+                reader.GetInt64(17),
+                reader.GetInt64(18)));
         }
 
         return rows;

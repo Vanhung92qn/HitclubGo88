@@ -96,11 +96,12 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
   }, [onExpired])
 
   const games = page?.games ?? []
+  const housePaid = sum(games, (g) => g.housePaid)
   const kpis: ReadonlyArray<{ icon: string; tone: string; label: string; value: string; foot: string }> = [
     { icon: 'grid', tone: '', label: 'Bàn đang mở', value: money(sum(games, (g) => g.tables)), foot: `${money(sum(games, (g) => g.inPlay))} bàn đang có ván` },
     { icon: 'users', tone: 'ok', label: 'Đang ngồi', value: `${money(sum(games, (g) => g.peopleSeated))} người`, foot: `${money(sum(games, (g) => g.botsSeated))} bot` },
     { icon: 'play', tone: 'warn', label: 'Ván hôm nay', value: money(sum(games, (g) => g.settled)), foot: `${money(sum(games, (g) => g.withPeople))} ván có người` },
-    { icon: 'coins', tone: 'dn', label: 'Phế hôm nay', value: money(sum(games, (g) => g.rake)), foot: `người ${signed(sum(games, (g) => g.peopleNet))} · bot ${signed(sum(games, (g) => g.botNet))}` },
+    { icon: 'coins', tone: 'dn', label: 'Phế hôm nay', value: money(sum(games, (g) => g.rake)), foot: `người ${signed(sum(games, (g) => g.peopleNet))} · bot ${signed(sum(games, (g) => g.botNet))}${housePaid > 0 ? ` · nhà trả ${money(housePaid)}` : ''}` },
   ]
   const look = page ? warnings(page) : []
 
@@ -167,6 +168,7 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
               <th style={{ textAlign: 'right' }}>Có người</th>
               <th style={{ textAlign: 'right' }}>Huỷ · cách ly</th>
               <th style={{ textAlign: 'right' }}>Phế (dàn sẵn)</th>
+              <th style={{ textAlign: 'right' }}>Nhà trả (dàn sẵn)</th>
               <th style={{ textAlign: 'right' }}>Người ròng</th>
               <th style={{ textAlign: 'right' }}>Bot ròng</th>
             </tr>
@@ -192,18 +194,21 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
                 <td style={{ textAlign: 'right' }} className="num">{money(g.withPeople)}{g.people > 0 ? ` · ${g.people} người` : ''}</td>
                 <td style={{ textAlign: 'right' }} className="num">{money(g.voided)} · {money(g.quarantined)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{money(g.rake)} ({money(g.stagedRake)})</td>
+                <td style={{ textAlign: 'right' }} className="num">{money(g.housePaid)} ({money(g.stagedHousePaid)})</td>
                 <td style={{ textAlign: 'right' }} className="num">{signed(g.peopleNet)}</td>
                 <td style={{ textAlign: 'right' }} className="num">{signed(g.botNet)}</td>
               </tr>
             ))}
-            {!page && !error ? <tr><td colSpan={12} className="tbl-empty">Đang tải…</td></tr> : null}
+            {!page && !error ? <tr><td colSpan={13} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
-        "Phế (dàn sẵn)": phế của mọi ván đã quyết toán hôm nay, trong ngoặc phần của ván chỉ có bot (tiền đi từ ví bot sang nhà cái). "Người
-        ròng" / "Bot ròng": tổng tiền thắng thua sau phế của người và của bot ở các ván có người. Bàn và ván đang chơi xem chi tiết ở trang
-        "Bàn &amp; ván dở".
+        "Phế (dàn sẵn)": phế của mọi ván đã quyết toán hôm nay, trong ngoặc phần của ván chỉ có bot (tiền đi từ ví bot sang nhà cái). "Nhà
+        trả (dàn sẵn)": tiền nhà cái trả vào ván (Cào Rùa: thưởng J♥ Q♥ K♥, đã nằm trong ròng của ghế nhận; mọi game khác là 0), trong ngoặc
+        phần của ván chỉ có bot. "Người ròng" / "Bot ròng": tổng tiền thắng thua sau phế của người và của bot ở các ván có người. Các ván có
+        người khép: người ròng + bot ròng + phế ngoài ngoặc trừ phế trong ngoặc = nhà trả ngoài ngoặc trừ nhà trả trong ngoặc. Bàn và ván
+        đang chơi xem chi tiết ở trang "Bàn &amp; ván dở".
       </p>
     </>
   )

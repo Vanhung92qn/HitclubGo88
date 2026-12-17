@@ -57,8 +57,8 @@ public static class AdminCardBotEndpoints
                 sitting.Net, sitting.Balance, sitting.Waiting))],
             new DayDto(
                 since,
-                [.. day.Select(game => new DayGameDto(game.GameId, game.Rounds, game.Bots, game.Net, game.Rake))],
-                [.. staged.Select(game => new StagedGameDto(game.GameId, game.Rounds, game.Rake))])));
+                [.. day.Select(game => new DayGameDto(game.GameId, game.Rounds, game.Bots, game.Net, game.Rake, game.HousePaid))],
+                [.. staged.Select(game => new StagedGameDto(game.GameId, game.Rounds, game.Rake, game.HousePaid))])));
     }
 
     private static async Task<IResult> StopAsync(HttpContext http, BackofficeAuth auth, CardBotAdmin bots, CancellationToken ct)
@@ -183,11 +183,17 @@ public static class AdminCardBotEndpoints
     public sealed record SittingDto(
         short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance, bool Waiting);
 
-    /// <summary>A game's bots since the business day began: rounds settled with a bot dealt in, bots, their net and the rake they paid.</summary>
-    public sealed record DayGameDto(short GameId, long Rounds, long Bots, long Net, long Rake);
+    /// <summary>
+    /// A game's bots since the business day began: rounds settled with a bot dealt in, bots, their net and the rake they paid, and what
+    /// the house paid into those rounds (Cào Rùa's bonus; 0 at every other game) — the part a bot took is in <c>Net</c>.
+    /// </summary>
+    public sealed record DayGameDto(short GameId, long Rounds, long Bots, long Net, long Rake, long HousePaid);
 
-    /// <summary>A game's rounds of bots alone since the business day began (staged for a person, none of <see cref="DayGameDto"/>), and the rake the bots paid in them.</summary>
-    public sealed record StagedGameDto(short GameId, long Rounds, long Rake);
+    /// <summary>
+    /// A game's rounds of bots alone since the business day began (staged for a person, none of <see cref="DayGameDto"/>), the rake the
+    /// bots paid in them, and what the house paid the bots in them (Cào Rùa's bonus; 0 at every other game).
+    /// </summary>
+    public sealed record StagedGameDto(short GameId, long Rounds, long Rake, long HousePaid);
 
     /// <summary>The business day's games, its rounds of bots alone, and the instant it began (00:00 Vietnam time).</summary>
     public sealed record DayDto(DateTimeOffset Since, IReadOnlyList<DayGameDto> Games, IReadOnlyList<StagedGameDto> Staged);
