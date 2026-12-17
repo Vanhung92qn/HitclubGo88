@@ -83,6 +83,9 @@ public sealed class RemoveSlotGamesMigrationTests(PostgresFixture fixture)
     {
         string? switchesBefore = null;
         string? leasesBefore = null;
+        string? switchesAfter = null;
+        string? leasesAfter = null;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             BeforeV732,
             async db =>
@@ -105,23 +108,20 @@ public sealed class RemoveSlotGamesMigrationTests(PostgresFixture fixture)
             },
             async db =>
             {
-                // The reconciliation first: a lease left without its switch is its GameHasItsSwitch violation.
-                var report = await new LedgerReconciler(
-                        db.App,
-                        new OutboxMonitor(db.App),
-                        Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-                        new RecordingLogger<LedgerReconciler>())
-                    .RunAsync(Ct);
-                Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-
-                Assert.Equal(Without(switchesBefore!), await ScalarAsync<string>(db.Admin, Switches));
-                Assert.Equal(Without(leasesBefore!), await ScalarAsync<string>(db.Admin, Leases));
-                Assert.Contains("2204", (await ScalarAsync<string>(db.Admin, Leases)).Split(','));
+                switchesAfter = await ScalarAsync<string>(db.Admin, Switches);
+                leasesAfter = await ScalarAsync<string>(db.Admin, Leases);
                 Assert.Equal(
                     "crowd:100=1 window:100=1 window:2204=1 window:site=1",
                     await ScalarAsync<string>(db.Admin, Rows));
             },
-            V732);
+            V732,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        // The reconciliation first: a lease left without its switch is its GameHasItsSwitch violation.
+        AssertReconciledClean(report);
+        Assert.Equal(Without(switchesBefore!), switchesAfter);
+        Assert.Equal(Without(leasesBefore!), leasesAfter);
+        Assert.Contains("2204", leasesAfter!.Split(','));
     }
 
     /// <summary>
@@ -178,6 +178,23 @@ public sealed class RemoveSlotGamesMigrationTests(PostgresFixture fixture)
     /// <summary>A list of games less the sixteen.</summary>
     private static string Without(string games) =>
         string.Join(',', games.Split(',').Where(gid => !Removed.Contains(short.Parse(gid, System.Globalization.CultureInfo.InvariantCulture))));
+
+    /// <summary>A reconciliation of the whole database, as the worker runs it. Run at the end of the stream (the fixture's atLatest).</summary>
+    private static Task<ReconciliationReport> ReconcileAsync(TestDatabase db) =>
+        new LedgerReconciler(
+                db.App,
+                new OutboxMonitor(db.App),
+                Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+                new RecordingLogger<LedgerReconciler>())
+            .RunAsync(Ct);
+
+    /// <summary>The reconciliation ran at the end of the stream, over a ledger it saw, and found nothing.</summary>
+    private static void AssertReconciledClean(ReconciliationReport? report)
+    {
+        Assert.NotNull(report);
+        Assert.True(report.AccountsExamined > 0, "the reconciliation saw no ledger account");
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+    }
 
     private static async Task ExecuteAsync(NpgsqlDataSource owner, string sql)
     {

@@ -192,10 +192,23 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>
     /// A NEW database migrated only up to <paramref name="target"/>, handed to <paramref name="before"/> (as the owner) to
     /// hold rows of that time, then migrated to <paramref name="end"/> — the latest when none is given — and handed to
-    /// <paramref name="after"/>; dropped at the end. For tests of what a migration does to rows that already exist; a test of a
-    /// migration that a later one changes again names that migration as its end, so that it keeps testing what it was written for.
+    /// <paramref name="after"/>; then, when <paramref name="atLatest"/> is given, migrated to the latest and handed to it; dropped at
+    /// the end. For tests of what a migration does to rows that already exist; a test of a migration that a later one changes again
+    /// names that migration as its end, so that it keeps testing what it was written for.
+    /// <para>
+    /// <paramref name="atLatest"/> is where such a test reconciles. The reconciliation is code of the end of the stream: its catalog
+    /// (<c>ReconciliationCatalog.CheckSets</c>) reads the tables of every game the code has, so a game added after <paramref name="end"/>
+    /// makes it read a table that is not there yet (42P01) — every test that reconciled at its migration's own end failed so once the
+    /// first game after it came in (Bát Môn's round table, 2026-12-17). Run at the latest, it reads the schema it was written for,
+    /// over the rows the migration under test left.
+    /// </para>
     /// </summary>
-    public async Task MigrateThroughAsync(string target, Func<NpgsqlDataSource, Task> before, Func<NpgsqlDataSource, Task> after, string? end = null)
+    public async Task MigrateThroughAsync(
+        string target,
+        Func<NpgsqlDataSource, Task> before,
+        Func<NpgsqlDataSource, Task> after,
+        string? end = null,
+        Func<NpgsqlDataSource, Task>? atLatest = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -238,6 +251,20 @@ public sealed class PostgresFixture : IAsyncLifetime
             {
                 await after(owner);
             }
+
+            if (atLatest is not null)
+            {
+                await using (var clusterLock = await LockClusterSetupAsync(_adminConnectionString))
+                await using (var db = new PlatformDbContext(options))
+                {
+                    await db.Database.MigrateAsync();
+                }
+
+                await using (var owner = NpgsqlDataSource.Create(connectionString))
+                {
+                    await atLatest(owner);
+                }
+            }
         }
         finally
         {
@@ -246,16 +273,28 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task}, string?)"/> with a test's whole
-    /// database at each end — the runtime role's ledger beside the owner — so that <paramref name="before"/> plays through the stores on the
-    /// schema the migrations up to <paramref name="target"/> left, and <paramref name="after"/> on what the rest made of it, up to
-    /// <paramref name="end"/> (the latest when none is given). The database is dropped once, at the end.
+    /// <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task}, string?, Func{NpgsqlDataSource, Task}?)"/>
+    /// with a test's whole database at each end — the runtime role's ledger beside the owner — so that <paramref name="before"/> plays through
+    /// the stores on the schema the migrations up to <paramref name="target"/> left, <paramref name="after"/> on what the rest made of it, up to
+    /// <paramref name="end"/> (the latest when none is given), and <paramref name="atLatest"/>, when given, on the latest: where the test
+    /// reconciles (why: <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task}, string?, Func{NpgsqlDataSource, Task}?)"/>).
+    /// The database is dropped once, at the end.
     /// </summary>
-    public Task MigrateThroughWithStoresAsync(string target, Func<TestDatabase, Task> before, Func<TestDatabase, Task> after, string? end = null)
+    public Task MigrateThroughWithStoresAsync(
+        string target,
+        Func<TestDatabase, Task> before,
+        Func<TestDatabase, Task> after,
+        string? end = null,
+        Func<TestDatabase, Task>? atLatest = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
-        return MigrateThroughAsync(target, owner => WithStoresAsync(owner, before), owner => WithStoresAsync(owner, after), end);
+        return MigrateThroughAsync(
+            target,
+            owner => WithStoresAsync(owner, before),
+            owner => WithStoresAsync(owner, after),
+            end,
+            atLatest is null ? null : owner => WithStoresAsync(owner, atLatest));
     }
 
     private async Task WithStoresAsync(NpgsqlDataSource owner, Func<TestDatabase, Task> test)

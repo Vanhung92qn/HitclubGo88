@@ -104,6 +104,8 @@ public sealed class RemoveLiveGamesMigrationTests(PostgresFixture fixture)
     public async Task V736_takes_the_four_games_switches_leases_and_the_rows_pointing_at_them_and_leaves_their_live_rows()
     {
         string? switchesBefore = null;
+        string? switchesAfter = null;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             BeforeV736,
             async db =>
@@ -127,23 +129,19 @@ public sealed class RemoveLiveGamesMigrationTests(PostgresFixture fixture)
             },
             async db =>
             {
-                // The reconciliation first: a lease left without its switch is its GameHasItsSwitch.
-                var report = await new LedgerReconciler(
-                        db.App,
-                        new OutboxMonitor(db.App),
-                        Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-                        new RecordingLogger<LedgerReconciler>())
-                    .RunAsync(Ct);
-                Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-
-                Assert.Equal(
-                    Removed.Aggregate(switchesBefore!, (switches, game) => switches.Replace(game, ",", StringComparison.Ordinal)),
-                    await ScalarAsync<string>(db.Admin, SwitchesAndLeases));
+                switchesAfter = await ScalarAsync<string>(db.Admin, SwitchesAndLeases);
                 Assert.Equal(
                     "bets:306=1 crowd:100=1 dealer:305=1 dealer:329=1 escrow:306=1 match:325=1 window:321=1 window:site=1",
                     await ScalarAsync<string>(db.Admin, Rows));
             },
-            V736);
+            V736,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        // The reconciliation first: a lease left without its switch is its GameHasItsSwitch.
+        AssertReconciledClean(report);
+        Assert.Equal(
+            Removed.Aggregate(switchesBefore!, (switches, game) => switches.Replace(game, ",", StringComparison.Ordinal)),
+            switchesAfter);
     }
 
     /// <summary>
@@ -284,6 +282,23 @@ public sealed class RemoveLiveGamesMigrationTests(PostgresFixture fixture)
         }
 
         return count;
+    }
+
+    /// <summary>A reconciliation of the whole database, as the worker runs it. Run at the end of the stream (the fixture's atLatest).</summary>
+    private static Task<ReconciliationReport> ReconcileAsync(TestDatabase db) =>
+        new LedgerReconciler(
+                db.App,
+                new OutboxMonitor(db.App),
+                Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+                new RecordingLogger<LedgerReconciler>())
+            .RunAsync(Ct);
+
+    /// <summary>The reconciliation ran at the end of the stream, over a ledger it saw, and found nothing.</summary>
+    private static void AssertReconciledClean(ReconciliationReport? report)
+    {
+        Assert.NotNull(report);
+        Assert.True(report.AccountsExamined > 0, "the reconciliation saw no ledger account");
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
     }
 
     private static async Task ExecuteAsync(NpgsqlDataSource owner, string sql)

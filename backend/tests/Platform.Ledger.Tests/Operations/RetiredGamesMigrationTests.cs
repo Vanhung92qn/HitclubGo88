@@ -263,6 +263,15 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
           FROM game.crowd_settings WHERE game_id = 100;
         """;
 
+    /// <summary>
+    /// What the reconciliation finds after V733, at the end of the stream: what the money its test seeds makes it find, the same as it found at
+    /// V732 before V733 ran (measured on main 209e30230: one list at both). The seeded transfers name round 1 of their kind and no round
+    /// row stands behind them: the Keno escrow kind and reference with no check set left (64, 21), and the 2422 round's 1,000 coins with no bet.
+    /// </summary>
+    private const string V733Violations =
+        "AccountKindHasItsChecks 64\nNoRoundTransactionOutlivesItsRound 1\nNoRoundTransactionOutlivesItsRound 1\nNoRoundTransactionOutlivesItsRound 1\n"
+        + "ReferenceKindHasItsChecks 21\nXiDachLiveRoundEscrowHoldsItsStakes 1\nXiDachRoundPaidEachPlayerItsNet 1";
+
     /// <summary>Every ledger account: id, kind, balance and the count of its entries, in order.</summary>
     private const string Accounts =
         "SELECT string_agg(id || ':' || kind || ':' || balance || ':' || entry_seq, ',' ORDER BY id) FROM ledger.account";
@@ -273,6 +282,7 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
     public async Task V730_takes_the_three_games_switches_leases_and_the_rows_pointing_at_them_and_leaves_the_rest()
     {
         string? switchesBefore = null;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             BeforeV730,
             async db =>
@@ -297,16 +307,11 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
                 Assert.Equal(
                     "crowd:100=1 qilin:508=1 sunrong:501=1 window:100=1 window:site=1 xeng:404=1",
                     await ScalarAsync<string>(db.Admin, Rows));
-
-                var report = await new LedgerReconciler(
-                        db.App,
-                        new OutboxMonitor(db.App),
-                        Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-                        new RecordingLogger<LedgerReconciler>())
-                    .RunAsync(Ct);
-                Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
             },
-            V730);
+            V730,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        AssertReconciledClean(report);
     }
 
     /// <summary>
@@ -335,6 +340,7 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
     public async Task V731_takes_the_three_games_switches_leases_and_every_row_pointing_at_them_and_leaves_the_rest()
     {
         string? before = null;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             V730,
             async db =>
@@ -362,16 +368,11 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
                     "blackjack:13=1 card:1=1 chan:408=2 chansteer=1 coup:402=1 couprigging=1 crowd:100=1 pokerbias:426=1 pokerbots:426=1 "
                     + "window:100=1 window:site=1",
                     await ScalarAsync<string>(db.Admin, RowsOfV731));
-
-                var report = await new LedgerReconciler(
-                        db.App,
-                        new OutboxMonitor(db.App),
-                        Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-                        new RecordingLogger<LedgerReconciler>())
-                    .RunAsync(Ct);
-                Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
             },
-            V731);
+            V731,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        AssertReconciledClean(report);
     }
 
     /// <summary>
@@ -406,7 +407,7 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         string? switchesBefore = null;
         string? rowsBefore = null;
         string? accounts = null;
-        string? violations = null;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             V732,
             async db =>
@@ -439,7 +440,6 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
                 var xiDachEscrow = await db.Ledger.EnsureAccountAsync(AccountKind.XiDachRoundEscrow, round, Ct);
                 await TransferAsync(db, "v733:xidach:in", player.Main, xiDachEscrow, 1_000, LedgerReferenceKind.XiDachRound);
                 accounts = await ScalarAsync<string>(db.Admin, Accounts);
-                violations = await ViolationsAsync(db);
             },
             async db =>
             {
@@ -451,12 +451,16 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
                         .Replace("coup_rigging=2", "coup_rigging=1", StringComparison.Ordinal),
                     await ScalarAsync<string>(db.Admin, RowsOfV733));
                 Assert.Equal(accounts, await ScalarAsync<string>(db.Admin, Accounts));
-
-                // The reconciliation finds what it found before, and no lease without its switch.
-                Assert.Equal(violations, await ViolationsAsync(db));
-                Assert.DoesNotContain(nameof(ReconciliationCheck.GameHasItsSwitch), violations, StringComparison.Ordinal);
             },
-            V733);
+            V733,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        // The reconciliation finds only what the money seeded above makes it find, and no lease without its switch.
+        Assert.NotNull(report);
+        Assert.True(report.AccountsExamined > 0, "the reconciliation saw no ledger account");
+        var violations = Violations(report);
+        Assert.Equal(V733Violations, violations);
+        Assert.DoesNotContain(nameof(ReconciliationCheck.GameHasItsSwitch), violations, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -567,15 +571,24 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         line.Contains(":415=", StringComparison.Ordinal) || line.Contains(":422=", StringComparison.Ordinal) || line.Contains(":426=", StringComparison.Ordinal);
 
     /// <summary>What the reconciliation finds, one "check subject" a line, in order.</summary>
-    private static async Task<string> ViolationsAsync(TestDatabase db)
-    {
-        var report = await new LedgerReconciler(
+    private static string Violations(ReconciliationReport report) =>
+        string.Join('\n', report.Violations.Select(v => $"{v.Check} {v.Subject}").Order(StringComparer.Ordinal));
+
+    /// <summary>A reconciliation of the whole database, as the worker runs it. Run at the end of the stream (the fixture's atLatest).</summary>
+    private static Task<ReconciliationReport> ReconcileAsync(TestDatabase db) =>
+        new LedgerReconciler(
                 db.App,
                 new OutboxMonitor(db.App),
                 Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
                 new RecordingLogger<LedgerReconciler>())
             .RunAsync(Ct);
-        return string.Join('\n', report.Violations.Select(v => $"{v.Check} {v.Subject}").Order(StringComparer.Ordinal));
+
+    /// <summary>The reconciliation ran at the end of the stream, over a ledger it saw, and found nothing.</summary>
+    private static void AssertReconciledClean(ReconciliationReport? report)
+    {
+        Assert.NotNull(report);
+        Assert.True(report.AccountsExamined > 0, "the reconciliation saw no ledger account");
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
     }
 
     /// <summary>A round of a Xì Dách version, opened at its first table, betting for an hour, with nothing bet.</summary>
