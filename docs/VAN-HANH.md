@@ -584,7 +584,7 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   - **Theo dõi** (26/11: 0–45 ms): `LivestreamRoundPaidEachPlayerItsReturn` · `QilinRoundPaidEachPlayerItsReturn` ·
     `AviatorRoundPaidEachPlayerItsBets` · `SicboRoundPaidEachPlayerItsReturn` · `BaccaratRoundPaidEachPlayerItsReturn` ·
     `BauCuaRoundPaidEachPlayerItsReturn` · `ChanRoundPaidEachSeatItsNet` ·
-    `LoDeDrawPaidEachBuyerItsReturn` · `RongHoRoundPaidEachPlayerItsReturn` · `RouletteRoundPaidEachPlayerItsReturn` ·
+    `LoDeDrawPaidEachBuyerItsReturn` · `RongHoRoundPaidEachPlayerItsReturn` ·
     `SunRongRoundPaidEachPlayerItsReturn` · `XengRoundPaidEachPlayerItsReturn` · `XiDachRoundPaidEachPlayerItsNet` ·
     `XocDiaRoundPaidEachPlayerItsReturn` · `BlackjackRoundMoneyIsWhatItsRowsSay`.
   - **Xác nhận** (chỉ đọc): `EXPLAIN` của câu đó, không ANALYZE, có một `Index Scan using transaction_pkey on transaction … Filter: (…
@@ -3444,16 +3444,20 @@ hứa; gạch đi (kèm commit) khi xong.
   hình Sunwin (68 icon bật, đa số chưa có máy chủ; vd. Bầu Cua thường gid 12 tới khi xong, bấm vào là quay mãi): tắt hay báo bảo
   trì — chủ dự án quyết.
 
-## 20. Hũ Bầu Cua + Rồng Hổ + Roulette — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
+## 20. Hũ Bầu Cua — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
 
 Hũ chỉ chạy khi **cả hai**: `Jackpot__Games__<gid>__Enabled=true` (khối `&app-env` của `deploy/compose.yml`) VÀ đăng ký đóng
 (`Identity__RegistrationOpen=false`, cùng khối). Thiếu một ⇒ hũ TẮT: không đồng hồ, không nổ, lịch sử rỗng; game host log
 Error nếu công tắc bật mà đăng ký chưa đóng. Hũ **không bao giờ tự nổ**: chỉ nổ khi người vận hành đặt lệnh.
 
-Hai bản đang cùng chạy (chuyển dần từng game, `THIET-KE-HU.md` §1):
-- **Bản 1** (Roulette — tới khi chuyển): chỉ nổ ở ván không có cược tiền thật nào (cổng Chặt; Roulette: theo
-  cửa); suất chia cho tên đám đông (kind 3), chỉ hiển thị — không sổ cái.
-- **Bản 2** (Rồng Hổ từ V270; Bầu Cua 4 ô 2012 từ V640): người thật cược cửa nổ được chia như tên ảo, phần của họ là xu thật nhà cái trả qua sổ cái.
+Hai bản của hũ (`THIET-KE-HU.md` §1):
+- **Bản 2** (Bầu Cua 4 ô 2012 từ V640): người thật cược cửa nổ được chia như tên ảo, phần của họ là xu thật nhà cái trả qua sổ
+  cái — giao dịch `Transfer` từ `HouseCapital`, tham chiếu `JackpotPop` (24), khoá `jackpot:pop:<id>`; đối soát có
+  `JackpotPopPaidItsRealPlayers`, `JackpotRealPlayersPaidInTime`.
+- **Bản 1** (chỉ nổ ở ván không có cược tiền thật nào; suất chia cho tên đám đông, chỉ hiển thị — không sổ cái): không còn game nào chạy.
+
+Quỹ hũ của Rồng Hổ (507) và Roulette 3D (427) còn trong `game.jackpot_pool` tới bước 4 của `KE-HOACH-DON-SUNWIN.md`; hai game không
+còn lệnh nổ hay trang admin.
 
 Xem hũ (đang chạy không, tiền hũ, mầm/tỉ lệ góp/trần, 10 lệnh gần nhất):
 
@@ -3474,29 +3478,6 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 2012 --gate
   trong dòng), **4** không chạy được (sai tham số, không vào được DB), **5** bị từ chối hoặc bị huỷ (lý do trong dòng), **6**
   chờ hết hạn mà ván chưa quyết (xem lại bằng `jackpot-status`).
 - Mỗi ván một lệnh. Lệnh không quyết được (ván hoàn tiền, lỗi phần hũ lúc khoá) bị huỷ ở lần khoá ván sau.
-
-**Rồng Hổ (gid 507):** mầm 50 tr, không trần, góp 6,5% tổng cược ván (người thật + bàn ảo) — chủ dự án chốt 2026-10-29 (Q7).
-- Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
-- Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho **mọi người cược đúng cửa nổ**
-  theo tiền cược (Q8, hũ bản 2 2026-11-05): tên bàn ảo chỉ hiển thị, người thật nhận xu thật vào ví.
-- **Hũ bản 2 (2026-11-05, V270) — Rồng Hổ không còn cổng chặn người thật.**
-  - Có người thật cược cửa nổ vẫn đặt lệnh được, và lệnh vẫn nổ. Người thật ở cửa nổ được chia hũ.
-  - Phần của họ được trả lúc quyết toán ván, TRƯỚC tiền ván: một giao dịch sổ cái `Transfer` từ `HouseCapital`, tham chiếu
-    `JackpotPop` (24), khoá `jackpot:pop:<id>`.
-  - Lá của ván nổ quyết toán mọi cược thật như mọi ván, nên người thật cược đúng cửa nổ thắng luôn tiền ván.
-  - DB chỉ còn chặn lần nổ ngoài cửa 1/2/3 (trigger `GAM02`).
-  - Xem tiền đã trả cho người thật: các giao dịch `reference_kind = 24` của sổ cái; đối soát có `JackpotPopPaidItsRealPlayers`,
-    `JackpotRealPlayersPaidInTime`.
-- Ván đã được **đặt kết quả** (chỉnh cầu) thì không nhận lệnh nổ, và lệnh nổ đã có bị huỷ với lý do riêng. Thứ tự lúc khoá ván:
-  chỉnh cầu > nổ hũ > auto-lose (auto-lose không chạy đè lệnh nổ sẽ nổ).
-- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`, trả lý do từ chối: `closed` · `forced` ·
-  `standing`; `wallet` bỏ từ V270). Chỉnh cầu trên trang đó cũng chỉ cho **phiên đang nhận cược** (hàm `game.admin_set_rongho_result`):
-  giữa hai ván hoặc trong giây cuối thì bị từ chối, và lệnh không áp sang phiên sau.
-
-```bash
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 2 --by hung --note "thử nổ Hổ"
-docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
-```
 
 - **Sun Rồng (501)** nổ theo **màu**: `--gate` 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục · 7 Trắng, cho phiên đang nhận cược;
   quyết lúc đóng cược (màu đã đặt bằng chỉnh cầu thì lệnh nổ bị huỷ; không ai cược màu đó thì huỷ). Nút trên trang admin "Sun Rồng"

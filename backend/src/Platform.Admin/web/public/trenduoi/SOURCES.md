@@ -3,7 +3,7 @@ Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 13 ảnh của Trên D
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`.
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (băm lại sau khi chép, khớp cả 13). Tất cả là PNG có nền trong suốt. Tổng 139.373 byte.
-- **Mặt lá bài**: không chép lại — trang dùng `rongho/cards/Card_<số><chất>.png` (cùng bộ `Client/assets/base-card`; xem đầu `RongHo.tsx`).
+- **Mặt lá bài**: không chép lại — trang dùng `minislot/minipoker/cards/<mã>.png` của Mini Poker (cùng bộ `Client/assets/base-card`, cùng cách đánh mã lá; nguồn và sha256 từng lá: `minislot/SOURCES.md`).
 - **Không chép gì in thương hiệu nhà vận hành cũ.**
 
 | Tệp | Nguồn | px | byte | Hình gì · chỗ trang dùng | sha256 |

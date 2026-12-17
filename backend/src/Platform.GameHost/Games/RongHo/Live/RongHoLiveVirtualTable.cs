@@ -50,8 +50,7 @@ internal static class RongHoLiveVirtualPlan
     public const double LastShare = 0.9;
 
     /// <summary>How often a guest at the table bets a round: 9 in 10, as the other live pages' (the owner's 7th note of 2026-11-17, every C5
-    /// game: the page's count is of those who put chips down). Not <see cref="RongHoLiveShape.BetChance"/>: that is Rồng Hổ 507's measured
-    /// table, which stays as it is.</summary>
+    /// game: the page's count is of those who put chips down).</summary>
     public const double BetChance = 0.9;
 
     private const ulong BetSalt = 0x20C0_0A00_0000_0320UL;

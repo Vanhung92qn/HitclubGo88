@@ -1,4 +1,8 @@
 # Hợp đồng dây — Roulette (họ game) · bản "3D" (gid 427, bundle `cc30-roulette-3D-3959`)
+
+> 🗄️ **[LƯU-TRỮ — Roulette 3D 427 bỏ ở gói 2E, 2026-12-17; dây cc30 của nó không còn.]** Giữ vì `../THIET-KE-HU.md` dẫn về
+> đây cho dây hũ của Roulette (§9) và số dư trong khung trả tiền, và vì thiết kế lưu trữ cùng chỗ (`THIET-KE-ROULETTE.md`) dựa vào nó.
+
 Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-01** (cùng `THIET-KE-ROULETTE.md` §10); hợp đồng dây client của họ Roulette, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client). Ký hiệu:

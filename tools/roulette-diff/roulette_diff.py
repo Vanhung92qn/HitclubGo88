@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Holds the server's table of Roulette gates against the client's (docs/THIET-KE-ROULETTE.md §6): every gate of
+"""Holds the server's table of Roulette gates against the client's (docs/lich-su/THIET-KE-ROULETTE.md §6): every gate of
 MapGateInfo (GameDefine3959.ts) must be in backend/src/Games.Roulette/Gate.cs with the same group and the same numbers, and
 the other way round; the wheel's order and the colours too.
 

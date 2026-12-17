@@ -974,74 +974,6 @@ export interface BaccaratResult {
   note: string | null
 }
 
-// Roulette's board (game.roulette_admin_table, V192, with what RouletteResultAdmin adds by the game's rules): the newest round — its number only once its bets are closed (status 2 closed,
-// 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate, a gate cancelled to nothing with stake 0, its real bettors, the newest 150 settled numbers, what each of the 37
-// numbers would leave the house, the hot and cold numbers, the set result waiting.
-export interface RouletteTable {
-  now: string
-  round: {
-    gn: number
-    status: number
-    opensAt: string
-    bettingAt: string
-    closesAt: string
-    settlesAt: string
-    endsAt: string
-    steered: boolean
-    result: number | null
-    players: number
-  } | null
-  gates: Array<{ gate: number; stake: number; players: number; name: string }>
-  bettors: Array<{
-    id: number
-    name: string
-    username: string
-    kind: number
-    effLabel: number
-    stake: number
-    cancelled: number
-    returned: number | null
-    gates: Array<{ gate: number; stake: number }>
-    balance: number
-    pnl: number
-    ip: string | null
-  }>
-  history: Array<{ gn: number; number: number; steered: boolean }>
-  numbers: Array<{ number: number; color: string; houseNet: number }>
-  hot: number[]
-  cold: number[]
-  pending: { number: number; createdBy: string; createdAt: string; note: string | null } | null
-  // The pool, and the newest round's ask: its gate (the number + 1), 1 asked · 2 popped · 3 cancelled, why it was cancelled, what popped.
-  jackpot: number | null
-  ask: { gate: number; status: number; reason: string | null; amount: number | null; askedBy: string } | null
-}
-
-export async function getRouletteTable(id: number): Promise<Result<RouletteTable>> {
-  const res = await fetch(`/api/admin/games/${id}/roulette-table`, { headers: { Accept: 'application/json' } })
-  return res.ok ? { ok: true, value: (await res.json()) as RouletteTable } : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-export async function setRouletteResult(id: number, number: number, note: string | null): Promise<Result<RouletteTable['pending']>> {
-  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ number, note }),
-  })
-  return res.ok
-    ? { ok: true, value: ((await res.json()) as { result: RouletteTable['pending'] }).result }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-export async function clearRouletteResult(id: number): Promise<Result<boolean>> {
-  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-  })
-  return res.ok
-    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
 // Keno 2415's board (the gen-B portals' Keno, 20 balls of 80; game.keno_twenty_of_eighty_admin_table, V691, with what KenoTwentyOfEightyResultAdmin adds by the
 // version's rules): the newest round of its one table — its twenty balls (as they fell) only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded,
 // 5 refunding), with their total, how many are of 1..40, the gates they make win (the client's bet_type names) and what they left the house —, its money per gate and
@@ -1603,43 +1535,6 @@ export async function clearAviatorCrash(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Rồng Hổ set-result (chỉnh cầu, gid 507): EITHER a coup kind (0 Rồng thắng lá đen · 1 Rồng thắng lá đỏ · 2 Hổ thắng lá đen ·
-// 3 Hổ thắng lá đỏ · 4 Hòa — Games.RongHo.CoupKind; the close deals a pair of that kind) OR the two cards (card kind 0..51 =
-// 4 × (rank − 1) + suit; rank 1 = A … 13 = K; suit 0 bích · 1 tép · 2 rô · 3 cơ).
-export interface RongHoResult {
-  coupKind: number | null
-  dragonCard: number | null
-  tigerCard: number | null
-  createdBy: string
-  createdAt: string
-  note: string | null
-}
-
-export type RongHoChoice = { coupKind: number } | { dragonCard: number; tigerCard: number }
-
-// A set is for the round running (V104): gn is that round. Refused with 409 'closed' (no round taking bets, or its last
-// second) or 'popping' (the round has a jackpot ask).
-export async function setRongHoResult(id: number, choice: RongHoChoice, note: string | null): Promise<Result<{ result: RongHoResult; gn: number | null }>> {
-  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ ...choice, note }),
-  })
-  return res.ok
-    ? { ok: true, value: (await res.json()) as { result: RongHoResult; gn: number | null } }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
-  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-  })
-  return res.ok
-    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
 // Trên Dưới's page (V184 game.trenduoi_admin_board, trenduoi_admin_period). The board never holds a stored next card nor the
 // game's guess for a timeout; a step's `drawn` is the card a lever replaced, history only. People and bots (kind 2) apart.
 // Amounts are whole coins; times are ISO instants.
@@ -1819,80 +1714,6 @@ export function cancelTrenDuoiPop(stake: number): Promise<Result<boolean>> {
   return trenDuoiWrite(`/api/admin/tren-duoi/pop?stake=${stake}`, 'DELETE', null)
 }
 
-// The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table): the game's newest round. round.status: 1 open · 2 closed
-// (cards shown) · 3 settled (shown until the next opens) · 5 frozen;
-// dragonCard / tigerCard / gems are null until the round is closed. Gates 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Hổ Đen ·
-// 6 Rồng Đỏ · 7 Hổ Đỏ — their stakes and players are the WALLETS' (real players), never the virtual table's. gems: 1 đen ·
-// 2 đỏ · 3 tím · 4 vàng · 5 xanh. lever: the round's newest set result and jackpot ask (status 1 waiting · 2 applied /
-// popped · 3 cancelled, with the reason).
-export interface RongHoLeverResult {
-  status: number
-  coupKind: number | null
-  dragonCard: number | null
-  tigerCard: number | null
-  createdBy: string
-  createdAt: string
-  reason: string | null
-}
-
-export interface RongHoLeverPop {
-  status: number
-  gate: number
-  askedBy: string
-  askedAt: string
-  reason: string | null
-  amount: number | null
-  shares: number
-  walletShares: number
-  walletWon: number
-}
-
-// A real player of the Rồng Hổ round on the board (V105): label as the player directory's (effLabel), balance = main + safe,
-// pnl = lifetime net over every game; returned (stake included) once the round is settled, null before; jackpot = its share of
-// the round's pop (version 2: paid to the wallet), null without one.
-export interface RongHoBettor {
-  id: number
-  name: string
-  username: string
-  kind: number
-  effLabel: number
-  stake: number
-  returned: number | null
-  gates: Array<{ gate: number; stake: number }>
-  jackpot: number | null
-  balance: number
-  pnl: number
-  ip: string | null
-}
-
-export interface RongHoTable {
-  now: string
-  round: {
-    gn: number
-    status: number
-    opensAt: string
-    bettingAt: string
-    closesAt: string
-    revealsAt: string
-    settlesAt: string
-    dragonCard: number | null
-    tigerCard: number | null
-    gems: number[] | null
-    players: number
-  } | null
-  gates: Array<{ gate: number; stake: number; players: number }>
-  bettors: RongHoBettor[]
-  history: Array<{ gn: number; dragonCard: number; tigerCard: number; gems: number[]; popped: boolean }>
-  pending: { coupKind: number | null; dragonCard: number | null; tigerCard: number | null; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
-  lever: { result: RongHoLeverResult | null; pop: RongHoLeverPop | null } | null
-  jackpot: { pot: number; seed: number; cap: number | null } | null
-}
-
-export async function getRongHoTable(id: number): Promise<Result<RongHoTable>> {
-  const res = await fetch(`/api/admin/games/${id}/rongho-table`, { headers: { Accept: 'application/json' } })
-  return res.ok ? { ok: true, value: (await res.json()) as RongHoTable } : { ok: false, error: await errorCode(res), status: res.status }
-}
-
 // Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate. room null → Bầu Cua (per game); a room number
 // → Xóc Đĩa (that room only). The next empty-round close pops it. status: 'asked' | 'not_asked' (no open round / asked).
 export async function popJackpot(id: number, gate: number, note: string | null, room: number | null = null): Promise<Result<string>> {
@@ -1903,20 +1724,6 @@ export async function popJackpot(id: number, gate: number, note: string | null, 
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { status: string }).status }
-    : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-// Rồng Hổ's jackpot ask (V104): of the round running, on 1 Rồng · 2 Hổ · 3 Hòa. status 'asked' | 'not_asked'; reason why it
-// was not: 'closed' (no round taking bets, or its last second) · 'wallet' (a real player bet the gate) · 'forced' (the
-// round's result is set) · 'standing' (the round has an ask) · 'gate' · 'no_pool'. gn: the round.
-export async function askRongHoJackpot(id: number, gate: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
-  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ gate, note, room: null }),
-  })
-  return res.ok
-    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

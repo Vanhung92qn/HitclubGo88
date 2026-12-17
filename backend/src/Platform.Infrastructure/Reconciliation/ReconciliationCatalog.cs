@@ -29,7 +29,6 @@ public static class ReconciliationCatalog
         new LoDeReconciliation(),
         new BaccaratReconciliation(),
         new SlotsReconciliation(),
-        new RouletteReconciliation(),
         new KenoTwentyOfEightyReconciliation(),
         new BatMonReconciliation(),
         new LiveReconciliation(),

@@ -1,22 +1,4 @@
-using System.Security.Cryptography;
-
 namespace Games.Roulette;
-
-/// <summary>Where every random choice of a round comes from: injected, so the rules hold no randomness of their own.</summary>
-public interface IRandomSource
-{
-    /// <summary>A whole number in [0, <paramref name="exclusiveMax"/>), each equally likely.</summary>
-    int NextBelow(int exclusiveMax);
-}
-
-/// <summary>
-/// The source for money (CLAUDE.md rule 15): the operating system's cryptographic generator. <c>GetInt32</c> draws by
-/// rejection, so every value is exactly equally likely — no modulo bias.
-/// </summary>
-public sealed class CryptoRandomSource : IRandomSource
-{
-    public int NextBelow(int exclusiveMax) => RandomNumberGenerator.GetInt32(exclusiveMax);
-}
 
 /// <summary>A pocket's colour, numbered as the client numbers it (GameDefine3959.ts COLOR_TYPE).</summary>
 public enum PocketColor
@@ -28,7 +10,7 @@ public enum PocketColor
 
 /// <summary>
 /// The wheel: 37 pockets, one zero (GameDefine3959.ts WHEEL_NUMBER, NUMBER_LIST; TableManager3959.ts R = 360 / 37; the rules
-/// image "37 SỐ"). A number is what the wire calls <c>dr</c>, <c>lhr</c>, a <c>type</c> in the statistics.
+/// image "37 SỐ").
 /// </summary>
 public static class Wheel
 {
@@ -50,12 +32,5 @@ public static class Wheel
         }
 
         return number == 0 ? PocketColor.Green : Array.IndexOf(Reds, number) >= 0 ? PocketColor.Red : PocketColor.Black;
-    }
-
-    /// <summary>A fair spin: what the ball lands on, every pocket exactly equally likely.</summary>
-    public static int Spin(IRandomSource random)
-    {
-        ArgumentNullException.ThrowIfNull(random);
-        return random.NextBelow(Pockets);
     }
 }

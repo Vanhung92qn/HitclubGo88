@@ -281,8 +281,8 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
      `LiveDealerRound.Lightning` để kể `waiting` (`RouletteLiveFrames.LightningOf` hôm nay trả null ⇒ bàn `locked` tới kết quả).
    - **G2b xong (2026-11-18):** bàn ảo — `RouletteLiveBotOptions` (`Roulette:Live:Bots:*`; compose chỉ `Enabled`), `RouletteLiveCrowd`
      (tên công dụng Guests/Racers của 435, "không có tên" chỉ báo khi `uses.IsKnown`) + `RouletteLiveCrowdRoster` (đọc tên mỗi 5 phút bằng kho
-     của họ `RouletteHistoryStore.ReadCrowdNamesAsync` — chỉ `identity.player`), `RouletteLiveVirtualPlan` (thuần, gieo theo số ván: 9/10 khách
-     cược, 1–4 phỉnh, chẵn 45 · tá/cột 25 · số đơn 18 · cửa trong khác 12 — tên họ cửa `RouletteGateFamily` của 427; một mặt mỗi cặp chẵn; xong
+     `RouletteLiveCrowdStore.ReadCrowdNamesAsync` — chỉ `identity.player`), `RouletteLiveVirtualPlan` (thuần, gieo theo số ván: 9/10 khách
+     cược, 1–4 phỉnh, chẵn 45 · tá/cột 25 · số đơn 18 · cửa trong khác 12 — họ cửa `RouletteGateFamily` ở tầng họ Roulette; một mặt mỗi cặp chẵn; xong
      trước 90 % cửa sổ), `RouletteLiveVirtualTable` (núm DB lúc dùng: `Shown`, `BetChance`). Dòng của làn KHÔNG gọi `AddCrowdTimeline` (dịch vụ
      chung — bài lõi gỡ mọi thứ dòng làn thêm). `RouletteLiveVirtualTests` 6/6, đột biến "phỉnh sau giờ khoá" ĐỎ; bài host vẫn xanh.
    - **G2c xong (2026-11-18):** chat bot + tip ảo — `RouletteLiveChat.cs`: `RouletteLiveRoad` (cầu THẬT đọc từ kết quả trang hiện, ưu tiên:

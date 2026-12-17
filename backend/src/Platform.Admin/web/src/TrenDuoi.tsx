@@ -6,7 +6,7 @@ import './trenduoi.css'
 
 // Trên Dưới (gid 206) on the admin's own surfaces (the owner, 2026-11-05: the layout of §9 approved, the system's light or dark
 // theme, the client's art as accents: its lettering on a dark plate, the card faces, the ace lamps, the arrows, the chips — see
-// public/trenduoi/SOURCES.md; the faces are Rồng Hổ's copy of Client/assets/base-card). A card is 4 × (rank − 1) + suit, rank 1 =
+// public/trenduoi/SOURCES.md; the faces are Mini Poker's copy of Client/assets/base-card). A card is 4 × (rank − 1) + suit, rank 1 =
 // A (the highest here), suit 0 bích · 1 tép · 2 rô · 3 cơ (Games.TrenDuoi.Card). The page never sees a session's stored next card
 // nor the game's guess for a timeout: the server does not give them (V184). What a guess pays is Games.TrenDuoi.Paytable, copied
 // below for the page's previews only — the server decides every guess. People and bots are apart: bots (§16) have their panel.
@@ -15,11 +15,11 @@ const TICK_MS = 500
 const PERIOD_MS = 30_000
 const HURRY_MS = 10_000
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-const SUITS: ReadonlyArray<{ symbol: string; file: string; name: string; red: boolean }> = [
-  { symbol: '♠', file: 'B', name: 'Bích', red: false },
-  { symbol: '♣', file: 'T', name: 'Tép', red: false },
-  { symbol: '♦', file: 'R', name: 'Rô', red: true },
-  { symbol: '♥', file: 'C', name: 'Cơ', red: true },
+const SUITS: ReadonlyArray<{ symbol: string; name: string; red: boolean }> = [
+  { symbol: '♠', name: 'Bích', red: false },
+  { symbol: '♣', name: 'Tép', red: false },
+  { symbol: '♦', name: 'Rô', red: true },
+  { symbol: '♥', name: 'Cơ', red: true },
 ]
 // Low to high, as a guess compares them: 2 … K, then A.
 const VALUES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
@@ -60,7 +60,7 @@ function rankIndex(card: number): number {
   return Math.floor(card / 4)
 }
 function cardImage(card: number): string {
-  return `/rongho/cards/Card_${rankIndex(card) + 1}${SUITS[card % 4].file}.png`
+  return `/minislot/minipoker/cards/${card}.png`
 }
 function cardName(card: number): string {
   return `${RANKS[rankIndex(card)]}${SUITS[card % 4].symbol}`
@@ -373,7 +373,7 @@ function Seat(p: SeatProps): ReactNode {
             <div className="td-deck-wrap">
               <div className="td-deck" role="listbox" aria-label="Bộ bài">
                 {SUITS.map((suit, si) => (
-                  <div className="td-deck-row" key={suit.file}>
+                  <div className="td-deck-row" key={suit.symbol}>
                     <img className="td-suit" src={art(`suit-${si}.png`)} alt={suit.name} />
                     {VALUES.map((v) => {
                       const card = codeOf(v, si)

@@ -4,37 +4,17 @@ using Games.RongHo;
 namespace Platform.GameHost.Games.RongHo;
 
 /// <summary>
-/// What a guest of Rồng Hổ's virtual table says (bot chat, owner Q3 2026-10-28: as Lộc Thú's): a call of the gate it just put
-/// the most on, how it did once the round is paid, an idle word — in words, or as one of the client's emotions, which its chat
-/// popup sends as the emotion's node name, "emo_1" to "emo_16" (RongHoUserChatTextItem.ts:62-65). The words are Rồng Hổ's —
-/// Rồng, Hổ, Hòa, the colours, the cards — each line a few pieces put together with a person's noise (casing, a stretched
-/// vowel, a tail), as Bầu Cua's composer does with its own words.
+/// The family's words for what a guest of a Rồng Hổ table says: a call of the gate it just put the most on, how it did once the round
+/// is paid, an idle word. The words are Rồng Hổ's — Rồng, Hổ, Hòa, the colours, the cards — each line a few pieces put together with a
+/// person's noise (casing, a stretched vowel, a tail), as Bầu Cua's composer does with its own words.
 /// <para>
-/// It decides nothing and knows no state: <see cref="RongHoBotChatter"/> asks for a call only of a gate the guest took, a win
-/// only of a guest that won. A call names its gate and never the size of the stake; the won, lost and idle words name no gate;
-/// no line speaks of a jackpot.
-/// </para>
-/// <para>
-/// Every line is one the client takes and shows as a player's: no longer than its chat box (<see cref="RongHoChatVoice.MaxLength"/>,
-/// the EditBox's 65), no word longer than <see cref="MaxWordLength"/>, and no emoji of two UTF-16 units — the client's chat box
-/// strips them (RHChatItem.ts:83-100): the faces here are typed ones.
+/// It decides nothing and knows no state: a version's chat (Rồng Hổ Live's, <see cref="Live.RongHoLiveChatComposer"/>) asks for a call
+/// only of a gate the guest took, a win only of a guest that won, and keeps each line to what its page takes. A call names its gate and
+/// never the size of the stake; the won, lost and idle words name no gate; no line speaks of a jackpot.
 /// </para>
 /// </summary>
 internal static class RongHoChatComposer
 {
-    /// <summary>The longest word a line carries (as Bầu Cua's: a bubble refuses longer ones), in UTF-16 units.</summary>
-    public const int MaxWordLength = 10;
-
-    /// <summary>An emotion as the client sends one: emo_1 to emo_16 (RongHoUserChatTextItem.ts:62-65).</summary>
-    public const string EmotionPrefix = "emo_";
-
-    // The emotions by mood, as Bầu Cua's composer reads the shared base emotions (assumed the same sixteen pictures; the
-    // Rồng Hổ prefab names its nodes emo_1..emo_16 alike).
-    public static readonly IReadOnlyList<int> WinEmotions = [7, 8, 9, 11];
-    public static readonly IReadOnlyList<int> LossEmotions = [1, 5, 12, 15];
-    public static readonly IReadOnlyList<int> ThinkingEmotions = [3, 6];
-    public static readonly IReadOnlyList<int> IdleEmotions = [2, 4, 13];
-
     internal static readonly string[] WonWords =
     [
         "ăn rồi", "ngon", "ngon quá", "ngọt", "về bờ", "vào tiền rồi", "ăn đẹp", "lãi rồi", "có ăn", "chuẩn", "đúng kèo",
@@ -127,14 +107,6 @@ internal static class RongHoChatComposer
     public static string Idle(IReadOnlyList<string> words, bool slang, Random random) =>
         Said(words, IdleSlang, IdlePrefixes, IdleTails, slang, random);
 
-    /// <summary>One of <paramref name="mood"/>'s emotions, as the client sends one: "emo_N".</summary>
-    public static string Emotion(IReadOnlyList<int> mood, Random random)
-    {
-        ArgumentNullException.ThrowIfNull(mood);
-        ArgumentNullException.ThrowIfNull(random);
-        return EmotionPrefix + mood[random.Next(mood.Count)].ToString(CultureInfo.InvariantCulture);
-    }
-
     /// <summary>The ways players name a gate, its plain name first.</summary>
     internal static string[] NamesOf(Gate gate) => gate switch
     {
@@ -170,11 +142,4 @@ internal static class RongHoChatComposer
     }
 
     private static string Pick(IReadOnlyList<string> pool, Random random) => pool[random.Next(pool.Count)];
-}
-
-/// <summary>What Rồng Hổ's guests may say: the longest line its chat box takes (the EditBox's 65), and its idle words.</summary>
-internal sealed record RongHoChatVoice(int MaxLength, IReadOnlyList<string> IdleWords)
-{
-    /// <summary>The game's voice: 65 characters (RongHoUserChatPopup's EditBox _maxLength), the composer's idle words.</summary>
-    public static RongHoChatVoice Production { get; } = new(65, RongHoChatComposer.IdleWords);
 }

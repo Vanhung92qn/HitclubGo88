@@ -50,12 +50,6 @@ x-app: &app
     # a ledger entry. OFF by default; staging keeps it off (e2e/sicbo-flow counts only its own players' money). Turn on with
     # SICBO_BOTS_ENABLED=true + switch. house_capital is topped up from coin_issuance either way.
     Sicbo__Bots__Enabled: "${SICBO_BOTS_ENABLED:-false}"
-    # Rồng Hổ's virtual table (game 507; owner Q3 2026-10-28: as Bầu Cua Lộc Thú's, docs/THIET-KE-RONG-HO.md §7): display only —
-    # the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON,
-    # written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo"). The seed has Lộc Thú's for six seats: 11 seat names, ~14 minutes each, 20-200 M; standing 90 at
-    # the evening's peak scaled by the hour (BotAudience 507), ~6.4 minutes each; racers of the virtual top: 20 a day. CrowdNames
-    # orders the places by gid: a change of a game's share moves the names of the games after it, once.
-    RongHo__Bots__Enabled: "true"
     # Rồng Hổ Live's virtual table (game 320; owner's R6 2026-11-17, as 323's: "người ta + bot bàn ảo", docs/THIET-KE-RONG-HO-LIVE.md section
     # 4.5): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats.
     # Guests 200 at the evening's peak (15 minutes each) - owner 2026-11-17, after round #2: "mấy game C5 tầm 100-200 là vừa"; 305/306 keep
@@ -121,22 +115,12 @@ x-app: &app
     # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Sicbo's for the same seven-seat cc30 table: 13 seat names, 5.5 minutes each, 20-200 M; standing 90 at the evening's peak scaled
     # by the hour (BotAudience 420), 5 minutes each; racers of the virtual top: 20 a day.
     Baccarat__Bots__Enabled: "true"
-    # Roulette 3D's virtual table (game 427; owner Q6 2026-11-01: as Kim Tài's, docs/THIET-KE-ROULETTE.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience
-    # in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;
-    # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Kim Tài's.
-    Roulette__Bots__Enabled: "true"
     # Bắn Cá's guests (game 400; owner 2026-11-08 "Bật", docs/THIET-KE-BAN-CA.md §12): display only — the crowd's names (kind 3) in a desk's empty seats, up to
     # the settings' most a desk (3 in the seed, the owner's 2026-11-11 "đầy bàn") scaled by the hour, only while a real player sits at the desk; their money in the
     # gamehost's memory, never a bullet, a row or a ledger entry, never a jackpot. ON, written here and not in .env;
     # its numbers in the bot settings (page "Bot & bàn ảo") — the seed's: 24 names on duty, dealt among the three rooms by id (about 8 a room: 2026-11-11, the rooms showed the same people).
     # A change of its share moves the names of the games after 400 (404, 415, 420…) once (CrowdNames orders the places by gid).
     BanCa__Bots__Enabled: "true"
-    # Rồng Hổ's jackpot (507; owner 2026-10-29, docs/THIET-KE-RONG-HO.md §8 Q5-Q8 — LAB ONLY, model A as above): popped only on
-    # an operator's ask (the admin's Rồng Hổ page, or jackpot-pop) on 1 Rồng / 2 Hổ / 3 Hòa, in a round no wallet bet in and no
-    # result was set for; its pool's numbers are its row of the database (V103).
-    Jackpot__Games__507__Enabled: "true"
-    # Roulette 3D's jackpot (game 427; owner Q3-Q4 2026-11-01), model A, as Rồng Hổ's: lab only, popped by an operator on a number no wallet holds; a number beside the game, no ledger.
-    Jackpot__Games__427__Enabled: "true"
     # Tài Xỉu's virtual jackpot (100; docs/THIET-KE-HU.md section 13.8, model A version 2 - lab only): OFF for Sunwin, written here and not
     # left to a missing key. The Sunwin client shows no pool beside Tài Xỉu; the gen-B portals' clients do (deploy/compose.portal.yml
     # writes their own). Off, a round's close touches no jackpot table, and the admin's and the worker's pops of 100 are refused.

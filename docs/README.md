@@ -107,14 +107,16 @@ game có công tắc mà thiếu dòng.
 | Bầu Cua FourReels — bản Hitclub/Go88 (mini-slot bốn ô; hũ nổ khi bốn ô trùng một con, chia suất với người thật cược cửa đó), **chỉ cho cổng đời B**: client gửi gid 14. Có trên mọi database, đóng (V640 + V641); host, dây đời B và admin xong 16/12 (làn #3 đợt 3), chưa e2e qua dây; mở công tắc và khoá hũ: chủ duyệt. | 2012 | [BAU-CUA](HOP-DONG-BAU-CUA.md) (dây Sunwin) · [go88/BAU-CUA](cong/go88/HOP-DONG-BAU-CUA.md) | [BAU-CUA](THIET-KE-BAU-CUA.md) · [HU](THIET-KE-HU.md) | |
 | Xóc Đĩa SevenGates — bản Hitclub/Go88 (bàn cố định của bản thường, 7 cửa có Sấp Đôi; không MD5, không hũ), **chỉ cho cổng đời B**: client gửi 9. Có trên mọi database, đóng (V585); host và dây đời B đã nối 16/12 (e2e qua dây PASS hai cổng), lead mở sau deploy; dây Sunwin không phát. | 2009 | [XOC-DIA](HOP-DONG-XOC-DIA.md) (dây Sunwin) · [go88/XOC-DIA](cong/go88/HOP-DONG-XOC-DIA.md) | [XOC-DIA](THIET-KE-XOC-DIA.md) | |
 | Sicbo | 407 | [SICBO](HOP-DONG-SICBO.md) · [SICBO-ADMIN](HOP-DONG-SICBO-ADMIN.md) | [SICBO](THIET-KE-SICBO.md) · [SICBO-ADMIN](THIET-KE-SICBO-ADMIN.md) | |
-| Rồng Hổ | 507 | [RONG-HO](HOP-DONG-RONG-HO.md) | [RONG-HO](THIET-KE-RONG-HO.md) | |
 | Baccarat Kim Tài | 420 | [BACCARAT](HOP-DONG-BACCARAT.md) | [BACCARAT](THIET-KE-BACCARAT.md) | |
-| Roulette 3D | 427 | [ROULETTE](HOP-DONG-ROULETTE.md) | [ROULETTE](THIET-KE-ROULETTE.md) | |
 | Keno 2415 — bản Hitclub/Go88 (20 bi trong 80, 19 cửa theo tổng, không vé), **chỉ cho cổng đời B**: client gửi 129873 (`vgkn_1003`), REST `/keno/` + socket `/ws/keno`. Có trên mọi database, đóng (V690); host, dây, chat, trang admin, đối soát xong 16/12 (nhánh `game/keno2415`); lead giữ đóng tới khi vá client K2 phát hành; dây Sunwin không phát. | 2415 | [go88/KENO](cong/go88/HOP-DONG-KENO.md) | [go88/KENO](cong/go88/HOP-DONG-KENO.md) §13 | |
 | Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ; hũ mô hình A ở mốc ×1.000, Tắt), **chỉ cho cổng đời B**: client gửi 221; dây đời B `MiniGame/aviatorPlugin` có (gói 1, 2026-12-16), sảnh `10000` + REST `vgmn_221` và admin chưa. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR đời B](cong/go88/HOP-DONG-AVIATOR.md) · [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
 | Lô Đề | 302 | [LO-DE](HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) | |
 | Lô Đề Siêu Tốc MD5 — bản Hitclub/Go88, bản `Md5` của họ Lô Đề (rút bảng giải và công bố md5 lúc mở kỳ; Nuôi số mua trước kỳ chưa mở), **chỉ cho cổng đời B**: client 1005 (`mn_1005`), REST `/lodestmd5`, socket `/ws/lodestmd5`. Công tắc tạo đóng (V680). | 2303 | [go88/LO-DE](cong/go88/HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) · V680 (`LoDeMd5Store`) | |
 | Bát Môn — họ mới, bản Hitclub/Go88 (4 bánh × 8 cửa; trả 1 + số bánh ra cửa, ô X2 đếm 2, rút lúc đóng cược; hũ mô hình A bản 2 nổ khi 4 bánh cùng cửa), **chỉ cho cổng đời B**: client gửi `vgmn_99` (bundle `eightgates`, plugin `eightGatesPlugin`). Có trên mọi database, đóng (V750); hũ tắt. | 601 | [go88/BAT-MON](cong/go88/HOP-DONG-BAT-MON.md) | [go88/BAT-MON](cong/go88/HOP-DONG-BAT-MON.md) §8 · V750 | |
+
+Rồng Hổ (507) không còn trong danh mục: host, dây Dual và trang admin của nó gỡ ở gói dọn 2E (V734). Luật `Games.RongHo`, kho ván
+`game.rongho_*` và đường tiền của họ còn, cho bản cổng sau này (gid 2507, kế hoạch dọn mục 10): hợp đồng dây
+[RONG-HO](HOP-DONG-RONG-HO.md), thiết kế [RONG-HO](THIET-KE-RONG-HO.md).
 
 ### 3.2 Game bài và cờ
 
@@ -175,4 +177,4 @@ Không có trong danh mục: Ba Cây — client Sunwin không có game này; lu�
 | `huong-dan-thu/` | Hướng dẫn chủ dự án thử từng game (cột "Hướng dẫn thử" ở mục 3) |
 | `nhat-ky/` | Nhật ký các tháng đã qua, mỗi tháng một tệp |
 | `soat/` | Biên bản soát đối kháng của P5, P6 |
-| `lich-su/` | Tệp hết vai trò: bàn giao cũ, trinh sát socket Dual, thiết kế đám đông Sicbo cũ, tài liệu của game đã bỏ mà game còn chạy dẫn về (Keno 415, hợp đồng dây Xì Hoàng Gia 422); `BACKUPMEMORY/` là bản chụp memory của agent đời trước |
+| `lich-su/` | Tệp hết vai trò: bàn giao cũ, trinh sát socket Dual, thiết kế đám đông Sicbo cũ, tài liệu của game đã bỏ mà game còn chạy dẫn về (Keno 415, hợp đồng dây Xì Hoàng Gia 422, Roulette 3D 427); `BACKUPMEMORY/` là bản chụp memory của agent đời trước |

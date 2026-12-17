@@ -486,36 +486,6 @@ public readonly record struct ReconciliationCheck
     /// <summary>An X2 gamble left idle is collected within minutes, from any host.</summary>
     public static readonly ReconciliationCheck SlotGambleNotLeftBehind = new(nameof(SlotGambleNotLeftBehind), isOperational: true);
 
-    /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
-    public static readonly ReconciliationCheck RouletteEndedRoundEscrowIsEmpty = new(nameof(RouletteEndedRoundEscrowIsEmpty));
-
-    /// <summary>A live Roulette round's escrow, its live bets and its positions hold the same stakes.</summary>
-    public static readonly ReconciliationCheck RouletteLiveRoundEscrowHoldsItsBets = new(nameof(RouletteLiveRoundEscrowHoldsItsBets));
-
-    /// <summary>Every Roulette position's stake is the sum of its player's live bets, and no live bet is without its position.</summary>
-    public static readonly ReconciliationCheck RoulettePositionsEqualTheirBets = new(nameof(RoulettePositionsEqualTheirBets));
-
-    /// <summary>What a Roulette position says was cancelled is what its cancels gave back, and the bets they marked.</summary>
-    public static readonly ReconciliationCheck RouletteCancelsEqualTheirBets = new(nameof(RouletteCancelsEqualTheirBets));
-
-    /// <summary>Every Roulette gate total is the sum of the gate's live bets.</summary>
-    public static readonly ReconciliationCheck RouletteGateTotalsEqualTheBets = new(nameof(RouletteGateTotalsEqualTheBets));
-
-    /// <summary>
-    /// The ledger moved each player of a Roulette round as its rows say: debited all they ever bet; credited what they cancelled and what
-    /// the round stored for them (a settled round its return, a refunded one the stake).
-    /// </summary>
-    public static readonly ReconciliationCheck RouletteRoundPaidEachPlayerItsReturn = new(nameof(RouletteRoundPaidEachPlayerItsReturn));
-
-    /// <summary>No Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
-    public static readonly ReconciliationCheck RouletteGameKeepsItsSchedule = new(nameof(RouletteGameKeepsItsSchedule), isOperational: true);
-
-    /// <summary>
-    /// What each player of a Roulette round settled lately stores as its return is what the game's rules give for its live bets and the round's number: the
-    /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
-    /// </summary>
-    public static readonly ReconciliationCheck RouletteRoundGotWhatItsNumberSays = new(nameof(RouletteRoundGotWhatItsNumberSays));
-
     /// <summary>
     /// Every transaction referenced as a jackpot pop (<c>LedgerReferenceKind.JackpotPop</c>, docs/THIET-KE-HU.md §6, §9) is a
     /// transfer of a popped pop, and its entries are exactly the pop's real players' shares: each one credited to its

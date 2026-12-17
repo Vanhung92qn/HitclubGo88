@@ -1,4 +1,9 @@
 # Thiết kế — Roulette (họ game) · bản "3D" (gid 427), đi hết đường tiền
+
+> 🗄️ **[LƯU-TRỮ — Roulette 3D 427 bỏ ở gói 2E, 2026-12-17; host, kho ván, đối soát và trang admin của nó không còn.]** Giữ vì
+> tầng họ còn phục vụ Roulette C5 (435, `../THIET-KE-ROULETTE-C5.md`) dẫn về đây: bảng cửa (§6, khoá bằng `tools/roulette-diff`),
+> bánh xe châu Âu và trả 36/37 (§10.Q1) — `Games.Roulette` (`Gate`, `Wheel`, `Paytable`).
+
 Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-01** (§10); thiết kế server của họ Roulette, bản đầu 3D. Hợp đồng dây: `HOP-DONG-ROULETTE.md`.
 
 ## Mục lục

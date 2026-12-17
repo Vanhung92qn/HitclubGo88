@@ -34,7 +34,7 @@ Client đọc mã như sau (bằng chứng):
 
 Gọn lại: **`mã = 4 × (số − 1) + chất`**, chất 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥; số 1 = Át, 2…10, 11 = J, 12 = Q, 13 = K.
 
-Cả 52 tệp cỡ 114×149 px; đã mở cả 52 bản chép (theo tên mã) nhìn tận mắt — lá nào cũng đúng như cột "Lá". **Trùng Rồng Hổ**: mỗi tệp cùng sha256 với `public/rongho/cards/<tên nguồn>` (đã so cả 52) — cùng bộ `base-card` của client.
+Cả 52 tệp cỡ 114×149 px; đã mở cả 52 bản chép (theo tên mã) nhìn tận mắt — lá nào cũng đúng như cột "Lá". **Trên Dưới dùng chung bộ này** (`src/TrenDuoi.tsx`, `cardImage`): cùng cách đánh mã lá.
 
 | Mã | Lá | Nguồn | byte | sha256 |
 |---|---|---|---|---|

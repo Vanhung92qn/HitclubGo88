@@ -79,9 +79,7 @@ internal static partial class Cc30Rest
             provider.GetRequiredService<ICc30Dialect>(),
             provider.GetRequiredService<ILedgerAccounts>(),
             provider.GetRequiredService<DatabaseWork>(),
-            provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Cc30Rest))))
-            // The two paths more than one game calls, each game's answer found by its id (docs/lich-su/THIET-KE-KENO.md §3.1b).
-            .AddSingleton<Cc30SharedRoutes>();
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Cc30Rest))));
 
     public static WebApplication MapCc30Rest(this WebApplication app)
     {
@@ -101,9 +99,6 @@ internal static partial class Cc30Rest
         // nested in a handler as the handler's own (as LobbyEndpoints).
         app.MapGet(LastResultPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(UserHistoryPath, (HttpContext http) => UserHistoryAsync(http, rest, byGame));
-        var shared = app.Services.GetRequiredService<Cc30SharedRoutes>();
-        app.MapGet(Cc30SharedRoutes.StatisticPath, (HttpContext http) => shared.StatisticsAsync(http));
-        app.MapGet(Cc30SharedRoutes.JackpotHistoryPath, (HttpContext http) => shared.JackpotHistoryAsync(http));
         return app;
     }
 
@@ -292,52 +287,3 @@ internal sealed record Reply<T>([property: JsonPropertyName("data")] T Data);
 
 /// <summary>What the cc30 calls are answered from: the portal's door reads their tokens (<see cref="ICc30Dialect"/>).</summary>
 internal sealed record Cc30RestServices(ICc30Dialect Dialect, ILedgerAccounts Ledger, DatabaseWork Database, ILogger Logger);
-
-/// <summary>
-/// The two REST paths more than one cc30 game calls (docs/lich-su/THIET-KE-KENO.md §3.1b) — the statistics popup's, whose game is its <c>gameId</c>, and the
-/// jackpot history's, whose game is its <c>serviceId</c> ("ktrng_" + GAME_ID: PopupAnalytic3959.ts:141, PopupJackpotHistory3959.ts:134,
-/// PopupAnalytic3995.ts:342, PopupHistoryJP3995.ts:177) — each game's answer found by that id. A game adds its answers when the host maps its
-/// calls, before the host serves; the paths are mapped once (<see cref="Cc30Rest.MapCc30Rest"/>), and each answer decides its own token (Roulette's
-/// statistics take none). An id no game serves is answered as no game's: no statistics, no jackpot — 200 and a body the popups read as empty.
-/// Two games under one id stop the host at its start.
-/// </summary>
-internal sealed class Cc30SharedRoutes
-{
-    /// <summary>BTC API_URL statistics: Roulette's and Keno's statistics popups.</summary>
-    public const string StatisticPath = Cc30Rest.Prefix + "history/getStatisticHistoryFull";
-
-    /// <summary>BTC API_URL JP_HISTORY: Roulette's and Keno's jackpot history popups.</summary>
-    public const string JackpotHistoryPath = Cc30Rest.Prefix + "jackpothistory/rng";
-
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<HttpContext, Task>> _statistics = new(StringComparer.Ordinal);
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<HttpContext, Task>> _jackpotHistories = new(StringComparer.Ordinal);
-
-    /// <summary>The statistics of the game whose popups send <paramref name="gameId"/>.</summary>
-    public void Statistics(string gameId, Func<HttpContext, Task> answer) => Add(_statistics, gameId, answer, "statistics");
-
-    /// <summary>The jackpot history of the game whose popup sends <paramref name="serviceId"/>.</summary>
-    public void JackpotHistory(string serviceId, Func<HttpContext, Task> answer) => Add(_jackpotHistories, serviceId, answer, "jackpot history");
-
-    internal Task StatisticsAsync(HttpContext http) =>
-        _statistics.TryGetValue(http.Request.Query["gameId"].ToString(), out var answer)
-            ? answer(http)
-            : Cc30Rest.WriteAsync(http, StatusCodes.Status200OK, new System.Text.Json.Nodes.JsonObject { ["data"] = new System.Text.Json.Nodes.JsonObject() });
-
-    internal Task JackpotHistoryAsync(HttpContext http) =>
-        _jackpotHistories.TryGetValue(http.Request.Query["serviceId"].ToString(), out var answer)
-            ? answer(http)
-            : Cc30Rest.WriteAsync(
-                http,
-                StatusCodes.Status200OK,
-                new System.Text.Json.Nodes.JsonObject { ["total"] = 0, ["data"] = new System.Text.Json.Nodes.JsonArray() });
-
-    private static void Add(System.Collections.Concurrent.ConcurrentDictionary<string, Func<HttpContext, Task>> routes, string id, Func<HttpContext, Task> answer, string what)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(id);
-        ArgumentNullException.ThrowIfNull(answer);
-        if (!routes.TryAdd(id, answer))
-        {
-            throw new InvalidOperationException($"Two cc30 games answer the {what} of {id}.");
-        }
-    }
-}

@@ -34,8 +34,7 @@ internal readonly record struct RongHoLiveRoad(RongHoLiveRoadKind Kind, RongHoLi
 /// never name another's gates, so no colour gate), this page's own Live-only baskets (the dealer lines, the road reads, the crude slang the
 /// owner approved for the sandbox) and a call of its suited tie, which the family has not. Every line is kept to what this page takes — no
 /// longer than its input box, no "emo::" in words — so a line that does not fit is drawn again, and none is said when none fits. Its emotions
-/// are the page's own, <c>"emo::N"</c> (<see cref="RongHoLiveWire.EmotionPrefix"/>), not the family's <c>"emo_N"</c>. Pure: the random source
-/// is given.
+/// are the page's own, <c>"emo::N"</c> (<see cref="RongHoLiveWire.EmotionPrefix"/>). Pure: the random source is given.
 /// </summary>
 internal static class RongHoLiveChatComposer
 {

@@ -33,10 +33,9 @@ public enum JackpotPopAskResult
 }
 
 /// <summary>
-/// What an ask came to. Rồng Hổ's ask says why it was not asked (<paramref name="Refused"/>, V104): <c>closed</c> (no round
-/// taking bets a second from its close), <c>wallet</c> (a wallet bet the gate — Roulette's, until it moves to the jackpot's
-/// version 2; Rồng Hổ's no longer since V270), <c>forced</c> (the round's result is set),
-/// <c>standing</c> (the round has an ask), <c>gate</c>, <c>no_pool</c>; <paramref name="Gn"/> the round, when there is one.
+/// What an ask came to. An ask answered in jsonb — Tài Xỉu's (V577) and Aviator's (V203) — says why it was not asked
+/// (<paramref name="Refused"/>): <c>closed</c> (no round taking bets), <c>forced</c> (the round's result is set), <c>standing</c>
+/// (the round has an ask), <c>gate</c>, <c>no_pool</c>, and Aviator's own; <paramref name="Gn"/> the round, when there is one.
 /// </summary>
 public sealed record JackpotPopAsked(JackpotPopAskResult Result, string? Refused = null, long? Gn = null);
 
@@ -55,11 +54,6 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// Bầu Cua's per-game ask. Both are narrow SECURITY DEFINER functions — this role reads no round and writes no
     /// jackpot_pop itself. Returns NotAsked when there is no open round or a pop was already asked/popped for it.
     /// </summary>
-    /// <summary>Rồng Hổ's gid: its pops go through its own ask function (V103), on gates 1 Rồng, 2 Hổ, 3 Hòa.</summary>
-    public const short RongHoGameId = 507;
-
-    public const short RouletteGameId = 427;
-
     /// <summary>Tài Xỉu's gid: its pops go through its own ask function (V577), on a side, gates 1 Tài and 2 Xỉu.</summary>
     public const short TaiXiuGameId = 100;
 
@@ -82,8 +76,6 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
         ? gameId == XocDiaJackpotRoom.GameId ? "SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)" : null
         : gameId switch
         {
-            RongHoGameId => "SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)::text",
-            RouletteGameId => "SELECT game.admin_ask_roulette_jackpot($1, $2, $3, $4)::text",
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
             BatMonGame.GameId => "SELECT game.admin_ask_batmon_jackpot($1, $2, $3, $4)::text",
             _ when AviatorVersions.Find(gameId) is not null => "SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text",
@@ -148,7 +140,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             var answer = await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             if (answer is string text)
             {
-                // Rồng Hổ's ask answers in jsonb (V104): {"id", "gn"}, or {"refused", "gn"?}.
+                // Tài Xỉu's and Aviator's asks answer in jsonb: {"id", "gn", …}, or {"refused", "gn"?}.
                 using var document = JsonDocument.Parse(text);
                 var root = document.RootElement;
                 popId = root.TryGetProperty("id", out var id) ? id.GetInt64() : null;

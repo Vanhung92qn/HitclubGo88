@@ -1,6 +1,11 @@
 # Thiết kế — RỒNG HỔ (Dragon Tiger, gid 507), đi hết đường tiền
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server Rồng Hổ; chủ dự án duyệt plan + Q1–Q4 ngày 2026-10-28 (§12). Chưa dựng.
 
+> **Host 507 đã gỡ ở 2E** (gói dọn 2E, V734, 2026-12-17): host, dây Dual (`Platform.Protocol/RongHo`), bàn ảo + bot chat + Vinh danh
+> ảo, trang admin (chỉnh cầu, nổ hũ), lệnh `jackpot-pop 507` của worker và công tắc compose — §2 hàng Giao thức và Host, §6, §7, §8
+> phần admin và lệnh nổ. Còn: luật `Games.RongHo` (§3), kho ván `game.rongho_*` (V100–V105, §4), đường tiền (§5), đối soát và nén
+> (§9), tham chiếu sổ cái RK 12 / ký quỹ AK 25. Bản cổng sau này dùng gid 2507 (`KE-HOACH-DON-SUNWIN.md` mục 10).
+
 Hợp đồng dây: `docs/HOP-DONG-RONG-HO.md`. Khuôn: Bầu Cua Lộc Thú (`docs/THIET-KE-BAU-CUA.md`, gid 16 — cùng cổng Dual, cùng hình
 khung 202/900/901/904/907/908). Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Bot: `docs/THIET-KE-BOT-CHUNG.md` §3.1 (loại 1).
 
@@ -25,9 +30,9 @@ auto-lose, hũ Mô hình A.
 | Tầng | Chỗ | Nội dung |
 |---|---|---|
 | Luật thuần | `backend/src/Games.RongHo` (mới) | `Card`, `Shoe`, `Coup`, `Gate`, `Paytable`, `RoundRules`, `BetAdmission`, `RoundSchedule`, `AutoLose` — không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
-| Giao thức | `Platform.Protocol/RongHo/` | `RongHoWire` (plugin, số lệnh, coins), `RongHoFrames` (mọi khung qua `DualFrames.Extension(507, …)`) + khung vàng |
+| Giao thức (đã gỡ ở 2E) | `Platform.Protocol/RongHo/` | `RongHoWire` (plugin, số lệnh, coins), `RongHoFrames` (mọi khung qua `DualFrames.Extension(507, …)`) + khung vàng |
 | Lưu ván + sổ cái | `Platform.Infrastructure/Games/RongHo/` | `IRongHoRoundStore`/`RongHoRoundStore` (mở/khoá/quyết toán/huỷ-hoàn, cược theo lô), `RongHoHistoryStore`, `RongHoRecords` |
-| Host | `Platform.GameHost/Games/RongHo/` | `RongHoDriver` (lease), `RongHoRoundView`, `RongHoBetWriter`, `RongHoNarrator` + `RongHoWatcher`, `RongHoCommands` (`RongHoDualGame : IDualGame`), bàn ảo, bot chat, Vinh danh ảo, `RongHoHosting` |
+| Host (đã gỡ ở 2E) | `Platform.GameHost/Games/RongHo/` | `RongHoDriver` (lease), `RongHoRoundView`, `RongHoBetWriter`, `RongHoNarrator` + `RongHoWatcher`, `RongHoCommands` (`RongHoDualGame : IDualGame`), bàn ảo, bot chat, Vinh danh ảo, `RongHoHosting` |
 | Đối soát | `LedgerReconciler.RongHo.cs` + nhánh enum `ReconciliationReport` | §9 |
 
 Đăng ký trong `Program.cs` sau `AddRealtimeEndpoints` (như Bầu Cua). `DependencyRulesTests.GameRuleProjects` thêm `Games.RongHo`.
@@ -92,7 +97,7 @@ auto-lose, hũ Mô hình A.
 - Chỉ báo 908 / số dư ra client **SAU COMMIT**. Lỗi không rõ ⇒ gửi lại cùng khoá (hợp đồng lỗi ba loại của P1).
 - Không lộ kết quả sớm: `dra/tig/gr/rs` chỉ trong khung sau `reveals_at`; bài không bao giờ vào log.
 
-## 6. Người lái, người kể, cổng
+## 6. Người lái, người kể, cổng (đã gỡ ở 2E)
 - **Người lái** `RongHoDriver` (khuôn `BauCuaDriver`): lease `game.lease(507)` (rào epoch), vòng bước + keepalive; khôi phục ván dở khi
   khởi động; `IDrainParticipant` trao lease, không void (L5 cổng Dual).
 - **Người kể** ở MỌI gamehost (khuôn `BauCuaLocThuNarrator`): đọc DB theo nhịp (~250 ms + gợi ý bus), phát 202/200/904/901 (nhịp 400 ms)
@@ -105,7 +110,7 @@ auto-lose, hũ Mô hình A.
 - **Lịch sử 1954** từ `rongho_bet`/vị thế (ròng có dấu, `rs` chuỗi mã cửa thắng); **Vinh danh 1960**: ngày kinh doanh
   (`Asia/Ho_Chi_Minh`), 10 dòng theo tiền thắng ròng, đọc từ bộ đệm làm mới theo nhịp (client hỏi mỗi 202/200/907).
 
-## 7. Bàn ảo loại 1 + bot chat + Vinh danh ảo (Q3, chủ dự án chốt 2026-10-28: "đủ như Lộc Thú")
+## 7. Bàn ảo loại 1 + bot chat + Vinh danh ảo (Q3, chủ dự án chốt 2026-10-28: "đủ như Lộc Thú") — đã gỡ ở 2E
 - Mẫu `THIET-KE-BOT-CHUNG.md` §3.1 nguồn ghế (b): **tên kind 3** từ `CrowdNames` (không ví, không đăng nhập), tiền ẢO trong bộ nhớ host,
   **0 dòng DB/sổ cái** cho khách (bất biến, có test + e2e).
 - 202 liệt kê HẾT (`ruc` 0); client tự xếp **6** người giàu nhất vào ghế. Ứng viên ghế `Crowd__Uses__507__Seats` (đề xuất 11 tên × ~14
@@ -121,6 +126,9 @@ auto-lose, hũ Mô hình A.
   `deploy/compose.yml` cùng commit với các dòng `Crowd__Uses__507__*`.
 
 ## 8. Giai đoạn 2 — cùng nhánh, sau khi lõi lên production (Q4, chủ dự án chốt 2026-10-28)
+
+Phần host, trang admin và lệnh nổ của worker đã gỡ ở 2E; bảng (`rongho_result_override`, quỹ hũ 507) và đối soát còn.
+
 - **Set kết quả một ván** (khuôn V046–V048 Bầu Cua): bảng `game.rongho_result_override` (tối đa một lệnh chờ mỗi game); admin chọn **lớp
   kết cục** (Rồng/Hổ thắng + màu lá bên thắng, hoặc Hòa) hoặc hai lá đích danh; áp **lúc khoá** (bài chưa lộ): rút cặp ứng viên bằng RNG
   mật mã tới khi khớp lớp, thay bài đã lưu lúc mở — trong cùng giao dịch khoá. Ép kết quả chỉ đổi kết cục, không đổi cách ghi sổ.

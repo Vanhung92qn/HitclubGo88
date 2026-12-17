@@ -176,7 +176,7 @@ Feed của lõi mở ván Dealer mới ở khung `betting` đầu tiên của up
 - Kế hoạch thuần mỗi ván (gieo theo số ván Dealer ⇒ mọi host như nhau): số khách theo độ đầy của giờ (`BotAudience`, thêm dòng 320), phỉnh là
   chip của trang (10K…50M, nghiêng về chip nhỏ), Rồng / Hổ ~45 % mỗi bên, Hoà ~8 %, Hoà đồng hoa ~2 %; rải trong thời gian cược, ngưng trước
   giờ khoá của ta. **9/10 khách đang đứng đặt phỉnh mỗi ván** (`RongHoLiveVirtualPlan.BetChance` 0,9 — ghi chú thứ 7 của chủ, mọi game C5:
-  số người trên trang là người đã đặt; KHÔNG dùng `RongHoLiveShape.BetChance` 0,57, đó là bàn đo của 507, giữ nguyên). Số đỉnh: **500 khách giờ
+  số người trên trang là người đã đặt; không dùng 0,57 của bàn đo 507 — bàn đó gỡ ở 2E). Số đỉnh: **500 khách giờ
   cao điểm, mỗi khách ở 15 phút** như 305 (ghi chú thứ 7; bản đầu R6 như 323: 60 khách, 6 phút) — chưa đo live.
 - Công tắc `RongHo:Live:Bots:Enabled` (bàn ảo), `ChatEnabled`, `VirtualTopEnabled`; compose `Crowd__Uses__320__Guests__*`, `…__Racers__Size`.
 

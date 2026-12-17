@@ -33,10 +33,6 @@ public static class AdminGameEndpoints
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
     public const string BaccaratResultPath = "/api/admin/games/{id:int}/baccarat-result";
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
-    public const string RouletteResultPath = "/api/admin/games/{id:int}/roulette-result";
-    public const string RouletteTablePath = "/api/admin/games/{id:int}/roulette-table";
-    public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
-    public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
     public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
     public const string AviatorDayPath = "/api/admin/games/{id:int}/aviator-day";
@@ -46,14 +42,8 @@ public static class AdminGameEndpoints
     /// <summary>Lô Đề's game with a board: Lô Đề (302), whose results are the state's.</summary>
     private const int LoDeClassicGameId = 302;
 
-    /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
-    private const int RongHoGameId = 507;
-
     /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
     private const int BaccaratKimTaiGameId = 420;
-
-    /// <summary>Roulette's versions with a board and a set result: 3D alone (docs/THIET-KE-ROULETTE.md §4.13).</summary>
-    private const int RouletteThreeDGameId = 427;
 
     private const int MaxNoteLength = 500;
 
@@ -115,18 +105,6 @@ public static class AdminGameEndpoints
         return app;
     }
 
-    /// <summary>Rồng Hổ's set result and board.</summary>
-    public static WebApplication MapAdminRongHoEndpoints(this WebApplication app)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-
-        app.MapGet(RongHoTablePath, GetRongHoTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RongHoResultPath, GetRongHoResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RongHoResultPath, SetRongHoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(RongHoResultPath, ClearRongHoResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        return app;
-    }
-
     /// <summary>Baccarat's set result and board.</summary>
     public static WebApplication MapAdminBaccaratEndpoints(this WebApplication app)
     {
@@ -136,17 +114,6 @@ public static class AdminGameEndpoints
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        return app;
-    }
-
-    /// <summary>Roulette's set result and board.</summary>
-    public static WebApplication MapAdminRouletteEndpoints(this WebApplication app)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-
-        app.MapGet(RouletteTablePath, GetRouletteTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RouletteResultPath, SetRouletteResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(RouletteResultPath, ClearRouletteResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -682,15 +649,10 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        // Rồng Hổ pops on its three sides (1 Rồng, 2 Hổ, 3 Hòa) and has one table; the others on eid 0..5, Xóc Đĩa per room.
-        // Roulette on a number's straight gate, the number + 1. Aviator, every version, on gate 0 alone: every bet of the round. Tài Xỉu
-        // on a side, 1 Tài or 2 Xỉu. Bát Môn on its eight gates, 0..7 (the client's eid less 100).
+        // Tài Xỉu pops on a side, 1 Tài or 2 Xỉu; Aviator, every version, on gate 0 alone: every bet of the round; Bát Môn on its eight
+        // gates, 0..7 (the client's eid less 100); the others on eid 0..5, Xóc Đĩa per room.
         var gateOk = id == JackpotPopAdmin.TaiXiuGameId
             ? request?.Gate is 1 or 2 && request.Room is null
-            : id == RongHoGameId
-            ? request?.Gate is >= 1 and <= 3 && request.Room is null
-            : id == RouletteThreeDGameId
-            ? request?.Gate is >= 1 and <= 37 && request.Room is null
             : AviatorVersions.Find(id) is not null
             ? request?.Gate == 0 && request.Room is null
             : id == BatMonGame.GameId
@@ -712,125 +674,6 @@ public static class AdminGameEndpoints
             _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
         };
     }
-
-    // ---- Rồng Hổ set result (a coup kind 0..4, or the two cards 0..51) + table; superadmin + CSRF; audited. ----
-
-    private static async Task<IResult> GetRongHoTableAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (id != RongHoGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        return Results.Content(await rongho.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
-    }
-
-    private static async Task<IResult> GetRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (id != RongHoGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        return TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(await rongho.PendingAsync((short)id, ct).ConfigureAwait(false))));
-    }
-
-    private static async Task<IResult> SetRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        if (id != RongHoGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        SetRongHoResultRequest? request;
-        try
-        {
-            request = await http.Request.ReadFromJsonAsync<SetRongHoResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        // Exactly one choice: a coup kind alone, or both cards alone.
-        var byKind = request?.CoupKind is >= 0 and <= 4 && request.DragonCard is null && request.TigerCard is null;
-        var byCards = request?.CoupKind is null && IsCard(request?.DragonCard) && IsCard(request?.TigerCard);
-        if (request is null || !(byKind || byCards) || request.Note is { Length: > MaxNoteLength })
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        var outcome = await rongho.SetAsync(
-            (short)id, request.CoupKind, request.DragonCard, request.TigerCard,
-            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-
-        // The set is for the round running: refused between two rounds or in its last second ("closed"), and while the round
-        // has a jackpot ask ("popping").
-        return outcome.Result switch
-        {
-            RongHoResultSetResult.Ok => TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(outcome.Pending), outcome.Gn)),
-            RongHoResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
-            RongHoResultSetResult.Popping => AdminHttp.Error(StatusCodes.Status409Conflict, "popping"),
-            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
-        };
-    }
-
-    private static async Task<IResult> ClearRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        if (id != RongHoGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        var cleared = await rongho.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-        return TypedResults.Ok(new ClearResultResponse(cleared));
-    }
-
-    private static bool IsCard(int? value) => value is >= 0 and <= 51;
 
     // ---- Aviator's crash (for the round running: before its flight, or moved in flight) + table; superadmin + CSRF; audited. ----
 
@@ -1010,103 +853,6 @@ public static class AdminGameEndpoints
         return Results.Content(await lode.BoardAsync((short)id, from, to, ct).ConfigureAwait(false), "application/json");
     }
 
-    private static RongHoResultDto? ToRongHoDto(RongHoResultOverrideRow? row) =>
-        row is null ? null : new RongHoResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
-
-    // ---- Roulette set-result (chỉnh cầu: one of the 37 numbers, laid at the next close); superadmin + CSRF; audited. ----
-
-    private static async Task<IResult> GetRouletteTableAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (id != RouletteThreeDGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        return Results.Content(await roulette.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
-    }
-
-    private static async Task<IResult> SetRouletteResultAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        if (id != RouletteThreeDGameId)
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        SetRouletteResultRequest? request;
-        try
-        {
-            request = await http.Request.ReadFromJsonAsync<SetRouletteResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        if (request is not { Number: >= 0 and <= 36 } || request.Note is { Length: > MaxNoteLength })
-        {
-            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
-        }
-
-        var outcome = await roulette.SetAsync(
-            (short)id, request.Number.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-
-        return outcome.Result switch
-        {
-            RouletteResultSetResult.Ok when outcome.Pending is { } pending =>
-                TypedResults.Ok(new RouletteResultResponse(new RouletteResultDto(pending.Number, pending.CreatedBy, pending.CreatedAt, pending.Note))),
-            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
-        };
-    }
-
-    private static async Task<IResult> ClearRouletteResultAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
-    {
-        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (session is null)
-        {
-            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
-        }
-
-        if (!IsGameId(id))
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
-        if (!session.Principal.IsSuperadmin)
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
-        }
-
-        if (!AdminHttp.CsrfOk(http, session))
-        {
-            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
-        }
-
-        var cleared = await roulette.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-        return TypedResults.Ok(new { cleared });
-    }
-
     // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
 
     private static async Task<IResult> GetBaccaratTableAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
@@ -1269,27 +1015,14 @@ public static class AdminGameEndpoints
 
     public sealed record PopJackpotRequest(int? Gate, int? Room, string? Note);
 
-    /// <summary><paramref name="Reason"/>: why Rồng Hổ's ask was not asked (JackpotPopAsked.Refused); <paramref name="Gn"/>: its round.</summary>
+    /// <summary><paramref name="Reason"/>: why the ask was not asked (JackpotPopAsked.Refused); <paramref name="Gn"/>: its round.</summary>
     public sealed record JackpotPopResponse(string Status, string? Reason = null, long? Gn = null);
 
     public sealed record SetAviatorCrashRequest(int? CrashRate, string? Note);
 
     public sealed record AviatorCrashResponse(string Phase, long? Gn, int? FromRate);
 
-    public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
-
-    public sealed record RongHoResultDto(int? CoupKind, int? DragonCard, int? TigerCard, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
-
-    /// <summary><paramref name="Gn"/>: the round a set is for.</summary>
-    public sealed record RongHoResultResponse(RongHoResultDto? Result, long? Gn = null);
-
     public sealed record SetBaccaratResultRequest(int? Winner, bool? PlayerPair, bool? BankerPair, string? Note);
-
-    public sealed record SetRouletteResultRequest(int? Number, string? Note);
-
-    public sealed record RouletteResultDto(int Number, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
-
-    public sealed record RouletteResultResponse(RouletteResultDto Result);
 
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
@@ -1323,28 +1056,12 @@ internal sealed class XocDiaAdminModule : IAdminModule
     public void MapEndpoints(WebApplication app) => app.MapAdminXocDiaEndpoints();
 }
 
-/// <summary>Rồng Hổ's admin block: its back-office service and endpoints.</summary>
-internal sealed class RongHoAdminModule : IAdminModule
-{
-    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<RongHoResultAdmin>();
-
-    public void MapEndpoints(WebApplication app) => app.MapAdminRongHoEndpoints();
-}
-
 /// <summary>Baccarat's admin block: its back-office service and endpoints.</summary>
 internal sealed class BaccaratAdminModule : IAdminModule
 {
     public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<BaccaratResultAdmin>();
 
     public void MapEndpoints(WebApplication app) => app.MapAdminBaccaratEndpoints();
-}
-
-/// <summary>Roulette's admin block: its back-office service and endpoints.</summary>
-internal sealed class RouletteAdminModule : IAdminModule
-{
-    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<RouletteResultAdmin>();
-
-    public void MapEndpoints(WebApplication app) => app.MapAdminRouletteEndpoints();
 }
 
 /// <summary>Aviator's admin block: its back-office service and endpoints.</summary>

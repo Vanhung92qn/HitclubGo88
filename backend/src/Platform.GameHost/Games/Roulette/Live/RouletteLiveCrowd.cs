@@ -2,7 +2,7 @@ using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
-using Platform.Infrastructure.Games.Roulette;
+using Platform.Infrastructure.Games.Roulette.Live;
 
 namespace Platform.GameHost.Games.Roulette.Live;
 
@@ -91,8 +91,8 @@ internal sealed class RouletteLiveCrowd(RouletteLiveBotOptions options, CrowdTim
     /// </summary>
     public bool Nameless => Enabled && uses.IsKnown && uses.Of(GameId) is null;
 
-    /// <summary>The crowd's names as read now (the family's <see cref="RouletteHistoryStore.ReadCrowdNamesAsync"/>).</summary>
-    public void Know(IReadOnlyList<RouletteCrowdName> names)
+    /// <summary>The crowd's names as read now (<see cref="RouletteLiveCrowdStore.ReadCrowdNamesAsync"/>).</summary>
+    public void Know(IReadOnlyList<RouletteLiveCrowdName> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         Volatile.Write(ref _known, new Known(
@@ -138,8 +138,7 @@ internal sealed partial class RouletteLiveCrowdRoster(RouletteLiveCrowd crowd, N
             return;
         }
 
-        // The family's store reads the crowd's names alone here (identity.player): nothing of Roulette 3D's rounds.
-        var store = new RouletteHistoryStore(dataSource, global::Games.Roulette.Live.RouletteLiveRules.Id);
+        var store = new RouletteLiveCrowdStore(dataSource);
         var said = false;
         while (!stoppingToken.IsCancellationRequested)
         {

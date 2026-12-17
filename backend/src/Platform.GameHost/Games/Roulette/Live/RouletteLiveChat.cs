@@ -117,7 +117,7 @@ internal sealed record RouletteLiveRoad(RouletteLiveRoadKind Kind, int Number = 
 /// <summary>
 /// What a guest of Roulette C5's virtual table says in the page's chat (docs/THIET-KE-ROULETTE-C5.md §7; the owner's standing rules for every
 /// live page): a call of the gate it just put the most on, in the page's own words (Đỏ, Đen, Chẵn, Lẻ, Tài, Xỉu, tá, cột, số, đôi, dãy, góc);
-/// the family's won / lost / idle words (<see cref="RouletteChatComposer"/>, read only, its 3D-only suggestions left out) and the crude Live
+/// the family's won / lost / idle words (<see cref="RouletteChatWords"/>, read only) and the crude Live
 /// slang the owner approved for the sandbox; a read of the road the results genuinely show; lines to the dealer — "em" mostly, "chị" now and
 /// then, by her own name when the table shows one, never the word "dealer". Every line is kept to what this page shows — it drops, from every
 /// chat box, a line with a word longer than <see cref="MostWordLength"/> (r001/C5RoulletChatController.ts:109-113, 183-185) — so a line that
@@ -145,18 +145,18 @@ internal static class RouletteLiveChatComposer
     public static readonly IReadOnlyList<int> ThinkingEmotions = [13, 20];
     public static readonly IReadOnlyList<int> IdleEmotions = [4, 17, 24];
 
-    /// <summary>The family's idle words that fit the page and name nothing of Roulette 3D's (its jackpot, its hot/cold buttons).</summary>
-    public static readonly IReadOnlyList<string> IdleWords = [.. RouletteChatComposer.IdleWords.Where(Fits)];
+    /// <summary>The family's idle words that fit the page.</summary>
+    public static readonly IReadOnlyList<string> IdleWords = [.. RouletteChatWords.IdleWords.Where(Fits)];
 
     /// <summary>The idle words that fit the daytime: less those about the night ("ai còn thức ko").</summary>
     public static readonly IReadOnlyList<string> IdleWordsDay =
         [.. IdleWords.Where(word => !word.Contains("thức", StringComparison.Ordinal) && !word.Contains("tối", StringComparison.Ordinal))];
 
-    private static readonly IReadOnlyList<string> WonWords = [.. RouletteChatComposer.WonWords.Where(Fits)];
-    private static readonly IReadOnlyList<string> LostWords = [.. RouletteChatComposer.LostWords.Where(Fits)];
-    private static readonly IReadOnlyList<string> WonSlang = [.. RouletteChatComposer.WonSlang.Where(Fits)];
-    private static readonly IReadOnlyList<string> LostSlang = [.. RouletteChatComposer.LostSlang.Where(Fits)];
-    private static readonly IReadOnlyList<string> IdleSlang = [.. RouletteChatComposer.IdleSlang.Where(Fits)];
+    private static readonly IReadOnlyList<string> WonWords = [.. RouletteChatWords.WonWords.Where(Fits)];
+    private static readonly IReadOnlyList<string> LostWords = [.. RouletteChatWords.LostWords.Where(Fits)];
+    private static readonly IReadOnlyList<string> WonSlang = [.. RouletteChatWords.WonSlang.Where(Fits)];
+    private static readonly IReadOnlyList<string> LostSlang = [.. RouletteChatWords.LostSlang.Where(Fits)];
+    private static readonly IReadOnlyList<string> IdleSlang = [.. RouletteChatWords.IdleSlang.Where(Fits)];
 
     // The owner's approved slang for the sandbox (2026-11-16): the words people really type; every word at most MostWordLength.
     private static readonly string[] WonSlangLive = ["bú đẹp vl", "húp trọn dcm", "ngon dcm", "bú no nê", "vào bờ dcm", "ăn dày vl", "bú sạch", "ngon vl bú"];

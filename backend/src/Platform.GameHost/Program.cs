@@ -10,8 +10,6 @@ using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.Aviator;
-using Platform.GameHost.Games.RongHo;
-using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
@@ -50,7 +48,6 @@ IGameHostModule[] modules =
     .. CardTableModules.Of(builder.Configuration),
     new SicboModule(),
     new BaccaratModule(),
-    new RouletteModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
     // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
@@ -63,7 +60,6 @@ IGameHostModule[] modules =
     new BauCuaFourReelsModule(),
     // The generation-B clients' Xóc Đĩa (2009): on every host, its switch closed until the owner opens it.
     new XocDiaSevenGatesModule(),
-    new RongHoModule(),
     new AviatorModule(),
     new LoDeClassicModule(),
     // Siêu Tốc MD5 (2303): mapped on a portal that serves it (PortalGames); its services are the portal games' (SocketDialects).

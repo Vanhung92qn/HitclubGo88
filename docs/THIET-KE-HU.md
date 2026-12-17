@@ -29,8 +29,6 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Bầu Cua thường (12) | 5.000.000 · 650 phần vạn · không trần (V049) | như trên |
 | Bầu Cua 4 ô (2012), dây chỉ ở cổng đời B (Hitclub, Go88) | 5.000.000 · 650 phần vạn · không trần (V640; L-B3 của lead cổng 14/12, như bản thường 12) | **bản 2 từ đầu** (L-B3): người thật cược cửa nổ chia hũ, trả qua sổ cái. Host đăng ký ở mọi cổng; công tắc game (V640) và khoá hũ (`Jackpot:Games:2012:Enabled`) **Tắt** tới khi chủ duyệt bật. Xong trên nhánh `game/baucua2012` 2026-12-16, chờ lead gộp (§13.1; `cong/go88/HOP-DONG-BAU-CUA.md` §9, §19) |
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
-| Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
-| Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
@@ -237,19 +235,11 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   cửa, bội 1.000).
 - Dây: `HOP-DONG-XOC-DIA.md` §5.6.
 
-### 13.3 Rồng Hổ (507)
+### 13.3, 13.4 (không còn)
 
-- Cửa nổ 1 Rồng / 2 Hổ / 3 Hòa ↔ 5 viên vàng / tím / xanh. Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5
-  viên cùng màu. Ván thường không bao giờ 5 viên cùng màu.
-- Dây: 207 / 206 / 1963 — `HOP-DONG-RONG-HO.md` §8.
-
-### 13.4 Roulette 3D (427)
-
-- Lệnh `jackpot-pop 427 --gate <số + 1>` (cửa số đơn). Lúc khoá: số ép = số nổ, Thần Tài (`nw`) rải vàng lên số đó.
-- Không khách ảo nào cược số đó ⇒ chia cho vài khách của ván, rút theo id ván (người chơi chỉ thấy tên ở lịch sử hũ).
-- Thần Tài trang trí ở 10% ván thường (vàng không bao giờ trên số bi về).
-- Ván có `nw` dài 33 s; ván người thật trúng hũ (`jpw` > 0) dài 36 s (`HOP-DONG-ROULETTE.md:193`).
-- Dây: `jp`, `jaw`, `jpw`, `nw`, `jackpothistory/rng` — `HOP-DONG-ROULETTE.md` §9.
+Rồng Hổ (507) và Roulette 3D (427) đã gỡ khỏi dòng này (gói 2E, V734); bảng hũ của chúng còn trong database tới bước 4 của
+`KE-HOACH-DON-SUNWIN.md`. Hũ của Rồng Hổ, cho bản cổng sau này (gid 2507): `THIET-KE-RONG-HO.md` §8, dây `HOP-DONG-RONG-HO.md` §8; dây hũ của
+Roulette 3D: `lich-su/HOP-DONG-ROULETTE.md` §9.
 
 ### 13.5 Aviator (506)
 

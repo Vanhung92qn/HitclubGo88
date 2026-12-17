@@ -3,7 +3,6 @@ import GameResultPage from './GameResult'
 import TaiXiuMd5Page from './TaiXiuMd5'
 import BauCuaPage from './BauCua'
 import XocDiaPage from './XocDia'
-import RongHoPage from './RongHo'
 import TrenDuoiPage from './TrenDuoi'
 import CardOverviewPage from './CardOverview'
 import CardTablesPage from './CardTables'
@@ -31,7 +30,6 @@ import BanCaPage from './BanCa'
 import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
-import RoulettePage from './Roulette'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
 import AviatorClassicPage from './AviatorClassic'
@@ -106,10 +104,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'XocDia',
     pages: [{ view: 'xocdia', control: { label: 'Xóc Đĩa', icon: 'disc' }, render: (page) => <XocDiaPage onExpired={page.onExpired} /> }],
-  },
-  {
-    name: 'RongHo',
-    pages: [{ view: 'rongho', control: { label: 'Rồng Hổ', icon: 'target' }, render: (page) => <RongHoPage onExpired={page.onExpired} /> }],
   },
   {
     name: 'TrenDuoi',
@@ -193,10 +187,6 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'Baccarat',
     pages: [{ view: 'baccarat', control: { label: 'Baccarat', icon: 'cube' }, render: (page) => <BaccaratPage onExpired={page.onExpired} /> }],
-  },
-  {
-    name: 'Roulette',
-    pages: [{ view: 'roulette', control: { label: 'Roulette', icon: 'target' }, render: (page) => <RoulettePage onExpired={page.onExpired} /> }],
   },
   {
     name: 'Keno',
