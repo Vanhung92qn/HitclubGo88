@@ -3,6 +3,117 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2G: bỏ phía nguồn Live và bốn game Live chỉ Sunwin có (305, 306, 325, 329) — V736
+
+- **Việc gì:** kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2, dòng 2G và mục 10. Repo này chỉ còn là **bên nhận** của relay Live.
+- **Bốn game rời dòng Hitclub + Go88:** Tài Xỉu Live 305, Xóc Đĩa Live 306, Volta S 325, Xóc Đĩa Jackpot 329. Xoá ở mọi tầng:
+  - luật `Games.TaiXiu/Live`, `Games.XocDia/Live`, `Games.XocDia/C5Jackpot`, `Games.Volta/Balance`; dây `Platform.Protocol/{TaiXiu,XocDia}/Live`;
+  - host `Platform.GameHost/Games/{TaiXiu/Live, XocDia/Live, XocDia/C5Jackpot, Volta/Balance}`; kho
+    `Platform.Infrastructure/Games/{TaiXiu/Live, XocDia/Live, XocDia/C5Jackpot}`;
+  - nhánh hũ 329 trong mã C5 dùng chung với 321 (mục 10): `C5JackpotShape`, `XocDiaC5GuestFollower`, khung 117/118, `auth-stream`;
+  - bốn gid khỏi `LiveRulesCatalog`, `LiveGameCatalog`, `LiveBettingOptions`, `LiveFakeFeed.Games` (còn 11), dòng 329 ở `compose.relay.yml`;
+    `LiveJackpotStore.Games` = {324, 327};
+  - trang admin, banner, ba biến bot trong `deploy/compose.yml`; hợp đồng, thiết kế, hướng dẫn thử và e2e của Tài Xỉu Live, Xóc Đĩa Live,
+    Volta S, video Live.
+- **Phía nguồn Live (xoá):**
+  - feed Sunwin, C5, Volta (`Sunwin*`, `C5Feed/Auth/Video*`, `C5LiveProvider`, `Volta*Feed*`, `Volta*LiveProvider`);
+  - chế độ `Upstream`, `LiveTokenBroker`, `LiveIngestion*`, `LiveSeed*`, `LiveConfig*`, `LiveVideoTickets`;
+  - bộ phát relay `LiveRelaySource`/`Consumers`/`Gate`/`Timings`, `LiveRelayApiModule`, lệnh `live-relay-key`;
+  - `backend/tools/live-monitor`, `live-bringup`, `deploy/live-monitor`.
+  - `LiveOptions.Mode` còn `Off | Relay`, mặc định `Off`. `LiveSunwinPopRecorder` chỉ đăng ký khi `Mode = Relay` (trước là `≠ Off`);
+    `LiveFakeFeed` chỉ từ chối khi `Mode = Relay`.
+- **Phía nhận giữ nguyên:** `LiveRelayClient`/`Applier`/`Contract`/`Games`, `LiveRoundStore`, `LiveTokenVault`, `VoltaMatchStore`, `Money/`,
+  `Chat/`, `C5GenerationBTables`, `LiveFakeFeed`, feed Hit `Live/Hit/*`; game 313, 320–324, 327, 328, 435 và 2305/2306. 321 chạy y như trước:
+  không bài nào của 321 đổi, GameHost `*C5*` và `*Live*` xanh.
+- **Rủi ro thứ tự deploy relay — kết luận:**
+  - 14 khoá ngoại tới `game.game_switch`, không cái nào từ bảng `live_*`/`volta_*`. CHECK liệt kê gid vẫn nhận bốn gid: `live_round`,
+    `live_bet_round`, `live_tip`, `live_video_token` (V587); `live_guest_close`, `live_jackpot_pop` nhận 305/306/329 (V435); `volta_match`,
+    `volta_feed` nhận 325 (V457).
+  - Worker cũ (`Served` = 15 gid) chạy trên DB đã qua V736 vẫn ghi hàng của bốn gid, relay của mọi game khác vẫn tiến. Worker mới bỏ qua
+    bốn gid (`NotServed`) rồi đi tiếp.
+  - Vì vậy V736 **không xoá hàng `live_*`** và **không thu hẹp CHECK**. Bước 4 chỉ thu hẹp khi chắc không còn worker cũ nào chạy.
+  - Bài chứng minh (PG thật): `RemoveLiveGamesMigrationTests.A_receiver_of_the_code_before_V736_goes_on_applying_the_relay_on_the_migrated_database_for_every_game`.
+    Sau V736, bên nhận cũ áp `(5,0,0,0)` (305 và 321 có kết quả, 321 mở ván mới, khung 313, trận 325); bên nhận mới áp `(0,3,0,0)`,
+    `NotServed` 2.
+- **V736 + EF `20261221070000_RemoveLiveGames305306325329`**, một giao dịch:
+  - Dừng, không đổi gì, khi một ván cược Live của bốn gid còn sống (trạng thái 1, 2, 5), một ký quỹ AK 73 của ván bốn gid còn tiền, hoặc
+    có `crowd_pool`.
+  - Rồi xoá `maintenance_window`, `crowd_settings`, `lease`, `game_switch` của bốn gid. Không drop bảng, không đổi schema `ledger`, không bỏ enum.
+  - **Khe đua (báo, chưa vá):** câu chốt đọc không khoá, như V730–V732. Host cũ mở một ván của bốn gid giữa lúc chốt và `COMMIT` (chỉ khi
+    công tắc còn mở) thì ván đó mất công tắc. Cách bịt nếu cần: V736 từ chối khi công tắc của bốn gid còn mở.
+- **Hiện vật ghi lại:** golden composition sau khi chuẩn hoá `#n` chỉ còn dòng `-`: gamehost hitclub −65 / sunwin −86 (21 dòng thêm là vùng
+  Dual 1950–1965 của `LivestreamPlugin` ShakeDisk/TaiXiu), api hitclub −5 / sunwin −7, worker.hitclub −1 (`live-relay-key`), worker.sunwin −33.
+  `worker.sunwin` giờ trùng hệt `worker.hitclub`: khoá `Live:Enabled`/`Sunwin`/`Video`/`Volta` mà `compose.yml` còn đặt không đăng ký gì; bài
+  giữ các khoá đó để chứng minh điều này.
+- **Kiểm** (nền main `dad0da39`, build `--no-incremental` cả solution: 0 cảnh báo, 0 lỗi):
+  - `doc_refs` OK (51 game khớp 51 công tắc); `test_doc_refs` 9 bài OK. Web admin chỉ bỏ mục trong bảng tên (`Banners.tsx`, `Games.tsx`,
+    `gameNames.ts`); không chạy `npm run build`.
+  - Chạy trọn sáu dự án trên build cuối, số bài main → 2G (đỏ): Architecture 109 → 109 (0), Api 153 → 153 (0), Admin 88 → 88 (0),
+    Identity 995 → 980 (0), Ledger 3177 → 3019 (2), GameHost 5127 → 4888 (12). Máy chung chạy CPU 100% với các làn khác.
+  - Số bài theo bộ (`--list-tests`, main `ee736fc9` → nhánh; trên `dad0da39` chênh lệch theo dự án y hệt: Identity −15, Ledger −158,
+    GameHost −239); chênh lệch đều là bài của phía nguồn hoặc của bốn gid:
+
+    | Bộ | main → 2G | Chênh lệch là |
+    |---|---|---|
+    | Ledger `*Live*` | 381 → 264 | phía nguồn (`LiveRelayGamesTests` 22, `RongHoResultFormTests` 19, `LiveSeedFileTests` 11, `LiveRelayModeTests` 10, `LiveLightningTests` 10 + `LiveSlotLightningTests` 3, `LiveVideoTests` 8, `LiveRegistrationTests` 8, `LiveJackpotFeedTests` 7, `FeedSilenceTests` 7, `LiveRelaySourceTests` 6, `C5RoundTrackerTests` 6…); ca của bốn gid; thêm 10 (đăng ký theo `Live:Mode`, bài V736, hai game trả hũ) |
+    | Ledger `*Volta*` | 47 → 6 | feed Volta (`VoltaFeedFramesTests` 30, `VoltaFeedCourseTests` 6, `VoltaRegistrationTests` 3, `VoltaFeedMoneyTests` 2) |
+    | GameHost `*Live*` / `*C5*` / `*Volta*` / `*SocketGatewayTests*` | 545 / 105 / 103 / 291 → 365 / 92 / 74 / 274 | host 305/306, `XocDiaC5Jackpot*` (329), `VoltaBalanceFramesTests` (325), `LiveRelayDepthTests` (độ sâu đọc của nguồn) |
+    | Identity `*LiveRelay*` / `*Live*` / `*Jackpot*` | 17 / 38 / 27 → 11 / 24 / 26 | `LiveRelayEndpointTests` 6 (cửa phát của nguồn), `XocDiaLiveYourBetTests` 4, `TaiXiuLiveYourBetTests` 3, `LiveVideoEndpointTests` 1, hũ Volta S |
+    | `Games.TaiXiu` / `Games.XocDia` / `Games.Volta` | 346 / 350 / 113 → 251 / 190 / 91 | luật 305 (95), 306 + 329 (160), 325 (22) |
+    | Architecture, Api, Admin, Ledger `*Reconcil*` / `*GameSwitchTests*` / `*LiveMigrationTests*`, composition | không đổi | `RetiredNamesTests` thêm mục; công tắc 55 → 51; V736 vào sáu danh sách migration |
+
+  - Bài đỏ ở lần chạy trọn, xét lại từng bài (chạy riêng trên nhánh, rồi cùng bài trên main `dad0da39`):
+    - 10/12 bài GameHost xanh khi chạy riêng trên nhánh (lần chạy trọn: `53300 too many connections`, bắt tay `503`, hết giờ):
+      `RoundDriverDrainTests`, `SicboDriverTests`, `Cc30DoorTests` ×3, `LoadGeneratorTests`, bốn bài `SocketGatewayTests` (hũ Rồng Hổ, Aviator
+      hoàn, hũ Dual, Aviator đo trễ). Ledger `LobbyAutoMailTests` cũng vậy (10/10 xanh riêng, xanh trên main).
+    - `XocDiaTuLinhDriverTests.Every_room_plays_its_rounds_under_one_lease_and_a_bet_is_paid_to_the_coin` đỏ cả trên main, cùng `Refused`:
+      cửa cược 1,5 s, bài so đồng hồ máy với đồng hồ DB (Docker lệch ~1,5 s).
+    - `LivestreamChatTests.A_rooms_history_is_its_newest_lines_and_the_hosts_own_oldest_first` (`:140`): main đỏ 4/4, nhánh đỏ 2/4, cùng
+      `("old", "line 11")` — dòng của host mang giờ máy, dòng của DB mang giờ DB. 2G không đổi `Live/Chat` hay bài này.
+    - Ledger `AviatorClassicMigrationTests` đỏ cả trên main (công tắc 13, gói 2B; 2F sửa). Bài so hàng `game_switch` trước V670 với sau
+      migration cuối ⇒ bản sửa phải chừa cả 305/306/325/329 khi 2G vào main.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lần xanh cuối trên build `--no-incremental`):
+  - Ba đột biến V736 trong một build, 7/7 bài đỏ: bỏ câu xoá lease ⇒ `GameHasItsSwitch` 305/306/325/329; bỏ khối chốt `DO` ⇒ 5 ca Theory
+    ("went through"; ca `crowd_pool` nổ 23503, vẫn đóng); thêm `CHECK (game_id NOT IN (305,306,325,329)) NOT VALID` vào `live_round` (bước 4
+    làm sớm) ⇒ bài chuyển tiếp relay đỏ 23514.
+  - Thêm một tệp vào `Games.XocDia/C5Jackpot` nêu `C5JackpotShape` và `auth-stream` ⇒ `RetiredNamesTests` đỏ ở kiểu, thư mục, cụm từ.
+- **Để lại cho bước 4** (dữ liệu, CHECK, vai trò còn trong DB; mã/cấu hình đọc chúng giữ tới khi drop):
+
+  | Chỗ | Vì sao giữ |
+  |---|---|
+  | Hàng `live_round`, `live_bet_round`, `live_tip`, `live_video_token`, `live_jackpot_*`, `live_guest_*`, `volta_match`, `volta_feed` của bốn gid | Kết luận rủi ro relay: worker cũ còn ghi; tiền đã quyết toán trỏ tới |
+  | CHECK `V587_live_genb_games.sql:26,32,37,42`; `V435_live_c5_jackpot_two_tier.sql:12,15`; `V457_volta_match.sql:15,36` | Thu hẹp chỉ khi không còn worker cũ (`NOT VALID` rồi `VALIDATE`). Cùng lúc: `LiveFakeFeed.cs:27`, `LiveGameListTests` (`Retired`, `RetiredJackpotGames`), `LiveRoundStoreTests` (gương nhận 15 gid) |
+  | `game.live_sunwin_pop` (V430) | **Không drop** (kế hoạch dòng 197 sai): `LiveSunwinPopRecorder` ghi cho 324/327; `LiveJackpotStore.cs:289,332` và `LedgerReconciler.LiveJackpot.cs:169` đọc |
+  | `game.live_relay_consumer` + vai trò `live_relay_keeper` (`V552_live_relay_consumer.sql:19,37`); vai trò `live_monitor_reader` (`V355_live_monitor_reader.sql:15`) | Của phía nguồn; repo này không còn ai dùng |
+  | Hàng `bot_game_settings` của bốn gid; `CrowdDay.cs:63-64` (`SeedPeak`); `Bots.tsx:12-13, 17-18`; test `VoltaBotSettingsTests.cs:26` (đọc hàng 325, V459), `SeedBotSettings.cs:22-23, 30` | Cấu hình không khoá ngoại; bỏ gid khi phiên bản cài đặt đang chạy còn hàng ⇒ `BotSettingsCache` từ chối cả phiên bản |
+  | `deploy/compose.yml:451-479` (worker `Live__Enabled/Sunwin/Video/Volta__*`, `SeedDirectory`, `ProxyUrl`, mount seed); `deploy/.env.example:29-34`; chú thích 305/306 ở `compose.yml:79-123` | Bước 5.1. Worker bỏ qua khoá lạ, không làm hỏng khởi động |
+  | `deploy/caddy/Caddyfile:212-226` (`/volta-s/*`) | Hạ tầng (bước 5): gamehost không còn tuyến này, Caddy chuyển tới thì nhận 404 |
+  | `deploy/client/available-games.json:9, 19, 20, 28` (325, 305, 306, 329) | Danh sách sảnh Sunwin; 2A cũng để |
+  | Cột hũ của `volta_feed`: applier vẫn ghi (`LiveRelayApplier.cs:281-284`) | Bảng còn, relay còn gửi; 313 không đọc hũ |
+  | `ILiveRules.cs:71,81` (`PoolSource` mặc định `OpenAmount`); `LiveJackpotStore.cs:182-186` | Nhánh chết: 324, 327 đều `ResultAmount`. Bỏ khi dọn mã chết |
+  | Feed Hit: `Live/Hit/*`, `SunwinProxy.cs`, `IFeedSeedSource.cs`, `ILiveStreamProvider.cs`, `LiveUpstream.cs` | Theo lời giao. Không host nào đăng ký feed Hit ⇒ câu hỏi 2 của kế hoạch (nguồn ván 2305/2306) |
+  | Socket `tx-live`/`xd-live`: `SunwinSocketDialect.cs:29`, `ClientConfigEndpoints.cs:305-306`, `LiveWire.Zone` | Gói dây/phương ngữ (bước 3) |
+  | `SimmsJsonRest.History.cs:65,68`: trường `XocDiaLiveRules`, `TaiXiuLiveRules` | Là luật đời B của 2305/2306; đổi tên ở bước 6 |
+  | Dòng `THUAT-NGU.md` của kiểu đã xoá (vd. `:494`, `:519-520`, `:536-569`); `THIET-KE-XOC-DIA-C5.md` (phần 329), `THIET-KE-VOLTA.md` (phần 325) | Tài liệu lịch sử/thiết kế; 2A cũng để bảng thuật ngữ |
+  | `VoltaSocket.cs:18-21`: hàm dựng chính nhận nhiều khung bất đồng bộ (trang 325) | Giờ chỉ trang 313 gọi; gọn lại khi dọn mã chết |
+  | Chú thích lý do lịch sử "như 305/306" (vd. `BauCuaLiveChat.cs:349`, `SicboLiveCrowd.cs:23`, `TaiXiuLiveBigSmallRules.cs:38`) | Ghi quyết định của chủ theo game gốc; vẫn đúng như lịch sử |
+  | Bản chép phía nguồn trong test: `tests/Platform.Ledger.Tests/Live/Relay/RelaySource.cs`, `RelaySourceHandler.cs` | Bài bên nhận cần một nguồn để đọc; nguồn thật ở repo Sunwin |
+
+- **Cạm bẫy:**
+  - Bỏ gid khỏi `Served` không làm relay dừng: bên nhận mới đếm hàng đó là `NotServed` rồi đi tiếp. Nếu thu hẹp CHECK trước (bước 4 làm sớm),
+    bên nhận cũ nổ 23514 và relay **đứng cho mọi game** (đột biến 3 chứng minh).
+  - Bài migration cũ seed ván sống của bốn gid rồi migrate tới cuối thì giờ dừng ở V736: `LiveGenBGamesMigrationTests` dừng ở V588.
+  - Gói dọn xoá gid ⇒ mọi bài liệt kê gid đều có thể đỏ, kể cả bài không mang tên game: các bộ lọc theo tên lớp bỏ sót
+    `JackpotEndpointContractTests` (danh sách hũ công khai), `GenerationBRestTests` (tuyến mọi dây có), `MaintenanceWordsTests`,
+    `SocketGatewayTests.C5GenerationB`/`VoltaChat`. Chỉ chạy trọn dự án mới thấy.
+  - Golden thô có dòng `+` do chỉ số `#n` bị đánh lại; chuẩn hoá rồi mới đọc.
+  - Rebase lên 2B, 2C, 2D: `BaseStreamSwitches` 55 → 51; sáu danh sách migration của `LiveMigrationTests` thêm V736 sau
+    `RemoveGames426And415And422`; `RemoveLiveGamesMigrationTests.BeforeV736` = V733. Gói nào vào main trước 2G thì ba chỗ này đổi theo, và
+    golden composition phải ghi lại (chép vào `bin` lúc build ⇒ build lại sau khi ghi).
+- **Tệp chính:** `Persistence/Sql/V736_remove_live_games_305_306_325_329.sql`, `Migrations/20261221070000_RemoveLiveGames305306325329.cs`,
+  `tests/Platform.Ledger.Tests/Operations/RemoveLiveGamesMigrationTests.cs`, `Games/Live/LiveOptions.cs`,
+  `Games/Live/LiveServiceCollectionExtensions.cs`, `Games/Live/LiveFakeFeed.cs`, `Live/Money/LiveJackpotStore.cs`, `RetiredNamesTests.cs`.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2D (làn 2D+2E): bỏ Keno (415), Poker AOF (426), Xì Hoàng Gia (422) — V733
 
 Nhánh `clean/2d`, trên main `121e6269` (đã có 2A, 2B, 2C và hai bản sửa test của lead). Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2, hàng 2D. Phần bàn solo của họ Xì Dách
