@@ -3,6 +3,153 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Dọn Sunwin, gói 2D (làn 2D+2E): bỏ Keno (415), Poker AOF (426), Xì Hoàng Gia (422) — V733
+
+Nhánh `clean/2d`, trên main `121e6269` (đã có 2A, 2B, 2C và hai bản sửa test của lead). Kế hoạch: `KE-HOACH-DON-SUNWIN.md` bước 2, hàng 2D. Phần bàn solo của họ Xì Dách
+(nhánh solo, `HasSolo`, đồng hồ solo) để gói sau, 2D-solo (lead chốt 17/12).
+
+- **Việc gì:** ba game không cổng nào của dòng phục vụ rời mọi tầng:
+  - luật: gốc Keno (`Games.Keno/*.cs` ngoài `TwentyOfEighty/`), `Games.Poker/Aof`, bản `XiDachVariants.HoangGia`, `XiDachTimings.HoangGia`;
+  - host: `Games/Keno` (gốc), `Games/Poker/Aof`, `Games/XiDach/HoangGia`; dây `Protocol/Keno`, `Protocol/Poker/Aof`, `Protocol/XiDach/HoangGia`;
+  - kho `KenoRoundStore`, `PokerTableStore*` (`Infrastructure/Games/Poker`); đối soát `KenoReconciliation`, `PokerAofReconciliation` cùng 14 check;
+    back office `KenoResultAdmin`, `PokerAofAdmin`; admin `AdminPokerAofEndpoints`, các endpoint `keno-*` của `AdminGameEndpoints`, trang
+    `Keno.tsx`, `PokerAof.tsx`;
+  - e2e `xihoanggia-*`; test của ba game. Hàm dùng chung của e2e (`recorder`, `psql`, `attach`, `waitFor`, `shot`) vốn nằm ở flow Xì Hoàng
+    Gia, dời sang `e2e/harness.mjs` trước khi xoá (commit riêng).
+- **Dòng đăng ký đã bỏ:** `Platform.GameHost/Program.cs`, `Platform.Admin/Program.cs`, `AdminGameEndpoints`, `ReconciliationCatalog`,
+  `JackpotPopCommand` (worker), `PublicJackpots`, trang `gamePages.tsx`, `gameNames.ts`, `Games.tsx`, `AutoLose.tsx`, `deploy/compose.yml`
+  (khách 422, bàn ảo và hũ 415); comment của `Games.Keno.csproj`, `Games.XiDach.csproj`. Solution và `backend/Dockerfile` không đổi: ba dự án
+  `Games.Keno`, `Games.Poker`, `Games.XiDach` còn phục vụ 2415, 6, 2422.
+- **Giữ cho bản còn chạy:** họ Xì Dách cho 2422 (luật, kho `XiDachRoundStore`, bảng `xidach_*`, trang `XiDach.tsx`); Keno 2415
+  (`TwentyOfEighty`); họ Poker cho Hold'em gid 6 ở bàn bài (`Games.Poker`, `Games/Poker`, `Protocol/Poker`).
+- **V733 + EF `20261221040000_RemoveGames426And415And422`**, một giao dịch, cùng khuôn V731:
+  - Dừng (`P0001`), không đổi gì, khi một trong ba còn giữ xu: ký quỹ ván Keno (AK 64), chồng chip ghế AOF (AK 69), ký quỹ (AK 66) của ván
+    `xidach_round` game 422. Ký quỹ 66 của ván 2422 không chặn. Cũng dừng, có lời nói rõ, khi một trong ba có `crowd_pool` hay `house_fund`
+    (hai bảng giữ tiền / tài khoản: kết thúc qua sổ cái trước).
+  - Rồi xoá hàng của 415/422/426 ở mọi bảng có khoá ngoại tới `game.game_switch` mà không giữ tiền (luật lead 17/12): `maintenance_window`,
+    `crowd_settings`, `card_game`, `poker_bot_settings`, `poker_deal_bias`, `poker_hole_order`, `chan_settings`, `chan_hand_order`,
+    `coup_bot_settings`, `coup_bias`, `coup_arrangement_order`, `coup_void_order`; trước đó `chan_steer` / `coup_rigging` trỏ tới lệnh sắp xoá.
+    Rồi `game.lease`, rồi `game.game_switch`.
+  - Bản đầu chỉ xoá ở 5 bảng (những bảng mà ba game thật sự có hàng). Khi rebase thấy V731 của 2B xoá ở mọi bảng có khoá ngoại và chặn có tên
+    ở `crowd_pool`/`house_fund`, V733 viết lại theo đúng khuôn đó cho khớp luật lead.
+  - Bảng không có khoá ngoại (`bot_game_settings`, `jackpot_pool`…) và mã đọc chúng: để nguyên cho bước 4.
+  - Sau V730–V733: 55 công tắc (`GameSwitchTests.BaseStreamSwitches` 58 → 55), 35 lease, lease nào cũng có công tắc; 0 hàng của 415/422/426 ở 14 bảng có khoá ngoại (đếm trên DB template của cụm test đã migrate tới V733).
+- **Test V733** trong `RetiredGamesMigrationTests`, cạnh V730/V731 (2 phương thức, 6 ca; DB có dòng qua `MigrateThroughWithStoresAsync` từ V732):
+  - tập bảng có khoá ngoại tới `game_switch` đọc từ `pg_constraint`, so với danh sách 14 bảng viết tay, trước và sau; đòi mọi khoá ngoại đi
+    qua đúng một cột `game_id`. Thêm một bảng có khoá ngoại ⇒ đỏ cho tới khi V733 được đọc lại;
+  - gieo một hàng của ba game ở từng bảng trong 12 bảng không giữ tiền (cùng hai hàng bot/bias AOF do migration gieo), một steer và một rigging
+    trỏ lệnh của chúng cạnh một cái không trỏ lệnh nào, cửa sổ bảo trì 422 cạnh của Tài Xỉu (100) và toàn site;
+  - sau V733: mỗi bảng còn đúng các dòng cũ trừ dòng của 415/422/426, steer/rigging 2 → 1; công tắc và lease = trước trừ ba gid; mọi tài
+    khoản sổ cái giữ nguyên (id, loại, số dư, số bút toán); đối soát thấy đúng những gì đã thấy trước và không có `GameHasItsSwitch`;
+  - tiền không chặn: ký quỹ Keno đã trả về 0; 1.000 xu trong ký quỹ ván 2422 (cùng loại 66 với 422);
+  - ca dừng: xu trong ký quỹ Keno, chồng chip AOF, ký quỹ ván 422; `crowd_pool` 415; `house_fund` 426 ⇒ `P0001`, lời nói đúng chỗ chặn.
+- **Đột biến** (khôi phục bằng ghi tệp mới, sha256 trùng trước đột biến, xanh lại trên build `--no-incremental`):
+  - A: bỏ câu xoá lease + bỏ kiểm AK 64/69 + bỏ chặn `crowd_pool` ⇒ 4 đỏ: lease còn 415/422/426; hai ca tiền đi qua; `crowd_pool` ra `23503`
+    thay vì `P0001`. Làm trên nền 2B và lại trên nền 2C, cùng kết quả;
+  - B: kiểm ký quỹ 66 của mọi bản Xì Dách ⇒ bài chính đỏ `P0001` (xu của ván 2422);
+  - C: bỏ câu xoá `card_game` ⇒ bài chính đỏ `23503 card_game_game_id_fkey`;
+  - D: bỏ `game.poker_hole_order` khỏi danh sách viết tay ⇒ đỏ: `pg_constraint` trả thêm bảng đó.
+- **Rebase** (2A `30de75de`, rồi 2B `47c408a4`, rồi 2C `ee736fc9`, rồi `121e6269` không xung đột): mỗi gói sửa cùng các tệp đăng ký. Ở mỗi khối, mỗi bên bỏ phần của mình ⇒
+  kết quả bỏ cả hai (`bothgone` kiểm base = ours + theirs).
+  - Bẫy: hằng đếm mà hai gói cùng đổi bị git gộp im lặng thành giá trị của một gói: `BaseStreamSwitches` 80 → 77 (sau 2A), rồi 74 (sau 2B);
+    đúng là 74, 71, giờ 55. Sửa tay mỗi lần.
+  - Sàn số đếm "đã thấy dữ liệu" (`>= N`) không xung đột khi chỉ một bên đổi, rồi đỏ khi chạy: `AdminAccessTests` (endpoint, số yêu cầu),
+    `ReconciliationSnapshotTests` (số câu lệnh). Đo lại sau mỗi lần rebase.
+  - Mốc "trước" của test V733 theo main: V721 → V730 → V731 → V732. Để mốc cũ thì phần "trước" còn hàng của game gói khác sắp xoá.
+  - `GameSwitchTests`: theo quy ước 2A–2C (đọc công tắc game đã bỏ, khẳng định `Assert.Null`) thay vì xoá dòng đọc 415/426.
+  - Golden ghi lại trên cây đã rebase, commit riêng ở đỉnh.
+- **Golden** (commit riêng):
+  - Composition: sau khi chuẩn hoá số thứ tự (`#N`, có và không có dấu cách phía trước), diff chỉ có dòng `-`: `gamehost.hitclub` và
+    `-slot1` −55, `gamehost.sunwin` và `-slot1` −56, `worker.*` −2 (bộ đối soát Keno, AOF); `api.*` không đổi. Mỗi dòng bỏ nêu một trong ba
+    game, trừ ba dòng driver/drain bản 422 của họ Xì Dách (`XiDachHosting` đăng ký một driver mỗi bản) và, trên host Sunwin (không còn bản Xì
+    Dách nào), `CryptoRandomSource` của họ.
+  - `xidach-rules-golden.txt` (đổi tên từ `xidach-hoanggia-golden.txt`; test `XiDachRulesGoldenTests`) ghim luật họ theo bản 2422:
+    - không đổi byte nào: hằng số, bài hai lá, bài dài, so bài, luật cược, cần gạt admin, khách;
+    - đổi đúng các dòng theo bản: `autoDraw most 18 → 21`, mốc 19/20/21 thôi bị từ chối, bốn dòng đồng hồ, 500 dòng ván, dòng `seen`;
+    - ngưỡng `autoDrawTarget 3 → 6`, `autoDrawRefused 7 → 4` (đếm theo mốc, tất định).
+  - Listing admin: chỉ dòng `-` (14 endpoint `keno-*`/`poker-*`; dịch vụ `KenoResultAdmin`, `PokerAofAdmin`). Snapshot đối soát: chỉ dòng `-`
+    (−42: 14 check × 3 phần).
+- **Test sửa theo** (ngoài bài của ba game, xoá cùng mã):
+  - Xì Dách ở Ledger: `XiDachWorld` mặc định 2422, nên các bài từng dựa vào 422 (bàn 5 ghế, chống non 18, đồng hồ 422) đọc gid, sức chứa và
+    đồng hồ của bản đang chạy: `XiDachReconciliationTests`, `XiDachSteeringTests`, `XiDachHistoryTests`, `XiDachCompactionTests` (bàn 4 ghế:
+    người thứ ba rời), `XiDachSeatTests`, `XiDachSchemaTests`, `XiDachGuestRoundTests` (ván 1, 2, 3 người), `XiDachRoundStoreTests` (4 người
+    cược; 22 bị từ chối; hết pha rút sớm đo theo đồng hồ của lệnh dằn), `XiDachVersionTests` (422 chỉ còn là DEFAULT của V720 và hàng của bản
+    không kho nào phục vụ).
+  - Bài chỉ-solo (bàn solo chỉ có ở 422) xoá cùng 422; mã solo của họ còn tới 2D-solo.
+  - Số đếm (main → nhánh): `ReconciliationSetsTests` 31 → 29 bộ check (notice 8 giữ), sàn check có tên 189 → 175 (đếm thật 175);
+    `AdminHostListingTests`/`AdminAccessTests` sàn endpoint 215 → 204 (endpoint `/api/admin` 222 → 208), sàn số yêu cầu 650 → 630 (còn 637);
+    `ReconciliationSnapshotTests` sàn số câu lệnh `> 200` → `> 180` (còn 188; số check còn 185, sàn `> 180` của 2C giữ); `GameSwitchTests`
+    55 công tắc, `Assert.Null` cho 415/426.
+  - `MaintenanceWordsTests`, `Cc30StakeDeclarationTests`, `Cc30BotKnobsTests` (ba bàn có bàn ảo), `BauCuaLocThuComposeTests` (hũ compose 12, 14,
+    16, 427, 506, 507), `JackpotEndpointContractTests` (bỏ bài hũ Keno), `JackpotPopAdminSwitchTests.RetiredPools` (thêm 4156, 4158),
+    `GameRulesPurityTests` (tệp biết trước của Keno: `TwentyOfEighty/TwentyOfEightyRules.cs`), `LedgerCompactionTests` (comment),
+    `ReconciliationClaimsTests.RetiredKinds` (dòng `// 2D:`), `RetiredNamesTests`, `LiveMigrationTests` (V733 ở cuối mọi danh sách).
+  - Comment chỉ so với Keno 415 đã bỏ: `LiveBetWriter`, `LiveRoundDriver`, `LiveBetStore`, `TaiXiuLiveCrowdStore`, `XiDachRoundStore.Guests`,
+    `LedgerReconciler.Live` (hai chỗ), `LedgerReconciler.SlotChain` (hai chỗ), `JackpotStore`, `PublicJackpots`.
+- **Kiểm:**
+  - Build solution `--no-incremental` trên cây đã rebase: 0 cảnh báo, 0 lỗi. Web admin `tsc --noEmit` exit 0. `doc_refs` OK (55 game khớp 55
+    công tắc).
+  - Danh sách bài (phương thức `[Fact]`/`[Theory]`, main `121e6269` → nhánh): 9.013 → 8.750 (−263). Keno.Tests −45 (6 lớp luật gốc),
+    Poker.Tests −36 (5 lớp Aof), XiDach.Tests −2, GameHost −75, Identity −8, Ledger −97; dự án khác không đổi. Mọi bài bỏ mang tên một trong ba
+    game, hoặc là bài của dây/host/bàn solo 422, hoặc của `PokerTableStore` (`PokerBanTests`, `PokerLeverTests`). Bài thêm: 2 của V733 và 13
+    bài đổi tên hoặc viết lại theo 2422 (bỏ "422"/"solo"/"both versions" khỏi tên).
+  - Chạy trọn mọi dự án (`dotnet test --no-build` từng dự án, cụm test riêng):
+
+| Dự án | Bài | Đỏ | Ghi chú |
+|---|---|---|---|
+| 22 dự án `Games.*` | 3.959 | 0 | |
+| `Platform.Admin` / `Api` / `Architecture` / `Core` | 88 / 153 / 109 / 100 | 0 | |
+| `Platform.GameHost` | 5.127 | 15 | Chạy riêng lại trên build `121e6269` (17 ca): 14 xanh. Còn `LivestreamChatTests.A_rooms_history…` (đỏ sẵn) và hai ca `SocketGatewayTests.A_real_player_on_the_popped_side…` (hũ Rồng Hổ; hết giờ chờ khung / cạn bể kết nối khi chạy cùng ca khác, xanh 2/2 khi chạy một mình; 2D chỉ sửa comment của `JackpotStore`) |
+| `Platform.Identity` | 995 | 1 | đỏ sẵn trên main |
+| `Platform.Ledger` | 3.177 | 3 | đỏ sẵn trên main; `PlatformFootprintTests` xanh sau `121e6269` |
+
+  Chạy trên cây dựng trên `ee736fc9`; sau khi rebase lên `121e6269`, các bài đỏ được chạy riêng lại. Bài đỏ sẵn trên main (2D không sửa tệp
+  nào của chúng; đã báo lead, không sửa trong gói này):
+  - `CardTableSchemaTests.The_migration_leaves_game_1_closed…` (`CardTableSchemaTests.cs:45`): danh sách loại tài khoản thiếu AK 76
+    `KenoTwentyOfEightyRoundEscrow`;
+  - `CardDealLeversTests.The_admin_sets_a_bias_only…` (`CardDealLeversTests.cs:152`): danh sách bias có thêm 2001, 2002, 2004… (hàng
+    `card_game` của các bàn đời B);
+  - `AviatorClassicMigrationTests.Rows_of_every_state_stay…` (`AviatorClassicMigrationTests.cs:95`): còn chờ công tắc 13 (bỏ ở V731). Bản sửa cần
+    loại các game đã gỡ theo một cách chung: cả 16 slot của V732 lẫn 415/422/426 của V733;
+  - `LivestreamChatTests.A_rooms_history…`: đỏ cả khi chạy riêng (lead: đồng hồ VM Docker lệch).
+
+- **Tài liệu**:
+  - xoá `HOP-DONG-POKER-AOF.md`, `THIET-KE-POKER-AOF.md`;
+  - chuyển `HOP-DONG-KENO.md`, `THIET-KE-KENO.md`, `HOP-DONG-XI-HOANG-GIA.md` vào `lich-su/`: bản còn chạy dẫn về (2415 về luật Keno, 2422 về
+    §2, §7, §11, §12 của hợp đồng dây 422), mỗi tệp có dòng lưu trữ ghi lý do giữ;
+  - `THIET-KE-XI-HOANG-GIA.md` giữ: luật chung của họ (§4, §6, §18, §19); `cong/THIET-KE-XI-DACH-DOI-B.md` trỏ bản lưu trữ;
+  - `VAN-HANH.md` bỏ §21 Keno; `THUAT-NGU.md` bỏ các dòng chỉ của ba game, sửa các dòng dùng chung; `README.md` mục 3 bỏ ba hàng.
+- **Để lại cho bước 4**:
+
+| Chỗ | Đọc / giữ gì | Vì sao |
+|---|---|---|
+| `V441_bot_settings_seed.sql:35,37`; `CrowdDay.cs:59-60`; `CrowdUses.cs:210` | hàng `bot_game_settings` của 415/422; mức đỉnh của 415 | Lead chọn A: bỏ gid khỏi `SeedPeak` khi bản đang chạy còn hàng có khách của nó ⇒ `CrowdUses` từ chối cả bản |
+| `web/src/Bots.tsx:13-14,25,27,337,652` | tên, họ, chip "Khách / bàn" của 415/422 | Đi cùng các hàng bot ở trên |
+| `web/src/PlayerDetail.tsx:26,28`; `playerDetailApi.ts:35,45`; `gameNames.ts:75` | nhãn ví bàn AK 69, họ `poker`, RK 31 | Sổ còn tài khoản/giao dịch của các loại đó |
+| `V540_player_detail.sql:37,92,178`; `V442_bot_admin_readers.sql:18,69` | `game.poker_seat` (trang người chơi, đếm ghế bot) | Hàm SQL; bảng còn tới bước 4 |
+| `GameSwitches.cs:274-279,352,367` (`StatusSql`) | `game.keno_round`, `game.poker_hand` | SQL trong C# đọc bảng chưa drop |
+| `HistoryRounds.cs:106-107,512-549,762-765,862,876`; `GameHistory.cs:359`; `JackpotCodes.cs:19-20` | lịch sử ván Keno 415, hũ 4156/4158 | Lịch sử sảnh Sunwin, bỏ nguyên tệp ở bước 3 |
+| `LedgerCompactor.cs:70`; `LedgerReconciler.Compaction.cs:204-288` | nhánh nén sổ `KenoRound`, ký quỹ 64 | Hàm nén SQL còn bảng Keno |
+| `deploy/scripts/game-probe.sh:84,90` | `game.poker_level` | Probe đọc bảng; bảng còn |
+| `JackpotPopAdminSwitchTests.cs:54` (`RetiredPools`) | hàng `jackpot_pool` 4156/4158 của Keno 415 | Bảng không khoá ngoại tới công tắc |
+| `LedgerPrimitives.cs` RK 21/27/31, AK 64/69; `ReconciliationClaimsTests.RetiredKinds` | thành viên enum | Bước 4 xoá cùng danh sách |
+| bảng `keno_*`, `poker_*`, hàng `xidach_*` game 422 | dữ liệu | Không drop ở bước 2 |
+
+- **Để lại cho gói/bước khác**:
+  - 2D-solo (sau 2E): nhánh solo của `XiDachRoundStore`, `XiDachTimings` (thuộc tính trích 3966), `HasSolo`, phần solo của trang admin và của
+    golden luật. Bài chỉ-solo đã xoá ở 2D (không bản nào còn bàn solo); 2D-solo chỉ bỏ mã.
+  - `XiDachBotChatter`, `XiDachVirtualTop`, `XiDachChatComposer` vẫn đăng ký theo gid cho 2422 nhưng giờ không ai lấy ra (chỉ narrator/REST
+    của 422 dùng). Lead chốt giữ (nợ bot 2422, chủ quyết).
+  - Ảnh admin lấy từ client Hoàng Gia (`SOURCES.md`, `xidach.css`, `tools/xidach_admin_art.py`): trang 2422 đang dùng.
+  - Banner (`Banners.tsx:27-28`, `BannerCommands.cs:61`): ngoài phạm vi (kế hoạch dòng 273).
+- **Cạm bẫy**:
+  - Bộ claim đối soát báo loại không ai nhận khi có tài khoản `balance <> 0 OR entry_seq > 0`. DB cổng nào có hàng RK 21/27/31 hay AK 64/69
+    thì `reconcile` báo tới bước 4 ⇒ đếm trên từng DB cổng trước deploy.
+  - Sau mỗi lần gộp gói dọn: đếm lại công tắc, bộ đối soát, endpoint admin, check có tên, số câu lệnh của snapshot, số yêu cầu của
+    `AdminAccessTests` — cả hằng bị gộp im lặng lẫn sàn không xung đột.
+  - Golden luật Xì Dách ghim bản 2422; đổi bản ghim thì chỉ các dòng phụ thuộc bản được đổi. Kiểm theo khối với bản cũ trước khi nhận.
+  - `GameRulesPurityTests` đòi có mặt một tệp biết trước của mỗi họ: tệp của gốc Keno đã xoá ⇒ đổi sang `TwentyOfEightyRules.cs`.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2C (slot): bỏ 16 game slot — V732
 
 - **Việc gì:** mười sáu game slot rời dòng Hitclub + Go88 (kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2, gói 2C):
