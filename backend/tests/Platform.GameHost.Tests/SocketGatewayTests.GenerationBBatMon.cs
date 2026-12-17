@@ -278,11 +278,15 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await BatMonHostAsync(
             new Dictionary<string, string> { ["Identity:RegistrationOpen"] = "false", ["Jackpot:Games:601:Enabled"] = "true" },
-            SlowPaymentBatMonRounds);
+            SlowPaymentBatMonRounds,
+            openSwitch: false);
         var player = await host.SignUpAsync("batmon012", "batmonshow12");
         using var mini = await GenerationBMiniAsync(host, player);
         await SendTextAsync(mini, BatMonText(BatMonWire.Subscribe));
         await BatMonFrameAsync(mini, BatMonWire.Subscribe, []);
+        // The switch opened once the zone watches: the first round's 6005 comes to it. Opened before, the round could open first — its table
+        // then the answer to the 6000, and the next 6005 a whole slow round (42 s) away, past a frame's 15 s.
+        await OpenBatMonAsync(host);
         var seen = new List<JsonObject>();
         var sid = await BatMonBettingAsync(mini, seen);
         var round = host.Services.GetRequiredService<BatMonRoundView>().Current!;
@@ -364,9 +368,11 @@ public sealed partial class SocketGatewayTests
     /// <summary>
     /// A generation-B host whose Bát Môn plays on the tests' schedule — its store in place of the host's own (the last registration is the
     /// one resolved) — and on the real clock, as Keno 2415's (its driver waits on its clock, its store decides on the database's), its
-    /// switch opened.
+    /// switch opened unless <paramref name="openSwitch"/> is false: a test that must watch before the first round opens opens it then
+    /// (<see cref="OpenBatMonAsync"/>).
     /// </summary>
-    private async Task<GameHostOverDatabase> BatMonHostAsync(IReadOnlyDictionary<string, string>? settings = null, RoundSchedule? schedule = null)
+    private async Task<GameHostOverDatabase> BatMonHostAsync(
+        IReadOnlyDictionary<string, string>? settings = null, RoundSchedule? schedule = null, bool openSwitch = true)
     {
         var host = await GenerationBHostAsync(settings: settings, services: services =>
         {
@@ -381,9 +387,17 @@ public sealed partial class SocketGatewayTests
                 Schedule = schedule ?? QuickBatMonRounds,
             });
         });
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BatMonGame.GameId, open: true, "the tests", "open for the tests", Ct));
+        if (openSwitch)
+        {
+            await OpenBatMonAsync(host);
+        }
+
         return host;
     }
+
+    /// <summary>Opens Bát Môn's switch (closed by V750): its driver opens a round at its next look.</summary>
+    private static async Task OpenBatMonAsync(GameHostOverDatabase host) =>
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BatMonGame.GameId, open: true, "the tests", "open for the tests", Ct));
 
     /// <summary>The round taking bets: its 6005 — or the table a late start pushes in its place, still counting down —, its sid.</summary>
     private static async Task<long> BatMonBettingAsync(WebSocket socket, List<JsonObject> seen)
