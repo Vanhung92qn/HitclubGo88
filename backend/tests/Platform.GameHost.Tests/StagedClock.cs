@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -22,6 +23,24 @@ namespace Platform.GameHost.Tests;
 internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start)
 {
     public static readonly TimeSpan NeverDue = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// The gate of FakeTimeProvider's waker (Microsoft.Extensions.TimeProvider.Testing, pinned at 10.10.0 in Directory.Packages.props):
+    /// private, read by reflection — nothing else shows it. StagedClockTests holds that it is still there, an int.
+    /// </summary>
+    /// <remarks>
+    /// FakeTimeProvider fires a due timer's callback INLINE, on the thread that moves the clock (Advance) or sets a timer (CreateTimer,
+    /// Change) — the host's threads set timers all the time. One waker at a time: the first in takes this gate and fires what is due,
+    /// any other returns at once; the gate opens again only when its holder finds nothing due, and an exception out of a callback
+    /// leaves it shut (no finally). So an Advance that meets the gate held fires nothing itself. In about one run in ten of a long table
+    /// test (Catte's) the tables' deadlines then stayed overdue — the gate shut, no callback of the clock running, nothing firing them —
+    /// and the round never went on. Source: github.com/dotnet/extensions, src/Libraries/Microsoft.Extensions.TimeProvider.Testing
+    /// (FakeTimeProvider.WakeWaiters, Timer.Change).
+    /// </remarks>
+    internal static readonly FieldInfo? WakeGate = typeof(FakeTimeProvider).GetField("_wakeWaitersGate", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private readonly ConcurrentDictionary<long, Firing> _firing = new();
+    private long _firings;
     private int _asleep;
     private long _woken;
     private long _set;
@@ -38,6 +57,11 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
 
     /// <summary>How far ahead the timer set last was due.</summary>
     public TimeSpan LastDue => new(Interlocked.Read(ref _lastDue));
+
+    /// <summary>Whether a waker holds the fake clock's gate (<see cref="WakeGate"/>) right now: a callback of this clock is being fired.</summary>
+    public bool Waking => WakeGate is { } gate
+        ? (int)gate.GetValue(this)! != 0
+        : throw new Xunit.Sdk.XunitException("FakeTimeProvider has no field _wakeWaitersGate any more: a step cannot tell whether its Advance would fire anything (see StagedClock.WakeGate).");
 
     /// <summary>
     /// Set to be told of each sleep on this clock as it begins, on the flow that sleeps (Tables.SliceBudgets): what it returns is
@@ -72,7 +96,7 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
             makers.AddOrUpdate(maker, 1, (_, count) => count + 1);
         }
 
-        var timer = base.CreateTimer(callback, state, dueTime, period);
+        var timer = base.CreateTimer(Watched(callback, dueTime), state, dueTime, period);
         Interlocked.Exchange(ref _lastDue, dueTime.Ticks);
         Interlocked.Increment(ref _set);
 
@@ -102,6 +126,17 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
 
             await Task.Yield();
         }
+    }
+
+    /// <summary>
+    /// The clock moved on by <paramref name="by"/> once no waker holds its gate (<see cref="Waking"/>): the Advance itself then fires what
+    /// it made due, before it returns. In real time, 15 s at the most: past it a failure that names the callback holding the gate, or
+    /// that none is running — never a step that moves on and fires nothing.
+    /// </summary>
+    public async Task AdvanceAsync(TimeSpan by)
+    {
+        await InRealTimeAsync(() => !Waking, () => $"The fake clock's gate stayed shut for 15 s of real time: an Advance would fire nothing. {Holders()}");
+        Advance(by);
     }
 
     /// <summary>Until <paramref name="loops"/> loops sleep on this clock, or <paramref name="done"/>.</summary>
@@ -142,6 +177,32 @@ internal sealed class StagedClock(DateTimeOffset start) : FakeTimeProvider(start
 
         return frames.Count == 0 ? "(no platform frame)" : string.Join(" < ", frames);
     }
+
+    // The callback as the clock fires it, watched while it runs: to name the one that holds the gate (AdvanceAsync).
+    private TimerCallback Watched(TimerCallback callback, TimeSpan dueTime) => state =>
+    {
+        var firing = Interlocked.Increment(ref _firings);
+        _firing[firing] = new Firing(callback, state, dueTime, Environment.CurrentManagedThreadId, Stopwatch.GetTimestamp());
+        try
+        {
+            callback(state);
+        }
+        finally
+        {
+            _firing.TryRemove(firing, out _);
+        }
+    };
+
+    private string Holders()
+    {
+        var firing = _firing.Values.ToList();
+        return firing.Count == 0
+            ? "No callback of this clock is running: the gate was left shut."
+            : "Running: " + string.Join("; ", firing.Select(one =>
+                $"{one.Callback.Method.DeclaringType?.FullName}.{one.Callback.Method.Name} (state {one.State?.GetType().Name ?? "null"}, set {one.DueTime} ahead) on thread {one.Thread} for {Stopwatch.GetElapsedTime(one.Since).TotalSeconds:0.0} s"));
+    }
+
+    private readonly record struct Firing(TimerCallback Callback, object? State, TimeSpan DueTime, int Thread, long Since);
 
     private sealed class CountedScope : IDisposable
     {

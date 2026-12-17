@@ -536,12 +536,14 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         /// and nothing the host asked the database is under way (<see cref="QuietAsync"/>). Every step of these tests is shorter
         /// than a budget (5 s; the longest step is a deal's animation, 2.5 s): a query begun after the wait ends — or within the
         /// step itself, by a loop the step woke — is older than the step by less than its budget, and the next step waits for it.
+        /// And once no callback of the clock is being fired (<see cref="StagedClock.AdvanceAsync"/>): an Advance that meets one fires
+        /// nothing itself, and the tables' deadlines it made due could stay overdue.
         /// </summary>
         public async Task StepAsync(TimeSpan by)
         {
             await SwitchesAtRestAsync();
             await QuietAsync();
-            Clock.Advance(by);
+            await Clock.AdvanceAsync(by);
         }
 
         /// <summary>

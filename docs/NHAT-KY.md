@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Đồng hồ giả của test: bước chỉ dời đồng hồ khi cổng đánh thức của `FakeTimeProvider` đang mở (nhánh `test/staged-clock-gate`, làn Catte)
+
+- **Việc**: gói nhỏ lead chọn (phương án A), sau khi làn Catte lần ra gốc của bài PG Catte đỏ hiếm (~1/10). Chỉ mã test:
+  `StagedClock.AdvanceAsync`, `GenerationBSlice.StepAsync`, bài chặn `StagedClockTests`.
+- **Cạm bẫy** — `FakeTimeProvider` (gói `Microsoft.Extensions.TimeProvider.Testing`, ghim 10.10.0; nguồn:
+  https://github.com/dotnet/extensions/blob/main/src/Libraries/Microsoft.Extensions.TimeProvider.Testing/FakeTimeProvider.cs, cùng
+  `Timer.cs`, `Waiter.cs`):
+  - callback của timer giả chạy NGAY trên luồng dời đồng hồ (`Advance`) hoặc luồng đặt timer (`CreateTimer` → `Change`). Luồng host đặt
+    timer liên tục (`Task.Delay`, hạn truy vấn);
+  - mỗi lúc chỉ một luồng đánh thức: luồng vào trước giữ cổng riêng `_wakeWaitersGate` và bắn mọi timer đến hạn, luồng khác về ngay.
+    Cổng chỉ mở lại khi luồng giữ không còn thấy timer nào đến hạn. Exception thoát ra từ callback để cổng ĐÓNG luôn (không có `finally`);
+  - ⇒ `Advance` của test gặp cổng đang bị giữ thì tự nó KHÔNG bắn gì. Ở bài Catte (ba ván 603, host Hitclub thật) thì bàn kẹt ở
+    Showing, hoặc lượt máy không đánh. Mọi hạn của `TableClock` đã quá (15,8 s ảo) mà vẫn nằm trong hàng. Một bản `dotnet-dump`: cổng = 1,
+    không callback nào đang chạy.
+- **Sửa**: `StepAsync` gọi `Clock.AdvanceAsync(by)`, chờ thật cho cổng về 0 TRƯỚC `Advance`, tối đa 15 s.
+  - Quá hạn thì ĐỎ. Lời đỏ nêu callback đang giữ cổng, hoặc nói "không callback nào chạy: cổng bị bỏ đóng". Không bao giờ đi tiếp im lặng.
+    StagedClock bọc callback để biết cái nào đang chạy, trên luồng nào, bao lâu.
+  - Cổng chỉ đọc được bằng phản chiếu. `StagedClockTests.The_fake_clock_still_has_the_gate_a_step_waits_on` đỏ nếu trường mất hoặc
+    đổi kiểu: ai nâng gói khỏi 10.10.0 phải đọc lại `WakeWaiters`.
+- **Kiểm** (build `--no-incremental`):
+  - `StagedClockTests` 4/4:
+    - bước chờ khi một callback giữ cổng, rồi tự bắn cái nó làm đến hạn;
+    - cổng bị giữ quá 15 s ⇒ đỏ, nêu callback;
+    - cổng bị bỏ đóng ⇒ đỏ, nói rõ.
+  - Đột biến (khôi phục bằng ghi mới, sha256 trùng):
+    - "bỏ chờ" ⇒ 3/4 đỏ (`The step moved the clock while a callback held the gate`; hai bài quá hạn không ném);
+    - "trường đổi tên" ⇒ 4/4 đỏ, bài chặn nêu gói 10.10.0.
+  - Đỏ hiếm, bài PG Catte `Three_rounds_of_catte…` (nhánh `game/catte`, áp tạm bản vá; StagedClock, StepAsync, SliceBudgets,
+    TableClock giống hệt main). Mỗi lần chạy là một tiến trình riêng, chạy nối nhau:
+    - **có chờ: 0/40 đỏ**;
+    - **bỏ chờ (đột biến): 5/40 đỏ** (lần 6, 18, 23, 25, 38). Cả năm cùng một dấu hiệu: ván 2 không chia, chủ bàn nhận
+      "Hệ thống đang bận" vì bàn còn ở Showing — hạn kết thúc pha kết quả đã quá mà không ai bắn.
+  - Phạm vi: 84 lớp dùng StagedClock / GenerationBSlice, trực tiếp hoặc qua TableWorld, RoomHost, DriverStage, TienLenTableStage. Mỗi
+    lượt một tiến trình, trên build `--no-incremental`:
+    - trước (main `209e30230`): 1101/1101 xanh, 5 phút 53 giây;
+    - sau: 1105/1105 xanh (thêm 4 bài `StagedClockTests`), 4 phút 44 giây;
+    - không bài nào đỏ vì tải, không phải chạy lại.
+  - Architecture 109/109.
+- **Còn theo dõi**: 1/70 lần host không dừng trong 30 s lúc dispose ("Drain participant"). Chưa chứng minh cùng gốc.
+  `GameHostFactory.MoveClockAsync` dời đồng hồ bằng `Advance` trần mỗi 5 ms (ngoài phạm vi gói). Cổng giữ tạm thì bước sau bắn bù;
+  chỉ cổng bị bỏ đóng hẳn mới treo đủ 30 s. Sau gói này, cổng bỏ đóng giữa bài sẽ hiện thành lời đỏ "không callback nào chạy" chứ không
+  còn treo.
+
 ## 2026-12-17 — Dọn Sunwin, gói 2G: bỏ phía nguồn Live và bốn game Live chỉ Sunwin có (305, 306, 325, 329) — V736
 
 - **Việc gì:** kế hoạch `KE-HOACH-DON-SUNWIN.md` bước 2, dòng 2G và mục 10. Repo này chỉ còn là **bên nhận** của relay Live.
