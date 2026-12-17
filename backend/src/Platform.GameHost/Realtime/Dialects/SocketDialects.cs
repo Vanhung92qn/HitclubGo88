@@ -53,6 +53,9 @@ using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Games.BatMon;
+using Platform.GameHost.Games.BatMon;
+using Platform.Infrastructure.Games.BatMon;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
 
@@ -95,6 +98,7 @@ internal static class SocketDialects
                 TwentyOfEightyGame.GameId => services.AddKenoTwentyOfEighty(configuration),
                 XiDachVariants.AutoDrawTo21GameId => services.AddXiDachAutoDrawTo21(configuration),
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
+                BatMonGame.GameId => services.AddBatMon(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -271,6 +275,11 @@ internal static class SocketDialects
                 // Aviator Classic's row while its jackpot runs; its switch is read with its pool (docs/cong/go88/HOP-DONG-AVIATOR.md §8).
                 provider.GetRequiredService<AviatorClassicJackpot>().On
                     ? provider.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId)
+                    : null,
+                // Bát Môn's row while its jackpot runs, on a portal that serves the game (docs/cong/go88/HOP-DONG-BAT-MON.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(BatMonGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
+                    ? provider.GetRequiredService<IBatMonRoundStore>()
                     : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
@@ -296,7 +305,8 @@ internal static class SocketDialects
                 provider.GetRequiredService<AviatorClassicCommands>(),
                 provider.GetService<LobbyTables>(),
                 Houses(provider),
-                provider.GetService<KenoTwentyOfEightyChat>()))
+                provider.GetService<KenoTwentyOfEightyChat>(),
+                provider.GetService<BatMonCommands>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

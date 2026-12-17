@@ -19,6 +19,7 @@ using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Volta.Classic;
 using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 
 namespace Platform.GameHost.Realtime;
@@ -266,6 +267,10 @@ internal sealed class ZoneCommands
     /// Keno 2415's chat, "kenoChatPlugin" (<see cref="KenoTwentyOfEightyChat"/>, docs/cong/go88/HOP-DONG-KENO.md §6), on a portal that
     /// serves the game. Null: none of it.
     /// </param>
+    /// <param name="batMon">
+    /// Bát Môn's (601) requests, "eightGatesPlugin" (<see cref="BatMonCommands"/>, docs/cong/go88/HOP-DONG-BAT-MON.md §5), on a portal that
+    /// serves the game. Null: none of them.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -281,7 +286,8 @@ internal sealed class ZoneCommands
         AviatorClassicCommands aviator,
         LobbyTables? tables = null,
         HouseRooms? houses = null,
-        KenoTwentyOfEightyChat? kenoChat = null)
+        KenoTwentyOfEightyChat? kenoChat = null,
+        BatMonCommands? batMon = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -323,6 +329,7 @@ internal sealed class ZoneCommands
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
             .. bauCuaBonus.Declared,
             .. kenoChat is null ? [] : kenoChat.Declared,
+            .. batMon is null ? [] : batMon.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

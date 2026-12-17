@@ -25,6 +25,34 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B4: host và dây đời B
+
+- **Việc gì:** Bát Môn chạy trên socket mini đời B của Hitclub và Go88 (`["6","MiniGame","eightGatesPlugin",{…}]`, hợp đồng
+  `docs/cong/go88/HOP-DONG-BAT-MON.md` §4–§7): driver vòng ván (lease, nhịp 22/25/43 s, nổ 48 s), round view đọc DB mỗi 250 ms, người kể
+  (6000, 6005, 6007, 6026, 6006, 6008, 6011, 6016), lệnh 6000/6001/6002/6010/6008/6011/6016.
+- **Cắm (chỗ cắm sẵn của game cổng, không sửa dây chung):** `WireDialects.GamesOf` thêm 601; `SocketDialects.AddPortalGames` thêm nhánh
+  `AddBatMon`; `ZoneCommands.ForGenerationB` thêm tham số tuỳ chọn `batMon` (như `kenoChat`); dòng hũ sảnh `10000` gid 99
+  (`SimmsJsonLobbyJackpotRows`, chỉ khi cổng chạy 601 và hũ 601 bật; hợp đồng §11).
+- **Tệp chính:** `Platform.Protocol/BatMon/` (`BatMonWire`, `BatMonFrames`), `Platform.GameHost/Games/BatMon/` (Hosting, Driver, RoundView,
+  Narrator, Watcher, Commands, Messages, Metrics), `Platform.Infrastructure/Games/BatMon/BatMonRoundStore.Reads.cs`.
+- **Nghiệp vụ:**
+  - Lịch sử hũ (6011) đọc riêng, chỉ lần nổ của ván ĐÃ quyết toán: `JackpotStore.ReadHistoryAsync` chung có cả lần nổ quyết lúc đóng, lộ
+    kết quả 3 s trước 6006.
+  - Số hũ sảnh: số đã nổ cho tới khi ván trả xong, rồi số quỹ; không bao giờ số mầm giữa lúc đóng và 6006 (lộ ván nổ).
+  - Đường cầu `htr` của bảng 6000 gồm cả ván đang ở pha kết quả: client chỉ thêm ván vào đường cầu từ 6006 (EGC:335, 739), người vào sau
+    6006 sẽ thiếu ván đó nếu không.
+- **Đo thứ tự 317/6006** (e2e, socket card và socket mini của cùng người chơi): 317 của quyết toán tới **trước** 6006 ở 8/8 lần chạy, sớm
+  7–256 ms — khớp hợp đồng §9. Bằng chứng nhãn đứng yên cần client có V-BM-4 (gói client kế), kiểm bằng Preview khi đó.
+- **Test:** GameHost `*BatMon*` (khung vàng JSON + MessagePack, driver) và e2e `*bat_mon*` (một ván đủ lệnh, ván nổ hũ, Sunwin không có Bát
+  Môn, dòng sảnh 99 khi hũ bật / tắt); Ledger `BatMonRoundReadsTests`; `WireDialectTests`, `PortalGameEndpointTests` thêm 601.
+- **Đột biến (đỏ rồi khôi phục bằng ghi tệp mới, build `--no-incremental` xanh lại):** `history_unsettled`, `lobby_ignores_pop` (đọc kho);
+  `x2_in_table_while_betting` (6000 lúc cược mang X2); `lobby_row_dropped` (không truyền kho vào dòng sảnh). `result_before_payment` (người
+  kể đưa kết quả vào 6000 giữa đóng và trả) **xanh** khi làm một mình: khung `BatMonFrames.Snapshot` chỉ ghi `rs` ở pha kết quả — chốt thứ
+  hai che chốt thứ nhất; đột biến cả hai cùng lúc thì e2e đỏ (bảng của người vào lại giữa đóng và trả).
+- **Cạm bẫy:** trong host test, 317 chỉ tới khi chạy `StartLedgerConsumerAsync` (bên phát là consumer của worker, qua bus); test hũ phải đóng
+  đăng ký (`Identity:RegistrationOpen=false`), không thì `JackpotSwitch` coi hũ tắt và 6000 không có `tJpV`; xUnit trên Microsoft.Testing
+  .Platform không in output của bài xanh — đọc thứ tự đo bằng chạy thẳng `Platform.GameHost.Tests.exe -method … -showLiveOutput`.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): `317` của quyết toán tới trước `6006`; vá client V-BM-4 chờ gói
 
 - **Việc gì:** hợp đồng Bát Môn hứa "`317` của quyết toán đi sau `6006`" — server không làm được điều đó: `317` đi đường outbox

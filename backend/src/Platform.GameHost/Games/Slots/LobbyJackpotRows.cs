@@ -8,6 +8,8 @@ using Games.TaiXiu.Classic;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
+using Platform.Infrastructure.Games.BatMon;
+using Platform.Protocol.BatMon;
 
 namespace Platform.GameHost.Games.Slots;
 
@@ -67,6 +69,11 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// <c>b</c> 0, <c>J</c> the pool as the game has told it (<see cref="AviatorHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for its
 /// tile's label (<c>jackPotType "SingleLarge"</c>, <c>indexKey "0"</c>) and the jackpot table's Aviator lines, whose <c>mucCuoc</c> is empty
 /// (docs/cong/go88/HOP-DONG-AVIATOR.md §8).</item>
+/// <item>Bát Môn (601, the client's gid 99 — the row is written under it), on a portal that serves it and only while its jackpot runs
+/// (<paramref name="batMon"/>: its round store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> what a 6005 or a 6006 has
+/// told (<see cref="IBatMonRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed between the close
+/// and the 6006), no <c>lRs</c> — for Hitclub's jackpot table line of gid 99, whose <c>mucCuoc</c> is empty; Go88's has none
+/// (docs/cong/go88/HOP-DONG-BAT-MON.md §11).</item>
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
@@ -78,7 +85,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     bool taiXiuJackpot,
     TaiXiuLobbyResults? taiXiuMd5,
     LiveJackpotIcons liveJackpots,
-    AviatorHistoryStore? aviatorClassic = null) : ILobbyJackpotRows
+    AviatorHistoryStore? aviatorClassic = null,
+    IBatMonRoundStore? batMon = null) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
@@ -115,6 +123,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (aviatorClassic is not null && await aviatorClassic.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } pool)
         {
             rows.Add(new LobbyJackpotShown(AviatorClassicWire.ClientGameId, 0, pool));
+        }
+
+        if (batMon is not null && await batMon.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } batMonPool)
+        {
+            rows.Add(new LobbyJackpotShown(BatMonWire.ClientGameId, 0, batMonPool));
         }
 
         return rows;
