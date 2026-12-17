@@ -39,6 +39,16 @@ public sealed record BatMonRoundRecord(
     public bool IsLive => Status is BatMonRoundStatus.Open or BatMonRoundStatus.Closed or BatMonRoundStatus.Voiding;
 }
 
+/// <summary>The game's newest round (null before the first) and the database's clock, read in one statement: the narrator's view.</summary>
+public sealed record BatMonRoundSeen(BatMonRoundRecord? Round, DateTimeOffset Clock);
+
+/// <summary>A settled round as a table's road shows it: its number and its outcome.</summary>
+public sealed record BatMonPaidRound(long Id, long Counter, Outcome Outcome);
+
+/// <summary>A pop of a settled round: when it was decided, what it popped, the round's outcome (its pattern) and its largest shares.</summary>
+public sealed record BatMonJackpotLine(
+    long PopId, long RoundId, DateTimeOffset DecidedAt, long Amount, Outcome Outcome, IReadOnlyList<JackpotShare> Winners);
+
 /// <summary>The lease row, the game's newest round and the database's clock, read together.</summary>
 public sealed record BatMonStanding(
     BatMonLease? Holder,

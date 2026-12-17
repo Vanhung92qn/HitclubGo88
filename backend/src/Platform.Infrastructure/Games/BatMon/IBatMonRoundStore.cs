@@ -17,6 +17,25 @@ public interface IBatMonRoundStore
     /// <summary>The game's newest round, whatever its status; null before the first.</summary>
     Task<BatMonRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken);
 
+    /// <summary>The game's newest round (null before the first) and the database's clock, read in one statement: the narrator's view.</summary>
+    Task<BatMonRoundSeen> ReadLatestRoundSeenAsync(CancellationToken cancellationToken);
+
+    /// <summary>The game's <paramref name="count"/> newest settled rounds, newest first: the road a table shows (6000 <c>htr</c>).</summary>
+    Task<IReadOnlyList<BatMonPaidRound>> ReadPaidRoundsAsync(int count, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The game's pops, newest first, each with its <paramref name="winnersEach"/> largest shares (6011) — 🔴 only the pops of SETTLED rounds:
+    /// a round's pop is decided and written at its close, three seconds before its result is told (6006), and its pattern is that result.
+    /// </summary>
+    Task<IReadOnlyList<BatMonJackpotLine>> ReadJackpotHistoryAsync(int limit, int winnersEach, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The pool as the game has told it, for the generation-B lobby's row (10000, contract §11): the pool, unless a round not yet settled
+    /// popped it — from its close the pool is back at its seed, which would tell the pop before the 6006 does —, then what that round popped.
+    /// 🔴 Only while the game is open, its switch read in the same statement. Null when the game is closed or has no pool.
+    /// </summary>
+    Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken);
+
     /// <summary>A round of the game by its id; null when it is not one.</summary>
     Task<BatMonRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken);
 
