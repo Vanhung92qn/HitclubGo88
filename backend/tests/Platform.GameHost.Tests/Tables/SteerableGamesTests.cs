@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Platform.GameHost.Games.Catte;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
@@ -9,6 +10,7 @@ using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Lieng;
 using Platform.Infrastructure.Backoffice;
+using CatteRules = Games.Catte;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
@@ -23,7 +25,7 @@ namespace Platform.GameHost.Tests.Tables;
 /// </summary>
 public sealed class SteerableGamesTests
 {
-    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter", "XiTo"];
+    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter", "XiTo", "Catte", "CatteAfter"];
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -149,6 +151,42 @@ public sealed class SteerableGamesTests
     }
 
     [Fact]
+    public void Catte_names_its_three_instant_wins_and_ranks_them_above_any_hand_that_plays()
+    {
+        var game = new CatteGame();
+        Assert.Equal(["four_of_a_kind", "same_suit", "all_below_six"], game.NamedHands);
+        var deal = global::Platform.GameHost.Tests.Catte.CatteCards.DealOf(
+            0, [(0, "7s 7c 7d 7h 2s 3c"), (1, "8h 9h Jh Qh Kh 3h"), (2, "2d 3d 4d 5d 4s 5c"), (3, "As Ac Ks Kd Qs Jc"), (4, "6s 8c 9d 10s Jd 2h")]);
+        Assert.True(game.Holds(deal, 0, CatteGame.FourOfAKindHand));
+        Assert.True(game.Holds(deal, 1, CatteGame.SameSuitHand));
+        Assert.True(game.Holds(deal, 2, CatteGame.AllBelowSixHand));
+        Assert.False(game.Holds(deal, 0, CatteGame.SameSuitHand));
+        Assert.False(game.Holds(deal, 3, CatteGame.FourOfAKindHand));
+        Assert.False(game.Holds(deal, 3, "anything"));
+
+        // The stronger instant win above the weaker, any instant win above the strongest hand that plays, high cards above low ones.
+        Assert.True(game.Strength(deal, 0) > game.Strength(deal, 1));
+        Assert.True(game.Strength(deal, 1) > game.Strength(deal, 2));
+        Assert.True(game.Strength(deal, 2) > game.Strength(deal, 3));
+        Assert.True(game.Strength(deal, 3) > game.Strength(deal, 4));
+
+        // Over many deals: a seat holds a named hand exactly when the rules see that instant win in it.
+        var request = new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4), new(4, 5), new(5, 6)], 1_000, Memory: null);
+        for (var seed = 1; seed <= 300; seed++)
+        {
+            var drawn = (CatteRules.Deal)game.Draw(request, new SeededRandom(seed));
+            foreach (var dealt in request.Seats)
+            {
+                var kind = CatteRules.InstantWins.KindOf(drawn.HandOf(dealt.Seat));
+                Assert.Equal(kind == CatteRules.InstantWinKind.FourOfAKind, game.Holds(drawn, dealt.Seat, CatteGame.FourOfAKindHand));
+                Assert.Equal(kind == CatteRules.InstantWinKind.SameSuit, game.Holds(drawn, dealt.Seat, CatteGame.SameSuitHand));
+                Assert.Equal(kind == CatteRules.InstantWinKind.AllBelowSix, game.Holds(drawn, dealt.Seat, CatteGame.AllBelowSixHand));
+                Assert.Equal(kind is not null, game.Strength(drawn, dealt.Seat) >= 1_000_000);
+            }
+        }
+    }
+
+    [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
         ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin)];
@@ -171,6 +209,8 @@ public sealed class SteerableGamesTests
         "Poker" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
         "PokerAfter" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
         "XiTo" => (new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 2_000, 50_000] }),
+        "Catte" => (new CatteGame(), new DealRequest([new(0, 1), new(2, 2), new(5, 3)], 1_000, Memory: null)),
+        "CatteAfter" => (new CatteGame(), new DealRequest([new(1, 1), new(3, 2)], 1_000, new global::Platform.GameHost.Games.Catte.LastWinner(2))),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such game."),
     };
 

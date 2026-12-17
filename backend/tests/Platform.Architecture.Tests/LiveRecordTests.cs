@@ -8,7 +8,7 @@ namespace Platform.Architecture.Tests;
 /// </summary>
 public sealed class LiveRecordTests
 {
-    private static readonly string[] Games = ["TienLen", "SamLoc", "Phom", "Lieng", "Poker", "XiTo", "MauBinh"];
+    private static readonly string[] Games = ["TienLen", "SamLoc", "Phom", "Lieng", "Poker", "XiTo", "MauBinh", "Catte"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
         Directory.EnumerateFiles(Path.Combine(RepositoryLayout.BackendRoot, "src"), "*.cs", SearchOption.AllDirectories)
@@ -30,7 +30,7 @@ public sealed class LiveRecordTests
     [Fact]
     public void Only_the_tables_own_lane_asks_a_round_for_its_record_so_far()
     {
-        // Callers, not the seven definitions nor the seam that declares it.
+        // Callers, not the games' own definitions nor the seam that declares it.
         var callers = Sources.Value
             .Where(file => file.Value.Contains("RecordSoFar()", StringComparison.Ordinal)
                 && !file.Key.StartsWith("backend/src/Platform.GameHost/Games/", StringComparison.Ordinal)

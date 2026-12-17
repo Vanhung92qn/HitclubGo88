@@ -1,4 +1,5 @@
 using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.Catte;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
@@ -49,6 +50,7 @@ internal static class CardTableModules
             new PhomModule(),
             new PokerModule(),
             new XiToModule(),
+            new CatteModule(),
         ];
     }
 }
@@ -242,6 +244,24 @@ internal sealed class XiToModule : IGameHostModule
             builder.Services.AddSingleton<ICardBotGame>(new XiToBotGame(variant.GameId));
         }
     }
+
+    /// <summary>None of its own: its tables are reached through the realtime socket's rooms.</summary>
+    public void MapEndpoints(WebApplication app)
+    {
+    }
+}
+
+/// <summary>
+/// Catte at the card tables: its game (docs/cong/go88/HOP-DONG-CATTE.md). After the tables' frame, under their switch
+/// (<see cref="CardTableModules.Of"/>).
+/// </summary>
+internal sealed class CatteModule : IGameHostModule
+{
+    /// <summary>
+    /// 5003 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
+    /// generation-B wire's 18, none of Sunwin's —, and the game stays closed until its switch opens (V760).
+    /// </summary>
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<ITableGame>(new CatteGame());
 
     /// <summary>None of its own: its tables are reached through the realtime socket's rooms.</summary>
     public void MapEndpoints(WebApplication app)
