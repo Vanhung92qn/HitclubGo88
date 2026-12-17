@@ -115,13 +115,13 @@ public sealed partial class SocketGatewayTests
             Assert.True(dialect.WireGameIdOf(id) is { } wire && games.TryGetValue(wire, out var game) && game.GameId == gameId, $"{id} is not game {gameId}.");
         }
 
-        // A lane's own id is no id of this wire (Roulette's is the client's already); 329, served here, has none: no bundle on these clients.
+        // A lane's own id is no id of this wire (Roulette's is the client's already). Xóc Đĩa Jackpot 329, which had none, left with V736.
         foreach (var game in games.Values.Where(game => !game.WireGameId.StartsWith("lctp_", StringComparison.Ordinal)))
         {
             Assert.Null(dialect.WireGameIdOf(game.WireGameId));
         }
 
-        Assert.Contains(games.Values, game => game.GameId == 329);
+        Assert.DoesNotContain(games.Values, game => game.GameId == 329);
     }
 
     /// <summary>

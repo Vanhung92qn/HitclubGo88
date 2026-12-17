@@ -43,21 +43,21 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A live game with a jackpot (305, 306; live-core-6): one entry, the Sunwin jackpot of its newest Dealer round that recorded one (1955,
-    /// V388) — none while its switch is closed, nor before the feed recorded any; never a 0.
+    /// A live game with a jackpot (324, 327; live-core-6): one entry, the upstream's jackpot of its newest Dealer round that recorded one
+    /// (V388) — none while its switch is closed, nor before the relay brought any; never a 0.
     /// </summary>
     [Fact]
-    public async Task The_public_list_gives_a_live_game_the_sunwin_jackpot_of_its_newest_dealer_round_while_its_switch_is_open()
+    public async Task The_public_list_gives_a_live_game_the_upstream_jackpot_of_its_newest_dealer_round_while_its_switch_is_open()
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
         var client = api.CreateClient();
         await using (var rounds = api.Db.Admin.CreateCommand(
             """
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, jackpot_amount)
-            VALUES (305, 10, 1, now(), now() + interval '1 minute', 60, 500000),
-                   (305, 11, 1, now(), now() + interval '1 minute', 60, 700000),
-                   (305, 12, 1, now(), now() + interval '1 minute', 60, NULL),
-                   (306, 20, 1, now(), now() + interval '1 minute', 60, NULL),
+            VALUES (324, 10, 1, now(), now() + interval '1 minute', 60, 500000),
+                   (324, 11, 1, now(), now() + interval '1 minute', 60, 700000),
+                   (324, 12, 1, now(), now() + interval '1 minute', 60, NULL),
+                   (327, 20, 1, now(), now() + interval '1 minute', 60, NULL),
                    (323, 30, 1, now(), now() + interval '1 minute', 60, NULL)
             """))
         {
@@ -67,26 +67,26 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         // Every switch closed: nothing.
         Assert.Equal(EmptyList, await GetAsync(client, JackpotsPath, null));
 
-        // 305 open: its newest round with an amount (11; 12 has none yet). 306 closed. 323 open: no jackpot game.
+        // 324 open: its newest round with an amount (11; 12 has none yet). 327 closed. 323 open: no jackpot game.
         var switches = new Platform.Infrastructure.Games.GameSwitchStore(api.Db.App);
-        Assert.NotNull(await switches.SetAsync(305, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(324, open: true, "the tests", "open for the tests", Ct));
         Assert.NotNull(await switches.SetAsync(323, open: true, "the tests", "open for the tests", Ct));
         Assert.Equal(
-            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000}]}}""",
+            """{"code":0,"data":{"jackpots":[{"gameId":324,"gameName":"324","betting":0,"balance":700000}]}}""",
             await GetAsync(client, JackpotsPath, null));
 
-        // 306 opened too, but with no amount recorded yet on any round: still no entry for it, never a 0.
-        Assert.NotNull(await switches.SetAsync(306, open: true, "the tests", "open for the tests", Ct));
+        // 327 opened too, but with no amount recorded yet on any round: still no entry for it, never a 0.
+        Assert.NotNull(await switches.SetAsync(327, open: true, "the tests", "open for the tests", Ct));
         Assert.Equal(
-            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000}]}}""",
+            """{"code":0,"data":{"jackpots":[{"gameId":324,"gameName":"324","betting":0,"balance":700000}]}}""",
             await GetAsync(client, JackpotsPath, null));
-        await using (var known = api.Db.Admin.CreateCommand("INSERT INTO game.live_round (game_id, session_id, phase, jackpot_amount) VALUES (306, 21, 1, 300500)"))
+        await using (var known = api.Db.Admin.CreateCommand("INSERT INTO game.live_round (game_id, session_id, phase, jackpot_amount) VALUES (327, 21, 1, 300500)"))
         {
             await known.ExecuteNonQueryAsync(Ct);
         }
 
         Assert.Equal(
-            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000},{"gameId":306,"gameName":"306","betting":0,"balance":300500}]}}""",
+            """{"code":0,"data":{"jackpots":[{"gameId":324,"gameName":"324","betting":0,"balance":700000},{"gameId":327,"gameName":"327","betting":0,"balance":300500}]}}""",
             await GetAsync(client, JackpotsPath, null));
     }
 

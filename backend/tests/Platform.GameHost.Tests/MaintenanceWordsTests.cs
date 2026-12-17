@@ -15,11 +15,11 @@ public sealed class MaintenanceWordsTests
 
     /// <summary>
     /// Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730; less 13, 402 and 408: V731; less the
-    /// sixteen slot games of V732; less 415, 422 and 426: V733).
+    /// sixteen slot games of V732; less 415, 422 and 426: V733; less 305, 306, 325 and 329: V736).
     /// </summary>
     private static readonly short[] ProductionGames =
     [
-        1, 2, 4, 5, 6, 7, 8, 9, 12, 14, 16, 100, 199, 206, 302, 303, 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 400, 407,
+        1, 2, 4, 5, 6, 7, 8, 9, 12, 14, 16, 100, 199, 206, 302, 303, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407,
         420, 427, 435, 506, 507,
     ];
 
