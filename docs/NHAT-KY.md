@@ -136,6 +136,7 @@ Mục mới nhất ở trên cùng.
   - Hạ trần của một game sau này: đối soát báo những ván cũ vượt trần mới, vì nó so với trần **hiện tại**. Muốn hạ thì nén các ván đó trước.
 - **Còn lại:** lead soát đối kháng H1–H3. Sau đó R3–R12 theo bảng §16 (R5: `BaseStreamSwitches` +1 sau Bát Môn). Rebase khi Bát Môn
   gộp, rồi kiểm `OwnClaims` của `house_capital` (điều kiện 3).
+
 ## 2026-12-17 — Hũ Tài Xỉu 100 tự nổ theo ảnh luật của client, bên cạnh nút nổ admin (Phiếu B, M3; V772)
 
 - **Việc gì:** chủ 17/12, trả lời câu hỏi của lead ("Hũ giữ kiểu admin bấm nổ, hay làm tự nổ theo ảnh luật?"): "Bật hết", thay quyết
@@ -213,6 +214,43 @@ Mục mới nhất ở trên cùng.
   - Kiểm: build `--no-incremental` 0 lỗi; GameHost `TaiXiuRulesImageTests` + `FaqImagesTests` 8/8; Api `GenerationBFaqTests` 7/7.
     Đột biến: chèn lại câu cũ vào `taixiu.json` ⇒ `The_jackpot_lines_say_the_rule_it_pops_by` đỏ ("Assert.Single() … 2 matching
     items"); khôi phục bằng ghi tệp mới ⇒ 8/8.
+- **Soát đường tiền độc lập của lead** (17/12, trên 6557d435a..a6c3fdfd0): không có lỗi chặn gộp. Sửa thêm bằng commit mới, không amend:
+  - Phép đối soát `TaiXiuRulePopMatchesItsRound` có ba nhánh chưa có bài thử. Đã thêm ba bài:
+    - lần nổ của luật thuộc game khác 100: dòng nổ thật được chuyển sang Bát Môn 601 (có quỹ riêng), trỏ vào một ván không có cược Tài
+      Xỉu. Bài đòi đúng vi phạm đó và chi tiết "no rule pops this game's jackpot";
+    - ván không đếm được như 1007 hiện nó: chunk đám đông hai tên giờ trỏ một id không có ⇒ `CrowdDisplayException` ⇒ vi phạm đó, một mình;
+    - cược mất `refund` trên ván đã quyết toán ⇒ "has no refund written". Các phép kiểm ván khác cũng kêu, nên bài chỉ đòi dòng của phép này.
+  - Lý do huỷ mới `Reasons.ForcedAtClosePoppedByRule`. Ván có chỉnh cầu mà chính ván đó nổ theo luật thì lệnh admin bị huỷ với lý do
+    "… lệnh nổ bị huỷ; ván nổ hũ theo luật, lệnh admin không cần" (trước đây "… không tác dụng", operator dễ đọc là ván không nổ).
+    - Lúc huỷ, lõi hũ đã biết điều đó: điều kiện giống hệt nhánh nổ theo luật, cùng savepoint. Chỉ Tài Xỉu truyền `byRule`, nên game
+      khác không đổi.
+    - Lý do này chỉ đổi chữ: không thêm dòng, không đổi tiền.
+  - Test migration V772 giờ seed ở migration ngay trước V772 (V771, `20261222210000_TaiXiuMd5BotSettings`). Hằng cũ `BeforeV772` thật ra
+    là `CatteTable`, nên pha sau chạy cả V770 và V771.
+  - `THIET-KE-HU.md` §13.8 thêm hai ý:
+    - 1007 chỉ lấy 20.000 cược mới nhất (`ORDER BY b.id DESC LIMIT`), còn khoá ván và đối soát thì đếm mọi cược. Ván trên 20.000 cược
+      thì người chơi không tự kiểm được tính chẵn lẻ;
+    - lý do huỷ mới.
+  - Kiểm: build `--no-incremental` 0 lỗi; `TaiXiuJackpotTests` + test migration 40/40; Ledger mọi lớp `*Jackpot*` / `*Reconciliation*` /
+    `*TaiXiuRoundStore*` 540/540 (lõi hũ dùng chung mọi game có hũ).
+  - Đột biến (mỗi lần build `--no-incremental`; khôi phục bằng ghi tệp mới; so lại từng byte với bản sao trước đột biến). Mỗi đột biến
+    làm đúng một bài đỏ:
+    - s1 đọc chỉ lần nổ của game 100 (`p.game_id = 100 AND`, phép của lead) ⇒ bài game khác đỏ;
+    - s2 bỏ vế `p.game_id <> 100 OR` ⇒ bài game khác đỏ, vì ván nó trỏ không có cược;
+    - s3 nhánh C# "game khác" không bao giờ chạy ⇒ bài game khác đỏ (chi tiết thành "its round has no dice");
+    - s4 nhánh `catch` trả null ⇒ bài ván không đếm được đỏ;
+    - s5 nhánh thiếu `refund` trả null ⇒ bài thiếu `refund` đỏ;
+    - s6 không bao giờ dùng lý do mới ⇒ `A_set_result_of_one_one_one_cancels_the_ask_and_pops_xiu_by_the_rule` đỏ;
+    - s7 luôn dùng lý do mới ⇒ bài chỉnh cầu 1-2-3 (`A_result_set_after_the_ask_…`) đỏ.
+
+    `Count > 0` trong điều kiện lý do là đột biến tương đương ở Tài Xỉu: `byRule` có thì hai cửa đều khớp > 0, nên không bài nào giết
+    được. Giữ để điều kiện đúng bằng nhánh nổ.
+
+    Sau khôi phục, build lại: 40/40.
+- **Còn mở** (lead 17/12, chưa làm):
+  - một notice đối soát liệt kê ván 100 có xúc xắc và số lần cược đúng luật mà không có dòng nổ. Bước hũ hỏng ⇒ `catch` của bước hũ ⇒
+    `JackpotRefused` ⇒ hiện không ai báo;
+  - `CHECK (origin = 1 OR game_id = 100)` ở DB. Hiện phép đối soát đã bắt; ghi cứng gid vào ràng buộc của bảng dùng chung thì để sau.
 - **Cạm bẫy:**
   - Backfill của V772 chỉ là giá trị mặc định của cột. Test migration vẫn chạy trên DB có lệnh ở đủ ba trạng thái (bài học V554).
   - 1007 cắt ở 20.000 dòng (`MaxBets`, "mức không ván nào định chạm"); phép đếm dùng cả danh sách của `Expand`, không cắt.

@@ -339,7 +339,9 @@ Cách ta đọc (lead chốt 17/12):
   - → `CrowdDisplay.Expand` (`CrowdDisplay.cs:35`): tách chunk thành từng tên.
 
   Bước hũ và phép đối soát dùng **một hàm đếm**: `CrowdDisplay.RowsOnEachSide` (`CrowdDisplay.cs:79`), tức `Expand` rồi đếm theo
-  cửa. Giới hạn: 1007 cắt ở 20.000 dòng, mức "không ván nào định chạm" (có log). Phép đếm dùng cả danh sách của `Expand`, không cắt.
+  cửa. Giới hạn: 1007 chỉ lấy **20.000 cược mới nhất** của ván (`ORDER BY b.id DESC LIMIT $2` ở `TaiXiuRoundStore.cs:1607-1608`,
+  `MaxBets` ở `TaiXiuQueries.cs:29`), mức "không ván nào định chạm" (có log). Lúc khoá ván và lúc đối soát thì đếm **mọi** cược
+  (cả danh sách của `Expand`, không cắt). Hệ quả: ván trên 20.000 cược thì người chơi không tự kiểm được tính chẵn lẻ từ 1007.
 - **Cách chia** (Q2): giữ chia theo phần **khớp** (C4a), như lần nổ của admin. Ảnh không nói "tiền đặt" là trước hay sau cân cửa.
   Phần không khớp được hoàn trước khi có kết quả nên không đứng trong ván. C4a và `TaiXiuPopSharedEveryRealPlayerOnItsSide` không đổi.
 - **Xúc xắc ai đặt cũng tính** (Q3): luật đọc xúc xắc cuối của ván, dù do chỉnh cầu hay auto thua đặt ra. Hệ quả lab ở §11.
@@ -381,7 +383,9 @@ Lược đồ V772 (EF `20261222220000_TaiXiuJackpotByRule`):
   Trần như §3. Ván không khớp gì thì không góp. Ván có lệnh bị huỷ vẫn góp.
 - Kết quả của lệnh:
   - nổ ⇒ xúc xắc mẫu (đè lên xúc xắc auto thua, nếu có);
-  - chỉnh cầu đã áp ⇒ lệnh huỷ (`Reasons.ForcedAtClose`);
+  - chỉnh cầu đã áp ⇒ lệnh huỷ (`Reasons.ForcedAtClose`). Nếu chính ván đó nổ theo luật thì lý do nói rõ điều đó
+    (`Reasons.ForcedAtClosePoppedByRule`: "… lệnh nổ bị huỷ; ván nổ hũ theo luật, lệnh admin không cần"; lead soát 17/12): lệnh không
+    tác dụng, nhưng ván vẫn nổ;
   - không ai khớp gì ở cửa nổ ⇒ lệnh huỷ (`Reasons.NobodyOnTheGate`).
 
 **Ai được chia** — mọi người khớp > 0 ở cửa nổ, theo phần **khớp** (không theo tiền đặt), luật chia §5
