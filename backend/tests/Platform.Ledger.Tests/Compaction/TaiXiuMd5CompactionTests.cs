@@ -23,8 +23,9 @@ namespace Platform.Ledger.Tests.Compaction;
 /// <summary>
 /// Tài Xỉu MD5's rounds (2100, V581) in P7b. They are the family's rounds — game.round, reference kind 2 — so a batch of kind 2 takes them
 /// with game 100's, each with its commitment (game.taixiu_md5_round): V581's ledger.compact_rounds counts the commitments among kind 2's
-/// rows and deletes them, by round_id, before the rounds their key names. The house fund (kind 75) is no escrow: it stays, and what left it
-/// is recorded under its own game, as a player's main account's is (the lane's plan, condition (k), the lead 2026-12-14).
+/// rows and deletes them, by round_id, before the rounds their key names. The house's capital (kind 31) is no escrow: it stays, and what
+/// its MD5 rounds moved on it is recorded under 2100, as a player's main account's is (the lane's plan, condition (k), the lead
+/// 2026-12-14 — of the fund then: the house pays out of its capital since V770, and a fund has no record).
 /// </summary>
 public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
 {
@@ -48,20 +49,21 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
     /// <summary>
     /// One run, one batch of kind 2 with both games' rounds — game 100's settled and refunded, and MD5's settled after three bet batches,
     /// settled on a result set over its drawn dice and refunded — compacted whole: every commitment with its round, the newest of each
-    /// game kept with its own. Not one balance moves and not one player's lifetime changes by a coin. What left the fund is ONE record,
-    /// under 2100, exactly its entries in those rounds' transactions; the fund's balance is that record and the entries it has left.
+    /// game kept with its own. Not one balance moves and not one player's lifetime changes by a coin. What the rounds moved on the house's
+    /// capital is ONE record under 2100, exactly its entries in those rounds' transactions; the capital's balance is its records and the
+    /// entries it has left. The game's fund has no record: no round moves it since V770.
     /// </summary>
     [Fact]
-    public async Task A_batch_takes_both_versions_rounds_md5_s_with_their_commitments_and_records_what_left_the_fund_under_its_game()
+    public async Task A_batch_takes_both_versions_rounds_md5_s_with_their_commitments_and_records_what_they_moved_on_the_capital_under_2100()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CompactionWorld.PlayAsync(db);
         var md5 = await PlayMd5Async(db);
 
-        // The batched round moved the fund at each of its bet batches (the reserve out, then back as the other side caught up) and at
-        // its settlement; the round settled on a result set moved it too: the fund's part is in more than one transaction of each.
-        Assert.Equal("-49000,20000,15300,29700", await FundEntriesAsync(db, md5.Fund, md5.Batched));
-        var moved = await FundMovedAsync(db, md5.Fund, md5.Compacted);
+        // The batched round moved the capital at each of its bet batches (the reserve out, then back as the other side caught up) and
+        // at its settlement; the round settled on a result set moved it too: the capital's part is in more than one transaction of each.
+        Assert.Equal("-49000,20000,15300,29700", await EntriesOnAsync(db, md5.Capital, md5.Batched));
+        var moved = await MovedOnAsync(db, md5.Capital, md5.Compacted);
         Assert.True(moved.Entries >= 7, moved.ToString());
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
@@ -84,16 +86,20 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
         Assert.Equal(md5.Newest, await db.ScalarAsync<long>("SELECT string_agg(round_id::text, ',')::bigint FROM game.taixiu_md5_round"));
         Assert.Equal("100,2100", await db.ScalarAsync<string>(
             "SELECT string_agg(DISTINCT game_id::text, ',') FROM ledger.compaction_account WHERE batch_id = (SELECT id FROM ledger.compaction_batch WHERE reference_kind = 2)"));
-        Assert.Equal($"{TaiXiuMd5World.GameId}:{moved}", await FundRecordAsync(db, md5.Fund));
+        Assert.Equal($"{TaiXiuMd5World.GameId}:{moved}", await RecordAsync(db, md5.Capital, TaiXiuMd5World.GameId));
         Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
             SELECT (a.balance - coalesce((SELECT sum(c.credited - c.debited) FROM ledger.compaction_account AS c WHERE c.account_id = a.id), 0)
                               - coalesce((SELECT sum(e.amount) FROM ledger.entry AS e WHERE e.account_id = a.id), 0))::bigint
-              FROM ledger.account AS a WHERE a.id = {md5.Fund}
+              FROM ledger.account AS a WHERE a.id = {md5.Capital}
             """)));
+        Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"SELECT count(*) FROM ledger.compaction_account WHERE account_id = {md5.Fund}")));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
 
-        // (d)6: a fund's record under another game is a round of that game that moved the fund — told.
-        await world.AsOwnerAsync(string.Create(CultureInfo.InvariantCulture, $"UPDATE ledger.compaction_account SET game_id = 100 WHERE account_id = {md5.Fund}"));
+        // (d)6: a record of the fund — under its own game even — is a round that moved the fund, which since V770 none may: told.
+        await world.AsOwnerAsync(string.Create(CultureInfo.InvariantCulture, $"""
+            INSERT INTO ledger.compaction_account (batch_id, account_id, game_id, debited, credited, entries, first_seq, last_seq)
+            SELECT id, {md5.Fund}, {TaiXiuMd5World.GameId}, 1, 0, 1, 1, 1 FROM ledger.compaction_batch WHERE reference_kind = 2
+            """));
         Assert.Contains((await world.Reconciler().RunAsync(Ct)).Violations, v => v.Check == ReconciliationCheck.HouseFundCompactedUnderItsGame);
     }
 
@@ -147,7 +153,7 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
                 Assert.Equal(oldBatch, await BatchAsync(db, "reference_kind = 2"));
 
                 var md5 = await PlayMd5Async(db);
-                var moved = await FundMovedAsync(db, md5.Fund, md5.Compacted);
+                var moved = await MovedOnAsync(db, md5.Capital, md5.Compacted);
                 await AgeAsync(db, TimeSpan.FromDays(35), watermark.Round, watermark.Transaction);
                 var summary = await CompactorOf(db).RunAsync("the tests", dryRun: false, Ct);
 
@@ -159,7 +165,7 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
                     await db.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY id) FROM game.round"));
                 Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture,
                     $"SELECT count(*) FROM game.round WHERE id IN ({string.Join(',', left)})")));
-                Assert.Equal($"{TaiXiuMd5World.GameId}:{moved}", await FundRecordAsync(db, md5.Fund));
+                Assert.Equal($"{TaiXiuMd5World.GameId}:{moved}", await RecordAsync(db, md5.Capital, TaiXiuMd5World.GameId));
                 Assert.Equal(oldBatch, await BatchAsync(db, string.Create(CultureInfo.InvariantCulture, $"id = {oldBatch!.Split(':')[0]}")));
                 Assert.Empty(CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct)));
             });
@@ -351,7 +357,7 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var md5 = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
-        var lease = await md5.StartAsync(fund: 1_000_000, Ct);
+        var lease = await md5.StartAsync(Ct);
         var round = await md5.OpenAsync(lease, Ct);
 
         Assert.Equal(round.Id, await AsCompactorAsync<long>(db, "SELECT round_id FROM game.taixiu_md5_round"));
@@ -371,21 +377,21 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
     // MD5's rounds
     // -----------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>MD5's rounds of every end, the newest last; the fund's account; the players.</summary>
-    private sealed record Md5Rounds(long Batched, long Steered, long Refunded, long Newest, long Fund, long[] Players)
+    /// <summary>MD5's rounds of every end, the newest last; the house's capital, which pays them, and the fund that no longer does; the players.</summary>
+    private sealed record Md5Rounds(long Batched, long Steered, long Refunded, long Newest, long Capital, long Fund, long[] Players)
     {
         public long[] Compacted => [Batched, Steered, Refunded];
     }
 
     /// <summary>
-    /// Every end a batch meets: settled after three bet batches, each of which moved the fund (the reserve out for Tài's 50,000, back by
+    /// Every end a batch meets: settled after three bet batches, each of which moved the house's capital (the reserve out for Tài's 50,000, back by
     /// 20,000 and 15,300 as Xỉu caught up — 49,000, 29,000, 13,700 held), then 29,700 back at the settlement (Tài's 99,000 paid of 128,700
     /// held); settled on a result set (Xỉu's 1-2-3 shown over the drawn 6-6-6); refunded whole; and the newest, settled.
     /// </summary>
     private static async Task<Md5Rounds> PlayMd5Async(TestDatabase db)
     {
         var md5 = new TaiXiuMd5World(db, new StackedDraws(Eighteen, Eighteen, Fifteen, Fifteen));
-        var lease = await md5.StartAsync(fund: 10_000_000, Ct);
+        var lease = await md5.StartAsync(Ct);
         var a = await md5.Family.PlayerAsync(1_000_000, Ct);
         var b = await md5.Family.PlayerAsync(1_000_000, Ct);
         var c = await md5.Family.PlayerAsync(1_000_000, Ct);
@@ -416,7 +422,8 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
         await md5.CloseAsync(lease, newest.Id, Ct);
         Assert.True(await md5.Store.SettleAsync(lease, newest.Id, Ct));
 
-        return new Md5Rounds(batched.Id, steered.Id, refunded.Id, newest.Id, (await md5.FundAccountAsync(Ct)).Value, [a.Id, b.Id, c.Id]);
+        return new Md5Rounds(
+            batched.Id, steered.Id, refunded.Id, newest.Id, (await md5.CapitalAccountAsync(Ct)).Value, (await md5.FundAccountAsync(Ct)).Value, [a.Id, b.Id, c.Id]);
     }
 
     /// <summary>A Tài Xỉu (100) round, a's 5,000 on Tài against b's 3,000 on Xỉu, settled on 13.</summary>
@@ -434,20 +441,20 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
     // What the database holds
     // -----------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The fund's entries in a round's transactions, in the order they were written.</summary>
-    private static Task<string> FundEntriesAsync(TestDatabase db, long fund, long round) => db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture, $"""
+    /// <summary>An account's entries in a round's transactions, in the order they were written.</summary>
+    private static Task<string> EntriesOnAsync(TestDatabase db, long account, long round) => db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture, $"""
         SELECT string_agg(e.amount::text, ',' ORDER BY e.account_seq)
           FROM ledger.entry AS e JOIN ledger.transaction AS t ON t.id = e.transaction_id
-         WHERE e.account_id = {fund} AND t.reference_kind = {LedgerReferenceKind.GameRound} AND t.reference_id = {round}
+         WHERE e.account_id = {account} AND t.reference_kind = {LedgerReferenceKind.GameRound} AND t.reference_id = {round}
         """));
 
-    /// <summary>What the rounds' transactions moved on the fund: debited, credited, entries.</summary>
-    private static async Task<Moved> FundMovedAsync(TestDatabase db, long fund, long[] rounds)
+    /// <summary>What the rounds' transactions moved on an account: debited, credited, entries.</summary>
+    private static async Task<Moved> MovedOnAsync(TestDatabase db, long account, long[] rounds)
     {
         var line = await db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture, $"""
             SELECT coalesce(sum(-e.amount) FILTER (WHERE e.amount < 0), 0) || ':' || coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0) || ':' || count(*)
               FROM ledger.entry AS e JOIN ledger.transaction AS t ON t.id = e.transaction_id
-             WHERE e.account_id = {fund} AND t.reference_kind = {LedgerReferenceKind.GameRound} AND t.reference_id IN ({string.Join(',', rounds)})
+             WHERE e.account_id = {account} AND t.reference_kind = {LedgerReferenceKind.GameRound} AND t.reference_id IN ({string.Join(',', rounds)})
             """));
         var parts = line.Split(':');
         return new Moved(long.Parse(parts[0], CultureInfo.InvariantCulture), long.Parse(parts[1], CultureInfo.InvariantCulture), long.Parse(parts[2], CultureInfo.InvariantCulture));
@@ -458,9 +465,9 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
         public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Debited}:{Credited}:{Entries}");
     }
 
-    /// <summary>What P7b recorded of the fund: game:debited:credited:entries, one line per record.</summary>
-    private static Task<string> FundRecordAsync(TestDatabase db, long fund) => db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture,
-        $"SELECT string_agg(game_id || ':' || debited || ':' || credited || ':' || entries, ' ' ORDER BY batch_id) FROM ledger.compaction_account WHERE account_id = {fund}"));
+    /// <summary>What P7b recorded of an account under a game: game:debited:credited:entries, one line per record.</summary>
+    private static Task<string> RecordAsync(TestDatabase db, long account, short game) => db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture,
+        $"SELECT string_agg(game_id || ':' || debited || ':' || credited || ':' || entries, ' ' ORDER BY batch_id) FROM ledger.compaction_account WHERE account_id = {account} AND game_id = {game}"));
 
     /// <summary>A compaction batch as recorded: id, kind, rounds, transactions, entries, escrows, rows.</summary>
     private static Task<string> BatchAsync(TestDatabase db, string where) => db.ScalarAsync<string>(

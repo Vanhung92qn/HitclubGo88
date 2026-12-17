@@ -4,7 +4,7 @@ Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng 
 (`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); host 2100, lệnh, `2009`, ba câu từ chối: M3b (`TaiXiuMd5Hosting`, `TaiXiuMd5Commands`,
 `TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d (`e2e/genb-txmd5-wire.mjs`
 dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`). Quản trị: M4
-(mục 12).
+(mục 12). **Không quỹ từ V770** (chủ chốt 17/12, Phiếu B M1): nhà cái trả từ vốn nhà cái; câu từ chối "quỹ" bỏ (mục 0, 3.9, 12).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị
@@ -61,7 +61,7 @@ Luật lead chốt 14/12:
 | Tối thiểu | 1.000 (C4); client tự chặn `gold < 1000` (TXM:649-651 [TỰ ĐỌC]) |
 | Trần | `TaiXiu:Md5:*`: mặc định 500.000.000 mỗi lệnh, 1.000.000.000 mỗi người mỗi ván (C2) |
 | Tất tay (`a`) vượt trần | **Cắt về trần** (lead 14/12, N2; thay C3 "từ chối"): số nhận = min(số dư lúc khoá, trần lệnh, trần phiên − đã cược). Trần phiên còn dưới mức tối thiểu ⇒ từ chối "vượt trần phiên". Lệnh không tất tay vượt trần vẫn bị từ chối (`Md5BetAdmission`) |
-| Quỹ nhà cái | Một tài khoản quỹ của 2100. Cược làm quỹ không còn đủ phần giữ chỗ ⇒ từ chối lúc nhận cược (plan M1 e) |
+| Nhà cái trả | **Không quỹ** (chủ chốt 17/12): nhà cái trả từ **vốn nhà cái** (`HouseCapital`, loại 31, được âm, không trần). Lúc nhận cược, phần thưởng vượt tiền cược của ván (`reserve` = max(0, max(trả Tài, trả Xỉu) − tiền cược)) chuyển từ vốn nhà cái vào ký quỹ ván; quyết toán trả phần ký quỹ không trả cho ai về vốn nhà cái, huỷ trả lại `reserve`. Không bao giờ từ chối cược vì nhà cái. Từ V770 (Phiếu B M1); trước đó là một tài khoản quỹ 2100, cược làm quỹ thiếu phần giữ chỗ bị từ chối (plan M1 e, bỏ) |
 | Giờ | 50 s cược + 15 s trả (C5) |
 
 Can thiệp (chủ chốt 14/12, nguyên văn):
@@ -137,6 +137,8 @@ Cờ chờ trả lời (`isWaitingBetReponse`) chỉ được nhả khi nhận `
 Cược bị từ chối thì nút khoá tới hết 3 s. Lead 14/12: ghi nhận, đo ở M3; không vá nếu client tự mở lại sau 3 s.
 - **Đo ở M3d** (`genb-txmd5-flow.mjs`, client Hitclub bản `d92db989`): sau `2002` bị từ chối (quỹ 0), bấm "Đặt cược" lại sau 1 s ⇒ không
   gửi gì, không câu nào; bấm lại sau 3,3 s ⇒ gửi lại đúng lô đó. Client tự mở lại sau 3 s ⇒ **không vá**.
+  - Từ V770 không còn quỹ để từ chối: bài e2e đo cùng khoá đó bằng lời từ chối **cửa kia** (cược Tài được nhận, rồi Xỉu cùng ván ⇒
+    `OtherSide`).
 
 ## 3. Khung server gửi
 
@@ -307,11 +309,10 @@ mở popup khi nhận khung này (TXM:864-882).
 - Client đọc chữ ở ô **`mgs`** (MGN:944), không phải `msg`. Ghim bằng bài khung ở cả MessagePack lẫn JSON (`TaiXiuMd5SimmsJsonWireTests`).
 
 Dùng cho mọi lệnh MD5 bị từ chối (cược, chat…) và câu báo hoàn. Câu chữ theo `TaiXiuMessages` của họ. Ba câu mới, lead duyệt nguyên
-văn 14/12 (M3b):
+văn 14/12 (M3b); câu quỹ bỏ từ V770 (17/12: không quỹ, mục 0), còn hai:
 
 | Từ chối | Câu |
 |---|---|
-| Quỹ không đủ giữ phần thắng (`FundExhausted`) | "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau." |
 | Vượt trần một lệnh (`AboveBetCap`) | "Mức cược tối đa mỗi lần đặt là 500.000.000." |
 | Vượt trần một phiên (`AboveRoundCap`) | "Tổng cược mỗi phiên tối đa là 1.000.000.000." |
 
@@ -319,6 +320,8 @@ văn 14/12 (M3b):
 - Trần đọc lại lúc từ chối (`TaiXiuMd5Bets.RefusedAsync`). Đọc lỗi ⇒ câu "bận" của họ: người chơi thử lại, không bao giờ thấy một trần
   có thể không phải của ván.
 - Mỗi câu một bài khung (`TaiXiuMd5SimmsJsonWireTests`) và một bước trong bài socket đầu–cuối.
+- Câu quỹ cũ ("Phiên này đã đạt hạn mức nhận cược…", `FundExhausted` = 8) bỏ cùng V770. Số 8 của `BetRefusal` không dùng lại; bài khung
+  đòi không còn lý do từ chối nào mang tên quỹ.
 
 ### 3.10 `2011` và `1015` — icon sảnh (M3e, 2026-12-15)
 
@@ -364,7 +367,8 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
 
 **Kiểm**
 - Bài khung: `TaiXiuMd5SimmsJsonWireTests`.
-- Bài PG: `TaiXiuLobbyResultsTests` (đường soi cầu), `SocketGatewayTests.GenerationBTaiXiuMd5Lobby` (icon đầu–cuối, `J` = 0 khi quỹ đầy).
+- Bài PG: `TaiXiuLobbyResultsTests` (đường soi cầu), `SocketGatewayTests.GenerationBTaiXiuMd5Lobby` (icon đầu–cuối, `J` = 0; trước V770
+  bài này đổ đầy quỹ để chứng minh `J` không đọc quỹ).
 - e2e: `txmd5-wire` (Go88) và `txmd5-flow` (Hitclub: đồng hồ bóng, nhãn ô, soi cầu).
 - Đột biến, mỗi phép một bài đỏ:
   - E1: một khoá chung cho hai game;
@@ -502,7 +506,7 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
    - Server vẫn gửi `tJpV` 0, `iJp` false.
    - ĐÃ KIỂM ở M3d bằng chính bản build Hitclub (thay cho Preview của editor): cửa sổ MD5 ngang và dọc, khung hũ tắt; ảnh chụp là hiện vật
      của lượt e2e (mục 3.8).
-2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9).
+2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9). Câu quỹ bỏ từ V770 (17/12).
 3. **Ảnh luật MD5** cho `popupFAQRemoteConfig` = bước **M6**. ĐÃ LÀM M6.1 + M6.2 phần 1 (gộp 15/12). Phần 2 đã viết sẵn, để TẮT
    (phiếu A F5, 17/12, dưới). M6.3 và việc bật chờ chủ phát hành bản client có vá FAQ-1.
    - Ai quyết: chủ giao 14/12 ("trong ảnh luật nó không có thì theo ý của bạn", mục 0) ⇒ lead cổng duyệt plan, Q1–Q5 và ảnh (15/12).
@@ -600,34 +604,28 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
 2100 nằm một chỗ.
 
 - **Trang** "Chỉnh cầu → Tài Xỉu MD5" (`backend/src/Platform.Admin/web/src/TaiXiuMd5.tsx`). Chỉ hiện ở cổng chạy 2100: menu đọc
-  `GET /api/admin/portal-games` (cơ chế chung, `docs/cong/README.md` §6). Ở cổng khác (Sunwin), endpoint quỹ trả 404 `not_found`.
+  `GET /api/admin/portal-games` (cơ chế chung, `docs/cong/README.md` §6). Ở cổng khác (Sunwin), endpoint của trang trả 404 `not_found`.
 - **Không hiện xúc xắc đã rút** của ván đang nhận cược (lead, Q2 của M4). Trang hiện số phiên, tiền hai cửa và md5 người chơi đã thấy;
   xúc xắc chỉ có khi ván đóng, như Tài Xỉu 100.
 - **Set kết quả**: endpoint chung `POST/DELETE /api/admin/games/2100/result` (V037), áp cho ván đang chạy lúc đóng. Auto thua: trang
   Auto thua, `POST /api/admin/games/2100/auto-lose` (V045): bên người chơi thật cược nặng hơn thua. Cả hai đổi xúc xắc hiện ra
   ⇒ **md5 của ván đó không khớp `rs`**. Chủ dự án chấp nhận (14/12, nguyên văn): "Set kết quả ván hiện tại chấp nhận khi chỉnh md5
   không khớp . và auto cũng thế chấp nhận đánh đổi".
-- **Đọc quỹ**: `GET /api/admin/games/{id}/house-fund` (quyền đọc) → hàm `game.house_fund_admin(gid)` (V582, `SECURITY DEFINER`):
-  `{gameId, fund, round: {sid, status, opensAt, closesAt, md5, reserve} | null, moves: [20 lệnh mới nhất]}`. Không bao giờ có xúc xắc
-  hay `key`.
-- **Xin lệnh quỹ**: `POST /api/admin/games/{id}/house-fund/moves` (Super Admin, step-up luôn luôn), thân
-  `{requestId: uuid, amount: ±xu, note: 1–500 ký tự}`.
-  - Trả lời:
-
-    | Mã | Khi nào |
-    |---|---|
-    | 202 `{id}` | Đã ghi, hoặc gửi lại cùng `requestId` cùng nội dung |
-    | 400 `bad_request` | Thân lỗi hoặc `requestId` rỗng |
-    | 400 `bad_amount` | `amount` = 0 hoặc trị tuyệt đối quá 2^53 − 1 |
-    | 400 `bad_note` | Ghi chú rỗng hoặc dài quá 500 ký tự |
-    | 403 `forbidden` / `csrf` / `step_up_required` | Không phải Super Admin / thiếu CSRF / chưa nhập lại mã TOTP |
-    | 404 `not_found` | Cổng không chạy game này, hoặc game không có quỹ |
-    | 409 `request_conflict` | Cùng `requestId`, khác nội dung |
-  - Admin chỉ ghi một dòng chờ (`status` 0) + audit `game.fund.move.request`, cùng một giao dịch.
-  - Worker (`HouseFundMoveService`) thực hiện: 1 xong (`fund_after`), 2 từ chối (`answer`), 3 kẹt.
-  - Phần giữ chỗ của ván nằm ở **ký quỹ của ván**, không ở quỹ. Lệnh rút chỉ cần số dư quỹ, đọc dưới khoá.
+- **Nhà cái** (từ V770, 17/12; thay thẻ quỹ và bảng lệnh quỹ của M4): `GET /api/admin/games/{id}/taixiu-md5` (quyền đọc, chỉ id 2100 ở
+  cổng phục vụ 2100; còn lại 404 `not_found`) → hàm `game.taixiu_md5_admin(gid, ngày, tuần)` (V770, `SECURITY DEFINER` của
+  `admin_board_reader`):
+  - `round`: ván đang sống `{sid, status, opensAt, closesAt, md5, returnTai, returnXiu, reserve, staked}` hoặc `null`. Trang hiện
+    "Tài thắng: nhà cái ±(staked − returnTai)", "Xỉu thắng: nhà cái ±(staked − returnXiu)" và `reserve` (phần đã chuyển từ vốn nhà cái
+    vào ký quỹ ván). Không bao giờ có xúc xắc hay `key`;
+  - `day`, `week`: `{rounds, staked, paid, net}` của các ván đã quyết toán từ đầu ngày nghiệp vụ hôm nay / từ đầu ngày nghiệp vụ 6 ngày
+    trước (7 ngày). `net` = Σ(cược − trả) = lãi (dương) / lỗ (âm) của nhà cái. Mốc ngày tính ở C# (`AdminDays.Today`,
+    `BusinessCalendar.StartOf`), SQL chỉ nhận mốc.
+  - Không còn lệnh quỹ: endpoint `house-fund` và `house-fund/moves` bỏ cùng V770. Bảng, hàm và worker của quỹ còn lại cho bước 4
+    (`docs/NHAT-KY.md`, 2026-12-17).
 - **Đối soát**: các bài theo ván của game nhà cái ăn đọc ván đang sống và ván kết thúc trong 2 giờ gần nhất (`HouseFundCheckWindow`,
-  M4 N1). Bài tiền quỹ theo ván đọc thêm mọi ván có bút toán quỹ trong 2 giờ đó.
+  M4 N1). Bài vốn nhà cái theo ván (`HouseFundRoundNetsItsOutcome`, tên từ trước V770) đọc thêm mọi giao dịch tham chiếu ván tạo trong
+  2 giờ đó có bút toán vốn nhà cái, và đòi bút toán vốn nhà cái của mỗi ván = Σ(cược − trả) khi đã quyết toán, 0 khi huỷ, −`reserve`
+  khi còn sống. Quỹ cũ: mọi bút toán ngoài lệnh quỹ và mọi bản ghi nén đều là vi phạm (V770 chứng minh lúc migrate là chưa có).
   - Không đọc lại ván kết thúc quá 2 giờ là an toàn nhờ V603 (M5): sổ và cam kết của ván đã kết thúc không đổi được nữa, với mọi vai.
   - Cửa sổ mở ở `least(now, lượt chạy xong cuối) − 2 giờ` (M5b, phương án C lead cổng duyệt 15/12; `LedgerReconciler.Window.cs`), cho cả
     bài đám đông, ván game nhà cái ăn và bút toán quỹ:

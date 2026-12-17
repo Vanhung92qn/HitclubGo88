@@ -22,7 +22,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task A_generation_b_lobby_icon_of_md5_is_told_2011_then_its_1015s_its_row_has_no_jackpot_and_no_die_comes_before_the_close()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000);
+        await using var host = await Md5HostAsync();
         await OpenTaiXiuRoundAsync(host);
         var round = await OpenMd5RoundAsync(host);
         var md5 = host.Services.GetRequiredKeyedService<TaiXiuNarrator>(TaiXiuMd5Game.GameId);
@@ -89,7 +89,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task The_md5_window_stops_its_own_icon_alone_its_2001_brings_a_fresh_2011_and_10002_stops_both_icons()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000);
+        await using var host = await Md5HostAsync();
         var taiXiuRound = await OpenTaiXiuRoundAsync(host);
         var round = await OpenMd5RoundAsync(host);
         var md5 = host.Services.GetRequiredKeyedService<TaiXiuNarrator>(TaiXiuMd5Game.GameId);

@@ -7,6 +7,8 @@ namespace Platform.Infrastructure.Reconciliation;
 /// <summary>
 /// The house-banked games (V581: Tài Xỉu MD5, 2100): their rounds are the family's (game.round), so the balanced game's checks of a round's
 /// escrow, outcome, dice and matched amount pass them by (<see cref="HouseBanked"/>), and these say what such a round must hold instead.
+/// The house pays them out of its capital since V770 (the owner, 2026-12-17); the game's fund (kind 75) stays, untouched, until step 4
+/// drops it — what moves it now is a move alone, never a round.
 /// </summary>
 public sealed class HouseFundReconciliation : IReconciliationCheckSet
 {
@@ -125,28 +127,29 @@ public sealed class HouseFundReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // Each round's transactions, by the reference index; the fund's entry in each by uq_entry_transaction_account. Settled: the fund gave
-    // the reserve to the bets and took the stakes and the reserve less the payouts back — net, the stakes less the payouts. The rounds
-    // read: HouseBankedRecentRounds, and every round a fund entry made in the window names — the fund moving again for a round that
-    // ended long ago (a second settlement under another key, say) brings it back, whenever it ended.
+    // Each round's transactions, by the reference index; the house's capital's entry in each by uq_entry_transaction_account (the capital
+    // is one account, a singleton: V002). Settled: the capital gave the reserve to the bets and took the stakes and the reserve less the
+    // payouts back — net, the stakes less the payouts. The rounds read: HouseBankedRecentRounds, and every round of kind 2 a transaction
+    // made in the window names with an entry on the capital — the capital moving again for a round that ended long ago (a second
+    // settlement under another key, say) brings it back, whenever it ended. That second arm starts from the transactions made in the
+    // window (ix_transaction_created_at), never from the capital's entries: every house-banked game of the portal posts there.
     private static readonly string HouseFundRoundNetSql = $$"""
         SELECT r.id,
-               format('round %s of game %s (session %s, status %s): its transactions moved the fund by %s, its state calls for %s',
+               format('round %s of game %s (session %s, status %s): its transactions moved the house''s capital by %s, its state calls for %s',
                       r.id, r.game_id, r.sid, r.status, coalesce(x.moved, 0), due.amount),
                count(*) OVER ()
           FROM ({{HouseBankedRecentRounds}}
                 UNION
                 SELECT t.reference_id
-                  FROM game.house_fund AS hf
-                  JOIN ledger.entry AS e ON e.account_id = hf.account_id AND e.created_at >= {{HouseFundWindowOpens}}
-                  JOIN ledger.transaction AS t ON t.id = e.transaction_id
-                 WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}) AS w
+                  FROM ledger.transaction AS t
+                 WHERE t.created_at >= {{HouseFundWindowOpens}} AND t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}
+                   AND EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.transaction_id = t.id AND e.account_id = (SELECT h.id FROM ledger.account AS h WHERE h.kind = {{(short)AccountKind.HouseCapital}} AND h.owner_id IS NULL))) AS w
           JOIN game.round AS r ON r.id = w.id
           JOIN game.house_fund AS f ON f.game_id = r.game_id
           LEFT JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
           LEFT JOIN LATERAL (SELECT sum(e.amount) AS moved
                                FROM ledger.transaction AS t
-                               JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = f.account_id
+                               JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = (SELECT h.id FROM ledger.account AS h WHERE h.kind = {{(short)AccountKind.HouseCapital}} AND h.owner_id IS NULL)
                               WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}} AND t.reference_id = r.id) AS x ON true
          CROSS JOIN LATERAL (SELECT CASE r.status
                                         WHEN 3 THEN (SELECT coalesce(sum(p.stake - p.payout), 0) FROM game.round_player AS p WHERE p.round_id = r.id)
@@ -160,7 +163,8 @@ public sealed class HouseFundReconciliation : IReconciliationCheckSet
 
     // The fund's entries made in the window (by uq_entry_account_seq: an entry never changes once made, so one read while recent is read
     // for good — before 2026-12-15, M4 N1, every entry at every run), each move done, each transaction referenced as a move, and the funds
-    // themselves.
+    // themselves. Since V770 a round never moves its game's fund: the house pays out of its capital (the owner, 2026-12-17), and V770
+    // stopped unless the fund had never moved (no entry, no move waiting) — so a round's entry on a fund, from the first, is reported.
     private static readonly string HouseFundMovesSql = $$"""
         SELECT v.subject, v.detail, count(*) OVER ()
           FROM (SELECT f.game_id::bigint AS subject,
@@ -177,22 +181,18 @@ public sealed class HouseFundReconciliation : IReconciliationCheckSet
                    AND NOT EXISTS (SELECT 1 FROM game.house_fund AS f WHERE f.account_id = a.id)
                 UNION ALL
                 SELECT t.id,
-                       format('ledger transaction %s (kind %s, key %s, reference %s/%s) moves the house fund of game %s by %s, but it is neither a bet, settlement or void of one of that game''s rounds nor a move of that fund done',
+                       format('ledger transaction %s (kind %s, key %s, reference %s/%s) moves the house fund of game %s by %s, but it is not a move of that fund done (a round pays out of the house''s capital since V770)',
                               t.id, t.kind, t.idempotency_key, coalesce(t.reference_kind::text, '-'), coalesce(t.reference_id::text, '-'),
                               f.game_id, e.amount)
                   FROM game.house_fund AS f
                   JOIN ledger.entry AS e ON e.account_id = f.account_id AND e.created_at >= {{HouseFundWindowOpens}}
                   JOIN ledger.transaction AS t ON t.id = e.transaction_id
-                  LEFT JOIN game.round AS r
-                         ON t.reference_kind = {{(short)LedgerReferenceKind.GameRound}} AND r.id = t.reference_id
                   LEFT JOIN game.house_fund_move AS m
                          ON t.reference_kind = {{LedgerReferenceKind.HouseFundMove}} AND m.id = t.reference_id
                  -- coalesce: a comparison with a row that is not there is NULL, and NOT (… NULL …) would pass it.
                  WHERE NOT coalesce(
-                           (r.game_id = f.game_id
-                            AND t.kind IN ({{(short)TransactionKind.Bet}}, {{(short)TransactionKind.Settle}}, {{(short)TransactionKind.VoidRefund}}))
-                           OR (m.game_id = f.game_id AND m.status = 1 AND t.kind = {{(short)TransactionKind.Transfer}}
-                               AND e.amount = m.amount AND t.idempotency_key = 'tx:house-fund-move:' || m.id),
+                           m.game_id = f.game_id AND m.status = 1 AND t.kind = {{(short)TransactionKind.Transfer}}
+                           AND e.amount = m.amount AND t.idempotency_key = 'tx:house-fund-move:' || m.id,
                            false)
                 UNION ALL
                 SELECT m.id,
@@ -223,15 +223,16 @@ public sealed class HouseFundReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // What P7b recorded of each fund (V016's ledger.compaction_account: one row a batch, account and game, its primary key).
+    // What P7b recorded of each fund (V016's ledger.compaction_account: one row a batch, account and game, its primary key). P7b takes
+    // the rounds' transactions alone, never a move's: a record of a fund is a round that moved it. Since V770 no round may (it stopped
+    // unless no fund had a record), so every record is reported — before, only one under another game than the fund's.
     private const string HouseFundCompactedSql = """
         SELECT c.batch_id,
-               format('compaction batch %s recorded %s entries of game %s''s house fund, account %s (debited %s, credited %s), under game %s',
+               format('compaction batch %s recorded %s entries of game %s''s house fund, account %s (debited %s, credited %s), under game %s: a round moved the fund, which since V770 none may',
                       c.batch_id, c.entries, f.game_id, c.account_id, c.debited, c.credited, c.game_id),
                count(*) OVER ()
           FROM ledger.compaction_account AS c
           JOIN game.house_fund AS f ON f.account_id = c.account_id
-         WHERE c.game_id <> f.game_id
          ORDER BY c.batch_id, c.account_id
          LIMIT $1
         """;

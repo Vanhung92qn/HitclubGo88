@@ -10,8 +10,9 @@ namespace Platform.GameHost.Games.TaiXiu.Md5;
 
 /// <summary>
 /// What Tài Xỉu MD5's bet (2002, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2) reads and says beyond the family's
-/// (<see cref="TaiXiuBetCommand"/>): its all-in flag <c>a</c>, and the words of the refusals only its rules have — the house's fund, and
-/// the caps, named with the round's own as its commitment holds them (the lead's words, 2026-12-14).
+/// (<see cref="TaiXiuBetCommand"/>): its all-in flag <c>a</c>, and the words of the refusals only its rules have — the caps, named
+/// with the round's own as its commitment holds them (the lead's words, 2026-12-14). None for the house: it pays out of its capital,
+/// whatever a bet could win (the owner, 2026-12-17).
 /// </summary>
 internal sealed class TaiXiuMd5Bets(ITaiXiuMd5Commitments commitments, DatabaseWork database)
 {
@@ -48,9 +49,7 @@ internal sealed class TaiXiuMd5Bets(ITaiXiuMd5Commitments commitments, DatabaseW
         ArgumentNullException.ThrowIfNull(round);
         if (refusal is not (BetRefusal.AboveBetCap or BetRefusal.AboveRoundCap))
         {
-            return refusal == BetRefusal.FundExhausted
-                ? TaiXiuMessages.FundExhausted
-                : TaiXiuMessages.For(refusal, round.Parameters.MinimumStake);
+            return TaiXiuMessages.For(refusal, round.Parameters.MinimumStake);
         }
 
         try

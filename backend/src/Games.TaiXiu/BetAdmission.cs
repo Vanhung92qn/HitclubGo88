@@ -32,8 +32,8 @@ public enum BetRefusal
     /// <summary>(Tài Xỉu MD5) Would take the player's stakes in the round above the most a player may stake in one.</summary>
     AboveRoundCap = 7,
 
-    /// <summary>(Tài Xỉu MD5) The house's fund cannot hold what the bet would let the winners take: the game's loss limit.</summary>
-    FundExhausted = 8,
+    // 8 was Tài Xỉu MD5's FundExhausted (the house's fund could not hold what a bet could win), gone since the house pays out of its
+    // capital (the owner, 2026-12-17). Not to be reused: a log or a test of before read 8 as it.
 }
 
 /// <summary>A bet taken (<see cref="Refusal"/> null) or refused.</summary>

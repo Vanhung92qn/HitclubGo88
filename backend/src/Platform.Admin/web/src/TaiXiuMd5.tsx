@@ -1,38 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import * as api from './api'
-import type { GameTable, HouseFundBoard } from './api'
+import type { GameTable, Md5Board, Md5Totals } from './api'
 import './taixiumd5.css'
 
 // Tài Xỉu MD5 (canonical id 2100; the gen-B clients' gid 101), the admin page of the portals whose hosts serve it — the menu shows it
 // only where /api/admin/portal-games names 2100 (docs/cong/README.md §6). It shows
 // the round on the table with the md5 its players saw before the bets, the set-result lever on the round running, the real bettors, and
-// the game's own house fund: its balance, what the live round holds in its escrow, the moves asked of the worker. The dice drawn for a
-// round still taking bets are never shown (the portals' lead, M4 Q2): the admin sees the dice when the round closes, as for Tài Xỉu 100.
-// The auto-lose % is set on the auto-lose page alone (the owner, 2026-11-08).
+// the house: what it stands to win or lose on each side of the live round, and what it won today and over seven days. The house pays
+// MD5 out of its capital — no fund, no cap (the owner, 2026-12-17). The dice drawn for a round still taking bets are never shown (the
+// portals' lead, M4 Q2): the admin sees the dice when the round closes, as for Tài Xỉu 100. The auto-lose % is set on the auto-lose
+// page alone (the owner, 2026-11-08).
 const GID = 2100
-// As the other boards: the host allows 60 requests a minute from an address; the round every 2 s, the fund every 5 s and after a move.
+// As the other boards: the host allows 60 requests a minute from an address; the round every 2 s, the house's board every 5 s.
 const POLL_MS = 2000
-const FUND_POLL_MS = 5000
-// The JavaScript-safe most (CLAUDE.md rule 13): a move, and the fund after it, stay within it.
-const MOST = 9_007_199_254_740_991
-const NOTE_MAX = 500
+const BOARD_POLL_MS = 5000
 const STATUS: Record<number, string> = { 1: 'Đang cược', 2: 'Đang trả thưởng', 3: 'Đã trả thưởng', 4: 'Đã huỷ', 5: 'Tạm dừng' }
-const MOVE_STATUS: Record<number, { name: string; cls: string }> = {
-  0: { name: 'Đang chờ', cls: 'wait' },
-  1: { name: 'Xong', cls: 'ok' },
-  2: { name: 'Từ chối', cls: 'fail' },
-  3: { name: 'Kẹt', cls: 'fail' },
-}
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
-type Direction = 'in' | 'out'
-// A move being written: its key is drawn when the form opens and kept until the move is written, so a request sent again (a lost answer,
-// a step-up) is the same move — never a second one.
-type MoveForm = { requestId: string; direction: Direction; amount: string; note: string; confirming: boolean }
 
 function money(n: number): string {
   return n.toLocaleString('vi-VN')
+}
+
+// The house's side of a sum: + it won, − it lost.
+function signed(n: number): string {
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
+}
+
+function pnlClass(n: number): string {
+  return n >= 0 ? 'pnl-up' : 'pnl-dn'
 }
 
 function sideName(total: number): 'Tài' | 'Xỉu' {
@@ -58,23 +55,9 @@ function diceForTotal(total: number): [number, number, number] {
   return faces
 }
 
-function when(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('vi-VN') : '—'
-}
-
-// The amount typed: digits only (the page groups them), a whole number of coins from 1 to the most.
-function parseAmount(text: string): number | null {
-  const digits = text.replace(/\D/g, '')
-  if (digits.length === 0 || digits.length > 16) {
-    return null
-  }
-  const n = Number(digits)
-  return Number.isSafeInteger(n) && n >= 1 && n <= MOST ? n : null
-}
-
 export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }): ReactNode {
   const [table, setTable] = useState<GameTable | null>(null)
-  const [board, setBoard] = useState<HouseFundBoard | null>(null)
+  const [board, setBoard] = useState<Md5Board | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [stale, setStale] = useState(false)
   const [missing, setMissing] = useState(false)
@@ -83,8 +66,6 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
   const [d2, setD2] = useState(1)
   const [d3, setD3] = useState(1)
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState<MoveForm | null>(null)
-  const [sending, setSending] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
 
@@ -110,8 +91,8 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
     return true
   }, [onExpired])
 
-  const readFund = useCallback(async (): Promise<boolean> => {
-    const r = await api.getHouseFund(GID)
+  const readBoard = useCallback(async (): Promise<boolean> => {
+    const r = await api.getTaiXiuMd5Board(GID)
     if (r.ok) {
       setBoard(r.value)
       setMissing(false)
@@ -142,25 +123,25 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
   useEffect(() => {
     let alive = true
     const tick = (): void => {
-      void readFund().then((go) => {
+      void readBoard().then((go) => {
         if (!go) alive = false
       })
     }
     tick()
-    const h = window.setInterval(() => alive && tick(), FUND_POLL_MS)
+    const h = window.setInterval(() => alive && tick(), BOARD_POLL_MS)
     return () => {
       alive = false
       window.clearInterval(h)
     }
-  }, [readFund])
+  }, [readBoard])
 
-  // A new round on the table: its md5 at once, not at the fund's next poll.
+  // A new round on the table: its md5 at once, not at the board's next poll.
   const sid = table?.round?.sid
   useEffect(() => {
     if (sid !== undefined) {
-      void readFund()
+      void readBoard()
     }
-  }, [sid, readFund])
+  }, [sid, readBoard])
 
   useEffect(() => {
     const h = window.setInterval(() => setNow(Date.now()), 1000)
@@ -206,72 +187,6 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
     }
   }
 
-  // ---- The fund's moves (V582): asked here, carried out by the worker ----
-
-  function openForm(direction: Direction): void {
-    setForm({ requestId: crypto.randomUUID(), direction, amount: '', note: '', confirming: false })
-  }
-
-  function review(event: FormEvent): void {
-    event.preventDefault()
-    if (form === null) {
-      return
-    }
-    if (parseAmount(form.amount) === null) {
-      toast('err', 'Số tiền là số nguyên từ 1 tới 9.007.199.254.740.991.')
-      return
-    }
-    const note = form.note.trim()
-    if (note.length === 0 || note.length > NOTE_MAX) {
-      toast('err', `Ghi chú dài 1–${NOTE_MAX} ký tự.`)
-      return
-    }
-    setForm({ ...form, confirming: true })
-  }
-
-  async function send(): Promise<void> {
-    const amount = form ? parseAmount(form.amount) : null
-    if (form === null || amount === null) {
-      return
-    }
-    setSending(true)
-    let r: Awaited<ReturnType<typeof api.moveHouseFund>>
-    try {
-      r = await api.moveHouseFund(GID, form.requestId, form.direction === 'in' ? amount : -amount, form.note.trim())
-    } catch {
-      // No answer (the network, a proxy): the move may be written. The form stays, its key with it — a reload would draw a new one.
-      setSending(false)
-      toast('err', 'Không nhận được trả lời: chưa chắc lệnh đã được ghi. Bấm "Xác nhận" lần nữa: cùng mã lệnh, không bao giờ thành hai lệnh.')
-      return
-    }
-    setSending(false)
-    if (r.ok) {
-      toast('ok', `Đã gửi lệnh #${r.value.id}. Worker thực hiện trong vài giây; kết quả hiện ở bảng lệnh.`)
-      setForm(null)
-      void readFund()
-    } else if (r.status === 401) {
-      onExpired()
-    } else if (r.error === api.STEP_UP_REQUIRED) {
-      toast('err', api.STEP_UP_WORDS)
-      setForm({ ...form, confirming: false })
-    } else if (r.error === 'forbidden') {
-      toast('err', 'Cần quyền Super Admin để chuyển quỹ.')
-      setForm({ ...form, confirming: false })
-    } else if (r.error === 'request_conflict') {
-      toast('err', 'Mã lệnh này đã dùng cho một lệnh khác. Đóng form rồi mở lại để tạo lệnh mới.')
-      setForm({ ...form, confirming: false })
-    } else if (r.error === 'not_found') {
-      toast('err', 'Cổng này không chạy Tài Xỉu MD5.')
-      setForm(null)
-    } else if (r.error === 'bad_amount' || r.error === 'bad_note') {
-      toast('err', 'Số tiền hoặc ghi chú không hợp lệ.')
-      setForm({ ...form, confirming: false })
-    } else {
-      // The answer was lost or the server failed: sent again, the same key is the same move, never a second one.
-      toast('err', 'Chưa chắc lệnh đã được ghi. Bấm "Xác nhận" lần nữa: cùng mã lệnh, không bao giờ thành hai lệnh.')
-    }
-  }
-
   const round = table?.round ?? null
   const open = round?.status === 1
   const pending = table?.pending ?? null
@@ -287,21 +202,18 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
   const dieSum = diceFaces ? diceFaces[0] + diceFaces[1] + diceFaces[2] : null
   const ballCls = open ? 'live' : dieSum != null ? '' : 'wait'
   const winSide = dieSum != null ? (dieSum > 10 ? 'tai' : 'xiu') : null
-  // The md5 beside the round on the table only when the fund's board names the same round (its poll is slower): never an older round's.
+  // The md5 beside the round on the table only when the house's board names the same round (its poll is slower): never an older round's.
   const md5Round = board?.round != null && round != null && board.round.sid === round.sid ? board.round : null
-  const fundRound = board?.round ?? null
-  const moves = board?.moves ?? []
-  const waiting = moves.filter((m) => m.status === 0).length
-  const typed = form ? parseAmount(form.amount) : null
+  const bookRound = board?.round ?? null
 
   return (
     <div className="tm">
       <div className="tm-head">
         <div>
-          <h1 className="page-title reveal">Tài Xỉu MD5 · Chỉnh cầu &amp; quỹ</h1>
+          <h1 className="page-title reveal">Tài Xỉu MD5 · Chỉnh cầu &amp; nhà cái</h1>
           <p className="page-sub reveal d1">
-            Kết quả đặt áp cho <b>ván đang chạy</b> lúc đóng; md5 của ván đó sẽ <b>không khớp</b> rs (chủ chấp nhận 14/12). Quỹ của game là tiền
-            nhà cái giữ riêng cho Tài Xỉu MD5: nạp / rút qua lệnh, worker thực hiện. % auto thua chỉnh ở mục <b>Auto thua</b>.
+            Kết quả đặt áp cho <b>ván đang chạy</b> lúc đóng; md5 của ván đó sẽ <b>không khớp</b> rs (chủ chấp nhận 14/12). Nhà cái trả thưởng
+            thẳng từ <b>vốn nhà cái</b>, không quỹ riêng, không trần (chủ dự án 17/12). % auto thua chỉnh ở mục <b>Auto thua</b>.
           </p>
         </div>
         <div className={`tm-live${stale ? ' stale' : ''}`} role="status">
@@ -424,14 +336,14 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
           {!open && loaded ? <p className="tm-hint">Chỉ đặt được khi có ván đang cược.</p> : null}
         </section>
 
-        {/* The house fund */}
+        {/* The house: what it stands to win or lose on the live round, and what it won */}
         <section className="tm-card reveal d2">
           <div className="tm-ptitle">
             <div>
-              <span className="tm-kicker">Quỹ nhà cái</span>
-              <h2>Quỹ Tài Xỉu MD5</h2>
+              <span className="tm-kicker">Nhà cái</span>
+              <h2>Lãi / lỗ của nhà cái</h2>
             </div>
-            <span className="tm-dim">{waiting > 0 ? `${waiting} lệnh đang chờ` : 'không có lệnh chờ'}</span>
+            <span className="tm-dim">trả từ vốn nhà cái</span>
           </div>
 
           {missing ? (
@@ -439,110 +351,33 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
           ) : (
             <>
               <div className="tm-kpis">
-                <div>
-                  <span>Số dư quỹ</span>
-                  <b className="num">{board ? money(board.fund) : '—'}</b>
-                  <small>rút được tối đa chừng này</small>
-                </div>
-                <div>
-                  <span>Ván đang giữ</span>
-                  <b className="num">{fundRound ? money(fundRound.reserve) : '—'}</b>
-                  <small>nằm ở ký quỹ của ván #{fundRound?.sid ?? '—'}, không ở quỹ</small>
-                </div>
+                <Totals label="Hôm nay" totals={board?.day ?? null} />
+                <Totals label="7 ngày" totals={board?.week ?? null} />
               </div>
 
-              {form === null ? (
-                <div className="xsetquick" style={{ margin: '.9rem 0 0' }}>
-                  <button type="button" className="btn sm" onClick={() => openForm('in')}><span className="sheen" />Nạp quỹ</button>
-                  <button type="button" className="btn sm" onClick={() => openForm('out')}><span className="sheen" />Rút quỹ</button>
+              <div className="tm-kpis" style={{ marginTop: '.9rem' }}>
+                <div>
+                  <span>Tài thắng</span>
+                  <b className={`num ${bookRound ? pnlClass(bookRound.staked - bookRound.returnTai) : ''}`}>
+                    {bookRound ? `nhà cái ${signed(bookRound.staked - bookRound.returnTai)}` : '—'}
+                  </b>
+                  <small>ván #{bookRound?.sid ?? '—'}: trả {bookRound ? money(bookRound.returnTai) : '—'} trên {bookRound ? money(bookRound.staked) : '—'} cược</small>
                 </div>
-              ) : (
-                <form className="tm-form" onSubmit={review}>
-                  <div className="row">
-                    <div className="tm-dir" role="radiogroup" aria-label="Chiều chuyển">
-                      <button type="button" className={`in${form.direction === 'in' ? ' on' : ''}`} aria-checked={form.direction === 'in'} role="radio"
-                        disabled={form.confirming} onClick={() => setForm({ ...form, direction: 'in' })}>Nạp vào quỹ</button>
-                      <button type="button" className={`out${form.direction === 'out' ? ' on' : ''}`} aria-checked={form.direction === 'out'} role="radio"
-                        disabled={form.confirming} onClick={() => setForm({ ...form, direction: 'out' })}>Rút khỏi quỹ</button>
-                    </div>
-                  </div>
-                  <div className="row">
-                    <div className="field grow">
-                      <label htmlFor="tm-amount">Số xu</label>
-                      <input id="tm-amount" className="input num" inputMode="numeric" autoComplete="off" disabled={form.confirming}
-                        value={typed !== null ? money(typed) : form.amount}
-                        onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, '') })} />
-                    </div>
-                    <div className="field grow">
-                      <label htmlFor="tm-note">Ghi chú</label>
-                      <input id="tm-note" className="input" maxLength={NOTE_MAX} disabled={form.confirming}
-                        value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-                    </div>
-                  </div>
-
-                  {form.confirming && typed !== null ? (
-                    <div className="tm-confirm" role="alert">
-                      {form.direction === 'in'
-                        ? <>Nạp <b className="tm-in">{money(typed)}</b> xu từ vốn nhà cái vào quỹ?</>
-                        : <>Rút <b className="tm-out">{money(typed)}</b> xu từ quỹ về vốn nhà cái? Worker từ chối nếu quỹ không đủ.</>}
-                      <div className="actions">
-                        <button type="button" className="btn sm" disabled={sending} onClick={() => setForm({ ...form, confirming: false })}>Sửa lại</button>
-                        <button type="button" className="btn sm primary" disabled={sending} onClick={() => void send()}>
-                          <span className="sheen" />{sending ? 'Đang gửi…' : 'Xác nhận'}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <button type="button" className="btn sm" onClick={() => setForm(null)}>Đóng</button>
-                      <button type="submit" className="btn sm primary"><span className="sheen" />Gửi lệnh</button>
-                    </div>
-                  )}
-                  <span className="tm-key">Mã lệnh {form.requestId}: gửi lại cùng mã không bao giờ thành hai lệnh. Lệnh quỹ luôn cần nhập lại mã TOTP.</span>
-                </form>
-              )}
+                <div>
+                  <span>Xỉu thắng</span>
+                  <b className={`num ${bookRound ? pnlClass(bookRound.staked - bookRound.returnXiu) : ''}`}>
+                    {bookRound ? `nhà cái ${signed(bookRound.staked - bookRound.returnXiu)}` : '—'}
+                  </b>
+                  <small>ván #{bookRound?.sid ?? '—'}: trả {bookRound ? money(bookRound.returnXiu) : '—'} trên {bookRound ? money(bookRound.staked) : '—'} cược</small>
+                </div>
+              </div>
+              <p className="tm-hint">
+                Phần thưởng vượt tiền cược ({bookRound ? money(bookRound.reserve) : '—'}) đã chuyển từ vốn nhà cái vào ký quỹ của ván; ván huỷ thì trả lại.
+              </p>
             </>
           )}
         </section>
       </div>
-
-      {/* The fund's moves */}
-      <section className="tm-card reveal d3">
-        <div className="tm-ptitle">
-          <div>
-            <span className="tm-kicker">Quỹ nhà cái</span>
-            <h2>Lệnh chuyển quỹ</h2>
-          </div>
-          <span className="tm-dim">20 lệnh gần nhất</span>
-        </div>
-        <div className="tm-tablewrap">
-          <table className="tm-table">
-            <thead>
-              <tr><th>#</th><th>Lúc</th><th className="num">Số xu</th><th>Ghi chú</th><th>Bởi</th><th>Trạng thái</th><th className="num">Quỹ sau</th></tr>
-            </thead>
-            <tbody>
-              {moves.length === 0 ? (
-                <tr><td colSpan={7} className="tm-empty-row">Chưa có lệnh nào.</td></tr>
-              ) : (
-                moves.map((m) => (
-                  <tr key={m.id}>
-                    <td className="num">{m.id}</td>
-                    <td className="tm-dim">{when(m.requestedAt)}</td>
-                    <td className={`num ${m.amount > 0 ? 'tm-in' : 'tm-out'}`}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</td>
-                    <td>{m.note}</td>
-                    <td className="tm-dim">{m.requestedBy}</td>
-                    <td>
-                      <span className={`pill ${MOVE_STATUS[m.status]?.cls ?? 'wait'}`}>{MOVE_STATUS[m.status]?.name ?? m.status}</span>
-                      {m.answer ? <div className="tm-answer">{m.answer}</div> : null}
-                    </td>
-                    <td className="num">{m.fundAfter != null ? money(m.fundAfter) : '—'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       {/* The real bettors of the round (bots and the crowd are not listed) */}
       <section className="tm-card reveal d3">
@@ -581,6 +416,16 @@ export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }):
       <div className="tm-toasts">
         {toasts.map((t) => <div key={t.id} className={`tm-toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
       </div>
+    </div>
+  )
+}
+
+function Totals({ label, totals }: { label: string; totals: Md5Totals | null }): ReactNode {
+  return (
+    <div>
+      <span>{label}</span>
+      <b className={`num ${totals ? pnlClass(totals.net) : ''}`}>{totals ? signed(totals.net) : '—'}</b>
+      <small>{totals ? `${totals.rounds} ván · cược ${money(totals.staked)} · trả ${money(totals.paid)}` : '—'}</small>
     </div>
   )
 }

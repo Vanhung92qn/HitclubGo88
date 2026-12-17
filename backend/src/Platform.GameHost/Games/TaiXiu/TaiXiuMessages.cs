@@ -40,12 +40,6 @@ internal static class TaiXiuMessages
     /// <summary>The game closed from the operator switch: a 1005 is answered this, and the window is told it on a close.</summary>
     public const string Maintenance = "Tài Xỉu đang tạm dừng để bảo trì. Vui lòng quay lại sau.";
 
-    /// <summary>
-    /// Tài Xỉu MD5: the house's fund cannot hold what the bet could win (<see cref="BetRefusal.FundExhausted"/>) — the words the lead
-    /// approved on 2026-12-14 (M3b).
-    /// </summary>
-    public const string FundExhausted = "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.";
-
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     /// <summary>E8-d, with the round's own minimum ("1.000").</summary>
@@ -73,7 +67,6 @@ internal static class TaiXiuMessages
         ArgumentNullException.ThrowIfNull(limits);
         return refusal switch
         {
-            BetRefusal.FundExhausted => FundExhausted,
             BetRefusal.AboveBetCap => AboveBetCap(limits.BetCap),
             BetRefusal.AboveRoundCap => AboveRoundCap(limits.RoundCap),
             _ => For(refusal, minimumStake),

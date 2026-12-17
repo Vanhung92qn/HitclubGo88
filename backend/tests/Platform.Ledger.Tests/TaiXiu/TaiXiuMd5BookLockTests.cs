@@ -66,7 +66,7 @@ public sealed class TaiXiuMd5BookLockTests(PostgresFixture fixture)
             async db =>
             {
                 var world = new TaiXiuMd5World(db);
-                lease = await world.StartAsync(fund: 10_000_000, Ct);
+                lease = await world.StartAsync(Ct);
                 player = await world.Family.PlayerAsync(1_000_000, Ct);
 
                 rounds[RoundStatus.Settled] = await BetAsync(world, lease, player);
@@ -138,7 +138,7 @@ public sealed class TaiXiuMd5BookLockTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var a = await world.Family.PlayerAsync(1_000_000, Ct);
         var b = await world.Family.PlayerAsync(1_000_000, Ct);
 
@@ -177,7 +177,7 @@ public sealed class TaiXiuMd5BookLockTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var a = await world.Family.PlayerAsync(1_000_000, Ct);
         var settled = await BetAsync(world, lease, a);
         await world.CloseAsync(lease, settled, Ct);
@@ -214,7 +214,7 @@ public sealed class TaiXiuMd5BookLockTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var a = await world.Family.PlayerAsync(1_000_000, Ct);
         var round = await BetAsync(world, lease, a);
         await world.Family.MakeDueAsync(round, Ct);

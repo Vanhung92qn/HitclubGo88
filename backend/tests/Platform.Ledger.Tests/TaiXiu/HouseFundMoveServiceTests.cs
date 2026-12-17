@@ -18,7 +18,7 @@ public sealed class HouseFundMoveServiceTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        await world.StartAsync(fund: 0, Ct);
+        await world.StartAsync(Ct);
         // Two workers' passes, each with its own store: both read the same moves waiting.
         var first = Service(world.Funds);
         var second = Service(new HouseFundStore(db.App, db.Ledger, NullLogger<HouseFundStore>.Instance));
@@ -54,7 +54,7 @@ public sealed class HouseFundMoveServiceTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        await world.StartAsync(fund: 0, Ct);
+        await world.StartAsync(Ct);
         var service = Service(world.Funds);
         var id = await world.WriteMoveAsync(5_000_000, Ct);
 
@@ -76,7 +76,7 @@ public sealed class HouseFundMoveServiceTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        await world.StartAsync(fund: 0, Ct);
+        await world.StartAsync(Ct);
         var service = Service(world.Funds);
 
         // The fund holds 0: taking 1 out is refused; the move after it fills the fund.
@@ -95,7 +95,7 @@ public sealed class HouseFundMoveServiceTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuMd5World(db);
-        await world.StartAsync(fund: 0, Ct);
+        await world.StartAsync(Ct);
         var service = Service(world.Funds);
         var first = await world.WriteMoveAsync(1_000_000, Ct);
         var second = await world.WriteMoveAsync(2_000_000, Ct);

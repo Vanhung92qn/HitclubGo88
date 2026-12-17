@@ -19,7 +19,7 @@ public sealed class TaiXiuLobbyResultsTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         // The draws of MD5's rounds in order: the one set by the admin (drawn 18), 15, the refunded one, the one left closed.
         var world = new TaiXiuMd5World(db, new StackedDraws(new Dice(6, 6, 6), new Dice(4, 5, 6), new Dice(6, 6, 5), new Dice(6, 5, 5)));
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var road = new TaiXiuLobbyResults(db.App, TaiXiuMd5World.GameId);
         Assert.Equal(Array.Empty<int>(), await road.ReadAsync(10, Ct));
 

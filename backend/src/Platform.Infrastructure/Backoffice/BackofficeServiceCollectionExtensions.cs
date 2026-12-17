@@ -34,8 +34,8 @@ public static class BackofficeServiceCollectionExtensions
         // Each game's own back-office services (its set result, board, levers…) are its admin block's (Platform.Admin, IAdminModule;
         // docs/KE-HOACH-TAI-CAU-TRUC.md step B3): registered by the admin host's list of blocks, not here.
         services.AddSingleton<JackpotPopAdmin>();
-        // The house funds of the games only some portals serve (V582): the endpoint pages a fund the portal serves alone.
-        services.AddSingleton<HouseFundAdmin>();
+        // Tài Xỉu MD5's board (V770), a game only some portals serve: the endpoint pages it where the portal serves it alone.
+        services.AddSingleton<TaiXiuMd5Admin>();
         services.AddSingleton<BotAdmin>();
         // The players' Telegram bot (V490): the page seals the token with TELEGRAM_BOT_KEY; without the key it says so and seals nothing.
         services.AddSingleton(TelegramOptions.FromConfiguration(configuration));

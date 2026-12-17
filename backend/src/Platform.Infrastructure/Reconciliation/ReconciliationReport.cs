@@ -820,7 +820,8 @@ public readonly record struct ReconciliationCheck
 
     /// <summary>
     /// A live round of a house-banked game (game.house_fund, V581: Tài Xỉu MD5) holds in its escrow its bets AND its reserve — what its
-    /// winners could take above the stakes, moved there from the fund by its bet batches. The subject is the round.
+    /// winners could take above the stakes, moved there from the house's capital by its bet batches (from the game's fund before V770).
+    /// The subject is the round.
     /// </summary>
     public static readonly ReconciliationCheck HouseFundRoundEscrowHoldsItsReserve = new(nameof(HouseFundRoundEscrowHoldsItsReserve));
 
@@ -844,23 +845,24 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck Md5RoundHasItsCommitment = new(nameof(Md5RoundHasItsCommitment));
 
     /// <summary>
-    /// What a house-banked game's fund moved in each of its rounds' transactions is what the round's state calls for: −reserve while
-    /// live, nothing once refunded, the stakes less the payouts once settled. The subject is the round.
+    /// What the house's capital moved in each of a house-banked game's rounds' transactions is what the round's state calls for: −reserve
+    /// while live, nothing once refunded, the stakes less the payouts once settled (the owner, 2026-12-17: the house pays out of its
+    /// capital; the name is of before V770, when the game's fund did). The subject is the round.
     /// </summary>
     public static readonly ReconciliationCheck HouseFundRoundNetsItsOutcome = new(nameof(HouseFundRoundNetsItsOutcome));
 
     /// <summary>
-    /// A house fund moves only with its own game's rounds (a bet, a settlement, a void) and with its moves done (game.house_fund_move:
-    /// one transfer of the move's amount between the house's capital and the fund); every move done has that transfer and no other
-    /// move has one; every fund is an account of kind 75 its game owns, and every such account a fund. The subject is the transaction,
-    /// the move, the account or the game.
+    /// A house fund moves only with its moves done (game.house_fund_move: one transfer of the move's amount between the house's capital
+    /// and the fund) — never with a round any more, since the house pays out of its capital (V770; the name is of before, when its rounds
+    /// moved it); every move done has that transfer and no other move has one; every fund is an account of kind 75 its game owns, and
+    /// every such account a fund. The subject is the transaction, the move, the account or the game.
     /// </summary>
     public static readonly ReconciliationCheck HouseFundMovesOnlyWithItsRoundsAndMoves = new(nameof(HouseFundMovesOnlyWithItsRoundsAndMoves));
 
     /// <summary>
-    /// What P7b recorded of a house fund (ledger.compaction_account, V581's ledger.compact_rounds) is under the fund's own game: a batch
-    /// takes a fund's entries only with that game's rounds, so a record under another game is a round of it that moved this fund. The
-    /// subject is the batch.
+    /// P7b records nothing of a house fund (ledger.compaction_account, V581's ledger.compact_rounds): a batch takes a fund's entries only
+    /// with the rounds that moved it, and since V770 no round moves a fund — the house pays out of its capital. Before V770 a record under
+    /// the fund's own game was its rounds', and only one under another game was reported; the name is of then. The subject is the batch.
     /// </summary>
     public static readonly ReconciliationCheck HouseFundCompactedUnderItsGame = new(nameof(HouseFundCompactedUnderItsGame));
 

@@ -4,12 +4,11 @@
 //   1. the switch opened by the worker's game-switch, as the operator opens it; the admin signs in with its password and its TOTP code;
 //      "Chỉnh cầu → Tài Xỉu MD5" is in the menu (the portal serves 2100) and opens the page;
 //   2. the round taking bets: its number, the md5 its players see — the commitment's own — and no dice (those drawn are never shown);
-//   3. the fund filled from the page: "Nạp quỹ", the amount and a note, the inline confirmation, then the step-up's fresh TOTP code — nothing
-//      written before it —; the answer that takes it lost on the wire: the page cannot tell, keeps the form and its key, and "Xác nhận"
-//      again is the same move; one move, audited once, carried out by the worker; the page shows it done and the fund's new balance;
-//   4. a result set on the page for the round taking bets, on the side the round did not draw: its close lays it, the md5 kept — it no
+//   3. a result set on the page for the round taking bets, on the side the round did not draw: its close lays it, the md5 kept — it no
 //      longer matches the result string shown (the owner, 14/12: "Set kết quả ván hiện tại chấp nhận khi chỉnh md5 không khớp") —; the page
 //      lists the round with those dice;
+//   4. the house's card (V770: MD5 pays out of the house's capital, no fund, 17/12): today's and the week's rounds as many as the rows
+//      settled since the business day and the week began; the live round's book named by its number; no fund, no move form;
 //   5. auto-lose for 2100 saved and put back from the auto-lose page;
 //   6. a portal that does not serve 2100 (the portal-games answer made empty in the browser): no menu entry, no auto-lose row;
 //   7. the page at 400 px no wider than the screen; no page error, no 5xx.
@@ -32,7 +31,6 @@ import { chromium } from 'playwright';
 const GAME = 2100;
 const WAIT_MS = 120_000;
 const STEP_MS = 30_000;
-const FILL = 5_000_000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const steps = [];
@@ -102,8 +100,10 @@ const takingBets = (moreThanMs) => until(() => {
   const r = latestRound();
   return r && r.status === 1 && r.left > moreThanMs ? r : null;
 }, WAIT_MS, 500);
-const fund = () => Number(psql(`SELECT a.balance FROM game.house_fund AS f JOIN ledger.account AS a ON a.id = f.account_id WHERE f.game_id = ${GAME}`));
-const digits = (text) => (text ?? '').replace(/\D/g, '');
+// MD5's rounds settled since the start of the business day `daysBack` days ago (Asia/Ho_Chi_Minh, as the admin host counts them).
+const settledSince = (daysBack) => Number(psql(`SELECT count(*) FROM game.round AS r JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
+   WHERE r.game_id = ${GAME} AND r.status = 3
+     AND r.settled_at >= ((date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh') - make_interval(days => ${daysBack})) AT TIME ZONE 'Asia/Ho_Chi_Minh')`));
 
 async function openPage(page) {
   if (!(await page.locator('.nav-item', { hasText: 'Tài Xỉu MD5' }).first().isVisible())) {
@@ -144,64 +144,7 @@ async function run(page, dir) {
   step('the page says a result set leaves the round\'s md5 unmatched (the owner, 14/12)', board?.words.includes('md5 của ván đó sẽ không khớp'), board?.words);
   await page.screenshot({ path: path.join(dir, 'txmd5-admin-round.png'), fullPage: true });
 
-  // 3. The fund filled from the page, through the step-up.
-  const before = fund();
-  await page.locator('.tm-card button', { hasText: 'Nạp quỹ' }).click();
-  await page.locator('#tm-amount').fill(String(FILL));
-  await page.locator('#tm-note').fill('e2e: nạp quỹ từ trang');
-  await page.locator('.tm-form button[type="submit"]', { hasText: 'Gửi lệnh' }).click();
-  const confirm = await until(() => page.evaluate(() => document.querySelector('.tm-confirm')?.textContent ?? null), STEP_MS);
-  step('"Gửi lệnh" asks to confirm, the amount grouped', confirm && confirm.includes('5.000.000'), confirm);
-  // The first answer that takes the move is lost on its way back (the server wrote it; the page never hears so).
-  let lost = 0;
-  await page.route('**/house-fund/moves', async (route) => {
-    const answer = await route.fetch();
-    if (answer.status() === 202 && lost === 0) {
-      lost += 1;
-      await route.abort('connectionreset');
-      return;
-    }
-    await route.fulfill({ response: answer });
-  });
-  const key = await page.locator('.tm-key').textContent();
-  await page.locator('.tm-confirm button', { hasText: 'Xác nhận' }).click();
-  // A fund move is a dangerous write (B6, AdminStepUp.Always): a fresh TOTP code first — the next step's, the login spent this one.
-  const stepUp = page.locator('.su-card', { hasText: 'Nhập lại mã TOTP' }).first();
-  const asked = await stepUp.waitFor({ timeout: STEP_MS }).then(() => true, () => false);
-  if (!step('the move first asks a fresh TOTP code, nothing written yet (step-up)',
-    asked && psql(`SELECT count(*) FROM game.house_fund_move WHERE game_id = ${GAME}`) === '0', { asked })) return;
-  await stepUp.locator('input.otp').fill(totp(process.env.E2E_ADMIN_OTPAUTH, Date.now() + 30_000));
-  await stepUp.locator('button[type="submit"]', { hasText: 'Xác nhận' }).click();
-  const unsure = await until(() => page.evaluate(() => document.querySelector('.tm-toast.err')?.textContent ?? null), STEP_MS);
-  const written = psql(`SELECT count(*) FROM game.house_fund_move WHERE game_id = ${GAME}`);
-  step('the answer lost: the move is written, the page says it cannot tell and keeps the form and its key',
-    lost === 1 && written === '1' && unsure?.startsWith('Không nhận được trả lời') && (await page.locator('.tm-key').textContent()) === key
-    && await page.locator('.tm-confirm button', { hasText: 'Xác nhận' }).isEnabled(), { lost, written, unsure });
-  // Sent again: the same key (the step-up still open), the same move.
-  await page.locator('.tm-confirm button', { hasText: 'Xác nhận' }).click();
-  const sent = await until(() => page.evaluate(() => document.querySelector('.tm-toast.ok')?.textContent ?? null), STEP_MS);
-  await page.unroute('**/house-fund/moves');
-  const move = psql(`SELECT id || '|' || amount || '|' || requested_by || '|' || note FROM game.house_fund_move WHERE game_id = ${GAME}`).split(/\r?\n/);
-  step('"Xác nhận" again answers with the move written, and it stays one move — asked by this admin, with the amount and the note typed',
-    sent === `Đã gửi lệnh #${move[0].split('|')[0]}. Worker thực hiện trong vài giây; kết quả hiện ở bảng lệnh.`
-    && move.length === 1 && move[0].split('|').slice(1).join('|') === `${FILL}|admin:${process.env.E2E_ADMIN_USER}|e2e: nạp quỹ từ trang`, { sent, move });
-  const moveId = Number(move[0].split('|')[0]);
-  const audited = psql(`SELECT count(*) || '|' || coalesce(min(target), '') FROM audit.event WHERE action = 'game.fund.move.request'`);
-  step('the move is audited once', audited === `1|game:${GAME}`, audited);
-  const done = await until(() => {
-    const row = psql(`SELECT status || '|' || coalesce(fund_after::text, '') FROM game.house_fund_move WHERE id = ${moveId}`);
-    return row.startsWith('1|') ? row : null;
-  }, STEP_MS, 500);
-  step('the worker carries it out: done, the fund grown by it', done === `1|${before + FILL}` && fund() === before + FILL, { done, before, now: fund() });
-  const shownDone = await until(() => page.evaluate(() => ({
-    row: document.querySelector('.tm-table tbody tr')?.textContent ?? '',
-    balance: document.querySelector('.tm-kpis b')?.textContent ?? '',
-  })).then((d) => (d.row.includes('Xong') ? d : null)), STEP_MS);
-  step('the page shows the move done and the fund\'s new balance', shownDone && shownDone.row.includes('+5.000.000')
-    && digits(shownDone.balance) === String(before + FILL), shownDone);
-  await page.screenshot({ path: path.join(dir, 'txmd5-admin-fund.png'), fullPage: true });
-
-  // 4. A result set for the round taking bets, on the side it did not draw.
+  // 3. A result set for the round taking bets, on the side it did not draw.
   const target = await takingBets(8_000);
   if (!step('a round taking bets for a while yet', target, null)) return;
   const drawnTotal = target.drawn.split('-').map(Number).reduce((a, b) => a + b, 0);
@@ -229,6 +172,33 @@ async function run(page, dir) {
   const history = await until(() => page.evaluate((sid) => document.querySelector(`.soistrip .soi[title^="#${sid}:"]`)?.getAttribute('title') ?? null, target.sid), WAIT_MS, 1_000);
   step('the page lists the round with the dice set', history === `#${target.sid}: ${set.join('-')} = ${set[0] + set[1] + set[2]}`, history);
   await page.screenshot({ path: path.join(dir, 'txmd5-admin-set.png'), fullPage: true });
+
+  // 4. The house's card, a round settled by now (step 3's): what it won today and this week, the live round's book; no fund left to fill.
+  const counted = () => [settledSince(0), settledSince(6)];
+  const low = counted();
+  const house = await until(() => page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.tm-card')].filter((c) => c.querySelector('.tm-kicker')?.textContent === 'Nhà cái');
+    const card = cards[0];
+    if (!card) return null;
+    const cells = [...card.querySelectorAll('.tm-kpis > div')].map((d) => ({
+      label: d.querySelector('span')?.textContent ?? '', value: d.querySelector('b')?.textContent ?? '', small: d.querySelector('small')?.textContent ?? '',
+    }));
+    return { cards: cards.length, cells, buttons: [...card.querySelectorAll('button')].map((x) => x.textContent), text: document.querySelector('.tm')?.textContent ?? '' };
+  }).then((h) => (h && h.cells.length === 4 && /^\d+ ván/.test(h.cells[0].small) ? h : null)), STEP_MS);
+  const high = counted();
+  const shownRounds = (cell) => Number((cell?.small ?? '').split(' ')[0]);
+  const within = (n, i) => n >= low[i] && n <= high[i];
+  step('the house\'s card shows today\'s and the week\'s rounds as many as the rows settled since the day and the week began',
+    house && house.cards === 1 && house.cells[0].label === 'Hôm nay' && house.cells[1].label === '7 ngày'
+    && within(shownRounds(house.cells[0]), 0) && within(shownRounds(house.cells[1]), 1) && low[0] > 0,
+    { cells: house?.cells.slice(0, 2), low, high });
+  step('it names the live round\'s book: what the house wins or loses if Tài wins, and if Xỉu wins',
+    house && house.cells[2].label === 'Tài thắng' && house.cells[3].label === 'Xỉu thắng'
+    && /^ván #\d+: trả /.test(house.cells[2].small) && house.cells[2].value.startsWith('nhà cái'), { cells: house?.cells.slice(2) });
+  step('no fund on the page: no "Nạp quỹ", no move form, no moves table', house && house.buttons.length === 0
+    && !house.text.includes('Nạp quỹ') && !house.text.includes('Rút quỹ') && await page.locator('#tm-amount, .tm-form').count() === 0,
+    { buttons: house?.buttons });
+  await page.screenshot({ path: path.join(dir, 'txmd5-admin-house.png'), fullPage: true });
 
   // 5. Auto-lose for 2100, from the auto-lose page.
   await page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();

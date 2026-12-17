@@ -3,6 +3,75 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Tài Xỉu MD5 (2100) không quỹ: nhà cái trả từ vốn nhà cái (Phiếu B, M1; V770)
+
+- **Việc gì:** chủ dự án chốt 17/12: "MD5 không có quỹ: nhà cái trả từ vốn nhà cái (HouseCapital), được âm, không trần; giữ luật MD5
+  (không cân cửa, trả 1,98, md5 hiện trước cược)". Phiếu `H:\giao-viec\tx-md5-khong-quy-hu-tu-no.md`. Lead duyệt plan M1 (cách A, Q1–Q6).
+  Nhánh `fix/md5-house-jackpot`.
+- **Cách A (lead duyệt):** giữ nguyên ký quỹ ván, sổ, `reserve` và phanh; chỉ đổi tài khoản đối ứng TK 75 (quỹ 2100) → **vốn nhà cái**
+  (loại 31, một tài khoản, được âm).
+  - Lô cược (`TaiXiuMd5RoundStore.PostBetBatchAsync`): khoá ví người chơi, ký quỹ ván, rồi vốn nhà cái (id cao nhất ⇒ khoá cuối, đúng thứ
+    tự tăng dần); phần `reserve` tăng thêm chuyển vốn nhà cái → ký quỹ (giảm thì trả lại).
+  - Quyết toán / huỷ (`PayOutAsync`): ký quỹ trả người thắng, phần còn lại (`held − paid`) về vốn nhà cái. Ván quyết toán: vốn nhà cái
+    đổi tổng cộng Σ(cược − trả); ván huỷ: 0.
+  - Không bao giờ từ chối cược vì nhà cái: `Md5BetAdmission.Decide` bỏ tham số quỹ; `BetRefusal.FundExhausted` (8) bỏ, số 8 không dùng
+    lại; câu "Phiên này đã đạt hạn mức nhận cược…" bỏ khỏi `TaiXiuMessages`.
+- **V770** (`V770_taixiu_md5_house_capital.sql`, EF `20261222200000_TaiXiuMd5HouseCapital`; khối V770–V779 lead cấp):
+  - **Chốt trước:** dừng (P0001) nếu một quỹ nào còn số dư, từng có bút toán hay bản ghi nén (`ledger.compaction_account`), hoặc có lệnh
+    chuyển đang chờ. Prod hai cổng lead đọc 17/12: quỹ 2100 số dư 0, 0 bút toán, 0 lệnh ⇒ qua.
+  - **Hàm `game.taixiu_md5_admin(gid, ngày, tuần)`** (SECURITY DEFINER của `admin_board_reader`, EXECUTE cho `backoffice_app`): ván đang
+    sống (sid, md5, trả nếu Tài / Xỉu thắng, `reserve`, tổng cược) và lãi/lỗ của nhà cái hôm nay và 7 ngày (Q5: chỉ thêm một tham số mốc).
+    Mốc ngày tính ở C# (`AdminDays.Today`, `BusinessCalendar.StartOf`).
+- **Chuyển tiếp (Q6, mã đúng cả khi không đóng công tắc):** trước V770 một lô chỉ được nhận khi quỹ giữ nổi phần `reserve`, mà quỹ prod
+  bằng 0 ⇒ chỉ lô cân (`reserve` 0) được nhận; chân quỹ 0 bị `LedgerCommand` gộp bỏ ⇒ không có bút toán quỹ nào. Chốt trước của V770
+  chứng minh điều đó trên chính DB. Vì vậy đối soát mới **không cần mốc thời gian**: ván nhận lô bằng mã cũ, quyết toán bằng mã mới có
+  vốn nhà cái = Σ(cược − trả) như mọi ván. Host màu cũ còn chạy sau migration mà quyết toán vào quỹ thì ghi bút toán quỹ thật ⇒ bị báo
+  (đúng). Bài riêng: `TaiXiuMd5HouseCapitalMigrationTests` (lô nhận trước V770 bằng `MigrateThroughWithStoresAsync`, quyết toán sau,
+  đối soát sạch ở cuối luồng).
+- **Đối soát** (`LedgerReconciler.HouseFund.cs`; tên bài giữ, mô tả ghi "tên từ trước V770"):
+  - `HouseFundRoundNetsItsOutcome`: bút toán vốn nhà cái của các giao dịch tham chiếu ván = Σ(cược − trả) khi quyết toán, 0 khi huỷ,
+    −`reserve` khi còn sống. Ván đọc: ván đang sống + kết thúc trong cửa sổ, cộng mọi ván mà một giao dịch tạo trong cửa sổ có bút toán
+    vốn nhà cái (bắt đầu từ giao dịch, theo `ix_transaction_created_at`, không từ bút toán của vốn nhà cái — mọi game đều ghi vào đó).
+  - `HouseFundMovesOnlyWithItsRoundsAndMoves`: bỏ nhánh "ván được động vào quỹ" ⇒ mọi bút toán quỹ ngoài một lệnh quỹ đã xong là vi phạm.
+  - `HouseFundCompactedUnderItsGame`: mọi bản ghi nén của một quỹ là vi phạm (V770 chứng minh lúc migrate chưa có).
+  - Ảnh chụp đối soát (`ReconciliationSnapshot.cs`) ghi lại bằng `RECONCILIATION_SNAPSHOT_WRITE=1`: đúng ba câu lệnh đổi (ván, lệnh, nén),
+    không bài nào thêm, bớt hay đổi chỗ.
+- **Admin:** bỏ `GET …/house-fund`, `POST …/house-fund/moves`, `HouseFundAdmin`, `AdminHouseFundEndpoints`, `HouseFundEndpointTests`.
+  Thêm `GET /api/admin/games/{id}/taixiu-md5` (quyền đọc; chỉ 2100 ở cổng phục vụ 2100, còn lại 404) → `TaiXiuMd5Admin`. Trang
+  `TaiXiuMd5.tsx`: thẻ "Nhà cái · Lãi / lỗ của nhà cái" (hôm nay, 7 ngày; Tài thắng / Xỉu thắng nhà cái ±; `reserve`), bỏ form và bảng
+  lệnh quỹ. Golden `AdminEndpoints.frozen.txt`, `AdminServices.frozen.txt` cập nhật ở commit riêng.
+- **e2e** (chỉ sửa, chưa chạy lại trên stack đời B ở làn này): `txmd5-admin.mjs` bước 4 kiểm thẻ nhà cái (số ván hôm nay / 7 ngày = số
+  dòng đã quyết toán từ đầu ngày nghiệp vụ, đặt sau bước set kết quả để có ít nhất một ván), không còn "Nạp quỹ"; `genb-txmd5-wire.mjs` bỏ
+  bước quỹ 0 / lệnh quỹ, thêm vốn nhà cái −9.800 lúc cược và 10.000 − wm cả ván; `genb-txmd5-flow.mjs` đo khoá nút cược bằng lời từ chối
+  **cửa kia** (Tài nhận, Xỉu cùng ván ⇒ `OtherSide`) thay cho quỹ 0.
+- **Bài đua thật (Q1):** `Two_batches_and_a_transfer_of_the_house_s_capital_in_flight_at_once_all_go_through_in_turn_on_its_lock` — một
+  kết nối rào giữ `FOR UPDATE` dòng vốn nhà cái; hai lô và một chuyển khoản vốn nhà cái chạy song song; đợi tới khi `pg_stat_activity`
+  thấy đủ 3 phiên bị chặn (`pg_blocking_pids`) rồi mới thả rào; sổ, ký quỹ và vốn nhà cái khớp sau đó.
+- **Đột biến** (mỗi phép áp, build `--no-incremental`, chạy, khôi phục bằng tệp mới; lần xanh cuối trên build `--no-incremental`):
+  1. quyết toán trả vào quỹ cũ (`HouseFund`, 2100) thay vốn nhà cái ⇒ đỏ 7 bài (`TaiXiuMd5RoundStoreTests` hoàn, thắng thua, set kết
+     quả, auto thua, `2009`; bài chuyển tiếp);
+  2. lô không khoá trước vốn nhà cái ⇒ đỏ 13 bài, gồm bài đua (đợi 3 phiên bị chặn);
+  3. giữ lời từ chối quỹ với quỹ 0 (cược làm `reserve` tăng ⇒ từ chối) ⇒ đỏ 10 bài `Md5BetAdmissionTests` và 12+ bài kho ván;
+  4. (a) đối soát đọc chân quỹ thay chân vốn nhà cái ⇒ đỏ 14+ bài (kho ván, chuyển tiếp, nén); (b) bỏ nhánh thứ hai (ván cũ có bút toán
+     vốn nhà cái mới) ⇒ đỏ đúng bài cửa sổ;
+  5. bỏ chốt trước của V770 (`RETURN` trước vòng) ⇒ đỏ cả 4 ca (`holds`, `moved`, `compacted`, `waiting`);
+  6. đảo dấu lãi/lỗ (`payout − stake`) ⇒ đỏ `TaiXiuMd5BoardEndpointTests` (20000 thành −20000).
+- **Để lại cho bước 4** (Q2, lead duyệt giữ):
+
+  | Còn lại | Vì sao còn / bước 4 làm gì |
+  |---|---|
+  | Dòng `game.house_fund` của 2100 | 🔴 Là **dấu HouseBanked** của đối soát (`HouseBankedRecentRounds`, ký quỹ ván, sổ, cam kết). **Bước 4 phải thay dấu HouseBanked trước khi drop** |
+  | Bảng `game.house_fund_move`, TK 75 (`AccountKind.HouseFund`), loại 75, tham chiếu 37 (`HouseFundMove`) | Lệnh quỹ cũ và kiểu của nó; không ván nào dùng |
+  | Hàm `game.house_fund_admin` (V582) | Trang không gọi nữa |
+  | `HouseFundStore`, `HouseFundMoveService` (worker) | Worker vẫn thực hiện lệnh chờ nếu có |
+  | Quyền `INSERT` của `backoffice_app` trên `house_fund_move` (V582) | Không còn endpoint nào ghi; chỉ ghi được bằng SQL. Có thể thu hồi ngay nếu lead muốn (chưa làm: ngoài plan) |
+
+- **Cạm bẫy:**
+  - Người chơi test được nạp từ `CoinIssuance`, không từ vốn nhà cái ⇒ vốn nhà cái của DB test bắt đầu ở 0; bài "vốn nhà cái âm" phải tự
+    chuyển 1 tỉ ra khỏi vốn nhà cái trước.
+  - Bài khung đòi "không lý do nào mang tên Fund" đỏ vì `InsufficientFunds`: đổi thành đòi không có `FundExhausted` và số 8 không định nghĩa.
+  - V582 test (`HouseFundAdminSchemaTests`) dừng ở V582 (`end`), vì V770 dừng trên lệnh đang chờ mà test đó cố ý tạo.
+
 ## 2026-12-17 — Ảnh luật nút "?" Tài Xỉu 100 + cấu hình FAQ từ xa viết sẵn, để TẮT; ảnh MD5 bỏ dòng quỹ (phiếu A, F5)
 
 - **Việc gì:** nút "?" của Tài Xỉu 100 (khoá `taixiuBalance`, `TXController.ts:516`) hôm nay ra toast "Không thể kết nối đến máy chủ" vì

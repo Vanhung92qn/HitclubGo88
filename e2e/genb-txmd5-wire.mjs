@@ -6,16 +6,17 @@
 //   2b. the lobby's icon (M3e, §3.10): the lobby's 10001 with the window open — its 10000 with MD5's row (gid 101, J 0, b 0, a road of
 //      totals), no 2011 while the window watches the game —; 2001 — a fresh 2011 (gS, rmT, tFB, tFP, bs; the dice only in the result
 //      phase, never the md5 or rs), then the 1015 of the totals —; 2000 again
-//   3. the fund at 0: a bet of 10,000 refused by the error frame c:2001 with the lead's words for it (§3.9), no 2002, the ledger unchanged
-//   4. a move of the fund written waiting, as the admin's page writes one (M4): the worker's pass carries it out (status done, the fund)
-//   5. a bet of 10,000 on Tài in a round taking bets: 2002 with the bet, cmd 317 with the ledger's balances on the card socket
+//   3-4. (gone since V770: MD5 has no fund to refuse a bet or to be filled — the house pays out of its capital, 17/12)
+//   5. a bet of 10,000 on Tài in a round taking bets: 2002 with the bet, cmd 317 with the ledger's balances on the card socket; the house's
+//      capital moved by what the round's win would add to its stakes (its reserve, the commitment's own), on the bet's transaction
 //   6. the round's result: its 2006, or — when the narrator saw the close late (over its lag, TaiXiuNarrator) — the fresh snapshot gS 3 it
 //      sends every zone instead (§3.1); either with dice, rs, wm. MD5(rs) is the md5 the round showed before its bets (2005 or the
 //      snapshot), rs names its sid and dice, wm = ⌊10,000 × 1.98⌋ on Tài and 0 on Xỉu
-//   7. settled: the ledger's balance = before − 10,000 + wm, told by a 317; 2009 of the round: its dice, md5, rs and the bet
+//   7. settled: the ledger's balance = before − 10,000 + wm, told by a 317; the round's transactions moved the house's capital by
+//      10,000 − wm all told, and no fund; 2009 of the round: its dice, md5, rs and the bet
 //   8. REST: the history vgmn_101 shows the round (stake, net, dice); the ranking top/vgmn_101/daily/win answers, the player in it when it
 //      won (and is not a test account); top-jp/vgmn_101 is empty
-//   9. the lobby's 10001 again: MD5's row, J still 0, its road ending with the round's total
+//   9. the lobby's 10001 again: MD5's row, J 0, its road ending with the round's total
 //  10. 2001 sent, the sockets closed
 // Nothing prints a token, a password, a handle or an answer: they live in this process's variables alone.
 import { spawnSync } from 'node:child_process';
@@ -43,9 +44,6 @@ if (Object.values(cfg).some((v) => !v)) {
 const GAME = 2100;
 const PLUGIN = 'taixiuKCBPlugin';
 const STAKE = 10_000;
-const FUND = 10_000_000_000;
-// The lead's words for a bet the fund cannot hold (14/12, HOP-DONG-TAI-XIU-MD5.md §3.9).
-const FUND_EXHAUSTED = 'Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.';
 const origin = new URL(cfg.base).origin;
 const host = new URL(cfg.base).host;
 const address = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
@@ -59,7 +57,14 @@ function query(statement) {
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
-const fund = () => Number(query(`SELECT a.balance FROM game.house_fund AS f JOIN ledger.account AS a ON a.id = f.account_id WHERE f.game_id = ${GAME}`));
+// What the round's own transactions (reference: the round) moved the house's capital by (kind 31, its one account), all told; and the
+// entries of MD5's fund (none since V770: rounds pay out of the capital).
+const capitalMovedBy = (roundId) => Number(query(`SELECT coalesce(sum(e.amount), 0) FROM ledger.transaction AS t
+   JOIN ledger.entry AS e ON e.transaction_id = t.id JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = 31 AND a.owner_id IS NULL
+  WHERE t.reference_kind = 2 AND t.reference_id = ${roundId}`));
+const fundEntries = () => Number(query(`SELECT count(*) FROM ledger.entry AS e JOIN game.house_fund AS f ON f.account_id = e.account_id WHERE f.game_id = ${GAME}`));
+const bookOf = (sid) => query(`SELECT r.id || '|' || c.reserve FROM game.round AS r JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
+  WHERE r.game_id = ${GAME} AND r.sid = ${sid}`).split('|').map(Number);
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
 function worker(args) {
   const run = spawnSync('dotnet', [cfg.workerDll, ...args], {
@@ -217,24 +222,14 @@ async function main() {
   send({ cmd: 2000 });
   step('2000 again: the window\'s snapshot', Boolean(await mini.next(cmd(2000), 10_000, from)));
 
-  // 3. The fund at 0: refused, nothing moved.
+  // 3-4. Gone since V770 (no fund: nothing refuses a bet for it, nothing fills it).
   const before = gold();
-  let round = await bettingRound(5_000);
-  from = mini.frames.length;
-  send({ cmd: 2002, b: STAKE, sid: round.sid, aid: 1, eid: 1, sqe: false, a: false });
-  const refused = await mini.next((f) => refusal(f) || cmd(2002)(f), 10_000, from);
-  step('the fund at 0: the bet refused by c:2001 with the words of §3.9, no 2002, the ledger unchanged', fund() === 0 && refusal(refused)
-    && refused[1].mgs === FUND_EXHAUSTED && gold() === before, { frame: refused, gold: gold(), before });
-
-  // 4. A move written as the admin's page writes it; the worker's pass carries it out.
-  // In a CTE: psql prints an INSERT's command tag after its RETURNING row, a SELECT's not.
-  const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-wire', gen_random_uuid()) RETURNING id) SELECT id FROM m`);
-  const done = await until(() => query(`SELECT status FROM game.house_fund_move WHERE id = ${move}`) === '1', 15_000);
-  step('a move of the fund written waiting: the worker carries it out', Boolean(done) && fund() === FUND, { move, fund: fund() });
+  let round;
 
   // 5. A bet on Tài.
   round = await bettingRound(5_000);
   const md5 = round.md5;
+  const [roundId] = bookOf(round.sid);
   from = mini.frames.length;
   const cardFrom = card.frames.length;
   send({ cmd: 2002, b: STAKE, sid: round.sid, aid: 1, eid: 1, sqe: false, a: false });
@@ -244,6 +239,11 @@ async function main() {
   step('a bet of 10,000 on Tài: 2002 with it, the ledger down by it, a 317 of the ledger', cmd(2002)(taken)
     && JSON.stringify(taken[1].bs.filter((b) => b.b > 0)) === JSON.stringify([{ eid: 1, b: STAKE }]) && afterBet === before - STAKE && betPush?.[1]?.As?.gold === afterBet,
   { frame: taken, gold: afterBet, cmd317: betPush?.[1]?.As?.gold ?? null });
+  // Nobody else bets on this site: the book is the player's alone — Tài returns 19,800 on 10,000 staked, so the reserve is 9,800.
+  const [, reserve] = bookOf(round.sid);
+  const reserved = capitalMovedBy(roundId);
+  step('the bet taken out of no fund: the house\'s capital moved into the round\'s escrow by the round\'s reserve (9,800)', reserve === 9_800
+    && reserved === -reserve && fundEntries() === 0, { reserve, reserved, fundEntries: fundEntries() });
 
   // 6. The round's result: its 2006, or the fresh snapshot gS 3 of a narrator that saw the close late.
   const result = (f) => cmd(2006)(f) || (cmd(2000)(f) && f[1].gS === 3 && f[1].sid === round.sid);
@@ -261,6 +261,8 @@ async function main() {
   const final = gold();
   const lastPush = await until(() => card.frames.slice(cardFrom).filter(cmd(317)).find((f) => f[1]?.As?.gold === final), 15_000);
   step('settled: the ledger = before − 10,000 + wm, told by a 317', Boolean(settled) && final === before - STAKE + wm && Boolean(lastPush), { final, expected: before - STAKE + wm });
+  const net = capitalMovedBy(roundId);
+  step('the round moved the house\'s capital by 10,000 − wm all told, and no fund', net === STAKE - wm && fundEntries() === 0, { net, expected: STAKE - wm, fundEntries: fundEntries() });
   from = mini.frames.length;
   send({ cmd: 2009, sid: String(round.sid), aid: '1' });
   const detail = await mini.next(cmd(2009), 10_000, from);
@@ -284,15 +286,15 @@ async function main() {
     && Array.isArray(wins.body?.data) && (wm > 0 && !testAccount ? listed?.game_winlost === wm - STAKE : !listed) && jackpots.http === 200 && jackpots.body?.data?.length === 0,
   { rows: wins.body?.data?.length ?? null, listed: listed ?? null, testAccount, jackpots: jackpots.body?.data?.length ?? null });
 
-  // 9. The lobby's 10001 again: the round's total last on MD5's road, J still 0 — the fund holds 10,000,000,000.
+  // 9. The lobby's 10001 again: the round's total last on MD5's road, J 0.
   from = mini.frames.length;
   mini.send([6, 'MiniGame', 'lobbyPlugin', { cmd: 10001 }]);
   // Its answer, or the pump's next push: a reading is kept for 2 s (SlotBoard.Every).
   const total = dice[0] + dice[1] + dice[2];
   const after = md5Row(await mini.next((f) => cmd(10000)(f) && md5Row(f)?.lRs?.at(-1) === total, 10_000, from)
     ?? mini.frames.slice(from).filter(cmd(10000)).at(-1));
-  step('10001 after the settlement: MD5\'s row, J 0 though its fund is full, its road ending with the round\'s total', after?.J === 0 && fund() > 0
-    && after.lRs?.at(-1) === total, { row: after, total, fund: fund() });
+  step('10001 after the settlement: MD5\'s row, J 0, its road ending with the round\'s total', after?.J === 0
+    && after.lRs?.at(-1) === total, { row: after, total });
 
   // 10. Out.
   send({ cmd: 2001 });

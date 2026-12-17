@@ -117,7 +117,7 @@ public sealed class ReconciliationWindowTests(PostgresFixture fixture)
     private static async Task<(TaiXiuMd5World World, long Round)> SettledMd5RoundAsync(TestDatabase db)
     {
         var world = new TaiXiuMd5World(db);
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var a = await world.Family.PlayerAsync(1_000_000, Ct);
         var round = (await world.OpenAsync(lease, Ct)).Id;
         Assert.Single((await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct)).Taken);

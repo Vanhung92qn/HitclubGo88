@@ -212,9 +212,9 @@ e6c02dfc2ba4 SELECT r.id,
 479bcb3a3acd SELECT c.round_id,
 1baaeadc173c SELECT r.id,
 2025cf9d0fe4 SELECT v.subject, v.detail, count(*) OVER ()
-6f50893682ee SELECT r.id,
-3328f101e332 SELECT v.subject, v.detail, count(*) OVER ()
-78a7017305eb SELECT c.batch_id,
+4a53182e6c02 SELECT r.id,
+d14ec71523aa SELECT v.subject, v.detail, count(*) OVER ()
+91ea3443cf83 SELECT c.batch_id,
 7c4a4ddb689b SELECT r.id,
 82eea2a70326 SELECT r.id,
 b4ee06bc7a4a SELECT l.game_id::bigint,

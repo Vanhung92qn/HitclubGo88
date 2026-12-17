@@ -124,8 +124,9 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.maintenance_pass", "SELECT", true)]
     [InlineData("game.maintenance_pass", "INSERT", false)]
     [InlineData("game.maintenance_pass", "DELETE", false)]
-    // The house funds (V582): read the moves and write a waiting one column by column (below); never change or remove one, never read a
-    // fund or a round's commitment — the page's window is game.house_fund_admin (admin_board_reader).
+    // The house funds (V582, kept until step 4): read the moves and write a waiting one column by column (below); never change or remove
+    // one, never read a fund or a round's commitment — the windows are definer functions of admin_board_reader: game.house_fund_admin,
+    // and since V770 (no fund: the house pays MD5 out of its capital) the page's, game.taixiu_md5_admin.
     [InlineData("game.house_fund_move", "SELECT", true)]
     [InlineData("game.house_fund_move", "INSERT", false)]
     [InlineData("game.house_fund_move", "UPDATE", false)]

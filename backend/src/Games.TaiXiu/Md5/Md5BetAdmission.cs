@@ -38,9 +38,9 @@ public sealed record Md5Limits
 public readonly record struct Md5Book(long ReturnTai, long ReturnXiu, long Staked)
 {
     /// <summary>
-    /// What the house must hold above the stakes for the round to pay whichever side wins: <c>max(0, max(R_tài, R_xỉu) − S)</c>.
-    /// SYMMETRIC: it never asks which side the dice drawn at the open favour, so a refusal for the fund says nothing of the result — a
-    /// bet refused on one side and taken on the other would have told it.
+    /// What the house must hold above the stakes for the round to pay whichever side wins: <c>max(0, max(R_tài, R_xỉu) − S)</c> — what
+    /// each bet batch moves from the house's capital into the round's escrow. SYMMETRIC: it never asks which side the dice drawn at the
+    /// open favour.
     /// </summary>
     public long Exposure => Math.Max(0, checked(Math.Max(ReturnTai, ReturnXiu) - Staked));
 
@@ -66,13 +66,14 @@ public sealed record Md5Admission(IReadOnlyList<Md5BetDecision> Decisions, Md5Bo
 
 /// <summary>
 /// Which bets of a Tài Xỉu MD5 batch are taken — decided inside the batch's ledger transaction, on what it read under its locks: the
-/// round's state, the live logins, each player's side and stake so far, each player's main balance, the round's book and reserve, and
-/// the house fund's balance. Pure. In arrival order, each bet against what the bets before it left; a refused bet claims no side and
-/// spends nothing. An all-in stakes the main balance cut to the caps (the lead's N2): above them it is never refused. In order, a bet is
-/// refused when: the round takes no bets; the login is not the bettor's live one; an all-in finds the round cap leaving less than the
-/// minimum; it is below the round's minimum; the player holds the other side; it is above the bet cap; it takes the player above the
-/// round cap; the main balance cannot pay it; the fund cannot hold what it adds to the reserve (the reserve is the book's <see cref="Md5Book.Exposure"/>, and what
-/// a batch adds to it comes out of the fund in the same transaction — a release, when a bet lowers it, goes back).
+/// round's state, the live logins, each player's side and stake so far, each player's main balance, and the round's book and reserve.
+/// Pure. In arrival order, each bet against what the bets before it left; a refused bet claims no side and spends nothing. An all-in
+/// stakes the main balance cut to the caps (the lead's N2): above them it is never refused. In order, a bet is refused when: the round
+/// takes no bets; the login is not the bettor's live one; an all-in finds the round cap leaving less than the minimum; it is below the
+/// round's minimum; the player holds the other side; it is above the bet cap; it takes the player above the round cap; the main balance
+/// cannot pay it. Never for the house: the house pays out of its capital, which may go below zero (the owner, 2026-12-17: "cứ để như tài
+/// xỉu thường, không giới hạn") — the reserve each taken bet adds (the book's <see cref="Md5Book.Exposure"/>) comes out of it in the
+/// batch's own transaction, whatever it holds.
 /// </summary>
 public static class Md5BetAdmission
 {
@@ -83,7 +84,6 @@ public static class Md5BetAdmission
     /// <param name="balances">Each player's main balance, read under the transaction's lock.</param>
     /// <param name="book">The round's book before the batch.</param>
     /// <param name="reserve">What the round's escrow holds above its stakes before the batch: the book's exposure.</param>
-    /// <param name="fund">The house fund's balance, read under the transaction's lock.</param>
     public static Md5Admission Decide(
         IReadOnlyList<BetRequest> bets,
         bool bettingOpen,
@@ -94,8 +94,7 @@ public static class Md5BetAdmission
         IReadOnlyDictionary<long, long> staked,
         IReadOnlyDictionary<long, long> balances,
         Md5Book book,
-        long reserve,
-        long fund)
+        long reserve)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(limits);
@@ -103,7 +102,6 @@ public static class Md5BetAdmission
         ArgumentNullException.ThrowIfNull(sides);
         ArgumentNullException.ThrowIfNull(staked);
         ArgumentNullException.ThrowIfNull(balances);
-        ArgumentOutOfRangeException.ThrowIfNegative(fund);
         if (reserve != book.Exposure)
         {
             // The reserve the escrow holds is the book's exposure, batch after batch: anything else is a bug upstream, and nothing is
@@ -115,7 +113,6 @@ public static class Md5BetAdmission
         var chosen = new Dictionary<long, Side>(sides);
         var stakes = new Dictionary<long, long>(staked);
         var left = new Dictionary<long, long>();
-        var fundLeft = fund;
         foreach (var bet in bets)
         {
             var (amount, refusal) = Decide(bet);
@@ -193,16 +190,9 @@ public static class Md5BetAdmission
             }
 
             var next = book.With(bet.Side, amount);
-            var held = checked(next.Exposure - reserve);
-            if (held > fundLeft)
-            {
-                return (0, BetRefusal.FundExhausted);
-            }
-
             left[bet.PlayerId] = balance - amount;
             chosen[bet.PlayerId] = bet.Side;
             stakes[bet.PlayerId] = checked(already + amount);
-            fundLeft = checked(fundLeft - held);
             book = next;
             reserve = next.Exposure;
             return (amount, null);

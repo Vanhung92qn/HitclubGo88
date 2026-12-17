@@ -864,45 +864,37 @@ export async function getPortalGames(): Promise<Result<number[]>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// ---- House funds (V582; Tài Xỉu MD5): a house-banked game's fund, its live round and its moves. status: 0 waiting · 1 done · 2 refused ·
-// 3 stuck. A move is ASKED here and carried out by the worker; its answer comes back on the board (fundAfter when done, answer when
-// refused or stuck). round: the round on the table now, its md5 as the players saw it before the bets and the reserve its escrow holds
-// above the stakes — never its drawn dice. ----
-export interface HouseFundMove {
-  id: number
-  requestId: string
-  amount: number
-  requestedBy: string
-  note: string
-  requestedAt: string
-  status: number
-  fundAfter: number | null
-  answer: string | null
-  doneAt: string | null
+// ---- Tài Xỉu MD5's board (V770; the owner, 2026-12-17: the house pays MD5 out of its capital, no fund, no cap). round: the round on
+// the table now, its md5 as the players saw it before the bets, its book — what each side's winners would take (returnTai, returnXiu),
+// the reserve its escrow holds above the stakes — never its drawn dice. day / week: what the house won (stakes less payouts) over the
+// settled rounds since the start of the business day / of the seven business days to today. ----
+export interface Md5Totals {
+  rounds: number
+  staked: number
+  paid: number
+  net: number
 }
 
-export interface HouseFundBoard {
+export interface Md5Board {
   gameId: number
-  fund: number
-  round: { sid: number; status: number; opensAt: string; closesAt: string; md5: string; reserve: number } | null
-  moves: HouseFundMove[]
+  round: {
+    sid: number
+    status: number
+    opensAt: string
+    closesAt: string
+    md5: string
+    returnTai: number
+    returnXiu: number
+    reserve: number
+    staked: number
+  } | null
+  day: Md5Totals
+  week: Md5Totals
 }
 
-export async function getHouseFund(id: number): Promise<Result<HouseFundBoard>> {
-  const res = await fetch(`/api/admin/games/${id}/house-fund`, { headers: { Accept: 'application/json' } })
-  return res.ok ? { ok: true, value: (await res.json()) as HouseFundBoard } : { ok: false, error: await errorCode(res), status: res.status }
-}
-
-/** Asks a move: + fills the fund from the house's capital, − empties it into it. Always a step-up (B6): the dialog asks a code, then the same
- *  request — its requestId — goes again. The same requestId is the same move; with another amount or note, request_conflict (409). Errors:
- *  bad_amount, bad_note (400), forbidden (403, not a superadmin), not_found (404, a game this portal does not serve). */
-export async function moveHouseFund(id: number, requestId: string, amount: number, note: string): Promise<Result<{ id: number }>> {
-  const res = await guarded(`/api/admin/games/${id}/house-fund/moves`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ requestId, amount, note }),
-  })
-  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+export async function getTaiXiuMd5Board(id: number): Promise<Result<Md5Board>> {
+  const res = await fetch(`/api/admin/games/${id}/taixiu-md5`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Md5Board } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // Auto thua (auto-lose, standing per game): a page of its own, apart from chỉnh cầu. A 0–100 dial: the % of rounds the

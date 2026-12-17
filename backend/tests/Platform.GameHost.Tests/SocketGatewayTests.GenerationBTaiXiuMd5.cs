@@ -5,13 +5,12 @@ using Games.TaiXiu;
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.Infrastructure.Games;
-using Platform.Infrastructure.Games.HouseFund;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.TaiXiu;
 
@@ -20,7 +19,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Tài Xỉu MD5 (2100) on a generation-B host, on the real database (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2-§7; the lane's step M3b):
 /// framed as its client writes and reads them — <c>["6","MiniGame","taixiuKCBPlugin",{…}]</c>, 2009's <c>sid</c> and <c>aid</c> as strings
-/// (TXR:61-67) —, its game's switch opened and its fund filled before the host starts, as the operator would. The round's md5 shows
+/// (TXR:61-67) —, its game's switch opened before the host starts, as the operator would. The house pays it out of its capital (the
+/// owner, 2026-12-17): no fund to fill, no bet refused for the house. The round's md5 shows
 /// before its bets, its <c>rs</c> after its close and hashes to it; each zone's 2006 says what its player gets back, and the
 /// settlement pays exactly that, once — after one that failed too. Nothing of a live round's result is told (§6). Sunwin's host has none
 /// of it.
@@ -32,7 +32,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task A_tai_xiu_md5_round_shows_its_md5_before_the_bets_its_rs_after_and_pays_each_player_once_what_its_2006_said()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000);
+        await using var host = await Md5HostAsync();
         await host.StartBusAsync();
         var round = await OpenMd5RoundAsync(host);
         var narrator = host.Services.GetRequiredKeyedService<TaiXiuNarrator>(TaiXiuMd5Game.GameId);
@@ -154,13 +154,13 @@ public sealed partial class SocketGatewayTests
     /// <summary>
     /// The refusals of 2002 only this game has, through the socket, in the words the lead approved on 2026-12-14 (M3b) — the caps named with
     /// the round's own, here 2,000 a bet and 3,000 a round —, and an all-in above the caps taken at them (the lead's N2): 2002's <c>b</c> is
-    /// what the player stakes on the side, cut (TXM:1464-1486). Its fund 2,000: a bet of 2,000 on Tài holds 1,960 of it.
+    /// what the player stakes on the side, cut (TXM:1464-1486). Nothing else refuses a bet for the house: one side alone up to the caps is
+    /// taken, whatever reserve it needs.
     /// </summary>
     [Fact]
-    public async Task A_tai_xiu_md5_bet_above_a_cap_or_past_its_fund_is_refused_in_the_approved_words_and_an_all_in_is_taken_at_the_caps()
+    public async Task A_tai_xiu_md5_bet_above_a_cap_is_refused_in_the_approved_words_and_an_all_in_is_taken_at_the_caps()
     {
-        await using var host = await Md5HostAsync(
-            fund: 2_000, new Dictionary<string, string> { [TaiXiuMd5Options.BetCapKey] = "2000", [TaiXiuMd5Options.RoundCapKey] = "3000" });
+        await using var host = await Md5HostAsync(new Dictionary<string, string> { [TaiXiuMd5Options.BetCapKey] = "2000", [TaiXiuMd5Options.RoundCapKey] = "3000" });
         await host.StartBusAsync();
         var round = await OpenMd5RoundAsync(host);
         var tai = await host.SignUpAsync("md5cap01", "md5capshow1");
@@ -172,9 +172,9 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(mini, Md5Bet(round.Sid, 2_000, eid: 1));
         Assert.Equal("""[5,{"cmd":2002,"bs":[{"eid":1,"b":2000}]}]""", await ReceiveTextAsync(mini));
         Assert.Equal("Tổng cược mỗi phiên tối đa là 3.000.", await Md5RefusalAsync(mini, round.Sid, 1_001, eid: 1));
-        // 1,000 more on Tài would hold 980 more of the fund, which has 40 left.
-        Assert.Equal(
-            "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.", await Md5RefusalAsync(mini, round.Sid, 1_000, eid: 1));
+        // 1,000 more on Tài, nothing on Xỉu yet: taken (before 2026-12-17 the fund refused it).
+        await SendTextAsync(mini, Md5Bet(round.Sid, 1_000, eid: 1));
+        Assert.Equal("""[5,{"cmd":2002,"bs":[{"eid":1,"b":3000}]}]""", await ReceiveTextAsync(mini));
         await SendTextAsync(mini, Md5Text(2002, $$""" "b":1000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":"true" """));
         Assert.Equal("Bet không hợp lệ!", ErrorWords(await ReceiveTextAsync(mini)));
 
@@ -187,8 +187,63 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("Tổng cược mỗi phiên tối đa là 3.000.", await Md5RefusalAsync(other, round.Sid, grant - 3_000, eid: 2, allIn: true));
         Assert.Equal(grant - 3_000, (await LedgerBalancesAsync(host, xiu.PlayerId)).Gold);
         Assert.Equal(
-            "2000,2000,1000",
+            "2000,1000,2000,1000",
             await host.Db.ScalarAsync<string>($"SELECT string_agg(amount::text, ',' ORDER BY id) FROM game.bet WHERE round_id = {round.Id}"));
+    }
+
+    /// <summary>
+    /// A bet of 500,000,000 on Tài with nothing on Xỉu (the owner, 2026-12-17: the house pays MD5 out of its capital, with no cap), through
+    /// the JSON wire end to end: its 2002 and the card socket's 317; the reserve, 490,000,000, out of the house's capital into the round's
+    /// escrow; the round set to Tài, its 2006's <c>wm</c> 990,000,000; the settlement's 317, and the house's capital down by what the
+    /// player won — and the game's fund never moved.
+    /// </summary>
+    [Fact]
+    public async Task A_tai_xiu_md5_bet_of_500_million_on_one_side_alone_is_taken_and_its_win_paid_out_of_the_houses_capital()
+    {
+        await using var host = await Md5HostAsync(LeversOn);
+        await host.StartBusAsync();
+        var round = await OpenMd5RoundAsync(host);
+        var set = new Dice(6, 6, 5);
+        await using (var insert = host.Db.Admin.CreateCommand(
+            $"INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES ({TaiXiuMd5Game.GameId}, {set.First}, {set.Second}, {set.Third}, 'admin:tester')"))
+        {
+            await insert.ExecuteNonQueryAsync(Ct);
+        }
+
+        var tai = await host.SignUpAsync("md5big01", "md5bigshow1");
+        await GiveFromTheHouseAsync(host, tai.PlayerId, 500_000_000);
+        using var taiCard = await GenerationBCardAsync(host, tai);
+        await using var consumer = await host.StartLedgerConsumerAsync();
+        using var mini = await GenerationBMiniAsync(host, tai);
+        await SendTextAsync(mini, Md5Text(2000));
+        Assert.Equal(2000, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["cmd"]!.GetValue<long>());
+        var before = (await LedgerBalancesAsync(host, tai.PlayerId)).Gold;
+
+        await SendTextAsync(mini, Md5Bet(round.Sid, 500_000_000, eid: 1));
+        Assert.Equal("""[5,{"cmd":2002,"bs":[{"eid":1,"b":500000000}]}]""", await ReceiveTextAsync(mini));
+        Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), await ReceiveTextAsync(taiCard));
+        Assert.Equal(before - 500_000_000, (await LedgerBalancesAsync(host, tai.PlayerId)).Gold);
+        // ⌊1.98 × 500,000,000⌋ − 500,000,000: out of the house's capital, into the escrow beside the stake.
+        Assert.Equal(-490_000_000, await CapitalMovedByAsync(host, round.Id));
+        Assert.Equal(990_000_000, await host.Db.ScalarAsync<long>(
+            $"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.RoundEscrow} AND owner_id = {round.Id}"));
+
+        var clock = Stopwatch.StartNew();
+        var playing = PlayOutAsync(host, round);
+        var close = await Md5CloseAsync(mini);
+        var played = await playing;
+        Assert.Equal(set, played.Dice);
+        Assert.Equal(990_000_000, Returned(close));
+
+        var pushed = await ReceiveTextAtAsync(taiCard, clock, TimeSpan.FromSeconds(60));
+        Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), pushed.Frame);
+        Assert.Equal(before + 490_000_000, (await LedgerBalancesAsync(host, tai.PlayerId)).Gold);
+        // The house lost what the player won: its capital's net over the round's transactions.
+        Assert.Equal(-490_000_000, await CapitalMovedByAsync(host, round.Id));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>(
+            $"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.RoundEscrow} AND owner_id = {round.Id}"));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>(
+            "SELECT count(*) FROM ledger.entry AS e JOIN game.house_fund AS f ON f.account_id = e.account_id"));
     }
 
     /// <summary>
@@ -199,7 +254,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task A_tai_xiu_md5_round_steered_by_a_set_result_shows_the_dice_set_and_an_rs_that_no_longer_hashes_to_its_md5()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000, LeversOn);
+        await using var host = await Md5HostAsync(LeversOn);
         await host.StartBusAsync();
         var round = await OpenMd5RoundAsync(host);
         var commitment = await Md5CommitmentAsync(host, round.Id);
@@ -236,7 +291,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task A_tai_xiu_md5_settlement_that_failed_once_pays_the_next_time_exactly_what_the_2006_said_once()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000);
+        await using var host = await Md5HostAsync();
         await host.StartBusAsync();
         var round = await OpenMd5RoundAsync(host);
         var tai = await host.SignUpAsync("md5fail01", "md5failshow1");
@@ -290,7 +345,7 @@ public sealed partial class SocketGatewayTests
     [Fact]
     public async Task One_socket_watches_tai_xiu_100_and_md5_apart_and_2001_stops_md5_alone()
     {
-        await using var host = await Md5HostAsync(fund: 1_000_000_000);
+        await using var host = await Md5HostAsync();
         await OpenTaiXiuRoundAsync(host);
         await OpenMd5RoundAsync(host);
         var classic = host.Services.GetRequiredService<TaiXiuNarrator>();
@@ -339,27 +394,36 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// A generation-B host with Tài Xỉu MD5's switch opened and <paramref name="fund"/> moved into its fund — both before the host starts:
-    /// its driver opens a round at once.
+    /// A generation-B host with Tài Xỉu MD5's switch opened before the host starts: its driver opens a round at once. Nothing else: the
+    /// house pays the game out of its capital (the owner, 2026-12-17), which needs no filling.
     /// </summary>
-    private async Task<GameHostOverDatabase> Md5HostAsync(long fund, IReadOnlyDictionary<string, string>? settings = null)
+    private async Task<GameHostOverDatabase> Md5HostAsync(IReadOnlyDictionary<string, string>? settings = null)
     {
         var host = await GenerationBHostAsync(settings: settings);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuMd5Game.GameId, open: true, "the tests", "open for the tests", Ct));
-        long move;
-        await using (var insert = host.Db.Admin.CreateCommand(
-            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES ($1, $2, 'admin:tester', 'md5 tests', gen_random_uuid()) RETURNING id"))
-        {
-            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuMd5Game.GameId });
-            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = fund });
-            move = (long)(await insert.ExecuteScalarAsync(Ct))!;
-        }
-
-        var moved = await new HouseFundStore(host.Db.App, host.Db.Ledger, NullLogger<HouseFundStore>.Instance)
-            .MoveAsync(new HouseFundMove(move, TaiXiuMd5Game.GameId, fund), Ct);
-        Assert.IsType<HouseFundMoveOutcome.Done>(moved);
         return host;
     }
+
+    /// <summary><paramref name="amount"/> more on the player's main account, out of the house's capital, in one transfer.</summary>
+    private static async Task GiveFromTheHouseAsync(GameHostOverDatabase host, long playerId, long amount)
+    {
+        var main = await host.Db.Ledger.EnsureAccountAsync(AccountKind.PlayerMain, playerId, Ct);
+        var house = await host.Db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+        await host.Db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From($"test:md5-give:{playerId}"), TransactionKind.Transfer, [new Posting(main, amount), new Posting(house, -amount)]),
+            Ct);
+    }
+
+    /// <summary>What the round's own transactions (reference: the round) moved the house's capital by, all told.</summary>
+    private static Task<long> CapitalMovedByAsync(GameHostOverDatabase host, long roundId) =>
+        host.Db.ScalarAsync<long>(
+            $"""
+            SELECT coalesce(sum(e.amount), 0)::bigint
+              FROM ledger.transaction AS t
+              JOIN ledger.entry AS e ON e.transaction_id = t.id
+              JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {(short)AccountKind.HouseCapital}
+             WHERE t.reference_kind = {(short)LedgerReferenceKind.GameRound} AND t.reference_id = {roundId}
+            """);
 
     /// <summary>The round MD5's driver opened when the host started, once the host's view of the game reads it.</summary>
     private static async Task<RoundRecord> OpenMd5RoundAsync(GameHostOverDatabase host)

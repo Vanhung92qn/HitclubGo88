@@ -9,7 +9,6 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
-using Platform.Infrastructure.Games.HouseFund;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -78,18 +77,19 @@ public interface ITaiXiuMd5Commitments
 /// database. The close shows the dice drawn, unless an admin lever steers them: a set result, then auto-lose (the owner, 2026-12-14:
 /// both act on the round being closed, and the <c>rs</c> then no longer hashes to the md5 — accepted).</item>
 /// <item>The house takes every side (<see cref="Md5Settlement"/>): no balancing, no rake; a winning bet returns ⌊1.98 × stake⌋.</item>
-/// <item>The house's money is a fund of the game's own (<see cref="AccountKind.HouseFund"/>), never below zero. Each bet batch moves into
-/// the round's escrow, beside its stakes, what the winners could take above them — the book's exposure (<see cref="Md5Book"/>) — out of
-/// the fund, in the batch's own ledger transaction; a bet the fund cannot cover is refused (<see cref="BetRefusal.FundExhausted"/>). So
-/// the escrow always holds what any result pays, and the settlement gives the fund the rest: the stakes and the reserve less the
-/// winners' returns.</item>
+/// <item>The house pays out of its capital (<see cref="AccountKind.HouseCapital"/>, allowed below zero), with no limit: no bet is ever
+/// refused for the house (the owner, 2026-12-17: "cứ để như tài xỉu thường, không giới hạn"; until then a fund of the game's own,
+/// <see cref="AccountKind.HouseFund"/>, which V770 leaves untouched for step 4). Each bet batch moves into the round's escrow, beside its
+/// stakes, what the winners could take above them — the book's exposure (<see cref="Md5Book"/>) — out of the capital, in the batch's own
+/// ledger transaction. So the escrow always holds what any result pays, and the settlement gives the capital the rest: the stakes and the
+/// reserve less the winners' returns.</item>
 /// <item>Caps of a bet and of a player's round (<see cref="Md5Limits"/>), copied into the commitment at the open; an all-in stakes the
 /// main balance its batch reads under lock (<see cref="BetRequest.AllIn"/>).</item>
 /// </list>
 /// Its own keys (<c>tx:md5-bet:</c>, <c>tx:md5-settle:</c>, <c>tx:md5-void:</c>): a round of this game is never paid under the balanced
 /// store's keys, nor one of the balanced game under these.
 /// </summary>
-/// <param name="gameId">The game whose rounds these are, house-banked: its fund is in game.house_fund (the store stops without one).</param>
+/// <param name="gameId">The game whose rounds these are, house-banked (game.house_fund names it: what the reconciliation reads).</param>
 /// <param name="limits">The caps a round opened here is given.</param>
 /// <param name="configuration">The settings the host runs with: the admin's levers read their lab gate from them. Null: no lever acts.</param>
 /// <param name="random">What the open draws the dice and the key from: the operating system's cryptographic source unless a test passes its own.</param>
@@ -597,13 +597,13 @@ public sealed class TaiXiuMd5RoundStore(
 
     /// <summary>
     /// Settles a closed round (2 → 3) in ONE ledger transaction, as the family's settlement does (<see cref="TaiXiuRoundStore.SettleAsync"/>:
-    /// the same answers, the same time condition), paying the outcome stored at the close: each player's payout, and the fund the rest of
-    /// what the escrow holds — the stakes and the reserve, less the payouts.
+    /// the same answers, the same time condition), paying the outcome stored at the close: each player's payout, and the house's capital
+    /// the rest of what the escrow holds — the stakes and the reserve, less the payouts.
     /// </summary>
     public Task<bool> SettleAsync(TaiXiuLease lease, long roundId, TimeSpan after, CancellationToken cancellationToken) =>
         PayOutAsync(lease, roundId, settle: true, after, cancellationToken);
 
-    /// <summary>Refunds every stake of a frozen round (5 → 4) in ONE ledger transaction, and gives the fund its reserve back.</summary>
+    /// <summary>Refunds every stake of a frozen round (5 → 4) in ONE ledger transaction, and gives the house's capital its reserve back.</summary>
     public Task<bool> VoidAsync(TaiXiuLease lease, long roundId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, roundId, settle: false, TimeSpan.Zero, cancellationToken);
 
@@ -670,7 +670,7 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         var escrow = await ledger.EnsureAccountAsync(AccountKind.RoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
-        var fund = await HouseFundStore.FundOfAsync(dataSource, gameId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
         var round = roundId.ToString(CultureInfo.InvariantCulture);
         var key = IdempotencyKey.From($"tx:md5-{(settle ? "settle" : "void")}:{round}");
         var intent = $"taixiu md5 round {round} {(settle ? "settle" : "void")}";
@@ -682,7 +682,7 @@ public sealed class TaiXiuMd5RoundStore(
                     settle ? TransactionKind.Settle : TransactionKind.VoidRefund,
                     new LedgerReference(LedgerReferenceKind.GameRound, roundId),
                     intent,
-                    mains.Values.Append(escrow).Append(fund).ToList(),
+                    mains.Values.Append(escrow).Append(house).ToList(),
                     async (context, balances, ct) =>
                     {
                         await using (var command = context.CreateCommand(transition))
@@ -721,7 +721,7 @@ public sealed class TaiXiuMd5RoundStore(
                                 : throw new EscrowMismatchException(roundId, "the round has no commitment to read its reserve from");
                         }
 
-                        return PayOutPostings(roundId, settle, positions, mains, escrow, fund, reserve, balances);
+                        return PayOutPostings(roundId, settle, positions, mains, escrow, house, reserve, balances);
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -774,6 +774,7 @@ public sealed class TaiXiuMd5RoundStore(
 
     /// <param name="positions">The round's positions as read inside the transaction, after its transition.</param>
     /// <param name="mains">The main accounts the transaction locked: those of the players seen before it began.</param>
+    /// <param name="house">The house's capital: what the escrow holds that the players do not take goes back to it.</param>
     /// <param name="reserve">What the round's escrow holds above its stakes, as its last batch left it.</param>
     private static List<Posting> PayOutPostings(
         long roundId,
@@ -781,7 +782,7 @@ public sealed class TaiXiuMd5RoundStore(
         IReadOnlyList<PositionRecord> positions,
         IReadOnlyDictionary<long, AccountId> mains,
         AccountId escrow,
-        AccountId fund,
+        AccountId house,
         long reserve,
         IReadOnlyDictionary<AccountId, long> balances)
     {
@@ -817,21 +818,21 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         // The brake (CLAUDE.md rule 16): the escrow holds every stake and the reserve — no more, no less — and pays no more than that.
-        // Whatever it holds that the players do not take goes back to the fund: on a void, the reserve.
+        // Whatever it holds that the players do not take goes back to the house's capital: on a void, the reserve.
         var held = checked(stakes + reserve);
         if (balances[escrow] != held)
         {
             throw new EscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {stakes} staked and {reserve} reserved");
         }
 
-        var toFund = held - paid;
-        if (toFund < 0)
+        var toHouse = held - paid;
+        if (toHouse < 0)
         {
             throw new EscrowMismatchException(roundId, $"the outcome pays {paid}, more than the {held} the escrow holds");
         }
 
         postings.Add(new Posting(escrow, -held));
-        postings.Add(new Posting(fund, toFund));
+        postings.Add(new Posting(house, toHouse));
         return postings;
     }
 
@@ -842,9 +843,10 @@ public sealed class TaiXiuMd5RoundStore(
     /// <summary>
     /// Posts a batch of bets as ONE ledger transaction, as the family's does (<see cref="TaiXiuRoundStore.PostBetBatchAsync"/>: the round
     /// read FOR SHARE and taking bets on the database's clock, the logins live and their bettors' own, the same rows written), decided
-    /// by <see cref="Md5BetAdmission"/> on what the transaction read under its locks — the players' main accounts, the round's escrow and
-    /// the game's fund — with the round's book, locked in its commitment. What the batch adds to the reserve moves from the fund to the
-    /// escrow in the same transaction (what it releases goes back). Resend a batch whose outcome was not known with the SAME
+    /// by <see cref="Md5BetAdmission"/> on what the transaction read under its locks — the players' main accounts and the round's escrow —
+    /// with the round's book, locked in its commitment. What the batch adds to the reserve moves from the house's capital to the escrow in
+    /// the same transaction (what it releases goes back): the capital is locked with the others, last of all (the singletons hold the
+    /// highest ids, V002), whatever it holds — it decides nothing. Resend a batch whose outcome was not known with the SAME
     /// <see cref="BetBatch.Key"/>: what the first attempt applied is read back. A batch that takes nothing applies nothing, and its key
     /// stays unused.
     /// </summary>
@@ -864,7 +866,7 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         var escrow = await ledger.EnsureAccountAsync(AccountKind.RoundEscrow, batch.RoundId, cancellationToken).ConfigureAwait(false);
-        var fund = await HouseFundStore.FundOfAsync(dataSource, gameId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
         var playerOfAccount = mains.ToDictionary(m => m.Value, m => m.Key);
         var key = IdempotencyKey.From($"tx:md5-bet:{batch.RoundId.ToString(CultureInfo.InvariantCulture)}:{batch.Key}");
         var now = time.GetUtcNow();
@@ -877,12 +879,12 @@ public sealed class TaiXiuMd5RoundStore(
                     TransactionKind.Bet,
                     new LedgerReference(LedgerReferenceKind.GameRound, batch.RoundId),
                     BatchIntent(batch),
-                    mains.Values.Append(escrow).Append(fund).ToList(),
+                    mains.Values.Append(escrow).Append(house).ToList(),
                     async (context, balances, ct) =>
                     {
                         // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
                         decided = null;
-                        var (postings, outcome) = await TakeBetsAsync(context, batch, now, escrow, fund, playerOfAccount, balances, ct).ConfigureAwait(false);
+                        var (postings, outcome) = await TakeBetsAsync(context, batch, now, escrow, house, playerOfAccount, balances, ct).ConfigureAwait(false);
                         decided = outcome;
                         return postings;
                     },
@@ -904,7 +906,7 @@ public sealed class TaiXiuMd5RoundStore(
         BetBatch batch,
         DateTimeOffset now,
         AccountId escrow,
-        AccountId fund,
+        AccountId house,
         Dictionary<AccountId, long> playerOfAccount,
         IReadOnlyDictionary<AccountId, long> balances,
         CancellationToken cancellationToken)
@@ -993,10 +995,10 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         var playerBalances = balances
-            .Where(b => b.Key != escrow && b.Key != fund)
+            .Where(b => b.Key != escrow && b.Key != house)
             .ToDictionary(b => playerOfAccount[b.Key], b => b.Value);
         var admission = Md5BetAdmission.Decide(
-            batch.Bets, open, minimumStake, caps, live, sides, staked, playerBalances, book, reserve, balances[fund]);
+            batch.Bets, open, minimumStake, caps, live, sides, staked, playerBalances, book, reserve);
         var taken = admission.Decisions.Where(d => d.Accepted).ToList();
         var refused = admission.Decisions.Where(d => !d.Accepted).ToDictionary(d => d.Request.RequestId, d => d.Refusal);
         if (taken.Count == 0)
@@ -1097,7 +1099,7 @@ public sealed class TaiXiuMd5RoundStore(
             d => d.Request.RequestId,
             d => new BetReceipt(stakes[d.Request.PlayerId], totals[d.Request.Side].Stake, totals[d.Request.Side].Players));
 
-        // The escrow takes the stakes and what the reserve grew by, out of the fund (a reserve that shrank gives the fund back). Its
+        // The escrow takes the stakes and what the reserve grew by, out of the house's capital (a reserve that shrank gives it back). Its
         // balance stays the stakes and the reserve: max(S, max(R_tài, R_xỉu)), which no bet lowers.
         var released = checked(reserve - admission.Reserve);
         var staking = byPlayer.Sum(p => p.Stake);
@@ -1105,7 +1107,7 @@ public sealed class TaiXiuMd5RoundStore(
         var postings = byPlayer
             .Select(p => new Posting(mainOf[p.Player], -p.Stake))
             .Append(new Posting(escrow, checked(staking - released)))
-            .Append(new Posting(fund, released))
+            .Append(new Posting(house, released))
             .ToList();
         return (postings, new BetBatchOutcome(receipts, refused));
     }

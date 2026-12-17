@@ -74,7 +74,7 @@ app.MapAdminTelegramBotEndpoints();
 app.MapAdminMaintenanceEndpoints();
 app.MapAdminServerEndpoints();
 app.MapAdminPortalGameEndpoints();
-app.MapAdminHouseFundEndpoints();
+app.MapAdminTaiXiuMd5Endpoints();
 app.MapAdminOpsAlertEndpoints();
 app.MapAdminBackgroundTaskEndpoints();
 app.MapAdminAuditEndpoints();

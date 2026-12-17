@@ -18,7 +18,8 @@ namespace Platform.Ledger.Tests.TaiXiu;
 
 /// <summary>
 /// One database with Tài Xỉu MD5's store over it (2100), as the runtime role: the family's world for its players and its clock moves
-/// (<see cref="TaiXiuWorld"/>), the game's switch opened, its fund filled through a move like the admin's.
+/// (<see cref="TaiXiuWorld"/>), the game's switch opened. The house pays the game out of its capital (the owner, 2026-12-17): nothing to
+/// fill. The game's fund and its moves stay until step 4 drops them, and so do their helpers here.
 /// </summary>
 internal sealed class TaiXiuMd5World
 {
@@ -52,15 +53,10 @@ internal sealed class TaiXiuMd5World
 
     public HouseFundStore Funds { get; }
 
-    /// <summary>The game's switch opened, as the operator opens it; a fund of <paramref name="fund"/> moved in from the house's capital.</summary>
-    public async Task<TaiXiuLease> StartAsync(long fund, CancellationToken cancellationToken = default)
+    /// <summary>The game's switch opened, as the operator opens it, and the lease taken.</summary>
+    public async Task<TaiXiuLease> StartAsync(CancellationToken cancellationToken = default)
     {
         await AdminAsync($"UPDATE game.game_switch SET open = true WHERE game_id = {GameId}", cancellationToken);
-        if (fund != 0)
-        {
-            await MoveAsync(fund, cancellationToken);
-        }
-
         return await Store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
             ?? throw new InvalidOperationException("The lease is held elsewhere.");
     }
@@ -102,6 +98,28 @@ internal sealed class TaiXiuMd5World
 
     public async Task<long> FundAsync(CancellationToken cancellationToken = default) =>
         await Db.Ledger.GetBalanceAsync(await FundAccountAsync(cancellationToken), cancellationToken);
+
+    /// <summary>The house's capital: one account, a singleton (V002), which may go below zero.</summary>
+    public Task<AccountId> CapitalAccountAsync(CancellationToken cancellationToken = default) =>
+        Db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken);
+
+    public async Task<long> CapitalAsync(CancellationToken cancellationToken = default) =>
+        await Db.Ledger.GetBalanceAsync(await CapitalAccountAsync(cancellationToken), cancellationToken);
+
+    /// <summary>What the round's own transactions (reference: the round) moved the house's capital by, all told.</summary>
+    public Task<long> CapitalMovedByAsync(long roundId) =>
+        Db.ScalarAsync<long>(
+            $"""
+            SELECT coalesce(sum(e.amount), 0)::bigint
+              FROM ledger.transaction AS t
+              JOIN ledger.entry AS e ON e.transaction_id = t.id
+              JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {(short)AccountKind.HouseCapital}
+             WHERE t.reference_kind = {(short)LedgerReferenceKind.GameRound} AND t.reference_id = {roundId}
+            """);
+
+    /// <summary>The entries the game's fund ever had: none since the house pays out of its capital, but for a move's.</summary>
+    public Task<long> FundEntriesAsync() =>
+        Db.ScalarAsync<long>("SELECT count(*) FROM ledger.entry AS e JOIN game.house_fund AS f ON f.account_id = e.account_id");
 
     public Task<long?> EscrowAsync(long roundId, CancellationToken cancellationToken = default) => Family.EscrowAsync(roundId, cancellationToken);
 

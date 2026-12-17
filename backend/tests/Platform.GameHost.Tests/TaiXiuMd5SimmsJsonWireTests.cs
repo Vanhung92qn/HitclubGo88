@@ -219,15 +219,17 @@ public sealed class TaiXiuMd5SimmsJsonWireTests
     }
 
     /// <summary>
-    /// The three refusals only Tài Xỉu MD5 has, in the words the lead approved on 2026-12-14 (M3b), the caps named with the round's own in
-    /// vi-VN — at the default caps, the approved strings to the character —, in the MD5 window's error frame.
+    /// The two refusals only Tài Xỉu MD5 has, in the words the lead approved on 2026-12-14 (M3b), the caps named with the round's own in
+    /// vi-VN — at the default caps, the approved strings to the character —, in the MD5 window's error frame. The third, the fund's
+    /// ("Phiên này đã đạt hạn mức nhận cược…"), is gone with the fund (the owner, 2026-12-17): the house pays out of its capital.
     /// </summary>
     [Fact]
     public void The_md5_refusals_read_as_the_lead_approved_them_with_the_rounds_caps()
     {
         var caps = new Md5Limits(500_000_000, 1_000_000_000);
-        Assert.Equal(
-            "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.", TaiXiuMessages.For(BetRefusal.FundExhausted, 1_000, caps));
+        // FundExhausted (8) is gone, and its number is never reused: an old frame's 8 cannot come to mean another refusal.
+        Assert.DoesNotContain("FundExhausted", Enum.GetNames<BetRefusal>());
+        Assert.False(Enum.IsDefined((BetRefusal)8));
         Assert.Equal("Mức cược tối đa mỗi lần đặt là 500.000.000.", TaiXiuMessages.For(BetRefusal.AboveBetCap, 1_000, caps));
         Assert.Equal("Tổng cược mỗi phiên tối đa là 1.000.000.000.", TaiXiuMessages.For(BetRefusal.AboveRoundCap, 1_000, caps));
         Assert.Equal("Mức cược tối đa mỗi lần đặt là 2.000.", TaiXiuMessages.For(BetRefusal.AboveBetCap, 1_000, new Md5Limits(2_000, 3_000)));

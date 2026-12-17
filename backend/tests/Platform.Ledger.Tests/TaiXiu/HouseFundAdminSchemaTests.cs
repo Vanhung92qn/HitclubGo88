@@ -17,6 +17,9 @@ public sealed class HouseFundAdminSchemaTests(PostgresFixture fixture)
     /// <summary>V581, the house funds without the admin's key.</summary>
     private const string V581 = "20261214053000_TaiXiuMd5";
 
+    /// <summary>V582, the admin's key: where the test of what it does to the moves already written ends (V770 stops on a move waiting).</summary>
+    private const string V582 = "20261215090000_HouseFundAdmin";
+
     private const short Md5Game = TaiXiuMd5World.GameId;
 
     /// <summary>A game made house-banked here only, beside 2100, to show the window keeps to its game.</summary>
@@ -92,7 +95,8 @@ public sealed class HouseFundAdminSchemaTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         var world = new TaiXiuMd5World(db);
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
+        Assert.IsType<HouseFundMoveOutcome.Done>(await world.MoveAsync(10_000_000, Ct));
         var player = await world.Family.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(player, Side.Tai, 10_000)), Ct);
@@ -120,7 +124,8 @@ public sealed class HouseFundAdminSchemaTests(PostgresFixture fixture)
 
         var board = await BoardAsync(backoffice, Md5Game);
         Assert.Equal((2100, await world.FundAsync(Ct)), ((int)board["gameId"]!, (long)board["fund"]!));
-        Assert.Equal(10_000_000L - 9_800L, (long)board["fund"]!);
+        // The reserve is the house's capital's since V770: the fund holds what its move brought, untouched by the round.
+        Assert.Equal(10_000_000L, (long)board["fund"]!);
         var live = board["round"]!.AsObject();
         Assert.Equal((round.Sid, md5, 9_800L, 1), ((long)live["sid"]!, (string)live["md5"]!, (long)live["reserve"]!, (int)live["status"]!));
         Assert.Equal("closesAt,md5,opensAt,reserve,sid,status", string.Join(',', live.Select(field => field.Key).Order(StringComparer.Ordinal)));
@@ -187,7 +192,8 @@ public sealed class HouseFundAdminSchemaTests(PostgresFixture fixture)
                 var keyless = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
                     owner, "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (2100, 1, 'admin:owner01', 'x')"));
                 Assert.Equal(PostgresErrorCodes.NotNullViolation, keyless.SqlState);
-            });
+            },
+            V582);
     }
 
     private static async Task<long> WriteMoveAsync(TestDatabase db, short gameId, long amount)

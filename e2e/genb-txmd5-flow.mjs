@@ -9,13 +9,14 @@
 //      labels (LobbyViewController.mapSingleJackPotLobby vgmn_1010, vgmn_1011) show the money TaiXiuMD5Data holds
 //   2. the mini game menu, then its MD5 button: 2000 sent to taixiuKCBPlugin and answered; the window shown; its jackpot frame
 //      (Main/borderTabble/nodeSkeleton/NodeJackpot) off — the prefab's own (§3.8)
-//   3. the fund at 0, a round taking bets: Tài, the 10K chip, "Đặt cược": 2002 sent, refused (c:2001), the window shows the lead's words for
-//      it (§3.9); the ledger unchanged
-//   4. the bet button's lock (§2: isWaitingBetReponse is let go only by an accepted 2002): a press 1 s after sends nothing; a press past 3 s
+//   3. a round taking bets, 15 s or more left: a bet of 10,000 on Tài through the window, the md5 it shows = the round's: 2002, "Đặt cược
+//      thành công!", the ledger down by it and the lobby's label with it (cmd 317) — no fund to refuse it since V770 (the house pays out of
+//      its capital, 17/12)
+//   4. Xỉu, the 10K chip, "Đặt cược" in the same round: 2002 sent, refused (c:2001), the window shows the words for the other side (§3.9);
+//      the ledger unchanged
+//   5. the bet button's lock (§2: isWaitingBetReponse is let go only by an accepted 2002): a press 1 s after sends nothing; a press past 3 s
 //      sends the bet again
-//   5. a move of the fund written waiting (as the admin's page, M4): the worker's pass carries it out
-//   6. a bet of 10,000 on Tài through the window, the md5 it shows = the round's: 2002, "Đặt cược thành công!", the ledger down by it and the
-//      lobby's label with it (cmd 317)
+//   6. (gone since V770: the fund filled by a move)
 //   7. the round's result (2006, or the fresh snapshot gS 3 of a narrator that saw the close late), then its settlement: the ledger =
 //      before − 10,000 + wm, the label with it
 //   7b. Hitclub alone (its soi cầu, configLobby.json soiCauData 101; Go88's lobby has none): a 10000 whose row 101 ends with the round's
@@ -50,8 +51,8 @@ cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 const GAME = 2100;
 const STAKE = 10_000;
-const FUND = 10_000_000_000;
-const FUND_EXHAUSTED = 'Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.';
+// The words for a bet on the side the player did not bet this round (TaiXiuMessages.OtherSide, HOP-DONG-TAI-XIU-MD5.md §3.9).
+const OTHER_SIDE = 'Mỗi phiên chỉ được đặt một cửa.';
 const WINDOW = 'MiniGameNode/TopUI/TaiXiuMD5';
 const JACKPOT = 'Main/borderTabble/nodeSkeleton/NodeJackpot';
 const NAME = /^[a-z0-9]{6,20}$/;
@@ -64,7 +65,6 @@ function query(statement) {
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
-const fund = () => Number(query(`SELECT a.balance FROM game.house_fund AS f JOIN ledger.account AS a ON a.id = f.account_id WHERE f.game_id = ${GAME}`));
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
 function worker(args) {
   const run = spawnSync('dotnet', [cfg.workerDll, ...args], {
@@ -311,12 +311,13 @@ async function openMd5(page, label) {
 // A round taking bets with at least `seconds` left, as the window counts.
 const bettingRound = (page, seconds) => until(() => ev(page, (s) => { const m = window.__md5.md5(); return m && m.playing && m.left >= s ? m : null; }, seconds), 90_000, 250);
 
-async function selectStake(page) {
+// Tài or Xỉu (TaiXiuMD5.prefab: Main/borderTabble/nodeSkeleton/btnCuocTai, btnCuocXiu — onClickDatCuocTai, onClickDatCuocXiu).
+async function selectStake(page, side = 'Tai') {
   await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnFunctions/btnHuy'));
-  const side = await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/nodeSkeleton/btnCuocTai'));
+  const pressed = await ev(page, (button) => window.__md5.pressInWindow(`Main/borderTabble/nodeSkeleton/btnCuoc${button}`), side);
   const chip = await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnPrices/btn10k'));
   const state = await ev(page, () => window.__md5.md5());
-  return { side, chip, inputing: state.inputing };
+  return { side: pressed, chip, inputing: state.inputing };
 }
 const pressBet = (page) => ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnFunctions/btnDatCuoc'));
 
@@ -360,22 +361,46 @@ async function main() {
 
     await openMd5(page, 'landscape');
 
-    // 3. The fund at 0: refused.
+    // 3. A bet through the window, a round with time enough for the refusal and the lock after it.
     const before = gold();
-    rec.step('a round taking bets, 8 s or more left', Boolean(await bettingRound(page, 8)));
-    const stake = await selectStake(page);
-    let from = rec.frames.length;
+    const round = await bettingRound(page, 15);
+    rec.step('a round taking bets, 15 s or more left', Boolean(round));
+    const announced = rec.frames.filter((f) => f.socket === '/ws/mini' && f.direction === 'received' && (f.cmd === 2005 || f.cmd === 2000)
+      && f.body.sid === round.sid && typeof f.body.md5 === 'string').map((f) => f.body.md5).at(-1);
+    const labelled = await until(() => ev(page, () => { const m = window.__md5.md5(); return m.md5Label === m.md5 ? m.md5Label : null; }), 3_000);
+    const again = await selectStake(page);
+    const betFrom = rec.frames.length;
+    let from = betFrom;
     let toasts = rec.toasts.length;
+    const placed = await pressBet(page);
+    const taken = await until(() => md5Frames('received', 2002, from)[0] ?? refusals(from)[0], 8_000);
+    const thanked = await toastAfter(toasts, 'Đặt cược thành công!');
+    const afterBet = gold();
+    const label = await until(async () => {
+      const s = await ev(page, () => window.__md5.state());
+      return s.labels.some((l) => l.replace(/[^0-9]/g, '') === String(afterBet)) ? s.labels : null;
+    }, 15_000);
+    rec.step('a bet of 10,000 on Tài through the window, its md5 the round\'s: 2002, "Đặt cược thành công!", the ledger down by it, the label with it',
+      again.side === 'pressed' && again.chip === 'pressed' && again.inputing === STAKE && placed === 'pressed' && taken?.cmd === 2002
+      && JSON.stringify(taken.body.bs.filter((b) => b.b > 0)) === JSON.stringify([{ eid: 1, b: STAKE }])
+      && Boolean(thanked) && afterBet === before - STAKE && Boolean(label) && /^[0-9a-f]{32}$/.test(announced ?? '') && round.md5 === announced
+      && labelled === announced,
+    { sid: round.sid, md5Held: round.md5, md5Label: labelled, md5Announced: announced ?? null, frame: taken?.body ?? null, gold: afterBet, labels: label });
+
+    // 4. The other side in the same round: refused.
+    const other = await selectStake(page, 'Xiu');
+    from = rec.frames.length;
+    toasts = rec.toasts.length;
     const first = await pressBet(page);
     const sent = await until(() => md5Frames('sent', 2002, from)[0], 3_000);
     const refused = await until(() => refusals(from)[0], 5_000);
-    const told = await toastAfter(toasts, FUND_EXHAUSTED);
-    rec.step('the fund at 0: Tài, 10K, "Đặt cược": 2002 sent, refused by c:2001, the window shows the words of §3.9; the ledger unchanged', fund() === 0
-      && stake.side === 'pressed' && stake.chip === 'pressed' && stake.inputing === STAKE && first === 'pressed' && sent?.body?.b === STAKE && sent.body.eid === 1
-      && refused?.body?.mgs === FUND_EXHAUSTED && Boolean(told) && gold() === before && !md5Frames('received', 2002, from).length,
-    { stake, sent: sent?.body ?? null, refused: refused?.body ?? null, toast: told?.message ?? null });
+    const told = await toastAfter(toasts, OTHER_SIDE);
+    rec.step('Xỉu, 10K, "Đặt cược" in the same round: 2002 sent, refused by c:2001, the window shows the words of §3.9; the ledger unchanged',
+      other.side === 'pressed' && other.chip === 'pressed' && other.inputing === STAKE && first === 'pressed' && sent?.body?.b === STAKE && sent.body.eid === 2
+      && refused?.body?.mgs === OTHER_SIDE && Boolean(told) && gold() === afterBet && !md5Frames('received', 2002, from).length,
+    { other, sent: sent?.body ?? null, refused: refused?.body ?? null, toast: told?.message ?? null });
 
-    // 4. The lock: nothing sent for a press 1 s after; the bet again past 3 s.
+    // 5. The lock: nothing sent for a press 1 s after; the bet again past 3 s.
     await sleep(Math.max(0, sent.at + 1_000 - Date.now()));
     from = rec.frames.length;
     const early = await pressBet(page);
@@ -387,38 +412,11 @@ async function main() {
     const sentLate = await until(() => md5Frames('sent', 2002, from)[0], 3_000);
     rec.step('the bet button\'s lock: a press 1 s after sends nothing; a press past 3 s sends the bet again', early === 'pressed' && sentEarly.length === 0
       && late === 'pressed' && Boolean(sentLate) && sentLate.at - sent.at >= 3_000, { earlyPressed: early, sentEarly: sentEarly.length, gapMs: sentLate ? sentLate.at - sent.at : null });
-    await until(() => refusals(from)[0], 5_000);
-
-    // 5. The fund filled by a move, as the admin's page writes one.
-    const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-flow', gen_random_uuid()) RETURNING id) SELECT id FROM m`);
-    const done = await until(() => query(`SELECT status FROM game.house_fund_move WHERE id = ${move}`) === '1', 15_000);
-    rec.step('a move of the fund written waiting: the worker carries it out', Boolean(done) && fund() === FUND, { move, fund: fund() });
-
-    // 6. A bet through the window.
-    await sleep(Math.max(0, sentLate.at + 3_300 - Date.now()));
-    const round = await bettingRound(page, 8);
-    const announced = rec.frames.filter((f) => f.socket === '/ws/mini' && f.direction === 'received' && (f.cmd === 2005 || f.cmd === 2000)
-      && f.body.sid === round.sid && typeof f.body.md5 === 'string').map((f) => f.body.md5).at(-1);
-    const labelled = await until(() => ev(page, () => { const m = window.__md5.md5(); return m.md5Label === m.md5 ? m.md5Label : null; }), 3_000);
-    const again = await selectStake(page);
-    from = rec.frames.length;
-    toasts = rec.toasts.length;
-    const placed = await pressBet(page);
-    const taken = await until(() => md5Frames('received', 2002, from)[0] ?? refusals(from)[0], 8_000);
-    const thanked = await toastAfter(toasts, 'Đặt cược thành công!');
-    const afterBet = gold();
-    const label = await until(async () => {
-      const s = await ev(page, () => window.__md5.state());
-      return s.labels.some((l) => l.replace(/[^0-9]/g, '') === String(afterBet)) ? s.labels : null;
-    }, 15_000);
-    rec.step('a bet of 10,000 on Tài through the window, its md5 the round\'s: 2002, "Đặt cược thành công!", the ledger down by it, the label with it',
-      again.inputing === STAKE && placed === 'pressed' && taken?.cmd === 2002 && JSON.stringify(taken.body.bs.filter((b) => b.b > 0)) === JSON.stringify([{ eid: 1, b: STAKE }])
-      && Boolean(thanked) && afterBet === before - STAKE && Boolean(label) && /^[0-9a-f]{32}$/.test(announced ?? '') && round.md5 === announced
-      && labelled === announced,
-    { sid: round.sid, md5Held: round.md5, md5Label: labelled, md5Announced: announced ?? null, frame: taken?.body ?? null, gold: afterBet, labels: label });
+    const refusedAgain = await until(() => refusals(from)[0], 5_000);
+    rec.step('sent again, refused again: the ledger unchanged', refusedAgain?.body?.mgs === OTHER_SIDE && gold() === afterBet, { refused: refusedAgain?.body ?? null });
 
     // 7. The result, then the settlement.
-    const result = await until(() => rec.frames.slice(from).find((f) => f.socket === '/ws/mini' && f.direction === 'received'
+    const result = await until(() => rec.frames.slice(betFrom).find((f) => f.socket === '/ws/mini' && f.direction === 'received'
       && (f.cmd === 2006 || (f.cmd === 2000 && f.body.gS === 3 && f.body.sid === round.sid))), 60_000);
     const r = result?.body ?? {};
     const dice = [r.d1, r.d2, r.d3];
@@ -437,7 +435,7 @@ async function main() {
     // 7b. The road of the Hitclub tile: the round's total last.
     if (cfg.portal === 'hitclub') {
       const total = dice.reduce((a, b) => a + b, 0);
-      const pushed = await until(() => rec.frames.slice(from).find((f) => received(10000)(f) && md5Row(f)?.lRs?.at(-1) === total), 15_000);
+      const pushed = await until(() => rec.frames.slice(betFrom).find((f) => received(10000)(f) && md5Row(f)?.lRs?.at(-1) === total), 15_000);
       const road = await until(async () => {
         const r = await ev(page, () => window.__md5.road());
         return r && ((r.marks && r.marks.at(-1) === (total > 10 ? 1 : 0)) || (r.cached && r.cached.at(-1) === total)) ? r : null;

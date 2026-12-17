@@ -33,7 +33,7 @@ public sealed class TaiXiuMd5LeverEndpointTests(PostgresFixture fixture)
         await using var admin = Hitclub(db);
         using var client = await admin.SignedInAsync(Ct);
         var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var player = await world.Family.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         var (_, _, shownBeforeTheBets) = await world.CommitmentAsync(round.Id, Ct);
@@ -59,10 +59,10 @@ public sealed class TaiXiuMd5LeverEndpointTests(PostgresFixture fixture)
             $"2|{round.Id}",
             await db.ScalarAsync<string>("SELECT status || '|' || applied_round_id FROM game.taixiu_result_override WHERE game_id = 2100"));
 
-        // Paid on the dice shown: the Tài bet loses, the escrow goes to the fund.
+        // Paid on the dice shown: the Tài bet loses, the escrow goes to the house's capital (V770: no fund).
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         Assert.Equal(90_000L, await world.BalanceAsync(player.Main, Ct));
-        Assert.Equal(10_000_000L + 10_000L, await world.FundAsync(Ct));
+        Assert.Equal(10_000L, await world.CapitalMovedByAsync(round.Id));
         await AssertCleanAsync(world);
     }
 
@@ -73,7 +73,7 @@ public sealed class TaiXiuMd5LeverEndpointTests(PostgresFixture fixture)
         await using var admin = Hitclub(db);
         using var client = await admin.SignedInAsync(Ct);
         var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
-        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var lease = await world.StartAsync(Ct);
         var heavy = await world.Family.PlayerAsync(100_000, Ct);
         var light = await world.Family.PlayerAsync(100_000, Ct);
 

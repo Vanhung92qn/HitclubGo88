@@ -3,8 +3,9 @@ using Games.TaiXiu.Md5;
 namespace Games.TaiXiu.Tests.Md5;
 
 /// <summary>
-/// Which bets of a Tài Xỉu MD5 batch are taken (the lead's approval of the plan, 2026-12-14: C2 caps, C4 a minimum, the fund's reserve
+/// Which bets of a Tài Xỉu MD5 batch are taken (the lead's approval of the plan, 2026-12-14: C2 caps, C4 a minimum, the reserve
 /// symmetric; an all-in above a cap cut to it, the lead's N2 — C3 had it refused), on what the batch's transaction read under its locks.
+/// The house pays out of its capital, with no cap (the owner, 2026-12-17): no bet is refused for the house, whatever reserve it needs.
 /// </summary>
 public sealed class Md5BetAdmissionTests
 {
@@ -17,7 +18,6 @@ public sealed class Md5BetAdmissionTests
     private static readonly Md5Limits Caps = new(500_000_000, 1_000_000_000);
     private static readonly Dictionary<long, long> BothLive = new() { [LoginA] = PlayerA, [LoginB] = PlayerB };
     private static readonly Dictionary<long, long> Rich = new() { [PlayerA] = 10_000_000_000, [PlayerB] = 10_000_000_000 };
-    private const long BigFund = 100_000_000_000;
 
     [Fact]
     public void A_winning_bets_reserve_is_what_it_would_take_above_the_stakes_and_is_the_same_on_either_side()
@@ -43,33 +43,30 @@ public sealed class Md5BetAdmissionTests
     }
 
     [Fact]
-    public void A_bet_the_fund_cannot_cover_is_refused_whatever_its_side_and_the_fund_it_found_decides()
+    public void A_bet_on_one_side_alone_is_taken_whatever_reserve_it_needs_the_house_never_refuses_one()
     {
-        // 980,000 is what one bet of 1,000,000 needs: one coin short refuses it, on either side.
-        foreach (var side in new[] { Side.Tai, Side.Xiu })
-        {
-            var shortBy1 = Decide([Bet(PlayerA, LoginA, side, 1_000_000)], fund: 979_999);
-            var exact = Decide([Bet(PlayerA, LoginA, side, 1_000_000)], fund: 980_000);
+        // Two players at a bet's cap and on to the round's, all on Tài: nothing on Xỉu to pay them, the house stands behind it all.
+        var admission = Decide(
+            [Bet(PlayerA, LoginA, Side.Tai, 500_000_000), Bet(PlayerA, LoginA, Side.Tai, 500_000_000),
+             Bet(PlayerB, LoginB, Side.Tai, 500_000_000), Bet(PlayerB, LoginB, Side.Tai, 500_000_000)]);
 
-            Assert.Equal(BetRefusal.FundExhausted, Assert.Single(shortBy1.Decisions).Refusal);
-            Assert.Equal(0, shortBy1.Reserve);
-            Assert.True(Assert.Single(exact.Decisions).Accepted);
-        }
+        Assert.All(admission.Decisions, d => Assert.True(d.Accepted));
+        // S = 2,000,000,000, R_tài = 3,960,000,000: the reserve is what the house adds if Tài wins.
+        Assert.Equal(1_960_000_000, admission.Reserve);
+        Assert.Equal(new Md5Book(3_960_000_000, 0, 2_000_000_000), admission.Book);
     }
 
     [Fact]
-    public void The_fund_is_spent_bet_by_bet_in_the_batch_and_a_bet_that_lowers_the_reserve_needs_none()
+    public void The_reserve_follows_the_book_bet_by_bet_in_the_batch_and_a_bet_on_the_other_side_lowers_it()
     {
-        // The first takes 980,000 of a fund of 1,000,000; a second on the same side would need 980,000 more and is refused; one on the
-        // other side lowers the reserve and is taken; after it the fund has room again.
         var admission = Decide(
             [Bet(PlayerA, LoginA, Side.Tai, 1_000_000), Bet(PlayerA, LoginA, Side.Tai, 1_000_000), Bet(PlayerB, LoginB, Side.Xiu, 1_000_000),
-             Bet(PlayerA, LoginA, Side.Tai, 1_000_000)],
-            fund: 1_000_000);
+             Bet(PlayerA, LoginA, Side.Tai, 1_000_000)]);
 
-        Assert.Equal([null, BetRefusal.FundExhausted, null, null], admission.Decisions.Select(d => d.Refusal));
-        // S = 3,000,000, R_tài = 3,960,000: reserve 960,000, out of a fund of 1,000,000 with 40,000 left.
-        Assert.Equal(960_000, admission.Reserve);
+        Assert.All(admission.Decisions, d => Assert.True(d.Accepted));
+        // S = 4,000,000, R_tài = 5,940,000, R_xỉu = 1,980,000: reserve 1,940,000.
+        Assert.Equal(1_940_000, admission.Reserve);
+        Assert.Equal(new Md5Book(5_940_000, 1_980_000, 4_000_000), admission.Book);
     }
 
     [Fact]
@@ -131,15 +128,14 @@ public sealed class Md5BetAdmissionTests
     }
 
     [Fact]
-    public void An_all_in_cut_to_the_caps_is_still_refused_when_the_fund_cannot_cover_it_and_a_bet_that_is_not_one_above_a_cap_still_is()
+    public void An_all_in_cut_to_the_caps_is_taken_whatever_reserve_it_needs_and_a_bet_that_is_not_one_above_a_cap_is_refused()
     {
-        // Cut to 500,000,000 a Tài all-in adds 490,000,000 to the reserve (⌊1.98 × 500,000,000⌋ − 500,000,000): a fund of 489,999,999 cannot.
-        var poorFund = Decide([AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)], fund: 489_999_999);
-        var enough = Decide([AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)], fund: 490_000_000);
+        // Cut to 500,000,000 a Tài all-in adds 490,000,000 to the reserve (⌊1.98 × 500,000,000⌋ − 500,000,000): the house's to stand.
+        var allIn = Decide([AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)]);
         var notAllIn = Decide([Bet(PlayerA, LoginA, Side.Tai, 500_000_001)]);
 
-        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(poorFund.Decisions).Refusal);
-        Assert.Equal(500_000_000, Assert.Single(enough.Decisions).Amount);
+        Assert.Equal(500_000_000, Assert.Single(allIn.Decisions).Amount);
+        Assert.Equal(490_000_000, allIn.Reserve);
         Assert.Equal(BetRefusal.AboveBetCap, Assert.Single(notAllIn.Decisions).Refusal);
     }
 
@@ -177,10 +173,11 @@ public sealed class Md5BetAdmissionTests
     [Fact]
     public void A_refused_bet_claims_no_side_and_spends_nothing()
     {
-        // The first is refused for the fund: its side is not claimed, so the player's bet on the other side is taken.
-        var admission = Decide([Bet(PlayerA, LoginA, Side.Tai, 2_000_000), Bet(PlayerA, LoginA, Side.Xiu, 1_000)], fund: 1_000);
+        // The first is refused for the balance: its side is not claimed, nor its stake spent, so the player's bet on the other side is taken.
+        var admission = Decide(
+            [Bet(PlayerA, LoginA, Side.Tai, 2_000_000), Bet(PlayerA, LoginA, Side.Xiu, 1_000)], balances: new Dictionary<long, long> { [PlayerA] = 1_500 });
 
-        Assert.Equal([BetRefusal.FundExhausted, null], admission.Decisions.Select(d => d.Refusal));
+        Assert.Equal([BetRefusal.InsufficientFunds, null], admission.Decisions.Select(d => d.Refusal));
         Assert.Equal(new Md5Book(0, 1_980, 1_000), admission.Book);
     }
 
@@ -189,7 +186,7 @@ public sealed class Md5BetAdmissionTests
     {
         Assert.Throws<ArgumentException>(() => Md5BetAdmission.Decide(
             [Bet(PlayerA, LoginA, Side.Tai, 1_000)], true, Minimum, Caps, BothLive, new Dictionary<long, Side>(), new Dictionary<long, long>(), Rich,
-            new Md5Book(1_980, 0, 1_000), reserve: 979, BigFund));
+            new Md5Book(1_980, 0, 1_000), reserve: 979));
     }
 
     [Fact]
@@ -209,14 +206,13 @@ public sealed class Md5BetAdmissionTests
     private static Md5Admission Decide(
         IReadOnlyList<BetRequest> bets,
         bool open = true,
-        long fund = BigFund,
         IReadOnlyDictionary<long, long>? balances = null,
         IReadOnlyDictionary<long, Side>? sides = null,
         IReadOnlyDictionary<long, long>? staked = null,
         long minimum = Minimum) =>
         Md5BetAdmission.Decide(
             bets, open, minimum, Caps, BothLive, sides ?? new Dictionary<long, Side>(), staked ?? new Dictionary<long, long>(), balances ?? Rich,
-            default, reserve: 0, fund);
+            default, reserve: 0);
 
     private static BetRequest Bet(long player, long login, Side side, long amount) => new(Guid.NewGuid(), login, player, side, amount);
 
