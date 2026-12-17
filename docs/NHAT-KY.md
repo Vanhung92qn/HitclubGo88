@@ -136,6 +136,72 @@ Mục mới nhất ở trên cùng.
   - Hạ trần của một game sau này: đối soát báo những ván cũ vượt trần mới, vì nó so với trần **hiện tại**. Muốn hạ thì nén các ván đó trước.
 - **Còn lại:** lead soát đối kháng H1–H3. Sau đó R3–R12 theo bảng §16 (R5: `BaseStreamSwitches` +1 sau Bát Môn). Rebase khi Bát Môn
   gộp, rồi kiểm `OwnClaims` của `house_capital` (điều kiện 3).
+## 2026-12-17 — Hũ Tài Xỉu 100 tự nổ theo ảnh luật của client, bên cạnh nút nổ admin (Phiếu B, M3; V772)
+
+- **Việc gì:** chủ dự án 17/12, ở phiên lead: "Thêm **tự nổ theo ảnh luật của client**, giữ cả nút nổ của admin". Ảnh
+  `resources/Help/luatCHoiTaiXiu.png` (hai client cùng sha256): hũ nổ khi ra 1:1:1 và tổng số lần cược cửa Xỉu chia hết cho 2, hoặc ra
+  6:6:6 và số lần cược cửa Tài chia hết cho 2. Lead duyệt plan (cơ chế A) và chốt Q1–Q6: ghi nguyên văn ảnh cùng cách đọc ở
+  `THIET-KE-HU.md` §13.8. Ngày 12/12 chủ đã chọn không dùng luật này (`cong/SO-LUAT-NHOM-A.md` §2.3); quyết định 17/12 thay quyết định đó.
+- **Luật thuần:** `TaiXiuClassicJackpotRule.GateByRule(dice, taiBets, xiuBets)`. Ra 1-1-1 và số lần ở Xỉu chẵn, > 0 ⇒ nổ Xỉu; ra 6-6-6 và
+  số lần ở Tài chẵn, > 0 ⇒ nổ Tài; còn lại không nổ. Kiểm vét cạn 216 bộ × số lần 0..5 mỗi cửa.
+- **"Số lần cược của cửa"** (Q1 = a) là số dòng mà `1007` liệt kê ở cửa đó: lần đặt của người hay bot = 1, chunk đám đông = số tên, cược
+  hoàn hết vẫn đếm. Có một hàm đếm duy nhất, `CrowdDisplay.RowsOnEachSide` (`Expand` rồi đếm theo cửa); lúc khoá ván và đối soát đều gọi
+  nó. Đường 1007: `TaiXiuQueries.cs:29,42` → `TaiXiuRoundStore.ReadSessionDetailAsync` → `CrowdDisplay.Expand`.
+- **Khoá ván** (`TaiXiuRoundStore.CloseAsync`, cơ chế A):
+  - thứ tự: chỉnh cầu → auto thua (khi không có chỉnh cầu) → savepoint hũ → kết quả ván. Auto thua chuyển lên trước bước hũ để luật đọc
+    xúc xắc cuối (Q3);
+  - lệnh admin nổ thì vẫn đặt xúc xắc mẫu, đè lên xúc xắc của auto thua: ưu tiên §7 không đổi;
+  - auto thua chỉ ghi xúc xắc, nên ván không nổ ra y hệt trước khi đổi chỗ. Mọi bài cũ về chỉnh cầu, nổ và auto thua xanh mà không sửa
+    kỳ vọng (23/23 trước khi thêm bài mới);
+  - nguồn xúc xắc của auto thua là thuộc tính `internal init` `AutoLoseDice` (mặc định `CryptoDieSource`). Chỉ test đặt nguồn khác.
+- **Lõi hũ** (`JackpotStore.CloseRoundWithinAsync`, overload mới nhận `JackpotByRule?`): lệnh admin quyết trước. Khi không có lần nổ admin
+  và cửa của luật có người khớp > 0, `PopByRuleAsync` chèn một dòng ở trạng thái 2, `origin` 2, `asked_by` = `rule`, rồi ghi suất qua
+  cùng đường với lần nổ admin; quỹ về mầm. Tám họ game khác không đổi hành vi (overload cũ truyền `null`). Trả người thật từ
+  `HouseCapital`, `1003`, `1013`, sảnh: không đổi dây, không thêm đường tiền.
+- **Lược đồ V772** (EF `20261222220000_TaiXiuJackpotByRule`):
+  - cột `game.jackpot_pop.origin` (1 lệnh admin · 2 luật game), `CHECK (origin IN (1, 2))`, `CHECK (origin = 1 OR status = 2)`;
+  - vai runtime được thêm quyền `INSERT (amount, results, origin)`;
+  - `admin_board_reader` được đọc `origin`; `game.taixiu_admin_jackpot` trả `origin`; trang admin ghi "Tự nổ (luật)".
+- **Lệch khỏi plan (báo lead):**
+  - Quyền `INSERT (amount, results)` mới gỡ một chốt ngầm: trước V772, vai runtime không chèn được dòng đã nổ, vì CHECK của V031 đòi có
+    `amount` mà vai đó không được ghi cột này.
+  - Thêm trigger chỉ khẳng định `trg_jackpot_pop_born_popped` (`BEFORE INSERT`, `GAM02`): dòng chèn ở trạng thái 2 phải có `origin` 2.
+    Chủ bảng được miễn, vì nó tắt được trigger.
+  - Bản đầu chặn cả chủ bảng: hai bài Identity (`JackpotEndpointContractTests`, fixture chèn thẳng một lần nổ với tư cách chủ) đỏ vì vậy.
+- **Đối soát:** phép mới `TaiXiuRulePopMatchesItsRound`. Với mỗi lần nổ `origin` 2 trong cửa sổ mà ván còn giữ cược, phép đếm lại bằng
+  `RowsOnEachSide` và đòi `GateByRule(xúc xắc ván)` ra đúng cửa. Không kiểm chiều ngược (lead chốt; giới hạn ghi ở §9).
+- **FAQ** (`tools/faq-images/taixiu.json`, vẽ lại bằng `render.mjs`, khoá `taixiu.lock.json`):
+  - bỏ câu "Hũ chỉ nổ khi nhà cái mở hũ";
+  - thêm câu điều kiện nổ (1-1-1/6-6-6 và **chẵn**) và câu chia "Tiền hũ chia cho người chơi cửa thắng theo tỷ lệ tiền cược được khớp";
+  - `TaiXiuRulesImageTests` kiểm các câu đó theo `GateByRule`.
+- **Kiểm** (PG thật 55504, cây cuối trên main 6557d435a, build `Platform.slnx --no-incremental` 0 lỗi):
+  - Games.TaiXiu 261/261, Architecture 116/116, Admin 91/91, Api 162/162 (gồm Composition), GameHost 4594/4602 (8 bỏ qua là bài đo).
+    Có thêm bài mới: ván tự nổ được kể trong `1003` và liệt kê ở `1013`; `TaiXiuRulesImageTests` kiểm câu luật hũ theo `GateByRule`.
+  - Identity 956/957. Bài đỏ là `TelegramBotApiTests` ("getMe: Unreachable"); chạy lại thì xanh.
+  - Ledger 2987/2994 (5 bỏ qua). Hai bài đỏ đều ở `LobbyAutoMailTests` và chập chờn: chạy ba lần trên cây này, rồi ba lần trên main
+    6557d435a không có M3, đều ra cùng kiểu.
+    - `A_paid_jackpot_share_is_not_a_big_win`: `HistoryWords.RoundCode(16)` ném lỗi, vì 2F (6ceec5db8) bỏ gid 16 mà test còn dùng
+      `Code = 16`.
+    - `A_big_win_is_mailed_once…`: lịch sử rỗng ở dòng 143.
+
+    Không sửa ở M3.
+  - Đã chạy riêng: test migration V772 trên DB có lệnh ở đủ ba trạng thái; 17 bài `TaiXiuJackpotTests.ByRule`; 23 bài hũ cũ xanh mà
+    không đổi kỳ vọng sau khi đổi chỗ auto thua.
+- **Đột biến** (mỗi lần build `--no-incremental`; khôi phục bằng ghi tệp mới, mtime mới):
+  - r1 bỏ "chẵn" ⇒ 3 bài luật thuần đỏ (vét cạn, hai ca số lần lớn);
+  - r2 mẫu là mọi bộ ba thấp (2-2-2 nổ) ⇒ 2 bài luật thuần đỏ;
+  - r3 bỏ chặn "admin đã nổ" ⇒ lần chèn thứ hai đụng `ux_jackpot_pop_round`, savepoint lùi, mất cả lần nổ admin ⇒
+    `An_admins_pop_comes_first_and_the_round_pops_once` đỏ;
+  - r4 bỏ `ck_jackpot_pop_rule_popped` ⇒ test migration đỏ;
+  - r5 trigger không bao giờ bắn ⇒ test migration đỏ (không có `GAM02`);
+  - r6 phép đối soát không so gì ⇒ hai bài đối soát đỏ; r6a phép đối soát bỏ "chẵn" ⇒ bài số lần lẻ đỏ;
+  - r7 khoá ván đếm dòng `game.bet` (chunk = 1) thay dòng của 1007 ⇒ bài chunk đám đông đỏ.
+
+  Sau khôi phục, build lại: 37/37 (`TaiXiuJackpotTests` + migration), luật thuần xanh lại.
+- **Cạm bẫy:**
+  - Backfill của V772 chỉ là giá trị mặc định của cột. Test migration vẫn chạy trên DB có lệnh ở đủ ba trạng thái (bài học V554).
+  - 1007 cắt ở 20.000 dòng (`MaxBets`, "mức không ván nào định chạm"); phép đếm dùng cả danh sách của `Expand`, không cắt.
+  - Hệ quả lab (§11): chỉnh cầu 1-1-1 khi Xỉu chẵn, hay auto thua rút trúng mẫu, làm nổ hũ.
 
 ## 2026-12-17 — Tài Xỉu MD5 (2100): bàn ảo và chat, chỉ hiển thị (Phiếu B, M2; V771)
 
