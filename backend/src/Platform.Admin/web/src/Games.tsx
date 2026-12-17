@@ -27,6 +27,7 @@ const GAMES: Record<number, string> = {
   327: 'Tài Xỉu Jackpot (Live)',
   400: 'Bắn Cá',
   601: 'Bát Môn (Hitclub/Go88)',
+  602: 'Tam Hoa (Hitclub/Go88)',
   2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
   2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
   2422: 'Xì Dách (Hitclub/Go88)',

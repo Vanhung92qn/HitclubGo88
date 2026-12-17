@@ -32,6 +32,7 @@ import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
+import TamHoaPage from './TamHoa'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 
@@ -206,6 +207,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'batmon',
         control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
         render: (page) => <BatMonPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'TamHoa',
+    pages: [
+      // The gen-B portals' one wheel of three gates (docs/cong/go88/HOP-DONG-TAM-HOA.md): only where their hosts serve it.
+      {
+        view: 'tamhoa',
+        control: { label: 'Tam Hoa (Hitclub/Go88)', icon: 'target', portalGame: 602 },
+        render: (page) => <TamHoaPage onExpired={page.onExpired} />,
       },
     ],
   },

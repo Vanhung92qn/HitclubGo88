@@ -1,5 +1,6 @@
 using Npgsql;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -14,8 +15,9 @@ namespace Platform.Worker;
 /// "Hũ"), and waits for that round's close to decide (<see cref="JackpotCommands.PopAsync"/>): popped only in a round no
 /// wallet bet in, with names of the virtual table on the gate; Bầu Cua's 2012 (FourReels) pops whoever bet, its pop shared with the
 /// real players (docs/THIET-KE-HU.md version 2); Bát Môn's 601 on a gate 0 to 7, the client's eid less 100
-/// (docs/cong/go88/HOP-DONG-BAT-MON.md §8.4). One JSON line; exit 0 popped, 3 no jackpot for the game, 4 could not run, 5 refused
-/// or cancelled, 6 still undecided after the wait.
+/// (docs/cong/go88/HOP-DONG-BAT-MON.md §8.4); Tam Hoa's 602 on a gate 1 to 3, the client's eid (docs/cong/go88/HOP-DONG-TAM-HOA.md
+/// §8.4). One JSON line; exit 0 popped, 3 no jackpot for the game, 4 could not run, 5 refused or cancelled, 6 still undecided after the
+/// wait.
 /// </summary>
 internal static class JackpotPopCommand
 {
@@ -47,5 +49,5 @@ internal static class JackpotPopCommand
 
     /// <summary>The families the command asks, one asker each; internal for the test that holds a game to it (WorkerJackpotPopTests).</summary>
     internal static IReadOnlyList<IJackpotRoundAsker> Askers(NpgsqlDataSource dataSource) =>
-        [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource)];
+        [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource), new TamHoaJackpotAsker(dataSource)];
 }

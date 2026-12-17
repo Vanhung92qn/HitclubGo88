@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using Games.Aviator;
 using Games.BatMon;
+using Games.TamHoa;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -70,7 +71,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// <summary>
     /// The ask function of the game <paramref name="gameId"/>, with a room or without: null when no game this panel pops is that one.
     /// Every Aviator version (<see cref="AviatorVersions"/>) through Aviator's own (V203), on gate 0 alone. Bát Môn 601 through its own
-    /// (V752), on a gate 0..7.
+    /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3.
     /// </summary>
     private static string? AskOf(short gameId, bool room) => room
         ? gameId == XocDiaJackpotRoom.GameId ? "SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)" : null
@@ -78,6 +79,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
         {
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
             BatMonGame.GameId => "SELECT game.admin_ask_batmon_jackpot($1, $2, $3, $4)::text",
+            TamHoaGame.GameId => "SELECT game.admin_ask_tamhoa_jackpot($1, $2, $3, $4)::text",
             _ when AviatorVersions.Find(gameId) is not null => "SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text",
             _ when BauCuaGameIds.Contains(gameId) => "SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)",
             _ => null,

@@ -3508,3 +3508,17 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 508
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 601 --gate 3 --by hung --note "thử nổ Lam"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 601
 ```
+
+- **Tam Hoa (602, cổng Hitclub/Go88)**
+  - Nổ theo **cửa**. `--gate` là `eid` của client: 1 Ngô (đỏ) · 2 Thục (lục) · 3 Ngụy (lam). Cửa 0 bị từ chối kèm lý do.
+  - Lệnh áp cho phiên đang nhận cược. Phiên đó ra cửa nổ, bốn cuộn `jpR` cùng đồng của cửa đó (`docs/cong/go88/HOP-DONG-TAM-HOA.md` §8.4).
+    Ván nổ mang dấu `result_source = 4`; đối soát cam kết bỏ qua nó theo dấu (§7).
+  - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối (`forced`). Không ai cược cửa đó thì lệnh huỷ lúc đóng.
+  - Nút trên trang admin "Tam Hoa" gọi hàm `game.admin_ask_tamhoa_jackpot` (V792). Lý do từ chối: `closed` · `forced` · `standing` · `gate` · `no_pool`.
+  - Hũ mầm 5.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot:Games:602:Enabled` tạo **Tắt**; công tắc game 602 cũng ĐÓNG tới khi
+    gói client X (vá V-TH-1) phát hành.
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 602 --gate 2 --by hung --note "thử nổ Thục"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 602
+```

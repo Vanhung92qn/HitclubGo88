@@ -1,0 +1,102 @@
+/* Chỉnh cầu — Tam Hoa 602 (TamHoa.tsx), a copy of Bát Môn's sheet (batmon.css). The client's three gates by the colour of their buttons (FIRE:
+   Red, Green, Blue; contract §3), one custom property each through the g1..g3 classes; on the system's own surfaces (light, dark, One Dark).
+   A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all th-prefixed:
+   the SPA's CSS is global. The one motion (the step running) stops when the machine asks for less. */
+.th-page { --th-gold: #d9a520; --th-felt: #1f2a3d; }
+:root[data-theme="dark"] .th-page, :root[data-theme="onedark"] .th-page { --th-gold: #ffc53d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .th-page { --th-gold: #ffc53d; }
+}
+
+.th-page .g1 { --gate: #e0363b; }
+.th-page .g2 { --gate: #2fae4e; }
+.th-page .g3 { --gate: #2f6fe0; }
+
+.th-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.th-left, .th-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .th-top { grid-template-columns: minmax(0, 1fr); } }
+
+.th-dim { color: var(--text-muted); font-size: 12px; }
+.th-up { color: var(--success); font-weight: 700; }
+.th-down { color: var(--danger); font-weight: 700; }
+.th-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0; }
+.th-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
+.th-link:hover { text-decoration: underline; }
+
+.th-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; }
+.th-gn small { font-weight: 500; font-size: 11px; opacity: .65; }
+
+.th-rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.th-step { padding: 4px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 13px; opacity: .65; }
+.th-step.done { opacity: .9; }
+.th-step.now { background: var(--th-gold); color: #2a2110; opacity: 1; font-weight: 600; animation: th-pulse 1.6s ease-in-out infinite; }
+@keyframes th-pulse { 50% { box-shadow: 0 0 0 4px rgba(217, 165, 32, .25); } }
+@media (prefers-reduced-motion: reduce) { .th-step.now { animation: none; } }
+
+/* A gate: its colour dot, its name beside it. */
+.th-gate { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; }
+.th-gate i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--gate); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+
+/* The jackpot's four reels: a symbol each, 1..4. */
+.th-reels { display: inline-flex; gap: 3px; }
+.th-reels b { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; background: var(--surface-2); font-size: 11px; }
+
+.th-result { display: flex; flex-direction: column; gap: 8px; min-height: 40px; margin-bottom: 12px; font-size: 13px; }
+.th-result-gate { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.th-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.th-void { font-weight: 600; }
+.th-lever, .th-jp { padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: var(--th-gold); color: #2a2110; font-weight: 600; font-size: 11px; }
+.th-jp { background: var(--danger); color: #fff; }
+
+/* The three gates as on the client's table, with the real money on each; the gate shown is outlined, the one being set is marked. */
+.th-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.th-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 72px; padding: 6px; border-radius: 10px; color: #fff; background: var(--th-felt); font-weight: 600; font-size: 13px; }
+.th-box i { width: 20px; height: 20px; border-radius: 50%; background: var(--gate); }
+.th-box small { font-weight: 500; font-size: 11px; opacity: .85; }
+.th-box.has { box-shadow: inset 0 0 0 2px var(--gate); }
+.th-box.has small { opacity: 1; font-weight: 700; color: var(--th-gold); }
+.th-box.won { outline: 2px solid #2eb872; outline-offset: -2px; }
+.th-box.picked::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--th-gold); }
+
+.th-foot { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; opacity: .85; }
+
+/* The road: a round per dot, in the colour of its gate. */
+.th-road { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.th-dot { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.th-dot i { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--gate); }
+.th-dot.steered { box-shadow: inset 0 0 0 2px var(--th-gold); }
+.th-dot.jp { box-shadow: inset 0 0 0 2px var(--danger); }
+.th-history { margin-top: 4px; }
+
+.th-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; font-size: 12px; }
+.th-chip-line { display: inline-flex; align-items: center; }
+.th-label { padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.th-label.user { background: rgba(46, 184, 114, .16); color: var(--success); }
+.th-label.vip { background: rgba(217, 165, 32, .2); color: var(--th-gold); }
+.th-label.admin, .th-label.test { background: rgba(127, 127, 127, .18); }
+
+.th-lookup { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.th-lookup .input { max-width: 160px; }
+.th-looked { display: grid; gap: 8px; }
+
+/* The set result: the three gates. */
+.th-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; background: rgba(217, 165, 32, .12); }
+.th-pending-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.th-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.th-pick { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 6px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: pointer; font-size: 13px; }
+.th-pick i { width: 16px; height: 16px; border-radius: 50%; background: var(--gate); opacity: .55; }
+.th-pick:hover:not(:disabled) i { opacity: 1; }
+.th-pick.on { border-color: var(--gate); box-shadow: inset 0 0 0 2px var(--gate); }
+.th-pick.on i { opacity: 1; }
+.th-pick:disabled { cursor: not-allowed; opacity: .45; }
+.th-preview { display: flex; flex-direction: column; gap: 4px; min-height: 44px; margin-bottom: 10px; font-size: 13px; }
+.th-go { width: 100%; margin-top: 10px; }
+
+/* The jackpot: its pot, a pop on each gate, its newest asks. */
+.th-pot { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.th-pot b { font-size: 22px; color: var(--th-gold); font-variant-numeric: tabular-nums; }
+.th-pop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.th-asks { display: grid; gap: 6px; }
+.th-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.th-ask.s2 { box-shadow: inset 0 0 0 1px var(--th-gold); }
+.th-ask.s3 { opacity: .7; }

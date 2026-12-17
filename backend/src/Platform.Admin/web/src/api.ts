@@ -1200,6 +1200,138 @@ export async function askBatMonJackpot(id: number, gate: number, note: string | 
     ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+// Tam Hoa 602's board (the gen-B portals' one wheel of three gates, 1 Ngô · 2 Thục · 3 Ngụy; game.tamhoa_admin_table, V792, with what
+// TamHoaResultAdmin adds by the game's rules): the newest round (or the one asked by number) — its result, the result's source (1 the draw ·
+// 2 chỉnh cầu · 3 auto thua · 4 a pop) and the jackpot's four reels only once its bets are closed (status 2 closed, 3 settled; 1 open,
+// 4 refunded, 5 refunding), never the result drawn at its open; what the round took, paid and left the house —, its real money per gate, its
+// real bettors, the newest 100 settled rounds, the set result waiting, the jackpot and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+export interface TamHoaTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    result: number | null
+    source: number | null
+    reels: number[] | null
+    players: number
+    staked?: number
+    paid?: number
+    houseNet?: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    result: number
+    source: number
+    reels: number[]
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+  }>
+  pending: { result: number; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    cap: number | null
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+// What a gate shown would do to Tam Hoa 602's newest round (TamHoaResultAdmin, by RoundRules.Settle): its gate pays 2.94 times its stake.
+export interface TamHoaPreview {
+  result: number
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface TamHoaSetResult {
+  result: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getTamHoaTable(id: number, counter: number | null = null): Promise<Result<TamHoaTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/tamhoa-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TamHoaTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewTamHoa(id: number, result: number): Promise<Result<TamHoaPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/tamhoa-preview?result=${result}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TamHoaPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setTamHoaResult(id: number, result: number, note: string | null): Promise<Result<TamHoaSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/tamhoa-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ result, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: TamHoaSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearTamHoaResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/tamhoa-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Tam Hoa's jackpot ask (V792): of the round taking bets, on a gate 1..3 — its close lays the wheel and the four reels on it. status 'asked' |
+// 'not_asked'; reason why not: 'closed' (no round taking bets, or its last second) · 'forced' (a set result waits) · 'standing' (the round has
+// an ask) · 'gate' · 'no_pool'. gn: the round. 409 'disabled': the game's jackpot switch is off.
+export async function askTamHoaJackpot(id: number, gate: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
 
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
