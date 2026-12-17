@@ -68,7 +68,7 @@ public sealed class MigrationStreamTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A database of main's time with rows of every status (Xóc Đĩa's rounds, which the three base migrations still pending touch): the
+    /// A database of main's time with rows (Xóc Đĩa's rounds, which the three base migrations still pending touch): the
     /// three are applied once each — none skipped, none applied again, the history before them as it was — and only then the line's two;
     /// the rows are as they were.
     /// </summary>
@@ -262,7 +262,10 @@ public sealed class MigrationStreamTests(PostgresFixture fixture)
         Assert.Null(relational.MigrationsHistoryTableSchema);
     }
 
-    /// <summary>Rounds of Tứ Linh (14) and of the classic Xóc Đĩa (9) in every status, a player and a chat line of each (as XocDiaSevenGatesMigrationTests).</summary>
+    /// <summary>
+    /// Rounds of Tứ Linh (14) and of the classic Xóc Đĩa (9), settled and voided, a player and a chat line of each (as
+    /// XocDiaSevenGatesMigrationTests): ended, as V735 asks of the rounds of the games it removes.
+    /// </summary>
     private const string XocDiaRows =
         """
         INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
@@ -275,8 +278,8 @@ public sealed class MigrationStreamTests(PostgresFixture fixture)
                CASE WHEN g.status = 3 THEN t + interval '23.5 seconds' END,
                CASE WHEN g.status = 4 THEN t + interval '24 seconds' END,
                0, 1, 0, 1, k, md5('0-1-0-1|' || k)
-          FROM (VALUES (14, 0, 1, 1), (14, 1, 2, 2), (14, 2, 3, 3), (14, 3, 4, 4), (14, 3, 5, 5),
-                       (9, 0, 1, 1), (9, 1, 2, 2), (9, 2, 3, 3), (9, 3, 4, 4), (9, 5, 5, 5)) AS g(game_id, room, gn, status),
+          FROM (VALUES (14, 0, 1, 3), (14, 1, 2, 4), (14, 2, 3, 3), (14, 3, 4, 4), (14, 3, 5, 3),
+                       (9, 0, 1, 3), (9, 1, 2, 4), (9, 2, 3, 3), (9, 3, 4, 4), (9, 5, 5, 3)) AS g(game_id, room, gn, status),
                (SELECT now() - interval '1 hour' AS t, 'abcdefghij0123456789ABCDEFGHIJKL' AS k) AS fixed;
         INSERT INTO game.xocdia_chat (game_id, room, player_id, body) VALUES (14, 3, 1, 'a line of 14'), (9, 5, 1, 'a line of 9')
         """;

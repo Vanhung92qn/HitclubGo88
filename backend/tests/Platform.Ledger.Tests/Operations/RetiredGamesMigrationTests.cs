@@ -19,6 +19,9 @@ namespace Platform.Ledger.Tests.Operations;
 /// orders; a live round, a crowd pool or a house fund of theirs stops it.
 /// V733: Keno (415), Xì Dách Hoàng Gia (422) and Poker AOF (426) the same, with every row of every table whose foreign key names a switch,
 /// the tables read from pg_constraint; coins in an escrow or a seat stack of theirs, a crowd pool or a house fund of theirs stops it.
+/// V735: Sunwin's versions of four families — Bầu Cua Lộc Thú (16) and Classic (12), Xóc Đĩa Tứ Linh (14) and Classic (9), Lô Đề Nhanh
+/// (303), Aviator Sun Phụng (506) — the same as V733, their rounds and draws left where they are; Bắn Cá Thiềm Thừ (400) keeps its
+/// switch (it leaves at step 3); a round or a draw of theirs still live, a crowd pool or a house fund of theirs stops it.
 /// </summary>
 public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
 {
@@ -36,6 +39,9 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
 
     /// <summary>V733: the end the tests of 2D were written for.</summary>
     private const string V733 = "20261221040000_RemoveGames426And415And422";
+
+    /// <summary>V735: the end the tests of 2F were written for.</summary>
+    private const string V735 = "20261221060000_RemoveSunwinVersions";
 
     /// <summary>Every game with a switch, then every game with a lease, each list in order.</summary>
     private const string SwitchesAndLeases =
@@ -272,6 +278,89 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         "AccountKindHasItsChecks 64\nNoRoundTransactionOutlivesItsRound 1\nNoRoundTransactionOutlivesItsRound 1\nNoRoundTransactionOutlivesItsRound 1\n"
         + "ReferenceKindHasItsChecks 21\nXiDachLiveRoundEscrowHoldsItsStakes 1\nXiDachRoundPaidEachPlayerItsNet 1";
 
+    /// <summary>The six games V735 takes, in order.</summary>
+    private static readonly short[] SunwinVersions = [9, 12, 14, 16, 303, 506];
+
+    /// <summary>The rounds and draws of the four families, counted by table and game ("table:game=count"), in order: V735 leaves every one.</summary>
+    private const string RoundsOfV735 =
+        """
+        SELECT string_agg(line, ' ' ORDER BY line) FROM (
+            SELECT 'baucua_round:' || game_id || '=' || count(*) AS line FROM game.baucua_round GROUP BY game_id
+            UNION ALL SELECT 'xocdia_round:' || game_id || '=' || count(*) FROM game.xocdia_round GROUP BY game_id
+            UNION ALL SELECT 'aviator_round:' || game_id || '=' || count(*) FROM game.aviator_round GROUP BY game_id
+            UNION ALL SELECT 'lode_draw:' || game_id || '=' || count(*) FROM game.lode_draw GROUP BY game_id) AS lines
+        """;
+
+    /// <summary>
+    /// A row of the six in each table of <see cref="Referencing"/> that holds no money: applied orders of Chắn and Cờ Úp, with the steer and
+    /// the rigging that name them beside one of each that names none; a window of 14 to come beside one of Tài Xỉu (100) and one of the
+    /// whole site, which stay; 506's crowd settings, a copy of Tài Xỉu's. A round or a draw of each family's removed versions, voided, and
+    /// a round taking bets of Bầu Cua Bonus (3012) and of Aviator Classic (2506): rounds stay, and a live round of a version that stays
+    /// stops nothing. Written with the triggers off: the rounds the levers name, the rooms and the players are not made.
+    /// </summary>
+    private const string WorldOfV735 =
+        """
+        BEGIN;
+        SET LOCAL session_replication_role = replica;
+        INSERT INTO game.card_game (game_id) VALUES (9);
+        INSERT INTO game.chan_settings (game_id, updated_by) VALUES (14, 'admin:hung');
+        WITH ordered AS (
+            INSERT INTO game.chan_hand_order (game_id, player_id, kind, status, created_by, round_id, applied_at)
+            VALUES (12, 1, 1, 2, 'admin:hung', 1, now() - interval '1 hour')
+            RETURNING id, round_id)
+        INSERT INTO game.chan_steer (round_id, lever, order_id, target_player, deck, fed, starved)
+        SELECT round_id, 2, id, 1, ARRAY(SELECT generate_series(0, 99))::smallint[], '{0}', '{1}' FROM ordered;
+        INSERT INTO game.chan_steer (round_id, lever, deck, fed, starved) VALUES (2, 1, ARRAY(SELECT generate_series(0, 99))::smallint[], '{}', '{}');
+        INSERT INTO game.coup_bot_settings (game_id) VALUES (16);
+        INSERT INTO game.coup_bias (game_id, updated_by) VALUES (16, 'admin:hung');
+        WITH ordered AS (
+            INSERT INTO game.coup_arrangement_order (game_id, kind, player_id, status, created_by, round_id, applied_at)
+            VALUES (303, 1, 1, 2, 'admin:hung', 1, now() - interval '1 hour')
+            RETURNING id, round_id)
+        INSERT INTO game.coup_rigging (round_id, lever, order_id, player_id, edge) SELECT round_id, 2, id, 1, 1 FROM ordered;
+        INSERT INTO game.coup_rigging (round_id, lever, player_id) VALUES (2, 5, 2);
+        INSERT INTO game.coup_void_order (game_id, round_id, status, created_by, done_at) VALUES (303, 1, 2, 'admin:hung', now() - interval '1 hour');
+        INSERT INTO game.poker_bot_settings (game_id, changed_by) VALUES (506, 'admin:hung');
+        INSERT INTO game.poker_deal_bias (game_id, updated_by) VALUES (506, 'admin:hung');
+        INSERT INTO game.poker_hole_order (game_id, player_id, wish, created_by) VALUES (506, 1, 1, 'admin:hung');
+        INSERT INTO game.baucua_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, closed_at,
+                                       voided_at, die1, die2, die3)
+        SELECT game, 1, 4, 1000, t, t + interval '1 second', t + interval '2 seconds', t + interval '3 seconds', t + interval '4 seconds',
+               t + interval '5 seconds', t + interval '2 seconds', t + interval '3 seconds', 0, 1, 2
+          FROM (SELECT now() - interval '1 hour' AS t) AS fixed, (VALUES (12), (16)) AS games (game);
+        INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3)
+        VALUES (3012, 1, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
+                now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2);
+        INSERT INTO game.xocdia_round (game_id, room, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
+                                       closed_at, voided_at, coin1, coin2, coin3, coin4, result_key, md5)
+        SELECT game, 0, 1, 4, 1000, t, t + interval '1 second', t + interval '2 seconds', t + interval '3 seconds', t + interval '4 seconds',
+               t + interval '5 seconds', t + interval '2 seconds', t + interval '3 seconds', 1, 0, 1, 0, k, md5('1-0-1-0|' || k)
+          FROM (SELECT now() - interval '1 hour' AS t, repeat('a', 32) AS k) AS fixed, (VALUES (9), (14)) AS games (game);
+        INSERT INTO game.aviator_round (game_id, gn, status, opens_at, closes_at, flies_at, ends_at, crash_to_end_ms, rest_ms, script_seed,
+                                        closed_at, voided_at)
+        SELECT 506, 1, 4, t, t + interval '8 seconds', t + interval '11 seconds', t + interval '60 seconds', 2000, 3000, 42,
+               t + interval '8 seconds', t + interval '9 seconds'
+          FROM (SELECT now() - interval '1 hour' AS t) AS fixed;
+        INSERT INTO game.aviator_round (game_id, gn, opens_at, closes_at, flies_at, ends_at, crash_to_end_ms, rest_ms, script_seed)
+        VALUES (2506, 1, now() - interval '2 seconds', now() + interval '8 seconds', now() + interval '11 seconds', now() + interval '60 seconds',
+                2000, 3000, 42);
+        INSERT INTO game.lode_draw (game_id, stream, draw_key, business_day, region, opens_at, closes_at, settles_at, status, closed_at, voided_at)
+        SELECT 303, '60', '20260101-0001', date '2026-01-01', 1, t, t + interval '1 minute', t + interval '78 seconds', 4,
+               t + interval '1 minute', t + interval '78 seconds'
+          FROM (SELECT timestamptz '2026-01-01 00:00+07' AS t) AS fixed;
+        COMMIT;
+        INSERT INTO game.maintenance_window (request_id, game_id, starts_at, ends_at, created_by, created_by_name)
+        VALUES (gen_random_uuid(), 14, now() + interval '1 hour', now() + interval '2 hours', 1, 'admin'),
+               (gen_random_uuid(), 100, now() + interval '1 hour', now() + interval '2 hours', 1, 'admin'),
+               (gen_random_uuid(), NULL, now() + interval '3 hours', now() + interval '4 hours', 1, 'admin');
+        INSERT INTO game.crowd_settings
+               (game_id, enabled, peak_bettors, peak_stake, hourly_percent, jitter_percent, chunk_ms, share_max, counter_cap, counter_step_max,
+                counter_percent, counter_quiet_ms, changed_at, changed_by)
+        SELECT 506, enabled, peak_bettors, peak_stake, hourly_percent, jitter_percent, chunk_ms, share_max, counter_cap, counter_step_max,
+               counter_percent, counter_quiet_ms, changed_at, changed_by
+          FROM game.crowd_settings WHERE game_id = 100;
+        """;
+
     /// <summary>Every ledger account: id, kind, balance and the count of its entries, in order.</summary>
     private const string Accounts =
         "SELECT string_agg(id || ':' || kind || ':' || balance || ':' || entry_seq, ',' ORDER BY id) FROM ledger.account";
@@ -487,6 +576,93 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
         Assert.Contains(said, postgres.MessageText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task V735_takes_the_six_versions_switches_leases_and_every_row_pointing_at_them_and_leaves_their_rounds_and_400s()
+    {
+        string? switchesBefore = null;
+        string? rowsBefore = null;
+        string? roundsBefore = null;
+        string? accounts = null;
+        ReconciliationReport? report = null;
+        await fixture.MigrateThroughWithStoresAsync(
+            V733,
+            async db =>
+            {
+                Assert.Equal(Referencing, await ScalarAsync<string>(db.Admin, ReferencingSql));
+                Assert.Equal(0L, await ScalarAsync<long>(db.Admin, OtherKeysSql));
+                await ExecuteAsync(db.Admin, WorldOfV735);
+                rowsBefore = await ScalarAsync<string>(db.Admin, RowsOfV733);
+                roundsBefore = await ScalarAsync<string>(db.Admin, RoundsOfV735);
+
+                // The world saw a row of the six in every table that points at a switch and holds no money, and rows of games that stay.
+                Assert.Equal(
+                    "card_game:9=1 chan_hand_order:12=1 chan_settings:14=1 coup_arrangement_order:303=1 coup_bias:16=1 coup_bot_settings:16=1 "
+                    + "coup_void_order:303=1 crowd_settings:506=1 maintenance_window:14=1 poker_bot_settings:506=1 poker_deal_bias:506=1 "
+                    + "poker_hole_order:506=1",
+                    string.Join(' ', rowsBefore.Split(' ').Where(OfTheSix)));
+                Assert.Contains("chan_steer=2", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("coup_rigging=2", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("maintenance_window:100=1", rowsBefore, StringComparison.Ordinal);
+                Assert.Contains("maintenance_window:site=1", rowsBefore, StringComparison.Ordinal);
+                Assert.Equal(
+                    "aviator_round:2506=1 aviator_round:506=1 baucua_round:12=1 baucua_round:16=1 baucua_round:3012=1 lode_draw:303=1 "
+                    + "xocdia_round:14=1 xocdia_round:9=1",
+                    roundsBefore);
+                switchesBefore = await ScalarAsync<string>(db.Admin, SwitchesAndLeases);
+                Assert.Equal("9,12,14,16,303,400,506 / 9,12,14,16,303,506", Only(switchesBefore, [.. SunwinVersions, 400]));
+                accounts = await ScalarAsync<string>(db.Admin, Accounts);
+            },
+            async db =>
+            {
+                Assert.Equal(Referencing, await ScalarAsync<string>(db.Admin, ReferencingSql));
+                var switches = await ScalarAsync<string>(db.Admin, SwitchesAndLeases);
+                Assert.Equal(Without(switchesBefore!, SunwinVersions), switches);
+
+                // 🔴 Bắn Cá Thiềm Thừ (400) keeps its switch: it leaves with the Sunwin wire (step 3), not here. It holds no lease, before
+                // V735 or after (V340: each player's session serves it).
+                Assert.Equal("400 / ", Only(switches, [.. SunwinVersions, 400]));
+                Assert.Equal(
+                    string.Join(' ', rowsBefore!.Split(' ').Where(line => !OfTheSix(line)))
+                        .Replace("chan_steer=2", "chan_steer=1", StringComparison.Ordinal)
+                        .Replace("coup_rigging=2", "coup_rigging=1", StringComparison.Ordinal),
+                    await ScalarAsync<string>(db.Admin, RowsOfV733));
+                Assert.Equal(roundsBefore, await ScalarAsync<string>(db.Admin, RoundsOfV735));
+                Assert.Equal(accounts, await ScalarAsync<string>(db.Admin, Accounts));
+            },
+            V735,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        // No lease without its switch, and nothing else: the world holds no money.
+        AssertReconciledClean(report);
+    }
+
+    /// <summary>
+    /// Refused, with what stops it named: a round of the six not yet settled or voided — taking bets, closed, or frozen to be refunded —, a
+    /// draw of 303 taking tickets, a crowd pool of theirs or a house fund of theirs. The migration is one transaction: nothing of
+    /// it stays.
+    /// </summary>
+    [Theory]
+    [InlineData("baucua-16-open", "still live")]
+    [InlineData("baucua-12-frozen", "still live")]
+    [InlineData("xocdia-14-closed", "still live")]
+    [InlineData("xocdia-9-open", "still live")]
+    [InlineData("aviator-506-closed", "still live")]
+    [InlineData("lode-303-open", "still live")]
+    [InlineData("crowd-pool", "a crowd pool")]
+    [InlineData("house-fund", "a house fund")]
+    public async Task V735_stops_on_a_live_round_or_draw_a_crowd_pool_or_a_house_fund_of_theirs(string what, string said)
+    {
+        var refused = await Record.ExceptionAsync(() => fixture.MigrateThroughWithStoresAsync(
+            V733,
+            db => ExecuteAsync(db.Admin, SeedOfV735(what)),
+            _ => throw new InvalidOperationException("V735 went through"),
+            V735));
+
+        var postgres = Assert.IsType<PostgresException>(refused);
+        Assert.Equal("P0001", postgres.SqlState);
+        Assert.Contains(said, postgres.MessageText, StringComparison.Ordinal);
+    }
+
     /// <summary>Each row with the triggers off, so that it needs no table, seat, player or crowd player of its own.</summary>
     private static string SeedOfV731(string what) =>
         "BEGIN; SET LOCAL session_replication_role = replica;\n" + what switch
@@ -569,6 +745,63 @@ public sealed class RetiredGamesMigrationTests(PostgresFixture fixture)
     /// <summary>A line of <see cref="RowsOfV733"/> of one of the three.</summary>
     private static bool OfTheThree(string line) =>
         line.Contains(":415=", StringComparison.Ordinal) || line.Contains(":422=", StringComparison.Ordinal) || line.Contains(":426=", StringComparison.Ordinal);
+
+    /// <summary>Each row with the triggers off, so that it needs no room, player or crowd player of its own.</summary>
+    private static string SeedOfV735(string what) =>
+        "BEGIN; SET LOCAL session_replication_role = replica;\n" + what switch
+        {
+            "baucua-16-open" =>
+                """
+                INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3)
+                VALUES (16, 1, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
+                        now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2);
+                """,
+            "baucua-12-frozen" =>
+                """
+                INSERT INTO game.baucua_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, closed_at,
+                                               die1, die2, die3)
+                VALUES (12, 1, 5, 1000, now() - interval '20 seconds', now() - interval '19 seconds', now() - interval '2 seconds',
+                        now() + interval '2 seconds', now() + interval '10 seconds', now() + interval '12 seconds', now() - interval '2 seconds', 0, 1, 2);
+                """,
+            "xocdia-14-closed" or "xocdia-9-open" =>
+                $"""
+                INSERT INTO game.xocdia_round (game_id, room, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
+                                               closed_at, coin1, coin2, coin3, coin4, result_key, md5)
+                SELECT {(what == "xocdia-9-open" ? "9, 0, 1, 1" : "14, 0, 1, 2")}, 1000, now() - interval '20 seconds', now() - interval '19 seconds',
+                       now() - interval '2 seconds', now() + interval '2 seconds', now() + interval '10 seconds', now() + interval '12 seconds',
+                       {(what == "xocdia-9-open" ? "NULL" : "now() - interval '2 seconds'")}, 1, 0, 1, 0, k, md5('1-0-1-0|' || k)
+                  FROM (SELECT repeat('a', 32) AS k) AS v;
+                """,
+            "aviator-506-closed" =>
+                """
+                INSERT INTO game.aviator_round (game_id, gn, status, opens_at, closes_at, flies_at, ends_at, crash_to_end_ms, rest_ms, script_seed, closed_at)
+                VALUES (506, 1, 2, now() - interval '10 seconds', now() - interval '2 seconds', now() + interval '1 second', now() + interval '60 seconds',
+                        2000, 3000, 42, now() - interval '2 seconds');
+                """,
+            "lode-303-open" =>
+                """
+                INSERT INTO game.lode_draw (game_id, stream, draw_key, business_day, region, opens_at, closes_at, settles_at)
+                VALUES (303, '60', '20260101-0001', date '2026-01-01', 1, now() - interval '10 seconds', now() + interval '50 seconds',
+                        now() + interval '68 seconds');
+                """,
+            "crowd-pool" => "INSERT INTO game.crowd_pool (game_id, side, player_id) VALUES (14, 1, -1);",
+            "house-fund" =>
+                """
+                WITH fund AS (INSERT INTO ledger.account (kind, allow_negative, singleton, owner_id) VALUES (75, false, false, 303) RETURNING id)
+                INSERT INTO game.house_fund (game_id, account_id) SELECT 303, id FROM fund;
+                """,
+            _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
+        } + "\nCOMMIT;";
+
+    /// <summary>A line of <see cref="RowsOfV733"/> of one of the six.</summary>
+    private static bool OfTheSix(string line) =>
+        SunwinVersions.Any(game => line.Contains($":{game}=", StringComparison.Ordinal));
+
+    /// <summary>"switches / leases" with only <paramref name="games"/>, in each list.</summary>
+    private static string Only(string switchesAndLeases, short[] games) =>
+        string.Join(
+            " / ",
+            switchesAndLeases.Split(" / ").Select(list => string.Join(',', list.Split(',').Where(id => games.Contains(short.Parse(id, CultureInfo.InvariantCulture))))));
 
     /// <summary>What the reconciliation finds, one "check subject" a line, in order.</summary>
     private static string Violations(ReconciliationReport report) =>

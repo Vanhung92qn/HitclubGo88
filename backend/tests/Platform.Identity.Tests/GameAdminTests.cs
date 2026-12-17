@@ -71,13 +71,13 @@ public sealed class GameAdminTests(PostgresFixture fixture)
     {
         await using var h = await Harness.CreateAsync(fixture);
         var actor = await h.InsertAdminAsync();
-        await h.ClearLeaseAsync(9);   // Xóc Đĩa thường: no driver
+        await h.ClearLeaseAsync(2009);   // Xóc Đĩa 2009: no driver
 
-        var outcome = await h.Games.SetAsync(9, open: true, actor, ActorName, null, Ip, Ct);
+        var outcome = await h.Games.SetAsync(2009, open: true, actor, ActorName, null, Ip, Ct);
 
         Assert.Equal(GameSwitchResult.NotOpenable, outcome.Result);
         Assert.Equal("no_driver", outcome.Reason);
-        Assert.False(await h.OpenAsync(9));
+        Assert.False(await h.OpenAsync(2009));
     }
 
     [Fact]

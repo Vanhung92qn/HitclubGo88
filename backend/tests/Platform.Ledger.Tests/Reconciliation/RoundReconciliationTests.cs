@@ -584,15 +584,15 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Xóc Đĩa's forgotten pause is told like any game's (V023): its rounds are rows of game.xocdia_round, in any of its four
-    /// rooms. Game 14 is closed by its migration and has never played: no line. Once it has had a round and is closed for a
-    /// day, every run says so.
+    /// Xóc Đĩa's forgotten pause is told like any game's (V023): its rounds are rows of game.xocdia_round, in any of its rooms.
+    /// Game 2009 is closed by its migration (V585) and has never played: no line. Once it has had a round and is closed for a day,
+    /// every run says so.
     /// </summary>
     [Fact]
     public async Task XocDia_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        const string XocDiaClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 14 AND NOT open";
+        const string XocDiaClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 2009 AND NOT open";
         await CorruptAsync(db, XocDiaClosedADayAgo);
         var (reconciler, log) = CreateReconciler(db);
 
@@ -604,7 +604,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             """
             INSERT INTO game.xocdia_round (game_id, room, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at,
                                            settles_at, ends_at, closed_at, voided_at, coin1, coin2, coin3, coin4, result_key, md5)
-            SELECT 14, 1, 1, 4, 1000, t, t + interval '3 s', t + interval '23 s', t + interval '25 s', t + interval '30 s',
+            SELECT 2009, 1, 1, 4, 1000, t, t + interval '3 s', t + interval '23 s', t + interval '25 s', t + interval '30 s',
                    t + interval '33 s', t + interval '10 s', t + interval '11 s', 1, 0, 1, 0, k, md5('1-0-1-0|' || k)
               FROM (SELECT now() - interval '2 days' AS t, repeat('a', 32) AS k) AS v
             """);
@@ -613,9 +613,9 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         Assert.True(neverPlayed.IsClean && played.IsClean, string.Join("; ", neverPlayed.Violations.Concat(played.Violations).Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
         Assert.Empty(neverPlayed.Notices);
         var notice = Assert.Single(played.Notices);
-        Assert.Equal(14L, notice.Subject);
-        Assert.StartsWith("game 14 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
-        Assert.EndsWith("; it opens no round until it is opened again (game-switch 14 open)", notice.Detail, StringComparison.Ordinal);
+        Assert.Equal(2009L, notice.Subject);
+        Assert.StartsWith("game 2009 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("; it opens no round until it is opened again (game-switch 2009 open)", notice.Detail, StringComparison.Ordinal);
         Assert.Single(log.Records, r => r.Level == LogLevel.Warning);
     }
 

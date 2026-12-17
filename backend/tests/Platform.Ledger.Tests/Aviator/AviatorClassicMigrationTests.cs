@@ -27,6 +27,12 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 {
     private const string BeforeV670 = "20261215111000_XocDiaSevenGatesValidate";
 
+    /// <summary>
+    /// The end: V733, a migration before V735, which takes Sun Phung's switch and stops on the round of 506 still taking bets that this
+    /// test holds. The reconciliation reads the tables of the migrations up to it.
+    /// </summary>
+    private const string BeforeV735 = "20261221040000_RemoveGames426And415And422";
+
     // Sun Phung's gid: its game left the line in cleanup 2F, its rows before V670 are this test's.
     private const short SunPhung = 506;
     private const short Classic = ClassicRules.GameId;
@@ -43,9 +49,9 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 
     /// <summary>
     /// Every table whose rows V670 must leave, each row as JSON, in a fixed order; the rows it adds aside. A table keyed by game is read
-    /// for the Aviator games it held before V670 that the stream keeps to its end — the stream runs to its end, and the migrations after
-    /// V670 add their games' rows (V710's switch of 3012) and take away others' (V735's switch of 506): the pools, Sun Phung's, the one
-    /// before Classic's, which V670 adds; the switches, Classic's.
+    /// for the Aviator games it held before V670 — the migrations after V670 up to the end add their games' rows (V710's switch of 3012)
+    /// and take away others' (V730 to V733's switches): the pools, Sun Phung's, the one before Classic's, which V670 adds; the switches,
+    /// Classic's.
     /// </summary>
     private static readonly (string Table, string Order, string? Games)[] Tables =
     [
@@ -113,7 +119,8 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
                 Assert.Equal("50000000|50000000|650|", await db.ScalarAsync<string>(
                     "SELECT amount || '|' || seed || '|' || contribution_bps || '|' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2506"));
                 await AssertReconcilesCleanAsync(db);
-            });
+            },
+            BeforeV735);
     }
 
     // Sun Phung's rounds of every state, then Classic's one.

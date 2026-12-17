@@ -19,6 +19,11 @@ public sealed class XocDiaSevenGatesMigrationTests(PostgresFixture fixture)
     /// <summary>V585 itself: the CHECKs widened NOT VALID, V609 still to come.</summary>
     private const string V585 = "20261215110000_XocDiaSevenGates";
 
+    /// <summary>
+    /// V609, the end of the first test: the live rounds of 14 and 9 it holds would stop V735, which takes those games' switches.
+    /// </summary>
+    private const string V609 = "20261215111000_XocDiaSevenGatesValidate";
+
     private const string CheckViolation = "23514";
 
     /// <summary>The two CHECKs, as "name=valid" joined by ',' in the names' order.</summary>
@@ -129,7 +134,8 @@ public sealed class XocDiaSevenGatesMigrationTests(PostgresFixture fixture)
                     var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(owner, statement));
                     Assert.Equal((CheckViolation, check), (refused.SqlState, refused.ConstraintName));
                 }
-            });
+            },
+            V609);
     }
 
     /// <summary>

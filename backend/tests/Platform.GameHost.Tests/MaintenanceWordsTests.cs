@@ -15,12 +15,12 @@ public sealed class MaintenanceWordsTests
 
     /// <summary>
     /// Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730; less 13, 402 and 408: V731; less the
-    /// sixteen slot games of V732; less 415, 422 and 426: V733; less 305, 306, 325 and 329: V736).
+    /// sixteen slot games of V732; less 415, 422 and 426: V733; less 9, 12, 14, 16, 303 and 506: V735;
+    /// less 305, 306, 325 and 329: V736).
     /// </summary>
     private static readonly short[] ProductionGames =
     [
-        1, 2, 4, 5, 6, 7, 8, 9, 12, 14, 16, 100, 199, 206, 302, 303, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407,
-        420, 427, 435, 506, 507,
+        1, 2, 4, 5, 6, 7, 8, 100, 199, 206, 302, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407, 420, 427, 435, 507,
     ];
 
     [Fact]
@@ -33,20 +33,20 @@ public sealed class MaintenanceWordsTests
         Assert.Equal("Sâm Lốc sẽ tạm đóng để bảo trì từ 10:00 đến 12:30 ngày 13/12.", Line(2, starts, ends, running: false));
         Assert.Equal("Tài Xỉu đang tạm đóng để bảo trì đến 12:30 ngày 13/12.", Line(100, starts, ends, running: true));
         Assert.Equal(
-            "Lô Đề Nhanh sẽ tạm đóng để bảo trì từ 23:00 ngày 13/12 đến 01:00 ngày 14/12.",
-            Line(303, new DateTimeOffset(2026, 12, 13, 16, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 13, 18, 0, 0, TimeSpan.Zero), running: false));
+            "Lô Đề sẽ tạm đóng để bảo trì từ 23:00 ngày 13/12 đến 01:00 ngày 14/12.",
+            Line(302, new DateTimeOffset(2026, 12, 13, 16, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 13, 18, 0, 0, TimeSpan.Zero), running: false));
         Assert.Equal("Game #9999 sẽ tạm đóng để bảo trì từ 10:00 đến 12:30 ngày 13/12.", Line(9999, starts, ends, running: false));
     }
 
     [Fact]
     public void Every_game_production_runs_has_a_name_of_its_own()
     {
-        // The lobby history names every game but two (302, 303), which the schedule names itself; "Game bài", its name for a game it
-        // does not know, is never told as a game's.
+        // The lobby history names every game but one (302), which the schedule names itself; "Game bài", its name for a game it does
+        // not know, is never told as a game's.
         var names = ProductionGames.Select(MaintenanceWords.NameOf).ToArray();
         Assert.All(names, name => Assert.False(name.StartsWith("Game ", StringComparison.Ordinal), name));
         Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(("Lô Đề", "Lô Đề Nhanh"), (MaintenanceWords.NameOf(302), MaintenanceWords.NameOf(303)));
+        Assert.Equal("Lô Đề", MaintenanceWords.NameOf(302));
     }
 
     [Fact]

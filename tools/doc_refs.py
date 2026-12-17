@@ -291,8 +291,8 @@ def main() -> int:
           f"{seen['md link']} links, {seen['bare name']} bare names; the map: {seen['catalog game']} games in its "
           f"catalog against {seen['switched game']} switches in the migrations, {seen['mapped doc']} docs to link")
     blind = [kind for kind, least in (("claude rule", 100), ("claude section", 50), ("van-hanh section", 20),
-                                      ("md path", 1000), ("bare name", 1000), ("switched game", 50),
-                                      ("catalog game", 50), ("mapped doc", 100)) if seen[kind] < least]
+                                      ("md path", 1000), ("bare name", 1000), ("switched game", 40),
+                                      ("catalog game", 40), ("mapped doc", 100)) if seen[kind] < least]
     if rule16 == 0:
         blind.append("CLAUDE.md rule 16 (cited in the code)")
     if blind:
