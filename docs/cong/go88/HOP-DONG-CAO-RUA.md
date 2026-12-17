@@ -1,7 +1,7 @@
 # Hợp đồng dây — Cào Rùa (Go88, Hitclub; gid client 15 ↔ mã chuẩn 604)
 
-Ngày: 2026-12-17 · Trạng thái: **ĐÃ DUYỆT 2026-12-17** (lead "Prompt Game": hợp đồng, kế hoạch §16, các câu §17), **trừ §18 — thiết kế
-chân "nhà trả" của bàn bài chung, chờ lead duyệt trước khi viết mã phần đó** (Q1 = B1). Cào Rùa là họ game mới, không có ở Sunwin; mã chuẩn **604** do lead cấp (phiếu `game-catte-caorua`, đổi từ 5004 cùng đợt với Catte 603: `docs/cong/README.md` §5).
+Ngày: 2026-12-17 · Trạng thái: **ĐÃ DUYỆT 2026-12-17** (lead "Prompt Game": hợp đồng, kế hoạch §16, các câu §17); **§18 — thiết kế
+chân "nhà trả" của bàn bài chung (Q1 = B1) — duyệt 2026-12-18 kèm bốn điều kiện (§18.8)**. Cào Rùa là họ game mới, không có ở Sunwin; mã chuẩn **604** do lead cấp (phiếu `game-catte-caorua`, đổi từ 5004 cùng đợt với Catte 603: `docs/cong/README.md` §5).
 
 Khung bàn chung (sảnh, vào / ra, dòng ghế, `200`, `203`, `204`, `5`, `698`, chat, lỗi, vào lại) ở [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md)
 và [`THIET-KE-BAN-CHOI.md`](THIET-KE-BAN-CHOI.md). Cào Rùa gần Mậu Binh nhất — kế `GameController`, ván bắt đầu bằng đếm ngược, không có
@@ -127,8 +127,9 @@ Không có `699` (không mua chip: tiền giữ theo ván), không `315`.
 
 ### 4.1 Ván, chia
 
-- 2–9 người; bàn 9 ghế (§1). Bộ 52 lá xáo bằng RNG mật mã (`CLAUDE.md` quy tắc 15), mỗi người 3 lá. Lá rút thêm lấy tiếp từ đầu phần
-  bộ bài còn lại, theo thứ tự chia.
+- 2–9 người; bàn 9 ghế (§1). Bộ 52 lá xáo bằng RNG mật mã (`CLAUDE.md` quy tắc 15), mỗi người 3 lá. **Thứ tự chia = số ghế tăng dần**
+  [ĐỊNH NGHĨA: ván không có người đi trước; thứ tự chỉ định lá chia, `lpi`, lá rút thêm và phần lẻ]. Ghế thứ k (đếm từ 0) nhận lá 3k,
+  3k + 1, 3k + 2 của bộ đã xáo. Lá rút thêm lấy tiếp từ đầu phần bộ bài còn lại, theo thứ tự chia.
 - **Tiền sàn = mức bàn `b`**: client vẽ chồng chip `b` cho mỗi ghế được chia lúc `1500` (CCR:37-44, `getListPriceWithPrice(b)`).
 
 ### 4.2 Thứ hạng
@@ -369,7 +370,7 @@ Khung bàn chung đổi đúng một chỗ: chân nhà trả (§18, H1–H3).
 Số: V761 + EF 20261222110000 đúng dải (§16 dùng V761–V763, EF …110000–…130000, cùng dải). `BaseStreamSwitches` theo thứ tự gộp (Bát Môn gộp
 trước).
 
-## 18. Thiết kế B1 — chân "nhà trả" của bàn bài [CHỜ LEAD DUYỆT]
+## 18. Thiết kế B1 — chân "nhà trả" của bàn bài [DUYỆT 2026-12-18, §18.8]
 
 Mục tiêu: một ván bàn bài **giữ theo ván** nhận được tiền nhà cái trong **chính giao dịch quyết toán** — Cào Rùa: thưởng J♥Q♥K♥ 3 × b.
 Mọi game bài khác **không đổi hành vi, không đổi số, không đổi chuỗi ý định** (khoá chống trùng so nội dung). Không thêm loại tài khoản,
@@ -453,3 +454,21 @@ vào một ván; **`HouseBonusStakes`** — trần của khoản đó ở một 
 
 Commit: H1 (khung + kho + SQL + bản đóng băng + bài 1–4, 7), H2 (đối soát + admin + bài 5–6), H3 (tài liệu) — tách khỏi commit Cào Rùa
 để lead soát độc lập phần chung.
+
+### 18.8 Lead duyệt (2026-12-18) — bốn điều kiện
+
+Duyệt rõ việc sửa hai seam đóng băng: `RoundEnd.HousePaid = 0`, `TableRules.HouseBonusStakes = 0` (TableGame.cs), `SettleRequest.HousePaid
+= 0` (TableStoreContract.cs) — tham số cuối, mặc định 0; bản đóng băng lên REVISION 6. Thân commit H1 ghi "frozen seam change approved by
+the lead 2026-12-18, additive, default 0". Bằng chứng: mọi bài bàn bài sẵn có xanh mà không sửa (Sunwin là repo riêng: không cần build nó).
+
+1. **`GAM20` khẳng định cả `AFTER INSERT OR UPDATE … WHEN (NEW.house_paid <> 0)`**, không chỉ UPDATE — hỏng thì đóng, không dựa vào việc
+   hiện chưa có đường chèn ván đã quyết toán. Đột biến: INSERT một ván có `house_paid` vượt trần ⇒ đỏ.
+2. **V761/V762 thử trên DB có dòng** (`CLAUDE.md` §4): `PostgresFixture.MigrateThroughAsync`, gieo `card_round` ở mọi trạng thái và cả hai
+   mô hình tiền, rồi chứng minh: V761 không viết lại bảng; V762 VALIDATE qua trên dữ liệu đó; một dòng gieo vi phạm thì V762 dừng. Đối
+   soát trong `atLatest`.
+3. **Thứ tự gộp**: Bát Môn gộp trước (cũng dùng `house_capital`, cũng sửa đối soát). Khi rebase: kiểm `OwnClaims` của `house_capital` vẫn
+   khép với cả hai.
+4. **Soát độc lập**: H1 + H2 xong và xanh ⇒ báo lead TRƯỚC khi viết phần game Cào Rùa dùng nó. Lead cho một vòng soát đối kháng đường tiền
+   chung; sửa xong mới gộp cùng 604.
+
+Trình tự: R1, R2 → H1–H3 → báo lead soát → R3…R12.
