@@ -237,6 +237,105 @@ public sealed class BatMonAdminTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// A close that comes while the admin's ask is in flight — its transaction still open — waits for it, seen waiting on a lock, then reads
+    /// the ask and pops. It waits on two locks here: the round, which the ask holds FOR SHARE (the lead's review of 2026-12-17, point 4), and
+    /// the pool, which the ask's pop holds by its key (jackpot_pop.game_id references it) and the close takes FOR UPDATE. The other order is
+    /// the one the round's lock alone keeps (the test below).
+    /// </summary>
+    [Fact]
+    public async Task A_close_waits_for_the_admins_ask_in_flight_then_pops()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await BatMonWorld.CreateAsync(db, Ct, BatMonWorld.JackpotOn);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.TakeAsync(round.Id, player, Ct, (3, 10_000));
+
+        await using var connection = await backoffice.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var ask = new NpgsqlCommand($"SELECT game.admin_ask_batmon_jackpot({BatMonWorld.GameId}::smallint, 3::smallint, 'admin:owner', NULL) ->> 'id'", connection, transaction))
+        {
+            Assert.NotNull(await ask.ExecuteScalarAsync(Ct));
+        }
+
+        var closing = world.CloseAsync(lease, round.Id, Ct);
+        var waited = false;
+        for (var polls = 0; polls < 200 && !waited && !closing.IsCompleted; polls++)
+        {
+            waited = await db.ScalarAsync<long>(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0;
+            if (!waited)
+            {
+                await Task.Delay(50, Ct);
+            }
+        }
+
+        Assert.True(waited, "the close did not wait for the ask's transaction");
+        Assert.False(closing.IsCompleted);
+        await transaction.CommitAsync(Ct);
+
+        var close = await closing;
+        Assert.True(close.Popped);
+        Assert.Equal(Outcome.Jackpot(3), close.Outcome);
+        Assert.Equal(2, await db.ScalarAsync<short>($"SELECT status FROM game.jackpot_pop WHERE round_id = {round.Id}"));
+    }
+
+    /// <summary>
+    /// The admin's ask holds the round FOR SHARE (the lead's review of 2026-12-17, point 4): an ask that comes while a close is in flight
+    /// waits for it, then finds the round closed and is refused. The close here is its locks and its transition, written as the owner in a
+    /// transaction left open: the round FOR UPDATE and closed, the pool FOR UPDATE. Without the lock the ask reads the round still open,
+    /// waits for the pool alone (its pop's key), and once the close has committed writes an ask for a round already closed — one no close
+    /// will ever decide.
+    /// </summary>
+    [Fact]
+    public async Task An_admins_ask_that_comes_while_a_close_is_in_flight_waits_for_it_and_is_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await BatMonWorld.CreateAsync(db, Ct, BatMonWorld.JackpotOn);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.TakeAsync(round.Id, player, Ct, (3, 10_000));
+
+        await using var owner = await db.Admin.OpenConnectionAsync(Ct);
+        await using var closing = await owner.BeginTransactionAsync(Ct);
+        await using (var close = new NpgsqlCommand(
+            $"""
+            SELECT 1 FROM game.batmon_round WHERE id = {round.Id} FOR UPDATE;
+            UPDATE game.batmon_round
+               SET status = 2, closed_at = clock_timestamp(), result = ARRAY[2, 10, 21, 31]::smallint[], bonus = ARRAY[2, 8, 16, 24]::smallint[]
+             WHERE id = {round.Id};
+            SELECT 1 FROM game.jackpot_pool WHERE game_id = {BatMonWorld.GameId} FOR UPDATE;
+            """,
+            owner,
+            closing))
+        {
+            await close.ExecuteNonQueryAsync(Ct);
+        }
+
+        var asking = ScalarAsync<string>(backoffice, "SELECT game.admin_ask_batmon_jackpot($1, 3::smallint, 'admin:owner', NULL)::text");
+        var waited = false;
+        for (var polls = 0; polls < 200 && !waited && !asking.IsCompleted; polls++)
+        {
+            waited = await db.ScalarAsync<long>(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0;
+            if (!waited)
+            {
+                await Task.Delay(50, Ct);
+            }
+        }
+
+        Assert.True(waited, "the ask did not wait for the close in flight");
+        await closing.CommitAsync(Ct);
+
+        Assert.Equal("closed", (string?)JsonNode.Parse((await asking)!)!["refused"]);
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pop WHERE round_id = {round.Id}"));
+    }
+
+    /// <summary>
     /// The worker's jackpot-pop for 601 (docs/VAN-HANH.md "Hũ") over Bát Môn's asker: off, exit 3 saying why, nothing asked; on, a gate past 7
     /// exits 4 with the gates, and a gate is asked — undecided within a short wait (exit 6), the ask standing for the round's close.
     /// </summary>

@@ -18,6 +18,11 @@
 -- game.admin_ask_batmon_jackpot(game, gate, by, note) — jackpot_asker. An ask that the round taking bets — a second from its close at least, as
 -- every admin ask — pop on gate 0..7: refused 'gate', 'no_pool', 'closed' (no such round), 'forced' (a set result waits: it comes first, §8.3)
 -- or 'standing' (the round has an ask); else {id, gn}. The round's close decides it (JackpotStore.CloseRoundWithinAsync), as the worker's.
+--   The round is read FOR SHARE, as a bet and the worker's ask (BatMonJackpotAsker) read it: a close that comes while the ask's transaction
+--   is open waits for it, then reads the ask; an ask that comes while a close runs waits for it, then finds the round closed. FOR SHARE needs
+--   UPDATE on a column of the table: jackpot_asker has it on counter, which no UPDATE may change and which alone is no transition
+--   (batmon_round_assert_transition refuses both) — and the function writes no round. The admin host refuses before the function when the
+--   game's jackpot switch is off (JackpotPopAdmin, JackpotSwitch): the switch is configuration, which no SQL reads.
 --
 -- Cheap on every refresh (the page polls no faster than every 2 s): the round by its (game_id, counter) key, its bets and positions by
 -- round_id, a handful of real bettors with keyed lookups, 100 settled rounds by ix_batmon_round_settled. Live-safe (LiveMigration): two
@@ -190,7 +195,8 @@ BEGIN
       FROM game.batmon_round AS r
      WHERE r.game_id = p_game_id AND r.status = 1 AND r.closes_at > clock_timestamp() + interval '1 second'
      ORDER BY r.counter DESC
-     LIMIT 1;
+     LIMIT 1
+       FOR SHARE OF r;
     IF v_round IS NULL THEN
         RETURN jsonb_build_object('refused', 'closed');
     END IF;
@@ -214,8 +220,9 @@ $$;
 REVOKE ALL ON FUNCTION game.admin_ask_batmon_jackpot(smallint, smallint, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION game.admin_ask_batmon_jackpot(smallint, smallint, text, text) TO backoffice_app;
 
--- What the ask reads of Bát Môn: the round taking bets and whether a set result waits. The pool and the ask's own columns are
--- jackpot_asker's since V140.
+-- What the ask reads of Bát Môn: the round taking bets, held FOR SHARE (UPDATE on counter, which no UPDATE passes), and whether a set result
+-- waits. The pool and the ask's own columns are jackpot_asker's since V140.
 GRANT SELECT (id, counter, game_id, status, closes_at) ON game.batmon_round TO jackpot_asker;
+GRANT UPDATE (counter) ON game.batmon_round TO jackpot_asker;
 GRANT SELECT (game_id, status) ON game.batmon_result_override TO jackpot_asker;
 ALTER FUNCTION game.admin_ask_batmon_jackpot(smallint, smallint, text, text) OWNER TO jackpot_asker;
