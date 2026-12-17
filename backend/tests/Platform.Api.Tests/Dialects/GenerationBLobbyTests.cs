@@ -79,13 +79,13 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The three frames of Xóc Đĩa BigWin's (321) tiles, 3.27's, which patch X1 adds to both clients' lobby atlas (VA-CLIENT.md of both
-    /// portals; Go88 346b388ab, Hitclub 2deca15b2), copied by hand from those plists.
+    /// portals; Go88 5ff3298b0, Hitclub 9518ed716), copied by hand from those plists.
     /// </summary>
     private static readonly string[] XocDiaBigWinFrames = ["icon_xocdia_bigwin_big", "icon_xocdia_bigwin_small", "icon_tp_xocdiaBigwin_small"];
 
     /// <summary>
     /// The real lobby's tiles drawn with the other nine frames patch X1 adds (3.27's <c>TQ</c>, <c>aztec</c>, <c>batmon</c>, <c>bongdanova</c>,
-    /// <c>capybara</c>, <c>coquay</c>, <c>hachong</c>, <c>longtu</c>, <c>thoquaduong</c>; Go88 09ac6411e, Hitclub 277630339), by tile and frame,
+    /// <c>capybara</c>, <c>coquay</c>, <c>hachong</c>, <c>longtu</c>, <c>thoquaduong</c>; Go88 2e78ac011, Hitclub d3deb9999), by tile and frame,
     /// copied by hand from the capture: tools/lobby_art_check.py found each lacking that frame alone on H:\clients\_build\*-1512. No tile uses
     /// <c>capybara</c> yet.
     /// </summary>
