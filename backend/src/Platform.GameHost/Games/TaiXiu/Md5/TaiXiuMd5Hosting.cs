@@ -21,7 +21,8 @@ namespace Platform.GameHost.Games.TaiXiu.Md5;
 /// (AviatorHosting): Tài Xỉu 100's unkeyed parts (<see cref="TaiXiuServiceCollectionExtensions.AddTaiXiu"/>) are never handed this game's,
 /// nor this game's theirs. What the two share is Tài Xỉu 100's to register: the switches' store and the dice source (the driver's roll,
 /// which this game's store does not use: its result was drawn at the open). No bots betting, no crowd pool: its virtual table
-/// (<see cref="TaiXiuMd5VirtualTable"/>, Phiếu B M2) shows crowd names betting and chatting — display only, no money, no bet row — under
+/// (<see cref="TaiXiuMd5VirtualTable"/>, Phiếu B M2) shows crowd names betting and chatting, and those that won on the lobby's ticker
+/// beside the people (Phiếu A F4, way B) — display only, no money, no bet row — under
 /// <c>TaiXiu:Md5:Bots:Enabled</c>; its parts are registered whatever the switch says, and do nothing while it is off. Registered by the
 /// generation-B dialect alone (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 2100.
 /// </summary>
@@ -115,6 +116,10 @@ internal static class TaiXiuMd5Hosting
                 provider.GetRequiredKeyedService<TaiXiuMetrics>(game),
                 provider.GetRequiredService<ILogger<TaiXiuNarrator>>(),
                 provider.GetRequiredKeyedService<TaiXiuMd5RoundStore>(game),
+                // The lobby's ticker (cmd 10): the settled round's bets, as Tài Xỉu 100's reads its own (one reader, the game's id) — the
+                // people's: no bot bets here and no crowd chunk. The virtual table's winning guests join them from its plan (guests, below):
+                // they have no bet to read.
+                winners: new TaiXiuRoundWinners(provider.GetRequiredService<NpgsqlDataSource>(), game),
                 guests: provider.GetRequiredKeyedService<TaiXiuMd5VirtualTable>(game)))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<TaiXiuNarrator>(game))
             .AddSingleton(provider =>

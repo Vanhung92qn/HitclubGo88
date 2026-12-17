@@ -30,6 +30,8 @@ public interface ITaiXiuRoundWinners
 ///   so it is left out here.</item>
 /// </list>
 /// Names are summed per name: a name in several chunks, or a person with several bets, is one line. Names are joined now, never copied (T13).
+/// Tài Xỉu MD5 (2100) reads the same: its settlement writes each position's refund 0 and its whole return as the payout, and it has neither
+/// bots betting nor crowd chunks (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.11).
 /// </summary>
 /// <param name="gameId">The game whose round is read: a round of another game reads as no round.</param>
 public sealed class TaiXiuRoundWinners(NpgsqlDataSource dataSource, short gameId) : ITaiXiuRoundWinners

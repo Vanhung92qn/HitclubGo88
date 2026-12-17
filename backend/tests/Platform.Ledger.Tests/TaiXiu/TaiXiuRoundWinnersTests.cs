@@ -84,6 +84,40 @@ public sealed class TaiXiuRoundWinnersTests(PostgresFixture fixture)
         Assert.Empty(await reader.ReadAsync(long.MaxValue, Ct));
     }
 
+    [Fact]
+    public async Task An_md5_round_reads_its_people_by_what_its_settlement_paid_them()
+    {
+        // MD5 (2100; Phiếu A F4, MD5's part): the same reader under its game's id. Its settlement writes refund 0 and the whole return as the
+        // payout: a winner's net is ⌊1.98 × stake⌋ − stake, a loser's −stake. Its test accounts nobody's, as Tài Xỉu 100's.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(new Dice(6, 6, 5)));
+        var lease = await world.StartAsync(Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var b = await world.Family.PlayerAsync(100_000, Ct);
+        var c = await world.Family.PlayerAsync(100_000, Ct);
+        var test = await TestAccountAsync(world.Family, 100_000);
+        var round = await world.OpenAsync(lease, Ct);
+        var reader = new TaiXiuRoundWinners(db.App, TaiXiuMd5World.GameId);
+        Assert.Equal(
+            4,
+            (await world.Store.PostBetBatchAsync(
+                TaiXiuMd5World.Batch(
+                    round.Id,
+                    TaiXiuMd5World.Bet(a, Side.Tai, 1_001),
+                    TaiXiuMd5World.Bet(b, Side.Xiu, 2_003),
+                    TaiXiuMd5World.Bet(c, Side.Tai, 3_333),
+                    TaiXiuMd5World.Bet(test, Side.Tai, 5_000)),
+                Ct)).Taken.Count);
+
+        await world.CloseAsync(lease, round.Id, Ct);
+        Assert.Empty(await reader.ReadAsync(round.Id, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+
+        // Tài (17): a 1,981 back on 1,001, c 6,599 on 3,333; b lost its 2,003.
+        Assert.Equal(ByName([Net(a, 980), Net(b, -2_003), Net(c, 3_266)]), ByName(await reader.ReadAsync(round.Id, Ct)));
+        Assert.Empty(await new TaiXiuRoundWinners(db.App, TaiXiuClassicGame.GameId).ReadAsync(round.Id, Ct));
+    }
+
     private static TaiXiuRoundWinner Net(TestPlayer player, long net) => new($"name{player.Id}", net);
 
     private static TaiXiuRoundWinner[] ByName(IEnumerable<TaiXiuRoundWinner> winners) =>

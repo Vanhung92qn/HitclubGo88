@@ -5,7 +5,8 @@ Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng 
 `TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d (`e2e/genb-txmd5-wire.mjs`
 dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`). Quản trị: M4
 (mục 12). **Không quỹ từ V770** (chủ chốt 17/12, Phiếu B M1): nhà cái trả từ vốn nhà cái; câu từ chối "quỹ" bỏ (mục 0, 3.9, 12).
-**Bàn ảo và chat từ V771** (Phiếu B M2, 17/12): khách hiển thị, không tiền (mục 13).
+**Bàn ảo và chat từ V771** (Phiếu B M2, 17/12): khách hiển thị, không tiền (mục 13). **Chữ chạy sảnh `cmd 10`** (Phiếu A F4 phần MD5,
+17/12): người thật và khách bàn ảo thắng lớn (mục 3.11).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị ·
@@ -399,6 +400,63 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
 Hitclub hỏi `notifyTaiXiuMd5Url` mỗi 3 s dù đã đăng nhập hay chưa (LobbyViewController.ts:873-899). Server không đặt URL này ⇒ client đi
 nhánh lỗi vô hại (`HOP-DONG-DANG-NHAP.md`). Giữ nguyên.
 
+### 3.11 `10` — chữ chạy "Tài Xỉu MD5 <tên> thắng <số>" (Phiếu A F4 phần MD5, 17/12)
+
+Client như Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.10): cùng thanh trái đầu sảnh, cùng khung `cmd 10` trên socket mini, cùng cách thay
+`%c` / `%y`. Client không biết khung của game nào: chữ trong `mgs` nói tên game.
+
+**Khung.** `[5,{"cmd":10,"mgs":"Tài Xỉu MD5 %c thắng %y","params":["md5bigshow048","9.849.000"]}]` (bắt từ bài e2e). Chữ lead duyệt
+17/12 (Phiếu A F4, Q4). Nhiều người: các dòng nối bằng `\t`, như TX 100.
+
+**Ai được kể** (lead chốt cách B, 17/12): người thật của ván VÀ khách bàn ảo (mục 13) ở cửa thắng, chung một danh sách xếp hạng.
+- Người thật: lãi = trả về − cược, đọc từ quyết toán bằng đúng câu SQL của TX 100 (`TaiXiuRoundWinners`, theo mã game). Quyết toán MD5 ghi
+  `refund` 0 và cả tiền trả về vào `payout`. MD5 không có bot cược, không có mẩu đám đông.
+- Khách ảo: lãi = ⌊1,98 × tiền cược⌋ − cược, mỗi lệnh cửa thắng tính bằng `Md5Settlement.ReturnOf` — đúng hàm MD5 dùng để trả tiền thật —
+  rồi cộng theo khách. Phỉnh nào cũng là bội của 1.000 nên ×1,98 không có phần lẻ: tính theo lệnh hay theo tổng cửa ra cùng số.
+- Khách cửa thua không bao giờ có dòng: khách chỉ cược một cửa (mục 13), và chỉ lệnh cửa thắng được tính.
+- Khách lấy từ kế hoạch ván (`TaiXiuMd5VirtualPlan`, gieo theo sid và id khách). Không đọc DB thêm, không ghi dòng nào. Host nào vẽ cùng sid
+  cũng ra cùng tên, cùng lãi. Bàn tắt, hoặc host chưa biết ai đứng ở bàn (mục 13 "Khi nào vẽ") ⇒ không có khách.
+- Ngưỡng và giới hạn như TX 100: lãi ≥ 5.000.000; một khung tối đa 5 tên; lãi lớn trước, bằng nhau thì theo tên; tên không phải toàn chữ
+  cái, chữ số, dấu cách thì bỏ. Tên hiển thị là duy nhất (`uq_player_display_name`, V003) và khách là người chơi loại 3 ⇒ một người thật
+  và một khách không bao giờ trùng dòng.
+- Đọc người thật lỗi ⇒ không kể gì, cả phần khách.
+
+**Lúc nào, ai nhận**: như TX 100 — một lần mỗi sid trên mỗi host, khi người kể thấy ván chuyển sang Settled; quá 30 s thì bỏ; mọi zone
+đã gửi `10001`.
+
+**Tải.** Không hơn TX 100: một khung mỗi ván, ≤ 5 tên. Đo 20.000 ván mỗi cỡ bàn, chỉ khách (bài đo tạm, không commit):
+
+| Khách trên bàn | Tên mỗi ván (trung bình) | Ván có khung | Ván đủ 5 tên |
+|---|---|---|---|
+| 42 | 0,39 | 32,2 % | 0,01 % |
+| 75 | 0,69 | 49,7 % | 0,08 % |
+| 100 | 0,91 | 60,0 % | 0,24 % |
+| 150 | 1,38 | 75,0 % | 1,22 % |
+
+V771: 150 khách lúc đông, 28–100 % theo giờ ⇒ 42–150 khách.
+
+**Nguồn 1,98.** Một chỗ: `Md5Settlement.ReturnOf` (`Games.TaiXiu/Md5/Md5Settlement.cs`), cũng là hàm `Md5BetAdmission` dùng. Bộ đối soát
+(`LedgerReconciler.HouseFund.cs`, `Md5WinReturnBasisPoints = 19_800`) giữ một bản sao **có chủ ý**, làm nhân chứng độc lập — không phải
+hai nguồn lệch nhau.
+
+[SUY] Không xác minh được server gốc có kể khách ảo ở chữ chạy hay không: client chỉ hiện chữ server gửi, và ta không có gói bắt từ MD5
+thật.
+
+**Mã**: `TaiXiuMd5SimmsJsonWire.BigWinLine`, `ITaiXiuShownGuests.WinnersOf`, `TaiXiuMd5VirtualTable.WinnersOf`,
+`TaiXiuMd5DrawnRound.WinnersOf`, `TaiXiuNarrator.TellBigWinsAsync`.
+
+**Kiểm**
+- `TaiXiuMd5GuestWinnersTests`:
+  - sid 77.001, 80 khách, xúc xắc 6-6-5 ⇒ đúng tên và lãi của từng khách thắng; khung chọn `guest49` 29.400.000, `guest31` 9.800.000;
+  - 200 ván × hai kết quả: không khách cửa thua nào ra, mọi khách cửa thắng đều có;
+  - hai bàn vẽ cùng sid ⇒ cùng danh sách; bàn tắt hoặc ván chưa có xúc xắc ⇒ rỗng.
+- `TaiXiuNarratorTests` (BigWins): khách và người chung một khung; ván chỉ khách đủ ngưỡng; đọc người lỗi ⇒ không kể khách.
+- `TaiXiuRoundWinnersTests` (PG): ván MD5 đọc người theo tiền quyết toán đã trả.
+- `TaiXiuBigWinsTests`: chữ của hai game.
+- e2e dây JSON (PG): `SocketGatewayTests.A_generation_b_lobby_zone_is_told_a_settled_md5_round_s_big_winners_its_person_and_its_guests_in_md5_s_line`
+  — bàn 150 khách; ván 1 người thật thắng 5.880.000; chơi tiếp tới khi một khách được kể (tối đa 6 ván); khung mỗi ván so với danh sách
+  tính từ kế hoạch ván.
+
 ## 4. Nhịp ván
 
 Mặc định 50 s cược + 15 s trả (C5).
@@ -675,6 +733,7 @@ Bộ sinh là `Random` có hạt: không quyết định đồng tiền nào.
 - Đang nhận cược: chỉ những phỉnh đã xuống tới lúc đó, tính theo đồng hồ của DB (đồng hồ đóng dấu giờ mở ván).
 - Đã đóng: mọi phỉnh.
 - Mỗi khách đếm một lần ở cửa của mình.
+- Khách cửa thắng có lãi ≥ 5.000.000 lên chữ chạy của sảnh (`cmd 10`), cạnh người thật: mục 3.11.
 
 **`2009`.** Phiên đã kết thúc liệt kê mọi phỉnh dưới tên khách, xen với cược thật theo thời gian. `crt` = giờ mở + thời điểm xuống.
 Client tự cộng danh sách (TKP5:152-183) ⇒ tổng hai cửa và số tên mỗi cửa bằng đúng tổng ván đã hiện.

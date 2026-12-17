@@ -21,6 +21,7 @@ namespace Platform.GameHost.Games.TaiXiu.Md5;
 /// <item>Its lobby icon follows the round (<see cref="ShowsLobby"/>; TXN5 = <c>T103/TXMd5MinigameNode.ts</c>, contract §3.10): 2011 and
 /// Tài Xỉu's 1015 wrapping 2005, 2007 and 2006 — no md5, no <c>rs</c>, no money but each side's total.</item>
 /// <item>One error frame for every refusal, <c>c</c> 2001 (MGN:947-949): the MD5 window's popup.</item>
+/// <item>The lobby's ticker tells a settled round's big winners (<see cref="BigWinLine"/>; cmd 10, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.11).</item>
 /// </list>
 /// The family's frames this client never asks for — 1002, 1003, 1004, the bet history — and those MD5 answers with its own request
 /// (2009's session detail) are not built here: each throws.
@@ -42,6 +43,14 @@ internal sealed class TaiXiuMd5SimmsJsonWire : ITaiXiuWire
     public bool ShowsCommitment => true;
 
     public bool ShowsLobby => true;
+
+    /// <summary>
+    /// The lobby ticker's line for MD5's big winners, the lead's text (Phiếu A F4, Q4, 2026-12-17): Tài Xỉu 100's with the version's name, so
+    /// the ticker tells the two games apart. Its winners are the round's people, by what its settlement paid them, and — the lead's way B,
+    /// 2026-12-17 — the virtual table's guests on the winning side, by the round's own plan (TaiXiuMd5DrawnRound.WinnersOf): one line-up, as
+    /// Tài Xỉu 100's. MD5 has no bot betting and no crowd pool.
+    /// </summary>
+    public string? BigWinLine => "Tài Xỉu MD5 %c thắng %y";
 
     /// <summary>The 2009 request writes its <c>sid</c> and <c>aid</c> as strings (TXR:61-67 = T104/TaiXiuMD5RequestHandle.ts).</summary>
     public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryIntegerOrDigits(node, out value);

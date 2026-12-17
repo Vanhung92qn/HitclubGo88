@@ -146,13 +146,14 @@ internal sealed partial class TaiXiuNarrator
 
     /// <summary>
     /// The lobby ticker's line of <paramref name="settled"/>, a round this loop just read go from closed to settled (generation B's cmd 10,
-    /// <see cref="TaiXiuBigWins"/>): its biggest winners, to every zone of THIS host that follows from the lobby — those watching the game
+    /// <see cref="TaiXiuBigWins"/>): its biggest winners — a virtual table's guests among them (<see cref="ITaiXiuShownGuests.WinnersOf"/>) —,
+    /// to every zone of THIS host that follows from the lobby — those watching the game
     /// as well: the ticker is the header's (<see cref="TaiXiuLobbyWatch.Announce"/>). Once a round on this host. Each zone lives on one host,
     /// and each host tells its own zones what it read from the database (this narrator's rule): a player is told a round once however many
     /// hosts run — two colours during a deploy included —, and no host waits on a lease or the bus for it. Nothing for a wire without a
     /// ticker (<see cref="ITaiXiuWire.BigWinLine"/>), nor without winners to read; nothing either for a settlement read more than
-    /// <see cref="BigWinsTellableFor"/> late, nor for a round nobody won enough in. A read that fails is reported and the line not told:
-    /// the ticker is no part of the round, the narration goes on.
+    /// <see cref="BigWinsTellableFor"/> late, nor for a round nobody won enough in. A read that fails is reported and the line not told —
+    /// the guests' alone neither: the ticker is no part of the round, the narration goes on.
     /// </summary>
     private async Task TellBigWinsAsync(RoundRecord settled, CancellationToken stop)
     {
@@ -179,7 +180,10 @@ internal sealed partial class TaiXiuNarrator
             return;
         }
 
-        var told = TaiXiuBigWins.Pick(read);
+        // A virtual table's guests of the winning side join the round's own winners in one line-up (MD5's; the lead's way B, 2026-12-17): as
+        // its plan has them, pure, the same on every host. A display name is one player's (uq_player_display_name), and a guest is no bet of
+        // the round: no name is in both.
+        var told = TaiXiuBigWins.Pick(guests is null ? read : [.. read, .. guests.WinnersOf(settled)]);
         if (told.Count == 0)
         {
             return;

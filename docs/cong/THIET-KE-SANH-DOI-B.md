@@ -304,6 +304,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   Xóc Đĩa BigWin; 327 và 323 không có. Chưa nối ô nào trong số đó (lead chốt 17/12).
 - Ngoài phạm vi: số hũ thật và luồng số liệu hũ, chấm cầu của `qs_*`.
 - Chữ chạy thắng lớn ở thanh trái đầu sảnh (phiếu A F4, 17/12): làm cho Tài Xỉu 100 — `cmd 10` trên socket mini, hợp đồng
-  `go88/HOP-DONG-TAI-XIU.md` §3.10. MD5 làm sau phiếu B. Thanh phải (`bcm` của `cmd 104`) vẫn trống, chờ chủ duyệt chữ.
+  `go88/HOP-DONG-TAI-XIU.md` §3.10. MD5 (17/12, sau phiếu B): `go88/HOP-DONG-TAI-XIU-MD5.md` §3.11, kể cả khách bàn ảo thắng.
+  Thanh phải (`bcm` của `cmd 104`) vẫn trống, chờ chủ duyệt chữ.
 - Đổi mùa (`Season`), đổi banner hay bắt lại sảnh thật: một commit. Bắt lại ⇒ chạy `tools/lobby_art_check.py` trên bản bắt mới, cập nhật
   `ArtMissing` và sha256.

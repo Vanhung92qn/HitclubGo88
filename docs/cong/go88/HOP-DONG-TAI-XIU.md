@@ -326,8 +326,9 @@ Phiếu A F4, 17/12. Đọc ở client Go88 `go88-m1` cea147504 và Hitclub `hit
   - Không dựa vào lease. Lease chỉ quyết host nào **lái ván** (RoundDriver.cs:58-62). Người kể thì mỗi host một cái và chỉ kể cho zone
     của mình (TaiXiuNarrator.cs:16-23). Chỉ cho host giữ lease kể thì zone của host kia không bao giờ nhận gì (không có bus).
   - Ca biên: socket chuyển host đúng trong vài giây giữa hai lần kể ⇒ có thể thấy cùng dòng hai lần. Thanh vốn lặp dòng cuối (:83-89).
-- **Sunwin, MD5.** `ITaiXiuWire.BigWinLine` = null ⇒ người kể không đọc gì.
-  - MD5 (chữ "Tài Xỉu MD5 %c thắng %y" đã được duyệt) làm sau khi phiếu B gộp: dây MD5 thuộc phiếu B.
+- **Sunwin.** `ITaiXiuWire.BigWinLine` = null ⇒ người kể không đọc gì.
+- **MD5** (`HOP-DONG-TAI-XIU-MD5.md` §3.11): chữ "Tài Xỉu MD5 %c thắng %y", cùng ngưỡng và giới hạn; người thật của ván cộng khách bàn
+  ảo ở cửa thắng (lead chốt cách B, 17/12).
 - **Tải.** Một câu SQL mỗi ván trên mỗi host, đọc ván + người chơi + chunk (`TaiXiuRoundWinners`), qua cổng DB nền của host. Một khung
   ≤ 5 người, ≈ 200 B, dựng một lần và dùng chung cho mọi zone.
 - **Còn mở.** Thanh PHẢI (lớp `BroadCast`, profile `broadcast` / `bcm` của `cmd 104`) ở ta vẫn trống. Trang thật hiện "Hệ thống đã tối

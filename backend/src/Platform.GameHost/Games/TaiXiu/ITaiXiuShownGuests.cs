@@ -16,4 +16,11 @@ internal interface ITaiXiuShownGuests
     /// clock, the one that stamped its opening: <see cref="TaiXiuRoundView.Since"/>); once it stopped, every chip of it. Any thread; no I/O.
     /// </summary>
     SideTotals Shown(RoundRecord round, SideTotals positions, TimeSpan sinceOpened);
+
+    /// <summary>
+    /// The guests the table showed on the winning side of <paramref name="settled"/>, each with what it would have won as the round's bets win
+    /// — for the lobby's ticker, beside the round's own winners (cmd 10; Phiếu A F4, the lead's way B, 2026-12-17). Never a guest of the losing
+    /// side. None while the table shows nobody, or for a round without its dice. Any thread; no I/O.
+    /// </summary>
+    IReadOnlyList<TaiXiuRoundWinner> WinnersOf(RoundRecord settled);
 }

@@ -150,6 +150,73 @@ public sealed partial class TaiXiuNarratorTests
     }
 
     [Fact]
+    public async Task A_virtual_tables_winning_guests_are_told_beside_the_rounds_own_winners_in_one_line_up()
+    {
+        var rounds = new ScriptedRounds();
+        var open = OpenRound(12);
+        rounds.Show(open);
+        var winners = new ScriptedWinners(open.Id, [new("person0001", 6_000_000), new("person0002", 1_000)]);
+        var guests = new ScriptedGuests(open.Sid, [new("guest00001", 20_000_000), new("guest00002", 6_000_000), new("guest00003", TaiXiuBigWins.Threshold - 1)]);
+        await using var harness = await BesideGuestsAsync(rounds, winners, guests);
+        var lobby = await LobbyOfSettledAsync(harness, rounds, open);
+
+        // One frame: guests and people in one line-up, biggest first, equal nets by name, the threshold for both.
+        var body = JsonNode.Parse(Assert.Single(await lobby.TurnAsync()))![1]!.AsObject();
+        Assert.Equal(string.Join('\t', Enumerable.Repeat("Tài Xỉu %c thắng %y", 3)), body["mgs"]!.GetValue<string>());
+        Assert.Equal(
+            ["guest00001", "20.000.000", "guest00002", "6.000.000", "person0001", "6.000.000"],
+            body["params"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Equal(1, guests.Asked);
+        Assert.True(await lobby.QuietAsync(), "The ticker was told twice.");
+    }
+
+    [Fact]
+    public async Task A_round_no_person_won_enough_in_tells_its_guests_alone()
+    {
+        var rounds = new ScriptedRounds();
+        var open = OpenRound(13);
+        rounds.Show(open);
+        await using var harness = await BesideGuestsAsync(rounds, new ScriptedWinners(open.Id, []), new ScriptedGuests(open.Sid, [new("guest00004", 9_800_000)]));
+        var lobby = await LobbyOfSettledAsync(harness, rounds, open);
+
+        var body = JsonNode.Parse(Assert.Single(await lobby.TurnAsync()))![1]!.AsObject();
+        Assert.Equal(["guest00004", "9.800.000"], body["params"]!.AsArray().Select(value => value!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_read_of_the_winners_that_fails_tells_the_guests_nothing_either()
+    {
+        var rounds = new ScriptedRounds();
+        var open = OpenRound(14);
+        rounds.Show(open);
+        var winners = new ScriptedWinners(open.Id, []) { Fails = true };
+        var guests = new ScriptedGuests(open.Sid, [new("guest00005", 50_000_000)]);
+        await using var harness = await BesideGuestsAsync(rounds, winners, guests);
+        var lobby = await LobbyOfSettledAsync(harness, rounds, open);
+
+        await winners.ReadOnceAsync();
+        Assert.True(await lobby.QuietAsync(), "The guests were told without the round's own winners.");
+    }
+
+    /// <summary>A generation-B narrator reading <paramref name="winners"/> beside a virtual table of <paramref name="guests"/>.</summary>
+    private static Task<NarratorHarness> BesideGuestsAsync(ScriptedRounds rounds, ScriptedWinners winners, ScriptedGuests guests) =>
+        NarratorHarness.StartedAsync(
+            rounds, new SteppedClock(Opened + TimeSpan.FromSeconds(10)), wire: TaiXiuClassicSimmsJsonWire.Instance, winners: winners, guests: guests);
+
+    /// <summary>A lobby zone of the harness, once <paramref name="open"/> is read closed then settled.</summary>
+    private static async Task<RecordingZone> LobbyOfSettledAsync(NarratorHarness harness, ScriptedRounds rounds, RoundRecord open)
+    {
+        var lobby = new RecordingZone(WebSocketMessageType.Text);
+        harness.Narrator.WatchFromLobby(lobby);
+        Assert.NotEmpty(await LobbyTurnAsync(lobby));
+        rounds.Positions(open.Id, Position(7, Side.Xiu, 12_000, 0, 23_760, 240));
+        rounds.Show(Closed(open, new Dice(2, 5, 6), 12_000));
+        Assert.Single(await lobby.TurnAsync());
+        rounds.Show(Settled(open, new Dice(2, 5, 6), 12_000));
+        return lobby;
+    }
+
+    [Fact]
     public async Task Sunwins_narrator_reads_no_winners()
     {
         Assert.Null(((ITaiXiuWire)TaiXiuClassicSunwinWire.Instance).BigWinLine);
@@ -175,6 +242,22 @@ public sealed partial class TaiXiuNarratorTests
     }
 
     /// <summary>A round's winners as a test writes them, for one round; counts its reads, and fails them when told to.</summary>
+    /// <summary>A virtual table that shows nothing in the totals and has <paramref name="winners"/> as session <paramref name="sid"/>'s guests who won.</summary>
+    private sealed class ScriptedGuests(long sid, IReadOnlyList<TaiXiuRoundWinner> winners) : ITaiXiuShownGuests
+    {
+        private int _asked;
+
+        public int Asked => Volatile.Read(ref _asked);
+
+        public SideTotals Shown(RoundRecord round, SideTotals positions, TimeSpan sinceOpened) => positions;
+
+        public IReadOnlyList<TaiXiuRoundWinner> WinnersOf(RoundRecord settled)
+        {
+            Interlocked.Increment(ref _asked);
+            return settled.Sid == sid ? winners : [];
+        }
+    }
+
     private sealed class ScriptedWinners(long roundId, IReadOnlyList<TaiXiuRoundWinner> winners) : ITaiXiuRoundWinners
     {
         private readonly TaskCompletionSource _read = new(TaskCreationOptions.RunContinuationsAsynchronously);

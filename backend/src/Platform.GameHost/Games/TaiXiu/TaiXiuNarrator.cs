@@ -40,7 +40,8 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// </param>
 /// <param name="guests">
 /// A virtual table's chips, told with the round's own positions wherever the sides' totals are (<see cref="ITaiXiuShownGuests"/>: Tài Xỉu MD5's,
-/// Phiếu B M2) — display only; none for a version whose crowd is in its positions already (Tài Xỉu 100).
+/// Phiếu B M2) — display only; none for a version whose crowd is in its positions already (Tài Xỉu 100). Its guests who won a settled round
+/// join that round's <paramref name="winners"/> on the lobby's ticker.
 /// </param>
 internal sealed partial class TaiXiuNarrator(
     short gameId,

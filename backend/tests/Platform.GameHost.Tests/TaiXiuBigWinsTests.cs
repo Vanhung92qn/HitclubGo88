@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.Infrastructure.Games.TaiXiu;
 
 namespace Platform.GameHost.Tests;
@@ -90,12 +91,17 @@ public sealed class TaiXiuBigWinsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuBigWins.Frame(line, []));
     }
 
-    [Fact]
-    public void The_line_has_one_place_for_the_name_and_one_for_the_amount_and_no_tab()
+    [Theory]
+    [InlineData("Tài Xỉu %c thắng %y", false)]
+    [InlineData("Tài Xỉu MD5 %c thắng %y", true)]
+    public void The_line_has_one_place_for_the_name_and_one_for_the_amount_and_no_tab(string written, bool md5)
     {
         // BroadCast.onReceiveBroadCast (T602/BroadCast.ts:98-111) fills the FIRST %c left with an even param, the first %y left
         // with an odd one, and turns each tab into six spaces: a line with two of either, or a tab, would shift every name after it.
-        var line = ((ITaiXiuWire)TaiXiuClassicSimmsJsonWire.Instance).BigWinLine!;
+        // Each version its own words (the lead, 17/12): Tài Xỉu 100's and MD5's.
+        var line = (md5 ? (ITaiXiuWire)TaiXiuMd5SimmsJsonWire.Instance : TaiXiuClassicSimmsJsonWire.Instance).BigWinLine!;
+
+        Assert.Equal(written, line);
 
         Assert.Equal(1, Count(line, "%c"));
         Assert.Equal(1, Count(line, "%y"));

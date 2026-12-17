@@ -1,4 +1,5 @@
 using Games.TaiXiu;
+using Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -131,6 +132,17 @@ internal sealed record TaiXiuMd5DrawnRound(TaiXiuMd5VirtualRound Plan, IReadOnly
 
     /// <summary>The name a guest of the round is shown under.</summary>
     public string NameOf(long playerId) => _names[playerId];
+
+    /// <summary>
+    /// The guests whose side <paramref name="dice"/> win, each with its net as the game pays a bet: every chip returns
+    /// <see cref="Md5Settlement.ReturnOf"/> of itself — the settlement's own function, 1.98 the stake included —, less what the guest put down. A
+    /// guest bets one side a round (<see cref="TaiXiuMd5VirtualPlan"/>), so none of its chips lost; a guest of the losing side is not here.
+    /// </summary>
+    public IReadOnlyList<TaiXiuRoundWinner> WinnersOf(Dice dice) =>
+        [.. Plan.Bets
+            .Where(bet => bet.Side == dice.Winner)
+            .GroupBy(bet => bet.PlayerId)
+            .Select(chips => new TaiXiuRoundWinner(NameOf(chips.Key), chips.Sum(bet => checked(Md5Settlement.ReturnOf(bet.Amount) - bet.Amount))))];
 }
 
 /// <summary>
@@ -169,6 +181,13 @@ internal sealed class TaiXiuMd5VirtualTable(TaiXiuMd5Crowd crowd) : ITaiXiuShown
             XiuStake = checked(positions.XiuStake + shown.XiuStake),
             XiuPlayers = checked(positions.XiuPlayers + shown.XiuPlayers),
         };
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<TaiXiuRoundWinner> WinnersOf(RoundRecord settled)
+    {
+        ArgumentNullException.ThrowIfNull(settled);
+        return settled.Dice is { } dice && DrawnOf(settled.Sid, settled.OpensAt, settled.ClosesAt) is { } drawn ? drawn.WinnersOf(dice) : [];
     }
 
     /// <summary>
