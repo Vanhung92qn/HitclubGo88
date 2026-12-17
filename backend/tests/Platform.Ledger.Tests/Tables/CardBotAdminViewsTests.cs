@@ -61,8 +61,9 @@ public sealed class CardBotAdminViewsTests(PostgresFixture fixture)
         Assert.Equal((1L, 60_000_000L), (bands[2].Bots, bands[2].Coins));
         Assert.Equal(3L, bands.Sum(band => band.Bots));
 
-        // Two games' bots on, switched off at once with one audit line; nothing on, nothing to switch.
-        await using (var enable = db.Admin.CreateCommand("UPDATE game.card_bot_settings SET enabled = true WHERE game_id IN (1, 8)"))
+        // Two games' bots on (and no other: V764 turns the generation-B games' on), switched off at once with one audit line; nothing on,
+        // nothing to switch.
+        await using (var enable = db.Admin.CreateCommand("UPDATE game.card_bot_settings SET enabled = game_id IN (1, 8)"))
         {
             await enable.ExecuteNonQueryAsync(Ct);
         }

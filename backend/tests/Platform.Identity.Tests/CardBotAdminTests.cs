@@ -27,7 +27,7 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         var actor = await InsertAdminAsync(h);
 
         var settings = await admin.SettingsAsync(Ct);
-        Assert.Equal([1, 2, 4, 5, 6, 7, 8], settings.Select(row => (int)row.GameId));
+        Assert.Equal([1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008], settings.Select(row => (int)row.GameId));
         Assert.Equal(new CardBotReserveSummary(2, 25_000_000), await admin.ReserveAsync(Ct));
 
         // Two bots seat none at the peak (the reserve keeps 10 for the other games): enabling the game seats none.
@@ -62,6 +62,12 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         for (var i = 0; i < 30; i++)
         {
             Assert.True((await h.Service.ProvisionBotAsync($"reservebot{i:00}", $"reservenm{i:000}", 20_000_000, Ct)).Succeeded);
+        }
+
+        // V764 turns the generation-B games' bots on; this test counts from no game on.
+        await using (var off = h.Db.Admin.CreateCommand("UPDATE game.card_bot_settings SET enabled = false"))
+        {
+            await off.ExecuteNonQueryAsync(Ct);
         }
 
         // Each bot made with a login, live on the identity's clock (the worker's BotLoginKeeper keeps it so).

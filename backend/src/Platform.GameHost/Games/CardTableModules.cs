@@ -261,8 +261,8 @@ internal sealed class CatteModule : IGameHostModule
 {
     /// <summary>
     /// 603 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
-    /// generation-B wire's 18, none of Sunwin's —, and the game stays closed until its switch opens (V760). Its bots sit only once a
-    /// row of game.card_bot_settings turns them on: V760 adds none, as for the other generation-B versions.
+    /// generation-B wire's 18, none of Sunwin's —, and the game stays closed until its switch opens (V760). Its bots sit only while a
+    /// row of game.card_bot_settings turns them on: V764's, with the other generation-B versions'.
     /// </summary>
     public void AddServices(WebApplicationBuilder builder) => builder.Services
         .AddSingleton<ITableGame>(new CatteGame())
@@ -282,8 +282,8 @@ internal sealed class CaoRuaModule : IGameHostModule
 {
     /// <summary>
     /// 604 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
-    /// generation-B wire's 15, none of Sunwin's —, and the game stays closed until its switch opens (V763). Its bots sit only once a
-    /// row of game.card_bot_settings turns them on: V763 adds none, as for the other generation-B versions.
+    /// generation-B wire's 15, none of Sunwin's —, and the game stays closed until its switch opens (V763). Its bots sit only while a
+    /// row of game.card_bot_settings turns them on: V764's, with the other generation-B versions'.
     /// </summary>
     public void AddServices(WebApplicationBuilder builder) => builder.Services
         .AddSingleton<ITableGame>(new CaoRuaGame())
