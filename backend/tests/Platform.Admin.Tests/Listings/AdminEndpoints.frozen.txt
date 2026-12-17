@@ -85,17 +85,10 @@ GET /api/admin/games/{id:int}/xocdia-table | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/xocdia-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetXocDiaResultAsync | order 0
 POST /api/admin/games/{id:int}/xocdia-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetXocDiaResultAsync | order 0
 DELETE /api/admin/games/{id:int}/xocdia-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearXocDiaResultAsync | order 0
-GET /api/admin/games/{id:int}/rongho-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRongHoTableAsync | order 0
-GET /api/admin/games/{id:int}/rongho-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRongHoResultAsync | order 0
-POST /api/admin/games/{id:int}/rongho-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetRongHoResultAsync | order 0
-DELETE /api/admin/games/{id:int}/rongho-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearRongHoResultAsync | order 0
 GET /api/admin/games/{id:int}/baccarat-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBaccaratTableAsync | order 0
 GET /api/admin/games/{id:int}/baccarat-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBaccaratResultAsync | order 0
 POST /api/admin/games/{id:int}/baccarat-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetBaccaratResultAsync | order 0
 DELETE /api/admin/games/{id:int}/baccarat-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearBaccaratResultAsync | order 0
-GET /api/admin/games/{id:int}/roulette-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetRouletteTableAsync | order 0
-POST /api/admin/games/{id:int}/roulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetRouletteResultAsync | order 0
-DELETE /api/admin/games/{id:int}/roulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearRouletteResultAsync | order 0
 GET /api/admin/games/{id:int}/keno80-table | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.TableAsync | order 0
 GET /api/admin/games/{id:int}/keno80-preview | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.PreviewAsync | order 0
 GET /api/admin/games/{id:int}/keno80-best | Read/Never | rate admin-address | Platform.Admin.AdminKenoTwentyOfEightyEndpoints.BestAsync | order 0

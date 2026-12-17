@@ -109,14 +109,6 @@ SlotGambleMainMovedAsTheGambleSays
 SlotGamblePicksLeadToTheGamble
 SlotGambleMovesOnlyItsOwn
 SlotGambleNotLeftBehind
-RouletteEndedRoundEscrowIsEmpty
-RouletteLiveRoundEscrowHoldsItsBets
-RoulettePositionsEqualTheirBets
-RouletteCancelsEqualTheirBets
-RouletteGateTotalsEqualTheBets
-RouletteRoundPaidEachPlayerItsReturn
-RouletteGameKeepsItsSchedule
-RouletteRoundGotWhatItsNumberSays
 KenoTwentyOfEightyEndedRoundEscrowIsEmpty
 KenoTwentyOfEightyLiveRoundEscrowHoldsItsBets
 KenoTwentyOfEightyPositionsEqualTheirBets
@@ -305,14 +297,6 @@ e602a0048d6d SELECT f.player_id,
 5f87f42d522b SELECT g.id,
 99e6d5e33545 SELECT v.subject, v.detail, count(*) OVER ()
 d7325151df2f SELECT g.id,
-f8a6fcb0840a SELECT r.id,
-c6c155dc1e9c SELECT r.id,
-951ae23473ca SELECT coalesce(p.round_id, b.round_id),
-d7544fddeb91 SELECT p.round_id,
-805aa857fc9e SELECT coalesce(g.round_id, b.round_id),
-f1c92464bf39 SELECT r.id,
-2eb728ce3c5d SELECT r.id,
-5682b8f97515 SELECT r.id, r.result, p.player_id,
 60017f564133 SELECT r.id,
 af528a4b31e9 SELECT r.id,
 800bf525a590 SELECT coalesce(p.round_id, s.round_id),
@@ -519,14 +503,6 @@ RongHoLiveRoundEscrowHoldsItsBets books
 RongHoPopSharedEveryWalletOnItsGate books
 RongHoPositionsEqualTheirBets books
 RongHoRoundPaidEachPlayerItsReturn books
-RouletteCancelsEqualTheirBets books
-RouletteEndedRoundEscrowIsEmpty books
-RouletteGameKeepsItsSchedule operational
-RouletteGateTotalsEqualTheBets books
-RouletteLiveRoundEscrowHoldsItsBets books
-RoulettePositionsEqualTheirBets books
-RouletteRoundGotWhatItsNumberSays books
-RouletteRoundPaidEachPlayerItsReturn books
 RoundMatchedIsEachSidesStake books
 RoundOutcomeFollowsItsDice books
 RoundOutcomeReturnsItsStakes books
