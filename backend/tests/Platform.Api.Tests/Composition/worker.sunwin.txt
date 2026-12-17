@@ -26,37 +26,10 @@ Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructu
 Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
 Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
 Platform.Infrastructure.Games.HouseFund.HouseFundStore #0: Singleton type Platform.Infrastructure.Games.HouseFund.HouseFundStore
-Platform.Infrastructure.Games.Live.C5.C5AuthClient #0: Singleton type Platform.Infrastructure.Games.Live.C5.C5AuthClient
-Platform.Infrastructure.Games.Live.C5.C5FeedClient #0: Singleton type Platform.Infrastructure.Games.Live.C5.C5FeedClient
-Platform.Infrastructure.Games.Live.C5.C5VideoClient #0: Singleton type Platform.Infrastructure.Games.Live.C5.C5VideoClient
 Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore #0: Singleton type Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore
-Platform.Infrastructure.Games.Live.IAccessTokenSource #0: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.IAccessTokenSource
-Platform.Infrastructure.Games.Live.IFeedSeedSource #0: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.IFeedSeedSource
-Platform.Infrastructure.Games.Live.ILiveRoundStore #0: Singleton type Platform.Infrastructure.Games.Live.LiveRoundStore
-Platform.Infrastructure.Games.Live.ILiveStreamProvider #0: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.ILiveStreamProvider
-Platform.Infrastructure.Games.Live.ILiveStreamProvider #1: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.ILiveStreamProvider
-Platform.Infrastructure.Games.Live.ILiveStreamProvider #2: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.ILiveStreamProvider
-Platform.Infrastructure.Games.Live.ILiveStreamProvider #3: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.ILiveStreamProvider
 Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
-Platform.Infrastructure.Games.Live.LiveConfigResolver #0: Singleton type Platform.Infrastructure.Games.Live.LiveConfigResolver
-Platform.Infrastructure.Games.Live.LiveConfigSource #0: Singleton instance Platform.Infrastructure.Games.Live.LiveConfigSource
-Platform.Infrastructure.Games.Live.LiveIngestionEngine #0: Singleton type Platform.Infrastructure.Games.Live.LiveIngestionEngine
-Platform.Infrastructure.Games.Live.LiveSeedFile #0: Singleton factory Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions -> Platform.Infrastructure.Games.Live.LiveSeedFile
-Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions.C5HttpRegistered #0: Singleton type Platform.Infrastructure.Games.Live.LiveServiceCollectionExtensions.C5HttpRegistered
-Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
-Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog #0: Singleton type Platform.Infrastructure.Games.Live.Money.LiveRulesCatalog
-Platform.Infrastructure.Games.Live.SunwinAuthClient #0: Singleton type Platform.Infrastructure.Games.Live.SunwinAuthClient
-Platform.Infrastructure.Games.Live.SunwinFeedClient #0: Singleton type Platform.Infrastructure.Games.Live.SunwinFeedClient
-Platform.Infrastructure.Games.Live.SunwinProxy #0: Singleton instance Platform.Infrastructure.Games.Live.SunwinProxy
-Platform.Infrastructure.Games.Live.Volta.VoltaBalanceFeedClient #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaBalanceFeedClient
-Platform.Infrastructure.Games.Live.Volta.VoltaBalanceFeedWebSocket #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaBalanceFeedWebSocket
-Platform.Infrastructure.Games.Live.Volta.VoltaBalanceLiveState #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaBalanceLiveState
-Platform.Infrastructure.Games.Live.Volta.VoltaFeedClient #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaFeedClient
-Platform.Infrastructure.Games.Live.Volta.VoltaFeedWebSocket #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaFeedWebSocket
-Platform.Infrastructure.Games.Live.Volta.VoltaLiveState #0: Singleton type Platform.Infrastructure.Games.Live.Volta.VoltaLiveState
 Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
-Platform.Infrastructure.Games.Volta.IVoltaMatchSink #0: Singleton type Platform.Infrastructure.Games.Volta.VoltaMatchStore
 Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
 Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
 Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
@@ -166,15 +139,10 @@ Platform.Infrastructure.Tables.ITableSlots #0: Singleton factory Platform.Infras
 #23: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
 #24: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
 #25: type Platform.Infrastructure.Identity.BotLoginKeeper
-#26: type Platform.Infrastructure.Games.Live.LiveConfigRefresher
-#27: type Platform.Infrastructure.Games.Live.LiveSeedReloader
-#28: type Platform.Infrastructure.Games.Live.LiveTokenBroker
-#29: type Platform.Infrastructure.Games.Live.LiveIngestionService
-#30: type Platform.Infrastructure.Games.Live.Money.LiveSunwinPopRecorder
-#31: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
-#32: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
-#33: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
-#34: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#26: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
+#27: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
+#28: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
+#29: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
@@ -196,7 +164,6 @@ jackpot-pop
 jackpot-status
 ledger-compact
 live-fake-round
-live-relay-key
 live-void
 lobby-mail
 lobby-news

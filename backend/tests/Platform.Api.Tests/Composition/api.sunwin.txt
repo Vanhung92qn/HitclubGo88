@@ -9,8 +9,6 @@ Platform.Api.ClientConfig.GetBidSupportLinks #0: Singleton type Platform.Api.Cli
 Platform.Api.ClientConfig.GetBidTelegramBot #0: Singleton type Platform.Api.ClientConfig.GetBidTelegramBot
 Platform.Api.ClientConfig.PublicJackpots #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Api.ClientConfig.PublicJackpots
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
-Platform.Api.Live.LiveRelayGate #0: Singleton type Platform.Api.Live.LiveRelayGate
-Platform.Api.Live.LiveRelayTimings #0: Singleton instance Platform.Api.Live.LiveRelayTimings
 Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
 Platform.Api.Lobby.LobbyEndpoints.LobbyBanners #0: Singleton factory Platform.Api.Lobby.LobbyEndpoints -> Platform.Api.Lobby.LobbyEndpoints.LobbyBanners
 Platform.Api.Lobby.MiniGameRanking #0: Singleton type Platform.Api.Lobby.MiniGameRanking
@@ -27,15 +25,12 @@ Platform.Infrastructure.Games.BanCa.BanCaJackpotReader #0: Singleton factory Pla
 Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LiveJackpotIcons #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Live.Money.LiveJackpotIcons
-Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers
-Platform.Infrastructure.Games.Live.Relay.LiveRelaySource #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelaySource
 Platform.Infrastructure.Games.Live.Shell.IC5BundleCatalog #0: Singleton type Platform.Infrastructure.Games.Live.Shell.C5BundleCatalog
 Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton type Platform.Infrastructure.Games.Slots.SlotHistoryStore
 Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
 Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore #0: Singleton type Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore
-Platform.Infrastructure.Games.Volta.VoltaMatchStore #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Volta.VoltaMatchStore
 Platform.Infrastructure.Giftcodes.GiftcodeStore #0: Singleton type Platform.Infrastructure.Giftcodes.GiftcodeStore
 Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
 Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
@@ -76,7 +71,6 @@ GET /api100/gameapi/public/user/refresh-money order 0 rate - handler Platform.Ap
 GET /api100/gameapi/public/user/vip order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
 GET /gw/acs order 0 rate - handler Platform.Api.ClientConfig.ClientConfigEndpoints.lambda
 GET /gw/distributor order 0 rate - handler Platform.Api.ClientConfig.ClientConfigEndpoints.lambda
-GET /gw/live-relay/v1/changes order 0 rate - handler Platform.Api.Live.LiveRelayEndpoints.lambda
 GET /gw/live/c5/config/{bundle} order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
 GET /gw/live/sport order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
 GET /gw/paygate/ order 0 rate - handler Platform.Api.Paygate.PaygateEndpoints.lambda
@@ -85,7 +79,6 @@ GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.Platf
 GET /id order 0 rate identity-address handler Platform.Api.Identity.IdentityEndpoints.lambda
 GET /rs/static/sun_default_banner/{file} order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
 POST /api100/gameapi/public/history/config order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
-POST /api100/gameapi/public/livestream/auth-stream order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
 POST /gw/live/c5/stream-token order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
 POST /gw/paygate/ order 0 rate - handler Platform.Api.Paygate.PaygateEndpoints.lambda
 POST /id order 0 rate identity-address handler Platform.Api.Identity.IdentityEndpoints.lambda

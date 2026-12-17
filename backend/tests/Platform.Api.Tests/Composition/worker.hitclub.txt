@@ -164,7 +164,6 @@ jackpot-pop
 jackpot-status
 ledger-compact
 live-fake-round
-live-relay-key
 live-void
 lobby-mail
 lobby-news

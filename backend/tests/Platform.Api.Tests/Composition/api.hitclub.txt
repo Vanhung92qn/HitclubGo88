@@ -7,8 +7,6 @@ Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistenc
 Platform.Api.Dialects.SimmsJson.C5HistoryWarnings #0: Singleton type Platform.Api.Dialects.SimmsJson.C5HistoryWarnings
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
-Platform.Api.Live.LiveRelayGate #0: Singleton type Platform.Api.Live.LiveRelayGate
-Platform.Api.Live.LiveRelayTimings #0: Singleton instance Platform.Api.Live.LiveRelayTimings
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
 Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
@@ -24,8 +22,6 @@ Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton
 Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
-Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers
-Platform.Infrastructure.Games.Live.Relay.LiveRelaySource #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelaySource
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking
@@ -61,7 +57,6 @@ GET /api/history/ranking/top/{gid}/{period}/win order 0 rate genb-address handle
 GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
-GET /gw/live-relay/v1/changes order 0 rate - handler Platform.Api.Live.LiveRelayEndpoints.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
 POST /api/history/top order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/pay/safe-load order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
