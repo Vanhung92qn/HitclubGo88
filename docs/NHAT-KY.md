@@ -3,6 +3,108 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Catte 603: họ game mới trên dây đời B (làn Catte + Cào Rùa, nhánh `game/catte`)
+
+- **Việc** (phiếu `game-catte-caorua.md`; lead "Prompt Game" duyệt hợp đồng và kế hoạch C1–C11 ngày 17/12): họ game mới **Catte**.
+  Client đời B gid 18 (`vgcg_18`), mã chuẩn **603**. Hợp đồng: `docs/cong/go88/HOP-DONG-CATTE.md` (Hitclub giống hệt, §15). Công tắc 603 vào
+  **ĐÓNG** (V760). Cào Rùa 604 chưa làm (hợp đồng → plan → duyệt, sau Catte).
+- **Mã chuẩn 603, không phải 5003.** Phiếu cấp 5003. Bài PG của C6 tìm ra số bể của bàn bài chỉ mang game < 4096
+  (`PoolNumber.MostGames`): tạo bàn từ sảnh (`308`) đóng socket ("A pool of game 5003 … has no number"). Lead đổi sang dải họ mới
+  601–999 (`docs/cong/README.md` §5), không đụng `PoolNumber`. Bài chặn mới: mọi game host đăng ký có số bể cho mọi mức, mọi cỡ bàn.
+- **Commit** (trên main `69f68988b`, chưa đẩy; lead gộp):
+
+  | Bước | Commit | Nội dung |
+  |---|---|---|
+  | C0 | `fa2a62981`, `f26bd98ba` | hợp đồng + kế hoạch; câu trả lời của lead (A còn giữ, tùng vòng 1–4, một người ăn trắng, mắt bot) |
+  | C1 | `038b601cc` | luật thuần `Games.Catte` + não bot (novice, baseline, siêu cao thủ phần F) |
+  | C2 | `580351d9f` | khung dây `Platform.Protocol/Catte`: `1800`, `1802` (hai khung khi thiệp), `1801` ba dạng, `202` |
+  | C3 | `13b01ee4e` | khối host `Games/Catte` (`CatteGame`, `CatteRound`, `CatteClock`, `CatteWords`), `CatteModule`, gid 18 ↔ 603 |
+  | C4 | `b5dcc1b4c` | chốt lộ bài ở bàn thật (`CatteTableRunTests`) |
+  | C5 | `90a5d8ac6` | V760 + EF `20261222100000_CatteTable` |
+  | — | `8321a196d`, `1950a289e`, `7986c9eb3` | đổi 5003 → 603; bài chặn số bể; bài dây: game của Sunwin dừng ở 508 |
+  | C6 | `1b9748d38` | ba ván 603 trên host Hitclub thật + PostgreSQL |
+  | C7 | `1fb65220c` | bot Catte (`CatteBotGame`, `CatteBotPlayer`) |
+  | C8 | `f48a2a8ff` | admin: xem lại ván 603, set bài ba kiểu ăn trắng |
+  | C9 | `15954a373` | ghi lại golden Composition (commit riêng) |
+  | C10 | `9b89d4f62` | e2e `genb-catte-wire.mjs` + `genb-local.mjs` gid 18 |
+  | C11 | commit này | mục này |
+
+- **Nghiệp vụ** (chi tiết: hợp đồng §4, §12):
+  - Luật: 2–6 người, bàn 2 hoặc 6 ghế, mỗi người 6 lá. Vòng 1–4: đi đầu đánh ngửa; người sau bắt (cùng chất, lớn hơn mọi lá ngửa của vòng)
+    hoặc thiệp (úp). Hết vòng 4 ai không có tùng là văng. Vòng 5 trưng; vòng 6 server xổ. Ăn trắng lúc chia: tứ quý > đồng chất > 6 lá nhỏ hơn 6.
+  - Tiền: ăn trắng 12 cược mỗi người; văng 8 cược + 2 cho mỗi lá A còn giữ sau vòng 4; thua ở vòng 6: (6 − số tùng vòng 1–4) cược. Phế 2 %
+    tiền người thắng thu, làm tròn xuống. Giữ theo ván 12 cược mỗi ghế (lỗ lớn nhất, bài kiểm chạm đúng). Không loại tài khoản, không loại
+    tham chiếu mới; không bộ đối soát riêng — `CardTablesReconciliation` đã phủ (Q10, lead xác nhận; đột biến ở C6).
+  - Bot: siêu cao thủ phần F nhìn bài thật **trong tiến trình**, biết "nhả" (`RoundIntent.Give`); không lá úp nào ra socket thật. Bot **tắt**
+    tới khi có dòng `game.card_bot_settings` cho 603. Lead chốt (a): V760 không thêm dòng, như mọi bản đời B. Kẽ hở "trang admin không
+    tạo được dòng cài đặt bot đời B" là chung, lead gom gói riêng.
+  - Admin (Q8): cắm vào trang "Game bài" chung. Xem lại ván 603 (bước "Đánh" / "Thiệp", nước máy đánh dấu). Set bài đích danh
+    `four_of_a_kind`, `same_suit`, `all_below_six`. Không trang riêng, không Auto thua.
+  - Không `IWatchedRound`: client chỉ vẽ khi có `re` (CC:583-594), người xem nhận `202` thường.
+- **Tệp chính**:
+  - `backend/src/Games.Catte/` (mới), `backend/src/Platform.Protocol/Catte/` (mới), `backend/src/Platform.GameHost/Games/Catte/` (mới);
+    `Games/CardTableModules.cs`, `Realtime/Dialects/SocketDialects.cs`;
+  - `Persistence/Sql/V760_catte.sql`, `Migrations/20261222100000_CatteTable*.cs`;
+  - admin: `Platform.Admin/CardReplays.cs`, `Platform.Infrastructure/Backoffice/CardDealAdmin.cs`, `web/src/{cardGames.ts,CardDeal.tsx,CardBots.tsx}`;
+  - test: `tests/Games.Catte.Tests/` (mới), `Platform.GameHost.Tests/{Catte/*,CatteFramesTests.cs,CardBots/CatteBotPlayerTests.cs,
+    CardBots/CardBotCatteTableTests.cs,Tables/GenerationBTablesOnPostgresTests.Catte.cs}`, `Platform.Admin.Tests/CardReplayCatteTests.cs`;
+  - e2e: `e2e/genb-catte-wire.mjs` (mới), `e2e/genb-local.mjs` (`E2E_CARD_GID=18`).
+- **Kiểm** (khôi phục sau đột biến bằng ghi tệp mới, sha256 trùng bản gốc; lượt xanh cuối trên build `--no-incremental`):
+  - Build `Platform.slnx` `--no-incremental` 0 cảnh báo, 0 lỗi (lần cuối, sau khi khôi phục đột biến của e2e).
+  - Lượt xanh cuối, PG bật (cụm 55502), mỗi dự án một tiến trình:
+    - `Games.Catte.Tests` 58/58; `Platform.Architecture.Tests` 115/115; `Platform.Admin.Tests` `*CardReplay*` 8/8;
+    - `Platform.GameHost.Tests` theo lớp (`*CardBot*`, `*Catte*`, `*Composition*`, `*Reconcil*`, `*StagedClock*`, `*SteerableGames*`) 223/223;
+      theo tên (`*catte*`, `*pool_number*`: bài PG ba ván 603, bài chặn số bể) 51/51. Lọc lớp và lọc tên cùng lúc là AND (chỉ ra 41 bài):
+      chạy hai lượt;
+    - `Platform.Ledger.Tests` (`GameSwitchTests`, `CardTableSchemaTests`, mọi `*MigrationTests`, `MigrationStreamTests`, `*Reconcil*`)
+      436/437 — bài đỏ duy nhất `AviatorClassicMigrationTests` (công tắc 13, đỏ sẵn trên main, gói 2F sửa);
+    - `Platform.Api.Tests` `*Composition*` 4/4; `python -B tools/doc_refs.py` sạch (52 game ↔ 52 công tắc).
+  - Ở từng bước (thân commit): luật 20.000 ván ngẫu nhiên, chạm đúng 12×; bot nhìn sự thật +9.639 cược so với −51 khi mù (2.000 ván),
+    "nhả" cho người 1.270/1.500 ván so với 119; `CatteGameTests` 11 (600 ván fuzz); `CatteFramesTests` 14 (vàng từ hợp đồng);
+    `CatteTableRunTests` 450 ván ở `TableActor` thật; `CatteBotPlayerTests` 8 (301 ván, trí nhớ ghế bằng trạng thái luật ở 4.946 quyết
+    định); `CardBotTableTests` Catte 5, mười lượt liền xanh.
+  - e2e `cardswire` gid 18 (không trình duyệt; client đang phát hành: Go88 `41bdc9a8`, Hitclub `a4589828`; khoá 18699; PG của làn),
+    lượt cuối trên build sau khôi phục:
+    - Go88 34/34 PASS: ván 1 kết sớm sau vòng 4 (hai người văng, mỗi người 8 cược), ván 2 ăn trắng do admin set;
+    - Hitclub 34/34 PASS: ván 1 qua vòng 6 (showdown), ván 2 ăn trắng do admin set;
+    - mỗi lượt: hai lời từ chối đúng câu (đi đầu thiệp; đánh ngửa không bắt được), một trang vào lại giữa ván (`202` `re:true` `gS` 4,
+      `dCs` như màn), mọi `1801` khớp sổ và bảng giá luật, ván set bài wcr 3 tứ quý, nhật ký admin "applied, reached"; đối soát của
+      worker sạch; công tắc 603 đóng lại như lúc vào;
+    - lượt trước đó trên Go88: ván 1 showdown (có người văng) ⇒ cả ba dạng `1801` đã đi thật trên dây.
+- **Đột biến** (mỗi phép đỏ đúng lý do của nó; chi tiết trong thân commit):
+  - C1 (luật): bỏ điều kiện cùng chất 3 đỏ; giữ 11× 9; văng 7× 5; bỏ kiểu "nhỏ hơn 6" 2; Q3 cho ghế sau 3; đi đầu được thiệp 3.
+  - C2 (khung): `iGC` → `igc` 1; `tP.r` đếm từ 1 3; `fP` lặp trong `ps` 1; `iGC` vào khung của mọi người 2.
+  - C3 (host): nhận lá ngoài lượt 3; nước máy thiệp khi đi đầu 2; vào lại hiện lá bị bắt 1; vòng kế của người thiệp tự đếm 2; `cs` là số
+    trần 1; đồng hồ lượt 20 s 1.
+  - C4 (bàn thật, 450 ván, 4.364 lần kiểm `iGC`): `iGC` ra khung người khác; `cs` ghế khác trong `202`; `c` cho người văng; bỏ nước máy khỏi
+    bản ghi — mỗi phép đỏ đúng câu.
+  - C5: công tắc vào mở ⇒ `GameSwitchTests` 2 đỏ; thiếu dòng `game.card_game` ⇒ `CardTableSchemaTests` + `GameSwitchTests` đỏ.
+  - Bài chặn số bể: 603 về 5003 ⇒ đỏ "A pool of game 5003, stake #0, 2 seats has no number".
+  - C6 (PG thật): người thắng hơn 1 đồng, phế kém 1 (giao dịch vẫn tổng 0) ⇒ đối soát đỏ (`CardRoundPostsWhatItsRowsSay`,
+    `CardRoundRowsAddUp`, `CardRakeIsAccountedFor`); không trả phần giữ ⇒ `CardTableStackHoldsItsLiveHolds` đỏ cả hai người; kết ván lệch
+    1 đồng ⇒ `CheckEnd` của khung từ chối.
+  - C7 (bot): sự thật không bao giờ khớp 5; bỏ ý đồ ván 2; đổi người/bot trong sự thật 3; giữ lá thiệp trên tay 8; tùng cho lá ngửa đầu 3;
+    vào lại không dựng vòng 1; ăn trắng không đếm 1; pha kết quả ăn trắng như thường 1.
+  - C8 (admin): bỏ nhánh 603 của `CardReplays` 2; đổi "play"/"down" 1; thiếu một bài đích danh 1.
+  - C10 (e2e): khung `1802` của người thiệp (có `iGC`) gửi cho mọi ghế khác ⇒ e2e Go88 đỏ đúng bước "no frame carried a card its socket may not see" (`iGC` 8 của ghế 3 tới socket owner và second).
+- **Cạm bẫy**:
+  - Số bể của bàn bài chỉ mang game < 4096: game mới phải lấy mã trong dải lead cấp (601–999), không lấy 5003.
+  - Ăn trắng không có `1800` (client tự chia lại bài trên màn từ `1801`): bot đếm ván đã chơi qua dòng của chính nó trong `1801`.
+  - Một ghế Catte luôn có ít nhất hai nước (đi đầu: mọi lá; người sau: thiệp được mọi lá; vòng 5: mọi lá) ⇒ nhánh "không phải nghĩ" của
+    bot là mã chết, đã bỏ.
+  - `307` không `Mu` lấy cỡ bàn đầu (2 ghế, `TableTileCommand.cs:127-130`); bàn 6 ghế chỉ tới bằng popup tạo bàn (`308` `Mu:6`, TBV:150)
+    hoặc dòng 6 người của danh sách — e2e đi đường đó.
+  - Set bài qua API admin: `kind` của bài đích danh là `named:<tên>` (`CardDealAdmin.cs:225`, `CardDeal.tsx:228`); tên trần trả 400
+    `unknown_hand`.
+  - Bài PG Catte đỏ hiếm (~1/10) là lỗi đồng hồ giả của test, không phải của Catte: gói `test/staged-clock-gate` (mục riêng bên dưới).
+    Còn theo dõi 1/70 host không dừng lúc dispose; không gặp trong các lượt C7–C10.
+  - `CardTableSchemaTests` thiếu kind 76 và `AviatorClassicMigrationTests` từng đỏ sẵn trên main (không phải của làn); trên main `69f68988b` bài thứ nhất đã xanh (danh sách có kind 76), bài thứ hai còn đỏ (công tắc 13).
+- **Còn**:
+  - Lead gộp (lên `BaseStreamSwitches` 53 nếu Bát Môn gộp trước), deploy; mở công tắc 603 là việc của chủ/lead.
+  - Bot 603: một dòng `card_bot_settings` (gói admin chung của lead).
+  - e2e qua giao diện (bấm trong client) chưa làm; e2e này đi dây không trình duyệt, ba người thật, không bot.
+  - Cào Rùa 604.
+
 ## 2026-12-17 — Test migration đối soát ở cuối luồng: callback `atLatest` của `PostgresFixture` (nhánh `test/migrate-at-latest`, làn Bát Môn)
 
 - **Việc**: gói nhỏ lead chọn (phương án A) trước khi gộp Bát Môn. Chỉ mã test: `PostgresFixture.MigrateThroughAsync` /
