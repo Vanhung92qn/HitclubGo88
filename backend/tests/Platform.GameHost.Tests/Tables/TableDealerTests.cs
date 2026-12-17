@@ -395,6 +395,47 @@ public sealed class TableDealerTests
         Assert.All(levers.Steered, steered => Assert.True(steered is { Lever: DealLever.Win, Goal: "win", Reached: true, SetHand: null }));
     }
 
+    /// <summary>
+    /// The same with a real game, Cào Rùa (docs/cong/go88/HOP-DONG-CAO-RUA.md §16 R7), whose end is the deal's alone — the tie's draws
+    /// from the stock counted: read back from each round's own record, a round given away has the person as the rules' one winner, a
+    /// round to win has a bot's seat among the winners and never the person's.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cao_rua_rounds_given_away_or_to_win_have_the_rules_winner_where_the_lever_puts_it(bool win)
+    {
+        var game = new global::Platform.GameHost.Games.CaoRua.CaoRuaGame();
+        var seats = new DealRequest([new(0, 101), new(3, 102), new(5, 103), new(8, 104)], 1_000, Memory: null);
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, null, new DealGive(win ? 0 : 100, Auto: false, Net: 0, LostInARow: 0, [0], WinDeals: win)));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(win ? 43 : 44);
+        var drawn = 0;
+
+        for (var deal = 0; deal < 400; deal++)
+        {
+            var round = dealer.Deal(game, 1, deal, seats, random, out var give);
+            Assert.Equal(!win, give);
+            var record = ((IRecordedRound)round).RecordSoFar();
+            var outcome = global::Games.CaoRua.RoundOutcome.Of(global::Games.CaoRua.RoundTranscript.Decode(record.Format, record.Bytes.Span).Deal);
+            if (win)
+            {
+                Assert.DoesNotContain(0, outcome.Winners);
+            }
+            else
+            {
+                Assert.Equal([0], outcome.Winners);
+            }
+
+            drawn += outcome.ExtraRounds.IsEmpty ? 0 : 1;
+        }
+
+        // Rounds whose winner only the draws after a tie decided: the strength the levers go by counts them.
+        Assert.True(drawn > 20, $"{drawn} rounds of 400 went to the draws.");
+        Assert.Equal(400, levers.Steered.Count);
+        Assert.All(levers.Steered, steered => Assert.True(steered is { Reached: true, SetHand: null } && steered.Lever == (win ? DealLever.Win : DealLever.Give)));
+    }
+
     [Fact]
     public void The_admins_bias_comes_before_the_strongest_cards_of_a_round_not_given_away()
     {

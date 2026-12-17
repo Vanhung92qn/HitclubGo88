@@ -275,17 +275,19 @@ internal sealed class CatteModule : IGameHostModule
 }
 
 /// <summary>
-/// Cào Rùa at the card tables: its game (docs/cong/go88/HOP-DONG-CAO-RUA.md). After the tables' frame, under their switch
+/// Cào Rùa at the card tables: its game and its bots (docs/cong/go88/HOP-DONG-CAO-RUA.md). After the tables' frame, under their switch
 /// (<see cref="CardTableModules.Of"/>).
 /// </summary>
 internal sealed class CaoRuaModule : IGameHostModule
 {
     /// <summary>
     /// 604 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
-    /// generation-B wire's 15, none of Sunwin's —, and the game stays closed until its switch opens (V763).
+    /// generation-B wire's 15, none of Sunwin's —, and the game stays closed until its switch opens (V763). Its bots sit only once a
+    /// row of game.card_bot_settings turns them on: V763 adds none, as for the other generation-B versions.
     /// </summary>
     public void AddServices(WebApplicationBuilder builder) => builder.Services
-        .AddSingleton<ITableGame>(new CaoRuaGame());
+        .AddSingleton<ITableGame>(new CaoRuaGame())
+        .AddSingleton<ICardBotGame>(new CaoRuaBotGame());
 
     /// <summary>None of its own: its tables are reached through the realtime socket's rooms.</summary>
     public void MapEndpoints(WebApplication app)

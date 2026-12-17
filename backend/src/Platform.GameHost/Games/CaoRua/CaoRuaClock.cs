@@ -19,6 +19,12 @@ internal static class CaoRuaClock
     public static readonly TimeSpan Reveal = TimeSpan.FromMilliseconds(CaoRuaWire.RevealMilliseconds);
 
     /// <summary>
+    /// The page's deal: the cards fly from 1.1 s and are all dealt at 2.46 s (<c>finishPhatBai</c>, BCC:491-492, :686; contract §6). No
+    /// bot turns a card before it.
+    /// </summary>
+    public static readonly TimeSpan DealAnimation = TimeSpan.FromMilliseconds(2_460);
+
+    /// <summary>
     /// Every seat dealt in has turned its three cards over: the round ends this much later, for the last card to turn and the effect of
     /// J♥ Q♥ K♥ to show (contract §7.4, Q6).
     /// </summary>

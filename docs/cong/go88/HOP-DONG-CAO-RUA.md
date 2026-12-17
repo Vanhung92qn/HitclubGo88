@@ -357,6 +357,16 @@ số dư trước/sau ván thưởng lẫn cả khoản nạp ⇒ R6 (và R10) k
 không kiểm chênh số dư. Trả thừa 1 xu cho người thắng (sổ vẫn cân) làm đỏ HAI kiểm của bộ đối soát, cùng một ván:
 `CardRoundPostsWhatItsRowsSay` và `CardRoundRowsAddUp` (số dư sau ván ghi trên dòng ghế).
 
+R7 đo được (2026-12-17): `CaoRuaBotPlayer` **không** ghi đè `See` (mặc định bỏ qua sự thật bàn đẩy cho ghế máy — Q8: không não, không
+quyết định), nên "(`See`)" ở dòng R7 chỉ còn nghĩa "bot không nhìn gì ngoài khung của ghế". Nhịp lật như trang: kéo 0–3 lá từng lá, thứ tự
+riêng, `{uid, cs:[1 mã]}` (`callBackCardFlip` BCC:616-624 — kéo đủ ba lá thì trang không gửi "tất cả", bot cũng vậy), phần còn lại
+bằng "Lật tất cả" `{uid, cs:[3 mã theo thứ tự chia]}` (`buttonFlipAllCardClick` :625-639); lần đầu 3–10 s sau khi bot thấy `1500` (nút
+hiện ở giây 3, rung ở 13,5 s — :190-199), mỗi lần sau 0,4–1,6 s, lần nào rơi quá 12 s thì thành "Lật tất cả" lúc 12 s (hoặc 0,4 s sau
+lần trước) ⇒ ván kết sớm (§7.4), không bao giờ chờ đồng hồ 15 s. Vào lại (`202 re`) thì lật cả ba một lần, 0,4–1,6 s sau. Gần cuối: mọi
+ghế khác đã lật đủ ba lá (đếm mã mới trong `1504`), bot còn lá úp — ở ván director dàn cho người, bot cuối giữ lá cuối và bàn giữ **đồng
+hồ chung** của bàn (đã đo ở bàn thật). Bàn Cào Rùa chỉ có loại 9 ghế ⇒ bài cần gạt ở bàn thật dùng bàn 9 ghế, một bot. Chỗ đăng ký
+`CaoRuaBotGame` trong `CaoRuaModule` do golden Composition giữ (R9 ghi): bài bàn thật đưa bot thẳng vào bàn thử, không qua module.
+
 ## 17. Câu hỏi cho lead — đã quyết (lead "Prompt Game", 2026-12-17)
 
 | # | Câu hỏi | Quyết định |
