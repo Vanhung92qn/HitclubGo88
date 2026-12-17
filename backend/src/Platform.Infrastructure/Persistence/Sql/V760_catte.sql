@@ -1,0 +1,21 @@
+-- Catte (5003), a family Sunwin has not (docs/cong/go88/HOP-DONG-CATTE.md §1, §16 C5; the lead approved the contract and the plan
+-- 2026-12-17): the canonical id the lead gave in the lane's ticket (docs/cong/README.md §5). The gen-B clients send 18 for it, and their
+-- wire maps 18 to 5003 both ways (SocketDialects); the Sunwin wire has no 5003 and never tells it. V760: the lane's own number; its stamp
+-- (20261222100000) is the first of the lane's reserve and sorts after every stamp main had when it was written (20261221030000, V732's).
+--
+-- On EVERY database: the migrations are one for all portals, and nothing here asks which portal it runs on (CLAUDE.md §9). Where no
+-- gen-B wire serves it, the game stays closed and is never shown to a player.
+--
+-- Its rounds are its tables' as every card game's are (V013): a round's hold, settlement and void, its table stacks and the house's
+-- rake are the card tables', and every table that names a game refers to game.card_game: no CHECK of the card tables lists games,
+-- nothing to open. Here: its row of game.card_game (money model 1, the default: a hold per round, twelve stakes — the most a seat
+-- loses, HOP-DONG-CATTE §3) and its switch CLOSED. No row of game.card_bot_settings (no row: its bots off) nor of
+-- game.card_deal_bias: the admin writes them when a portal turns them on. Money never moves here, and no ledger account is made: the
+-- card tables' kinds and references serve it (HOP-DONG-CATTE §17, Q10). Live-safe: new rows only, no table altered, nothing a running
+-- round reads or holds is locked. The switch goes first: game.card_game.game_id refers to game.game_switch (V013).
+
+INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
+VALUES (5003, false, now(), 'migration V760',
+        'Catte, for the gen-B portals, is brought in closed: it opens with game-switch 5003 open');
+
+INSERT INTO game.card_game (game_id) VALUES (5003);

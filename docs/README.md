@@ -137,6 +137,7 @@ game có công tắc mà thiếu dòng.
 | Xì Tố | 7 | [XI-TO](HOP-DONG-XI-TO.md) | [XI-TO](THIET-KE-XI-TO.md) | |
 | Xì Tố UncappedThreeStreets — bản Hitclub/Go88 (không trần tố, tố từ lá thứ ba), **chỉ cho cổng đời B**: client gửi 7; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2007 | [XI-TO](HOP-DONG-XI-TO.md) (dây Sunwin) · [go88/HOP-DONG-XI-TO](cong/go88/HOP-DONG-XI-TO.md) | [SO-LUAT-NHOM-A §16.1](cong/SO-LUAT-NHOM-A.md) | |
 | Xì Dách AutoDrawTo21 — bản đời B (chống non tới 21, không bàn solo), **chỉ cho cổng đời B**: client 7994 (`ktek_rng_7994`) trên cửa cc30. Có trên mọi database, đóng (V721); dây 7994 đã nối (X4), chạy ở cả Hitclub và Go88; khách/bot tắt (nợ). | 2422 | [cong/go88/HOP-DONG-XI-DACH](cong/go88/HOP-DONG-XI-DACH.md) | [cong/THIET-KE-XI-DACH-DOI-B](cong/THIET-KE-XI-DACH-DOI-B.md) · [XI-HOANG-GIA](THIET-KE-XI-HOANG-GIA.md) (luật chung của họ) | |
+| Catte — họ mới, không có ở Sunwin (2–6 người, 6 lá: bốn vòng tùng, vòng 5 trưng, vòng 6 xổ; ăn trắng), **chỉ cho cổng đời B**: client gửi 18 (`vgcg_18`), dây đời B ánh xạ sang 5003. Có trên mọi database, đóng (V760); dây Sunwin không phát. | 5003 | [go88/CATTE](cong/go88/HOP-DONG-CATTE.md) | [go88/CATTE](cong/go88/HOP-DONG-CATTE.md) §16 | |
 
 ### 3.3 Slot, game một người, Bắn Cá
 
