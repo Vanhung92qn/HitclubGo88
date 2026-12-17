@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Lead: deploy Bát Môn hỏng ở bước build ảnh (Dockerfile thiếu `Games.BatMon`), sửa và thêm phép kiểm
+
+- **Chuyện gì:** deploy `88086cc1e` (Bát Môn 601) dừng ở cả hai cổng, trước mọi thay đổi trên production. Hai cổng vẫn chạy `ccabd5028`,
+  đối soát sạch. Nguyên nhân: `backend/Dockerfile` chép từng `.csproj` trước bước `dotnet restore` (để giữ lớp cache), nhưng thiếu dòng của
+  dự án mới `Games.BatMon`. Restore bỏ qua nó ("Skipping project … because it was not found"), rồi publish chết với `NETSDK1004`.
+  Mọi bộ test vẫn xanh, vì test không build bằng Dockerfile.
+- **Sửa:** thêm dòng `COPY src/Games.BatMon/…` vào Dockerfile.
+- **Phép kiểm mới:** `DockerfileRestoreTests` (Architecture). Đi hết chuỗi `ProjectReference` từ năm host được publish và đòi mọi dự án gặp
+  được đều có dòng `COPY` riêng. Phép kiểm thấy dữ liệu: đòi có `Platform.Core` và `Games.Catte`.
+  - Đột biến: chạy trước khi sửa thì ĐỎ, `Actual: ["Games.BatMon"]`; thêm dòng thì xanh.
+- **Cho game mới sau này** (Cào Rùa `Games.CaoRua`, Tam Hoa…): phép kiểm này đỏ ngay ở làn nếu quên dòng Dockerfile.
+
 ## 2026-12-17 — Bật hũ ảo Tài Xỉu (100) ở hai cổng (lead, chủ duyệt)
 
 - **Việc gì:** chủ dự án báo "hũ vẫn mức 50tr không tăng theo từng ván, chưa có lịch sử nổ hũ", rồi duyệt bật ("Bật hết", 17/12, trực tiếp
