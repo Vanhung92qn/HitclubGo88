@@ -1,6 +1,6 @@
--- Catte (5003), a family Sunwin has not (docs/cong/go88/HOP-DONG-CATTE.md §1, §16 C5; the lead approved the contract and the plan
+-- Catte (603), a family Sunwin has not (docs/cong/go88/HOP-DONG-CATTE.md §1, §16 C5; the lead approved the contract and the plan
 -- 2026-12-17): the canonical id the lead gave in the lane's ticket (docs/cong/README.md §5). The gen-B clients send 18 for it, and their
--- wire maps 18 to 5003 both ways (SocketDialects); the Sunwin wire has no 5003 and never tells it. V760: the lane's own number; its stamp
+-- wire maps 18 to 603 both ways (SocketDialects); the Sunwin wire has no 603 and never tells it. V760: the lane's own number; its stamp
 -- (20261222100000) is the first of the lane's reserve and sorts after every stamp main had when it was written (20261221030000, V732's).
 --
 -- On EVERY database: the migrations are one for all portals, and nothing here asks which portal it runs on (CLAUDE.md §9). Where no
@@ -15,7 +15,7 @@
 -- round reads or holds is locked. The switch goes first: game.card_game.game_id refers to game.game_switch (V013).
 
 INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
-VALUES (5003, false, now(), 'migration V760',
-        'Catte, for the gen-B portals, is brought in closed: it opens with game-switch 5003 open');
+VALUES (603, false, now(), 'migration V760',
+        'Catte, for the gen-B portals, is brought in closed: it opens with game-switch 603 open');
 
-INSERT INTO game.card_game (game_id) VALUES (5003);
+INSERT INTO game.card_game (game_id) VALUES (603);

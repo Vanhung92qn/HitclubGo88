@@ -12,7 +12,7 @@ public static class CatteWire
     public const int GameId = 18;
 
     /// <summary>The canonical game id (docs/cong/README.md §5).</summary>
-    public const int CanonicalGameId = 5003;
+    public const int CanonicalGameId = 603;
 
     // Server to client.
 

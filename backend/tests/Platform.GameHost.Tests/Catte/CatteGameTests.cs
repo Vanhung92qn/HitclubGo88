@@ -86,7 +86,7 @@ public sealed class CatteGameTests
     [Fact]
     public void The_game_states_its_tables_as_the_contract_writes()
     {
-        Assert.Equal(5003, Game.GameId);
+        Assert.Equal(603, Game.GameId);
         var rules = Game.Rules;
         Assert.Equal<IEnumerable<int>>([2, 6], rules.TableSizes);
         Assert.Equal<IEnumerable<long>>(

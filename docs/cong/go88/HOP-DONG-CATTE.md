@@ -1,7 +1,9 @@
-# Hợp đồng dây — Catte (Go88, Hitclub; gid client 18 ↔ mã chuẩn 5003)
+# Hợp đồng dây — Catte (Go88, Hitclub; gid client 18 ↔ mã chuẩn 603)
 
 Ngày: 2026-12-17 · Trạng thái: HIỆN HÀNH — dây trong bàn Catte của client đời B và luật server chơi theo. Catte là họ game mới, không
-có ở Sunwin; mã chuẩn **5003** do phiếu làn cấp (`docs/cong/README.md` §5: "game không có họ nào ở Sunwin: lead cấp từng số").
+có ở Sunwin; mã chuẩn **603** do lead cấp (`docs/cong/README.md` §5: họ mới của cổng lấy 601–999). Phiếu làn cấp 5003; lead đổi
+thành 603 ngày 2026-12-17 sau khi bài PG thật C6 cho thấy số pool của bàn bài chỉ mang game < 4096 (`PoolNumber.MostGames`): tạo bàn
+5003 đóng socket.
 
 Khung bàn chung (sảnh, đặt phòng, vào / ra, dòng ghế, `200`, `203`, `204`, `5`, chat, lỗi, vào lại) ở hợp đồng khung bàn đời B
 [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md) và thiết kế [`THIET-KE-BAN-CHOI.md`](THIET-KE-BAN-CHOI.md). Ở đây chỉ ghi Catte dùng
@@ -38,7 +40,7 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
 
 ## 0. Tóm tắt
 
-1. **gid 18 ↔ 5003**, chỉ dây đời B (`SimmsJsonTables`); dây Sunwin không có Catte. Bundle `catte`, cảnh `CatteScene` (GBCF:22, :164).
+1. **gid 18 ↔ 603**, chỉ dây đời B (`SimmsJsonTables`); dây Sunwin không có Catte. Bundle `catte`, cảnh `CatteScene` (GBCF:22, :164).
    Ô sảnh `vgcg_18` đã có trong `configLobby` của cả hai cổng (§1) ⇒ không phải sửa sảnh.
 2. **Năm mã riêng** `1800`–`1804` (CM:2-6). Client chỉ gửi hai lệnh riêng: `1803` (lá ngửa: đánh, bắt, trưng, cúp) và `1804` (thiệp:
    lá úp), cả hai `{cs:[mã lá]}` (CR:28-41). Bắt đầu ván: lệnh `5` của chủ bàn (CC:952-954) ⇒ `StartPolicy.OwnerStarts`, như Tiến Lên.
@@ -59,7 +61,7 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
   bất kể công tắc — quyết định C7b của khung). Bấm ô ⇒ danh sách bàn chống quay (RC:103-106 `isChongQuay = true`), hai thẻ: **SOLO**
   (2 ghế) và **6 người** (RC:105 `avtiveTab(true, …, true)`); thẻ mặc định SOLO, hoặc thẻ đã nhớ ở `localStorage["roomtype18"]`
   (TLRN:77-82). Tạo bàn: chọn 2 hoặc 6 ghế (TBV:67-72).
-- Bảng gid đời B: thêm `new(18, 5003)` vào `SocketDialects.SimmsJsonTables`
+- Bảng gid đời B: thêm `new(18, 603)` vào `SocketDialects.SimmsJsonTables`
   (`backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs:145`). Không thêm gì vào bảng Sunwin.
 
 ## 2. Phần của khung bàn chung
@@ -344,15 +346,15 @@ Họ mới **`Catte`** (một bản ⇒ mã ở tầng họ, `CLAUDE.md` §2). M
 
 | # | Bước | Verify | Đột biến |
 |---|---|---|---|
-| C0 | Hợp đồng này; dòng 5003 ở `docs/cong/README.md` §5; dòng thuật ngữ cuối `docs/THUAT-NGU.md` (đi cùng commit mã đầu tiên) | `python -B tools/doc_refs.py` sạch | — |
+| C0 | Hợp đồng này; dòng 603 ở `docs/cong/README.md` §5; dòng thuật ngữ cuối `docs/THUAT-NGU.md` (đi cùng commit mã đầu tiên) | `python -B tools/doc_refs.py` sạch | — |
 | C1 | Luật thuần `backend/src/Games.Catte` + `tests/Games.Catte.Tests`: chia, ăn trắng 3 kiểu, nước hợp lệ từng vòng, tùng, văng, vòng 5, 6, quyết toán, `MaximumLoss` | bài kiểm từng luật §4 + chạy ngẫu nhiên hàng vạn ván (Σ = 0, lỗ ≤ phần giữ, ván nào cũng kết); `MaximumLossTests` chạm đúng 12× | bỏ điều kiện cùng chất ⇒ đỏ; phần giữ 11× ⇒ đỏ; tính văng 7× ⇒ đỏ; ăn trắng bỏ kiểu "nhỏ hơn 6" ⇒ đỏ |
 | C2 | Khung dây `Platform.Protocol/Catte` (`CatteWire`, `CatteFrames`): `1800`, `1802` (hai khung khi thiệp), `1801` ba dạng, `202` | bài vàng từng khung, tên ô đúng từng ký tự (thuộc tính tường minh) | `iGC` → `igc` ⇒ đỏ; `tP.r` đếm từ 1 ⇒ đỏ; `fP` lặp trong `ps` ⇒ đỏ |
-| C3 | Khối host `Platform.GameHost/Games/Catte`: `CatteGame` (`ITableGame`, `ISteerableDeal`), `CatteRound`, `CatteClock`, `CatteWords`; `CatteModule` trong `CardTableModules`; `new(18, 5003)` trong `SimmsJsonTables` | bài kiểm vòng đời ván (như `PhomGameTests`): lượt, nước máy khi hết giờ, đồng hồ cũ không đổi gì, vào lại thấy đúng §8, mọi lệnh là nước đi hoặc từ chối | bỏ kiểm "tới lượt" ⇒ đỏ; nước máy thiệp khi đi đầu ⇒ khung `Checked` từ chối ⇒ đỏ |
+| C3 | Khối host `Platform.GameHost/Games/Catte`: `CatteGame` (`ITableGame`, `ISteerableDeal`), `CatteRound`, `CatteClock`, `CatteWords`; `CatteModule` trong `CardTableModules`; `new(18, 603)` trong `SimmsJsonTables` | bài kiểm vòng đời ván (như `PhomGameTests`): lượt, nước máy khi hết giờ, đồng hồ cũ không đổi gì, vào lại thấy đúng §8, mọi lệnh là nước đi hoặc từ chối | bỏ kiểm "tới lượt" ⇒ đỏ; nước máy thiệp khi đi đầu ⇒ khung `Checked` từ chối ⇒ đỏ |
 | C4 | Chốt lộ bài ở bàn thật (như `PhomTableRunTests`): mọi khung tới mỗi socket | đếm số khung đã quét > 0 và có mặt một lá biết trước của chính ghế | ba đột biến ở §11 |
-| C5 | Migration V760: `game.game_switch` (5003, **đóng**) rồi `game.card_game` (5003), khuôn V579; EF `20261222100000_CatteTable` (+ `.Designer.cs`); sửa `GameSwitchTests`, `LiveMigrationTests`; dòng `docs/README.md` §3 | test migration xanh; `doc_refs` thấy công tắc 5003 có dòng | công tắc mở ⇒ `GameSwitchTests` đỏ |
+| C5 | Migration V760: `game.game_switch` (603, **đóng**) rồi `game.card_game` (603), khuôn V579; EF `20261222100000_CatteTable` (+ `.Designer.cs`); sửa `GameSwitchTests`, `LiveMigrationTests`; dòng `docs/README.md` §3 | test migration xanh; `doc_refs` thấy công tắc 603 có dòng | công tắc mở ⇒ `GameSwitchTests` đỏ |
 | C6 | PG thật (Hitclub host): ba ván — thường, kết sớm, ăn trắng (lái bài) — quyết toán đúng §4.7 trên sổ; `CardTablesReconciliation` sạch | `COUNT`/tổng trên `ledger.*` khớp bảng tiền; bộ đối soát chạy trên ván Catte (đếm > 0) | lệch ròng 1 đồng ⇒ khung `CheckEnd` từ chối; xoá một bút toán ⇒ đối soát đỏ |
 | C7 | Bot (phần F): `Games.Catte/SuperExpertBrain` nhìn sự thật (`RoundIntent.Give` để nhả), rơi về não `skill` (Novice / Baseline / Expert) khi sự thật không khớp khung; `CatteBotGame` + `CatteBotPlayer` (`See`) như Liêng, Phỏm; `ISteerableDeal` cho `win_deals`; trang "Bot game bài" có Catte | ván toàn bot ở bàn thật chạy hết, không lời từ chối nào; ngoài tuyến vài nghìn ván: bot có sự thật thắng nhiều hơn bot không có; `Give` làm tỉ lệ người thắng tăng | lá úp không ra socket thật (đột biến như C4); bỏ sự thật ⇒ bài "thắng nhiều hơn" đỏ; bỏ `Give` ⇒ bài "nhả" đỏ |
-| C8 | Admin: `CardReplays` (phát lại 5003 theo luật Catte), `CardDealAdmin.NamedHands[5003]` (ăn trắng 3 kiểu), tên bước ("Đánh", "Thiệp"), `CARD_GAMES[5003] = 'Catte'` | `CardReplayCatteTests`; trang "Game bài" lọc được 5003 | phát lại sai luật ⇒ đỏ |
+| C8 | Admin: `CardReplays` (phát lại 603 theo luật Catte), `CardDealAdmin.NamedHands[603]` (ăn trắng 3 kiểu), tên bước ("Đánh", "Thiệp"), `CARD_GAMES[603] = 'Catte'` | `CardReplayCatteTests`; trang "Game bài" lọc được 603 | phát lại sai luật ⇒ đỏ |
 | C9 | Golden Composition ghi lại (commit riêng) | `*Composition*` của GameHost.Tests và Api.Tests xanh | — |
 | C10 | e2e `genb-local` (gid 18): đăng nhập, sảnh, vào bàn Catte, một ván có tiền với bot, kiểm số dư và sổ | kịch bản PASS cả hai cổng | — |
 | C11 | `docs/NHAT-KY.md`, báo lead: bảng commit, số bài, đột biến, golden, migration | — | — |
@@ -375,7 +377,7 @@ Lead duyệt hợp đồng và kế hoạch ngày 2026-12-17. Cột cuối là c
 | Q7 | Người đi đầu vòng 1: người thắng ván trước, không thì rút | **như Phỏm** |
 | Q8 | Admin: không trang riêng; cắm vào mục "Game bài" chung (phát lại, lái bài, bot, bàn, ván). Không Auto thua (game người–người, không nhà cái; `AutoLose.tsx` không có game bài nào) | **như đề xuất**; phong cách SunRong chỉ cho game có trang riêng |
 | Q9 | Bot không có phần F (nhìn mọi tay bài) | **có phần F** — câu của phiếu sai; bot như mọi game bài (§11, §16 C7) |
-| Q10 | Không kiểu tài khoản / tham chiếu mới, không bộ đối soát riêng (dùng `CardTablesReconciliation`) | **đồng ý**, với điều kiện chứng minh bộ đó phủ ván 5003: đột biến quyết toán trả thừa 1 xu cho người thắng (hoặc giữ ký quỹ không nhả) ⇒ đối soát ĐỎ, ghi vào nhật ký |
+| Q10 | Không kiểu tài khoản / tham chiếu mới, không bộ đối soát riêng (dùng `CardTablesReconciliation`) | **đồng ý**, với điều kiện chứng minh bộ đó phủ ván 603: đột biến quyết toán trả thừa 1 xu cho người thắng (hoặc giữ ký quỹ không nhả) ⇒ đối soát ĐỎ, ghi vào nhật ký |
 | Q11 | Ăn trắng: không gửi `1800`, chỉ `1801` (client tự diễn chia bài) | **như đề xuất** |
 | Q12 | `dCs` vào lại: "như màn" (lá bị bắt, lá thiệp `-1`) hay mã mọi lá ngửa từng đánh | **"như màn"** |
 | Q13 | Thời gian §13 (lượt 21 s, `tfeg` 5 s, `tfegTb` 9 s) | **như đề xuất** |

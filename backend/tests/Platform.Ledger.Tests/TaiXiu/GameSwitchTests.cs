@@ -88,7 +88,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // slots (202, 204, 205, 217, 218, 219): V732 takes them away with their lease rows.
         // Less Tài Xỉu Live's (305), Xóc Đĩa Live's (306), Xóc Đĩa Jackpot's (329, V356) and Volta S's (325, V450): V736 takes them away
         // with their lease rows.
-        // And Catte (5003, V760), closed too.
+        // And Catte (603, V760), closed too.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which
@@ -270,11 +270,11 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal(6L, await db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_table WHERE game_id = 2422 AND kind = 1 AND capacity = 4"));
 
         // Catte (V760), a family Sunwin has not, comes in closed as a card game of the tables: its row of game.card_game, no lease.
-        var catte = (await switches.ReadAsync(5003, Ct))!;
+        var catte = (await switches.ReadAsync(603, Ct))!;
         Assert.False(catte.Open);
         Assert.Equal("migration V760", catte.ChangedBy);
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 5003 AND money_model = 1"));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 5003"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 603 AND money_model = 1"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 603"));
     }
 
     /// <summary>

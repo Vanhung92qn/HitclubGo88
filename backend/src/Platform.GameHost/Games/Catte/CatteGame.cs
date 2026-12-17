@@ -18,7 +18,7 @@ namespace Platform.GameHost.Games.Catte;
 /// <remarks>
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns the clocks and
 /// tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
-/// <para>One version, 5003, Hitclub's and Go88's alike (contract §15), on the generation-B wire alone: the client's 18 names it there
+/// <para>One version, 603, Hitclub's and Go88's alike (contract §15), on the generation-B wire alone: the client's 18 names it there
 /// (<c>SocketDialects.SimmsJsonTables</c>), and Sunwin's wire names no Catte.</para>
 /// </remarks>
 internal sealed class CatteGame : ITableGame, ISteerableDeal

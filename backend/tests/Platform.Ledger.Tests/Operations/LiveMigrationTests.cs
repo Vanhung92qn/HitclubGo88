@@ -804,7 +804,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V736, after it: Tài Xỉu Live, Xóc Đĩa Live, Volta S and Xóc Đĩa Jackpot leave — their switches, the rows that point at them and their lease rows deleted; the Live tables, which the relay writes, untouched.</summary>
     private const string RemoveLiveGames305306325329 = "20261221070000_RemoveLiveGames305306325329";
 
-    /// <summary>V760, after it: Catte (5003) — its switch (closed) and its row of game.card_game: new rows only, no table altered.</summary>
+    /// <summary>V760, after it: Catte (603) — its switch (closed) and its row of game.card_game: new rows only, no table altered.</summary>
     private const string CatteTable = "20261222100000_CatteTable";
 
     /// <summary>V712: a bonus cell's profit 2 at least, a CHECK of its own added NOT VALID — no scan under the lock.</summary>

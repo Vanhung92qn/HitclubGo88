@@ -258,7 +258,7 @@ internal sealed class XiToModule : IGameHostModule
 internal sealed class CatteModule : IGameHostModule
 {
     /// <summary>
-    /// 5003 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
+    /// 603 on every host, as the other card games' versions: a lobby answers only the game its wire names (TableWireTable) — the
     /// generation-B wire's 18, none of Sunwin's —, and the game stays closed until its switch opens (V760).
     /// </summary>
     public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<ITableGame>(new CatteGame());
