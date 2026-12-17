@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-17 — Test migration đối soát ở cuối luồng: callback `atLatest` của `PostgresFixture` (nhánh `test/migrate-at-latest`, làn Bát Môn)
+
+- **Việc**: gói nhỏ lead chọn (phương án A) trước khi gộp Bát Môn. Chỉ mã test: `PostgresFixture.MigrateThroughAsync` /
+  `MigrateThroughWithStoresAsync` nhận thêm callback tuỳ chọn `atLatest`. Năm bài migration dọn game (V730, V731, V732, V733, V736) chuyển bước
+  đối soát vào đó.
+- **Vì sao**: đối soát là mã của cuối luồng. Danh mục `ReconciliationCatalog.CheckSets()` đọc bảng của mọi game mà mã có (vd. SQL công tắc
+  của bộ GameSwitches nêu bảng ván từng họ). Bài nào đối soát ở `end` của chính migration nó kiểm thì đọc schema cũ. Game đầu tiên thêm sau
+  migration đó (bảng `game.batmon_round`, V750) làm cả năm bài đỏ `42P01`. Gói 2E/2F (V734/V735) cũng sẽ gặp đúng chuyện này.
+- **Cách**:
+  - `atLatest` chạy sau `after`: migrate tới cuối luồng (giữ khoá dựng cụm như hai lần migrate kia), rồi giao DB. Chú thích của fixture ghi
+    lý do.
+  - Mỗi bài cất `ReconciliationReport` ra biến ngoài rồi khẳng định SAU lời gọi fixture: có báo cáo (`Assert.NotNull`),
+    `AccountsExamined > 0`, sạch.
+    ⇒ fixture bỏ gọi `atLatest` thì bài đỏ, không xanh im lặng.
+  - V732 và V736 giữ "đối soát trước": `after` chỉ ghi lại công tắc/lease, rồi so SAU báo cáo. Nhờ vậy đột biến bỏ câu xoá lease vẫn đỏ ở
+    `GameHasItsSwitch`, không ở phép so chuỗi.
+  - V733 bỏ phép so "trước (V732) = sau (V733)": bản cũ đối soát ở V732, tức là ở schema cũ, và sẽ đỏ `42P01` như trên. Thay bằng danh sách
+    đo sẵn (`V733Violations`, 7 dòng: AK 64, RK 21, 3 × `NoRoundTransactionOutlivesItsRound`, hai dòng ván 2422). Đo trên main `209e30230`:
+    đối soát ở V732 và ở cuối luồng ra cùng một danh sách. Bài vẫn đòi không có `GameHasItsSwitch`.
+- **Kiểm** (`PlatformTest` cổng 55501; build `--no-incremental`, 0 cảnh báo):
+  - ba lớp `RetiredGamesMigrationTests`, `RemoveSlotGamesMigrationTests`, `RemoveLiveGamesMigrationTests`: 30/30 xanh, trên `209e30230` và
+    lại sau rebase lên `3223e8481`;
+  - cả Ledger trên `3223e8481`: 3012 xanh, 5 bỏ qua, 2 đỏ. Cả hai đỏ không do gói này:
+    - `AviatorClassicMigrationTests`: công tắc 13, đỏ sẵn trên main, 2F đang sửa;
+    - `LobbyAutoMailTests.A_big_win…`: chạy riêng 10/10 xanh, ba lần liền. Mục 2G cũng ghi bài này chỉ đỏ ở lần chạy trọn.
+- **Đột biến** (khôi phục bằng ghi tệp mới, mỗi đột biến một build):
+  - V736 bỏ câu xoá lease ⇒ cả năm bài đỏ (thêm bài relay `A_receiver_of_the_code_before_V736…`, so công tắc). Mỗi bài đỏ ở báo cáo
+    đối soát cuối luồng: `GameHasItsSwitch` 305/306/325/329. Lease do migration sau bỏ sót cũng lộ ở bài của migration trước.
+  - V731 bỏ câu xoá lease, kèm bỏ phép so công tắc/lease trong `after` của bài V731 ⇒ bài V731 đỏ chỉ nhờ đối soát cuối luồng:
+    `GameHasItsSwitch 13`, `402`, `408`. Phép so ấy phải bỏ đi vì ở V730/V731 nó chạy trước đối soát (trong `after`). Còn nó thì nó trả lời
+    trước, và không thấy được đối soát cuối luồng có bắt hay không.
+  - Fixture bỏ dòng `await atLatest(owner)` ⇒ đúng năm bài đỏ, `Assert.NotNull() Failure: Value is null`.
+- **Cho 2E/2F**: bài V734/V735 truyền `atLatest: async db => report = await ReconcileAsync(db)` và khẳng định báo cáo sau lời gọi. Mẫu có
+  sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
+  migration sau đổi thứ đối soát thấy: lúc đó đo lại.
+
 ## 2026-12-17 — Đồng hồ giả của test: bước chỉ dời đồng hồ khi cổng đánh thức của `FakeTimeProvider` đang mở (nhánh `test/staged-clock-gate`, làn Catte)
 
 - **Việc**: gói nhỏ lead chọn (phương án A), sau khi làn Catte lần ra gốc của bài PG Catte đỏ hiếm (~1/10). Chỉ mã test:
