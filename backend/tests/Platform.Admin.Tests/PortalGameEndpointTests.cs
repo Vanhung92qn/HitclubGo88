@@ -47,8 +47,8 @@ public sealed class PortalGameEndpointTests(PostgresFixture fixture)
             new Dictionary<string, string?> { [Portal.ConfigurationKey] = portal },
             services: services => services.AddSingleton<IPortalStampReader>(new Stamp(portal)));
 
-        // Bát Môn, Tài Xỉu MD5, Lô Đề MD5, Keno 2415, Xì Dách AutoDrawTo21 and Bầu Cua Bonus, ascending.
-        Assert.Equal([601, 2100, 2303, 2415, 2422, 3012], await GamesAsync(admin));
+        // Bát Môn, Tam Hoa, Tài Xỉu MD5, Lô Đề MD5, Keno 2415, Xì Dách AutoDrawTo21 and Bầu Cua Bonus, ascending.
+        Assert.Equal([601, 602, 2100, 2303, 2415, 2422, 3012], await GamesAsync(admin));
     }
 
     private static async Task<short[]> GamesAsync(AdminOverDatabase admin)

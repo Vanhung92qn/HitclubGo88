@@ -23,7 +23,7 @@ public sealed record TamHoaLease(string Host, Guid HolderId, long Epoch);
 /// </summary>
 public sealed record TamHoaReveal(int Result, ResultSource Source, JackpotReels Reels, string Key)
 {
-    /// <summary>The string <c>11006 rs.t</c> carries: <c>#&lt;sid&gt;{&lt;shown result&gt;}&lt;key&gt;</c> — a steered round's does not hash to its md5.</summary>
+    /// <summary>The string <c>11006 rs.t</c> carries: <c>#&lt;sid&gt;{&lt;shown result&gt;}&lt;key&gt;</c> — a steered round's hashes to its md5 only when it shows the result drawn at the open.</summary>
     public string ResultText(long counter) => Commitment.ResultText(counter, Result, Key);
 }
 

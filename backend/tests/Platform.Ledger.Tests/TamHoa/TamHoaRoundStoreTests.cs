@@ -692,6 +692,10 @@ public sealed class TamHoaRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(
             $"{a.Id}:30000:3750450:true,{b.Id}:10000:1250150:true",
             await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || stake || ':' || won || ':' || wallet, ',' ORDER BY won DESC) FROM game.jackpot_share WHERE pop_id = {close.Jackpot.Id}"));
+        // 🔴 Its returns read before the settlement, the shares already written: every bettor, and nothing yet for any (contract §7).
+        var early = await world.Store.ReadReturnsAsync(round.Id, Ct);
+        Assert.Equal(new[] { a.Id, b.Id, c.Id }.Order(), early.Keys.Order());
+        Assert.All(early.Values, nothing => Assert.Equal(new TamHoaPlayerReturn(0, 0), nothing));
 
         await world.SettleAsync(lease, round.Id, Ct);
 

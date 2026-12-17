@@ -914,13 +914,16 @@ public sealed partial class TamHoaRoundStore(
         await using var command = dataSource.CreateCommand(
             $"""
             SELECT p.player_id,
-                   coalesce(p.returned, 0),
-                   coalesce((SELECT sum(s.won)
-                               FROM game.jackpot_pop AS j
-                               JOIN game.jackpot_share AS s ON s.pop_id = j.id
-                              WHERE j.game_id = $2 AND j.round_id = p.round_id AND j.status = {(short)JackpotPopStatus.Popped}
-                                AND s.wallet AND s.player_id = p.player_id), 0)::bigint
+                   CASE WHEN r.status = {(short)TamHoaRoundStatus.Settled} THEN coalesce(p.returned, 0) ELSE 0 END,
+                   CASE WHEN r.status = {(short)TamHoaRoundStatus.Settled}
+                        THEN coalesce((SELECT sum(s.won)
+                                         FROM game.jackpot_pop AS j
+                                         JOIN game.jackpot_share AS s ON s.pop_id = j.id
+                                        WHERE j.game_id = $2 AND j.round_id = p.round_id AND j.status = {(short)JackpotPopStatus.Popped}
+                                          AND s.wallet AND s.player_id = p.player_id), 0)
+                        ELSE 0 END::bigint
               FROM game.tamhoa_round_player AS p
+              JOIN game.tamhoa_round AS r ON r.id = p.round_id
              WHERE p.round_id = $1
             """,
             QuickStatement);

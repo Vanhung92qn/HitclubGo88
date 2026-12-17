@@ -118,7 +118,7 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
 
 Lead cổng chốt khi duyệt plan M4 của Tài Xỉu MD5 (bước 0). Đây là cơ chế chung cho mọi trang admin của game đời B về sau.
 
-- Game mà host chỉ dựng ở một số cổng (hiện có 601 Bát Môn, 2100 Tài Xỉu MD5, 2303 Lô Đề Siêu Tốc MD5, 2415 Keno, 2422 Xì Dách AutoDrawTo21 và 3012 Bầu Cua Bonus, ở Hitclub và Go88) nằm trong **một bảng**: `WireDialects.GamesOf`
+- Game mà host chỉ dựng ở một số cổng (hiện có 601 Bát Môn, 602 Tam Hoa, 2100 Tài Xỉu MD5, 2303 Lô Đề Siêu Tốc MD5, 2415 Keno, 2422 Xì Dách AutoDrawTo21 và 3012 Bầu Cua Bonus, ở Hitclub và Go88) nằm trong **một bảng**: `WireDialects.GamesOf`
   (tệp `WireDialect.cs` của `Platform.Infrastructure/Hosting`), một dòng `PortalGames` cho mỗi dây.
 - Host game dựng game từ bảng đó (`SocketDialects.AddPortalGames`). Admin đọc cùng bảng: `PortalGames` được đăng ký trong
   `AddPlatformDefaults` cho mọi host, và trả ra ở `GET /api/admin/portal-games`. Không có danh sách thứ hai gõ tay.

@@ -31,7 +31,9 @@ internal static class SlotMessages
 
 /// <summary>
 /// The slots' requests on the minigame socket, as the zone table declares them (docs/THIET-KE-MINI-SLOT.md §7,
-/// docs/THIET-KE-SLOT-LON.md §8). 1301, 1303, 1305, 1308 and 10002: no path of the client sends them.
+/// docs/THIET-KE-SLOT-LON.md §8). 1303, 1305, 1308 and 10002: no path of the client sends them. 1301 one does — Tam Hoa's scene as it
+/// leaves, with gid 88 (<c>unsubcribeGame(GAME.HAC_HONG)</c>, T053/DWController.ts:564; docs/cong/go88/HOP-DONG-TAM-HOA.md §12 TH4) — and it
+/// stays undeclared: the session drops it with a debug line (SocketSession.ZonePluginAsync), as it did.
 /// </summary>
 internal sealed class SlotCommands(
     SlotWireTable wires,

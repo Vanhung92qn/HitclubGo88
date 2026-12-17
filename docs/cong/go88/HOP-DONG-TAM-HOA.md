@@ -127,7 +127,8 @@ Client nhận hệ số từ server ở `11006` (`rs.b[].od`, DWC:467-474) và c
 
 ## 4. Vòng đời ván và nhịp
 
-`gS` của `11000` (DWC:311-350): **2** nhận cược, **3** kết quả; giá trị khác chỉ ẩn màn thắng.
+`gS` của `11000` (DWC:311-350): **2** nhận cược, **3** kết quả; giá trị khác chỉ ẩn màn thắng (DWC:346-349) ⇒ ta gửi **1** khi không có ván
+nào đang chơi: trước ván đầu, sau ván huỷ-hoàn, khoảnh khắc giữa lúc một ván hết và ván kế mở [ĐỊNH NGHĨA, như Bát Môn].
 
 Đồng hồ client:
 - `11005` ⇒ thanh đếm `timeForBet` = `tFB/1000` (lấy ở `11000` gần nhất, DWC:264; mặc định 15 s, DWC:114). Còn ≤ `tFD/1000` (mặc định
@@ -184,8 +185,8 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 | Ô | Khi | Nghĩa, dòng đọc |
 |---|---|---|
 | `sid` | luôn | Ván hiện tại (DWC:277) |
-| `gS` | luôn | 2 / 3 (mục 4) |
-| `rmT` | luôn | gS 2: ms còn tới T + `tFB`; ≤ `tFD` ⇒ khoá ngay (DWC:336-342; DCB:87-94). gS 3: ms còn tới `11005` kế (DWC:324-326) |
+| `gS` | luôn | 2 / 3 / 1 (mục 4) |
+| `rmT` | luôn | gS 2: ms còn tới T + `tFB`; ≤ `tFD` ⇒ khoá ngay (DWC:336-342; DCB:87-94). gS 3: ms còn tới `11005` kế (DWC:324-326). gS 1: 0 |
 | `tFB`, `tFD` | luôn | 15000, 5000 (DWC:264-265, 269). Thiếu ⇒ `NaN` ở thanh đếm |
 | `p` | **luôn** | `{b: [{eid, v}]}` cược của mình trong ván, **khoá `v`** (DWC:289-302); gS 3 thêm `wm`, `jpV` (DWC:312-317). `t.p.b` đọc không kiểm (DWC:303): thiếu `p` ⇒ TypeError |
 | `md5` | gS 2 | Chuỗi băm cam kết (DWC:335; mục 7). Thiếu ⇒ `t.length` TypeError (DMD:57) |
@@ -298,7 +299,8 @@ băm cho khớp nhãn của client:
 - Lúc mở ván: rút `rs`, sinh `key`, ghi `md5` cùng giao dịch mở. DB giữ `CHECK md5 = encode(sha256(convert_to('#' || counter || '{' ||
   drawn || '}' || key, 'UTF8')), 'hex')`: cam kết luôn khớp chính nó.
 - Ván không bị lái: `rs.t` của `11006` băm ra đúng `md5` đã công bố.
-- Ván bị lái (đặt kết quả, nổ hũ, auto thua — mục 8.3): `rs.t` mang kết quả **hiện** ⇒ không khớp. Tài Xỉu MD5 2100 làm vậy, chủ đã nhận.
+- Ván bị lái (đặt kết quả, nổ hũ, auto thua — mục 8.3): `rs.t` mang kết quả **hiện** ⇒ không khớp — trừ khi kết quả hiện trùng kết quả rút
+  (chuỗi giống hệt, vẫn khớp; ván vẫn mang dấu, xem dòng dưới). Tài Xỉu MD5 2100 làm vậy, chủ đã nhận.
   Phương án không chọn (như Lô Đề 2303): admin chỉ đặt kết quả cho **ván chưa mở**.
 - 🔴 **Ván bị lái được ĐÁNH DẤU trong DB**, không suy ra (lead, câu 2): cột `result_source` của ván, do giao dịch đóng ghi cùng kết quả
   hiện — 1 kết quả rút (đã cam kết) · 2 admin đặt · 3 auto thua · 4 nổ hũ. Cần gạt nào quyết kết quả thì ván mang dấu cần gạt đó, kể cả

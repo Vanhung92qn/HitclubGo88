@@ -80,7 +80,9 @@ public interface ITamHoaRoundStore
 
     /// <summary>
     /// What each player of a settled round got back (the stake included, the jackpot's share not), and apart each one's share of the round's
-    /// pop paid to its wallet: the narrator's <c>11006 p.wm</c> and <c>p.jpV</c> (the lead, 2026-12-17, question 7).
+    /// pop paid to its wallet: the narrator's <c>11006 p.wm</c> and <c>p.jpV</c> (the lead, 2026-12-17, question 7). Every player who bet in
+    /// the round, whatever its status — a refunded round's bettors are told why —, but 🔴 both amounts 0 until the round is settled: a pop's
+    /// shares are written at its close, and would tell it before the 11006 (contract §7).
     /// </summary>
     Task<IReadOnlyDictionary<long, TamHoaPlayerReturn>> ReadReturnsAsync(long roundId, CancellationToken cancellationToken);
 }
