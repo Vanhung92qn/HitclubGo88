@@ -97,9 +97,10 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// Our C5 tiles each client is sent, in the lead's order (321, 327, 323, 320, 324, 328, 322, 435), less 321 and 328, whose tiles the real
-    /// lobby has (321's with its own frame: <see cref="Xoc_dia_bigwin_321_is_sent_as_captured_its_frame_in_our_atlas"/>). Go88 draws a tile
-    /// without its frame as its default tile with the name (LobbyViewController.ts:638-660), so all six; Hitclub would leave it empty yet
-    /// clickable (:400-403), so only the four its atlas has (C7b, choice (b)). The jackpot clock: Hitclub's 324 alone, where its art's "$" box
+    /// lobby has (321's with its own frame: <see cref="Xoc_dia_bigwin_321_is_sent_as_captured_its_frame_in_our_atlas"/>). Both draw a tile
+    /// without its frame as the default tile with the name, so all six: Go88's own (LobbyViewController.ts:638-660), Hitclub's since its
+    /// release of package X (patch C7b-(c), Hitclub 7800956ec, LobbyViewController.ts:413-421; before it only the four its atlas has, the
+    /// tile being left empty yet clickable). The jackpot clock: Hitclub's 324 alone, where its art's "$" box
     /// is (THIET-KE-C5-DOI-B.md §2.12, e2e); Go88's 324 is a default tile with no box, so none (the lead's Q2, 15/12). All are added at the end
     /// of the Live tab.
     /// </summary>
@@ -117,6 +118,8 @@ public sealed class GenerationBLobbyTests
             ],
             ["hitclub"] =
             [
+                ("lctp_sicbo_77782", "Tài Xỉu Jackpot", "C5TaiXiuJackpotBuild", "", null),
+                ("lctp_baucua_77784", "Bầu Cua Live", "C5BauCua103Build", "", null),
                 ("lctp_dragontiger_314", "Rồng Hổ Live", "C5RongHoBuild", "icon_tp_rongho_big", null),
                 ("lctp_baccarat_77778", "Baccarat BigWin", "C5Baccarat2Build", "icon_tp_baccaratBigWin_big", (-92, -141)),
                 ("lctp_sicbo_77783", "Sicbo BigWin", "C5SicboBigWinBuild", "icon_tp_sicboBigWin_big", null),
@@ -196,8 +199,8 @@ public sealed class GenerationBLobbyTests
             // The tile opens its own table: the scene's bundle reads the c5Config entry that names this page (C7a).
             Assert.Equal(id, C5GenerationBTables.All.Single(entry => entry.ConfigKey == SceneConfigKeys[scene]).PageId);
             Assert.True(
-                icon.Length == 0 ? client == "go88" : AtlasFrames[client].Contains(icon, StringComparer.Ordinal),
-                $"{id}'s icon \"{icon}\" is no frame of {client}'s lobby atlas.");
+                icon.Length == 0 || AtlasFrames[client].Contains(icon, StringComparer.Ordinal),
+                $"{id}'s icon \"{icon}\" is no frame of {client}'s lobby atlas, nor the default tile.");
         }
     }
 
@@ -233,7 +236,7 @@ public sealed class GenerationBLobbyTests
         }
 
         Assert.Equal(added, served["live"]!.AsArray().TakeLast(added.Length).Select(id => (string)id!));
-        Assert.Equal(client == "go88" ? 6 : 4, added.Length);
+        Assert.Equal(6, added.Length);
 
         // The front of allGame, its first block, is the real one, Xóc Đĩa BigWin (321) in it on both: its tile drawn with its own frame (X1).
         List<string> First(JsonObject sort) => [.. sort["allGame"]!.AsArray().Select(id => (string)id!).TakeWhile(id => id != "line")];

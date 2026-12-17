@@ -84,11 +84,12 @@ internal static class SimmsJsonLobby
 
     /// <summary>
     /// Whether the Hitclub release the players run draws the default tile with the name: the Client lane's patch C7b-(c) (iconDefault,
-    /// addIconDefault, commonFont; VA-CLIENT.md of Hitclub), waiting for the next client package. True in the commit that goes out with the
-    /// owner's release of that build, never before: 327 and 323 then join at the end of the Live tab, and the running release would draw them
-    /// empty yet clickable. 321 is drawn either way: its real tile's frame is in the atlas of that same build (patch X1, <see cref="Clients"/>).
+    /// addIconDefault, commonFont; VA-CLIENT.md of Hitclub), in the release built from Hitclub 7800956ec (package X, 17/12). True since the
+    /// commit that goes out with the owner's release of that build, never before it: 327 and 323 join at the end of the Live tab as that
+    /// default tile, which the release before it drew empty yet clickable. 321 is drawn either way: its real tile's frame is in the atlas of
+    /// that same build (patch X1, <see cref="Clients"/>).
     /// </summary>
-    private const bool HitclubReleaseDrawsDefaultTile = false;
+    private const bool HitclubReleaseDrawsDefaultTile = true;
 
     /// <summary>
     /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
@@ -130,7 +131,7 @@ internal static class SimmsJsonLobby
             ["/ahit", "/ahitdemo"],
             "cd1e1cf9abd9a683a628fa5c7e6644c014d868d3b304662d04995ef5bd380ce7",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
-            // _atlas/Hit_IconGame.plist; without a frame the tile's sprite is left empty (LobbyViewController.ts:400-403).
+            // _atlas/Hit_IconGame.plist: the other two are drawn as its default tile (patch C7b-(c), LobbyViewController.ts:413-421, :495).
             new Dictionary<short, string>
             {
                 [320] = "icon_tp_rongho_big",

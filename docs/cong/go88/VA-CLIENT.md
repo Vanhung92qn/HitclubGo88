@@ -1985,6 +1985,9 @@ Kiểm trên bản build, máy chủ tĩnh của làn có CSP cổng; cùng kị
 - D-CAM (`dcam-test.js`): 5 chạm ⇒ 5 điểm ngắm, 5 `ON_SEND_FIRE`, 0 TypeError; `_camera` null, `Camera.main` "Main Camera". Đối chứng
   `go88-1512`: 0 lần bắn, 5 TypeError.
 - FAQ-1 (`faq1-test.js`): 3 lượt, popup vẽ ảnh, 0 lỗi. Đối chứng: 3 lượt `i.getContent is not a function`.
+  - Với hồ sơ server phát (`popupFAQRemoteConfig` `{}`, lead gốc giữ cho đợt phát hành này; 17/12, `goix/faq-empty-test.js`): đường của
+    game (`showPopupFAQRemote`) ⇒ không mở popup FAQ, hiện thông báo "Không thể kết nối đến máy chủ. Xin Thử lại!"; mở thẳng prefab (như
+    Long Tu) ⇒ bảng "tải lỗi" của popup, 0 ảnh. 0 lỗi; mã của FAQ-1 không chạy tới. Như nhau trên `go88-1712` và `hitclub-1712`.
 - V-C8 (`vc8-test.js`): ô TXJ ⇒ cảnh `C5TaiXiuJackpotBuild`, `gameID` `lctp_sicbo_77782`, có `verifyToken`; Baccarat `lctp_baccarat_77779`;
   không cấu hình ⇒ 0 socket; FALLBACK 0 khoá, 0 host cũ; 0 yêu cầu ra ngoài origin. Đối chứng: FALLBACK 6 khoá và 28 host cũ, TXJ không
   có `gameID` của nó.

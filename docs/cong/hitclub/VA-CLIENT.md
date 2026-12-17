@@ -24,8 +24,9 @@ chỗ đó; ghi commit client nguồn. Chỉ sửa tệp client thì người ch
   `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô: 321 về đúng chỗ của bản thật, 327 và 323 vào cuối
   tab `live` (từ 17/12, `../THIET-KE-SANH-DOI-B.md` §2.3). Đổi hằng đó CHỈ trong commit đi cùng
   đợt chủ phát hành bản build mang vá (lead cổng 15/12): bản đang chạy sẽ vẽ ba ô thành ô trống mà vẫn nhấn được.
-  - Vá C7b-(c) là commit `e2f08bed6`, vào bản build `7800956ec` (gói X, 17/12, mục cuối tệp). Hằng server chưa đổi: đổi khi chủ phát hành
-    bản đó. Từ X1, ô 321 có frame thật trong atlas của chính bản đó.
+  - Vá C7b-(c) là commit `e2f08bed6`, vào bản build `7800956ec` (gói X, 17/12, mục cuối tệp). Hằng server lật thành true trong một commit
+    riêng trên nhánh `client/goi-x` (17/12); lead gốc gộp commit đó cùng bản build này khi chủ duyệt phát hành, không trước. Từ X1, ô 321 có
+    frame thật trong atlas của chính bản đó.
 
 **Client**: repo `C:\Hitclubgo88\Client\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ
 `portal/hitclub` @ `a2227eca9`. `a2227eca9` là commit tài liệu bàn giao của bản tham chiếu sạch b24k; so với mã cuối `5cde3ad30` chỉ đổi
@@ -785,7 +786,8 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
     chỉ có nhãn LIVE. Ô có ảnh như cũ. Hai ô đóng gói thiếu frame (`kts_9967` ThanXa, `vgcg_15` Cao Rua) không nằm trong tab nào, nên vẫn
     không hiện.
   - Ba ô 321 / 327 / 323 chỉ lên sảnh khi server bật hằng `HitclubReleaseDrawsDefaultTile` (làn Live). Khi chủ phát hành bản build mang vá
-    này: báo lead cổng để server bật CÙNG đợt (mục theo dõi ở đầu tệp, làn Live ghi).
+    này: báo lead cổng để server bật CÙNG đợt (mục theo dõi ở đầu tệp, làn Live ghi). 17/12: 321 về từ vá X1; commit bật hằng nằm trên
+    nhánh `client/goi-x`, đi cùng bản build `7800956ec`.
   - Kiểm (Preview 15/12, khoá `editor-build` 09:05–09:20; "trước" là bản build `7c84fc633`). Sảnh dựng như server C7b gửi
     (`SimmsJsonLobby.Build` của làn Live, Hitclub có ô mặc định): 64 ô đóng gói, 8 ô C5 ở cuối, khối C5 sau `line` đầu của `live` và
     `allGame`. Tab Live:
@@ -984,7 +986,8 @@ Kiểm trên bản build, máy chủ tĩnh của làn có CSP cổng, cùng kị
 - `goix-test.js` và `vvo-test.js`: trùng kết quả Preview từng ô (`cmp-out.py`, 251 và 51 ô), trừ `mode`, cỡ vùng nhìn thấy, và câu K4 hai
   dòng (chọn ngẫu nhiên). Gồm X2 (VL-2).
 - D-CAM: 5 chạm ⇒ 5 điểm ngắm, 5 `ON_SEND_FIRE`, 0 TypeError; `_camera` null, `Camera.main` "Main Camera". Đối chứng: 0 lần bắn, 5 TypeError.
-- FAQ-1: 3 lượt, popup vẽ ảnh, 0 lỗi. Đối chứng: 3 lượt `i.getContent is not a function`.
+- FAQ-1: 3 lượt, popup vẽ ảnh, 0 lỗi. Đối chứng: 3 lượt `i.getContent is not a function`. Với hồ sơ server phát
+  (`popupFAQRemoteConfig` `{}`): như Go88, 0 lỗi (mục FAQ-1 của `../go88/VA-CLIENT.md`, "Kết quả build và kiểm").
 - V-C8: ô TXJ ⇒ cảnh `C5TaiXiuJackpotBuild`, `gameID` `lctp_sicbo_77782`, có `verifyToken`; Baccarat `lctp_baccarat_77779`; không cấu hình
   ⇒ 0 socket; FALLBACK 0 khoá, 0 host cũ; 0 yêu cầu ra ngoài origin. Đối chứng: FALLBACK 6 khoá và 28 host cũ; TXJ `gameID` `VC8_SENTINEL`,
   không `verifyToken`; lượt không cấu hình mở 2 socket và 1 iframe ra ngoài origin.
@@ -1062,3 +1065,10 @@ sơ bằng `SimmsJsonProfile.Build`, rồi trả tệp nguồn về đúng từn
 - Trên `hitclub-1512`, cùng hồ sơ: `lobby_art_check.py` exit 1, 10 MISSING (tám ô X1 và hai ô này).
 - Vậy công tắc lật trong commit đi cùng lần phát hành bản `7800956ec`, không trước. Ảnh: `hit-1712-x1-sanh-cong-tac-o-mac-dinh.png`. Dải ảnh
   có 9 chỗ, nên hai ô C5 che 321 và Hắc Hồng.
+- Commit đó (17/12, nhánh `client/goi-x`, lead gốc gộp khi chủ duyệt): hằng `true`, chú thích ở thì hiện tại; bài test theo: bảng `Tiles`
+  Hitclub thêm 327, 323 (`icon` rỗng), điều kiện icon rỗng cho cả hai client, cả hai thêm 6 bàn, REST `76 + 6`.
+  - Build `--no-incremental` 0 cảnh báo; Api (`GenerationBLobby`, `Composition`, `GenerationBRest`, `GenerationBBanner`,
+    `GenerationBC5Config`) 54/54; GameHost `Composition` 4/4.
+  - Đột biến: hằng về `false`, giữ bài test mới ⇒ 8 bài ĐỎ, đúng các configName Hitclub (`/ahit`, `/ahitdemo`, trên cả hai cổng). Khôi
+    phục (ghi tệp mới), build `--no-incremental`: 54/54.
+  - Hồ sơ dump từ build của commit trùng từng byte hồ sơ của lần thử ở trên (đã kiểm trên trang).

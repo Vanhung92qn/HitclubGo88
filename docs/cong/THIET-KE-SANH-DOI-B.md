@@ -76,8 +76,9 @@ cổng. configName khác ⇒ `configLobby: {}`, không `bannerInfo`.
 3. `urlIconRemote` của ô ⇒ ảnh của ta trên cùng origin (§3.3).
 4. Bàn C5 mà bản thật không có ô: ô của ta, sau một `"line"` ở CUỐI tab `live`, và chỉ tab đó. Đầu mọi tab giữ như bản thật.
 5. Game ta không chạy vẫn giữ ô (luật C7b: không ẩn/hiện ô theo công tắc). Trang thật ẩn một số ô bằng `gameremove`; hồ sơ gửi y như họ (§2.5).
-6. H không vẽ ô mặc định (`HitclubReleaseDrawsDefaultTile = false`, chờ vá C7b-(c)): ô H thiếu ảnh mà không có bản thay ⇒ bỏ (luật 2, bước 3).
-   Ô có `urlIconRemote` thì vẽ được dù thiếu frame (321 trước gói client X).
+6. H vẽ ô mặc định có tên như G từ bản phát hành gói X (`HitclubReleaseDrawsDefaultTile = true`; vá C7b-(c) trong bản build `7800956ec`):
+   lật cùng commit đi với lần phát hành đó. Trước đó (`false`), bản H đang chạy để ô thiếu frame trống mà vẫn nhấn được, nên bàn C5 thiếu frame
+   bị bỏ (luật 2, bước 3); ô có `urlIconRemote` thì vẽ được dù thiếu frame (321 trước gói client X).
 
 ### 2.3 Kết quả
 
@@ -99,7 +100,7 @@ Go88: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm. Trong 
 | `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | ô thật nguyên văn (gói X) | frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova` từ vá X1 (trước: bỏ, sảnh đóng gói G không có ô của các game đó) |
 | 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`, `lctp_dragontiger_314` (frame `icon_tp_rongho_big`), `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`; năm ô không frame là ô mặc định có tên |
 
-Hitclub: bắt 76 ô, phát 80 ô = 76 ô của bản bắt + 4 ô C5 thêm. Trong 76 ô: 3 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích,
+Hitclub: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm (80 + 4 trước khi lật công tắc). Trong 76 ô: 3 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích,
 `urlIconRemote` của 328 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
@@ -111,7 +112,7 @@ Hitclub: bắt 76 ô, phát 80 ô = 76 ô của bản bắt + 4 ô C5 thêm. Tro
 | `vgcg_9` | ô thật | từ 26/12 có nhãn hũ và 4 dòng bảng hũ: Hũ Phụng (§2.1) |
 | `lctp_baccarat_77779` (328) | ô thật | `urlIconRemote` đổi sang ảnh của ta |
 | `kts_9697`, `vgmn_98`, `vgmn_89`, `vgmn_203`, `gp-slot-aztec`, `gps_football` | ô thật nguyên văn (gói X) | frame từ vá X1 (trước: bỏ — không có ô đóng gói, H không có ô mặc định) |
-| 320, 324, 322, 435 | thêm cuối `live` | `lctp_dragontiger_314`, `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`, đều có frame. 327 và 323 vào khi `HitclubReleaseDrawsDefaultTile` thành true |
+| 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`: ô mặc định có tên (`icon` rỗng; vào khi `HitclubReleaseDrawsDefaultTile` thành true). `lctp_dragontiger_314`, `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`: có frame |
 
 - Đầu `allGame` (cả hai): `vgmn_100, vgmn_101, vgcg_9, qs_txgo-101, qs_xocdia-102`, năm bàn Live của nhà (ẩn bởi `gameremove`),
   `lctp_baccarat_77779`, `lctp_xocdia_77786`, rồi `line`. Đúng như bản thật ở cả hai client.
@@ -173,7 +174,8 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
   hai commit server này chỉ phát hành sau, hoặc cùng lúc với, bản client gói X ([`go88/VA-CLIENT.md`](go88/VA-CLIENT.md),
   [`hitclub/VA-CLIENT.md`](hitclub/VA-CLIENT.md), mục "Kết quả build và kiểm").
 - Công tắc `HitclubReleaseDrawsDefaultTile` = true thêm cho Hitclub hai ô C5 không có frame (327, 323). Trên `hitclub-1712` chúng là 2
-  DEFAULT, vẽ ô mặc định có tên; trên `hitclub-1512` là MISSING. Công tắc lật cùng lúc phát hành bản Hitclub gói X.
+  DEFAULT, vẽ ô mặc định có tên; trên `hitclub-1512` là MISSING. Công tắc lật trong commit riêng trên nhánh `client/goi-x`, lead gốc gộp cùng
+  lần phát hành bản Hitclub gói X.
 - Bản thật: MISFIT là `kts_9710` ở cả hai (`icon_ndsc` G 291×439 trong ô Mini 213×221, H 276×433 trong 213×223). MISSING của Go88: scene của
   `ktf_1999`; của Hitclub: scene đó và tám frame (`thoquaduong`, `hachong`, `batmon`, `coquay`, `TQ`, `longtu`, `aztec`,
   `icon_xocdia_bigwin_big`). Tám DEFAULT của Go88: bảy frame thiếu đó (trừ `bongdanova`, ô bị ẩn) và 321.
@@ -320,7 +322,8 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
 
 ## 5. Còn để lại
 
-- Hitclub 327, 323: về sảnh khi bật `HitclubReleaseDrawsDefaultTile`, trong commit đi cùng bản build mang vá C7b-(c).
+- Hitclub 327, 323: về sảnh khi bật `HitclubReleaseDrawsDefaultTile`. Commit lật đã có trên nhánh `client/goi-x` (17/12), đi cùng lần phát
+  hành bản build `7800956ec` (mang vá C7b-(c)); chưa phát hành.
 - Ô bị bỏ (Go88 8, Hitclub 6) cần ảnh thật mà bản build không có; toàn game ta không chạy ⇒ không xếp vá client.
 - Ảnh 3.27 thêm so với 3.26 (atlas sảnh, đọc từ bản web công khai 17/12): G `gameIcon` 66 frame (ta 54), H `Hit_IconGame` 74 (ta 62). Thêm
   ở cả hai: `TQ`, `aztec`, `batmon`, `bongdanova`, `capybara`, `coquay`, `hachong`, `icon_tp_xocdiaBigwin_small`, `icon_xocdia_bigwin_big`,

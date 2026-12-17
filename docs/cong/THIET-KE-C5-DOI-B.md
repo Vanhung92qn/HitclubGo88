@@ -610,7 +610,8 @@ Lead cổng duyệt (15/12):
   khối ở cuối. Hitclub `gameHot` không có `line` nào; tab đó vẫn theo luật "ở cuối".
 - Hồ sơ: `SimmsJsonProfile.Build(origin, configPath)`; `SimmsJsonSite` giữ một mảng byte cho mỗi đường (bốn đường, dựng một lần lúc khởi
   động). Ô C5 hiện cả khi công tắc đóng (cược bị từ chối ở DB, `LiveBetStore.cs:146`).
-- Cờ Hitclub: hằng `HitclubReleaseDrawsDefaultTile` (false) trong `SimmsJsonLobby.cs`.
+- Cờ Hitclub: hằng `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs`: false tới gói client X; true trong commit đi cùng lần phát
+  hành bản Hitclub `7800956ec` (nhánh `client/goi-x`, 17/12).
 - Bài test (`Platform.Api.Tests`): `GenerationBLobbyTests` 9 bài, viết TAY giá trị từ client (sha256, ô C5, frame atlas, scene ↔ khoá cấu
   hình, `ktf_1999`), đi qua HTTP thật ở bốn tổ hợp cổng × configName (configName quyết định, không phải cổng); `GenerationBRestTests` tách
   lá `configLobby.*` ra (khoá thứ 12 vẫn tính), khẳng định số ô theo configName.
@@ -646,7 +647,8 @@ Việc sau (theo dõi):
 - **Vá C7b-(c) Hitclub ở làn Client, CHỜ GÓI** (ghi ở đầu VA-CLIENT Hitclub): `iconDefault` + `addIconDefault` + `commonFont`. Commit đi cùng
   đợt chủ phát hành bản build mang vá: `HitclubReleaseDrawsDefaultTile` = true ⇒ thêm ba ô 321, 327, 323, và bảng `Tiles` của Hitclub trong
   `GenerationBLobbyTests` thêm ba ô đó (icon rỗng; điều kiện icon rỗng của bài nới cho Hitclub). Không bật trước: bản đang chạy vẽ chúng thành
-  ô trống mà vẫn nhấn được.
+  ô trống mà vẫn nhấn được. Vá vào bản build `7800956ec` (gói X); commit lật nằm trên nhánh `client/goi-x` (17/12), thêm hai ô 327, 323 (321
+  đã về từ vá X1, vẽ bằng frame thật), bảng `Tiles` của Hitclub thêm hai ô đó, điều kiện icon rỗng nới cho cả hai client.
 - Go88: không còn việc (2 ảnh + 6 ô mặc định có tên giữ nguyên tới khi có ảnh đúng kiểu Go88).
 - Bản client nào đổi tệp sảnh: chép tệp mới vào Api, đổi sha256 ở mã và bài test (luật ở VA-CLIENT).
 
@@ -881,7 +883,8 @@ dấu CHỜ GÓI; làn Client gom và build (vá nhỏ, không build riêng):
   - Giới hạn: vào bàn trên client thật còn phụ thuộc sảnh. Hai bản đang phát hành không vẽ ô sảnh (C2 / C3, sửa ở ứng viên 1512), và chưa
     có e2e một bàn C5 trên client thật.
   - B: mở cả 8 sau khi phát hành.
-  - Ô sảnh 321 / 327 / 323 của Hitclub còn chờ `HitclubReleaseDrawsDefaultTile` (C7b).
+  - Ô sảnh 321 / 327 / 323 của Hitclub: 321 vẽ bằng frame thật từ vá X1; 327 / 323 chờ `HitclubReleaseDrawsDefaultTile`, commit lật trên
+    nhánh `client/goi-x` đi cùng lần phát hành gói X (C7b).
 
 **Lead cổng duyệt 15/12: A cả bốn câu.**
 - Vá V-C8-1..3 ghi CHỜ GÓI ở VA-CLIENT hai cổng ([`go88/VA-CLIENT.md`](go88/VA-CLIENT.md), [`hitclub/VA-CLIENT.md`](hitclub/VA-CLIENT.md), mục

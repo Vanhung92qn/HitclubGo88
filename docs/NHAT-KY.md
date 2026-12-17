@@ -3239,6 +3239,27 @@ Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gó
   sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
   migration sau đổi thứ đối soát thấy: lúc đó đo lại.
 
+## 2026-12-17 — Sảnh Hitclub vẽ ô mặc định có tên: `HitclubReleaseDrawsDefaultTile` = true, đi cùng lần phát hành gói X (nhánh `client/goi-x`)
+
+- **Việc gì:** commit riêng lật hằng (lead gốc giao, 17/12). Lead gốc gộp nó cùng bản build Hitclub `7800956ec` (mang vá C7b-(c)) khi chủ
+  duyệt phát hành, không trước. Hồ sơ `/ahit`, `/ahitdemo` thêm hai ô C5 ở cuối tab `live`: 327 `lctp_sicbo_77782` "Tài Xỉu Jackpot", 323
+  `lctp_baucua_77784` "Bầu Cua Live", `icon` rỗng. 80 → 82 ô. Go88 không đổi.
+- **Tệp chính:** `SimmsJsonLobby.cs` (hằng, chú thích); `GenerationBLobbyTests.cs` (bảng `Tiles` Hitclub, điều kiện icon rỗng, 6 bàn thêm
+  cho cả hai client); `GenerationBRestTests.cs` (`76 + 6`); `cong/THIET-KE-SANH-DOI-B.md` §2.2, §2.3, §2.4, §5; `cong/THIET-KE-C5-DOI-B.md`;
+  `cong/hitclub/VA-CLIENT.md`.
+- **Nghiệp vụ đổi:** người chơi Hitclub thấy thêm hai ô ở cuối tab Live, vẽ ô mặc định có tên (khung đỏ sẫm, tên bàn). Bàn vẫn theo công
+  tắc riêng của nó: mở 327 là một bước phát hành khác.
+- **Kiểm:**
+  - build `--no-incremental` 0 cảnh báo; Api 54/54 (lobby, Composition, REST, banner, C5 config); GameHost Composition 4/4;
+  - đột biến hằng về `false`, giữ bài test mới ⇒ 8 bài ĐỎ, đúng các configName Hitclub; khôi phục, build lại, 54/54;
+  - hồ sơ dump từ build này trùng từng byte hồ sơ của lần thử tạm, đã kiểm trên trang `hitclub-1712`: 82/82 ô, 327 và 323 vẽ ô mặc định,
+    `lobby_art_check.py` exit 0, 2 DEFAULT.
+- **Cạm bẫy:** gộp trước bản build mới thì bản đang phát hành (`hitclub-1512`) vẽ hai ô đó trống mà vẫn nhấn được
+  (`lobby_art_check.py` 10 MISSING).
+- **FAQ:** `popupFAQRemoteConfig` giữ `{}` đợt này (lead gốc 17/12; nội dung FAQ thật là việc của làn TX MD5 sau phát hành). Kiểm trên
+  `go88-1712` và `hitclub-1712` với hồ sơ server phát: đường của game hiện thông báo "Không thể kết nối…", mở thẳng popup hiện bảng "tải lỗi",
+  0 lỗi; mã FAQ-1 không chạy tới (`cong/go88/VA-CLIENT.md`, FAQ-1 trong "Kết quả build và kiểm").
+
 ## 2026-12-17 — e2e đời B: bấm "Đăng nhập" của màn tải chỉ khi client đã có trả lời captcha (nhánh `client/goi-x`, lead gốc chọn A)
 
 - **Việc gì:** `e2e/genb-flow.mjs` bấm nút "Đăng nhập" của màn tải chỉ khi `CaptchaManager.data.auth > 0`, như người chơi chờ trang tải
@@ -3312,8 +3333,8 @@ Phiếu `client-goi-x-327`: mỗi cổng một bản build mang mọi vá "Chờ
   - Lỗi ngoài phép đo, có cả ở đối chứng: `configJackpotsNode` null; `"not found" is not valid JSON` (máy chủ tĩnh trả 404). Riêng Go88
     có thêm một rejection `reading 'node'` ở V-C8.
 - **Còn lại lúc phát hành (chủ duyệt):**
-  - lật `HitclubReleaseDrawsDefaultTile` cùng bản Hitclub mới;
-  - bật `popupFAQRemoteConfig`;
+  - gộp commit lật `HitclubReleaseDrawsDefaultTile` (mục "Sảnh Hitclub vẽ ô mặc định có tên" ở trên) cùng bản Hitclub mới;
+  - `popupFAQRemoteConfig` giữ `{}` đợt này (lead gốc 17/12); nội dung FAQ thật: làn TX MD5, sau phát hành;
   - mở 327 trên hai cổng, mở 2400;
   - phát hành `1e4df28ef` và `bc74ff49f` cùng lúc hoặc sau bản client;
   - giữ Keno 2415 đóng tới khi K2 ra.
