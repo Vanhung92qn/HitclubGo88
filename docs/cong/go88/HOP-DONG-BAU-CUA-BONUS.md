@@ -201,7 +201,7 @@ Nhịp [ĐỊNH NGHĨA; câu 5, lead chốt 16/12]. Mốc T là lúc gửi `2300
 | T | Mở nhận cược; gửi `23005` | Mở cược ngay (BCC:293-308); lắc bát 7,0 s rồi hiện "Mời đặt cược" (BDL:30-36, 58-72; `NPC_shake` 7,0 s [ĐO]) |
 | T + 12 s | — | Thanh đếm còn ≤ `tFD` (3 s) ⇒ "Ngừng nhận cược", thôi gửi cược (CDB:61-78; BCC:301-304, 620-625) |
 | T + 15 s | **Đóng** (`tFB` = 15.000 ms): giao dịch đóng rút ô thưởng, áp cần gạt (mục 8.3); sau `COMMIT` gửi `23026` | Ẩn thanh đếm, hiện "Cùng xem Bonus nhé" và ô thưởng (BCC:200-204, 369-401): vào 1,0 s, đếm "x`pm`" 2 s (3 s khi `pm > 20`) (IIB:28-50; FBU:29-35) |
-| T + 19 s | **Quyết toán** một giao dịch; sau `COMMIT` gửi `23006` cho từng người, rồi `317` | Mở bát; 5,5 s sau tô cửa thắng, bay phỉnh trả 4,25 s, rồi bảng "+`wm`" 3,2 s (BDL:27, 73-92; BCO:64-165; BCC:588-606) ⇒ ≈ 13 s |
+| T + 19 s | **Quyết toán** một giao dịch; sau `COMMIT` gửi `23006` cho từng người; `317` đi qua outbox, có thể tới trước `23006` (mục 9) | Mở bát; 5,5 s sau tô cửa thắng, bay phỉnh trả 4,25 s, rồi bảng "+`wm`" 3,2 s (BDL:27, 73-92; BCO:64-165; BCC:588-606) ⇒ ≈ 13 s |
 | T + 32 s | Gửi `23022` | Đóng bát (`NPC_Close` 1,167 s [ĐO]), dọn cửa (BDL:110-113; BBI:86-88) |
 | T + 34 s | Ván kế: `23005` | |
 
@@ -332,7 +332,7 @@ Chữ: bộ chữ E8 của họ, chủ duyệt 2026-10-09 (`backend/src/Platform
 - Không khung nào trước `COMMIT` của giao dịch đóng mang `bse` có phần tử: `23000` ở `gS` 2 trước khi đóng không có `bse`; `23007`,
   `23020` không bao giờ có.
 - Xúc xắc (họ: rút và lưu lúc mở, thiết kế §4.3) không ra dây trước `23006`: `23000` trong pha thưởng không có `rs`, `eW`.
-- `317` của quyết toán đi **sau** `23006` (mục 9).
+- `317` của quyết toán có thể tới **trước** `23006` (đi qua outbox); không lộ vì nhãn số dư đã thôi chạy từ lúc client tự ngừng cược (mục 9).
 - Bài kiểm: ghi mọi khung xuống của một ván, khẳng định không khung nào trước lúc đóng có `bse` khác rỗng, không khung nào trước `23006`
   có `rs`. Đột biến rút ô lúc mở và đưa vào `23000` phải đỏ.
 
@@ -377,8 +377,9 @@ màn hình khớp.
 
 Như Tài Xỉu (`HOP-DONG-TAI-XIU.md` §5): server đẩy `[5,{cmd:317, As:{vip,gold,chip,safe}}]` trên **socket card** mỗi khi số dư đổi.
 - Sau mỗi cược được nhận: trong pha cược, cờ `isCanGetREFRESH_MONEY` bật, nhãn số dư chạy ngay (BCC:149-163, 176-178).
-- Sau quyết toán: gửi **sau** `23006`. `23006` tắt cờ (BCC:187), nên nhãn chỉ vẽ lại khi phỉnh trả bay xong (`refreshMoneyUI`, BCC:408-415).
-  `317` tới trước `23006` thì nhãn chạy trước khi mở bát ⇒ lộ kết quả.
+- Sau quyết toán: `317` đi qua outbox nên có thể tới **trước** `23006`. Không lộ kết quả: lúc tự ngừng cược (T + 12 s) client tắt cờ
+  (`noMoreBet`, BCC:620-623), `23006` giữ tắt (BCC:187), chỉ `23005` bật lại (BCC:178). Nhãn vẽ lại khi phỉnh trả bay xong
+  (`refreshMoneyUI`, BCC:408-415). Người vào ở pha thưởng không có cược ở ván đó nên không nhận `317` của quyết toán.
 
 ## 10. REST và cấu hình
 
@@ -490,8 +491,8 @@ Server (plan gửi lead gốc 2026-12-16, đợt 3 chat #9; migration V710–V71
    theo bản (15 s / 4 s / quyết toán rồi 13 s / 2 s, mục 4). Lịch và bảng trả của Sunwin giữ **từng byte**, có bài kiểm.
 3. **Migration**: công tắc (ĐÓNG) cho mã chuẩn; các cột ô thưởng ở `game.baucua_round` kèm `CHECK`; không backfill. Thử bằng
    `PostgresFixture.MigrateThroughAsync` trên DB có ván ở mọi trạng thái (CLAUDE.md §4: template rỗng là xanh giả).
-4. **Dây đời B**: plugin `bauCuaBonusPlugin` → mã chuẩn; bảng `eid` ↔ `Animal` một chỗ (mục 3.1); lệnh mục 5; khung mục 6; `317` sau
-   `23006`. Bài không lộ (mục 7), có đột biến.
+4. **Dây đời B**: plugin `bauCuaBonusPlugin` → mã chuẩn; bảng `eid` ↔ `Animal` một chỗ (mục 3.1); lệnh mục 5; khung mục 6; `317` có thể tới
+   trước `23006` (mục 9). Bài không lộ (mục 7), có đột biến.
 5. Bàn ảo và bot chat dùng lại của họ (`BauCuaCrowd`, `BauCuaVirtualTable`, chatter) nếu lead duyệt câu 8; mặc định TẮT trong mã.
 6. REST: nhánh `vgmn_97` ở C7a (mục 10) và C7c.
 7. Admin: đặt kết quả, auto thua cho mã mới (thêm vào `AutoLose.tsx`); đặt ô thưởng nếu lead duyệt câu 9.
