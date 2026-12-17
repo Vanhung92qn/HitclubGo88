@@ -15,11 +15,23 @@ const GAMES: Record<number, string> = {
   8: 'Phỏm',
   603: 'Catte',
   604: 'Cào Rùa',
+  2002: 'Sâm Lốc',
+  2004: 'Mậu Binh',
+  2005: 'Liêng',
+  2007: 'Xì Tố',
+  2008: 'Phỏm',
 }
 
 // The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the five card games since 2026-10-28, Poker and Xì Tố since
-// 2026-11-05, Catte (603) and Cào Rùa (604) since 2026-12-17.
-const PLAYING = new Set([1, 2, 4, 5, 6, 7, 8, 603, 604])
+// 2026-11-05, Catte (603) and Cào Rùa (604) since 2026-12-17, the generation-B versions of Sâm, Mậu Binh, Liêng, Xì Tố and Phỏm
+// (2002, 2004, 2005, 2007, 2008) since 2026-12-18.
+const PLAYING = new Set([1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008])
+
+// The rows the page shows: every row there is, and the row each game whose bots play would get, for a game with none yet — saving
+// it makes the row. A game whose bots do not play and has no row is left out.
+function rowsOf(page: CardBotsPage): CardBotSettings[] {
+  return [...page.settings, ...page.unstored.filter((s) => PLAYING.has(s.gameId))].sort((a, b) => a.gameId - b.gameId)
+}
 
 // recoveryMode (V094; docs/THIET-KE-BOT-GAME-BAI.md §12): 1 light (the bias) · 2 strong (the strongest of many deals) · 0 off.
 const RECOVERY: ReadonlyArray<{ value: number; label: string }> = [
@@ -65,7 +77,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         if (r.ok) {
           setPage(r.value)
           if (first) {
-            setDraft(Object.fromEntries(r.value.settings.map((s) => [s.gameId, s])))
+            setDraft(Object.fromEntries(rowsOf(r.value).map((s) => [s.gameId, s])))
           }
         } else if (r.status === 401) {
           onExpired()
@@ -81,6 +93,9 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       clearInterval(timer)
     }
   }, [reload, onExpired])
+
+  // The games shown with no row yet: their numbers are the defaults a save would store.
+  const unstored = new Set((page?.unstored ?? []).map((s) => s.gameId))
 
   function edit(gameId: number, change: Partial<CardBotSettings>): void {
     setDraft((d) => ({ ...d, [gameId]: { ...d[gameId], ...change } }))
@@ -186,7 +201,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             </tr>
           </thead>
           <tbody>
-            {(page?.settings ?? []).map((saved) => {
+            {(page ? rowsOf(page) : []).map((saved) => {
               const s = draft[saved.gameId] ?? saved
               const playing = PLAYING.has(s.gameId)
               return (
@@ -196,7 +211,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                       <span className="av"><Icon name="bot" /></span>
                       <div>
                         <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
-                        <div className="id">#{s.gameId}{playing ? '' : ' · bot chưa chơi game này'}</div>
+                        <div className="id">#{s.gameId}{playing ? '' : ' · bot chưa chơi game này'}{unstored.has(s.gameId) ? ' · chưa có dòng: Lưu để tạo' : ''}</div>
                       </div>
                     </div>
                   </td>
@@ -284,13 +299,13 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             </tr>
           </thead>
           <tbody>
-            {(page?.settings ?? []).map((saved) => {
+            {(page ? rowsOf(page) : []).map((saved) => {
               const s = draft[saved.gameId] ?? saved
               return (
                 <tr key={s.gameId}>
                   <td>
                     <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
-                    <div className="id">đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}{saved.winDeals ? ', bài về bot' : ''}</div>
+                    <div className="id">{unstored.has(saved.gameId) ? 'chưa có dòng: Lưu để tạo' : <>đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}{saved.winDeals ? ', bài về bot' : ''}</>}</div>
                   </td>
                   <td>
                     <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={100} value={s.givePercent} disabled={busy}
@@ -334,13 +349,13 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             </tr>
           </thead>
           <tbody>
-            {(page?.settings ?? []).map((saved) => {
+            {(page ? rowsOf(page) : []).map((saved) => {
               const s = draft[saved.gameId] ?? saved
               return (
                 <tr key={s.gameId}>
                   <td>
                     <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
-                    <div className="id">đang lưu: trần {money(saved.lossCap)} · {RECOVERY.find((k) => k.value === saved.recoveryMode)?.label ?? saved.recoveryMode}</div>
+                    <div className="id">{unstored.has(saved.gameId) ? 'chưa có dòng: Lưu để tạo' : <>đang lưu: trần {money(saved.lossCap)} · {RECOVERY.find((k) => k.value === saved.recoveryMode)?.label ?? saved.recoveryMode}</>}</div>
                   </td>
                   <td>
                     <input className="input" style={{ maxWidth: '9rem' }} type="number" min={0} step={50000} value={s.lossCap} disabled={busy}

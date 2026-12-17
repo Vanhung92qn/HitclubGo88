@@ -918,3 +918,4 @@ Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào
 | chốt DB: dòng nổ theo luật (origin 2) chỉ được là của Tài Xỉu 100 — game khác muốn nổ theo luật riêng phải nới CHECK bằng migration của mình (V774) | `ck_jackpot_pop_rule_game` (`CHECK (origin = 1 OR game_id = 100)`) | | | |
 | dòng bảng vàng cho suất hũ Tài Xỉu đã trả: nhãn riêng "Hũ Tài Xỉu", không bao giờ "Tài Xỉu" (đó là dòng xếp hạng TX) ⇒ một người có thể có hai dòng, mỗi dòng đúng bảng của nó | `GoldenBoard.TaiXiuJackpot` (`LobbyGoldenBoardStore.BoardGame`) | | | |
 | tỉ lệ nổ hũ mỗi cửa ở popup lịch sử nổ hũ Tài Xỉu đời B (`1013` `pBig`/`pSl`: phần trăm nguyên của số lần nổ, tổng 100, phần dư lớn nhất, hoà ⇒ cửa ít lần hơn) | `TaiXiuClassicSimmsJsonWire.PopPercents` | | | |
+| game bài chưa có dòng cài đặt bot: trang "Bot game bài" hiện đúng dòng DB sẽ tạo (mặc định của cột) tới khi Lưu tạo dòng | `CardBotAdmin.Unstored` (`UnstoredAsync`; `unstored` của `GET /api/admin/card-bots`) | | | |

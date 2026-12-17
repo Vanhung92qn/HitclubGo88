@@ -8,8 +8,9 @@ namespace Platform.Admin;
 /// <summary>
 /// The admin panel's card-game bots (docs/THIET-KE-BOT-GAME-BAI.md §7.1):
 /// <list type="bullet">
-/// <item><c>GET /api/admin/card-bots</c> — every card game's settings, the reserve at a glance and by balance, the bots seated
-///   now, and each game's bots since 00:00 of the business day (Vietnam time). Needs a session.</item>
+/// <item><c>GET /api/admin/card-bots</c> — every card game's settings, and the row each card game with none yet would get (its
+///   columns' defaults: saving it makes the row); the reserve at a glance and by balance, the bots seated now, and each game's bots
+///   since 00:00 of the business day (Vietnam time). Needs a session.</item>
 /// <item><c>POST /api/admin/card-bots/{id}</c> — one card game's settings, every value of them; 400 <c>out_of_bounds</c> when the
 ///   database refuses one. Needs a superadmin and the CSRF token; audited.</item>
 /// <item><c>POST /api/admin/card-bots/stop</c> — every game's bots off ("Gọi bot rời hết"): each leaves at the end of its round.
@@ -42,6 +43,7 @@ public static class AdminCardBotEndpoints
         }
 
         var settings = await bots.SettingsAsync(ct).ConfigureAwait(false);
+        var unstored = await bots.UnstoredAsync(ct).ConfigureAwait(false);
         var reserve = await bots.ReserveAsync(ct).ConfigureAwait(false);
         var bands = await bots.BandsAsync(ct).ConfigureAwait(false);
         var sittings = await bots.SittingsAsync(ct).ConfigureAwait(false);
@@ -50,6 +52,7 @@ public static class AdminCardBotEndpoints
         var staged = await bots.StagedDayAsync(since, ct).ConfigureAwait(false);
         return TypedResults.Ok(new PageResponse(
             [.. settings.Select(Dto)],
+            [.. unstored.Select(Dto)],
             new ReserveDto(reserve.Bots, reserve.Coins),
             [.. bands.Select(band => new BandDto(band.Least, band.Most, band.Bots, band.Coins))],
             [.. sittings.Select(sitting => new SittingDto(
@@ -198,8 +201,12 @@ public static class AdminCardBotEndpoints
     /// <summary>The business day's games, its rounds of bots alone, and the instant it began (00:00 Vietnam time).</summary>
     public sealed record DayDto(DateTimeOffset Since, IReadOnlyList<DayGameDto> Games, IReadOnlyList<StagedGameDto> Staged);
 
+    /// <summary>
+    /// The page: every row there is (<c>Settings</c>), and for each card game with none yet the row the database would make for it
+    /// (<c>Unstored</c>) — what the page shows for it until a save makes it.
+    /// </summary>
     public sealed record PageResponse(
-        IReadOnlyList<SettingsDto> Settings, ReserveDto Reserve, IReadOnlyList<BandDto> Bands, IReadOnlyList<SittingDto> Sittings, DayDto Today);
+        IReadOnlyList<SettingsDto> Settings, IReadOnlyList<SettingsDto> Unstored, ReserveDto Reserve, IReadOnlyList<BandDto> Bands, IReadOnlyList<SittingDto> Sittings, DayDto Today);
 
     /// <summary>How many games' bots were on, and are off now.</summary>
     public sealed record StopResponse(int Stopped);

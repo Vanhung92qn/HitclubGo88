@@ -78,6 +78,60 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource, TimeProvider? time
         return rows;
     }
 
+    /// <summary>
+    /// Each card game with no row yet (in game.card_game, not in game.card_bot_settings), by game, as the row the database makes for it from
+    /// its game alone (<see cref="Unstored"/>): the page shows it, and saving it makes that row (<see cref="SetAsync"/>).
+    /// </summary>
+    public async Task<IReadOnlyList<CardBotSettingsRow>> UnstoredAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT g.game_id
+              FROM game.card_game AS g
+             WHERE NOT EXISTS (SELECT 1 FROM game.card_bot_settings AS s WHERE s.game_id = g.game_id)
+             ORDER BY g.game_id
+            """);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var rows = new List<CardBotSettingsRow>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rows.Add(Unstored(reader.GetInt16(0)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// A card game's row as the database makes it from the game alone: its columns' defaults (V094, V095 list_peak, V098 the giving) —
+    /// off, 8 bots a table, the owner's numbers. CardBotAdminTests holds it to the database's own.
+    /// </summary>
+    public static CardBotSettingsRow Unstored(short gameId) => new(
+        gameId,
+        Enabled: false,
+        BotsPerTable: 8,
+        JoinMinMs: 2_000,
+        JoinMaxMs: 8_000,
+        StakeMin: null,
+        StakeMax: null,
+        RoundsMin: 5,
+        RoundsMax: 30,
+        ThinkMinMs: 600,
+        ThinkMaxMs: 5_000,
+        ArrangeMinMs: 15_000,
+        ArrangeMaxMs: 45_000,
+        Skill: 3,
+        DecoyTables: 0,
+        BuyInMinStakes: 20,
+        BuyInMaxStakes: 60,
+        LossCap: 500_000,
+        RecoveryMode: 1,
+        RecoveryExit: 0,
+        RecoverWithPeopleOnly: true,
+        ListPeak: 40,
+        GivePercent: 25,
+        GiveAuto: true,
+        WinDeals: true);
+
     /// <summary>How many bots (kind 2) there are, and the coins in their main wallets (ledger.account kind 1).</summary>
     public async Task<CardBotReserveSummary> ReserveAsync(CancellationToken cancellationToken)
     {

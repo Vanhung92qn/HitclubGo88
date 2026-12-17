@@ -2037,6 +2037,8 @@ export interface CardBotSettings {
 // balance (most null: no top).
 export interface CardBotsPage {
   settings: CardBotSettings[]
+  // Each card game with no row yet, as the row the database would make for it (its columns' defaults): saving it makes the row.
+  unstored: CardBotSettings[]
   reserve: { bots: number; coins: number }
   bands: Array<{ least: number; most: number | null; bots: number; coins: number }>
   sittings: Array<{

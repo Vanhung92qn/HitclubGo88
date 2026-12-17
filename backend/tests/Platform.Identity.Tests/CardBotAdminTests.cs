@@ -88,6 +88,57 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         Assert.Equal((short)12, (await admin.SettingsAsync(Ct))[0].ListPeak);
     }
 
+    /// <summary>
+    /// A card game with no row — V094 seeded the games known then; one added since has none until a save makes it —: the page gets the
+    /// row the database would make for it, the columns' own defaults (held here to the database's by making one), and saving it makes
+    /// that row, with its audit line.
+    /// </summary>
+    [Fact]
+    public async Task A_card_game_with_no_row_is_shown_as_the_row_the_database_would_make_and_saving_it_makes_that_row()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(h.Db.AppConnectionString));
+        var admin = new CardBotAdmin(backoffice);
+        var actor = await InsertAdminAsync(h);
+
+        // Every card game is a row or an unstored one, never both; some have none.
+        var stored = (await admin.SettingsAsync(Ct)).Select(row => row.GameId).ToList();
+        var unstored = await admin.UnstoredAsync(Ct);
+        Assert.True(unstored.Count >= 2, $"Card games with no row: {unstored.Count}.");
+        Assert.Equal(await CardGamesAsync(h), stored.Concat(unstored.Select(row => row.GameId)).Order());
+        Assert.All(unstored, row => Assert.Equal(CardBotAdmin.Unstored(row.GameId), row));
+
+        // The defaults are the database's own: a row made from the game alone reads back as the one shown for it.
+        var first = unstored[0];
+        await using (var insert = backoffice.CreateCommand($"INSERT INTO game.card_bot_settings (game_id, updated_by) VALUES ({first.GameId}, 'admin:smokeadmin')"))
+        {
+            await insert.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal(first, (await admin.SettingsAsync(Ct)).Single(row => row.GameId == first.GameId));
+        Assert.DoesNotContain(await admin.UnstoredAsync(Ct), row => row.GameId == first.GameId);
+
+        // Saving one shown with no row makes its row as saved, audited.
+        var last = unstored[^1] with { Enabled = true, BotsPerTable = 3, ListPeak = 0 };
+        Assert.Equal(CardBotSetResult.Ok, await admin.SetAsync(last, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(last, (await admin.SettingsAsync(Ct)).Single(row => row.GameId == last.GameId));
+        Assert.DoesNotContain(await admin.UnstoredAsync(Ct), row => row.GameId == last.GameId);
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM audit.event WHERE action = 'card.bots.set' AND target = 'game:{last.GameId}'"));
+    }
+
+    private static async Task<List<short>> CardGamesAsync(IdentityHarness h)
+    {
+        await using var command = h.Db.Admin.CreateCommand("SELECT game_id FROM game.card_game ORDER BY game_id");
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        var games = new List<short>();
+        while (await reader.ReadAsync(Ct))
+        {
+            games.Add(reader.GetInt16(0));
+        }
+
+        return games;
+    }
+
     private static async Task<long> InsertAdminAsync(IdentityHarness h)
     {
         await using var insert = h.Db.Admin.CreateCommand(
