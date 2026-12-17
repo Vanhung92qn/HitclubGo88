@@ -36,19 +36,15 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 CLIENT = "0123456789abcdef"
 OTHER_CLIENT = "fedcba9876543210"
 SUITES = ["boot-to-login", "taixiu-flow-msgpack", "taixiu-flow-json", "taixiu-scenarios-msgpack", "taixiu-scenarios-json",
-          "login-flow-msgpack", "login-flow-json", "sicbo-flow", "baucua-flow"]
+          "login-flow-msgpack", "login-flow-json", "sicbo-flow"]
 # The same suites as e2e/run.sh is asked for them; and the card tables' two (--tables), with the host's books.
 SUITE_RUNS = ["boot-to-login", "taixiu-flow msgpack", "taixiu-flow json", "taixiu-scenarios msgpack", "taixiu-scenarios json",
-              "login-flow msgpack", "login-flow json", "sicbo-flow", "baucua-flow"]
+              "login-flow msgpack", "login-flow json", "sicbo-flow"]
 TIENLEN_RUNS = ["tienlen-flow msgpack books", "tienlen-flow json books"]
 # The operator's command that opens game 1, as stage.sh --tables runs it in the worker's container.
 OPEN_GAME_1 = "docker exec platform-staging-worker-1 dotnet Platform.Worker.dll game-switch 1 open --by stage --note thin slice"
 # The one that opens game 407 (Sicbo), as every run with a Sicbo suite — sicbo-flow is a default suite — runs it.
 OPEN_GAME_407 = "docker exec platform-staging-worker-1 dotnet Platform.Worker.dll game-switch 407 open --by stage --note sicbo suite"
-# The two that open games 16 and 12 (Bầu Cua's two versions), as every run with a Bầu Cua suite — baucua-flow is a default
-# suite — runs them.
-OPEN_BAUCUA = ["docker exec platform-staging-worker-1 dotnet Platform.Worker.dll game-switch %d open --by stage --note baucua suite" % gid
-               for gid in (16, 12)]
 
 # Each commit's own scripts: MARK says whose. tags.sh is sourced: it exports what rollout.sh asks for.
 TAGS = """echo "tags MARK @$(git rev-parse HEAD)" >> "$TRACE"
@@ -293,7 +289,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual(7, record.count('":"sha256:'))
         # Each suite as e2e/run.sh takes it: the second Tài Xỉu scenario after the first, both codecs.
         self.assertEqual(["boot-to-login", "taixiu-flow msgpack", "taixiu-flow json", "taixiu-scenarios msgpack", "taixiu-scenarios json",
-                          "login-flow msgpack", "login-flow json", "sicbo-flow", "baucua-flow"], self.suites_run())
+                          "login-flow msgpack", "login-flow json", "sicbo-flow"], self.suites_run())
         self.assertIn("rollout new @%s tags=new" % self.current, self.traced())
         self.assertIn("stage: PASS %s with client release %s" % (self.current, CLIENT), result.stdout)
 
@@ -355,8 +351,8 @@ class StageTests(unittest.TestCase):
         self.assertIn("taixiu-self-test", self.record_path().read_text())
         self_test = [line for line in self.traced() if "[taixiu-self-test]" in line]
         self.assertEqual(1, len(self_test))
-        # Two a Tài Xỉu run (four runs), one a login run (two), two the Sicbo run, two the Bầu Cua run.
-        self.assertIn("signups=14 ", self_test[0])
+        # Two a Tài Xỉu run (four runs), one a login run (two), two the Sicbo run.
+        self.assertIn("signups=12 ", self_test[0])
 
     # --- the upgrade suite ----------------------------------------------------------------------------------------
     def test_an_upgrade_starts_at_the_older_commit_by_its_own_scripts_then_rolls_this_one_out_under_a_logged_in_player(self):
@@ -442,7 +438,7 @@ class StageTests(unittest.TestCase):
     def test_an_upgrade_s_self_test_counts_the_upgrade_s_two_sign_ups_too(self):
         result = self.stage("--upgrade-from", self.older, "--taixiu-self-test")
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("signups=16 ", [line for line in self.traced() if "[taixiu-self-test]" in line][0])
+        self.assertIn("signups=14 ", [line for line in self.traced() if "[taixiu-self-test]" in line][0])
 
     # --- the loop for a failing suite: --suites, --continue ---------------------------------------------------------
     def rollouts(self):
@@ -477,11 +473,11 @@ class StageTests(unittest.TestCase):
         result = self.stage("--continue", FAIL_SUITE="taixiu-flow msgpack;login-flow msgpack")
         self.assertEqual(1, result.returncode)
         self.assertEqual(["boot-to-login", "taixiu-flow msgpack", "taixiu-flow json", "taixiu-scenarios msgpack", "taixiu-scenarios json",
-                          "login-flow msgpack", "login-flow json", "sicbo-flow", "baucua-flow"], self.suites_run())
+                          "login-flow msgpack", "login-flow json", "sicbo-flow"], self.suites_run())
         self.assertRegex(result.stderr, r"FAIL at e2e taixiu-flow-msgpack \S+ going on \(--continue\)")
         last = result.stderr.strip().splitlines()[-1]
         self.assertIn("FAIL at e2e taixiu-flow-msgpack login-flow-msgpack", last)
-        self.assertIn("2 of 9 suite(s) failed", last)
+        self.assertIn("2 of 8 suite(s) failed", last)
         self.assertIn("no PASS recorded", last)
         self.assertFalse(self.record_path().exists())
 
@@ -648,7 +644,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         # The stack is this commit's: the other suites still say what they find on it.
         self.assertEqual(len(SUITES) + 1, len(self.suites_run()))
-        self.assertIn("1 of 10 suite(s) failed (passed: boot-to-login", result.stderr)
+        self.assertIn("1 of 9 suite(s) failed (passed: boot-to-login", result.stderr)
         self.assertFalse(self.record_path().exists())
         self.assertEqual(self.current, self.head())
         # A harness that ended before its player was logged in: this commit was never rolled out — nothing to go on with.
@@ -677,7 +673,7 @@ class StageTests(unittest.TestCase):
         # Game 1 opened by the operator's command once the stack is up, before the first suite; the two Tiến Lên suites
         # after the seven, with the host's books.
         trace = self.traced()
-        self.assertEqual([OPEN_GAME_1, OPEN_GAME_407, *OPEN_BAUCUA], self.switched())
+        self.assertEqual([OPEN_GAME_1, OPEN_GAME_407], self.switched())
         first_suite = min(i for i, line in enumerate(trace) if line.startswith("e2e "))
         self.assertLess(trace.index("rollout new @%s tags=new" % self.current), trace.index(OPEN_GAME_1))
         self.assertLess(trace.index(OPEN_GAME_1), first_suite)
@@ -688,13 +684,13 @@ class StageTests(unittest.TestCase):
         self.assertIn("NO PASS recorded: production does not run the tables", result.stdout.strip().splitlines()[-1])
         self.assertIn("a colour switch of this stack retires the old slot and plays its rounds out", result.stdout)
 
-        # The next run without it: a fresh stack, today's — no file, game 1's switch not touched (Sicbo's and Bầu Cua's
-        # opened, as every run with sicbo-flow and baucua-flow opens them), no Tiến Lên suite, a PASS.
+        # The next run without it: a fresh stack, today's — no file, game 1's switch not touched (Sicbo's opened, as every
+        # run with sicbo-flow opens it), no Tiến Lên suite, a PASS.
         pathlib.Path(self.trace).unlink()
         result = self.stage("--keep")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse(self.tables_env().exists() or self.colour_env("blue").exists() or self.colour_env("green").exists())
-        self.assertEqual([OPEN_GAME_407, *OPEN_BAUCUA], self.switched())
+        self.assertEqual([OPEN_GAME_407], self.switched())
         self.assertEqual(SUITE_RUNS, self.suites_run())
         self.assertTrue(self.record_path().exists())
 
@@ -715,8 +711,8 @@ class StageTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("using the stack left up for this checkout as it is", result.stdout)
         self.assertEqual(1, len(self.rollouts()))
-        # The first run's four (games 1, 407, 16 and 12) and this run's game 1: no Sicbo or Bầu Cua suite named.
-        self.assertEqual(5, len(self.switched()))
+        # The first run's two (games 1 and 407) and this run's game 1: no Sicbo suite named.
+        self.assertEqual(3, len(self.switched()))
         self.assertEqual("tienlen-flow json books", self.suites_run()[-1])
         self.assertIn("NO PASS recorded: production does not run the tables", result.stdout.strip().splitlines()[-1])
         # Not asked for: a fresh stack, without them.
@@ -725,7 +721,7 @@ class StageTests(unittest.TestCase):
         self.assertNotIn("using the stack left up", result.stdout)
         self.assertEqual(2, len(self.rollouts()))
         self.assertFalse(self.tables_env().exists())
-        self.assertEqual(5, len(self.switched()))
+        self.assertEqual(3, len(self.switched()))
         # A stack without them is not used by a run that asks for them.
         result = self.stage("--tables", "--keep", "--suites", "tienlen-flow-msgpack", KEPT_STACK="this-checkout")
         self.assertEqual(0, result.returncode, result.stderr)

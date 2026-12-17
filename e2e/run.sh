@@ -68,19 +68,6 @@
 #                                              first at the step it targets. Named: only those. 16 runs, 32 sign-ups paced
 #                                              under the 30 an hour an address may make (E2E_SIGNUPS_BEFORE: those made just
 #                                              before, from the same address): ~1 h 20 min
-#   bash e2e/run.sh baucua-flow [base-url]      the Bầu Cua harness (baucua-flow.mjs), both versions: two players sign up once and
-#                                              play a round of Lộc Thú (game 16, the Dual socket) and then of the classic game
-#                                              (game 12, its own ws_bc), each opened from the lobby, with the client's own
-#                                              chips and gates. What each must get is computed from its stakes and the dice
-#                                              (baucua-rules.mjs) and held against the client's payment, the database (hook
-#                                              baucua-round) and the balances after (hook taixiu-balances); and each sees the
-#                                              other's chips (901 added, 1103 in all), a chat line, every gate's total; the
-#                                              classic game's room within its 5 s join timer, d4, the leave with rid -1 and
-#                                              the next join's soi cầu. Staging only: two sign-ups, two rounds
-#   bash e2e/run.sh baucua-self-test [base-url] [baseline] [mutation...]
-#                                              baucua-flow PASSes, and each of its mutations (baucua-flow.mjs MUTATIONS)
-#                                              FAILS first at the step it targets. Named: only those. 11 runs, 22 sign-ups
-#                                              paced under the 30 an hour an address may make: ~1 h
 #   bash e2e/run.sh login-self-test [base-url] both codecs PASS, and each mutation (login-flow.mjs MUTATION) FAILS at the
 #                                              check it targets. 43 sign-ups from the VPS's one address, ~11 an hour
 #                                              (3 h 56 min at 36b7b47):
@@ -92,11 +79,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() {
-  echo "usage: run.sh boot-to-login [base-url] | self-test [case...] | login-flow [base-url] [msgpack|json] | login-self-test [base-url] | taixiu-flow [base-url] [msgpack|json] [alone|shared] | taixiu-scenarios [base-url] [msgpack|json] | taixiu-upgrade [base-url] [msgpack|json] | taixiu-self-test [base-url] [baseline] [mutation...] | tienlen-flow [base-url] [msgpack|json] [wire|books] [rounds|four|flows] | sicbo-flow [base-url] | sicbo-self-test [base-url] [baseline] [mutation...] | baucua-flow [base-url] | baucua-self-test [base-url] [baseline] [mutation...]" >&2
+  echo "usage: run.sh boot-to-login [base-url] | self-test [case...] | login-flow [base-url] [msgpack|json] | login-self-test [base-url] | taixiu-flow [base-url] [msgpack|json] [alone|shared] | taixiu-scenarios [base-url] [msgpack|json] | taixiu-upgrade [base-url] [msgpack|json] | taixiu-self-test [base-url] [baseline] [mutation...] | tienlen-flow [base-url] [msgpack|json] [wire|books] [rounds|four|flows] | sicbo-flow [base-url] | sicbo-self-test [base-url] [baseline] [mutation...]" >&2
   exit 2
 }
 mode="${1:-}"
-case "$mode" in boot-to-login | self-test | login-flow | login-self-test | taixiu-flow | taixiu-scenarios | taixiu-upgrade | taixiu-self-test | tienlen-flow | sicbo-flow | sicbo-self-test | baucua-flow | baucua-self-test) ;; *) usage ;; esac
+case "$mode" in boot-to-login | self-test | login-flow | login-self-test | taixiu-flow | taixiu-scenarios | taixiu-upgrade | taixiu-self-test | tienlen-flow | sicbo-flow | sicbo-self-test) ;; *) usage ;; esac
 shift
 
 # The image tag must match the Playwright version pinned in package.json (and the lockfile) exactly.
@@ -177,11 +164,6 @@ bus_listener=platform-bus-listener
 #                           escrow (kind 21) — how many accounts, their balance (none: null, never 0); and each of the
 #                           run's own players' position — stake, returned — and its bets summed by gate. Other players'
 #                           positions are not listed (on staging there are none)
-#   baucua-round {gid, usernames}
-#                           the newest Bầu Cua round of game gid (16 or 12) that one of the run's own players bet in, in one
-#                           statement: status, dice; its escrow (kind 23) — how many accounts, their balance (none: null,
-#                           never 0); and each of the run's own players' position — stake, returned — and its bets summed by
-#                           gate. Other players' positions are not listed
 #   ledger-transfer {username, to, amount, key}
 #                           V15: moves coins between the run's own player's main and safe (to: to-safe | to-main) through
 #                           the real ledger — the worker's e2e-transfer command, in the worker's container — and says when
@@ -439,7 +421,6 @@ serve_hooks() { # $1 = artifacts directory of the run; runs until killed
         tienlen-rounds) answer="$(hook_tienlen_rounds "$request")" ;;
         tienlen-wallets) answer="$(hook_tienlen_wallets "$request")" ;;
         sicbo-round) answer="$(hook_sicbo_round "$(hook_field "$request" gn)")" ;;
-        baucua-round) answer="$(hook_baucua_round "$request")" ;;
         mark-test-account) answer="$(hook_mark_test_account "$(hook_field "$request" username)")" ;;
         upgrade-rollout) answer="$(hook_upgrade_rollout)" ;;
         ledger-transfer)
@@ -481,42 +462,6 @@ hook_sicbo_round() { # $1 = gn: prints the answer
     echo "$answer"
   else
     echo '{"ok":false,"error":"the query failed, or there is no such round"}'
-  fi
-}
-# The hook of baucua-flow.mjs: the newest round of a Bầu Cua game (V021: game.baucua_round, game.baucua_round_player,
-# game.baucua_bet; its escrow is ledger account kind 23 owned by the round) that one of the run's own players bet in. A hook
-# mutation changes what is SAID of the database, never the database: hook-returned-off says each position got one coin more
-# than it did, hook-escrow-missing looks for the escrow under a kind no account has.
-hook_baucua_round() { # $1 = request file: prints the answer
-  local gid list returned='rp.returned' escrow_kind=23 answer
-  gid="$(hook_field "$1" gid)"
-  if ! [[ "$gid" =~ ^(12|16)$ ]]; then echo '{"ok":false,"error":"gid must be 12 or 16"}'; return; fi
-  list="$(hook_own_usernames "$1")"
-  if [ -z "$list" ]; then echo '{"ok":false,"error":"no usernames, or one that is not a player of the harness"}'; return; fi
-  case "$hook_mutation" in
-    hook-returned-off) returned='(rp.returned + 1)' ;;
-    hook-escrow-missing) escrow_kind=0 ;;
-  esac
-  # One statement, one snapshot. The escrow is counted and summed, never read as "0 when missing".
-  if answer="$(db_json "SELECT json_build_object(
-      'ok', true, 'gid', r.game_id, 'gn', r.gn, 'status', r.status, 'dice', json_build_array(r.die1, r.die2, r.die3),
-      'escrowAccounts', (SELECT count(*) FROM ledger.account AS a WHERE a.kind = $escrow_kind AND a.owner_id = r.id),
-      'escrow', (SELECT sum(a.balance) FROM ledger.account AS a WHERE a.kind = $escrow_kind AND a.owner_id = r.id),
-      'players', coalesce((SELECT json_agg(json_build_object(
-                    'username', p.username, 'stake', rp.stake, 'returned', $returned,
-                    'bets', (SELECT json_object_agg(g.gate, g.amount)
-                               FROM (SELECT b.gate, sum(b.amount)::bigint AS amount FROM game.baucua_bet AS b
-                                      WHERE b.round_id = r.id AND b.player_id = rp.player_id GROUP BY b.gate) AS g)) ORDER BY p.username)
-                  FROM game.baucua_round_player AS rp JOIN identity.player AS p ON p.id = rp.player_id
-                 WHERE rp.round_id = r.id AND p.username ~ '^e2e[0-9]{9}\$'), '[]'::json))
-    FROM game.baucua_round AS r
-   WHERE r.id = (SELECT max(rp.round_id) FROM game.baucua_round_player AS rp
-                   JOIN identity.player AS p ON p.id = rp.player_id
-                   JOIN game.baucua_round AS g ON g.id = rp.round_id
-                  WHERE g.game_id = $gid AND p.username IN ($list))")" && [ -n "$answer" ]; then
-    echo "$answer"
-  else
-    echo '{"ok":false,"error":"the query failed, or no round of the game holds a bet of these players"}'
   fi
 }
 
@@ -664,85 +609,6 @@ top-winners-off|player A: Top winners open
 players-off|player A: the players list opens
 SICBO_SPECS
 }
-
-# One baucua-flow run in its own container, its hooks served meanwhile. Artifacts: $root/$stamp/<name>/.
-baucua_flow() { # $1 = name, $2 = base url, $3 = mutation (none)
-  local dir="$root/$stamp/$1" status=0 hooks
-  mkdir -p "$dir"
-  # The hooks of this run say what its mutation makes them say (hook-*); the other mutations are the harness's own.
-  hook_mutation="${3:-none}"
-  serve_hooks "$dir" &
-  hooks=$!
-  docker run "${args[@]}" -e BASE_URL="$2" -e MUTATION="${3:-none}" -e E2E_ARTIFACTS_DIR="$dir" \
-    "$image" bash -c "$prepare && exec node baucua-flow.mjs" || status=$?
-  kill "$hooks" 2> /dev/null || true
-  wait "$hooks" 2> /dev/null || true
-  hook_mutation=none
-  return "$status"
-}
-
-# The Bầu Cua harness's mutations, one a line: name|the step that must fail FIRST, whole.
-# Every mutation of baucua-flow.mjs has its line here and every line its mutation (tools/test_e2e_baucua.py).
-baucua_mutations() {
-  cat << 'BAUCUA_SPECS'
-answer-gold-off|Lộc Thú: player A: its bets are taken, its gold after each (900)
-others-added-off|Lộc Thú: player B sees player A's chips (901: the chips added)
-others-totals-off|Classic: player B sees player A's chips (1103: what it holds in all)
-dice-off|Lộc Thú: the result is the database's dice (907 rt)
-d4-missing|Classic: the result carries d4, the third die again (1104 rt)
-wm-off|Classic: player A: it is paid what the rules give, its gold after (1104 wm, m)
-hook-returned-off|Lộc Thú: the database holds the bets and paid what the rules give
-hook-escrow-missing|Lộc Thú: the database holds the bets and paid what the rules give
-htr-off|Classic: player A's next join shows the round last in its soi cầu (202 htr)
-drop-chat|Lộc Thú: both players hear player A's chat line (102)
-BAUCUA_SPECS
-}
-
-if [ "$mode" = baucua-flow ]; then
-  base="${1:-https://varder4.online/}"
-  echo "e2e: baucua-flow $base in $image"
-  baucua_flow baucua "$base" none
-  exit $?
-fi
-
-if [ "$mode" = baucua-self-test ]; then
-  base="${1:-https://varder4.online/}"
-  [ $# -eq 0 ] || shift
-  wanted=("$@")
-  for name in "${wanted[@]}"; do
-    if [ "$name" != baseline ] && ! baucua_mutations | grep -q "^$name|"; then
-      echo "baucua-self-test: no mutation '$name'; known: baseline $(baucua_mutations | cut -d'|' -f1 | paste -sd' ' -)" >&2
-      exit 2
-    fi
-  done
-  is_wanted() { # $1 = baseline or a mutation: asked for by name, or nothing was named
-    [ ${#wanted[@]} -eq 0 ] || printf '%s\n' "${wanted[@]}" | grep -qxF -- "$1"
-  }
-  # Two sign-ups a run, paced under the 30 an hour an address may make (pace_signups).
-  signups_before
-  echo "e2e: baucua-self-test $base in $image"
-  failures=0
-  ran=0
-  if is_wanted baseline; then
-    status=0
-    pace_signups 2
-    baucua_flow baucua-baseline "$base" none || status=$?
-    if [ "$status" -ne 0 ]; then echo "FAIL self-test baucua-baseline: exit $status" >&2; failures=$((failures + 1)); fi
-    ran=$((ran + 1))
-  fi
-  # The list on its own descriptor: nothing a run starts can read a line of it in the loop's place.
-  while IFS='|' read -r mutation step <&5; do
-    is_wanted "$mutation" || continue
-    status=0
-    pace_signups 2
-    baucua_flow "baucua-mutation-$mutation" "$base" "$mutation" || status=$?
-    expect_failure_at "baucua-mutation-$mutation" "$status" "$step" || failures=$((failures + 1))
-    ran=$((ran + 1))
-  done 5< <(baucua_mutations)
-  if [ "$failures" -ne 0 ]; then echo "baucua-self-test: $failures failure(s) in $ran run(s)" >&2; exit 1; fi
-  echo "baucua-self-test: PASS ($ran run(s))"
-  exit 0
-fi
 
 if [ "$mode" = sicbo-flow ]; then
   base="${1:-https://varder4.online/}"

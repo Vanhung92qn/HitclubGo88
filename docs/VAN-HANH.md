@@ -2709,10 +2709,9 @@ docker run --rm --init --user "$(id -u):$(id -g)" -v "$HOME/probe:/data" platfor
 
 **Xem bàn ảo như một người xem (`deploy/scripts/virtual-seats.mjs`, server-17 2026-10-16):** chạy sau mỗi lần ship đụng tên đám
 đông (`CrowdNames`, dòng `Crowd__Uses__*`, bàn ảo một game).
-- Cùng tài khoản thử của probe. Vào từng bàn — Bầu Cua và bốn phòng Xóc Đĩa qua socket Dual (vào 1950, đọc khung 202), Sicbo qua
-  REST `getTablePlayers` — rồi thoát, KHÔNG cược.
-- In mỗi bàn một dòng `game ⇥ số người ⇥ uid,…` (cả chính tài khoản thử). Bàn không đọc được thì `ERROR` thay số người.
-- Chạy trong ảnh Playwright có sẵn trên VPS (Node có WebSocket).
+- Cùng tài khoản thử của probe. Đọc danh sách người ở bàn Sicbo (407) qua REST `getTablePlayers`, KHÔNG cược.
+- In một dòng `game ⇥ số người ⇥ uid,…` (cả chính tài khoản thử). Bàn không đọc được thì `ERROR` thay số người.
+- Chạy trong ảnh Playwright có sẵn trên VPS (Node có `fetch`).
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$HOME/probe:/data:ro" \

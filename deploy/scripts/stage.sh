@@ -29,10 +29,7 @@
 #                tienlen-flow-json too, and — by name only — tienlen-flow-four-msgpack, tienlen-flow-four-json,
 #                tienlen-flow-scenarios-msgpack, tienlen-flow-scenarios-json; and sicbo-flow — a suite of every run since
 #                it passed three runs in a row and its self-test (owner, 2026-10-12/13) — and, by name only,
-#                sicbo-self-test: a run with either opens game 407 first, as an operator opens it; and baucua-flow — a suite
-#                of every run since it passed three staging runs in a row and its self-test (the owner's rule of 2026-10-13,
-#                as sicbo-flow's; 2026-10-17) — and, by name only, baucua-self-test: a run with either opens games 16 and 12
-#                first). A stack `--keep` left
+#                sicbo-self-test: a run with either opens game 407 first, as an operator opens it). A stack `--keep` left
 #                up is used AS IT IS — no build,
 #                no boot, its database with what earlier runs left in it — when it runs this checkout's services
 #                (verify-revision.sh: a commit that changed only the harness finds the stack of the commit before it), serves
@@ -101,11 +98,6 @@ suite_command() { # $1 = name: e2e/run.sh's arguments, one a line
     # popups, the bonus; its self-test by name only (--suites).
     sicbo-flow) printf '%s\n' sicbo-flow "$base" ;;
     sicbo-self-test) printf '%s\n' sicbo-self-test "$base" ;;
-    # Bầu Cua, both versions (games 16 and 12): two players, a round of each — the money against the rules and the books,
-    # each other's chips, a chat line, the classic room's timer, d4, leave and soi cầu. By name only until three staging
-    # passes in a row (the owner, 2026-10-13); its self-test by name only.
-    baucua-flow) printf '%s\n' baucua-flow "$base" ;;
-    baucua-self-test) printf '%s\n' baucua-self-test "$base" ;;
     *) return 1 ;;
   esac
 }
@@ -119,8 +111,6 @@ suite_signups() { # $1 = name
     taixiu-flow-* | taixiu-scenarios-* | taixiu-upgrade | tienlen-flow-*) echo 2 ;;
     sicbo-flow) echo 2 ;;
     sicbo-self-test) echo 32 ;;
-    baucua-flow) echo 2 ;;
-    baucua-self-test) echo 22 ;;
     login-flow-*) echo 1 ;;
     *) echo 0 ;;
   esac
@@ -176,7 +166,7 @@ if [ -n "$suites_wanted" ]; then
   IFS=, read -r -a wanted <<< "$suites_wanted"
   for name in "${wanted[@]}"; do
     if ! suite_command "$name" > /dev/null; then
-      echo "stage: no suite '$name' (boot-to-login taixiu-flow-msgpack taixiu-flow-json taixiu-scenarios-msgpack taixiu-scenarios-json login-flow-msgpack login-flow-json taixiu-self-test login-self-test sicbo-flow sicbo-self-test baucua-flow baucua-self-test; with --tables: tienlen-flow-msgpack tienlen-flow-json tienlen-flow-four-msgpack tienlen-flow-four-json tienlen-flow-scenarios-msgpack tienlen-flow-scenarios-json)" >&2
+      echo "stage: no suite '$name' (boot-to-login taixiu-flow-msgpack taixiu-flow-json taixiu-scenarios-msgpack taixiu-scenarios-json login-flow-msgpack login-flow-json taixiu-self-test login-self-test sicbo-flow sicbo-self-test; with --tables: tienlen-flow-msgpack tienlen-flow-json tienlen-flow-four-msgpack tienlen-flow-four-json tienlen-flow-scenarios-msgpack tienlen-flow-scenarios-json)" >&2
       exit 2
     fi
     # A stack without the card tables has no table to sit at: the suite could only fail, after a build.
@@ -186,7 +176,7 @@ if [ -n "$suites_wanted" ]; then
     fi
   done
 else
-  wanted=(boot-to-login taixiu-flow-msgpack taixiu-flow-json taixiu-scenarios-msgpack taixiu-scenarios-json login-flow-msgpack login-flow-json sicbo-flow baucua-flow)
+  wanted=(boot-to-login taixiu-flow-msgpack taixiu-flow-json taixiu-scenarios-msgpack taixiu-scenarios-json login-flow-msgpack login-flow-json sicbo-flow)
   if [ "$tables" -eq 1 ]; then wanted+=(tienlen-flow-msgpack tienlen-flow-json); fi
   if [ "$taixiu_self_test" -eq 1 ]; then wanted+=(taixiu-self-test); fi
   if [ "$self_test" -eq 1 ]; then wanted+=(login-self-test); fi
@@ -402,20 +392,6 @@ if printf '%s\n' "${wanted[@]}" | grep -qxE 'sicbo-flow|sicbo-self-test'; then
   echo "stage: game 407 (Sicbo) is open: $switch_said"
 fi
 
-# A Bầu Cua suite: games 16 (Lộc Thú) and 12 (the classic game) opened as an operator opens them, as they are in production
-# (V021 and V028 seed their switches closed). A worker that cannot open one ends the run before any suite.
-if printf '%s\n' "${wanted[@]}" | grep -qxE 'baucua-flow|baucua-self-test'; then
-  for gid in 16 12; do
-    switch_code=0
-    switch_said="$(docker exec "$project-worker-1" dotnet Platform.Worker.dll game-switch "$gid" open --by stage --note "baucua suite" 2>&1)" || switch_code=$?
-    if [ "$switch_code" -ne 0 ]; then
-      echo "stage: FAIL game $gid (Bau Cua) could not be opened: game-switch exited $switch_code (${switch_said:-it said nothing}) — no suite ran; no PASS recorded for $GIT_SHA" >&2
-      exit 1
-    fi
-    echo "stage: game $gid (Bau Cua) is open: $switch_said"
-  done
-fi
-
 suites=()
 failed=()
 # The sign-ups this run made so far (suite_signups): what the Tài Xỉu self-test is told to pace itself after. Those of
@@ -436,7 +412,6 @@ run_suite() { # $1 = name
   mapfile -t arguments < <(suite_command "$name")
   echo "stage: e2e $name"
   if [ "$name" = taixiu-self-test ] || [ "$name" = sicbo-self-test ]; then export E2E_SIGNUPS_BEFORE="$signups"; fi
-  if [ "$name" = baucua-self-test ]; then export E2E_SIGNUPS_BEFORE="$signups"; fi
   signups=$((signups + $(suite_signups "$name")))
   if bash e2e/run.sh "${arguments[@]}"; then
     suites+=("$name")

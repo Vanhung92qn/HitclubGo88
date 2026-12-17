@@ -175,8 +175,8 @@ nơi một lúc); tiền và cược của họ ẢO: không dòng DB, không s�
 ## 6. Kiểm chứng
 - Luật thuần: vét cạn 216×6 + quyết toán + đột biến (XONG, A.3).
 - Store/quyết toán: test trên PostgreSQL thật (đua song song, chết giữa chừng, gửi lại), đột biến ≤12 mã tiền mới.
-- Cổng/khung: mỗi loại khung đi thật đầu–cuối; e2e `e2e/baucua-flow` (khuôn `sicbo-flow`) với client thật, 2 người lệch tiền tới
-  từng đồng. Soát đối kháng **1 vòng** cho module tiền mới (store/quyết toán).
+- Cổng/khung: mỗi loại khung đi thật đầu–cuối; e2e (khuôn `sicbo-flow`) với client thật, 2 người lệch tiền tới
+  từng đồng — e2e của 16 và 12 bỏ ở gói dọn 2F (17/12) cùng hai bản. Soát đối kháng **1 vòng** cho module tiền mới (store/quyết toán).
 
 ## 7. Lộ trình con (sau khi duyệt thiết kế)
 B1 migration (V0xx, switch ĐÓNG, kind 7/23) → B2 store + quyết toán → B3 người lái → B4 người kể + plug-in cổng Dual (chờ hợp
@@ -276,7 +276,7 @@ số tổng hợp. Script: `analyze.py` trong scratchpad phiên (cùng chỗ t�
      `BotAudience` cho gid 12 (lớp bot, server-17). — ĐÃ LÀM (server-17 OK): số của Lộc Thú (ghế 14 tên × 14', khách 90 × độ đầy
      × 6,4'), không Racers; khách chat như Lộc Thú: bộ chat chuyển lên HỌ (`BauCuaBotChatter` / `BauCuaChatComposer`), mỗi bản một
      `BauCuaChatVoice` — 16: 200 ký tự + nguyên bộ từ; 12: 150 ký tự (ô chat của nó) + bộ từ bỏ hai câu nhắc "Lộc Thú".
-  7. `e2e/baucua-flow` (khuôn `sicbo-flow`) cho cả hai bản. — XONG (đạt 3 lần staging liên tiếp + self-test 10/10 ⇒ bộ mặc định, 17/10): `run.sh
-     baucua-flow` / `baucua-self-test` (10 đột biến, chỉ theo tên), hook `baucua-round`, `tools/test_e2e_baucua.py`.
+  7. e2e client thật (khuôn `sicbo-flow`) cho cả hai bản. — XONG 17/10 (đạt 3 lần staging liên tiếp + self-test 10 đột biến ⇒ bộ mặc định
+     của staging); bỏ ở gói dọn 2F (17/12) cùng 16 và 12.
   8. CI → lead ff + deploy → chủ dự án mở 12 (`game-switch 12 open`) → kiểm (đối soát, game-probe, log, DB).
 - **Bẫy client:** xem HOP-DONG-BAU-CUA §9 (`d4`, 1103 `b` là TỔNG, ERROR luôn có `mgs`, cửa `v:0`, 202 trong 5 s, rời rid −1).
