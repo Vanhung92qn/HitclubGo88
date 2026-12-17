@@ -199,6 +199,7 @@ LivestreamBetsAfterARefundedResultNoticeSql
 LivestreamBetsAfterTheLockNoticeSql
 CollectSunwinAndTheRulesApartAsync
 CollectJackpotNotStartedAsync
+TaiXiuRuleRoundWithoutPop
 OutboxLagWithinThreshold
 ## statements: what Npgsql sent, in order: SHA-256 of the text (12 hex), its first line
 6c20e5345ee8 SET TRANSACTION READ ONLY
@@ -396,6 +397,7 @@ c19c1bd10e28 SELECT s.game_id::bigint,
 bdcdb355cf29 SELECT r.id,
 a682192ae190 SELECT l.game_id, l.session_id, l.result_raw, l.jackpot_raw, l.is_jackpot
 e0e99f74bcc7 SELECT r.game_id, count(*)
+0f377a0e06b0 SELECT r.id, r.sid, ARRAY[r.die1, r.die2, r.die3]
 14b8dd56d3f9 SELECT count(*),
 ## names: every check, and whether it is about the running of the games (operational) or the books
 AccountKindHasItsChecks books

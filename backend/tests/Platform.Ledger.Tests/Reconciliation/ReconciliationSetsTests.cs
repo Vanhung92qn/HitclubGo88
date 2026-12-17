@@ -20,7 +20,7 @@ public sealed class ReconciliationSetsTests
         var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
 
         Assert.Equal(30, sets.CheckSets.Count);
-        Assert.Equal(8, sets.NoticeSets.Count);
+        Assert.Equal(9, sets.NoticeSets.Count);
         Assert.Equal(sets.Checks.Count, sets.Checks.Select(check => check.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(LedgerReconciler.OwnChecks, sets.Checks.Take(LedgerReconciler.OwnChecks.Length));
         Assert.Contains(ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, sets.Checks);
