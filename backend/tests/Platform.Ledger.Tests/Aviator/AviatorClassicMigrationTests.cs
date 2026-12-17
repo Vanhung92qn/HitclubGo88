@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
@@ -21,15 +22,17 @@ namespace Platform.Ledger.Tests.Aviator;
 /// "V670 widens CHECKs on tables shared with 506"): at the migration before them, Sun Phung (506) rounds of every state — settled with a
 /// hand's, an automatic and a lost bet; popped, its open bet paid at the crash by the jackpot; its crash moved in flight; laid by auto-lose;
 /// refunded; taking bets with an order waiting — and a Classic (2506) round settled. After them every row is as it was; the three CHECKs
-/// are the wider ones, validated; the versions and Classic's pool are in; and the reconciliation is clean over all of it.
+/// are the wider ones, validated; the versions and Classic's pool are in. The round taking bets is drained then, as an operator drains
+/// 506 before V735, which stops on a live round of the games it takes: voided through the store, its escrow empty, its bettors paid back
+/// their stakes. And the reconciliation is clean over all of it at the end of the stream.
 /// </summary>
 public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
 {
     private const string BeforeV670 = "20261215111000_XocDiaSevenGatesValidate";
 
     /// <summary>
-    /// The end: V733, a migration before V735, which takes Sun Phung's switch and stops on the round of 506 still taking bets that this
-    /// test holds. The reconciliation reads the tables of the migrations up to it.
+    /// V733, the newest migration before V735, where the test compares the rows and drains the round of 506 still taking bets: V735 takes
+    /// Sun Phung's switch and stops on a live round of it.
     /// </summary>
     private const string BeforeV735 = "20261221040000_RemoveGames426And415And422";
 
@@ -70,13 +73,16 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
     public async Task Rows_of_every_state_stay_and_the_checks_are_wider_and_validated()
     {
         var rows = new Dictionary<string, string>();
+        AviatorLease? lease = null;
+        long taking = 0;
+        ReconciliationReport? report = null;
         await fixture.MigrateThroughWithStoresAsync(
             BeforeV670,
             async db =>
             {
                 Assert.Equal(0L, await db.ScalarAsync<long>(
                     "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'game' AND table_name = 'aviator_version'"));
-                await SeedAsync(db);
+                (lease, taking) = await SeedAsync(db);
                 foreach (var (table, order, games) in Tables)
                 {
                     rows[table] = await RowsAsync(db, table, order, games);
@@ -118,13 +124,43 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
                     "SELECT string_agg(game_id || ':' || curve_cap || ':' || ordinary_ceiling || ':' || CASE WHEN open_bets_win_on_pop THEN 't' ELSE 'f' END, ',' ORDER BY game_id) FROM game.aviator_version"));
                 Assert.Equal("50000000|50000000|650|", await db.ScalarAsync<string>(
                     "SELECT amount || '|' || seed || '|' || contribution_bps || '|' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2506"));
-                await AssertReconcilesCleanAsync(db);
+
+                // The round of 506 taking bets, drained through the store as a host that stops drains it: frozen, then voided. Read back
+                // from the database: the round voided, its escrow empty, each bettor's main up by exactly what they staked on it.
+                var escrow = $"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.AviatorRoundEscrow} AND owner_id = {taking}";
+                Assert.Equal(20_000L, await db.ScalarAsync<long>(escrow));
+                var refunded = await db.ScalarAsync<string>(BettorsOf(taking, "a.balance + b.staked"));
+                var sunPhung = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, SunPhung, open: false, SunPhungBeforeV670);
+                Assert.True(await sunPhung.Store.FreezeForDrainAsync(lease!, taking, Ct));
+                Assert.True(await sunPhung.Store.VoidAsync(lease!, taking, Ct));
+                Assert.Equal((short)AviatorRoundStatus.Voided, await db.ScalarAsync<short>($"SELECT status FROM game.aviator_round WHERE id = {taking}"));
+                Assert.Equal(0L, await db.ScalarAsync<long>(escrow));
+                Assert.Equal(refunded, await db.ScalarAsync<string>(BettorsOf(taking, "a.balance")));
+                Assert.Equal(
+                    $"{(short)AviatorBetStatus.Refunded}:2",
+                    await db.ScalarAsync<string>($"SELECT string_agg(status || ':' || n, '|') FROM (SELECT status, count(*) AS n FROM game.aviator_bet WHERE round_id = {taking} GROUP BY 1) AS s"));
             },
-            BeforeV735);
+            BeforeV735,
+            atLatest: async db => report = await ReconcileAsync(db));
+
+        Assert.NotNull(report);
+        Assert.True(report.AccountsExamined > 0, "the reconciliation saw no ledger account");
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
     }
 
-    // Sun Phung's rounds of every state, then Classic's one.
-    private static async Task SeedAsync(TestDatabase db)
+    /// <summary>
+    /// Each bettor of <paramref name="round"/> with <paramref name="balance"/> read from their main account, "player:balance" in the players'
+    /// order; <c>b.staked</c> is what they staked on the round in all.
+    /// </summary>
+    private static string BettorsOf(long round, string balance) =>
+        $"""
+        SELECT string_agg(b.player_id || ':' || ({balance}), ',' ORDER BY b.player_id)
+          FROM (SELECT player_id, sum(stake) AS staked FROM game.aviator_bet WHERE round_id = {round} GROUP BY player_id) AS b
+          JOIN ledger.account AS a ON a.kind = {(short)AccountKind.PlayerMain} AND a.owner_id = b.player_id
+        """;
+
+    // Sun Phung's rounds of every state, then Classic's one; Sun Phung's lease and its round taking bets.
+    private static async Task<(AviatorLease Lease, long Taking)> SeedAsync(TestDatabase db)
     {
         var world = await WorldBeforeV670Async(db, SunPhung, AviatorWorld.SignUpClosed, SunPhungBeforeV670);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
@@ -178,7 +214,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await world.ShiftAsync(refunded.Id, TimeSpan.FromSeconds(60), Ct);
 
         // Taking bets, an order waiting for its take-off.
-        await world.OpenAsync(lease, Ct);
+        var taking = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(first, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(second, 1, 10_000, 200), Ct)).Refusal);
         Assert.Equal("ground", (string?)(await SetAsync(db, 250))["phase"]);
@@ -193,6 +229,7 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await classic.CrashAsync(classicLease, round.Id, Ct);
 
         await world.AssertBooksBalanceAsync();
+        return (lease, taking.Id);
     }
 
     // Past the round's crash, settled, and past its rest: the next round may open.
@@ -246,11 +283,12 @@ public sealed class AviatorClassicMigrationTests(PostgresFixture fixture)
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    private static async Task AssertReconcilesCleanAsync(TestDatabase db)
-    {
-        var log = new RecordingLogger<LedgerReconciler>();
-        var reconciler = new LedgerReconciler(db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }), log);
-        var report = await reconciler.RunAsync(Ct);
-        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
-    }
+    /// <summary>A reconciliation of the whole database, as the worker runs it. Run at the end of the stream (the fixture's atLatest).</summary>
+    private static Task<ReconciliationReport> ReconcileAsync(TestDatabase db) =>
+        new LedgerReconciler(
+                db.App,
+                new OutboxMonitor(db.App),
+                Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+                new RecordingLogger<LedgerReconciler>())
+            .RunAsync(Ct);
 }
