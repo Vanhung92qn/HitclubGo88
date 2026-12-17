@@ -25,6 +25,29 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B5: lịch sử cược và xếp hạng `vgmn_99`
+
+- **Việc gì:** tuyến C7a (`GET {bet_history_url}/?game_id=vgmn_99`) và C7c (`top/vgmn_99/{daily|weekly}/win`) có nhánh Bát Môn, theo hợp
+  đồng §10. Một dòng mỗi ván người chơi đã cược, đã quyết toán hoặc đã huỷ-hoàn, mới trước, tối đa 500 ván; ván đang chơi không bao giờ có.
+- **Tệp chính:** `Platform.Infrastructure/Games/BatMon/BatMonHistoryStore.cs` (đọc, vai runtime, mỗi câu ≤ 5 s),
+  `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.BatMonHistory.cs`; nhánh ở `SimmsJsonRest.History.cs`, `SimmsJsonRest.Ranking.cs`, đăng
+  ký ở `SimmsJsonRest.cs`.
+- **Nghiệp vụ:** `game_winlost` = trả − cược, không gồm suất hũ (suất hũ là dòng riêng). `game_your_bet` của ván đã quyết toán:
+  `{"sid", "rs": {"d": [4 ô 0..31]}, "bs": [{"eid", "b"}], "bse": [vị trí bi 0..3 dừng trên ô X2]}`; ván huỷ-hoàn: `{"sid", "pBS"}`,
+  `REFUND`. Xếp hạng: ròng > 0 của người thật (bỏ tài khoản test, tên đám đông `kind 3`, tài khoản đã đóng `status 3`), nhiều trước.
+- 🔴 **Đọc lỗi thì ném (CLAUDE.md quy tắc 20):** mỗi ván đã quyết toán được tính lại bằng `RoundRules.Settle` theo ô và X2 đã lưu. Trả
+  hoặc tổng cược khác số đã ghi thì lần đọc ném lỗi, không hiện số sai. Ván huỷ-hoàn mang `returned`, hoặc mang ô, cũng ném.
+- **Test (PostgreSQL thật):** Ledger `BatMonHistoryStoreTests` 2 bài (lịch sử, phân trang, sửa tay `returned` thì ném; bảng xếp hạng
+  theo cửa sổ thời gian, bỏ ba loại không phải người thật, bỏ ròng ≤ 0). Identity `GenBBetHistoryTests.BatMon` đi thật qua API cổng
+  hitclub: ván thắng có X2, ván huỷ-hoàn, ván đang chơi không hiện, người thứ hai thấy dòng thua của mình, xếp hạng ngày.
+  `GenBBetHistoryTests` 17/17, Api Composition 4/4 (`api.hitclub.txt` thêm đúng một dòng: `BatMonHistoryStore`; ghi ở commit riêng),
+  Architecture 109/109.
+- **Đột biến (7, đều đỏ đúng chỗ, khôi phục bằng ghi tệp mới, build `--no-incremental` xanh lại):** bỏ phép tính lại khi quyết toán
+  (`ThrowsAsync` không ném); bỏ kiểm `returned` của ván hoàn; lọc trạng thái nhận cả ván đang mở (tổng 2 → 3); bỏ lọc người thật (thêm
+  test, đám đông, tài khoản đóng); bỏ `HAVING > 0` (thêm người thua); `bse` gửi ô 0..31 thay vị trí bi; `rs.d` gửi cửa thay ô.
+- **Cạm bẫy:** tài khoản test phải có tên dạng `e2e` + 9 chữ số (`ck_player_test_account_is_harness`, V011), nên test sửa cả `username`.
+- **Hợp đồng:** §10 nói rõ `weekly` cũng trả (cùng đường C7c); §15 bỏ "V751 (validate)": bảng mới tạo rỗng, `CHECK` hiệu lực ngay.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B4: host và dây đời B
 
 - **Việc gì:** Bát Môn chạy trên socket mini đời B của Hitclub và Go88 (`["6","MiniGame","eightGatesPlugin",{…}]`, hợp đồng
@@ -47,8 +70,9 @@ Mục mới nhất ở trên cùng.
   Môn, dòng sảnh 99 khi hũ bật / tắt); Ledger `BatMonRoundReadsTests`; `WireDialectTests`, `PortalGameEndpointTests` thêm 601.
 - **Đột biến (đỏ rồi khôi phục bằng ghi tệp mới, build `--no-incremental` xanh lại):** `history_unsettled`, `lobby_ignores_pop` (đọc kho);
   `x2_in_table_while_betting` (6000 lúc cược mang X2); `lobby_row_dropped` (không truyền kho vào dòng sảnh). `result_before_payment` (người
-  kể đưa kết quả vào 6000 giữa đóng và trả) **xanh** khi làm một mình: khung `BatMonFrames.Snapshot` chỉ ghi `rs` ở pha kết quả — chốt thứ
-  hai che chốt thứ nhất; đột biến cả hai cùng lúc thì e2e đỏ (bảng của người vào lại giữa đóng và trả).
+  kể đưa kết quả vào 6000 giữa đóng và trả) **xanh** khi làm một mình: khung `BatMonFrames.Snapshot` chỉ ghi `rs` ở pha kết quả, nên
+  **chốt chính chống lộ kết quả trước khi trả là `Snapshot`** (tầng khung, mọi đường dựng 6000 đều đi qua nó); chốt ở người kể chỉ là
+  lớp thứ hai. Đột biến cả hai cùng lúc thì e2e đỏ (bảng của người vào lại giữa đóng và trả).
 - **Cạm bẫy:** trong host test, 317 chỉ tới khi chạy `StartLedgerConsumerAsync` (bên phát là consumer của worker, qua bus); test hũ phải đóng
   đăng ký (`Identity:RegistrationOpen=false`), không thì `JackpotSwitch` coi hũ tắt và 6000 không có `tJpV`; xUnit trên Microsoft.Testing
   .Platform không in output của bài xanh — đọc thứ tự đo bằng chạy thẳng `Platform.GameHost.Tests.exe -method … -showLiveOutput`.

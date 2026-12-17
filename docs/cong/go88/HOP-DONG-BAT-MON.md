@@ -363,7 +363,7 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
 | Thứ | Client | Ta |
 |---|---|---|
 | Lịch sử cược | `PopupBetHistory8Gate.showData("vgmn_99")` (EGC:1167-1184; PBH kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=10&game_id=vgmn_99`, có token (SLC:57-76) [ĐO: `numItemPerPage: 10` ở `resources/8Gates/PopupBetHistory.prefab:2045`] | Tuyến C7a thêm nhánh `vgmn_99`, dòng ở bảng dưới |
-| Xếp hạng | `GET {urlRanking}top/vgmn_99/daily/win` (PR8:24-31) ⇒ `data[].{fullname, total}`; `total` hiện ở cả hai cột (PR8:57-62) | Tuyến C7c thêm nhánh `vgmn_99`, chỉ `daily`: ròng của người thật trên các ván đã quyết toán trong ngày nghiệp vụ |
+| Xếp hạng | `GET {urlRanking}top/vgmn_99/daily/win` (PR8:24-31) ⇒ `data[].{fullname, total}`; `total` hiện ở cả hai cột (PR8:57-62) | Tuyến C7c thêm nhánh `vgmn_99`: ròng của người thật (không tài khoản test, tên đám đông, tài khoản đã đóng) trên các ván đã quyết toán trong kỳ, chỉ người ròng > 0, nhiều trước. Client chỉ hỏi `daily`; `weekly` trả theo cùng đường như mọi game C7c |
 | Luật | `PopupFAQRemote` khoá `8Gates` (EGC:1131-1149) | Profile giữ `popupFAQRemoteConfig: {}` ⇒ vá có sẵn ở PFR:102-111 hiện bảng "tải thất bại", không TypeError. Câu 14 |
 | Thống kê | Bảng từ `htr` của `6000` và kết quả từng ván (ESH; `PopupSessionHistory`) | Không REST |
 
@@ -434,7 +434,7 @@ kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` kh
 1. **Luật thuần** `Games.BatMon` (dự án mới, tầng họ; một bản ⇒ chưa có thư mục bản, CLAUDE.md §2): bi, cửa, rút 4 bánh bỏ mẫu nổ, rút
    X2 theo bảng đã duyệt, bảng trả, mẫu nổ, `AutoLose.Worst`. Bài vét cạn ra đúng các phân số mục 2.
 2. **Migration** V750 (bảng họ, AK 77, RK 39, công tắc 601 ĐÓNG, lease, `game.jackpot_pool` 601, `CHECK`, trigger chỉ khẳng định, quyền
-   cột) + V751 (validate). Thử bằng `PostgresFixture.MigrateThroughAsync` trên DB có dòng ở mọi trạng thái.
+   cột). Không cần V751 (validate): bảng mới tạo rỗng, mọi `CHECK` hiệu lực ngay, không có `NOT VALID` nào phải kiểm lại.
 3. **Kho ván**: mở, cược (khoá `request_id`), đóng (X2, cần gạt, hũ), quyết toán, huỷ-hoàn; lease theo epoch; trên PostgreSQL thật.
 4. **Host + dây đời B**: khối cắm, lịch mục 4, lệnh mục 5, khung mục 6, `317` có thể trước `6006` (mục 9, e2e ghi thứ tự), bài không
    lộ (mục 7); cắm plugin `eightGatesPlugin` → 601 ở chỗ cắm của game cổng; dòng `10000`.
