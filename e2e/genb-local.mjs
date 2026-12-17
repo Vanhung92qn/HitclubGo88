@@ -51,7 +51,11 @@
 //                       run's own admin host sets the round's result by its API (no SPA);
 //                       tamhoa-wire is genb-tamhoa-wire.mjs (no browser: a round of Tam Hoa 602, the client's vgmn_89 —
 //                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
-//                       switch opened and closed again by the script, the round's result set by the run's own admin host)
+//                       switch opened and closed again by the script, the round's result set by the run's own admin host);
+//                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
+//                       generation-B package, step B5): E2E_CARD_GID 15 or 5, alone in its run; the worker's create-bots makes
+//                       E2E_CARD_BOTS bots (default 20) before the hosts start, the game's row of game.card_bot_settings is the one the
+//                       migrator left (V764: on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
@@ -117,6 +121,7 @@ const SCRIPTS = {
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
+  cardsbots: 'genb-cards-bots.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -134,12 +139,19 @@ const CARD_GAMES = {
 };
 const cardGid = Number(process.env.E2E_CARD_GID ?? '2');
 const cardGame = CARD_GAMES[cardGid];
-const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4'];
+const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4', 'cardsbots'];
+// Bots beside one player (cardsbots): the games whose bots it sits with, alone in a run — bots would sit at another phase's table too.
+const BOTS_PHASE = phases.includes('cardsbots');
+const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? '20');
+if (BOTS_PHASE && (phases.length !== 1 || ![15, 5].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
+  console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15 or 5, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
+  process.exit(2);
+}
 // The phases that seat four players: the three others are made too.
 const FOUR_SEATS = ['cardsplaces', 'cards4'];
 const clientRole = process.env.E2E_CLIENT_ROLE ?? '';
 if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
-  || ([4, 5, 7, 8, 15, 18].includes(cardGid) && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire'))) {
+  || ([4, 5, 7, 8, 15, 18].includes(cardGid) && phases.some((p) => CARD_PHASES.includes(p) && p !== 'cardswire' && p !== 'cardsbots'))) {
   console.error(`E2E_CARD_GID is 2, 1, 11, 6, 5, 7, 4, 8, 15 or 18 (cardsplaces, cards4: 11 alone; 4, 5, 7, 8, 15, 18: cardswire alone), got ${process.env.E2E_CARD_GID}`);
   process.exit(2);
 }
@@ -221,7 +233,8 @@ const ADMIN_SITE_PORT = 18705;
 const ADMIN_PHASES = ['txmd5-admin', 'fish4'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
-const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA;
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
+  || BOTS_PHASE;
 // The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
 // portal's door.
 const FISH_PHASES = ['fish', 'fish4'];
@@ -413,7 +426,7 @@ const others = [2, 3, 4].map(() => [extraName(), extraPassword()]);
 const [[username2, password2], [username3, password3], [username4, password4]] = others;
 let switchBefore = null;
 if (TABLES) {
-  const seats = phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 || XOCDIA ? others : others.slice(0, [4, 5, 7, 8, 15, 18].includes(cardGid) ? 2 : 1);
+  const seats = BOTS_PHASE ? [] : phases.some((p) => FOUR_SEATS.includes(p)) || cardGid === 6 || XOCDIA ? others : others.slice(0, [4, 5, 7, 8, 15, 18].includes(cardGid) ? 2 : 1);
   let made2 = { status: 0 };
   for (const [i, [name, secret]] of seats.entries()) {
     if (made2.status === 0) made2 = worker('create-account', name, secret, `Genb${portal}${i + 2}`, runGame.coins, '--owner-account');
@@ -436,6 +449,14 @@ if (TABLES) {
     process.exit(1);
   }
   console.log(`ok   of the games ${books.join(', ')} the run's database has ${runGame.book}'s switch open alone`);
+}
+if (BOTS_PHASE) {
+  // The card bots' reserve, made as an operator makes it (docs/THIET-KE-BOT-GAME-BAI.md §4.4): wallets of different sums, each enough for
+  // a buy-in at the least stake; the game host reads them as it starts.
+  const bots = worker('create-bots', String(CARD_BOTS), '20000000', '50000000');
+  const counted = bots.status === 0 ? sql(DATABASE, 'SELECT count(*) FROM identity.player WHERE kind = 2') : '';
+  console.log(`${bots.status === 0 && counted === String(CARD_BOTS) ? 'ok  ' : 'FAIL'} create-bots ${CARD_BOTS}: ${counted || '-'} bots on the run's database ${(bots.stdout ?? '').trim().slice(0, 200)}`);
+  if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
@@ -673,6 +694,7 @@ for (const phase of code === 0 ? phases : []) {
       'xocdia-wire': `---- ${portal}: a round of Xóc Đĩa 2009 (gid 9) at a house room without a browser, its result set by the run's admin`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
+      cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -730,6 +752,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
+        || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
         : {}),
     },
