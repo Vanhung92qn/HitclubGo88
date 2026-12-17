@@ -64,7 +64,7 @@
 //                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
-//                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
+//                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
 //   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
 //                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001), 6 Poker (6, Sunwin's own: chips bought at the join),
 //                       5 Liêng (2005: Sunwin's rules with three full betting rounds, chips bought at the join), 7 Xì Tố (2007: no cap on

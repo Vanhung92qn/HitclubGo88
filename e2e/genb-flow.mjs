@@ -43,7 +43,7 @@
 //                     jackpot"); room 1 — 1006's url, as the game host wrote it from the Host the two tiers handed on, must be the site's
 //                     own wss origin, and the desk opens there (2001); shots tapped on the screen (the touch listener given its camera:
 //                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked. With E2E_FISH_RELEASED=1 the
-//                     listener is given nothing: the step D-CAM demands the build gave it its camera
+//                     listener is given nothing: the step D-CAM demands it aims a tap by itself (fishAim), then the shots are tapped
 //   E2E_PHASE=fish4   room 4 of Bắn Cá 2400, "Đón Lộc Thần Tiền" (Bắn Cá step P4e; HOP-DONG-BAN-CA.md §2.1, §2.2, §5.1), on the site of the
 //                     phase fish: the lobby's 1001 with jpifn, then 1012 golden and silver before 1007, its two gods' labels numbers; room 4
 //                     at a desk the run opens as the host does, its seed pinned so its first god is the golden one (fish4Phase): 2034 twice,
@@ -610,6 +610,24 @@ function installHelpers() {
       const given = this.all('gfTouchListener').filter((l) => !l._camera && cc.Camera.main);
       given.forEach((l) => { l._camera = cc.Camera.main; });
       return given.length;
+    },
+    // D-CAM as a tap meets it, for a build judged as released: each listener's own _updateTouchPos (the one reader of its camera, called
+    // by every touch with the touch's location; T224/gfTouchListener.js) handed the visible area's centre, the page giving it no camera.
+    // An unpatched build throws there ("reading 'getScreenToWorldPoint'"); a patched one aims, whichever way its patch finds the camera
+    // (the listener's own, or cc.Camera.main at use: client patch D-CAM). It only sets the aim point a tap would; it fires nothing.
+    fishAim() {
+      const name = (c) => (c && c.node ? c.node.name : null);
+      const size = cc.view.getVisibleSize();
+      const at = new cc.Vec2(size.width / 2, size.height / 2);
+      return this.all('gfTouchListener').map((l) => {
+        const seen = { node: l.node.name, active: l.enabledInHierarchy, cameraAtCall: name(l._camera), mainAtCall: name(cc.Camera.main) };
+        try {
+          l._updateTouchPos(at);
+          return { ...seen, aimed: true };
+        } catch (e) {
+          return { ...seen, aimed: false, error: String((e && e.message) || e) };
+        }
+      });
     },
     fishHistoryClose() {
       const popup = this.live('PopupJackpotHistory1999');
@@ -2427,7 +2445,9 @@ async function fishIn(browser, rec, shots) {
 
 // The desk on screen made ready as a player's is (fish, fish4): its popups (the tutorial on a first visit) closed by their own close
 // buttons, then the touch listener's camera as the build leaves it, given where it has none (D-CAM) — the taps then reach the server as
-// they will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless it has one.
+// they will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless each
+// listener aims a tap by itself (fishAim). Not judged by its _camera: the patch takes cc.Camera.main at use and leaves _camera null, and
+// at this point cc.Camera.main is set on a patched build and an unpatched one alike.
 async function fishDeskReady(page, rec) {
   await waitFor(page, () => ({ ok: window.__genb.fish().desk }), null, 60_000, 'the desk\'s layer');
   await page.waitForTimeout(3_000);
@@ -2440,8 +2460,9 @@ async function fishDeskReady(page, rec) {
   }
   const camera = await page.evaluate(() => window.__genb.fishCamera());
   if (FISH_RELEASED) {
-    rec.step('D-CAM: the desk\'s touch listener has a camera, as the build gives it (the page gives none)',
-      camera.listeners.length > 0 && camera.listeners.every((l) => l.active && l.camera !== null), { camera });
+    const aims = await page.evaluate(() => window.__genb.fishAim());
+    rec.step('D-CAM: the desk\'s touch listener aims a tap by itself, the page giving it no camera',
+      aims.length > 0 && aims.every((a) => a.active && a.aimed), { aims, camera });
   }
   const cameraGiven = FISH_RELEASED ? 0 : await page.evaluate(() => window.__genb.fishCameraGive());
   return { popupsClosed, camera, cameraGiven };
