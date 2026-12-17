@@ -1,6 +1,6 @@
 # Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 601)
 
-Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-18), câu trả lời ở mục 16. Bảng
+Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-17), câu trả lời ở mục 16. Bảng
 X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: đang làm (mục 15).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng trả và ô X2 (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·

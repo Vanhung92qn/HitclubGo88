@@ -25,7 +25,104 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
-## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `69f68988b` (gói `atLatest` + đồng hồ test của Catte), gửi gộp
+
+## 2026-12-17 — Bát Môn 601: sửa 5 điểm soát của lead (gộp `c92ed6eaa` đang giữ); Keno 2415 cùng lỗ điểm 2; rebase một lần lên `be165eba2` (2F)
+
+- **Bối cảnh:** lead soát độc lập `c92ed6eaa`. Không thấy chỗ nào in, mất hay nhân đôi xu, nhưng giữ gộp tới khi sửa xong 5 điểm.
+  V750/V752 chưa lên production nên sửa thẳng hai tệp đó, không thêm migration.
+- **Điểm 1, chốt chia hũ theo cửa (mức vừa):** thêm `BatMonPopSharedEveryWalletOnItsGate` (books).
+  - Cách làm: chép `BauCuaPopWalletsSql`, nối `game.batmon_bet` theo `p.gate`. Hai phía so bằng `FULL JOIN`.
+  - Vì sao hai phép hũ chung không bắt được: `JackpotPopSharedAsItsAmountSays` tính phần của mỗi suất theo tổng `stake` của CHÍNH các suất,
+    còn `JackpotPopPaidItsRealPlayers` chỉ so tiền đã trả với suất. Bỏ một người khỏi `jackpot_share` rồi dồn phần của người đó cho người
+    còn lại thì cả hai phép đều khớp.
+- **Điểm 2, `RoundPaidSql` chỉ kiểm một chiều:** thêm nhánh ngược (`UNION ALL`).
+  - Luật: mỗi bút toán của một giao dịch RK 39 tạo trong cửa sổ phải nằm ở một trong ba chỗ: tài khoản main của người có vị thế trong
+    đúng ván đó; ký quỹ của chính ván đó; `HouseCapital`. Giao dịch trỏ tới ván không tồn tại cũng bị báo.
+  - Mỗi giao dịch sai ra một dòng, subject là ván.
+  - Keno 2415 (commit riêng): thêm đúng nhánh ngược này. Nhánh ngược chỉ đọc giao dịch trong cửa sổ; nửa xuôi giữ nguyên (xem "Để lại").
+- **Điểm 3, narrator lộ hũ đã nổ sau khi khởi động lại giữa ván:**
+  - Thêm `IBatMonRoundStore.ReadShownPoolAsync`. Cùng SQL che số của `ReadLobbyPoolAsync`, nhưng không lọc theo công tắc game.
+  - Narrator dùng nó ở cả ba chỗ đọc hũ: chưa có ván, ván mới, đã trả. Bỏ tham số `JackpotStore` của narrator.
+  - Giữ nguyên thứ tự trả suất hũ trước giao dịch quyết toán (thiết kế chung).
+- **Điểm 4, `admin_ask_batmon_jackpot`:**
+  - Thêm `FOR SHARE OF r` và `GRANT UPDATE (counter) … TO jackpot_asker`.
+  - Vì sao cần quyền UPDATE: `FOR SHARE` đòi quyền UPDATE trên ít nhất một cột. Chọn `counter` vì không UPDATE nào đổi được nó (GAM02),
+    và một UPDATE chỉ chạm nó không phải là chuyển trạng thái (GAM01).
+  - Công tắc hũ là cấu hình nên SQL không đọc được. Chặn ở `JackpotPopAdmin` (`:124-133`) trước khi gọi hàm; đã ghi chú ở đầu V752.
+  - Bài có sẵn `BatMonLeverEndpointTests.The_shells_jackpot_pop_takes_a_gate_0_to_7_and_is_refused_while_the_switch_is_off` được
+    đột biến để chứng minh nó đỏ khi bỏ chặn.
+- **Điểm 5, chi phí đối soát:**
+  - `RecentRounds` gồm: ván sống (`uq_batmon_round_live`); ván quyết toán hay huỷ-hoàn trong cửa sổ `HouseFundWindowOpens`
+    (`ix_batmon_round_settled` và `ix_batmon_round_voided`, index thứ hai mới trong V750); ván được một giao dịch RK 39 trong cửa sổ trỏ tới.
+  - Ba chốt chỉ đọc `RecentRounds`: `PositionsSql`, nửa xuôi `RoundPaidSql`, chốt hũ mới.
+  - Chốt quyết toán lại: trước đọc ván mọi game trong 2 ngày, nay chỉ đọc ván quyết toán trong cửa sổ, có `game_id`.
+  - `EndedRoundEscrowSql` để đọc hết. Ký quỹ là tài khoản: giao dịch nào cũng chạm được, bất kể tham chiếu. Chỉ số dư của ký quỹ cho biết
+    điều đó, nên không thể dựa vào cửa sổ của giao dịch RK 39.
+- Ảnh chụp lượt đối soát (`ReconciliationSnapshot`) ghi lại: 3 câu lệnh đổi, 1 câu mới, thêm tên chốt mới.
+- 🔴 **Cạm bẫy:**
+  - Lần đầu, bài "ván không tồn tại" lấy tiền từ main của người thắng. Đột biến bỏ `r.id IS NULL` vẫn XANH, vì bút toán main đã bị mệnh đề
+    "không có vị thế" bắt. Bài sửa thành: chuyển tiền nhà cái vào ký quỹ của ván không tồn tại. Không chốt nào khác đọc ký quỹ đó.
+    Keno làm cùng cách.
+  - Lần đầu, đột biến bỏ `FOR SHARE` cũng XANH với bài "lệnh đóng chờ ask đang chạy": lệnh đóng chờ dù không có `FOR SHARE`, vì
+    INSERT `jackpot_pop` (khoá ngoại tới `jackpot_pool`) giữ khoá KEY SHARE trên dòng hũ mà lệnh đóng xin `FOR UPDATE`. Thêm bài chiều
+    ngược: lệnh đóng đang chạy (đã UPDATE ván, giữ hũ), ask tới sau phải chờ rồi bị từ chối "closed", 0 suất nổ. Bài đầu giữ lại, ghi rõ
+    nó chờ hai khoá.
+  - Ảnh chụp là MÃ NGUỒN C# (`ReconciliationSnapshot.Text`): ghi xong phải build lại rồi mới chạy lại bài.
+- **Rebase một lần lên `be165eba2` (2F)**, theo lệ mới của lead: làn game chỉ rebase ngay trước khi gửi gộp. HEAD cũ giữ ở ref
+  `backup/batmon-pre-2f` (`27f7a9859`).
+  - `GameSwitchTests.BaseStreamSwitches` 46 → 47. 46 của main đã gồm Catte 603; thêm công tắc 601 của V750.
+  - `LiveMigrationTests`: BatMon (V750), BatMonAdmin (V752) sau RemoveLiveGames305306325329 (V736), trước CatteTable (V760).
+  - `JackpotPopCommand.Askers`: danh sách của main sau 2F (đã bỏ Bầu Cua 16/12, Xóc Đĩa, Aviator 506), thêm Bát Môn.
+    `WorkerJackpotPopTests` giờ đòi có 2012 thay cho 16.
+  - Golden `gamehost.hitclub*`: bỏ commit golden cũ (ghi trên `209e30230`), ghi lại trên nền mới trong commit riêng. Golden Sunwin, API,
+    worker không đổi byte. Ảnh chụp đối soát không phải ghi lại.
+  - `HOP-DONG-BAT-MON.md`: ngày phiếu 2026-12-18 → 2026-12-17 (lead ghi nhầm ngày duyệt). Thân commit của làn không có ngày sai.
+
+**Bảng đột biến** (mỗi phép làm trên build `--no-incremental`, khôi phục bằng ghi tệp mới; hai phép bỏ `r.id IS NULL` và bỏ `FOR SHARE`
+chạy lại trên nền `be165eba2`, vẫn đỏ):
+
+| Điểm | Đột biến | Bài đỏ |
+|---|---|---|
+| 1 | Kho bỏ ví thứ hai khỏi suất hũ (`BatMonRoundStore`) | `A_pop_that_left_a_bettor_on_its_gate_out_of_its_shares_is_reported` (lượt sạch đầu bài) |
+| 1 | Chốt hũ dùng `RIGHT JOIN` (chỉ đọc suất) | `A_pop_that_left_a_bettor_on_its_gate_out_of_its_shares_is_reported` |
+| 2 | Tắt nhánh ngược | 3 bài: người ngoài ván, ký quỹ ván khác, ván không tồn tại |
+| 2 | Main nào cũng được | `A_round_transaction_paying_someone_with_no_position_in_the_round_is_reported` |
+| 2 | Ký quỹ nào cũng được | `A_round_transaction_moving_another_rounds_escrow_is_reported` |
+| 2 | Ván không tồn tại cho qua (bỏ `r.id IS NULL`) | `A_round_transaction_naming_no_round_is_reported` (sau khi sửa bài, xem cạm bẫy) |
+| 2 Keno | Tắt nhánh ngược | 3 bài: người ngoài ván, ký quỹ ván khác, ván không tồn tại |
+| 2 Keno | Main nào cũng được | `A_round_transaction_paying_someone_with_no_position_in_the_round_is_reported` |
+| 2 Keno | Ký quỹ nào cũng được | `A_round_transaction_moving_another_rounds_escrow_is_reported` |
+| 2 Keno | Ván không tồn tại cho qua | `A_round_transaction_naming_no_round_is_reported` |
+| 2 Keno | Nhánh ngược bỏ cửa sổ | `A_round_transaction_older_than_the_window_is_not_read_the_other_way` |
+| 3 | Narrator đọc hũ thô (`JackpotStore`) | GameHost `A_bat_mon_narrator_started_between_a_pops_close_and_its_payment_shows_what_it_popped` |
+| 3 | `ReadShownPoolAsync` lọc theo công tắc game | `A_pop_is_in_the_jackpot_history_only_once_its_round_is_settled_and_the_lobby_shows_what_it_popped_until_then` |
+| 4 | Bỏ `FOR SHARE OF r` | `An_admins_ask_that_comes_while_a_close_is_in_flight_waits_for_it_and_is_refused` (xem cạm bẫy) |
+| 4 | `JackpotPopAdmin` không đọc công tắc | `The_shells_jackpot_pop_takes_a_gate_0_to_7_and_is_refused_while_the_switch_is_off` |
+| 5 | Bỏ cửa sổ của ván đã quyết toán | `A_round_that_ended_before_the_window_is_read_again_once_its_money_moves` |
+| 5 | Giao dịch RK 39 trong cửa sổ không kéo ván cũ về | `A_round_that_ended_before_the_window_is_read_again_once_its_money_moves` |
+| 5 | Quyết toán lại với `game_id = 0` | 3 bài trả sai (bánh xe, X2, cửa của cược) |
+
+**Chạy** trên nền `be165eba2` (build `--no-incremental`, 0 cảnh báo; e2e `batmon-wire` chưa chạy lại):
+
+| Bộ | Kết quả |
+|---|---|
+| `Games.BatMon.Tests` | 38/38 |
+| Architecture | 115/115 |
+| GameHost `*BatMon*` `*Composition*` `*GenerationB*` `*WireDialect*` `*PortalGame*` | 152/152 |
+| GameHost `*bat_mon*` (`SocketGatewayTests`) | 7/7 |
+| Api, đủ bộ | 154/154 |
+| Admin, đủ bộ | 93/93 |
+| Identity, đủ bộ | 972/972 |
+| Ledger, đủ bộ | 3043/3049, 5 bỏ qua (đo hiệu năng). 1 đỏ: `LobbyAutoMailTests.A_big_win…`, bài chập chờn có sẵn trên main; chạy lại riêng 3/3 xanh |
+
+**Để lại:**
+
+| Việc | Vì sao |
+|---|---|
+| Đưa 601 vào nén P7b (`compact_rounds`) | Bảng ván, cược, vị thế lớn dần. `EndedRoundEscrowSql` đọc mọi ván đã xong (mỗi ván một lần tra theo kind + owner) |
+| Keno 2415: `PositionsSql`, nửa xuôi `RoundPaidSql`, quyết toán lại 2 ngày không có `game_id` | Cùng hình điểm 5. Lead chỉ giao sửa điểm 2 ở Keno |
+| Hàm ask của admin không `FOR SHARE`: còn mã gọi là Tài Xỉu V577, Bầu Cua V047, Xóc Đĩa V091, Rồng Hổ V270, Roulette V193; còn trong DB nhưng không còn mã gọi là Sun Rồng V233, Keno V243, Kỳ Lân V293 | Cùng hình điểm 4, ngoài làn này; đã báo lead, chưa sửa |
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `1e3ba8c4a` (gói `atLatest`, đồng hồ test, Catte 603), gửi gộp
 
 - **Rebase:** hai lần. Lần đầu lên `69f68988b` (gói `atLatest` + đồng hồ test của Catte); khi đang gửi gộp thì Catte 603 vào main, rebase
