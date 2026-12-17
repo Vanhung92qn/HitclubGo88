@@ -1,0 +1,60 @@
+namespace Platform.Infrastructure.Games.BatMon;
+
+/// <summary>
+/// What Bát Môn's driver, its narrator and its REST ask of the database; <see cref="BatMonRoundStore"/> is the one implementation. The game
+/// is <see cref="global::Games.BatMon.BatMonGame.GameId"/>.
+/// </summary>
+public interface IBatMonRoundStore
+{
+    Task<BatMonLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken);
+
+    Task<bool> RenewLeaseAsync(BatMonLease lease, TimeSpan lifetime, CancellationToken cancellationToken);
+
+    Task<bool> OfferLeaseAsync(BatMonLease lease, CancellationToken cancellationToken);
+
+    Task<BatMonStanding> ReadStandingAsync(CancellationToken cancellationToken);
+
+    /// <summary>The game's newest round, whatever its status; null before the first.</summary>
+    Task<BatMonRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken);
+
+    /// <summary>A round of the game by its id; null when it is not one.</summary>
+    Task<BatMonRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken);
+
+    Task<BatMonRoundRecord?> OpenAsync(BatMonLease lease, CancellationToken cancellationToken);
+
+    Task<BatMonClose> CloseAsync(BatMonLease lease, long roundId, CancellationToken cancellationToken);
+
+    Task<bool> FreezeForVoidAsync(BatMonLease lease, long roundId, CancellationToken cancellationToken);
+
+    Task<bool> FreezeMissedCloseAsync(BatMonLease lease, long roundId, CancellationToken cancellationToken);
+
+    Task<bool> SettleAsync(BatMonLease lease, long roundId, CancellationToken cancellationToken);
+
+    Task<bool> VoidAsync(BatMonLease lease, long roundId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes one request: the client's <c>6002</c> or <c>6010</c>, a first attempt. Resend one whose outcome was not known by
+    /// <see cref="PlaceBetAgainAsync"/>, under the same request id — never by this, whose look before the ledger cannot see a request still
+    /// committing.
+    /// </summary>
+    Task<BatMonBetOutcome> PlaceBetAsync(BatMonBetRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends a request again under the id of an attempt whose outcome was not known (CLAUDE.md rule 10). Nothing is looked at before the
+    /// ledger: it claims the request's key first — it waits for the first attempt while that one may still commit, then answers the bets it
+    /// took (<see cref="BatMonBetVerdict.AlreadyTaken"/>), or decides the request afresh under the round's lock. A refusal from here is the truth.
+    /// </summary>
+    Task<BatMonBetOutcome> PlaceBetAgainAsync(BatMonBetRequest request, CancellationToken cancellationToken);
+
+    /// <summary>What <paramref name="playerId"/> holds on each of the eight gates of the round (zeros when nothing).</summary>
+    Task<IReadOnlyList<long>> ReadHoldingAsync(long roundId, long playerId, CancellationToken cancellationToken);
+
+    /// <summary>What the whole table holds on each of the eight gates of the round, and how many players bet in it.</summary>
+    Task<(IReadOnlyList<long> Gates, int Players)> ReadTableAsync(long roundId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What each player of a settled round got back (the stake included, the jackpot's share not), and each one's share of the round's pop
+    /// paid to its wallet: the narrator's <c>6006 p.wm</c> is their sum (the lead, 2026-12-17, question 6).
+    /// </summary>
+    Task<IReadOnlyDictionary<long, long>> ReadReturnsAsync(long roundId, CancellationToken cancellationToken);
+}
