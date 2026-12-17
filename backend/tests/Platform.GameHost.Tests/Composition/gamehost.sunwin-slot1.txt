@@ -42,6 +42,7 @@ Platform.GameHost.CardBots.ICardBotGame #9: Singleton type Platform.GameHost.Gam
 Platform.GameHost.CardBots.ICardBotGame #10: Singleton instance Platform.GameHost.Games.XiTo.XiToBotGame game 7
 Platform.GameHost.CardBots.ICardBotGame #11: Singleton instance Platform.GameHost.Games.XiTo.XiToBotGame game 2007
 Platform.GameHost.CardBots.ICardBotGame #12: Singleton instance Platform.GameHost.Games.Catte.CatteBotGame game 603
+Platform.GameHost.CardBots.ICardBotGame #13: Singleton instance Platform.GameHost.Games.CaoRua.CaoRuaBotGame game 604
 Platform.GameHost.Games.Aviator.AviatorDriver [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorDriver
 Platform.GameHost.Games.Aviator.AviatorInstruments #0: Singleton type Platform.GameHost.Games.Aviator.AviatorInstruments
 Platform.GameHost.Games.Aviator.AviatorMetrics [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorMetrics
@@ -314,6 +315,7 @@ Platform.GameHost.Tables.ITableGame #11: Singleton instance Platform.GameHost.Ga
 Platform.GameHost.Tables.ITableGame #12: Singleton instance Platform.GameHost.Games.XiTo.XiToGame game 7
 Platform.GameHost.Tables.ITableGame #13: Singleton instance Platform.GameHost.Games.XiTo.XiToGame game 2007
 Platform.GameHost.Tables.ITableGame #14: Singleton instance Platform.GameHost.Games.Catte.CatteGame game 603
+Platform.GameHost.Tables.ITableGame #15: Singleton instance Platform.GameHost.Games.CaoRua.CaoRuaGame game 604
 Platform.GameHost.Tables.RegistryWriter #0: Singleton factory Platform.GameHost.Games.CardTableHosting -> Platform.GameHost.Tables.RegistryWriter
 Platform.GameHost.Tables.RoundIdPool #0: Singleton factory Platform.GameHost.Games.CardTableHosting -> Platform.GameHost.Tables.RoundIdPool
 Platform.GameHost.Tables.TableClock #0: Singleton type Platform.GameHost.Tables.TableClock
@@ -565,6 +567,7 @@ ITableGame #11: Platform.GameHost.Games.Poker.PokerGame game 6
 ITableGame #12: Platform.GameHost.Games.XiTo.XiToGame game 7
 ITableGame #13: Platform.GameHost.Games.XiTo.XiToGame game 2007
 ITableGame #14: Platform.GameHost.Games.Catte.CatteGame game 603
+ITableGame #15: Platform.GameHost.Games.CaoRua.CaoRuaGame game 604
 ICardBotGame #0: Platform.GameHost.Games.TienLen.TienLenBotGame game 1
 ICardBotGame #1: Platform.GameHost.Games.SamLoc.SamLocBotGame game 2
 ICardBotGame #2: Platform.GameHost.Games.SamLoc.SamLocBotGame game 2002
@@ -578,6 +581,7 @@ ICardBotGame #9: Platform.GameHost.Games.Poker.PokerBotGame game 6
 ICardBotGame #10: Platform.GameHost.Games.XiTo.XiToBotGame game 7
 ICardBotGame #11: Platform.GameHost.Games.XiTo.XiToBotGame game 2007
 ICardBotGame #12: Platform.GameHost.Games.Catte.CatteBotGame game 603
+ICardBotGame #13: Platform.GameHost.Games.CaoRua.CaoRuaBotGame game 604
 ICc30Game #0: Platform.GameHost.Games.Sicbo.SicboGame game 407 service 3979
 ICc30Game #1: Platform.GameHost.Games.Baccarat.BaccaratGame game 420 service 3971
 IHouseRoomGame #0: Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsGame game 2012
