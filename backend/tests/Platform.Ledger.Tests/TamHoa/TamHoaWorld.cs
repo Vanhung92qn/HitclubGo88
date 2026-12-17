@@ -157,10 +157,30 @@ internal sealed class TamHoaWorld
 
     public async Task<TamHoaBetOutcome> TakeAsync(long roundId, TestPlayer player, CancellationToken cancellationToken, params (int Gate, long Amount)[] stakes)
     {
+        await KeepTakingAsync(roundId, cancellationToken);
         var outcome = await Store.PlaceBetAsync(Request(roundId, player, stakes), cancellationToken);
-        Assert.Equal(TamHoaBetVerdict.Taken, outcome.Verdict);
+        // The refusal with the verdict: a bet refused while a test sets its rounds up says why.
+        Assert.Equal((TamHoaBetVerdict.Taken, (BetRefusal?)null), (outcome.Verdict, outcome.Refusal));
         return outcome;
     }
+
+    /// <summary>
+    /// A round taking bets with less than 5 s of them left on the database's clock moves forward whole — its four instants, the schedule's spans
+    /// kept — so it opened a second ago: a bet a test needs taken never races the round's 10 s. Under the whole Ledger suite a round once spent
+    /// them between its open and its second bet (BettingClosed). The bets already in keep their times: no check reads them against the round's.
+    /// </summary>
+    private Task KeepTakingAsync(long roundId, CancellationToken cancellationToken) =>
+        AsOwnerAsync(
+            """
+            UPDATE game.tamhoa_round AS r
+               SET opens_at = r.opens_at + moved.by, closes_at = r.closes_at + moved.by,
+                   settles_at = r.settles_at + moved.by, ends_at = r.ends_at + moved.by
+              FROM (SELECT clock_timestamp() - interval '1 second' - opens_at AS by FROM game.tamhoa_round WHERE id = $1) AS moved
+             WHERE r.id = $1 AND r.status = 1 AND r.closes_at < clock_timestamp() + interval '5 seconds' AND moved.by > interval '0'
+            """,
+            [Bigint(roundId)],
+            expected: null,
+            cancellationToken);
 
     public Task<long> BalanceAsync(AccountId account, CancellationToken cancellationToken = default) =>
         Db.Ledger.GetBalanceAsync(account, cancellationToken);
