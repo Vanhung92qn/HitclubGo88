@@ -26,32 +26,52 @@ Mục mới nhất ở trên cùng.
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `69f68988b` (gói `atLatest` + đồng hồ test của Catte), gửi gộp
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): rebase lên main `1e3ba8c4a` (gói `atLatest`, đồng hồ test, Catte 603), gửi gộp
 
-- **Rebase:** chỉ NHAT-KY xung đột (hai bên cùng thêm mục ở đầu). Giữ cả hai, mục Bát Môn ở trên. Golden không đổi: hai gói mới trên main
-  chỉ đổi test. `GameSwitchTests.BaseStreamSwitches` vẫn **52** (51 của main + 601).
-- **Năm bài migration của làn dọn giờ xanh khi có bộ BatMon:** đối soát chạy ở cuối luồng (`atLatest`), qua V750–V752.
+- **Rebase:** hai lần. Lần đầu lên `69f68988b` (gói `atLatest` + đồng hồ test của Catte); khi đang gửi gộp thì Catte 603 vào main, rebase
+  lần hai lên `1e3ba8c4a`. Xung đột đều là hai game cùng thêm dòng ở một chỗ:
+  - `Platform.slnx`, `DependencyRulesTests`, `GameRulesPurityTests`, `THUAT-NGU`: giữ cả hai, Catte trước.
+  - `docs/cong/README.md` (bảng mã game): 601 xếp trước 603. Commit đổi mã 5001 → 601 thay đúng dòng Bát Môn trong khối của Catte.
+  - `LiveMigrationTests`: `BatMon`, `BatMonAdmin` (V750, V752; mốc `20261222010000`, `…020000`) xếp TRƯỚC `CatteTable` (V760,
+    `20261222100000`) theo mốc EF, ở cả sáu danh sách. Hằng `BatMonAdmin` đặt trước `CatteTable`.
+  - `e2e/genb-local.mjs`: điều kiện bật admin host gồm cả Catte (`[6, 18]` ở `cardswire`) lẫn `BATMON`.
+  - NHAT-KY: mục Bát Môn ở trên.
+- 🔴 **Bẫy hằng đếm lặp lại** (mục 2D đã ghi): Catte và Bát Môn cùng đặt `GameSwitchTests.BaseStreamSwitches = 52`. Hai bên giống nhau
+  nên git gộp IM LẶNG ra 52; đúng là **53** (51 + 601 + 603), sửa tay. Commit `a451c9317` cũ ghi "52 switches" trong lời commit; nội
+  dung sau rebase là 53.
+- **Lần rebase đầu hỏng một bước, đã làm lại:** bước giải `docs/cong/README.md` ở commit đổi mã báo lỗi, nhưng chuỗi lệnh vẫn `git add` rồi
+  `--continue`, nên commit đó mang dấu xung đột. Đã `git rebase --abort` về `8ecec267a` rồi rebase lại. Từ đó trở đi chỉ `git add` +
+  `--continue` khi không còn dấu `<<<<<<<` / `=======` / `>>>>>>>` ở mọi tệp đang xung đột. Kiểm cuối: `git grep` không thấy dấu nào.
+- `CardTableSchemaTests` đã có AK 77 từ B2. `tools/doc_refs.py`: OK, 53 game trong danh mục ↔ 53 công tắc trong migration.
+- **Golden:** ghi lại cả tám tệp (GameHost `gamehost.{hitclub,sunwin}{,-slot1}`, Api `api.*`, `worker.*`) bằng `HOST_COMPOSITION_RECORD`
+  trên build `--no-incremental`.
+  - Kết quả: không đổi byte nào, nên không có commit golden. Git đã gộp đúng golden của hai game.
+  - Bản ghi có thấy dữ liệu: `gamehost.hitclub.txt` có 27 dòng BatMon; `gamehost.*-slot1.txt` mỗi tệp có 4 dòng Catte (Catte ở host bàn bài).
 - **Chạy sau rebase** (build `--no-incremental`, 0 cảnh báo):
 
   | Bộ | Kết quả |
   |---|---|
-  | Ledger `RetiredGames`, `RemoveSlotGames`, `RemoveLiveGames`, `LiveMigration`, `GameSwitch` | 81/81 |
+  | Ledger `RetiredGames`, `RemoveSlotGames`, `RemoveLiveGames`, `LiveMigration`, `GameSwitch`, `CardTableSchema` | 94/94 |
   | `Games.BatMon.Tests` | 38/38 |
-  | GameHost `*BatMon*` `*Composition*` `*GenerationB*` `*WireDialect*` `*PortalGame*` | 151/151 |
-  | Ledger, đủ bộ | 3077/3084, 5 bỏ qua, 2 đỏ: `AviatorClassicMigrationTests` (đỏ sẵn trên main, 2F sửa), `LobbyAutoMailTests.A_big_win…` (dưới) |
+  | GameHost `*BatMon*` `*Composition*` `*GenerationB*` `*WireDialect*` `*PortalGame*` | 152/152 |
+  | Ledger, đủ bộ | 3076/3084, 5 bỏ qua, 3 đỏ, đều đỏ cả trên main (dưới) |
   | Identity | 982/982 |
-  | Admin | 91/91 |
+  | Admin | 93/93 |
   | Api | 154/154 |
-  | Architecture | 109/109 |
+  | Architecture | 115/115 |
+  | e2e `batmon-wire` (`genb-local`, khoá 18699) | PASS Go88, PASS Hitclub; đối soát của worker sạch (26 tài khoản, 4 giao dịch); công tắc 601 đóng lại |
 
-- **`LobbyAutoMailTests.A_big_win…` đỏ chập chờn cả trên main, chạy riêng:**
-  - Chạy riêng lớp 5 lần mỗi bên: main `69f68988b` đỏ 2/5, nhánh này 1/5. Cùng một chỗ đỏ: `LobbyAutoMailTests.cs:143`,
-    `Assert.Single` trên `GameHistory.ReadRoundsAsync(tai.Id, since, time.GetUtcNow())` ra rỗng.
-  - Nhánh này không đổi `GameHistory.cs` hay tệp nào của thư tự động sảnh (diff với main rỗng).
-  - [SUY] Mốc `time` của bài lấy từ đồng hồ máy (`new FakeTimeProvider(DateTimeOffset.UtcNow)`), còn giờ của ván lấy từ đồng hồ DB.
-    Đồng hồ container lệch thì ván rơi ra ngoài khoảng `[since, now]`. Mục 2G đã ghi Docker lệch ~1,5 s.
-  - Mục 2G ghi bài này "chỉ đỏ ở lần chạy trọn", và lần chạy trên nhánh `test/migrate-at-latest` xanh 3/3. Cả hai là may.
-- **e2e không chạy lại.** Từ lần chạy trước (PASS hai cổng) tới giờ chỉ có: mã test của main, và việc tách danh sách asker của lệnh worker
-  `jackpot-pop` (e2e không đi qua lệnh này).
+- **Ba bài đỏ ở Ledger đủ bộ, đều có sẵn trên main:**
+  - `AviatorClassicMigrationTests`: công tắc 13, 2F đang sửa.
+  - `LobbyAutoMailTests.A_big_win…` (`:143`, `Assert.Single` rỗng). Chạy riêng 5 lần mỗi bên: main `69f68988b` đỏ 2/5, nhánh 1/5.
+    - [SUY] Mốc `time` của bài lấy từ đồng hồ máy (`new FakeTimeProvider(DateTimeOffset.UtcNow)`), còn giờ của ván lấy từ đồng hồ DB.
+      Container lệch giờ thì ván rơi ra ngoài `[since, now]`.
+    - Nhánh không đổi `GameHistory.cs` hay tệp nào của thư tự động.
+  - `RouletteCancelTests.A_close_that_comes_during_a_cancel_waits_for_it…`, lời đỏ "The close did not wait for the cancel."
+    - Chạy riêng lớp: main `69f68988b` đỏ 1/4, nhánh 2/3. Cùng bài, cùng lời.
+    - Từ `69f68988b` tới `1e3ba8c4a`, Catte không đổi gì ở sổ cái hay Roulette. Nhánh này chỉ thêm 5 dòng enum ở `LedgerPrimitives.cs`
+      (AK 77, RK 39).
+  - Lần chạy trên nhánh `test/migrate-at-latest` xanh 3/3 ở `LobbyAutoMailTests` là may.
 
 ## 2026-12-17 — Bát Môn: bài hẹp "worker `jackpot-pop` phục vụ 601" (nhánh `game/batmon`, mục 5 lead)
 
