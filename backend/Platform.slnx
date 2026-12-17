@@ -31,6 +31,7 @@
     <Project Path="src/Games.XiDach/Games.XiDach.csproj" />
     <Project Path="src/Games.BanCa/Games.BanCa.csproj" />
     <Project Path="src/Games.Volta/Games.Volta.csproj" />
+    <Project Path="src/Games.CaoRua/Games.CaoRua.csproj" />
     <Project Path="src/Games.Catte/Games.Catte.csproj" />
     <Project Path="src/Games.BatMon/Games.BatMon.csproj" />
   </Folder>
@@ -64,6 +65,7 @@
     <Project Path="tests/Games.XiDach.Tests/Games.XiDach.Tests.csproj" />
     <Project Path="tests/Games.BanCa.Tests/Games.BanCa.Tests.csproj" />
     <Project Path="tests/Games.Volta.Tests/Games.Volta.Tests.csproj" />
+    <Project Path="tests/Games.CaoRua.Tests/Games.CaoRua.Tests.csproj" />
     <Project Path="tests/Games.Catte.Tests/Games.Catte.Tests.csproj" />
     <Project Path="tests/Games.BatMon.Tests/Games.BatMon.Tests.csproj" />
   </Folder>
