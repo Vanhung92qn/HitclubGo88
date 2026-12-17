@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Protocol.BatMon;
@@ -11,7 +12,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>History (C7a): its popup asks <c>GET {bet_history_url}/?from=&amp;size=10&amp;game_id=vgmn_99</c> (EGC:1167-1184, SLC:57-76) — one
 /// row a round the player bet in, settled or refunded, newest first. Its cell parses <c>game_your_bet</c> when it is valid JSON
 /// (T058/ItemBetHistory8Gate.ts:50-73): the four balls, the stakes of the eight gates, the X2 balls.</item>
-/// <item>Ranking (C7c): <c>top/vgmn_99/daily/win</c> (PR8:24-31), the real players' net winnings of the rounds settled in the period.</item>
+/// <item>Ranking (C7c): <c>top/vgmn_99/daily/win</c> (PR8:24-31), the real players' net winnings of the rounds settled in the period, each
+/// row <c>{fullname, total}</c> as its popup reads them (PR8:56-62) — not the other games' <see cref="TopRow"/>.</item>
 /// </list>
 /// </summary>
 internal static partial class SimmsJsonRest
@@ -61,6 +63,24 @@ internal static partial class SimmsJsonRest
         services.AddSingleton(provider => new BatMonHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
 
     /// <summary>The "Tổng thắng" board of 99: the real players' net winnings of the rounds of 601 settled in [<paramref name="from"/>, <paramref name="until"/>).</summary>
-    private static async Task<TopReply> BatMonWinnersAsync(BatMonHistoryStore store, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
-        new(Ok, OkCode, "", [.. (await store.ReadTopWinnersAsync(from, until, RankingMostRows, ct)).Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))]);
+    private static async Task<BatMonTopReply> BatMonWinnersAsync(BatMonHistoryStore store, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
+        new(Ok, OkCode, "", [.. (await store.ReadTopWinnersAsync(from, until, RankingMostRows, ct)).Select(winner => new BatMonTopRow(winner.DisplayName, winner.Net))]);
 }
+
+/// <summary>Bát Môn's ranking reply: <see cref="TopReply"/>'s envelope, its rows <see cref="BatMonTopRow"/> (PR8:32-36 reads <c>data</c>).</summary>
+internal sealed record BatMonTopReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<BatMonTopRow> Data);
+
+/// <summary>
+/// A row of Bát Môn's ranking as T058/PopupRank8Gate.ts:56-62 reads it: <c>SetData(n, t[n].fullname, t[n].total, t[n].total)</c> — the name,
+/// then the total in both money columns. ItemRank8Gate.SetData leaves a label as its prefab drew it when the value is missing (no
+/// <c>undefined</c>, no error): a row without <c>total</c> shows the template's number, never the player's.
+/// </summary>
+/// <param name="Fullname">The display name: never the login name.</param>
+/// <param name="Total">The player's net winnings of the period; above 0.</param>
+internal sealed record BatMonTopRow(
+    [property: JsonPropertyName("fullname")] string Fullname,
+    [property: JsonPropertyName("total")] long Total);

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Ledger.Tests.BatMon;
@@ -81,16 +80,14 @@ public sealed partial class GenBBetHistoryTests
             "Lose",
             $$"""{"sid":{{settled.Counter}},"rs":{"d":[2,10,21,31]},"bs":[{"eid":100,"b":1000}],"bse":[0,2]}""");
 
-        // The day's ranking: the one real winner of 601's settled rounds, by its display name.
+        // The day's ranking: the one real winner of 601's settled rounds, by its display name — each row the two keys its popup reads
+        // (T058/PopupRank8Gate.ts:56-62: fullname, then total in both money columns), not the other games' uid/username/game_winlost.
         using var wins = await BonusRankingAsync(client, me.Session, "top/vgmn_99/daily/win");
         var root = wins.RootElement;
         AssertKeys(root, "status", "code", "message", "data");
         var row = Assert.Single(root.GetProperty("data").EnumerateArray().ToList());
-        AssertKeys(row, "uid", "username", "fullname", "game_winlost");
-        Assert.Equal(
-            (me.PlayerId.ToString(CultureInfo.InvariantCulture), "histshowbm1", "histshowbm1", 27_000L),
-            (row.GetProperty("uid").GetString(), row.GetProperty("username").GetString(), row.GetProperty("fullname").GetString(),
-                row.GetProperty("game_winlost").GetInt64()));
+        AssertKeys(row, "fullname", "total");
+        Assert.Equal(("histshowbm1", 27_000L), (row.GetProperty("fullname").GetString(), row.GetProperty("total").GetInt64()));
     }
 
     /// <summary>A row of Bát Môn: every key the cell reads and no other, the round's number, the first bet's instant, the amounts, the bet.</summary>

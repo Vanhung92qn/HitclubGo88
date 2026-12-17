@@ -25,6 +25,20 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `GenerationBRestTests.The_profile_differs_from_the_doors_temporary_one_in_exactly_eighteen_keys` (đổi tên từ "seventeen") ghim
   `warningPhishing.active: (absent) -> false` ở cả tám cặp cổng / configName.
 - **Bật lại:** bỏ khoá, hoặc gửi `active: true` khi đã có nội dung cảnh báo.
+## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa): sửa xếp hạng `vgmn_99` của B5 — dòng là `{fullname, total}`
+
+- 🔴 **Lỗi của B5 (8f5986230), thấy khi soạn e2e B8:** dòng xếp hạng Bát Môn gửi `TopRow` của các game khác (`uid`, `username`, `fullname`,
+  `game_winlost`). Popup của Bát Môn đọc `t[n].fullname` và `t[n].total` (`T058/PopupRank8Gate.ts:56-62`, giống hệt ở hai client). Hợp
+  đồng §10 ghi đúng `data[].{fullname, total}`, mã B5 thì không theo. Không có `total` thì `ItemRank8Gate.SetData` bỏ qua hai nhãn tiền
+  (`if (… && i)`), nên mỗi dòng hiện số in sẵn của prefab chứ không phải số của người chơi. Không lỗi, không `undefined`, nên khó thấy.
+  Bài test B5 đã ghim sai: nó đòi đúng bốn khoá của `TopRow`.
+- **Sửa:** `SimmsJsonRest.BatMonHistory.cs` có `BatMonTopReply` / `BatMonTopRow` riêng (`fullname`, `total`). `TopRow` chung không đổi.
+  Test `GenBBetHistoryTests.BatMon` đòi đúng hai khoá này.
+- **Đột biến:** `total` → `game_winlost` ⇒ ĐỎ (bài lịch sử và xếp hạng Bát Môn). Khôi phục, build `--no-incremental`, `GenBBetHistoryTests`
+  17/17, Api Composition 4/4.
+- **Bài học:** dòng xếp hạng không có khuôn chung giữa các game: mỗi popup đọc khoá riêng. Phải dẫn `file:dòng` của chính popup đó, đừng
+  dùng lại kiểu dòng của game khác.
+
 ## 2026-12-17 — Bát Môn 601 (làn Bát Môn + Tam Hoa), B7: đối soát
 
 - **Việc gì:** bộ đối soát `BatMonReconciliation` (tên `BatMon`) vào `ReconciliationCatalog`, ngay sau bộ Keno 2415. Bộ nhận tham chiếu 39
