@@ -236,7 +236,8 @@ Mọi ghế được chia đã công khai đủ 3 lá ⇒ ván kết sau **1 s**
   không gọi `flipAllCard`). ⇒ Server gửi số thật thì có trang cộng thêm 3 × b; gửi số trừ thưởng thì có trang thiếu 3 × b.
 - **Q2 = W-a (lead 2026-12-17)**: server gửi **số thật** (`mX` = ròng gồm thưởng, `m` = số dư sau quyết toán). Vá client "Chờ gói" ở
   `docs/cong/go88/VA-CLIENT.md` và `docs/cong/hitclub/VA-CLIENT.md`: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng "+b×3". Chưa vá: trang đã
-  vẽ hiệu ứng trước `1502` thấy số dư **dư 3 × b tới ván sau** (khung `202` / `5` kế tiếp mang số thật), khoảng 1/22.100 tay.
+  vẽ hiệu ứng trước `1502` thấy tiền thắng và số dư dưới tên người nhận **dư 3 × b** (sổ đúng) tới khung kế mang `m` của ghế đó:
+  `1502` ván sau, hoặc `202` khi trang vào lại bàn (`5` chỉ mang `uid`: `TableFrames.Ready`). Khoảng 1/22.100 tay.
 - Nhịp client (:796-806): không hoà — `showResult` ở 0, 4 s sau `showResultTable` (tiền, chip về người thắng), 1 s sau
   `handlePendingPlayers` (về chờ); mỗi vòng rút thêm +5 s (`showResultExtraTime` :1109-1140, lá rút lật và hiện điểm riêng).
 

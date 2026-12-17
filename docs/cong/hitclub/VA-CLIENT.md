@@ -882,3 +882,12 @@ vào gói client kế; làn game không sửa repo client. Chưa commit, chưa b
   một dòng chú thích của V-BM-2, dòng 376). `T606/GamePlayManager.ts`: cùng đường dẫn, câu console giữ nguyên.
 - Khuôn 3012 ở Hitclub: `subgames/baucuabonus/scripts/T009/BauCuaBonusController.ts` (Go88 `T010/…`), cùng dòng: `noMoreBet` `:624-629`,
   bật lại ở `23005` `:180`.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
+
+Cùng vá W-a với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
+(hợp đồng [`../go88/HOP-DONG-CAO-RUA.md`](../go88/HOP-DONG-CAO-RUA.md) §8, §15: bundle `bacay` giống Go88 trừ dòng `import`).
+- Tệp `subgames/bacay/scripts/T001/BaCayController.ts`, cùng dòng Go88 (`:781-790`; hiệu ứng `:722`, `:890`, `:961`; `:1160-1162`);
+  `scripts/T608/PlayerView.ts:420-422` cùng dòng. Đọc ở HEAD `7800956ec` của `portal/hitclub-m1`; không đổi từ bản phát hành `7c84fc633`
+  (`git diff` rỗng), hai phép cộng có trong `assets/bacay/index.926e1.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
+  `H:\clients\_build\hitclub-1712` có cùng `bacay/index.926e1.js` ⇒ chưa có vá này.

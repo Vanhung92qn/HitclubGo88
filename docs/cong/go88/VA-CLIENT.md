@@ -1777,3 +1777,26 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
       `true` ở cả hai.
     - Không được đổi: ở Betting, `G.gold += 1000; C.onUserInfoUpdate(); C.moneyTemp === G.gold` ⇒ `true` ở cả hai (nhãn chạy ngay sau mỗi
       cược như trước). Xong: `G.gold = g0`, tải lại scene.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
+
+- **Vá W-a — bỏ hai phép cộng thưởng trong `finishThisGame`.** Tệp `subgames/bacay/scripts/T002/BaCayController.ts`.
+  - Lỗi: server gửi số thật ở `1502` (Q2 = W-a, lead 17/12; [`HOP-DONG-CAO-RUA.md`](HOP-DONG-CAO-RUA.md) §8): `mX` = ròng của ghế, gồm
+    thưởng J♥Q♥K♥ 3 × b do nhà trả; `m` = số dư sau quyết toán. Trang đã vẽ hiệu ứng "+b×3" của một ghế TRƯỚC `1502` thì cờ
+    `isShowAnimBonusMoney` của ghế đó đã bật (`scripts/T608/PlayerView.ts:420-422`). Hiệu ứng được vẽ ở `BaCayController.ts:722` khi
+    `1504` công khai đủ J♥Q♥K♥ của người khác, và ở `:961` khi mình tự lật đủ ba lá (`flipAllCard` → `showAnim3TayOfMe` `:979-990` →
+    `addScoreUI`).
+    `finishThisGame` thấy cờ thì cộng `this.bet * this.bonusJQKHeartMultiply` (3, `:78`) vào cả `mX` lẫn `m` (`:781-790`) ⇒
+    `showResultTable` (`:1160-1162`) hiện tiền thắng và số dư dưới tên người nhận dư 3 × b.
+  - Vá: bỏ hai khối `if (l.isShowAnimBonusMoney) { … += this.bet * this.bonusJQKHeartMultiply; }` (`:782-784`, `:788-790`). Giữ hiệu ứng
+    "+b×3" (`showBonusMoneyFxForPlayer` ở `:722`, `:890`, `:961`) và giữ cờ (nó vẫn chặn vẽ hiệu ứng hai lần).
+  - **Người chơi thấy gì khác:** ở ván có J♥Q♥K♥, tiền thắng bay ra và số dư dưới tên người nhận luôn là số của sổ, ở mọi trang (mức
+    50.000, ba ghế: +248.000, không còn +398.000 ở trang đã vẽ hiệu ứng). Hiệu ứng "+150.000" vẫn hiện như cũ.
+  - Chưa vá: sổ đúng; chỉ trang đã vẽ hiệu ứng trước `1502` hiện dư 3 × b ở ghế nhận, tới khung kế mang `m` của ghế đó (`1502` ván sau,
+    hoặc `202` khi trang vào lại bàn). Khoảng một tay trong 22.100, cộng các ván admin set `named:jqk_hearts`.
+  - Cách kiểm: hai trang ở một bàn 604, admin set `named:jqk_hearts` (trang Game bài) cho một trang; trang đó lật tay đủ ba lá trước khi
+    hết giờ ⇒ ở cả hai trang, số bay ra = `mX` và số dưới tên = `m` của `1502` = số dư trên sổ. Lặp lại với "Tự động lật" bật ở trang
+    nhận ⇒ cũng vậy. Phía server đã kiểm qua dây ở e2e `genb-caorua-wire.mjs` (R10: `mX` 248.000 = ròng trên sổ).
+  - Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1`; bundle `bacay` và `PlayerView.ts` không đổi từ bản phát hành `6c6370ff7`
+    (`git diff` rỗng), và hai phép cộng có trong `assets/bacay/index.dd06b.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
+    `H:\clients\_build\go88-1712` có cùng `bacay/index.dd06b.js` ⇒ chưa có vá này.
