@@ -108,6 +108,10 @@ CREATE UNIQUE INDEX uq_batmon_round_live ON game.batmon_round (game_id) WHERE st
 -- The game's settled rounds by when they were settled: the history (6000 htr) and the day's ranking.
 CREATE INDEX ix_batmon_round_settled ON game.batmon_round (game_id, settled_at DESC) WHERE status = 3;
 
+-- The game's refunded rounds by when they were refunded: the reconciliation's window (RecentRounds, LedgerReconciler.BatMon.cs) reads
+-- the rounds settled and refunded since it opened.
+CREATE INDEX ix_batmon_round_voided ON game.batmon_round (game_id, voided_at DESC) WHERE status = 4;
+
 -- Every UPDATE of a round is one of the four transitions; its game, number and schedule never change; the result, the X2 cells and the
 -- marks are written by the close alone, and a round is marked popping exactly when its ask popped in this transaction. Assert-only: it
 -- decides nothing, it refuses (CLAUDE.md section 8).

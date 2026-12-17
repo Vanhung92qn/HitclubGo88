@@ -4,13 +4,19 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.Jackpot;
 using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Bát Môn 601 (docs/cong/go88/HOP-DONG-BAT-MON.md §8.2; the money path of BatMonRoundStore): its rounds keep their money in their own escrow
 // (batmon_round_escrow, owner = round id) and every ledger transaction of a round references it (BatMonRound, round id). A pop's shares are
-// the jackpot's own transactions (JackpotPop, from the house), checked by the jackpot's set: a round's return here never holds them.
+// the jackpot's own transactions (JackpotPop, from the house), checked by the jackpot's set: a round's return here never holds them; that
+// they went to everyone on the popped gate is checked here (BatMonPopSharedEveryWalletOnItsGate).
+//
+// The round checks read the rounds of RecentRounds alone (the house-banked games' window, LedgerReconciler.Window.cs): what they read of a
+// round no longer changes once it has ended. The ended rounds' escrows are read whole: an escrow is an account any transaction could touch,
+// whatever its reference, and only the escrow's balance says so.
 public sealed class BatMonReconciliation : IReconciliationCheckSet
 {
     /// <inheritdoc/>
@@ -26,19 +32,44 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
         new SqlCheck(ReconciliationCheck.BatMonLiveRoundEscrowHoldsItsBets, LiveRoundEscrowSql),
         new SqlCheck(ReconciliationCheck.BatMonPositionsEqualTheirBets, PositionsSql),
         new SqlCheck(ReconciliationCheck.BatMonRoundPaidEachPlayerItsReturn, RoundPaidSql),
+        new SqlCheck(ReconciliationCheck.BatMonPopSharedEveryWalletOnItsGate, PopWalletsSql),
         new SqlCheck(ReconciliationCheck.BatMonGameKeepsItsSchedule, ScheduleSql),
         new CollectedCheck(
             ReconciliationCheck.BatMonRoundGotWhatItsWheelsSay,
             (run, cancellationToken) => CollectResettledAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
     ];
 
-    /// <summary>How far back rounds are settled again: what this one run reads stays small.</summary>
-    private static readonly TimeSpan ResettleWindow = TimeSpan.FromDays(2);
+    private const short GameId = BatMonGame.GameId;
+
+    // The rounds the round checks read: the game's live round, whenever it opened (uq_batmon_round_live); those settled or refunded in the
+    // window (ix_batmon_round_settled, ix_batmon_round_voided); and every round a ledger transaction made in the window names
+    // (ix_transaction_created_at) — the money moving again for a round that ended long ago brings it back. The window opens at the last run
+    // that completed less its two hours (HouseFundWindowOpens): no round falls between two runs. Before 2026-12-17 every round, at every
+    // run (the lead's review of Bát Môn, point 5).
+    private static readonly string RecentRounds = $$"""
+        SELECT r.id
+          FROM game.batmon_round AS r
+         WHERE r.game_id = {{GameId}}
+           AND r.status IN ({{(short)BatMonRoundStatus.Open}}, {{(short)BatMonRoundStatus.Closed}}, {{(short)BatMonRoundStatus.Voiding}})
+        UNION
+        SELECT r.id
+          FROM game.batmon_round AS r
+         WHERE r.game_id = {{GameId}} AND r.status = {{(short)BatMonRoundStatus.Settled}} AND r.settled_at >= {{HouseFundWindowOpens}}
+        UNION
+        SELECT r.id
+          FROM game.batmon_round AS r
+         WHERE r.game_id = {{GameId}} AND r.status = {{(short)BatMonRoundStatus.Voided}} AND r.voided_at >= {{HouseFundWindowOpens}}
+        UNION
+        SELECT t.reference_id
+          FROM ledger.transaction AS t
+         WHERE t.reference_kind = {{LedgerReferenceKind.BatMonRound}} AND t.created_at >= {{HouseFundWindowOpens}}
+        """;
 
     /// <summary>
-    /// <see cref="ReconciliationCheck.BatMonRoundGotWhatItsWheelsSay"/>: every round settled within the window is settled AGAIN by the game's
-    /// rules (<see cref="RoundRules.Settle"/>) from its stored cells, its X2 cells and its bets, and each player's stored return compared with
-    /// what the rules give. A round the rules refuse to read — a cell off its wheel, a bet past the gate's limit — is a violation too.
+    /// <see cref="ReconciliationCheck.BatMonRoundGotWhatItsWheelsSay"/>: every round settled within the window (<see cref="HouseFundWindowOpens"/>)
+    /// is settled AGAIN by the game's rules (<see cref="RoundRules.Settle"/>) from its stored cells, its X2 cells and its bets, and each
+    /// player's stored return compared with what the rules give. A round the rules refuse to read — a cell off its wheel, a bet past the
+    /// gate's limit — is a violation too.
     /// </summary>
     /// <returns>The rounds it settled again: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectResettledAsync(
@@ -48,19 +79,17 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
         CancellationToken cancellationToken)
     {
         var rounds = new Dictionary<long, (short[] Cells, short[] Bonus, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();
-        var window = new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)ResettleWindow.TotalMilliseconds };
         await using (var command = new NpgsqlCommand(
             $"""
             SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
               FROM game.batmon_round AS r
               JOIN game.batmon_round_player AS p ON p.round_id = r.id
-             WHERE r.status = {(short)BatMonRoundStatus.Settled} AND r.settled_at > now() - $1 * interval '1 millisecond'
+             WHERE r.game_id = {GameId} AND r.status = {(short)BatMonRoundStatus.Settled} AND r.settled_at >= {HouseFundWindowOpens}
              ORDER BY r.id, p.player_id
             """,
             connection,
             transaction))
         {
-            command.Parameters.Add(window);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -177,15 +206,19 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // Every position's stake is the sum of its player's bets in the round, both ways.
-    private const string PositionsSql = """
+    // Every position's stake is the sum of its player's bets in the round, both ways: the recent rounds' (RecentRounds).
+    private static readonly string PositionsSql = $$"""
+        WITH recent AS ({{RecentRounds}})
         SELECT coalesce(p.round_id, s.round_id),
                format('Bát Môn round %s: %s players hold a position that is not the sum of their bets, the first is player %s',
                       coalesce(p.round_id, s.round_id), count(*), min(coalesce(p.player_id, s.player_id))),
                count(*) OVER ()
-          FROM game.batmon_round_player AS p
+          FROM (SELECT pos.round_id, pos.player_id, pos.stake
+                  FROM recent
+                  JOIN game.batmon_round_player AS pos ON pos.round_id = recent.id) AS p
           FULL JOIN (SELECT bet.round_id, bet.player_id, sum(bet.amount) AS amount
-                       FROM game.batmon_bet AS bet
+                       FROM recent
+                       JOIN game.batmon_bet AS bet ON bet.round_id = recent.id
                       GROUP BY bet.round_id, bet.player_id) AS s
                  ON s.round_id = p.round_id AND s.player_id = p.player_id
          WHERE coalesce(p.stake, 0) <> coalesce(s.amount, 0)
@@ -196,31 +229,86 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
 
     // What the ledger did to each player's MAIN account in a round, against its rows: debited all they staked, and credited what the round
     // stored for them — a settled round its return (every player of it has one), a refunded round the stake, a live round nothing yet. A loser
-    // is credited nothing, and has no entry for it. A pop's share is not here: it is the jackpot's transaction, not the round's.
+    // is credited nothing, and has no entry for it. A pop's share is not here: it is the jackpot's transaction, not the round's. The recent
+    // rounds' (RecentRounds).
+    //
+    // And the other way: every entry of a round's transaction made in the window is on the main account of one of its players, on its own
+    // escrow or on the house's capital — the only accounts its bets, settlement and refund move (BatMonRoundStore). The first half reads the
+    // players' main accounts alone: an entry paying someone with no position in the round, or any other account, or a transaction naming no
+    // round, passes it. Listed by the transaction, under its round's reference.
     private static readonly string RoundPaidSql = $$"""
-        SELECT r.id,
-               format('Bát Môn round %s (#%s, status %s): %s players were not moved as their position says, the first is player %s',
-                      r.id, r.counter, r.status, count(*), min(p.player_id)),
+        WITH recent AS ({{RecentRounds}})
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT r.id AS subject,
+                       format('Bát Môn round %s (#%s, status %s): %s players were not moved as their position says, the first is player %s',
+                              r.id, r.counter, r.status, count(*), min(p.player_id)) AS detail
+                  FROM recent
+                  JOIN game.batmon_round AS r ON r.id = recent.id
+                  JOIN game.batmon_round_player AS p ON p.round_id = r.id
+                  LEFT JOIN (SELECT t.reference_id AS round_id, a.owner_id AS player_id,
+                                    sum(e.amount) FILTER (WHERE e.amount > 0) AS credited,
+                                    sum(-e.amount) FILTER (WHERE e.amount < 0) AS debited
+                               FROM recent AS w
+                               JOIN ledger.transaction AS t
+                                 ON t.reference_kind = {{LedgerReferenceKind.BatMonRound}} AND t.reference_id = w.id
+                               JOIN ledger.entry AS e ON e.transaction_id = t.id
+                               JOIN ledger.account AS a ON a.id = e.account_id
+                              WHERE a.kind = {{(short)AccountKind.PlayerMain}}
+                              GROUP BY t.reference_id, a.owner_id) AS moved
+                         ON moved.round_id = r.id AND moved.player_id = p.player_id
+                 WHERE coalesce(moved.debited, 0) <> p.stake
+                    OR (r.status = {{(short)BatMonRoundStatus.Settled}} AND (p.returned IS NULL OR coalesce(moved.credited, 0) <> p.returned))
+                    OR (r.status = {{(short)BatMonRoundStatus.Voided}} AND coalesce(moved.credited, 0) <> p.stake)
+                    OR (r.status NOT IN ({{(short)BatMonRoundStatus.Settled}}, {{(short)BatMonRoundStatus.Voided}})
+                        AND (p.returned IS NOT NULL OR coalesce(moved.credited, 0) <> 0))
+                 GROUP BY r.id
+                UNION ALL
+                SELECT t.reference_id,
+                       format('Bát Môn round %s%s: ledger transaction %s moves %s accounts that are none of its players'' main accounts, its escrow or the house''s capital, the first is account %s (kind %s, owner %s) by %s',
+                              t.reference_id, CASE WHEN r.id IS NULL THEN ' (no such round)' ELSE '' END, t.id, count(*),
+                              (array_agg(a.id ORDER BY a.id))[1], (array_agg(a.kind ORDER BY a.id))[1],
+                              (array_agg(a.owner_id ORDER BY a.id))[1], (array_agg(e.amount ORDER BY a.id))[1])
+                  FROM ledger.transaction AS t
+                  JOIN ledger.entry AS e ON e.transaction_id = t.id
+                  JOIN ledger.account AS a ON a.id = e.account_id
+                  LEFT JOIN game.batmon_round AS r ON r.id = t.reference_id
+                 WHERE t.reference_kind = {{LedgerReferenceKind.BatMonRound}} AND t.created_at >= {{HouseFundWindowOpens}}
+                   AND (r.id IS NULL
+                        OR NOT (a.kind = {{(short)AccountKind.HouseCapital}}
+                                OR (a.kind = {{(short)AccountKind.BatMonRoundEscrow}} AND a.owner_id = r.id)
+                                OR (a.kind = {{(short)AccountKind.PlayerMain}}
+                                    AND EXISTS (SELECT 1
+                                                  FROM game.batmon_round_player AS p
+                                                 WHERE p.round_id = r.id AND p.player_id = a.owner_id))))
+                 GROUP BY t.reference_id, r.id, t.id) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
+    // A popped jackpot of a recent round (RecentRounds) shared every player that bet its gate, each with all it staked there, and no one else
+    // (docs/THIET-KE-HU.md §5; as Bầu Cua's, LedgerReconciler.BauCua.cs). The shares' transfer is held to the shares
+    // (JackpotPopPaidItsRealPlayers) and their sum to the pop's amount (JackpotPopSharedAsItsAmountSays): a player left out, its part given
+    // to the others, passes both. Bát Môn has no bots: every bettor has a wallet. The subject is the pop.
+    private static readonly string PopWalletsSql = $$"""
+        WITH recent AS ({{RecentRounds}})
+        SELECT p.id,
+               format('Bát Môn jackpot pop %s (round %s, gate %s): player %s bet %s on the gate, its share holds a stake of %s',
+                      p.id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
                count(*) OVER ()
-          FROM game.batmon_round AS r
-          JOIN game.batmon_round_player AS p ON p.round_id = r.id
-          LEFT JOIN (SELECT t.reference_id AS round_id, a.owner_id AS player_id,
-                            sum(e.amount) FILTER (WHERE e.amount > 0) AS credited,
-                            sum(-e.amount) FILTER (WHERE e.amount < 0) AS debited
-                       FROM ledger.transaction AS t
-                       JOIN ledger.entry AS e ON e.transaction_id = t.id
-                       JOIN ledger.account AS a ON a.id = e.account_id
-                      WHERE t.reference_kind = {{LedgerReferenceKind.BatMonRound}}
-                        AND a.kind = {{(short)AccountKind.PlayerMain}}
-                      GROUP BY t.reference_id, a.owner_id) AS moved
-                 ON moved.round_id = r.id AND moved.player_id = p.player_id
-         WHERE coalesce(moved.debited, 0) <> p.stake
-            OR (r.status = {{(short)BatMonRoundStatus.Settled}} AND (p.returned IS NULL OR coalesce(moved.credited, 0) <> p.returned))
-            OR (r.status = {{(short)BatMonRoundStatus.Voided}} AND coalesce(moved.credited, 0) <> p.stake)
-            OR (r.status NOT IN ({{(short)BatMonRoundStatus.Settled}}, {{(short)BatMonRoundStatus.Voided}})
-                AND (p.returned IS NOT NULL OR coalesce(moved.credited, 0) <> 0))
-         GROUP BY r.id
-         ORDER BY r.id
+          FROM recent
+          JOIN game.jackpot_pop AS p
+            ON p.game_id = {{GameId}} AND p.round_id = recent.id AND p.status = {{(short)JackpotPopStatus.Popped}}
+         CROSS JOIN LATERAL (SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                               FROM (SELECT bet.player_id, sum(bet.amount) AS staked
+                                       FROM game.batmon_bet AS bet
+                                      WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                                      GROUP BY bet.player_id) AS b
+                               FULL JOIN (SELECT x.player_id, x.stake
+                                            FROM game.jackpot_share AS x
+                                           WHERE x.pop_id = p.id AND x.wallet) AS s
+                                      ON s.player_id = b.player_id) AS d
+         WHERE coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+         ORDER BY p.id, d.player_id
          LIMIT $1
         """;
 

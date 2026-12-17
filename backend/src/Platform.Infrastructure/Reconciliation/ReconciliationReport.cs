@@ -598,9 +598,18 @@ public readonly record struct ReconciliationCheck
 
     /// <summary>
     /// The ledger moved each player of a Bát Môn round as its rows say: debited all they staked; credited what the round stored for them (a
-    /// settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's.
+    /// settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's. And the other way:
+    /// a round's transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
     /// </summary>
     public static readonly ReconciliationCheck BatMonRoundPaidEachPlayerItsReturn = new(nameof(BatMonRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// A popped Bát Môn jackpot shared every player that bet its gate, each with all it staked there, and no one else (docs/THIET-KE-HU.md
+    /// §5; as <see cref="BauCuaPopSharedEveryWalletOnItsGate"/>) — read while its round is recent. The shares' transfer is held to the shares
+    /// (<see cref="JackpotPopPaidItsRealPlayers"/>) and their sum to the pop's amount: a share left out, its part given to the others, passes
+    /// both. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck BatMonPopSharedEveryWalletOnItsGate = new(nameof(BatMonPopSharedEveryWalletOnItsGate));
 
     /// <summary>No Bát Môn round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     public static readonly ReconciliationCheck BatMonGameKeepsItsSchedule = new(nameof(BatMonGameKeepsItsSchedule), isOperational: true);

@@ -127,6 +127,7 @@ BatMonEndedRoundEscrowIsEmpty
 BatMonLiveRoundEscrowHoldsItsBets
 BatMonPositionsEqualTheirBets
 BatMonRoundPaidEachPlayerItsReturn
+BatMonPopSharedEveryWalletOnItsGate
 BatMonGameKeepsItsSchedule
 BatMonRoundGotWhatItsWheelsSay
 LivestreamEndedRoundEscrowIsEmpty
@@ -320,10 +321,11 @@ cd10cba8299f SELECT r.id,
 9d1c69dc0ef9 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
 ad79fa874ad9 SELECT r.id,
 67b71224117d SELECT r.id,
-41aa8fc4441b SELECT coalesce(p.round_id, s.round_id),
-dc5beff19a12 SELECT r.id,
+25fd124d4ce6 WITH recent AS (SELECT r.id
+ad2e1c31550f WITH recent AS (SELECT r.id
+88fa644a62e7 WITH recent AS (SELECT r.id
 4df2cd242071 SELECT r.id,
-2c61580b69e7 SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
+993258d5fead SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -430,6 +432,7 @@ BanCaSessionHasOnlyItsTransactions books
 BatMonEndedRoundEscrowIsEmpty books
 BatMonGameKeepsItsSchedule operational
 BatMonLiveRoundEscrowHoldsItsBets books
+BatMonPopSharedEveryWalletOnItsGate books
 BatMonPositionsEqualTheirBets books
 BatMonRoundGotWhatItsWheelsSay books
 BatMonRoundPaidEachPlayerItsReturn books

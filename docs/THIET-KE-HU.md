@@ -163,6 +163,8 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, kiểm khi ván còn giữ cược). Bản của Rồng Hổ: `RongHoPopSharedEveryWalletOnItsGate`. Bản
   của Bầu Cua: `BauCuaPopSharedEveryWalletOnItsGate` (mọi bản, một luật: 2012 chia cho mọi cược ở cửa nổ; 12/16 bản 1 chỉ nổ ván không
   vị thế nên hai phía đều rỗng; 3012 không có hũ). Nối lần nổ với ván theo cả `id` lẫn `game_id`; ván bị nén thì mất dòng cùng cược.
+  Bản của Bát Môn (601, từ 17/12, soát của lead): `BatMonPopSharedEveryWalletOnItsGate` — cùng luật, chỉ đọc ván trong cửa sổ đối soát
+  (`RecentRounds` của `LedgerReconciler.BatMon.cs`); 601 không có khách ảo nên mọi người cược đều là ví.
 
 **Giới hạn đã biết** (soát của lead gốc 16/12; ghi lại, chưa sửa):
 

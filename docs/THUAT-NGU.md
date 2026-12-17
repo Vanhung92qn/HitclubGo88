@@ -885,3 +885,4 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
 | bộ đối soát Bát Môn 601 (nhận tham chiếu 39, tài khoản 77) / đối soát: ván xong ký quỹ rỗng · ván sống ký quỹ = cược = vị thế · vị thế = cược | `BatMonReconciliation` / `BatMonEndedRoundEscrowIsEmpty` · `BatMonLiveRoundEscrowHoldsItsBets` · `BatMonPositionsEqualTheirBets` | | đối soát: sổ chuyển đúng mỗi người · ván không đứng quá hạn · trả lại đúng như bánh, X2 và cược đã lưu nói (quyết toán lại bằng luật) | `BatMonRoundPaidEachPlayerItsReturn` · `BatMonGameKeepsItsSchedule` · `BatMonRoundGotWhatItsWheelsSay` |
+| đối soát Bát Môn: lần nổ hũ chia đủ mọi người cược cửa nổ / các ván đối soát Bát Môn đọc (ván sống, ván xong trong cửa sổ, ván có giao dịch trong cửa sổ) | `BatMonPopSharedEveryWalletOnItsGate` / `RecentRounds` (`LedgerReconciler.BatMon.cs`) | | | |
