@@ -453,6 +453,7 @@ Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat #0: Singleton factory Platform.
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat [key 2100] #0: Singleton factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundWinners #0: Singleton factory Platform.GameHost.Realtime.Dialects.SocketDialects -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundWinners
 Platform.Infrastructure.Games.TaiXiu.Md5.TaiXiuMd5RoundStore [key 2100] #0: Singleton factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Platform.Infrastructure.Games.TaiXiu.Md5.TaiXiuMd5RoundStore
 Platform.Infrastructure.Games.TrenDuoi.ITrenDuoiCardLever #0: Singleton factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.Infrastructure.Games.TrenDuoi.ITrenDuoiCardLever
 Platform.Infrastructure.Games.TrenDuoi.TrenDuoiOptions #0: Singleton instance Platform.Infrastructure.Games.TrenDuoi.TrenDuoiOptions
