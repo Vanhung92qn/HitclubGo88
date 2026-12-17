@@ -825,7 +825,7 @@ export interface GameTable {
   pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
   // The virtual jackpot (V577): on — whether it runs (its switch as the game's host reads it; off, the page shows "Tắt" and locks
   // its pop buttons) —, the pool (absent when the game has none) and its newest asks. gate: 1 Tài, 2 Xỉu. status: 1 asked,
-  // 2 popped, 3 cancelled (reason).
+  // 2 popped, 3 cancelled (reason). origin (V772): 1 an admin's ask, 2 the round's own result by the game's rule (born popped).
   jackpot: {
     on: boolean
     amount?: number
@@ -837,6 +837,7 @@ export interface GameTable {
       gn: number
       gate: number
       status: number
+      origin: number
       askedBy: string
       askedAt: string
       decidedAt: string | null

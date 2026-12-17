@@ -377,7 +377,7 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
                       <td>{ASK_STATUS[a.status] ?? a.status}{a.status === 3 && a.reason ? <span className="muted-sm"> — {a.reason}</span> : null}</td>
                       <td className="num">{a.amount != null ? money(a.amount) : '—'}</td>
                       <td className="num">{a.realShares > 0 ? `${a.realShares} · ${money(a.realPaid)}` : '—'}</td>
-                      <td>{a.askedBy}</td>
+                      <td>{a.origin === 2 ? 'Tự nổ (luật)' : a.askedBy}</td>
                     </tr>
                   ))}
                 </tbody>
