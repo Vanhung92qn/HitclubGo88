@@ -77,10 +77,10 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         var (rows, total) = AssertPage(page);
         Assert.Equal(2, total);
         Assert.Equal(2, rows.Count);
-        // Newest first. 502: Tài 20,000 lost, nothing back. 501: 10,000 back unmatched, 39,800 paid, the pop's 1,234: +21,034.
-        AssertTaiXiuRow(rows[0], 502, "2026-12-14T01:02:10Z", 20_000, -20_000, "Tổng đặt Tài 20,000 - Hoàn trả 0 - Nhận 0", "Lose", (1, 2, 3));
-        AssertTaiXiuRow(
-            rows[1], 501, "2026-12-14T01:00:10Z", 30_000, 21_034, "Tổng đặt Tài 30,000 - Hoàn trả 10,000 - Nhận 39,800 - Jackpot 1,234", "Win", (6, 5, 4));
+        // Newest first. 502: Tài 20,000 lost, nothing back. 501: 10,000 back unmatched, 39,800 paid, the pop's 1,234: +21,034. Each with its
+        // dice, so no text: the cell would write it over them (LSCTXItem.ts:27-28, way A).
+        AssertTaiXiuRow(rows[0], 502, "2026-12-14T01:02:10Z", 20_000, -20_000, "", "Lose", (1, 2, 3));
+        AssertTaiXiuRow(rows[1], 501, "2026-12-14T01:00:10Z", 30_000, 21_034, "", "Win", (6, 5, 4));
 
         // A page of one, skipping one: the older round, the same total.
         using var second = await HistoryAsync(client, me.Session, from: 1, size: 1, "vgmn_100");
@@ -94,7 +94,7 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         Assert.Equal(2, theirTotal);
         Assert.Equal([502L, 501L], theirRows.Select(row => row.GetProperty("_source").GetProperty("id").GetInt64()));
         Assert.Equal(19_800, theirRows[0].GetProperty("_source").GetProperty("game_winlost").GetInt64());
-        Assert.Equal("Tổng đặt Xỉu 20,000 - Hoàn trả 0 - Nhận 39,800", theirRows[0].GetProperty("_source").GetProperty("game_your_bet").GetString());
+        Assert.Equal("", theirRows[0].GetProperty("_source").GetProperty("game_your_bet").GetString());
     }
 
     /// <summary>
@@ -137,10 +137,11 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         var (rows, total) = AssertPage(page);
         Assert.Equal(3, total);
         Assert.Equal(3, rows.Count);
-        // Newest first. 604: refunded whole, 7,000 back. 602: Xỉu 5,000 lost. 601: Tài 10,000 won ⌊1.98 × 10,000⌋ = 19,800, +9,800.
+        // Newest first. 604: refunded whole, 7,000 back: no dice, so its text. 602: Xỉu 5,000 lost. 601: Tài 10,000 won ⌊1.98 × 10,000⌋ =
+        // 19,800, +9,800. Those two with their dice and no text (LSCTXItemMD5.ts:26-27, way A).
         AssertTaiXiuRow(rows[0], 604, "2026-12-14T02:06:10Z", 7_000, 0, "Tổng đặt Tài 7,000 - Hoàn trả 7,000 - Nhận 0", "Draw", null);
-        AssertTaiXiuRow(rows[1], 602, "2026-12-14T02:02:10Z", 5_000, -5_000, "Tổng đặt Xỉu 5,000 - Hoàn trả 0 - Nhận 0", "Lose", (1, 2, 3));
-        AssertTaiXiuRow(rows[2], 601, "2026-12-14T02:00:10Z", 10_000, 9_800, "Tổng đặt Tài 10,000 - Hoàn trả 0 - Nhận 19,800", "Win", (6, 5, 4));
+        AssertTaiXiuRow(rows[1], 602, "2026-12-14T02:02:10Z", 5_000, -5_000, "", "Lose", (1, 2, 3));
+        AssertTaiXiuRow(rows[2], 601, "2026-12-14T02:00:10Z", 10_000, 9_800, "", "Win", (6, 5, 4));
 
         // A page of one, skipping two: the oldest, the same total.
         using var last = await HistoryAsync(client, me.Session, from: 2, size: 1, "vgmn_101");
@@ -152,7 +153,7 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         using var theirs = await HistoryAsync(client, other.Session, from: 0, size: 6, "vgmn_101");
         var (theirRows, theirTotal) = AssertPage(theirs);
         Assert.Equal(1, theirTotal);
-        AssertTaiXiuRow(Assert.Single(theirRows), 601, "2026-12-14T02:00:20Z", 4_000, -4_000, "Tổng đặt Xỉu 4,000 - Hoàn trả 0 - Nhận 0", "Lose", (6, 5, 4));
+        AssertTaiXiuRow(Assert.Single(theirRows), 601, "2026-12-14T02:00:20Z", 4_000, -4_000, "", "Lose", (6, 5, 4));
 
         // Tài Xỉu 100's history: its own round alone — and never a refunded one.
         using var classic = await HistoryAsync(client, me.Session, from: 0, size: 6, "vgmn_100");

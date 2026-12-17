@@ -100,7 +100,7 @@ internal sealed record BetHistoryRow(
 /// <param name="CreatedTimeTs">Epoch milliseconds: the cells read it with <c>new Date(x)</c>.</param>
 /// <param name="GameStake">What the row staked: what left the wallet.</param>
 /// <param name="GameWinlost">The net: what the row gave back, less its stake.</param>
-/// <param name="GameYourBet">Tài Xỉu: text; the slots: a JSON string <c>{"symbols":[…]}</c>, parsed unguarded; Trên Dưới: none.</param>
+/// <param name="GameYourBet">Tài Xỉu: text, empty on a row with dice; the slots: a JSON string <c>{"symbols":[…]}</c>, parsed unguarded; Trên Dưới: none.</param>
 /// <param name="GameTicketStatus">Win, Lose, Draw; Running for a session still open; a C5 Sicbo row refunded, Cancel.</param>
 /// <param name="CurrentResult">
 /// The C5 tables only (docs/cong/THIET-KE-C5-DOI-B.md §2.9): a JSON string of the round's result the cells parse

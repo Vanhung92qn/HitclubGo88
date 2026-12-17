@@ -14,6 +14,19 @@ Mục mới nhất ở trên cùng.
   được đều có dòng `COPY` riêng. Phép kiểm thấy dữ liệu: đòi có `Platform.Core` và `Games.Catte`.
   - Đột biến: chạy trước khi sửa thì ĐỎ, `Actual: ["Games.BatMon"]`; thêm dòng thì xanh.
 - **Cho game mới sau này** (Cào Rùa `Games.CaoRua`, Tam Hoa…): phép kiểm này đỏ ngay ở làn nếu quên dòng Dockerfile.
+## 2026-12-17 — Lịch sử cược Tài Xỉu (100) và MD5 (2100): bỏ chữ đè lên xúc xắc (phiếu A, F1)
+
+- **Việc gì:** chủ dự án báo ảnh (17/12): cột "Chi Tiết Chơi" của lịch sử cược TX vẽ chữ `Tổng đặt … - Hoàn trả … - Nhận …` đè lên ba
+  xúc xắc và "10 Xỉu". Lead cổng truy gốc, chốt hướng A: ván có xúc xắc gửi `game_your_bet` rỗng; ván không xúc xắc (MD5 hoàn cả ván) giữ chữ.
+- **Gốc (đọc prefab, hai client giống từng tọa độ):** ô `LSCTXItem` / `LSCTXItemMD5` đặt nhãn chữ `LbCuaDat` và cụm xúc xắc `nodeImage`
+  cùng một chỗ — `contentLsc` ngang [195..565] trên [206..480], `contentLsc_portrait` dọc [657..928] trên [666..858], `contentLscMD5`
+  [198..562] trên [206..480]. Chữ rỗng ⇒ ô chỉ vẽ xúc xắc và "10\nXỉu" (tâm x = 514), không chồng gì. Chỉ ba prefab này mang hai ô.
+- **Đổi:** `SimmsJsonRest.TaiXiuBetsAsync` gửi `""` khi dòng có xúc xắc; `TaiXiuYourBet` chỉ còn cho dòng không xúc xắc. TX 100 không bao
+  giờ có dòng như thế (chỉ ván đã quyết toán), nên nhánh `- Jackpot …` của chữ hiện không dòng nào dùng; phần hũ vẫn ở `game_winlost`.
+- **Kiểm:** `GenBBetHistoryTests` (API thật, PG thật, dây JSON) đổi kỳ vọng: TX 100 mọi dòng `""`, MD5 dòng 601/602 `""`, dòng 604 hoàn giữ
+  chữ. 16/16 bài lớp xanh. Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU.md` §6, `HOP-DONG-TAI-XIU-MD5.md` §8.
+- **Đánh đổi:** người chơi không còn thấy cửa và số tiền đã đặt trong ô (bảng vẫn có cột Tổng Cược, Tiền Thắng). Muốn hiện cả hai thì phải
+  vá prefab client — ngoài phiếu (chỉ sửa server).
 
 ## 2026-12-17 — Bật hũ ảo Tài Xỉu (100) ở hai cổng (lead, chủ duyệt)
 

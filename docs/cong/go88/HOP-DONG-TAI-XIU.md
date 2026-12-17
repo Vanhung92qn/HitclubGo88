@@ -333,7 +333,13 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
   là lệch; `created_time` chỉ được chép sang `createdTime`, không ai đọc (SlotLSCView.reloadWithData).
 - Phần hũ: dòng `game.jackpot_share` của ví (`wallet`) thuộc lần nổ của ván này (`game.jackpot_pop` status 2). Được trả ngoài quyết toán (V577), nên
   không nằm trong cột trả.
-- `game_your_bet` [SUY: định dạng gốc không có nguồn]: `Tổng đặt Tài 30,000 - Hoàn trả 10,000 - Nhận 39,800`, có phần hũ thì thêm
+- 🔴 **Ván có xúc xắc ⇒ `game_your_bet` = `""`** (lead cổng chốt hướng A, 17/12; chủ báo ảnh đè chữ). Ô vẽ chữ và xúc xắc vào CÙNG chỗ:
+  nhãn `LbCuaDat` (`Ketqua copy`) phủ [195..565] lên cụm xúc xắc [206..480] ở `contentLsc` (ngang), [657..928] lên [666..858] ở
+  `contentLsc_portrait` (dọc); MD5 `contentLscMD5` [198..562] lên [206..480]. Hai client giống hệt từng tọa độ (đọc prefab, không Preview).
+  Chữ rỗng ⇒ ô hiện xúc xắc và `lbResult2` "10\nXỉu" (tâm x = 514, không đụng gì; LSCTXItem.ts:27-28, 49-75). Phần hũ không còn chữ riêng,
+  vẫn nằm trong `game_winlost`. TX 100 chỉ có ván đã quyết toán ⇒ mọi dòng đều rỗng chữ; chữ dưới đây chỉ còn cho dòng không xúc xắc (ván
+  MD5 hoàn cả ván, `HOP-DONG-TAI-XIU-MD5.md` §8). Tiền lệ cùng hình: Tài Xỉu Live (`HOP-DONG-LIVE.md` §5).
+- `game_your_bet` của dòng không xúc xắc [SUY: định dạng gốc không có nguồn]: `Tổng đặt Tài 30,000 - Hoàn trả 10,000 - Nhận 39,800`, có phần hũ thì thêm
   ` - Jackpot 1,234`. Số theo cách client in tiền (`formatMoneyNumberWithColom`, dấu phẩy). Client tách chuỗi (LSCTXItem.ts:27-45):
   - màn ngang: có `Jackpot` ⇒ xuống dòng sau chữ `Jackpot`; không có mà phần quanh `Hoàn trả` và `Nhận ` dài (tính theo `indexOf("Hoàn trả") − 42`,
     `indexOf("Nhận ")`) ⇒ xuống dòng trước `Nhận`; luôn xuống dòng sau `Tổng đặt`;

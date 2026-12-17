@@ -121,19 +121,26 @@ internal static partial class SimmsJsonRest
         };
     }
 
+    /// <summary>
+    /// A page of Tài Xỉu's (or MD5's) rows. A row with dice has an empty <c>game_your_bet</c>: both cells draw their text and their dice in
+    /// the same place (prefabs <c>contentLsc</c>, <c>contentLsc_portrait</c>, <c>contentLscMD5</c> of both clients: the text's label spans
+    /// the dice at both widths), so the dice and "10\nXỉu" alone (T097/LSCTXItem.ts:27-28, 49-75; T106/LSCTXItemMD5.ts:26-27, 35-61). A row
+    /// without dice — an MD5 round refunded whole — keeps its text (the lead of the portals, 2026-12-17, way A).
+    /// </summary>
     private static async Task<BetHistoryReply> TaiXiuBetsAsync(
         TaiXiuBetHistoryStore store, short gameId, bool withRefunded, long playerId, int skip, int take, CancellationToken ct)
     {
         var (items, count) = await store.ReadPageAsync(gameId, withRefunded, playerId, skip, take, ct);
         return new BetHistoryReply(Ok, OkCode, "", [.. items.Select(bet => new BetHistoryRow(
-            new BetHistorySource(bet.Sid, bet.PlacedAt.ToUnixTimeMilliseconds(), bet.Stake, bet.Net, TaiXiuYourBet(bet), TicketOf(bet.Net)),
+            new BetHistorySource(
+                bet.Sid, bet.PlacedAt.ToUnixTimeMilliseconds(), bet.Stake, bet.Net, bet.Dice is null ? TaiXiuYourBet(bet) : "", TicketOf(bet.Net)),
             bet.Dice is { } dice ? new BetHistoryDice(dice.First, dice.Second, dice.Third) : null))], count);
     }
 
     /// <summary>
-    /// Tài Xỉu's bet as the cell reads it: text it breaks at "Tổng đặt", "Nhận " and "Jackpot" (T097/LSCTXItem.ts:27-45). The original's
-    /// wording has no source [SUY]: this one names each amount after its word, as the client formats money ("30,000",
-    /// StringUtil.formatMoneyNumberWithColom).
+    /// Tài Xỉu's bet as the cell reads it, sent only for a row without dice (<see cref="TaiXiuBetsAsync"/>): text it breaks at "Tổng đặt",
+    /// "Nhận " and "Jackpot" (T097/LSCTXItem.ts:27-45). The original's wording has no source [SUY]: this one names each amount after its
+    /// word, as the client formats money ("30,000", StringUtil.formatMoneyNumberWithColom).
     /// </summary>
     internal static string TaiXiuYourBet(TaiXiuBetLine bet)
     {
