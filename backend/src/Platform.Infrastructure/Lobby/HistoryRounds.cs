@@ -46,9 +46,9 @@ internal sealed record PlayedRound(RoundRef Ref, string Service, string Code, st
 /// <summary>What the rounds of each game family say of a player: one read per family, for the rounds the history shows.</summary>
 internal static class HistoryRounds
 {
-    // The tables with the seventh gate, "Sấp Đôi": Tứ Linh's Hoa Chu Tước 1 and Hải Huyền Vũ 2 (XocDiaTuLinhOptions.Production;
-    // Hoàng Kim Long 0 and Phong Bạch Hổ 3 have six). Xóc Đĩa thường has six (XocDiaClassicWire.Gates). The client names a
-    // two-white result "Sấp Đôi" only where the gate is there (XocDiaFullScreenGameView.ts:717; XocDiaTuLinhGameView.ts:886-903).
+    // The tables with the seventh gate, "Sấp Đôi": Tứ Linh's (14) Hoa Chu Tước 1 and Hải Huyền Vũ 2 (Hoàng Kim Long 0 and Phong Bạch Hổ 3
+    // have six; Xóc Đĩa thường, 9, six). The client names a two-white result "Sấp Đôi" only where the gate is there
+    // (XocDiaFullScreenGameView.ts:717; XocDiaTuLinhGameView.ts:886-903).
     private const short TuLinhGame = 14;
     private static readonly HashSet<short> TuLinhRoomsWithDoublePair = [1, 2];
 
