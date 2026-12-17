@@ -83,6 +83,8 @@ public enum AccountKind : short
     HouseFund = 75,
     /// <summary>A Keno 2415 round's escrow (version TwentyOfEighty, the gen-B portals' Keno): owned by its <c>game.keno_twenty_of_eighty_round.id</c> (V690). Holds the round's bets until it settles or is voided. Its own kind, never Keno 415's (64): the version reads nothing of 415's (the lead, 2026-12-16; 77 on are other lanes').</summary>
     KenoTwentyOfEightyRoundEscrow = 76,
+    /// <summary>A Bát Môn round's escrow (gid 5001, a family of its own: the Hitclub and Go88 vgmn_99): owned by its <c>game.batmon_round.id</c> (V750). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
+    BatMonRoundEscrow = 77,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -281,6 +283,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Keno 2415 round (<c>game.keno_twenty_of_eighty_round.id</c>, V690): each of its bets, its settlement or its void. Its own kind, never Keno 415's (21): the version reads nothing of 415's (the lead, 2026-12-16; 39 on are other lanes').</summary>
     public const short KenoTwentyOfEightyRound = 38;
+
+    /// <summary>A Bát Môn round (<c>game.batmon_round.id</c>, V750): each of its bet requests, its settlement or its void (the lead, 2026-12-17).</summary>
+    public const short BatMonRound = 39;
 }
 
 public static class MoneyLimits
