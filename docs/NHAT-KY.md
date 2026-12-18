@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Probe deploy: ván Aviator đang bay không còn bị báo STALE giả (game-dot3 #6, nhánh `fix/probe-aviator-flight`)
+
+- **Việc**: lead giao 18/12. Hôm nay 2 lần deploy exit 1 (go88 10:3x, hitclub 11:2x) vì `deploy/scripts/game-probe.py` coi một ván
+  "closed" quá 30 s là đứng. Với Aviator, "closed" gồm cả lúc bay. Hitclub 2 ngày: 797/4741 ván bay quá 30 s, 126 ván quá 60 s, dài
+  nhất 113 s ⇒ mỗi lần deploy mỗi cổng khoảng 10–17 % đỏ giả. Lead duyệt cách A (plan A/B gửi trước khi sửa).
+- **Commit** (rebase một lần lên main `50ff110e7`):
+  - `4709cace0` `game-status`:
+    - `round` thêm `deadline_in_seconds`, lấy từ cột `deadline_at` trong từng nhánh của `GameSwitchStore.StatusSql`;
+    - chỉ `aviator_round` khi status 2 (cất cánh, bay) có hạn = `ends_at`: mốc hết một chuyến bay đủ đường cong, ghi lúc mở ván,
+      bất biến, không lộ điểm nổ. V200 vốn ghi nó là "what the game probe waits for", nhưng chưa từng được in ra;
+    - mọi bảng và trạng thái khác: NULL. Live đang đóng giữ theo `cadence`, không theo 10 phút của lệnh huỷ;
+    - `GameStatusRound.DeadlineInSeconds`; bài `AviatorGameStatusTests` (mới, 2 bài).
+  - `d164c0104` probe:
+    - `stale_limit` = max(nhịp cũ — nay là `rhythm_limit`, không đổi; age + hạn + `STALE_AFTER_SECONDS`), tức là đứng được tới
+      `ends_at` + 30 s;
+    - hạn không bao giờ rút ngắn sàn, không đọc cho ván đang mở; worker cũ không có trường ⇒ như trước. Probe không nêu gid nào;
+    - `tools/test_game_probe.py` thêm 2 bài; `docs/VAN-HANH.md` (luật probe) thêm một gạch.
+  - commit này: mục nhật ký.
+- **Nghiệp vụ đổi**: không. Chỉ phán đoán của probe: ván #4741 (đóng 04:24:19, `ends_at` 04:26:31) giờ có ngưỡng 162 s thay vì 30 s.
+- **Đánh đổi**: host chết giữa chuyến bay chỉ bị probe bắt sau `ends_at` + 30 s (2506 khoảng 160 s sau lúc đóng cược), vẫn trong
+  `MOST_SECONDS` 300. Lease hết hạn vẫn bắt host chết sớm như trước. Ván đã quyết toán không mang hạn (ván kế mở sau crash_to_end +
+  rest, ≤ 9 s, hũ +4 s), nên sàn 30 s vẫn giữ.
+- **Cạm bẫy**:
+  - `ProbeTests` của `tools/test_game_probe.py` đỏ 31 bài trên Python Windows, y hệt trên main (`docker` thật được gọi thay stand-in;
+    đã ghi ở mục 2026-11). Chạy trong WSL Ubuntu thì 68/68.
+  - Trên main, `docs/THUAT-NGU.md` có khoảng 38 dòng của các làn khác nằm SAU câu chốt "Gặp khái niệm…". Dòng mới của làn này đặt
+    trước câu đó; phần của làn khác không đụng.
+- **Đột biến** (khôi phục bằng ghi tệp mới, sha256 khớp):
+  - M38: bỏ phần hạn trong `stale_limit` ⇒ `JudgeTests` đỏ 4 (ca bay 90 s, 63 s, 113 s thành `stale`);
+  - M39: hạn cho mọi trạng thái (`n.ends_at` thay `CASE`) ⇒ `AviatorGameStatusTests` đỏ (ván đang nhận cược mang hạn 139,7 s).
+- **Kết quả** (PG thật 55496, build 0/0, sau rebase):
+  - Ledger: AviatorGameStatus 2, `*GameStatus*` 10, `*GameSwitch*` 35, LiveCadence 1;
+  - Composition GameHost 4, Api 7; Architecture 117; `doc_refs` OK;
+  - tools (WSL Ubuntu, Python 3.12): test_game_probe 68, test_rollout 8, test_switch_drill_verdict 28, test_worker_commands 6; trước
+    rebase thêm test_migrator_drill 11, test_switch_drill 16, test_stage 32;
+  - chưa chạy trên VPS (lần deploy sau là phép thử thật).
+
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C2b-1: lịch sử mọi game có dòng "Huỷ" (ván huỷ-hoàn `Cancel`, Tài Xỉu hoàn trọn `REFUND`)
 
 - **Việc gì:** plan C2b được lead duyệt ngày 18/12. Các câu chốt áp vào gói này: Q1 A, Q2 B, Q3 A, Q8 A. Nhánh `feat/genb-history-c2b`.
