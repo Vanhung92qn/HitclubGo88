@@ -21,6 +21,77 @@ Mục mới nhất ở trên cùng.
   chỉ còn hai câu nói repo này không có lệnh đó. `tools/test_rollout.py`, `test_switch_drill.py`, `test_relay_role.py` đỏ y hệt trên main
   (chạy script bash, mã 127 trên máy Windows này) — không liên quan.
 
+## 2026-12-18 — Xóc Đĩa 2009, gói 3: hũ Phụng — bát hũ 4 ô dưới bát, nổ theo luật trên cửa của hình bát, nổ tay từ admin ở "cửa bát" 7 (V803/V804)
+
+- **Việc gì** (phiếu Xóc Đĩa 18/12 của chủ, bước cuối; lead duyệt plan mã cùng ngày, Q1–Q5 đều CÓ; làn Xóc Đĩa 2009, nhánh
+  `game/xocdia2009-jackpot`): hũ của phòng Phụng (room 9) — bản 2 của khung hũ, nổ theo luật (`origin` 2) như Tài Xỉu 100. Đặc tả đầy đủ:
+  `docs/cong/go88/HOP-DONG-XOC-DIA.md` §19; thiết kế hũ: `docs/THIET-KE-HU.md` §13.9.
+- **Tệp chính:** `Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs` (luật thuần: rút ô, cửa của hình), `XocDiaRoundStore.CloseWithJackpotAsync`
+  (đóng ván Phụng), `JackpotStore` (overload `askGate`: lệnh hỏi ở cửa 7, nổ ghi cửa thật; đường cũ không đổi), V803 / V804 + EF
+  `20261225100300` / `20261225100400`, `XocDiaSevenGatesJackpot` (host: đồng hồ hũ đã kể, `PopPause`), `XocDiaSevenGatesNarrator` /
+  `XocDiaSevenGatesFrames` / `XocDiaSevenGatesWire` (202, 300, 907, 917, 916), `XocDiaSevenGatesJackpotNames` + `XocDiaPlannedBets` (tên
+  khách ảo nhận hũ), `LedgerReconciler.XocDia.cs` (hai phép mới), `JackpotPopAdmin` / `AdminGameEndpoints` / `XocDia.tsx` (nút nổ, ô, 10
+  lệnh/nổ), `XocDiaSevenGatesJackpotAsker` (worker), `PublicJackpots` (loại 2009), `JackpotCodes[2009]` = "Xóc Đĩa", `compose.portal.yml`
+  (`Jackpot__Games__2009__Enabled: "true"` ở `&portal-env`), `deploy/scripts/xocdia2009-jackpot-before.sql`.
+- **Nghiệp vụ:**
+  - Lúc khoá cược (1 → 2), cùng giao dịch, SAU set cầu / auto thua: 4 ô rút bằng RNG mật mã, p = 2.628 / 40.000 = 0,0657 mỗi ô bằng hình
+    bát (hằng của luật, mô hình C) ⇒ q ≈ 1/927 ≈ 3 lần/ngày. ≥ 3 ô bằng hình bát ⇒ nổ trên cửa của hình (0 trắng → 4 Đỏ, 1 → 3 Đỏ,
+    2 → Sấp Đôi, 3 → 3 Trắng, 4 → 4 Trắng; không bao giờ Chẵn / Lẻ).
+  - Không ai (ví lẫn khách ảo) trên cửa của hình ⇒ rút tới khi < 3 ô (trần 32 lần, quá thì ném — đóng). Lệnh admin + có người ⇒ chắc nổ
+    (4/4 với tỉ lệ 2.628 / 152.116). Lệnh admin ghi cửa 7; câu `UPDATE` có điều kiện 1 → 2 quyết lệnh đổi 7 thành cửa của bát (rule 18).
+  - Quỹ: mầm 50 tr (số trong `game.jackpot_pool`, không phải tiền), +⌊cược × 50 / 10.000⌋ mỗi ván. Chia theo tiền cược cho mọi ví và
+    khách ảo trên cửa nổ. Phần ví: `HouseCapital` → ví, tham chiếu `JackpotPop` (24), khoá `jackpot:pop:<id>`, TRƯỚC giao dịch quyết toán
+    (như TX 100). Phần khách: chỉ tiền hiển thị.
+  - Ván sau ván nổ mở chậm thêm 9,5 s (lead Q1; cờ đọc từ DB nên host nhận ca cũng biết). `jPRId` −1 ở ván không nổ (Q2). 2009 không vào
+    danh sách hũ REST và route lịch sử hũ (Q4). Bảng admin: 10 lệnh/nổ gần nhất (Q5).
+  - Không lộ: ô chỉ đi trong `907` (và `202` khi bát đã mở); `917` ra SAU `907`. Tin sảnh / thư báo phần hũ có thể ra trước `907` dưới
+    0,5 s — lead chấp nhận (cược đã khoá).
+- **Chạm lõi hũ dùng chung** (điều kiện lead): đổi cửa nằm TRONG câu `UPDATE` 1 → 2 quyết lệnh; trigger giữ cửa chỉ cho 2009, chỉ 7 → cửa
+  thật; SQL của đường game khác không đổi một byte (overload mới, `askGate` null ⇒ đường cũ). Bài hũ có sẵn của TX 100, Bầu Cua, Bát Môn,
+  Tam Hoa xanh mà không sửa. `TaiXiuRulePopMatchesItsRound` bỏ qua 2009 (2009 có phép đối soát riêng).
+- **Kiểm trước deploy** (lead chạy trên từng cổng, chỉ đọc): `docker exec -i <postgres của cổng> psql -x … < deploy/scripts/xocdia2009-jackpot-before.sql`
+  ⇒ go / none / STOP (`docs/VAN-HANH.md` §20).
+- **Kiểm** (sau rebase lên main d31031101, build `--no-incremental` rc 0, 0 cảnh báo): Games.XocDia 201/201; Ledger `*Jackpot*`
+  `*XocDia*` `*Reconciliation*` `*BatMon*` `*TamHoa*` `*BauCua*` `*TaiXiu*` `*LiveMigration*` `*MigrationStream*` `*AdminDefiner*`
+  `*GameSwitch*` 1036/1037 (đỏ: `MigrationStreamTests`, vá dưới) rồi `*MigrationStream*` `*LiveMigration*` `*XocDiaSevenGatesJackpot*`
+  69/69 trên build mới; GameHost `*XocDia*` `*BotKnobsChatTests` `*Composition*` `*Jackpot*` 154/154; Identity `*Jackpot*` 26/26; Api trọn
+  164/164; Admin `*Jackpot*` `*GameIdRange*` `*AdminAccess*` 7/7; Architecture 117/117; web admin `tsc --noEmit` 0 lỗi; `doc_refs` OK.
+  - `XocDiaSevenGatesSlotTests` (quét hết 40.000 số một ô, 152.116 của `Popping`, `NotPopping`, bảng cửa); `XocDiaSevenGatesJackpotTests`
+    (PG: nổ theo luật, lệnh admin + set cầu, không ai trên cửa, gửi lại cùng khoá, host chết trước / sau trả, lệnh đua đóng ván, DB từ chối
+    từng chiều bằng vai runtime, đối soát sạch + vi phạm gieo, bảng admin); `XocDiaSevenGatesJackpotMigrationTests` (`MigrateThroughAsync`
+    + ván 9/14/2009 mọi trạng thái + lần nổ 100 origin 2 — không dùng template rỗng); `XocDiaSevenGatesGatewayTests.Phoenix` (JSON đầu–cuối:
+    202/300/907/917/916, khoảng nghỉ ≥ 9,4 s sau ván nổ, phòng Long không có ô nào).
+- **Đột biến** (ghi tệp đột biến, build, chạy; khôi phục bằng `git checkout --`, ghi tệp mới) — 13/13 ĐỎ:
+  - M1 trả hũ sau quyết toán ⇒ bài (e) đỏ (thứ tự). M2 khoá trả mới mỗi lần ⇒ (a) + (e) đỏ (trả hai lần).
+  - M3 không ai trên cửa mà vẫn rút `Free` ⇒ (c) đỏ; store tự từ chối "ô … nổ mà hũ không nổ" (đóng).
+  - M4 2628 → 2629 ⇒ 5 bài slot đỏ. M5 `Popping` chỉ 2 ô ⇒ 2 bài slot đỏ.
+  - M6 store nổ ở cửa 7 ⇒ (b) đỏ. M7 bỏ trigger nổ 2009 ⇒ (h) đỏ. M8 bỏ trigger hoãn ⇒ (h) đỏ. M9 không nới V774 ⇒ (a) đỏ `23514`.
+  - M10 chia theo cửa Chẵn ⇒ (a) đỏ. M11 `FULL JOIN` → `JOIN` trong SQL đối soát ví ⇒ (j) đỏ.
+  - M12a `jSRs` lúc cược ⇒ Frames + Gateway đỏ. M12b `917` trước `907` ⇒ Gateway đỏ. M13 bỏ khoá compose ⇒ `DeployConsistencyTests` đỏ.
+- **Hai bài phải vá sau rebase** (mỗi chốt sửa đều đột biến thử, ĐỎ, khôi phục bằng ghi tệp mới):
+  - `MigrationStreamTests` so `r::text` của dòng `xocdia_round` trước/sau chuỗi migration ⇒ V803 thêm 4 cột NULL nên mọi dòng có thêm
+    `,,,,`. Nay đọc `jsonb_strip_nulls(to_jsonb(r))`: cột mới còn rỗng thì như cũ; giá trị đổi, giá trị bị xoá, cột mới có giá trị vẫn
+    khác. Đột biến: thêm cột `DEFAULT 7` sau migrate ⇒ đỏ; đổi một lời chat ⇒ đỏ.
+  - `XocDiaSevenGatesGatewayTests.Phoenix` đo nghỉ sau nổ bằng `opens_at − ends_at` (đồng hồ DB) trong khi host chờ theo đồng hồ của nó:
+    chạy trọn đo được 9,264 s rồi 8,305 s. Nay cộng phần đồng hồ host đi trước DB (đọc `clock_timestamp()` rồi đồng hồ host, sau `907`
+    ván nổ và sau khi ván kế mở, lấy số lớn) + 0,25 s, vẫn đòi ≥ 9,5 s. Đột biến driver bỏ nghỉ ⇒ đỏ ("0,144 s, host đi trước 0,410 s").
+- **Cạm bẫy:**
+  - 🔴 **Đồng hồ VM Docker Desktop trôi chậm hơn đồng hồ Windows khi máy bận**: lúc nghỉ ≤ 0,045 s, sau một lượt chạy trọn 0,30 s, trong
+    lượt chạy tới ≥ 1,2 s (đo bằng một phiên `psql` giữ mở, rtt 2 ms). Bài nào so đồng hồ test/host với mốc DB đóng dấu sẽ chập chờn
+    trên máy này — `XocDiaSevenGatesDriverTests.Every_table_plays…` (cược khi `DateTimeOffset.UtcNow >= betting_at` ⇒ DB đáp `Refused`) đỏ
+    một lần ở đây, đã ghi chập chờn từ làn 2E; gói này không sửa. Trên VPS host và PG chung một nhân nên không lệch; ván thường không
+    bị vì DB tự chặn mở trước `ends_at` bằng đồng hồ của nó, còn nghỉ sau nổ do host đếm.
+  - `XocDiaJackpotNames` là tên đã nghỉ (`RetiredNamesTests`, dọn 2F) ⇒ tên của bản: `XocDiaSevenGatesJackpotNames` (thư mục
+    `SevenGates/`), bản ghi `XocDiaPlannedBets` ở tầng họ.
+  - Mã Tứ Linh 14 cũ (`XocDiaJackpotRoom`, `XocDiaRoundStore.CloseAsync(…, JackpotClose, …)`, V091 `game.admin_ask_xocdia_jackpot`) đã chết
+    — repo này không chạy 14. Gói này KHÔNG đụng (lead 18/12); lead sẽ giao làn dọn.
+  - Bảng lab ghi 1/q = 929; trọng số nguyên 2.628 / 40.000 cho đúng 927.
+  - Bài `XocDiaSevenGatesGatewayTests.A_round_takes_a_chip…` ("21000 more than one row") đỏ chập chờn ~1/16 từ TRƯỚC gói này (ván phòng 1 trước
+    đó ra `1100`; đã ghi ở mục 2026-12-16 Bầu Cua 2012, phần "Đỏ không do làn này"); gói này không sửa.
+- **Không làm:** e2e `genb-xocdia-wire` cho Phụng — bài cổng trong tiến trình đã đi trọn dây JSON; chủ thử tay sau deploy.
+- **Còn lại:** lead chạy kiểm trước deploy trên hai cổng, gộp, deploy; chủ thử tay ở Phụng (nút "Nổ hũ ván này" ⇒ ván sau slot 3–4 ô, hũ
+  vào ví, popup lịch sử hũ).
+
 ## 2026-12-18 — Lịch sử mọi game (C2a): "Cược" của lượt quay slot là tiền cược của chính lượt đó; `test_worker_commands.py` hết đỏ sẵn từ 2G
 
 - **Việc gì:** lead nhận C3b rồi giao một gói nhỏ hai việc, nối sau C3b (nhánh `fix/genb-history-spin-stake`).
