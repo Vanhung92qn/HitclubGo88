@@ -12,7 +12,7 @@ const NAMES: Record<number, string> = {
   305: 'Tài Xỉu Live', 306: 'Xóc Đĩa Live', 313: 'Volta', 320: 'Rồng Hổ Live', 321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live', 323: 'Bầu Cua Live',
   324: 'Baccarat Live', 325: 'Volta S', 327: 'Tài Xỉu Jackpot', 328: 'Baccarat Long Bảo', 329: 'Xóc Đĩa Jackpot', 400: 'Bắn Cá', 404: 'Xèng', 407: 'Sicbo', 415: 'Keno',
   420: 'Baccarat Kim Tài', 422: 'Xì Hoàng Gia', 427: 'Roulette 3D', 435: 'Roulette C5', 501: 'Sun Rồng', 506: 'Aviator', 507: 'Rồng Hổ', 508: 'Kỳ Lân',
-  2100: 'Tài Xỉu MD5',
+  2009: 'Xóc Đĩa (đời B)', 2100: 'Tài Xỉu MD5',
 }
 
 // 2100 (Tài Xỉu MD5's virtual table, V771) reads its knobs as the live pages do (LiveBotKnobs): its lines an hour in steps of 60.

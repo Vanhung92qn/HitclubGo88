@@ -6,16 +6,17 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// A version's virtual table at its ten rooms (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the
-/// family's (<see cref="XocDiaVirtualTable"/>) in each of the ten rooms — the house rooms without guests yet (<see cref="XocDiaSevenGatesVirtualShape"/>) — the crowd's names the version's gid holds as the table's
-/// guests (<c>Crowd:Uses:&lt;gid&gt;</c>: one name in one place at a time; ten regulars a table among them), the table's numbers
-/// (<see cref="XocDiaSevenGatesVirtualShape"/>), its chips, the version's gates and the six tables' own salts. No bet, no row, no
+/// A version's virtual table at its ten rooms (docs/cong/go88/HOP-DONG-XOC-DIA.md §4.2; the owner's ticket of 2026-12-18, step D): the
+/// family's (<see cref="XocDiaVirtualTable"/>) in the four house rooms — Long, Hổ, Sư, Phụng —, none at the six players' tables
+/// (<see cref="XocDiaSevenGatesVirtualShape"/>: their shares are 0). Its guests are the crowd's names the version's gid holds — its row of
+/// the bot settings (V802): one name in one place at a time, eight regulars a house room among them —, the room's numbers
+/// (<see cref="XocDiaSevenGatesVirtualShape"/>), its chips, the version's gates and the rooms' own salts. No bet, no row, no
 /// ledger entry, no money: what its guests and its crowd bet is told, never written. A guest comes with money drawn from its id and
-/// the table (<see cref="GuestMoney"/>), a regular and a standing guest alike. The narrator's loop is its one caller.
+/// the room (<see cref="GuestMoney"/>), a regular and a standing guest alike. The narrator's loop is its one caller.
 /// </summary>
 internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
 {
-    // The six tables' salts.
+    // The rooms' salts.
     private const ulong SeatSalt = 0x5D5D_C1A5_0000_0002UL;
     private const ulong CrowdSalt = 0x5D5D_C1A5_0000_0003UL;
     private const ulong MoneySalt = 0x5D5D_C1A5_0000_0004UL;
@@ -26,8 +27,8 @@ internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
     private readonly XocDiaSevenGatesOptions _options;
 
     /// <param name="enabled">
-    /// Whether the tables have guests and a crowd: off — or no crowd name set aside for the version's gid
-    /// (<c>Crowd:Uses:&lt;gid&gt;</c>, <see cref="CrowdUses"/>) — every table is only its players.
+    /// The version's master switch (<see cref="XocDiaSevenGatesVersion.BotsEnabledKey"/>): off — or no crowd name set aside for the
+    /// version's gid in the bot settings (<see cref="CrowdUses"/>) — every room is only its players.
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): the version's gid's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>

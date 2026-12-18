@@ -3,7 +3,6 @@ using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
-using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
@@ -17,31 +16,30 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// keyed services. Its tables are its own: its options (<see cref="XocDiaSevenGatesOptions.For"/>), its round driver
 /// (<see cref="XocDiaSevenGatesDriver"/>, a drain participant), its virtual table and its guests' chat; its stores and bet writer are
 /// the family's (<see cref="XocDiaHosting.AddXocDiaVersion"/>). Its narrator and game speak the generation-B wire
-/// (<see cref="XocDiaSevenGatesNarrator"/>, <see cref="XocDiaSevenGatesGame"/>). The virtual table and its guests' chat are
-/// registered under 2009 with switches of their own, and stay OFF: the seven-gate table has no crowd curve of its own nor lines for
-/// Sấp Đôi yet — its switch set, the table stays off and the host says why. While 2009's switch is closed — as V585 brought it in —
-/// no table plays and every join is refused.
+/// (<see cref="XocDiaSevenGatesNarrator"/>, <see cref="XocDiaSevenGatesGame"/>). Its virtual table — guests in the four house rooms,
+/// none at the players' tables — and its guests' chat are registered under 2009 behind the version's master switch
+/// (<see cref="BotsEnabledKey"/>, compose's <c>XocDia__SevenGates__Bots__Enabled</c>; docs/THIET-KE-QUAN-LY-BOT.md §16.2): off unless set.
+/// Everything else — how many guests, how often they bet, their chat and its pace — is 2009's row of the bot settings (V802), read where
+/// it is used. While 2009's switch is closed — as V585 brought it in — no table plays and every join is refused.
 /// Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>).
 /// </summary>
-internal static partial class XocDiaSevenGatesHosting
+internal static class XocDiaSevenGatesHosting
 {
-    /// <summary>Whether 2009's tables would show a virtual table's guests and crowd. Read, and refused: the table stays off (see the class).</summary>
-    public const string VirtualEnabledKey = "XocDia:SevenGates:Virtual:Enabled";
+    /// <summary>Whether 2009's house rooms show the virtual table's guests and crowd, and its guests talk: the master switch, off unless set.</summary>
+    public const string BotsEnabledKey = "XocDia:SevenGates:Bots:Enabled";
 
-    /// <summary>Whether 2009's guests would talk: off, with the table.</summary>
-    public const string VirtualChatEnabledKey = "XocDia:SevenGates:Virtual:ChatEnabled";
+    /// <summary>
+    /// The lines a room's guests may say a minute without bot settings (a host that has not read them yet shows no guest anyway): with them,
+    /// the row's <c>chat_per_hour</c>.
+    /// </summary>
+    public const int DefaultChatPerMinute = 10;
 
-    /// <summary>The lines 2009's guests would say a minute: 0 to 600.</summary>
-    public const string VirtualChatPerMinuteKey = "XocDia:SevenGates:Virtual:ChatPerMinute";
-
-    /// <summary>The version: all seven gates (<see cref="XocDiaVariants.SevenGates"/>), its rows brought in by V585, its virtual table's switches its own.</summary>
+    /// <summary>The version: all seven gates (<see cref="XocDiaVariants.SevenGates"/>), its rows brought in by V585, its virtual table's switch its own.</summary>
     public static XocDiaSevenGatesVersion Version { get; } = new(
         XocDiaVariants.SevenGates,
         "Xóc Đĩa (seven gates)",
         "V585",
-        VirtualEnabledKey,
-        VirtualChatEnabledKey,
-        VirtualChatPerMinuteKey);
+        BotsEnabledKey);
 
     public static IServiceCollection AddXocDiaSevenGates(this IServiceCollection services)
     {
@@ -69,36 +67,23 @@ internal static partial class XocDiaSevenGatesHosting
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
             .AddXocDiaVersion(gameId, (short)options.Tables.Count)
+            // The master switch read as a boolean, so that a word that is not one stops the host.
+            .AddKeyedSingleton(gameId, (provider, _) => new XocDiaSevenGatesVirtualTable(
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
+                provider.GetRequiredService<IConfiguration>().GetValue<bool>(version.BotsEnabledKey),
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<IBotKnobs>()))
             .AddKeyedSingleton(gameId, (provider, _) =>
             {
-                var configuration = provider.GetRequiredService<IConfiguration>();
-                // Read as a boolean, so that a word that is not one stops the host all the same.
-                if (configuration.GetValue<bool>(version.VirtualEnabledKey))
-                {
-                    Log.VirtualTableRefused(provider.GetRequiredService<ILogger<XocDiaSevenGatesVirtualTable>>(), version.Name, version.VirtualEnabledKey);
-                }
-
-                return new XocDiaSevenGatesVirtualTable(
-                    provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
-                    enabled: false,
-                    provider.GetRequiredService<CrowdTimeline>(),
-                    provider.GetRequiredService<BusinessCalendar>(),
-                    provider.GetRequiredService<IBotKnobs>());
-            })
-            .AddKeyedSingleton(gameId, (provider, _) =>
-            {
-                var configuration = provider.GetRequiredService<IConfiguration>();
-                var chatOn = configuration.GetValue<bool>(version.VirtualChatEnabledKey);
-                var perMinute = configuration.GetValue(version.VirtualChatPerMinuteKey, TaiXiuBotOptions.DefaultChatPerMinute);
-                // The table's switch asked at each tick: off, its guests say nothing.
+                // The table asked at each tick — its switch, and whether the bot settings give it names —: off, its guests say nothing. On,
+                // its chat is the row's chat_on and chat_per_hour.
                 var table = provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId);
                 return new XocDiaSevenGatesBotChatter(
                     gameId,
                     () => table.Enabled,
-                    chatOn,
-                    perMinute is >= 0 and <= 600
-                        ? perMinute
-                        : throw new InvalidOperationException($"{version.VirtualChatPerMinuteKey} must be a whole number between 0 and 600; got '{perMinute}'."),
+                    chatOn: true,
+                    DefaultChatPerMinute,
                     provider.GetRequiredService<TimeProvider>(),
                     provider.GetRequiredService<ILogger<XocDiaSevenGatesBotChatter>>(),
                     provider.GetRequiredService<IBotKnobs>());
@@ -121,11 +106,5 @@ internal static partial class XocDiaSevenGatesHosting
                 provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
                 provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId)))
             .AddSingleton<IHouseRoomGame>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesGame>(gameId));
-    }
-
-    private static partial class Log
-    {
-        [LoggerMessage(Level = LogLevel.Error, Message = "{Game}'s virtual table stays off though {Key} is set: the seven-gate table has no crowd curve nor guests' lines of its own yet")]
-        public static partial void VirtualTableRefused(ILogger logger, string game, string key);
     }
 }

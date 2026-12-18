@@ -34,6 +34,12 @@ x-portal-app-env: &portal-app-env
   # room - never a bet, a row or a ledger entry. ON, written here and not in .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2):
   # its guests, their bet share and chat are its row of the bot settings (V771, page "Bot & bàn ảo"). Only the gamehost reads it.
   TaiXiu__Md5__Bots__Enabled: "true"
+  # Xóc Đĩa 2009's virtual table (a generation-B game; the owner's ticket of 2026-12-18, step D, docs/cong/go88/HOP-DONG-XOC-DIA.md section
+  # 4.2): display only - the crowd's names (kind 3) in its four house rooms Long, Hổ, Sư, Phụng (none at its nine-seat tables), seated and
+  # standing, their chips and the crowd's in its totals, their chat - never a bet, a row or a ledger entry. ON, written here and not in
+  # .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V802,
+  # page "Bot & bàn ảo"). Nothing shows while 2009's switch is closed. Only the gamehost reads it.
+  XocDia__SevenGates__Bots__Enabled: "true"
 
 services:
   postgres:

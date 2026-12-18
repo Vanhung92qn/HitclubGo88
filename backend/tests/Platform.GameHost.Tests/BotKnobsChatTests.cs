@@ -56,12 +56,12 @@ public sealed class BotKnobsChatTests
         Assert.False(SevenGates(Settings(game, visible: false), chatOn: true).Enabled);
         Assert.True(SevenGates(null, chatOn: true).Enabled);
 
-        // An icon share of the whole: every line is an emotion; none: no line is.
+        // An icon share of the whole: every line is an emotion (the generation-B client's ":N"); none: no line is.
         var all = XocDiaLines(talkUnwatched: null, watched: true, plays: true, settings: Settings(game) with { IconPermille = 1_000 });
         Assert.NotEmpty(all);
-        Assert.All(all, text => Assert.StartsWith("emo_", text, StringComparison.Ordinal));
+        Assert.All(all, text => Assert.StartsWith(":", text, StringComparison.Ordinal));
         Assert.DoesNotContain(XocDiaLines(talkUnwatched: null, watched: true, plays: true, settings: Settings(game) with { IconPermille = 0 }),
-            text => text.StartsWith("emo_", StringComparison.Ordinal));
+            text => text.StartsWith(':'));
 
         // 60 lines an hour: one a minute, a burst of one — where the configured 600 a minute would say hundreds.
         var slow = XocDiaLines(talkUnwatched: null, watched: true, plays: true, settings: Settings(game) with { ChatPerHour = 60 }, minutes: 10);
@@ -72,15 +72,14 @@ public sealed class BotKnobsChatTests
     [Fact]
     public void Xoc_dia_tables_audience_and_seated_guests_follow_the_settings()
     {
-        // Gid 321 only for an audience: CrowdDay.SeedPeak of 2009 is 0 today. Once the owner turns 2009's crowd on (in SeedPeak),
-        // this test moves to 2009.
-        const short game = 321;
-        var options = XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version with { Variant = XocDiaVariants.SevenGates with { GameId = game } });
+        // 2009's own: CrowdDay.SeedPeak has it since its house rooms took guests (V802).
+        var game = XocDiaSevenGatesHosting.Version.GameId;
+        var options = XocDiaSevenGatesOptions.For(XocDiaSevenGatesHosting.Version);
         var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [CrowdUses.ReserveKey] = "3000",
-            [$"Crowd:Uses:{game}:Seats:Size"] = "120",
-            [$"Crowd:Uses:{game}:Guests:Size"] = "63",
+            [CrowdUses.ReserveKey] = "6000",
+            [$"Crowd:Uses:{game}:Seats:Size"] = "32",
+            [$"Crowd:Uses:{game}:Guests:Size"] = "575",
         }).Build());
         var seed = new XocDiaSevenGatesVirtualTable(options, true, uses, Calendar);
         Assert.Equal(BotAudience.Count(game, Evening, Calendar.TimeZone), seed.Audience(Evening));

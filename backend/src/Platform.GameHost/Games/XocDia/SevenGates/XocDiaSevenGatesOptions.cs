@@ -28,16 +28,15 @@ internal sealed record XocDiaSevenGatesTableOptions(
 /// <summary>
 /// A version played at the ten rooms of 2009's kind, as the host knows it: its variant — its gid and the gates its tables take
 /// (<see cref="XocDiaVariants"/>) —, the name its logs say it by, the migration that brought its rows in (game.lease,
-/// game.game_switch), and its virtual table's own settings: no version's switch turns another's table or chat on. 2009's is
+/// game.game_switch), and its virtual table's master switch (docs/THIET-KE-QUAN-LY-BOT.md §16.2): no version's switch turns another's
+/// table on; how many guests, their bets and their chat are the version's row of the bot settings. 2009's is
 /// <see cref="XocDiaSevenGatesHosting.Version"/>.
 /// </summary>
 internal sealed record XocDiaSevenGatesVersion(
     XocDiaVariant Variant,
     string Name,
     string Migration,
-    string VirtualEnabledKey,
-    string VirtualChatEnabledKey,
-    string VirtualChatPerMinuteKey)
+    string BotsEnabledKey)
 {
     /// <summary>The version's canonical gid: its rounds' game_id, its rows in game.lease and game.game_switch, the key of its parts.</summary>
     public short GameId => (short)Variant.GameId;

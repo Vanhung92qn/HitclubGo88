@@ -322,6 +322,12 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains("TaiXiu__Bots__ChatEnabled: \"true\"", compose);
         var settings = new Regex(@"^(Crowd__\w+|\w+__(ChatEnabled|ChatPerMinute|VirtualTopEnabled|TopEnabled|TipEverySeconds|TipsPerMinute|MostPerDesk)):");
         Assert.DoesNotContain(compose, l => settings.IsMatch(l) && !l.StartsWith("TaiXiu__Bots__ChatEnabled:", StringComparison.Ordinal));
+
+        // A portal's overlay the same: the generation-B games' masters — Xóc Đĩa 2009's on (its house rooms' guests, V802's row) — and
+        // no knob.
+        var portal = ReadLines("deploy/compose.portal.yml");
+        Assert.Contains("XocDia__SevenGates__Bots__Enabled: \"true\"", portal);
+        Assert.DoesNotContain(portal, settings.IsMatch);
     }
 
     [Fact]
