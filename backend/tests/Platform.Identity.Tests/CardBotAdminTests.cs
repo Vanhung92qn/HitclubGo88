@@ -27,7 +27,7 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         var actor = await InsertAdminAsync(h);
 
         var settings = await admin.SettingsAsync(Ct);
-        Assert.Equal([1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008], settings.Select(row => (int)row.GameId));
+        Assert.Equal([1, 2, 4, 5, 6, 7, 8, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001], settings.Select(row => (int)row.GameId));
         Assert.Equal(new CardBotReserveSummary(2, 25_000_000), await admin.ReserveAsync(Ct));
 
         // Two bots seat none at the peak (the reserve keeps 10 for the other games): enabling the game seats none.
@@ -64,7 +64,7 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
             Assert.True((await h.Service.ProvisionBotAsync($"reservebot{i:00}", $"reservenm{i:000}", 20_000_000, Ct)).Succeeded);
         }
 
-        // V764 turns the generation-B games' bots on; this test counts from no game on.
+        // V764 and V765 turn the generation-B games' bots on; this test counts from no game on.
         await using (var off = h.Db.Admin.CreateCommand("UPDATE game.card_bot_settings SET enabled = false"))
         {
             await off.ExecuteNonQueryAsync(Ct);
@@ -106,6 +106,13 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(h.Db.AppConnectionString));
         var admin = new CardBotAdmin(backoffice);
         var actor = await InsertAdminAsync(h);
+
+        // Every card game of today has its row (V765 made the last two): Tiến Lên 2001's and 3001's taken away stand for games added later.
+        Assert.Empty(await admin.UnstoredAsync(Ct));
+        await using (var taken = h.Db.Admin.CreateCommand("DELETE FROM game.card_bot_settings WHERE game_id IN (2001, 3001)"))
+        {
+            Assert.Equal(2, await taken.ExecuteNonQueryAsync(Ct));
+        }
 
         // Every card game is a row or an unstored one, never both; some have none.
         var stored = (await admin.SettingsAsync(Ct)).Select(row => row.GameId).ToList();

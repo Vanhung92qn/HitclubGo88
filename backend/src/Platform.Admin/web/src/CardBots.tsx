@@ -15,17 +15,19 @@ const GAMES: Record<number, string> = {
   8: 'Phỏm',
   603: 'Catte',
   604: 'Cào Rùa',
+  2001: 'Tiến Lên Đếm Lá',
   2002: 'Sâm Lốc',
   2004: 'Mậu Binh',
   2005: 'Liêng',
   2007: 'Xì Tố',
   2008: 'Phỏm',
+  3001: 'Tiến Lên Miền Nam',
 }
 
 // The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the five card games since 2026-10-28, Poker and Xì Tố since
 // 2026-11-05, Catte (603) and Cào Rùa (604) since 2026-12-17, the generation-B versions of Sâm, Mậu Binh, Liêng, Xì Tố and Phỏm
-// (2002, 2004, 2005, 2007, 2008) since 2026-12-18.
-const PLAYING = new Set([1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008])
+// (2002, 2004, 2005, 2007, 2008) since 2026-12-18, and of Tiến Lên (2001, 3001) on their own rules since V765.
+const PLAYING = new Set([1, 2, 4, 5, 6, 7, 8, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001])
 
 // The rows the page shows: every row there is, and the row each game whose bots play would get, for a game with none yet — saving
 // it makes the row. A game whose bots do not play and has no row is left out.

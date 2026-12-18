@@ -6,7 +6,7 @@ namespace Platform.Identity.Tests;
 
 /// <summary>
 /// The card-game bots' settings over V094 on a real PostgreSQL (docs/THIET-KE-BOT-GAME-BAI.md §7.1, §12.4): a row per card
-/// game whose bots play, with the owner's defaults — Sunwin's turned off, Poker's and the generation-B versions' turned on (V764);
+/// game whose bots play, with the owner's defaults — Sunwin's turned off, Poker's and the generation-B versions' turned on (V764, V765);
 /// the database bounds every value; the admin host (backoffice_app) tunes and adds rows, the game host (platform_app,
 /// <see cref="CardBotSettingsStore"/>) only reads them.
 /// </summary>
@@ -21,13 +21,12 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
 
         var rows = await new CardBotSettingsStore(db.App).ReadAsync(Ct);
 
-        // Tiến Lên 2001 and 3001 have none: their bots do not play the generation-B wire yet (V764).
-        Assert.Equal([1, 2, 4, 5, 6, 7, 8, 603, 604, 2002, 2004, 2005, 2007, 2008], rows.Select(row => (int)row.GameId));
+        Assert.Equal([1, 2, 4, 5, 6, 7, 8, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001], rows.Select(row => (int)row.GameId));
 
         // Sunwin's turned off; Poker's and the generation-B versions' on, each with its bots a table its largest table less a seat.
         Assert.Equal(
             [(1, false, 8), (2, false, 8), (4, false, 8), (5, false, 8), (6, true, 8), (7, false, 8), (8, false, 8),
-             (603, true, 5), (604, true, 8), (2002, true, 4), (2004, true, 3), (2005, true, 8), (2007, true, 4), (2008, true, 3)],
+             (603, true, 5), (604, true, 8), (2001, true, 3), (2002, true, 4), (2004, true, 3), (2005, true, 8), (2007, true, 4), (2008, true, 3), (3001, true, 3)],
             rows.Select(row => ((int)row.GameId, row.Enabled, (int)row.BotsPerTable)));
 
         // Poker's bots buy deeper than the common defaults, which would come up against the table's own least of 40 stakes (V111).

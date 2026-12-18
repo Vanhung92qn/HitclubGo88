@@ -8,7 +8,7 @@ namespace Platform.Ledger.Tests.Tables;
 /// Sunwin games' rows of V094, V111 and V121, a row an admin saved for one of the new games and rows an admin changed. Each game of V764
 /// gets its row on, with its family's numbers and the bots a table its largest table less a seat; the row the admin saved stays; Poker 6's
 /// row, still the seed's, is turned on and nothing else of it changes; every other row stays as it was, to its time of writing; Tiến Lên
-/// 2001 and 3001, whose bots do not play, get none.
+/// 2001 and 3001, whose bots did not play yet, get none (theirs are V765's).
 /// </summary>
 public sealed class CardBotsGenerationBMigrationTests(PostgresFixture fixture)
 {
