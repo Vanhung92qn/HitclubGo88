@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Sảnh đời B, phiếu C, phần C2b-1: lịch sử mọi game có dòng "Huỷ" (ván huỷ-hoàn `Cancel`, Tài Xỉu hoàn trọn `REFUND`)
+
+- **Việc gì:** plan C2b được lead duyệt ngày 18/12. Các câu chốt áp vào gói này: Q1 A, Q2 B, Q3 A, Q8 A. Nhánh `feat/genb-history-c2b`.
+  - Trước gói này, lịch sử mọi game (C2a) bỏ qua ván huỷ-hoàn (lead, C2a Q-C: để sang C2b).
+  - Nay mỗi ván đã huỷ-hoàn xong là một dòng, và ô của client in "Huỷ" (G `T625/LSCAllItem.ts`:75-77).
+- **Dây** (`HOP-DONG-DANG-NHAP.md` §4.9), ô `game_ticket_status`:
+  - `Cancel` cho ván huỷ-hoàn;
+  - `REFUND` cho ván Tài Xỉu 100 được hoàn trọn lúc cân cửa (`round_player.refund` = tiền cược). Hoàn một phần vẫn theo dấu ròng;
+  - còn lại `Win` / `Lose` / `Draw` theo dấu ròng.
+- **Dòng huỷ:**
+  - "Cược" = tiền đã trừ; bàn bài giữ cược thì là mức cược bàn (Q8);
+  - ròng 0;
+  - số dư sau = số dư sau khoản hoàn;
+  - không có kết quả: chữ Tài Xỉu chỉ còn "Đặt …".
+  - Aviator huỷ giữa chuyến mà người chơi có cược đã rút ⇒ không phải dòng `Cancel`, đi theo ròng (Q3).
+- **Đọc:** `HistoryRounds.ReadAsync(…, withVoided)`. Chỉ `ReadAllGamesAsync` truyền `true`. Nhiệm vụ (`ReadEndedRoundsAsync`), popup hồ sơ và
+  bảng vàng (`ReadRoundsAsync`) vẫn chỉ đọc ván quyết toán.
+  - Trạng thái huỷ theo họ:
+    - Tài Xỉu, Bầu Cua, Xóc Đĩa, Aviator, Live, Bát Môn, Tam Hoa, Keno 2415: 4;
+    - Xì Dách: 6;
+    - bài giữ cược: 3;
+    - Lô Đề: 4.
+  - Chưa thành dòng: ván đang đóng băng (5) và ván bài đang cách ly (4).
+  - Không đổi: Sicbo, Rồng Hổ, Baccarat, Roulette, Keno 415 (bảng ván của Sunwin, không client nào của dòng này chơi).
+  - Bàn bài tiền-bàn huỷ không có bút toán ⇒ không có dòng.
+  - SQL chỉ ghép hằng số (`Ended(status, settled, voided, withVoided)`).
+  - Không có migration, không thêm truy vấn: vẫn một câu SQL cho mỗi họ trong mỗi khúc ứng viên.
+- **Tệp:**
+  - `Lobby/HistoryRounds.cs`;
+  - `Lobby/GameHistory.cs`: `HistoryEnd`, `AllGamesLine.End`;
+  - `SimmsJsonRest.AllGamesHistory.cs`: `TicketOf`;
+  - test mới `AllGamesVoidedHistoryTests`, hai bài:
+    - ván huỷ của 9 họ, một ván Tài Xỉu hoàn trọn và một ván Tài Xỉu đang đóng băng;
+    - Aviator huỷ sau khi rút, Aviator huỷ trọn, bài giữ cược, bàn tiền-bàn;
+  - sửa `AllGamesHistoryTests`: ván Bát Môn huỷ nay là một dòng; ván Tài Xỉu cân trọn là `WhollyRefunded`;
+  - sửa `GenBBetHistoryTests.AllGames`: bài đầu–cuối `Cancel` / `REFUND` và bài theory cho chữ vé;
+  - `THUAT-NGU.md`: dòng `HistoryEnd`.
+- **Cạm bẫy:**
+  - Tên `RoundEnd` và `RoundFate` đã có ở GameHost (ván bàn bài), nên chọn `HistoryEnd`.
+  - Ván Tài Xỉu hoàn trọn là ván đã quyết toán, nên nhiệm vụ C3b vẫn đếm nó như trước. Đã báo lead, không đổi.
+- **Kiểm** (build `--no-incremental` 0 cảnh báo, PostgreSQL thật):
+  - Ledger: *Lobby* 180/180, *History* 91/91, *Quest* 50/50;
+  - Api 163/163 (trọn bộ);
+  - Architecture 116/116;
+  - GameHost *Composition* 4/4;
+  - Identity *GenB* 85/85 (sau khi đổi tên `HistoryEnd`); Identity trọn bộ 994/998. Bốn bài đỏ đều thuộc `LiveRelayReceiverEndToEndTests` (đồng hồ thật, chập chờn): chạy riêng lớp đó trên nhánh lúc máy bận: đỏ 5/11 (bộ bài đỏ khác lần trước); trên main `15147aa3f` 11/11; chạy lại trên nhánh lúc máy rảnh 11/11 — lớp đó không gọi mã lịch sử.
+- **Đột biến** (mỗi lần: đỏ do khẳng định, khôi phục bằng ghi tệp mới, xanh lại trên build `--no-incremental`):
+  - m1: Xóc Đĩa không đọc huỷ ⇒ Total 9 ≠ 10;
+  - m2: nhiệm vụ đọc huỷ ⇒ phép kiểm nhiệm vụ đỏ, vì có thêm ván huỷ;
+  - m3: `Voided ⇒ Draw` ⇒ bài đầu–cuối đỏ ("Draw" ≠ "Cancel") và bài theory đỏ.
+  - Theo lời lead, bỏ m4, m9, m10: giá trị Aviator, bàn tiền-bàn và bài giữ cược đã có phép kiểm thường.
+- **Đo** `ReadAllGamesAsync` (một người, 5.000 ván Tài Xỉu trong 1 giờ, một phần mười đã huỷ, trang 5 dòng, 50 lần sau 10 lần khởi động; main
+  `15147aa3f` so với nhánh, cùng máy, chạy liền nhau): main p50 39,2 ms · p95 46,0 ms (seed 175 s); nhánh lần 1 p50 35,0 · p95 59,2 (seed 270 s, máy bận), lần 2 p50 32,0 · p95 45,3 (seed 150 s). Không đổi đo được: điều kiện `status IN (đã xong, huỷ)` vẫn tra theo khoá chính `id = ANY(...)`.
+
 ## 2026-12-18 — Docs: cổng Hitclub/Go88 chỉ NHẬN Live qua relay; khoá do bên nguồn cấp, repo này không có lệnh `live-relay-key`
 
 - **Việc gì:** lead giao (sau khi C3b LIVE). `VAN-HANH.md` và `HUONG-DAN-DEPLOY.md` còn hướng dẫn chạy `live-relay-key add/revoke` trong worker

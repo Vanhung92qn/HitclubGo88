@@ -37,9 +37,38 @@ public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Ser
 /// <param name="Net">What the round moved on the player's money, all of it: its main account; its table stack for a table-stack card round.</param>
 /// <param name="BalanceAfter">The main balance right after the round's last movement; null for a table-stack card round, which moves none.</param>
 /// <param name="Played">What the player put in, in the history's words.</param>
-/// <param name="Result">The round's result in its game's words; null when none is told.</param>
+/// <param name="Result">The round's result in its game's words; null when none is told (a voided round never has one).</param>
+/// <param name="End">How the round ended: settled, voided (every stake given back), or settled with the whole stake given back unmatched.</param>
 public sealed record AllGamesLine(
-    DateTimeOffset At, short Kind, long Id, short Game, string Service, string Number, string? Line, long Stake, long Net, long? BalanceAfter, string Played, string? Result);
+    DateTimeOffset At,
+    short Kind,
+    long Id,
+    short Game,
+    string Service,
+    string Number,
+    string? Line,
+    long Stake,
+    long Net,
+    long? BalanceAfter,
+    string Played,
+    string? Result,
+    HistoryEnd End);
+
+/// <summary>How a round a history shows ended (ticket C, C2b; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9).</summary>
+public enum HistoryEnd
+{
+    /// <summary>Settled on its result.</summary>
+    Settled = 0,
+
+    /// <summary>Voided: every stake given back by its game's VoidRefund, no result. The client's "Huỷ".</summary>
+    Voided = 1,
+
+    /// <summary>
+    /// Settled, but the whole stake came back unmatched (Tài Xỉu 100's balancing, round_player.refund = stake): the player played nothing
+    /// (the lead, C2b Q2). A part of it given back is a settled round.
+    /// </summary>
+    WhollyRefunded = 2,
+}
 
 /// <summary>
 /// One round of a player's that has ended, as the generation-B quests count it (<see cref="GameHistory.ReadEndedRoundsAsync"/>; V775's
@@ -244,6 +273,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     playerId,
                     [.. touched.Select(t => t.Round).Where(round => round.Kind != LedgerReferenceKind.JackpotPop)],
                     _liveRules,
+                    withVoided: false,
                     cancellationToken)
                 .ConfigureAwait(false))
             .ToDictionary(played => played.Ref, played => played.Service);
@@ -269,9 +299,10 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
     /// <paramref name="take"/> lines after the first <paramref name="skip"/>, and how many there are. Not the Sunwin popup's history: no keep
     /// time, no "xoá lịch sử", and a round that netted to nothing is a line (the client says "Hoà"). A round read from the player's main account
     /// as <see cref="ReadPageAsync"/> reads it; a table-stack card round (2005, 2007, 6) from the player's table stack, the only money it moves
-    /// (the lead, C2a Q-A: its net there, no balance after). A round still in play is no line yet; a round voided and refunded is none either
-    /// (its game's history tells it: the readers read settled rounds — the lead, C2a Q-C, "Huỷ" waits for C2b). <paramref name="since"/> is the
-    /// caller's clock (CLAUDE.md rule 14).
+    /// (the lead, C2a Q-A: its net there, no balance after). A round still in play is no line yet, nor one whose void is not over (frozen,
+    /// quarantined); a round voided and refunded is a line of its own, <see cref="HistoryEnd.Voided"/> — the client's "Huỷ" (ticket C, C2b,
+    /// <see cref="HistoryRounds.ReadAsync"/>: the families a generation-B game plays). <paramref name="since"/> is the caller's clock (CLAUDE.md
+    /// rule 14).
     /// </summary>
     public async Task<AllGamesPage> ReadAllGamesAsync(long playerId, DateTimeOffset since, int skip, int take, CancellationToken cancellationToken)
     {
@@ -292,7 +323,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
             var chunk = candidates.Skip(at).Take(AllGamesChunk).ToList();
             var played = new Dictionary<RoundRef, PlayedRound>();
             var rounds = chunk.Where(c => c.Candidate.Round.Kind != LedgerReferenceKind.JackpotPop).Select(c => c.Candidate.Round).ToList();
-            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, cancellationToken).ConfigureAwait(false))
+            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, withVoided: true, cancellationToken)
+                .ConfigureAwait(false))
             {
                 played[round.Ref] = round;
             }
@@ -324,7 +356,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     break;
                 }
 
-                // Not ended yet (or refunded): no line.
+                // Not ended yet (or its void not over): no line.
                 if (!played.TryGetValue(candidate.Round, out var round) || !moved.TryGetValue(candidate.Round, out var sums))
                 {
                     continue;
@@ -342,7 +374,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     sums.Net,
                     onMain ? candidate.BalanceAfter : null,
                     round.Played,
-                    round.Result));
+                    round.Result,
+                    round.End));
             }
         }
 
@@ -354,10 +387,11 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
     /// The player's rounds that have ended whose last movement of its money is at or after <paramref name="since"/>, but those of
     /// <paramref name="known"/> — as the generation-B quests count them (ticket C, C3b; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): read as the
     /// all-games history reads them (<see cref="ReadAllGamesAsync"/>: the main account, and the table stack for a table-stack card round; a round
-    /// in play or refunded is none), each with its game, its stake and its net, and its END: its last ledger transaction's time, whoever's it
-    /// moved — a round's settlement, never the player's last movement in it (a loser's is its bet). A jackpot pop is no round here, and a round
-    /// the player staked nothing in (a free spin) is none either. <paramref name="known"/>: the rounds the caller has counted already, left
-    /// unread. <paramref name="since"/> is the caller's clock (CLAUDE.md rule 14).
+    /// in play is none — and, unlike the history's, a voided one is none: settled rounds alone, C2b), each with its game, its stake and its net,
+    /// and its END: its last ledger transaction's time, whoever's it moved — a round's settlement, never the player's last movement in it (a
+    /// loser's is its bet). A jackpot pop is no round here, and a round the player staked nothing in (a free spin) is none either.
+    /// <paramref name="known"/>: the rounds the caller has counted already, left unread. <paramref name="since"/> is the caller's clock
+    /// (CLAUDE.md rule 14).
     /// </summary>
     public async Task<IReadOnlyList<EndedRound>> ReadEndedRoundsAsync(
         long playerId, DateTimeOffset since, IReadOnlySet<(short Kind, long Id)> known, CancellationToken cancellationToken)
@@ -379,7 +413,9 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
             var chunk = candidates.Skip(at).Take(AllGamesChunk).ToList();
             var rounds = chunk.Select(c => c.Candidate.Round).ToList();
             var played = new Dictionary<RoundRef, PlayedRound>();
-            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, cancellationToken).ConfigureAwait(false))
+            // Settled rounds alone: a voided one is no quest's round (ticket C, C2b: the all-games history alone shows it).
+            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, withVoided: false, cancellationToken)
+                .ConfigureAwait(false))
             {
                 played[round.Ref] = round;
             }
@@ -632,7 +668,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
             return played;
         }
 
-        foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, liveRules, cancellationToken).ConfigureAwait(false))
+        foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, liveRules, withVoided: false, cancellationToken)
+            .ConfigureAwait(false))
         {
             played[round.Ref] = round;
         }

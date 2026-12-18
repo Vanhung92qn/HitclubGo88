@@ -105,6 +105,64 @@ public sealed partial class GenBBetHistoryTests
     }
 
     /// <summary>
+    /// A round voided and refunded, and a Tài Xỉu bet whose whole stake came back by balancing (ticket C, C2b; the lead, Q1, Q2): rows the cell
+    /// writes "Huỷ" for, in white over the net (T625/LSCAllItem.ts:74-77) — "Cancel" and "REFUND" —, what was put in their stake, a net of 0,
+    /// the balance the refund left; a voided round's text says what was put in and no result.
+    /// </summary>
+    [Fact]
+    public async Task A_voided_round_and_a_bet_given_back_whole_are_rows_the_cell_writes_huy_for()
+    {
+        await using var api = await BonusApiAsync();
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "histvoid01", "histshowvo1");
+        var mine = await BettorAsync(api, me.PlayerId);
+        const long balance = 1_000_000L;
+
+        // Bát Môn 601: gate 6 4,000, frozen and refunded.
+        var batMon = await BatMonWorld.CreateAsync(api.Db, Ct);
+        var batMonLease = await batMon.LeaseAsync(cancellationToken: Ct);
+        var batMonRound = await batMon.OpenAsync(batMonLease, Ct);
+        await batMon.TakeAsync(batMonRound.Id, mine, Ct, (6, 4_000));
+        Assert.True(await batMon.Store.FreezeForVoidAsync(batMonLease, batMonRound.Id, Ct));
+        Assert.True(await batMon.Store.VoidAsync(batMonLease, batMonRound.Id, Ct));
+
+        // Tài Xỉu 100: Xỉu 2,000, frozen and refunded; then Tài 3,000 alone on its side, settled — all of it back by balancing.
+        var taiXiu = new TaiXiuWorld(api.Db);
+        var taiXiuLease = await taiXiu.LeaseAsync(cancellationToken: Ct);
+        var voided = await taiXiu.OpenAsync(taiXiuLease, Ct);
+        await taiXiu.Store.PostBetBatchAsync(TaiXiuWorld.Batch(voided.Id, TaiXiuWorld.Bet(mine, TaiXiuSide.Xiu, 2_000)), Ct);
+        Assert.True(await taiXiu.Store.FreezeForVoidAsync(taiXiuLease, voided.Id, Ct));
+        Assert.True(await taiXiu.Store.VoidAsync(taiXiuLease, voided.Id, Ct));
+        var alone = await taiXiu.OpenAsync(taiXiuLease, Ct);
+        await taiXiu.Store.PostBetBatchAsync(TaiXiuWorld.Batch(alone.Id, TaiXiuWorld.Bet(mine, TaiXiuSide.Tai, 3_000)), Ct);
+        await taiXiu.MakeDueAsync(alone.Id, Ct);
+        Assert.True(await taiXiu.Store.CloseAsync(taiXiuLease, alone.Id, Thirteen, Ct));
+        Assert.True(await taiXiu.Store.SettleAsync(taiXiuLease, alone.Id, Ct));
+        Assert.Equal(balance, await taiXiu.BalanceAsync(mine.Main, Ct));
+
+        using var page = await AllGamesAsync(client, me.Session, "/?from=0&size=5");
+        var (rows, total) = AssertPage(page);
+        Assert.Equal(3, total);
+        AssertAllGamesRow(rows[0], Number(alone.Sid), "Tài Xỉu", "vgmn_100", 3_000, 0, balance, "REFUND", "Đặt Tài(3,000), Hoàn 3,000, Kết quả : 2-5-6(Tài)");
+        AssertAllGamesRow(rows[1], Number(voided.Sid), "Tài Xỉu", "vgmn_100", 2_000, 0, balance, "Cancel", "Đặt Xỉu(2,000)");
+        AssertAllGamesRow(rows[2], Number(batMonRound.Counter), "Bát Môn", "vgmn_99", 4_000, 0, balance, "Cancel", yourBet: null);
+    }
+
+    /// <summary>A row's <c>game_ticket_status</c> by how its round ended (no database): the net decides a settled one alone.</summary>
+    [Theory]
+    [InlineData(HistoryEnd.Settled, 500, "Win")]
+    [InlineData(HistoryEnd.Settled, -500, "Lose")]
+    [InlineData(HistoryEnd.Settled, 0, "Draw")]
+    [InlineData(HistoryEnd.Voided, 0, "Cancel")]
+    [InlineData(HistoryEnd.WhollyRefunded, 0, "REFUND")]
+    public void A_rows_ticket_status_is_cancel_when_voided_refund_when_given_back_whole_else_by_its_net(HistoryEnd end, long net, string ticket)
+    {
+        var source = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
+            DateTimeOffset.UnixEpoch, LedgerReferenceKind.GameRound, 1, 100, "Tài Xỉu", "1", null, 1_000, net, 1_000, "Đặt Tài(1,000)", null, end));
+        Assert.Equal((ticket, "Đặt Tài(1,000)"), (source.GameTicketStatus, source.GameYourBet));
+    }
+
+    /// <summary>
     /// A row's name, id and text by the game (no database): gameNameConvert's key where it has one (G T606/GamePlayManager.ts:125-158) — Lô Đề
     /// Siêu Tốc's by the round's line —, the game's own name where it has none; text only where the cell prints it; a table-stack round with no
     /// <c>amount_after</c> (the cell says "-"), a round that netted 0 a Draw ("Hoà").
@@ -127,7 +185,7 @@ public sealed partial class GenBBetHistoryTests
     public void A_rows_name_id_and_text_are_its_games_as_the_client_reads_them(int game, string? line, string service, string name, string id, bool text)
     {
         var source = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
-            DateTimeOffset.FromUnixTimeMilliseconds(1_766_000_000_000), 2, 1, (short)game, service, "123", line, 1_000, 500, 1_500, "Đặt Tài(1,000)", "Tài"));
+            DateTimeOffset.FromUnixTimeMilliseconds(1_766_000_000_000), 2, 1, (short)game, service, "123", line, 1_000, 500, 1_500, "Đặt Tài(1,000)", "Tài", HistoryEnd.Settled));
         Assert.Equal((name, id, text ? "Đặt Tài(1,000), Kết quả : Tài" : null), (source.GameName, source.GameId, source.GameYourBet));
         Assert.Equal(("123", 1_766_000_000_000L, 1_000L, 500L, (long?)1_500, "Win"), (source.Id, source.CreatedTimeTs, source.GameStake, source.GameWinlost, source.AmountAfter, source.GameTicketStatus));
     }
@@ -136,7 +194,7 @@ public sealed partial class GenBBetHistoryTests
     public void A_table_stack_round_has_no_balance_after_and_a_round_that_netted_nothing_is_a_draw()
     {
         var stack = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
-            DateTimeOffset.UnixEpoch, LedgerReferenceKind.TableStackRound, 9, 2005, "Liêng", "9", null, 1_000, 0, null, "Cược bàn 1,000", null));
+            DateTimeOffset.UnixEpoch, LedgerReferenceKind.TableStackRound, 9, 2005, "Liêng", "9", null, 1_000, 0, null, "Cược bàn 1,000", null, HistoryEnd.Settled));
         Assert.Equal((null, "Draw"), (stack.AmountAfter, stack.GameTicketStatus));
         using var written = JsonDocument.Parse(JsonSerializer.Serialize(stack));
         AssertKeys(written.RootElement, "id", "created_time_ts", "game_name", "game_id", "game_stake", "game_winlost", "game_ticket_status");

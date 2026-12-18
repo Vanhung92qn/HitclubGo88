@@ -19,8 +19,9 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// own text gets none, and the cell says "-" (the lead, plan C Q6: C2b).</item>
 /// <item><c>amount_after</c>: the main balance right after the round; none for a table-stack card round, which moves none (the cell says
 /// "-"; the lead, C2a Q-A).</item>
-/// <item><c>game_ticket_status</c> Win, Lose or Draw by the net ("Hoà" at 0: a round that netted to nothing is a row — the lead, plan C Q5).
-/// A refunded round is no row yet (the lead, C2a Q-C: "Huỷ" waits for C2b).</item>
+/// <item><c>game_ticket_status</c> Win, Lose or Draw by the net ("Hoà" at 0: a round that netted to nothing is a row — the lead, plan C Q5);
+/// "Cancel" for a round voided and refunded, "REFUND" for a Tài Xỉu bet whose whole stake came back unmatched: the cell writes "Huỷ" for
+/// either, in white, over the net (LSCAllItem.ts:74-77; the lead, C2b Q1, Q2). Its stake is what was put in; its net 0.</item>
 /// </list>
 /// </summary>
 internal static partial class SimmsJsonRest
@@ -102,9 +103,17 @@ internal static partial class SimmsJsonRest
             line.Stake,
             line.Net,
             line.BalanceAfter,
-            TicketOf(line.Net),
+            TicketOf(line),
             game is { Text: true } ? AllGamesYourBet(line) : null);
     }
+
+    /// <summary>A round's <c>game_ticket_status</c> (LSCAllItem.ts:71-79): "Cancel" voided, "REFUND" wholly refunded, else by its net.</summary>
+    private static string TicketOf(AllGamesLine line) => line.End switch
+    {
+        HistoryEnd.Voided => Cancel,
+        HistoryEnd.WhollyRefunded => Refund,
+        _ => TicketOf(line.Net),
+    };
 
     /// <summary>The round's text where the cell prints it: what was put in and, if told, the result — the lobby history's words.</summary>
     private static string AllGamesYourBet(AllGamesLine line) => line.Result is null ? line.Played : line.Played + ", Kết quả : " + line.Result;

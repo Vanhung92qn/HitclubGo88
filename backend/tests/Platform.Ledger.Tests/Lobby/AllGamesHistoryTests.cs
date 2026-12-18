@@ -26,7 +26,8 @@ namespace Platform.Ledger.Tests.Lobby;
 /// against real PostgreSQL, as the runtime role, over rounds played through each game's own store: a line per round of the player's that has
 /// ended in the window — the generation-B families Bát Môn, Tam Hoa, Keno 2415 and Lô Đề MD5 among them, and a table-stack card round read
 /// from the player's table stack (the lead, C2a Q-A, Q-B) —, each with its game, its number as its game shows it, the stake, the net and the
-/// main balance its last movement left; a round in play or refunded is none (Q-C); the newest 100, and how many.
+/// main balance its last movement left; a round in play is none (Q-C), a round voided and refunded a line of its own (C2b,
+/// <see cref="AllGamesVoidedHistoryTests"/>); the newest 100, and how many.
 /// </summary>
 public sealed class AllGamesHistoryTests(PostgresFixture fixture)
 {
@@ -40,8 +41,8 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
     /// <summary>
     /// One player's round of each generation-B family, one after another: each is a line, newest first, with what its own history shows as its
     /// "#" (the counter, the draw's key), the stake that left the main account, the net it moved there and the balance right after it — the
-    /// real balance read when the round had just ended. A round of each family refunded or still in play is no line; another player's round is
-    /// none of this player's. The server's own reckoning (the golden board, the big-win mail) counts the same four rounds by their game's name.
+    /// real balance read when the round had just ended. A round refunded is a line, voided (C2b); one still in play is none; another player's
+    /// round is none of this player's. The server's own reckoning (the golden board, the big-win mail) counts the four settled rounds alone.
     /// </summary>
     [Fact]
     public async Task Each_generation_b_familys_ended_round_is_one_line_with_its_number_stake_net_and_the_balance_after_it()
@@ -67,7 +68,7 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         await batMon.ShiftAsync(batMonRound.Id, TimeSpan.FromSeconds(18), Ct);
         var afterBatMon = await batMon.BalanceAsync(me.Main, Ct);
         Assert.Equal(Funds + 27_000, afterBatMon);
-        // Refunded whole, and one still taking bets: no line.
+        // Refunded whole: a line of its own, voided (C2b).
         var batMonRefunded = await batMon.OpenAsync(batMonLease, Ct);
         await batMon.TakeAsync(batMonRefunded.Id, me, Ct, (6, 4_000));
         Assert.True(await batMon.Store.FreezeForVoidAsync(batMonLease, batMonRefunded.Id, Ct));
@@ -108,15 +109,16 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         await tamHoa.TakeAsync(live.Id, me, Ct, (1, 1_000));
 
         var page = await history.ReadAllGamesAsync(me.Id, from, 0, 50, Ct);
-        Assert.Equal(4, page.Total);
+        Assert.Equal(5, page.Total);
         Assert.Equal(
             [
-                (LedgerReferenceKind.LoDeDraw, draw.Id, LoDeMd5Game, "Lô Đề Siêu Tốc", draw.DrawKey, (string?)"3", 27_000L, afterLoDe - afterKeno, (long?)afterLoDe),
-                (LedgerReferenceKind.KenoTwentyOfEightyRound, kenoRound.Id, (short)2415, "Keno", Number(kenoRound.Counter), null, 10_000L, afterKeno - afterTamHoa, afterKeno),
-                (LedgerReferenceKind.TamHoaRound, tamHoaRound.Id, (short)602, "Tam Quốc Đại Chiến", Number(tamHoaRound.Counter), null, 13_000L, 16_400L, afterTamHoa),
-                (LedgerReferenceKind.BatMonRound, batMonRound.Id, (short)601, "Bát Môn", Number(batMonRound.Counter), null, 13_000L, 27_000L, afterBatMon),
+                (LedgerReferenceKind.LoDeDraw, draw.Id, LoDeMd5Game, "Lô Đề Siêu Tốc", draw.DrawKey, (string?)"3", 27_000L, afterLoDe - afterKeno, (long?)afterLoDe, HistoryEnd.Settled),
+                (LedgerReferenceKind.KenoTwentyOfEightyRound, kenoRound.Id, (short)2415, "Keno", Number(kenoRound.Counter), null, 10_000L, afterKeno - afterTamHoa, afterKeno, HistoryEnd.Settled),
+                (LedgerReferenceKind.TamHoaRound, tamHoaRound.Id, (short)602, "Tam Quốc Đại Chiến", Number(tamHoaRound.Counter), null, 13_000L, 16_400L, afterTamHoa, HistoryEnd.Settled),
+                (LedgerReferenceKind.BatMonRound, batMonRefunded.Id, (short)601, "Bát Môn", Number(batMonRefunded.Counter), null, 4_000L, 0L, afterBatMon, HistoryEnd.Voided),
+                (LedgerReferenceKind.BatMonRound, batMonRound.Id, (short)601, "Bát Môn", Number(batMonRound.Counter), null, 13_000L, 27_000L, afterBatMon, HistoryEnd.Settled),
             ],
-            page.Lines.Select(line => (line.Kind, line.Id, line.Game, line.Service, line.Number, line.Line, line.Stake, line.Net, line.BalanceAfter)));
+            page.Lines.Select(line => (line.Kind, line.Id, line.Game, line.Service, line.Number, line.Line, line.Stake, line.Net, line.BalanceAfter, line.End)));
         Assert.All(page.Lines, line => Assert.StartsWith("Đặt ", line.Played, StringComparison.Ordinal));
 
         // The other player: its one Bát Môn loss.
@@ -216,7 +218,7 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         var tai = await world.PlayerAsync(Funds, Ct);
         var from = DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1);
 
-        // Alone on Tài: the whole stake comes back by balancing, a net of 0.
+        // Alone on Tài: the whole stake comes back by balancing, a net of 0 — wholly refunded (C2b Q2).
         var balanced = await world.OpenAsync(lease, Ct);
         await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(balanced.Id, TaiXiuWorld.Bet(tai, TaiXiuSide.Tai, 3_000)), Ct);
         await world.MakeDueAsync(balanced.Id, Ct);
@@ -224,7 +226,9 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, balanced.Id, Ct));
         Assert.Empty(await history.ReadPageAsync(tai.Id, 0, 50, Ct));
         var drawn = Assert.Single((await history.ReadAllGamesAsync(tai.Id, from, 0, 50, Ct)).Lines);
-        Assert.Equal((balanced.Id, (short)100, Number(balanced.Sid), 3_000L, 0L, (long?)Funds), (drawn.Id, drawn.Game, drawn.Number, drawn.Stake, drawn.Net, drawn.BalanceAfter));
+        Assert.Equal(
+            (balanced.Id, (short)100, Number(balanced.Sid), 3_000L, 0L, (long?)Funds, HistoryEnd.WhollyRefunded),
+            (drawn.Id, drawn.Game, drawn.Number, drawn.Stake, drawn.Net, drawn.BalanceAfter, drawn.End));
 
         // A window that starts after it: nothing.
         Assert.Equal(0, (await history.ReadAllGamesAsync(tai.Id, DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5), 0, 50, Ct)).Total);

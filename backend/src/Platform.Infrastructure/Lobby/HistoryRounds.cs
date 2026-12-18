@@ -57,6 +57,12 @@ internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string
     /// </summary>
     public string? Line { get; init; }
 
+    /// <summary>
+    /// How the round ended: settled (the default), voided — every stake given back, no result (read only when asked,
+    /// <see cref="HistoryRounds.ReadAsync"/>'s <c>withVoided</c>) —, or settled with the whole stake given back unmatched (Tài Xỉu's balancing).
+    /// </summary>
+    public HistoryEnd End { get; init; }
+
     public string Describe()
     {
         var text = new StringBuilder();
@@ -83,13 +89,21 @@ internal static class HistoryRounds
     private const short HoldModel = 1;
     private const short TableStackModel = 2;
 
-    /// <summary>The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet.</summary>
+    /// <summary>
+    /// The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet. With
+    /// <paramref name="withVoided"/>, the rounds voided and refunded too (<see cref="HistoryEnd.Voided"/>, no result) — the generation-B all-games
+    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Aviator, the live games, Xì Dách,
+    /// the hold-model card tables, Bát Môn, Tam Hoa, Keno 2415 and Lô Đề. A void that is not over yet (frozen, quarantined) is none; the
+    /// Sunwin-era families (Sicbo 407, Rồng Hổ 507, Baccarat 420, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
+    /// moves no money and has no line to show. Every other reader — the quests, the popup, the server's own reckoning — reads settled rounds alone.
+    /// </summary>
     public static async Task<List<PlayedRound>> ReadAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         long playerId,
         IReadOnlyCollection<RoundRef> rounds,
         ILiveRulesCatalog liveRules,
+        bool withVoided,
         CancellationToken cancellationToken)
     {
         var played = new List<PlayedRound>();
@@ -99,22 +113,22 @@ internal static class HistoryRounds
             switch (family.Key)
             {
                 case LedgerReferenceKind.GameRound:
-                    played.AddRange(await TaiXiuAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await TaiXiuAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.SicboRound:
                     played.AddRange(await SicboAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BauCuaRound:
-                    played.AddRange(await BauCuaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await BauCuaAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.XocDiaRound:
-                    played.AddRange(await XocDiaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await XocDiaAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.RongHoRound:
                     played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.AviatorRound:
-                    played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -138,26 +152,27 @@ internal static class HistoryRounds
                     played.AddRange(await KenoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.XiDachRound:
-                    played.AddRange(await XiDachAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await XiDachAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.LiveRound:
-                    played.AddRange(await LiveAsync(connection, transaction, playerId, ids, liveRules, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await LiveAsync(connection, transaction, playerId, ids, liveRules, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                 case LedgerReferenceKind.TableStackRound:
-                    played.AddRange(await CardTablesAsync(connection, transaction, playerId, family.Key, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await CardTablesAsync(connection, transaction, playerId, family.Key, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BatMonRound:
-                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, BatMonRounds, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, BatMonRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TamHoaRound:
-                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, TamHoaRounds, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, TamHoaRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.KenoTwentyOfEightyRound:
-                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await StakedRoundsAsync(
+                        connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.LoDeDraw:
-                    played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.JackpotPop:
                     played.AddRange(await JackpotPopsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -168,31 +183,40 @@ internal static class HistoryRounds
         return played;
     }
 
-    // Tài Xỉu (game.round): settled rounds — a void refunds every stake, and nets to nothing.
+    // Tài Xỉu (game.round, V006: 3 settled, 4 voided): settled rounds — and, asked, voided ones: a void refunds every stake, nets to
+    // nothing and has no dice. A settled round whose whole stake came back by balancing (round_player.refund, paid in its settlement) is
+    // told apart: the player played nothing (the lead, C2b Q2: the all-games history's "REFUND"); a part of it is only said ("Hoàn").
     private static async Task<List<PlayedRound>> TaiXiuAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rounds = new List<PlayedRound>();
         await using var command = Command(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.sid, r.die1, r.die2, r.die3, p.side, p.stake, coalesce(p.refund, 0)
+            $"""
+            SELECT r.id, r.game_id, r.sid, r.die1, r.die2, r.die3, p.side, p.stake, coalesce(p.refund, 0), r.status = 4
               FROM game.round AS r
               JOIN game.round_player AS p ON p.round_id = r.id AND p.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
             """,
             ids,
             playerId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var dice = new[] { reader.GetInt16(3), reader.GetInt16(4), reader.GetInt16(5) };
+            var voided = reader.GetBoolean(9);
+            var stake = reader.GetInt64(7);
             var refund = reader.GetInt64(8);
-            var played = "Đặt " + HistoryWords.TaiXiuSide(reader.GetInt16(6)) + "(" + HistoryWords.Money(reader.GetInt64(7)) + ")"
+            var played = "Đặt " + HistoryWords.TaiXiuSide(reader.GetInt16(6)) + "(" + HistoryWords.Money(stake) + ")"
                 + (refund > 0 ? ", Hoàn " + HistoryWords.Money(refund) : "");
-            // TaiXiuBetHistoryItemView.ts:98-100: "5-3-6(Tài)", Tài above 10.
-            var result = string.Join('-', dice) + "(" + (dice.Sum(die => die) > 10 ? "Tài" : "Xỉu") + ")";
+            string? result = null;
+            if (!voided)
+            {
+                var dice = new[] { reader.GetInt16(3), reader.GetInt16(4), reader.GetInt16(5) };
+                // TaiXiuBetHistoryItemView.ts:98-100: "5-3-6(Tài)", Tài above 10.
+                result = string.Join('-', dice) + "(" + (dice.Sum(die => die) > 10 ? "Tài" : "Xỉu") + ")";
+            }
+
             rounds.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.GameRound, reader.GetInt64(0)),
                 reader.GetInt16(1),
@@ -200,7 +224,10 @@ internal static class HistoryRounds
                 Number(reader.GetInt64(2)),
                 played,
                 result,
-                0));
+                0)
+            {
+                End = voided ? HistoryEnd.Voided : refund == stake ? HistoryEnd.WhollyRefunded : HistoryEnd.Settled,
+            });
         }
 
         return rounds;
@@ -214,7 +241,7 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint, false
               FROM game.sicbo_round AS r
               JOIN game.sicbo_bet AS b ON b.round_id = r.id AND b.player_id = $2
              WHERE r.id = ANY($1) AND r.status = 3
@@ -234,19 +261,19 @@ internal static class HistoryRounds
             0))];
     }
 
-    // Bầu Cua (game.baucua_round).
+    // Bầu Cua (game.baucua_round, every version — 16, 12, 2012, 3012; V021: 3 settled, 4 voided).
     private static async Task<List<PlayedRound>> BauCuaAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint
+            $"""
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint, r.status = 4
               FROM game.baucua_round AS r
               JOIN game.baucua_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -259,23 +286,23 @@ internal static class HistoryRounds
             Number(round.Number),
             Played(round, HistoryWords.BauCuaAnimal),
             // BauCuaController.ts:674-678: the three animals, joined by a comma, no space.
-            string.Join(',', round.Faces.Select(HistoryWords.BauCuaAnimal)),
-            0))];
+            round.Voided ? null : string.Join(',', round.Faces.Select(HistoryWords.BauCuaAnimal)),
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
     }
 
-    // Xóc Đĩa (game.xocdia_round).
+    // Xóc Đĩa (game.xocdia_round, every version — 14, 9, 2009; V023: 3 settled, 4 voided).
     private static async Task<List<PlayedRound>> XocDiaAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, r.room, ARRAY[r.coin1, r.coin2, r.coin3, r.coin4]::smallint[], b.gate, sum(b.amount)::bigint
+            $"""
+            SELECT r.id, r.game_id, r.gn, r.room, ARRAY[r.coin1, r.coin2, r.coin3, r.coin4]::smallint[], b.gate, sum(b.amount)::bigint, r.status = 4
               FROM game.xocdia_round AS r
               JOIN game.xocdia_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.room, r.coin1, r.coin2, r.coin3, r.coin4, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.room, r.coin1, r.coin2, r.coin3, r.coin4, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -287,10 +314,12 @@ internal static class HistoryRounds
             "XD" + Number(round.Number),
             Number(round.Number),
             Played(round, HistoryWords.XocDiaDoor),
-            HistoryWords.XocDiaResult(
-                whiteCount: round.Faces.Count(face => face == 1),
-                doublePairOffered: round.Game == TuLinhGame && TuLinhRoomsWithDoublePair.Contains(round.Room)),
-            0))];
+            round.Voided
+                ? null
+                : HistoryWords.XocDiaResult(
+                    whiteCount: round.Faces.Count(face => face == 1),
+                    doublePairOffered: round.Game == TuLinhGame && TuLinhRoomsWithDoublePair.Contains(round.Room)),
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
     }
 
     // Rồng Hổ (game.rongho_round: 507): the gates bet, and the gates the two cards won.
@@ -301,7 +330,7 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.dragon_card, r.tiger_card]::smallint[], b.gate, sum(b.amount)::bigint
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.dragon_card, r.tiger_card]::smallint[], b.gate, sum(b.amount)::bigint, false
               FROM game.rongho_round AS r
               JOIN game.rongho_bet AS b ON b.round_id = r.id AND b.player_id = $2
              WHERE r.id = ANY($1) AND r.status = 3
@@ -323,17 +352,20 @@ internal static class HistoryRounds
             0))];
     }
 
-    // Aviator (game.aviator_round: 506): what the player staked, and the rate the bird reached. A voided round has no result to say.
+    // Aviator (game.aviator_round: 506, 2506; V200: 3 settled, 4 voided): what the player staked, and the rate the bird reached. A voided
+    // round has no result to say — it may have been voided in flight, its crash rate never reached. Its bets still open were refunded, but
+    // one cashed out before the void kept its win (AviatorRoundStore.VoidAsync): a round of the player's with such a bet is told by its net,
+    // not as voided (the lead, C2b Q3: "Huỷ" would hide what it won).
     private static async Task<List<PlayedRound>> AviatorAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
-            """
-            SELECT r.id, r.game_id, r.gn, sum(b.stake)::bigint, r.crash_rate
+            $"""
+            SELECT r.id, r.game_id, r.gn, sum(b.stake)::bigint, r.crash_rate, r.status = 4, bool_or(b.status = 2)
               FROM game.aviator_round AS r
               JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.crash_rate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.crash_rate, r.status
              ORDER BY r.id
             """,
             connection,
@@ -344,15 +376,16 @@ internal static class HistoryRounds
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var rate = reader.GetInt32(4);
+            var voided = reader.GetBoolean(5);
+            var rate = voided ? 0 : reader.GetInt32(4);
             played.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.AviatorRound, reader.GetInt64(0)),
                 reader.GetInt16(1),
                 "AV" + Number(reader.GetInt64(2)),
                 Number(reader.GetInt64(2)),
                 "Cược " + HistoryWords.Money(reader.GetInt64(3)),
-                string.Create(CultureInfo.InvariantCulture, $"x{rate / 100}.{rate % 100:00}"),
-                0));
+                voided ? null : string.Create(CultureInfo.InvariantCulture, $"x{rate / 100}.{rate % 100:00}"),
+                0) { End = voided && !reader.GetBoolean(6) ? HistoryEnd.Voided : HistoryEnd.Settled });
         }
 
         return played;
@@ -367,7 +400,7 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint
+            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint, false
               FROM game.baccarat_round AS r
               JOIN game.baccarat_bet AS b ON b.round_id = r.id AND b.player_id = $2
              WHERE r.id = ANY($1) AND r.status = 3
@@ -546,7 +579,7 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.result], b.gate, sum(b.amount)::bigint
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.result], b.gate, sum(b.amount)::bigint, false
               FROM game.roulette_round AS r
               JOIN game.roulette_bet AS b ON b.round_id = r.id AND b.player_id = $2 AND b.cancelled_by IS NULL
              WHERE r.id = ANY($1) AND r.status = 3
@@ -617,22 +650,28 @@ internal static class HistoryRounds
         return rounds;
     }
 
-    // The live games (game.live_bet_round: 313, 320-324, 327, 328, 435 — one money layer, docs/THIET-KE-LIVE.md §5.11): the gates the
-    // player bet, summed per gate, and the Dealer's result, in the words of the game's own rules (ILiveRules.GateWords, ResultWords).
-    // The number is the Dealer's round, as the table shows it. Only a settled round: a refund nets to nothing.
+    // The live games (game.live_bet_round: 313, 320-324, 327, 328, 435, 2305, 2306 — one money layer, docs/THIET-KE-LIVE.md §5.11; V356:
+    // 3 settled, 4 voided): the gates the player bet, summed per gate, and the Dealer's result, in the words of the game's own rules
+    // (ILiveRules.GateWords, ResultWords). The number is the Dealer's round, as the table shows it. A voided round has no result.
     private static async Task<List<PlayedRound>> LiveAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, ILiveRulesCatalog liveRules, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long playerId,
+        long[] ids,
+        ILiveRulesCatalog liveRules,
+        bool withVoided,
+        CancellationToken cancellationToken)
     {
-        var rows = new List<(long Id, short Game, long Session, string Result, List<(short Gate, long Amount)> Bets)>();
+        var rows = new List<(long Id, short Game, long Session, string? Result, bool Voided, List<(short Gate, long Amount)> Bets)>();
         await using (var command = Command(
                          connection,
                          transaction,
-                         """
-                         SELECT r.id, r.game_id, r.session_id, r.result_raw, b.gate, sum(b.amount)::bigint
+                         $"""
+                         SELECT r.id, r.game_id, r.session_id, r.result_raw, b.gate, sum(b.amount)::bigint, r.status = 4
                            FROM game.live_bet_round AS r
                            JOIN game.live_bet AS b ON b.round_id = r.id AND b.player_id = $2
-                          WHERE r.id = ANY($1) AND r.status = 3
-                          GROUP BY r.id, r.game_id, r.session_id, r.result_raw, b.gate
+                          WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+                          GROUP BY r.id, r.game_id, r.session_id, r.result_raw, r.status, b.gate
                           ORDER BY r.id, b.gate
                          """,
                          ids,
@@ -644,7 +683,9 @@ internal static class HistoryRounds
                 var id = reader.GetInt64(0);
                 if (rows.Count == 0 || rows[^1].Id != id)
                 {
-                    rows.Add((id, reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), []));
+                    // A voided round's result is none: it may hold a result read too late (V356 void_reason 2), never told.
+                    var voided = reader.GetBoolean(6);
+                    rows.Add((id, reader.GetInt16(1), reader.GetInt64(2), voided ? null : reader.GetString(3), voided, []));
                 }
 
                 rows[^1].Bets.Add((reader.GetInt16(4), reader.GetInt64(5)));
@@ -663,25 +704,25 @@ internal static class HistoryRounds
                 Number(round.Session),
                 "Đặt " + string.Join(", ", round.Bets.Select(bet =>
                     (rules?.GateWords(bet.Gate) ?? "Cửa " + Number(bet.Gate)) + "(" + HistoryWords.Money(bet.Amount) + ")")),
-                rules?.ResultWords(round.Result) ?? round.Result,
-                0);
+                round.Result is null ? null : rules?.ResultWords(round.Result) ?? round.Result,
+                0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled };
         })];
     }
 
-    // Xì Dách (game.xidach_round, every version): the gates the player bet, summed over its hands, and the dealer's hand in the game's
-    // words. Only a settled round: a refund nets to nothing, and a round nobody staked on has no bet of the player's.
+    // Xì Dách (game.xidach_round, every version; V260: 4 settled, 6 voided — before the deal, no cards): the gates the player bet, summed
+    // over its hands, and the dealer's hand in the game's words. A round nobody staked on (5) has no bet of the player's.
     private static async Task<List<PlayedRound>> XiDachAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, r.dealer_cards, b.gate, sum(b.amount)::bigint
+            $"""
+            SELECT r.id, r.game_id, r.gn, 0::smallint, r.dealer_cards, b.gate, sum(b.amount)::bigint, r.status = 6
               FROM game.xidach_round AS r
               JOIN game.xidach_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 4
-             GROUP BY r.id, r.game_id, r.gn, r.dealer_cards, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 4, 6, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.dealer_cards, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -693,8 +734,8 @@ internal static class HistoryRounds
             "XH" + Number(round.Number),
             Number(round.Number),
             Played(round, HistoryWords.XiDachGate),
-            "Nhà cái " + HistoryWords.XiDachHand(round.Faces),
-            0))];
+            round.Voided ? null : "Nhà cái " + HistoryWords.XiDachHand(round.Faces),
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
     }
 
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
@@ -763,21 +804,24 @@ internal static class HistoryRounds
         return pops;
     }
 
-    // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts. A round of the
-    // hold model is referred to as kind 3, one of the table-stack model (2005 Liêng, 2007 Xì Tố, Poker 6) as kind 9 (V050): each kind
-    // reads its own model's rounds alone. The line's stake is the table's (TableStake), what the line says the player staked.
+    // The card tables (game.card_round; V013: 2 settled, 3 voided — every hold given back whole —, 4 quarantined): settled rounds the player
+    // sat in; the client names no result, only the amounts. A round of the hold model is referred to as kind 3, one of the table-stack model
+    // (2005 Liêng, 2007 Xì Tố, Poker 6) as kind 9 (V050): each kind reads its own model's rounds alone. The line's stake is the table's
+    // (TableStake), what the line says the player staked. A voided hold-model round, asked: its hold left the main account and came back
+    // (the lead, C2b Q8). A table-stack void moves nothing (CardTableStore.Stack.cs: no transaction), so it is never asked for.
     private static async Task<List<PlayedRound>> CardTablesAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, short kind, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, short kind, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rounds = new List<PlayedRound>();
+        var model = kind == LedgerReferenceKind.TableStackRound ? TableStackModel : HoldModel;
         await using var command = Command(
             connection,
             transaction,
             $"""
-            SELECT r.id, r.game_id, r.stake
+            SELECT r.id, r.game_id, r.stake, r.status = 3
               FROM game.card_round AS r
               JOIN game.card_round_seat AS s ON s.round_id = r.id AND s.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 2 AND r.money_model = {(kind == LedgerReferenceKind.TableStackRound ? TableStackModel : HoldModel)}
+             WHERE r.id = ANY($1) AND {Ended("r.status", 2, 3, withVoided && model == HoldModel)} AND r.money_model = {model}
             """,
             ids,
             playerId);
@@ -793,7 +837,7 @@ internal static class HistoryRounds
                 Number(reader.GetInt64(0)),
                 "Cược bàn " + HistoryWords.Money(stake),
                 null,
-                0) { TableStake = stake });
+                0) { TableStake = stake, End = reader.GetBoolean(3) ? HistoryEnd.Voided : HistoryEnd.Settled });
         }
 
         return rounds;
@@ -803,28 +847,36 @@ internal static class HistoryRounds
     /// <param name="Rounds">The round table: <c>id</c>, <c>game_id</c>, <c>counter</c> (the "#" its game shows), <c>status</c>.</param>
     /// <param name="Players">The player's row of a round: <c>round_id</c>, <c>player_id</c>, <c>stake</c> (all the player staked on it).</param>
     /// <param name="Settled">The round table's status of a settled round.</param>
-    private sealed record StakedFamily(string Rounds, string Players, short Settled);
+    /// <param name="Voided">The round table's status of a voided round.</param>
+    private sealed record StakedFamily(string Rounds, string Players, short Settled, short Voided);
 
-    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Keno 2415 (V690): status 3 is settled in each.
-    private static readonly StakedFamily BatMonRounds = new("game.batmon_round", "game.batmon_round_player", 3);
-    private static readonly StakedFamily TamHoaRounds = new("game.tamhoa_round", "game.tamhoa_round_player", 3);
-    private static readonly StakedFamily KenoTwentyOfEightyRounds = new("game.keno_twenty_of_eighty_round", "game.keno_twenty_of_eighty_round_player", 3);
+    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Keno 2415 (V690): status 3 is settled in each, 4 voided.
+    private static readonly StakedFamily BatMonRounds = new("game.batmon_round", "game.batmon_round_player", 3, 4);
+    private static readonly StakedFamily TamHoaRounds = new("game.tamhoa_round", "game.tamhoa_round_player", 3, 4);
+    private static readonly StakedFamily KenoTwentyOfEightyRounds = new("game.keno_twenty_of_eighty_round", "game.keno_twenty_of_eighty_round_player", 3, 4);
 
     // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Keno 2415: settled rounds the player staked on, the round's number
     // as its game shows it (its counter). Their lines say what was staked and no result: the all-games history shows none of their
     // text (their client ids are not in its allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33), and no other history reads them.
     private static async Task<List<PlayedRound>> StakedRoundsAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, short kind, StakedFamily family, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long playerId,
+        short kind,
+        StakedFamily family,
+        long[] ids,
+        bool withVoided,
+        CancellationToken cancellationToken)
     {
         var rounds = new List<PlayedRound>();
         await using var command = Command(
             connection,
             transaction,
             $"""
-            SELECT r.id, r.game_id, r.counter, p.stake
+            SELECT r.id, r.game_id, r.counter, p.stake, r.status = {family.Voided}
               FROM {family.Rounds} AS r
               JOIN {family.Players} AS p ON p.round_id = r.id AND p.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = {family.Settled}
+             WHERE r.id = ANY($1) AND {Ended("r.status", family.Settled, family.Voided, withVoided)}
             """,
             ids,
             playerId);
@@ -833,29 +885,32 @@ internal static class HistoryRounds
         {
             var number = Number(reader.GetInt64(2));
             rounds.Add(new PlayedRound(
-                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), null, 0));
+                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), null, 0)
+            {
+                End = reader.GetBoolean(4) ? HistoryEnd.Voided : HistoryEnd.Settled,
+            });
         }
 
         return rounds;
     }
 
-    // Lô Đề (game.lode_draw: 302, 303, 2303 — one reference kind, 13): settled draws the player bought tickets for, all its tickets' cost,
-    // the draw's key as its game shows it ("yyyyMMdd-NNNN") and its stream, the line the client names apart (2303: "1", "3", "5"
-    // minutes). No result: the all-games history's case for Siêu Tốc (mn_1005..1007, T625/LSCAllItem.ts:144-154) cuts a ticket's own
-    // text, which a draw's line of several tickets does not have (C2b).
+    // Lô Đề (game.lode_draw: 302, 303, 2303 — one reference kind, 13; V130: 3 settled, 4 voided — every ticket's cost given back): settled
+    // draws the player bought tickets for, all its tickets' cost, the draw's key as its game shows it ("yyyyMMdd-NNNN") and its stream, the
+    // line the client names apart (2303: "1", "3", "5" minutes). No result: the all-games history's case for Siêu Tốc (mn_1005..1007,
+    // T625/LSCAllItem.ts:144-154) cuts a ticket's own text, which a draw's line of several tickets does not have (C2b).
     private static async Task<List<PlayedRound>> LoDeDrawsAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var draws = new List<PlayedRound>();
         await using var command = Command(
             connection,
             transaction,
-            """
-            SELECT d.id, d.game_id, d.draw_key, d.stream, count(*)::integer, sum(t.cost)::bigint
+            $"""
+            SELECT d.id, d.game_id, d.draw_key, d.stream, count(*)::integer, sum(t.cost)::bigint, d.status = 4
               FROM game.lode_draw AS d
               JOIN game.lode_ticket AS t ON t.draw_id = d.id AND t.player_id = $2
-             WHERE d.id = ANY($1) AND d.status = 3
-             GROUP BY d.id, d.game_id, d.draw_key, d.stream
+             WHERE d.id = ANY($1) AND {Ended("d.status", 3, 4, withVoided)}
+             GROUP BY d.id, d.game_id, d.draw_key, d.stream, d.status
             """,
             ids,
             playerId);
@@ -870,14 +925,14 @@ internal static class HistoryRounds
                 key,
                 "Đặt " + Number(reader.GetInt32(4)) + " vé(" + HistoryWords.Money(reader.GetInt64(5)) + ")",
                 null,
-                0) { Line = reader.GetString(3) });
+                0) { Line = reader.GetString(3), End = reader.GetBoolean(6) ? HistoryEnd.Voided : HistoryEnd.Settled });
         }
 
         return draws;
     }
 
-    /// <summary>One round of a gated game with what the player put on each gate.</summary>
-    private sealed record GatedRound(long Id, short Game, long Number, short Room, short[] Faces, List<(short Gate, long Amount)> Bets);
+    /// <summary>One round of a gated game with what the player put on each gate; a voided one has no faces.</summary>
+    private sealed record GatedRound(long Id, short Game, long Number, short Room, short[] Faces, bool Voided, List<(short Gate, long Amount)> Bets);
 
     private static async Task<List<GatedRound>> GatedRowsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, long[] ids, long playerId, CancellationToken cancellationToken)
@@ -890,7 +945,10 @@ internal static class HistoryRounds
             var id = reader.GetInt64(0);
             if (rounds.Count == 0 || rounds[^1].Id != id)
             {
-                rounds.Add(new GatedRound(id, reader.GetInt16(1), reader.GetInt64(2), reader.GetInt16(3), reader.GetFieldValue<short[]>(4), []));
+                // The columns: id, game, number, room, faces (NULL for a voided round), gate, amount, voided.
+                var voided = reader.GetBoolean(7);
+                rounds.Add(new GatedRound(
+                    id, reader.GetInt16(1), reader.GetInt64(2), reader.GetInt16(3), voided ? [] : reader.GetFieldValue<short[]>(4), voided, []));
             }
 
             rounds[^1].Bets.Add((reader.GetInt16(5), reader.GetInt64(6)));
@@ -901,6 +959,11 @@ internal static class HistoryRounds
 
     private static string Played(GatedRound round, Func<short, string> door) =>
         "Đặt " + string.Join(", ", round.Bets.Select(bet => door(bet.Gate) + "(" + HistoryWords.Money(bet.Amount) + ")"));
+
+    /// <summary>The condition a reader keeps a round by: its settled status, and its voided one too when asked. Constants alone, never input.</summary>
+    private static string Ended(string status, short settled, short voided, bool withVoided) => withVoided
+        ? string.Create(CultureInfo.InvariantCulture, $"{status} IN ({settled}, {voided})")
+        : string.Create(CultureInfo.InvariantCulture, $"{status} = {settled}");
 
     private static NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, long[] ids, long playerId)
     {

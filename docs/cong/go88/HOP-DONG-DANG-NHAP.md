@@ -860,7 +860,7 @@ Tab "Lịch sử cược" của popup tài khoản (Go88 `T626/PopupUserInfo.ts`
 Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trước (chưa phục vụ). `game_id` lạ vẫn là trang rỗng.
 
 **Trả**: `{status: "OK", code: 200, message: "", data: [{_source: {…}}], total}`.
-- Một dòng mỗi ván **đã kết thúc** của chủ phiên mà cử động tiền cuối cùng nằm trong **24 giờ** qua (cửa sổ dài nhất client tự nêu,
+- Một dòng mỗi ván **đã kết thúc** (quyết toán hoặc huỷ-hoàn xong; C2b-1) của chủ phiên mà cử động tiền cuối cùng nằm trong **24 giờ** qua (cửa sổ dài nhất client tự nêu,
   `T607/RMCDeleteLSCConfig.ts`:5-7); mới nhất trước; tối đa **100** dòng (lead, plan C Q4). `total` = số dòng đó (≤ 100); client chia trang.
 - `_source` (LSCAllItem.ts:46-82):
   - `id` = số ván người chơi thấy, chuỗi (phiên `#sid` Tài Xỉu, số đếm ván, `draw_key` Lô Đề…); client đặt `sessionId`;
@@ -877,11 +877,20 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
   - `game_winlost` = ròng; > 0 xanh, < 0 đỏ, 0 "Hoà" (ván ròng 0 vẫn là dòng — lead, plan C Q5);
   - `amount_after` = số dư ví chính ngay sau cử động cuối của ván; **không gửi** cho ván bài tiền-bàn (2005, 2007, 6), vì ván đó không chạm
     ví chính (ô hiện "-"; lead, C2a Q-A);
-  - `game_ticket_status` = `Win` / `Lose` / `Draw` theo dấu ròng;
+  - `game_ticket_status` (C2b-1, lead duyệt 18/12) = `Cancel` cho ván **huỷ-hoàn** (Q1); `REFUND` cho ván Tài Xỉu 100 được **hoàn trọn**
+    lúc cân cửa (Q2 — hoàn một phần vẫn theo dấu ròng); còn lại `Win` / `Lose` / `Draw` theo dấu ròng. Ô in "Huỷ" cho cả `Cancel` lẫn
+    `REFUND` (LSCAllItem.ts:75-77). Dòng huỷ: `game_stake` = tiền đã trừ (bàn bài giữ cược: mức cược bàn, Q8), `game_winlost` = 0, không
+    kết quả (chữ `game_your_bet` của Tài Xỉu chỉ còn "Đặt …"). Aviator huỷ giữa chuyến mà có cược đã rút ⇒ theo ròng, không `Cancel` (Q3).
+    Mã: `HistoryEnd` (`Settled` · `Voided` · `WhollyRefunded`) trên `AllGamesLine`, `SimmsJsonRest.TicketOf`;
   - `game_your_bet` **chỉ** cho `vgmn_100`, `vgmn_101`, `vgmn_206`, `vgmn_110`, `vgmn_109`, `sb_volta` — các mã ô in chữ (allowShowGameYourBet,
     `T607/RMCGameYourBetOK.ts`:4-33; nhánh mặc định `getNewValueGYB`, `T639/TableCell.ts`:18-29): lời của lịch sử hồ sơ, "Đặt …, Kết quả : …".
     Game khác (ô đọc JSON hoặc chữ vé riêng, kể cả 2303) không gửi ⇒ ô "-" (lead, plan C Q6; chi tiết từng game là C2b).
-- **Không có dòng**: ván đang chơi; ván huỷ-hoàn (lead, C2a Q-C: chữ "Huỷ" để C2b); ván của người khác.
+- **Không có dòng**: ván đang chơi; ván đã đóng băng mà chưa huỷ xong; ván của người khác. Huỷ-hoàn được đọc ở Tài Xỉu 100, Bầu Cua,
+  Xóc Đĩa, Aviator, Live, Xì Dách, bàn bài giữ cược, Bát Môn / Tam Hoa / Keno 2415, Lô Đề. Sicbo, Rồng Hổ, Baccarat, Roulette, Keno 415
+  (bảng ván riêng của Sunwin) vẫn chỉ đọc ván quyết toán: không client nào của dòng này chơi chúng (Sicbo đời B là bàn C5, đi lớp Live).
+  Bàn bài tiền-bàn huỷ không có bút toán ⇒ không dòng; slot không có huỷ.
+- Nhiệm vụ, popup lịch sử hồ sơ và bảng vàng vẫn chỉ đọc ván **quyết toán** (`HistoryRounds.ReadAsync(…, withVoided: false)`); chỉ lịch
+  sử mọi game đọc `withVoided: true`. Ván Tài Xỉu hoàn trọn lúc cân cửa là ván quyết toán ⇒ nhiệm vụ vẫn đếm nó (như trước C2b).
 - Bàn bài tiền-bàn đọc từ tài khoản tiền bàn của người chơi (loại 3), một dòng mỗi ván, ròng ở tài khoản đó; mọi game khác đọc từ ví chính.
 - Phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data`; `Origin` lạ ⇒ 403.
 - Mọi game của `game.game_switch` phải hoặc có chữ ở `AllGamesGames` và loại ván mà lịch sử đọc được, hoặc nằm trong danh sách game Sunwin
