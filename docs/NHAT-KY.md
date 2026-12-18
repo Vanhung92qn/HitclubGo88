@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Docs: cổng Hitclub/Go88 chỉ NHẬN Live qua relay; khoá do bên nguồn cấp, repo này không có lệnh `live-relay-key`
+
+- **Việc gì:** lead giao (sau khi C3b LIVE). `VAN-HANH.md` và `HUONG-DAN-DEPLOY.md` còn hướng dẫn chạy `live-relay-key add/revoke` trong worker
+  của repo này. Đợt dọn 2G đã bỏ lệnh đó: `LiveRelayKeyCommand` nằm trong danh sách tên đã bỏ
+  (`backend/tests/Platform.Architecture.Tests/RetiredNamesTests.cs`:171); worker không còn lớp lệnh nào tên `live-relay-key` (các
+  `public const string Name` của `backend/src/Platform.Worker/*.cs`; `tools/test_worker_commands.py` 6/6). Trong `backend/src` chữ đó chỉ còn
+  ở lời nhắn lệnh của NGUỒN (`LiveOptions.cs`:58, :77; `LiveRelayClient.cs`:238), đúng nghĩa, giữ nguyên.
+- **Sửa:** `VAN-HANH.md`: mục khoá relay viết lại cho phía nhận (khoá do nguồn Sunwin trên varder4 cấp, tên = tên cổng, vào `.env` của cổng,
+  401 ⇒ xin khoá mới; `game.live_relay_consumer` ở DB cổng không ai đọc/ghi); dòng "Stack nào" thêm `portal.sh --portal`. `HUONG-DAN-DEPLOY.md`:
+  bảng bí mật (cột "Sinh bằng"), §12 (nguồn là Sunwin, repo này chỉ phía nhận; §12.1 "Khoá: do bên NGUỒN cấp"; §12.2 thêm đoạn cho cổng;
+  §12.3, §12.4 sửa chỗ nói "trên nguồn"); §13 (dựng server phụ từ bản sao `C:\SourceCode`) là quy trình của repo `Sunwin` ⇒ thay bằng đoạn
+  trỏ sang repo đó.
+- **Không sửa (lịch sử/thiết kế):** `docs/cong/KE-HOACH-HITCLUB-GO88.md` bước 1.4 (lead chạy lệnh trên worker Sunwin — đúng),
+  `THIET-KE-NGUON-LIVE-CHUNG.md`:800, :947 nhắc HUONG-DAN-DEPLOY §13.3 (nay ở repo `Sunwin`).
+- **Kiểm:** `python -B tools/doc_refs.py` exit 0 ("every pointer lands"); `git grep live-relay-key -- docs/VAN-HANH.md docs/HUONG-DAN-DEPLOY.md`
+  chỉ còn hai câu nói repo này không có lệnh đó. `tools/test_rollout.py`, `test_switch_drill.py`, `test_relay_role.py` đỏ y hệt trên main
+  (chạy script bash, mã 127 trên máy Windows này) — không liên quan.
+
 ## 2026-12-18 — Lịch sử mọi game (C2a): "Cược" của lượt quay slot là tiền cược của chính lượt đó; `test_worker_commands.py` hết đỏ sẵn từ 2G
 
 - **Việc gì:** lead nhận C3b rồi giao một gói nhỏ hai việc, nối sau C3b (nhánh `fix/genb-history-spin-stake`).

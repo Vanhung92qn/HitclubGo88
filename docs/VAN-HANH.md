@@ -443,21 +443,24 @@ Người vận hành thấy gì:
   (số giao dịch của câu ghi, do trigger `BEFORE` của bảng đặt — kể cả câu ghi tay bằng `psql`). Relay giao dòng đó cho server nhận ở lần
   đọc kế (`docs/THIET-KE-NGUON-LIVE-CHUNG.md` §9). **Đừng ghi tay các bảng này với `session_replication_role = replica`:** trigger không
   chạy, dòng không có dấu mới, và relay không bao giờ giao thay đổi đó. Xoá không cần dấu: mỗi server tự dọn.
-- **Khoá relay cho một server nhận (V552)**, chạy trong container worker của server nguồn:
-  - `docker exec <worker> dotnet Platform.Worker.dll live-relay-key add <tên>` in đúng một lần một dòng JSON có `key`. Khoá đó đi thẳng vào
-    `.env` của server nhận (`LIVE_RELAY_KEY`): không vào repo, không vào log, không dán vào chat.
-  - `live-relay-key revoke <tên>` thu hồi: lần gọi kế của server đó bị trả 401. Mỗi tên chỉ một khoá sống; muốn đổi khoá thì thu hồi rồi cấp lại.
-  - Mã thoát: 0 xong · 3 không có gì để làm (tên đã có khoá sống · không có khoá để thu hồi) · 4 đối số sai hoặc không vào được DB.
-  - Xem các server nhận (chỉ đọc): `SELECT name, created_at, revoked_at, last_seen_at FROM game.live_relay_consumer ORDER BY name, created_at;`
-    `last_seen_at` ghi tối đa một lần mỗi phút.
+- **Khoá relay của cổng — do bên NGUỒN cấp.** Cổng Hitclub/Go88 là server NHẬN: Live của nó đến qua relay từ nguồn Sunwin trên varder4
+  (repo `Sunwin`). Repo này **không có lệnh cấp hay thu hồi khoá** (đợt dọn 2G bỏ `LiveRelayKeyCommand` cùng cổng phát relay; worker của repo
+  này không có lệnh `live-relay-key`).
+  - Mỗi cổng một khoá, tên = tên cổng (`hitclub`, `go88`). Lead cấp, thu hồi, đổi khoá ở phía nguồn, theo tài liệu của repo `Sunwin`.
+  - Khoá đi thẳng vào `.env` của cổng (`LIVE_RELAY_KEY`, cạnh `LIVE_RELAY_URL`; `/home/deploy/portals/<cổng>/.env`): không vào repo, không vào
+    log, không dán vào chat. Đổi khoá ⇒ sửa `.env` rồi deploy lại cổng (`tools/vps.sh portal <cổng> deploy`).
+  - Log worker cổng `Live relay: the source refused this server's key (401)` ⇒ khoá bị thu hồi hoặc sai: xin khoá mới ở phía nguồn.
+  - Bảng `game.live_relay_consumer` (V552) vẫn có trong DB cổng nhưng không gì ở repo này đọc hay ghi; danh sách server nhận nằm ở DB nguồn.
 - **Server nhận của relay (bước 4, V553):** worker ở `Live:Mode=Relay` (`deploy/compose.relay.yml`; cách dựng ở `docs/HUONG-DAN-DEPLOY.md` mục 12).
   - Chỉ một worker áp dòng mỗi DB: nó giữ khoá tư vấn phiên `0x4C495645_52454C59`. Worker thứ hai log Warning mỗi phút và không làm gì.
   - Con trỏ: `SELECT system_identifier, cursor, saved_at FROM game.live_relay_cursor;`. Đừng sửa tay. Xoá dòng này ⇒ lần đọc kế là lần đọc đầy
     đủ; dấu `relay_xid` của từng dòng cho qua những gì đã có, nên xoá không làm hại gì.
   - Dòng ghi tay ở server nhận (`psql`) sẽ bị bản mới hơn của nguồn ghi đè ở lần giao kế. Kết quả ván vẫn chỉ ghi một lần (V353): kết quả
     khác của nguồn vào `game.live_round_conflict`, không bao giờ được áp.
-  - Stack nào: `deploy/scripts/relay-role.sh` (do `deploy.sh` và `switch.sh` gọi trước khi đổi gì). `.env` có `LIVE_RELAY_URL` ⇒ thêm
-    `-f deploy/compose.relay.yml`. `.env` có `LIVE_RELAY_URL` trên máy chạy live monitor ⇒ dừng, `relay-role: refused: …`: gỡ dòng đó khỏi `.env`.
+  - Stack nào: `deploy/scripts/relay-role.sh` (do `deploy.sh` và `switch.sh` gọi trước khi đổi gì; với cổng, `portal.sh` gọi kèm
+    `--portal <cổng>`). `.env` có `LIVE_RELAY_URL` ⇒ thêm `-f deploy/compose.relay.yml`. `.env` không phải của cổng mà có `LIVE_RELAY_URL` trên
+    máy chạy live monitor ⇒ dừng, `relay-role: refused: …`: gỡ dòng đó khỏi `.env`. Stack cổng là server nhận ngay trên máy nguồn nên chốt
+    live monitor không áp cho nó (`compose.portal.yml` tắt từng công tắc nhà cung cấp theo tên).
   - Hai thông báo đối soát mới chạy ở mọi server (prod gần như luôn 0): `…took N bets at or after its Dealer's result …, and was voided for
     that result` (ván huỷ-hoàn vì kết quả có trước giờ đóng, tiền đã hoàn đủ) và `…took N bets at or after its Dealer's lock …` (cược lọt sau
     lúc Dealer khoá, đo độ trễ relay). Thông báo, không phải vi phạm.
