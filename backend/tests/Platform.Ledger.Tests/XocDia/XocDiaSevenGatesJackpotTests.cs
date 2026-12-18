@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Games.XocDia;
 using Games.XocDia.SevenGates;
 using Microsoft.Extensions.Configuration;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
@@ -119,6 +121,19 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
         Assert.Equal(houseBefore - 40_004_260 + 65_000 - 115_500, await world.HouseCapitalAsync());
         Assert.Equal(0L, await world.EscrowAsync(round.Id, Ct));
         await AssertReconcilesCleanAsync(db);
+
+        // The admin's board of the Phoenix room, as the backoffice reads it: the round's cells in its history, the pop the newest of
+        // its asks — by the rule, on Sấp Đôi, two wallets paid —; Long's board keeps no jackpot.
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var admin = new XocDiaResultAdmin(backoffice, LabClosed);
+        var board = JsonNode.Parse(await admin.TableAsync(GameId, Phoenix, Ct))!;
+        Assert.Equal("[2,2,2,0]", board["history"]![0]!["slots"]!.ToJsonString());
+        var ask = board["jackpot"]!["asks"]![0]!;
+        Assert.Equal(
+            (pop.Id, 2L, 2L, (long)DoublePair, 50_005_325L, 3L, 2L, 40_004_260L),
+            ((long)ask["id"]!, (long)ask["status"]!, (long)ask["origin"]!, (long)ask["gate"]!, (long)ask["amount"]!, (long)ask["shares"]!,
+                (long)ask["realShares"]!, (long)ask["realPaid"]!));
+        Assert.Null(JsonNode.Parse(await admin.TableAsync(GameId, 6, Ct))!["jackpot"]);
     }
 
     /// <summary>

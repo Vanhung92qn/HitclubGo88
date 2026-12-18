@@ -87,6 +87,51 @@ public sealed class XocDiaSevenGatesBotChatterTests
         Assert.Empty(composed.Except(ClientLines));
     }
 
+    /// <summary>
+    /// With "Hũ Phụng" on, Phụng's guests say the client's two jackpot lines too (XocDiaController.ts:1464: the room whose jackpot shows
+    /// lists them) — never Long's, Hổ's or Sư's; with it off, nobody does.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_hu_phung_on_phung_s_guests_say_the_jackpot_lines_and_no_other_room_does(bool jackpotShown)
+    {
+        var clock = new FakeTimeProvider(Evening);
+        var chatter = new XocDiaSevenGatesBotChatter(
+            XocDiaSevenGatesHosting.Version.GameId, true, 600, clock, NullLogger.Instance, new Random(5), jackpotShown: jackpotShown);
+        var said = new Dictionary<int, List<string>>();
+        for (var round = 1L; round <= 300; round++)
+        {
+            for (var table = XocDiaSevenGatesWire.FirstHouseRoom; table < XocDiaSevenGatesWire.Rooms; table++)
+            {
+                List<long> listed = [.. Enumerable.Range(0, 6).Select(i => 9_000L + i)];
+                for (var tick = 0; tick < 5; tick++)
+                {
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    var lines = said.TryGetValue(table, out var kept) ? kept : said[table] = [];
+                    lines.AddRange(chatter.Tick(table, round, listed, watched: true).Select(line => line.Text));
+                }
+            }
+        }
+
+        var phoenix = said[XocDiaSevenGatesWire.RoomOf(XocDiaSevenGatesHouse.Phoenix)];
+        Assert.NotEmpty(phoenix);
+        if (jackpotShown)
+        {
+            Assert.All(XocDiaSevenGatesChatComposer.JackpotLines, line => Assert.Contains(line, phoenix));
+        }
+        else
+        {
+            Assert.DoesNotContain(phoenix, XocDiaSevenGatesChatComposer.JackpotLines.Contains);
+        }
+
+        foreach (var (table, lines) in said.Where(room => room.Key != XocDiaSevenGatesWire.RoomOf(XocDiaSevenGatesHouse.Phoenix)))
+        {
+            Assert.NotEmpty(lines);
+            Assert.DoesNotContain(lines, XocDiaSevenGatesChatComposer.JackpotLines.Contains);
+        }
+    }
+
     [Fact]
     public void Off_it_says_nothing()
     {

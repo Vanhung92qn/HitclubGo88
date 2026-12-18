@@ -183,10 +183,50 @@ public sealed class XocDiaSevenGatesFramesTests
     }
 
     [Fact]
+    public void Phung_s_jackpot_spells_every_name_the_client_reads_and_never_a_cell_before_the_907()
+    {
+        // "Hũ Phụng": XDC:377 shows the jackpot by the 202's iJPG and jpa; XDC:437-446 sets the reels by jSRs with the bowl open.
+        var betting = Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Phase = XocDiaSevenGatesPhase.Betting, Jackpot = 50_000_000 }));
+        Assert.Equal((true, 50_000_000L), ((bool)betting["iJPG"]!, (long)betting["jpa"]!));
+        Assert.False(betting.ContainsKey("jSRs"));
+        var open = Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 4) with { Jackpot = 0, Cells = [4, 4, 1, 4] }));
+        Assert.Equal((true, 0L, "[4,4,1,4]"), ((bool)open["iJPG"]!, (long)open["jpa"]!, open["jSRs"]!.ToJsonString()));
+
+        // 🔴 No cell before the 907: never while the round counts, never without the bowl open, never where no jackpot shows.
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Jackpot = 1, Cells = [4, 4, 1, 4] }));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 4) with { Cells = [4, 4, 1, 4] }));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 4) with { Jackpot = 1, Cells = [4, 4, 1] }));
+
+        // 907 (XDC:641-662): the four cells always, jPRId −1 without a pop; with one, its gate, iJP and each payee's share (XDC:627-637).
+        Assert.Equal(
+            """[5,{"cmd":907,"rt":3,"ps":[],"ew":[{"eid":3},{"eid":5}],"jSRs":[3,0,1,2],"jPRId":-1}]""",
+            Json(XocDiaSevenGatesFrames.FinishGame(3, [], [3, 5], slot: new XocDiaSevenGatesSlotShown([3, 0, 1, 2], null))));
+        const string reveal = "1-1-1-1|ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+        Assert.Equal(
+            $$"""[5,{"cmd":907,"rt":4,"ps":[{"uid":"42","m":60015845,"wm":15840,"jpa":50000005},{"uid":"44","m":7,"wm":0}],"ew":[{"eid":2},{"eid":4}],"rsmd5":"{{reveal}}","jSRs":[4,4,1,4],"jPRId":4,"iJP":true}]""",
+            Json(XocDiaSevenGatesFrames.FinishGame(
+                4, [new(42, 60_015_845, 15_840, 50_000_005), new(44, 7, 0)], [2, 4], reveal, new XocDiaSevenGatesSlotShown([4, 4, 1, 4], 4))));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.FinishGame(4, [new(42, 1, 0, 5)], [2, 4], slot: new XocDiaSevenGatesSlotShown([4, 4, 1, 0], null)));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.FinishGame(4, [new(42, 1, 0, 5)], [2, 4]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.FinishGame(2, [], [2, 6], slot: new XocDiaSevenGatesSlotShown([2, 2, 2, 0], 2)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.FinishGame(2, [], [2, 6], slot: new XocDiaSevenGatesSlotShown([2, 2, 5, 0], null)));
+
+        // 917 (XDC:220-230) the meter; 916 (XDC:232-233, TableCellLSHXocDia.ts:33-75) the pops, an array always.
+        Assert.Equal("""[5,{"cmd":917,"jpa":50000000}]""", Json(XocDiaSevenGatesFrames.JackpotUpdated(50_000_000)));
+        Assert.Equal("""[5,{"cmd":916,"jpl":[]}]""", Json(XocDiaSevenGatesFrames.JackpotHistory([])));
+        Assert.Equal(
+            """[5,{"cmd":916,"jpl":[{"jpName":"#123","eid":4,"jpa":50000005,"tfeg":"18/12/2026 21:05:09","ps":[{"dn":"anna","jpa":50000005}]}]}]""",
+            Json(XocDiaSevenGatesFrames.JackpotHistory([new(123, 4, 50_000_005, new DateTime(2026, 12, 18, 21, 5, 9), [new("anna", 50_000_005)])])));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.JackpotHistory([new(1, 5, 1, new DateTime(2026, 12, 18), [])]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.JackpotHistory(
+            [.. Enumerable.Range(0, XocDiaSevenGatesWire.PopsShown + 1).Select(n => new XocDiaSevenGatesPop(n, 4, 1, new DateTime(2026, 12, 18), []))]));
+    }
+
+    [Fact]
     public void No_frame_carries_a_name_the_contract_never_sends()
     {
-        // §0 item 8, §12: no MD5 where the room does not show it (Long and the six tables), no jackpot, no hidden count, no winners per
-        // gate; a round's frames before its 907 carry no rt.
+        // §0 item 8, §12: no MD5 where the room does not show it (Long and the six tables), no jackpot where none shows, no hidden
+        // count, no winners per gate; a round's frames before its 907 carry no rt.
         JsonArray[] frames =
         [
             XocDiaSevenGatesFrames.JoinTableInfo(Waiting(results: [1, 2], opened: 2)),

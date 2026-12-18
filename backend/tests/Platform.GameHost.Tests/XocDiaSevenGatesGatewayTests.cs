@@ -376,7 +376,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         await insert.ExecuteNonQueryAsync(Ct);
     }
 
-    private async Task<SevenGatesHost> HostAsync(bool open, long grant = Grant, IBotKnobs? knobs = null)
+    private async Task<SevenGatesHost> HostAsync(bool open, long grant = Grant, IBotKnobs? knobs = null, bool jackpot = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -384,7 +384,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaVariants.SevenGatesGameId, open: true, "the tests", "open for the tests", Ct));
         }
 
-        var host = new SevenGatesHost(db, grant, knobs: knobs);
+        var host = new SevenGatesHost(db, grant, knobs: knobs, jackpot: jackpot);
         if (open)
         {
             await host.PlaysAsync();
@@ -397,9 +397,9 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
     /// The real game host of a Hitclub portal — the generation-B wire, its card socket on slot 1 — on an in-memory server and a fresh
     /// database, 2009 on the short schedule, the lab gate closed (sign-up closed) so that the set-cầu holds; its virtual table on when
     /// <paramref name="virtualTable"/> says so, every balance read then watched for a guest's id; the bot settings
-    /// <paramref name="knobs"/> when given.
+    /// <paramref name="knobs"/> when given; "Hũ Phụng" on when <paramref name="jackpot"/> says so (its switch, as compose turns it on).
     /// </summary>
-    private sealed class SevenGatesHost(TestDatabase db, long grant, SevenGatesVirtual? virtualTable = null, IBotKnobs? knobs = null) : GameHostFactory
+    private sealed class SevenGatesHost(TestDatabase db, long grant, SevenGatesVirtual? virtualTable = null, IBotKnobs? knobs = null, bool jackpot = false) : GameHostFactory
     {
         private const string PortalName = "hitclub";
 
@@ -455,6 +455,11 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
             builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
             builder.UseSetting(TableHostOptions.SlotKey, "1");
             builder.UseSetting(Portal.ConfigurationKey, PortalName);
+            if (jackpot)
+            {
+                builder.UseSetting($"Jackpot:Games:{XocDiaSevenGatesJackpotRoom.GameId}:Enabled", "true");
+            }
+
             virtualTable?.Configure(builder);
             builder.ConfigureServices(services =>
             {
@@ -509,6 +514,9 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
 
         /// <summary>How many frames were read so far: a mark for <see cref="Since"/>.</summary>
         public int Count => _seen.Count;
+
+        /// <summary>Every frame read since <paramref name="mark"/>, as its JSON text, in the order read.</summary>
+        public IReadOnlyList<string> Frames(int mark = 0) => [.. _seen.Skip(mark).Select(frame => frame.ToJsonString())];
 
         /// <summary>The bodies of <paramref name="cmd"/> read since <paramref name="mark"/>, those read past while another was awaited among them.</summary>
         public IReadOnlyList<JsonObject> Since(int mark, long cmd) =>
