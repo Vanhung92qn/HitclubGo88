@@ -1106,3 +1106,69 @@ sơ bằng `SimmsJsonProfile.Build`, rồi trả tệp nguồn về đúng từn
   - Đột biến: hằng về `false`, giữ bài test mới ⇒ 8 bài ĐỎ, đúng các configName Hitclub (`/ahit`, `/ahitdemo`, trên cả hai cổng). Khôi
     phục (ghi tệp mới), build `--no-incremental`: 54/54.
   - Hồ sơ dump từ build của commit trùng từng byte hồ sơ của lần thử ở trên (đã kiểm trên trang).
+
+### Chờ gói X (lần build cuối của gói X, sau bản build `7800956ec`) — đợt lỗi của chủ 18/12
+
+Cùng đợt và cùng các vá với mục "Chờ gói X (lần build cuối của gói X, sau bản build `cea147504`)" của
+[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác ghi ở đó; dưới đây chỉ ghi chỗ Hitclub khác. Không build
+riêng: build một lần khi chủ duyệt gói X. Commit trên `portal/hitclub-m1` (chưa push), sau `7800956ec`:
+
+| Commit | Vá |
+|---|---|
+| `fb4acff0b` | FG-1 |
+| `f14fcd1db` | ML-1 |
+| `e17ff6b01` | X-C2 |
+| `701d6ca35` | X-C3, hộp thư (chỉ Hitclub) |
+| `ef0844668` | X-C4 |
+| `02a41326c` | gỡ VX-2 (revert `7ddab39ea`) |
+| `817891be4` | X-C3, xếp hạng (chỉ Hitclub; lead gộp vào X-C3) |
+| `9b0a8bec3` | VX-3 |
+
+- FG-1, ML-1, X-C2, X-C4: mã trùng Go88 từng dòng, cùng số dòng (`fairygui.js` và `cc-loader-213-compat.js` của hai client vốn trùng nhau;
+  engine và bản vá engine trùng nhau), trừ đường dẫn tài liệu trong chú thích.
+- Gỡ VX-2: `T639/TableCellRoomXocDia.ts:46`, `:53-55` (Go88 `T638/`). Tệp trùng từng byte bản trước VX-2 (`git diff --quiet 7ddab39ea~1 HEAD -- <tệp>`).
+- VX-3: `IconBanCHoiXocdia.prefab` trùng từng byte Go88, trước và sau vá. Script dòng `T639/TableCellRoomXocDia.ts` cùng mã với Go88 `T638/`.
+- **Vá X-C3 — hộp thư không gửi yêu cầu khi hồ sơ không có URL đếm thư.** Tệp `T606/GamePlayManager.ts:823-836` (`getInbox`, sau phần xếp hạng).
+  - Lỗi (làn sảnh đời B, phiếu C): `getInbox` POST tới `api_inbox_count` không kiểm rỗng. Hồ sơ server phát không có URL đó ⇒ XHR mở URL rỗng,
+    tức POST tới chính trang, mỗi lần vào sảnh (`T589/LobbyViewController.ts:973`) và khi socket báo (`T643/WSCardGameHandle.ts:433`). Go88
+    vốn có phép chặn này (`T606/GamePlayManager.ts:894` của Go88).
+  - Vá: như Go88, URL rỗng hay `undefined` ⇒ không gửi.
+  - **Người chơi thấy gì khác:** không (bớt một yêu cầu thừa).
+- **X-C3, phần xếp hạng — sảnh không hỏi xếp hạng Tài Xỉu khi hồ sơ không có URL.** Tệp `T606/GamePlayManager.ts:751-756` (`getTopTX`),
+  `:787-792` (`getTopTXMd5`). Lead gốc gộp vào X-C3 (18/12), từ lượt quét cùng hình của làn.
+  - Lỗi: hai hàm ghép `getTopUpDownURL + "?type=turnover…"` không kiểm rỗng; mỗi lần vào sảnh gọi cả hai (`T589/LobbyViewController.ts:973`).
+    Server không gửi `top_user_url` (`backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs:26`), `GameConfigManager` không có giá trị mặc định ⇒ trường là
+    `undefined` ⇒ hai `GET /undefined?type=turnover&from=0&size=20&gid=…` (404) mỗi lần vào sảnh. Callback chịu `null`, không lỗi, chỉ thừa yêu
+    cầu. Go88 vốn chặn (`T606/GamePlayManager.ts:827`, `:860` của Go88). Xếp hạng Tài Xỉu / MD5 đi đường khác (`/api/history/ranking/top`, `SimmsJsonRest.Ranking.cs:41`).
+  - Vá: đầu mỗi hàm, URL rỗng hay `undefined` ⇒ `return` (cùng nghĩa phép chặn của Go88; viết bằng thoát sớm để không thụt lề lại thân hàm).
+  - **Người chơi thấy gì khác:** không (bớt hai yêu cầu thừa mỗi lần vào sảnh).
+- Biết, không vá: như Go88 (nút VIP của dòng Xóc Đĩa; hai bảng xếp hạng). Dòng dẫn Hitclub: `showPopupXepHang` ở `T642/CommonPrefabsManager.ts:881`,
+  `requestRankingForWebCC` ở `T611/PopupXepHangGame.ts:384`, khai báo `isLoginWebcc = false` ở `T606/GameConfigManager.ts:301`.
+
+#### Kiểm bằng Preview (18/12)
+
+Cùng khoá `editor-build` và cùng lượt `buildcheck.py pre` như Go88 (mục Preview của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)), một editor,
+Go88 đóng rồi mới mở Hitclub (khoá giữ 06:25–07:31). Trước khi mở lại: `buildcheck pre` cho đúng hai dòng FAIL của các bản editor khác, kho
+`builtin-extensions/2.4.15` rỗng; nhật ký editor không nạp gói `runtime-bridge` / `openpaas` nào. Cùng kịch bản. Trước: bản build `7800956ec`
+(`H:\clients\_build\hitclub-1712`, máy chủ tĩnh của làn). Sau: Preview editor 2.4.15 trên `9b0a8bec3` (start-scene tạm là `Login`, trả về
+`current` sau). Preview xác nhận chạy mã đã vá như ở Go88 (`_stTimeWithRAF === _stTime`, hai plugin `Ext` mang dấu vá, `creatMail` có
+`showUserMail`).
+
+| Vá | Trước (`hitclub-1712`) | Sau (Preview) |
+|---|---|---|
+| FG-1, Long Bảo | 8 ô cửa: lineHeight 21 / 21 / 35 / 16 / 19 / 17 / 35 / 19, dòng đè nhau | 42 / 42 / 45 / 41,14 / 40,24 / 43,71 / 45 / 40,24: trùng từng ô số "nhánh < 2.4" đo lúc chạy trên bản build; hai dòng tách như trang thật |
+| FG-1, 8 game C5 | đối chứng: trên chính bản build, ép mọi ô chữ bitmap đi nhánh < 2.4 lúc chạy | 304 ô so được: 296 trùng lineHeight đối chứng, 283 khác bản build như đang phát; 8 ô còn lại là `tb0`–`tb7` rỗng của `c5_roulette`, giữ 15 như ở Go88 |
+| ML-1 | vòng chính mỗi khung sau 1/2/3 lần ẩn–hiện: 2/3/4; chữ chạy 289 → 577 / 860 / 1 150 px/s | 1/1/1; chữ chạy 289 → 288 / 288 / 288 px/s |
+| X-C2 | trang HTML 2xx: ba hàm không gọi callback nào; 1 lỗi trang `Unexpected token '<'` | cả ba gọi callback lỗi "Không thể kết nối đến máy chủ, xin hãy thử lại."; 0 lỗi trang. JSON: callback thành công như cũ |
+| X-C3, hộp thư | `api_inbox_count` rỗng: 1 POST tới chính trang (`http://127.0.0.1:18810/`) mỗi lần gọi `getInbox` | 0 POST; có URL thì vẫn 1 POST tới URL đó |
+| X-C3, xếp hạng | `getTopTX` + `getTopTXMd5` (cặp gọi khi vào sảnh, `T589/LobbyViewController.ts:973`): URL `undefined` ⇒ 2 GET `/undefined?type=turnover…&gid=vgmn_100` / `vgmn_101`; URL rỗng ⇒ 2 GET `/?type=turnover…` tới chính trang | 0 GET ở cả hai ca; có URL thì vẫn 2 GET tới URL đó |
+| X-C4 | thư user 2 thư; thư hệ thống 500 / `{}` / trang HTML ⇒ 0 dòng | 2 dòng (2 thư user) ở cả ba ca; hệ thống có dữ liệu ⇒ 3 dòng như cũ |
+| gỡ VX-2 | dòng `Mu` 1001–1004: mức "100" / "1K" / "5K" / "10K" hiện, ô tối thiểu = `mM` | mức ẩn, ô tối thiểu "0", số người "18" / "10" / "12" / "567"; bàn 9 chỗ như cũ ("100", "1K", "0/9", "1/9") |
+| VX-3 | cùng Preview, đặt lại REALTIME lúc chạy (10 dòng như Go88, Chrome headless): 45,9 fps; hai dòng VIP (SƯ, PHỤNG) vẽ mảnh nền LONG lệch sang trái | 143,7 và 143,9 fps (hai lượt), cả hai skeleton `isAnimationCached` true; ANIMBANLONG / HO / SU / PHUNG chạy; `iconVip` của hai dòng VIP bật nhưng không có khung, không vẽ gì; bốn dòng nhà cái ghi "0" như trang thật |
+
+- Hai bảng xếp hạng (mục "biết, không vá"): ép mở trên Preview cho đúng như Go88: T610 gửi `GET /undefined?type=turnover…` và
+  `POST /undefined?type=rich…`, hiện 2 lần câu lỗi kết nối, vòng chờ tắt; T611 gửi `GET /undefined?…&gid=vgcg_9`, hiện 1 lần.
+- Màn chỉ có `Login`: 141–144 fps; máy 144 Hz. Số VX-3 phát hành đo lại bằng `E2E_PHASES=xocdia-measure` (≥ 100 fps) như Go88.
+- Ảnh: `H:\clients\_anh-preview\goi-x-1812\hit-*.png` (ngoài repo; `-truoc` = `hitclub-1712`, `-sau-preview` = Preview): Long Bảo, chữ chạy,
+  hộp thư bốn ca, dòng danh sách Xóc Đĩa (gỡ VX-2; VX-3 và REALTIME đối chứng), hai bảng xếp hạng ép mở.
+- 0 lỗi trang ở mọi lượt Preview.

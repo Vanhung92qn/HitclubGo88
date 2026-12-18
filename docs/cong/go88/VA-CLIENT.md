@@ -2028,3 +2028,146 @@ e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=ca
     Kết quả `aimed: false`, `Cannot read properties of null (reading 'getScreenToWorldPoint')`;
   - đầu dò tìm một lớp không có ⇒ `aims: []`, FAIL. Khôi phục đúng từng byte.
 - Ảnh bàn: `H:\clients\_anh-preview\goi-x\go88-1712-e2e-fish-desk.png`, từ lần chạy trước rebase (số dư 5,001,500 = 5 000 000 − 2 500 + 4 000).
+
+### Chờ gói X (lần build cuối của gói X, sau bản build `cea147504`) — đợt lỗi của chủ 18/12
+
+Lead gốc lọc ảnh lỗi của chủ (`Pictures\Screenshots\Loi\`) và duyệt 18/12: FG-1, ML-1, X-C2, X-C4, gỡ VX-2 và VX-3 (số đo của làn Xóc
+Đĩa 2009) vào CÙNG gói X. Gói X chưa
+phát hành (chủ chưa duyệt), nên không build riêng: build một lần khi chủ duyệt. Preview có đối chứng ở mục cuối. Commit trên
+`portal/go88-m1` (chưa push), sau `cea147504`:
+
+| Commit | Vá |
+|---|---|
+| `cddd420f2` | FG-1 |
+| `ce29dfa85` | ML-1 |
+| `e3be15be2` | X-C2 |
+| `be92309af` | X-C4 |
+| `9b0b80b21` | gỡ VX-2 (revert `5a6df8aaa`) |
+| `292fc3f40` | VX-3 |
+
+- X-C3 chỉ có ở Hitclub: `getInbox`, `getTopTX`, `getTopTXMd5` của Go88 vốn đã chặn URL rỗng (`T606/GamePlayManager.ts:894`, `:827`, `:860`).
+- Không làm: X-C1 (nút Tin tức mở hộp thư; người chơi thấy khác, chờ chủ).
+- Mỗi chỗ đổi có chú thích `Portal patch (<mã vá>)`. Biên dịch TS 0 lỗi (`tscheck.js` của làn, các tệp `.ts` đổi); `node --check` hai tệp `Ext`
+  đạt. Tệp đổi: LF, không BOM (`fairygui.js` một dòng, không xuống dòng cuối, như gốc).
+
+- **Vá FG-1 — chữ nhiều dòng của game C5 (FairyGUI) không đè nhau; Baccarat Long Bảo (328) hết chữ cửa đè.** Tệp `assets/Ext/fairygui.js`
+  (một dòng): chỗ duy nhất `o=!!n&&2===Number(n[1])&&Number(n[2])<4;` ⇒ `o=!0;` kèm chú thích.
+  - Lỗi (ảnh `baccaratlongbao.png` của chủ; đo trên `hitclub-1712` và `go88-1712`, cùng số): `GTextField.updateFontSize` của FairyGUI (plugin của bản gốc) rẽ theo
+    `cc.ENGINE_VERSION`. Với chữ bitmap, engine < 2.4 đặt `lineHeight = fntSize + (leading + 4) * fntSize / labelFs`; còn lại đặt
+    `labelFs + leading + 4`. Engine của ta là 2.4.15 kèm bản vá "[ngu nghia 2.1.3]" (`engine-patch/2.4.15-a5786-nhan213.patch`, `bmfont.js`
+    `_getFontScale`: lineHeight nhân `fontSize / fntSize` với mọi overflow, như 2.1.3), nên nhánh 2.4 bị nhân thêm một lần nữa và dòng sau đè
+    dòng trước. Bản gốc chạy 2.1.3, nơi phép thử trên ra true. Ví dụ ô cửa "CON\nLONG BẢO": font gốc cỡ 36, hiện cỡ 18, leading −1 ⇒
+    lineHeight 21, tức khoảng dòng thật 10,5 px; nhánh < 2.4 cho 42, tức 21 px, khớp trang thật.
+  - Vá: luôn đi nhánh < 2.4. Chỉ 8 bundle C5 dùng FairyGUI: `c5_baccarat` (Long Bảo), `c5_baccarat2`, `c5_rongho`, `c5_baucua103`,
+    `c5_xocdialivebigwin`, `c5_sicbobigwin`, `c5_roulette`, `c5_taixiujackpot`.
+  - **Người chơi thấy gì khác:** tám ô cửa Long Bảo xuống dòng như trang thật; ở `c5_baucua103`, `c5_rongho`, `c5_taixiujackpot` vài nhãn một
+    dòng xê dịch 1–2 px; bốn game kia không đổi điểm ảnh nào.
+- **Vá ML-1 — mỗi lần đổi tab không còn thêm một vòng chính; chữ chạy đầu sảnh giữ tốc độ.** Tệp `assets/Ext/cc-loader-213-compat.js:286-297`
+  (mục 14): `cc.game._stTimeWithRAF = cc.game._stTime`, không áp trong editor.
+  - Lỗi (ảnh `chuchay.png`): game đặt `setFrameRate(59)` khi `EVENT_HIDE` và 60 khi `EVENT_SHOW` (`T606/GamePlayManager.ts` init,
+    `T602/CalculatorLockManager.ts` `onAppHide` / `onAppShow`). Ở 2.4.15, khung của tốc độ khác 60 và 30 đi qua `_stTimeWithRAF`
+    (`engine/cocos2d/core/CCGame.js:600-608`): một `setTimeout` rồi mới xin `requestAnimationFrame`, và chỉ trả id của timeout;
+    `setFrameRate` (`:245-254`) huỷ bằng `clearTimeout`. Tab ẩn thì timeout đã chạy, còn rAF của nó chờ tab hiện lại ⇒ `setFrameRate(60)` không
+    huỷ được gì, vòng cũ thức dậy bên cạnh vòng mới. Mỗi lần ẩn–hiện thêm một vòng chính. Chữ chạy (`T602/BroadCastBigWin.ts:37-44`) dời
+    `speed` = 2 điểm mỗi vòng (`resources/BroadCast/BroadcastBigWin.prefab:405`), nên chạy nhanh gấp N. Tốc độ do client đặt; server chỉ gửi
+    chữ (`mgs`, `params`). 2.1.3 không có `_stTimeWithRAF` (engine gốc `cocos2d-js-min.a5786.js`, cả 2.3.3), chỉ có `_stTime`: một
+    `setTimeout` mà `clearTimeout` huỷ trọn.
+  - Vá: cho tốc độ 59 dùng `_stTime` của chính engine; `_setAnimFrame` đọc `this._stTimeWithRAF` mỗi lần gọi nên nhận hàm mới.
+  - **Người chơi thấy gì khác:** chữ chạy và mọi thứ chạy theo khung (hoạt ảnh, đồng hồ đếm theo khung) giữ tốc độ sau khi đổi tab.
+- **Vá X-C2 — câu trả HTTP 2xx không phải JSON gọi callback lỗi.** Tệp `T606/GameHTTPManager.ts`, ba hàm cùng hình:
+  - `sendGetHttpRequestWithToken` (`:139`, vá `:144-153`): `JSON.parse` ném ra khỏi `onreadystatechange` ⇒ không callback nào chạy;
+  - `sendPostHttpRequestBase` (`:189`, vá `:200-204`) và `sendPostHttpRequestWithMap` (`:254`, vá `:266-269`): `if (i) n(i)` không có nhánh
+    else ⇒ câu trả không parse được hay parse ra rỗng thì im lặng.
+  - Nguồn: làn sảnh đời B (phiếu C) nêu `:187-192`; làn quét cùng hình và vá cả ba. `sendGetHttpRequest` không cùng hình (nuốt lỗi parse rồi gọi
+    callback thành công với `null`, các nơi gọi đã chịu `null`): không đổi.
+  - Vá: gọi callback lỗi với chữ chung `r` ("Không thể kết nối đến máy chủ, xin hãy thử lại.").
+  - **Người chơi thấy gì khác:** khi máy chủ trả một trang lỗi HTML (502 của proxy với mã 2xx, trang bảo trì), vòng tải tắt và có thông báo,
+    thay vì quay mãi.
+- **Vá X-C4 — hộp thư vẫn hiện thư riêng khi lời gọi thư hệ thống lỗi.** Tệp `T621/PopupMail.ts:79-105` (`creatMail`).
+  - Lỗi: thư riêng (`api_inbox_user`) chỉ được vẽ trong callback thành công của lời gọi thứ hai (`api_inbox_system`). Lời gọi đó lỗi hay trả
+    không có `data` ⇒ không vẽ gì, kể cả thư riêng đã có.
+  - Vá: hàm `showUserMail` vẽ thư riêng; gọi nó khi lời gọi hệ thống lỗi hay không có `data`. Có `data` thì như cũ.
+  - **Người chơi thấy gì khác:** thư riêng hiện cả khi thư hệ thống không tải được.
+- **Gỡ VX-2 — dòng bàn chung Xóc Đĩa không ghi mức cược, như trang thật.** Tệp `T638/TableCellRoomXocDia.ts:46` (`lbMucCuoc` tắt) và
+  `:53-55` (ô tiền vào lại là `oldTienCuocToiThieu` khi không có `jpa`). Revert `5a6df8aaa`: tệp trùng từng byte bản trước VX-2
+  (`git diff --quiet 5a6df8aaa~1 HEAD -- <tệp>`).
+  - Lý do: VX-2 (14/12) bật mức cược cho dòng `Mu >= 1000`. Ảnh của chủ: trang thật (`xocdiachuanhitclubgo88.png`) không ghi mức ở bốn dòng nhà
+    cái LONG, HỔ, SƯ, PHỤNG; ô tối thiểu ghi `0`, PHỤNG ghi hũ (`jpa`), số người không có "/Mu". Bản ta (`roomxocdia.png`) ghi "100" đè chữ
+    LONG, "1K" đè HỔ.
+  - **Người chơi thấy gì khác:** như trước 14/12, như trang thật.
+- **Vá VX-3 — màn danh sách phòng Xóc Đĩa hết giật: spine của dòng chạy chế độ cache chung.** Tệp
+  `assets/subgames/game_chung/_frompack/IconBanCHoiXocdia.prefab:177-178`, `:714-715`: hai `sp.Skeleton` (`BANCHOIXOCDIAMD5` là `bgSpine`, và
+  `iconVip`) có `"_preCacheMode": 1` và thêm `"_cacheMode": 1` (SHARED_CACHE). Prefab trùng từng byte ở hai client, trước và sau vá.
+  - Lỗi (làn Xóc Đĩa 2009 đo trên `*-1512`, Chrome headless): màn danh sách phòng Hitclub 37,3 fps, Go88 38,6 fps; sảnh và trong phòng
+    118–144 fps. Khoảng 75 % thời gian khung là clipping của spine (`clip`, `fillVertices`, `clipTriangles`): bộ xương
+    `game_chung/Spines/BANCHOIXOCDIAMD5` có 58 xương và một mặt nạ clipping `MASK 1`, chạy REALTIME ở mọi dòng.
+  - Trường: `sp.Skeleton` đọc `_cacheMode` (`Skeleton.js:290` của engine 2.4.15; 2.1.3 cùng nghĩa). `_preCacheMode` chỉ ghi "chế độ trước"
+    và bị ghi đè bằng `_cacheMode` khi nạp (`:1358`). Prefab không có `_cacheMode`, nên mặc định là REALTIME. Đặt riêng `_preCacheMode` = 1
+    không bật cache: đo trên `go88-1712`, isAnimationCached vẫn false, 53,1 fps. Dạng vá là dạng mọi skeleton SHARED_CACHE của client gốc
+    mang, ví dụ `Login/Login.fire:3629-3630`, `resources/MiniG/MiniPokerGame.prefab`. Không thêm `_defaultCacheMode` (trường chỉ dành cho editor;
+    bản gốc không có).
+  - Script của dòng (`T638/TableCellRoomXocDia.ts`) chỉ gọi `bgSpine.setAnimation(0, tên, true)` và bật/tắt node `bgSpine`, `iconBanVip`.
+    Không có `setMix`, `setAttachment`, màu hay ẩn slot, `findBone` / `findSlot`, `addAnimation`, tức không có API nào mà cache mode không
+    chạy. Script còn lại trên prefab là `T000/AnalyticButtonHelper.ts`, không đụng spine.
+  - Hệ quả ở nút VIP: `iconVip` không có `defaultAnimation` (mục "biết, không vá" dưới). Ở REALTIME nó vẽ tư thế dựng của cả bộ xương; ở
+    cache mode nó không có khung nào nên KHÔNG vẽ gì. Dòng kích VIP vì thế không còn mảnh nền lệch.
+  - **Người chơi thấy gì khác:** danh sách phòng Xóc Đĩa mượt (số đo ở mục Preview); dòng nhà cái có `b > banVipMinBet` không còn mảnh nền
+    LONG chèn lệch sang trái.
+
+#### Biết, không vá (18/12)
+
+- **Nút VIP của dòng bàn chung Xóc Đĩa không có hoạt cảnh.** `subgames/game_chung/_frompack/IconBanCHoiXocdia.prefab`, `sp.Skeleton` của
+  node `iconVip` (dòng 714-716): chỉ có `"_animationName": "ANIMVIP"`, không có `defaultAnimation` (`bgSpine` ở dòng 177 thì có cả hai).
+  `sp.Skeleton` nạp `animation = defaultAnimation` ⇒ rỗng (engine 2.4.15 và 2.1.3 như nhau). Prefab khôi phục từ gói của bản gốc (`_frompack`)
+  đã như vậy.
+  - Kích khi dòng có `Mu >= 1000` (dòng nhà cái) và `b > banVipMinBet` (mặc định 4 000, khoá hồ sơ `banVipMinBet`;
+    `T638/TableCellRoomXocDia.ts:94-100`).
+  - Trước VX-3 (REALTIME): vẽ tư thế dựng, hiện cả 53 slot, gồm nền `BanLong` lệch sang trái (ảnh `roomxocdia.png` của chủ, dòng 3–6). Sau VX-3:
+    không vẽ gì. Trang thật không hiện VIP ở bốn dòng nhà cái (`xocdiachuanhitclubgo88.png`).
+  - Lead gốc chọn sửa phía server (18/12): làn Xóc Đĩa 2009, gói 1 (bốn phòng nhà cái), chọn `b <= banVipMinBet` hoặc nâng `banVipMinBet`
+    trong hồ sơ. Không đặt `defaultAnimation` ở client (người chơi sẽ thấy huy hiệu mà trang thật không có).
+- **Hai bảng xếp hạng ghép `getTopUpDownURL` không chặn rỗng: người chơi không mở tới.** Hai cổng như nhau; lead gốc chốt không vá (18/12).
+  - `T610/PopupXepHang.ts:89-92`: hàm mở `showPopupXepHang` (`T641/CommonPrefabsManager.ts:861`) không có nơi gọi nào trong `.ts`, `.js`,
+    `.prefab`, `.fire`.
+  - `T611/PopupXepHangGame.ts:382` (`requestRankingForWebCC`): chỉ chạy khi `GameConfigManager.isLoginWebcc`, mà cờ này chỉ có một phép gán là
+    khai báo `false` (`T606/GameConfigManager.ts:313`). Bảng xếp hạng game thật đi `requestRanking` (`urlRanking`, `duatopTxURL`).
+  - Ép mở trên `go88-1712` (`getTopUpDownURL` = `undefined` như hồ sơ server để; T611 bật tạm `isLoginWebcc`): T610 gửi
+    `GET /undefined?type=turnover…` và `POST /undefined?type=rich…` (404), hiện 2 lần "Không thể kết nối đến máy chủ, xin hãy thử lại.",
+    bảng rỗng, vòng chờ tắt; T611 gửi `GET /undefined?type=turnover…&gid=vgcg_9` (404), hiện 1 lần câu đó, vòng chờ tắt.
+
+#### Kiểm bằng Preview (18/12)
+
+Khoá `editor-build` của văn phòng chung do làn giữ từ 06:25 (BANG_TIN); một editor. Trước khi mở: `buildcheck.py pre`. Kho
+`~/.CocosCreator/builtin-extensions/2.4.15` lúc đó có `runtime-bridge` 0.1.22 (bị bản cài 3.6.3 đóng gói lại của dự án khác thả vào mọi thư mục
+phiên bản lúc 04:13 18/12; `05_DIEU_CON_MO.md` mục 6): làn dời đúng thư mục đó sang
+`H:\clients\_lan-client-x-1712\quarantine-1812\` (163 tệp, có bảng sha256, `sha256sum -c` đạt; lead gốc nhận). Kho 2.4.15 rỗng; hai dòng FAIL
+còn lại của `buildcheck pre` là thư mục của các bản editor khác (2.3.3, 2.4.4–2.4.10, 3.x), mà editor 2.4.15 không đọc; nhật ký editor không nạp
+gói `runtime-bridge` / `openpaas` nào. 🔴 Build phát hành của gói X phải có `buildcheck pre` đạt hết.
+
+Kịch bản của làn (ngoài repo, `goix-probe.mjs`, `vx3-probe.mjs`, `hide-sim.mjs`, `lb-probe.mjs`, `c5-sweep.mjs`): Playwright, Chrome hệ thống;
+câu trả HTTP giả qua `page.route` dưới `<origin>/__probe/`, không server, không tài khoản. Gọi đúng hàm đã vá (lớp lấy qua `__require` ở
+bản build, `__quick_compile_project__.require` ở Preview) hoặc dựng prefab thật. Trước: bản build `cea147504` (`H:\clients\_build\go88-1712`,
+máy chủ tĩnh của làn). Sau: Preview editor 2.4.15 trên `292fc3f40` (start-scene tạm là `Login`, trả về `current` sau), qua proxy của làn không
+CSP. Trước khi đo, Preview xác nhận chạy mã đã vá: `cc.game._stTimeWithRAF === cc.game._stTime`, hai plugin `Ext` được phục vụ mang dấu
+`Portal patch (FG-1)` / `(ML-1)`, `creatMail` có `showUserMail`.
+
+| Vá | Trước (`go88-1712`) | Sau (Preview) |
+|---|---|---|
+| FG-1, Long Bảo | 8 ô cửa: lineHeight 21 / 21 / 35 / 16 / 19 / 17 / 35 / 19, dòng đè nhau | 42 / 42 / 45 / 41,14 / 40,24 / 43,71 / 45 / 40,24: trùng từng ô số "nhánh < 2.4" đo lúc chạy trên bản build; hai dòng tách như trang thật |
+| FG-1, 8 game C5 | đối chứng: trên chính bản build, ép mọi ô chữ bitmap đi nhánh < 2.4 lúc chạy (`c5-sweep.mjs`) | 298 ô so được (khớp theo id + chữ): 290 trùng lineHeight đối chứng, 277 khác bản build như đang phát; 8 ô còn lại (`tb0`–`tb7` của `c5_roulette`, chữ rỗng) giữ 15 như bản build: game không đưa chúng qua `updateFontSize`, gán chữ vẫn 15 (đối chứng cho 57 chỉ vì phép quét ép tính lại) |
+| ML-1 | vòng chính mỗi khung sau 1/2/3 lần ẩn–hiện: 2/3/4; chữ chạy 281 → 574 / 836 / 1 149 px/s | 1/1/1; chữ chạy 287 → 288 / 285 / 288 px/s |
+| X-C2 | trang HTML 2xx: `GetWithToken`, `PostBase`, `PostWithMap` không gọi callback nào trong 3 s; 1 lỗi trang `Unexpected token '<'` | cả ba gọi callback lỗi "Không thể kết nối đến máy chủ, xin hãy thử lại."; 0 lỗi trang. JSON: callback thành công như cũ |
+| X-C3 (Go88 không vá) | `api_inbox_count` rỗng: 0 POST; xếp hạng không URL: 0 GET | như trước |
+| X-C4 | thư user 2 thư; thư hệ thống 500 / `{}` / trang HTML ⇒ 0 dòng | 2 dòng (2 thư user) ở cả ba ca; hệ thống có dữ liệu ⇒ 3 dòng như cũ |
+| gỡ VX-2 | dòng `Mu` 1001–1004: mức "100" / "1K" / "5K" / "10K" hiện (đè chữ LONG, HỔ), ô tối thiểu = `mM` | mức ẩn, ô tối thiểu "0", số người "18" / "10" / "12" / "567"; bàn 9 chỗ như cũ ("100", "1K", "0/9") |
+| VX-3 | 10 dòng (4 nhà cái, 2 dòng `b > 4000` kích VIP; 6 bàn 9 chỗ), Chrome headless: 76,4 fps, `isAnimationCached` false; dòng VIP vẽ mảnh nền LONG lệch | 143–144 fps (ba lượt), cả hai skeleton `isAnimationCached` true; ANIMBANLONG / HO / SU / PHUNG chạy; dòng VIP không vẽ gì. Cùng Preview, đặt lại REALTIME lúc chạy: 80,9 và 70,4 fps |
+
+- Màn chỉ có `Login` (không dòng): 144 fps ở cả hai bên; máy 144 Hz, nên 144 là trần. Số của làn Xóc Đĩa (37–39 → 128–134 fps) đo trên màn
+  danh sách thật; đợt phát hành đo lại bằng `E2E_PHASES=xocdia-measure` (`e2e/genb-xocdia-measure.mjs`, đòi ≥ 100 fps ở cả hai cổng).
+- Chữ chạy đo bằng Chrome có cửa sổ (GPU): Chrome headless vẽ bằng phần mềm, số khung/giây tụt theo số vòng chính (52 → 14 ở đối chứng), nên px/s
+  gần như không đổi và che mất lỗi.
+- Hai bảng xếp hạng (mục "biết, không vá"): Preview cho đúng như đối chứng (không vá).
+- Ảnh: `H:\clients\_anh-preview\goi-x-1812\go88-*.png` (ngoài repo; `-truoc` = `go88-1712`, `-sau-preview` = Preview): Long Bảo, chữ chạy,
+  hộp thư bốn ca, dòng danh sách Xóc Đĩa (gỡ VX-2; VX-3 với bốn dòng nhà cái và hai dòng VIP; REALTIME đối chứng trong cùng Preview), hai bảng
+  xếp hạng ép mở.
+- 0 lỗi trang ở mọi lượt Preview. Lỗi editor đã biết (bốn dòng "Failed to `new X()` under the hood") vẫn có, như ở mục trên.

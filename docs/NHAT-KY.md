@@ -3239,6 +3239,42 @@ Sunwin đăng ký 400 (`SocketDialects.cs:208`; `BanCaHosting.cs:37/71/86`). Gó
   sẵn trong ba lớp trên; mỗi lớp có `ReconcileAsync` và `AssertReconciledClean` riêng. Danh sách vi phạm đo sẵn chỉ đúng tới khi một
   migration sau đổi thứ đối soát thấy: lúc đó đo lại.
 
+## 2026-12-18 — Client gói X: đợt lỗi của chủ 18/12 vào cùng gói (FG-1, ML-1, X-C2, X-C3, X-C4, gỡ VX-2, VX-3), kiểm bằng Preview hai cổng (nhánh `client/goi-x`)
+
+Lead gốc lọc ảnh lỗi của chủ và duyệt các vá vào CÙNG gói X (chưa phát hành). Làn vá trong hai repo client (chưa push), kiểm bằng Preview
+editor 2.4.15 có đối chứng là bản build `*-1712`, ghi hai `VA-CLIENT.md`. Không build: build một lần khi chủ duyệt gói X.
+
+- **Việc gì:**
+  - Go88 (`portal/go88-m1`, sau `cea147504`): `cddd420f2` FG-1, `ce29dfa85` ML-1, `e3be15be2` X-C2, `be92309af` X-C4, `9b0b80b21` gỡ
+    VX-2, `292fc3f40` VX-3.
+  - Hitclub (`portal/hitclub-m1`, sau `7800956ec`): như Go88 (`fb4acff0b`, `f14fcd1db`, `e17ff6b01`, `ef0844668`, `02a41326c`,
+    `9b0a8bec3`), thêm X-C3 (`701d6ca35` hộp thư, `817891be4` xếp hạng Tài Xỉu): Go88 vốn chặn URL rỗng ở ba hàm đó.
+  - Biết, không vá (lead chốt): nút VIP của dòng Xóc Đĩa không có `defaultAnimation` (sửa phía server ở làn Xóc Đĩa 2009); hai bảng xếp hạng
+    T610 / T611 mà người chơi không mở tới. X-C1 chờ chủ (người chơi thấy khác).
+  - Preview Go88 rồi Hitclub, một editor, khoá `editor-build` 06:25–07:31. Mọi phép đạt; số từng ô ở mục "Kiểm bằng Preview (18/12)" của
+    hai `VA-CLIENT.md`. Ảnh ở `H:\clients\_anh-preview\goi-x-1812\` (ngoài repo).
+- **Tệp chính:** `cong/go88/VA-CLIENT.md`, `cong/hitclub/VA-CLIENT.md` (mục "Chờ gói X … đợt lỗi của chủ 18/12"). Mã ở hai repo client:
+  `assets/Ext/fairygui.js`, `assets/Ext/cc-loader-213-compat.js`, `T606/GameHTTPManager.ts`, `T621/PopupMail.ts`,
+  `T638`/`T639` `TableCellRoomXocDia.ts`, `game_chung/_frompack/IconBanCHoiXocdia.prefab`; Hitclub thêm `T606/GamePlayManager.ts`.
+- **Nghiệp vụ đổi:** không đổi luật hay dây. Người chơi thấy: Long Bảo hết chữ đè; chữ chạy giữ tốc độ sau đổi tab; trang lỗi HTML có thông
+  báo thay vì quay mãi; thư riêng hiện cả khi thư hệ thống lỗi; dòng nhà cái Xóc Đĩa không ghi mức cược (như trang thật, như trước 14/12) và
+  không còn mảnh nền lệch; danh sách phòng Xóc Đĩa mượt (Chrome headless, 10 dòng: 76,4 → 143–144 fps).
+- **Cạm bẫy:**
+  - VX-3: phiếu ghi `_preCacheMode` 0 → 1, nhưng `sp.Skeleton` đọc `_cacheMode` (`Skeleton.js:290`); `_preCacheMode` bị ghi đè khi nạp.
+    Đo: chỉ đổi `_preCacheMode` thì vẫn không cache, 53,1 fps. Lead duyệt dạng `_preCacheMode` 1 + `_cacheMode` 1, như skeleton cache của
+    client gốc.
+  - Bản cài Cocos Creator 3.6.3 đóng gói lại của một dự án khác thả lại `runtime-bridge` 0.1.22 vào MỌI `builtin-extensions/<phiên bản>`
+    (04:13 18/12, qua `updater/creator-plugins`). Làn dời bản trong 2.4.15 ra kho cách ly (sha256, lead nhận). Trước mỗi lần mở editor 2.4.15
+    và mỗi build: `buildcheck pre`, kho 2.4.15 phải rỗng.
+  - Lỗi chữ chạy (ML-1) không hiện trong Chrome headless: vẽ bằng phần mềm thì số khung/giây tụt theo số vòng chính, px/s gần như không đổi.
+    Đo bằng Chrome có cửa sổ.
+  - Preview: lần nạp đầu sau khi xoá `temp/` biên dịch khoảng 10 phút (Playwright cần chờ 300 s, có lần phải chạy lại); `__require` không có,
+    lớp lấy qua `__quick_compile_project__.require`.
+  - Đối chứng phải đo trên đúng cổng: đối chứng FG-1 của Go88 lúc đầu lấy từ `hitclub-1712`; đo lại trên `go88-1712` ra cùng số, và bảng
+    Go88 ghi số đó.
+  - Quét c5 ép mọi ô tính lại nên cho 57 ở `tb0`–`tb7` rỗng của `c5_roulette`; game không đưa các ô đó qua `updateFontSize`, cả bản build lẫn
+    Preview giữ 15. Không phải khác biệt.
+
 ## 2026-12-17 — e2e đời B: bước 7 pha `closed` kiểm cái người chơi thấy khi login hết hạn (nhánh `client/goi-x`, lead gốc chọn A)
 
 - **Việc gì:**
