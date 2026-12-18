@@ -43,8 +43,10 @@
 //                       xocdia-wire is genb-xocdia-wire.mjs (no browser: Xóc Đĩa 2009, the client's gid 9, at a house room —
 //                       docs/cong/go88/HOP-DONG-XOC-DIA.md, step XC3): the game host holds the card tables' slot as for cardswire (the
 //                       gen B lobby is theirs), 2009's switch is opened on this run's own database alone and closed again once the
-//                       phases are over, and the run's own admin host sets the room's next result by its API (no SPA). A run's phases
-//                       are card games' or Xóc Đĩa's, never both;
+//                       phases are over, and the run's own admin host sets the room's next result by its API (no SPA); xocdia-measure
+//                       is genb-xocdia-measure.mjs (a browser: the wait from Xóc Đĩa's tile to its list and room, the frames drawn, the
+//                       long tasks, the resources and the socket's frames by cmd, Bầu Cua 2012 beside it — its switch opened and closed
+//                       again by the script), on the same site and switch. A run's phases are card games' or Xóc Đĩa's, never both;
 //                       batmon-wire is genb-batmon-wire.mjs (no browser: a round of Bát Môn 601, the client's vgmn_99 —
 //                       docs/cong/go88/HOP-DONG-BAT-MON.md, step B8): the hosts run with its jackpot on (Jackpot:Games:601:Enabled), the
 //                       script opens 601's switch on this run's own database by the worker's game-switch and closes it again, and the
@@ -122,6 +124,7 @@ const SCRIPTS = {
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
+  'xocdia-measure': 'genb-xocdia-measure.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -157,7 +160,7 @@ if (!cardGame || (phases.some((p) => FOUR_SEATS.includes(p)) && cardGid !== 11)
 }
 // Xóc Đĩa 2009 (the client's gid 9; V585 brings its switch in closed): its phases sit at a house room, each player made with coins enough
 // for the bets of its script at the 1,000 table and a refused rebet of more than it holds.
-const XOCDIA_PHASES = ['xocdia-wire'];
+const XOCDIA_PHASES = ['xocdia-wire', 'xocdia-measure'];
 const XOCDIA = phases.some((p) => XOCDIA_PHASES.includes(p));
 const XOCDIA_GAME = { book: 2009, coins: '5000000' };
 if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
@@ -692,6 +695,7 @@ for (const phase of code === 0 ? phases : []) {
       fish: `---- ${portal}: Bắn Cá through Sunwin's Caddy and the portal's door`,
       fish4: `---- ${portal}: Bắn Cá's room 4, its gods, their items and an admin's order, through Sunwin's Caddy and the portal's door`,
       'xocdia-wire': `---- ${portal}: a round of Xóc Đĩa 2009 (gid 9) at a house room without a browser, its result set by the run's admin`,
+      'xocdia-measure': `---- ${portal}: Xóc Đĩa 2009 measured in a browser (tile → list → room), Bầu Cua 2012 beside it`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
