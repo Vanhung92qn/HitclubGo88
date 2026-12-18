@@ -3073,6 +3073,27 @@ Trang admin **"Banner & CSKH"** (nhóm "Quản lý"). Không build client, khôn
   - kỳ vọng `200`, `cache-control: no-cache`, `etag: "<sha256>"`;
   - không còn banner nào hiện ⇒ ETag `"placeholder-…"`.
 
+### Quỹ nhiệm vụ đời B (phiếu C, C3b, V775 — `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §4.8)
+
+Thưởng nhiệm vụ của Hitclub/Go88 trả từ **quỹ khuyến mãi** (tài khoản loại 50 `PromoBudget`, không âm). Quỹ chỉ đầy/vơi bằng lệnh dưới
+(trang admin: phiếu sau, gọi cùng store). Nguồn: `coin_issuance` (xu ảo phát hành, như giftcode). Quỹ ít hơn thưởng ⇒ người chơi bấm
+"Nhận" thấy "Quỹ nhiệm vụ tạm hết, vui lòng quay lại sau", nhiệm vụ giữ "Hoàn thành", nhận được sau khi nạp quỹ. Số nạp đầu do chủ dự án chọn.
+
+```bash
+# + nạp vào quỹ, − rút ra (không quá số quỹ đang có). --key: người chạy tự đặt, mỗi lần nạp một khoá mới (4–64 ký tự A-Z a-z 0-9 . _ : -).
+docker exec platform-worker-1 dotnet Platform.Worker.dll promo-budget-fund <số tiền> --key <khoá> --by <tên> --note '<ghi chú>'
+```
+
+- Xong: in **một dòng** `{"budget_after":…,"transaction":…}` (số dư quỹ sau lệnh, giao dịch sổ cái), mã thoát **0**. Không in gì khác ra stdout;
+  lỗi ra stderr.
+- Mã thoát: **3** = từ chối (rút quá số quỹ, hoặc quỹ sau nạp vượt 2^53−1), không đổi gì · **4** = sai tham số / không tới được DB, không ghi gì ·
+  **5** = khoá này đã dùng cho một lệnh khác (số tiền, `--by` hay ghi chú khác), không đổi gì — xem lệnh cũ trước, đừng "chữa" bằng khoá mới ·
+  **6** = không rõ đã xong chưa ⇒ chạy lại **đúng lệnh, đúng khoá** (lệnh đã xong chạy lại chỉ in lại kết quả cũ, không nạp hai lần).
+- `--by` thành `worker:<tên>` (3–32 ký tự a-z 0-9 _). Lịch sử: `lobby.promo_budget_move` (khoá, số tiền, người, ghi chú, trạng thái, số dư sau).
+- Đối soát: `PromoBudgetMovedAsItsMoveSays`, `PromoBudgetMovesOnlyByQuestsAndMoves`, `QuestRewardPaidAsItsClaimSays`.
+- Danh mục 8 nhiệm vụ (D1–D5, N1–N3) ở `lobby.quest` (V775). Đổi đích, thưởng, chữ, hay tắt một nhiệm vụ (`enabled`): bằng migration — vai
+  runtime không ghi được bảng này.
+
 ### Bot Telegram xác minh SĐT (làn `account/phone-telegram`, 2026-11-24 — `docs/THIET-KE-XAC-MINH-SDT.md`)
 
 Bot riêng của người chơi gửi mã 6 số để kích hoạt / hủy SĐT. Worker long-poll Telegram (không mở route công khai); Api tự gửi mã hủy.

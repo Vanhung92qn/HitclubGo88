@@ -79,6 +79,9 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     // LAB ONLY) — by a person, from docs/VAN-HANH.md.
     [JackpotPopCommand.Name] = JackpotPopCommand.RunAsync,
     [JackpotStatusCommand.Name] = JackpotStatusCommand.RunAsync,
+    // The operator fills the promotion budget the generation-B quests pay their rewards from, or takes coins back out of it (V775; the
+    // lead, C3b Q1) — by a person, from docs/VAN-HANH.md; later the admin panel, through the same store.
+    [PromoBudgetFundCommand.Name] = PromoBudgetFundCommand.RunAsync,
 };
 
 // The worker's blocks (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3): a game's commands and services. Made with new, before the host: a command runs

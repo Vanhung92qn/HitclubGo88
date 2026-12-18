@@ -44,6 +44,14 @@ internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string
     public long? TableStake { get; init; }
 
     /// <summary>
+    /// What the player staked in a round whose stake and win are ONE ledger transaction — a slot spin (SlotSpinStore: one Settle) —, read from
+    /// its own row: the ledger nets the two on the main account, so a spin that won moves nothing out of it (and one that paid back exactly its
+    /// stake moves nothing at all). 0 for a free spin. Null for any other game. Read by the quests (ticket C, C3b); the all-games history's
+    /// "Cược" still shows what left the account.
+    /// </summary>
+    public long? SpinStake { get; init; }
+
+    /// <summary>
     /// The line of its game the round was played on, where the client names the lines apart: Lô Đề Siêu Tốc MD5's stream, its minutes
     /// ("1", "3", "5": game.lode_draw.stream). Null for any other game.
     /// </summary>
@@ -420,7 +428,10 @@ internal static class HistoryRounds
                         reader.GetBoolean(7),
                         awarded,
                         awarded > 0 ? HistoryWords.ChainMultiplier(game, symbols, reader.GetInt64(10), reader.GetFieldValue<short[]>(11), free) : 1),
-                0));
+                0)
+            {
+                SpinStake = free ? 0 : reader.GetInt64(2),
+            });
         }
 
         return spins;

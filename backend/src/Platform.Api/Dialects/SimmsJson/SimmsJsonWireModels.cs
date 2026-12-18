@@ -311,8 +311,36 @@ internal sealed record QuestBoard(
 
 /// <param name="TotalStart">The quests not done yet: the lobby's badge adds the two groups' (EventController.ts:173).</param>
 /// <param name="TotalFinished">The quests done and not yet claimed (GamePlayManager.ts:924).</param>
-/// <param name="Data">The quests: none until ticket C3b; their <c>.length</c> is read unguarded, so always an array.</param>
+/// <param name="Data">The quests; their <c>.length</c> is read unguarded, so always an array.</param>
 internal sealed record QuestGroup(
     [property: JsonPropertyName("total_start")] int TotalStart,
     [property: JsonPropertyName("total_finished")] int TotalFinished,
-    [property: JsonPropertyName("data")] IReadOnlyList<object> Data);
+    [property: JsonPropertyName("data")] IReadOnlyList<QuestItem> Data);
+
+/// <summary>One quest of a group (T587/ItemData.ts:53-127, initItem).</summary>
+/// <param name="Code">Sent back to claim it, with <paramref name="Type"/> (sendAPIGet, :153-159).</param>
+/// <param name="Type">"daily" or "normal": its group.</param>
+/// <param name="Title">lblTitle (:58); the claim's toast quotes it (:167).</param>
+/// <param name="Content">lblContent (:59).</param>
+/// <param name="Amount">The reward: formatMoneyNumberWithColom(t.amount) (:61).</param>
+/// <param name="Status">"START", "FINISHED" or "RECEIVED": always there, localeCompare'd unguarded (:80, :86; EventController.ts:157-171).</param>
+/// <param name="Number">The progress, at most the target: "(number/rolling)" or "(number/value)" (:66-78).</param>
+/// <param name="Rolling">A daily quest's target (:77); absent from a standing one's.</param>
+/// <param name="Value">A standing quest's target, ≥ 1e6 written short (:66); absent from a daily one's.</param>
+/// <param name="GameId">The tile a "Đi tới" button opens (onScrollBanner, onClickIConGame — :96-106); absent where there is no button.</param>
+internal sealed record QuestItem(
+    [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("content")] string Content,
+    [property: JsonPropertyName("amount")] long Amount,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("number")] long Number,
+    [property: JsonPropertyName("rolling"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Rolling,
+    [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Value,
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId);
+
+/// <summary>A reward's body (T587/ItemData.ts:153-159): the quest's code and group, as the list sent them.</summary>
+internal sealed record QuestRewardForm(
+    [property: JsonPropertyName("code")] string? Code,
+    [property: JsonPropertyName("type")] string? Type);

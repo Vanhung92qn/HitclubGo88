@@ -291,6 +291,21 @@ public static class LedgerReferenceKind
 
     /// <summary>A Tam Hoa round (<c>game.tamhoa_round.id</c>, V790): each of its bet requests, its settlement or its void (the lead, 2026-12-17).</summary>
     public const short TamHoaRound = 40;
+
+    /// <summary>
+    /// A generation-B quest's reward paid to a player (<c>lobby.quest.id</c>, V775; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): its one
+    /// <see cref="TransactionKind.Transfer"/> from <see cref="AccountKind.PromoBudget"/> into the player's main account, keyed
+    /// <c>quest:&lt;player id&gt;:&lt;code&gt;:&lt;period&gt;</c> (the player and the period are in the key: a quest has many claims). A
+    /// standalone transaction, like a safe move: never compacted.
+    /// </summary>
+    public const short QuestReward = 41;
+
+    /// <summary>
+    /// A move between <see cref="AccountKind.CoinIssuance"/> and <see cref="AccountKind.PromoBudget"/> (<c>lobby.promo_budget_move.id</c>,
+    /// V775; the worker's <c>promo-budget-fund</c>): its one <see cref="TransactionKind.CoinIssue"/>, keyed <c>promo-budget-move:&lt;id&gt;</c>.
+    /// A standalone transaction, like a safe move: never compacted.
+    /// </summary>
+    public const short PromoBudgetMove = 42;
 }
 
 public static class MoneyLimits

@@ -836,6 +836,22 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck GiftcodeWithinItsLimits = new(nameof(GiftcodeWithinItsLimits));
 
     /// <summary>
+    /// Every transaction referenced as a quest's reward (41, V775) pays one claim of that quest — its key quest:&lt;player&gt;:&lt;code&gt;:&lt;period&gt;,
+    /// exactly the claim's amount from the promotion budget into the main account of the claim's own player, a person — and every claim has it
+    /// (docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8).
+    /// </summary>
+    public static readonly ReconciliationCheck QuestRewardPaidAsItsClaimSays = new(nameof(QuestRewardPaidAsItsClaimSays));
+
+    /// <summary>
+    /// Every transaction referenced as a promo budget move (42, V775) is the coin issue of that move, done — its key promo-budget-move:&lt;id&gt;,
+    /// exactly the move's amount between coin_issuance and the promotion budget — and every move done has it.
+    /// </summary>
+    public static readonly ReconciliationCheck PromoBudgetMovedAsItsMoveSays = new(nameof(PromoBudgetMovedAsItsMoveSays));
+
+    /// <summary>The promotion budget (account kind 50) moves by a quest's reward (41) or a promo budget move (42), and by nothing else.</summary>
+    public static readonly ReconciliationCheck PromoBudgetMovesOnlyByQuestsAndMoves = new(nameof(PromoBudgetMovesOnlyByQuestsAndMoves));
+
+    /// <summary>
     /// Every rolled-up day counts its table-stack rounds (V505): it has its row in report.rollup_supplement, written with the rows
     /// report.supplement_day added — in the transaction that rolled it up, or after it for a day the release before V505 rolled up
     /// (StatisticsSupplement). A day without it lacks them in report.player_day, and none of its card tables may be compacted

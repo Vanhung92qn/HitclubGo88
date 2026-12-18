@@ -38,6 +38,21 @@ public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Ser
 public sealed record AllGamesLine(
     DateTimeOffset At, short Kind, long Id, short Game, string Service, string Number, string? Line, long Stake, long Net, long? BalanceAfter, string Played, string? Result);
 
+/// <summary>
+/// One round of a player's that has ended, as the generation-B quests count it (<see cref="GameHistory.ReadEndedRoundsAsync"/>; V775's
+/// lobby.quest_round).
+/// </summary>
+/// <param name="Kind">The round's ledger reference kind (its game family).</param>
+/// <param name="Id">The round's ledger reference id.</param>
+/// <param name="Game">The round's game, its canonical id.</param>
+/// <param name="EndedAt">Its last ledger transaction's time, whoever's money it moved: the round's end.</param>
+/// <param name="Stake">
+/// What the player staked: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its win), else every
+/// movement out of its account in the round.
+/// </param>
+/// <param name="Net">What the round moved on the player's money: its main account; its table stack for a table-stack card round.</param>
+public sealed record EndedRound(short Kind, long Id, short Game, DateTimeOffset EndedAt, long Stake, long Net);
+
 /// <summary>A page of the all-games history and how many lines it has in all (the client's page count).</summary>
 public sealed record AllGamesPage(IReadOnlyList<AllGamesLine> Lines, int Total);
 
@@ -265,54 +280,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken)
             .ConfigureAwait(false);
 
-        // The player's main account and its table stack (one each, V002), either absent.
-        AccountId? main = null;
-        AccountId? stack = null;
-        await using (var accounts = new NpgsqlCommand(
-            $"""
-            SELECT a.kind, a.id FROM ledger.account AS a
-             WHERE a.owner_id = $1 AND a.asset = 1 AND a.kind IN ({(short)AccountKind.PlayerMain}, {(short)AccountKind.PlayerTableStack})
-            """,
-            connection,
-            transaction))
-        {
-            accounts.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
-            await using var reader = await accounts.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                if (reader.GetInt16(0) == (short)AccountKind.PlayerMain)
-                {
-                    main = new AccountId(reader.GetInt64(1));
-                }
-                else
-                {
-                    stack = new AccountId(reader.GetInt64(1));
-                }
-            }
-        }
-
-        // Every round the window shows, from either account, newest first. A main account's table-stack rounds and a table stack's other
-        // rounds cannot be: a table-stack round moves no main account, and a table stack moves only by those and by its sittings (V050).
-        var candidates = new List<(Candidate Candidate, AccountId Account, bool OnMain)>();
-        if (main is { } mainAccount)
-        {
-            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(mainAccount, since), cancellationToken).ConfigureAwait(false))
-                .Where(c => c.Round.Kind != LedgerReferenceKind.TableStackRound)
-                .Select(c => (c, mainAccount, true)));
-        }
-
-        if (stack is { } stackAccount)
-        {
-            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(stackAccount, since), cancellationToken).ConfigureAwait(false))
-                .Where(c => c.Round.Kind == LedgerReferenceKind.TableStackRound)
-                .Select(c => (c, stackAccount, false)));
-        }
-
-        // Newest first; two rounds of one instant in the same order on every page.
-        candidates = [.. candidates
-            .OrderByDescending(c => c.Candidate.At)
-            .ThenByDescending(c => c.Candidate.Round.Kind)
-            .ThenByDescending(c => c.Candidate.Round.Id)];
+        var candidates = await CandidatesAsync(connection, transaction, playerId, since, cancellationToken).ConfigureAwait(false);
 
         // The newest rounds that have ended, a chunk of candidates at a time, until the history has its lines.
         var lines = new List<AllGamesLine>();
@@ -377,6 +345,154 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new AllGamesPage([.. lines.Skip(skip).Take(take)], lines.Count);
+    }
+
+    /// <summary>
+    /// The player's rounds that have ended whose last movement of its money is at or after <paramref name="since"/>, but those of
+    /// <paramref name="known"/> — as the generation-B quests count them (ticket C, C3b; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): read as the
+    /// all-games history reads them (<see cref="ReadAllGamesAsync"/>: the main account, and the table stack for a table-stack card round; a round
+    /// in play or refunded is none), each with its game, its stake and its net, and its END: its last ledger transaction's time, whoever's it
+    /// moved — a round's settlement, never the player's last movement in it (a loser's is its bet). A jackpot pop is no round here, and a round
+    /// the player staked nothing in (a free spin) is none either. <paramref name="known"/>: the rounds the caller has counted already, left
+    /// unread. <paramref name="since"/> is the caller's clock (CLAUDE.md rule 14).
+    /// </summary>
+    public async Task<IReadOnlyList<EndedRound>> ReadEndedRoundsAsync(
+        long playerId, DateTimeOffset since, IReadOnlySet<(short Kind, long Id)> known, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(known);
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        // One snapshot for every read below: a round that settles in between cannot be half seen.
+        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        var candidates = (await CandidatesAsync(connection, transaction, playerId, since, cancellationToken).ConfigureAwait(false))
+            .Where(c => c.Candidate.Round.Kind != LedgerReferenceKind.JackpotPop && !known.Contains((c.Candidate.Round.Kind, c.Candidate.Round.Id)))
+            .ToList();
+
+        var ended = new List<EndedRound>();
+        for (var at = 0; at < candidates.Count; at += AllGamesChunk)
+        {
+            var chunk = candidates.Skip(at).Take(AllGamesChunk).ToList();
+            var rounds = chunk.Select(c => c.Candidate.Round).ToList();
+            var played = new Dictionary<RoundRef, PlayedRound>();
+            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, cancellationToken).ConfigureAwait(false))
+            {
+                played[round.Ref] = round;
+            }
+
+            var moved = new Dictionary<RoundRef, (long Net, long Out)>();
+            foreach (var account in chunk.GroupBy(c => c.Account))
+            {
+                foreach (var (round, sums) in await MovedAsync(connection, transaction, account.Key, [.. account.Select(c => c.Candidate.Round)], cancellationToken)
+                    .ConfigureAwait(false))
+                {
+                    moved[round] = sums;
+                }
+            }
+
+            var ends = await EndsAsync(connection, transaction, rounds, cancellationToken).ConfigureAwait(false);
+            foreach (var (candidate, _, _) in chunk)
+            {
+                // Not ended yet (or refunded): not counted (yet).
+                if (!played.TryGetValue(candidate.Round, out var round)
+                    || !moved.TryGetValue(candidate.Round, out var sums)
+                    || !ends.TryGetValue(candidate.Round, out var end))
+                {
+                    continue;
+                }
+
+                var stake = round.TableStake ?? round.SpinStake ?? sums.Out;
+                if (stake > 0)
+                {
+                    ended.Add(new EndedRound(candidate.Round.Kind, candidate.Round.Id, round.Game, end, stake, sums.Net));
+                }
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return ended;
+    }
+
+    /// <summary>
+    /// Every round the player's money moved in at or after <paramref name="since"/>, from either account, newest first, each a candidate line:
+    /// the main account's rounds but table-stack ones, the table stack's table-stack rounds. A main account's table-stack rounds and a table
+    /// stack's other rounds cannot be: a table-stack round moves no main account, and a table stack moves only by those and by its sittings
+    /// (V050). Two rounds of one instant in the same order on every read.
+    /// </summary>
+    private static async Task<List<(Candidate Candidate, AccountId Account, bool OnMain)>> CandidatesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        // The player's main account and its table stack (one each, V002), either absent.
+        AccountId? main = null;
+        AccountId? stack = null;
+        await using (var accounts = new NpgsqlCommand(
+            $"""
+            SELECT a.kind, a.id FROM ledger.account AS a
+             WHERE a.owner_id = $1 AND a.asset = 1 AND a.kind IN ({(short)AccountKind.PlayerMain}, {(short)AccountKind.PlayerTableStack})
+            """,
+            connection,
+            transaction))
+        {
+            accounts.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+            await using var reader = await accounts.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.GetInt16(0) == (short)AccountKind.PlayerMain)
+                {
+                    main = new AccountId(reader.GetInt64(1));
+                }
+                else
+                {
+                    stack = new AccountId(reader.GetInt64(1));
+                }
+            }
+        }
+
+        var candidates = new List<(Candidate Candidate, AccountId Account, bool OnMain)>();
+        if (main is { } mainAccount)
+        {
+            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(mainAccount, since), cancellationToken).ConfigureAwait(false))
+                .Where(c => c.Round.Kind != LedgerReferenceKind.TableStackRound)
+                .Select(c => (c, mainAccount, true)));
+        }
+
+        if (stack is { } stackAccount)
+        {
+            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(stackAccount, since), cancellationToken).ConfigureAwait(false))
+                .Where(c => c.Round.Kind == LedgerReferenceKind.TableStackRound)
+                .Select(c => (c, stackAccount, false)));
+        }
+
+        return [.. candidates
+            .OrderByDescending(c => c.Candidate.At)
+            .ThenByDescending(c => c.Candidate.Round.Kind)
+            .ThenByDescending(c => c.Candidate.Round.Id)];
+    }
+
+    /// <summary>When each round ended: its last ledger transaction's time, whoever's money it moved (read by ix_transaction_reference).</summary>
+    private static async Task<Dictionary<RoundRef, DateTimeOffset>> EndsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, List<RoundRef> rounds, CancellationToken cancellationToken)
+    {
+        var ends = new Dictionary<RoundRef, DateTimeOffset>();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT t.reference_kind, t.reference_id, max(t.created_at)
+              FROM unnest($1::smallint[], $2::bigint[]) AS r(kind, id)
+              JOIN ledger.transaction AS t ON t.reference_kind = r.kind AND t.reference_id = r.id
+             GROUP BY t.reference_kind, t.reference_id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = rounds.Select(r => r.Kind).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = rounds.Select(r => r.Id).ToArray() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ends[new RoundRef(reader.GetInt16(0), reader.GetInt64(1))] = reader.GetFieldValue<DateTimeOffset>(2);
+        }
+
+        return ends;
     }
 
     /// <summary>What each round moved on <paramref name="account"/>, all of it: its net, and what went out of the account in it.</summary>

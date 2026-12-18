@@ -3,6 +3,84 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Sảnh đời B, phiếu C, phần C3b: nhiệm vụ có thưởng (8 nhiệm vụ của chủ, đếm ván từ sổ cái, trả từ quỹ khuyến mãi; V775)
+
+- **Việc gì:** C3a chỉ cho popup "Nhiệm vụ" mở với danh sách rỗng. C3b (plan lead DUYỆT, Q1–Q5 lead trả 18/12) phục vụ danh mục 8 nhiệm vụ
+  chủ chọn (D1–D5 trong ngày, N1–N3 nhiệm vụ chung), tính tiến độ từ ván ĐÃ KẾT THÚC của người chơi, và trả thưởng từ quỹ khuyến mãi
+  (tài khoản `PromoBudget` kind 50, không bao giờ âm) khi bấm "Nhận".
+- **Dây** (`HOP-DONG-DANG-NHAP.md` §4.8 viết lại; hai client cùng mã):
+  - `list` / `count` trả cả bảng cho mọi thân; mỗi nhiệm vụ `{code, type, title, content, amount, status, number, rolling (ngày) |
+    value (chung), game_id?}` như `ItemData` đọc (`T587/ItemData.ts`:53-127); `game_id` chỉ khi có nút "Đi tới"; `status` START /
+    FINISHED / RECEIVED; `total_start` / `total_finished` theo nhóm;
+  - `reward {code, type}`: OK (rồi cmd 317 đẩy số dư mới lên socket) · 404 không có nhiệm vụ đó · 409 "Nhiệm vụ chưa hoàn thành" · 503 quỹ
+    cạn (nhiệm vụ vẫn FINISHED, nhận lại khi quỹ được nạp) · 500 không rõ (gửi lại cùng khoá thì ra đúng kết quả). Bấm lại khi đã nhận ⇒ OK,
+    không trả lần hai.
+- **Đếm** (Q3, Q4):
+  - ván = ván đã quyết toán đọc qua bộ đọc lịch sử chung (`GameHistory.ReadEndedRoundsAsync`, cùng tập ván với lịch sử mọi game C2a); ván đang
+    chơi chưa tính (lần đọc sau lùi 1 giờ nên gặp lại khi nó kết thúc); ván huỷ-hoàn không tính;
+  - **ngày của ván = ngày của giao dịch sổ cái CUỐI của ván** (múi giờ VN), không phải cử động cuối của người chơi (người thua chỉ có lệnh
+    cược) — ván cược 23:59:30, kết thúc 00:00:30 tính cho ngày mới;
+  - mỗi ván ghi MỘT lần vào `lobby.quest_round` (khoá chính), đọc lúc mở danh sách / đếm / nhận; nhiệm vụ chung đếm từ ngày C3b chạy, không tính
+    lùi; nhiệm vụ ngày xong mà không nhận thì mất lúc 00:00;
+  - N2 (tổng cược mọi game) KHÔNG tính bàn bài (tham chiếu 3 và 9), có tính Bắn Cá 2400 và Xì Dách 2422; N3 tính ván bài thắng, kể cả Liêng
+    (2005) trên tài khoản tiền bàn.
+- **Cạm bẫy — tiền cược của lượt quay slot:** sổ cái gộp cược + thắng của một lượt quay thành MỘT giao dịch ròng (`PostingRules.Normalize`) ⇒
+  lượt thắng có bút toán ví chính DƯƠNG (`Out = 0`), lượt trả đúng bằng cược không có bút toán nào. Đếm D3 theo `Out` thì lượt quay thắng có
+  cược 0 ⇒ không tính. Sửa: `PlayedRound.SpinStake` đọc `total_bet` từ dòng của lượt quay (lượt miễn phí = 0), chỉ đường nhiệm vụ dùng.
+  - **Lịch sử mọi game C2a (đã LIVE) có cùng lỗi ở cột "Cược"**: lượt quay thắng hiện cược 0, lượt trả đúng bằng cược không có dòng. Chưa sửa
+    ở C3b (ngoài phạm vi) — đã báo lead, đề xuất vá riêng.
+  - Lượt trả đúng bằng cược vẫn không được nhiệm vụ đếm (không có bút toán để bộ đọc gặp). Mini Poker không có trường hợp này (thưởng nhỏ nhất
+    2,5×); slot nhiều dòng có thể có, hiếm.
+- **Nhận thưởng — đường tiền** (`QuestStore.ClaimAsync`): một giao dịch `Transfer` PromoBudget → ví chính, tham chiếu `QuestReward` 41 (id
+  nhiệm vụ), khoá `quest:<người chơi>:<mã>:<kỳ>` (kỳ = ngày `yyyy-MM-dd` hoặc `once`), cùng khoá khác số tiền ⇒ ném, trả "không rõ". Trong
+  giao dịch, sau khi sổ cái khoá quỹ + ví theo id tăng dần: đọc lại tiến độ (chưa xong ⇒ từ chối, không ghi gì), ghi `lobby.quest_claim`
+  (khoá chính `(người chơi, nhiệm vụ, kỳ)` = chuyển trạng thái "chưa nhận → đã nhận", luật 18), kiểm số dư quỹ ĐÃ KHOÁ (thiếu ⇒ từ chối, cuộn
+  lại, nhiệm vụ còn FINISHED). OK chỉ sau COMMIT; ba loại lỗi như sổ cái.
+- **Nạp quỹ** (Q1): lệnh worker `promo-budget-fund <số tiền> --key --by --note` (âm = rút về): ghi yêu cầu `lobby.promo_budget_move` (khoá
+  yêu cầu UNIQUE), rồi một giao dịch `CoinIssue` CoinIssuance ↔ PromoBudget tham chiếu `PromoBudgetMove` 42 trả lời dòng yêu cầu bằng cập
+  nhật có điều kiện trong cùng giao dịch. In ĐÚNG một dòng JSON `{budget_after, transaction}`, không gì khác; mã thoát 0 xong / 3 từ chối
+  (rút quá quỹ) / 4 sai tham số, không tới DB / 5 khoá đã dùng cho lệnh khác / 6 không rõ ⇒ chạy lại đúng khoá (`VAN-HANH.md`). Trang admin
+  để sau. Số nạp đầu: chủ chọn, lead chạy lúc deploy.
+- **Đối soát** (2 tập mới trong `ReconciliationCatalog`, 3 phép kiểm): mỗi khoản thưởng đúng một giao dịch 41 khớp dòng nhận (số tiền, ví chính
+  của đúng người, quỹ), không giao dịch 41 lạc; mỗi lần nạp/rút xong đúng một giao dịch 42 khớp; quỹ chỉ đổi bởi 41 hoặc 42. Cả ba có trong
+  `ReconciliationTimingTests`.
+- **Tệp chính:** mới `Persistence/Sql/V775_quests.sql` (+ migration EF `20261224100100_Quests`), `Lobby/QuestStore.cs`,
+  `Lobby/PromoBudgetStore.cs`, `Reconciliation/LedgerReconciler.Quest.cs`, `Platform.Worker/PromoBudgetFundCommand.cs`; sửa
+  `LedgerPrimitives.cs` (41, 42), `Lobby/GameHistory.cs` (`EndedRound`, `ReadEndedRoundsAsync`, `EndsAsync`), `Lobby/HistoryRounds.cs`
+  (`SpinStake`), `SimmsJsonRest.Quest.cs` (bảng thật, mã 404/409/503/500), `SimmsJsonWireModels.cs`, `SimmsJsonRest.cs`,
+  `ReconciliationCatalog.cs`, `ReconciliationReport.cs`, `Platform.Worker/Program.cs`, `Dockerfile` (nhãn lệnh), `tools/test_worker_commands.py`;
+  test mới `QuestStoreTests`, `PromoBudgetStoreTests`, `QuestReconciliationTests` (Ledger, PG thật), `GenBQuestTests` viết lại (Identity, API
+  thật đầu–cuối), `SocketGatewayTests.GenerationBQuest` (cmd 317); `LiveMigrationTests`, `ReconciliationSetsTests` (30 → 32), ảnh chụp đối
+  soát; tài liệu `HOP-DONG-DANG-NHAP.md` §4.8, `VAN-HANH.md` (lệnh nạp quỹ), `THUAT-NGU.md`. Golden: commit riêng.
+- **`tools/test_worker_commands.py` ĐỎ SẴN trên main** (2 bài, từ đợt dọn 2G: bỏ `LiveRelayKeyCommand` nhưng nhãn Dockerfile và danh sách test
+  còn `live-relay-key`, đếm 28 ≠ 27). Không sửa ở C3b (ngoài phạm vi); bản nháp bỏ `live-relay-key` + đếm 28 chạy 6/6 OK ⇒ phần C3b thêm khớp.
+- **Kiểm** (build `--no-incremental`, PG thật): Ledger *Lobby* 177/177, *Reconcil* 349/349 (gồm `ReconciliationTimingTests`: mỗi phép của
+  danh mục, cả 3 phép mới, được bấm giờ đúng một lần; `ReconciliationSetsTests` 32 tập; ảnh chụp), *LiveMigration* 16/16, *HistoryTests*
+  67/67; Api.Tests 163/163; Architecture 116/116; GameHost *Composition* 4/4 + bài cmd 317 1/1; Identity.Tests 992/992;
+  `tools/test_worker_commands.py` 4/6 (2 bài đỏ sẵn, trên).
+- **Đo `count`** (`QuestStore.BoardAsync`; DB nháp, PG test cục bộ của làn; 1 người chơi, 5.000 ván Tài Xỉu = 7.501 bút toán ví chính,
+  dựng 166 s; bài đo không commit):
+  - **lần gọi đầu** (chưa ván nào được ghi: xoá dòng đếm + dấu quét trước mỗi lần, 20 lần): ván dồn trong 1 giờ p50 229 ms, p95 385 ms
+    (max 389); ván rải đều 24 giờ p50 222 ms, **p95 237 ms**. Lần đầu chỉ xảy ra một lần mỗi người chơi (sau deploy);
+  - **ổn định** (50 lần sau 10 lần khởi động): dồn 1 giờ p50 36 ms, p95 67 ms (mỗi lần đọc lại cả giờ cuối = 5.000 ván đã ghi, rồi bỏ qua);
+    rải 24 giờ p50 15 ms, **p95 26 ms**. So C2a: lịch sử mọi game p95 136 ms / 10.001 bút toán; ngưỡng lead ở C2a p95 < 300 ms.
+- **Đột biến** (đúng danh sách plan; đều ĐỎ đúng bài định bắt — đọc thông báo lỗi, không chỉ mã thoát — rồi khôi phục bằng ghi tệp mới; xanh
+  lại trên build `--no-incremental`):
+  - bỏ PK `pk_quest_claim` ⇒ bài "lần nhận thứ hai bị khoá chính từ chối" đỏ ("No exception was thrown"). Bài đua 2 / 10 lần nhận VẪN xanh:
+    khoá chống trùng của sổ cái chặn trước (plan ghi "bài đua đỏ" — thực tế bài chèn trùng mới là bài bắt);
+  - ngày của ván theo cử động cuối của người chơi ⇒ bài nửa đêm đỏ: (D1, N1) = (0, 2) thay (1, 2);
+  - bỏ PK `pk_quest_round` ⇒ bài quét hai lần đỏ: 6 dòng thay 3;
+  - N2 tính tham chiếu 3 ⇒ bài nạp ván (N2 36.200 thay 35.200) và bài định nghĩa (1.227.000 thay 1.224.000) đỏ;
+  - bỏ kiểm quỹ ⇒ bài quỹ cạn đỏ (`Unavailable` thay `Refused BudgetEmpty`: sàn của tài khoản vẫn chặn, chữ sai) + hai bài đua quỹ;
+  - đọc quỹ NGOÀI giao dịch, trước khoá ⇒ hai bài đua quỹ đỏ (10 người, quỹ cho 3: 0 lần `BudgetEmpty` thay 7; 2 nhiệm vụ: `Unavailable`);
+  - báo OK cho lần nhận bị từ chối sau khi dòng nhận đã ghi (không COMMIT) ⇒ bài quỹ cạn đỏ (`Paid` thay `Refused`) + hai bài đua quỹ;
+  - bỏ UNIQUE `request_key` ⇒ 5/6 bài `PromoBudgetStoreTests` đỏ (5 lần chạy cùng khoá nạp 5 lần; khoá khác nội dung ra `Done`);
+  - mỗi câu SQL đối soát: bỏ so số tiền/ví ở `QuestRewardPaidAsItsClaimSays` ⇒ 2 ca (khác số tiền, ví người khác) đỏ; bỏ `m.status = 1`
+    ở `PromoBudgetMovedAsItsMoveSays` ⇒ ca "xu cho lần nạp chưa xong" đỏ; bỏ ngoại lệ 41 ở `PromoBudgetMovesOnlyByQuestsAndMoves` ⇒ bài
+    sạch + 12 ca đỏ (thưởng hợp lệ bị báo).
+- **Kiểm sau deploy:** `curl -s -X POST https://<cổng>/api/quest/count` không `X-TOKEN` ⇒ `{"status":"FAIL","code":401,…}`; lead chạy
+  `promo-budget-fund` với số chủ chọn (in `budget_after` khớp); đối soát sạch (3 phép mới 0 vi phạm).
+
 ## 2026-12-18 — Xóc Đĩa 2009, gói 2: khách ảo ở bốn phòng nhà cái (đỉnh Long 18, Hổ 10, Sư 12, Phụng 567), núm ở DB, chat theo câu client (V802)
 
 - **Việc gì** (phiếu Xóc Đĩa 18/12 của chủ, bước D; lead duyệt; làn Xóc Đĩa 2009, nhánh `game/xocdia2009-rooms`): khách ảo CHỈ ở bốn phòng

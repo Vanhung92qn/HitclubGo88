@@ -41,6 +41,8 @@ public static class ReconciliationCatalog
         new SafeReconciliation(),
         new AdminMoneyReconciliation(),
         new GiftcodeReconciliation(),
+        new QuestRewardReconciliation(),
+        new PromoBudgetMoveReconciliation(),
         new CompactedLedgerReconciliation(),
     ];
 

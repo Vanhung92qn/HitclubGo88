@@ -180,6 +180,9 @@ MoneyRequestHoldHoldsItsRequest
 GiftcodePaidAsItsRedemptionSays
 GiftcodeCountersAreItsRedemptions
 GiftcodeWithinItsLimits
+QuestRewardPaidAsItsClaimSays
+PromoBudgetMovedAsItsMoveSays
+PromoBudgetMovesOnlyByQuestsAndMoves
 CompactionBatchBalances
 StatisticsMatchRoundRows
 StatisticsMatchCompactedLedger
@@ -378,6 +381,9 @@ bfcc4ac0813b SELECT t.id,
 c1eba46d5f24 WITH moved AS (
 a0fb60395866 SELECT v.subject, v.detail, count(*) OVER ()
 fd71ce8e2f80 SELECT v.subject, v.detail, count(*) OVER ()
+9285a2465de5 WITH paid AS (
+8c40aba963d5 WITH moved AS (
+3df76733f181 SELECT t.id,
 042c22fe119d SELECT b.id,
 ae095b34b215 WITH reach AS (SELECT coalesce(max(b.ended_until), '-infinity'::timestamptz) AS until FROM
 aaf6d378ab11 WITH h AS (SELECT coalesce(x.rolled_up_until, '-infinity'::timestamptz) AS until FROM repo
@@ -515,6 +521,9 @@ NoCardRoundOutlivesItsHost operational
 NoQuarantinedCardRound operational
 NoRoundTransactionOutlivesItsRound books
 OutboxLagWithinThreshold operational
+PromoBudgetMovedAsItsMoveSays books
+PromoBudgetMovesOnlyByQuestsAndMoves books
+QuestRewardPaidAsItsClaimSays books
 ReferenceKindHasItsChecks books
 RolledUpDayHasItsTableStacks books
 RongHoEndedRoundEscrowIsEmpty books

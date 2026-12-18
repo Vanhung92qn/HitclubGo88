@@ -784,23 +784,70 @@ lệnh worker `lobby-mail`). Không phục vụ `LobbyApiModule` (dây Sunwin).
   này (`MailArrived()` = null). Socket mini không xử lý cmd 7 (WSMiniGamesHandle.ts:142-159) — chỉ sảnh bài nhận.
 - Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/inbox/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
-### 4.8 Nhiệm vụ — cổng phục vụ, chưa có nhiệm vụ (phiếu C, C3a; lead cổng duyệt 18/12)
+### 4.8 Nhiệm vụ — cổng phục vụ, có thưởng (phiếu C: C3a các lời gọi, C3b nhiệm vụ có thưởng; lead cổng duyệt 18/12)
 
 Hai client chạy cùng một mã (`T586/EventController.ts`, `T587/ItemData.ts`, `T587/TabEventController.ts`, `T607/RMCPopupEventConfig.ts`; đã
-diff, chỉ khác đường import). Mã server: `SimmsJsonRest.Quest.cs`. Chưa có nhiệm vụ nào, chưa trả thưởng: nhiệm vụ có thưởng là phiếu C3b
-(nguồn thưởng PromoBudget kind 50, có trần — chủ chốt 18/12; danh mục chờ chủ duyệt).
+diff, chỉ khác đường import). Mã server: `SimmsJsonRest.Quest.cs` (dây), `Lobby/QuestStore.cs` (đếm, nhận), `Lobby/PromoBudgetStore.cs`
+(quỹ). Bảng: V775 (`lobby.quest`, `quest_round`, `quest_scan`, `quest_claim`, `promo_budget_move`).
 
 | Lời gọi | Client gửi | Server trả |
 |---|---|---|
-| `quest.list` → `POST /api/quest/list` | `"{}"` (EventController.ts:151) | `data: [{daily: {total_start: 0, total_finished: 0, data: []}, normal: {…như daily}}]` |
+| `quest.list` → `POST /api/quest/list` | `"{}"` (EventController.ts:151) | `data: [{daily: {total_start, total_finished, data: [nhiệm vụ…]}, normal: {…như daily}}]` |
 | `quest.count` → `POST /api/quest/count` | thân rỗng `""` (Go88 `T606/GamePlayManager.ts`:917-961, Hitclub :850-905), bỏ qua khi `comingsoon` có `"nhiemvu"` | như `list` |
-| `quest.reward` → `POST /api/quest/reward` | `{code, type}` (ItemData.ts:153-159) | `{status: "FAIL", code: 404, message: "Nhiệm vụ không tồn tại"}`; client hiện `message` (:168-169). Không ghi sổ cái |
+| `quest.reward` → `POST /api/quest/reward` | `{code, type}` (ItemData.ts:153-159) | `{status: "OK", code: 200, message: ""}` hoặc `{status: "FAIL", code, message}` (bảng dưới) |
 
+Một nhiệm vụ (initItem, ItemData.ts:53-127):
+
+| Ô | Nghĩa | Nguồn client |
+|---|---|---|
+| `code`, `type` | mã ("D1"…) và nhóm (`"daily"` / `"normal"`); client gửi lại nguyên hai ô này khi nhận | :153-159 |
+| `title`, `content` | tên, mô tả; toast khi nhận trích `title` | :58-59, :167 |
+| `amount` | thưởng | :61 |
+| `status` | `"START"` / `"FINISHED"` / `"RECEIVED"` — luôn có (client gọi `localeCompare` không chặn) | :80, :86; EventController.ts:157-171 |
+| `number` | tiến độ, tối đa bằng đích; đã nhận ⇒ bằng đích | :66-78 |
+| `rolling` | đích của nhiệm vụ ngày (chỉ nhóm `daily`) | :77 |
+| `value` | đích của nhiệm vụ chung (chỉ nhóm `normal`; ≥ 1e6 client viết gọn) | :66 |
+| `game_id` | ô sảnh nút "Đi tới" mở; **không có nút thì bỏ hẳn khoá** (client kiểm null/undefined) | :96-106 |
+
+- `total_start` = số nhiệm vụ START của nhóm, `total_finished` = số FINISHED (huy hiệu sảnh cộng hai nhóm, GamePlayManager.ts:924).
+- Danh mục (V775, chủ duyệt; số là xu ảo, đổi bằng migration): D1 20 ván Tài Xỉu (100) → 20.000 · D2 cược 1.000.000 ở Tài Xỉu MD5 (2100) →
+  10.000 · D3 50 lượt Mini Poker (199) → 10.000 · D4 10 ván Tiến Lên Miền Nam (3001) → 15.000 · D5 thắng 5 phiên Xóc Đĩa (2009) → 20.000 ·
+  N1 100 ván Tài Xỉu → 50.000 · N2 tổng cược mọi game trừ bàn bài (tham chiếu 3, 9; có Bắn Cá 2400, Xì Dách 2422) 100.000.000 → 200.000 ·
+  N3 thắng 50 ván bài (2001, 3001, 2008, 2004, 2002, 2005) → 100.000.
+- Chữ mô tả không chứa từ nạp của client (`ngân hàng`, `1 pay`, `cào thẻ`, `thẻ cào`, `momo`, `codepay`, `code pay`, `tổng nạp` — ItemData.ts:46):
+  các từ này biến nút thành nút nạp (:107-122). Ràng buộc `ck_quest_content_no_top_up` giữ điều này cho nhiệm vụ không có `game_id`.
+
+Đếm (định nghĩa Q2 đã duyệt):
+- Một "ván" là một ván ĐÃ KẾT THÚC mà người chơi có cược, đọc như lịch sử mọi game (§4.9): ví chính, và ví bàn cho ván bàn bài kiểu ví bàn.
+  Ván huỷ-hoàn và ván đang chơi không tính; nổ hũ không phải ván.
+- Tiền cược: bàn bài = mức bàn; lượt quay slot = tiền cược của chính lượt đó (`game.slot_spin.total_bet`; lượt miễn phí = 0 — sổ cái gộp
+  cược và thắng của một lượt thành một bút toán ròng); game khác = khoản rời ví trong ván. Thắng = ròng > 0.
+- Ngày của ván = ngày nghiệp vụ (Asia/Ho_Chi_Minh) lúc ván KẾT THÚC (giao dịch sổ cái cuối cùng của ván), không phải lúc người thua cử động
+  lần cuối (là lúc đặt). Nhiệm vụ ngày đếm ván của hôm nay, mất lúc 00:00 dù chưa nhận (Q4); nhiệm vụ chung đếm từ ngày C3b chạy.
+- Ván được ghi vào `lobby.quest_round` mỗi lần `list` / `count` / `reward`: quét từ lần quét trước lùi 1 giờ (ván còn chơi lúc đó được bắt ở
+  lần sau), khoá chính chống đếm hai lần. Bước này không đụng tiền.
+
+Nhận (`reward`):
+- MỘT giao dịch sổ cái: chuyển thưởng từ quỹ khuyến mãi (tài khoản loại 50) vào ví chính, khoá `quest:<người>:<mã>:<kỳ>` (kỳ = ngày
+  `yyyy-MM-dd` cho nhiệm vụ ngày, `once` cho nhiệm vụ chung), tham chiếu `QuestReward` (41, id nhiệm vụ). Trong giao dịch, sau khi khoá hai tài
+  khoản: đọc lại tiến độ, ghi `lobby.quest_claim` (khoá chính = chuyển "chưa nhận → đã nhận"), so số dư quỹ đã khoá với thưởng. "OK" chỉ
+  sau COMMIT; số dư mới tới client bằng cmd 317 qua outbox như mọi bút toán.
+- Trả lời:
+
+| Mã | `message` | Khi nào |
+|---|---|---|
+| 200 `OK` | `""` (client tự viết "Hoàn thành nhiệm vụ …") | vừa trả, hoặc đã trả trước đó cho kỳ này (gửi lại) |
+| 404 | Nhiệm vụ không tồn tại | mã lạ, nhóm sai (kể cả viết hoa), nhiệm vụ đã tắt |
+| 409 | Nhiệm vụ chưa hoàn thành | chưa đạt đích trong kỳ |
+| 503 | Quỹ nhiệm vụ tạm hết, vui lòng quay lại sau | quỹ ít hơn thưởng: không ghi gì, nhiệm vụ giữ FINISHED |
+| 500 | Có lỗi, vui lòng thử lại | không rõ (DB không trả lời lúc COMMIT, khoá đã dùng cho thưởng khác…): bấm lại sẽ phát lại hoặc trả đúng một lần |
+
+- Quỹ chỉ đầy/vơi bằng lệnh `promo-budget-fund` (VAN-HANH.md "Quỹ nhiệm vụ"; nguồn `coin_issuance`, tham chiếu `PromoBudgetMove` 42).
+- Đối soát: `QuestRewardPaidAsItsClaimSays`, `PromoBudgetMovedAsItsMoveSays`, `PromoBudgetMovesOnlyByQuestsAndMoves`.
 - Mọi lời gọi cần phiên ở `X-TOKEN`; phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data` ⇒ popup "Đã có lỗi xảy ra" rồi đóng
   (EventController.ts:153-156). `Origin` lạ ⇒ 403. Server không đọc thân của `list` / `count`.
-- Vì sao đủ mọi ô dù rỗng: popup đọc `t.data[0].daily` (:157) và `data.length` của từng nhóm, huy hiệu sảnh cộng `total_start` /
-  `total_finished` hai nhóm (GamePlayManager.getCountEvents) — đều không chặn. `data: []` ở gốc ⇒ ném ở `t.data[0]`.
 - `popupEventConfig: {lsEvents: []}` trong profile: tab "Sự kiện" hiện nút "không có sự kiện" thay vì ném lỗi (bảng khoá ở mục 1.5).
+- Nhiệm vụ hiện cả khi game của nó đang đóng công tắc (danh mục không đọc công tắc); muốn ẩn thì tắt nhiệm vụ (`enabled`) bằng migration.
 - Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/quest/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ### 4.9 Lịch sử cược mọi game — cổng phục vụ (phiếu C, C2a; lead cổng duyệt 18/12)
