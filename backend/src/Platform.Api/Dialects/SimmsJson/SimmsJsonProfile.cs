@@ -23,9 +23,10 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
 /// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
-/// (ticket C, C1) <c>inbox</c>, the inbox's five calls. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
+/// event. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
-/// <c>quest</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
+/// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
 /// </para>
 /// </summary>
@@ -86,6 +87,18 @@ internal static class SimmsJsonProfile
                 ["delete"] = origin.Https(SimmsJsonRest.InboxDeletePath),
                 ["count"] = origin.Https(SimmsJsonRest.InboxCountPath),
             },
+            // The quests (ticket C, C3a; SimmsJsonRest.Quest.cs), read as the inbox is (the same GCM lines). Without them the "Nhiệm vụ"
+            // popup POSTs to the page itself and closes on "Không thể kết nối đến máy chủ !" (T586/EventController.ts:182-186).
+            ["quest"] = new JsonObject
+            {
+                ["list"] = origin.Https(SimmsJsonRest.QuestListPath),
+                ["reward"] = origin.Https(SimmsJsonRest.QuestRewardPath),
+                ["count"] = origin.Https(SimmsJsonRest.QuestCountPath),
+            },
+            // The same popup's "Sự kiện" tab, no event: getEventPopupConfig copies this key into a new object (T607/RMCPopupEventConfig.ts:14-16)
+            // and TabEventController.initData reads its lsEvents.length unguarded (T587/TabEventController.ts:42-52), so without the key the
+            // tab throws. An empty list shows the tab's "no event" node.
+            ["popupEventConfig"] = new JsonObject { ["lsEvents"] = new JsonArray() },
             // Tài Xỉu's ranking (Pha 3, C7c): PopupXepHangGame appends "top/vgmn_100/daily|weekly/win" or "top-jp/vgmn_100/daily|weekly"
             // to urlRanking (GCM:1283-1284). Only urlRanking: the popup opens on the client's own tabs (Tổng thắng, the week; PXH:111-125).
             ["rankingConfig"] = new JsonObject { ["urlRanking"] = origin.Https(SimmsJsonRest.RankingRoot) },

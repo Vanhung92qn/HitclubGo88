@@ -259,6 +259,8 @@ mục 2.1):
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
 | `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.7). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
+| `quest` | không có | `{list, reward, count}` → `https://<host>/api/quest/{list,reward,count}` | nhiệm vụ (phiếu C, C3a; mục 4.8). Client đọc như `inbox` (cùng dòng GCM). Thiếu thì popup "Nhiệm vụ" POST vào chính trang ⇒ "Không thể kết nối đến máy chủ !" (`T586/EventController.ts`:182-186) |
+| `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
@@ -267,7 +269,7 @@ mục 2.1):
   đời B đang chạy không vẽ được ảnh FAQ từ xa nào. Config chỉ gửi sau khi chủ phát hành bản có vá FAQ-1 (`HOP-DONG-TAI-XIU-MD5.md` §11
   mục 3).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `quest.count`, `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
+  `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
   `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
   HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
@@ -752,7 +754,7 @@ Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
 - Chuông thư: POST `inbox.count` kèm `X-TOKEN` ⇒ `data[0].inbox_user + data[0].inbox_system` (GPM:892-904); SERVER_MESSAGE `t=3` khiến
   client gọi lại. **cmd 104 `ur` / `na` không điều khiển chuông** — khác Sunwin.
 - Top Tài Xỉu: GET `top_user_url?type=turnover&from=0&size=20&gid=vgmn_100` ⇒ `data[] {agency_id, user_id, fullname, game_winlost}`.
-- Nhiệm vụ: POST `quest.count` ⇒ `data[0].normal | daily.{total_finished, total_start, data[]}`.
+- Nhiệm vụ: POST `quest.count` ⇒ `data[0].normal | daily.{total_finished, total_start, data[]}`. Cổng phục vụ từ phiếu C (C3a): mục 4.8.
 
 ### 4.7 Hộp thư — cổng phục vụ (phiếu C, C1; lead cổng duyệt 18/12)
 
@@ -781,6 +783,25 @@ lệnh worker `lobby-mail`). Không phục vụ `LobbyApiModule` (dây Sunwin).
   Đăng nhập lại bắt đầu từ 0 ⇒ sảnh có thư chưa đọc nhận một `t=3` sau lần đọc chuông đầu tiên (vô hại: đếm lại). Dây Sunwin không có khung
   này (`MailArrived()` = null). Socket mini không xử lý cmd 7 (WSMiniGamesHandle.ts:142-159) — chỉ sảnh bài nhận.
 - Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/inbox/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
+
+### 4.8 Nhiệm vụ — cổng phục vụ, chưa có nhiệm vụ (phiếu C, C3a; lead cổng duyệt 18/12)
+
+Hai client chạy cùng một mã (`T586/EventController.ts`, `T587/ItemData.ts`, `T587/TabEventController.ts`, `T607/RMCPopupEventConfig.ts`; đã
+diff, chỉ khác đường import). Mã server: `SimmsJsonRest.Quest.cs`. Chưa có nhiệm vụ nào, chưa trả thưởng: nhiệm vụ có thưởng là phiếu C3b
+(nguồn thưởng PromoBudget kind 50, có trần — chủ chốt 18/12; danh mục chờ chủ duyệt).
+
+| Lời gọi | Client gửi | Server trả |
+|---|---|---|
+| `quest.list` → `POST /api/quest/list` | `"{}"` (EventController.ts:151) | `data: [{daily: {total_start: 0, total_finished: 0, data: []}, normal: {…như daily}}]` |
+| `quest.count` → `POST /api/quest/count` | thân rỗng `""` (Go88 `T606/GamePlayManager.ts`:917-961, Hitclub :850-905), bỏ qua khi `comingsoon` có `"nhiemvu"` | như `list` |
+| `quest.reward` → `POST /api/quest/reward` | `{code, type}` (ItemData.ts:153-159) | `{status: "FAIL", code: 404, message: "Nhiệm vụ không tồn tại"}`; client hiện `message` (:168-169). Không ghi sổ cái |
+
+- Mọi lời gọi cần phiên ở `X-TOKEN`; phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data` ⇒ popup "Đã có lỗi xảy ra" rồi đóng
+  (EventController.ts:153-156). `Origin` lạ ⇒ 403. Server không đọc thân của `list` / `count`.
+- Vì sao đủ mọi ô dù rỗng: popup đọc `t.data[0].daily` (:157) và `data.length` của từng nhóm, huy hiệu sảnh cộng `total_start` /
+  `total_finished` hai nhóm (GamePlayManager.getCountEvents) — đều không chặn. `data: []` ở gốc ⇒ ném ở `t.data[0]`.
+- `popupEventConfig: {lsEvents: []}` trong profile: tab "Sự kiện" hiện nút "không có sự kiện" thay vì ném lỗi (bảng khoá ở mục 1.5).
+- Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/quest/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]
 

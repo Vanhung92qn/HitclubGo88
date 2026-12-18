@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Sảnh đời B, phiếu C, phần C3a: nút "Nhiệm vụ" mở được (ba lời gọi `/api/quest/*`, chưa có nhiệm vụ) và tab "Sự kiện" không ném lỗi
+
+- **Việc gì:** chủ báo nút "Nhiệm vụ" của Hitclub/Go88 hiện "Không thể kết nối đến máy chủ !". Nguyên nhân: profile không gửi `quest` ⇒ URL
+  `""` ⇒ popup POST vào chính trang, nhận HTML, nhánh lỗi (`T586/EventController.ts`:182-186). C3a (lead duyệt plan C, thứ tự C1 → C3a → C2a)
+  phục vụ ba lời gọi với danh sách RỖNG; nhiệm vụ có thưởng là phiếu C3b (chủ chốt nguồn thưởng PromoBudget kind 50 có trần; làn gửi danh
+  mục mẫu + cách nhập cho chủ duyệt trước khi viết mã).
+- **Dây** (hai client cùng mã; `HOP-DONG-DANG-NHAP.md` §4.8):
+  - profile `quest` {list, reward, count} → `https://<origin>/api/quest/{list,reward,count}`;
+  - `list` (`"{}"`) và `count` (thân rỗng) trả `data: [{daily: {total_start: 0, total_finished: 0, data: []}, normal: {…}}]` — mọi ô có mặt vì
+    popup và huy hiệu sảnh đọc không chặn (`t.data[0].daily`, `data.length`, cộng `total_*`);
+  - `reward` `{code, type}` ⇒ FAIL 404 "Nhiệm vụ không tồn tại" (client hiện `message`), không ghi sổ cái;
+  - không phiên ⇒ 401 không `data` (popup "Đã có lỗi xảy ra" rồi đóng); `Origin` lạ ⇒ 403. Caddy `@genbRest` thêm `/api/quest/*`.
+  - profile `popupEventConfig: {lsEvents: []}`: tab "Sự kiện" của cùng popup chép khoá này rồi đọc `lsEvents.length` không chặn
+    (`T607/RMCPopupEventConfig.ts`:14-16, `T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là ném lỗi; mảng rỗng hiện "không có sự kiện".
+- **Tệp chính:** mới `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Quest.cs`; `SimmsJsonRest.cs` (ba `MapPost`), `SimmsJsonWireModels.cs`
+  (`QuestReply`, `QuestBoard`, `QuestGroup`), `SimmsJsonProfile.cs` (`quest`, `popupEventConfig`); `deploy/portal/Caddyfile`; test
+  `GenBQuestTests` (Identity, mới), `GenerationBRestTests` (21 khoá, 3 tuyến mới), `DeployConsistencyTests.PortalDoor` (18 → 21 tuyến); golden
+  `api.hitclub.txt` (commit riêng); tài liệu `HOP-DONG-DANG-NHAP.md` (bảng khoá profile, §4.6, §4.8 mới), `THUAT-NGU.md`, tên bài trong
+  `THIET-KE-SANH-DOI-B.md` / `VA-CLIENT.md`.
+- **Không có migration, không đụng đường tiền.**
+- **Bài chập chờn khi máy bận (không liên quan phiếu C):** `TelegramBotApiTests.Every_answer_and_failure_comes_back_as_its_kind…` đỏ một lần
+  trong lượt chạy trọn Identity.Tests của C1 ("Telegram getMe: Unreachable": Telegram giả cục bộ, hạn 400 ms); chạy riêng xanh.
+- **Kiểm sau deploy** (Caddy): `curl -s -X POST https://<cổng>/api/quest/count` không `X-TOKEN` ⇒ `{"status":"FAIL","code":401,…}`.
+- **Đột biến (đều ĐỎ đúng bài định bắt, rồi khôi phục bằng ghi tệp mới; xanh lại trên build `--no-incremental`):**
+  - `data` gốc rỗng (`[]` thay một bảng) ⇒ bài danh sách/đếm + hai bài profile đỏ; khoá `normal` viết sai ⇒ như trên; `data` của nhóm null
+    thay mảng ⇒ như trên;
+  - nhận thưởng trả OK ⇒ bài "từ chối, không ghi sổ cái" + hai bài profile đỏ;
+  - bỏ `popupEventConfig` khỏi profile ⇒ hai bài profile của `GenBQuestTests` và 8 bài khoá của `GenerationBRestTests` đỏ;
+  - không map tuyến reward ⇒ bài tuyến của `GenerationBRestTests` (2 cổng) đỏ;
+  - bỏ `/api/quest/*` khỏi Caddy ⇒ `DeployConsistencyTests` đỏ.
+
 ## 2026-12-18 — Bot bài đời B: bot ngồi bàn Catte, Cào Rùa, Sâm, Mậu Binh, Liêng, Xì Tố, Phỏm của Hitclub/Go88 (V764) — làn Catte + Cào Rùa, nhánh `bots/genb-card`
 
 - **Việc gì:** chủ dự án muốn Hitclub/Go88 có bot bàn bài như Sunwin. Lead duyệt plan B0–B6 (gồm e2e cục bộ) và trả lời Q1–Q5:

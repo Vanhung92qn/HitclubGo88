@@ -264,3 +264,23 @@ internal sealed record InboxCount(
 
 /// <summary>A read's or a delete's body (PopupMail.ts:126-130, :146-149): the mail's id, as the list sent it.</summary>
 internal sealed record MailIdForm([property: JsonPropertyName("id")] long? Id);
+
+/// <summary>The quests' list and count (T586/EventController.ts:151-180, T606/GamePlayManager.getCountEvents): <c>data[0]</c>.</summary>
+internal sealed record QuestReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<QuestBoard> Data);
+
+/// <summary>The day's quests and the standing ones: the popup lists the day's, then the others (EventController.ts:243-271).</summary>
+internal sealed record QuestBoard(
+    [property: JsonPropertyName("daily")] QuestGroup Daily,
+    [property: JsonPropertyName("normal")] QuestGroup Normal);
+
+/// <param name="TotalStart">The quests not done yet: the lobby's badge adds the two groups' (EventController.ts:173).</param>
+/// <param name="TotalFinished">The quests done and not yet claimed (GamePlayManager.ts:924).</param>
+/// <param name="Data">The quests: none until ticket C3b; their <c>.length</c> is read unguarded, so always an array.</param>
+internal sealed record QuestGroup(
+    [property: JsonPropertyName("total_start")] int TotalStart,
+    [property: JsonPropertyName("total_finished")] int TotalFinished,
+    [property: JsonPropertyName("data")] IReadOnlyList<object> Data);

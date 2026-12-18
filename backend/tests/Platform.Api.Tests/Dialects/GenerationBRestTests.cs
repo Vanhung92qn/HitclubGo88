@@ -56,6 +56,7 @@ public sealed class GenerationBRestTests
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
+        "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward",
     ];
 
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
@@ -74,7 +75,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_nineteen_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_one_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -111,7 +112,7 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The sixteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The eighteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
         // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
@@ -122,7 +123,8 @@ public sealed class GenerationBRestTests
         // until the owner releases the clients with FAQ-1 — before, any image their PopupFAQRemote loads ends in a TypeError and an empty
         // popup. That it is still off: GenerationBFaqTests; what it sends once on: GenerationBFaqTests too.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
-        // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests).
+        // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
+        // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).
         Assert.Equal(
             [
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
@@ -150,7 +152,11 @@ public sealed class GenerationBRestTests
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "popupEventConfig.lsEvents: (absent) -> []",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
+                "quest.count: (absent) -> \"https://lab.example/api/quest/count\"",
+                "quest.list: (absent) -> \"https://lab.example/api/quest/list\"",
+                "quest.reward: (absent) -> \"https://lab.example/api/quest/reward\"",
                 "rankingConfig.urlRanking: (absent) -> \"https://lab.example/api/history/ranking/\"",
                 "server_vg.card_game.isSubProtocol: false -> true",
                 "server_vg.mini_game.isSubProtocol: false -> true",

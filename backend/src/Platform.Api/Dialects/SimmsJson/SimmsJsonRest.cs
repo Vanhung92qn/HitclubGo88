@@ -13,7 +13,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// The generation-B clients' REST (Hitclub, Go88; step 2.1 of docs/cong/KE-HOACH-HITCLUB-GO88.md): the profile, the image captcha, login,
 /// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; and the mini games'
 /// bet history (Pha 3, SimmsJsonRest.History.cs), their jackpot history and ranking (SimmsJsonRest.Boards.cs), Tài Xỉu's ranking (SimmsJsonRest.Ranking.cs),
-/// the inbox (ticket C, SimmsJsonRest.Inbox.cs). Names in the client:
+/// the inbox and the quests (ticket C, SimmsJsonRest.Inbox.cs, SimmsJsonRest.Quest.cs). Names in the client:
 /// [H] is the patched Hitclub client's <c>assets/scripts/</c> (Go88's patched client has the same code).
 /// <list type="bullet">
 /// <item>Every reply is HTTP 200 with <c>{status, code, message, …}</c>, rate limits included: the client reads a body only for HTTP
@@ -162,6 +162,12 @@ internal static partial class SimmsJsonRest
         app.MapPost(InboxDeletePath, (HttpContext http) => ReplyAsync(http, logger, InboxDeleteAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(InboxCountPath, (HttpContext http) => ReplyAsync(http, logger, InboxCountAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(QuestListPath, (HttpContext http) => ReplyAsync(http, logger, QuestsAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(QuestCountPath, (HttpContext http) => ReplyAsync(http, logger, QuestsAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(QuestRewardPath, (HttpContext http) => ReplyAsync(http, logger, QuestRewardAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImage(http, name));
