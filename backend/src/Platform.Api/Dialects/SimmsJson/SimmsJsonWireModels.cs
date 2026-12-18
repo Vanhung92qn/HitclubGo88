@@ -117,6 +117,38 @@ internal sealed record BetHistorySource(
     [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult = null,
     [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null);
 
+/// <summary>The all-games history's page (SimmsJsonRest.AllGamesHistory.cs): the rows and their count, the client's page count (SlotLSCView.ts:101-104).</summary>
+internal sealed record AllGamesHistoryReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<AllGamesHistoryRow> Data,
+    [property: JsonPropertyName("total")] long Total);
+
+/// <summary>A row: the client copies every key of <c>_source</c> into its cell's data, <c>id</c> as its session (SlotLSCView.ts:110-124).</summary>
+internal sealed record AllGamesHistoryRow([property: JsonPropertyName("_source")] AllGamesHistorySource Source);
+
+/// <summary>A round as T625/LSCAllItem.ts:46-204 reads it (Hitclub T626).</summary>
+/// <param name="Id">The round as its game shows it: the cell's "Phiên" (:48).</param>
+/// <param name="CreatedTimeTs">Epoch milliseconds (:49, convertTimeToString).</param>
+/// <param name="GameName">gameNameConvert's key, or the name (:50); never null: replaceGameName reads it unguarded (:229-231).</param>
+/// <param name="GameId">The client's id of the game (:82-97); none for a game this wire does not name.</param>
+/// <param name="GameStake">What the player staked (:51).</param>
+/// <param name="GameWinlost">The net: green above 0, red below, "Hoà" at 0 (:52-62).</param>
+/// <param name="AmountAfter">The main balance after the round (:64-69); none where it moved none: the cell says "-".</param>
+/// <param name="GameTicketStatus">Win, Lose or Draw (:70-79).</param>
+/// <param name="GameYourBet">The round's text, only for a game whose case prints text (:84-195).</param>
+internal sealed record AllGamesHistorySource(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("created_time_ts")] long CreatedTimeTs,
+    [property: JsonPropertyName("game_name")] string GameName,
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId,
+    [property: JsonPropertyName("game_stake")] long GameStake,
+    [property: JsonPropertyName("game_winlost")] long GameWinlost,
+    [property: JsonPropertyName("amount_after"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? AmountAfter,
+    [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
+    [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet);
+
 /// <summary>[H] T097/LSCTXItem.ts:46-70: three numbers 1-6; the client adds them up for Tài or Xỉu.</summary>
 internal sealed record BetHistoryDice(
     [property: JsonPropertyName("dice1")] int Dice1,

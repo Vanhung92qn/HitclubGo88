@@ -24,12 +24,31 @@ namespace Platform.Infrastructure.Lobby;
 /// sample — "#XD4426407 - Đặt Lẻ(100), Kết quả : Sấp đôi, Thua 100" (base-popup/data/prefabs/popup/gameHistoryPopup.prefab) —
 /// in the words each game uses for its doors and results.
 /// </summary>
+/// <param name="Game">The game the round is of (its canonical id): what names it (<see cref="Service"/>) and what the generation-B history
+/// tells the client it is.</param>
 /// <param name="Code">The round as the line names it: the game's two letters and its round number ("XD4426407").</param>
+/// <param name="Number">The round's number alone, as its game shows it — the "#" of its own history (Tài Xỉu's sid, a slot's spin, Lô Đề's
+/// draw key): what the generation-B all-games history shows in its session column.</param>
 /// <param name="Played">What the player put in: "Đặt Lẻ(100)", or a card table's "Cược bàn 1,000".</param>
 /// <param name="Result">The round's result in its game's words; null when the game shows none (a card table).</param>
 /// <param name="Net">What the round moved on the player's main account, all of it (the ledger's, filled in by the reader).</param>
-internal sealed record PlayedRound(RoundRef Ref, string Service, string Code, string Played, string? Result, long Net)
+internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string Number, string Played, string? Result, long Net)
 {
+    /// <summary>The "Dịch Vụ" of the round's game.</summary>
+    public string Service => HistoryWords.ServiceOf(Game);
+
+    /// <summary>
+    /// A card table's stake (the table's level, "Cược bàn"): what the round's line says the player staked — never the ledger's movements,
+    /// which at a card table are a hold (hold model) or nothing at all on the main account (table-stack model). Null for any other game.
+    /// </summary>
+    public long? TableStake { get; init; }
+
+    /// <summary>
+    /// The line of its game the round was played on, where the client names the lines apart: Lô Đề Siêu Tốc MD5's stream, its minutes
+    /// ("1", "3", "5": game.lode_draw.stream). Null for any other game.
+    /// </summary>
+    public string? Line { get; init; }
+
     public string Describe()
     {
         var text = new StringBuilder();
@@ -51,6 +70,10 @@ internal static class HistoryRounds
     // (XocDiaFullScreenGameView.ts:717; XocDiaTuLinhGameView.ts:886-903).
     private const short TuLinhGame = 14;
     private static readonly HashSet<short> TuLinhRoomsWithDoublePair = [1, 2];
+
+    // game.card_round.money_model (V050): 1 hold-per-round, 2 table stack.
+    private const short HoldModel = 1;
+    private const short TableStackModel = 2;
 
     /// <summary>The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet.</summary>
     public static async Task<List<PlayedRound>> ReadAsync(
@@ -113,7 +136,20 @@ internal static class HistoryRounds
                     played.AddRange(await LiveAsync(connection, transaction, playerId, ids, liveRules, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
-                    played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                case LedgerReferenceKind.TableStackRound:
+                    played.AddRange(await CardTablesAsync(connection, transaction, playerId, family.Key, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.BatMonRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, BatMonRounds, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.TamHoaRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, TamHoaRounds, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.KenoTwentyOfEightyRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.LoDeDraw:
+                    played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.JackpotPop:
                     played.AddRange(await JackpotPopsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -151,8 +187,9 @@ internal static class HistoryRounds
             var result = string.Join('-', dice) + "(" + (dice.Sum(die => die) > 10 ? "Tài" : "Xỉu") + ")";
             rounds.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.GameRound, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                reader.GetInt16(1),
                 "TX" + Number(reader.GetInt64(2)),
+                Number(reader.GetInt64(2)),
                 played,
                 result,
                 0));
@@ -181,8 +218,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.SicboRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "SB" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.SicboGate),
             HistoryWords.SicboResult(round.Faces),
             0))];
@@ -208,8 +246,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.BauCuaRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "BC" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.BauCuaAnimal),
             // BauCuaController.ts:674-678: the three animals, joined by a comma, no space.
             string.Join(',', round.Faces.Select(HistoryWords.BauCuaAnimal)),
@@ -236,8 +275,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.XocDiaRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "XD" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.XocDiaDoor),
             HistoryWords.XocDiaResult(
                 whiteCount: round.Faces.Count(face => face == 1),
@@ -265,8 +305,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.RongHoRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "RH" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.RongHoGate),
             // RHViewController.ts:707-711: the gates the round won, by name, joined by ", ".
             string.Join(", ", RongHoGates.Winning(new RongHoCoup(RongHoCard.OfKind(round.Faces[0]), RongHoCard.OfKind(round.Faces[1])))
@@ -298,8 +339,9 @@ internal static class HistoryRounds
             var rate = reader.GetInt32(4);
             played.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.AviatorRound, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                reader.GetInt16(1),
                 "AV" + Number(reader.GetInt64(2)),
+                Number(reader.GetInt64(2)),
                 "Cược " + HistoryWords.Money(reader.GetInt64(3)),
                 string.Create(CultureInfo.InvariantCulture, $"x{rate / 100}.{rate % 100:00}"),
                 0));
@@ -333,8 +375,9 @@ internal static class HistoryRounds
             var coup = new BaccaratCoup(cards[..round.Room], cards[round.Room..]);
             return new PlayedRound(
                 new RoundRef(LedgerReferenceKind.BaccaratRound, round.Id),
-                HistoryWords.ServiceOf(round.Game),
+                round.Game,
                 "BA" + Number(round.Number),
+                Number(round.Number),
                 Played(round, HistoryWords.BaccaratGate),
                 string.Join(", ", BaccaratGates.Winning(BaccaratOutcome.Of(coup)).Select(gate => HistoryWords.BaccaratGate((short)gate))),
                 0);
@@ -368,8 +411,9 @@ internal static class HistoryRounds
             var awarded = reader.GetInt16(8);
             spins.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(game),
+                game,
                 HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
+                Number(reader.GetInt64(0)),
                 free ? "Quay miễn phí" + HistoryWords.Times(reader.GetInt16(9)) : "Cược " + HistoryWords.Money(reader.GetInt64(2)),
                 HistoryWords.SlotResult(game, symbols, reader.GetInt32(4), reader.GetBoolean(5))
                     + HistoryWords.SlotExtras(
@@ -404,8 +448,9 @@ internal static class HistoryRounds
             var game = reader.GetInt16(1);
             gambles.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.SlotGamble, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(game),
+                game,
                 HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(2)) + " X2",
+                Number(reader.GetInt64(2)),
                 "Gấp đôi " + HistoryWords.Money(reader.GetInt64(3)),
                 Number(reader.GetInt16(4)) + " lần lật",
                 0));
@@ -435,8 +480,9 @@ internal static class HistoryRounds
             var id = reader.GetInt64(0);
             rounds.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.TrenDuoiSession, id),
-                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                reader.GetInt16(1),
                 "TD" + Number(id),
+                Number(id),
                 "Đặt " + HistoryWords.Money(reader.GetInt64(2)),
                 Number(reader.GetInt32(3) + 1) + " lần lật" + (reader.GetBoolean(4) ? ", nổ hũ" : ""),
                 0));
@@ -469,8 +515,9 @@ internal static class HistoryRounds
             var id = reader.GetInt64(0);
             sessions.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.BanCaSession, id),
-                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                reader.GetInt16(1),
                 "CA" + Number(id),
+                Number(id),
                 "Bắn " + HistoryWords.Money(reader.GetInt64(3)) + " phát, Đặt " + HistoryWords.Money(reader.GetInt64(2)),
                 null,
                 0));
@@ -500,8 +547,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.RouletteRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "RL" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.RouletteGate),
             Number(round.Faces[0]),
             0))];
@@ -547,8 +595,9 @@ internal static class HistoryRounds
             var balls = reader.GetFieldValue<short[]>(3).Order().ToArray();
             rounds.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.KenoRound, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                reader.GetInt16(1),
                 "KN" + Number(reader.GetInt64(2)),
+                Number(reader.GetInt64(2)),
                 "Đặt " + string.Join(", ", parts),
                 "Tổng " + Number(balls.Sum(ball => (long)ball)) + " (" + string.Join(" ", balls.Select(ball => Number(ball))) + ")",
                 0));
@@ -598,8 +647,9 @@ internal static class HistoryRounds
             var rules = liveRules.RulesOf(round.Game);
             return new PlayedRound(
                 new RoundRef(LedgerReferenceKind.LiveRound, round.Id),
-                HistoryWords.ServiceOf(round.Game),
+                round.Game,
                 HistoryWords.LiveCodeOf(round.Game) + Number(round.Session),
+                Number(round.Session),
                 "Đặt " + string.Join(", ", round.Bets.Select(bet =>
                     (rules?.GateWords(bet.Gate) ?? "Cửa " + Number(bet.Gate)) + "(" + HistoryWords.Money(bet.Amount) + ")")),
                 rules?.ResultWords(round.Result) ?? round.Result,
@@ -628,8 +678,9 @@ internal static class HistoryRounds
             cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(round => new PlayedRound(
             new RoundRef(LedgerReferenceKind.XiDachRound, round.Id),
-            HistoryWords.ServiceOf(round.Game),
+            round.Game,
             "XH" + Number(round.Number),
+            Number(round.Number),
             Played(round, HistoryWords.XiDachGate),
             "Nhà cái " + HistoryWords.XiDachHand(round.Faces),
             0))];
@@ -658,8 +709,9 @@ internal static class HistoryRounds
             var game = reader.GetInt16(1);
             pops.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(game),
+                game,
                 HistoryWords.RoundCode(game) + Number(reader.GetInt64(2)),
+                Number(reader.GetInt64(2)),
                 "Nổ hũ " + HistoryWords.JackpotGate(game, reader.GetInt16(3)),
                 null,
                 0));
@@ -669,20 +721,21 @@ internal static class HistoryRounds
     }
 
     /// <summary>
-    /// The pops a player shared as a real player, as the server's own reckoning reads them (GameHistory.ReadRoundsAsync: the golden
-    /// board, the big-win mail) — each with its game's service and nothing of the popup's words: a pop's round code and gate are named
-    /// only for the games the history popup shows (<see cref="HistoryWords.RoundCode"/>, <see cref="HistoryWords.JackpotGate"/>), and
-    /// they throw for any other — Tài Xỉu's own pop (100) among them. The same pops as <see cref="JackpotPopsAsync"/> reads.
+    /// The pops a player shared as a real player, as the server's own reckoning (GameHistory.ReadRoundsAsync: the golden board, the big-win
+    /// mail) and the generation-B all-games history read them — each with its game and its round's number, and nothing of the popup's
+    /// words: a pop's round code and gate are named only for the games the history popup shows (<see cref="HistoryWords.RoundCode"/>,
+    /// <see cref="HistoryWords.JackpotGate"/>), and they throw for any other — Tài Xỉu's own pop (100) among them. The same pops as
+    /// <see cref="JackpotPopsAsync"/> reads; its line says "Nổ hũ" and no gate.
     /// </summary>
-    public static async Task<List<(RoundRef Ref, string Service)>> PopServicesAsync(
+    public static async Task<List<PlayedRound>> PopRoundsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
-        var pops = new List<(RoundRef, string)>();
+        var pops = new List<PlayedRound>();
         await using var command = Command(
             connection,
             transaction,
             """
-            SELECT p.id, p.game_id
+            SELECT p.id, p.game_id, p.gn
               FROM game.jackpot_pop AS p
               JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.player_id = $2 AND s.wallet
              WHERE p.id = ANY($1) AND p.status = 2
@@ -692,25 +745,28 @@ internal static class HistoryRounds
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            pops.Add((new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)), HistoryWords.ServiceOf(reader.GetInt16(1))));
+            var number = Number(reader.GetInt64(2));
+            pops.Add(new PlayedRound(new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Nổ hũ", null, 0));
         }
 
         return pops;
     }
 
-    // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
+    // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts. A round of the
+    // hold model is referred to as kind 3, one of the table-stack model (2005 Liêng, 2007 Xì Tố, Poker 6) as kind 9 (V050): each kind
+    // reads its own model's rounds alone. The line's stake is the table's (TableStake), what the line says the player staked.
     private static async Task<List<PlayedRound>> CardTablesAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, short kind, long[] ids, CancellationToken cancellationToken)
     {
         var rounds = new List<PlayedRound>();
         await using var command = Command(
             connection,
             transaction,
-            """
+            $"""
             SELECT r.id, r.game_id, r.stake
               FROM game.card_round AS r
               JOIN game.card_round_seat AS s ON s.round_id = r.id AND s.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 2
+             WHERE r.id = ANY($1) AND r.status = 2 AND r.money_model = {(kind == LedgerReferenceKind.TableStackRound ? TableStackModel : HoldModel)}
             """,
             ids,
             playerId);
@@ -718,16 +774,95 @@ internal static class HistoryRounds
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             var game = reader.GetInt16(1);
+            var stake = reader.GetInt64(2);
             rounds.Add(new PlayedRound(
-                new RoundRef(LedgerReferenceKind.TableRound, reader.GetInt64(0)),
-                HistoryWords.ServiceOf(game),
+                new RoundRef(kind, reader.GetInt64(0)),
+                game,
                 HistoryWords.CardCodeOf(game) + Number(reader.GetInt64(0)),
-                "Cược bàn " + HistoryWords.Money(reader.GetInt64(2)),
+                Number(reader.GetInt64(0)),
+                "Cược bàn " + HistoryWords.Money(stake),
                 null,
-                0));
+                0) { TableStake = stake });
         }
 
         return rounds;
+    }
+
+    /// <summary>A family whose round and each player's stake in it are a table each, keyed alike (V690, V750, V790): what it reads of a round.</summary>
+    /// <param name="Rounds">The round table: <c>id</c>, <c>game_id</c>, <c>counter</c> (the "#" its game shows), <c>status</c>.</param>
+    /// <param name="Players">The player's row of a round: <c>round_id</c>, <c>player_id</c>, <c>stake</c> (all the player staked on it).</param>
+    /// <param name="Settled">The round table's status of a settled round.</param>
+    private sealed record StakedFamily(string Rounds, string Players, short Settled);
+
+    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Keno 2415 (V690): status 3 is settled in each.
+    private static readonly StakedFamily BatMonRounds = new("game.batmon_round", "game.batmon_round_player", 3);
+    private static readonly StakedFamily TamHoaRounds = new("game.tamhoa_round", "game.tamhoa_round_player", 3);
+    private static readonly StakedFamily KenoTwentyOfEightyRounds = new("game.keno_twenty_of_eighty_round", "game.keno_twenty_of_eighty_round_player", 3);
+
+    // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Keno 2415: settled rounds the player staked on, the round's number
+    // as its game shows it (its counter). Their lines say what was staked and no result: the all-games history shows none of their
+    // text (their client ids are not in its allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33), and no other history reads them.
+    private static async Task<List<PlayedRound>> StakedRoundsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, short kind, StakedFamily family, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            $"""
+            SELECT r.id, r.game_id, r.counter, p.stake
+              FROM {family.Rounds} AS r
+              JOIN {family.Players} AS p ON p.round_id = r.id AND p.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = {family.Settled}
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var number = Number(reader.GetInt64(2));
+            rounds.Add(new PlayedRound(
+                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), null, 0));
+        }
+
+        return rounds;
+    }
+
+    // Lô Đề (game.lode_draw: 302, 303, 2303 — one reference kind, 13): settled draws the player bought tickets for, all its tickets' cost,
+    // the draw's key as its game shows it ("yyyyMMdd-NNNN") and its stream, the line the client names apart (2303: "1", "3", "5"
+    // minutes). No result: the all-games history's case for Siêu Tốc (mn_1005..1007, T625/LSCAllItem.ts:144-154) cuts a ticket's own
+    // text, which a draw's line of several tickets does not have (C2b).
+    private static async Task<List<PlayedRound>> LoDeDrawsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var draws = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT d.id, d.game_id, d.draw_key, d.stream, count(*)::integer, sum(t.cost)::bigint
+              FROM game.lode_draw AS d
+              JOIN game.lode_ticket AS t ON t.draw_id = d.id AND t.player_id = $2
+             WHERE d.id = ANY($1) AND d.status = 3
+             GROUP BY d.id, d.game_id, d.draw_key, d.stream
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var key = reader.GetString(2);
+            draws.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.LoDeDraw, reader.GetInt64(0)),
+                reader.GetInt16(1),
+                key,
+                key,
+                "Đặt " + Number(reader.GetInt32(4)) + " vé(" + HistoryWords.Money(reader.GetInt64(5)) + ")",
+                null,
+                0) { Line = reader.GetString(3) });
+        }
+
+        return draws;
     }
 
     /// <summary>One round of a gated game with what the player put on each gate.</summary>
@@ -813,8 +948,10 @@ internal static class HistoryWords
         // The Hitclub and Go88 versions (the lead, 2026-12-18): the name their clients show a player, alike in both — first the target of
         // gameNameConvert (T606/GamePlayManager.ts, Go88 :N, Hitclub :N+1), then the invite's (PIJR: PopupInveteJoinRoom.ts, Go88 T641,
         // Hitclub T642, same lines) or the big-win ticker's (BCB: T602/BroadCastBigWin.ts), last the lobby jackpot table's gameName
-        // (backend/src/Platform.Api/Dialects/SimmsJson/Lobby/*.capturedLobby.json), each word capitalised. No such name flows back
-        // through gameNameConvert: the one line it renames, the all-games history's game_name, is not served (SimmsJsonRest.History.cs).
+        // (backend/src/Platform.Api/Dialects/SimmsJson/Lobby/*.capturedLobby.json), each word capitalised. The all-games history's
+        // game_name, the one line gameNameConvert renames (LSCAllItem.ts:50 → getNameGame, GamePlayManager.ts:975-977), sends the key
+        // where the client has one (SimmsJsonRest.AllGamesHistory.cs), so the cell shows the target written beside it here; elsewhere it
+        // sends this name, which getNameGame passes through as it is.
         2001 => "Tiến Lên Đếm Lá",       // PIJR:64
         3001 => "Tiến Lên MN",           // PIJR:67
         2002 => "Sâm Lốc",               // PIJR:70
@@ -837,6 +974,7 @@ internal static class HistoryWords
         2506 => "Aviator",               // the lobby's gameName of vgmn_221 (go88 :202, hitclub :192)
         601 => "Bát Môn",                // the lobby's gameName of vgmn_99 (hitclub :248)
         2415 => "Keno",                  // T063/GameDefine.ts:86
+        2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
         _ => "Game bài",
     };

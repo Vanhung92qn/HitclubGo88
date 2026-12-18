@@ -253,7 +253,7 @@ public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
         using var mine = await HistoryAsync(client, me.Session, from: 0, size: 6, "vgmn_206");
         Assert.Equal(1, AssertPage(mine).Total);
 
-        foreach (var game in new[] { "vgmn_101", "vgmn_2202", "", "100" })
+        foreach (var game in new[] { "vgmn_101", "vgmn_2202", "100" })
         {
             using var empty = await HistoryAsync(client, me.Session, from: 0, size: 6, game);
             var (rows, total) = AssertPage(empty);

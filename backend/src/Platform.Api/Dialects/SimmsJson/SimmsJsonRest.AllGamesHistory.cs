@@ -1,0 +1,116 @@
+using System.Collections.Frozen;
+using Platform.Infrastructure.Lobby;
+
+namespace Platform.Api.Dialects.SimmsJson;
+
+/// <summary>
+/// The generation-B all-games bet history (ticket C, C2a; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9): the account popup's "Lịch sử cược" tab
+/// (G T626/PopupUserInfo.ts:289-300, H T627) asks <c>GET {bet_history_url}/?from=N&amp;size=5</c> with no <c>game_id</c> and no <c>prefix</c>
+/// (T075/SlotLSCView.ts:56-67), and draws each row with T625/LSCAllItem.ts:46-204 (Hitclub T626, the same contract). One row a round of the
+/// player's that has ended in the last 24 hours, the newest 100 (<see cref="GameHistory.ReadAllGamesAsync"/>; the lead, 2026-12-18, plan C
+/// Q4), with <c>total</c> the client's page count.
+/// <list type="bullet">
+/// <item><c>game_name</c> is never null — the cell calls <c>localeCompare</c> on it unguarded (LSCAllItem.ts:229-231) — and is the key
+/// gameNameConvert turns into the game's name where it has one (G T606/GamePlayManager.ts:125-158, H :126-159), else the name itself
+/// (getNameGame returns what it does not know, :975-977).</item>
+/// <item><c>game_id</c> is the client's id of the game (GAMEID, G T642/MessageCardGameHandler.ts:127-205): the cell decides by it whether it
+/// shows <c>game_your_bet</c> (allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33) and how it reads it.</item>
+/// <item><c>game_your_bet</c> only where the cell prints text (<see cref="AllGamesGame.Text"/>); a game whose case reads JSON or a ticket's
+/// own text gets none, and the cell says "-" (the lead, plan C Q6: C2b).</item>
+/// <item><c>amount_after</c>: the main balance right after the round; none for a table-stack card round, which moves none (the cell says
+/// "-"; the lead, C2a Q-A).</item>
+/// <item><c>game_ticket_status</c> Win, Lose or Draw by the net ("Hoà" at 0: a round that netted to nothing is a row — the lead, plan C Q5).
+/// A refunded round is no row yet (the lead, C2a Q-C: "Huỷ" waits for C2b).</item>
+/// </list>
+/// </summary>
+internal static partial class SimmsJsonRest
+{
+    /// <summary>The window the all-games history shows: the longest the client's own history settings name (T607/RMCDeleteLSCConfig.ts:5-7).</summary>
+    private static readonly TimeSpan AllGamesWindow = TimeSpan.FromHours(24);
+
+    /// <summary>Lô Đề Siêu Tốc MD5 (V680): its rows are named by their line, "Lô đề 1 phút", "Lô đề 3 phút", "Lô đề 5 phút".</summary>
+    private const short LoDeMd5Game = 2303;
+
+    /// <summary>
+    /// The client's words of each game this wire serves, by its canonical id. A game played here and missing from this table would come out
+    /// with no id and its server name (GenBAllGamesGuardTests holds every game of the switch to it).
+    /// </summary>
+    internal static FrozenDictionary<short, AllGamesGame> AllGamesGames => AllGamesTable.Games;
+
+    /// <summary>Built on first use: it reads <see cref="C5Histories"/>, a field of another part of this class, whose order of initialisation is none.</summary>
+    private static class AllGamesTable
+    {
+        internal static readonly FrozenDictionary<short, AllGamesGame> Games = new Dictionary<short, AllGamesGame>
+        {
+            // The minis and the jackpot games of the socket mini. GAMEID lines: G T642/MessageCardGameHandler.ts (Hitclub T643, the same).
+            [100] = new("vgmn_100", Text: true),                         // :146; the cell breaks the text at "Tổng đặt", "Nhận " (LSCAllItem.ts:126-128)
+            [2100] = new("vgmn_101", "Tài Xỉu KCB", Text: true),         // :147; gameNameConvert :144; String(text) (LSCAllItem.ts:129-131)
+            [199] = new("vgmn_199"),                                     // :143; JSON {betlines, paylines} (LSCAllItem.ts:99-104)
+            [2202] = new("vgmn_202"),                                    // :144; the same JSON
+            [2204] = new("vgs_204"),                                     // :160; the same JSON
+            [206] = new("vgmn_206", Text: true),                         // :154; the default: text (LSCAllItem.ts:194-195, TableCell.getNewValueGYB)
+            [2305] = new("vgmn_110", "Tài Xỉu Live", Text: true),        // :172; gameNameConvert :150; the default: text
+            [2306] = new("vgmn_109", "Xóc Đĩa Live", Text: true),        // :173; gameNameConvert :149; the default: text
+            [313] = new("sb_volta", Text: true),                         // :185; String(text) (LSCAllItem.ts:161-165)
+            [2506] = new("vgmn_221"),                                    // :175; JSON (showDetailAviator)
+            [2009] = new("vgcg_9"),                                      // :135; JSON (convertDataXD)
+            [2012] = new("vgcg_14"),                                     // :155; JSON (convertDataBC)
+            [3012] = new("vgmn_97"),                                     // :193; its own format (BauCuaBonusFormatHistory)
+            [601] = new("vgmn_99"),                                      // :174; not in allowShowGameYourBet
+            [602] = new("vgmn_89", "Tam Hoa"),                           // :197; gameNameConvert :156; not in allowShowGameYourBet
+            [2303] = new("mn_1005"),                                     // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
+            [2415] = new("vgkn_1003"),                                   // :169; not in allowShowGameYourBet
+            [2422] = new("ktc_7994", "Xi Dach"),                         // :167; gameNameConvert :151; not in allowShowGameYourBet
+            [2400] = new("ktf_1999", "TiPhuDaiDuong"),                   // :159; gameNameConvert :132; not in allowShowGameYourBet
+            // The card tables: none is in allowShowGameYourBet (the cell says "-").
+            [2001] = new("vgcg_1"),                                      // :131
+            [3001] = new("vgcg_11"),                                     // :137
+            [2002] = new("vgcg_2"),                                      // :134
+            [2004] = new("vgcg_4"),                                      // :130
+            [2005] = new("vgcg_5"),                                      // :133 (table stack)
+            [6] = new("vgcg_6"),                                         // :132 (table stack)
+            [2007] = new("vgcg_7"),                                      // :129 (table stack)
+            [2008] = new("vgcg_8"),                                      // :136
+            [603] = new("vgcg_18"),                                      // :128
+            [604] = new("vgcg_15"),                                      // :127
+        }
+            // The C5 tables, by the page their own history answers for (SimmsJsonRest.C5History.cs); their cells read JSON (showDetailGameC5).
+            .Concat(C5Histories.Select(page => KeyValuePair.Create(page.Value.Game, new AllGamesGame(page.Key))))
+            .ToFrozenDictionary();
+    }
+
+    private static async Task<AllGamesHistoryReply> AllGamesBetsAsync(IServiceProvider services, long playerId, int skip, int take, CancellationToken ct)
+    {
+        var since = services.GetRequiredService<TimeProvider>().GetUtcNow() - AllGamesWindow;
+        var page = await services.GetRequiredService<GameHistory>().ReadAllGamesAsync(playerId, since, skip, take, ct);
+        return new AllGamesHistoryReply(Ok, OkCode, "", [.. page.Lines.Select(line => new AllGamesHistoryRow(AllGamesSourceOf(line)))], page.Total);
+    }
+
+    /// <summary>A round as the all-games cell reads it (LSCAllItem.ts:46-82).</summary>
+    internal static AllGamesHistorySource AllGamesSourceOf(AllGamesLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var game = AllGamesGames.GetValueOrDefault(line.Game);
+        var name = line.Game == LoDeMd5Game && line.Line is { } minutes
+            ? $"Lô đề {minutes} phút"
+            : game?.NameKey ?? line.Service;
+        return new AllGamesHistorySource(
+            line.Number,
+            line.At.ToUnixTimeMilliseconds(),
+            name,
+            game?.ClientId,
+            line.Stake,
+            line.Net,
+            line.BalanceAfter,
+            TicketOf(line.Net),
+            game is { Text: true } ? AllGamesYourBet(line) : null);
+    }
+
+    /// <summary>The round's text where the cell prints it: what was put in and, if told, the result — the lobby history's words.</summary>
+    private static string AllGamesYourBet(AllGamesLine line) => line.Result is null ? line.Played : line.Played + ", Kết quả : " + line.Result;
+}
+
+/// <param name="ClientId">The client's id of the game (GAMEID): what the cell decides by.</param>
+/// <param name="NameKey">The key gameNameConvert turns into the game's name; null where it has none (the server's name is sent).</param>
+/// <param name="Text">The cell prints <c>game_your_bet</c> as text for this id: it is sent.</param>
+internal sealed record AllGamesGame(string ClientId, string? NameKey = null, bool Text = false);

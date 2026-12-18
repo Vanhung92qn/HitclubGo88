@@ -19,6 +19,8 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Lobby;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -76,6 +78,7 @@ internal static partial class SimmsJsonRest
         services.AddSingleton<TrenDuoiHistoryStore>();
         services.AddSingleton<LivePlayerRoundReader>();
         services.AddSingleton<C5HistoryWarnings>();
+        services.TryAddSingleton<GameHistory>();
     }
 
     private static async Task<object> BetHistoryAsync(HttpContext http, IIdentityService identity, CancellationToken ct)
@@ -119,6 +122,8 @@ internal static partial class SimmsJsonRest
                 services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), session.PlayerId, skip, take, ct),
             // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
             var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
+            // The account popup's all-games tab: no game_id, no prefix (SlotLSCView.ts:62-68; ticket C, C2a, SimmsJsonRest.AllGamesHistory.cs).
+            "" when string.IsNullOrEmpty(query["prefix"].ToString()) => await AllGamesBetsAsync(services, session.PlayerId, skip, take, ct),
             // Any other game, and the all-games "Live Casino" tab (prefix=lc, no game_id: SlotLSCView.ts:63-66; Q3, C6), an empty page.
             _ => new BetHistoryReply(Ok, OkCode, "", [], 0),
         };

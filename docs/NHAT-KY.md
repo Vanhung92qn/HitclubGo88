@@ -53,6 +53,62 @@ Mục mới nhất ở trên cùng.
   làm tròn; số đúng 0,5153. Mốc EF `20261225100200` đứng trước `20261226100000_CardBotsGenerationB` (đã live): EF vẫn áp mốc thiếu; V802
   tính số bản lúc chạy nên thứ tự không đổi gì.
 - **Còn lại:** gói 3 (hũ Phụng: gửi lead đề xuất phân suất có số trước khi viết mã; hai câu hũ của client vào chat lúc đó).
+## 2026-12-18 — Sảnh đời B, phiếu C, phần C2a: tab "Lịch sử cược" của popup tài khoản có dòng (mọi game, 24 giờ, 100 ván mới nhất)
+
+- **Việc gì:** tab "Lịch sử cược" của popup tài khoản Hitclub/Go88 gọi `GET {bet_history_url}/?from=&size=5` KHÔNG `game_id`
+  (`T075/SlotLSCView.ts`:56-68) ⇒ trước đây luôn trang rỗng. C2a (lead duyệt plan C; Q4 24 giờ + 100 ván + `total`, Q5 ván ròng 0 là "Hoà",
+  Q6 tách C2b; C2a Q-A, Q-B, Q-C và ghi chú 1–3 lead trả 18/12) trả một dòng mỗi ván đã kết thúc của chủ phiên, mọi game của dòng này.
+- **Dây** (`HOP-DONG-DANG-NHAP.md` §4.9; ô `T625/LSCAllItem.ts`, Hitclub T626, cùng hợp đồng):
+  - `_source {id, created_time_ts, game_name, game_id, game_stake, game_winlost, amount_after?, game_ticket_status, game_your_bet?}`, `total` ≤ 100;
+  - `game_name` không bao giờ null: khoá `gameNameConvert` khi client có (2100 `Tài Xỉu KCB`, 2305, 2306, 2422, 2400, 602, 2303 `Lô đề N phút`
+    theo luồng của ván), còn lại tên game server (`getNameGame` trả nguyên chữ lạ);
+  - `game_id` = mã GAMEID của client; **2303 là `mn_1005`** (V680:1, ô sảnh) — báo cáo B1 trước đó ghi nhầm `vgld_1005` (Lô Đề 302), đã sửa
+    với lead (ghi chú 1);
+  - `game_your_bet` CHỈ cho `vgmn_100/101/206/110/109` và `sb_volta` (ô in chữ); game khác, kể cả 2303, không gửi ⇒ ô "-" (ghi chú 2, 3; C2b);
+  - `amount_after` = số dư ví chính ngay sau ván; ván bài tiền-bàn (2005, 2007, 6) đọc từ tài khoản tiền bàn, một dòng mỗi ván, ròng ở đó,
+    **không** `amount_after` (Q-A);
+  - `prefix=lc` (tab "Live Casino") vẫn trang rỗng; `game_id` lạ vẫn trang rỗng; phiên lạ ⇒ 401 không `data`.
+- **Ván huỷ-hoàn KHÔNG hiện** (Q-C): bộ đọc ván chỉ đọc ván đã quyết toán; chữ "Huỷ" (`game_ticket_status` Cancel/REFUND) để C2b.
+- **Q-B — bốn họ đời B vào tập ván chung:** `RoundRef.IsRound` thêm Bát Môn (39), Tam Hoa (40), Lô Đề (13: 302/303/2303), Keno 2415 (38) và ván
+  bài tiền-bàn (9); `HistoryRounds.ReadAsync` có bộ đọc cho từng họ. Trước đây bốn họ này bị bỏ sót ở MỌI bộ đọc chung. Hệ quả cần biết: khi chủ
+  bật `big_win_since` (thư thắng lớn) hoặc `golden_board_on` (bảng vàng), **bốn game này sẽ được tính**; hôm nay cả hai cổng `big_win_since =
+  NULL`, `golden_board_on = f` ⇒ chưa đổi gì ở hai tính năng đó. Ván bài tiền-bàn (kind 9) không bao giờ chạm ví chính ⇒ bảng vàng / thư thắng
+  lớn (chỉ quét ví chính) vẫn không thấy chúng, như trước. Lịch sử popup Sunwin (`ReadPageAsync`, không chạy ở cổng nào ở đây) nay cũng thấy
+  ván của bốn họ.
+- **Tệp chính:** mới `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.AllGamesHistory.cs` (bảng `AllGamesGames`: mã client, khoá tên, ô in chữ;
+  bàn C5 lấy từ `C5Histories`); `SimmsJsonRest.History.cs` (nhánh `game_id` rỗng + không `prefix`), `SimmsJsonWireModels.cs`
+  (`AllGamesHistoryReply/Row/Source`); `Lobby/GameHistory.cs` (`ReadAllGamesAsync`, `AllGamesLine`, `AllGamesPage`; `IsRound`);
+  `Lobby/HistoryRounds.cs` (`PlayedRound` mang `Game` + `Number` (+ `Line`, `TableStake`), bộ đọc `StakedRoundsAsync` / `LoDeDrawsAsync`,
+  `CardTablesAsync` theo `money_model`, `PopServicesAsync` → `PopRoundsAsync`, `ServiceOf(2303)` "Lô Đề Siêu Tốc"); test mới
+  `AllGamesHistoryTests` (Ledger, PG thật, ván chơi qua store thật của từng họ), `GenBBetHistoryTests.AllGames` (Identity, API thật đầu–cuối),
+  `GenBAllGamesGuardTests` (mọi game của `game_switch` phải có chữ + loại ván đọc được, hoặc nằm trong danh sách game Sunwin không client nào
+  của dòng này chơi: 1, 2, 4, 5, 7, 8, 302, 400, 407, 420); tài liệu `HOP-DONG-DANG-NHAP.md` (§4.9 mới, bảng khoá profile), `THUAT-NGU.md`.
+- **Không có migration, không ghi tiền** (chỉ đọc, một ảnh chụp `REPEATABLE READ`). Golden `api.hitclub.txt` thêm đúng một dòng
+  (`GameHistory` singleton: API đời B nay đọc lịch sử) — commit riêng.
+- **Kiểm** (build `--no-incremental`, PG thật): Api.Tests 163/163, Architecture 116/116, GameHost *Composition* 4/4, Ledger *Lobby* 156/156
+  + *HistoryTests* 67/67, Identity.Tests 991/991.
+- **Đo** (DB nháp, PG test cục bộ của làn, 1 người chơi, 5.000 ván Tài Xỉu = 10.001 bút toán ví chính trong cửa sổ; 50 lần gọi sau 10 lần
+  khởi động, trang 5 dòng ở mọi vị trí): min 43 ms, p50 60 ms, **p95 136 ms**, max 181 ms (dựng dữ liệu 179 s). Ngưỡng lead: p95 < 300 ms.
+- **Đột biến (đều ĐỎ đúng bài định bắt, rồi khôi phục bằng ghi tệp mới; xanh lại trên build `--no-incremental`):**
+  - 2100 gửi tên hiển thị thay khoá `Tài Xỉu KCB` ⇒ bài lý thuyết tên/mã đỏ; `game_name` null — trình biên dịch chặn trước (CS8604, kiểu không
+    nhận null), bản lọt qua (`NameKey!`) ⇒ bài lý thuyết đỏ ở mọi game không khoá;
+  - bỏ Bát Môn khỏi `IsRound` ⇒ bài họ đời B (Ledger) đỏ; `amount_after` = số dư mới nhất ⇒ bài API đầu–cuối đỏ; `total` = số dòng của trang
+    ⇒ bài API đỏ (trang `from=1&size=1`); gửi `amount_after` cho ván tiền-bàn ⇒ bài tiền-bàn đỏ; 2303 mang `vgld_1005` ⇒ bài lý thuyết đỏ;
+  - bỏ 2415 khỏi bảng chữ ⇒ bài canh `GenBAllGamesGuardTests` đỏ; bỏ chữ ô cho 100 ⇒ bài API đỏ; `prefix=lc` vào lịch sử mọi game ⇒ bài API
+    + bài C5 đỏ; bỏ cửa sổ 24 giờ ⇒ ba bài Ledger đỏ; trần 100 thành 101 ⇒ bài 100 dòng đỏ; ván kind 9 đọc theo mô hình giữ ⇒ bài tiền-bàn đỏ;
+    tên 2303 thiếu "phút" ⇒ bài lý thuyết đỏ; bỏ ván ròng 0 ⇒ bài "Hoà" đỏ; đọc ván mọi trạng thái (kể cả huỷ-hoàn) ⇒ bài họ đời B đỏ; bỏ luồng
+    của ván Lô Đề ⇒ bài họ đời B đỏ.
+  - Soát lại lý do đỏ của từng phép (không chỉ mã thoát): phép "bỏ cửa sổ" lần đầu dùng `DateTimeOffset.MinValue` ⇒ đỏ vì TRÀN số (lỗi khác,
+    không chứng minh gì) — làm lại bằng `since − 3650 ngày` ⇒ đỏ đúng khẳng định; phép "mọi trạng thái" lần đầu đỏ vì lỗi chập chờn dưới đây
+    — làm lại sau khi sửa ⇒ đỏ đúng khẳng định.
+- **Cạm bẫy:** bảng `AllGamesGames` đọc `C5Histories` của một phần khác của lớp partial — thứ tự khởi tạo trường tĩnh giữa các tệp partial
+  không xác định ⇒ để trong lớp lồng (`AllGamesTable`), dựng lần đầu dùng. Bài cũ `…a_game_the_history_does_not_serve_is_an_empty_page` gửi
+  `game_id=""`, nay là tab mọi game ⇒ bỏ `""` khỏi danh sách đó (vẫn xanh vì dòng của bài nằm ngoài 24 giờ — xanh nhờ may, nên bỏ).
+  Bài Lô Đề của làn đỏ chập chờn trong lượt chạy trọn (`23514 ck_lode_draw_schedule`): `opens_at` lấy đồng hồ tiến trình test, `closes_at =
+  now() − 1 s` lấy đồng hồ container PG — hai đồng hồ lệch nhau ⇒ có lúc `closes_at < opens_at`. Sửa như `LoDeMd5StoreTests` (dời cả
+  `opens_at` về trước 1 phút); chạy lại 3 lần xanh.
+- **Kiểm sau deploy:** `curl -s 'https://<cổng>/api/history/bets/?from=0&size=5'` không `X-TOKEN` ⇒ `{"status":"FAIL","code":401,…}`; có
+  phiên của tài khoản chủ vừa chơi ⇒ `data[]` có dòng, `total` ≥ 1.
 
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C3a: nút "Nhiệm vụ" mở được (ba lời gọi `/api/quest/*`, chưa có nhiệm vụ) và tab "Sự kiện" không ném lỗi
 

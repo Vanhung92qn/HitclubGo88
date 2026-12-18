@@ -20,6 +20,28 @@ public sealed record HistoryLine(DateTimeOffset At, string Service, string Descr
 public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Service, long Net);
 
 /// <summary>
+/// One line of the generation-B all-games history (<see cref="GameHistory.ReadAllGamesAsync"/>): a round of the player's that has ended, as
+/// the line of its game names it — what the dialect maps onto the client's row (docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9).
+/// </summary>
+/// <param name="At">The round's last movement of the player's money: the line's time.</param>
+/// <param name="Kind">The round's ledger reference kind (its game family).</param>
+/// <param name="Id">The round's ledger reference id.</param>
+/// <param name="Game">The round's game, its canonical id.</param>
+/// <param name="Service">The game's name, as every history tells it (the lobby's "Dịch Vụ").</param>
+/// <param name="Number">The round as its game shows it, the "#" of its own history.</param>
+/// <param name="Line">The line of its game the client names apart (Lô Đề Siêu Tốc's stream minutes); null for any other game.</param>
+/// <param name="Stake">What the player staked: the table's stake at a card table, else every movement out of its main account in the round.</param>
+/// <param name="Net">What the round moved on the player's money, all of it: its main account; its table stack for a table-stack card round.</param>
+/// <param name="BalanceAfter">The main balance right after the round's last movement; null for a table-stack card round, which moves none.</param>
+/// <param name="Played">What the player put in, in the history's words.</param>
+/// <param name="Result">The round's result in its game's words; null when none is told.</param>
+public sealed record AllGamesLine(
+    DateTimeOffset At, short Kind, long Id, short Game, string Service, string Number, string? Line, long Stake, long Net, long? BalanceAfter, string Played, string? Result);
+
+/// <summary>A page of the all-games history and how many lines it has in all (the client's page count).</summary>
+public sealed record AllGamesPage(IReadOnlyList<AllGamesLine> Lines, int Total);
+
+/// <summary>
 /// The lobby's game history of a player (docs/HOP-DONG-TAI-KHOAN-SANH.md §2), read from the ledger: a line per ROUND that has
 /// ended — every movement of the player's main account in it, netted — and nothing else: the safe, the sign-up grant, coins
 /// given are no bets (the owner, 2026-10-18: "lịch sử chơi = lịch sử cược"). Only what moved within the player's keep time
@@ -40,6 +62,12 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
 
     /// <summary>The most lines a page may ask for (the client asks for 5, GameHistoryPopup.ts:62).</summary>
     public const int MaxLimit = 50;
+
+    /// <summary>The most rounds the all-games history shows: the newest 100 of its window (the lead, 2026-12-18, plan C Q4).</summary>
+    public const int AllGamesMostLines = 100;
+
+    // Candidates read at a time by the all-games history, newest first, until it has its lines.
+    private const int AllGamesChunk = 200;
 
     // Entries read per query of the backward scan.
     private const int ScanBatch = 500;
@@ -191,7 +219,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
         }
 
         // Which have ended, and their service: the history's own reading for a round; a pop read here without the popup's words
-        // (HistoryRounds.PopServicesAsync), which name the pops of the popup's games alone — any game's pop counts in this reckoning.
+        // (HistoryRounds.PopRoundsAsync), which name the pops of the popup's games alone — any game's pop counts in this reckoning.
         var ended = (await HistoryRounds.ReadAsync(
                     connection,
                     transaction,
@@ -204,10 +232,9 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
         var pops = touched.Where(t => t.Round.Kind == LedgerReferenceKind.JackpotPop).Select(t => t.Round.Id).ToArray();
         if (pops.Length > 0)
         {
-            foreach (var (pop, service) in await HistoryRounds.PopServicesAsync(connection, transaction, playerId, pops, cancellationToken)
-                .ConfigureAwait(false))
+            foreach (var pop in await HistoryRounds.PopRoundsAsync(connection, transaction, playerId, pops, cancellationToken).ConfigureAwait(false))
             {
-                ended.Add(pop, service);
+                ended.Add(pop.Ref, pop.Service);
             }
         }
 
@@ -216,6 +243,167 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
             .Where(t => ended.ContainsKey(t.Round))
             .OrderBy(t => t.At)
             .Select(t => new DayRound(t.At, t.Round.Kind, t.Round.Id, ended[t.Round], t.Net))];
+    }
+
+    /// <summary>
+    /// The generation-B all-games history (docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9; the lead, 2026-12-18, plan C): the player's rounds that
+    /// have ended whose last movement is at or after <paramref name="since"/>, the newest <see cref="AllGamesMostLines"/> of them, newest first —
+    /// <paramref name="take"/> lines after the first <paramref name="skip"/>, and how many there are. Not the Sunwin popup's history: no keep
+    /// time, no "xoá lịch sử", and a round that netted to nothing is a line (the client says "Hoà"). A round read from the player's main account
+    /// as <see cref="ReadPageAsync"/> reads it; a table-stack card round (2005, 2007, 6) from the player's table stack, the only money it moves
+    /// (the lead, C2a Q-A: its net there, no balance after). A round still in play is no line yet; a round voided and refunded is none either
+    /// (its game's history tells it: the readers read settled rounds — the lead, C2a Q-C, "Huỷ" waits for C2b). <paramref name="since"/> is the
+    /// caller's clock (CLAUDE.md rule 14).
+    /// </summary>
+    public async Task<AllGamesPage> ReadAllGamesAsync(long playerId, DateTimeOffset since, int skip, int take, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        // One snapshot for every read below: a round that settles in between cannot be half seen.
+        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The player's main account and its table stack (one each, V002), either absent.
+        AccountId? main = null;
+        AccountId? stack = null;
+        await using (var accounts = new NpgsqlCommand(
+            $"""
+            SELECT a.kind, a.id FROM ledger.account AS a
+             WHERE a.owner_id = $1 AND a.asset = 1 AND a.kind IN ({(short)AccountKind.PlayerMain}, {(short)AccountKind.PlayerTableStack})
+            """,
+            connection,
+            transaction))
+        {
+            accounts.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+            await using var reader = await accounts.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.GetInt16(0) == (short)AccountKind.PlayerMain)
+                {
+                    main = new AccountId(reader.GetInt64(1));
+                }
+                else
+                {
+                    stack = new AccountId(reader.GetInt64(1));
+                }
+            }
+        }
+
+        // Every round the window shows, from either account, newest first. A main account's table-stack rounds and a table stack's other
+        // rounds cannot be: a table-stack round moves no main account, and a table stack moves only by those and by its sittings (V050).
+        var candidates = new List<(Candidate Candidate, AccountId Account, bool OnMain)>();
+        if (main is { } mainAccount)
+        {
+            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(mainAccount, since), cancellationToken).ConfigureAwait(false))
+                .Where(c => c.Round.Kind != LedgerReferenceKind.TableStackRound)
+                .Select(c => (c, mainAccount, true)));
+        }
+
+        if (stack is { } stackAccount)
+        {
+            candidates.AddRange((await ScanAsync(connection, transaction, new HistoryWindow(stackAccount, since), cancellationToken).ConfigureAwait(false))
+                .Where(c => c.Round.Kind == LedgerReferenceKind.TableStackRound)
+                .Select(c => (c, stackAccount, false)));
+        }
+
+        // Newest first; two rounds of one instant in the same order on every page.
+        candidates = [.. candidates
+            .OrderByDescending(c => c.Candidate.At)
+            .ThenByDescending(c => c.Candidate.Round.Kind)
+            .ThenByDescending(c => c.Candidate.Round.Id)];
+
+        // The newest rounds that have ended, a chunk of candidates at a time, until the history has its lines.
+        var lines = new List<AllGamesLine>();
+        for (var at = 0; at < candidates.Count && lines.Count < AllGamesMostLines; at += AllGamesChunk)
+        {
+            var chunk = candidates.Skip(at).Take(AllGamesChunk).ToList();
+            var played = new Dictionary<RoundRef, PlayedRound>();
+            var rounds = chunk.Where(c => c.Candidate.Round.Kind != LedgerReferenceKind.JackpotPop).Select(c => c.Candidate.Round).ToList();
+            foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, _liveRules, cancellationToken).ConfigureAwait(false))
+            {
+                played[round.Ref] = round;
+            }
+
+            // A pop without the popup's words (they name the popup's games alone, and throw for any other).
+            var pops = chunk.Where(c => c.Candidate.Round.Kind == LedgerReferenceKind.JackpotPop).Select(c => c.Candidate.Round.Id).ToArray();
+            if (pops.Length > 0)
+            {
+                foreach (var pop in await HistoryRounds.PopRoundsAsync(connection, transaction, playerId, pops, cancellationToken).ConfigureAwait(false))
+                {
+                    played[pop.Ref] = pop;
+                }
+            }
+
+            var moved = new Dictionary<RoundRef, (long Net, long Out)>();
+            foreach (var account in chunk.GroupBy(c => c.Account))
+            {
+                foreach (var (round, sums) in await MovedAsync(connection, transaction, account.Key, [.. account.Select(c => c.Candidate.Round)], cancellationToken)
+                    .ConfigureAwait(false))
+                {
+                    moved[round] = sums;
+                }
+            }
+
+            foreach (var (candidate, _, onMain) in chunk)
+            {
+                if (lines.Count == AllGamesMostLines)
+                {
+                    break;
+                }
+
+                // Not ended yet (or refunded): no line.
+                if (!played.TryGetValue(candidate.Round, out var round) || !moved.TryGetValue(candidate.Round, out var sums))
+                {
+                    continue;
+                }
+
+                lines.Add(new AllGamesLine(
+                    candidate.At,
+                    candidate.Round.Kind,
+                    candidate.Round.Id,
+                    round.Game,
+                    round.Service,
+                    round.Number,
+                    round.Line,
+                    round.TableStake ?? sums.Out,
+                    sums.Net,
+                    onMain ? candidate.BalanceAfter : null,
+                    round.Played,
+                    round.Result));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new AllGamesPage([.. lines.Skip(skip).Take(take)], lines.Count);
+    }
+
+    /// <summary>What each round moved on <paramref name="account"/>, all of it: its net, and what went out of the account in it.</summary>
+    private static async Task<Dictionary<RoundRef, (long Net, long Out)>> MovedAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, AccountId account, List<RoundRef> rounds, CancellationToken cancellationToken)
+    {
+        var moved = new Dictionary<RoundRef, (long, long)>();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT t.reference_kind, t.reference_id, sum(e.amount)::bigint, coalesce(sum(-e.amount) FILTER (WHERE e.amount < 0), 0)::bigint
+              FROM unnest($2::smallint[], $3::bigint[]) AS r(kind, id)
+              JOIN ledger.transaction AS t ON t.reference_kind = r.kind AND t.reference_id = r.id
+              JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = $1
+             GROUP BY t.reference_kind, t.reference_id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = account.Value });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = rounds.Select(r => r.Kind).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = rounds.Select(r => r.Id).ToArray() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            moved[new RoundRef(reader.GetInt16(0), reader.GetInt64(1))] = (reader.GetInt64(2), reader.GetInt64(3));
+        }
+
+        return moved;
     }
 
     /// <summary>The player's main account, and the instant from which a line is shown; null when the player has no main account.</summary>
@@ -359,7 +547,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
 
     private sealed record HistoryWindow(AccountId Main, DateTimeOffset From);
 
-    /// <summary>A round the window shows: the newest movement of it on the player's main account.</summary>
+    /// <summary>A round the window shows: the newest movement of it on the account the window reads (the main one, or the table stack).</summary>
     private sealed record Candidate(DateTimeOffset At, long BalanceAfter, RoundRef Round);
 }
 
@@ -377,5 +565,14 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.XiDachRound
         or LedgerReferenceKind.BanCaSession
         or LedgerReferenceKind.LiveRound
-        or LedgerReferenceKind.JackpotPop;
+        or LedgerReferenceKind.JackpotPop
+        // The generation-B families (the lead, 2026-12-18, C2a Q-B: one set for every reader — the golden board and the big-win mail
+        // count them too, once their switches are on). Lô Đề's kind is every version's (302, 303, 2303).
+        or LedgerReferenceKind.BatMonRound
+        or LedgerReferenceKind.TamHoaRound
+        or LedgerReferenceKind.LoDeDraw
+        or LedgerReferenceKind.KenoTwentyOfEightyRound
+        // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the
+        // player's table stack meets it — the all-games history's (C2a Q-A).
+        or LedgerReferenceKind.TableStackRound;
 }

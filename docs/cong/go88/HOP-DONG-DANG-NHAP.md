@@ -254,7 +254,7 @@ mục 2.1):
 | `profileSource` | `"portal-door-temporary"` | không có | khoá đánh dấu profile tạm, client không đọc |
 | `cfWeb` | không có | `{"isEnabled": false, "isEnabledForRegister": false, "isEnabledForLogin": false, "isEnabledForVerifyToken": false}` | không gửi thì mặc định của client bật (Hitclub GCM:151-156, Go88 GCM:170-175) ⇒ đăng ký ném `ReferenceError: getSignedInUser` (PDK:221). Client thay cả đối tượng (Hitclub GCM:815, Go88 GCM:803) ⇒ gửi đủ bốn ô, đúng tên |
 | `configLobby` | không có | `{}` | không gửi thì client giữ `null` (Hitclub GCM:366, Go88 GCM:357) và nút hũ của sảnh đọc `configLobby.configJackpotsNode` không kiểm (`T588/JackpotsNode.ts`:40-41) ⇒ `TypeError`. Mọi chỗ đọc khác có kiểm và rơi về JSON đóng gói trong bản build (`T589/LobbyViewController.ts`:379-381 Hitclub, :328-330 Go88) |
-| `bet_history_url` | không có | `https://<host>/api/history/bets` | nút lịch sử cược của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7a; `HOP-DONG-MINI-SLOT.md` §7.1). Client đọc thành `getSlotsTransactionURL` (GCM:754) rồi nối `/?from=…&size=…&game_id=vgmn_N` |
+| `bet_history_url` | không có | `https://<host>/api/history/bets` | nút lịch sử cược của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7a; `HOP-DONG-MINI-SLOT.md` §7.1). Client đọc thành `getSlotsTransactionURL` (GCM:754) rồi nối `/?from=…&size=…&game_id=vgmn_N`; tab "Lịch sử cược" của popup tài khoản gọi không `game_id` ⇒ mọi game (phiếu C2a, mục 4.9) |
 | `jackpot_history_url` | không có | `https://<host>/api/history/jackpots` | nút lịch sử nổ hũ của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.2). Client (GCM:754) nối `?game_id=<số>&offset=…&limit=…`, không token |
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
@@ -802,6 +802,42 @@ diff, chỉ khác đường import). Mã server: `SimmsJsonRest.Quest.cs`. Chưa
   `total_finished` hai nhóm (GamePlayManager.getCountEvents) — đều không chặn. `data: []` ở gốc ⇒ ném ở `t.data[0]`.
 - `popupEventConfig: {lsEvents: []}` trong profile: tab "Sự kiện" hiện nút "không có sự kiện" thay vì ném lỗi (bảng khoá ở mục 1.5).
 - Kiểm sau deploy: `curl -s -X POST https://<cổng>/api/quest/count` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
+
+### 4.9 Lịch sử cược mọi game — cổng phục vụ (phiếu C, C2a; lead cổng duyệt 18/12)
+
+Tab "Lịch sử cược" của popup tài khoản (Go88 `T626/PopupUserInfo.ts`:289-300, Hitclub T627) — hai client cùng hợp đồng (`T075/SlotLSCView.ts`,
+ô `T625/LSCAllItem.ts` ở Go88, `T626/LSCAllItem.ts` ở Hitclub; đã diff). Mã server: `SimmsJsonRest.AllGamesHistory.cs` (dây),
+`GameHistory.ReadAllGamesAsync` (đọc), các bộ đọc ván `HistoryRounds.ReadAsync` (chung với lịch sử hồ sơ Sunwin và bảng vàng).
+
+**Gọi**: `GET {bet_history_url}/?from=<(trang−1)×5>&size=5`, `X-TOKEN`, **không** `game_id`, **không** `prefix` (SlotLSCView.ts:56-68).
+Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trước (chưa phục vụ). `game_id` lạ vẫn là trang rỗng.
+
+**Trả**: `{status: "OK", code: 200, message: "", data: [{_source: {…}}], total}`.
+- Một dòng mỗi ván **đã kết thúc** của chủ phiên mà cử động tiền cuối cùng nằm trong **24 giờ** qua (cửa sổ dài nhất client tự nêu,
+  `T607/RMCDeleteLSCConfig.ts`:5-7); mới nhất trước; tối đa **100** dòng (lead, plan C Q4). `total` = số dòng đó (≤ 100); client chia trang.
+- `_source` (LSCAllItem.ts:46-82):
+  - `id` = số ván người chơi thấy, chuỗi (phiên `#sid` Tài Xỉu, số đếm ván, `draw_key` Lô Đề…); client đặt `sessionId`;
+  - `created_time_ts` = epoch mili giây của cử động tiền cuối cùng của ván;
+  - `game_name` **không bao giờ null** (`replaceGameName` gọi `localeCompare` không chặn, :229-231): khoá của `gameNameConvert` khi client
+    có (Go88 `T606/GamePlayManager.ts`:125-158, Hitclub :126-159) — `Tài Xỉu KCB` (2100), `Tài Xỉu Live` (2305), `Xóc Đĩa Live` (2306),
+    `Xi Dach` (2422), `TiPhuDaiDuong` (2400), `Tam Hoa` (602), `Lô đề 1|3|5 phút` (2303 theo luồng của ván) —, còn lại tên game của server
+    (`HistoryWords.ServiceOf`), `getNameGame` trả nguyên chữ nó không biết (GamePlayManager.ts:975-977);
+  - `game_id` = mã client (GAMEID, Go88 `T642/MessageCardGameHandler.ts`:127-205): bảng `SimmsJsonRest.AllGamesGames`. Lô Đề Siêu Tốc 2303
+    là `mn_1005` (V680:1, ô sảnh), **không** phải `vgld_1005` (Lô Đề 302, không phục vụ ở đời B). Bàn C5 lấy mã của lịch sử C5 của chính nó;
+  - `game_stake` = tiền rời tài khoản trong ván (tổng khoản trừ); ván bài tiền-bàn = mức cược bàn;
+  - `game_winlost` = ròng; > 0 xanh, < 0 đỏ, 0 "Hoà" (ván ròng 0 vẫn là dòng — lead, plan C Q5);
+  - `amount_after` = số dư ví chính ngay sau cử động cuối của ván; **không gửi** cho ván bài tiền-bàn (2005, 2007, 6), vì ván đó không chạm
+    ví chính (ô hiện "-"; lead, C2a Q-A);
+  - `game_ticket_status` = `Win` / `Lose` / `Draw` theo dấu ròng;
+  - `game_your_bet` **chỉ** cho `vgmn_100`, `vgmn_101`, `vgmn_206`, `vgmn_110`, `vgmn_109`, `sb_volta` — các mã ô in chữ (allowShowGameYourBet,
+    `T607/RMCGameYourBetOK.ts`:4-33; nhánh mặc định `getNewValueGYB`, `T639/TableCell.ts`:18-29): lời của lịch sử hồ sơ, "Đặt …, Kết quả : …".
+    Game khác (ô đọc JSON hoặc chữ vé riêng, kể cả 2303) không gửi ⇒ ô "-" (lead, plan C Q6; chi tiết từng game là C2b).
+- **Không có dòng**: ván đang chơi; ván huỷ-hoàn (lead, C2a Q-C: chữ "Huỷ" để C2b); ván của người khác.
+- Bàn bài tiền-bàn đọc từ tài khoản tiền bàn của người chơi (loại 3), một dòng mỗi ván, ròng ở tài khoản đó; mọi game khác đọc từ ví chính.
+- Phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data`; `Origin` lạ ⇒ 403.
+- Mọi game của `game.game_switch` phải hoặc có chữ ở `AllGamesGames` và loại ván mà lịch sử đọc được, hoặc nằm trong danh sách game Sunwin
+  không client nào của dòng này chơi (bài `GenBAllGamesGuardTests`): thêm game mà quên chữ ⇒ bài đỏ.
+- Kiểm sau deploy: `curl -s 'https://<cổng>/api/history/bets/?from=0&size=5'` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]
 
