@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Lịch sử mọi game (C2a): "Cược" của lượt quay slot là tiền cược của chính lượt đó; `test_worker_commands.py` hết đỏ sẵn từ 2G
+
+- **Việc gì:** lead nhận C3b rồi giao một gói nhỏ hai việc, nối sau C3b (nhánh `fix/genb-history-spin-stake`).
+- **(1) Cột "Cược" (`game_stake`) của lượt quay slot** trong lịch sử mọi game C2a (`GameHistory.ReadAllGamesAsync`): trước đây lấy khoản rời ví
+  chính trong ván. Sổ cái gộp cược và thắng của một lượt quay thành MỘT bút toán ròng (`PostingRules.Normalize`) ⇒ lượt thắng hiện "Cược 0".
+  Nay lấy `PlayedRound.SpinStake` (`game.slot_spin.total_bet`, lượt miễn phí 0) — cùng nguồn với nhiệm vụ C3b. Ròng, số dư sau, thứ tự dòng
+  không đổi. Lượt trả đúng bằng cược vẫn KHÔNG có dòng (không có bút toán để bộ đọc gặp; lead chấp nhận, như ở nhiệm vụ).
+  - Tệp: `Lobby/GameHistory.cs` (một dòng + doc `AllGamesLine.Stake`), `Lobby/HistoryRounds.cs` (doc `SpinStake`), `HOP-DONG-DANG-NHAP.md`
+    §4.9 (`game_stake`); test mới `AllGamesHistoryTests.A_slot_spin_is_a_line_staked_its_own_bet_whether_it_lost_or_won` (Mini Poker: thua
+    100 ⇒ cược 100 ròng −100; đôi Q 250 ⇒ cược 100 ròng +150, số dư sau đúng).
+- **(2) `tools/test_worker_commands.py` đỏ sẵn trên main từ đợt dọn 2G** (bỏ `LiveRelayKeyCommand` nhưng nhãn worker trong `backend/Dockerfile`
+  và các danh sách của test còn `live-relay-key`): bỏ chữ đó khỏi nhãn và khỏi test (đếm lớp lệnh 28). Commit riêng.
+  - Còn sót, báo không sửa: `VAN-HANH.md` (khoá relay V552) và `HUONG-DAN-DEPLOY.md` §12.1, mục server phụ vẫn hướng dẫn chạy
+    `live-relay-key add` — đó là lệnh của worker NGUỒN (stack Sunwin, repo `Sunwin`), worker của repo này không còn lệnh ấy.
+- **Kiểm:** build `--no-incremental` 0 cảnh báo, PG thật: Ledger *Lobby* 178/178, *HistoryTests* 68/68, Identity *GenB* 79/79 (API lịch
+  sử mọi game đầu–cuối), Architecture 116/116, `python -B tools/test_worker_commands.py` 6/6 OK.
+- **Đột biến:** trả `game_stake` về khoản rời ví (`round.TableStake ?? sums.Out`) ⇒ bài mới ĐỎ đúng chỗ: lượt thắng `(…, 0, 150, …)` thay
+  `(…, 100, 150, …)`; 3 bài khác của lớp vẫn xanh; khôi phục bằng ghi tệp mới, xanh lại trên build
+  `--no-incremental`. (2) là sửa chính phép kiểm: trước sửa đỏ 2 bài (`29 != 28`, `live-relay-key` thừa ở nhãn), sau sửa 6/6 OK.
+
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C3b: nhiệm vụ có thưởng (8 nhiệm vụ của chủ, đếm ván từ sổ cái, trả từ quỹ khuyến mãi; V775)
 
 - **Việc gì:** C3a chỉ cho popup "Nhiệm vụ" mở với danh sách rỗng. C3b (plan lead DUYỆT, Q1–Q5 lead trả 18/12) phục vụ danh mục 8 nhiệm vụ
