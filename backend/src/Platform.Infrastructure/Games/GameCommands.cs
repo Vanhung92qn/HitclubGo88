@@ -174,6 +174,9 @@ public static class GameCommands
                     ["status"] = RoundStatusName(round.Status),
                     ["age_seconds"] = Seconds(round.AgeSeconds),
                     ["closes_in_seconds"] = Seconds(round.ClosesInSeconds),
+                    // Until the latest its own schedule lets it stand in its state, for the deploy's probe (docs/VAN-HANH.md): Aviator's flight
+                    // alone; null for every other game and state.
+                    ["deadline_in_seconds"] = Seconds(round.DeadlineInSeconds),
                 }
                 : null,
             // A live game's rhythm, for the deploy's probe (docs/VAN-HANH.md): null for every other game.

@@ -97,7 +97,15 @@ public sealed record GameStatusLease(string? HolderHost, long Epoch, bool Held, 
 /// has come.
 /// </param>
 public sealed record GameStatusRound(
-    long Sid, short Status, double AgeSeconds, double ClosesInSeconds, bool OpenedAfterSwitchChanged, double NextMayOpenInSeconds);
+    long Sid, short Status, double AgeSeconds, double ClosesInSeconds, bool OpenedAfterSwitchChanged, double NextMayOpenInSeconds)
+{
+    /// <summary>
+    /// Until the latest instant the round's own schedule lets it stand in its state, where that may pass the deploy's probe's floor by design:
+    /// Aviator's flight (game.aviator_round's ends_at while it is closed — the end of a full flight, fixed at the open). Negative once it has
+    /// passed; null for every other game and state (docs/VAN-HANH.md, the game probe).
+    /// </summary>
+    public double? DeadlineInSeconds { get; init; }
+}
 
 /// <summary>
 /// How long a live game's round usually waits, over its newest 200 rounds (docs/VAN-HANH.md, the deploy's game probe): its
@@ -288,6 +296,10 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // (docs/THIET-KE-LIVE.md §5.6).
     // A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
+    // A round's deadline, deadline_at (the probe's threshold, docs/VAN-HANH.md): the latest its own schedule lets it stand in its state, where that
+    // may be longer than the probe's floor of 30 s by design — Aviator's flight alone (status 2, taking off or flying): its ends_at, fixed at the
+    // open, the end of a full flight, which says nothing of the crash. NULL for every other table and state: their next move is due within the
+    // floor, or — a live game's — is the Dealer's, held to its rhythm (c) instead.
     // A live game's rhythm, c (the probe's threshold, docs/VAN-HANH.md): over its newest 200 rounds — the only table read for it, so a game
     // whose rounds are not the live ones has no row of c — the 95th percentile of closed → settled (the Dealer's result) and of settled →
     // the next round's opening; a voided round has neither wait, and the newest has no next.
@@ -307,80 +319,81 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     ELSE extract(epoch FROM r.next_at - clock.at)::float8
                END,
                extract(epoch FROM clock.at - s.changed_at)::float8,
-               c.rounds, c.closed_wait, c.settled_wait
+               c.rounds, c.closed_wait, c.settled_wait,
+               extract(epoch FROM r.deadline_at - clock.at)::float8
           FROM clock
          CROSS JOIN game.game_switch AS s
           LEFT JOIN game.lease AS l ON l.game_id = s.game_id
           LEFT JOIN LATERAL (
                     (SELECT n.sid, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at,
-                            coalesce(n.closed_at, n.closes_at) + n.pay_ms * interval '1 millisecond' AS next_at
+                            coalesce(n.closed_at, n.closes_at) + n.pay_ms * interval '1 millisecond' AS next_at, NULL::timestamptz AS deadline_at
                        FROM game.round AS n WHERE n.game_id = s.game_id ORDER BY n.sid DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.sicbo_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.baucua_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.xocdia_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.rongho_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.id, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.closes_at
+                    (SELECT n.id, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.closes_at, NULL::timestamptz
                        FROM game.lode_draw AS n WHERE n.game_id = s.game_id AND n.status <> 0 ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.baccarat_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.roulette_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, CASE WHEN n.status = 2 THEN n.ends_at END
                        FROM game.aviator_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.sunrong_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.xeng_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, CASE n.status WHEN 1 THEN 1 WHEN 6 THEN 3 WHEN 7 THEN 5 WHEN 8 THEN 4 ELSE 2 END::smallint,
-                            n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, coalesce(n.ends_at, n.phase_ends_at)
+                            n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, coalesce(n.ends_at, n.phase_ends_at), NULL::timestamptz
                        FROM game.blackjack_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.keno_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.keno_twenty_of_eighty_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.batmon_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.tamhoa_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
-                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.qilin_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, CASE n.status WHEN 1 THEN 1 WHEN 4 THEN 3 WHEN 5 THEN 3 WHEN 6 THEN 4 ELSE 2 END::smallint,
                             n.opens_at, n.closes_at, CASE WHEN n.status <> 1 THEN n.closes_at END, n.settled_at, n.voided_at,
-                            coalesce(n.ends_at, CASE WHEN n.status = 1 THEN n.closes_at ELSE n.host_at END)
+                            coalesce(n.ends_at, CASE WHEN n.status = 1 THEN n.closes_at ELSE n.host_at END), NULL::timestamptz
                        FROM game.xidach_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, n.status, n.opened_at, coalesce(n.turn_ends_at, n.acting_from), n.closed_at, n.settled_at, NULL::timestamptz,
-                            coalesce(n.ends_at, n.turn_ends_at, n.acting_from)
+                            coalesce(n.ends_at, n.turn_ends_at, n.acting_from), NULL::timestamptz
                        FROM game.poker_hand AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, CASE n.status WHEN 3 THEN 3 WHEN 4 THEN 4 ELSE 2 END::smallint,
                             n.started_at, n.started_at, n.started_at, n.settled_at, n.voided_at,
-                            coalesce(n.ended_at, n.started_at + (3000 + 2 * n.bank_ms) * interval '1 millisecond')
+                            coalesce(n.ended_at, n.started_at + (3000 + 2 * n.bank_ms) * interval '1 millisecond'), NULL::timestamptz
                        FROM game.coup_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.session_id, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at,
-                            CASE WHEN n.status = 1 THEN n.closes_at ELSE n.closes_at + interval '10 minutes' END
+                            CASE WHEN n.status = 1 THEN n.closes_at ELSE n.closes_at + interval '10 minutes' END, NULL::timestamptz
                        FROM game.live_bet_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     LIMIT 1) AS r ON true
           LEFT JOIN LATERAL (
@@ -412,7 +425,10 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
         var round = reader.IsDBNull(13)
             ? null
             : new GameStatusRound(
-                reader.GetInt64(13), reader.GetInt16(14), reader.GetDouble(15), reader.GetDouble(16), reader.GetBoolean(17), reader.GetDouble(18));
+                reader.GetInt64(13), reader.GetInt16(14), reader.GetDouble(15), reader.GetDouble(16), reader.GetBoolean(17), reader.GetDouble(18))
+            {
+                DeadlineInSeconds = Seconds(23),
+            };
         return new GameStatus(reader.GetFieldValue<DateTimeOffset>(5), ReadSwitch(reader, 0), lease, round, reader.GetDouble(19))
         {
             Cadence = reader.IsDBNull(20) ? null : new GameStatusCadence(reader.GetInt32(20), Seconds(21), Seconds(22)),
