@@ -284,13 +284,17 @@ public sealed class MigrationStreamTests(PostgresFixture fixture)
         INSERT INTO game.xocdia_chat (game_id, room, player_id, body) VALUES (14, 3, 1, 'a line of 14'), (9, 5, 1, 'a line of 9')
         """;
 
-    /// <summary>Every round and chat line of the family, one text per row, in a fixed order; checked to hold the ten rounds and two lines.</summary>
+    /// <summary>
+    /// Every round and chat line of the family, one text per row, in a fixed order; checked to hold the ten rounds and two lines. A row reads
+    /// as its columns by name with the empty ones left out, so a column a later migration adds reads the same while it is empty (V803's slot
+    /// cells); a value changed, a value emptied, or a new column filled still reads differently.
+    /// </summary>
     private const string XocDiaRowsText =
         """
         SELECT CASE WHEN (SELECT count(*) FROM game.xocdia_round) = 10 AND (SELECT count(*) FROM game.xocdia_chat) = 2
                     THEN string_agg(line, E'\n' ORDER BY line) END
-          FROM (SELECT 'round ' || r::text AS line FROM game.xocdia_round AS r
-                UNION ALL SELECT 'chat ' || c::text FROM game.xocdia_chat AS c) AS all_rows
+          FROM (SELECT 'round ' || jsonb_strip_nulls(to_jsonb(r))::text AS line FROM game.xocdia_round AS r
+                UNION ALL SELECT 'chat ' || jsonb_strip_nulls(to_jsonb(c))::text FROM game.xocdia_chat AS c) AS all_rows
         """;
 
     private static async Task<bool> MigrateAsync(NpgsqlDataSource owner, Portal portal, IReadOnlyList<LineMigrations> lines, TimeProvider time, ILogger log)
