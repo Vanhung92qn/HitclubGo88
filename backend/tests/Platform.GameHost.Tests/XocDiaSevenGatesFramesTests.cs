@@ -21,12 +21,15 @@ public sealed class XocDiaSevenGatesFramesTests
     {
         Assert.Equal(2_120_090_000, FirstRoom);
         Assert.Equal(
-            """[5,{"cmd":307,"ri":{"rid":2120090000,"sid":1,"gid":9,"b":100,"Mu":1001}}]""",
-            Json(XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlay, FirstRoom, 100, serverId: 1)));
+            """[5,{"cmd":307,"ri":{"rid":2120090000,"sid":1,"gid":9,"b":100,"Mu":9}}]""",
+            Json(XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlay, FirstRoom, 100, seats: 9, serverId: 1)));
         Assert.Equal(
-            """[5,{"cmd":308,"ri":{"rid":2120090005,"sid":2,"gid":9,"b":100000,"Mu":1001}}]""",
-            Json(XocDiaSevenGatesFrames.TableFound(TableWire.CreateTable, FirstRoom + 5, 100_000, serverId: 2)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlayWithBet, FirstRoom, 100, 0));
+            """[5,{"cmd":308,"ri":{"rid":2120090005,"sid":2,"gid":9,"b":100000,"Mu":9}}]""",
+            Json(XocDiaSevenGatesFrames.TableFound(TableWire.CreateTable, FirstRoom + 5, 100_000, seats: 9, serverId: 2)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlayWithBet, FirstRoom, 100, 9, 0));
+        // Mu is a table's nine or a house room's 1001 to 1004: anything else would turn the client's "bàn chung" on or off unasked.
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlay, FirstRoom, 100, 1_000, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.TableFound(TableWire.QuickPlay, FirstRoom, 100, 1_005, 1));
     }
 
     [Fact]
@@ -45,7 +48,8 @@ public sealed class XocDiaSevenGatesFramesTests
             People: 11,
             Chips: [1_000, 5_000, 10_000, 50_000, 100_000],
             Results: [0, 4, 2, 1, 3],
-            Opened: null));
+            Opened: null,
+            Seats: 1_001));
 
         Assert.Equal(
             """[5,{"cmd":202,"ets":[{"eid":0,"v":10000},{"eid":1,"v":0},{"eid":2,"v":25000},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":5000},{"eid":6,"v":2000}],"gS":4,"rmT":14250,"Mu":1001,"ps":["""
@@ -69,7 +73,7 @@ public sealed class XocDiaSevenGatesFramesTests
     public void A_table_before_any_result_still_carries_every_list_the_client_reads_unchecked()
     {
         Assert.Equal(
-            """[5,{"cmd":202,"ets":[{"eid":0,"v":0},{"eid":1,"v":0},{"eid":2,"v":0},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":0},{"eid":6,"v":0}],"gS":0,"rmT":0,"Mu":1001,"ps":[],"b":100,"tTU":0,"coins":[100,500,1000],"tr":[],"trd":[]}]""",
+            """[5,{"cmd":202,"ets":[{"eid":0,"v":0},{"eid":1,"v":0},{"eid":2,"v":0},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":0},{"eid":6,"v":0}],"gS":0,"rmT":0,"Mu":9,"ps":[],"b":100,"tTU":0,"coins":[100,500,1000],"tr":[],"trd":[]}]""",
             Json(XocDiaSevenGatesFrames.JoinTableInfo(Waiting())));
     }
 
@@ -80,6 +84,33 @@ public sealed class XocDiaSevenGatesFramesTests
         Assert.False(Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting()))!.ContainsKey("rsB"));
         Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 2) with { Phase = XocDiaSevenGatesPhase.Betting }));
         Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 5)));
+    }
+
+    [Fact]
+    public void A_md5_room_shows_its_rounds_md5_and_what_hashes_to_it_only_with_the_bowl_open()
+    {
+        // §4.1: XDC:377 shows the MD5 box for a md5 not empty, XDC:417 writes it while the round counts, XDC:434 the reveal once it is
+        // open; XDC:568 the 904's, XDC:1231-1233 the 907's rsmd5.
+        const string md5 = "0123456789abcdef0123456789abcdef";
+        const string reveal = "1-0-1-1|ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+        var betting = Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Phase = XocDiaSevenGatesPhase.Betting, Seats = 1_002, Md5 = md5 }));
+        Assert.Equal((md5, 1_002L), ((string)betting["md5"]!, (long)betting["Mu"]!));
+        Assert.False(betting.ContainsKey("rs"));
+        var open = Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 3) with { Seats = 1_004, Md5 = md5, Reveal = reveal }));
+        Assert.Equal((md5, reveal, 3L), ((string)open["md5"]!, (string)open["rs"]!, (long)open["rsB"]!));
+
+        // 🔴 No reveal before the 907: never while the round counts, never without the bowl open, never without its md5.
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Seats = 1_002, Md5 = md5, Reveal = reveal }));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 1) with { Seats = 1_002, Reveal = reveal }));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting(opened: 1) with { Phase = XocDiaSevenGatesPhase.Betting, Seats = 1_002, Md5 = md5, Reveal = reveal }));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Seats = 1_002, Md5 = "0123456789ABCDEF0123456789ABCDEF" }));
+
+        Assert.Equal($$"""[5,{"cmd":904,"md5":"{{md5}}"}]""", Json(XocDiaSevenGatesFrames.StartGame(md5)));
+        Assert.Equal(
+            $$"""[5,{"cmd":907,"rt":3,"ps":[],"ew":[{"eid":3},{"eid":5}],"rsmd5":"{{reveal}}"}]""",
+            Json(XocDiaSevenGatesFrames.FinishGame(3, [], [3, 5], reveal)));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.StartGame("abc"));
+        Assert.Throws<ArgumentException>(() => XocDiaSevenGatesFrames.FinishGame(3, [], [3, 5], ""));
     }
 
     [Fact]
@@ -154,7 +185,8 @@ public sealed class XocDiaSevenGatesFramesTests
     [Fact]
     public void No_frame_carries_a_name_the_contract_never_sends()
     {
-        // §0 item 8, §12: no MD5, no jackpot, no hidden count, no winners per gate; a round's frames before its 907 carry no rt.
+        // §0 item 8, §12: no MD5 where the room does not show it (Long and the six tables), no jackpot, no hidden count, no winners per
+        // gate; a round's frames before its 907 carry no rt.
         JsonArray[] frames =
         [
             XocDiaSevenGatesFrames.JoinTableInfo(Waiting(results: [1, 2], opened: 2)),
@@ -177,7 +209,7 @@ public sealed class XocDiaSevenGatesFramesTests
     }
 
     private static XocDiaSevenGatesTable Waiting(IReadOnlyList<int>? results = null, int? opened = null) =>
-        new(XocDiaSevenGatesPhase.Waiting, 0, 100, [0, 0, 0, 0, 0, 0, 0], [], 0, [100, 500, 1_000], results ?? [], opened);
+        new(XocDiaSevenGatesPhase.Waiting, 0, 100, [0, 0, 0, 0, 0, 0, 0], [], 0, [100, 500, 1_000], results ?? [], opened, Seats: 9);
 
     private static JsonObject Payload(JsonArray frame) => frame[1]!.AsObject();
 

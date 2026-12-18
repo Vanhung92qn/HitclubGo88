@@ -17,19 +17,55 @@ public static class XocDiaSevenGatesWire
     public const long GameId = 9;
 
     /// <summary>
-    /// <c>Mu</c> on the wire: the least number that turns the client's "bàn chung" on at both its reads — <c>≥ 1e3</c> in a row
-    /// (TCX:45), <c>&gt; 1e3</c> at the table (XDC:377): the owner's seven richest and itself seated, the others behind a count
-    /// (§2.1). A table seats <see cref="PlayersAtMost"/> in truth; the client never refuses a join by <c>Mu</c>.
-    /// </summary>
-    public const long Seats = 1001;
-
-    /// <summary>
-    /// The stakes of the six tables, one table each and in this order (§2.1; owner, 2026-10-16: fixed tables): a row's <c>b</c> in the
-    /// lobby's 300, the stake a 308 asks a table by. A table's index is its place here, its rid the house room of that index.
+    /// The stakes of the six players' tables, one table each and in this order (§2.1; owner, 2026-10-16: fixed tables; 2026-12-18:
+    /// nine seats each): a row's <c>b</c> in the lobby's 300, the stake a 308 asks a table by. A table's index is its place here, its
+    /// rid the house room of that index. The four house rooms come after them (<see cref="FirstHouseRoom"/>).
     /// </summary>
     public static readonly ImmutableArray<long> Stakes = [100, 1_000, 5_000, 10_000, 50_000, 100_000];
 
-    /// <summary>The players a table takes: past them a join is refused, the table full (§2.1).</summary>
+    /// <summary>
+    /// <c>Mu</c> of a players' table, and the players it takes (§2.1; owner, 2026-12-18, as the real list's "0/9"): below 1e3 the
+    /// client lists the row as "b / mM / uC/Mu" (TCX:45, :101-109) and seats the table on its nine places (POS9, XDC:377, :1418-1442).
+    /// The tenth player is refused, the table full.
+    /// </summary>
+    public const long TableSeats = 9;
+
+    /// <summary>The index of the first house room, Long: the rooms of the six tables come first, so their rounds keep their room.</summary>
+    public const int FirstHouseRoom = 6;
+
+    /// <summary>The house rooms: Long, Hổ, Sư, Phụng (<see cref="XocDiaSevenGatesHouse"/>).</summary>
+    public const int HouseRooms = 4;
+
+    /// <summary>Every room of the version: the six tables, then the four house rooms.</summary>
+    public const int Rooms = FirstHouseRoom + HouseRooms;
+
+    /// <summary>
+    /// <c>Mu</c> of a house room: at least 1e3 turns the client's "bàn chung" on at both its reads — <c>≥ 1e3</c> in a row (TCX:45),
+    /// <c>&gt; 1e3</c> at the table (XDC:377): its seven richest and the player seated, the others behind a count. The client paints the
+    /// house rows by their PLACE in the list — Long, Hổ, Sư, Phụng (<c>listImageXDBanChung</c> "1,-1,-2,-3", GameConfigManager.ts:967-976;
+    /// TCX:62-93) — and puts them first, by <c>b</c> then <c>Mu</c> (TableListRoomChongQuayNew.ts:189-193): 1001, 1002, 1003, 1004 keep
+    /// them in that order whatever the list's order on the wire. A house room takes <see cref="PlayersAtMost"/> players in truth; the
+    /// client never refuses a join by <c>Mu</c>.
+    /// </summary>
+    public static long HouseSeats(XocDiaSevenGatesHouse house) => 1_001 + (long)house;
+
+    /// <summary>The room of a house room: after the six tables.</summary>
+    public static int RoomOf(XocDiaSevenGatesHouse house) => FirstHouseRoom + (int)house;
+
+    /// <summary>
+    /// The stake of every house room (<c>b</c>, the closing popup's, XDC:402) and the least one bet there: 1,000, as Tứ Linh's rooms
+    /// (§2.1). A house row hides it (TCX:46); 1,000 is below <c>banVipMinBet</c> 4,000, so no VIP mark either (TCX:94-100).
+    /// </summary>
+    public const long HouseStake = 1_000;
+
+    /// <summary>
+    /// The chips of every house room, rising: Tứ Linh's thirteen, 1K … 500M (§2.1). The client puts a button and a flying chip of its
+    /// own for each, by place (16 buttons and 18 chips in its prefab, more buttons made as needed: XDC:1114-1140, :885-926).
+    /// </summary>
+    public static readonly ImmutableArray<long> HouseChips =
+        [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000, 500_000_000];
+
+    /// <summary>The players a house room takes: past them a join is refused, the room full (§2.1).</summary>
     public const int PlayersAtMost = 50;
 
     /// <summary>The places the client seats at a "bàn chung" (XDC:1538, <c>maxPositionPlayer</c>): its count shows the others (<c>tTU</c> − 8).</summary>
@@ -58,6 +94,25 @@ public static class XocDiaSevenGatesWire
 
     /// <summary>The characters the table's chat box takes: a line longer is no client's.</summary>
     public const int ChatLength = 150;
+}
+
+/// <summary>
+/// The four house rooms (§2.1; owner, 2026-12-18, as the real list): their order is the client's paint order (<see
+/// cref="XocDiaSevenGatesWire.HouseSeats"/>). Hổ, Sư and Phụng show their rounds' MD5; Phụng alone would show a jackpot.
+/// </summary>
+public enum XocDiaSevenGatesHouse
+{
+    /// <summary>Long (ANIMBANLONG): no MD5.</summary>
+    Dragon = 0,
+
+    /// <summary>Hổ (ANIMBANHO): MD5.</summary>
+    Tiger = 1,
+
+    /// <summary>Sư (ANIMBANSU): MD5.</summary>
+    Lion = 2,
+
+    /// <summary>Phụng (ANIMBANPHUNG): MD5.</summary>
+    Phoenix = 3,
 }
 
 /// <summary><c>gS</c> of a table (XDC:380-382): 4, 5 or 6 count the bets down from <c>rmT</c>; anything else waits for 904. The server sends 4.</summary>
@@ -91,6 +146,13 @@ public sealed record XocDiaSevenGatesPlayer(XocDiaSevenGatesPerson Person, IRead
 /// <param name="Chips">The table's chips, rising.</param>
 /// <param name="Results">The white coins of the newest rounds whose bowl was opened, 0 to 4 each, oldest first: <c>tr</c> and <c>trd</c>.</param>
 /// <param name="Opened">The white coins of the round whose bowl is open now — its 907 told, the next 904 not yet: <c>rsB</c>. Null otherwise.</param>
+/// <param name="Seats">
+/// <c>Mu</c>: <see cref="XocDiaSevenGatesWire.TableSeats"/> at a players' table, <see cref="XocDiaSevenGatesWire.HouseSeats"/> at a house room.
+/// </param>
+/// <param name="Md5">The MD5 of the table's newest round, at a room that shows it (Hổ, Sư, Phụng: §4.1); null elsewhere.</param>
+/// <param name="Reveal">
+/// What hashes to it — <c>rs</c>, the coins and the key — only while that round's bowl is open (<see cref="Opened"/>); null otherwise.
+/// </param>
 public sealed record XocDiaSevenGatesTable(
     XocDiaSevenGatesPhase Phase,
     long RemainingMilliseconds,
@@ -100,7 +162,10 @@ public sealed record XocDiaSevenGatesTable(
     long People,
     IReadOnlyList<long> Chips,
     IReadOnlyList<int> Results,
-    int? Opened);
+    int? Opened,
+    long Seats,
+    string? Md5 = null,
+    string? Reveal = null);
 
 /// <summary>
 /// A player whose bets OTHERS_BET tells (XDC:1036-1060), with its gold after them. 🔴 <see cref="Totals"/> lists the gates the player

@@ -7,7 +7,7 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// The six tables' guests talk: the family's chatter (<see cref="XocDiaBotChatter"/>) at each of the six tables, in the words of
+/// The ten rooms' guests talk: the family's chatter (<see cref="XocDiaBotChatter"/>) in each of the ten rooms, in the words of
 /// <see cref="XocDiaSevenGatesChatComposer"/>. Off unless the version's virtual table and its chat are both on (its version's
 /// <see cref="XocDiaSevenGatesVersion.VirtualChatEnabledKey"/>). Only the guests in the table's seats speak
 /// (<see cref="XocDiaSevenGatesSeating.SeatedGuests"/>), each under its own id: its line shows in its seat's bubble.
@@ -20,7 +20,7 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
     /// <param name="perMinute">The lines a table's guests may say a minute, all together, as configured.</param>
     /// <param name="knobs">The game's bot settings in force: where they say nothing, the options.</param>
     public XocDiaSevenGatesBotChatter(short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaSevenGatesBotChatter> logger, IBotKnobs knobs)
-        : base(tableOn, chatOn, perMinute, XocDiaSevenGatesWire.Stakes.Length, XocDiaSevenGatesChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
+        : base(tableOn, chatOn, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
     {
     }
 
@@ -30,7 +30,7 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     /// <param name="knobs">The game's bot settings in force, if any.</param>
     internal XocDiaSevenGatesBotChatter(short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
-        : base(() => enabled, enabled, perMinute, XocDiaSevenGatesWire.Stakes.Length, XocDiaSevenGatesChatVoice.Instance, time, logger, random, knobs, gameId)
+        : base(() => enabled, enabled, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Instance, time, logger, random, knobs, gameId)
     {
     }
 }

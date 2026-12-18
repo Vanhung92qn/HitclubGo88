@@ -19,10 +19,10 @@ internal sealed class XocDiaWorld
 {
     public const long MinimumStake = 1_000;
 
-    /// <summary>SevenGates' game: gid 2009, six tables (V585).</summary>
+    /// <summary>SevenGates' game: gid 2009, ten rooms — six tables (V585), four house rooms (V800).</summary>
     public const short GameId = 2009;
 
-    public const short Rooms = 6;
+    public const short Rooms = 10;
 
     // 2009's tables by the index game.xocdia_round.room holds, named by their stake.
     public const short Table100 = 0;

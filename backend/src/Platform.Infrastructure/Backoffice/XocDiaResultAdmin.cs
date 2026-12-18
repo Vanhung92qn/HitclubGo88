@@ -1,5 +1,6 @@
 using System.Data;
 using System.Net;
+using Games.XocDia;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -27,6 +28,12 @@ public sealed record XocDiaResultSetOutcome(XocDiaResultSetResult Result, XocDia
 /// </summary>
 public sealed class XocDiaResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
+    /// <summary>
+    /// The highest room of <paramref name="gameId"/> the page steers: 2009's ten, its six tables then its house rooms Long, Hổ, Sư, Phụng
+    /// (V800; docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1); any other game's 0 to 5, as the set-cầu's CHECK keeps them (ck_xro_room).
+    /// </summary>
+    public static short MostRoomOf(int gameId) => gameId == XocDiaVariants.SevenGatesGameId ? (short)9 : (short)5;
+
     /// <summary>The live Xóc Đĩa board for a room, as one JSON document built by the read-only V092 gate.</summary>
     public async Task<string> TableAsync(short gameId, short room, CancellationToken cancellationToken)
     {

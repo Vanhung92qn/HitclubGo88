@@ -12,7 +12,7 @@ namespace Platform.Admin.Tests;
 /// A route's game id past the smallint every store takes it as (<c>{id:int}</c>, cast to short): it would wrap onto another game —
 /// 65552 onto 16, 65636 and -65436 onto Tài Xỉu's 100 — and read its board or write its switch, its result, its auto-lose, its jackpot
 /// under that game's name. Every handler that hands the id on as it came refuses it as not found, before anything is read or written;
-/// Xóc Đĩa's room, read from the query, is held to its six rooms on its reads as on its writes.
+/// Xóc Đĩa's room, read from the query, is held to its game's rooms on its reads as on its writes: six, 2009's ten (V800).
 /// </summary>
 public sealed class GameIdRangeEndpointTests(PostgresFixture fixture)
 {
@@ -75,7 +75,7 @@ public sealed class GameIdRangeEndpointTests(PostgresFixture fixture)
     [Theory]
     [InlineData("xocdia-table")]
     [InlineData("xocdia-result")]
-    public async Task Xoc_Dia_reads_hold_the_room_to_its_six_as_its_writes_do(string path)
+    public async Task Xoc_Dia_reads_hold_the_room_to_its_games_rooms_as_its_writes_do(string path)
     {
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = Hitclub(db);
@@ -90,6 +90,16 @@ public sealed class GameIdRangeEndpointTests(PostgresFixture fixture)
 
         using var room5 = await client.GetAsync(new Uri($"/api/admin/games/9/{path}?room=5", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, room5.StatusCode);
+
+        // 2009: its six tables and its four house rooms, Long to Phụng (rooms 6 to 9); an eleventh is none.
+        foreach (var room in new[] { 0, 6, 9 })
+        {
+            using var response = await client.GetAsync(new Uri($"/api/admin/games/2009/{path}?room={room}", UriKind.Relative), Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"2009 room {room}: {(int)response.StatusCode}");
+        }
+
+        using var room10 = await client.GetAsync(new Uri($"/api/admin/games/2009/{path}?room=10", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, room10.StatusCode);
     }
 
     /// <summary>What a wrapped id could have changed: every audit, the switches, the result levers, the jackpot asks.</summary>

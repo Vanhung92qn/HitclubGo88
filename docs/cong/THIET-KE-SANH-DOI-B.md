@@ -113,9 +113,9 @@ Hitclub: bắt 76 ô, phát 74 ô = 70 ô của bản bắt + 4 ô C5 thêm; b�
   trừ `kts_9710` (§2.1).
 - Chấm cầu ở ô soi cầu đầu sảnh (cả hai client): server gửi trong khung `10000` của socket mini, mỗi ô một dòng `{gid, b:0, aid:1, J, lRs}`.
   `vgmn_100` (Tài Xỉu 100) và `vgmn_101` (MD5 2100) có từ trước. `vgcg_9` (từ 17/12, phiếu A F2): dòng `gid 9`, `J: 0`, `lRs` = số mặt trắng
-  của các ván đã quyết toán ở **bàn 100** của Xóc Đĩa 2009 (room 0), cũ trước mới sau, chỉ khi công tắc 2009 mở. Client lấy chẵn/lẻ của số đó
-  (`T589/LobbySoiCauManager.ts` `convertXocDiaData`). 2009 có sáu bàn độc lập, ô chỉ có một cầu ⇒ lead chốt bàn 100; đổi bàn là đổi hằng
-  `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`. `qs_*` vẫn trống chấm cầu.
+  của các ván đã quyết toán ở **phòng Long** của Xóc Đĩa 2009 (room 6; bàn 100, room 0, tới 18/12), cũ trước mới sau, chỉ khi công tắc 2009
+  mở. Client lấy chẵn/lẻ của số đó (`T589/LobbySoiCauManager.ts` `convertXocDiaData`). 2009 có mười phòng độc lập, ô chỉ có một cầu ⇒ lead
+  chốt bàn 100 (17/12), chủ đổi sang Long (18/12: Long luôn chạy); đổi phòng là đổi hằng `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`. `qs_*` vẫn trống chấm cầu.
 
 ### 2.4 Kiểm ảnh — `tools/lobby_art_check.py`
 

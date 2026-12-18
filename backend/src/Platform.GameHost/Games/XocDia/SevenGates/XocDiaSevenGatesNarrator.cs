@@ -14,17 +14,18 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// Tells each of the generation-B Xóc Đĩa's six tables (2009, SevenGates) what happens at it, on that client's wire
+/// Tells each of the generation-B Xóc Đĩa's ten rooms (2009, SevenGates: six players' tables, four house rooms) what happens at it, on that client's wire
 /// (docs/cong/go88/HOP-DONG-XOC-DIA.md §4–§11). Every game host runs one — whichever host drives the rounds, the database is the
 /// truth — and every <see cref="Tick"/> it reads each table's newest round with the database's clock, and tells the sockets
 /// bound to the table on THIS host:
 /// <list type="bullet">
-/// <item>a new round: 904. The client shakes 3 s and counts the betting down itself. A socket that joined during the shake was
+/// <item>a new round: 904 — with the round's MD5 at a room that shows it (Hổ, Sư, Phụng; §4.1). The client shakes 3 s and counts the betting down itself. A socket that joined during the shake was
 ///   told to wait: at the start of betting it gets the round in play.</item>
 /// <item>while bets are taken: 901 every <see cref="BettingEvery"/> when bets came in — each bettor with what it now holds on the
 ///   gates it bet on since, and its gold, and the totals of the version's gates — and once more after the close, for the last ones.</item>
-/// <item>the round settled: ONE 907 — the result, the payment by uid and every gate the result wins; the client opens the bowl on
-///   it. From then until the next 904 a snapshot shows the bowl open (<c>rsB</c>), never before (§12).</item>
+/// <item>the round settled: ONE 907 — the result, the payment by uid, every gate the result wins and, at a room that shows the MD5,
+///   what hashes to it (<c>rsmd5</c>); the client opens the bowl on it. From then until the next 904 a snapshot shows the bowl open
+///   (<c>rsB</c>) and, there, what hashes to the MD5 (<c>rs</c>) — never before (§12).</item>
 /// <item>the round refunded: every socket a fresh snapshot (the client has no frame for a refund).</item>
 /// <item>who is at the table: 200 as players come into a list and leave it, 206 with the room's count (<c>tTU</c>) when it changes
 ///   (<see cref="XocDiaSevenGatesSeating"/>); the client seats the seven richest beside itself.</item>
@@ -380,6 +381,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             new(other.PlayerId, other.DisplayName, gold.GetValueOrDefault(other.PlayerId), Avatars.UrlFor(other.PlayerId)),
             playing ? stakes.GetValueOrDefault(other.PlayerId) ?? [] : [])));
 
+        // The newest round's MD5 at a room that shows it; what hashes to it only with that round's bowl open — its 907 told (§12).
+        var openBowl = playing ? null : opened;
         var info = new XocDiaSevenGatesTable(
             playing ? XocDiaSevenGatesPhase.Betting : XocDiaSevenGatesPhase.Waiting,
             playing ? Math.Max(0, (long)(round!.Times.Closes - now).TotalMilliseconds) : 0,
@@ -389,7 +392,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             people,
             table.Options.Chips,
             history.Length > XocDiaSevenGatesWire.ResultsShown ? history[^XocDiaSevenGatesWire.ResultsShown..] : history,
-            playing ? null : opened);
+            openBowl,
+            table.Options.Seats,
+            table.Options.Md5Shown ? round?.Draw.Md5 : null,
+            table.Options.Md5Shown && openBowl is not null ? round!.Draw.Reveal : null);
         if (closing)
         {
             // Offered while the snapshot is read: it survives TakeAsync's RemoveAll (lines are kept) and is taken right
@@ -666,7 +672,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             {
                 // The lists change between rounds, as the money moved.
                 await TellSeatingAsync(table, roundBegins: true, stop);
-                Tell(table, XocDiaSevenGatesFrames.StartGame());
+                Tell(table, XocDiaSevenGatesFrames.StartGame(table.Options.Md5Shown ? round.Draw.Md5 : null));
             }
             else
             {
@@ -897,7 +903,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         int[] winners = [.. Gates.Winning(round.Draw.Coins).Where(gate => _options.Takes(gate)).Select(gate => (int)gate).Order()];
         var rt = round.Draw.Coins.WhiteCount;
         table.PaidTold = round.Id;
-        Tell(table, XocDiaSevenGatesFrames.FinishGame(rt, payees, winners), () =>
+        Tell(table, XocDiaSevenGatesFrames.FinishGame(rt, payees, winners, table.Options.Md5Shown ? round.Draw.Reveal : null), () =>
         {
             table.GuestMoney = guests.ToDictionary(guest => guest.Guest.PlayerId, guest => guest.Money);
             table.History.Add(rt);

@@ -14,8 +14,8 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
 /// The generation-B Xóc Đĩa (2009, SevenGates; docs/cong/go88/HOP-DONG-XOC-DIA.md) on zone "Simms" of the Hitclub and Go88 clients'
-/// card socket: six fixed tables with all seven gates, house rooms of 2009's range, named 9 by the client. The
-/// lobby's 300 lists the tables, 307 and 308 answer one of them; a join binds the socket to a table, whose narrator tells it the rounds
+/// card socket: ten rooms with all seven gates — six players' tables of nine seats and the four house rooms Long, Hổ, Sư, Phụng —,
+/// house rooms of 2009's range, named 9 by the client. The lobby's 300 lists the rooms, 307 and 308 answer one of the six tables; a join binds the socket to a table, whose narrator tells it the rounds
 /// on that client's wire (<see cref="XocDiaSevenGatesNarrator"/>); a bet on one gate (900) or several at once (909, "đặt lại" and "đặt
 /// x2") goes through the family's bet writer, taken or refused whole; the players' list (915) is read from the table's lists; a chat
 /// line (102) goes to the table's chat. Its schedule, stakes, round driver and the places kept for a page that lost its socket are
@@ -89,8 +89,8 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
     public IReadOnlyList<HouseRoomCommand> Commands { get; }
 
     /// <summary>
-    /// A join of one of the six tables: refused while the version is closed, at a table whose 50 places are taken
-    /// (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1), or for a player whose gold is below the table's least money (<c>mM</c> of its row)
+    /// A join of one of the ten rooms: refused while the version is closed, at a room whose places are taken — a table's nine, a
+    /// house room's fifty (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1) —, or for a player whose gold is below the room's least money (<c>mM</c> of its row)
     /// — the card tables' words — unless it joins back the table its page lost the socket at (<see cref="XocDiaSevenGatesAway"/>; the
     /// client sends its join again itself, XocDiaSevenGatesAway's 60 s apply); otherwise the socket watches the table, its first turn the
     /// snapshot.
@@ -108,14 +108,14 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
             return new HouseJoin.Refused(TableWords.GameClosed);
         }
 
-        if (_narrator.PlayersAt(table, except: request.Session.PlayerId) >= XocDiaSevenGatesWire.PlayersAtMost)
+        var options = _options.Of(table);
+        if (_narrator.PlayersAt(table, except: request.Session.PlayerId) >= options.PlayersAtMost)
         {
             return new HouseJoin.Refused(TableWords.TableFull);
         }
 
         if (!_away.TakeBack(request.Session.PlayerId, table))
         {
-            var options = _options.Of(table);
             long gold;
             try
             {
@@ -188,7 +188,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
         return HouseLeave.Left;
     }
 
-    /// <summary>The table of a rid of the version's range, or null for one past the six.</summary>
+    /// <summary>The room of a rid of the version's range, or null for one past the ten.</summary>
     internal int? TableOf(long roomId) =>
         HouseRoomId.Is(roomId) && HouseRoomId.GameOf(roomId) == _options.GameId && HouseRoomId.IndexOf(roomId) is var index && index < _options.Tables.Count
             ? index
@@ -207,10 +207,11 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 }
 
 /// <summary>
-/// 300, the tables (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1): a row each, as the card tables' rows are spelled
-/// (<see cref="ServerFrames.TableList"/>) — <c>gid</c> the client's 9, <c>rid</c> of 2009's range, <c>b</c> its stake, <c>Mu</c> 1001
-/// (the client's "bàn chung"), <c>uC</c> who is at it — the players on this host and the virtual table's guests —, <c>mM</c> its least
-/// money, <c>sid</c> the asking socket's server, no password, no <c>jpa</c>. While the version is closed, none.
+/// 300, the rooms (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1): a row each, as the card tables' rows are spelled
+/// (<see cref="ServerFrames.TableList"/>) — <c>gid</c> the client's 9, <c>rid</c> of 2009's range, <c>b</c> its stake, <c>Mu</c> its seats
+/// (9 a players' table; 1001 to 1004 a house room, the client's "bàn chung", in its paint order), <c>uC</c> who is at it — the players
+/// on this host and the virtual table's guests —, <c>mM</c> its least money, <c>sid</c> the asking socket's server, no password, no
+/// <c>jpa</c>. While the version is closed, none.
 /// </summary>
 internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator narrator, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
@@ -221,7 +222,7 @@ internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator nar
             RoomId: HouseRoomId.Of(options.GameId, index),
             Bet: table.Stake,
             ServerId: request.ServerId,
-            MaxUsers: XocDiaSevenGatesWire.Seats,
+            MaxUsers: table.Seats,
             UserCount: narrator.PeopleAt(index),
             MinMoney: table.MinimumMoney,
             MinBuyIn: 0,
@@ -235,10 +236,11 @@ internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator nar
 }
 
 /// <summary>
-/// 307 (quick play: the table of the highest stake whose least money the player's gold covers) and 308 (the table of the stake asked
-/// — none is made) — ALWAYS answered, the client's overlay having no deadline: with the table (<c>ri</c>, the client's gid 9) on the
-/// asking socket's server, or with the card tables' words — the game closed, a stake not served, a password, a gold below the table's
-/// least (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.2).
+/// 307 (quick play: the players' table of the highest stake whose least money the player's gold covers) and 308 (the players' table
+/// of the stake asked — none is made; the client asks it for a row of a stake whose tables are full, TableListRoomChongQuayNew.ts:299-341)
+/// — ALWAYS answered, the client's overlay having no deadline: with the table (<c>ri</c>, the client's gid 9) on the asking socket's
+/// server, or with the card tables' words — the game closed, a stake not served, a password, a gold below the table's least
+/// (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.2). A house room is never their answer: its row is joined by its rid.
 /// </summary>
 internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGatesNarrator narrator, BalanceReader balances, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
@@ -285,7 +287,7 @@ internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGate
         var table = asked ?? HighestCovered(gold);
         if (table is { } found && gold >= options.Of(found).MinimumMoney)
         {
-            return XocDiaSevenGatesFrames.TableFound(command, HouseRoomId.Of(options.GameId, found), options.Of(found).Stake, request.ServerId);
+            return XocDiaSevenGatesFrames.TableFound(command, HouseRoomId.Of(options.GameId, found), options.Of(found).Stake, options.Of(found).Seats, request.ServerId);
         }
 
         // The table asked for, or — a quick play no table's least money is covered for — the least of them.
@@ -293,10 +295,10 @@ internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGate
         return ServerFrames.NoTable(command, TableWords.NeedsAtLeast(refused.MinimumMoney, refused.Stake));
     }
 
-    /// <summary>The table of <paramref name="stake"/>, or null for a stake no table has.</summary>
+    /// <summary>The players' table of <paramref name="stake"/>, or null for a stake no players' table has.</summary>
     private int? IndexOf(long stake)
     {
-        for (var table = 0; table < options.Tables.Count; table++)
+        foreach (var table in options.PlayersTables)
         {
             if (options.Of(table).Stake == stake)
             {
@@ -307,18 +309,19 @@ internal sealed class XocDiaSevenGatesTableCommand(long command, XocDiaSevenGate
         return null;
     }
 
-    /// <summary>The table of the highest stake whose least money <paramref name="gold"/> covers, or null for none.</summary>
+    /// <summary>The players' table of the highest stake whose least money <paramref name="gold"/> covers, or null for none.</summary>
     private int? HighestCovered(long gold)
     {
-        for (var table = options.Tables.Count - 1; table >= 0; table--)
+        int? highest = null;
+        foreach (var table in options.PlayersTables)
         {
-            if (gold >= options.Of(table).MinimumMoney)
+            if (gold >= options.Of(table).MinimumMoney && (highest is not { } found || options.Of(table).Stake > options.Of(found).Stake))
             {
-                return table;
+                highest = table;
             }
         }
 
-        return null;
+        return highest;
     }
 }
 

@@ -69,7 +69,7 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// <item>Xóc Đĩa SevenGates (2009, the client's gid 9 — the row is written under it), when <paramref name="xocDia"/> is given and while its
 /// game is open: <c>{gid:9, b:0, aid:1, J:0, lRs}</c> for both tiles' road (configLobby.json <c>soiCauData</c> <c>jackpotGameID</c> 9;
 /// LobbySoiCauManager.ts:119-135 reads each mark's parity, Chẵn or Lẻ). <c>lRs</c> the white counts (<c>rt</c>, 0 to 4) of the last
-/// <see cref="ResultsShown"/> SETTLED rounds of the table <see cref="XocDiaRoadTable"/> alone — the six tables play apart, and the road is
+/// <see cref="ResultsShown"/> SETTLED rounds of the room <see cref="XocDiaRoadTable"/> alone — the ten rooms play apart, and the road is
 /// one table's. <c>J</c> is <see cref="XocDiaJackpot"/>: 2009 has no jackpot (A17).</item>
 /// <item>Aviator Classic (2506, the client's gid 221 — the row is written under it), only while its jackpot runs (<paramref name="aviatorClassic"/>:
 /// its history store when <c>AviatorClassicJackpot.On</c>, else null) and its game is open, its switch read in the same statement: one row,
@@ -114,11 +114,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     public const long Md5Jackpot = 0;
 
     /// <summary>
-    /// The 2009 table whose road the Xóc Đĩa tile shows: the table of 100 (<see cref="XocDiaSevenGatesWire.Stakes"/>[0]), the first row of
-    /// the room list and the one "Chơi nhanh" joins with little money — a player who enters it sees the tile's marks there (the lead of the
-    /// portals, 17/12). Another table is another index here.
+    /// The 2009 room whose road the Xóc Đĩa tile shows: the house room Long (<see cref="XocDiaSevenGatesHouse.Dragon"/>, room 6), the first
+    /// row of the room list and always playing where a players' table may stand empty — a player who enters it sees the tile's marks there
+    /// (the lead, 18/12: "Bàn người chơi có thể trống, Long luôn chạy"). Another room is another index here.
     /// </summary>
-    public const short XocDiaRoadTable = 0;
+    public const short XocDiaRoadTable = (short)(XocDiaSevenGatesWire.FirstHouseRoom + (int)XocDiaSevenGatesHouse.Dragon);
 
     /// <summary>
     /// <c>J</c> of Xóc Đĩa's row: 0, a constant of the wire, as <see cref="Md5Jackpot"/>. No client draws it: the tile sent has no jackpot

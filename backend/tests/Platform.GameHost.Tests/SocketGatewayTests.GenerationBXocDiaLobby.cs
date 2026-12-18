@@ -7,31 +7,33 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Phiếu A F2 on the real database, through the generation-B minigame socket as JSON: the Xóc Đĩa tile's road. Its row of the lobby's
 /// 10000 is <c>{gid:9, b:0, aid:1, J:0, lRs}</c> (LobbySoiCauManager.ts:49-61 reads <c>gid</c> and <c>lRs</c>, :119-135 each mark's
-/// parity), <c>lRs</c> the white counts (<c>rt</c>) of the table of 100's settled rounds of 2009 alone, oldest first, the newest ten — not a
-/// voided round, not another table's, not the classic game's —, and only while 2009's switch is open (the lead of the portals, 17/12).
+/// parity), <c>lRs</c> the white counts (<c>rt</c>) of Long's settled rounds of 2009 alone (room 6, the house room the lobby's road reads
+/// since the owner's rooms of 18/12; the table of 100 before), oldest first, the newest ten — not a voided round, not another room's, not
+/// the classic game's —, and only while 2009's switch is open (the lead of the portals, 17/12).
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
     [Fact]
-    public async Task A_generation_b_lobby_tells_xoc_dia_s_road_the_white_counts_of_the_table_of_100_s_settled_rounds_alone()
+    public async Task A_generation_b_lobby_tells_xoc_dia_s_road_the_white_counts_of_long_s_settled_rounds_alone()
     {
         await using var host = await GenerationBHostAsync();
         // Laid while 2009 is closed (V585), so its driver opens nothing beside them; once open, its rounds are open ones, never settled here.
-        // Table 0: eleven settled rounds, laid newest first, and a voided one after them. Table 1 and Xóc Đĩa 9 (Sunwin's): settled ones.
+        // Long: eleven settled rounds, laid newest first, and a voided one after them. The table of 100 (the road's before 18/12), Hổ and
+        // Xóc Đĩa 9 (Sunwin's): settled ones.
         int[] whites = [4, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1];
-        var tableOfHundred = string.Join(
-            ", ", whites.Select((count, at) => $"(2009, 0, {at + 1}, 3, {Coins(count)})").Reverse());
+        var dragon = string.Join(
+            ", ", whites.Select((count, at) => $"(2009, 6, {at + 1}, 3, {Coins(count)})").Reverse());
         await LayXocDiaRoundsAsync(
             host,
-            $"{tableOfHundred}, (2009, 0, 12, 4, {Coins(0)}), (2009, 1, 1, 3, {Coins(3)}), (2009, 1, 2, 3, {Coins(3)}), (9, 0, 1, 3, {Coins(3)})",
+            $"{dragon}, (2009, 6, 12, 4, {Coins(0)}), (2009, 0, 1, 3, {Coins(3)}), (2009, 7, 2, 3, {Coins(3)}), (9, 0, 1, 3, {Coins(3)})",
             rounds: 15);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(
             (short)XocDiaVariants.SevenGatesGameId, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("genbxdlobby01", "genbxdshow1");
         using var mini = await GenerationBMiniAsync(host, player);
 
-        // The jackpots' answer: 2009's row alone (no slot, Trên Dưới, Tài Xỉu jackpot or MD5 is open), J 0, and the table of 100's ten
-        // newest settled rounds, oldest first, as their white counts — rounds 2 to 11.
+        // The jackpots' answer: 2009's row alone (no slot, Trên Dưới, Tài Xỉu jackpot or MD5 is open), J 0, and Long's ten newest settled
+        // rounds, oldest first, as their white counts — rounds 2 to 11.
         await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         Assert.Equal(
             """[5,{"cmd":10000,"Js":[{"J":0,"aid":1,"b":0,"gid":9,"lRs":[0,1,2,3,4,3,2,1,0,1]}]}]""",

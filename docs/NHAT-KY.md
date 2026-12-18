@@ -70,6 +70,58 @@ Mục mới nhất ở trên cùng.
   - `CardBotDirector` ngồi cạnh người không phụ thuộc room, chỉ cần một bot rảnh có đủ tiền mua vào. Kho ít bot thì log
     `NoBotWithMoney`, không lỗi.
 
+## 2026-12-18 — Xóc Đĩa 2009, gói 1: bốn phòng nhà cái Long/Hổ/Sư/Phụng, bàn 9 ghế, MD5 ở Hổ/Sư/Phụng, đo lag (V800/V801)
+
+- **Việc gì** (phiếu Xóc Đĩa 18/12 của chủ; lead duyệt plan cùng ngày; làn Xóc Đĩa 2009, nhánh `game/xocdia2009-rooms`): danh sách phòng
+  Xóc Đĩa của ta chữ đè ảnh, không giống trang thật (bốn phòng nhà cái trên đầu "Tối Thiểu $0", rồi bàn "100/$1K/0/9"); không MD5; bấm Xóc
+  Đĩa thì lag. Gói 1 = đo lag + sảnh + MD5. Gói 2 (khách ảo ở phòng nhà cái), gói 3 (hũ Phụng) chưa làm.
+- **Gốc chữ đè:** client vẽ ảnh Long/Hổ/Sư/Phụng theo THỨ TỰ dòng bàn chung (`listImageXDBanChung` "1,-1,-2,-3", TCX:62-93), không theo dữ
+  liệu. Ta gửi sáu bàn dạng bàn chung (`Mu` 1001) ⇒ bốn bàn đầu mang ảnh phòng nhà cái, vá VX-2 in mức + tiền vào đè lên. Thêm lỗi nền VIP
+  (làn Client gói X tìm ra): dòng bàn chung có `b` > `banVipMinBet` 4.000 bật `iconVip`, spine không `defaultAnimation` ⇒ vẽ đủ 53 slot,
+  nền Long chèn lệch.
+- **Nghiệp vụ đổi** (hợp đồng `docs/cong/go88/HOP-DONG-XOC-DIA.md` §2.1, §2.3, §4.1):
+  - mười phòng: room 0…5 vẫn là sáu bàn (100…100K) nhưng thành bàn **9 ghế**, `Mu` 9, tiền vào **10 × mức**, "Tạo bàn" (`308`) trả bàn sẵn
+    có của mức; room 6…9 = **Long, Hổ, Sư, Phụng**, `Mu` 1001…1004 (để client xếp đúng thứ tự), mức 1.000 (≤ 4.000: không VIP), `mM` 0,
+    50 chỗ, 13 phỉnh của Tứ Linh. `307` chỉ chọn trong sáu bàn.
+  - MD5 ở Hổ, Sư, Phụng: `904.md5`, `202.md5` (khi có ván), `202.rs` chỉ khi bát mở, `907.rsmd5` = chuỗi gốc `"c-c-c-c|key"` của họ (cam kết
+    đã có trong DB từ V023, chỉ chưa gửi). Chỉnh cầu lúc khoá làm lệch MD5 đã gửi (chủ chấp nhận, Q5).
+  - ô cầu sảnh `vgcg_9` đọc phòng Long (room 6) thay bàn 100 (chủ Q4).
+  - admin: trang Xóc Đĩa 10 phòng (tên theo mức + Long/Hổ/Sư/Phụng); chỉnh cầu nhận room 0…9 cho 2009, 0…5 cho game khác
+    (`XocDiaResultAdmin.MostRoomOf`).
+  - V800: ba CHECK phòng (`ck_xocdia_round_room`, `ck_xocdia_chat_room`: 2009 → 0…9; `ck_xro_room`: + 2009 6…9) bỏ rồi thêm lại `NOT VALID`;
+    V801 `VALIDATE` trong giao dịch riêng (như V585/V609). Không backfill, không trigger chạy. Mốc EF 20261225100000 / 100100.
+- **Tệp chính:** `XocDiaSevenGatesWire` (`XocDiaSevenGatesHouse`, `TableSeats`, `HouseSeats`, `HouseChips`…), `XocDiaSevenGatesFrames`
+  (`TableFound` nhận chỗ, `md5`/`rs`/`rsmd5`, chốt "`rs` chỉ khi bát mở"), `XocDiaSevenGatesOptions` (`For`: 6 bàn + 4 phòng, `Md5Shown`,
+  `PlayersTables`), `XocDiaSevenGatesGame` (trần theo phòng, `307`/`308`), `XocDiaSevenGatesNarrator`, bàn ảo (khách chỉ ở sáu bàn tới gói 2),
+  `LobbyJackpotRows.XocDiaRoadTable`, `AdminGameEndpoints`, `XocDia.tsx`, V800/V801.
+- **Đo lag** (bước 0; stack cục bộ, client build 1512, Chrome headless; e2e mới `e2e/genb-xocdia-measure.mjs`, phase `xocdia-measure`):
+  màn danh sách Hitclub 37,3 fps, Go88 38,6 fps (sảnh ~120, trong phòng ~140, Bầu Cua ~143). Hồ sơ CPU: ~75% là cắt lưới spine
+  (`clip` 35%, `fillVertices` 19%, `clipTriangles` 16%) của spine `BANCHOIXOCDIAMD5` (một clipping) trong prefab `IconBanCHoiXocdia`, hai
+  sp.Skeleton để REALTIME. Đổi sang SHARED_CACHE ngay trong trình duyệt: 133,8 / 128,4 fps. Socket không đáng kể. Riêng Go88: bấm ô tải
+  13–17 MB (bundle `game_chung`, có một PNG 7,16 MB) — chuyện bundle chung, chỉ ghi lại. ⇒ vá client **VX-3** (SHARED_CACHE), lead duyệt,
+  làn Client gói X làm. Đổi server không gỡ được lag này.
+- **Kiểm:** `XocDiaSevenGatesGatewayTests.Rooms` (PG, JSON đầu–cuối: thứ tự client bằng thuật toán xếp của V8, không dòng nhà cái nào trên
+  mức VIP, bàn 9 người + tiền vào 10 × mức, MD5 ở Hổ khớp DB và `md5(rsmd5)` bằng PostgreSQL, Long không MD5),
+  `XocDiaSevenGatesHouseRoomsMigrationTests` (`MigrateThroughAsync` + dòng mọi trạng thái trước V800; V801 dừng trên dòng lọt), bài khung,
+  bài cầu sảnh, `GameIdRangeEndpointTests`, `LiveMigrationTests`, Composition (GameHost + Api). e2e `xocdia-wire` thêm 10 dòng, bàn 9 ghế,
+  một ván ở Hổ (MD5 khớp DB, không lộ trước `907`): PASS 24 bước cả Hitclub lẫn Go88 (client build 1512), đối soát sạch. Client thật xếp
+  Long, Hổ, Sư, Phụng rồi 100…100K, "Tối thiểu" 0 / 1K / 10K…, không nền VIP lệch; còn chữ "1K" đè ảnh bốn phòng là của VX-2 (làn gói X
+  gỡ). Danh sách sau đổi server: Hitclub 91,6 fps, Go88 107,7 fps (chỉ còn bốn dòng spine); spine SHARED_CACHE: 135 / 139 fps.
+- **Đột biến (mỗi cái đỏ rồi khôi phục bằng ghi tệp mới, xanh lại trên build `--no-incremental`):** bàn gửi `Mu` 1001 ⇒ chốt VIP đỏ; chỉ hai
+  bàn thấp `Mu` 1001 ⇒ chốt thứ tự đỏ; phòng nhà cái mức 5.000 ⇒ chốt VIP đỏ; `Md5Shown` ở Long ⇒ bài MD5 đỏ; `rs` lúc cược ở người kể ⇒
+  chốt khung ném (bài dây đỏ); bỏ cả chốt khung ⇒ bài khung + bài dây đỏ (`rs` lúc cược); bàn trần 50 ⇒ bài 9 ghế đỏ; tiền vào = mức ⇒ đỏ;
+  cầu sảnh về bàn 0 ⇒ `lRs` đỏ; admin trần 9 mọi game ⇒ gid 9 room 6 đỏ, trần 5 cho 2009 ⇒ 2009 room 6 đỏ; V800 giữ 2009 0…5 ở ván ⇒ bài
+  migration đỏ; V801 bỏ một `VALIDATE` ⇒ hai bài migration đỏ.
+- **Cạm bẫy:**
+  - Bộ so của TLR không nhất quán (hai dòng thường luôn trả 1): kết quả phụ thuộc thuật toán xếp của engine. Bài test chép `CountAndMakeRun`
+    + `BinaryInsertionSort` của V8 (mảng < 64), không dùng `List.Sort`.
+  - Ô cầu sảnh từng dùng một bài khẳng định hằng (`XocDiaRoadTable == 6`): đột biến chỉ đỏ ở hằng, không chứng minh `lRs`. Bỏ dòng đó, để
+    `lRs` tự đỏ.
+  - Chỉnh cầu admin: nới trần room 9 cho mọi game ⇒ gid 9 room 7 lọt xuống CHECK, trả 500. Trần theo game.
+  - `XocDiaChatStoreTests` "phòng thứ bảy" (room 6) nay hợp lệ với 2009 ⇒ đổi thành room 10.
+- **Còn lại:** gói 2 (khách ảo ở bốn phòng nhà cái: đỉnh Long 18, Hổ 10, Sư 12, Phụng 567; bỏ khách ở bàn), gói 3 (hũ Phụng: đề xuất phân
+  phối slot có số trước khi viết mã). Client: gỡ VX-2, VX-3 (làn Client gói X). Công tắc 2009 vẫn theo lead.
+
 ## 2026-12-18 — Popup "Lịch sử nổ hũ" Tài Xỉu 100: `pBig`/`pSl` gửi phần trăm nguyên, tổng 100 (lead giao, chủ báo)
 
 - **Việc gì:** chủ báo 18/12 kèm ảnh: popup lịch sử nổ hũ TX 100 in "Nổ Tài: 33.333333333333336%", chữ số tràn đè lên "Nổ Xỉu:".

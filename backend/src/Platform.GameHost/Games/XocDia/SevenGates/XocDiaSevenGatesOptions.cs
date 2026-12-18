@@ -5,14 +5,28 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// What one table takes and offers (docs/HOP-DONG-XOC-DIA.md §11.8): its stake — what the lobby lists it by and a new table of
-/// that stake is answered with —, the least money a player joins it with (<c>mM</c> of its row), the least one bet (copied into
-/// each round's row at the open) and its chips, rising.
+/// What one room takes and offers (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1): its name in the logs and its tag in the numbers; its
+/// stake — what the lobby lists it by and a new table of that stake is answered with —, the least money a player joins it with
+/// (<c>mM</c> of its row), the least one bet (copied into each round's row at the open) and its chips, rising; its seats on the wire
+/// (<c>Mu</c>) and the players it takes; whether it shows its rounds' MD5 (§4.1).
 /// </summary>
-internal sealed record XocDiaSevenGatesTableOptions(long Stake, long MinimumMoney, long MinimumStake, IReadOnlyList<long> Chips);
+internal sealed record XocDiaSevenGatesTableOptions(
+    string Name,
+    string Tag,
+    long Stake,
+    long MinimumMoney,
+    long MinimumStake,
+    IReadOnlyList<long> Chips,
+    long Seats,
+    int PlayersAtMost,
+    bool Md5Shown)
+{
+    /// <summary>A house room — Long, Hổ, Sư, Phụng —, the client's "bàn chung": not one of the six players' tables.</summary>
+    public bool IsHouseRoom => Seats != XocDiaSevenGatesWire.TableSeats;
+}
 
 /// <summary>
-/// A version played at the six tables of 2009's kind, as the host knows it: its variant — its gid and the gates its tables take
+/// A version played at the ten rooms of 2009's kind, as the host knows it: its variant — its gid and the gates its tables take
 /// (<see cref="XocDiaVariants"/>) —, the name its logs say it by, the migration that brought its rows in (game.lease,
 /// game.game_switch), and its virtual table's own settings: no version's switch turns another's table or chat on. 2009's is
 /// <see cref="XocDiaSevenGatesHosting.Version"/>.
@@ -30,10 +44,10 @@ internal sealed record XocDiaSevenGatesVersion(
 }
 
 /// <summary>
-/// What a version's rounds at the six tables are played under (docs/THIET-KE-XOC-DIA.md §12): its version, its own schedule
-/// (<see cref="XocDiaSevenGatesOptions.Rounds"/>) and each table's options. The rules, the paytable and how a result is drawn are
-/// the family's: a table differs only in what it takes and offers, and a version only in the gates it takes. Not
-/// configurable: a change is a decision.
+/// What a version's rounds at its ten rooms are played under (docs/THIET-KE-XOC-DIA.md §12): its version, its own schedule
+/// (<see cref="XocDiaSevenGatesOptions.Rounds"/>) and each room's options, by index — the six players' tables, then the four house
+/// rooms. The rules, the paytable and how a result is drawn are the family's: a room differs only in what it takes and offers, and
+/// a version only in the gates it takes. Not configurable: a change is a decision.
 /// </summary>
 internal sealed record XocDiaSevenGatesOptions(XocDiaSevenGatesVersion Version, RoundSchedule Schedule, IReadOnlyList<XocDiaSevenGatesTableOptions> Tables)
 {
@@ -75,26 +89,54 @@ internal sealed record XocDiaSevenGatesOptions(XocDiaSevenGatesVersion Version, 
         finish: TimeSpan.FromMilliseconds(7_500));
 
     /// <summary>
-    /// A version's options (docs/cong/go88/HOP-DONG-XOC-DIA.md §18 H1: every version alike): the six tables, one per stake and in
-    /// its order (<see cref="XocDiaSevenGatesWire.Stakes"/>; owner, 2026-10-16: fixed tables, "Tạo bàn" and "Chơi nhanh" join one),
-    /// and the schedule. The numbers are the owner's (2026-10-17, docs/HOP-DONG-XOC-DIA.md §11.8): the least money the stake itself
-    /// ("bàn 100 thì có 100 là thỏa mãn"), the least bet the stake (no cap), chips 1 / 5 / 10 / 50 / 100 × the stake —
-    /// each table's first chip its own.
+    /// A version's options (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1, §18 H1: every version alike) and the schedule:
+    /// <list type="bullet">
+    /// <item>rooms 0 to 5, the six players' tables, one per stake and in its order (<see cref="XocDiaSevenGatesWire.Stakes"/>; owner,
+    ///   2026-10-16: fixed tables, "Tạo bàn" and "Chơi nhanh" join one): nine seats each, the least money ten times the stake (owner,
+    ///   2026-12-18, as the real list's "100 / 1K"), the least bet the stake (no cap), chips 1 / 5 / 10 / 50 / 100 × the stake —
+    ///   each table's first chip its own; no MD5;</item>
+    /// <item>rooms 6 to 9, the four house rooms Long, Hổ, Sư, Phụng (<see cref="XocDiaSevenGatesHouse"/>; owner, 2026-12-18): a stake
+    ///   and least bet of 1,000 and Tứ Linh's thirteen chips (<see cref="XocDiaSevenGatesWire.HouseChips"/>), no least money — the
+    ///   client asks none at a house row (TCX:131) and shows "0" for it (TCX:53-55) —, fifty players; MD5 at Hổ, Sư and Phụng.</item>
+    /// </list>
     /// </summary>
     public static XocDiaSevenGatesOptions For(XocDiaSevenGatesVersion version) => new(
         version,
         Rounds,
-        [.. XocDiaSevenGatesWire.Stakes.Select(stake => new XocDiaSevenGatesTableOptions(
-            Stake: stake,
-            MinimumMoney: stake,
-            MinimumStake: stake,
-            Chips: [stake, 5 * stake, 10 * stake, 50 * stake, 100 * stake]))]);
+        [
+            .. XocDiaSevenGatesWire.Stakes.Select(stake => new XocDiaSevenGatesTableOptions(
+                Name: XocDiaSevenGatesTables.Name(stake),
+                Tag: XocDiaSevenGatesTables.Tag(stake),
+                Stake: stake,
+                MinimumMoney: 10 * stake,
+                MinimumStake: stake,
+                Chips: [stake, 5 * stake, 10 * stake, 50 * stake, 100 * stake],
+                Seats: XocDiaSevenGatesWire.TableSeats,
+                PlayersAtMost: (int)XocDiaSevenGatesWire.TableSeats,
+                Md5Shown: false)),
+            .. Enum.GetValues<XocDiaSevenGatesHouse>().Select(house => new XocDiaSevenGatesTableOptions(
+                Name: XocDiaSevenGatesTables.Name(house),
+                Tag: XocDiaSevenGatesTables.Tag(house),
+                Stake: XocDiaSevenGatesWire.HouseStake,
+                MinimumMoney: 0,
+                MinimumStake: XocDiaSevenGatesWire.HouseStake,
+                Chips: XocDiaSevenGatesWire.HouseChips,
+                Seats: XocDiaSevenGatesWire.HouseSeats(house),
+                PlayersAtMost: XocDiaSevenGatesWire.PlayersAtMost,
+                Md5Shown: house != XocDiaSevenGatesHouse.Dragon)),
+        ]);
+
+    /// <summary>The six players' tables, by index: the rooms 307 and 308 answer with.</summary>
+    public IEnumerable<int> PlayersTables => Enumerable.Range(0, Tables.Count).Where(table => !Tables[table].IsHouseRoom);
 
     public XocDiaSevenGatesTableOptions Of(int table) =>
         table >= 0 && table < Tables.Count ? Tables[table] : throw new ArgumentOutOfRangeException(nameof(table), table, "A table without options.");
 }
 
-/// <summary>What the six tables are named by beyond their index: by their stake, in the logs and in the family's numbers.</summary>
+/// <summary>
+/// What the ten rooms are named by beyond their index, in the logs and in the family's numbers: a players' table by its stake, a
+/// house room by its name.
+/// </summary>
 internal static class XocDiaSevenGatesTables
 {
     /// <summary>The table in the logs: "table 100", "table 1K" … "table 100K".</summary>
@@ -105,6 +147,26 @@ internal static class XocDiaSevenGatesTables
     /// the six tables have always had there.
     /// </summary>
     public static string Tag(long stake) => "classic-" + Short(stake, "k");
+
+    /// <summary>The house room in the logs: "room Long", "room Hổ", "room Sư", "room Phụng".</summary>
+    public static string Name(XocDiaSevenGatesHouse house) => "room " + house switch
+    {
+        XocDiaSevenGatesHouse.Dragon => "Long",
+        XocDiaSevenGatesHouse.Tiger => "Hổ",
+        XocDiaSevenGatesHouse.Lion => "Sư",
+        XocDiaSevenGatesHouse.Phoenix => "Phụng",
+        _ => throw new ArgumentOutOfRangeException(nameof(house), house, "Four house rooms."),
+    };
+
+    /// <summary>The house room's tag in the family's numbers: "house-long", "house-ho", "house-su", "house-phung" — ASCII, few and bounded.</summary>
+    public static string Tag(XocDiaSevenGatesHouse house) => "house-" + house switch
+    {
+        XocDiaSevenGatesHouse.Dragon => "long",
+        XocDiaSevenGatesHouse.Tiger => "ho",
+        XocDiaSevenGatesHouse.Lion => "su",
+        XocDiaSevenGatesHouse.Phoenix => "phung",
+        _ => throw new ArgumentOutOfRangeException(nameof(house), house, "Four house rooms."),
+    };
 
     private static string Short(long stake, string thousands) =>
         stake % 1_000 == 0

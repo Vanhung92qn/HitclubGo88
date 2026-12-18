@@ -507,7 +507,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
-        if (room is < 0 or > 5)
+        if (room < 0 || room > XocDiaResultAdmin.MostRoomOf(id))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -528,7 +528,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
-        if (room is < 0 or > 5)
+        if (room < 0 || room > XocDiaResultAdmin.MostRoomOf(id))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -569,7 +569,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is null || room is < 0 or > 5 || !IsCoin(request.Coin1) || !IsCoin(request.Coin2) || !IsCoin(request.Coin3) || !IsCoin(request.Coin4) || request.Note is { Length: > MaxNoteLength })
+        if (request is null || room < 0 || room > XocDiaResultAdmin.MostRoomOf(id) || !IsCoin(request.Coin1) || !IsCoin(request.Coin2) || !IsCoin(request.Coin3) || !IsCoin(request.Coin4) || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -608,7 +608,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
         }
 
-        if (room is < 0 or > 5)
+        if (room < 0 || room > XocDiaResultAdmin.MostRoomOf(id))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

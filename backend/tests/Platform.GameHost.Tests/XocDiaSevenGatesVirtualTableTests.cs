@@ -188,14 +188,21 @@ public sealed class XocDiaSevenGatesVirtualTableTests
         Assert.True(paid > 0, "guests were paid");
     }
 
-    /// <summary>The proposals add up: the version's names are its tables' — 120 regulars, 63 standing at the peak — and a table never holds more than its 50 places.</summary>
+    /// <summary>
+    /// The proposals add up: the version's names are its tables' — 120 regulars, 63 standing at the peak — and a table never holds more
+    /// than 50; the four house rooms hold no guest yet (their numbers come with their bots).
+    /// </summary>
     [Fact]
     public void The_proposed_numbers_size_the_versions_crowd_names()
     {
         Assert.Equal(120, XocDiaSevenGatesVirtualShape.SeatNames);
         Assert.Equal(63, XocDiaSevenGatesVirtualShape.StandingAtPeak);
         Assert.Equal(183, XocDiaSevenGatesVirtualShape.GuestsAtPeak);
-        Assert.All(XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable, guests => Assert.InRange(guests, XocDiaSevenGatesVirtualShape.RegularsPerTable, XocDiaSevenGatesWire.PlayersAtMost - 10));
+        Assert.Equal(XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable.Count);
+        Assert.All(
+            XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable.Take(XocDiaSevenGatesWire.FirstHouseRoom),
+            guests => Assert.InRange(guests, XocDiaSevenGatesVirtualShape.RegularsPerTable, XocDiaSevenGatesWire.PlayersAtMost - 10));
+        Assert.All(XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable.Skip(XocDiaSevenGatesWire.FirstHouseRoom), guests => Assert.Equal(0, guests));
     }
 
     /// <summary>Another game whose names the crowd sets aside beside 2009's: Xóc Đĩa Techplay's, standing guests among them.</summary>

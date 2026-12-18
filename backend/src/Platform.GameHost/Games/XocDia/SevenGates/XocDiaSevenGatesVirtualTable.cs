@@ -6,8 +6,8 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
 /// <summary>
-/// A version's virtual table at the six tables (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the
-/// family's (<see cref="XocDiaVirtualTable"/>) at each of the six tables — the crowd's names the version's gid holds as the table's
+/// A version's virtual table at its ten rooms (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the
+/// family's (<see cref="XocDiaVirtualTable"/>) in each of the ten rooms — the house rooms without guests yet (<see cref="XocDiaSevenGatesVirtualShape"/>) — the crowd's names the version's gid holds as the table's
 /// guests (<c>Crowd:Uses:&lt;gid&gt;</c>: one name in one place at a time; ten regulars a table among them), the table's numbers
 /// (<see cref="XocDiaSevenGatesVirtualShape"/>), its chips, the version's gates and the six tables' own salts. No bet, no row, no
 /// ledger entry, no money: what its guests and its crowd bet is told, never written. A guest comes with money drawn from its id and
@@ -35,9 +35,9 @@ internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
     public XocDiaSevenGatesVirtualTable(XocDiaSevenGatesOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
         : base((options ?? throw new ArgumentNullException(nameof(options))).GameId, options.Tables.Count, XocDiaSevenGatesWire.SeatsShown, enabled, uses, calendar, knobs)
     {
-        if (options.Tables.Count != XocDiaSevenGatesWire.Stakes.Length)
+        if (options.Tables.Count != XocDiaSevenGatesWire.Rooms)
         {
-            throw new ArgumentException($"A version has {XocDiaSevenGatesWire.Stakes.Length} tables; got {options.Tables.Count}.", nameof(options));
+            throw new ArgumentException($"A version has {XocDiaSevenGatesWire.Rooms} rooms; got {options.Tables.Count}.", nameof(options));
         }
 
         _options = options;
@@ -51,7 +51,7 @@ internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
     public static long GuestMoney(int table, long nameId)
     {
         var shape = XocDiaSevenGatesVirtualShape.Of(table);
-        return Drawn(nameId, MoneySalt, MoneyAngleSalt, shape.MoneyMedian, shape.MoneySpread, shape.LeastMoney, shape.MostMoney, XocDiaSevenGatesWire.Stakes[table] / 10);
+        return Drawn(nameId, MoneySalt, MoneyAngleSalt, shape.MoneyMedian, shape.MoneySpread, shape.LeastMoney, shape.MostMoney, XocDiaSevenGatesVirtualShape.StakeOf(table) / 10);
     }
 
     protected override XocDiaRoomShape ShapeOf(int room) => XocDiaSevenGatesVirtualShape.Of(room);
@@ -68,7 +68,7 @@ internal sealed class XocDiaSevenGatesVirtualTable : XocDiaVirtualTable
             calendar,
             _options.GameId,
             _options.Tables.Count,
-            _ => (long)XocDiaSevenGatesVirtualShape.RegularsPerTable,
+            table => XocDiaSevenGatesVirtualShape.RegularsOf(table),
             table => XocDiaSevenGatesVirtualShape.StandingAtPeakOf(table),
             new XocDiaGuestSalts(RoomSalt, SeatRoomSalt));
 

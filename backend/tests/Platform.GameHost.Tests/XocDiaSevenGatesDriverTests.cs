@@ -56,7 +56,7 @@ public sealed class XocDiaSevenGatesDriverTests(PostgresFixture fixture)
         for (short table = 0; table < XocDiaWorld.Rooms; table++)
         {
             var second = await RoundAsync(world, table, r => r.Gn >= 2);
-            Assert.Equal(XocDiaSevenGatesWire.Stakes[table], second.MinimumStake);
+            Assert.Equal(table < XocDiaSevenGatesWire.FirstHouseRoom ? XocDiaSevenGatesWire.Stakes[table] : XocDiaSevenGatesWire.HouseStake, second.MinimumStake);
         }
 
         Assert.Equal("host-a", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') FROM game.lease WHERE game_id = 2009"));
@@ -101,14 +101,14 @@ public sealed class XocDiaSevenGatesDriverTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public void The_tables_are_named_and_tagged_by_their_stake()
+    public void The_tables_are_named_and_tagged_by_their_stake_and_the_house_rooms_by_their_name()
     {
         Assert.Equal(
-            ["table 100", "table 1K", "table 5K", "table 10K", "table 50K", "table 100K"],
-            XocDiaSevenGatesWire.Stakes.Select(XocDiaSevenGatesTables.Name));
+            ["table 100", "table 1K", "table 5K", "table 10K", "table 50K", "table 100K", "room Long", "room Hổ", "room Sư", "room Phụng"],
+            Production.Tables.Select(table => table.Name));
         Assert.Equal(
-            ["classic-100", "classic-1k", "classic-5k", "classic-10k", "classic-50k", "classic-100k"],
-            XocDiaSevenGatesWire.Stakes.Select(XocDiaSevenGatesTables.Tag));
+            ["classic-100", "classic-1k", "classic-5k", "classic-10k", "classic-50k", "classic-100k", "house-long", "house-ho", "house-su", "house-phung"],
+            Production.Tables.Select(table => table.Tag));
     }
 
     private static async Task<XocDiaSevenGatesDriver> StartedAsync(XocDiaWorld world, XocDiaSevenGatesOptions options, string host)

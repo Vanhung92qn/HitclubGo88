@@ -111,7 +111,7 @@ public sealed class XocDiaChatStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_line_longer_than_the_clients_chat_box_or_of_a_seventh_room_is_refused_by_the_table()
+    public async Task A_line_longer_than_the_clients_chat_box_or_of_an_eleventh_room_is_refused_by_the_table()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(0, Ct);
@@ -119,7 +119,8 @@ public sealed class XocDiaChatStoreTests(PostgresFixture fixture)
 
         await chat.PostAsync(XocDiaWorld.Table1K, player.Id, new string('a', 200), Ct);
         var tooLong = await Assert.ThrowsAsync<PostgresException>(() => chat.PostAsync(XocDiaWorld.Table1K, player.Id, new string('a', 201), Ct));
-        var noRoom = await Assert.ThrowsAsync<PostgresException>(() => chat.PostAsync((short)6, player.Id, "a", Ct));
+        // 2009 has ten rooms, 0 to 9 (V800): six tables, four house rooms.
+        var noRoom = await Assert.ThrowsAsync<PostgresException>(() => chat.PostAsync(XocDiaWorld.Rooms, player.Id, "a", Ct));
 
         Assert.Equal((PostgresErrorCodes.CheckViolation, "ck_xocdia_chat_body"), (tooLong.SqlState, tooLong.ConstraintName));
         Assert.Equal((PostgresErrorCodes.CheckViolation, "ck_xocdia_chat_room"), (noRoom.SqlState, noRoom.ConstraintName));

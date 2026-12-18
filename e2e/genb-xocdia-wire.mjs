@@ -3,10 +3,12 @@
 // room WITHOUT a browser (card games 2, step XC3): three players make, on the site e2e/genb-local.mjs makes (E2E_PHASES=xocdia-wire), the
 // requests the gen B client makes, with the site's Origin:
 //   1. each logs in and opens /ws/card; cmd 100 without lr
-//   2. the lobby of gid 9 (§2): 300 the six tables, each a row of gid 9 and a room of 2009 — Mu 1001, mM its stake, hpwd false —; 307
-//      the highest table the gold covers; Sunwin's own room of the same table (gid 9's range) refused, "Phòng không tồn tại"
-//   3. two join the 1,000 table: [3,true,0,rid,""] and the 202 (§4) — Mu 1001, b, seven ets, the five chips, its own row first with its
-//      name, tr booleans beside trd, no rsB while bets are taken
+//   2. the lobby of gid 9 (§2.1, the owner's rooms of 18/12): 300 the ten rooms, each a row of gid 9 and a room of 2009 — the four house
+//      rooms Long, Hổ, Sư, Phụng (rooms 6 to 9) Mu 1001 to 1004, b 1,000, mM 0, none above the client's VIP stake; the six tables Mu 9,
+//      mM ten times the stake —, hpwd false, no jpa; 307 the highest table whose least money the gold covers; Sunwin's own room of the
+//      same table (gid 9's range) refused, "Phòng không tồn tại"
+//   3. two join the 1,000 table: [3,true,0,rid,""] and the 202 (§4) — Mu 9, b, seven ets, the five chips, its own row first with its
+//      name, tr booleans beside trd, no rsB while bets are taken, no md5 (a table shows none)
 //   4. a round from its 904: the run's own admin host (never a portal's) sets the room's next result — two white, Chẵn and Sấp Đôi win —
 //      by the admin's API (login with the run's TOTP, POST /api/admin/games/2009/xocdia-result?room=1). The first bets 900 on Sấp Đôi
 //      (eid 6) and 909 on Chẵn and Lẻ in one request; the second 900 on 4 Đỏ and a 909 its gold cannot cover, refused whole: one cmd 1,
@@ -16,7 +18,10 @@
 //      1,000 × 2.64 + 1,000 × 1.98 for the first, 0 for the second; no frame from the 904 to the 907 carried the result (§12). A third
 //      joins with the bowl open: 202 rsB 2, the soi cầu ending true and 2
 //   6. the books: the round settled with the coins set, the set result applied to it and gone from the admin's page, the bets and
-//      positions as made, every main balance to the coin; then the three leave. genb-local.mjs reconciles the books after the phase.
+//      positions as made, every main balance to the coin
+//   7. MD5 at Hổ (§4.1): the third leaves the table for Hổ — 202 Mu 1002, b 1,000, the thirteen chips —, and of Hổ's next round the 904
+//      tells the round's md5 (the database's), nothing from it to the 907 carries rt, rs or rsmd5, and the 907's rsmd5 is the round's
+//      coins and key, what hashes to that md5; then the three leave. genb-local.mjs reconciles the books after the phase.
 // Nothing prints a token, a password or an answer: they live in this process's variables alone.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -46,12 +51,24 @@ if ([cfg.base, cfg.portal, cfg.profilePath, cfg.pg, cfg.artifacts, ...cfg.player
 const GID = 9;
 const BOOK = 2009;
 const roomOf = (game, index) => 2_100_000_000 + game * 10_000 + index;
-// The six tables' stakes (XocDiaClassicWire.Stakes), the table played and its chips (1, 5, 10, 50, 100 × the stake, HOP-DONG §13).
+// The six tables' stakes (XocDiaSevenGatesWire.Stakes; rooms 0 to 5), the table played and its chips (1, 5, 10, 50, 100 × the stake,
+// HOP-DONG §13); a table's nine seats and its least money, ten times its stake (§2.1).
 const STAKES = [100, 1_000, 5_000, 10_000, 50_000, 100_000];
 const TABLE = 1;
 const STAKE = STAKES[TABLE];
 const RID = roomOf(BOOK, TABLE);
-const SEATS_ON_WIRE = 1001;
+const TABLE_SEATS = 9;
+const LEAST_MONEY = (stake) => 10 * stake;
+// The four house rooms, rooms 6 to 9 in the order the client paints them (XocDiaSevenGatesHouse): Mu 1001 + their place, b 1,000, mM 0,
+// Tứ Linh's thirteen chips (XocDiaSevenGatesWire.HouseChips). Hổ, Sư and Phụng show MD5 (§4.1). No "bàn chung" row's b above the client's
+// banVipMinBet, 4,000 (GameConfigManager.ts:272): it would wake the iconVip spine, drawn whole over the row.
+const HOUSES = ['Long', 'Hổ', 'Sư', 'Phụng'];
+const FIRST_HOUSE = 6;
+const HOUSE_STAKE = 1_000;
+const HOUSE_CHIPS = [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000, 500_000_000];
+const VIP_LEAST = 4_000;
+const TIGER = FIRST_HOUSE + 1;
+const MD5 = /^[0-9a-f]{32}$/;
 const GATES = 7;
 // The commands of the room (XocDiaSevenGatesWire; the client's XocDiaController) and of every table (TableWire).
 const SNAPSHOT = 202;
@@ -175,15 +192,18 @@ async function main() {
   let from = a.card.frames.length;
   a.card.send(lobby(300));
   const rows = (await a.card.next(cmd(300), 15_000, from))?.[1]?.rs ?? [];
-  step('300 (gid 9): six tables, each a row of gid 9 and a room of 2009 — Mu 1001, mM its stake, hpwd false — at Sunwin\'s six stakes',
-    rows.length === 6 && rows.every((r, i) => r.gid === GID && r.rid === roomOf(BOOK, i) && r.b === STAKES[i] && r.Mu === SEATS_ON_WIRE
-      && r.mM === STAKES[i] && r.hpwd === false && !('jpa' in r)),
+  const tableRow = (r, i) => r.rid === roomOf(BOOK, i) && r.b === STAKES[i] && r.Mu === TABLE_SEATS && r.mM === LEAST_MONEY(STAKES[i]);
+  const houseRow = (r, h) => r.rid === roomOf(BOOK, FIRST_HOUSE + h) && r.b === HOUSE_STAKE && r.Mu === 1001 + h && r.mM === 0;
+  step('300 (gid 9): ten rows of gid 9, rooms of 2009 — the six tables Mu 9, mM ten times the stake; Long, Hổ, Sư, Phụng Mu 1001 to 1004, b 1,000, mM 0 — hpwd false, no jpa, no house row above the VIP stake',
+    rows.length === STAKES.length + HOUSES.length
+      && rows.every((r, i) => r.gid === GID && r.hpwd === false && !('jpa' in r) && (i < FIRST_HOUSE ? tableRow(r, i) : houseRow(r, i - FIRST_HOUSE)))
+      && rows.filter((r) => r.Mu >= 1_000).every((r) => r.b <= VIP_LEAST),
     { rows: rows.map((r) => ({ gid: r.gid, rid: r.rid, b: r.b, Mu: r.Mu, mM: r.mM, uC: r.uC })) });
   from = a.card.frames.length;
   a.card.send(lobby(307, { aid: 1, inc: false }));
   const ri = (await a.card.next(cmd(307), 15_000, from))?.[1]?.ri;
-  const covered = STAKES.filter((s) => s <= coins[0]);
-  step('307 (gid 9): the highest table the gold covers', ri?.gid === GID && ri.rid === roomOf(BOOK, STAKES.indexOf(Math.max(...covered))) && ri.b === Math.max(...covered),
+  const covered = STAKES.filter((s) => LEAST_MONEY(s) <= coins[0]);
+  step('307 (gid 9): the highest table whose least money the gold covers', ri?.gid === GID && ri.rid === roomOf(BOOK, STAKES.indexOf(Math.max(...covered))) && ri.b === Math.max(...covered),
     { ri: ri ?? null });
   const sunwins = await join(a, roomOf(GID, TABLE));
   step('Sunwin\'s own room of the same table (gid 9\'s range): refused, "Phòng không tồn tại" — no room of this wire',
@@ -191,11 +211,11 @@ async function main() {
 
   // 3. Two join the 1,000 table.
   const joins = [await join(a, RID), await join(b, RID)];
-  const shownOk = (shown, id) => shown && shown.Mu === SEATS_ON_WIRE && shown.b === STAKE && Array.isArray(shown.ets) && shown.ets.length === GATES
+  const shownOk = (shown, id) => shown && shown.Mu === TABLE_SEATS && shown.b === STAKE && !('md5' in shown) && !('rs' in shown) && Array.isArray(shown.ets) && shown.ets.length === GATES
     && JSON.stringify(shown.coins) === JSON.stringify([1, 5, 10, 50, 100].map((k) => k * STAKE)) && shown.ps?.[0]?.uid === id
     && shown.ps[0].dn === names[id] && 'a' in shown.ps[0] && Array.isArray(shown.tr) && shown.tr.every(isBool)
     && Array.isArray(shown.trd) && shown.trd.length === shown.tr.length && (shown.gS !== BETTING || !('rsB' in shown));
-  step('two join the 1,000 table: [3,true,0,rid,""] each; 202 Mu 1001, b, seven ets, the five chips, its own row first with its name, tr booleans beside trd, no rsB while betting',
+  step('two join the 1,000 table: [3,true,0,rid,""] each; 202 Mu 9, b, no md5, seven ets, the five chips, its own row first with its name, tr booleans beside trd, no rsB while betting',
     joins.every((j, i) => j.answer?.[1] === true && j.answer[3] === RID && j.answer[4] === '' && shownOk(j.snapshot, ids[i])),
     { gS: joins.map((j) => j.snapshot?.gS ?? null), tTU: joins.map((j) => j.snapshot?.tTU ?? null), tr: joins[0].snapshot?.tr?.length ?? null });
 
@@ -326,14 +346,40 @@ async function main() {
     balanceOf(aId) === coins[0] - 3 * STAKE + aWon && balanceOf(bId) === coins[1] - STAKE && balanceOf(cId) === coins[2],
     { moved: ids.map((id, i) => balanceOf(id) - coins[i]) });
 
-  // The three leave.
-  const leaves = [];
-  for (const who of connected) {
+  // 7. MD5 at Hổ: the third leaves the table for Hổ and watches its next round.
+  const leave = async (who, rid) => {
     const at = who.card.frames.length;
-    who.card.send([4, 'Simms', RID]);
-    leaves.push((await who.card.next(answerOf(4), 10_000, at))?.[1]);
-  }
-  step('the three leave the room: [4,true] each', leaves.every((x) => x === true), { leaves });
+    who.card.send([4, 'Simms', rid]);
+    return (await who.card.next(answerOf(4), 10_000, at))?.[1];
+  };
+  const leftTable = await leave(c, RID);
+  const atTiger = await join(c, roomOf(BOOK, TIGER));
+  const tigerShown = atTiger.snapshot;
+  step('the third leaves the table for Hổ: [4,true], [3,true]; 202 Mu 1002, b 1,000, Tứ Linh\'s thirteen chips; md5 32 hex digits when a round is on, rs only with its bowl open',
+    leftTable === true && atTiger.answer?.[1] === true && tigerShown?.Mu === 1002 && tigerShown.b === HOUSE_STAKE
+      && JSON.stringify(tigerShown.coins) === JSON.stringify(HOUSE_CHIPS) && (!('md5' in tigerShown) || MD5.test(tigerShown.md5))
+      && (tigerShown.gS !== BETTING || !('rs' in tigerShown)) && (!('rs' in tigerShown) || 'rsB' in tigerShown),
+    { gS: tigerShown?.gS ?? null, md5: tigerShown?.md5 ?? null, rs: 'rs' in (tigerShown ?? {}) });
+  const tigerFrom = c.card.frames.length;
+  const tigerStart = await c.card.next(cmd(START), 40_000, tigerFrom);
+  const tigerMd5 = tigerStart?.[1]?.md5;
+  const tigerRound = MD5.test(tigerMd5 ?? '')
+    ? query(`SELECT id FROM game.xocdia_round WHERE game_id = ${BOOK} AND room = ${TIGER} AND md5 = '${tigerMd5}'`) : '';
+  const tigerFinish = (await c.card.next(cmd(FINISH), 40_000, c.card.frames.indexOf(tigerStart) + 1))?.[1];
+  const reveal = tigerFinish?.rsmd5 ?? '';
+  const tigerEnd = c.card.frames.findIndex((f, i) => i > c.card.frames.indexOf(tigerStart) && cmd(FINISH)(f));
+  const tigerLeaks = c.card.frames.slice(c.card.frames.indexOf(tigerStart) + 1, tigerEnd).map((f) => JSON.stringify(f))
+    .filter((text) => ['"rt"', '"rsB"', '"rsmd5"', '"rs"'].some((word) => text.includes(word)));
+  const laidReveal = tigerRound ? query(`SELECT format('%s-%s-%s-%s|%s', coin1, coin2, coin3, coin4, result_key) FROM game.xocdia_round WHERE id = ${tigerRound}`) : '';
+  const hashed = /^[01]-[01]-[01]-[01]\|[0-9A-Za-z]{32}$/.test(reveal) ? query(`SELECT md5('${reveal}')`) : '';
+  step('Hổ\'s next round: 904 md5 the round\'s in the database; nothing until the 907 carries rt, rs or rsmd5; 907 rsmd5 the round\'s coins and key, md5(rsmd5) the md5 told, its coins rt',
+    Boolean(tigerRound) && tigerLeaks.length === 0 && reveal === laidReveal && hashed === tigerMd5
+      && tigerFinish.rt === reveal.slice(0, 7).split('-').reduce((n, coin) => n + Number(coin), 0),
+    { md5: tigerMd5 ?? null, round: tigerRound || null, leaked: tigerLeaks.slice(0, 3), rsmd5: reveal || null, rt: tigerFinish?.rt ?? null });
+
+  // The three leave.
+  const leaves = [await leave(a, RID), await leave(b, RID), await leave(c, roomOf(BOOK, TIGER))];
+  step('the three leave their rooms: [4,true] each', leaves.every((x) => x === true), { leaves });
   for (const [, , who] of sockets) who.card.socket.close();
 }
 

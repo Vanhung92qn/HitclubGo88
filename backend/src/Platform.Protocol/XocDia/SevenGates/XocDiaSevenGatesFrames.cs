@@ -8,7 +8,8 @@ namespace Platform.Protocol.XocDia.SevenGates;
 /// reads it, each an Extension frame <c>[5, {cmd, …}]</c> with no gid (client sources as <see cref="XocDiaSevenGatesWire"/>'s).
 /// Every name is written out — no naming policy: <c>gS</c>, <c>rmT</c>, <c>Mu</c>, <c>tTU</c>, <c>rsB</c>, <c>tC</c> are
 /// case-exact. Where the client reads a card table's frame the same way — a table found (307, 308), a chat line (102), an error (1) —
-/// the frame is the card tables' own (<see cref="TableFrames"/>). Never sent (§0 item 8, §12): <c>md5</c>, <c>rs</c>, <c>rsmd5</c>,
+/// the frame is the card tables' own (<see cref="TableFrames"/>). The MD5 only at the rooms that show it (Hổ, Sư, Phụng; §4.1):
+/// <c>md5</c> in the 202 and the 904, <c>rs</c> in a 202 while the bowl is open, <c>rsmd5</c> in the 907. Never sent (§0 item 8, §12):
 /// <c>iJPG</c>, <c>iJP</c>, <c>jpa</c>, <c>jSRs</c>, <c>jPRId</c>, <c>ruc</c>, <c>ew[].wns</c>, 1105, 916, 917 — and no frame of a
 /// round carries its result before its 907.
 /// </summary>
@@ -16,23 +17,26 @@ public static class XocDiaSevenGatesFrames
 {
     /// <summary>
     /// QUICK_PLAY or CREATE_TABLE answered with a table (§2.2): the client joins <c>ri.rid</c> on the socket of <c>ri.sid</c> —
-    /// <paramref name="serverId"/>, the asking socket's own. <c>ri.gid</c> is the client's 9, a number; <c>ri.Mu</c> it does not read.
+    /// <paramref name="serverId"/>, the asking socket's own. <c>ri.gid</c> is the client's 9, a number; <c>ri.Mu</c>, the table's
+    /// <paramref name="seats"/>, it does not read.
     /// </summary>
-    public static JsonArray TableFound(long command, long roomId, long stake, long serverId)
+    public static JsonArray TableFound(long command, long roomId, long stake, long seats, long serverId)
     {
         if (command is not (TableWire.QuickPlay or TableWire.CreateTable))
         {
             throw new ArgumentOutOfRangeException(nameof(command), command, "A table is the answer to 307 or 308.");
         }
 
-        return TableFrames.TableFound(command, new TableTicket(roomId, serverId, XocDiaSevenGatesWire.GameId, Amount(stake), XocDiaSevenGatesWire.Seats));
+        return TableFrames.TableFound(command, new TableTicket(roomId, serverId, XocDiaSevenGatesWire.GameId, Amount(stake), Seats(seats)));
     }
 
     /// <summary>
     /// INGAME_JOIN_TABLE_INFOS (XDC:376-467), the table as one socket joins it — the first turn of its watch, after the join's answer
     /// (§4). 🔴 The client reads <c>coins</c>, <c>tr</c> and, while it counts, <c>ps</c> without a check: always sent, arrays.
     /// <list type="bullet">
-    /// <item><c>Mu</c> 1001 turns the "bàn chung" on (XDC:377).</item>
+    /// <item><c>Mu</c> the table's seats: 9 at a players' table, its nine places; 1001 to 1004 at a house room, the "bàn chung" (XDC:377).</item>
+    /// <item><c>md5</c> the newest round's, at a room that shows it — the client shows its MD5 box for a <c>md5</c> not empty, and counts
+    ///   it from this frame alone (XDC:377) —; <c>rs</c> what hashes to it, only with the bowl open (XDC:434; §4.1, §12).</item>
     /// <item><c>gS</c> and <c>rmT</c> (ms): betting, the client counts down from <c>rmT</c>; else it waits.</item>
     /// <item><c>ps</c> each person listed with <c>b</c>, what it holds IN ALL this round — <c>[]</c> between rounds.</item>
     /// <item><c>b</c> the table's stake (the closing popup's, XDC:402) and <c>tTU</c> everyone in the room (XDC:404-406).</item>
@@ -51,6 +55,11 @@ public static class XocDiaSevenGatesFrames
         if (table.Phase == XocDiaSevenGatesPhase.Betting && table.Opened is not null)
         {
             throw new ArgumentException("A round that takes bets has its bowl shut: no rsB while it counts (§12).", nameof(table));
+        }
+
+        if (table.Reveal is not null && (table.Opened is null || table.Md5 is null))
+        {
+            throw new ArgumentException("rs only with its round's md5 and its bowl open: never before the 907 (§12).", nameof(table));
         }
 
         var players = new JsonArray();
@@ -75,7 +84,7 @@ public static class XocDiaSevenGatesFrames
             ["ets"] = GateTotals(table.GateTotals),
             ["gS"] = Int((long)table.Phase),
             ["rmT"] = Int(table.RemainingMilliseconds),
-            ["Mu"] = Int(XocDiaSevenGatesWire.Seats),
+            ["Mu"] = Int(Seats(table.Seats)),
             ["ps"] = players,
             ["b"] = Int(Amount(table.Stake)),
             ["tTU"] = Int(table.People),
@@ -86,6 +95,16 @@ public static class XocDiaSevenGatesFrames
         if (table.Opened is { } opened)
         {
             payload["rsB"] = Int(WhiteCount(opened));
+        }
+
+        if (table.Md5 is { } md5)
+        {
+            payload["md5"] = Md5(md5);
+        }
+
+        if (table.Reveal is { } reveal)
+        {
+            payload["rs"] = Reveal(reveal);
         }
 
         return Extension(payload);
@@ -109,8 +128,21 @@ public static class XocDiaSevenGatesFrames
         return Extension(new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.PeopleChanged), ["ps"] = new JsonArray(), ["tTU"] = Int(people) });
     }
 
-    /// <summary>START_GAME (XDC:522-574): the client clears the chips, shakes the bowl 3.3 s and counts the bets down. Nothing else is read that is sent.</summary>
-    public static JsonArray StartGame() => Extension(new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.StartGame) });
+    /// <summary>
+    /// START_GAME (XDC:522-574): the client clears the chips, shakes the bowl 3.3 s and counts the bets down; <c>md5</c>, the round's,
+    /// at a room that shows it — the client writes it into its MD5 box (XDC:568), a box only a 202's <c>md5</c> shows. Nothing else is
+    /// read that is sent.
+    /// </summary>
+    public static JsonArray StartGame(string? md5 = null)
+    {
+        var payload = new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.StartGame) };
+        if (md5 is not null)
+        {
+            payload["md5"] = Md5(md5);
+        }
+
+        return Extension(payload);
+    }
 
     /// <summary>
     /// SELF_BET taken (XDC:866-884): <c>eid</c> the gate, <c>b</c> the chip just put down — added to the player's own on the gate —,
@@ -183,10 +215,11 @@ public static class XocDiaSevenGatesFrames
     /// <item><c>ps</c> — 🔴 always, the client reads its length unchecked — each player paid, found by 🔴 <c>uid</c>: its gold after the
     ///   settlement and <c>wm</c>, what the round gave it back, its stake included.</item>
     /// <item><c>ew</c> — always — every gate <c>rt</c> wins, bet on or not: the chips on a gate not listed fly to the house.</item>
+    /// <item><c>rsmd5</c> what hashes to the round's MD5 — the coins and the key —, at a room that shows it (XDC:1231-1233; §4.1).</item>
     /// </list>
     /// No <c>wns</c>, no 908.
     /// </summary>
-    public static JsonArray FinishGame(int whiteCount, IReadOnlyList<XocDiaSevenGatesPayee> payees, IReadOnlyList<int> winningGates)
+    public static JsonArray FinishGame(int whiteCount, IReadOnlyList<XocDiaSevenGatesPayee> payees, IReadOnlyList<int> winningGates, string? reveal = null)
     {
         ArgumentNullException.ThrowIfNull(payees);
         ArgumentNullException.ThrowIfNull(winningGates);
@@ -208,13 +241,19 @@ public static class XocDiaSevenGatesFrames
             gates.Add(new JsonObject { ["eid"] = Int(Gate(gate)) });
         }
 
-        return Extension(new JsonObject
+        var payload = new JsonObject
         {
             ["cmd"] = Int(XocDiaSevenGatesWire.FinishGame),
             ["rt"] = Int(WhiteCount(whiteCount)),
             ["ps"] = paid,
             ["ew"] = gates,
-        });
+        };
+        if (reveal is not null)
+        {
+            payload["rsmd5"] = Reveal(reveal);
+        }
+
+        return Extension(payload);
     }
 
     /// <summary>
@@ -319,6 +358,22 @@ public static class XocDiaSevenGatesFrames
 
         return list;
     }
+
+    private static long Seats(long seats) =>
+        seats == XocDiaSevenGatesWire.TableSeats
+        || (seats >= XocDiaSevenGatesWire.HouseSeats(XocDiaSevenGatesHouse.Dragon) && seats <= XocDiaSevenGatesWire.HouseSeats(XocDiaSevenGatesHouse.Phoenix))
+            ? seats
+            : throw new ArgumentOutOfRangeException(nameof(seats), seats, "Mu is a table's 9 or a house room's 1001 to 1004.");
+
+    // An MD5 as the family commits to it: 32 lowercase hex digits (Games.XocDia.Commitment.Md5Of).
+    private static string Md5(string md5) =>
+        md5.Length == 32 && md5.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'))
+            ? md5
+            : throw new ArgumentException("An MD5 is 32 lowercase hex digits.", nameof(md5));
+
+    // What hashes to it: never empty — the client shows an empty one as no result (XDC:434, :1231).
+    private static string Reveal(string reveal) =>
+        !string.IsNullOrEmpty(reveal) ? reveal : throw new ArgumentException("A reveal is the coins and the key.", nameof(reveal));
 
     private static int Gate(int gate) =>
         gate is >= 0 and < XocDiaSevenGatesWire.Gates ? gate : throw new ArgumentOutOfRangeException(nameof(gate), gate, "A gate is 0 to 6.");

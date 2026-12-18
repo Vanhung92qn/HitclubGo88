@@ -30,8 +30,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// The generation-B Xóc Đĩa (2009, seven gates; docs/cong/go88/HOP-DONG-XOC-DIA.md §18) end to end: the real game host of a Hitclub
 /// portal on an in-memory server and a database of its own, the card socket <c>/ws/card</c> with the <c>jwt</c> subprotocol in JSON
-/// text as the client opens it, the frames as the client reads them. The lobby lists the six tables under the client's gid 9 and
-/// rooms of 2009; a closed game refuses them, and a room of gid 9's range is none of this wire; a join is shown the table and its
+/// text as the client opens it, the frames as the client reads them. The lobby lists the ten rooms — six tables of nine seats, the
+/// four house rooms — under the client's gid 9 and rooms of 2009; a closed game refuses them, and a room of gid 9's range is none of this wire; a join is shown the table and its
 /// people; a round takes bets on the seven gates — one chip (900) and a rebet (909) —, pays them by uid (907) and to the coin in the
 /// database, the ledger unmoved in all; a rebet the gold cannot cover whole writes no gate; closing the game tells the seated 910.
 /// The coins are the admin's set-cầu (sign-up closed, the lab gate), so the payouts are known before the round closes.
@@ -87,16 +87,17 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         var second = await host.SignUpAsync("xdseven03", "xdsevenshow3");
         await using var a = await host.CardAsync(first);
 
-        // 300: the six tables, each a row of the client's gid 9 and a room of 2009, the "bàn chung" (Mu 1001).
+        // 300: the ten rooms, each a row of the client's gid 9 and a room of 2009: the six tables of nine seats, their least money ten
+        // times the stake; the four house rooms, the client's "bàn chung", no least money (the rows the client paints, Rooms.cs).
         await a.SendAsync(Lobby(TableWire.TableList, new JsonObject()));
         var rows = (await a.NextAsync(TableWire.TableList))["rs"]!.AsArray();
-        Assert.Equal(6, rows.Count);
-        for (var table = 0; table < rows.Count; table++)
+        Assert.Equal(XocDiaSevenGatesWire.Rooms, rows.Count);
+        for (var table = 0; table < XocDiaSevenGatesWire.FirstHouseRoom; table++)
         {
             var row = rows[table]!;
             var stake = Short.Of(table).Stake;
             Assert.Equal(
-                ((long)ClientGid, Room(table), stake, (long)XocDiaSevenGatesWire.Seats, stake, false),
+                ((long)ClientGid, Room(table), stake, XocDiaSevenGatesWire.TableSeats, 10 * stake, false),
                 ((long)row["gid"]!, (long)row["rid"]!, (long)row["b"]!, (long)row["Mu"]!, (long)row["mM"]!, (bool)row["hpwd"]!));
         }
 
@@ -106,13 +107,18 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         Assert.Equal((Room(5), (long)ClientGid, Short.Of(5).Stake), ((long)quick["rid"]!, (long)quick["gid"]!, (long)quick["b"]!));
         await a.SendAsync(Lobby(TableWire.CreateTable, new JsonObject { ["b"] = Short.Of(0).Stake, ["Mu"] = 9, ["pwd"] = "", ["iJ"] = true }));
         Assert.Equal(Room(0), (long)(await a.NextAsync(TableWire.CreateTable))["ri"]!["rid"]!);
+        // 1,000 is the house rooms' stake too: the answer is the table of 1,000, never a house room.
+        await a.SendAsync(Lobby(TableWire.CreateTable, new JsonObject { ["b"] = 1_000, ["Mu"] = 9, ["pwd"] = "", ["iJ"] = true }));
+        var created = (await a.NextAsync(TableWire.CreateTable))["ri"]!;
+        Assert.Equal((Room(1), XocDiaSevenGatesWire.TableSeats), ((long)created["rid"]!, (long)created["Mu"]!));
         await a.SendAsync(Lobby(TableWire.CreateTable, new JsonObject { ["b"] = 2_000, ["Mu"] = 50, ["pwd"] = "", ["iJ"] = true }));
         Assert.Equal(TableWords.StakeNotOpen, (string)(await a.NextAsync(TableWire.CreateTable))["mgs"]!);
 
         // The join: the table's 202 — seven gates, the table's chips, its stake, the player first in its list with its name and avatar.
         var room = Room(1);
         var shown = await a.JoinAsync(room);
-        Assert.Equal((XocDiaSevenGatesWire.Seats, 1_000L, 1L), ((long)shown["Mu"]!, (long)shown["b"]!, (long)shown["tTU"]!));
+        Assert.Equal((XocDiaSevenGatesWire.TableSeats, 1_000L, 1L), ((long)shown["Mu"]!, (long)shown["b"]!, (long)shown["tTU"]!));
+        Assert.Null(shown["md5"]);
         Assert.Equal(XocDiaSevenGatesWire.Gates, shown["ets"]!.AsArray().Count);
         Assert.Equal([1_000L, 5_000, 10_000, 50_000, 100_000], shown["coins"]!.AsArray().Select(chip => (long)chip!));
         var self = shown["ps"]![0]!;
@@ -276,7 +282,8 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         await using var host = await HostAsync(open: true, grant: 3_000);
         var player = await host.SignUpAsync("xdseven08", "xdsevenshow8");
         await using var client = await host.CardAsync(player);
-        var room = Room(1);
+        // The table of 100: its least money, 1,000, is what 3,000 covers (the table of 1,000 asks 10,000).
+        var room = Room(0);
         await client.JoinAsync(room);
         await client.NextAsync(XocDiaSevenGatesWire.StartGame, within: TimeSpan.FromSeconds(20));
         await Task.Delay(Short.Schedule.Shaking + TimeSpan.FromMilliseconds(300), Ct);

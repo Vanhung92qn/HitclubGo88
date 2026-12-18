@@ -11,34 +11,47 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// stake, around 200 ×; a seated guest clicking about 3 × the stake, 50 × at the most;
 /// the crowd's money at the lock about 150 × the stake on Chẵn and on Lẻ, 12 × on each long-odds gate, at the peak. A click and
 /// the crowd's money are whole stakes — the table's chips are 1 / 5 / 10 / 50 / 100 × it (<see cref="XocDiaSevenGatesOptions"/>) — a
-/// guest's money tenths of it.
+/// guest's money tenths of it. The four house rooms (rooms 6 to 9) have no guest yet: their numbers come with their bots (step D of
+/// the plan of 2026-12-18, the owner's peaks), which also take the guests from the six players' tables.
 /// </summary>
 internal static class XocDiaSevenGatesVirtualShape
 {
-    /// <summary>The guests of each table at the evening peak, seated or standing, regulars included: 100, 1K, 5K, 10K, 50K, 100K.</summary>
-    public static IReadOnlyList<int> GuestsAtPeakByTable { get; } = [40, 36, 32, 28, 25, 22];
+    /// <summary>
+    /// The guests of each room at the evening peak, seated or standing, regulars included: the tables of 100, 1K, 5K, 10K, 50K, 100K,
+    /// then the house rooms Long, Hổ, Sư, Phụng — none yet.
+    /// </summary>
+    public static IReadOnlyList<int> GuestsAtPeakByTable { get; } = [40, 36, 32, 28, 25, 22, 0, 0, 0, 0];
 
-    /// <summary>Each table's regulars: as many at any hour, whatever its audience.</summary>
+    /// <summary>Each players' table's regulars: as many at any hour, whatever its audience.</summary>
     public const int RegularsPerTable = 20;
+
+    /// <summary>A room's regulars: a players' table's <see cref="RegularsPerTable"/>, a house room none yet.</summary>
+    public static int RegularsOf(int table) => table < XocDiaSevenGatesWire.FirstHouseRoom ? RegularsPerTable : 0;
 
     /// <summary>The game's guests at the peak: what <c>Crowd:Uses:&lt;gid&gt;</c>, its seats and its guests together, is sized for.</summary>
     public static int GuestsAtPeak => GuestsAtPeakByTable.Sum();
 
     /// <summary>The game's seat names, as many at any hour: what <c>Crowd:Uses:&lt;gid&gt;:Seats:Size</c> is set to.</summary>
-    public static int SeatNames => RegularsPerTable * XocDiaSevenGatesWire.Stakes.Length;
+    public static int SeatNames => Enumerable.Range(0, XocDiaSevenGatesWire.Rooms).Sum(RegularsOf);
 
     /// <summary>The game's standing guests at the peak: what <c>Crowd:Uses:&lt;gid&gt;:Guests:Size</c> is set to.</summary>
-    public static int StandingAtPeak => Enumerable.Range(0, XocDiaSevenGatesWire.Stakes.Length).Sum(StandingAtPeakOf);
+    public static int StandingAtPeak => Enumerable.Range(0, XocDiaSevenGatesWire.Rooms).Sum(StandingAtPeakOf);
 
-    /// <summary>A table's standing guests at the peak: its guests less its regulars.</summary>
-    public static int StandingAtPeakOf(int table) => Math.Max(0, GuestsAtPeakByTable[table] - RegularsPerTable);
+    /// <summary>A room's standing guests at the peak: its guests less its regulars.</summary>
+    public static int StandingAtPeakOf(int table) => Math.Max(0, GuestsAtPeakByTable[table] - RegularsOf(table));
 
-    /// <summary>The numbers of table <paramref name="table"/> (0 the 100 table … 5 the 100K table), from its stake.</summary>
-    public static XocDiaRoomShape Of(int table)
+    /// <summary>A room's stake: a table's own, a house room's <see cref="XocDiaSevenGatesWire.HouseStake"/>.</summary>
+    public static long StakeOf(int table)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(table);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(table, XocDiaSevenGatesWire.Stakes.Length);
-        var stake = XocDiaSevenGatesWire.Stakes[table];
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(table, XocDiaSevenGatesWire.Rooms);
+        return table < XocDiaSevenGatesWire.FirstHouseRoom ? XocDiaSevenGatesWire.Stakes[table] : XocDiaSevenGatesWire.HouseStake;
+    }
+
+    /// <summary>The numbers of room <paramref name="table"/> (0 the 100 table … 5 the 100K table, 6 Long … 9 Phụng), from its stake.</summary>
+    public static XocDiaRoomShape Of(int table)
+    {
+        var stake = StakeOf(table);
         var guests = GuestsAtPeakByTable[table];
         return new XocDiaRoomShape(
             GuestsAtPeak: guests,
