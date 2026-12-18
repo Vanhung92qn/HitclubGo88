@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-18 — Xóc Đĩa 2009, gói 2: khách ảo ở bốn phòng nhà cái (đỉnh Long 18, Hổ 10, Sư 12, Phụng 567), núm ở DB, chat theo câu client (V802)
+
+- **Việc gì** (phiếu Xóc Đĩa 18/12 của chủ, bước D; lead duyệt; làn Xóc Đĩa 2009, nhánh `game/xocdia2009-rooms`): khách ảo CHỈ ở bốn phòng
+  nhà cái, sáu bàn 9 ghế không có khách (như Hitclub). Đỉnh theo số chủ đếm trên Hitclub: Long 18, Hổ 10, Sư 12, Phụng 567. Núm ở bản
+  cài đặt bot (trang "Bot & bàn ảo"), không ở compose: compose chỉ còn công tắc chính `XocDia__SevenGates__Bots__Enabled`; ba khoá cũ
+  `XocDia:SevenGates:Virtual:*` bỏ.
+- **Tệp chính:** `XocDiaSevenGatesVirtualShape.cs` (đỉnh từng phòng, 8 khách quen mỗi phòng, dáng Phụng = Hoàng Kim Long, phòng nhỏ =
+  phòng nhỏ Tứ Linh), `XocDiaSevenGatesHosting.cs` (công tắc chính, chat đọc núm DB), `XocDiaSevenGatesBotChatter.cs` (lời mới),
+  `CrowdDay.cs` (`SeedPeak` 2009), `Bots.tsx` (tên 2009), V802 + EF `20261225100200`, `deploy/scripts/xocdia2009-bots-before.sql`,
+  `compose.portal.yml`; bài `XocDiaSevenGatesBotSettingsMigrationTests` (PG) + sửa các bài bàn ảo, chat, cổng.
+- **Nghiệp vụ:** dòng 2009 của bản cài đặt bot: "Ghế" 32 tên / 10 phút (8 khách quen mỗi phòng, có mặt mọi giờ), "Khách" 575 / 15 phút
+  lúc đông (co theo ngày chung), khán giả 100, 92 % cược, chat 600 câu/giờ mỗi phòng, 20 ‰ biểu cảm; `history_lines` để trống (chỉ
+  bàn cc30 đọc), không tip, không top.
+  Tiền khách [ĐỀ XUẤT như Tứ Linh]: phòng nhỏ 1–20 tr (trung vị 4 tr), Phụng 5–200 tr (trung vị 50 tr). Chỉ hiển thị: 0 dòng DB, 0
+  bút toán. Chat: 17/18 câu nhanh của client (XDC:1463-1465) + lời gọi cửa; biểu cảm `":1"`…`":12"` (chuỗi nút biểu cảm của client đời
+  B; bản cũ gửi `emo_N` của Sunwin — client đời B không vẽ).
+- 🔴 **Σ tên vượt 0,5 — cách A của lead:** bản đang áp (sau V773) đã dùng 0,4818 tên cho ghế + khách; 2009 cần 0,0336 ⇒ 0,5153 > 0,5
+  (`CrowdUses.MostPlaced`) ⇒ mọi host sẽ từ chối CẢ bản (Tài Xỉu MD5 và mọi game khác mất núm mới). Lead chọn A: V802 chép bản đang áp,
+  dòng 9 và 14 (Xóc Đĩa Sunwin, repo này không chạy — `XocDiaSevenGatesModule.cs:11`) về 0 ghế 0 khách (−0,0625) ⇒ 0,4528. Hai dòng vẫn
+  còn. Cái giá: tên của mọi gid > 9 dời một lần (dần trong 20 phút), chỉ hiển thị. V802 tự tính Σ như host và **dừng migrator** (không
+  tạo bản, không đổi gì) nếu vượt 0,5, thay vì tạo một bản mọi host từ chối. Bản đang áp đã có dòng 2009 ⇒ không tạo, NOTICE.
+- **Kiểm trước deploy** (lead chạy trên từng cổng): `psql -x -f deploy/scripts/xocdia2009-bots-before.sql` ⇒ `placed_now`, `freed_9_14`,
+  `added_2009`, `placed_after`, `verdict` go / STOP / none. Trên hai DB e2e (`genb_go88_e2e`, `genb_hitclub_e2e`, bản 7, reserve 25.000):
+  0,4818 / 0,0625 / 0,0336 / 0,4528 / go. Sau deploy: `game.bot_settings_host` mỗi gamehost `applied_version` = bản của V802,
+  `refused` rỗng.
+- **Ghế trống:** phòng của một tên rút theo tỉ lệ ⇒ số khách quen một phòng dao động quanh 8: Hổ lúc đông ~22 % số ván có ≥ 1 ghế trống,
+  lúc vắng nhất ~37 %. Chủ giữ số đỉnh (lead 18/12); muốn ít ghế trống hơn thì tăng "Ghế" của dòng 2009 trên trang "Bot & bàn ảo" (32 →
+  48 ⇒ ~12 khách quen mỗi phòng; +0,0013 Σ).
+- **Kiểm:** `XocDiaSevenGatesBotSettingsMigrationTests` (PG, bốn bài trên DB có bản đủ dạng, `MigrateThroughAsync`): bản V802 có dòng 2009
+  đúng từng núm, 9/14 về 0 và giữ mọi núm khác, mọi game khác y bản đang áp, bản bị huỷ không phải bản được chép, qua mọi luật của host;
+  số của bản kiểm trước deploy = số host tính (4 chữ số); giữ 9/14 ⇒ V802 dừng "0.5153" và bản đó bị host từ chối (luật MostPlaced) —
+  điều kiện 3 của lead; reserve 20.000 ⇒ STOP / 0,5661, migrator dừng, không bản; bản đang áp đã có 2009 ⇒ none + NOTICE. Bàn ảo: chỉ
+  2009, chỉ phòng nhà cái, đỉnh và lúc vắng đúng số (7 ngày × 12 ván), dải tiền, không người đứng giàu hơn ghế, bội 1.000;
+  `XocDiaSevenGatesGatewayTests.Virtual` (PG, dây): khách ở Long, 0 ở sáu bàn, 0 dòng DB, chat ở Phụng. `BotSettingsDatabaseTests`: bài
+  Tài Xỉu MD5 hết giả định V773 là bản cuối (tìm bản V771/V773 theo nội dung).
+- **Đột biến** (ghi tệp đột biến mới, build, chạy; khôi phục bằng ghi tệp mới):
+  - V802 chép 9/14 nguyên (chốt Σ vẫn trừ 9/14) ⇒ 3 đỏ: `BotSettingsDatabaseTests` (bản phạm luật), bài V802 chính, bài "giữ 9/14".
+  - Bỏ phần đặt 0 của 9/14 ở cả ba chỗ ⇒ V802 dừng migrator "0.5153" ⇒ 8/8 đỏ (DB mẫu không migrate được).
+  - Bỏ đặt 0 VÀ bỏ chốt Σ ⇒ bản 0,5153 được tạo ⇒ host từ chối: `BotSettingsDatabaseTests` "mọi bản qua mọi luật" đỏ + 3 bài V802
+    (điều kiện 3 của lead).
+  - Bỏ `SeedPeak` 2009 ⇒ bản bị từ chối (khách cho game không có đỉnh) ⇒ 3 đỏ.
+  - Bản kiểm trước deploy quên trừ 9/14 ⇒ 2 đỏ (số khác số host tính; STOP sai số).
+  - Công tắc chính bị bỏ qua (luôn bật) ⇒ lúc đầu XANH — không bài nào ghim ⇒ thêm bài
+    `The_virtual_table_is_on_by_its_master_switch_alone_and_off_unless_it_is_set` (PG) ⇒ đỏ.
+  - `compose.portal.yml`: công tắc 2009 `"false"` / thêm núm `XocDia__SevenGates__ChatPerMinute` ⇒ `DeployConsistencyTests` đỏ (chốt mới:
+    lớp phủ của cổng cũng không có núm bot, công tắc 2009 bật).
+- **Cạm bẫy:** `reserve` là cột `integer`; biến plpgsql trùng tên cột ⇒ đặt `standing_reserve`. Tổng 0,5154 trong đề xuất là cộng số đã
+  làm tròn; số đúng 0,5153. Mốc EF `20261225100200` đứng trước `20261226100000_CardBotsGenerationB` (đã live): EF vẫn áp mốc thiếu; V802
+  tính số bản lúc chạy nên thứ tự không đổi gì.
+- **Còn lại:** gói 3 (hũ Phụng: gửi lead đề xuất phân suất có số trước khi viết mã; hai câu hũ của client vào chat lúc đó).
+
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C3a: nút "Nhiệm vụ" mở được (ba lời gọi `/api/quest/*`, chưa có nhiệm vụ) và tab "Sự kiện" không ném lỗi
 
 - **Việc gì:** chủ báo nút "Nhiệm vụ" của Hitclub/Go88 hiện "Không thể kết nối đến máy chủ !". Nguyên nhân: profile không gửi `quest` ⇒ URL

@@ -381,6 +381,9 @@ Tới bước 4, bot mặt (5% số tên, cá mập ×100) vẫn chạy như hô
 | Chat bot | có (công tắc) | có (công tắc) | có (công tắc; chỉ 8 người trong danh sách) | bot mặt → tên kind 3 (bước 4) |
 | Hũ | không | không (bản 1) | không (bản 1) | không |
 
+Xóc Đĩa đời B 2009 (Hitclub, Go88; 18/12): khách chỉ ở bốn phòng nhà cái, lúc đông Long 18 · Hổ 10 · Sư 12 · Phụng 567, mỗi phòng 8 khách
+quen; tiền phòng nhỏ như Xóc Đĩa 14 phòng nhỏ, Phụng như Long (Hoàng Kim Long); chi tiết `cong/go88/HOP-DONG-XOC-DIA.md` §4.2.
+
 ## 5. Hiện trạng và việc phải sửa
 
 | Game | Lệch đích | Việc | Ai |

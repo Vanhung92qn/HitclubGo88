@@ -259,9 +259,9 @@ bản cài đặt; "giữ" = bảng hiện có.
 
 | gid | Game | Bot hiển thị (kind 3) → sống | Bot ví / khác (giữ) |
 |---|---|---|---|
-| 9 | Xóc Đĩa thường | G 120/5 · K 63/4 · % 92 (ghế) · C 20/phút | |
+| 9 | Xóc Đĩa thường | G 120/5 · K 63/4 · % 92 (ghế) · C 20/phút — từ V802 (18/12): G 0 · K 0, repo này không chạy gid 9 | |
 | 12 · 16 | Bầu Cua thường · Lộc Thú | G 14/14 · K 90/6,4 · % 57 · C 15/giờ · ★ (16: 20, 15–40 tr) | |
-| 14 | Xóc Đĩa Tứ Linh | G 74/5 · K 91/4 · A 1.000 · % 92 · C · ★ 120 (200–500 tr; Hoàng Kim Long 3–8 tỷ) | |
+| 14 | Xóc Đĩa Tứ Linh | G 74/5 · K 91/4 · A 1.000 · % 92 · C · ★ 120 (200–500 tr; Hoàng Kim Long 3–8 tỷ) — từ V802 (18/12): G 0 · K 0, repo này không chạy gid 14 | |
 | 100 | Tài Xỉu | — (dùng tên trống) | đám đông quỹ `crowd_settings` (§14 Q4) |
 | 302 · 303 | Lô Đề · Lô Đề Nhanh | K 40/15 · 60/15 (người trong phòng chat) · C 10/phút · ★ 20 (300 tr–1 tỷ) | |
 | 305 | Tài Xỉu Live | Q 150/20 · K 500/15 · % 90 · C + T · ★ 20 (200–800 tr) | |
@@ -273,6 +273,7 @@ bản cài đặt; "giữ" = bảng hiện có.
 | 501 · 506 · 508 | Sun Rồng · Aviator · Kỳ Lân | Q 12/15 · 14/14 · 12/15 · K 70/6 · 90/6,4 · 70/6 · % 55/60/55 · C · ★ (20–80 tr) | |
 | 507 | Rồng Hổ | G 11/14 · K 90/6,4 · % 57 · C · ★ (15–40 tr) | |
 | 2100 | Tài Xỉu MD5 (đời B; V771, Phiếu B M2 17/12; V773, Phiếu B M4 18/12) | K 2.000/20 (V771: 150/15) · N 20 · % 90 · C 900/giờ · ★ (200–800 tr; trên Api, từ ngày sau V773) (khách chỉ hiển thị, không tiền; `HOP-DONG-TAI-XIU-MD5.md` §8, §13) | |
+| 2009 | Xóc Đĩa đời B (bốn phòng nhà cái; V802, phiếu 18/12 bước D) | Q 32/10 (8 mỗi phòng) · K 575/15 · A 100 · % 92 · C 600/giờ, 20 ‰ biểu cảm · không tip, không ★ (chỉ hiển thị, 0 dòng DB; `cong/go88/HOP-DONG-XOC-DIA.md` §4.2) | |
 | 1 2 4 5 6 7 8 | Game bài | | `card_bot_settings` (`list_peak`, `bots_per_table`…) |
 | 426 · 402 · 408 | Poker AOF · Cờ Úp · Chắn | | `poker_bot_settings` · `coup_bot_settings` · `chan_settings.bots` |
 | 199 202 219 204 205 217 218 | Slot | | bot quay hũ `slot_bots` · bảng ảo `slot_virtual_board` |
@@ -415,6 +416,9 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
 - `CrowdNames` xếp chỗ theo gid ⇒ mỗi game mới làm tên của **mọi gid lớn hơn** dời một lần (dần trong 20 phút): 313/325 đứng trước
   320–329; 328 trước 329; 435 trước 501–508. Bình thường — báo chủ.
 - Luật Σ ghế + khách ≤ 0,5 (`CrowdUses.cs:235`): bản gieo 0,358; một trang C5 200 khách / 15 phút = +0,0108; bốn game mới ≈ 0,401.
+  Sau V773 (Tài Xỉu MD5 2.000 khách): 0,4818. V802 (Xóc Đĩa 2009, 18/12) cần 0,0336 ⇒ 0,5153 nếu giữ nguyên ⇒ cách A của lead: dòng 9 và
+  14 (Sunwin, repo này không chạy) về 0 ghế 0 khách (−0,0625) ⇒ 0,4528. V802 tự tính tổng này và DỪNG migrator (không tạo bản) nếu vượt
+  0,5; kiểm trước deploy: `deploy/scripts/xocdia2009-bots-before.sql`. Game mới sau đây còn ~0,047.
 - Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
   đó — chỉ hiển thị, chấp nhận.
 

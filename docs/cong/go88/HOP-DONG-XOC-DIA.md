@@ -253,6 +253,26 @@ xử lý khung (`HOP-DONG-BAN-CHOI` §1): ô đọc không kiểm mà thiếu th
   vào lúc bát mở: `md5`, `rs`, `rsB` ở Hổ, không ở Long. `XocDiaSevenGatesFramesTests`: `rs` chỉ khi bát mở. e2e `xocdia-wire` bước 7: một ván
   ở Hổ qua host thật. Đột biến: `Md5Shown` ở Long ⇒ đỏ; `rs` lúc cược (người kể) ⇒ đỏ ở chốt khung; bỏ cả chốt khung ⇒ đỏ ở bài dây.
 
+### 4.2 Khách ảo ở bốn phòng nhà cái (gói 2, chủ 18/12; lead duyệt, cách A)
+
+- **Chỉ bốn phòng nhà cái** có khách ảo; sáu bàn 9 ghế chỉ có người thật (như Hitclub: bàn 0/9, 1/9). Khách là tên kind 3 của dòng 2009
+  trong bản cài đặt bot (trang "Bot & bàn ảo", `../../THIET-KE-QUAN-LY-BOT.md` §11, §16; V802), **chỉ hiển thị**: tiền ảo trong RAM, cược
+  ảo vào `ets` / `901` / `ps[].b`, trả ảo trong `907`; **0 dòng DB, 0 bút toán** (`XocDiaSevenGatesGatewayTests.Virtual`: sau một ván
+  có khách cược, `game.xocdia_round_player` và sổ cái không có dòng nào của khách).
+- Người lúc đông (đỉnh của ngày chung), số chủ đếm trên danh sách Hitclub: **Long 18, Hổ 10, Sư 12, Phụng 567**
+  (`XocDiaSevenGatesVirtualShape.GuestsAtPeakByTable`). Mỗi phòng có **8 khách quen** (chỗ "Ghế" của dòng: 32 tên, ở 10 phút), có mặt
+  mọi giờ; còn lại là khách đứng (chỗ "Khách": 575 lúc đông, ở 15 phút, co theo ngày chung). Tổng 607 lúc đông. `tTU`, `uC` của dòng
+  sảnh và `915` đếm cả khách.
+- Tiền [ĐỀ XUẤT, như Tứ Linh]: Long, Hổ, Sư là phòng nhỏ của Tứ Linh: khách 1–20 tr, trung vị 4 tr, ghế ≥ 1 tr; Phụng là phòng Hoàng
+  Kim Long: khách 5–200 tr, trung vị 50 tr, ghế ≥ 100 tr. Khách đứng không bao giờ giàu hơn khách ngồi ghế (sàn cược ghế,
+  `../../THIET-KE-BOT-CHUNG.md` §3.1). Tiền khách là bội 100; mỗi lần bấm và tiền đám đông là bội 1.000 (phỉnh phòng nhà cái, §13).
+- **Ghế trống**: phòng của một tên rút theo tỉ lệ (`XocDiaGuests.At`) ⇒ số khách quen của một phòng dao động quanh 8. Ở Hổ: lúc đông
+  (10 người) khoảng **22%** số ván có ít nhất một ghế trống; lúc vắng nhất (8 khách quen, dưới 1 người đứng) khoảng **37%**. Muốn ít ghế
+  trống hơn: tăng "Ghế" của dòng 2009 trên trang "Bot & bàn ảo" (vd. 32 → 48 ⇒ ~12 khách quen mỗi phòng), mọi phòng cùng tăng; bản
+  mới qua luật Σ ≤ 0,5 như mọi lần lưu. Chủ giữ số đỉnh của mình (lead 18/12).
+- Công tắc chính: `XocDia__SevenGates__Bots__Enabled` trong compose (`XocDiaSevenGatesHosting.BotsEnabledKey`), mặc định tắt; mọi núm
+  khác (cỡ, chat, % khách cược) ở bản cài đặt bot. Ba khoá cũ `XocDia:SevenGates:Virtual:*` bỏ.
+
 ## 5. `904` — mở ván
 
 `startGame` (XDC:522-574): xoá phỉnh, hoạt cảnh lắc 0,3 + 2,8 + 0,2 = **3,3 s** (:532-536), rồi đếm cược `timeForBetting`
@@ -347,6 +367,13 @@ ra), `206` gộp vào/ra (+ `tTU`, GC:239-254), `205` tiền, `310` / `317` số
 - Chat: client nâng ngưỡng chặn số trong chat lên 99 chữ số cho Xóc Đĩa (XDC:193-198); bàn chung chặn chat khi `gold < minGoldToChat`
   (mặc định 20.000, GCM:261) (XDC:1567-1569). Câu nhanh có sẵn ở client (XDC:1463-1465).
 - Đời B không có nhánh `1105` (XDC:199-238) ⇒ không gửi `ruc` / `1105`.
+- Chat của khách ảo (gói 2, chỉ ở bốn phòng nhà cái, §4.2; `XocDiaSevenGatesBotChatter`): người nói là khách đang ngồi ghế; nhịp và
+  công tắc theo dòng 2009 của bản cài đặt bot (600 câu/giờ mỗi phòng, 20 ‰ biểu cảm, nói cả khi không ai xem). Câu của khách không ghi
+  DB. Núm `history_lines` để trống: chỉ bàn cc30 đọc nó (`Cc30ChatKept.cs:62`). Lời: 17 trong 18 câu nhanh của client (XDC:1463-1465;
+  trừ "Chẵn ơi, em ở đâu!") + lời gọi cửa vừa cược ("Chẵn đi ae", "Lẻ đi ae", "4 đỏ!", "Sấp đôi!", "3 trắng 1 đỏ"…). Biểu cảm là `":1"` … `":12"` — đúng chuỗi nút biểu cảm trong phòng gửi (prefab
+  `ChatInGamePopup` → `ChatEmoItem.onClickThis`; `checkAndShowEmo` chạy hoạt cảnh N của spine `Emotion`): thắng 6, 8, 9, 11, 12 (cười,
+  kính râm); thua 1, 5, 10 (năn nỉ, kéo khoá miệng, khóc); đang nghĩ 3, 4, 7; vu vơ 2, 6, 7, 12. Hai câu hũ của client (khi `nodeHu`
+  bật) để gói 3.
 
 ## 12. Không lộ
 
@@ -510,5 +537,7 @@ Bàn game bài):
   (Go88 `41bdc9a86`, Hitclub `a4589828e`) và trên bản ứng viên (Go88 `b29a73f3`, Hitclub `1412-du-phong`); đối soát của worker sạch;
   công tắc đóng lại như lúc vào.
 - VX-1, VX-2: làn Client đã vá 14/12 (`VA-CLIENT.md` của hai cổng).
-- **Chưa làm**: e2e qua giao diện client thật (XC4) — chủ tự thử sau deploy. Bàn ảo, khách và chat khách của 2009 TẮT (khoá
-  `XocDia:SevenGates:Virtual:*`): bật cần đường khách riêng (`CrowdDay`) và lời cho Sấp Đôi.
+- Gói 2 phiếu 18/12 (bước D): khách ảo và chat khách ở bốn phòng nhà cái (§4.2, §11); V802 thêm dòng 2009 vào bản cài đặt bot, dòng
+  9 và 14 về 0 ghế 0 khách (cách A của lead: Σ 0,4818 → 0,4528; giữ 9 và 14 thì 0,5153 > 0,5 ⇒ mọi host từ chối cả bản). Kiểm trước
+  deploy trên từng cổng: `deploy/scripts/xocdia2009-bots-before.sql`.
+- **Chưa làm**: e2e qua giao diện client thật (XC4) — chủ tự thử sau deploy. Hũ Phụng (gói 3).
