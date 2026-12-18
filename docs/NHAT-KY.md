@@ -101,6 +101,68 @@ Mục mới nhất ở trên cùng.
 - **Kiểm sau deploy:** `curl -s -X POST https://<cổng>/api/quest/count` không `X-TOKEN` ⇒ `{"status":"FAIL","code":401,…}`; lead chạy
   `promo-budget-fund` với số chủ chọn (in `budget_after` khớp); đối soát sạch (3 phép mới 0 vi phạm).
 
+## 2026-12-18 — Bot Tiến Lên 2001/3001: não đánh luật của bàn, bot ngồi bàn Đếm Lá và Miền Nam của Hitclub/Go88 (V765) — làn Catte + Cào Rùa, nhánh `bots/genb-tienlen`
+
+- **Việc gì:** gói sau của "bot bài đời B". Trước gói này bot Tiến Lên chỉ chơi Sunwin 1, vì não dùng luật riêng (`BrainRules`, số của
+  LightBombs). Lead duyệt plan T1–T8 và chốt:
+  - Q1 = A: 3001 dùng não ghế với luật thật (`Round` đi tới khi đủ hạng, có cóng và ghế ra; quyết toán bằng `TienLenSettlement`).
+    3001 không có Siêu cao thủ ⇒ "nhả" / "thắng" ở 3001 chỉ qua chia bài (`give` / `win_deals`). Dạy `SightSearch` "đủ hạng" là gói
+    riêng, chỉ khi chủ dự án muốn.
+  - Q2: bật ngay (`enabled = true`, như V764), `list_peak` 40; 320 + 80 = 400 < 405.
+  - Q3: gid 1 đi qua luật LightBombs, phải chứng minh không đổi một nước; còn một đường duy nhất ⇒ xoá `BrainRules`.
+  - Q4: V765 + EF `20261226101000_CardBotsTienLen`.
+- **Commit** (sau khi rebase lên `fe718e444`):
+  - `d74ed0cc1`: ghim quyết định gid 1 trước khi đổi (`LightBombsBrainDecisionsTests`).
+  - `d41aee0d6` (T1–T3): mọi não nhận luật của bàn; `SightSearch` theo giá và chặt chồng của bàn; Cao thủ chơi `Round` thật.
+  - `24e77a0f5` (T4): bàn thật đời B 2001 và 3001.
+  - `b6b187efe` (T5): V765 + trang admin.
+  - `077fc0866` (T6): golden Composition.
+  - `5eead56fd` (T7): e2e `cardsbots` gid 1 và 11.
+  - T8: tài liệu (commit này).
+- **Nghiệp vụ đổi:**
+  - `TienLenBotGame(gid)` mỗi bản một (1, 2001, 3001), đăng ký trong `CardTableModules`. Mọi não nhận `TienLenVariants.Of(gid).OtherRounds`.
+  - Luật "được dẫn bộ này không" nằm một chỗ: `TienLenRules.MayLead` (3001 cấm dẫn bốn đôi thông). `Round` và `HandAnalysis` cùng hỏi nó.
+  - Cao thủ: ván mẫu chạy `Round` thật (hạng, cóng, `FirstPlacePlay`), quyết toán bằng `TienLenSettlement` của bản. Cược tính bằng
+    nửa đơn vị (stake 2) để gid 1 giữ đúng từng quyết định. 3001 lấy mẫu 64 cách chia (`PlacesDeals`); 1 và 2001 giữ 16.
+  - Siêu cao thủ (`SightSearch`): giá chặt theo luật của bàn. Chặt chồng `LastChopper` mang chuỗi (`TableSight.OnTableChain`). Chỉ
+    chơi bàn trả theo số lá (`SuperExpertBrain.Plays`): 1 và 2001.
+  - Bộ đọc khung `TienLenBotPlayer`: tin `nR`; đọc `gS` 4 và `re` true của dây đời B; ghi các hạng đã có và chuỗi chặt.
+  - V765: dòng `game.card_bot_settings` BẬT cho 2001 và 3001, `bots_per_table` 3 (bàn 4 − 1), `ON CONFLICT DO NOTHING`.
+  - Trang "Bot game bài": thêm 2001 "Tiến Lên Đếm Lá" và 3001 "Tiến Lên Miền Nam" vào các game bot chơi; không còn game nào "chưa có dòng".
+- **Kiểm** (build `--no-incremental` cả solution sau rebase, 0 cảnh báo; mọi lượt đều exit 0, 0 đỏ):
+  - Arch 116; `Games.TienLen` 480 (không gồm `VersionBrainsTests`); Ledger `*CardBot*` + `*Migration*` 162; Identity `*CardBot*` 7.
+  - Api `*Composition*` 6; Admin 97; GameHost `*TienLen*` / `*CardBot*` / `*Composition*` / `*GenerationB*` 427; tsc trang admin 0 lỗi.
+  - Sàn đấu 3001 (120 ván lặp bài, cược 1.000): Cao thủ hơn Mốc +329 ± 137 xu/ván ở bàn 2, +383 ± 133 ở bàn 4.
+  - `VersionBrainsTests` (chạy một lần, như lead dặn; khoảng 6 phút ở Debug): 10.020 quyết định của mọi não ở 2001 và 3001, 0 nước luật
+    từ chối (172 sau khi có ghế ra, 51 bên ghế cóng).
+  - Bàn thật 3001 có người chỉ bỏ lượt: xanh 8/8 lần chạy lặp.
+  - e2e cục bộ `cardsbots`, bàn 4, 60 bot, mỗi lượt đối soát sạch:
+    - Go88 gid 1: 59 nước, 17 của người; Hitclub gid 1: 63 nước, 18 của người.
+    - Hitclub gid 11: 65 nước, 20 của người, 12 lượt tự do (`nR`); Go88 gid 11: 54 nước, 17 của người, 11 lượt tự do.
+    - Mọi lượt chạy: ba bot đều tự đánh (`machine_turns = 0`), người cũng vậy.
+- **Đột biến (khôi phục bằng ghi tệp mới; tất cả đều đỏ):**
+  - T1: `HandAnalysis` cho dẫn mọi bộ ⇒ `Four_pair_straights…` và `Every_brain…` đỏ.
+  - T2: `SightSearch` tính giá LightBombs ⇒ 3 bài `SightSearchTests` ở 2001 đỏ; `_lastChopper = false` ⇒ `A_chop_of_a_chop…` (2001) đỏ.
+  - T3: Cao thủ = Mốc ⇒ sàn đấu 3001 đỏ ở cả bàn 2 và bàn 4.
+  - T4: bỏ xoá vòng theo `nR` ⇒ bài bộ đọc `nR` và ba bài bàn thật 3001 đỏ; bỏ `gS` 4 ⇒ hàng dây đời B của bài "202 ván đang chạy" đỏ.
+  - T5: `ON CONFLICT DO UPDATE` (ghi đè dòng admin 3001); 3001 `bots_per_table` 3 → 8; bỏ dòng 3001; 2001 tắt.
+- **Cạm bẫy và đánh đổi:**
+  - Deploy là bot 2001/3001 chạy ngay, nếu công tắc game đang mở. Tắt bằng trang "Bot game bài" (bỏ chọn game hoặc "Gọi bot rời hết").
+  - Bằng chứng "gid 1 không đổi một nước" (Q3): `LightBombsBrainDecisionsTests` ghim 2.534 quyết định của 4 não; băm SHA-256 đo trên
+    `f3d795c31` trước khi đổi, vẫn khớp sau mọi bước.
+  - Chỗ gần đúng của não:
+    - Cao thủ không mang các mắt trước của chuỗi `LastChopper` vào ván mẫu.
+    - Vào lại ván (`re`), ghế không biết thứ tự các hạng đã có, cũng không biết hạng nhất ra bằng gì (coi như không phải 3♠ lẻ).
+  - Mục `BrainRules` ngày trước (bước 3.2) định đổi `TestRounds.NoInstantWins` và `MaximumLossTests` sang `BrainRules.Prices`. Nay
+    `BrainRules` đã xoá, hai test đó giữ luật LightBombs của bản ⇒ bỏ ý đó khỏi bước 3.2.
+  - Bài bàn thật 3001: nếu một bot cũng cóng, ván hết ngay ở hạng nhất (1 trong 6 lần thử đầu). Bài cho chơi tới 6 ván và lấy ván đầu
+    tiên có hạng giữa ván. Cao thủ 3001 bàn 4 nghĩ tới 3,4 s ở Debug; bài này 10–26 s, dưới hạn 60 s thời gian thật của `RunAsync`.
+  - e2e: với 20 bot thì không còn bot rảnh đủ 33.600 xu để ngồi cạnh người (log `no bot of the reserve has 33600 to sit at table 1`;
+    bể của 2001 cũng báo thiếu bot có 336.000 xu). Lượt Tiến Lên chạy với `E2E_CARD_BOTS=60`. Ở prod, bể không bao giờ lấy một phần
+    mười dự trữ (ít nhất 10 bot; `CardBotDirector.SpareShare`), phần đó để dành cho bàn có người.
+  - e2e: người làm chủ bàn mà không bắt đầu sau 15 s kể từ khi có ghế khác sẵn sàng (`TablePolicy.OwnerIdle`) thì chủ bàn chuyển sang
+    bot. Người không sẵn sàng thêm 60 s nữa thì bị mời ra. Kịch bản gửi `{cmd:5}` khi bàn đủ: chủ bàn thì bắt đầu, khách thì sẵn sàng.
+
 ## 2026-12-18 — Xóc Đĩa 2009, gói 2: khách ảo ở bốn phòng nhà cái (đỉnh Long 18, Hổ 10, Sư 12, Phụng 567), núm ở DB, chat theo câu client (V802)
 
 - **Việc gì** (phiếu Xóc Đĩa 18/12 của chủ, bước D; lead duyệt; làn Xóc Đĩa 2009, nhánh `game/xocdia2009-rooms`): khách ảo CHỈ ở bốn phòng

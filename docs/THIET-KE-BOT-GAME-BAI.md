@@ -509,7 +509,7 @@ Ván dàn thắng ngay lúc chia (khoảng 1/100) tiêu giấy phép của bàn 
 - **Ba não mỗi game:** ngẫu nhiên-hợp lệ (sàn tham chiếu), mốc (viết tay), cao thủ (mô phỏng/kỳ vọng). Ô "Sức chơi" trong admin
   chọn một (§10 câu 3).
 
-### 5.1 Tiến Lên (gid 1)
+### 5.1 Tiến Lên (gid 1, 2001, 3001)
 
 - **Mốc:** logic `_ke-thua`: ít lượt nhất, dẫn bài rác, chặn người còn 1 lá khi còn 2 người, giữ heo và hàng để chặt.
 - **Cao thủ:** mốc + lấy mẫu thế giới, đếm bài, suy luận từ bỏ lượt. Tính cả tiền thối heo/hàng, cóng, chặt chồng.
@@ -532,6 +532,29 @@ Ván dàn thắng ngay lúc chia (khoảng 1/100) tiêu giấy phép của bàn 
   `SeatMemory` mà bộ đọc khung dựng (cùng các trường), còn đường đi thật (khung dây → `TienLenBotPlayer` → não) được kiểm ở
   `CardBotTableTests` bàn Tiến Lên mức Cao thủ — không dựng sàn đấu thứ hai ở tầng host; (3) các lần chặt trước quyết định bị bỏ
   khỏi ván mô phỏng: mỗi lần chặt là một khoản nợ riêng, cộng như nhau cho mọi nước.
+
+**Đã làm (2026-12-18) — mỗi bản một luật: Đếm Lá 2001, Miền Nam 3001** (gói "bot Tiến Lên 2001/3001", nhánh `bots/genb-tienlen`):
+
+- **Luật của bàn:** `TienLenBotGame(gid)` — một cho mỗi bản (1, 2001, 3001) — đưa mọi não `TienLenVariants.Of(gid).OtherRounds`
+  (ván mở bàn chỉ khác ở ăn trắng, não không đọc). `BrainRules` cũ (luật riêng của não, chỉ đúng Sunwin) **đã xoá**: gid 1 đi qua luật
+  `LightBombsRules` và không đổi một nước — `LightBombsBrainDecisionsTests` ghim 2.534 quyết định của cả bốn não (băm SHA-256 đo trên
+  `f3d795c31`, trước khi đổi).
+- **Dẫn bài:** một chỗ `TienLenRules.MayLead` (bàn tính nước, `HandAnalysis`, `Round` cùng dùng): 3001 không cho dẫn bốn đôi thông.
+- **Mốc, Mới tập, Cao thủ:** nhận luật của bàn. Cao thủ đánh tiếp ván mẫu bằng `Round` thật — 3001 đi tới khi đủ hạng, có cóng và
+  ghế đã ra (`SeatMemory.Placed`, `FirstPlacePlay`) — và quyết toán bằng `TienLenSettlement` của bản. 3001 lấy mẫu **64** cách chia
+  (`ExpertBrain.PlacesDeals`; 1 và 2001 giữ 16): với 16, Cao thủ 3001 không hơn Mốc rõ (+12 ± 121 xu/ván ở bàn 2).
+- **Siêu cao thủ** (`SightSearch`): giá chặt theo luật của bàn (2001 hàng nặng: ba đôi thông 14, tứ quý 14, bốn đôi thông 18) và chặt
+  chồng đúng luật — 2001 người chặt cuối trả cả chuỗi (`LastChopper`, `TableSight.OnTableChain`), Sunwin mỗi lần chặt
+  một khoản (`EachChopper`). Chỉ chơi bàn trả theo số lá (`SuperExpertBrain.Plays`): **1 và 2001. 3001 không có Siêu cao thủ**: bot
+  3001 đánh bằng não ghế (Mốc / Cao thủ) trên luật thật; **ở 3001 "nhả" / "thắng" chỉ đi qua chia bài** (`give` / `win_deals`, §4.9;
+  lead chốt Q1 = A, 18/12). Dạy `SightSearch` "đi tới đủ hạng" là gói riêng, chỉ khi chủ dự án muốn.
+- **Bộ đọc khung** (`TienLenBotPlayer`): tin `nR` của 3001 (lượt tự do sau mỗi 251, kể cả khi không phải "mọi người khác bỏ lượt"),
+  đọc `gS` 4 và `re` true của dây đời B, ghi thứ tự ghế ra và chuỗi chặt.
+- **Sàn đấu 3001** (120 ván lặp bài, cược 1.000): Cao thủ hơn Mốc **+329 ± 137** xu/ván ở bàn 2, **+383 ± 133** ở bàn 4. Một quyết
+  định ở bàn 4 (bản Debug): p99 2,0 s, max 3,4 s. `VersionBrainsTests` chạy 10.020 quyết định của mọi não ở 2001 và 3001, 0 nước luật từ
+  chối (172 sau khi có ghế ra, 51 bên ghế cóng) — cả tệp khoảng 6 phút ở Debug.
+- **Chỗ gần đúng:** (1) Cao thủ không mang các mắt trước của chuỗi chặt `LastChopper` vào ván mẫu (như "chỗ khác thiết kế" (3) ở trên);
+  (2) vào lại ván (`re`) thì ghế không biết thứ tự các hạng đã có và hạng nhất ra bằng gì: coi như không phải 3♠ lẻ.
 
 ### 5.2 Sâm Lốc (gid 2)
 
@@ -941,11 +964,19 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
     `bots_per_table` = bàn lớn nhất − 1: Catte 5, Cào Rùa 8, Sâm 4, Mậu Binh 3, Liêng 8, Xì Tố 4, Phỏm 3.
     - Dòng đã có thì giữ nguyên (`ON CONFLICT DO NOTHING`).
     - Poker 6 chỉ được bật khi dòng còn là của seed (`updated_by = 'worker:seed'`): dòng admin đã lưu giữ nguyên.
-    - Tiến Lên 2001/3001 không có dòng: bot chưa chơi dây đời B (`TienLenBotGame` gid 1). Đây là gói sau.
+    - Tiến Lên 2001/3001 không có dòng: bot chưa chơi dây đời B (`TienLenBotGame` gid 1). Đây là gói sau (V765, gạch dưới).
   - **Kho bot:** lúc cao điểm, các game bật có `list_peak` cộng lại 7 × 40 + Poker 40 = 320 bot. Room của kho là 450 − 45 = 405
     (prod 18/12: 450 bot mỗi cổng), nên không bị thu nhỏ. Bot ngồi cạnh người không phụ thuộc room; chỉ cần ví đủ tiền.
   - **Kiểm:** e2e cục bộ `genb-local.mjs` pha `cardsbots`: một người vào bàn 604 / 2005, bot ngồi cạnh, ván quyết toán có bot tự đánh,
     trang admin hiện bot ngồi và "Hôm nay", đối soát sạch. Chi tiết: `docs/NHAT-KY.md`.
+- **Bot Tiến Lên 2001/3001 (2026-12-18, làn Catte + Cào Rùa, nhánh `bots/genb-tienlen`, V765):** mỗi bản một `TienLenBotGame`,
+  não đánh luật của bàn (§5.1 "Đã làm 2026-12-18").
+  - **Bàn thật:** `CardBotTienLenTableTests` — 2001 và 3001 trên dây đời B, bàn 2 và 4: bot tự đánh mọi lượt (`machine_turns = 0`),
+    sổ cân, bot rời sau ván; ở 3001 người chỉ bỏ lượt bị cóng khi bot đầu tiên ra, và ván đi tiếp qua hạng đó.
+  - **V765:** dòng `enabled = true`, `bots_per_table` 3 (bàn 4 − 1) cho 2001 và 3001; dòng đã có thì giữ (`ON CONFLICT DO NOTHING`).
+    Lúc cao điểm: V764 320 + 2 × 40 = **400** bot, dưới room 405 của kho. Trang admin "Bot game bài" hết dòng "chưa có".
+  - **Kiểm:** e2e `genb-local.mjs` pha `cardsbots` thêm gid 1 (2001) và 11 (3001), bàn 4: người chơi tự đánh lượt của mình, ba bot ngồi,
+    ván quyết toán có bot tự đánh. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

@@ -322,13 +322,10 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     về. Host phải xử ba sự kiện mới của ván: `PlaceTaken` (một ghế hết bài, ván còn), `NeverPlayedOut` (ghế cóng bị loại lúc người
     đầu về), và `TrickReset` khi không còn ai đỡ được nước của người vừa về (`Round.cs:283-323`). Host Sunwin hôm nay coi ghế hết
     bài đầu tiên là hết ván.
-  - **Não bot tính giá như LightBombs ở mọi bàn**, bằng luật của chính não (`BrainRules`, tầng họ, cùng số với LightBombs):
-    `ExpertBrain` (`BrainRules.PlayedOut`) và `SightSearch` (`BrainRules.Prices`). Lý do:
-    `SeatMemory` chưa mang luật của bàn. Trước khi bật bot ở bàn bản khác, phải đưa `TienLenRules` của bàn vào não bot. Riêng
-    Miền Nam, não còn phải biết:
-    - ván chơi tiếp tới khi đủ hạng (`BrainRules.PlayedOut` đang chơi tiếp theo kiểu người đầu về là hết);
-    - lệnh cấm mở vòng bằng 4 đôi thông (`FourPairStraightMayLead`). Bộ sinh nước không hỏi luật thì có thể đề xuất nước đó và bị
-      từ chối.
+  - **Não bot đánh luật của bàn** (gói "bot Tiến Lên 2001/3001", 2026-12-18; `docs/THIET-KE-BOT-GAME-BAI.md` §5.1): `TienLenBotGame(gid)`
+    đưa mọi não `TienLenRules` của bản. `BrainRules` (luật riêng của não, cùng số với LightBombs) đã xoá; Sunwin 1 không đổi một nước.
+    Miền Nam: Cao thủ chơi ván mẫu tới khi đủ hạng; không ai dẫn bằng 4 đôi thông (`TienLenRules.MayLead`); không có Siêu cao thủ
+    (`SightSearch` chỉ tính bàn trả theo số lá), nên "nhả" / "thắng" ở 3001 chỉ qua chia bài.
 - **Tiến Lên Đếm Lá 1** (hợp đồng khung của làn Phương ngữ):
   - **`rfu` không bao giờ gửi.** Client có khung hoàn tiền `rfu {uid, m, mX}` ở lượt đánh (`TLDLController.ts:597-602`) và ở cuối
     ván (`:932-937`); Miền Nam cũng có (`TLMNRemakeController.ts:610-613`, `:1066-1069`). Theo luật đã chốt không có hoàn tiền
