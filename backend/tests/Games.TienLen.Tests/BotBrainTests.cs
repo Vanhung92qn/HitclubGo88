@@ -22,17 +22,17 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData("3s 5c 7d 9h Js", 5)]
     public void A_hand_needs_the_fewest_plays_its_best_split_makes(string hand, int turns)
     {
-        Assert.Equal(turns, new HandAnalysis(Cards(hand)).Turns);
+        Assert.Equal(turns, new HandAnalysis(Cards(hand), TestRounds.NoInstantWins).Turns);
     }
 
     [Fact]
     public void The_turns_after_a_play_are_those_of_what_is_left_and_the_legal_plays_beat_the_table()
     {
-        var hand = new HandAnalysis(Cards("3s 3c 9d"));
+        var hand = new HandAnalysis(Cards("3s 3c 9d"), TestRounds.NoInstantWins);
         Assert.Equal(2, hand.TurnsAfter(Cards("3s")));
         Assert.Equal(1, hand.TurnsAfter(Cards("3s 3c")));
 
-        var other = new HandAnalysis(Cards("3s 9d 9h Kc 2s"));
+        var other = new HandAnalysis(Cards("3s 9d 9h Kc 2s"), TestRounds.NoInstantWins);
         Assert.Equal(["Kc", "2s"], other.Legal(Combo("10s")).Select(play => Text(play.Cards)));
         Assert.Equal(["9d 9h"], other.Legal(Combo("8s 8c")).Select(play => Text(play.Cards)));
     }
@@ -77,10 +77,10 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData(4)]
     public void The_baseline_beats_the_novice_by_far_through_the_real_rules_and_settlement(int seats)
     {
-        List<(string, ISeatBrain)> contestants = [("baseline", new BaselineBrain())];
+        List<(string, ISeatBrain)> contestants = [("baseline", new BaselineBrain(TestRounds.NoInstantWins))];
         for (var i = 1; i < seats; i++)
         {
-            contestants.Add(($"novice{i}", new NoviceBrain()));
+            contestants.Add(($"novice{i}", new NoviceBrain(TestRounds.NoInstantWins)));
         }
 
         var standings = BrainArena.Run(contestants, rounds: 300, seed: 20261028);
@@ -106,11 +106,11 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData(4)]
     public void The_expert_beats_the_baseline_beyond_chance_through_the_real_rules_and_settlement(int seats)
     {
-        var timed = new TimedBrain(new ExpertBrain());
+        var timed = new TimedBrain(new ExpertBrain(TestRounds.NoInstantWins));
         List<(string, ISeatBrain)> contestants = [("expert", timed)];
         for (var i = 1; i < seats; i++)
         {
-            contestants.Add(($"baseline{i}", new BaselineBrain()));
+            contestants.Add(($"baseline{i}", new BaselineBrain(TestRounds.NoInstantWins)));
         }
 
         var expertNets = new List<long>();
@@ -132,18 +132,18 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [Fact]
     public void The_expert_goes_out_at_once_and_leaves_to_the_baseline_a_trick_it_cannot_rebuild()
     {
-        var expert = new ExpertBrain();
+        var expert = new ExpertBrain(TestRounds.NoInstantWins);
         var random = new SeededShuffleSource(7);
         Assert.Equal("5s 6c 7d", Text(expert.Decide(Memory("5s 6c 7d", opponents: [5]), random).Cards));
 
         // Back in a round, the seat does not know who played the ten: the baseline's move, whatever the deals would say.
         var resumed = Memory("3s 5c 8d 9h 2h", onTable: "10s", opponents: [6, 9]) with { OnTableBy = null };
-        Assert.Equal(new BaselineBrain().Decide(resumed, NoRandom), expert.Decide(resumed, NoRandom));
+        Assert.Equal(new BaselineBrain(TestRounds.NoInstantWins).Decide(resumed, NoRandom), expert.Decide(resumed, NoRandom));
     }
 
     private static string Played(SeatMemory memory)
     {
-        var move = new BaselineBrain().Decide(memory, NoRandom);
+        var move = new BaselineBrain(TestRounds.NoInstantWins).Decide(memory, NoRandom);
         return move.IsPass ? "pass" : Text(move.Cards);
     }
 
@@ -176,10 +176,10 @@ public sealed class BotBrainTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// Brains playing whole rounds against each other through the real rules (<see cref="Round"/>) and the real settlement: a
-/// seat's memory is built as the game host's reader builds it — its own hand, the cards played face up, each opponent's
-/// count and pass — and nothing wider. Contestants rotate through the seats, round by round, so no seat's position favours
-/// one of them.
+/// Brains playing whole rounds against each other through the real rules (<see cref="Round"/>) and the real settlement
+/// (<see cref="TienLenSettlement"/>): a seat's memory is built as the game host's reader builds it — its own hand, the cards
+/// played face up, each opponent's count and pass, the places taken — and nothing wider. Contestants rotate through the seats,
+/// round by round, so no seat's position favours one of them.
 /// </summary>
 internal static class BrainArena
 {
@@ -188,9 +188,12 @@ internal static class BrainArena
     /// <param name="duplicate">Each deal is played as many times as there are contestants, each time with every contestant one
     /// seat further on — the same cards for all of them, so what tells them apart is their play (docs/THIET-KE-BOT-GAME-BAI.md §6).</param>
     /// <param name="netsOf">Told each round's net of every contestant, in their order.</param>
+    /// <param name="rules">The rules the rounds are dealt, played and settled under: by default LightBombs' with no instant win.</param>
     public static ArenaStanding[] Run(
-        IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, long stake = 1_000, bool duplicate = false, Action<long[]>? netsOf = null)
+        IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, long stake = 1_000, bool duplicate = false, Action<long[]>? netsOf = null,
+        TienLenRules? rules = null)
     {
+        rules ??= TestRounds.NoInstantWins;
         var count = contestants.Count;
         var seats = Enumerable.Range(0, count).ToArray();
         var wins = new int[count];
@@ -205,7 +208,7 @@ internal static class BrainArena
                 deal = Deal.Shuffle(seats, random);
             }
 
-            var state = Round.Start(deal!, TestRounds.NoInstantWins).State;
+            var state = Round.Start(deal!, rules).State;
             var played = CardSet.Empty;
             var hasPlayed = new bool[count];
             for (var moves = 0; !state.IsFinished; moves++)
@@ -226,7 +229,7 @@ internal static class BrainArena
             }
 
             var nets = new long[count];
-            foreach (var seat in CardCountSettlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0).Seats)
+            foreach (var seat in TienLenSettlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0, rules.MaximumLoss(stake, count)).Seats)
             {
                 nets[ContestantAt(seat.Seat)] += seat.Net;
             }
@@ -243,7 +246,7 @@ internal static class BrainArena
         return [.. Enumerable.Range(0, count).Select(contestant => new ArenaStanding(contestants[contestant].Name, rounds, wins[contestant], net[contestant]))];
     }
 
-    private static SeatMemory MemoryOf(RoundState state, int seat, bool hasPlayed, CardSet played)
+    public static SeatMemory MemoryOf(RoundState state, int seat, bool hasPlayed, CardSet played)
     {
         var index = 0;
         while (state.Seats[index].Seat != seat)
@@ -258,7 +261,11 @@ internal static class BrainArena
             opponents.Add(new Opponent(other.Seat, other.Hand.Count, other.HasPassed));
         }
 
-        return new SeatMemory(state.HandOf(seat), hasPlayed, opponents.MoveToImmutable(), state.OnTable, state.OnTableSeat, played);
+        return new SeatMemory(state.HandOf(seat), hasPlayed, opponents.MoveToImmutable(), state.OnTable, state.OnTableSeat, played)
+        {
+            Placed = [.. state.Placed.Select(placed => (long)placed)],
+            FirstPlacePlay = state.FirstPlacePlay,
+        };
     }
 }
 

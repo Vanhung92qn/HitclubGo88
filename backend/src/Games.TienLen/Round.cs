@@ -460,7 +460,7 @@ public static class Round
 
         if (state.OnTable is not { } onTable)
         {
-            return play.Kind == CombinationKind.FourPairStraight && !state.Rules.FourPairStraightMayLead ? MoveRefusal.FourPairStraightLead : null;
+            return state.Rules.MayLead(play) ? null : MoveRefusal.FourPairStraightLead;
         }
 
         return play.Beats(onTable) ? null : MoveRefusal.DoesNotBeat;

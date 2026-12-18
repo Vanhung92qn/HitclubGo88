@@ -85,12 +85,15 @@ internal sealed class TienLenModule : IGameHostModule
         {
             // Every version on every host (Sunwin's 1, Hitclub's and Go88's Đếm Lá 2001 and Miền Nam 3001), as Sâm Lốc's: a lobby
             // answers only the game its wire names (TableWireTable), and a version without an open switch stays closed (2001 and 3001
-            // have none before V583 / V584). Bots sit at Sunwin's 1 alone: TienLenBotGame is 1's, and the director passes a game with no
-            // bot game by (CardBots/CardBotDirector.cs).
+            // have none before V583 / V584).
             builder.Services.AddSingleton<ITableGame>(new TienLenGame(variant.GameId, wire));
         }
 
-        builder.Services.AddSingleton<ICardBotGame, TienLenBotGame>();
+        foreach (var variant in TienLenVariants.All)
+        {
+            // Every version's bots play its rules; they sit only where its row of card_bot_settings is on (V765 for 2001 and 3001).
+            builder.Services.AddSingleton<ICardBotGame>(new TienLenBotGame(variant.GameId));
+        }
     }
 
     /// <summary>None of its own: its tables are reached through the realtime socket's rooms.</summary>

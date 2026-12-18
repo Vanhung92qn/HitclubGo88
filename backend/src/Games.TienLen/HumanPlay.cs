@@ -95,15 +95,17 @@ public static class HumanPlay
     /// <summary>The moves a person holding <paramref name="hand"/> would think of, the most natural first: at least one.</summary>
     /// <param name="othersLeft">How many cards each other seat holds, by anyone's count.</param>
     /// <param name="onTableByLeft">How many cards the seat that played <paramref name="onTable"/> holds; null with no play on the table.</param>
-    public static ImmutableArray<Move> Propose(CardSet hand, Combination? onTable, ImmutableArray<int> othersLeft, int? onTableByLeft, PlayStyle style, IShuffleSource random)
+    /// <param name="rules">The rules of the round: the moves are among its plays.</param>
+    public static ImmutableArray<Move> Propose(CardSet hand, Combination? onTable, ImmutableArray<int> othersLeft, int? onTableByLeft, PlayStyle style, IShuffleSource random, TienLenRules rules)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(rules);
         if (hand.IsEmpty)
         {
             throw new ArgumentException("A seat with no card left has no move to make.", nameof(hand));
         }
 
-        var analysis = new HandAnalysis(hand);
+        var analysis = new HandAnalysis(hand, rules);
         var legal = analysis.Legal(onTable).ToList();
         if (legal.Find(play => play.Length == hand.Count) is { } finish)
         {

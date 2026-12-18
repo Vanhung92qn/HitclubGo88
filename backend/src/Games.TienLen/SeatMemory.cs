@@ -18,6 +18,16 @@ public readonly record struct Opponent(long PlayerId, int CardsLeft, bool HasPas
 /// <param name="Played">Every card played face up this round, the seat's own included.</param>
 public sealed record SeatMemory(CardSet Hand, bool HasPlayed, ImmutableArray<Opponent> Opponents, Combination? OnTable, long? OnTableBy, CardSet Played)
 {
+    /// <summary>
+    /// The other players that have played their last card while the round went on, first place first — only a round played
+    /// until every place is taken goes on after one (<see cref="RoundEnding.AllPlaced"/>). Once somebody is placed, every
+    /// player still holding thirteen cards is knocked out ("cóng"): what the counts say, so it needs no list of its own.
+    /// </summary>
+    public ImmutableArray<long> Placed { get; init; } = [];
+
+    /// <summary>The play first place went out with: whether it was the 3♠ alone. Null while nobody is placed, or when the seat did not see it (a resume).</summary>
+    public Combination? FirstPlacePlay { get; init; }
+
     /// <summary>The cards nobody has shown: the other players hold some of them — at a table of fewer than four, not all were dealt.</summary>
     public CardSet Unseen => CardSet.FullDeck.Except(Hand).Except(Played);
 }

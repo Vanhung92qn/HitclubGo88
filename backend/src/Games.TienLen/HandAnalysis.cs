@@ -20,14 +20,17 @@ public sealed class HandAnalysis
     // The fewest plays that empty each subset, by mask; solved on first asking.
     private int[]? _turns;
 
-    public HandAnalysis(CardSet hand)
+    /// <param name="rules">The rules of the round the hand is played in: what may lead.</param>
+    public HandAnalysis(CardSet hand, TienLenRules rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         if (hand.Count > Deal.HandSize)
         {
             throw new ArgumentException($"A hand is {Deal.HandSize} cards at most, not {hand.Count}.", nameof(hand));
         }
 
         Hand = hand;
+        Rules = rules;
         _cards = [.. hand];
         _byWeakest = new List<int>[_cards.Length];
         for (var i = 0; i < _cards.Length; i++)
@@ -54,14 +57,16 @@ public sealed class HandAnalysis
 
     public CardSet Hand { get; }
 
-    /// <summary>Every combination the hand can play, each set of cards once — every choice of suits included.</summary>
+    public TienLenRules Rules { get; }
+
+    /// <summary>Every combination the hand can play, each set of cards once — every choice of suits included, those that may not lead too.</summary>
     public ImmutableArray<Combination> Combinations { get; }
 
     /// <summary>The fewest plays that empty the whole hand.</summary>
     public int Turns => Solved()[^1];
 
-    /// <summary>The plays that may go on <paramref name="onTable"/>: every combination when the seat leads.</summary>
-    public IEnumerable<Combination> Legal(Combination? onTable) => onTable is null ? Combinations : Combinations.Where(play => play.Beats(onTable));
+    /// <summary>The plays that may go on <paramref name="onTable"/>: when the seat leads, every combination that may lead (<see cref="TienLenRules.MayLead"/>).</summary>
+    public IEnumerable<Combination> Legal(Combination? onTable) => onTable is null ? Combinations.Where(Rules.MayLead) : Combinations.Where(play => play.Beats(onTable));
 
     /// <summary>The fewest plays that empty what is left of the hand after <paramref name="play"/>, which must be cards of the hand.</summary>
     public int TurnsAfter(CardSet play)

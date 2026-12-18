@@ -28,14 +28,14 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     private static List<Move> Firsts(string hand, string? onTable, int[] others, int? by = null, PlayStyle? style = null)
     {
         var table = onTable is null ? null : Combination.Classify(H(onTable));
-        return [.. Enumerable.Range(0, Draws).Select(seed => HumanPlay.Propose(H(hand), table, [.. others], by, style ?? Plain, new SeededShuffleSource(seed))[0])];
+        return [.. Enumerable.Range(0, Draws).Select(seed => HumanPlay.Propose(H(hand), table, [.. others], by, style ?? Plain, new SeededShuffleSource(seed), TestRounds.NoInstantWins)[0])];
     }
 
     [Fact]
     public void A_hand_that_goes_out_goes_out_and_one_that_beats_nothing_passes()
     {
-        Assert.Equal([Move.Play(H("5s 5h"))], HumanPlay.Propose(H("5s 5h"), null, [8], null, Plain, new SeededShuffleSource(1)));
-        Assert.Equal([Move.Pass], HumanPlay.Propose(H("3s 4h 7d"), Combination.Classify(H("9h")), [8], 8, Plain, new SeededShuffleSource(1)));
+        Assert.Equal([Move.Play(H("5s 5h"))], HumanPlay.Propose(H("5s 5h"), null, [8], null, Plain, new SeededShuffleSource(1), TestRounds.NoInstantWins));
+        Assert.Equal([Move.Pass], HumanPlay.Propose(H("3s 4h 7d"), Combination.Classify(H("9h")), [8], 8, Plain, new SeededShuffleSource(1), TestRounds.NoInstantWins));
     }
 
     [Fact]
@@ -97,14 +97,14 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     {
         var sight = new TableSight([new SeenSeat(H("As 2s"), false, false), new SeenSeat(H("Ks"), false, true)], 0, Combination.Classify(H("3s")), 1);
         var ace = Move.Play(H("As"));
-        Assert.Equal(ace, new SightSearch(sight, RoundIntent.Win).Chosen([Move.Pass, ace], 2_000));
+        Assert.Equal(ace, new SightSearch(sight, RoundIntent.Win, TestRounds.NoInstantWins).Chosen([Move.Pass, ace], 2_000));
 
         // No move of the list wins: the search's own does, and it does not pass.
-        Assert.False(new SightSearch(sight, RoundIntent.Win).Chosen([Move.Pass], 2_000).IsPass);
+        Assert.False(new SightSearch(sight, RoundIntent.Win, TestRounds.NoInstantWins).Chosen([Move.Pass], 2_000).IsPass);
 
         // The natural move wins too: it goes, whatever else would.
         var two = Move.Play(H("2s"));
-        Assert.Equal(two, new SightSearch(sight, RoundIntent.Win).Chosen([two, ace], 2_000));
+        Assert.Equal(two, new SightSearch(sight, RoundIntent.Win, TestRounds.NoInstantWins).Chosen([two, ace], 2_000));
     }
 
     /// <summary>What the owner saw and asked to change, on whole rounds through the real rules: and the bots still take the round from the person.</summary>
@@ -157,8 +157,8 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     private static (int PersonWins, long PersonNet) PlayRounds(int seats, int rounds, RoundIntent intent, int nodes, int seed, Action<RoundState, int, Move>? seen = null)
     {
         var random = new SeededShuffleSource(seed);
-        var brain = new SuperExpertBrain(nodes: nodes);
-        var person = new BaselineBrain();
+        var brain = new SuperExpertBrain(TestRounds.NoInstantWins, nodes: nodes);
+        var person = new BaselineBrain(TestRounds.NoInstantWins);
         var (personWins, personNet) = (0, 0L);
         for (var round = 0; round < rounds; round++)
         {

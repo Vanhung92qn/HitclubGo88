@@ -86,6 +86,17 @@ public sealed record TienLenRules
     public bool FourPairStraightMayLead { get; init; } = true;
 
     /// <summary>
+    /// Whether <paramref name="play"/> may lead a free trick: every play may, but four pair-straights where
+    /// <see cref="FourPairStraightMayLead"/> is false. The one place the rule is read — the round refuses by it
+    /// (<see cref="Round.Check"/>) and a hand offers by it (<see cref="HandAnalysis.Legal"/>).
+    /// </summary>
+    public bool MayLead(Combination play)
+    {
+        ArgumentNullException.ThrowIfNull(play);
+        return play.Kind != CombinationKind.FourPairStraight || FourPairStraightMayLead;
+    }
+
+    /// <summary>
     /// The money of <paramref name="units"/> at this stake (<see cref="TienLenPrices.AmountOf"/>): what a chop, a line of a
     /// settlement or a hold is worth. The one place where the round's units become money.
     /// </summary>

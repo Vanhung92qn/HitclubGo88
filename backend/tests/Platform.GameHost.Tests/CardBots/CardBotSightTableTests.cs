@@ -49,7 +49,7 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, 3);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots ready");
 
-        var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
+        var client = new TienLenBotPlayer(Person, TienLenLightBombs, new NoviceBrain(TienLenLightBombs), new CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish) && !InstantWin(person.Watch), "a round played to its result");
 
         var bots = MovesIn(person.Watch, TienLenWire.Move).Where(move => Bots.Contains(move.Player)).ToList();
@@ -251,10 +251,10 @@ public sealed partial class CardBotTableTests
     public async Task Rounds_not_given_deal_the_strongest_hand_of_the_table_to_a_bot()
     {
         var levers = new FixedLevers(Person, percent: 0, winDeals: true);
-        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
-        var client = new TienLenBotPlayer(Person, new BaselineBrain(), new CryptoShuffleSource());
+        var client = new TienLenBotPlayer(Person, TienLenLightBombs, new BaselineBrain(TienLenLightBombs), new CryptoShuffleSource());
         await world.RunAsync(world.Director(botsPerTable: 1, 3, rounds: 30), (person, client), () => client.RoundsPlayed >= 3, "three rounds");
 
         Assert.True(levers.WonReached >= 3 && levers.WonReached == levers.Won, $"{levers.WonReached} of {levers.Won} deals had a bot's hand the strongest.");
@@ -499,11 +499,11 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new TienLenBotPlayer(playerId, new CountingBrain(this), new CryptoShuffleSource(), new SuperExpertBrain(nodes: 2_000));
+            new TienLenBotPlayer(playerId, TienLenLightBombs, new CountingBrain(this), new CryptoShuffleSource(), new SuperExpertBrain(TienLenLightBombs, nodes: 2_000));
 
         private sealed class CountingBrain(SeeingBots game) : ISeatBrain
         {
-            private readonly BaselineBrain _plays = new();
+            private readonly BaselineBrain _plays = new(TienLenLightBombs);
 
             public Move Decide(SeatMemory memory, IShuffleSource random)
             {

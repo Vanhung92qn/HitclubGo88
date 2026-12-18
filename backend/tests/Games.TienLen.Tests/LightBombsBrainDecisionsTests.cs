@@ -13,6 +13,9 @@ public sealed class LightBombsBrainDecisionsTests(ITestOutputHelper output)
     // The hash of the decisions below, measured on main f3d795c31.
     private const string Pinned = "C632C018E38E70FAE6BB64222A673667E1ACD6B9B78F953F6F347AA78551E965";
 
+    // What the bots of Tiến Lên 1 are handed (TienLenBotGame).
+    private static readonly TienLenRules Rules = TienLenVariants.Of(TienLenVariants.LightBombsGameId).OtherRounds;
+
     private const int Rounds = 12;
     private const int MostMovesInARound = 400;
 
@@ -38,13 +41,13 @@ public sealed class LightBombsBrainDecisionsTests(ITestOutputHelper output)
                 var seed = (round * 1_000) + moves;
                 Move[] made =
                 [
-                    new NoviceBrain().Decide(memory, new SeededShuffleSource(seed)),
-                    new BaselineBrain().Decide(memory, new SeededShuffleSource(seed)),
-                    new ExpertBrain(deals: 4, moves: 4).Decide(memory, new SeededShuffleSource(seed)),
-                    new SuperExpertBrain(nodes: 1_500, aloneNodes: 300).Decide(sight, RoundIntent.Win, style, new SeededShuffleSource(seed)),
-                    new SuperExpertBrain(nodes: 1_500, aloneNodes: 300).Decide(sight, RoundIntent.Give, style, new SeededShuffleSource(seed)),
-                    new SuperExpertBrain(nodes: 1_500, aloneNodes: 300).Best(sight, RoundIntent.Win),
-                    new SuperExpertBrain(nodes: 1_500, aloneNodes: 300).Best(sight, RoundIntent.Give),
+                    new NoviceBrain(Rules).Decide(memory, new SeededShuffleSource(seed)),
+                    new BaselineBrain(Rules).Decide(memory, new SeededShuffleSource(seed)),
+                    new ExpertBrain(Rules, deals: 4, moves: 4).Decide(memory, new SeededShuffleSource(seed)),
+                    new SuperExpertBrain(Rules, nodes: 1_500, aloneNodes: 300).Decide(sight, RoundIntent.Win, style, new SeededShuffleSource(seed)),
+                    new SuperExpertBrain(Rules, nodes: 1_500, aloneNodes: 300).Decide(sight, RoundIntent.Give, style, new SeededShuffleSource(seed)),
+                    new SuperExpertBrain(Rules, nodes: 1_500, aloneNodes: 300).Best(sight, RoundIntent.Win),
+                    new SuperExpertBrain(Rules, nodes: 1_500, aloneNodes: 300).Best(sight, RoundIntent.Give),
                 ];
                 foreach (var move in made)
                 {

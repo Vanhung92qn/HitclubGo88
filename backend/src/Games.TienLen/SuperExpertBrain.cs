@@ -24,7 +24,15 @@ public readonly record struct SeenSeat(CardSet Hand, bool HasPassed, bool IsPers
 /// <param name="Me">The deciding seat's index in <paramref name="Seats"/>: the seat to act.</param>
 /// <param name="OnTable">The play to beat; null when the seat leads.</param>
 /// <param name="OnTableBy">The index in <paramref name="Seats"/> of who played <paramref name="OnTable"/>; null with it.</param>
-public sealed record TableSight(ImmutableArray<SeenSeat> Seats, int Me, Combination? OnTable, int? OnTableBy);
+public sealed record TableSight(ImmutableArray<SeenSeat> Seats, int Me, Combination? OnTable, int? OnTableBy)
+{
+    /// <summary>
+    /// When <see cref="OnTable"/> chopped a chop, the units of the chain's earlier links: what its seat hands on, beyond its
+    /// own cards, to whoever chops it where a chain is paid to its last chopper (<see cref="ChainedChopPayee.LastChopper"/>,
+    /// <see cref="TienLenSettlement.TransferInUnits"/>). The price of every chop of the chain that ends in it; 0 when it is no chop.
+    /// </summary>
+    public int OnTableChain { get; init; }
+}
 
 /// <summary>
 /// "Siêu cao thủ", the one brain of the seated bots (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F). It reads every hand and
@@ -33,7 +41,8 @@ public sealed record TableSight(ImmutableArray<SeenSeat> Seats, int Me, Combinat
 /// prices. Told to give the round, the same search looks for the line that lets a person win and costs the bots least, so
 /// that what the person sees is a good player who came up short, never a bad one. It plays as a person does
 /// (<see cref="HumanPlay"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.10): what it sees only vetoes a move that would lose what the bots
-/// want of the round. Its budget is a count of positions.
+/// want of the round. Its budget is a count of positions. Its rounds are the table's: the rules that <see cref="SightSearch"/>
+/// searches, a round that ends at the first seat out and is paid in cards.
 /// </summary>
 public sealed class SuperExpertBrain
 {
@@ -43,14 +52,24 @@ public sealed class SuperExpertBrain
     /// <summary>The positions a decision weighs where only bots sit — a round staged for a person nobody is watching yet.</summary>
     public const int AloneNodes = 2_000;
 
+    private readonly TienLenRules _rules;
     private readonly int _nodes;
     private readonly int _aloneNodes;
 
-    public SuperExpertBrain(int nodes = DefaultNodes, int aloneNodes = AloneNodes)
+    /// <param name="rules">The rules of the table's rounds; rules the search does not play are refused (<see cref="SightSearch"/>).</param>
+    public SuperExpertBrain(TienLenRules rules, int nodes = DefaultNodes, int aloneNodes = AloneNodes)
     {
+        SightSearch.Searched(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(nodes, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(aloneNodes, 1);
-        (_nodes, _aloneNodes) = (nodes, aloneNodes);
+        (_rules, _nodes, _aloneNodes) = (rules, nodes, aloneNodes);
+    }
+
+    /// <summary>Whether the brain plays rounds under <paramref name="rules"/>: those that end at the first seat out, paid in cards, where any play may lead.</summary>
+    public static bool Plays(TienLenRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.Prices is CardCountPrices && rules.FourPairStraightMayLead;
     }
 
     /// <summary>The move of the seat to act, <see cref="TableSight.Me"/>, as a person of <paramref name="style"/> would make it, seeing what no person sees.</summary>
@@ -58,10 +77,10 @@ public sealed class SuperExpertBrain
     {
         ArgumentNullException.ThrowIfNull(sight);
         var others = sight.Seats.Where((_, at) => at != sight.Me).Select(seat => seat.Hand.Count).ToImmutableArray();
-        var proposals = HumanPlay.Propose(sight.Seats[sight.Me].Hand, sight.OnTable, others, sight.OnTableBy is { } by ? sight.Seats[by].Hand.Count : null, style, random);
+        var proposals = HumanPlay.Propose(sight.Seats[sight.Me].Hand, sight.OnTable, others, sight.OnTableBy is { } by ? sight.Seats[by].Hand.Count : null, style, random, _rules);
 
         // Nothing to choose between; or only bots here, with nobody's money to take and nothing to keep from anybody.
-        return proposals.Length == 1 || !sight.Seats.Any(seat => seat.IsPerson) ? proposals[0] : new SightSearch(sight, intent).Chosen(proposals, _nodes);
+        return proposals.Length == 1 || !sight.Seats.Any(seat => seat.IsPerson) ? proposals[0] : new SightSearch(sight, intent, _rules).Chosen(proposals, _nodes);
     }
 
     /// <summary>The best move the search finds for the seat to act, with no thought for how it looks: the strength <see cref="Decide"/> is measured against.</summary>
@@ -69,6 +88,6 @@ public sealed class SuperExpertBrain
     {
         ArgumentNullException.ThrowIfNull(sight);
         var budget = sight.Seats.Any(seat => seat.IsPerson) ? _nodes : _aloneNodes;
-        return new SightSearch(sight, intent).Best(budget);
+        return new SightSearch(sight, intent, _rules).Best(budget);
     }
 }

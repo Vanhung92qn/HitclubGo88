@@ -8,10 +8,16 @@ namespace Games.TienLen;
 /// at the table (one seat alone where no person sits) against everybody else. Iterative deepening with alpha-beta and a
 /// transposition table; a position the search does not look past is played out to the round's end by a fast copy of
 /// <see cref="BaselineBrain"/> and paid in cards. A seat's cards are bits of a 13-bit mask, so a position costs no allocation.
+/// It searches the rounds that end at the first seat out and are paid in cards (<see cref="CardCountPrices"/>), by the table's
+/// own numbers, and a chain of chops paid as the table's rules pay it (<see cref="ChainedChopPayee"/>).
 /// </summary>
 /// <remarks>
 /// <para>Everything here restates the rules for speed: which plays exist, what beats what, who acts next, what a chop and a
-/// held card cost. SightSearchTests holds each of them to <see cref="Round"/> and <see cref="CardCountSettlement"/> on random rounds.</para>
+/// held card cost. SightSearchTests holds each of them to <see cref="Round"/> and <see cref="CardCountSettlement"/> on random
+/// rounds of every set of rules it searches.</para>
+/// <para>A chop moves money the moment it is made, as <see cref="TienLenSettlement.TransferInUnits"/> moves it: where a chain is
+/// paid to its last chopper, the seat chopped hands on what the chain gave it before its own cards. The position's table
+/// carries that, so two positions that differ in it are two positions.</para>
 /// <para>Told to give the round (<see cref="RoundIntent.Give"/>), the bots still search, but a person's replies are not
 /// searched: a person is expected to play as a player does (the fast baseline), and the bots look for what lets that person
 /// win, then for what leaves them the smallest bills. The bots' own moves stay real ones: a bot that can go out does.</para>
@@ -58,14 +64,20 @@ internal sealed class SightSearch
     private const int ShortHand = 4;
     private const int NearlyOut = 3;
 
-    // A play of a position's "table" int: its kind, its length, its top card and what it costs if chopped.
+    // A play of a position's "table" int: its kind, its length, its top card, what it costs if chopped, and what its seat hands
+    // on beyond that where a chain of chops is paid to its last chopper (0 elsewhere): the chain's earlier links.
     private const int LengthShift = 3;
     private const int TopShift = 7;
     private const int PriceShift = 13;
+    private const int ChainShift = 19;
     private const int KindBits = 7;
     private const int LengthBits = 15;
     private const int TopBits = 63;
+    private const int PriceBits = 63;
+    private const int MostChain = (1 << (31 - ChainShift)) - 1;
 
+    private readonly CardCountPrices _prices;
+    private readonly bool _lastChopper;
     private readonly SeatTables[] _seats;
     private readonly int[] _hands;
     private readonly bool[] _side;
@@ -83,9 +95,13 @@ internal sealed class SightSearch
     private bool _stopped;
     private bool _looked;
 
-    public SightSearch(TableSight sight, RoundIntent intent)
+    /// <param name="rules">The rules of the table's round: what it charges and who is paid for a chain of chops.</param>
+    public SightSearch(TableSight sight, RoundIntent intent, TienLenRules rules)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        ArgumentNullException.ThrowIfNull(rules);
+        _prices = Searched(rules);
+        _lastChopper = rules.ChainedChops == ChainedChopPayee.LastChopper;
         var count = sight.Seats.Length;
         if (count is < Deal.MinimumPlayers or > Deal.MaximumPlayers || (uint)sight.Me >= (uint)count)
         {
@@ -95,6 +111,11 @@ internal sealed class SightSearch
         if (sight.OnTable is not null && sight.OnTableBy is null)
         {
             throw new ArgumentException("A play on the table has a seat that played it.", nameof(sight));
+        }
+
+        if (sight.OnTableChain is < 0 or > MostChain || (sight.OnTableChain > 0 && sight.OnTable is null))
+        {
+            throw new ArgumentException($"A chain of {sight.OnTableChain} units ends in a play on the table.", nameof(sight));
         }
 
         _seats = new SeatTables[count];
@@ -107,7 +128,7 @@ internal sealed class SightSearch
         for (var at = 0; at < count; at++)
         {
             var seat = sight.Seats[at];
-            _seats[at] = new SeatTables(seat.Hand);
+            _seats[at] = new SeatTables(seat.Hand, _prices);
             _hands[at] = (1 << seat.Hand.Count) - 1;
 
             // The bots play as one side where a person sits: the money between them stays the house's.
@@ -116,8 +137,17 @@ internal sealed class SightSearch
         }
 
         _rootLeader = sight.OnTableBy ?? -1;
-        _rootTable = sight.OnTable is { } onTable ? TableOf(onTable) : NoTable;
+        _rootTable = sight.OnTable is { } onTable ? TableOf(onTable, _prices) | ((_lastChopper ? sight.OnTableChain : 0) << ChainShift) : NoTable;
     }
+
+    /// <summary>
+    /// The rules' prices, for rules the search knows (<see cref="SuperExpertBrain.Plays"/>). Others are refused — the search
+    /// would weigh them by rules that are not theirs.
+    /// </summary>
+    internal static CardCountPrices Searched(TienLenRules rules) =>
+        SuperExpertBrain.Plays(rules)
+            ? (CardCountPrices)rules.Prices
+            : throw new ArgumentException("The search plays a round to its first seat out, paid in cards, where any play may lead.", nameof(rules));
 
     /// <summary>The move of the seat to act, weighing about <paramref name="budget"/> positions.</summary>
     public Move Best(int budget)
@@ -210,6 +240,9 @@ internal sealed class SightSearch
         return (Next(_me, _rootPassed), false, played.Bomb && _rootTable != NoTable ? ChopValue(_me, _rootLeader, _rootTable) : 0);
     }
 
+    /// <summary>What a chop of <paramref name="chopped"/> costs by the search's own table, for a test.</summary>
+    internal int PriceOfTable(Combination chopped) => PriceOf(TableOf(chopped, _prices));
+
     /// <summary>The plays this search finds for a seat, for a test: every play of the hand there is.</summary>
     internal IEnumerable<CardSet> PlaysOf(int seat) => _seats[seat].Moves.Select(move => _seats[seat].CardsOf(move.Mask));
 
@@ -218,14 +251,11 @@ internal sealed class SightSearch
     {
         var tables = _seats[seat];
         var move = Array.Find(tables.Moves, candidate => tables.CardsOf(candidate.Mask) == play);
-        return Beats(move, TableOf(onTable));
+        return Beats(move, TableOf(onTable, _prices));
     }
 
     /// <summary>The fewest plays that empty a seat's whole hand, for a test.</summary>
     internal int TurnsOf(int seat) => _seats[seat].Turns[_hands[seat]];
-
-    /// <summary>What a chop of <paramref name="chopped"/> costs by the search's own table, for a test.</summary>
-    internal static int PriceOfTable(Combination chopped) => PriceOf(TableOf(chopped));
 
     private bool Finishes(int move) => move != Pass && _seats[_me].Moves[move].Mask == _hands[_me];
 
@@ -484,7 +514,7 @@ internal sealed class SightSearch
         }
 
         _hands[turn] = left;
-        var value = chop + Search(depth, alpha - chop, beta - chop, Next(turn, passed), played.Table, turn, passed);
+        var value = chop + Search(depth, alpha - chop, beta - chop, Next(turn, passed), TableAfter(played, table), turn, passed);
         _hands[turn] = hand;
         return value;
     }
@@ -613,7 +643,7 @@ internal sealed class SightSearch
                 break;
             }
 
-            (table, leader, turn) = (played.Table, turn, Next(turn, passed));
+            (table, leader, turn) = (TableAfter(played, table), turn, Next(turn, passed));
         }
 
         saved.CopyTo(_hands);
@@ -784,6 +814,8 @@ internal sealed class SightSearch
         throw new InvalidOperationException("No seat is left to answer: the trick should have been reset.");
     }
 
+    // What a chop of the table moves from the seat chopped to the chopper, for the bots' side: the table's price, and what its seat
+    // was given by the chain before (0 where every chop is paid to its own chopper).
     private int ChopValue(int chopper, int chopped, int table)
     {
         if (_side[chopper] == _side[chopped])
@@ -791,8 +823,14 @@ internal sealed class SightSearch
             return 0;
         }
 
-        return _side[chopper] ? PriceOf(table) : -PriceOf(table);
+        var units = PriceOf(table) + ChainOf(table);
+        return _side[chopper] ? units : -units;
     }
+
+    // The table a play leaves: the play, and where a chain is paid to its last chopper and the play chopped the table, what the
+    // chain has given its seat — the table's price and its own chain.
+    private int TableAfter(in PlayMove played, int table) =>
+        _lastChopper && played.Bomb && table != NoTable ? played.Table | ((PriceOf(table) + ChainOf(table)) << ChainShift) : played.Table;
 
     /// <summary>The round is over, <paramref name="winner"/> out: what the end's bills come to for the bots' side.</summary>
     private int End(int winner, bool threeOfSpades)
@@ -856,13 +894,20 @@ internal sealed class SightSearch
 
     private static int TopOf(int table) => (table >> TopShift) & TopBits;
 
-    private static int PriceOf(int table) => table >> PriceShift;
+    private static int PriceOf(int table) => (table >> PriceShift) & PriceBits;
 
-    private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? BrainRules.Prices.ChopPriceInUnits(play) : 0);
+    private static int ChainOf(int table) => table >> ChainShift;
 
-    private static int TableOf(CombinationKind kind, int length, int top, int price) =>
-        (int)kind | (length << LengthShift) | (top << TopShift) | (price << PriceShift);
+    private static int TableOf(Combination play, CardCountPrices prices)
+    {
+        var price = play.CanBeChopped ? prices.ChopPriceInUnits(play) : 0;
+        if (price > PriceBits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(prices), price, $"A chop the search prices at {PriceBits} units at most.");
+        }
+
+        return (int)play.Kind | (play.Length << LengthShift) | (play.Top.Order << TopShift) | (price << PriceShift);
+    }
 
     private enum Bound : byte
     {
@@ -889,12 +934,14 @@ internal sealed class SightSearch
     private sealed class SeatTables
     {
         private readonly Card[] _cards;
+        private readonly CardCountPrices _prices;
         private readonly short[] _penalties;
 
-        public SeatTables(CardSet hand)
+        public SeatTables(CardSet hand, CardCountPrices prices)
         {
             _cards = [.. hand];
-            Moves = MovesOf(_cards);
+            _prices = prices;
+            Moves = MovesOf(_cards, prices);
             Turns = TurnsOf(_cards.Length, Moves);
             _penalties = new short[1 << _cards.Length];
             Array.Fill(_penalties, (short)-1);
@@ -919,7 +966,7 @@ internal sealed class SightSearch
         public int Bill(int mask, bool threeOfSpades)
         {
             var count = BitOperations.PopCount((uint)mask);
-            var line = count == Deal.HandSize ? BrainRules.Prices.NeverPlayed : count;
+            var line = count == Deal.HandSize ? _prices.NeverPlayed : count;
             return (threeOfSpades ? line * 2 : line) + Penalty(mask);
         }
 
@@ -932,12 +979,12 @@ internal sealed class SightSearch
             }
 
             var cards = CardsOf(mask);
-            var penalty = BrainRules.Prices.UnitsOf(BrainRules.Prices.CostliestBombs(cards));
+            var penalty = _prices.UnitsOf(_prices.CostliestBombs(cards));
             foreach (var card in cards)
             {
                 if (card.IsTwo)
                 {
-                    penalty += card.IsRed ? BrainRules.Prices.RedTwo : BrainRules.Prices.BlackTwo;
+                    penalty += card.IsRed ? _prices.RedTwo : _prices.BlackTwo;
                 }
             }
 
@@ -978,7 +1025,7 @@ internal sealed class SightSearch
 
         // Every play of the hand there is, by shape and top card; among plays of one shape and top card, the one that uses the
         // weakest other cards comes first.
-        private static PlayMove[] MovesOf(Card[] cards)
+        private static PlayMove[] MovesOf(Card[] cards, CardCountPrices prices)
         {
             var masks = new List<int>();
             var byRank = new List<int>[Card.RankCount];
@@ -1027,7 +1074,7 @@ internal sealed class SightSearch
             var plays = new List<PlayMove>(masks.Count);
             foreach (var mask in masks)
             {
-                plays.Add(Made(cards, mask));
+                plays.Add(Made(cards, mask, prices));
             }
 
             plays.Sort((left, right) => (left.Kind, left.Length, left.Top, Others(left)).CompareTo((right.Kind, right.Length, right.Top, Others(right))));
@@ -1085,7 +1132,7 @@ internal sealed class SightSearch
             }
         }
 
-        private static PlayMove Made(Card[] cards, int mask)
+        private static PlayMove Made(Card[] cards, int mask, CardCountPrices prices)
         {
             var set = CardSet.Empty;
             for (var bits = (uint)mask; bits != 0; bits &= bits - 1)
@@ -1103,7 +1150,7 @@ internal sealed class SightSearch
                 set.HighestRank == Card.TwoRank,
                 play.Kind == CombinationKind.SingleCard && play.Top == Card.ThreeOfSpades,
                 0,
-                TableOf(play));
+                TableOf(play, prices));
         }
     }
 }

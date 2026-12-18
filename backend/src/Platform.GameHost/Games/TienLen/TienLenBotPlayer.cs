@@ -18,12 +18,19 @@ namespace Platform.GameHost.Games.TienLen;
 /// after an owner's wait: <see cref="CardBotOwnerPatience"/>), as the client's owner does: the same cmd 5 (the table's start
 /// policy, <c>StartPolicy.OwnerStarts</c>).
 /// <para>
+/// A round played until every place is taken (Miền Nam, <see cref="RoundEnding.AllPlaced"/>) marks every 251 with whether a free
+/// trick follows it (<c>nR</c>, StakeMultiplesFrames.MarkTrick): the bot opens the trick on it and counts no pass — once a seat is
+/// out, the passes of the seats still playing are not "everybody else". A seat that plays its last card takes the next place,
+/// and once one has, every seat still holding thirteen is knocked out: the counts tell both.
+/// </para>
+/// <para>
 /// Its moves come from the super-expert, on the whole truth its table shows it (<see cref="See"/>; docs/THIET-KE-BOT-GAME-BAI.md
 /// §4.9): every hand, and whether the round is one to give away. Without a truth that fits what its frames say — one the
 /// seat's queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
 /// </para>
 /// </summary>
-internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
+/// <param name="rules">The rules of the table's rounds: what a chop of the table costs, and what may lead.</param>
+internal sealed class TienLenBotPlayer(long playerId, TienLenRules rules, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // fP.pS of a 251 (TienLenFrames): 1 a play, 2 a pass.
     private const long PlayedCards = 1;
@@ -71,6 +78,13 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private string? _onTableBy;
     private string? _turn;
 
+    // When the play on the table chopped a chop: the units of the chain's earlier links (TableSight.OnTableChain); 0 otherwise.
+    private int _chain;
+
+    // The seats that played their last card while the round went on, first place first, and how the first went out.
+    private readonly List<string> _placed = [];
+    private Combination? _firstPlacePlay;
+
     // The whole truth of the round, the last the table showed.
     private CardBotSight? _sight;
 
@@ -82,8 +96,8 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
 
     public bool InRound => _playing && _dealt;
 
-    /// <summary>A seat of the round — this one, or another as its counts tell — holds <see cref="LastCards"/> cards or fewer.</summary>
-    public bool NearTheEnd => InRound && (_hand.Count <= LastCards || _counts.Any(seat => seat.Key != _me && seat.Value <= LastCards));
+    /// <summary>A seat of the round — this one, or another still playing as its counts tell — holds <see cref="LastCards"/> cards or fewer.</summary>
+    public bool NearTheEnd => InRound && (_hand.Count <= LastCards || _counts.Any(seat => seat.Key != _me && seat.Value is > 0 and <= LastCards));
 
     public int RoundsPlayed { get; private set; }
 
@@ -197,8 +211,12 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         _passed.Clear();
         _turn = null;
         _places = TryInteger(payload["Mu"], out var places) ? (int)places : _places;
-        _playing = TryInteger(payload["gS"], out var phase) && phase == (long)TablePhase.Playing;
-        var resume = _playing && TryInteger(payload["re"], out var again) && again == 1;
+
+        // A resume (re 1; true on the generation-B wire) of a running round; a plain snapshot says the table's phase — 3 for a round
+        // running on Sunwin's wire, 4 on the generation-B wire (TableFrames.Snapshot).
+        var resume = (TryInteger(payload["re"], out var again) && again == 1) || IsTrue(payload["re"]);
+        var phase = TryInteger(payload["gS"], out var told) ? told : 0;
+        _playing = resume || phase == (long)TablePhase.Playing || phase == TableFrames.GenerationBRunning;
         var dealt = ImmutableArray.CreateBuilder<string>();
         foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())
         {
@@ -248,13 +266,18 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         if (resume && dealt.Contains(_me))
         {
             // Back in a running round: the hand, the play on the table and the turn — not who played what is on the table,
-            // nor the cards played before. The seat knows less after a resume, never more.
+            // nor the cards played before, nor the order of the places taken or how the first went out. The seat knows less
+            // after a resume, never more.
             _dealt = true;
             _order = dealt.ToImmutable();
             _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? Combination.Classify(Cards(onTable)) : null;
             _onTableBy = null;
+            _chain = 0;
             _played = CardSet.Empty;
             _hasPlayed = _hand.Count < TienLenWire.HandSize;
+            _placed.Clear();
+            _placed.AddRange(_order.Where(uid => _counts.GetValueOrDefault(uid) == 0));
+            _firstPlacePlay = null;
             NewTurn();
         }
         else if (!_playing)
@@ -331,6 +354,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         _passed.Clear();
         _onTable = null;
         _onTableBy = null;
+        _chain = 0;
+        _placed.Clear();
+        _firstPlacePlay = null;
         _played = CardSet.Empty;
         _hasPlayed = false;
         _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
@@ -345,31 +371,45 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
             if (kind == PlayedCards && moved["dCs"] is JsonArray codes)
             {
                 var cards = Cards(codes);
-                _onTable = Combination.Classify(cards);
+                var play = Combination.Classify(cards);
+                _chain = play is not null && _onTable is { } chopped && play.IsChopOf(chopped) ? _chain + rules.Prices.ChopPriceInUnits(chopped) : 0;
+                _onTable = play;
                 _onTableBy = uid;
                 _played = _played.Union(cards);
+                int? left = null;
                 if (uid == _me)
                 {
                     _hand = _hand.Except(cards);
                     _hasPlayed = true;
+                    left = _hand.Count;
                 }
-                else if (_counts.TryGetValue(uid, out var left))
+                else if (_counts.TryGetValue(uid, out var held))
                 {
-                    _counts[uid] = Math.Max(0, left - cards.Count);
+                    left = _counts[uid] = Math.Max(0, held - cards.Count);
+                }
+
+                if (left == 0 && !_placed.Contains(uid))
+                {
+                    _firstPlacePlay ??= play;
+                    _placed.Add(uid);
                 }
             }
             else if (kind == PassedTurn)
             {
                 _passed.Add(uid);
 
-                // Everybody else passed: the trick is over, and the seat that played last leads anything.
-                if (_order.Length > 0 && _passed.Count >= _order.Length - 1)
+                // Everybody else passed: the trick is over, and the seat that played last leads anything. A 251 that says
+                // whether a free trick follows it is believed instead (below).
+                if (payload["nR"] is null && _order.Length > 0 && _passed.Count >= _order.Length - 1)
                 {
-                    _onTable = null;
-                    _onTableBy = null;
-                    _passed.Clear();
+                    ClearTrick();
                 }
             }
+        }
+
+        if (IsTrue(payload["nR"]))
+        {
+            ClearTrick();
         }
 
         if (payload["tP"] is JsonObject next && Text(next["uid"]) is { } turn)
@@ -379,6 +419,14 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
 
         _answerAwaited = false;
         NewTurn();
+    }
+
+    private void ClearTrick()
+    {
+        _onTable = null;
+        _onTableBy = null;
+        _chain = 0;
+        _passed.Clear();
     }
 
     private void EndRound(bool played, bool dealtIn)
@@ -401,6 +449,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         _passed.Clear();
         _onTable = null;
         _onTableBy = null;
+        _chain = 0;
+        _placed.Clear();
+        _firstPlacePlay = null;
         _turn = null;
         _played = CardSet.Empty;
         _readyEchoed = false;
@@ -420,7 +471,13 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     {
         var move = sees is not null && _sight is { } sight && TableOf(sight) is { } table
             ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win, _style, random)
-            : brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played), random);
+            : brain.Decide(
+                new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played)
+                {
+                    Placed = [.. _placed.Select(uid => PlayerOf(uid) ?? 0)],
+                    FirstPlacePlay = _firstPlacePlay,
+                },
+                random);
         if (move.IsPass)
         {
             return new CardBotIntent("pass", TienLenWire.Pass, new JsonObject { ["cmd"] = TienLenWire.Pass }, CardBotPace.Move, EffortOf(move));
@@ -439,7 +496,7 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     // bomb on the table, and a catch let go; little over the last cards and the one play there is.
     private CardBotEffort EffortOf(Move move)
     {
-        var legal = new HandAnalysis(_hand).Legal(_onTable).Count();
+        var legal = new HandAnalysis(_hand, rules).Legal(_onTable).Count();
         if (move.IsPass)
         {
             return legal == 0 ? CardBotEffort.Nothing : CardBotEffort.Hard;
@@ -487,7 +544,7 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
             seats.Add(new SeenSeat(hand, _passed.Contains(uid), PlayerOf(uid) is not { } player || !sight.IsBot(player)));
         }
 
-        return new TableSight(seats.MoveToImmutable(), me, _onTable, _onTableBy is null ? null : _order.IndexOf(_onTableBy));
+        return new TableSight(seats.MoveToImmutable(), me, _onTable, _onTableBy is null ? null : _order.IndexOf(_onTableBy)) { OnTableChain = _chain };
     }
 
     // The other players dealt in, in the order of play from the seat after this one.

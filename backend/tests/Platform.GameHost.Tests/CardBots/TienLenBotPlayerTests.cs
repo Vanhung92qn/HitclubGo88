@@ -16,6 +16,9 @@ namespace Platform.GameHost.Tests.CardBots;
 public sealed class TienLenBotPlayerTests
 {
     private const long Me = 9;
+
+    // Sunwin's Tiến Lên rules, as its bots are handed them (TienLenBotGame).
+    private static readonly TienLenRules Rules = TienLenVariants.Of(TienLenVariants.LightBombsGameId).OtherRounds;
     private const long Other = 7;
     private static readonly DateTimeOffset Now = new(2026, 10, 28, 9, 0, 0, TimeSpan.Zero);
 
@@ -67,7 +70,7 @@ public sealed class TienLenBotPlayerTests
         Assert.True(bot.InRound);
 
         var move = Assert.IsType<CardBotIntent>(bot.Want(Now));
-        var expected = new BaselineBrain().Decide(
+        var expected = new BaselineBrain(Rules).Decide(
             new SeatMemory(CardsOf(Hand), HasPlayed: false, [new Opponent(Other, 13, HasPassed: false)], OnTable: null, OnTableBy: null, CardSet.Empty),
             new CryptoShuffleSource());
         Assert.Equal(TienLenWire.Play, move.Command);
@@ -195,7 +198,7 @@ public sealed class TienLenBotPlayerTests
         Assert.Null(bot.TakeRefusal());
     }
 
-    private static TienLenBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource());
+    private static TienLenBotPlayer Bot() => new(Me, Rules, new BaselineBrain(Rules), new CryptoShuffleSource());
 
     private static TableSnapshot Snapshot(TablePhase phase, long owner, long[]? players = null) => new(
         Stake: 1_000,

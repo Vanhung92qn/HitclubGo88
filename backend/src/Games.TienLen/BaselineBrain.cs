@@ -3,10 +3,12 @@ namespace Games.TienLen;
 /// <summary>
 /// The hand-written bot, "Mốc" (docs/THIET-KE-BOT-GAME-BAI.md §5.1): the abilities the earlier rebuild measured and kept
 /// (_ke-thua/CardGame-rules/TienLen/TienLenBrainOptions.cs — value a hand by the fewest plays it needs, spend the lead on
-/// junk, keep twos and bombs back, chop a two at once), turned to THESE rules: the round ends the moment one seat is out,
-/// and a seat that never played pays 26 cards. So an opponent holding one card is an emergency at any table — a single is
-/// never led to it — and a seat that has not played yet takes any play once somebody is close. It is the baseline the
-/// expert must beat, and the policy the expert plays its rollouts with. Deterministic: the same memory, the same move.
+/// junk, keep twos and bombs back, chop a two at once), turned to these rules: going out first is what pays, and a seat that
+/// never played when somebody goes out pays dearly ("cóng": 26 cards, or knocked out where the round goes on to every place).
+/// So an opponent holding one card is an emergency at any table — a single is never led to it — and a seat that has not
+/// played yet takes any play once somebody is close. It is the baseline the expert must beat, and the policy the expert
+/// plays its rollouts with. Its plays are the table's rules' (<see cref="HandAnalysis.Legal"/>). Deterministic: the same
+/// memory, the same move.
 /// </summary>
 public sealed class BaselineBrain : ISeatBrain
 {
@@ -19,6 +21,15 @@ public sealed class BaselineBrain : ISeatBrain
     // Above this many cards a two is kept back for control.
     private const int ShortHand = 4;
 
+    private readonly TienLenRules _rules;
+
+    /// <param name="rules">The rules of the table's rounds: its plays are theirs.</param>
+    public BaselineBrain(TienLenRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _rules = rules;
+    }
+
     public Move Decide(SeatMemory memory, IShuffleSource random)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -27,7 +38,7 @@ public sealed class BaselineBrain : ISeatBrain
             throw new ArgumentException("A seat with no card left has no move to make.", nameof(memory));
         }
 
-        var hand = new HandAnalysis(memory.Hand);
+        var hand = new HandAnalysis(memory.Hand, _rules);
         var legal = hand.Legal(memory.OnTable).ToList();
 
         // Out in one play: nothing beats winning now.

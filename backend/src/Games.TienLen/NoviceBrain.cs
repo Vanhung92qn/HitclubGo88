@@ -9,6 +9,15 @@ public sealed class NoviceBrain : ISeatBrain
 {
     private const int PassOneIn = 4;
 
+    private readonly TienLenRules _rules;
+
+    /// <param name="rules">The rules of the table's rounds: its plays are theirs.</param>
+    public NoviceBrain(TienLenRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _rules = rules;
+    }
+
     public Move Decide(SeatMemory memory, IShuffleSource random)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -18,7 +27,7 @@ public sealed class NoviceBrain : ISeatBrain
             throw new ArgumentException("A seat with no card left has no move to make.", nameof(memory));
         }
 
-        var legal = new HandAnalysis(memory.Hand).Legal(memory.OnTable).ToList();
+        var legal = new HandAnalysis(memory.Hand, _rules).Legal(memory.OnTable).ToList();
         if (memory.OnTable is not null && (legal.Count == 0 || random.NextBelow(PassOneIn) == 0))
         {
             return Move.Pass;

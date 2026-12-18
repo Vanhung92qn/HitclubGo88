@@ -152,7 +152,7 @@ public sealed class CardBotPresenceTests
         var settings = new ScriptedSettings([Settings()]);
         var time = new StagedClock(Evening);
         using var director = new CardBotDirector(
-            settings, new NoReserve(), () => [], new ScriptedRooms(), new NoStaging(), [TienLen], [new TienLenBotGame()], Presence(), () => true, _ => true, time, NullLogger.Instance);
+            settings, new NoReserve(), () => [], new ScriptedRooms(), new NoStaging(), [TienLen], [new TienLenBotGame(global::Games.TienLen.TienLenVariants.LightBombsGameId)], Presence(), () => true, _ => true, time, NullLogger.Instance);
 
         // Before the first read: nothing.
         Assert.Null(director.SettingsOf(TienLenWire.GameId));
@@ -169,7 +169,7 @@ public sealed class CardBotPresenceTests
         Assert.Empty(director.Settings());
     }
 
-    private static CardBotPresence Presence() => new([new TienLenBotGame()], Zone);
+    private static CardBotPresence Presence() => new([new TienLenBotGame(global::Games.TienLen.TienLenVariants.LightBombsGameId)], Zone);
 
     private static CardBotSettingsRow Settings() => new(
         TienLenWire.GameId, Enabled: true, BotsPerTable: 8, JoinMinMs: 2_000, JoinMaxMs: 8_000, StakeMin: null, StakeMax: null, RoundsMin: 5, RoundsMax: 30,
