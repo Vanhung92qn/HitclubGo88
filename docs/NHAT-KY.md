@@ -53,6 +53,7 @@ Mục mới nhất ở trên cùng.
   làm tròn; số đúng 0,5153. Mốc EF `20261225100200` đứng trước `20261226100000_CardBotsGenerationB` (đã live): EF vẫn áp mốc thiếu; V802
   tính số bản lúc chạy nên thứ tự không đổi gì.
 - **Còn lại:** gói 3 (hũ Phụng: gửi lead đề xuất phân suất có số trước khi viết mã; hai câu hũ của client vào chat lúc đó).
+
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C2a: tab "Lịch sử cược" của popup tài khoản có dòng (mọi game, 24 giờ, 100 ván mới nhất)
 
 - **Việc gì:** tab "Lịch sử cược" của popup tài khoản Hitclub/Go88 gọi `GET {bet_history_url}/?from=&size=5` KHÔNG `game_id`

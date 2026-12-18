@@ -38,6 +38,7 @@ Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
 Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
 Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
