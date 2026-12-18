@@ -55,9 +55,10 @@
 //                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
 //                       switch opened and closed again by the script, the round's result set by the run's own admin host);
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
-//                       generation-B package, step B5): E2E_CARD_GID 15 or 5, alone in its run; the worker's create-bots makes
-//                       E2E_CARD_BOTS bots (default 20) before the hosts start, the game's row of game.card_bot_settings is the one the
-//                       migrator left (V764: on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
+//                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
+//                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
+//                       before the hosts start, the game's row of game.card_bot_settings is the one the migrator left (V764, V765:
+//                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
@@ -146,8 +147,8 @@ const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4', 'cardsbots']
 // Bots beside one player (cardsbots): the games whose bots it sits with, alone in a run — bots would sit at another phase's table too.
 const BOTS_PHASE = phases.includes('cardsbots');
 const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? '20');
-if (BOTS_PHASE && (phases.length !== 1 || ![15, 5].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
-  console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15 or 5, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
+if (BOTS_PHASE && (phases.length !== 1 || ![15, 5, 1, 11].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
+  console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15, 5, 1 or 11, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
   process.exit(2);
 }
 // The phases that seat four players: the three others are made too.
