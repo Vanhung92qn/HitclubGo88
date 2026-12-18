@@ -331,6 +331,21 @@ public sealed partial class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_portals_turn_on_the_phoenix_jackpot_for_every_process_alike()
+    {
+        // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18): on in the portal's own map, which every process takes — the gamehost draws
+        // the slot, the admin and the worker pop it, the api names it — not in the hosts' map alone: a process that read it off would
+        // refuse what another one shows.
+        var portal = ReadLines("deploy/compose.portal.yml");
+        var opens = portal.IndexOf("x-portal-env: &portal-env");
+        var ends = portal.FindIndex(opens + 1, l => l.StartsWith("x-", StringComparison.Ordinal) || l.StartsWith("services:", StringComparison.Ordinal));
+
+        Assert.True(opens >= 0 && ends > opens);
+        Assert.Contains("Jackpot__Games__2009__Enabled: \"true\"", portal.GetRange(opens, ends - opens));
+        Assert.Single(portal, l => l.StartsWith("Jackpot__Games__2009__", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_daily_data_retention_is_off_until_the_lead_turns_it_on()
     {
         // The first pass is the lead's by hand — a dry run, then a real one — and only then the schedule (docs/THIET-KE-VONG-DOI-DU-LIEU.md

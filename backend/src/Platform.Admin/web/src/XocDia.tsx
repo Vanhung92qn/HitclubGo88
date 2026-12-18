@@ -30,6 +30,10 @@ const ROOMS: Record<number, string[]> = {
   2009: ['Bàn 100', 'Bàn 1K', 'Bàn 5K', 'Bàn 10K', 'Bàn 50K', 'Bàn 100K', 'Long', 'Hổ', 'Sư', 'Phụng'],
 }
 const POLL_MS = 2000
+// "Hũ Phụng" (V803): 2009's Phoenix room keeps the jackpot. Its asks are written on gate 7, "the bowl's gate".
+const PHOENIX = { gid: 2009, room: 9 }
+const ASK_STATUS: Record<number, string> = { 1: 'Chờ khoá ván', 2: 'Đã nổ', 3: 'Đã huỷ' }
+const GATE_NAME = (gate: number): string => (gate === 7 ? 'Theo bát' : GATES[gate]?.name ?? String(gate))
 
 function fmt(n: number): string {
   return n.toLocaleString('vi-VN')
@@ -39,6 +43,15 @@ function rtOf(c1: number, c2: number, c3: number, c4: number): number {
 }
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
+
+// The mini slot's four cells: each a figure (white coins); the ones like the bowl lit — three or four of them pop the jackpot.
+function Slot({ cells, rt }: { cells: number[]; rt: number | null }): ReactNode {
+  return (
+    <span className="xd-slot" aria-label={`slot ${cells.join('-')}`}>
+      {cells.map((cell, i) => <span key={i} className={`xd-slot-cell${cell === rt ? ' hit' : ''}`} title={RESULTS[cell]?.name}>{cell}</span>)}
+    </span>
+  )
+}
 
 function Coins({ rt }: { rt: number }): ReactNode {
   return (
@@ -93,6 +106,7 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
   }, [])
 
   const rooms = ROOMS[gid] ?? []
+  const phoenix = gid === PHOENIX.gid && room === PHOENIX.room
   const round = table?.round ?? null
   const open = round?.status === 1
   const closesAt = round ? new Date(round.closesAt).getTime() : 0
@@ -136,6 +150,42 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
     else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
     else toast('err', 'Không đặt được cầu.')
+  }
+
+  async function popPhoenix(): Promise<void> {
+    setBusy(true)
+    const r = await api.askXocDiaPhoenixJackpot(gid, room, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', api.JACKPOT_OFF_WORDS)
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+      return
+    }
+    const at = `ván #${r.value.gn ?? round?.gn ?? '—'}`
+    if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ hũ ở ${at}: khi khoá, slot ra ≥ 3 ô giống bát, hũ chia cho mọi người cược cửa của bát theo tiền cược.`)
+      setReload((x) => x + 1)
+      return
+    }
+    switch (r.value.reason) {
+      case 'standing':
+        toast('info', `${at} đã có lệnh nổ.`)
+        break
+      case 'closed':
+        toast('err', 'Không có ván đang nhận cược (hoặc còn dưới 1 giây): chờ ván mới.')
+        break
+      case 'no_pool':
+        toast('err', 'Xóc Đĩa 2009 chưa có hũ.')
+        break
+      case 'room':
+      case 'gate':
+        toast('err', 'Chỉ phòng Phụng có hũ.')
+        break
+      default:
+        toast('err', 'Không hẹn nổ được.')
+    }
   }
 
   async function clearCau(): Promise<void> {
@@ -196,6 +246,11 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
           {table?.jackpot
             ? <div className="muted-sm">mầm {fmt(table.jackpot.seed)}{table.jackpot.cap ? ` · trần ${fmt(table.jackpot.cap)}` : ''}</div>
             : <div className="muted-sm">Phòng này không có hũ</div>}
+          {phoenix && table?.jackpot ? (
+            <button type="button" className="btn sm" style={{ marginTop: '.4rem' }} disabled={busy || !open} onClick={() => void popPhoenix()}>
+              Nổ hũ ván này
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -206,6 +261,7 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
           <div className="xd-result">
             <Coins rt={revealed} />
             <span className="xd-rt">{revealed} trắng · {4 - revealed} đỏ</span>
+            {round?.slots ? <><span className="muted-sm">slot</span><Slot cells={round.slots} rt={revealed} /></> : null}
           </div>
         ) : null}
         <div className="bc-board xd-board">
@@ -260,11 +316,40 @@ export default function XocDia({ onExpired }: { onExpired: () => void }): ReactN
             <div key={h.gn} className="bc-hist">
               <div className="bc-hist-gn">#{h.gn}</div>
               <Coins rt={h.rt} />
+              {h.slots ? <Slot cells={h.slots} rt={h.rt} /> : null}
             </div>
           ))}
           {(table?.history ?? []).length === 0 ? <span className="muted-sm">Chưa có.</span> : null}
         </div>
       </div>
+
+      {/* Hũ Phụng: 10 lệnh / lần nổ gần nhất */}
+      {phoenix && table?.jackpot ? (
+        <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
+          <div className="t-label">🏆 Hũ Phụng — 10 lệnh / lần nổ gần nhất</div>
+          {table.jackpot.asks.length === 0 ? <span className="muted-sm">Chưa có.</span> : (
+            <div className="table-wrap" style={{ marginTop: '.4rem' }}>
+              <table className="tbl compact">
+                <thead>
+                  <tr><th>Ván</th><th>Cửa</th><th>Trạng thái</th><th className="num">Tiền hũ</th><th className="num">Người thật</th><th>Bởi</th></tr>
+                </thead>
+                <tbody>
+                  {table.jackpot.asks.map((a) => (
+                    <tr key={a.id} title={a.reason ?? undefined}>
+                      <td className="num">#{a.gn}</td>
+                      <td>{GATE_NAME(a.gate)}</td>
+                      <td>{ASK_STATUS[a.status] ?? a.status}{a.status === 3 && a.reason ? <span className="muted-sm"> — {a.reason}</span> : null}</td>
+                      <td className="num">{a.amount != null ? fmt(a.amount) : '—'}</td>
+                      <td className="num">{a.realShares > 0 ? `${a.realShares} · ${fmt(a.realPaid)}` : '—'}</td>
+                      <td>{a.origin === 2 ? 'Tự nổ (luật)' : a.askedBy}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
     </>
   )
 }

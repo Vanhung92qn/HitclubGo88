@@ -5,6 +5,7 @@ using Games.BatMon;
 using Games.TamHoa;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
@@ -651,7 +652,9 @@ public static class AdminGameEndpoints
         }
 
         // Tài Xỉu pops on a side, 1 Tài or 2 Xỉu; Aviator, every version, on gate 0 alone: every bet of the round; Bát Môn on its eight
-        // gates, 0..7 (the client's eid less 100); Tam Hoa on its three, 1..3 (the client's eid); the others on eid 0..5, Xóc Đĩa per room.
+        // gates, 0..7 (the client's eid less 100); Tam Hoa on its three, 1..3 (the client's eid); Xóc Đĩa 2009 in its Phoenix room 9 alone,
+        // on gate 7, "the bowl's gate" — the close pops it on the gate of the bowl as it ends (V803) —; the others on eid 0..5, Xóc Đĩa per room.
+        var phoenix = id == XocDiaSevenGatesJackpotRoom.GameId;
         var gateOk = id == JackpotPopAdmin.TaiXiuGameId
             ? request?.Gate is 1 or 2 && request.Room is null
             : AviatorVersions.Find(id) is not null
@@ -660,8 +663,10 @@ public static class AdminGameEndpoints
             ? request?.Gate is >= 0 and <= 7 && request.Room is null
             : id == TamHoaGame.GameId
             ? request?.Gate is >= 1 and <= 3 && request.Room is null
-            : request?.Gate is >= 0 and <= 5;
-        if (request?.Gate is null || !gateOk || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
+            : phoenix
+            ? request?.Gate == XocDiaSevenGatesJackpotRoom.BowlGate && request.Room == XocDiaSevenGatesJackpotRoom.Room
+            : request?.Gate is >= 0 and <= 5 && request.Room is null or (>= 0 and <= 5);
+        if (request?.Gate is null || !gateOk || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

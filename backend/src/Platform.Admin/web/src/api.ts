@@ -1904,11 +1904,48 @@ export interface XocDiaTable {
     coin3: number | null
     coin4: number | null
     rt: number | null
+    // 2009's Phoenix room (V803): the mini slot's four cells, each a figure 0..4 (white coins), once the round is locked; null otherwise.
+    slots: number[] | null
   } | null
   gates: Array<{ gate: number; stake: number }>
-  history: Array<{ gn: number; rt: number }>
+  history: Array<{ gn: number; rt: number; slots: number[] | null }>
   pending: { coin1: number; coin2: number; coin3: number; coin4: number; createdBy: string; createdAt: string; note: string | null } | null
-  jackpot: { pot: number; seed: number; cap: number | null } | null
+  // The jackpot's room alone. asks: the newest 10 asks and pops — status 1 asked, 2 popped, 3 cancelled (reason); origin 1 an admin's
+  // ask, 2 the round's own cells by the game's rule; gate 7 "the bowl's gate" until it pops on a real one.
+  jackpot: {
+    pot: number
+    seed: number
+    cap: number | null
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      origin: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+// "Hũ Phụng" (2009's Phoenix room, V803): asks the open round of the room to pop the jackpot on "the bowl's gate" (7) — the gate of the
+// bowl as it ends. reason when not asked: closed | standing | room | gate | no_pool.
+export async function askXocDiaPhoenixJackpot(id: number, room: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate: 7, note, room }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getXocDiaTable(id: number, room: number): Promise<Result<XocDiaTable>> {

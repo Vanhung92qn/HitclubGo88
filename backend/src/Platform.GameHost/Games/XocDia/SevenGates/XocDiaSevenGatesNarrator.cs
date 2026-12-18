@@ -6,6 +6,7 @@ using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
@@ -29,6 +30,10 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// <item>the round refunded: every socket a fresh snapshot (the client has no frame for a refund).</item>
 /// <item>who is at the table: 200 as players come into a list and leave it, 206 with the room's count (<c>tTU</c>) when it changes
 ///   (<see cref="XocDiaSevenGatesSeating"/>); the client seats the seven richest beside itself.</item>
+/// <item>"Hũ Phụng", at the Phoenix room while it runs (<see cref="XocDiaSevenGatesJackpot"/>): its meter in every 202 (<c>iJPG</c>,
+///   <c>jpa</c>), the meter as last TOLD — it moves only after a 907, by a 917, so that no frame shows a pop before its 907 —; the slot's
+///   cells in the 907 and, while the bowl is open, in a 202 (<c>jSRs</c>); a pop's gate and its shares in the 907, the guests' shares
+///   added to their money; what the round's virtual table stakes offered to the driver's close (<see cref="XocDiaSevenGatesJackpot.Offer"/>).</item>
 /// <item>the chat: 102 for each line written at the table, as <see cref="XocDiaLiveChat"/> lets it be told — as a line
 ///   (<see cref="XocDiaWatcher.OfferLine"/>): no snapshot shows chat.</item>
 /// <item>the virtual table (<see cref="XocDiaSevenGatesVirtualTable"/>, OFF for this version — XocDiaSevenGatesHosting): its guests listed and seated with
@@ -76,6 +81,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     private readonly XocDiaLiveChat _liveChat;
     private readonly XocDiaSevenGatesVirtualTable _virtual;
     private readonly XocDiaSevenGatesBotChatter _chatter;
+    private readonly XocDiaSevenGatesJackpot _jackpot;
     private readonly IBotKnobs _knobs;
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
@@ -109,6 +115,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         XocDiaSevenGatesOptions options,
         XocDiaSevenGatesVirtualTable virtualTable,
         XocDiaSevenGatesBotChatter chatter,
+        XocDiaSevenGatesJackpot jackpot,
         TimeProvider time,
         XocDiaMetrics metrics,
         ILogger<XocDiaSevenGatesNarrator> logger,
@@ -118,6 +125,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(virtualTable);
         ArgumentNullException.ThrowIfNull(chatter);
+        ArgumentNullException.ThrowIfNull(jackpot);
         options.Owns(store.GameId, "round store");
         options.Owns(chat.GameId, "chat");
         _options = options;
@@ -136,6 +144,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         _liveChat = new XocDiaLiveChat(time, (short)options.Tables.Count);
         _virtual = virtualTable;
         _chatter = chatter;
+        _jackpot = jackpot;
         _knobs = knobs;
         _tables = [.. options.Tables.Select((table, index) => new Table(index, table, options.GateCount, XocDiaRoomChat.Keep(tails, time, options.GameId, index)))];
     }
@@ -252,6 +261,23 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     }
 
     /// <summary>
+    /// The jackpot's meter the lobby's row of <paramref name="table"/> shows (300's <c>jpa</c>): at the Phoenix room while "Hũ Phụng" runs, the
+    /// meter as last told at the table — none before the table first knew it, nor anywhere else.
+    /// </summary>
+    public long? JackpotShown(int table)
+    {
+        if (!_jackpot.ShownAt(table))
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            return _tables[table].Jackpot;
+        }
+    }
+
+    /// <summary>
     /// A page of the players' list (915; docs/cong/go88/HOP-DONG-XOC-DIA.md §9): the room as its lists last showed it —
     /// <paramref name="self"/> first, then the richest — page <paramref name="index"/> of <paramref name="size"/>, and how many there
     /// are in all. Memory only: the money a list places its people by, never a balance read.
@@ -311,6 +337,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// the round takes bets, what it holds as last read; everyone in the room counted (<c>tTU</c>).
     /// The round's result is in the soi cầu once its 907 was told, never before: the client opens the bowl on the 907 — and the bowl
     /// shows open (<c>rsB</c>) only while the round of that 907 is the table's newest and settled (docs/cong/go88/HOP-DONG-XOC-DIA.md §12).
+    /// At the Phoenix room while "Hũ Phụng" runs: the meter as last told — read now, the first time, before the table knew it — and, with the
+    /// bowl open, the slot's cells of that round.
     /// </summary>
     public async Task<XocDiaSnapshot> SnapshotAsync(XocDiaSevenGatesWatcher watcher, CancellationToken cancellationToken)
     {
@@ -325,8 +353,11 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         IReadOnlyList<XocDiaPerson> others;
         long people;
         int? opened;
+        IReadOnlyList<int>? openedCells;
+        long? jackpot;
         Dictionary<long, long> guestMoney;
         bool closing;
+        var jackpotShown = _jackpot.ShownAt(watcher.Table);
         lock (_gate)
         {
             round = table.Round;
@@ -339,6 +370,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             people = table.Seating.CountWith(watcher.PlayerId);
             // The bowl its 907 opened, while that round is the newest — never a round that takes bets or is yet to be told.
             opened = round is { Status: XocDiaRoundStatus.Settled } settled && table.Opened is { } bowl && bowl.RoundId == settled.Id ? bowl.WhiteCount : null;
+            openedCells = opened is not null && jackpotShown ? table.Opened?.Cells : null;
+            jackpot = jackpotShown ? table.Jackpot : null;
             guestMoney = new Dictionary<long, long>(table.GuestMoney);
             // The table is closing for its current round: re-offer the closing as a line below, so a socket that
             // overflowed and dropped the Tell-line still leaves after its snapshot (server-39's review).
@@ -354,6 +387,12 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         }
 
         // A player waits for this answer: its reads go on the request lane, never the narrator's background one.
+        if (jackpotShown && jackpot is null)
+        {
+            // The table has not known its meter yet (this host's first rounds): the pool now.
+            jackpot = await _database.BoundedAsync(token => _jackpot.ReadPoolAsync(token), cancellationToken);
+        }
+
         XocDiaSevenGatesStake[] mine = [];
         if (playing)
         {
@@ -395,7 +434,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             openBowl,
             table.Options.Seats,
             table.Options.Md5Shown ? round?.Draw.Md5 : null,
-            table.Options.Md5Shown && openBowl is not null ? round!.Draw.Reveal : null);
+            table.Options.Md5Shown && openBowl is not null ? round!.Draw.Reveal : null,
+            jackpot,
+            openBowl is not null ? openedCells : null);
         if (closing)
         {
             // Offered while the snapshot is read: it survives TakeAsync's RemoveAll (lines are kept) and is taken right
@@ -640,6 +681,11 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             await ReadHistoryAsync(table, stop);
         }
 
+        if (_jackpot.ShownAt(table.Index) && table.Jackpot is null)
+        {
+            await KnowJackpotAsync(table, round, stop);
+        }
+
         // The money a list places its people by is read at a round's beginning.
         var players = fresh ? await PeopleAsync(table, anew: true, stop) : [];
         lock (_gate)
@@ -666,6 +712,12 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             lock (_gate)
             {
                 table.GuestMoney = guests.ToDictionary(guest => guest.Guest.PlayerId, guest => guest.Money);
+            }
+
+            if (_jackpot.ShownAt(table.Index) && round.Status == XocDiaRoundStatus.Open)
+            {
+                // What the round's virtual table stakes, and whom it names on each gate: the driver's close takes it.
+                _jackpot.Offer(round.Id, XocDiaSevenGatesJackpotNames.Of(round.Id, XocDiaSevenGatesJackpot.Salt, _virtual.Planned(table.Index, round.Id), XocDiaSevenGatesWire.Gates));
             }
 
             if (round.Status == XocDiaRoundStatus.Open && phase == XocDiaPhase.Shaking)
@@ -877,7 +929,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// 907, once the round is settled: its result (the white coins), each player of the round — found by its uid — with its gold now
     /// and what the round gave it back, each guest of the virtual table that clicked paid on the round's own coins, and every gate the
     /// result wins (docs/cong/go88/HOP-DONG-XOC-DIA.md §8). Then the result joins the table's soi cầu and the bowl shows open until the
-    /// next round (<c>rsB</c>). The database is read first; a read that fails leaves the payout — and the guests unpaid — for the next tick.
+    /// next round (<c>rsB</c>). At the Phoenix room while "Hũ Phụng" runs: the slot's cells, and the pop's gate and each payee's share when
+    /// the round popped — a guest's added to its money, a guest named only for the crowd's money told as a payee of its share alone —; then
+    /// 917, the pool as it stands, the meter told from then on. The database is read first; a read that fails leaves the payout — and the
+    /// guests unpaid — for the next tick.
     /// </summary>
     private async Task TellPayoutAsync(Table table, XocDiaRoundRecord round, CancellationToken stop)
     {
@@ -886,24 +941,56 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             ? []
             : (await _database.BackgroundBalancesAsync([.. players.Select(player => player.PlayerId)], stop))
                 .ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
+
+        // The Phoenix room's jackpot: the pop, if the cells pop — the database holds it then (V803) —, and the pool after the round.
+        XocDiaSevenGatesSlotShown? slot = null;
+        IReadOnlyList<JackpotShare> shares = [];
+        long? pot = null;
+        if (_jackpot.ShownAt(table.Index))
+        {
+            int? poppedGate = null;
+            if (round.PoppedJackpot)
+            {
+                var (pop, popShares) = await _database.BackgroundAsync(token => _jackpot.ReadPopAsync(round.Id, token), stop);
+                poppedGate = pop.Gate;
+                shares = popShares;
+            }
+
+            pot = await _database.BackgroundAsync(token => _jackpot.ReadPoolAsync(token), stop);
+            slot = new XocDiaSevenGatesSlotShown(XocDiaSevenGatesJackpot.CellsOf(round), poppedGate);
+        }
+
+        var walletShares = shares.Where(share => share.Wallet).GroupBy(share => share.PlayerId).ToDictionary(share => share.Key, share => share.Sum(one => one.Won));
+        var guestShares = shares.Where(share => !share.Wallet).GroupBy(share => share.PlayerId).ToDictionary(share => share.Key, share => share.Sum(one => one.Won));
         var payees = players
-            .Select(player => new XocDiaSevenGatesPayee(player.PlayerId, gold.GetValueOrDefault(player.PlayerId), player.Returned ?? 0))
+            .Select(player => new XocDiaSevenGatesPayee(
+                player.PlayerId, gold.GetValueOrDefault(player.PlayerId), player.Returned ?? 0, walletShares.GetValueOrDefault(player.PlayerId)))
             .ToList();
 
-        // The guests: what they clicked, paid on the round's own coins, once — what it gave them back, the stake included.
+        // The guests: what they clicked, paid on the round's own coins, once — what it gave them back, the stake included —, and their
+        // shares of the pop.
         var clicks = _virtual.Stakes(table.Index, round.Id);
         var outcomes = _virtual.Paid(table.Index, round);
+        foreach (var (guestId, won) in guestShares)
+        {
+            _virtual.Credit(table.Index, round.Id, guestId, won);
+        }
+
         var guests = _virtual.Guests(table.Index);
         var names = guests.ToDictionary(guest => guest.Guest.PlayerId, guest => guest);
         payees.AddRange(outcomes
             .Where(outcome => names.ContainsKey(outcome.PlayerId))
-            .Select(outcome => new XocDiaSevenGatesPayee(outcome.PlayerId, names[outcome.PlayerId].Money, outcome.Returned)));
+            .Select(outcome => new XocDiaSevenGatesPayee(outcome.PlayerId, names[outcome.PlayerId].Money, outcome.Returned, guestShares.GetValueOrDefault(outcome.PlayerId))));
+        payees.AddRange(guestShares
+            .Where(share => names.ContainsKey(share.Key) && !outcomes.Any(outcome => outcome.PlayerId == share.Key))
+            .OrderBy(share => share.Key)
+            .Select(share => new XocDiaSevenGatesPayee(share.Key, names[share.Key].Money, 0, share.Value)));
 
         // Every gate the result wins, bet on or not: the client sends the chips of a gate not listed to the house.
         int[] winners = [.. Gates.Winning(round.Draw.Coins).Where(gate => _options.Takes(gate)).Select(gate => (int)gate).Order()];
         var rt = round.Draw.Coins.WhiteCount;
         table.PaidTold = round.Id;
-        Tell(table, XocDiaSevenGatesFrames.FinishGame(rt, payees, winners, table.Options.Md5Shown ? round.Draw.Reveal : null), () =>
+        Tell(table, XocDiaSevenGatesFrames.FinishGame(rt, payees, winners, table.Options.Md5Shown ? round.Draw.Reveal : null, slot), () =>
         {
             table.GuestMoney = guests.ToDictionary(guest => guest.Guest.PlayerId, guest => guest.Money);
             table.History.Add(rt);
@@ -912,10 +999,32 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
                 table.History.RemoveRange(0, table.History.Count - XocDiaSevenGatesWire.ResultsShown);
             }
 
-            // The bowl open, from this 907 until the next round: a snapshot shows it (rsB).
-            table.Opened = (round.Id, rt);
+            // The bowl open, from this 907 until the next round: a snapshot shows it (rsB) — and the slot's cells (jSRs).
+            table.Opened = (round.Id, rt, slot?.Cells);
         });
+        if (pot is { } after)
+        {
+            // The meter after the 907, never before it: a pop's pool back to its seed would tell the pop ahead of the bowl.
+            Tell(table, XocDiaSevenGatesFrames.JackpotUpdated(after), () => table.Jackpot = after);
+        }
+
         _chatter.Finished(table.Index, round.Id, round.Draw.Coins, outcomes, clicks);
+    }
+
+    /// <summary>
+    /// The meter the Phoenix room first shows: the pool now — or, when the round that popped it is yet to be told (closed, its 907 to come),
+    /// the pot it popped, so that its 907 is what brings the meter down. A read that fails leaves it unknown for the next tick.
+    /// </summary>
+    private async Task KnowJackpotAsync(Table table, XocDiaRoundRecord round, CancellationToken stop)
+    {
+        var pot = round is { Status: XocDiaRoundStatus.Closed, PoppedJackpot: true } && table.PaidTold != round.Id
+            ? (await _database.BackgroundAsync(token => _jackpot.ReadPopAsync(round.Id, token), stop)).Pop.Amount
+                ?? throw new InvalidOperationException($"Xóc Đĩa round {round.Id}'s pop has no amount.")
+            : await _database.BackgroundAsync(token => _jackpot.ReadPoolAsync(token), stop);
+        lock (_gate)
+        {
+            table.Jackpot = pot;
+        }
     }
 
     /// <summary>
@@ -1312,8 +1421,14 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         /// <summary>The round this table told its closing notice for: once the version is closed, the sockets are told once.</summary>
         public long ClosingToldFor { get; set; }
 
-        /// <summary>The round whose 907 opened the bowl, and its white coins: what a snapshot shows open (<c>rsB</c>) while that round is the newest.</summary>
-        public (long RoundId, int WhiteCount)? Opened { get; set; }
+        /// <summary>
+        /// The round whose 907 opened the bowl, its white coins and — at the Phoenix room while its jackpot runs — its slot's cells: what a
+        /// snapshot shows open (<c>rsB</c>, <c>jSRs</c>) while that round is the newest.
+        /// </summary>
+        public (long RoundId, int WhiteCount, IReadOnlyList<int>? Cells)? Opened { get; set; }
+
+        /// <summary>The jackpot's meter as last told at the Phoenix room (202's and 300's <c>jpa</c>): moved by a 917 after a 907 alone; null until known.</summary>
+        public long? Jackpot { get; set; }
     }
 
     private static partial class Log

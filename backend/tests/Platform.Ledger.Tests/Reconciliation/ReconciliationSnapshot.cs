@@ -59,6 +59,8 @@ XocDiaEndedRoundEscrowIsEmpty
 XocDiaLiveRoundEscrowHoldsItsBets
 XocDiaPositionsEqualTheirBets
 XocDiaRoundPaidEachPlayerItsReturn
+XocDiaPopSharedEveryWalletOnItsGate
+XocDiaSlotShowsItsPop
 XocDiaGameKeepsItsSchedule
 RongHoEndedRoundEscrowIsEmpty
 RongHoLiveRoundEscrowHoldsItsBets
@@ -261,6 +263,8 @@ c0eb9028fe8e SELECT r.id,
 89b4c4734beb SELECT r.id,
 290e92f3e205 SELECT coalesce(p.round_id, b.round_id),
 5635c50b33dd SELECT r.id,
+b6ad08071325 SELECT p.id,
+1adef434fa66 SELECT r.id,
 5fd5bff40e0c SELECT r.id,
 7563cbdd99e4 SELECT r.id,
 bbf81d2d9dbf SELECT r.id,
@@ -272,7 +276,7 @@ cf6b26cc5223 WITH paid AS (
 03a768de73a8 SELECT p.id,
 b3a2f21a8076 SELECT p.id,
 87b806619e6a SELECT p.id,
-a26a318846f3 SELECT p.id, p.game_id, p.round_id, p.gate,
+15a5a4fbcd52 SELECT p.id, p.game_id, p.round_id, p.gate,
 a6e1f6a215aa SELECT s.id,
 3e78f606d331 SELECT s.id,
 bdc4e523cb8a SELECT s.id,
@@ -590,7 +594,9 @@ XiDachShortDoubleLossLeftTheWalletEmpty books
 XocDiaEndedRoundEscrowIsEmpty books
 XocDiaGameKeepsItsSchedule operational
 XocDiaLiveRoundEscrowHoldsItsBets books
+XocDiaPopSharedEveryWalletOnItsGate books
 XocDiaPositionsEqualTheirBets books
 XocDiaRoundPaidEachPlayerItsReturn books
+XocDiaSlotShowsItsPop operational
 """";
 }

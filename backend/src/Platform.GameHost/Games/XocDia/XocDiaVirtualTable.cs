@@ -274,6 +274,49 @@ internal abstract class XocDiaVirtualTable
         }
     }
 
+    /// <summary>
+    /// Everything round <paramref name="roundId"/>'s plan bets in <paramref name="room"/>, told or not — its guests' clicks
+    /// and its crowd's money by gate — with the guests who stand (they sit at no seat: the crowd is theirs to be named by) and
+    /// every guest's name: what a jackpot is shared to the names of (<see cref="SevenGates.XocDiaSevenGatesJackpotNames"/>). Nothing when the
+    /// room has no plan of that round. (Sunwin's Tứ Linh's, copied.)
+    /// </summary>
+    public XocDiaPlannedBets Planned(int room, long roundId)
+    {
+        var state = _rooms[room];
+        if (state.Plan is not { } plan || plan.RoundId != roundId)
+        {
+            return XocDiaPlannedBets.None;
+        }
+
+        var crowd = new Dictionary<int, long>();
+        var clicks = new List<PlacedBet>();
+        foreach (var frame in plan.Frames)
+        {
+            foreach (var (gate, amount) in frame.Crowd)
+            {
+                crowd[gate] = crowd.GetValueOrDefault(gate) + amount;
+            }
+
+            clicks.AddRange(frame.Guests);
+        }
+
+        return new XocDiaPlannedBets(clicks, crowd, [.. plan.Guests.Skip(state.Seated)], plan.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName));
+    }
+
+    /// <summary>
+    /// A jackpot's share to a guest of round <paramref name="roundId"/> in <paramref name="room"/>: added to its money, up to the room's
+    /// top, as its wins are — shown, never paid. Nothing when the room has moved past the round or the guest is gone.
+    /// </summary>
+    public void Credit(int room, long roundId, long guestId, long amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        var state = _rooms[room];
+        if (state.Plan?.RoundId == roundId)
+        {
+            Move(room, state, guestId, amount);
+        }
+    }
+
     /// <summary>A guest's money in <paramref name="room"/> now; null when it is not there.</summary>
     public long? MoneyOf(int room, long guestId) => _rooms[room].Money.TryGetValue(guestId, out var money) ? money : null;
 

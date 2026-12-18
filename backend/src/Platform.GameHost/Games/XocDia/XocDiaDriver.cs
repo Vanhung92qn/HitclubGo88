@@ -578,6 +578,12 @@ internal partial class XocDiaDriver : BackgroundService, IDrainParticipant, IAsy
     protected IXocDiaRoundStore Store => _store;
 
     /// <summary>
+    /// When the room's next round is asked for after <paramref name="round"/>, settled: at its end — or later, where a version's room
+    /// gives a round more time to be shown (2009's Phoenix pop). Never sooner: the database opens no round before the last has ended.
+    /// </summary>
+    protected virtual DateTimeOffset NextOpensAt(XocDiaRoundRecord round) => round.Times.Ends;
+
+    /// <summary>
     /// Each room's step, each on its own: a room whose step fails is told and waits <see cref="AfterFailure"/>, and the others
     /// are stepped all the same — one room's fault never stands the others still. Returns how long until the soonest
     /// room is due.
@@ -631,7 +637,8 @@ internal partial class XocDiaDriver : BackgroundService, IDrainParticipant, IAsy
 
             case { Status: XocDiaRoundStatus.Settled }:
                 // This host's clock only says when to ask: the database opens no round in the room before its last one has ended.
-                return now < round.Times.Ends ? round.Times.Ends - now : await OpenAsync(lease, room, stop);
+                var opens = NextOpensAt(round);
+                return now < opens ? opens - now : await OpenAsync(lease, room, stop);
 
             case { Status: XocDiaRoundStatus.Open }:
                 if (now < round.Times.Closes)

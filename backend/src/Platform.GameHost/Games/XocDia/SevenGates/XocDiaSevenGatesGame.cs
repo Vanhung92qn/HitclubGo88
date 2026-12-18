@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Games.XocDia;
 using Platform.Core.Identity;
+using Platform.Core.Time;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -18,7 +19,7 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// house rooms of 2009's range, named 9 by the client. The lobby's 300 lists the rooms, 307 and 308 answer one of the six tables; a join binds the socket to a table, whose narrator tells it the rounds
 /// on that client's wire (<see cref="XocDiaSevenGatesNarrator"/>); a bet on one gate (900) or several at once (909, "đặt lại" and "đặt
 /// x2") goes through the family's bet writer, taken or refused whole; the players' list (915) is read from the table's lists; a chat
-/// line (102) goes to the table's chat. Its schedule, stakes, round driver and the places kept for a page that lost its socket are
+/// line (102) goes to the table's chat; the jackpot's history (916) is "Hũ Phụng"'s pops. Its schedule, stakes, round driver and the places kept for a page that lost its socket are
 /// its own (<see cref="XocDiaSevenGatesOptions"/>, <see cref="XocDiaSevenGatesDriver"/>, <see cref="XocDiaSevenGatesAway"/>), its
 /// stores and bet writer the family's (<see cref="XocDiaSevenGatesHosting"/>).
 /// </summary>
@@ -35,6 +36,9 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 
     /// <summary>The players' list per player: 5 at once, then one every 200 ms — a click or a page each. Over it, dropped: the client's spinner ends on its own.</summary>
     public static readonly RequestBudget Lists = new("xocdia seven-gates lists", 5, TimeSpan.FromMilliseconds(200), PerPlayer: true);
+
+    /// <summary>The jackpot's history per player: 5 at once, then one every 250 ms — a click each (as Bầu Cua 2012's 1415). Over it, dropped.</summary>
+    public static readonly RequestBudget JackpotHistory = new("xocdia seven-gates jackpot history", 5, TimeSpan.FromMilliseconds(250), PerPlayer: true);
 
     private readonly XocDiaSevenGatesNarrator _narrator;
     private readonly IXocDiaRoundStore _store;
@@ -54,6 +58,8 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
         DatabaseWork database,
         BalanceReader balances,
         XocDiaSevenGatesOptions options,
+        XocDiaSevenGatesJackpot jackpot,
+        BusinessCalendar calendar,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -77,6 +83,7 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
             new(XocDiaSevenGatesWire.SelfBet, QueueClass.Ordered, Bets, new XocDiaSevenGatesBetCommand(narrator, writer, database, options, rebet: false), Stakes: true),
             new(XocDiaSevenGatesWire.Rebet, QueueClass.Ordered, Bets, new XocDiaSevenGatesBetCommand(narrator, writer, database, options, rebet: true), Stakes: true),
             new(XocDiaSevenGatesWire.PlayerList, QueueClass.Droppable, Lists, new XocDiaSevenGatesListCommand(narrator)),
+            new(XocDiaSevenGatesWire.JackpotHistory, QueueClass.Droppable, JackpotHistory, new XocDiaSevenGatesJackpotHistoryCommand(jackpot, database, calendar)),
             new(TableWire.Chat, QueueClass.Droppable, Chat, new XocDiaSevenGatesChatCommand(chat, database), Chat: XocDiaSevenGatesFrames.Error),
         ];
     }
@@ -210,8 +217,8 @@ internal sealed class XocDiaSevenGatesGame : IHouseRoomGame
 /// 300, the rooms (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.1): a row each, as the card tables' rows are spelled
 /// (<see cref="ServerFrames.TableList"/>) — <c>gid</c> the client's 9, <c>rid</c> of 2009's range, <c>b</c> its stake, <c>Mu</c> its seats
 /// (9 a players' table; 1001 to 1004 a house room, the client's "bàn chung", in its paint order), <c>uC</c> who is at it — the players
-/// on this host and the virtual table's guests —, <c>mM</c> its least money, <c>sid</c> the asking socket's server, no password, no
-/// <c>jpa</c>. While the version is closed, none.
+/// on this host and the virtual table's guests —, <c>mM</c> its least money, <c>sid</c> the asking socket's server, no password, and
+/// <c>jpa</c> on Phụng's row alone, while "Hũ Phụng" runs: the meter as last told there (TCX:45-55). While the version is closed, none.
 /// </summary>
 internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator narrator, XocDiaSevenGatesOptions options) : IHouseLobbyHandler
 {
@@ -229,7 +236,8 @@ internal sealed class XocDiaSevenGatesTablesCommand(XocDiaSevenGatesNarrator nar
             MaxBuyIn: 0,
             HasPassword: false,
             IsBigTable: false,
-            ChanModes: null)))));
+            ChanModes: null,
+            Jackpot: narrator.JackpotShown(index))))));
 
     /// <summary>Not served — not logged in, or over the lobby's budget: dropped, as the lobby drops a table list; the client asks again.</summary>
     public Closing? Refuse(HouseLobbyRequest request, Unserved why) => null;
@@ -495,5 +503,40 @@ internal sealed partial class XocDiaSevenGatesChatCommand(IXocDiaChat chat, Data
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "A Xóc Đĩa (seven gates) chat line could not be written; its writer was told the system is busy")]
         public static partial void PostFailed(ILogger logger, Exception exception);
+    }
+}
+
+/// <summary>
+/// 916, <c>{}</c> — "Hũ Phụng"'s history (XocDiaRequestHandler.ts:22-27; docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng"): at the Phoenix room while
+/// the jackpot runs, its last <see cref="XocDiaSevenGatesWire.PopsShown"/> pops, newest first, each with its round, its gate, its amount, its
+/// time in Asia/Ho_Chi_Minh and its largest shares; none anywhere else, nor when they cannot be read — ALWAYS answered: the client showed its
+/// loading and hides it on the answer (XDC:232-233). Reads only.
+/// </summary>
+internal sealed class XocDiaSevenGatesJackpotHistoryCommand(XocDiaSevenGatesJackpot jackpot, DatabaseWork database, BusinessCalendar calendar) : IHouseRoomCommandHandler
+{
+    public async Task<Closing?> HandleAsync(HouseRoomRequest request, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<XocDiaSevenGatesPop> pops = [];
+        if (jackpot.ShownAt(HouseRoomId.IndexOf(request.Binding.RoomId)))
+        {
+            try
+            {
+                pops =
+                [
+                    .. (await database.BoundedAsync(token => jackpot.PopsAsync(XocDiaSevenGatesWire.PopsShown, token), cancellationToken)).Select(item => new XocDiaSevenGatesPop(
+                        item.Pop.Gn,
+                        item.Pop.Gate,
+                        item.Pop.Amount ?? 0,
+                        calendar.LocalTimeOf(item.Pop.DecidedAt ?? item.Pop.AskedAt).DateTime,
+                        [.. item.Winners.Select(winner => new XocDiaSevenGatesShare(winner.DisplayName, winner.Won))])),
+                ];
+            }
+            catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                pops = [];
+            }
+        }
+
+        return request.Reply(XocDiaSevenGatesFrames.JackpotHistory(pops));
     }
 }

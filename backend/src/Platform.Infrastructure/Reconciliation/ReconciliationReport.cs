@@ -338,6 +338,23 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck XocDiaRoundPaidEachPlayerItsReturn = new(nameof(XocDiaRoundPaidEachPlayerItsReturn));
 
+    /// <summary>
+    /// A popped Xóc Đĩa jackpot shared every player that bet its gate, each with its stake there, and no other real player
+    /// (docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng"; as <see cref="BauCuaPopSharedEveryWalletOnItsGate"/>) — read while the
+    /// round is kept. The shares' transfer is held to the shares (<see cref="JackpotPopPaidItsRealPlayers"/>): a share left out or
+    /// given to another gate's player passes it. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck XocDiaPopSharedEveryWalletOnItsGate = new(nameof(XocDiaPopSharedEveryWalletOnItsGate));
+
+    /// <summary>
+    /// A Xóc Đĩa round with four slot cells (2009's Phoenix room) shows three or four of them alike the bowl exactly when its jackpot
+    /// popped, on the bowl's gate and with the cells as its results (docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng"; V803 asserts it at
+    /// COMMIT, this reads it back). Operational: the cells move no money — the pool is held to its pops and the shares to the bets
+    /// (<see cref="XocDiaPopSharedEveryWalletOnItsGate"/>) — but cells that pop without a pop are a jackpot the client shows and
+    /// nobody is paid, and a pop without them one paid unseen. The subject is the round.
+    /// </summary>
+    public static readonly ReconciliationCheck XocDiaSlotShowsItsPop = new(nameof(XocDiaSlotShowsItsPop), isOperational: true);
+
     /// <summary>No Xóc Đĩa round, in any room, is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     public static readonly ReconciliationCheck XocDiaGameKeepsItsSchedule = new(nameof(XocDiaGameKeepsItsSchedule), isOperational: true);
 
@@ -878,7 +895,8 @@ public readonly record struct ReconciliationCheck
     /// session detail lists on each side (CrowdDisplay.RowsOnEachSide, the close's one count) pop exactly its side by the rule
     /// (TaiXiuClassicJackpotRule.GateByRule: 1-1-1 with Xỉu's bets even, 6-6-6 with Tài's; docs/THIET-KE-HU.md §13.8) — read for the
     /// pops decided within the house-banked games' window, while their round's bets are kept. A round the rule would pop and did not is
-    /// not looked for: the switch may have been off, or the step refused. The subject is the pop.
+    /// not looked for: the switch may have been off, or the step refused. Xóc Đĩa 2009's pops by its rule are held by
+    /// <see cref="XocDiaSlotShowsItsPop"/>, not here. The subject is the pop.
     /// </summary>
     public static readonly ReconciliationCheck TaiXiuRulePopMatchesItsRound = new(nameof(TaiXiuRulePopMatchesItsRound));
 

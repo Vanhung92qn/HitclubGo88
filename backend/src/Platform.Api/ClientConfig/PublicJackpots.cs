@@ -25,11 +25,18 @@ public sealed class PublicJackpots(
     /// </summary>
     public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { TaiXiuGameId };
 
-    /// <summary>The games whose jackpot runs: the lobby's list shows each one's pool.</summary>
-    public IReadOnlyList<short> Games { get; } = games;
+    /// <summary>
+    /// 🔴 The games whose jackpot is told at their own table alone, never by these routes (the lead 2026-12-18, Q4): Xóc Đĩa 2009's "Hũ Phụng",
+    /// whose pool goes back to its seed at the Phoenix round's close, about half a second before the 907 opens the bowl — a list or a history
+    /// read in between would tell the pop ahead of it. The generation-B clients read neither route (their profile sends no jackpot_url).
+    /// </summary>
+    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 2009 };
+
+    /// <summary>The games whose jackpot runs, less <see cref="ToldAtTheTableAlone"/>: the lobby's list shows each one's pool.</summary>
+    public IReadOnlyList<short> Games { get; } = [.. games.Where(game => !ToldAtTheTableAlone.Contains(game))];
 
     /// <summary>The games whose pops the history route lists: <see cref="Games"/> less <see cref="PoppedBeforeTheResult"/>.</summary>
-    public IReadOnlyList<short> HistoryGames { get; } = [.. games.Where(game => !PoppedBeforeTheResult.Contains(game))];
+    public IReadOnlyList<short> HistoryGames { get; } = [.. games.Where(game => !PoppedBeforeTheResult.Contains(game) && !ToldAtTheTableAlone.Contains(game))];
 
     public JackpotStore Store { get; } = store;
 

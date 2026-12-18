@@ -220,7 +220,7 @@ public sealed class BotKnobsChatTests
     }
 
     private static XocDiaSevenGatesBotChatter SevenGates(BotGameSettings? settings, bool chatOn) =>
-        new(XocDiaSevenGatesHosting.Version.GameId, () => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaSevenGatesBotChatter>.Instance, new TestKnobs(settings));
+        new(XocDiaSevenGatesHosting.Version.GameId, () => true, chatOn, 600, new FakeTimeProvider(Evening), NullLogger<XocDiaSevenGatesBotChatter>.Instance, new TestKnobs(settings), jackpotShown: false);
 
     private static List<string> BauCuaLines(BotGameSettings? settings, bool anyViewer)
     {

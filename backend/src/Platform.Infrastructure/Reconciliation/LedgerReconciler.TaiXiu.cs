@@ -6,6 +6,7 @@ using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
 namespace Platform.Infrastructure.Reconciliation;
@@ -323,7 +324,8 @@ public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet, IReco
     /// (<see cref="HouseFundWindowOpens"/>) — a round's bets and dice do not change once it closed, so one look is enough — is game 100's,
     /// and its round's dice with the bets its session detail lists on each side, counted as the close counts them
     /// (<see cref="CrowdDisplay.RowsOnEachSide"/>), pop its side by <see cref="TaiXiuClassicJackpotRule.GateByRule"/>. A round whose bets
-    /// are gone (compacted) is passed by, as the other Tài Xỉu checks pass it by.
+    /// are gone (compacted) is passed by, as the other Tài Xỉu checks pass it by. Xóc Đĩa 2009's pops by its rule (V803, the CHECK V774
+    /// widened) are not read here: its own check holds them to their round's cells (<see cref="ReconciliationCheck.XocDiaSlotShowsItsPop"/>).
     /// </summary>
     /// <returns>The pops it read: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectRulePopsAsync(
@@ -340,6 +342,7 @@ public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet, IReco
               FROM game.jackpot_pop AS p
               LEFT JOIN game.round AS r ON r.id = p.round_id AND r.game_id = p.game_id
              WHERE p.origin = {(short)JackpotPopOrigin.Rule} AND p.decided_at >= {HouseFundWindowOpens}
+               AND p.game_id <> {XocDiaSevenGatesJackpotRoom.GameId}
                AND (p.game_id <> {GameId} OR EXISTS (SELECT 1 FROM game.bet AS kept WHERE kept.round_id = p.round_id))
              ORDER BY p.id
             """,

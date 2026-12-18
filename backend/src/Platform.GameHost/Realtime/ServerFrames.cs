@@ -132,6 +132,10 @@ internal static class ServerFrames
 /// <param name="UserCount">Players seated.</param>
 /// <param name="MinMoney">The least balance that may sit down.</param>
 /// <param name="ChanModes">Chắn's game modes (<c>rMt</c>), on its tables only.</param>
+/// <param name="Jackpot">
+/// A jackpot's meter (<c>jpa</c>), on the generation-B Xóc Đĩa's Phoenix row only while "Hũ Phụng" runs: a house row shows it in place of its least
+/// money (TableCellRoomXocDia.ts:45-55). No other row carries it.
+/// </param>
 internal sealed record TableRow(
     long Inc,
     long GameId,
@@ -145,7 +149,8 @@ internal sealed record TableRow(
     long MaxBuyIn,
     bool HasPassword,
     bool IsBigTable,
-    ChanModes? ChanModes)
+    ChanModes? ChanModes,
+    long? Jackpot = null)
 {
     public JsonObject ToJson()
     {
@@ -168,6 +173,12 @@ internal sealed record TableRow(
         {
             // TableListView.ts:305-308: read only when present.
             row["rMt"] = new JsonObject { ["gM"] = ServerFrames.Int(modes.GameMode), ["ckM"] = ServerFrames.Int(modes.ChickyMode) };
+        }
+
+        if (Jackpot is { } pot)
+        {
+            // TableCellRoomXocDia.ts:45, :49-52: read only when present.
+            row["jpa"] = ServerFrames.Int(pot);
         }
 
         return row;

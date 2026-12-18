@@ -32,8 +32,8 @@ internal interface IXocDiaChatVoice
     /// <summary>Words of a guest that lost the round — of Lẻ too when it lost on Lẻ (<paramref name="onOdd"/>).</summary>
     string Lost(bool onOdd, Random random);
 
-    /// <summary>A guest's idle line: one that names no gate.</summary>
-    string Idle(Random random);
+    /// <summary>A guest's idle line in <paramref name="room"/>: one that names no gate.</summary>
+    string Idle(int room, Random random);
 
     /// <summary>One of <paramref name="mood"/>'s emotions, as the client sends one.</summary>
     string Emotion(IReadOnlyList<int> mood, Random random);
@@ -247,7 +247,7 @@ internal partial class XocDiaBotChatter
             var now = _time.GetTimestamp();
             var due = state.Waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
             state.Waiting.RemoveAll(line => line.DueAt <= now);
-            if (IdleLine(state, listed, now, knobs) is { } idle)
+            if (IdleLine(room, state, listed, now, knobs) is { } idle)
             {
                 due.Add(idle);
             }
@@ -272,7 +272,7 @@ internal partial class XocDiaBotChatter
     }
 
     // An idle line when its time came, by a listed guest that has not said one this round.
-    private Line? IdleLine(Room state, IReadOnlyList<long> listed, long now, BotGameSettings? knobs)
+    private Line? IdleLine(int room, Room state, IReadOnlyList<long> listed, long now, BotGameSettings? knobs)
     {
         if (state.NextIdleAt is not { } idleAt)
         {
@@ -297,7 +297,7 @@ internal partial class XocDiaBotChatter
         state.Idled.Add(speaker);
         var text = Emotion(knobs, IdleEmotionShare, 1)
             ? _voice.Emotion(_voice.IdleEmotions, _random)
-            : _voice.Idle(_random);
+            : _voice.Idle(room, _random);
         return new Line(now, speaker, text);
     }
 

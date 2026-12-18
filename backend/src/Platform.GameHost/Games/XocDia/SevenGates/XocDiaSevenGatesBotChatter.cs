@@ -1,6 +1,7 @@
 using System.Globalization;
 using Games.XocDia;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.XocDia.SevenGates;
@@ -18,8 +19,10 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
     /// <param name="chatOn">Whether its chat is on without bot settings: the bot settings' switch stands in for it.</param>
     /// <param name="perMinute">The lines a room's guests may say a minute, all together, without bot settings.</param>
     /// <param name="knobs">The game's bot settings in force: where they say nothing, the options.</param>
-    public XocDiaSevenGatesBotChatter(short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaSevenGatesBotChatter> logger, IBotKnobs knobs)
-        : base(tableOn, chatOn, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Instance, time, logger, Random.Shared, knobs, gameId)
+    /// <param name="jackpotShown">Whether the Phoenix room shows "Hũ Phụng" (<see cref="XocDiaSevenGatesJackpot.On"/>): its guests then say the client's two jackpot lines too.</param>
+    public XocDiaSevenGatesBotChatter(
+        short gameId, Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaSevenGatesBotChatter> logger, IBotKnobs knobs, bool jackpotShown)
+        : base(tableOn, chatOn, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Of(jackpotShown), time, logger, Random.Shared, knobs, gameId)
     {
     }
 
@@ -28,8 +31,10 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
     /// <param name="perMinute">The lines a room's guests may say a minute, all together.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     /// <param name="knobs">The game's bot settings in force, if any.</param>
-    internal XocDiaSevenGatesBotChatter(short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
-        : base(() => enabled, enabled, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Instance, time, logger, random, knobs, gameId)
+    /// <param name="jackpotShown">Whether the Phoenix room shows "Hũ Phụng".</param>
+    internal XocDiaSevenGatesBotChatter(
+        short gameId, bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null, bool jackpotShown = false)
+        : base(() => enabled, enabled, perMinute, XocDiaSevenGatesWire.Rooms, XocDiaSevenGatesChatVoice.Of(jackpotShown), time, logger, random, knobs, gameId)
     {
     }
 }
@@ -40,8 +45,9 @@ internal sealed class XocDiaSevenGatesBotChatter : XocDiaBotChatter
 /// them: <c>:1</c> … <c>:12</c> (the popup's twelve buttons, ChatInGamePopup.prefab: <c>ChatEmoItem.onClickThis</c> sends each one's
 /// custom data; the room shows them over the seat, GameController.ts:1134-1142 by ListChatIconConfig.ts:13-15) — and a few calls of the
 /// gates the client has no line for. It decides nothing and knows no state: a call names only a gate the guest clicked, a won line is
-/// said only by a guest that won, a lost line by one that lost; an idle line names no gate and nobody's luck. The jackpot's two lines
-/// ("Hũ ơi …") come with Phụng's jackpot, not before.
+/// said only by a guest that won, a lost line by one that lost; an idle line names no gate and nobody's luck. In a room that shows a
+/// jackpot — Phụng, while "Hũ Phụng" runs — the client offers two more quick lines (<see cref="JackpotLines"/>, XocDiaController.ts:1464):
+/// its guests say them idly too.
 /// </summary>
 internal static class XocDiaSevenGatesChatComposer
 {
@@ -69,6 +75,13 @@ internal static class XocDiaSevenGatesChatComposer
         "Cầu này khó quá. Đánh chậm lại nhé ae!",
         "Xin 1 tay chuẩn vị nào anh em",
         "Đm cầu ảo vãi",
+    ];
+
+    /// <summary>The client's two quick lines more in a room whose jackpot shows (XocDiaController.ts:1464): idle, of nobody's luck.</summary>
+    public static IReadOnlyList<string> JackpotLines { get; } =
+    [
+        "Hũ ơi em ở đâu ?",
+        "Mày chạy đâu cho thoát Hũ ơi",
     ];
 
     /// <summary>The client's quick lines of a guest that won.</summary>
@@ -128,8 +141,8 @@ internal static class XocDiaSevenGatesChatComposer
         return onOdd && random.Next(LostLines.Count + 1) == 0 ? LostOnOdd : Pick(LostLines, random);
     }
 
-    /// <summary>A guest's idle line: one of the client's quick lines that name no gate.</summary>
-    public static string Idle(Random random) => Pick(IdleLines, random);
+    /// <summary>A guest's idle line: one of the client's quick lines that name no gate — with the jackpot's two where its room shows one.</summary>
+    public static string Idle(bool jackpotShown, Random random) => Pick(jackpotShown ? [.. IdleLines, .. JackpotLines] : IdleLines, random);
 
     /// <summary>One of <paramref name="mood"/>'s emotions, as the client sends one: <c>:N</c>.</summary>
     public static string Emotion(IReadOnlyList<int> mood, Random random)
@@ -149,11 +162,19 @@ internal static class XocDiaSevenGatesChatComposer
 /// <summary>The words of <see cref="XocDiaSevenGatesChatComposer"/> as the family's chatter asks for them.</summary>
 internal sealed class XocDiaSevenGatesChatVoice : IXocDiaChatVoice
 {
-    public static XocDiaSevenGatesChatVoice Instance { get; } = new();
+    private static readonly XocDiaSevenGatesChatVoice Plain = new(null);
 
-    private XocDiaSevenGatesChatVoice()
+    private static readonly XocDiaSevenGatesChatVoice WithJackpot = new(XocDiaSevenGatesJackpotRoom.Room);
+
+    private readonly int? _jackpotRoom;
+
+    private XocDiaSevenGatesChatVoice(int? jackpotRoom)
     {
+        _jackpotRoom = jackpotRoom;
     }
+
+    /// <summary>The words of the version's guests: the Phoenix room's with the jackpot's two lines when it shows "Hũ Phụng".</summary>
+    public static XocDiaSevenGatesChatVoice Of(bool jackpotShown) => jackpotShown ? WithJackpot : Plain;
 
     public IReadOnlyList<int> WinEmotions => XocDiaSevenGatesChatComposer.WinEmotions;
 
@@ -169,7 +190,7 @@ internal sealed class XocDiaSevenGatesChatVoice : IXocDiaChatVoice
 
     public string Lost(bool onOdd, Random random) => XocDiaSevenGatesChatComposer.Lost(onOdd, random);
 
-    public string Idle(Random random) => XocDiaSevenGatesChatComposer.Idle(random);
+    public string Idle(int room, Random random) => XocDiaSevenGatesChatComposer.Idle(room == _jackpotRoom, random);
 
     public string Emotion(IReadOnlyList<int> mood, Random random) => XocDiaSevenGatesChatComposer.Emotion(mood, random);
 }

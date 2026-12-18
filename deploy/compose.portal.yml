@@ -24,6 +24,12 @@ x-portal-env: &portal-env
   # Sunwin's), read alike by the gamehosts, the api, the worker and the admin. Turned on for both portals, which share this file, by the
   # owner on 2026-12-17 (the pool's numbers his of 2026-12-14, V577). While it is on the worker's create-account refuses (JackpotSwitch).
   Jackpot__Games__100__Enabled: "true"
+  # Xóc Đĩa 2009's jackpot "Hũ Phụng" (its Phoenix room alone; docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng" - lab only): ON for both
+  # portals, the lead's of 2026-12-18 (the pool's numbers V803's). Read alike by the gamehosts (the slot at the close, 202/907/916/917),
+  # the api (which keeps it out of the lobby's jackpot list: told at the table alone), the worker and the admin (their pops of 2009); off,
+  # the Phoenix room is a plain house room.
+  # While it is on the worker's create-account refuses (JackpotSwitch).
+  Jackpot__Games__2009__Enabled: "true"
 
 # The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
 x-portal-app-env: &portal-app-env

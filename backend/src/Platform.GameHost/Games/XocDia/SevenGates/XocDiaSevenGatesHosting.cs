@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
@@ -6,6 +7,7 @@ using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
 
@@ -20,7 +22,9 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 /// none at the players' tables — and its guests' chat are registered under 2009 behind the version's master switch
 /// (<see cref="BotsEnabledKey"/>, compose's <c>XocDia__SevenGates__Bots__Enabled</c>; docs/THIET-KE-QUAN-LY-BOT.md §16.2): off unless set.
 /// Everything else — how many guests, how often they bet, their chat and its pace — is 2009's row of the bot settings (V802), read where
-/// it is used. While 2009's switch is closed — as V585 brought it in — no table plays and every join is refused.
+/// it is used. While 2009's switch is closed — as V585 brought it in — no table plays and every join is refused. "Hũ Phụng", the Phoenix room's
+/// jackpot (<see cref="XocDiaSevenGatesJackpot"/>), is under 2009 too: on only with its switch (<c>Jackpot:Games:2009:Enabled</c>, compose's
+/// <c>Jackpot__Games__2009__Enabled</c>) on AND public sign-up explicitly closed (<see cref="JackpotSwitch"/>).
 /// Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>).
 /// </summary>
 internal static class XocDiaSevenGatesHosting
@@ -55,15 +59,27 @@ internal static class XocDiaSevenGatesHosting
         var version = Version;
         var gameId = version.GameId;
         var options = XocDiaSevenGatesOptions.For(version);
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
 
         // Every hosted service by AddSingleton, never AddHostedService (TryAddEnumerable takes one hosted service a type: a second
         // version's driver would be of the same type).
         return services
             .AddKeyedSingleton(gameId, options)
+            // The Phoenix room's jackpot: on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
+            .AddKeyedSingleton(gameId, (provider, _) =>
+            {
+                var configuration = provider.GetRequiredService<IConfiguration>();
+                return new XocDiaSevenGatesJackpot(
+                    JackpotSwitch.Asked(configuration, gameId),
+                    JackpotSwitch.Read(configuration, gameId),
+                    provider.GetRequiredService<JackpotStore>(),
+                    provider.GetRequiredService<ILogger<XocDiaSevenGatesJackpot>>());
+            })
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesDriver>(
                 provider,
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId)))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
+                provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId)))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesDriver>(gameId))
             .AddXocDiaVersion(gameId, (short)options.Tables.Count)
@@ -86,7 +102,8 @@ internal static class XocDiaSevenGatesHosting
                     DefaultChatPerMinute,
                     provider.GetRequiredService<TimeProvider>(),
                     provider.GetRequiredService<ILogger<XocDiaSevenGatesBotChatter>>(),
-                    provider.GetRequiredService<IBotKnobs>());
+                    provider.GetRequiredService<IBotKnobs>(),
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId).On);
             })
             // The chat writers' names its 102 carries (dn), read for the writers not seated on this host.
             .AddSingleton<IXocDiaSevenGatesNames>(provider => new XocDiaSevenGatesNameStore(provider.GetRequiredService<NpgsqlDataSource>()))
@@ -96,7 +113,8 @@ internal static class XocDiaSevenGatesHosting
                 provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
                 provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
                 provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesBotChatter>(gameId)))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesBotChatter>(gameId),
+                provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId)))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesNarrator>(gameId))
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesGame>(
                 provider,
@@ -104,7 +122,8 @@ internal static class XocDiaSevenGatesHosting
                 provider.GetRequiredKeyedService<XocDiaBetWriter>(gameId),
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
                 provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId)))
+                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
+                provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId)))
             .AddSingleton<IHouseRoomGame>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesGame>(gameId));
     }
 }

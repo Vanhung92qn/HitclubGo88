@@ -8,7 +8,8 @@ namespace Platform.Api.Tests.Composition;
 /// <summary>
 /// The worker's <c>jackpot-pop</c> (docs/VAN-HANH.md "Hũ") as it is composed: the game a family's asker serves is one the operator can ask a
 /// pop of. Bát Môn (601) on its eight gates (docs/cong/go88/HOP-DONG-BAT-MON.md §8.4), Tam Hoa (602) on its three (HOP-DONG-TAM-HOA.md
-/// §8.4): a worker without its asker answers "no jackpot for the game" while the admin's lever and the game itself still have one. No database: an asker opens a connection only when asked.
+/// §8.4), Xóc Đĩa 2009 on gate 7, "the bowl's gate" (HOP-DONG-XOC-DIA.md "Hũ Phụng"): a worker without its asker answers "no jackpot for
+/// the game" while the admin's lever and the game itself still have one. No database: an asker opens a connection only when asked.
 /// </summary>
 public sealed class WorkerJackpotPopTests
 {
@@ -35,5 +36,21 @@ public sealed class WorkerJackpotPopTests
         var tamHoa = Assert.Single(askers, asker => asker.Games.Contains((short)602));
         // Gates 0..3 pass the command's range; 0 is no gate, refused by the asker with its reason.
         Assert.Equal(4, tamHoa.Gates(602));
+    }
+
+    [Fact]
+    public async Task The_worker_s_jackpot_pop_asks_xoc_dia_for_2009_on_the_bowl_s_gate_alone()
+    {
+        await using var dataSource = NpgsqlDataSource.Create("Host=unused.invalid;Database=none");
+        var askers = JackpotPopCommand.Askers(dataSource);
+
+        // The list was read, not an empty one: the families before Xóc Đĩa 2009 are in it too.
+        Assert.Contains(askers, asker => asker.Games.Contains((short)602));
+        var phoenix = Assert.Single(askers, asker => asker.Games.Contains((short)2009));
+        // Gates 0..7 pass the command's range; any but 7 is refused by the asker with its reason, before it opens a connection.
+        Assert.Equal(8, phoenix.Gates(2009));
+        var refused = await phoenix.AskAsync(2009, 3, "worker", null, TestContext.Current.CancellationToken);
+        Assert.Null(refused.Pop);
+        Assert.Contains("cửa 7", refused.Refusal, StringComparison.Ordinal);
     }
 }

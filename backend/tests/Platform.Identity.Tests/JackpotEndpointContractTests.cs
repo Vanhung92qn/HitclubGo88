@@ -172,6 +172,49 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(EmptyPage, await GetAsync(client, "/gw/sa/?command=fetchCardGameJackpot&gameId=100&limit=6&skip=0", access));
     }
 
+    /// <summary>
+    /// 🔴 Xóc Đĩa 2009's "Hũ Phụng" is told at its own table alone (the lead 2026-12-18, Q4): its pool goes back to the seed at the Phoenix
+    /// round's close, half a second before the 907 opens the bowl. Switched on beside Tài Xỉu's, the lobby's list shows Tài Xỉu's pool and
+    /// not 2009's, and the history route has no page of 2009's pops, one popped.
+    /// </summary>
+    [Fact]
+    public async Task Xoc_Dia_2009_s_jackpot_is_on_neither_the_lobbys_list_nor_the_history_route()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var access = await SignUpAsync(api.CreateClient(), "jackpot2009");
+        await using var running = api.WithWebHostBuilder(web =>
+        {
+            web.UseSetting("Jackpot:Games:100:Enabled", "true");
+            web.UseSetting("Jackpot:Games:2009:Enabled", "true");
+            web.UseSetting("Identity:RegistrationOpen", "false");
+        });
+        var client = running.CreateClient();
+        // A pop of 2009 by its rule, written by its owner with the triggers off (no round of it here): its pool, V803's, is there.
+        await using (var connection = await api.Db.Admin.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var pop = new Npgsql.NpgsqlCommand(
+                """
+                SET LOCAL session_replication_role = replica;
+                INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results, origin)
+                VALUES (2009, 1, 1, 6, now(), 'rule', 2, now(), 50005325, '{2,2,2,0}', 2)
+                """,
+                connection,
+                transaction))
+            {
+                await pop.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2009"));
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":100,"gameName":"100","betting":0,"balance":50000000}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+        Assert.Equal(EmptyPage, await GetAsync(client, "/gw/sa/?command=fetchCardGameJackpot&gameId=2009&limit=6&skip=0", access));
+    }
+
     private static async Task ExecuteAsync(TestDatabase db, string sql)
     {
         await using var command = db.Admin.CreateCommand(sql);

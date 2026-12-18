@@ -123,7 +123,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     /// <summary>
     /// <c>J</c> of Xóc Đĩa's row: 0, a constant of the wire, as <see cref="Md5Jackpot"/>. No client draws it: the tile sent has no jackpot
     /// label (<c>jackPotType ""</c>) and the jackpot table no line of gid 9 (SimmsJsonLobby, way (a) of the lead, 17/12); were a label ever
-    /// back, it would show "$0", never <c>undefined</c> (MiniGameData.ts:128).
+    /// back, it would show "$0", never <c>undefined</c> (MiniGameData.ts:128). "Hũ Phụng" (the Phoenix room's jackpot, V803) changes nothing
+    /// here: it is told at its room alone — its 202, its 907 and 917, the room list's <c>jpa</c> —, never by the lobby's tile.
     /// </summary>
     public const long XocDiaJackpot = 0;
 

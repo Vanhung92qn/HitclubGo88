@@ -11,6 +11,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -65,16 +66,22 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// </summary>
     public static ImmutableArray<short> BauCuaGameIds { get; } = [2012];
 
-    /// <summary>Whether this panel pops the game <paramref name="gameId"/>, asked with a room (Xóc Đĩa Tứ Linh's jackpot room) or without.</summary>
+    /// <summary>Whether this panel pops the game <paramref name="gameId"/>, asked with a room (Xóc Đĩa's jackpot rooms) or without.</summary>
     public static bool Pops(short gameId, bool room) => AskOf(gameId, room) is not null;
 
     /// <summary>
     /// The ask function of the game <paramref name="gameId"/>, with a room or without: null when no game this panel pops is that one.
     /// Every Aviator version (<see cref="AviatorVersions"/>) through Aviator's own (V203), on gate 0 alone. Bát Môn 601 through its own
-    /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3.
+    /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3. Xóc Đĩa 2009 with a room through its own (V803), its
+    /// Phoenix room 9 on gate 7 alone — "the bowl's gate" —, answered in jsonb.
     /// </summary>
     private static string? AskOf(short gameId, bool room) => room
-        ? gameId == XocDiaJackpotRoom.GameId ? "SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)" : null
+        ? gameId switch
+        {
+            XocDiaJackpotRoom.GameId => "SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)",
+            XocDiaSevenGatesJackpotRoom.GameId => "SELECT game.admin_ask_xocdia_seven_gates_jackpot($1, $2, $3, $4, $5)::text",
+            _ => null,
+        }
         : gameId switch
         {
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
@@ -142,7 +149,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             var answer = await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             if (answer is string text)
             {
-                // Tài Xỉu's and Aviator's asks answer in jsonb: {"id", "gn", …}, or {"refused", "gn"?}.
+                // Tài Xỉu's, Aviator's and Xóc Đĩa 2009's asks answer in jsonb: {"id", "gn", …}, or {"refused", "gn"?}.
                 using var document = JsonDocument.Parse(text);
                 var root = document.RootElement;
                 popId = root.TryGetProperty("id", out var id) ? id.GetInt64() : null;

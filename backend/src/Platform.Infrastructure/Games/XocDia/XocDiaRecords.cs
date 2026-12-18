@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Games.XocDia.SevenGates;
 
 namespace Platform.Infrastructure.Games.XocDia;
 
@@ -15,7 +16,10 @@ public enum XocDiaRoundStatus : short
 /// <summary>The lease of a version's game as one process holds it (one lease drives all its rooms). Transitions name its holder and epoch.</summary>
 public sealed record XocDiaLease(string Host, Guid HolderId, long Epoch);
 
-/// <summary>A round as its row has it, in one room (its index). Its <see cref="Draw"/> is the four-coin result committed to at the open.</summary>
+/// <summary>
+/// A round as its row has it, in one room (its index). Its <see cref="Draw"/> is the four-coin result committed to at the open;
+/// <see cref="Slot"/> the four cells of 2009's Phoenix jackpot, laid at its close while the jackpot runs (V803), null otherwise.
+/// </summary>
 public sealed record XocDiaRoundRecord(
     long Id,
     short Room,
@@ -26,10 +30,17 @@ public sealed record XocDiaRoundRecord(
     DateTimeOffset? ClosedAt,
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
-    RoundDraw Draw)
+    RoundDraw Draw,
+    IReadOnlyList<int>? Slot = null)
 {
     /// <summary>Live: its money is not done (open, closed, frozen to void).</summary>
     public bool IsLive => Status is XocDiaRoundStatus.Open or XocDiaRoundStatus.Closed or XocDiaRoundStatus.Voiding;
+
+    /// <summary>
+    /// Whether the round popped its jackpot: its cells show the bowl's figure three or four times — which the database holds to be
+    /// exactly when it popped (V803's trigger at COMMIT) —, so a host that reads the round knows it without reading the pop.
+    /// </summary>
+    public bool PoppedJackpot => Slot is { } cells && XocDiaSevenGatesSlot.Pops(cells, Draw.Coins.WhiteCount);
 }
 
 /// <summary>A room's newest round, if any, with the database's clock at the instant it was read.</summary>

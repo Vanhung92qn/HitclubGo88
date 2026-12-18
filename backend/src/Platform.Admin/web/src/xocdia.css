@@ -81,3 +81,25 @@
   font-size: 0.82rem;
   white-space: nowrap;
 }
+
+/* "Hũ Phụng": the mini slot's four cells, those like the bowl lit. */
+.xd-slot {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+
+.xd-slot-cell {
+  min-width: 1.2rem;
+  padding: 0 0.25rem;
+  border-radius: 0.3rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.xd-slot-cell.hit {
+  border-color: #e0a43b;
+  background: rgba(224, 164, 59, 0.25);
+}

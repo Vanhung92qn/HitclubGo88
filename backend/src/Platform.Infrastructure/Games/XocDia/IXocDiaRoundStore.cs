@@ -50,6 +50,14 @@ public interface IXocDiaRoundStore
     Task<bool> CloseAsync(XocDiaLease lease, long roundId, JackpotClose jackpot, Func<int, IReadOnlyList<int>> resultsOf, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This store keeps no jackpot.");
 
+    /// <summary>
+    /// Closes a round of 2009's Phoenix room with its jackpot, "Hũ Phụng" (<see cref="XocDiaRoundStore.CloseWithJackpotAsync"/> — LAB
+    /// ONLY): the four slot cells drawn on the final bowl and laid with the close, the round added to the pool, its ask decided on the
+    /// bowl's gate or its cells popping it by the game's rule — one transaction. A store of another version refuses it.
+    /// </summary>
+    Task<SevenGates.XocDiaSevenGatesClose> CloseWithJackpotAsync(XocDiaLease lease, long roundId, JackpotClose jackpot, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This store draws no jackpot slot.");
+
     Task<bool> FreezeForVoidAsync(XocDiaLease lease, long roundId, CancellationToken cancellationToken);
 
     Task<bool> FreezeMissedCloseAsync(XocDiaLease lease, long roundId, CancellationToken cancellationToken);

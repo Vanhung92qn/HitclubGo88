@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -30,10 +31,10 @@ internal sealed class XocDiaWorld
     public const short Table5K = 2;
     public const short Table10K = 3;
 
-    private XocDiaWorld(TestDatabase db)
+    private XocDiaWorld(TestDatabase db, IConfiguration? configuration, IRandomSource? slotRandom)
     {
         Db = db;
-        Store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, Rooms);
+        Store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, Rooms, configuration, slotRandom);
         Chat = new XocDiaChatStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }
@@ -47,10 +48,15 @@ internal sealed class XocDiaWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<XocDiaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    /// <summary>
+    /// The world over <paramref name="db"/>, its switch opened. <paramref name="configuration"/>: the store's levers (sign-up closed lets a
+    /// set-cầu act); <paramref name="slotRandom"/>: where the Phoenix room's slot cells come from, scripted by a test.
+    /// </summary>
+    public static async Task<XocDiaWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, IRandomSource? slotRandom = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new XocDiaWorld(db);
+        return new XocDiaWorld(db, configuration, slotRandom);
     }
 
     /// <summary>A round drawn with the given coins and a fixed key.</summary>

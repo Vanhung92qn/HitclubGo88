@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Platform.Protocol.Tables;
 
@@ -9,9 +10,10 @@ namespace Platform.Protocol.XocDia.SevenGates;
 /// Every name is written out — no naming policy: <c>gS</c>, <c>rmT</c>, <c>Mu</c>, <c>tTU</c>, <c>rsB</c>, <c>tC</c> are
 /// case-exact. Where the client reads a card table's frame the same way — a table found (307, 308), a chat line (102), an error (1) —
 /// the frame is the card tables' own (<see cref="TableFrames"/>). The MD5 only at the rooms that show it (Hổ, Sư, Phụng; §4.1):
-/// <c>md5</c> in the 202 and the 904, <c>rs</c> in a 202 while the bowl is open, <c>rsmd5</c> in the 907. Never sent (§0 item 8, §12):
-/// <c>iJPG</c>, <c>iJP</c>, <c>jpa</c>, <c>jSRs</c>, <c>jPRId</c>, <c>ruc</c>, <c>ew[].wns</c>, 1105, 916, 917 — and no frame of a
-/// round carries its result before its 907.
+/// <c>md5</c> in the 202 and the 904, <c>rs</c> in a 202 while the bowl is open, <c>rsmd5</c> in the 907. The jackpot only at the room
+/// that shows one — Phụng, while "Hũ Phụng" runs ("Hũ Phụng"): <c>iJPG</c> and <c>jpa</c> in the 202, <c>jSRs</c> in a 202 while the bowl is
+/// open, <c>jSRs</c>, <c>jPRId</c>, <c>iJP</c> and <c>ps[].jpa</c> in the 907, 917 after it, 916 answered. Never sent (§0 item 8, §12):
+/// <c>ruc</c>, <c>ew[].wns</c>, 1105 — and no frame of a round carries its result, or its slot, before its 907.
 /// </summary>
 public static class XocDiaSevenGatesFrames
 {
@@ -44,6 +46,8 @@ public static class XocDiaSevenGatesFrames
     ///   and <c>trd</c> the same rounds' white coins for the dragon's tail (XDC:1333-1337), oldest first.</item>
     /// <item><c>ets</c> the seven gates' totals; the client sets those above 0 (XDC:424-430).</item>
     /// <item><c>rsB</c> only while the last round's bowl is open (XDC:434-436): never while a round takes bets (§12).</item>
+    /// <item><c>iJPG</c> <c>true</c> and <c>jpa</c> the meter at the room that shows a jackpot — the client shows its jackpot by them, from
+    ///   this frame alone (XDC:377) —; <c>jSRs</c> the mini slot's cells there, only with the bowl open (XDC:437-446).</item>
     /// </list>
     /// </summary>
     public static JsonArray JoinTableInfo(XocDiaSevenGatesTable table)
@@ -60,6 +64,11 @@ public static class XocDiaSevenGatesFrames
         if (table.Reveal is not null && (table.Opened is null || table.Md5 is null))
         {
             throw new ArgumentException("rs only with its round's md5 and its bowl open: never before the 907 (§12).", nameof(table));
+        }
+
+        if (table.Cells is not null && (table.Opened is null || table.Jackpot is null))
+        {
+            throw new ArgumentException("jSRs only at a jackpot's room with its round's bowl open: never before the 907.", nameof(table));
         }
 
         var players = new JsonArray();
@@ -105,6 +114,17 @@ public static class XocDiaSevenGatesFrames
         if (table.Reveal is { } reveal)
         {
             payload["rs"] = Reveal(reveal);
+        }
+
+        if (table.Jackpot is { } pot)
+        {
+            payload["iJPG"] = true;
+            payload["jpa"] = Int(Amount(pot, allowZero: true));
+        }
+
+        if (table.Cells is { } cells)
+        {
+            payload["jSRs"] = Cells(cells);
         }
 
         return Extension(payload);
@@ -216,10 +236,14 @@ public static class XocDiaSevenGatesFrames
     ///   settlement and <c>wm</c>, what the round gave it back, its stake included.</item>
     /// <item><c>ew</c> — always — every gate <c>rt</c> wins, bet on or not: the chips on a gate not listed fly to the house.</item>
     /// <item><c>rsmd5</c> what hashes to the round's MD5 — the coins and the key —, at a room that shows it (XDC:1231-1233; §4.1).</item>
+    /// <item>At the room that shows a jackpot (<paramref name="slot"/>; XDC:641-662): <c>jSRs</c> the mini slot's four cells — 🔴 always there:
+    ///   without them the client draws its own, past its five frames —, <c>jPRId</c> the gate a pop lit, or −1 (the reels stop, 3 s), and
+    ///   <c>iJP</c> with a pop; each payee's share of it as its <c>jpa</c>, added to what the client shows it won (XDC:627-637).</item>
     /// </list>
     /// No <c>wns</c>, no 908.
     /// </summary>
-    public static JsonArray FinishGame(int whiteCount, IReadOnlyList<XocDiaSevenGatesPayee> payees, IReadOnlyList<int> winningGates, string? reveal = null)
+    public static JsonArray FinishGame(
+        int whiteCount, IReadOnlyList<XocDiaSevenGatesPayee> payees, IReadOnlyList<int> winningGates, string? reveal = null, XocDiaSevenGatesSlotShown? slot = null)
     {
         ArgumentNullException.ThrowIfNull(payees);
         ArgumentNullException.ThrowIfNull(winningGates);
@@ -227,12 +251,23 @@ public static class XocDiaSevenGatesFrames
         var paid = new JsonArray();
         foreach (var payee in payees)
         {
-            paid.Add(new JsonObject
+            var row = new JsonObject
             {
                 ["uid"] = TableWire.Uid(payee.PlayerId),
                 ["m"] = Int(Gold(payee.Gold)),
                 ["wm"] = Int(Amount(payee.Returned, allowZero: true)),
-            });
+            };
+            if (payee.JackpotWon != 0)
+            {
+                if (slot?.PoppedGate is null)
+                {
+                    throw new ArgumentException("A share of a jackpot only in a round that popped it.", nameof(payees));
+                }
+
+                row["jpa"] = Int(Amount(payee.JackpotWon));
+            }
+
+            paid.Add(row);
         }
 
         var gates = new JsonArray();
@@ -253,7 +288,58 @@ public static class XocDiaSevenGatesFrames
             payload["rsmd5"] = Reveal(reveal);
         }
 
+        if (slot is not null)
+        {
+            payload["jSRs"] = Cells(slot.Cells);
+            payload["jPRId"] = Int(slot.PoppedGate is { } popped ? PopGate(popped) : -1);
+            if (slot.PoppedGate is not null)
+            {
+                payload["iJP"] = true;
+            }
+        }
+
         return Extension(payload);
+    }
+
+    /// <summary>
+    /// JACKPOT_UPDATED (XDC:220-230): <c>jpa</c> the meter. Told right after a round's 907 at the room that shows a jackpot: the client,
+    /// in its finish, keeps it until the pop is played (XDC:222-223, :1751-1762).
+    /// </summary>
+    public static JsonArray JackpotUpdated(long pot) =>
+        Extension(new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.JackpotUpdated), ["jpa"] = Int(Amount(pot, allowZero: true)) });
+
+    /// <summary>
+    /// FETCH_JACKPOT_HISTORY answered (XDC:232-233 → PopupBauCuaLSHu.initXocDia, TableCellLSHXocDia.ts:33-75): <c>jpl</c> the pops, newest first,
+    /// an array always — each with <c>jpName</c> its round as "#gn", <c>eid</c> the gate popped (the popup counts each gate's share of them,
+    /// PopupBauCuaLSHu.ts:51-65), <c>jpa</c> the amount, <c>tfeg</c> its local time (🔴 read without a check), <c>ps</c> its shares
+    /// (<c>dn</c>, <c>jpa</c>; the client sorts them).
+    /// </summary>
+    public static JsonArray JackpotHistory(IReadOnlyList<XocDiaSevenGatesPop> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pops.Count, XocDiaSevenGatesWire.PopsShown);
+        var list = new JsonArray();
+        foreach (var pop in pops)
+        {
+            ArgumentNullException.ThrowIfNull(pop.Shares);
+            var shares = new JsonArray();
+            foreach (var share in pop.Shares)
+            {
+                ArgumentNullException.ThrowIfNull(share.DisplayName);
+                shares.Add(new JsonObject { ["dn"] = share.DisplayName, ["jpa"] = Int(Amount(share.Won, allowZero: true)) });
+            }
+
+            list.Add(new JsonObject
+            {
+                ["jpName"] = "#" + pop.Gn.ToString(CultureInfo.InvariantCulture),
+                ["eid"] = Int(PopGate(pop.Gate)),
+                ["jpa"] = Int(Amount(pop.Amount, allowZero: true)),
+                ["tfeg"] = pop.LocalTime.ToString(XocDiaSevenGatesWire.PopTimeFormat, CultureInfo.InvariantCulture),
+                ["ps"] = shares,
+            });
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(XocDiaSevenGatesWire.JackpotHistory), ["jpl"] = list });
     }
 
     /// <summary>
@@ -377,6 +463,28 @@ public static class XocDiaSevenGatesFrames
 
     private static int Gate(int gate) =>
         gate is >= 0 and < XocDiaSevenGatesWire.Gates ? gate : throw new ArgumentOutOfRangeException(nameof(gate), gate, "A gate is 0 to 6.");
+
+    // A gate a jackpot pops on: a bowl's own — 4 red, 3 red, 3 white, 4 white, two and two —, never Chẵn or Lẻ.
+    private static int PopGate(int gate) =>
+        gate is 0 or 1 or 3 or 4 or 6 ? gate : throw new ArgumentOutOfRangeException(nameof(gate), gate, "A jackpot pops on 0, 1, 3, 4 or 6.");
+
+    // The mini slot's cells: four figures, 0 to 4 each (the five frames of each column).
+    private static JsonArray Cells(IReadOnlyList<int> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        if (cells.Count != XocDiaSevenGatesWire.SlotCells)
+        {
+            throw new ArgumentException("The mini slot has four cells.", nameof(cells));
+        }
+
+        var list = new JsonArray();
+        foreach (var cell in cells)
+        {
+            list.Add(Int(WhiteCount(cell)));
+        }
+
+        return list;
+    }
 
     private static int WhiteCount(int whiteCount) =>
         whiteCount is >= 0 and <= 4 ? whiteCount : throw new ArgumentOutOfRangeException(nameof(whiteCount), whiteCount, "A result is 0 to 4 white coins.");

@@ -80,6 +80,21 @@ public static class XocDiaSevenGatesWire
     public const long TableClosed = 910;
     public const long PlayerList = 915;
 
+    /// <summary>FETCH_JACKPOT_HISTORY (XM:17): asked <c>{cmd}</c> by the jackpot's history button (XocDiaRequestHandler.ts:22-27), answered <c>{jpl}</c> (XDC:232-233).</summary>
+    public const long JackpotHistory = 916;
+
+    /// <summary>JACKPOT_UPDATED (XM:16): the jackpot's meter, <c>{jpa}</c> (XDC:220-230).</summary>
+    public const long JackpotUpdated = 917;
+
+    /// <summary>The pops 916 lists at most, newest first ("Hũ Phụng"; as Bầu Cua 2012's 1415).</summary>
+    public const int PopsShown = 50;
+
+    /// <summary>The time of a pop in 916's <c>tfeg</c>, in Asia/Ho_Chi_Minh — the client writes it as it comes (TableCellLSHXocDia.ts:73).</summary>
+    public const string PopTimeFormat = "dd/MM/yyyy HH:mm:ss";
+
+    /// <summary>The mini slot's cells (XDC:437-446, :643-652; the prefab's four <c>listXocDiaSlotCot</c>), each a figure 0 to 4 — a bowl's white coins.</summary>
+    public const int SlotCells = 4;
+
     /// <summary>UPDATE_BATCH_PLAYER_IN_ROOM (MCH:243): the room's comings and goings, and its count (<c>tTU</c>, GameController.ts:239-254).</summary>
     public const long PeopleChanged = 206;
 
@@ -98,7 +113,7 @@ public static class XocDiaSevenGatesWire
 
 /// <summary>
 /// The four house rooms (§2.1; owner, 2026-12-18, as the real list): their order is the client's paint order (<see
-/// cref="XocDiaSevenGatesWire.HouseSeats"/>). Hổ, Sư and Phụng show their rounds' MD5; Phụng alone would show a jackpot.
+/// cref="XocDiaSevenGatesWire.HouseSeats"/>). Hổ, Sư and Phụng show their rounds' MD5; Phụng alone shows a jackpot, "Hũ Phụng", while it runs.
 /// </summary>
 public enum XocDiaSevenGatesHouse
 {
@@ -153,6 +168,11 @@ public sealed record XocDiaSevenGatesPlayer(XocDiaSevenGatesPerson Person, IRead
 /// <param name="Reveal">
 /// What hashes to it — <c>rs</c>, the coins and the key — only while that round's bowl is open (<see cref="Opened"/>); null otherwise.
 /// </param>
+/// <param name="Jackpot">The jackpot's meter at the room that shows one (Phụng, while "Hũ Phụng" runs): <c>iJPG</c> and <c>jpa</c>. Null elsewhere.</param>
+/// <param name="Cells">
+/// The mini slot's cells of the round whose bowl is open (<see cref="Opened"/>) at the room that shows a jackpot: <c>jSRs</c>. Null otherwise —
+/// never while a round takes bets.
+/// </param>
 public sealed record XocDiaSevenGatesTable(
     XocDiaSevenGatesPhase Phase,
     long RemainingMilliseconds,
@@ -165,7 +185,9 @@ public sealed record XocDiaSevenGatesTable(
     int? Opened,
     long Seats,
     string? Md5 = null,
-    string? Reveal = null);
+    string? Reveal = null,
+    long? Jackpot = null,
+    IReadOnlyList<int>? Cells = null);
 
 /// <summary>
 /// A player whose bets OTHERS_BET tells (XDC:1036-1060), with its gold after them. 🔴 <see cref="Totals"/> lists the gates the player
@@ -173,5 +195,20 @@ public sealed record XocDiaSevenGatesTable(
 /// </summary>
 public sealed record XocDiaSevenGatesBettor(long PlayerId, long Gold, IReadOnlyList<XocDiaSevenGatesStake> Totals);
 
-/// <summary>A player FINISH_GAME pays, found by uid (XDC:610-640): its gold once the round is settled, and what the round gave it back, the stake included.</summary>
-public readonly record struct XocDiaSevenGatesPayee(long PlayerId, long Gold, long Returned);
+/// <summary>
+/// A player FINISH_GAME pays, found by uid (XDC:610-640): its gold once the round is settled, and what the round gave it back, the stake
+/// included; and its share of a jackpot the round popped (<c>jpa</c>, XDC:627-637), 0 for none.
+/// </summary>
+public readonly record struct XocDiaSevenGatesPayee(long PlayerId, long Gold, long Returned, long JackpotWon = 0);
+
+/// <summary>
+/// What FINISH_GAME shows of the mini slot at the room that shows a jackpot (XDC:641-662): its four cells (<c>jSRs</c>), and the gate a
+/// pop lit (<c>jPRId</c>, with <c>iJP</c>) — null when the round did not pop (<c>jPRId</c> −1: the client lets the reels stop, 3 s).
+/// </summary>
+public sealed record XocDiaSevenGatesSlotShown(IReadOnlyList<int> Cells, int? PoppedGate);
+
+/// <summary>A pop as 916 lists it (TableCellLSHXocDia.ts:33-75): its round's number, its gate, its amount, its local time, its shares.</summary>
+public sealed record XocDiaSevenGatesPop(long Gn, int Gate, long Amount, DateTime LocalTime, IReadOnlyList<XocDiaSevenGatesShare> Shares);
+
+/// <summary>A share of a pop as 916 shows it: the name and what it won.</summary>
+public readonly record struct XocDiaSevenGatesShare(string DisplayName, long Won);

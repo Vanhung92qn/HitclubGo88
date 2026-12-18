@@ -1,12 +1,14 @@
 using System.Data;
 using System.Globalization;
 using Games.XocDia;
+using Games.XocDia.SevenGates;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -30,7 +32,13 @@ namespace Platform.Infrastructure.Games.XocDia;
 /// </remarks>
 /// <param name="gameId">The version's gid: the rounds' game_id, and its rows in game.lease and game.game_switch.</param>
 /// <param name="rooms">The version's rooms, indexes 0 to <paramref name="rooms"/> − 1 of game.xocdia_round.room.</param>
-public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, short rooms, IConfiguration? configuration = null) : IXocDiaRoundStore
+/// <param name="slotRandom">
+/// Where 2009's Phoenix slot cells are drawn from (<see cref="CloseWithJackpotAsync"/>): the cryptographic source unless a test scripts
+/// it (CLAUDE.md rule 15).
+/// </param>
+public sealed class XocDiaRoundStore(
+    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, short rooms, IConfiguration? configuration = null, IRandomSource? slotRandom = null)
+    : IXocDiaRoundStore
 {
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -43,6 +51,8 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>The cryptographic source for admin auto-thua — its percentage roll and its tie-break (CLAUDE.md rule 15).</summary>
     private static readonly CryptoRandomSource AutoLoseRandom = new();
+
+    private readonly IRandomSource _slotRandom = slotRandom ?? new CryptoRandomSource();
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (shared by the version's rooms)
@@ -416,6 +426,122 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     }
 
     /// <summary>
+    /// Closes a round of 2009's Phoenix room (1 → 2) with its jackpot, "Hũ Phụng" (docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng"; the
+    /// lead 2026-12-18 — LAB ONLY), in ONE transaction: the round locked and its result final as the plain close makes it — set-cầu,
+    /// then auto-thua —; on that bowl, its figure (the white coins) and the figure's gate; everyone on that gate — the names the virtual
+    /// table showed there (<paramref name="jackpot"/>) and every account's bets there, read after the lock —; the round's ask, if any;
+    /// then the four cells (<see cref="XocDiaSevenGatesSlot.Draw"/>, from the store's random source): three or four alike the bowl when
+    /// the ask makes the round pop and someone stands on the gate, fewer than three when nobody does, free otherwise. The cells are laid
+    /// with the close; the jackpot core then adds the round to the pool and decides the ask on the bowl's gate — popped there, it takes
+    /// that gate in the same UPDATE —, or the cells pop it by the game's rule (origin 2); shared to everyone on the gate by stake. A pop
+    /// that is not the cells' — or cells that pop without one — is refused here and at COMMIT (V803). The real players' shares are
+    /// paid at the settlement (<see cref="JackpotStore.PayWalletSharesAsync"/>).
+    /// </summary>
+    public async Task<XocDiaSevenGatesClose> CloseWithJackpotAsync(XocDiaLease lease, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        ArgumentNullException.ThrowIfNull(jackpot);
+        if (GameId != XocDiaSevenGatesJackpotRoom.GameId)
+        {
+            throw new NotSupportedException($"Xóc Đĩa game {GameId} draws no jackpot slot.");
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> wallets = new Dictionary<int, IReadOnlyList<JackpotStake>>();
+        IReadOnlyList<int> cells = [];
+        var figure = 0;
+        var gate = 0;
+        var outcome = await CloseWithinAsync(
+                connection,
+                transaction,
+                lease,
+                roundId,
+                cancellationToken,
+                async (room, bowl, token) =>
+                {
+                    if (room != XocDiaSevenGatesJackpotRoom.Room)
+                    {
+                        throw new InvalidOperationException($"Xóc Đĩa round {roundId} is of room {room}: only room {XocDiaSevenGatesJackpotRoom.Room} draws the jackpot's slot.");
+                    }
+
+                    figure = bowl.WhiteCount;
+                    gate = (int)XocDiaSevenGatesSlot.GateOf(figure);
+                    wallets = await ReadWalletsByGateAsync(connection, transaction, roundId, token).ConfigureAwait(false);
+                    var standing = (jackpot.NamesByGate.GetValueOrDefault(gate) ?? []).Concat(wallets.GetValueOrDefault(gate) ?? []);
+                    var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, token).ConfigureAwait(false);
+                    var draw = !standing.Any(stake => stake.Amount > 0) ? SlotDraw.NotPopping
+                        : ask is not null ? SlotDraw.Popping
+                        : SlotDraw.Free;
+                    cells = XocDiaSevenGatesSlot.Draw(figure, draw, _slotRandom);
+                    return cells;
+                })
+            .ConfigureAwait(false);
+        if (!outcome.Closed)
+        {
+            return XocDiaSevenGatesClose.NotClosed;
+        }
+
+        var pops = XocDiaSevenGatesSlot.Pops(cells, figure);
+        var decided = await JackpotStore.CloseRoundWithinAsync(
+                connection,
+                transaction,
+                GameId,
+                roundId,
+                outcome.Gn,
+                outcome.WalletStake,
+                wallets,
+                forced: false,
+                jackpot,
+                _ => cells,
+                pops ? new JackpotByRule(gate, cells) : null,
+                askGate: gate,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if ((decided is { Status: JackpotPopStatus.Popped }) != pops)
+        {
+            throw new InvalidOperationException(
+                $"Xóc Đĩa round {roundId}: its cells {string.Join(",", cells)} on a bowl of {figure} {(pops ? "pop" : "do not pop")}, and the jackpot {(pops ? "did not pop" : "popped")}.");
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return new XocDiaSevenGatesClose(true, cells, decided);
+    }
+
+    // Every account's bets in the round by gate, with its display name — read after the close's lock, none can follow —: each a real
+    // player's stake on its gate, sharing a pop there beside the virtual table's names (Bầu Cua 2012's read, on Xóc Đĩa's bets).
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>>> ReadWalletsByGateAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
+    {
+        await using var bets = new NpgsqlCommand(
+            """
+            SELECT b.gate, b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.xocdia_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.gate, b.player_id, pl.display_name
+             ORDER BY b.gate, b.player_id
+            """,
+            connection,
+            transaction);
+        bets.Parameters.Add(Bigint(roundId));
+        await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var byGate = new Dictionary<int, List<JackpotStake>>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var gate = (int)reader.GetInt16(0);
+            if (!byGate.TryGetValue(gate, out var stakes))
+            {
+                byGate[gate] = stakes = [];
+            }
+
+            stakes.Add(new JackpotStake(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), Wallet: true));
+        }
+
+        return byGate.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<JackpotStake>)pair.Value);
+    }
+
+    /// <summary>
     /// Closes a round (1 → 2) WITHIN an open transaction, finalising the admin result control for its room: the round is
     /// locked FOR UPDATE (that waits for every bet batch holding it FOR SHARE, and none can follow), its positions are
     /// read, then — while sign-up is closed — a pending set-cầu override (precedence) or auto-thua forces the four coins,
@@ -424,13 +550,19 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     /// (and, for the jackpot room, decides the jackpot in the same transaction).
     /// </summary>
     private async Task<(bool Closed, long Gn, long WalletStake, bool AnyWallet, Coins? Forced)> CloseWithinAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, XocDiaLease lease, long roundId, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        XocDiaLease lease,
+        long roundId,
+        CancellationToken cancellationToken,
+        Func<short, Coins, CancellationToken, Task<IReadOnlyList<int>>>? cellsOf = null)
     {
         long gn;
         short room;
+        Coins drawn;
         await using (var locking = new NpgsqlCommand(
             $"""
-            SELECT r.gn, r.room
+            SELECT r.gn, r.room, r.coin1, r.coin2, r.coin3, r.coin4
               FROM game.xocdia_round AS r
              WHERE r.id = $4 AND r.status = {(short)XocDiaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
@@ -449,6 +581,7 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
             gn = reader.GetInt64(0);
             room = reader.GetInt16(1);
+            drawn = new Coins((CoinFace)reader.GetInt16(2), (CoinFace)reader.GetInt16(3), (CoinFace)reader.GetInt16(4), (CoinFace)reader.GetInt16(5));
         }
 
         // A fresh statement: every batch the lock waited for has committed, and none can follow it.
@@ -466,9 +599,16 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
         var (forced, overrideId) = await ForceAtCloseAsync(connection, transaction, room, roundId, anyWallet, cancellationToken).ConfigureAwait(false);
 
+        // 2009's Phoenix slot: drawn on the bowl as it is final — set-cầu and auto-thua done —, laid with the close.
+        var cells = cellsOf is null ? null : await cellsOf(room, forced ?? drawn, cancellationToken).ConfigureAwait(false);
         var laid = forced is null
             ? string.Empty
             : ", coin1 = $5, coin2 = $6, coin3 = $7, coin4 = $8, md5 = md5($5::text || '-' || $6::text || '-' || $7::text || '-' || $8::text || '|' || r.result_key)";
+        if (cells is not null)
+        {
+            var first = forced is null ? 5 : 9;
+            laid += string.Create(CultureInfo.InvariantCulture, $", slot1 = ${first}, slot2 = ${first + 1}, slot3 = ${first + 2}, slot4 = ${first + 3}");
+        }
         await using (var close = new NpgsqlCommand(
             $"""
             UPDATE game.xocdia_round AS r
@@ -487,6 +627,11 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                 close.Parameters.Add(Smallint((short)(int)f.Second));
                 close.Parameters.Add(Smallint((short)(int)f.Third));
                 close.Parameters.Add(Smallint((short)(int)f.Fourth));
+            }
+
+            foreach (var cell in cells ?? [])
+            {
+                close.Parameters.Add(Smallint(checked((short)cell)));
             }
 
             if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
@@ -626,6 +771,15 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         if (settle && await NotYetDueAsync(roundId, cancellationToken).ConfigureAwait(false))
         {
             return false;
+        }
+
+        // 2009's Phoenix pop (docs/THIET-KE-HU.md §6, version 2): its real players' shares are paid first, keyed by the pop — sent
+        // again, applied once —, and the round settles only once they are, so the 907 reads their balances with the shares in them
+        // (as Bầu Cua 2012's and Tài Xỉu's). Whatever the switch says now: a pop the close laid is paid. A round that did not pop pays
+        // nothing (one indexed read); only room 9's rounds ever pop (V803).
+        if (settle && GameId == XocDiaSevenGatesJackpotRoom.GameId)
+        {
+            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         var seen = await ReadPlayersOfRoundAsync(roundId, cancellationToken).ConfigureAwait(false);
@@ -1366,12 +1520,13 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     private const string RoundColumns =
         """
         r.id, r.room, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at, r.settles_at,
-        r.ends_at, r.closed_at, r.settled_at, r.voided_at, r.coin1, r.coin2, r.coin3, r.coin4, r.result_key
+        r.ends_at, r.closed_at, r.settled_at, r.voided_at, r.coin1, r.coin2, r.coin3, r.coin4, r.result_key,
+        r.slot1, r.slot2, r.slot3, r.slot4
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.xocdia_round AS r";
 
-    private const int RoundColumnCount = 19;
+    private const int RoundColumnCount = 23;
 
     private static async Task<XocDiaRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1395,7 +1550,8 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             MaybeAt(11),
             MaybeAt(12),
             MaybeAt(13),
-            new RoundDraw(coins, reader.GetString(18)));
+            new RoundDraw(coins, reader.GetString(18)),
+            reader.IsDBNull(19) ? null : [reader.GetInt16(19), reader.GetInt16(20), reader.GetInt16(21), reader.GetInt16(22)]);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
