@@ -112,6 +112,15 @@ def live(round_="closed", age=41.0, cadence=CADENCE, after=None, **changes):
     return status(round_=round_, age=age, cadence=cadence, game=435, sid=294098, **changes)
 
 
+def flight(age=90.0, deadline=42.0, round_="closed", **changes):
+    """One line of Aviator's `game-status` while its bird flies: closed, its round's deadline its ends_at (the end of a full flight,
+    fixed at the open; GameCommands.cs "deadline_in_seconds") — hitclub's round #4741 (2026-12-18): closed at 04:24:19, its ends_at
+    04:26:31, 132 s on, and the probe of before failed it at 63 s. deadline None: the field there, null (any other state)."""
+    document = status(round_=round_, age=age, game=2506, sid=4741, **changes)
+    document["round"]["deadline_in_seconds"] = deadline
+    return document
+
+
 def worker(state="running", restarts=0, started="2026-10-10T09:00:00.000000000Z"):
     """The worker's container as a round of looks inspected it (game-probe.py worker_of)."""
     return {"status": state, "restarts": restarts, "started": started}
@@ -451,6 +460,36 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(probe.STALE, kind)
         self.assertTrue(seen.endswith("round #294098 closed for 41.0 s: no round has followed in 30 s"), seen)
         self.assertEqual(probe.STALE, self.kind(status(round_="settled", age=45.0))[0])
+
+    def test_a_flight_may_stand_until_its_own_deadline_and_thirty_seconds_more_and_past_them_it_is_stale(self):
+        # Flying 90 s, 42 s before its ends_at: no stall — and #4741 as the probe of before saw it, 63 s in, 69 s to go.
+        for age, deadline in ((90.0, 42.0), (63.0, 69.0), (113.0, 19.0)):
+            with self.subTest(age=age):
+                kind, seen, _ = self.kind(flight(age=age, deadline=deadline))
+                self.assertEqual(probe.GOOD, kind, seen)
+                self.assertTrue(seen.endswith("round #4741 closed for %.1f s" % age), seen)
+        # Past its ends_at, by less than STALE_AFTER_SECONDS: the next round is still on its way.
+        self.assertEqual(probe.GOOD, self.kind(flight(age=160.0, deadline=-28.0))[0])
+        # Past its ends_at and 30 s more: it stood still, and the words say by what deadline.
+        kind, seen, _ = self.kind(flight(age=170.0, deadline=-31.0))
+        self.assertEqual(probe.STALE, kind)
+        self.assertIn("round #4741 closed for 170.0 s: no round has followed in 169 s (its own schedule: a deadline 139.0 s after it last moved, "
+                      "and 30 s more)", seen)
+        # A deadline never shortens the floor: a round overdue by its schedule is still given STALE_AFTER_SECONDS since it last moved.
+        self.assertEqual(probe.GOOD, self.kind(flight(age=20.0, deadline=-100.0))[0])
+
+    def test_a_round_that_says_no_deadline_and_an_older_workers_answer_are_held_to_the_floor(self):
+        # Settled, its deadline null: the next round is due within the floor.
+        self.assertEqual(probe.GOOD, self.kind(flight(round_="settled", age=29.9, deadline=None))[0])
+        kind, seen, _ = self.kind(flight(round_="settled", age=30.0, deadline=None))
+        self.assertEqual(probe.STALE, kind)
+        self.assertTrue(seen.endswith("round #4741 settled for 30.0 s: no round has followed in 30 s"), seen)
+        # An older worker prints no such field: the flight is judged by the floor, as before.
+        older = flight(age=90.0)
+        del older["round"]["deadline_in_seconds"]
+        self.assertEqual(probe.STALE, self.kind(older)[0])
+        # A deadline is never read for a round that takes bets: open is never stale.
+        self.assertEqual(probe.GOOD, self.kind(flight(round_="open", age=500.0, deadline=-400.0))[0])
 
     def test_a_live_game_standing_still_while_the_worker_is_young_is_waited_for_then_judged_as_any_other(self):
         self.assertEqual(240, probe.LIVE_FEED_WINDOW_SECONDS)

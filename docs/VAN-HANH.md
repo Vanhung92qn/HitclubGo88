@@ -182,6 +182,11 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
       của chính bàn: chưa quá **max(30 s, 2 × p95** thời gian ván ở đúng trạng thái đó, trong 200 ván gần nhất**)** — "đóng" là chờ kết
       quả Dealer, "có kết quả"/"huỷ" là chờ ván kế. Dưới **20** ván đã quyết toán, hoặc worker cũ không có `cadence` ⇒ 30 s. Ví dụ đo
       26/11: Roulette C5 (435) "đóng" p95 58,4 s ⇒ ngưỡng 116,8 s (30 s cũ đã báo nhầm lúc deploy bước 10); "có kết quả" p95 10 s ⇒ 30 s.
+    - **ván có hạn của chính nó** (`round.deadline_in_seconds` của `game-status` — từ 2026-12-18, chỉ Aviator khi ván "đóng", tức đang
+      cất cánh hay bay: hạn là `ends_at`, mốc hết một chuyến bay đủ đường cong, ghi lúc mở ván, không lộ điểm nổ) được đứng tới **hạn
+      + 30 s**; quá đó ⇒ đứng như mọi ván. Trạng thái khác, game khác, worker cũ không có trường ⇒ luật trên. Ví dụ 18/12: hitclub ván
+      #4741 đóng 04:24:19, bay tới ×231 trong 90,7 s, `ends_at` 04:26:31 ⇒ ngưỡng 162 s (30 s cũ báo nhầm ở giây 63; 2 ngày: 797/4741 ván
+      bay quá 30 s, dài nhất 113 s).
     - **Worker vừa khởi động** (feed Live chạy trong worker; sau khi khởi động, một socket được tới 180 s mới bị bỏ —
       `GameSilence.FirstLimit`): ván **Live** đứng quá ngưỡng khi worker chưa đủ **240 s** tuổi (đồng hồ của câu trả lời trừ
       `StartedAt`) thì **CHỜ**, không tính là lần hỏng; hết 240 s mà vẫn đứng ⇒ nhìn lại 10 lần như thường rồi **HỎNG**. Chỉ game

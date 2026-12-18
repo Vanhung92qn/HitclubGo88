@@ -37,7 +37,9 @@ THE RULE, for each game that has a switch row (game.game_switch — the games ar
     rounds in game.live_bet_round: game-status gives it a "cadence", and no other game one) less than twice the 95th
     percentile of its own rounds' wait in that state (closed: the Dealer's result; settled or voided: the next round),
     never less than STALE_AFTER_SECONDS, and STALE_AFTER_SECONDS when fewer than CADENCE_LEAST_ROUNDS settled rounds say
-    the rhythm. A live game whose round stood still longer than that while the worker — where its feed runs — is younger
+    the rhythm. A round whose own schedule lets it stand longer says so — game-status's round.deadline_in_seconds, Aviator's
+    flight alone: closed for as long as the bird flies, until its ends_at (a full flight, fixed at the open) — and may stand until
+    that deadline and STALE_AFTER_SECONDS more; past it, it stood still. A live game whose round stood still longer than that while the worker — where its feed runs — is younger
     than LIVE_FEED_WINDOW_SECONDS (by the answer's clock) is waited for, not failed: the feed may not have its Dealer's
     frames yet. A worker that had restarted on its own (RestartCount above 0) gets no such wait;
   - a CLOSED game is paused on purpose, and passes — unless game-status says the host that drives it does not know the
@@ -125,7 +127,24 @@ def instant(text):
 
 
 def stale_limit(document, state):
-    """(seconds, words) a newest round in this state may stand still. A live game's: twice its own settled rounds' 95th
+    """(seconds, words) a newest round in this state may stand still: its game's rhythm (rhythm_limit) — or longer, when the round
+    says its own schedule lets it stand longer (game-status's round.deadline_in_seconds: Aviator's flight, until its ends_at, the end
+    of a full flight): until that deadline and STALE_AFTER_SECONDS more. Past it, it stood still as any other. An answer without the
+    field (an older worker) is judged by the rhythm alone."""
+    limit, words = rhythm_limit(document, state)
+    round_ = at(document, "round")
+    deadline = round_.get("deadline_in_seconds") if isinstance(round_, dict) else None
+    age = round_.get("age_seconds") if isinstance(round_, dict) else None
+    if state == "open" or not is_number(deadline) or not is_number(age):
+        return limit, words
+    own = age + deadline + STALE_AFTER_SECONDS
+    if own <= limit:
+        return limit, words
+    return own, " (its own schedule: a deadline %s after it last moved, and %d s more)" % (seconds(age + deadline), STALE_AFTER_SECONDS)
+
+
+def rhythm_limit(document, state):
+    """(seconds, words) of the game's rhythm for a newest round in this state. A live game's: twice its own settled rounds' 95th
     percentile of that wait, never under STALE_AFTER_SECONDS. Every other game's, a state with no rhythm and a live game whose
     rhythm too few rounds say: STALE_AFTER_SECONDS."""
     cadence = at(document, "cadence")
