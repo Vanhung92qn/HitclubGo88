@@ -797,8 +797,8 @@ trên Git Bash).
 - **Ván của ta mất theo:** ván Dealer bị giữ thì không có ván của ta, hoặc ván của ta mở muộn. Trong khung 2 giờ, 305 có 103 ván của ta trên
   109 ván Dealer, 323 có 123 / 131; tất cả đều quyết toán, 0 ván huỷ.
 - **Không cược thật nào trong lúc lệch.** Hai cược thật (§13.7) đặt lúc 01:50–01:55, khi VM chậm dưới 0,5 s, trong biên đóng 3 s.
-- **Bài học cho server thật:** chrony trước khi mở game Live là bắt buộc (§12.2 bước 4, HUONG-DAN-DEPLOY §13.3 bước 2). Server nhận có đồng
-  hồ trôi thì không mất tiền và không sai kết quả, nhưng mất một phần ván để cược.
+- **Bài học cho server thật:** chrony trước khi mở game Live là bắt buộc (§12.2 bước 4; HUONG-DAN-DEPLOY §13.3 bước 2 của repo
+  Sunwin). Server nhận có đồng hồ trôi thì không mất tiền và không sai kết quả, nhưng mất một phần ván để cược.
 
 ### 13.4 Số ván và kết quả (01:44:06–03:44:06)
 
@@ -944,4 +944,5 @@ Khoảng cuối ít khung hơn vì cửa sổ đo đóng giữa khoảng.
 
 - Worker nhận dừng lúc 03:49:40 UTC, rồi cả stack `relayrx` dừng. Volume giữ lại làm bằng chứng; xoá khi lead không cần nữa.
 - Lead đã thu hồi `local-test` (03:58:08 UTC). Lượt đối soát 7041 của prod sạch.
-- HUONG-DAN-DEPLOY §13 (lead, `ffed34f0`) không có gì trái với lượt thử. Lượt thử còn cho thấy vì sao bước 13.3.2 (chrony) phải làm trước.
+- HUONG-DAN-DEPLOY §13 của repo Sunwin (lead, `ffed34f0`; repo này chỉ còn chỉ dẫn sang đó) không có gì trái với lượt thử. Lượt thử còn cho
+  thấy vì sao bước 13.3.2 (chrony) phải làm trước.
