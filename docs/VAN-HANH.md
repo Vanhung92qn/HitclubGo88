@@ -3546,3 +3546,21 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 601
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 602 --gate 2 --by hung --note "thử nổ Thục"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 602
 ```
+
+- **Xóc Đĩa 2009 — Hũ Phụng (cổng Hitclub/Go88, chỉ phòng Phụng, room 9)** (`docs/cong/go88/HOP-DONG-XOC-DIA.md` §19)
+  - Hũ còn **tự nổ** theo bát hũ 4 ô rút lúc khoá ván (≈ 3 lần/ngày), ngoài lệnh của người vận hành.
+  - Lệnh chỉ nhận `--gate 7` ("cửa bát"): người vận hành không chọn cửa; ván nổ trên cửa của bát lúc khoá (4 Đỏ, 3 Đỏ, Sấp Đôi,
+    3 Trắng, 4 Trắng — không bao giờ Chẵn, Lẻ). Cửa khác bị từ chối kèm lời. Set cầu đi trước: bát theo set cầu, lệnh theo bát đó.
+  - Không ai (ví lẫn khách ảo) cược cửa của bát ⇒ lệnh huỷ lúc khoá, lý do in ra.
+  - Nút trên trang admin "Xóc Đĩa", phòng Phụng, "Nổ hũ ván này" gọi hàm `game.admin_ask_xocdia_seven_gates_jackpot` (V803). Lý do từ
+    chối: `closed` · `standing` · `room` · `gate` · `no_pool`. Bảng phòng Phụng hiện ô của ván đã khoá và 10 lệnh/nổ gần nhất.
+  - Hũ mầm 50.000.000, góp 50 phần vạn, không trần. Công tắc `Jackpot__Games__2009__Enabled: "true"` ở `&portal-env` của
+    `deploy/compose.portal.yml` (lead 18/12): bật cùng lúc deploy V803.
+  - **Trước deploy V803, trên từng cổng** (chỉ đọc, một dòng): `docker exec -i <postgres của cổng> psql -x -U <chủ DB> -d <DB của cổng>
+    < /opt/platform/deploy/scripts/xocdia2009-jackpot-before.sql`. `verdict` phải là `go` (`none`: V803 đã chạy). `STOP: …` ⇒ không
+    deploy, báo làn Xóc Đĩa 2009. Ý nghĩa từng cột: đầu tệp kịch bản.
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 2009 --gate 7 --by hung --note "thử nổ Phụng"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 2009
+```
