@@ -871,7 +871,9 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
     (`HistoryWords.ServiceOf`), `getNameGame` trả nguyên chữ nó không biết (GamePlayManager.ts:975-977);
   - `game_id` = mã client (GAMEID, Go88 `T642/MessageCardGameHandler.ts`:127-205): bảng `SimmsJsonRest.AllGamesGames`. Lô Đề Siêu Tốc 2303
     là `mn_1005` (V680:1, ô sảnh), **không** phải `vgld_1005` (Lô Đề 302, không phục vụ ở đời B). Bàn C5 lấy mã của lịch sử C5 của chính nó;
-  - `game_stake` = tiền rời tài khoản trong ván (tổng khoản trừ); ván bài tiền-bàn = mức cược bàn;
+  - `game_stake` = tiền rời tài khoản trong ván (tổng khoản trừ); ván bài tiền-bàn = mức cược bàn; lượt quay slot = tiền cược của chính
+    lượt đó (`game.slot_spin.total_bet`, lượt miễn phí 0 — sổ cái gộp cược và thắng của một lượt thành một bút toán ròng, nên lượt thắng
+    không có khoản trừ; lead 18/12). Lượt trả đúng bằng cược không có bút toán ⇒ không có dòng;
   - `game_winlost` = ròng; > 0 xanh, < 0 đỏ, 0 "Hoà" (ván ròng 0 vẫn là dòng — lead, plan C Q5);
   - `amount_after` = số dư ví chính ngay sau cử động cuối của ván; **không gửi** cho ván bài tiền-bàn (2005, 2007, 6), vì ván đó không chạm
     ví chính (ô hiện "-"; lead, C2a Q-A);

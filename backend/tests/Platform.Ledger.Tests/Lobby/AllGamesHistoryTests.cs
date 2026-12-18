@@ -1,5 +1,6 @@
 using Games.Keno.TwentyOfEighty;
 using Games.LoDe;
+using Games.Slots.MiniPoker;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.LoDe;
@@ -10,6 +11,7 @@ using Platform.Ledger.Tests.BatMon;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Keno.TwentyOfEighty;
 using Platform.Ledger.Tests.LoDe;
+using Platform.Ledger.Tests.Slots;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.TamHoa;
@@ -170,6 +172,34 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         Assert.Equal(
             (LedgerReferenceKind.TableRound, held, 1_000L, -7_000L, (long?)493_000),
             (holdLine.Kind, holdLine.Id, holdLine.Stake, holdLine.Net, holdLine.BalanceAfter));
+    }
+
+    /// <summary>
+    /// A slot spin is ONE ledger transaction, its stake and its win netted on the main account: a spin that won moved nothing out of it. Its
+    /// line's stake is the spin's own bet, read from its row, whether it lost or won (the lead, 2026-12-18) — not what left the account.
+    /// </summary>
+    [Fact]
+    public async Task A_slot_spin_is_a_line_staked_its_own_bet_whether_it_lost_or_won()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var slots = await SlotWorld.CreateAsync(db, Ct);
+        var me = await slots.Players.PlayerAsync(Funds, Ct);
+        var history = new GameHistory(db.App);
+        var from = DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1);
+
+        await slots.OrderAsync(me, MiniPokerMachine.Gid, SlotWorld.NothingHand, Ct);
+        var lost = (await slots.SpinAsync(me, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!;
+        await slots.OrderAsync(me, MiniPokerMachine.Gid, SlotWorld.QueensHand, Ct);
+        var won = (await slots.SpinAsync(me, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!;
+        Assert.Equal((0L, 250L, 100L, 100L), (lost.Won, won.Won, lost.TotalBet, won.TotalBet));
+
+        var lines = (await history.ReadAllGamesAsync(me.Id, from, 0, 50, Ct)).Lines;
+        Assert.Equal(
+            [
+                (LedgerReferenceKind.SlotSpin, won.SpinId, MiniPokerMachine.Gid, 100L, 150L, (long?)(Funds + 50)),
+                (LedgerReferenceKind.SlotSpin, lost.SpinId, MiniPokerMachine.Gid, 100L, -100L, (long?)(Funds - 100)),
+            ],
+            lines.Select(line => (line.Kind, line.Id, line.Game, line.Stake, line.Net, line.BalanceAfter)));
     }
 
     /// <summary>

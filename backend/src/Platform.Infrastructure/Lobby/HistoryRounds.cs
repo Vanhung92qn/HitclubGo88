@@ -46,8 +46,8 @@ internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string
     /// <summary>
     /// What the player staked in a round whose stake and win are ONE ledger transaction — a slot spin (SlotSpinStore: one Settle) —, read from
     /// its own row: the ledger nets the two on the main account, so a spin that won moves nothing out of it (and one that paid back exactly its
-    /// stake moves nothing at all). 0 for a free spin. Null for any other game. Read by the quests (ticket C, C3b); the all-games history's
-    /// "Cược" still shows what left the account.
+    /// stake moves nothing at all). 0 for a free spin. Null for any other game. Read by the quests (ticket C, C3b) and the all-games history's
+    /// "Cược" (C2a; the lead, 2026-12-18).
     /// </summary>
     public long? SpinStake { get; init; }
 

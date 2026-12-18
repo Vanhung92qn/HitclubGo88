@@ -30,7 +30,10 @@ public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Ser
 /// <param name="Service">The game's name, as every history tells it (the lobby's "Dịch Vụ").</param>
 /// <param name="Number">The round as its game shows it, the "#" of its own history.</param>
 /// <param name="Line">The line of its game the client names apart (Lô Đề Siêu Tốc's stream minutes); null for any other game.</param>
-/// <param name="Stake">What the player staked: the table's stake at a card table, else every movement out of its main account in the round.</param>
+/// <param name="Stake">
+/// What the player staked: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its win), else every
+/// movement out of its main account in the round.
+/// </param>
 /// <param name="Net">What the round moved on the player's money, all of it: its main account; its table stack for a table-stack card round.</param>
 /// <param name="BalanceAfter">The main balance right after the round's last movement; null for a table-stack card round, which moves none.</param>
 /// <param name="Played">What the player put in, in the history's words.</param>
@@ -335,7 +338,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     round.Service,
                     round.Number,
                     round.Line,
-                    round.TableStake ?? sums.Out,
+                    round.TableStake ?? round.SpinStake ?? sums.Out,
                     sums.Net,
                     onMain ? candidate.BalanceAfter : null,
                     round.Played,
