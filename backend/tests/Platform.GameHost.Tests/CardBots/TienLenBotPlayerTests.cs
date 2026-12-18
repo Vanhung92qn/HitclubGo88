@@ -5,6 +5,7 @@ using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.TienLen;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using Platform.Protocol.TienLen.StakeMultiples;
 
 namespace Platform.GameHost.Tests.CardBots;
 
@@ -181,6 +182,70 @@ public sealed class TienLenBotPlayerTests
 
         bot.Read(Wire(TienLenFrames.Finished(new TienLenFinisher(Other, [9], Balance: 1_000_000, Net: 13_000), [new TienLenSeatResult(Me, 987_000, -13_000, Hand)])));
         Assert.False(bot.NearTheEnd);
+    }
+
+    /// <summary>
+    /// A 202 of a running round reads alike on both wires: Sunwin's says <c>gS</c> 3 and <c>re</c> 1, the generation-B wire's (Hitclub,
+    /// Go88; 2001's and 3001's tables) <c>gS</c> 4 and <c>re</c> true (TableFrames.Snapshot, TableFrames.ResumeMark). A seat back in its
+    /// round takes its turn with its own cards; a seat that sat down while the round runs says nothing — no "ready" until it is over.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public void A_running_round_reads_alike_on_either_wire_a_seat_back_in_it_plays_its_turn_and_a_watcher_waits(TableWireKind wire)
+    {
+        var table = Snapshot(TablePhase.Playing, owner: Other, players: [Other, Me]) with { Wire = wire };
+        var resume = Wire(TienLenFrames.ResumeSnapshot(
+            table,
+            new TienLenResume(Me, Hand[..5], [], 10_000, [new TienLenSeatProgress(Other, TienLenSeatStatus.InRound, 10), new TienLenSeatProgress(Me, TienLenSeatStatus.ToAct, 5)])));
+        Assert.Equal(wire == TableWireKind.GenerationB ? (4, "true") : (3, "1"), ((int)resume[1]!["gS"]!, resume[1]!["re"]!.ToJsonString()));
+
+        var bot = Bot();
+        bot.Read(resume);
+        Assert.True(bot.InRound);
+        var move = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(TienLenWire.Play, move.Command);
+        Assert.All(Codes(move.Body), code => Assert.Contains(code, Hand[..5]));
+
+        var running = Wire(TableFrames.Snapshot(Snapshot(TablePhase.Playing, owner: Other) with { Wire = wire }));
+        Assert.Equal(wire == TableWireKind.GenerationB ? 4 : 3, (int)running[1]!["gS"]!);
+        var watcher = Bot();
+        watcher.Read(running);
+        Assert.Equal((false, (CardBotIntent?)null), (watcher.InRound, watcher.Want(Now)));
+    }
+
+    /// <summary>
+    /// A round played until every place is taken (Miền Nam, 3001) tells on every 251 whether a free trick follows it (<c>nR</c>,
+    /// StakeMultiplesFrames.MarkTrick), and the bot believes it: with a seat out, the pass of the one other seat still playing frees
+    /// the trick — though "everybody else" did not pass —, and the bot leads, here with cards that beat nothing on the table.
+    /// </summary>
+    [Fact]
+    public void Where_every_place_is_taken_a_pass_that_frees_the_trick_lets_the_bot_lead_though_not_everybody_else_passed()
+    {
+        var rules = TienLenVariants.Of(TienLenVariants.StakeMultiplesGameId).OtherRounds;
+        const long Third = 8;
+        var table = Snapshot(TablePhase.Playing, owner: Other, players: [Other, Me, Third]) with { Wire = TableWireKind.GenerationB };
+
+        // The third seat is out; the bot holds 3s 4c 5d and 2s, and leads.
+        var bot = new TienLenBotPlayer(Me, rules, new BaselineBrain(rules), new CryptoShuffleSource());
+        bot.Read(Wire(TienLenFrames.ResumeSnapshot(
+            table,
+            new TienLenResume(
+                Me,
+                [8, 13, 18, 4],
+                [],
+                10_000,
+                [new TienLenSeatProgress(Other, TienLenSeatStatus.InRound, 5), new TienLenSeatProgress(Me, TienLenSeatStatus.ToAct, 4), new TienLenSeatProgress(Third, TienLenSeatStatus.InRound, 0)]))));
+        Assert.True(bot.InRound);
+
+        // It plays its 2s; the other seat still playing passes, and the table says a free trick follows: the bot's to lead.
+        bot.Read(Wire(StakeMultiplesFrames.MarkTrick(TienLenFrames.Played(Me, [4], nextPlayerId: Other, chopAmount: null, choppedPlayerId: null, TableWireKind.GenerationB), freeTrick: false)));
+        Assert.Null(bot.Want(Now));
+        bot.Read(Wire(StakeMultiplesFrames.MarkTrick(TienLenFrames.Passed(Other, nextPlayerId: Me, TableWireKind.GenerationB), freeTrick: true)));
+
+        var lead = Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(1)));
+        Assert.Equal(TienLenWire.Play, lead.Command);
+        Assert.All(Codes(lead.Body), code => Assert.Contains(code, (int[])[8, 13, 18]));
     }
 
     [Fact]
