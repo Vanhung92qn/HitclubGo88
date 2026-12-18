@@ -96,7 +96,9 @@ Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #25: Singleton in
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #26: Singleton instance Platform.Infrastructure.Reconciliation.SafeReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #27: Singleton instance Platform.Infrastructure.Reconciliation.AdminMoneyReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #28: Singleton instance Platform.Infrastructure.Reconciliation.GiftcodeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.QuestRewardReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #30: Singleton instance Platform.Infrastructure.Reconciliation.PromoBudgetMoveReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #31: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #0: Singleton instance Platform.Infrastructure.Reconciliation.GameSwitchesReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #1: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #2: Singleton instance Platform.Infrastructure.Reconciliation.SlotDayReconciliation
@@ -168,6 +170,7 @@ live-void
 lobby-mail
 lobby-news
 outbox-prune
+promo-budget-fund
 reconcile
 reconcile-catch-up
 rename-bots
