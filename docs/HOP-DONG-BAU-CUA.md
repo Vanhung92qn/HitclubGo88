@@ -7,7 +7,7 @@ Số đã nhận: `LedgerReferenceKind` **7** = `BauCuaRound`, `AccountKind` **2
 ĐÃ DỰNG, hũ ở main từ 2026-10-22 (xem §8/§9/§10). Cổng Dual: hợp đồng chốt ở `docs/HOP-DONG-DUAL.md` (§4 ở đây chỉ còn là
 tư liệu lịch sử). Mọi tính năng can thiệp kết quả/hũ đều được phép — xem `docs/TINH-NANG-CHO-PHEP.md`.
 
-**Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
+**Nguồn:** mã client `C:\Sunwin\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
 - **[TỰ ĐỌC]** — phiên Bầu Cua đã tự mở dòng đó ngày 2026-10-15;
 - **[AGENT]** — lượt trinh sát chỉ-đọc cùng ngày dẫn dòng, chưa tự mở lại (phải tự đọc trước khi cài phần dựa vào nó);
 - **[XÓC ĐĨA]** — server-58 (luồng Xóc Đĩa) xác nhận từ phía `xocdiatulinh` (gid 14), 2026-10-15.

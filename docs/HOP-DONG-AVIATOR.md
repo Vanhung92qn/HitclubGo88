@@ -8,7 +8,7 @@ Mục lục: 1 Nguồn và ký hiệu · 2 Kết nối · 3 Vòng đời ván nh
 
 ## 1. Nguồn và ký hiệu
 
-Mọi đường dẫn tính từ `C:\SourceCode\Client\assets\aviator\_restored_scripts\`.
+Mọi đường dẫn tính từ `C:\Sunwin\Client\assets\aviator\_restored_scripts\`.
 
 | Ký hiệu | Tệp | | Ký hiệu | Tệp |
 |---|---|---|---|---|

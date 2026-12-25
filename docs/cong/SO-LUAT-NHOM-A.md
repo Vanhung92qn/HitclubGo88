@@ -1381,7 +1381,7 @@ Nguồn:
   | nhãn Xì Tố "samco" thành "thu" | 11.680 tay lệch |
   | một ký tự trong `binh.js` Sunwin | "không phải bản đã đóng băng" |
 - **Lệnh** (Go88; Hitclub thêm `--xito subgames/xito/scripts/T772/XiToController.ts`), khoảng 90 giây:
-  `node tools/maubinh-diff/go88-labels.mjs --assets <assets> --sunwin C:/SourceCode/Client/_reference_original_js --expect-marks 0
+  `node tools/maubinh-diff/go88-labels.mjs --assets <assets> --sunwin C:/Sunwin/Client/_reference_original_js --expect-marks 0
   --expect-labels 0 --expect-fouls 69049 --expect-hands 1115 --expect-naturals 0 --expect-xito 0`.
 - **Kho đóng băng** (M3): thêm `--freeze` vào lệnh trên (chạy từ Go88, khoảng 100 giây). Máy ghi
   `backend/tests/Games.MauBinh.Tests/TestData/go88-fouls.json`:

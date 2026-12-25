@@ -1,4 +1,4 @@
-# Thay đổi trên client Hitclub (repo `H:\clients\hitclub`)
+# Thay đổi trên client Hitclub (repo `C:\Hitclubgo88\Client\hitclub`)
 
 Quy tắc: `CLAUDE.md` §7, §9 — client được sửa cho hợp server mới, sửa ở **nguồn** rồi build lại; không sửa tay trong bản build.
 Thứ người chơi **thấy** thì đề xuất trước. Khuôn: [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) — Hitclub là cùng client đời B, các vá
@@ -6,6 +6,9 @@ giống Go88; tệp này ghi chỗ Hitclub khác và dòng của Hitclub.
 
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm; "gốc" là dòng của `a2227eca9`
 (mã giống `2652deced` và `5cde3ad30`).
+
+**Thư mục:** `H:\clients` chuyển về `C:\Hitclubgo88\Client` ngày 2026-12-25, tên thư mục con giữ nguyên (`_anh-preview`, `_build`…).
+Các mục có ngày bên dưới giữ đường dẫn lúc viết.
 
 **Sảnh do server phát — sửa bản sao trong Api, không sửa tệp client** (lead cổng chốt 15/12, bước C7b của làn Live đời B;
 [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.11). Hồ sơ `/ahit`, `/ahitdemo` phát `configLobby.lobbyInfo` và `sortLobby`; sảnh
@@ -22,7 +25,7 @@ chỗ đó; ghi commit client nguồn. Chỉ sửa tệp client thì người ch
   tab `live` (từ 17/12, `../THIET-KE-SANH-DOI-B.md` §2.3). Đổi hằng đó CHỈ trong commit đi cùng
   đợt chủ phát hành bản build mang vá (lead cổng 15/12): bản đang chạy sẽ vẽ ba ô thành ô trống mà vẫn nhấn được.
 
-**Client**: repo `H:\clients\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ
+**Client**: repo `C:\Hitclubgo88\Client\hitclub` (clone của `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`), nhánh `portal/hitclub-m1`, tách từ
 `portal/hitclub` @ `a2227eca9`. `a2227eca9` là commit tài liệu bàn giao của bản tham chiếu sạch b24k; so với mã cuối `5cde3ad30` chỉ đổi
 6 tệp trong `_TAI_LIEU/`. Build như Go88: Cocos Creator 2.4.15 chính hãng, engine tuỳ biến `engine-patch/2.4.15-a5786-nhan213.patch`.
 Bản build tham chiếu b24k: bảng `sha256_b24k.txt` của đội dịch ngược, 12.320 dòng, băm của bảng `f694063ed0d4…`.

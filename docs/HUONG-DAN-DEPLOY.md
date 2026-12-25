@@ -272,7 +272,7 @@ bash tools/vps.sh ps          # màu gamehost đang phục vụ + mọi containe
    # Chế độ chuẩn (cần release đã qua staging cùng commit production đang chạy):
    bash tools/vps.sh client [thư-mục-build]
    ```
-   Mặc định `thư-mục-build` = `C:/SourceCode/Client/build/web-mobile`.
+   Mặc định `thư-mục-build` = `C:/Sunwin/Client/build/web-mobile`.
 3. Xem / quay lui: `bash tools/vps.sh client-status`, `bash tools/vps.sh client-rollback`.
 4. Phát hành client **không** deploy backend, và ngược lại. Bản vá client nào cần server mới thì deploy server trước, client sau.
 

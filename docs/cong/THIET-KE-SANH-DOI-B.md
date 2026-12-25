@@ -8,7 +8,7 @@ Mục lục: 1. Chủ đề mùa · 2. Sảnh · 3. Banner và ảnh từ xa · 
 
 Viết tắt: G = client Go88 `6c6370ff7`, H = client Hitclub `7c84fc633` (hai bản đang phát hành, NHAT-KY 17/12); dòng dẫn là của
 `assets/scripts/` ở commit đó. LVC = `T589/LobbyViewController.ts`, GCM = `T606/GameConfigManager.ts`. Bản build kiểm ảnh: bản build của
-hai commit đó (`H:\clients\_build\go88-1512`, `H:\clients\_build\hitclub-1512`).
+hai commit đó (`C:\Hitclubgo88\Client\_build\go88-1512`, `C:\Hitclubgo88\Client\_build\hitclub-1512`).
 
 Nguồn bản thật: profile mà trang thật Go88 và Hitclub gửi ngày 16/12 (Go88 17:52Z, Hitclub 17:54Z), lead đọc bằng trình duyệt, chưa đăng
 nhập (NHAT-KY 17/12, mục "Sảnh khác bản thật"). Không tạo tài khoản, không đăng nhập ở trang thật.

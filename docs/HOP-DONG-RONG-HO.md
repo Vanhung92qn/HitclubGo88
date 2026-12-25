@@ -4,7 +4,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng giao th�
 Thiết kế server: `docs/THIET-KE-RONG-HO.md`. Cổng: `docs/HOP-DONG-DUAL.md` (Rồng Hổ cắm vào cổng Dual có sẵn, §2). Mọi tính năng
 can thiệp kết quả/hũ đều được phép — `docs/TINH-NANG-CHO-PHEP.md`.
 
-**Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
+**Nguồn:** mã client `C:\Sunwin\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
 - **[TỰ ĐỌC]** — phiên Rồng Hổ đã tự mở dòng đó (2026-10-28);
 - **[AGENT]** — lượt trinh sát chỉ-đọc cùng ngày dẫn dòng; **phải tự đọc lại trước khi cài phần dựa vào nó**.
 

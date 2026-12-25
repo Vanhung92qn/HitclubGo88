@@ -195,7 +195,7 @@ Test chỉ chạy lớp của phần mình đổi, tuần tự (`-parallel none`
      khoá bằng kết quả rút; **không lệnh, không auto thua ⇒ xúc xắc + MD5 + mốc y như lúc mở** (hồi quy);
    - trigger/CHECK: đổi xúc xắc ngoài lần khoá, bỏ `steered`, `drawn_*` sai, `steered` ở ván mở ⇒ bị từ chối;
    - host: người kể gửi `md5` cột trong pha 0–2 và xúc xắc đã chỉnh trong `pse`; REST trả kết quả đã chỉnh;
-   - **client thật** (cục bộ, khuôn `e2e/xeng-local.mjs`, bản web `C:\SourceCode\Client\build\web-mobile` chỉ đọc): đặt kết quả có thưởng ×88 lên
+   - **client thật** (cục bộ, khuôn `e2e/xeng-local.mjs`, bản web `C:\Sunwin\Client\build\web-mobile` chỉ đọc): đặt kết quả có thưởng ×88 lên
      cửa người chơi đã cược ⇒ client hiện đúng 3 xúc xắc, banner thưởng, khoá MD5 hiện ra, không Panic_Mode/`glt` ngoài dự kiến, `pfe wam` + DB +
      số dư khớp;
    - đột biến (6): trigger cho đổi xúc xắc không cần `steered`; khoá chỉnh mà không đánh dấu `steered`; bỏ CHECK cam kết; lệnh áp cho ván khác

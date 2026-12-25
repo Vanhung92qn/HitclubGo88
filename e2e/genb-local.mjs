@@ -10,7 +10,7 @@
 //
 // Environment:
 //   E2E_PORTAL          go88 | hitclub — the portal the hosts serve (Platform:Portal) and the client's profile path (/8go88, /ahit)
-//   E2E_CLIENT_ROOT     the portal client's web build (required; read only): H:/clients/go88-m1/build/web-mobile, H:/clients/hitclub/build/web-mobile
+//   E2E_CLIENT_ROOT     the portal client's web build (required; read only): C:/Hitclubgo88/Client/go88-m1/build/web-mobile, C:/Hitclubgo88/Client/hitclub/build/web-mobile
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the phases txmd5-admin and fish4)

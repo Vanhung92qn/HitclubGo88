@@ -8,7 +8,7 @@ Mục lục: 1 Phạm vi · 2 Ba điều lead chung đòi · 3 Bằng chứng m�
 6 Câu hỏi cho chủ dự án và các chốt · 7 Yêu cầu đo · 8 Rủi ro và việc chưa làm
 
 Viết tắt. Ta: `Live/` = `backend/src/Platform.Infrastructure/Games/Live/` · `Hit/` = `Live/Hit/` · `Sql/` =
-`backend/src/Platform.Infrastructure/Persistence/Sql/` · `mon/` = `backend/tools/live-monitor/`. Client Go88 (clone `H:\clients\go88`,
+`backend/src/Platform.Infrastructure/Persistence/Sql/` · `mon/` = `backend/tools/live-monitor/`. Client Go88 (clone `C:\Hitclubgo88\Client\go88`,
 cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/scripts/`. Hitclub giống Go88 ở hai game này trừ một ô tuỳ chọn
 (DOI-CHIEU §2.2).
 

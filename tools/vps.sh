@@ -107,7 +107,7 @@
 #                              (deploy/scripts/switch.sh: under production's lock, at production's recorded commit only)
 #   tools/vps.sh client [dir]  publish a client web-mobile build as a new release (tools/client_release.py) — only a release
 #                              that passed staging with the commit production runs (stage --client <id> on that commit);
-#                              default dir: C:/SourceCode/Client/build/web-mobile. `client <dir> --without-staging --by <who>
+#                              default dir: C:/Sunwin/Client/build/web-mobile. `client <dir> --without-staging --by <who>
 #                              --note <why>`: the owner's explicit word instead of the PASS, said and logged on the VPS
 #                              (without-staging.log); rollback is unchanged.
 #   tools/vps.sh client-stage [dir]
@@ -384,10 +384,10 @@ case "${1:-}" in
     ;;
   client)
     # The server half of the tool is this commit's tools/client_release.py, piped over ssh (hence the clean tree).
-    python tools/client_release.py publish --build "${2:-C:/SourceCode/Client/build/web-mobile}" "${@:3}"
+    python tools/client_release.py publish --build "${2:-C:/Sunwin/Client/build/web-mobile}" "${@:3}"
     ;;
   client-stage)
-    python tools/client_release.py stage --build "${2:-C:/SourceCode/Client/build/web-mobile}"
+    python tools/client_release.py stage --build "${2:-C:/Sunwin/Client/build/web-mobile}"
     ;;
   client-rollback)
     python tools/client_release.py rollback

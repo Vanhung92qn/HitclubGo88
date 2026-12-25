@@ -1,8 +1,11 @@
-# Thay đổi trên client (repo `C:\SourceCode\Client`)
+# Thay đổi trên client (repo `C:\Sunwin\Client`)
 
 Quy tắc: `CLAUDE.md` §7 — client được sửa cho hợp server mới (chỉ thị chủ dự án 2026-10-05), sửa ở **nguồn** rồi build lại
 bằng `Client/tools/build-web.ps1`; không sửa tay trong bản build. Thứ người chơi **thấy** thì đề xuất trước.
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm.
+
+**Thư mục:** repo client chuyển từ `C:\SourceCode\Client` về `C:\Sunwin\Client` ngày 2026-12-25. Các mục có ngày bên dưới giữ đường
+dẫn lúc viết.
 
 **Nhịp phát hành (chủ dự án, 2026-11-18):** vá client nhỏ xong thì **chưa build, chưa phát hành**: gộp vào `main` của repo client,
 ghi mục ở đây với dấu "CHỜ GÓI: chưa build/phát hành", rồi đợi. Lần build kế tiếp (có vá lớn, hoặc chủ dự án bảo phát hành) dựng

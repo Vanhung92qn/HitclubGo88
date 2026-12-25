@@ -49,7 +49,7 @@ giấy, ghi rõ cách tính; chỗ nào cần đo thì có tên bước đo. T�
 - **[TS §x]** — bản trinh sát client TLMN ngày 2026-10-09 (`recon-tlmn-client.md`, client `9d4f89c7`), kèm `tệp:dòng` của client
   mà bản đó dẫn. **[TS-N §x]** — bản trinh sát nguồn kế thừa (`recon-tlmn-sources.md`).
 - **[TỰ ĐỌC]** — người lập bản nháp đã tự mở đúng dòng đó. **[KIỂM v2]** — người sửa bản v2 tự mở dòng đó ngày 2026-10-10 khi
-  kiểm lời phản biện (client ở `C:\SourceCode\Client`; server đọc ở `main` = `340156d`, và các tệp của cổng được mở lại ở
+  kiểm lời phản biện (client ở `C:\Sunwin\Client`; server đọc ở `main` = `340156d`, và các tệp của cổng được mở lại ở
   `1809d1c` sau khi `main` tiến lên giữa chừng — §2.3; các tệp khác được dẫn không đổi giữa hai commit đó).
 - **[AGENT]** — lượt đọc chỉ-đọc hệ cũ `C:\Server\CardGame` (ba lượt), dẫn dòng; người lập đã mở lại một mẫu (liệt kê ở §3).
 - **[SUY LUẬN]** — suy từ mã, chưa thấy chạy. **(Sn)**, **(Sn-x)** — hành vi client **đã thấy chạy** ở phép thử Sn (ca x) của

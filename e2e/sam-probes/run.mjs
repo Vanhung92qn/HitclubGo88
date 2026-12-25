@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Sâm client probes (docs/HOP-DONG-SAM-LOC.md §10): what the REAL client does at a Sâm table in the situations the
-// wire contract rests on. Each probe drives the client build (C:/SourceCode/Client/build/web-mobile, or CLIENT_BUILD) in
+// wire contract rests on. Each probe drives the client build (C:/Sunwin/Client/build/web-mobile, or CLIENT_BUILD) in
 // Playwright's Chromium against the stub of e2e/stub/sam-world.mjs — no backend, nothing but this machine.
 //   node e2e/sam-probes/run.mjs [P1 P2 …] [--codec msgpack|json|both] [--verbose]
 // One verdict line a probe and codec: AS RECORDED · CHANGED (the first behaviour that no longer holds is named) · COULD NOT

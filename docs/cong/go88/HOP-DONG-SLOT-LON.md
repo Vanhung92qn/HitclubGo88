@@ -22,11 +22,11 @@ Plan nối Thần Tài 2204 vào host: [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LO
 ## 1. Phạm vi, nguồn, ký hiệu
 
 **Nguồn** (HEAD lúc đọc):
-- Go88 `H:\clients\go88-m1`, nhánh `portal/go88-m1`, HEAD `fd806d6ac`. Đường dẫn tính từ `assets/scripts/`, trừ khi ghi khác.
+- Go88 `C:\Hitclubgo88\Client\go88-m1`, nhánh `portal/go88-m1`, HEAD `fd806d6ac`. Đường dẫn tính từ `assets/scripts/`, trừ khi ghi khác.
   - Các tệp slot dẫn dưới đây không đổi so với bản gốc `e50fabe2a`.
   - Hai chỗ vá của cổng chạm vùng này: JN:85-91 (mục 3.8), và tệp sảnh đổi tên thành `_frompack/configLobby.json` (bản gốc
     `configLobby_3b7c5b6e.json`).
-- Hitclub `H:\clients\hitclub`, nhánh `portal/hitclub-m1`, HEAD `3af144a63`: mục 8.
+- Hitclub `C:\Hitclubgo88\Client\hitclub`, nhánh `portal/hitclub-m1`, HEAD `3af144a63`: mục 8.
 - Backend main `e08860bc`, đường dẫn tính từ `backend/src/`. Các tệp dẫn đọc ở `7a0793e0`; `git diff 7a0793e0 e08860bc` không chạm tệp nào
   trong số đó.
 - Máy 2204: nhánh `portal/thantai-2204` của làn So luật A, HEAD `e007a507`.
@@ -734,7 +734,7 @@ Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` 
 
 ## Phụ lục A: lệnh cho khẳng định "không có"
 
-Chạy trong `H:\clients\go88-m1\assets\scripts` (Git Bash), trừ khi ghi khác. Mỗi lệnh kèm một mẫu biết trước có mặt, để chứng minh lệnh nhìn
+Chạy trong `C:\Hitclubgo88\Client\go88-m1\assets\scripts` (Git Bash), trừ khi ghi khác. Mỗi lệnh kèm một mẫu biết trước có mặt, để chứng minh lệnh nhìn
 thấy dữ liệu.
 
 | Khẳng định | Lệnh | Kết quả 15/12 |

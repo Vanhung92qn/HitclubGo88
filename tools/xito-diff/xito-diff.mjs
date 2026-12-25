@@ -6,12 +6,12 @@
 // rule a branch off and a player sees "SẢNH" on its last card turn into "Mậu thầu" on the result, no error anywhere. So
 // the two are compared on EVERY hand: the 201,376 sets of five of the 32 cards (7 … A), each in all 120 orders.
 //
-//   node tools/xito-diff/xito-diff.mjs generate --client C:/SourceCode/Client [--out <file>]
+//   node tools/xito-diff/xito-diff.mjs generate --client C:/Sunwin/Client [--out <file>]
 //       asks the client's SHIPPED code (run headless, nothing of it copied here) for the label of every hand and writes the
 //       corpus — by default backend/tests/Games.XiTo.Tests/TestData/client-labels.txt, which
 //       Games.XiTo.Tests.ClientLabelsTests holds the C# rules against (CI has neither the client repository nor Node).
 //
-//   node tools/xito-diff/xito-diff.mjs check --client C:/SourceCode/Client [--corpus <file>] [--poker <bundle>] [--xito <bundle>]
+//   node tools/xito-diff/xito-diff.mjs check --client C:/Sunwin/Client [--corpus <file>] [--poker <bundle>] [--xito <bundle>]
 //       asks the client again and compares its verdicts with the corpus hand for hand: same client rules ⇒ same corpus.
 //       Run it against every client build before trusting the frozen corpus again — the reference bundles and the build
 //       the players are served (--poker <Client>/build/web-mobile/assets/poker/index.<md5>.js, --xito …/xito/index.<md5>.js).

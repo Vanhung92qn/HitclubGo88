@@ -930,8 +930,8 @@ khuôn `deploy/client/`), `rs/bundles/bundle_config.json`, ảnh banner giữ ch
 🔴 Giá trị nào trong `.env` chứa `$` phải mã hoá base64 hoặc đặt trong nháy đơn: Compose diễn giải `$…` và **cắt cụt im lặng**
 (đã thử: một băm bcrypt `$2a$14$KnAp…` thành `$2a$14`).
 
-**Build client** (máy viết code, repo `C:\SourceCode\Client`, cây sạch đã commit — `build-info.json` ghi commit và cờ bẩn):
-`powershell -NoProfile -File C:\SourceCode\Client\tools\build-web.ps1` (≈ 18 phút; script gỡ `ELECTRON_RUN_AS_NODE`, chờ
+**Build client** (máy viết code, repo `C:\Sunwin\Client`, cây sạch đã commit — `build-info.json` ghi commit và cờ bẩn):
+`powershell -NoProfile -File C:\Sunwin\Client\tools\build-web.ps1` (≈ 18 phút; script gỡ `ELECTRON_RUN_AS_NODE`, chờ
 nhật ký builder báo `build success`, thoát 0; số "exit code 36" in ra là mã riêng của Cocos khi thành công). Sau **clone mới**
 (`library/` rỗng): build **hai lần** — lần đầu đua với việc nhập asset. Mỗi lần build, editor ghi lại vài `.plist.meta`:
 `git checkout --` trả lại, không commit. Rồi `bash tools/vps.sh client` và `bash tools/vps.sh e2e`.
@@ -939,7 +939,7 @@ nhật ký builder báo `build success`, thoát 0; số "exit code 36" in ra là
 **Lệnh** (máy viết code, Git Bash, cây làm việc sạch — nửa server của công cụ là đúng tệp đã commit, gửi qua ssh):
 
 ```bash
-bash tools/vps.sh client [thư-mục-build]   # mặc định C:/SourceCode/Client/build/web-mobile
+bash tools/vps.sh client [thư-mục-build]   # mặc định C:/Sunwin/Client/build/web-mobile
 bash tools/vps.sh client-rollback          # về bản đang chạy ngay trước lần kích hoạt hiện tại
 bash tools/vps.sh client-status
 python tools/client_release.py publish --dry-run [--build …]   # kiểm và tính id, không gửi gì
@@ -2168,7 +2168,7 @@ node e2e/probes/run.mjs --mutation toast-1s        # tự kiểm: client bị đ
 ```
 
 - Chạy trên **máy viết code**, không cần VPS, không cần backend, không chạm production. Cần bản build client
-  (`CLIENT_BUILD`, mặc định `C:/SourceCode/Client/build/web-mobile`) — chỉ đọc.
+  (`CLIENT_BUILD`, mặc định `C:/Sunwin/Client/build/web-mobile`) — chỉ đọc.
 - Mỗi (phép thử, bộ mã) một dòng: `AS RECORDED` · `CHANGED` (kèm hành vi đầu tiên không còn đúng) · `COULD NOT RUN`. Mã thoát 0
   chỉ khi mọi dòng `AS RECORDED`; 1 khi có thay đổi; 2 khi gọi sai.
 - Hiện vật mỗi lượt (`E2E_ARTIFACTS_DIR`, mặc định trong thư mục tạm): `wire.jsonl` (mọi khung, có thời gian), `http.jsonl`,

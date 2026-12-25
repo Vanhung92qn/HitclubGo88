@@ -191,6 +191,6 @@ Mỗi kiểm tra có bài "hỏng" riêng (`GiftcodeReconciliationTests`, 10 ki�
 | 6 | e2e client thật (`e2e/giftcode-local.mjs` + `giftcode-flow.mjs`) | **PASS 33/33**, đối soát của worker sạch: admin tạo "Lì xì Tết" trên trang, người chơi gõ "tet 2027" ở tab Giftcode ⇒ popup đúng chữ, số dư +50.000, thư; gõ lại ⇒ "đã nhận rồi" đúng giờ; mã sai ⇒ toast; trang admin tự hiện lượt nhận; lô 3 mã ngẫu nhiên tạm dừng ⇒ "tạm dừng", tiếp tục ⇒ số bội 1.000 trong khoảng; quét chữ |
 | 7 | Soát đối kháng 2 vòng (đường tiền), đột biến trên mã cuối, NHAT-KY, bảng thuật ngữ | vòng 1: 1 quan trọng + 6 nhỏ, vòng 2 (soi bản vá): 1 quan trọng + 5 nhỏ — đã sửa, mỗi sửa có bài; vòng 2 phát hiện 5 chấp nhận (§4). Đột biến: xem NHAT-KY |
 
-Ghi chú e2e: bản build client mặc định `C:\SourceCode\Client\build\web-mobile` (25/11) không đăng ký được qua popup trong bộ chạy (bộ `naprut-local`
+Ghi chú e2e: bản build client mặc định `C:\Sunwin\Client\build\web-mobile` (25/11) không đăng ký được qua popup trong bộ chạy (bộ `naprut-local`
 cũng hỏng ở đúng bước đó — môi trường, không phải giftcode). Flow giftcode tạo người chơi qua `/id` rồi đăng nhập bằng **popup đăng nhập của
 client**; phần được kiểm (tab Giftcode) đi trọn bằng client thật.

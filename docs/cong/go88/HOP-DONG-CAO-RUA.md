@@ -11,7 +11,7 @@ Mục lục: 0 Tóm tắt · 1 Vận chuyển, gid, sảnh · 2 Phần của khu
 8 `1502` · 9 `202` · 10 Lệnh client gửi · 11 Lá úp — ai thấy gì · 12 Tiền · 13 Thời gian · 14 Hành vi sẵn của client · 15 Hitclub khác
 gì · 16 Việc phải làm · 17 Câu hỏi cho lead · 18 Thiết kế B1: chân "nhà trả" của bàn bài
 
-**Nguồn.** Mã client dịch ngược, chỉ đọc: Go88 `H:\clients\go88-m1` (HEAD `cea147504`), Hitclub `H:\clients\hitclub` (HEAD `7800956ec`),
+**Nguồn.** Mã client dịch ngược, chỉ đọc: Go88 `C:\Hitclubgo88\Client\go88-m1` (HEAD `cea147504`), Hitclub `C:\Hitclubgo88\Client\hitclub` (HEAD `7800956ec`),
 gốc `assets/`. Mười tệp của bundle `bacay` (Go88 `T002/`, `T641/` ↔ Hitclub `T001/`, `T642/`) giống hệt nhau trừ dòng `import` (đường thư
 mục `T###`), cùng số dòng [ĐO: `diff` 2026-12-17]. Hai ảnh luật trùng từng byte [ĐO: `cmp`]. Phía ta: worktree của làn, main `1e3ba8c4a`.
 

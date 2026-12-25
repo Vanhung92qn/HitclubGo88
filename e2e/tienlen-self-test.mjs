@@ -8,7 +8,7 @@
 // What it cannot prove: that the stand-in is the server. The same scenario against the real host is the thin slice's
 // (P6.L: bash e2e/run.sh tienlen-flow), and mutations of the real server are staging's.
 //   node tienlen-self-test.mjs [case...]     (default: every case; `--list` prints them)
-// Environment: CLIENT_BUILD (the client build to serve; default C:/SourceCode/Client/build/web-mobile),
+// Environment: CLIENT_BUILD (the client build to serve; default C:/Sunwin/Client/build/web-mobile),
 // E2E_ARTIFACTS_DIR (one sub-directory a case; default under the system's temporary directory), SELFTEST_CONCURRENCY
 // (default 1: every case is two pages of a game engine on software GL — a second run beside it stretches the client's
 // own timers).

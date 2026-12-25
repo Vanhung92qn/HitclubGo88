@@ -125,7 +125,7 @@ Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [
 khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
 
 **`logDeviceURL` trên Go88: bỏ khoá KHÔNG đủ** [TỰ ĐỌC 14/12, e2e Bàn game bài thấy; dòng cũ ở đây viết "đủ" là sai]:
-- `LoadingScene.onUserInfoRespone` (`T592/LoadingScene.ts:645-650`; bản build `b29a73f3` của `H:\clients\go88-m1`: `:640-645`) gọi GET
+- `LoadingScene.onUserInfoRespone` (`T592/LoadingScene.ts:645-650`; bản build `b29a73f3` của `C:\Hitclubgo88\Client\go88-m1`: `:640-645`) gọi GET
   `logDeviceURL + "?fg=" + fingerprint` sau mỗi USER_INFO, khi khoá khác `null` / `undefined`.
 - Giá trị mặc định là `""` (GCM:57). Client chỉ ghi đè khi profile có khoá không rỗng (GCM:921; bản `b29a73f3`: `:916`).
 - Hệ quả: profile không có khoá thì trang gọi `/?fg=…` trên chính origin của nó, nhận về `index.html`, rồi `GameHTTPManager` ném
@@ -243,8 +243,8 @@ mục 2.1):
   vì client gọi `…/bets/?from=…` (có gạch chéo cuối), mà matcher `path` của Caddy so đúng từng ký tự.
 - So từng khoá với profile tạm, CHỈ khác mười chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
   `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
-  14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `H:\clients\hitclub`
-  a4589828e, Go88 `H:\clients\go88-m1` 41bdc9a8):
+  14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `C:\Hitclubgo88\Client\hitclub`
+  a4589828e, Go88 `C:\Hitclubgo88\Client\go88-m1` 41bdc9a8):
 
 | Khoá | Profile tạm | Profile 2.1 | Vì sao |
 |---|---|---|---|
@@ -468,8 +468,8 @@ GET `<verify_token_url>?token=<session_id>&fg=<fg>`, không header.
 
 ### 2.7 Cổng phục vụ — bước 2.1 (plan làn Phương ngữ, lead cổng duyệt 13/12)
 
-Dòng ghi **[H]** ở mục này là client Hitclub ĐÃ VÁ (`H:\clients\hitclub`, HEAD `cde6348d4`), không phải Go88 gốc như phần còn lại; Go88 đã
-vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết định của chủ (captcha luôn hiện, đăng ký đóng trên production):
+Dòng ghi **[H]** ở mục này là client Hitclub ĐÃ VÁ (`C:\Hitclubgo88\Client\hitclub`, HEAD `cde6348d4`), không phải Go88 gốc như phần còn lại; Go88 đã
+vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết định của chủ (captcha luôn hiện, đăng ký đóng trên production):
 `../KE-HOACH-HITCLUB-GO88.md` mục 2.1.
 
 **Ba token sau đăng nhập**:
@@ -721,7 +721,7 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
   - Bấm OK ⇒ `currDomain` (trang hiện tại, bỏ query; Go88 GCM:546) ⇒ popup đăng nhập có ảnh captcha.
   - Dây Sunwin không đổi: `ISocketDialect.ClosesWhenKicked` của Sunwin là false. Có bài ghim khung và việc socket còn mở với Expired và Idle,
     ở cả hai mã hoá.
-- Bảo trì (`LoginEnd.Maintenance`) cũng mã 0, KHÔNG dùng mã 104 của client (lead cổng chốt 13/12). Dòng client ở [H] (`H:\clients\hitclub`):
+- Bảo trì (`LoginEnd.Maintenance`) cũng mã 0, KHÔNG dùng mã 104 của client (lead cổng chốt 13/12). Dòng client ở [H] (`C:\Hitclubgo88\Client\hitclub`):
   - `LoginEnd.Maintenance` là login bị THU HỒI trong đợt bảo trì toàn site (V561): xong bảo trì người chơi phải đăng nhập lại.
   - Mã 104 chỉ phát sự kiện `ON_LOGIN_FAIL` rồi `closeSocket(false)` (`T643/WSHandlerBase.ts`:431-437). Chỉ cảnh tải nghe sự kiện đó
     (`T592/LoadingScene.ts`:263; popup ở :1073-1079). Lệnh `off` ở :313 truyền một hàm `bind` mới nên không gỡ được thật, nhưng nó vẫn chỉ

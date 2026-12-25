@@ -10,7 +10,7 @@ Mục lục: 1 Phong bì và định tuyến · 2 Lệnh client gửi · 3 Khung
 **Nguồn** (HEAD lúc đọc):
 - Go88 `H:\out\go88_moi_PROJECT`, nhánh `cocos-2.4`, HEAD `e50fabe2a`;
 - Hitclub `H:\out\hitclub_PROJECT`, nhánh `cocos-2.4`, HEAD `a2227eca9`;
-- client Sunwin `C:\SourceCode\Client`, HEAD `6050c506` (đã có vá #60a `8f19a3da` và vá gửi lại 1500 `c262a413`);
+- client Sunwin `C:\Sunwin\Client`, HEAD `6050c506` (đã có vá #60a `8f19a3da` và vá gửi lại 1500 `c262a413`);
 - backend main `a249b448`.
 
 Ký hiệu:
@@ -35,7 +35,7 @@ Viết tắt. Go88, gốc `assets/scripts/`:
 | BUN | `T073/BaseUIMinigameNode.ts` | JCM | `T588/JackpotConfigManager.ts` |
 | MSC | `T091/MineSweeperController.ts` | BS | `T070/BaseScene.ts` |
 
-Sunwin. Client, gốc `C:\SourceCode\Client\assets\`: TDMH = `slot_trenduoi/_restored_scripts/r000/TrenDuoiMessageHandler.ts` ·
+Sunwin. Client, gốc `C:\Sunwin\Client\assets\`: TDMH = `slot_trenduoi/_restored_scripts/r000/TrenDuoiMessageHandler.ts` ·
 TDGV = `slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts` · MGNC = `minigame/_restored_scripts/r002/MiniGameNodeController.ts`.
 Backend, gốc `backend/src/`: TDF = `Platform.Protocol/TrenDuoi/TrenDuoiFrames.cs` · TDC = `Platform.GameHost/Games/TrenDuoi/TrenDuoiCommands.cs` ·
 TDN = `…/TrenDuoiNarrator.cs` · TDW = `…/TrenDuoiWatch.cs` · TDR = `Platform.Infrastructure/Games/TrenDuoi/TrenDuoiRecords.cs` ·

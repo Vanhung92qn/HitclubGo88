@@ -4,7 +4,7 @@ MapGateInfo (GameDefine3959.ts) must be in backend/src/Games.Roulette/Gate.cs wi
 the other way round; the wheel's order and the colours too.
 
 The client is not in this repository (Client/ is its own), so this runs where a checkout of it is:
-    python -B tools/roulette-diff/roulette_diff.py C:/SourceCode/Client
+    python -B tools/roulette-diff/roulette_diff.py C:/Sunwin/Client
 Exit code: 0 = identical, 1 = a difference, 2 = misconfiguration. A check that saw nothing proves nothing: it counts what it
 compared and demands 157 gates and the gate 160.
 """

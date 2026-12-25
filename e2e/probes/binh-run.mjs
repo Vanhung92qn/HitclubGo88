@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Mậu Binh client probes (docs/HOP-DONG-MAU-BINH.md, docs/THIET-KE-MAU-BINH.md §6): what the REAL client does with the
 // frames the contract says the server will send — asked before the server is built, so the contract is the client's and
-// not a guess. Each probe drives the client build (C:/SourceCode/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's
+// not a guess. Each probe drives the client build (C:/Sunwin/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's
 // Chromium against e2e/stub/maubinh-world.mjs — no backend, nothing but this machine.
 //   node e2e/probes/binh-run.mjs [B1 B2 …] [--codec msgpack|json|both] [--verbose]
 // One verdict line a probe and codec: AS RECORDED · CHANGED (the first behaviour that no longer holds is named) ·

@@ -6,14 +6,14 @@
 // player sees "THÙNG" turn into "SẢNH" on the result, no error anywhere. So the two are compared on EVERY five: the
 // 2,598,960 sets of five cards of a deck.
 //
-//   node tools/poker-diff/poker-diff.mjs generate --client C:/SourceCode/Client [--out <file>]
+//   node tools/poker-diff/poker-diff.mjs generate --client C:/Sunwin/Client [--out <file>]
 //       asks the client's SHIPPED code (run headless, nothing of it copied here) for the label of every five and writes the
 //       corpus — by default backend/tests/Games.Poker.Tests/TestData/client-labels.txt: the SHA-256 of the 2,598,960 labels
 //       in one string (a letter a five, ascending codes) and their tally, which Games.Poker.Tests.ClientLabelsTests holds
 //       the C# rules against (CI has neither the client repository nor Node). The string itself is not kept: 2.6 MB of
 //       letters, and its hash says as much.
 //
-//   node tools/poker-diff/poker-diff.mjs check --client C:/SourceCode/Client [--corpus <file>] [--poker <bundle>]
+//   node tools/poker-diff/poker-diff.mjs check --client C:/Sunwin/Client [--corpus <file>] [--poker <bundle>]
 //       asks the client again and compares with the corpus: same client rules ⇒ same hash. Run it against every client
 //       build before trusting the frozen corpus again — the reference bundle and the build the players are served
 //       (--poker <Client>/build/web-mobile/assets/poker/index.<md5>.js).

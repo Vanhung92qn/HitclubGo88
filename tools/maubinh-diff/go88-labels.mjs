@@ -2,7 +2,7 @@
 // Mậu Binh and Xì Tố on the gen-B clients (Go88, Hitclub): what the CLIENT says of its own cards, against what our server
 // says of the same cards.
 //
-//   node tools/maubinh-diff/go88-labels.mjs --assets H:/out/go88_moi_PROJECT/assets --sunwin C:/SourceCode/Client/_reference_original_js
+//   node tools/maubinh-diff/go88-labels.mjs --assets H:/out/go88_moi_PROJECT/assets --sunwin C:/Sunwin/Client/_reference_original_js
 //       [--checkcard <path>] [--sprite <path>] [--xito <path>] [--controller <path>] [--expect-marks <n>] [--expect-labels <n>]
 //       [--expect-fouls <n>] [--expect-hands <n>] [--expect-naturals <n>] [--expect-xito <n>] [--freeze]
 //

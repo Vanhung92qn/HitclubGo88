@@ -2,7 +2,7 @@
 
 Ngày: 2026-10-11 (A.2, bản đầu). Luật: `backend/src/Games.Sicbo` (A.3). Thiết kế: `docs/THIET-KE-SICBO.md` (chưa viết).
 
-**Nguồn:** mã client ở `C:\SourceCode\Client\assets\` (repo Client). Ký hiệu:
+**Nguồn:** mã client ở `C:\Sunwin\Client\assets\` (repo Client). Ký hiệu:
 - **[TỰ ĐỌC]** — người lập đã tự mở dòng đó ngày 2026-10-11;
 - **[AGENT]** — lượt trinh sát chỉ-đọc cùng ngày dẫn dòng, chưa tự mở lại (phải tự đọc trước khi cài phần dựa vào nó);
 - **[LIVE]** — bắt khung trên bản Sunwin đang chạy (`web.sunwin.review`, 2026-10-11 ~15:20 giờ máy, tài khoản thử của chủ dự án,

@@ -2,7 +2,7 @@
 // The client probes of P6.0a, and S11 of P6.4a's first review (docs/THIET-KE-P6.md §9; results:
 // docs/soat/p6/phep-thu-client.md): what the REAL client
 // does in the situations the card-table design rests on, asked again. Each probe drives the client build
-// (C:/SourceCode/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's Chromium against the stub of e2e/stub — no
+// (C:/Sunwin/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's Chromium against the stub of e2e/stub — no
 // backend, nothing but this machine — and checks every behaviour that was RECORDED when the design was settled: a new
 // client release must not change one silently.
 //   node e2e/probes/run.mjs [S1 S2 …] [--codec msgpack|json|both] [--verbose]

@@ -8,13 +8,13 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 ## 1. Client
 
 - Nguồn đang đọc: `H:\out\go88_moi_PROJECT` (HEAD `b05687e35fddc69ff6a86c8788be65fc4729b432`, cây sạch). Phiên dịch ngược HITCLUB + GO88
-  đang làm xong bản này; khi bàn giao, client về repo `H:\clients\go88` (`../KE-HOACH-HITCLUB-GO88.md` mục 7, câu 5).
+  đang làm xong bản này; khi bàn giao, client về repo `C:\Hitclubgo88\Client\go88` (`../KE-HOACH-HITCLUB-GO88.md` mục 7, câu 5).
 - Cocos Creator 2.4.15, dựng lại từ bản 2.1.3; họ client đời B ([`../README.md`](../README.md) §3).
 - Mã: 5.434 tệp `*.ts` / `*.js` dưới `assets/` (3.347 `scripts/`, 2.080 `subgames/`); 160 scene `.fire`.
 - Thư mục `T###` là số do bản dịch ngược đặt, không ổn định giữa hai client: tệp cùng tên có thể lệch số (Hitclub mục 3). Dẫn
   `file:dòng` luôn kèm tên tệp.
 - Bí mật trong mã client chỉ ghi vị trí, không chép giá trị: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1.
-- Vá client của cổng (repo `H:\clients\go88`, nhánh `portal/go88-m1`): [`VA-CLIENT.md`](VA-CLIENT.md).
+- Vá client của cổng (repo `C:\Hitclubgo88\Client\go88`, nhánh `portal/go88-m1`): [`VA-CLIENT.md`](VA-CLIENT.md).
 
 ## 2. Tên miền và stack
 

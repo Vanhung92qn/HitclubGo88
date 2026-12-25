@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Poker client probes (docs/HOP-DONG-POKER.md §15): what the REAL client does in the situations the Poker contract
-// rests on. Each probe drives the client build (C:/SourceCode/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's
+// rests on. Each probe drives the client build (C:/Sunwin/Client/build/web-mobile, or CLIENT_BUILD) in Playwright's
 // Chromium against the stub of e2e/stub/poker-world.mjs — no backend — and checks every behaviour the contract RECORDS: a
 // new client release must not change one silently.
 //   node e2e/probes-poker/run.mjs [P1 P2 …] [--codec msgpack|json|both] [--verbose]

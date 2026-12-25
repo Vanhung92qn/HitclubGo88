@@ -809,7 +809,7 @@ Lead cổng duyệt (15/12):
   đúng cửa socket mini (`WSHandlerBase.ts:231, 417`: `onWsReciveMessage({data})` với chữ đúng byte bài GameHost ghim). Hai mẻ, cách 3 s; cửa sổ
   đo 15 s. Lượt A: khung `Js` của hôm nay. Lượt B: khung `Js` + khung `JsKt` (7654321, rồi 7700000). Đặt một bộ đếm trên
   `WMH.onUpdateSlotJackPot`, chính là `LVC.updateSlotJackpot` đã gắn.
-  - **Bản đang phát hành** (`H:\clients\_served`, mọi tệp khớp `sha256.txt`: Hitclub 12323, Go88 12306):
+  - **Bản đang phát hành** (`C:\Hitclubgo88\Client\_served`, mọi tệp khớp `sha256.txt`: Hitclub 12323, Go88 12306):
 
     | Client | Lượt | Lỗi JS mới | Lời gọi `updateSlotJackpot` | Ném lỗi | CSP |
     |---|---|---|---|---|---|

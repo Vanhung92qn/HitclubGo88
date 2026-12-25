@@ -1,9 +1,12 @@
-# Thay đổi trên client Go88 (repo `H:\clients\go88`)
+# Thay đổi trên client Go88 (repo `C:\Hitclubgo88\Client\go88`)
 
 Quy tắc: `CLAUDE.md` §7, §9 — client được sửa cho hợp server mới, sửa ở **nguồn** rồi build lại; không sửa tay trong bản build.
 Thứ người chơi **thấy** thì đề xuất trước. Khuôn: [`../../VA-CLIENT.md`](../../VA-CLIENT.md) (Sunwin).
 
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm; "gốc" là dòng của `943b859c0`.
+
+**Thư mục:** `H:\clients` chuyển về `C:\Hitclubgo88\Client` ngày 2026-12-25, tên thư mục con giữ nguyên (`_anh-preview`, `_build`…).
+Các mục có ngày bên dưới giữ đường dẫn lúc viết.
 
 **Sảnh do server phát — sửa bản sao trong Api, không sửa tệp client** (lead cổng chốt 15/12, bước C7b của làn Live đời B;
 [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.11). Hồ sơ `/8go88`, `/8go88demo` phát `configLobby.lobbyInfo` và `sortLobby`; sảnh
@@ -17,7 +20,7 @@ client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
   (`addIconDefault`, LobbyViewController.ts:638-660). **Không vá** atlas sảnh (làn Client chốt 15/12): ba frame 324 / 322 / 435 chỉ có trong atlas của
   `game_chung`, kiểu Hitclub, hẹp hơn 38 px, khung vàng. Giữ vậy tới khi có ảnh đúng kiểu Go88; phía server Go88 không cần đổi gì.
 
-**Client**: repo `H:\clients\go88`, nhánh `portal/go88-m1` (worktree `H:\clients\go88-m1`), tách từ `portal/go88` @ `943b859c0`.
+**Client**: repo `C:\Hitclubgo88\Client\go88`, nhánh `portal/go88-m1` (worktree `C:\Hitclubgo88\Client\go88-m1`), tách từ `portal/go88` @ `943b859c0`.
 `943b859c0` là bản dựng lại có bản build tham chiếu b24d. Build: Cocos Creator 2.4.15 chính hãng, engine tuỳ biến
 `engine-patch/2.4.15-a5786-nhan213.patch`. Cách build: tài liệu bàn giao số 01 (dựng engine và build) trong `_TAI_LIEU/ban_giao/` của repo client.
 

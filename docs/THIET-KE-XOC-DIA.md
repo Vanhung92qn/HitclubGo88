@@ -2,7 +2,7 @@
 
 > Phiên Xóc Đĩa (server-58), worktree `C:\SourceCode-xocdia`, nhánh `xocdia/main`. Chủ dự án **duyệt thiết kế 2026-10-15**.
 > Hợp đồng dây (wire) ở `docs/HOP-DONG-XOC-DIA.md`; dữ kiện cổng Dual ở `docs/lich-su/DUAL-GATEWAY-RECON.md`; trinh sát gốc trong
-> `[[xocdia-hemoi-trinh-sat]]`. Mọi `file:dòng` trỏ mã client dưới `C:\SourceCode\Client`.
+> `[[xocdia-hemoi-trinh-sat]]`. Mọi `file:dòng` trỏ mã client dưới `C:\Sunwin\Client`.
 
 ## 0. Tóm tắt (chủ dự án chốt 2026-10-15)
 

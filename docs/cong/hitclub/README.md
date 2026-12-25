@@ -8,8 +8,8 @@ Hitclub và Go88 là cùng một client đời B. Phần chung — phương ng�
 ## 1. Client
 
 - Nguồn đang đọc: `H:\out\hitclub_PROJECT` (HEAD `2652deced2777d40f98ab2e5089623f9a440457f`, cây sạch). Khi phiên dịch ngược bàn giao,
-  client về repo `H:\clients\hitclub` (kế hoạch mục 7, câu 5).
-- Vá client của cổng (repo `H:\clients\hitclub`, nhánh `portal/hitclub-m1`): [`VA-CLIENT.md`](VA-CLIENT.md).
+  client về repo `C:\Hitclubgo88\Client\hitclub` (kế hoạch mục 7, câu 5).
+- Vá client của cổng (repo `C:\Hitclubgo88\Client\hitclub`, nhánh `portal/hitclub-m1`): [`VA-CLIENT.md`](VA-CLIENT.md).
 - Cocos Creator 2.4.15, họ client đời B. 5.432 tệp `*.ts` / `*.js` dưới `assets/`; 161 scene `.fire` (thêm `TestEditbox`, mục 2).
 - So với Go88: 5.427 tệp chung, **84 tệp khác nội dung**, 7 tệp chỉ ở Go88, 5 tệp chỉ ở Hitclub. Cách đếm: ghép tệp theo đường dẫn
   sau khi thay mọi thư mục `T###` bằng một dấu chung (không có hai tệp trùng khoá), so nội dung sau khi bỏ số `T###` trong

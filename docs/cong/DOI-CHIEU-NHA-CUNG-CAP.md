@@ -25,7 +25,7 @@ Mục lục: 1 Tóm tắt · 2 Nguồn, nhãn, Hitclub so với Go88 · 3 Bắn 
 ### 2.1 Nguồn và nhãn
 
 - Client Go88: mã ở `H:\out\go88_moi_PROJECT` = commit `8b2a3558f` (tag `go88-P9-giao` `b05687e35`). Các bảng dưới đọc clone
-  `H:\clients\go88` @ `943b859c0`; commit này và `e50fabe2a` sau nó chỉ thêm tài liệu ⇒ số dòng giống nhau ở mọi commit kể trên.
+  `C:\Hitclubgo88\Client\go88` @ `943b859c0`; commit này và `e50fabe2a` sau nó chỉ thêm tài liệu ⇒ số dòng giống nhau ở mọi commit kể trên.
 - Client Hitclub: `H:\out\hitclub_PROJECT`, mã cuối `5cde3ad30` (tài liệu bàn giao `a2227eca9`). Cùng tên tệp, nhưng số thư mục `T…` có
   thể lệch so với Go88 (vd Volta lệch +1: `T755` → `T756`); nội dung so ở §2.2.
 - Ta: `main` @ `97592bed`.

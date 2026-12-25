@@ -10,7 +10,7 @@
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it: on the test cluster, the one the test fixture sets)
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin host's role
 //   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
-//   E2E_CLIENT_ROOT     a web build of the client (default C:/SourceCode/Client/build/web-mobile: no client patch is needed — the cashier is the client's own)
+//   E2E_CLIENT_ROOT     a web build of the client (default C:/Sunwin/Client/build/web-mobile: no client patch is needed — the cashier is the client's own)
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_PYTHON          python (default on the PATH): the release tool makes the files of a release the server owns
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate; the API refuses anything but https, as on the VPS
@@ -35,7 +35,7 @@ const adminUrl = process.env.E2E_ADMIN_PG;
 const appPassword = process.env.E2E_APP_PASSWORD;
 const backofficePassword = process.env.E2E_BACKOFFICE_PASSWORD;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
-const clientRoot = process.env.E2E_CLIENT_ROOT ?? 'C:/SourceCode/Client/build/web-mobile';
+const clientRoot = process.env.E2E_CLIENT_ROOT ?? 'C:/Sunwin/Client/build/web-mobile';
 // The cashier's bank icon, as Caddy serves it (deploy/caddy/Caddyfile, handle /rs/static/lb_icon_bank_*): the rest of rs/static is the release's.
 const rsStatic = path.join(here, '..', 'deploy', 'caddy', 'rs', 'static');
 if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {

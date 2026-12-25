@@ -462,7 +462,7 @@ mọi tệp đọc thẳng từ cây mã, không chép.
 Lệnh (biến mật khẩu của cụm test không ghi ở đây):
 ```
 E2E_PORTAL=hitclub E2E_PHASES=fish E2E_CLIENT_ROLE=candidate \
-E2E_CLIENT_ROOT=H:/clients/_build/hitclub-1512/web-mobile E2E_ARTIFACTS_DIR=<thư mục> \
+E2E_CLIENT_ROOT=C:/Hitclubgo88/Client/_build/hitclub-1512/web-mobile E2E_ARTIFACTS_DIR=<thư mục> \
 E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… node e2e/genb-local.mjs
 ```
 

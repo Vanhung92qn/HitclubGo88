@@ -306,7 +306,7 @@ CHỈ dòng 1 (xúc xắc và Tài / Xỉu là của ô, `:22-43`); huỷ-hoàn 
 - Bề rộng (làn Client đời B Preview 14/12 trên popup thật `LSCViewXDLive` của cả hai client, MyriadPro-Bold 20, rộng 450 / 370 khi `tsId` "1",
   hàng cao 84): mọi chuỗi tới 13 chữ số đều đúng 2 dòng ở cả hai bề rộng; dòng kết quả dài nhất "Kết quả: 2 Đỏ - 2 Trắng (Chẵn)" 263 px;
   ở 370 dòng "Ván huỷ - Hoàn trả …" giữ 2 dòng tới 15 chữ số, 2^53 − 1 gãy thành 3 dòng nhưng vẫn trong hàng ⇒ không rút gọn tiền.
-  Ảnh và kịch bản: thư mục `l2-xoc-dia-live` trong `H:\clients\_anh-preview`.
+  Ảnh và kịch bản: thư mục `l2-xoc-dia-live` trong `C:\Hitclubgo88\Client\_anh-preview`.
 
 ## 6. TV
 

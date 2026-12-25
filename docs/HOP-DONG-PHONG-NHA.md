@@ -10,7 +10,7 @@
 > OK cho gid 12 (Lobby chỉ 307; `sid` không dùng; LogIn Simms thường), kèm một chỉnh: `[5]` ngoài ngân sách theo luật `ZoneCommands` (§4).
 > **Mã đường cắm (bước 5): lead DUYỆT 2026-10-16** — các chỗ khác bản phác §3 ghi ở §9 ("đều là cải tiến"), kèm hai ghi chú của lead.
 >
-> Nguồn client `C:\SourceCode\Client\assets\`: GPM = `lobby/_restored_scripts/r000/GamePlayManager.ts`, TVC/TLV/TIV =
+> Nguồn client `C:\Sunwin\Client\assets\`: GPM = `lobby/_restored_scripts/r000/GamePlayManager.ts`, TVC/TLV/TIV =
 > `base-tableview/_restored_scripts/r000/TableViewController.ts` / `TableListView.ts` / `TableItemView.ts`, XV =
 > `xocdia/_restored_scripts/r000/XocDiaFullScreenGameView.ts`; Bầu Cua thường: dữ kiện server-69 tự đọc (BCFSGV, GNBCH, GNBCRH —
 > `baucua/_restored_scripts/r000/…`). Server: SS/SR = `Platform.GameHost/Realtime/SocketSession.cs` / `SocketSession.Rooms.cs`.

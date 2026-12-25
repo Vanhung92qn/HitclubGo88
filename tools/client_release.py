@@ -69,7 +69,7 @@ import tarfile
 import time
 import zlib
 
-DEFAULT_BUILD = "C:/SourceCode/Client/build/web-mobile"
+DEFAULT_BUILD = "C:/Sunwin/Client/build/web-mobile"
 DEFAULT_HOST = "varder4-deploy"
 DEFAULT_STORE = "/srv/client"
 DEFAULT_KEEP = 5

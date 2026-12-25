@@ -4,7 +4,7 @@
 // The client greys cards and hides its PLAY button from its own rules; a server rule one branch off means a player who
 // cannot press, and no error anywhere. So the two are compared on a corpus far larger than anybody will read:
 //
-//   node tools/sam-diff/sam-diff.mjs run --client C:/SourceCode/Client
+//   node tools/sam-diff/sam-diff.mjs run --client C:/Sunwin/Client
 //       1. asks the client (its shipped `base` bundle, run headless — client-rules.mjs) for the shape of every set of one to
 //          four cards and of tens of thousands of larger sets, and, in tens of thousands of (table, hand) trials, for every
 //          subset of the hand it would let the player send: a corpus file;

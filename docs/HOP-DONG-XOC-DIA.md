@@ -1,6 +1,6 @@
 # Hợp đồng dây — Xóc Đĩa: Tứ Linh (gid 14, bundle `xocdiatulinh`, §1–§10) và thường (gid 9, bundle `xocdia`, §11)
 
-> Giao thức client↔server. Mọi `file:dòng` trỏ mã client dưới `C:\SourceCode\Client`. Thiết kế: `docs/THIET-KE-XOC-DIA.md`;
+> Giao thức client↔server. Mọi `file:dòng` trỏ mã client dưới `C:\Sunwin\Client`. Thiết kế: `docs/THIET-KE-XOC-DIA.md`;
 > dữ kiện cổng Dual dùng chung: `docs/lich-su/DUAL-GATEWAY-RECON.md`. 🔴 Các ô đánh dấu **(xác minh khi wiring B)** là tên trường khung
 > hiển thị lấy từ trinh sát, sẽ đọc lại từng dòng khi viết người kể/người lái ở Giai đoạn B. Phần TIỀN (cược, cửa, tỷ lệ,
 > quyết toán) đã kiểm và chốt.
@@ -194,7 +194,7 @@ dư về nhà cái (HouseNet). **Không giới hạn** cược (chủ dự án) 
 ## 11. Xóc Đĩa thường (gid 9, bundle `xocdia`) — dây trên zone "Simms" — HIỆN HÀNH (nghiệp vụ 1–4 ĐÃ CHỐT ở §11.8; mục 5 làm sau khi gid 9 mở)
 
 > Nguồn: trinh sát client gid 9 (agent, đối chiếu cả JS gốc `_reference_original_js/xocdia.js` + prefab) và server-58 tự đọc lại
-> các đoạn tiền / danh tính / soi cầu. Viết tắt (gốc `C:\SourceCode\Client\assets\`): XV = `xocdia/_restored_scripts/r000/
+> các đoạn tiền / danh tính / soi cầu. Viết tắt (gốc `C:\Sunwin\Client\assets\`): XV = `xocdia/_restored_scripts/r000/
 > XocDiaFullScreenGameView.ts`; SC = `xocdia/_restored_scripts/r000/XocDiaSoiCauPopup.ts`; PF = `xocdia/data/prefab_xocdia.prefab`;
 > GPM / TVC / TLV / TIV / CTP như `docs/HOP-DONG-PHONG-NHA.md`; DEF = `base/_restored_scripts/r000/Define.ts`. Đường phòng nhà cái
 > (rid, `[3]/[4]/[5]`, một ràng buộc mỗi socket, `sid`) là của `HOP-DONG-PHONG-NHA.md` — ở đây chỉ phần của game.

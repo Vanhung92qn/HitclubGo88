@@ -169,7 +169,7 @@ nơi một lúc); tiền và cược của họ ẢO: không dòng DB, không s�
 - R14: **không cần vá** (đã trung hoà, §2).
 - Có thể cần (xác minh pha B): khoá cấu hình để client gid 16 trỏ endpoint của ta (như Sicbo vá `endpoints.json` cho cc30) —
   nhưng Bầu Cua dùng `NetworkStandaloneBrigde` + config `shakedisk_ws_url`/`ws_dual`; kiểm xem server config đã đủ chưa. Mọi vá ghi
-  `docs/VA-CLIENT.md`, build từ **worktree client sạch** (không build ở `C:\SourceCode\Client`).
+  `docs/VA-CLIENT.md`, build từ **worktree client sạch** (không build ở `C:\Sunwin\Client`).
 - Atlas: chạy `tools/fix-atlas-frame-keys.py` trên bundle `baucualocthu` phải ra 0 (bẫy khung atlas của bundle bê sau).
 
 ## 6. Kiểm chứng

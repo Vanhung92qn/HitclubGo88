@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { msgpackCodec } from './msgpack.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_BUILD = 'C:/SourceCode/Client/build/web-mobile';
+export const DEFAULT_BUILD = 'C:/Sunwin/Client/build/web-mobile';
 const DEPLOY_CLIENT = path.join(here, '..', '..', 'deploy', 'client');
 const SIGNUP_GRANT = 10_000_000;                    // Identity__SignupGrant in deploy/compose.yml
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';

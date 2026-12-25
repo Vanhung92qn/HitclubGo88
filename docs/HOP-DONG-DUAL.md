@@ -8,7 +8,7 @@
 > **Trạng thái 2026-10-15:** server-58 **OK interface §3** (kèm yêu cầu A/B, §7); lead **OK** (a)(b)(c) và **OK diff `Realtime/**`**
 > (đọc trọn 4 tệp). Đã code (§8).
 >
-> Nguồn client `C:\SourceCode\Client\assets\`: DS = `dual/_restored_scripts/r000/DualSocket.ts`, DRF = `…/DualReconnectFlowHandler.ts`,
+> Nguồn client `C:\Sunwin\Client\assets\`: DS = `dual/_restored_scripts/r000/DualSocket.ts`, DRF = `…/DualReconnectFlowHandler.ts`,
 > BEC = `lobby/_restored_scripts/r002/BEConfigLoaderView.ts`, BCNH/BCC = `baucualocthu/_restored_scripts/r000/BauCuaNetworkHandler.ts` /
 > `BauCuaController.ts`, XH/GV = `xocdiatulinh/_restored_scripts/r001/XocDiaTuLinhNetworkHandler.ts` / `XocDiaTuLinhGameView.ts`.
 > Dữ kiện Tứ Linh: server-58, 2026-10-15 ([XĐ]).

@@ -346,7 +346,7 @@ theo client (L1).
 ## 15. Phép thử và điều còn chưa biết
 
 **Probe** (`node e2e/probes-lieng/run.mjs [L1…L6] [--codec msgpack|json|both]`; cần `npm ci` trong `e2e/`; client build ở
-`C:/SourceCode/Client/build/web-mobile` hoặc `CLIENT_BUILD`). Tự kiểm: `--mutation no-auto-buy-in` (L1 phải CHANGED),
+`C:/Sunwin/Client/build/web-mobile` hoặc `CLIENT_BUILD`). Tự kiểm: `--mutation no-auto-buy-in` (L1 phải CHANGED),
 `--mutation raise-uncapped` (L4 phải CHANGED).
 
 | Probe | Điều được ghi lại | Hành vi |

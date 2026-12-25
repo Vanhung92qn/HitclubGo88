@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-25 — Client Go88 và Hitclub về `C:\Hitclubgo88\Client`
+
+- **Việc**: chủ bảo đưa client của từng bản về đúng thư mục. `H:\clients` chép sang `Client/` (`.gitignore` đã bỏ qua `/Client/`), giữ tên
+  thư mục con: `go88`, `go88-m1`, `hitclub`, `_build`, `_served`, `_anh-preview`, hai thư mục công cụ của làn client. Client Sunwin chuyển
+  từ `C:\SourceCode\Client` sang `C:\Sunwin\Client`.
+- **Tệp**: đường dẫn trong `tools/`, `e2e/` và docs hiện hành. Giữ đường dẫn lúc viết ở nhật ký, `docs/lich-su/`, `docs/soat/`, các kế
+  hoạch, mục có ngày của ba tệp `VA-CLIENT.md`, và chú thích nguồn trong `backend/`.
+- **Nghiệp vụ đổi**: không. Không đổi mã backend, không deploy.
+- **Kiểm**: băm nội dung hai bên, 425.867 tệp, 23.839.585.116 byte, 0 tệp khác. `git worktree repair` cho `go88-m1`; `git fsck` không báo
+  lỗi, ba cây sạch và đúng commit. `test_client_release.py`, `lieng-diff`, `poker-diff`, `doc_refs.py` cho đầu ra y như trước khi chuyển.
+- **Cạm bẫy**:
+  - Hai repo client này chưa có trên GitHub: `origin` của chúng là thư mục `H:\out\*_PROJECT`.
+  - `H:\clients` cũ còn nguyên (lệnh xoá bị chặn), chủ tự xoá; đừng sửa hay build ở đó. Mở lại project trong Cocos từ thư mục mới.
+  - `Client/_TAI_LIEU/…` trong `CLAUDE.md` §0 là client Sunwin, nay ở `C:\Sunwin\Client`.
+
 ## 2026-12-18 — Probe deploy: ván Aviator đang bay không còn bị báo STALE giả (game-dot3 #6, nhánh `fix/probe-aviator-flight`)
 
 - **Việc**: lead giao 18/12. Hôm nay 2 lần deploy exit 1 (go88 10:3x, hitclub 11:2x) vì `deploy/scripts/game-probe.py` coi một ván

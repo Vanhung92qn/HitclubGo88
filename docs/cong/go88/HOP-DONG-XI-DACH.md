@@ -11,7 +11,7 @@ ký socket của sảnh (`sg_…`), đọc qua `ICc30Dialect` (bước X3; §6).
 Mục lục: 0 Luật cứng · 1 Phiên socket · 2 Sảnh · 3 Mô hình bàn/người chơi · 4 Lệnh lên · 5 Lỗi · 6 REST · 7 Nhịp client áp đặt ·
 8 Trả lời §11 của thiết kế · 9 Đối chiếu W1–W15 · 10 Câu chưa rõ · 11 Quyết định của server (X4)
 
-**Nguồn:** client Go88 `H:\clients\go88-m1\assets\` (chỉ đọc). Ký hiệu: không đánh dấu = người lập đã mở dòng đó ngày 2026-12-16;
+**Nguồn:** client Go88 `C:\Hitclubgo88\Client\go88-m1\assets\` (chỉ đọc). Ký hiệu: không đánh dấu = người lập đã mở dòng đó ngày 2026-12-16;
 **[SUY]** = rút từ mã đã đọc, chưa chạy thử. Mâu thuẫn với thiết kế: mã thắng, ghi ở mục 9.
 
 Viết tắt. Gốc `assets/scripts/`:

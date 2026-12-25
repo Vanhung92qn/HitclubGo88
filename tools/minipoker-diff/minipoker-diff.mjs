@@ -4,12 +4,12 @@
 // and shows that name beside the amount the server pays. Off by one rule, a player is paid for "Thùng" under the word "Sảnh",
 // no error anywhere. So the two are compared on EVERY five: the 2,598,960 sets of five cards of a deck.
 //
-//   node tools/minipoker-diff/minipoker-diff.mjs generate --client C:/SourceCode/Client [--out <file>]
+//   node tools/minipoker-diff/minipoker-diff.mjs generate --client C:/Sunwin/Client [--out <file>]
 //       asks the client's SHIPPED code (run headless, nothing of it copied here) and writes the corpus — by default
 //       backend/tests/Games.Slots.Tests/TestData/minipoker-client-labels.txt: the SHA-256 of the labels in one string (a letter
 //       a five, ascending codes) and their tally, which Games.Slots.Tests.ClientLabelsTests holds the C# rules against.
 //
-//   node tools/minipoker-diff/minipoker-diff.mjs check --client C:/SourceCode/Client [--corpus <file>] [--base <bundle>]
+//   node tools/minipoker-diff/minipoker-diff.mjs check --client C:/Sunwin/Client [--corpus <file>] [--base <bundle>]
 //       asks the client again and compares with the corpus: same client rules ⇒ same hash.
 //
 // A sample of fives is also read in shuffled orders: the client's reading sorts its copy, and the reels may stop on the five

@@ -13,7 +13,7 @@ Mục lục: 0 Tóm tắt · 1 Vận chuyển, gid, sảnh · 2 Phần của khu
 8 `202` · 9 Lệnh client gửi · 10 Lỗi · 11 Lá úp — ai thấy gì · 12 Tiền · 13 Thời gian · 14 Hành vi sẵn của client · 15 Hitclub khác
 gì · 16 Việc phải làm · 17 Câu hỏi
 
-**Nguồn.** Mã client dịch ngược, chỉ đọc: Go88 `H:\clients\go88-m1` (HEAD `1fba74710`), Hitclub `H:\clients\hitclub` (HEAD
+**Nguồn.** Mã client dịch ngược, chỉ đọc: Go88 `C:\Hitclubgo88\Client\go88-m1` (HEAD `1fba74710`), Hitclub `C:\Hitclubgo88\Client\hitclub` (HEAD
 `de367fd5c`), gốc `assets/`. Các tệp dẫn ở đây không đổi từ `d7158991d` / `4902cd4a6` tới hai HEAD trên [ĐO: `git diff --stat`].
 Bundle `catte` của hai client giống hệt nhau sau khi thay `T[0-9]{3}` bằng `T###`, trừ thứ tự khai báo một thuộc tính ở CC:31-34
 (§15); hai ảnh luật trùng từng byte [ĐO: diff, md5 2026-12-17]. Phía ta: worktree của làn, main `ee736fc91`.

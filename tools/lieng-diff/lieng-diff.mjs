@@ -5,12 +5,12 @@
 // (rankToText, :134-138). One rule a branch off and a player sees "LIÊNG" turn into "3 Điểm" on the result, no error
 // anywhere. So the two are compared on EVERY hand: the 22,100 sets of three cards of a deck, each in all six orders.
 //
-//   node tools/lieng-diff/lieng-diff.mjs generate --client C:/SourceCode/Client [--out <file>]
+//   node tools/lieng-diff/lieng-diff.mjs generate --client C:/Sunwin/Client [--out <file>]
 //       asks the client's SHIPPED code (run headless, nothing of it copied here) for the label of every hand and writes the
 //       corpus — by default backend/tests/Games.Lieng.Tests/TestData/client-labels.txt, which
 //       Games.Lieng.Tests.ClientLabelsTests holds the C# rules against (CI has neither the client repository nor Node).
 //
-//   node tools/lieng-diff/lieng-diff.mjs check --client C:/SourceCode/Client [--corpus <file>] [--lieng <bundle>]
+//   node tools/lieng-diff/lieng-diff.mjs check --client C:/Sunwin/Client [--corpus <file>] [--lieng <bundle>]
 //       asks the client again and compares its verdicts with the corpus line for line: same client rules ⇒ same lines.
 //       Run it against every client build before trusting the frozen corpus again — the reference bundle and the build
 //       the players are served (--lieng <Client>/build/web-mobile/assets/lieng/index.<md5>.js).

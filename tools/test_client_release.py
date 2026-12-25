@@ -29,7 +29,7 @@ CADDYFILE = REPOSITORY / "deploy" / "caddy" / "Caddyfile"
 PORTAL_CADDYFILE = REPOSITORY / "deploy" / "portal" / "Caddyfile"
 DEPLOY_CLIENT = REPOSITORY / "deploy" / "client"
 REAL_BUILD = pathlib.Path(cr.DEFAULT_BUILD)
-CLIENT_FIXTURE = pathlib.Path("C:/SourceCode/Client/_TAI_LIEU/mock/tro_choi_san_co.json")
+CLIENT_FIXTURE = pathlib.Path("C:/Sunwin/Client/_TAI_LIEU/mock/tro_choi_san_co.json")
 # sha256 of Client/_TAI_LIEU/mock/tro_choi_san_co.json at client commit c00cd275 (Rong Ho at gid 507), copied byte for byte.
 AVAILABLE_GAMES_SHA256 = "26e8c4ff52867bde7a64b71fe62875332b26e4e36521b61b88722cb9936461a0"
 
