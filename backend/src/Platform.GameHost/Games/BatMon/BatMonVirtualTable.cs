@@ -2,6 +2,7 @@ using Games.BatMon;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.BatMon;
@@ -275,6 +276,31 @@ internal sealed class BatMonVirtualTable(BatMonCrowd crowd)
 
             return (guest.PlayerId, new BatMonPlayer(guest.DisplayName, Math.Max(0, gold), AvatarUrls.IdFor(guest.PlayerId)));
         })];
+    }
+
+    /// <summary>
+    /// What the table shows at <paramref name="now"/>, for the admin page (game.virtual_table_shown, V975): the guests at it, and by gate their
+    /// money down so far with how many of them hold some. Null before the game's first round.
+    /// </summary>
+    public VirtualTableShown? ToldToAdmins(BatMonRoundRecord? round, DateTimeOffset now)
+    {
+        if (round is null)
+        {
+            return null;
+        }
+
+        var guests = GuestsAt(round, now).Count;
+        if (guests == 0 || DrawnOf(round) is not { } drawn)
+        {
+            return new VirtualTableShown(round.Id, 0, []);
+        }
+
+        var elapsed = round.Status == BatMonRoundStatus.Open ? now - round.OpensAt : TimeSpan.MaxValue;
+        return new VirtualTableShown(round.Id, guests, [.. drawn.Plan.Bets
+            .Where(bet => bet.At <= elapsed)
+            .GroupBy(bet => bet.Gate)
+            .OrderBy(gate => gate.Key)
+            .Select(gate => new VirtualGateShown(gate.Key, gate.Sum(bet => bet.Amount), gate.Select(bet => bet.PlayerId).Distinct().Count()))]);
     }
 
     /// <summary>

@@ -83,7 +83,7 @@ Platform.GameHost.Games.BatMon.BatMonCrowd #0: Singleton factory Platform.GameHo
 Platform.GameHost.Games.BatMon.BatMonDriver #0: Singleton type Platform.GameHost.Games.BatMon.BatMonDriver
 Platform.GameHost.Games.BatMon.BatMonJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.BatMon.BatMonJackpotHistoryCommand
 Platform.GameHost.Games.BatMon.BatMonMetrics #0: Singleton type Platform.GameHost.Games.BatMon.BatMonMetrics
-Platform.GameHost.Games.BatMon.BatMonNarrator #0: Singleton type Platform.GameHost.Games.BatMon.BatMonNarrator
+Platform.GameHost.Games.BatMon.BatMonNarrator #0: Singleton factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonNarrator
 Platform.GameHost.Games.BatMon.BatMonPlayersCommand #0: Singleton type Platform.GameHost.Games.BatMon.BatMonPlayersCommand
 Platform.GameHost.Games.BatMon.BatMonRebetCommand #0: Singleton type Platform.GameHost.Games.BatMon.BatMonRebetCommand
 Platform.GameHost.Games.BatMon.BatMonRoundView #0: Singleton type Platform.GameHost.Games.BatMon.BatMonRoundView
@@ -477,15 +477,15 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #10: factory Platform.GameHost.Games.Live.GenerationB.LiveGenerationBHosting -> Platform.GameHost.Games.Live.GenerationB.LiveGenerationBNarrator<Platform.GameHost.Games.XocDia.LiveSevenGates.XocDiaLiveSevenGatesGame>
 #11: factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.GameHost.Games.Aviator.Classic.AviatorClassicNarrator
 #12: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicGuestChatter
-#13: type Platform.GameHost.Games.BatMon.BatMonCrowdRoster
-#14: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonDriver
-#15: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonRoundView
-#16: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonNarrator
-#17: type Platform.GameHost.Games.BatMon.BatMonGuestChatter
-#18: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaDriver
-#19: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaRoundView
-#20: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaNarrator
-#21: factory Platform.GameHost.Games.Bots.VirtualTablesShownHosting -> Platform.GameHost.Games.Bots.VirtualTablesShown
+#13: factory Platform.GameHost.Games.Bots.VirtualTablesShownHosting -> Platform.GameHost.Games.Bots.VirtualTablesShown
+#14: type Platform.GameHost.Games.BatMon.BatMonCrowdRoster
+#15: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonDriver
+#16: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonRoundView
+#17: factory Platform.GameHost.Games.BatMon.BatMonHosting -> Platform.GameHost.Games.BatMon.BatMonNarrator
+#18: type Platform.GameHost.Games.BatMon.BatMonGuestChatter
+#19: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaDriver
+#20: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaRoundView
+#21: factory Platform.GameHost.Games.TamHoa.TamHoaHosting -> Platform.GameHost.Games.TamHoa.TamHoaNarrator
 #22: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
 #23: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
 #24: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService

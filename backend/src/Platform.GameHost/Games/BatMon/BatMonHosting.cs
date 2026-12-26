@@ -1,3 +1,4 @@
+using Games.BatMon;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
@@ -30,6 +31,7 @@ internal static class BatMonHosting
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             .AddCrowdTimeline()
+            .AddVirtualTablesShown()
             .AddSingleton(BatMonBotOptions.From(configuration))
             .AddSingleton(provider => new BatMonCrowd(
                 provider.GetRequiredService<BatMonBotOptions>(),
@@ -51,7 +53,15 @@ internal static class BatMonHosting
             // The view before the narrator: a hosted service starts in the order it is added.
             .AddSingleton<BatMonRoundView>()
             .AddHostedService(provider => provider.GetRequiredService<BatMonRoundView>())
-            .AddSingleton<BatMonNarrator>()
+            .AddSingleton(provider =>
+            {
+                // One table, one room: what it shows, for the admin page.
+                var view = provider.GetRequiredService<BatMonRoundView>();
+                var table = provider.GetRequiredService<BatMonVirtualTable>();
+                provider.GetRequiredService<VirtualTablesShown>().Track(
+                    BatMonGame.GameId, string.Empty, () => view.DatabaseNow is { } now ? table.ToldToAdmins(view.Current, now) : null);
+                return ActivatorUtilities.CreateInstance<BatMonNarrator>(provider);
+            })
             .AddHostedService(provider => provider.GetRequiredService<BatMonNarrator>())
             .AddHostedService<BatMonGuestChatter>()
             .AddSingleton<BatMonBets>()

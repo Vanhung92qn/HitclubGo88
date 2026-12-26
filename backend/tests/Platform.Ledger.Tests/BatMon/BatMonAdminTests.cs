@@ -61,6 +61,17 @@ public sealed class BatMonAdminTests(PostgresFixture fixture)
         Assert.Equal(Wheels.CellsOfGates(Set), open["pending"]!["cells"]!.AsArray().Select(cell => (int)cell!));
         Assert.Empty(open["history"]!.AsArray());
         Assert.Equal((50_000_000L, 100), ((long)open["jackpot"]!["amount"]!, (int)open["jackpot"]!["contributionBps"]!));
+        // One ball on the gate, the others where nobody bet: 6,000 less gate 2's 5,000 × 2, less gate 4's 1,000 × 2, and all of it elsewhere.
+        Assert.Equal([6_000L, 6_000L, -4_000L, 6_000L, 4_000L, 6_000L, 6_000L, 6_000L], open["houseIf"]!.AsArray().Select(net => (long)net!));
+
+        // The guests as a game host told them: none told yet; this round's stakes; another round's never.
+        Assert.Null(open["virtual"]);
+        await TellGuestsAsync(db, round.Id);
+        var told = (await BoardAsync(admin))["virtual"]!;
+        Assert.Equal((412, 2, 900_000L, 7), ((int)told["people"]!, (int)told["gates"]![0]!["gate"]!, (long)told["gates"]![0]!["stake"]!, (int)told["gates"]![0]!["people"]!));
+        await TellGuestsAsync(db, round.Id - 1);
+        told = (await BoardAsync(admin))["virtual"]!;
+        Assert.Equal((412, 0), ((int)told["people"]!, told["gates"]!.AsArray().Count));
 
         var close = await world.CloseAsync(lease, round.Id, Ct);
         Assert.Equal(BatMonLever.SetResult, close.Lever);
@@ -400,6 +411,19 @@ public sealed class BatMonAdminTests(PostgresFixture fixture)
         Assert.Empty(board["bettors"]!.AsArray());
         var preview = await admin.PreviewAsync(Set, Ct);
         Assert.Equal((0L, 0L, 0L, (long?)null), (preview.Staked, preview.LeastReturned, preview.MostReturned, preview.Returned));
+    }
+
+    /// <summary>The table's guests as a game host tells them (V975): 412 of them, seven with 900,000 on gate 2 in <paramref name="roundId"/>.</summary>
+    private static async Task TellGuestsAsync(TestDatabase db, long roundId)
+    {
+        await using var tell = db.Admin.CreateCommand(
+            """
+            INSERT INTO game.virtual_table_shown (game_id, room, round_id, people, gates, told_at)
+            VALUES (601, '', $1, 412, '[{"gate": 2, "stake": 900000, "people": 7}]', now())
+            ON CONFLICT (game_id, room) DO UPDATE SET round_id = EXCLUDED.round_id
+            """);
+        tell.Parameters.AddWithValue(roundId);
+        await tell.ExecuteNonQueryAsync(Ct);
     }
 
     private static async Task<JsonNode> BoardAsync(BatMonResultAdmin admin) => JsonNode.Parse(await admin.TableAsync(null, Ct))!;

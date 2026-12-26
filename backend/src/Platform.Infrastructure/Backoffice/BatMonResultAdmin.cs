@@ -60,7 +60,8 @@ public sealed class BatMonResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
 
     /// <summary>
     /// What the page shows beyond the rows, from the rules so that it cannot differ from them: each cell's gate and which balls stopped on
-    /// their X2 cell, for the round (with what it leaves the house), every settled round and the pending result.
+    /// their X2 cell, for the round (with what it leaves the house), every settled round and the pending result; and for each gate what the
+    /// house keeps if it comes (<see cref="HouseIf"/>).
     /// </summary>
     internal static void Decorate(JsonObject board)
     {
@@ -81,6 +82,8 @@ public sealed class BatMonResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             round["paid"] = paid;
             round["houseNet"] = settlement.Staked - paid;
         }
+
+        board["houseIf"] = HouseIf(board);
 
         foreach (var line in board["history"]!.AsArray().Select(line => line!.AsObject()))
         {
@@ -216,6 +219,28 @@ public sealed class BatMonResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         }
 
         return bets;
+    }
+
+    /// <summary>
+    /// For each gate, what the round's real money leaves the house if one ball stops on it, off its X2 cell, and the three others where nobody
+    /// bet: the plain measure of a gate's weight before the draw. A preview of four gates says the rest.
+    /// </summary>
+    private static JsonArray HouseIf(JsonObject board)
+    {
+        var stakes = new long[Wheels.Gates];
+        foreach (var gate in board["gates"]!.AsArray().Select(gate => gate!.AsObject()))
+        {
+            stakes[(int)gate["gate"]!] = (long)gate["stake"]!;
+        }
+
+        var staked = stakes.Sum();
+        return new([.. stakes.Select((stake, gate) =>
+        {
+            var next = (gate + 1) % Wheels.Gates;
+            var outcome = Outcome.Of([gate, next, next, next]);
+            var off = BonusCells.Of([next, gate, gate, gate]);
+            return (JsonNode)checked(staked - (stake * Paytable.Multiplier(gate, outcome, off)));
+        })]);
     }
 
     private static int[] Ints(JsonArray array) => [.. array.Select(item => (int)item!)];
