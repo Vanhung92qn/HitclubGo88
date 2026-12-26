@@ -40,8 +40,8 @@ nhúng sai sha256 thì API không khởi động.
 
 | Tệp | Là gì | sha256 |
 |---|---|---|
-| `go88.capturedLobby.json` | `configLobby` của trang thật Go88: 76 ô, sáu tab, `configJackpotsNode` | `5219026ac952cb94…` |
-| `hitclub.capturedLobby.json` | `configLobby` của trang thật Hitclub: 76 ô, sáu tab, `configJackpotsNode`, `mucCuocJackpots` | `5f4f2f568d1b6e32…` |
+| `go88.capturedLobby.json` | `configLobby` của trang thật Go88: 76 ô, sáu tab, `configJackpotsNode` | `14361144d6303089…` |
+| `hitclub.capturedLobby.json` | `configLobby` của trang thật Hitclub: 76 ô, sáu tab, `configJackpotsNode`, `mucCuocJackpots` | `84c78dbfaf5d03a5…` |
 | `go88.configLobby.json` | sảnh đóng gói của G (ô của ta), giữ từ C7b | `0cdae5a46a8c4344…` |
 | `hitclub.configLobby.json` | sảnh đóng gói của H (ô của ta), giữ từ C7b | `a991d3dbf07d5dee…` |
 
@@ -73,6 +73,7 @@ chạy thiếu frame. Trước đó (17/12) ô mang thêm `"urlIconRemote": "/ba
 | Ô | Bản thật | Ta gửi | Vì sao |
 |---|---|---|---|
 | `vgcg_15` (Cào Rùa, 604; 26/12, R12) | `comingSoon: true`, `name: "Cao Rua"`, không ở tab nào | `comingSoon: false`, `name: "Cào Rùa"`, ngay sau `vgcg_18` (Catte) ở cả sáu tab | 604 chạy ở hai cổng nhưng không có đường vào từ sảnh ([`go88/HOP-DONG-CAO-RUA.md`](go88/HOP-DONG-CAO-RUA.md) §1). Go88 vẽ frame `37`; atlas Hitclub không có ⇒ ô mặc định có tên. Bài `Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab` |
+| `vgs_218` (Tây Du Ký, 606; 27/12) — **chỉ Hitclub**, bản bắt Go88 đã là `"Mini"` | `type: "Ktek"` | `type: "Mini"` | `"Ktek"` chỉ kiểm mạng rồi vào cảnh; `"Mini"` còn đợi `WSMiniGamesHandle.isSocketOpen` (`T589/LobbyGameLaunchHandler.ts:107-160`). Tây Du Ký chạy trên socket mini (`slotMachinePlugin`) như `vgs_204`, nên vào bằng `"Ktek"` thì 1300 đầu có thể rơi và màn chọn phòng đứng không có hũ ([`go88/HOP-DONG-SLOT-LON.md`](go88/HOP-DONG-SLOT-LON.md) §4). `cayHu` giữ `false` (lead chốt). Bài `Tay_du_ky_s_tile_opens_on_the_mini_socket_in_both_clients` |
 
 ### 2.2 Luật dựng (`SimmsJsonLobby.Build`)
 
