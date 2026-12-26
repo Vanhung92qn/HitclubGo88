@@ -6,8 +6,8 @@ namespace Games.BauCua.Tests.Bonus;
 /// The return to player of a bonus table, EXACTLY (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §2): every way the cells can fall — their
 /// animals, every ordered choice of different animals equally likely; their lines, each by weight — times every one of the 216 rolls,
 /// paid by the production paytable (<see cref="Paytable.ReturnMultiple(Animal, Dice, IReadOnlyList{BonusCell})"/>). Integers only: the
-/// sum of weight × multiple over a common denominator, compared to the fraction by cross-multiplying. The contract's two proposals
-/// both come to 97/100 on every gate; the checks that would pass on no data are shown to see some (a changed weight, the classic odds).
+/// sum of weight × multiple over a common denominator, compared to the fraction by cross-multiplying. The version's table and the
+/// contract's other one both come to 97/100 on every gate; the checks that would pass on no data are shown to see some (a changed weight, the classic odds).
 /// </summary>
 public sealed class BonusReturnToPlayerTests
 {
@@ -21,11 +21,11 @@ public sealed class BonusReturnToPlayerTests
     }
 
     [Fact]
-    public void Proposal_B_returns_97_per_100_on_every_gate()
+    public void The_versions_table_returns_97_per_100_on_every_gate()
     {
         foreach (var gate in Gates.All)
         {
-            Assert.Equal((97L, 100L), Reduced(Returned(BonusFixtures.ProposalB, gate)));
+            Assert.Equal((97L, 100L), Reduced(Returned(BauCuaBonusGame.Table, gate)));
         }
     }
 

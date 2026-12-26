@@ -103,7 +103,7 @@ public sealed class BonusPaytableTests
     public void A_tables_highest_return_is_its_best_line_or_the_classic_four()
     {
         Assert.Equal(201, BonusFixtures.ProposalA.HighestReturn);
-        Assert.Equal(101, BonusFixtures.ProposalB.HighestReturn);
+        Assert.Equal(101, BauCuaBonusGame.Table.HighestReturn);
         Assert.Equal(4, new BonusTable(1, [new(1, 2, 1)]).HighestReturn);
         Assert.Equal(1_000, BonusFixtures.ProposalA.TotalWeight);
     }

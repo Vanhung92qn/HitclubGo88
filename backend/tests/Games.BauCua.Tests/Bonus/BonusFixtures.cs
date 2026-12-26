@@ -3,9 +3,8 @@ using Games.BauCua.Bonus;
 namespace Games.BauCua.Tests.Bonus;
 
 /// <summary>
-/// The two tables the contract proposes (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §2): fixtures of these tests ONLY, to prove the
-/// machinery pays what the contract computes. Neither is the version's table: the owner chooses one (A16), and until then the
-/// version has none (BauCuaBonusOptions).
+/// The contract's other table (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §2): a fixture of these tests ONLY, one cell a round where the
+/// version draws two (<see cref="BauCuaBonusGame.Table"/>), to prove the machinery pays what the contract computes for either.
 /// </summary>
 internal static class BonusFixtures
 {
@@ -15,14 +14,6 @@ internal static class BonusFixtures
         new(1, 2, 150),
         new(2, 4, 200), new(2, 5, 200), new(2, 8, 100), new(2, 10, 40),
         new(3, 30, 100), new(3, 50, 100), new(3, 100, 60), new(3, 200, 50),
-    ]);
-
-    /// <summary>Table B: two cells a round, on different animals.</summary>
-    public static BonusTable ProposalB { get; } = new(2,
-    [
-        new(1, 2, 100),
-        new(2, 3, 400), new(2, 4, 100), new(2, 5, 50), new(2, 8, 20),
-        new(3, 10, 100), new(3, 20, 100), new(3, 50, 80), new(3, 100, 50),
     ]);
 
     public static IEnumerable<Dice> AllRolls() => PaytableTests.AllRolls();

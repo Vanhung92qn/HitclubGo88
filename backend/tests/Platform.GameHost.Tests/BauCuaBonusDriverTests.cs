@@ -13,8 +13,8 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Bầu Cua Bonus (3012) in the host (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §2, §15): its parts registered under 3012 alone, as every
-/// version's; no round while no bonus table is approved (the owner's, A16), its switch open or not; and, a table approved, the family's
-/// driver over the version's store plays a round to its settlement with the cells its close drew. Real time on a short schedule.
+/// version's; its production table; no round without a bonus table, its switch open or not; and, with one, the family's driver over the
+/// version's store plays a round to its settlement with the cells its close drew. Real time on a short schedule.
 /// </summary>
 public sealed class BauCuaBonusDriverTests(PostgresFixture fixture)
 {
@@ -41,7 +41,7 @@ public sealed class BauCuaBonusDriverTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public void Its_rounds_are_played_on_the_contracts_rhythm_and_none_while_no_table_is_approved()
+    public void Its_rounds_are_played_on_the_contracts_rhythm_under_the_versions_table()
     {
         var production = BauCuaBonusOptions.Production;
         var schedule = production.Schedule;
@@ -51,8 +51,9 @@ public sealed class BauCuaBonusDriverTests(PostgresFixture fixture)
         Assert.Equal(TimeSpan.FromSeconds(34), schedule.Start + schedule.Betting + schedule.Locked + schedule.Reveal + schedule.Finish);
         Assert.Equal(TimeSpan.FromSeconds(15), schedule.Betting);
         Assert.Equal(TimeSpan.FromSeconds(4), schedule.Locked + schedule.Reveal);
-        Assert.Null(production.Bonus!.Table);
-        Assert.False(production.Bonus.Plays);
+        Assert.Same(BauCuaBonusGame.Table, production.Bonus!.Table);
+        Assert.True(production.Bonus.Plays);
+        Assert.Equal(101, production.Bonus.HighestReturn);
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class BauCuaBonusDriverTests(PostgresFixture fixture)
             db, BauCuaBonusOptions.GameId, database => new BauCuaRoundStore(database.App, database.Ledger, TimeProvider.System, BauCuaBonusOptions.GameId), Ct);
         var log = new RoundDriverHarness.DriverLog("host-a");
         await using var driver = new BauCuaDriver(
-            world.Store, Short(BauCuaBonusOptions.Setting), new CryptoRandomSource(), TimeProvider.System, BauCuaMetrics.Unread, log, "host-a",
+            world.Store, Short(new BonusSetting(null)), new CryptoRandomSource(), TimeProvider.System, BauCuaMetrics.Unread, log, "host-a",
             RoundDriverHarness.Fast, new GameSwitchStore(db.App));
         await driver.StartAsync(Ct);
 

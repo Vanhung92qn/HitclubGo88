@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.BauCua.Bonus;
 /// <summary>
 /// What Bầu Cua Bonus's rounds are played under (docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §4, §8; the lead's answers of 2026-12-16):
 /// game 3012, a round of 34 s, a least stake of 1.000, the family's limit on each gate judged at the most a coin can get back here, and
-/// the approved bonus table — none until the owner approves one (A16): until then no round opens (<see cref="BonusSetting.Plays"/>).
+/// the version's bonus table (<see cref="BauCuaBonusGame.Table"/>), without which no round opens (<see cref="BonusSetting.Plays"/>).
 /// </summary>
 internal static class BauCuaBonusOptions
 {
@@ -34,8 +34,8 @@ internal static class BauCuaBonusOptions
         reveal: TimeSpan.FromMilliseconds(500),
         finish: TimeSpan.FromSeconds(13));
 
-    /// <summary>The approved bonus table: none yet (contract §2 waits for the owner, A16).</summary>
-    public static BonusSetting Setting { get; } = new(null);
+    /// <summary>The version's bonus table (contract §2).</summary>
+    public static BonusSetting Setting { get; } = new(BauCuaBonusGame.Table);
 
     public static BauCuaOptions Production { get; } = new(
         GameId,

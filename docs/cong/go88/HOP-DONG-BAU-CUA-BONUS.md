@@ -1,7 +1,7 @@
 # Hợp đồng dây — Bầu Cua Bonus đời B (Go88, Hitclub; gid client 97, lối vào `vgmn_97`; mã chuẩn 3012)
 
 Ngày: 2026-12-15 · Trạng thái: lead đã soát (16/12, câu trả lời ở mục 16). Mã server ở nhánh `game/baucuabonus3012` (đợt 3, chat #9,
-16/12; mục 15), **trừ bảng ô thưởng (mục 2): chờ chủ chọn** (A16). Chưa có bảng thì host không mở ván. Vá client: đã phát hành 26/12 (gói X).
+16/12; mục 15). Bảng ô thưởng: **bảng B**, hai ô mỗi ván (mục 2; chủ 27/12: "làm bám theo client"). Vá client: đã phát hành 26/12 (gói X).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng ô thưởng (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô thưởng · 8 Tiền · 9 Số dư · 10 REST và cấu hình · 11 Mã thương hiệu và ô sảnh ·
@@ -99,7 +99,7 @@ buộc theo nó không tự sửa".
 | Điều | Client | Server |
 |---|---|---|
 | Sáu cửa | `eid` 0 Bầu · 1 Cua · 2 Tôm · 3 Cá · 4 Gà · 5 Nai (BD:1-9). **Khác thứ tự `Animal` của họ** (`backend/src/Games.BauCua/Gate.cs:9-28`: 0 Nai · 1 Bầu · 2 Gà · 3 Cá · 4 Cua · 5 Tôm) | Bảng đổi một chỗ ở dây (mục 3.1) |
-| Ô thưởng | `bse: [{eid, mc, pm}]`, công bố ở `23026` sau khi ngừng cược (BCC:200-204) | Mỗi ván **một ô** (mục 2) [ĐỊNH NGHĨA] |
+| Ô thưởng | `bse: [{eid, mc, pm}]`, công bố ở `23026` sau khi ngừng cược (BCC:200-204) | Mỗi ván **hai ô**, hai con khác nhau (mục 2, bảng B) [ĐỊNH NGHĨA] |
 | Thắng thưởng | Con `eid` ra **đúng** `mc` viên (BU:122-132) | Trả `cược × (1 + pm)`, gồm vốn (A16: `pm` là tiền lời) |
 | `mc` | Hiện `mc` hình xúc xắc, có 3 (IIB:28-40; scene: 3 hình mỗi ô [ĐO]); hoạt cảnh `Bonus_{mc}Odd` (IIB:23) chỉ có `Bonus_1Odd`, `Bonus_2Odd`, `Bonus_3Odd` trong `Spines/baucua/baucua.json` [ĐO] | `mc` ∈ {1, 2, 3} |
 | `pm` | Nhãn đếm tới "x`pm`", làm tròn (FBU:29-39; BU:64-78). `pm > 20` ⇒ âm thanh lớn (BCC:390-399), đếm 3 s thay 2 s (FBU:31-34) | Số nguyên ≥ 2 (mục 2) |
@@ -107,12 +107,16 @@ buộc theo nó không tự sửa".
 | Hũ | Không có (mục 0) | Không có |
 | Phỉnh | Nhóm thương hiệu G0: 1K · 5K · 10K · 50K · 100K · 500K · 1 tr · 5 tr · 10 tr · 20 tr · 50 tr; nhóm khác 1 … 100K (BCF:10-17); scene có 11 nút phỉnh [ĐO] | Mức tối thiểu của họ (1.000), trần 100 tr mỗi cửa mỗi người mỗi ván (`backend/src/Games.BauCua/BetAdmission.cs`, `GateLimits.Default`) — mục 11 |
 
-## 2. Bảng ô thưởng (đề xuất, chờ chủ duyệt)
+## 2. Bảng ô thưởng (đang dùng: bảng B)
 
-**Cách rút** [ĐỊNH NGHĨA]: mỗi ván một ô. Con của ô: đều trên sáu con. Dòng `(mc, pm)`: theo trọng số của bảng. Rút bằng RNG mật mã (CLAUDE.md
+**Chốt 27/12: bảng B, hai ô mỗi ván.** Chủ: "làm bám theo client , nếu client có thì làm , cho chuẩn client". Client không có con số nào của bảng, chỉ có hình dạng: 1 tới 3 viên,
+"x" là số nguyên, một âm riêng khi có ô trên ×20, và nó sáng **mọi** ô server gửi trong cùng một ván (BCC:369-401 duyệt cả danh sách; scene có sáu ô thưởng). Bảng B dùng hết những
+thứ đó; bảng A chỉ sáng một ô. Mã: `BauCuaBonusGame.Table` (`backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs`). Phần dưới giữ nguyên hai đề xuất và phép chứng minh.
+
+**Cách rút** [ĐỊNH NGHĨA]: bảng A mỗi ván một ô, bảng B hai ô ở hai con khác nhau. Con của ô: đều trên sáu con. Dòng `(mc, pm)`: theo trọng số của bảng. Rút bằng RNG mật mã (CLAUDE.md
 quy tắc 15), độc lập với xúc xắc, **trong giao dịch đóng cược** (mục 7).
 
-**Bảng A — đề xuất** (trọng số trên 1.000 ô):
+**Bảng A — không dùng** (trọng số trên 1.000 ô):
 
 | `mc` | `pm` | Trả gồm vốn (thường) | Trọng số | Một cược trúng dòng này | Phần RTP thêm |
 |---|---|---|---|---|---|
@@ -161,11 +165,11 @@ Phép đo có thấy dữ liệu [ĐO]: đổi trọng số ×5 thành 210 và �
   tròn, ô nhỏ hay gặp (một viên ×2 ở 15 % ván), ô ×200 ở 5 % ván.
 - Một ô mỗi ván: ô to, dễ thấy. Client vẫn hiện được tới sáu ô (BCC:384-389; scene có sáu ô thưởng [ĐO]).
 
-**Bảng B — phương án hai ô mỗi ván** (hai con khác nhau, mỗi ô rút độc lập; cùng cách chứng minh, ra đúng 97/100 [ĐO]):
+**Bảng B — đang dùng, hai ô mỗi ván** (hai con khác nhau, mỗi ô rút độc lập; cùng cách chứng minh, ra đúng 97/100 [ĐO]):
 `mc` 1: ×2 = 100 · `mc` 2: ×3 = 400, ×4 = 100, ×5 = 50, ×8 = 20 · `mc` 3: ×10 = 100, ×20 = 100, ×50 = 80, ×100 = 50.
 Một cược trúng thưởng: 1 / 40 (bảng A: 1 / 66); trả lớn nhất 101 lần cược; ván có `pm > 20`: 24,3 %.
 
-Ô nhiều hơn thì `pm` nhỏ đi: RTP đã cố định ở 97 %. Chủ chọn A, B hay một bảng khác (câu 2).
+Ô nhiều hơn thì `pm` nhỏ đi: RTP đã cố định ở 97 %. Đổi bảng là đổi một hằng rồi deploy; `BonusReturnToPlayerTests` bắt bảng lệch 97 %.
 
 ## 3. Socket và định tuyến
 
@@ -477,9 +481,8 @@ Dây: **không khác** (mục 0). Chỉ khác đường dẫn và số dòng:
   nó sang `BauCuaBonusReconciliationTests`).
 - Gói 2 (lead soi sau khi gộp): đối soát tính lại tiền từ xúc xắc + ô (mục 8.2); `pm` ≥ 2 ở `BonusCell` và V712–V713.
 - 5: lead TẮT (câu 8) ⇒ không nối bàn ảo, không bot chat.
-- 🔴 Còn: **bảng ô thưởng** — chủ chọn A hay B (mục 2, câu 2) rồi ghi một hằng `BauCuaBonusOptions.Setting`
-  (`backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs`). Tới lúc đó host không mở ván dù công tắc mở. Hai bảng đề
-  xuất chỉ có trong test (`BonusFixtures`), kèm bài vét cạn 97/100.
+- Bảng ô thưởng: xong 27/12, bảng B (`BauCuaBonusGame.Table`, mục 2), kèm bài vét cạn 97/100.
+- Còn (chat Bầu Cua, từ 27/12): khách ảo và chat ảo ở bàn này (câu 8 đổi theo ý chủ ở đợt 4), ảnh luật cho nút "?" (câu 10).
 - Client: V-BCB-2, V-BCB-3, V-BCB-4 đã phát hành 26/12 (gói X), V-BCB-5 không làm (server phát ô sảnh). Ghi ở [`VA-CLIENT.md`](VA-CLIENT.md) (Hitclub: cùng mục ở
   [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Lúc viết: vào game trên client thật cần V-BCB-4 (câu 3) và V-BCB-5 (câu 4).
 - Kiểm đầu–cuối trên client thật (đoạn cuối mục này): **chưa chạy** — chờ bảng và bản build mang vá.
@@ -509,7 +512,7 @@ vào lúc `gS` 1, `gS` 2 trước và sau khi đóng, `gS` 3; một ván thắng
 1. **Mã chuẩn** — ĐÃ CHỐT: **3012**, lead chung cấp 2026-12-16 (bản chỉ-cổng thứ hai của họ `BauCua`: 3000 + 12; 2012 đã là bản
    `FourReels` của Bầu Cua 14). Ghi ở `../README.md` §5.
 2. **Bảng ô thưởng** (chủ duyệt, A16): bảng A (một ô mỗi ván, tới ×200, trúng 1/66 cược) hay bảng B (hai ô, tới ×100, trúng 1/40), hay
-   bảng khác. Cả hai ra đúng RTP 97/100 (mục 2). — **Lead 16/12: chờ chủ**; mã giữ bảng là một hằng, chưa có bảng thì không mở ván.
+   bảng khác. Cả hai ra đúng RTP 97/100 (mục 2). — **Chốt 27/12: bảng B** (chủ: bám theo client; lý do ở mục 2).
 3. **Mã thương hiệu**: (b) vá client cho game này (đề xuất), hay (a) profile gửi `app_info.brandCode` G0 và soát 50 chỗ đọc (mục 11)?
    — **Lead 16/12: (b)**, vá V-BCB-4.
 4. **Ô sảnh**: (a) vá `_frompack/configLobby.json` của cả hai client (đề xuất), hay (b) server gửi cả `configLobby.lobbyInfo` (mục 11)?
