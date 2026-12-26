@@ -32,6 +32,31 @@ Mục mới nhất ở trên cùng.
   "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
   chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
 - **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+## 2026-12-27 — Mèo Tài Lộc 605: họ máy rơi tầng đầu tiên, trả theo số lượng (chat 31, gói 1 + dây)
+
+- **Việc**: game thứ tư của slot lớn đời B (client 224 ⇒ 605). Khác mọi máy đang có: lưới 6×5 (30 ô), **không có dòng**, một ký hiệu thắng khi
+  **đủ 8 ô** ở bất kỳ đâu; ô thắng bị xoá **theo mã**, ô còn lại rơi xuống, ô mới lấp từ trên, lặp tới khi không ký hiệu nào đạt 8.
+  Luật thuần `Games.Slots/MeoTaiLoc/*`; dây `Platform.GameHost/Games/Slots/MeoTaiLoc/MeoTaiLocWire.cs` + `Platform.Protocol/Slots/SimmsJsonMeoTaiLocFrames.cs`;
+  lịch sử `Platform.Api/.../SimmsJsonRest.MeoTaiLocHistory.cs`. Hợp đồng dây: `docs/cong/go88/HOP-DONG-SLOT-LON.md` mục 6 (mục 6.9: trọng số,
+  trần tầng, RTP đo được). V860 (5 hũ theo mức cược, công tắc đóng, nới `ck_slot_spin_symbols`), V861 (VALIDATE riêng).
+- **Một lượt nằm gọn trong một mảng**: `[lưới (30) | lưới lấp mỗi tầng (30) … | hệ số]`. Đọc lại ván cũ không cần RNG, kể cả hệ số lượt miễn phí —
+  `IFreeSpinChain` không dùng được (`SlotSpinStore` cấm lượt chuỗi nổ hũ hay kích thêm), nên hệ số nằm ở **ô cuối**; `ISlotMachine` thêm thành
+  viên mặc định `Draw(random, free)` và `SpinChooser` chuyển cờ `free` đi — không máy nào khác đổi.
+- **Số đo**: 5.000.000 lượt trả tiền, hạt giống 20261227 → **94,904 %** (± 0,187 %), trong đó hũ 2,046 % (1 lần nổ / 17.116 lượt), quay miễn phí
+  0,0372 lượt / lượt trả tiền. Tầng sâu nhất chạm 12 đúng một lần ⇒ trần `MaxTiers = 16` chưa bao giờ bị chạm (điều kiện lead: chọn trần theo số đo).
+- **Cạm bẫy 1 — tầng 0 đồng làm client diễn "thua"**: `RollerCandy.checkWinItems` chạy hoạt ảnh THUA khi cả `idsItemWin` lẫn `moneyItemWin` rỗng, mà
+  `moneyItemWin` chỉ nhận tầng **có tiền** còn `idsItemWin` nhận **mọi** tầng ⇒ lượt chỉ trúng SCATTER hoặc chỉ nổ hũ sẽ hiện ra như thua, và một tầng
+  0 đồng làm lệch chỉ số bong bóng. `MeoTaiLocScreen.Of` gộp SCATTER và hũ vào **tầng cuối**, hoặc cho chúng một tầng riêng kèm một lưới lấp toàn `−1`:
+  mã 0 và 1 không bao giờ bị xoá (`ItemCandy.ts:20-23`) nên lưới thừa đó client không bao giờ đọc. Mọi tầng trên dây vì thế đều có tiền.
+- **Cạm bẫy 2 — `ck_slot_spin_symbols` chỉ biết ba độ dài cố định**: nới thành `BETWEEN 31 AND 511 AND % 30 = 1`, thêm `NOT VALID` rồi `VALIDATE`
+  ở migration riêng để lần quét dài không giữ khoá lúc deploy.
+- **Cạm bẫy 3 — `respinSymbols` có chữ S hoa** nên KHÔNG chứa `"symbols"`: nhánh LSC của client gác bằng `indexOf("respinSymbols")`, tên ô phải đúng
+  từng ký tự. Ô "Chi tiết chơi" của lịch sử **mọi game** thì in `"-"` cho `vgmn_224` dù id này nằm trong `allowShowGameYourBet`
+  (`LSCAllItem.ts:158-160`) ⇒ không gửi chi tiết cho nó (`GenBAllGamesGuardTests.PrintsDashAnyway`).
+- **Ảnh luật nằm xoay trong atlas**: `Page_2`, `Page_4` của `popupFAQ.png` có `rotated: true`; lượt khảo sát 15/12 đọc nhầm bảng trả vì chưa xoay lại.
+  Cách cắt lại ghi ở mục 6.5 của hợp đồng.
+- **e2e trên client thật** (`e2e/genb-meotailoc-flow.mjs`, pha `meotailoc-flow`): từ ô sảnh vào cảnh, một ván thắng và một ván thua do admin đặt, ra
+  sảnh bằng nút Back rồi vào lại — mọi con số so với sổ, không chỉ nhãn. PASS cả hai cổng; đối soát của worker sạch.
 
 ## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
 
