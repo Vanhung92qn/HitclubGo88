@@ -473,6 +473,10 @@ Mã chuẩn 611; migration **V930–V939**; mốc EF **[20261228130000, 20261228
 **Chia gói** [lead chốt 2026-12-27]: **gói 1 = bước 1 + 2 + 3 + 4 + 5 + đối soát** — chơi được trên client thật rồi mới gửi gộp.
 Gói 2 = bước 6 (người chơi ảo + chat ảo). Gói 3 = bước 7 (admin). Gói 4 = e2e + tài liệu.
 
+**Gói 1 — đã làm** [2026-12-27]: bước 1–5 + đối soát đã vào main (lead gộp `5404dd764`), hũ 611 **bật** ở cả hai cổng. Một lượt đi thật trên
+client thật ở **cả hai cổng**: `e2e/genb-russianroulette-wire.mjs`, pha `russianroulette-wire` của `e2e/genb-local.mjs` — 20/20 PASS mỗi cổng,
+đối soát của worker sạch.
+
 ## 16. Lead đã chốt (2026-12-27)
 
 | # | Hỏi | Lead chốt | Ở mục |

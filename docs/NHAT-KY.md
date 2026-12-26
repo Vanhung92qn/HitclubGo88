@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Cò Quay Nga 611 chơi được trên client thật ở cả hai cổng (chat 24, gói 1 verify)
+
+- **Việc**: pha `russianroulette-wire` của `e2e/genb-local.mjs` (`e2e/genb-russianroulette-wire.mjs`, mới) chơi một ván Cò Quay Nga qua đúng
+  các khung client gửi, trên site mà lượt chạy dựng (cửa cổng thật, Origin của site), không trình duyệt. **20/20 PASS cả Go88 lẫn Hitclub**;
+  đối soát của worker sạch sau mỗi lượt (26 tài khoản, 5 giao dịch, 11 bút toán; outbox 0).
+- **Khẳng định nội dung, không chỉ "có khung"**: sid = `counter` của ván trong DB · `tFB` 20000 / `tFD` 3000 · tám cửa đúng thứ tự
+  `10, 11, 1..6` · `md5` = cột `md5` của ván · `rs.t` dựng lại từ `result_key` đọc thẳng DB và `sha256(rs.t)` = `md5` đã công bố lúc mở ·
+  `result_source` = 1 (ván rút, chưa có trang admin) · `wm` tính lại từ bảng trả (200 / 600 phần trăm) · sổ: `player_main` −18.000 + `wm`,
+  ký quỹ về 0, `house_capital` đối ứng, đúng 4 giao dịch (3 cược + 1 quyết toán) và **không tài khoản nào khác động** · hũ 50.000.000 →
+  50.000.180 (góp 100 phần vạn của 18.000) trên dây, trong DB và ở dòng sảnh `gid 98` · lịch sử `vgmn_98`: `game_your_bet` mang đúng
+  `{sid, md5, rs, bs, jpV, tB}`, `bs` ba cửa đã đánh với `wm` từng cửa · xếp hạng `top/vgmn_98/daily/win` mang `fullname` + `total`.
+- **Bất biến ổ quay được kiểm trên dây**: `rs.d` phải là `[tay bắn trước, tay còn sống, viên]` với tay còn sống = tay bắn trước khi viên
+  **chẵn**, tay kia khi **lẻ**. Go88 ra `[10,10,4]`, Hitclub `[11,10,5]` — hai nhánh của bất biến, cùng một bài.
+- **Không lộ kết quả**: mọi khung của ván giữa lúc mở và 8006 được quét, không khung nào mang `rs`, `jpr` hay `ljprs` (0 khung).
+- **Cạm bẫy của chính bài e2e**: 8002 **không đọc `sid`** (client gửi mỗi con chip), nên lời từ chối "đã hết giờ" phải thử bằng **8010**
+  mang `sid` của ván trước; thử bằng 8002 thì nó được NHẬN. Ván kế chỉ mở sau cả màn diễn (28–48,5 s theo viên), nên chỗ chờ 8005 để 90 s.
+- **Đột biến**: đổi hệ số màu 200 → 300 trong bài ⇒ bước "the payment" ĐỎ (`wm` server 10.000 ≠ 15.000 bài chờ). Khôi phục bằng ghi tệp mới
+  rồi chạy lại Go88: xanh.
+- **Tệp chính**: `e2e/genb-russianroulette-wire.mjs` (mới); `e2e/genb-local.mjs` (pha `russianroulette-wire`, `Jackpot__Games__611__Enabled`).
+
 ## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
 
 - **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
