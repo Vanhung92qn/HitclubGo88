@@ -233,9 +233,10 @@ Mục mới nhất ở trên cùng.
   `avatar` vào trả lời đăng nhập và kiểm phiên, và cmd 100 `a` thôi ghi cứng `""`.
 - **Đổi mật khẩu**: captcha của popup lấy ở `auth_changepw_url2` = chính `auth_url` (một loại ảnh cho cả ba chỗ), tiêu trước khi thử mật
   khẩu. Một giao dịch dưới khoá dòng người chơi, đối chiếu mật khẩu hiện tại với đúng mã băm mà mật khẩu mới ghi đè; băm chậm tính ngoài
-  khoá, băm đổi giữa chừng thì đọc và thử lại một lần (y như `SignInAsync`). **Mọi login bị thu hồi, kể cả trang vừa đổi** —
-  `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820): dây này không xoay `session_id`, nên bản sao của phiên là cùng một login.
-  Đếm sai bằng chung `SignInThrottle` với đăng nhập.
+  khoá, băm đổi giữa chừng thì đọc và thử lại một lần (y như `SignInAsync`). **Trang vừa đổi vẫn sống, mọi login KHÁC bị thu hồi**
+  (`revoke_reason = 10`, `LoginEnd.PasswordChanged`, V820) — lead cổng chốt 27/12 theo hành vi client: popup toạt thành công rồi cho chơi
+  tiếp, không có bước đăng nhập lại (PCP:181-193). `uq_login_one_live` (V005) chỉ cho một login sống mỗi người, nên thực tế danh sách
+  thu hồi luôn rỗng và mã 10 chưa bao giờ được ghi: giữ lại làm lưới đỡ. Đếm sai bằng chung `SignInThrottle` với đăng nhập.
 - **Cạm bẫy**: hai popup chỉ toast `message` ở **mã 400** (và 500); mã khác 200/203/400/500 làm popup đổi mật khẩu **không làm gì cả**
   (`T615/PopupChangePassword.ts:166-193`) — nên phiên hết hạn ở lệnh này trả 400 chứ không phải 401 như các lệnh khác. `password_level`
   phải là 2: 1 là giá trị duy nhất khiến popup không cho đóng. Popup avatar coi MỌI mã khác 400/500 là thành công, nên ảnh lạ cũng trả 400.

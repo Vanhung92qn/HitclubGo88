@@ -642,9 +642,11 @@ bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để ngư�
 - Câu chữ từ chối: "Mật khẩu hiện tại không đúng." · "Mật khẩu mới phải khác mật khẩu hiện tại." · câu của `IdentityRules.CheckPassword`
   cho mật khẩu mới yếu · "Tài khoản của bạn đã bị khoá…" (V541) · "Bạn đã nhập sai quá nhiều lần…" (cùng bộ đếm với đăng nhập:
   `SignInThrottle`, để một phiên bị lấy cắp không thành máy dò mật khẩu).
-- **Mọi login của người đó bị thu hồi**, kể cả trang vừa đổi: `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820). Dây này không bao
-  giờ xoay `session_id`, nên một bản sao của phiên là CÙNG một login và phải chết theo. Socket bị đá với mã 0 ("tài khoản đã đăng xuất",
-  `KickCodeOf`); popup đã tự lưu mật khẩu mới (PCP:182-186) nên trang đăng nhập lại được ngay.
+- **Trang vừa đổi vẫn sống; mọi login KHÁC của người đó bị thu hồi** với `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820).
+  Lý do giữ lại: đổi xong popup toạt "Cập nhật mật khẩu thành công!", tự lưu mật khẩu mới, đóng lại và cho chơi tiếp (PCP:181-193) —
+  không có bước đăng nhập lại, đá trang đó là khác hành vi gốc (lead cổng chốt 27/12).
+  ⚠ Trên thực tế danh sách thu hồi luôn RỖNG: `uq_login_one_live` (V005) chỉ cho MỘT login sống mỗi người, mà login đó chính là
+  trang đang gọi. Câu lệnh và mã 10 là lưới đỡ cho ngày luật một-login-một-người đổi.
 - Một giao dịch dưới khoá dòng người chơi (`FOR NO KEY UPDATE`, như `CreateLoginAsync`): mật khẩu hiện tại được đối chiếu với **đúng** mã
   băm mà mật khẩu mới ghi đè; băm chậm (~66 ms) tính ngoài khoá. Băm đổi giữa chừng (admin đặt lại, hoặc một lần đăng nhập khác làm mới
   băm) ⇒ đọc và thử lại một lần, rồi mới trả "hệ thống bận" — y như `SignInAsync`.
