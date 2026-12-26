@@ -61,7 +61,7 @@ public sealed class LobbyBannerEndpointTests(PostgresFixture fixture)
             Assert.Equal("https://chat.example.com/live", page.RootElement.GetProperty("support").GetProperty("chatUrl").GetString());
             Assert.Equal(JsonValueKind.Null, page.RootElement.GetProperty("support").GetProperty("vipChatUrl").ValueKind);
             var rules = page.RootElement.GetProperty("rules");
-            Assert.Equal(516, rules.GetProperty("suggestedWidth").GetInt32());
+            Assert.Equal(508, rules.GetProperty("suggestedWidth").GetInt32()); // twice the frame of the generation-B carousel
             Assert.Equal(500 * 1024, rules.GetProperty("heavyBytes").GetInt32());
             Assert.Contains(422, rules.GetProperty("lobbyGames").EnumerateArray().Select(g => g.GetInt32()));
             Assert.DoesNotContain(100, rules.GetProperty("lobbyGames").EnumerateArray().Select(g => g.GetInt32())); // Tài Xỉu opens as a mini game
