@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
 using Platform.Core.Live;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
@@ -291,7 +292,8 @@ internal sealed class LiveGenerationBCommands<TGame>
             {
                 if (taken.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken)
                 {
-                    return request.Reply(game.Wire.Bet(LiveGenerationBNarration.HeldOf(game, taken.Stakes, desk.TableOf(game.GameId)?.Table)));
+                    return request.Reply(game.Wire.Bet(LiveGenerationBNarration.HeldOf(
+                        game, taken.Stakes, desk.TableOf(game.GameId) is { } shown ? narrator.Shown(shown.Table) : null)));
                 }
 
                 var (code, words) = game.Refusal(taken.Refusal ?? LiveBetRefusal.RoundClosed);
@@ -435,7 +437,7 @@ internal sealed class LiveGenerationBCommands<TGame>
 
 /// <summary>
 /// What a gen-B Live game runs on a host of the gen-B wire (registered from the dialect's services, SocketDialects.AddSimmsJson): its chat
-/// room, its narrator (a hosted service the host starts and stops) and its commands. Never through LiveGameCatalog (<see cref="ILiveGenerationBGame"/>).
+/// room, its narrator (a hosted service the host starts and stops), its virtual table with its guests' chat, and its commands. Never through LiveGameCatalog (<see cref="ILiveGenerationBGame"/>).
 /// </summary>
 internal static class LiveGenerationBHosting
 {
@@ -450,11 +452,17 @@ internal static class LiveGenerationBHosting
     {
         // The switch's reads: the host's store, as every game that reads its switch registers it (the first registration stands).
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
+        services.AddCrowdTimeline();
+        // The crowd's names, read once for every game of this wire whose virtual table is on.
+        services.AddHostedService<LiveGenerationBCrowd>();
         var game = new TGame();
         return services
             .AddSingleton(game)
             // The game's room of the core's chat (live-core-3): its players' lines kept and told on every host of this wire.
             .AddSingleton(new LivestreamChatRoom(game.GameId, C5RoomId: null, ChatRules))
+            .AddSingleton<LiveGenerationBGuests<TGame>>()
+            .AddSingleton<ILiveGenerationBGuestTable>(provider => provider.GetRequiredService<LiveGenerationBGuests<TGame>>())
+            .AddHostedService<LiveGenerationBGuestChatter<TGame>>()
             .AddSingleton<LiveGenerationBNarrator<TGame>>()
             // A type of its own per game: the host starts each narrator (hosted services are told apart by their type).
             .AddHostedService(provider => provider.GetRequiredService<LiveGenerationBNarrator<TGame>>())

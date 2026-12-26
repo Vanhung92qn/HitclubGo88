@@ -161,7 +161,7 @@ public static class AdminGameEndpoints
 
         var rows = await games.ListAsync(ct).ConfigureAwait(false);
         var items = rows
-            .Select(r => new GameDto(r.GameId, r.Open, r.ChangedAt, r.ChangedBy, r.Note, r.TableHosted, r.Driven))
+            .Select(r => new GameDto(r.GameId, r.Open, r.ChangedAt, r.ChangedBy, r.Note, r.TableHosted, r.Driven, r.LastDealerRoundAt))
             .ToArray();
         return TypedResults.Ok(new GamesResponse(items));
     }
@@ -1056,7 +1056,7 @@ public static class AdminGameEndpoints
     private static ResultDto? ToDto(GameResultOverrideRow? row) =>
         row is null ? null : new ResultDto(row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note);
 
-    public sealed record GameDto(short Id, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note, bool TableHosted, bool Driven);
+    public sealed record GameDto(short Id, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note, bool TableHosted, bool Driven, DateTimeOffset? LastDealerRoundAt);
 
     public sealed record GamesResponse(IReadOnlyList<GameDto> Items);
 

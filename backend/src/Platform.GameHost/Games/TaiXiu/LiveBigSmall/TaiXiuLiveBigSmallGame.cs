@@ -48,4 +48,12 @@ internal sealed class TaiXiuLiveBigSmallGame : ILiveGenerationBGame
     /// <summary>A balance not covered is the page's 3006 (GLB:13); one side a round, as the rules hold.</summary>
     public (long Code, string Words) Refusal(LiveBetRefusal refusal) =>
         LiveGenerationBWords.For(refusal, LiveGenerationBWire.NotEnoughMoney, "Mỗi phiên chỉ được đặt Tài hoặc Xỉu.");
+
+    /// <summary>One side a round, as a player's; the two alike.</summary>
+    public LiveGenerationBGuestHabits Guests { get; } = new(
+        "TaiXiu:LiveBigSmall:Bots",
+        [((short)TaiXiuLiveBigSmallWire.Tai, 1), ((short)TaiXiuLiveBigSmallWire.Xiu, 1)],
+        MostGates: 1,
+        Opposites: ((short)TaiXiuLiveBigSmallWire.Tai, (short)TaiXiuLiveBigSmallWire.Xiu),
+        TaiXiuLiveBigSmallVoice.Instance);
 }

@@ -141,6 +141,7 @@ EOF
 | `TELEGRAM_BOT_KEY` | khoá bọc token bot Telegram xác minh SĐT. Token bot **không** nằm trong `.env`: dán ở trang admin (mục 6). Thiếu khoá ⇒ tính năng SĐT đóng | `printf 'TELEGRAM_BOT_KEY=%s\n' "$(openssl rand -hex 32)" >> /opt/platform-env/.env` |
 | `LIVE_MONITOR_DB_PASSWORD` | mật khẩu vai DB chỉ-đọc `live_monitor_reader` cho dashboard theo dõi feed Live. Thiếu ⇒ vai không đăng nhập được | `openssl rand -hex 32` |
 | `LIVE_RELAY_URL`, `LIVE_RELAY_KEY` | **chỉ server nhận Live** (mục 12): tên miền của server nguồn và khoá nguồn cấp cho server này. Không đặt trên server nguồn | khoá: bên nguồn cấp (mục 12.1); repo này không có lệnh cấp |
+| `LIVE_BOARD_URL` | trang livestream mà cổng đọc ván Tài Xỉu Live 2305 và Xóc Đĩa Live 2306. Không khai ⇒ trang mặc định trong `deploy/compose.portal.yml`; khai rỗng (`LIVE_BOARD_URL=`) ⇒ tắt, hai game không mở ván | không cần tạo |
 
 ### Tuỳ chọn — cờ tính năng (`true` / `false`, mặc định `false`)
 

@@ -243,6 +243,16 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 
 ### L3 — nguồn HITCLUB trong worker Sunwin, monitor đọc DB, relay (cần lead cổng + lead chung + chủ duyệt plan trước khi viết)
 
+**26/12: thay bằng cách khác, đã làm (chat 05 đợt 4, lead duyệt).** Worker của mỗi cổng đọc bảng `/api/live/state` của trang livestream mỗi giây
+(`Games/Live/Board/LiveBoardClient.cs`, khoá `Live:Board:Url`, compose `LIVE_BOARD_URL`, để rỗng là tắt): thẻ 1310 ⇒ ván 2305, thẻ 1311 ⇒ ván
+2306. Không sửa repo Sunwin, không mở thêm kết nối nào tới nhà cung cấp.
+- Mỗi lúc một yêu cầu, hạn 2 giây; trang lỗi thì lùi dần tới 30 giây. Thẻ im, bảng cũ hay đồng hồ lệch thì không mở ván mới.
+- Ván đang mở mà không có kết quả sau 10 phút thì huỷ và hoàn cược, như các bàn C5 (`LiveBetStore`, `VoidAfter`).
+- `timeBet` của bảng là mili giây, đổi ra giây (làm tròn lên) trước khi ghi.
+- Phiên HITCLUB hết hạn sau khoảng hai ngày thì hai thẻ im và hai bàn không có ván. Trang admin "Đóng / mở game" ghi từ lúc nào.
+
+Plan cũ dưới đây giữ để tham khảo, không làm nữa.
+
 - `LiveOptions.Hit` (`Enabled`, `SeedDirectory`, `WebOrigin`); `AddLiveIngestion` đăng ký `HitLiveProvider` với `HitGame.TaiXiu(<mã TX>, …)`,
   `HitGame.XocDia(<mã XĐ>, …)` chỉ khi `Live:Enabled && Live:Hit:Enabled` (`Live/LiveServiceCollectionExtensions.cs:42-48` là khuôn);
   `HitSeedStore` chuyển từ `mon/` vào `Live/Hit/` (monitor dùng lại); `LiveOptions.Validate` từ chối `Hit.Enabled` khi Relay.
@@ -306,6 +316,9 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     `ILobbyFollower` (TX thường, TX Live, XĐ Live; TX MD5 không theo); icon Live là watch trạng thái của người kể, báo ở cuối lượt nhìn bàn.
     `lRs` dời sang L5 (lead cổng câu 3): sảnh không có dòng 10000 nào của 10110 / 10109. REST đọc bằng `LivePlayerRoundReader` (tách khỏi
     `LiveBetStore`, SQL giữ nguyên); chữ TX cùng hình XĐ. Đột biến và số: `docs/NHAT-KY.md` mục L4d.
+  - **Bàn ảo, chat ảo — xong 26/12** (V810; `LiveGenerationBGuests.cs`, `LiveGenerationBGuestChat.cs`): một bộ cho cả hai game, phần riêng ở
+    `ILiveGenerationBGame.Guests` (cửa, mức cược, cặp cửa đối nhau, lời nói). Khách chỉ hiển thị: không cược, không dòng DB, không sổ cái. Chỗ
+    trong kho tên lấy của 305 và 306 (hai game Sunwin không chạy ở đây, đặt về 0).
   - L4e — vá client ẩn TV (bảo mật, đi trước; bắt buộc trước khi mở công tắc: hợp đồng mục 6), ghi CHỜ GÓI ở `VA-CLIENT.md` của cả hai
     cổng. Làn Client đời B đã làm (Go88 `638326123`, Hitclub `5e696be41`, Preview ĐẠT 14/12); vá ô lịch sử XĐ (L2) BỎ (câu 7 đã đổi).
   - Sau L4 — tip ảo người chia (15017 / 14017, `tDC`; AK 74 / RK 33): bước riêng, sau L5 cũng được (câu 4).

@@ -733,6 +733,8 @@ export interface AdminGame {
   note: string | null
   tableHosted: boolean
   driven: boolean
+  /** When the newest Dealer round of a Live game was first seen; null for any other game, and for one never seen. */
+  lastDealerRoundAt: string | null
 }
 
 export async function listGames(): Promise<Result<AdminGame[]>> {

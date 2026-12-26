@@ -324,12 +324,15 @@ public sealed partial class DeployConsistencyTests
         Assert.DoesNotContain(compose, l => settings.IsMatch(l) && !l.StartsWith("TaiXiu__Bots__ChatEnabled:", StringComparison.Ordinal));
 
         // A portal's overlay the same: the generation-B games' masters — Xóc Đĩa 2009's on (its house rooms' guests, V802's row),
-        // Bầu Cua 2012's (V981's), Bát Môn 601's (V985's) and Aviator Classic 2506's (V990's) — and no knob.
+        // Bầu Cua 2012's (V981's), Bát Môn 601's (V985's), Aviator Classic 2506's (V990's), Live Tài Xỉu 2305's and Live Xóc Đĩa 2306's
+        // (V810's) — and no knob.
         var portal = ReadLines("deploy/compose.portal.yml");
         Assert.Contains("XocDia__SevenGates__Bots__Enabled: \"true\"", portal);
         Assert.Contains("BauCua__FourReels__Bots__Enabled: \"true\"", portal);
         Assert.Contains("BatMon__Bots__Enabled: \"true\"", portal);
         Assert.Contains("Aviator__Classic__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("TaiXiu__LiveBigSmall__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("XocDia__LiveSevenGates__Bots__Enabled: \"true\"", portal);
         Assert.DoesNotContain(portal, settings.IsMatch);
     }
 

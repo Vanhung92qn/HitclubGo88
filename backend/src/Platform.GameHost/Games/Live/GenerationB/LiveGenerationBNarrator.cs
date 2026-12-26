@@ -18,8 +18,9 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// (docs/cong/go88/HOP-DONG-LIVE.md §2.2, §3.2): it follows the table as this host's core reads it (<see cref="ILiveBetDesk.WaitForChangeAsync"/>)
 /// and offers each moment to the watchers of this host's sockets (<see cref="LiveGenerationBWatcher"/>) — a new round, the totals, the result
 /// (<c>wm</c> each player's own, read after the COMMIT that paid it), a refund (cmd 1 to its bettors), the room's count where the game tells
-/// it — and the room's chat. The live narrators of Sunwin, for this wire: no guests, no jackpot (step L5), no tips. One per game: a type of
-/// its own, so that the host starts each (two hosted services of one type, registered by a factory, would be one).
+/// it — and the room's chat. The live narrators of Sunwin, for this wire: no jackpot (step L5). The totals, the count and the player list are
+/// the players' and the guests' of its virtual table (<see cref="LiveGenerationBGuests{TGame}"/>), one table to every page. One per game: a type
+/// of its own, so that the host starts each (two hosted services of one type, registered by a factory, would be one).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -73,6 +74,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     private readonly TimeProvider _time;
     private readonly ILivestreamChat _chat;
     private readonly GameSwitchCache _switch;
+    private readonly LiveGenerationBGuests<TGame> _guests;
     private readonly ILogger<LiveGenerationBNarrator<TGame>> _logger;
     private readonly ConcurrentDictionary<LiveGenerationBWatcher, byte> _watchers = new();
     private readonly ConcurrentDictionary<LiveGenerationBLobbyWatch, byte> _lobby = new();
@@ -112,6 +114,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         TimeProvider time,
         ILivestreamChat chat,
         IGameSwitches switches,
+        LiveGenerationBGuests<TGame> guests,
         ILogger<LiveGenerationBNarrator<TGame>> logger)
     {
         _game = game;
@@ -120,6 +123,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         _jitter = jitter;
         _time = time;
         _chat = chat;
+        _guests = guests;
         _logger = logger;
         _switch = new GameSwitchCache(switches, [game.GameId], time, logger);
         _failures = new LogThrottle(time, LogWindow);
@@ -138,12 +142,18 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     /// <summary>The table as last told, or null before the first telling.</summary>
     public Told? LastTold => Volatile.Read(ref _told);
 
-    /// <summary>The players watching the game on this host, each once (<c>tTU</c>).</summary>
-    public long Users() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+    /// <summary>The players watching the game on this host, each once, and the guests at its virtual table (<c>tTU</c>).</summary>
+    public long Users() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + _guests.Now().Count;
 
-    /// <summary>The players watching the game on this host, each once, by id: the room's player list.</summary>
+    /// <summary>The same, by id: the room's player list.</summary>
     public IReadOnlyList<LiveGenerationBPlayer> Players() =>
-        [.. _watchers.Keys.DistinctBy(watcher => watcher.PlayerId).OrderBy(watcher => watcher.PlayerId).Select(watcher => new LiveGenerationBPlayer(watcher.PlayerId, watcher.DisplayName))];
+        [.. _watchers.Keys.Select(watcher => new LiveGenerationBPlayer(watcher.PlayerId, watcher.DisplayName)).Concat(_guests.Now()).DistinctBy(player => player.PlayerId).OrderBy(player => player.PlayerId)];
+
+    /// <summary>A table as the pages are shown it: the players' bets and the guests' chips. The one every frame's totals come from.</summary>
+    public LiveTableRead Shown(LiveTableRead table) => _guests.Shown(table);
+
+    /// <summary>Whether a page of this host watches the game now.</summary>
+    public bool Watched => !_watchers.IsEmpty;
 
     /// <summary>Work loop: a watcher for the zone from now on, in place of the one it had.</summary>
     public LiveGenerationBWatcher Watch(long playerId, string displayName, IZoneWatches zone)
@@ -244,7 +254,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             ? null
             : await _database.BoundedAsync(token => _desk.StandingAsync(round.Id, watcher.PlayerId, token), cancellationToken);
         var chat = await _chat.RecentAsync(_game.GameId, cancellationToken);
-        var table = LiveGenerationBNarration.TableOf(_game, told.View, told.ResultTold, standing, chat, Users(), _time.GetUtcNow());
+        var table = LiveGenerationBNarration.TableOf(_game, told.View with { Table = Shown(told.View.Table) }, told.ResultTold, standing, chat, Users(), _time.GetUtcNow());
         watcher.Shown(told.Version);
         return Encode(codec, _game.Wire.Table(table));
     }
@@ -399,7 +409,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         {
             // The switch moved: every zone is told, with the totals, whether the game is now under maintenance.
             _closedTold = closed;
-            TellAll(view, [_game.Wire.Totals(LiveGenerationBNarration.GatesOf(_game, table, NoStakes), Users(), DealerNameOf(view), closed)]);
+            TellAll(view, [_game.Wire.Totals(LiveGenerationBNarration.GatesOf(_game, Shown(table), NoStakes), Users(), DealerNameOf(view), closed)]);
             TellLobby();
         }
 
@@ -580,10 +590,10 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         }
     }
 
-    /// <summary>The totals when those of our round changed, at most every <see cref="TotalsEvery"/>.</summary>
+    /// <summary>The totals when those of our round changed — a bet, or a guest's chip going down —, at most every <see cref="TotalsEvery"/>.</summary>
     private void TellTotals(LiveTableView view, bool closed)
     {
-        var totals = LiveGenerationBNarration.GatesOf(_game, view.Table, NoStakes);
+        var totals = LiveGenerationBNarration.GatesOf(_game, Shown(view.Table), NoStakes);
         if ((_totalsTold is { } told && told.SequenceEqual(totals)) || (_totalsToldAt != 0 && _time.GetElapsedTime(_totalsToldAt) < TotalsEvery))
         {
             return;
@@ -624,7 +634,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             try
             {
                 var standing = await _database.BackgroundAsync(token => _desk.StandingAsync(owed.RoundId, owed.Watcher.PlayerId, token), stop);
-                var held = LiveGenerationBNarration.HeldOf(_game, standing.Stakes, LastTold?.View.Table);
+                var held = LiveGenerationBNarration.HeldOf(_game, standing.Stakes, LastTold is { } told ? Shown(told.View.Table) : null);
                 // Kept, at the version told: no table shows it, and a version ahead of what was told would leave the zone's next table waiting.
                 owed.Watcher.Offer(ToldVersion(), Encode(owed.Watcher.Codec, _game.Wire.Bet(held)), kept: true);
             }

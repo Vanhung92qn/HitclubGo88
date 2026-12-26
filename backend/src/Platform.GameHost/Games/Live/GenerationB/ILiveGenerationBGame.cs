@@ -47,6 +47,9 @@ internal interface ILiveGenerationBGame
 
     /// <summary>The code and words of a refusal of the core's admission.</summary>
     (long Code, string Words) Refusal(LiveBetRefusal refusal);
+
+    /// <summary>How the guests of its virtual table bet and talk (<see cref="LiveGenerationBGuests{TGame}"/>): display only.</summary>
+    LiveGenerationBGuestHabits Guests { get; }
 }
 
 /// <summary>

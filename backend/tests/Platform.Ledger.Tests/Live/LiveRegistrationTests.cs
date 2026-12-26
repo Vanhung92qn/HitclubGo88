@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Board;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Relay;
 
@@ -39,12 +40,29 @@ public sealed class LiveRegistrationTests
         Assert.Throws<InvalidOperationException>(() => Register(new Dictionary<string, string?> { ["Live:Relay:Url"] = "https://source.example" }));
     }
 
+    [Fact]
+    public void The_livestream_pages_board_is_read_when_its_address_is_set_beside_the_relay_or_without_it()
+    {
+        const string Page = "https://livestream.example";
+        Assert.Equal([typeof(LiveBoardClient)], HostedOfTheLane(Register(new Dictionary<string, string?> { ["Live:Board:Url"] = Page })));
+        Assert.Contains(typeof(LiveBoardClient), HostedOfTheLane(Register(new Dictionary<string, string?>
+        {
+            ["Live:Mode"] = "Relay",
+            ["Live:Relay:Url"] = "https://source.example",
+            ["Live:Relay:Key"] = "lr_key",
+            ["Live:Board:Url"] = Page,
+        })));
+        Assert.Empty(HostedOfTheLane(Register(new Dictionary<string, string?> { ["Live:Board:Url"] = "" })));
+        Assert.Throws<InvalidOperationException>(() => Register(new Dictionary<string, string?> { ["Live:Board:Url"] = "http://livestream.example" }));
+    }
+
     // As the worker's Program.cs calls them, in its order.
     private static ServiceCollection Register(Dictionary<string, string?> values)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var services = new ServiceCollection();
         services.AddLiveRelayClient(configuration);
+        services.AddLiveBoardClient(configuration);
         services.AddLiveSunwinPopRecorder(configuration);
         return services;
     }

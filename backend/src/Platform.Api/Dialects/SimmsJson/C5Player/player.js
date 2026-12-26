@@ -14,7 +14,8 @@
   const SETTLE_MS = 3500; // a loaded page starts its player 1 s later, then connects: shown once its picture is likely there
   const LOAD_MS = 20000; // a page that never loads
   const RENEW_MS = 600000; // a picture whose connection died after its ticket did cannot come back by itself, and says nothing
-  const AGAIN_MS = 15000; // the least time between two frames the page itself asks for
+  const AGAIN_MS = 6000; // the least time between two frames the page itself asks for; doubled for each that stops soon, up to:
+  const AGAIN_MOST_MS = 60000; // a picture that played this long starts the count again
   const AWAY_MS = 20000; // hidden this long, a phone has dropped the connection
   const BOX_W = 713, BOX_H = 405; // XD _syncSoundHit
   const PICTURE = 16 / 9;
@@ -114,7 +115,8 @@
 
   const none = { frame: null, origin: "" };
   let shown = none, coming = none;
-  let asking = false, askTimer = 0, renewTimer = 0, comingTimer = 0, lastFrameAt = 0, hiddenAt = 0;
+  let asking = false, askTimer = 0, renewTimer = 0, comingTimer = 0, againTimer = 0, lastFrameAt = 0, hiddenAt = 0;
+  let stops = 0, stopped = false;
   const table = { session: "", dealer: "" };
 
   // Safari and every browser of iOS play sound only from a touch: there a page starts muted, and the bundle is told so.
@@ -162,6 +164,9 @@
 
   function mount(ticket) {
     drop(coming);
+    clearTimeout(againTimer);
+    againTimer = 0;
+    stopped = false;
     lastFrameAt = Date.now();
     // Behind a picture already playing, silent until it is shown.
     const page = new URL(ticket.url), muted = sound && !shown.frame ? "0" : "1";
@@ -217,6 +222,19 @@
     else renew();
   }
 
+  // Baccarat's two pages say their player stopped, and never start it again: a new frame, now or once the last is old enough. A stop heard in
+  // the first seconds of a picture counts too (324 has stopped at 2.7 s); a hidden page waits until it is looked at.
+  function again() {
+    stopped = true;
+    if (againTimer || document.hidden) return;
+    const played = Date.now() - lastFrameAt;
+    stops = played > AGAIN_MOST_MS ? 0 : stops + 1;
+    againTimer = setTimeout(() => {
+      againTimer = 0;
+      if (!document.hidden) renew();
+    }, Math.max(0, Math.min(AGAIN_MS * 2 ** Math.max(0, stops - 1), AGAIN_MOST_MS) - played));
+  }
+
   // ---- what the bundle and the operator's page say ------------------------------------------------------------------------------------
 
   const parse = (json) => { try { const list = JSON.parse(json); return Array.isArray(list) ? list : []; } catch { return []; } };
@@ -267,9 +285,10 @@
     if (event.source === parent && event.origin === location.origin) {
       const type = event.data && event.data.type;
       if (Object.hasOwn(said, type)) said[type](event.data);
-    } else if (shown.frame && event.source === shown.frame.contentWindow && event.origin === shown.origin
-      && event.data === "video_paused_signal" && !document.hidden && !coming.frame && Date.now() - lastFrameAt > AGAIN_MS) {
-      renew(); // Baccarat's two pages say their player stopped
+    } else if (event.data === "video_paused_signal") {
+      // The newest frame's word alone: the one behind it is about to go.
+      const newest = coming.frame ? coming : shown;
+      if (newest.frame && event.source === newest.frame.contentWindow && event.origin === newest.origin) again();
     }
   });
 
@@ -277,7 +296,7 @@
   addEventListener("online", renew);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) renew();
+    else if (stopped || hiddenAt && Date.now() - hiddenAt > AWAY_MS) renew();
   });
 
   dress($("plaque"), "session");

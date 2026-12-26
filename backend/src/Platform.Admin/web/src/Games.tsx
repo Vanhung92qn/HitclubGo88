@@ -31,9 +31,29 @@ const GAMES: Record<number, string> = {
   2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
   2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
   2303: 'Lô Đề Siêu Tốc MD5 (Hitclub/Go88)',
+  2305: 'Tài Xỉu Live (Hitclub/Go88)',
+  2306: 'Xóc Đĩa Live (Hitclub/Go88)',
   2422: 'Xì Dách (Hitclub/Go88)',
   2506: 'Aviator (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus (Hitclub/Go88)',
+}
+
+// The two whose rounds come from HITCLUB: its login lapses after about two days, and only the owner can log in again.
+const HIT_GAMES = [2305, 2306]
+const SILENT_AFTER_MS = 10 * 60 * 1000
+
+/** Why an open Live game has no round to bet on: its source has told none for a while. Empty when it has, and for any other game. */
+function sourceSilence(game: AdminGame): string {
+  const hit = HIT_GAMES.includes(game.id)
+  if (!game.open || (!hit && !game.lastDealerRoundAt)) {
+    return ''
+  }
+  const last = game.lastDealerRoundAt ? new Date(game.lastDealerRoundAt) : null
+  if (last && Date.now() - last.getTime() < SILENT_AFTER_MS) {
+    return ''
+  }
+  const since = last ? `Nguồn không có ván mới từ ${last.toLocaleString('vi-VN')}` : 'Nguồn chưa có ván nào'
+  return hit ? `${since} · cần đăng nhập lại HITCLUB` : since
 }
 
 export default function Games({ onExpired }: { onExpired: () => void }): ReactNode {
@@ -128,6 +148,7 @@ export default function Games({ onExpired }: { onExpired: () => void }): ReactNo
                       <div>
                         <div className="nm">{GAMES[game.id] ?? `Game ${game.id}`}</div>
                         <div className="id">#{game.id}</div>
+                        {sourceSilence(game) ? <div className="muted-sm" style={{ color: 'var(--danger)' }}>{sourceSilence(game)}</div> : null}
                       </div>
                     </div>
                   </td>
