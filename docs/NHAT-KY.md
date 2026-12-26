@@ -1,5 +1,53 @@
 # Nhật ký dự án
 
+## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
+
+- **Việc**: mười bốn chat dùng chung một khoá `127.0.0.1:18699` nên mỗi lượt chạy thử với client thật chờ 10–30 phút. `e2e/genb-local.mjs` giờ có ba làn, mỗi làn cổng, tên DB và khoá riêng; hai lượt
+  trên cùng một cụm PostgreSQL vẫn chờ nhau. Chi tiết: `docs/cong/go88/HOP-DONG-BAN-CA.md` mục 7.
+- **Cửa cổng của lượt chạy đọc MỌI tuyến** trong `deploy/portal/Caddyfile` (trước chỉ đọc bốn bộ đường dẫn, nên `/lode/*`, `/gwms/v1/*` của game mới trả tệp tĩnh 404 dù trên VPS chạy đúng). Game thêm
+  tuyến thì không phải sửa kịch bản. Tuyến nào không đọc được thì lượt chạy dừng ngay, không chạy thiếu.
+- **Cạm bẫy**: client chỉ chờ câu trả lời đăng nhập khoảng 5 giây. Lúc máy đang build cho nhiều chat, một lần đăng nhập mất 5,4 giây và lượt `tayduky-flow` đỏ ở bước vào sảnh; chạy lại lúc máy nhẹ
+  hơn, cùng cây, thì đạt 21/21. Đỏ ở bước đăng nhập thì xem giờ trong `api.log` trước khi tìm lỗi trong mã.
+- **Lượt 11**, `5a904c998`, LIVE Hitclub 04:26, Go88 04:29: Lô Đề truyền thống 302 trên dây đời B (V851, chat 27, công tắc còn đóng), trang admin Nhiệm vụ (V841, chat 06).
+- **Lượt 12**, `17800574c`, LIVE Hitclub 05:13, Go88 05:16: Tây Du Ký 606 (V870, chat 32; mở công tắc 05:17 ở hai cổng), hộp thông tin tài khoản và két sắt đời B (V820, chat 03), banner, chữ chạy và thu hồi thư của admin (V832,
+  chat 01).
+
+## 2026-12-27 — Tây Du Ký 606 (client 218) chơi được trên client thật ở cả hai cổng (chat 32, gói 1)
+
+- **Việc**: dựng game slot lớn Tây Du Ký đầu–cuối trên host đời B: luật thuần, migration + sổ cái, dây, REST lịch sử, ô sảnh, e2e trên hai
+  bản client thật. Mã canon **606**, không dùng lại 218 của Avenger bên Sunwin.
+- **Vì sao máy riêng** (lead chốt 27/12): cùng khung và cùng bảng trả cho ký hiệu 3–12, nhưng ba chỗ khác — FREE cũng trả dòng
+  (40/100/200), lượt miễn phí 5/6/7 (Avenger 5/10/20), và **dòng 1 là hàng giữa** (lid 0 ↔ 1 đổi chỗ). Bảng dòng lấy y
+  `AVGLinesBgController.ts:10`; bảng trả lấy y ảnh trợ giúp của client, chỉ trọng số cuộn là của ta.
+- **Tệp chính**: `Games.Slots/TayDuKy/TayDuKyMachine.cs` · `Platform.GameHost/Games/Slots/TayDuKy/TayDuKyWire.cs` ·
+  `Platform.Infrastructure/Persistence/Sql/V870_tayduky.sql` (+ migration `20261228070000_TayDuKy`) · `SimmsJsonRest.{History,Boards,BigSlotHistory}.cs` ·
+  `Lobby/hitclub.capturedLobby.json` · `e2e/genb-tayduky-flow.mjs` (pha `tayduky-flow`). Hợp đồng: `docs/cong/go88/HOP-DONG-SLOT-LON.md` §4.1, §4.2.
+- **RTP**: tính đúng từ luật **94,567 %** cả phần góp hũ (dòng 91,855 %; vòng thưởng 0,956 %, mở 1/111,3 lượt; hũ 1,756 %, nổ 1/86.300).
+  Mô phỏng 1.000.000 lượt có mầm: 94,157 % (± 0,584 %). Trong dải 94–95 % lead giao.
+- **Ba chỗ dây phải đúng, nếu không client ném lỗi**: 1300 **phải mang `Js` ba dòng** (màn chọn phòng đọc `t[0..2].J` không kiểm) ⇒ thêm tham
+  số `jackpots` cho `SimmsJsonBigSlotFrames.Subscribed`; `lss` luôn là mảng; 1302 **mang thêm `b`** (cược dòng) để client ghi số lượt miễn phí
+  vào đúng phòng.
+- **Không có X2**: máy không mở cửa đánh đôi (scene không có thành phần X2; trả lời 1306/1309 là ném lỗi trong trang). Đo ở e2e: nút X2 không
+  bao giờ bật.
+- **Vòng thưởng ba vật chỉ là hình**: tiền đã nằm trong `mX` của 1302, một giao dịch sổ cái như mọi lượt slot. `StoneBonus.doubleFrom` đổi
+  thành `int?` để khai "vòng này không bao giờ nhân đôi" (Avenger vẫn truyền `5`).
+- **Ô sảnh Hitclub**: `vgs_218` đổi `type` `"Ktek"` → `"Mini"` trong tệp bắt (Go88 vốn đã `"Mini"`), `cayHu` giữ `false` — chỉ `"Mini"` mới đợi
+  socket mini mở rồi mới vào cảnh. sha256 ghim đổi theo; một dòng mới ở bảng "Ô sửa cho hợp game của ta" (`THIET-KE-SANH-DOI-B.md` §2), và hai
+  ô sha256 của bảng tệp bắt được chỉnh lại cho khớp tệp (đã lệch từ các gói trước).
+- **e2e** (`tayduky-flow`, tám bước): Go88 `b29a73f3` 21/21 PASS, Hitclub `d92db989` 21/21 PASS, `reconcile` sạch cả hai lượt. Bắt được ba lỗi
+  của chính kịch bản trước khi xanh: `bigWinAminNode` mờ hẳn nhưng không bao giờ `active = false`; ra khỏi game là **hai** nút back (thanh đầu
+  mở lại màn chọn phòng, màn chọn phòng mới rời game); `lbChiTiet` của dòng lịch sử giữ chữ mặc định của prefab khi dòng không có nhãn, nên
+  phải đọc kèm `node.active`.
+- **Cạm bẫy**: nhấn ô sảnh khi cảnh cũ vừa huỷ ⇒ `EventHandler` gọi vào component chết ("reading 'onClickIConGame' of null"); phép `seen` của
+  kịch bản nay đòi đi được tới **cảnh đang chạy**, không chỉ tới gốc.
+- **Tật có sẵn của client, không thuộc game này — JP1**: `JackpotsNode.onUpdateJackPotMini` đọc `t[204].length` không kiểm, nên khung hũ sảnh
+  **không có dòng Thần Tài** làm nó ném lỗi và vòng cập nhật nhãn hũ sảnh không chạy. **Vá JP** (`7aa7b1547`, Hitclub `6121d0047`) đã ở trong
+  mã nguồn client nhưng **chưa có trong bản build nào**. e2e miễn hẹp theo đúng khuôn LD1 (khoá theo cổng + commit + bảng sha256, và chỉ khi
+  lỗi tới đủ bộ: không khung nào mang dòng 204); bản build nào mang Vá JP thì bỏ miễn trừ.
+- **Công tắc 606 vào CLOSED**: lead mở bằng `game-switch 606 open` lúc deploy.
+- **Kiểm**: `Games.Slots.Tests` 256/256 · `LiveMigrationTests` 16/16 (PG thật, V870 chạy được) · `SocketGatewayTests` lọc `tay_du_ky` 2/2 và
+  `than_tai` 6/6 · `SlotWireTableTests` 4/4 · `Composition` 4/4 · `Platform.Api.Tests` 184/184 · `Platform.Architecture.Tests` 120/120.
+
 ## 2026-12-27 — Hai lượt deploy trong đêm của đợt 4, và bỏ danh sách migration gõ tay trong bài kiểm (lead)
 
 - **Lượt 9**, `2edf1d563`, LIVE Hitclub 03:06, Go88 03:09: mùa và link của sảnh (V830), bấm banner thì đi đâu (V831, chat 01), chi tiết ván trong lịch sử mọi game (chat 06), ba dòng bảng hũ mở

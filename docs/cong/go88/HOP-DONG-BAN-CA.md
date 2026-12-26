@@ -471,11 +471,16 @@ E2E_CLIENT_ROOT=C:/Hitclubgo88/Client/_build/hitclub-1512/web-mobile E2E_ARTIFAC
 E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… node e2e/genb-local.mjs
 ```
 
-Mỗi máy chạy một lượt `genb-local` một lúc: cổng 18700–18706, tên DB và container `genb-fish-*` đều cố định (khoá cổng, 15/12).
-- Lượt chạy giữ khoá `127.0.0.1:18699` từ trước khi đụng DB tới khi tiến trình node kết thúc. Với `E2E_KEEP=1`, khoá ở lại cùng host.
-- Khoá bận ⇒ lượt in `waiting for another e2e run …` và chờ, thăm dò 10 s một lần, tối đa `E2E_PORT_WAIT_MIN` phút (mặc định 30).
+Mỗi máy chạy được ba lượt `genb-local` cùng lúc (27/12; trước đó một lượt), mỗi lượt một **làn**: làn 1 cổng 18700–18706, làn 2 cổng
+18710–18716, làn 3 cổng 18720–18726, mỗi làn một tên DB (`genb_<cổng>_e2e`, `…_2`, `…_3`).
+- Lượt chạy giữ khoá của làn (`127.0.0.1:18699`, `18709`, `18719`) từ trước khi đụng DB tới khi tiến trình node kết thúc. Với
+  `E2E_KEEP=1`, khoá ở lại cùng host.
+- Pha Bắn Cá (`fish`, `fish4`) chỉ chạy ở làn 1, vì container `genb-fish-*` có tên cố định. Các pha khác lấy làn 2, 3 trước.
+- Hai lượt không bao giờ dùng chung một cụm PostgreSQL (khoá riêng theo cổng của cụm): cùng `migrate` là `XX000`, và một gamehost đã giữ
+  khoảng 55 trong 100 kết nối của cụm thử. Muốn chạy song song thì mỗi chat dùng cụm của mình.
+- Hết làn hoặc cụm đang bận ⇒ lượt in `waiting, …` và chờ, thăm dò 10 s một lần, tối đa `E2E_PORT_WAIT_MIN` phút (mặc định 30).
   Hết trần ⇒ `FAIL E2E_PORT_WAIT`, mã 75.
-- Có khoá mà một cổng 18700–18706 vẫn bị giữ (đã chờ 15 s) ⇒ `FAIL E2E_PORTS_LEFT`, mã 76. Thường là container `genb-fish-*` của một
+- Có làn mà một cổng của làn vẫn bị giữ (đã chờ 15 s) ⇒ `FAIL E2E_PORTS_LEFT`, mã 76. Thường là container `genb-fish-*` của một
   lượt đã chết, hoặc một lượt chạy bản chưa có khoá.
 - Cả hai lỗi đều xảy ra trước khi khởi động thứ gì. Chi tiết ở chú thích đầu `e2e/genb-local.mjs`.
 
