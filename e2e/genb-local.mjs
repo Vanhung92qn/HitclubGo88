@@ -51,6 +51,9 @@
 //                       docs/cong/go88/HOP-DONG-BAT-MON.md, step B8): the hosts run with its jackpot on (Jackpot:Games:601:Enabled), the
 //                       script opens 601's switch on this run's own database by the worker's game-switch and closes it again, and the
 //                       run's own admin host sets the round's result by its API (no SPA);
+//                       batmon-flow is genb-batmon-flow.mjs (a browser: Bát Môn through the client's own scene — the lobby tile's jackpot
+//                       label, the guests' stakes, count and chat, its seven popups): the jackpot on as for batmon-wire, the guests and
+//                       their chat too, 800 names made by the worker's create-crowd before the hosts start;
 //                       tamhoa-wire is genb-tamhoa-wire.mjs (no browser: a round of Tam Hoa 602, the client's vgmn_89 —
 //                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
 //                       switch opened and closed again by the script, the round's result set by the run's own admin host);
@@ -123,7 +126,7 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
+  'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs',
 };
@@ -171,6 +174,8 @@ if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
 // Bát Môn 601 (V750 brings its switch in closed): its script opens the switch on the run's database and closes it again; the hosts run
 // with its jackpot on, so its lobby row, its pool and its 6006's tJpV are on the wire.
 const BATMON = phases.includes('batmon-wire');
+// The same table with its guests on (HOP-DONG-BAT-MON.md §8.5), seen in a browser.
+const BATMON_FLOW = phases.includes('batmon-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
@@ -346,7 +351,10 @@ const common = {
   TaiXiu__Bots__ChatEnabled: 'false',
   // Tài Xỉu MD5's phases wait for whole rounds: 20 s of bets instead of 50.
   ...(phases.some((p) => p.startsWith('txmd5')) ? { TaiXiu__Md5__BettingSeconds: '20' } : {}),
-  ...(BATMON ? { Jackpot__Games__601__Enabled: 'true' } : {}),
+  ...(BATMON || BATMON_FLOW ? { Jackpot__Games__601__Enabled: 'true' } : {}),
+  ...(BATMON_FLOW ? {
+    BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
+  } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
@@ -461,6 +469,13 @@ if (BOTS_PHASE) {
   const counted = bots.status === 0 ? sql(DATABASE, 'SELECT count(*) FROM identity.player WHERE kind = 2') : '';
   console.log(`${bots.status === 0 && counted === String(CARD_BOTS) ? 'ok  ' : 'FAIL'} create-bots ${CARD_BOTS}: ${counted || '-'} bots on the run's database ${(bots.stdout ?? '').trim().slice(0, 200)}`);
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
+}
+
+if (BATMON_FLOW) {
+  // Every name of Crowd__Reserve above: the game's guests are drawn from them, read by the game host as it starts.
+  const names = worker('create-crowd', '800');
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd 800 ${(names.stdout ?? '').trim().slice(0, 200)}`);
+  if (names.status !== 0) process.exit(1);
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
@@ -698,6 +713,7 @@ for (const phase of code === 0 ? phases : []) {
       'xocdia-wire': `---- ${portal}: a round of Xóc Đĩa 2009 (gid 9) at a house room without a browser, its result set by the run's admin`,
       'xocdia-measure': `---- ${portal}: Xóc Đĩa 2009 measured in a browser (tile → list → room), Bầu Cua 2012 beside it`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
+      'batmon-flow': `---- ${portal}: Bát Môn 601 through the page, its guests on`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
     }[phase]
