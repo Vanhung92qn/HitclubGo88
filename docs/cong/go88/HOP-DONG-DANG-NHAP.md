@@ -269,8 +269,9 @@ mục 2.1):
   có sẵn trong client không phục vụ: bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
   `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
-  `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
-  HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
+  `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Thiếu `deleteLSCConfig`
+  thì mặc định của client (`T607/RMCDeleteLSCConfig.ts:4-11`) không có `url`, và cả hai cổng gọi `GET /undefined` ở lần vào sảnh đầu
+  (`T589/LobbyViewController.ts:974`) ⇒ 404, nhánh lỗi. Vá U-1 (26/12, gói Y): địa chỉ thiếu thì client không gửi gì, chỉ chạy nhánh lỗi. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
 `voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có

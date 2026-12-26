@@ -238,8 +238,7 @@ trả `rows.rates`, LRH:117-119) ⇒ không phục vụ.
 
 - Thân `{rows[], attrs: {last_page, total}}`; client tải **mọi trang** nối tiếp (SLL:58-69).
 - Mỗi dòng (TLL:34-48): `id`, `date` (chuỗi hiển thị), `city.name`, `category.name`, `numbers` (chuỗi hiển thị), `amount`, `amount_one`
-  (xu), `status`: 0 "Đang chờ", 1 "Thắng" (kèm `amount_win`), 2 "Thua".
-- Không có trạng thái cho vé **hoàn tiền** (mục 11, L6).
+  (xu), `status`: 0 "Đang chờ", 1 "Thắng" (kèm `amount_win`), 2 "Thua", 3 "Hoàn tiền" (kỳ huỷ; client hiện `amount`; có từ vá L6, gói Y).
 
 ## 4. Lô Đề: Nuôi số
 
@@ -478,7 +477,7 @@ socket chat riêng như Sunwin.
 | L3 | Nuôi số: HTTP lỗi ⇒ `onLoadErr`, callback không chạy ⇒ nút "Đặt cược" khoá tới khi đóng popup; Lô Đề còn bỏ các miền chưa gửi | NSX:78-87, LRH:211-224; NSXS:68-74, SRH:171-184 | server trả 200 + `failed` cho lỗi từng vé; vá client cho đường lỗi đi tiếp: đã phát hành 26/12 |
 | L4 | Gõ **tổng** tiền: client suy tiền mỗi con rồi làm tròn 2 số lẻ nhưng giữ tổng đã gõ ⇒ `amount ≠ amount_one × pay_number × n` (vd tổng 100 K, `pay_number` 27 ⇒ 3,7 K × 27 = 99,9 K) | LC:1160-1190; SC:1194-1215 | server từ chối ở bước xem trước (Lô Đề); vá client tính lại tổng, cả hai game: đã vá 26/12, gói Y |
 | L5 | Siêu Tốc không bao giờ gửi 1305 ⇒ không có lịch sử chat, không nhận chat của người khác [SUY: tuỳ server có đẩy không cần đăng ký] | SCH:21-25, 52-56 không ai gọi | vá client gọi đăng ký / huỷ như Lô Đề (LC:412, 1397): CHƯA, server chưa có `numberGameChatPlugin` / `lodeChatPlugin` (mục 14 việc 7) |
-| L6 | Vé hoàn tiền không có trạng thái: Lô Đề chỉ 0/1/2 (TLL:35-48), Siêu Tốc chỉ RUNNING/WIN/LOSE (SC:1342-1362; TLS:51-65) | — | câu hỏi 6 |
+| L6 | Vé hoàn tiền không có trạng thái: Lô Đề chỉ 0/1/2 (TLL:35-48), Siêu Tốc chỉ RUNNING/WIN/LOSE (SC:1342-1362; TLS:51-65) | — | chủ duyệt 26/12: nhãn "Hoàn tiền", đã vá, gói Y. Server gửi sẵn `3` (302) và `"REFUND"` (2303) |
 | L7 | Thống kê Lô Đề chọn 50 / 100 kỳ gọi `city_id` 1 cố định thay vì đài đang xem | LC:1789 | vá client dùng đài đang chọn: đã vá 26/12, gói Y |
 | L8 | `isIgnoreShowResult` so **số thứ tự trong ngày** của kỳ: đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau không hiện xổ (vẫn có kết quả ở tab) | SC:3671-3676, 3512 | vá client so cả mã kỳ (câu hỏi 7): đã phát hành 26/12 |
 | L9 | Popup kết quả Siêu Tốc chỉ tải trang 1 | SKQ:116-117 | server trả `last = 1` (mục 5.6) |
@@ -532,7 +531,7 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
 Client (ghi `VA-CLIENT.md` của cổng; vá ở nguồn, build lại):
 - L1 (`Math.round`), L2 (`toFixed(2)`), L3 (đường lỗi Nuôi số đi tiếp), L4 (tính lại tổng), L5 (đăng ký chat Siêu Tốc), L7 (đài thống kê),
   L8 (so mã kỳ) — kỹ thuật, người chơi không thấy khác. L1, L3, L8 đã phát hành 26/12; L2, L4, L7 ở gói Y; L5 chờ server;
-- L6: chờ câu hỏi 6 (người chơi thấy).
+- L6: chủ duyệt nhãn "Hoàn tiền" 26/12; vá ở gói Y.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST ở mục 3, 5 và mỗi khung 100 / 200 / 201 / 202, chat 1105 / 1111 / 1112 / 1305 /
 1311, ở cả Go88 và Hitclub.
@@ -555,6 +554,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
 5. **Chat Siêu Tốc (L5).** Vá client đăng ký 1305 / huỷ 1306 (đề xuất), hay server tự đăng ký phiên mini của người đang nối socket Siêu Tốc?
 6. **Vé hoàn tiền (L6).** Hai client không có nhãn. A: vá client thêm nhãn "Hoàn tiền" (người chơi thấy ⇒ chủ duyệt). B: trả trạng thái
    lạ, dòng hiện không nhãn [SUY]. Hoàn tiền chỉ xảy ra khi huỷ kỳ (lỗi không sửa được hay admin ra lệnh).
+   → **Chủ chốt A** (26/12): nhãn "Hoàn tiền", số tiền trả lại màu trắng, không dấu. Vá ở gói Y.
 7. **L8.** Vá nhỏ, đề xuất làm cùng L1–L7. Đồng ý?
 8. **`time_release` = giờ chốt** (16:00 / 17:00 / 18:00) và cửa sổ 6 ngày tính theo ngày xổ (không phải theo `from_date` của Nuôi số):
    đúng ý lead?
