@@ -46,13 +46,15 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby).
+    /// banners and remote tile icon (the real-like lobby); and the profile popup's update-info (chat 03 of the fourth round).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
-        "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
+        "POST /api/user/update-info",
+        "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
+        "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}", "GET /live/c5/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
@@ -170,6 +172,8 @@ public sealed class GenerationBRestTests
                 "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "pay.urls.postSafeTransfer: (absent) -> \"https://lab.example/api/pay/safe-transfer\"",
+                "pay.urls.postVerifyDeviceWithdraw: (absent) -> \"https://lab.example/api/pay/verify-device-withdraw\"",
                 "popupEventConfig.lsEvents: (absent) -> []",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
                 "quest.count: (absent) -> \"https://lab.example/api/quest/count\"",
@@ -180,7 +184,9 @@ public sealed class GenerationBRestTests
                 "server_vg.mini_game.isSubProtocol: false -> true",
                 "themeConfig.themeType: (absent) -> 3",
                 "urlKeno: (absent) -> \"https://lab.example/keno/\"",
+                "user.auth_changepw_url2: (absent) -> \"https://lab.example/api/user/auth\"",
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
+                "user.update_info_url: (absent) -> \"https://lab.example/api/user/update-info\"",
                 "voltaConfig.urlGetLivestream: (absent) -> \"/streaming/get-live-link/@event-id?brand=@brand-id\"",
                 "voltaConfig.urlWebSocket: (absent) -> \"?clientId=@client-id" + EscapedAmpersand + "token=@token-id\"",
                 "warningPhishing.active: (absent) -> false",

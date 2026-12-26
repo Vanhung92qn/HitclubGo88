@@ -198,6 +198,15 @@ public static class IdentityMessages
     /// <summary>Public sign-up is closed (the sandbox is private to the owner). Shown as a toast (status 1).</summary>
     public const string RegistrationClosed = "Đăng ký hiện đang tạm đóng.";
 
+    /// <summary>A socket LogIn's answer: the person set a new password itself, in another tab (V820).</summary>
+    public const string PasswordWasChanged = "Mật khẩu đã được đổi. Vui lòng đăng nhập lại.";
+
+    /// <summary>update-info with a password that is not the one stored: told apart from a weak new one, so the person knows which box is wrong.</summary>
+    public const string WrongCurrentPassword = "Mật khẩu hiện tại không đúng.";
+
+    /// <summary>update-info with the new password equal to the old one: nothing would change, and the other tabs would be signed out for nothing.</summary>
+    public const string PasswordUnchanged = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+
     /// <summary>What a socket LogIn refused for this reason tells the player (docs/THIET-KE-P4.md §4.5.2, D3).</summary>
     public static string WhyLoginEnded(LoginEnd end) => end switch
     {
@@ -207,6 +216,7 @@ public static class IdentityMessages
         LoginEnd.Locked => AccountLocked,
         LoginEnd.AdminEnded => AdminEnded,
         LoginEnd.Maintenance => MaintenanceEnded,
+        LoginEnd.PasswordChanged => PasswordWasChanged,
         _ => SessionEnded,
     };
 }

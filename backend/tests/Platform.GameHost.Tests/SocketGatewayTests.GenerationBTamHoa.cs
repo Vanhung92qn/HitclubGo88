@@ -280,7 +280,7 @@ public sealed partial class SocketGatewayTests
 
         await using var late = ActivatorUtilities.CreateInstance<TamHoaNarrator>(host.Services);
         await late.StartAsync(Ct);
-        var watcher = late.Watch(player.PlayerId, "tamhoashow12", new InlineZone());
+        var watcher = late.Watch(player.PlayerId, "tamhoashow12", null, new InlineZone());
         SocketConnection.Outgoing[]? table = null;
         await UntilAsync(async () => (table = await late.TableAsync(watcher, WebSocketMessageType.Text, Ct)) is null ? null : "told", TimeSpan.FromSeconds(15));
 

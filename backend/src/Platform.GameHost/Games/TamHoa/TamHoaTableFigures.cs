@@ -19,9 +19,10 @@ internal interface ITamHoaTableFigures
 
     /// <summary>
     /// Everyone at the table, the richest first: <paramref name="watching"/> — the players whose zones watch the game here, by id, with their
-    /// display names — and whoever else the table shows.
+    /// display names and the avatars they picked — and whoever else the table shows.
     /// </summary>
-    Task<IReadOnlyList<TamHoaPlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TamHoaPlayer>> ReadPlayersAsync(
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken);
 }
 
 /// <summary>The table as the database and this host's zones have it: real players only (contract §6.3: no crowd shown now).</summary>
@@ -29,12 +30,13 @@ internal sealed class TamHoaRealTableFigures(ITamHoaRoundStore store, BalanceRea
 {
     public Task<TamHoaTable> ReadTableAsync(long roundId, CancellationToken cancellationToken) => store.ReadTableAsync(roundId, cancellationToken);
 
-    public async Task<IReadOnlyList<TamHoaPlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TamHoaPlayer>> ReadPlayersAsync(
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         long[] ids = [.. watching.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
-        return [.. ids.Select((playerId, i) => (Player: new TamHoaPlayer(watching[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)), playerId))
+        return [.. ids.Select((playerId, i) => (Player: new TamHoaPlayer(watching[playerId].Name, golds[i].Gold, AvatarNames.IdFor(playerId, watching[playerId].Avatar)), playerId))
             .OrderByDescending(entry => entry.Player.Gold).ThenBy(entry => entry.playerId).Select(entry => entry.Player)];
     }
 }

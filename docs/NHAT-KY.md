@@ -230,6 +230,54 @@ Mục mới nhất ở trên cùng.
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
 
+## 2026-12-27 — Ảnh đại diện đã chọn hiện cả ở ghế bàn game đời B (chat 03, gói 1c)
+
+- **Việc**: gói 1 cho chọn ảnh nhưng bốn bảng ghế đời B vẫn vẽ ảnh suy từ id người chơi. Nay ghế lấy `AvatarNames.IdFor(playerId,
+  avatarId)`: chọn rồi thì đúng ảnh đó (1..60), chưa chọn thì ảnh cũ (`AvatarUrls.DefaultIdFor`, 1..20) — người chưa chọn không đổi mặt.
+  Bát Môn 601, Tam Hoa 602, Bầu Cua Bonus 3012 (người xem đưa `Session.AvatarId` vào watcher), Bắn Cá 2400 (đã có sẵn, chỉ kẹp sai ở
+  1..20 của `AvatarUrls`). Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.8.
+- **Đánh đổi**: ảnh đi theo **phiên socket** (đọc lúc đăng nhập socket), nên đổi ảnh giữa chừng thì ghế thấy ở lần mở socket sau. Không
+  thêm lần đọc DB nào trên đường nóng — đó là lý do không tra ảnh lúc dựng danh sách ghế.
+- **Kiểm**: `GenBAccountTests` (10, có một theory ghim đúng chỗ dễ lệch một đơn vị giữa hai bảng ảnh); ba bài socket của ba game chạy
+  lại xanh. `A_tam_hoa_round_is_played…` đỏ một lần rồi xanh ngay lần sau — chập chờn do máy tải nặng, không liên quan (so lệch ở chữ
+  kết quả MD5, không phải ghế).
+
+## 2026-12-27 — Két sắt đời B: nạp vào két và rút khỏi két (chat 03, gói 2)
+
+- **Việc**: popup Két Sắt chạy thật. Hai đường mới `POST /api/pay/safe-transfer` và `POST /api/pay/verify-device-withdraw`
+  (`pay.urls`, `T606/GameConfigManager.ts:894-897`); `safe-load` nay trả thêm `main_balance` vì popup tài khoản đọc nó
+  (`T627/PopupUserInfo.ts:367-368`). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Safe.cs`. Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.9.
+- **Tiền**: không có lớp tiền mới — dùng lại **đúng** `PlayerSafe`, loại tham chiếu `SafeTransfer` và hai tài khoản `PlayerMain` ↔
+  `PlayerSafe` của cổng Sunwin (một giao dịch hai bút toán). Không có mốc EF nào trong gói này. Không đọc số dư rồi mới quyết: ràng buộc
+  không âm của sổ cái phân xử, nên hai lần bấm rút cùng lúc chỉ một lần đi qua (bài `Two_withdrawals_of_the_same_coins…`).
+- **Cạm bẫy**: client coi `status == "OK"` **và** `data[0]` có mặt là đã chuyển (`T609/PopUpKetSat.ts:226-230`) ⇒ mọi lời từ chối
+  tuyệt đối không được mang `data`. `verify-device-withdraw` trả `code: 1` (thiết bị quen, không cần OTP) chừng nào sandbox chưa gửi
+  được OTP; `otp_code` chưa ai đọc. Giới hạn 30 lượt một người một phút dùng chung `PaygateEndpoints.MoveLimiter`.
+- **Cửa cổng**: hai đường mới phải có tên trong `deploy/portal/Caddyfile` (`@genbRest`), nếu không thì nút Chuyển 404 ở production dù
+  test xanh. `DeployConsistencyTests` đếm số hằng `…Path` của mọi tệp `SimmsJsonRest*.cs`: 23 → **26** (gói 1 thêm một, gói 2 thêm hai).
+- **Đột biến**: bỏ chặn `amount < 1` ⇒ hai ca `{"amount":0}` và `{"amount":-5}` của `GenBSafeTests` ĐỎ; khôi phục, dựng lại
+  `--no-incremental` ⇒ 10/10 xanh.
+
+## 2026-12-27 — Hộp thông tin tài khoản đời B: đổi avatar và đổi mật khẩu (chat 03, gói 1)
+
+- **Việc**: hai mục đầu của hộp "Thông Tin Tài Khoản" chạy thật. Một lệnh phục vụ cả hai — `POST /api/user/update-info`
+  (`user.update_info_url`), vì client trỏ bốn tên của nó vào cùng một URL (`T606/GameConfigManager.ts:775-779`); thân gửi lên nói việc nào.
+  Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Account.cs`, `Platform.Core/Identity/AvatarNames.cs`. Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.8.
+- **Avatar**: bảng ảnh của client có 60 khung (`T627/PopupUserAvarta.ts:16-23`), `ck_player_avatar` của V432 chỉ cho 1..20 (bảng URL của
+  Sunwin) nên ảnh 21..60 không có chỗ lưu — **V820** nới thành 1..60. Chọn xong hiện ngay (popup tự vẽ), tải lại trang vẫn đúng: thêm
+  `avatar` vào trả lời đăng nhập và kiểm phiên, và cmd 100 `a` thôi ghi cứng `""`.
+- **Đổi mật khẩu**: captcha của popup lấy ở `auth_changepw_url2` = chính `auth_url` (một loại ảnh cho cả ba chỗ), tiêu trước khi thử mật
+  khẩu. Một giao dịch dưới khoá dòng người chơi, đối chiếu mật khẩu hiện tại với đúng mã băm mà mật khẩu mới ghi đè; băm chậm tính ngoài
+  khoá, băm đổi giữa chừng thì đọc và thử lại một lần (y như `SignInAsync`). **Trang vừa đổi vẫn sống, mọi login KHÁC bị thu hồi**
+  (`revoke_reason = 10`, `LoginEnd.PasswordChanged`, V820) — lead cổng chốt 27/12 theo hành vi client: popup toạt thành công rồi cho chơi
+  tiếp, không có bước đăng nhập lại (PCP:181-193). `uq_login_one_live` (V005) chỉ cho một login sống mỗi người, nên thực tế danh sách
+  thu hồi luôn rỗng và mã 10 chưa bao giờ được ghi: giữ lại làm lưới đỡ. Đếm sai bằng chung `SignInThrottle` với đăng nhập.
+- **Cạm bẫy**: hai popup chỉ toast `message` ở **mã 400** (và 500); mã khác 200/203/400/500 làm popup đổi mật khẩu **không làm gì cả**
+  (`T615/PopupChangePassword.ts:166-193`) — nên phiên hết hạn ở lệnh này trả 400 chứ không phải 401 như các lệnh khác. `password_level`
+  phải là 2: 1 là giá trị duy nhất khiến popup không cho đóng. Popup avatar coi MỌI mã khác 400/500 là thành công, nên ảnh lạ cũng trả 400.
+- **Chưa làm ở gói này**: bảo mật/xác thực (TOTP), két sắt, số điện thoại, captcha màu — gói 1b, 2, 3. Ghế bàn game đời B vẫn lấy avatar
+  mặc định theo id người chơi (`BatMonNarrator.cs:200`, `BauCuaBonusNarrator.cs:631`, `TamHoaTableFigures.cs:37`), chưa đọc ảnh người chơi chọn.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini

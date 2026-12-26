@@ -57,11 +57,23 @@ public interface IIdentityService
     Task<Session?> AuthenticateAccessTokenAsync(string accessToken, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Sets <paramref name="playerId"/>'s chosen avatar (1..<see cref="AvatarUrls.Count"/>: updateAvatar). Returns whether the player exists;
-    /// the next cmd 100 of its logins carries the new avatar. The constraint rejects an id out of range (the Api checks it first). The real
-    /// service writes it; a test double inherits this no-op (no player changed).
+    /// Sets <paramref name="playerId"/>'s chosen avatar (1..<see cref="AvatarUrls.Count"/> on Sunwin's wire, 1..<see cref="AvatarNames.Count"/>
+    /// on the generation-B one: updateAvatar, and the profile popup's picker). Returns whether the player exists; the next cmd 100 of its
+    /// logins carries the new avatar. The constraint rejects an id out of range (the Api checks it first). The real service writes it; a test
+    /// double inherits this no-op (no player changed).
     /// </summary>
     Task<bool> SetAvatarAsync(long playerId, short avatarId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+    /// <summary>
+    /// Changes a person's own password (the generation-B profile popup, docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.8): the current password
+    /// is verified against the row the new hash is written under, in ONE transaction, and every OTHER login of that person is revoked
+    /// (<see cref="LoginEnd.PasswordChanged"/>) — <paramref name="keptLoginId"/>, the caller's own, lives on, so the popup stays signed in.
+    /// The hosts are told after COMMIT, as a sign-in's replacements are. A test double inherits a refusal.
+    /// </summary>
+    /// <param name="keptLoginId">The login asking: not revoked. Null revokes every login of the player.</param>
+    Task<IdentityResult<PasswordChanged>> ChangePasswordAsync(
+        long playerId, long? keptLoginId, string currentPassword, string newPassword, CancellationToken cancellationToken) =>
+        Task.FromResult(IdentityResult.Fail<PasswordChanged>(IdentityFailure.Busy, IdentityMessages.Busy));
 
     /// <summary>
     /// Keeps <paramref name="email"/> (already in <see cref="EmailAddresses.Normalize"/>'s form) as <paramref name="playerId"/>'s address,
@@ -164,6 +176,12 @@ public enum LoginEnd : short
     /// person not on the pass list.
     /// </summary>
     Maintenance = 9,
+
+    /// <summary>
+    /// Revoked because the person set a new password itself (V820, the generation-B profile popup): every login of that person, the one
+    /// that changed it among them — a session copied from it is the same login, and must stop working too.
+    /// </summary>
+    PasswordChanged = 10,
 }
 
 /// <summary>Lifetimes of a login and its credentials. Contract and reasons: docs/HOP-DONG-DANG-NHAP.md.</summary>
@@ -204,13 +222,27 @@ public sealed record SignupRequest(string Username, string Password, string Disp
 /// <summary>The four credentials of a login reply, as the client stores them (LoginPopup.ts:436-451).</summary>
 public sealed record LoginTokens(string AccessToken, string RefreshToken, string Signature, string WsToken);
 
-public sealed record SignedIn(long PlayerId, string Username, string DisplayName, LoginTokens Tokens);
+public sealed record SignedIn(long PlayerId, string Username, string DisplayName, LoginTokens Tokens)
+{
+    /// <summary>The avatar the player chose (1..<see cref="AvatarNames.Count"/>), or null for none — the generation-B login reply's <c>avatar</c>.</summary>
+    public short? AvatarId { get; init; }
+}
+
+/// <summary>
+/// A password changed by its own holder (<see cref="IIdentityService.ChangePasswordAsync"/>): the logins it revoked — every OTHER login
+/// of the player, never the one that asked. The service publishes the <c>login.ended</c> after COMMIT; the list is what a test reads.
+/// </summary>
+public sealed record PasswordChanged(IReadOnlyList<long> EndedLogins);
 
 /// <summary>
 /// A gen-B session that verified (<see cref="IIdentityService.VerifySessionAsync"/>): the session token as it came, the new socket
 /// signature (the client's <c>token</c>) and the login's handle (<c>token2</c>).
 /// </summary>
-public sealed record VerifiedSession(long PlayerId, string Username, string DisplayName, string SessionToken, string Signature, string WsToken);
+public sealed record VerifiedSession(long PlayerId, string Username, string DisplayName, string SessionToken, string Signature, string WsToken)
+{
+    /// <summary>The avatar the player chose (1..<see cref="AvatarNames.Count"/>), or null for none — the session check's <c>avatar</c>.</summary>
+    public short? AvatarId { get; init; }
+}
 
 /// <summary>An authenticated caller: the player, and the login its credential belongs to.</summary>
 public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName)

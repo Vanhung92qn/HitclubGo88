@@ -28,10 +28,10 @@ internal sealed class BanCaHaiThanWire : IBanCaWire
     };
 
     /// <summary>
-    /// "Avatar{n−1}" of the player's avatar id n (<see cref="AvatarUrls.IdFor"/>: the one it chose, 1..20, else the default its id gives —
-    /// the index of every other game's "avatar_NN"); an id the atlas does not hold, "Avatar0" (§2.1).
+    /// "Avatar{n−1}" of the player's avatar id n (<see cref="AvatarNames.IdFor"/>: the one it picked in the profile popup, 1..60, else
+    /// the default its id gives); an id the atlas does not hold, "Avatar0" (§2.1).
     /// </summary>
-    public string AvatarOf(long playerId, short? avatarId) => BanCaHaiThanFrames.Avatar(AvatarUrls.IdFor(playerId, avatarId));
+    public string AvatarOf(long playerId, short? avatarId) => BanCaHaiThanFrames.Avatar(AvatarNames.IdFor(playerId, avatarId));
 
     /// <summary>1007 <c>{am}</c>: the dragon's jackpot (room 3) — the gods' two are 1012's (§2.2).</summary>
     public JsonObject LobbyJackpots(IReadOnlyDictionary<RoomKind, long> amounts) =>

@@ -89,10 +89,10 @@ internal sealed partial class TamHoaNarrator(
     public int Watching => _watchers.Count;
 
     /// <summary>Work loop of the zone's socket, its 11000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public TamHoaWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public TamHoaWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new TamHoaWatcher(this, zone, playerId, displayName);
+        var watcher = new TamHoaWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -170,12 +170,12 @@ internal sealed partial class TamHoaNarrator(
     /// table's figures have them; <paramref name="size"/> the client's <c>pS</c>, at most <see cref="TamHoaWire.MostPerPage"/>.
     /// </summary>
     public async Task<(int Count, IReadOnlyList<TamHoaPlayer> Page)> PlayersAsync(
-        long askerId, string askerName, int page, int size, CancellationToken cancellationToken)
+        long askerId, string askerName, short? askerAvatar, int page, int size, CancellationToken cancellationToken)
     {
-        var watching = new Dictionary<long, string> { [askerId] = askerName };
+        var watching = new Dictionary<long, (string Name, short? Avatar)> { [askerId] = (askerName, askerAvatar) };
         foreach (var watcher in _watchers.Keys)
         {
-            watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            watching.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         var all = await figures.ReadPlayersAsync(watching, cancellationToken);

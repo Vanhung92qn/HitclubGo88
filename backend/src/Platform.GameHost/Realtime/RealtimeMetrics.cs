@@ -243,6 +243,7 @@ internal sealed class RealtimeMetrics : IDisposable
         LoginEnd.Idle => "idle",
         LoginEnd.AdminEnded => "admin-ended",
         LoginEnd.Maintenance => "maintenance",
+        LoginEnd.PasswordChanged => "password-changed",
         _ => "unknown",
     };
 
