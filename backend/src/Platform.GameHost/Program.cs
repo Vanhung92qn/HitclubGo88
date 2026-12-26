@@ -1,3 +1,4 @@
+using Platform.GameHost;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.Bots;
@@ -74,5 +75,9 @@ app.UsePlatformForwardedHeaders();
 app.MapPlatformHealth();
 app.MapModules(modules);
 
+// Where the process is this host's own: a test's runs many hosts, and is never ended for one of them.
+using var deadline = System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly
+    ? new StopDeadline(StopDeadline.Limit, StopDeadline.EndProcess, app.Lifetime.ApplicationStopping)
+    : null;
 await app.RunAsync();
 return 0;
