@@ -422,6 +422,20 @@ Mục mới nhất ở trên cùng.
 - **Chưa làm ở gói này**: bảo mật/xác thực (TOTP), két sắt, số điện thoại, captcha màu — gói 1b, 2, 3. Ghế bàn game đời B vẫn lấy avatar
   mặc định theo id người chơi (`BatMonNarrator.cs:200`, `BauCuaBonusNarrator.cs:631`, `TamHoaTableFigures.cs:37`), chưa đọc ảnh người chơi chọn.
 
+## 2026-12-27 — Gói Y đã build và kiểm ở hai cổng, chưa phát hành (chat 04)
+
+- **Bản build:** Hitclub `fa790affa` ⇒ `_build/hitclub-2712`, bản phát hành sẽ là `34f3d4ff7db81ee3` (71 tệp khác bản đang chạy). Go88 `e0ac4b3df` ⇒ `_build/go88-2712`,
+  `cdd10fc228b15297` (72 tệp). Bảng băm và các bài kiểm: VA-CLIENT của từng cổng, mục "Kết quả build và kiểm gói Y".
+- **Thứ tự lúc phát hành (lead):** client hai cổng cùng một lượt, rồi server có Keno `KRe` 4. Phát hành chờ chủ.
+- **Nút tự xoá lịch sử cược:** chốt không ẩn; server làm ở chat 06 (`deleteLSCConfig.url`).
+- **Mã bản phát hành tính được ở máy**, không cần VPS: `build_portal_release` trong `tools/client_release.py` chỉ đọc bản build, `sha256.txt` và `build-info.json`. Hai bản 26/12 ra đúng
+  mã đang chạy. Ghi lại `build-info.json` là mã đổi.
+- **Cạm bẫy:**
+  - Editor thứ hai khởi động lúc đang build thì xoá nhật ký của lần build đó. Go88 mất nhật ký vì vậy; phần đó kiểm lại trên đầu ra dòng lệnh đã lưu.
+  - Cùng mã nguồn engine mà bộ nén ra tệp khác ở Go88 (`.0cbd6.js` thay cho `.46407.js`), chưa rõ vì sao. Đã chứng minh hai bản là một chương trình. Lần build nào engine đổi mà không có
+    vá thì phải so trước khi báo đạt; chỉ nhìn "tệp nào cũng truy được về vá" là bỏ sót.
+  - Kịch bản kiểm prefab chọn danh sách theo cổng mạng nên lấy nhầm danh sách của Hitclub cho Go88 mà vẫn exit 0. Đọc số tệp nạp hỏng, đừng đọc mã thoát.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
