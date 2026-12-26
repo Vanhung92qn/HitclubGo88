@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Platform.Api.Dialects.SimmsJson;
 using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.Infrastructure.Hosting;
@@ -22,7 +23,7 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
 {
     private const string Password = "secret123";
 
-    /// <summary>More rounds than one read of the net winnings takes (SimmsJsonRest.RankingRoundsPerRead, 1,000): the sum spans reads.</summary>
+    /// <summary>More rounds than one read of the net winnings takes (TaiXiuRankingWeek.RoundsPerRead, 1,000): the sum spans reads.</summary>
     private const int ManyRounds = 1_050;
 
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
@@ -61,7 +62,7 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
             new(e.PlayerId, bounds.Midday, 0), // even: no row
             new(f.PlayerId, bounds.DayStart.AddSeconds(-1), 2_000), // yesterday's last second: this week's, unless today is a Monday
             new(g.PlayerId, bounds.DayStart, 500), // today's first second
-            new(c.PlayerId, bounds.NextDayStart, 9_000), // tomorrow's first second: this week's, unless today is a Sunday
+            new(c.PlayerId, bounds.NextDayStart, 9_000), // tomorrow's first second: in no board before tomorrow
         ];
         // And H's 1,050 rounds of +10 today: a ranking read in one go of 1,000 rounds would show 10,000.
         Round[] many = [.. Enumerable.Repeat(new Round(h.PlayerId, bounds.Midday, 10), ManyRounds)];
@@ -78,7 +79,7 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
         raws.AddRange([dailyRaw, weeklyRaw]);
 
         var expectedDaily = Expected([.. rounds, .. many], bounds.DayStart, bounds.NextDayStart, names);
-        var expectedWeekly = Expected([.. rounds, .. many], bounds.WeekStart, bounds.NextWeekStart, names);
+        var expectedWeekly = Expected([.. rounds, .. many], bounds.WeekStart, bounds.NextDayStart, names);
         AssertRanking(daily, expectedDaily);
         AssertRanking(weekly, expectedWeekly);
         // What the bounds must have done, whatever day it is: H's 10,500 summed over two reads; A's week holds its first second; B's
@@ -86,9 +87,17 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
         Assert.Contains((h.PlayerId, "rankshoww8", 10_500L), expectedDaily);
         Assert.Contains(expectedWeekly, row => row.PlayerId == a.PlayerId && row.Net >= 1_500);
         Assert.Contains(expectedDaily, row => row.PlayerId == g.PlayerId);
-        Assert.DoesNotContain(expectedWeekly, row => row.PlayerId == b.PlayerId || row.PlayerId == d.PlayerId || row.PlayerId == e.PlayerId);
+        Assert.DoesNotContain(expectedWeekly, row => row.PlayerId == b.PlayerId || row.PlayerId == c.PlayerId || row.PlayerId == d.PlayerId || row.PlayerId == e.PlayerId);
         Assert.DoesNotContain(expectedDaily, row => row.PlayerId == b.PlayerId || row.PlayerId == c.PlayerId || row.PlayerId == f.PlayerId);
-        Assert.DoesNotContain(expectedWeekly, row => row.PlayerId == c.PlayerId && row.Net != 9_000);
+
+        // A round settled since is in the next ask, day and week: the boards in memory add it (none of the rounds above read again).
+        await LayRoundsAsync(api.Db, [new(d.PlayerId, now, 20_000)], firstSid: 50_000);
+        var (after, afterRaw) = await RankingAsync(client, a.Session, "top/vgmn_100/daily/win");
+        var (afterWeek, afterWeekRaw) = await RankingAsync(client, a.Session, "top/vgmn_100/weekly/win");
+        raws.AddRange([afterRaw, afterWeekRaw]);
+        Round[] all = [.. rounds, .. many, new(d.PlayerId, now, 20_000)];
+        AssertRanking(after, Expected(all, bounds.DayStart, bounds.NextDayStart, names));
+        AssertRanking(afterWeek, Expected(all, bounds.WeekStart, bounds.NextDayStart, names));
 
         // What the client never asks, or a game served elsewhere: an empty list. (vgmn_101 is Tài Xỉu MD5's, served since the lane's M3c:
         // its own test below.)
@@ -329,12 +338,12 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
     /// Tài Xỉu rounds laid as they ended — one player each, a stake of 1,000, its net in the payout —, in one transaction with the triggers
     /// off (as GenBBetHistoryTests lays them): a position is only ever inserted into an open round, and these are past.
     /// </summary>
-    private static async Task LayRoundsAsync(TestDatabase db, IReadOnlyList<Round> rounds)
+    private static async Task LayRoundsAsync(TestDatabase db, IReadOnlyList<Round> rounds, int firstSid = 10_000)
     {
         var sql = new StringBuilder();
         for (var i = 0; i < rounds.Count; i++)
         {
-            var (id, settled, opens) = (10_000 + i, Text(rounds[i].SettledAt), Text(rounds[i].SettledAt.AddSeconds(-60)));
+            var (id, settled, opens) = (firstSid + i, Text(rounds[i].SettledAt), Text(rounds[i].SettledAt.AddSeconds(-60)));
             var closes = Text(rounds[i].SettledAt.AddSeconds(-10));
             sql.Append(CultureInfo.InvariantCulture, $"""
                 INSERT INTO game.round (id, game_id, sid, status, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at, closed_at, settled_at,
@@ -406,6 +415,8 @@ public sealed partial class GenBTaiXiuRankingTests(PostgresFixture fixture)
             s =>
             {
                 s.AddSingleton<IPortalStampReader>(new HitclubStamp());
+                // The tests lay rounds of days gone by after the API started: a day its warm-up had read would be closed by then.
+                Assert.True(s.Remove(s.Single(service => service.ImplementationType == typeof(RankingWarmup))));
                 if (clock is not null)
                 {
                     s.AddSingleton(clock);

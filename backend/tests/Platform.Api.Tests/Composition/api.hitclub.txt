@@ -7,6 +7,8 @@ Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistenc
 Platform.Api.Dialects.SimmsJson.C5HistoryWarnings #0: Singleton type Platform.Api.Dialects.SimmsJson.C5HistoryWarnings
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
 Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers #0: Singleton type Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers
+Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
+Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
@@ -48,7 +50,8 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #1: factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxWakeUp
 #2: factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Infrastructure.Cluster.PostgresClusterBus
 #3: type Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
-#4: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#4: type Platform.Api.Dialects.SimmsJson.RankingWarmup
+#5: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

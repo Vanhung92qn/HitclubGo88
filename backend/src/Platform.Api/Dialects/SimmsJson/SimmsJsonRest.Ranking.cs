@@ -20,7 +20,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// leaves here.
 /// <list type="bullet">
 /// <item>Tổng thắng: Sunwin's day top, over the business day or week — each player's net winnings of the rounds settled in it, the big
-/// names of the crowd among them (ITaiXiuRanking, as MiniGameRanking reads it), above 0 only.</item>
+/// names of the crowd among them (ITaiXiuRanking), above 0 only — kept in memory and added to as rounds settle
+/// (<see cref="TaiXiuRankingWeek"/>), never read whole for an ask.</item>
 /// <item>Jackpot: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists.</item>
 /// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
 /// Vietnam (the portal lead, 2026-12-14).</item>
@@ -49,9 +50,6 @@ internal static partial class SimmsJsonRest
     /// <summary>Rows sent: as many as <c>dua_top_tx</c>'s (the portal lead, 2026-12-14); the popup shows every row it is sent.</summary>
     private const int RankingMostRows = 20;
 
-    /// <summary>Rounds one read of the net winnings adds: a week of Tài Xỉu is some 10,000 rounds, ten reads.</summary>
-    private const int RankingRoundsPerRead = 1_000;
-
     private static void AddRanking(IServiceCollection services)
     {
         // Sunwin's lobby registers the same (LobbyEndpoints): whichever comes first is the one.
@@ -60,7 +58,13 @@ internal static partial class SimmsJsonRest
         services.TryAddKeyedSingleton<ITaiXiuRanking>(
             TaiXiuMd5Game.GameId, (provider, _) => new TaiXiuRankingStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), TaiXiuMd5Game.GameId));
         services.TryAddSingleton<TaiXiuMd5RankingRacers>();
+        services.AddKeyedSingleton(TaiXiuClassicGame.GameId, (provider, _) => WeekOf(provider, provider.GetRequiredService<ITaiXiuRanking>()));
+        services.AddKeyedSingleton(TaiXiuMd5Game.GameId, (provider, _) => WeekOf(provider, provider.GetRequiredKeyedService<ITaiXiuRanking>(TaiXiuMd5Game.GameId)));
+        services.AddHostedService<RankingWarmup>();
     }
+
+    private static TaiXiuRankingWeek WeekOf(IServiceProvider services, ITaiXiuRanking rounds) => new(
+        rounds, services.GetRequiredService<BusinessCalendar>(), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<TaiXiuRankingWeek>>());
 
     /// <summary>The "Tổng thắng" tab: <paramref name="gid"/>'s net winners over <paramref name="period"/>.</summary>
     private static async Task<object> RankingWinsAsync(HttpContext http, IIdentityService identity, string gid, string period, CancellationToken ct)
@@ -79,8 +83,8 @@ internal static partial class SimmsJsonRest
 
         return gid switch
         {
-            TaiXiuHistory => await TaiXiuWinnersAsync(services.GetRequiredService<ITaiXiuRanking>(), from, until, ct),
-            TaiXiuMd5History => await TaiXiuMd5WinnersAsync(services, from, until, ct),
+            TaiXiuHistory => await TaiXiuWinnersAsync(services, period == Weekly, ct),
+            TaiXiuMd5History => await TaiXiuMd5WinnersAsync(services, period == Weekly, ct),
             BauCuaBonusHistory => await BauCuaBonusWinnersAsync(services.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaBonusGame.GameId), from, until, ct),
             BatMonHistory => await BatMonWinnersAsync(services.GetRequiredService<BatMonHistoryStore>(), from, until, ct),
             TamHoaHistory => await TamHoaWinnersAsync(services.GetRequiredService<TamHoaHistoryStore>(), from, until, ct),
@@ -130,68 +134,39 @@ internal static partial class SimmsJsonRest
     }
 
     /// <summary>
-    /// Tài Xỉu's net winners of [<paramref name="from"/>, <paramref name="until"/>): the rounds settled in it read
-    /// <see cref="RankingRoundsPerRead"/> at a time, by session number, each player's nets summed; above 0 only, the most first, ties by the
-    /// lower id. A player's name is the one its last round read was joined with.
+    /// Tài Xỉu's net winners of the business day, or of its week so far (<paramref name="week"/>): <see cref="TaiXiuRankingWeek"/>'s nets above
+    /// 0, the most first, ties by the lower id.
     /// </summary>
-    private static async Task<TopReply> TaiXiuWinnersAsync(ITaiXiuRanking ranking, DateTimeOffset from, DateTimeOffset until, CancellationToken ct)
+    private static async Task<TopReply> TaiXiuWinnersAsync(IServiceProvider services, bool week, CancellationToken ct)
     {
-        var nets = await TaiXiuNetsAsync(ranking, from, until, ct);
-        return new TopReply(Ok, OkCode, "", [.. nets
-            .Where(entry => entry.Value.Net > 0)
-            .OrderByDescending(entry => entry.Value.Net)
-            .ThenBy(entry => entry.Key)
+        var nets = await services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuClassicGame.GameId).NetsAsync(week, ct);
+        return new TopReply(Ok, OkCode, "", [.. nets.Values
+            .Where(player => player.Net > 0)
+            .OrderByDescending(player => player.Net)
+            .ThenBy(player => player.PlayerId)
             .Take(RankingMostRows)
-            .Select(entry => TopRowOf(entry.Key, entry.Value.DisplayName, entry.Value.Net))]);
+            .Select(player => TopRowOf(player.PlayerId, player.DisplayName, player.Net))]);
     }
 
     /// <summary>
-    /// Tài Xỉu MD5's "Tổng thắng" (Phiếu B M4; HOP-DONG-TAI-XIU-MD5.md §8): its real players' nets of [<paramref name="from"/>,
-    /// <paramref name="until"/>) as Tài Xỉu's, ranked together with its virtual top's racers over the same business days up to today — a real
-    /// player by its real net, a racer by what it has won so far —, the most first, ties by the lower id, <see cref="RankingMostRows"/> at most.
-    /// Without racers (the top off, or the crowd not read) the real players alone.
+    /// Tài Xỉu MD5's "Tổng thắng" (Phiếu B M4; HOP-DONG-TAI-XIU-MD5.md §8): its real players' nets of the business day or its week so far as
+    /// Tài Xỉu's, ranked together with its virtual top's racers over the same business days — a real player by its real net, a racer by what
+    /// it has won so far —, the most first, ties by the lower id, <see cref="RankingMostRows"/> at most. Without racers (the top off, or the
+    /// crowd never read) the real players alone.
     /// </summary>
-    private static async Task<TopReply> TaiXiuMd5WinnersAsync(IServiceProvider services, DateTimeOffset from, DateTimeOffset until, CancellationToken ct)
+    private static async Task<TopReply> TaiXiuMd5WinnersAsync(IServiceProvider services, bool week, CancellationToken ct)
     {
-        var nets = await TaiXiuNetsAsync(services.GetRequiredKeyedService<ITaiXiuRanking>(TaiXiuMd5Game.GameId), from, until, ct);
-        var calendar = services.GetRequiredService<BusinessCalendar>();
-        var today = calendar.BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
-        var racers = await services.GetRequiredService<TaiXiuMd5RankingRacers>().OverAsync(calendar.BusinessDayOf(from), today, ct);
-        return new TopReply(Ok, OkCode, "", [.. nets
-            .Where(entry => entry.Value.Net > 0)
-            .Select(entry => (PlayerId: entry.Key, entry.Value.DisplayName, Amount: entry.Value.Net))
+        var nets = await services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuMd5Game.GameId).NetsAsync(week, ct);
+        var today = services.GetRequiredService<BusinessCalendar>().BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var first = week ? BusinessCalendar.WeekStartOf(today) : today;
+        var racers = await services.GetRequiredService<TaiXiuMd5RankingRacers>().OverAsync(first, today, ct);
+        return new TopReply(Ok, OkCode, "", [.. nets.Values
+            .Where(player => player.Net > 0)
+            .Select(player => (player.PlayerId, player.DisplayName, Amount: player.Net))
             .Concat(racers.Where(racer => !nets.ContainsKey(racer.PlayerId)).Select(racer => (racer.PlayerId, racer.DisplayName, Amount: racer.Won)))
             .OrderByDescending(row => row.Amount)
             .ThenBy(row => row.PlayerId)
             .Take(RankingMostRows)
             .Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))]);
-    }
-
-    /// <summary>
-    /// Tài Xỉu's nets of [<paramref name="from"/>, <paramref name="until"/>): the rounds settled in it read <see cref="RankingRoundsPerRead"/>
-    /// at a time, by session number, each player's nets summed. A player's name is the one its last round read was joined with.
-    /// </summary>
-    private static async Task<Dictionary<long, (string DisplayName, long Net)>> TaiXiuNetsAsync(
-        ITaiXiuRanking ranking, DateTimeOffset from, DateTimeOffset until, CancellationToken ct)
-    {
-        var nets = new Dictionary<long, (string DisplayName, long Net)>();
-        var afterSid = 0L;
-        while (true)
-        {
-            var read = await ranking.ReadNetWinningsAsync(from, until, afterSid, RankingRoundsPerRead, ct);
-            foreach (var player in read.Players)
-            {
-                nets[player.PlayerId] = (player.DisplayName, (nets.TryGetValue(player.PlayerId, out var known) ? known.Net : 0) + player.Net);
-            }
-
-            if (read.Rounds < RankingRoundsPerRead)
-            {
-                break;
-            }
-
-            afterSid = read.LastSid;
-        }
-
-        return nets;
     }
 }
