@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lô Đề 302 chơi được trên client thật ở cả hai cổng (chat 27, gói 1 verify)
+
+- **Việc**: pha `lode-flow` của `e2e/genb-local.mjs` (`e2e/genb-lode-flow.mjs`) chơi 302 qua chính client của cổng: từ sảnh bấm ô `vgld_1005`, đọc ba danh mục miền, bấm hết mọi tab cược và mọi
+  kiểu đánh của từng miền, mua một vé hai bước, đọc lịch sử của game và lịch sử cược chung, xin một vé vượt số dư, mở tab kết quả và tab thống kê khi chưa có bảng nào. **XANH TRỌN cả Hitclub lẫn
+  Go88**; đối soát của worker sạch sau mỗi lượt.
+- **V851 được chứng minh trên client**: bộ tab của ba miền khác nhau đúng như client ẩn hiện (bac 1-6 / 13 kiểu, trung 1,2,4,5,6,9 / 15 kiểu, nam 1,4,6,7,8,10 / 16 kiểu), mỗi lần bấm đều ra một
+  mục của danh mục — `loxien_*`, `xiuchu_*`, `da_*` đúng tên mới. Thiếu một nhóm là `setDanhDeData` ném lỗi và **treo màn**, nên đây là phép kiểm mà bài HTTP không thay được.
+- **Vé thật**: popup xác nhận đúng chữ người chơi đọc (28-12-2026 · XỔ SỐ HỒ CHÍ MINH · LÔ 2 SỐ · 55 · 18,000), bước một không ghi gì vào sổ, bán xong sổ có `18000 55`, số dư sảnh 5.000.000 →
+  4.982.000, lịch sử của game hiện `1,000/con` và "Đang chờ". Vé vượt số dư (nâng `GamePlayManager.gold` lên 9 tỉ rồi xin 360.000.000): server từ chối đúng chữ, màn không treo, sổ vẫn một vé.
+- **Lịch sử cược chung KHÔNG có dòng cho vé chưa xổ** — đúng thiết kế, `Platform.Infrastructure/Lobby/GameHistory.cs:405-409` chỉ cho một dòng với ván ĐÃ kết thúc, luật chung mọi game; ván Lô Đề
+  kết thúc khi có bảng kết quả xổ số nhà nước nên không lượt chạy nào ép được (worker không có lệnh quyết toán/huỷ ván Lô Đề, và ghi tay DB là đi vòng qua sổ cái — CLAUDE.md §3 quy tắc 9). Pha
+  đòi đúng điều đó: tuyến `game_id=vgld_1005` trả 200 và không có dòng. Lead chốt tính ĐẠT, dòng đã xổ lead tự xem trên production sau kỳ xổ đầu.
+- **Cạm bẫy 1 — mỗi worktree phải tự `npm ci` trong `e2e/`**: `node_modules` nằm trong `.gitignore` nên làn mới chết ngay ở `import { chromium } from 'playwright'`.
+- **Cạm bẫy 2 — danh sách đài bị ghi đè giữa chừng**: trang xin đài của HÔM NAY lúc mở (`callBackGetStartDay`), nên đọc ngay sau khi bấm sang ngày khác thì được danh sách CŨ; câu trả lời của
+  ngày mới về sau mới ghi đè VÀ chọn lại đài đầu tiên (`callBackGetListCitiesDanhDe` gọi `onItemClick(0,…)`). Chỉ miền Bắc thật sự được vào, mà bước miền Trung vẫn "đọc được 6 tab" — của miền Bắc.
+  Pha giờ chờ đúng câu trả lời `/lotte/cities?date=<ngày đã bấm>` rồi mới đọc, và đọc lại danh sách cho từng miền.
+- 🔴 **Cạm bẫy 3 — phép kiểm đọc nhầm tên nhãn thì XANH GIẢ**: bốn chỗ của pha gọi nhãn theo tên tôi đoán (`x.ngay`, `x.lbGameName`…) nên trả `null` hết, và một dòng toàn `null` vẫn qua được bước
+  "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
+  chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
+- **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+
 ## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
 
 - **Việc**: mười bốn chat dùng chung một khoá `127.0.0.1:18699` nên mỗi lượt chạy thử với client thật chờ 10–30 phút. `e2e/genb-local.mjs` giờ có ba làn, mỗi làn cổng, tên DB và khoá riêng; hai lượt
