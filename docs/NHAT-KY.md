@@ -8,9 +8,12 @@ Mục mới nhất ở trên cùng.
 - **Việc**: nguồn HITCLUB có ván lại từ 21:59 (bên Sunwin khôi phục theo lời chủ), nên mở công tắc: 2305 lúc 22:45, 2306 lúc 22:47. Đây là lần đầu hai bàn chạy ván thật.
 - **Kiểm**: bảy ván đầu ở mỗi cổng trả đúng kết quả dealer, chốt 1 đến 2 giây sau dealer; hũ tăng từ 50.000.000; gamehost không có Error. Số đồng đỏ của 2306 đã đối chiếu
   video ba ván (bên Sunwin làm). Chưa tự vào chơi trên client; chủ thử.
-- **Cạm bẫy**: phiên HITCLUB sống từ 22 giờ tới khoảng 2 ngày, hết thì hai bàn ngừng mở ván tới khi chủ đăng nhập lại. Nguồn của 2306 ngừng gửi ván sau mỗi 6 đến 8 phút, trang
-  livestream nối lại sau 120 giây: khoảng 9 phút mất một ván hoặc có kết quả trễ một phút. Ván đã cược mà không có kết quả thì hoàn tiền như mọi bàn Live.
-- **Chưa vá**: trang livestream chưa chặn người ngoài đẩy ván vào thẻ 1310, 1311. Bản vá soạn sáng 26/12 không còn khớp mã bên Sunwin; bên đó trình chủ.
+- **Cạm bẫy**: phiên HITCLUB sống từ 22 giờ tới khoảng 2 ngày, hết thì hai bàn ngừng mở ván tới khi chủ đăng nhập lại. Ván đã cược mà không có kết quả thì hoàn tiền như mọi
+  bàn Live.
+- **Trang livestream vá lúc 23:10** (bên Sunwin làm, chủ duyệt): đường nạp token và ván (`hit-seed`, `b52-seed`, `sxx-seed`, `sxx-round`) chỉ còn nhận trong mạng Docker, từ
+  Internet trả 404. Nguồn của 2306 cứ khoảng 8 phút lại ngừng gửi; trang giờ tự nối lại ngay sau khi có kết quả, khi kết nối đã quá 4 phút (2305: 15 phút). Đo ở hai cổng:
+  22:45–23:10 mất 5 trên 20 ván của 2306; 23:10–23:52 không mất ván nào trong 33 ván của 2306 và 35 ván của 2305.
+- **Video của thẻ 1310, 1311, 1320, 1321**: chủ chốt không đặt mật khẩu (23:36). Theo bên Sunwin, địa chỉ đó mang token tài khoản, nên hai bàn tiếp tục không hiện hình dealer.
 - **Phỏm**: chủ chốt luật theo ảnh trang 1; server đã đúng, ảnh trang 2 sửa hai số trong client gói Y.
 
 ## 2026-12-26 — Gói Y thêm ba vá chủ duyệt, chưa build (chat 04)
