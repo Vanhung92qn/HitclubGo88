@@ -44,6 +44,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Phỏm (8) trên socket game bài — bản mới `RisingEats` theo ảnh (giá ăn 1 / 2 / chốt 4, Ù gửi, đền theo ảnh 1, ù tròn 10; luật và host 2008 trên main, chưa có dây đời B): `851.fP.pS` 4, `853` thêm `fP.m` / `fP.lm`, `202` thêm `tft` và `sAMC` cấp ngoài, `855` không `ps[].mes`, Ù gửi do server tự kết; client tự báo ù khi `sMs` ≥ 9 lá | [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) (lead duyệt 14/12, L-P1–L-P6 đã trả lời; mã chuẩn 2008, lead chung xác nhận 14/12) |
 | Lô Đề (`vgld_1005`) và Lô Đề Siêu Tốc MD5 (`mn_1005`): REST riêng, socket Siêu Tốc, Nuôi số, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) |
 | Keno (`vgkn_1003`, gid client 129873): REST và socket riêng ở vai nhà cung cấp, một bàn, chat trên socket mini (lead cổng duyệt 16/12; mã chuẩn 2415; đã làm 16/12, §13 "Đã làm"; công tắc đóng) | [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md) |
+| Number Game (`vgnb_1002`, gid client 129874, mã chuẩn 609): REST và socket riêng ở vai nhà cung cấp, 6 bàn / 3 bản (Normal, Supper, Mini), một ván 3 bóng chia 3 phân đoạn cược, chat chung plugin với Lô Đề MD5 (bản đầu 27/12, chờ lead trả lời §12) | [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) |
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (lead chốt 14/12; dây đời B có từ gói 1, 16/12; sảnh, REST, admin chưa) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng hai ô mỗi ván, RTP 97 % | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
@@ -146,7 +147,7 @@ Cột **Vào được**:
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
 | 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
 | 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno `TwentyOfEighty` (2415; Keno của Sunwin là 415, cc30) — đã làm 16/12 |
-| 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Mới |
+| 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Number Game 609 (họ mới) — đang làm, chat 21 đợt 4 |
 
 **Live, thể thao, nhà cung cấp ngoài**
 
