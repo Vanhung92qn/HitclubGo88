@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Banner sảnh đời B: bấm vào banner thì đi đâu (chat 01, gói 1)
+
+- **Việc**: banner của Hitclub và Go88 chưa có hành động nào. Kho chỉ giữ `action`/`link`/`game_id` của Sunwin — dây mà không cổng nào của dòng này phục vụ.
+  V831 thêm `tap` và `tap_arg` vào `game.lobby_banner`, CHECK rẽ nhánh theo `tap` để mỗi lệnh chỉ nhận đúng tham số của nó, và hàm
+  `game.admin_set_lobby_banner_tap`. Hàm `admin_update_lobby_banner` của Sunwin giữ nguyên.
+- **18 lệnh** (`Lobby/BannerTaps.cs`), mỗi lệnh dẫn `file:dòng` của client (`T588/BannerActionHandler.ts`); 6 khoá cài đặt; **65 ô sảnh** = 76 id mà cả hai sảnh
+  chụp 16/12 đều vẽ, trừ 12 id trong `gameremove` và 1 id `lsCommingSoon` — ba trường hợp đó client tự giấu banner, giấu cả ảnh (`BannerController.ts:136-140`).
+- **Khung ảnh đổi** 258 × 423 (Sunwin) → **254 × 397** (đời B: Hitclub 253 × 399, Go88 254 × 396, cả hai trong 3 %), nên lời khuyên và cảnh báo lệch tỉ lệ của trang
+  mới đúng với thứ người chơi thấy.
+- **Trang "Banner sảnh"**: khung điện thoại chạy đúng băng chuyền của sảnh (7 giây một banner, dừng khi tab ẩn, tắt khi `prefers-reduced-motion`); kêu khi quá
+  **5** banner đang bật — sảnh chỉ vẽ 5 rồi bỏ im lặng phần còn lại (`BannerController.ts:81-93`, mảng `nodeBanner` 5 phần tử).
+- **Cạm bẫy**: chưa bật banner nào thì sảnh dùng 4 banner mặc định nhúng trong server; không seed chúng vào DB vì ảnh nằm ở `Platform.Api` và có bản riêng theo
+  cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
+- **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
