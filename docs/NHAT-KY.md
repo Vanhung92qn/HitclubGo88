@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
+
+- **Việc**: mười bốn chat dùng chung một khoá `127.0.0.1:18699` nên mỗi lượt chạy thử với client thật chờ 10–30 phút. `e2e/genb-local.mjs` giờ có ba làn, mỗi làn cổng, tên DB và khoá riêng; hai lượt
+  trên cùng một cụm PostgreSQL vẫn chờ nhau. Chi tiết: `docs/cong/go88/HOP-DONG-BAN-CA.md` mục 7.
+- **Cửa cổng của lượt chạy đọc MỌI tuyến** trong `deploy/portal/Caddyfile` (trước chỉ đọc bốn bộ đường dẫn, nên `/lode/*`, `/gwms/v1/*` của game mới trả tệp tĩnh 404 dù trên VPS chạy đúng). Game thêm
+  tuyến thì không phải sửa kịch bản. Tuyến nào không đọc được thì lượt chạy dừng ngay, không chạy thiếu.
+- **Cạm bẫy**: client chỉ chờ câu trả lời đăng nhập khoảng 5 giây. Lúc máy đang build cho nhiều chat, một lần đăng nhập mất 5,4 giây và lượt `tayduky-flow` đỏ ở bước vào sảnh; chạy lại lúc máy nhẹ
+  hơn, cùng cây, thì đạt 21/21. Đỏ ở bước đăng nhập thì xem giờ trong `api.log` trước khi tìm lỗi trong mã.
+- **Lượt 11**, `5a904c998`, LIVE Hitclub 04:26, Go88 04:29: Lô Đề truyền thống 302 trên dây đời B (V851, chat 27, công tắc còn đóng), trang admin Nhiệm vụ (V841, chat 06).
+- **Lượt 12**, `17800574c`, LIVE Hitclub 05:13, Go88 05:16: Tây Du Ký 606 (V870, chat 32; mở công tắc 05:17 ở hai cổng), hộp thông tin tài khoản và két sắt đời B (V820, chat 03), banner, chữ chạy và thu hồi thư của admin (V832,
+  chat 01).
+
 ## 2026-12-27 — Tây Du Ký 606 (client 218) chơi được trên client thật ở cả hai cổng (chat 32, gói 1)
 
 - **Việc**: dựng game slot lớn Tây Du Ký đầu–cuối trên host đời B: luật thuần, migration + sổ cái, dây, REST lịch sử, ô sảnh, e2e trên hai
