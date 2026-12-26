@@ -133,6 +133,15 @@ TamHoaPopSharedEveryWalletOnItsGate
 TamHoaRoundOfTheDrawKeepsItsCommitment
 TamHoaGameKeepsItsSchedule
 TamHoaRoundGotWhatItsResultSays
+HacHongEndedRoundEscrowIsEmpty
+HacHongLiveRoundEscrowHoldsItsBets
+HacHongPositionsEqualTheirBets
+HacHongRoundPaidEachPlayerItsReturn
+HacHongPopSharedEveryWalletOnItsEntry
+HacHongPoppedRoundShowsItsSuitsStraightFlush
+HacHongRoundOfTheDrawKeepsItsCommitment
+HacHongGameKeepsItsSchedule
+HacHongRoundGotWhatItsCardsSay
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -336,6 +345,15 @@ b7e6302b74fe WITH recent AS (SELECT r.id
 9464228f5635 WITH recent AS (SELECT r.id
 1ebc300539cd SELECT r.id,
 9529871af18a SELECT r.id, coalesce(r.result, 0), p.player_id, coalesce(p.returned, -1)
+c5aeec729059 SELECT r.id,
+c5f9311e03c5 SELECT r.id,
+ac60b4c5e27c WITH recent AS (SELECT r.id
+89f4e025e1b9 WITH recent AS (SELECT r.id
+820c347b52c9 WITH recent AS (SELECT r.id
+a07921d6995d WITH recent AS (SELECT r.id
+311bf64b08d8 WITH recent AS (SELECT r.id
+e56f2eae4b15 SELECT r.id,
+89b5d2e5ad70 SELECT r.id, r.result, p.player_id, coalesce(p.returned, -1)
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -477,6 +495,15 @@ GameKeepsItsSchedule operational
 GiftcodeCountersAreItsRedemptions books
 GiftcodePaidAsItsRedemptionSays books
 GiftcodeWithinItsLimits books
+HacHongEndedRoundEscrowIsEmpty books
+HacHongGameKeepsItsSchedule operational
+HacHongLiveRoundEscrowHoldsItsBets books
+HacHongPopSharedEveryWalletOnItsEntry books
+HacHongPoppedRoundShowsItsSuitsStraightFlush books
+HacHongPositionsEqualTheirBets books
+HacHongRoundGotWhatItsCardsSay books
+HacHongRoundOfTheDrawKeepsItsCommitment books
+HacHongRoundPaidEachPlayerItsReturn books
 HouseFundCompactedUnderItsGame books
 HouseFundMovesOnlyWithItsRoundsAndMoves books
 HouseFundRoundEscrowHoldsItsReserve books
