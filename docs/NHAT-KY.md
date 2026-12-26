@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Deploy lượt 4 của đợt 4 (lead)
+
+- **LIVE** Hitclub 16:39, Go88 16:42, `28e215f5e`: Bảng xếp hạng có người ảo ở mọi game và lịch sử nổ hũ ảo của Kim Cương, Thần Tài (chat 13, V995, V996); Bát Môn 601 có hũ, bàn ảo, chat
+  (chat 10, V985); trang chỉnh cầu Xóc Đĩa mới (chat 08); khách Aviator chat (chat 11); 2305 và 2306 đọc ván từ trang livestream, hình bàn dừng tự nối lại (chat 05, V810); trang
+  quản trị đọc được tiền ảo từng cửa (V975). `game-probe` PASS 47, container mới không có Error.
+- **Đo**: sau một commit không đổi mã, build cả solution 19 giây và 0 lần biên dịch (trước: 68 lần, 2 phút rưỡi tới 6 phút). Hũ 2012 Hitclub tăng khoảng 95.000 xu một ván.
+- **Bài kiến trúc đỏ hai chỗ lúc gộp**: migration V995 trùng tên một lớp ở Api, đổi thành `CrowdRankingRacers` (chưa chạy ở đâu); thư mục ảnh `public/minislot/kimcuong` dùng lại cho 2202
+  nên bỏ khỏi danh sách tên đã nghỉ. Chat không chạy trọn bài kiến trúc nên lượt kiểm của lead là chỗ duy nhất bắt được.
+- **Nguồn HITCLUB của 2305 và 2306 im từ 18/12**: worker đọc được trang livestream, nhưng hai thẻ 1310 và 1311 không có ván. Hai container đăng nhập `hit-vnc`, `hit-keeper`
+  không có trên VPS sau lần dựng lại 15/12; muốn chạy phải tạo lại theo README của live-monitor bên Sunwin, và chủ đăng nhập qua noVNC.
+
 ## 2026-12-26 — Trang quản trị Tài Xỉu MD5 vẽ lại: phòng giải mã (chat 07, gói 4)
 
 - **Việc**: chuỗi md5 của ván là nhân vật chính: đang cược thì ký tự sáng tắt theo thời gian còn lại, ổ khoá đếm ngược; ván đóng thì khoá mở, chuỗi gốc
