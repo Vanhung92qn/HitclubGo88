@@ -232,7 +232,7 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 | `jpr` | Ba số 1..12 của ba cuộn hũ — **tên ô khác `8000`** | CTL:119; JP:63-65 |
 | `iJp` | `true` ở ván nổ hũ | CTL:121; JP:66-74 |
 | `tJpV` | Số hũ **sau** ván | CTL:120 |
-| `p` | `{wm, jpV}` của mình: `wm` tiền ván trả về ví **gồm vốn, KHÔNG gồm suất hũ** (suất hũ ở `jpV`, client hiện riêng ở bảng hũ); không cược thì `{wm: 0, jpV: 0}` | CTL:122-130; EP:108, 375; UI → `RRPlayerView.showWin` |
+| `p` | `{wm, jpV}` của mình: `wm` tiền về ví **gồm vốn và gồm suất hũ** (mục 8.4), `jpV` riêng suất hũ; không cược thì `{wm: 0, jpV: 0}` | CTL:122-130; EP:108, 375; UI → `RRPlayerView.showWin`, `RRJackpot.show` |
 
 `t` (chuỗi gốc của cam kết) có dạng client tô màu được (UTIL:32-43) — nguyên văn ở mục 7:
 `#<sid>:___[<RED|GREEN> - Viên đạn <bullet>]___[<key>]`, ví dụ `#1201:___[RED - Viên đạn 3]___[aZ09…]` — nhóm trong ngoặc đầu
@@ -420,6 +420,7 @@ Như Bát Môn §9: `[5,{cmd:317, As:{…}}]` trên socket card mỗi khi số d
 | `game_your_bet` | **chuỗi** JSON `{"sid", "md5", "rs": {"d": […], "t"}, "bs": [{"eid","b","wm"}], "jpV", "tB"}`. Huỷ-hoàn: `{"sid", "pBS": [{"eid","v"}]}`, không `rs` | BHI:92, 100-108; chi tiết BHD:86-138 |
 
 - BHD:93 tính lời mỗi cửa bằng `wm − b` ⇒ `bs[].wm` là **tiền về ví của cửa đó, gồm vốn** (0 khi thua).
+- 🔴 Khác `8006`: `wm` ở đây là của **từng cửa** nên **không** gồm suất hũ (cộng vào thì `wm − b` của cửa đó sai); suất hũ ở `jpV` của ván.
 - `jpV` = suất hũ của ván (BHD:137), `tB` = tổng cược (BHD:138).
 - 🔴 BHD:85 gọi `console.error(e)` mỗi lần mở chi tiết — lỗi sẵn của client, không vá (mục 12, RR3).
 

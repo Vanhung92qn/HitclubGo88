@@ -1094,6 +1094,7 @@ internal static class HistoryWords
         606 => "Tây Du Ký",              // the lobby jackpot table's gameName of vgs_218, "Tây du ký" (both captures)
         2506 => "Aviator",               // the lobby's gameName of vgmn_221 (go88 :202, hitclub :192)
         601 => "Bát Môn",                // the lobby's gameName of vgmn_99 (hitclub :248)
+        611 => "Cò Quay Nga",            // the lobby's gameName of vgmn_98 (go88 :258, hitclub :264); gameNameConvert has no key for it
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS

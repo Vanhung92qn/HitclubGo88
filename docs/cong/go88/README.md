@@ -140,7 +140,7 @@ Cột **Vào được**:
 | 45 | Hắc Hồng | HAC_HONG=88 (:117) · vgmn_88 (:180) | hachong (GBC:30) · HacHong | Có\* | Mới |
 | 46 | Tam Hoa | TAM_HOA=89 (:124) · vgmn_89 (:197) | dynastywheel (GBC:82) · TamHoa | Có\* | Mới |
 | 47 | Bầu Cua Bonus | BAUCUA_BONUS=97 (:120) · vgmn_97 (:193) | baucuabonus (GBC:8) · BauCuaBonus | Có\* | BauCua, bản Bonus — Mới |
-| 48 | Russian Roulette | RUSSIAN_ROULETTE=98 (:123) · vgmn_98 (:196) | russianroulette (GBC:61) · RussianRoulette | Có\* | Mới |
+| 48 | Russian Roulette | RUSSIAN_ROULETTE=98 (:123) · vgmn_98 (:196) | russianroulette (GBC:61) · RussianRoulette | Có\* | `RussianRoulette` — Cò Quay Nga 611, [hợp đồng](HOP-DONG-CO-QUAY-NGA.md) |
 | 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Mới |
 | 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | Mới |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
