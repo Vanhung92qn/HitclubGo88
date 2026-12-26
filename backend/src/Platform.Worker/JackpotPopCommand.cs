@@ -1,6 +1,7 @@
 using Npgsql;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -52,5 +53,5 @@ internal static class JackpotPopCommand
     /// <summary>The families the command asks, one asker each; internal for the test that holds a game to it (WorkerJackpotPopTests).</summary>
     internal static IReadOnlyList<IJackpotRoundAsker> Askers(NpgsqlDataSource dataSource) =>
         [new BauCuaJackpotAsker(dataSource, [2012], sharingGames: [2012]), new TaiXiuClassicJackpotAsker(dataSource), new BatMonJackpotAsker(dataSource), new TamHoaJackpotAsker(dataSource),
-         new XocDiaSevenGatesJackpotAsker(dataSource)];
+         new RussianRouletteJackpotAsker(dataSource), new XocDiaSevenGatesJackpotAsker(dataSource)];
 }

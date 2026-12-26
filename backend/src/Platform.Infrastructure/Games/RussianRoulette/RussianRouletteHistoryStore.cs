@@ -1,5 +1,6 @@
 using Games.RussianRoulette;
 using Npgsql;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.RussianRoulette;
@@ -16,14 +17,28 @@ public readonly record struct RussianRouletteHistoryGate(int Entry, long Stake);
 /// <param name="FirstBetAt">When the player first bet in the round (what the history shows, not the round's opening).</param>
 /// <param name="Outcome">What the round showed; null for a refunded round.</param>
 /// <param name="Returned">What the settlement gave back (its stakes again, refunded) — never the jackpot share, a transfer of its own.</param>
+/// <param name="JackpotShare">The share of the round's pop paid to the player's wallet; 0 without one.</param>
+/// <param name="Md5">The hash the round's open published, whatever became of the round: the detail shows it beside the string.</param>
+/// <param name="ResultKey">The key the hash was made of; null for a refunded round, which never told its string.</param>
 /// <param name="Gates">Each gate the player bet on, in Entries.All's order, with its stake.</param>
 public sealed record RussianRoulettePlayerRound(
-    long Counter, DateTimeOffset FirstBetAt, Outcome? Outcome, long Stake, long Returned, IReadOnlyList<RussianRouletteHistoryGate> Gates)
+    long Counter,
+    DateTimeOffset FirstBetAt,
+    Outcome? Outcome,
+    long Stake,
+    long Returned,
+    long JackpotShare,
+    string Md5,
+    string? ResultKey,
+    IReadOnlyList<RussianRouletteHistoryGate> Gates)
 {
     public bool Refunded => Outcome is null;
 
-    /// <summary>What the round gave back, less what was staked: 0 for a refunded round.</summary>
+    /// <summary>What the round gave back, less what was staked: 0 for a refunded round. 🔴 The jackpot's share is NOT in it (contract §10).</summary>
     public long Net => Returned - Stake;
+
+    /// <summary>The string the round told (<c>rs.t</c>); null for a refunded round.</summary>
+    public string? ResultText => Outcome is { } outcome && ResultKey is { } key ? Commitment.ResultText(Counter, outcome, key) : null;
 }
 
 /// <summary>A page of a player's history, and how many rounds the whole history holds (at most <see cref="RussianRouletteHistoryStore.MaxPlayerRounds"/>).</summary>
@@ -87,7 +102,14 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
                    CASE WHEN r.status = {(short)RussianRouletteRoundStatus.Settled} THEN r.starter END,
                    CASE WHEN r.status = {(short)RussianRouletteRoundStatus.Settled} THEN r.winner END,
                    CASE WHEN r.status = {(short)RussianRouletteRoundStatus.Settled} THEN r.chamber END,
-                   pg.stake, pg.returned, b.entry, b.amount
+                   pg.stake, pg.returned, b.entry, b.amount,
+                   r.md5,
+                   CASE WHEN r.status = {(short)RussianRouletteRoundStatus.Settled} THEN r.result_key END,
+                   coalesce((SELECT sum(s.won)
+                               FROM game.jackpot_pop AS j
+                               JOIN game.jackpot_share AS s ON s.pop_id = j.id
+                              WHERE j.game_id = $2 AND j.round_id = r.id AND j.status = {(short)JackpotPopStatus.Popped}
+                                AND s.wallet AND s.player_id = $1), 0)::bigint
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.russianroulette_round AS r ON r.id = pg.round_id
@@ -124,6 +146,9 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
                         reader.IsDBNull(5) ? null : Outcome.OfWire([reader.GetInt16(5), reader.GetInt16(6), reader.GetInt16(7)]),
                         reader.GetInt64(8),
                         reader.IsDBNull(9) ? null : reader.GetInt64(9),
+                        reader.GetString(12),
+                        reader.IsDBNull(13) ? null : reader.GetString(13),
+                        reader.GetInt64(14),
                         []));
                 }
 
@@ -195,7 +220,16 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
                 + $"returned under its outcome, the settlement wrote {round.Stake} and {written}.");
         }
 
-        return new RussianRoulettePlayerRound(round.Counter, round.FirstBetAt, outcome, round.Stake, written, GatesOf(round.Bets));
+        return new RussianRoulettePlayerRound(
+            round.Counter,
+            round.FirstBetAt,
+            outcome,
+            round.Stake,
+            written,
+            round.JackpotShare,
+            round.Md5,
+            round.ResultKey ?? throw new InvalidOperationException($"Russian Roulette round {round.Id} is settled and shows no key."),
+            GatesOf(round.Bets));
     }
 
     /// <summary>A refunded round: its stakes back — never an outcome (it showed none) nor a return written by a settlement.</summary>
@@ -210,7 +244,8 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
                 + $"{(round.Outcome is not null ? " and the round shows an outcome" : "")}.");
         }
 
-        return new RussianRoulettePlayerRound(round.Counter, round.FirstBetAt, null, round.Stake, round.Stake, GatesOf(round.Bets));
+        return new RussianRoulettePlayerRound(
+            round.Counter, round.FirstBetAt, null, round.Stake, round.Stake, 0, round.Md5, null, GatesOf(round.Bets));
     }
 
     private static List<RussianRouletteHistoryGate> GatesOf(IEnumerable<PlacedBet> bets) =>
@@ -219,5 +254,15 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
                .Select(entry => new RussianRouletteHistoryGate(entry.Key, entry.Sum(bet => bet.Amount)))];
 
     private sealed record Read(
-        long Id, long Counter, bool Settled, DateTimeOffset FirstBetAt, Outcome? Outcome, long Stake, long? Returned, List<PlacedBet> Bets);
+        long Id,
+        long Counter,
+        bool Settled,
+        DateTimeOffset FirstBetAt,
+        Outcome? Outcome,
+        long Stake,
+        long? Returned,
+        string Md5,
+        string? ResultKey,
+        long JackpotShare,
+        List<PlacedBet> Bets);
 }

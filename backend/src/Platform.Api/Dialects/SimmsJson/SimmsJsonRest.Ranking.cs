@@ -104,6 +104,8 @@ internal static partial class SimmsJsonRest
             BatMonHistory => new BatMonTopReply(Ok, OkCode, "", [.. rows.Select(row => new BatMonTopRow(row.DisplayName, row.Amount))]),
             TamHoaHistory => new TamHoaTopReply(Ok, OkCode, "", [.. rows.Select(row => new TamHoaTopRow(row.DisplayName, row.Amount))]),
             HacHongHistory => new HacHongTopReply(Ok, OkCode, "", [.. rows.Select(row => new HacHongTopRow(row.DisplayName, row.Amount))]),
+            RussianRouletteHistory => new RussianRouletteTopReply(
+                Ok, OkCode, "", [.. rows.Select(row => new RussianRouletteTopRow(row.DisplayName, row.Amount))]),
             _ => Ranked(rows),
         };
     }

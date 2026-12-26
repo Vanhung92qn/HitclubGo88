@@ -822,6 +822,7 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.BatMonRound
         or LedgerReferenceKind.TamHoaRound
         or LedgerReferenceKind.HacHongRound
+        or LedgerReferenceKind.RussianRouletteRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
         // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the

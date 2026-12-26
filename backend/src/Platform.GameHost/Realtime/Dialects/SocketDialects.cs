@@ -62,6 +62,7 @@ using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Games.BauCua;
 using Games.HacHong;
 using Games.RussianRoulette;
@@ -298,6 +299,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<PortalGames>().Serves(BatMonGame.GameId)
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
                     ? provider.GetRequiredService<IBatMonRoundStore>()
+                    : null,
+                // Cò Quay Nga's row while its jackpot runs, on a portal that serves the game (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(RussianRouletteGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), RussianRouletteGame.GameId).On
+                    ? provider.GetRequiredService<IRussianRouletteRoundStore>()
                     : null,
                 // Xóc Đĩa 2009's tile, the Phoenix room's road (the wire's house game: SimmsJsonHouses; its switch read in the statement).
                 new XocDiaLobbyResults(
