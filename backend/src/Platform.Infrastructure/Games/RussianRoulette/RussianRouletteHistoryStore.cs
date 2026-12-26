@@ -5,7 +5,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Games.RussianRoulette;
 
 /// <summary>What a player staked on one gate of a round (the client's eid: 10 green, 11 red, 1..6 the chambers).</summary>
-public readonly record struct RussianRouletteGateStake(int Entry, long Stake);
+public readonly record struct RussianRouletteHistoryGate(int Entry, long Stake);
 
 /// <summary>
 /// One round of a player of Russian Roulette as its bet history shows it (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §10): played to its
@@ -18,7 +18,7 @@ public readonly record struct RussianRouletteGateStake(int Entry, long Stake);
 /// <param name="Returned">What the settlement gave back (its stakes again, refunded) — never the jackpot share, a transfer of its own.</param>
 /// <param name="Gates">Each gate the player bet on, in Entries.All's order, with its stake.</param>
 public sealed record RussianRoulettePlayerRound(
-    long Counter, DateTimeOffset FirstBetAt, Outcome? Outcome, long Stake, long Returned, IReadOnlyList<RussianRouletteGateStake> Gates)
+    long Counter, DateTimeOffset FirstBetAt, Outcome? Outcome, long Stake, long Returned, IReadOnlyList<RussianRouletteHistoryGate> Gates)
 {
     public bool Refunded => Outcome is null;
 
@@ -213,10 +213,10 @@ public sealed class RussianRouletteHistoryStore(NpgsqlDataSource dataSource)
         return new RussianRoulettePlayerRound(round.Counter, round.FirstBetAt, null, round.Stake, round.Stake, GatesOf(round.Bets));
     }
 
-    private static List<RussianRouletteGateStake> GatesOf(IEnumerable<PlacedBet> bets) =>
+    private static List<RussianRouletteHistoryGate> GatesOf(IEnumerable<PlacedBet> bets) =>
         [.. bets.GroupBy(bet => bet.Entry)
                .OrderBy(entry => Entries.IndexOf(entry.Key))
-               .Select(entry => new RussianRouletteGateStake(entry.Key, entry.Sum(bet => bet.Amount)))];
+               .Select(entry => new RussianRouletteHistoryGate(entry.Key, entry.Sum(bet => bet.Amount)))];
 
     private sealed record Read(
         long Id, long Counter, bool Settled, DateTimeOffset FirstBetAt, Outcome? Outcome, long Stake, long? Returned, List<PlacedBet> Bets);

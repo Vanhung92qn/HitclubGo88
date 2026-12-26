@@ -805,7 +805,7 @@ public sealed partial class RussianRouletteRoundStore(
             $"russianroulette bet {request.RequestId:N} round {request.RoundId} login {request.LoginId} player {request.PlayerId} {string.Join(",", request.Stakes.OrderBy(stake => stake.Entry).Select(stake => $"{stake.Entry}:{stake.Amount}"))}");
         var now = time.GetUtcNow();
         IReadOnlyList<RussianRouletteBetRecord> taken = [];
-        long[]? holding = null;
+        RussianRouletteHolding? holding = null;
         long? balanceAfter = null;
 
         try
@@ -843,12 +843,11 @@ public sealed partial class RussianRouletteRoundStore(
                         }
 
                         taken = await WriteBetsAsync(context, request, ct).ConfigureAwait(false);
-                        foreach (var stake in request.Stakes)
-                        {
-                            held[Entries.IndexOf(stake.Entry)] = checked(held[Entries.IndexOf(stake.Entry)] + stake.Amount);
-                        }
 
-                        holding = held;
+                        // 🔴 Read AFTER the write, in the same transaction: the answer (8002) carries the player's own stake on every gate
+                        // and the TABLE's — the client sets both labels from it (GbTableGameBetItem:65-78) — so it must hold the bets just
+                        // taken. Adding them to `held` by hand would leave the table's and the bettors' out.
+                        holding = await ReadGatesWithinAsync(context, request.RoundId, request.PlayerId, ct).ConfigureAwait(false);
                         balanceAfter = balance - total;
                         return [new Posting(main, -total), new Posting(escrow, total)];
                     },
@@ -897,9 +896,9 @@ public sealed partial class RussianRouletteRoundStore(
         return bets;
     }
 
-    public async Task<IReadOnlyList<long>> ReadHoldingAsync(long roundId, long playerId, CancellationToken cancellationToken)
+    public async Task<RussianRouletteHolding> ReadHoldingAsync(long roundId, long playerId, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(HoldingSql, QuickStatement);
+        await using var command = dataSource.CreateCommand(GatesSql, QuickStatement);
         command.Parameters.Add(Bigint(roundId));
         command.Parameters.Add(Bigint(playerId));
         return await ReadGatesAsync(command, cancellationToken).ConfigureAwait(false);
@@ -1010,15 +1009,6 @@ public sealed partial class RussianRouletteRoundStore(
         await using var command = context.CreateCommand(HoldingSql);
         command.Parameters.Add(Bigint(roundId));
         command.Parameters.Add(Bigint(playerId));
-        return await ReadGatesAsync(command, cancellationToken).ConfigureAwait(false);
-    }
-
-    private const string HoldingSql =
-        "SELECT b.entry, sum(b.amount)::bigint FROM game.russianroulette_bet AS b WHERE b.round_id = $1 AND b.player_id = $2 GROUP BY b.entry";
-
-    /// <summary>A sum by gate, eight entries, in <see cref="Entries.All"/>'s order.</summary>
-    private static async Task<long[]> ReadGatesAsync(NpgsqlCommand command, CancellationToken cancellationToken)
-    {
         var gates = new long[Entries.All.Count];
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -1027,6 +1017,49 @@ public sealed partial class RussianRouletteRoundStore(
         }
 
         return gates;
+    }
+
+    /// <summary>The answer's eight gates, read in the request's transaction once its bets are written.</summary>
+    private static async Task<RussianRouletteHolding> ReadGatesWithinAsync(
+        LedgerTransactionContext context, long roundId, long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = context.CreateCommand(GatesSql);
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Bigint(playerId));
+        return await ReadGatesAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    private const string HoldingSql =
+        "SELECT b.entry, sum(b.amount)::bigint FROM game.russianroulette_bet AS b WHERE b.round_id = $1 AND b.player_id = $2 GROUP BY b.entry";
+
+    /// <summary>Every gate of a round: what player $2 holds on it, what the table holds, and how many bet it.</summary>
+    private const string GatesSql =
+        """
+        SELECT b.entry,
+               coalesce(sum(b.amount) FILTER (WHERE b.player_id = $2), 0)::bigint,
+               sum(b.amount)::bigint,
+               count(DISTINCT b.player_id)::int
+          FROM game.russianroulette_bet AS b
+         WHERE b.round_id = $1
+         GROUP BY b.entry
+        """;
+
+    /// <summary>The eight gates of <see cref="GatesSql"/>, in <see cref="Entries.All"/>'s order.</summary>
+    private static async Task<RussianRouletteHolding> ReadGatesAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        var own = new long[Entries.All.Count];
+        var table = new long[Entries.All.Count];
+        var bettors = new int[Entries.All.Count];
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var at = Entries.IndexOf(reader.GetInt16(0));
+            own[at] = reader.GetInt64(1);
+            table[at] = reader.GetInt64(2);
+            bettors[at] = reader.GetInt32(3);
+        }
+
+        return new RussianRouletteHolding(own, table, bettors);
     }
 
     /// <summary>The player's position grows by the request, and its bets are written, one a gate: the rows they were taken as.</summary>

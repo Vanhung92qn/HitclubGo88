@@ -135,8 +135,19 @@ public sealed record RussianRouletteBetOutcome(
     RussianRouletteBetVerdict Verdict,
     BetRefusal? Refusal,
     IReadOnlyList<RussianRouletteBetRecord> Bets,
-    IReadOnlyList<long>? Holding,
+    RussianRouletteHolding? Holding,
     long? Balance);
+
+/// <summary>
+/// The eight gates of a round as a bet's answer shows them (<c>8002 bs</c>, contract §6.2), in <see cref="Entries.All"/>'s order: what one
+/// player holds on each (<c>b</c>), what the whole table holds (<c>v</c>) and how many bet it (<c>bc</c>). Read in one statement, so the
+/// three always tell the same instant.
+/// </summary>
+public sealed record RussianRouletteHolding(IReadOnlyList<long> Own, IReadOnlyList<long> Table, IReadOnlyList<int> Bettors)
+{
+    public static readonly RussianRouletteHolding Nothing =
+        new(new long[Entries.All.Count], new long[Entries.All.Count], new int[Entries.All.Count]);
+}
 
 /// <summary>A bet as its row has it.</summary>
 public sealed record RussianRouletteBetRecord(

@@ -73,7 +73,7 @@ public interface IRussianRouletteRoundStore
     Task<RussianRouletteBetOutcome> PlaceBetAgainAsync(RussianRouletteBetRequest request, CancellationToken cancellationToken);
 
     /// <summary>What <paramref name="playerId"/> holds on each of the eight gates of the round, in Entries.All's order (zeros when nothing).</summary>
-    Task<IReadOnlyList<long>> ReadHoldingAsync(long roundId, long playerId, CancellationToken cancellationToken);
+    Task<RussianRouletteHolding> ReadHoldingAsync(long roundId, long playerId, CancellationToken cancellationToken);
 
     /// <summary>What the whole table holds on each of the eight gates of the round, the players on each, and the players who bet.</summary>
     Task<RussianRouletteTable> ReadTableAsync(long roundId, CancellationToken cancellationToken);
