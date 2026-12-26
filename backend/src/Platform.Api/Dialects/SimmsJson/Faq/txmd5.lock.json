@@ -1,13 +1,16 @@
 {
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
-  "browser": "159.0.8154.59",
+  "browser": "159.0.8154.113",
   "sources": {
-    "tools/faq-images/txmd5.json": "60fd9810ad608c9c3744bf300632a82966f4d490ed8f29781b11f2c7549119b6",
-    "tools/faq-images/template.html": "7b416a95113ad71acc65cd414c59a0a372c197469f5369372a28e79219acca91",
-    "tools/faq-images/render.mjs": "54185c053498173fc847ec150e379167659a2709efa3c7ae1bbc9c66fd866f74",
-    "tools/faq-images/fonts/BeVietnamPro-Regular.ttf": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
-    "tools/faq-images/fonts/BeVietnamPro-Bold.ttf": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847",
-    "tools/faq-images/fonts/OFL.txt": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"
+    "tools/faq-images/txmd5.json": "884e0c6e3eb82f0ac8bcb86e07db8394237a9bf11c50cef646ae50e299755f41",
+    "tools/faq-images/template.html": "d87e25b62e4f52a1350e8717d89bebd5183334f953be71794097a1d7b4a8fb4a",
+    "tools/faq-images/render.mjs": "5c8626048f7de9423f29b25be3d14f7052b98ce41c8062e0a41c0a48a0705e57",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
   },
   "images": {
     "txmd5-rules-landscape": {
@@ -15,28 +18,28 @@
       "key": "taiXiuMD5",
       "width": 1130,
       "height": 530,
-      "sha256": "2239531d3a4af442b8187d5a39e76e764b3a5e5f663af4814aa8540226db2851"
+      "sha256": "3cb8163bd24d4d451eaa9cbe697f3f0a9d2464dcbe8a2153c0b41e35efffc155"
     },
     "txmd5-rules-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-rules-portrait.png",
       "key": "taiXiuMD5",
       "width": 588,
       "height": 1584,
-      "sha256": "57476c5be57d2aa170183a0beebd7bdd0e32641f849786c2e8f3c78c679181fe"
+      "sha256": "196f8c3ee125c7302a4371092d673667c8a32b85878249bb6fcd3b6944ef80c0"
     },
     "txmd5-check-landscape": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-check-landscape.png",
       "key": "taiXiuMD5GuideCheck",
       "width": 1200,
       "height": 520,
-      "sha256": "23fe6ea151a1c0d05bab60b0652d80bff43b9ea1602fbeed99c3da67c8b2f36c"
+      "sha256": "41cbdd3f801703e7c666739ae4d0271ea784440458c3b2e11f2e4aead7be3260"
     },
     "txmd5-check-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/txmd5-check-portrait.png",
       "key": "taiXiuMD5GuideCheck",
       "width": 588,
       "height": 1120,
-      "sha256": "4bc3f94d347ce07fe17165279e2b4bcbc9dade012f40f1226de8c6b8d2ffc905"
+      "sha256": "a7442885cf60cc704cd03fb59d8fa32d9f6fc7e051cc844c22a269c6c3de2ed4"
     }
   }
 }

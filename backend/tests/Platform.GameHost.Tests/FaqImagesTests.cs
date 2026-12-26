@@ -9,13 +9,16 @@ namespace Platform.GameHost.Tests;
 /// 100, docs/cong/go88/HOP-DONG-TAI-XIU.md §6): render.mjs draws each one's images and writes its lock beside them
 /// (backend/src/Platform.Api/Dialects/SimmsJson/Faq/&lt;manifest&gt;.lock.json). Here, for each: every line names a source that exists
 /// and fills only what render.mjs fills, and the images are the ones drawn from the sources as they are now — a line, the template, the
-/// drawer or a font changed without drawing again fails. Each manifest's numbers are pinned to the code by its own class
-/// (<see cref="TaiXiuMd5RulesImageTests"/>, <see cref="TaiXiuRulesImageTests"/>).
+/// drawer or a font changed without drawing again fails. What each manifest says is pinned by its own class: Tài Xỉu MD5's numbers to the
+/// code (<see cref="TaiXiuMd5RulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
 /// </summary>
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
     private static readonly string[] Names = ["taixiu", "txmd5"];
+
+    /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["taixiu"] = (7, 7), ["txmd5"] = (15, 25) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -89,7 +92,7 @@ public sealed partial class FaqImagesTests
         }
 
         // Seen: the lines and the sources were there to check (a manifest read wrongly would pass on nothing).
-        Assert.True(lines.Count >= 15 && checkedInRepository >= 25, $"{name}: {lines.Count} lines, {checkedInRepository} sources of this repository");
+        Assert.True(lines.Count >= Least[name].Lines && checkedInRepository >= Least[name].Sources, $"{name}: {lines.Count} lines, {checkedInRepository} sources of this repository");
     }
 
     [Theory]

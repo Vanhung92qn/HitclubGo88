@@ -177,9 +177,9 @@
       "key": "taiXiuMD5",
       "width": 1130,
       "height": 530,
-      "fontSize": 17,
-      "lineHeight": 1.28,
-      "lineGap": 3,
+      "fontSize": 18.6,
+      "lineHeight": 1.26,
+      "lineGap": 5,
       "zones": [
         {
           "x": 8,
@@ -207,7 +207,9 @@
         "width": 764,
         "height": 105
       },
-      "about": "PopupFAQRemoteTXMD5: view 1130x530, the image RAW and centred, not scrolled; btnGuideMd5 (popup 10,-118, view at popup 0,-24.474) lies at x 193-957, y 306-411 of it. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 915x412 and 1280x720: the image fills the view, btnGuideMd5 at x 193-957, y 306-411 of it"
+      "about": "PopupFAQRemoteTXMD5: view 1130x530, the image RAW and centred, not scrolled; btnGuideMd5 (popup 10,-118, view at popup 0,-24.474) lies at x 193-957, y 306-411 of it. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 915x412 and 1280x720: the image fills the view, btnGuideMd5 at x 193-957, y 306-411 of it",
+      "labelGap": 5,
+      "sectionGap": 9
     },
     {
       "name": "txmd5-rules-portrait",
@@ -242,14 +244,19 @@
         "width": 588,
         "height": 105
       },
-      "about": "PopupFAQRemoteTXMD5_portrait: content 588x1584 top-aligned by its Widget, view 626x1161.54; btnGuideMd5 (popup 10,331.252) lies at y 173-278 from the view's top. The image is the content's own height, so its Widget moves nothing. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 412x915, 375x667, 360x800 and 430x932: btnGuideMd5 at y 173-278 of the image at each"
+      "about": "PopupFAQRemoteTXMD5_portrait: content 588x1584 top-aligned by its Widget, view 626x1161.54; btnGuideMd5 (popup 10,331.252) lies at y 173-278 from the view's top. The image is the content's own height, so its Widget moves nothing. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12), at 412x915, 375x667, 360x800 and 430x932: btnGuideMd5 at y 173-278 of the image at each",
+      "fontSize": 22,
+      "lineHeight": 1.28,
+      "lineGap": 7,
+      "labelGap": 6,
+      "sectionGap": 22
     },
     {
       "name": "txmd5-check-landscape",
       "key": "taiXiuMD5GuideCheck",
       "width": 1200,
       "height": 520,
-      "fontSize": 22,
+      "fontSize": 24,
       "zones": [
         {
           "x": 8,
@@ -271,14 +278,18 @@
           ]
         }
       ],
-      "about": "PopupFAQRemote: view 1230x530, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 1200x460): centred, the whole image shown"
+      "about": "PopupFAQRemote: view 1230x530, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 1200x460): centred, the whole image shown",
+      "lineHeight": 1.34,
+      "lineGap": 9,
+      "labelGap": 10,
+      "sectionGap": 22
     },
     {
       "name": "txmd5-check-portrait",
       "key": "taiXiuMD5GuideCheck",
       "width": 588,
       "height": 1120,
-      "fontSize": 23,
+      "fontSize": 26,
       "zones": [
         {
           "x": 14,
@@ -292,7 +303,11 @@
           ]
         }
       ],
-      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 588x1040): centred, the whole image shown"
+      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled. Measured on the served Hitclub build a4589828e with FAQ-1 emulated (e2e genb-txmd5-flow, 15/12) (at 588x1040): centred, the whole image shown",
+      "lineHeight": 1.36,
+      "lineGap": 13,
+      "labelGap": 13,
+      "sectionGap": 32
     }
   ]
 }
