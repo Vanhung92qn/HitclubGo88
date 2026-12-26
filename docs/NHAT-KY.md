@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Mở Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 ở hai cổng (lead)
+
+- **Việc**: nguồn HITCLUB có ván lại từ 21:59 (bên Sunwin khôi phục theo lời chủ), nên mở công tắc: 2305 lúc 22:45, 2306 lúc 22:47. Đây là lần đầu hai bàn chạy ván thật.
+- **Kiểm**: bảy ván đầu ở mỗi cổng trả đúng kết quả dealer, chốt 1 đến 2 giây sau dealer; hũ tăng từ 50.000.000; gamehost không có Error. Số đồng đỏ của 2306 đã đối chiếu
+  video ba ván (bên Sunwin làm). Chưa tự vào chơi trên client; chủ thử.
+- **Cạm bẫy**: phiên HITCLUB sống từ 22 giờ tới khoảng 2 ngày, hết thì hai bàn ngừng mở ván tới khi chủ đăng nhập lại. Nguồn của 2306 ngừng gửi ván sau mỗi 6 đến 8 phút, trang
+  livestream nối lại sau 120 giây: khoảng 9 phút mất một ván hoặc có kết quả trễ một phút. Ván đã cược mà không có kết quả thì hoàn tiền như mọi bàn Live.
+- **Chưa vá**: trang livestream chưa chặn người ngoài đẩy ván vào thẻ 1310, 1311. Bản vá soạn sáng 26/12 không còn khớp mã bên Sunwin; bên đó trình chủ.
+- **Phỏm**: chủ chốt luật theo ảnh trang 1; server đã đúng, ảnh trang 2 sửa hai số trong client gói Y.
+
 ## 2026-12-26 — Gói Y: chín vá client đã commit ở hai cổng, chưa build (chat 04)
 
 - **Việc**: gom mọi mục còn ghi "chờ gói" trong tài liệu. Phần lớn đã có trong client đang chạy nên gạch khỏi `VA-CLIENT.md` và các `HOP-DONG-*.md`. Còn lại là lỗi nhỏ, vá luôn:

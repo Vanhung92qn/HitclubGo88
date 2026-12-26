@@ -1960,7 +1960,7 @@ Lead cổng chốt ngày 2026-12-14:
 | F2 | Ảnh 2: "Ù Gửi: X5 lần tiền cược." | Ở lượt hạ, hạ và gửi xong mà chỉ còn đúng lá phải đánh thì ù, ván dừng; trả như ù thường (×5 mỗi ghế) |
 | F3 | Ảnh 1: "Nếu ván bài kết thúc với ù và ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền." Ảnh 2: "Ù đền: Trả toàn bộ tiền cho người Ù" | Đọc theo chữ: (i) "người cuối cùng ăn bài" là người **ăn** (cách 1 ở trên); (ii) bỏ luật "ăn 3 cây của cùng một ghế" của Sunwin, chỉ giữ điều kiện của ảnh; (iii) người ù chính là người ăn cuối thì không ai đền, trả như ù thường |
 | F4 | "Xào khan: X4 lần tiền cược" (cả hai ảnh), không ảnh nào định nghĩa | Không làm. Server không gửi kiểu kết quả 13 `XAO_KHAN` |
-| Ù tròn, ù khan | Ảnh 1: "Ù tròn: X10", "Ù khan: X5". Ảnh 2: "Ù tròn: X5", "Ù khan: X10" | Hai ảnh mâu thuẫn ⇒ 10 / 5 theo ảnh 1, cũng là ảnh Sunwin. Nghĩa ù tròn, ù khan như Sunwin ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md):248-249). **Biết, chưa vá ảnh**: không sửa ảnh 2; lead hỏi chủ có cho thay ảnh 2 không (VA-CLIENT của hai cổng) |
+| Ù tròn, ù khan | Ảnh 1: "Ù tròn: X10", "Ù khan: X5". Ảnh 2: "Ù tròn: X5", "Ù khan: X10" | Hai ảnh mâu thuẫn ⇒ 10 / 5 theo ảnh 1, cũng là ảnh Sunwin. Nghĩa ù tròn, ù khan như Sunwin ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md):248-249). Chủ chốt 26/12/2026: theo ảnh 1, sửa hai số ở ảnh 2 (client gói Y, VA-CLIENT của hai cổng) |
 
 Server hiện trả ù tròn, ù khan 5 / 5: sai theo cả hai ảnh, sửa trong bản mới.
 

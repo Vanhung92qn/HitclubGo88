@@ -86,7 +86,7 @@ nó không tự sửa" (phiếu chung `hitgo-CHUNG.md` §9). Hai ảnh luật đ
 | Phế | ảnh không ghi | lead chốt 14/12: 2% phần cuối ván, không phế tiền ăn | §8.3: khớp |
 | Số ghế | ảnh không ghi; client chỉ cho bàn 4 ghế (TBV:60-66) | 4, như Sunwin | khớp |
 
-Ảnh 2 ghi ù tròn / ù khan ngược ảnh 1: lead hỏi chủ riêng có cho thay ảnh 2 không (SO-LUAT A15). Hợp đồng dây không phụ thuộc câu đó.
+Ảnh 2 ghi ù tròn / ù khan ngược ảnh 1. **Chủ chốt 26/12/2026: luật theo ảnh 1**, sửa hai số ở ảnh 2 (client gói Y). Server đã đúng ảnh 1, không đổi gì.
 
 ## 1. Vận chuyển, gid
 
