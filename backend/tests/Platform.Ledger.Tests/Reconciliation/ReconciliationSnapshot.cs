@@ -327,7 +327,7 @@ ad79fa874ad9 SELECT r.id,
 ad2e1c31550f WITH recent AS (SELECT r.id
 88fa644a62e7 WITH recent AS (SELECT r.id
 4df2cd242071 SELECT r.id,
-993258d5fead SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
+eaa49548463a SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1), r.rules_version
 2d527adf0882 SELECT r.id,
 47739690a4cd SELECT r.id,
 7df22f2af1bf WITH recent AS (SELECT r.id
