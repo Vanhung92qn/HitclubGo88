@@ -32,7 +32,7 @@ public sealed class LobbyLookEndpointTests(PostgresFixture fixture)
         using (var page = JsonDocument.Parse(await client.GetStringAsync(Look, Ct)))
         {
             Assert.Equal(5, page.RootElement.GetProperty("mostHotlines").GetInt32());
-            Assert.NotEmpty(page.RootElement.GetProperty("portal").GetString()!);
+            Assert.NotEmpty(page.RootElement.GetProperty("pictures").GetString()!);
             var look = page.RootElement.GetProperty("look");
             Assert.Equal(6, look.GetProperty("season").GetInt32());
             Assert.Equal("https://chat.example.com/live", look.GetProperty("liveChatUrl").GetString());

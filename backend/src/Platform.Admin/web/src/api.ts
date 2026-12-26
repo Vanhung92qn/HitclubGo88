@@ -740,9 +740,9 @@ export interface LobbyLook {
   linksAt: string | null
 }
 
-/** portal: whose client the page shows the pictures of (public/season/<portal>). */
+/** pictures: the folder of this portal's own client's seasons (public/season/<pictures>). */
 export interface LobbyLookBoard {
-  portal: string
+  pictures: string
   mostHotlines: number
   look: LobbyLook
 }

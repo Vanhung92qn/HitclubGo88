@@ -112,7 +112,7 @@ export default function LobbyLook({ onExpired }: { onExpired: () => void }): Rea
     )
   }
 
-  const { portal, look } = board
+  const { pictures, look } = board
   const now = SEASONS.find((s) => s.season === look.season)
 
   return (
@@ -124,7 +124,7 @@ export default function LobbyLook({ onExpired }: { onExpired: () => void }): Rea
           <p className="ll-hint">Lưu là có hiệu lực: người chơi thấy khi tải lại trang game. Không cần build lại client.</p>
         </div>
         <figure className="ll-now" key={look.season}>
-          <img src={`/season/${portal}/${look.season}.webp`} alt="" width={640} height={360} />
+          <img src={`/season/${pictures}/${look.season}.webp`} alt="" width={640} height={360} />
           <figcaption><i aria-hidden="true" /> Đang bật: <strong>{now?.name ?? `mùa ${look.season}`}</strong></figcaption>
         </figure>
       </header>
@@ -136,7 +136,7 @@ export default function LobbyLook({ onExpired }: { onExpired: () => void }): Rea
             const on = season === look.season
             return (
               <li key={season} className={`ll-season${on ? ' on' : ''}`} data-season={season}>
-                <img src={`/season/${portal}/${season}.webp`} alt={`Sảnh mùa ${name}`} width={640} height={360} loading="lazy" />
+                <img src={`/season/${pictures}/${season}.webp`} alt={`Sảnh mùa ${name}`} width={640} height={360} loading="lazy" />
                 <div className="ll-season-body">
                   <strong>{name}</strong>
                   <span>{note}</span>

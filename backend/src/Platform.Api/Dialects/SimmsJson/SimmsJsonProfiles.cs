@@ -69,7 +69,7 @@ internal sealed partial class SimmsJsonProfiles(SimmsJsonSite site, LobbyLookSto
         if (Interlocked.CompareExchange(ref _warnedAtTicks, now, last) == last)
         {
             // The type and SQLSTATE only: nothing the error carries.
-            Log.Unread(logger, error.GetType().Name, (error as NpgsqlException)?.SqlState ?? "-");
+            LookLog.Unread(logger, error.GetType().Name, (error as NpgsqlException)?.SqlState ?? "-");
         }
     }
 
@@ -80,7 +80,7 @@ internal sealed partial class SimmsJsonProfiles(SimmsJsonSite site, LobbyLookSto
             new(look, SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path, look), StringComparer.Ordinal), at);
     }
 
-    private static partial class Log
+    private static partial class LookLog
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "The lobby's season and links could not be read ({ErrorType}, SQLSTATE {SqlState}): the profile keeps the ones last read (at most one line a minute)")]
         public static partial void Unread(ILogger logger, string errorType, string sqlState);

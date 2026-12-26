@@ -8,8 +8,8 @@ namespace Platform.Admin;
 /// How the lobby is dressed and where its support menu leads, at the admin panel ("Mùa &amp; link sảnh", V830; the owner, 2026-12-26): the
 /// Api puts both in the profile a page loads, so a change reaches a player at their next load — nothing to deploy, nothing to build.
 /// <list type="bullet">
-/// <item><c>GET /api/admin/lobby/look</c> — <c>{"portal", "mostHotlines", "look": {…}}</c>: the portal's name (the page shows its own
-///   client's pictures of the seasons) and the look as set (<see cref="LobbyLookAdmin.ReadAsync"/>).</item>
+/// <item><c>GET /api/admin/lobby/look</c> — <c>{"pictures", "mostHotlines", "look": {…}}</c>: the folder of its own client's pictures of the
+///   seasons (public/season/) and the look as set (<see cref="LobbyLookAdmin.ReadAsync"/>).</item>
 /// <item><c>POST /api/admin/lobby/season</c> {season} — 0..7, the clients' own numbers; 400 <c>bad_season</c>.</item>
 /// <item><c>POST /api/admin/lobby/links</c> {liveChatUrl?, hotlines?, telegramUrl?, facebookUrl?} — "" unsets one; 400 with the refused
 ///   one's code (<see cref="LobbyLookAdmin.SetLinksAsync"/>).</item>
@@ -22,15 +22,15 @@ public static class AdminLobbyLookEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        var portal = Portal.From(app.Configuration).Name;
-        app.MapGet("/api/admin/lobby/look", (HttpContext http, BackofficeAuth auth, LobbyLookAdmin look, CancellationToken ct) => ReadAsync(portal, http, auth, look, ct))
+        var pictures = ClientPictures.FolderOf(app.Configuration);
+        app.MapGet("/api/admin/lobby/look", (HttpContext http, BackofficeAuth auth, LobbyLookAdmin look, CancellationToken ct) => ReadAsync(pictures, http, auth, look, ct))
             .Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/lobby/season", SetSeasonAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/lobby/links", SetLinksAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
-    private static async Task<IResult> ReadAsync(string portal, HttpContext http, BackofficeAuth auth, LobbyLookAdmin look, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(string pictures, HttpContext http, BackofficeAuth auth, LobbyLookAdmin look, CancellationToken ct)
     {
         if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
         {
@@ -38,7 +38,7 @@ public static class AdminLobbyLookEndpoints
         }
 
         var now = await look.ReadAsync(ct).ConfigureAwait(false);
-        return Results.Content($"{{\"portal\":\"{portal}\",\"mostHotlines\":{LobbyLookRules.MostHotlines},\"look\":{now}}}", "application/json");
+        return Results.Content($"{{\"pictures\":\"{pictures}\",\"mostHotlines\":{LobbyLookRules.MostHotlines},\"look\":{now}}}", "application/json");
     }
 
     private static async Task<IResult> SetSeasonAsync(HttpContext http, BackofficeAuth auth, LobbyLookAdmin look, CancellationToken ct)
