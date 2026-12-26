@@ -133,6 +133,11 @@ TamHoaPopSharedEveryWalletOnItsGate
 TamHoaRoundOfTheDrawKeepsItsCommitment
 TamHoaGameKeepsItsSchedule
 TamHoaRoundGotWhatItsResultSays
+DaoVangOpenEscrowHoldsTheStake
+DaoVangEndedEscrowIsEmpty
+DaoVangMainMovedAsTheSessionSays
+DaoVangHeldIsTheTablesFactor
+DaoVangNoSessionIsLeftBehind
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -336,6 +341,11 @@ b7e6302b74fe WITH recent AS (SELECT r.id
 9464228f5635 WITH recent AS (SELECT r.id
 1ebc300539cd SELECT r.id,
 9529871af18a SELECT r.id, coalesce(r.result, 0), p.player_id, coalesce(p.returned, -1)
+00b2cfebdac9 SELECT s.id,
+4c9c5235ba9d SELECT s.id,
+a2c3bddc2f7b SELECT s.id,
+82ca25bc53b0 WITH paytable (mines, gold, factor) AS (VALUES (1::smallint, 1::smallint, 102::bigint), (1
+90c81fc9fa16 SELECT s.id,
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -471,6 +481,11 @@ CompactedTableStacksNetToZero books
 CompactionBatchBalances books
 CompactionHorizonHolds books
 CrowdShownAsItBet operational
+DaoVangEndedEscrowIsEmpty books
+DaoVangHeldIsTheTablesFactor books
+DaoVangMainMovedAsTheSessionSays books
+DaoVangNoSessionIsLeftBehind operational
+DaoVangOpenEscrowHoldsTheStake books
 EndedRoundEscrowIsEmpty books
 GameHasItsSwitch operational
 GameKeepsItsSchedule operational
