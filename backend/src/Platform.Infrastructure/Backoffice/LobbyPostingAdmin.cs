@@ -14,6 +14,9 @@ public enum LobbyPostResultKind
 
     /// <summary>The request id is an order already, with another content (CLAUDE.md rule 3): nothing written.</summary>
     Conflict,
+
+    /// <summary>A recall naming an order that is not a mail send (V832, NWS02): nothing written.</summary>
+    NoSuchSend,
 }
 
 /// <summary>An order's result and, when written, its id — the page then polls the order until the worker answered it.</summary>
@@ -129,6 +132,27 @@ public sealed class LobbyPostingAdmin(NpgsqlDataSource dataSource)
             ip,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Orders a mail send taken back (V832): the worker hides every mail that send wrote, and each player's bell falls with it. The same
+    /// <paramref name="requestId"/> naming the same send is the same order. <see cref="LobbyPostResultKind.NoSuchSend"/> when
+    /// <paramref name="sendOrderId"/> is not a mail send of this panel — nothing written.
+    /// </summary>
+    public Task<LobbyPostOrdered> OrderRecallMailAsync(
+        Guid requestId, long sendOrderId, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        OrderAsync(
+            "SELECT game.admin_order_recall_mail($1, $2, $3)",
+            command =>
+            {
+                command.Parameters.Add(Uuid(requestId));
+                command.Parameters.Add(Bigint(sendOrderId));
+                command.Parameters.Add(By(actorUsername));
+            },
+            "lobby.mail.recall",
+            orderId => ("mail_order:" + orderId, JsonSerializer.Serialize(new { requestId, sendOrderId })),
+            actorUserId,
+            ip,
+            cancellationToken);
 
     /// <summary>Creates a news schedule; the same <paramref name="requestId"/> with the same content is the same schedule.</summary>
     /// <exception cref="ArgumentException">An invalid plan (<see cref="LobbyNewsSchedulePlan.IsValid"/>).</exception>
@@ -318,10 +342,11 @@ public sealed class LobbyPostingAdmin(NpgsqlDataSource dataSource)
             {
                 id = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
             }
-            catch (PostgresException ex) when (ex.SqlState == "NWS01")
+            catch (PostgresException ex) when (ex.SqlState is "NWS01" or "NWS02")
             {
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                return new LobbyPostOrdered(LobbyPostResultKind.Conflict, null);
+                return new LobbyPostOrdered(
+                    ex.SqlState == "NWS01" ? LobbyPostResultKind.Conflict : LobbyPostResultKind.NoSuchSend, null);
             }
         }
 

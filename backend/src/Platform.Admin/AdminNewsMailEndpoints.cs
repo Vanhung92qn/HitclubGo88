@@ -14,6 +14,8 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/news/retract</c> {requestId, newsId} — order a news retracted. 202/409.</item>
 /// <item><c>POST /api/admin/mail/send</c> {requestId, title, content, audience, usernames?} — order a mail sent to a list (audience 1)
 ///   or to all the people (2). 202/409.</item>
+/// <item><c>POST /api/admin/mail/recall</c> {requestId, orderId} — order a mail send taken back: every mail it wrote is hidden and
+///   each bell falls. 202; 409 for the request id; 404 when the order named is not a mail send.</item>
 /// <item><c>POST /api/admin/news/schedules</c> {requestId, title, content, url?, cadence, runAt?, minuteOfDay?, dayOfWeek?, graceMinutes}
 ///   — create a news schedule (once/daily/weekly, local time). 202/409.</item>
 /// <item><c>POST /api/admin/news/schedules/{id}/cancel</c> — stop a schedule's future fires. 204; 409 when none active by that id.</item>
@@ -32,6 +34,7 @@ public static class AdminNewsMailEndpoints
         app.MapPost("/api/admin/news/publish", PublishAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/retract", RetractAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/mail/send", SendMailAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/mail/recall", RecallMailAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/schedules", CreateScheduleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/schedules/{id:long}/cancel", CancelScheduleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet("/api/admin/news/orders", OrdersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -188,6 +191,23 @@ public static class AdminNewsMailEndpoints
             writer.Principal.Username, http.Connection.RemoteIpAddress, ct)).ConfigureAwait(false);
     }
 
+    private static async Task<IResult> RecallMailAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<RecallMailRequest>(http, ct).ConfigureAwait(false);
+        if (request is null || request.RequestId == Guid.Empty || request.OrderId <= 0)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return await OrderedAsync(() => posting.OrderRecallMailAsync(
+            request.RequestId, request.OrderId, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct)).ConfigureAwait(false);
+    }
+
     private static async Task<IResult> CreateScheduleAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
     {
         if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
@@ -316,9 +336,13 @@ public static class AdminNewsMailEndpoints
         try
         {
             var ordered = await order().ConfigureAwait(false);
-            return ordered.Result == LobbyPostResultKind.Ordered
-                ? TypedResults.Json(new OrderedResponse(ordered.Id!.Value), AdminHttp.Json, statusCode: StatusCodes.Status202Accepted)
-                : AdminHttp.Error(StatusCodes.Status409Conflict, "conflict");
+            return ordered.Result switch
+            {
+                LobbyPostResultKind.Ordered =>
+                    TypedResults.Json(new OrderedResponse(ordered.Id!.Value), AdminHttp.Json, statusCode: StatusCodes.Status202Accepted),
+                LobbyPostResultKind.NoSuchSend => AdminHttp.Error(StatusCodes.Status404NotFound, "no_such_send"),
+                _ => AdminHttp.Error(StatusCodes.Status409Conflict, "conflict"),
+            };
         }
         catch (ArgumentException)
         {
@@ -372,6 +396,8 @@ public static class AdminNewsMailEndpoints
     public sealed record RetractRequest(Guid RequestId, long NewsId);
 
     public sealed record SendMailRequest(Guid RequestId, string? Title, string? Content, short Audience, string[]? Usernames);
+
+    public sealed record RecallMailRequest(Guid RequestId, long OrderId);
 
     public sealed record ScheduleRequest(
         Guid RequestId, string? Title, string? Content, string? Url, short Cadence, DateTimeOffset? RunAt, short? MinuteOfDay, short? DayOfWeek, int GraceMinutes);

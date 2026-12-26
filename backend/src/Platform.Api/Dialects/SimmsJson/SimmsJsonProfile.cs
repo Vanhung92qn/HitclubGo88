@@ -40,14 +40,22 @@ internal static class SimmsJsonProfile
     public static readonly IReadOnlyList<string> Paths = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
 
     /// <summary>
-    /// The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM, for the lobby's look the admin set: built for each of
-    /// <see cref="Paths"/>, and again when the look changes (<see cref="SimmsJsonProfiles"/>).
+    /// How long the announcements bar keeps one ticker line before the next, in seconds: twice the client's own default of five
+    /// (T602/BroadCast.ts timeChange :19), because the admin's line runs to a hundred characters and the bar scrolls it.
     /// </summary>
-    public static byte[] Build(PublicOrigin origin, string configPath, LobbyLook look)
+    private const int TickerSeconds = 10;
+
+    /// <summary>
+    /// The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM, for the lobby's look, banners and ticker lines the admin
+    /// set: built for each of <see cref="Paths"/>, and again when any changes (<see cref="SimmsJsonProfiles"/>).
+    /// </summary>
+    public static byte[] Build(PublicOrigin origin, string configPath, LobbyLook look, IReadOnlyList<ShownBanner> banners, IReadOnlyList<string> ticker)
     {
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(configPath);
         ArgumentNullException.ThrowIfNull(look);
+        ArgumentNullException.ThrowIfNull(banners);
+        ArgumentNullException.ThrowIfNull(ticker);
         var profile = new JsonObject
         {
             ["user"] = new JsonObject
@@ -235,12 +243,24 @@ internal static class SimmsJsonProfile
             ["urlKeno"] = origin.Https(KenoRest),
             ["kenoSocket"] = origin.Wss(KenoSocket),
         };
-        // The lobby's banners (docs/cong/THIET-KE-SANH-DOI-B.md §3): the real sites', each image served by this api. At a configName no client
-        // of ours asks, none: the client then shows none (its packed banner has no action).
+        // The lobby's banners (docs/cong/THIET-KE-SANH-DOI-B.md §3): the admin's (V530, V831), or while none is on the real sites', each
+        // image served by this api. At a configName no client of ours asks, none: the client then shows none (its packed banner has no action).
         if (SimmsJsonLobby.ClientOf(configPath) is { } client)
         {
-            profile["bannerInfo"] = SimmsJsonBanner.InfoOf(client);
+            profile["bannerInfo"] = SimmsJsonBanner.InfoOf(client, banners);
         }
+
+        // The lobby's ticker lines at page load, the admin's (V483, game.lobby_notify_line, with the maintenance windows to come): the
+        // announcements bar reads them once, as the page loads (T602/BroadCast.ts onLoad :44-55, the node HeaderUi holds as nodeBroadCast),
+        // and cycles them from then on. A line a sitting player must see at once is pushed instead (cmd 10, SimmsJsonSocketDialect), which
+        // the OTHER bar draws (BroadCastBigWin.registryBroadCast :29-32) — so a change reaches a page already open without waiting for this
+        // one. isSequence is true only while there is a line: with none the client would read listBroadCast[0].time at the first pushed
+        // message and fall over (setString :103-111); with none it has nothing to show anyway (showBroadCastDefault :154-157).
+        profile["broadCastConfig"] = new JsonObject
+        {
+            ["config"] = new JsonObject { ["isSequence"] = ticker.Count > 0 },
+            ["listBroadCast"] = new JsonArray([.. ticker.Select(line => (JsonNode)new JsonObject { ["text"] = line, ["time"] = TickerSeconds })]),
+        };
 
         // The support menu's links, the admin's (V830), each sent while it is set (T606/GameConfigManager.ts, Go88 :867-918, Hitclub :882-932):
         // left out, the client keeps "" and hides or disables the button. Messenger's and Viber's keys are not sent: their icons are off in

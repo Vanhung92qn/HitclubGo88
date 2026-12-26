@@ -13,6 +13,8 @@ Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factor
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Api.Paygate.PaygateEndpoints.MoveLimiter #0: Singleton type Platform.Api.Paygate.PaygateEndpoints.MoveLimiter
+Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
+Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
 Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
@@ -49,9 +51,11 @@ Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Inf
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
 Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
+Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
 Platform.Infrastructure.Lobby.LobbyLookStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyLookStore
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
 Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
+Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
 Platform.Infrastructure.Lobby.QuestStore #0: Singleton type Platform.Infrastructure.Lobby.QuestStore
 Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
 Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext

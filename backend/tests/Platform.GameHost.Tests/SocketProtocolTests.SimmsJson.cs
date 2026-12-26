@@ -262,12 +262,42 @@ public sealed partial class SocketProtocolTests
 
         // WCH:349-353 keeps bcm; BS:287-299 and MGN:873-884 read As, the ledger's balances after the move.
         Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":["Chào mừng"],"na":0}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        // And the line itself, cmd 10: the bcm the client keeps is read by nothing (BroadCast.ts:94-97, no caller).
+        Assert.Equal("""[5,{"cmd":10,"mgs":"Chào mừng"}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
         Assert.Equal("""[5,{"cmd":317,"As":{"vip":0,"gold":700,"chip":0,"safe":300}}]""", (await ReceiveTextAsync(card)).ToJsonString());
         // A balance request after the push shows no older balances than it did (the read says 1,000 at position 1).
         await SendTextRawAsync(card, """[6,"Simms","channelPlugin",{"cmd":310}]""");
         Assert.Equal("""[5,{"cmd":310,"As":{"vip":0,"gold":700,"chip":0,"safe":300}}]""", (await ReceiveTextAsync(card)).ToJsonString());
         await SendTextRawAsync(mini, """[2,"MiniGame"]""");
         Assert.Equal("""[2,true,0]""", (await ReceiveTextAsync(mini)).ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_generation_b_lobby_is_shown_the_ticker_lines_once_a_change_and_never_for_a_bell_or_news_event()
+    {
+        // The marquee is cmd 10 (one frame a line): the cmd 104 of the same change is kept and drawn by nothing. A mail or news event
+        // takes the same push path, and must not run the marquee again — the player would see the same lines over and over.
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await LogInGenerationBAsync(host);
+
+        await host.Bus.DeliverAsync(new LobbyTickerChanged(["Bảo trì 22h", "Nạp tặng 10%"]));
+        Assert.Equal(
+            """[5,{"cmd":104,"ur":0,"bcm":["Bảo trì 22h","Nạp tặng 10%"],"na":0}]""",
+            (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal("""[5,{"cmd":10,"mgs":"Bảo trì 22h"}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal("""[5,{"cmd":10,"mgs":"Nạp tặng 10%"}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+
+        // A mail: the bell (SERVER_MESSAGE t=3) and the cmd 104 that carries it, and NOT the lines again.
+        await host.Bus.DeliverAsync(new PlayerInboxChanged(42, UnreadMail: 1, NewNews: true));
+        Assert.Equal(
+            """[5,{"cmd":104,"ur":1,"bcm":["Bảo trì 22h","Nạp tặng 10%"],"na":1}]""",
+            (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal("""[5,{"cmd":7,"t":3}]""", (await ReceiveTextAsync(card)).ToJsonString());
+
+        // The lines changed again: shown again, this one line only.
+        await host.Bus.DeliverAsync(new LobbyTickerChanged(["Chúc mừng năm mới"]));
+        Assert.Equal("""[5,{"cmd":104,"ur":1,"bcm":["Chúc mừng năm mới"],"na":1}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal("""[5,{"cmd":10,"mgs":"Chúc mừng năm mới"}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
     }
 
     [Fact]

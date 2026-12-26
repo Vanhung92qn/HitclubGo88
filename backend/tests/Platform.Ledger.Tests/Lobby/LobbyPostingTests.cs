@@ -204,6 +204,105 @@ public sealed class LobbyPostingTests(PostgresFixture fixture)
     }
 
     // ---------------------------------------------------------------------------------------------------
+    // Recalling a mail send (V832)
+    // ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_recall_hides_every_mail_of_its_send_and_leaves_the_other_mails_alone()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var admin = new LobbyPostingAdmin(backoffice);
+        var actor = await AdminUserAsync(db);
+        var players = new TaiXiuWorld(db);
+        var (a, b) = (await players.PlayerAsync(0, Ct), await players.PlayerAsync(0, Ct));
+        var store = Store(db);
+
+        var sent = await admin.OrderSendMailAsync(Guid.NewGuid(), "Nhầm", "Gửi nhầm", LobbyPostingStore.AudienceAll, null, actor, "owner", null, Ct);
+        var kept = await admin.OrderSendMailAsync(Guid.NewGuid(), "Giữ", "Thư khác", LobbyPostingStore.AudienceAll, null, actor, "owner", null, Ct);
+        await DrainOrdersAsync(store);
+        Assert.Equal(2L, await ShownMailCountAsync(db, a.Id));
+
+        var recall = await admin.OrderRecallMailAsync(Guid.NewGuid(), sent.Id!.Value, actor, "owner", null, Ct);
+        Assert.Equal(LobbyPostResultKind.Ordered, recall.Result);
+        await DrainOrdersAsync(store);
+
+        // The send's mail is hidden from both players; the other send's is untouched, and nothing is deleted outright.
+        Assert.Equal(1L, await ShownMailCountAsync(db, a.Id));
+        Assert.Equal(1L, await ShownMailCountAsync(db, b.Id));
+        Assert.Equal(2L, await MailCountAsync(db, a.Id));
+        Assert.Equal("Giữ", await db.ScalarAsync<string>($"SELECT title FROM lobby.mail WHERE player_id = {a.Id} AND deleted_at IS NULL"));
+        Assert.Equal(2L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.lobby_mail_delivery WHERE order_id = {sent.Id!.Value} AND recalled_at IS NOT NULL"));
+        Assert.Equal(0L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.lobby_mail_delivery WHERE order_id = {kept.Id!.Value} AND recalled_at IS NOT NULL"));
+        Assert.Equal("2 ", await OrderRowAsync(db, recall.Id!.Value));
+    }
+
+    [Fact]
+    public async Task A_recall_run_again_hides_nothing_twice_and_a_mail_the_player_deleted_keeps_its_instant()
+    {
+        // recalled_at on the delivery marker is the exactly-once guarantee, as the marker itself is for the send.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var admin = new LobbyPostingAdmin(backoffice);
+        var actor = await AdminUserAsync(db);
+        var players = new TaiXiuWorld(db);
+        var a = await players.PlayerAsync(0, Ct);
+        var store = Store(db);
+
+        var sent = await admin.OrderSendMailAsync(Guid.NewGuid(), "Nhầm", "Gửi nhầm", LobbyPostingStore.AudienceAll, null, actor, "owner", null, Ct);
+        await DrainOrdersAsync(store);
+
+        // The player deleted it first: the recall must not move the instant it already has.
+        await ExecuteAsync(db, $"UPDATE lobby.mail SET deleted_at = timestamptz '2020-01-02 03:04:05+07' WHERE player_id = {a.Id}");
+        var recall = await admin.OrderRecallMailAsync(Guid.NewGuid(), sent.Id!.Value, actor, "owner", null, Ct);
+        await DrainOrdersAsync(store);
+        var marked = await RecalledAtAsync(db, sent.Id!.Value, a.Id);
+
+        // Carried out again after a crash before the order was finalized: the marker is already there, so nothing is touched.
+        await ExecuteAsync(db, $"UPDATE game.lobby_post_order SET status = 1, done_at = NULL WHERE id = {recall.Id!.Value}");
+        await DrainOrdersAsync(store);
+
+        Assert.Equal(
+            "2020-01-02 03:04:05+07",
+            await db.ScalarAsync<string>($"SELECT to_char(deleted_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') || '+07' FROM lobby.mail WHERE player_id = {a.Id}"));
+        Assert.Equal(marked, await RecalledAtAsync(db, sent.Id!.Value, a.Id));
+    }
+
+    [Fact]
+    public async Task A_recall_lights_down_the_bell_and_the_same_request_is_one_order_while_a_recall_of_a_news_is_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var admin = new LobbyPostingAdmin(backoffice);
+        var actor = await AdminUserAsync(db);
+        var players = new TaiXiuWorld(db);
+        var a = await players.PlayerAsync(0, Ct);
+        var store = Store(db);
+        var badges = new LobbyBadges(db.App);
+
+        var sent = await admin.OrderSendMailAsync(Guid.NewGuid(), "Nhầm", "Gửi nhầm", LobbyPostingStore.AudienceAll, null, actor, "owner", null, Ct);
+        await DrainOrdersAsync(store);
+        Assert.Equal(1, (await badges.ReadAsync([a.Id], Ct))[a.Id].UnreadMail);
+
+        var request = Guid.NewGuid();
+        var first = await admin.OrderRecallMailAsync(request, sent.Id!.Value, actor, "owner", null, Ct);
+        var again = await admin.OrderRecallMailAsync(request, sent.Id!.Value, actor, "owner", null, Ct);
+        Assert.Equal(first.Id, again.Id); // the same request naming the same send is the same order.
+        await DrainOrdersAsync(store);
+
+        // The unread mail is hidden: the bell falls by itself, no second kind of event needed.
+        Assert.Equal(0, (await badges.ReadAsync([a.Id], Ct))[a.Id].UnreadMail);
+
+        // A news order, or an order that is not there at all, is not a send: nothing written.
+        var news = await admin.OrderPublishNewsAsync(Guid.NewGuid(), "Tin", "Nội dung", null, actor, "owner", null, Ct);
+        Assert.Equal(LobbyPostResultKind.NoSuchSend, (await admin.OrderRecallMailAsync(Guid.NewGuid(), news.Id!.Value, actor, "owner", null, Ct)).Result);
+        Assert.Equal(LobbyPostResultKind.NoSuchSend, (await admin.OrderRecallMailAsync(Guid.NewGuid(), 999_999, actor, "owner", null, Ct)).Result);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_post_order WHERE kind = 4 AND id <> " + first.Id!.Value));
+    }
+
+    // ---------------------------------------------------------------------------------------------------
     // Schedules: once, grace, daily repeating (one shown copy)
     // ---------------------------------------------------------------------------------------------------
 
@@ -316,6 +415,16 @@ public sealed class LobbyPostingTests(PostgresFixture fixture)
 
     private static Task<long> MailCountAsync(TestDatabase db, long playerId) =>
         db.ScalarAsync<long>($"SELECT count(*) FROM lobby.mail WHERE player_id = {playerId}");
+
+    /// <summary>When a delivery was marked recalled, to the microsecond, as text: a second pass must not move it.</summary>
+    private static Task<string> RecalledAtAsync(TestDatabase db, long sendOrderId, long playerId) =>
+        db.ScalarAsync<string>(
+            $"SELECT to_char(recalled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') FROM game.lobby_mail_delivery"
+            + $" WHERE order_id = {sendOrderId} AND player_id = {playerId}");
+
+    /// <summary>The mails the player's inbox still shows: what a recall takes away (nothing is ever deleted outright).</summary>
+    private static Task<long> ShownMailCountAsync(TestDatabase db, long playerId) =>
+        db.ScalarAsync<long>($"SELECT count(*) FROM lobby.mail WHERE player_id = {playerId} AND deleted_at IS NULL");
 
     private static Task<string> OrderRowAsync(TestDatabase db, long id) =>
         db.ScalarAsync<string>($"SELECT status || ' ' || coalesce(news_id::text, '') FROM game.lobby_post_order WHERE id = {id}");

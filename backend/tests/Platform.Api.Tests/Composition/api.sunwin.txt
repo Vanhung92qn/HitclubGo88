@@ -9,6 +9,7 @@ Platform.Api.ClientConfig.GetBidSupportLinks #0: Singleton type Platform.Api.Cli
 Platform.Api.ClientConfig.GetBidTelegramBot #0: Singleton type Platform.Api.ClientConfig.GetBidTelegramBot
 Platform.Api.ClientConfig.PublicJackpots #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Api.ClientConfig.PublicJackpots
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
+Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
 Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
 Platform.Api.Lobby.LobbyEndpoints.LobbyBanners #0: Singleton factory Platform.Api.Lobby.LobbyEndpoints -> Platform.Api.Lobby.LobbyEndpoints.LobbyBanners
 Platform.Api.Lobby.MiniGameRanking #0: Singleton type Platform.Api.Lobby.MiniGameRanking

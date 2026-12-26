@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Platform.Api.Identity;
 using Platform.Api.Live;
+using Platform.Api.Lobby;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Live;
@@ -82,6 +83,10 @@ internal static partial class SimmsJsonRest
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
         builder.Services.AddSingleton(new SimmsJsonSite(origin));
         builder.Services.AddSingleton<LobbyLookStore>();
+        builder.Services.AddSingleton<LobbyBannerStore>();
+        builder.Services.AddSingleton<LobbyTickerStore>();
+        builder.Services.AddSingleton<IBannerImageCache, BannerImageCache>();
+        builder.Services.AddSingleton<BannerPictureReader>();
         builder.Services.AddSingleton<SimmsJsonProfiles>();
         builder.Services.AddPlatformIdentity(builder.Configuration);
         builder.Services.AddSingleton<SignupLimiter>();
@@ -130,6 +135,7 @@ internal static partial class SimmsJsonRest
         var site = app.Services.GetRequiredService<SimmsJsonSite>();
         var profiles = app.Services.GetRequiredService<SimmsJsonProfiles>();
         var identity = app.Services.GetRequiredService<IIdentityService>();
+        var pictures = app.Services.GetRequiredService<BannerPictureReader>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SimmsJsonRest).FullName!);
 
         foreach (var path in SimmsJsonProfile.Paths)
@@ -188,7 +194,7 @@ internal static partial class SimmsJsonRest
         app.MapGet(LoyaltyProfilePath, (HttpContext http) => ReplyAsync(http, logger, LoyaltyProfileAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
-        app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImage(http, name));
+        app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImageAsync(http, pictures, name, logger));
         app.MapGet(C5PlayerPath + "{name}", (HttpContext http, string name) => C5PlayerFile(http, name));
         LiveEndpoints.MapLiveVideo(app, logger);
         return app;

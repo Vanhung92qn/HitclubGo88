@@ -41,15 +41,41 @@ internal sealed class TickerBoard(ISocketDialect dialect)
     /// </summary>
     public Outgoing[] Push(WebSocketMessageType codec, InboxBadge badge) => Volatile.Read(ref _current).Push(codec, badge);
 
+    /// <summary>
+    /// The lines as they are now, as one object: a lobby holds the one it was last shown, so it can tell a change of the lines from
+    /// a bell or news event, which take the same push path (<see cref="Snapshot.Shown"/>).
+    /// </summary>
+    public Snapshot Current => Volatile.Read(ref _current);
+
     /// <summary>One set of lines, and its pushes, each made the first time a lobby asks for it.</summary>
-    private sealed class Snapshot(ISocketDialect dialect, IReadOnlyList<string> lines)
+    internal sealed class Snapshot(ISocketDialect dialect, IReadOnlyList<string> lines)
     {
         private const int Bells = SharedUnreadAtMost + 1;
 
         // By (frame type, unread, news mark): 2 × 21 × 2 at most for a set of lines.
         private readonly Outgoing[]?[] _shared = new Outgoing[]?[2 * Bells * 2];
 
+        // The marquee frames of these lines, by frame type: the same bytes for every lobby (no bell in them).
+        private readonly Outgoing[]?[] _shown = new Outgoing[]?[2];
+
         public IReadOnlyList<string> Lines { get; } = lines;
+
+        /// <summary>
+        /// The frames that put these lines on the screen of a lobby already logged in, in one frame type: encoded once and shared,
+        /// as the push is. Empty on a wire that draws its ticker from the cmd 104 it is sent, and empty for no lines.
+        /// </summary>
+        public Outgoing[] Shown(WebSocketMessageType codec)
+        {
+            var at = codec == WebSocketMessageType.Binary ? 0 : 1;
+            if (Volatile.Read(ref _shown[at]) is { } shared)
+            {
+                return shared;
+            }
+
+            var frames = dialect.TickerShown(Lines);
+            var made = frames.Length == 0 ? [] : Encode(codec, frames);
+            return Interlocked.CompareExchange(ref _shown[at], made, null) ?? made;
+        }
 
         public Outgoing[] Push(WebSocketMessageType codec, InboxBadge badge)
         {

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Platform.Api.Dialects.SimmsJson;
+using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Tests.Dialects;
@@ -153,6 +155,102 @@ public sealed class GenerationBBannerTests
         Assert.DoesNotContain("sbt_1004", text, StringComparison.Ordinal);
         Assert.DoesNotContain("://", text, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The banners the admin shows (V530, V831) take the place of the real sites' four, in their order: each one's name
+    /// <c>admin&lt;id&gt;</c>, which no atlas of either client holds and no list of theirs hides (BannerTapTargets.NameOf), its picture at
+    /// the name this api serves it under, and one action on both platforms — the tap's case of the client's switch, with the one key that
+    /// case reads. Same profile for both clients: a banner the admin set is not a site's own picture.
+    /// </summary>
+    [Fact]
+    public void The_banners_the_admin_shows_take_the_place_of_the_real_sites_four_in_both_clients_profile()
+    {
+        var origin = PublicOrigin.Parse(ApiHost.Origin);
+        ShownBanner[] shown =
+        [
+            Stored(7, BannerTap.Tile, "vgmn_100", BannerImageType.Png),
+            Stored(12, BannerTap.Setting, "blockLoginWeb", BannerImageType.Jpeg),
+            Stored(31, BannerTap.Link, "https://example.test/one", BannerImageType.Png),
+            Stored(44, BannerTap.Nothing, null, BannerImageType.Jpeg),
+            Stored(45, BannerTap.Deposit, null, BannerImageType.Png),
+        ];
+
+        foreach (var (path, client) in new[] { ("/ahit", "hitclub"), ("/8go88", "go88"), ("/ahitdemo", "hitclub"), ("/8go88demo", "go88") })
+        {
+            var info = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, shown, []))!["bannerInfo"]!.AsObject();
+            Assert.Equal(["config", "configBanner"], info.Select(field => field.Key));
+            Assert.Equal("""{"defineMoneyOfUserVip":1000000}""", info["config"]!.ToJsonString());
+
+            var banners = info["configBanner"]!.AsArray();
+            Assert.Equal(["admin7", "admin12", "admin31", "admin44", "admin45"], banners.Select(banner => (string?)banner!["namebanner"]));
+            for (var i = 0; i < banners.Count; i++)
+            {
+                var banner = banners[i]!.AsObject();
+                Assert.Equal(["action", "namebanner", "urlBannerRemote"], banner.Select(field => field.Key));
+                Assert.Equal("/banner/" + shown[i].FileName, (string?)banner["urlBannerRemote"]);
+            }
+
+            Assert.Equal(
+                """{"mobile":{"enable":true,"gameid":"vgmn_100"},"web":{"enable":true,"gameid":"vgmn_100"}}""",
+                banners[0]!["action"]!.ToJsonString());
+            Assert.Equal(
+                """{"mobile":{"enable":true,"gameid":"openPopupSetting","settingKey":"blockLoginWeb"},"web":{"enable":true,"gameid":"openPopupSetting","settingKey":"blockLoginWeb"}}""",
+                banners[1]!["action"]!.ToJsonString());
+            Assert.Equal(
+                """{"mobile":{"enable":true,"gameid":"url","url":"https://example.test/one"},"web":{"enable":true,"gameid":"url","url":"https://example.test/one"}}""",
+                banners[2]!["action"]!.ToJsonString());
+            Assert.Equal(
+                """{"mobile":{"enable":true,"gameid":"none"},"web":{"enable":true,"gameid":"none"}}""",
+                banners[3]!["action"]!.ToJsonString());
+            Assert.Equal(
+                """{"mobile":{"enable":true,"gameid":"popupnap"},"web":{"enable":true,"gameid":"popupnap"}}""",
+                banners[4]!["action"]!.ToJsonString());
+
+            // The names the pictures are served under are this api's own, and the only https in the profile's banners is the admin's link.
+            Assert.Equal("/banner/7-0123456789abcdef.png", (string?)banners[0]!["urlBannerRemote"]);
+            Assert.Equal("/banner/12-0123456789abcdef.jpg", (string?)banners[1]!["urlBannerRemote"]);
+            var text = info.ToJsonString();
+            Assert.Equal(2, text.Split("https://example.test/one").Length - 1);
+            Assert.DoesNotContain("://", text.Replace("https://example.test/one", "link", StringComparison.Ordinal), StringComparison.Ordinal);
+
+            // Seen: with none shown the same build gives the real site's four back, this client's own (the fallback is not dead).
+            var none = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], []))!["bannerInfo"]!["configBanner"]!.AsArray();
+            Assert.Equal(Banners[client].Select(banner => banner.Name), none.Select(banner => (string?)banner!["namebanner"]));
+        }
+    }
+
+    /// <summary>
+    /// A stored banner's picture is served under the name fetchBanner's own file name builds, read through the table each time: a name no
+    /// <see cref="BannerCommands.FileNameOf"/> builds is a 404 without the database asked, and a database that cannot answer is a 503 that
+    /// is never cached — the lobby keeps the frame it drew and the next page asks again.
+    /// </summary>
+    [Theory]
+    [InlineData("hitclub")]
+    [InlineData("go88")]
+    public async Task A_stored_banners_picture_is_read_through_the_table_and_a_database_that_cannot_answer_is_never_cached(string portal)
+    {
+        await using var api = ApiHost.Create(portal: portal);
+        using var client = api.CreateClient();
+
+        var name = BannerCommands.FileNameOf(7, Convert.FromHexString("0123456789abcdef0123456789abcdef"), BannerImageType.Png, BannerAction.Nothing);
+        Assert.Equal("7-0123456789abcdef.png", name);
+        using var asked = await client.GetAsync(new Uri("/banner/" + name, UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, asked.StatusCode);
+        Assert.Equal("no-store", asked.Headers.CacheControl?.ToString());
+        Assert.Empty(await asked.Content.ReadAsByteArrayAsync(Ct));
+
+        // Not a name this api builds: refused before any read (the hash is 16 hex digits, the id is digits, the kind is png or jpg).
+        foreach (var other in new[] { "7-0123456789abcde.png", "7-0123456789abcdefg.png", "07-0123456789abcdef.png", "0-0123456789abcdef.png", "7-0123456789ABCDEF.png", "7-0123456789abcdef.gif", "7-0123456789abcdef.png.png" })
+        {
+            using var response = await client.GetAsync(new Uri("/banner/" + other, UriKind.Relative), Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/banner/{other}: {response.StatusCode}");
+            Assert.Empty(await response.Content.ReadAsByteArrayAsync(Ct));
+        }
+    }
+
+    /// <summary>A banner as the table holds it: its picture's hash the same for each, so a test reads the name alone.</summary>
+    private static ShownBanner Stored(long id, BannerTap tap, string? argument, BannerImageType type) =>
+        new(id, Convert.FromHexString("0123456789abcdef0123456789abcdef"), type, BannerAction.Nothing, null, null, tap, argument);
 
     /// <summary>
     /// The tiles the admin page may send a banner to (V831, BannerTapTargets.Tiles) are tiles of BOTH clients' lobby that the lobby will
