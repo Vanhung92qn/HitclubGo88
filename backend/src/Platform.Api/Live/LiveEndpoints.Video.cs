@@ -31,7 +31,11 @@ public static partial class LiveEndpoints
 
     private static readonly byte[] NoC5Ticket = JsonSerializer.SerializeToUtf8Bytes(new C5TicketReply(0, null));
 
-    private static void MapLiveVideo(WebApplication app, ILogger logger)
+    /// <summary>
+    /// Maps <see cref="StreamTokenPath"/> alone: with the rest of the pages' REST on Sunwin's wire, by itself on the generation-B one, whose
+    /// video page asks it (SimmsJsonRest.C5Player.cs). Requires <c>AddLiveTokenVault</c>.
+    /// </summary>
+    internal static void MapLiveVideo(WebApplication app, ILogger logger)
     {
         var vault = app.Services.GetRequiredService<LiveTokenVault>();
         var time = app.Services.GetRequiredService<TimeProvider>();

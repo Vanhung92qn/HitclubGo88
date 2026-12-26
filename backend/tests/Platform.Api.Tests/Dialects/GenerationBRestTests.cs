@@ -54,7 +54,7 @@ public sealed class GenerationBRestTests
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
         "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
-        "GET /banner/{name}",
+        "GET /banner/{name}", "GET /live/c5/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
         "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward", "GET /loyalty/ext/v1/profile",
     ];
@@ -62,8 +62,11 @@ public sealed class GenerationBRestTests
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
     private const string EscapedAmpersand = @"\u0026";
 
-    /// <summary>What is no client's, on every wire: health. The live relay's source door is the Sunwin repository's: this line only receives.</summary>
-    private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version"];
+    /// <summary>
+    /// What every wire has: health, and the C5 tables' video ticket (LiveEndpoints.StreamTokenPath), which each wire's video page asks. The
+    /// live relay's source door is the Sunwin repository's: this line only receives.
+    /// </summary>
+    private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version", "POST /gw/live/c5/stream-token"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

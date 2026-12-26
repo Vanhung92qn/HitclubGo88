@@ -39,6 +39,17 @@ Mục mới nhất ở trên cùng.
 - **Đã kiểm**: đặt qua endpoint rồi mở kỳ, ra đúng 27 số và MD5 khớp; huỷ thì kỳ kế ngẫu nhiên (`LoDeMd5LeverEndpointTests`). Chưa thử trên production.
 - **Còn**: ảnh luật cho nút "?" (khoá `lodeST`) ở gói sau; nút chỉ chạy khi gói client X có FAQ-1.
 
+## 2026-12-26 — Tám bàn live C5 có video dealer trên hai cổng (chat 05, gói 1)
+
+- **Việc**: vào bàn 320, 321, 322, 323, 324, 327, 328, 435 thấy hình dealer đúng khung của bàn. Trên hình có bảng tên dealer và phiên, loa, xu, xúc xắc, điểm. Không vá
+  client: hồ sơ trỏ `urlLive` tới trang phát của ta trên tên miền cổng, trang đó đặt trang của nguồn trong khung. Thiết kế: `docs/cong/THIET-KE-C5-DOI-B.md` §2.14.
+- **Tệp chính**: `Dialects/SimmsJson/C5Player/*`, `SimmsJsonRest.C5Player.cs`, `SimmsJsonProfile.cs`, `LiveEndpoints.Video.cs`, `deploy/portal/Caddyfile`. Không migration, không chạm tiền.
+- **Kiểm**: `Platform.Api.Tests` 165, Architecture 117. Trên client Go88 thật chạy cục bộ (ván giả, trang nguồn giả ở origin khác), cả tám bàn: đúng khung, ngang và dọc; đổi vé
+  không tối hình; bấm loa trong game thì trang nguồn nhận lệnh; rời bàn thì khung bị gỡ.
+- **Cạm bẫy**: `POST /gw/live/c5/stream-token` trước giờ chỉ có ở client Sunwin. Mọi bài kiểm đều xanh trong khi api đời B trả 404; lần chạy client thật mới thấy.
+- **Còn lại**: trang nguồn tự vẽ một biểu tượng loa và ô tên dealer của nó trong hình. iPhone và Safari bắt đầu câm, chạm loa mới có tiếng. Hình thật của nguồn chỉ xem được trên
+  hai cổng sau khi deploy.
+
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 
 - **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì

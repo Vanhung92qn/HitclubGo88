@@ -25,6 +25,7 @@ Platform.Infrastructure.Games.BatMon.BatMonHistoryStore #0: Singleton factory Pl
 Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
+Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
@@ -67,6 +68,7 @@ GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.Sim
 GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
+GET /live/c5/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /loyalty/ext/v1/profile order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/history/top order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/count order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
@@ -82,3 +84,4 @@ POST /api/user/auth order 0 rate genb-captcha handler Platform.Api.Dialects.Simm
 POST /api/user/login order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/logout order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/register order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /gw/live/c5/stream-token order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
