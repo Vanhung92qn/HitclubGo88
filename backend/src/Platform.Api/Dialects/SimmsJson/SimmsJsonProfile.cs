@@ -96,6 +96,27 @@ internal static class SimmsJsonProfile
                     ["postVerifyDeviceWithdraw"] = origin.Https(SimmsJsonRest.VerifyDeviceWithdrawPath),
                 },
             },
+            // The security tab's authenticator (package 1b; SimmsJsonRest.Totp.cs). The client takes the whole object ([H] T606/
+            // GameConfigManager.ts:764, [G] :772) and calls info/register/unbind by name; the three URLs are the buttons that send a
+            // player to the app itself.
+            ["eAuthenticator"] = new JsonObject
+            {
+                ["info"] = origin.Https(SimmsJsonRest.TotpQrPath),
+                ["register"] = origin.Https(SimmsJsonRest.TotpRegisterPath),
+                ["unbind"] = origin.Https(SimmsJsonRest.TotpUnbindPath),
+                ["androidURL"] = SimmsJsonRest.AuthenticatorAndroidUrl,
+                ["iosURL"] = SimmsJsonRest.AuthenticatorIosUrl,
+                ["webURL"] = SimmsJsonRest.AuthenticatorWebUrl,
+            },
+            // The tab's three radio buttons and two switches. "get-otp" is left out on purpose (the client asks for it with
+            // hasOwnProperty: it is the Telegram and SMS code this server does not send), and so is "info" — requestGetOTPInfo has no
+            // caller in either client, and the switches travel with the login and the session check.
+            ["otp"] = new JsonObject
+            {
+                ["register"] = origin.Https(SimmsJsonRest.TotpRegisterPath),
+                ["unbind"] = origin.Https(SimmsJsonRest.TotpUnbindPath),
+                ["setting"] = origin.Https(SimmsJsonRest.OtpSettingPath),
+            },
             ["isEnableRecaptcha"] = 0,
             // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends
             // "/?from=…&size=…&game_id=vgmn_N".

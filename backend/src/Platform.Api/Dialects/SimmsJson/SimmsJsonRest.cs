@@ -96,6 +96,8 @@ internal static partial class SimmsJsonRest
         // The safe, and its own limit, as Sunwin's paygate takes them: one PlayerSafe, 30 moves a player a minute.
         builder.Services.AddSingleton<Platform.Infrastructure.Lobby.PlayerSafe>();
         builder.Services.AddSingleton<Paygate.PaygateEndpoints.MoveLimiter>();
+        // The players' authenticators (V821). Its sealing key is optional: with none the security tab says so and the host starts all the same.
+        builder.Services.AddSingleton<PlayerTotpStore>();
         AddBetHistory(builder.Services);
         AddRanking(builder.Services);
         AddBauCuaBonusHistory(builder.Services);
@@ -163,6 +165,14 @@ internal static partial class SimmsJsonRest
         app.MapPost(SafeTransferPath, (HttpContext http) => ReplyAsync(http, logger, SafeTransferAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(VerifyDeviceWithdrawPath, (HttpContext http) => ReplyAsync(http, logger, VerifyDeviceWithdrawAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapGet(TotpQrPath, (HttpContext http) => ReplyAsync(http, logger, TotpQrAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(TotpRegisterPath, (HttpContext http) => ReplyAsync(http, logger, TotpRegisterAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(TotpUnbindPath, (HttpContext http) => ReplyAsync(http, logger, TotpUnbindAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(OtpSettingPath, (HttpContext http) => ReplyAsync(http, logger, OtpSettingAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
@@ -245,7 +255,15 @@ internal static partial class SimmsJsonRest
         }
 
         var signedIn = await identity.SignInAsync(form.Username ?? "", form.Password ?? "", ClientOf(http), ct);
-        return signedIn.Succeeded ? SignedInReply(signedIn.Value!) : Error(FailedCode, signedIn.Error!.Message);
+        if (!signedIn.Succeeded)
+        {
+            return Error(FailedCode, signedIn.Error!.Message);
+        }
+
+        // The security tab lives on this: a page that loads reads the tab's state from the login reply, nowhere else. A read that fails
+        // throws on, and the player is told the system is busy — never a login that quietly says "no authenticator".
+        var otp = await http.RequestServices.GetRequiredService<PlayerTotpStore>().ReadAsync(signedIn.Value!.PlayerId, ct);
+        return SignedInReply(signedIn.Value!, otp);
     }
 
     /// <summary>
@@ -326,8 +344,10 @@ internal static partial class SimmsJsonRest
         }
 
         var session = verified.Value!;
+        var (otps, switches) = OtpOf(await http.RequestServices.GetRequiredService<PlayerTotpStore>().ReadAsync(session.PlayerId, ct));
         return new SessionReply(Ok, OkCode, "", [new SessionData(
-            session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.AvatarId))]);
+            session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.AvatarId),
+            otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
     /// <summary>[H] T589/MiniGameNode.onWSCardLogOut: POST, empty body, the session in <c>X-TOKEN</c>; the reply is not read.</summary>
@@ -389,11 +409,14 @@ internal static partial class SimmsJsonRest
             : Error(CaptchaWrongCode, CaptchaWrong);
     }
 
-    private static SessionReply SignedInReply(SignedIn signedIn)
+    /// <param name="otp">The player's authenticator, or null when it has none — a sign-up never has one.</param>
+    private static SessionReply SignedInReply(SignedIn signedIn, OtpState? otp = null)
     {
         var tokens = signedIn.Tokens;
+        var (otps, switches) = OtpOf(otp);
         return new SessionReply(Ok, OkCode, "", [new SessionData(
-            tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.AvatarId))]);
+            tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.AvatarId),
+            otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
     /// <summary>

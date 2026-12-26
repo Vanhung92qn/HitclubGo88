@@ -46,13 +46,15 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby); and the profile popup's update-info (chat 03 of the fourth round).
+    /// banners and remote tile icon (the real-like lobby); and the profile popup's update-info and the security tab's authenticator (chat 03 of
+    /// the fourth round).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
         "POST /api/user/update-info",
+        "GET /api/user/totp", "POST /api/user/totp/register", "POST /api/user/totp/unbind", "POST /api/user/otp/setting",
         "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
         "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
@@ -163,6 +165,12 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
+                "eAuthenticator.androidURL: (absent) -> \"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2\"",
+                "eAuthenticator.info: (absent) -> \"https://lab.example/api/user/totp\"",
+                "eAuthenticator.iosURL: (absent) -> \"https://apps.apple.com/app/google-authenticator/id388497605\"",
+                "eAuthenticator.register: (absent) -> \"https://lab.example/api/user/totp/register\"",
+                "eAuthenticator.unbind: (absent) -> \"https://lab.example/api/user/totp/unbind\"",
+                "eAuthenticator.webURL: (absent) -> \"https://support.google.com/accounts/answer/1066447\"",
                 "gameStatusConfig.lsBaoTri: (absent) -> {}",
                 "gameStatusConfig.lsCommingSoon.vgmn_890: (absent) -> 1",
                 "gameStatusConfig.lsHot: (absent) -> {}",
@@ -179,6 +187,9 @@ public sealed class GenerationBRestTests
                 "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "otp.register: (absent) -> \"https://lab.example/api/user/totp/register\"",
+                "otp.setting: (absent) -> \"https://lab.example/api/user/otp/setting\"",
+                "otp.unbind: (absent) -> \"https://lab.example/api/user/totp/unbind\"",
                 "pay.urls.postSafeTransfer: (absent) -> \"https://lab.example/api/pay/safe-transfer\"",
                 "pay.urls.postVerifyDeviceWithdraw: (absent) -> \"https://lab.example/api/pay/verify-device-withdraw\"",
                 "popupEventConfig.lsEvents: (absent) -> []",
