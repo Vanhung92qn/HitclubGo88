@@ -110,12 +110,11 @@ internal static class SimmsJsonProfile
             // brands (T117/GbBrandChecker.ts:2, :20, the same file in both): popups centred, chips from 1K. The code also goes up as cmd 20's
             // bid (WSCardGameHandle.ts:267-269), which the host does not read.
             ["app_info"] = new JsonObject { ["brandCode"] = BrandCode },
-            // An object, empty while no remote FAQ is served: without it every help button throws on its first line
-            // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null). Still empty after
-            // C7b (lead, 14/12): the portrait FAQ popup shows a 1195 px image in a 614 px view that scrolls only up and down
-            // (PopupFAQ/PopupFAQRemote_portrait.prefab, sizeMode RAW), so the built-in rules images are not served; HOP-DONG-MINI-SLOT.md §7.4.
-            // Our own images (Tài Xỉu MD5's and Tài Xỉu 100's rules) are written in SimmsJsonFaq.ProfileEntry, which stays {} until the releases
-            // load a remote image at all (the client patch FAQ-1, package X).
+            // An object, always: without it every help button throws on its first line (CommonPrefabsManager.showPopupHelpImage and
+            // showPopupFAQRemote read popupFAQRemoteConfig[...] off a null). It points at our own images only
+            // (SimmsJsonFaq). The client's built-in rules images are not served (lead, 14/12): the portrait FAQ popup shows
+            // a 1195 px image in a 614 px view that scrolls only up and down (PopupFAQ/PopupFAQRemote_portrait.prefab, sizeMode RAW);
+            // HOP-DONG-MINI-SLOT.md §7.4.
             ["popupFAQRemoteConfig"] = SimmsJsonFaq.ProfileEntry(origin),
             // Every switch off, all four named: the client takes the object whole (Hitclub GCM:815, Go88 GCM:803), so a switch left
             // out is undefined. Not sent, its own defaults (Hitclub GCM:151-156, Go88 GCM:170-175) have isEnabled and

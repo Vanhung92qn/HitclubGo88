@@ -12,14 +12,17 @@
 //     3. the right one: the lobby; card socket opened with ["jwt", handle]; LogIn accepted, cmd 100 and 104; the balance shown = the ledger's
 //     4. a transfer in the ledger (worker e2e-transfer): cmd 317, the label follows
 //     5. focus lost then regained: cmd 310 sent and answered with the ledger's balances
-//     6. the page reloaded: back in the lobby through /api/user/verify, no login, no captcha
-//     7. the login ended in the database (past its lifetime), found by the game host's sweep: [1,false,105,…] on BOTH sockets, then their
-//        close (the portal lead's S1); the page's onTokenExpired, once: ONE popup, "Tài khoản đã bị đăng xuất" — the client's words for
-//        it as for a kick (MiniGameNode.showPopupYouAreLogout: its t[2] is a string) — and MessageLogOut[2] its expiry words, which a kick
-//        never leaves; its OK reloads the site (currDomain): the login popup with its image
+//     6. the page reloaded: back in the lobby through /api/user/verify, no login, no captcha; every socket it had logged in on before the
+//        reload logged in again ([1, true]), the Live socket among them, before step 7 ends the login
+//     7. the login ended in the database (past its lifetime), found by the game host's sweep: the page reads the sweep's [1,false,105,…]
+//        (no LogIn sent since the end) and, within 1 s, closes every socket of it itself — the server tells every socket (the portal
+//        lead's S1, proven in the game host's tests), the page closes them all at the first it reads; nothing else received; the page's
+//        onTokenExpired, once: ONE popup, "Tài khoản đã bị đăng xuất" — the client's words for it as for a kick
+//        (MiniGameNode.showPopupYouAreLogout: its t[2] is a string) — and MessageLogOut[2] its expiry words, which a kick never leaves;
+//        its OK reloads the site (currDomain): the login popup with its image
 //     8. condition 12: a stored session that ended, with a saved password and auto-login on: the session check 401, the session cleared,
-//        the loading scene's login buttons (not stuck behind its loading); "Đăng nhập" ⇒ the login popup with a captcha image, any login
-//        with the saved password answered 400 or 203
+//        the loading scene's login buttons (not stuck behind its loading); "Đăng nhập", pressed once the page holds the captcha check's
+//        answer as a player who waits for it ⇒ the login popup with a captcha image, any login with the saved password answered 400 or 203
 //     9. logged in again, then out from the user's popup: the socket's LogOut answered, /api/user/logout sent (the page's own navigation
 //        drops its answer), the login revoked as signed out
 //    10. sign-up while closed: the toast, no player made (COUNT unchanged)
@@ -43,7 +46,7 @@
 //                     jackpot"); room 1 — 1006's url, as the game host wrote it from the Host the two tiers handed on, must be the site's
 //                     own wss origin, and the desk opens there (2001); shots tapped on the screen (the touch listener given its camera:
 //                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked. With E2E_FISH_RELEASED=1 the
-//                     listener is given nothing: the step D-CAM demands the build gave it its camera
+//                     listener is given nothing: the step D-CAM demands it aims a tap by itself (fishAim), then the shots are tapped
 //   E2E_PHASE=fish4   room 4 of Bắn Cá 2400, "Đón Lộc Thần Tiền" (Bắn Cá step P4e; HOP-DONG-BAN-CA.md §2.1, §2.2, §5.1), on the site of the
 //                     phase fish: the lobby's 1001 with jpifn, then 1012 golden and silver before 1007, its two gods' labels numbers; room 4
 //                     at a desk the run opens as the host does, its seed pinned so its first god is the golden one (fish4Phase): 2034 twice,
@@ -272,6 +275,16 @@ function installHelpers() {
       return button ? this.press(button) : false;
     },
     pressAnywhere(handler) { return this.pressIn(this.scene(), handler); },
+    // The loading scene's "Đăng nhập", pressed as a player who waits for the page: only once the client holds the answer of
+    // /api/user/auth asking for a captcha (CaptchaManager.data.auth > 0, its needAuth; -1 before it is asked, 0 after a reset). A popup
+    // opened before decides once, at its start(), that it needs no captcha (PopupDangNhap.checkNeedShowCaptcha) and keeps no captcha box,
+    // and the button can be pressed about as the answer comes in (docs/cong/hitclub/VA-CLIENT.md, package X e2e).
+    pressLogin() {
+      const m = this.manager('CaptchaManager');
+      const auth = m && m.data ? m.data.auth : null;
+      if (!(auth > 0)) return { auth, pressed: false };
+      return { auth, pressed: this.pressAnywhere('onClickDangNhap') };
+    },
     logIn(username, password, captcha, autoLogin) {
       const p = this.live('PopupDangNhap');
       if (!p || !this.seen(p.node)) return 'no login popup';
@@ -610,6 +623,24 @@ function installHelpers() {
       const given = this.all('gfTouchListener').filter((l) => !l._camera && cc.Camera.main);
       given.forEach((l) => { l._camera = cc.Camera.main; });
       return given.length;
+    },
+    // D-CAM as a tap meets it, for a build judged as released: each listener's own _updateTouchPos (the one reader of its camera, called
+    // by every touch with the touch's location; T224/gfTouchListener.js) handed the visible area's centre, the page giving it no camera.
+    // An unpatched build throws there ("reading 'getScreenToWorldPoint'"); a patched one aims, whichever way its patch finds the camera
+    // (the listener's own, or cc.Camera.main at use: client patch D-CAM). It only sets the aim point a tap would; it fires nothing.
+    fishAim() {
+      const name = (c) => (c && c.node ? c.node.name : null);
+      const size = cc.view.getVisibleSize();
+      const at = new cc.Vec2(size.width / 2, size.height / 2);
+      return this.all('gfTouchListener').map((l) => {
+        const seen = { node: l.node.name, active: l.enabledInHierarchy, cameraAtCall: name(l._camera), mainAtCall: name(cc.Camera.main) };
+        try {
+          l._updateTouchPos(at);
+          return { ...seen, aimed: true };
+        } catch (e) {
+          return { ...seen, aimed: false, error: String((e && e.message) || e) };
+        }
+      });
     },
     fishHistoryClose() {
       const popup = this.live('PopupJackpotHistory1999');
@@ -961,21 +992,26 @@ async function signUpPopupWithImage(page) {
 
 // The login popup shown with a captcha image: the server's 200 x 50 PNG, as a texture from a data: URL. Shown by the client itself after
 // boot, or after a press of the loading scene's own login button when it waits for one.
-// The loading scene's button is pressed only once it is shown, again every 5 s while no popup is, as a player taps again.
+// The loading scene's button is pressed only once it is shown and the client holds the captcha check's answer (pressLogin: the page
+// waited for), again every 5 s while no popup is, as a player taps again. Each press is logged with the client's auth at that moment.
 async function loginPopupWithImage(page, timeoutMs, pressLogin) {
   const deadline = Date.now() + timeoutMs;
-  let pressed = 0;
+  const presses = [];
   let lastPress = 0;
+  let auth = null;
   for (;;) {
     const s = await page.evaluate(() => (window.__genb ? window.__genb.state() : null)).catch(() => null);
     const l = s?.login;
-    if (l?.seen && l.box && imageIsTheServers(l) && !l.loading) return { ok: true, pressed, state: s };
-    if (pressLogin && s && !l?.seen && Date.now() - lastPress > 5_000
-        && await page.evaluate(() => window.__genb.pressAnywhere('onClickDangNhap')).catch(() => false)) {
-      pressed += 1;
-      lastPress = Date.now();
+    if (l?.seen && l.box && imageIsTheServers(l) && !l.loading) return { ok: true, pressed: presses.length, presses, authLastSeen: auth, state: s };
+    if (pressLogin && s && !l?.seen && Date.now() - lastPress > 5_000) {
+      const tried = await page.evaluate(() => window.__genb.pressLogin()).catch(() => null);
+      if (tried) auth = tried.auth;
+      if (tried?.pressed) {
+        presses.push({ auth: tried.auth });
+        lastPress = Date.now();
+      }
     }
-    if (Date.now() > deadline) return { ok: false, pressed, state: s };
+    if (Date.now() > deadline) return { ok: false, pressed: presses.length, presses, authLastSeen: auth, state: s };
     await page.waitForTimeout(250);
   }
 }
@@ -1013,7 +1049,7 @@ async function closedPhase(browser, rec, shots) {
   // 1. Boot.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const profile = rec.profiles[0];
   const urls = [];
   const walk = (v) => (Array.isArray(v) ? v.forEach(walk) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : typeof v === 'string' && /^(https?|wss?):\/\//.test(v) && urls.push(v));
@@ -1095,16 +1131,32 @@ async function closedPhase(browser, rec, shots) {
   rec.step('focus regained: cmd 310 asked, answered with the ledger\'s balances', Boolean(asked) && answered?.frame?.[1]?.As?.gold === moved.gold && answered.frame[1].As.safe === moved.safe,
     { cmd310: answered?.frame?.[1]?.As ?? null });
 
-  // 6. Reloaded: back in through the session check, no login.
+  // 6. Reloaded: back in through the session check, no login. Then every socket the page had logged in on before the reload logged in
+  // again, before step 7 ends the login — the Live socket among them, waited for before the reload too. It opens with the phishing
+  // warning over the lobby (PopupWarningPhishing.show → WSLiveGamesHandle.connectWS; Go88 T630, Hitclub T631, :192), about 5 s after the
+  // card socket: about when the lobby shows. Its LogIn, reaching the server after the login ended, would be refused with the same 105
+  // (LogInRefused), and the page closes every socket at once on the first 105 it reads (onTokenExpired): the sweep never tried, which
+  // step 7 refuses.
+  const loggedIn = (f) => f.direction === 'received' && f.type === 1 && f.frame?.[1] === true;
+  const liveBefore = await frameAfter(rec, 0, (f) => f.path === '/ws/live' && loggedIn(f), 30_000);
+  const socketsBefore = [...new Set(rec.frames.filter(loggedIn).map((f) => f.path))].sort();
   mark = rec.rest.length;
   frames = rec.frames.length;
   await page.reload();
   const back = await lobbyShowing(page, moved.gold, 120_000);
+  const relogged = {};
+  for (const socketPath of socketsBefore) {
+    relogged[socketPath] = (await frameAfter(rec, frames, (f) => f.path === socketPath && loggedIn(f), 30_000))?.atMs ?? null;
+  }
   const verified = rec.rest.slice(mark).find((r) => r.path === '/api/user/verify');
-  rec.step('reloaded: back in the lobby through /api/user/verify, no login', back.ok && verified?.http === 200 && verified.status === 'OK' && verified.data === 1
-    && !rec.rest.slice(mark).some((r) => r.path === '/api/user/login') && rec.frames.slice(frames).some((f) => f.direction === 'received' && f.cmd === 100), { verify: verified ?? null });
+  rec.step('reloaded: back in the lobby through /api/user/verify, no login; every socket logged in again', back.ok && verified?.http === 200
+    && verified.status === 'OK' && verified.data === 1 && !rec.rest.slice(mark).some((r) => r.path === '/api/user/login')
+    && rec.frames.slice(frames).some((f) => f.direction === 'received' && f.cmd === 100)
+    && Boolean(liveBefore) && socketsBefore.every((socketPath) => relogged[socketPath] !== null),
+    { verify: verified ?? null, sockets: relogged });
 
-  // 7. The login ends in the database, found by the sweep (2 s here): 105 on both sockets, one popup, its OK back to the login popup.
+  // 7. The login ends in the database, found by the sweep (2 s here): the page reads a 105 and leaves, one popup, its OK back to the login
+  // popup.
   const id = playerId(cfg.username);
   // The session the client stored (localStorage <env>session_id, LoadingScene), kept in the tab for step 8: never read out of the page.
   const kept = await page.evaluate(() => {
@@ -1115,16 +1167,51 @@ async function closedPhase(browser, rec, shots) {
   });
   frames = rec.frames.length;
   mark = rec.rest.length;
-  await page.evaluate(() => { window.__genbPopup1Asked = 0; });
+  // Which sockets the page closes itself, and when: onTokenExpired calls closeSocket on all three handles (Go88 BS:150-152, Hitclub
+  // BS:151-153), each its socket's close() (WHB:160). Watched on WebSocket.prototype.close, the client left as it is; a close from the
+  // server is not one.
+  await page.evaluate(() => {
+    window.__genbPopup1Asked = 0;
+    window.__genbClosedByPage = [];
+    const close = WebSocket.prototype.close;
+    WebSocket.prototype.close = function (...args) {
+      window.__genbClosedByPage.push([new URL(this.url).pathname, Date.now()]);
+      return close.apply(this, args);
+    };
+  });
   query(`UPDATE identity.login SET expires_at = now() - interval '1 second' WHERE player_id = ${id} AND revoked_at IS NULL`);
-  const told105 = (socketPath) => (f) => f.path === socketPath && f.direction === 'received' && f.type === 1 && f.frame?.[1] === false && f.frame?.[2] === 105;
-  const onCard = await frameAfter(rec, frames, told105('/ws/card'), 30_000);
-  const onMini = await frameAfter(rec, frames, told105('/ws/mini'), 10_000);
-  // Nothing but the 105 on either socket after the expiry, pongs aside ([6,0,n], the client's ping every 5 s): no kick [2,…] (the other way
-  // out), nothing after it.
-  const afterExpiryFrames = rec.frames.slice(frames).filter((f) => f.direction === 'received' && (f.path === '/ws/card' || f.path === '/ws/mini') && f.type !== 6);
-  rec.step('the login past its lifetime: [1,false,105,…] on the card socket and on the minigame socket, nothing else',
-    Boolean(onCard) && Boolean(onMini) && afterExpiryFrames.length === 2, { card: onCard?.frame ?? null, mini: onMini?.frame ?? null, received: afterExpiryFrames.map((f) => f.frame ?? f.text ?? null) });
+  // The server tells EVERY socket [1,false,105,…] then closes it (SimmsJsonSocketDialect.cs:190-197; proven, card, mini and Live, in
+  // SocketGatewayTests.GenerationB.cs:153-160); the page's onTokenExpired runs at the first it reads and closes every socket at once,
+  // so a 105 still in flight to another socket may never be read. What the player gets is what is checked: a 105 read, then
+  // within 1 s every socket closed by the page itself (a page that heard nothing would be closed by the server alone); nothing else
+  // received, pongs aside ([6,0,n], the client's ping every 5 s): no kick [2,…] (the other way out), no LogIn refused for another reason.
+  const is105 = (f) => f.direction === 'received' && f.type === 1 && f.frame?.[1] === false && f.frame?.[2] === 105;
+  const first105 = await frameAfter(rec, frames, (f) => socketsBefore.includes(f.path) && is105(f), 30_000);
+  // The sweep's 105, not a LogIn's answer: no socket sent a LogIn [1,…] between the end and the first 105.
+  const loggingIn = first105
+    ? rec.frames.slice(frames).filter((f) => f.direction === 'sent' && f.type === 1 && socketsBefore.includes(f.path) && f.atMs <= first105.atMs)
+    : [];
+  const msAfter = (socketPath, test) => {
+    const found = rec.frames.slice(frames).find((f) => f.path === socketPath && test(f));
+    return found && first105 ? found.atMs - first105.atMs : null;
+  };
+  const isClosed = (f) => f.direction === 'closed';
+  if (first105) await until(() => socketsBefore.every((socketPath) => msAfter(socketPath, isClosed) !== null), 1_500);
+  const byPage = (await page.evaluate(() => window.__genbClosedByPage).catch(() => null)) ?? [];
+  const closedByPage = (socketPath) => {
+    const found = byPage.find(([closedPath]) => closedPath === socketPath);
+    return found && first105 ? found[1] - rec.startedAt - first105.atMs : null;
+  };
+  const sockets = Object.fromEntries(socketsBefore.map((socketPath) => [socketPath, {
+    told105: msAfter(socketPath, is105), closedByPage: closedByPage(socketPath), closed: msAfter(socketPath, isClosed),
+  }]));
+  const others = rec.frames.slice(frames).filter((f) => f.direction === 'received' && socketsBefore.includes(f.path) && f.type !== 6 && !is105(f));
+  rec.step('the login past its lifetime: the sweep\'s [1,false,105,…] read; within 1 s every socket closed by the page; nothing else received',
+    Boolean(first105) && loggingIn.length === 0
+      && Object.values(sockets).every((socket) => socket.closedByPage !== null && socket.closedByPage <= 1_000 && socket.closed !== null)
+      && others.length === 0,
+    { first: first105 ? { socket: first105.path, frame: first105.frame } : null, logInSentSinceTheEnd: loggingIn.map((f) => f.path), sockets,
+      others: others.map((f) => f.frame ?? f.text ?? null) });
   // MiniGameNode.onWSCardLogOut shows its popup 0.7 s on; then 3 s more, for a second one that must not come.
   const popupDeadline = Date.now() + 15_000;
   let popups = await page.evaluate(() => window.__genb.logoutPopups());
@@ -1140,15 +1227,16 @@ async function closedPhase(browser, rec, shots) {
   const okPressed = await page.evaluate(() => window.__genb.pressLogoutOk());
   const afterExpiry = await loginPopupWithImage(page, 60_000, true);
   rec.step('its OK: the site again, the login popup with a captcha image', okPressed === 'pressed' && afterExpiry.ok && imageIsTheServers(afterExpiry.state.login),
-    { ok: okPressed, login: afterExpiry.state?.login ?? null, scene: afterExpiry.state?.scene ?? null });
+    { ok: okPressed, presses: afterExpiry.presses, login: afterExpiry.state?.login ?? null, scene: afterExpiry.state?.scene ?? null });
 
   // 8. Condition 12: a stored session that ended, a saved password, auto-login on (what a build that saved passwords leaves —
   // RMCAutoSavePassword, PopupDangKy after a sign-up), reloaded on a phone. Hitclub's LoadingScene (patched source): the session check
   // answers 401 ⇒ resettoken clears the stored session and showLoginUi follows (LS:476-482); with no session left _showLoginUi goes to
   // loadPublicLobby, and with no public lobby to showUiLogin — the progress bar off, the login buttons on (LS:1069, :542-555). The player
   // presses "Đăng nhập": the captcha is always asked (needAuth), so onClickDangNhap turns auto-login off and shows the popup as it is (LS:584)
-  // — a login with the saved password, hidden behind a popup of scale 0, would come only before the captcha's answer is in, and the server
-  // asks for the captcha (code 400, auth 1). Either way the player must end on the popup with an image, not behind the loading.
+  // — a login with the saved password, hidden behind a popup of scale 0, would come only before the captcha's answer is in (the test presses
+  // after it, as every press of that button: pressLogin), and the server asks for the captcha (code 400, auth 1). Either way the player must
+  // end on the popup with an image, not behind the loading.
   mark = rec.rest.length;
   await page.evaluate(([u, p]) => {
     const [key, value] = JSON.parse(sessionStorage.getItem('__genbEndedSession') || '[null, null]');
@@ -1175,7 +1263,7 @@ async function closedPhase(browser, rec, shots) {
   await page.screenshot({ path: path.join(cfg.artifacts, shots.condition12) });
   rec.step('condition 12: "Đăng nhập" ⇒ the login popup with a captcha image; a saved-password login, if any, asked for the captcha',
     condition12.ok && imageIsTheServers(condition12.state.login) && autoLogins.every((r) => r.http === 200 && (r.code === 400 || r.code === 203)),
-    { autoLogins, autoLogin: condition12.state?.autoLogin ?? null, login: condition12.state?.login ?? null, scene: condition12.state?.scene ?? null });
+    { autoLogins, presses: condition12.presses, autoLogin: condition12.state?.autoLogin ?? null, login: condition12.state?.login ?? null, scene: condition12.state?.scene ?? null });
 
   // 9. Logged in again, then out from the user's popup: its OK sends the socket's LogOut [2,"Simms"] (PopupUserInfo.onBtnLogoutClicked,
   // CGR:55-58); the answer [2,true,0] runs onWSCardLogOut, which POSTs logout_url and, logged out from the UI, sets location.href to
@@ -1199,7 +1287,7 @@ async function closedPhase(browser, rec, shots) {
   const backToLogin = await loginPopupWithImage(page, 60_000, true);
   rec.step('logged out from the user\'s popup: LogOut on the card socket answered, /api/user/logout sent, the login revoked as signed out, the login popup',
     Boolean(logOutSent) && logOutAnswered?.frame?.[1] === true && Boolean(logoutAsked) && Boolean(revoked) && backToLogin.ok,
-    { taps, logOut: logOutAnswered?.frame ?? null, logoutAsked: Boolean(logoutAsked), revoked: Boolean(revoked) });
+    { taps, logOut: logOutAnswered?.frame ?? null, logoutAsked: Boolean(logoutAsked), revoked: Boolean(revoked), presses: backToLogin.presses });
 
   // 10. Sign-up while closed.
   const count = players();
@@ -1227,7 +1315,7 @@ async function openPhase(browser, rec, shots) {
   await watchPage(context, page, rec);
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { login: booted.state?.login ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { presses: booted.presses, login: booted.state?.login ?? null });
 
   const signupShown = await signUpPopupWithImage(page);
   const opened = signupShown.taps;
@@ -1284,7 +1372,7 @@ async function cardsPhase(browser, rec, shots) {
   // 1. In, with auto-login on: the reload of step 5 comes back through the session check, as a player's page does.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
@@ -1543,7 +1631,7 @@ async function tienLenCardsPhase(browser, rec, shots) {
   // 1. In, with auto-login on.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
@@ -1844,7 +1932,7 @@ async function pokerCardsPhase(browser, rec, shots) {
   // 1. In, the tile, the room list.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const lobby = await lobbyShowing(page, before.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: before });
@@ -2163,7 +2251,7 @@ async function pokerServedPhase(browser, rec, shots) {
   // 1. The page booted to its login popup.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
 
   // 2. The page's account and two others at a round of 6 on node's sockets.
   const sockets = {};
@@ -2399,7 +2487,7 @@ async function fishIn(browser, rec, shots) {
   // 1. In.
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, false);
   const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);
   rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore });
@@ -2427,7 +2515,9 @@ async function fishIn(browser, rec, shots) {
 
 // The desk on screen made ready as a player's is (fish, fish4): its popups (the tutorial on a first visit) closed by their own close
 // buttons, then the touch listener's camera as the build leaves it, given where it has none (D-CAM) — the taps then reach the server as
-// they will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless it has one.
+// they will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless each
+// listener aims a tap by itself (fishAim). Not judged by its _camera: the patch takes cc.Camera.main at use and leaves _camera null, and
+// at this point cc.Camera.main is set on a patched build and an unpatched one alike.
 async function fishDeskReady(page, rec) {
   await waitFor(page, () => ({ ok: window.__genb.fish().desk }), null, 60_000, 'the desk\'s layer');
   await page.waitForTimeout(3_000);
@@ -2440,8 +2530,9 @@ async function fishDeskReady(page, rec) {
   }
   const camera = await page.evaluate(() => window.__genb.fishCamera());
   if (FISH_RELEASED) {
-    rec.step('D-CAM: the desk\'s touch listener has a camera, as the build gives it (the page gives none)',
-      camera.listeners.length > 0 && camera.listeners.every((l) => l.active && l.camera !== null), { camera });
+    const aims = await page.evaluate(() => window.__genb.fishAim());
+    rec.step('D-CAM: the desk\'s touch listener aims a tap by itself, the page giving it no camera',
+      aims.length > 0 && aims.every((a) => a.active && a.aimed), { aims, camera });
   }
   const cameraGiven = FISH_RELEASED ? 0 : await page.evaluate(() => window.__genb.fishCameraGive());
   return { popupsClosed, camera, cameraGiven };
@@ -2902,7 +2993,7 @@ async function tienLenFourPhase(browser, rec, shots) {
   // 1. In, the game's tile, its room list (as tienLenCardsPhase).
   await page.goto(cfg.base);
   const booted = await loginPopupWithImage(page, 150_000, true);
-  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, presses: booted.presses, authLastSeen: booted.authLastSeen ?? null, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
   const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
   const ledgerBefore = ledger(cfg.username);
   const lobby = await lobbyShowing(page, ledgerBefore.gold, 60_000);

@@ -176,6 +176,16 @@ function installHelpers() {
     },
     all(name) { const s = this.scene(); const c = this.cls(name); return s && c ? s.getComponentsInChildren(c) : []; },
     captchaToken() { const m = this.manager('CaptchaManager'); return m ? m.getToken() : null; },
+    // The loading scene's "Đăng nhập", pressed as a player who waits for the page: only once the client holds the answer of
+    // /api/user/auth asking for a captcha (CaptchaManager.data.auth > 0, its needAuth; -1 before it is asked, 0 after a reset). A popup
+    // opened before decides once, at its start(), that it needs no captcha (PopupDangNhap.checkNeedShowCaptcha) and keeps no captcha box —
+    // e2e/genb-flow.mjs's pressLogin, the same shape (docs/cong/hitclub/VA-CLIENT.md, package X e2e).
+    pressLogin() {
+      const m = this.manager('CaptchaManager');
+      const auth = m && m.data ? m.data.auth : null;
+      if (!(auth > 0)) return { auth, pressed: false };
+      return { auth, pressed: this.pressHandler('onClickDangNhap') };
+    },
     logIn(username, password, captcha) {
       const p = this.all('PopupDangNhap').find((x) => x.enabledInHierarchy && this.seen(x.node));
       if (!p) return 'no login popup';
@@ -267,15 +277,23 @@ const ev = (page, fn, arg) => page.evaluate(fn, arg);
 // ------------------------------------------------------------------------------------------------ the steps
 async function logIn(page) {
   await page.goto(cfg.base);
-  // The login popup: the client's own after boot, or the loading scene's login button pressed, again every 5 s while none shows.
+  // The login popup: the client's own after boot, or the loading scene's login button pressed once the client holds the captcha check's
+  // answer (pressLogin), again every 5 s while none shows. Each press is logged with the client's auth at that moment.
   let lastPress = 0;
+  const presses = [];
   const popup = await until(async () => {
     const s = await ev(page, () => (window.__md5 ? { ...window.__md5.state(), token: window.__md5.captchaToken() } : null)).catch(() => null);
     if (s?.loginSeen && s.token) return s;
-    if (s && Date.now() - lastPress > 5_000 && await ev(page, () => window.__md5.pressHandler('onClickDangNhap')).catch(() => false)) lastPress = Date.now();
+    if (s && Date.now() - lastPress > 5_000) {
+      const tried = await ev(page, () => window.__md5.pressLogin()).catch(() => null);
+      if (tried?.pressed) {
+        presses.push({ auth: tried.auth });
+        lastPress = Date.now();
+      }
+    }
     return null;
   }, 150_000, 250);
-  rec.step('boot: the login popup with a captcha', Boolean(popup));
+  rec.step('boot: the login popup with a captcha', Boolean(popup), { presses });
   await page.waitForTimeout(1_200); // PopupDangNhap.checkTimeLogin drops a press within 1 s of the one before
   const token = await ev(page, () => window.__md5.captchaToken());
   const pressed = await ev(page, ([u, p, c]) => window.__md5.logIn(u, p, c), [cfg.username, cfg.password, answerOf(token)]);

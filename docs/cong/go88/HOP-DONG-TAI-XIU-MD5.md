@@ -47,8 +47,8 @@ Viết tắt (dưới `assets/scripts/`; Hitclub thay `T642` bằng `T643`):
   - atlas `_atlas/txmd5.plist` chỉ có khung, xúc xắc và phỉnh `1K` … `50M`;
   - không nơi nào ghi tỉ lệ trả.
 - Nút trợ giúp tải ảnh từ xa theo khoá `taiXiuMD5` / `taiXiuMD5GuideCheck` (TXM:539-556, 1794-1809 [TỰ ĐỌC]). Ảnh luật của ta vẽ ở M6
-  (mục 11 mục 3), nhưng `popupFAQRemoteConfig` vẫn `{}` cho tới khi chủ phát hành bản client có vá FAQ-1 (mục 8). Cấu hình đã viết sẵn,
-  để TẮT (`SimmsJsonFaq.ReleaseLoadsRemoteImages`, phiếu A F5, 17/12).
+  (mục 11 mục 3); `popupFAQRemoteConfig` trỏ vào chúng từ gói X, bản client có vá FAQ-1 (mục 8), 26/12
+  (`SimmsJsonFaq.ReleaseLoadsRemoteImages`).
 - Theo chủ (14/12): "Luật thì theo ảnh client go88 , hitclub , còn nếu trong ảnh luật nó không có thì theo ý của bạn , còn nó có bất
   buộc theo nó không tự sửa" ⇒ **client không có ảnh luật ⇒ lead chốt 14/12**.
 - Cũng theo chủ (14/12, lead chuyển lời): "không phải bắt buộc gì cũng theo client… client cùi thì nâng cấp…" ⇒ mặc định theo backend,
@@ -523,7 +523,7 @@ Chế độ nặn: `2006` khoá vẽ số dư tới lúc lộ (TXM:784) ⇒ `317
 | Lịch sử cược (nút LSC) | `SlotLSCView.showData("vgmn_101")` (TXM:525-537) | REST lịch sử cược đời B của làn Phương ngữ (C7a) rẽ theo gid. **M3c**: nhánh `vgmn_101` đọc ván 2100 của người giữ phiên (`TaiXiuBetHistoryStore.ReadPageAsync(2100, withRefunded: true, …)`): ván đã quyết toán, kèm xúc xắc và `game_your_bet` = `""` (ô vẽ chữ đè lên xúc xắc, `contentLscMD5`; lead cổng chốt hướng A 17/12, chi tiết `HOP-DONG-TAI-XIU.md` §6); ván huỷ-hoàn cả ván là một dòng riêng, giữ chữ `Tổng đặt … - Hoàn trả … - Nhận 0`: hoàn = tiền cược, nhận 0, lãi 0, `result` rỗng (ô MD5 ẩn xúc xắc khi không có, T106/LSCTXItemMD5.ts:35-59). Ván còn sống (đang nhận cược, đã đóng chờ trả) không hiện. `vgmn_100` giữ nguyên: chỉ ván 100 đã quyết toán |
 | Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). Popup gọi bằng `GameReplace.TaiXiuMD5Variant.gameID` = `vgmn_101` (PXH:180-181). **M3c**: `top/vgmn_101/{daily,weekly}/win` = lãi ròng các ván 2100 (một `TaiXiuRankingStore` gid 2100, đăng ký keyed theo 2100; cộng bằng `TaiXiuWinnersAsync`); `top-jp/vgmn_101/…` rỗng (không hũ; popup ẩn bảng trái của MD5, PXH:428-444). **Phiếu B M4 (V773, 18/12)**: `top/vgmn_101/…/win` trộn lãi ròng > 0 của người thật (`TaiXiuNetsAsync`, câu SQL như trên) với người đua của top ảo (`TaiXiuMd5VirtualTop` qua `TaiXiuMd5RankingRacers`, mục 13 "Top ảo"), lãi lớn trước, bằng nhau theo id, cắt 20 dòng. Người thật dùng số thật từ DB; người đua là tên đám đông. Cache: tên đám đông và cài đặt bot đọc lại khi có người hỏi xếp hạng và lần đọc trước đã quá 60 s (không đọc nền: cổng không ai mở xếp hạng thì không đọc gì; một lần đọc một lúc); đọc lỗi ⇒ chỉ người thật (không bao giờ bảng rỗng vì lỗi đọc người đua), lần hỏi sau 10 s đọc lại. Lỗi đọc lãi người thật vẫn như trước M4. `vgmn_100` không đổi |
 | Top (màu chat) | `GPM.getTopTXMd5` gọi `top_user_url?type=turnover&from=0&size=20&gid=vgmn_101` mỗi `2005` (GPM:859-891) | `top_user_url` không phục vụ (lối webcc tắt) ⇒ client không gọi. Không làm |
-| FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | Ảnh luật của ta (M6): bốn PNG ở `/faq/<ảnh>-<sha8>.png` (api, chỉ dây đời B). `popupFAQRemoteConfig` vẫn `{}` ⇒ nút hiện toast "Không thể kết nối đến máy chủ. Xin Thử lại!", vì hai bản client đang chạy không vẽ được ảnh FAQ từ xa nào (vá FAQ-1, mục 11 mục 3). Dòng config (M6.2 phần 2) chỉ gửi sau khi chủ phát hành bản có FAQ-1 |
+| FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | Ảnh luật của ta (M6): bốn PNG ở `/faq/<ảnh>-<sha8>.png` (api, chỉ dây đời B). `popupFAQRemoteConfig` trỏ vào chúng từ gói X (26/12; vá FAQ-1, mục 11 mục 3) |
 | `gameReplaceConfig.taiXiuMd5` | GRV:1-60 | Không gửi: mặc định của client đúng |
 
 Cấu hình của host (M3b, `TaiXiuMd5Options`). Khoá riêng của MD5; khoá `TaiXiu:*` của TX 100 không áp vào 2100.
@@ -574,8 +574,8 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
    - ĐÃ KIỂM ở M3d bằng chính bản build Hitclub (thay cho Preview của editor): cửa sổ MD5 ngang và dọc, khung hũ tắt; ảnh chụp là hiện vật
      của lượt e2e (mục 3.8).
 2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9). Câu quỹ bỏ từ V770 (17/12).
-3. **Ảnh luật MD5** cho `popupFAQRemoteConfig` = bước **M6**. ĐÃ LÀM M6.1 + M6.2 phần 1 (gộp 15/12). Phần 2 đã viết sẵn, để TẮT
-   (phiếu A F5, 17/12, dưới). M6.3 và việc bật chờ chủ phát hành bản client có vá FAQ-1.
+3. **Ảnh luật MD5** cho `popupFAQRemoteConfig` = bước **M6**. ĐÃ LÀM M6.1 + M6.2 phần 1 (gộp 15/12). Phần 2 viết 17/12
+   (phiếu A F5, dưới), bật cùng gói X 26/12. M6.3 chạy sau khi server bật lên hai cổng.
    - Ai quyết: chủ giao 14/12 ("trong ảnh luật nó không có thì theo ý của bạn", mục 0) ⇒ lead cổng duyệt plan, Q1–Q5 và ảnh (15/12).
    - Nội dung: `tools/faq-images/txmd5.json`. Mỗi câu có nguồn `repo:` / `client:` theo `file:dòng`.
      - Số ghim bằng `TaiXiuMd5RulesImageTests`: Tài 11–18 / Xỉu 3–10 (216 bộ xúc xắc), 1,98 lần gồm vốn (`WinReturnBasisPoints`,
@@ -616,16 +616,15 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
    - **Phục vụ** (M6.2 phần 1): `GET /faq/<ảnh>-<sha8>.png` (`SimmsJsonRest.FaqPath`), `sha8` = 8 ký tự hex đầu của sha256 chính ảnh;
      `Cache-Control: public, max-age=31536000, immutable`. Tên khác ⇒ 404, phương thức khác ⇒ 405, Sunwin ⇒ 404. Cửa cổng: `/faq/*` trong
      `@genbRest`.
-   - **M6.2 phần 2 — ĐÃ VIẾT SẴN, để TẮT** (phiếu A F5, 17/12; lead: "viết sẵn cấu hình nhưng để TẮT tới khi gói X phát hành"):
-     `SimmsJsonFaq.ProfileEntry` (`Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Faq.cs`). Bật = đổi `ReleaseLoadsRemoteImages` thành
-     `true`; cách làm từng bước: `docs/NHAT-KY.md` 17/12, mục F5.
-     - Khi bật: `{url: "<origin>/faq/", taixiuBalance, taiXiuMD5, taiXiuMD5GuideCheck}`; mỗi khoá đủ 12 ô theo thứ tự lớp của client
+   - **M6.2 phần 2 — BẬT cùng gói X (26/12)**: `SimmsJsonFaq.ProfileEntry` (`Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Faq.cs`),
+     `ReleaseLoadsRemoteImages = true`. Server có công tắc này chỉ lên SAU khi client gói X đã chạy ở cổng đó.
+     - Nội dung: `{url: "<origin>/faq/", taixiuBalance, taiXiuMD5, taiXiuMD5GuideCheck}`; mỗi khoá đủ 12 ô theo thứ tự lớp của client
        (T616/PopupFAQRemote.ts:14-25), giá trị như lượt đo 15/12 (không trang, không cuộn, giữ tiêu đề prefab, `openLinksAction*` null).
        `URLs` / `URLsPortrait` là tên phục vụ có băm. `path` / `pathPortrait` như bảng trên; `taixiuBalance` (Tài Xỉu 100,
        `HOP-DONG-TAI-XIU.md` §6) dùng hai popup mặc định. Client dùng nguyên đối tượng, không trộn mặc định: thiếu `URLsPortrait` ⇒
        TypeError ở màn dọc.
      - Kiểm (`GenerationBFaqTests`): đúng bốn khoá, 12 ô từng khoá đúng byte, mỗi URL được api phục vụ (200) và vẽ cho đúng khoá đó (ô
-       `key` của manifest), sáu ảnh mỗi ảnh được trỏ đúng một lần. Khi tắt, `GenerationBRestTests` và `GenBBoardsTests` ghim `{}`.
+       `key` của manifest), sáu ảnh mỗi ảnh được trỏ đúng một lần. `GenerationBRestTests` và `GenBBoardsTests` theo công tắc.
      - Bảng chỗ client đọc `popupFAQRemoteConfig`, `{}` so với đối tượng mới. Đọc trên nguồn gói X (Hitclub 7800956ec, Go88 cea147504);
        bản đang chạy (Go88 6c6370ff7, Hitclub 7c84fc633) có cùng các chỗ đọc, `C5GameAdapter` ở :407 / :553. Lúc bật phải đọc lại trên
        đúng mã của bản phát hành.

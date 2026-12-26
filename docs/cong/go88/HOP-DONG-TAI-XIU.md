@@ -429,9 +429,9 @@ PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.R
 - `gid` khác, hay kỳ khác `daily`/`weekly` ⇒ `data` rỗng ⇒ popup hiện "Chưa có lịch sử thắng" / "Chưa có lịch sử nổ hũ".
   Tài Xỉu MD5 (`isEnableChooseType` gồm nó, PXH:362) thêm nhánh gid của nó ở hai hàm `RankingWinsAsync`, `RankingJackpotsAsync`.
 
-**Đã làm, để TẮT — ảnh luật của nút "?" (phiếu A F5, 2026-12-17).** Nút "?" của cửa sổ Tài Xỉu mở FAQ từ xa theo khoá `taixiuBalance`
-(`TXController.ts:516`, hai client). Hôm nay profile gửi `popupFAQRemoteConfig` = `{}` ⇒ không có mục ⇒ toast "Không thể kết nối đến máy
-chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T641:1983-2020).
+**Ảnh luật của nút "?" (phiếu A F5, 2026-12-17; bật cùng gói X 26/12).** Nút "?" của cửa sổ Tài Xỉu mở FAQ từ xa theo khoá
+`taixiuBalance` (`TXController.ts:516`, hai client). Trước gói X profile gửi `popupFAQRemoteConfig` = `{}` ⇒ không có mục ⇒ toast "Không
+thể kết nối đến máy chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T641:1983-2020).
 - 🔴 **Chữ trong ảnh là chữ của nhà thật, không phải luật của server** (chủ chốt 2026-12-26, đưa ảnh chụp popup thật): đủ mục, đủ chữ, bố cục
   như ảnh. Ảnh có sẵn trong client (`resources/Help/luatCHoiTaiXiu.png`) là bản cũ hơn (chia hết cho 2; ảnh chủ đưa: cho 10). Đừng "sửa cho đúng mã".
 - Vẽ như ảnh MD5 (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3): chữ ở `tools/faq-images/taixiu.json`; `render.mjs` vẽ `taixiu-rules-landscape` 1200×520
@@ -442,10 +442,10 @@ chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T64
 - Kiểm: `TaiXiuRulesImageTests` ghim nguyên văn bảy dòng; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest;
   `GenerationBFaqTests` kiểm cấu hình khi bật.
 - Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
-  (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. [SUY] Ảnh TX chưa đo
-  trên bản build: đo cùng lượt M6.3 của MD5, trên bản gói X.
-- Cấu hình: `SimmsJsonFaq.ProfileEntry`, TẮT (`SimmsJsonFaq.ReleaseLoadsRemoteImages = false`) tới khi chủ phát hành gói X có vá FAQ-1.
-  Bật trước thì toast hôm nay thành TypeError và popup rỗng. Cách bật: `docs/NHAT-KY.md` 17/12, mục F5.
+  (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. Đo trên bản build gói X
+  (Hitclub `5ae4efb7b`, 26/12): cả hai ảnh hiện trọn.
+- Cấu hình: `SimmsJsonFaq.ProfileEntry`, BẬT cùng gói X có vá FAQ-1 (`SimmsJsonFaq.ReleaseLoadsRemoteImages = true`, 26/12). Server này
+  chỉ lên SAU client gói X: bản client cũ gặp cấu hình này thì TypeError và popup rỗng.
 
 ## 7. So với Sunwin
 

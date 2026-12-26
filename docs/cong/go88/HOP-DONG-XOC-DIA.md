@@ -681,7 +681,7 @@ lúc đông ~583 tr (Chẵn/Lẻ 153 tr mỗi cửa, cửa khác ~55 tr) ⇒ qu�
   `XocDiaSevenGatesBotChatterTests`, `JackpotPopAdminSwitchTests`, `JackpotEndpointContractTests`, `WorkerJackpotPopTests`,
   `DeployConsistencyTests`. Đột biến M1–M13: `../../NHAT-KY.md` 2026-12-18; bỏ điều kiện "có lệnh" ⇒ đỏ: 2026-12-26.
 
-## 20. Ảnh luật (26/12, phiếu 08 gói 3; để TẮT tới khi phát hành gói X)
+## 20. Ảnh luật (26/12, phiếu 08 gói 3; bật cùng gói X)
 
 Client hỏi khoá `xocDia` của `popupFAQRemoteConfig`, mỗi nút một **trang** (chỉ số từ 0, `PopupFAQRemote.setGameID`; Hitclub, Go88 cùng số trang):
 
@@ -698,7 +698,7 @@ Client hỏi khoá `xocDia` của `popupFAQRemoteConfig`, mỗi nút một **tra
 - Trang 2 không nói hũ chỉ nổ khi admin đặt. Điều nó nói (từ 3 ô giống bát trở lên thì nổ) đúng với mọi ván: ván không nổ không bao giờ ra ≥ 3 ô.
 - `render.mjs` có thêm kiểu dòng `cards` (thẻ: hàng đồng xu, tên, ghi chú, tiền nhận), và vẽ bỏ một trang trước khi vẽ thật: trang đầu tiên của trình
   duyệt thu nhỏ xúc xắc khác mọi trang sau, làm phép so "vẽ hai lần phải giống nhau" đỏ.
-- Chưa đo trên bản build có vá FAQ-1: cỡ 1200×520 là cỡ ảnh kiểm MD5 đã đo hiện trọn trong cùng popup.
+- Đo trên bản build gói X (Hitclub `5ae4efb7b`, 26/12): ba ảnh tải đủ, 1200×520 hiện trọn trong khung 1230×530.
 
 ## 21. Trang quản trị Xóc Đĩa (26/12, phiếu 08 gói 4)
 

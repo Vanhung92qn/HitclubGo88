@@ -47,7 +47,7 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
 - 🔴 **Điều kiện mở 2400 trên một cổng** (lead cổng 15/12): bản client phát hành của cổng đó có vá D-CAM (mục 3.3) và `IPMaster1`
   (mục 1.1), và `e2e/genb-local.mjs` pha `fish` với `E2E_FISH_RELEASED=1` PASS trên đúng bản đó (mục 7.1). Cờ này làm hai việc:
   - không phủ `/app-config.json`; D-IPM đỏ nếu bản phát hành không ghi `"IPMaster1": "/ws/banca"`;
-  - không gán camera cho bộ nghe; D-CAM đỏ nếu bản build không tự có camera.
+  - không gán camera cho bộ nghe; D-CAM đỏ nếu bộ nghe của bản build không tự ngắm được một lần chạm (mục 3.3).
 
 ## 1. Kết nối
 
@@ -181,12 +181,17 @@ Như HĐ §6.1. `fty` ∈ {0, 1, 2, 3, 5} (bảng `FIRE_TYPE_MAPPING`, `F9/T224/
   - Engine 2.4.15 (mọi bản ta build: Hitclub a4589828e, 7c84fc633; Go88 b29a73f3, 6c6370ff7) chỉ gán `Camera.main` trong `onEnable`
     của camera. `onEnable` chạy sau mọi `onLoad` của cảnh. Lúc cảnh cũ bị huỷ, camera của nó cũng xoá `Camera.main` về null.
   - Đo trên trang sau khi vào bàn: `renderType` 1 (WebGL); `cc.Camera.main` = "Main Camera"; `_camera` của `TouchListener` = null.
-- Sửa ở client (làn Client, gói vá chờ build): bộ nghe lấy camera lúc dùng (`this._camera || cc.Camera.main`), hoặc engine gán
-  `Camera.main` sớm như 2.1.3. Server không làm gì được.
-- e2e B5.2 làm thay bản vá đó trên trang: gán `cc.Camera.main` cho bộ nghe chưa có camera (`fishCameraGive` trong `e2e/genb-flow.mjs`),
-  rồi mới chạm, để đo đường server. Bước bắn ghi rõ "client defect D-CAM".
-- Với `E2E_FISH_RELEASED=1`, trang không gán gì. Bước "D-CAM" đòi mọi bộ nghe đã có camera như bản build để lại (điều kiện mở 2400,
-  mục 0).
+- Sửa ở client: vá D-CAM ([`VA-CLIENT.md`](VA-CLIENT.md) mục D-CAM; Go88 `cdc3ceff2`, Hitclub `58165b1f8`). Bộ nghe lấy camera lúc
+  dùng: `(this._camera || cc.Camera.main)` trong `_updateTouchPos`. `_camera` vẫn null, engine không vá. Server không làm gì được.
+- e2e không có cờ phát hành làm thay bản vá trên trang: gán `cc.Camera.main` cho bộ nghe chưa có camera (`fishCameraGive` trong
+  `e2e/genb-flow.mjs`), rồi mới chạm, để đo đường server. Bước bắn ghi rõ "client defect D-CAM".
+- Với `E2E_FISH_RELEASED=1`, trang không gán gì. Bước "D-CAM" (`fishAim`):
+  - gọi chính `_updateTouchPos` của từng bộ nghe trong bản build với tâm vùng nhìn thấy, như một lần chạm, mà không gán `_camera` hay
+    `cc.Camera.main` trước; ghi `_camera` và `cc.Camera.main` lúc gọi;
+  - đỏ nếu không tìm thấy bộ nghe nào, hoặc một bộ nghe ném lỗi. Bản chưa vá ném
+    `TypeError: Cannot read properties of null (reading 'getScreenToWorldPoint')`;
+  - không xét `_camera`: vá D-CAM để nó null, còn lúc kiểm thì `cc.Camera.main` đã có ở cả bản vá lẫn bản chưa vá.
+- Bước bắn sau đó vẫn đòi ≥ 5 lần 2005 khi trang không gán camera (điều kiện mở 2400, mục 0).
 
 ### 3.4 `2007` trúng (lên / xuống)
 - Lên: `{fid, mult, bid, fty, sid?}` (`F9/T217/gfMainController.js:670-674`; `F9/T236/gfNetworkParser.js:938-949`):
@@ -457,7 +462,7 @@ mọi tệp đọc thẳng từ cây mã, không chép.
 - **Bản phát hành** (`E2E_FISH_RELEASED=1`, mục 0): bỏ cả hai thứ chạy thay.
   - `/app-config.json` phục vụ nguyên như bản phát hành. Dòng "D-IPM" đỏ nếu không có `"IPMaster1": "/ws/banca"`; trang vẫn chạy tiếp để
     thấy người chơi gặp gì.
-  - Không gán camera. Bước "D-CAM" đỏ nếu bộ nghe không có camera.
+  - Không gán camera. Bước "D-CAM" đỏ nếu bộ nghe của bản build không tự ngắm được một lần chạm (mục 3.3).
 
 Lệnh (biến mật khẩu của cụm test không ghi ở đây):
 ```

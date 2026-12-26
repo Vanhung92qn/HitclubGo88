@@ -98,14 +98,15 @@ public sealed class GenerationBRestTests
         Assert.Equal(8, served.Keys.Where(key => key.StartsWith("c5Config.", StringComparison.Ordinal)).Select(key => key.Split('.')[1]).Distinct().Count());
         // configLobby, absent from the door's, is each client's lobby since the C5 tables' C7b — the real site's since the real-like lobby: its
         // tiles, order and jackpot table are their own test's (GenerationBLobbyTests), here only that the configName chose it, never the
-        // portal — Go88's 76 real tiles less 8 left out and 6 tables added, Hitclub's less 6 and 4. bannerInfo likewise
+        // portal — each its 76 real tiles and 6 tables added (none left out since patch X1; Hitclub's 4 before its release of package X drew
+        // the default tile). bannerInfo likewise
         // (GenerationBBannerTests): here only its four banners.
         var lobby = JsonNode.Parse(bytes)!["configLobby"]!.AsObject();
         var go88 = path.StartsWith("/8go88", StringComparison.Ordinal);
         Assert.Equal(
             go88 ? ["configJackpotsNode", "lobbyInfo", "sortLobby"] : ["configJackpotsNode", "lobbyInfo", "mucCuocJackpots", "sortLobby"],
             lobby.Select(field => field.Key));
-        Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 6 + 4, lobby["lobbyInfo"]!.AsArray().Count);
+        Assert.Equal(76 + 6, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels) and Bát
         // Môn's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left to the client.
@@ -132,9 +133,8 @@ public sealed class GenerationBRestTests
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
         // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
-        // popupFAQRemoteConfig is SimmsJsonFaq's, below: the empty object the door sent (C7b), the FAQ's images served but not pointed at,
-        // until the owner releases the clients with FAQ-1 — before, any image their PopupFAQRemote loads ends in a TypeError and an empty
-        // popup. That it is still off: GenerationBFaqTests; what it sends once on: GenerationBFaqTests too.
+        // popupFAQRemoteConfig is SimmsJsonFaq's, below: the door sent an empty object (C7b); since the clients with FAQ-1 it points the
+        // help buttons at the FAQ's images. What it sends: GenerationBFaqTests.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
         // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).

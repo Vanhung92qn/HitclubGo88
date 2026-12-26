@@ -11,8 +11,8 @@ namespace Platform.Api.Tests.Dialects;
 /// docs/cong/go88/HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; Aviator's, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
 /// the Live tables', docs/cong/THIET-KE-C5-DOI-B.md §2.15):
 /// on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
-/// alone, GET alone; on Sunwin's, none. Nothing points the client at them yet: GenerationBRestTests pins popupFAQRemoteConfig to <c>{}</c>
-/// on every profile while <see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/> is false; what it will send once true is pinned here.
+/// alone, GET alone; on Sunwin's, none. The profile's popupFAQRemoteConfig points each help button at its own
+/// (<see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/>, true since package X).
 /// </summary>
 public sealed class GenerationBFaqTests
 {
@@ -92,22 +92,23 @@ public sealed class GenerationBFaqTests
     [Theory]
     [InlineData("hitclub", "/ahit")]
     [InlineData("go88", "/8go88")]
-    public async Task Until_the_releases_load_remote_images_the_profile_sends_an_empty_object(string portal, string path)
+    public async Task The_releases_load_remote_images_so_the_profile_sends_the_remote_config(string portal, string path)
     {
-        // Off until the owner releases package X (the client patch FAQ-1) on both portals. Turning it on is SimmsJsonFaq's switch and this
-        // test, in one commit (docs/NHAT-KY.md, 17/12, F5); the profile's other tests follow the switch on their own.
+        // On since package X (the client patch FAQ-1) on both portals; the profile's other tests follow the switch on their own.
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
 
         var profile = JsonNode.Parse(await client.GetStringAsync(new Uri($"{path}?key=1", UriKind.Relative), Ct))!;
 
-        Assert.Equal("{}", profile["popupFAQRemoteConfig"]!.ToJsonString());
+        Assert.Equal(
+            SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse(ApiHost.Origin), releaseLoadsRemoteImages: true).ToJsonString(),
+            profile["popupFAQRemoteConfig"]!.ToJsonString());
     }
 
     [Theory]
     [InlineData("hitclub")]
     [InlineData("go88")]
-    public async Task Once_the_releases_load_remote_images_each_help_button_is_pointed_at_its_own_images_the_api_serves(string portal)
+    public async Task Each_help_button_is_pointed_at_its_own_images_the_api_serves(string portal)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();

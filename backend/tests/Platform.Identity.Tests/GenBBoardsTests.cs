@@ -232,7 +232,7 @@ public sealed class GenBBoardsTests(PostgresFixture fixture)
         var top = profile.RootElement.GetProperty("dua_top_tx").GetString()!;
         Assert.Equal("https://lab.example/api/history/jackpots", jackpots);
         Assert.Equal("https://lab.example/api/history/top", top);
-        // The remote FAQ's entry is SimmsJsonFaq's: empty until the releases load remote images (C7b, lead 14/12; still off: GenerationBFaqTests).
+        // The remote FAQ's entry is SimmsJsonFaq's (GenerationBFaqTests).
         Assert.Equal(
             SimmsJsonFaq.ProfileEntry(PublicOrigin.Parse("https://lab.example")).ToJsonString(),
             profile.RootElement.GetProperty("popupFAQRemoteConfig").GetRawText());

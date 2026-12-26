@@ -547,6 +547,19 @@ Cùng công cụ với client Sunwin (`tools/client_release.py`; mục 7, `VAN-H
    - Chạy từ máy dev, Git Bash, cây sạch. Nửa server là `client_release.py` của commit đang đứng, gửi qua ssh.
    - Không có cửa staging, không lấy khoá production. Cổng là sandbox của chủ; chủ thử trên tên miền của nó (12/12).
 4. **Xem, quay lui**: `bash tools/vps.sh portal go88 client-status`, `bash tools/vps.sh portal go88 client-rollback`.
+5. **Thử client chưa phát hành** ngay ở máy dev, chơi với server production thật (chủ chốt 26/12: thử ở máy trước, gom đủ vá mới build):
+   ```bash
+   node tools/client_live.mjs hitclub                      # http://127.0.0.1:7500, client lấy từ Preview của editor Cocos 2.4.15
+   node tools/client_live.mjs go88                         # http://127.0.0.1:7501
+   node tools/client_live.mjs hitclub --from <web-mobile>  # một bản build thay cho Preview; hoặc --from <địa chỉ Preview khác>
+   ```
+   - 🔴 Server là production: cược ở đây là cược thật trong sổ của cổng, tài khoản là tài khoản của cổng.
+   - Editor phải đang mở đúng client đó, `start-scene` trong `settings/project.json` là cảnh `Login` (chỉ đổi lúc thử, không commit).
+     Sửa mã xong bấm F5: việc trang tự tải lại của Preview bị tắt vì nó dùng `/socket.io`, đường của Xì Dách 2422.
+   - Đường nào thuộc server lấy thẳng từ `deploy/portal/Caddyfile` của cây đang đứng; thêm đường ở cửa thì không phải sửa công cụ.
+   - Chỉ nghe trên 127.0.0.1 và chỉ nhận trang của chính nó (`localhost` hay trang khác: 403). Không ghi mật khẩu, token hay khung vào log.
+   - Không có CSP của cổng, và chữ `localhost` / `127.0.0.1` là "máy dev" với vài hàm của client (`StringUtil.isDevWebHost`): bản build vẫn
+     phải kiểm một lượt trước khi giao.
 
 Công cụ từ chối, không gửi gì, khi:
 - tên cổng là `sunwin` hay `platform`; có cả `--portal` lẫn `--store`; có `--without-staging`; thiếu một trong ba đường dẫn;

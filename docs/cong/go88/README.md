@@ -82,7 +82,7 @@ Cột **Vào được**:
 
 | # | Game | `GAME` · `GAMEID` | Bundle · scene | Vào được | Họ của ta |
 |---|---|---|---|---|---|
-| 1 | Cào Rùa (PIJR:73) | BACAY=15 (MCGH:81) · vgcg_15 (:127) | bacay (GBC:6) · BaCayScene | Ô `comingSoon` (CL:680); mở được qua lời mời (PIJR:178-179) | Mới |
+| 1 | Cào Rùa (PIJR:73) | BACAY=15 (MCGH:81) · vgcg_15 (:127) | bacay (GBC:6) · BaCayScene | Có: ô thật là `comingSoon` (CL:680), server ta sửa có chủ đích từ 26/12 (R12); cũng mở được qua lời mời (PIJR:178-179) | Mới |
 | 2 | Catte (PIJR:79) | CATTE=18 (:82) · vgcg_18 (:128) | catte (GBC:22) · CatteScene | Có (CL:248) | Mới |
 | 3 | Xì Tố (PIJR:88) | XITO=7 (:83) · vgcg_7 (:129) | xito (GBC:43) · MainXiTo | Có (CL:638) | XiTo (7) — luật khác Sunwin: tố từ lá thứ ba, không trần 20 × (A14) ⇒ bản mới (SO-LUAT §16, chưa có trên main; mã chuẩn 2007, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-XI-TO.md`](HOP-DONG-XI-TO.md) |
 | 4 | Mậu Binh (PIJR:76) | BINH=4 (:84) · vgcg_4 (:130) | maubinh (GBC:41) · MainMauBinh | Có (CL:220) | MauBinh (4) — luật khác Sunwin ⇒ bản 2004 `ScaledScoops` (M4, SO-LUAT §13.4 trên main); hợp đồng: [`HOP-DONG-MAU-BINH.md`](HOP-DONG-MAU-BINH.md) |

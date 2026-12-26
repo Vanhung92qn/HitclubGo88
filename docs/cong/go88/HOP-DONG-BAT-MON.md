@@ -402,7 +402,7 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
 |---|---|---|
 | Lịch sử cược | `PopupBetHistory8Gate.showData("vgmn_99")` (EGC:1167-1184; PBH kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=10&game_id=vgmn_99`, có token (SLC:57-76) [ĐO: `numItemPerPage: 10` ở `resources/8Gates/PopupBetHistory.prefab:2045`] | Tuyến C7a thêm nhánh `vgmn_99`, dòng ở bảng dưới |
 | Xếp hạng | `GET {urlRanking}top/vgmn_99/daily/win` (PR8:24-31) ⇒ `data[].{fullname, total}`; `total` hiện ở cả hai cột (PR8:57-62) | Tuyến C7c thêm nhánh `vgmn_99`: ròng của người thật (không tài khoản test, tên đám đông, tài khoản đã đóng) trên các ván đã quyết toán trong kỳ, chỉ người ròng > 0, nhiều trước. Client chỉ hỏi `daily`; `weekly` trả theo cùng đường như mọi game C7c. Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4) |
-| Luật | `PopupFAQRemote` khoá `8Gates` (EGC:1131-1149) | Hai trang ảnh (luật và ô X2; hũ) 1140×520, sinh từ `tools/faq-images/batmon.json`, số trong ảnh do `BatMonRulesImageTests` ghim vào mã. Phát khi bật `SimmsJsonFaq.ReleaseLoadsRemoteImages` lúc phát hành gói vá client FAQ-1; tới lúc đó profile giữ `popupFAQRemoteConfig: {}` ⇒ bảng "tải thất bại", không TypeError. Câu 14 |
+| Luật | `PopupFAQRemote` khoá `8Gates` (EGC:1131-1149) | Hai trang ảnh (luật và ô X2; hũ) 1140×520, sinh từ `tools/faq-images/batmon.json`, số trong ảnh do `BatMonRulesImageTests` ghim vào mã. Bật cùng gói X, bản client có vá FAQ-1 (`SimmsJsonFaq.ReleaseLoadsRemoteImages`, 26/12). Câu 14 |
 | Thống kê | Bảng từ `htr` của `6000` và kết quả từng ván (ESH; `PopupSessionHistory`) | Không REST |
 
 **Dòng lịch sử cược** (`_source`; SLC:111-125 thêm `sessionId = _source.id`) [ĐỊNH NGHĨA, theo C7a]: một dòng mỗi **ván** của người đó
