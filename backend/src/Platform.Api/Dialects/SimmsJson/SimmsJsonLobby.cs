@@ -20,6 +20,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>The C5 tables the real site has no tile for: our tiles, after a <c>"line"</c> at the end of <c>live</c> alone; the front of every tab
 /// stays the real one.</item>
 /// <item>A tile's remote icon (<c>urlIconRemote</c>): our copy of the image (<see cref="SimmsJsonBanner"/>), on the portal's own origin.</item>
+/// <item>A jackpot line's <c>sceneName</c>: the one its own tile opens. Three of the real sites' lines name a scene no release of either
+/// client has (ktf_1999, kts_9987, kts_9999), and opening the jackpot table inside a game opens a line by that name alone.</item>
 /// </list>
 /// Every game of the real lobby keeps its tile, ours or not running (the C7b rule: no tile shown or hidden by a switch). The real site hides
 /// some by its <c>gameremove</c>, which the profile sends as the site does (<see cref="SimmsJsonProfile"/>).
@@ -251,16 +253,33 @@ internal static class SimmsJsonLobby
             sort[tab] = ordered;
         }
 
-        // The jackpot table's lines of a game left out: a line opens its game by the tile (JackpotItem.ts onClickItem :78-104).
+        // The jackpot table's lines of a game left out go with it, and every line left opens the scene its own tile opens: a line opens its
+        // game by the tile in the lobby, but by its own sceneName when the table is opened inside a game (JackpotItem.ts onClickItem :78-108,
+        // BaseScene.openSceneGame :486). Three of the real sites' lines name a scene no release of either client has — ktf_1999
+        // "DTGameScene_sd", kts_9987 "g9994", kts_9999 "g9999" — and cc.director.loadScene of a scene with no bundle leaves the loading
+        // overlay up for good (BundleLoader.loadScene:91-94, SCENE_BUNDLE having no such key).
+        var scenes = tiles.ToDictionary(tile => (string)tile!["id"]!, tile => (string?)tile!["sceneName"], StringComparer.Ordinal);
         foreach (var level in lobby["configJackpotsNode"]!["mucCuocJackpots"]!.AsArray())
         {
             var lines = level!.AsArray();
             for (var i = lines.Count - 1; i >= 0; i--)
             {
-                if (dropped.Contains((string)lines[i]!["gameId"]!))
+                var game = (string)lines[i]!["gameId"]!;
+                if (dropped.Contains(game))
                 {
                     lines.RemoveAt(i);
+                    continue;
                 }
+
+                if (lines[i]!["sceneName"] is null)
+                {
+                    // A line with no scene of its own: the client opens its game by the gameIdJackpot alone (onClickItem :110-150).
+                    continue;
+                }
+
+                lines[i]!["sceneName"] = scenes.TryGetValue(game, out var scene) && !string.IsNullOrEmpty(scene)
+                    ? scene
+                    : throw new InvalidOperationException($"{client.Name}'s jackpot line of {game} names a scene, but its tile names none.");
             }
         }
 

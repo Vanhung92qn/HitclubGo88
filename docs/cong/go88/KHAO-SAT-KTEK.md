@@ -249,14 +249,25 @@ site thật ngày 16/12). Mở hay không là quyết định của lead, không
 ### 6.5 Thiếu ảnh hay cảnh gì không
 
 Không game nào thiếu cảnh hay ảnh luật: 14 slot đều có ba bản cảnh (`gNNNN`, `…H`, `…L`), 4 game bàn có `RNNNN` + `RNNNNL`, và
-mọi cảnh đều có trong GBC. Ba chỗ cần sửa **ở sảnh của ta, không cần vá client**:
+mọi cảnh đều có trong GBC. Ba hàng hũ thì sai cảnh — **ĐÃ SỬA 2026-12-27 ở sảnh của ta, không cần vá client** (gói 0):
 
-1. 🔴 Hàng hũ của `kts_9987` ghi `sceneName "g9994"` (`Lobby/hitclub.capturedLobby.json`, `configJackpotsNode.mucCuocJackpots`),
-   mà GBC không có `g9994` (chỉ `g9987`, `g9987H`, `g9987L`) ⇒ bấm hàng hũ đó không mở được game. `lobbyInfo` của cùng ô thì
-   đúng (`g9987`).
-2. 🔴 Hàng hũ của `kts_9999` ghi `"g9999"`; GBC chỉ có `g9999b`, `g9999bL`, `g9999H`. `lobbyInfo` đúng (`g9999b`).
-3. `ktf_1999` hàng hũ ghi `DTGameScene_sd` còn `lobbyInfo` đã sửa thành `ktf1999Loading` — bản vá của Bắn Cá chưa chạm hàng hũ
-   (`SimmsJsonLobby.cs:102`). [SUY: chưa đo trên trang]
+1. 🔴 Hàng hũ của `kts_9987` ghi `sceneName "g9994"` (`Lobby/*.capturedLobby.json`, `configJackpotsNode.mucCuocJackpots`), mà GBC
+   không có `g9994` (chỉ `g9987`, `g9987H`, `g9987L`). `lobbyInfo` của cùng ô thì đúng (`g9987`). 2 hàng.
+2. 🔴 Hàng hũ của `kts_9999` ghi `"g9999"`; GBC chỉ có `g9999b`, `g9999bL`, `g9999H`. `lobbyInfo` đúng (`g9999b`). 3 hàng.
+3. 🔴 `ktf_1999` hàng hũ ghi `DTGameScene_sd` còn `lobbyInfo` đã sửa thành `ktf1999Loading` — bản vá của Bắn Cá chưa chạm hàng hũ.
+   4 hàng, và Bắn Cá **đang mở**.
+
+Cả ba tên cảnh không có `.fire` nào ở cả hai client, cũng không có trong GBC. Hại thật: trong sảnh, bấm hàng hũ mở game **theo ô**
+(`JackpotItem.ts:82-104`) nên không sao; nhưng mở bảng hũ **trong một game** thì hàng hũ mở thẳng `this.sceneName`
+(`JackpotItem.ts:108` → `BaseScene.openSceneGame:486`), `BundleLoader.loadScene:91-94` không tra được bundle nên gọi
+`cc.director.loadScene` với tên không có trong build ⇒ màn chờ đứng, và tên đã nằm trong `listSceneLoading` nên lần bấm sau chỉ
+báo "Đang tải game xin vui lòng chờ". Cách sửa: `SimmsJsonLobby.Build` cho mỗi hàng hũ mượn đúng `sceneName` của ô game ấy —
+bản chụp giữ nguyên từng byte. Quét toàn bộ (27 game có hàng hũ, 90 hàng ở Go88 / 95 ở Hitclub, 70 ô trong tab): ngoài ba chỗ
+trên, mọi hàng và mọi ô đều trỏ một khoá có trong `SCENE_BUNDLE` của **cả hai** client.
+
+Hai ô game có cảnh không tồn tại (`kts_9967` → `g9967`, `chan` → `ChanScene`) thì **không hại**: cả hai không nằm trong tab nào
+(9967 còn bị `gameremove`, Chắn thì `comingSoon` nên bấm chỉ hiện thông báo). Bài test mới chặn luôn chuyện thêm chúng vào tab:
+`GenerationBLobbyTests.Every_jackpot_line_and_every_tile_of_a_tab_opens_a_scene_the_clients_have`.
 
 Hai tệp sảnh đã nắm đủ 22 ô Ktek và **giống hệt nhau giữa hai cổng** (`hitclub.capturedLobby.json`,
 `go88.capturedLobby.json`), trong khi `configLobby.json` đóng gói trong client thì lệch (Hitclub 18 ô, Go88 12) — sảnh chạy theo
