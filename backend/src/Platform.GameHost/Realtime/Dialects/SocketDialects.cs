@@ -1,4 +1,4 @@
-﻿using Games.Aviator.Classic;
+using Games.Aviator.Classic;
 using Games.Lieng;
 using Games.SamLoc;
 using Games.TienLen;

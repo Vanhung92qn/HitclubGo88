@@ -1,4 +1,4 @@
-﻿<Solution>
+<Solution>
   <Folder Name="/src/">
     <Project Path="src/Platform.Core/Platform.Core.csproj" />
     <Project Path="src/Platform.Infrastructure/Platform.Infrastructure.csproj" />

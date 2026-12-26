@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;

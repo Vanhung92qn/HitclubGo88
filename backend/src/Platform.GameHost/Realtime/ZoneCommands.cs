@@ -1,4 +1,4 @@
-﻿using System.Collections.Frozen;
+using System.Collections.Frozen;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;

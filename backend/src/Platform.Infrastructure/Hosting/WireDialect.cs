@@ -1,4 +1,4 @@
-﻿using Games.LoDe.Md5;
+using Games.LoDe.Md5;
 using Games.Keno.TwentyOfEighty;
 using Games.TaiXiu.Md5;
 using Games.XiDach;

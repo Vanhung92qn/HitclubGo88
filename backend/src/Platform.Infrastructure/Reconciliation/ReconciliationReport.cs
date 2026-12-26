@@ -1,4 +1,4 @@
-﻿using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Outbox;
 
 namespace Platform.Infrastructure.Reconciliation;
 

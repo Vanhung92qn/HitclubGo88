@@ -1,4 +1,4 @@
-﻿namespace Platform.Core.Ledger;
+namespace Platform.Core.Ledger;
 
 /// <summary>Identifier of a row in <c>ledger.account</c>.</summary>
 public readonly record struct AccountId(long Value)
