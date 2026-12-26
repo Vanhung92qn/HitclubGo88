@@ -352,16 +352,23 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
                 }
             }
 
-            try
-            {
-                var tick = Task.Delay(Tick, _time, stoppingToken);
-                await (view is null ? tick : Task.WhenAny(_desk.WaitForChangeAsync(_game.GameId, _viewVersion, stoppingToken), tick));
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+            await WaitForChangeOrTickAsync(view is not null, stoppingToken);
         }
+    }
+
+    /// <summary>
+    /// The table's next change, or a tick; whichever still waits is ended before the next turn. One left behind stays on the table until it
+    /// changes — a table with no feed never does: four more a second, some 10 MB an hour, and the host's stop then cancelled them all in the
+    /// square of their number, past Docker's patience (production, 2026-12-26).
+    /// </summary>
+    private async Task WaitForChangeOrTickAsync(bool tableRead, CancellationToken stop)
+    {
+        using var turn = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var tick = Task.Delay(Tick, _time, turn.Token);
+        var changed = tableRead ? _desk.WaitForChangeAsync(_game.GameId, _viewVersion, turn.Token) : tick;
+        await Task.WhenAny(changed, tick);
+        await turn.CancelAsync();
+        await Task.WhenAll(changed, tick).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     /// <summary>
