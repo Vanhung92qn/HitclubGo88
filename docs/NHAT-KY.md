@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
+
+- **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì
+  hiện "Có lỗi xảy ra. Vui lòng thử lại sau". Cổng chưa có chương trình VIP: ai cũng chưa có cấp, chưa có thưởng, tab VIP vẫn ẩn.
+- **Bát Môn**: profile gửi `app_info.brandCode` (`SimmsJsonProfile.cs`). Hai client đọc mã này không kiểm rỗng ở `getPopupPositionCenter`, nên bảng xếp hạng, lịch sử, luật, cài đặt đều ném lỗi (dòng `reading 'brandCode'` trong log F12 của chủ).
+- **Nghiệp vụ đổi**: không, không chạm tiền.
+- **Kiểm**: `GenBLoyaltyTests` 1, `GenerationBRestTests` 12, Architecture 117, đều xanh.
+
 ## 2026-12-26 — Aviator 2506: nút NỔ NGAY (chat 11 đợt 4, gói 1)
 
 - **Việc**: trang chỉnh cầu Aviator có nút đỏ NỔ NGAY, chỉ sáng khi máy bay đang bay và không phải ván nổ hũ; bấm một lần, máy bay rơi sau khoảng 1,3 giây. Điện thoại: nút dính đáy màn hình.
