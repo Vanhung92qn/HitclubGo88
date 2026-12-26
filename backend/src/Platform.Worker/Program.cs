@@ -181,6 +181,8 @@ builder.Services.AddBotLoginKeeping();
 // A relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): the round mirror, the video tickets and the Volta rows from a relay's
 // source. OFF unless Live:Mode is Relay. (Live lane.)
 builder.Services.AddLiveRelayClient(builder.Configuration);
+// The rounds of Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 from the livestream page's board. OFF while Live:Board:Url is empty. (Live lane.)
+builder.Services.AddLiveBoardClient(builder.Configuration);
 // Every upstream jackpot pop of the live games with a jackpot the mirror holds, recorded once for the clients' jackpot history
 // (live-core-7). OFF unless Live:Mode is Relay. (Live lane.)
 builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);

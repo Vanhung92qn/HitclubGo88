@@ -84,6 +84,32 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers the <see cref="Board.LiveBoardClient"/>: the rounds of 2305 and 2306 from the livestream page's board. ONE process runs it: the
+    /// worker. Registers nothing while <c>Live:Board:Url</c> is empty; one that is no origin stops the worker at startup
+    /// (<see cref="LiveOptions.Validate"/>). Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLiveBoardClient(this IServiceCollection services, IConfiguration configuration)
+    {
+        if (!BindOptions(services, configuration).Board.IsSet)
+        {
+            return services;
+        }
+
+        services.TryAddSingleton<LiveRoundStore>();
+        services.TryAddSingleton<ILiveRoundStore>(provider => provider.GetRequiredService<LiveRoundStore>());
+        services.TryAddSingleton<Money.ILiveRulesCatalog, Money.LiveRulesCatalog>();
+        services.AddHttpClient(Board.LiveBoardClient.ClientName, client =>
+            {
+                client.Timeout = Board.LiveBoardClient.Patience;
+                client.MaxResponseContentBufferSize = Board.LiveBoardClient.MostBytes;
+            })
+            // A line a call would be a line a second.
+            .RemoveAllLoggers();
+        services.AddHostedService<Board.LiveBoardClient>();
+        return services;
+    }
+
+    /// <summary>
     /// The <c>Live</c> options, bound, validated and registered: an incomplete or contradictory section stops the host here, at startup.
     /// </summary>
     private static LiveOptions BindOptions(IServiceCollection services, IConfiguration configuration)
