@@ -292,14 +292,20 @@ async function main(browser) {
   await shot('scene');
   step(`the tile ${TILE}: the scene, the three regions' catalogs read`, pressed && scene, scene ?? await ev(() => window.__lode.scene()).catch(() => null));
 
-  // 3. Tomorrow: every station of the day is still on sale, whatever the hour the run starts at.
+  // 3. Tomorrow: every station of the day is still on sale, whatever the hour the run starts at. The page asked for TODAY's stations as
+  // it opened (callBackGetStartDay), so the list is already full when the day is pressed: wait for the answer to this day before reading
+  // it, or the late answer replaces the list mid-loop and re-selects its first station (callBackGetListCitiesDanhDe).
   const tomorrow = await ev(() => window.__lode.pickDay(window.__lode.lode().getNextDayStr()));
-  const stations = await until(async () => { const s = await ev(() => window.__lode.stations()); return s && s.length ? s : null; }, 30_000);
+  const answered = await until(
+    () => Promise.resolve(rec.rest.some((r) => r.path === `/lode/lotte/cities` && r.query.includes(`date=${tomorrow}`) && r.http === 200) || null),
+    30_000);
+  const stations = answered ? await until(async () => { const s = await ev(() => window.__lode.stations()); return s && s.length ? s : null; }, 30_000) : null;
   step(`the day ${tomorrow}: its stations`, stations && REGIONS.every((r) => stations.some((s) => s.region === r)), stations);
   const covered = [];
   for (const region of REGIONS) {
-    const station = stations.find((s) => s.region === region);
-    const picked = await ev((name) => window.__lode.pickStation(name), station.name);
+    // Read the list again for each region: whatever the page has reloaded since, the station pressed is one it holds now.
+    const station = ((await ev(() => window.__lode.stations())) ?? []).find((s) => s.region === region);
+    const picked = station ? await ev((name) => window.__lode.pickStation(name), station.name) : false;
     const tabs = await ev(() => window.__lode.tabs());
     const shown = tabs.filter((t) => t.shown).map((t) => t.tab);
     const submodes = [];
@@ -315,14 +321,17 @@ async function main(browser) {
       const thrown = rec.errors.slice(before).filter((e) => !KNOWN.test(e));
       if (thrown.length) submodes.push({ tab, thrown: thrown.slice(0, 2) });
     }
-    covered.push({ region, station: station.name, tabs: shown, submodes });
+    covered.push({ region, station: station?.name ?? null, tabs: shown, submodes });
     await shot(`region-${region}`);
     const whole = submodes.every((s) => s.code && !s.thrown);
-    step(`${region} (${station.name}): ${shown.length} tabs, ${submodes.length} sub-modes, each one chosen`, picked && submodes.length > 0 && whole, { tabs: shown, submodes });
+    step(
+      `${region} (${station?.name ?? 'no station of the day'}): ${shown.length} tabs, ${submodes.length} sub-modes, each one chosen`,
+      picked && submodes.length > 0 && whole,
+      { station: station ?? null, tabs: shown, submodes });
   }
 
   // 4. One ticket of Lô 2 Số on the South's station, in the client's own two steps.
-  const southern = stations.find((s) => s.region === 'nam');
+  const southern = ((await ev(() => window.__lode.stations())) ?? []).find((s) => s.region === 'nam');
   await ev((name) => window.__lode.pickStation(name), southern.name);
   await ev(() => window.__lode.openTab('1'));
   const before = { gold: await ev(() => window.__lode.gold()), tickets: Number(query(`SELECT count(*) FROM game.lode_ticket`)) };
