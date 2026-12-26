@@ -219,8 +219,8 @@ internal static class KenoTwentyOfEightyBodies
 
     /// <summary>
     /// A bet of <c>bet/detail</c> (§4.6): <c>status</c> a STRING the client compares with <c>===</c> (TCC:35-45) — "1" while its round is not
-    /// settled, "2" won, "3" lost; a refunded bet "3" with nothing won or lost (the interim answer to question 6, the owner's to decide);
-    /// <c>amount_win</c> the net in K.
+    /// settled, "2" won, "3" lost, "4" given back (its round was voided; the client shows the stake, from its package Y on);
+    /// <c>amount_win</c> the net in K: 0 for a bet given back.
     /// </summary>
     public static JsonObject BetLine(KenoTwentyOfEightyPlayerBet line, BusinessCalendar calendar)
     {
@@ -239,14 +239,14 @@ internal static class KenoTwentyOfEightyBodies
         };
     }
 
-    /// <summary>A bet's status on the wire: "1" pending, "2" won, "3" lost (or refunded, for now).</summary>
+    /// <summary>A bet's status on the wire: "1" pending, "2" won, "3" lost, "4" given back.</summary>
     public static string StatusOf(KenoTwentyOfEightyPlayerBet line)
     {
         ArgumentNullException.ThrowIfNull(line);
         return line.RoundStatus switch
         {
             KenoTwentyOfEightyRoundStatus.Settled => line.Won ? "2" : "3",
-            KenoTwentyOfEightyRoundStatus.Voided => "3",
+            KenoTwentyOfEightyRoundStatus.Voided => "4",
             _ => "1",
         };
     }

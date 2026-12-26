@@ -382,7 +382,7 @@ trước** khi `reverse=false` [ĐỊNH NGHĨA]; `{id}` không phải ngày củ
 | `rate` | tỉ lệ đã nhận | TCC:34 |
 | `amount` | tiền cược, K | TCC:34 |
 | `amount_win` | **lãi / lỗ ròng**, K: thắng `cược × (tỉ lệ − 1)`, thua `−cược`, chờ 0 [ĐỊNH NGHĨA, câu hỏi 7] | TCC:34-48 |
-| `status` | **chuỗi** `"1"` chờ · `"2"` thắng · `"3"` thua · `"4"` hoàn tiền (so `===`, TCC:35-45). `"4"` chỉ client từ gói Y hiểu; server còn gửi `"3"` cho ván huỷ tới khi gói Y phát hành | TCC:34-48 |
+| `status` | **chuỗi** `"1"` chờ · `"2"` thắng · `"3"` thua · `"4"` hoàn tiền (so `===`, TCC:35-45). `"4"` là lệnh của ván huỷ, `amount_win` 0; chỉ client từ gói Y hiểu | TCC:34-48 |
 | `round_id2` | `counter` của ván, hiện "Số rút ra …" | TCC:49 |
 | `bet_type`, `table_name` | tên cửa; tên bàn (`"Quick Keno 1"`) | TCC:49-82 |
 
@@ -440,7 +440,7 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 | K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | profile không gửi khoá (mục 2.1, lead cổng chốt 14/12); vá client chịu 0 / 1 câu |
 | K5 | Chat không bao giờ hiện lúc đang xem: 1211 nhận bị bỏ qua, chat của chính mình cũng không tự hiện; chỉ thấy lịch sử khi vào lại màn | KC:696-697 / H:695-696; CKC:53-62 | vá: xử 1211 như Lô Đề xử 1111 (`T590/LodeController.ts:1246-1256`) |
 | K6 | URL nhà cung cấp cũ trong mặc định KC (mã chết) | KC:69-70 | vá xoá |
-| K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | chủ duyệt 26/12: client nhận thêm `"4"` "HOÀN TIỀN", hiện `amount`; vá ở gói Y. Server tạm `"3"`, đổi sang `"4"` sau khi gói Y phát hành, `amount_win` giữ 0 |
+| K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | chủ duyệt 26/12: client nhận thêm `"4"` "HOÀN TIỀN", hiện `amount`; vá ở gói Y. Server gửi `"4"`, `amount_win` 0 (đổi cùng lượt phát hành gói Y) |
 | K8 | Nhãn "đã cược" của từng cửa chỉ ở máy: mất khi lấy lại focus hay đăng nhập lại (`reset`, TKU:289-311); không đường nào trả cược của ván đang mở | KC:895-916 / H:894-915 | ghi nhận; người chơi xem ở "Kết quả cược" (trạng thái "ĐANG CHỜ") |
 | K9 | "Kết quả cược" chỉ tìm ngày trong 20 ngày có cược gần nhất (`offset=0&limit=20` cố định) | PKC:65, 130 | ghi nhận, không vá |
 
@@ -516,7 +516,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4), cả Go88 lẫn Hitc
 6. **Lệnh hoàn tiền** (K7): như Lô Đề câu 6 — vá thêm nhãn "Hoàn tiền" (người chơi thấy ⇒ chủ duyệt) hay để trạng thái lạ?
    → **Tạm** (lead 16/12): dòng của ván huỷ-hoàn mang `status "3"`, `amount_win` 0 (client hiện "THUA" với số 0). Nhãn "Hoàn tiền" riêng
    là thay đổi người chơi thấy ⇒ chờ chủ.
-   → **Chủ duyệt** (26/12): client nhận thêm `"4"` = "HOÀN TIỀN" (gói Y); server đổi sang `"4"` sau khi client đó phát hành.
+   → **Chủ duyệt** (26/12): client nhận thêm `"4"` = "HOÀN TIỀN" (gói Y); server gửi `"4"` từ lượt deploy ngay sau khi client đó phát hành.
 7. **`amount_win` là lãi / lỗ ròng** (thua hiện số âm màu đỏ) và `amount_total` của ngày là tổng ròng (mục 4.6)? Client tô "+" xanh / đỏ theo
    dấu nên ròng là cách đọc tự nhiên; phương án khác: `amount_win` = tiền trả về gồm vốn (thua hiện "0").
    → **Ròng**, cả dòng cược lẫn tổng ngày.
