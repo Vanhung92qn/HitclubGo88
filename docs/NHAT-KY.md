@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Gamehost rò bộ nhớ và treo lúc dừng: một nguyên nhân, ở narrator Live đời B (lead, chủ duyệt)
+
+- **Việc**: tìm và chữa hai mục "còn mở" của mục dưới.
+- **Nguyên nhân**: `LiveGenerationBNarrator` chờ "bàn đổi hoặc hết 250 ms" bằng `Task.WhenAny` mà không huỷ bên thua. Bộ chờ bàn bỏ lại nằm
+  trên bàn tới khi bàn đổi; bàn không có nguồn thì không bao giờ đổi ⇒ thêm 4 bộ chờ mỗi giây mỗi game, mãi mãi.
+  - **Rò**: hai ảnh heap cục bộ cách nhau 13 phút: +5.925 bộ chờ, khoảng 10 MB/giờ, đúng tốc độ đo trên production.
+  - **Treo lúc dừng**: lệnh dừng huỷ mọi bộ chờ, mỗi lần huỷ dò lại cả danh sách ⇒ thời gian tăng theo bình phương. Đo riêng: 20.000 bộ
+    chờ 0,4 s; 80.000 là 10 s; 160.000 là 63 s (khoảng 11 giờ chạy).
+- **Bằng chứng trên production**: 80 lần dừng 16–18/12 (tiến trình trẻ hơn 5,3 giờ) đều đã thoát ở mẫu phút kế tiếp, chậm nhất 81 giây; hai lần dừng 26/12
+  (tiến trình 34 và 38 giờ) bị Docker giết ở giây 90, mã 137, CPU 74–92% của một nhân lúc đáng ra phải rảnh.
+- **Tệp**:
+  - `Games/Live/GenerationB/LiveGenerationBNarrator.cs`: `WaitForChangeOrTickAsync` kết thúc bên còn chờ trước lượt sau;
+  - `StopDeadline.cs` (mới) + `Program.cs`: chốt cuối. Quá 85 s kể từ lệnh dừng mà tiến trình còn chạy thì tự kết thúc, để Docker khởi
+    động lại. Không thay cho bản sửa trên: chỉ để một chỗ treo khác không làm cổng đứng im như 23/12.
+  - `LiveGenerationBNarratorWaitTests`, `StopDeadlineTests` (mới).
+- **Nghiệp vụ đổi**: không.
+- **Đã quét** 16 chỗ `Task.WhenAny` còn lại trong `src/`: không chỗ nào bỏ lại thêm một bộ chờ mỗi lượt.
+- **Đột biến**: bỏ lại bộ chờ như cũ ⇒ bài narrator đỏ; chốt cuối không gọi kết thúc ⇒ bài chốt đỏ. Khôi phục, build lại từ đầu ⇒ xanh.
+- **Kiểm**: bản sửa chạy cục bộ giữ đúng 2 bộ chờ sau 5,5 phút (bản cũ khoảng 2.500) và heap không lớn thêm sau 7 phút nữa; dừng êm ra mã 0 sau
+  44 s. Test: 2 lớp mới 5 bài, Live đời B và `LiveBetDesk` 18, `*Composition*` 4, Architecture 117, đều xanh; build cả solution 0 cảnh báo.
+- **Cạm bẫy**: lỗi này không lộ khi deploy liên tục, vì tiến trình trẻ dừng êm. Muốn thấy phải để chạy hơn nửa ngày.
+
 ## 2026-12-26 — Trần bộ nhớ gamehost của hai cổng: 1 GiB lên 2 GiB (lead, chủ duyệt)
 
 - **Việc**: gamehost go88 hết bộ nhớ ngày 23/12 19:47Z, mọi game của cổng đứng khoảng 52 phút tới khi lead khởi động lại tay. Chủ chọn nâng
@@ -25,7 +47,7 @@ Mục mới nhất ở trên cùng.
   `test_rollout` 24, `doc_refs` OK.
 - **Trên production** (26/12 02:3xZ): hai cổng `gamehost-blue` trần 2 GiB, healthy, `game-probe: PASS` 47 game, 0 lỗi trong log, đối soát sạch
   (hitclub 811.078 giao dịch, go88 808.177).
-- **Còn mở**: thứ gì giữ bộ nhớ (đang tái hiện cục bộ); vì sao gamehost hết bộ nhớ thì treo mà không thoát, nên Docker không khởi động lại.
+- Thứ giữ bộ nhớ và chỗ treo lúc dừng: mục trên.
 
 ## 2026-12-25 — Client Go88 và Hitclub về `C:\Hitclubgo88\Client`
 
