@@ -856,6 +856,105 @@ export async function getGameTable(id: number): Promise<Result<GameTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as GameTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- Tài Xỉu 100's page (V970): the board the page polls, the business day with the newest hundred rounds, one round whole. "Real" is a
+// player of kind 1; the rest of a side is the bots' and the crowd's. Sides: 1 Tài, 2 Xỉu. ----
+export interface TaiXiuGate {
+  side: number
+  realStake: number
+  realPlayers: number
+  realBets: number
+  crowdStake: number
+  crowdPlayers: number
+}
+
+export interface TaiXiuPerson {
+  id: number
+  name: string
+  username: string
+  effLabel: number
+  side: number
+  stake: number
+  bets: number
+  // Written at the close; a voided round gave the stake back whole.
+  refund: number | null
+  payout: number | null
+  jackpot: number
+}
+
+export interface TaiXiuRound {
+  sid: number
+  // 1 open · 2 closed, paying · 3 settled · 4 voided · 5 frozen, to void.
+  status: number
+  opensAt: string
+  closesAt: string
+  endedAt: string | null
+  die1: number | null
+  die2: number | null
+  die3: number | null
+  matched: number | null
+  rakeBp: number
+  gates: TaiXiuGate[]
+  people: TaiXiuPerson[]
+  set: { die1: number; die2: number; die3: number; by: string; at: string; note: string | null } | null
+  // status 1 asked, 2 popped; origin 1 an admin's ask, 2 the old rule's.
+  pop: { gate: number; status: number; origin: number; by: string; at: string; amount: number | null; realPaid: number } | null
+}
+
+// The live table's document (one read: no two parts are of two rounds) and, beside it, the split money.
+export interface TaiXiuBoard extends GameTable {
+  now: string
+  live: {
+    sid: number
+    status: number
+    payMs: number
+    rakeBp: number
+    closedAt: string | null
+    gates: TaiXiuGate[]
+    // What the house keeps of the real stakes were each side to win, the betting stopped now; null once it has stopped.
+    house: { tai: number; xiu: number } | null
+    // What it did keep, from the close on.
+    net: number | null
+  } | null
+  last: TaiXiuRound | null
+}
+
+export interface TaiXiuDay {
+  day: {
+    rounds: number
+    tai: number
+    realRounds: number
+    players: number
+    staked: number
+    returned: number
+    jackpotPaid: number
+    pops: number
+    set: number
+  }
+  // Newest first. stake, returned: the real players'.
+  rounds: Array<{
+    sid: number
+    status: number
+    die1: number | null
+    die2: number | null
+    die3: number | null
+    endedAt: string
+    players: number
+    stake: number
+    returned: number
+    set: boolean
+    pop: { gate: number; amount: number; realPaid: number } | null
+  }>
+}
+
+async function taiXiuRead<T>(id: number, path: string): Promise<Result<T>> {
+  const res = await fetch(`/api/admin/games/${id}/${path}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as T } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export const getTaiXiuBoard = (id: number): Promise<Result<TaiXiuBoard>> => taiXiuRead(id, 'taixiu-board')
+export const getTaiXiuDay = (id: number): Promise<Result<TaiXiuDay>> => taiXiuRead(id, 'taixiu-day')
+export const getTaiXiuRound = (id: number, sid: number): Promise<Result<TaiXiuRound>> => taiXiuRead(id, `taixiu-round/${sid}`)
+
 // ---- The games only some portals serve (docs/cong/README.md §6): the canonical ids this portal's hosts serve, from the portal layer's one
 // table. A page of such a game shows only when its id is here; its own endpoints still answer 404 on a portal that does not serve it. ----
 export async function getPortalGames(): Promise<Result<number[]>> {
