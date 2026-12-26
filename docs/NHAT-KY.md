@@ -3,12 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Deploy lượt 2 của đợt 4, và vì sao build trên máy dev lâu (lead)
+
+- **LIVE** Hitclub 15:35, Go88 15:38, `709748159`: Xóc Đĩa gói 1 + 2 (chat 08), trang chỉnh cầu Lô Đề Siêu Tốc V850 (chat 12), video dealer cho tám bàn C5 (chat 05), người chơi ảo và hũ của Aviator V990 (chat 11), ảnh luật Tài Xỉu
+  (chat 07). `game-probe` PASS 47 trên hai cổng, log không có Error; hai migration chạy đúng thứ tự.
+- **Xem bằng Chrome ẩn trên production**: Hitclub 320, 321, 322, 323, 328, 435 có hình dealer; 324 có lượt đứng hình, chat 05 xem lại; 327 chờ client mới. Go88 mới xem 321.
+- **Hũ 2506** Hitclub 50.000.000 → 50.399.880 sau 4 phút: cược ảo góp hũ đúng.
+- **Build lâu**: máy dev (i5-13500) có 12 luồng nhân mạnh và 8 luồng nhân yếu; Windows dồn tiến trình build chạy nền vào nhân yếu (nhân yếu 100 %, nhân mạnh khoảng 50 %, hơn 400 luồng chờ). `H:\giao-viec\dot-4\nhan-manh.py` đánh dấu
+  dotnet, node, test là "hiệu năng cao" với ưu tiên dưới bình thường: đủ 20 luồng, hàng chờ còn 120–260. Phiên lead bật nó đầu buổi. Phép thử riêng 8 luồng: nhanh gấp 8–9 lần; chưa có số trước/sau cho cùng một lần build.
+- **Đo 8 chat backend, 14:15–16:00**: viết và suy nghĩ 35 %, lệnh nhỏ 23 %, build 20 %, test 16 %, chờ lệnh nền 5 %. Mã C# không phình (35,0 MB đầu tháng, 34,6 MB hôm nay). Cùng một cây: build 2 phút 34 giây lúc máy rảnh hơn, 6 phút 13 giây lúc chen nhau.
+  Từ 16:05 lệnh nặng của các chat đi qua hàng chờ `H:\giao-viec\dot-4\hang.py`, tối đa 3 lệnh cùng lúc; chat không build cả solution nữa, lead build một lần cho mọi gói.
+
 ## 2026-12-26 — Ảnh luật Xóc Đĩa: ba trang, vẽ theo luật thật của server (chat 08, gói 3)
 
 - **Việc**: khoá `xocDia` có ba ảnh: bảy cửa và tiền nhận, cách kiểm MD5, Hũ Phụng. Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên. Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §20.
 - **Tệp**: `tools/faq-images/xocdia.json`, `render.mjs`, `template.html`, `SimmsJsonRest.Faq.cs` (một mục giờ nhận nhiều trang), `XocDiaRulesImageTests.cs`.
 - **Cạm bẫy**: sửa `render.mjs` hay `template.html` là khoá của MỌI bộ ảnh đổi. Chat nào gộp sau phải chạy lại `node tools/faq-images/render.mjs` rồi commit khoá. Sáu ảnh cũ giữ đúng từng byte.
 - **Kiểm**: `GenerationBFaqTests`, `FaqImagesTests`, ba bài số của từng bộ ảnh.
+
 ## 2026-12-26 — Trang chỉnh cầu Tài Xỉu làm lại (chat 07, gói 3)
 
 - **Việc**: sân khấu có đĩa, bát và ba xúc xắc của client, vòng đếm ngược; hai cửa hiện tiền thật, tiền ảo, số người, nhà cái lời lỗ nếu ra cửa đó. Đặt kết quả hai chạm;
