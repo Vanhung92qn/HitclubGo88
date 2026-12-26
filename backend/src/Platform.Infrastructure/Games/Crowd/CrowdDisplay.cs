@@ -70,8 +70,8 @@ public static class CrowdDisplay
     /// <summary>
     /// The bets a round's session detail (1007) lists on each side — the jackpot's "số lần cược của cửa" (docs/THIET-KE-HU.md §13.8,
     /// the lead 2026-12-17): the rows of <see cref="Expand"/>, which the detail shows, counted by side; so a bet of a player or a bot
-    /// is one, a crowd pool's chunk as many as its shares, and a bet given back whole is one as the detail lists it. The ONE count of
-    /// them: the close (TaiXiuRoundStore) and the reconciliation (TaiXiuRulePopMatchesItsRound) both call it. Throws as
+    /// is one, a crowd pool's chunk as many as its shares, and a bet given back whole is one as the detail lists it. Asked by the
+    /// reconciliation alone (TaiXiuRulePopMatchesItsRound), over the pops the rule made until 2026-12-26. Throws as
     /// <see cref="Expand"/> does.
     /// </summary>
     /// <param name="bets">The round's bets; their order does not change the count.</param>

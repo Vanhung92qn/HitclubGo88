@@ -3,8 +3,8 @@ namespace Games.TaiXiu.Classic;
 /// <summary>
 /// Tài Xỉu's virtual jackpot (docs/THIET-KE-HU.md §13.8, LAB ONLY): the gate a pop is asked on is a side, numbered as the side
 /// (<see cref="Side.Tai"/> 1, <see cref="Side.Xiu"/> 2 — the client's <c>eid</c>), and a pop lays that side's pattern: Tài
-/// 6-6-6, Xỉu 1-1-1. A round pops it by its own result too (<see cref="GateByRule"/>). What a round adds to the pool is taken from
-/// one number, <see cref="ContributionBase"/>. Pure.
+/// 6-6-6, Xỉu 1-1-1. Only an operator's ask pops it (the owner 2026-12-26). What a round adds to the pool is taken from one number,
+/// <see cref="ContributionBase"/>. Pure.
 /// </summary>
 public static class TaiXiuClassicJackpotRule
 {
@@ -17,8 +17,8 @@ public static class TaiXiuClassicJackpotRule
     };
 
     /// <summary>
-    /// The gate the round's own result pops the jackpot on (docs/THIET-KE-HU.md §13.8, the clients' rules image
-    /// <c>resources/Help/luatCHoiTaiXiu.png</c>): 1-1-1 when the bets on Xỉu are an even number, 6-6-6 when the bets on Tài are —
+    /// The gate a round's own result popped the jackpot on from 2026-12-17 to 2026-12-26 (docs/THIET-KE-HU.md §13.8): no close asks it
+    /// any more; the reconciliation holds the pops of those days to it. 1-1-1 when the bets on Xỉu are an even number, 6-6-6 when the bets on Tài are —
     /// Xỉu (2), Tài (1) — or null: any other dice, an odd number, or no bet at all (zero is even, but nobody stands there).
     /// <paramref name="dice"/> are the round's final dice, whoever laid them; <paramref name="taiBets"/> and <paramref name="xiuBets"/>
     /// are the bets its session detail lists on each side (<c>CrowdDisplay.RowsOnEachSide</c>).

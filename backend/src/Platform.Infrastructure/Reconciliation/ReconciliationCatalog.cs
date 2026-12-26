@@ -57,7 +57,6 @@ public static class ReconciliationCatalog
         new WindowReconciliation(),
         new LiveReconciliation(),
         new LiveJackpotReconciliation(),
-        new TaiXiuJackpotReconciliation(),
     ];
 }
 

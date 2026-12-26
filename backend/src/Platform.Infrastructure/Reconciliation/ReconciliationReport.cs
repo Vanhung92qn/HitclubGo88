@@ -891,11 +891,10 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck TaiXiuPopSharedEveryRealPlayerOnItsSide = new(nameof(TaiXiuPopSharedEveryRealPlayerOnItsSide));
 
     /// <summary>
-    /// A jackpot popped by the game's rule (game.jackpot_pop.origin 2, V772) is Tài Xỉu 100's, and its round's dice with the bets its
-    /// session detail lists on each side (CrowdDisplay.RowsOnEachSide, the close's one count) pop exactly its side by the rule
+    /// A jackpot popped by the game's rule (game.jackpot_pop.origin 2, V772; no round pops so since 2026-12-26) is Tài Xỉu 100's, and
+    /// its round's dice with the bets its session detail lists on each side (CrowdDisplay.RowsOnEachSide) pop exactly its side by the rule
     /// (TaiXiuClassicJackpotRule.GateByRule: 1-1-1 with Xỉu's bets even, 6-6-6 with Tài's; docs/THIET-KE-HU.md §13.8) — read for the
-    /// pops decided within the house-banked games' window, while their round's bets are kept. A round the rule would pop and did not is
-    /// not looked for: the switch may have been off, or the step refused. Xóc Đĩa 2009's pops by its rule are held by
+    /// pops decided within the house-banked games' window, while their round's bets are kept. Xóc Đĩa 2009's pops by its rule are held by
     /// <see cref="XocDiaSlotShowsItsPop"/>, not here. The subject is the pop.
     /// </summary>
     public static readonly ReconciliationCheck TaiXiuRulePopMatchesItsRound = new(nameof(TaiXiuRulePopMatchesItsRound));

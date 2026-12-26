@@ -183,8 +183,7 @@ Nhận `1003`, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`) t�
 
 Ván nổ hũ (từ C4a; luật ở `../../THIET-KE-HU.md` §13.8): `d1..d3` là xúc xắc mẫu — 6-6-6 khi nổ cửa Tài, 1-1-1 khi nổ cửa Xỉu; `tJpV` là
 số của dòng quỹ đã về mầm. Server gửi `iJp` và `jpV` ở **mọi** `1003` (C4b): ván nổ ⇒ `true` và tiền nổ (cả hũ, cùng một số cho mọi
-người nhận); ván thường ⇒ `false` và `0`. Ván tự nổ theo luật (Phiếu B M3, 17/12) đi đúng như lần nổ admin: cùng `iJp`, `jpV`, `tJpV`,
-xúc xắc vốn đã là mẫu. Dây không đổi.
+người nhận); ván thường ⇒ `false` và `0`. Ván tự ra 1-1-1 hay 6-6-6 cũng là ván thường: hũ chỉ nổ khi admin đặt (chủ dự án 26/12).
 
 ### 3.5 `1000` — xác nhận cược; `1008` — tổng
 
@@ -253,7 +252,7 @@ Server (C4b, `TaiXiuJackpotHistoryCommand`, ngân sách chung với `1007`):
   - ví dụ: 1 Tài 2 Xỉu ⇒ 33 / 67; chỉ Tài ⇒ 100 / 0; 3 Tài 1 Xỉu ⇒ 75 / 25; 1 Tài 7 Xỉu ⇒ 13 / 87;
   - client chia lại ra đúng số nguyên đó ⇒ in "33%" / "67%";
   - trước 18/12 server gửi số lần nổ ⇒ 1 Tài 2 Xỉu in "33.333333333333336%", tràn đè lên chữ "Nổ Xỉu:" (chủ báo kèm ảnh, 18/12).
-- Lần tự nổ theo luật (M3, 17/12, `origin` 2) được liệt kê và tính vào `pBig`/`pSl` y như lần nổ admin: `1013` không phân biệt nguồn.
+- Lần tự nổ theo luật cũ (17/12–26/12, `origin` 2) vẫn được liệt kê và tính vào `pBig`/`pSl` y như lần nổ admin: `1013` không phân biệt nguồn.
 
 ### 3.9 `1015`, `1016` — chỉ cho icon sảnh
 

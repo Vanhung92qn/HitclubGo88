@@ -18,7 +18,7 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// every state, played through the store — popped (with its shares), cancelled (nobody on the side), and one standing on the round taking
 /// bets. After it every row is as it was, origin 1; the two CHECKs are there and validated, and the trigger: a row written popped is the
 /// rule's alone, a rule's row is popped, origin is 1 or 2, and the runtime role may not change it. The ask left standing pops at its close
-/// as ever (origin 1); a round whose own result is the rule's pops by it (origin 2); the reconciliation is clean over all of it.
+/// as ever (origin 1); a round of the rule's dice pops nothing any more (the owner 2026-12-26); the reconciliation is clean over all of it.
 /// </summary>
 public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
 {
@@ -140,7 +140,7 @@ public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
                 Assert.Equal("2:1:6:6:6", await db.ScalarAsync<string>(
                     $"SELECT p.status || ':' || p.origin || ':' || r.die1 || ':' || r.die2 || ':' || r.die3 FROM game.jackpot_pop AS p JOIN game.round AS r ON r.id = p.round_id WHERE p.round_id = {standing}"));
 
-                // A round whose own result is the rule's pops by it (origin 2): 1-1-1, two bets on Xỉu.
+                // A round whose own result was the rule's — 1-1-1, two bets on Xỉu — pops nothing any more.
                 var other = await world.PlayerAsync(1_000_000, Ct);
                 var ruled = await OpenAsync(world, store, lease!);
                 await BetAsync(store, ruled.Id, other, Side.Xiu, 5_000);
@@ -149,8 +149,7 @@ public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
                 await world.MakeDueAsync(ruled.Id, Ct);
                 Assert.True(await store.CloseAsync(lease!, ruled.Id, new Dice(1, 1, 1), Ct));
                 Assert.True(await store.SettleAsync(lease!, ruled.Id, Ct));
-                Assert.Equal($"2:2:2:{JackpotStore.RuleAskedBy}", await db.ScalarAsync<string>(
-                    $"SELECT gate || ':' || status || ':' || origin || ':' || asked_by FROM game.jackpot_pop WHERE round_id = {ruled.Id}"));
+                Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pop WHERE round_id = {ruled.Id}"));
 
                 var report = await new LedgerReconciler(
                         db.App,

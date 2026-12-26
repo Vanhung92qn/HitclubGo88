@@ -1,6 +1,6 @@
 # Thiết kế — HŨ (jackpot tích luỹ) — khung chung cho mọi game
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — khung hũ chung, **Mô hình A bản 2** (chủ dự án duyệt 2026-11-05): hũ ảo, chỉ nổ
-khi admin đặt lệnh (Tài Xỉu 100 còn tự nổ theo luật client, §13.8; Xóc Đĩa 2009 theo bát hũ của nó, §13.9), chia cho mọi người
+khi admin đặt lệnh, mọi game, không ngoại lệ (chủ chốt lại 2026-12-26), chia cho mọi người
 cược cửa nổ — khách ảo chỉ hiển thị, người thật nhận xu thật qua sổ cái. Game hũ mới làm theo tệp này.
 
 Mục lục: 0 Tóm tắt · 1 Game nào có hũ · 2 Ba quyết định gốc · 3 Tích luỹ · 4 Nổ: lệnh của admin · 5 Chia thưởng · 6 Tiền của
@@ -14,9 +14,8 @@ Chính sách sandbox (vì sao can thiệp được phép): `TINH-NANG-CHO-PHEP.m
 - "Hũ" = jackpot tích luỹ gắn vào một game cược theo cửa có sẵn (Bầu Cua, Xóc Đĩa, Rồng Hổ, Roulette, Aviator…).
   **Mỗi game một hũ**, không chia tầng Grand/Major/Minor.
 - 🔴 Không phải game slot quay hũ. Mini Slot và Trên Dưới có hũ thật riêng, không theo tệp này (§1).
-- Hũ là **con số ảo, ngoài sổ cái**, tăng mỗi ván theo tổng cược. **Không tự nổ**: chỉ nổ khi admin đặt lệnh — trừ Tài Xỉu 100,
-  hũ còn tự nổ theo luật in trong client (lead chốt 17/12, §13.8), và Hũ Phụng của Xóc Đĩa 2009, nổ theo bát hũ 4 ô rút lúc khoá ván
-  (lead chốt 18/12, §13.9).
+- Hũ là **con số ảo, ngoài sổ cái**, tăng mỗi ván theo tổng cược. **Không tự nổ**: chỉ nổ khi admin đặt lệnh, ở mọi
+  game. Hai ngoại lệ cũ (Tài Xỉu 100 từ 17/12, Hũ Phụng của Xóc Đĩa 2009 từ 18/12) chủ dự án bỏ ngày 26/12.
 - Khi nổ, hũ chia cho **mọi người cược cửa nổ theo tiền cược** — khách ảo và người thật cùng một luật (§5).
   - Phần của khách ảo: chỉ hiển thị, không ví, không bút toán.
   - Phần của người thật: xu thật, nhà cái trả vào ví bằng một giao dịch sổ cái (§6).
@@ -51,11 +50,8 @@ Game mới (Aviator…) cắm vào lõi này: nó đã ở `main`.
 1. **Hũ là ẢO, ngoài sổ cái.** Con số tích luỹ chỉ để hiển thị, không rút đồng nào khỏi nhà cái; giao dịch của ván và đối soát
    ván không đổi.
 2. **Không bao giờ tự nổ.** Không random, không tự nổ theo điều kiện game. Chỉ nổ khi admin đặt lệnh.
-   **Ngoại lệ — Tài Xỉu 100** (Phiếu B M3, lead chốt 17/12): hũ nổ thêm theo đúng luật mà ảnh luật của client in cho người
-   chơi (§13.8). Luật đọc xúc xắc và số lần cược của ván, không thêm phép random nào; nút nổ của admin giữ nguyên.
-   **Ngoại lệ — Xóc Đĩa 2009, phòng Phụng** (lead chốt 18/12, mô hình C): bát hũ 4 ô rút bằng RNG mật mã lúc khoá ván, cùng giao
-   dịch, sau set cầu / auto thua; ≥ 3 ô bằng hình của bát ⇒ nổ trên cửa của hình (≈ 1 ván trong 927, ≈ 3 lần/ngày). Không ai trên cửa
-   ⇒ không bao giờ nổ. Nút nổ của admin giữ nguyên (§13.9).
+   Không game nào được ngoại lệ (chủ dự án 2026-12-26): Tài Xỉu 100 thôi nổ theo ảnh luật của client (§13.8), Hũ Phụng của Xóc Đĩa
+   2009 thôi nổ theo bát hũ (§13.9).
 3. **Nổ thì chia cho mọi người cược cửa nổ, cùng một luật** (§5). Khách ảo chỉ hiển thị; người thật nhận xu thật do nhà cái trả,
    qua sổ cái (§6).
 
@@ -141,15 +137,14 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   nổ được.)
 - Game mà ván nổ **không đặt kết quả ván** (Xóc Đĩa: chỉ minislot, bát giữ nguyên): chỉnh cầu và auto thua vẫn đặt bát; lệnh nổ
   không bị huỷ vì chúng.
-- Tài Xỉu 100 (từ 17/12, §13.8): auto thua rút xúc xắc **trước** bước hũ, để luật tự nổ đọc xúc xắc cuối. Lệnh admin nổ vẫn đặt mẫu
-  đè lên xúc xắc auto thua, nên thứ tự ưu tiên trên không đổi.
+- Tài Xỉu 100: auto thua rút xúc xắc **trước** bước hũ, rồi lệnh nổ đặt mẫu đè lên. Thứ tự ưu tiên trên không đổi.
 
 ## 8. Lưu trữ
 
 - `game.jackpot_pool` (V031): §3.
 - `game.jackpot_pop` (V031): một lệnh — `round_id`, `gn`, `gate`, `asked_by`, `note`, `status` (1 đặt · 2 nổ · 3 huỷ), `reason`,
-  `amount`, `results`. V772 thêm `origin`: 1 lệnh admin · 2 luật game (chỉ Tài Xỉu 100). Dòng của luật được tạo ở trạng thái nổ
-  (§13.8).
+  `amount`, `results`. V772 thêm `origin`: 1 lệnh admin · 2 luật game (các lần tự nổ cũ của Tài Xỉu 100 và Xóc Đĩa 2009, §13.8, §13.9;
+  từ 26/12 không sinh thêm).
 - `game.jackpot_share` (V031): một dòng mỗi người được chia — `player_id`, `display_name`, `stake`, `won`; bản 2 thêm `wallet`
   (true = người thật, tiền vào ví qua §6).
 - Bảng "người trúng hũ gần đây" đọc hai bảng cuối. Tiền thật đọc ở sổ cái.
@@ -176,8 +171,8 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   (`RecentRounds` của `LedgerReconciler.BatMon.cs`); 601 không có khách ảo nên mọi người cược đều là ví. Bản của Xóc Đĩa 2009 (Hũ
   Phụng, từ 18/12): `XocDiaPopSharedEveryWalletOnItsGate`, cùng luật; thêm `XocDiaSlotShowsItsPop` (vận hành): ván có ô ⇒ ≥ 3 ô bằng
   hình bát đúng khi có lần nổ, trên cửa của hình, `results` = ô (§13.9).
-- Tài Xỉu (100), lần nổ theo luật (`origin` 2; `TaiXiuRulePopMatchesItsRound`, từ 17/12, §13.8). Với ván còn giữ cược, phép này đếm lại
-  số lần cược mỗi cửa bằng đúng hàm của bước hũ (`CrowdDisplay.RowsOnEachSide`), rồi đòi `GateByRule(xúc xắc ván, Tài, Xỉu)` ra đúng
+- Tài Xỉu (100), lần nổ theo luật trong 17/12–26/12 (`origin` 2; `TaiXiuRulePopMatchesItsRound`, §13.8). Với ván còn giữ cược, phép này
+  đếm lại số lần cược mỗi cửa (`CrowdDisplay.RowsOnEachSide`), rồi đòi `GateByRule(xúc xắc ván, Tài, Xỉu)` ra đúng
   cửa của lần nổ. Báo khi:
   - lần nổ theo luật thuộc game khác 100 và 2009 (từ V774, 18/12, DB cũng từ chối dòng như vậy bằng `ck_jackpot_pop_rule_game`; phép
     này còn để bắt trường hợp có người gỡ CHECK). Lần nổ theo luật của 2009 (V803) do `XocDiaSlotShowsItsPop` giữ, không phải phép này;
@@ -187,11 +182,7 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
   Suất của lần nổ theo luật đã nằm trong hai phép trên (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, `JackpotPopSharedAsItsAmountSays`),
   y như lần nổ của admin.
-- Tài Xỉu (100), chiều ngược lại — **notice** `TaiXiuRuleRoundWithoutPop` (từ 18/12, Phiếu B M3-a; notice chứ không phải vi phạm: không
-  làm bẩn lần chạy, không chặn deploy). Ván 100 đã trả trong cửa sổ đối soát, ra bộ ba, đếm cược như bước hũ mà `GateByRule` ra một cửa
-  có tiền khớp > 0, nhưng không có dòng nổ nào (của luật hay của lệnh admin) ⇒ một notice, chủ thể là ván, chi tiết luôn mở đầu bằng
-  nhãn. Nghĩa là bước hũ lúc khoá ván đã lỗi và lùi savepoint (log `JackpotRefused`), hoặc hũ đang tắt lúc ván khoá. Chỉ đọc ván mà
-  bước hũ của quỹ đã đi qua (`jackpot_pool.last_round_id` ≥ ván) và còn giữ cược; ván không đếm được thì báo kèm lý do.
+- Ván 100 ra 1-1-1 hay 6-6-6 mà không có lần nổ là **đúng** (từ 26/12): notice `TaiXiuRuleRoundWithoutPop` (18/12) đã bỏ.
 
 **Giới hạn đã biết** (soát của lead gốc 16/12; ghi lại, chưa sửa):
 
@@ -203,9 +194,6 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - **`stake` của khách ảo và `amount` của lần nổ không neo vào đâu**: bàn khách ảo không được lưu, và bể hũ không giữ lịch sử từng ván
   (`game.jackpot_pool` chỉ có số hiện tại). `JackpotPopSharedAsItsAmountSays` buộc các suất theo hai số đó, không buộc hai số đó theo
   gì. Suất người thật chỉ đúng khi hai số đó đúng.
-- **Tự nổ Tài Xỉu: chiều "đủ luật mà không nổ" chỉ là notice** (lead chốt 17/12; notice từ 18/12). Quỹ không ghi bước hũ của từng
-  ván, chỉ ván cuối (`last_round_id`). Vì vậy ván khoá lúc hũ **tắt** vẫn bị kể (như ván có bước hũ lỗi) khi một ván sau đã chạy bước hũ:
-  notice không phân biệt được hai trường hợp này.
 
 ## 10. Hiển thị (client)
 
@@ -222,10 +210,6 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Lệnh worker `create-account` từ chối khi còn hũ đang chạy, trừ khi có cờ `--owner-account`.
 - 🔴 Admin đặt nổ chỉ hợp lệ trong lab. Có người chơi thật (Grand Opening) ⇒ thiết kế lại thành hũ thật: tích luỹ thật từ cược,
   nổ theo luật game, sổ cái và kiểm toán cho cả hũ.
-- 🔴 **Hệ quả lab của tự nổ Tài Xỉu 100** (lead chốt 17/12, Q3 của §13.8): luật đọc xúc xắc cuối của ván, bất kể ai đặt ra.
-  - Admin chỉnh cầu 1-1-1 khi số lần cược cửa Xỉu chẵn (hay 6-6-6 khi Tài chẵn) là làm nổ hũ.
-  - Auto thua rút trúng mẫu cũng vậy.
-  - Chỉnh cầu vẫn huỷ lệnh nổ của admin (§7). Lần nổ đó là của luật, `origin` 2.
 
 ## 12. Checklist game hũ mới
 
@@ -332,81 +316,30 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
   `TaiXiuJackpotAsker`.
 - Từ chối khi: cửa khác 1/2; không có dòng quỹ; hết giờ cược; đang có chỉnh cầu chờ (`forced`); phiên đã có lệnh (`standing`).
 
-**Tự nổ theo luật** (Phiếu B M3; **lead chốt 17/12**)
+**Không tự nổ** (chủ dự án 2026-12-26). Ván ra 1-1-1 hay 6-6-6, do rút, chỉnh cầu hay auto thua, không nổ gì: hũ chỉ góp như mọi ván.
 
-Ảnh luật của client (`resources/Help/luatCHoiTaiXiu.png`; go88-m1 và hitclub cùng sha256 `c7050443…abb3`), nguyên văn:
-
-> "Để tăng thêm phần kịch tính cho sân chơi, một phần lớn tiền phế sẽ cộng vào Hũ và Hũ chỉ nổ khi: • 1:1:1 và tổng số lần cược của
-> cửa Xỉu chia hết cho 2. • 6:6:6 và tổng số lần cược của cửa Tài chia hết cho 2. Tiền thắng hũ sẽ được chia theo tỷ lệ cược của
-> người chơi. Tiền cược x Tiền hũ / Tổng tiền đặt"
-
-Cách ta đọc (lead chốt 17/12):
-- **Luật** (`TaiXiuClassicJackpotRule.GateByRule`, `backend/src/Games.TaiXiu/Classic/TaiXiuClassicJackpotRule.cs:26`):
-  - xúc xắc cuối 1-1-1 và số lần cược cửa Xỉu chẵn, > 0 ⇒ nổ Xỉu (2);
-  - 6-6-6 và số lần cược cửa Tài chẵn, > 0 ⇒ nổ Tài (1);
-  - còn lại không nổ. Số lần 0 không nổ (Q5).
-- **"Số lần cược của cửa"** (Q1 = a) là đúng số dòng mà chi tiết phiên `1007` liệt kê ở cửa đó lúc khoá:
-  - mỗi lần đặt của người thật hay bot = 1;
-  - mỗi chunk đám đông = số phần (tên) của nó;
-  - cược bị hoàn hết vẫn đếm, vì 1007 liệt kê nó; nó không có suất (khớp 0).
-
-  Đường của 1007:
-  - `TaiXiuSessionDetailCommand` (`backend/src/Platform.GameHost/Games/TaiXiu/TaiXiuQueries.cs:29,42`, `MaxBets` 20.000);
-  - → `TaiXiuRoundStore.ReadSessionDetailAsync` (`TaiXiuRoundStore.cs:1570`): mọi dòng `game.bet` của ván, kể cả dòng đã hoàn;
-  - → `CrowdDisplay.Expand` (`CrowdDisplay.cs:35`): tách chunk thành từng tên.
-
-  Bước hũ và phép đối soát dùng **một hàm đếm**: `CrowdDisplay.RowsOnEachSide` (`CrowdDisplay.cs:79`), tức `Expand` rồi đếm theo
-  cửa. Giới hạn: 1007 chỉ lấy **20.000 cược mới nhất** của ván (`ORDER BY b.id DESC LIMIT $2` ở `TaiXiuRoundStore.cs:1607-1608`,
-  `MaxBets` ở `TaiXiuQueries.cs:29`), mức "không ván nào định chạm" (có log). Lúc khoá ván và lúc đối soát thì đếm **mọi** cược
-  (cả danh sách của `Expand`, không cắt). Hệ quả: ván trên 20.000 cược thì người chơi không tự kiểm được tính chẵn lẻ từ 1007.
-- **Cách chia** (Q2): giữ chia theo phần **khớp** (C4a), như lần nổ của admin. Ảnh không nói "tiền đặt" là trước hay sau cân cửa.
-  Phần không khớp được hoàn trước khi có kết quả nên không đứng trong ván. C4a và `TaiXiuPopSharedEveryRealPlayerOnItsSide` không đổi.
-- **Xúc xắc ai đặt cũng tính** (Q3): luật đọc xúc xắc cuối của ván, dù do chỉnh cầu hay auto thua đặt ra. Hệ quả lab ở §11.
-- **Góp** (Q4): giữ 100 phần vạn × Σ khớp hai cửa. Phế 2% ⇒ phần góp bằng một nửa phế, hợp với "một phần lớn tiền phế".
-- **Không có công tắc riêng** (Q6): tự nổ chạy khi hũ 100 chạy (khoá `Jackpot:Games:100:Enabled` + đăng ký đóng). Hai cổng cùng mã,
-  cùng ảnh.
-
-Hai đường nổ, mỗi ván tối đa một lần nổ:
-- Lệnh admin được quyết trước. Lệnh đã nổ thì không xét luật.
-- Lệnh bị huỷ (chỉnh cầu, không ai ở cửa), hoặc không có lệnh ⇒ xét luật.
-- Chỉ mục `ux_jackpot_pop_round` (V031) là chốt chặn cuối ở DB.
-
-Dòng của luật (`JackpotStore.PopByRuleAsync`):
-- được chèn thẳng ở trạng thái 2, `origin` 2, `asked_by` = `rule` (`JackpotStore.RuleAskedBy`), `asked_at` = `decided_at`;
-- suất ghi qua cùng đường với lần nổ admin; quỹ về mầm;
-- trả người thật, `1003` (`iJp`/`jpV`), `1013`, sảnh: như lần nổ admin, vì chúng đọc mọi dòng trạng thái 2. Dây không đổi.
-
-Lược đồ V772 (EF `20261222220000_TaiXiuJackpotByRule`):
-- cột `origin smallint NOT NULL DEFAULT 1`; `CHECK (origin IN (1, 2))`; `CHECK (origin = 1 OR status = 2)` (dòng của luật luôn ở trạng
-  thái nổ);
-- vai runtime được thêm quyền `INSERT (amount, results, origin)`, để chèn được một dòng đã nổ. Để quyền đó không mở đường ghi một
-  "lệnh admin" nổ sẵn, trigger `trg_jackpot_pop_born_popped` (`BEFORE INSERT`, chỉ khẳng định) từ chối dòng chèn ở trạng thái 2 mà
-  `origin` ≠ 2 (`GAM02`). Không cấp `UPDATE (origin)`;
-- bảng admin `game.taixiu_admin_jackpot` thêm `origin`; trang admin ghi "Tự nổ (luật)" ở cột "Bởi".
-
-Lược đồ V774 (EF `20261224100000_JackpotPopRuleGame`, 18/12, Phiếu B M3-b): `ck_jackpot_pop_rule_game CHECK (origin = 1 OR game_id = 100)`
-— dòng của luật chỉ được là của Tài Xỉu. Thêm và kiểm ngay một bước (lead đo trước: hitclub 0 dòng `origin` 2; go88 2 dòng, đều 100).
-Game nào sau này nổ theo luật riêng thì nới CHECK bằng migration của chính nó.
+Từ 17/12 tới 26/12 hũ này còn tự nổ theo ảnh luật của client (Phiếu B M3): 1-1-1 và số lần cược cửa Xỉu chẵn ⇒ nổ Xỉu; 6-6-6 và số lần
+cược cửa Tài chẵn ⇒ nổ Tài. Production có 43 lần nổ như vậy ở Hitclub, 53 ở Go88. Còn lại của thời đó, để giữ và kiểm các dòng cũ:
+- dòng `game.jackpot_pop` có `origin` 2, `asked_by` = `rule`; `1013`, trang admin ("Tự nổ (luật)") và sảnh vẫn liệt kê như lần nổ admin;
+- `TaiXiuClassicJackpotRule.GateByRule` và `CrowdDisplay.RowsOnEachSide` (số dòng `1007` liệt kê ở một cửa: lần đặt = 1, chunk đám đông =
+  số tên, hoàn hết vẫn đếm): chỉ đối soát gọi (§9), khoá ván không đếm nữa;
+- lược đồ V772 (`origin`, hai CHECK, trigger `trg_jackpot_pop_born_popped`) và V774 (`ck_jackpot_pop_rule_game`).
 
 **Lúc khoá ván** (cùng giao dịch khoá, sau câu khoá đã chờ hết các lô cược)
-- Thứ tự (từ 17/12, cơ chế A lead duyệt):
+- Thứ tự:
   1. chỉnh cầu;
   2. auto thua, khi không có chỉnh cầu;
-  3. savepoint hũ: góp; quyết lệnh admin. Admin nổ ⇒ xúc xắc mẫu đè lên xúc xắc auto thua. Không có lần nổ admin ⇒ xét luật trên
-     xúc xắc cuối;
+  3. savepoint hũ: góp; quyết lệnh admin. Admin nổ ⇒ xúc xắc mẫu đè lên xúc xắc auto thua;
   4. kết quả ván.
 
-  Ưu tiên §7 không đổi. Auto thua chỉ ghi xúc xắc, nên ván không nổ ra y hệt trước khi đổi chỗ: cùng xúc xắc, cùng bút toán, cùng quỹ.
-  Nguồn xúc xắc của auto thua: `TaiXiuRoundStore.AutoLoseDice`, mặc định `CryptoDieSource`; chỉ test được đặt nguồn khác (`internal`).
+  Auto thua chỉ ghi xúc xắc; nguồn là RNG mật mã (`TaiXiuRoundStore.AutoLoseDice`).
 - Bước hũ chạy trong savepoint `jackpot`. Danh sách cược đọc **một lần**, dùng cho cả bước hũ lẫn kết quả ván.
 - Phần khớp tính bằng cân cửa trước khi biết xúc xắc: hoàn và khớp không đổi theo xúc xắc (bài thuần chạy đủ 216 bộ).
 - Góp: `contribution_bps` × Σ khớp **hai cửa**, gồm cả đám đông và bot (`TaiXiuJackpotRule.ContributionBase`, một chỗ duy nhất).
   Trần như §3. Ván không khớp gì thì không góp. Ván có lệnh bị huỷ vẫn góp.
 - Kết quả của lệnh:
   - nổ ⇒ xúc xắc mẫu (đè lên xúc xắc auto thua, nếu có);
-  - chỉnh cầu đã áp ⇒ lệnh huỷ (`Reasons.ForcedAtClose`). Nếu chính ván đó nổ theo luật thì lý do nói rõ điều đó
-    (`Reasons.ForcedAtClosePoppedByRule`: "… lệnh nổ bị huỷ; ván nổ hũ theo luật, lệnh admin không cần"; lead soát 17/12): lệnh không
-    tác dụng, nhưng ván vẫn nổ;
+  - chỉnh cầu đã áp ⇒ lệnh huỷ (`Reasons.ForcedAtClose`);
   - không ai khớp gì ở cửa nổ ⇒ lệnh huỷ (`Reasons.NobodyOnTheGate`).
 
 **Ai được chia** — mọi người khớp > 0 ở cửa nổ, theo phần **khớp** (không theo tiền đặt), luật chia §5
@@ -489,3 +422,5 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009). Luật, dây, DB, bảng 
   bật ở hai cổng lúc deploy. V803 / V804 (§13.9).
 
 Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git show 5b76025:docs/THIET-KE-HU.md`.
+- **2026-12-26** — Chủ dự án: hũ Tài Xỉu 100 **thôi tự nổ**, chỉ nổ khi admin đặt; Hũ Phụng 2009 cũng vậy. Bỏ luật M3 khỏi lúc khoá ván và
+  notice M3-a; giữ phép kiểm các lần nổ cũ (§9, §13.8).
