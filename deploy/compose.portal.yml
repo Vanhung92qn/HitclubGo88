@@ -74,6 +74,12 @@ x-portal-app-env: &portal-app-env
   # share and chat are its row of the bot settings (V981, page "Bot & bàn ảo"). What they show betting adds to its jackpot, and a pop is
   # shared with them (docs/THIET-KE-HU.md). Only the gamehost reads it.
   BauCua__FourReels__Bots__Enabled: "true"
+  # Bầu Cua Bonus 3012's virtual table (a generation-B game; the owner's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md
+  # section 4.1): display only - the crowd's names (kind 3) at its one table, seated and standing, their chips in its totals, their payments
+  # and their chat - never a bet, a row or a ledger entry. ON, written here and not in .env; the master alone
+  # (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V955, page "Bot & bàn ảo").
+  # Nothing shows while 3012's switch is closed. Only the gamehost reads it.
+  BauCua__Bonus__Bots__Enabled: "true"
   # Aviator Classic 2506's virtual table (the owner's of 2026-12-26, docs/cong/go88/HOP-DONG-AVIATOR.md section 5.8): display only - the
   # crowd's names (kind 3) shown betting and leaving in its list, their stakes growing its jackpot - never a bet, a row or a ledger entry.
   # ON, written here and not in .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests and how often they bet

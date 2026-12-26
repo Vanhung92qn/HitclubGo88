@@ -267,18 +267,27 @@ internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd, IBotKnobs? knobs = n
 
     /// <summary>
     /// Round <paramref name="round"/> is settled: each guest that bet gets back what its stakes won on the round's own dice
-    /// (<see cref="Paytable.ReturnMultiple"/>, the settlement's rule). Once a round; empty for another round.
+    /// (<see cref="Paytable.ReturnMultiple(Animal, Dice)"/>, the settlement's rule). Once a round; empty for another round.
     /// </summary>
-    public IReadOnlyList<BauCuaGuestPayment> Paid(BauCuaRoundRecord round)
+    public IReadOnlyList<BauCuaGuestPayment> Paid(BauCuaRoundRecord round) => Paid(round, []);
+
+    /// <summary>
+    /// <see cref="Paid(BauCuaRoundRecord)"/> under the round's bonus <paramref name="cells"/> (Bầu Cua Bonus, 3012): a guest gets back
+    /// what the settlement would pay a player on the same stakes
+    /// (<see cref="Paytable.ReturnMultiple(Animal, Dice, IReadOnlyList{BonusCell})"/>), so what the table shows a guest paid agrees with
+    /// the cells the round lit. No cells: exactly the classic odds.
+    /// </summary>
+    public IReadOnlyList<BauCuaGuestPayment> Paid(BauCuaRoundRecord round, IReadOnlyList<BonusCell> cells)
     {
         ArgumentNullException.ThrowIfNull(round);
+        ArgumentNullException.ThrowIfNull(cells);
         lock (_gate)
         {
-            return PaidLocked(round);
+            return PaidLocked(round, cells);
         }
     }
 
-    private List<BauCuaGuestPayment> PaidLocked(BauCuaRoundRecord round)
+    private List<BauCuaGuestPayment> PaidLocked(BauCuaRoundRecord round, IReadOnlyList<BonusCell> cells)
     {
         if (_roundId != round.Id || _endedRound == round.Id)
         {
@@ -290,7 +299,7 @@ internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd, IBotKnobs? knobs = n
         foreach (var (guestId, stakes) in _stakes)
         {
             var staked = stakes.Values.Sum();
-            var returned = stakes.Sum(stake => stake.Value * Paytable.ReturnMultiple((Animal)stake.Key, round.Dice));
+            var returned = stakes.Sum(stake => stake.Value * Paytable.ReturnMultiple((Animal)stake.Key, round.Dice, cells));
             if (_money.TryGetValue(guestId, out var money))
             {
                 _money[guestId] = money + returned;

@@ -12,8 +12,9 @@ internal readonly record struct BauCuaGuestBets(long PlayerId, IReadOnlyDictiona
 /// <summary>
 /// What a round paid a guest (2012's 1407) over what it staked: above 0 it won, below 0 it lost. <paramref name="Gate"/>: the gate that
 /// paid it, or took from it, the most, and on how many dice it came (<paramref name="Shown"/>) — none when nobody said.
+/// <paramref name="BonusPayout"/>: the profit of the cell that paid it on that gate (Bầu Cua Bonus); 0 where no cell did.
 /// </summary>
-internal readonly record struct BauCuaGuestResult(long PlayerId, long Net, int? Gate = null, int Shown = 0);
+internal readonly record struct BauCuaGuestResult(long PlayerId, long Net, int? Gate = null, int Shown = 0, int BonusPayout = 0);
 
 /// <summary>A line a guest says now, under its own id (its version's narrator's TellChat).</summary>
 internal readonly record struct BauCuaChatLine(long PlayerId, string Text);
@@ -195,7 +196,7 @@ internal sealed partial class BauCuaBotChatter
                 ReactionDelay,
                 result.PlayerId,
                 Emotion(knobs, ReactionEmotionShare, 2) ? Feels(won ? BauCuaChatComposer.WinEmotions : BauCuaChatComposer.LossEmotions)
-                    : won ? _ => _lines.Won(result.PlayerId, result.Gate, result.Shown)
+                    : won ? _ => _lines.Won(result.PlayerId, result.Gate, result.Shown, result.BonusPayout)
                     : _ => _lines.Lost(result.PlayerId, result.Gate));
         }
     });
@@ -219,7 +220,9 @@ internal sealed partial class BauCuaBotChatter
     /// </summary>
     /// <param name="road">What the table's soi cầu shows now.</param>
     /// <param name="jackpotShown">The table shows a jackpot: the guests may speak of it.</param>
-    public IReadOnlyList<BauCuaChatLine> Tick(long gn, IReadOnlyList<BauCuaBot> present, bool anyViewer, BauCuaRoad road = default, bool jackpotShown = false)
+    /// <param name="lit">The bonus cells the table shows now (Bầu Cua Bonus, between the close and the next round): none otherwise.</param>
+    public IReadOnlyList<BauCuaChatLine> Tick(
+        long gn, IReadOnlyList<BauCuaBot> present, bool anyViewer, BauCuaRoad road = default, bool jackpotShown = false, IReadOnlyList<BonusCell>? lit = null)
     {
         if (!Enabled)
         {
@@ -245,7 +248,7 @@ internal sealed partial class BauCuaBotChatter
 
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
-                if (IdleLine(present, now, knobs, jackpotShown) is { } idle)
+                if (IdleLine(present, now, knobs, jackpotShown, lit) is { } idle)
                 {
                     due.Add(idle);
                 }
@@ -307,7 +310,7 @@ internal sealed partial class BauCuaBotChatter
         _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, draw, round));
 
     // Under _lock: an idle line when its time came, by a guest at the table.
-    private Line? IdleLine(IReadOnlyList<BauCuaBot> present, long now, BotGameSettings? knobs, bool jackpotShown)
+    private Line? IdleLine(IReadOnlyList<BauCuaBot> present, long now, BotGameSettings? knobs, bool jackpotShown, IReadOnlyList<BonusCell>? lit)
     {
         if (PerHour(knobs) <= 0)
         {
@@ -329,7 +332,11 @@ internal sealed partial class BauCuaBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        return new Line(now, speaker, Emotion(knobs, IdleEmotionShare, 1) ? Feels(BauCuaChatComposer.IdleEmotions) : road => _lines.Idle(speaker, road, jackpotShown), Round: null);
+        return new Line(
+            now,
+            speaker,
+            Emotion(knobs, IdleEmotionShare, 1) ? Feels(BauCuaChatComposer.IdleEmotions) : road => _lines.Idle(speaker, road, jackpotShown, lit),
+            Round: null);
     }
 
     // Under _lock: the line's words, none of the table's last ones — an emotion may come again —; null when it found none.

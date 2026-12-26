@@ -28,6 +28,13 @@ internal sealed class BauCuaGuestLines(BauCuaChatVoice voice, Random random)
     // Of an idle line, how often it speaks of the hũ where the room shows one (per cent).
     private const int JackpotShare = 25;
 
+    // Of an idle line, how often it speaks of a cell the round lit where the table shows some (per cent): the brightest thing on the
+    // screen between the close and the bowl, so oftener than the hũ.
+    private const int LitShare = 55;
+
+    // A cell whose profit is this or more is a big one: the table says so (the B table's lines go to 50).
+    private const int BigPayout = 20;
+
     // {0}: the animal the guest just took, which the last rounds all showed; {1}: how many rounds.
     private static readonly string[] RideForms =
     [
@@ -75,6 +82,28 @@ internal sealed class BauCuaGuestLines(BauCuaChatVoice voice, Random random)
 
     private static readonly string[] RepeatedForms = ["vừa ra {1} {0} kìa", "{1} {0} luôn ghê", "ai dính {1} {0} ko", "ván trước {1} {0} mà"];
 
+    // A cell the round lit, said only while the table shows them. {0}: its animal; {1}: its profit per coin.
+    private static readonly string[] LitForms =
+    [
+        "{0} x{1} kìa", "sáng {0} x{1} rồi", "ô {0} x{1} ngon", "{0} đang sáng x{1}", "thưởng {0} x{1} luôn", "x{1} ở {0} đấy",
+        "ai ôm {0} x{1} ko", "{0} x{1} mà tôi ko vào", "tiếc {0} x{1}", "lạy {0} x{1}", "ra {0} đi x{1}", "cầu {0} x{1} nổ phát",
+        "{0} x{1} về đi", "mong {0} x{1}", "nãy ko vào {0} x{1}",
+    ];
+
+    // A lit cell whose profit is big. {0}: its animal; {1}: its profit.
+    private static readonly string[] BigLitForms =
+    [
+        "{0} x{1} to thế", "ối {0} x{1}", "x{1} luôn hả", "{0} x{1} khủng", "x{1} {0} điên thật", "chưa thấy x{1} bao giờ",
+        "{0} x{1} là ăn đậm", "x{1} mà ra {0} thì giàu",
+    ];
+
+    // A guest the round paid through a cell on its animal. {0}: the animal; {1}: the cell's profit.
+    private static readonly string[] WonBonusForms =
+    [
+        "ăn thưởng {0} x{1}", "trúng ô {0} x{1}", "x{1} {0} về rồi", "ăn x{1} luôn", "{0} x{1} vào tay tôi", "ôm {0} x{1} ngon quá",
+        "dính ô {0} x{1}", "x{1} thật rồi", "{0} x{1} đúng bài", "được ô thưởng {0}",
+    ];
+
     private static readonly string[] JackpotForms =
     [
         "hũ to phết", "hũ béo quá", "nổ hũ đi", "hũ nổ phát cho ấm", "bao giờ nổ hũ đây", "nuôi hũ hoài", "canh hũ thôi", "dính hũ phát là nghỉ",
@@ -110,11 +139,13 @@ internal sealed class BauCuaGuestLines(BauCuaChatVoice voice, Random random)
 
     /// <summary>
     /// Words of a guest the round paid more than it staked; <paramref name="gate"/> the animal that paid it the most and
-    /// <paramref name="shown"/> on how many dice, when known.
+    /// <paramref name="shown"/> on how many dice, when known, <paramref name="bonusPayout"/> the profit of the cell that paid it there
+    /// (0: no cell did).
     /// </summary>
-    public string? Won(long guestId, int? gate, int shown) => Written(guestId, hand =>
+    public string? Won(long guestId, int? gate, int shown, int bonusPayout = 0) => Written(guestId, hand =>
         gate is { } on && random.Next(100) < OnGateShare
-            ? Fill(shown switch { >= 3 => WonTripleForms, 2 when random.Next(2) == 0 => WonDoubleForms, _ => WonOnForms }, on) + Pick(BauCuaChatComposer.WonTails)
+            ? Fill(bonusPayout > 0 ? WonBonusForms : shown switch { >= 3 => WonTripleForms, 2 when random.Next(2) == 0 => WonDoubleForms, _ => WonOnForms }, on, bonusPayout)
+                + Pick(BauCuaChatComposer.WonTails)
             : BauCuaChatComposer.Won(hand.Slang, random));
 
     /// <summary>Words of a guest the round took money from; <paramref name="gate"/> the animal it lost the most on, when known.</summary>
@@ -124,11 +155,18 @@ internal sealed class BauCuaGuestLines(BauCuaChatVoice voice, Random random)
             : BauCuaChatComposer.Lost(hand.Slang, random));
 
     /// <summary>
-    /// An idle line: of the soi cầu when it shows something, of the hũ where the room shows one (<paramref name="jackpotShown"/>),
-    /// otherwise small talk.
+    /// An idle line: of a cell the round lit where the table shows some (<paramref name="lit"/>, Bầu Cua Bonus), of the soi cầu when it
+    /// shows something, of the hũ where the room shows one (<paramref name="jackpotShown"/>), otherwise small talk.
     /// </summary>
-    public string? Idle(long guestId, BauCuaRoad road, bool jackpotShown) => Written(guestId, hand =>
+    public string? Idle(long guestId, BauCuaRoad road, bool jackpotShown, IReadOnlyList<BonusCell>? lit = null) => Written(guestId, hand =>
     {
+        if (lit is { Count: > 0 } cells && random.Next(100) < LitShare)
+        {
+            var cell = cells[random.Next(cells.Count)];
+            return Fill(cell.Payout >= BigPayout && random.Next(2) == 0 ? BigLitForms : LitForms, (int)cell.Gate, cell.Payout)
+                + Pick(BauCuaChatComposer.IdleTails);
+        }
+
         if (random.Next(100) < RoadShare && OfRoad(road) is { } read)
         {
             return read;

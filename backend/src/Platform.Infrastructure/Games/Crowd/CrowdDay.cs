@@ -68,6 +68,8 @@ public static class CrowdDay
         2009 => 100,
         // Bầu Cua 2012's room (V981; the owner's ticket of 2026-12-26): standing guests, its count shown from its own guests.
         2012 => 100,
+        // Bầu Cua Bonus 3012's table (V955; the owner's ticket of 2026-12-27): standing guests, its count shown from its own guests.
+        3012 => 100,
         // Aviator Classic's virtual table (2506, V990; the owner's of 2026-12-26): standing guests beside its regulars.
         2506 => 100,
         // Bát Môn 601's virtual table (V985; the owner, 2026-12-26): standing guests, the table's count shown from them.
