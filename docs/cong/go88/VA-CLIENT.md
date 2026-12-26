@@ -2251,9 +2251,9 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, cù
 
 Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật.
 
-### Gói Y — chờ gói kế, sau bản build `7be4e0f3e` (26/12, phiếu 04 việc 3)
+### Gói Y — bản build `e0ac4b3df` (27/12, phiếu 04 việc 3), sau bản `7be4e0f3e`
 
-Vá xong và commit, **chưa build, chưa phát hành**. Chạy được ngay trên máy của chủ: `http://127.0.0.1:7501` (Hitclub `:7500`), F5 là thấy.
+**Đã build và kiểm 27/12, chưa phát hành** (kết quả ở mục "Kết quả build và kiểm gói Y" bên dưới).
 Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đủ các vá này và thêm một vá riêng (TR-1), mục cùng tên của
 [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
 
@@ -2339,6 +2339,36 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 - Ảnh: `Client/_anh-preview/goi-y-2612/` (ngoài repo). Tiêu đề popup trong ảnh A6 là "Tài Xỉu" vì kịch bản không gọi `init`.
 - L6 và K7 kiểm bằng dòng giả đẩy vào màn thật. Chưa có vé hoàn thật nào: chỉ có khi một kỳ bị huỷ.
 - Chưa kiểm: một ván Aviator thật và mọi thứ sau đăng nhập trên server thật.
+
+#### Kết quả build và kiểm gói Y (bản build `e0ac4b3df`, 27/12)
+
+**Trạng thái: đã build và kiểm, CHƯA phát hành (chờ chủ).** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
+(thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile). Hai dòng FAIL đã biết, như Hitclub. Tệp nhật ký của editor bị mất (xem cạm bẫy), nên
+  phần nhật ký kiểm trên đầu ra dòng lệnh đã lưu: 0 dòng lỗi, 58 gói, một lần "Generating html". Dòng FAIL thứ ba là ba dòng `Load profile failed: local://settings.json` chỉ có ở
+  đầu ra dòng lệnh; lần build Hitclub cũng in đúng ba dòng đó và đã đạt bằng nhật ký thật.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/go88-2712/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `36dc8171192731f35c8a65d9a2c6daa6d5fc646ced960e0315ce35a8e3289d0b`.
+- So với bản đang chạy (`go88-2612`): 12 236 tệp trùng từng byte, 72 tệp mới hoặc đổi, 71 tên cũ bỏ đi. 71 tệp truy về đúng 56 tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong
+  bản build. Mã chỉ đổi ở `main`, `keno`, `lode`; `index.js` của 11 bundle còn lại chỉ đổi tên.
+- **Tệp thứ 72 là engine, không vá nào đụng**: `cocos2d-js-min.0cbd6.js` thay cho `.46407.js`. Khác ở một mô-đun 4,4 KB (`deserialize-compiled`), phần còn lại của 1,94 MB trùng từng
+  byte. Bộ nén giữ hai hằng số (`1`, `0`) thành biến, bản cũ ghi thẳng số. Mã nguồn engine của hai cổng trùng nhau cả 643 tệp và không đổi từ 12/12. Thay hằng số về số rồi đổi tên biến
+  cùng một kiểu thì hai bản là một chương trình (`dot-y/engine-module-equal.mjs` của làn, ngoài repo; ba thay đổi giả đều bị bắt). Chưa rõ vì sao bộ nén ra khác ở lần này. Mọi bài
+  kiểm dưới đây chạy trên chính tệp đó. Người chơi tải lại tệp engine một lần.
+
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, cùng kịch bản với Hitclub:
+
+| Việc | Bản mới |
+|---|---|
+| Vào sảnh lần đầu với cấu hình thật (ba lượt) | 0 `GET /undefined`; lời gọi nào cũng có địa chỉ |
+| Các vá A1–A7, L2, L4, L6, L7, K7, U-1, BM-1, ảnh Phỏm | mọi số trùng Hitclub và cột "Sau" của bảng Preview |
+| F-1, chữ của 34 prefab | 0 nhãn còn ký tự lạ (bản đang chạy: 50), 0 dòng F12 (bản đang chạy: 52) |
+| Các bài của gói X | như bản 26/12: 20/20 spine dùng bộ đệm, 21 popup luật, 82/82 ô sảnh, một vòng lặp sau 10 lần ẩn/hiện; `lobby_art_check` 0 MISSING, 0 MISFIT, 5 DEFAULT |
+
+Chưa kiểm: mọi thứ sau đăng nhập trên server thật, một vé hoàn thật, và bản build này với server đang chạy (`tools/client_live.mjs`).
+
+Cạm bẫy: **đừng mở editor thứ hai khi đang build.** Editor khởi động là xoá `CocosCreator.log` của editor đang chạy; build đóng lại là nhật ký mất. Luôn lưu đầu ra dòng lệnh của lần build:
+nó in đủ mọi mức, dòng lỗi có dạng `[pid] Error: …`.
 
 #### Còn chờ, chưa vá
 
