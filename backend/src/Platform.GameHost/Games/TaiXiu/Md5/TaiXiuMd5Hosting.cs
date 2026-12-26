@@ -41,6 +41,7 @@ internal static class TaiXiuMd5Hosting
         var bots = TaiXiuMd5BotOptions.From(configuration);
         return services
             .AddCrowdTimeline()
+            .AddVirtualTablesShown()
             .AddKeyedSingleton(game, options)
             .AddKeyedSingleton(game, bots)
             .AddKeyedSingleton(game, (provider, _) => new TaiXiuMd5Crowd(
@@ -48,7 +49,14 @@ internal static class TaiXiuMd5Hosting
                 provider.GetRequiredService<CrowdTimeline>(),
                 provider.GetRequiredService<BusinessCalendar>(),
                 provider.GetRequiredService<IBotKnobs>()))
-            .AddKeyedSingleton(game, (provider, _) => new TaiXiuMd5VirtualTable(provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game)))
+            .AddKeyedSingleton(game, (provider, _) =>
+            {
+                // One room: what its guests show of the round on the table, for the admin page.
+                var table = new TaiXiuMd5VirtualTable(provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game));
+                var view = provider.GetRequiredKeyedService<TaiXiuRoundView>(game);
+                provider.GetRequiredService<VirtualTablesShown>().Track(game, "", () => view.Current is { } round ? table.ForAdmin(round, view.Since(round.OpensAt)) : null);
+                return table;
+            })
             .AddSingleton<IHostedService>(provider => new TaiXiuMd5CrowdRoster(
                 provider.GetRequiredKeyedService<TaiXiuMd5Crowd>(game),
                 provider.GetRequiredService<NpgsqlDataSource>(),

@@ -883,7 +883,17 @@ export interface TaiXiuPerson {
   jackpot: number
 }
 
-export interface TaiXiuRound {
+// Of a round of Tài Xỉu MD5 alone (2100): the md5 its players saw before the bets; the string shown for it, null until the round has
+// closed; and whether that md5 is of that string: not once a set result or the auto-lose has changed the dice drawn. crowdKnown: its gates
+// have the crowd's money; false for a round the virtual table no longer shows, whose chips no row kept.
+export interface TaiXiuMd5Round {
+  crowdKnown?: boolean
+  md5?: string | null
+  rs?: string | null
+  matches?: boolean | null
+}
+
+export interface TaiXiuRound extends TaiXiuMd5Round {
   sid: number
   // 1 open · 2 closed, paying · 3 settled · 4 voided · 5 frozen, to void.
   status: number
@@ -916,7 +926,7 @@ export interface TaiXiuBoard extends GameTable {
     house: { tai: number; xiu: number } | null
     // What it did keep, from the close on.
     net: number | null
-  } | null
+  } & TaiXiuMd5Round | null
   last: TaiXiuRound | null
 }
 

@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Trang quản trị Tài Xỉu MD5 vẽ lại: phòng giải mã (chat 07, gói 4)
+
+- **Việc**: chuỗi md5 của ván là nhân vật chính: đang cược thì ký tự sáng tắt theo thời gian còn lại, ổ khoá đếm ngược; ván đóng thì khoá mở, chuỗi gốc
+  chạy ra từng ký tự kèm "khớp" hay "không khớp". Hai cửa có tiền thật, tiền ảo, nhà cái lời lỗ nếu ra cửa đó; soi cầu là đồ thị điểm; lịch sử 100 ván.
+- **Tệp**: `TaiXiuMd5.tsx`, `taixiumd5.css`; phần chung hai trang Tài Xỉu dồn vào `taixiuParts.tsx`, `taixiuParts.css`; `TaiXiuMd5Admin.cs`, V971, `TaiXiuMd5VirtualTable.ForAdmin`.
+- **Không đổi** nghiệp vụ, không chạm tiền: V971 chỉ có một view và hai hàm đọc. Endpoint cũ giữ nguyên.
+- **Cạm bẫy**: người ảo của 2100 không có dòng cược, nên chia tiền theo DB luôn ra "tiền ảo 0"; phải đọc `game.virtual_table_shown` (V975). Bảng đó chỉ nhớ ván đang hiện,
+  ván cũ trang ghi "tiền ảo không lưu lại".
+- **Đột biến**: cho view của V971 thấy cả ván đang nhận cược ⇒ `TaiXiuMd5AdminPageTests` đỏ.
+- **Kiểm**: `TaiXiuMd5AdminPageTests`, `RealMoneyTests`, `TaiXiuMd5BoardEndpointTests`, `AdminDefinerTests`, `BackofficeSchemaTests`; ảnh chụp 390×844 và 1440×900. `e2e/txmd5-admin.mjs`
+  đã đổi theo giao diện mới, chưa chạy lại.
+
 ## 2026-12-26 — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 đọc ván từ trang livestream, có khách; hình bàn 324 tự nối lại (chat 05, gói 2)
 
 - **Nguồn ván**: worker mỗi cổng đọc bảng của trang livestream mỗi giây (`Games/Live/Board/LiveBoardClient.cs`), thẻ 1310 và 1311 thành ván 2305 và 2306. Không mở kết nối nào tới

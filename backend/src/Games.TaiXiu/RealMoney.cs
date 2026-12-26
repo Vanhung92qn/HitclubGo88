@@ -1,3 +1,5 @@
+using Games.TaiXiu.Md5;
+
 namespace Games.TaiXiu;
 
 /// <summary>
@@ -33,5 +35,18 @@ public static class RealMoney
         return (KeptIf(Side.Tai), KeptIf(Side.Xiu));
 
         long KeptIf(Side winner) => matched.Sum(m => m.Key.Side == winner ? RoundRules.RakeOf(m.Value, rakeBasisPoints) - m.Value : m.Value);
+    }
+
+    /// <summary>
+    /// The same question of a Tài Xỉu MD5 round, which balances nothing: the house takes every bet whole and returns
+    /// <see cref="Md5Settlement.ReturnOf"/> of each on the side that wins.
+    /// </summary>
+    public static (long Tai, long Xiu) HouseKeepsWhole(IReadOnlyList<StandingBet> bets)
+    {
+        ArgumentNullException.ThrowIfNull(bets);
+        var staked = bets.Sum(bet => bet.Amount);
+        return (staked - ReturnedIf(Side.Tai), staked - ReturnedIf(Side.Xiu));
+
+        long ReturnedIf(Side winner) => bets.Where(bet => bet.Side == winner).Sum(bet => Md5Settlement.ReturnOf(bet.Amount));
     }
 }

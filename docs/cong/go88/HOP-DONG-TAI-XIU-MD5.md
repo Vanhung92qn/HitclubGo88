@@ -672,8 +672,20 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
 
 - **Trang** "Chỉnh cầu → Tài Xỉu MD5" (`backend/src/Platform.Admin/web/src/TaiXiuMd5.tsx`). Chỉ hiện ở cổng chạy 2100: menu đọc
   `GET /api/admin/portal-games` (cơ chế chung, `docs/cong/README.md` §6). Ở cổng khác (Sunwin), endpoint của trang trả 404 `not_found`.
+  Vẽ lại 26/12 (phiếu 07 gói 4; phần dùng chung với trang Tài Xỉu 100: `taixiuParts.tsx`, `taixiuParts.css`): chuỗi md5 của ván, ổ khoá đếm
+  ngược, hai cửa có tiền thật, tiền ảo và "nhà cái nếu ra cửa này"; đặt kết quả; vốn nhà cái; đồ thị điểm; người cược ván này và ván vừa xong;
+  hôm nay; 100 ván gần nhất, mở xem trọn một ván.
+- **Ba lệnh đọc của trang**: `GET /api/admin/games/2100/taixiu-board`, `/taixiu-day`, `/taixiu-round/{sid}`, cùng tuyến và hàm V970 với Tài Xỉu
+  100 (`docs/THIET-KE-ADMIN-CAN-THIEP.md` §2.2), trả 404 ở cổng không phục vụ 2100. Khác Tài Xỉu 100: không có `jackpot`; `house` tính theo trả
+  nguyên cược, không cân cửa (`RealMoney.HouseKeepsWhole`); mỗi ván có thêm (V971):
+  - `md5`: chuỗi người chơi thấy trước khi cược;
+  - `rs`: chuỗi gốc của xúc xắc đã hiện, `null` tới khi ván đóng;
+  - `matches`: md5 có phải của `rs` không; `false` khi đặt kết quả hoặc auto thua đã đổi xúc xắc;
+  - `crowdKnown`: tiền ảo của hai cửa có được biết không. Bàn ảo (mục 13) không có dòng cược nào, nên tiền ảo đọc từ `game.virtual_table_shown`
+    (V975, gamehost ghi 2 giây một lần), chỉ có của ván bàn đang hiện; ván cũ hơn là `false`.
 - **Không hiện xúc xắc đã rút** của ván đang nhận cược (lead, Q2 của M4). Trang hiện số phiên, tiền hai cửa và md5 người chơi đã thấy;
-  xúc xắc chỉ có khi ván đóng, như Tài Xỉu 100.
+  xúc xắc và `rs` chỉ có khi ván đóng, như Tài Xỉu 100. Ở DB: hàm của trang chỉ đọc được `key` qua view `game.taixiu_md5_closed` (V971), view
+  này chỉ có ván đã đóng.
 - **Set kết quả**: endpoint chung `POST/DELETE /api/admin/games/2100/result` (V037), áp cho ván đang chạy lúc đóng. Auto thua: trang
   Auto thua, `POST /api/admin/games/2100/auto-lose` (V045): bên người chơi thật cược nặng hơn thua. Cả hai đổi xúc xắc hiện ra
   ⇒ **md5 của ván đó không khớp `rs`**. Chủ dự án chấp nhận (14/12, nguyên văn): "Set kết quả ván hiện tại chấp nhận khi chỉnh md5

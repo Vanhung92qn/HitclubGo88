@@ -134,9 +134,9 @@ async function run(page, dir) {
   const live = await takingBets(6_000);
   if (!step('a round taking bets', live, null)) return;
   const board = await until(() => page.evaluate(() => ({
-    sid: document.querySelector('.xphien')?.textContent ?? '',
-    md5: document.querySelector('.tm-md5 .tm-mono')?.textContent ?? '',
-    dice: document.querySelectorAll('.xdice .xdie').length,
+    sid: document.querySelector('.tm-sid')?.textContent ?? '',
+    md5: document.querySelector('.tm-hash')?.dataset.md5 ?? '',
+    dice: document.querySelectorAll('.tm-stage .txp-landed, .tm-rs').length,
     words: document.querySelector('.tm .page-sub')?.textContent ?? '',
   })).then((b) => (b.sid === `#${live.sid}` && /^[0-9a-f]{32}$/.test(b.md5) ? b : null)), STEP_MS);
   step('the page shows the round taking bets with the md5 its players see — the commitment\'s — and no dice', board && board.md5 === live.md5 && board.dice === 0
@@ -149,14 +149,16 @@ async function run(page, dir) {
   if (!step('a round taking bets for a while yet', target, null)) return;
   const drawnTotal = target.drawn.split('-').map(Number).reduce((a, b) => a + b, 0);
   const set = drawnTotal > 10 ? [1, 2, 3] : [6, 5, 4];
-  const inputs = page.locator('.xset-dice input');
-  for (let i = 0; i < 3; i += 1) await inputs.nth(i).fill(String(set[i]));
-  await page.locator('.xsetactions .btn.primary', { hasText: 'Đặt kết quả' }).click();
-  const setToast = await until(() => page.evaluate(() => [...document.querySelectorAll('.tm-toast.ok')].map((t) => t.textContent ?? '').find((t) => t.startsWith('Đã đặt')) ?? null), STEP_MS);
+  for (let i = 0; i < 3; i += 1) {
+    await page.locator('.txp-die').nth(i).click();
+    await page.locator('.txp-face').nth(set[i] - 1).click();
+  }
+  await page.locator('.txp-set').click();
+  const setToast = await until(() => page.evaluate(() => [...document.querySelectorAll('.toast.ok')].map((t) => t.textContent ?? '').find((t) => t.startsWith('Đã đặt')) ?? null), STEP_MS);
   step('"Đặt kết quả" is taken', setToast && setToast.includes(set.join('-')), setToast);
   const order = psql(`SELECT id || '|' || status || '|' || die1 || '-' || die2 || '-' || die3 || '|' || created_by FROM game.taixiu_result_override WHERE game_id = ${GAME} ORDER BY id DESC LIMIT 1`).split('|');
   step('the order waits, with the dice chosen, by this admin', order[1] === '1' && order[2] === set.join('-') && order[3] === `admin:${process.env.E2E_ADMIN_USER}`, order);
-  const pending = await until(() => page.evaluate(() => document.querySelector('.tm-pending')?.textContent ?? null), STEP_MS);
+  const pending = await until(() => page.evaluate(() => document.querySelector('.txp-pending')?.textContent ?? null), STEP_MS);
   step('the page shows it waiting', pending && pending.includes(set.join('-')), pending);
   const applied = await until(() => {
     const row = psql(`SELECT status || '|' || coalesce(applied_round_id::text, '') FROM game.taixiu_result_override WHERE id = ${Number(order[0])}`);
@@ -169,24 +171,24 @@ async function run(page, dir) {
                        FROM game.round AS r JOIN game.taixiu_md5_round AS c ON c.round_id = r.id WHERE r.id = ${target.id}`);
   step('the round shows the dice set; its md5 is the one shown before the bets, the drawn dice\'s, and does not match the result shown',
     laid === `${set.join('-')}|${target.drawn}|${target.md5}|true|false`, laid);
-  const history = await until(() => page.evaluate((sid) => document.querySelector(`.soistrip .soi[title^="#${sid}:"]`)?.getAttribute('title') ?? null, target.sid), WAIT_MS, 1_000);
-  step('the page lists the round with the dice set', history === `#${target.sid}: ${set.join('-')} = ${set[0] + set[1] + set[2]}`, history);
+  const history = await until(() => page.evaluate((sid) => document.querySelector(`.tm-dot[data-sid="${sid}"]`)?.dataset.dice ?? null, target.sid), WAIT_MS, 1_000);
+  step('the page draws the round with the dice set', history === set.join('-'), history);
   await page.screenshot({ path: path.join(dir, 'txmd5-admin-set.png'), fullPage: true });
 
   // 4. The house's card, a round settled by now (step 3's): what it won today and this week, the live round's book; no fund left to fill.
   const counted = () => [settledSince(0), settledSince(6)];
   const low = counted();
   const house = await until(() => page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.tm-card')].filter((c) => c.querySelector('.tm-kicker')?.textContent === 'Nhà cái');
+    const cards = [...document.querySelectorAll('.tm section[aria-label="Vốn nhà cái"]')];
     const card = cards[0];
     if (!card) return null;
     const cells = [...card.querySelectorAll('.tm-kpis > div')].map((d) => ({
-      label: d.querySelector('span')?.textContent ?? '', value: d.querySelector('b')?.textContent ?? '', small: d.querySelector('small')?.textContent ?? '',
+      label: d.querySelector('dt')?.textContent ?? '', value: d.querySelector('dd.num')?.textContent ?? '', small: d.querySelector('.tm-small')?.textContent ?? '',
     }));
     return { cards: cards.length, cells, buttons: [...card.querySelectorAll('button')].map((x) => x.textContent), text: document.querySelector('.tm')?.textContent ?? '' };
-  }).then((h) => (h && h.cells.length === 4 && /^\d+ ván/.test(h.cells[0].small) ? h : null)), STEP_MS);
+  }).then((h) => (h && h.cells.length === 4 && /^[\d.]+ ván/.test(h.cells[0].small) ? h : null)), STEP_MS);
   const high = counted();
-  const shownRounds = (cell) => Number((cell?.small ?? '').split(' ')[0]);
+  const shownRounds = (cell) => Number((cell?.small ?? '').split(' ')[0].replaceAll('.', ''));
   const within = (n, i) => n >= low[i] && n <= high[i];
   step('the house\'s card shows today\'s and the week\'s rounds as many as the rows settled since the day and the week began',
     house && house.cards === 1 && house.cells[0].label === 'Hôm nay' && house.cells[1].label === '7 ngày'
@@ -194,7 +196,7 @@ async function run(page, dir) {
     { cells: house?.cells.slice(0, 2), low, high });
   step('it names the live round\'s book: what the house wins or loses if Tài wins, and if Xỉu wins',
     house && house.cells[2].label === 'Tài thắng' && house.cells[3].label === 'Xỉu thắng'
-    && /^ván #\d+: trả /.test(house.cells[2].small) && house.cells[2].value.startsWith('nhà cái'), { cells: house?.cells.slice(2) });
+    && /^ván #\d+: trả /.test(house.cells[2].small) && /^[+−]?[\d.]+$/.test(house.cells[2].value), { cells: house?.cells.slice(2) });
   step('no fund on the page: no "Nạp quỹ", no move form, no moves table', house && house.buttons.length === 0
     && !house.text.includes('Nạp quỹ') && !house.text.includes('Rút quỹ') && await page.locator('#tm-amount, .tm-form').count() === 0,
     { buttons: house?.buttons });
@@ -230,7 +232,7 @@ async function run(page, dir) {
 
   // 7. On a phone.
   await page.setViewportSize({ width: 400, height: 860 });
-  const back = await until(() => page.evaluate(() => /^#\d+$/.test(document.querySelector('.xphien')?.textContent ?? '')), STEP_MS, 1_000);
+  const back = await until(() => page.evaluate(() => /^#\d+$/.test(document.querySelector('.tm-sid')?.textContent ?? '')), STEP_MS, 1_000);
   step('back on the page, it reads the round again', back, null);
   const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   step('at 400 px the page is no wider than the screen', narrow.page <= narrow.screen, narrow);
