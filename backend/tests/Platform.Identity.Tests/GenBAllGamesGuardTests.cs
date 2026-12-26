@@ -26,6 +26,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [2202] = LedgerReferenceKind.SlotSpin,
         [2204] = LedgerReferenceKind.SlotSpin,
         [606] = LedgerReferenceKind.SlotSpin,
+        [605] = LedgerReferenceKind.SlotSpin,
         [206] = LedgerReferenceKind.TrenDuoiSession,
         [2305] = LedgerReferenceKind.LiveRound,
         [2306] = LedgerReferenceKind.LiveRound,
@@ -96,6 +97,12 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         "vgmn_109", "vgmn_110", "sb_volta", "vgmn_230", "vgmn_111", "vgs_270", "vgmn_97", "vgmn_108",
     ];
 
+    /// <summary>
+    /// The ids allowShowGameYourBet lets through whose own branch then throws the value away and writes "-" regardless: Mèo Tài Lộc's
+    /// (G T626/LSCAllItem.ts:158-160, H the same). A detail sent for one of these would be read and dropped, so none is sent.
+    /// </summary>
+    private static readonly HashSet<string> PrintsDashAnyway = ["vgmn_224"];
+
     /// <summary>The C5 tables, whose cell reads the row before it asks allowShowGameYourBet at all (G T625/LSCAllItem.ts:83, 201-203).</summary>
     private static readonly HashSet<string> C5Tables =
     [
@@ -137,7 +144,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
             Assert.True(RoundRef.Of(kind, 1) is not null, $"game {game}: the history reads no round of kind {kind}");
             // A detail is sent to exactly the cells that read one (ticket C, C2b-2): a game whose id the cell does not read must send none
             // (it would print "-" and the read would be wasted), and one it does read must have the shape its branch parses.
-            var reads = ReadsYourBet.Contains(words.ClientId) || C5Tables.Contains(words.ClientId);
+            var reads = (ReadsYourBet.Contains(words.ClientId) && !PrintsDashAnyway.Contains(words.ClientId)) || C5Tables.Contains(words.ClientId);
             Assert.True(
                 reads == (words.Cell != AllGamesCell.None),
                 $"game {game} ({words.ClientId}): cell {words.Cell}, but the client {(reads ? "reads" : "does not read")} its game_your_bet");
@@ -149,7 +156,9 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         // It saw the cells: the games whose id the client reads are the ones with a detail, and there are both kinds.
         Assert.Equal(
             KindOf.Keys.Count(game => SimmsJsonRest.AllGamesGames[game].Cell != AllGamesCell.None),
-            KindOf.Keys.Count(game => ReadsYourBet.Contains(SimmsJsonRest.AllGamesGames[game].ClientId) || C5Tables.Contains(SimmsJsonRest.AllGamesGames[game].ClientId)));
+            KindOf.Keys.Count(game =>
+                (ReadsYourBet.Contains(SimmsJsonRest.AllGamesGames[game].ClientId) && !PrintsDashAnyway.Contains(SimmsJsonRest.AllGamesGames[game].ClientId))
+                || C5Tables.Contains(SimmsJsonRest.AllGamesGames[game].ClientId)));
         Assert.Contains(KindOf.Keys, game => SimmsJsonRest.AllGamesGames[game].Cell == AllGamesCell.None);
 
         // And the table names no game outside the switch's.

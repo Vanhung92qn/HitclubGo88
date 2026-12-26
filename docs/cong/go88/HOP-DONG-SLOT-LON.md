@@ -1,8 +1,9 @@
 # Hợp đồng dây — Slot lớn đời B (Go88, Hitclub): Thần Tài (204), Tây Du Ký (218), Bóng Đá (205), Mèo Tài Lộc (224), slot Ktek
 
-Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — những gì client đời B trao đổi với server ở các slot lớn của sảnh.
+Ngày: 2026-12-15, sửa 2026-12-27 (mục 6) · Trạng thái: HIỆN HÀNH — những gì client đời B trao đổi với server ở các slot lớn của sảnh.
 - Thần Tài: đọc đủ, mã chuẩn 2204.
-- Tây Du Ký, Bóng Đá, Mèo Tài Lộc: mới khảo sát dây.
+- Mèo Tài Lộc: đọc đủ, mã chuẩn 605 (mục 6).
+- Tây Du Ký, Bóng Đá: mới khảo sát dây.
 - Slot Ktek: chỉ điểm vào và socket.
 
 Mục lục:
@@ -668,65 +669,207 @@ Khác Thần Tài:
 
 ## 6. Mèo Tài Lộc (224)
 
-Nguồn: [AGENT] trên `T676/SlotCandyController.ts` (SCC, ở mã chính), `RollerCandy`, `T675/ColumnCandy.ts`, `ItemCandy`, `ItemBubble`,
-scene `subgames/slotcandy/SlotCandy/MeoTaiLoc.fire`.
+Trạng thái: **HỢP ĐỒNG ĐẦY ĐỦ** (chat 31 đợt 4, 2026-12-27). Trước đó mục này chỉ là lượt khảo sát 15/12.
 
-**Một họ máy mới**: lưới 6×5 rơi tầng (cascade), trả theo số lượng (≥ 8 ký hiệu giống nhau ở bất kỳ ô nào), không có dòng. Không có máy
-nào của ta giống.
+Nguồn [ĐỌC] 27/12, HEAD `Client/hitclub` `portal/hitclub-m1`, `Client/go88-m1` `portal/go88-m1`:
 
-**Vào game**
-- Ô sảnh `{id:"vgmn_224", sceneName:"MeoTaiLoc", type:"None", new:true}` (CL:908-918). Kiểu `"None"` ⇒ chỉ kiểm mạng, không kiểm socket mini
-  (LGLH:124-132).
-- Bundle `slotcandy` (GBC:45).
-- `GAME.MEOTAILOC = 224`, `GAMEID.MEOTAILOC = "vgmn_224"` (MCH:110, 176 [ĐỌC]).
-- Bộ lọc `n.gid == GAME.MEOTAILOC || cmd == 310` (SCC:408 [ĐỌC]).
+| Viết tắt | Hitclub | Go88 |
+|---|---|---|
+| SCC `SlotCandyController.ts` | `T677` | `T676` |
+| RC2 `RollerCandy.ts`, PHC `PopupHelpCandy.ts`, PST2 `PopupStory.ts` | `T677` | `T676` |
+| CC2 `ColumnCandy.ts`, IC `ItemCandy.ts`, IB `ItemBubble.ts`, LSCC `LSCView_SlotCandy.ts`, LSHC `LSHView_SlotCandy.ts` | `T676` | `T675` |
+| MCH `MessageCardGameHandler.ts` | `T643` | `T642` |
+| SRH `SlotRequestHandle.ts`, SM `SlotMessage.ts` | `T075` | `T075` |
+| TCLS `TableCellLSC_Slot.ts` `T073`, TCLH `TableCellLSH.ts` `T074`, MGD `MiniGameData.ts` `T606` | chung | chung |
 
-**Lệnh**
+**Một dây cho cả hai cổng** [ĐO 27/12]: 11 tệp của game (SCC, RC2, PHC, `PopupSettingCandy`, PST2, `ThrowEffectCandy`, CC2, IC, IB,
+LSCC, LSHC) **trùng từng dòng** sau khi chuẩn hoá tiền tố `../T6##/` — `diff` ra 0 dòng cho cả 11. Atlas luật `_atlas/popupFAQ.png`,
+`.plist`, `.plist.meta` trùng **từng byte** (`cmp`). Số dòng SCC dẫn dưới đây đúng cho **cả hai** cổng.
+
+**Một họ máy mới**: lưới 6×5 (30 ô) rơi tầng (tumble / cascade), trả theo **số lượng** ký hiệu giống nhau ở bất kỳ ô nào, **không có
+dòng**. Không máy nào của ta giống.
+
+### 6.1 Vào game
+
+- Ô sảnh `{id:"vgmn_224", name:"MeoTaiLoc", sceneName:"MeoTaiLoc", type:"None", jackPotType:"Mini"}` — Go88 CL:908 (`new:true`),
+  Hitclub CL:941 (`new:false`, thêm `posY:-253`). Kiểu `"None"` ⇒ chỉ kiểm mạng, không kiểm socket mini (LGLH:124-132).
+- `lsc: false` ⇒ sảnh không mở lịch sử cược của ô này; LSC vào từ nút trong cảnh.
+- `jackPotDefault` (nhãn chờ, không phải dữ liệu): `500,000` / `5,000,000` / `50,000,000`.
+- Bundle `slotcandy` (GBC:45), scene `subgames/slotcandy/SlotCandy/MeoTaiLoc.fire`.
+- `GAME.MEOTAILOC = 224` (MCH:110 cả hai cổng), `GAMEID.MEOTAILOC = "vgmn_224"` (Hitclub MCH:174, Go88 MCH:176).
+- Bộ lọc khung: `n.gid == GAME.MEOTAILOC || cmd == 310` (SCC:408). Rớt socket mini ⇒ về sảnh (SCC:1093-1097).
+
+### 6.2 Lệnh client gửi
+
+Phong bì chung của slot lớn (mục 2). Thân:
 
 | cmd | Thân | Khi nào | Nguồn |
 |---|---|---|---|
-| 1300 | `{cmd:1300, gid:224}` | Mở cảnh; nối lại | SCC:222, 1013-1015 |
-| 1301 | `{cmd:1301, gid:224}` | `onDestroy`; nối lại | SCC:1107, 1017-1020 |
-| 1302 | `{cmd:1302, aid:1, b, gid:224, ls:[0]}` | Quay, lượt miễn phí; gửi lại khi 1300 tới lúc máy còn quay | SCC:915 [ĐỌC], 559 |
-| 1307 | `{cmd:1307, aid:1, b:<mức cuối của Js>, gid:224, ls:[0]}` | Chơi thử | SCC:910 [ĐỌC] |
-| 1311 | `{cmd:1311, b, gid:224}` | Quà sự kiện, nhưng sự kiện đang tắt ⇒ coi như không gửi | SRH:143-150; SCC:1164 |
+| 1300 | `{cmd:1300, gid:224}` | Mở cảnh (SCC:222); nối lại (SCC:1014) | SRH:20-26 |
+| 1301 | `{cmd:1301, gid:224}` | `onDestroy` (SCC:1107); nối lại (SCC:1019) | SRH:27-33 |
+| 1302 | `{cmd:1302, aid:1, b, gid:224, ls:[0]}` | Quay và lượt miễn phí (SCC:915); gửi lại khi 1300 tới lúc máy còn quay (SCC:559) | SRH:34-46 |
+| 1307 | `{cmd:1307, aid:1, b:<mức CAO NHẤT của Js>, gid:224, ls:[0]}` | Chơi thử (SCC:910) | SRH:67-79 |
+| 1311 | `{cmd:1311, b, gid:224}` | Quà sự kiện Giáng Sinh — `allowShowEventGiangSinh` là `@property` tắt ⇒ **coi như không gửi** | SRH:143-150 |
 
-**Khung xuống**
+Không gửi 1303 / 1305 / 1306 / 1308 / 1309: **không có X2** ở game này.
 
-1300:
-- `Js` **bắt buộc**, không rỗng, `{b, J}`. Mức cược lấy từ `Js[].b` theo thứ tự (SCC:954-981).
-- `fss` là mảng `{fs, b}`. `nfs` chỉ dùng ở chế độ webcc. `eSC` bị bỏ (cờ sự kiện tắt).
+### 6.3 Khung server gửi
 
-1304: `Js` thay cả danh sách.
+**1300** (SCC:409-563). Client đọc:
+- `Js` **bắt buộc, không rỗng** — `loadLastInfo(n.Js)` (SCC:558) → `updateJackpot` gán `jackpotInfor = Js` và đọc ngay
+  `jackpotInfor[indexBet].J` (SCC:666-671). Mỗi phần tử `{b, J, aid}`; **thứ tự `Js` là thứ tự nút mức cược** (SCC:960-981, 1114-1130).
+- `fss`: mảng `{fs, b}` — lượt miễn phí còn lại từng mức (SCC:503-522). Mức nào `fs > 0` thì bật nền free và chọn `indexBet` theo `b` đó.
+- `nfs`: chỉ chế độ webcc (SCC:523).
+- `eSC`: cờ sự kiện — client bỏ qua vì `allowShowEventGiangSinh` tắt (SCC:410).
 
-1302 / 1307 (SCC:567-590 [ĐỌC]):
-- `mgs` **khác rỗng** là lỗi (`isNullOrEmpty`). Khác Thần Tài: ở Mèo, `""` không phải lỗi.
-- Ô kết quả:
-  - `rssbs`: `int[][]`, các lưới qua từng tầng;
-  - `rwls`: `[[{sbId, crd, sbC}]]`, ô thắng của từng tầng;
-  - `mX`;
-  - `fss`: **số**, bắt buộc;
-  - `hFS`, `iJ`, `bw`, `hMG`;
-  - `MG.rate`: hệ số của lượt miễn phí; `rate` 0 ⇒ chia cho 0.
+**1304**: `updateJackpot(n.Js)` (SCC:565) — thay cả danh sách. Khung của mini slot (`SlotFrames.Jackpots`), client đọc `b`, `J`.
 
-Không có X2, không có 1306 / 1309 / 1310. Màn nổ hũ in `mX`.
+**1302 / 1307** (SCC:567-590). Hai cmd đi **cùng một nhánh**:
+- `mgs` khác rỗng ⇒ lỗi: hiện popup, tắt tự quay, `onRollDone()` (SCC:569-577). **Khác Thần Tài**: ở Mèo `""` KHÔNG phải lỗi
+  (`StringUtil.isNullOrEmpty`).
+- Ô kết quả, tất cả **bắt buộc**:
 
-**Lưới**
-- `rssbs[k][6 × hàng + cột]`, hàng 0 = dưới.
-- Ô thắng bị xoá **theo mã ký hiệu**, không theo vị trí (`ColumnCandy.ts:120-153`). Ô mới lấy từ `rssbs[k+1]`.
-- `−1` là ô trống.
-- Mã 0 = JACKPOT, 1 = SCATTER: không bao giờ bị xoá. Mã 2–10 là ký hiệu thường.
+| Ô | Kiểu | Nghĩa | Dòng |
+|---|---|---|---|
+| `rssbs` | `int[][]` | Lưới ban đầu và các đợt rơi (6.4) | SCC:588 |
+| `rwls` | `[[{sbId, crd, sbC}]]` | Ô thắng từng tầng (6.4) | SCC:588 |
+| `mX` | số | **Tổng tiền thắng của cả lượt**, đã gồm hệ số `MG.rate` và tiền hũ | SCC:584 |
+| `fss` | **số** | Lượt miễn phí **còn lại** sau lượt này (ở 1302 là số, ở 1300 là mảng) | SCC:585 |
+| `hFS` | bool | Lượt này **trúng thêm** lượt miễn phí ⇒ màn "Free Spin" | SCC:581, 786 |
+| `iJ` | bool | Lượt này nổ hũ ⇒ màn nổ hũ, in `mX` | SCC:582, 824-838 |
+| `bw` | bool | Thắng lớn ⇒ màn big win, in `mX`; client bỏ qua khi `hFS` | SCC:583, 808-823 |
+| `hMG` | bool | Tiền lượt này **đã nhân** `MG.rate` ⇒ hiện huy hiệu hệ số | SCC:586 |
+| `MG` | `{rate}` | Hệ số của lượt miễn phí. `rate = 0` mà `hMG` bật ⇒ **client chia cho 0** | SCC:587 |
 
-**Tiền**
-- Tổng cược = `30 × b`, ghi cứng (SCC:879, 913).
-- Bảng trả **chỉ có trong ảnh trợ giúp** (`_atlas/popupFAQ.png`, 4 trang). Lượt trinh sát đọc ảnh bằng mắt, ảnh bị xoay ⇒ phải đọc lại trước
-  khi dùng.
-- Dòng hũ sảnh của 224 chỉ giữ `b ∈ {1000, 5000, 10000}` (MGD:119 [ĐỌC]).
+- `hMG` bật thì bong bóng từng ký hiệu in `crd / MG.rate` (SCC:395) và nhãn thắng chạy từ `mX / rate` lên `mX` (SCC:701-709, 727-733)
+  ⇒ **`crd` và `mX` trên dây đã nhân `rate`**.
+- Không có 1306 / 1309 / 1310 ở game này: màn nổ hũ in `mX`, không chờ khung riêng.
 
-**REST**
-- LSC: `game_id=vgmn_224`. Chế độ chi tiết cần `game_your_bet` chứa `respinSymbols` và `game_id === "vgmn_224"` (TCLS:53, 62-66 [ĐỌC]); đọc
-  thêm `rwls`, `MG.rate`.
-- LSH: `game_id=224`, đọc `content.respinSymbols` và `content.rwls` (TCLH:60-62 [ĐỌC]).
+**Từ chối** (game đóng, hết tiền, lệnh sai): `{cmd, gid:224, mgs:"…"}` — hình đã dùng ở mục 2.
+
+### 6.4 Lưới, đợt rơi, ô thắng
+
+- `rssbs[k][6 × hàng + cột]`, **hàng 0 = dưới**: ô mới sinh ra được xếp vào các chỉ số CAO của cột, ô sống sót dồn về chỉ số thấp
+  (CC2:136-166). 6 cột, 5 hàng, 30 ô.
+- `rssbs[0]` = **lưới đầy đủ ban đầu** (CC2:71).
+- `rssbs[k]` với `k ≥ 1` = **chỉ các ô MỚI** của đợt rơi thứ `k`, xếp liên tiếp từ chỉ số 0 của mỗi cột: cột `c` đọc
+  `rssbs[k][6 × i + c]` với `i = 0, 1, …` đúng bằng số ô vừa bị xoá ở cột đó (CC2:144-152). Phần còn lại không ai đọc; `−1` là ô trống
+  (CC2:146-150). Chi tiết lịch sử đọc y hệt (CC2:168-188).
+- Vòng lặp: xoá tầng `k` rồi rơi từ `rssbs[k+1]` (CC2:95-114, `s++` trước `dropWinItems(s)`) ⇒ **`rssbs.length = rwls.length + 1`**.
+- **Ô thắng bị xoá theo MÃ KÝ HIỆU, không theo vị trí**: `t.indexOf(o.serverID) >= 0` (CC2:120-133). Mọi ô mang mã đó trên cả lưới
+  biến mất cùng lúc; ô không trúng chạy hoạt ảnh mờ.
+- **Mã 0 (JACKPOT) và 1 (SCATTER) không bao giờ bị xoá**: `removeItem` chỉ chạy hoạt ảnh sáng rồi thôi, `isRemove` vẫn `false`
+  (IC:20-23). Mã 2–10 là chín ký hiệu thường.
+- `rwls[k]` là danh sách `{sbId: mã ký hiệu, crd: tiền, sbC: số lượng}`.
+  🔴 **Mỗi tầng của `rwls` phải có tổng `crd` khác 0**: `moneyItemWin` chỉ nhận tầng có tiền còn `idsItemWin` nhận mọi tầng
+  (RC2:53-66, LSCC:65-75), tầng 0 đồng sẽ làm lệch chỉ số và bong bóng tiền hiện sai tầng.
+  - Bong bóng bỏ qua `sbId` 0 và 1 (SCC:390-397): thắng SCATTER / JACKPOT chỉ sáng, không in bong bóng.
+- `rssbs[0]` client không kiểm độ dài; chỉ đọc đúng 30 ô.
+
+### 6.5 Luật và bảng trả — từ ảnh trợ giúp
+
+Nguồn: `_atlas/popupFAQ.png` khung `Page_1`…`Page_4` (4 trang, PHC). 🔴 `Page_2` và `Page_4` nằm **xoay 90°** trong atlas
+(`rotated: true`); lượt khảo sát 15/12 đọc nhầm vì chưa xoay lại. Cách cắt lại: đọc `trimX/trimY/width/height/rotated` trong
+`popupFAQ.plist.meta`, cắt vùng `(x, y, x+h, y+w)` khi `rotated`, rồi xoay **ngược chiều kim đồng hồ 90°**.
+
+**Tumble** (trang 1): ký hiệu nào có **số lượng ≥ 8** trên 30 ô thì thắng. Ký hiệu thắng bị huỷ, phần còn lại rơi xuống, ký hiệu mới
+rơi từ trên lấp đủ 30 ô. Còn đủ 8 thì lại thắng — **tumble có thể diễn ra vô tận**. Kết thúc khi không ký hiệu nào đạt 8.
+
+**Bảng trả** (trang 2) — 🔴 hệ số nhân với **TỔNG CƯỢC** (`30 × b`), không phải mức cược:
+
+| Ký hiệu | 8 | 9 | 10 | 11 | 12+ |
+|---|---|---|---|---|---|
+| Ngọc lục bảo (xanh) | ×20 | ×20 | ×50 | ×50 | ×100 |
+| Hoa đào (hồng) | ×5 | ×5 | ×20 | ×20 | ×50 |
+| Quạt (đỏ) | ×4 | ×4 | ×10 | ×10 | ×30 |
+| Đèn lồng (tím) | ×3 | ×3 | ×4 | ×4 | ×24 |
+| Pháo (đỏ) | ×2 | ×2 | ×3 | ×3 | ×20 |
+| A | ×1.6 | ×1.6 | ×2.4 | ×2.4 | ×16 |
+| K | ×1 | ×1 | ×2 | ×2 | ×10 |
+| Q | ×0.8 | ×0.8 | ×1.8 | ×1.8 | ×8 |
+| J | ×0.5 | ×0.5 | ×1.5 | ×1.5 | ×4 |
+
+**SCATTER** (trang 2, bảng riêng): 4 vật phẩm ×6 · 5 vật phẩm ×10 · 6+ vật phẩm ×200 — cũng nhân **tổng cược**.
+
+**Quay miễn phí** (trang 3): từ **4 SCATTER** trở lên ở bất kỳ vị trí nào ⇒ **10 lượt**. Trong lượt miễn phí **vẫn có tumble**. Trúng
+thêm 4/5/6 SCATTER ⇒ **thêm 10 lượt** (retrigger). **Mỗi lượt miễn phí có cơ hội nhân tổng thắng lên ×2 – ×3 – ×4**. Hệ số trả thưởng
+của lượt miễn phí nhân với **tổng cược của lượt đã kích hoạt nó**.
+
+**Nổ hũ** (trang 4): từ **4 JACKPOT** trở lên ở bất kỳ vị trí nào ⇒ nổ hũ. **Nổ hũ xảy ra ở cả vòng quay thường lẫn vòng quay miễn phí.**
+
+**Mức cược và hũ khởi điểm** (trang 4) — hũ khởi điểm = `5.000 × b`:
+
+| Mức cược `b` | 100 | 500 | 1.000 | 5.000 | 10.000 |
+|---|---|---|---|---|---|
+| Tổng cược `30 × b` | 3.000 | 15.000 | 30.000 | 150.000 | 300.000 |
+| Hũ khởi điểm | 500.000 | 2.500.000 | 5.000.000 | 25.000.000 | 50.000.000 |
+
+### 6.6 Tiền
+
+- **Tổng cược = `30 × b`**, ghi cứng ở client (SCC:275, 879, 906, 913, 933, 945, 974, 1128). `ls` luôn `[0]`: không phải số dòng.
+- Chơi thử dùng **mức cao nhất** `Js[Js.length-1].b` (SCC:906, 910, 933); hũ chơi thử là `5e7` cứng, mỗi lượt cộng `0.02 × b`
+  (SCC:907-909) — chỉ hoạt ảnh, không phải dây.
+- Dòng hũ sảnh (cmd 10000) của 224: client **chỉ giữ `b ∈ {1000, 5000, 10000}`** (MGD:119), ba nhãn trên ô sảnh. Năm mức vẫn đi đủ
+  trong `Js` của 1300 / 1304 — đó mới là nguồn của nút mức cược trong cảnh.
+
+### 6.7 REST
+
+**LSC** `game_id=vgmn_224` (TCLS:53-107). `game_your_bet` là chuỗi JSON, phải chứa chữ `respinSymbols`:
+
+| Ô | Bắt buộc | Dùng làm gì | Dòng |
+|---|---|---|---|
+| `betlines` | 🔴 có — `.length` đọc **trước** nhánh riêng, và là mẫu số của `game_stake / betlines.length` | không hiện ở Mèo | TCLS:55, 60 |
+| `paylines` | có (đọc rồi bị ghi đè) | — | TCLS:59 |
+| `respinSymbols` | có | = `rssbs`, lưới từng tầng | TCLS:64 |
+| `rwls` | có | ô thắng từng tầng; `isNullOrEmpty` ⇒ `[]` | TCLS:63 |
+| `wls` | có | — | TCLS:61 |
+| `MG.rate` | khi là lượt miễn phí | huy hiệu hệ số; chỉ đọc khi `game_stake === 0` | TCLS:102-107 |
+| `jpWL` | chỉ lượt nổ | nhãn "Nổ Hũ" | TCLS:67-72 |
+| `mnrws` | tuỳ | nhãn "Kích Hoạt Bonus Game" | TCLS:73-78 |
+| `hFS` / `iFS` | tuỳ | nhãn "Kích Hoạt Free Spin" / "Free Spin" | TCLS:79-90 |
+
+- Cột "Số dòng" của Mèo in `game_stake / 30` = mức cược `b` (TCLS:65).
+- **Lượt miễn phí có `game_stake = 0`** (TCLS:99-101) ⇒ cột thắng in `game_winlost` thay vì `game_winlost + game_stake`.
+- Chi tiết mở `LSCView_SlotCandy.showDetailRoller(respinSymbols, rwls, phienId, MG.rate)` (TCLS:132-133).
+
+**LSH** `game_id=224` (TCLH:52-75, 113-114). `content` đọc: `gameId` (số 224), `respinSymbols`, `rwls`, `sessionId`, `betting`,
+`displayName`, `jackpot`, `iFS`. Không đọc `symbols` / `paylines` / `jpWL` ở nhánh Mèo.
+
+### 6.8 Chỗ client không nói — phía ta chốt
+
+Ba chỗ ảnh luật bỏ trống; lead duyệt cả ba ngày 2026-12-27.
+
+1. **Bảng trọng số các ký hiệu**: ảnh luật chỉ có bảng trả, không có xác suất. Ta tự đặt, đo RTP bằng test (§6.9).
+2. **Hệ số ×2/×3/×4 của lượt miễn phí chọn thế nào**: ảnh chỉ nói "có cơ hội". Ta tự đặt phân phối (§6.9).
+3. **SCATTER và JACKPOT đếm trên lưới nào**: chúng không bao giờ bị xoá nên số lượng chỉ tăng dần qua các tầng; trang 1 dùng chữ
+   "**thu thập**". Chốt: đếm **một lần, trên lưới cuối** sau khi tumble dừng.
+
+### 6.9 Số của ta: trọng số, trần tumble, RTP đo được
+
+Nguồn: `Games.Slots/MeoTaiLoc/MeoTaiLocMachine.cs`, đo bằng `MeoTaiLocRtpTests`.
+
+**Trọng số một ô** (`Cells`, tổng 1.216): JACKPOT 7 · SCATTER 21 · Ngọc 55 · Hoa đào 66 · Quạt 80 · Đèn lồng 96 · Pháo 116 ·
+A 142 · K 173 · Q 209 · J 251. Mọi ô của lưới đầu lẫn ô rơi xuống đều rút từ bảng này, độc lập nhau.
+
+**Hệ số lượt miễn phí** (`FreeMultipliers`): ×2 50 % · ×3 35 % · ×4 15 %. Rút **một lần cho cả lượt**, nằm ở **ô cuối** của mảng
+`symbols` nên đọc lại ván cũ không cần RNG. Lượt trả tiền thì `crd` và `mX` trên dây **đã nhân sẵn** (SCC:390-397, SCC:434-440).
+
+**Trần tumble `MaxTiers = 16`** (điều kiện lead đặt: chọn trần theo số đo, ghi vào hợp đồng). Ảnh luật nói tumble "vô tận", nhưng
+một lượt phải nằm gọn trong một dòng DB và một khung, nên luật thuần dừng ở 16 tầng và **rút lại cả lượt** nếu chạm trần. Đo
+5.000.000 lượt trả tiền: tầng sâu nhất chạm **12**, đúng **một** lượt duy nhất; số lượt theo độ sâu
+`2864186 · 1407068 · 610862 · 218554 · 62156 · 17084 · 4624 · 1196 · 332 · 85 · 27 · 5 · 1`. Trần 16 do đó chưa bao giờ được chạm
+và không bẻ cong RTP.
+
+**RTP đo được** — 5.000.000 lượt trả tiền, hạt giống 20261227 (`MeoTaiLocRtpTests`, `SLOTS_RTP_SPINS` đổi được số lượt):
+
+| Số đo | Giá trị |
+|---|---|
+| Tổng trả về | **94,904 %** (± 0,187 %, khoảng tin 95 %) |
+| Trong đó phần hũ | 2,046 % — 303 lần nổ, 1 trên 17.116 lượt |
+| Quay miễn phí | 0,0372 lượt miễn phí / lượt trả tiền — 18.618 lần kích hoạt, 1 trên 279 lượt |
+
+Lead chốt đích 95 %, nhận 94–96 % tính cả quay miễn phí và phần hũ. Bài test ghim khoảng `[94 %, 96 %]` trên 400.000 lượt mặc định
+(± 0,655 %) để chạy nhanh; con số 5.000.000 lượt ở trên là lần đo dài, chạy tay.
 
 ## 7. Slot Ktek: điểm vào
 

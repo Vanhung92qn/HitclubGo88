@@ -64,10 +64,10 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(mini, WildPopsSpin(10_000, EveryThanTaiLine, trial: true));
         Assert.Equal($$"""[5,{"cmd":1307,"gid":204,"mgs":"{{SlotMessages.Maintenance}}"}]""", Unescape(await GenerationBSlotAnswerAsync(mini)));
 
-        // Bóng Đá and Mèo Tài Lộc have no wire: their spins are told the game is paused, in the refusal each reads
-        // (SFController.ts:347-354, SlotCandyController.ts:568-576), rather than left to turn. Tây Du Ký (218) is served now
-        // (SocketGatewayTests.TayDuKy.cs).
-        foreach (var (command, gid) in new[] { (1302, 205), (1302, 224), (1307, 224) })
+        // Bóng Đá alone has no wire: its spin is told the game is paused, in the refusal it reads (SFController.ts:347-354), rather
+        // than left to turn. Tây Du Ký (218) is served now (SocketGatewayTests.TayDuKy.cs) and so is Mèo Tài Lộc (224)
+        // (SocketGatewayTests.MeoTaiLoc.cs).
+        foreach (var (command, gid) in new[] { (1302, 205) })
         {
             await Task.Delay(SlotCommands.Spins.Interval, Ct);
             await SendTextAsync(mini, $$"""[6,"MiniGame","slotMachinePlugin",{"cmd":{{command}},"aid":1,"b":100,"gid":{{gid}},"ls":[0]}]""");

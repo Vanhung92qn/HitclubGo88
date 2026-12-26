@@ -32,7 +32,9 @@ public static class SpinChooser
     /// <summary>Draws an auto-lose may spend looking for a spin that pays nothing. Far more than any table needs; running out refuses the spin.</summary>
     public const int LosingDraws = 10_000;
 
-    public static ChosenSpin Choose(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers)
+    /// <param name="free">Whether the spin is spending one of the player's free spins: the draw is told, for a version whose free
+    /// spins draw something of their own (<see cref="ISlotMachine.Draw(IRandomSource, bool)"/>).</param>
+    public static ChosenSpin Choose(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers, bool free = false)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(random);
@@ -55,19 +57,19 @@ public static class SpinChooser
 
         if (levers.AutoLoseBp > 0 && random.NextBelow(PayRates.Scale) < levers.AutoLoseBp)
         {
-            return new ChosenSpin(Losing(machine, random, stake, lines), OutcomeSource.AutoLose);
+            return new ChosenSpin(Losing(machine, random, stake, lines, free), OutcomeSource.AutoLose);
         }
 
-        return new ChosenSpin(levers.NeverPops || levers.NeverFreeSpins ? Sparing(machine, random, stake, lines, levers) : machine.Draw(random), OutcomeSource.Drawn);
+        return new ChosenSpin(levers.NeverPops || levers.NeverFreeSpins ? Sparing(machine, random, stake, lines, levers, free) : machine.Draw(random, free), OutcomeSource.Drawn);
     }
 
     // The plain draw, drawn again while it would pop the jackpot, or award free spins to a spin that must not: a pop is about one
     // draw in a hundred thousand and free spins about one in a hundred, so this is the draw itself but for those outcomes.
-    private static IReadOnlyList<short> Sparing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers)
+    private static IReadOnlyList<short> Sparing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers, bool free)
     {
         for (var draw = 0; draw < LosingDraws; draw++)
         {
-            var symbols = machine.Draw(random);
+            var symbols = machine.Draw(random, free);
             var outcome = machine.Evaluate(symbols, stake, lines);
             if (!(levers.NeverPops && outcome.Jackpot) && !(levers.NeverFreeSpins && outcome.FreeSpins > 0))
             {
@@ -78,12 +80,12 @@ public static class SpinChooser
         throw new InvalidOperationException($"No spin of game {machine.GameId} that spares what its levers forbid in {LosingDraws} draws.");
     }
 
-    private static IReadOnlyList<short> Losing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)
+    private static IReadOnlyList<short> Losing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, bool free)
     {
         for (var draw = 0; draw < LosingDraws; draw++)
         {
             // Nothing at all: no line, no pop, and for a big slot no free spin and no bonus round either.
-            var symbols = machine.Draw(random);
+            var symbols = machine.Draw(random, free);
             if (machine.Evaluate(symbols, stake, lines).IsBlank)
             {
                 return symbols;

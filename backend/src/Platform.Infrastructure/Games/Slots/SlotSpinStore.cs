@@ -310,7 +310,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         }
         else
         {
-            chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers);
+            chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers, spendsOne);
             outcome = machine.Evaluate(chosen.Symbols, order.Stake, lines);
         }
         if (order.Bot is not null && (outcome.Jackpot || outcome.FreeSpins > 0 || spendsOne))

@@ -112,6 +112,9 @@ internal static partial class SimmsJsonRest
             ThanTaiHistory => await BigSlotBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, SlotMachines.ThanTaiWildPopsGid, skip, take, ct),
             // Tây Du Ký is 218 to its client and runs as 606 (SimmsJsonRest.BigSlotHistory.cs).
             TayDuKyHistory => await BigSlotBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, SlotMachines.TayDuKyGid, skip, take, ct),
+
+            // Mèo Tài Lộc is 224 to its client and runs as 605: its rows carry the tumble (SimmsJsonRest.MeoTaiLocHistory.cs).
+            MeoTaiLocHistory => await MeoTaiLocBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, skip, take, ct),
             TrenDuoiHistory => await TrenDuoiBetsAsync(services.GetRequiredService<TrenDuoiHistoryStore>(), session.PlayerId, skip, take, ct),
             // The gen-B Live games are 110 and 109 to their client and run as 2305 and 2306 (docs/cong/go88/HOP-DONG-LIVE.md §5).
             TaiXiuLiveHistory => await LiveBetsAsync(

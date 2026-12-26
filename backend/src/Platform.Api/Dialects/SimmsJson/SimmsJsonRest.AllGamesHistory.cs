@@ -51,6 +51,7 @@ internal static partial class SimmsJsonRest
             [2202] = new("vgmn_202", Cell: AllGamesCell.SpinLines),       // :144; JSON {betlines, paylines} (LSCAllItem.ts:99-105)
             [2204] = new("vgs_204", Cell: AllGamesCell.SpinLines),        // :160; the same JSON
             [606] = new("vgs_218"),                                       // :142; not in allowShowGameYourBet
+            [605] = new("vgmn_224"),                                      // :178; the cell writes "-" for this id (LSCAllItem.ts:158-160)
             [206] = new("vgmn_206", Cell: AllGamesCell.Text),             // :154; the default: text (LSCAllItem.ts:194-195, TableCell.getNewValueGYB)
             [2305] = new("vgmn_110", "Tài Xỉu Live", AllGamesCell.Text),  // :172; gameNameConvert :150; the default: text
             [2306] = new("vgmn_109", "Xóc Đĩa Live", AllGamesCell.Text),  // :173; gameNameConvert :149; the default: text
