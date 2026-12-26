@@ -14,6 +14,23 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: link chứa `[SESSION]` thì client thay bằng mã phiên của người chơi, tức trao phiên đăng nhập cho bên giữ link: trang và `CHECK` của bảng đều từ chối. Mùa EURO gần như không có
   hình. Chưa đặt link live chat thì nút đó mở lại trang game (hành vi gốc của client).
 
+## 2026-12-27 — Nhiệm vụ "cược đủ N xu" chỉ đếm phần thật sự được chơi (phiếu 06, gói 1b)
+
+- **Việc gì:** trả lời Q1 của gói 1 — lead chọn phương án B. Nhánh `feat/genb-history-c2b`.
+- **Nghiệp vụ:** `EndedRound` thành hai số — `Placed` (khoản ván lấy của người chơi: mức bàn, tiền một lượt quay, hoặc mọi khoản rời ví) và
+  `Stake` (phần thật sự được chơi: `Placed` trừ phần hoàn ngay trong ván, `PlayedRound.Refund`). Chốt chặn "có phải một ván đã chơi" đọc
+  `Placed` (lượt quay miễn phí vẫn không phải ván); `lobby.quest_round.stake` lưu `Stake`. Vậy ván đặt một mình rồi được cân trả lại nguyên
+  **vẫn là một ván đã chơi** (D1, N1 +1) nhưng cộng **0** vào nhiệm vụ đếm tiền cược (D2, N2). Lý do của lead: thưởng nhiệm vụ là tiền của
+  quỹ khuyến mãi, đặt một mình rồi được hoàn mà vẫn đủ nhiệm vụ là lấy quỹ không mất gì.
+- **Tệp chính:** `V840_quest_round_played_stake.sql` + `20261228020000_QuestRoundPlayedStake` (nới `ck_quest_round_stake` xuống 0),
+  `Lobby/GameHistory.cs` (`EndedRound`, `ReadEndedRoundsAsync`), `Lobby/QuestStore.cs` (chữ), `HOP-DONG-DANG-NHAP.md` §4.8.
+- **Đánh đổi:** hàng `lobby.quest_round` ghi trước V840 (24–27/12, vài ván Tài Xỉu) giữ số cũ — sổ cái mới là nguồn sự thật, và trigger
+  `trg_quest_round_refuse_change` cấm sửa; không backfill nên cũng không có bẫy "xanh giả trên template rỗng" (CLAUDE.md §4). Ràng buộc mới
+  **lỏng hơn** ràng buộc cũ (0 thay vì 1) nên không hàng nào có thể trượt lúc ADD CONSTRAINT quét lại.
+- **Đã chạy:** Ledger `*QuestStoreTests*` 16 (có bài mới `A_round_given_back_whole_is_a_round_played_that_staked_nothing`: 1.000.000 Tài một
+  mình ⇒ D1/N1 = 1, N2 = 0, hàng `stake` 0, nhận N2 (đích hạ xuống 1.000.000) bị từ chối 409, quỹ không vơi), `*AllGames*` 10,
+  `*LiveMigrationTests*` 16 (chạy thật DROP + ADD CONSTRAINT của V840 trên PostgreSQL).
+
 ## 2026-12-27 — Lịch sử mọi game, phần C2b-2: chi tiết ván theo đúng ô của từng game, và "Cược" trừ phần hoàn
 
 - **Việc gì:** phiếu 06 đợt 4 mục 1, nối tiếp C2b-1. Nhánh `feat/genb-history-c2b`. Chat 06 tiếp quản mã C2b-2 chat cũ viết dở.
@@ -27,7 +44,7 @@ Mục mới nhất ở trên cùng.
   khoản trừ — cân cửa Tài Xỉu (`round_player.refund`) và cược Aviator còn mở khi ván huỷ giữa chuyến mà một cược khác đã rút. Đặt Tài 6.000,
   hoàn 3.000, thắng 2.940 ⇒ "Cược 3.000" (đúng tỉ lệ trả); ván hoàn trọn ⇒ 0. Dòng **huỷ** giữ nguyên tiền đã đặt (ván bị gọi về, không có
   phần "không được chơi"). Đánh đổi: cách tính của **nhiệm vụ** (`ReadEndedRoundsAsync`) GIỮ nguyên tổng khoản trừ, vì hạ xuống 0 sẽ làm ván
-  hoàn trọn rớt khỏi mọi nhiệm vụ (chốt chặn `stake > 0`) — đã hỏi lead.
+  hoàn trọn rớt khỏi mọi nhiệm vụ (chốt chặn `stake > 0`) — đã hỏi lead; lead chọn tách hai số, xem mục gói 1b ở trên.
 - **Cạm bẫy:**
   - `s` của `RMCGameYourBetOK.ts` là danh sách **mặc định**, client trộn `gameyourbetokConfig` của server đè lên. Lead chốt KHÔNG gửi khoá đó
     (Q6 A), nên các game bài (603, 604, 2001, 3001), 601, 602, 2415, 2422, 2400 vẫn in "-" dù dòng của chúng vẫn hiện đủ tiền.

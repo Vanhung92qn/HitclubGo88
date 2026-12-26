@@ -171,10 +171,12 @@ public sealed class AllGamesVoidedHistoryTests(PostgresFixture fixture)
             page.Lines.Skip(1).Select(line => (line.Kind, line.Id, line.Game, line.End, line.Stake, line.Net, line.BalanceAfter, line.Result)));
         Assert.All(page.Lines.Skip(1), line => Assert.StartsWith("Đặt ", line.Played, StringComparison.Ordinal));
 
-        // The quests (C3b): the settled round alone — a voided one is no round played; the balancing's refund is still a round, and still
-        // its whole stake there (ticket 06, item 1: only the history's "Cược" takes it off).
+        // The quests (C3b): the settled round alone — a voided one is no round played. The balancing's refund is a round played all the same,
+        // and staked nothing: 3,000 placed, 0 of it played (ticket 06, package 1b).
         var ended = await history.ReadEndedRoundsAsync(me.Id, from, new HashSet<(short, long)>(), Ct);
-        Assert.Equal([(LedgerReferenceKind.GameRound, alone.Id, 3_000L)], ended.Select(round => (round.Kind, round.Id, round.Stake)));
+        Assert.Equal(
+            [(LedgerReferenceKind.GameRound, alone.Id, 3_000L, 0L)],
+            ended.Select(round => (round.Kind, round.Id, round.Placed, round.Stake)));
         // The popup: none (every one netted to nothing).
         Assert.Empty(await history.ReadPageAsync(me.Id, 0, 50, Ct));
     }

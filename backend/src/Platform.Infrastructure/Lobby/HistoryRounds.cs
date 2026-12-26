@@ -72,7 +72,8 @@ internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string
     /// <summary>
     /// What of the stake came back inside the round, never played: Tài Xỉu's balancing (round_player.refund, paid in the settlement), an
     /// Aviator bet still open when its round was voided while another cashed out. The debits of such a round are everything placed, so what the
-    /// player staked is the debits less this (<see cref="GameHistory.ReadAllGamesAsync"/>; the quests' reckoning keeps it in, see there);
+    /// player staked is the debits less this, in the history and in the quests' reckoning alike (<see cref="GameHistory.ReadAllGamesAsync"/>,
+    /// <see cref="EndedRound.Stake"/>, which keeps the debits in <see cref="EndedRound.Placed"/>);
     /// 0 for every other round, and for a <see cref="HistoryEnd.Voided"/> line, which keeps the stake it was placed with (what the round that
     /// was called off held). A round whose stake came back whole this way is <see cref="HistoryEnd.WhollyRefunded"/> and staked nothing.
     /// </summary>
