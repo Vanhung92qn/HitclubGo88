@@ -18,7 +18,7 @@ public sealed class LobbySchemaTests(PostgresFixture fixture)
     [InlineData("backoffice_app", false)]
     public async Task Schema_usage_is_the_runtime_roles_alone(string role, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_schema_privilege('{role}', 'lobby', 'USAGE')"));
     }
 
@@ -39,7 +39,7 @@ public sealed class LobbySchemaTests(PostgresFixture fixture)
     [InlineData("lobby.news", "DELETE", false)]
     public async Task Table_privileges_of_the_runtime_role_are_the_current_set(string table, string privilege, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_table_privilege('platform_app', '{table}', '{privilege}')"));
     }
 
@@ -72,7 +72,7 @@ public sealed class LobbySchemaTests(PostgresFixture fixture)
     [InlineData("lobby.player_setting", "player_id", "UPDATE", false)]
     public async Task Column_privileges_of_the_runtime_role_are_the_current_set(string table, string column, string privilege, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(
             expected,
             await db.ScalarAsync<bool>($"SELECT has_column_privilege('platform_app', '{table}', '{column}', '{privilege}')"));

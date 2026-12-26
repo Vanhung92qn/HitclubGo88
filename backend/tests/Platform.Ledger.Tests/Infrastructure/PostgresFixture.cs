@@ -47,6 +47,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private readonly SemaphoreSlim _createLock = new(1, 1);
     private string? _adminConnectionString;
     private string? _templateName;
+    private string? _readOnlyName;
 
     public async ValueTask InitializeAsync()
     {
@@ -143,6 +144,46 @@ public sealed class PostgresFixture : IAsyncLifetime
             _adminConnectionString,
             adminConnectionString: WithDatabase(_adminConnectionString, name, pooling: true),
             appConnectionString: AsAppRole(WithDatabase(_adminConnectionString, name, pooling: true)));
+    }
+
+    /// <summary>
+    /// The migrated database every test of the run shares that only READS what the migrations left: a list of grants, a row a case. A
+    /// database of its own for each case cost seconds of the whole cluster's time: the 162 cases of BackofficeSchemaTests took eleven
+    /// minutes on a loaded machine (2026-12-26). Made at the first call, dropped with the template. Its sessions are read only, so a test
+    /// that writes fails here instead of changing what the next one reads; that one takes <see cref="CreateDatabaseAsync"/>.
+    /// </summary>
+    public async Task<TestDatabase> ReadOnlyDatabaseAsync()
+    {
+        if (_adminConnectionString is null || _templateName is null)
+        {
+            Assert.Skip("No PostgreSQL configured: set ConnectionStrings__PlatformTest to run database tests.");
+        }
+
+        await _createLock.WaitAsync();
+        try
+        {
+            if (_readOnlyName is null)
+            {
+                var name = $"platform_readonly_{Guid.NewGuid():N}";
+                await ExecuteAsync(_adminConnectionString, $"CREATE DATABASE \"{name}\" TEMPLATE \"{_templateName}\"");
+                _readOnlyName = name;
+            }
+        }
+        finally
+        {
+            _createLock.Release();
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(WithDatabase(_adminConnectionString, _readOnlyName, pooling: true))
+        {
+            Options = "-c default_transaction_read_only=on",
+        }.ConnectionString;
+        return new TestDatabase(
+            _readOnlyName,
+            _adminConnectionString,
+            adminConnectionString: connectionString,
+            appConnectionString: AsAppRole(connectionString),
+            dropOnDispose: false);
     }
 
     /// <summary>
@@ -380,6 +421,10 @@ public sealed class PostgresFixture : IAsyncLifetime
         {
             NpgsqlConnection.ClearAllPools();
             await DropDatabaseAsync(_adminConnectionString, _templateName);
+            if (_readOnlyName is not null)
+            {
+                await DropDatabaseAsync(_adminConnectionString, _readOnlyName);
+            }
         }
 
         _createLock.Dispose();

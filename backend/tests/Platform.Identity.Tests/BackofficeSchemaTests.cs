@@ -26,7 +26,7 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [Fact]
     public async Task Backoffice_app_is_a_hardened_login_role_that_is_a_member_of_nothing()
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
 
         var attributes = await db.ScalarAsync<string>(
             """
@@ -56,7 +56,7 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("report", true)]     // V212: the admin reads the reconciliation runs (report.reconcile_run).
     public async Task Schema_usage_is_the_current_set(string schema, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_schema_privilege('backoffice_app', '{schema}', 'USAGE')"));
     }
 
@@ -136,7 +136,7 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.taixiu_md5_closed", "SELECT", false)]
     public async Task Table_privileges_are_the_current_set(string table, string privilege, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_table_privilege('backoffice_app', '{table}', '{privilege}')"));
     }
 
@@ -234,14 +234,14 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.house_fund_move", "status", "UPDATE", false)]
     public async Task Column_privileges_are_the_current_set(string table, string column, string privilege, bool expected)
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
         Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_column_privilege('backoffice_app', '{table}', '{column}', '{privilege}')"));
     }
 
     [Fact]
     public async Task Backoffice_app_may_execute_the_set_result_gate_but_a_role_without_the_grant_may_not()
     {
-        await using var db = await fixture.CreateDatabaseAsync();
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
 
         // The command-time gate (V037) is a SECURITY DEFINER function: EXECUTE was revoked from PUBLIC and granted only to
         // backoffice_app, so a role with no grant of its own (platform_app) cannot run it.
