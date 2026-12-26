@@ -423,6 +423,8 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
   0,5; kiểm trước deploy: `deploy/scripts/xocdia2009-bots-before.sql`. V981 (Bầu Cua 2012, 26/12): +0,0105, và 12, 16, 422,
   427 về 0 (−0,0418) ⇒ ~0,42; cũng tự tính và DỪNG nếu vượt 0,5.
   V990 (Aviator 2506, 26/12) cần 0,0151, lấy từ chỗ của 303, 506, 507, 508 (về 0 ghế 0 khách) ⇒ tổng giảm; cũng tự tính và DỪNG nếu vượt.
+  V985 (Bát Môn 601, 26/12, 600 khách / 15 phút) cần 0,0323; đưa ghế và khách của 404, 415, 501 về 0 (−0,0430) ⇒ tổng giảm; cũng tự tính
+  và DỪNG nếu vượt; kiểm trước deploy: `deploy/scripts/batmon601-bots-before.sql`.
 - Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
   đó — chỉ hiển thị, chấp nhận.
 

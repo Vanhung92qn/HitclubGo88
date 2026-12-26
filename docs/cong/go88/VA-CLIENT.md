@@ -1815,7 +1815,7 @@ Một vá cho Tam Hoa (gid client 89, `vgmn_89`, bundle `dynastywheel`, mã chu�
 
 - **Vá V-TH-1 — mã thương hiệu: thiếu `app_info` thì Tam Hoa lấy nhóm G0.** Bốn tệp, năm chỗ đọc; dùng lại hàm của V-BCB-4.
   - Lỗi (đọc mã): `getBrandCodeConfig()` là `getAppInfoConfig().brandCode` (`assets/scripts/T607/RMCAppInfoConfig.ts:5-7`); profile cổng
-    không gửi `app_info` ⇒ `getConfig` trả `null` ⇒ **TypeError**. Tam Hoa đọc mã ở 5 chỗ:
+    lúc đó không gửi `app_info` (từ 26/12 gửi `brandCode` = `bc114102`) ⇒ `getConfig` trả `null` ⇒ **TypeError**. Tam Hoa đọc mã ở 5 chỗ:
     - `DW/T053/DWChatController.ts:22` — `_initUI` lúc nạp scene ⇒ scene không dựng xong, không vào được game;
     - `DW/T053/DWConfig.ts:15`, `:19` — danh sách phỉnh;
     - `assets/scripts/T053/DWMD5.ts:36` — mỗi lần hiện chuỗi cam kết (`11000`, `11005`, `11006`);

@@ -1,7 +1,8 @@
 # Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 601)
 
 Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-17), câu trả lời ở mục 16. Bảng
-X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: đang làm (mục 15).
+X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: xong, đang
+chạy ở Hitclub. **Chủ chốt 26/12: bật hũ, bật người chơi ảo và chat ảo** (mục 8.4, 8.5), có nhãn hũ trên ô sảnh (mục 11).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng trả và ô X2 (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô X2 và kết quả · 8 Tiền và hũ · 9 Số dư · 10 REST và cấu hình · 11 Ô sảnh và bảng hũ sảnh ·
@@ -206,8 +207,8 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 | `gS` | luôn | 2 / 3 / 1 (mục 4) |
 | `rmT` | luôn | ms còn tới `6006` (gS 2) hoặc tới `6005` kế (gS 3, 1). gS 2: > 3 s ⇒ Betting, còn lại WaitingForSpin; gS 3: > 10 s ⇒ Spinning, còn lại ShowResult (EGC:397-423) |
 | `tFB`, `tFD` | luôn | 25000, 3000 (EGC:426-428) |
-| `tTU` | luôn | Số người đang nghe, gồm mình (EGC:429-431) |
-| `bs` | luôn | `[{eid, b, v}]`: `b` của mình, `v` tổng cả bàn (EGC:441-443; `b` đọc ở EGC:449 → 541-555) |
+| `tTU` | luôn | Số người đang nghe, gồm mình, cộng khách ảo của ván (mục 8.5) (EGC:429-431) |
+| `bs` | luôn | `[{eid, b, v}]`: `b` của mình, `v` tổng cả bàn, gồm tiền khách ảo đã đặt tới lúc đó (EGC:441-443; `b` đọc ở EGC:449 → 541-555) |
 | `p` | luôn | `{b: [{eid, v}], m}`: cược của mình — **khoá `v`** ở đây (EGC:447-452 gọi `updateUserBettingInfo` với khoá mặc định `v`, EGC:517-524); `m` số dư (EGC:486-489) |
 | `htr` | khi có ván cũ | ≤ 68 ván gần nhất, **cũ trước**: `[{sid, d}]` (ESH:49-60 lấy `slice(-68)`, hiện 15 cột). Phần tử cuối vẽ lên bánh (EGC:432-435) ⇒ **không gửi mảng rỗng** (mục 12, BM1) |
 | `rs` | gS 3 | `{d}`: vẽ kết quả không hoạt cảnh (EGC:436-440) |
@@ -224,6 +225,7 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 ### 6.3 Nhịp cược của bàn: `6007` (gửi mọi người đang nghe)
 
 `{cmd: 6007, sid, tTU, bs: [{eid, v}]}` mỗi 1 s trong lúc nhận cược, khi bàn có cược mới hoặc số người đổi [ĐỊNH NGHĨA] (EGC:320-325).
+`tTU` và `v` gồm khách ảo (mục 8.5).
 
 ### 6.4 Ô X2: `6026` (gửi mọi người đang nghe)
 
@@ -248,8 +250,8 @@ hết ở đầu ván kế (EGC:741).
 
 ### 6.7 Danh sách người chơi `6016` (chỉ gửi người hỏi)
 
-`{cmd: 6016, tC, ps: [{dn, m, a}]}`: `tC` = tổng người đang nghe (gồm mình), `ps` = trang `pI` cỡ `pS`, xếp theo `m` giảm dần
-[ĐỊNH NGHĨA] (EGC:369-373; PLU:26-50). `a` = tên khung trong atlas avatar của popup (PLU:86-95); khung không có ⇒ dòng bị bỏ
+`{cmd: 6016, tC, ps: [{dn, m, a}]}`: `tC` = tổng người đang nghe (gồm mình) và khách ảo, `ps` = trang `pI` cỡ `pS`, xếp theo `m` giảm dần;
+`m` của khách ảo là số bịa (mục 8.5) [ĐỊNH NGHĨA] (EGC:369-373; PLU:26-50). `a` = tên khung trong atlas avatar của popup (PLU:86-95); khung không có ⇒ dòng bị bỏ
 (PLU:34-37). Atlas có `Avatar0` … `Avatar59` [ĐO trước]: gửi `Avatar{n − 1}` cho avatar n ∈ 1..60, ngoài khoảng `Avatar0` (như 3012).
 
 ### 6.8 Lịch sử hũ `6011` (chỉ gửi người hỏi)
@@ -265,6 +267,7 @@ hết ở đầu ván kế (EGC:741).
 - `uid` **chuỗi** (GIC:186 so bằng `localeCompare`); `fu` tên hiển thị; `tst` mili giây (GIC:220, mặc định `Date.now()`).
 - `c` 0 = người chơi; 999 = tip; khác 0 hoặc `fu` "SYSTEM" = hệ thống (GIC:225-232, 290-292). Server chỉ gửi `c: 0`.
 - Client không tự hiện dòng của mình: chỉ vẽ khung tới (EGC:366-368; GCH:165-171).
+- Khách ảo nói bằng đúng khung này (mục 8.5); câu của họ nằm trong `cH` như câu của người thật.
 
 ### 6.10 Khung lỗi `[5,{cmd: 1, mgs}]`
 
@@ -331,15 +334,35 @@ Trong giao dịch đóng, theo thứ tự:
 ### 8.4 Hũ (`THIET-KE-HU.md`, Mô hình A bản 2; checklist §12)
 
 - Hũ ảo, ngoài sổ cái, không bao giờ tự nổ. Dòng `game.jackpot_pool` gid 601: mầm **50.000.000**, góp **100 phần vạn** tổng cược,
-  không trần (như số chủ chốt cho Tài Xỉu đời B), ghi ở V750 — lead chốt 17/12 (câu 3); chủ muốn số khác thì sửa bằng một V sau. Công tắc `Jackpot:Games:601:Enabled` tạo **Tắt**.
+  không trần (như số chủ chốt cho Tài Xỉu đời B), ghi ở V750 — lead chốt 17/12 (câu 3); chủ muốn số khác thì sửa bằng một V sau. Công tắc `Jackpot:Games:601:Enabled`: mã để **Tắt**,
+  `deploy/compose.portal.yml` **bật** cho cả hai cổng (chủ, 26/12), cùng một giá trị ở mọi tiến trình.
 - Mẫu nổ = 4 bánh cùng cửa. Lệnh nổ của admin (cửa g) áp vào ván đang nhận cược; ván đó ra `[g, 8+g, 16+g, 24+g]`.
-- Chia: mọi người thật cược cửa g, theo tiền cược (`JackpotShares.Split`). Không bàn ảo (câu 8) ⇒ không khách ảo. Không ai cược g ⇒
-  lệnh huỷ (`THIET-KE-HU.md` §4).
+- Góp và chia tính cả tiền khách ảo đã hiện tới lúc đóng (`JackpotClose`, mục 8.5): hũ lên sau mọi ván; suất của khách ảo chỉ hiện ở
+  `6011` (`game.jackpot_share`), không trả đồng nào. Chỉ ví thật được trả, theo tiền cược cửa g trên tổng cả bàn (`JackpotShares.Split`).
+  Không ai, kể cả khách ảo, cược g ⇒ lệnh huỷ (`THIET-KE-HU.md` §4).
+- 🔴 Host vừa khởi động chưa đọc xong tên khách thì không biết bàn đã hiện ai: ván đó không góp hũ và không quyết lệnh nổ (chia lúc đó là
+  dồn cả hũ cho ví thật); lần đóng ván kế huỷ lệnh, admin đặt lại. Cổng không có tên khách nào thì hũ góp và nổ theo người thật như thường.
 - Tiền: suất người thật trả bằng một giao dịch `JackpotPop` (RK 24) từ `HouseCapital`, **trước** giao dịch quyết toán ván (§6 ở đó).
 - Người cược đúng cửa nổ thắng cả tiền ván theo bảng trả (4 bi, ×5 gồm vốn, thêm X2 nếu có) lẫn suất hũ.
 - Dây: `iJp`, `tfjpA`, `tJpV` ở `6006` (mục 6.6); `6011` (mục 6.8); dòng bảng hũ sảnh (mục 11).
 - CSV:4 có chữ "Chúc mừng các đại gia thắng siêu hũ Bát Môn {0}" nhưng không dòng mã nào dùng [ĐO: `grep jackpotWinnersFound`] ⇒
   không gửi gì thêm.
+
+### 8.5 Người chơi ảo và chat ảo (chủ chốt 26/12: "bật")
+
+Chỉ để hiển thị: khách ảo không có ví, không dòng cược, không bút toán. Cần gạt của admin (đặt kết quả, auto thua) và số liệu nhà cái chỉ
+tính tiền thật.
+- **Ai**: tên đám đông (`identity.player` loại 3) mà `CrowdNames` chia cho game 601: 600 khách lúc đông nhất, mỗi người ở 15 phút, lên xuống
+  theo giờ trong ngày. Danh sách giữ nguyên trong một ván. Tiền hiện ở `6016` do mã suy từ id người đó (200 nghìn tới 2 tỷ, đa số ít tiền),
+  trôi chậm trong 10 %, trừ tiền đã đặt trong ván và cộng tiền về khi ván trả.
+- **Đặt**: 85 % khách đặt mỗi ván, 1–3 cửa, bằng đúng phỉnh của bàn (EGC:41), rải trong 90 % đầu giờ cược; mỗi ván có hai ba cửa đông hơn.
+  Kế hoạch gieo từ mã ván và id khách ⇒ mọi host ra cùng một bàn, và **không nhìn** kết quả, ô X2 hay cược của ai.
+- **Chat**: câu tự ghép kiểu gõ thật (không dùng câu nhanh có sẵn của client), khoảng 12 câu mỗi phút, nói theo cầu, hũ, X2, thắng thua của
+  chính khách đó; không lặp câu trong 60 câu gần nhất. Không nói gì về kết quả trước khi bánh dừng (11 s sau quyết toán), về X2 trước khi
+  đóng cược (mục 7). Chỉ host đang giữ lease nói.
+- **Hũ**: tổng tiền khách ảo lúc đóng góp vào hũ như tiền thật. Bàn đầy hiện khoảng 130 triệu một ván ⇒ hũ lên khoảng 1–2 tỷ một ngày.
+- **Chỉnh**: dòng 601 ở trang admin "Bot & bàn ảo" (V985): số khách, thời gian ở, % đặt, nhịp chat, đua top. Công tắc cứng
+  `BatMon:Bots:Enabled` (compose); tắt thì bàn chỉ còn người thật.
 
 ## 9. Số dư
 
@@ -396,8 +419,10 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
     12 khung vào atlas 3.26 của hai client. Khi bản đó phát hành, server gửi nguyên văn ô thật `vgmn_99`; phần server đó do làn client
     làm. Làn này không sửa bản sao sảnh. Câu 9.
 
-**Nhãn hũ trên ô sảnh**: JCM không ánh xạ `vgmn_99` (`gameIdMapping`, JCM:8) và profile không gửi `jackpotConfig` [ĐO: `grep` backend
-rỗng] ⇒ ô hiện `jackPotDefault` tĩnh. Câu 10.
+**Nhãn hũ trên ô sảnh** (chủ chốt 26/12, thay câu 10): bảng nhãn gốc của client không có `vgmn_99` (`gameIdMapping`, JCM:8). Profile gửi
+`jackpotConfig` = nguyên bảng gốc của client và thêm `vgmn_99` → 99 (`Dialects/SimmsJson/Lobby/jackpotConfig.json`). Client gộp **nông**
+(`getJackpotConfig`, JCM:171-175) nên cả `gameIdMapping` lẫn `jackpots` phải gửi đủ, thiếu game nào thì game đó mất nhãn; `sorts` không gửi.
+Số lấy từ dòng `{gid: 99, …}` của khung `10000` dưới đây. Kiểm trên client Hitclub thật: `e2e/genb-batmon-flow.mjs`.
 
 **Bảng hũ sảnh** (khung `10000`, `{gid, b, aid, J}`): Hitclub có dòng `{gameIdJackpot: "99", mucCuoc: ""}` (`hitclub.capturedLobby.json`
 `mucCuocJackpots`); JCT:39-47 khớp `gid.toString() == "99"` và `mucCuoc ""` khớp mọi `b` ⇒ hũ bật thì thêm dòng `{gid: 99, b: 0, aid: 1,
@@ -463,10 +488,10 @@ Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát M�
 5. **`6010` trả bằng một khung `6002`** (đủ 8 cửa, cộng dồn), không gửi khung `6010` (mục 6.2)? — **Lead: có**, theo client.
 6. **`wm` gồm vốn và gồm suất hũ** (mục 6.6); lịch sử cược không gồm suất hũ (mục 10)? — **Lead: có**, theo client.
 7. **Không đuổi khỏi bàn**: không bao giờ gửi `6021` (mục 6.11)? — **Lead: đồng ý.**
-8. **Không bàn ảo, không bot chat**? — **Lead: đồng ý.**
+8. **Không bàn ảo, không bot chat**? — Lead 17/12: đồng ý. **Chủ 26/12: bật cả hai** (mục 8.5).
 9. **Ô sảnh Go88**: vá V-BM-3? — **Lead: không.** Khung `batmon` vào gói client X; làn client gửi ô thật khi bản đó phát hành; làn này chỉ
    thêm dòng `10000` `{gid: 99, b: 0, aid: 1, J}` (mục 11).
-10. **Nhãn hũ trên ô sảnh**: để tĩnh? — **Lead: tĩnh.**
+10. **Nhãn hũ trên ô sảnh**: để tĩnh? — Lead 17/12: tĩnh. **26/12: số thật** (mục 11).
 11. **Vá client** V-BM-2 (`jpl` rỗng treo 20 s)? — **Lead: vào gói client X.** Đặc tả ở `VA-CLIENT.md` hai cổng, đã gửi lead 17/12.
 12. **Mức cược**: tối thiểu 1.000, trần 100 tr mỗi cửa mỗi người mỗi ván? — **Lead: đồng ý.**
 13. **AK 77 `BatMonRoundEscrow`, RK 39 `BatMonRound`**? — **Lead: còn trống trên main** (cuối là AK 76, RK 38); lead kiểm lại lúc gộp.

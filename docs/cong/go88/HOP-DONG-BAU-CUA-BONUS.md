@@ -406,8 +406,8 @@ Như Tài Xỉu (`HOP-DONG-TAI-XIU.md` §5): server đẩy `[5,{cmd:317, As:{vip
 ## 11. Mã thương hiệu và ô sảnh
 
 **Mã thương hiệu** (câu 3). `getBrandCodeConfig() = getConfig("app_info").brandCode` (RAI:2-7). `getConfig` trả `null` khi profile
-không có khoá (GCM:443-445). Profile của ta không gửi `app_info` [ĐỌC: `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`
-không có khoá này] ⇒ **TypeError** ngay lúc vào game [SUY, chưa chạy]:
+không có khoá (GCM:443-445). Profile của ta lúc đó không gửi `app_info` (từ 26/12 gửi `app_info.brandCode` = `bc114102`, nhóm G0:
+`backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`) ⇒ **TypeError** ngay lúc vào game [SUY, chưa chạy]:
 - `setPlayerInfo` ở `onLoad` (BCC:116, 467-469);
 - danh sách phỉnh (BCF:14-17), chat (BCH:42-44), phỉnh và nút phỉnh (bundle `T013/BauCuaBonusChipItem.ts:24`,
   `T010/BauCuaBonusChipSelectorItem.ts:16`).
