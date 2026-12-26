@@ -78,7 +78,7 @@ public static class PlinkoRules
 
         var (steps, source) = Lay(random, balls, levers);
         var threshold = LuckyWheel.BarThreshold(balls);
-        var falls = Fill(random, stake, steps, threshold);
+        var falls = Fill(random, stake, steps);
 
         // The bar truly counts: the wheel comes when the spin's middle-bin balls reach the bar's mark, and never otherwise.
         // An auto-lost spin takes no wheel, whatever its balls did.
@@ -166,13 +166,36 @@ public static class PlinkoRules
     /// Bonus bar. Only a ball in the middle bin charges the bar, and the first <paramref name="threshold"/> of them fill it
     /// exactly — the last one takes the remainder, so the parts add up to a whole bar to the last part in a billion.
     /// </summary>
-    private static BallFall[] Fill(IRandomSource random, long stake, int[] steps, int threshold)
+    private static BallFall[] Fill(IRandomSource random, long stake, int[] steps)
     {
-        const int FullBar = 1_000_000_000;
-        var share = FullBar / threshold;
-        var falls = new BallFall[steps.Length];
-        var middle = 0;
+        var points = new int[steps.Length];
         for (var index = 0; index < steps.Length; index++)
+        {
+            points[index] = random.NextBelow(PayRates.Scale) < Meter.HitBp ? Meter.PointsPerHit : 0;
+        }
+
+        return Falls(stake, steps, points);
+    }
+
+    /// <summary>
+    /// A spin's balls, whole, from the bins they fell in and the points they carried: what each pays and its share of the Spin
+    /// Bonus bar. Nothing here is drawn, so a spin read back from its row is the spin that was played.
+    /// </summary>
+    public static BallFall[] Falls(long stake, IReadOnlyList<int> steps, IReadOnlyList<int> points)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(points);
+        if (points.Count != steps.Count)
+        {
+            throw new ArgumentException($"A spin of {steps.Count} balls carried {points.Count} ball's points.", nameof(points));
+        }
+
+        const int FullBar = 1_000_000_000;
+        var threshold = LuckyWheel.BarThreshold(steps.Count);
+        var share = FullBar / threshold;
+        var falls = new BallFall[steps.Count];
+        var middle = 0;
+        for (var index = 0; index < steps.Count; index++)
         {
             var step = steps[index];
             var charge = 0;
@@ -182,8 +205,7 @@ public static class PlinkoRules
                 charge = middle < threshold ? share : middle == threshold ? FullBar - ((threshold - 1) * share) : 0;
             }
 
-            var points = random.NextBelow(PayRates.Scale) < Meter.HitBp ? Meter.PointsPerHit : 0;
-            falls[index] = new BallFall(step, Board.Pay(step, stake), points, charge);
+            falls[index] = new BallFall(step, Board.Pay(step, stake), points[index], charge);
         }
 
         return falls;

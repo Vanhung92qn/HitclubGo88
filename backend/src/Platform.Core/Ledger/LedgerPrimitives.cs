@@ -89,6 +89,12 @@ public enum AccountKind : short
     TamHoaRoundEscrow = 78,
     /// <summary>A Hắc Hồng round's escrow (gid 610, a family of its own: the Hitclub and Go88 vgmn_88): owned by its <c>game.hachong_round.id</c> (V920). Holds the round's bets until it settles or is voided (the lead, 2026-12-27; 79–81 are batch four's other lanes').</summary>
     HacHongRoundEscrow = 82,
+    /// <summary>
+    /// A Plinko jackpot (gid 608, a family of its own: the Hitclub and Go88 vgs_270): owned by its <c>game.plinko_pool.id</c>
+    /// (V890), one pool per bet level, as the client shows one for each (<c>Js[{b,J}]</c>). A pop pays all of it and the house
+    /// brings it back to its seed in the same transaction.
+    /// </summary>
+    PlinkoJackpot = 80,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -311,6 +317,13 @@ public static class LedgerReferenceKind
     /// A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short PromoBudgetMove = 42;
+
+    /// <summary>
+    /// One Plinko payout (<c>game.plinko_spin.id</c>, V890): a paid spin with its balls, its lucky wheel and the mini game that
+    /// wheel opened, or the mini game a won "Thử Vận May" opened, which bets nothing. One <see cref="TransactionKind.Settle"/>,
+    /// keyed <c>pk:spin:&lt;request&gt;</c> or <c>pk:try:&lt;request&gt;</c>.
+    /// </summary>
+    public const short PlinkoSpin = 48;
 }
 
 public static class MoneyLimits

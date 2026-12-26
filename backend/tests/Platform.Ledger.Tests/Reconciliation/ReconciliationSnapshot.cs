@@ -142,6 +142,12 @@ HacHongPoppedRoundShowsItsSuitsStraightFlush
 HacHongRoundOfTheDrawKeepsItsCommitment
 HacHongGameKeepsItsSchedule
 HacHongRoundGotWhatItsCardsSay
+PlinkoSpinMovedWhatItSays
+PlinkoJackpotHoldsWhatItsSpinsLeft
+PlinkoJackpotMovesOnlyWithASpin
+PlinkoJackpotHoldsItsSeed
+PlinkoTryOpenedWhatItWon
+PlinkoSpinWonWhatItsBallsPay
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -354,6 +360,12 @@ a07921d6995d WITH recent AS (SELECT r.id
 311bf64b08d8 WITH recent AS (SELECT r.id
 e56f2eae4b15 SELECT r.id,
 89b5d2e5ad70 SELECT r.id, r.result, p.player_id, coalesce(p.returned, -1)
+523315604c5d SELECT v.id,
+de3a825e346d SELECT p.id,
+66268d9eccdc SELECT a.owner_id,
+5abcf9c3f656 SELECT v.subject, v.detail, count(*) OVER ()
+22f02e127c8c SELECT v.subject, v.detail, count(*) OVER ()
+b4bc1e05d9ce SELECT s.id, s.kind, s.stake, s.balls, s.steps, s.wheel_bp, s.mini, s.bins_won, s.wheel_wo
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -553,6 +565,12 @@ NoCardRoundOutlivesItsHost operational
 NoQuarantinedCardRound operational
 NoRoundTransactionOutlivesItsRound books
 OutboxLagWithinThreshold operational
+PlinkoJackpotHoldsItsSeed books
+PlinkoJackpotHoldsWhatItsSpinsLeft books
+PlinkoJackpotMovesOnlyWithASpin books
+PlinkoSpinMovedWhatItSays books
+PlinkoSpinWonWhatItsBallsPay books
+PlinkoTryOpenedWhatItWon books
 PromoBudgetMovedAsItsMoveSays books
 PromoBudgetMovesOnlyByQuestsAndMoves books
 QuestRewardPaidAsItsClaimSays books

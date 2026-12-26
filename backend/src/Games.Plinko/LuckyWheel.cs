@@ -102,6 +102,20 @@ public static class LuckyWheel
         throw new InvalidOperationException("A roll fell through Plinko's lucky wheel.");
     }
 
+    /// <summary>The slice a rate names, for a spin read back from its row. Throws when the wheel has no such slice.</summary>
+    public static WheelSlice SliceOf(int payBp, bool mainGame)
+    {
+        foreach (var slice in mainGame ? MainGame : MiniGame)
+        {
+            if (slice.PayBp == payBp)
+            {
+                return slice;
+            }
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(payBp), payBp, "Plinko's lucky wheel has no slice at that rate.");
+    }
+
     /// <summary>What a slice pays on a bet of <paramref name="stake"/> on one ball; nothing for BONUS.</summary>
     public static long Pay(WheelSlice slice, long stake) => slice.PayBp == BonusBp ? 0 : PayRates.Pay(stake, slice.PayBp);
 

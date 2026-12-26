@@ -126,6 +126,30 @@ public static class Board
         throw new InvalidOperationException($"A roll of {random} fell through Plinko's board.");
     }
 
+    /// <summary>
+    /// Where one ball falls when it may not fall in the middle: the same board without its middle bin. Used only to keep a mini
+    /// game from paying nothing at all (<see cref="MiniGameRules"/>) — a visit that moved no money would have no ledger
+    /// transaction to live in.
+    /// </summary>
+    public static int DropOutside(IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        var roll = random.NextBelow(WeightTotal - WeightOf(Middle));
+        for (var step = Middle + 1; step < Steps; step++)
+        {
+            var weight = WeightOf(step);
+            if (roll < weight)
+            {
+                return step;
+            }
+
+            roll -= weight;
+        }
+
+        // Unreachable: the static constructor proved the weights add up to WeightTotal.
+        throw new InvalidOperationException("A roll fell through Plinko's board outside its middle bin.");
+    }
+
     private static int Guarded(int step) =>
         step is >= Middle and < Steps ? step : throw new ArgumentOutOfRangeException(nameof(step), step, $"A Plinko bin is {Middle} to {Steps - 1} steps from the middle.");
 }

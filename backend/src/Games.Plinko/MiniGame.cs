@@ -147,7 +147,7 @@ public static class MiniGameRules
             levels.Add(new MiniGameLevel(
                 level,
                 balls,
-                DrawFalls(random, stake, balls, chargesBar: wheel is not null),
+                DrawFalls(random, stake, balls, chargesBar: wheel is not null, mustPay: level == 0),
                 wheel,
                 wheel is { } slice ? LuckyWheel.Pay(slice, stake) : 0,
                 Jackpot: jackpot && level == counts.Count - 1));
@@ -161,13 +161,45 @@ public static class MiniGameRules
     /// level has won a wheel, four of the balls charge the Spin Bonus bar a quarter each, so the bar is full as the wheel appears.
     /// Neither is money: the level's wheel was drawn with the level.
     /// </summary>
-    private static BallFall[] DrawFalls(IRandomSource random, long stake, int balls, bool chargesBar)
+    private static BallFall[] DrawFalls(IRandomSource random, long stake, int balls, bool chargesBar, bool mustPay)
     {
+        var steps = new int[balls];
+        var middle = 0;
+        for (var index = 0; index < balls; index++)
+        {
+            steps[index] = Board.Drop(random);
+            middle += steps[index] == Board.Middle ? 1 : 0;
+        }
+
+        // A visit that paid nothing at all would move no money, and so would have no ledger transaction to be written in
+        // (ledger.assert_transaction_has_entries). Twenty balls all in the middle bin is one draw in 10^13, and this is what keeps
+        // it from ever being the one that cannot be recorded: the last ball of the first level falls outside the middle.
+        if (mustPay && middle == balls)
+        {
+            steps[^1] = Board.DropOutside(random);
+        }
+
+        return Falls(stake, steps, chargesBar);
+    }
+
+    /// <summary>
+    /// A level's balls, whole, from the bins they fell in: what each pays, the point one in four carries and its share of the
+    /// Spin Bonus bar. Nothing here is drawn, so a level read back from its row is the level that was played.
+    /// </summary>
+    public static BallFall[] Falls(long stake, IReadOnlyList<int> steps, bool chargesBar)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        var balls = steps.Count;
+        if (balls < BarChargeBalls)
+        {
+            throw new ArgumentException($"A Plinko mini game level of {balls} balls cannot charge the bar in {BarChargeBalls}.", nameof(steps));
+        }
+
         var falls = new BallFall[balls];
         var charge = chargesBar ? 1_000_000_000 / BarChargeBalls : 0;
         for (var index = 0; index < balls; index++)
         {
-            var step = Board.Drop(random);
+            var step = steps[index];
             var chargesHere = chargesBar && index % (balls / BarChargeBalls) == 0 && index / (balls / BarChargeBalls) < BarChargeBalls;
             falls[index] = new BallFall(step, Board.Pay(step, stake), index % PointBallInEvery == 0 ? 1 : 0, chargesHere ? charge : 0);
         }

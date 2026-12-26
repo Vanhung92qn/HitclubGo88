@@ -781,6 +781,33 @@ public readonly record struct ReconciliationCheck
     /// <summary>A Bắn Cá item of the golden god only at a desk of a room of the gods, Hải Thần's room 4 (docs/THIET-KE-BAN-CA.md §2.9, V605).</summary>
     public static readonly ReconciliationCheck BanCaGodItemOfItsRoom = new(nameof(BanCaGodItemOfItsRoom));
 
+    // Plinko 608 (docs/cong/go88/HOP-DONG-PLINKO.md §8): a spin writes its row and its one ledger transaction together, so each is
+    // the other's check, and the "Thử Vận May" meter is spent by the tries alone.
+
+    /// <summary>
+    /// A Plinko spin moved exactly what its row says on each of the three accounts: the player's main, the jackpot of its bet level and the
+    /// house's capital. A spin with no transaction at all is one that says it moved money and did not.
+    /// </summary>
+    public static readonly ReconciliationCheck PlinkoSpinMovedWhatItSays = new(nameof(PlinkoSpinMovedWhatItSays));
+
+    /// <summary>What a Plinko spin's row says it won is what its bins, its lucky wheel and its mini game pay at its bet level, by the game's own rules.</summary>
+    public static readonly ReconciliationCheck PlinkoSpinWonWhatItsBallsPay = new(nameof(PlinkoSpinWonWhatItsBallsPay));
+
+    /// <summary>A Plinko jackpot holds what its spins left in it, the compacted ones' by what the compactions recorded.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotHoldsWhatItsSpinsLeft = new(nameof(PlinkoJackpotHoldsWhatItsSpinsLeft));
+
+    /// <summary>Only a Plinko spin moves a Plinko jackpot: a transaction of its account naming anything else came through some other door.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotMovesOnlyWithASpin = new(nameof(PlinkoJackpotMovesOnlyWithASpin));
+
+    /// <summary>What a player sees is what a pop pays: a Plinko jackpot that has had its first spin holds its seed at the least, and a pop left it at exactly its seed.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotHoldsItsSeed = new(nameof(PlinkoJackpotHoldsItsSeed));
+
+    /// <summary>
+    /// A Plinko "Thử Vận May" won exactly when it opened a mini game, and the mini game it opened bet nothing, dropped no balls of its own
+    /// and belongs to the player and bet level that pressed.
+    /// </summary>
+    public static readonly ReconciliationCheck PlinkoTryOpenedWhatItWon = new(nameof(PlinkoTryOpenedWhatItWon));
+
     // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
 
     /// <summary>A live round of ours settled or refunded has emptied its escrow.</summary>
