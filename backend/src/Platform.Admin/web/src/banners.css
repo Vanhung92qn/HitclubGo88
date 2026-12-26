@@ -1,6 +1,7 @@
-/* "Banner & CSKH" (Banners.tsx; V530, V531) — in the manner of the news page (newsmail.css): the system's own
-   surfaces in all three themes, a gold accent, each banner drawn in the lobby's own frame (258 × 423, the picture stretched to it as the
-   client does), motion only where it serves, none when the machine asks for less. A bundled stylesheet: the admin CSP has no
+/* "Banner sảnh" (Banners.tsx; V530, V831) — in the manner of the news page (newsmail.css): the system's own surfaces in all three
+   themes, a gold accent, every banner drawn in the generation-B lobby's own frame (254 × 397, the picture stretched to it as the client
+   does), and a stage that runs the lobby's carousel at its own 7 s. Motion only where it serves, none when the machine asks for less; laid
+   out from 390 px up, inputs at 16 px so Safari does not zoom, every tap target 44 px. A bundled stylesheet: the admin CSP has no
    'unsafe-inline'. Classes all bn-prefixed: the SPA's CSS is global. */
 
 .bn {
@@ -60,15 +61,16 @@
 .bn-field { display: flex; flex-direction: column; gap: .35rem; font-size: .84rem; min-width: 0; }
 .bn-field > span { font-weight: 650; color: var(--text); }
 .bn-field input, .bn-field select {
-  font: inherit; font-size: .9rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: .55rem .75rem; min-height: 44px; min-width: 0; transition: border-color .2s, box-shadow .2s;
+  /* 16 px, never less: Safari on the iPhone zooms the page into any field under it. */
+  font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .55rem .75rem; min-height: 44px; min-width: 0; touch-action: manipulation; transition: border-color .2s, box-shadow .2s;
 }
 .bn-field input:focus, .bn-field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .18); }
 .bn-file { font: inherit; font-size: .84rem; color: var(--text-muted); }
 
-/* ---------- the lobby's frame: the picture stretched to 258 × 423, as the client draws it ---------- */
+/* ---------- the lobby's frame: the picture stretched to 254 × 397, as the client draws it ---------- */
 .bn-frame {
-  position: relative; display: grid; place-items: center; flex: none; width: 172px; aspect-ratio: 258 / 423; overflow: hidden;
+  position: relative; display: grid; place-items: center; flex: none; width: 172px; aspect-ratio: 254 / 397; overflow: hidden;
   border-radius: 14px; border: 2px dashed var(--border); background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--bg) 0 50%) 0 0 / 16px 16px;
   color: var(--text-muted); font-size: .74rem; font-weight: 700; text-align: center;
 }
@@ -78,6 +80,34 @@
 .bn-frame > span { position: relative; padding: .5rem; }
 .bn-frame.small { width: 116px; border-radius: 10px; }
 
+/* ---------- the stage: the lobby's carousel, running ---------- */
+.bn-stage { gap: .9rem; }
+.bn-stage .bn-ctitle { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.bn-phone { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.bn-phone-frame {
+  position: relative; width: min(254px, 72vw); aspect-ratio: 254 / 397; overflow: hidden; border-radius: 16px;
+  border: 1px solid rgba(var(--bn-gold-rgb), .45); background: var(--bg);
+  box-shadow: 0 18px 40px -22px rgba(var(--bn-gold-rgb), .9), inset 0 0 0 1px rgba(255, 255, 255, .04);
+}
+.bn-track { display: flex; width: 100%; height: 100%; will-change: transform; transition: transform 1s var(--expo); }
+.bn-slide { flex: 0 0 100%; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+.bn-phone-void { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; width: 100%; height: 100%;
+  padding: 1.2rem; text-align: center; color: var(--text-muted); font-size: .78rem; font-weight: 650; }
+.bn-phone-void .ic { width: 1.8rem; height: 1.8rem; color: var(--bn-gold); }
+.bn-dots { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+.bn-dot { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation;
+  display: grid; place-items: center; }
+.bn-dot::after { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--border); transition: background-color .3s, transform .3s var(--expo); }
+.bn-dot.on::after { background: var(--bn-gold); transform: scale(1.5); }
+.bn-dot:focus-visible { outline: 2px solid var(--ring); outline-offset: -8px; border-radius: 50%; }
+.bn-stage-foot { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; font-size: .78rem; color: var(--text-muted); }
+.bn-stage-foot strong { color: var(--bn-gold); font-variant-numeric: tabular-nums; }
+
+.bn-alarm { margin: 0; display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem; border-radius: var(--radius); font-size: .84rem;
+  color: var(--warning); background: rgba(var(--warning-rgb), .1); border: 1px solid rgba(var(--warning-rgb), .35); }
+.bn-alarm .ic { width: 1.1rem; height: 1.1rem; flex: none; }
+.bn-alarm strong { color: var(--text); }
+
 .bn-add { display: flex; gap: 1rem; align-items: flex-start; }
 .bn-add-side { display: flex; flex-direction: column; gap: .7rem; min-width: 0; flex: 1; }
 
@@ -86,7 +116,6 @@
   background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border-soft); }
 .bn-tag.warn { color: var(--warning); background: rgba(var(--warning-rgb), .12); border-color: rgba(var(--warning-rgb), .35); }
 .bn-tag.bad { color: var(--danger); background: rgba(var(--danger-rgb), .1); border-color: rgba(var(--danger-rgb), .35); }
-.bn-tag.gold { color: var(--bn-gold); background: rgba(var(--bn-gold-rgb), .12); border-color: rgba(var(--bn-gold-rgb), .45); }
 
 /* ---------- the list ---------- */
 .bn-wide { grid-column: 1 / -1; }
@@ -105,7 +134,8 @@
 .bn-state.on { color: var(--success); background: rgba(var(--success-rgb), .14); }
 .bn-state.wait { color: var(--warning); background: rgba(var(--warning-rgb), .14); }
 .bn-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
-.bn-form > .bn-hint { grid-column: 1 / -1; }
+.bn-form > .bn-hint, .bn-form > .bn-where { grid-column: 1 / -1; }
+.bn-where { margin: 0; font-size: .78rem; line-height: 1.5; color: var(--text-muted); padding-left: .7rem; border-left: 2px solid rgba(var(--bn-gold-rgb), .5); }
 .bn-window { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .bn-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 
@@ -147,7 +177,9 @@
 .bn-switch:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .bn-spin { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: bn-spin .7s linear infinite; }
 
-.bn-toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border-radius: var(--radius);
+.bn-primary, .bn-ghost, .bn-icon-btn, .bn-switch { touch-action: manipulation; }
+
+.bn-toast { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 60; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border-radius: var(--radius);
   font-size: .86rem; font-weight: 650; background: var(--surface); border: 1px solid var(--border-soft); box-shadow: var(--shadow-2);
   animation: bn-rise .35s var(--expo) both; }
 .bn-toast.ok { border-color: rgba(var(--success-rgb), .5); color: var(--success); }
@@ -162,7 +194,13 @@
 @media (max-width: 560px) {
   .bn-add, .bn-row { flex-direction: column; align-items: stretch; }
   .bn-row-pic { width: auto; }
-  .bn-form, .bn-window, .bn-kpis { grid-template-columns: minmax(0, 1fr); }
+  .bn-form, .bn-window { grid-template-columns: minmax(0, 1fr); }
+  .bn-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+  .bn-kpi { padding: .55rem .5rem; }
+  .bn-kpi strong { font-size: 1.1rem; }
+  .bn-kpi span { font-size: .66rem; }
+  .bn-primary { align-self: stretch; }
+  .bn-row-actions .bn-primary.small { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bn *, .bn *::before, .bn *::after { animation: none !important; transition: none !important; }

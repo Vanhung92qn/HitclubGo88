@@ -25,10 +25,10 @@ public sealed record BannerPicture(BannerImageType Type, int Width, int Height)
 /// table's CHECKs say the same of the size and the magic bytes; the sides are read here only.
 /// </summary>
 /// <remarks>
-/// The lobby draws a banner in a 258 × 423 frame whose sprite is CUSTOM-sized (lobby/data/game.prefab: the "banner" node's UITransform,
-/// Sprite _sizeMode 0): any picture is STRETCHED to it. A picture off <see cref="FrameWidth"/>:<see cref="FrameHeight"/> by more than
-/// <see cref="FramePercent"/> % is still taken (the owner, Q2), the page warns; <see cref="SuggestedWidth"/> × <see cref="SuggestedHeight"/>
-/// is the frame at twice its points. Every phone that opens the lobby downloads every banner once: past <see cref="HeavyBytes"/> the page warns.
+/// The lobby draws a banner in a frame whose sprite is CUSTOM-sized (Sprite _sizeMode 0): any picture is STRETCHED to it. A picture off
+/// <see cref="FrameWidth"/>:<see cref="FrameHeight"/> by more than <see cref="FramePercent"/> % is still taken (the owner, Q2), the page
+/// warns; <see cref="SuggestedWidth"/> × <see cref="SuggestedHeight"/> is the frame at twice its points. Every phone that opens the lobby
+/// downloads every banner once: past <see cref="HeavyBytes"/> the page warns.
 /// </remarks>
 public static class BannerImages
 {
@@ -43,15 +43,19 @@ public static class BannerImages
 
     public const int MostSide = 2048;
 
-    /// <summary>The lobby's banner frame, in points.</summary>
-    public const int FrameWidth = 258;
+    /// <summary>
+    /// The lobby's banner frame, in points: the generation-B clients' (V831) — the five <c>page_N</c> nodes of their lobby prefab's Banner
+    /// node (<c>_frompack/NewLobby.prefab</c>), 253 × 399 in Hitclub and 254 × 396 in Go88, so this one frame is within
+    /// <see cref="FramePercent"/> % of both. Sunwin's lobby, whose banners this line does not serve, draws 258 × 423.
+    /// </summary>
+    public const int FrameWidth = 254;
 
-    public const int FrameHeight = 423;
+    public const int FrameHeight = 397;
 
     /// <summary>The size the page suggests: the frame at twice its points.</summary>
-    public const int SuggestedWidth = 516;
+    public const int SuggestedWidth = 508;
 
-    public const int SuggestedHeight = 846;
+    public const int SuggestedHeight = 794;
 
     /// <summary>How far the picture's proportions may stray from the frame's before the page warns, in percent.</summary>
     public const int FramePercent = 3;

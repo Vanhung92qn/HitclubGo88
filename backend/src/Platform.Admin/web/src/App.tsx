@@ -314,7 +314,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'coins', icon: 'coins', label: 'Cộng / trừ tiền', group: 'Quản lý' },
   { view: 'giftcode', icon: 'key', label: 'Giftcode', group: 'Quản lý' },
   { view: 'newsmail', icon: 'bell', label: 'Tin tức & Thư', group: 'Quản lý' },
-  { view: 'banners', icon: 'image', label: 'Banner & CSKH', group: 'Quản lý' },
+  { view: 'banners', icon: 'image', label: 'Banner sảnh', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   // The games' own sections (Game bài, Slot, Bắn Cá), from their blocks (gamePages.tsx).
   ...GAME_BLOCKS.flatMap((block) =>

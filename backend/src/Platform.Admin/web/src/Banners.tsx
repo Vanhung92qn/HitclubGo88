@@ -1,32 +1,143 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
-import type { AdminGame, LobbyBanner, LobbyBannerBoard, LobbyBannerRules } from './api'
+import type { LobbyBanner, LobbyBannerBoard, LobbyBannerRules } from './api'
 import './banners.css'
 
-// "Banner & CSKH" (V530, V531; the owner 2026-11-27): the lobby's banners and the live-chat button's links, changed here with no client
-// build. A banner is uploaded OFF, set, then turned on; the lobby reads the list at each login. Every player-facing word is the client's
-// own — this page adds none.
+// "Banner sảnh" (V530, V831; the owner 2026-12-26, ticket 01 of batch 4): the banners the Hitclub and Go88 lobby shows, changed here with no
+// client build. A banner is uploaded OFF, given what a tap does, then turned on. The clients read the profile once, as the page loads, so a
+// change reaches a player at their next load. Every player-facing word below is the client's own — this page adds none.
+//
+// The live-chat links of V531 are not here: for these two portals the lead's "Mùa & link sảnh" page holds them (the endpoint stays for
+// Sunwin's line, which no portal of this repo serves).
 
-const ACTIONS: { value: number; label: string }[] = [
-  { value: 0, label: 'Không làm gì' },
-  { value: 1, label: 'Mở link' },
-  { value: 2, label: 'Mở game' },
-  { value: 3, label: 'Mở nạp tiền' },
-  { value: 4, label: 'Mở rút tiền' },
-  { value: 5, label: 'Mở kích hoạt số điện thoại' },
+// What a tap does, as game.lobby_banner.tap stores it (Platform.Infrastructure.Lobby.BannerTap). `where` is where the player lands, in the
+// client's own words; `arg` names the field the tap needs.
+type TapArg = 'none' | 'link' | 'tile' | 'setting'
+
+const TAPS: { value: number; label: string; where: string; arg: TapArg }[] = [
+  { value: 0, label: 'Không làm gì', where: 'Bấm vào banner không mở gì cả.', arg: 'none' },
+  { value: 1, label: 'Mở link ngoài', where: 'Rời trang game sang địa chỉ đã đặt. Chỉ lệnh này mới bấm được khi chưa đăng nhập.', arg: 'link' },
+  { value: 2, label: 'Mở game ở sảnh', where: 'Vào thẳng game, như bấm ô game đó ở sảnh.', arg: 'tile' },
+  { value: 3, label: 'Mở nạp tiền', where: 'Popup Nạp, ở tab mặc định của client.', arg: 'none' },
+  { value: 4, label: 'Mở thông tin tài khoản', where: 'Popup thông tin người chơi, tab đầu.', arg: 'none' },
+  { value: 5, label: 'Mở hộp thư', where: 'Hộp thư sau nút chuông trên cùng.', arg: 'none' },
+  { value: 6, label: 'Mở lịch sử cược', where: 'Bảng lịch sử cược.', arg: 'none' },
+  { value: 7, label: 'Mở sảnh hũ', where: 'Danh sách hũ ở menu sảnh.', arg: 'none' },
+  { value: 8, label: 'Mở két sắt', where: 'Popup Két sắt.', arg: 'none' },
+  { value: 9, label: 'Mở đua top Tài Xỉu', where: 'Vào Tài Xỉu và mở bảng đua top của nó.', arg: 'none' },
+  { value: 10, label: 'Mở sự kiện', where: 'Bảng sự kiện (tab thứ ba của popup nhiệm vụ).', arg: 'none' },
+  { value: 11, label: 'Mở nhiệm vụ hằng ngày', where: 'Nhiệm vụ hằng ngày. Client chỉ mở cho người có số dư ≤ mốc VIP (1.000.000).', arg: 'none' },
+  { value: 12, label: 'Mở nhiệm vụ chung', where: 'Nhiệm vụ chung. Cũng chỉ mở cho người có số dư ≤ mốc VIP.', arg: 'none' },
+  { value: 13, label: 'Mở kích hoạt số điện thoại', where: 'Popup kích hoạt số điện thoại.', arg: 'none' },
+  { value: 14, label: 'Mở menu hỗ trợ', where: 'Menu ba gạch trên cùng (CSKH, hotline…).', arg: 'none' },
+  { value: 15, label: 'Mở trang cá nhân', where: 'Popup sau nút avatar.', arg: 'none' },
+  { value: 16, label: 'Mở popup tải app', where: 'Popup "Tải app" trong game.', arg: 'none' },
+  { value: 17, label: 'Mở cài đặt', where: 'Popup Cài đặt, cuộn tới đúng mục đã chọn.', arg: 'setting' },
 ]
 
-// gid -> name for the games a banner may open (the lobby's full-screen icons).
-const NAMES: Record<number, string> = {
-  1: 'Tiến Lên Miền Nam', 2: 'Sâm Lốc', 4: 'Mậu Binh', 5: 'Liêng', 6: 'Poker', 7: 'Xì Tố', 8: 'Phỏm',
-  302: 'Lô Đề',
-  313: 'Volta', 320: 'Rồng Hổ Live', 321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live',
-  323: 'Bầu Cua Live', 324: 'Baccarat Live', 327: 'Tài Xỉu Jackpot', 328: 'Baccarat Long Bảo',
-  400: 'Bắn Cá', 407: 'Sicbo', 415: 'Keno', 420: 'Baccarat Kim Tài', 422: 'Xì Dách Hoàng Gia',
-  426: 'Poker AOF', 427: 'Roulette', 435: 'Roulette Live', 506: 'Aviator', 507: 'Rồng Hổ',
+const tapOf = (value: number): (typeof TAPS)[number] | undefined => TAPS.find((t) => t.value === value)
+
+// The settings popup's keys (PopupSetting.ts:27-32), in the client's own labels.
+const SETTINGS: Record<string, string> = {
+  passcode: 'Mã bảo vệ (passcode)',
+  autoReady: 'Tự động sẵn sàng',
+  trustDevice: 'Thiết bị tin cậy',
+  blockPublicChat: 'Chặn chat bàn chung',
+  newSortMauBinh: 'Xếp bài mới (Mậu Binh)',
+  blockLoginWeb: 'Chặn đăng nhập web',
 }
+
+// The lobby tiles a tap may open, by the id both clients use, grouped as the dropdown shows them. An id the server offers and this table
+// does not name is offered by its id alone.
+const TILES: { group: string; items: Record<string, string> }[] = [
+  {
+    group: 'Game bài · game bàn',
+    items: {
+      vgcg_11: 'Tiến Lên Miền Nam',
+      vgcg_1: 'Tiến Lên Đếm Lá',
+      vgcg_2: 'Sâm Lốc',
+      vgcg_4: 'Mậu Binh',
+      vgcg_5: 'Liêng',
+      vgcg_6: 'Poker',
+      vgcg_7: 'Xì Tố',
+      vgcg_8: 'Phỏm',
+      vgcg_9: 'Xóc Đĩa',
+      vgcg_14: 'Bầu Cua',
+      vgcg_15: 'Cào Rùa',
+      vgcg_18: 'Catte',
+      ktc_7994: 'Xì Dách',
+    },
+  },
+  {
+    group: 'Mini game',
+    items: {
+      vgmn_100: 'Tài Xỉu',
+      vgmn_101: 'Tài Xỉu MD5',
+      vgmn_199: 'Mini Poker',
+      vgmn_202: 'Kim Cương',
+      vgmn_206: 'Trên Dưới',
+      vgmn_221: 'Aviator',
+      vgmn_97: 'Bầu Cua Bonus',
+      vgmn_99: 'Bát Môn',
+      vgmn_89: 'Tam Hoa',
+      vgmn_88: 'Hắc Hồng',
+      vgmn_98: 'Rulet Nga',
+      vgmn_203: 'Long Tứ',
+      vgmn_230: 'Đào Vàng',
+      vgmn_224: 'Mèo Tài Lộc',
+      vgmn_108: 'Bầu Cua Live',
+      ktmn_5998: 'Bầu Cua Mini',
+      vgnb_1002: 'Number Game',
+      mn_1005: 'Lô Đề Siêu Tốc MD5',
+      vgld_1005: 'Lô Đề',
+      vgkn_1003: 'Keno',
+    },
+  },
+  {
+    group: 'Slot · game một người',
+    items: {
+      vgs_204: 'Thần Tài',
+      vgs_218: 'Tây Du Ký',
+      vgs_270: 'Plinko',
+      ktf_1999: 'Bắn Cá',
+      'gp-slot-aztec': 'Aztec',
+      kts_9697: 'Thỏ Quà Đường',
+      kts_9710: 'Nhịp Điệu Sân Cỏ',
+      kts_9809: 'Khủng Long',
+      kts_9831: 'Wukong',
+      kts_9848: 'Linh Châu Ất Tỵ',
+      kts_9906: 'Tết Mèo Ú',
+      kts_9968: 'Fortune Gong',
+      kts_9985: 'The Witcher',
+      kts_9987: '5 Dragon',
+      kts_9988: 'Ai Cập',
+      kts_9991: 'Tứ Linh',
+      kts_9998: 'AKTV',
+      kts_9999: 'Siêu Thị Thần Tài',
+    },
+  },
+  {
+    group: 'Live · trang ngoài game',
+    items: {
+      'qs_txgo-101': 'Tài Xỉu Live',
+      'qs_xocdia-102': 'Xóc Đĩa Live',
+      lctp_baccarat_77779: 'Baccarat Long Bảo',
+      lctp_xocdia_77786: 'Xóc Đĩa Bigwin',
+      lcvv_10011: 'Livestream',
+      ktrng_3919: 'Rồng Hổ',
+      ktrng_3932: 'Sicbo Super',
+      ktrng_3997: 'Baccarat',
+      ktrng_3998: 'Sicbo',
+      sb_volta: 'Volta',
+      sb_cockfight: 'Đá Gà',
+      sbt_1000: 'Thể thao A',
+      sbt_1004: 'Sportsbook',
+      bop_1: 'Thể thao O',
+    },
+  },
+]
 
 const ERRORS: Record<string, string> = {
   empty: 'Tệp rỗng.',
@@ -37,13 +148,11 @@ const ERRORS: Record<string, string> = {
   full: 'Đã đủ 10 banner. Xoá bớt một cái trước.',
   link_not_https: 'Link phải bắt đầu bằng https:// và không có dấu cách.',
   link_too_long: 'Link dài quá 500 ký tự.',
-  not_a_lobby_game: 'Game này không mở được từ banner (game mini hoặc không có ở sảnh).',
-  bad_action: 'Lệnh bấm không hợp lệ.',
+  not_a_lobby_tile: 'Game này không mở được từ banner (sảnh của client không có ô đó).',
+  not_a_setting: 'Mục cài đặt này client không có.',
+  takes_no_argument: 'Lệnh bấm này không nhận tham số.',
+  bad_tap: 'Lệnh bấm không hợp lệ.',
   bad_window: 'Giờ kết thúc phải sau giờ bắt đầu.',
-  chat_not_https: 'Link CSKH thường phải bắt đầu bằng https:// và không có dấu cách.',
-  chat_too_long: 'Link CSKH thường dài quá 500 ký tự.',
-  vip_not_https: 'Link CSKH VIP phải bắt đầu bằng https:// và không có dấu cách.',
-  vip_too_long: 'Link CSKH VIP dài quá 500 ký tự.',
   refused: 'Cơ sở dữ liệu từ chối giá trị này.',
   not_found: 'Banner không còn nữa (có thể vừa bị xoá).',
   forbidden: 'Chỉ tài khoản superadmin được sửa.',
@@ -63,11 +172,28 @@ const kb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 /
 const offFrame = (rules: LobbyBannerRules, width: number, height: number): boolean =>
   Math.abs(width * rules.frameHeight - height * rules.frameWidth) * 100 > rules.framePercent * height * rules.frameWidth
 
+const tileName = (id: string | null): string => {
+  if (!id) return '—'
+  for (const g of TILES) {
+    if (g.items[id]) return g.items[id]
+  }
+  return id
+}
+
+// What a saved banner does, in one line — the stage shows it.
+function tapText(banner: LobbyBanner): string {
+  const tap = tapOf(banner.tap)
+  if (!tap) return `Lệnh ${banner.tap}`
+  if (tap.arg === 'link') return `Mở link ${banner.tapArg ?? ''}`
+  if (tap.arg === 'tile') return `Mở ${tileName(banner.tapArg)}`
+  if (tap.arg === 'setting') return `Mở cài đặt · ${SETTINGS[banner.tapArg ?? ''] ?? banner.tapArg}`
+  return tap.label
+}
+
 type Say = (tone: 'ok' | 'fail', text: string) => void
 
 export default function Banners({ onExpired }: { onExpired: () => void }): ReactNode {
   const [board, setBoard] = useState<LobbyBannerBoard | null>(null)
-  const [games, setGames] = useState<AdminGame[]>([])
   const [toast, setToast] = useState<{ tone: 'ok' | 'fail'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   // One change at a time, held at once: `busy` disables the buttons only after React renders, so a double click could send twice.
@@ -81,9 +207,6 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
 
   useEffect(() => {
     void load()
-    void api.listGames().then((r) => {
-      if (r.ok) setGames(r.value)
-    })
   }, [load])
 
   useEffect(() => {
@@ -123,31 +246,37 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
   }
 
   const showing = board.banners.filter((b) => b.showing)
-  const openGames = new Map(games.map((g) => [g.id, g.open]))
+  const drawn = showing.slice(0, board.rules.mostShown)
+  const dropped = showing.length - drawn.length
 
   return (
     <div className="bn">
       <header className="bn-hero">
         <div>
           <span className="bn-kicker">Sảnh game</span>
-          <h1>Banner &amp; CSKH</h1>
+          <h1>Banner sảnh</h1>
           <p className="bn-hint">
-            Banner hiện ở sảnh sau khi người chơi đăng nhập. Thêm, sửa, tắt, xoá ở đây là có hiệu lực ở lần đăng nhập kế tiếp — không cần
-            build lại client.
+            Banner hiện ở sảnh sau khi người chơi đăng nhập. Client đọc cấu hình <strong>một lần lúc tải trang</strong>, nên thêm, sửa, tắt,
+            xoá ở đây có hiệu lực khi người chơi tải lại game — không cần build lại client.
           </p>
         </div>
         <div className="bn-kpis">
-          <div className="bn-kpi good"><strong>{showing.length}</strong><span>đang hiện</span></div>
-          <div className="bn-kpi"><strong>{board.banners.length}/{board.rules.mostBanners}</strong><span>banner</span></div>
-          <div className={`bn-kpi${board.support.chatUrl ? ' good' : ' warn'}`}>
-            <strong>{board.support.chatUrl ? 'Có' : 'Chưa'}</strong><span>link CSKH</span>
-          </div>
+          <div className="bn-kpi good"><strong>{drawn.length}</strong><span>sảnh đang vẽ</span></div>
+          <div className={`bn-kpi${dropped > 0 ? ' warn' : ''}`}><strong>{showing.length}</strong><span>bật &amp; đúng giờ</span></div>
+          <div className="bn-kpi"><strong>{board.banners.length}/{board.rules.mostBanners}</strong><span>đã tải lên</span></div>
         </div>
       </header>
 
+      {dropped > 0 && (
+        <p className="bn-alarm" role="status">
+          <Icon name="alert" /> Sảnh chỉ vẽ được <strong>{board.rules.mostShown}</strong> banner. {dropped} banner cuối đang bật nhưng người
+          chơi không thấy — tắt bớt hoặc đổi thứ tự.
+        </p>
+      )}
+
       <div className="bn-grid">
+        <Stage banners={drawn} rules={board.rules} empty={board.banners.length === 0} />
         <AddCard rules={board.rules} full={board.banners.length >= board.rules.mostBanners} busy={busy} act={act} say={say} />
-        <SupportCard board={board} busy={busy} act={act} />
       </div>
 
       <section className="bn-card bn-wide">
@@ -158,16 +287,16 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
           </div>
         </div>
         <ul className="bn-notes">
-          <li>Ảnh ở màn đăng nhập (trước khi đăng nhập) là <strong>banner đầu tiên đang hiện</strong>; không có banner nào hiện thì là ô màu xám.</li>
-          <li>Thứ tự chỉ gần đúng: sảnh xếp ảnh theo thứ tự tải xong, ảnh nhỏ có thể lên trước.</li>
-          <li>Sảnh tự chuyển banner mỗi khoảng 7 giây; người chơi vuốt để xem banner kế.</li>
+          <li>Chưa bật banner nào thì sảnh dùng <strong>bốn banner mặc định của bản phát hành</strong> (ảnh nhúng sẵn trong server).</li>
+          <li>Sảnh tự chuyển banner mỗi 7 giây; người chơi vuốt để xem banner kế.</li>
+          <li>Ảnh luôn bị <strong>kéo giãn</strong> cho vừa khung {board.rules.frameWidth} × {board.rules.frameHeight} của sảnh.</li>
         </ul>
 
         {board.banners.length === 0 ? (
           <div className="bn-void">
             <span className="bn-void-orb"><Icon name="image" /></span>
             <strong>Chưa có banner nào</strong>
-            <span>Sảnh đang dùng ảnh mặc định. Thêm banner đầu tiên ở trên.</span>
+            <span>Sảnh đang dùng bốn banner mặc định. Thêm banner đầu tiên ở trên.</span>
           </div>
         ) : (
           <ol className="bn-list">
@@ -177,9 +306,8 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
                 banner={banner}
                 index={i}
                 count={board.banners.length}
-                firstShowing={showing[0]?.id === banner.id}
+                drawn={drawn.some((b) => b.id === banner.id)}
                 rules={board.rules}
-                openGames={openGames}
                 busy={busy}
                 act={act}
                 say={say}
@@ -195,6 +323,86 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
 }
 
 type Act = (run: () => Promise<api.Result<{ id: number }>>, done: string) => Promise<boolean>
+
+// The lobby's own carousel, as the player sees it: the banners drawn now, in order, changing every 7 s as the client does. It stops while
+// the tab is hidden and when the browser asks for less motion (the dots still move it by hand).
+function Stage({ banners, rules, empty }: { banners: LobbyBanner[]; rules: LobbyBannerRules; empty: boolean }): ReactNode {
+  const [page, setPage] = useState(0)
+  const [running, setRunning] = useState(() => !document.hidden)
+  const count = banners.length
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+
+  useEffect(() => {
+    const onVisible = (): void => setRunning(!document.hidden)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  useEffect(() => {
+    if (page >= count) setPage(0)
+  }, [count, page])
+
+  useEffect(() => {
+    if (!running || still || count < 2) return undefined
+    const t = window.setInterval(() => setPage((p) => (p + 1) % count), 7000)
+    return () => window.clearInterval(t)
+  }, [running, still, count])
+
+  const at = count === 0 ? 0 : Math.min(page, count - 1)
+  const current = banners[at]
+
+  return (
+    <section className="bn-card bn-stage">
+      <div className="bn-ctitle">
+        <div>
+          <span className="bn-kicker">Người chơi thấy thế này</span>
+          <h2>Sân khấu sảnh</h2>
+        </div>
+        {count > 1 && <span className="bn-tag">{at + 1}/{count}</span>}
+      </div>
+
+      <div className="bn-phone">
+        <div className="bn-phone-frame">
+          {count === 0 ? (
+            <div className="bn-phone-void">
+              <Icon name="image" />
+              <span>{empty ? 'Bốn banner mặc định của bản phát hành' : 'Không có banner nào đang hiện'}</span>
+            </div>
+          ) : (
+            <div className="bn-track" style={{ transform: `translateX(${at * -100}%)` }}>
+              {banners.map((b) => (
+                <img key={b.id} className="bn-slide" src={api.lobbyBannerImageUrl(b)} alt={`Banner #${b.id}`} draggable={false} />
+              ))}
+            </div>
+          )}
+        </div>
+        {count > 1 && (
+          <div className="bn-dots">
+            {banners.map((b, i) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`bn-dot${i === at ? ' on' : ''}`}
+                aria-label={`Banner ${i + 1}`}
+                aria-current={i === at}
+                onClick={() => setPage(i)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {current ? (
+        <p className="bn-stage-foot">
+          <strong>#{current.id}</strong> · {tapText(current)} · {current.width} × {current.height} · {kb(current.bytes)}
+          {offFrame(rules, current.width, current.height) && <span className="bn-tag warn">lệch tỉ lệ khung</span>}
+        </p>
+      ) : (
+        <p className="bn-stage-foot">Khung {rules.frameWidth} × {rules.frameHeight} điểm, ảnh bị kéo giãn cho vừa.</p>
+      )}
+    </section>
+  )
+}
 
 // The picture chosen on this machine, read here before it is sent: its size and sides, drawn into the lobby's frame on a canvas (the
 // admin site's CSP takes no blob: or data: picture; a canvas fed by createImageBitmap needs none).
@@ -289,8 +497,7 @@ function AddCard({ rules, full, busy, act, say }: { rules: LobbyBannerRules; ful
         <div className="bn-add-side">
           <p className="bn-hint">
             Ảnh <strong>PNG hoặc JPEG</strong>, khuyến nghị <strong>{rules.suggestedWidth} × {rules.suggestedHeight} px</strong> (gấp đôi khung
-            {' '}{rules.frameWidth} × {rules.frameHeight} của sảnh; ảnh luôn bị kéo giãn cho vừa khung). Tối đa 2 MB; nên dưới 500 KB để điện
-            thoại tải nhanh.
+            {' '}{rules.frameWidth} × {rules.frameHeight} của sảnh). Tối đa 2 MB; nên dưới 500 KB để điện thoại tải nhanh.
           </p>
           <input
             ref={input}
@@ -314,87 +521,50 @@ function AddCard({ rules, full, busy, act, say }: { rules: LobbyBannerRules; ful
   )
 }
 
-function SupportCard({ board, busy, act }: { board: LobbyBannerBoard; busy: boolean; act: Act }): ReactNode {
-  const [chat, setChat] = useState(board.support.chatUrl ?? '')
-  const [vip, setVip] = useState(board.support.vipChatUrl ?? '')
-  const changed = chat.trim() !== (board.support.chatUrl ?? '') || vip.trim() !== (board.support.vipChatUrl ?? '')
-
-  return (
-    <section className="bn-card">
-      <div className="bn-ctitle">
-        <div>
-          <span className="bn-kicker">Nút chat ở sảnh</span>
-          <h2>Link CSKH</h2>
-        </div>
-      </div>
-      <label className="bn-field">
-        <span>Link CSKH thường</span>
-        <input value={chat} maxLength={board.rules.mostLinkLength + 20} onChange={(e) => setChat(e.target.value)} placeholder="https://…" />
-      </label>
-      <label className="bn-field">
-        <span>Link CSKH cho người chơi VIP</span>
-        <input value={vip} maxLength={board.rules.mostLinkLength + 20} onChange={(e) => setVip(e.target.value)} placeholder="Để trống = dùng link thường" />
-      </label>
-      <ul className="bn-notes">
-        <li>Người có nhãn VIP mở link VIP; để trống thì họ mở link thường.</li>
-        <li>Chưa đặt link nào thì bấm nút chat chỉ tải lại trang (hành vi gốc của client).</li>
-        <li>Bấm nút là rời trang game sang link; đổi link có hiệu lực khi người chơi mở lại trang.</li>
-      </ul>
-      {board.support.updatedAt && (
-        <p className="bn-meta">Sửa lần cuối {vnText(board.support.updatedAt)} bởi {board.support.updatedBy?.replace(/^admin:/, '')}</p>
-      )}
-      <button className="bn-primary" disabled={busy || !changed} onClick={() => void act(() => api.setLobbySupport(chat, vip), 'Đã lưu link CSKH.')}>
-        {busy ? <span className="bn-spin" aria-hidden="true" /> : <Icon name="check" />} Lưu link
-      </button>
-    </section>
-  )
-}
-
 function BannerRow(props: {
   banner: LobbyBanner
   index: number
   count: number
-  firstShowing: boolean
+  drawn: boolean
   rules: LobbyBannerRules
-  openGames: Map<number, boolean>
   busy: boolean
   act: Act
   say: Say
 }): ReactNode {
-  const { banner, index, count, firstShowing, rules, openGames, busy, act, say } = props
-  const [action, setAction] = useState(banner.action)
-  const [link, setLink] = useState(banner.link ?? '')
-  const [gameId, setGameId] = useState<number | null>(banner.gameId)
+  const { banner, index, count, drawn, rules, busy, act, say } = props
+  const was = tapOf(banner.tap)?.arg
+  const [tap, setTap] = useState(banner.tap)
+  const [link, setLink] = useState(was === 'link' ? banner.tapArg ?? '' : '')
+  const [tile, setTile] = useState(was === 'tile' ? banner.tapArg ?? '' : '')
+  const [setting, setSetting] = useState(was === 'setting' ? banner.tapArg ?? 'passcode' : 'passcode')
   const [startsAt, setStartsAt] = useState(toVnInput(banner.startsAt))
   const [endsAt, setEndsAt] = useState(toVnInput(banner.endsAt))
   const [confirming, setConfirming] = useState(false)
   const replace = useRef<HTMLInputElement>(null)
 
-  const lobbyGames = rules.lobbyGames.filter((g) => openGames.has(g))
-  const settings = (enabled: boolean): api.LobbyBannerSettings => ({
-    action,
-    link: action === 1 ? link.trim() : null,
-    gameId: action === 2 ? gameId : null,
+  const kind = tapOf(tap)?.arg ?? 'none'
+  const argument = kind === 'link' ? link.trim() : kind === 'tile' ? tile : kind === 'setting' ? setting : ''
+  const settings = (enabled: boolean): api.LobbyBannerTapSettings => ({
+    tap,
+    argument: argument === '' ? null : argument,
     enabled,
     startsAt: fromVnInput(startsAt),
     endsAt: fromVnInput(endsAt),
   })
   // The switch turns the banner AS SAVED on or off: an edit not saved yet never goes live through it, nor blocks it.
-  const saved = (enabled: boolean): api.LobbyBannerSettings => ({
-    action: banner.action,
-    link: banner.link,
-    gameId: banner.gameId,
+  const saved = (enabled: boolean): api.LobbyBannerTapSettings => ({
+    tap: banner.tap,
+    argument: banner.tapArg,
     enabled,
     startsAt: banner.startsAt,
     endsAt: banner.endsAt,
   })
   const dirty =
-    action !== banner.action ||
-    (action === 1 && link.trim() !== (banner.link ?? '')) ||
-    (action === 2 && gameId !== banner.gameId) ||
+    tap !== banner.tap ||
+    (argument === '' ? null : argument) !== banner.tapArg ||
     startsAt !== toVnInput(banner.startsAt) ||
     endsAt !== toVnInput(banner.endsAt)
-  const incomplete = (action === 1 && !link.trim().startsWith('https://')) || (action === 2 && gameId === null)
+  const incomplete = (kind === 'link' && !link.trim().startsWith('https://')) || (kind === 'tile' && tile === '')
   const now = Date.now()
   const state = !banner.enabled
     ? { tone: 'off', text: 'Đang tắt' }
@@ -403,7 +573,7 @@ function BannerRow(props: {
       : banner.startsAt && Date.parse(banner.startsAt) > now
         ? { tone: 'wait', text: `Hiện từ ${vnText(banner.startsAt)}` }
         : { tone: 'off', text: 'Đã hết giờ' }
-  const closedGame = banner.action === 2 && banner.gameId !== null && openGames.get(banner.gameId) === false
+  const named = new Set(TILES.flatMap((g) => Object.keys(g.items)))
 
   async function changeImage(file: File | null): Promise<void> {
     if (!file) return
@@ -431,38 +601,52 @@ function BannerRow(props: {
       <div className="bn-row-body">
         <div className="bn-row-head">
           <span className={`bn-state ${state.tone}`}>{state.text}</span>
-          {firstShowing && <span className="bn-tag gold">Ảnh màn đăng nhập</span>}
-          {closedGame && <span className="bn-tag warn">Game này đang đóng</span>}
+          {banner.showing && !drawn && <span className="bn-tag bad">Sảnh không vẽ — quá {rules.mostShown} banner</span>}
           <span className="bn-meta">#{banner.id} · {vnText(banner.updatedAt ?? banner.createdAt)} · {(banner.updatedBy ?? banner.createdBy).replace(/^admin:/, '')}</span>
         </div>
 
         <div className="bn-form">
           <label className="bn-field">
             <span>Khi bấm vào banner</span>
-            <select value={action} onChange={(e) => setAction(Number(e.target.value))}>
-              {ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+            <select value={tap} onChange={(e) => setTap(Number(e.target.value))}>
+              {TAPS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
-          {action === 1 && (
+          {kind === 'link' && (
             <label className="bn-field">
-              <span>Link (https://…) — bấm là rời trang game</span>
+              <span>Link (https://…)</span>
               <input value={link} maxLength={rules.mostLinkLength + 20} onChange={(e) => setLink(e.target.value)} placeholder="https://…" />
             </label>
           )}
-          {action === 2 && (
+          {kind === 'tile' && (
             <label className="bn-field">
               <span>Game</span>
-              <select value={gameId ?? ''} onChange={(e) => setGameId(e.target.value ? Number(e.target.value) : null)}>
+              <select value={tile} onChange={(e) => setTile(e.target.value)}>
                 <option value="">— Chọn game —</option>
-                {lobbyGames.map((g) => (
-                  <option key={g} value={g}>{NAMES[g] ?? `Game ${g}`} ({g}){openGames.get(g) === false ? ' — đang đóng' : ''}</option>
+                {TILES.map((g) => (
+                  <optgroup key={g.group} label={g.group}>
+                    {Object.keys(g.items)
+                      .filter((id) => rules.lobbyTiles.includes(id))
+                      .map((id) => <option key={id} value={id}>{g.items[id]}</option>)}
+                  </optgroup>
                 ))}
+                {rules.lobbyTiles.some((id) => !named.has(id)) && (
+                  <optgroup label="Ô khác của sảnh">
+                    {rules.lobbyTiles.filter((id) => !named.has(id)).map((id) => <option key={id} value={id}>{id}</option>)}
+                  </optgroup>
+                )}
               </select>
             </label>
           )}
-          {action === 5 && (
-            <p className="bn-hint">Sảnh tự ẩn banner này với người đã kích hoạt số điện thoại hoặc có số dư trên 100.000.</p>
+          {kind === 'setting' && (
+            <label className="bn-field">
+              <span>Mục cài đặt</span>
+              <select value={setting} onChange={(e) => setSetting(e.target.value)}>
+                {rules.settingKeys.map((k) => <option key={k} value={k}>{SETTINGS[k] ?? k}</option>)}
+              </select>
+            </label>
           )}
+          <p className="bn-where">{tapOf(tap)?.where}</p>
           <div className="bn-window">
             <label className="bn-field">
               <span>Hiện từ (giờ VN, để trống = ngay)</span>
@@ -476,7 +660,11 @@ function BannerRow(props: {
         </div>
 
         <div className="bn-row-actions">
-          <button className="bn-primary small" disabled={busy || !dirty || incomplete} onClick={() => void act(() => api.updateLobbyBanner(banner.id, settings(banner.enabled)), 'Đã lưu banner.')}>
+          <button
+            className="bn-primary small"
+            disabled={busy || !dirty || incomplete}
+            onClick={() => void act(() => api.setLobbyBannerTap(banner.id, settings(banner.enabled)), 'Đã lưu banner.')}
+          >
             <Icon name="check" /> Lưu
           </button>
           <button
@@ -485,7 +673,7 @@ function BannerRow(props: {
             aria-checked={banner.enabled}
             title={banner.enabled ? 'Đang bật — bấm để tắt' : 'Đang tắt — bấm để bật'}
             disabled={busy}
-            onClick={() => void act(() => api.updateLobbyBanner(banner.id, saved(!banner.enabled)), banner.enabled ? 'Đã tắt banner.' : 'Đã bật banner.')}
+            onClick={() => void act(() => api.setLobbyBannerTap(banner.id, saved(!banner.enabled)), banner.enabled ? 'Đã tắt banner.' : 'Đã bật banner.')}
           >
             <i />
           </button>

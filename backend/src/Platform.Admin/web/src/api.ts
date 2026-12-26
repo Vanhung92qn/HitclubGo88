@@ -638,7 +638,11 @@ export const updateNotify = (id: number, text: string, enabled: boolean): Promis
 export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/delete`, {})
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
-/** One lobby banner ("Banner & CSKH", V530) as the page reads it: no bytes; action 0 nothing · 1 link · 2 game · 3 deposit · 4 withdrawal · 5 phone. */
+/**
+ * One lobby banner ("Banner sảnh", V530, V831) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
+ * 0 nothing · 1 link · 2 a lobby tile · 3..17 a popup) and `tapArg` its one argument; `action`, `link` and `gameId` are Sunwin's, which no
+ * portal of this line serves.
+ */
 export interface LobbyBanner {
   id: number
   imageType: 1 | 2
@@ -646,6 +650,8 @@ export interface LobbyBanner {
   bytes: number
   width: number
   height: number
+  tap: number
+  tapArg: string | null
   action: number
   link: string | null
   gameId: number | null
@@ -672,6 +678,13 @@ export interface LobbyBannerRules {
   suggestedHeight: number
   framePercent: number
   mostLinkLength: number
+  /** Banners the lobby draws; it drops the rest without a word. */
+  mostShown: number
+  /** The lobby tiles a tap may open, as the clients spell them. */
+  lobbyTiles: string[]
+  /** The keys the settings popup scrolls to. */
+  settingKeys: string[]
+  /** Sunwin's full-screen games: no page of this line reads it. */
   lobbyGames: number[]
 }
 
@@ -720,6 +733,18 @@ export interface LobbyBannerSettings {
 
 export const updateLobbyBanner = (id: number, settings: LobbyBannerSettings): Promise<Result<{ id: number }>> =>
   postNotify(`/api/admin/lobby/banners/${id}/update`, settings)
+
+/** What a tap does on the generation-B wire, the window and the switch (V831) — what "Banner sảnh" saves. */
+export interface LobbyBannerTapSettings {
+  tap: number
+  argument: string | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const setLobbyBannerTap = (id: number, settings: LobbyBannerTapSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/banners/${id}/tap`, settings)
 export const moveLobbyBanner = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/lobby/banners/${id}/move`, { up })
 export const deleteLobbyBanner = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/lobby/banners/${id}/delete`, {})
 export const setLobbySupport = (chatUrl: string, vipChatUrl: string): Promise<Result<{ id: number }>> =>

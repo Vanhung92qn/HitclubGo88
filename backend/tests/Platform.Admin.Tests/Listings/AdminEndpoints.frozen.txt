@@ -64,6 +64,7 @@ GET /api/admin/lobby/banners | Read/Never | rate admin-address | Platform.Admin.
 POST /api/admin/lobby/banners | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.AddAsync | order 0
 GET /api/admin/lobby/banners/{id:long}/image | Read/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.ImageAsync | order 0
 POST /api/admin/lobby/banners/{id:long}/image | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.SetImageAsync | order 0
+POST /api/admin/lobby/banners/{id:long}/tap | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.SetTapAsync | order 0
 POST /api/admin/lobby/banners/{id:long}/update | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.UpdateAsync | order 0
 POST /api/admin/lobby/banners/{id:long}/move | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.MoveAsync | order 0
 POST /api/admin/lobby/banners/{id:long}/delete | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyBannerEndpoints.DeleteAsync | order 0
