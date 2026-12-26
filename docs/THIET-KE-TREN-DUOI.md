@@ -18,7 +18,10 @@ Ba quyết định định hình mọi thứ còn lại:
 ## 1. Phạm vi
 
 - **Làm:** bundle `slot_trenduoi`, gid 206; đủ 1500–1504, hai lệnh REST, dòng lịch sử popup hồ sơ, hũ, icon sảnh, đối soát, công tắc (đóng sẵn), trang admin (Q6).
-- **Không làm:** bot, chat, bàn ảo, Vinh danh ảo (game một người, client không có chỗ hiện; Bảng xếp hạng chỉ có người thật), khung `10000` và `lobbyPlugin 10001` (làn Mini Slot, xem hợp đồng §9).
+- **Không làm:** bot, chat, bàn ảo (game một người, client không có chỗ hiện), khung `10000` và `lobbyPlugin 10001` (làn Mini Slot, xem hợp đồng §9).
+- **Người ảo (chủ yêu cầu 26/12, chat 13):** Bảng xếp hạng có 20 người ảo (`THIET-KE-QUAN-LY-BOT.md` §16.4) và lịch sử nổ hũ có lần nổ ảo
+  (`TrenDuoiVirtualPops`): năm mức nổ trung bình 1,5 · 3 · 5 · 8 · 15 ngày một lần, tiền = mầm và phần hũ lớn thêm từ lần nổ ảo trước. Một
+  công tắc cho cả hai: ô "Top ảo" của game 206. Chỉ hiển thị: không tiền, không dòng DB, hũ thật không trừ.
 - Chỉ một bản ⇒ mã ở tầng họ `TrenDuoi`; bảng có cột `game_id`, tầng họ không ghi cứng gid.
 
 ## 2. Luật (`Games.TrenDuoi`, thuần: không I/O, đồng hồ và RNG tiêm vào)

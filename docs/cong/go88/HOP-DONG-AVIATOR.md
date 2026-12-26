@@ -386,7 +386,7 @@ màn hình hiện thua mà sổ cái ghi thắng. Suất hũ vẫn chia cho mọ
 | Thứ | Client | Ta |
 |---|---|---|
 | Lịch sử cược (menu → LSC) | `LSC/LSCAviator` → `SlotLSCView.showData("vgmn_221")` (PBA:80-100) ⇒ `GET {bet_history_url}/?from=&size=5&game_id=vgmn_221`, có `X-TOKEN` (SLC:57-76) [ĐO: `numItemPerPage: 5` trong `resources/LSC/LSCAviator.prefab`] | Tuyến C7a (`HOP-DONG-MINI-SLOT.md` §7.1) thêm nhánh `vgmn_221`, dòng ở bảng dưới |
-| Xếp hạng (menu → Rank) | `showPopupXepHangGame(221)` (PBA:73-79). `vgmn_221` không thuộc `isEnableChooseType` mà thuộc `isEnableChooseDate` (PXH:358-363) ⇒ `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_221&date=DD/MM/YYYY`, ngày theo giờ máy client (PXH:416, 461, 559-565) | Tuyến C7b (`HOP-DONG-MINI-SLOT.md` §7.3) thêm nhánh `vgmn_221`: ròng của **ngày đã chọn** trên các ván 2506 đã quyết toán; đọc `date` và trả `date`/`next`/`prev` (mục 10.1; lead chốt 14/12, câu 8) |
+| Xếp hạng (menu → Rank) | `showPopupXepHangGame(221)` (PBA:73-79). `vgmn_221` không thuộc `isEnableChooseType` mà thuộc `isEnableChooseDate` (PXH:358-363) ⇒ `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_221&date=DD/MM/YYYY`, ngày theo giờ máy client (PXH:416, 461, 559-565) | Tuyến C7b (`HOP-DONG-MINI-SLOT.md` §7.3) thêm nhánh `vgmn_221`: ròng của **ngày đã chọn** trên các ván 2506 đã quyết toán; đọc `date` và trả `date`/`next`/`prev` (mục 10.1; lead chốt 14/12, câu 8). Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4), của đúng ngày đã chọn |
 | FAQ (menu → FAQ) | `showPopupFAQRemote("aviator")` (PBA:59-65) | Profile giữ `popupFAQRemoteConfig: {}` (C7b) ⇒ popup "Không thể kết nối đến máy chủ. Xin Thử lại!" (CPM:2019-2021). Câu hỏi 7 |
 | `aviatorConfig` | RMC:14-17, đọc ở AC:159-169 | Không gửi (§6) |
 

@@ -420,8 +420,13 @@ PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.R
   trên các ván **đã quyết toán** trong kỳ; tên lớn của đám đông xếp chung (chủ 16/10); bỏ tài khoản test; chỉ ròng > 0. Đọc 1.000 ván mỗi lần,
   theo sid, cộng dồn.
 - Tab hũ: tổng `game.jackpot_share.won` của các lần nổ Tài Xỉu (status 2) có `decided_at` trong kỳ, theo từng tên. Gồm cả tên của bàn ảo
-  (không vào ví), như `1013` liệt kê; bỏ tài khoản test. Tên là `display_name` của phần chia mới nhất.
-- `gid` khác `vgmn_100`, hay kỳ khác `daily`/`weekly` ⇒ `data` rỗng ⇒ popup hiện "Chưa có lịch sử thắng" / "Chưa có lịch sử nổ hũ".
+  (không vào ví), như `1013` liệt kê; bỏ tài khoản test. Tên là `display_name` của phần chia mới nhất. Từ 26/12 tab hũ cũng có người ảo,
+  và phục vụ thêm `vgcg_9` (Xóc Đĩa 2009) và `vgcg_14` (Bầu Cua 2012) từ `jackpot_share` của chính game đó. Người ảo của tab này lên theo
+  ngày, không theo lần nổ, nên ngày hũ không nổ bảng vẫn đủ người.
+- Từ 26/12 "Tổng thắng" có cả người ảo của game, và cùng tuyến phục vụ thêm `vgcg_9` (Xóc Đĩa 2009), `vgcg_14` (Bầu Cua 2012), `vgmn_97`,
+  `vgmn_99`, `vgmn_89` (`SimmsJsonRest.RankingGames.cs`; người ảo: `../../THIET-KE-QUAN-LY-BOT.md` §16.4). Ròng của tuần giữ trong RAM, chỉ
+  cộng ván mới (`TaiXiuRankingWeek`), không đọc lại cả tuần mỗi lần bấm.
+- `gid` khác, hay kỳ khác `daily`/`weekly` ⇒ `data` rỗng ⇒ popup hiện "Chưa có lịch sử thắng" / "Chưa có lịch sử nổ hũ".
   Tài Xỉu MD5 (`isEnableChooseType` gồm nó, PXH:362) thêm nhánh gid của nó ở hai hàm `RankingWinsAsync`, `RankingJackpotsAsync`.
 
 **Đã làm, để TẮT — ảnh luật của nút "?" (phiếu A F5, 2026-12-17).** Nút "?" của cửa sổ Tài Xỉu mở FAQ từ xa theo khoá `taixiuBalance`

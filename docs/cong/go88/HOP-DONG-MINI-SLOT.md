@@ -512,9 +512,13 @@ token. Mã: `SimmsJsonRest.Boards.cs`.
   - `betting` = mức; `jackpot` = tiền hũ của lượt; `gameId` = số client hỏi (199 hay 202, không phải 2202); `sessionId` = id lượt (cùng
     `sid` của 1302);
   - `symbols` = mảng số, qua `HistorySymbols` của máy (MP 5 mã lá, KC 9 mã đời B), như ô lịch sử cược 7.1.
-- `limit` kẹp 1..10 (mặc định 6), `offset` kẹp 0..1.000.000.
-- Không trộn bảng nổ hũ ảo (`SlotVirtualBoards`, có ở Sunwin): dòng ảo không có `sessionId` và `symbols`, ô màn dọc sẽ hiện chữ
-  "undefined". Nợ, làm khi chủ cần (lead cổng đồng ý, 14/12).
+- `limit` kẹp 1..13 (mặc định 6; màn dọc Trên Dưới hỏi 13), `offset` kẹp 0..1.000.000.
+- **Từ 26/12 có lần nổ của người ảo** (chat 13; chủ yêu cầu), trộn với lần nổ thật theo giờ, `total` tính cả hai:
+  - `SlotHistoryStore.ReadShownPopLinesAsync` trộn `SlotVirtualBoards`. Dòng ảo đủ mọi ô: `symbols` là lưới nổ hũ rút từ luật của máy,
+    `sessionId` là một số riêng của lần nổ.
+  - Công tắc: ô "Lịch sử nổ hũ ảo" của từng game ở trang admin Mini Slot (`game.slot_virtual_board`; V996 bật 2202 và 2204).
+  - Người nổ hôm nay luôn đứng trên bảng xếp hạng cùng ngày, số thắng không dưới tiền hũ đó (`CrowdTopDay.With`).
+  - Chỉ hiển thị: không dòng DB, hũ thật không trừ.
 
 ### 7.3 Xếp hạng (nút Rank)
 
@@ -548,6 +552,8 @@ có `X-TOKEN`. Mã: `SimmsJsonRest.Boards.cs`; Trên Dưới dùng cùng đườ
 - Không gửi `event` (giao diện đua top), `date`/`next`/`prev` (chọn ngày). `from` không đọc: client luôn gửi 0 (PXH:461).
 - Không có phiên ⇒ 401, không có `data`. Client đi `showRank` với `data` rỗng: hiện "Chưa có lịch sử thắng" (PXH:813-829); mọi nút ngày
   nằm trong nút `DateTimeInfo` đang ẩn ở cả hai prefab, nên không vỡ.
+- Từ 26/12 bảng có cả người ảo của game (`../../THIET-KE-QUAN-LY-BOT.md` §16.4), và cùng tuyến phục vụ thêm mười game bài
+  (`vgcg_1, 2, 4, 5, 6, 7, 8, 11, 15, 18`): ròng của người thật trên các ván kết thúc trong ngày (`NetWinnersStore`), không có bot.
 - `gid` khác ⇒ `data` rỗng.
 
 ### 7.4 Luật chơi màn dọc (FAQ từ xa)

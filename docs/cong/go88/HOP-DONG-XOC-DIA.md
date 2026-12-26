@@ -366,6 +366,10 @@ Khung đóng bàn của Sunwin là `7 {message, t:3}` (`XocDiaClassicFrames.Clos
 
 ## 11. Khung chung dùng trong phòng
 
+**Xếp hạng (menu trong bàn).** `GET {urlRanking}top/vgcg_9/{daily|weekly}/win`, tab hũ `top-jp/vgcg_9/{daily|weekly}` (T611/PopupXepHangGame.ts:237-238, 416-425), có `X-TOKEN`: dòng như
+`HOP-DONG-TAI-XIU.md` §6. Người thật: ròng các ván đã quyết toán trong kỳ (`NetWinnersStore.ReadXocDiaAsync`); cùng người ảo của game
+(`../../THIET-KE-QUAN-LY-BOT.md` §16.4). Làm 26/12.
+
 Theo `HOP-DONG-BAN-CHOI` §3.4: lỗi `1` (`mgs` luôn có), chat `102` / `107`, `200` vào/ra (`p:{uid,dn,m,a}` ⇒ XDC:239-247 vào, :1077-1113
 ra), `206` gộp vào/ra (+ `tTU`, GC:239-254), `205` tiền, `310` / `317` số dư. Riêng Xóc Đĩa:
 - `317` ⇒ `gold` (đường chung); thêm nhãn ghế mình khi thanh đếm đang chạy (XDC:214-216).

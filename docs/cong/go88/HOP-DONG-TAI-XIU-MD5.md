@@ -759,8 +759,8 @@ Client tự cộng danh sách (TKP5:152-183) ⇒ tổng hai cửa và số tên 
   15 câu/phút, chỉ làm nhiều người nói hơn.
 - Câu ghi vào `game.chat_message` dưới id của khách (như đám đông của TX 100) và người kể gửi bằng `2008`.
 
-**Top ảo** (Phiếu B M4, lead duyệt 18/12, cách B; chủ: "Md5 cũng chưa có xếp hạng ảo"). `TaiXiuMd5VirtualTop` (Infrastructure, thuần) theo
-khuôn top ảo của Tài Xỉu Jackpot 327 (`TaiXiuC5JackpotVirtualTop`, cùng các con số); Api đọc qua `TaiXiuMd5RankingRacers` (mục 8).
+**Top ảo** (Phiếu B M4, lead duyệt 18/12, cách B; chủ: "Md5 cũng chưa có xếp hạng ảo"). Từ 26/12 là
+khuôn chung của mọi game: `CrowdTop`, Api đọc qua `RankingRacers` (`../../THIET-KE-QUAN-LY-BOT.md` §16.4). Dưới đây là phần của 2100.
 - **Người đua của một ngày nghiệp vụ**: tên đám đông `CrowdNames` cho chỗ "Racers" của 2100 ngày đó, theo cài đặt đang hiệu lực lúc ngày bắt
   đầu (`racers` 20, V773). Người dẫn đầu kết thúc ngày trong khoảng `leader_least`–`leader_most` của ngày (V773: 200.000.000–800.000.000);
   tổng của mỗi người lên dần trong ngày theo hình ngày của 2100 (`day_permille`, nhanh nhất buổi tối), bội 1.000. Tuần = tổng các ngày từ
@@ -768,8 +768,8 @@ khuôn top ảo của Tài Xỉu Jackpot 327 (`TaiXiuC5JackpotVirtualTop`, cùng
 - 🔴 **Giá phải trả**: người đua của một ngày **không là khách hay ghế của game nào trong ngày đó**, cũng không phải tên rảnh (`CrowdNames`: người đua của mọi top rút
   theo ngày trước, ghế và khách chia trong phần tên còn lại, `CrowdUses.Placeable` ≥ 0,5). Mỗi ngày khoảng 20 tên (± căn bậc hai) rời bể
   khách chung; top hiện tối đa 20.
-- **Từ ngày nào**: người đua vẽ theo cài đặt lúc ngày bắt đầu ⇒ top chỉ hiện từ **ngày nghiệp vụ sau** ngày V773 có hiệu lực. Ngày deploy
-  bảng vẫn chỉ có người thật. Đổi số người đua hay khoảng dẫn đầu cũng đợi tới ngày sau; số không bao giờ nhảy giữa ngày.
+- **Từ ngày nào**: người đua vẽ theo cài đặt lúc ngày bắt đầu ⇒ đổi số người đua hay khoảng dẫn đầu đợi tới ngày sau; số không bao giờ
+  nhảy giữa ngày. Game chưa từng có người đua thì hiện ngay khi bản cài đặt có hiệu lực.
 - **Bật/tắt**: top hiện khi dòng 2100 của cài đặt hiệu lực *bây giờ* hiện bot (`visible`) và bật top (`top_on`): núm "Top ảo" hoặc ẩn bot
   2100 trên trang "Bot & bàn ảo" tắt khi bản cài đặt có hiệu lực (Api thấy sau ≤ 60 s nữa). Công tắc compose `TaiXiu:Md5:Bots:Enabled` (mục "Công tắc") **không** tắt
   top: nó là công tắc của host game, Api không đọc.

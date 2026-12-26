@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Tab "Săn hũ" của Tài Xỉu, Xóc Đĩa, Bầu Cua có người ảo (chat 13, gói 4)
+
+- **Việc**: tab hũ của bảng xếp hạng trộn phần chia hũ thật với 20 người ảo riêng của tab. Xóc Đĩa và Bầu Cua trước đây luôn trống.
+- **Tệp chính**: `SimmsJsonRest.RankingGames.cs` (`JackpotTabGames`, `JackpotsBoardAsync`). Không migration: dùng dòng cài đặt của V995; Bầu Cua đủ
+  người khi chat 09 gộp dòng của 2012.
+- **Nghiệp vụ đổi**: không chạm tiền; số ảo chỉ có trong câu trả lời. Không dựa vào nhịp tự nổ, vì hũ Tài Xỉu và Hũ Phụng chỉ nổ khi admin đặt.
+
+## 2026-12-26 — Mini Poker, Kim Cương, Trên Dưới, Thần Tài có lịch sử nổ hũ của người ảo (chat 13, gói 3)
+
+- **Việc**: Lịch sử nổ hũ của bốn game trộn lần nổ của người ảo với lần nổ thật, đủ ký hiệu và số phiên. Ai nổ hũ hôm nay thì có tên trên bảng xếp hạng
+  cùng ngày, số thắng không dưới tiền hũ. Trang admin Mini Slot thêm Kim Cương và Thần Tài: hũ, lệnh cho lượt kế tiếp, X2, công tắc nổ hũ ảo.
+- **Tệp chính**: `SlotVirtualBoard.cs`, `SlotVirtualBoards.cs`, `TrenDuoiVirtualPops.cs`, `CrowdTopDay.With`, `SimmsJsonRest.Boards.cs`, `MiniSlot.tsx`,
+  `tools/minislot_admin_art.py`. V996 bật nổ hũ ảo cho 2202 và 2204; Trên Dưới theo ô "Top ảo" của game 206.
+- **Nghiệp vụ đổi**: không chạm tiền, không dòng DB, hũ thật không trừ. Tin tự động ở sảnh cũng nhắc lần nổ ảo của hai game mới, như Mini Poker trước nay.
+- **Cạm bẫy**: ba ô bên phải của trang admin từng cùng một vùng lưới nên đè lên nhau (Mini Poker trên production cũng vậy); nay xếp trong `.ms-side`.
+
+## 2026-12-26 — Bảng xếp hạng mọi game có người ảo; Tài Xỉu mở ngay (chat 13, gói 1–2)
+
+- **Việc**: bảng Tài Xỉu giữ ròng của tuần trong RAM, chỉ cộng ván mới. Xóc Đĩa 2009, Bầu Cua 2012 và mười game bài trước đây hỏi mà không có
+  bảng, nay có. Mọi bảng xếp người thật chung với 20 người ảo của game, đủ người từ 0 giờ, số chỉ lên không lùi.
+- **Tệp chính**: `CrowdTop.cs` (khuôn chung, thay `TaiXiuMd5VirtualTop`), `SimmsJsonRest.RankingGames.cs`, `RankingRacers.cs`, `RankingReads.cs`,
+  `NetWinnersStore.cs`, `TaiXiuRankingWeek.cs`. V995 cho 17 game 20 người đua và khoảng dẫn đầu. Cách dùng: `THIET-KE-QUAN-LY-BOT.md` §16.4.
+- **Nghiệp vụ đổi**: không chạm tiền. Số ảo chỉ có trong câu trả lời; người thật giữ số thật.
+- **Cạm bẫy**: thêm dòng gid nhỏ (6, 100, 199…) làm tên khách ảo của mọi gid lớn hơn dời một lần trong 20 phút. Bát Môn và Tam Hoa đọc
+  `{fullname, total}`, không phải `game_winlost`.
+- **Luật bài kiểm đổi theo chủ**: top chưa ai bật tắt (NULL) là bật; số không còn dao động ±3 %.
+
 ## 2026-12-26 — Ô sảnh Xóc Đĩa hiện Hũ Phụng và cầu phòng Phụng (chat 08, gói 2)
 
 - **Việc**: ô Xóc Đĩa có lại nhãn hũ và 4 dòng trong bảng hũ như trang thật; số hũ và chấm cầu đều của phòng Phụng (trước là cầu Long, không hũ).

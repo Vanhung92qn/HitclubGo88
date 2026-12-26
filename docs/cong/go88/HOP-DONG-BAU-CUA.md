@@ -308,6 +308,10 @@ chủ duyệt 05/11). Bầu Cua của ta hôm nay chạy **bản 1** [ĐỌC]: l
 
 ## 12. Khung chung dùng trong phòng
 
+**Xếp hạng (menu trong bàn).** `GET {urlRanking}top/vgcg_14/{daily|weekly}/win`, tab hũ `top-jp/vgcg_14/{daily|weekly}` (T611/PopupXepHangGame.ts:237-238, 416-425), có `X-TOKEN`: dòng như
+`HOP-DONG-TAI-XIU.md` §6. Người thật: ròng các ván đã quyết toán trong kỳ (`BauCuaHistoryStore.ReadTopWinnersAsync`); cùng người ảo của game
+(`../../THIET-KE-QUAN-LY-BOT.md` §16.4). Làm 26/12.
+
 Theo `HOP-DONG-BAN-CHOI` §3.4: lỗi `1` (`mgs` luôn có), chat `102` / `107`, `200` vào/ra (`p:{uid,dn,m,a}` ⇒ BCC:307-315 vào), `206`, `205`
 tiền, `310` / `317` số dư. Riêng Bầu Cua:
 - Chat: client nâng ngưỡng chặn số trong chat lên 99 chữ số (BCC:316-321); chặn chat khi `gold < minGoldToChat` (mặc định 20.000, GCM:261)
