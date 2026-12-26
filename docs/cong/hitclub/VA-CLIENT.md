@@ -1231,7 +1231,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 
 ### Gói Y — chờ gói kế, sau bản build `5ae4efb7b` (26/12, phiếu 04 việc 3)
 
-Cùng chín vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
+Cùng mười hai vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
 việc còn chờ ghi ở đó. **Chưa build, chưa phát hành**; chạy được ngay trên máy của chủ ở `http://127.0.0.1:7500`. Commit trên
 `portal/hitclub-m1` (chưa push), sau `5ae4efb7b`:
 
@@ -1246,6 +1246,12 @@ việc còn chờ ghi ở đó. **Chưa build, chưa phát hành**; chạy đư�
 | `0ddb21159` | L4 |
 | `8230d46d6` | L7 |
 | `1807a5408` | F-1 (41 prefab và cảnh) |
+| `7d153c7f7` | U-1: địa chỉ thiếu thì không gửi yêu cầu |
+| `fe9c357d9` | L6, K7: nhãn "Hoàn tiền" (2303, 302, 2415) |
+| `b923eb290` | ảnh luật Phỏm trang 2: Ù tròn X10, Ù khan X5 |
 
-- Cùng dòng với Go88. Khác: Aviator ở `T652/` (Go88 `T651/`); A6 ở `T611/PopupXepHangGame.ts:832-841` (Go88 `:830-839`).
+- Cùng dòng với Go88. Khác: Aviator ở `T652/` (Go88 `T651/`); A6 ở `T611/PopupXepHangGame.ts:832-841` (Go88 `:830-839`); U-1 của Volta ở
+  `T754/VoGameHTTPManager.ts` (Go88 `T753/`).
 - Kiểm: cùng kịch bản, trước là bản build `hitclub-2612`, sau là Preview của editor đang mở. Mọi số trùng Go88.
+- Hũ Tài Xỉu ở sảnh và màn nổ hũ Kim Cương: chủ chốt 26/12, giữ như gốc.
+- Chỉ Hitclub: popup lịch sử cược ghi ": 1" thay cho "Trang: 1". Lỗi có sẵn trong mã gốc, chưa vá, chờ chủ.

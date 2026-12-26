@@ -2254,7 +2254,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 ### Gói Y — chờ gói kế, sau bản build `7be4e0f3e` (26/12, phiếu 04 việc 3)
 
 Vá xong và commit, **chưa build, chưa phát hành**. Chạy được ngay trên máy của chủ: `http://127.0.0.1:7501` (Hitclub `:7500`), F5 là thấy.
-Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đúng chín vá này, mục cùng tên của
+Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đúng mười hai vá này, mục cùng tên của
 [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
 
 | Commit | Vá | Người chơi thấy gì khác |
@@ -2268,6 +2268,11 @@ Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đúng 
 | `939f230d0` | L4 (Lô Đề Nhanh 2303, Lô Đề 302) | gõ 100 K vào ô tổng: hiện đúng số sẽ trừ (99,9 K), không giữ 100 K |
 | `02b3d562f` | L7 (Lô Đề 302, Thống kê) | chọn 50 / 100 kỳ thì xem đúng đài đang chọn |
 | `7bc3ec38d` | F-1 | không gì; hết dòng "Can't find letter definition … Font-export.png" trong F12 |
+| `db7c63cd7` | U-1 | không gì; hết dòng `GET /undefined` 404 trong F12 lúc vào sảnh |
+| `c4ea61544` | L6, K7 (Lô Đề Nhanh 2303, Lô Đề 302, Keno 2415) | vé của kỳ huỷ ghi "Hoàn tiền" và số tiền trả lại, màu trắng, không dấu cộng trừ |
+| `2e1466c5f` | Ảnh luật Phỏm trang 2 | hai số: Ù tròn X10, Ù khan X5, khớp trang 1 và server |
+
+Ba dòng cuối chủ duyệt 26/12.
 
 Lỗi gốc của tám vá đầu: [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) §11 và [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) §11. Chỗ sửa (dòng sau vá):
 - **A1** `T651/AviatorController.ts:267-270`, `:355`: `100002` không còn viết nhãn số dư hay `tempGold`; nhãn chỉ chạy theo `310` / `317` (`:334-337`).
@@ -2282,6 +2287,18 @@ Lỗi gốc của tám vá đầu: [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) 
 - **L7** `T590/LodeController.ts:1797-1798`: gọi cùng hàm với lúc chọn đài.
 - **F-1** 41 prefab và cảnh: bỏ ký tự điều khiển U+0008 và U+001D trong `_string` / `_N$string` của nhãn dùng font ảnh. Font không có chữ đó nên engine bỏ
   qua và ghi một dòng F12 cho mỗi nhãn. Chỉ đổi hai trường đó (kịch bản so từng đối tượng JSON trước và sau). Tên node cũng có ký tự này, KHÔNG đụng.
+
+- **U-1** `T606/GameHTTPManager.ts:14-22`: `isMissingUrl` (`null`, `undefined`, rỗng, hoặc chữ bắt đầu bằng `undefined` / `null`) và `failNextTick`. Chặn ở
+  đầu cả mười hàm gửi (`:33`, `:79`, `:130`, `:166`, `:220`, `:288`, `:441`, `:471`, `:501`, `:532`): không gửi, gọi nhánh lỗi của nơi gọi ở nhịp sau, nơi gọi truyền
+  `null` cũng không ném. `T753/VoGameHTTPManager.ts:127`, `:207`, `:244` (Volta 313) chặn cùng cách. Các lớp cùng hình dạng không sửa vì không chạy ở hai cổng:
+  `GbHTTP` (không nơi nào import), `TaGameHTTPManager` (cảnh không tồn tại), `SbGameHTTPManager` và `DGLGameHTTPManager` (game nhà cung cấp, chưa phục vụ).
+- **L6** `T591/TableCellLSCLodeST.ts:36`, `:74-89` (lịch sử 2303); `T591/VeCuocLodeST.ts:115` `showRefunded`, `T591/LodeSTController.ts:1376-1379`, `:1421-1422` (bảng vé
+  2303); `T590/TableCellLSCLode.ts:52` (302, `status` 3). Vé hoàn không còn tính là đang chờ (`:1679`) và không cộng vào tiền thắng của kỳ (`:1748`), nên không phát tiếng
+  thắng. Nút "Kết quả" của vé hoàn không làm gì: kỳ huỷ không có kết quả, bản cũ mở popup rồi ném lỗi.
+- **K7** `subgames/keno/scripts/T126/TableCellKetQuaCuoc.ts:53`: `status` `"4"` = "HOÀN TIỀN" (viết hoa như ba trạng thái kia), hiện `amount`. Server đang gửi `"3"`; đổi
+  sang `"4"` SAU khi gói này phát hành, đổi trước thì client cũ giữ chữ của ô vẽ lần trước.
+- **Ảnh Phỏm** `resources/Help/luatCHoiPhom_2.png`: hoán đổi hai con số lấy từ chính ảnh đó; ngoài hai ô số không điểm ảnh nào đổi. Cỡ, `.meta` và uuid giữ nguyên.
+  sha256 mới `845454b849716ba8…`, cũ `7b21ede7…`.
 
 L2, L4 và L7 của Lô Đề 302 chưa thử được trên trang chơi: server chưa phục vụ `/lotte/*` ở hai cổng.
 
@@ -2303,17 +2320,36 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 | L4, gõ tổng 100 K, `pay_number` 27 | 3,7 K và 100 K | 3,7 K và 99,9 K (108 K thì vẫn 108 K) |
 | L2, 2,01 K × 27 | `"54.269999999999996"` | `"54.27"` |
 | L7, đang xem đài 14, chọn 100 kỳ | hỏi đài 1 | hỏi đài 14 |
+| U-1, 14 hàm × 7 kiểu địa chỉ thiếu | mỗi hàm gửi 7 yêu cầu | 0 yêu cầu, nhánh lỗi chạy đủ 7 lần; 4 địa chỉ thật vẫn gửi |
+| U-1, vào sảnh lần đầu với cấu hình thật | `GET /undefined` | mọi lời gọi có địa chỉ, 0 dòng 404 |
+| L6, vé 2303 hoàn trong lịch sử | giữ chữ và màu của ô vẽ trước ("Thắng +99,000", "Thua -54,000") | "Hoàn tiền 54,000" trắng, ở mọi thứ tự vẽ lại ô |
+| L6, bảng vé 2303 | "Thắng: -999,999M" đỏ, hoặc "Đang chờ.." mãi | "Hoàn tiền: 54K" trắng, không tính là đang chờ |
+| L6, vé 302 `status` 3 | giữ chữ của ô vẽ trước | "Hoàn tiền" và tiền cược, trắng |
+| K7, lệnh Keno `"4"` | giữ chữ của ô vẽ trước, số 0 | "HOÀN TIỀN" và tiền cược, trắng |
 | F-1, chữ của 34 prefab đã sửa vẽ bằng font của chúng | — | 0 dòng cho ký tự điều khiển. Kịch bản có tự kiểm: vẽ một nhãn chứa U+0008 thì đếm được 1 dòng |
 
 - Ảnh: `Client/_anh-preview/goi-y-2612/` (ngoài repo). Tiêu đề popup trong ảnh A6 là "Tài Xỉu" vì kịch bản không gọi `init`.
+- L6 và K7 kiểm bằng dòng giả đẩy vào màn thật. Chưa có vé hoàn thật nào: chỉ có khi một kỳ bị huỷ.
 - Chưa kiểm: một ván Aviator thật và mọi thứ sau đăng nhập trên server thật.
 
 #### Còn chờ, chưa vá
 
 | Việc | Người chơi sẽ thấy gì khác | Chờ ai |
 |---|---|---|
-| Hũ sảnh Tài Xỉu: `assets/_frompack/configJackpotsNode.json` ẩn hũ dưới 1.000.000.000, hũ mồi 50.000.000 | bảng hũ ở sảnh có thêm hàng Tài Xỉu ngay từ đầu, không phải đợi hũ đủ 1 tỉ | chủ |
-| L6, K7: vé hoàn tiền của Lô Đề và Keno không có trạng thái riêng | thêm nhãn "Hoàn tiền" thay cho nhãn thua / đang chờ | chủ |
-| Kim Cương nổ hũ chỉ hiện "+mX" | có màn nổ hũ riêng | chủ |
-| Ảnh luật Phỏm trang 2 nói khác trang 1 về ù tròn, ù khan | trang 2 được vẽ lại cho khớp luật server | chủ |
+| ~~Hũ sảnh Tài Xỉu: `assets/_frompack/configJackpotsNode.json` ẩn hũ dưới 1.000.000.000, hũ mồi 50.000.000~~ | không đổi | chủ chốt 26/12: giữ như gốc |
+| ~~Kim Cương nổ hũ chỉ hiện "+mX"~~ | không đổi | chủ chốt 26/12: giữ như gốc |
+| Nút tự xoá lịch sử cược / giao dịch: server chưa có chức năng (mục dưới) | ẩn các nút, hoặc server làm thật | chủ |
+| Nút "Kết quả" của vé 2303 hoàn tiền bấm không có gì | thêm một câu báo kỳ đã huỷ | chủ |
+| Hitclub: popup lịch sử cược ghi ": 1" thay cho "Trang: 1" (`T075/SlotLSCView.ts:131` tra khoá `Page`, bảng dịch không có khoá đó) | có chữ "Trang" như Go88 | chủ |
 | L5: chat của Lô Đề Nhanh | thấy chat của người khác và lịch sử chat | server trước (`numberGameChatPlugin`, `lodeChatPlugin` chưa có), rồi client gọi 1305 / 1306 |
+
+#### Nút tự xoá lịch sử: người chơi đang thấy gì (26/12)
+
+Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `tuxoa-*.png` trong `Client/_anh-preview/goi-y-2612/`, hai cổng như nhau. Chưa ẩn gì.
+
+| Chỗ | Nút người chơi thấy | Bấm thì |
+|---|---|---|
+| Hồ sơ, tab "CÀI ĐẶT" | "XÓA LỊCH SỬ GIAO DỊCH" và "XÓA LỊCH SỬ CƯỢC": mỗi khối một ô chọn giờ và nút "XÓA TOÀN BỘ"; dưới là HỦY, LƯU | LƯU, hoặc XÓA TOÀN BỘ rồi XOÁ: báo lỗi kết nối [đọc mã] |
+| Popup lịch sử cược của từng game và của mọi game | ô đen trống ở góc trái (đúng ra ghi số giờ) | mở popup "CÀI ĐẶT" ở dòng dưới |
+| Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
+| Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
