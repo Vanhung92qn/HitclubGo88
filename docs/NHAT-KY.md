@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
+
+- **Việc**: bàn 3012 trước chỉ có người thật. Nay khách ảo ngồi cùng: `23020` và `23016` có tên họ, phỉnh của họ cộng vào `bs` của `23007`, `23006` trả tiền cho họ, và họ chat
+  (`23008`). Chỉ hiển thị — không dòng cược, không vị trí ván, không bút toán; 3012 không có hũ nên không đường tiền nào bị chạm. Mã: `Games/BauCua/Bonus/BauCuaBonusNarrator.cs`,
+  họ `BauCuaVirtualTable.cs`, `BauCuaGuestLines.cs`, `BauCuaBotChatter.cs`. Hợp đồng: `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md` mục 4.1.
+- **Trả thưởng theo ô của chính ván**: `BauCuaVirtualTable.Paid` nhận danh sách ô và tính bằng `Paytable.ReturnMultiple` — đúng luật người chơi được trả. Chữ ký cũ truyền danh
+  sách rỗng nên 2012 không đổi một đồng nào. Lời khách nói khi thắng gọi tên ô đã trả (`BauCuaGuestResult.BonusPayout`).
+- **Lời riêng của bản này**: cửa đang sáng, ô nhân to, vừa ăn trúng ô Bonus — chỉ nói từ `23026` tới `23022`, lúc client đã thấy ô.
+- **V955** (mốc `20261228170000`): bản cài bot mới chép từ bản đang đứng, điền dòng 3012 — 14 ghế 14 phút, 120 khách lúc cao điểm 10 phút, 57 % đặt, 300 câu/giờ, giữ 20 dòng
+  (≈ 0,0105 kho tên, bằng 2012). V995 đã cho 3012 20 racer và bảng top: giữ nguyên. Công tắc `BauCua__Bonus__Bots__Enabled`.
+- **Cạm bẫy**: (1) V995 đã tạo sẵn dòng 3012 nên migration phải **điền vào** chứ không bỏ qua khi thấy dòng — bản đầu bỏ qua, test migration đỏ; sửa xong mới xanh. (2) Bản vá
+  đầu gọi `SeatsAsync` (đọc số dư từng người xem) mỗi 400 ms: đã xếp lại để chỉ đọc khi tập người ngồi đổi, và mọi `await` xong trước khi đếm phỉnh của khách. (3) Hai tệp
+  migration EF chép tay bị CRLF, `Text_files_use_LF_without_BOM` bắt được — chép xong phải đổi về LF.
+- **Kiểm**: test socket đầu–cuối mới (`SocketGatewayTests.GenerationBBauCuaBonus.Virtual.cs`) soi đúng số tiền `wm` của khách theo ô ván đó; **đột biến** đổi `shown.Paid(round,
+  drawn)` thành `shown.Paid(round, [])` ⇒ đỏ (mong 200.000, nhận 40.000), khôi phục ⇒ xanh. Thêm `BauCuaBonusBotSettingsMigrationTests` (chạy trên PostgreSQL thật) và trọn bộ
+  `Platform.Architecture.Tests`.
+
 ## 2026-12-27 — Mùa của sảnh và các link hỗ trợ đặt trong admin, không build lại client (lead, V830)
 
 - **Việc**: chủ hỏi vì sao không đổi được mùa trong admin và nút "Cộng đồng" không chạy. Mùa trước giờ là hằng số trong mã (Noel); link thì chưa hề gửi. Giờ trang admin

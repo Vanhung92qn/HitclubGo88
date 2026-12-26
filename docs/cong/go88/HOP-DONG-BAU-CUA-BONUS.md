@@ -220,6 +220,33 @@ Nhịp [ĐỊNH NGHĨA; câu 5, lead chốt 16/12]. Mốc T là lúc gửi `2300
 - Ván huỷ-hoàn (sự cố): khung lỗi "Phiên #… đã bị huỷ do sự cố máy chủ. Tiền cược đã được hoàn lại." (chữ E8-i của họ,
   `backend/src/Platform.GameHost/Games/BauCua/BauCuaMessages.cs`) cho người có cược, rồi `23022`, `23005` của ván mới.
 
+### 4.1 Bàn ảo: khách, cược hiển thị và chat (phiếu chủ dự án 27/12)
+
+Bàn 3012 có **bàn ảo** như Bầu Cua 2012 (`../../HOP-DONG-BAU-CUA.md` mục 4): tên của kho tên chung (kind 3) ngồi ở bàn cạnh người chơi
+thật. 🔴 **Chỉ hiển thị**: khách ảo không có dòng cược, không có vị trí ván, không có bút toán sổ cái — tiền của họ chỉ sống trong bộ nhớ
+tiến trình. Công tắc `BauCua__Bonus__Bots__Enabled` ở `deploy/compose.portal.yml` (cả hai cổng, BẬT); số người, tỉ lệ đặt và chat là dòng
+3012 của bộ cài bot (`game.bot_game_settings`, V955, trang "Bot & bàn ảo"): 14 ghế ở 14 phút, 120 khách lúc cao điểm ở 10 phút, 57 % đặt
+mỗi ván, 300 dòng chat một giờ, giữ 20 dòng. Tắt công tắc hay đóng công tắc game ⇒ bàn chỉ còn các socket thật, khung y như trước.
+
+Khách ảo hiện ở đúng những khung client đã đọc — không thêm khung nào:
+
+| Khung | Khách ảo góp gì |
+|---|---|
+| `23000` | `tPs` (sau người chơi thật), `tTU`, `ps` (phỉnh ván đang mở), `cH` |
+| `23020` | `tPs` + `tTU`, gửi lại khi tập người ngồi đổi |
+| `23007` | `ps` (phỉnh mới của từng khách) cộng vào `bs`, `tTU` |
+| `23016` | nối sau người chơi thật, tới `pS` |
+| `23006` | `ps`: `m` là tiền bàn ảo giữ cho khách (không bao giờ là số dư), `wm` là tiền về **theo ô thưởng của chính ván đó** (`Paytable.ReturnMultiple`, cùng luật với người chơi) |
+| `23008` | mỗi dòng dưới `uid`/`fu` của khách nói |
+
+Chat của khách gõ như người thật (`Games/Bots/ChatHand.cs`; chủ dự án 26/12), lời lấy ở `Games/BauCua/BauCuaGuestLines.cs` — thêm ba
+chuyện của riêng bản này: **cửa đang sáng**, **ô nhân to**, và **vừa ăn trúng ô Bonus**. Không lặp lại dòng nào trong 50 dòng gần nhất;
+dòng cũ còn nguyên khi vào lại bàn và qua một lần deploy (`game.chat_tail`).
+
+Mã: `Games/BauCua/Bonus/BauCuaBonusNarrator.cs` (ghép khách vào khung), họ `Games/BauCua/BauCuaVirtualTable.cs` (tiền, phỉnh, trả
+thưởng theo ô), `BauCuaCrowd.cs` (ai đang ở bàn), `BauCuaBotChatter.cs` (nói gì, lúc nào). Trang quản trị đọc bàn ảo ở
+`game.virtual_table_shown` (V975, phòng `''`), ghi mỗi 2 s.
+
 ## 5. Lệnh lên (`["6","MiniGame","bauCuaBonusPlugin",{…}]`)
 
 | `cmd` | Thân | Gửi khi | Server |
