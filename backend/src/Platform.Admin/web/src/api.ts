@@ -1505,9 +1505,43 @@ export async function clearBaccaratResult(id: number): Promise<Result<boolean>> 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// The live Bầu Cua table the redesigned board shows (round + countdown + per-gate stakes + history + pending + jackpot).
-// round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed. reels: the slot cells
-// (V640) — the Hitclub/Go88 version's four (2012) — as gates, null until the round is closed and on a game without them.
+// Bầu Cua's board (V982): the newest round whatever became of it, its six gates with the players' money and the virtual table's, the
+// round's bettors, its pop, the last sixty settled rounds, the result waiting to be laid, the jackpot with its last orders.
+// round.status: 1 open · 2 closed (result known) · 3 settled · 4 voided · 5 frozen to void. die1..3 are null until the round is closed.
+// reels: the slot cells (the Hitclub/Go88 version's four, 2012) as gates, null until the round is closed and on a game without them.
+export interface BauCuaStake {
+  gate: number
+  amount: number
+}
+export interface BauCuaBettor {
+  playerId: number
+  name: string
+  username: string | null
+  label: number
+  stake: number
+  returned: number | null
+  firstBetAt: string
+  gates: BauCuaStake[]
+}
+export interface BauCuaPop {
+  gate: number | null
+  amount: number | null
+  shares: number
+  real: Array<{ playerId: number; stake: number; won: number }>
+}
+export interface BauCuaAsk {
+  id: number
+  gn: number
+  gate: number | null
+  status: number
+  askedBy: string
+  askedAt: string
+  decidedAt: string | null
+  reason: string | null
+  amount: number | null
+  realShares: number
+  realPaid: number
+}
 export interface BauCuaTable {
   now: string
   round: {
@@ -1518,20 +1552,99 @@ export interface BauCuaTable {
     closesAt: string
     revealsAt: string
     settlesAt: string
+    endsAt: string
     die1: number | null
     die2: number | null
     die3: number | null
     reels: number[] | null
+    set: boolean
+    stake: number
+    returned: number | null
   } | null
-  gates: Array<{ gate: number; stake: number }>
-  history: Array<{ gn: number; die1: number; die2: number; die3: number; reels: number[] | null }>
+  gates: Array<{ gate: number; stake: number; players: number; virtualStake: number; virtualPlayers: number }>
+  guests: number | null
+  bettors: Array<BauCuaBettor & { balance: number }>
+  pop: BauCuaPop | null
+  history: Array<{
+    gn: number
+    die1: number
+    die2: number
+    die3: number
+    reels: number[] | null
+    set: boolean
+    popped: boolean
+    endedAt: string
+    stake: number
+    returned: number
+    players: number
+  }>
   pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
-  jackpot: { pot: number; seed: number; cap: number | null } | null
+  jackpot: { pot: number; seed: number; cap: number | null; contributionBps: number; on: boolean; asks: BauCuaAsk[] } | null
 }
 
 export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
   const res = await fetch(`/api/admin/games/${id}/baucua-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The business day so far: the rounds that ended since its start, by animal and by player.
+export interface BauCuaDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    roundsWithBets: number
+    players: number
+    stake: number
+    returned: number
+    refunded: number
+    pops: number
+    jackpotPaid: number
+    set: number
+  }
+  gates: Array<{ gate: number; shown: number; stake: number }>
+  players: Array<{
+    playerId: number
+    name: string
+    username: string | null
+    label: number
+    rounds: number
+    wins: number
+    stake: number
+    returned: number
+    refunded: number
+    jackpot: number
+    lastAt: string
+  }>
+}
+
+export async function getBauCuaDay(id: number): Promise<Result<BauCuaDay>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-day`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BauCuaDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// One round by its number, as the page opens it from the history or its search.
+export interface BauCuaRoundDetail {
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settledAt: string | null
+    voidedAt: string | null
+    die1: number | null
+    die2: number | null
+    die3: number | null
+    reels: number[] | null
+  }
+  bettors: BauCuaBettor[]
+  pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null
+  set: { createdBy: string; createdAt: string } | null
+}
+
+export async function getBauCuaRound(id: number, gn: number): Promise<Result<BauCuaRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BauCuaRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // Aviator's board and crash lever, every version's (Classic's 2506, V670). Rates are whole hundredths

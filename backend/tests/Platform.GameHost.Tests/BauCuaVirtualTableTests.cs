@@ -206,7 +206,7 @@ public sealed class BauCuaVirtualTableTests
             table.Take(round, round.Times.Betting + ((round.Times.Closes - round.Times.Betting) / 2));
             var money = table.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.Money);
 
-            var shown = table.ShownToTheClose(round.Id);
+            var shown = table.ShownToTheClose(round.Id)!;
 
             Assert.Equal(money, table.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.Money));
             Assert.Equal(shown, table.ShownToTheClose(round.Id), JackpotCloseComparer.Instance);
@@ -219,7 +219,8 @@ public sealed class BauCuaVirtualTableTests
                 Assert.Equal(onGate, (shown.NamesByGate.GetValueOrDefault(gate) ?? []).ToDictionary(name => name.PlayerId, name => name.Amount));
             }
 
-            Assert.Same(JackpotClose.Nothing, table.ShownToTheClose(round.Id + 1));
+            // A round it has not begun: it cannot say, and the driver closes that round plainly.
+            Assert.Null(table.ShownToTheClose(round.Id + 1));
             table.Paid(round);
         }
     }

@@ -1,3 +1,4 @@
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 
 namespace Platform.GameHost.Games.BauCua.FourReels;
@@ -16,7 +17,14 @@ internal static class BauCuaFourReelsServiceCollectionExtensions
         services
             // Its own parts under gid 2012, the hosted services ahead of the narrator's.
             .AddBauCuaVersion(configuration, BauCuaFourReelsOptions.Production, BauCuaFourReelsOptions.BotsSection, BauCuaFourReelsOptions.ChatVoice)
-            .AddSingleton<BauCuaFourReelsNarrator>()
+            .AddVirtualTablesShown()
+            .AddSingleton(provider =>
+            {
+                var narrator = ActivatorUtilities.CreateInstance<BauCuaFourReelsNarrator>(provider);
+                // One room: its key is ''. What its guests hold, for the admin page.
+                provider.GetRequiredService<VirtualTablesShown>().Track(BauCuaFourReelsOptions.GameId, string.Empty, narrator.VirtualShown);
+                return narrator;
+            })
             .AddHostedService(provider => provider.GetRequiredService<BauCuaFourReelsNarrator>())
             .AddSingleton<BauCuaFourReelsBetCommand>()
             .AddSingleton<BauCuaFourReelsRebetCommand>()

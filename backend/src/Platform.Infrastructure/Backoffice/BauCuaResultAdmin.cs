@@ -1,8 +1,10 @@
 using System.Data;
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -26,13 +28,47 @@ public sealed record BauCuaResultSetOutcome(BauCuaResultSetResult Result, BauCua
 /// </summary>
 public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
-    /// <summary>The live Bầu Cua table the chỉnh-cầu page shows, as one JSON document built by the read-only V048 gate.</summary>
+    /// <summary>
+    /// The board the chỉnh-cầu page shows, as one JSON document built by the read-only V982 gate; its jackpot says whether it runs
+    /// (<c>on</c>: JackpotSwitch, the setting the jackpot ask reads), so the page offers no ask the ask would refuse.
+    /// </summary>
     public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.baucua_admin_table($1)::text", connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        var text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        if (text is null || JsonNode.Parse(text) is not JsonObject board)
+        {
+            return text ?? "null";
+        }
+
+        if (board["jackpot"] is JsonObject jackpot)
+        {
+            jackpot["on"] = JackpotSwitch.Read(configuration, gameId).On;
+        }
+
+        return board.ToJsonString();
+    }
+
+    /// <summary>The rounds that ended since <paramref name="since"/> — the business day's start —, their money by gate and by player (V982).</summary>
+    public async Task<string> DayAsync(short gameId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.baucua_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Round <paramref name="gn"/> as the page opens it (V982): its bettors, its pop, who set it; null when there is none.</summary>
+    public async Task<string?> RoundAsync(short gameId, long gn, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.baucua_admin_round($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
     }
 
     public async Task<BauCuaResultOverrideRow?> PendingAsync(short gameId, CancellationToken cancellationToken)

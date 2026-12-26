@@ -81,6 +81,8 @@ GET /api/admin/games/{id:int}/taixiu-board | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/taixiu-day | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetTaiXiuDayAsync | order 0
 GET /api/admin/games/{id:int}/taixiu-round/{sid:long} | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetTaiXiuRoundAsync | order 0
 GET /api/admin/games/{id:int}/baucua-table | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaTableAsync | order 0
+GET /api/admin/games/{id:int}/baucua-day | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaDayAsync | order 0
+GET /api/admin/games/{id:int}/baucua-round/{gn:long} | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaRoundAsync | order 0
 GET /api/admin/games/{id:int}/baucua-result | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetBauCuaResultAsync | order 0
 POST /api/admin/games/{id:int}/baucua-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetBauCuaResultAsync | order 0
 DELETE /api/admin/games/{id:int}/baucua-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearBauCuaResultAsync | order 0

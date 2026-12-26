@@ -35,6 +35,8 @@ public static class AdminGameEndpoints
     public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
     public const string BauCuaResultPath = "/api/admin/games/{id:int}/baucua-result";
     public const string BauCuaTablePath = "/api/admin/games/{id:int}/baucua-table";
+    public const string BauCuaDayPath = "/api/admin/games/{id:int}/baucua-day";
+    public const string BauCuaRoundPath = "/api/admin/games/{id:int}/baucua-round/{gn:long}";
     public const string XocDiaResultPath = "/api/admin/games/{id:int}/xocdia-result";
     public const string XocDiaTablePath = "/api/admin/games/{id:int}/xocdia-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
@@ -98,6 +100,8 @@ public static class AdminGameEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(BauCuaTablePath, GetBauCuaTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BauCuaDayPath, GetBauCuaDayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BauCuaRoundPath, GetBauCuaRoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BauCuaResultPath, GetBauCuaResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BauCuaResultPath, SetBauCuaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BauCuaResultPath, ClearBauCuaResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -435,6 +439,38 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await baucua.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // The business day so far, from its start by the business calendar (CLAUDE.md rule 14).
+    private static async Task<IResult> GetBauCuaDayAsync(
+        int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!IsGameId(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await baucua.DayAsync((short)id, since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history or its search.
+    private static async Task<IResult> GetBauCuaRoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var round = IsGameId(id) && gn >= 1 ? await baucua.RoundAsync((short)id, gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
     private static async Task<IResult> GetBauCuaResultAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)

@@ -16,6 +16,19 @@ Mục mới nhất ở trên cùng.
 - **Thử trên cổng cục bộ Go88** (ván giả): vào từ sảnh, 50.000 Tài ra 4-5-6 nhận 98.500; 1.000 Chẵn ra 2 đỏ nhận 1.980; khách cược, chat, tip chạy ở cả hai bàn. Bản client Hitclub chưa thử.
 - **Cạm bẫy khi thử**: cổng cục bộ thiếu `BotSettings__Source=Database` thì không bàn nào có khách, dù công tắc đã bật. `e2e/genb-local.mjs` giờ đặt sẵn.
 - **Chưa có**: hũ (L5) và video của hai bàn, chờ chủ quyết.
+
+## 2026-12-26 — Bầu Cua 2012: hũ chạy, có người chơi ảo và chat, trang chỉnh cầu làm lại (chat 09, gói 1–3)
+
+- **Gói 1 (V980)**: bật hũ 2012, mầm 50 triệu. Client ẩn ô hũ của Bầu Cua ngoài sảnh khi hũ thấp hơn mầm đó, nên trước đây sảnh trống.
+- **Gói 2 (V981)**: khách ảo cược dần theo cửa, chat ảo, giữ 30 câu cho người vào sau. Cược ảo góp vào hũ, khách ảo ở cửa nổ được chia; không qua sổ cái.
+- **Gói 3 (V982)**: trang `BauCua.tsx` + `baucua.css` có chiếu cói, bát, đĩa, ba xí ngầu, bốn ô quay; sáu cửa có tiền thật, tiền ảo, số người, nhà cái lời lỗ;
+  đặt kết quả ba chạm kèm xem trước; nổ hũ hỏi lại một lần; người cược, lệnh nổ, hôm nay, tra một ván. Bản 3012 dùng chung trang, không có hũ.
+- **Nghiệp vụ đổi**: gamehost vừa lên giữa ván thì bàn ảo chưa biết tiền ảo. Trước đó ván chốt với tiền ảo bằng 0; giờ ván chốt không có hũ (hũ đứng yên, không
+  chia sai) và ghi log.
+- **Cạm bẫy**: kết quả gieo lúc mở ván, nên ba hàm đọc của admin chỉ trả xí ngầu và bốn ô khi ván đã khoá. Tiền ảo chỉ lấy khi đúng số ván đang chạy.
+- **Kiểm**: `BauCuaAdminBoardTests` 1 (từ cược tới trả, PostgreSQL thật), `BauCuaDriverTests` thêm bài bàn ảo không trả lời được (đột biến: coi "không biết" là
+  "không có tiền ảo" thì đỏ), `BauCuaVirtualTableTests`, `AdminDefinerTests`, `*Composition*`; ảnh chụp 390, 768, 1100, 1440, nền sáng và tối.
+
 ## 2026-12-26 — Deploy lượt 3 của đợt 4; commit thôi làm cả 68 project biên dịch lại (lead)
 
 - **LIVE** Hitclub 16:12, Go88 16:15, `3297cf77f`: Bầu Cua 2012 có người ảo, cược ảo, chat và hũ chạy V981 (chat 09); trang chỉnh cầu Tài Xỉu mới V970 (chat 07); ảnh luật

@@ -422,6 +422,9 @@ Giữ lịch của bản thường. Ván nổ: hoạt cảnh nổ chạy 7 s t�
 - Lệch plan, lead đã chốt: bàn ảo của 2012 tắt lúc đó, BẬT từ 26/12 (§4: khách ảo, chat ảo, tên ảo chia hũ); không bài vàng mới (bài cũ của
   12 / 16 là phép hồi quy). Lệnh nổ 2012 chỉ huỷ khi không ai cược cửa nổ (`../../THIET-KE-HU.md` §13.1).
 - H8: hàm nén không đổi (như lead chấp nhận 14/12).
+- Trang chỉnh cầu làm lại 26/12 (**V982**): `game.baucua_admin_table` trả thêm sáu cửa (tiền và người thật, tiền và người ảo), người cược, lần nổ,
+  mười lệnh nổ gần nhất; hai hàm mới `game.baucua_admin_day` (hôm nay) và `game.baucua_admin_round` (tra một ván). Kết quả của ván đang nhận
+  cược không ra khỏi DB ở cả ba. Tiền ảo đọc từ `game.virtual_table_shown` (`../../THIET-KE-QUAN-LY-BOT.md` §17). Ảnh: `SOURCES.md` ở `web/public/baucua/`.
 
 **Host / DB** (thứ tự theo phiếu: sau Poker và Xóc Đĩa):
 - H0. **Bài vàng TRƯỚC khi đổi** (như điều kiện 3 của lead chung cho Xóc Đĩa): ván, khoá ván có nổ, quyết toán của gid 12 và gid 16 (khung

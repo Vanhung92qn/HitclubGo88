@@ -29,6 +29,8 @@ public sealed class GameIdRangeEndpointTests(PostgresFixture fixture)
         ("GET", "auto-lose", null),
         ("POST", "auto-lose", new { percent = 50 }),
         ("GET", "baucua-table", null),
+        ("GET", "baucua-day", null),
+        ("GET", "baucua-round/1", null),
         ("GET", "baucua-result", null),
         ("POST", "baucua-result", new { die1 = 1, die2 = 2, die3 = 3 }),
         ("DELETE", "baucua-result", null),

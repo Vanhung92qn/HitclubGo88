@@ -206,15 +206,15 @@ internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd, IBotKnobs? knobs = n
     /// counted as <see cref="Close"/> will count them (the same guests, money and floors), on copies: nothing here changes.
     /// The jackpot's close takes it (docs/THIET-KE-HU.md "Bầu Cua theo Mô hình A"): the table's whole stake, and on each gate
     /// the names it shows betting it, with how much — exactly those, so that a pop is shared to names the table showed on the
-    /// gate. Nothing for a round this table has not begun.
+    /// gate. Null for a round this table has not begun — the host just started, or the narrator behind —: it cannot say whom the gate held.
     /// </summary>
-    public JackpotClose ShownToTheClose(long roundId)
+    public JackpotClose? ShownToTheClose(long roundId)
     {
         lock (_gate)
         {
             if (_roundId != roundId || _round is not { } plan)
             {
-                return JackpotClose.Nothing;
+                return null;
             }
 
             var money = new Dictionary<long, long>(_money);
