@@ -25,7 +25,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
 /// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
 /// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
-/// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -150,6 +150,8 @@ internal static class SimmsJsonProfile
             // sortLobby, when sent, replace the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in Hitclub, :328-330 in
             // Go88): at the client's configName the real site's lobby, our art and C5 tables in it (SimmsJsonLobby), empty anywhere else.
             ["configLobby"] = SimmsJsonLobby.ConfigLobbyOf(configPath),
+            // The jackpot labels of the lobby's tiles: the clients' own table with Bát Môn's in it (SimmsJsonLobby.JackpotConfig).
+            ["jackpotConfig"] = SimmsJsonLobby.JackpotConfig(),
             // The lobby's season, as both real sites send it (docs/cong/THIET-KE-SANH-DOI-B.md §1): the client merges it over its own
             // DEFAULT (RMCThemeConfig.ts:13-19) and dresses the lobby, the header and its music for it (LobbyViewController.ts initTheme,
             // HeaderUi.ts, MusicPlayer.ts:175-180, whose BGM_Noel_Hitclub both releases pack in resources).

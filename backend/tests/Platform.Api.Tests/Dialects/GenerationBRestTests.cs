@@ -78,7 +78,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_two_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_three_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -107,9 +107,19 @@ public sealed class GenerationBRestTests
             lobby.Select(field => field.Key));
         Assert.Equal(go88 ? 76 - 8 + 6 : 76 - 6 + 4, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
+        // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels) and Bát
+        // Môn's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left to the client.
+        var labels = JsonNode.Parse(bytes)!["jackpotConfig"]!.AsObject();
+        Assert.Equal(["gameIdMapping", "jackpots"], labels.Select(field => field.Key));
+        Assert.Equal(35 + 1, labels["gameIdMapping"]!.AsObject().Count);
+        Assert.Equal(29 + 1, labels["jackpots"]!.AsObject().Count);
+        Assert.Equal(99, (int)labels["gameIdMapping"]!["vgmn_99"]!);
+        Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_99"]!.ToJsonString());
+        Assert.Equal((100, "2"), ((int)labels["gameIdMapping"]!["vgmn_100"]!, (string)labels["jackpots"]!["vgmn_100"]!["indexKey"]!));
+        Assert.Contains("kts_9998", labels["jackpots"]!.AsObject().Select(entry => entry.Key));
         var differences = served.Keys.Union(temporary.Keys)
             .Where(key => !key.StartsWith("c5Config.", StringComparison.Ordinal) && !key.StartsWith("configLobby.", StringComparison.Ordinal))
-            .Where(key => !key.StartsWith("bannerInfo.", StringComparison.Ordinal))
+            .Where(key => !key.StartsWith("bannerInfo.", StringComparison.Ordinal) && !key.StartsWith("jackpotConfig.", StringComparison.Ordinal))
             .Where(key => key != "popupFAQRemoteConfig" && !key.StartsWith("popupFAQRemoteConfig.", StringComparison.Ordinal))
             .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
