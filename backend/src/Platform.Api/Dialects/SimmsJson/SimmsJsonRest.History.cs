@@ -76,6 +76,7 @@ internal static partial class SimmsJsonRest
 
     private static void AddBetHistory(IServiceCollection services)
     {
+        AddHistorySetting(services);
         services.AddSingleton<TaiXiuBetHistoryStore>();
         services.TryAddSingleton<SlotVirtualBoards>();
         services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), provider.GetRequiredService<SlotVirtualBoards>()));
@@ -98,7 +99,7 @@ internal static partial class SimmsJsonRest
         var take = int.TryParse(query["size"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? Math.Clamp(size, 1, BetHistoryMostRows) : 6;
         var skip = int.TryParse(query["from"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var from) ? Math.Clamp(from, 0, 1_000_000) : 0;
         var services = http.RequestServices;
-        return query["game_id"].ToString() switch
+        object reply = query["game_id"].ToString() switch
         {
             TaiXiuHistory => await TaiXiuBetsAsync(
                 services.GetRequiredService<TaiXiuBetHistoryStore>(), TaiXiuClassicGame.GameId, withRefunded: false, session.PlayerId, skip, take, ct),
@@ -144,6 +145,40 @@ internal static partial class SimmsJsonRest
             // Any other game, and the all-games "Live Casino" tab (prefix=lc, no game_id: SlotLSCView.ts:63-66; Q3, C6), an empty page.
             _ => new BetHistoryReply(Ok, OkCode, "", [], 0),
         };
+        // 🔴 The ONE place a player's own history is cut (ticket 06 item 5, the lead's way C): the lines they asked to be left out, of every
+        // game alike. Nothing is deleted, and no other reader of these rows is touched.
+        return await HideOldAsync(services, session.PlayerId, skip, reply, ct);
+    }
+
+    /// <summary>
+    /// A page without the lines the player asked to be left out of their own history (<see cref="HistoryWindowStore.CutAsync"/>): those
+    /// placed at or before the cut. Every one of these pages is newest-first (the stores order by the round or the spin, descending), so a
+    /// page that lost a line is the last one there is: its <c>total</c> becomes what the player has seen, which is what turns the "next page"
+    /// button off (<c>totalPage = ceil(total / numItemPerPage)</c>, T075/SlotLSCView.ts:101-104, :127-134).
+    /// </summary>
+    private static async Task<object> HideOldAsync(IServiceProvider services, long playerId, int skip, object reply, CancellationToken ct)
+    {
+        if (await services.GetRequiredService<HistoryWindowStore>().CutAsync(playerId, ct) is not { } cut)
+        {
+            return reply;
+        }
+
+        var cutMs = cut.ToUnixTimeMilliseconds();
+        return reply switch
+        {
+            BetHistoryReply bets when Kept(bets.Data, row => row.Source.CreatedTimeTs, cutMs) is { } kept =>
+                bets with { Data = kept, Total = skip + kept.Count },
+            AllGamesHistoryReply all when Kept(all.Data, row => row.Source.CreatedTimeTs, cutMs) is { } kept =>
+                all with { Data = kept, Total = skip + kept.Count },
+            _ => reply,
+        };
+    }
+
+    /// <summary>The rows still shown, or null where every one of them is: the page then goes out as it was built.</summary>
+    private static List<T>? Kept<T>(IReadOnlyList<T> rows, Func<T, long> placedAt, long cutMs)
+    {
+        var kept = rows.Where(row => placedAt(row) > cutMs).ToList();
+        return kept.Count == rows.Count ? null : kept;
     }
 
     /// <summary>
