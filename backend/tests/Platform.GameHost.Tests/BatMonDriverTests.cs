@@ -30,7 +30,7 @@ public sealed class BatMonDriverTests(PostgresFixture fixture)
         Type[] parts =
         [
             typeof(BatMonMetrics), typeof(IBatMonRoundStore), typeof(BatMonDriver), typeof(BatMonRoundView), typeof(BatMonNarrator),
-            typeof(BatMonBets), typeof(BatMonCommands),
+            typeof(BatMonBets), typeof(BatMonCommands), typeof(BatMonBotOptions), typeof(BatMonCrowd), typeof(BatMonVirtualTable),
         ];
         foreach (var part in parts)
         {

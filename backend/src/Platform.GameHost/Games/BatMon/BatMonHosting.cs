@@ -1,8 +1,11 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Ledger;
@@ -12,7 +15,9 @@ namespace Platform.GameHost.Games.BatMon;
 /// <summary>
 /// Bát Môn (601) in the game host of a generation-B portal (docs/cong/go88/HOP-DONG-BAT-MON.md): its round store, the round driver (a drain
 /// participant: it hands the round over when the host stops), the round view every host reads, the narrator that tells the minigame zones,
-/// and its commands on <c>eightGatesPlugin</c> (declared by the dialect: ZoneCommands.ForGenerationB). Registered by the portal's games alone
+/// its virtual table (<see cref="BatMonVirtualTable"/>: crowd names betting and chatting, display only, under <c>BatMon:Bots:Enabled</c>; its
+/// parts are registered whatever the switch says and do nothing while it is off), and its commands on <c>eightGatesPlugin</c> (declared by the
+/// dialect: ZoneCommands.ForGenerationB). Registered by the portal's games alone
 /// (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 601. The game's switch (game-switch 601, closed by V750) decides
 /// whether rounds open; its jackpot runs only with <c>Jackpot:Games:601:Enabled</c> (<see cref="JackpotSwitch"/>).
 /// </summary>
@@ -24,6 +29,15 @@ internal static class BatMonHosting
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
+            .AddCrowdTimeline()
+            .AddSingleton(BatMonBotOptions.From(configuration))
+            .AddSingleton(provider => new BatMonCrowd(
+                provider.GetRequiredService<BatMonBotOptions>(),
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<IBotKnobs>()))
+            .AddSingleton<BatMonVirtualTable>()
+            .AddHostedService<BatMonCrowdRoster>()
             .AddSingleton<BatMonMetrics>()
             .AddSingleton<IBatMonRoundStore>(provider => new BatMonRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
@@ -39,6 +53,7 @@ internal static class BatMonHosting
             .AddHostedService(provider => provider.GetRequiredService<BatMonRoundView>())
             .AddSingleton<BatMonNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<BatMonNarrator>())
+            .AddHostedService<BatMonGuestChatter>()
             .AddSingleton<BatMonBets>()
             .AddSingleton<BatMonSubscribeCommand>()
             .AddSingleton<BatMonUnsubscribeCommand>()
