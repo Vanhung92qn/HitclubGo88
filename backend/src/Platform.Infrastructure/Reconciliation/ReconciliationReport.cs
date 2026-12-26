@@ -724,6 +724,47 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck HacHongRoundGotWhatItsCardsSay = new(nameof(HacHongRoundGotWhatItsCardsSay));
 
+    /// <summary>A Russian Roulette round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §8.2).</summary>
+    public static readonly ReconciliationCheck RussianRouletteEndedRoundEscrowIsEmpty = new(nameof(RussianRouletteEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Russian Roulette round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck RussianRouletteLiveRoundEscrowHoldsItsBets = new(nameof(RussianRouletteLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Russian Roulette position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck RussianRoulettePositionsEqualTheirBets = new(nameof(RussianRoulettePositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Russian Roulette round as its rows say: debited all they staked; credited what the round stored for
+    /// them (a settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's. And the
+    /// other way: a round's transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a
+    /// round.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundPaidEachPlayerItsReturn = new(nameof(RussianRouletteRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// A popped Russian Roulette jackpot shared every player that bet its chamber, each with all it staked there, and no one else
+    /// (docs/THIET-KE-HU.md §5; as <see cref="TamHoaPopSharedEveryWalletOnItsGate"/>) — read while its round is recent. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRoulettePopSharedEveryWalletOnItsChamber = new(nameof(RussianRoulettePopSharedEveryWalletOnItsChamber));
+
+    /// <summary>
+    /// 🔴 A settled Russian Roulette round of the draw (result_source 1) shows the outcome its hash was made of:
+    /// '#&lt;counter&gt;:___[RED|GREEN - Viên đạn &lt;chamber&gt;]___[&lt;key&gt;]' hashes to the md5 its open published
+    /// (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §7). A round a lever chose is skipped by its mark alone (result_source 2, 3, 4), never by the
+    /// outcome it shows: a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundOfTheDrawKeepsItsCommitment = new(nameof(RussianRouletteRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>No Russian Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck RussianRouletteGameKeepsItsSchedule = new(nameof(RussianRouletteGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Russian Roulette round settled lately stores as its return is what the game's rules give for its bets and the
+    /// outcome the round showed (twice the stake on the colour left standing, six times the stake on the live chamber): the other checks
+    /// compare the money with the stored returns; only this one says whether those returns are the outcome's.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundGotWhatItsResultSays = new(nameof(RussianRouletteRoundGotWhatItsResultSays));
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 

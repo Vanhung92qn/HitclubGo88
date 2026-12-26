@@ -91,6 +91,8 @@ public enum AccountKind : short
     HacHongRoundEscrow = 82,
     /// <summary>A Number Game round's escrow (gid 609, a family of its own: the Hitclub and Go88 vgnb_1002): owned by its <c>game.number_game_round.id</c> (V900). Holds the round's bets until they settle or are voided — one a round, not one a segment, because a segment's settlement pays its own positions and leaves the rest of the round's stakes where they are (the lead, 2026-12-27; 79 and 80 are other lanes').</summary>
     NumberGameRoundEscrow = 81,
+    /// <summary>A Russian Roulette round's escrow (gid 611, a family of its own: the Hitclub and Go88 vgmn_98): owned by its <c>game.russianroulette_round.id</c> (V930). Holds the round's bets until it settles or is voided (the ticket's number, the lead confirmed it free on 2026-12-27; 79-82 are other lanes').</summary>
+    RussianRouletteRoundEscrow = 83,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -316,6 +318,8 @@ public static class LedgerReferenceKind
 
     /// <summary>A Number Game round (<c>game.number_game_round.id</c>, V900): each of its bet requests, each of its three segments' settlements, or its void. The round, not the segment, so a round's money is all under one reference (the lead, 2026-12-27; 43–48 are other lanes').</summary>
     public const short NumberGameRound = 49;
+    /// <summary>A Russian Roulette round (<c>game.russianroulette_round.id</c>, V930): each of its bet requests, its settlement or its void (the ticket's number, the lead confirmed it free on 2026-12-27; 43-50 are other lanes').</summary>
+    public const short RussianRouletteRound = 51;
 }
 
 public static class MoneyLimits

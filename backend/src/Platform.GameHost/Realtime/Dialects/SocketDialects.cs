@@ -65,10 +65,13 @@ using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Games.BauCua;
 using Games.HacHong;
+using Games.RussianRoulette;
 using Games.TamHoa;
 using Platform.GameHost.Games.HacHong;
+using Platform.GameHost.Games.RussianRoulette;
 using Platform.GameHost.Games.TamHoa;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
@@ -116,6 +119,7 @@ internal static class SocketDialects
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
                 HacHongGame.GameId => services.AddHacHong(configuration),
                 NumberGameGame.GameId => services.AddNumberGame(configuration),
+                RussianRouletteGame.GameId => services.AddRussianRoulette(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -300,6 +304,11 @@ internal static class SocketDialects
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
                     ? provider.GetRequiredService<IBatMonRoundStore>()
                     : null,
+                // Cò Quay Nga's row while its jackpot runs, on a portal that serves the game (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(RussianRouletteGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), RussianRouletteGame.GameId).On
+                    ? provider.GetRequiredService<IRussianRouletteRoundStore>()
+                    : null,
                 // Xóc Đĩa 2009's tile, the Phoenix room's road (the wire's house game: SimmsJsonHouses; its switch read in the statement).
                 new XocDiaLobbyResults(
                     provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable),
@@ -352,6 +361,7 @@ internal static class SocketDialects
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
                 provider.GetService<HacHongCommands>(),
+                provider.GetService<RussianRouletteCommands>(),
                 provider.GetService<LoDeMd5Chat>(),
                 provider.GetService<NumberGameChat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))

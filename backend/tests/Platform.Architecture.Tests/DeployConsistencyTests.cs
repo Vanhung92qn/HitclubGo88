@@ -342,13 +342,14 @@ public sealed partial class DeployConsistencyTests
     [InlineData(601)]
     [InlineData(602)]
     [InlineData(610)]
+    [InlineData(611)]
     [InlineData(2009)]
     [InlineData(2012)]
     [InlineData(2506)]
     public void The_portals_turn_on_a_table_s_jackpot_for_every_process_alike(int gameId)
     {
         // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18), Bầu Cua 2012's, Bát Môn 601's and Aviator Classic 2506's (the owner,
-        // 2026-12-26), Tam Hoa 602's and Hắc Hồng 610's (the lead, 2026-12-27): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
+        // 2026-12-26), Tam Hoa 602's, Hắc Hồng 610's and Cò Quay Nga 611's (the lead, 2026-12-27): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
         // pop it, the api names it — not in the hosts' map alone: a process that read it off would refuse what another one shows.
         var portal = ReadLines("deploy/compose.portal.yml");
         var opens = portal.IndexOf("x-portal-env: &portal-env");
@@ -377,7 +378,7 @@ public sealed partial class DeployConsistencyTests
 
         Assert.Contains("601", on);
         Assert.Contains("601", told);
-        Assert.Empty(on.Except(told).Where(gameId => gameId != "100"));
+        Assert.Equal(["100"], on.Except(told));
     }
 
     [Fact]

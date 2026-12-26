@@ -13,6 +13,8 @@ using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.RussianRoulette;
+using Platform.Protocol.RussianRoulette;
 using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
 using Platform.Protocol.HacHong;
@@ -89,6 +91,11 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// told (<see cref="IBatMonRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed between the close
 /// and the 6006), no <c>lRs</c> — for Hitclub's jackpot table line of gid 99, whose <c>mucCuoc</c> is empty; Go88's has none
 /// (docs/cong/go88/HOP-DONG-BAT-MON.md §11).</item>
+/// <item>Cò Quay Nga (611, the client's gid 98 — the row is written under it), on a portal that serves it and only while its jackpot runs
+/// (<paramref name="russianRoulette"/>: its round store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> what an 8000 or an
+/// 8006 has told (<see cref="IRussianRouletteRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed
+/// between the close and the 8006), no <c>lRs</c> — for both clients' jackpot table line of gid 98, whose <c>mucCuoc</c> is empty
+/// (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11).</item>
 /// <item>Bầu Cua FourReels (2012, the client's gid 14 — the row is written under it), only while its jackpot runs (<paramref name="bauCua"/>:
 /// its history store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> the pool as its table has told it
 /// (<see cref="BauCuaHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for both clients' tile (<c>indexKey "0"</c>) and their jackpot
@@ -119,6 +126,7 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     LiveJackpotIcons liveJackpots,
     AviatorHistoryStore? aviatorClassic = null,
     IBatMonRoundStore? batMon = null,
+    IRussianRouletteRoundStore? russianRoulette = null,
     XocDiaLobbyResults? xocDia = null,
     BauCuaHistoryStore? bauCua = null,
     IHacHongRoundStore? hacHong = null,
@@ -180,6 +188,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (batMon is not null && await batMon.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } batMonPool)
         {
             rows.Add(new LobbyJackpotShown(BatMonWire.ClientGameId, 0, batMonPool));
+        }
+
+        if (russianRoulette is not null && await russianRoulette.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } roulettePool)
+        {
+            rows.Add(new LobbyJackpotShown(RussianRouletteWire.ClientGameId, 0, roulettePool));
         }
 
         if (bauCua is not null && await bauCua.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } bauCuaPool)

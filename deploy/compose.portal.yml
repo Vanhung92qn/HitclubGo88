@@ -45,12 +45,14 @@ x-portal-env: &portal-env
   # 6006, 6011 and the lobby's row of 99), the api (which keeps it out of the lobby's jackpot list, as 2009's), the worker and the admin
   # (their pops of 601). It pops only when the admin asks. While it is on the worker's create-account refuses (JackpotSwitch).
   Jackpot__Games__601__Enabled: "true"
-  # Tam Hoa's (602; docs/cong/go88/HOP-DONG-TAM-HOA.md section 8.4, the pool's numbers V790's: seed 5 million) and Hac Hong's (610;
-  # docs/cong/go88/HOP-DONG-HAC-HONG.md section 8.4, V920's: seed 50 million), 100 basis points, no cap - lab only: ON for both portals, the
-  # lead's of 2026-12-27, under the owner's standing word that a finished game is turned on. As Bat Mon's in every respect: they pop only
-  # when the admin asks, and are told at their table and on the lobby's rows of 89 and 88 alone.
+  # Tam Hoa's (602; docs/cong/go88/HOP-DONG-TAM-HOA.md section 8.4, the pool's numbers V790's: seed 5 million), Hac Hong's (610;
+  # docs/cong/go88/HOP-DONG-HAC-HONG.md section 8.4, V920's: seed 50 million) and Co Quay Nga's (611;
+  # docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md section 8.4, V930's), no cap - lab only: ON for both portals, the lead's of 2026-12-27, under
+  # the owner's standing word that a finished game is turned on. As Bat Mon's in every respect: they pop only when the admin asks, and are
+  # told at their table and on the lobby's rows of 89, 88 and 98 alone.
   Jackpot__Games__602__Enabled: "true"
   Jackpot__Games__610__Enabled: "true"
+  Jackpot__Games__611__Enabled: "true"
   # The two gen-B live tables' jackpots, Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (docs/THIET-KE-HU.md section 13.10 - lab only): ON for both
   # portals, the owner's of 2026-12-26 (the pools' numbers V811's). They grow by each round's bets, the shown guests' too, and pop only when
   # the admin asks. Read alike by the gamehosts (the round's decision before its settlement, 15000/15006/15011, 14000/14006/14011 and the

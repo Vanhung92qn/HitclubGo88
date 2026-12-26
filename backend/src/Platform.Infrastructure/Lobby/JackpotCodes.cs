@@ -23,6 +23,7 @@ public static class JackpotCodes
         [601] = "Bát Môn",
         [602] = "Tam Quốc Đại Chiến",
         [610] = "Hắc Hồng",
+        [611] = "Cò Quay Nga",
         [2009] = "Xóc Đĩa",
         [2012] = "Bầu Cua",
         [2506] = "Aviator",

@@ -31,12 +31,12 @@ public sealed class PublicJackpots(
     /// read in between would tell the pop ahead of it. Bầu Cua 2012's the same (docs/cong/go88/HOP-DONG-BAU-CUA.md §13): decided at the
     /// close, told with the 1407; Aviator Classic's (2506), whose pool goes back to its seed at the take-off of the round that pops, a flight
     /// ahead of its end; Bát Môn's (601): back at its seed at the round's close, three seconds before the 6006 and thirteen before the
-    /// wheels stop, and Tam Hoa's (602) and Hắc Hồng's (610) the same; and the Live tables' (2305, 2306), decided just before the round is
-    /// settled, told with the dealer's result. The generation-B clients read neither route (their profile sends no jackpot_url); the lobby's
+    /// wheels stop, and Tam Hoa's (602), Hắc Hồng's (610) and Cò Quay Nga's (611) the same; and the Live tables' (2305, 2306), decided just
+    /// before the round is settled, told with the dealer's result. The generation-B clients read neither route (their profile sends no jackpot_url); the lobby's
     /// socket tells those pools masked (IBatMonRoundStore.ReadLobbyPoolAsync and its like). Every jackpot a portal turns on but Tài Xỉu's is
     /// here (DeployConsistencyTests).
     /// </summary>
-    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 602, 610, 2009, 2012, 2305, 2306, 2506 };
+    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 602, 610, 611, 2009, 2012, 2305, 2306, 2506 };
 
     /// <summary>The games whose jackpot runs, less <see cref="ToldAtTheTableAlone"/>: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = [.. games.Where(game => !ToldAtTheTableAlone.Contains(game))];
