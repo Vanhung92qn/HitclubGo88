@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Client gói X lên Go88, deploy lượt 8 của đợt 4 (lead)
+
+- **Client Go88** `c28354fd22e1faf9` LIVE 18:45 (commit client `7be4e0f3e`, 12.308 tệp, chỉ gửi 21 tệp mới, 27 MB). Bản trước còn trong kho: `773a887f95c1bf64`; quay lui bằng
+  `bash tools/vps.sh portal go88 client-rollback`. Cùng các vá với Hitclub, thêm HU-1 (chủ đề World Cup không bật kèm trang trí Halloween). Quay lui client này thì server
+  phải lùi về trước `64a739266`: bản cũ gặp ảnh luật từ xa là ném TypeError.
+- **Lượt 8** LIVE Hitclub 18:46, Go88 18:50, `592e0cab2`: hũ của Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 (chat 05, V811); ở Go88 có thêm mọi thứ của lượt 7 (ô game gói X, ảnh luật).
+  `game-probe` PASS 47 ở cả hai, 366 migration, container mới 0 Error, đối soát sạch.
+- **Mở công tắc trên Go88** lúc 18:50: 601 Bát Môn, 602 Tam Hoa, 2400 Tỷ Phú Đại Dương, 2415 Keno, 327 Tài Xỉu Jackpot. Hai cổng giờ mở cùng một danh sách.
+- **Hết lệnh dừng deploy server Go88** ghi ở lượt 7.
+- **Bài học**: `ReconciliationSnapshotTests` đỏ trên main từ `5f65bcfa8` tới `592e0cab2` vì lượt 5 đổi một câu đối soát mà lead không chạy bài đó. Bài này mất 30 giây và nay nằm trong lượt kiểm
+  chung của lead.
+
 ## 2026-12-26 — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 có hũ (chat 05, gói 5)
 
 - **Việc**: hai bàn cắm vào hũ chung của cổng. Hũ tự góp từ cược, chỉ nổ khi admin đặt ở trang "Hũ Tài Xỉu Live" hoặc "Hũ Xóc Đĩa Live". Admin chọn cửa nổ, không phụ thuộc
