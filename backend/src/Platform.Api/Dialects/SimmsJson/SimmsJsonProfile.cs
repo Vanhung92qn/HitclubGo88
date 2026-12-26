@@ -202,16 +202,21 @@ internal static class SimmsJsonProfile
                 ["urlGetLivestream"] = "/streaming/get-live-link/@event-id?brand=@brand-id",
                 ["urlWebSocket"] = "?clientId=@client-id&token=@token-id",
             },
-            // Lô Đề Siêu Tốc MD5, 2303 (docs/cong/go88/HOP-DONG-LO-DE.md §2.1): the client copies each key of it it finds (GCM:1233-1234) —
-            // the REST root, no "/" at its end (SRH:33-44 puts one before every path), and the socket, after which it writes the login's
-            // token (WSM:105-107). These two alone: Lô Đề's urlLode waits for 302 on this wire (vgld_1005), listCSKHLoDe for its chat (§9).
-            // The game host's paths (LoDeMd5Rest.Prefix, SocketPath), which this project does not reference: DeployConsistencyTests holds
-            // them the same, and the door's @genbLoDeMd5 routing them.
+            // Lô Đề 302 and Lô Đề Siêu Tốc MD5 2303 (docs/cong/go88/HOP-DONG-LO-DE.md §2.1): the client copies each key of it it finds
+            // (GCM:1233-1234) — each REST root with no "/" at its end (LRH:38-52, SRH:33-44 put one before every path), and Siêu Tốc's
+            // socket, after which it writes the login's token (WSM:105-107). These three alone; the keys the contract's §2.1 leaves out
+            // (urlLodeST, broadCastLode*, listCuocLode*Disable, lodeMsgBetErrorConvert) are not sent: the server sends the final words of a
+            // refusal. The game host's paths (LoDeClassicRest.Prefix, LoDeMd5Rest.Prefix, SocketPath), which this project does not
+            // reference: DeployConsistencyTests holds them the same, and the door's @genbLoDe and @genbLoDeMd5 routing them.
             ["lodeConfig"] = new JsonObject
             {
+                ["urlLode"] = origin.Https(LoDeRestRoot),
                 ["urlLodeSTMd5"] = origin.Https(LoDeMd5RestRoot),
                 ["urlSocketLodeSTMd5"] = origin.Wss(LoDeMd5SocketPath) + "?token=",
             },
+            // Whose chat lines both Lô Đề pages paint red (GCM:973-978 splits it on commas; CLC:163, 170): this portal's own operator
+            // account, in place of the old provider's default list (§2.1). A top-level key, not one of lodeConfig's.
+            ["listCSKHLoDe"] = SupportName,
             // Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md §2.1): the game host's REST root, with the "/" the client joins its paths after (none
             // before them: KC:229-241), and its socket — ALWAYS sent: without it Hitclub's client opens its default, the old provider's socket
             // (Hitclub GCM:221), and Go88's an empty URL (GCM:240). Neither the seasons' greetings (broadCastKeno*: the client's own three) nor
@@ -252,6 +257,12 @@ internal static class SimmsJsonProfile
     /// <summary>The real sites' <c>gameremove</c> (16/12, the same on both), comma-separated as the client splits it (GCM:930-935).</summary>
     private const string RemovedGames =
         "kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775";
+
+    /// <summary>Lô Đề 302's REST root on the game host (LoDeClassicRest.Prefix).</summary>
+    private const string LoDeRestRoot = "/lode";
+
+    /// <summary>The operator's name in both Lô Đề chats (listCSKHLoDe): the one name this portal answers players under.</summary>
+    private const string SupportName = "CSKH";
 
     /// <summary>Siêu Tốc MD5's REST root on the game host (LoDeMd5Rest.Prefix).</summary>
     private const string LoDeMd5RestRoot = "/lodestmd5";

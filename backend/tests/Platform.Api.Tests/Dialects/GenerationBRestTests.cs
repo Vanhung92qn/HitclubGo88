@@ -78,7 +78,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_three_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_four_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -128,8 +128,9 @@ public sealed class GenerationBRestTests
 
         // The nineteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
-        // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
-        // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
+        // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's three, the
+        // REST roots of Lô Đề 302 and of Siêu Tốc MD5 and its socket (its token written after it), and listCSKHLoDe, the operator's name in
+        // both their chats, since those lanes (their routes: DeployConsistencyTests); urlKeno
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
         // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
@@ -165,6 +166,8 @@ public sealed class GenerationBRestTests
                 "inbox.system: (absent) -> \"https://lab.example/api/inbox/system\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
+                "listCSKHLoDe: (absent) -> \"CSKH\"",
+                "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
                 "popupEventConfig.lsEvents: (absent) -> []",

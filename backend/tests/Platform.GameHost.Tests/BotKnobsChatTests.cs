@@ -122,7 +122,7 @@ public sealed class BotKnobsChatTests
     // ---- Lô Đề (302) ----
 
     [Fact]
-    public void Lo_de_chat_and_top_go_on_and_off_by_the_settings_and_a_fetch_chat_box_gives_their_lines()
+    public void Lo_de_chat_goes_on_and_off_by_the_settings_and_a_fetch_chat_box_gives_their_lines()
     {
         var game = LoDeClassicOptions.GameId;
         var off = LoDeClassicBotOptions.FromConfiguration(Configuration());
@@ -130,10 +130,6 @@ public sealed class BotKnobsChatTests
         Assert.True(LoDeChatter(off, Settings(game) with { ChatOn = true }).On);
         Assert.False(LoDeChatter(LoDeClassicBotOptions.FromConfiguration(Configuration((LoDeClassicBotOptions.ChatEnabledKey, "true"))), Settings(game, visible: false)).On);
 
-        Assert.True(LoDeTop(topOn: false, Settings(game) with { TopOn = true }).Shows);
-        Assert.False(LoDeTop(topOn: true, Settings(game) with { TopOn = false }).Shows);
-        Assert.False(LoDeTop(topOn: false, null).Shows);
-        Assert.Equal((5L, 9L), LoDeVirtualTop.LeaderOf(Settings(game) with { LeaderLeast = 5, LeaderMost = 9 }));
 
         // A fetchChatBox: the room's last 30, or as many as the settings give.
         Assert.Equal(LoDeChatRoom.Kept, Messages(ChatRoom(null, lines: 40)).Count);
@@ -250,8 +246,6 @@ public sealed class BotKnobsChatTests
     private static LoDeClassicBotChatter LoDeChatter(LoDeClassicBotOptions options, BotGameSettings? settings) =>
         new((_, _) => { }, options, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));
 
-    private static LoDeClassicVirtualTop LoDeTop(bool topOn, BotGameSettings? settings) =>
-        new(null!, null!, null!, Calendar, CrowdUses.None, topOn, settings is null ? null : new TestKnobs(settings));
 
     private static LoDeChatRoom ChatRoom(BotGameSettings? settings, int lines)
     {

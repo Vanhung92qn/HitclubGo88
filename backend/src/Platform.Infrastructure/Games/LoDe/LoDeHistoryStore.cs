@@ -10,15 +10,12 @@ public sealed record LoDeTicketLine(LoDeTicketRecord Ticket, LoDeDrawRecord Draw
 /// <summary>A page of a player's tickets, newest first, and how many there are in all.</summary>
 public sealed record LoDeTicketPage(IReadOnlyList<LoDeTicketLine> Lines, int Total);
 
-/// <summary>A player's net winnings over a span of days of Lô Đề's draws, and the station it made the most at.</summary>
-public sealed record LoDeStationWinner(long PlayerId, string DisplayName, long Net, string Station);
-
 /// <summary>One of the crowd's names (kind 3) a Lô Đề screen may show: its id, its name, and when it was made.</summary>
 public sealed record LoDeCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
 
 /// <summary>
-/// What Lô Đề's REST calls read (docs/HOP-DONG-LO-DE.md §2): a player's tickets, the winners of a span of days — and the crowd's
-/// names its bot chat and virtual top show (docs/THIET-KE-LO-DE.md §18). Read-only, as the runtime role, each one statement
+/// What Lô Đề's REST calls read (docs/HOP-DONG-LO-DE.md §2): a player's tickets — and the crowd's names its bot chat shows
+/// (docs/THIET-KE-LO-DE.md §18). Read-only, as the runtime role, each one statement
 /// bounded by <see cref="ReadStatement"/>. The game is a parameter: the family's tables hold every version's draws.
 /// </summary>
 public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
@@ -118,52 +115,6 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
         }
 
         return tickets.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<LoDeTicketLine>)pair.Value);
-    }
-
-    /// <summary>
-    /// The players whose settled tickets of the game's draws of the days <paramref name="from"/> to <paramref name="to"/> won
-    /// them more than they cost, best first, at most <paramref name="count"/> — each with the station it made the most at (Lô
-    /// Đề's ranking names one, HOP-DONG-LO-DE.md §3.8). Test accounts and the crowd's names are left out, as every top leaves them.
-    /// </summary>
-    public async Task<IReadOnlyList<LoDeStationWinner>> ReadWinnersAsync(
-        short gameId, DateOnly from, DateOnly to, int count, CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
-        await using var command = dataSource.CreateCommand(
-            """
-            WITH made AS (
-                SELECT t.player_id, d.stream, sum(t.returned - t.cost)::bigint AS net
-                  FROM game.lode_draw AS d
-                  JOIN game.lode_ticket AS t ON t.draw_id = d.id
-                 WHERE d.game_id = $1 AND d.business_day BETWEEN $2 AND $3 AND d.status = 3
-                   AND NOT EXISTS (SELECT FROM identity.player AS p
-                                    WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3 OR p.status = 3))
-                 GROUP BY t.player_id, d.stream),
-            players AS (
-                SELECT player_id, sum(net)::bigint AS net,
-                       (array_agg(stream ORDER BY net DESC, stream))[1] AS best
-                  FROM made
-                 GROUP BY player_id
-                HAVING sum(net) > 0)
-            SELECT w.player_id, pl.display_name, w.net, w.best
-              FROM players AS w
-              JOIN identity.player AS pl ON pl.id = w.player_id
-             ORDER BY w.net DESC, w.player_id
-             LIMIT $4
-            """,
-            ReadStatement);
-        command.Parameters.Add(Smallint(gameId));
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
-        command.Parameters.Add(Integer(count));
-        var winners = new List<LoDeStationWinner>(count);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            winners.Add(new LoDeStationWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3)));
-        }
-
-        return winners;
     }
 
     /// <summary>A page of the player's tickets of the game's draws of the days <paramref name="from"/> to <paramref name="to"/>, newest first.</summary>

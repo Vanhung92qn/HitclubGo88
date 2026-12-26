@@ -6,8 +6,9 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Games.LoDe;
 
 /// <summary>A station of Lô Đề (302) as game.lode_station has it: who it is, the days it draws on, how the sources name it.</summary>
+/// <param name="Id">Its number on the generation-B wire (V851): what /lotte/cities answers and an order's city_id names.</param>
 /// <param name="Weekdays">The ISO days of the week it draws on, 1 Monday … 7 Sunday.</param>
-public sealed record LoDeStation(string Code, string Name, Region Region, IReadOnlySet<int> Weekdays, int Ord, string XsktName, string MinhNgocName)
+public sealed record LoDeStation(short Id, string Code, string Name, Region Region, IReadOnlySet<int> Weekdays, int Ord, string XsktName, string MinhNgocName)
 {
     public bool DrawsOn(DateOnly day) => Weekdays.Contains(day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek);
 }
@@ -41,20 +42,21 @@ public sealed class LoDeClassicStore(NpgsqlDataSource dataSource)
     public async Task<IReadOnlyList<LoDeStation>> ReadStationsAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            "SELECT code, name, region, weekdays, ord, xskt_name, minhngoc_name FROM game.lode_station ORDER BY region, ord, code",
+            "SELECT id, code, name, region, weekdays, ord, xskt_name, minhngoc_name FROM game.lode_station ORDER BY region, ord, code",
             Statement);
         var stations = new List<LoDeStation>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             stations.Add(new LoDeStation(
-                reader.GetString(0),
+                reader.GetInt16(0),
                 reader.GetString(1),
-                (Region)reader.GetInt16(2),
-                reader.GetFieldValue<short[]>(3).Select(day => (int)day).ToHashSet(),
-                reader.GetInt16(4),
-                reader.GetString(5),
-                reader.GetString(6)));
+                reader.GetString(2),
+                (Region)reader.GetInt16(3),
+                reader.GetFieldValue<short[]>(4).Select(day => (int)day).ToHashSet(),
+                reader.GetInt16(5),
+                reader.GetString(6),
+                reader.GetString(7)));
         }
 
         return stations;
@@ -84,6 +86,28 @@ public sealed class LoDeClassicStore(NpgsqlDataSource dataSource)
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             sheets.Add(KeptOf(reader));
+        }
+
+        return sheets;
+    }
+
+    /// <summary>
+    /// The sheets kept for <paramref name="station"/>, newest day first, at most <paramref name="count"/>: what the numbers'
+    /// statistics are counted from (/lotte/stats, contract §3.6).
+    /// </summary>
+    public async Task<IReadOnlyList<PrizeSheet>> ReadRecentSheetsAsync(string station, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        await using var command = dataSource.CreateCommand(
+            "SELECT station, day, region, sheet, sheet_from FROM game.lode_sheet WHERE station = $1 ORDER BY day DESC LIMIT $2",
+            Statement);
+        command.Parameters.Add(Text(station));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = count });
+        var sheets = new List<PrizeSheet>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            sheets.Add(KeptOf(reader).Sheet);
         }
 
         return sheets;

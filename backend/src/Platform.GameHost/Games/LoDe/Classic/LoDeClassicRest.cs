@@ -1,11 +1,9 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Games.LoDe;
 using Platform.Core.Identity;
-using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -14,39 +12,84 @@ using Platform.Infrastructure.Games.LoDe;
 namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
-/// Lô Đề's REST calls (gid 302; docs/HOP-DONG-LO-DE.md §3): under <see cref="Prefix"/>, the root get-bid's lodeEndpoint names
-/// with its "/" — the client joins some paths to it with one more (CA:60-214), which the edge folds (deploy/caddy/Caddyfile).
-/// Every call sends the raw access token in Authorization; an answer is JSON, a refusal HTTP ≥ 400 with its <c>msg</c>
-/// (contract §1.4). The stations, the draws and the tickets are the database's; the results are the state lottery's, kept
-/// for good (game.lode_sheet) once its two sources agreed on them (<see cref="LoDeClassicDriver"/>).
+/// Lô Đề's REST calls (gid 302) on the generation-B wire — the Go88 and Hitclub clients' (docs/cong/go88/HOP-DONG-LO-DE.md §3) —, under
+/// <see cref="Prefix"/>, which the profile sends as <c>lodeConfig.urlLode</c> and the client joins every path to with its own "/"
+/// (LRH:36-52). The stations, the draws and the tickets are the database's; the results are the state lottery's, kept for good
+/// (game.lode_sheet) once its two sources agreed on them (<see cref="LoDeClassicDriver"/>) — the admin only looks at them.
+/// Client sources are Hitclub's <c>assets/scripts/T590/</c> as the contract cites them (Go88's are byte for byte the same, §0):
+/// LC = LodeController.ts, LRH = LodeRequestHander.ts, TLL = TableCellLSCLode.ts, SLL = SlotLSCViewLode.ts, ABU =
+/// <c>assets/subgames/lode/scripts/T590/LodeAutoBetUtils.ts</c>.
 /// </summary>
-internal static partial class LoDeClassicRest
+/// <remarks>
+/// <list type="bullet">
+/// <item>The player is the <c>?token=</c> of the URL, the card socket's access token (§2.3): one that names no live login is a 401.
+///   No header: the client sends none (GHM:49-54, 233-238). The query is never logged (decision 7 of the lead's ticket).</item>
+/// <item>A refusal is HTTP 4xx/5xx with <c>{msg}</c> (<see cref="LoDeAnswers"/>): the order's is shown as it is (GHM:193-211), a GET's
+///   is replaced by the client's own fixed words (GHM:26-27) — so a GET says what it says for the log, not for the screen.</item>
+/// <item>Money on this wire is a string of THOUSANDS of coins ("K", §2.4): read as an exact decimal and multiplied by 1,000. A number
+///   of coins that is not whole is refused at the door, never rounded (the lead's decision of 2026-12-14; L2, L4).</item>
+/// <item>A sale is one ledger transaction under a request id chosen here once, asked again under that same id until its outcome is
+///   known (<see cref="LoDeSales.SellAsync"/>); the client is told it succeeded only after the COMMIT (CLAUDE.md rule 19).</item>
+/// </list>
+/// </remarks>
+internal static class LoDeClassicRest
 {
+    /// <summary>Where <c>lodeConfig.urlLode</c> points: the client appends "/user?token=", "/lotte/cities?date="… (LRH:37-52).</summary>
     public const string Prefix = "/lode";
 
-    public const string ConfigPath = Prefix + "/config";
+    /// <summary>
+    /// The last draw day a ticket may be bought for, days after today: the lead's "cửa sổ 6 ngày tính theo ngày xổ" (2026-12-27).
+    /// The driver opens draws a little further ahead (<see cref="LoDeClassicOptions.DaysAhead"/>) — a station that draws once a week
+    /// has its next draw seven days on — but only these days are on sale, and Nuôi số counts its tickets by the same window.
+    /// </summary>
+    public const int SellDaysAhead = 6;
 
-    /// <summary>The chat socket (the configuration's <c>ws_sport_domain</c>).</summary>
-    public const string SocketPath = Prefix + "/ws";
+    /// <summary>The most numbers each statistics list shows (§3.6).</summary>
+    public const int ListedNumbers = 10;
 
-    /// <summary>The live board's socket (get-bid's lodeWsEndpoint).</summary>
-    public const string LivePath = Prefix + "/live";
+    /// <summary>The most draws one statistics answer counts: the client asks 50 or 100 (LRH:173-181).</summary>
+    public const int MostCounted = 100;
 
-    /// <summary>LC:500: an order succeeded only when its <c>msg</c> is exactly these words.</summary>
-    public const string Sold = "Đánh đề thành công";
+    /// <summary>The most rows one page of the history holds: the client asks 60 (LRH:152).</summary>
+    private const int HistoryLimit = 100;
 
-    /// <summary>The client's own label for a day whose sale is over (lode/LoDe.scene, LbTimeoutNote; contract §3.3).</summary>
-    public const string PastCutoff = "*Đã hết thời gian chốt sổ hôm nay. Vé cược sẽ được tính cho ngày hôm sau";
-
-    /// <summary>Rows of a ranking: the client's popup has twenty places, and more breaks it (RankingPopup.ts:44-46).</summary>
-    public const int RankedPlayers = 20;
-
-    private const int PageLimit = 50;
+    /// <summary>The highest page number taken.</summary>
     private const int MaxPage = 100_000;
-    private const int OrderBodyLimit = 4 * 1024;
 
-    /// <summary>The widest span of days a history or a ranking reads: the client's pickers reach far less.</summary>
-    private const int MostDays = 400;
+    /// <summary>The widest span of days the history reads: the client asks 10-04-2021 to 31-12-2030 and walks every page.</summary>
+    private const int MostDays = 4000;
+
+    /// <summary>The most bytes of an order's body read: ten numbers of five digits is under 300.</summary>
+    private const int BodyLimit = 8 * 1024;
+
+    /// <summary>The most numbers one order may name, before the rules weigh them.</summary>
+    internal const int MostNumbers = 100;
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The words: the order's refusal is shown as it is (GHM:193-211)
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    internal const string BadRequestWords = "Yêu cầu không hợp lệ, vui lòng thử lại";
+
+    internal const string StationWords = "Đài không hợp lệ!";
+
+    internal const string NoDrawWords = "Đài này không xổ vào ngày đã chọn, vui lòng chọn ngày khác!";
+
+    internal const string TooFarWords = "Chỉ nhận vé trong 6 ngày tới, vui lòng chọn ngày khác!";
+
+    internal const string ClosedWords = "Đã hết thời gian chốt sổ của ngày này, vui lòng chọn ngày khác!";
+
+    internal const string PausedWords = "Trò chơi đang bảo trì";
+
+    internal const string NotSoldWords = "Loại cược không hợp lệ!";
+
+    internal const string WholeCoinsWords = "Số tiền cược phải là số xu nguyên, vui lòng đặt lại!";
+
+    internal const string FundsWords = "Số dư trong tài khoản không đủ!";
+
+    internal const string UnknownWords = "Chưa rõ kết quả đặt vé, vui lòng xem lịch sử cược trước khi đặt lại!";
+
+    internal const string DayWords = "Ngày không hợp lệ!";
 
     private static readonly string[] RegionNames = ["", "bac", "trung", "nam"];
 
@@ -55,7 +98,6 @@ internal static partial class LoDeClassicRest
         ArgumentNullException.ThrowIfNull(app);
         var rest = new Rest(
             app.Services.GetRequiredService<IIdentityService>(),
-            app.Services.GetRequiredService<ILedgerAccounts>(),
             app.Services.GetRequiredService<LoDeDrawStore>(),
             app.Services.GetRequiredService<LoDeHistoryStore>(),
             app.Services.GetRequiredService<LoDeClassicStore>(),
@@ -64,24 +106,17 @@ internal static partial class LoDeClassicRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeClassicOptions>(),
-            // The virtual top, shown by its switch at each answer (the bot settings', or LoDeClassicBotOptions'); none without the bots' options.
-            app.Services.GetService<LoDeClassicBotOptions>() is not null
-                ? app.Services.GetRequiredService<LoDeClassicVirtualTop>()
-                : null,
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)));
 
         // The answers are built outside the route handlers (the ASP0016 analyzer reads a nested lambda's Task as the handler's).
-        app.MapGet(ConfigPath, ConfigAsync);
         app.MapGet(Prefix + "/user", (HttpContext http) => UserAsync(http, rest));
-        app.MapGet(Prefix + "/startdate", (HttpContext http) => StartDateAsync(http, rest));
-        app.MapGet(Prefix + "/lastdate", (HttpContext http) => LastDateAsync(http, rest));
-        app.MapGet(Prefix + "/cities", (HttpContext http) => CitiesAsync(http, rest));
-        app.MapGet(Prefix + "/categories/{region}", (HttpContext http, string region) => CategoriesAsync(http, rest, region));
-        app.MapPost(Prefix + "/order", (HttpContext http) => OrderAsync(http, rest));
-        app.MapGet(Prefix + "/results", (HttpContext http) => ResultsAsync(http, rest));
-        app.MapGet(Prefix + "/history", (HttpContext http) => HistoryAsync(http, rest));
-        app.MapGet(Prefix + "/winner-list", (HttpContext http) => WinnersAsync(http, rest));
-        app.MapGet(Prefix + "/live-schedule", (HttpContext http) => LiveScheduleAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/categories/{region}", (HttpContext http, string region) => CategoriesAsync(http, rest, region));
+        app.MapGet(Prefix + "/lotte/all-provinces", (HttpContext http) => ProvincesAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/cities", (HttpContext http) => CitiesAsync(http, rest));
+        app.MapPost(Prefix + "/lotte/order", (HttpContext http) => OrderAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/results", (HttpContext http) => ResultsAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/stats", (HttpContext http) => StatsAsync(http, rest));
+        app.MapGet(Prefix + "/user/history", (HttpContext http) => HistoryAsync(http, rest));
         return app;
     }
 
@@ -89,84 +124,21 @@ internal static partial class LoDeClassicRest
     // The calls
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The remote configuration, base64 of its JSON (CA:38-42), on the host the request came to.</summary>
-    private static Task ConfigAsync(HttpContext http)
-    {
-        var host = http.Request.Host.ToUriComponent();
-        var json = JsonSerializer.Serialize(new RemoteConfig($"https://{host}{Prefix}", $"wss://{host}{SocketPath}", $"https://{host}"));
-        http.Response.StatusCode = StatusCodes.Status200OK;
-        http.Response.Headers.CacheControl = "no-store";
-        http.Response.ContentType = "text/plain; charset=utf-8";
-        return http.Response.WriteAsync(Convert.ToBase64String(Encoding.UTF8.GetBytes(json)), http.RequestAborted);
-    }
-
-    /// <summary>CA:25-34 (rows): the main balance in coins and the name the chat compares its own lines with (LC:147, 538).</summary>
+    /// <summary>
+    /// §3.2 (LC:1202-1208): the player, under <c>rows</c> — which must be there, the client reading <c>rows.rates</c> unchecked
+    /// (LC:1319). No <c>rates</c>: the catalog's own rate is used, and the history stays at version 1 (LRH:117-119). No balance
+    /// either — the label is the lobby's, pushed on the card socket (§10).
+    /// </summary>
     private static Task UserAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
-    {
-        if (await LoDeAnswers.AuthenticateAsync(http, rest.Identity, rest.Database, cancellationToken) is not { } session)
-        {
-            return LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused);
-        }
-
-        var balances = await rest.Database.BoundedAsync(ct => rest.Ledger.ReadPlayerBalancesAsync([session.PlayerId], ct), cancellationToken);
-        var main = balances.Count == 1 ? balances[0] : throw new InvalidOperationException($"Player {session.PlayerId} has no ledger accounts.");
-        return LoDeAnswer.Ok(new Rows<UserRow>(new UserRow(main.Gold, session.DisplayName)));
-    });
-
-    /// <summary>CA:58-66: the first day still on sale, "DD-MM-YYYY" — today until the North's cutoff, the last of the day; then tomorrow.</summary>
-    private static Task StartDateAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, _ =>
-    {
-        var now = rest.Time.GetUtcNow();
-        var today = rest.Calendar.BusinessDayOf(now);
-        var lastCutoff = rest.Options.DrawsAt.Keys.Max(region => rest.Options.DrawTimeOf(region, today, rest.Calendar)) - rest.Options.Cutoff;
-        return Task.FromResult(LoDeAnswer.Ok(new Rows<DateRow>(new DateRow(DayText(now < lastCutoff ? today : today.AddDays(1))))));
-    });
-
-    /// <summary>CA:48-56: the newest day with a result kept, "DD-MM-YYYY" — yesterday before any is.</summary>
-    private static Task LastDateAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
-    {
-        var last = await rest.Database.BoundedAsync(rest.Classic.ReadLastSheetDayAsync, cancellationToken);
-        var day = last ?? rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow()).AddDays(-1);
-        return LoDeAnswer.Ok(new Rows<DateRow>(new DateRow(DayText(day))));
-    });
+        await LoDeAnswers.AuthenticateAsync(http, rest.Identity, rest.Database, cancellationToken) is { } session
+            ? LoDeAnswer.Ok(new Rows<UserRow>(new UserRow(session.DisplayName)))
+            : LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused));
 
     /// <summary>
-    /// CA:88-105 (rows), contract §3.3: the stations that draw on <c>date</c> (any form of D-M-YYYY), of <c>region</c> when given
-    /// (bac, trung, nam), each <c>{name, code, region, second_left}</c> — <c>second_left</c> "HH:MM:SS" to its region's next
-    /// draw: today's while ahead, else tomorrow's (Timer.ts:60-102 counts it down and shows the cutoff's label in its last 15
-    /// minutes and its first 30 after).
+    /// §3.3 (LC:1196-1198, 1441-1659): the region's groups, each <c>{type, name, children[]}</c> — the client finds a group by its
+    /// <c>type</c> and a sub-mode by its <c>code</c>, so both are the words it looks up (V851). <c>max_number</c> is the count a
+    /// ticket takes exactly (Xiên, Đá, Trượt), 0 for "one to ten" (LodeInputNumber.ts:108-116).
     /// </summary>
-    private static Task CitiesAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
-    {
-        if (DayOf(http.Request.Query["date"].ToString()) is not { } day)
-        {
-            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, "Ngày không hợp lệ!");
-        }
-
-        Region? only = null;
-        var asked = http.Request.Query["region"].ToString();
-        if (asked.Length > 0)
-        {
-            if (RegionOf(asked) is not { } region)
-            {
-                return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, "Miền không hợp lệ!");
-            }
-
-            only = region;
-        }
-
-        var now = rest.Time.GetUtcNow();
-        var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
-        var rows = stations
-            .Where(station => station.DrawsOn(day) && (only is null || station.Region == only))
-            // The North first: the client takes the list's first station as the one picked (LC:486).
-            .OrderBy(station => (int)station.Region).ThenBy(station => station.Ord)
-            .Select(station => new CityRow(station.Name, station.Code, RegionNames[(int)station.Region], Countdown(NextDrawOf(rest, station.Region, now) - now)))
-            .ToList();
-        return LoDeAnswer.Ok(new Rows<IReadOnlyList<CityRow>>(rows));
-    });
-
-    /// <summary>CA:120-130 (rows), contract §3.4: the region's groups, each sub-mode in its group's order — chosen by place.</summary>
     private static Task CategoriesAsync(HttpContext http, Rest rest, string region) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
         if (RegionOf(region) is not { } of)
@@ -175,64 +147,117 @@ internal static partial class LoDeClassicRest
         }
 
         var catalog = await rest.Database.BoundedAsync(ct => rest.Draws.ReadCatalogAsync(LoDeClassicOptions.GameId, of, ct), cancellationToken);
-        var groups = catalog
-            .Where(category => category.Enabled)
-            .GroupBy(category => (category.TypeOrder, category.Type, category.GroupName))
-            .OrderBy(group => group.Key.TypeOrder)
-            .Select(group => new Group(
-                group.Key.Type,
-                group.Key.GroupName,
-                [.. group.OrderBy(category => category.Order).Select(category => new SubMode(
-                    category.Id, category.Code, category.Name, category.Price.RateBp, category.Price.PayCount, category.Guide))]));
-        return LoDeAnswer.Ok(new Rows<IReadOnlyList<Group>>([.. groups]));
+        IReadOnlyList<Group> groups =
+        [
+            .. catalog
+                .Where(category => category.Enabled)
+                .GroupBy(category => (category.TypeOrder, category.Type, category.GroupName))
+                .OrderBy(group => group.Key.TypeOrder)
+                .Select(group => new Group(
+                    group.Key.Type,
+                    group.Key.GroupName,
+                    [.. group.OrderBy(category => category.Order).Select(SubModeOf)])),
+        ];
+        return LoDeAnswer.Ok(new Rows<IReadOnlyList<Group>>(groups));
     });
 
     /// <summary>
-    /// CA:144-152, LC:383-529, contract §3.5: an order in two steps, the same body twice.
+    /// §3.1 (LC:2050-2068): every station, <c>{id, name, region}</c> — the statistics tab's picker, which looks a station's id and
+    /// its region up by its NAME, so the names are each its own.
+    /// </summary>
+    private static Task ProvincesAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
+    {
+        var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
+        IReadOnlyList<ProvinceRow> rows =
+        [
+            .. stations
+                .OrderBy(station => (int)station.Region).ThenBy(station => station.Ord)
+                .Select(station => new ProvinceRow(station.Id, station.Name, RegionNames[(int)station.Region])),
+        ];
+        return LoDeAnswer.Ok(new Rows<IReadOnlyList<ProvinceRow>>(rows));
+    });
+
+    /// <summary>
+    /// §3.4 (LC:789-851): the stations that draw on <c>date</c> (DD-MM-YYYY), each <c>{id, name, region, time_release}</c> —
+    /// <c>time_release</c> the region's CUTOFF, "HH:MM:SS" (the South 16:00, the Central 17:00, the North 18:00; the lead's
+    /// decision of 2026-12-27): the client counts down to it and refuses a bet for today once it has gone by (LC:728-741).
+    /// The North first, its stations in the sources' order: the client picks the list's first station (LC:815).
+    /// </summary>
+    private static Task CitiesAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
+    {
+        if (DayOf(http.Request.Query["date"].ToString()) is not { } day)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, DayWords);
+        }
+
+        var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
+        IReadOnlyList<CityRow> rows =
+        [
+            .. stations
+                .Where(station => station.DrawsOn(day))
+                .OrderBy(station => (int)station.Region).ThenBy(station => station.Ord)
+                .Select(station => new CityRow(station.Id, station.Name, RegionNames[(int)station.Region], CutoffOf(rest, station.Region))),
+        ];
+        return LoDeAnswer.Ok(new Rows<IReadOnlyList<CityRow>>(rows));
+    });
+
+    /// <summary>
+    /// §3.5 (LRH:125-149, LC:1205-1223): an order in two steps, the same body twice.
     /// <list type="bullet">
-    /// <item><b>confirm: false</b> — a preview, nothing written: its day (DD-MM-YYYY), its numbers joined with "-", its amounts and
-    ///   the seconds left to its station's cutoff (the popup counts them down) — or, the day's sale over, the cutoff's words in
-    ///   <c>note</c> and the station's next draw day in <c>date</c>, which the client offers to bet on instead.</item>
-    /// <item><b>confirm: true</b> — the sale, everything checked again (step 1 holds nothing): <c>{success: true, msg: "Đánh đề
-    ///   thành công"}</c> after its COMMIT (CLAUDE.md rule 19), under a request id chosen here once and asked again under it
-    ///   until known (<see cref="LoDeSales.SellAsync"/>).</item>
+    /// <item><b>confirm: false</b> — everything checked, NOTHING written: 200 and <c>{}</c>, which the client does not read; it opens
+    ///   its own confirm popup.</item>
+    /// <item><b>confirm: true</b> — the sale, everything checked again (step 1 holds nothing): 200 and <c>{}</c> after its COMMIT.</item>
     /// </list>
+    /// Either way a refusal is HTTP 4xx with <c>{msg}</c>, shown as it is.
     /// </summary>
     private static Task OrderAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
         if (await LoDeAnswers.AuthenticateAsync(http, rest.Identity, rest.Database, cancellationToken) is not { } session)
         {
-            return OrderRefused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused);
+            return LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused);
         }
 
         // A person the admin banned from this game buys no ticket (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); the page shows msg.
-        if (Platform.GameHost.Realtime.GameGate.RefusalOf(http.RequestServices, session.PlayerId, LoDeClassicOptions.GameId) is { } banned)
+        if (GameGate.RefusalOf(http.RequestServices, session.PlayerId, LoDeClassicOptions.GameId) is { } banned)
         {
-            return OrderRefused(StatusCodes.Status403Forbidden, banned);
+            return LoDeAnswer.Refused(StatusCodes.Status403Forbidden, banned);
         }
 
-        if (await ReadOrderAsync(http.Request, cancellationToken) is not { } asked)
+        if (await ReadBodyAsync(http.Request, cancellationToken) is not { } body || AskedOrder.Read(body) is not { } asked)
         {
-            return OrderRefused(StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ!");
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, BadRequestWords);
+        }
+
+        if (!asked.WholeCoins)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, WholeCoinsWords);
         }
 
         var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
-        if (stations.FirstOrDefault(station => station.Code == asked.Station) is not { } at || at.Region != asked.Region)
+        if (stations.FirstOrDefault(station => station.Id == asked.StationId) is not { } at || at.Region != asked.Region)
         {
-            return OrderRefused(StatusCodes.Status400BadRequest, "Đài không hợp lệ!");
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, StationWords);
         }
 
-        var now = rest.Time.GetUtcNow();
-        var closes = rest.Options.DrawTimeOf(at.Region, asked.Day, rest.Calendar) - rest.Options.Cutoff;
+        if (OnSaleOf(rest, at, asked.Day) is { } refusal)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, refusal);
+        }
+
+        var catalog = await rest.Database.BoundedAsync(ct => rest.Draws.ReadCatalogAsync(LoDeClassicOptions.GameId, at.Region, ct), cancellationToken);
+        if (asked.Ticket(catalog, at.Region) is not { } ticket)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, NotSoldWords);
+        }
+
+        if (ticket.Refusal is { } broken)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, broken);
+        }
+
         if (!asked.Confirm)
         {
-            if (!at.DrawsOn(asked.Day) || now >= closes)
-            {
-                return LoDeAnswer.Ok(new Rows<OrderPreview>(new OrderPreview(DayText(NextDrawDayOf(rest, at, now)), string.Join('-', asked.Numbers), asked.UnitStake, asked.Total, 0, PastCutoff)));
-            }
-
-            return LoDeAnswer.Ok(new Rows<OrderPreview>(new OrderPreview(
-                DayText(asked.Day), string.Join('-', asked.Numbers), asked.UnitStake, asked.Total, (long)Math.Floor((closes - now).TotalSeconds), string.Empty)));
+            return LoDeAnswer.Ok(new Empty());
         }
 
         var draw = await rest.Database.BoundedAsync(
@@ -240,52 +265,72 @@ internal static partial class LoDeClassicRest
             cancellationToken);
         if (draw is null || draw.Status != LoDeDrawStatus.Open)
         {
-            return OrderRefused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken));
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken));
         }
 
         var order = new LoDeTicketOrder(
-            Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, asked.CategoryId, asked.Numbers, asked.UnitStake, asked.Total);
-        if (await LoDeSales.SellAsync((order, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(order, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger) is not { } sale)
+            Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, ticket.CategoryId, ticket.Numbers,
+            ticket.UnitStake, ticket.Total);
+        var sale = await LoDeSales.SellAsync(
+            (placed, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(placed, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger);
+        return sale switch
         {
-            return OrderRefused(StatusCodes.Status503ServiceUnavailable, "Chưa rõ kết quả đặt vé, vui lòng xem lịch sử cược trước khi đặt lại!");
-        }
-
-        if (sale.IsSold)
-        {
-            return LoDeAnswer.Ok(new OrderReply(true, Sold));
-        }
-
-        return sale.Refusal switch
-        {
-            LoDeSaleRefusal.InsufficientFunds => OrderRefused(StatusCodes.Status400BadRequest, "Số dư trong tài khoản không đủ!"),
-            LoDeSaleRefusal.SessionEnded => OrderRefused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
-            LoDeSaleRefusal.Ticket => OrderRefused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
-            LoDeSaleRefusal.UnknownCategory => OrderRefused(StatusCodes.Status400BadRequest, "Loại cược không hợp lệ!"),
-            _ => OrderRefused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken)),
+            null => LoDeAnswer.Refused(StatusCodes.Status503ServiceUnavailable, UnknownWords),
+            { IsSold: true } => LoDeAnswer.Ok(new Empty()),
+            { Refusal: LoDeSaleRefusal.InsufficientFunds } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, FundsWords),
+            { Refusal: LoDeSaleRefusal.SessionEnded } => LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
+            { Refusal: LoDeSaleRefusal.Ticket } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
+            { Refusal: LoDeSaleRefusal.UnknownCategory } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, NotSoldWords),
+            _ => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, await ClosedWordsAsync(rest, cancellationToken)),
         };
     });
 
     /// <summary>
-    /// CA:107-118 (rows), ResultHistory.ts:50-129: the kept sheet of <c>city</c>'s <c>date</c> — <c>result.special</c> empty
-    /// while there is none ("chưa có kết quả") —, prizes 2 to 8 joined with "-" (the client splits on it); no eighth in the North.
+    /// §3.6 (LC:852-977): the kept sheet of the station whose id is <c>city</c>, on <c>date</c> — <c>{rows: {result: {city_id,
+    /// special, prize1 … prize8}}}</c>, each prize's numbers joined with "-" (the client splits on it). No sheet kept yet ⇒
+    /// <c>{rows: {result: null}}</c> with HTTP 200: the client then shows "Hiện chưa có kết quả!" (LC:905, 974). The North has no
+    /// eighth prize, which it sends empty (LC:914-915). Only a sheet the two sources agreed on is ever told.
     /// </summary>
     private static Task ResultsAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
         if (DayOf(http.Request.Query["date"].ToString()) is not { } day)
         {
-            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, "Ngày không hợp lệ!");
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, DayWords);
         }
 
-        var city = http.Request.Query["city"].ToString();
-        var kept = city.Length is > 0 and <= 16
-            ? await rest.Database.BoundedAsync(ct => rest.Classic.ReadSheetAsync(city, day, ct), cancellationToken)
-            : null;
-        return LoDeAnswer.Ok(new Rows<ResultRow>(new ResultRow(kept is null ? Prizes.None : Prizes.Of(kept.Sheet))));
+        if (await StationOf(rest, http.Request.Query["city"].ToString(), cancellationToken) is not { } at)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, StationWords);
+        }
+
+        var kept = await rest.Database.BoundedAsync(ct => rest.Classic.ReadSheetAsync(at.Code, day, ct), cancellationToken);
+        return LoDeAnswer.Ok(new Rows<ResultRow>(new ResultRow(kept is null ? null : Prizes.Of(at.Id, kept.Sheet))));
     });
 
     /// <summary>
-    /// CA:154-167 (the whole body), BH:155-190: the player's tickets of the draws of <c>from</c> to <c>to</c> (DD-MM-YYYY), newest
-    /// first, <c>limit</c> a page, under <c>{rows, attrs: {last_page}}</c> (<see cref="HistoryRowOf"/>).
+    /// §3.6 (LRH:173-181, LC:1791-1866): the statistics of the station's <c>size</c> newest kept sheets, NOT under <c>rows</c>:
+    /// <c>more</c> and <c>less</c> the lô that came most and least — <c>count</c> their appearances, <c>change</c> against the
+    /// <c>size</c> sheets before them — and <c>not</c> those longest out, <c>count</c> the draws since each came.
+    /// </summary>
+    private static Task StatsAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
+    {
+        if (await StationOf(rest, http.Request.Query["city_id"].ToString(), cancellationToken) is not { } at)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, StationWords);
+        }
+
+        var counted = Parameter(http.Request, "size", 50, 1, MostCounted);
+        var sheets = await rest.Database.BoundedAsync(ct => rest.Classic.ReadRecentSheetsAsync(at.Code, counted * 2, ct), cancellationToken);
+        var statistics = LoDeNumberStatistics.Count(sheets, counted, ListedNumbers);
+        return LoDeAnswer.Ok(new Stats(
+            [.. statistics.Least.Select(item => new StatItem(item.Number, item.Appearances, item.Change))],
+            [.. statistics.Most.Select(item => new StatItem(item.Number, item.Appearances, item.Change))],
+            [.. statistics.LongestOut.Select(item => new StatItem(item.Number, item.DrawsSince, 0))]));
+    });
+
+    /// <summary>
+    /// §3.7 (LRH:150-160, SLL:58-69, TLL:34-48): the player's tickets of the draws of <c>from</c> to <c>to</c> (DD-MM-YYYY),
+    /// newest first, <c>limit</c> a page, under <c>{rows, attrs: {last_page, total}}</c> — the client walks every page.
     /// </summary>
     private static Task HistoryAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -296,11 +341,11 @@ internal static partial class LoDeClassicRest
 
         if (SpanOf(http.Request, rest) is not { } span)
         {
-            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, "Ngày không hợp lệ!");
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, DayWords);
         }
 
         var (from, to) = span;
-        var limit = Parameter(http.Request, "limit", 10, 1, PageLimit);
+        var limit = Parameter(http.Request, "limit", 60, 1, HistoryLimit);
         var page = Parameter(http.Request, "page", 1, 1, MaxPage);
         var stations = (await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken)).ToDictionary(station => station.Code);
         var tickets = await rest.Database.BoundedAsync(
@@ -308,64 +353,12 @@ internal static partial class LoDeClassicRest
             cancellationToken);
         return LoDeAnswer.Ok(new HistoryPage(
             [.. tickets.Lines.Select(line => HistoryRowOf(line, stations.GetValueOrDefault(line.Draw.Stream)))],
-            new HistoryAttrs(Math.Max(1, (tickets.Total + limit - 1) / limit))));
-    });
-
-    /// <summary>
-    /// CA:169-182 (the whole body), RankingPopup.ts:36-50: the best net winners of the draws of <c>from</c> to <c>to</c> (the
-    /// client sends YYYY-M-D, the same day twice), <c>{rank, displayName, amount, city_name}</c>, twenty at most — real players
-    /// (<see cref="LoDeHistoryStore.ReadWinnersAsync"/>) and, with the virtual top on (<see cref="LoDeClassicBotOptions.VirtualTopEnabled"/>),
-    /// a day's ranked by amount among its virtual winners (<see cref="LoDeClassicVirtualTop"/>), each real one with its own amount.
-    /// </summary>
-    private static Task WinnersAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
-    {
-        if (SpanOf(http.Request, rest) is not { } span)
-        {
-            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, "Ngày không hợp lệ!");
-        }
-
-        var (from, to) = span;
-        var limit = Parameter(http.Request, "limit", RankedPlayers, 1, RankedPlayers);
-        var stations = (await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken)).ToDictionary(station => station.Code);
-        IEnumerable<LoDeStationWinner> winners = await rest.Database.BoundedAsync(
-            ct => rest.History.ReadWinnersAsync(LoDeClassicOptions.GameId, from, to, limit, ct),
-            cancellationToken);
-        if (rest.Top is { Shows: true } top && from == to)
-        {
-            winners = winners.Concat(await top.StandingsAsync(from, [.. stations.Values], rest.Time.GetUtcNow(), cancellationToken))
-                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(limit);
-        }
-
-        return LoDeAnswer.Ok(new Rows<IReadOnlyList<WinnerRow>>([.. winners.Select((winner, index) => new WinnerRow(
-            index + 1, winner.DisplayName, winner.Net, stations.GetValueOrDefault(winner.Station)?.Name ?? winner.Station))]));
-    });
-
-    /// <summary>
-    /// CA:226-235 (rows), LC:98-114: today's stations, each <c>{sessionId: "yyyyMMdd-mien-code", status}</c> — RUNNING from its
-    /// region's draw for <see cref="LoDeClassicOptions.ReadingWindow"/> (the client then opens the live socket), WAITING before,
-    /// DONE after.
-    /// </summary>
-    private static Task LiveScheduleAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
-    {
-        var now = rest.Time.GetUtcNow();
-        var today = rest.Calendar.BusinessDayOf(now);
-        var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
-        var cities = stations.Where(station => station.DrawsOn(today)).Select(station =>
-        {
-            var drawsAt = rest.Options.DrawTimeOf(station.Region, today, rest.Calendar);
-            var status = now < drawsAt ? "WAITING" : now < drawsAt + rest.Options.ReadingWindow ? "RUNNING" : "DONE";
-            return new LiveCity(LiveKeyOf(today, station), status);
-        });
-        return LoDeAnswer.Ok(new Rows<LiveSchedule>(new LiveSchedule([.. cities])));
+            new HistoryAttrs(Math.Max(1, (tickets.Total + limit - 1) / limit), tickets.Total)));
     });
 
     // ---------------------------------------------------------------------------------------------------------------------
     // What the calls share
     // ---------------------------------------------------------------------------------------------------------------------
-
-    /// <summary>A station's key on the live board and in the schedule: "yyyyMMdd-mien-code" (LC:803-846 splits on "-").</summary>
-    internal static string LiveKeyOf(DateOnly day, LoDeStation station) =>
-        $"{LoDeClassicOptions.KeyOf(day)}-{RegionNames[(int)station.Region]}-{station.Code}";
 
     internal static Region? RegionOf(string name) => name switch
     {
@@ -375,85 +368,107 @@ internal static partial class LoDeClassicRest
         _ => null,
     };
 
-    /// <summary>"DD-MM-YYYY": how the client reads a day (LC:190-218).</summary>
+    /// <summary>"DD-MM-YYYY": how this wire writes a day (§2.4; LC:1405-1418).</summary>
     internal static string DayText(DateOnly day) => day.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>A day as the client writes one: D-M-YYYY with or without its zeros, DD/MM/YYYY, or YYYY-M-D (contract §3.2).</summary>
+    /// <summary>A day as the client writes one: DD-MM-YYYY, or the same without its leading zeros (LC:1405-1418, ABU:9-11).</summary>
     internal static DateOnly? DayOf(string text)
     {
-        string[] forms = ["d-M-yyyy", "dd-MM-yyyy", "d/M/yyyy", "dd/MM/yyyy", "yyyy-M-d", "yyyy-MM-dd"];
+        string[] forms = ["dd-MM-yyyy", "d-M-yyyy"];
         return DateOnly.TryParseExact(text.Trim(), forms, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
     }
 
-    /// <summary>"HH:MM:SS", rounded up, never below zero.</summary>
-    internal static string Countdown(TimeSpan left)
+    /// <summary>A sub-mode as LC:721-726 and 1441-1659 read it: its price, its guide and the limits the rules hold it to, in coins.</summary>
+    internal static SubMode SubModeOf(LoDeCategory category)
     {
-        var seconds = Math.Max(0, (long)Math.Ceiling(left.TotalSeconds));
-        return string.Create(CultureInfo.InvariantCulture, $"{seconds / 3600:D2}:{seconds / 60 % 60:D2}:{seconds % 60:D2}");
-    }
-
-    private static DateTimeOffset NextDrawOf(Rest rest, Region region, DateTimeOffset now)
-    {
-        var today = rest.Calendar.BusinessDayOf(now);
-        var drawsAt = rest.Options.DrawTimeOf(region, today, rest.Calendar);
-        return now < drawsAt ? drawsAt : rest.Options.DrawTimeOf(region, today.AddDays(1), rest.Calendar);
+        ArgumentNullException.ThrowIfNull(category);
+        var (least, most) = BetKinds.NumbersOf(category.Kind);
+        return new SubMode(
+            category.Id,
+            category.Code,
+            category.Name,
+            category.Price.RateBp,
+            category.Price.PayCount,
+            category.Guide,
+            least == most ? most : 0,
+            TicketAdmission.LeastUnitStake,
+            TicketAdmission.MostTicketTotal);
     }
 
     /// <summary>
-    /// The first day the station draws whose sale is still on: today while before its cutoff, then its next draw day — within
-    /// the days the driver keeps open (<see cref="LoDeClassicOptions.DaysAhead"/>), so that the day offered takes the order.
+    /// Why <paramref name="station"/>'s <paramref name="day"/> takes no ticket — it does not draw then, the day is past the window
+    /// on sale, or its cutoff has gone by on this host's clock —, and null when it does. The database's clock decides in the end
+    /// (game.lode_ticket_assert_insert, the draw's closes_at): this says it before anything is tried, and says it for the preview.
     /// </summary>
-    private static DateOnly NextDrawDayOf(Rest rest, LoDeStation station, DateTimeOffset now)
+    internal static string? OnSaleOf(Rest rest, LoDeStation station, DateOnly day)
     {
-        var day = rest.Calendar.BusinessDayOf(now);
-        for (var k = 0; k < rest.Options.DaysAhead; k++, day = day.AddDays(1))
+        ArgumentNullException.ThrowIfNull(rest);
+        ArgumentNullException.ThrowIfNull(station);
+        var now = rest.Time.GetUtcNow();
+        var today = rest.Calendar.BusinessDayOf(now);
+        if (day < today)
         {
-            if (station.DrawsOn(day) && now < rest.Options.DrawTimeOf(station.Region, day, rest.Calendar) - rest.Options.Cutoff)
-            {
-                return day;
-            }
+            return ClosedWords;
         }
 
-        return day;
+        if (day.DayNumber - today.DayNumber > SellDaysAhead)
+        {
+            return TooFarWords;
+        }
+
+        if (!station.DrawsOn(day))
+        {
+            return NoDrawWords;
+        }
+
+        return now >= rest.Options.DrawTimeOf(station.Region, day, rest.Calendar) - rest.Options.Cutoff ? ClosedWords : null;
     }
 
-    /// <summary>A span of days from <c>from</c> and <c>to</c>, each in any form the client writes, at most <see cref="MostDays"/> long; null when unreadable.</summary>
+    /// <summary>A region's cutoff as the client reads it: "HH:MM:SS", the same every day (§3.4).</summary>
+    private static string CutoffOf(Rest rest, Region region)
+    {
+        var cutoff = rest.Options.DrawsAt[region].ToTimeSpan() - rest.Options.Cutoff;
+        return string.Create(CultureInfo.InvariantCulture, $"{cutoff.Hours:D2}:{cutoff.Minutes:D2}:{cutoff.Seconds:D2}");
+    }
+
+    /// <summary>The station a query's numeric id names; null for none.</summary>
+    private static async Task<LoDeStation?> StationOf(Rest rest, string text, CancellationToken cancellationToken)
+    {
+        if (!short.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            return null;
+        }
+
+        var stations = await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken);
+        return stations.FirstOrDefault(station => station.Id == id);
+    }
+
+    /// <summary>A span of days from <c>from</c> and <c>to</c>, at most <see cref="MostDays"/> long; null when unreadable.</summary>
     private static (DateOnly From, DateOnly To)? SpanOf(HttpRequest request, Rest rest)
     {
         var today = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
         var from = DayOf(request.Query["from"].ToString()) ?? today;
         var to = DayOf(request.Query["to"].ToString()) ?? today;
-        if (to < from || to.DayNumber - from.DayNumber > MostDays)
-        {
-            return null;
-        }
-
-        return (from, to);
+        return to < from || to.DayNumber - from.DayNumber > MostDays ? null : (from, to);
     }
 
-    private static int Parameter(HttpRequest request, string name, int fallback, int least, int most)
-    {
-        var text = request.Query[name].ToString();
-        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? Math.Clamp(value, least, most) : fallback;
-    }
+    /// <summary>A whole-number query parameter within [<paramref name="least"/>, <paramref name="most"/>]; <paramref name="fallback"/> when absent or not a number.</summary>
+    private static int Parameter(HttpRequest request, string name, int fallback, int least, int most) =>
+        int.TryParse(request.Query[name].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            ? Math.Clamp(value, least, most)
+            : fallback;
 
-    private static LoDeAnswer OrderRefused(int status, string message) => new(status, new OrderReply(false, message));
-
-    /// <summary>A draw that takes no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
+    /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
     private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken)
     {
         var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
-        return state is { Open: true } ? "Đã hết thời gian chốt sổ của ngày này, vui lòng chọn ngày khác!" : "Trò chơi đang bảo trì";
+        return state is { Open: true } ? ClosedWords : PausedWords;
     }
 
-    /// <summary>
-    /// The order as LC:407-416 writes it, read strictly: <c>amount</c>, <c>amount_one</c> whole coins (strings of digits, or whole
-    /// numbers), <c>city_code</c>, <c>category_id</c>, <c>numbers</c> strings, <c>date</c> a day, <c>region</c> bac/trung/nam,
-    /// <c>confirm</c> a boolean. Null for anything else — nothing is guessed.
-    /// </summary>
-    internal static async Task<ClassicOrder?> ReadOrderAsync(HttpRequest request, CancellationToken cancellationToken)
+    /// <summary>The body as a JSON object; null when it is none, or longer than <see cref="BodyLimit"/>.</summary>
+    private static async Task<JsonObject?> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)
     {
-        var buffer = new byte[OrderBodyLimit];
+        var buffer = new byte[BodyLimit];
         var read = 0;
         while (read < buffer.Length && await request.Body.ReadAsync(buffer.AsMemory(read), cancellationToken) is var count and > 0)
         {
@@ -465,25 +480,199 @@ internal static partial class LoDeClassicRest
             return null;
         }
 
-        JsonObject? body;
         try
         {
-            body = JsonNode.Parse(buffer.AsSpan(0, read)) as JsonObject;
+            return JsonNode.Parse(buffer.AsSpan(0, read)) as JsonObject;
         }
         catch (JsonException)
         {
             return null;
         }
+    }
 
-        if (body is null
-            || Coins(body["amount"]) is not { } total
-            || Coins(body["amount_one"]) is not { } unit
-            || body["city_code"] is not JsonValue city || !city.TryGetValue<string>(out var station) || station.Length is < 1 or > 16
-            || body["category_id"] is not JsonValue category || !category.TryGetValue<int>(out var categoryId) || categoryId is < 1 or > short.MaxValue
-            || body["date"] is not JsonValue date || !date.TryGetValue<string>(out var dayText) || DayOf(dayText) is not { } day
-            || body["region"] is not JsonValue region || !region.TryGetValue<string>(out var regionText) || RegionOf(regionText) is not { } of
+    /// <summary>
+    /// One ticket as TLL:34-56 reads it: <c>id</c> the ticket's own number (its "Phiên" column), <c>date</c> its draw's day,
+    /// <c>amount</c> what it cost and <c>amount_one</c> the stake a number; <c>status</c> 1 "Thắng" once its draw is settled and it
+    /// got something back — <c>amount_win</c> what it got, the row printing "+" before it —, 2 "Thua" when it got nothing (the row
+    /// prints "-" and the cost), 3 "Hoàn tiền" when its draw was voided and the cost given back (the L6 patch, gói Y), 0 "Đang chờ"
+    /// until the draw is settled.
+    /// </summary>
+    internal static HistoryRow HistoryRowOf(LoDeTicketLine line, LoDeStation? station)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var ticket = line.Ticket;
+        var draw = line.Draw;
+        var (status, won) = draw.Status switch
+        {
+            LoDeDrawStatus.Settled => (ticket.Returned ?? throw new InvalidOperationException($"Lô Đề ticket {ticket.Id} of a settled draw has no result.")) > 0
+                ? (1, ticket.Returned.Value)
+                : (2, 0L),
+            LoDeDrawStatus.Voided => (3, ticket.Cost),
+            _ => (0, 0L),
+        };
+        return new HistoryRow(
+            ticket.Id,
+            DayText(draw.BusinessDay),
+            new CityOfRow(station?.Name ?? draw.Stream),
+            new CategoryName(line.CategoryName),
+            string.Join('-', ticket.Numbers),
+            ticket.Cost,
+            ticket.UnitStake,
+            won,
+            status);
+    }
+
+    /// <summary>What the calls are answered from.</summary>
+    internal sealed record Rest(
+        IIdentityService Identity,
+        LoDeDrawStore Draws,
+        LoDeHistoryStore History,
+        LoDeClassicStore Classic,
+        IGameSwitches Switches,
+        DatabaseWork Database,
+        BusinessCalendar Calendar,
+        TimeProvider Time,
+        LoDeClassicOptions Options,
+        ILogger Logger);
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The wire (every name as the client reads it — CLAUDE.md §2)
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A POST's success: the client reads nothing of it, but the body must be truthy JSON (GHM:184-192).</summary>
+    internal sealed record Empty;
+
+    private sealed record Rows<T>([property: JsonPropertyName("rows")] T Value);
+
+    private sealed record UserRow([property: JsonPropertyName("displayName")] string DisplayName);
+
+    private sealed record ProvinceRow(
+        [property: JsonPropertyName("id")] short Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("region")] string Region);
+
+    private sealed record CityRow(
+        [property: JsonPropertyName("id")] short Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("region")] string Region,
+        [property: JsonPropertyName("time_release")] string TimeRelease);
+
+    private sealed record Group(
+        [property: JsonPropertyName("type")] string Type,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("children")] IReadOnlyList<SubMode> Children);
+
+    internal sealed record SubMode(
+        [property: JsonPropertyName("id")] short Id,
+        [property: JsonPropertyName("code")] string Code,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("rate"), JsonConverter(typeof(LoDeRateConverter))] long Rate,
+        [property: JsonPropertyName("pay_number")] int PayNumber,
+        [property: JsonPropertyName("guide")] string Guide,
+        [property: JsonPropertyName("max_number")] int MaxNumber,
+        [property: JsonPropertyName("min_amount")] long MinAmount,
+        [property: JsonPropertyName("max_amount")] long MaxAmount);
+
+    private sealed record ResultRow([property: JsonPropertyName("result")] Prizes? Result);
+
+    /// <summary>A sheet's prizes as LC:852-977 reads them, each prize's numbers joined with "-"; the North's eighth is empty.</summary>
+    internal sealed record Prizes(
+        [property: JsonPropertyName("city_id")] short CityId,
+        [property: JsonPropertyName("special")] string Special,
+        [property: JsonPropertyName("prize1")] string Prize1,
+        [property: JsonPropertyName("prize2")] string Prize2,
+        [property: JsonPropertyName("prize3")] string Prize3,
+        [property: JsonPropertyName("prize4")] string Prize4,
+        [property: JsonPropertyName("prize5")] string Prize5,
+        [property: JsonPropertyName("prize6")] string Prize6,
+        [property: JsonPropertyName("prize7")] string Prize7,
+        [property: JsonPropertyName("prize8")] string Prize8)
+    {
+        public static Prizes Of(short cityId, PrizeSheet sheet)
+        {
+            ArgumentNullException.ThrowIfNull(sheet);
+            string Joined(Prize prize) => sheet.Layout.TierOf(prize) is null ? string.Empty : string.Join('-', sheet.NumbersOf(prize));
+            return new Prizes(
+                cityId,
+                sheet.Special,
+                Joined(Prize.First),
+                Joined(Prize.Second),
+                Joined(Prize.Third),
+                Joined(Prize.Fourth),
+                Joined(Prize.Fifth),
+                Joined(Prize.Sixth),
+                Joined(Prize.Seventh),
+                Joined(Prize.Eighth));
+        }
+    }
+
+    internal sealed record CityOfRow([property: JsonPropertyName("name")] string Name);
+
+    internal sealed record CategoryName([property: JsonPropertyName("name")] string Name);
+
+    internal sealed record HistoryRow(
+        [property: JsonPropertyName("id")] long Id,
+        [property: JsonPropertyName("date")] string Date,
+        [property: JsonPropertyName("city")] CityOfRow City,
+        [property: JsonPropertyName("category")] CategoryName Category,
+        [property: JsonPropertyName("numbers")] string Numbers,
+        [property: JsonPropertyName("amount")] long Amount,
+        [property: JsonPropertyName("amount_one")] long AmountOne,
+        [property: JsonPropertyName("amount_win")] long AmountWin,
+        [property: JsonPropertyName("status")] int Status);
+
+    private sealed record HistoryPage(
+        [property: JsonPropertyName("rows")] IReadOnlyList<HistoryRow> Rows,
+        [property: JsonPropertyName("attrs")] HistoryAttrs Attrs);
+
+    private sealed record HistoryAttrs(
+        [property: JsonPropertyName("last_page")] int LastPage,
+        [property: JsonPropertyName("total")] int Total);
+
+    internal sealed record Stats(
+        [property: JsonPropertyName("less")] IReadOnlyList<StatItem> Less,
+        [property: JsonPropertyName("more")] IReadOnlyList<StatItem> More,
+        [property: JsonPropertyName("not")] IReadOnlyList<StatItem> Not);
+
+    internal sealed record StatItem(
+        [property: JsonPropertyName("number")] string Number,
+        [property: JsonPropertyName("count")] int Count,
+        [property: JsonPropertyName("change")] int Change);
+}
+
+/// <summary>An order as the client wrote it (§3.5), read but not yet weighed against the catalog.</summary>
+/// <param name="Total">What the client says the ticket costs, in coins; null when its K string is not whole coins.</param>
+/// <param name="UnitStake">The stake a number, in coins; null when its K string is not whole coins.</param>
+internal sealed record AskedOrder(
+    long? Total,
+    long? UnitStake,
+    short StationId,
+    short CategoryId,
+    IReadOnlyList<string> Numbers,
+    DateOnly Day,
+    Region Region,
+    bool Confirm)
+{
+    /// <summary>Whether both amounts are a whole number of coins (L2, L4: the client may send "54.269999999999996").</summary>
+    public bool WholeCoins => Total is not null && UnitStake is not null;
+
+    /// <summary>
+    /// The order as LRH:125-137 writes it, read strictly: <c>amount</c> and <c>amount_one</c> strings of THOUSANDS of coins (§2.4),
+    /// <c>city_id</c> and <c>category_id</c> whole numbers, <c>numbers</c> strings, <c>date</c> DD-MM-YYYY, <c>region</c>
+    /// bac/trung/nam, <c>confirm</c> a boolean. Null for anything else — nothing is guessed. An amount that reads as a number but
+    /// is not whole coins is kept as null: the order is refused, saying why.
+    /// </summary>
+    public static AskedOrder? Read(JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (!Thousands(body["amount"], out var total)
+            || !Thousands(body["amount_one"], out var unit)
+            || !Whole(body["city_id"], out var stationId)
+            || !Whole(body["category_id"], out var categoryId)
+            || body["date"] is not JsonValue date || !date.TryGetValue<string>(out var dayText) || LoDeClassicRest.DayOf(dayText) is not { } day
+            || body["region"] is not JsonValue region || !region.TryGetValue<string>(out var regionText) || LoDeClassicRest.RegionOf(regionText) is not { } of
             || body["confirm"] is not JsonValue confirm || !confirm.TryGetValue<bool>(out var confirmed)
-            || body["numbers"] is not JsonArray numbers || numbers.Count > 100)
+            || body["numbers"] is not JsonArray numbers || numbers.Count < 1 || numbers.Count > LoDeClassicRest.MostNumbers)
         {
             return null;
         }
@@ -499,234 +688,88 @@ internal static partial class LoDeClassicRest
             picked.Add(text);
         }
 
-        return new ClassicOrder(total, unit, station, (short)categoryId, picked, day, of, confirmed);
+        return new AskedOrder(total, unit, stationId, categoryId, picked, day, of, confirmed);
     }
 
-    private static long? Coins(JsonNode? node)
+    /// <summary>
+    /// The ticket weighed against <paramref name="catalog"/>: null when no enabled sub-mode of that id is in the region. Its
+    /// refusal — told before anything is written — when the rules do not take it: the count of numbers, their shape, the stake,
+    /// and the total, which must be the stake × the sub-mode's pay count × (the numbers, when each costs on its own) to the coin
+    /// (§3.5; L4).
+    /// </summary>
+    public DecidedOrder? Ticket(IReadOnlyList<LoDeCategory> catalog, Region region)
     {
-        if (node is not JsonValue value)
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!WholeCoins || catalog.FirstOrDefault(category => category.Enabled && category.Id == CategoryId) is not { } category)
         {
             return null;
         }
 
-        if (value.TryGetValue<string>(out var text))
-        {
-            return text.Length is >= 1 and <= 15 && text.All(char.IsAsciiDigit) ? long.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture) : null;
-        }
-
-        return value.TryGetValue<long>(out var whole) && whole is >= 0 and <= (1L << 53) - 1 ? whole : null;
+        var verdict = TicketAdmission.Decide(category.Kind, SheetLayout.Of(region), Numbers, UnitStake!.Value, category.Price, Total!.Value);
+        return verdict.Refusal is { } refusal
+            ? new DecidedOrder(category.Id, [], 0, 0, LoDeSales.TicketWords(refusal, verdict.Count))
+            : new DecidedOrder(category.Id, Numbers, UnitStake.Value, verdict.Cost, null);
     }
 
     /// <summary>
-    /// One ticket as BH:155-190 reads it: <c>status</c> 1 "Thắng" when the settled ticket got back more than it cost, 2 "Thua"
-    /// otherwise, 3 "Huỷ vé" when its draw was voided, 0 "Đang chờ" until settled; <c>amount_win</c> what it made (got back
-    /// less cost); <c>numbers_win</c> its numbers that came out and <c>resultWin</c> the prizes they came out in — both from the
-    /// family's own settlement of the stored sheet, told once the draw is settled; <c>date</c> DD/MM/YYYY (the detail turns
-    /// "/" into "-" for /results, BettingHistoryRow.ts:62); <c>city.region</c> a number (BH:169, L6).
+    /// A string of thousands of coins as the client writes one ("2.01" is 2,010 coins; §2.4): read as an exact decimal, never
+    /// rounded. True when the field is there and reads as a number of thousands; <paramref name="coins"/> is null when that number
+    /// is not a whole number of coins — more than three digits after the point that are not zeros (L2) — so that the order is
+    /// refused with the words for it. A whole JSON number is read the same way.
     /// </summary>
-    internal static HistoryRow HistoryRowOf(LoDeTicketLine line, LoDeStation? station)
+    private static bool Thousands(JsonNode? node, out long? coins)
     {
-        ArgumentNullException.ThrowIfNull(line);
-        var ticket = line.Ticket;
-        var draw = line.Draw;
-        IReadOnlyList<string> numbersOut = [];
-        var won = WonPrizes.Empty(draw.Layout);
-        int status;
-        long made = 0;
-        switch (draw.Status)
+        coins = null;
+        if (node is not JsonValue value)
         {
-            case LoDeDrawStatus.Settled:
-                var sheet = draw.Sheet ?? throw new InvalidOperationException($"Lô Đề draw {draw.Id} is settled without a sheet.");
-                var result = Settlement.SettleOne(sheet, ticket.ToTicket());
-                var returned = ticket.Returned ?? throw new InvalidOperationException($"Lô Đề ticket {ticket.Id} of a settled draw has no result.");
-                made = returned - ticket.Cost;
-                status = made > 0 ? 1 : 2;
-                numbersOut = result.NumbersOut;
-                won = Prizes.WonOf(result.Matched, sheet.Layout);
-                break;
-
-            case LoDeDrawStatus.Voided:
-                status = 3;
-                break;
-
-            default:
-                status = 0;
-                break;
+            return false;
         }
 
-        return new HistoryRow(
-            draw.BusinessDay.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-            new CityOfRow(draw.Stream, station?.Name ?? draw.Stream, (int)draw.Region),
-            new CategoryName(line.CategoryName),
-            string.Join('-', ticket.Numbers),
-            numbersOut,
-            ticket.Cost,
-            ticket.UnitStake,
-            made,
-            won,
-            status);
-    }
-
-    /// <summary>What the calls are answered from.</summary>
-    internal sealed record Rest(
-        IIdentityService Identity,
-        ILedgerAccounts Ledger,
-        LoDeDrawStore Draws,
-        LoDeHistoryStore History,
-        LoDeClassicStore Classic,
-        IGameSwitches Switches,
-        DatabaseWork Database,
-        BusinessCalendar Calendar,
-        TimeProvider Time,
-        LoDeClassicOptions Options,
-        LoDeClassicVirtualTop? Top,
-        ILogger Logger);
-
-    /// <summary>An order as the client wrote it, read but not yet decided.</summary>
-    internal sealed record ClassicOrder(long Total, long UnitStake, string Station, short CategoryId, IReadOnlyList<string> Numbers, DateOnly Day, Region Region, bool Confirm);
-
-    // ---------------------------------------------------------------------------------------------------------------------
-    // The wire (every name as the client reads it — CLAUDE.md §2)
-    // ---------------------------------------------------------------------------------------------------------------------
-
-    private sealed record RemoteConfig(
-        [property: JsonPropertyName("sport_domain")] string SportDomain,
-        [property: JsonPropertyName("ws_sport_domain")] string WsSportDomain,
-        [property: JsonPropertyName("api_domain")] string ApiDomain);
-
-    private sealed record Rows<T>([property: JsonPropertyName("rows")] T Value);
-
-    private sealed record UserRow(
-        [property: JsonPropertyName("balance")] long Balance,
-        [property: JsonPropertyName("displayName")] string DisplayName);
-
-    private sealed record DateRow([property: JsonPropertyName("date")] string Date);
-
-    private sealed record CityRow(
-        [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("code")] string Code,
-        [property: JsonPropertyName("region")] string Region,
-        [property: JsonPropertyName("second_left")] string SecondLeft);
-
-    private sealed record Group(
-        [property: JsonPropertyName("type")] string Type,
-        [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("children")] IReadOnlyList<SubMode> Children);
-
-    private sealed record SubMode(
-        [property: JsonPropertyName("id")] short Id,
-        [property: JsonPropertyName("code")] string Code,
-        [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("rate"), JsonConverter(typeof(LoDeRateConverter))] long Rate,
-        [property: JsonPropertyName("pay_number")] int PayNumber,
-        [property: JsonPropertyName("guide")] string Guide);
-
-    /// <summary>LC:418-437: the preview's fields, as the confirm popup shows them.</summary>
-    private sealed record OrderPreview(
-        [property: JsonPropertyName("date")] string Date,
-        [property: JsonPropertyName("numbers")] string Numbers,
-        [property: JsonPropertyName("amount_one")] long AmountOne,
-        [property: JsonPropertyName("amount")] long Amount,
-        [property: JsonPropertyName("remainingTime")] long RemainingTime,
-        [property: JsonPropertyName("note")] string Note);
-
-    private sealed record OrderReply(
-        [property: JsonPropertyName("success")] bool Success,
-        [property: JsonPropertyName("msg")] string Msg);
-
-    private sealed record ResultRow([property: JsonPropertyName("result")] Prizes Result);
-
-    /// <summary>A sheet's prizes as ResultHistory.ts:50-129 reads them: one number for the special and the first, the others joined with "-".</summary>
-    private sealed record Prizes(
-        [property: JsonPropertyName("special")] string Special,
-        [property: JsonPropertyName("prize1")] string Prize1,
-        [property: JsonPropertyName("prize2")] string Prize2,
-        [property: JsonPropertyName("prize3")] string Prize3,
-        [property: JsonPropertyName("prize4")] string Prize4,
-        [property: JsonPropertyName("prize5")] string Prize5,
-        [property: JsonPropertyName("prize6")] string Prize6,
-        [property: JsonPropertyName("prize7")] string Prize7,
-        [property: JsonPropertyName("prize8"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prize8)
-    {
-        public static Prizes None { get; } = new(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, null);
-
-        public static Prizes Of(PrizeSheet sheet)
+        string text;
+        if (value.TryGetValue<string>(out var written))
         {
-            string Joined(Prize prize) => string.Join('-', sheet.NumbersOf(prize));
-            return new Prizes(
-                sheet.Special,
-                Joined(Prize.First),
-                Joined(Prize.Second),
-                Joined(Prize.Third),
-                Joined(Prize.Fourth),
-                Joined(Prize.Fifth),
-                Joined(Prize.Sixth),
-                Joined(Prize.Seventh),
-                sheet.Layout.TierOf(Prize.Eighth) is null ? null : Joined(Prize.Eighth));
+            text = written.Trim();
+        }
+        else if (value.GetValueKind() == JsonValueKind.Number)
+        {
+            text = value.ToJsonString();
+        }
+        else
+        {
+            return false;
         }
 
-        // The prizes a ticket's numbers came out in, each the full numbers joined with "," — under WonPrizes' names.
-        public static WonPrizes WonOf(IReadOnlyList<SheetPosition> matched, SheetLayout layout)
+        var point = text.IndexOf('.', StringComparison.Ordinal);
+        var whole = point < 0 ? text : text[..point];
+        var fraction = point < 0 ? string.Empty : text[(point + 1)..];
+        if (whole.Length is < 1 or > 12 || !whole.All(char.IsAsciiDigit) || (point >= 0 && (fraction.Length == 0 || !fraction.All(char.IsAsciiDigit))))
         {
-            string Of(Prize prize) => string.Join(",", matched.Where(position => position.Prize == prize).Select(position => position.Number));
-            return new WonPrizes(
-                Of(Prize.Special), Of(Prize.First), Of(Prize.Second), Of(Prize.Third), Of(Prize.Fourth), Of(Prize.Fifth), Of(Prize.Sixth), Of(Prize.Seventh),
-                layout.TierOf(Prize.Eighth) is null ? null : Of(Prize.Eighth));
+            return false;
         }
+
+        // Whole coins or nothing: the digits past the third are a fraction of a coin, and no amount is ever rounded here.
+        if (fraction.Length > 3 && fraction[3..].Any(digit => digit != '0'))
+        {
+            return true;
+        }
+
+        coins = (long.Parse(whole, NumberStyles.None, CultureInfo.InvariantCulture) * 1000)
+            + (fraction.Length == 0 ? 0 : long.Parse(fraction.PadRight(3, '0')[..3], NumberStyles.None, CultureInfo.InvariantCulture));
+        return true;
     }
 
-    /// <summary>BH:169-171 (and its detail): the prizes a ticket came out in, with the Central and South's eighth.</summary>
-    internal sealed record WonPrizes(
-        [property: JsonPropertyName("SPECIAL")] string Special,
-        [property: JsonPropertyName("PRIZE1")] string Prize1,
-        [property: JsonPropertyName("PRIZE2")] string Prize2,
-        [property: JsonPropertyName("PRIZE3")] string Prize3,
-        [property: JsonPropertyName("PRIZE4")] string Prize4,
-        [property: JsonPropertyName("PRIZE5")] string Prize5,
-        [property: JsonPropertyName("PRIZE6")] string Prize6,
-        [property: JsonPropertyName("PRIZE7")] string Prize7,
-        [property: JsonPropertyName("PRIZE8"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prize8)
+    private static bool Whole(JsonNode? node, out short value)
     {
-        /// <summary>No prize won (a ticket not settled, voided): every one of the layout's prizes empty — never null, the detail reads them unchecked.</summary>
-        public static WonPrizes Empty(SheetLayout layout) =>
-            new(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
-                layout.TierOf(Prize.Eighth) is null ? null : string.Empty);
+        value = 0;
+        if (node is not JsonValue json || !json.TryGetValue(out int number) || number is < 1 or > short.MaxValue)
+        {
+            return false;
+        }
+
+        value = (short)number;
+        return true;
     }
-
-    internal sealed record CityOfRow(
-        [property: JsonPropertyName("code")] string Code,
-        [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("region")] int Region);
-
-    internal sealed record CategoryName([property: JsonPropertyName("name")] string Name);
-
-    internal sealed record HistoryRow(
-        [property: JsonPropertyName("date")] string Date,
-        [property: JsonPropertyName("city")] CityOfRow City,
-        [property: JsonPropertyName("category")] CategoryName Category,
-        [property: JsonPropertyName("numbers")] string Numbers,
-        [property: JsonPropertyName("numbers_win")] IReadOnlyList<string> NumbersWin,
-        [property: JsonPropertyName("amount")] long Amount,
-        [property: JsonPropertyName("amount_one")] long AmountOne,
-        [property: JsonPropertyName("amount_win")] long AmountWin,
-        [property: JsonPropertyName("resultWin")] WonPrizes ResultWin,
-        [property: JsonPropertyName("status")] int Status);
-
-    private sealed record HistoryPage(
-        [property: JsonPropertyName("rows")] IReadOnlyList<HistoryRow> Rows,
-        [property: JsonPropertyName("attrs")] HistoryAttrs Attrs);
-
-    private sealed record HistoryAttrs([property: JsonPropertyName("last_page")] int LastPage);
-
-    private sealed record WinnerRow(
-        [property: JsonPropertyName("rank")] int Rank,
-        [property: JsonPropertyName("displayName")] string DisplayName,
-        [property: JsonPropertyName("amount")] long Amount,
-        [property: JsonPropertyName("city_name")] string CityName);
-
-    private sealed record LiveSchedule([property: JsonPropertyName("cities")] IReadOnlyList<LiveCity> Cities);
-
-    private sealed record LiveCity(
-        [property: JsonPropertyName("sessionId")] string SessionId,
-        [property: JsonPropertyName("status")] string Status);
 }
+
+/// <summary>A ticket the rules took — or the words of why they refused it.</summary>
+internal sealed record DecidedOrder(short CategoryId, IReadOnlyList<string> Numbers, long UnitStake, long Total, string? Refusal);

@@ -173,5 +173,5 @@ public sealed class LoDeClassicBotChatterTests
         new(station, Thursday, Calendar.StartOf(Thursday) + new TimeSpan(hour, minute, 0));
 
     private static LoDeStation Station(string code, string name, Region region, params int[] weekdays) =>
-        new(code, name, region, weekdays.ToHashSet(), 0, name, name);
+        new(1, code, name, region, weekdays.ToHashSet(), 0, name, name);
 }

@@ -24,9 +24,10 @@ internal sealed record LoDeMessage([property: JsonPropertyName("msg")] string Ms
 /// <item>Every refusal is HTTP 4xx/5xx WITH a JSON body that has <c>msg</c>: the client shows it, and its POST path parses the
 ///   body unguarded (LDSTGameHTTPManager.ts:194) — an empty or non-JSON body there leaves its loading popup up for good. Never
 ///   the bodiless 401/503 of the cc30 REST.</item>
-/// <item>The token is the lobby's access token, raw in <c>Authorization</c> (no "Bearer": LDSTGameHTTPManager.ts:80, 212); one
-///   that names no live login is answered 401 with <see cref="TokenRefused"/> — the very words the 302 client looks for to
-///   renew it (LoDeController.ts:221).</item>
+/// <item>The player is the <c>?token=</c> of the URL, the card socket's access token (docs/cong/go88/HOP-DONG-LO-DE.md §2.3):
+///   neither client sends a header (GHM:49-54, 233-238). One that names no live login is answered 401 with
+///   <see cref="TokenRefused"/> — the very words the 302 client looks for to renew it (LoDeController.ts:221). The query is
+///   never logged: the token rides on the URL (CLAUDE.md §1).</item>
 /// <item>Every database query goes through the host's database door (<see cref="DatabaseWork"/>), as the sockets' do.</item>
 /// </list>
 /// </summary>
@@ -43,13 +44,15 @@ internal static partial class LoDeAnswers
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null, WriteIndented = false };
 
-    /// <summary>The session of the raw access token in Authorization; null when it names no live login.</summary>
+    /// <summary>The session of the URL's <c>?token=</c>, read as the card socket's access token; null when it names no live login.</summary>
     public static Task<Session?> AuthenticateAsync(HttpContext http, IIdentityService identity, DatabaseWork database, CancellationToken cancellationToken)
     {
-        var token = http.Request.Headers.Authorization.ToString();
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(database);
+        var token = http.Request.Query["token"].ToString();
         return token.Length == 0
             ? Task.FromResult<Session?>(null)
-            : database.BoundedAsync(ct => identity.AuthenticateAccessTokenAsync(token, ct), cancellationToken);
+            : database.BoundedAsync(ct => identity.AuthenticateSocketAsync(token, ct), cancellationToken);
     }
 
     /// <summary>

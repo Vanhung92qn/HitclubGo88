@@ -163,6 +163,27 @@ http://:8080 {
 		}
 	}
 
+	# Lô Đề 302 (docs/cong/go88/HOP-DONG-LO-DE.md §3): its REST alone (/lode/*, the profile's lodeConfig.urlLode), the game host's, to
+	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here; the chat socket still under /lode/ws is the bots'
+	# own until 302's chat moves to the minigame socket (@genbSockets, /ws/mini).
+	# 🔴 Its URLs carry ?token= (§2.3) — this site writes NO access log at all, which is what keeps them out of one.
+	@genbLoDe path /lode/*
+	handle @genbLoDe {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
 	# Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md §2.1, §4-§5): its REST under the profile's urlKeno (/keno/*, every path POSTed) and its
 	# socket (/ws/keno, the profile's kenoSocket), the game host's, to whichever game host colour runs, as @genbVolta: the socket settings
 	# apply to the socket only. No token is ever on these URLs (the session is in X-TOKEN, the socket asks none). Its own block.

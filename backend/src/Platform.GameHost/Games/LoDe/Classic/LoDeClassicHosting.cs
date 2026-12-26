@@ -16,10 +16,9 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
 /// Lô Đề (gid 302) in the game host (docs/THIET-KE-LO-DE.md §5.2, §8): the family's stores and the game's own (stations,
-/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the bots —
-/// the chat room's names and the ranking's virtual top (§19, <see cref="LoDeClassicBotOptions"/>) —, the REST calls
-/// under <see cref="LoDeClassicRest.Prefix"/>, the chat socket at <see cref="LoDeClassicRest.SocketPath"/> (its room "lode",
-/// this host's) and the live board's at <see cref="LoDeClassicRest.LivePath"/>. Requires the realtime services
+/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the chat room's
+/// names (§19, <see cref="LoDeClassicBotOptions"/>), and the REST calls under <see cref="LoDeClassicRest.Prefix"/> — the
+/// generation-B wire the Go88 and Hitclub clients read (docs/cong/go88/HOP-DONG-LO-DE.md §3). Requires the realtime services
 /// (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap, the drain, the bus.
 /// </summary>
 internal static class LoDeClassicHosting
@@ -32,6 +31,14 @@ internal static class LoDeClassicHosting
     /// LoDeChatItem.ts:66-69). Not "SystemWarning": 302 draws that one green (LoDeChatItem.ts:58).
     /// </summary>
     public const string WarningName = "";
+
+    /// <summary>
+    /// The chat socket of the Sunwin client, which neither generation-B client opens (docs/cong/go88/HOP-DONG-LO-DE.md §12): 302's chat
+    /// on these portals is the minigame socket's <c>lodeChatPlugin</c> (§9), and this goes with it.
+    /// </summary>
+    public const string ChatSocketPath = Prefix + "/ws";
+
+    private const string Prefix = LoDeClassicRest.Prefix;
 
     private const string AddressPolicy = "lode-address";
 
@@ -54,22 +61,9 @@ internal static class LoDeClassicHosting
             client.Timeout = LoDeSheetSources.Timeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(LoDeSheetSources.UserAgent);
         });
-        services.AddHttpClient(LoDeLiveFeeds.ClientName, client =>
-        {
-            client.Timeout = Timeout.InfiniteTimeSpan;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(LoDeLiveFeeds.UserAgent);
-        });
         return services
             .AddSingleton(LoDeClassicOptions.Production)
             .AddSingleton(LoDeClassicBotOptions.FromConfiguration(configuration))
-            .AddSingleton(provider => new LoDeClassicVirtualTop(
-                provider.GetRequiredService<LoDeHistoryStore>(),
-                provider.GetRequiredService<LoDeClassicStore>(),
-                provider.GetRequiredService<DatabaseWork>(),
-                provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdTimeline>(),
-                provider.GetRequiredService<LoDeClassicBotOptions>().VirtualTopEnabled,
-                provider.GetRequiredService<IBotKnobs>()))
             .AddSingleton<ILoDeSheetSources, LoDeSheetSources>()
             .AddSingleton(provider => new LoDeClassicDriver(
                 provider.GetRequiredService<LoDeDrawStore>(),
@@ -82,9 +76,6 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredService<ILogger<LoDeClassicDriver>>()))
             .AddHostedService(provider => provider.GetRequiredService<LoDeClassicDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LoDeClassicDriver>())
-            .AddSingleton<ILoDeLiveFeeds, LoDeLiveFeeds>()
-            .AddSingleton<LoDeLiveDrawing>()
-            .AddHostedService(provider => provider.GetRequiredService<LoDeLiveDrawing>())
             .AddKeyedSingleton(LoDeClassicOptions.GameId, (provider, _) => new LoDeChatRoom(
                 ChatRoom,
                 WarningName,
@@ -116,8 +107,7 @@ internal static class LoDeClassicHosting
     {
         ArgumentNullException.ThrowIfNull(app);
         app.MapLoDeClassicRest();
-        app.Map(LoDeClassicRest.SocketPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
-        app.Map(LoDeClassicRest.LivePath, ServeLiveAsync).RequireRateLimiting(AddressPolicy);
+        app.Map(ChatSocketPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 
@@ -152,37 +142,5 @@ internal static class LoDeClassicHosting
             socket, room, identity, database, ledger, time, loggers.CreateLogger<LoDeChatSocket>(), http.RequestServices.GetService<PlayerRestrictions>());
         using var membership = room.Join(chat);
         await chat.RunAsync(http.RequestAborted);
-    }
-
-    /// <summary>One socket of the live board: no login (the client sends none), within the host's cap and not while it drains.</summary>
-    private static async Task ServeLiveAsync(
-        HttpContext http,
-        LoDeClassicStore classic,
-        LoDeLiveDrawing drawing,
-        DatabaseWork database,
-        BusinessCalendar calendar,
-        SocketCapacity capacity,
-        SocketDrain drain,
-        TimeProvider time,
-        ILoggerFactory loggers)
-    {
-        if (!http.WebSockets.IsWebSocketRequest)
-        {
-            http.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return;
-        }
-
-        using var place = capacity.TryTake();
-        if (place is null || drain.IsDraining)
-        {
-            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            return;
-        }
-
-        using var socket = await http.WebSockets.AcceptWebSocketAsync(
-            new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        using var viewer = drawing.Watch();
-        using var live = new LoDeClassicLiveSocket(socket, classic, drawing, database, calendar, drain, time, loggers.CreateLogger<LoDeClassicLiveSocket>());
-        await live.RunAsync(http.RequestAborted);
     }
 }

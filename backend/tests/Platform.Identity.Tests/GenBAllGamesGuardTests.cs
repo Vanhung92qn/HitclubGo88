@@ -55,15 +55,17 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [6] = LedgerReferenceKind.TableStackRound,
         [601] = LedgerReferenceKind.BatMonRound,
         [602] = LedgerReferenceKind.TamHoaRound,
+        [302] = LedgerReferenceKind.LoDeDraw,
         [2303] = LedgerReferenceKind.LoDeDraw,
         [2415] = LedgerReferenceKind.KenoTwentyOfEightyRound,
     };
 
     /// <summary>
     /// The Sunwin-era games still in the switch that no client of this line plays (docs/cong/README.md §5): the card games whose version
-    /// here is 2000 + their id (2001, 2002, 2004, 2005, 2007, 2008), Bắn Cá 400 (here 2400), the cc30 Lô Đề 302, Sicbo 407, Baccarat 420.
+    /// here is 2000 + their id (2001, 2002, 2004, 2005, 2007, 2008), Bắn Cá 400 (here 2400), Sicbo 407, Baccarat 420. Lô Đề 302 is played
+    /// here from 2026-12-27 (the owner's decision; docs/cong/go88/HOP-DONG-LO-DE.md §3), under the lobby's vgld_1005.
     /// </summary>
-    private static readonly HashSet<short> NotOnThisWire = [1, 2, 4, 5, 7, 8, 302, 400, 407, 420];
+    private static readonly HashSet<short> NotOnThisWire = [1, 2, 4, 5, 7, 8, 400, 407, 420];
 
     /// <summary>gameNameConvert's keys (G T606/GamePlayManager.ts:125-158, H T606 :126-159, the same): a key the table sends is one of them.</summary>
     private static readonly HashSet<string> NameKeys =
