@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Trang quản trị đọc được tiền ảo từng cửa; Xóc Đĩa là phòng đầu tiên (chat 08, gói 4a)
+
+- **Việc**: tiền ảo chỉ nằm trong RAM gamehost. Giờ gamehost ghi mỗi phòng một dòng, 2 giây một lần khi có đổi, vào `game.virtual_table_shown` (V975, UNLOGGED). Bảng dùng chung: game khác chỉ cần một dòng `VirtualTablesShown.Track`. Cách dùng: `THIET-KE-QUAN-LY-BOT.md` §17.
+- **`game.xocdia_admin_table`** giữ mọi khoá cũ, thêm: số người thật mỗi cửa, tổng người thật, `virtual` (khách, tiền ảo theo cửa), lịch sử 100 ván.
+- **Không chạm tiền.** Dòng của ván cũ không đè ván mới, nên lúc đổi màu deploy hai host ghi chung vẫn đúng.
+- **Cạm bẫy**: tiền đám đông đứng không có tên, nên "số khách" của một cửa chỉ đếm khách ngồi ghế.
+- **Kiểm**: `VirtualTablesShownTests` 2, `XocDiaAdminTableTests` 1, `AdminDefinerTests`, bài socket bàn ảo 1 (số ghi ra bằng số bàn hiện trừ cược thật), `LiveMigrationTests`, `*Composition*` (golden thêm ba dòng).
+
 ## 2026-12-26 — Ảnh luật Xóc Đĩa: ba trang, vẽ theo luật thật của server (chat 08, gói 3)
 
 - **Việc**: khoá `xocDia` có ba ảnh: bảy cửa và tiền nhận, cách kiểm MD5, Hũ Phụng. Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên. Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §20.
