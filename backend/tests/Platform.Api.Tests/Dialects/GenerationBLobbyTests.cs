@@ -20,13 +20,14 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>),
-    /// two tiles of it edited to fit our art (<see cref="The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), and the client's
+    /// two tiles of it edited to fit our art (<see cref="The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>) and Cào Rùa's to fit
+    /// our game (<see cref="Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab"/>), and the client's
     /// packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
     private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
-        ["go88"] = ("f9e385086e94cc391e4825011922aa0193dca6ea303c9d0c57d193808fd58e06", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
-        ["hitclub"] = ("cd1e1cf9abd9a683a628fa5c7e6644c014d868d3b304662d04995ef5bd380ce7", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+        ["go88"] = ("14361144d63030893e55d9b28f8fa9c322ea25947f213d37f0fc21dadbfa197a", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
+        ["hitclub"] = ("fee958f688480c6e6cc5f34b145e2be86e403983f8589545e3a3d1e1295f0144", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
     };
 
     /// <summary>
@@ -37,7 +38,7 @@ public sealed class GenerationBLobbyTests
     private static readonly Dictionary<string, (string[] Packed, string[] Table, string[] LeftOut)> ArtMissing = new(StringComparer.Ordinal)
     {
         ["go88"] = (["kts_9967", "chan"], [], []),
-        ["hitclub"] = (["kts_9967", "vgcg_15", "chan"], [], []),
+        ["hitclub"] = (["kts_9967", "chan"], [], []),
     };
 
     /// <summary>
@@ -439,6 +440,42 @@ public sealed class GenerationBLobbyTests
         if (!go88)
         {
             Assert.Equal(4, lobby["mucCuocJackpots"]!.AsArray().Count(level => level!.AsArray().Any(line => (string?)line!["gameId"] == "vgcg_9")));
+        }
+    }
+
+    /// <summary>
+    /// Catte's tile (<c>vgcg_18</c>, our 603) as the real sites have it, and Cào Rùa's (<c>vgcg_15</c>, our 604), edited in the capture to fit
+    /// our game, every field written here by hand: each opens its own scene (GameBundleConfig: CatteScene, BaCayScene), neither is coming
+    /// soon, and Cào Rùa's comes right after Catte's in each of the six tabs.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var catte = client == "go88" ? "30Copy3" : "catte@2x";
+        foreach (var (id, expected) in new[]
+        {
+            ("vgcg_18", $$"""
+                {"anim":"","checkDownload":false,"comingSoon":false,"icon":"{{catte}}","id":"vgcg_18","jackPotType":"","lsc":false,"name":"Catte",
+                 "new":false,"nodeType":"NodeSpriteMini","posYNew":94,"sceneName":"CatteScene","type":"Card"}
+                """),
+            ("vgcg_15", """
+                {"anim":"","checkDownload":false,"comingSoon":false,"icon":"37","id":"vgcg_15","jackPotType":"","lsc":false,"name":"Cào Rùa",
+                 "new":false,"nodeType":"NodeSpriteMini","sceneName":"BaCayScene","type":"Card"}
+                """),
+        })
+        {
+            var tile = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == id)!;
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), tile), $"{client}: {tile.ToJsonString()}");
+        }
+
+        var tabs = lobby["sortLobby"]!.AsObject();
+        Assert.Equal(6, tabs.Count);
+        foreach (var (tab, order) in tabs)
+        {
+            var ids = order!.AsArray().Select(id => (string)id!).ToList();
+            Assert.True(ids.IndexOf("vgcg_18") >= 0 && ids.IndexOf("vgcg_15") == ids.IndexOf("vgcg_18") + 1, $"{client}, tab {tab}");
         }
     }
 

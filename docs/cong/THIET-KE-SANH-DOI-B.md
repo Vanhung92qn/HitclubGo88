@@ -59,6 +59,12 @@ chạy thiếu frame. Trước đó (17/12) ô mang thêm `"urlIconRemote": "/ba
 `configJackpotsNode.mucCuocJackpots`. Số lấy từ `J` của dòng `gid 9` trong khung `10000` (§2.3). Từ 17/12 tới 26/12 ta bỏ nhãn và 4 dòng đó, vì
 2009 khi ấy chưa có hũ. Bài `Xoc_dia_s_tile_has_the_jackpot_label_and_the_jackpot_table_a_line_of_it_at_each_level` ghim cả ô bằng tay.
 
+**Ô sửa cho hợp game của ta**, cả hai client, sửa trong tệp bắt:
+
+| Ô | Bản thật | Ta gửi | Vì sao |
+|---|---|---|---|
+| `vgcg_15` (Cào Rùa, 604; 26/12, R12) | `comingSoon: true`, `name: "Cao Rua"`, không ở tab nào | `comingSoon: false`, `name: "Cào Rùa"`, ngay sau `vgcg_18` (Catte) ở cả sáu tab | 604 chạy ở hai cổng nhưng không có đường vào từ sảnh ([`go88/HOP-DONG-CAO-RUA.md`](go88/HOP-DONG-CAO-RUA.md) §1). Go88 vẽ frame `37`; atlas Hitclub không có ⇒ ô mặc định có tên. Bài `Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab` |
+
 ### 2.2 Luật dựng (`SimmsJsonLobby.Build`)
 
 Client dựng sảnh từ `lobbyInfo` của server và xếp theo `sortLobby` của server, thay hẳn bản đóng gói (LVC G :327-331 và :546-550,
@@ -87,7 +93,7 @@ chỉ thiếu frame (`tools/lobby_art_check.py` trên `*-1512`: `vgmn_88` `hacho
 `vgmn_203` `longtu`, `kts_9697` `thoquaduong`, `gp-slot-aztec` `aztec`, `gps_football` `bongdanova`; không ô nào thiếu thêm scene) gửi
 nguyên văn. Trước gói X: Go88 phát 74 ô (bỏ 8), Hitclub 74 (bỏ 6), số trong hai bảng dưới là của gói X.
 
-Go88: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm. Trong 76 ô: 2 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích (§2.1),
+Go88: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm. Trong 76 ô: 2 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích (§2.1),
 `urlIconRemote` của 328 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
@@ -100,13 +106,14 @@ Go88: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm. Trong 
 | `vgmn_88`, `vgmn_99`, `vgmn_89`, `vgmn_98`, `vgmn_203`, `kts_9697`, `gp-slot-aztec`, `gps_football` | ô thật nguyên văn (gói X) | frame `hachong`, `batmon`, `TQ`, `coquay`, `longtu`, `thoquaduong`, `aztec`, `bongdanova` từ vá X1 (trước: bỏ, sảnh đóng gói G không có ô của các game đó) |
 | 327, 323, 320, 324, 322, 435 | thêm cuối `live` | `lctp_sicbo_77782`, `lctp_baucua_77784`, `lctp_dragontiger_314` (frame `icon_tp_rongho_big`), `lctp_baccarat_77778`, `lctp_sicbo_77783`, `lctp_roulette_77886`; năm ô không frame là ô mặc định có tên |
 
-Hitclub: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm (80 + 4 trước khi lật công tắc). Trong 76 ô: 3 ô thay bằng ô đóng gói, 2 ô sửa có chủ đích,
+Hitclub: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm (80 + 4 trước khi lật công tắc). Trong 76 ô: 2 ô thay bằng ô đóng gói, 3 ô sửa có chủ đích,
 `urlIconRemote` của 328 trỏ ảnh của ta.
 
 | Ô | Phát | Vì sao |
 |---|---|---|
 | `vgmn_88`, `vgmn_99` | ô thật nguyên văn (gói X) | frame `hachong` / `batmon` từ vá X1 (trước: ô đóng gói) |
-| `kts_9967`, `vgcg_15`, `chan` | ô đóng gói (trùng ô thật hoặc bị ẩn) | ô thật thiếu frame `55` / `37` / scene `ChanScene`; cả ba không hiện ở tab nào |
+| `kts_9967`, `chan` | ô đóng gói (trùng ô thật hoặc bị ẩn) | ô thật thiếu frame `55` / scene `ChanScene`; cả hai không hiện ở tab nào |
+| `vgcg_15` | ô thật, sửa có chủ đích | §2.1: mở 604; thiếu frame `37` ⇒ ô mặc định có tên |
 | `kts_9710`, `ktf_1999` | ô thật, sửa có chủ đích | §2.1 |
 | `lctp_xocdia_77786` (321) | ô thật nguyên văn (gói X) | frame từ vá X1 (trước: vẽ bằng ảnh từ xa) |
 | `vgcg_9` | ô thật | từ 26/12 có nhãn hũ và 4 dòng bảng hũ: Hũ Phụng (§2.1) |
@@ -116,7 +123,8 @@ Hitclub: bắt 76 ô, phát 82 ô = 76 ô của bản bắt + 6 ô C5 thêm (80 
 
 - Đầu `allGame` (cả hai): `vgmn_100, vgmn_101, vgcg_9, qs_txgo-101, qs_xocdia-102`, năm bàn Live của nhà (ẩn bởi `gameremove`),
   `lctp_baccarat_77779`, `lctp_xocdia_77786`, rồi `line`. Đúng như bản thật ở cả hai client.
-- Ô nhỏ lẻ (một hàng nhỏ số ô lẻ để trống một chỗ): chỉ `vgkn_1003` ở `slots` và `khac`, cả hai client — giống bản thật.
+- Ô nhỏ lẻ (một hàng nhỏ số ô lẻ để trống một chỗ): `vgkn_1003` ở `slots` và `khac`, cả hai client — giống bản thật. Từ 26/12 (R12)
+  thêm một chỗ ở cả sáu tab, cả hai client: dãy ô nhỏ có Catte vốn chẵn, thêm Cào Rùa thành lẻ nên cuối dãy trống một chỗ.
 - Bảng hũ: bỏ các dòng của game bị bỏ — từ gói X không dòng nào. Trước gói X: Go88 bỏ 11 dòng (`kts_9697` ×3, `vgmn_89` ×4, `vgmn_98` ×4),
   Hitclub bỏ 8 (`vgmn_89` ×4, `vgmn_98` ×4). `mucCuocJackpots` của Hitclub giữ nguyên văn.
 - Số hũ tràn khỏi ô (ảnh chủ gửi): ô cũ của ta dùng `jackPotType: "Mini"` có ba nhãn; ô thật dùng `"SingleMini"`, nay lấy theo ô thật —

@@ -9,8 +9,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// §2.11). The client builds its lobby from the server's <c>lobbyInfo</c> and orders it by the server's <c>sortLobby</c> when they are sent,
 /// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
 /// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
-/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, two tiles of it edited to fit our art and Xóc Đĩa's to our
-/// game: <see cref="Clients"/>):
+/// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, two tiles of it edited to fit our art, Xóc Đĩa's and Cào
+/// Rùa's to our games: <see cref="Clients"/>):
 /// every tile, every tab, the jackpot table — but where a tile needs art the release we serve lacks (tools/lobby_art_check.py), and the C5
 /// tables the real site has no tile for, at the end of the Live tab. Chosen by the configName it asks, never by the portal.
 /// <list type="bullet">
@@ -94,11 +94,15 @@ internal static class SimmsJsonLobby
     /// <summary>
     /// Both clients' lobbies. The real ones as the sites sent them on 16/12 (Go88 17:52Z, Hitclub 17:54Z; their profile read in a browser
     /// without logging in, keys in the capture's order), values verbatim but for two tiles edited to fit the release we serve, the art of
-    /// the real sites' client being 3.27 and ours 3.26 (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
+    /// the real sites' client being 3.27 and ours 3.26, and Cào Rùa's edited to fit our game
+    /// (docs/cong/THIET-KE-SANH-DOI-B.md §2.1):
     /// <list type="bullet">
     /// <item><c>kts_9710</c>: a large tile with three jackpot labels, as <c>vgmn_224</c> (its place, its three defaults): our
     /// <c>icon_ndsc</c> is the large card with its three-line box printed on, 3.27's a mini.</item>
     /// <item><c>ktf_1999</c>: opens <c>ktf1999Loading</c>, the scene our release has (3.27's <c>ktf1999Loading-VI</c> is not in it).</item>
+    /// <item><c>vgcg_15</c> (Cào Rùa, our 604): open (<c>comingSoon</c> false: a tile coming soon opens a notice, LobbyGameLaunchHandler.ts
+    /// :112-115), after Catte's in each of the six tabs, where the real sites have it in none, its name with its accents
+    /// (docs/cong/go88/HOP-DONG-CAO-RUA.md §1). Go88 draws its frame <c>37</c>; Hitclub, whose atlas has none, its default tile.</item>
     /// </list>
     /// Xóc Đĩa's tile (<c>vgcg_9</c>, our 2009) and its four lines of the jackpot table are the real sites' again since 26/12: they show the
     /// Phoenix room's jackpot, "Hũ Phụng", which its lobby row carries (from 17/12 to then both were taken out, 2009 having none).
@@ -117,7 +121,7 @@ internal static class SimmsJsonLobby
         new(
             "go88",
             ["/8go88", "/8go88demo"],
-            "f9e385086e94cc391e4825011922aa0193dca6ea303c9d0c57d193808fd58e06",
+            "14361144d63030893e55d9b28f8fa9c322ea25947f213d37f0fc21dadbfa197a",
             "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a",
             // _atlas/gameIcon.plist: the other six are drawn as its default tile (LobbyViewController.ts:638-660).
             new Dictionary<short, string> { [320] = "icon_tp_rongho_big", [328] = "icon_tp_baccaratLongBao_big" },
@@ -129,7 +133,7 @@ internal static class SimmsJsonLobby
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
-            "cd1e1cf9abd9a683a628fa5c7e6644c014d868d3b304662d04995ef5bd380ce7",
+            "fee958f688480c6e6cc5f34b145e2be86e403983f8589545e3a3d1e1295f0144",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
             // _atlas/Hit_IconGame.plist: the other two are drawn as its default tile (patch C7b-(c), LobbyViewController.ts:413-421, :495).
             new Dictionary<short, string>
@@ -143,8 +147,8 @@ internal static class SimmsJsonLobby
             DrawsDefaultTile: HitclubReleaseDrawsDefaultTile,
             // icon_tp_baccaratBigWin_big has its "$" box at the bottom: the packed kts_9985's place puts the label in it (e2e, §2.12).
             JackpotClocks: new Dictionary<short, (int X, int Y)> { [324] = (-92, -141) },
-            // The eight tiles patch X1's frames draw left it, as on Go88.
-            ArtMissing: ["kts_9967", "vgcg_15", "chan"]),
+            // The eight tiles patch X1's frames draw left it, as on Go88, and vgcg_15, drawn as the default tile.
+            ArtMissing: ["kts_9967", "chan"]),
     ];
 
     /// <summary>The name of the client that asks its profile at <paramref name="configPath"/> (<c>go88</c>, <c>hitclub</c>); null for any other.</summary>

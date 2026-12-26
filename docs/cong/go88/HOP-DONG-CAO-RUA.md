@@ -47,7 +47,8 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
 
 1. **gid 15 ↔ 604**, chỉ dây đời B (`SimmsJsonTables`); dây Sunwin không có Cào Rùa. Bundle `bacay`, cảnh `BaCayScene` (BS:379-380).
    🔴 Ô sảnh `vgcg_15` có trong `capturedLobby` của cả hai cổng nhưng `"comingSoon": true` và **không nằm trong tab nào** ⇒ người chơi
-   không mở được từ sảnh (§1). Q7: sửa ô **sau khi gói X phát hành**, một commit sảnh cho cả 603 và 604 (§16 R12).
+   không mở được từ sảnh (§1). Q7: sửa ô **sau khi gói X phát hành**, một commit sảnh cho cả 603 và 604 (§16 R12) — **viết xong 26/12**
+   trong nhánh `client/goi-x`, lên cùng server của gói X.
 2. **Bốn mã riêng còn sống** (BCM:2-10; BCC:200-245): `1503` đếm ngược tới ván, `1500` chia, `1504` lật bài (hai chiều), `1502` kết ván.
    `603`–`606` là mã chép từ Mậu Binh, không bao giờ đi trên dây (§10).
 3. **Bắt đầu như Mậu Binh**: `StartPolicy.ReadyThenCountdown(1503, 7 s)` — `204` mời, `5` từ mọi ghế, `1503 {T:7000}`, chủ bàn bấm `698`
@@ -75,7 +76,8 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
   sửa `SimmsJsonLobby`) — làn làm MỘT commit sảnh theo cơ chế "ô sửa có chủ đích": `comingSoon` false, vào tab; ảnh thiếu ở Hitclub đi
   bằng ô mặc định có tên (`HitclubReleaseDrawsDefaultTile` bật cùng gói X); kèm bài test sảnh và `lobby_art_check` (§16 R12). Ô Catte
   `vgcg_18` không vướng gì [ĐO 2026-12-17]: `comingSoon` false, có trong cả sáu tab ở hai cổng, không trong `gameremove` hay
-  `lsCommingSoon`, không trong `ArtMissing` của cổng nào (`SimmsJsonLobby.cs` :127-128, :143-145).
+  `lsCommingSoon`, không trong `ArtMissing` của cổng nào (`SimmsJsonLobby.cs` :127-128, :143-145). **Xong 26/12**: hai tệp bắt sửa ô
+  (`THIET-KE-SANH-DOI-B.md` §2.1), bài `GenerationBLobbyTests.Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab`.
 - **Danh sách bàn** (RC:99-102: icon `37`, `avtiveTab` tắt hết — không phải danh sách chống quay, như Liêng):
   - client lấy các dòng server gửi, rồi tự thêm một dòng "tạo bàn" (`rid` −1, `uC` 0, `Mu` 9) cho mỗi mức cược mà mọi dòng của nó đều
     có người (TLRN:173-175 → `createEmtyRoom` :299-340, `Mu = 9` ở :335-337);
@@ -316,7 +318,8 @@ khác ⇒ đỏ.
 ## 15. Hitclub khác gì
 
 - Bundle `bacay`: giống hệt Go88 trừ dòng `import` [ĐO: diff 10 tệp]. Phần chung lệch dòng như bảng viết tắt. Ảnh luật trùng từng byte.
-- Ô sảnh: cả hai `capturedLobby` có `vgcg_15` `comingSoon`, ngoài mọi tab; Hitclub còn thiếu frame `37` (§1).
+- Ô sảnh: tới 26/12 cả hai `capturedLobby` có `vgcg_15` `comingSoon`, ngoài mọi tab (§1). Từ R12: `comingSoon` false, ngay sau Catte ở cả
+  sáu tab; Hitclub thiếu frame `37` nên vẽ ô mặc định có tên.
 - Dây giống nhau ⇒ một hiện thực cho cả hai cổng; không công tắc cổng.
 
 ## 16. Việc phải làm
@@ -344,7 +347,7 @@ Catte C0–C11. **Trình tự (lead 2026-12-17)**: R0 thiết kế B1 (§18) →
 | R9 | Admin hiện nhà trả (lead 2026-12-17): `CardTablesAdmin.GlanceAsync` + `HousePaid` / `StagedHousePaid` (tổng quan 604 khép), `CardBotAdmin.DayAsync` / `StagedDayAsync` + `HousePaid` (một lần mỗi ván, không theo ghế bot); trang Tổng quan, Thống kê (ngày, mức), Bot, chi tiết ván hiện các số của H2 và của R9; tsc 0. Rồi golden Composition ghi lại (commit riêng) | `CardHousePaidAdminTests` (PG thật, hai bot mỗi ván): tổng quan khép, ngày bot đọc nhà trả một lần mỗi ván; `*Composition*` của GameHost.Tests và Api.Tests xanh | tổng quan bỏ nhà trả, phần dàn sẵn đếm cả ván có người, ngày bot / dàn sẵn cộng theo ghế, ngày bot đọc 0 ⇒ đỏ; bỏ `housePaid` khỏi kiểu ⇒ tsc đỏ |
 | R10 | e2e `genb-local` (gid 15, `e2e/genb-caorua-wire.mjs`, không trình duyệt): bàn 9 ghế qua `308` `Mu:9`, ba người thật (bot tắt như Catte (a)); `204` → `5` → `1503` → `698` → `1500`; một người kéo từng lá rồi "Lật tất cả" (người khác chỉ nhận lá mới), một người lật cả ba, một người không lật (ván kết khi hết giờ); một mã lạ bị từ chối, sổ không đổi; vào lại giữa pha lật (`202 re:true`, `cs` 3 lá, `rr` 3); một ván admin set `named:jqk_hearts` (nhà trả 3 × b: `house_capital` giảm đúng, `1502` mang số thật); kiểm số dư và sổ, cả hai cổng | kịch bản PASS cả hai cổng, đối soát của worker sạch | `1504` mang cả tay ⇒ đỏ đúng bước |
 | R11 | `docs/NHAT-KY.md`, báo lead: bảng commit, số bài, đột biến, golden, migration; mục "Chờ gói" W-a ở `VA-CLIENT.md` hai cổng | — | — |
-| R12 | **Sau khi gói X phát hành** (Q7): một commit sảnh cho 603 + 604 theo cơ chế "ô sửa có chủ đích" (`SimmsJsonLobby`), bài test sảnh, `lobby_art_check` | bài sảnh xanh; ô 604 có trong tab ở cả hai cổng | bỏ ô khỏi tab ⇒ bài sảnh đỏ |
+| R12 — viết xong 26/12 | **Sau khi gói X phát hành** (Q7): một commit sảnh cho 603 + 604 theo cơ chế "ô sửa có chủ đích" (`SimmsJsonLobby`), bài test sảnh, `lobby_art_check` | bài sảnh xanh; ô 604 có trong tab ở cả hai cổng | bỏ ô khỏi tab ⇒ bài sảnh đỏ |
 
 Chạy kiểm: build `dotnet build Platform.slnx --no-incremental -nodeReuse:false`, rồi `dotnet test --project tests/<P> --no-build --
 --filter-class "*CaoRua*"` + Architecture + Composition + `*Reconcil*` + test migration.
