@@ -39,6 +39,7 @@
     <Project Path="src/Games.NumberGame/Games.NumberGame.csproj" />
     <Project Path="src/Games.RussianRoulette/Games.RussianRoulette.csproj" />
     <Project Path="src/Games.LongTu/Games.LongTu.csproj" />
+    <Project Path="src/Games.Plinko/Games.Plinko.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -78,5 +79,6 @@
     <Project Path="tests/Games.NumberGame.Tests/Games.NumberGame.Tests.csproj" />
     <Project Path="tests/Games.RussianRoulette.Tests/Games.RussianRoulette.Tests.csproj" />
     <Project Path="tests/Games.LongTu.Tests/Games.LongTu.Tests.csproj" />
+    <Project Path="tests/Games.Plinko.Tests/Games.Plinko.Tests.csproj" />
   </Folder>
 </Solution>

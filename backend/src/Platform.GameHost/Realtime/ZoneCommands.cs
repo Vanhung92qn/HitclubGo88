@@ -27,6 +27,7 @@ using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.NumberGame;
+using Platform.GameHost.Games.Plinko;
 
 namespace Platform.GameHost.Realtime;
 
@@ -306,6 +307,10 @@ internal sealed class ZoneCommands
     /// §6), on a portal that serves the game: its 1305, 1306 and 1312 — never 1311, which Lô Đề declares for both and splits by the page
     /// the login has open. Null: none of it.
     /// </param>
+    /// <param name="plinko">
+    /// Plinko's (608) three requests (<see cref="PlinkoCommands"/>, docs/cong/go88/HOP-DONG-PLINKO.md), on a portal that serves the game.
+    /// Null: none of them.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -328,7 +333,8 @@ internal sealed class ZoneCommands
         RussianRouletteCommands? russianRoulette = null,
         LongTuCommands? longTu = null,
         LoDeMd5Chat? loDeMd5Chat = null,
-        NumberGameChat? numberGameChat = null)
+        NumberGameChat? numberGameChat = null,
+        PlinkoCommands? plinko = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -377,6 +383,7 @@ internal sealed class ZoneCommands
             .. longTu is null ? [] : longTu.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. numberGameChat is null ? [] : numberGameChat.Declared,
+            .. plinko is null ? [] : plinko.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

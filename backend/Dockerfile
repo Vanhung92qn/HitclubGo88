@@ -39,6 +39,7 @@ COPY src/Games.HacHong/Games.HacHong.csproj src/Games.HacHong/
 COPY src/Games.NumberGame/Games.NumberGame.csproj src/Games.NumberGame/
 COPY src/Games.RussianRoulette/Games.RussianRoulette.csproj src/Games.RussianRoulette/
 COPY src/Games.LongTu/Games.LongTu.csproj src/Games.LongTu/
+COPY src/Games.Plinko/Games.Plinko.csproj src/Games.Plinko/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/

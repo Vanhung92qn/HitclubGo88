@@ -103,6 +103,30 @@ public sealed partial class GenBBetHistoryTests
     }
 
     /// <summary>
+    /// A Plinko spin (showDetailPlinko, G T625/LSCAllItem.ts:347-386, H T626 the same): the cell has two branches and the row carries both -
+    /// <c>sm</c>, the words it prints as they stand while <c>plinkoConfig.isGYBUseFE</c> is off (T607/RMCPlinkoConfig.ts:3-7, the default), and
+    /// the figures the other branch writes its own words from. A spin that opened no mini game sends no <c>mNs</c> and one that popped nothing
+    /// no <c>jpa</c>: the cell adds up what is there (:362-379).
+    /// </summary>
+    [Fact]
+    public void A_plinko_rows_detail_is_its_words_and_the_figures_the_cells_other_branch_reads()
+    {
+        var bins = Source(LedgerReferenceKind.PlinkoSpin, 608, 1_000, -820, new PlinkoDetail(100, 10, 180, 0, [], [], 0));
+        Assert.Equal("""{"sm":"Đặt","b":100,"nB":10,"tWA":180,"mG":{"wA":180,"wALw":0}}""", Readable(bins.GameYourBet));
+        Assert.Null(bins.CurrentResult);
+
+        // A spin whose wheel paid, whose mini game ran two levels and then a second round of one, and which popped the jackpot.
+        var whole = Source(LedgerReferenceKind.PlinkoSpin, 608, 1_000, 50_270, new PlinkoDetail(100, 10, 20, 50, [300, 400], [500], 50_000));
+        Assert.Equal(
+            """{"sm":"Đặt","b":100,"nB":10,"tWA":51270,"mG":{"wA":20,"wALw":50},"mNs":{"mNG1":[{"wA":300},{"wA":400}],"mNG2":[{"wA":500}]},"jpa":50000}""",
+            Readable(whole.GameYourBet));
+
+        // The mini game a won "Thử Vận May" opened: no balls of its own, so the cell takes its "Thử vận may" branch and reads tWA for won or lost.
+        var opened = Source(LedgerReferenceKind.PlinkoSpin, 608, 0, 900, new PlinkoDetail(100, 0, 0, 0, [900], [], 0));
+        Assert.Equal("""{"sm":"Đặt","b":100,"nB":0,"tWA":900,"mG":{"wA":0,"wALw":0},"mNs":{"mNG1":[{"wA":900}]}}""", Readable(opened.GameYourBet));
+    }
+
+    /// <summary>
     /// A Lô Đề Siêu Tốc draw (the lead, C2b Q7 A): every ticket, joined by "; " — the first as the cell cuts it ("&lt;name&gt; đánh &lt;number&gt;
     /// &lt;stake&gt;, …, rate &lt;rate&gt;"), the next ones already in the shape the cut leaves ("12 - 34, 10000/con, tỷ lệ thắng 17"); money a
     /// plain integer, since the cell strips every ".0".

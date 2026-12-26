@@ -1043,6 +1043,7 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
     | `vgmn_221` | 2506 | `{"pEOd":<tỉ lệ rút cao nhất, 0 nếu không rút>,"sessionId":<gn>}`; dòng nổ hũ chỉ `{"sessionId":…}` (showDetailAviator, :248-263) |
     | `vgcg_9`, `vgcg_14` | 2009, 2012 | `{"r":[…kết quả…],"pBS":[{"bE":<cửa>,"v":<tiền>}],"tR":<nhận về>}`; dòng nổ hũ `{"jpE":<cửa>,"jpR":<phần>,"tR":<phần>}` (`LSCAllItemXD.ts`:12-35, `LSCAllItemBC.ts`:12-35) |
     | `vgmn_97` | 3012 | JSON riêng của Bầu Cua Bonus, đúng bản lịch sử của chính game (`T010/BauCuaBonusUtils.ts`:146-217) |
+    | `vgs_270` | 608 | `{"sm":"<chữ của lịch sử hồ sơ>","b":<mức cược>,"nB":<số bi, 0 với mini game của Thử Vận May>,"tWA":<trả tất>,"mG":{"wA":<bi>,"wALw":<vòng quay>},"mNs":{"mNG1":[{"wA":…}],"mNG2":[…]},"jpa":<hũ>}` — ô in thẳng `sm` khi `plinkoConfig.isGYBUseFE` tắt (mặc định, `T607/RMCPlinkoConfig.ts`:3-7; cổng không gửi `plinkoConfig`), nhánh kia tự viết chữ từ các số còn lại (showDetailPlinko, :347-386) |
     | `mn_1005` | 2303 | mọi vé của kỳ, nối bằng "; "; vé đầu đúng chỗ ô cắt ("… đánh <số> <tiền>, rate <tỉ lệ>"), các vé sau đã ở hình dạng sau khi cắt (:144-154) |
     | 8 mã bàn C5 (`lctp_*`) | 320–328, 435, 321 | "Cược: <các cửa>" và, đã quyết toán, "; Kết quả: …" — kèm `current_result` (showDetailGameC5, :449-488) |
 

@@ -95,6 +95,12 @@ public enum AccountKind : short
     RussianRouletteRoundEscrow = 83,
     /// <summary>A Long Tu round's escrow (gid 612, a family of its own: the Hitclub and Go88 vgmn_203): owned by its <c>game.longtu_round.id</c> (V940). Holds the round's bets until it settles or is voided (the lead, ticket 25 of đợt 4, 2026-12-27).</summary>
     LongTuRoundEscrow = 84,
+    /// <summary>
+    /// A Plinko jackpot (gid 608, a family of its own: the Hitclub and Go88 vgs_270): owned by its <c>game.plinko_pool.id</c>
+    /// (V890), one pool per bet level, as the client shows one for each (<c>Js[{b,J}]</c>). A pop pays all of it and the house
+    /// brings it back to its seed in the same transaction.
+    /// </summary>
+    PlinkoJackpot = 80,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -324,6 +330,12 @@ public static class LedgerReferenceKind
     public const short NumberGameRound = 49;
     /// <summary>A Russian Roulette round (<c>game.russianroulette_round.id</c>, V930): each of its bet requests, its settlement or its void (the ticket's number, the lead confirmed it free on 2026-12-27; 43-50 are other lanes').</summary>
     public const short RussianRouletteRound = 51;
+    /// <summary>
+    /// One Plinko payout (<c>game.plinko_spin.id</c>, V890): a paid spin with its balls, its lucky wheel and the mini game that
+    /// wheel opened, or the mini game a won "Thử Vận May" opened, which bets nothing. One <see cref="TransactionKind.Settle"/>,
+    /// keyed <c>pk:spin:&lt;request&gt;</c> or <c>pk:try:&lt;request&gt;</c>.
+    /// </summary>
+    public const short PlinkoSpin = 48;
 }
 
 public static class MoneyLimits

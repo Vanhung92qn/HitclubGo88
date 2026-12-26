@@ -57,6 +57,10 @@
 //                       batmon-flow is genb-batmon-flow.mjs (a browser: Bát Môn through the client's own scene — the lobby tile's jackpot
 //                       label, the guests' stakes, count and chat, its seven popups): the jackpot on as for batmon-wire, the guests and
 //                       their chat too, 800 names made by the worker's create-crowd before the hosts start;
+//                       plinko-flow is genb-plinko-flow.mjs (a browser: Plinko 608 through the client's own scene — its tile vgs_270, a
+//                       "Thử Vận May" made certain by filling its meter in the database, the mini game that opens, and two spins whose
+//                       balls an operator ordered: one plain, one that fills the Spin Bonus bar and spins the lucky wheel), 608's switch
+//                       opened on this run's own database by the worker's game-switch and closed again when it is over;
 //                       tamhoa-wire is genb-tamhoa-wire.mjs (no browser: a round of Tam Hoa 602, the client's vgmn_89 —
 //                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
 //                       switch opened and closed again by the script, the round's result set by the run's own admin host);
@@ -144,6 +148,7 @@ const SCRIPTS = {
   'tayduky-flow': 'genb-tayduky-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs',
+  'plinko-flow': 'genb-plinko-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
 };
@@ -768,6 +773,7 @@ for (const phase of code === 0 ? phases : []) {
       'lode-flow': `---- ${portal}: Lô Đề 302 (the client's vgld_1005) through the page: every region's tabs, a ticket, both histories`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
+      'plinko-flow': `---- ${portal}: Plinko 608 (the client's vgs_270) through the page: a won "Thu Van May", its mini game, and two spins the operator ordered`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
     }[phase]
