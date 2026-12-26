@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Chia đợt 4: 18 phiếu cho các chat; bản sửa gamehost đã lên hai cổng (lead)
+
+- **Deploy**: bản sửa của mục dưới LIVE 10:20 (Hitclub) và 10:23 (Go88). Chỉ gamehost đổi mã nên chỉ gamehost dựng lại (`e37a9bb66`); api, worker, admin
+  giữ `4709cace0`, nên `/health/version` vẫn trả mã đó là đúng. `game-probe` PASS 47 mỗi cổng, đối soát sạch sau khi đổi màu, 0 lỗi trong log.
+- **Chưa chứng minh trên production**: hai tiến trình vừa dừng với mã 0 là bản CŨ, mới chạy khoảng 1 giờ (bản cũ chỉ treo khi đã chạy nhiều giờ). Phải xem lần deploy kế,
+  khi dừng một tiến trình mới đã chạy lâu, và đáy heap sau nửa ngày.
+- **Yêu cầu mới của chủ (26/12)**: công tắc phong cách mùa trong admin; Tin tức & Thư, thông báo, Banner & CSKH chạy đúng với Hitclub / Go88; link cộng đồng
+  đặt trong admin; popup Thông tin cá nhân; mỗi chat một phần, mỗi game một chat, lead chỉ chia việc, soát và gộp.
+- **Nguyên nhân đã tìm ra khi viết phiếu** (chưa sửa mã):
+  - mùa ghi cứng ở `SimmsJsonProfile.cs` (`Season = 3`); Go88 chọn World Cup sẽ hiện cả đồ Halloween vì client thiếu một `break`;
+  - popup Thông tin cá nhân báo "Có lỗi xảy ra" vì server chưa có `GET /loyalty/ext/v1/profile`;
+  - banner và CSKH trong admin chỉ dây Sunwin đọc; hai cổng dùng banner nhúng cứng, không gửi khoá link nào;
+  - chữ chạy nhanh dần là ML-1: mỗi lần đổi tab, engine chạy thêm một vòng lặp chính. Đã vá trong gói client X, chờ chủ duyệt phát hành.
+- **Dải số đã cấp**: V810–V969 và mốc EF 20261227000000–20261227170000, mỗi chat một đoạn; tham chiếu sổ cái 43–54, loại tài khoản 79–86; mã game 605–612, 2218, 4012,
+  620–639 (nhóm Ktek). Phiếu nằm ngoài repo, ở máy của lead.
+
 ## 2026-12-26 — Gamehost rò bộ nhớ và treo lúc dừng: một nguyên nhân, ở narrator Live đời B (lead, chủ duyệt)
 
 - **Việc**: tìm và chữa hai mục "còn mở" của mục dưới.
