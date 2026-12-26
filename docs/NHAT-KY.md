@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Deploy lượt 3 của đợt 4; commit thôi làm cả 68 project biên dịch lại (lead)
+
+- **LIVE** Hitclub 16:12, Go88 16:15, `3297cf77f`: Bầu Cua 2012 có người ảo, cược ảo, chat và hũ chạy V981 (chat 09); trang chỉnh cầu Tài Xỉu mới V970 (chat 07); ảnh luật
+  Xóc Đĩa (chat 08) và Lô Đề Siêu Tốc (chat 12), chờ client mới mới hiện. `game-probe` PASS 47 trên hai cổng, gamehost mới không có Error.
+- **Đo**: hũ 2012 Hitclub 50.000.000 → 50.056.030 sau 5 phút rưỡi (khách vào dần nên vài ván đầu chưa nhích); `game.taixiu_admin_board` 41 và 54 ms, `game.taixiu_admin_day` 31 và 28 ms
+  ở lần chạy đầu.
+- **Lỗi ghi một lần, vô hại**: gamehost cũ của Go88, đang nghỉ, từ chối bản cài đặt bot có dòng 2012 vì mã cũ chưa biết khách của 2012. Lượt nào thêm dòng cho một game mới cũng sẽ thấy.
+- **Build** (chat 10 tìm ra): SDK đọc git rồi ghi mã commit vào từng DLL (phiên bản và source link), cả hai là đầu vào của trình biên dịch. Vì vậy mỗi commit, amend hay rebase
+  là 68 project biên dịch lại dù mã không đổi. `EnableSourceControlManagerQueries=false` trong `backend/Directory.Build.props` tắt việc đó. Commit đang chạy vẫn đọc ở `/health/version`
+  (`GIT_SHA` của image), không đọc từ DLL.
+
 ## 2026-12-26 — Trang quản trị Xóc Đĩa vẽ lại: chiếu, đĩa, bát, bốn linh vật (chat 08, gói 4b)
 
 - **Việc**: `XocDia.tsx`, `xocdia.css` viết lại, ảnh ở `public/xocdia/`. Chọn phòng bằng thẻ linh vật, bát có vòng đếm, mở bát thì quân lăn ra đúng kết quả;
