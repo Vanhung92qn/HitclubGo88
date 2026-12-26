@@ -410,7 +410,7 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 
 | # | Lỗi | Dòng | Xử lý |
 |---|---|---|---|
-| TH1 | 🔴 **Mã thương hiệu**: profile cổng lúc đó không gửi `app_info` (từ 26/12 gửi `app_info.brandCode` = `bc114102`, nên lỗi này không còn dù chưa vá client) ⇒ `getBrandCodeConfig()` ném TypeError (RMC:5-7). Tam Hoa đọc 5 chỗ: DCC:22 (`_initUI` lúc nạp scene), DCF:15, :19 (danh sách phỉnh), DMD:36 (mỗi `11000`/`11005`/`11006`), DPI:24 ⇒ **không mở được game** | RMC:5-7; 4 tệp trên | Vá **V-TH-1**: 5 chỗ đọc `getBrandCodeConfig()` → `getBrandCodeConfigOrG0()` (hàm đã có, RMC:10-13, vá V-BCB-4 của 3012) và 4 dòng import (DCC:6, DCF:3, DMD:6, DPI:2). Cổng rơi vào nhóm G0: phỉnh 1K…50M (DCF:11), khung chat `chatPrefabHit` (DCC:27). Kiểm: `grep -c "getBrandCodeConfig()"` trên 4 tệp = 0, toàn `assets` 41 → 36. **Lead (câu 11): vào gói client X**; đặc tả ở `VA-CLIENT.md` hai cổng, trạng thái "Chờ gói". Công tắc 602 **ĐÓNG** sau khi gộp, tới khi gói đó phát hành |
+| TH1 | 🔴 **Mã thương hiệu**: profile cổng lúc đó không gửi `app_info` (từ 26/12 gửi `app_info.brandCode` = `bc114102`, nên lỗi này không còn dù chưa vá client) ⇒ `getBrandCodeConfig()` ném TypeError (RMC:5-7). Tam Hoa đọc 5 chỗ: DCC:22 (`_initUI` lúc nạp scene), DCF:15, :19 (danh sách phỉnh), DMD:36 (mỗi `11000`/`11005`/`11006`), DPI:24 ⇒ **không mở được game** | RMC:5-7; 4 tệp trên | Vá **V-TH-1**: 5 chỗ đọc `getBrandCodeConfig()` → `getBrandCodeConfigOrG0()` (hàm đã có, RMC:10-13, vá V-BCB-4 của 3012) và 4 dòng import (DCC:6, DCF:3, DMD:6, DPI:2). Cổng rơi vào nhóm G0: phỉnh 1K…50M (DCF:11), khung chat `chatPrefabHit` (DCC:27). Kiểm: `grep -c "getBrandCodeConfig()"` trên 4 tệp = 0, toàn `assets` 41 → 36. **Lead (câu 11): vào gói client X**; đã phát hành 26/12, vá ở một chỗ thay cho năm (`VA-CLIENT.md` hai cổng); 602 mở cùng ngày |
 | TH2 | `htr` rỗng lúc đăng ký ⇒ `push` rồi `shift` giữ mảng rỗng: bảng soi cầu trống tới lần đăng ký sau | DWC:351-354, 477-481 | Chỉ xảy ra trước ván đầu. Không vá |
 | TH3 | Danh sách người chơi xin trang 25 người, hiện 24 và tính số trang theo 24 ⇒ người thứ 25 của mỗi trang không hiện | DPL:39-44, 55, 65; `DW_PopupPlayerList.prefab:973` | Server theo `pS` của client. Chỉ lộ khi > 24 người nghe. Không vá |
 | TH4 | Rời game gửi `slotMachinePlugin` `1301` với gid 88 (Hắc Hồng — game Tam Hoa được nhân bản ra) | DWC:564; SRH:27-33 | Server bỏ qua, ghi log, không trả lời (`SocketSession.cs:774-779`). Không vá, **không đổi hành vi** (lead). Chú thích `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs:34` ("1301: không đường nào của client gửi") sai: sửa ở bước 4; log ồn thì chỉ hạ mức log |
@@ -447,10 +447,9 @@ phép kiểm; **đột biến chỉ ở mã tiền và chỗ giấu kết quả*
 7. **Đối soát**: bộ của họ, có cửa sổ và `game_id`; `RoundPaid` hai chiều; chốt chia hũ theo cửa; tính lại tiền theo hệ số; cam kết khớp
    chỉ bỏ qua ván có dấu lái (mục 7).
 8. e2e `genb-local` pha `tamhoa-wire`, khoá 18699 (không trình duyệt: chưa có ô sảnh, chưa có V-TH-1); tài liệu (dòng 602 ở `../README.md` §5, `THUAT-NGU.md`,
-   `VA-CLIENT.md` hai cổng V-TH-1 "Chờ gói", `NHAT-KY.md`).
+   `VA-CLIENT.md` hai cổng V-TH-1, `NHAT-KY.md`).
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng): V-TH-1 (bắt buộc để vào game), vào **gói client X** (lead). Công tắc 602 ĐÓNG tới khi
-gói đó phát hành. Ô sảnh: frame `TQ` của gói client mang ảnh 3.27; phía server không làm gì bây giờ.
+Client (`VA-CLIENT.md` hai cổng): V-TH-1 (bắt buộc để vào game), đã phát hành 26/12 trong gói X; 602 mở cùng ngày. Ô sảnh: frame `TQ` của gói client mang ảnh 3.27; phía server không làm gì bây giờ.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4) chỉ làm được sau V-TH-1 và ô sảnh: mỗi lệnh mục 5; mỗi khung mục 6; đăng ký lúc gS 2 trước
 và sau khi đóng, gS 3; một ván thắng; một ván nổ hũ; lịch sử cược, xếp hạng, danh sách người chơi, chat, lịch sử hũ, soi cầu.

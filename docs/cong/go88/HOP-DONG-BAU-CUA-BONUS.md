@@ -1,7 +1,7 @@
 # Hợp đồng dây — Bầu Cua Bonus đời B (Go88, Hitclub; gid client 97, lối vào `vgmn_97`; mã chuẩn 3012)
 
 Ngày: 2026-12-15 · Trạng thái: lead đã soát (16/12, câu trả lời ở mục 16). Mã server ở nhánh `game/baucuabonus3012` (đợt 3, chat #9,
-16/12; mục 15), **trừ bảng ô thưởng (mục 2): chờ chủ chọn** (A16). Chưa có bảng thì host không mở ván. Vá client: chờ gói (mục 15).
+16/12; mục 15), **trừ bảng ô thưởng (mục 2): chờ chủ chọn** (A16). Chưa có bảng thì host không mở ván. Vá client: đã phát hành 26/12 (gói X).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng ô thưởng (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô thưởng · 8 Tiền · 9 Số dư · 10 REST và cấu hình · 11 Mã thương hiệu và ô sảnh ·
@@ -440,9 +440,9 @@ Hai cách:
 | # | Lỗi | Dòng | Xử lý |
 |---|---|---|---|
 | BCB1 | `if (t.bs \|\| 0 != t.bs.length)` ném lỗi khi thiếu `bs` | GCC:316; GBI:66 | Server luôn gửi `bs` là mảng (mục 6). Không vá |
-| BCB2 | Thống kê `push` rồi `shift` mỗi ván: lịch sử ngắn hơn 30 ván **không bao giờ dài thêm**; thiếu `htr` thì bảng trống mãi | BST:41-53 | Server gửi 30 ván gần nhất. Vá: chỉ `shift` khi dài quá `totalItems`: V-BCB-2, chờ gói (`VA-CLIENT.md`) |
-| BCB3 | `_allowPlaceBet` mặc định `true` (BCC:92) và không bị tắt khi đăng ký vào lúc `gS` 1 hay pha thưởng (BCC:258-283): bấm cửa vẫn gửi `23002` | BCC:92, 258-283 | Server từ chối "Đã hết thời gian đặt cược." Vá: tắt khi không ở pha cược: V-BCB-3, chờ gói (`VA-CLIENT.md`) |
-| BCB4 | Thiếu `app_info` ⇒ TypeError | RAI:5-7 | Mục 11, câu 3: V-BCB-4, chờ gói (`VA-CLIENT.md`) |
+| BCB2 | Thống kê `push` rồi `shift` mỗi ván: lịch sử ngắn hơn 30 ván **không bao giờ dài thêm**; thiếu `htr` thì bảng trống mãi | BST:41-53 | Server gửi 30 ván gần nhất. Vá: chỉ `shift` khi dài quá `totalItems`: V-BCB-2, đã phát hành 26/12 (gói X) |
+| BCB3 | `_allowPlaceBet` mặc định `true` (BCC:92) và không bị tắt khi đăng ký vào lúc `gS` 1 hay pha thưởng (BCC:258-283): bấm cửa vẫn gửi `23002` | BCC:92, 258-283 | Server từ chối "Đã hết thời gian đặt cược." Vá: tắt khi không ở pha cược: V-BCB-3, đã phát hành 26/12 (gói X) |
+| BCB4 | Thiếu `app_info` ⇒ TypeError | RAI:5-7 | Mục 11, câu 3: V-BCB-4, đã phát hành 26/12 (gói X) |
 | — | Nhãn số dư: `317` của cược cuối tới sau lúc client tự ngừng cược thì nhãn chưa vẽ lại, tới `317` kế | BCC:153, 620-625 | Không vá: số `gold` vẫn đúng (`HOP-DONG-TAI-XIU.md` §5) |
 
 ## 13. So với Bầu Cua Sunwin ([`../../HOP-DONG-BAU-CUA.md`](../../HOP-DONG-BAU-CUA.md))
@@ -480,8 +480,8 @@ Dây: **không khác** (mục 0). Chỉ khác đường dẫn và số dòng:
 - 🔴 Còn: **bảng ô thưởng** — chủ chọn A hay B (mục 2, câu 2) rồi ghi một hằng `BauCuaBonusOptions.Setting`
   (`backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs`). Tới lúc đó host không mở ván dù công tắc mở. Hai bảng đề
   xuất chỉ có trong test (`BonusFixtures`), kèm bài vét cạn 97/100.
-- Client: bốn vá V-BCB-2 … V-BCB-5 ở hàng "Chờ gói" của [`VA-CLIENT.md`](VA-CLIENT.md) (Hitclub: cùng mục ở
-  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Vào game trên client thật cần V-BCB-4 (câu 3) và V-BCB-5 (câu 4).
+- Client: V-BCB-2, V-BCB-3, V-BCB-4 đã phát hành 26/12 (gói X), V-BCB-5 không làm (server phát ô sảnh). Ghi ở [`VA-CLIENT.md`](VA-CLIENT.md) (Hitclub: cùng mục ở
+  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Lúc viết: vào game trên client thật cần V-BCB-4 (câu 3) và V-BCB-5 (câu 4).
 - Kiểm đầu–cuối trên client thật (đoạn cuối mục này): **chưa chạy** — chờ bảng và bản build mang vá.
 
 Server (plan gửi lead gốc 2026-12-16, đợt 3 chat #9; migration V710–V719):
@@ -498,7 +498,7 @@ Server (plan gửi lead gốc 2026-12-16, đợt 3 chat #9; migration V710–V71
 7. Admin: đặt kết quả, auto thua cho mã mới (thêm vào `AutoLose.tsx`); đặt ô thưởng nếu lead duyệt câu 9.
 8. Đối soát của họ đi qua `game_id` mới; tính lại tiền từ xúc xắc + ô đã lưu.
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp; Go88 và Hitclub cùng vá): BCB2, BCB3 (lỗi client, không đổi luật);
+Client (`VA-CLIENT.md` cổng; Go88 và Hitclub cùng vá; đã phát hành 26/12, gói X): BCB2, BCB3 (lỗi client, không đổi luật);
 mã thương hiệu (câu 3); ô sảnh (câu 4).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), cả Go88 lẫn Hitclub: mỗi lệnh mục 5; mỗi khung mục 6 (socket mini chỉ có JSON); đăng ký
@@ -524,4 +524,4 @@ vào lúc `gS` 1, `gS` 2 trước và sau khi đóng, `gS` 3; một ván thắng
 10. **FAQ**: để rỗng như Aviator (câu 7 ở đó), hay viết một trang FAQ giải thích ô thưởng (người chơi thấy ⇒ chủ duyệt)? — **Lead: rỗng.**
 11. **Vá client** BCB2 (lịch sử thống kê không dài thêm) và BCB3 (bấm cửa ngoài pha cược) vào hàng Chờ gói (mục 12)?
     — **Lead gốc 16/12:** làn game không sửa repo client nào; ghi đặc tả vào `VA-CLIENT.md` (Chờ gói), một chat client áp và build một
-    lần sau. Đã ghi: V-BCB-2, V-BCB-3 (cùng V-BCB-4, V-BCB-5).
+    lần sau. Đã ghi: V-BCB-2, V-BCB-3 (cùng V-BCB-4, V-BCB-5). Ba vá đầu đã phát hành 26/12.

@@ -58,7 +58,7 @@ Viết tắt (dòng của Go88; Hitclub ở cột phải):
    lá khi hoà, quyết toán, `1502`.
 5. **Tiền giữ theo ván** như mọi game bài đời B: khung giữ `HoldFor` = **1 × b** lúc chia, quyết toán một giao dịch.
 6. **Thưởng J♥Q♥K♥ ×3 mức cược** (ẢNH): **nhà cái trả** (Q1 = B1) trong chính giao dịch quyết toán — một chân mới của bàn bài chung,
-   thiết kế ở §18. Server gửi số thật ở `1502`; client tự cộng thêm thì vá ở client, mục "Chờ gói" (Q2 = W-a, §8).
+   thiết kế ở §18. Server gửi số thật ở `1502`; client tự cộng thêm: vá W-a đã phát hành 26/12 (Q2, §8).
 7. Không ẩn danh (BaCay không đặt `isGameAnDanh`; chỉ Catte, Mậu Binh, Phỏm, Sâm, Tiến Lên đặt [ĐO: grep]); không hũ; không lịch sử
    trong bàn; chat đi khung chung, câu chat mẫu do client tự có (BCC:1294-1296).
 
@@ -236,8 +236,8 @@ Mọi ghế được chia đã công khai đủ 3 lá ⇒ ván kết sau **1 s**
   Cờ bật khi: người khác công khai đủ bộ qua `1504` (§7.3); chính mình lật đủ ba lá bằng tay (`flipAllCard` → `showAnim3TayOfMe` :979-990 →
   `addScoreUI` :930-978 vẽ hiệu ứng ở :961). Trang bật "Tự động lật" thì **không** vẽ hiệu ứng cho chính mình trước `1502` (đường tự lật
   không gọi `flipAllCard`). ⇒ Server gửi số thật thì có trang cộng thêm 3 × b; gửi số trừ thưởng thì có trang thiếu 3 × b.
-- **Q2 = W-a (lead 2026-12-17)**: server gửi **số thật** (`mX` = ròng gồm thưởng, `m` = số dư sau quyết toán). Vá client "Chờ gói" ở
-  `docs/cong/go88/VA-CLIENT.md` và `docs/cong/hitclub/VA-CLIENT.md`: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng "+b×3". Chưa vá: trang đã
+- **Q2 = W-a (lead 2026-12-17)**: server gửi **số thật** (`mX` = ròng gồm thưởng, `m` = số dư sau quyết toán). Vá client, đã phát hành
+  26/12 (gói X), ở `docs/cong/go88/VA-CLIENT.md` và `docs/cong/hitclub/VA-CLIENT.md`: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng "+b×3". Chưa vá: trang đã
   vẽ hiệu ứng trước `1502` thấy tiền thắng và số dư dưới tên người nhận **dư 3 × b** (sổ đúng) tới khung kế mang `m` của ghế đó:
   `1502` ván sau, hoặc `202` khi trang vào lại bàn (`5` chỉ mang `uid`: `TableFrames.Ready`). Khoảng 1/22.100 tay.
 - Nhịp client (:796-806): không hoà — `showResult` ở 0, 4 s sau `showResultTable` (tiền, chip về người thắng), 1 s sau
@@ -309,7 +309,7 @@ khác ⇒ đỏ.
 
 - Vào lại giữa pha lật: lá người khác đã công khai hiện úp tới `1502` (§9).
 - Trang người xem (VIEWING) không chạy `showResult` ⇒ không thấy bảng điểm của ai (`showResult` chỉ vẽ khi PLAYING, :863-929).
-- Thưởng J♥Q♥K♥ cộng hai lần ở trang đã vẽ hiệu ứng, tới khi vá client "Chờ gói" (§8, Q2 = W-a).
+- Thưởng J♥Q♥K♥ cộng hai lần ở trang đã vẽ hiệu ứng: hết từ gói X 26/12 (vá W-a, §8, Q2).
 - Chip trên bàn chỉ vẽ được 8 mức (CCR:138-195: 100, 500, 1.000, 2.000, 5.000, 10.000, 20.000, 50.000); mức khác không có chip (Q3). Mức
   2.000 vẽ 100 + 500 + 500 (:150-154) — chỉ hình.
 - Bộ đếm "không tương tác" tự rời bàn (`configCaoRua`, :161-171; `_soVanKhongThaoTac` 3 ván) là của client; server không gửi
@@ -394,7 +394,7 @@ dùng `ended_at − held_at` của DB: trên máy này PG chạy trong VM của 
 | # | Câu hỏi | Quyết định |
 |---|---|---|
 | Q1 | Ai trả thưởng J♥Q♥K♥ (3 × b)? | **B1 — nhà cái trả.** Lý do của lead: B2 bắt giữ 4 × b ở MỌI ván để trả một sự kiện 1/22.100; người có số dư từ b tới 4b bị chặn ở mọi ván, khác hẳn Go88 thật (bàn `mM` = b, người thua chỉ mất tiền sàn). B1 khớp bản thật, giữ 1 × b; chủ muốn "giống real nhất". Vì B1 chạm đường tiền chung của mọi game bài: **thiết kế trước (§18), lead duyệt rồi mới viết mã**; test và đột biến tối thiểu như §18.6–18.7; lead cho soát độc lập phần chung trước khi gộp |
-| Q2 | `mX`, `m` của `1502` cho người nhận thưởng? | **W-a.** Server gửi số thật; vá "Chờ gói" ở `VA-CLIENT.md` hai cổng: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng. Ghi rõ hệ quả khi chưa vá (§8) |
+| Q2 | `mX`, `m` của `1502` cho người nhận thưởng? | **W-a.** Server gửi số thật; vá ở `VA-CLIENT.md` hai cổng, đã phát hành 26/12: bỏ hai phép cộng BCC:781-790, giữ hiệu ứng. Ghi rõ hệ quả khi chưa vá (§8) |
 | Q3 | Mức cược? | **8 mức** theo bảng chip client (100 … 50.000), khớp Go88 thật |
 | Q7 | Ô sảnh `vgcg_15` | **Sửa, nhưng sau khi gói X phát hành** (gói X giữ hai commit server sửa `SimmsJsonLobby`; làm bây giờ sẽ đè nhau). Ngay bây giờ: báo ô `vgcg_18` có cùng vấn đề không — đã báo: không (§1). Sau gói X: MỘT commit sảnh cho 603 + 604 (§16 R12) |
 | Q4 | Rút thêm, cạn bộ | Duyệt: so riêng lá vừa rút; cạn bộ thì chia đều (§4.3) |

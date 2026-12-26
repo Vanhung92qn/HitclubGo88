@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Gói Y: chín vá client đã commit ở hai cổng, chưa build (chat 04)
+
+- **Việc**: gom mọi mục còn ghi "chờ gói" trong tài liệu. Phần lớn đã có trong client đang chạy nên gạch khỏi `VA-CLIENT.md` và các `HOP-DONG-*.md`. Còn lại là lỗi nhỏ, vá luôn:
+  Aviator A1, A2, A3, A6, A7; Lô Đề L2, L4, L7; và F-1 (ký tự điều khiển trong chữ của 41 prefab, nguồn của dòng F12 "Can't find letter definition"). Bảng vá, số đo trước / sau, và
+  năm việc còn chờ (bốn việc chờ chủ, một việc chờ server): `docs/cong/go88/VA-CLIENT.md`, mục "Gói Y".
+- **Người chơi thấy**: số dư Aviator không tụt hai lần; cược bị từ chối thì ô mở lại; bảng xếp hạng ngày trống vẫn lùi ngày được; tổng tiền Lô Đề Nhanh hiện đúng số bị trừ.
+- **Kiểm**: cùng một kịch bản chạy trên bản đang phát hành (ra đúng tám lỗi trong tài liệu) rồi trên Preview của mã đã vá, hai cổng cùng số. Chưa đăng nhập server thật.
+- **Cạm bẫy**: ngay sau khi editor biên dịch, cảnh đầu tiên có thể nạp quá 60 giây; bài thử báo hết giờ lúc đó là do tải, chạy lại riêng thì đạt.
+
 ## 2026-12-26 — Chơi thử client chưa phát hành ngay trên máy dev, hai cổng cùng lúc (chat 04)
 
 - **Việc**: editor Cocos của Hitclub và Go88 mở sẵn, mỗi cổng một trang chơi thử nối server thật (`http://127.0.0.1:7500` Hitclub, `:7501` Go88). `tools/client_live.mjs` tự tìm

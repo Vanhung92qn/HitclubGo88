@@ -794,7 +794,7 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
   - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
   - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
 
-### Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)
+### Đã vào bản build `6c6370ff7` (chờ gói từ sau bản build `b29a73f31`)
 
 **Đã build** ở bản `6c6370ff7` (15/12, mục cuối tệp). L2 đã revert nên không có trong bản đó.
 
@@ -1106,7 +1106,7 @@ D-1 và D-3 đo thêm trên trình duyệt (mục "Chờ gói" sau bản build `
 ## Bản build `6c6370ff7` — gói vá 15/12 (2026-12-15)
 
 Lead cổng ra lệnh 15/12: build gói kế ngay (L4a–L4c đã lên main), e2e đầy đủ có ghim C-4, build lần lượt từng cổng. Bản này gom các vá
-của mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1. L2 đã revert (`c923120f4`).
+của mục "Đã vào bản build `6c6370ff7` (chờ gói từ sau bản build `b29a73f31`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1. L2 đã revert (`c923120f4`).
 - Commit `6c6370ff743a35dac7c4a40afffb798a3c06b984`, nhánh `portal/go88-m1`.
 - Build ra thư mục ngoài dự án: `H:\clients\_build\go88-1512\web-mobile` (`buildPath=../_build/go88-1512`). Thư mục `build/` của bản
   `b29a73f31` giữ nguyên tới khi bản đó được phát hành.
@@ -1171,11 +1171,11 @@ kịch bản như Preview; module đọc bằng `window.__require`.
   - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**. Cần đăng nhập thật; máy thử của làn không có backend
     (`POST /api/user/auth` 404). Đo được khi bản build chạy trên một cổng có backend.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`)
 
 Mỗi vá một commit trên nhánh `portal/go88-m1`, sau `6c6370ff7`. Bốn vá đầu commit sau khi bản build Hitclub `7c84fc633` xong (trong lúc build,
 hai cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12); B5.3, D-CAM và FAQ-1 thêm sau, cùng ngày. Hitclub có cùng các vá, cộng C-3
-(mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Chưa build, chưa phát hành.
+(mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Đã phát hành 26/12.
 
 Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồi Hitclub, lần lượt):
 - "Trước" là bản build chưa vá `6c6370ff7` dưới máy chủ tĩnh của làn (CSP cổng, `127.0.0.1:8094`); "sau" là Preview của editor trên HEAD của
@@ -1357,10 +1357,10 @@ Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồ
       lại editor, rồi khẳng định bản Preview mang đúng dòng vá (`fetchImg.toString()`) trước khi đo.
     - Ảnh: `H:\clients\_anh-preview\faq1\go88-prev-sau.png` (popup "HƯỚNG DẪN" của Go88 với ảnh luật MD5), `hit-prev-sau.png` (cùng popup ở Hitclub).
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — C8 của làn Live đời B
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — C8 của làn Live đời B
 
 Ba vá C8, lead cổng duyệt 15/12 (A cả bốn câu; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Làn Live đời B chỉ đọc client:
-làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Chưa commit, chưa build, chưa phát hành.
+làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Đã phát hành 26/12.
 - Dòng dẫn là của `6c6370ff7`; bốn tệp dưới không đổi tới HEAD `cdc3ceff2` của nhánh. Hitclub cùng vá: `C5GameAdapter.ts` cùng dòng,
   `GameDefine.ts` và `PopupSetting.ts` khác dòng (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
 - Server không đổi: `c5Config` có khoá `taixiujp` từ C7a (`taixiujp` → `lctp_sicbo_77782`, `C5GenerationBTables.cs`), video tắt lúc đó (`urlLive` "", mở 26/12).
@@ -1449,10 +1449,10 @@ làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, kh
     - Server gửi `popupFAQRemoteConfig = {}`, nên hôm nay người chơi chưa thấy khác. Đã báo làn Live: dòng "TXJ không khoá — cần `faqKey`" của
       [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §8.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — V7 Volta của làn Live đời B
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — V7 Volta của làn Live đời B
 
 Ba vá V7 của Volta (gid 313), lead cổng duyệt 15/12 ([`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V7, §8.1 câu 5). Làn Live đời
-B chỉ đọc client: làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Chưa commit, chưa build, chưa phát hành.
+B chỉ đọc client: làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Đã phát hành 26/12.
 - Ba vá đầu của V7 trong plan (setting cùng origin, bỏ GitHub, bỏ oauth) ĐÃ LÀM: là V14 ở trên. Còn đúng ba vá dưới đây.
 - Dòng dẫn là của `6c6370ff7`; năm tệp dưới không đổi tới HEAD `fd806d6ac` của nhánh. Mã Volta của Hitclub trùng Go88 từng dòng, trừ đường
   import và số thư mục; `MiniGameNode.ts` và `GameDefine.ts` khác dòng (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
@@ -1496,11 +1496,11 @@ B chỉ đọc client: làn Client làm commit, Preview, rồi gom vào lần bu
   - Cách kiểm (Preview, `urlAPIPlaceBet` trả `{"errorCode":1,"message":"Số dư không đủ"}`): sau lời trả lời, lớp "đang tải" tắt và popup
     hiện trong cùng khung hình. Đối chứng `6c6370ff7`: lớp "đang tải" còn tới 20 s.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
 
 Bốn vá cho Bầu Cua Bonus (gid client 97, `vgmn_97`, mã chuẩn 3012), hợp đồng [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) §11,
-§12. Lead gốc 16/12: làn game **không sửa repo client nào**, chỉ ghi đặc tả ở đây; một chat client áp và build một lần sau. Chưa commit,
-chưa build, chưa phát hành.
+§12. Lead gốc 16/12: làn game **không sửa repo client nào**, chỉ ghi đặc tả ở đây; một chat client áp và build một lần sau. V-BCB-2,
+V-BCB-3, V-BCB-4 đã phát hành 26/12; V-BCB-5 không làm.
 - Dòng dẫn đọc bằng `git show` (không checkout) ở HEAD `d7158991d` của nhánh `portal/go88`; Hitclub `4902cd4a6` của `portal/hitclub-m1`
   (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). `B` = `assets/subgames/baucuabonus/scripts`.
 - 🔴 **Vào được game trên client thật cần V-BCB-4 và V-BCB-5** (câu 3 và câu 4 của hợp đồng, lead chốt: 3 → (b) vá client, 4 → (a) vá
@@ -1584,10 +1584,10 @@ chưa build, chưa phát hành.
   - **Người chơi thấy gì khác:** vào bàn ngoài pha cược thì bấm cửa không gửi gì (trước: popup từ chối của server).
   - Cách kiểm: Preview, vào bàn lúc `gS` 1 ⇒ bấm cửa, 0 khung `23002`; lúc `gS` 2 còn giờ ⇒ cược được.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
 
-Ba vá của `HOP-DONG-LO-DE.md` mục 11 cho Siêu Tốc MD5 (gid client `mn_1005`, mã chuẩn 2303), lead cổng duyệt 16/12 (chỉ ghi ở đây, CHỜ GÓI).
-Chưa sửa nguồn, chưa build. Số dòng đọc trên `portal/go88-m1` `d7158991d`; Hitclub cùng mã (hợp đồng mục 13), mục cùng tên của
+Ba vá của `HOP-DONG-LO-DE.md` mục 11 cho Siêu Tốc MD5 (gid client `mn_1005`, mã chuẩn 2303), lead cổng duyệt 16/12. Đã phát hành 26/12
+(commit `c148a781f`). Số dòng đọc trên `portal/go88-m1` `d7158991d`; Hitclub cùng mã (hợp đồng mục 13), mục cùng tên của
 [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md). Cả ba kỹ thuật, người chơi không thấy khác ngoài lỗi được sửa.
 
 - **Vá L1 — Siêu Tốc: số xu gửi lên luôn là số nguyên.** Tệp `T591/LodeSTRequestHander.ts`, `lodest/scripts/T591/LDPopupNuoiSoST.ts`.
@@ -1612,11 +1612,11 @@ Chưa sửa nguồn, chưa build. Số dòng đọc trên `portal/go88-m1` `d715
   - Server không đổi: `no` là mã kỳ `yyyyMMdd-NNNN` (`DrawStreamSchedule.KeyOf`).
   - Cách kiểm: đặt đồng hồ máy gần 0 h, đóng popup ở kỳ cuối ngày ⇒ kỳ 0001 ngày sau vẫn hiện xổ.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
 
 Năm vá kỹ thuật của Keno đời B (`vgkn_1003`, gid client 129873), từ mục 8 của [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md). Làn Keno 2415
-(chat #8 đợt 3) chỉ đọc client, không sửa repo client (lead 16/12): làn Client làm commit, Preview, rồi gom vào lần build kế. **Chưa
-commit, chưa build, chưa phát hành.**
+(chat #8 đợt 3) chỉ đọc client, không sửa repo client (lead 16/12): làn Client làm commit, Preview, rồi gom vào lần build kế. **Đã phát
+hành 26/12.**
 - Dòng dẫn là của HEAD `d7158991d` của nhánh `portal/go88-m1` (đọc 16/12, bằng `git show`; trùng dòng hợp đồng đọc ở `b29a73f31`). Gốc
   `assets/scripts/`, trừ hai tệp ô bảng (gốc `assets/subgames/keno/scripts/`). Dòng Hitclub: mục cùng tên của
   [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
@@ -1667,7 +1667,7 @@ commit, chưa build, chưa phát hành.**
   - **Người chơi thấy gì khác:** không.
   - Cách kiểm: bản build: không còn `keno.vngapi.info`, `wspub-keno.ggclick.net` trong bundle; Preview màn Keno vẫn mở như trước.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — sảnh: ô có ảnh từ xa không giữ nhãn ô mặc định (lead, 17/12)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — sảnh: ô có ảnh từ xa không giữ nhãn ô mặc định (lead, 17/12)
 
 - **KHÔNG LÀM — thay bằng X1** (lead gốc 17/12, phiếu gói X): atlas có frame thật của ô 321 thì `addIconDefault` không chạy, không sinh
   nhãn; server gửi ô 321 nguyên văn, không `urlIconRemote` của ta. Đặc tả cũ giữ dưới đây để tra.
@@ -1688,10 +1688,10 @@ commit, chưa build, chưa phát hành.**
   Token phiên nằm trong path; Caddy của cổng không ghi access log (`deploy/portal/Caddyfile`), nên không lộ ra tệp log. Làn client tìm
   chỗ ghép URL rồi vá cùng gói. **Đã tìm và vá: W-PH1** (bản build `cea147504`, mục dưới).
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Bát Môn (601), làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Bát Môn (601), làn Bát Môn + Tam Hoa
 
 Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §12 (BM2). Lead gốc 17/12:
-vào gói client X đang làm; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+vào gói client X; làn game không sửa repo client. Đã phát hành 26/12.
 - Dòng dẫn đọc ở HEAD `346b388ab` của `portal/go88-m1`. Mã game `assets/scripts/T058/` trùng Hitclub từng byte sau khi đổi tên `T###`, cùng
   dòng (hợp đồng §0). Ô sảnh Go88 (V-BM-3 của bản hợp đồng đầu) **không làm**: lead đưa 12 khung mới của 3.27, trong đó có `batmon`, vào gói X.
 
@@ -1725,7 +1725,7 @@ vào gói client X đang làm; làn game không sửa repo client. Chưa commit,
       tJpV: 50000000, rs: [3, 11, 19, 27], us: [{u: "a", b: 1000, jpV: 50000000}]}]})` ⇒ popup lịch sử hũ mở, một dòng, bốn bi màu cửa 3,
       vòng chờ tắt — giống hệt trước vá.
 
-### Chờ gói (gói client KẾ, sau gói X) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (lần build cuối) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
 
 Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §9, §12 (BM6). Lead gốc
 17/12: **không** vào gói X, vào gói client kế; làn game không sửa repo client. **26/12: vào lần build cuối của gói X**, commit `b6cde4fdb`
@@ -1787,7 +1787,7 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
     - Không được đổi: ở Betting, `G.gold += 1000; C.onUserInfoUpdate(); C.moneyTemp === G.gold` ⇒ `true` ở cả hai (nhãn chạy ngay sau mỗi
       cược như trước). Xong: `G.gold = g0`, tải lại scene.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
 
 - **Vá W-a — bỏ hai phép cộng thưởng trong `finishThisGame`.** Tệp `subgames/bacay/scripts/T002/BaCayController.ts`. **26/12: vào lần build
   cuối của gói X**, commit `f5fb3d2bc` (mục cuối tệp).
@@ -1811,7 +1811,7 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
     (`git diff` rỗng), và hai phép cộng có trong `assets/bacay/index.dd06b.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
     `H:\clients\_build\go88-1712` có cùng `bacay/index.dd06b.js` ⇒ chưa có vá này.
 
-### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
 
 Một vá cho Tam Hoa (gid client 89, `vgmn_89`, bundle `dynastywheel`, mã chuẩn 602), hợp đồng [`HOP-DONG-TAM-HOA.md`](HOP-DONG-TAM-HOA.md)
 §12 (TH1), câu 11. Lead gốc 17/12: vào gói client X; làn game không sửa repo client. **26/12: vào lần build cuối của gói X bằng cách vá
@@ -1860,11 +1860,11 @@ build `6c6370ff7`)" ở trên, đường X của so sánh 3.27 với 3.26 (X1, X
 
   | Commit | Vá | Đặc tả |
   |---|---|---|
-  | `7f5fa3a2f` | V-VO-1, V-VO-2, V-VO-3 | mục "Chờ gói … V7 Volta" |
-  | `5c01c26e6` | K2 | mục "Chờ gói … Keno 2415" |
+  | `7f5fa3a2f` | V-VO-1, V-VO-2, V-VO-3 | mục "Đã phát hành … V7 Volta" |
+  | `5c01c26e6` | K2 | mục "Đã phát hành … Keno 2415" |
   | `5d0168bb9` | K1, K4, K5, K6 | như trên |
-  | `c148a781f` | L1, L3, L8 | mục "Chờ gói … Lô Đề Siêu Tốc MD5" |
-  | `7fc3bc73a` | V-BCB-2, V-BCB-3, V-BCB-4 | mục "Chờ gói … Bầu Cua Bonus 97" |
+  | `c148a781f` | L1, L3, L8 | mục "Đã phát hành … Lô Đề Siêu Tốc MD5" |
+  | `7fc3bc73a` | V-BCB-2, V-BCB-3, V-BCB-4 | mục "Đã phát hành … Bầu Cua Bonus 97" |
   | `4e8ab0591` | W-PH1 | dưới đây |
   | `6f16bdebb` | VL-2 (X2 của 3.27) | dưới đây |
   | `5ff3298b0`, `2e78ac011` | X1 (3 khung ô 321, rồi 9 khung) | dưới đây |
@@ -2032,11 +2032,11 @@ e2e: `e2e/genb-local.mjs` pha `fish`, `E2E_FISH_RELEASED=1`, `E2E_CLIENT_ROLE=ca
   - đầu dò tìm một lớp không có ⇒ `aims: []`, FAIL. Khôi phục đúng từng byte.
 - Ảnh bàn: `H:\clients\_anh-preview\goi-x\go88-1712-e2e-fish-desk.png`, từ lần chạy trước rebase (số dư 5,001,500 = 5 000 000 − 2 500 + 4 000).
 
-### Chờ gói X (lần build cuối của gói X, sau bản build `cea147504`) — đợt lỗi của chủ 18/12
+### Đã phát hành 26/12 trong gói X (lần build cuối, sau bản build `cea147504`) — đợt lỗi của chủ 18/12
 
 Lead gốc lọc ảnh lỗi của chủ (`Pictures\Screenshots\Loi\`) và duyệt 18/12: FG-1, ML-1, X-C2, X-C4, gỡ VX-2 và VX-3 (số đo của làn Xóc
-Đĩa 2009) vào CÙNG gói X. Gói X chưa
-phát hành (chủ chưa duyệt), nên không build riêng: build một lần khi chủ duyệt. Preview có đối chứng ở mục cuối. Commit trên
+Đĩa 2009) vào CÙNG gói X. Lúc đó gói X
+chưa phát hành, nên không build riêng; chủ duyệt và build 26/12. Preview có đối chứng ở mục cuối. Commit trên
 `portal/go88-m1` (chưa push), sau `cea147504`:
 
 | Commit | Vá |
@@ -2175,7 +2175,7 @@ CSP. Trước khi đo, Preview xác nhận chạy mã đã vá: `cc.game._stTime
   xếp hạng ép mở.
 - 0 lỗi trang ở mọi lượt Preview. Lỗi editor đã biết (bốn dòng "Failed to `new X()` under the hood") vẫn có, như ở mục trên.
 
-### Chờ gói X (lần build cuối của gói X, sau `292fc3f40`) — vá 26/12 (phiếu 04, đợt 4)
+### Đã phát hành 26/12 trong gói X (lần build cuối, sau `292fc3f40`) — vá 26/12 (phiếu 04, đợt 4)
 
 Chủ duyệt phát hành gói X ngày 26/12. Phiếu 04 của đợt 4 thêm năm vá nhỏ rồi build một lần. Commit trên `portal/go88-m1` (chưa push), sau
 `292fc3f40`:
@@ -2250,3 +2250,70 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, cù
   ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md), cùng mục), không chạy lại trên Go88.
 
 Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật.
+
+### Gói Y — chờ gói kế, sau bản build `7be4e0f3e` (26/12, phiếu 04 việc 3)
+
+Vá xong và commit, **chưa build, chưa phát hành**. Chạy được ngay trên máy của chủ: `http://127.0.0.1:7501` (Hitclub `:7500`), F5 là thấy.
+Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đúng chín vá này, mục cùng tên của
+[`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+
+| Commit | Vá | Người chơi thấy gì khác |
+|---|---|---|
+| `7499869bd` | Aviator A1 | số dư không còn tụt hai lần tiền cược rồi nhảy về |
+| `4726027c6` | Aviator A2 | cược bị từ chối thì ô mở lại ngay; cược hẹn ván sau bị từ chối không tự gửi lại mỗi ván |
+| `07f4e37a3` | Aviator A3 | mất mạng quá 60 s lúc máy bay đang bay: popup "Vui lòng thử lại" bật một lần, không bật lại liên tục |
+| `b4c7a0c3c` | Aviator A6 | bảng xếp hạng ngày chưa ai thắng vẫn có hàng ngày và lùi được về hôm trước |
+| `c0d82e2ab` | Aviator A7 | "Tổng thắng" của ván không nhảy lên rồi lùi lại |
+| `d1d8bce5c` | L2 (Lô Đề 302, Nuôi số) | cược lẻ như 2,01 K gửi đúng số tiền, server không còn lý do từ chối |
+| `939f230d0` | L4 (Lô Đề Nhanh 2303, Lô Đề 302) | gõ 100 K vào ô tổng: hiện đúng số sẽ trừ (99,9 K), không giữ 100 K |
+| `02b3d562f` | L7 (Lô Đề 302, Thống kê) | chọn 50 / 100 kỳ thì xem đúng đài đang chọn |
+| `7bc3ec38d` | F-1 | không gì; hết dòng "Can't find letter definition … Font-export.png" trong F12 |
+
+Lỗi gốc của tám vá đầu: [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) §11 và [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) §11. Chỗ sửa (dòng sau vá):
+- **A1** `T651/AviatorController.ts:267-270`, `:355`: `100002` không còn viết nhãn số dư hay `tempGold`; nhãn chỉ chạy theo `310` / `317` (`:334-337`).
+- **A2** `T651/AviatorBoxBet.ts:104`, `:315-326`; `AviatorController.ts:325-328`. Cờ `isBetSent` bật lúc gửi cược (`:296`, `:423`), tắt ở `100002`, lúc
+  cất cánh và `resetBoxBet`. Khung lỗi `cmd 1` không ghi ô nào, nên mọi ô còn chờ trả lời đều mở lại. Ô đã cược, ô chỉ mới hẹn (chưa gửi) và ô đang
+  Tự động cược không đổi.
+- **A3** `AviatorController.ts:108`, `:610`, `:621-622`: cờ `isRetryShown`, tắt khi hệ số chạy lại.
+- **A7** `AviatorController.ts:447-450`: chỉ cộng `ps[n].wm` khi khung không có `tWA`.
+- **A6** `T611/PopupXepHangGame.ts:830-839`: chỉ khi trả lời có đủ `date`, `next`, `prev` (hôm nay chỉ Aviator). Bản dọc của popup không đổi: Aviator luôn mở bản ngang.
+- **L2** `subgames/lode/scripts/T590/LDPopupNuoiSo.ts:892-893`: làm tròn 2 số lẻ rồi viết lại như cũ (`"81"` vẫn là `"81"`).
+- **L4** `T591/LodeSTController.ts:1211-1218`, `T590/LodeController.ts:1176-1183`: tính lại tổng từ tiền mỗi con đã làm tròn.
+- **L7** `T590/LodeController.ts:1797-1798`: gọi cùng hàm với lúc chọn đài.
+- **F-1** 41 prefab và cảnh: bỏ ký tự điều khiển U+0008 và U+001D trong `_string` / `_N$string` của nhãn dùng font ảnh. Font không có chữ đó nên engine bỏ
+  qua và ghi một dòng F12 cho mỗi nhãn. Chỉ đổi hai trường đó (kịch bản so từng đối tượng JSON trước và sau). Tên node cũng có ký tự này, KHÔNG đụng.
+
+L2, L4 và L7 của Lô Đề 302 chưa thử được trên trang chơi: server chưa phục vụ `/lotte/*` ở hai cổng.
+
+#### Kiểm bằng Preview (26/12)
+
+Trước: bản build đang phát hành (`_build/go88-2612`, `_build/hitclub-2612`). Sau: Preview của hai editor đang mở. Kịch bản `dot-y/make-y.mjs` của làn (ngoài
+repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả vào, không server. Hai cổng ra cùng số, 0 lỗi trang ở bài Aviator.
+
+| Vá | Trước | Sau |
+|---|---|---|
+| A1, khung số dư tới trước | 5.000.000 cược 100.000: nhãn 4.800.000 | 4.900.000 |
+| A1, khung số dư tới sau | 4.900.000 | 5.000.000 rồi 4.900.000 khi khung tới |
+| A2, cược bị từ chối | phỉnh và nút cược khoá | mở lại, nút "Đặt cược" |
+| A2, cược hẹn bị từ chối, sang ván sau | gửi lại (2 lần trong 2 ván) | 1 lần; ô về "Đặt cược" |
+| A2, đã cược rồi mới có khung lỗi; ô Tự động cược | — | không đổi |
+| A3, một giây sau phút đầu mất mạng | 17–18 lời gọi popup | 1; mất mạng lần nữa thì thêm 1 |
+| A7, ba khung chốt (tổng đúng 3.000, 8.000, 9.000) | 6.000, 13.000, 14.000 | 3.000, 8.000, 9.000 |
+| A6, hôm nay chưa ai thắng | không hàng ngày, nút lùi khoá | hàng ngày hiện, lùi hỏi đúng 25/12; ngày cuối dải thì khoá nút lùi |
+| L4, gõ tổng 100 K, `pay_number` 27 | 3,7 K và 100 K | 3,7 K và 99,9 K (108 K thì vẫn 108 K) |
+| L2, 2,01 K × 27 | `"54.269999999999996"` | `"54.27"` |
+| L7, đang xem đài 14, chọn 100 kỳ | hỏi đài 1 | hỏi đài 14 |
+| F-1, chữ của 34 prefab đã sửa vẽ bằng font của chúng | — | 0 dòng cho ký tự điều khiển. Kịch bản có tự kiểm: vẽ một nhãn chứa U+0008 thì đếm được 1 dòng |
+
+- Ảnh: `Client/_anh-preview/goi-y-2612/` (ngoài repo). Tiêu đề popup trong ảnh A6 là "Tài Xỉu" vì kịch bản không gọi `init`.
+- Chưa kiểm: một ván Aviator thật và mọi thứ sau đăng nhập trên server thật.
+
+#### Còn chờ, chưa vá
+
+| Việc | Người chơi sẽ thấy gì khác | Chờ ai |
+|---|---|---|
+| Hũ sảnh Tài Xỉu: `assets/_frompack/configJackpotsNode.json` ẩn hũ dưới 1.000.000.000, hũ mồi 50.000.000 | bảng hũ ở sảnh có thêm hàng Tài Xỉu ngay từ đầu, không phải đợi hũ đủ 1 tỉ | chủ |
+| L6, K7: vé hoàn tiền của Lô Đề và Keno không có trạng thái riêng | thêm nhãn "Hoàn tiền" thay cho nhãn thua / đang chờ | chủ |
+| Kim Cương nổ hũ chỉ hiện "+mX" | có màn nổ hũ riêng | chủ |
+| Ảnh luật Phỏm trang 2 nói khác trang 1 về ù tròn, ù khan | trang 2 được vẽ lại cho khớp luật server | chủ |
+| L5: chat của Lô Đề Nhanh | thấy chat của người khác và lịch sử chat | server trước (`numberGameChatPlugin`, `lodeChatPlugin` chưa có), rồi client gọi 1305 / 1306 |

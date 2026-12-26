@@ -577,11 +577,11 @@ nối đến máy chủ. Xin Thử lại!" (vá client 13). Lý do [ĐO trên pr
 - cắt ảnh thành hai nửa rồi xếp dọc (`isStackImages`) là tự chế byte; KC lại không có đường cắt sạch (chữ "tạo thành" chạy tới
   x ≈ 603, hàng xu WILD bắt đầu ở x ≈ 578).
 
-**Đề xuất cho chủ, chưa làm** (người chơi thấy khác ⇒ chủ duyệt): vá client để màn dọc của MP, KC và Trên Dưới mở popup ảnh có sẵn
+**Đã làm** (phát hành 17/12; đoạn này là đề xuất lúc đó): vá client để màn dọc của MP, KC và Trên Dưới mở popup ảnh có sẵn
 (`showPopupHelpImage`) như màn ngang. Lead cổng sẽ nhờ làn Client đo xem prefab ảnh ngang hiện ở màn dọc ra sao rồi mới đưa chủ.
 
 **Đo sau (TX MD5 M6, 15/12):** dù có phục vụ ảnh, hai bản client đời B đang chạy cũng không vẽ được ảnh FAQ từ xa nào:
-`PopupFAQRemote.fetchImg` đọc `getContent`, mà Cocos 2.4.15 không có ⇒ TypeError, khung rỗng. Vá FAQ-1 ở hàng chờ gói của hai cổng
+`PopupFAQRemote.fetchImg` đọc `getContent`, mà Cocos 2.4.15 không có ⇒ TypeError, khung rỗng. Vá FAQ-1 đã phát hành 26/12 ở hai cổng
 (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3).
 
 ## 8. So với Sunwin
@@ -735,7 +735,7 @@ dòng khác:
 10. **FAQ màn dọc**: khoá từ xa `"miniPoker"` và `"kimcuong"` (MPC:369; KCC:401) lấy từ cấu hình nào của cổng? Chưa đọc
     `showPopupFAQRemote`.
     - **Đã đọc, đã chốt (lead cổng, C7b 14/12):** `popupFAQRemoteConfig` của profile. Chưa phục vụ khoá nào vì ảnh bị cắt ở màn dọc;
-      đề xuất vá client chờ chủ (§7.4).
+      vá client cho màn dọc đã phát hành 17/12 (§7.4).
 11. **1300 lỗi DB thì không trả lời** (SC:301-305). Comment ở SC:303 ("the client asks again at its next LogIn, window or chip") chỉ đúng
     với Sunwin: đời B chỉ hỏi lại khi mở cửa sổ. Với MP đời B, cửa sổ không quay được tới lần mở sau (mục 4). Giữ nguyên, hay trả `Js`
     từ lần đọc gần nhất?

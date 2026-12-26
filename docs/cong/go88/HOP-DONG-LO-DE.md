@@ -473,18 +473,17 @@ socket chat riêng như Sunwin.
 
 | # | Lỗi | Nguồn | Đề xuất |
 |---|---|---|---|
-| L1 | Siêu Tốc gửi `amount` = `1e3 × Number("2.01")` = `2009.9999999999998` xu. Đo mọi mức 1,00 K → 900.000 K (bước 0,01 tới 10.000 K, thưa hơn sau đó): **20.052 / 1.089.168** mức ra số không nguyên [ĐO: Node] | SRH:80, 86; NSS:374 | vá client `Math.round(1e3 × …)`; server từ chối số không nguyên |
-| L2 | Nuôi số Lô Đề gửi `amount` = `toString()` của số thực, vd `2.01 × 27` ⇒ `"54.269999999999996"`. Với `pay_number` 18, 27: **55.634 / 199.802** cặp ra quá 2 chữ số lẻ [ĐO: Node] | NS:892 (`getTienMoiKy`, NS:742-748) | vá `toFixed(2)`; server đọc thập phân chính xác, từ chối số xu không nguyên |
-| L3 | Nuôi số: HTTP lỗi ⇒ `onLoadErr`, callback không chạy ⇒ nút "Đặt cược" khoá tới khi đóng popup; Lô Đề còn bỏ các miền chưa gửi | NSX:78-87, LRH:211-224; NSXS:68-74, SRH:171-184 | server trả 200 + `failed` cho lỗi từng vé; vá client cho đường lỗi đi tiếp |
-| L4 | Gõ **tổng** tiền: client suy tiền mỗi con rồi làm tròn 2 số lẻ nhưng giữ tổng đã gõ ⇒ `amount ≠ amount_one × pay_number × n` (vd tổng 100 K, `pay_number` 27 ⇒ 3,7 K × 27 = 99,9 K) | LC:1160-1190; SC:1194-1215 | server từ chối ở bước xem trước (Lô Đề); vá client tính lại tổng |
-| L5 | Siêu Tốc không bao giờ gửi 1305 ⇒ không có lịch sử chat, không nhận chat của người khác [SUY: tuỳ server có đẩy không cần đăng ký] | SCH:21-25, 52-56 không ai gọi | vá client gọi đăng ký / huỷ như Lô Đề (LC:412, 1397) |
+| L1 | Siêu Tốc gửi `amount` = `1e3 × Number("2.01")` = `2009.9999999999998` xu. Đo mọi mức 1,00 K → 900.000 K (bước 0,01 tới 10.000 K, thưa hơn sau đó): **20.052 / 1.089.168** mức ra số không nguyên [ĐO: Node] | SRH:80, 86; NSS:374 | vá client `Math.round(1e3 × …)`: đã phát hành 26/12; server từ chối số không nguyên |
+| L2 | Nuôi số Lô Đề gửi `amount` = `toString()` của số thực, vd `2.01 × 27` ⇒ `"54.269999999999996"`. Với `pay_number` 18, 27: **55.634 / 199.802** cặp ra quá 2 chữ số lẻ [ĐO: Node] | NS:892 (`getTienMoiKy`, NS:742-748) | vá làm tròn 2 số lẻ: đã vá 26/12, gói Y; server đọc thập phân chính xác, từ chối số xu không nguyên |
+| L3 | Nuôi số: HTTP lỗi ⇒ `onLoadErr`, callback không chạy ⇒ nút "Đặt cược" khoá tới khi đóng popup; Lô Đề còn bỏ các miền chưa gửi | NSX:78-87, LRH:211-224; NSXS:68-74, SRH:171-184 | server trả 200 + `failed` cho lỗi từng vé; vá client cho đường lỗi đi tiếp: đã phát hành 26/12 |
+| L4 | Gõ **tổng** tiền: client suy tiền mỗi con rồi làm tròn 2 số lẻ nhưng giữ tổng đã gõ ⇒ `amount ≠ amount_one × pay_number × n` (vd tổng 100 K, `pay_number` 27 ⇒ 3,7 K × 27 = 99,9 K) | LC:1160-1190; SC:1194-1215 | server từ chối ở bước xem trước (Lô Đề); vá client tính lại tổng, cả hai game: đã vá 26/12, gói Y |
+| L5 | Siêu Tốc không bao giờ gửi 1305 ⇒ không có lịch sử chat, không nhận chat của người khác [SUY: tuỳ server có đẩy không cần đăng ký] | SCH:21-25, 52-56 không ai gọi | vá client gọi đăng ký / huỷ như Lô Đề (LC:412, 1397): CHƯA, server chưa có `numberGameChatPlugin` / `lodeChatPlugin` (mục 14 việc 7) |
 | L6 | Vé hoàn tiền không có trạng thái: Lô Đề chỉ 0/1/2 (TLL:35-48), Siêu Tốc chỉ RUNNING/WIN/LOSE (SC:1342-1362; TLS:51-65) | — | câu hỏi 6 |
-| L7 | Thống kê Lô Đề chọn 50 / 100 kỳ gọi `city_id` 1 cố định thay vì đài đang xem | LC:1789 | vá client dùng đài đang chọn |
-| L8 | `isIgnoreShowResult` so **số thứ tự trong ngày** của kỳ: đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau không hiện xổ (vẫn có kết quả ở tab) | SC:3671-3676, 3512 | vá client so cả mã kỳ (câu hỏi 7) |
+| L7 | Thống kê Lô Đề chọn 50 / 100 kỳ gọi `city_id` 1 cố định thay vì đài đang xem | LC:1789 | vá client dùng đài đang chọn: đã vá 26/12, gói Y |
+| L8 | `isIgnoreShowResult` so **số thứ tự trong ngày** của kỳ: đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau không hiện xổ (vẫn có kết quả ở tab) | SC:3671-3676, 3512 | vá client so cả mã kỳ (câu hỏi 7): đã phát hành 26/12 |
 | L9 | Popup kết quả Siêu Tốc chỉ tải trang 1 | SKQ:116-117 | server trả `last = 1` (mục 5.6) |
 
-Vá client của bảng này vào hàng "Chờ gói" của [`VA-CLIENT.md`](VA-CLIENT.md), đi cùng lần build gộp kế của cổng, không build riêng
-(lead cổng chốt 14/12). L1, L2: server vẫn từ chối số xu không nguyên dù client đã vá (mục 2.4).
+Vá client của bảng này ghi ở [`VA-CLIENT.md`](VA-CLIENT.md), không build riêng (lead cổng chốt 14/12). L1, L2: server vẫn từ chối số xu không nguyên dù client đã vá (mục 2.4).
 
 ## 12. So với Sunwin ([`../../HOP-DONG-LO-DE.md`](../../HOP-DONG-LO-DE.md))
 
@@ -532,7 +531,7 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
 
 Client (ghi `VA-CLIENT.md` của cổng; vá ở nguồn, build lại):
 - L1 (`Math.round`), L2 (`toFixed(2)`), L3 (đường lỗi Nuôi số đi tiếp), L4 (tính lại tổng), L5 (đăng ký chat Siêu Tốc), L7 (đài thống kê),
-  L8 (so mã kỳ) — kỹ thuật, người chơi không thấy khác;
+  L8 (so mã kỳ) — kỹ thuật, người chơi không thấy khác. L1, L3, L8 đã phát hành 26/12; L2, L4, L7 ở gói Y; L5 chờ server;
 - L6: chờ câu hỏi 6 (người chơi thấy).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST ở mục 3, 5 và mỗi khung 100 / 200 / 201 / 202, chat 1105 / 1111 / 1112 / 1305 /
@@ -550,7 +549,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
    - B: cho lái lúc đóng như Tài Xỉu MD5 (`origin` không khớp `md5`).
    A21 chỉ nói "admin đặt kết quả cho kỳ kế" ⇒ A khớp lời chủ hơn. B là luật mới ⇒ chuyển chủ nếu lead muốn.
 3. **Tiền lẻ (L1, L2) — ĐÃ CHỐT** (lead cổng 14/12): phương án A. Server từ chối số xu không nguyên ngay ở cửa vào, không làm tròn
-   (mục 2.4); vá client vào hàng "Chờ gói" (mục 11). Phương án B (server làm tròn) bị loại: server tự sửa số tiền, trái thiết kế §4.4.
+   (mục 2.4); vá client ở mục 11. Phương án B (server làm tròn) bị loại: server tự sửa số tiền, trái thiết kế §4.4.
 4. **Lỗi cả lệnh Nuôi số Lô Đề (L3).** 4xx + `{msg}` kèm vá client (đề xuất), hay 200 với `total_tickets: 0` (client chỉ hiện "Có lỗi xảy
    ra", không cần vá)?
 5. **Chat Siêu Tốc (L5).** Vá client đăng ký 1305 / huỷ 1306 (đề xuất), hay server tự đăng ký phiên mini của người đang nối socket Siêu Tốc?

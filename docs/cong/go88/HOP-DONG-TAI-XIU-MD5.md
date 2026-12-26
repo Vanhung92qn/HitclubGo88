@@ -394,7 +394,7 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
   `TypeError: Cannot read properties of undefined (reading 'length') | at e.onUpdateJackPotMini (…/assets/main/index.5fbe2.js:1:5308693) | at e.onUpdateJackPot (…/assets/main/index.5fbe2.js:1:5836670)`.
 - Lead cổng quyết 15/12:
   - Prod đã gặp lỗi này từ trước: hai cổng mở 199 / 206 và hũ sảnh đời B (Pha 3, C6) đã deploy, nên prod đang gửi `10000`.
-  - Vá client: làn Client đời B gác `t[GAME.THAN_TAI]` ở JackpotsNode.ts:84-85, cả hai client. Vá nhỏ chờ gói, đi bản build kế.
+  - Vá client: làn Client đời B gác `t[GAME.THAN_TAI]` ở JackpotsNode.ts:84-85, cả hai client. Đã phát hành 26/12.
   - M3e đi TRƯỚC vá: khi 2100 đóng, M3e không đổi gì trên dây prod. e2e không nới để bỏ qua lỗi: lượt Hitclub còn đỏ ở "no uncaught
     error" tới khi có bản build mang vá.
 
