@@ -36,9 +36,9 @@ public sealed record BatMonWinner(long PlayerId, string DisplayName, long Net);
 /// <summary>
 /// Bát Môn's REST reads (contract §10): a player's bet history (<c>vgmn_99</c>, C7a) and the day's winners (<c>top/vgmn_99/daily/win</c>,
 /// C7c). Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/>. A settled round's return is computed
-/// again with the game's own rule under its cells (<see cref="RoundRules.Settle"/>) and must be what the settlement wrote — a refund what
-/// was staked — or the read fails (CLAUDE.md rule 20). Never a round still being played: neither its cells nor its X2 cells leave here
-/// before its settlement (contract §7).
+/// again with the game's own rule under its cells, by the table its row keeps (<see cref="RoundRules.Settle"/>), and must be what the
+/// settlement wrote — a refund what was staked — or the read fails (CLAUDE.md rule 20). Never a round still being played: neither its
+/// cells nor its X2 cells leave here before its settlement (contract §7).
 /// </summary>
 public sealed class BatMonHistoryStore(NpgsqlDataSource dataSource)
 {
@@ -84,7 +84,7 @@ public sealed class BatMonHistoryStore(NpgsqlDataSource dataSource)
                 OFFSET $4
                  LIMIT $5)
             SELECT (SELECT count(*) FROM mine)::integer,
-                   r.id, r.counter, r.status, pg.first_bet_at, r.result, r.bonus, pg.stake, pg.returned, b.gate, b.amount
+                   r.id, r.counter, r.status, pg.first_bet_at, r.result, r.bonus, pg.stake, pg.returned, b.gate, b.amount, r.rules_version
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.batmon_round AS r ON r.id = pg.round_id
@@ -122,6 +122,7 @@ public sealed class BatMonHistoryStore(NpgsqlDataSource dataSource)
                         reader.IsDBNull(6) ? null : BonusCells.OfCells(Cells(reader, 6)),
                         reader.GetInt64(7),
                         reader.IsDBNull(8) ? null : reader.GetInt64(8),
+                        reader.GetInt16(11),
                         []));
                 }
 
@@ -185,7 +186,7 @@ public sealed class BatMonHistoryStore(NpgsqlDataSource dataSource)
             throw new InvalidOperationException($"Bat Mon round {round.Id} is settled without its cells, its X2 cells or the return of player {playerId}.");
         }
 
-        var settlement = RoundRules.Settle(outcome, bonus, round.Bets);
+        var settlement = RoundRules.Settle(outcome, bonus, round.Bets, round.RulesVersion);
         if (settlement.Staked != round.Stake || settlement.ReturnedByPlayer[playerId] != written)
         {
             throw new InvalidOperationException(
@@ -217,5 +218,14 @@ public sealed class BatMonHistoryStore(NpgsqlDataSource dataSource)
     private static int[] Cells(NpgsqlDataReader reader, int ordinal) => [.. reader.GetFieldValue<short[]>(ordinal).Select(cell => (int)cell)];
 
     private sealed record Read(
-        long Id, long Counter, bool Settled, DateTimeOffset FirstBetAt, Outcome? Outcome, BonusCells? Bonus, long Stake, long? Returned, List<PlacedBet> Bets);
+        long Id,
+        long Counter,
+        bool Settled,
+        DateTimeOffset FirstBetAt,
+        Outcome? Outcome,
+        BonusCells? Bonus,
+        long Stake,
+        long? Returned,
+        short RulesVersion,
+        List<PlacedBet> Bets);
 }

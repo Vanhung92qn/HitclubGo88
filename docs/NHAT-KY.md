@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Bát Môn 601: 3 bi trả ×5 như bảng in trên bàn, ảnh luật hai trang (chat 10, gói 3)
+
+- **Việc**: ba bánh dừng ở một cửa trả ×5 (gồm vốn), trước đây ×4 trong khi bàn của client in "3 TẦNG X5". Ô X2 vẫn cộng thêm 1. RTP 97,69 % → 98,37 % (1149/1168). Khoá `8Gates` có hai ảnh: luật và ô X2, hũ. Ảnh vẫn TẮT (`ReleaseLoadsRemoteImages`).
+- **Tệp chính**: `Games.BatMon/RoundRules.cs` (`Paytable.BackByWheels`, `Version`), V986, `BatMonRoundStore`, `BatMonHistoryStore`, `LedgerReconciler.BatMon.cs`, `tools/faq-images/batmon.json`.
+- **Cạm bẫy**: đối soát và lịch sử cược quyết toán lại ván cũ từ ô kết quả rồi so với số đã trả. Đổi bảng trả trơn thì mọi ván cũ có 3 bi báo lệch và người chơi không mở được lịch sử. Vì vậy mỗi ván giữ phiên bản bảng nó đã trả (`game.batmon_round.rules_version`); lần sau đổi bảng phải tăng `Paytable.Version`.
+- **Lúc đổi màu deploy, và nếu quay lui**: mã cũ không biết cột này, đọc ván mới có 3 bi sẽ báo lệch `BatMonRoundGotWhatItsWheelsSay` cho tới khi mã mới chạy lại. Tiền đã trả vẫn đúng.
+- **Đột biến**: bỏ ghi `rules_version` trong lệnh quyết toán ⇒ `Three_wheels_pay_five_times_and_the_round_is_settled_again_by_the_table_it_keeps` đỏ.
+- **Kiểm**: vét cạn 4.088 kết quả × 16 mẫu X2 ghim phân số RTP; `BatMonRulesImageTests` ghim từng số trong ảnh vào mã.
+
 ## 2026-12-26 — Deploy lượt 4 của đợt 4 (lead)
 
 - **LIVE** Hitclub 16:39, Go88 16:42, `28e215f5e`: Bảng xếp hạng có người ảo ở mọi game và lịch sử nổ hũ ảo của Kim Cương, Thần Tài (chat 13, V995, V996); Bát Môn 601 có hũ, bàn ảo, chat

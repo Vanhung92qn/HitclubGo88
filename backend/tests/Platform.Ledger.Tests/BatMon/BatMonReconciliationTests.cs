@@ -47,6 +47,38 @@ public sealed class BatMonReconciliationTests(PostgresFixture fixture)
         Assert.Equal(100_000 - 5_000 + 20_000, await played.World.BalanceAsync(played.Winner.Main, Ct));
     }
 
+    /// <summary>
+    /// V986: three wheels on a gate pay five times the stake (the client's own table), and the round keeps the table it was paid by. Both
+    /// readers that settle it again — the reconciliation and the player's history — read that one: told the older table, they refuse it.
+    /// </summary>
+    [Fact]
+    public async Task Three_wheels_pay_five_times_and_the_round_is_settled_again_by_the_table_it_keeps()
+    {
+        var world = await BatMonWorld.CreateAsync(await fixture.CreateDatabaseAsync(), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        await world.TakeAsync(round.Id, player, Ct, (2, 5_000));
+        // Wheels 0, 1 and 2 on gate 2, none of them on its X2 cell.
+        await world.CloseAndSettleOnAsync(lease, round.Id, [2, 2, 2, 7], [0, 0, 0, 0], Ct);
+        var history = new BatMonHistoryStore(world.Db.App);
+        var (reconciler, log) = CreateReconciler(world.Db);
+
+        Assert.Equal(100_000 - 5_000 + 25_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(2, await world.Db.ScalarAsync<short>($"SELECT rules_version FROM game.batmon_round WHERE id = {round.Id}"));
+        var clean = await reconciler.RunAsync(Ct);
+        Assert.True(clean.IsClean, string.Join("; ", clean.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+        Assert.Equal(25_000, Assert.Single((await history.ReadPlayerHistoryAsync(player.Id, 0, 10, Ct)).Rounds).Returned);
+
+        await RewriteAsync(world.Db, $"UPDATE game.batmon_round SET rules_version = 1 WHERE id = {round.Id}");
+        AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.BatMonRoundGotWhatItsWheelsSay, round.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => history.ReadPlayerHistoryAsync(player.Id, 0, 10, Ct));
+
+        // Paid by the older table, as every round until 2026-12-26: four times, and both readers take it as it stands.
+        await RewriteAsync(world.Db, $"UPDATE game.batmon_round_player SET returned = 20000 WHERE round_id = {round.Id}");
+        Assert.Equal(20_000, Assert.Single((await history.ReadPlayerHistoryAsync(player.Id, 0, 10, Ct)).Rounds).Returned);
+    }
+
     [Fact]
     public async Task An_ended_round_whose_escrow_still_holds_money_is_reported()
     {

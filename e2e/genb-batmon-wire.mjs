@@ -212,10 +212,12 @@ const batMonRow = (f) => f?.[1]?.Js?.find((r) => r.gid === LOBBY_GID) ?? null;
 const eightGates = (bs) => Array.isArray(bs) && bs.length === GATES && bs.every((g, i) => g.eid === eidOf(i) && Number.isInteger(g.v) && g.v >= 0);
 const wheelCells = (cells) => Array.isArray(cells) && cells.length === 4 && cells.every((c, wheel) => Number.isInteger(c) && c >= wheel * GATES && c < (wheel + 1) * GATES);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-// The paytable (contract §2, Paytable.Multiplier): a ball on the gate counts 1, 2 when it stopped on its wheel's X2 cell; back 1 + the count.
+// The paytable (contract §2, Paytable.Multiplier): back by the wheels that stopped on the gate, and 1 more for each on its wheel's X2 cell.
+const BACK_BY_WHEELS = [0, 2, 3, 5, 5];
 function returnOf(chip, gate, cells, bonus) {
-  const count = cells.reduce((sum, cell, wheel) => sum + (cell % GATES === gate ? (bonus[wheel] === cell ? 2 : 1) : 0), 0);
-  return count === 0 ? 0 : chip * (1 + count);
+  const stopped = cells.filter((cell) => cell % GATES === gate).length;
+  const doubled = cells.filter((cell, wheel) => cell % GATES === gate && bonus[wheel] === cell).length;
+  return chip * (BACK_BY_WHEELS[stopped] + doubled);
 }
 
 async function main() {
