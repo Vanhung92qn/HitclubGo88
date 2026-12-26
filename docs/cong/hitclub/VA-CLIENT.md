@@ -1204,3 +1204,27 @@ kho rỗng trước khi mở editor. Hồ sơ KHÔNG có `app_info`. Trước: b
 | W-a | ghế đã vẽ hiệu ứng J♥Q♥K♥: +398.000, số dư 5.398.000 | +248.000, 5.248.000 như `mX`, `m` của server; ghế chưa vẽ không đổi |
 
 - Ảnh: `Client/_anh-preview/goi-x-2612/hit-*.png` (ngoài repo; `-truoc`, `-sau-preview`). 0 lỗi trang ở cả bốn lượt Preview.
+
+#### Kết quả build và kiểm (bản build `5ae4efb7b`, 26/12)
+
+**Trạng thái: ĐÃ BUILD (`hitclub-2612`), ĐÃ KIỂM, đã giao lead; chủ duyệt phát hành 26/12, lead phát hành.** Build bằng dòng lệnh như bản 17/12, 14:53–17:01,
+exit 0, ra `Client/_build/hitclub-2612/web-mobile` (thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 325 tệp, 0 dấu `RB_INIT`, 8 `script src`, không profile). Hai dòng FAIL đã biết: thư mục
+  `builtin-extensions` của các bản editor KHÁC có gói `runtime-bridge`; kho của 2.4.15 rỗng trước và sau build.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/hitclub-2612/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `423e43711caa82ca9402e00b7c53ccf2f2210a6a6cef9e7c8024339db183ad4b`.
+- So với `hitclub-1712`: 12 313 tệp trùng từng byte. Khác: `index.html`, `main`, `settings`, index và config của `main`, `game_chung`, `bacay`, prefab dòng phòng
+  Xóc Đĩa, `cc-loader-213-compat`, `fairygui`. Đúng 12 tệp nguồn đổi từ `7800956ec`, không tệp nào khác.
+
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn; đối chứng `hitclub-1712`:
+
+| Việc | Đối chứng | Bản mới |
+|---|---|---|
+| Bốn vá 26/12 | lỗi như bảng trên | như cột Preview, 0 lỗi trang |
+| Dòng phòng Xóc Đĩa | bốn phòng nhà hiện "100", "1K"…; 0 spine dùng bộ đệm; 41 khung/s | nhãn mức ẩn; 20/20 spine dùng bộ đệm; 121 khung/s |
+| Ẩn rồi hiện trang 10 lần | 11 vòng lặp mỗi khung hình | 1 vòng |
+| Nút "?" luật chơi, hồ sơ của server mới | — | 16 khoá, 21 popup (ngang, và dọc nếu có ảnh): popup nào cũng đủ ảnh, gồm Bát Môn (`8Gates/PopupFAQ`, 1140×520, 2 trang), Tài Xỉu 1200×520 và 588×1120. Ảnh nằm trọn khung; riêng luật MD5 màn dọc 588×1584 cuộn, như thiết kế |
+| Sảnh, hồ sơ của server mới | — | 82/82 ô dựng, 6 tab 0 lỗi; Bát Môn `batmon`, Tam Hoa `TQ`; Cào Rùa ô mặc định có tên; `lobby_art_check` 0 MISSING, 0 MISFIT, 3 DEFAULT |
+| Server đang chạy (`tools/client_live.mjs`) | — | vào màn đăng nhập, 194 yêu cầu, 0 lỗi; `/ws/banca` mở; ba socket kia 401 vì chưa đăng nhập |
+
+Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật (vá V-AV-1 đo bằng số đẩy vào cảnh thật).

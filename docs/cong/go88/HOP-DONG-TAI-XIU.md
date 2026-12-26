@@ -442,8 +442,8 @@ thể kết nối đến máy chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hi
 - Kiểm: `TaiXiuRulesImageTests` ghim nguyên văn bảy dòng; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest;
   `GenerationBFaqTests` kiểm cấu hình khi bật.
 - Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
-  (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. [SUY] Ảnh TX chưa đo
-  trên bản build: đo cùng lượt M6.3 của MD5, trên bản gói X.
+  (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. Đo trên bản build gói X
+  (Hitclub `5ae4efb7b`, 26/12): cả hai ảnh hiện trọn.
 - Cấu hình: `SimmsJsonFaq.ProfileEntry`, BẬT cùng gói X có vá FAQ-1 (`SimmsJsonFaq.ReleaseLoadsRemoteImages = true`, 26/12). Server này
   chỉ lên SAU client gói X: bản client cũ gặp cấu hình này thì TypeError và popup rỗng.
 
