@@ -1195,6 +1195,9 @@ export interface BatMonTable {
     houseNet?: number
   } | null
   gates: Array<{ gate: number; stake: number; players: number }>
+  // The guests of the virtual table and their stakes by gate, as a game host told them within 2 s (V975): shown, never money. Null: none told.
+  virtual: { people: number; gates: Array<{ gate: number; stake: number; people: number }> } | null
+  houseIf?: number[] // by gate: what the house keeps if one wheel stops on it, off its X2 cell, and the others where nobody bet
   bettors: Array<{
     id: number
     name: string

@@ -71,6 +71,26 @@ public sealed class BatMonVirtualTableTests
         }
     }
 
+    /// <summary>The admin page's figures (V975) are the table's own: its guests, and by gate the money it shows with the guests who hold some.</summary>
+    [Fact]
+    public void The_admin_page_is_told_what_the_table_shows_the_gates_with_money_alone()
+    {
+        var (table, round) = TableOf(Guests);
+        var half = round.OpensAt + (Betting / 2);
+
+        var told = table.ToldToAdmins(round, half)!;
+
+        Assert.Equal((round.Id, table.GuestsAt(round, half).Count), (told.RoundId, told.People));
+        Assert.True(told.People > 0 && told.Gates.Count > 0);
+        var shown = table.ShownAt(round, half);
+        Assert.Equal(
+            Enumerable.Range(0, Wheels.Gates).Where(gate => shown[gate] > 0).Select(gate => (gate, shown[gate])),
+            told.Gates.Select(gate => (gate.Gate, gate.Stake)));
+        Assert.All(told.Gates, gate => Assert.InRange(gate.People, 1, told.People));
+        Assert.Empty(table.ToldToAdmins(round, round.OpensAt - TimeSpan.FromSeconds(1))!.Gates);
+        Assert.Null(table.ToldToAdmins(null, half));
+    }
+
     [Fact]
     public void The_close_hands_the_jackpot_what_the_table_showed_and_the_guests_leave_with_the_game()
     {

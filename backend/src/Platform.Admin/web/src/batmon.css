@@ -1,112 +1,255 @@
-/* Chỉnh cầu — Bát Môn 601 (BatMon.tsx). The client's eight gates by their colour (T058/DefineEightGate.ts:43-52: GOLD, GREEN, TEAL, BLUE, RED,
-   PINK, VIOLET, GREY), one custom property each through the g0..g7 classes; on the system's own surfaces (light, dark, One Dark). A real
-   stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all bm-prefixed: the
-   SPA's CSS is global. The one motion (the step running) stops when the machine asks for less. */
-.bm-page { --bm-gold: #d9a520; --bm-felt: #1f2a3d; }
-:root[data-theme="dark"] .bm-page, :root[data-theme="onedark"] .bm-page { --bm-gold: #ffc53d; }
+/* Chỉnh cầu — Bát Môn 601 (BatMon.tsx). The stage is the client's pond, dark in every theme; all round it are the system's own surfaces (light,
+   dark, One Dark). The eight gates by the client's colours (T058/DefineEightGate.ts:43-52: GOLD, GREEN, TEAL, BLUE, RED, PINK, VIOLET, GREY),
+   one custom property each through the g0..g7 classes. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'.
+   Classes all bq-prefixed (bát quái; bm- is the page of bots'), under .bq-page: the SPA's CSS is global. What moves is transform and opacity, and stops when the machine asks. */
+.bq-page { --bq-gold: #b7791f; }
+:root[data-theme="dark"] .bq-page, :root[data-theme="onedark"] .bq-page { --bq-gold: #ffc53d; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="onedark"]) .bm-page { --bm-gold: #ffc53d; }
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .bq-page { --bq-gold: #ffc53d; }
 }
 
-.bm-page .g0 { --gate: #f2b705; }
-.bm-page .g1 { --gate: #2fae4e; }
-.bm-page .g2 { --gate: #17b3a3; }
-.bm-page .g3 { --gate: #2f6fe0; }
-.bm-page .g4 { --gate: #e0363b; }
-.bm-page .g5 { --gate: #e64fb2; }
-.bm-page .g6 { --gate: #7d4ed8; }
-.bm-page .g7 { --gate: #8b93a1; }
+.bq-page .g0 { --gate: #f2b705; }
+.bq-page .g1 { --gate: #35b553; }
+.bq-page .g2 { --gate: #19bfae; }
+.bq-page .g3 { --gate: #3b82f0; }
+.bq-page .g4 { --gate: #ee4a3a; }
+.bq-page .g5 { --gate: #ea54b8; }
+.bq-page .g6 { --gate: #8f5cf0; }
+.bq-page .g7 { --gate: #b4bbc9; }
 
-.bm-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-.bm-left, .bm-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-@media (max-width: 1100px) { .bm-top { grid-template-columns: minmax(0, 1fr); } }
+.bq-page button { touch-action: manipulation; }
+.bq-page .btn, .bq-page .btn.sm, .bq-page .input { min-height: 44px; }
+.bq-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.bq-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.bq-below { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
 
-.bm-dim { color: var(--text-muted); font-size: 12px; }
-.bm-up { color: var(--success); font-weight: 700; }
-.bm-down { color: var(--danger); font-weight: 700; }
-.bm-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0; }
-.bm-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
-.bm-link:hover { text-decoration: underline; }
+.bq-dim { color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.bq-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+.bq-empty { color: var(--text-muted); font-size: 14px; margin: 8px 0; }
+.bq-up { color: var(--success); font-weight: 700; }
+.bq-down { color: var(--danger); font-weight: 700; }
+.bq-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.bq-gn small { font-weight: 500; font-size: 12px; color: var(--text-muted); }
+.bq-stale { padding: 4px 10px; border-radius: 999px; background: rgba(var(--danger-rgb), .14); color: var(--danger); font-size: 12px; font-weight: 600; }
+.bq-lever, .bq-jp { display: inline-block; padding: 1px 6px; margin-left: 6px; border-radius: 6px; background: #ffc53d; color: #2a2110; font-weight: 700; font-size: 11px; line-height: 1.5; }
+.bq-jp { background: #c8202b; color: #fff; }
 
-.bm-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; }
-.bm-gn small { font-weight: 500; font-size: 11px; opacity: .65; }
+.bq-gem { display: inline-flex; align-items: center; gap: 5px; }
+.bq-gem img { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.bq-gem.x2 img { box-shadow: 0 0 0 2px #ffc53d; }
+.bq-four { display: inline-flex; gap: 8px; }
+.bq-four-one { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.bq-four-one small { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; opacity: .7; }
+.bq-four-one small.hit { opacity: 1; color: var(--bq-gold); }
+.bq-four-one small i { width: 7px; height: 7px; border-radius: 50%; background: var(--gate); }
 
-.bm-rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.bm-step { padding: 4px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 13px; opacity: .65; }
-.bm-step.done { opacity: .9; }
-.bm-step.now { background: var(--bm-gold); color: #2a2110; opacity: 1; font-weight: 600; animation: bm-pulse 1.6s ease-in-out infinite; }
-@keyframes bm-pulse { 50% { box-shadow: 0 0 0 4px rgba(217, 165, 32, .25); } }
-@media (prefers-reduced-motion: reduce) { .bm-step.now { animation: none; } }
+/* ---------- the stage ---------- */
+.bq-stage {
+  position: relative; overflow: hidden; padding: 14px; border-radius: var(--radius-lg); color: #eaf5f0;
+  background: #041a1c url('/batmon/pond.webp') center / cover no-repeat; box-shadow: var(--shadow-2);
+  --success: #5fe39b; --danger: #ff8b84; --text-muted: #a9c3bd; --bq-gold: #ffd15c;
+}
+.bq-soft { color: #a9c3bd; font-size: 12px; line-height: 1.45; }
+.bq-note { margin: 10px 0 0; }
+.bq-rail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.bq-step { padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: #a9c3bd; font-size: 13px; }
+.bq-step.done { color: #eaf5f0; }
+.bq-step.now { background: #ffd15c; color: #2a2110; font-weight: 700; }
+.bq-totals { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-left: auto; color: #a9c3bd; font-size: 13px; }
+.bq-totals b { color: #fff; font-variant-numeric: tabular-nums; }
 
-/* A gate: its colour dot, its name beside it; on an X2 cell, ringed in gold. */
-.bm-gate { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; }
-.bm-gate i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--gate); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
-.bm-gate.x2 i { box-shadow: 0 0 0 2px var(--bm-gold); }
+/* The gates where they lie round the bagua: the client's order, clockwise from the top. */
+.bq-field {
+  display: grid; gap: 10px; align-items: center;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 400px) minmax(130px, 1fr);
+  grid-template-areas: "g7 g0 g1" "g6 c g2" "g5 g4 g3";
+}
+.bq-centre { grid-area: c; min-width: 0; }
+.bq-gate {
+  position: relative; display: grid; gap: 1px; padding: 9px 11px; border-radius: 12px; background: rgba(2, 18, 20, .66);
+  border: 1px solid rgba(255, 255, 255, .1); font-size: 13px; min-width: 0;
+}
+.bq-gate.at0, .bq-gate.at4 { justify-self: center; width: min(100%, 190px); }
+.bq-gate.at0 { grid-area: g0; } .bq-gate.at1 { grid-area: g1; } .bq-gate.at2 { grid-area: g2; } .bq-gate.at3 { grid-area: g3; }
+.bq-gate.at4 { grid-area: g4; } .bq-gate.at5 { grid-area: g5; } .bq-gate.at6 { grid-area: g6; } .bq-gate.at7 { grid-area: g7; }
+.bq-gate strong { font-size: 17px; line-height: 1.25; font-variant-numeric: tabular-nums; color: #7f9a94; }
+.bq-gate.has { border-color: var(--gate); }
+.bq-gate.has strong { color: #fff; }
+.bq-gate.won { background: color-mix(in srgb, var(--gate) 26%, #02161a); border-color: var(--gate); box-shadow: 0 0 0 1px var(--gate); }
+.bq-gate-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.bq-gate-head em { font-style: normal; font-weight: 800; font-size: 12px; padding: 1px 7px; border-radius: 999px; background: #ffd15c; color: #2a2110; }
+.bq-house { font-size: 12px; color: #cfe3dd; font-variant-numeric: tabular-nums; }
 
-.bm-result { display: flex; flex-direction: column; gap: 8px; min-height: 40px; margin-bottom: 12px; font-size: 13px; }
-.bm-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.bm-void { font-weight: 600; }
-.bm-lever, .bm-jp { padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: var(--bm-gold); color: #2a2110; font-weight: 600; font-size: 11px; }
-.bm-jp { background: var(--danger); color: #fff; }
-.bm-wheels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.bm-wheel { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; background: var(--surface-2); }
-.bm-wheel.hit { box-shadow: inset 0 0 0 2px var(--bm-gold); }
-.bm-wheel-name { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+/* The bagua itself: everything in it is placed by per cents of its own box. */
+.bq-bagua { position: relative; width: 100%; max-width: 400px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: rgba(1, 12, 15, .6); }
+.bq-cells { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bq-time-track { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 2; }
+.bq-time { fill: none; stroke: #ffd15c; stroke-width: 2; transition: stroke-dashoffset .5s linear; }
+.bq-rim { fill: var(--gate); opacity: .55; }
+.bq-dir.has .bq-rim, .bq-dir.won .bq-rim { opacity: 1; }
+.bq-cell { fill: var(--gate); opacity: .2; transition: opacity .25s; }
+.bq-dir.has .bq-cell { opacity: .34; }
+.bq-cell.aim { opacity: .5; }
+.bq-dir.has .bq-cell.aim { opacity: .62; }
+.bq-cell.on { opacity: .9; }
+.bq-cell.x2 { opacity: .72; stroke: #ffd15c; stroke-width: 1.4; }
+.bq-cell.x2.hit { opacity: 1; stroke-width: 2.4; }
+.bq-x2-text { fill: #fff3c9; font-size: 6.4px; font-weight: 800; letter-spacing: .02em; paint-order: stroke; stroke: rgba(40, 24, 0, .75); stroke-width: 1.4px; pointer-events: none; }
+.bq-pin { fill: var(--gate); stroke: #fff; stroke-width: 1.5; pointer-events: none; }
+.bq-press { fill: transparent; cursor: pointer; outline: none; touch-action: manipulation; }
+.bq-press:focus-visible { stroke: #fff; stroke-width: 1.6; }
+@media (hover: hover) { .bq-press:hover { fill: rgba(255, 255, 255, .1); } }
 
-/* The eight gates as on the client's table, with the real money on each; a gate a wheel stopped on is outlined, one being set is marked. */
-.bm-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.bm-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px; border-radius: 10px; color: #fff; background: var(--bm-felt); font-weight: 600; font-size: 13px; }
-.bm-box i { width: 18px; height: 18px; border-radius: 50%; background: var(--gate); }
-.bm-box small { font-weight: 500; font-size: 11px; opacity: .85; }
-.bm-box.has { box-shadow: inset 0 0 0 2px var(--gate); }
-.bm-box.has small { opacity: 1; font-weight: 700; color: var(--bm-gold); }
-.bm-box.won { outline: 2px solid #2eb872; outline-offset: -2px; }
-.bm-box.picked::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--bm-gold); }
+.bq-trigrams { position: absolute; inset: 0; pointer-events: none; }
+.bq-trigrams span { position: absolute; inset: 0; display: flex; justify-content: center; }
+.bq-trigrams b { display: flex; flex-direction: column-reverse; justify-content: space-between; width: 6.5%; height: 3.5%; margin-top: 3.6%; opacity: .75; }
+.bq-trigrams i { display: block; height: 22%; background: #04191c; }
+.bq-trigrams i.broken { background: linear-gradient(90deg, #04191c 40%, transparent 40% 60%, #04191c 60%); }
 
-.bm-foot { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; opacity: .85; }
+.bq-orbit { position: absolute; left: 50%; top: 50%; pointer-events: none; transition-property: transform; transition-timing-function: cubic-bezier(.16, .72, .2, 1); will-change: transform; }
+.bq-ball { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.bq-ball.x2 { box-shadow: 0 0 0 2px #ffd15c, 0 0 14px 3px rgba(255, 209, 92, .8); }
 
-/* The road: a round per column, its four wheels top to bottom. */
-.bm-road { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
-.bm-dot { display: inline-flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 8px; background: var(--surface-2); }
-.bm-dot i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--gate); }
-.bm-dot i.x2 { box-shadow: 0 0 0 2px var(--bm-gold); }
-.bm-dot.steered { box-shadow: inset 0 0 0 2px var(--bm-gold); }
-.bm-dot.jp { box-shadow: inset 0 0 0 2px var(--danger); }
-.bm-history { margin-top: 4px; }
+.bq-hub { position: absolute; left: 50%; top: 50%; width: 26%; height: 26%; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none; }
+.bq-taiji { position: absolute; inset: 0; width: 100%; height: 100%; animation: bq-turn 24s linear infinite; }
+.bq-taiji .yang { fill: #e9f1ee; } .bq-taiji .yin { fill: #0b2226; }
+.bq-bagua.moving .bq-taiji { animation-duration: 3s; }
+.bq-hub-text {
+  position: relative; display: grid; place-items: center; width: 60%; height: 60%; border-radius: 50%; line-height: 1;
+  background: rgba(4, 24, 27, .92); color: #fff; box-shadow: 0 0 0 2px #ffd15c;
+}
+.bq-hub-text b { font-size: 26px; font-variant-numeric: tabular-nums; align-self: end; }
+.bq-hub-text b.word { font-size: 15px; align-self: center; grid-row: 1 / 3; }
+.bq-hub-text small { font-size: 11px; color: #a9c3bd; align-self: start; }
+.bq-hub.hot .bq-hub-text { background: #8d1620; }
+@keyframes bq-turn { to { transform: rotate(360deg); } }
 
-.bm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; font-size: 12px; }
-.bm-chip-line { display: inline-flex; align-items: center; }
-.bm-label { padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
-.bm-label.user { background: rgba(46, 184, 114, .16); color: var(--success); }
-.bm-label.vip { background: rgba(217, 165, 32, .2); color: var(--bm-gold); }
-.bm-label.admin, .bm-label.test { background: rgba(127, 127, 127, .18); }
+/* A pop: the light behind, the dragon across, the amount over it. */
+.bq-pop-show { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.bq-burst { position: absolute; inset: -8%; width: 116%; height: 116%; opacity: .55; animation: bq-turn 18s linear infinite; }
+.bq-dragon { position: absolute; left: -34%; top: -12%; width: 168%; animation: bq-fly 7s cubic-bezier(.4, 0, .3, 1) both; }
+.bq-dragon img { width: 100%; display: block; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55)); animation: bq-sway 2.4s ease-in-out infinite alternate; }
+.bq-pop-text { position: relative; display: grid; justify-items: center; gap: 2px; margin-top: 8%; animation: bq-rise .7s var(--expo) both; }
+.bq-pop-text img { width: 78%; }
+.bq-pop-text b { padding: 3px 14px; border-radius: 999px; background: rgba(40, 6, 8, .88); color: #ffd15c; font-size: 22px; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px #ffd15c; }
+@keyframes bq-fly { from { transform: translate(70%, 60%) rotate(-14deg); opacity: 0; } 25% { opacity: 1; } to { transform: translate(0, 18%) rotate(4deg); opacity: 1; } }
+@keyframes bq-sway { from { transform: translateY(-2%) rotate(-1.2deg); } to { transform: translateY(3%) rotate(1.4deg); } }
+@keyframes bq-rise { from { transform: translateY(24px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.bm-lookup { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.bm-lookup .input { max-width: 160px; }
-.bm-looked { display: grid; gap: 8px; }
+.bq-choose { display: grid; gap: 6px; margin-top: 10px; }
+.bq-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.bq-slot { min-width: 0;
+  display: grid; gap: 3px; align-content: center; justify-items: start; min-height: 56px; padding: 6px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(2, 18, 20, .66); color: #eaf5f0; font: inherit; font-size: 13px;
+}
+.bq-slot small { font-size: 12px; color: #a9c3bd; }
+.bq-slot.on { border-color: #ffd15c; box-shadow: 0 0 0 1px #ffd15c; }
+.bq-slot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bq-none { color: #7f9a94; min-height: 22px; display: inline-flex; align-items: center; }
+.bq-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(2, 18, 20, .66); }
+.bq-money-line { display: inline-flex; flex-direction: column; gap: 1px; font-size: 14px; font-variant-numeric: tabular-nums; }
 
-/* The set result: four rows, a wheel each, of the eight colours. */
-.bm-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; background: rgba(217, 165, 32, .12); }
-.bm-pending-gates { display: flex; flex-wrap: wrap; gap: 6px; }
-.bm-pending-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
-.bm-picker { display: grid; gap: 6px; margin-bottom: 10px; }
-.bm-pick-row { display: grid; grid-template-columns: 56px repeat(8, minmax(0, 1fr)); align-items: center; gap: 4px; }
-.bm-pick-wheel { font-size: 11px; font-weight: 700; color: var(--text-muted); }
-.bm-pick { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: pointer; }
-.bm-pick i { width: 16px; height: 16px; border-radius: 50%; background: var(--gate); opacity: .55; }
-.bm-pick:hover:not(:disabled) i { opacity: 1; }
-.bm-pick.on { border-color: var(--gate); box-shadow: inset 0 0 0 2px var(--gate); }
-.bm-pick.on i { opacity: 1; }
-.bm-pick:disabled { cursor: not-allowed; opacity: .45; }
-.bm-preview { display: flex; flex-direction: column; gap: 4px; min-height: 44px; margin-bottom: 10px; font-size: 13px; }
-.bm-buttons { display: flex; gap: 8px; margin-bottom: 10px; }
-.bm-go { width: 100%; margin-top: 10px; }
+/* ---------- the set result, the jackpot ---------- */
+.bq-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 12px; background: rgba(217, 165, 32, .14); }
+.bq-pending-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.bq-preview { display: grid; gap: 4px; align-content: start; min-height: 62px; margin-bottom: 10px; font-size: 13px; }
+.bq-range { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.bq-range b { font-size: 17px; }
+.bq-buttons { display: flex; gap: 8px; margin-top: 10px; }
+.bq-go { flex: 1; }
+.bq-pot { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.bq-pot b { font-size: 24px; color: var(--bq-gold); font-variant-numeric: tabular-nums; }
+.bq-pop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.bq-pop-gate { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 54px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.bq-pop-gate small { font-size: 12px; }
+.bq-pop-gate.on { border-color: var(--gate); box-shadow: inset 0 0 0 2px var(--gate); font-weight: 700; }
+.bq-pop-gate:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bq-pop-ask { display: grid; gap: 8px; margin-top: 10px; }
+.bq-asks { display: grid; gap: 6px; margin-top: 12px; }
+.bq-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.bq-ask.s2 { box-shadow: inset 0 0 0 1px var(--bq-gold); }
+.bq-ask.s3 { color: var(--text-muted); }
 
-/* The jackpot: its pot, a pop on each gate, its newest asks. */
-.bm-pot { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-.bm-pot b { font-size: 22px; color: var(--bm-gold); font-variant-numeric: tabular-nums; }
-.bm-pop { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
-.bm-asks { display: grid; gap: 6px; }
-.bm-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
-.bm-ask.s2 { box-shadow: inset 0 0 0 1px var(--bm-gold); }
-.bm-ask.s3 { opacity: .7; }
+/* ---------- the people, the road ---------- */
+.bq-list { list-style: none; margin: 0; padding: 0; }
+.bq-list li { border-top: 1px solid var(--border-soft); }
+.bq-list li:first-child { border-top: 0; }
+.bq-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.bq-who small { width: 100%; color: var(--text-muted); font-size: 12px; }
+.bq-label { padding: 1px 6px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.bq-label.user { background: rgba(var(--l-user-rgb), .14); color: var(--l-user); }
+.bq-label.vip { background: rgba(217, 165, 32, .2); color: var(--bq-gold); }
+.bq-label.test { background: rgba(var(--l-test-rgb), .14); color: var(--l-test); }
+.bq-bets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bq-bets span { display: inline-flex; align-items: center; gap: 4px; }
+.bq-bets.big { margin-top: 12px; }
+.bq-bettors li { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 1.2fr); gap: 6px 12px; padding: 10px 0; align-items: center; }
+.bq-nums { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 10px; margin: 0; }
+.bq-nums dt { color: var(--text-muted); font-size: 12px; }
+.bq-nums dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.bq-road { display: flex; flex-wrap: wrap; gap: 4px; }
+.bq-col { display: grid; gap: 3px; padding: 4px; border-radius: 8px; background: var(--surface-2); }
+.bq-col i { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--gate); }
+.bq-col i.x2 { box-shadow: 0 0 0 2px var(--bq-gold); }
+.bq-col.steered { box-shadow: inset 0 0 0 1.5px var(--bq-gold); }
+.bq-col.jp { box-shadow: inset 0 0 0 2px var(--danger); }
+.bq-lookup { display: flex; gap: 8px; margin: 12px 0 6px; }
+.bq-lookup .input { flex: 1; min-width: 0; }
+.bq-rounds { margin-bottom: 8px; }
+.bq-rounds button { display: grid; grid-template-columns: minmax(84px, 1fr) auto minmax(0, 1.5fr); gap: 4px 14px; align-items: center; width: 100%; min-height: 52px; padding: 7px 4px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bq-rounds button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .bq-rounds button:hover { background: var(--surface-2); } }
+.bq-round-no { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.bq-round-money { display: grid; justify-items: end; font-variant-numeric: tabular-nums; font-size: 14px; }
+.bq-round-money small { color: var(--text-muted); font-size: 12px; text-align: right; }
+
+/* ---------- a round opened, the bar on a phone ---------- */
+.bq-drawer-back { position: fixed; inset: 0; z-index: 55; display: flex; justify-content: flex-end; background: rgba(6, 12, 20, .5); }
+.bq-drawer {
+  width: min(520px, 100%); height: 100%; overflow-y: auto; padding: 18px; background: var(--surface); box-shadow: var(--shadow-2);
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  animation: bq-in .28s var(--expo) both; overscroll-behavior: contain;
+}
+.bq-drawer header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.bq-drawer h3 { margin: 0; font-size: 18px; }
+.bq-drawer h4 { margin: 18px 0 4px; font-size: 14px; }
+.bq-drawer-result { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.bq-drawer .bq-soft { color: var(--text-muted); }
+@keyframes bq-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.bq-bar { display: none; }
+
+@media (max-width: 1240px) { .bq-below { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .bq-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* A phone: the bagua on top, the gates two by four under it, the choice held at the foot of the screen. */
+@media (max-width: 700px) {
+  .bq-stage { padding: 12px 10px; }
+  .bq-totals { margin-left: 0; width: 100%; }
+  .bq-dragon { left: 0; top: 0; width: 100%; }
+  .bq-field { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "c c" "g0 g1" "g2 g3" "g4 g5" "g6 g7"; gap: 8px; }
+  .bq-bagua { max-width: 340px; margin: 12px auto 6px; }
+  .bq-gate.at0, .bq-gate.at4 { justify-self: stretch; width: auto; }
+  .bq-slots { gap: 4px; }
+  .bq-slot { padding: 6px; }
+  .bq-slot .bq-gem { gap: 3px; font-size: 12px; }
+  .bq-bettors li { grid-template-columns: minmax(0, 1fr); }
+  .bq-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bq-rounds button { grid-template-columns: minmax(0, 1fr) auto; }
+  .bq-round-money { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+  .bq-drawer-back { align-items: flex-end; }
+  .bq-drawer { height: auto; max-height: 88dvh; border-radius: 18px 18px 0 0; padding-top: 18px; }
+  @keyframes bq-in { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .bq-bar {
+    position: sticky; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; align-items: center; gap: 10px; margin-top: 14px;
+    padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--elevated); box-shadow: var(--shadow-2);
+  }
+  .bq-bar-gems { display: flex; gap: 4px; }
+  .bq-hole { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed var(--text-faint); }
+  .bq-bar-net { display: grid; flex: 1; font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bq-page *, .bq-page *::before, .bq-page *::after { animation: none !important; transition: none !important; }
+}
