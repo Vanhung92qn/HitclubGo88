@@ -229,7 +229,9 @@ tắt** và không có vòng thử lại nào (khác Keno — client này không
   lịch sử cược đảo `created` thành `DD-MM-YYYY` bằng `convertDateFormat` (TCC:32).
 - Ngày gửi lên (`date` của `result` và `bet`): `"YYYY-M-D"` (NGC:324), `"YYYY-M-DD"` (PKQ:38, PKC:39) hay `"YYYY-M-DD"` từ bộ chọn
   (`ChonNgayKetQuaBtnNumberGame.ts:24`) ⇒ **server nhận tháng và ngày 1–2 chữ số**.
-- `ball.time` (giây còn lại của phân đoạn) **làm tròn lên** [ĐỊNH NGHĨA]: client chỉ có thể tưởng còn ít giờ hơn server.
+- `ball.time` (giây còn lại của phân đoạn) **làm tròn xuống, sàn 1** [ĐỊNH NGHĨA, sửa 2026-12-27]: client đếm ngược tại chỗ từ số
+  này, nên làm tròn xuống thì đồng hồ của nó về 0 **trước** giờ đóng thật — người chơi không bấm cược vào khoảng đã đóng rồi bị từ
+  chối. (Bản trước ghi "làm tròn lên", ngược với chính lý do đi kèm.) Dù sao tiền vẫn do đồng hồ DB quyết (mục 5.2).
 
 ## 3. Bàn, ván và phân đoạn
 
@@ -421,7 +423,7 @@ Lúc một phân đoạn đang cược:
 - `data.id` = **mã bàn** (NGC:760 `getTableEnumIdByID(t.data.id)`), `data.time` chỉ dùng ở nhánh `status: 200`.
 - `round.id` ≤ 2^53 − 1; client hiện nguyên ở nhãn số ván (TNU:389). `round.name` = số thứ tự ván của bàn [ĐỊNH NGHĨA], client chép,
   không hiện.
-- `ball.time` = **giây còn lại** của phân đoạn, làm tròn lên, **luôn ≥ 1**.
+- `ball.time` = **giây còn lại** của phân đoạn, **làm tròn xuống, nhưng luôn ≥ 1** (mục 2.4).
 - `prev_number` = số bóng vừa ra (0 ở phân đoạn 1). `ouvalue` là chuỗi.
 - Tỉ lệ: số (client gọi `Number(...)` và gán thẳng vào `cc.Label.string` — số cũng được) [ĐỊNH NGHĨA: gửi **số**, 2 chữ số lẻ].
 - `is_playing`, `accept_bet`, `startat`, `endat`, `odds.id`, `odds.ball_id`, `odds.round_id`, `round.table_id`: client chép, không

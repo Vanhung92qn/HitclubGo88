@@ -22,6 +22,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// and (Live L4a) <c>configLivestream</c>, the Live socket; and (the C5 tables' C7a) <c>c5Config</c>, their eight bundles' entries; and (the C5
 /// tables' C7b) <c>configLobby</c> is no longer empty at the clients' configNames: each client's own lobby with the tables' tiles; and (Volta
 /// V6) <c>voltaConfig</c>, two of Volta's URLs; and (Lô Đề MD5) <c>lodeConfig</c>, Siêu Tốc MD5's two; and (Keno 2415) <c>urlKeno</c> and <c>kenoSocket</c>;
+/// and (Number Game 609) <c>numbergame</c>, its two;
 /// and (the real-like lobby, docs/cong/THIET-KE-SANH-DOI-B.md) <c>configLobby</c> is the real site's lobby, with <c>themeConfig</c>,
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
 /// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
@@ -242,6 +243,16 @@ internal static class SimmsJsonProfile
             // server_vg.keno (the PlayWeb button's page) is sent. DeployConsistencyTests holds both to the game host's routes.
             ["urlKeno"] = origin.Https(KenoRest),
             ["kenoSocket"] = origin.Wss(KenoSocket),
+            // Number Game 609 (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §2.1): one object, both keys ALWAYS sent — the client joins its path
+            // names straight after api, with no "/" before them (NGC:298-302), and opens socket with no token in the URL (NGC:299, 504).
+            // Both clients default these to "" (Go88 GCM:241-242, Hitclub GCM:226-227) and `new WebSocket("")` throws, so neither may be
+            // left out. NOT sent: broadCastNumbergame (one line in it hangs the tab, defect N3) and server_vg.number_game.url (the PlayWeb
+            // button puts the login's token in a URL, defect N2). DeployConsistencyTests holds both to the game host's routes.
+            ["numbergame"] = new JsonObject
+            {
+                ["api"] = origin.Https(NumberGameRest),
+                ["socket"] = origin.Wss(NumberGameSocket),
+            },
         };
         // The lobby's banners (docs/cong/THIET-KE-SANH-DOI-B.md §3): the admin's (V530, V831), or while none is on the real sites', each
         // image served by this api. At a configName no client of ours asks, none: the client then shows none (its packed banner has no action).
@@ -306,6 +317,12 @@ internal static class SimmsJsonProfile
 
     /// <summary>Keno 2415's socket on the game host (KenoTwentyOfEightyRoutes.Socket): no dialect's, a socket of its own (§5).</summary>
     private const string KenoSocket = "/ws/keno";
+
+    /// <summary>Number Game 609's REST root on the game host (NumberGameRoutes.Rest), with the "/" the client joins its paths after.</summary>
+    private const string NumberGameRest = "/numbergame/";
+
+    /// <summary>Number Game 609's socket on the game host (NumberGameRoutes.Socket): no dialect's, a socket of its own (§5).</summary>
+    private const string NumberGameSocket = "/ws/numbergame";
 
     /// <summary>The bundle's default of a field nothing of ours decides (C5Config, XD:7097-7098): no bundle reads limitSessionIdle.</summary>
     private const int LimitSessionIdle = 5;

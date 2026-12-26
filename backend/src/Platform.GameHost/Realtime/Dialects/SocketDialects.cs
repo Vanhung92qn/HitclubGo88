@@ -15,6 +15,8 @@ using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.LoDe.Md5;
 using Games.LoDe.Md5;
+using Games.NumberGame;
+using Platform.GameHost.Games.NumberGame;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Live.Money;
@@ -108,6 +110,7 @@ internal static class SocketDialects
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
+                NumberGameGame.GameId => services.AddNumberGame(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -333,7 +336,8 @@ internal static class SocketDialects
                 provider.GetService<KenoTwentyOfEightyChat>(),
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
-                provider.GetService<LoDeMd5Chat>()))
+                provider.GetService<LoDeMd5Chat>(),
+                provider.GetService<NumberGameChat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

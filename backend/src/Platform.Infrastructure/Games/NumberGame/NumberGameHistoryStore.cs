@@ -39,6 +39,21 @@ public sealed record NumberGamePlayerBet(
 }
 
 /// <summary>
+/// One bet as the chat's ticket board shows it (contract §6): who placed it, at which table, the gate as the CLIENT wrote it — part [1]
+/// of the line the client sent with the bet — and the coins. A ticket tells a bet made, never what became of it.
+/// </summary>
+public sealed record NumberGameTicket(long BetId, string PlayerName, short TableId, string GateLabel, long Amount, DateTimeOffset PlacedAt)
+{
+    /// <summary>The gate's label the client wrote, read out of its own line (<c>"[0] @ 1.91;Tài;Number Wheel;Turbo Number Game"</c>).</summary>
+    public static string LabelOf(string note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var parts = note.Split(';');
+        return parts.Length > 1 ? parts[1] : string.Empty;
+    }
+}
+
+/// <summary>
 /// What Number Game 609's REST reads (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §4): finished rounds of a table on a day, the balls of one
 /// round, and a player's bets at a table on a day. Reads only; the money is the round store's.
 /// </summary>
@@ -201,6 +216,41 @@ public sealed class NumberGameHistoryStore(NpgsqlDataSource dataSource)
 
         var pool = NumberGamePool.After(NumberGameBoard.Of(NumberGameTable.ById(tableId).Variant), balls);
         return NumberGameRules.ReturnOf(new NumberGamePlacedBet(0, bet, segment, amount, rate), pool);
+    }
+
+    /// <summary>
+    /// The game's newest <paramref name="count"/> bets, oldest first, each under its player's display name: the tickets a page that opens
+    /// the chat is told (§6). Every bet placed, whatever became of its window.
+    /// </summary>
+    public async Task<IReadOnlyList<NumberGameTicket>> ReadRecentTicketsAsync(int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT b.id, p.display_name, r.table_id, b.bet_desc, b.amount, b.placed_at
+              FROM game.number_game_bet AS b
+              JOIN game.number_game_round AS r ON r.id = b.round_id
+              JOIN identity.player AS p ON p.id = b.player_id
+             ORDER BY b.id DESC
+             LIMIT $1
+            """,
+            QuickStatement);
+        command.Parameters.Add(Integer(count));
+        var tickets = new List<NumberGameTicket>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tickets.Add(new NumberGameTicket(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetInt16(2),
+                NumberGameTicket.LabelOf(reader.GetString(3)),
+                reader.GetInt64(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        tickets.Reverse();
+        return tickets;
     }
 
     private static IReadOnlyList<int> Balls(NpgsqlDataReader reader, int at) =>

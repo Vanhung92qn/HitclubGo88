@@ -152,7 +152,7 @@ internal sealed partial class NumberGameSocket(WebSocket socket, TimeProvider ti
         }
     }
 
-    private async Task<JsonObject?> AnsweredAsync(Answer answer, ReadOnlyMemory<byte> text, CancellationToken stop)
+    private static async Task<JsonObject?> AnsweredAsync(Answer answer, ReadOnlyMemory<byte> text, CancellationToken stop)
     {
         string command;
         JsonElement body;

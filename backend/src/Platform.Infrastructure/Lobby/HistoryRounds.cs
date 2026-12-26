@@ -900,7 +900,10 @@ internal static class HistoryRounds
             connection,
             transaction,
             $"""
-            SELECT r.id, r.game_id, r.counter, sum(p.stake)::bigint, r.status = 4
+            SELECT r.id, r.game_id, r.counter, sum(p.stake)::bigint, r.status = 4,
+                   (SELECT string_agg(b.ball::text, '-' ORDER BY b.segment)
+                      FROM game.number_game_segment AS b
+                     WHERE b.round_id = r.id AND b.status = 3)
               FROM game.number_game_round AS r
               JOIN game.number_game_segment AS s ON s.round_id = r.id
               JOIN game.number_game_round_player AS p ON p.segment_id = s.id AND p.player_id = $2
@@ -913,10 +916,14 @@ internal static class HistoryRounds
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             var number = Number(reader.GetInt64(2));
+            var voided = reader.GetBoolean(4);
+            // The three balls as the client writes them, "40-60-10": only a settled window's ball may go out (contract §3.4), and a voided
+            // round drew none. The all-games cell shows this text (vgnb_1002 is in allowShowGameYourBet, T607/RMCGameYourBetOK.ts:16).
+            var balls = voided || reader.IsDBNull(5) ? null : reader.GetString(5);
             rounds.Add(new PlayedRound(
-                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), null, 0)
+                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), balls, 0)
             {
-                End = reader.GetBoolean(4) ? HistoryEnd.Voided : HistoryEnd.Settled,
+                End = voided ? HistoryEnd.Voided : HistoryEnd.Settled,
             });
         }
 
@@ -1131,6 +1138,7 @@ internal static class HistoryWords
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
+        609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         _ => "Game bài",
     };
 

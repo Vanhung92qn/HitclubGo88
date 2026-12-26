@@ -106,14 +106,13 @@ internal static class NumberGameBodies
     public static JsonObject Frame(string name, JsonNode body) => new() { [name] = body };
 
     /// <summary>The <c>odds</c> frame of a window taking bets (§5.1).</summary>
-    /// <param name="secondsLeft">Whole seconds to the window's close, rounded UP and never below 1.</param>
+    /// <param name="secondsLeft">Whole seconds to the window's close, rounded DOWN and never below 1 (§2.4).</param>
     public static JsonObject Odds(NumberGameRoundState state, NumberGameSegmentRecord window, int secondsLeft, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(window);
         var table = state.Round.Table;
         var pool = state.Pool;
-        var previous = pool.PreviousBall ?? 0;
         var rates = new JsonObject
         {
             ["id"] = window.Id,
@@ -126,7 +125,7 @@ internal static class NumberGameBodies
         }
 
         rates["ouvalue"] = NumberGameBoard.Of(table.Variant).OverUnderLine;
-        rates["prev_number"] = previous;
+        rates["prev_number"] = pool.PreviousBall;
 
         return Frame("odds", new JsonObject
         {

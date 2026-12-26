@@ -106,6 +106,9 @@ public sealed record NumberGameTable(short TableId, string Name, NumberGameVaria
         All.FirstOrDefault(table => table.TableId == tableId)
         ?? throw new ArgumentOutOfRangeException(nameof(tableId), tableId, "Not a table of Number Game 609.");
 
+    /// <summary>The table of that id, or null: what a wire that may name anything asks with.</summary>
+    public static NumberGameTable? Find(long tableId) => All.FirstOrDefault(table => table.TableId == tableId);
+
     /// <summary>The table of that name, spelled exactly as the portal sends it.</summary>
     public static bool TryByName(string? name, out NumberGameTable table)
     {
