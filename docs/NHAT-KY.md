@@ -13,6 +13,16 @@ Mục mới nhất ở trên cùng.
 - **Chưa vá**: trang livestream chưa chặn người ngoài đẩy ván vào thẻ 1310, 1311. Bản vá soạn sáng 26/12 không còn khớp mã bên Sunwin; bên đó trình chủ.
 - **Phỏm**: chủ chốt luật theo ảnh trang 1; server đã đúng, ảnh trang 2 sửa hai số trong client gói Y.
 
+## 2026-12-26 — Gói Y thêm ba vá chủ duyệt, chưa build (chat 04)
+
+- **Việc** (cả hai cổng): U-1, địa chỉ mà cấu hình không có thì client không gửi yêu cầu (vào sảnh từng gọi `GET /undefined`); L6 và K7, vé của kỳ huỷ ở Lô Đề Nhanh 2303, Lô Đề 302 và
+  Keno 2415 ghi "Hoàn tiền" với số tiền trả lại; ảnh luật Phỏm trang 2 sửa hai số (Ù tròn X10, Ù khan X5). Gói Y giờ là mười hai vá: `docs/cong/go88/VA-CLIENT.md`, mục "Gói Y".
+- **Chủ chốt**: hũ Tài Xỉu ở sảnh và màn nổ hũ Kim Cương giữ như bản gốc.
+- **Thứ tự phát hành**: server chỉ đổi Keno sang `status` `"4"` SAU khi client gói Y lên; đổi trước thì client cũ giữ chữ của ô vẽ lần trước, vé hoàn có thể hiện "THẮNG".
+- **Kiểm**: cùng kịch bản trên bản đang phát hành (ra đúng các lỗi cũ) và trên Preview đã vá, hai cổng cùng số. Vé hoàn là dòng giả đẩy vào màn thật; chưa có kỳ huỷ thật nào.
+- **Cạm bẫy**: một bài đối chứng ra 0 hàng mà vẫn exit 0; phải chạy lại mới tính, vì "không thấy gì" không phải là đối chứng.
+- **Còn mở, chờ chủ**: các nút tự xoá lịch sử vẫn hiện dù server chưa có chức năng; nút "Kết quả" của vé hoàn 2303 bấm không có gì; Hitclub ghi ": 1" thay cho "Trang: 1" ở lịch sử cược.
+
 ## 2026-12-26 — Gói Y: chín vá client đã commit ở hai cổng, chưa build (chat 04)
 
 - **Việc**: gom mọi mục còn ghi "chờ gói" trong tài liệu. Phần lớn đã có trong client đang chạy nên gạch khỏi `VA-CLIENT.md` và các `HOP-DONG-*.md`. Còn lại là lỗi nhỏ, vá luôn:
