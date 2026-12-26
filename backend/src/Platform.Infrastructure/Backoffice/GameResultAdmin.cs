@@ -1,5 +1,7 @@
 using System.Data;
 using System.Net;
+using System.Text.Json.Nodes;
+using Games.TaiXiu;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -66,6 +68,71 @@ public sealed class GameResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = on });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// The page's whole board in one read, so that no two of its parts are of two rounds: <see cref="TableAsync"/>'s document and, beside it,
+    /// game.taixiu_admin_board (V970) — <c>now</c>, <c>live</c> (each gate's real money and the rest apart; <c>house</c>: what the house
+    /// keeps of the real stakes on each side's win if the betting stopped now, <see cref="RealMoney"/>, null once it has stopped) and
+    /// <c>last</c>, the last round ended.
+    /// </summary>
+    public async Task<string> BoardAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT (game.taixiu_admin_table($1)
+                    || jsonb_build_object('jackpot', jsonb_build_object('on', $2) || coalesce(game.taixiu_admin_jackpot($1), '{}'::jsonb))
+                    || game.taixiu_admin_board($1))::text
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = JackpotSwitch.Read(configuration, gameId).On });
+        var board = JsonNode.Parse(await JsonAsync(command, $"game.taixiu_admin_board({gameId})", cancellationToken).ConfigureAwait(false))!.AsObject();
+        if (board["live"] is JsonObject live)
+        {
+            live["house"] = HouseKeeps(live);
+            live.Remove("bets");
+        }
+
+        return board.ToJsonString();
+    }
+
+    /// <summary>The settled rounds since <paramref name="since"/>, the start of the business day (CLAUDE.md rule 14), and the newest hundred ended.</summary>
+    public async Task<string> DayAsync(short gameId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT game.taixiu_admin_day($1, $2)::text");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        return await JsonAsync(command, $"game.taixiu_admin_day({gameId})", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>One round whole, by its session; null when the game has none of that number.</summary>
+    public async Task<string?> RoundAsync(short gameId, long sid, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT game.taixiu_admin_round($1, $2)::text");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = sid });
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    private static async Task<string> JsonAsync(NpgsqlCommand command, string read, CancellationToken cancellationToken) =>
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string
+        ?? throw new InvalidOperationException($"{read} answered nothing: it builds an object for every game.");
+
+    private static JsonObject? HouseKeeps(JsonObject live)
+    {
+        if (live["status"]!.GetValue<int>() != 1)
+        {
+            return null;
+        }
+
+        var staked = live["gates"]!.AsArray().ToDictionary(
+            gate => (Side)gate!["side"]!.GetValue<int>(),
+            gate => gate!["realStake"]!.GetValue<long>() + gate["crowdStake"]!.GetValue<long>());
+        var bets = live["bets"]!.AsArray()
+            .Select(b => new StandingBet(b!["player"]!.GetValue<long>(), (Side)b["side"]!.GetValue<int>(), b["amount"]!.GetValue<long>(), b["later"]!.GetValue<long>()))
+            .ToList();
+        var (tai, xiu) = RealMoney.HouseKeeps(staked[Side.Tai], staked[Side.Xiu], bets, live["rakeBp"]!.GetValue<int>());
+        return new JsonObject { ["tai"] = tai, ["xiu"] = xiu };
     }
 
     /// <summary>Sets (or replaces) the dice the game's next close is forced to, unless a real player holds a position now.</summary>

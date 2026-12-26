@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
 using Games.BatMon;
+using Games.TaiXiu.Classic;
 using Games.TamHoa;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
@@ -28,6 +29,9 @@ public static class AdminGameEndpoints
     public const string SwitchPath = "/api/admin/games/{id:int}/switch";
     public const string ResultPath = "/api/admin/games/{id:int}/result";
     public const string TablePath = "/api/admin/games/{id:int}/table";
+    public const string TaiXiuBoardPath = "/api/admin/games/{id:int}/taixiu-board";
+    public const string TaiXiuDayPath = "/api/admin/games/{id:int}/taixiu-day";
+    public const string TaiXiuRoundPath = "/api/admin/games/{id:int}/taixiu-round/{sid:long}";
     public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
     public const string BauCuaResultPath = "/api/admin/games/{id:int}/baucua-result";
     public const string BauCuaTablePath = "/api/admin/games/{id:int}/baucua-table";
@@ -73,7 +77,7 @@ public static class AdminGameEndpoints
         return app;
     }
 
-    /// <summary>Tài Xỉu's set result and live table (gid 100, and the portals' Tài Xỉu MD5, 2100).</summary>
+    /// <summary>Tài Xỉu's set result and live table (gid 100, and the portals' Tài Xỉu MD5, 2100); Tài Xỉu 100's board, day and rounds (V970).</summary>
     public static WebApplication MapAdminTaiXiuEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -82,6 +86,9 @@ public static class AdminGameEndpoints
         app.MapPost(ResultPath, SetResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(ResultPath, ClearResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(TablePath, GetTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TaiXiuBoardPath, GetTaiXiuBoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TaiXiuDayPath, GetTaiXiuDayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TaiXiuRoundPath, GetTaiXiuRoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -230,6 +237,32 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await results.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> GetTaiXiuBoardAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct) =>
+        await TaiXiuReadAsync(id, http, auth, async () => await results.BoardAsync(TaiXiuClassicGame.GameId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
+    private static async Task<IResult> GetTaiXiuDayAsync(
+        int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, BusinessCalendar calendar, TimeProvider time, CancellationToken ct) =>
+        await TaiXiuReadAsync(
+            id, http, auth,
+            async () => await results.DayAsync(TaiXiuClassicGame.GameId, calendar.StartOf(AdminDays.Today(calendar, time)), ct).ConfigureAwait(false),
+            ct).ConfigureAwait(false);
+
+    private static async Task<IResult> GetTaiXiuRoundAsync(
+        int id, long sid, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct) =>
+        await TaiXiuReadAsync(id, http, auth, () => results.RoundAsync(TaiXiuClassicGame.GameId, sid, ct), ct).ConfigureAwait(false);
+
+    /// <summary>A read of Tài Xỉu 100's page: a session, that game alone; what is not there is 404.</summary>
+    private static async Task<IResult> TaiXiuReadAsync(int id, HttpContext http, BackofficeAuth auth, Func<Task<string?>> read, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var json = id == TaiXiuClassicGame.GameId ? await read().ConfigureAwait(false) : null;
+        return json is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(json, "application/json");
     }
 
     private static async Task<IResult> GetResultAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct)

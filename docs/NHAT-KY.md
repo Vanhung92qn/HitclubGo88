@@ -9,6 +9,14 @@ Mục mới nhất ở trên cùng.
 - **Tệp**: `tools/faq-images/xocdia.json`, `render.mjs`, `template.html`, `SimmsJsonRest.Faq.cs` (một mục giờ nhận nhiều trang), `XocDiaRulesImageTests.cs`.
 - **Cạm bẫy**: sửa `render.mjs` hay `template.html` là khoá của MỌI bộ ảnh đổi. Chat nào gộp sau phải chạy lại `node tools/faq-images/render.mjs` rồi commit khoá. Sáu ảnh cũ giữ đúng từng byte.
 - **Kiểm**: `GenerationBFaqTests`, `FaqImagesTests`, ba bài số của từng bộ ảnh.
+## 2026-12-26 — Trang chỉnh cầu Tài Xỉu làm lại (chat 07, gói 3)
+
+- **Việc**: sân khấu có đĩa, bát và ba xúc xắc của client, vòng đếm ngược; hai cửa hiện tiền thật, tiền ảo, số người, nhà cái lời lỗ nếu ra cửa đó. Đặt kết quả hai chạm;
+  nổ hũ có bước xác nhận; cầu to, cầu hạt; người cược ván này và ván vừa xong; hôm nay; 100 ván gần nhất, bấm vào xem trọn một ván.
+- **Tệp**: `GameResult.tsx`, `gameresult.css`, `taixiuParts.tsx`, ảnh ở `web/public/taixiu/` (nguồn: `SOURCES.md` cùng thư mục), `GameResultAdmin.cs`, `RealMoney.cs`, V970.
+- **Không đổi** nghiệp vụ, không chạm tiền: V970 chỉ có ba hàm đọc. Endpoint cũ giữ nguyên.
+- **Cạm bẫy**: số "nhà cái nếu ra cửa này" phải theo thứ tự đặt cược (cân cửa hoàn phần cược sau cùng trước), nên máy chủ trả tiền đứng sau từng cược rồi C# tính, không cộng trừ tổng.
+- Kiểm: `RealMoneyTests`, `TaiXiuJackpotTests` (bài đọc bảng admin, PostgreSQL thật), `AdminDefinerTests`, `TaiXiuBoardEndpointTests`, `LiveMigrationTests`; ảnh chụp 390×844 và 1440×900.
 
 ## 2026-12-26 — Ô sảnh Xóc Đĩa hiện Hũ Phụng và cầu phòng Phụng (chat 08, gói 2)
 

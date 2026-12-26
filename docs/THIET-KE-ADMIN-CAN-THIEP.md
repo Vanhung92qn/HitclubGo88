@@ -40,6 +40,12 @@ Vì **quyết lúc chốt** (sau khi có cược), lever **nhìn được tiền
 ### 2.2 Tài Xỉu là game cân cửa
 Tài Xỉu cân cửa (`Games.TaiXiu/RoundRules.cs:39-49`): phế `= ⌊matched × bp⌋`, `matched = min(Tài,Xỉu)` — **không phụ thuộc xúc xắc**. Nhà cái luôn ăn đúng phế dù ra gì; kết quả chỉ **chuyển tiền giữa hai bên người chơi**. ⇒ "nhà cái thắng %" vô nghĩa; lever Tài Xỉu là **chọn bên thắng**. Vì thế **`auto thua` ở Tài Xỉu = cho bên NHẸ tiền thắng** (bên nặng — thường là người cược to — thua).
 
+**Trang "Chỉnh cầu → Tài Xỉu"** (`GameResult.tsx`, `gameresult.css`; phần chung với trang MD5: `taixiuParts.tsx`): mỗi cửa có tiền thật, tiền ảo,
+số người và số "nhà cái nếu ra cửa này". Số đó **không** luôn bằng phế: tiền thật thắng ăn tiền của bot và đám đông, nên tính trên riêng tiền thật,
+theo đúng luật cân cửa của game (`Games.TaiXiu/RealMoney.cs`: phần cược sau cùng của bên nặng được hoàn trước). Đọc qua ba hàm chỉ-đọc của V970
+(`game.taixiu_admin_board`, `…_day`, `…_round`) ở `GET /api/admin/games/100/taixiu-board`, `/taixiu-day`, `/taixiu-round/{sid}`; ván chưa khoá thì
+không có xúc xắc để đọc. Lever và nút nổ hũ vẫn là các endpoint cũ.
+
 **Tài Xỉu MD5 (2100) KHÔNG cân cửa:** nhà cái trả ⌊cược × 1,98⌋ gồm vốn từ quỹ của game, không phế (chủ chốt 14/12). Hai lever dùng lại
 đúng endpoint của Tài Xỉu (`/api/admin/games/2100/result`, `…/auto-lose`), áp lúc chốt lên xúc xắc rút lúc mở ⇒ md5 lệch `rs`; chủ chấp
 nhận (14/12). Auto thua: bên người chơi thật cược NẶNG hơn thua (`TaiXiuMd5RoundStore.cs:532`); không có người thật thì như Tài Xỉu. Trang:
