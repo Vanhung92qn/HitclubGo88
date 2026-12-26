@@ -832,6 +832,10 @@ Một nhiệm vụ (initItem, ItemData.ts:53-127):
   Ván huỷ-hoàn và ván đang chơi không tính; nổ hũ không phải ván.
 - Tiền cược: bàn bài = mức bàn; lượt quay slot = tiền cược của chính lượt đó (`game.slot_spin.total_bet`; lượt miễn phí = 0 — sổ cái gộp
   cược và thắng của một lượt thành một bút toán ròng); game khác = khoản rời ví trong ván. Thắng = ròng > 0.
+- 🔴 Tiền cược là phần THẬT SỰ ĐƯỢC CHƠI: phần quay lại ngay trong ván (cân cửa Tài Xỉu — `round_player.refund`) bị trừ, đúng như cột "Cược"
+  của lịch sử mọi game (§4.9). Ván được hoàn trọn vẫn là MỘT VÁN đã chơi (nhiệm vụ đếm số ván vẫn +1) nhưng cộng 0 vào nhiệm vụ đếm tiền
+  cược: đặt một mình rồi được trả lại nguyên thì không được lấy thưởng của quỹ khuyến mãi (lead chốt 27/12; phiếu 06 gói 1b, V840 nới `ck_quest_round_stake`
+  xuống 0). Hàng ghi trước V840 (24–27/12) vẫn giữ số cũ; không viết lại.
 - Ngày của ván = ngày nghiệp vụ (Asia/Ho_Chi_Minh) lúc ván KẾT THÚC (giao dịch sổ cái cuối cùng của ván), không phải lúc người thua cử động
   lần cuối (là lúc đặt). Nhiệm vụ ngày đếm ván của hôm nay, mất lúc 00:00 dù chưa nhận (Q4); nhiệm vụ chung đếm từ ngày C3b chạy.
 - Ván được ghi vào `lobby.quest_round` mỗi lần `list` / `count` / `reward`: quét từ lần quét trước lùi 1 giờ (ván còn chơi lúc đó được bắt ở

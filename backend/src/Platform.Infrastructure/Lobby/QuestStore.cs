@@ -77,7 +77,8 @@ public abstract record QuestClaimOutcome
 ///   hour (<see cref="LookBack"/>: a round in play then is met again once it has ended), are read from the ledger by the lobby's history
 ///   reader (<see cref="GameHistory.ReadEndedRoundsAsync"/>) and written to lobby.quest_round, once each (its primary key). A player never read
 ///   is read from the first business day of the catalog: a standing quest counts from the day the quests came, never before. No money here.</item>
-/// <item>Progress: rounds, their stake or the rounds won (a positive net), of the quest's games, on the business day (Asia/Ho_Chi_Minh, through
+/// <item>Progress: rounds, their stake (what was played of it: a round whose stake came back inside it, Tài Xỉu's balancing, is a round played
+///   that staked nothing — the lead, 2026-12-27) or the rounds won (a positive net), of the quest's games, on the business day (Asia/Ho_Chi_Minh, through
 ///   <see cref="BusinessCalendar"/>) of each round's END for a daily quest, all of them for a standing one.</item>
 /// <item>A claim: ONE ledger transaction — a <see cref="TransactionKind.Transfer"/> of the reward from <see cref="AccountKind.PromoBudget"/>
 ///   into the player's main account, keyed <c>quest:&lt;player&gt;:&lt;code&gt;:&lt;period&gt;</c> (the business day "yyyy-MM-dd" of a daily
@@ -105,7 +106,8 @@ public sealed partial class QuestStore(
     private static readonly TimeSpan[] Pauses = [TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(1)];
 
     // A quest's progress for the player ($1) in its period: a daily quest's rounds that ended in [$2, $3), a standing one's every round. Rounds
-    // (1), their stake (2) or the rounds won (3), of its games (NULL: every game), a card table's (reference kinds 3, 9) only when it says so.
+    // (1), their stake (2: what was PLAYED of it — a refund inside the round off, GameHistory's EndedRound.Stake) or the rounds won (3), of its
+    // games (NULL: every game), a card table's (reference kinds 3, 9) only when it says so.
     // From ix_quest_round_ended alone. Joined LATERAL to lobby.quest AS q.
     private static readonly string ProgressSql = $"""
         SELECT CASE q.measure
