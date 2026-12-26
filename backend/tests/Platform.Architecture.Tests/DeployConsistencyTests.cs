@@ -323,21 +323,23 @@ public sealed partial class DeployConsistencyTests
         var settings = new Regex(@"^(Crowd__\w+|\w+__(ChatEnabled|ChatPerMinute|VirtualTopEnabled|TopEnabled|TipEverySeconds|TipsPerMinute|MostPerDesk)):");
         Assert.DoesNotContain(compose, l => settings.IsMatch(l) && !l.StartsWith("TaiXiu__Bots__ChatEnabled:", StringComparison.Ordinal));
 
-        // A portal's overlay the same: the generation-B games' masters — Xóc Đĩa 2009's on (its house rooms' guests, V802's row) — and
-        // no knob.
+        // A portal's overlay the same: the generation-B games' masters — Xóc Đĩa 2009's on (its house rooms' guests, V802's row) and
+        // Aviator Classic 2506's (V990's) — and no knob.
         var portal = ReadLines("deploy/compose.portal.yml");
         Assert.Contains("XocDia__SevenGates__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("Aviator__Classic__Bots__Enabled: \"true\"", portal);
         Assert.DoesNotContain(portal, settings.IsMatch);
     }
 
     [Theory]
     [InlineData(2009)]
     [InlineData(2012)]
+    [InlineData(2506)]
     public void The_portals_turn_on_a_table_s_jackpot_for_every_process_alike(int gameId)
     {
-        // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18) and Bầu Cua 2012's (the owner, 2026-12-26): on in the portal's own map, which
-        // every process takes — the gamehost draws the slot, the admin and the worker pop it, the api names it — not in the hosts' map
-        // alone: a process that read it off would refuse what another one shows.
+        // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18), Bầu Cua 2012's and Aviator Classic 2506's (the owner, 2026-12-26): on in the
+        // portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker pop it, the api names
+        // it — not in the hosts' map alone: a process that read it off would refuse what another one shows.
         var portal = ReadLines("deploy/compose.portal.yml");
         var opens = portal.IndexOf("x-portal-env: &portal-env");
         var ends = portal.FindIndex(opens + 1, l => l.StartsWith("x-", StringComparison.Ordinal) || l.StartsWith("services:", StringComparison.Ordinal));

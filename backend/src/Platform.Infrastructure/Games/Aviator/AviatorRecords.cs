@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.Infrastructure.Games.Aviator;
 
 /// <summary>What the driver drew for a take-off: the crash point, and a fair draw in [0, 100) for the auto-lose dial. Neither is kept when the take-off is refused.</summary>
@@ -103,6 +105,13 @@ public sealed record AviatorBetRow(
     long? Won,
     bool Auto,
     bool Jackpot = false);
+
+/// <summary>A name of the crowd (kind 3, P7c): no wallet, no login — a name, and since when it exists.</summary>
+public sealed record AviatorCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt)
+{
+    /// <summary>The name as the bot layer shares the crowd out (CrowdNames).</summary>
+    public CrowdIdentity Identity => new(PlayerId, CreatedAt);
+}
 
 /// <summary>
 /// One of a player's own bets of a round, with its automatic rate: what a Classic snapshot gives its reader back (<c>pP</c>,

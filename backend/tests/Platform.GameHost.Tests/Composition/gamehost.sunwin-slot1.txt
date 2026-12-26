@@ -49,7 +49,10 @@ Platform.GameHost.Games.Aviator.AviatorDriver [key 2506] #0: Singleton factory P
 Platform.GameHost.Games.Aviator.AviatorInstruments #0: Singleton type Platform.GameHost.Games.Aviator.AviatorInstruments
 Platform.GameHost.Games.Aviator.AviatorMetrics [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorMetrics
 Platform.GameHost.Games.Aviator.AviatorOptions [key 2506] #0: Singleton instance Platform.GameHost.Games.Aviator.AviatorOptions game 2506
+Platform.GameHost.Games.Aviator.Classic.AviatorClassicBotOptions #0: Singleton instance Platform.GameHost.Games.Aviator.Classic.AviatorClassicBotOptions
+Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowd #0: Singleton type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowd
 Platform.GameHost.Games.Aviator.Classic.AviatorClassicJackpot #0: Singleton factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.GameHost.Games.Aviator.Classic.AviatorClassicJackpot
+Platform.GameHost.Games.Aviator.Classic.AviatorClassicVirtualTable #0: Singleton type Platform.GameHost.Games.Aviator.Classic.AviatorClassicVirtualTable
 Platform.GameHost.Games.Aviator.IAviatorJackpotClose [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.Classic.AviatorClassicHosting -> Platform.GameHost.Games.Aviator.IAviatorJackpotClose
 Platform.GameHost.Games.Baccarat.BaccaratBetWriter #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratBetWriter
 Platform.GameHost.Games.Baccarat.BaccaratBotChatter #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratBotChatter
@@ -463,20 +466,21 @@ Platform.Infrastructure.Tables.ITableSlots [key card-tables:heartbeat] #0: Singl
 #65: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #66: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
 #67: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
-#68: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
-#69: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
-#70: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
-#71: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
-#72: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
-#73: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
-#74: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
-#75: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
-#76: type Platform.GameHost.Games.BanCa.BanCaBus
-#77: type Platform.GameHost.Games.BanCa.BanCaSweeper
-#78: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
-#79: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
-#80: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
-#81: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#68: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
+#69: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+#70: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
+#71: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#72: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
+#73: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+#74: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
+#75: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+#76: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
+#77: type Platform.GameHost.Games.BanCa.BanCaBus
+#78: type Platform.GameHost.Games.BanCa.BanCaSweeper
+#79: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
+#80: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
+#81: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
+#82: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

@@ -33,6 +33,7 @@ internal sealed partial class AviatorClassicNarrator(
     [FromKeyedServices(ClassicRules.GameId)] AviatorHistoryStore history,
     [FromKeyedServices(ClassicRules.GameId)] AviatorOptions options,
     [FromKeyedServices(ClassicRules.GameId)] ITaiXiuChat chat,
+    AviatorClassicVirtualTable table,
     AviatorClassicJackpot jackpot,
     DatabaseWork database,
     RetryJitter jitter,
@@ -549,11 +550,14 @@ internal sealed partial class AviatorClassicNarrator(
         Tell(told with { Chat = turn.History }, live, own);
     }
 
-    /// <summary>The round's bets as they stand, and what changed since the last read: the bets new to this narrator, the cash-outs new to it.</summary>
+    /// <summary>
+    /// The round's bets as they stand, the virtual table's among them (<see cref="AviatorClassicVirtualTable"/>), and what changed since the
+    /// last read: the bets new to this narrator, the cash-outs new to it.
+    /// </summary>
     private async Task<Bets> ReadBetsAsync(AviatorRoundView round, CancellationToken stop)
     {
         _betsReadAt = time.GetTimestamp();
-        var all = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
+        AviatorBetRow[] all = [.. await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop), .. table.BetsOf(round)];
         var placed = new List<AviatorBetRow>();
         var cashedOut = new List<AviatorBetRow>();
         foreach (var bet in all)
