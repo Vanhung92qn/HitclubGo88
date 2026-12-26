@@ -40,6 +40,13 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The C5 tables' video page (batch 4, ticket 05): SimmsJsonRest.C5Player.cs's C5PlayerPath.</summary>
     private const string C5PlayerPath = "/live/c5/";
 
+    /// <summary>The profile popup's avatar and password (batch 4, ticket 03): SimmsJsonRest.Account.cs's UpdateInfoPath.</summary>
+    private const string UpdateInfoPath = "/api/user/update-info";
+
+    /// <summary>The safe's two moves and the check a withdrawal makes first (batch 4, ticket 03): SimmsJsonRest.Safe.cs's.</summary>
+    private const string SafeTransferPath = "/api/pay/safe-transfer";
+    private const string VerifyDeviceWithdrawPath = "/api/pay/verify-device-withdraw";
+
     [Fact]
     public void The_portal_door_sends_every_generation_b_rest_path_to_the_api_and_nothing_else_of_it()
     {
@@ -53,7 +60,7 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(23, restPaths.Count);
+        Assert.Equal(26, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
@@ -67,6 +74,9 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains(QuestCountPath, restPaths);
         Assert.Contains(LoyaltyProfilePath, restPaths);
         Assert.Contains(C5PlayerPath, restPaths);
+        Assert.Contains(UpdateInfoPath, restPaths);
+        Assert.Contains(SafeTransferPath, restPaths);
+        Assert.Contains(VerifyDeviceWithdrawPath, restPaths);
         // The video page's script asks the table's ticket at the live endpoints' path, written there as a literal: the door opens that one.
         var live = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Api/Live/LiveEndpoints.cs"));
         var ticketPath = Regex.Match(live, @"public const string StreamTokenPath = ""(/[^""]+)"";").Groups[1].Value;

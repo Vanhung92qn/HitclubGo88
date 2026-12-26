@@ -109,15 +109,34 @@ internal sealed record CaptchaImage(
     [property: JsonPropertyName("b64")] string B64,
     [property: JsonPropertyName("message")] string Message);
 
-/// <summary>[H] T592/LoadingScene.loginWithToken: <c>data[0].extra_balance</c>.</summary>
+/// <summary>[H] T592/LoadingScene.loginWithToken reads <c>data[0].extra_balance</c>; T627/PopupUserInfo.ts:367-368 both balances.</summary>
 internal sealed record SafeReply(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("code")] int Code,
     [property: JsonPropertyName("message")] string Message,
-    [property: JsonPropertyName("data")] IReadOnlyList<SafeData> Data);
+    [property: JsonPropertyName("data")] IReadOnlyList<SafeBalances> Data);
 
-/// <param name="ExtraBalance">The coins in the player's safe (the ledger's).</param>
-internal sealed record SafeData([property: JsonPropertyName("extra_balance")] long ExtraBalance);
+/// <summary>A move of the safe ([H] T609/PopUpKetSat.ts:226-230: "OK" and <c>data[0]</c>, then both balances as they come).</summary>
+internal sealed record SafeTransferReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<SafeBalances> Data);
+
+/// <param name="MainBalance">The coins in the player's main account (the ledger's).</param>
+/// <param name="ExtraBalance">The coins in its safe.</param>
+internal sealed record SafeBalances(
+    [property: JsonPropertyName("main_balance")] long MainBalance,
+    [property: JsonPropertyName("extra_balance")] long ExtraBalance);
+
+/// <summary>
+/// A move of the safe as [H] T609/PopUpKetSat.ts:208-218 sends it: only what the server reads. <c>amount</c> is a whole JSON number the
+/// client rounded; <c>type</c> is "DEPOSIT" or "WITHDRAW". <c>otp_code</c>, <c>isverifydevicewithdraw</c>, <c>os</c>, <c>device</c>,
+/// <c>fg</c> and <c>browser</c> are not read.
+/// </summary>
+internal sealed record SafeTransferForm(
+    [property: JsonPropertyName("amount")] long? Amount,
+    [property: JsonPropertyName("type")] string? Type);
 
 /// <summary>
 /// [H] T075/SlotLSCView.reloadWithData: <c>data</c>, a page of rows, and <c>total</c>, every row there is (the page count). Pha 3, C7a.

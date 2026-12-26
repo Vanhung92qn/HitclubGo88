@@ -80,7 +80,13 @@ internal static class SimmsJsonProfile
             },
             ["pay"] = new JsonObject
             {
-                ["urls"] = new JsonObject { ["postSafeLoad"] = origin.Https(SimmsJsonRest.SafeLoadPath) },
+                ["urls"] = new JsonObject
+                {
+                    ["postSafeLoad"] = origin.Https(SimmsJsonRest.SafeLoadPath),
+                    // The safe's two moves and the check the withdrawal makes first ([H] T609/PopUpKetSat.ts; GCM:894-897).
+                    ["postSafeTransfer"] = origin.Https(SimmsJsonRest.SafeTransferPath),
+                    ["postVerifyDeviceWithdraw"] = origin.Https(SimmsJsonRest.VerifyDeviceWithdrawPath),
+                },
             },
             ["isEnableRecaptcha"] = 0,
             // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends

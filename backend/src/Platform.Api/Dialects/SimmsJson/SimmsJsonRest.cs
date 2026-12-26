@@ -88,6 +88,9 @@ internal static partial class SimmsJsonRest
         builder.Services.AddSingleton<ICaptchaRandom, SecureCaptchaRandom>();
         builder.Services.AddSingleton<ICaptchaStore, CaptchaStore>();
         builder.Services.AddSingleton<IDisplayNameSource, RandomDisplayNames>();
+        // The safe, and its own limit, as Sunwin's paygate takes them: one PlayerSafe, 30 moves a player a minute.
+        builder.Services.AddSingleton<Platform.Infrastructure.Lobby.PlayerSafe>();
+        builder.Services.AddSingleton<Paygate.PaygateEndpoints.MoveLimiter>();
         AddBetHistory(builder.Services);
         AddRanking(builder.Services);
         AddBauCuaBonusHistory(builder.Services);
@@ -149,6 +152,10 @@ internal static partial class SimmsJsonRest
         app.MapPost(SafeLoadPath, (HttpContext http) => ReplyAsync(http, logger, SafeLoadAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(UpdateInfoPath, (HttpContext http) => ReplyAsync(http, logger, UpdateInfoAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(SafeTransferPath, (HttpContext http) => ReplyAsync(http, logger, SafeTransferAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(VerifyDeviceWithdrawPath, (HttpContext http) => ReplyAsync(http, logger, VerifyDeviceWithdrawAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
@@ -331,7 +338,8 @@ internal static partial class SimmsJsonRest
     /// <summary>
     /// [H] T592/LoadingScene.loginWithToken right after login, and the safe's popup: POST, empty body, <c>X-TOKEN</c>. The safe's balance in
     /// the ledger, read — nothing is written. The client reads <c>status</c> (always present: it calls <c>status.localeCompare</c>) and
-    /// <c>data[0].extra_balance</c>, the coins in the safe.
+    /// <c>data[0].extra_balance</c>, the coins in the safe, and the profile popup <c>data[0].main_balance</c> beside it
+    /// (T627/PopupUserInfo.ts:367-368).
     /// </summary>
     private static async Task<object> SafeLoadAsync(HttpContext http, SimmsJsonSite site, IIdentityService identity, CancellationToken ct)
     {
@@ -346,10 +354,12 @@ internal static partial class SimmsJsonRest
             return Error(SessionEndedCode, IdentityMessages.SessionEnded);
         }
 
-        // Never a default on the money path (CLAUDE.md rule 20): sign-up opens the main account and the safe together.
-        var safe = await http.RequestServices.GetRequiredService<ILedgerAccounts>().FindBalanceAsync(AccountKind.PlayerSafe, session.PlayerId, ct)
-            ?? throw new LedgerInvariantViolationException($"Player {session.PlayerId} has no safe: sign-up opens the main account and the safe together.");
-        return new SafeReply(Ok, OkCode, "", [new SafeData(safe)]);
+        // Both in one read, and never a default on the money path (CLAUDE.md rule 20): the reader itself refuses a player holding one
+        // account of the two, since sign-up opens the main account and the safe together.
+        var balances = await http.RequestServices.GetRequiredService<ILedgerAccounts>().ReadPlayerBalancesAsync([session.PlayerId], ct);
+        return balances is [var player]
+            ? new SafeReply(Ok, OkCode, "", [new SafeBalances(player.Gold, player.Safe)])
+            : throw new LedgerInvariantViolationException($"Player {session.PlayerId} has no ledger accounts: sign-up opens the main account and the safe together.");
     }
 
     /// <summary>
