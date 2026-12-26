@@ -37,6 +37,7 @@ Platform.Infrastructure.Backoffice.LiveJackpotAdmin -> Platform.Infrastructure.B
 Platform.Infrastructure.Backoffice.LoDeMd5ResultAdmin -> Platform.Infrastructure.Backoffice.LoDeMd5ResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LoDeResultAdmin -> Platform.Infrastructure.Backoffice.LoDeResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.Backoffice.LobbyBannerAdmin | Singleton
+Platform.Infrastructure.Backoffice.LobbyLookAdmin -> Platform.Infrastructure.Backoffice.LobbyLookAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyNotifyAdmin -> factory Platform.Infrastructure.Backoffice.BackofficeServiceCollectionExtensions | Singleton
 Platform.Infrastructure.Backoffice.LobbyPostingAdmin -> Platform.Infrastructure.Backoffice.LobbyPostingAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceAdmin -> Platform.Infrastructure.Backoffice.MaintenanceAdmin | Singleton
