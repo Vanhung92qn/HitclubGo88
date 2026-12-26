@@ -19,6 +19,11 @@ Mục mới nhất ở trên cùng.
   client; năm trang chỉnh cầu làm lại và thêm trang Lô Đề siêu tốc, tốt trên Safari iPhone. Cách làm: chủ yếu viết mã, test ít và nhanh, chủ tự test.
 - **Kho tên khách ảo**: đang dùng 0,453 trên trần 0,5, trong đó 0,238 là chỗ của 17 game Sunwin không chạy ở đây. Đã chia chỗ đó cho Live, Bầu Cua, Bát Môn, Aviator; còn 407, 420, 325, 329 chưa chia.
 - **Dải số cấp thêm**: V970–V999, mốc EF 20261227180000–20261228000000.
+- **Chủ trả lời cùng ngày**:
+  - Hũ Phụng của Xóc Đĩa 2009 cũng thôi tự nổ, chỉ nổ khi admin đặt. Chat 08 làm; tới lúc deploy gói đó hũ vẫn nổ theo bát hũ.
+  - Duyệt build bản client mới và phát hành lên hai cổng. Chat 04 build, lead phát hành: client trước, server bật các công tắc đi kèm sau.
+- **Đo hai hũ trên production** (26/12 14:17, chỉ đọc): Tài Xỉu tăng khoảng 15–20 tỷ mỗi ngày, Hũ Phụng khoảng 5–6 tỷ, cả hai không có trần. Hết tự nổ thì hũ chỉ tăng tới khi admin đặt. Cả hai cổng
+  chưa có lệnh nổ nào của admin (mọi lần nổ đều theo luật: Tài Xỉu 43 và 53, Phụng 29 và 17), nên sau khi deploy phải thử tay lệnh nổ một lần ở mỗi game.
 
 ## 2026-12-26 — Chia đợt 4: 18 phiếu cho các chat; bản sửa gamehost đã lên hai cổng (lead)
 
