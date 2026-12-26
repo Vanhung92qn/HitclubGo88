@@ -236,7 +236,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
-- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load`, (Pha 3 C7a) `/api/history/*` và (TX MD5 M6) `/faq/*` tới api; `/ws/card`, `/ws/mini` tới
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load`, (Pha 3 C7a) `/api/history/*`, (TX MD5 M6) `/faq/*` và (mục 4.3) `/loyalty/ext/v1/profile` tới api; `/ws/card`, `/ws/mini` tới
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
@@ -731,10 +731,16 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
     về màn đăng nhập — đúng với một login đã bị thu hồi. Socket mini thử lại (WMH:89-93) tới khi trang rời sảnh, như mọi lý do mã 0
     khác từ bước 1.3.
 
-### 4.3 VIP [AGENT]
+### 4.3 VIP
 
 GET `<origin của verify_token_url>/loyalty/ext/v1/profile` kèm `X-TOKEN` (LYS:47-80) ⇒ `{code: 200, data: {current_level, reward:
 {total_reward_level_up, total_reward_turn}}}`. `current_level` chứa `"SVIP"` hay một con số; ≤ 0 hoặc rỗng ⇒ không VIP.
+
+Cổng phục vụ từ 26/12 (`SimmsJsonRest.Loyalty.cs`), chưa có chương trình VIP: mọi người chơi `current_level: ""`, `next_level: ""`, hai khoản
+thưởng 0; phiên lạ ⇒ `{status: "FAIL", code: 401, message}`. Tab VIP vẫn ẩn (profile không có khoá `loyalty`). Phải có tuyến này vì lớp VIP
+bật sẵn trong prefab của popup Thông tin cá nhân: mỗi lần mở popup, `LayerLoyalty.onEnable` gọi nó và hiện "Có lỗi xảy ra. Vui lòng thử lại
+sau" khi trả lời không phải `code 200` kèm `data` (Go88 `T626/LayerLoyalty.ts`, Hitclub `T627`, :100-106).
+Nhận thưởng (`POST /loyalty/ext/v1/reward/claim`) chưa có; bản web không gọi (vá D-3).
 
 ### 4.4 Hũ [AGENT]
 

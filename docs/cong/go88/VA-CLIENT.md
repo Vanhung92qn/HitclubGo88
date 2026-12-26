@@ -1221,8 +1221,8 @@ Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồ
       (`T626/LoyaltyConfigManager.ts:13`) ⇒ `updateVipBadge` (`T626/PopupUserInfo.ts:161-163`) ẩn tab VIP ⇒ `LayerLoyalty` và hai nút nhận
       thưởng (`levelUpRewardActiveNode`, `toRewardNode`) không ở trong cảnh. Vá D-3 vì vậy chỉ kiểm được bằng gọi thẳng hàm;
     - mở popup thông tin người chơi một lần: client vẫn gửi 2 lần GET `<origin>/loyalty/ext/v1/profile` (`T626/LoyaltyService.ts:66`) và
-      nhận 404, không hiện gì. Backend chưa có tuyến này (hợp đồng ở [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.3; `loyalty` trong
-      `backend/src` chỉ ở một dòng chú thích).
+      nhận 404. Lúc đo ghi là "không hiện gì"; **sai**: lần gọi của lớp VIP hiện "Có lỗi xảy ra" (chủ báo 26/12). Backend phục vụ tuyến này từ
+      26/12, hợp đồng ở [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.3.
 
 - **Vá D-1 — menu Hỗ trợ: liên kết rỗng thì ẩn icon; không còn liên kết nào thì "Cộng đồng" ra toast** (Pha 3 lượt 2; lead cổng chọn cách
   (c) 15/12). Commit `e31220967` (Hitclub `7c3bbf652`, mã khác, xem mục Hitclub). Tệp `T589/LobbyViewController.ts`.

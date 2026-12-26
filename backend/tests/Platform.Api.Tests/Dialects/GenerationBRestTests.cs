@@ -56,7 +56,7 @@ public sealed class GenerationBRestTests
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
-        "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward",
+        "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward", "GET /loyalty/ext/v1/profile",
     ];
 
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>

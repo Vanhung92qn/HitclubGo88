@@ -747,7 +747,7 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
   - Đo: bản build `7c84fc633` ⇒ `taiApp` là `https://gamego88.club/`; Preview sau vá ⇒ `""`. Go88 (bản build `6c6370ff7` và Preview) ⇒ `""`.
 - D-3 `d604683b5`: `T627/LayerLoyalty.ts` (Go88 `T626`), cùng dòng: `claimReward` `:247`, nhánh web `:269-271`. Chữ và hàm toast lấy từ
   `T627/PopupUserInfo.ts:262`, `:272`. Tab VIP ẩn như Go88 (`T627/LoyaltyConfigManager.ts:13`, `T627/PopupUserInfo.ts:161-163`); 2 lần GET
-  `/loyalty/ext/v1/profile` (`T627/LoyaltyService.ts:66`), 404.
+  `/loyalty/ext/v1/profile` (`T627/LoyaltyService.ts:66`), 404 lúc đó; backend phục vụ từ 26/12.
 - **D-1 `7c3bbf652`** — cùng hành vi với Go88, mã khác vì `initSupportButtons` của Hitclub khác. Tệp `T589/LobbyViewController.ts`.
   - Trước vá: `initSupportButtons` (`:622-631` sau vá) gọi `setSupportButton` (`:637-643` sau vá), hàm này chỉ chạy khi liên kết khác rỗng (`t && e`)
     nên với `""` không đụng gì. `IconFb`, `IconTelegram` có `interactable` false sẵn trong prefab sảnh (transition SCALE, không autogray) ⇒

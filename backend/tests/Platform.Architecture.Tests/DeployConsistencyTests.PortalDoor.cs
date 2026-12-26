@@ -34,6 +34,9 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The quests' badge (ticket C, C3a): SimmsJsonRest.Quest.cs's QuestCountPath, one of its three.</summary>
     private const string QuestCountPath = "/api/quest/count";
 
+    /// <summary>The VIP profile: SimmsJsonRest.Loyalty.cs's LoyaltyProfilePath.</summary>
+    private const string LoyaltyProfilePath = "/loyalty/ext/v1/profile";
+
     [Fact]
     public void The_portal_door_sends_every_generation_b_rest_path_to_the_api_and_nothing_else_of_it()
     {
@@ -47,7 +50,7 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(21, restPaths.Count);
+        Assert.Equal(22, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
@@ -59,6 +62,7 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains(BannerPath, restPaths);
         Assert.Contains(InboxCountPath, restPaths);
         Assert.Contains(QuestCountPath, restPaths);
+        Assert.Contains(LoyaltyProfilePath, restPaths);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbRest path ", StringComparison.Ordinal))["@genbRest path ".Length..]

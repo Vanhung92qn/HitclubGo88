@@ -344,3 +344,23 @@ internal sealed record QuestItem(
 internal sealed record QuestRewardForm(
     [property: JsonPropertyName("code")] string? Code,
     [property: JsonPropertyName("type")] string? Type);
+
+/// <summary>The VIP profile (T627/LoyaltyService.ts:66-81): <c>data</c> is the object itself, not an array.</summary>
+internal sealed record LoyaltyProfileReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] LoyaltyProfile Data);
+
+/// <summary>What LayerLoyalty.bindProfile reads without a guard, and the badge's rewards; every other key it tests for undefined.</summary>
+/// <param name="CurrentLevel">"VIP3", "SVIP"; empty: no level, no badge (LoyaltyService.isNonVipLevel).</param>
+/// <param name="NextLevel">Empty: no next level, its group hidden (LayerLoyalty.bindDepositProgress, which prints it unguarded).</param>
+internal sealed record LoyaltyProfile(
+    [property: JsonPropertyName("current_level")] string CurrentLevel,
+    [property: JsonPropertyName("next_level")] string NextLevel,
+    [property: JsonPropertyName("reward")] LoyaltyRewards Reward);
+
+/// <summary>The rewards waiting: any above 0 shows the gift on the popup's tab (PopupUserInfo.ts:174-178).</summary>
+internal sealed record LoyaltyRewards(
+    [property: JsonPropertyName("total_reward_level_up")] long LevelUp,
+    [property: JsonPropertyName("total_reward_turn")] long Turn);
