@@ -301,6 +301,13 @@ public sealed class PlinkoSpinStoreTests(PostgresFixture fixture)
         Assert.Equal(0, after.JackpotWon);
         Assert.Equal(seed + (Stake * Balls * PlinkoGame.JackpotContributionBp / PayRates.Scale), await world.PoolAsync(Stake, Ct));
         Assert.Equal(books, await world.BooksAsync());
+
+        // The checks that read a pool - what it holds against what its spins left it, and its seed - over books that hold one.
+        var log = new RecordingLogger<LedgerReconciler>();
+        var reconciler = new LedgerReconciler(db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }), log);
+        var report = await reconciler.RunAsync(Ct);
+
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(violation => $"{violation.Check} {violation.Subject}: {violation.Detail}")));
     }
 
     private static Task<short> KindAsync(TestDatabase db, long spinId) =>
