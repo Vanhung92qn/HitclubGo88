@@ -5,9 +5,10 @@ using Platform.Infrastructure.Games.Slots;
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The generation-B big slots' histories (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12; THIET-KE-SLOT-LON.md step 4): Thần Tài, 204 to its
-/// client and 2204 here. Its bet history is asked with <c>game_id=vgs_204</c> (T075/SlotLSCView.ts:57-75) and its jackpot history with
-/// <c>game_id=204</c> (T074/SlotLSHView.ts:34-49), on the paths every generation-B game shares.
+/// The generation-B big slots' histories (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12, §4; THIET-KE-SLOT-LON.md step 4): Thần Tài, 204 to
+/// its client and 2204 here, and Tây Du Ký, 218 to its client and 606 here. A bet history is asked with <c>game_id=vgs_&lt;gid&gt;</c>
+/// (T075/SlotLSCView.ts:57-75) and a jackpot history with <c>game_id=&lt;gid&gt;</c> (T074/SlotLSHView.ts:34-49), on the paths every
+/// generation-B game shares. Both read the same rows, each by its own scene's view.
 /// <list type="bullet">
 /// <item>No money is stored line by line: each line's pay and the pop's line are read again from the spin's symbols and lines with the
 /// machine's own table, against the pop it paid — as SlotSpinStore reads a spin again (the lead, 2026-12-15: no column, no migration).</item>
@@ -24,6 +25,12 @@ internal static partial class SimmsJsonRest
 
     /// <summary>Thần Tài's jackpot history, by the number its client asks with: GAME.THAN_TAI (T642/MessageCardGameHandler.ts:95; T749/PopUpSettingThanTai.ts:72-87).</summary>
     private const int ThanTaiPops = 204;
+
+    /// <summary>Tây Du Ký's bet history, by the name its client asks with: GAMEID.TAYDUKY (T642/MessageCardGameHandler.ts:142; T681/AVGPopUpSetting.ts:48-58).</summary>
+    private const string TayDuKyHistory = "vgs_218";
+
+    /// <summary>Tây Du Ký's jackpot history, by the number its client asks with: GAME.TAYDUKY (T642/MessageCardGameHandler.ts:97; T681/AVGPopUpSetting.ts:59-70).</summary>
+    private const int TayDuKyPops = 218;
 
     private static async Task<BetHistoryReply> BigSlotBetsAsync(SlotHistoryStore store, long playerId, short gameId, int skip, int take, CancellationToken ct)
     {

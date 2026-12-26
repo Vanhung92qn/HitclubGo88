@@ -21,14 +21,15 @@ public sealed class GenerationBLobbyTests
 
     /// <summary>
     /// The sha256 of each client's lobbies the API embeds: the real site's <c>configLobby</c> as captured on 16/12 (<c>capturedLobby.json</c>),
-    /// two tiles of it edited to fit our art (<see cref="The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>) and Cào Rùa's to fit
-    /// our game (<see cref="Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab"/>), and the client's
+    /// two tiles of it edited to fit our art (<see cref="The_two_tiles_edited_to_fit_our_art_are_sent_as_pinned"/>), Cào Rùa's to fit
+    /// our game (<see cref="Cao_rua_s_tile_opens_its_game_after_catte_s_in_every_tab"/>) and Hitclub's Tây Du Ký to open on the mini socket
+    /// (<see cref="Tay_du_ky_s_tile_opens_on_the_mini_socket_in_both_clients"/>), and the client's
     /// packed <c>configLobby.json</c> of the release candidates (Go88 6c6370ff7, Hitclub 7c84fc633, <c>assets/_frompack/</c>).
     /// </summary>
     private static readonly Dictionary<string, (string Captured, string Packed)> Sha256 = new(StringComparer.Ordinal)
     {
         ["go88"] = ("14361144d63030893e55d9b28f8fa9c322ea25947f213d37f0fc21dadbfa197a", "0cdae5a46a8c43441eafb1d57ec61134d963546e13d9aa81af18a7f24881845a"),
-        ["hitclub"] = ("fee958f688480c6e6cc5f34b145e2be86e403983f8589545e3a3d1e1295f0144", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
+        ["hitclub"] = ("84c78dbfaf5d03a5b76c539687ac3ca75839f8bcb826b1b8297051560c7542aa", "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16"),
     };
 
     /// <summary>
@@ -589,6 +590,33 @@ public sealed class GenerationBLobbyTests
             var ids = order!.AsArray().Select(id => (string)id!).ToList();
             Assert.True(ids.IndexOf("vgcg_18") >= 0 && ids.IndexOf("vgcg_15") == ids.IndexOf("vgcg_18") + 1, $"{client}, tab {tab}");
         }
+    }
+
+    /// <summary>
+    /// Tây Du Ký's tile (<c>vgs_218</c>, our 606) as each real site has it, every field written here by hand, with one edit: Hitclub's says
+    /// <c>type: "Ktek"</c>, which only checks the network before it opens the scene (T589/LobbyGameLaunchHandler.ts:124-131, both clients),
+    /// and the game runs on the mini socket. Both are sent <c>"Mini"</c>, which waits for that socket to be open (:145-150). <c>cayHu</c>
+    /// stays false in both, as both sites have it: it is a sticker on the tile (LobbyViewController.ts:449), not the three jackpot numbers,
+    /// which the tile draws from <c>jackPotDefault</c> until the 10000 frame tells them.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Tay_du_ky_s_tile_opens_on_the_mini_socket_in_both_clients(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var expected = client == "go88"
+            ? """
+                {"anim":"MonkeyKingWild2","cayHu":false,"checkDownload":true,"comingSoon":false,"icon":"Icongame_tayduky","id":"vgs_218",
+                 "jackPot":[{"x":-93,"y":-215}],"jackPotDefault":["1,000,000","10,000,000","100,000,000"],"jackPotType":"Mini","lsc":false,
+                 "name":"TayDuKy","new":false,"nodeType":"NodeSpine","posYNew":191,"sceneName":"SlotTayDuKy","type":"Mini"}
+                """
+            : """
+                {"anim":"tayduky","cayHu":false,"checkDownload":true,"comingSoon":false,"icon":"icon lobby1","id":"vgs_218",
+                 "jackPot":[{"x":-102,"y":-205}],"jackPotDefault":["1,000,000","10,000,000","100,000,000"],"jackPotType":"Mini","lsc":false,
+                 "name":"TayDuKy","new":false,"nodeType":"NodeSpine","posYNew":191,"sceneName":"SlotTayDuKy","type":"Mini"}
+                """;
+        var tile = Assert.Single(lobby["lobbyInfo"]!.AsArray(), tile => (string?)tile!["id"] == "vgs_218")!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), tile), $"{client}: {tile.ToJsonString()}");
     }
 
     [Fact]
