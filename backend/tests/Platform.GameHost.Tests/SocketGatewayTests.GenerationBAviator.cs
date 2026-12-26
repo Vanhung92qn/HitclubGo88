@@ -302,7 +302,8 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// The virtual table on and the jackpot running (§5.8, §8): the crowd's names come among the player's own bet in 100008 and leave in
-    /// 100009 at rates of their own, their stakes grow the pool 100006 tells — and nothing of theirs is a bet, a ledger entry or an account.
+    /// 100009 at rates of their own, their stakes grow the pool 100006 tells, they talk in the room's chat — and nothing of theirs is a bet, a
+    /// ledger entry or an account.
     /// </summary>
     [Fact]
     public async Task A_generation_b_aviator_round_shows_the_crowds_names_betting_and_leaving_and_the_pool_growing_and_writes_nothing_of_theirs()
@@ -327,7 +328,7 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(mini, AviatorText(100_000));
         await ReceiveAviatorAsync(mini, 100_000);
 
-        // From the first round that opens with the names read.
+        // From the first round that opens with the names read and takes the player's bet: the betting is 2 s, a busy machine's bet comes late.
         List<JsonObject> told;
         long pool;
         do
@@ -338,7 +339,7 @@ public sealed partial class SocketGatewayTests
             await SendTextAsync(mini, AviatorText(100_002, $$""","b":10000,"sid":{{sid}},"aid":1,"eid":1"""));
             await ReceiveAviatorAsync(mini, 100_016, told);
         }
-        while (Lines(100_008).All(line => line["uid"]!.GetValue<string>() == uid));
+        while (Lines(100_008).Select(line => line["uid"]!.GetValue<string>() == uid).Distinct().Count() < 2);
 
         List<JsonObject> Lines(long cmd) =>
             [.. told.Where(frame => frame["cmd"]!.GetValue<long>() == cmd).SelectMany(frame => frame["ps"]!.AsArray()).Select(line => line!.AsObject())];
@@ -369,6 +370,16 @@ public sealed partial class SocketGatewayTests
         var after = told.Single(frame => frame["cmd"]!.GetValue<long>() == 100_006)["eI"]!["jp"]!.GetValue<long>();
         Assert.InRange(after - pool, (staked * 650 / 10_000) - 1, (staked * 650 / 10_000) + 1);
         Assert.Equal(after, await host.Db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 2506"));
+
+        // They talk, by the host's clock: a line of one of theirs is told as a person's (100010), and whoever comes in reads it in the
+        // snapshot's history.
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var line = await ReceiveAviatorAsync(mini, 100_010);
+        Assert.Equal(0, line["c"]!.GetValue<int>());
+        Assert.StartsWith("crowdshow", line["fu"]!.GetValue<string>(), StringComparison.Ordinal);
+        await SendTextAsync(mini, AviatorText(100_000));
+        var history = (await ReceiveAviatorAsync(mini, 100_000))["cH"]!.AsArray();
+        Assert.Contains(history, said => said!["mgs"]!.GetValue<string>() == line["mgs"]!.GetValue<string>() && said["fu"]!.GetValue<string>() == line["fu"]!.GetValue<string>());
 
         // Nothing of theirs is written: every bet and every account is the player's.
         Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE player_id <> {player.PlayerId}"));

@@ -93,6 +93,15 @@ internal sealed class AviatorClassicVirtualTable(AviatorClassicCrowd crowd, [Fro
             names.Count == 0 ? JackpotClose.Nothing.NamesByGate : new Dictionary<int, IReadOnlyList<JackpotStake>> { [AviatorRoundStore.JackpotGate] = names });
     }
 
+    /// <summary>
+    /// The rate the guest of bet <paramref name="betId"/> (<see cref="BetsOf"/>) means to leave round <paramref name="roundId"/> at — its own
+    /// plan, whatever the bird does — for its chat; null for a bet that is no guest's, or a round this host drew no bets for.
+    /// </summary>
+    public int? TargetOf(long roundId, long betId) =>
+        betId < 0 && Volatile.Read(ref _drawn) is { } drawn && drawn.RoundId == roundId && -betId <= drawn.Bets.Count
+            ? drawn.Bets[(int)(-betId - 1)].TargetRate
+            : null;
+
     // The round's bets, drawn once: by whoever is at the table as it opens. Nobody's until this host knows who that is, and drawn then.
     private IReadOnlyList<AviatorClassicVirtualBet> PlanOf(AviatorRoundView round)
     {

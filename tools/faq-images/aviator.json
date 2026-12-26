@@ -1,0 +1,173 @@
+{
+  "about": "Aviator of generation B (2506, client gid 221, both portals): the text of its remote FAQ popup (aviator, PopupBackAviator.onClickFaq) and every number in it, the server's own rules - the clients carry no rules image of this game (docs/cong/go88/HOP-DONG-AVIATOR.md §1). render.mjs draws the image from it; Platform.GameHost.Tests AviatorRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike). The popup opens in landscape alone (showPopupFAQRemote's default orientation): one image.",
+  "numbers": {
+    "bettingSeconds": {
+      "value": 8,
+      "source": "repo:backend/src/Games.Aviator/Classic/ClassicRules.cs:27"
+    },
+    "panels": {
+      "value": 2,
+      "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:31"
+    },
+    "leastStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:22"
+    },
+    "mostStake": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:25"
+    },
+    "leastAuto": {
+      "value": 101,
+      "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:34"
+    },
+    "mostAuto": {
+      "value": 9999,
+      "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:37"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.Aviator/Payout.cs:21"
+    },
+    "exampleRate": {
+      "value": 250,
+      "source": "repo:backend/src/Games.Aviator/Payout.cs:21"
+    },
+    "exampleWon": {
+      "value": 25000,
+      "source": "repo:backend/src/Games.Aviator/Payout.cs:21"
+    },
+    "contributionBasisPoints": {
+      "value": 650,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V670_aviator_classic_jackpot.sql:43"
+    },
+    "jackpotMultiple": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.Aviator/Classic/ClassicJackpotFlight.cs:11"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Mỗi ván có **${bettingSeconds} giây** đặt cược, sau đó máy bay cất cánh.",
+          "source": "repo:backend/src/Games.Aviator/Classic/ClassicRules.cs:27-28"
+        },
+        {
+          "text": "Hệ số bắt đầu từ **x1,00** và tăng dần khi máy bay bay lên.",
+          "source": "repo:backend/src/Games.Aviator/Classic/ClassicRules.cs:20"
+        },
+        {
+          "text": "Dừng trước khi máy bay nổ là **thắng**. Chưa dừng mà máy bay nổ là **thua**.",
+          "source": "repo:backend/src/Games.Aviator/Payout.cs:31; repo:backend/src/Games.Aviator/RoundRules.cs:42-58"
+        },
+        {
+          "text": "Điểm nổ mỗi ván là ngẫu nhiên, có thể nổ ngay khi vừa cất cánh.",
+          "source": "repo:backend/src/Games.Aviator/CrashPoint.cs:43; repo:backend/src/Games.Aviator/CrashPoint.cs:64"
+        }
+      ]
+    },
+    "bet": {
+      "label": "ĐẶT CƯỢC",
+      "lines": [
+        {
+          "text": "Có **${panels} ô cược**, đặt được cả hai trong cùng một ván, mỗi ô dừng riêng.",
+          "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:39; repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:1009"
+        },
+        {
+          "text": "Mỗi ô từ **${leastStake}** tới **${mostStake}** một ván.",
+          "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:22; repo:backend/src/Games.Aviator/BetAdmission.cs:25"
+        }
+      ]
+    },
+    "cash": {
+      "label": "DỪNG VÀ TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Nhận về **tiền cược × hệ số** lúc dừng. Ví dụ: cược ${exampleStake}, dừng ở x${exampleRate|percent} nhận **${exampleWon}**, đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.Aviator/Payout.cs:21"
+        },
+        {
+          "text": "Bấm dừng: tính theo hệ số lúc hệ thống nhận lệnh.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:1009; repo:backend/src/Games.Aviator/Payout.cs:31"
+        },
+        {
+          "text": "**Tự chốt**: chọn trước hệ số từ **x${leastAuto|percent}** tới **x${mostAuto|percent}**. Máy bay bay tới đó là tự dừng, kể cả khi bạn mất mạng.",
+          "source": "repo:backend/src/Games.Aviator/BetAdmission.cs:57; repo:backend/src/Games.Aviator/Payout.cs:28; repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:1024"
+        },
+        {
+          "text": "Tiền thắng về ví ngay khi dừng.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:1009"
+        }
+      ]
+    },
+    "jackpot": {
+      "label": "HŨ",
+      "lines": [
+        {
+          "text": "Mỗi ván, **${contributionBasisPoints|percent}%** tổng tiền cược được góp vào hũ.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V670_aviator_classic_jackpot.sql:43; repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:321"
+        },
+        {
+          "text": "Hũ nổ khi máy bay bay qua **x${jackpotMultiple}**.",
+          "source": "repo:backend/src/Games.Aviator/Classic/ClassicJackpotFlight.cs:11; repo:backend/src/Games.Aviator/Classic/ClassicJackpotFlight.cs:23"
+        },
+        {
+          "text": "Tiền hũ chia cho **mọi người đã cược trong ván đó**, theo tiền cược của từng người, dừng hay chưa dừng đều có phần.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109; repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:321"
+        },
+        {
+          "text": "Lệnh chưa dừng khi máy bay nổ vẫn thua, kể cả ở ván nổ hũ.",
+          "source": "repo:backend/src/Games.Aviator/Classic/ClassicRules.cs:54"
+        }
+      ]
+    },
+    "fault": {
+      "label": "VÁN LỖI",
+      "lines": [
+        {
+          "text": "Lệnh chưa dừng được **hoàn toàn bộ tiền cược**. Lệnh đã dừng giữ nguyên tiền thắng.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Aviator/AviatorRoundStore.cs:782"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "aviator-rules-landscape",
+      "key": "aviator",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 22,
+      "lineHeight": 1.24,
+      "lineGap": 7,
+      "labelGap": 7,
+      "sectionGap": 18,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "intro",
+            "bet",
+            "fault"
+          ]
+        },
+        {
+          "x": 620,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "cash",
+            "jackpot"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (PopupBackAviator.onClickFaq opens aviator in landscape; the size of Tai Xiu 100's rules image, measured whole in that popup: taixiu.json)"
+    }
+  ]
+}

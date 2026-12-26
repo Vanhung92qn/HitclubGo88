@@ -15,6 +15,15 @@ using static Platform.GameHost.Realtime.SocketConnection;
 namespace Platform.GameHost.Games.Aviator.Classic;
 
 /// <summary>
+/// What the players have been told of the round being played (<see cref="AviatorClassicNarrator.Seen"/>): nothing here is ahead of the wire.
+/// </summary>
+/// <param name="Round">The round as last told: its crash only once it is settled.</param>
+/// <param name="Rate">In the air, the rate of the last look that saw the bird alive; null on the ground.</param>
+/// <param name="Bets">The round's bets as last told, the virtual table's among them (ids below zero).</param>
+/// <param name="Chat">The chat's lines as last told, oldest first.</param>
+internal sealed record AviatorClassicSeen(AviatorRoundView Round, int? Rate, IReadOnlyList<AviatorBetRow> Bets, IReadOnlyList<ChatLineRecord> Chat);
+
+/// <summary>
 /// Tells the minigame zones watching Aviator Classic what happens to its rounds (docs/cong/go88/HOP-DONG-AVIATOR.md §3, §5.2, §6), on every
 /// host that speaks the generation-B wire: it follows the round as this host reads it from the database, and offers each moment to the
 /// watchers of this host's sockets (<see cref="AviatorClassicWatcher"/>) — 100005, 100008 every <see cref="BetsTold"/>, 100006, 100009 every
@@ -89,6 +98,30 @@ internal sealed partial class AviatorClassicNarrator(
     private long _flightToldAt;
     private long _chatReadAt;
     private bool _chatBegun;
+
+    /// <summary>How many zones of this host watch the game now.</summary>
+    public int Watching => _watchers.Count;
+
+    /// <summary>What the players have been told of the round, for its guests' chat; null before the first round. Any thread.</summary>
+    public AviatorClassicSeen? Seen
+    {
+        get
+        {
+            Told? told;
+            lock (_gate)
+            {
+                told = _told;
+            }
+
+            return told is null
+                ? null
+                : new AviatorClassicSeen(
+                    told.Round,
+                    told.Round is { IsFlying: true, FlyingAt: { } flying } && told.Alive is { } alive ? options.Version.Curve.AtMs((long)(alive - flying).TotalMilliseconds) : null,
+                    told.Bets,
+                    told.Chat);
+        }
+    }
 
     /// <summary>Work loop of the zone's socket, its 100000: a watcher for the zone from now on, in place of the one it had.</summary>
     public AviatorClassicWatcher Watch(long playerId, string displayName, IZoneWatches zone)

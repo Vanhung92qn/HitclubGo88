@@ -45,7 +45,7 @@ internal static class AviatorClassicHosting
 
     /// <summary>
     /// Classic's wire, on a host that speaks the generation-B clients' (docs/cong/go88/HOP-DONG-AVIATOR.md; SocketDialects.AddSimmsJson): its
-    /// chat, kept as Tài Xỉu's under its gid, its narrator, and its requests, which the gen-B zone table declares
+    /// chat, kept as Tài Xỉu's under its gid, its narrator, its guests' chat, and its requests, which the gen-B zone table declares
     /// (<see cref="ZoneCommands.ForGenerationB"/>). Requires <see cref="AddAviatorClassic"/>: the family's parts under the gid, the jackpot.
     /// </summary>
     public static IServiceCollection AddAviatorClassicWire(this IServiceCollection services)
@@ -55,6 +55,8 @@ internal static class AviatorClassicHosting
             .AddKeyedSingleton<ITaiXiuChat>(GameId, (provider, _) => new TaiXiuChatStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
             .AddSingleton<AviatorClassicNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<AviatorClassicNarrator>())
+            // Its guests' words in the chat, while the virtual table is on (§5.8).
+            .AddHostedService<AviatorClassicGuestChatter>()
             .AddSingleton<AviatorClassicSubscribeCommand>()
             .AddSingleton<AviatorClassicUnsubscribeCommand>()
             .AddSingleton<AviatorClassicBetCommand>()

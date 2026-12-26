@@ -7,7 +7,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules, docs/cong/go88/
-/// HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, HOP-DONG-XOC-DIA.md §20). The client's PopupFAQRemote loads
+/// HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, HOP-DONG-XOC-DIA.md §20; Aviator's, HOP-DONG-AVIATOR.md §1). The client's PopupFAQRemote loads
 /// <c>popupFAQRemoteConfig.url + URLs[i]</c> as an image (T616/PopupFAQRemote.ts fetchImg: Go88 :142-153, Hitclub :151-162).
 /// <list type="bullet">
 /// <item>Served: <c>GET /faq/&lt;image&gt;-&lt;sha8&gt;.png</c>, the image one of those tools/faq-images draws (Faq/*.png, embedded),
@@ -71,6 +71,8 @@ internal static class SimmsJsonFaq
     /// <item><c>xocDia</c>: Xóc Đĩa 2009's three pages, which the client opens by their index: 0 the rules (the room's "?",
     /// GameConfigManager.ts:318), 1 the MD5 check (XocDiaController.ts:1700), 2 "Hũ Phụng" (:1709; PopupBauCuaLSHu.ts:136). The game is
     /// played in landscape alone.</item>
+    /// <item><c>aviator</c>: the "Luật chơi" of Aviator's side menu (PopupBackAviator.ts:59-65), in the popup of <c>taixiuBalance</c>,
+    /// which it opens in landscape alone (<c>showPopupFAQRemote</c>'s default).</item>
     /// </list>
     /// </summary>
     private static readonly (string Key, string Path, string PathPortrait, string[] Landscape, string[] Portrait)[] Entries =
@@ -80,6 +82,7 @@ internal static class SimmsJsonFaq
         ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["txmd5-check-landscape"], ["txmd5-check-portrait"]),
         ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["lodest-rules-landscape"], ["lodest-rules-portrait"]),
         ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"], []),
+        ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["aviator-rules-landscape"], []),
     ];
 
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>
