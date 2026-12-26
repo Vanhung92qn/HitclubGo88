@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Trang quản trị Bát Môn vẽ lại: trận bát quái (chat 10, gói 4)
+
+- **Việc**: vòng tám cửa quanh tâm âm dương, bốn bánh quay theo nhịp ván, ô X2 sáng khi khoá cược, nổ hũ thì bốn bi cùng cửa và rồng bay ra. Mỗi cửa có tiền thật, tiền ảo, số người, "nhà cái nếu ra cửa này". Chọn cửa từng bánh ngay trên vòng, thấy lời lỗ thấp nhất và cao nhất trước khi đặt.
+- **Giữ đủ**: đường cầu 40 ván, tra ván, người cược kèm số dư và IP, danh sách lệnh nổ, huỷ lệnh đặt. Endpoint cũ không đổi.
+- **Tệp**: `BatMon.tsx`, `batmon.css`, `public/batmon/` (nguồn ảnh ở `SOURCES.md`), V987 (thay `game.batmon_admin_table`, thêm `virtual`), `BatMonResultAdmin.HouseIf`, `BatMonVirtualTable.ToldToAdmins`. Chi tiết: `cong/go88/HOP-DONG-BAT-MON.md` §8.6.
+- **Không chạm tiền.** Tiền ảo đọc từ bảng chung V975 nên trang biết số khách và tiền theo cửa, không biết tên từng khách; tên có trong danh sách người chơi của bàn.
+- **Kiểm**: `BatMonAdminTests`, `BatMonVirtualTableTests`, `AdminDefinerTests`, `LiveMigrationTests`; chụp ẩn 390×844 (WebKit) và 1440×900, sáng và tối, ba pha của ván: không tràn ngang, không lỗi, nút nào cũng ≥ 44 px.
+
 ## 2026-12-26 — Bát Môn 601: 3 bi trả ×5 như bảng in trên bàn, ảnh luật hai trang (chat 10, gói 3)
 
 - **Việc**: ba bánh dừng ở một cửa trả ×5 (gồm vốn), trước đây ×4 trong khi bàn của client in "3 TẦNG X5". Ô X2 vẫn cộng thêm 1. RTP 97,69 % → 98,37 % (1149/1168). Khoá `8Gates` có hai ảnh: luật và ô X2, hũ. Ảnh vẫn TẮT (`ReleaseLoadsRemoteImages`).

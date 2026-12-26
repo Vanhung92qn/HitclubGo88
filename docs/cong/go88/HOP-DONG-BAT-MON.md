@@ -367,6 +367,17 @@ tính tiền thật.
 - **Chỉnh**: dòng 601 ở trang admin "Bot & bàn ảo" (V985): số khách, thời gian ở, % đặt, nhịp chat, đua top. Công tắc cứng
   `BatMon:Bots:Enabled` (compose); tắt thì bàn chỉ còn người thật.
 
+### 8.6 Trang chỉnh cầu (trang quản trị, `BatMon.tsx`; 26/12)
+
+Trận bát quái: tám hướng là tám cửa, bốn vành là bốn bánh, chạy theo đúng nhịp ván (mục 4). Trang đọc `game.batmon_admin_table`
+2 giây một lần; endpoint như cũ, bảng có thêm hai khoá:
+- `virtual` (V987): khách ảo ở bàn và tiền ảo theo cửa, do gamehost ghi vào bảng chung `game.virtual_table_shown` (V975,
+  [`../../THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §17). Tiền ảo chỉ của ván đang hiện; chưa host nào ghi thì `null`;
+- `houseIf`: nhà cái giữ bao nhiêu tiền thật nếu **một** bi dừng ở cửa đó, ba bi kia vào cửa không ai cược, chưa tính X2. Đặt đủ bốn bánh
+  thì trang hỏi `batmon-preview`: hai mức thấp nhất và cao nhất theo X2, vì X2 tới lúc đóng cược mới rút.
+
+Kết quả và ô X2 chỉ hiện khi ván đã khoá cược. Ván đã trả lấy số đã trả thật, không tính lại, vì ván cũ có thể trả theo bảng cũ (mục 2).
+
 ## 9. Số dư
 
 Như Tài Xỉu (`HOP-DONG-TAI-XIU.md` §5): server đẩy `[5,{cmd:317, As:{vip,gold,chip,safe}}]` trên **socket card** mỗi khi số dư đổi;
