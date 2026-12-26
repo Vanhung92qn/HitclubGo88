@@ -224,6 +224,13 @@ public static class SlotFrames
         return Extension(body);
     }
 
+    /// <summary>The <c>Js</c> rows of a game's own frame, <c>{J, aid, b}</c>: what a big slot's 1300 carries where its client reads them there.</summary>
+    internal static JsonArray JackpotRows(IReadOnlyList<SlotJackpotShown> jackpots)
+    {
+        ArgumentNullException.ThrowIfNull(jackpots);
+        return Js(jackpots, withGame: false);
+    }
+
     private static JsonArray Js(IReadOnlyList<SlotJackpotShown> jackpots, bool withGame)
     {
         var js = new JsonArray();

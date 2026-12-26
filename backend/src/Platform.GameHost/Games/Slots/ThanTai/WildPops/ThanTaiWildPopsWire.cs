@@ -41,7 +41,8 @@ internal sealed class ThanTaiWildPopsWire : IBigSlotWire
                 ? new BigSlotFreeSpinsShown(stake, free.Left, free.Lines)
                 : new BigSlotFreeSpinsShown(stake, 0, []))
             .ToArray();
-        return SimmsJsonBigSlotFrames.Subscribed(ClientGid, rows, gambling?.Credit);
+        // No Js: this client reads its jackpots from 1304 alone (ThanTaiController.ts:411-413), which follows at once.
+        return SimmsJsonBigSlotFrames.Subscribed(ClientGid, rows, gambling?.Credit, jackpots: null);
     }
 
     /// <summary>
