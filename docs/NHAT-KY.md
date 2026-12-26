@@ -20,14 +20,24 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `Games.Plinko.Tests` 33/33 · `PlinkoSpinStoreTests` 11/11 trên PostgreSQL thật (gồm nổ hũ + đối soát sạch) · `PlinkoWireTests` 17/17 ·
   `LiveMigrationTests` 16/16 (V890 chạy thật) · `*Reconcil*` 350 · `Platform.Api.Tests` 180/180 · `Platform.Architecture.Tests` 120/120 · golden composition
   ghi lại (9 dòng Plinko ở hai tệp `gamehost.hitclub*`, danh sách đối soát của worker dời số).
-- **Ba phép đột biến**: (1) bảng trọng số bàn đinh `10 → 20` và `SecondLevelCounts 60 → 50` ⇒ test luật ĐỎ; (2) khoá chống trùng của lần quay thành duy nhất mỗi
+- **Bốn phép đột biến**: (1) bảng trọng số bàn đinh `10 → 20` và `SecondLevelCounts 60 → 50` ⇒ test luật ĐỎ; (2) khoá chống trùng của lần quay thành duy nhất mỗi
   lần thử ⇒ `One_order_is_one_spin_however_often_it_is_asked` ĐỎ (trùng khoá chính `plinko_spin_pkey`); (3) `Guid.NewGuid()` trở lại trong vòng thử lại ⇒ hai
-  bài `PlinkoWireTests` ĐỎ. Khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi chạy lại trên build `--no-incremental`.
+  bài `PlinkoWireTests` ĐỎ; (4) `SpinStake` của lần quay thành `null` ⇒ `A_plinko_line_stakes_the_whole_spin…` ĐỎ với đúng cái sai nó canh: "Cược" đọc ra
+  **0** trên ván thắng (không đồng nào ra khỏi ví) thay vì 1.000. Khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi chạy lại trên build `--no-incremental`.
 - **Một ván trên client thật** (`e2e/genb-local.mjs` pha `plinko-flow`, client Go88 build `b29a73f31`): vào từ ô sảnh `vgs_270`, "Thử Vận May" thắng mở mini game
   **hai cấp** (40 bi rồi 60 bi, mỗi cấp một bánh xe `0,5×` và `1×`, trả 10.320) — client chạy hết, nút mở lại; rồi hai lần quay operator ra lệnh
   (`game.plinko_force`): mười bi vào cặp `0,2×` (trả 200), và năm bi ô giữa làm đầy thanh (năm nhịp `0,2` cộng đúng 1) ⇒ `iLw` true, `mLw` `0,5×`, trả 150. Ví
   5.000.000 → 5.010.320 → 5.009.520 → 5.008.670, mỗi mốc khớp sổ cái; hũ 500.000 → 500.010 → 500.020 (góp 1 %); đối soát sau cùng **sạch** (26 tài khoản,
   5 giao dịch, 13 bút toán); không vi phạm CSP, không lỗi trang, mọi socket trên site. Ràng buộc `nB / 2^(cLv−1) ∈ 20…100` đúng trên ván thật: 40/1 và 60/2.
+- **Lịch sử mọi game** (gói 3a, lead yêu cầu trước khi gộp): `vgs_270` nằm trong `allowShowGameYourBet` (`T607/RMCGameYourBetOK.ts`:32) nên ô "Cược" của hộp hồ sơ ĐỌC
+  chi tiết. Thêm khoá `LedgerReferenceKind.PlinkoSpin` vào `GameHistory.IsRound` + nhánh `HistoryRounds.PlinkoSpinsAsync`, `PlinkoDetail`, `HistoryWords.ServiceOf(608)`
+  = "Plinko" (đúng `gameName` của ô sảnh), `HistoryWords.PlinkoResult` (chữ: `10 bi: 1 ô 150×, 9 ô 0.2×, vòng quay 0.5×, mini game 2 cấp, nổ hũ`), ô
+  `AllGamesCell.Plinko` và `[608] = new("vgs_270", …)`. **"Cược" lấy từ dòng của chính lần quay** (`SpinStake` = `total_bet`) chứ không lấy cử động trên ví: cược và
+  trả là MỘT bút toán nên ván thắng không có đồng nào đi ra — y như slot. Mini game của "Thử Vận May" thắng cược 0 ⇒ không nhiệm vụ nào đếm, vẫn là một dòng.
+  `showDetailPlinko` rẽ theo `plinkoConfig.isGYBUseFE` (`T607/RMCPlinkoConfig.ts`:3-7, mặc định TẮT, cổng không gửi `plinkoConfig`) nên JSON mang **cả hai** nhánh:
+  `sm` cho nhánh đang chạy, cộng `b`/`nB`/`tWA`/`mG`/`mNs`/`jpa` cho nhánh kia. Hợp đồng: §12. Cảnh Plinko **không có** nút lịch sử riêng (chỉ nhãn hũ) nên không
+  có popup nào phải làm. Còn thiếu, đã báo lead: hũ nổ trong chính giao dịch lần quay nên không có dòng `game.jackpot_pop` ⇒ bảng vàng và tin nổ hũ ở sảnh chưa
+  thấy — trình bày, không chạm tiền.
 - **Cạm bẫy** (đều thành bất biến có chốt kiểm, hợp đồng §11):
   - hệ số `bn` không có trong `aBn` ⇒ client **bỏ bi mà không đếm** ⇒ lần quay không bao giờ kết thúc, nút khoá vĩnh viễn (`PlinkoController.ts:481-500`);
   - `mLw` ngoài bảy ô (và ≠ 0), hay `nB / 2^(cLv−1)` ngoài `20…100` ⇒ bánh xe không có animation dừng ⇒ `rollDoneFunction` không chạy ⇒ treo

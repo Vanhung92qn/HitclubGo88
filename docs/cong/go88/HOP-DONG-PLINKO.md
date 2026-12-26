@@ -255,8 +255,33 @@ ra **0 dòng** cho `PlinkoController`, `PlinkoCommon`, `PlinkoMiniGameData`, `Pl
 
 ---
 
-## 12. Câu hỏi mở
+## 12. Lịch sử mọi game
+
+Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nào trong `T649/` nhắc tới LSC hay popup lịch sử; chỉ có nhãn hũ `lbJackpot`,
+`PlinkoController.ts`:93). Lần quay hiện ở tab "Lịch sử cược" của hộp hồ sơ — lịch sử mọi game
+([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.9) — và ô "Cược" ĐỌC chi tiết vì `vgs_270` nằm trong `allowShowGameYourBet`
+(`T607/RMCGameYourBetOK.ts`:32, Hitclub cùng dòng).
+
+- **Một dòng một lần quay**, khoá sổ cái `LedgerReferenceKind.PlinkoSpin` (48): `HistoryRounds.PlinkoSpinsAsync` đọc thẳng `game.plinko_spin`.
+  Ván quyết toán ngay khi dòng được ghi (§9) nên không có lần quay "chưa xong" và không bao giờ có huỷ-hoàn.
+- **"Cược" lấy từ dòng của chính lần quay** (`SpinStake` = `total_bet`), không lấy cử động trên ví: cược và trả là MỘT bút toán nên ví chỉ
+  đổi bằng phần ròng — y như slot. Mini game của một "Thử Vận May" thắng (kind 2) cược 0 ⇒ **không nhiệm vụ nào đếm nó**
+  (`GameHistory.ReadEndedRoundsAsync` bỏ ván cược 0), nhưng vẫn là một dòng lịch sử.
+- **Chữ**: `Cược <tiền>` · `<n> bi: <k> ô <hệ số>×, …` (ô trả cao trước), rồi `vòng quay <hệ số>×` / `vòng quay BONUS`, `mini game <n> cấp`
+  (`+ <n> cấp` nếu có vòng hai), `nổ hũ`. Lần "Thử Vận May": `Thử vận may` + `mini game …`. Tên game: `Plinko`
+  (`HistoryWords.ServiceOf`, đúng `gameName` của ô sảnh `vgs_270`); `gameNameConvert` không có khoá nào cho nó nên client in thẳng.
+- **`game_your_bet`**: `AllGamesCell.Plinko` → JSON mang **cả hai** nhánh của ô (bảng ở §4.9). Mặc định `isGYBUseFE` tắt nên ô in `sm`;
+  nếu cổng bật nó, các số `b`, `nB`, `tWA`, `mG`, `mNs`, `jpa` đủ để ô tự viết chữ.
+- Chốt: `GenBAllGamesGuardTests` (608 ⇒ `PlinkoSpin`, ô phải khác `None`) · `AllGamesDetailHistoryTests` (ván ép 150×: "Cược" = cả tiền cược
+  dù ví chỉ đổi phần ròng).
+
+🔴 Còn thiếu (gói sau): lần **nổ hũ** không ghi `game.jackpot_pop` (hũ Plinko nổ trong chính giao dịch lần quay, `plinko_spin.jackpot_won`),
+nên bảng vàng và tin nổ hũ ở sảnh chưa thấy nó. Chỉ là trình bày, không chạm tiền.
+
+---
+
+## 13. Câu hỏi mở
 
 1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
-2. Bảng xếp hạng `vgs_270` và lịch sử cược: gói 3.
+2. Bảng xếp hạng `vgs_270`: gói 3.
 3. Trang quản trị (đặt kết quả, chỉnh tỉ lệ, ép nổ hũ, auto thua): gói 4.

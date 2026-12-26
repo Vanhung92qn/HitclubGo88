@@ -104,6 +104,20 @@ public sealed record LoDeTicketsDetail(IReadOnlyList<LoDeTicketLine> Tickets) : 
 /// <summary>A Bầu Cua Bonus round, as its own history reads it (<see cref="BauCuaBonusHistoryStore"/>).</summary>
 public sealed record BauCuaBonusDetail(BauCuaBonusPlayerRound Round) : RoundDetail;
 
+/// <summary>
+/// A Plinko spin (game.plinko_spin, V890): the bet level it played, how many balls it dropped (0 for the mini game a won "Thử Vận May"
+/// opened), what its bins and its lucky wheel paid, what each level of its mini game paid - the first round's levels, then a second round's -
+/// and what its jackpot paid.
+/// </summary>
+public sealed record PlinkoDetail(
+    long Stake,
+    int Balls,
+    long BinsWon,
+    long WheelWon,
+    IReadOnlyList<long> FirstMiniGame,
+    IReadOnlyList<long> SecondMiniGame,
+    long JackpotWon) : RoundDetail;
+
 /// <summary>A jackpot pop: its round's number and the gate it popped on.</summary>
 public sealed record PopDetail(long Gn, short Gate) : RoundDetail;
 
@@ -824,6 +838,9 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.HacHongRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
+        // A Plinko spin: one transaction holds its bet, its balls, its wheel, its mini games and its jackpot (docs/cong/go88/HOP-DONG-PLINKO.md
+        // §9), so the spin's own row says what was staked - its SpinStake, as a slot spin's does.
+        or LedgerReferenceKind.PlinkoSpin
         // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the
         // player's table stack meets it — the all-games history's (C2a Q-A).
         or LedgerReferenceKind.TableStackRound;

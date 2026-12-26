@@ -4,11 +4,14 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Plinko;
+using Games.Plinko;
 using Games.Slots;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
 using BaccaratOutcome = Games.Baccarat.OutcomeClass;
+using PlinkoPayRates = Games.Plinko.PayRates;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
@@ -189,6 +192,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.KenoTwentyOfEightyRound:
                     played.AddRange(await StakedRoundsAsync(
                         connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.PlinkoSpin:
+                    played.AddRange(await PlinkoSpinsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.LoDeDraw:
                     played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -494,6 +500,64 @@ internal static class HistoryRounds
             {
                 SpinStake = free ? 0 : reader.GetInt64(2),
                 Detail = new SpinLinesDetail(reader.GetFieldValue<short[]>(11), reader.GetFieldValue<short[]>(12)),
+            });
+        }
+
+        return spins;
+    }
+
+    // game.plinko_spin.kind (V890): 1 a paid spin, 2 the mini game a won "Thử Vận May" opened.
+    private const short PlinkoPaidSpin = 1;
+
+    // Plinko (game.plinko_spin, V890): a spin is ONE ledger transaction - its bet, its balls, its lucky wheel, its mini games and its
+    // jackpot (docs/cong/go88/HOP-DONG-PLINKO.md §9) - so a row exists only once the spin has settled: there is no spin to wait for and
+    // none is ever voided. A spin's stake comes from its own row, as a slot spin's does, because the ledger nets the bet and the win on
+    // the main account. The mini game a won "Thử Vận May" opened (kind 2) staked nothing: its SpinStake is 0, so no quest counts it
+    // (GameHistory.ReadEndedRoundsAsync), while the all-games history shows what it paid.
+    private static async Task<List<PlayedRound>> PlinkoSpinsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var spins = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.kind, s.stake, s.balls, s.total_bet, s.steps, s.wheel_bp, s.mini, s.bins_won, s.wheel_won, s.jackpot_won
+              FROM game.plinko_spin AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var paid = reader.GetInt16(2) == PlinkoPaidSpin;
+            var stake = reader.GetInt64(3);
+            var totalBet = reader.GetInt64(5);
+            var wheelBp = await reader.IsDBNullAsync(7, cancellationToken).ConfigureAwait(false) ? (int?)null : reader.GetInt32(7);
+            var mini = await reader.IsDBNullAsync(8, cancellationToken).ConfigureAwait(false)
+                ? null
+                : PlinkoMiniJson.Rebuild(PlinkoMiniJson.Read(reader.GetString(8)), stake);
+            var jackpot = reader.GetInt64(11);
+            spins.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.PlinkoSpin, id),
+                reader.GetInt16(1),
+                "PK" + Number(id),
+                Number(id),
+                paid ? "Cược " + HistoryWords.Money(totalBet) : "Thử vận may",
+                HistoryWords.PlinkoResult(reader.GetFieldValue<short[]>(6), wheelBp, mini, jackpot > 0),
+                0)
+            {
+                SpinStake = paid ? totalBet : 0,
+                Detail = new PlinkoDetail(
+                    stake,
+                    reader.GetInt16(4),
+                    reader.GetInt64(9),
+                    reader.GetInt64(10),
+                    [.. mini?.First.Levels.Select(level => level.Paid) ?? []],
+                    [.. mini?.Second?.Levels.Select(level => level.Paid) ?? []],
+                    jackpot),
             });
         }
 
@@ -1091,6 +1155,7 @@ internal static class HistoryWords
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
+        608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         _ => "Game bài",
     };
 
@@ -1126,6 +1191,48 @@ internal static class HistoryWords
     public static string SlotExtras(bool bonus, short freeSpinsWon, int chainMultiplier = 1) =>
         (bonus ? ", vòng thưởng" : "")
         + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" + Times(chainMultiplier) : "");
+
+    /// <summary>
+    /// What a Plinko spin came to, in the words of the board the player watched (<see cref="Board"/>: the multipliers of its bins, the
+    /// client's <c>aBn</c>) - its balls by bin, the most paying first - then the lucky wheel its Spin Bonus bar earned, the mini game it
+    /// opened and its jackpot. The mini game a won "Thử Vận May" opened drops no ball of its own, so its line says the mini game alone.
+    /// </summary>
+    public static string PlinkoResult(IReadOnlyList<short> steps, int? wheelBp, MiniGameVisit? mini, bool jackpot)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        var words = new List<string>();
+        if (steps.Count > 0)
+        {
+            words.Add(steps.Count.ToString(CultureInfo.InvariantCulture) + " bi: " + string.Join(
+                ", ",
+                steps.GroupBy(step => (int)step)
+                    .OrderByDescending(bin => bin.Key)
+                    .Select(bin => bin.Count().ToString(CultureInfo.InvariantCulture) + " ô " + PlinkoRate(Board.MultiplierOf(bin.Key)))));
+        }
+
+        if (wheelBp is { } bp)
+        {
+            words.Add("vòng quay " + (bp == LuckyWheel.BonusBp ? "BONUS" : PlinkoRate(bp / (decimal)PlinkoPayRates.Scale)));
+        }
+
+        if (mini is { } visit)
+        {
+            words.Add("mini game " + PlinkoLevels(visit.First) + (visit.Second is { } second ? " + " + PlinkoLevels(second) : ""));
+        }
+
+        if (jackpot)
+        {
+            words.Add("nổ hũ");
+        }
+
+        return string.Join(", ", words);
+    }
+
+    /// <summary>A mini game round in the history's words: how many levels its ladder came to.</summary>
+    private static string PlinkoLevels(MiniGameRound round) => round.Levels.Count.ToString(CultureInfo.InvariantCulture) + " cấp";
+
+    /// <summary>A multiplier as the board prints it, the client's own number (aBn): "0.2×", "1000×".</summary>
+    private static string PlinkoRate(decimal multiplier) => multiplier.ToString("0.####", CultureInfo.InvariantCulture) + "×";
 
     /// <summary>" ×2" for what a chain pays twice; nothing at ×1.</summary>
     public static string Times(int multiplier) => multiplier > 1 ? " ×" + multiplier.ToString(CultureInfo.InvariantCulture) : "";
