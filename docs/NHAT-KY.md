@@ -9,7 +9,9 @@ Mục mới nhất ở trên cùng.
   bằng `bash tools/vps.sh portal hitclub client-rollback`. Người chơi thấy: nút luật chơi mở ảnh của mình, phòng Xóc Đĩa hết nhãn 100/1K và mượt hơn, nút DỪNG của Aviator
   hiện tiền nhân hệ số, ẩn rồi hiện lại trang không còn chạy nhanh dần.
 - **Lượt 6** LIVE Hitclub 17:08, Go88 17:11, `a3530478f`: trang chỉnh cầu Bát Môn vẽ lại (chat 10, V987).
-- **Lượt 7, chỉ Hitclub**: gộp `client/goi-x` (chat 04): ô game của gói X, ô Cào Rùa, ảnh luật bật (`ReleaseLoadsRemoteImages`).
+- **Lượt 7, chỉ Hitclub**, LIVE 17:14, `64a739266`: gộp `client/goi-x` (chat 04): ô game của gói X, ô Cào Rùa, ảnh luật bật (`ReleaseLoadsRemoteImages`). Hồ sơ gửi đủ 16 khoá, 24 ảnh tải được;
+  trang mở tới màn đăng nhập trong 8 giây, 0 lỗi trang, 0 yêu cầu hỏng. Sau đăng nhập chưa thử, chờ chủ.
+- **Mở công tắc trên Hitclub** lúc 17:10: 602 Tam Hoa, 2400 Tỷ Phú Đại Dương, 2415 Keno, 327 Tài Xỉu Jackpot; cả bốn chạy ván. Go88 mở năm game (thêm 601) sau khi có client mới.
 - 🔴 **Từ commit này không deploy server Go88** cho tới khi Go88 chạy client gói X: bản client Go88 đang phục vụ gặp ảnh luật từ xa thì ném TypeError và popup trống. Muốn vá gấp
   Go88 trước lúc đó thì deploy từ `e6f7c4cef`.
 
