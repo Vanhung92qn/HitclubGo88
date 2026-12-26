@@ -16,7 +16,13 @@ namespace Platform.Admin;
 ///   wire (V831), on/off, window. The page of this line sends this one.</item>
 /// <item><c>POST /api/admin/lobby/banners/{id}/update</c> {action, link?, gameId?, enabled, startsAt?, endsAt?} — the same on Sunwin's wire,
 ///   which no portal of this line serves: left in place, no page here sends it.</item>
-/// <item><c>POST /api/admin/lobby/banners/{id}/move</c> {up} · <c>POST /api/admin/lobby/banners/{id}/delete</c>.</item>
+/// <item><c>POST /api/admin/lobby/banners/{id}/move</c> {up} · <c>POST /api/admin/lobby/banners/{id}/delete</c> — either list's row: a move
+///   walks the row's own list (V834), a delete names one row.</item>
+/// <item><c>POST /api/admin/lobby/events?title=…</c> — the body IS the picture: an event of the lobby's event popup added at the end, off,
+///   with a dead button (V834). 200 {id}; 400 {code} for the picture or the line; 409 when there are 10.</item>
+/// <item><c>POST /api/admin/lobby/events/{id}/image</c> — a new picture, the popup's frame at the most. 200/400/404 (a banner's id is 404).</item>
+/// <item><c>POST /api/admin/lobby/events/{id}/update</c> {title, tap, argument?, enabled, startsAt?, endsAt?} — the line, what the button
+///   opens, on/off, window.</item>
 /// <item><c>GET /api/admin/lobby/banners/{id}/image</c> — the picture, for the page's preview (the admin site's CSP shows its own origin's only).</item>
 /// <item><c>POST /api/admin/lobby/support</c> {chatUrl?, vipChatUrl?} — the live-chat button's links; "" unsets one.</item>
 /// </list>
@@ -38,6 +44,9 @@ public static class AdminLobbyBannerEndpoints
         app.MapPost("/api/admin/lobby/banners/{id:long}/update", UpdateAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/lobby/banners/{id:long}/move", MoveAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/lobby/banners/{id:long}/delete", DeleteAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/events", AddEventAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/events/{id:long}/image", SetEventImageAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/events/{id:long}/update", SetEventAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/lobby/support", SetSupportAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
@@ -65,6 +74,13 @@ public static class AdminLobbyBannerEndpoints
             suggestedHeight = BannerImages.SuggestedHeight,
             framePercent = BannerImages.FramePercent,
             mostLinkLength = BannerCommands.MostLinkLength,
+            // The event popup's (V834): its own cap, its frame — a picture is drawn at its own pixels there, never stretched — its line's
+            // length, and the taps its button knows.
+            mostEvents = LobbyBannerAdmin.MostEvents,
+            mostTitleLength = LobbyBannerAdmin.MostTitleLength,
+            eventWidth = BannerImages.EventWidth,
+            eventHeight = BannerImages.EventHeight,
+            eventTaps = BannerTapTargets.EventTaps.Select(tap => (short)tap).Order().ToArray(),
             // The generation-B wire's (V831): the lobby tiles a tap may open and the settings its popup scrolls to.
             lobbyTiles = BannerTapTargets.Tiles.Order(StringComparer.Ordinal).ToArray(),
             settingKeys = BannerTapTargets.Settings.Order(StringComparer.Ordinal).ToArray(),
@@ -119,6 +135,57 @@ public static class AdminLobbyBannerEndpoints
         }
 
         return Changed(await banners.SetImageAsync(id, picture, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> AddEventAsync(HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        // The body is the picture, so the line comes in the query string.
+        var title = http.Request.Query["title"].ToString();
+        if (await PictureAsync(http, ct).ConfigureAwait(false) is not { } picture)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "too_large");
+        }
+
+        return Changed(await banners.AddEventAsync(picture, title, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> SetEventImageAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        if (await PictureAsync(http, ct).ConfigureAwait(false) is not { } picture)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "too_large");
+        }
+
+        return Changed(await banners.SetEventImageAsync(id, picture, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> SetEventAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<EventUpdateRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // "" is no argument: the page clears a field rather than removing it.
+        var argument = string.IsNullOrWhiteSpace(request.Argument) ? null : request.Argument.Trim();
+        var settings = new LobbyEventSettings(request.Title ?? "", (BannerTap)request.Tap, argument, request.Enabled, request.StartsAt, request.EndsAt);
+        return Changed(await banners.SetEventAsync(id, settings, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> UpdateAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
@@ -263,6 +330,8 @@ public static class AdminLobbyBannerEndpoints
     public sealed record BannerUpdateRequest(short Action, string? Link, int? GameId, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
 
     public sealed record BannerTapRequest(short Tap, string? Argument, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
+
+    public sealed record EventUpdateRequest(string? Title, short Tap, string? Argument, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
 
     public sealed record BannerMoveRequest(bool Up);
 
