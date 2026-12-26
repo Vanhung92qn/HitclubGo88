@@ -281,6 +281,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // Kỳ Lân's (V290) are in game.qilin_round, in Sun Rồng's shape (ends_at moved at the close when the round pops).
     // Keno's (V240) are in game.keno_round, in Roulette's shape. Keno 2415's (V690) in game.keno_twenty_of_eighty_round, the same codes, numbered
     // per table (counter): its newest is the one opened last in any table (the highest id), and the next is due at its ends_at.
+    // Number Game 609's (V900) in game.number_game_round, numbered per table (counter), its newest the one opened last in any of its six
+    // tables: a round of three windows, so its state is its WINDOWS' — open while one takes bets, "closed" while one holds a ball that is
+    // not paid — and it closes next at the first window still to run. The next round is due at its ends_at.
     // Bát Môn's (V750) in game.batmon_round, the same codes, numbered by counter (the client's sid); the next is due at its ends_at (moved
     // 5 s later at the close when the round pops). Tam Hoa's (V790) in game.tamhoa_round, in Bát Môn's shape (its ends_at never moves).
     // Xì Dách's (V260) are in game.xidach_round, its codes told as these: 1 betting is open; 2 drawing and 3 the dealer's turn are
@@ -368,6 +371,18 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.keno_twenty_of_eighty_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.counter,
+                            CASE WHEN n.status = 1 AND EXISTS (SELECT 1 FROM game.number_game_segment AS w
+                                                                WHERE w.round_id = n.id AND w.status = 2) THEN 2::smallint
+                                 ELSE n.status END,
+                            n.opens_at,
+                            coalesce((SELECT min(w.closes_at) FROM game.number_game_segment AS w
+                                       WHERE w.round_id = n.id AND w.status IN (0, 1)),
+                                     (SELECT max(w.closes_at) FROM game.number_game_segment AS w WHERE w.round_id = n.id)),
+                            (SELECT max(w.closed_at) FROM game.number_game_segment AS w WHERE w.round_id = n.id),
+                            n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
+                       FROM game.number_game_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.batmon_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)

@@ -30,6 +30,7 @@ public static class ReconciliationCatalog
         new BaccaratReconciliation(),
         new SlotsReconciliation(),
         new KenoTwentyOfEightyReconciliation(),
+        new NumberGameReconciliation(),
         new BatMonReconciliation(),
         new TamHoaReconciliation(),
         new LiveReconciliation(),

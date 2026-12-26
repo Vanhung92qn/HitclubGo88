@@ -147,6 +147,11 @@ public sealed record NumberGameClose(bool Closed, short? Ball, NumberGameLever? 
 /// <param name="Bet">The gate, already read off the wire for the version and the segment (<see cref="NumberGameBetTypes.TryParse"/>).</param>
 /// <param name="Amount">Coins: a whole number of K (<see cref="NumberGameRules.CoinsOf"/>).</param>
 /// <param name="ClientRateHundredths">What the client showed, for comparing only: the server pays its own rate (the lead, 2026-12-27).</param>
+/// <param name="ClientNote">
+/// The client's own <c>bet_desc</c> (§4.4), kept word for word to be given back as <c>odddesc</c> in the bet history. The server reads
+/// part [1] of it in ONE place only — a Mini table's first window, where both Warrior buttons send <c>next_l</c> (defect N4) — and that
+/// reading happens before the request is made (<see cref="NumberGameBetTypes.TryParse"/>): here it is data, never a decision.
+/// </param>
 public sealed record NumberGameBetRequest(
     Guid RequestId,
     long SegmentId,
@@ -154,7 +159,12 @@ public sealed record NumberGameBetRequest(
     long PlayerId,
     NumberGameBet Bet,
     long Amount,
-    int ClientRateHundredths);
+    int ClientRateHundredths,
+    string ClientNote)
+{
+    /// <summary>The longest note the row holds (V900's check): the client's is about sixty characters.</summary>
+    public const int MostNoteLength = 200;
+}
 
 /// <summary>What a bet request came to.</summary>
 public enum NumberGameBetVerdict
@@ -214,6 +224,7 @@ public sealed record NumberGameBetRecord(
     NumberGameBet Bet,
     long Amount,
     int RateHundredths,
+    string ClientNote,
     DateTimeOffset PlacedAt);
 
 /// <summary>A settlement or void found the escrow, the bets or the positions not adding up: nothing was paid (CLAUDE.md §3.2 rule 16).</summary>

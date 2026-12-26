@@ -575,6 +575,38 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyRoundGotWhatItsBallsSay = new(nameof(KenoTwentyOfEightyRoundGotWhatItsBallsSay));
 
+    /// <summary>A Number Game 609 round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §3).</summary>
+    public static readonly ReconciliationCheck NumberGameEndedRoundEscrowIsEmpty = new(nameof(NumberGameEndedRoundEscrowIsEmpty));
+
+    /// <summary>
+    /// A live Number Game 609 round's escrow holds exactly the stakes of its positions that have not been paid: a round pays one window at a
+    /// time, so the stakes of the windows still to come stay in it.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameLiveRoundEscrowHoldsItsBets = new(nameof(NumberGameLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>
+    /// Every Number Game 609 position's stake is the sum of the bets its window SETTLES — a Warrior bet of the first window among the third's —
+    /// and no bet is without its position.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGamePositionsEqualTheirBets = new(nameof(NumberGamePositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Number Game 609 round as its rows say: debited all they staked; credited what each window of it stored
+    /// for them (a settled window its return, a voided one the stake). And the other way, of the transactions made in the window: a round's
+    /// transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameRoundPaidEachPlayerItsReturn = new(nameof(NumberGameRoundPaidEachPlayerItsReturn));
+
+    /// <summary>No Number Game 609 round is still live past its last window's close and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck NumberGameKeepsItsSchedule = new(nameof(NumberGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Number Game 609 window settled lately stores as its return is what the rules give for the bets that window
+    /// settles — each at the rate it was taken at — and the balls the round had drawn by then: the other checks compare the money with the
+    /// stored returns; only this one says whether those returns are the balls'.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameWindowGotWhatItsBallsSay = new(nameof(NumberGameWindowGotWhatItsBallsSay));
+
     /// <summary>A Bát Môn round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-BAT-MON.md §8.2).</summary>
     public static readonly ReconciliationCheck BatMonEndedRoundEscrowIsEmpty = new(nameof(BatMonEndedRoundEscrowIsEmpty));
 

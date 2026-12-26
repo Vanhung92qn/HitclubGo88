@@ -187,6 +187,10 @@ internal static class HistoryRounds
                     played.AddRange(await StakedRoundsAsync(
                         connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.NumberGameRound:
+                    played.AddRange(await NumberGameRoundsAsync(
+                        connection, transaction, playerId, family.Key, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.LoDeDraw:
                     played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
@@ -873,6 +877,47 @@ internal static class HistoryRounds
                 "Cược bàn " + HistoryWords.Money(stake),
                 null,
                 0) { TableStake = stake, End = reader.GetBoolean(3) ? HistoryEnd.Voided : HistoryEnd.Settled });
+        }
+
+        return rounds;
+    }
+
+    /// <summary>
+    /// Number Game 609 (V900): a round of three windows, each window with its own positions. One line a ROUND, of all the player staked
+    /// across its windows — the Warrior bet of the first window among the third's. A round is settled (3) or voided (4) as a whole.
+    /// </summary>
+    private static async Task<List<PlayedRound>> NumberGameRoundsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long playerId,
+        short kind,
+        long[] ids,
+        bool withVoided,
+        CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            $"""
+            SELECT r.id, r.game_id, r.counter, sum(p.stake)::bigint, r.status = 4
+              FROM game.number_game_round AS r
+              JOIN game.number_game_segment AS s ON s.round_id = r.id
+              JOIN game.number_game_round_player AS p ON p.segment_id = s.id AND p.player_id = $2
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.counter, r.status
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var number = Number(reader.GetInt64(2));
+            rounds.Add(new PlayedRound(
+                new RoundRef(kind, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Đặt " + HistoryWords.Money(reader.GetInt64(3)), null, 0)
+            {
+                End = reader.GetBoolean(4) ? HistoryEnd.Voided : HistoryEnd.Settled,
+            });
         }
 
         return rounds;

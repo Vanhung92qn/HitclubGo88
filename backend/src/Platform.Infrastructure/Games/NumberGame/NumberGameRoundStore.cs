@@ -801,6 +801,12 @@ public sealed partial class NumberGameRoundStore(
             throw new ArgumentOutOfRangeException(nameof(request), request.Amount, "A bet is a whole number of K in range.");
         }
 
+        if (request.ClientNote.Length > NumberGameBetRequest.MostNoteLength)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(request), request.ClientNote.Length, $"A bet's note is at most {NumberGameBetRequest.MostNoteLength} characters.");
+        }
+
         // A first attempt on a window of another game, or on one not taking bets, gains nothing — not even an escrow account. The bet's
         // transaction decides again under the window's lock. A resend never looks: what this look tells of it is not the truth.
         var roundId = await ReadRoundIdOfSegmentAsync(request.SegmentId, cancellationToken).ConfigureAwait(false);
@@ -945,8 +951,8 @@ public sealed partial class NumberGameRoundStore(
             $"""
             INSERT INTO game.number_game_bet AS b
                 (request_id, round_id, segment, segment_id, settle_segment, settle_segment_id, player_id, login_id,
-                 bet_kind, bet_index, amount, rate)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 bet_kind, bet_index, amount, rate, bet_desc)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             RETURNING {BetColumns}
             """);
         bet.Parameters.Add(Uuid(request.RequestId));
@@ -961,6 +967,7 @@ public sealed partial class NumberGameRoundStore(
         bet.Parameters.Add(Smallint(request.Bet.Index));
         bet.Parameters.Add(Bigint(request.Amount));
         bet.Parameters.Add(Smallint(checked((short)rate)));
+        bet.Parameters.Add(Text(request.ClientNote));
         await using var reader = await bet.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
             ? ReadBet(reader)

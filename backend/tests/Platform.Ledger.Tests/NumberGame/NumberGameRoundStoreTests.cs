@@ -107,6 +107,8 @@ public sealed class NumberGameRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(state.At(1).Id, bet.SettleSegmentId);
         Assert.Equal(1, bet.SettleSegment);
         Assert.Equal(191, bet.RateHundredths);
+        // The client's own line beside the bet, kept word for word: the bet history gives it back as odddesc (contract §4.4).
+        Assert.Equal("[0] @ 1.91;over;Number Wheel;Turbo Number Game", bet.ClientNote);
         Assert.Equal(Funds - Ten, outcome.Balance);
         Assert.Equal(Funds - Ten, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(Ten, await world.EscrowAsync(state.Round.Id, Ct));

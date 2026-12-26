@@ -28,7 +28,7 @@ public sealed partial class NumberGameRoundStore
     internal const string BetColumns =
         """
         b.id, b.request_id, b.round_id, b.segment, b.segment_id, b.settle_segment, b.settle_segment_id, b.player_id,
-        b.bet_kind, b.bet_index, b.amount, b.rate, b.placed_at
+        b.bet_kind, b.bet_index, b.amount, b.rate, b.bet_desc, b.placed_at
         """;
 
     internal const string SelectBet = $"SELECT {BetColumns} FROM game.number_game_bet AS b";
@@ -141,7 +141,8 @@ public sealed partial class NumberGameRoundStore
             new NumberGameBet((NumberGameBetKind)reader.GetInt16(8), reader.GetInt16(9)),
             reader.GetInt64(10),
             reader.GetInt16(11),
-            reader.GetFieldValue<DateTimeOffset>(12));
+            reader.GetString(12),
+            reader.GetFieldValue<DateTimeOffset>(13));
     }
 
     private static async Task<IReadOnlyList<NumberGamePlacedBet>> ReadPlacedBetsAsync(

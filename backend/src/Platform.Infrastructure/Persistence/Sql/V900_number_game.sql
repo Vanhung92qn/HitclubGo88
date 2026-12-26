@@ -253,8 +253,13 @@ CREATE TABLE game.number_game_bet (
     -- What a win returns, the stake included, in hundredths of the stake: the rate the SERVER worked out when the bet was taken, the one
     -- it is settled at. What the client sent is only ever compared with it (the lead, 2026-12-27).
     rate              smallint    NOT NULL,
+    -- What the client wrote beside the bet (PDN:942): "[<prev_number>] @ <rate>;<gate label>;Number Wheel;<table name>". Kept WORD FOR
+    -- WORD, to be given back as odddesc in the bet history (contract §4.3); the server reads part [1] of it in ONE place only — a Mini
+    -- table's first window, where both Warrior buttons send next_l (defect N4) — and never anywhere else.
+    bet_desc          text        NOT NULL,
     placed_at         timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_number_game_bet_request UNIQUE (request_id),
+    CONSTRAINT ck_number_game_bet_desc CHECK (length(bet_desc) <= 200),
     CONSTRAINT fk_number_game_bet_placed FOREIGN KEY (segment_id, round_id, segment)
         REFERENCES game.number_game_segment (id, round_id, segment),
     CONSTRAINT fk_number_game_bet_settles FOREIGN KEY (settle_segment_id, round_id, settle_segment)
@@ -454,7 +459,7 @@ GRANT UPDATE (stake, returned) ON game.number_game_round_player TO platform_app;
 
 -- A bet is inserted whole and never changed.
 GRANT INSERT (request_id, round_id, segment, segment_id, settle_segment, settle_segment_id, player_id, login_id, bet_kind, bet_index,
-              amount, rate) ON game.number_game_bet TO platform_app;
+              amount, rate, bet_desc) ON game.number_game_bet TO platform_app;
 
 -- The admin host writes (and reads) the pending result; a new row is always pending, the game host binds and stamps it.
 GRANT SELECT ON game.number_game_result_override TO backoffice_app;

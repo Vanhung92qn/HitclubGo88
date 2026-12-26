@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.NumberGame;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -158,8 +159,11 @@ internal sealed class NumberGameWorld
     {
         var state = await ReadAsync(roundId, cancellationToken);
         var open = state.Open ?? throw new InvalidOperationException($"Round {roundId} has no open window.");
-        return new NumberGameBetRequest(
-            Guid.NewGuid(), open.Id, player.LoginId, player.Id, bet, amount, await RateAsync(roundId, bet, cancellationToken));
+        var rate = await RateAsync(roundId, bet, cancellationToken);
+        var note = string.Create(
+            CultureInfo.InvariantCulture,
+            $"[0] @ {rate / 100m:0.00};{NumberGameBetTypes.WireName(bet)};Number Wheel;{state.Round.Table.Name}");
+        return new NumberGameBetRequest(Guid.NewGuid(), open.Id, player.LoginId, player.Id, bet, amount, rate, note);
     }
 
     /// <summary>Takes one bet on the round's open window and asserts it went in; its outcome.</summary>
