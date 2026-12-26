@@ -95,11 +95,13 @@
 //                       profile that sends cfWeb (patched sources: Hitclub GCM:815, Go88 GCM:803), so a run there never sees what cfWeb does on the
 //                       portal's real name (the portal lead's S2, 14/12)
 //   E2E_KEEP            1: leave the hosts running at the end, for a person to look at the site (the run keeps the lock below with them)
-//   E2E_PORT_WAIT_MIN   how long a run waits, in minutes, for another run of this script on the machine to end (default 30): the ports
-//                       18700-18706 are fixed, so a run holds a lock (a socket listening on 127.0.0.1:18699) for its whole life; one that
-//                       finds it held waits, looking every 10 s, then fails with E2E_PORT_WAIT (exit 75) before starting anything. A port
-//                       still held once the lock is its own fails it with E2E_PORTS_LEFT (exit 76): the fish phase's containers that a run
-//                       which died left, or a run of a copy without the lock
+//   E2E_PORT_WAIT_MIN   how long a run waits, in minutes, for a lane of this machine to come free (default 30). Three runs fit side by side,
+//                       each in a lane of its own ports (18700-18706, 18710-18716, 18720-18726) and its own database, a socket listening
+//                       on the port below the lane's first (18699, 18709, 18719) its lock for its whole life; a fish phase runs in the
+//                       first lane alone, and two runs on one PostgreSQL never overlap. A run that finds no lane waits, looking every
+//                       10 s, then fails with E2E_PORT_WAIT (exit 75) before starting anything. A port still held once the lane is its
+//                       own fails it with E2E_PORTS_LEFT (exit 76): the fish phase's containers that a run which died left, or a run of
+//                       a copy without the lock
 // The player of the flow is made here by the worker's create-account, as an operator makes one while sign-up is closed; its password is
 // made for this run and handed to the flow in its environment alone, never written anywhere.
 import { spawn, spawnSync } from 'node:child_process';
@@ -246,43 +248,27 @@ function tableOf(root) {
 const clientTable = tableOf(clientRoot);
 console.log(`the client build: commit ${buildInfo.commit ?? 'not recorded'}, ${clientTable.files} files, table ${clientTable.sha256}`);
 
-const DATABASE = `genb_${portal}_e2e`;
-const SITE_PORT = 18700;
-const API_PORT = 18701;
-const HOST_PORT = 18702;
-// The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
-// relay — no balance would reach a socket (cmd 317) after a transfer.
-const WORKER_PORT = 18703;
-// The admin host and the https origin in front of it (the phases txmd5-admin and fish4: the admin's order of a god's pop; Poker's
-// cardswire and Catte's, for their set hands).
-const ADMIN_PORT = 18704;
-const ADMIN_SITE_PORT = 18705;
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look'];
-// Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
-// Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
-const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
-  || BOTS_PHASE;
 // The site as production fronts it (the fish phases alone: room 1, and room 4's gods): Sunwin's Caddy in Docker on 127.0.0.1, then the
 // portal's door.
 const FISH_PHASES = ['fish', 'fish4'];
 const FISH = phases.some((p) => FISH_PHASES.includes(p));
-const FISH_SITE_PORT = 18706;
-// Its origin: Sunwin's site <portal>.<PLATFORM_SITE_HOST>, the edge run with PLATFORM_SITE_HOST=test (genb-caddy-front.mjs). The api builds
-// the profile from it (Platform:PublicOrigin), as a portal's api from its own domain.
-const FISH_ORIGIN = `https://${portal}.test:${FISH_SITE_PORT}`;
-// The build judged as released (E2E_FISH_RELEASED=1): nothing of the run stands in for what the release must carry.
-const FISH_RELEASED = process.env.E2E_FISH_RELEASED === '1';
-// What the portal's release must name for the fish's lobby (HOP-DONG-BAN-CA.md §1.1; the client lane's B5.3).
-const FISH_IP_MASTER = '/ws/banca';
 
-// ---- One run at a time on this machine. The ports above are fixed, so are the database's name and the fish phase's containers: two runs
-// side by side break each other, the later one dying EADDRINUSE halfway through its setup (three lanes met that way, 15/12). So a run holds
-// a lock for its whole life — a socket listening on LOCK_PORT, which the operating system takes back however the process ends: no lock
-// is ever left behind, no lock file. A run that finds the lock held waits for it (a look every LOCK_LOOK_MS, at most E2E_PORT_WAIT_MIN
-// minutes) and, the wait over, fails with E2E_PORT_WAIT before it starts anything. Once the lock is its own, a port still held belongs to
-// no run of this script: the fish phase's containers that a run which died left, or a run of a copy without the lock. That fails the run
-// with E2E_PORTS_LEFT, before anything is started; nothing is stopped for it.
-const LOCK_PORT = 18699;
+// ---- Three runs at a time on this machine, each in a lane: its own ports, its own database name, its own lock. Two runs in one lane break
+// each other, the later one dying EADDRINUSE halfway through its setup (three lanes of work met that way, 15/12), so a run holds its lane's
+// lock for its whole life — a socket listening on the port below the lane's first, which the operating system takes back however the process
+// ends: no lock is ever left behind, no lock file. The fish phase's containers have fixed names: the first lane alone. A run also holds its
+// PostgreSQL for its whole life, by the server's port: two runs on one server would migrate its cluster-wide roles at once (XX000), and a
+// game host alone holds some 55 of a test server's 100 connections. A run that finds no lane, or its server taken, waits (a look every
+// LOCK_LOOK_MS, at most E2E_PORT_WAIT_MIN minutes) and, the wait over, fails with E2E_PORT_WAIT before it starts anything. Once the lane is
+// its own, a port still held belongs to no run of this script: the fish phase's containers that a run which died left, or a run of a copy
+// without the lock. That fails the run with E2E_PORTS_LEFT, before anything is started; nothing is stopped for it.
+const FIRST_PORT = 18700;
+const LANE_PORTS = 10;
+const lanePort = (lane, at) => FIRST_PORT + LANE_PORTS * lane + at;
+const lockPort = (lane) => lanePort(lane, -1);
+// A copy of this script from before the lanes knows the first one alone, so the others are taken first.
+const LANES = FISH ? [0] : [1, 2, 0];
+const SERVER_LOCK_PORT = 19_000 + (Number(new URL(adminUrl).port || '5432') % 1_000);
 const LOCK_LOOK_MS = 10_000;
 const PORT_WAIT_EXIT = 75;
 const PORTS_LEFT_EXIT = 76;
@@ -298,19 +284,60 @@ const listenOn = (port) => new Promise((resolve, reject) => {
   server.listen(port, '127.0.0.1', () => resolve(server));
 });
 const lockWait = Date.now();
-let lock = await listenOn(LOCK_PORT);
-while (!lock) {
+let serverLock = null;
+let laneLock = null;
+let lane = -1;
+// Takes what is still missing: the server first, then a lane. What holds the run back, or null once it has both.
+const heldBackBy = async () => {
+  serverLock ??= await listenOn(SERVER_LOCK_PORT);
+  if (!serverLock) return `another run on this PostgreSQL (127.0.0.1:${SERVER_LOCK_PORT})`;
+  for (const each of LANES) {
+    laneLock = await listenOn(lockPort(each));
+    if (laneLock) {
+      lane = each;
+      return null;
+    }
+  }
+  return `every lane taken (127.0.0.1:${LANES.map(lockPort).join(', ')})`;
+};
+for (let back = await heldBackBy(); back !== null; back = await heldBackBy()) {
   const waited = Date.now() - lockWait;
   if (waited >= portWaitMinutes * 60_000) {
-    console.error(`FAIL E2E_PORT_WAIT: another e2e run still holds 127.0.0.1:${LOCK_PORT} after ${portWaitMinutes} min (E2E_PORT_WAIT_MIN); nothing of this run was started`);
+    console.error(`FAIL E2E_PORT_WAIT: ${back} after ${portWaitMinutes} min (E2E_PORT_WAIT_MIN); nothing of this run was started`);
     process.exit(PORT_WAIT_EXIT);
   }
-  console.log(`waiting for another e2e run (it holds 127.0.0.1:${LOCK_PORT}): ${Math.round(waited / 1_000)} s of ${portWaitMinutes * 60} s`);
+  console.log(`waiting, ${back}: ${Math.round(waited / 1_000)} s of ${portWaitMinutes * 60} s`);
   await new Promise((resolve) => setTimeout(resolve, Math.min(LOCK_LOOK_MS, portWaitMinutes * 60_000 - waited)));
-  lock = await listenOn(LOCK_PORT);
 }
-// Held until the process ends; it does not keep node alive by itself (with E2E_KEEP the site does, and the lock stays with the hosts).
-lock.unref();
+// Held until the process ends; they do not keep node alive by themselves (with E2E_KEEP the site does, and the locks stay with the hosts).
+serverLock.unref();
+laneLock.unref();
+
+const DATABASE = `genb_${portal}_e2e${lane === 0 ? '' : `_${lane + 1}`}`;
+const SITE_PORT = lanePort(lane, 0);
+const API_PORT = lanePort(lane, 1);
+const HOST_PORT = lanePort(lane, 2);
+// The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
+// relay — no balance would reach a socket (cmd 317) after a transfer.
+const WORKER_PORT = lanePort(lane, 3);
+// The admin host and the https origin in front of it (the phases txmd5-admin and fish4: the admin's order of a god's pop; Poker's
+// cardswire and Catte's, for their set hands).
+const ADMIN_PORT = lanePort(lane, 4);
+const ADMIN_SITE_PORT = lanePort(lane, 5);
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look'];
+// Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
+// Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
+const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
+  || BOTS_PHASE;
+const FISH_SITE_PORT = lanePort(lane, 6);
+// Its origin: Sunwin's site <portal>.<PLATFORM_SITE_HOST>, the edge run with PLATFORM_SITE_HOST=test (genb-caddy-front.mjs). The api builds
+// the profile from it (Platform:PublicOrigin), as a portal's api from its own domain.
+const FISH_ORIGIN = `https://${portal}.test:${FISH_SITE_PORT}`;
+// The build judged as released (E2E_FISH_RELEASED=1): nothing of the run stands in for what the release must carry.
+const FISH_RELEASED = process.env.E2E_FISH_RELEASED === '1';
+// What the portal's release must name for the fish's lobby (HOP-DONG-BAN-CA.md §1.1; the client lane's B5.3).
+const FISH_IP_MASTER = '/ws/banca';
+
 // The ports of the run, each held by something else now.
 const portsHeld = async () => {
   const held = [];
@@ -331,10 +358,10 @@ while (portsLeft.length > 0 && Date.now() - graceFrom < PORTS_GRACE_MS) {
   portsLeft = await portsHeld();
 }
 if (portsLeft.length > 0) {
-  console.error(`FAIL E2E_PORTS_LEFT: 127.0.0.1:${portsLeft.join(', ')} held while no run holds the lock — left by a run that died (the fish phase's containers) or held by a run without the lock: find it (Get-NetTCPConnection -LocalPort <port>); nothing of this run was started`);
+  console.error(`FAIL E2E_PORTS_LEFT: 127.0.0.1:${portsLeft.join(', ')} held while no run holds the lane — left by a run that died (the fish phase's containers) or held by a run without the lock: find it (Get-NetTCPConnection -LocalPort ${portsLeft[0]} | Select-Object OwningProcess; docker ps --filter name=genb-fish-); nothing of this run was started`);
   process.exit(PORTS_LEFT_EXIT);
 }
-console.log(`ok   the e2e lock 127.0.0.1:${LOCK_PORT} held by pid ${process.pid}${Date.now() - lockWait >= 1_000 ? ` after ${Math.round((Date.now() - lockWait) / 1_000)} s of waiting` : ''}; ports ${SITE_PORT}-${FISH_SITE_PORT} free`);
+console.log(`ok   lane ${lane + 1} of 3 (its lock 127.0.0.1:${lockPort(lane)}) held by pid ${process.pid}${Date.now() - lockWait >= 1_000 ? ` after ${Math.round((Date.now() - lockWait) / 1_000)} s of waiting` : ''}; ports ${SITE_PORT}-${FISH_SITE_PORT} free, database ${DATABASE}`);
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
@@ -526,18 +553,23 @@ const siteBlock = (() => {
   if (from < 0 || to < from) throw new Error('deploy/portal/Caddyfile: no http://:8080 site before the :8081 one');
   return caddyfile.slice(from, to);
 })();
-const matcher = (name) => {
-  const line = siteBlock.split('\n').find((l) => l.trim().startsWith(`@${name} path `));
-  if (!line) throw new Error(`deploy/portal/Caddyfile: no matcher @${name}`);
-  return line.trim().slice(`@${name} path `.length).split(/\s+/);
-};
-const HEALTH = matcher('publicHealth');
-const REST = matcher('genbRest');
-const SOCKETS = matcher('genbSockets');
-// Bắn Cá's socket and its jackpot history (B5.1): to the game host.
-const FISHES = matcher('genbFish');
+// Every route the door proxies, in the file's own order: `@name path …`, then its `handle @name` — to the api (the file's own `upstream`
+// snippet) or to the game host, a `rewrite * /prefix{uri}` put before the path. A game's own routes need no word here.
+const ROUTES = [...siteBlock.split('\n').filter((line) => !/^\s*(#|$)/.test(line)).join('\n')
+  .matchAll(/^\t@(\w+) path (.+)\n\thandle @\1 \{\n([\s\S]*?)^\t\}$/gm)].map(([, name, paths, body]) => ({
+  name,
+  paths: paths.trim().split(/\s+/),
+  port: body.includes('import upstream api:8080') ? API_PORT : /^\s*name gamehost$/m.test(body) ? HOST_PORT : 0,
+  prefix: /^\s*rewrite \* (\S+)\{uri\}$/m.exec(body)?.[1] ?? '',
+}));
+const handled = siteBlock.match(/^\thandle @\w+/gm) ?? [];
+const unread = ['publicHealth', 'genbRest', 'genbSockets', 'genbFish'].filter((name) => !ROUTES.some((route) => route.name === name));
+if (ROUTES.length !== handled.length || ROUTES.some((route) => route.port === 0) || unread.length > 0) {
+  throw new Error(`deploy/portal/Caddyfile: ${ROUTES.length} of ${handled.length} routes read (${ROUTES.map((r) => `${r.name}:${r.port}`).join(', ')}; missing ${unread.join(', ') || 'none'})`);
+}
 // Caddy's path matcher: exact, or a prefix when the pattern ends in *.
 const matches = (patterns, pathname) => patterns.some((p) => (p.endsWith('*') ? pathname.startsWith(p.slice(0, -1)) : pathname === p));
+const routeOf = (pathname) => ROUTES.find((route) => matches(route.paths, pathname));
 const DOOR_HEADERS = (() => {
   const from = siteBlock.indexOf('\theader {\n');
   const to = siteBlock.indexOf('\n\t}', from);
@@ -563,10 +595,10 @@ const certificate = path.join(artifacts, 'site.crt');
 const cert = spawnSync(process.env.E2E_OPENSSL ?? 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${SITE_HOST}`, '-addext', `subjectAltName=DNS:${SITE_HOST},IP:127.0.0.1`, '-keyout', key, '-out', certificate], { encoding: 'utf8' });
 if (cert.status !== 0) throw new Error(`openssl: ${cert.stderr}`);
 
-const proxyTo = (port, request, response) => {
+const proxyTo = ({ port, prefix }, request, response) => {
   // As the door hands its upstreams the browser's address alone, behind Sunwin's Caddy that terminated TLS.
   const headers = { ...request.headers, 'x-forwarded-for': '127.0.0.1', 'x-forwarded-proto': 'https' };
-  const proxied = http.request({ host: '127.0.0.1', port, path: request.url, method: request.method, headers }, (answer) => {
+  const proxied = http.request({ host: '127.0.0.1', port, path: `${prefix}${request.url}`, method: request.method, headers }, (answer) => {
     response.writeHead(answer.statusCode, { ...answer.headers, ...DOOR_HEADERS });
     answer.pipe(response);
   });
@@ -585,15 +617,12 @@ const proxyTo = (port, request, response) => {
 const root = path.resolve(clientRoot);
 const site = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
   const pathname = new URL(request.url, 'http://x').pathname;
-  if (matches(HEALTH, pathname) || matches(REST, pathname)) {
-    proxyTo(API_PORT, request, response);
+  const route = routeOf(pathname);
+  if (route) {
+    proxyTo(route, request, response);
     return;
   }
-  if (matches(FISHES, pathname) && request.headers.upgrade === undefined) {
-    proxyTo(HOST_PORT, request, response);
-    return;
-  }
-  // A socket's path asked without an upgrade, or any other path: the release's files (the door's last handle), no-cache.
+  // Any other path: the release's files (the door's last handle), no-cache.
   let decoded;
   try {
     decoded = decodeURIComponent(pathname);
@@ -621,13 +650,14 @@ const site = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSy
 });
 site.on('upgrade', (request, socket, head) => {
   const pathname = new URL(request.url, 'http://x').pathname;
-  if (!matches(SOCKETS, pathname) && !matches(FISHES, pathname)) {
+  const route = routeOf(pathname);
+  if (route?.port !== HOST_PORT) {
     socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
     return;
   }
   const upstream = net.connect(HOST_PORT, '127.0.0.1', () => {
     const headers = { ...request.headers, 'x-forwarded-for': '127.0.0.1', 'x-forwarded-proto': 'https' };
-    upstream.write(`${request.method} ${request.url} HTTP/1.1\r\n${Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`);
+    upstream.write(`${request.method} ${route.prefix}${request.url} HTTP/1.1\r\n${Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`);
     upstream.write(head);
     socket.pipe(upstream);
     upstream.pipe(socket);
