@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Deploy lượt 5 của đợt 4 (lead)
+
+- **LIVE** Hitclub 16:59, Go88 17:02, `5f65bcfa8`: trang chỉnh cầu Bầu Cua 2012 vẽ lại (chat 09, V982), trang chỉnh cầu Tài Xỉu MD5 "phòng giải mã" (chat 07, V971), Bát Môn 3 bi cùng cửa
+  trả ×5 (chat 10, V986), ảnh luật 2305 và tám bàn C5 còn tắt (chat 05). `game-probe` PASS 47, đối soát sạch, container mới không có Error.
+- **Kiểm trên cổng**: ván Bát Môn đầu tiên sau deploy mang `rules_version` 2, 39 ván trước mang 1. `game.virtual_table_shown` có dòng cho 2012 và 2100.
+- **Hũ Bát Môn ở Go88 đứng 50.000.000**: đúng, công tắc 601 của Go88 còn đóng (chờ client gói X có ô game). Hitclub tăng khoảng 1 triệu một ván.
+- **Bài test nhanh hơn**: `PostgresFixture.ReadOnlyDatabaseAsync`, một database chỉ đọc cho mọi bài chỉ xem quyền. Trước đó mỗi dòng của bảng quyền dựng một database riêng:
+  `BackofficeSchemaTests` 162 bài mất 11 phút; nay 205 bài (cả `LobbySchemaTests`) mất 1 phút 32. Bài nào ghi thì phiên chỉ đọc từ chối, phải dùng `CreateDatabaseAsync`.
+
 ## 2026-12-26 — Trang quản trị Bát Môn vẽ lại: trận bát quái (chat 10, gói 4)
 
 - **Việc**: vòng tám cửa quanh tâm âm dương, bốn bánh quay theo nhịp ván, ô X2 sáng khi khoá cược, nổ hũ thì bốn bi cùng cửa và rồng bay ra. Mỗi cửa có tiền thật, tiền ảo, số người, "nhà cái nếu ra cửa này". Chọn cửa từng bánh ngay trên vòng, thấy lời lỗ thấp nhất và cao nhất trước khi đặt.
