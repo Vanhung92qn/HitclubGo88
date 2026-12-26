@@ -238,8 +238,12 @@ Mọi tên ô dưới đây **đúng từng ký tự** (khai báo tường minh,
 
 ### 6.3 `15007` — nhịp cược của bàn (gửi mọi người nghe) (LTC:547-600)
 
-`{cmd, bs: [{eid, v, b}], ps: [{uid, b: [{eid, v}]}], tPs, tTU}`. `b` trong `bs` chỉ có khi ô đó có tiền của người nhận khung
-(LTC:580-588) ⇒ **khung riêng từng người**. Gửi mỗi giây khi có thay đổi.
+`{cmd, bs: [{eid, v}], ps: [{uid, b: [{eid, v}]}], tPs, tTU}`. Gửi mỗi giây khi có thay đổi, **giống nhau cho mọi người**.
+
+🔴 `bs` **không mang `b`**. Client **CỘNG** `b` của `15007` vào số nó đang giữ trên ô (`updateBet` → `addCurrentBet`,
+GameLiveEntryButton:108-111) chứ không đặt bằng ⇒ gửi tổng chạy thì mỗi giây cộng thêm một lần tiền của chính mình. Người chơi biết tiền
+của mình qua `15002` trả về (đặt bằng, mục 6.2) và qua `15000`. `ps` **có cả người nhận khung**: client lấy dòng `uid` của chính nó
+để trừ ra phần không phải của mình (LTC:558-570).
 
 ### 6.4 `15005` mở cược · `15024` sang vòng · `15022` chờ ván mới
 
@@ -348,9 +352,24 @@ Như Tam Hoa: client tự hỏi lại số dư (`isCanGetREFRESH_MONEY`, LTC:803
 - **Lịch sử cược** (nút "Lịch sử" trong menu, LTF:67-78): `SlotLSCView.showData("vgmn_203")` ⇒
   `GET {bet_history_url}/?from=&size=&game_id=vgmn_203` (SLC:57-76). Một dòng một **ván** (không phải một cược):
   `{id, createdTime, game_stake, game_winlost, game_ticket_status, game_your_bet}` (LSCI:31-59).
-- **Chi tiết một dòng** (LTDV:33-98): `game_your_bet` là **chuỗi JSON**:
-  `{"bDs": [{"bSBId","rSBId","bSBOdd","rSBOdd"} × 3], "oC": {"bSC": [4 mã lá], "rSC": [4 mã lá]}, "rs": {"bSS","rSS"},
-  "bs": [{"eid","b","wm"}]}` — `bDs` đủ **3 vòng** theo thứ tự vòng; `bs` chỉ các ô người đó đã cược, `wm` tiền về của ô đó.
+- **Chi tiết một dòng** — 🔴 **HAI nơi đọc cùng một `game_your_bet`**, phải đủ cho cả hai:
+  - **LTDV** = `subgames/longtu/scripts/T594/LongTuLSCDetailView.ts:34-89` — bảng chi tiết của chính game (nút "Chi tiết" của
+    `LSCItemLongTu`, mở qua `LongTuLSCView.onClickDetail:23-26`, **không có try/catch**).
+  - **LSCA** = `scripts/T625/LSCAllItem.ts:283-345` hàm `showDetailLongTu` (hitclub: `T626/LSCAllItem.ts`, giống từng dòng) — tab
+    "tất cả game" của popup tài khoản, **có** try/catch (lỗi ⇒ in "-").
+
+  Hợp cả hai: `{"bDs": [{"turn","bSBId","rSBId","bSBOdd","rSBOdd"} × 3], "oC": {"bSC": [4 mã lá], "rSC": [4 mã lá]},
+  "bs": [{"eid","b","wm"}], "rs": {"bSS","rSS","wS"}, "tB", "tW"}`
+  - `bDs`: hệ số **cả 3 vòng**, **theo thứ tự vòng** (LTDV:45-50 duyệt theo chỉ số); `turn` đếm từ **1** (LSCA duyệt `d = 1..3` rồi
+    `find(e => e.turn === d)`, LSCA:300-309) — khác với vòng 0-based của dây. Ô đóng vẫn mang `bSBId`/`rSBId` = **−1** như trên dây.
+  - `oC`: đủ **4 lá mỗi bên** (LTDV:51-56). Ván **hoàn tiền: hai mảng RỖNG** — nó không lật lá nào (mục 7); LTDV không vẽ lá,
+    LSCA không đọc ô này.
+  - `bs`: chỉ các ô người đó đã cược; cả hai nơi tra theo `eid` lấy từ `bDs` (LTDV:71-88; LSCA:286-289, 310-316). `b` tiền cược,
+    `wm` **tiền về của riêng ô đó** (gồm vốn; LTDV:77, 85) — tính theo hệ số **ghi trong dòng cược**.
+  - `rs`: `bSS`/`rSS` điểm hai bên (LTDV:57-58); `wS` 1 xanh · 2 đỏ · 3 hoà (LSCA:317). Ván hoàn tiền: điểm **0** và **không có `wS`**
+    ⇒ LSCA in "hoà" và "Nhận 0" (LSCA:317-322), còn `game_ticket_status` của dòng đã nói "Refund".
+  - `tB` tổng cược, `tW` tổng tiền về (gồm vốn); LSCA in `tW − tB` (LSCA:323-338).
+  - Bản trước của mục này chỉ đọc LTDV nên thiếu `turn`, `wS`, `tB`, `tW`; sửa 2026-12-27 sau khi đọc thêm LSCA.
 - **Ảnh luật**: thêm một mục `vgmn_203` vào `popupFAQRemoteConfig` (`SimmsJsonFaq.Entries`), ảnh do `tools/faq-images` vẽ, ngang
   (`PopupFAQ/PopupFAQRemote`). Client đã được vá để không nổ khi thiếu mục (vá FAQ-1, gói X — xem `PopupFAQRemote.ts:102-110`).
 - **Xếp hạng**: client Long Tu **không có popup xếp hạng** [ĐO: không tệp nào trong bundle gọi `top/`] ⇒ không cần đường xếp hạng riêng;

@@ -67,6 +67,8 @@ using Games.HacHong;
 using Games.TamHoa;
 using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.TamHoa;
+using Games.LongTu;
+using Platform.GameHost.Games.LongTu;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
 
@@ -112,6 +114,7 @@ internal static class SocketDialects
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
                 HacHongGame.GameId => services.AddHacHong(configuration),
+                LongTuGame.GameId => services.AddLongTu(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -343,6 +346,7 @@ internal static class SocketDialects
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
                 provider.GetService<HacHongCommands>(),
+                provider.GetService<LongTuCommands>(),
                 provider.GetService<LoDeMd5Chat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)

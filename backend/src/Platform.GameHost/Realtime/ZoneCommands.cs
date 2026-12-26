@@ -21,6 +21,7 @@ using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.HacHong;
+using Platform.GameHost.Games.LongTu;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
@@ -286,6 +287,10 @@ internal sealed class ZoneCommands
     /// Hắc Hồng's (610) requests, "redBlackPlugin" (<see cref="HacHongCommands"/>, docs/cong/go88/HOP-DONG-HAC-HONG.md §5), on a portal
     /// that serves the game. Null: none of them.
     /// </param>
+    /// <param name="longTu">
+    /// Long Tu's (612) requests, "longTuPlugin" (<see cref="LongTuCommands"/>, docs/cong/go88/HOP-DONG-LONG-TU.md §5), on a portal that
+    /// serves the game. Null: none of them.
+    /// </param>
     /// <param name="loDeMd5Chat">
     /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
     /// serves the game: its page never asks to listen, so it is the zones' <see cref="Follower"/> too. Null: none of it.
@@ -309,6 +314,7 @@ internal sealed class ZoneCommands
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
+        LongTuCommands? longTu = null,
         LoDeMd5Chat? loDeMd5Chat = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
@@ -354,6 +360,7 @@ internal sealed class ZoneCommands
             .. batMon is null ? [] : batMon.Declared,
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,
+            .. longTu is null ? [] : longTu.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. aviator.Declared,
             new ZoneCommand(

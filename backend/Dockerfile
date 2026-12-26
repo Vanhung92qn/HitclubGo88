@@ -36,6 +36,7 @@ COPY src/Games.BatMon/Games.BatMon.csproj src/Games.BatMon/
 COPY src/Games.CaoRua/Games.CaoRua.csproj src/Games.CaoRua/
 COPY src/Games.TamHoa/Games.TamHoa.csproj src/Games.TamHoa/
 COPY src/Games.HacHong/Games.HacHong.csproj src/Games.HacHong/
+COPY src/Games.LongTu/Games.LongTu.csproj src/Games.LongTu/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/
