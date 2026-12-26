@@ -34,6 +34,14 @@ public static class AvatarNames
     public static string Wire(short? avatarId) => avatarId is { } id && id is >= 1 and <= Count ? Of(id) : "";
 
     /// <summary>
+    /// The avatar id a seat frame of the generation-B games shows for a player (1..<see cref="Count"/>): the one it picked, else the
+    /// default <see cref="AvatarUrls.DefaultIdFor"/> gives its id — the same default those seats had before anyone could pick, so a
+    /// player who never picked never changes face.
+    /// </summary>
+    public static int IdFor(long playerId, short? avatarId) =>
+        avatarId is { } id && id is >= 1 and <= Count ? id : AvatarUrls.DefaultIdFor(playerId);
+
+    /// <summary>
     /// The id to store for a frame name the picker sent, or null when it names no frame of the atlas: the name must be
     /// <c>"Avatar"</c> and a number 0..<see cref="Count"/>−1, with no sign, no padding and no spaces.
     /// </summary>

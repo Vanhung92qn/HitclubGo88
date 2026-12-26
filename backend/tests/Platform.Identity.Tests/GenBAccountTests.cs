@@ -196,6 +196,24 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The seat frames of the generation-B games (Bat Mon, Tam Hoa, Bau Cua Bonus, Ban Ca) spell the picked avatar, and a player who
+    /// picked none keeps the face its id always gave it — the one place the two catalogues meet, and the one that is easy to shift
+    /// by one.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData((short)1, 1)]
+    [InlineData((short)60, 60)]
+    [InlineData((short)0, 1)]
+    [InlineData((short)61, 1)]
+    public void A_seats_avatar_is_the_one_the_player_picked_else_the_one_its_id_gives(short? picked, int shown)
+    {
+        // Player 20 * k: AvatarUrls.DefaultIdFor is 1, so "picked none" and "picked 1" are told apart by the frame, not by luck.
+        Assert.Equal(shown, AvatarNames.IdFor(AvatarUrls.Count * 3, picked));
+        Assert.Equal("Avatar" + (shown - 1), AvatarNames.Of(AvatarNames.IdFor(AvatarUrls.Count * 3, picked)));
+    }
+
     private static string Body(string password, string oldPassword, string token, string captcha) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>
         {
