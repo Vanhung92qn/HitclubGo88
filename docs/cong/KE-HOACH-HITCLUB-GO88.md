@@ -224,16 +224,17 @@ Máy: 8 vCPU, 16 GB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo
 | Dịch vụ | Sunwin (trần · đang dùng) | Cổng mới | Vì sao |
 |---|---|---|---|
 | `postgres` | 6g · 4,1 GiB; `shared_buffers` 1536MB; `max_connections` 200 | 512m; `shared_buffers` 128MB; `max_connections` 100 | sandbox: chỉ tài khoản chủ, database nhỏ; mỗi host 10 kết nối (gamehost thêm 7 của bàn bài), hai màu lúc đổi, admin 10 |
-| `gamehost`, mỗi màu | 3g · 0,9 GiB | 1g | 3g tính cho 25.000 socket; hai màu chỉ cùng chạy vài giây khi đổi màu |
+| `gamehost`, mỗi màu | 3g · 0,9 GiB | 2g (1g tới 26/12) | 3g tính cho 25.000 socket; hai màu chỉ cùng chạy lúc đổi màu; dưới trần 1g, go88 hết bộ nhớ ngày 23/12 (`../NHAT-KY.md` 2026-12-26) |
 | `api` | 768m · 0,09 GiB | 384m | |
 | `worker` | 512m · 0,13 GiB | 384m | đối soát, P7b, nhận relay |
 | `admin` | 256m · 0,09 GiB | 256m | |
 | `caddy` | 4g, giữ cổng 80/443 | 128m: **cửa** của cổng, không mở cổng host | máy chỉ một tiến trình nghe 80/443 ⇒ Caddy Sunwin là cửa trước chung |
 | `migrator` | không đặt | 512m | chạy một mình lúc deploy rồi thoát |
 
-- Tổng trần mỗi cổng 2,6 GB (thêm 0,5 GB khi migrator chạy); 3,6 GB trong vài giây đổi màu gamehost. Hai cổng: 5,2 GB. Không đổi màu hai
-  cổng cùng lúc.
-- So với 8,7 GB còn dùng được: dư 3,5 GB khi cả hai cổng chạm trần.
+- Tổng trần mỗi cổng 3,6 GB (thêm 0,5 GB khi migrator chạy); 5,6 GB lúc đổi màu gamehost. Hai cổng: 7,2 GB. Không đổi màu hai
+  cổng cùng lúc. (Tới 26/12, gamehost trần 1g: 2,6 · 3,6 · 5,2 GB.)
+- So với 8,7 GB còn dùng được ngày 12/12: dư 1,5 GB khi cả hai cổng chạm trần. Đo 26/12, hai cổng đang chạy: còn 8,4 GiB dùng được; trần
+  mới lấy thêm nhiều nhất 2 GiB, thêm 2 GiB nữa lúc một cổng đổi màu.
 - Số đo lúc rảnh [ĐO 12/12 tối, `docker stats` sau khi cả hai cổng lên]: hitclub khoảng 0,61 GiB, go88 khoảng 0,71 GiB.
   - Gamehost 204–293 MiB; postgres khoảng 220 MiB; các dịch vụ còn lại mỗi cái dưới 85 MiB.
   - Gamehost khoảng 0,2 vCPU mỗi cổng.

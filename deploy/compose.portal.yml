@@ -113,12 +113,14 @@ services:
 
   gamehost-blue:
     environment: *portal-app-env
-    # 3g in production holds 25,000 sockets; two colours run together only for the seconds of a switch.
-    mem_limit: 1g
+    # 2g since 2026-12-26 (the owner): under 1g both portals sat at 915-980 MiB from 2026-12-18 on, and go88's ran out of memory on
+    # 2026-12-23. .NET keeps its heap under 75% of this limit. 3g in production holds 25,000 sockets; two colours run together only
+    # while a switch plays the old one's rounds out.
+    mem_limit: 2g
 
   gamehost-green:
     environment: *portal-app-env
-    mem_limit: 1g
+    mem_limit: 2g
 
   worker:
     environment:
