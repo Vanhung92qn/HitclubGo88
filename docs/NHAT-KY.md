@@ -40,6 +40,27 @@ Mục mới nhất ở trên cùng.
   `--no-incremental`.
 - **Đã chạy:** Ledger `*AllGames*` 10; Identity `*GenBBetHistoryTests*` 50, `*GenBAllGamesGuardTests*` 1; Api.Tests trọn 164.
 
+## 2026-12-27 — Khảo sát nhóm Ktek: 14 slot + 4 game bàn, một cửa, ba biến thể dây (chat 35, bước 1)
+
+- **Việc**: 18 ô sảnh của nhà cung cấp Ktek còn trống server. Đọc mã client hai cổng, trả lời bốn câu của phiếu, ra
+  `docs/cong/go88/KHAO-SAT-KTEK.md`. Chưa viết mã: bước 2–3 (dựng cửa chung + slot đầu tiên) chờ lead duyệt.
+- **Một cửa, không phải mỗi game một server**: cả ba ngăn xếp (slot đời cũ, slot v3, game bàn) đều lấy `globalNetwork` rồi gọi
+  `MessageManager.initSocket` một lần — đúng cửa cc30 mà Xì Dách 7994 đang chạy (`T241/globalNetworkV3.js:9, 22-23, 37`). Vận
+  chuyển, đăng nhập token, ví, chat đã có sẵn. Riêng Bắn Cá 1999 **không** qua cửa này (`new WebSocket` thô).
+- **Ba biến thể dây slot, không phải một**: bảy slot đời cũ không bật `USE_SHORT_PARAM` dùng tham số **dài** và thân tin nhắn
+  **lồng** dưới `data[serviceId].data` (`T321/gameStateSlot.js:1182`) — Sunwin chưa bao giờ có dạng này, phải viết mới. Ba slot
+  đời cũ còn lại và cả bốn slot v3 dùng tham số ngắn, trùng dây "mitek" của cc30 Sunwin.
+- **Chép được tới đâu**: Sicbo Dragon 3998 và Sicbo Super 3932 trùng **cả bảng 52 cửa** của Sicbo Tài Phú 3979 ⇒ chép
+  `Games.Sicbo`; Baccarat 3997 cùng 5 cửa nhưng đánh số khác ⇒ chép `Games.Baccarat`, viết lại `Gate.cs`; Rồng Hổ 3919 có 19 cửa
+  xếp khác ⇒ cửa và bảng trả viết mới. Ngăn xếp slot cc30 mà gói dọn 2C xoá (~3.300 dòng) lấy lại được ở `17a58ee9b~1`, và bảng
+  DB của nó vẫn còn trong cây ⇒ đã có sẵn trên production.
+- **Hai chỗ nhầm trong tài liệu cũ đã sửa**: `HOP-DONG-SLOT-LON.md` §7 đếm sáu game Ktek và nói "mỗi game một máy chủ";
+  `DOI-CHIEU-NHA-CUNG-CAP.md` §8 để ngỏ câu "có thể trùng cc30 Sunwin" từ 16/12.
+- **Cạm bẫy**: `PAY_LINE_LENGTH` **không** phải số hướng thắng, chỉ là số đường cược dùng làm số chia mệnh giá
+  (`T322/Bet.js:171-172`) — đọc nhầm thì sai bảng trả. `MsgKeyMapping` gộp **cả hai chiều** vào một bảng, nên tra ngược phải lọc.
+  Ba ô sảnh khai `sceneName` trỏ cảnh không có trong `GameBundleConfig.ts` (9987 → `g9994`, 9999 → `g9999`, 1999 →
+  `DTGameScene_sd`): sửa được ở bản sảnh của server, không cần vá client.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
@@ -5009,7 +5030,6 @@ Làn bước 0 của `KE-HOACH-DON-SUNWIN.md` (nhánh `clean/step0` từ main `8
   - Chưa có bài đỏ cho chốt đua `_leaving` của bộ xem; T2 (trả lời sau `COMMIT`) chưa đột biến ở X4.
   - Lead mở công tắc 2422 sau deploy (V720 + V721 cùng đợt); chủ thử qua client.
 
-
 ## 2026-12-16 — Keno 2415 trên dây đời B: luật, đường tiền, REST + socket, chat, đối soát, admin (chat #8 đợt 3, nhánh `game/keno2415`)
 
 - **Việc** (phiếu `game-dot3-CHUNG.md` dòng #8; lead gốc duyệt plan K1–K8 ngày 16/12): Keno của client đời B (`vgkn_1003`, gid client
@@ -5284,7 +5304,6 @@ Làn bước 0 của `KE-HOACH-DON-SUNWIN.md` (nhánh `clean/step0` từ main `8
   - Kỳ đầu chưa có kỳ nào quyết toán ⇒ `lr` rỗng: client có thể lỗi, chưa thử trên client thật.
   - Vá client L1, L3, L8 (`VA-CLIENT.md`, chờ gói). E2E trên client thật: chưa chạy.
 - **Chờ chủ**: câu 2 (auto thua: đề xuất A, bản MD5 chỉ có set kết quả, md5 luôn khớp); câu 6 (nhãn vé hoàn).
-
 
 ## 2026-12-16 — Bầu Cua Bonus 3012 (gid client 97, `vgmn_97`) trên dây đời B: luật ô thưởng, V710–V711, host socket mini, lịch sử / BXH, admin (nhánh `game/baucuabonus3012`, chat #9 đợt 3)
 
@@ -9713,8 +9732,6 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
     bằng SELECT thường) phải bị phiên đó chặn (`pg_blocking_pids`, `Backends.WaitForBlockedAsync`), rồi đóng xong sau COMMIT.
 - 🔴 2100 vẫn ĐÓNG.
 
-
-
 ## 2026-12-15 — Lead: gộp Live đời B C3 (mã từ chối C5 theo bundle, huỷ ván Sicbo = 418) và deploy cùng Bắn Cá B4.0
 
 - **Gộp:** `portal/live-genb` @ `74e2b789` (3 commit: `485096f2` golden khung từ chối Sunwin ghi TRƯỚC mã, `2af355ba` C3, `74e2b789`
@@ -9731,7 +9748,6 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   Infrastructure). "Pending migrations: 0". game-probe PASS 69.
 - **Kiểm sau deploy:** 0 dòng Error/Critical ở mọi container không phải casino từ 22:09Z. Đối soát SẠCH 22:16:40Z.
 - **Kế:** lead cổng deploy lại hai cổng; C4 (số dư + roundId đời B, hướng A lead cổng duyệt); M5 (V603); Bàn game bài.
-
 
 ## 2026-12-15 — Live đời B, C5 bước C3: từ chối theo mã của bundle; báo huỷ ván Sicbo (nhánh `portal/live-genb`)
 
@@ -9780,7 +9796,6 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   C5 CPU 67 %, 3,7 GB; sau CPU 59 %, 7,8 GB, 3 tiến trình dotnet. Trước lượt đột biến CPU 54 %, 5,2 GB. Build `-nodeReuse:false`, mỗi lần
   một tiến trình test, lọc theo tên phương thức.
 
-
 ## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3e + Live đời B C2 (không migration); gộp Bắn Cá B4.0 (chờ lượt kế)
 
 - **Gộp:**
@@ -9828,7 +9843,6 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   | Architecture | 96/96 |
 
   Tải máy: CPU 65–100 %, RAM trống 1,3–4,3 GB, 20–23 tiến trình dotnet.
-
 
 ## 2026-12-15 — Live đời B, C5 bước C2: ghế nhận lệnh gọi đúng id bàn của trang (nhánh `portal/live-genb`)
 
@@ -10063,7 +10077,6 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   "subject 666" — phiên slot cc30 chờ từ 20/11, không đổi).
 - **Kế:** lead cổng deploy lại hai cổng; C2–C4 theo điều kiện đã duyệt; B3b (V601 + V602) rồi M5 (V603) rồi Bàn game bài (V583, V584 — hai
   lượt riêng; 2001 / 3001 dựng ở mọi host như 2004 / 2008, công tắc đóng; e2e hai cổng là điều kiện MỞ).
-
 
 ## 2026-12-15 — Live đời B, C5 bước C1: socket game C5 nói dây của từng cổng (nhánh `portal/live-genb`)
 

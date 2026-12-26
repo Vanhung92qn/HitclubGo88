@@ -451,10 +451,10 @@ Ba điều chính:
 
 ## 8. Ngoài phạm vi
 
-- **Ktek slot và RNG** (Xì Dách `ktc_7994`, Sicbo Dragon, Sicbo Super, Baccarat, Roulette, 19 bundle slot / RNG — kế hoạch mục 2.3):
-  0.4 theo kế hoạch gồm bốn nhóm trên, không gồm nhóm này ⇒ giữ kết luận "game mới" của kế hoạch. Bắn Cá Ktek dùng đúng khung gf của
-  cc30 (§3) nên slot / RNG Ktek có thể trùng cc30 của Sunwin [SUY] ⇒ đối chiếu khi tới lượt nhóm (Xì Dách ở nhóm A; slot / RNG ở nhóm
-  C), trước khi viết mã.
+- **Ktek slot và RNG**: đã đối chiếu 2026-12-27 — [`go88/KHAO-SAT-KTEK.md`](go88/KHAO-SAT-KTEK.md) §5. Tóm tắt: dây **trùng** cc30 của
+  Sunwin (cùng `GameNetwork`, cùng tập lệnh slot `jg`/`ng`/`fg`/`fo`/`mg`/`rg`), nhưng **không game nào trùng số** với 21 bundle cc30 của
+  Sunwin ⇒ mỗi game vẫn là luật mới; chỉ khung và lớp tiền chép được. Riêng Sicbo Dragon 3998 và Sicbo Super 3932 **trùng cả bảng 52 cửa**
+  của Sicbo Tài Phú 3979 (mã chuẩn 407). Suy đoán cũ "có thể trùng" ở bản 2026-12-16 nay bỏ.
 - **`vgmn_111` / `vgmn_112`** (bundle `xdlivev2` / `txstlive`), **Live của nhà** `vgmn_113` / `vgmn_888` / `vgmn_889` / `vgmn_108`, **Live
   Casino** `lcvv_10011*`: chưa đối chiếu (kế hoạch mục 2.3 ghi nguồn chưa rõ hoặc nhóm D).
 - **329** (Xóc Đĩa JP, bàn 77785) và **325** (Volta Balance): Go88 không có client.
