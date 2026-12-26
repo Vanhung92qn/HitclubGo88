@@ -35,6 +35,11 @@ x-portal-env: &portal-env
   # the close, 202/1407/1415 and the lobby's row of gid 14), the api (which keeps it out of its public list), the worker and the admin
   # (their pops of 2012). While it is on the worker's create-account refuses (JackpotSwitch).
   Jackpot__Games__2012__Enabled: "true"
+  # Aviator Classic 2506's jackpot (docs/cong/go88/HOP-DONG-AVIATOR.md section 8 - lab only): ON for both portals, the owner's of 2026-12-26
+  # (the pool's numbers V670's). It only grows, by the players' and the shown guests' bets; an operator's ask alone pops it. Read alike by
+  # the gamehosts (the meter in the game and in the lobby, the take-off), the api (which keeps it out of the public jackpot list: told at
+  # the table alone), the worker and the admin (their pops of 2506).
+  Jackpot__Games__2506__Enabled: "true"
 
 # The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
 x-portal-app-env: &portal-app-env
@@ -51,6 +56,11 @@ x-portal-app-env: &portal-app-env
   # .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V802,
   # page "Bot & bàn ảo"). Nothing shows while 2009's switch is closed. Only the gamehost reads it.
   XocDia__SevenGates__Bots__Enabled: "true"
+  # Aviator Classic 2506's virtual table (the owner's of 2026-12-26, docs/cong/go88/HOP-DONG-AVIATOR.md section 5.8): display only - the
+  # crowd's names (kind 3) shown betting and leaving in its list, their stakes growing its jackpot - never a bet, a row or a ledger entry.
+  # ON, written here and not in .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests and how often they bet
+  # are its row of the bot settings (V990, page "Bot & bàn ảo"). Only the gamehost reads it.
+  Aviator__Classic__Bots__Enabled: "true"
 
 services:
   postgres:

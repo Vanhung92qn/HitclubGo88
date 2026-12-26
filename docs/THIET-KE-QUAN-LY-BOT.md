@@ -274,6 +274,7 @@ bản cài đặt; "giữ" = bảng hiện có.
 | 507 | Rồng Hổ | G 11/14 · K 90/6,4 · % 57 · C · ★ (15–40 tr) | |
 | 2100 | Tài Xỉu MD5 (đời B; V771, Phiếu B M2 17/12; V773, Phiếu B M4 18/12) | K 2.000/20 (V771: 150/15) · N 20 · % 90 · C 900/giờ · ★ (200–800 tr; trên Api, từ ngày sau V773) (khách chỉ hiển thị, không tiền; `HOP-DONG-TAI-XIU-MD5.md` §8, §13) | |
 | 2009 | Xóc Đĩa đời B (bốn phòng nhà cái; V802, phiếu 18/12 bước D) | Q 32/10 (8 mỗi phòng) · K 575/15 · A 100 · % 92 · C 600/giờ, 20 ‰ biểu cảm · không tip, không ★ (chỉ hiển thị, 0 dòng DB; `cong/go88/HOP-DONG-XOC-DIA.md` §4.2) | |
+| 2506 | Aviator đời B (V990, chủ 26/12) | Q 40/15 · K 160/10 · A 100 · % 60 · C 900/giờ · ★ (20–80 tr) (chỉ hiển thị, 0 dòng DB, góp hũ; `cong/go88/HOP-DONG-AVIATOR.md` §5.8). Cùng bản đó, 303 · 506 · 507 · 508 về G/Q 0 · K 0: repo này không chạy | |
 | 1 2 4 5 6 7 8 | Game bài | | `card_bot_settings` (`list_peak`, `bots_per_table`…) |
 | 426 · 402 · 408 | Poker AOF · Cờ Úp · Chắn | | `poker_bot_settings` · `coup_bot_settings` · `chan_settings.bots` |
 | 199 202 219 204 205 217 218 | Slot | | bot quay hũ `slot_bots` · bảng ảo `slot_virtual_board` |
@@ -419,6 +420,7 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
   Sau V773 (Tài Xỉu MD5 2.000 khách): 0,4818. V802 (Xóc Đĩa 2009, 18/12) cần 0,0336 ⇒ 0,5153 nếu giữ nguyên ⇒ cách A của lead: dòng 9 và
   14 (Sunwin, repo này không chạy) về 0 ghế 0 khách (−0,0625) ⇒ 0,4528. V802 tự tính tổng này và DỪNG migrator (không tạo bản) nếu vượt
   0,5; kiểm trước deploy: `deploy/scripts/xocdia2009-bots-before.sql`. Game mới sau đây còn ~0,047.
+  V990 (Aviator 2506, 26/12) cần 0,0151, lấy từ chỗ của 303, 506, 507, 508 (về 0 ghế 0 khách) ⇒ tổng giảm; cũng tự tính và DỪNG nếu vượt.
 - Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
   đó — chỉ hiển thị, chấp nhận.
 

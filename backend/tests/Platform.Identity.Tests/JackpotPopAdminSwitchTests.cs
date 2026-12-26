@@ -40,9 +40,9 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     private const short WrittenOff = 100;
 
     /// <summary>
-    /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Bầu Cua 4 ô (2012),
-    /// Aviator Classic (2506), Bát Môn (601) and Tam Hoa (602), whose jackpots wait for the owner; Tứ Linh (14), whose host is gone and whose room ask
-    /// stays until step 4 of docs/KE-HOACH-DON-SUNWIN.md drops it; Xóc Đĩa 2009, whose switch the portals' own file writes
+    /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Bát Môn (601) and Tam Hoa
+    /// (602), whose jackpots wait for the owner; Tứ Linh (14), whose host is gone and whose room ask stays until step 4 of
+    /// docs/KE-HOACH-DON-SUNWIN.md drops it; Xóc Đĩa 2009, Bầu Cua 2012 and Aviator Classic 2506, whose switches the portals' own file writes
     /// (deploy/compose.portal.yml, held by DeployConsistencyTests).
     /// </summary>
     private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 2009];

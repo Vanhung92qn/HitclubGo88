@@ -23,6 +23,32 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     public const int WinnersShown = 25;
 
     /// <summary>
+    /// The crowd's names the virtual table shows betting (docs/cong/go88/HOP-DONG-AVIATOR.md §5.8): the players of kind 3, test accounts and
+    /// every game's pool left out — the query every virtual table reads (SicboHistoryStore.CrowdNamesSql). Never money, never a round.
+    /// </summary>
+    public async Task<IReadOnlyList<AviatorCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<AviatorCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new AviatorCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
+    }
+
+    /// <summary>
     /// The last settled rounds' crash points in whole hundredths, oldest first, as they are: a round that popped carries no mark (Classic's
     /// <c>htr</c>, docs/cong/go88/HOP-DONG-AVIATOR.md §5.1 — its client shows the rate it is given).
     /// </summary>

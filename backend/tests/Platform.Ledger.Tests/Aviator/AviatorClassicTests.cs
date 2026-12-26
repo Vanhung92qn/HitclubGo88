@@ -22,14 +22,13 @@ public sealed class AviatorClassicTests(PostgresFixture fixture)
         Assert.False(classic.Open);
         Assert.Equal("migration V573", classic.ChangedBy);
         Assert.Equal("|0", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') || '|' || epoch FROM game.lease WHERE game_id = 2506"));
-        // Its pool (V670: seed 50,000,000, 650 basis points, no cap); no bot settings (no crowd), not a card game.
+        // Its pool (V670: seed 50,000,000, 650 basis points, no cap); its virtual table's row of the bot settings since V990; not a card game.
         Assert.Equal("50000000|50000000|650|", await db.ScalarAsync<string>(
             "SELECT amount || '|' || seed || '|' || contribution_bps || '|' || coalesce(cap::text, '') FROM game.jackpot_pool WHERE game_id = 2506"));
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 2506"));
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 2506") > 0);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2506"));
-        // The check sees what it looks for: Tài Xỉu (100) has a pool, Lô Đề (302) bot settings.
+        // The check sees what it looks for: Tài Xỉu (100) has a pool.
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 100"));
-        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 302") > 0);
 
         // Closed, the opening is refused in its own statement, whoever holds the lease.
         var world = await AviatorWorld.CreateAsync(db, Ct, game: ClassicRules.GameId, open: false);

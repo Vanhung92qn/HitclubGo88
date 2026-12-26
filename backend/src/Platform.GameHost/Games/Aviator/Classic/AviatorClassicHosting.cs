@@ -2,6 +2,7 @@ using Games.Aviator;
 using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
@@ -11,7 +12,7 @@ namespace Platform.GameHost.Games.Aviator.Classic;
 
 /// <summary>
 /// Classic's own parts (docs/cong/go88/HOP-DONG-AVIATOR.md), over the family parts its gid has (<see cref="AviatorHosting.AddAviatorVersion"/>):
-/// its jackpot, which its rules have, so its driver requires it under the gid. Every family part it holds is game
+/// its virtual table, and its jackpot, which its rules have, so its driver requires it under the gid. Every family part it holds is game
 /// <see cref="ClassicRules.GameId"/>'s. Requires the realtime services: the database door.
 /// </summary>
 internal static class AviatorClassicHosting
@@ -21,11 +22,18 @@ internal static class AviatorClassicHosting
         const short GameId = ClassicRules.GameId;
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
+            // Its guests, shown betting while the switch is on (§5.8): the crowd's names, how many by the game's bot settings.
+            .AddCrowdTimeline()
+            .AddSingleton(AviatorClassicBotOptions.From(configuration))
+            .AddSingleton<AviatorClassicCrowd>()
+            .AddSingleton<AviatorClassicVirtualTable>()
+            .AddHostedService<AviatorClassicCrowdRoster>()
             // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
             .AddSingleton(provider => new AviatorClassicJackpot(
                 GameId,
                 JackpotSwitch.Asked(configuration, GameId),
                 JackpotSwitch.Read(configuration, GameId),
+                provider.GetRequiredService<AviatorClassicVirtualTable>(),
                 provider.GetRequiredService<JackpotStore>(),
                 provider.GetRequiredKeyedService<AviatorHistoryStore>(GameId),
                 provider.GetRequiredService<DatabaseWork>(),

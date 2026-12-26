@@ -10,8 +10,10 @@ using Games.Aviator.Classic;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.Aviator.Classic;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.GameHost.Games.Slots;
 
@@ -298,9 +300,85 @@ public sealed partial class SocketGatewayTests
         Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}}]}]""", await ReceiveLobbyRowsAsync(mini));
     }
 
-    private async Task<GameHostOverDatabase> GenerationBAviatorHostAsync(int crashRate, RoundSchedule schedule, Action<IServiceCollection>? services = null)
+    /// <summary>
+    /// The virtual table on and the jackpot running (§5.8, §8): the crowd's names come among the player's own bet in 100008 and leave in
+    /// 100009 at rates of their own, their stakes grow the pool 100006 tells — and nothing of theirs is a bet, a ledger entry or an account.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_aviator_round_shows_the_crowds_names_betting_and_leaving_and_the_pool_growing_and_writes_nothing_of_theirs()
     {
-        var host = await GenerationBHostAsync(services: registered =>
+        // 1.50: about 6.8 s of flight. 60 names, half of them at the table at any hour.
+        await using var host = await GenerationBAviatorHostAsync(crashRate: 150, ClassicTestRounds, settings: new Dictionary<string, string>
+        {
+            ["Jackpot:Games:2506:Enabled"] = "true",
+            ["Identity:RegistrationOpen"] = "false",
+            [AviatorClassicBotOptions.EnabledKey] = "true",
+            [CrowdUses.ReserveKey] = "60",
+            [$"{CrowdUses.UsesKey}:{ClassicRules.GameId}:Seats:Size"] = "8",
+            [$"{CrowdUses.UsesKey}:{ClassicRules.GameId}:Seats:StayMinutes"] = "20",
+            [$"{CrowdUses.UsesKey}:{ClassicRules.GameId}:Guests:Size"] = "21",
+            [$"{CrowdUses.UsesKey}:{ClassicRules.GameId}:Guests:StayMinutes"] = "20",
+        });
+        await AsOwnerAsync(host.Db, CrowdIdentitiesSql(60));
+        host.Clock.Advance(AviatorClassicCrowd.RosterEvery);
+        var player = await host.SignUpAsync("genbav07", "genbavshow7");
+        var uid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        using var mini = await GenerationBMiniAsync(host, player);
+        await SendTextAsync(mini, AviatorText(100_000));
+        await ReceiveAviatorAsync(mini, 100_000);
+
+        // From the first round that opens with the names read.
+        List<JsonObject> told;
+        long pool;
+        do
+        {
+            var sid = (await ReceiveAviatorAsync(mini, 100_005))["sid"]!.GetValue<long>();
+            pool = await host.Db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 2506");
+            told = [];
+            await SendTextAsync(mini, AviatorText(100_002, $$""","b":10000,"sid":{{sid}},"aid":1,"eid":1"""));
+            await ReceiveAviatorAsync(mini, 100_016, told);
+        }
+        while (Lines(100_008).All(line => line["uid"]!.GetValue<string>() == uid));
+
+        List<JsonObject> Lines(long cmd) =>
+            [.. told.Where(frame => frame["cmd"]!.GetValue<long>() == cmd).SelectMany(frame => frame["ps"]!.AsArray()).Select(line => line!.AsObject())];
+
+        var placed = Lines(100_008);
+        Assert.Contains(placed, line => line.ToJsonString() == $$"""{"uid":"{{uid}}","eid":1,"dn":"genbavshow7","b":10000}""");
+        var guests = placed.Where(line => line["uid"]!.GetValue<string>() != uid).ToList();
+        Assert.InRange(guests.Select(line => line["uid"]!.GetValue<string>()).Distinct().Count(), 8, 29);
+        Assert.All(guests, line =>
+        {
+            Assert.StartsWith("crowdshow", line["dn"]!.GetValue<string>(), StringComparison.Ordinal);
+            // Its automatic rate is nobody's to see (§5.4).
+            Assert.False(line.ContainsKey("odd"), line.ToJsonString());
+        });
+        var staked = placed.Sum(line => line["b"]!.GetValue<long>());
+        Assert.Equal(staked, told.Last(frame => frame["cmd"]!.GetValue<long>() == 100_008)["tB"]!.GetValue<long>());
+
+        // Who left did at rates of its own, none above the rate of the frame that tells it — but the last, told once the round is settled at the
+        // moment before its crash, which carries whoever left at the crash's own rate (TellCrashAsync); the round's wins are theirs.
+        var out1 = Lines(100_009);
+        Assert.True(out1.Select(line => line["odd"]!.GetValue<double>()).Distinct().Count() > 1, $"{out1.Count} of {guests.Count} guests left");
+        var moments = told.Where(frame => frame["cmd"]!.GetValue<long>() == 100_009).ToList();
+        Assert.All(moments, frame => Assert.All(frame["ps"]!.AsArray(), line =>
+            Assert.True(line!["odd"]!.GetValue<double>() <= (frame == moments[^1] ? 1.5 : frame["odd"]!.GetValue<double>()), frame.ToJsonString())));
+        Assert.Equal(out1.Sum(line => line["wm"]!.GetValue<long>()), told.Single(frame => frame["cmd"]!.GetValue<long>() == 100_007)["tWA"]!.GetValue<long>());
+
+        // The pool: 6.5 % of everything shown staked, the guests' beside the player's; told at the take-off as the database has it.
+        var after = told.Single(frame => frame["cmd"]!.GetValue<long>() == 100_006)["eI"]!["jp"]!.GetValue<long>();
+        Assert.InRange(after - pool, (staked * 650 / 10_000) - 1, (staked * 650 / 10_000) + 1);
+        Assert.Equal(after, await host.Db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 2506"));
+
+        // Nothing of theirs is written: every bet and every account is the player's.
+        Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM ledger.account AS a JOIN identity.player AS p ON p.id = a.owner_id WHERE p.kind = 3"));
+    }
+
+    private async Task<GameHostOverDatabase> GenerationBAviatorHostAsync(
+        int crashRate, RoundSchedule schedule, Action<IServiceCollection>? services = null, IReadOnlyDictionary<string, string>? settings = null)
+    {
+        var host = await GenerationBHostAsync(settings: settings, services: registered =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
             registered.AddKeyedSingleton(ClassicRules.GameId, AviatorOptions.Of(ClassicRules.GameId) with { Schedule = schedule });

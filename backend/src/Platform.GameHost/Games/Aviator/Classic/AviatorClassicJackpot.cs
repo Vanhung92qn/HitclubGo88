@@ -5,11 +5,10 @@ using Platform.Infrastructure.Games.Jackpot;
 namespace Platform.GameHost.Games.Aviator.Classic;
 
 /// <summary>
-/// Classic's jackpot in the host (docs/cong/go88/HOP-DONG-AVIATOR.md §8; docs/THIET-KE-HU.md model A, version 2 — LAB ONLY),
-/// without a virtual table: whether it runs (<see cref="JackpotSwitch"/>: its switch on and public sign-up explicitly closed; off, the game
-/// sends no <c>eI</c> and its take-off decides no ask), what a take-off shares a pop between (only the wallets that bet: the gen-B client
-/// shows no guests), and what the narrator and the history read. It pops nothing itself: an operator asks, the take-off decides, in the
-/// database. A read of the narrator's is a display beside the round and never holds it up: within <see cref="ReadBudget"/>, or told without.
+/// Classic's jackpot in the host (docs/cong/go88/HOP-DONG-AVIATOR.md §8; docs/THIET-KE-HU.md model A, version 2 — LAB ONLY):
+/// whether it runs (<see cref="JackpotSwitch"/>: its switch on and public sign-up explicitly closed; off, the game sends no <c>eI</c> and
+/// its take-off decides no ask), what the virtual table adds to a take-off, and what the narrator and the history read. It pops nothing
+/// itself: an operator asks, the take-off decides, in the database. A read of the narrator's is a display beside the round and never holds it up: within <see cref="ReadBudget"/>, or told without.
 /// </summary>
 internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
 {
@@ -19,6 +18,7 @@ internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
     private static readonly TimeSpan LogWindow = TimeSpan.FromSeconds(10);
 
     private readonly short _gameId;
+    private readonly AviatorClassicVirtualTable _table;
     private readonly JackpotStore _store;
     private readonly AviatorHistoryStore _history;
     private readonly DatabaseWork _database;
@@ -30,18 +30,21 @@ internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
         short gameId,
         bool asked,
         (bool On, string? Off) state,
+        AviatorClassicVirtualTable table,
         JackpotStore store,
         AviatorHistoryStore history,
         DatabaseWork database,
         TimeProvider time,
         ILogger<AviatorClassicJackpot> logger)
     {
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _gameId = gameId;
+        _table = table;
         _store = store;
         _history = history;
         _database = database;
@@ -63,8 +66,8 @@ internal sealed partial class AviatorClassicJackpot : IAviatorJackpotClose
     /// <summary>The game's jackpot runs: its meter told, its rounds' take-offs deciding asks.</summary>
     public bool On { get; }
 
-    /// <summary>Nothing shown beside the wallets: the gen-B table has no guests, so a pop is shared between the wallets that bet, and none cancels it.</summary>
-    public JackpotClose? ShownToTheClose(long roundId) => JackpotClose.Nothing;
+    /// <summary>What the virtual table showed staked in the round by its take-off (<see cref="AviatorClassicVirtualTable.ShownToTheClose"/>).</summary>
+    public JackpotClose? ShownToTheClose(long roundId) => _table.ShownToTheClose(roundId);
 
     /// <summary>
     /// The pool as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>): 🔴 a round in the air that pops shows the
