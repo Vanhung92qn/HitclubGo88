@@ -24,7 +24,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
 /// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
 /// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
-/// event. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -102,6 +102,13 @@ internal static class SimmsJsonProfile
             // Tài Xỉu's ranking (Pha 3, C7c): PopupXepHangGame appends "top/vgmn_100/daily|weekly/win" or "top-jp/vgmn_100/daily|weekly"
             // to urlRanking (GCM:1283-1284). Only urlRanking: the popup opens on the client's own tabs (Tổng thắng, the week; PXH:111-125).
             ["rankingConfig"] = new JsonObject { ["urlRanking"] = origin.Https(SimmsJsonRest.RankingRoot) },
+            // The brand code, and nothing else of app_info: getBrandCodeConfig reads getConfig("app_info").brandCode unguarded
+            // (T607/RMCAppInfoConfig.ts:2-7, both clients), so without the key every popup placed by getPopupPositionCenter or setPopupPosition
+            // throws "Cannot read properties of null (reading 'brandCode')" (T024/GameUtils.ts Hitclub :928-945, Go88 :990-1007) — Bát Môn's
+            // eight (T058/EightGateController.ts:978…1183, ItemBetHistory8Gate.ts:157). bc114102 is one of the clients' G0 group, the Vietnamese
+            // brands (T117/GbBrandChecker.ts:2, :20, the same file in both): popups centred, chips from 1K. The code also goes up as cmd 20's
+            // bid (WSCardGameHandle.ts:267-269), which the host does not read.
+            ["app_info"] = new JsonObject { ["brandCode"] = BrandCode },
             // An object, empty while no remote FAQ is served: without it every help button throws on its first line
             // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null). Still empty after
             // C7b (lead, 14/12): the portrait FAQ popup shows a 1195 px image in a 614 px view that scrolls only up and down
@@ -218,6 +225,9 @@ internal static class SimmsJsonProfile
     /// changes by a commit, as they change theirs (0 DEFAULT, 2 HAPPY_NEW_YEAR, 4 WORLD_CUP…): nothing here reads a date.
     /// </summary>
     private const int Season = 3;
+
+    /// <summary>The brand code of both clients' G0 group (BRAND_CODE.BC102, T117/GbBrandChecker.ts:2).</summary>
+    private const string BrandCode = "bc114102";
 
     /// <summary>The <c>comingsoon</c> entry that turns the client's device log off (Go88 GamePlayManager.ts:988, Hitclub :882).</summary>
     private const string LogDeviceOff = "logdevice";
