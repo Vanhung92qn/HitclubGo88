@@ -1362,7 +1362,7 @@ Ba vá C8, lead cổng duyệt 15/12 (A cả bốn câu; [`../THIET-KE-C5-DOI-B.
 làn Client làm commit, Preview, rồi gom vào lần build kế (vá nhỏ, không build riêng). Chưa commit, chưa build, chưa phát hành.
 - Dòng dẫn là của `6c6370ff7`; bốn tệp dưới không đổi tới HEAD `cdc3ceff2` của nhánh. Hitclub cùng vá: `C5GameAdapter.ts` cùng dòng,
   `GameDefine.ts` và `PopupSetting.ts` khác dòng (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
-- Server không đổi: `c5Config` có khoá `taixiujp` từ C7a (`taixiujp` → `lctp_sicbo_77782`, `C5GenerationBTables.cs`), video tắt (`urlLive` "").
+- Server không đổi: `c5Config` có khoá `taixiujp` từ C7a (`taixiujp` → `lctp_sicbo_77782`, `C5GenerationBTables.cs`), video tắt lúc đó (`urlLive` "", mở 26/12).
 
 - **Vá V-C8-1 — Tài Xỉu Jackpot (gid 327) vào bốn bảng C5 của host.** Tệp `T067/C5GameAdapter.ts`.
   - Lỗi (đọc mã): scene `C5TaiXiuJackpotBuild` chỉ có ở `_bundle/GameBundleConfig.ts:17` (scene → bundle `c5_taixiujackpot`). Bảy bàn kia

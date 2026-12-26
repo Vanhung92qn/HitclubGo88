@@ -492,7 +492,7 @@ trang `GET /api/history/bets/?game_id=lctp_*` theo thời gian.
 Hồ sơ của Api (`SimmsJsonProfile.cs`, thêm ở CUỐI khối) phát `c5Config`: 8 khoá, theo thứ tự cấu hình của chính client (C5_CONFIGS,
 XD:15-133): `baccarat`, `bauCua`, `rongHo`, `baccarat2`, `sicboBigWin`, `xocdialbw`, `rouletteBigWin`, `taixiujp`. Client THAY HẲN FALLBACK
 (GCM:1302-1307 G, :1322-1327 H; `tableSet`) ⇒ thiếu một khoá là bàn đó chạy demo (XD:10305-10335). 8 bundle của G và H trùng từng byte (md5
-cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 12 ô — những ô `C5Config` nhận (XD:7100-7138, cùng lớp ở 8 bundle):
+cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 14 ô — những ô `C5Config` nhận (XD:7100-7138, cùng lớp ở 8 bundle):
 
 | Ô | Giá trị | Vì sao |
 |---|---|---|
@@ -500,7 +500,9 @@ cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 12 ô — những ô
 | `tableId` | số bàn, số JSON (77779… 314) | như C5_CONFIGS; socket ta không đọc `tableId` (`C5LiveHosting`: chỉ `gameId`, `token`) |
 | `wsGame` | `wss://<cổng>/ws/c5-live?token={{token}}&tableId={{tableId}}` | bundle thay hai dấu rồi nối `&gameId=<lctp_*>` (XD:7251-7261) |
 | `urlSocketChat` | `wss://<cổng>/ws/c5-chat?access_token={{token}}&room_id=<phòng>` | phòng ghi trọn = hằng của làn (`bau_cua_77784`…); bundle chỉ thay dấu (XD:1667-1671) |
-| `urlLive`, `urlLivePath`, `urlApiAuthLive` | `""` | video tắt đợt đầu (§8.1 câu 4); rỗng ⇒ `getLiveUrl` trả "" (XD:7162-7165), `loadUrl("")` không làm gì (BC:7842-7843) |
+| `urlLive` + `urlLivePath` | `https://<cổng>/live/c5/` + `player.html` | trang phát của ta (§2.14, từ 26/12; trước đó rỗng) |
+| `groupId`, `streamName` | cặp của bàn ở nguồn (`C5GameOptions`) | bundle gắn vào địa chỉ trang phát (XD:7166-7213); trang phát xin vé bằng hai tên này |
+| `urlApiAuthLive` | `""` | trang phát tự biết đường xin vé của nó |
 | `minBet` | 10.000 = `LeastBet` của luật | chip nhỏ nhất của cả 8 bundle là 10.000 (`CHIP_VALUES`, XD:1545-1575); BC / RH / SBW không gửi cược dưới mức (BC:10299) |
 | `maxBet` | 500.000.000 = `MostPerGate` | không bundle nào dùng |
 | `limitSessionIdle` | 5 | mặc định của bundle (XD:7097); không bundle nào dùng |
@@ -508,14 +510,14 @@ cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 12 ô — những ô
 | `remainTimeLockBet` | 1 | mặc định của bundle (XD:7098); BC / RH / SBW nói "stop" ở max(4, X) giây (BC:9218-9220) |
 
 - Không gửi: `delayShowScore`, `liveScoreEdge`, `liveZoom`, `liveShiftY`, `liveMiniGameCorner`, `urlWsTip`, `cmdChatTip`, `effectTip`,
-  `groupId`, `streamName`, `zoneName` — đều cho video, thêm khi làm video (b); `totalTimeBet` — BC / RH / SBW giữ mặc định 20 / 20 / 30 giây
+  `zoneName` — đều của trang nguồn, trang của ta không cần; `totalTimeBet` — BC / RH / SBW giữ mặc định 20 / 20 / 30 giây
   (BC:8849, RH:9917, SBW:10583), đúng cấu hình của nguồn (RH 20, SBW 30, BC không ghi); `faqKey` — LUẬT CHƠI rỗng đợt đầu (§8.1 câu 10);
   `jackpotHistoryTimeOffset` — BAC2 không đọc.
 - Bảng 8 bàn (khoá, trang, số bàn, phòng chat, gid): `backend/src/Platform.Infrastructure/Games/Live/Shell/C5GenerationBTables.cs` — chỗ Api và
   GameHost cùng thấy, như `C5Paths`. Mức cược đọc từ `LiveRulesCatalog`, không chép số. URL socket dựng bằng `C5Paths`, hằng mà GameHost map.
 - Cửa cổng: `@genbSockets` thêm `/ws/c5-live /ws/c5-chat` → màu gamehost đang chạy, như ba socket kia.
-→ verify: Api (không DB) — `GenerationBC5ConfigTests`, hai cổng: 8 khoá đúng thứ tự, từng ký tự; mỗi khoá đúng 12 ô; giá trị viết tay từ client
-(không đọc từ mã phục vụ); URL sau khi thay dấu như bundle = đúng socket của ta; video rỗng. `GenerationBRestTests`: `c5Config` là khoá thứ 12.
+→ verify: Api (không DB) — `GenerationBC5ConfigTests`, hai cổng: 8 khoá đúng thứ tự, từng ký tự; mỗi khoá đúng 14 ô; giá trị viết tay từ client
+(không đọc từ mã phục vụ); URL sau khi thay dấu như bundle = đúng socket của ta; trang phát và cặp tên của từng bàn. `GenerationBRestTests`: `c5Config` là khoá thứ 12.
 GameHost (PG 55464) — mỗi trang của bảng là id của dialect, đúng gid; mỗi phòng là phòng làn đăng ký cho gid đó, `LeastBalance` = 50.001; bảng phủ
 đủ 8 id của dialect. Architecture — `@genbSockets` = ba socket cũ + hai đường `C5Paths`; hồ sơ ghi URL bằng `C5Paths`; GameHost map hai đường đó.
 E2E local (kịch bản của C6b): `/ws/c5-live`, `/ws/c5-chat`, trần và có tham số của bundle ⇒ gamehost; Caddyfile trước C7a ⇒ 404.
@@ -887,6 +889,44 @@ dấu CHỜ GÓI; làn Client gom và build (vá nhỏ, không build riêng):
   commit và gom vào lần build kế.
 - Công tắc 7 bàn (320, 321, 322, 323, 324, 328, 435) mở 15/12 04:36Z trên hai cổng (lead cổng); 327 chờ bản phát hành mang V-C8-1.
 
+### 2.14 Video tám bàn C5 — đã làm (đợt 4 phiếu 05, 26/12)
+
+Trang phát của ta đứng giữa bundle và trang của nguồn: `https://<cổng>/live/c5/player.html`, bốn tệp nhúng trong Api
+(`backend/src/Platform.Api/Dialects/SimmsJson/C5Player/`, phục vụ ở `SimmsJsonRest.C5Player.cs`). Không vá client.
+
+**Vì sao cần nó.** Vé của nguồn chỉ phát trên tên miền của nguồn, nên hình phải nằm trong trang của họ; trang đó đọc vé một lần lúc nạp và
+không hiểu tin của bundle. Khi có trang video, bundle giấu bảng tên, loa, xúc xắc, xu và điểm của nó rồi nhờ trang vẽ (`_applyChrome`,
+`_pageNotify`, XD:4794-4860). Để trang nguồn thẳng vào `urlLive` thì mất cả các hình đó và tắt sau khi vé hết hạn.
+
+**Luồng.**
+1. Bundle nạp trang phát với `groupId`, `streamName`, `plaque=x,y`, `sound=x,y`, `enableSound`, và `token` của người chơi (XD:7162-7213). Trang
+   không đọc `token`: gỡ khỏi địa chỉ ngay, không gửi đi đâu, `no-referrer` cho mọi yêu cầu.
+2. `POST /gw/live/c5/stream-token {groupId, streamId, site}` ⇒ `{success: 1, data: {token, url}}`. Cùng tuyến với client Sunwin
+   (`LiveEndpoints.Video.cs`), từ 26/12 api đời B cũng gắn nó. Không có vé, công tắc game đóng, hay lỗi: hình chờ, 5 giây hỏi lại.
+3. Trang của nguồn nạp trong khung con: `sandbox="allow-scripts allow-same-origin"` (họ gọi `alert()` khi lỗi: bị chặn), tham số
+   `stream-name, jwtoken, groupID, muted, isMuted, platform=browser`. Địa chỉ lấy từ `url` của vé, không ghi cứng.
+4. Vé mới = khung mới nạp phía sau, câm, 3,5 giây sau mới tráo: mỗi 10 phút, khi có mạng lại, khi trở lại sau hơn 20 giây ẩn, và khi trang
+   của Baccarat báo dừng (`video_paused_signal`, cách nhau ít nhất 15 giây).
+
+**Lệnh.** Bundle → trang phát: `{type: …}` cùng origin, kiểm `source` và `origin`. Trang phát → trang nguồn: chuỗi `messagetogame://<lệnh>(…)`
+với origin đích ghi rõ, chỉ năm lệnh có sẵn của họ: `soundOn`, `soundOff`, `setDealerName`, `setSessionId`, `setCountDown`. Họ `eval` phần sau
+`//`: mọi tham số đi qua `plain()` (chữ, số, vài dấu) rồi `JSON.stringify`.
+
+**Khung.** Toạ độ bảng tên, loa, xúc xắc là của hộp 713 × 405 của bundle (XD `_syncSoundHit`), co vừa rồi căn giữa. Khung nguồn 16:9 phủ kín
+khung của ta, không để viền đen ở bàn khung rộng (Sicbo 640 × 309). Hình cắt từ atlas của client: `C5Player/SOURCES.md`.
+
+**Tiếng.** Trình duyệt trên iPhone, iPad và Safari chỉ cho phát tiếng từ một lần chạm: ở đó trang bắt đầu câm và báo `c5SoundState` để nút loa
+của game đúng trạng thái; chạm loa thì có tiếng. Khi đang có tiếng thì không tự đổi vé (khung mới sẽ câm).
+
+**Còn thấy được:** trang nguồn tự vẽ biểu tượng loa và ô tên dealer của nó trong hình; bấm không tác dụng. Giấu được chỉ khi chạy mã của ta
+trong trang họ: không làm.
+
+**Cửa cổng.** `@genbRest` thêm `/live/c5/*` và đúng một đường `/gw/live/c5/stream-token`.
+
+→ verify: `GenerationBC5ConfigTests` (hai cổng, cặp tên từng bàn viết tay, bốn tệp, 304, tên lạ 404), `GenerationBRestTests`, golden `api.hitclub`,
+`DeployConsistencyTests.PortalDoor`. Trên client thật cục bộ (`e2e/genb-local.mjs`, ván giả, trang nguồn giả ở origin khác): NHAT-KY 26/12.
+Chính lần chạy đó bắt được tuyến vé 404 ở api đời B, thứ mà bốn bài trên đều xanh.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
@@ -1055,7 +1095,7 @@ trên hai nhánh client (Go88 `fd806d6ac`, Hitclub `3af144a63`), Preview đạt 
    `message` ở XD, BC, RH, BAC, BAC2 (dòng ở §2.6). Bản đầu viết "XD im vì không có `default`" — sai: XD có `case 400` (7313-7315).
    (c) C3, lead cổng chốt 15/12: `SessionEnded` vào nhóm admin cấm / bận (402; 408 + chữ), không 415; RLT "tối đa 32 số" = quá mức ván ⇒ 407;
    khung huỷ ván Sicbo: đời B `{code:418}` + chữ (lead chọn B có điều kiện, đủ 4 điều kiện, số đo ở §2.6). Bảng đã làm: §2.6.
-4. Video: đợt đầu **(a) tắt**. (b) là bước riêng sau C8, plan nhỏ gửi lead trước.
+4. Video: đợt đầu **(a) tắt**. (b) là bước riêng sau C8, plan nhỏ gửi lead trước. (b) đã làm 26/12: §2.14.
 5. Ô sảnh: **làn này, bước C7b**, phối hợp làn Phương ngữ (chủ `SimmsJsonProfile` / sảnh). `lobbyInfo` dựng TỪ tệp sảnh đóng gói của client
    cộng 8 ô C5; bài so: mọi ô không phải C5 giống từng ô bản đóng gói, mỗi cổng một tệp, sai một ô ⇒ đỏ. Biểu tượng 7 ô: tìm trong 8 bundle /
    atlas trước; không có thì báo lead, không tự vẽ, không mượn ảnh khác. Chủ đã bảo "mở hiện full".
