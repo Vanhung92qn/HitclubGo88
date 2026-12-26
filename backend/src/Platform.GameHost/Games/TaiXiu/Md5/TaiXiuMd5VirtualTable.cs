@@ -2,6 +2,7 @@ using Games.TaiXiu;
 using Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu.Md5;
 
@@ -188,6 +189,23 @@ internal sealed class TaiXiuMd5VirtualTable(TaiXiuMd5Crowd crowd) : ITaiXiuShown
     {
         ArgumentNullException.ThrowIfNull(settled);
         return settled.Dice is { } dice && DrawnOf(settled.Sid, settled.OpensAt, settled.ClosesAt) is { } drawn ? drawn.WinnersOf(dice) : [];
+    }
+
+    /// <summary>
+    /// What the table shows of <paramref name="round"/> now, for the admin page (game.virtual_table_shown, V975): the round's guests, and by
+    /// side (1 Tài, 2 Xỉu) the chips down and whose they are. Null while the table shows nobody. Any thread; no I/O.
+    /// </summary>
+    public VirtualTableShown? ForAdmin(RoundRecord round, TimeSpan sinceOpened)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (DrawnOf(round.Sid, round.OpensAt, round.ClosesAt) is not { } drawn)
+        {
+            return null;
+        }
+
+        var shown = Shown(round, default, sinceOpened);
+        VirtualGateShown[] gates = [new((int)Side.Tai, shown.TaiStake, shown.TaiPlayers), new((int)Side.Xiu, shown.XiuStake, shown.XiuPlayers)];
+        return new VirtualTableShown(round.Id, drawn.Guests.Count, [.. gates.Where(gate => gate.Stake > 0)]);
     }
 
     /// <summary>

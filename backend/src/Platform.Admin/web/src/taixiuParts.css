@@ -1,0 +1,187 @@
+/* The parts Tài Xỉu 100's page and Tài Xỉu MD5's share (taixiuParts.tsx), every class under .txp, the root of both. Their shape and motion
+   are here; the colours of the two sides are the page's, set on its own root:
+     --tai-bead, --xiu-bead   a side's colour on the system's surfaces, --on-tai-bead and --on-xiu-bead the words on it
+     --tai-fill, --xiu-fill   its buttons and heads, --tai-show and --xiu-show a round's result, --on-tai and --on-xiu the words on them
+     --tai-bar, --xiu-bar     the ratio on the stage, --bar-cut the cut between them
+     --mark, --mark-soft      what the page makes stand out (the jackpot, the string)
+   and on each gate --soft, --line, --up, --down and --won. Only transform and opacity move; .txp.calm (less motion asked, or the tab
+   hidden) stops all of it. */
+
+.txp {
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  display: flex; flex-direction: column; gap: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.txp > .page-head { margin-bottom: 0; justify-content: space-between; }
+.txp button { touch-action: manipulation; }
+.txp .btn.sm { min-height: 44px; }
+.txp h2 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; }
+.txp h3 { margin: 0 0 .4rem; font-size: .78rem; font-weight: 600; color: var(--text-muted); }
+.txp-dim { color: var(--text-muted); font-size: .82rem; font-weight: 500; }
+.txp-hint { margin: .7rem 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.txp-empty { margin: .6rem 0; color: var(--text-muted); font-size: .88rem; }
+.txp-gold { color: var(--mark); font-weight: 700; }
+.txp-net { font-weight: 700; white-space: nowrap; }
+.txp-net.up { color: var(--success); }
+.txp-net.down { color: var(--danger); }
+.txp-net.flat { color: var(--text-muted); }
+
+.txp-live { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .75rem; border-radius: var(--pill); font-size: .8rem; font-weight: 600;
+  color: var(--success); background: rgba(var(--success-rgb), .12); }
+.txp-live i { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; animation: txp-breathe 1.6s ease-in-out infinite; }
+.txp-live.stale { color: var(--danger); background: rgba(var(--danger-rgb), .12); }
+.txp-live.stale i { animation: none; }
+
+.txp-card { min-width: 0; padding: clamp(1rem, 3vw, 1.3rem); background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
+.txp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .9rem; }
+
+/* ---------- on the stage: the gates' figures, the ratio, the dice ---------- */
+.txp-gate { position: relative; min-width: 0; padding: .7rem; border-radius: var(--radius); border: 1px solid transparent; }
+.txp-gate.tai { grid-area: tai; }
+.txp-gate.xiu { grid-area: xiu; }
+.txp-gate.won::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 3px solid var(--won); pointer-events: none; animation: txp-breathe 1.4s ease-in-out infinite; }
+.txp-gate small, .txp-gate dt { color: var(--soft); font-size: .76rem; font-weight: 600; }
+.txp-real { margin-top: .5rem; }
+.txp-real b { display: block; font-size: clamp(1.15rem, 5.2vw, 1.75rem); letter-spacing: -.04em; line-height: 1.2; }
+.txp-crowd { margin: .5rem 0; padding: .45rem 0; border-block: 1px solid var(--line); display: grid; gap: .3rem; }
+.txp-crowd > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; }
+.txp-crowd dd { margin: 0; font-size: .86rem; font-weight: 600; letter-spacing: -.03em; }
+.txp-house b { display: block; font-size: 1.05rem; letter-spacing: -.03em; }
+.txp-gate .txp-net.up { color: var(--up); }
+.txp-gate .txp-net.down { color: var(--down); }
+.txp-gate .txp-net.flat { color: inherit; }
+
+.txp-ratio { grid-area: ratio; display: flex; align-items: center; gap: .6rem; font-size: .8rem; }
+.txp-bar { flex: 1; height: .6rem; overflow: hidden; border-radius: var(--pill); background: var(--xiu-bar); }
+.txp-bar i { display: block; height: 100%; background: var(--tai-bar); transform-origin: left; transition: transform .7s var(--ease); box-shadow: 2px 0 0 var(--bar-cut); }
+
+/* Where the three stand, and how large, is the page's. */
+.txp-cube { position: relative; aspect-ratio: 1; }
+.txp-rolling { position: absolute; inset: 0; overflow: hidden; }
+.txp-rolling img { display: block; width: 800%; max-width: none; height: 100%; animation: txp-roll .42s steps(8) infinite; }
+.txp-three.landed .txp-rolling { opacity: 0; animation: txp-gone .85s step-end; }
+.txp-landed { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, .35)); animation: txp-land .5s var(--ease) .85s backwards; }
+.txp-cube.d1 .txp-landed { animation-delay: .95s; }
+.txp-cube.d2 .txp-landed { animation-delay: 1.05s; }
+
+/* ---------- the lever ---------- */
+.txp-two { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.txp-two > .btn { min-height: 3.4rem; }
+.txp-gatebtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; width: 100%; min-height: 3.4rem; padding: .4rem .6rem; cursor: pointer;
+  font-size: 1.02rem; font-weight: 800; line-height: 1.25; border-radius: var(--radius-sm); border: 1px solid transparent; transition: transform .12s; }
+.txp-gatebtn small { font-size: .76rem; font-weight: 600; }
+.txp-gatebtn.tai { color: var(--on-tai); background: var(--tai-fill); }
+.txp-gatebtn.xiu { color: var(--on-xiu); background: var(--xiu-fill); }
+.txp-gatebtn.none { color: var(--text-muted); background: var(--surface-2); }
+.txp-gatebtn.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.txp-gatebtn:active:not(:disabled) { transform: scale(.98); }
+.txp-gatebtn:disabled { cursor: not-allowed; opacity: .5; }
+.txp-gatebtn.none:disabled { opacity: 1; }
+
+.txp-picker { margin: .9rem 0; }
+.txp-dice { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.txp-die { display: grid; justify-items: center; gap: .1rem; padding: .45rem .3rem .4rem; cursor: pointer; border-radius: var(--radius-sm); border: 2px solid var(--border); background: var(--surface-2); }
+.txp-die.on { border-color: var(--accent); }
+.txp-die img, .txp-die b { width: 3.6rem; height: 3.6rem; }
+.txp-die img { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); animation: txp-land .3s var(--ease); }
+.txp-die b { display: grid; place-items: center; font-size: 1.5rem; color: var(--text-faint); }
+.txp-die small { font-size: .76rem; color: var(--text-muted); }
+.txp-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; margin-top: .6rem; }
+.txp-face { display: grid; place-items: center; min-height: 48px; padding: 0; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); }
+.txp-face.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.txp-face img { width: min(2.7rem, 100%); height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
+
+.txp-pending { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin-bottom: .9rem; padding: .6rem .8rem; border-radius: var(--radius-sm); border: 1px solid rgba(var(--accent-rgb), .4); background: rgba(var(--accent-rgb), .09); }
+.txp-pending > span:nth-child(2) { flex: 1; min-width: 11rem; }
+.txp-pending small { display: block; color: var(--text-muted); font-size: .8rem; }
+.txp-mini { display: inline-flex; }
+.txp-mini img { width: 2.3rem; height: 2.3rem; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
+.txp-chip { padding: .1rem .5rem; border-radius: 7px; font-size: .78rem; font-weight: 700; }
+.txp-chip.tai { background: var(--tai-bead); color: var(--on-tai-bead); }
+.txp-chip.xiu { background: var(--xiu-bead); color: var(--on-xiu-bead); }
+
+/* ---------- the bettors, the day, the rounds ---------- */
+.txp-tabs { display: flex; gap: .35rem; max-width: 100%; overflow-x: auto; }
+.txp-tabs button { flex: 0 0 auto; min-height: 44px; padding: 0 .85rem; cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text-muted); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); }
+.txp-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), .1); }
+.txp-people { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.txp-sidehead { display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; border-radius: var(--radius-sm); }
+.txp-sidehead span { flex: 1; font-size: .82rem; }
+.txp-side.tai .txp-sidehead { color: var(--on-tai); background: var(--tai-fill); }
+.txp-side.xiu .txp-sidehead { color: var(--on-xiu); background: var(--xiu-fill); }
+.txp-rounds, .txp-side ul { list-style: none; margin: 0; padding: 0; }
+.txp-side li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .75rem; align-items: center; padding: .6rem .35rem; border-bottom: 1px solid var(--border-soft); font-size: .92rem; }
+.txp-who { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; min-width: 0; }
+.txp-who b, .txp-who small { overflow-wrap: anywhere; }
+.txp-who small { color: var(--text-muted); font-size: .8rem; }
+.txp-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .1rem .9rem; font-size: .8rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.txp-kpis { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; }
+.txp-kpis .wide { grid-column: 1 / -1; }
+.txp-kpis dt { color: var(--text-muted); font-size: .8rem; }
+.txp-kpis dd { margin: .1rem 0 0; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; }
+.txp-kpis .wide dd { font-size: 1.6rem; }
+
+.txp-rounds { margin-bottom: .8rem; }
+.txp-rounds button { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: .15rem .75rem; min-height: 56px;
+  width: 100%; padding: .55rem .35rem; text-align: left; cursor: pointer; background: none; border: 0; border-bottom: 1px solid var(--border-soft); font-size: .88rem; }
+.txp-rounds button:hover { background: var(--surface-2); }
+.txp-total { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; font-weight: 700; }
+.txp-total.tai { background: var(--tai-bead); color: var(--on-tai-bead); }
+.txp-total.xiu { background: var(--xiu-bead); color: var(--on-xiu-bead); }
+.txp-total.none { background: var(--surface-2); color: var(--text-muted); }
+.txp-what small, .txp-money small { display: block; color: var(--text-muted); font-size: .8rem; }
+.txp-money { text-align: right; }
+.txp-money b { font-family: var(--mono); font-size: .9rem; }
+.txp-marks { display: flex; flex-wrap: wrap; gap: .3rem; grid-column: 2 / -1; grid-row: 2; }
+.txp-marks:empty { display: none; }
+.txp-marks em { font-style: normal; font-size: .76rem; font-weight: 600; padding: .1rem .5rem; border-radius: 7px; white-space: nowrap; }
+.txp-marks .set { color: var(--accent); background: rgba(var(--accent-rgb), .13); }
+.txp-marks .pop { color: var(--mark); background: var(--mark-soft); }
+
+/* ---------- the drawer ---------- */
+.txp-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(8, 8, 14, .55); animation: txp-in .2s ease; }
+.txp-drawer { width: 100%; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 1rem max(1rem, env(safe-area-inset-right, 0px)) calc(1.2rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); box-shadow: var(--shadow-2); animation: txp-up .35s var(--ease); }
+.txp-drawer:focus { outline: none; }
+.txp-result { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; padding: .8rem; border-radius: var(--radius); }
+.txp-result.tai { color: var(--on-tai); background: var(--tai-show); }
+.txp-result.xiu { color: var(--on-xiu); background: var(--xiu-show); }
+.txp-result.none { background: var(--surface-2); }
+.txp-result b { font-size: 1.4rem; }
+.txp-result small { flex-basis: 100%; font-size: .82rem; }
+.txp-facts { margin: .6rem 0 1.1rem; }
+.txp-facts > div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--border-soft); font-size: .9rem; }
+.txp-facts dt { color: var(--text-muted); }
+.txp-facts dd { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
+
+/* ---------- wider ---------- */
+@media (min-width: 721px) {
+  .txp-gate { padding: 1rem 1.1rem; }
+  .txp-gate.tai { justify-self: end; width: min(100%, 21rem); }
+  .txp-gate.xiu { justify-self: start; width: min(100%, 21rem); }
+  .txp-real b { font-size: clamp(1.15rem, 2.3vw, 1.75rem); }
+  .txp-house b { font-size: 1.25rem; }
+  .txp-people:not(.one) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .txp-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .txp-kpis .wide { grid-column: auto; }
+  .txp-kpis .wide dd { font-size: 1.1rem; }
+  .txp-back { align-items: stretch; justify-content: flex-end; }
+  .txp-drawer { width: min(30rem, 92vw); max-height: none; height: 100dvh; border-radius: var(--radius-lg) 0 0 var(--radius-lg); animation-name: txp-side; }
+}
+@media (min-width: 1000px) {
+  .txp-rounds { columns: 2; column-gap: 1.5rem; }
+  .txp-rounds li { break-inside: avoid; }
+}
+
+/* ---------- motion ---------- */
+@keyframes txp-breathe { 50% { opacity: .35; } }
+@keyframes txp-roll { to { transform: translateX(-100%); } }
+@keyframes txp-gone { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes txp-land { from { opacity: 0; transform: translateY(-22%) scale(1.25) rotate(-14deg); } }
+@keyframes txp-in { from { opacity: 0; } }
+@keyframes txp-up { from { transform: translateY(30%); } }
+@keyframes txp-side { from { transform: translateX(30%); } }
+.txp.calm *, .txp.calm *::before, .txp.calm *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .txp *, .txp *::before, .txp *::after { animation: none !important; transition: none !important; }
+}

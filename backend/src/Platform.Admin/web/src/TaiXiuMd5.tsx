@@ -1,441 +1,339 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import * as api from './api'
-import type { GameTable, Md5Board, Md5Totals } from './api'
+import type { Md5Board, Md5Totals, TaiXiuRound } from './api'
+import {
+  Bettors, CLOSING_MS, CardHead, GateFigures, History, LiveMark, Net, Ratio, RoundDrawer, SIDE_NAMES, SetResult, ThreeDice, Toasts, Today,
+  clamp, fmt, gateClass, sideOf, statusWords, streakOf, sum, useTaiXiu,
+} from './taixiuParts'
+import type { RoadRound, Side, TaiXiuPage } from './taixiuParts'
 import './taixiumd5.css'
 
-// Tài Xỉu MD5 (canonical id 2100; the gen-B clients' gid 101), the admin page of the portals whose hosts serve it — the menu shows it
-// only where /api/admin/portal-games names 2100 (docs/cong/README.md §6). It shows
-// the round on the table with the md5 its players saw before the bets, the set-result lever on the round running, the real bettors, and
-// the house: what it stands to win or lose on each side of the live round, and what it won today and over seven days. The house pays
-// MD5 out of its capital — no fund, no cap (the owner, 2026-12-17). The dice drawn for a round still taking bets are never shown (the
-// portals' lead, M4 Q2): the admin sees the dice when the round closes, as for Tài Xỉu 100. The auto-lose % is set on the auto-lose
-// page alone (the owner, 2026-11-08).
+// Chỉnh cầu — Tài Xỉu MD5 (canonical id 2100; the gen-B clients' gid 101), shown only where /api/admin/portal-games names 2100
+// (docs/cong/README.md §6). The round's md5 is what the page is built round: the players see it before the bets, and the string it was made
+// from once the round has closed — then, and not before, here too, with the dice (V971). A set result or the auto-lose lays other dice in
+// that string, and the md5 is no longer of it (the owner, 2026-12-14): the page says so where it happens. The house pays the game out of
+// its capital, with no fund and no cap (the owner, 2026-12-17), and the game has no jackpot. The auto-lose is set on its own page alone.
 const GID = 2100
-// As the other boards: the host allows 60 requests a minute from an address; the round every 2 s, the house's board every 5 s.
-const POLL_MS = 2000
-const BOARD_POLL_MS = 5000
-const STATUS: Record<number, string> = { 1: 'Đang cược', 2: 'Đang trả thưởng', 3: 'Đã trả thưởng', 4: 'Đã huỷ', 5: 'Tạm dừng' }
-
-type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
-
-function money(n: number): string {
-  return n.toLocaleString('vi-VN')
-}
-
-// The house's side of a sum: + it won, − it lost.
-function signed(n: number): string {
-  return (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
-}
-
-function pnlClass(n: number): string {
-  return n >= 0 ? 'pnl-up' : 'pnl-dn'
-}
-
-function sideName(total: number): 'Tài' | 'Xỉu' {
-  return total > 10 ? 'Tài' : 'Xỉu'
-}
-
-function randInt(lo: number, hi: number): number {
-  return lo + Math.floor(Math.random() * (hi - lo + 1))
-}
-
-// A valid triple summing to total, not three alike (as the Tài Xỉu page draws its quick picks).
-function diceForTotal(total: number): [number, number, number] {
-  let faces: [number, number, number] = [1, 1, 1]
-  for (let i = 0; i < 12; i += 1) {
-    const d1 = randInt(Math.max(1, total - 12), Math.min(6, total - 2))
-    const rem = total - d1
-    const d2 = randInt(Math.max(1, rem - 6), Math.min(6, rem - 1))
-    faces = [d1, d2, rem - d2]
-    if (!(faces[0] === faces[1] && faces[1] === faces[2])) {
-      break
-    }
-  }
-  return faces
-}
+// The host allows 60 requests a minute from an address: the page's round and day (taixiuParts.tsx) take 36, the house's book 8.
+const HOUSE_POLL_MS = 8000
 
 export default function TaiXiuMd5Page({ onExpired }: { onExpired: () => void }): ReactNode {
-  const [table, setTable] = useState<GameTable | null>(null)
-  const [board, setBoard] = useState<Md5Board | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [stale, setStale] = useState(false)
-  const [missing, setMissing] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
-  const [d1, setD1] = useState(1)
-  const [d2, setD2] = useState(1)
-  const [d3, setD3] = useState(1)
-  const [busy, setBusy] = useState(false)
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const toastId = useRef(0)
-
-  const toast = useCallback((kind: Toast['kind'], text: string): void => {
-    const id = (toastId.current += 1)
-    setToasts((list) => [...list, { id, kind, text }])
-    window.setTimeout(() => setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t))), 4200)
-    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 4500)
-  }, [])
-
-  const readTable = useCallback(async (): Promise<boolean> => {
-    const r = await api.getGameTable(GID)
-    if (r.ok) {
-      setTable(r.value)
-      setLoaded(true)
-      setStale(false)
-    } else if (r.status === 401) {
-      onExpired()
-      return false
-    } else {
-      setStale(true)
-    }
-    return true
-  }, [onExpired])
-
-  const readBoard = useCallback(async (): Promise<boolean> => {
-    const r = await api.getTaiXiuMd5Board(GID)
-    if (r.ok) {
-      setBoard(r.value)
-      setMissing(false)
-    } else if (r.status === 401) {
-      onExpired()
-      return false
-    } else if (r.status === 404) {
-      setMissing(true)
-    }
-    return true
-  }, [onExpired])
-
-  useEffect(() => {
-    let alive = true
-    const tick = (): void => {
-      void readTable().then((go) => {
-        if (!go) alive = false
-      })
-    }
-    tick()
-    const h = window.setInterval(() => alive && tick(), POLL_MS)
-    return () => {
-      alive = false
-      window.clearInterval(h)
-    }
-  }, [readTable])
-
-  useEffect(() => {
-    let alive = true
-    const tick = (): void => {
-      void readBoard().then((go) => {
-        if (!go) alive = false
-      })
-    }
-    tick()
-    const h = window.setInterval(() => alive && tick(), BOARD_POLL_MS)
-    return () => {
-      alive = false
-      window.clearInterval(h)
-    }
-  }, [readBoard])
-
-  // A new round on the table: its md5 at once, not at the board's next poll.
-  const sid = table?.round?.sid
-  useEffect(() => {
-    if (sid !== undefined) {
-      void readBoard()
-    }
-  }, [sid, readBoard])
-
-  useEffect(() => {
-    const h = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(h)
-  }, [])
-
-  // ---- The set-result lever (V037, the endpoint every Tài Xỉu uses) ----
-
-  async function doSet(a: number, b: number, c: number, quick?: string): Promise<void> {
-    setBusy(true)
-    const r = await api.setGameResult(GID, a, b, c, null)
-    setBusy(false)
-    if (r.ok) {
-      setD1(a)
-      setD2(b)
-      setD3(c)
-      toast('ok', `${quick ? `Đặt nhanh ${quick}: ` : 'Đã đặt '}${a}-${b}-${c} = ${a + b + c} (${sideName(a + b + c)}) cho ván đang chạy. md5 của ván này sẽ không khớp rs.`)
-      void readTable()
-    } else if (r.status === 401) {
-      onExpired()
-    } else if (r.error === 'real_bettor') {
-      toast('err', 'Có USER thật (chưa đánh dấu TEST) đang cược — không đặt được. Đánh dấu tài khoản đó là TEST rồi thử lại.')
-    } else if (r.error === 'disabled') {
-      toast('err', 'Chỉnh cầu chỉ chạy khi đăng ký đang đóng.')
-    } else if (r.error === 'forbidden') {
-      toast('err', 'Cần quyền Super Admin.')
-    } else {
-      toast('err', 'Không đặt được kết quả.')
-    }
-  }
-
-  async function doClear(): Promise<void> {
-    setBusy(true)
-    const r = await api.clearGameResult(GID)
-    setBusy(false)
-    if (r.ok) {
-      toast('info', 'Đã huỷ kết quả đặt trước.')
-      void readTable()
-    } else if (r.status === 401) {
-      onExpired()
-    } else {
-      toast('err', 'Không huỷ được.')
-    }
-  }
-
-  const round = table?.round ?? null
-  const open = round?.status === 1
-  const pending = table?.pending ?? null
-  const total = d1 + d2 + d3
-  const countdown = round && open ? Math.max(0, Math.ceil((new Date(round.closesAt).getTime() - now) / 1000)) : null
-  const bettors = table?.bettors ?? []
-  const taiStake = round?.taiStake ?? 0
-  const xiuStake = round?.xiuStake ?? 0
-  const pot = taiStake + xiuStake
-  const taiPct = pot > 0 ? Math.round((taiStake / pot) * 100) : 50
-  // game.round's dice: none while the round takes bets (the commitment holds them, and this page never reads it), the dice shown once closed.
-  const diceFaces = round && round.die1 != null ? [round.die1, round.die2 as number, round.die3 as number] : null
-  const dieSum = diceFaces ? diceFaces[0] + diceFaces[1] + diceFaces[2] : null
-  const ballCls = open ? 'live' : dieSum != null ? '' : 'wait'
-  const winSide = dieSum != null ? (dieSum > 10 ? 'tai' : 'xiu') : null
-  // The md5 beside the round on the table only when the house's board names the same round (its poll is slower): never an older round's.
-  const md5Round = board?.round != null && round != null && board.round.sid === round.sid ? board.round : null
-  const bookRound = board?.round ?? null
-
+  const page = useTaiXiu(GID, onExpired, ' md5 của ván này sẽ không khớp rs.')
+  const [drawer, setDrawer] = useState<number | null>(null)
+  const { still } = page
   return (
-    <div className="tm">
-      <div className="tm-head">
+    <div className={`tm txp${still ? ' calm' : ''}`}>
+      <header className="page-head">
         <div>
-          <h1 className="page-title reveal">Tài Xỉu MD5 · Chỉnh cầu &amp; nhà cái</h1>
-          <p className="page-sub reveal d1">
-            Kết quả đặt áp cho <b>ván đang chạy</b> lúc đóng; md5 của ván đó sẽ <b>không khớp</b> rs (chủ chấp nhận 14/12). Nhà cái trả thưởng
-            thẳng từ <b>vốn nhà cái</b>, không quỹ riêng, không trần (chủ dự án 17/12). % auto thua chỉnh ở mục <b>Auto thua</b>.
+          <h1 className="page-title">Chỉnh cầu Tài Xỉu MD5 <span className="txp-dim">#{GID}</span></h1>
+          <p className="page-sub">
+            Kết quả đặt trước áp cho <b>ván đang chạy</b>, khi ván khoá cược; md5 của ván đó sẽ <b>không khớp</b>. Nhà cái trả thưởng thẳng từ
+            <b> vốn nhà cái</b>, không quỹ riêng, không trần. Auto thua chỉnh ở mục <b>Auto thua</b>.
           </p>
         </div>
-        <div className={`tm-live${stale ? ' stale' : ''}`} role="status">
-          <i aria-hidden="true" />
-          {stale ? 'Mất kết nối, đang thử lại' : 'Trực tiếp'}
-        </div>
-      </div>
+        <LiveMark page={page} />
+      </header>
 
-      {/* The round, laid out like the game table */}
-      <section className="tm-card reveal d1">
-        <div className="tm-ptitle">
-          <div>
-            <span className="tm-kicker">Ván đang chạy</span>
-            <h2>Phiên #{round?.sid ?? '—'}</h2>
+      {page.missing ? <section className="txp-card"><p className="txp-empty">Cổng này không chạy Tài Xỉu MD5.</p></section> : (
+        <>
+          <Stage page={page} />
+          <div className="tm-controls">
+            <SetResult page={page} hint={<span className="tm-warn">Kết quả đặt (và auto thua) đổi xúc xắc trong chuỗi rs mà người chơi thấy lúc mở ván, nên md5 họ đã giữ không khớp chuỗi đó.</span>} />
+            <House lastSid={page.last?.sid} still={still} onExpired={onExpired} />
           </div>
-          <span className={`pill ${open ? 'ok' : 'wait'}`}>{round ? STATUS[round.status] ?? '—' : loaded ? 'Chờ phiên mới' : 'Đang tải…'}</span>
-        </div>
+          <section className="txp-card" aria-label="Soi cầu">
+            <Scores rounds={page.road} onPick={setDrawer} />
+          </section>
+          <Bettors page={page} after="Ván MD5 không cân cửa: cược giữ nguyên tới lúc trả thưởng." />
+          <Today page={page} jackpot={false} />
+          <History page={page} jackpot={false} onOpen={setDrawer} />
+        </>
+      )}
 
-        <div className="xb">
-          <div className={`xside tai${winSide === 'tai' ? ' win' : ''}`}>
-            <div className="xside-name">TÀI</div>
-            <div className="xside-total num">{money(taiStake)}</div>
-            <div className="xside-people">{round?.taiPlayers ?? 0} người</div>
-          </div>
-          <div className="xcentre">
-            <div className="xphien">#{round?.sid ?? '—'}</div>
-            <div className={`xball ${ballCls}`}>{dieSum ?? countdown ?? (round ? '…' : 'Chờ')}</div>
-            {diceFaces ? <div className="xdice">{diceFaces.map((f, i) => <span key={i} className="xdie">{f}</span>)}</div> : null}
-            {countdown !== null ? <span className="muted-sm num">còn {countdown}s</span> : null}
-          </div>
-          <div className={`xside xiu${winSide === 'xiu' ? ' win' : ''}`}>
-            <div className="xside-name">XỈU</div>
-            <div className="xside-total num">{money(xiuStake)}</div>
-            <div className="xside-people">{round?.xiuPlayers ?? 0} người</div>
-          </div>
-        </div>
-
-        <div className="xratio">
-          <i className="tai" style={{ width: `${taiPct}%` }} />
-          <i className="xiu" style={{ width: `${100 - taiPct}%` }} />
-        </div>
-        <div className="xratio-legend">
-          <span>Tài {taiPct}%</span>
-          <span>{100 - taiPct}% Xỉu</span>
-        </div>
-
-        <div className="tm-md5">
-          <b>md5</b>
-          <span className="tm-mono">{md5Round?.md5 ?? '—'}</span>
-          <span className="tm-dim">người chơi thấy trước khi cược; xúc xắc rút lúc mở ván không hiện ở đây</span>
-        </div>
-
-        <div style={{ marginTop: '1rem' }}>
-          <div className="muted-sm" style={{ marginBottom: '.3rem' }}>Lịch sử (soi cầu)</div>
-          <div className="soistrip">
-            {(table?.history ?? []).map((h) => {
-              const t = h.die1 + h.die2 + h.die3
-              return (
-                <span key={h.sid} className={`soi ${t > 10 ? 'tai' : 'xiu'}`} title={`#${h.sid}: ${h.die1}-${h.die2}-${h.die3} = ${t}`}>
-                  {t > 10 ? 'T' : 'X'}
-                </span>
-              )
-            })}
-            {(table?.history ?? []).length === 0 ? <span className="muted-sm">Chưa có.</span> : null}
-          </div>
-        </div>
-      </section>
-
-      <div className="tm-grid">
-        {/* The set-result lever */}
-        <section className="tm-card reveal d2">
-          <div className="tm-ptitle">
-            <div>
-              <span className="tm-kicker">Chỉnh cầu</span>
-              <h2>Đặt kết quả</h2>
-            </div>
-            <span className="tm-dim">{open ? `cho ván #${round?.sid}` : 'chờ ván mở'}</span>
-          </div>
-
-          {pending ? (
-            <div className="tm-pending">
-              <div>
-                <b>Đang đặt: {pending.die1}-{pending.die2}-{pending.die3} = {pending.die1 + pending.die2 + pending.die3} ({sideName(pending.die1 + pending.die2 + pending.die3)})</b>
-                <span>áp lúc đóng ván · {pending.createdBy}</span>
-              </div>
-              <button type="button" className="btn sm" disabled={busy} onClick={doClear}>Huỷ đặt</button>
-            </div>
-          ) : (
-            <p className="tm-dim" style={{ margin: 0 }}>Chưa đặt kết quả nào cho ván này.</p>
-          )}
-
-          <div className="xsetquick" style={{ margin: '.9rem 0' }}>
-            <button type="button" className="btn sm" style={{ borderColor: 'var(--tai)', color: 'var(--tai)' }} disabled={busy || !open}
-              onClick={() => { const [a, b, c] = diceForTotal(randInt(11, 17)); void doSet(a, b, c, 'TÀI') }}>
-              <span className="sheen" />Đặt nhanh TÀI
-            </button>
-            <button type="button" className="btn sm" style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }} disabled={busy || !open}
-              onClick={() => { const [a, b, c] = diceForTotal(randInt(4, 10)); void doSet(a, b, c, 'XỈU') }}>
-              <span className="sheen" />Đặt nhanh XỈU
-            </button>
-          </div>
-
-          <div className="xset-dice">
-            <DieInput label="Xúc xắc 1" value={d1} onChange={setD1} />
-            <DieInput label="Xúc xắc 2" value={d2} onChange={setD2} />
-            <DieInput label="Xúc xắc 3" value={d3} onChange={setD3} />
-          </div>
-
-          <div className="xsetactions">
-            <span className="xtotal-hint">Tổng <b className="num">{total}</b> → <b className={sideName(total) === 'Tài' ? 'tai' : 'xiu'}>{sideName(total)}</b></span>
-            <button type="button" className="btn sm primary" disabled={busy || !open} onClick={() => doSet(d1, d2, d3)}>
-              <span className="sheen" />Đặt kết quả
-            </button>
-          </div>
-
-          <p className="tm-warn">
-            Kết quả đặt (và auto thua) đổi xúc xắc của ván đang chạy lúc đóng: rs hiện cho người chơi mang xúc xắc mới nên <b>md5 không khớp</b>.
-            Chủ dự án đã chấp nhận đánh đổi này (14/12).
-          </p>
-          {!open && loaded ? <p className="tm-hint">Chỉ đặt được khi có ván đang cược.</p> : null}
-        </section>
-
-        {/* The house: what it stands to win or lose on the live round, and what it won */}
-        <section className="tm-card reveal d2">
-          <div className="tm-ptitle">
-            <div>
-              <span className="tm-kicker">Nhà cái</span>
-              <h2>Lãi / lỗ của nhà cái</h2>
-            </div>
-            <span className="tm-dim">trả từ vốn nhà cái</span>
-          </div>
-
-          {missing ? (
-            <p className="tm-dim">Cổng này không chạy Tài Xỉu MD5.</p>
-          ) : (
-            <>
-              <div className="tm-kpis">
-                <Totals label="Hôm nay" totals={board?.day ?? null} />
-                <Totals label="7 ngày" totals={board?.week ?? null} />
-              </div>
-
-              <div className="tm-kpis" style={{ marginTop: '.9rem' }}>
-                <div>
-                  <span>Tài thắng</span>
-                  <b className={`num ${bookRound ? pnlClass(bookRound.staked - bookRound.returnTai) : ''}`}>
-                    {bookRound ? `nhà cái ${signed(bookRound.staked - bookRound.returnTai)}` : '—'}
-                  </b>
-                  <small>ván #{bookRound?.sid ?? '—'}: trả {bookRound ? money(bookRound.returnTai) : '—'} trên {bookRound ? money(bookRound.staked) : '—'} cược</small>
-                </div>
-                <div>
-                  <span>Xỉu thắng</span>
-                  <b className={`num ${bookRound ? pnlClass(bookRound.staked - bookRound.returnXiu) : ''}`}>
-                    {bookRound ? `nhà cái ${signed(bookRound.staked - bookRound.returnXiu)}` : '—'}
-                  </b>
-                  <small>ván #{bookRound?.sid ?? '—'}: trả {bookRound ? money(bookRound.returnXiu) : '—'} trên {bookRound ? money(bookRound.staked) : '—'} cược</small>
-                </div>
-              </div>
-              <p className="tm-hint">
-                Phần thưởng vượt tiền cược ({bookRound ? money(bookRound.reserve) : '—'}) đã chuyển từ vốn nhà cái vào ký quỹ của ván; ván huỷ thì trả lại.
-              </p>
-            </>
-          )}
-        </section>
-      </div>
-
-      {/* The real bettors of the round (bots and the crowd are not listed) */}
-      <section className="tm-card reveal d3">
-        <div className="tm-ptitle">
-          <div>
-            <span className="tm-kicker">Người chơi thật</span>
-            <h2>Đang cược ván #{round?.sid ?? '—'}</h2>
-          </div>
-          <span className="tm-dim">{bettors.length} người</span>
-        </div>
-        <div className="tm-tablewrap">
-          <table className="tm-table">
-            <thead>
-              <tr><th>Tên đăng nhập</th><th>Cửa</th><th className="num">Cược</th><th className="num">Số dư</th><th className="num">Lỗ lãi</th><th>IP</th></tr>
-            </thead>
-            <tbody>
-              {bettors.length === 0 ? (
-                <tr><td colSpan={6} className="tm-empty-row">Không có người chơi thật.</td></tr>
-              ) : (
-                bettors.map((b) => (
-                  <tr key={`${b.id}-${b.side}`}>
-                    <td title={b.name}>{b.username}</td>
-                    <td><span className={`tm-side ${b.side === 1 ? 'tai' : 'xiu'}`}>{b.side === 1 ? 'TÀI' : 'XỈU'}</span></td>
-                    <td className="num">{money(b.stake)}</td>
-                    <td className="num">{money(b.balance)}</td>
-                    <td className={`num ${b.pnl >= 0 ? 'pnl-up' : 'pnl-dn'}`}>{(b.pnl > 0 ? '+' : '') + money(b.pnl)}</td>
-                    <td className="tm-dim">{b.ip ?? '—'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className="tm-toasts">
-        {toasts.map((t) => <div key={t.id} className={`tm-toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
-      </div>
+      {drawer !== null ? (
+        <RoundDrawer key={drawer} gid={GID} sid={drawer} still={still} more={(r) => <StringLines round={r} />} onClose={() => setDrawer(null)} onExpired={onExpired} />
+      ) : null}
+      <Toasts list={page.toasts} />
     </div>
   )
 }
 
-function Totals({ label, totals }: { label: string; totals: Md5Totals | null }): ReactNode {
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+function Stage({ page }: { page: TaiXiuPage }): ReactNode {
+  const { shown, phase, dice, winner, still, leftMs } = page
+  const strings = page.round ? page.live : page.last
+  const closing = phase === 'bet' && leftMs <= CLOSING_MS
+  return (
+    <section className={`tm-stage ${phase}${closing ? ' closing' : ''}${winner !== null ? ` ${gateClass(winner)}` : ''}`} aria-label="Ván trên bàn">
+      <div className="tm-strings">
+        <div className="tm-line"><b className="tm-sid num">{shown ? `#${shown.sid}` : '—'}</b><span>md5, người chơi thấy trước khi cược</span></div>
+        <Hash md5={strings?.md5 ?? null} page={page} />
+        {strings?.rs ? <Decoded key={shown?.sid} rs={strings.rs} matches={strings.matches ?? null} still={still} /> : (
+          <p className="tm-sealed">{phase === 'bet' ? 'Chuỗi rs và xúc xắc mở khi ván đóng cược.' : phase === 'void' ? 'Ván huỷ không mở chuỗi rs.' : ' '}</p>
+        )}
+      </div>
+      <GateCard side={1} page={page} />
+      <div className="tm-centre">
+        <Lock page={page} />
+        {phase === 'result' ? <ThreeDice key={shown?.sid} dice={dice} /> : null}
+        <div className="tm-verdict">
+          {winner !== null && dice ? <b className={gateClass(winner)}>{SIDE_NAMES[winner]} <span className="num">{dice.join('-')}</span></b> : null}
+          <em>{statusWords(page)}</em>
+        </div>
+      </div>
+      <GateCard side={2} page={page} />
+      <Ratio gates={page.gates} />
+    </section>
+  )
+}
+
+// The md5's 32 characters: while bets are taken, as many are lit as there is time left, and a few of them flicker at every second.
+function Hash({ md5, page }: { md5: string | null; page: TaiXiuPage }): ReactNode {
+  const { phase, leftMs, part, still } = page
+  const chars = (md5 ?? '').padEnd(32, '·').slice(0, 32).split('')
+  const lit = phase === 'bet' ? Math.ceil(part * 32) : md5 === null ? 0 : 32
+  const second = Math.ceil(leftMs / 1000)
+  const flickers = (i: number): boolean => phase === 'bet' && !still && i < lit && (i * 7 + second * 11) % 32 < 7
+  return (
+    <div className="tm-hash" data-md5={md5 ?? undefined} role="img" aria-label={md5 === null ? 'Chưa có md5' : `md5 ${md5}`}>
+      {[0, 8, 16, 24].map((from) => (
+        <span key={from} className="tm-eight">
+          {chars.slice(from, from + 8).map((c, i) => (
+            <i key={i} className={`${from + i < lit ? 'lit' : ''}${flickers(from + i) ? ` flick${second % 2}` : ''}`}>{c}</i>
+          ))}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+const GLYPHS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+
+function noise(length: number): string {
+  let s = ''
+  for (let i = 0; i < length; i += 1) s += GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+  return s
+}
+
+// The text found out from left to right, the rest of it still running.
+function useDecode(text: string, still: boolean): string {
+  const [shown, setShown] = useState(() => (still ? text : noise(text.length)))
+  useEffect(() => {
+    if (still) {
+      setShown(text)
+      return
+    }
+    const start = performance.now()
+    let drawn = 0
+    let frame = 0
+    const step = (t: number): void => {
+      const found = Math.floor(clamp((t - start - 200) / 1500, 0, 1) * text.length)
+      if (found >= text.length) {
+        setShown(text)
+        return
+      }
+      if (t - drawn > 45) {
+        drawn = t
+        setShown(text.slice(0, found) + noise(text.length - found))
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [text, still])
+  return shown
+}
+
+// rs, '#<sid>{d1-d2-d3}<key>', and whether the md5 above is of it.
+function Decoded({ rs, matches, still }: { rs: string; matches: boolean | null; still: boolean }): ReactNode {
+  const text = useDecode(rs, still)
+  const dice = rs.indexOf('{')
+  const key = rs.indexOf('}') + 1
+  return (
+    <div className="tm-rs">
+      <p role="img" aria-label={`rs ${rs}`}>
+        <span className="who">{text.slice(0, dice)}<b>{text.slice(dice, key)}</b></span><span>{text.slice(key)}</span>
+      </p>
+      {matches === null ? null : <Match matches={matches} />}
+    </div>
+  )
+}
+
+function Match({ matches }: { matches: boolean }): ReactNode {
+  return (
+    <strong className={`tm-match ${matches ? 'yes' : 'no'}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d={matches ? 'M3 8.5l3.2 3.2L13 5' : 'M4 4l8 8M12 4l-8 8'} /></svg>
+      {matches ? 'md5 khớp rs' : 'md5 không khớp: xúc xắc đã bị đổi'}
+    </strong>
+  )
+}
+
+const RING = 2 * Math.PI * 56
+
+// Shut over the seconds left while bets are taken, its shackle up over the total once the round has closed.
+function Lock({ page }: { page: TaiXiuPage }): ReactNode {
+  const { phase, dice, leftMs, part } = page
+  const seconds = Math.ceil(leftMs / 1000)
+  return (
+    <svg className={`tm-lock${phase === 'result' ? ' opened' : ''}`} viewBox="0 0 120 120" role={phase === 'bet' ? 'timer' : 'img'}
+      aria-label={phase === 'bet' ? `Còn ${seconds} giây` : dice ? `Tổng ${sum(dice)}` : 'Ổ khoá'}>
+      <circle className="track" cx="60" cy="60" r="56" />
+      {phase === 'bet' ? <circle className="left" cx="60" cy="60" r="56" strokeDasharray={RING} strokeDashoffset={RING * (1 - part)} transform="rotate(-90 60 60)" /> : null}
+      <path className="shackle" d="M42 54V40a18 18 0 0 1 36 0v14" />
+      <rect className="body" x="30" y="52" width="60" height="44" rx="8" />
+      <text x="60" y="75" className="num">{phase === 'bet' ? seconds : phase === 'result' && dice ? sum(dice) : '·'}</text>
+    </svg>
+  )
+}
+
+function GateCard({ side, page }: { side: Side; page: TaiXiuPage }): ReactNode {
+  return (
+    <article className={`txp-gate ${gateClass(side)}${page.winner === side ? ' won' : ''}`} aria-label={`Cửa ${SIDE_NAMES[side]}`}>
+      <b className="tm-word">{SIDE_NAMES[side].toLocaleUpperCase('vi-VN')}</b>
+      <GateFigures side={side} page={page} />
+    </article>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The house
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+// What the house's capital won or lost, and stands to on the live round: every bet the game's book holds, not the real players' alone.
+function House({ lastSid, still, onExpired }: { lastSid: number | undefined; still: boolean; onExpired: () => void }): ReactNode {
+  const [board, setBoard] = useState<Md5Board | null>(null)
+  const read = useCallback(async (): Promise<void> => {
+    const r = await api.getTaiXiuMd5Board(GID).catch(() => null)
+    if (r === null) return
+    if (r.ok) setBoard(r.value)
+    else if (r.status === 401) onExpired()
+  }, [onExpired])
+  useEffect(() => {
+    void read()
+    const h = window.setInterval(() => void read(), HOUSE_POLL_MS)
+    return () => window.clearInterval(h)
+  }, [read, lastSid])
+  const book = board?.round ?? null
+  return (
+    <section className="txp-card" aria-label="Vốn nhà cái">
+      <CardHead title="Vốn nhà cái" sub="mọi cược trong sổ của game" />
+      <dl className="tm-kpis">
+        <Totals label="Hôm nay" totals={board?.day ?? null} still={still} />
+        <Totals label="7 ngày" totals={board?.week ?? null} still={still} />
+        {([1, 2] as const).map((side) => {
+          const pays = book ? (side === 1 ? book.returnTai : book.returnXiu) : 0
+          return (
+            <div key={side}>
+              <dt>{SIDE_NAMES[side]} thắng</dt>
+              <dd className="num">{book ? <Net value={book.staked - pays} still={still} /> : '—'}</dd>
+              <dd className="tm-small">{book ? <>ván #{book.sid}: trả {fmt(pays)} trên {fmt(book.staked)} cược</> : 'không có ván đang chạy'}</dd>
+            </div>
+          )
+        })}
+      </dl>
+      <p className="txp-hint">
+        Phần thưởng vượt tiền cược ({book ? fmt(book.reserve) : '—'}) đã chuyển từ vốn nhà cái vào ký quỹ của ván; ván huỷ thì trả lại.
+      </p>
+    </section>
+  )
+}
+
+function Totals({ label, totals, still }: { label: string; totals: Md5Totals | null; still: boolean }): ReactNode {
   return (
     <div>
-      <span>{label}</span>
-      <b className={`num ${totals ? pnlClass(totals.net) : ''}`}>{totals ? signed(totals.net) : '—'}</b>
-      <small>{totals ? `${totals.rounds} ván · cược ${money(totals.staked)} · trả ${money(totals.paid)}` : '—'}</small>
+      <dt>{label}</dt>
+      <dd className="num">{totals ? <Net value={totals.net} still={still} /> : '—'}</dd>
+      <dd className="tm-small">{totals ? `${fmt(totals.rounds)} ván · cược ${fmt(totals.staked)} · trả ${fmt(totals.paid)}` : '—'}</dd>
     </div>
   )
 }
 
-function DieInput({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }): ReactNode {
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The scores
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+const STEP = 20
+const ROW = 11
+const PAD = 16
+const yOf = (total: number): number => PAD + (18 - total) * ROW
+const HEIGHT = yOf(3) + PAD
+const HALF = yOf(10.5)
+
+// Every round's total, oldest first, joined by a line: above the dashed line Tài, under it Xỉu. The nearest round to the pointer is read
+// out above the chart; a tap opens it. The rounds are in the list below for the keyboard and the reader.
+const Scores = memo(function Scores({ rounds, onPick }: { rounds: RoadRound[]; onPick: (sid: number) => void }): ReactNode {
+  const box = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<number | null>(null)
+  const newest = rounds[rounds.length - 1]?.sid
+  useEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth
+  }, [newest, rounds.length])
+
+  const tai = rounds.filter((r) => sideOf(sum(r.dice)) === 1).length
+  const streak = streakOf(rounds)
+  const read = rounds.find((r) => r.sid === at) ?? rounds[rounds.length - 1]
+  const xOf = (i: number): number => PAD + i * STEP
+  const width = xOf(rounds.length - 1) + PAD + 14
+  const nearest = (e: ReactMouseEvent<SVGSVGElement>): RoadRound | undefined => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+    return rounds[clamp(Math.round((x - PAD) / STEP), 0, rounds.length - 1)]
+  }
   return (
-    <div className="field" style={{ maxWidth: '5rem' }}>
-      <label>{label}</label>
-      <input className="input" type="number" min={1} max={6} value={value}
-        onChange={(e) => onChange(Math.max(1, Math.min(6, Number(e.target.value) || 1)))} />
-    </div>
+    <>
+      <CardHead
+        title="Soi cầu theo điểm"
+        sub={rounds.length > 0 ? <>{rounds.length} ván · Tài {tai} · Xỉu {rounds.length - tai}{streak ? <> · đang <b>{SIDE_NAMES[streak.side]} {streak.length}</b></> : null}</> : null}
+      />
+      {read === undefined ? <p className="txp-empty">Chưa có.</p> : (
+        <>
+          <p className="tm-read num">
+            #{read.sid}<b>{sum(read.dice)} {SIDE_NAMES[sideOf(sum(read.dice))]}</b>{read.dice.join('-')}{read.mark === 'm-set' ? <em>đặt kết quả</em> : null}
+          </p>
+          <div className="tm-chart">
+            <svg className="tm-axis" width="42" height={HEIGHT} aria-hidden="true">
+              <text x="34" y={yOf(18)}>18</text><text x="34" y={yOf(3)}>3</text>
+              <text x="34" y={yOf(14)}>Tài</text><text x="34" y={HALF}>10,5</text><text x="34" y={yOf(7)}>Xỉu</text>
+            </svg>
+            <div className="tm-scroll" ref={box} tabIndex={0} role="group" aria-label={`Điểm của ${rounds.length} ván gần nhất`}>
+              <svg width={width} height={HEIGHT} onMouseMove={(e) => setAt(nearest(e)?.sid ?? null)} onMouseLeave={() => setAt(null)}
+                onClick={(e) => { const r = nearest(e); if (r) onPick(r.sid) }}>
+                <line className="edge" x1="0" x2={width} y1={yOf(18)} y2={yOf(18)} />
+                <line className="edge" x1="0" x2={width} y1={yOf(3)} y2={yOf(3)} />
+                <line className="half" x1="0" x2={width} y1={HALF} y2={HALF} />
+                {at !== null && read.sid === at ? <line className="cross" x1={xOf(rounds.indexOf(read))} x2={xOf(rounds.indexOf(read))} y1={PAD / 2} y2={HEIGHT - PAD / 2} /> : null}
+                <polyline points={rounds.map((r, i) => `${xOf(i)},${yOf(sum(r.dice))}`).join(' ')} />
+                {rounds.map((r, i) => {
+                  const total = sum(r.dice)
+                  const y = yOf(total)
+                  return (
+                    <g key={r.sid} className={`tm-dot ${gateClass(sideOf(total))}${r.sid === read.sid ? ' on' : ''}`} data-sid={r.sid} data-dice={r.dice.join('-')}>
+                      {r.mark === 'm-set' ? <circle className="set" cx={xOf(i)} cy={y} r="9" /> : null}
+                      <circle cx={xOf(i)} cy={y} r="5.5" />
+                      {r.sid === newest ? <text x={xOf(i) + 10} y={y}>{total}</text> : null}
+                    </g>
+                  )
+                })}
+              </svg>
+            </div>
+          </div>
+        </>
+      )}
+      <p className="tm-legend"><span><i className="tai" />Tài (11–18)</span><span><i className="xiu" />Xỉu (3–10)</span><span><i className="set" />Đặt kết quả</span></p>
+    </>
+  )
+})
+
+// What a round of this game has beside the others': its strings.
+function StringLines({ round }: { round: TaiXiuRound }): ReactNode {
+  return (
+    <>
+      <div><dt>md5</dt><dd className="tm-mono">{round.md5 ?? '—'}</dd></div>
+      <div><dt>rs</dt><dd className="tm-mono">{round.rs ?? (round.status === 4 ? 'Ván huỷ, không mở' : 'Mở khi ván khoá cược')}</dd></div>
+      {round.matches == null ? null : <div><dt>So khớp</dt><dd><Match matches={round.matches} /></dd></div>}
+    </>
   )
 }

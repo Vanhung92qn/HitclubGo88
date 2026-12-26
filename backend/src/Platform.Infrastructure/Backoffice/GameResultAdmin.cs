@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -87,12 +88,7 @@ public sealed class GameResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = JackpotSwitch.Read(configuration, gameId).On });
         var board = JsonNode.Parse(await JsonAsync(command, $"game.taixiu_admin_board({gameId})", cancellationToken).ConfigureAwait(false))!.AsObject();
-        if (board["live"] is JsonObject live)
-        {
-            live["house"] = HouseKeeps(live);
-            live.Remove("bets");
-        }
-
+        PutHouse(board, HouseKeeps);
         return board.ToJsonString();
     }
 
@@ -118,21 +114,32 @@ public sealed class GameResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
         await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string
         ?? throw new InvalidOperationException($"{read} answered nothing: it builds an object for every game.");
 
-    private static JsonObject? HouseKeeps(JsonObject live)
+    /// <summary>What the house keeps on each side's win of a round taking bets; null once it has stopped. The bets themselves are not told.</summary>
+    internal static void PutHouse(JsonObject board, Func<JsonObject, IReadOnlyList<StandingBet>, (long Tai, long Xiu)> keeps)
     {
-        if (live["status"]!.GetValue<int>() != 1)
+        if (board["live"] is not JsonObject live)
         {
-            return null;
+            return;
         }
 
-        var staked = live["gates"]!.AsArray().ToDictionary(
-            gate => (Side)gate!["side"]!.GetValue<int>(),
-            gate => gate!["realStake"]!.GetValue<long>() + gate["crowdStake"]!.GetValue<long>());
         var bets = live["bets"]!.AsArray()
             .Select(b => new StandingBet(b!["player"]!.GetValue<long>(), (Side)b["side"]!.GetValue<int>(), b["amount"]!.GetValue<long>(), b["later"]!.GetValue<long>()))
             .ToList();
-        var (tai, xiu) = RealMoney.HouseKeeps(staked[Side.Tai], staked[Side.Xiu], bets, live["rakeBp"]!.GetValue<int>());
-        return new JsonObject { ["tai"] = tai, ["xiu"] = xiu };
+        live.Remove("bets");
+        live["house"] = null;
+        if (live["status"]!.GetValue<int>() == (int)RoundStatus.Open)
+        {
+            var (tai, xiu) = keeps(live, bets);
+            live["house"] = new JsonObject { ["tai"] = tai, ["xiu"] = xiu };
+        }
+    }
+
+    private static (long Tai, long Xiu) HouseKeeps(JsonObject live, IReadOnlyList<StandingBet> bets)
+    {
+        var staked = live["gates"]!.AsArray().ToDictionary(
+            gate => (Side)gate!["side"]!.GetValue<int>(),
+            gate => gate!["realStake"]!.GetValue<long>() + gate["crowdStake"]!.GetValue<long>());
+        return RealMoney.HouseKeeps(staked[Side.Tai], staked[Side.Xiu], bets, live["rakeBp"]!.GetValue<int>());
     }
 
     /// <summary>Sets (or replaces) the dice the game's next close is forced to, unless a real player holds a position now.</summary>

@@ -1,5 +1,5 @@
 # Ảnh Tài Xỉu 100: nguồn trong client
-Ngày: 2026-12-26 · Trạng thái: 🟢 HIỆN HÀNH. Ảnh của trang chỉnh cầu Tài Xỉu (`src/GameResult.tsx`, `src/gameresult.css`).
+Ngày: 2026-12-26 · Trạng thái: 🟢 HIỆN HÀNH. Ảnh của trang chỉnh cầu Tài Xỉu (`src/GameResult.tsx`, `src/gameresult.css`). Xúc xắc dùng chung với trang Tài Xỉu MD5 (`src/taixiuParts.tsx`).
 
 - **Nguồn**: client Hitclub, đường dẫn tính từ `Client/hitclub/assets/`; vùng cắt theo tên khung trong `.plist` / `.atlas` của tấm đó.
 - Khung bị xoay trong tấm thì xoay lại. Không nén mất màu. Tổng 588,657 byte, 15 tệp.

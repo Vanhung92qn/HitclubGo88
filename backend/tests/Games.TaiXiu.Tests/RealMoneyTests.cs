@@ -1,4 +1,5 @@
 using Games.TaiXiu;
+using Games.TaiXiu.Md5;
 
 namespace Games.TaiXiu.Tests;
 
@@ -36,5 +37,22 @@ public sealed class RealMoneyTests
 
         // Seen: balancing reached a real player's bets in many of them.
         Assert.True(balanced > 500, $"{balanced}");
+    }
+
+    [Fact]
+    public void What_the_house_keeps_of_an_md5_round_is_what_its_settlement_leaves_of_the_real_stakes()
+    {
+        var random = new Random(971);
+        for (var round = 0; round < 500; round++)
+        {
+            var bets = Enumerable.Range(1, random.Next(1, 40))
+                .Select(id => new PlacedBet(id, random.Next(1, 13), random.Next(2) == 0 ? Side.Tai : Side.Xiu, random.Next(1, 60_000)))
+                .ToList();
+            var standing = bets.Where(b => b.PlayerId <= 4).Select(b => new StandingBet(b.PlayerId, b.Side, b.Amount, 0)).ToList();
+
+            Assert.Equal((Left(new Dice(6, 6, 5)), Left(new Dice(1, 2, 3))), RealMoney.HouseKeepsWhole(standing));
+
+            long Left(Dice dice) => Md5Settlement.Resolve(bets, dice).Players.Where(p => p.PlayerId <= 4).Sum(p => -p.Net);
+        }
     }
 }

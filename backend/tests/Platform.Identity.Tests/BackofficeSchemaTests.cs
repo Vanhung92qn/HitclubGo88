@@ -133,6 +133,7 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.house_fund_move", "DELETE", false)]
     [InlineData("game.house_fund", "SELECT", false)]
     [InlineData("game.taixiu_md5_round", "SELECT", false)]
+    [InlineData("game.taixiu_md5_closed", "SELECT", false)]
     public async Task Table_privileges_are_the_current_set(string table, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

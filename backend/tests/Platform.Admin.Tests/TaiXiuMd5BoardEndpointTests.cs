@@ -93,6 +93,8 @@ public sealed class TaiXiuMd5BoardEndpointTests(PostgresFixture fixture)
             using var client = await sunwin.SignedInAsync(Ct);
             using var board = await client.GetAsync(Board, Ct);
             Assert.Equal(HttpStatusCode.NotFound, board.StatusCode);
+            using var page = await client.GetAsync("/api/admin/games/2100/taixiu-board", Ct);
+            Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);
         }
 
         // Hitclub: no board for a game that is not MD5, served or not.
@@ -103,6 +105,13 @@ public sealed class TaiXiuMd5BoardEndpointTests(PostgresFixture fixture)
         {
             using var board = await hitclub.GetAsync(other, Ct);
             Assert.True(board.StatusCode == HttpStatusCode.NotFound, $"{other}: {(int)board.StatusCode}");
+        }
+
+        // The page's three reads (V970, V971), at the paths Tài Xỉu 100's page reads its own.
+        foreach (var (path, status) in new[] { ("taixiu-board", HttpStatusCode.OK), ("taixiu-day", HttpStatusCode.OK), ("taixiu-round/1", HttpStatusCode.NotFound) })
+        {
+            using var page = await hitclub.GetAsync($"/api/admin/games/2100/{path}", Ct);
+            Assert.True(page.StatusCode == status, $"{path}: {(int)page.StatusCode}");
         }
     }
 
