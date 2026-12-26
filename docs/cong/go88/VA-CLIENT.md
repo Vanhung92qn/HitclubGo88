@@ -2354,7 +2354,8 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 - **Tệp thứ 72 là engine, không vá nào đụng**: `cocos2d-js-min.0cbd6.js` thay cho `.46407.js`. Khác ở một mô-đun 4,4 KB (`deserialize-compiled`), phần còn lại của 1,94 MB trùng từng
   byte. Bộ nén giữ hai hằng số (`1`, `0`) thành biến, bản cũ ghi thẳng số. Mã nguồn engine của hai cổng trùng nhau cả 643 tệp và không đổi từ 12/12. Thay hằng số về số rồi đổi tên biến
   cùng một kiểu thì hai bản là một chương trình (`dot-y/engine-module-equal.mjs` của làn, ngoài repo; ba thay đổi giả đều bị bắt). Chưa rõ vì sao bộ nén ra khác ở lần này. Mọi bài
-  kiểm dưới đây chạy trên chính tệp đó. Người chơi tải lại tệp engine một lần.
+  kiểm dưới đây chạy trên chính tệp đó. Lead chốt 27/12: dùng bản này, không build lại; người chơi tải lại tệp engine một lần.
+  **Ghi chú cho lần sau: engine đổi tên ở bản này vì bộ nén, không phải vì vá. Đừng đi tìm một vá engine: không có.**
 
 Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, cùng kịch bản với Hitclub:
 

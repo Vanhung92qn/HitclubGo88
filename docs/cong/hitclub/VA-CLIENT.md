@@ -1271,6 +1271,8 @@ việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã 
   ⇒ `51a3ad2cb6f490c348a3890aa774a9d3eaa712fde216bd7b83eb73c126c023cb`.
 - So với bản đang chạy (`hitclub-2612`): 12 254 tệp trùng từng byte, 71 tệp mới hoặc đổi, 70 tên cũ bỏ đi. Truy hai chiều bằng `dot-y/trace-build.py` của làn (ngoài repo): 71 tệp đều
   về đúng 57 tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build. Mã chỉ đổi ở `main`, `keno`, `lode`; `index.js` của 11 bundle còn lại chỉ đổi tên, trùng từng byte.
+- **Tệp engine: Hitclub không đổi (`cocos2d-js-min.46407.js`), Go88 cùng gói ra `.0cbd6.js`.** Hai tệp là cùng một chương trình, khác vì bộ nén, không phải vì vá
+  ([`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md), cùng mục). Bản build sau của Hitclub mà ra `.0cbd6.js` thì cũng là chuyện đó: đừng đi tìm một vá engine, không có.
 
 Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn:
 
