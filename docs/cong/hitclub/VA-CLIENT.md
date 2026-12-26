@@ -138,7 +138,7 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
 - **Chữ đa ngôn ngữ của `LocalizeManager` rỗng ở Hitclub** (thấy ở Preview 14/12, chưa xử lý; theo lời chủ "hitclub không có thì kệ",
   lead cổng bảo không đào):
   - Ô số trang của popup lịch sử cược ghi ": 1"; Go88 ghi "Trang: 1". Cùng mã ở hai client: `T075/SlotLSCView.ts:131` ghép
-    `LocalizeManager.getInstance().GetKeyValue("Page") + ": " + page`.
+    `LocalizeManager.getInstance().GetKeyValue("Page") + ": " + page`. Đã vá ở gói Y (TR-1, 27/12).
   - `T110/LocalizeManager.ts:26` đọc bảng chữ từ tệp CSV gắn vào component. `GetKeyValue` (`:69-80`) trả "" khi không thấy khoá.
   - Go88 có `assets/_frompack/LocalizeAll.csv` (dòng 12: `Page,…,Trang,Page,…`), gắn vào `LocalizeManager` trong `assets/Login/Login.fire`.
     Repo Hitclub không có tệp CSV nào chứa khoá `Page`, và `Login.fire` của Hitclub không gắn tệp chữ đó.
@@ -1231,8 +1231,8 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 
 ### Gói Y — chờ gói kế, sau bản build `5ae4efb7b` (26/12, phiếu 04 việc 3)
 
-Cùng mười hai vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
-việc còn chờ ghi ở đó. **Chưa build, chưa phát hành**; chạy được ngay trên máy của chủ ở `http://127.0.0.1:7500`. Commit trên
+Mọi vá ở mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
+việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Chưa build, chưa phát hành**; chạy được ngay trên máy của chủ ở `http://127.0.0.1:7500`. Commit trên
 `portal/hitclub-m1` (chưa push), sau `5ae4efb7b`:
 
 | Commit | Vá |
@@ -1249,9 +1249,13 @@ việc còn chờ ghi ở đó. **Chưa build, chưa phát hành**; chạy đư�
 | `7d153c7f7` | U-1: địa chỉ thiếu thì không gửi yêu cầu |
 | `fe9c357d9` | L6, K7: nhãn "Hoàn tiền" (2303, 302, 2415) |
 | `b923eb290` | ảnh luật Phỏm trang 2: Ù tròn X10, Ù khan X5 |
+| `626f6c5a0` | L6, thêm: câu báo khi bấm "Kết quả" của vé hoàn; TR-1: chữ "Trang" ở popup lịch sử cược |
 
 - Cùng dòng với Go88. Khác: Aviator ở `T652/` (Go88 `T651/`); A6 ở `T611/PopupXepHangGame.ts:832-841` (Go88 `:830-839`); U-1 của Volta ở
   `T754/VoGameHTTPManager.ts` (Go88 `T753/`).
 - Kiểm: cùng kịch bản, trước là bản build `hitclub-2612`, sau là Preview của editor đang mở. Mọi số trùng Go88.
 - Hũ Tài Xỉu ở sảnh và màn nổ hũ Kim Cương: chủ chốt 26/12, giữ như gốc.
-- Chỉ Hitclub: popup lịch sử cược ghi ": 1" thay cho "Trang: 1". Lỗi có sẵn trong mã gốc, chưa vá, chờ chủ.
+- **TR-1** `T075/SlotLSCView.ts:129-132`: số trang ghi thẳng "Trang: " như `updatePage` cùng tệp; bỏ import thừa. Trước ": 1", sau "Trang: 1" ở lịch sử của một game và của mọi
+  game. Khoá `Page` chỉ được tra ở dòng này; các popup lịch sử kế thừa lớp đó (Live, slot, Lô Đề, Plinko) hết theo. Những chữ còn rỗng vì thiếu bảng, không vá: câu lỗi mạng ở
+  `T121/HHPopupLSH.ts:117` (Hắc Hồng), tiêu đề và hai nút ở `subgames/longtu/_frompack/` (Long Tu), hai câu lỗi của `getRawHTTP` (chỉ `LocalizeManager` gọi khi có `urlCSV`, server
+  không gửi). Hai game đó chưa mở. Nếu mở thì vá tận gốc: đưa bảng `LocalizeAll.csv` và node `LocalizeManager` của Go88 vào `Login.fire`.
