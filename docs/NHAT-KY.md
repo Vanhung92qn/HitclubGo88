@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Aviator 2506: người chơi ảo và hũ chạy (chat 11 đợt 4, gói 2)
+
+- **Việc**: danh sách cược mỗi ván có tên đám đông đặt và dừng ở các hệ số khác nhau; hũ bật ở hai cổng, tăng sau mỗi ván theo cược thật lẫn ảo (đo trên bài kiểm: đúng 6,5 %), số ngoài sảnh khớp trong game. Hũ chỉ nổ khi admin đặt.
+- **Tệp chính**: `AviatorClassicVirtualTable`, `AviatorClassicVirtualPlan`, `AviatorClassicGuests.cs`; chỗ trộn duy nhất là `AviatorClassicNarrator.ReadBetsAsync`. V990: dòng cài đặt bot của 2506; 303, 506, 507, 508 về 0 ghế 0 khách. Hai khoá mới ở `deploy/compose.portal.yml`. Hợp đồng: `cong/go88/HOP-DONG-AVIATOR.md` §5.8, §8.
+- **Bảo đảm**: người ảo không biết điểm nổ (hệ số dừng rút riêng, chỉ báo khi máy bay đã bay tới); host chưa biết bàn đang có ai thì ván đó không góp hũ và không quyết lệnh nổ. Đột biến cả hai: đỏ.
+- **Cạm bẫy**: hũ 2506 không có trong cửa hũ công khai của Api, vì lần nổ chốt lúc cất cánh nên sẽ lộ trước. `LiveMigrationTests` áp cả chuỗi migration mất 23 giây trên hạn 30 giây: máy tải nặng là đỏ giả.
+- **Còn**: chat ảo (gói 2b), ảnh luật (gói 3).
+
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 
 - **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì
