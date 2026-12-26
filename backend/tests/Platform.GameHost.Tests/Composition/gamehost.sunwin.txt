@@ -78,7 +78,7 @@ Platform.GameHost.Games.BauCua.BauCuaVirtualTable [key 2012] #0: Singleton facto
 Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsBetCommand #0: Singleton type Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsBetCommand
 Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsChatCommand #0: Singleton type Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsChatCommand
 Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsJackpotHistoryCommand
-Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator #0: Singleton type Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
+Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator #0: Singleton factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
 Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsRebetCommand #0: Singleton type Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsRebetCommand
 Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions #0: Singleton factory Platform.GameHost.Games.BauCua.Live.BauCuaLiveHosting -> Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions
 Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowd #0: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowd
@@ -398,8 +398,8 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #57: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #58: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #59: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#60: factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
-#61: factory Platform.GameHost.Games.Bots.VirtualTablesShownHosting -> Platform.GameHost.Games.Bots.VirtualTablesShown
+#60: factory Platform.GameHost.Games.Bots.VirtualTablesShownHosting -> Platform.GameHost.Games.Bots.VirtualTablesShown
+#61: factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
 #62: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
 #63: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #64: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
