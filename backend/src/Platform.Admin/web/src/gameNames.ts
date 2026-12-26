@@ -50,7 +50,7 @@ export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number
   { name: 'Volta', games: [313] },
   { name: 'Lô Đề', games: [302, 2303] },
   { name: 'Game bài', games: [1, 2, 4, 5, 7, 8] },
-  { name: 'Mini Slot', games: [199] },
+  { name: 'Mini Slot', games: [199, 2202, 2204] },
   { name: 'Khác', games: [206, 400, 2400, 2506] },
 ]
 
