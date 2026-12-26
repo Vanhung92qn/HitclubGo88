@@ -2223,3 +2223,30 @@ Như Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md), cùng mục)
 | HU-1 | chủ đề World Cup chỉ bật trang trí World Cup (đối chứng `go88-1712`: bật kèm Halloween) |
 
 - Ảnh: `Client/_anh-preview/goi-x-2612/go88-*.png` (ngoài repo).
+
+#### Kết quả build và kiểm (bản build `7be4e0f3e`, 26/12)
+
+**Trạng thái: đã build và kiểm, đã giao lead, chưa phát hành (`go88-2612`).** Build bằng dòng lệnh như bản Hitclub cùng ngày, 17:17–18:39, exit 0,
+ra `Client/_build/go88-2612/web-mobile` (thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 308 tệp, 0 dấu `RB_INIT`, 8 `script src`, không profile). Hai dòng FAIL đã biết,
+  như Hitclub: thư mục của các bản editor KHÁC có gói `runtime-bridge`; kho của 2.4.15 rỗng trước và sau build.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/go88-2612/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `8b8d66dfe2b08efffd0f64c8934134271884774982afaef5219a746d3f71aa39`.
+- So với `go88-1712`: 12 296 tệp trùng từng byte. Khác: `index.html`, `main`, `settings`, index và config của `main`, `game_chung`, `bacay`, prefab dòng phòng
+  Xóc Đĩa, `cc-loader-213-compat`, `fairygui`. Khớp với 12 tệp nguồn đổi từ `cea147504`.
+
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, cùng kịch bản với Hitclub:
+
+| Việc | Bản mới |
+|---|---|
+| Năm vá 26/12 (V-AV-1, V-TH-1, V-BM-4, W-a, HU-1) | như cột Preview ở trên, 0 lỗi trang |
+| Dòng phòng Xóc Đĩa | nhãn mức của bốn phòng nhà ẩn; 20/20 spine dùng bộ đệm; 133 khung/s |
+| Ẩn rồi hiện trang 10 lần | 1 vòng lặp mỗi khung hình |
+| Nút "?" luật chơi, hồ sơ của server mới | 16 khoá, 21 popup: popup nào cũng đủ ảnh; riêng luật MD5 màn dọc 588×1584 cuộn, như thiết kế |
+| Sảnh, hồ sơ của server mới | 82/82 ô dựng, 6 tab 0 lỗi; Bát Môn `batmon`, Tam Hoa `TQ`; `lobby_art_check` 0 MISSING, 0 MISFIT, 5 DEFAULT (như bản 17/12) |
+| Server đang chạy (`tools/client_live.mjs`, server Go88 chưa có gói X) | vào màn đăng nhập, 163 yêu cầu, 0 lỗi; `/ws/banca` mở; ba socket kia 401 vì chưa đăng nhập |
+
+- Đối chứng trên `go88-1712` có cho HU-1, V-TH-1, W-a. V-AV-1, V-BM-4, dòng phòng Xóc Đĩa và ẩn/hiện trang: đối chứng chạy trên `hitclub-1712`
+  ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md), cùng mục), không chạy lại trên Go88.
+
+Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật.
