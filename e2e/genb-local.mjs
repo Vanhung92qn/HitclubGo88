@@ -76,6 +76,10 @@
 //                       is T091/MineSweeperController — docs/cong/go88/HOP-DONG-DAO-VANG.md, the ticket's step 4): the script opens 607's
 //                       switch on this run's own database and plays a session to a win, one to a bomb, drops the socket mid-session and
 //                       walks out to the lobby and in again, reading the ledger and game.daovang_session at every step;
+//                       russianroulette-wire is genb-russianroulette-wire.mjs (no browser: a round of Co Quay Nga 611, the client's
+//                       vgmn_98 - docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md, step RR9): as hachong-wire for 611 (Jackpot:Games:611:Enabled,
+//                       its switch opened and closed again by the script, no admin - the game's admin page is its own package, so the
+//                       round shows the result it drew and the script checks the commitment the open published);
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
@@ -156,7 +160,7 @@ const SCRIPTS = {
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
-  'hachong-wire': 'genb-hachong-wire.mjs',
+  'hachong-wire': 'genb-hachong-wire.mjs', 'russianroulette-wire': 'genb-russianroulette-wire.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
@@ -212,6 +216,8 @@ const BATMON_FLOW = phases.includes('batmon-flow');
 const TAMHOA = phases.includes('tamhoa-wire');
 // Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
 const HACHONG = phases.includes('hachong-wire');
+// Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
+const RUSSIANROULETTE = phases.includes('russianroulette-wire');
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -416,6 +422,7 @@ const common = {
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   ...(HACHONG ? { Jackpot__Games__610__Enabled: 'true' } : {}),
+  ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd).
   BotSettings__Source: 'Database',
@@ -785,6 +792,7 @@ for (const phase of code === 0 ? phases : []) {
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
       'plinko-flow': `---- ${portal}: Plinko 608 (the client's vgs_270) through the page: a won "Thu Van May", its mini game, and two spins the operator ordered`,
       'daovang-flow': `---- ${portal}: Đào Vàng 607 (the client's vgmn_230) through the page: a win, a bomb, the socket dropped, out and in again`,
+      'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
