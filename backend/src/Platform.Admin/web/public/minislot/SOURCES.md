@@ -1,12 +1,12 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin, thêm 17 ký hiệu Kim Cương (2202) và Thần Tài (2204) cắt từ client Hitclub/Go88 (26/12, mục 5–6); mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 59 tệp, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 770.831 byte; tệp lớn nhất 155.197 byte.
 - **Mã = tên tệp**: lá bài đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`) ⇒ trang không cần bảng tra.
 - **Không chép gì in thương hiệu nhà vận hành cũ** (mục 4).
 
-Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu
+Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu · 5. Kim Cương · 6. Thần Tài
 
 Cột: **px** = rộng×cao · **byte** = cỡ tệp.
 
@@ -118,3 +118,39 @@ Bằng chứng:
 
 - `base-card/Card_bc.png` (lưng bài, in chữ "SUN.WIN") — không chép. Mini Poker cũng không bao giờ vẽ nó: mã 0–51 luôn cho số 1–13 nên `getResourceName` không trả `Card_bc` (`MauBinh_CardLib.ts:60`), và 52 frame của `loaded_card_normal` không có nó. (Rồng Hổ cũng đã bỏ tệp này.)
 - Cả 59 ảnh đã chép đều đã mở xem — không ảnh nào in "SUN" / "SUNWIN" hay thương hiệu khác của nhà vận hành cũ.
+
+## 5. Kim Cương (gid 2202, client gọi 202) — `kimcuong/symbol-<mã>.png`
+
+- **Nguồn** của mục 5 và 6: repo client Hitclub (`Client/hitclub`), commit `bd5b8c747`, `assets/_atlas/`. Hai atlas của client Go88 giống từng byte.
+- **Cắt** theo khung của tệp `.plist`, xoay lại khung bị xoay, đặt về đúng cỡ chưa cắt viền. **Dựng lại**: `python -B tools/minislot_admin_art.py <repo client Hitclub>`
+  ghi lại đúng các byte này. 17 ảnh, 404.599 byte; đã mở xem cả 17, không ảnh nào in thương hiệu nhà vận hành cũ.
+- Mã là mã server (`KimCuongAnyTwoMachine`); client đổi 0 thành khung `Wild` (`T089/KimCuongController.ts`, `T075/RollerController.ts:142`).
+- `kimcuong.png` sha256 `005d61d87384ebb031706125350b7dd47114451cb67b5e21a990cd48c53a9a52`.
+
+| Mã | Hình | Tệp | Khung | px | byte | sha256 |
+|---|---|---|---|---|---|---|
+| 0 | Wild | `kimcuong/symbol-0.png` | `icDiamondWild` | 80×80 | 10.898 | `915f3ea6dd74496feeeb47692d701a8091ff53318cc3ad5d457427faeb6292f4` |
+| 1 | Xu vàng | `kimcuong/symbol-1.png` | `icDiamond1` | 75×75 | 7.685 | `f7cda99639cad5e82acbfafeb45f084994efd599c44912b20872b09c26062310` |
+| 2 | Kim cương xanh dương | `kimcuong/symbol-2.png` | `icDiamond2` | 78×75 | 6.681 | `8850d755e241d09e56227743ba7663bc7338170c9e73c198b328c036f44fc71a` |
+| 3 | Kim cương xanh lá | `kimcuong/symbol-3.png` | `icDiamond3` | 79×72 | 7.752 | `6f06c5c5a722b9b4d3467c98ff8bda152cec4e327bafbf361052569833de8b60` |
+| 4 | Kim cương tím | `kimcuong/symbol-4.png` | `icDiamond4` | 80×80 | 8.162 | `68109c05178c9e5586939c15a9cea13bd3e634c3a432b326e638e0772b12efc4` |
+| 5 | Kim cương đỏ | `kimcuong/symbol-5.png` | `icDiamond5` | 80×80 | 5.031 | `3767e1e717ab80a7e652f88da0e070da4b6ab519903b22c84c73763819d00451` |
+
+## 6. Thần Tài (gid 2204, client gọi 204) — `thantai/symbol-<mã>.png`
+
+- Mã là mã server (`ThanTaiGrid.cs`), bằng số cuối của tên khung (`thantai_symbol_<mức>_<mã>`; ba mức cùng một bộ ảnh).
+- `slots_thantai.png` sha256 `373a26568b5f6cbfba6200e573b02893135f63eecf13d7d6e84ad8428b03791a`.
+
+| Mã | Hình | Tệp | Khung | px | byte | sha256 |
+|---|---|---|---|---|---|---|
+| 0 | Wild (thỏi vàng) | `thantai/symbol-0.png` | `thantai_symbol_1_0` | 180×180 | 41.777 | `df8b089f17e686cb4b5b794bab1f7d144c7f94db2a2662479c5f732fe8cd51c2` |
+| 1 | Jackpot (Thần Tài) | `thantai/symbol-1.png` | `thantai_symbol_1_1` | 180×180 | 48.052 | `f29892a20403f29f3d629565b8d802b8f129cbf789bc6770402d12fa65d688f2` |
+| 2 | Chữ Tài | `thantai/symbol-2.png` | `thantai_symbol_1_2` | 180×180 | 24.719 | `a6700fc9a3ddd4ead984696e4a9d7fdd70901ba3171d5103024f941eb5b2cb64` |
+| 3 | Bao lì xì | `thantai/symbol-3.png` | `thantai_symbol_1_3` | 180×180 | 24.222 | `d46a4b7a1eb60a56e397dc27319e7fe12bf5a792c91fda7515c4e227257733ee` |
+| 4 | Đào tiên | `thantai/symbol-4.png` | `thantai_symbol_1_4` | 180×180 | 23.084 | `a5d14b1c457b3f7c6b393d2c1d328a037ff7d9be7268e677a8fe25a82784fd7e` |
+| 5 | A | `thantai/symbol-5.png` | `thantai_symbol_1_5` | 180×180 | 24.810 | `6d7d389fbd8b5c2c2c97a5b769ad6ec71401d83bb2f6fba0e200c5b6ebc1a255` |
+| 6 | K | `thantai/symbol-6.png` | `thantai_symbol_1_6` | 180×180 | 28.089 | `3ec45f9977d935a81fb04fc827b9694733ae28db0a407b07c2f05f17c87a3ad7` |
+| 7 | Q | `thantai/symbol-7.png` | `thantai_symbol_1_7` | 180×180 | 32.262 | `cd3d49a5ea0106aefaebff04211486cca94ee878c9f3372ee09f946e32bf0011` |
+| 8 | J | `thantai/symbol-8.png` | `thantai_symbol_1_8` | 180×180 | 12.219 | `839fa205eaa5629aaa58f2d0171b95b5e9e55a30708eff29083b3311147278a0` |
+| 9 | Scatter (đầu lân) | `thantai/symbol-9.png` | `thantai_symbol_1_9` | 180×180 | 50.837 | `b841fbac6b2b16a1c73557af7b8666db97e1c217142808229381e9f9b98be067` |
+| 10 | Bonus (em bé) | `thantai/symbol-10.png` | `thantai_symbol_1_10` | 180×180 | 48.319 | `4021ef0304e514dec20db87b1da9ae6c0224510d4179a652c9c1581189f5d02f` |

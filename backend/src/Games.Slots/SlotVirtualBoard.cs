@@ -4,7 +4,14 @@ namespace Games.Slots;
 /// One line of a game's virtual board (docs/THIET-KE-SLOT-LON.md §19, VH1, VT1): a pop or a big win nobody spun, shown beside the
 /// real ones in the jackpot history and the top. Display only: no money, no row.
 /// </summary>
-public sealed record VirtualWin(long Stake, string Name, long Paid, string Description, DateTimeOffset At, bool Jackpot);
+/// <param name="NameId">The id of the crowd name it is told of (its <see cref="VirtualName"/>).</param>
+/// <param name="Symbols">The grid as the machine drew it, for the clients that draw a pop's symbols; none of a game without a grid.</param>
+/// <param name="SessionId">The spin's or session's number it is shown under: made of its own instant, so it grows with time.</param>
+public sealed record VirtualWin(
+    long Stake, long NameId, string Name, long Paid, string Description, DateTimeOffset At, bool Jackpot, IReadOnlyList<short> Symbols, long SessionId);
+
+/// <summary>A crowd name the board may tell a win of: its id, its display name, since when it exists.</summary>
+public sealed record VirtualName(long Id, string Name, DateTimeOffset Since);
 
 /// <summary>A pool of a version as the board reads it: its stake, its seed, its place among the version's stakes (cheapest 0).</summary>
 public sealed record VirtualPool(long Stake, long Seed, int Place);
@@ -15,7 +22,9 @@ public sealed record VirtualPool(long Stake, long Seed, int Place);
 /// cheapest, middle and dearest stake — for its seed and what it would have grown since its last virtual pop (the bots' 3% a day)
 /// and a little of the players'; each game has a few big wins a day, a grid of its own rules that pays 100 line stakes at the
 /// least. A day's lines are drawn from a seed of the game, the stake and the day alone, so every host shows the same, every time.
-/// The names are the crowd's (identity kind 3), picked by that same seed: the caller gives them in a fixed order.
+/// The names are the crowd's (identity kind 3): each line draws a key and goes to the name that weighs most for it (rendezvous hashing,
+/// as Games.BanCa.VirtualPops) among those already made — the founding crowd, made within <see cref="Founding"/> of the first name, counts
+/// as always there —, so a name that comes or goes changes its own lines and no other.
 /// </summary>
 public static class SlotVirtualBoard
 {
@@ -40,6 +49,9 @@ public static class SlotVirtualBoard
     /// <summary>A pool's growth a day between two virtual pops, in parts of ten thousand of its seed: the bots' 3% (BS1).</summary>
     public const int GrowthBpPerDay = 300;
 
+    /// <summary>How long after its first name a crowd is still being founded: its names stand for the days before them too.</summary>
+    public static readonly TimeSpan Founding = TimeSpan.FromDays(1);
+
     /// <summary>Draws a big win may spend; one not found in them is not shown.</summary>
     public const int Draws = 20_000;
 
@@ -54,30 +66,53 @@ public static class SlotVirtualBoard
     /// is the instant a business day begins. No names, no pops.
     /// </summary>
     public static IReadOnlyList<VirtualWin> Pops(
-        ISlotMachine machine, VirtualPool pool, IReadOnlyList<string> names, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart)
+        ISlotMachine machine, VirtualPool pool, IReadOnlyList<VirtualName> names, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart)
     {
         ArgumentNullException.ThrowIfNull(machine);
+        int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
+        return Pops(machine.GameId, PopsPerDay, pool, names, through, dayStart, random =>
+        {
+            var symbols = machine.DrawJackpot(random, lines);
+            return (symbols, machine.Describe(symbols, jackpot: true));
+        });
+    }
+
+    /// <summary>
+    /// The same for a game that is no slot (Trên Dưới): its pools pop <paramref name="popsPerDay"/> times a day on average, by the stake's
+    /// place, and a pop has no symbols.
+    /// </summary>
+    public static IReadOnlyList<VirtualWin> Pops(
+        short gameId, IReadOnlyList<double> popsPerDay, VirtualPool pool, IReadOnlyList<VirtualName> names, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart) =>
+        Pops(gameId, popsPerDay, pool, names, through, dayStart, _ => ([], ""));
+
+    private static List<VirtualWin> Pops(
+        short gameId, IReadOnlyList<double> popsPerDay, VirtualPool pool, IReadOnlyList<VirtualName> names, DateOnly through,
+        Func<DateOnly, DateTimeOffset> dayStart, Func<IRandomSource, (IReadOnlyList<short> Symbols, string Description)> draw)
+    {
+        ArgumentNullException.ThrowIfNull(popsPerDay);
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(dayStart);
         var pops = new List<VirtualWin>();
-        if (names.Count == 0 || pool.Place < 0 || pool.Place >= PopsPerDay.Length)
+        if (names.Count == 0 || pool.Place < 0 || pool.Place >= popsPerDay.Count)
         {
             return pops;
         }
 
-        int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
-        var since = dayStart(Epoch);
+        var epoch = dayStart(Epoch);
+        var since = epoch;
+        var founded = FoundedBy(names);
         for (var day = Epoch; day <= through; day = day.AddDays(1))
         {
-            var random = new SeededRandom(machine.GameId, pool.Stake, day, PopsPurpose);
-            foreach (var at in Times(random, Poisson(random, PopsPerDay[pool.Place]), dayStart(day)))
+            var random = new SeededRandom(gameId, pool.Stake, day, PopsPurpose);
+            foreach (var at in Times(random, Poisson(random, popsPerDay[pool.Place]), dayStart(day)))
             {
                 var minutes = (long)(at - since).TotalMinutes;
                 var grown = pool.Seed + (pool.Seed * GrowthBpPerDay * minutes / (10_000L * 24 * 60));
                 var players = pool.Seed * random.NextBelow(200) / 10_000;
-                var symbols = machine.DrawJackpot(random, lines);
-                pops.Add(new VirtualWin(pool.Stake, names[random.NextBelow(names.Count)], grown + players, machine.Describe(symbols, jackpot: true), at, Jackpot: true));
+                var (symbols, description) = draw(random);
+                var winner = Winner(names, founded, at, random);
+                pops.Add(new VirtualWin(pool.Stake, winner.Id, winner.Name, grown + players, description, at, Jackpot: true, symbols, SessionOf(at, epoch)));
                 since = at;
             }
         }
@@ -90,7 +125,7 @@ public static class SlotVirtualBoard
     /// paying <see cref="BigWinStakes"/> line stakes at the least — a bonus round's pay with them — and neither a pop nor free spins.
     /// </summary>
     public static IReadOnlyList<VirtualWin> BigWins(
-        ISlotMachine machine, IReadOnlyList<VirtualPool> pools, IReadOnlyList<string> names, DateOnly from, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart)
+        ISlotMachine machine, IReadOnlyList<VirtualPool> pools, IReadOnlyList<VirtualName> names, DateOnly from, DateOnly through, Func<DateOnly, DateTimeOffset> dayStart)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(pools);
@@ -103,6 +138,7 @@ public static class SlotVirtualBoard
         }
 
         int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
+        var (epoch, founded) = (dayStart(Epoch), FoundedBy(names));
         for (var day = from < Epoch ? Epoch : from; day <= through; day = day.AddDays(1))
         {
             var random = new SeededRandom(machine.GameId, 0, day, WinsPurpose);
@@ -112,7 +148,8 @@ public static class SlotVirtualBoard
                 var pool = pools.FirstOrDefault(each => each.Place == place) ?? pools[0];
                 if (BigWin(machine, random, pool.Stake, lines) is { } win)
                 {
-                    wins.Add(new VirtualWin(pool.Stake, names[random.NextBelow(names.Count)], win.Paid, win.Description, at, Jackpot: false));
+                    var winner = Winner(names, founded, at, random);
+                    wins.Add(new VirtualWin(pool.Stake, winner.Id, winner.Name, win.Paid, win.Description, at, Jackpot: false, win.Symbols, SessionOf(at, epoch)));
                 }
             }
         }
@@ -120,7 +157,36 @@ public static class SlotVirtualBoard
         return wins;
     }
 
-    private static (long Paid, string Description)? BigWin(ISlotMachine machine, SeededRandom random, long stake, int[] lines)
+    /// <summary>Seconds since the board's first day: a number of the size a spin's is, growing with time.</summary>
+    private static long SessionOf(DateTimeOffset at, DateTimeOffset epoch) => (long)(at - epoch).TotalSeconds + 1;
+
+    private static DateTimeOffset FoundedBy(IReadOnlyList<VirtualName> names) => names.Count == 0 ? DateTimeOffset.MinValue : names.Min(name => name.Since) + Founding;
+
+    /// <summary>The name that weighs most for a key drawn now, among those there at <paramref name="at"/> (all of them, when none yet was).</summary>
+    private static VirtualName Winner(IReadOnlyList<VirtualName> names, DateTimeOffset founded, DateTimeOffset at, SeededRandom random)
+    {
+        var key = ((ulong)random.NextBelow(int.MaxValue) << 32) ^ (ulong)random.NextBelow(int.MaxValue);
+        var there = at > founded ? at : founded;
+        VirtualName? picked = null;
+        var best = 0UL;
+        foreach (var name in names)
+        {
+            if (name.Since > there)
+            {
+                continue;
+            }
+
+            var weight = SeededRandom.WeightOf(name.Id, key);
+            if (picked is null || weight > best || (weight == best && name.Id < picked.Id))
+            {
+                (picked, best) = (name, weight);
+            }
+        }
+
+        return picked!;
+    }
+
+    private static (long Paid, string Description, IReadOnlyList<short> Symbols)? BigWin(ISlotMachine machine, SeededRandom random, long stake, int[] lines)
     {
         for (var draw = 0; draw < Draws; draw++)
         {
@@ -139,7 +205,7 @@ public static class SlotVirtualBoard
 
             if (paid >= BigWinStakes * stake)
             {
-                return (paid, machine.Describe(symbols, jackpot: false, bonus: outcome.OpensBonus));
+                return (paid, machine.Describe(symbols, jackpot: false, bonus: outcome.OpensBonus), symbols);
             }
         }
 
@@ -230,6 +296,9 @@ public sealed class SeededRandom : IRandomSource
 
     /// <summary>A number in (0, 1): never 0, for the Poisson draw's product.</summary>
     public double NextUnit() => ((Next() >> 11) + 1) * (1.0 / 9007199254740993.0);
+
+    /// <summary>What a name weighs for a key (rendezvous hashing).</summary>
+    internal static ulong WeightOf(long id, ulong key) => Mix(Mix((ulong)id ^ Salt) ^ key);
 
     private ulong Next()
     {

@@ -1,6 +1,7 @@
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -40,10 +41,13 @@ internal sealed partial class RankingWarmup(IServiceProvider services, TimeProvi
         {
             () => services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuClassicGame.GameId).NetsAsync(week: true, stoppingToken),
             () => services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuMd5Game.GameId).NetsAsync(week: true, stoppingToken),
-            () =>
+            async () =>
             {
                 var today = calendar.BusinessDayOf(time.GetUtcNow());
-                return services.GetRequiredService<TaiXiuMd5RankingRacers>().OverAsync(BusinessCalendar.WeekStartOf(today), today, stoppingToken);
+                foreach (var (gameId, board) in SimmsJsonRest.RankedBoards)
+                {
+                    await services.GetRequiredService<RankingRacers>().OverAsync(gameId, board, BusinessCalendar.WeekStartOf(today), today, stoppingToken);
+                }
             },
         })
         {

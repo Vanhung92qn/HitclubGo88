@@ -383,7 +383,7 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 | Thứ | Client | Ta |
 |---|---|---|
 | Lịch sử cược | `DWPopupLSC.showData("vgmn_89")` (DPM:68-73; DLC kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=6&game_id=vgmn_89`, có token (SLC:57-76; `DW_PopupLSC.prefab:4171` `numItemPerPage: 6`) | Tuyến C7a thêm nhánh `vgmn_89`, dòng ở bảng dưới |
-| Xếp hạng | `GET {urlRanking}top/vgmn_89/daily/win` (DBX:25-38) ⇒ `code: 200`, `data[].{fullname, total}`, 20 dòng đầu (DBX:39-45; DXI:20-41) | Tuyến C7c thêm nhánh `vgmn_89`, cùng luật Bát Môn (ròng người thật > 0, nhiều trước) |
+| Xếp hạng | `GET {urlRanking}top/vgmn_89/daily/win` (DBX:25-38) ⇒ `code: 200`, `data[].{fullname, total}`, 20 dòng đầu (DBX:39-45; DXI:20-41) | Tuyến C7c thêm nhánh `vgmn_89`, cùng luật Bát Môn (ròng người thật > 0, nhiều trước). Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4) |
 | Luật | `PopupFAQRemote` khoá `tamhoa` (DPM:62-67) | Profile giữ `popupFAQRemoteConfig: {}` ⇒ vá có sẵn hiện bảng "tải thất bại", ẩn mũi tên trang (PFR:102-111, 235-241). Câu 13 |
 | Soi cầu | `htr` của `11000` (mục 6.8) | Không REST |
 

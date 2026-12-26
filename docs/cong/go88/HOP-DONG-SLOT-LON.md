@@ -471,6 +471,8 @@ Như HDMS §6, thêm ba chỗ:
     một lượt chơi đủ dòng; không có `iFS`.
   - Đọc lại mà không khớp sổ (dòng, tiền dòng, lượt nổ): dòng đó không có `wls`, `jpWL` của lượt nổ là `[]`. Client chịu được cả hai
     (LSCT:91, 101-105).
+  - Từ 26/12 LSH `204` trộn lần nổ của người ảo (`ReadShownBigPopLinesAsync`; `HOP-DONG-MINI-SLOT.md` §7.2). Dòng ảo đủ `symbols` 15 mã,
+    `sessionId` và `jpWL` đọc trên cả 25 dòng, nên màn chi tiết mở được.
   - Gọi bằng tên khác (`vgmn_204`, `vgs_2204`, `2204`) ⇒ trang rỗng.
   - Chưa có: dòng "Game X2" (một ván X2 thành một dòng không có `symbols`, TCLS:91-97). Lịch sử chỉ đọc `game.slot_spin`.
 - Cột có sẵn để dựng các ô trên (SSS:364-367):

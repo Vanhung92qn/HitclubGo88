@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Platform.Core.Time;
 using Platform.Infrastructure.Bots;
-using Platform.Infrastructure.Games.TaiXiu.Md5;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Identity.Tests;
@@ -17,7 +17,7 @@ namespace Platform.Identity.Tests;
 public sealed partial class GenBTaiXiuRankingTests
 {
     /// <summary>The crowd's names laid: many more than the top races a day, so a day has its 20.</summary>
-    private const int CrowdNames = 6_000;
+    private const int CrowdSize = 6_000;
 
     private const long FirstCrowdId = 600_001;
 
@@ -97,7 +97,7 @@ public sealed partial class GenBTaiXiuRankingTests
         var (cached, _) = await RankingAsync(client, a.Session, "top/vgmn_101/daily/win");
         AssertRanking(cached, expectedOn);
 
-        clock.Advance(TaiXiuMd5RankingRacersPeriod + TimeSpan.FromSeconds(1));
+        clock.Advance(RacersReadEvery + TimeSpan.FromSeconds(1));
         var (off, _) = await RankingAsync(client, a.Session, "top/vgmn_101/daily/win");
         AssertRanking(off, real);
         Assert.Single(real);
@@ -122,7 +122,7 @@ public sealed partial class GenBTaiXiuRankingTests
         // The top off, in a version that breaks a rule (3,000 guests on 2,000 names): every host refuses it whole (BotSettingsCache), so does
         // the API — read again, it still ranks the racers of the version before.
         await LayTopVersionAsync(api.Db, topOn: false, guests: 3_000);
-        clock.Advance(TaiXiuMd5RankingRacersPeriod + TimeSpan.FromSeconds(1));
+        clock.Advance(RacersReadEvery + TimeSpan.FromSeconds(1));
         var (after, _) = await RankingAsync(client, a.Session, "top/vgmn_101/daily/win");
         Assert.Equal(20, expected.Length);
         AssertRanking(after, Mixed(real, await RacersAsync(api.Db, clock.GetUtcNow(), Calendar.BusinessDayOf(now))));
@@ -160,40 +160,44 @@ public sealed partial class GenBTaiXiuRankingTests
         Assert.Equal(racers.Select(racer => racer.PlayerId).Order(), (await RacersAsync(api.Db, clock.GetUtcNow(), Calendar.BusinessDayOf(now))).Select(racer => racer.PlayerId).Order());
     }
 
-    /// <summary>TaiXiuMd5RankingRacers.RereadEvery: how long the API keeps a good read.</summary>
-    private static readonly TimeSpan TaiXiuMd5RankingRacersPeriod = TimeSpan.FromSeconds(60);
+    /// <summary>RankingRacers.RereadEvery: how long the API keeps a good read.</summary>
+    private static readonly TimeSpan RacersReadEvery = TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// The real rows and the racers as the API must rank them: together by amount, ties by the lower id, 20 at most (the racers being crowd
     /// names, no real player is among them).
     /// </summary>
     private static (long PlayerId, string DisplayName, long Net)[] Mixed(
-        (long PlayerId, string DisplayName, long Net)[] real, IReadOnlyList<TaiXiuMd5TopWinner> racers) =>
+        (long PlayerId, string DisplayName, long Net)[] real, IReadOnlyList<CrowdTopWinner> racers) =>
         [.. real.Concat(racers.Select(racer => (racer.PlayerId, racer.DisplayName, Net: racer.Won)))
             .OrderByDescending(row => row.Net)
             .ThenBy(row => row.PlayerId)
             .Take(20)];
 
     /// <summary>
-    /// MD5's virtual top from <paramref name="first"/> to today at <paramref name="now"/>, worked out here from the database as a game host
-    /// reads it: the crowd's names; the versions not cancelled and holding every rule.
+    /// A game's virtual top (MD5's when not said) from <paramref name="first"/> to <paramref name="last"/> (today when not said) at
+    /// <paramref name="now"/>, worked out here from the database as a game host reads it: the crowd's names; the versions not cancelled and
+    /// holding every rule.
     /// </summary>
-    private static async Task<IReadOnlyList<TaiXiuMd5TopWinner>> RacersAsync(TestDatabase db, DateTimeOffset now, DateOnly first)
+    private static async Task<IReadOnlyList<CrowdTopWinner>> RacersAsync(
+        TestDatabase db, DateTimeOffset now, DateOnly first, short gameId = Md5, DateOnly? last = null,
+        CrowdTopBoard board = CrowdTopBoard.Wins)
     {
-        var names = await new TaiXiuMd5CrowdStore(db.App).ReadCrowdNamesAsync(Ct);
-        Assert.Equal(CrowdNames, names.Count);
+        var names = await new CrowdNameStore(db.App).ReadAsync(Ct);
+        Assert.Equal(CrowdSize, names.Count);
         var read = await new BotSettingsStore(db.App).ReadAsync(0, TimeSpan.FromDays(3650), Ct);
         var settings = new BotSettingsHistory(read.Versions
             .Where(version => !read.Cancelled.Contains(version.Version) && version.Problems().Count == 0));
-        return TaiXiuMd5VirtualTop.Over(
-            first, Calendar.BusinessDayOf(now), now, day => TaiXiuMd5VirtualTop.RacersOf(day, names, settings, Calendar), settings, Calendar);
+        return CrowdTop.Over(
+            gameId, first, last ?? Calendar.BusinessDayOf(now), now, day => CrowdTop.DayOf(gameId, board, day, names, settings, Calendar),
+            settings, Calendar);
     }
 
-    private static bool IsCrowd(long playerId) => playerId >= FirstCrowdId && playerId < FirstCrowdId + CrowdNames;
+    private static bool IsCrowd(long playerId) => playerId >= FirstCrowdId && playerId < FirstCrowdId + CrowdSize;
 
     /// <summary>
-    /// 20:00 in Vietnam of the business day the tests run in: every racer has won something by then whatever the hour (in the day's first
-    /// minutes the later racers have not), and the rows laid around the day's bounds stay the day's and the week's.
+    /// 20:00 in Vietnam of the business day the tests run in: whatever the hour they run at, the racers stand well apart and the rows laid
+    /// around the day's bounds stay the day's and the week's.
     /// </summary>
     private static DateTimeOffset EveningOfToday() => Calendar.StartOf(Calendar.BusinessDayOf(TimeProvider.System.GetUtcNow())).AddHours(20);
 
@@ -203,7 +207,7 @@ public sealed partial class GenBTaiXiuRankingTests
         const string Alphabet = "23456789abcdefghjkmnpqrstuvwxyz";
         var sql = new StringBuilder(
             "INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path, created_at) VALUES ");
-        for (var i = 0; i < CrowdNames; i++)
+        for (var i = 0; i < CrowdSize; i++)
         {
             var id = FirstCrowdId + i;
             var code = new char[8];
@@ -222,21 +226,23 @@ public sealed partial class GenBTaiXiuRankingTests
 
     /// <summary>
     /// A version of the bot settings in force since ten days back (by nobody, as a migration's): every game of the newest kept but taking no
-    /// name, 2100 with 100 guests for 20 minutes and 20 racers, its top on or off, its leader at 200–800 million — sized for 2,000 names, so it
-    /// holds every rule.
+    /// name, 2100 with 100 guests for 20 minutes, the racing games (2100 alone when not said) with 20 racers, their tops on or off, the leader at
+    /// 200–800 million — sized for 2,000 names, so it holds every rule.
     /// </summary>
-    private static Task LayTopVersionAsync(TestDatabase db, bool topOn, int guests = 100) =>
+    private static Task LayTopVersionAsync(TestDatabase db, bool topOn, int guests = 100) => LayVersionAsync(db, topOn, guests, "2100");
+
+    private static Task LayVersionAsync(TestDatabase db, bool topOn, int guests, string racing) =>
         OwnerAsync(db, $"""
             WITH newest AS (SELECT max(version) AS v FROM game.bot_settings_version),
                  made AS (INSERT INTO game.bot_settings_version (version, base_version, effective_at, reserve, created_by, note)
-                          SELECT v + 1, v, now() - interval '10 days', 2000, NULL, 'the tests: MD5''s top' FROM newest RETURNING version)
+                          SELECT v + 1, v, now() - interval '10 days', 2000, NULL, 'the tests: virtual tops' FROM newest RETURNING version)
             INSERT INTO game.bot_game_settings
             SELECT made.version, g.game_id, g.visible, 0, g.seats_stay,
                    CASE WHEN g.game_id = 2100 THEN {guests} ELSE 0 END, CASE WHEN g.game_id = 2100 THEN 20 ELSE g.guests_stay END, g.day_permille,
-                   CASE WHEN g.game_id = 2100 THEN 20 ELSE 0 END, g.per_desk_most, g.bet_percent, g.audience_peak, g.chat_on, g.chat_per_hour,
+                   CASE WHEN g.game_id IN ({racing}) THEN 20 ELSE 0 END, g.per_desk_most, g.bet_percent, g.audience_peak, g.chat_on, g.chat_per_hour,
                    g.icon_permille, g.talk_unwatched, g.history_lines, g.tip_every_seconds, g.tips_per_minute,
-                   CASE WHEN g.game_id = 2100 THEN {(topOn ? "true" : "false")} ELSE g.top_on END,
-                   CASE WHEN g.game_id = 2100 THEN 200000000 ELSE g.leader_least END, CASE WHEN g.game_id = 2100 THEN 800000000 ELSE g.leader_most END
+                   CASE WHEN g.game_id IN ({racing}) THEN {(topOn ? "true" : "false")} ELSE g.top_on END,
+                   CASE WHEN g.game_id IN ({racing}) THEN 200000000 ELSE g.leader_least END, CASE WHEN g.game_id IN ({racing}) THEN 800000000 ELSE g.leader_most END
               FROM made, newest, game.bot_game_settings AS g
              WHERE g.version = newest.v
             """);

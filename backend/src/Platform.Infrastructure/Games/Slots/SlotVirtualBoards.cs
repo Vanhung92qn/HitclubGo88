@@ -2,6 +2,7 @@ using Games.Slots;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.Slots;
@@ -30,7 +31,7 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
     private readonly Lock _gate = new();
     private readonly Dictionary<short, (DateTimeOffset At, bool On)> _switches = [];
     private readonly Dictionary<short, Board> _boards = [];
-    private (DateTimeOffset At, string[] Names)? _names;
+    private (DateTimeOffset At, VirtualName[] Names)? _names;
 
     /// <summary>A game's virtual pops up to now, newest first; none while its switch is off.</summary>
     public async Task<IReadOnlyList<VirtualWin>> PopsAsync(short gameId, CancellationToken cancellationToken)
@@ -38,6 +39,18 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
         var now = time.GetUtcNow();
         return await BoardAsync(gameId, now, cancellationToken).ConfigureAwait(false) is { } board
             ? [.. board.Pops.Where(pop => pop.At <= now).OrderByDescending(pop => pop.At)]
+            : [];
+    }
+
+    /// <summary>
+    /// A game's virtual pops of business day <paramref name="day"/>, the ones still to come with them: its ranking races their names from the
+    /// day's start (CrowdTop). None while its switch is off.
+    /// </summary>
+    public async Task<IReadOnlyList<VirtualWin>> DayPopsAsync(short gameId, DateOnly day, CancellationToken cancellationToken)
+    {
+        var (from, until) = (calendar.StartOf(day), calendar.StartOf(day.AddDays(1)));
+        return await BoardAsync(gameId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false) is { } board
+            ? [.. board.Pops.Where(pop => pop.At >= from && pop.At < until).OrderBy(pop => pop.At)]
             : [];
     }
 
@@ -102,8 +115,8 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
         return on;
     }
 
-    /// <summary>The crowd's names (kind 3, none a crowd pool's, none a test account), in the order of their ids: the board's picks.</summary>
-    private async Task<string[]> NamesAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>The crowd's names (<see cref="CrowdNameStore"/>), in the order of their ids.</summary>
+    private async Task<VirtualName[]> NamesAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -113,35 +126,12 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
             }
         }
 
-        await using var command = dataSource.CreateCommand(
-            """
-            SELECT p.display_name
-              FROM identity.player AS p
-             WHERE p.kind = 3
-               AND NOT p.is_test_account
-               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
-             ORDER BY p.id
-            """,
-            Statement);
-        var read = new List<string>();
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                read.Add(reader.GetString(0));
-            }
-        }
-
+        VirtualName[] read = [.. (await new CrowdNameStore(dataSource).ReadAsync(cancellationToken).ConfigureAwait(false))
+            .Select(name => new VirtualName(name.PlayerId, name.DisplayName, name.CreatedAt))];
         lock (_gate)
         {
             // The same names as before stay the same array: a board built on them is still the day's.
-            if (_names is { } kept && kept.Names.SequenceEqual(read, StringComparer.Ordinal))
-            {
-                _names = (now, kept.Names);
-                return kept.Names;
-            }
-
-            var names = read.ToArray();
+            var names = _names is { } kept && kept.Names.SequenceEqual(read) ? kept.Names : read;
             _names = (now, names);
             return names;
         }
@@ -162,5 +152,5 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
     }
 
     /// <summary>A game's board for a business day, built on these names: its pops from the epoch and its big wins of the last days.</summary>
-    private sealed record Board(DateOnly Day, string[] Names, IReadOnlyList<VirtualWin> Pops, IReadOnlyList<VirtualWin> BigWins);
+    private sealed record Board(DateOnly Day, VirtualName[] Names, IReadOnlyList<VirtualWin> Pops, IReadOnlyList<VirtualWin> BigWins);
 }

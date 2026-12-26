@@ -436,7 +436,8 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     {
         var machine = SlotMachines.Of(gid)!;
         var day = Calendar.BusinessDayOf(new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero));
-        var pops = pools.SelectMany(pool => SlotVirtualBoard.Pops(machine, pool, names, day, Calendar.StartOf));
+        VirtualName[] crowd = [.. names.Select((name, i) => new VirtualName(6_000_000_001L + i, name, DateTimeOffset.MinValue))];
+        var pops = pools.SelectMany(pool => SlotVirtualBoard.Pops(machine, pool, crowd, day, Calendar.StartOf));
         return pops.Where(pop => pop.At <= Calendar.StartOf(day).AddHours(20)).MaxBy(pop => pop.At)!;
     }
 

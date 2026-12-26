@@ -13,6 +13,9 @@ const NAMES: Record<number, string> = {
   324: 'Baccarat Live', 325: 'Volta S', 327: 'Tài Xỉu Jackpot', 328: 'Baccarat Long Bảo', 329: 'Xóc Đĩa Jackpot', 400: 'Bắn Cá', 404: 'Xèng', 407: 'Sicbo', 415: 'Keno',
   420: 'Baccarat Kim Tài', 422: 'Xì Hoàng Gia', 427: 'Roulette 3D', 435: 'Roulette C5', 501: 'Sun Rồng', 506: 'Aviator', 507: 'Rồng Hổ', 508: 'Kỳ Lân',
   2009: 'Xóc Đĩa (đời B)', 2012: 'Bầu Cua (đời B)', 2100: 'Tài Xỉu MD5', 2506: 'Aviator (đời B)',
+  // The games whose row is their ranking's virtual people alone (V995): no seat, no guest.
+  6: 'Poker', 100: 'Tài Xỉu', 199: 'Mini Poker', 206: 'Trên Dưới', 602: 'Tam Hoa', 603: 'Catte', 604: 'Cào Rùa', 2001: 'Tiến Lên',
+  2002: 'Sâm Lốc', 2004: 'Mậu Binh', 2005: 'Liêng', 2007: 'Xì Tố', 2008: 'Phỏm', 2202: 'Kim Cương', 3001: 'Tiến Lên Đếm Lá', 3012: 'Bầu Cua Bonus',
 }
 
 // 2100 (Tài Xỉu MD5's virtual table, V771) reads its knobs as the live pages do (LiveBotKnobs): its lines an hour in steps of 60.

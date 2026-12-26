@@ -38,11 +38,11 @@ public sealed class KimCuongAnyTwoSchemaTests(PostgresFixture fixture)
             string.Join(',', SlotMachines.Of(Game)!.Stakes),
             await db.ScalarAsync<string>($"SELECT string_agg(stake::text, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = {Game}"));
 
-        // Money never moved: no account of its jackpots (the spin below shows this count seeing one). Its bots and its virtual
-        // board have no row, which is off: a portal turns them on when it opens the game.
+        // Money never moved: no account of its jackpots (the spin below shows this count seeing one). Its bots have no
+        // row, which is off: a portal turns them on when it opens the game. Its virtual board is on from V996 (the owner, 2026-12-26).
         Assert.Equal(0L, await JackpotAccountsAsync(db));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_bots WHERE game_id = {Game}"));
-        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_virtual_board WHERE game_id = {Game}"));
+        Assert.Equal("V996", await db.ScalarAsync<string>($"SELECT changed_by FROM game.slot_virtual_board WHERE game_id = {Game} AND enabled"));
 
         var report = await ReconcilerOf(db).RunAsync(Ct);
         Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));

@@ -704,7 +704,7 @@ Nhánh `game/bigslot-2` (từ `origin/main` `4265f95`); client `bigslot/client-2
 | **VH1** | Lịch sử hũ ảo | Mỗi game × mức có **lần nổ ảo** theo nhịp: mức thấp ~1,5 ngày, giữa ~4 ngày, cao ~10 ngày một lần. Tiền = mầm × (1 + 3% × số ngày từ lần nổ ảo trước) + phần lẻ của người chơi. Tên từ kho tên đám đông. Ký hiệu và chữ "loại" lấy từ luật của chính bản (lưới nổ hũ rút bằng nguồn tất định). Trộn với lần nổ thật, mới nhất trước. Chỉ những lần đã qua "bây giờ" |
 | **VT1** | Vinh danh ảo | Lần nổ ảo + **lần thắng lớn ảo** (mỗi game ~3 lần mỗi ngày, 30 ngày gần nhất; tiền đúng bằng số luật trả cho một lưới tất định thắng ≥ **100** × mức dòng — chỉnh ở F3 từ 200 × của đề xuất: đó là ngưỡng màn thắng lớn của client, và Mini Poker chỉ tới 200 × bằng Thùng Phá Sảnh). Trộn với lượt thật (cả bot), xếp theo tiền như hiện tại |
 | **VH2** | Đánh đổi | **Cách A — chỉ hiển thị**: không tiền, không dòng DB, hũ thật không trừ; số hũ trên màn hình không tụt sau một lần nổ ảo |
-| **VH3** | Phạm vi | **Cả 7 game** (199, 202, 219, 204, 205, 217, 218), mỗi game một công tắc trên trang admin (bảng mới, V350), **mặc định bật** (chủ dự án muốn thấy ngay) |
+| **VH3** | Phạm vi | **Cả 7 game** (199, 202, 219, 204, 205, 217, 218), mỗi game một công tắc trên trang admin (bảng mới, V350), **mặc định bật** (chủ dự án muốn thấy ngay). Dòng Hitclub/Go88 từ 26/12: 199, 2202, 2204 (V996); ở đây client chỉ có Lịch sử nổ hũ, không có Vinh danh |
 | **CL** | Vá client | **P1–P7** (§19.4) trong một vá #34; P8 (chỉ là hiển thị) không làm |
 
 Tất định nghĩa là: cùng game, mức, ngày nghiệp vụ (`Asia/Ho_Chi_Minh`) thì mọi máy API, mọi lần khởi động ra cùng danh sách — không trạng thái, không dòng DB. Mốc bắt
@@ -784,14 +784,14 @@ Bỏ A chỉ cần bỏ `fund` ở `SlotServiceCollectionExtensions`.
 | Bot quay hũ 4 slot lớn (BS1–BS4) | **TẮT** (`game.slot_bots`) | trang admin Mini Slot → ô "Bot quay hũ" của từng game |
 | Nạp ví bot (F1b, A) | chạy **chỉ khi** bot của một slot lớn bật | bỏ `fund` ở `SlotServiceCollectionExtensions` |
 | Chơi thử dễ trúng (CT1, CT1b) | luôn (4 slot lớn) | — |
-| Lịch sử hũ ảo + vinh danh ảo (VH1–VH3) | **BẬT** cả 7 game (V350) | trang admin Mini Slot → ô "Lịch sử hũ & vinh danh ảo" |
+| Lịch sử hũ ảo + vinh danh ảo (VH1–VH3) | **BẬT** cả 7 game (V350) | trang admin Mini Slot → ô "Lịch sử nổ hũ ảo" |
 | Vá client #34 | khi lead phát hành | — |
 
 **Thử như người chơi (chủ dự án):**
 1. Vào một slot lớn → **Chơi thử** → quay ~10 lượt: lượt nào cũng trúng, lần lượt nổ hũ, thắng lớn, vòng thưởng, lượt miễn phí (đếm lùi, mỗi lượt đều trúng),
    thắng thường; không hai lượt liền cùng kiểu; ví không đổi.
 2. Mở **Lịch sử hũ** (Thần Tài, Avenger, Hải Tặc) hay **Vinh danh** (Thủy Cung, Mini Poker, Kim Cương, Dragon Ball): có các lần nổ / thắng lớn của tên đám đông
-   từ 25/10; tắt ô "Lịch sử hũ & vinh danh ảo" thì sau ~30 s chỉ còn lượt thật.
+   từ 25/10; tắt ô "Lịch sử nổ hũ ảo" thì sau ~30 s chỉ còn lượt thật.
 3. Bật **Bot quay hũ** cho một slot lớn: hũ của game đó tăng ~3% mầm mỗi ngày (bảng §19.2), bot không bao giờ nổ; trang admin tách lượt bot khỏi người chơi.
 4. Trên client mới (#34): trúng lượt miễn phí rồi tải lại trang, chọn đúng mức ⇒ thấy ngay số lượt còn (Hải Tặc: trên nền miễn phí); Thần Tài: thắng → X2 → lật
    thắng → bấm **X** ⇒ hiện bảng "Chúc mừng bạn đã thắng … từ minigame X2" và tiền về ví ngay.

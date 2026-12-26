@@ -426,6 +426,23 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
 - Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
   đó — chỉ hiển thị, chấp nhận.
 
+### 16.4 Bảng xếp hạng có người ảo: một khuôn cho mọi game (chat 13, 26/12, V995)
+
+`CrowdTop` (Infrastructure `Games/Crowd/`, thuần) dựng top ảo của **mọi** game từ đúng dòng của game trong cài đặt: `racers` người mỗi ngày
+(bảng hiện tối đa 20), `top_on` (NULL = bật), `leader_least`–`leader_most` là tổng cuối ngày của người dẫn đầu, `day_permille` là nhịp lên.
+Game mới chỉ cần dòng có bốn núm đó, thêm một dòng ở `SimmsJsonRest.RankingGames.cs` nếu client hỏi gid mới. Không có dòng ⇒ chỉ người thật.
+- **Luôn đủ `racers` tên** (tối đa 20), kể cả 0 giờ: chỗ chia tên rút thiếu thì bù bằng tên khác của đám đông.
+- **Số không bao giờ lùi**: mỗi người nhích lên theo nhịp riêng 3–12 phút; ngày đã qua đứng yên; tuần = tổng các ngày từ thứ Hai.
+- **Đổi núm đợi ngày sau**. Riêng game trước đó chưa có người đua thì bảng đủ người ngay khi bản cài đặt có hiệu lực, cả các ngày trước.
+- Người thật giữ số thật, xếp chung trước khi cắt 20. 🔴 Số ảo chỉ có trong câu trả lời: không DB, không báo cáo, không sổ cái, không số hũ.
+- V995 cho 20 người và khoảng dẫn đầu: Tài Xỉu 200–800 triệu; Xóc Đĩa 2009 150–600; Bầu Cua Bonus, Tam Hoa 50–200; Mini Poker, Kim Cương
+  20–80; Trên Dưới 20–60; mười game bài 10–50. Game đã có người đua hay top thì giữ nguyên.
+- Tab "Săn hũ" (Tài Xỉu 100, Xóc Đĩa 2009, Bầu Cua 2012) có người ảo riêng, khác người của "Tổng thắng": tổng bằng một phần tư, mỗi 2–6 giờ
+  nhích một lần, không gắn với lần nổ thật (`CrowdTopBoard.Jackpots`).
+- Dòng của người thật đọc tối đa 10 giây một lần mỗi bảng (`RankingReads`).
+- Game có lịch sử nổ hũ ảo (199, 2202, 206): người nổ hũ hôm nay thay chỗ một người cuối bảng từ đầu ngày, và tiền hũ cộng vào đúng lúc nổ
+  (`CrowdTopDay.With`). Vì vậy tên trong lịch sử nổ hũ luôn có trên bảng cùng ngày, với số không nhỏ hơn.
+
 ---
 
 ## Phụ lục A. Phần tên từng game hôm nay (Reserve 25.000 ⇒ 24.750 rút được)

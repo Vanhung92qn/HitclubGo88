@@ -74,8 +74,10 @@ internal static partial class SimmsJsonRest
     private static void AddBetHistory(IServiceCollection services)
     {
         services.AddSingleton<TaiXiuBetHistoryStore>();
-        services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
+        services.TryAddSingleton<SlotVirtualBoards>();
+        services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), provider.GetRequiredService<SlotVirtualBoards>()));
         services.AddSingleton<TrenDuoiHistoryStore>();
+        services.AddSingleton<TrenDuoiVirtualPops>();
         services.AddSingleton<LivePlayerRoundReader>();
         services.AddSingleton<C5HistoryWarnings>();
         services.TryAddSingleton<GameHistory>();

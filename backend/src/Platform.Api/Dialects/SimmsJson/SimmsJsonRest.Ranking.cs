@@ -1,13 +1,12 @@
-using Games.BauCua.Bonus;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
-using Platform.Infrastructure.Games.BatMon;
-using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Ranking;
 using Platform.Infrastructure.Games.TaiXiu;
 
 namespace Platform.Api.Dialects.SimmsJson;
@@ -22,13 +21,16 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Tổng thắng: Sunwin's day top, over the business day or week — each player's net winnings of the rounds settled in it, the big
 /// names of the crowd among them (ITaiXiuRanking), above 0 only — kept in memory and added to as rounds settle
 /// (<see cref="TaiXiuRankingWeek"/>), never read whole for an ask.</item>
-/// <item>Jackpot: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists.</item>
+/// <item>Jackpot, of Tài Xỉu, Xóc Đĩa and Bầu Cua (<see cref="JackpotTabGames"/>): each name's shares of the pops decided in it
+/// (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists, among the game's virtual top of jackpots.</item>
 /// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
 /// Vietnam (the portal lead, 2026-12-14).</item>
 /// <item>Tài Xỉu MD5 (<c>vgmn_101</c>, GameReplace.TaiXiuMD5Variant.gameID: PXH:181; the lane's M3c, HOP-DONG-TAI-XIU-MD5.md §8): "Tổng
-/// thắng" as Tài Xỉu's, from the rounds of 2100, ranked together with its virtual top's racers (Phiếu B M4, 2026-12-18:
-/// <see cref="TaiXiuMd5RankingRacers"/>). It has no jackpot: its jackpot tab is the empty list of a game not served. (Its popup hides its left
-/// board for it, PXH:428-444.)</item>
+/// thắng" as Tài Xỉu's, from the rounds of 2100. It has no jackpot: its jackpot tab is the empty list of a game not served. (Its popup hides
+/// its left board for it, PXH:428-444.)</item>
+/// <item>Xóc Đĩa, Bầu Cua, Bầu Cua Bonus, Bát Môn and Tam Hoa ask the same way: <see cref="WinsTabGames"/>.</item>
+/// <item>Every "Tổng thắng" ranks the real players together with the game's virtual top (<see cref="CrowdTop"/>): Phiếu B M4 for MD5
+/// (2026-12-18), every game since 2026-12-26. SimmsJsonRest.RankingGames.cs says how.</item>
 /// <item>A game these do not serve, or a period the client never asks for, is an empty list: the popup shows "no data".</item>
 /// </list>
 /// No <c>date</c>, <c>next</c> or <c>prev</c> in the answer: with the three the popup would show a date picker (PXH:756-773).
@@ -57,7 +59,11 @@ internal static partial class SimmsJsonRest
         services.TryAddSingleton<JackpotStore>();
         services.TryAddKeyedSingleton<ITaiXiuRanking>(
             TaiXiuMd5Game.GameId, (provider, _) => new TaiXiuRankingStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), TaiXiuMd5Game.GameId));
-        services.TryAddSingleton<TaiXiuMd5RankingRacers>();
+        services.AddSingleton<RankingRacers>();
+        services.AddSingleton<RankingReads>();
+        services.AddSingleton<NetWinnersStore>();
+        services.AddKeyedSingleton(
+            BauCuaFourReelsGameId, (provider, _) => new BauCuaHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), BauCuaFourReelsGameId));
         services.AddKeyedSingleton(TaiXiuClassicGame.GameId, (provider, _) => WeekOf(provider, provider.GetRequiredService<ITaiXiuRanking>()));
         services.AddKeyedSingleton(TaiXiuMd5Game.GameId, (provider, _) => WeekOf(provider, provider.GetRequiredKeyedService<ITaiXiuRanking>(TaiXiuMd5Game.GameId)));
         services.AddHostedService<RankingWarmup>();
@@ -76,19 +82,28 @@ internal static partial class SimmsJsonRest
         }
 
         var services = http.RequestServices;
-        if (PeriodOf(services, period) is not (var from, var until))
+        if (PeriodOf(services, period) is not (var first, var today))
         {
-            return new TopReply(Ok, OkCode, "", []);
+            return Ranked([]);
         }
 
+        if (gid is TaiXiuHistory or TaiXiuMd5History)
+        {
+            return Ranked(await TaiXiuBoardAsync(services, gid == TaiXiuHistory ? TaiXiuClassicGame.GameId : TaiXiuMd5Game.GameId, first, today, ct));
+        }
+
+        if (!WinsTabGames.TryGetValue(gid, out var game))
+        {
+            return Ranked([]);
+        }
+
+        var rows = await WinsBoardAsync(services, game, first, today, ct);
         return gid switch
         {
-            TaiXiuHistory => await TaiXiuWinnersAsync(services, period == Weekly, ct),
-            TaiXiuMd5History => await TaiXiuMd5WinnersAsync(services, period == Weekly, ct),
-            BauCuaBonusHistory => await BauCuaBonusWinnersAsync(services.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaBonusGame.GameId), from, until, ct),
-            BatMonHistory => await BatMonWinnersAsync(services.GetRequiredService<BatMonHistoryStore>(), from, until, ct),
-            TamHoaHistory => await TamHoaWinnersAsync(services.GetRequiredService<TamHoaHistoryStore>(), from, until, ct),
-            _ => new TopReply(Ok, OkCode, "", []),
+            // Two popups of their own, whose rows are {fullname, total} (PR8:56-62, DXI:25-27).
+            BatMonHistory => new BatMonTopReply(Ok, OkCode, "", [.. rows.Select(row => new BatMonTopRow(row.DisplayName, row.Amount))]),
+            TamHoaHistory => new TamHoaTopReply(Ok, OkCode, "", [.. rows.Select(row => new TamHoaTopRow(row.DisplayName, row.Amount))]),
+            _ => Ranked(rows),
         };
     }
 
@@ -102,71 +117,37 @@ internal static partial class SimmsJsonRest
         }
 
         var services = http.RequestServices;
-        if (PeriodOf(services, period) is not (var from, var until))
+        if (PeriodOf(services, period) is not (var first, var today))
         {
-            return new TopReply(Ok, OkCode, "", []);
+            return Ranked([]);
         }
 
-        return gid switch
-        {
-            TaiXiuHistory => new TopReply(Ok, OkCode, "", [.. (await services.GetRequiredService<JackpotStore>()
-                .ReadTopWinnersAsync(TaiXiuClassicGame.GameId, from, until, RankingMostRows, ct))
-                .Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Won))]),
-            _ => new TopReply(Ok, OkCode, "", []),
-        };
+        return Ranked(JackpotTabGames.TryGetValue(gid, out var gameId) ? await JackpotsBoardAsync(services, gameId, first, today, ct) : []);
     }
 
     /// <summary>
-    /// The bounds of the business day or week holding now, as the client names it (<c>daily</c>, <c>weekly</c>); null for any other name.
-    /// Both from <see cref="BusinessCalendar"/>, never from the database's clock.
+    /// The business days of the period the client names: today alone (<c>daily</c>), or its week from Monday to today (<c>weekly</c>); null for
+    /// any other name. From <see cref="BusinessCalendar"/>, never from the database's clock.
     /// </summary>
-    private static (DateTimeOffset From, DateTimeOffset Until)? PeriodOf(IServiceProvider services, string period)
+    private static (DateOnly First, DateOnly Today)? PeriodOf(IServiceProvider services, string period)
     {
-        var calendar = services.GetRequiredService<BusinessCalendar>();
-        var today = calendar.BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
-        var monday = BusinessCalendar.WeekStartOf(today);
+        var today = services.GetRequiredService<BusinessCalendar>().BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
         return period switch
         {
-            Daily => (calendar.StartOf(today), calendar.StartOf(today.AddDays(1))),
-            Weekly => (calendar.StartOf(monday), calendar.StartOf(monday.AddDays(7))),
+            Daily => (today, today),
+            Weekly => (BusinessCalendar.WeekStartOf(today), today),
             _ => null,
         };
     }
 
     /// <summary>
-    /// Tài Xỉu's net winners of the business day, or of its week so far (<paramref name="week"/>): <see cref="TaiXiuRankingWeek"/>'s nets above
-    /// 0, the most first, ties by the lower id.
+    /// Tài Xỉu's "Tổng thắng", 100's and MD5's: <see cref="TaiXiuRankingWeek"/>'s nets above 0 — the crowd's big names among 100's — ranked
+    /// together with the game's racers over the same business days (<see cref="Mixed"/>).
     /// </summary>
-    private static async Task<TopReply> TaiXiuWinnersAsync(IServiceProvider services, bool week, CancellationToken ct)
+    private static async Task<IReadOnlyList<RankedRow>> TaiXiuBoardAsync(IServiceProvider services, short gameId, DateOnly first, DateOnly today, CancellationToken ct)
     {
-        var nets = await services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuClassicGame.GameId).NetsAsync(week, ct);
-        return new TopReply(Ok, OkCode, "", [.. nets.Values
-            .Where(player => player.Net > 0)
-            .OrderByDescending(player => player.Net)
-            .ThenBy(player => player.PlayerId)
-            .Take(RankingMostRows)
-            .Select(player => TopRowOf(player.PlayerId, player.DisplayName, player.Net))]);
-    }
-
-    /// <summary>
-    /// Tài Xỉu MD5's "Tổng thắng" (Phiếu B M4; HOP-DONG-TAI-XIU-MD5.md §8): its real players' nets of the business day or its week so far as
-    /// Tài Xỉu's, ranked together with its virtual top's racers over the same business days — a real player by its real net, a racer by what
-    /// it has won so far —, the most first, ties by the lower id, <see cref="RankingMostRows"/> at most. Without racers (the top off, or the
-    /// crowd never read) the real players alone.
-    /// </summary>
-    private static async Task<TopReply> TaiXiuMd5WinnersAsync(IServiceProvider services, bool week, CancellationToken ct)
-    {
-        var nets = await services.GetRequiredKeyedService<TaiXiuRankingWeek>(TaiXiuMd5Game.GameId).NetsAsync(week, ct);
-        var today = services.GetRequiredService<BusinessCalendar>().BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
-        var first = week ? BusinessCalendar.WeekStartOf(today) : today;
-        var racers = await services.GetRequiredService<TaiXiuMd5RankingRacers>().OverAsync(first, today, ct);
-        return new TopReply(Ok, OkCode, "", [.. nets.Values
-            .Where(player => player.Net > 0)
-            .Select(player => (player.PlayerId, player.DisplayName, Amount: player.Net))
-            .Concat(racers.Where(racer => !nets.ContainsKey(racer.PlayerId)).Select(racer => (racer.PlayerId, racer.DisplayName, Amount: racer.Won)))
-            .OrderByDescending(row => row.Amount)
-            .ThenBy(row => row.PlayerId)
-            .Take(RankingMostRows)
-            .Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))]);
+        var nets = await services.GetRequiredKeyedService<TaiXiuRankingWeek>(gameId).NetsAsync(week: first != today, ct);
+        var racers = await services.GetRequiredService<RankingRacers>().OverAsync(gameId, CrowdTopBoard.Wins, first, today, ct);
+        return Mixed([.. nets.Values.Select(player => new RankedRow(player.PlayerId, player.DisplayName, player.Net))], racers);
     }
 }

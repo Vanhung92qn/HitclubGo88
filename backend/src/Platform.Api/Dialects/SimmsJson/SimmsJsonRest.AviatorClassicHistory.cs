@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.Classic;
 using Platform.Infrastructure.Games.Aviator;
-using Platform.Core.Time;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.Aviator.Classic;
 
@@ -103,17 +102,21 @@ internal static partial class SimmsJsonRest
         return split.Single(share => share.PlayerId == bet.Eid).Won;
     }
 
+    private static readonly RankedGame AviatorClassicBoard = new(ClassicRules.GameId, async (services, from, until, ct) =>
+        [.. (await services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId).ReadTopWinnersAsync(from, until, TopMostRows, ct))
+            .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]);
+
     /// <summary>
     /// The ranking of the business day the picker asked for (contract §10.1): each player's net of 2506's rounds that ended that day,
-    /// above 0, the most first (<see cref="AviatorHistoryStore.ReadTopWinnersAsync"/>), with the day ranked and the days on either side.
+    /// above 0 (<see cref="AviatorHistoryStore.ReadTopWinnersAsync"/>), ranked together with that day's racers, with the day ranked and the
+    /// days on either side.
     /// </summary>
-    private static async Task<DatedTopReply> AviatorClassicWinnersAsync(
-        AviatorHistoryStore store, BusinessCalendar calendar, DateOnly today, string asked, int take, CancellationToken ct)
+    private static async Task<DatedTopReply> AviatorClassicWinnersAsync(IServiceProvider services, DateOnly today, string asked, int take, CancellationToken ct)
     {
         var day = AviatorClassicRankingDayOf(asked, today);
-        var winners = await store.ReadTopWinnersAsync(calendar.StartOf(day.Day), calendar.StartOf(day.Day.AddDays(1)), take, ct);
+        var rows = await WinsBoardAsync(services, AviatorClassicBoard, day.Day, day.Day, ct);
         return new DatedTopReply(
-            Ok, OkCode, "", [.. winners.Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))],
+            Ok, OkCode, "", [.. rows.Take(take).Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))],
             RankingDayText(day.Day), day.Next is { } next ? RankingDayText(next) : null, day.Prev is { } prev ? RankingDayText(prev) : null);
     }
 

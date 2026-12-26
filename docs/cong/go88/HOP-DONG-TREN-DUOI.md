@@ -387,11 +387,12 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
     `TrenDuoiHistoryStore.ReadJackpotPopsAsync`: các phiên có `jackpot_won`, mới nhất trước. Mỗi dòng `{timestamp, content:{displayName,
     betting, jackpot, gameId: 206, sessionId}}`. `timestamp` = lúc bước nổ hũ được lật (`trenduoi_step.at`); `displayName` = tên hiển
     thị, không bao giờ tên đăng nhập; không có `symbols`. Phiên P7b đã nén thì mất khỏi danh sách, như bảng xếp hạng Sunwin
-    (`ReadBoardAsync`).
+    (`ReadBoardAsync`). Từ 26/12 trộn thêm lần nổ của người ảo (`TrenDuoiVirtualPops`; `HOP-DONG-MINI-SLOT.md` §7.2), bật tắt theo
+    ô "Top ảo" của game 206 ở trang Bot & bàn ảo.
   - `POST /api/history/top?…&gid=vgmn_206` (khoá `dua_top_tx`), có `X-TOKEN`. Bộ đọc mới `TrenDuoiHistoryStore.ReadDayWinnersAsync`:
     mỗi người một dòng, ròng của các phiên **kết thúc** trong ngày nghiệp vụ hôm nay (`ended_at` qua `ix_trenduoi_session_ended`, V181;
     ròng như lịch sử chơi: tiền nhận khi dừng + hũ − mức). Phiên đang mở chưa có kết cục nên không tính. Chỉ ròng > 0; `uid`, `username`
-    = `fullname` = tên hiển thị, `game_winlost`.
+    = `fullname` = tên hiển thị, `game_winlost`. Từ 26/12 có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4).
 - **Luật màn dọc (`popupFAQRemoteConfig.updown`): không phục vụ (lead cổng, C7b 14/12).** Hai lý do:
   - như MP và KC, ảnh 1195×671 bị cắt trong popup màn dọc rộng 614 px (`HOP-DONG-MINI-SLOT.md` §7.4);
   - riêng Trên Dưới, ảnh luật có sẵn `resources/Help/luatCHoiTrenDuoi.png` lệch luật đang chạy ở phần hũ. Ảnh ghi: "Khi người chơi
