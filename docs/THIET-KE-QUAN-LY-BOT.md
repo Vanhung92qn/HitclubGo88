@@ -445,6 +445,23 @@ Game mới chỉ cần dòng có bốn núm đó, thêm một dòng ở `SimmsJs
 
 ---
 
+## 17. Trang quản trị đọc bàn ảo (26/12, V975)
+
+Bàn ảo chỉ sống trong RAM của gamehost, tiến trình admin không đọc được. Gamehost ghi những gì bàn đang hiện vào `game.virtual_table_shown`:
+một dòng mỗi `(game_id, room)`, gồm ván, số khách trong phòng và `gates` = `[{gate, stake, people}]` (chỉ cửa có tiền).
+
+Thêm một game:
+
+1. Trong Hosting của game: `services.AddVirtualTablesShown();`.
+2. Chỗ tạo người kể: `provider.GetRequiredService<VirtualTablesShown>().Track(gameId, phòng, () => narrator.VirtualShown(...));`. Phòng là chuỗi khoá của game, `""` nếu game một phòng.
+3. Người kể trả `VirtualTableShown(round.Id, khách, cửa)` dưới khoá của nó, `null` khi chưa có ván. Không chờ gì trong hàm này.
+4. Hàm bảng admin của game đọc bảng này (`admin_board_reader` đã có quyền). **Chỉ lấy `gates` khi `round_id` trùng ván đang chạy**: mẫu ở `game.xocdia_admin_table` (V975).
+
+- Ghi 2 giây một lần, chỉ phòng có đổi; chỉ khi bản cài đặt bot đọc từ DB (production). Lỗi ghi thì báo log và thử lại, game không chờ.
+- Dòng của ván cũ không đè ván mới (`round_id` chỉ tăng), nên hai màu chạy cùng lúc khi deploy vẫn đúng.
+- Bảng UNLOGGED: mất khi PostgreSQL sập, 2 giây sau có lại. Không phải tiền: không cộng vào số nào của sổ.
+- `people` của một cửa là khách **có tên** đang giữ cửa đó. Tiền đám đông đứng có trong `stake` nhưng không có người.
+
 ## Phụ lục A. Phần tên từng game hôm nay (Reserve 25.000 ⇒ 24.750 rút được)
 
 Share = Size × 20 ÷ Stay ÷ 24.750.

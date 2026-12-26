@@ -14,6 +14,14 @@ Mục mới nhất ở trên cùng.
 - **Đo 8 chat backend, 14:15–16:00**: viết và suy nghĩ 35 %, lệnh nhỏ 23 %, build 20 %, test 16 %, chờ lệnh nền 5 %. Mã C# không phình (35,0 MB đầu tháng, 34,6 MB hôm nay). Cùng một cây: build 2 phút 34 giây lúc máy rảnh hơn, 6 phút 13 giây lúc chen nhau.
   Từ 16:05 lệnh nặng của các chat đi qua hàng chờ `H:\giao-viec\dot-4\hang.py`, tối đa 3 lệnh cùng lúc; chat không build cả solution nữa, lead build một lần cho mọi gói.
 
+## 2026-12-26 — Trang quản trị đọc được tiền ảo từng cửa; Xóc Đĩa là phòng đầu tiên (chat 08, gói 4a)
+
+- **Việc**: tiền ảo chỉ nằm trong RAM gamehost. Giờ gamehost ghi mỗi phòng một dòng, 2 giây một lần khi có đổi, vào `game.virtual_table_shown` (V975, UNLOGGED). Bảng dùng chung: game khác chỉ cần một dòng `VirtualTablesShown.Track`. Cách dùng: `THIET-KE-QUAN-LY-BOT.md` §17.
+- **`game.xocdia_admin_table`** giữ mọi khoá cũ, thêm: số người thật mỗi cửa, tổng người thật, `virtual` (khách, tiền ảo theo cửa), lịch sử 100 ván.
+- **Không chạm tiền.** Dòng của ván cũ không đè ván mới, nên lúc đổi màu deploy hai host ghi chung vẫn đúng.
+- **Cạm bẫy**: tiền đám đông đứng không có tên, nên "số khách" của một cửa chỉ đếm khách ngồi ghế.
+- **Kiểm**: `VirtualTablesShownTests` 2, `XocDiaAdminTableTests` 1, `AdminDefinerTests`, bài socket bàn ảo 1 (số ghi ra bằng số bàn hiện trừ cược thật), `LiveMigrationTests`, `*Composition*` (golden thêm ba dòng).
+
 ## 2026-12-26 — Ảnh luật Xóc Đĩa: ba trang, vẽ theo luật thật của server (chat 08, gói 3)
 
 - **Việc**: khoá `xocDia` có ba ảnh: bảy cửa và tiền nhận, cách kiểm MD5, Hũ Phụng. Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên. Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §20.
@@ -8573,6 +8581,7 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   `CrowdShownAsItBet` 1986 ms / 0 dòng, cả lượt 78 s; chỉ thông báo thường trực "subject 666".
 - **Kế:** lead cổng deploy lại hai cổng ở `b6a71a0a` (một lần cho cả hai lượt); B4.3 (avatar `av` / 1007 / tin hũ 2048), C5b, C6, Volta
   đời B, Bàn game bài E3/E4.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M5b: cửa sổ đối soát theo ván mở từ lượt chạy xong cuối (nhánh `portal/tx-md5-m5b`)
 
 - **Việc:** lead cổng duyệt plan M5b ngày 15/12 theo **phương án C** (không phải A "chỉ lượt đầu"):
@@ -8782,6 +8791,7 @@ Lead cổng duyệt plan C8 (`docs/cong/THIET-KE-C5-DOI-B.md` §2.13), A cả b�
   | Ledger `*BanCa*` + `*Reconcil*` | 422 qua / 1 bỏ qua |
 
   Tải máy: CPU 43–73 %, RAM trống 2,4–4,8 GB, 3–21 tiến trình dotnet.
+
 ## 2026-12-15 — Lead: gộp Live đời B C5 (chat C5 đời B) và deploy cùng C4 một lượt
 
 - **Gộp:** `portal/live-c5-on-b5` @ `d6c29842` (3 commit) — cherry-pick lên `c507da1d` thành `88e63822` · `3e02c12d` · `02626585`, chỉ NHAT-KY
@@ -12881,6 +12891,7 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   `live_tip` 212, `live_video_token` 11. Lead đòi tách: V587 `ADD … NOT VALID`, V588 `VALIDATE` ở giao dịch riêng (như V059 / V227).
   Lý do: quét nửa triệu dòng dưới `ACCESS EXCLUSIVE` trên máy tải 20–31 sẽ chặn ghi Live, trong khi container cũ vẫn phục vụ lúc migrator
   chạy. CHECK của `live_video_token` có thêm 316, phải giữ.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng một lần cho đợt Sunwin So luật A + C7; chủ chốt "luật theo ảnh client" (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng MỘT lần** từ main sạch `5a954530`, sau hai lượt deploy Sunwin của lead: chuỗi So luật A (`d83fb5b5`, V573

@@ -99,6 +99,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests
         var crowd = 0;
         var clicks = 0;
         var paidGuests = 0;
+        var (evenShown, evenMine) = (0L, 0L);
         for (var round = 0; round < 4 && (crowd == 0 || clicks == 0 || paidGuests == 0); round++)
         {
             // What each bettor told holds on Chẵn this round: the player's own stake in the first.
@@ -128,7 +129,8 @@ public sealed partial class XocDiaSevenGatesGatewayTests
                 }
 
                 // The crowd's money: Chẵn's total past everything its told bettors hold there.
-                if ((long)frame["ets"]!.AsArray()[2]!["v"]! > onEven.Values.Sum())
+                (evenShown, evenMine) = ((long)frame["ets"]!.AsArray()[2]!["v"]!, round == 0 ? stake : 0);
+                if (evenShown > onEven.Values.Sum())
                 {
                     crowd++;
                 }
@@ -147,6 +149,12 @@ public sealed partial class XocDiaSevenGatesGatewayTests
         Assert.True(crowd > 0, "the crowd's money flew");
         Assert.True(clicks > 0, "the seated guests clicked");
         Assert.True(paidGuests > 0, "the guests that clicked were paid");
+
+        // What the admin page is told of the room: its guests, and Chẵn's money as the table shows it less the player's own.
+        var told = host.Services.GetRequiredKeyedService<XocDiaSevenGatesNarrator>(Short.GameId).VirtualShown(long_)!;
+        Assert.InRange(told.People, 1, NamesMade);
+        Assert.Equal(evenShown - evenMine, told.Gates.Single(gate => gate.Gate == 2).Stake);
+        Assert.Contains(told.Gates, gate => gate.People > 0);
 
         // Nothing of the virtual table in the database: the player's rows alone, no ledger entry for a name, no chat row.
         var others = string.Join(',', guests);
