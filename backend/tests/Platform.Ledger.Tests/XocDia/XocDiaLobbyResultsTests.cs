@@ -1,5 +1,7 @@
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.XocDia;
@@ -45,6 +47,38 @@ public sealed class XocDiaLobbyResultsTests(PostgresFixture fixture)
         // Its switch closed: no row at all.
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SevenGates, open: false, "the tests", "closed for the tests", Ct));
         Assert.Null(await road.ReadAsync(10, Ct));
+    }
+
+    /// <summary>
+    /// The tile's number: "Hũ Phụng"'s pool, but what a round popped until that round is settled — its pop is decided as bets close, the
+    /// pool back at its seed, and the room tells it with the bowl alone —, and nothing while the version's switch is closed.
+    /// </summary>
+    [Fact]
+    public async Task The_tiles_jackpot_is_the_pool_and_a_pops_amount_until_its_round_is_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var tile = new XocDiaLobbyResults(db.App, SevenGates, room: 9);
+        Assert.Null(await tile.ReadJackpotAsync(Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SevenGates, open: true, "the tests", "open for the tests", Ct));
+        Assert.Equal(50_000_000, await tile.ReadJackpotAsync(Ct));
+
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var a = await world.Players.PlayerAsync(1_000_000, Ct);
+        var round = await world.BettingAsync(lease, 9, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct);
+        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (6, 1_000_000)));
+        Assert.True((await new XocDiaSevenGatesJackpotAsker(db.App).AskAsync(SevenGates, XocDiaSevenGatesJackpotRoom.BowlGate, "owner", null, Ct)).Stands);
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
+        Assert.NotNull((await world.Store.CloseWithJackpotAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Jackpot);
+
+        // Closed: the pool is its seed again, the tile still the pot — the seed and 50 ten-thousandths of the round's million.
+        Assert.Equal(50_000_000, (await new JackpotStore(db.App).ReadPoolAsync(SevenGates, Ct))!.Amount);
+        Assert.Equal(50_005_000, await tile.ReadJackpotAsync(Ct));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(50_000_000, await tile.ReadJackpotAsync(Ct));
+
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SevenGates, open: false, "the tests", "closed for the tests", Ct));
+        Assert.Null(await tile.ReadJackpotAsync(Ct));
     }
 
     /// <summary>

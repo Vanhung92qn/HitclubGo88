@@ -69,10 +69,11 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// SETTLED rounds, fewer while it has fewer — the tile's first marks stay blank then, as Tài Xỉu 100's (the lead's Q3 of M3e, 2026-12-15).
 /// <c>J</c> is <see cref="Md5Jackpot"/>: MD5 has no jackpot.</item>
 /// <item>Xóc Đĩa SevenGates (2009, the client's gid 9 — the row is written under it), when <paramref name="xocDia"/> is given and while its
-/// game is open: <c>{gid:9, b:0, aid:1, J:0, lRs}</c> for both tiles' road (configLobby.json <c>soiCauData</c> <c>jackpotGameID</c> 9;
-/// LobbySoiCauManager.ts:119-135 reads each mark's parity, Chẵn or Lẻ). <c>lRs</c> the white counts (<c>rt</c>, 0 to 4) of the last
-/// <see cref="ResultsShown"/> SETTLED rounds of the room <see cref="XocDiaRoadTable"/> alone — the ten rooms play apart, and the road is
-/// one table's. <c>J</c> is <see cref="XocDiaJackpot"/>: 2009 has no jackpot (A17).</item>
+/// game is open: <c>{gid:9, b:0, aid:1, J, lRs}</c> for both tiles (configLobby.json <c>soiCauData</c> <c>jackpotGameID</c> 9;
+/// LobbySoiCauManager.ts:119-135 reads each mark's parity, Chẵn or Lẻ). Both are the Phoenix room's (<see cref="XocDiaRoadTable"/>), the one
+/// with a jackpot: <c>lRs</c> the white counts (<c>rt</c>, 0 to 4) of its last <see cref="ResultsShown"/> SETTLED rounds, <c>J</c> "Hũ Phụng"
+/// as the room has told it (<see cref="XocDiaLobbyResults.ReadJackpotAsync"/>) while it runs (<paramref name="xocDiaJackpot"/>), else 0 — for
+/// the tile's label (<c>jackPotType "SingleLarge"</c>, <c>indexKey "0"</c>) and the jackpot table's lines of gid 9.</item>
 /// <item>Aviator Classic (2506, the client's gid 221 — the row is written under it), only while its jackpot runs (<paramref name="aviatorClassic"/>:
 /// its history store when <c>AviatorClassicJackpot.On</c>, else null) and its game is open, its switch read in the same statement: one row,
 /// <c>b</c> 0, <c>J</c> the pool as the game has told it (<see cref="AviatorHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for its
@@ -101,7 +102,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     AviatorHistoryStore? aviatorClassic = null,
     IBatMonRoundStore? batMon = null,
     XocDiaLobbyResults? xocDia = null,
-    BauCuaHistoryStore? bauCua = null) : ILobbyJackpotRows
+    BauCuaHistoryStore? bauCua = null,
+    bool xocDiaJackpot = false) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
@@ -121,19 +123,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     public const long Md5Jackpot = 0;
 
     /// <summary>
-    /// The 2009 room whose road the Xóc Đĩa tile shows: the house room Long (<see cref="XocDiaSevenGatesHouse.Dragon"/>, room 6), the first
-    /// row of the room list and always playing where a players' table may stand empty — a player who enters it sees the tile's marks there
-    /// (the lead, 18/12: "Bàn người chơi có thể trống, Long luôn chạy"). Another room is another index here.
+    /// The 2009 room the Xóc Đĩa tile shows: the Phoenix house room (<see cref="XocDiaSevenGatesHouse.Phoenix"/>, room 9), the one whose
+    /// jackpot is on the tile — a player who enters it sees the tile's number and the tile's marks there (the owner, 2026-12-26; Long's
+    /// from 18/12 to then). It always plays, as the other house rooms do.
     /// </summary>
-    public const short XocDiaRoadTable = (short)(XocDiaSevenGatesWire.FirstHouseRoom + (int)XocDiaSevenGatesHouse.Dragon);
-
-    /// <summary>
-    /// <c>J</c> of Xóc Đĩa's row: 0, a constant of the wire, as <see cref="Md5Jackpot"/>. No client draws it: the tile sent has no jackpot
-    /// label (<c>jackPotType ""</c>) and the jackpot table no line of gid 9 (SimmsJsonLobby, way (a) of the lead, 17/12); were a label ever
-    /// back, it would show "$0", never <c>undefined</c> (MiniGameData.ts:128). "Hũ Phụng" (the Phoenix room's jackpot, V803) changes nothing
-    /// here: it is told at its room alone — its 202, its 907 and 917, the room list's <c>jpa</c> —, never by the lobby's tile.
-    /// </summary>
-    public const long XocDiaJackpot = 0;
+    public const short XocDiaRoadTable = (short)(XocDiaSevenGatesWire.FirstHouseRoom + (int)XocDiaSevenGatesHouse.Phoenix);
 
     public async Task<IReadOnlyList<LobbyJackpotShown>> ReadAsync(CancellationToken cancellationToken)
     {
@@ -150,9 +144,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             rows.Add(new LobbyJackpotShown(TaiXiuMd5Wire.ClientGameId, 0, Md5Jackpot, totals));
         }
 
-        if (xocDia is not null && await xocDia.ReadAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } whites)
+        // No row when the game closed between the two reads: never a 0 for a jackpot that runs.
+        if (xocDia is not null && await xocDia.ReadAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } whites
+            && (xocDiaJackpot ? await xocDia.ReadJackpotAsync(cancellationToken).ConfigureAwait(false) : 0) is { } phoenix)
         {
-            rows.Add(new LobbyJackpotShown((short)XocDiaSevenGatesWire.GameId, 0, XocDiaJackpot, whites));
+            rows.Add(new LobbyJackpotShown((short)XocDiaSevenGatesWire.GameId, 0, phoenix, whites));
         }
 
         if (aviatorClassic is not null && await aviatorClassic.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } pool)

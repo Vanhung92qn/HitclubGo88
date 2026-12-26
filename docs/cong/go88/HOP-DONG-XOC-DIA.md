@@ -10,7 +10,7 @@ Phụng đứng đầu danh sách, sáu bàn thành bàn 9 ghế, tiền vào 10
 (§2.3). Khách ảo ở phòng nhà cái: gói 2 (§4.2). **Hũ Phụng** (gói 3, lead duyệt 18/12): §19.
 
 **Sửa 2026-12-26** (chủ, đợt 4 chat 08): Hũ Phụng **chỉ nổ khi admin đặt**, hết tự nổ (§19.1); mọi `202` mang `cH`, chat cũ còn nguyên khi
-vào lại (§4); khách ảo chat như người gõ thật, không nói câu mẫu nào của client (§11).
+vào lại (§4); khách ảo chat như người gõ thật, không nói câu mẫu nào của client (§11); ô sảnh hiện Hũ Phụng và cầu phòng Phụng (§2.3).
 
 Xóc Đĩa là **phòng nhà cái** (trên Sunwin là `IHouseRoomGame`, `../../HOP-DONG-PHONG-NHA.md`), không phải bàn ngồi ghế. Phần riêng của
 phòng nhà cái đời B viết ở đây: dòng sảnh, chơi nhanh, các khung trong phòng. Những khung dùng y hệt bàn bài thì dẫn sang hợp đồng khung
@@ -171,19 +171,19 @@ chỗ dạng bàn chung"): mười phòng, số `room` của ván, chat và lệ
   (`HOP-DONG-BAN-CHOI` §4; `lr.gid` là gid client 9). Giữ chỗ 60 s của Sunwin (`XocDiaSevenGatesAway.Grace`, `XocDiaSevenGatesAway.cs:15-16`)
   dùng lại được.
 
-### 2.3 Ô sảnh `vgcg_9`: chấm cầu, không hũ (17/12, phiếu A F2)
+### 2.3 Ô sảnh `vgcg_9`: chấm cầu và Hũ Phụng
 
-- Ô `vgcg_9` của sảnh thật có `soiCauData.jackpotGameID` 9 (cả hai client, `../THIET-KE-SANH-DOI-B.md` §2.3). Chấm cầu đến từ khung `10000` của
-  socket mini: dòng `{J:0, aid:1, b:0, gid:9, lRs}`. Client lấy `t % 2` của mỗi số (chẵn ⇒ đỏ, lẻ ⇒ trắng; `T589/LobbySoiCauManager.ts`
-  `convertXocDiaData`).
-- `lRs` = số xu trắng (`rt`, 0…4) của ≤ 10 ván **đã quyết toán** gần nhất ở **phòng Long** (room 6), cũ trước. Ít hơn 10 thì gửi bấy
-  nhiêu. Ván huỷ, ván đang mở không vào. Chỉ có khi công tắc 2009 mở (đọc trong cùng câu truy vấn).
-- Mười phòng độc lập, ô chỉ có một cầu ⇒ lead chốt bàn 100 (17/12); chủ đổi sang Long 18/12 ("Bàn người chơi có thể trống, Long luôn
-  chạy"). Đổi phòng là đổi hằng `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`.
-- `J` = hằng 0, không đọc từ đâu (A17: không hũ). Không ô nào vẽ nó: ô `vgcg_9` gửi `jackPotType: ""`, bảng hũ không dòng của gid 9
-  (`../THIET-KE-SANH-DOI-B.md` §2.1).
-- Mã: `XocDiaLobbyResults`, `SimmsJsonLobbyJackpotRows`. Kiểm: `XocDiaLobbyResultsTests` (PG), `SocketGatewayTests.GenerationBXocDiaLobby`
-  (JSON đầu–cuối: chỉ phòng Long, bỏ ván huỷ, đúng thứ tự, đúng 10; đột biến hằng về bàn 0 ⇒ đỏ).
+- Cả hai lấy của **phòng Phụng** (room 9; chủ 26/12): người bấm ô rồi vào Phụng thấy đúng số hũ và cầu vừa thấy ở sảnh. Trước đó chấm cầu là
+  của bàn 100 (17/12), rồi Long (18/12), và ô không có hũ. Đổi phòng là đổi hằng `SimmsJsonLobbyJackpotRows.XocDiaRoadTable`.
+- Ô `vgcg_9` của sảnh thật có `soiCauData.jackpotGameID` 9, một nhãn hũ (`jackPotType: "SingleLarge"`) và 4 dòng trong bảng hũ (cả hai client,
+  `../THIET-KE-SANH-DOI-B.md` §2.1, §2.3). Tất cả đọc khung `10000` của socket mini: dòng `{J, aid:1, b:0, gid:9, lRs}`, chỉ có khi công tắc
+  2009 mở (đọc trong cùng câu truy vấn).
+- `lRs` = số xu trắng (`rt`, 0…4) của ≤ 10 ván **đã quyết toán** gần nhất, cũ trước. Ít hơn 10 thì gửi bấy nhiêu. Ván huỷ, ván đang mở không
+  vào. Client lấy `t % 2` của mỗi số (chẵn ⇒ đỏ, lẻ ⇒ trắng; `T589/LobbySoiCauManager.ts` `convertXocDiaData`).
+- `J` = quỹ Hũ Phụng như phòng đã kể. 🔴 Lần nổ quyết lúc khoá cược, quỹ về mầm ngay lúc đó, còn bát mở sau ⇒ tới khi ván nổ quyết toán xong, `J`
+  vẫn là số đã nổ. Hũ tắt (`Jackpot:Games:2009:Enabled`) ⇒ `J` 0.
+- Mã: `XocDiaLobbyResults` (`ReadAsync`, `ReadJackpotAsync`), `SimmsJsonLobbyJackpotRows`. Kiểm: `XocDiaLobbyResultsTests` (PG),
+  `SocketGatewayTests.GenerationBXocDiaLobby` (JSON đầu–cuối: số hũ, chỉ phòng Phụng, bỏ ván huỷ, đúng thứ tự, đúng 10).
 
 ## 3. Cửa, kết quả
 
@@ -614,7 +614,8 @@ Hũ của phòng Phụng (room 9) — LAB ONLY, bản 2 của khung hũ (`../../
 - Ô hũ không đi trước `907`: `202` lúc cược không `jSRs`; `jSRs`, `jPRId`, `iJP` chỉ trong `907`.
 - Quỹ về mầm ngay lúc đóng ván, ~0,5 s trước `907` ⇒ đồng hồ chỉ đổi bằng `917` SAU `907`.
 - REST: danh sách hũ của sảnh (`/api100/gameapi/public/jackpot/all`) và route lịch sử hũ không có 2009 (`PublicJackpots.ToldAtTheTableAlone`,
-  lead Q4). Client đời B không đọc hai đường đó (hồ sơ không gửi `jackpot_url`). Ô sảnh `vgcg_9` giữ `J` 0 (§2.3).
+  lead Q4). Client đời B không đọc hai đường đó (hồ sơ không gửi `jackpot_url`). Ô sảnh `vgcg_9` có hũ từ 26/12, giữ số cũ tới khi
+  ván nổ quyết toán xong (§2.3).
 - Tin sảnh tự động và thư báo phần hũ (`JackpotCodes[2009]` = "Xóc Đĩa") đọc theo lúc quyết ⇒ có thể ra trước `907` dưới 0,5 s: lead chấp
   nhận 18/12 (cược đã khoá).
 - Kiểm: `XocDiaSevenGatesGatewayTests.Phoenix` đọc mọi khung từ `904` tới `907` của một ván thường và một ván nổ: không `jSRs` / `jPRId` /
