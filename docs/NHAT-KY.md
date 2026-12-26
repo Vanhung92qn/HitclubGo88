@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Aviator 2506: ảnh luật cho nút Luật chơi (chat 11 đợt 4, gói 3)
+
+- **Việc**: khoá `aviator` của popup luật có ảnh (cách chơi, đặt cược, dừng và trả thưởng, hũ, ván lỗi), cùng kiểu chữ với ảnh Tài Xỉu. Vẫn TẮT cùng `ReleaseLoadsRemoteImages`, bật khi gói X lên.
+- **Tệp**: `tools/faq-images/aviator.json`, `SimmsJsonRest.Faq.cs`, `AviatorRulesImageTests` (mọi số trong ảnh ghim vào mã).
+- **Đánh đổi**: client không có ảnh luật của game này, nên chữ là của mình. Chủ có ảnh chụp popup thật thì thay chữ trong `aviator.json` rồi vẽ lại.
+
+## 2026-12-26 — Aviator 2506: người chơi ảo chat trong phòng (chat 11 đợt 4, gói 2b)
+
+- **Việc**: khách của bàn ảo nói về lệnh vừa đặt, hệ số vừa dừng, máy bay bay cao, ván vừa thua, hũ vừa nổ và chuyện vu vơ, khoảng 14 câu mỗi phút (trần 900 câu/giờ, chỉnh ở trang "Bot & bàn ảo"). Người mới vào phòng thấy 15 câu gần nhất.
+- **Tệp chính**: `AviatorClassicGuestChatter.cs` (ai nói, lúc nào), `AviatorClassicChatLines.cs` (kho mảnh câu, bộ nhớ chống lặp 10 phút; cách gõ của từng khách dùng lại `ChatHand` của chat 09), `AviatorClassicNarrator.Seen` (thứ đã kể ra dây). Không migration, không chạm tiền.
+- **Bảo đảm**: người ảo chỉ biết điều người chơi đã được kể, nên câu chat không lộ điểm nổ hay lệnh nổ hũ.
+- **Kiểm**: `AviatorClassicGuestChatTests`, bài socket của bàn ảo nhận dòng chat và thấy nó trong lịch sử. 561 câu mẫu chạy qua đúng bộ lọc số điện thoại của client: không câu nào bị ẩn (nhiều nhất 4 "chữ số", ngưỡng 7).
+
 ## 2026-12-26 — Deploy lượt 2 của đợt 4, và vì sao build trên máy dev lâu (lead)
 
 - **LIVE** Hitclub 15:35, Go88 15:38, `709748159`: Xóc Đĩa gói 1 + 2 (chat 08), trang chỉnh cầu Lô Đề Siêu Tốc V850 (chat 12), video dealer cho tám bàn C5 (chat 05), người chơi ảo và hũ của Aviator V990 (chat 11), ảnh luật Tài Xỉu
@@ -86,7 +99,6 @@ Mục mới nhất ở trên cùng.
 - **Tệp chính**: `AviatorClassicVirtualTable`, `AviatorClassicVirtualPlan`, `AviatorClassicGuests.cs`; chỗ trộn duy nhất là `AviatorClassicNarrator.ReadBetsAsync`. V990: dòng cài đặt bot của 2506; 303, 506, 507, 508 về 0 ghế 0 khách. Hai khoá mới ở `deploy/compose.portal.yml`. Hợp đồng: `cong/go88/HOP-DONG-AVIATOR.md` §5.8, §8.
 - **Bảo đảm**: người ảo không biết điểm nổ (hệ số dừng rút riêng, chỉ báo khi máy bay đã bay tới); host chưa biết bàn đang có ai thì ván đó không góp hũ và không quyết lệnh nổ. Đột biến cả hai: đỏ.
 - **Cạm bẫy**: hũ 2506 không có trong cửa hũ công khai của Api, vì lần nổ chốt lúc cất cánh nên sẽ lộ trước. `LiveMigrationTests` áp cả chuỗi migration mất 23 giây trên hạn 30 giây: máy tải nặng là đỏ giả.
-- **Còn**: chat ảo (gói 2b), ảnh luật (gói 3).
 
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 

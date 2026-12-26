@@ -105,6 +105,9 @@ lại em chốt; em sẽ báo lại chủ để chủ biết." Các câu đã ch
   nội dung **tải từ xa** theo khoá `aviator` của `popupFAQRemoteConfig` trong profile (CPM:1983-2021, Hitclub `T642/…`:2131; GCM:1255,
   Hitclub :1279). Client
   không mang ảnh hay chữ luật nào.
+- Server có ảnh luật riêng cho khoá này từ 26/12 (chat 11 gói 3): `tools/faq-images/aviator.json`, chữ của mình, số ghim vào mã bằng
+  `AviatorRulesImageTests`. Client luôn mở popup này ở khổ ngang nên chỉ có một ảnh. Còn TẮT cùng công tắc `ReleaseLoadsRemoteImages`,
+  bật khi gói X lên hai cổng.
 - Nút trợ giúp trong popup lịch sử hũ (`onClickHelpHu`, LSH:105-108) không gắn vào nút nào: 0 lần trong `resources/Popup/PopupLSHAviator.prefab`.
 - ⇒ Đính chính SO-LUAT §23: dòng "Không có ảnh hay popup luật" đúng về ảnh, nhưng client **có** một popup FAQ từ xa. Commit này sửa dòng
   đó.
@@ -301,6 +304,13 @@ Tên đám đông (kind 3) hiện trong danh sách cược như người thật;
 - **Bao nhiêu người**: dòng 2506 của cài đặt bot (V990, trang "Bot & bàn ảo"): 40 khách quen mọi giờ, thêm tới 160 khách lúc đông.
 - **Hũ**: tiền cược ảo góp vào hũ như tiền thật, và ván nổ chia cho cả người ảo (`AviatorClassicVirtualTable.ShownToTheClose`, §8). Host chưa
   biết bàn đang có ai thì trả `null`: ván đó không góp và không quyết lệnh nổ, để người thật không nhận phần của khách.
+- **Chat ảo** (`AviatorClassicGuestChatter`, chủ 26/12): khách nói về lệnh vừa đặt, hệ số vừa dừng, máy bay lên cao sau khi mình đã rút, ván
+  vừa thua hay thoát sát nút, hũ vừa nổ, và chuyện vu vơ. Chỉ nói về thứ đã kể ra dây (`AviatorClassicNarrator.Seen`), chậm 1–4 giây như
+  người gõ. Dòng ghi vào `game.chat_message` như của người thật nên đi chung `100010` và `cH`: người mới vào thấy 15 câu gần nhất.
+  - Câu ghép từ mảnh (`AviatorClassicChatLines`), gõ theo tay riêng của từng khách (`ChatHand`: có dấu hay không, viết tắt, lỡ tay); tối đa 40
+    ký tự như ô nhập của client (`T097/ChatController.ts:67`). Client không có câu nhanh cho game này (`T651/AviatorChatController.ts`).
+  - Một câu không lặp trong 10 phút, một khách nghỉ 40 giây giữa hai câu; trần theo dòng 2506 của cài đặt bot (900 câu/giờ).
+  - Client ẩn câu có từ 7 "chữ số" (tính cả số viết chữ) và ẩn luôn người đó 10 phút (`T024/CheckContentChatInvalid.ts`): câu ảo luôn dưới mức này.
 
 ## 6. Hệ số và nhịp `100009`
 
