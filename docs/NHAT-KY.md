@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Xóc Đĩa 2009: Hũ Phụng chỉ nổ khi admin đặt; bot chat như người thật; vào lại còn chat cũ (chat 08, gói 1)
+
+- **Hũ Phụng**: chủ bỏ phần tự nổ. Bát hũ 4 ô chỉ ra ≥ 3 ô giống bát khi admin đã đặt lệnh và có người trên cửa đó (`XocDiaRoundStore.CloseWithJackpotAsync`, `SlotDraw.Free` bỏ).
+  Hũ chỉ góp tới lần admin đặt. V803 và hai phép đối soát giữ nguyên cho 46 lần tự nổ cũ (29 Hitclub, 17 Go88).
+- **Chat khách ảo** (`XocDiaSevenGatesChatComposer`, `XocDiaRoad`): câu ngắn, có dấu hoặc không, viết tắt, theo cửa vừa cược, vừa ăn, vừa thua, theo soi cầu phòng đang hiện. Không câu mẫu nào của client,
+  không lặp trong 50 câu gần nhất của phòng.
+- **Vào lại còn chat cũ**: client xoá khung chat ở mỗi `202` rồi đổ lại từ `cH`; server trước đây không gửi ô này. Hàm dùng chung cho mọi phòng đời B: `TableFrames.ChatHistory`.
+- **Cạm bẫy**: `cH` gửi 50 câu chứ không phải 30, vì khung chat của client giữ đúng 50 dòng; gửi ít hơn thì người vào lại mất phần đầu.
+- **Đột biến**: bỏ điều kiện "có lệnh admin" ⇒ `Without_an_ask_the_cells_never_show_the_bowl_three_times_and_nothing_pops` đỏ.
+
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 
 - **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì
