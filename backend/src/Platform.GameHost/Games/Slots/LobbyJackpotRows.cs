@@ -12,9 +12,11 @@ using Platform.Protocol.Aviator.Classic;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.TamHoa;
 using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
 using Platform.Protocol.HacHong;
+using Platform.Protocol.TamHoa;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.SevenGates;
 
@@ -97,6 +99,9 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// and the 5006), no <c>lRs</c> — for the tile's label (<c>jackPotType "SingleMini"</c>, whose <c>jackPotDefault</c> is "0,000,000" on both
 /// clients) and Hitclub's jackpot table lines of gid 88, whose <c>mucCuoc</c> is empty; Go88's table has none
 /// (docs/cong/go88/HOP-DONG-HAC-HONG.md §11).</item>
+/// <item>Tam Hoa (602, the client's gid 89 — the row is written under it), as Bát Môn's (<paramref name="tamHoa"/>: its round store, else
+/// null; <see cref="ITamHoaRoundStore.ReadLobbyPoolAsync"/>): for the tile's label (<c>jackPotType "SingleMini"</c>) and both clients' jackpot
+/// table lines of gid 89, whose <c>mucCuoc</c> is empty (docs/cong/go88/HOP-DONG-TAM-HOA.md §11).</item>
 /// <item>Tài Xỉu Live (2305, the clients' gid 10110) and Xóc Đĩa Live (2306, 10109), while the game is open and its table told
 /// (<paramref name="live"/>: their narrators' — no read of the database here): one row, <c>b</c> 0, <c>J</c> the pool as the game's pages were
 /// last told it, 0 while its jackpot is off, for the jackpot table's lines of those gids, whose <c>mucCuoc</c> is empty; <c>lRs</c> the last
@@ -117,6 +122,7 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     XocDiaLobbyResults? xocDia = null,
     BauCuaHistoryStore? bauCua = null,
     IHacHongRoundStore? hacHong = null,
+    ITamHoaRoundStore? tamHoa = null,
     bool xocDiaJackpot = false,
     IReadOnlyList<ILiveGenerationBLobbyRow>? live = null) : ILobbyJackpotRows
 {
@@ -184,6 +190,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (hacHong is not null && await hacHong.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } hacHongPool)
         {
             rows.Add(new LobbyJackpotShown(HacHongWire.ClientGameId, 0, hacHongPool));
+        }
+
+        if (tamHoa is not null && await tamHoa.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } tamHoaPool)
+        {
+            rows.Add(new LobbyJackpotShown(TamHoaWire.ClientGameId, 0, tamHoaPool));
         }
 
         rows.AddRange((live ?? []).Select(table => table.LobbyRow).OfType<LobbyJackpotShown>());

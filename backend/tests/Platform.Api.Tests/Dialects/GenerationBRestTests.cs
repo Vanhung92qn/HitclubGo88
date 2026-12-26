@@ -111,16 +111,18 @@ public sealed class GenerationBRestTests
         Assert.Equal(76 + 6, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels), Bát
-        // Môn's and Hắc Hồng's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left to the
-        // client. Both added games are already in the clients' gameIdMapping, so only jackpots grows.
+        // Môn's, Hắc Hồng's and Tam Hoa's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left
+        // to the client. Tam Hoa's 89 is not in the clients' gameIdMapping, the two others' are.
         var labels = JsonNode.Parse(bytes)!["jackpotConfig"]!.AsObject();
         Assert.Equal(["gameIdMapping", "jackpots"], labels.Select(field => field.Key));
-        Assert.Equal(35 + 1, labels["gameIdMapping"]!.AsObject().Count);
-        Assert.Equal(29 + 2, labels["jackpots"]!.AsObject().Count);
+        Assert.Equal(35 + 2, labels["gameIdMapping"]!.AsObject().Count);
+        Assert.Equal(29 + 3, labels["jackpots"]!.AsObject().Count);
         Assert.Equal(99, (int)labels["gameIdMapping"]!["vgmn_99"]!);
         Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_99"]!.ToJsonString());
         Assert.Equal(88, (int)labels["gameIdMapping"]!["vgmn_88"]!);
         Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_88"]!.ToJsonString());
+        Assert.Equal(89, (int)labels["gameIdMapping"]!["vgmn_89"]!);
+        Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_89"]!.ToJsonString());
         Assert.Equal((100, "2"), ((int)labels["gameIdMapping"]!["vgmn_100"]!, (string)labels["jackpots"]!["vgmn_100"]!["indexKey"]!));
         Assert.Contains("kts_9998", labels["jackpots"]!.AsObject().Select(entry => entry.Key));
         var differences = served.Keys.Union(temporary.Keys)

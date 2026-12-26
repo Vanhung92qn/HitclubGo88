@@ -175,9 +175,10 @@ internal static class SimmsJsonLobby
 
     /// <summary>
     /// The profile's <c>jackpotConfig</c>: which jackpot the lobby's frame 10000 names writes which tile's label. The clients' own defaults
-    /// (T588/JackpotConfigManager.ts:6-163, <c>gameIdMapping</c> and <c>jackpots</c>, the same in Hitclub a6d492da4 and Go88 d7536dbc5) and two
-    /// games more, Bát Môn (<c>vgmn_99</c>, the frame's game 99) and Hắc Hồng (<c>vgmn_88</c>, 88): without the entry the tile's label stays
-    /// the prefab's number — both tiles are <c>SingleMini</c>, read at <c>indexKey</c> "0" (LobbyViewController.ts:1097-1150). Both objects are sent
+    /// (T588/JackpotConfigManager.ts:6-163, <c>gameIdMapping</c> and <c>jackpots</c>, the same in Hitclub a6d492da4 and Go88 d7536dbc5) and three
+    /// games more, Bát Môn (<c>vgmn_99</c>, the frame's game 99), Hắc Hồng (<c>vgmn_88</c>, 88) and Tam Hoa (<c>vgmn_89</c>, 89, in neither of
+    /// the clients' defaults): without the entry the tile's label stays the prefab's number — all three are <c>SingleMini</c>, read at
+    /// <c>indexKey</c> "0" (LobbyViewController.ts:1097-1150). Both objects are sent
     /// whole because the client lays this key over its defaults one level deep (<c>__assign({}, defaults, config)</c>, :171-175): a game left
     /// out here would lose its label. <c>sorts</c> is not sent: the client keeps its own.
     /// </summary>

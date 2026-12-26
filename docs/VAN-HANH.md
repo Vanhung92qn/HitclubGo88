@@ -3554,7 +3554,7 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 508
   - Lệnh áp cho phiên đang nhận cược. Phiên đó ra 4 bánh cùng cửa (`docs/cong/go88/HOP-DONG-BAT-MON.md` §8.4).
   - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối (`forced`). Không ai cược cửa đó thì lệnh huỷ lúc đóng.
   - Nút trên trang admin "Bát Môn" gọi hàm `game.admin_ask_batmon_jackpot` (V752). Lý do từ chối: `closed` · `forced` · `standing` · `gate` · `no_pool`.
-  - Công tắc `Jackpot:Games:601:Enabled` tạo **Tắt**.
+  - Công tắc `Jackpot__Games__601__Enabled: "true"` ở `&portal-env` của `deploy/compose.portal.yml`.
 
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 601 --gate 3 --by hung --note "thử nổ Lam"
@@ -3567,12 +3567,23 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 601
     Ván nổ mang dấu `result_source = 4`; đối soát cam kết bỏ qua nó theo dấu (§7).
   - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối (`forced`). Không ai cược cửa đó thì lệnh huỷ lúc đóng.
   - Nút trên trang admin "Tam Hoa" gọi hàm `game.admin_ask_tamhoa_jackpot` (V792). Lý do từ chối: `closed` · `forced` · `standing` · `gate` · `no_pool`.
-  - Hũ mầm 5.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot:Games:602:Enabled` tạo **Tắt**; công tắc game 602 cũng ĐÓNG tới khi
-    gói client X (vá V-TH-1) phát hành.
+  - Hũ mầm 5.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot__Games__602__Enabled: "true"` ở `&portal-env` của
+    `deploy/compose.portal.yml` (lead 27/12/2026).
 
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 602 --gate 2 --by hung --note "thử nổ Thục"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 602
+```
+
+- **Hắc Hồng (610, cổng Hitclub/Go88)**
+  - Nổ theo **chất**. `--gate` là `eid` của client: 5 bích · 6 nhép · 7 rô · 8 cơ. Cửa khác bị từ chối kèm lời.
+  - Lệnh áp cho ván đang nhận cược. Ván đó ra sảnh đồng chất của chất được chọn (`docs/cong/go88/HOP-DONG-HAC-HONG.md` §8.4).
+  - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối. Không ai cược chất đó thì lệnh huỷ lúc đóng.
+  - Hũ mầm 50.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot__Games__610__Enabled: "true"` cùng chỗ (lead 27/12/2026).
+
+```bash
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-pop 610 --gate 5 --by hung --note "thử nổ bích"
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-status 610
 ```
 
 - **Xóc Đĩa 2009 — Hũ Phụng (cổng Hitclub/Go88, chỉ phòng Phụng, room 9)** (`docs/cong/go88/HOP-DONG-XOC-DIA.md` §19)

@@ -64,6 +64,7 @@ using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.BauCua;
 using Games.HacHong;
 using Games.TamHoa;
@@ -310,6 +311,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<PortalGames>().Serves(HacHongGame.GameId)
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), HacHongGame.GameId).On
                     ? provider.GetRequiredService<IHacHongRoundStore>()
+                    : null,
+                // Tam Hoa's the same (docs/cong/go88/HOP-DONG-TAM-HOA.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(TamHoaGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TamHoaGame.GameId).On
+                    ? provider.GetRequiredService<ITamHoaRoundStore>()
                     : null,
                 // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,

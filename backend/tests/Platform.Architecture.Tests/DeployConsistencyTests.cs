@@ -340,13 +340,15 @@ public sealed partial class DeployConsistencyTests
 
     [Theory]
     [InlineData(601)]
+    [InlineData(602)]
+    [InlineData(610)]
     [InlineData(2009)]
     [InlineData(2012)]
     [InlineData(2506)]
     public void The_portals_turn_on_a_table_s_jackpot_for_every_process_alike(int gameId)
     {
         // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18), Bầu Cua 2012's, Bát Môn 601's and Aviator Classic 2506's (the owner,
-        // 2026-12-26): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
+        // 2026-12-26), Tam Hoa 602's and Hắc Hồng 610's (the lead, 2026-12-27): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
         // pop it, the api names it — not in the hosts' map alone: a process that read it off would refuse what another one shows.
         var portal = ReadLines("deploy/compose.portal.yml");
         var opens = portal.IndexOf("x-portal-env: &portal-env");
@@ -355,6 +357,27 @@ public sealed partial class DeployConsistencyTests
         Assert.True(opens >= 0 && ends > opens);
         Assert.Contains($"Jackpot__Games__{gameId}__Enabled: \"true\"", portal.GetRange(opens, ends - opens));
         Assert.Single(portal, l => l.StartsWith($"Jackpot__Games__{gameId}__", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A jackpot decided at its round's close is told by its table, never by the api's public list, which would show the pool back at its seed
+    /// seconds before the result: every jackpot a portal turns on but Tài Xỉu's (told masked there) is one of PublicJackpots' exceptions.
+    /// </summary>
+    [Fact]
+    public void Every_jackpot_a_portal_turns_on_but_tai_xius_is_told_at_its_table_alone()
+    {
+        var on = ReadLines("deploy/compose.portal.yml")
+            .Select(line => Regex.Match(line, @"^Jackpot__Games__(\d+)__Enabled: ""true""$"))
+            .Where(match => match.Success)
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        var alone = Assert.Single(
+            ReadLines("backend/src/Platform.Api/ClientConfig/PublicJackpots.cs"), line => line.Contains("> ToldAtTheTableAlone = ", StringComparison.Ordinal));
+        var told = Regex.Matches(alone, @"\b\d+\b").Select(match => match.Value).ToList();
+
+        Assert.Contains("601", on);
+        Assert.Contains("601", told);
+        Assert.Empty(on.Except(told).Where(gameId => gameId != "100"));
     }
 
     [Fact]
