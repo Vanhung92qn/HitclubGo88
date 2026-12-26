@@ -6,19 +6,19 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Every manifest of tools/faq-images (txmd5.json: Tài Xỉu MD5, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; taixiu.json: Tài Xỉu
-/// 100, docs/cong/go88/HOP-DONG-TAI-XIU.md §6): render.mjs draws each one's images and writes its lock beside them
+/// 100, docs/cong/go88/HOP-DONG-TAI-XIU.md §6; xocdia.json: Xóc Đĩa 2009, docs/cong/go88/HOP-DONG-XOC-DIA.md §20): render.mjs draws each one's images and writes its lock beside them
 /// (backend/src/Platform.Api/Dialects/SimmsJson/Faq/&lt;manifest&gt;.lock.json). Here, for each: every line names a source that exists
 /// and fills only what render.mjs fills, and the images are the ones drawn from the sources as they are now — a line, the template, the
 /// drawer or a font changed without drawing again fails. What each manifest says is pinned by its own class: Tài Xỉu MD5's numbers to the
-/// code (<see cref="TaiXiuMd5RulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
+/// code (<see cref="TaiXiuMd5RulesImageTests"/>), Xóc Đĩa 2009's too (<see cref="XocDiaRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
 /// </summary>
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
-    private static readonly string[] Names = ["taixiu", "txmd5"];
+    private static readonly string[] Names = ["taixiu", "txmd5", "xocdia"];
 
     /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
-    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["taixiu"] = (7, 7), ["txmd5"] = (15, 25) };
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -38,9 +38,10 @@ public sealed partial class FaqImagesTests
             manifests.Select(m => $"{m}.lock.json").Order(StringComparer.Ordinal),
             Directory.EnumerateFiles(FaqImageFiles.Faq, "*.json").Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
-        // Seen: both games' images were there (a folder read wrongly would pass on nothing).
+        // Seen: every game's images were there (a folder read wrongly would pass on nothing).
         Assert.Contains("taixiu-rules-landscape", drawn);
         Assert.Contains("txmd5-rules-landscape", drawn);
+        Assert.Contains("xocdia-hu-landscape", drawn);
     }
 
     [Theory]

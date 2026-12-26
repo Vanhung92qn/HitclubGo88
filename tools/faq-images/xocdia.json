@@ -1,0 +1,343 @@
+{
+  "about": "Xoc Dia 2009 (generation B, both portals): the text of the three pages of its remote FAQ popup (xocDia: 0 the rules, 1 the MD5 check, 2 Hu Phung) and every number in them, the server's own rules. Page 0 has the layout of the client's built-in resources/Help/luatCHoiXocDia.png, which it replaces. render.mjs draws the images from it; Platform.GameHost.Tests XocDiaRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Hitclub's lines). That the jackpot pops only in a round an operator asked for is not told to players (docs/cong/go88/HOP-DONG-XOC-DIA.md §19.1): what the page says, three cells alike the bowl, is so in every round that pops and in no other.",
+  "numbers": {
+    "coins": {
+      "value": 4,
+      "source": "repo:backend/src/Games.XocDia/Coins.cs:7-8"
+    },
+    "gates": {
+      "value": 7,
+      "source": "repo:backend/src/Games.XocDia/Gate.cs:48"
+    },
+    "evenOddBasisPoints": {
+      "value": 19800,
+      "source": "repo:backend/src/Games.XocDia/Paytable.cs:42"
+    },
+    "threeBasisPoints": {
+      "value": 39600,
+      "source": "repo:backend/src/Games.XocDia/Paytable.cs:43"
+    },
+    "doublePairBasisPoints": {
+      "value": 26400,
+      "source": "repo:backend/src/Games.XocDia/Paytable.cs:44"
+    },
+    "fourBasisPoints": {
+      "value": 158400,
+      "source": "repo:backend/src/Games.XocDia/Paytable.cs:45"
+    },
+    "feeBasisPoints": {
+      "value": 100,
+      "source": "repo:backend/src/Games.XocDia/Paytable.cs:8-9"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.XocDia/RoundRules.cs:117-130"
+    },
+    "exampleReturn": {
+      "value": 19800,
+      "source": "repo:backend/src/Games.XocDia/RoundRules.cs:117-130"
+    },
+    "houseStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Platform.Protocol/XocDia/SevenGates/XocDiaSevenGatesWire.cs:60"
+    },
+    "keyLength": {
+      "value": 32,
+      "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:61"
+    },
+    "md5Length": {
+      "value": 32,
+      "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:84-87"
+    },
+    "contributionBasisPoints": {
+      "value": 50,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V803_xocdia_seven_gates_jackpot.sql:49-50"
+    },
+    "seed": {
+      "value": 50000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V803_xocdia_seven_gates_jackpot.sql:49-50"
+    },
+    "cells": {
+      "value": 4,
+      "source": "repo:backend/src/Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs:26"
+    },
+    "popsAt": {
+      "value": 3,
+      "source": "repo:backend/src/Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs:32"
+    },
+    "jackpotExample": {
+      "value": 200000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+    },
+    "gateExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+    },
+    "stakeExample": {
+      "value": 500000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+    },
+    "shareExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+    }
+  },
+  "example": {
+    "about": "An illustration made for these images, never a round of any portal: the key was drawn once with Python's secrets.choice over Commitment.KeyAlphabet less the characters easily misread (I, l, 1, O, 0, o, i, L) (2026-12-26); the test pins rs and md5 to Commitment.",
+    "coins": [
+      0,
+      1,
+      0,
+      0
+    ],
+    "key": "eFZr7ptgXeuuzaWZUeRm7D7a682sQ27Z",
+    "rs": "0-1-0-0|eFZr7ptgXeuuzaWZUeRm7D7a682sQ27Z",
+    "md5": "13392559f8afba7cae96205400005c41",
+    "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:66-87"
+  },
+  "sections": {
+    "intro": {
+      "label": "GIỚI THIỆU",
+      "lines": [
+        {
+          "text": "Trò chơi dùng **${coins} đồng xu**, mỗi đồng một mặt Đỏ, một mặt Trắng.",
+          "source": "repo:backend/src/Games.XocDia/Coins.cs:7-8; client:resources/Help/luatCHoiXocDia.png"
+        },
+        {
+          "text": "Nhà cái xóc ${coins} đồng xu trong bát úp, rồi mở bát xem có bao nhiêu mặt Đỏ, bao nhiêu mặt Trắng.",
+          "source": "client:resources/Help/luatCHoiXocDia.png"
+        },
+        {
+          "text": "Người chơi chọn mức cược, đặt vào một hoặc nhiều cửa trong **${gates} cửa**.",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:48; client:resources/Help/luatCHoiXocDia.png"
+        }
+      ]
+    },
+    "gates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Chẵn**: ra 4 Đỏ, 4 Trắng hoặc 2 Đỏ 2 Trắng. Nhận về **x${evenOddBasisPoints|ratio}** tiền cược.",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:63-69; repo:backend/src/Games.XocDia/Paytable.cs:42-45"
+        },
+        {
+          "text": "**Lẻ**: ra 3 Đỏ 1 Trắng hoặc 3 Trắng 1 Đỏ. Nhận về **x${evenOddBasisPoints|ratio}** tiền cược.",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:63-69; repo:backend/src/Games.XocDia/Paytable.cs:42-45"
+        },
+        {
+          "kind": "cards",
+          "text": "DDDT | __3 Đỏ__ | 3 Đỏ 1 Trắng | **x${threeBasisPoints|ratio}**\nTTTD | __3 Trắng__ | 3 Trắng 1 Đỏ | **x${threeBasisPoints|ratio}**\nDDTT | __Sấp Đôi__ | 2 Đỏ 2 Trắng | **x${doublePairBasisPoints|ratio}**\nDDDD | __4 Đỏ__ | 4 mặt Đỏ | **x${fourBasisPoints|ratio}**\nTTTT | __4 Trắng__ | 4 mặt Trắng | **x${fourBasisPoints|ratio}**",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:63-69; repo:backend/src/Games.XocDia/Paytable.cs:42-45"
+        }
+      ]
+    },
+    "money": {
+      "label": "LUẬT TÍNH TIỀN",
+      "lines": [
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake} vào Chẵn, thắng nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.XocDia/RoundRules.cs:117-130"
+        },
+        {
+          "text": "Tỉ lệ đã tính phí ${feeBasisPoints|percent}%, khi trả không trừ thêm.",
+          "source": "repo:backend/src/Games.XocDia/Paytable.cs:8-9"
+        },
+        {
+          "text": "Mỗi lần đặt ít nhất bằng mức cược của bàn; phòng Long, Hổ, Sư, Phụng từ **${houseStake}**. Không giới hạn mức tối đa.",
+          "source": "repo:backend/src/Platform.GameHost/Games/XocDia/SevenGates/XocDiaSevenGatesOptions.cs:111,121; repo:backend/src/Games.XocDia/BetAdmission.cs:48-49,133-135"
+        },
+        {
+          "text": "Số ghi trên ô cửa chỉ là nhãn; tiền trả theo bảng trên.",
+          "source": "client:resources/Help/luatCHoiXocDia.png"
+        }
+      ]
+    },
+    "check": {
+      "label": "CÁCH KIỂM TRA",
+      "lines": [
+        {
+          "text": "Ba phòng **Hổ, Sư, Phụng** hiện **chuỗi MD5** của kết quả ngay đầu ván, trước khi nhận cược.",
+          "source": "repo:backend/src/Platform.GameHost/Games/XocDia/SevenGates/XocDiaSevenGatesOptions.cs:125; repo:backend/src/Games.XocDia/RoundDraw.cs:49-52"
+        },
+        {
+          "text": "Trong ván: bấm vào chuỗi đó để sao chép **chuỗi MD5**.",
+          "source": "client:T774/XocDiaController.ts:1614-1625"
+        },
+        {
+          "text": "Mở bát xong: bấm lần nữa để sao chép **chuỗi kết quả**.",
+          "source": "client:T774/XocDiaController.ts:1614-1625"
+        },
+        {
+          "text": "Chuỗi kết quả có dạng **xu-xu-xu-xu|khoá**: ${coins} số là ${coins} đồng xu, **0** là Đỏ, **1** là Trắng; khoá là ${keyLength} ký tự ngẫu nhiên.",
+          "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:49-54,66-77"
+        },
+        {
+          "text": "Dán chuỗi kết quả vào một công cụ tính MD5 bất kỳ, rồi so với chuỗi MD5 đã chép (${md5Length} ký tự, chữ thường).",
+          "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:84-87"
+        }
+      ]
+    },
+    "verdict": {
+      "label": "KẾT LUẬN",
+      "lines": [
+        {
+          "text": "**Khớp**: kết quả đã cố định từ lúc công bố chuỗi MD5.",
+          "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:49-52"
+        },
+        {
+          "text": "**Không khớp**: kết quả ván đó đã đổi sau khi công bố.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/XocDia/XocDiaRoundStore.cs:604"
+        }
+      ]
+    },
+    "example": {
+      "label": "VÍ DỤ MINH HOẠ",
+      "lines": [
+        {
+          "text": "Chuỗi kết quả (3 Đỏ 1 Trắng):\n**${rs}**",
+          "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:66-77"
+        },
+        {
+          "text": "Chuỗi MD5:\n**${md5}**",
+          "source": "repo:backend/src/Games.XocDia/RoundDraw.cs:84-87"
+        },
+        {
+          "text": "Một chuỗi dựng để minh hoạ, không phải ván thật.",
+          "source": "repo:tools/faq-images/xocdia.json:1"
+        }
+      ]
+    },
+    "pool": {
+      "label": "HŨ PHỤNG",
+      "lines": [
+        {
+          "text": "Hũ chỉ có ở phòng **Phụng**. Mỗi ván, **${contributionBasisPoints|percent}%** tiền cược của phòng cộng vào hũ. Nổ xong, hũ bắt đầu lại từ **${seed}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V803_xocdia_seven_gates_jackpot.sql:49-50; repo:backend/src/Platform.Infrastructure/Games/XocDia/SevenGates/XocDiaSevenGatesJackpot.cs:16"
+        }
+      ]
+    },
+    "pops": {
+      "label": "KHI NÀO NỔ HŨ",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "Dưới bát có **${cells} ô hũ**, quay cùng lúc mở bát. Từ **${popsAt} ô** giống kết quả của bát trở lên thì nổ hũ, ở cửa của kết quả đó:",
+          "source": "repo:backend/src/Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs:14-22,26-32"
+        },
+        {
+          "kind": "cards",
+          "text": "DDDD | __4 Đỏ__\nDDDT | __3 Đỏ__\nDDTT | __Sấp Đôi__\nTTTD | __3 Trắng__\nTTTT | __4 Trắng__",
+          "source": "repo:backend/src/Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs:53-60"
+        },
+        {
+          "text": "Cửa **Chẵn** và **Lẻ** không có hũ.",
+          "source": "repo:backend/src/Games.XocDia/SevenGates/XocDiaSevenGatesSlot.cs:52-60"
+        }
+      ]
+    },
+    "share": {
+      "label": "AI ĐƯỢC CHIA",
+      "lines": [
+        {
+          "text": "Mọi người đang cược ở cửa nổ được chia theo tiền cược, cộng thêm ngoài tiền thắng của cửa.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+        },
+        {
+          "kind": "centre",
+          "text": "Ví dụ: hũ ${jackpotExample}, cửa nổ có ${gateExample}, bạn cược ${stakeExample} thì được chia **${shareExample}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:107"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "xocdia-rules-landscape",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 21,
+      "lineHeight": 1.25,
+      "lineGap": 5,
+      "labelGap": 5,
+      "sectionGap": 9,
+      "zones": [
+        {
+          "x": 56,
+          "y": 4,
+          "width": 1088,
+          "height": 512,
+          "sections": [
+            "intro",
+            "gates",
+            "money"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote, page 0 (the room's \"?\": GameConfigManager.gameIdFAQRemote): view 1230x530, the image RAW and centred, not scrolled, the arrows beside it and the page numbers under it (popup y -303, the view ends at -289) — the size of MD5's check image, measured whole in that popup (txmd5.json). No portrait image: the game is played in landscape alone, and fetchImg takes URLs when URLsPortrait is empty"
+    },
+    {
+      "name": "xocdia-md5-landscape",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 24,
+      "lineHeight": 1.32,
+      "lineGap": 13,
+      "labelGap": 11,
+      "sectionGap": 26,
+      "zones": [
+        {
+          "x": 56,
+          "y": 10,
+          "width": 560,
+          "height": 500,
+          "sections": [
+            "check"
+          ]
+        },
+        {
+          "x": 648,
+          "y": 10,
+          "width": 510,
+          "height": 500,
+          "sections": [
+            "verdict",
+            "example"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote, page 1 (XocDiaController.onClickHelpMd5): as page 0"
+    },
+    {
+      "name": "xocdia-hu-landscape",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 22,
+      "lineHeight": 1.3,
+      "lineGap": 9,
+      "labelGap": 7,
+      "sectionGap": 16,
+      "zones": [
+        {
+          "x": 56,
+          "y": 8,
+          "width": 1088,
+          "height": 504,
+          "sections": [
+            "pool",
+            "pops",
+            "share"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote, page 2 (XocDiaController.onClickHelpHu, PopupBauCuaLSHu's rules button): as page 0"
+    }
+  ]
+}

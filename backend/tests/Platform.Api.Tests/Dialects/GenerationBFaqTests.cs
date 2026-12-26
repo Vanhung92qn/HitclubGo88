@@ -8,7 +8,7 @@ namespace Platform.Api.Tests.Dialects;
 
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, part 1, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules,
-/// docs/cong/go88/HOP-DONG-TAI-XIU.md §6): on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
+/// docs/cong/go88/HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, docs/cong/go88/HOP-DONG-XOC-DIA.md §20): on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
 /// alone, GET alone; on Sunwin's, none. Nothing points the client at them yet: GenerationBRestTests pins popupFAQRemoteConfig to <c>{}</c>
 /// on every profile while <see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/> is false; what it will send once true is pinned here.
 /// </summary>
@@ -38,8 +38,8 @@ public sealed class GenerationBFaqTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the six images were there to serve, MD5's four and Tài Xỉu 100's two (a folder read wrongly would pass on nothing).
-        Assert.Equal(6, images.Count);
+        // Seen: the nine images were there to serve, MD5's four, Tài Xỉu 100's two and Xóc Đĩa's three (a folder read wrongly would pass on nothing).
+        Assert.Equal(9, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
         Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
@@ -79,7 +79,7 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(6, images.Count);
+        Assert.Equal(9, images.Count);
     }
 
     [Theory]
@@ -108,25 +108,30 @@ public sealed class GenerationBFaqTests
         var keyOf = ImageKeys();
         var pointedAt = new List<string>();
 
-        // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then the three help buttons, in the client's keys.
-        Assert.Equal(["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck"], config.Select(p => p.Key));
+        // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then the four help buttons, in the client's keys.
+        Assert.Equal(["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "xocDia"], config.Select(p => p.Key));
         Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
-        foreach (var (key, landscapePrefab, portraitPrefab) in new[]
+        foreach (var (key, landscapePrefab, portraitPrefab, pages, portraits) in new[]
         {
-            ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
-            ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait"),
-            ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
+            ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 1),
+            ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait", 1, 1),
+            ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 1),
+            // Three pages to turn, their numbers shown; no portrait image (the client falls back to URLs on an empty list).
+            ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 3, 0),
         })
         {
             var entry = config[key]!.AsObject();
+            var landscape = entry["URLs"]!.AsArray().Select(name => name!.GetValue<string>()).ToList();
+            var portrait = entry["URLsPortrait"]!.AsArray().Select(name => name!.GetValue<string>()).ToList();
+            Assert.Equal((pages, portraits), (landscape.Count, portrait.Count));
             // All twelve fields of the client's own class, in its order (T616/PopupFAQRemote.ts:14-25): it takes the entry whole.
             Assert.Equal(
-                "{\"URLs\":[\"" + entry["URLs"]![0] + "\"],\"URLsPortrait\":[\"" + entry["URLsPortrait"]![0] + "\"],"
-                    + $"\"path\":\"{landscapePrefab}\",\"pathPortrait\":\"{portraitPrefab}\",\"isShowPage\":false,\"isChangeTitleContent\":false,"
+                "{\"URLs\":" + entry["URLs"]!.ToJsonString() + ",\"URLsPortrait\":" + entry["URLsPortrait"]!.ToJsonString() + ","
+                    + $"\"path\":\"{landscapePrefab}\",\"pathPortrait\":\"{portraitPrefab}\",\"isShowPage\":{(pages > 1 ? "true" : "false")},\"isChangeTitleContent\":false,"
                     + "\"titleContent\":\"\",\"isScrollView\":false,\"isScrollViewPortrait\":false,\"isStackImages\":false,"
                     + "\"openLinksAction\":null,\"openLinksActionPortrait\":null}",
                 entry.ToJsonString());
-            foreach (var served in new[] { entry["URLs"]![0]!.GetValue<string>(), entry["URLsPortrait"]![0]!.GetValue<string>() })
+            foreach (var served in landscape.Concat(portrait))
             {
                 // Served, and drawn for this very key (each manifest's image names the key it is for).
                 using var response = await client.GetAsync(new Uri("/faq/" + served, UriKind.Relative), Ct);
@@ -135,6 +140,11 @@ public sealed class GenerationBFaqTests
                 pointedAt.Add(served);
             }
         }
+
+        // The pages the client asks for by index (XocDiaController.ts:1700, 1709): 1 the MD5 check, 2 the jackpot.
+        Assert.Equal(
+            ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"],
+            config["xocDia"]!["URLs"]!.AsArray().Select(name => name!.GetValue<string>()[..^"-00000000.png".Length]));
 
         // Every image is pointed at, once: none drawn for nothing.
         Assert.Equal(Images().Keys.Order(StringComparer.Ordinal), pointedAt.Order(StringComparer.Ordinal));

@@ -7,7 +7,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules, docs/cong/go88/
-/// HOP-DONG-TAI-XIU.md §6). The client's PopupFAQRemote loads
+/// HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, HOP-DONG-XOC-DIA.md §20). The client's PopupFAQRemote loads
 /// <c>popupFAQRemoteConfig.url + URLs[i]</c> as an image (T616/PopupFAQRemote.ts fetchImg: Go88 :142-153, Hitclub :151-162).
 /// <list type="bullet">
 /// <item>Served: <c>GET /faq/&lt;image&gt;-&lt;sha8&gt;.png</c>, the image one of those tools/faq-images draws (Faq/*.png, embedded),
@@ -58,20 +58,25 @@ internal static class SimmsJsonFaq
     /// <summary>
     /// Each help button's entry: the key the client asks with, the prefab it opens in landscape and in portrait
     /// (CommonPrefabsManager.showPopupFAQRemote: <c>path</c>, <c>pathPortrait</c> in portrait, Hitclub T642 :2131-2142, Go88 T641 :1983-1994),
-    /// and the image each shows, as tools/faq-images names it (each manifest's <c>key</c> says the same).
+    /// and the images each shows, page after page, as tools/faq-images names them (each manifest's <c>key</c> says the same). No portrait
+    /// image: fetchImg takes <c>URLs</c> when <c>URLsPortrait</c> is empty (T616/PopupFAQRemote.ts fetchImg, both clients).
     /// <list type="bullet">
     /// <item><c>taixiuBalance</c>: Tài Xỉu 100's "?" (TXController.ts:516, both clients), in the popup the client opens with no path of
     /// its own; its images are the size of MD5's check image, measured whole in that popup (HOP-DONG-TAI-XIU-MD5.md §11 item 3).</item>
     /// <item><c>taiXiuMD5</c>: Tài Xỉu MD5's rules (TaiXiuMd5Controller.ts:550-552), in MD5's own popups, measured on 15/12.</item>
     /// <item><c>taiXiuMD5GuideCheck</c>: the button drawn in MD5's rules, the FAQ button and Thống kê phiên's help
     /// (TaiXiuMd5Controller.ts:1803-1805, TKPTXMD5.ts:400, TaiXiuMD5FAQ.ts:17).</item>
+    /// <item><c>xocDia</c>: Xóc Đĩa 2009's three pages, which the client opens by their index: 0 the rules (the room's "?",
+    /// GameConfigManager.ts:318), 1 the MD5 check (XocDiaController.ts:1700), 2 "Hũ Phụng" (:1709; PopupBauCuaLSHu.ts:136). The game is
+    /// played in landscape alone.</item>
     /// </list>
     /// </summary>
-    private static readonly (string Key, string Path, string PathPortrait, string Landscape, string Portrait)[] Entries =
+    private static readonly (string Key, string Path, string PathPortrait, string[] Landscape, string[] Portrait)[] Entries =
     [
-        ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "taixiu-rules-landscape", "taixiu-rules-portrait"),
-        ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait", "txmd5-rules-landscape", "txmd5-rules-portrait"),
-        ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "txmd5-check-landscape", "txmd5-check-portrait"),
+        ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["taixiu-rules-landscape"], ["taixiu-rules-portrait"]),
+        ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait", ["txmd5-rules-landscape"], ["txmd5-rules-portrait"]),
+        ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["txmd5-check-landscape"], ["txmd5-check-portrait"]),
+        ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"], []),
     ];
 
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>
@@ -84,8 +89,8 @@ internal static class SimmsJsonFaq
     /// <c>{}</c>, or, once the releases load remote images, <c>url</c> (the images' folder, on the portal's origin: fetchImg loads
     /// <c>url + URLs[i]</c>) and one entry per help button (<see cref="Entries"/>). The client takes an entry whole, with no defaults merged
     /// (a missing <c>URLsPortrait</c> is a TypeError in portrait), so each has all twelve fields of its own class, in that class's order
-    /// (T616/PopupFAQRemote.ts:14-25), the values MD5's measuring run gave (15/12): one image per orientation, no pages, no scrolling, the
-    /// prefab's own title, nothing clickable but what the prefab has.
+    /// (T616/PopupFAQRemote.ts:14-25), the values MD5's measuring run gave (15/12): no scrolling, the prefab's own title, nothing clickable but
+    /// what the prefab has; the page numbers where there are pages to turn.
     /// </summary>
     internal static JsonObject ProfileEntry(PublicOrigin origin, bool releaseLoadsRemoteImages)
     {
@@ -100,11 +105,11 @@ internal static class SimmsJsonFaq
         {
             config[entry.Key] = new JsonObject
             {
-                ["URLs"] = new JsonArray(ServedNameOf(entry.Landscape)),
-                ["URLsPortrait"] = new JsonArray(ServedNameOf(entry.Portrait)),
+                ["URLs"] = ServedNamesOf(entry.Landscape),
+                ["URLsPortrait"] = ServedNamesOf(entry.Portrait),
                 ["path"] = entry.Path,
                 ["pathPortrait"] = entry.PathPortrait,
-                ["isShowPage"] = false,
+                ["isShowPage"] = entry.Landscape.Length > 1,
                 ["isChangeTitleContent"] = false,
                 ["titleContent"] = string.Empty,
                 ["isScrollView"] = false,
@@ -117,6 +122,8 @@ internal static class SimmsJsonFaq
 
         return config;
     }
+
+    private static JsonArray ServedNamesOf(string[] images) => new([.. images.Select(image => (JsonNode)ServedNameOf(image))]);
 
     /// <summary>An image's served name by the name tools/faq-images gave it; none embedded is an error, never a name that 404s.</summary>
     private static string ServedNameOf(string image) =>

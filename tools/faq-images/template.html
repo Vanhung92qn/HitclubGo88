@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-  The page render.mjs draws one remote FAQ image from (Tai Xiu MD5's, Tai Xiu 100's): its size, its zones (each a box of sections), and,
+  The page render.mjs draws one remote FAQ image from (Tai Xiu MD5's, Tai Xiu 100's, Xoc Dia 2009's): its size, its zones (each a box of sections), and,
   for MD5's rules, the button drawn under the client's own clickable btnGuideMd5. Only the text: the popup's frame and its title come from
   the client's prefab, so the page is transparent and the panel behind it shows through. The look is the operator's own popup of Tai Xiu
   100 (the owner's screenshot of 2026-12-26): pale gold headings, gold dots, white text, its key words gold, the condition line orange.
@@ -41,6 +41,16 @@ body {
 .fraction span { display: block; padding: 0 0.55em; }
 .fraction span:first-child { padding-bottom: 0.18em; border-bottom: 1px solid #ffffff; }
 .fraction span:last-child { padding-top: 0.12em; }
+.cards { display: flex; gap: 12px; }
+.card {
+  flex: 1; padding: 0.4em 0.3em 0.35em; text-align: center; line-height: 1.24;
+  border: 1.5px solid #c9963a; border-radius: 9px; background: linear-gradient(#143a2a, #0b2018);
+}
+.card div:nth-child(3) { font-size: 0.8em; color: #c9d3cd; }
+.coins { display: flex; justify-content: center; gap: 0.22em; margin-bottom: 0.22em; }
+.coins i { width: 0.9em; height: 0.9em; border-radius: 50%; }
+.coins .red { background: radial-gradient(circle at 35% 30%, #ff8a7a, #e0211b 45%, #a30f0c); }
+.coins .white { background: radial-gradient(circle at 35% 30%, #ffffff, #f1f1ee 50%, #c4c4bd); }
 b { font-weight: 700; color: #ffb124; }
 strong { font-weight: 700; color: #ffffff; }
 .example b { color: #ffe7a3; font-size: 0.86em; white-space: nowrap; }
