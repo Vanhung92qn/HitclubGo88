@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -33,6 +33,7 @@
     <ProjectReference Include="..\Games.Volta\Games.Volta.csproj" />
     <ProjectReference Include="..\Games.BatMon\Games.BatMon.csproj" />
     <ProjectReference Include="..\Games.TamHoa\Games.TamHoa.csproj" />
+    <ProjectReference Include="..\Games.DaoVang\Games.DaoVang.csproj" />
   </ItemGroup>
 
   <ItemGroup>

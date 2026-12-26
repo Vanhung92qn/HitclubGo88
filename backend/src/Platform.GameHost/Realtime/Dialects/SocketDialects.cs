@@ -1,4 +1,4 @@
-using Games.Aviator.Classic;
+﻿using Games.Aviator.Classic;
 using Games.Lieng;
 using Games.SamLoc;
 using Games.TienLen;
@@ -63,7 +63,9 @@ using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Games.TamHoa;
 using Platform.GameHost.Games.TamHoa;
+using Platform.GameHost.Games.DaoVang;
 using Games.Aviator;
+using Games.DaoVang;
 using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -107,6 +109,7 @@ internal static class SocketDialects
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
+                DaoVangGame.GameId => services.AddDaoVang(),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -332,7 +335,8 @@ internal static class SocketDialects
                 provider.GetService<KenoTwentyOfEightyChat>(),
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
-                provider.GetService<LoDeMd5Chat>()))
+                provider.GetService<LoDeMd5Chat>(),
+                provider.GetService<DaoVangCommands>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

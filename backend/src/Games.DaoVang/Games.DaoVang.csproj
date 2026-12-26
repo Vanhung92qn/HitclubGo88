@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Đào Vàng's rules (a mines board of 20 rocks; the Hitclub and Go88 clients' vgmn_230, scene DaoVang, gid 230 on the
+       wire, canonical 607), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is
+       injected; money draws use RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests.
+       Wire contract: docs/cong/go88/HOP-DONG-DAO-VANG.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

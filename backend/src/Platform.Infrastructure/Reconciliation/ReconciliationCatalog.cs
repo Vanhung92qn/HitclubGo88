@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -32,6 +32,7 @@ public static class ReconciliationCatalog
         new KenoTwentyOfEightyReconciliation(),
         new BatMonReconciliation(),
         new TamHoaReconciliation(),
+        new DaoVangReconciliation(),
         new LiveReconciliation(),
         new LiveTipsReconciliation(),
         new LiveJackpotReconciliation(),

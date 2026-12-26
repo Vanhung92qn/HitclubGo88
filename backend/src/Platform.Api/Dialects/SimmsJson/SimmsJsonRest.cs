@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Platform.Api.Identity;
@@ -93,6 +93,7 @@ internal static partial class SimmsJsonRest
         AddBatMonHistory(builder.Services);
         AddTamHoaHistory(builder.Services);
         AddAviatorClassicHistory(builder.Services);
+        AddDaoVangHistory(builder.Services);
         AddInbox(builder.Services);
         AddQuests(builder.Services);
         builder.Services.AddLiveTokenVault();

@@ -1,4 +1,4 @@
-namespace Platform.Core.Ledger;
+﻿namespace Platform.Core.Ledger;
 
 /// <summary>Identifier of a row in <c>ledger.account</c>.</summary>
 public readonly record struct AccountId(long Value)
@@ -87,6 +87,8 @@ public enum AccountKind : short
     BatMonRoundEscrow = 77,
     /// <summary>A Tam Hoa round's escrow (gid 602, a family of its own: the Hitclub and Go88 vgmn_89): owned by its <c>game.tamhoa_round.id</c> (V790). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
     TamHoaRoundEscrow = 78,
+    /// <summary>A Đào Vàng session's escrow (gid 607, a family of its own: the Hitclub and Go88 vgmn_230): owned by its <c>game.daovang_session.id</c> (V880). Holds the session's stake while the player is breaking rocks, until the player takes the money, hits a bomb or the session is auto-taken (the lead, 2026-12-27).</summary>
+    DaoVangSessionEscrow = 79,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -306,6 +308,12 @@ public static class LedgerReferenceKind
     /// A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short PromoBudgetMove = 42;
+
+    /// <summary>
+    /// A Đào Vàng session (<c>game.daovang_session.id</c>, V880): its opening (the stake into escrow) and its ending — the money taken, the
+    /// bomb, or the auto-take (the lead, 2026-12-27). One reference for the whole session: breaking a rock moves no money.
+    /// </summary>
+    public const short DaoVangSession = 47;
 }
 
 public static class MoneyLimits

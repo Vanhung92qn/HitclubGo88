@@ -1,4 +1,4 @@
-using Platform.Infrastructure.Outbox;
+﻿using Platform.Infrastructure.Outbox;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -647,6 +647,23 @@ public readonly record struct ReconciliationCheck
     /// returns are the result's.
     /// </summary>
     public static readonly ReconciliationCheck TamHoaRoundGotWhatItsResultSays = new(nameof(TamHoaRoundGotWhatItsResultSays));
+
+    // Đào Vàng (docs/cong/go88/HOP-DONG-DAO-VANG.md §8): one player's session, its own escrow, no round and no table.
+
+    /// <summary>An open Đào Vàng session's escrow holds exactly its stake: the money is there the whole time the board is being broken.</summary>
+    public static readonly ReconciliationCheck DaoVangOpenEscrowHoldsTheStake = new(nameof(DaoVangOpenEscrowHoldsTheStake));
+
+    /// <summary>A Đào Vàng session that was taken or blown has emptied its escrow.</summary>
+    public static readonly ReconciliationCheck DaoVangEndedEscrowIsEmpty = new(nameof(DaoVangEndedEscrowIsEmpty));
+
+    /// <summary>The ledger moved each Đào Vàng player as the session says: the stake out, and what a session taken paid back in.</summary>
+    public static readonly ReconciliationCheck DaoVangMainMovedAsTheSessionSays = new(nameof(DaoVangMainMovedAsTheSessionSays));
+
+    /// <summary>What a Đào Vàng session holds is its stake at the factor of the gold it broke, from the one paytable the player was shown.</summary>
+    public static readonly ReconciliationCheck DaoVangHeldIsTheTablesFactor = new(nameof(DaoVangHeldIsTheTablesFactor));
+
+    /// <summary>A Đào Vàng session whose clock ran out is taken within seconds, from any host: one this late means no host is sweeping.</summary>
+    public static readonly ReconciliationCheck DaoVangNoSessionIsLeftBehind = new(nameof(DaoVangNoSessionIsLeftBehind), isOperational: true);
 
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));

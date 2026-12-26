@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Games.Aviator.Classic;
 using Games.Slots;
@@ -19,6 +19,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.DaoVang;
 using Platform.Infrastructure.Lobby;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -122,6 +123,8 @@ internal static partial class SimmsJsonRest
             // Aviator Classic is 221 to its client and runs as 2506: a row a bet of a round that ended (SimmsJsonRest.AviatorClassicHistory.cs).
             AviatorClassicHistory => await AviatorClassicBetsAsync(
                 services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), session.PlayerId, skip, take, ct),
+            // Đào Vàng is 230 to its client and runs as 607: a row a session that ended (SimmsJsonRest.DaoVangHistory.cs).
+            DaoVangHistory => await DaoVangBetsAsync(services.GetRequiredService<DaoVangHistoryStore>(), session.PlayerId, skip, take, ct),
             // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
             var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
             // The account popup's all-games tab: no game_id, no prefix (SlotLSCView.ts:62-68; ticket C, C2a, SimmsJsonRest.AllGamesHistory.cs).
