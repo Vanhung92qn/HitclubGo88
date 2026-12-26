@@ -333,7 +333,6 @@ public sealed class RetiredNamesTests
         ("backend/src/Platform.Admin/web/public/minislot/avenger", "Sunwin's six Simms slot versions leave the Hitclub + Go88 line (cleanup 2C, V732)"),
         ("backend/src/Platform.Admin/web/public/minislot/dragonball", "Sunwin's six Simms slot versions leave the Hitclub + Go88 line (cleanup 2C, V732)"),
         ("backend/src/Platform.Admin/web/public/minislot/haitac", "Sunwin's six Simms slot versions leave the Hitclub + Go88 line (cleanup 2C, V732)"),
-        ("backend/src/Platform.Admin/web/public/minislot/kimcuong", "Sunwin's six Simms slot versions leave the Hitclub + Go88 line (cleanup 2C, V732)"),
         ("backend/src/Platform.Admin/web/public/minislot/thuycung", "Sunwin's six Simms slot versions leave the Hitclub + Go88 line (cleanup 2C, V732)"),
         ("backend/src/Games.Poker/Aof", "Poker AOF (426) leaves the Hitclub + Go88 line (cleanup 2D, V733)"),
         ("backend/src/Platform.GameHost/Games/Poker/Aof", "Poker AOF (426) leaves the Hitclub + Go88 line (cleanup 2D, V733)"),

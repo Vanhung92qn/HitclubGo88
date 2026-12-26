@@ -19,7 +19,7 @@ public sealed class RankingRacersMigrationTests(PostgresFixture fixture)
     /// <summary>The migration right before V995: the versions are seeded there.</summary>
     private const string JustBeforeV995 = "20261227220000_AviatorClassicBotSettings";
 
-    private const string V995 = "20261227230000_RankingRacers";
+    private const string V995 = "20261227230000_CrowdRankingRacers";
 
     private const string Script = "V995_ranking_racers.sql";
 
