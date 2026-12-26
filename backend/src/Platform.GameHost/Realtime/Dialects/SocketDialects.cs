@@ -7,6 +7,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
+using Platform.GameHost.Games.Slots.MeoTaiLoc;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.TayDuKy;
 using Platform.GameHost.Games.Slots.ThanTai.WildPops;
@@ -128,14 +129,14 @@ internal static class SocketDialects
     /// under the client's 202; each spin tells its id.
     /// </summary>
     /// <remarks>
-    /// Its big slots (docs/cong/go88/HOP-DONG-SLOT-LON.md): Thần Tài WildPops — 2204 — under the client's 204, and Tây Du Ký — 606 — under
-    /// the client's 218. Bóng Đá (205) and Mèo Tài Lộc (224) have no wire yet: their scenes open and spin, and each reads a refusal
-    /// <c>{cmd, gid, mgs}</c> as Thần Tài's does (T679/SFController.ts:347-354, T676/SlotCandyController.ts:568-576 of Go88; Hitclub's the
-    /// same), so a spin of one is told the game is paused.
+    /// Its big slots (docs/cong/go88/HOP-DONG-SLOT-LON.md): Thần Tài WildPops — 2204 — under the client's 204, Tây Du Ký — 606 — under the
+    /// client's 218, and Mèo Tài Lộc — 605 — under the client's 224 (§6), which pays by count and tumbles. Bóng Đá (205) has no wire yet:
+    /// its scene opens and spins, and reads a refusal <c>{cmd, gid, mgs}</c> as Thần Tài's does (T679/SFController.ts:347-354 of Go88;
+    /// Hitclub's the same), so a spin of it is told the game is paused.
     /// </remarks>
     internal static SlotWireTable SimmsJsonSlots { get; } = new(
-        [new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire(), new ThanTaiWildPopsWire(), new TayDuKyWire()],
-        unwired: [205, 224]);
+        [new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire(), new ThanTaiWildPopsWire(), new TayDuKyWire(), new MeoTaiLocWire()],
+        unwired: [205]);
 
     /// <summary>Sunwin's card games, each under its own id, drawn as they always were (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.2, §3.6).</summary>
     internal static TableWireTable SunwinTables { get; } = new(

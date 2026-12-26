@@ -13,17 +13,18 @@ namespace Platform.GameHost.Tests.Slots;
 /// <summary>
 /// The versions each wire serves, under the gid its client names them by (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1): Sunwin's
 /// serves Mini Poker alone, by its canonical id; the generation-B wire names Kim Cương AnyTwo, 2202, by 202, Thần Tài WildPops, 2204, by
-/// 204 and Tây Du Ký, 606, by 218 — all both ways — and serves no game its client does not play. The generation-B games it has no wire
-/// for yet are paused, not served (docs/cong/go88/HOP-DONG-SLOT-LON.md §2). Two wires under one gid, or for one game, are refused at once.
+/// 204, Tây Du Ký, 606, by 218 and Mèo Tài Lộc, 605, by 224 — all of them both ways — and serves no game its client does not play. The
+/// generation-B games it has no wire for yet are paused, not served (docs/cong/go88/HOP-DONG-SLOT-LON.md §2). Two wires under one gid, or
+/// for one game, are refused at once.
 /// </summary>
 public sealed class SlotWireTableTests
 {
     [Fact]
-    public void The_generation_b_wire_names_kim_cuong_any_two_202_than_tai_wild_pops_204_and_tay_du_ky_218_both_ways_and_mini_poker_as_it_is()
+    public void The_generation_b_wire_names_kim_cuong_202_than_tai_204_tay_du_ky_218_and_meo_tai_loc_224_both_ways_and_mini_poker_as_it_is()
     {
         var table = SocketDialects.SimmsJsonSlots;
 
-        Assert.Equal("199,202,204,218", string.Join(',', table.All.Select(wire => wire.ClientGameId).Order()));
+        Assert.Equal("199,202,204,218,224", string.Join(',', table.All.Select(wire => wire.ClientGameId).Order()));
         Assert.Equal(SlotMachines.KimCuongAnyTwoGid, table.Of(202)!.Machine.GameId);
         Assert.Equal(SlotMachines.KimCuongAnyTwoGid, table.CanonicalOf(202));
         Assert.Equal(202, table.ClientOf(SlotMachines.KimCuongAnyTwoGid));
@@ -37,6 +38,12 @@ public sealed class SlotWireTableTests
         Assert.Equal(SlotMachines.TayDuKyGid, table.CanonicalOf(218));
         Assert.Equal(218, table.ClientOf(SlotMachines.TayDuKyGid));
         Assert.Null(table.Of(SlotMachines.TayDuKyGid));
+
+        // Mèo Tài Lộc is 224 to this client and runs as 605; Sunwin's wire serves no such game (§6).
+        Assert.Equal(SlotMachines.MeoTaiLocGid, table.Of(224)!.Machine.GameId);
+        Assert.Equal(SlotMachines.MeoTaiLocGid, table.CanonicalOf(224));
+        Assert.Equal(224, table.ClientOf(SlotMachines.MeoTaiLocGid));
+        Assert.Null(table.Of(SlotMachines.MeoTaiLocGid));
         Assert.Equal(MiniPokerMachine.Gid, table.CanonicalOf(MiniPokerMachine.Gid));
         Assert.Equal(MiniPokerMachine.Gid, table.ClientOf(MiniPokerMachine.Gid));
 
@@ -50,17 +57,18 @@ public sealed class SlotWireTableTests
     }
 
     [Fact]
-    public void The_generation_b_wire_pauses_bong_da_and_meo_tai_loc_and_serves_neither()
+    public void The_generation_b_wire_pauses_bong_da_alone_and_serves_it_not()
     {
         var table = SocketDialects.SimmsJsonSlots;
 
-        foreach (var gid in new[] { 205, 224 })
+        foreach (var gid in new[] { 205 })
         {
             Assert.True(table.IsUnwired(gid));
             Assert.Null(table.Of(gid));
         }
 
         Assert.False(table.IsUnwired(204));
+        Assert.False(table.IsUnwired(224));
         Assert.False(table.IsUnwired(219));
 
         // 218 is served now: it is no longer paused.
@@ -79,6 +87,8 @@ public sealed class SlotWireTableTests
         Assert.Null(table.Serving(SlotMachines.KimCuongAnyTwoGid));
         Assert.Null(table.Serving(SlotMachines.ThanTaiWildPopsGid));
         Assert.Null(table.Serving(SlotMachines.TayDuKyGid));
+        Assert.Null(table.Of(224));
+        Assert.Null(table.Serving(SlotMachines.MeoTaiLocGid));
         Assert.Equal(SlotMachines.KimCuongAnyTwoGid, table.ClientOf(SlotMachines.KimCuongAnyTwoGid));
 
         // It pauses nothing.
