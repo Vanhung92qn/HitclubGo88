@@ -12,6 +12,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Đào Vàng 607 chơi được từ ô sảnh ở hai cổng (chat 33 đợt 4, gói 1)
+
+- **Việc**: ô `vgmn_230` của hai sảnh mở cảnh `DaoVang` nhưng chưa có server. Giờ có: 20 hòn đá, người chơi chọn 1–15 bom, đập từng hòn
+  rồi NHẬN, hoặc một lượt tự động chạy sẵn một nhóm ô. Luật thuần `Games.DaoVang` (`Board.cs`, `Paytable.cs`, `SessionRules.cs`,
+  `BetAdmission.cs`); phiên ở `Platform.Infrastructure/Games/DaoVang/DaoVangSessionStore.cs`; dây ở
+  `Platform.GameHost/Games/DaoVang/` (`MiniGame` / `goalMachinePlugin`, lệnh 1501 · 1502 · 1503); hợp đồng dây:
+  [`cong/go88/HOP-DONG-DAO-VANG.md`](cong/go88/HOP-DONG-DAO-VANG.md).
+- **Tiền (V880)**: phiên LÀ dòng DB (`game.daovang_session`). Ký quỹ (loại 79, tham chiếu 47) giữ **đúng** tiền cược suốt lúc phiên mở;
+  đập trúng vàng **không** đi tiền, nên ván 19 hòn tốn hai giao dịch sổ cái chứ không phải hai mươi. Lượt mở-và-kết-thúc trong một nhịp
+  (tự động, hoặc hòn đầu là bom) là MỘT giao dịch: hai bút toán ký quỹ triệt tiêu nhau. Mọi nước đi là `UPDATE` có điều kiện trên đúng
+  số hòn đã đập, đếm 1 dòng, cùng giao dịch với tiền (luật 18). Trigger của bảng chỉ khẳng định bất biến: một hòn không đập hai lần, bom
+  là hòn cuối, phiên đã kết thúc không đổi nữa. Năm phép đối soát đã vào `ReconciliationCatalog`.
+- **Bảng trả**: `hệ số = 97 % × C(20,k) / C(20−m,k)`, cắt xuống phần trăm nguyên. Tính MỘT lần (`Paytable.Rows`): `al` của 1502 gửi đi và
+  tiền trả ra đọc cùng một bảng — chủ thấy số nào thì được trả số đó. Cao nhất ×179.213,32 (10 bom, dọn 10 hòn vàng).
+- **Hết giờ 30 phút**: `DaoVangSweeper` ở mọi host quét 5 giây một lần, nên host khởi động lại không bỏ sót phiên nào; câu `UPDATE` của
+  nó vẫn đòi phiên đang mở, đúng số hòn, và đã quá hạn — NHẬN của người chơi xen vào thì nó không ghi gì.
+- **Cạm bẫy**:
+  - `GameDefine.ts:41` ghi `MINE_SWEEPER = 230` còn ô sảnh mở cảnh `DaoVang`: hai tên, một game. `DaoVangController` giữ
+    `@property(MineSweeperController)` và chuyển mọi khung minigame cho nó.
+  - Client gửi kèm tiền cược và số bom ở **mọi** cú bấm, kể cả khi phiên đã mở. Server lấy của dòng DB, không bao giờ của khung — nếu
+    không, đổi số bom giữa ván là đổi bảng trả.
+  - Không bao giờ gửi ô chưa mở: bom chỉ ra dây trong khung kết thúc phiên.
+  - `dotnet test --no-build` đọc golden ở `bin/.../Composition`, nên chép tệp golden mới vào `tests/` xong mà không build lại thì lần
+    chạy sau vẫn đỏ với bản cũ.
+- **Kiểm**: `Games.DaoVang.Tests` 20/20 (có đo tỉ lệ trả 100.000 phiên); `DaoVangSessionStoreTests` 13/13 trên PostgreSQL thật (V880 chạy
+  thật); `Platform.Api.Tests` 180/180; `*Composition*` của gamehost 4/4 và của api 7/7 sau khi ghi lại golden. **Đột biến**: bỏ
+  `AND s.status = 1 AND cardinality(s.opened) = $2` khỏi câu `UPDATE` ⇒ bài "quét và NHẬN cùng lúc" ĐỎ (`23514`, trigger bắt "phiên đã
+  kết thúc không đổi nữa"); khôi phục (ghi tệp mới) + build `--no-incremental` ⇒ xanh lại.
+- **Chưa làm** (gói sau): người chơi ảo và số người đang chơi (1504, `tP` còn `null`), trang chỉnh cầu, ảnh luật ở `SimmsJsonFaq`. Chưa
+  chơi trên client thật.
+
 ## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
 
 - **Việc**: bàn 3012 trước chỉ có người thật. Nay khách ảo ngồi cùng: `23020` và `23016` có tên họ, phỉnh của họ cộng vào `bs` của `23007`, `23006` trả tiền cho họ, và họ chat
