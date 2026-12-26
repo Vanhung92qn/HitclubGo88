@@ -1086,6 +1086,7 @@ internal static class HistoryWords
         2202 => "Kim Cương",             // T089/KimCuongController.ts:366; the lobby's gameName of vgmn_202 (go88 :65)
         2204 => "Thần Tài",              // the lobby's gameName of vgs_204 (go88 :49)
         606 => "Tây Du Ký",              // the lobby jackpot table's gameName of vgs_218, "Tây du ký" (both captures)
+        605 => "Mèo Tài Lộc",            // the lobby's tile vgmn_224, name "MeoTaiLoc" (go88 :908, hitclub :941)
         2506 => "Aviator",               // the lobby's gameName of vgmn_221 (go88 :202, hitclub :192)
         601 => "Bát Môn",                // the lobby's gameName of vgmn_99 (hitclub :248)
         2415 => "Keno",                  // T063/GameDefine.ts:86

@@ -58,6 +58,9 @@ internal static partial class SimmsJsonRest
             ThanTaiPops => await BigSlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.ThanTaiWildPopsGid, game, skip, take, ct),
             // Tây Du Ký is 218 to its client and runs as 606 (SimmsJsonRest.BigSlotHistory.cs).
             TayDuKyPops => await BigSlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.TayDuKyGid, game, skip, take, ct),
+
+            // Mèo Tài Lộc is 224 to its client and runs as 605 (SimmsJsonRest.MeoTaiLocHistory.cs).
+            MeoTaiLocPops => await MeoTaiLocPopsAsync(services.GetRequiredService<SlotHistoryStore>(), game, skip, take, ct),
             TrenDuoiPops => await TrenDuoiPopsAsync(services, skip, take, ct),
             _ => new JackpotHistoryReply(Ok, OkCode, "", [], 0),
         };

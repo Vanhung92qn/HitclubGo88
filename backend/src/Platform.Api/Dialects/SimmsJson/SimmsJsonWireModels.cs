@@ -277,7 +277,35 @@ internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("sessionId")] long SessionId,
     [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols,
     [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines = null,
-    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null);
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null,
+    // Mèo Tài Lộc alone: its cell steps through the tumble and reads neither symbols nor paylines (T074/TableCellLSH.ts:59-70).
+    [property: JsonPropertyName("respinSymbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<short>>? RespinSymbols = null,
+    [property: JsonPropertyName("rwls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>>? Tiers = null);
+
+/// <summary>One symbol that paid on one tier of Mèo Tài Lộc's tumble: <c>{sbId, crd, sbC}</c> (T677/RollerCandy.ts:53-66).</summary>
+internal sealed record MeoTaiLocTierWin(
+    [property: JsonPropertyName("sbId")] short Symbol,
+    [property: JsonPropertyName("crd")] long Amount,
+    [property: JsonPropertyName("sbC")] int Count);
+
+/// <summary>Mèo Tài Lộc's free spin multiplier as its history cell reads it: <c>MG.rate</c> (T073/TableCellLSC_Slot.ts:102-107).</summary>
+internal sealed record MeoTaiLocRateShown([property: JsonPropertyName("rate")] int Rate);
+
+/// <summary>
+/// A spin of Mèo Tài Lộc as its bet-history cell reads it (T073/TableCellLSC_Slot.ts:53-107): the tumble's grids and tiers, and the
+/// figures every slot's cell reads before it takes this game's branch. 🔴 No key here may hold the text <c>symbols</c> in lower case:
+/// the cell takes the other games' branch on <c>game_your_bet.indexOf("symbols") &gt;= 0</c> (:53).
+/// </summary>
+internal sealed record MeoTaiLocYourBet(
+    [property: JsonPropertyName("respinSymbols")] IReadOnlyList<IReadOnlyList<short>> RespinSymbols,
+    [property: JsonPropertyName("rwls")] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>> Tiers,
+    [property: JsonPropertyName("betlines")] IReadOnlyList<short> BetLines,
+    [property: JsonPropertyName("paylines")] IReadOnlyList<short> PayLines,
+    [property: JsonPropertyName("wls")] IReadOnlyList<long> LineWins,
+    [property: JsonPropertyName("MG"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MeoTaiLocRateShown? Multiplier,
+    [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines,
+    [property: JsonPropertyName("hFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpinsWon,
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin);
 
 /// <summary>
 /// T611/PopupXepHangGame.requestRanking → showRank (:755-835): <c>data</c>, the ranked players. No <c>event</c>: with one the client draws
