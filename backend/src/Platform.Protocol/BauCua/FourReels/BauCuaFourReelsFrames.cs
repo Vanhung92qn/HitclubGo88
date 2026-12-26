@@ -18,7 +18,8 @@ public static class BauCuaFourReelsFrames
     /// <summary>
     /// 202, the room as one socket joins it (BCC:464-516; §4). 🔴 The client reads <c>tr</c> and <c>ps[].dn</c> without a check:
     /// always sent. <c>ets</c> all six gates; <c>jSRs</c> only outside betting, the last finished round's cells; <c>jpa</c> only
-    /// while the jackpot is on — the label stays 0 without it (§9.1).
+    /// while the jackpot is on — the label stays 0 without it (§9.1). <c>cH</c> the room's last lines, always: the client empties its chat
+    /// box at every 202 (GameController.ts:352-359).
     /// </summary>
     public static JsonArray JoinTableInfo(BauCuaFourReelsTable table)
     {
@@ -67,6 +68,7 @@ public static class BauCuaFourReelsFrames
             ["coins"] = coins,
             ["ets"] = GateTotals(table.GateTotals),
             ["tr"] = results,
+            ["cH"] = TableFrames.ChatHistory(table.Chat),
         };
         if (table.Cells is { } cells)
         {
@@ -80,6 +82,22 @@ public static class BauCuaFourReelsFrames
 
         return Extension(payload);
     }
+
+    /// <summary>
+    /// 200 with <c>t: 1</c>, somebody came into the room (GameController.ts:308-315 → BCC:523-547): <c>p</c> its uid, name, gold and
+    /// avatar, as a row of 202 without bets. The client seats the richest at the next 1404.
+    /// </summary>
+    public static JsonArray PlayerJoined(long playerId, string displayName, long gold, string avatarUrl) =>
+        TableFrames.SeatJoined(new JsonObject
+        {
+            ["uid"] = TableWire.Uid(playerId),
+            ["dn"] = displayName,
+            ["m"] = Int(Amount(gold, allowZero: true)),
+            ["a"] = avatarUrl,
+        });
+
+    /// <summary>200 with <c>t: 2</c>, somebody left the room (GameController.ts:374-377).</summary>
+    public static JsonArray PlayerLeft(long playerId) => TableFrames.SeatLeft(playerId);
 
     /// <summary>1404 (BCC:740-803; §5): the client clears the chips, shakes 3.3 s and counts the bets down. Nothing of the round.</summary>
     public static JsonArray StartGame() => Extension(new JsonObject { ["cmd"] = Int(BauCuaFourReelsWire.StartGame) });

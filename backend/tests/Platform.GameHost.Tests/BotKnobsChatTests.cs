@@ -107,13 +107,13 @@ public sealed class BotKnobsChatTests
         var game = BauCuaFourReelsOptions.GameId;
 
         // Every chance taken: the code's share makes every line an emotion; the settings' none, no line.
-        Assert.All(BauCuaLines(null, anyViewer: true), text => Assert.StartsWith("emo_", text, StringComparison.Ordinal));
-        Assert.DoesNotContain(BauCuaLines(Settings(game) with { IconPermille = 0 }, anyViewer: true), text => text.StartsWith("emo_", StringComparison.Ordinal));
+        Assert.All(BauCuaLines(null, anyViewer: true), text => Assert.Matches("^:[0-9]+$", text));
+        Assert.DoesNotContain(BauCuaLines(Settings(game) with { IconPermille = 0 }, anyViewer: true), text => System.Text.RegularExpressions.Regex.IsMatch(text, "^:[0-9]+$"));
 
         // The configured 15 lines an hour against the settings' 3,600.
         var sparse = BauCuaLines(null, anyViewer: true).Count;
         var lively = BauCuaLines(Settings(game) with { ChatPerHour = 3_600 }, anyViewer: true).Count;
-        Assert.InRange(sparse, 1, 2 + 15);
+        Assert.InRange(sparse, 1, BauCuaBotChatter.MaxBurst + 15);
         Assert.True(lively > 10 * sparse, $"{lively} lines against {sparse}");
         Assert.Empty(BauCuaLines(Settings(game) with { ChatOn = false }, anyViewer: true));
         Assert.Empty(BauCuaLines(Settings(game, visible: false), anyViewer: true));
@@ -228,7 +228,7 @@ public sealed class BotKnobsChatTests
         var options = BauCuaBotOptions.FromConfiguration(
             Configuration((BauCuaFourReelsOptions.BotsSection + ":Enabled", "true"), (BauCuaFourReelsOptions.BotsSection + ":ChatEnabled", "true")), BauCuaFourReelsOptions.BotsSection);
         var chatter = new BauCuaBotChatter(
-            options, BauCuaFourReelsOptions.ChatVoice, clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings), BauCuaFourReelsOptions.GameId);
+            options, BauCuaFourReelsOptions.ChatVoice, TimeSpan.FromSeconds(32), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings), BauCuaFourReelsOptions.GameId);
         IReadOnlyList<BauCuaBot> present = [.. Enumerable.Range(1, 100).Select(id => new BauCuaBot(16_000 + id, $"guest{id}"))];
         var said = new List<string>();
         for (var gn = 1L; gn <= 60; gn++)

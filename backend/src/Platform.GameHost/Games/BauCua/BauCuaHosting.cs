@@ -111,6 +111,7 @@ internal static class BauCuaHosting
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaBotChatter(
                 provider.GetRequiredKeyedService<BauCuaBotOptions>(gameId),
                 voice,
+                options.Schedule.Start + options.Schedule.Betting + options.Schedule.Locked + options.Schedule.Reveal + options.Schedule.Finish,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<BauCuaBotChatter>>(),
                 provider.GetRequiredService<IBotKnobs>(),

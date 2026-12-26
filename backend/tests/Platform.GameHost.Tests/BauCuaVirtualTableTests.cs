@@ -81,9 +81,7 @@ public sealed class BauCuaVirtualTableTests
     [Fact]
     public async Task With_an_audience_the_crowds_names_fill_the_table_as_the_live_one_and_its_seats_change_as_its_did()
     {
-        // Gid 323 only for an audience: CrowdDay.SeedPeak of 2012 is 0 today. Once the owner turns 2012's crowd on (in
-        // SeedPeak), this test moves to 2012.
-        const short game = 323;
+        const short game = BauCuaFourReelsOptions.GameId;
         var uses = CrowdUses.From(Settings(
             ("Crowd:Reserve", "15000"),
             ($"Crowd:Uses:{game}:Seats:Size", "14"),
@@ -91,7 +89,7 @@ public sealed class BauCuaVirtualTableTests
             ($"Crowd:Uses:{game}:Guests:Size", "90"),
             ($"Crowd:Uses:{game}:Guests:StayMinutes", "6.4"),
             ($"Crowd:Uses:{game}:Racers:Size", "20")));
-        var crowd = new BauCuaCrowd(BauCuaFourReelsOptions.Production with { GameId = game }, Options(), uses, Calendar);
+        var crowd = new BauCuaCrowd(BauCuaFourReelsOptions.Production, Options(), uses, Calendar);
         crowd.Know(ProductionNames);
         IReadOnlyList<CrowdIdentity> identities = [.. ProductionNames.Select(name => name.Identity)];
 
