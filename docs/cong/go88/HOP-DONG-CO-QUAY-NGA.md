@@ -105,8 +105,8 @@ Hai hệ số này **đúng bằng tỉ lệ thật** ⇒ RTP gộp = 100 %.
 (`CLAUDE.md` §7). Tam Hoa 602 trả 2,94 được vì ở đó client **không in số nào**. Lợi thế nhà cái đến từ cần gạt của admin
 (mục 8.3), không từ hệ số.
 
-- Hệ số là **hằng một chỗ**: `Paytable.ColorPercent = 200`, `Paytable.BulletPercent = 600` (phần trăm, gồm vốn) trong
-  `Games.RussianRoulette/Paytable.cs`. Chủ muốn giữ lại 2 % thì đổi đúng hai số đó (196 / 588) — không chỗ nào khác hiểu hệ số.
+- Hệ số là **hằng một chỗ**: `Paytable.ColourPercent = 200`, `Paytable.ChamberPercent = 600` (phần trăm, gồm vốn) trong
+  `Games.RussianRoulette/RoundRules.cs`. Chủ muốn giữ lại 2 % thì đổi đúng hai số đó (196 / 588) — không chỗ nào khác hiểu hệ số.
 - Trả của một cược thắng = `⌊cược × phần trăm / 100⌋`. Phần chia dư (không có với 200 / 600, nhưng có nếu đổi số) ở lại
   `HouseCapital` — không đồng nào bốc hơi (`CLAUDE.md` §3.2 quy tắc 8).
 - Phỉnh nhỏ nhất 500 ⇒ cược màu thắng trả 1.000; cược viên thắng trả 3.000.
@@ -232,11 +232,12 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 | `jpr` | Ba số 1..12 của ba cuộn hũ — **tên ô khác `8000`** | CTL:119; JP:63-65 |
 | `iJp` | `true` ở ván nổ hũ | CTL:121; JP:66-74 |
 | `tJpV` | Số hũ **sau** ván | CTL:120 |
-| `p` | `{wm, jpV}` của mình: `wm` tiền về ví **gồm vốn và gồm suất hũ**; không cược thì `{wm: 0}` | CTL:122-130; UI → `RRPlayerView.showWin` |
+| `p` | `{wm, jpV}` của mình: `wm` tiền ván trả về ví **gồm vốn, KHÔNG gồm suất hũ** (suất hũ ở `jpV`, client hiện riêng ở bảng hũ); không cược thì `{wm: 0, jpV: 0}` | CTL:122-130; EP:108, 375; UI → `RRPlayerView.showWin` |
 
-`t` (chuỗi gốc của cam kết) có dạng client tô màu được (UTIL:32-43):
-`#<sid>:___[<GREEN|RED>]___[<bullet>]:<muối>` — nhóm trong ngoặc đầu phải chứa `green` hoặc `red` (không phân biệt hoa thường)
-để client tô xanh / đỏ. `md5` = **SHA-256** hex của đúng chuỗi này (nhãn nút là "SHA256", CSV:48; MD5:21, 56).
+`t` (chuỗi gốc của cam kết) có dạng client tô màu được (UTIL:32-43) — nguyên văn ở mục 7:
+`#<sid>:___[<RED|GREEN> - Viên đạn <bullet>]___[<key>]`, ví dụ `#1201:___[RED - Viên đạn 3]___[aZ09…]` — nhóm trong ngoặc đầu
+phải chứa `red` (không phân biệt hoa thường) thì client tô đỏ, không thì tô xanh. `md5` = **SHA-256** hex của đúng chuỗi này
+(nhãn nút là "SHA256", CSV:48; MD5:21, 56).
 
 ### 6.7 Danh sách người chơi `8016` (chỉ gửi người hỏi)
 

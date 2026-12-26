@@ -369,8 +369,10 @@ public sealed partial class RussianRouletteRoundStore(
             close.Parameters.Add(Smallint((short)source!.Value));
             close.Parameters.Add(Smallints(reels.Values));
             close.Parameters.Add(Integer(Milliseconds(show)));
-            endsAt = await close.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is DateTimeOffset at
-                ? at
+            // Read as DateTimeOffset, never as the scalar's own type: Npgsql hands a timestamptz back as DateTime by default.
+            await using var closed = await close.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            endsAt = await closed.ReadAsync(cancellationToken).ConfigureAwait(false)
+                ? closed.GetFieldValue<DateTimeOffset>(0)
                 : throw new InvalidOperationException($"Russian Roulette round {roundId} was locked to close and did not close.");
         }
 
@@ -884,7 +886,7 @@ public sealed partial class RussianRouletteRoundStore(
     /// <summary>The bets taken under a request, by gate; empty when none were.</summary>
     public async Task<IReadOnlyList<RussianRouletteBetRecord>> ReadBetsAsync(Guid requestId, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand($"{SelectBet} WHERE b.request_id = $1 ORDER BY b.entry", QuickStatement);
+        await using var command = dataSource.CreateCommand($"{SelectBet} WHERE b.request_id = $1 ORDER BY {GateOrder}", QuickStatement);
         command.Parameters.Add(Uuid(requestId));
         var bets = new List<RussianRouletteBetRecord>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -1115,6 +1117,12 @@ public sealed partial class RussianRouletteRoundStore(
     /// <summary>A round takes bets: open, and the database's clock between its open and its close.</summary>
     private const string TakingBets =
         "r.status = 1 AND clock_timestamp() >= r.opens_at AND clock_timestamp() < r.closes_at";
+
+    /// <summary>
+    /// Orders rows by gate the way <see cref="Entries.All"/> does — the two gunmen, then the chambers — so a request's bets read back
+    /// (a resend's answer) come in the order <see cref="WriteBetsAsync"/> gave them.
+    /// </summary>
+    private const string GateOrder = "(CASE b.entry WHEN 10 THEN 0 WHEN 11 THEN 1 ELSE b.entry + 1 END)";
 
     private const string RoundBetsSql =
         "SELECT b.player_id, b.entry, b.amount FROM game.russianroulette_bet AS b WHERE b.round_id = $1 ORDER BY b.id";
