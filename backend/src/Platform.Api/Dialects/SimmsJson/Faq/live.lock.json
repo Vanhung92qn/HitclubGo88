@@ -1,0 +1,87 @@
+{
+  "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
+  "browser": "159.0.8154.113",
+  "sources": {
+    "tools/faq-images/live.json": "b6ac1c39c1cccd78bbf4f3a159f6800a79da48078eaef64ec28f9fddb2c8ce6d",
+    "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
+    "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
+  },
+  "images": {
+    "live-taixiu-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-taixiu-landscape.png",
+      "key": "taixiuLive",
+      "width": 1200,
+      "height": 520,
+      "sha256": "518169372eefaec70c867eabdcc370140429018dbb556ecd6182a9207ecdc73f"
+    },
+    "live-taixiu-portrait": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-taixiu-portrait.png",
+      "key": "taixiuLive",
+      "width": 588,
+      "height": 1120,
+      "sha256": "bdb305ae0252acb8260ca3849e106097df7452ccc0da7a46911755c011fc7e9a"
+    },
+    "live-baccarat-long-bao-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-baccarat-long-bao-landscape.png",
+      "key": "c5BaccaratLongBao",
+      "width": 1200,
+      "height": 520,
+      "sha256": "48f0821adc98e5d6caded0868f35539af97b6d8f8a3e7cd0f941f713b64099db"
+    },
+    "live-baccarat-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-baccarat-landscape.png",
+      "key": "c5BaccaratBigWin",
+      "width": 1200,
+      "height": 520,
+      "sha256": "c68f770bc84075a76f24b44fcd2e044b2f2360f7ad6c45dbd35883e5f0f6868e"
+    },
+    "live-rongho-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-rongho-landscape.png",
+      "key": "c5RongHo",
+      "width": 1200,
+      "height": 520,
+      "sha256": "01aa66105e560e92e7b1908adc6a07c36a040fa6ed566e08ee2b7eb0aa00ad32"
+    },
+    "live-baucua-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-baucua-landscape.png",
+      "key": "c5BauCua",
+      "width": 1200,
+      "height": 520,
+      "sha256": "92e32e9c0340c443cd0017fc59e2be19702cc21870e0c8562eed852e31cf46d7"
+    },
+    "live-xocdia-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-xocdia-landscape.png",
+      "key": "C5XocDiaLiveBigWin",
+      "width": 1200,
+      "height": 520,
+      "sha256": "d22848e863853c7df641efb7f7be3c1ab826ff87d7ae83f6107b597ada9c6e65"
+    },
+    "live-sicbo-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-sicbo-landscape.png",
+      "key": "c5SicboBigWin",
+      "width": 1200,
+      "height": 520,
+      "sha256": "5c3136d8e21c08e4f5f247ac61a0616b7481b555b2dd7ff4abfa69defc67c76a"
+    },
+    "live-roulette-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-roulette-landscape.png",
+      "key": "c5Roulette",
+      "width": 1200,
+      "height": 520,
+      "sha256": "c085c64d8e1af8adafe931006a1d634605fbb20946994dd27a5dd92a543b1e60"
+    },
+    "live-taixiu-jackpot-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-taixiu-jackpot-landscape.png",
+      "key": "c5TaiXiuJp",
+      "width": 1200,
+      "height": 520,
+      "sha256": "da9849ba5f2186926159279bdcaea3077b55e4789517e1ec199ce056ec6049a6"
+    }
+  }
+}

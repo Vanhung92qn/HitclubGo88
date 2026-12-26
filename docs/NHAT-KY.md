@@ -26,6 +26,14 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `TaiXiuMd5AdminPageTests`, `RealMoneyTests`, `TaiXiuMd5BoardEndpointTests`, `AdminDefinerTests`, `BackofficeSchemaTests`; ảnh chụp 390×844 và 1440×900. `e2e/txmd5-admin.mjs`
   đã đổi theo giao diện mới, chưa chạy lại.
 
+## 2026-12-26 — Ảnh luật Tài Xỉu Live 2305 và tám bàn C5, còn TẮT (chat 05, gói 3)
+
+- **Việc**: mười ảnh cho chín khoá `taixiuLive`, `c5BaccaratLongBao`, `c5BaccaratBigWin`, `c5RongHo`, `c5BauCua`, `C5XocDiaLiveBigWin`, `c5SicboBigWin`, `c5Roulette`,
+  `c5TaiXiuJp`. Bật cùng các ảnh luật khác khi gói X lên (`ReleaseLoadsRemoteImages`). Bảng khoá và ảnh: `docs/cong/THIET-KE-C5-DOI-B.md` §2.15.
+- **Luật** lấy từ mã đang trả tiền, mỗi dòng ghi nguồn ở `tools/faq-images/live.json`. Không đổi luật, không đụng tiền.
+- **Không vẽ** `xdstLive`: Xóc Đĩa Live 2306 mở popup có sẵn của client.
+- **Cạm bẫy**: `render.mjs` vẽ lại mọi ảnh của mọi game, một ảnh cũ lệch là không ghi tệp nào. Lần đầu ảnh dọc MD5 vẽ hai lần ra khác nhau, chạy lại thì khớp.
+
 ## 2026-12-26 — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 đọc ván từ trang livestream, có khách; hình bàn 324 tự nối lại (chat 05, gói 2)
 
 - **Nguồn ván**: worker mỗi cổng đọc bảng của trang livestream mỗi giây (`Games/Live/Board/LiveBoardClient.cs`), thẻ 1310 và 1311 thành ván 2305 và 2306. Không mở kết nối nào tới

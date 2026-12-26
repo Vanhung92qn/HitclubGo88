@@ -7,7 +7,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules, docs/cong/go88/
-/// HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, HOP-DONG-XOC-DIA.md §20; Aviator's, HOP-DONG-AVIATOR.md §1). The client's PopupFAQRemote loads
+/// HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, HOP-DONG-XOC-DIA.md §20; Aviator's, HOP-DONG-AVIATOR.md §1; the Live tables',
+/// docs/cong/THIET-KE-C5-DOI-B.md §2.15). The client's PopupFAQRemote loads
 /// <c>popupFAQRemoteConfig.url + URLs[i]</c> as an image (T616/PopupFAQRemote.ts fetchImg: Go88 :142-153, Hitclub :151-162).
 /// <list type="bullet">
 /// <item>Served: <c>GET /faq/&lt;image&gt;-&lt;sha8&gt;.png</c>, the image one of those tools/faq-images draws (Faq/*.png, embedded),
@@ -73,6 +74,11 @@ internal static class SimmsJsonFaq
     /// played in landscape alone.</item>
     /// <item><c>aviator</c>: the "Luật chơi" of Aviator's side menu (PopupBackAviator.ts:59-65), in the popup of <c>taixiuBalance</c>,
     /// which it opens in landscape alone (<c>showPopupFAQRemote</c>'s default).</item>
+    /// <item><c>taixiuLive</c>: Live Tài Xỉu 2305's "?" (TXLiveController.ts, Go88 T099 :604, Hitclub :602), in the popup of <c>taixiuBalance</c>.
+    /// Live Xóc Đĩa 2306 opens the client's own popup and asks for no key.</item>
+    /// <item>The eight C5 tables' "LUẬT CHƠI" (T067/C5GameAdapter.ts showGuide :320-334, both clients), in landscape alone, each under the key
+    /// the client falls back to while its <c>c5Config</c> entry sends an empty <c>faqKey</c>: its FAQ_KEY table (:59-65, note the capital C of
+    /// <c>C5XocDiaLiveBigWin</c>), or "c5" and the table's name in C5Game (:20-31, :311-318).</item>
     /// </list>
     /// </summary>
     private static readonly (string Key, string Path, string PathPortrait, string[] Landscape, string[] Portrait)[] Entries =
@@ -83,6 +89,15 @@ internal static class SimmsJsonFaq
         ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["lodest-rules-landscape"], ["lodest-rules-portrait"]),
         ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"], []),
         ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["aviator-rules-landscape"], []),
+        ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
+        ("c5BaccaratLongBao", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-long-bao-landscape"], []),
+        ("c5BaccaratBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-landscape"], []),
+        ("c5RongHo", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-rongho-landscape"], []),
+        ("c5BauCua", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baucua-landscape"], []),
+        ("C5XocDiaLiveBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-xocdia-landscape"], []),
+        ("c5SicboBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-sicbo-landscape"], []),
+        ("c5Roulette", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-roulette-landscape"], []),
+        ("c5TaiXiuJp", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-jackpot-landscape"], []),
     ];
 
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>
