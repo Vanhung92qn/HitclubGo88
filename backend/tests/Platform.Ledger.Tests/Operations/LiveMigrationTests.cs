@@ -898,7 +898,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V850: Lô Đề Siêu Tốc MD5's admin page — two reading functions, their grants and their owner; no table touched.</summary>
     private const string LoDeMd5Admin = "20261227050000_LoDeMd5Admin";
 
-    // V970: Tai Xiu's lever page - three read-only functions and their grants; no table altered, no lock a running round waits on.
+    /// <summary>V970: Tài Xỉu's lever page — read-only functions and their grants; no table altered, no lock a running round waits on.</summary>
     private const string TaiXiuAdminRounds = "20261227180000_TaiXiuAdminRounds";
 
     /// <summary>
