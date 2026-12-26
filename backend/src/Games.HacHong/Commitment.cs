@@ -85,7 +85,7 @@ public enum ResultSource : short
 
 /// <summary>
 /// How a round ends on the wire (<c>rs.tc</c>), which only decides how the dealer turns the third card
-/// (assets/subgames/hachong/scripts/T120/HHCardResult.ts:122-130, HHDealer.ts:280-297). No money hangs on it.
+/// (assets/subgames/hachong/scripts/T120/HHCardResult.ts:122-130, HHDealer.ts:52-69). No money hangs on it.
 /// </summary>
 public enum EndGameType
 {

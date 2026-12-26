@@ -11,8 +11,10 @@ using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.HacHong;
 using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
+using Platform.Protocol.HacHong;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.SevenGates;
 
@@ -89,6 +91,12 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// its history store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> the pool as its table has told it
 /// (<see cref="BauCuaHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for both clients' tile (<c>indexKey "0"</c>) and their jackpot
 /// table's line of gid 14, which hides itself under 50,000,000 (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1).</item>
+/// <item>Hắc Hồng (610, the client's gid 88 — the row is written under it), on a portal that serves it and only while its jackpot runs
+/// (<paramref name="hacHong"/>: its round store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> what a 5000 or a 5006 has
+/// told (<see cref="IHacHongRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed between the close
+/// and the 5006), no <c>lRs</c> — for the tile's label (<c>jackPotType "SingleMini"</c>, whose <c>jackPotDefault</c> is "0,000,000" on both
+/// clients) and Hitclub's jackpot table lines of gid 88, whose <c>mucCuoc</c> is empty; Go88's table has none
+/// (docs/cong/go88/HOP-DONG-HAC-HONG.md §11).</item>
 /// <item>Tài Xỉu Live (2305, the clients' gid 10110) and Xóc Đĩa Live (2306, 10109), while the game is open and its table told
 /// (<paramref name="live"/>: their narrators' — no read of the database here): one row, <c>b</c> 0, <c>J</c> the pool as the game's pages were
 /// last told it, 0 while its jackpot is off, for the jackpot table's lines of those gids, whose <c>mucCuoc</c> is empty; <c>lRs</c> the last
@@ -108,6 +116,7 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     IBatMonRoundStore? batMon = null,
     XocDiaLobbyResults? xocDia = null,
     BauCuaHistoryStore? bauCua = null,
+    IHacHongRoundStore? hacHong = null,
     bool xocDiaJackpot = false,
     IReadOnlyList<ILiveGenerationBLobbyRow>? live = null) : ILobbyJackpotRows
 {
@@ -170,6 +179,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (bauCua is not null && await bauCua.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } bauCuaPool)
         {
             rows.Add(new LobbyJackpotShown((short)BauCuaFourReelsWire.ClientGameId, 0, bauCuaPool));
+        }
+
+        if (hacHong is not null && await hacHong.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } hacHongPool)
+        {
+            rows.Add(new LobbyJackpotShown(HacHongWire.ClientGameId, 0, hacHongPool));
         }
 
         rows.AddRange((live ?? []).Select(table => table.LobbyRow).OfType<LobbyJackpotShown>());

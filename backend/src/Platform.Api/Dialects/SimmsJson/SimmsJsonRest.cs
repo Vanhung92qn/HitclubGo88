@@ -101,6 +101,7 @@ internal static partial class SimmsJsonRest
         AddBauCuaBonusHistory(builder.Services);
         AddBatMonHistory(builder.Services);
         AddTamHoaHistory(builder.Services);
+        AddHacHongHistory(builder.Services);
         AddAviatorClassicHistory(builder.Services);
         AddInbox(builder.Services);
         AddQuests(builder.Services);

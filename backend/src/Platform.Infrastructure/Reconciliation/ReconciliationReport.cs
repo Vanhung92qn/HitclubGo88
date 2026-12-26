@@ -648,6 +648,50 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck TamHoaRoundGotWhatItsResultSays = new(nameof(TamHoaRoundGotWhatItsResultSays));
 
+    /// <summary>A Hắc Hồng round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-HAC-HONG.md §8.2).</summary>
+    public static readonly ReconciliationCheck HacHongEndedRoundEscrowIsEmpty = new(nameof(HacHongEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Hắc Hồng round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck HacHongLiveRoundEscrowHoldsItsBets = new(nameof(HacHongLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Hắc Hồng position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck HacHongPositionsEqualTheirBets = new(nameof(HacHongPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Hắc Hồng round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's. And the other way:
+    /// a round's transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck HacHongRoundPaidEachPlayerItsReturn = new(nameof(HacHongRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// A popped Hắc Hồng jackpot shared every player that bet its entry, each with all it staked there, and no one else
+    /// (docs/THIET-KE-HU.md §5; as <see cref="TamHoaPopSharedEveryWalletOnItsGate"/>) — read while its round is recent. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck HacHongPopSharedEveryWalletOnItsEntry = new(nameof(HacHongPopSharedEveryWalletOnItsEntry));
+
+    /// <summary>
+    /// 🔴 A popped Hắc Hồng round shows a straight flush of the suit that was popped, and carries the pop's mark (result_source 4): the entry
+    /// the pool pays (5 bích, 6 nhép, 7 rô, 8 cơ) and the entry the round pays are one (docs/cong/go88/HOP-DONG-HAC-HONG.md §8.4).
+    /// </summary>
+    public static readonly ReconciliationCheck HacHongPoppedRoundShowsItsSuitsStraightFlush = new(nameof(HacHongPoppedRoundShowsItsSuitsStraightFlush));
+
+    /// <summary>
+    /// 🔴 A settled Hắc Hồng round of the draw (result_source 1) shows the cards its hash was made of:
+    /// '#&lt;counter&gt;{&lt;c1,c2,c3&gt;}&lt;key&gt;' hashes to the md5 its open published (docs/cong/go88/HOP-DONG-HAC-HONG.md §7). A round a
+    /// lever chose is skipped by its mark alone (result_source 2, 3, 4), never by the cards it shows: a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck HacHongRoundOfTheDrawKeepsItsCommitment = new(nameof(HacHongRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>No Hắc Hồng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck HacHongGameKeepsItsSchedule = new(nameof(HacHongGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Hắc Hồng round settled lately stores as its return is what the game's rules give for its bets and the three cards
+    /// the round showed: the other checks compare the money with the stored returns; only this one says whether those returns are the cards'.
+    /// </summary>
+    public static readonly ReconciliationCheck HacHongRoundGotWhatItsCardsSay = new(nameof(HacHongRoundGotWhatItsCardsSay));
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 

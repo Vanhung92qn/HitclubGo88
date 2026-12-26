@@ -87,6 +87,8 @@ public enum AccountKind : short
     BatMonRoundEscrow = 77,
     /// <summary>A Tam Hoa round's escrow (gid 602, a family of its own: the Hitclub and Go88 vgmn_89): owned by its <c>game.tamhoa_round.id</c> (V790). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
     TamHoaRoundEscrow = 78,
+    /// <summary>A Hắc Hồng round's escrow (gid 610, a family of its own: the Hitclub and Go88 vgmn_88): owned by its <c>game.hachong_round.id</c> (V920). Holds the round's bets until it settles or is voided (the lead, 2026-12-27; 79–81 are batch four's other lanes').</summary>
+    HacHongRoundEscrow = 82,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -291,6 +293,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Tam Hoa round (<c>game.tamhoa_round.id</c>, V790): each of its bet requests, its settlement or its void (the lead, 2026-12-17).</summary>
     public const short TamHoaRound = 40;
+
+    /// <summary>A Hắc Hồng round (<c>game.hachong_round.id</c>, V920): each of its bet requests, its settlement or its void (the lead, 2026-12-27; 43–49 are batch four's other lanes').</summary>
+    public const short HacHongRound = 50;
 
     /// <summary>
     /// A generation-B quest's reward paid to a player (<c>lobby.quest.id</c>, V775; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): its one

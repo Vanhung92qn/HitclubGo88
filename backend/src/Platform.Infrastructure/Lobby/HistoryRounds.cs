@@ -183,6 +183,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.TamHoaRound:
                     played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, TamHoaRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.HacHongRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, HacHongRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.KenoTwentyOfEightyRound:
                     played.AddRange(await StakedRoundsAsync(
                         connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -885,12 +888,13 @@ internal static class HistoryRounds
     /// <param name="Voided">The round table's status of a voided round.</param>
     private sealed record StakedFamily(string Rounds, string Players, short Settled, short Voided);
 
-    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Keno 2415 (V690): status 3 is settled in each, 4 voided.
+    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Hắc Hồng 610 (V920), Keno 2415 (V690): status 3 is settled in each, 4 voided.
     private static readonly StakedFamily BatMonRounds = new("game.batmon_round", "game.batmon_round_player", 3, 4);
     private static readonly StakedFamily TamHoaRounds = new("game.tamhoa_round", "game.tamhoa_round_player", 3, 4);
+    private static readonly StakedFamily HacHongRounds = new("game.hachong_round", "game.hachong_round_player", 3, 4);
     private static readonly StakedFamily KenoTwentyOfEightyRounds = new("game.keno_twenty_of_eighty_round", "game.keno_twenty_of_eighty_round_player", 3, 4);
 
-    // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Keno 2415: settled rounds the player staked on, the round's number
+    // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Hắc Hồng, Keno 2415: settled rounds the player staked on, the round's number
     // as its game shows it (its counter). Their lines say what was staked and no result: the all-games history shows none of their
     // text (their client ids are not in its allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33), and no other history reads them.
     private static async Task<List<PlayedRound>> StakedRoundsAsync(
@@ -1077,6 +1081,7 @@ internal static class HistoryWords
         2305 => "Tài Xỉu Livestream",    // gameNameConvert "Tài Xỉu Live" (Go88 :150)
         2306 => "Xóc Đĩa Livestream",    // gameNameConvert "Xóc Đĩa Live" (Go88 :149)
         602 => "Tam Quốc Đại Chiến",     // gameNameConvert "Tam Hoa" (Go88 :156); the lobby's tile says "Tam Quốc"
+        610 => "Hắc Hồng",               // the client writes the name nowhere (its tile is the sprite "hachong"): the lead's, 2026-12-27
         2400 => "Tỷ Phú Đại Dương",      // gameNameConvert "TiPhuDaiDuong" (Go88 :132); the lobby's gameName of ktf_1999 (go88 :15)
         2202 => "Kim Cương",             // T089/KimCuongController.ts:366; the lobby's gameName of vgmn_202 (go88 :65)
         2204 => "Thần Tài",              // the lobby's gameName of vgs_204 (go88 :49)
