@@ -4,10 +4,10 @@ Ngày: 2026-12-14 · Trạng thái: lead cổng đã chốt cả mười câu (m
 gói 1 ngày 2026-12-16 — luật theo bản, V670/V671, dây đời B (mục 2–7, 9); gói 2 ngày 2026-12-16 — bốn việc lead soát (V672, `Payout` theo
 bản, ảnh chụp theo `Down`, A7), sảnh `10000`, REST mục 10; gói 3 ngày 2026-12-16 — V673 (lệnh rời trạng thái mở giữ hệ số tự chốt),
 admin của 2506 (mục 14, việc 6); gói 4 ngày 2026-12-16 — bốn việc lead soát gói 3 (mục 14, việc 6).
-Tình trạng từng việc: mục 14. Công tắc 2506 lead đã MỞ ở cả hai cổng sau triển khai main `3f7a8b15` (16/12); hũ 2506 giữ Tắt tới khi chủ
-dự án nói khác.
+Tình trạng từng việc: mục 14. Công tắc 2506 lead đã MỞ ở cả hai cổng sau triển khai main `3f7a8b15` (16/12). Hũ và bàn ảo BẬT ở cả hai cổng
+theo chủ dự án 26/12 (đợt 4, chat 11): `Jackpot__Games__2506__Enabled`, `Aviator__Classic__Bots__Enabled` ở `deploy/compose.portal.yml`.
 
-Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
+Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống (5.8 bàn ảo) ·
 6 Hệ số và nhịp 100009 · 7 Không lộ điểm nổ · 8 Hũ · 9 Số dư · 10 REST và cấu hình · 11 Lỗi sẵn của client · 12 So với Sun Phụng ·
 13 Hitclub khác gì · 14 Việc phải làm · 15 Câu hỏi cho lead cổng
 
@@ -288,6 +288,20 @@ AC bỏ qua (AC:325-326); `MiniGameNode` hiện `mgs` thành popup. Quy tắc ch
 
 Mọi `100002`, `100003` đều có trả lời (nhận hay khung lỗi), không bao giờ im lặng.
 
+### 5.8 Bàn ảo (người chơi ảo)
+
+Tên đám đông (kind 3) hiện trong danh sách cược như người thật; chỉ hiển thị: không ví, không dòng cược, không bút toán.
+- **Dây không thêm gì**: người ảo đi chung `ps` của `100008` / `100009`, `tB`, `tWA` và ảnh chụp `100000` với lệnh thật; `uid` là id thật
+  của tên đó, dạng chuỗi. Chỗ trộn duy nhất: `AviatorClassicNarrator.ReadBetsAsync`.
+- **Kế hoạch một ván** (`AviatorClassicVirtualPlan`) vẽ một lần lúc ván mở, thuần theo số ván và ai đang ở bàn, nên host khởi động lại giữa ván
+  vẫn hiện đúng như cũ: 60 % số khách cược, một phần tư cược cả hai ô, mức 1K–5M, đặt trong 90 % đầu giờ cược.
+- 🔴 **Người ảo không biết điểm nổ**: hệ số dừng của mỗi lệnh rút riêng từ đầu (35 % là số tròn 1,1–20; còn lại quá nửa dưới 1,8). Chỉ báo "đã
+  dừng" khi một lần đọc còn thấy máy bay sống ở hệ số đó; `Down` thì thôi báo. Lúc quyết toán: hệ số dừng ≤ điểm nổ là đã dừng (cùng luật
+  với lệnh tự chốt thật), còn lại là thua, kể cả ván nổ hũ.
+- **Bao nhiêu người**: dòng 2506 của cài đặt bot (V990, trang "Bot & bàn ảo"): 40 khách quen mọi giờ, thêm tới 160 khách lúc đông.
+- **Hũ**: tiền cược ảo góp vào hũ như tiền thật, và ván nổ chia cho cả người ảo (`AviatorClassicVirtualTable.ShownToTheClose`, §8). Host chưa
+  biết bàn đang có ai thì trả `null`: ván đó không góp và không quyết lệnh nổ, để người thật không nhận phần của khách.
+
 ## 6. Hệ số và nhịp `100009`
 
 - Client tự chạy hệ số: mỗi 0,05 s cộng 50 ms vào đồng hồ bay rồi vẽ `calHeSo` (AC:598-611). Mỗi `100009` đặt lại đồng hồ bằng
@@ -353,6 +367,8 @@ màn hình hiện thua mà sổ cái ghi thắng. Suất hũ vẫn chia cho mọ
   `T588/JackpotContent.ts:43`). MGD:110-135 ghi đè theo `(gid, b, aid)` ⇒ luôn cùng `b`. Chỉ khi hũ 2506 bật
   (`AviatorClassicJackpot.On`) và công tắc 2506 mở — công tắc đọc **trong cùng câu** với số hũ (`GameSwitchStore.IsOpen`, lead 16/12);
   số là số như game đã kể (`AviatorHistoryStore.ReadLobbyPoolAsync`, cùng biểu thức với `100000`).
+- 🔴 **Cửa hũ công khai của Api** (danh sách hũ sảnh, lịch sử nổ) không có 2506 (`PublicJackpots.ToldAtTheTableAlone`): lần nổ chốt lúc cất
+  cánh, danh sách đọc thẳng bể nên sẽ lộ ván nổ trước cả chuyến bay. Client đời B không đọc hai cửa này.
 - Lịch sử: `100014` (§5.6). Tab hũ của bảng xếp hạng không áp dụng: Aviator đi nhánh đua top (§10).
 
 ## 9. Số dư
