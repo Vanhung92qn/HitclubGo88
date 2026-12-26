@@ -8,7 +8,9 @@
 //      catalog does not name the group the tab looks up): each leaves a sub-mode chosen, none throws
 //   4. one ticket in the client's own two steps (confirm false, then the popup's confirm): "Đặt cược thành công!", the books hold the
 //      ticket, the ledger and the page's balance are down by what it cost
-//   5. the game's own history (the scene's Lịch sử cược) tells the ticket; back at the lobby the shared bet history tells it under vgld_1005
+//   5. the game's own history (the scene's Lịch sử cược) tells the ticket, "Đang chờ"; back at the lobby the shared bet history answers for
+//      vgld_1005 and holds no line for it — one line there is a round that HAS ENDED (GameHistory.cs), and this draw ends on the state
+//      lottery's sheet, which no run can bring about
 //   6. a ticket beyond the balance (the page's cached gold raised, as a page whose balance is stale): the server's own words, the scene alive
 //   7. the results tab of a day with no sheet kept: "Hiện chưa có kết quả!"; the statistics tab's three lists: no throw, the scene alive
 // Every step demands no uncaught error (the client's own throws, through cc._throw, among them), no request to another origin, no HTTP 5xx.
@@ -165,16 +167,39 @@ function installHelpers() {
       return { numbers: [...c.arraySodachon], unit: c.Tiendanh.string, total: c.Tongtiendanh.string };
     },
     confirmStep() { const c = this.lode(); c.onClickXacNhan(); return true; },
-    confirmPopup() { const p = this.live('PopupXacNhan'); return p ? { day: p.ngayDanh.string, station: p.daiDanh.string, kind: p.kieuDanh.string, numbers: p.soDanh.string, total: p.tongTienCuocValue.string } : null; },
+    confirmPopup() {
+      const p = this.live('PopupXacNhan');
+      // showCallback fills the labels and turns the layout on together: before it, every label still holds the prefab's placeholder.
+      if (!p || !p.layout || !p.layout.node.active) return null;
+      return { day: p.ngayDanh.string, station: p.daiDanh.string, kind: p.kieuDanh.string, numbers: p.soDanh.string, total: p.tongTienCuocValue.string };
+    },
     confirmTicket() { const p = this.live('PopupXacNhan'); if (!p) return false; p.OnClickXacNhan(); return true; },
     // The tabs of the right-hand column, and the scene's own bet history.
     resultsTab() { const c = this.lode(); c.onClickKetQuaTab(); return c.ketQuaTab.active; },
+    // The results tab keeps a station list of its own (listAllCitiesKetQua, the results calendar's day).
+    resultStations() {
+      const c = this.lode();
+      const rows = c && c.listAllCitiesKetQua ? c.listAllCitiesKetQua.rows : null;
+      return rows ? rows.map((r) => ({ id: r.id, name: r.name, region: r.region })) : null;
+    },
+    pickResultStation(name) {
+      const c = this.lode();
+      const at = (c.listAllCitiesKetQua.rows || []).findIndex((r) => r.name === name);
+      if (at < 0) return false;
+      c.chonMienKetQuaComboBox.onItemClick(at, name, false, cc.Color.WHITE);
+      return true;
+    },
     statsTab() { const c = this.lode(); c.onClickThongKeTab(); return c.thongKeTab.active; },
     statsLists() { const c = this.lode(); c.onClickThongKeTanSuat(); c.onClickThongKeChuaVe(); c.onClickThongKeTanSuatIt(); return true; },
     historyOpen() { const c = this.lode(); c.onClickLSC(); return true; },
+    // The cell's own labels (T590/TableCellLSCLode.ts:9-28): the row as the player reads it.
     historyRows() {
       const cells = this.all('TableCellLSCLode').filter((x) => x.isValid && x.node.activeInHierarchy);
-      return cells.map((x) => ({ date: x.ngay ? x.ngay.string : null, station: x.dai ? x.dai.string : null, kind: x.kieu ? x.kieu.string : null, numbers: x.so ? x.so.string : null, state: x.trangThai ? x.trangThai.string : null }));
+      const read = (label) => (label ? label.string : null);
+      return cells.map((x) => ({
+        id: read(x.lbPhien), date: read(x.lbThoiGian), station: read(x.lbMien), kind: read(x.lbLoaiDe),
+        numbers: read(x.lbSoDanh), bet: read(x.lbTongCuoc), each: read(x.lbTien1Con), won: read(x.lbTienThang), state: read(x.lbKetQua),
+      }));
     },
     back() { const c = this.lode(); c.onclickBack(); return true; },
     // The lobby's shared bet history, as a banner's action opens it, then asked for this game alone.
@@ -193,9 +218,14 @@ function installHelpers() {
         });
       });
     },
+    // The shared list's own labels (T626/LSCAllItem.ts:30-45).
     sharedRows() {
       const cells = this.all('LSCAllItem').filter((x) => x.isValid && x.node.activeInHierarchy);
-      return cells.map((x) => ({ game: x.lbGameName ? x.lbGameName.string : null, bet: x.lbBet ? x.lbBet.string : null, win: x.lbWin ? x.lbWin.string : null, detail: x.lbDetail ? x.lbDetail.string : null }));
+      const read = (label) => (label ? label.string : null);
+      return cells.map((x) => ({
+        id: read(x.lbPhienId), time: read(x.lbTime), game: read(x.lbNameGame), bet: read(x.lbSoTien),
+        won: read(x.lbTienThang), state: read(x.lbKetQua), detail: read(x.lbChiTietChoi),
+      }));
     },
   };
   window.__lode = h;
@@ -231,7 +261,7 @@ function step(name, ok, detail) {
 }
 const shot = (name) => rec.page.screenshot({ path: path.join(cfg.artifacts, `lode-${cfg.portal}-${name}.png`) });
 const ev = (fn, arg) => rec.page.evaluate(fn, arg);
-const playerId = () => Number(query(`SELECT id FROM identity.player WHERE login_id = (SELECT id FROM identity.login WHERE username = '${cfg.username}')`));
+const playerId = () => Number(query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`));
 
 async function main(browser) {
   worker(['game-switch', String(GAME), 'open', '--by', 'e2e-lode', '--note', 'genb-lode-flow']);
@@ -339,7 +369,10 @@ async function main(browser) {
   await ev(() => window.__lode.confirmStep());
   const popup = await until(() => ev(() => window.__lode.confirmPopup()), 30_000);
   await shot('confirm');
-  step('the first step wrote nothing and the confirm popup came', popup && Number(query('SELECT count(*) FROM game.lode_ticket')) === before.tickets, { written, popup });
+  step('the first step wrote nothing and the confirm popup tells the ticket',
+    popup && popup.day === tomorrow && popup.numbers === '55' && popup.station.includes(southern.name.toUpperCase())
+      && digits(popup.total) === digits(written.total) * 1_000 && Number(query('SELECT count(*) FROM game.lode_ticket')) === before.tickets,
+    { written, popup, station: southern.name });
   await ev(() => window.__lode.confirmTicket());
   const sold = await until(() => Promise.resolve(rec.said.includes('Đặt cược thành công!') ? true : null), 30_000);
   const row = await until(() => {
@@ -358,7 +391,11 @@ async function main(browser) {
   await page.waitForTimeout(1_200);
   await shot('history');
   const history = rec.rest.find((r) => r.path === '/lode/user/history');
-  step('the scene\'s own history tells the ticket', rows && rows.some((r) => (r.numbers ?? '').includes('55')) && history?.http === 200, { rows: rows ?? [], rest: history ?? null });
+  const mine = (rows ?? []).find((r) => r.numbers === '55');
+  step('the scene\'s own history tells the ticket',
+    mine && mine.kind === 'Lô 2 Số' && mine.station === southern.name && mine.date === tomorrow
+      && digits(mine.bet) === 18_000 && mine.state === 'Đang chờ' && history?.http === 200,
+    { rows: rows ?? [], rest: history ?? null });
 
   // 6. A page whose balance is stale lets a ticket beyond it through; the server refuses it in its own words, and the scene lives on.
   await ev(() => window.__lode.historyRows());
@@ -378,9 +415,14 @@ async function main(browser) {
 
   // 7.
   const results = await ev(() => window.__lode.resultsTab());
+  // The tab's button only shows the tab (onClickKetQuaTab); the answer the player waits on comes of picking a station in it
+  // (callBackChonMienKetQua), and the words are shown only while the tab is up (LC:971-975).
+  const resultStation = ((await ev(() => window.__lode.resultStations())) ?? [])[0];
+  const askedResult = resultStation ? await ev((name) => window.__lode.pickResultStation(name), resultStation.name) : false;
   const none = await until(() => Promise.resolve(rec.said.includes('Hiện chưa có kết quả!') ? true : null), 30_000);
   await shot('results');
-  step('the results tab of a day with no sheet: "Hiện chưa có kết quả!"', results && none, { said: rec.said.slice(-3) });
+  step('the results tab of a day with no sheet: "Hiện chưa có kết quả!"', results && askedResult && none,
+    { station: resultStation ?? null, said: rec.said.slice(-3), rest: rec.rest.filter((r) => r.path === '/lode/lotte/results') });
   const statsErrors = rec.errors.length;
   const stats = await ev(() => window.__lode.statsTab());
   await ev(() => window.__lode.statsLists());
@@ -396,11 +438,18 @@ async function main(browser) {
   const atLobby = await until(() => ev(() => Boolean(window.__lode.lobby())).catch(() => false), 120_000);
   step('back at the lobby', atLobby);
   await ev((tile) => window.__lode.sharedHistory(tile), TILE);
-  const shared = await until(async () => { const r = await ev(() => window.__lode.sharedRows()); return r.length ? r : null; }, 30_000);
+  // Wait for the answer, not for a row: with nothing ended the list is empty, and that is the thing being checked.
+  await until(() => Promise.resolve(rec.rest.some((r) => r.path.startsWith('/api/history/bets') && r.query.includes(`game_id=${TILE}`)) || null), 30_000);
   await page.waitForTimeout(1_200);
+  const shared = await ev(() => window.__lode.sharedRows());
   await shot('shared-history');
   const sharedRest = rec.rest.find((r) => r.path.startsWith('/api/history/bets') && r.query.includes(`game_id=${TILE}`));
-  step(`the shared bet history tells the ticket under ${TILE}`, shared && sharedRest?.http === 200, { rows: shared ?? [], rest: sharedRest ?? null, covered: covered.map((c) => ({ region: c.region, tabs: c.tabs.length, submodes: c.submodes.length })) });
+  // One line a round that HAS ENDED (GameHistory.cs:405-409, the rule of every game), and a draw of Lô Đề ends on the state lottery's
+  // sheet: a ticket still waiting is rightly absent here, while the game's own history (step 5) shows it as "Đang chờ". So what this
+  // asks of the shared history is that it answers for the tile at all, and that it holds no line for a ticket not yet drawn.
+  step(`the shared bet history answers for ${TILE}, with no line for a ticket still waiting`,
+    sharedRest?.http === 200 && (shared ?? []).every((r) => digits(r.bet) !== 18_000),
+    { rows: shared ?? [], rest: sharedRest ?? null, covered: covered.map((c) => ({ region: c.region, tabs: c.tabs.length, submodes: c.submodes.length })) });
 }
 
 let ok = true;
