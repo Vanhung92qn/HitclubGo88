@@ -14,7 +14,8 @@
 //   5. the back button to the lobby, then the tile again: the scene a second time, 1300 asked and answered again, the jackpot label right —
 //      a player who leaves and comes back is where they were
 // Every step demands no CSP violation, no uncaught error (the client's own throws, through cc._throw, among them), no request to another
-// origin, no HTTP 5xx, every socket on the site. One error is excused by name on one build: LJ1, the lobby's own (below).
+// origin, no HTTP 5xx, every socket on the site. Two errors of the client itself are excused by name, on the builds named: LD1 and JP1,
+// as e2e/genb-tayduky-flow.mjs excuses them.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -39,17 +40,26 @@ if (Object.values(cfg).some((v) => !v)) {
 }
 cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
-// The build the site serves, as genb-local.mjs read it (build-info.json's commit, its table of sha256): LJ1 is excused on it alone.
+// The build the site serves, as genb-local.mjs read it (build-info.json's commit, its table of sha256): LD1 is excused on it alone.
 cfg.clientCommit = env.E2E_CLIENT_COMMIT ?? '';
 cfg.clientTable = env.E2E_CLIENT_TABLE ?? '';
-// LJ1, the lobby's defect of the builds before the client lane's fix 6121d0047 ("the lobby jackpot update no longer throws without a Than
-// Tai row"): JackpotsNode.onUpdateJackPotMini reads t[GAME.THAN_TAI].length without a guard, and a portal's 10000 carries only the games
-// that have rows, 204 never among them — so every lobby jackpot update throws. It is the lobby's, not this game's: the same throw comes
-// with or without 605, and the fix is committed in the client repo and waiting on its next build. Excused only whole — the signature
-// below and nothing else — and only on the build and table named, as e2e/genb-bigslot-flow.mjs excuses LD1.
-const LOBBY_JACKPOT_DEFECT = new Map([
-  ['hitclub d92db989d23bd4e17460c962812fc1b98b264a9a', '241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1'],
+// LD1, the login's defect of these Go88 builds (Go88 VA-CLIENT, "Vá LD1"; not this game's): after each USER_INFO the client asks
+// logDeviceURL + "?fg=…" with the key "", the page asks itself, and GameHTTPManager's onreadystatechange throws on JSON.parse of the
+// release's index.html. The same table and the same narrow excuse as e2e/genb-tayduky-flow.mjs's: excused only whole — one page error of
+// that signature per HTML answer under "/?fg=", at most one per cmd 100 — and only on the build and table named. Kept in step with it;
+// with the fix built, both go.
+const LOG_DEVICE_DEFECT = new Map([
   ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
+  ['go88 6c6370ff743a35dac7c4a40afffb798a3c06b984', 'cab7c1177d72e13667e86792be807c147ff132b0dfe90cd9de70a218c4bc289e'],
+]);
+// JP1, the lobby's defect of the builds that do not carry "Vá JP" yet (Go88 VA-CLIENT "Vá JP — hũ sảnh không ném lỗi khi khung hũ thiếu
+// Thần Tài", commit 7aa7b1547, Hitclub 6121d0047; not this game's): logged in, LobbyViewController.onUpdateJackPot (LVC:1086-1088) calls
+// JackpotsNode.onUpdateJackPotMini, which reads t[204].length unguarded, so a jackpot frame carrying no Thần Tài row throws and the
+// lobby's labels never run. The patch is in the client sources and in no release yet. Excused only whole — one error of that signature
+// per jackpot frame, and no frame of the run carried a 204 row — and only on the build and table named. With the fix built, this goes.
+const LOBBY_JACKPOT_DEFECT = new Map([
+  ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
+  ['hitclub d92db989d23bd4e17460c962812fc1b98b264a9a', '241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1'],
 ]);
 const GAME = 605;
 const GID = 224;
@@ -248,7 +258,7 @@ function installHelpers() {
 // ------------------------------------------------------------------------------------------------ the recorder
 class StepFailed extends Error {}
 const rec = {
-  startedAt: Date.now(), steps: [], frames: [], toasts: [], csp: [], pageErrors: [], thrown: [], foreign: [], httpErrors: [], rest: [],
+  startedAt: Date.now(), steps: [], frames: [], toasts: [], csp: [], pageErrors: [], thrown: [], foreign: [], httpErrors: [], rest: [], htmlAnswers: [],
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -274,6 +284,10 @@ async function attach(context, page) {
   context.on('response', (response) => {
     const url = new URL(response.url());
     if (url.host !== cfg.host) return;
+    // HTML answered to a request that is not the page's own navigation (LD1's: an XHR read as JSON gets index.html).
+    if (/text\/html/.test(response.headers()['content-type'] ?? '') && response.request().resourceType() !== 'document') {
+      rec.htmlAnswers.push({ atMs: rec.now(), path: url.pathname, query: url.search.slice(0, 80), type: response.request().resourceType(), status: response.status() });
+    }
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), path: url.pathname, status: response.status() });
     if (url.pathname.startsWith('/api/')) rec.rest.push({ atMs: rec.now(), path: url.pathname, query: url.search, http: response.status() });
   });
@@ -443,33 +457,57 @@ try {
   if (!(error instanceof StepFailed)) console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 }
 const sockets = [...new Set(rec.frames.map((f) => f.host).filter(Boolean))];
-// LJ1 taken out of the page errors, when it comes whole, on the build and table reviewed alone.
+// LD1 taken out of the page errors (LOG_DEVICE_DEFECT), when it comes whole, on the build and table reviewed alone.
 function pageErrorsSeen() {
-  const table = LOBBY_JACKPOT_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
-  if (table === undefined) return { pageErrors: rec.pageErrors, lobbyJackpotTable: null };
+  const table = LOG_DEVICE_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
+  if (table === undefined) return { pageErrors: rec.pageErrors, logDeviceTable: null };
   const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
   if (!reviewed.same) {
-    console.log(`NOTE LJ1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
-    return { pageErrors: rec.pageErrors, lobbyJackpotTable: reviewed };
+    console.log(`NOTE LD1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    return { pageErrors: rec.pageErrors, logDeviceTable: reviewed };
   }
-  const isLJ1 = (v) => v.text.startsWith("TypeError: Cannot read properties of undefined (reading 'length')")
-    && /^\s*at \S*onUpdateJackPotMini \(/.test(v.where ?? '') && /onUpdateJackPot \(/.test(v.where ?? '');
-  const errors = rec.pageErrors.filter(isLJ1).length;
-  console.log(`NOTE LJ1 of build ${cfg.clientCommit.slice(0, 9)} (the lobby's jackpot update without a Than Tai row): ${errors} errors, all of them excused`);
-  rec.excusedLJ1 = { table, errors };
-  return { pageErrors: rec.pageErrors.filter((v) => !isLJ1(v)), lobbyJackpotTable: reviewed };
+  const isL1 = (v) => v.text.startsWith("SyntaxError: Unexpected token '<'") && /^\s*at JSON\.parse \(<anonymous>\) \| +at \S*onreadystatechange \(/.test(v.where ?? '');
+  const asked = rec.htmlAnswers.filter((h) => h.path === '/' && h.query.startsWith('?fg=') && h.type === 'xhr').length;
+  const errors = rec.pageErrors.filter(isL1).length;
+  const lobbies = rec.frames.filter((f) => f.socket === '/ws/card' && f.direction === 'received' && f.cmd === 100).length;
+  const whole = errors === asked && errors <= lobbies;
+  console.log(`NOTE LD1 of build ${cfg.clientCommit.slice(0, 9)} (logDeviceURL "" asks the page itself): ${errors} errors, ${asked} answers of HTML, ${lobbies} cmd 100 — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedL1 = { table, errors, asked, lobbies, whole };
+  return { pageErrors: whole ? rec.pageErrors.filter((v) => !isL1(v)) : rec.pageErrors, logDeviceTable: reviewed };
+}
+// JP1 taken out of what LD1 left, on the build and table reviewed alone, and only when it came whole.
+function lobbyDefectSeen(pageErrors) {
+  const table = LOBBY_JACKPOT_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
+  if (table === undefined) return { pageErrors, lobbyJackpotTable: null };
+  const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
+  if (!reviewed.same) {
+    console.log(`NOTE JP1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    return { pageErrors, lobbyJackpotTable: reviewed };
+  }
+  const isJ1 = (v) => v.text.startsWith("TypeError: Cannot read properties of undefined (reading 'length')")
+    && /^\s*at \S*onUpdateJackPotMini \(/.test(v.where ?? '');
+  // The lobby's jackpot frames (FETCH_TOP_JACKPOTS, 10000) and how many carried a Thần Tài row: with one, the client would not throw.
+  const lobbyJackpots = rec.frames.filter((f) => f.direction === 'received' && f.cmd === 10_000);
+  const withThanTai = lobbyJackpots.filter((f) => (f.body?.Js ?? []).some((row) => row.gid === 204)).length;
+  const errors = pageErrors.filter(isJ1).length;
+  const whole = errors > 0 && withThanTai === 0 && errors <= lobbyJackpots.length;
+  console.log(`NOTE JP1 of build ${cfg.clientCommit.slice(0, 9)} (JackpotsNode reads t[204].length unguarded): ${errors} errors, ${lobbyJackpots.length} jackpot frames, ${withThanTai} of them with a 204 row — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedJ1 = { table, errors, lobbyJackpots: lobbyJackpots.length, withThanTai, whole };
+  return { pageErrors: whole ? pageErrors.filter((v) => !isJ1(v)) : pageErrors, lobbyJackpotTable: reviewed };
 }
 const seen = pageErrorsSeen();
+const lobbySeen = lobbyDefectSeen(seen.pageErrors);
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
-  ['no uncaught error', seen.pageErrors.length === 0 && rec.thrown.length === 0, [...seen.pageErrors, ...rec.thrown].slice(0, 5)],
+  ['no uncaught error', lobbySeen.pageErrors.length === 0 && rec.thrown.length === 0, [...lobbySeen.pageErrors, ...rec.thrown].slice(0, 5)],
   ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
   ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
   ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
 ];
-// The build of the LJ1 excuse serves the table reviewed: one file changed and it is another build.
-if (seen.lobbyJackpotTable) checks.push(['the build of the LJ1 excuse serves the table reviewed', seen.lobbyJackpotTable.same, seen.lobbyJackpotTable]);
+// The build of each excuse serves the table reviewed: one file changed and it is another build.
+if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
+if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });

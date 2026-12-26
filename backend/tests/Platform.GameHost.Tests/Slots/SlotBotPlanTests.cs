@@ -42,9 +42,9 @@ public sealed class SlotBotPlanTests
             }
         }
 
-        // Three versions of three stakes — Mini Poker (199), Kim Cương AnyTwo (2202), Thần Tài WildPops (2204) — and Mèo Tài Lộc (605),
-        // whose client offers five.
-        Assert.Equal(14, checkedPools);
+        // Four versions of three stakes — Mini Poker (199), Kim Cương AnyTwo (2202), Thần Tài WildPops (2204), Tây Du Ký (606) — and Mèo
+        // Tài Lộc (605), whose client offers five.
+        Assert.Equal(17, checkedPools);
     }
 
     [Fact]
