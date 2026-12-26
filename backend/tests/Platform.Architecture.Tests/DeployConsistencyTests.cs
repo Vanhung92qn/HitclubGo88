@@ -330,19 +330,21 @@ public sealed partial class DeployConsistencyTests
         Assert.DoesNotContain(portal, settings.IsMatch);
     }
 
-    [Fact]
-    public void The_portals_turn_on_the_phoenix_jackpot_for_every_process_alike()
+    [Theory]
+    [InlineData(2009)]
+    [InlineData(2012)]
+    public void The_portals_turn_on_a_table_s_jackpot_for_every_process_alike(int gameId)
     {
-        // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18): on in the portal's own map, which every process takes — the gamehost draws
-        // the slot, the admin and the worker pop it, the api names it — not in the hosts' map alone: a process that read it off would
-        // refuse what another one shows.
+        // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18) and Bầu Cua 2012's (the owner, 2026-12-26): on in the portal's own map, which
+        // every process takes — the gamehost draws the slot, the admin and the worker pop it, the api names it — not in the hosts' map
+        // alone: a process that read it off would refuse what another one shows.
         var portal = ReadLines("deploy/compose.portal.yml");
         var opens = portal.IndexOf("x-portal-env: &portal-env");
         var ends = portal.FindIndex(opens + 1, l => l.StartsWith("x-", StringComparison.Ordinal) || l.StartsWith("services:", StringComparison.Ordinal));
 
         Assert.True(opens >= 0 && ends > opens);
-        Assert.Contains("Jackpot__Games__2009__Enabled: \"true\"", portal.GetRange(opens, ends - opens));
-        Assert.Single(portal, l => l.StartsWith("Jackpot__Games__2009__", StringComparison.Ordinal));
+        Assert.Contains($"Jackpot__Games__{gameId}__Enabled: \"true\"", portal.GetRange(opens, ends - opens));
+        Assert.Single(portal, l => l.StartsWith($"Jackpot__Games__{gameId}__", StringComparison.Ordinal));
     }
 
     [Fact]

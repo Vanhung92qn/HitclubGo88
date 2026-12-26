@@ -28,7 +28,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 |---|---|---|
 | Bầu Cua Lộc Thú (16) | 50.000.000 · 650 phần vạn · không trần (V049) | chạy bản 1 (chỉ chia khách ảo, cổng Chặt); chuyển bản 2 sau Rồng Hổ |
 | Bầu Cua thường (12) | 5.000.000 · 650 phần vạn · không trần (V049) | như trên |
-| Bầu Cua 4 ô (2012), dây chỉ ở cổng đời B (Hitclub, Go88) | 5.000.000 · 650 phần vạn · không trần (V640; L-B3 của lead cổng 14/12, như bản thường 12) | **bản 2 từ đầu** (L-B3): người thật cược cửa nổ chia hũ, trả qua sổ cái. Host đăng ký ở mọi cổng; công tắc game (V640) và khoá hũ (`Jackpot:Games:2012:Enabled`) **Tắt** tới khi chủ duyệt bật. Xong trên nhánh `game/baucua2012` 2026-12-16, chờ lead gộp (§13.1; `cong/go88/HOP-DONG-BAU-CUA.md` §9, §19) |
+| Bầu Cua 4 ô (2012), dây chỉ ở cổng đời B (Hitclub, Go88) | 50.000.000 · 650 phần vạn · không trần (V640; mầm lên 50 triệu ở V980: bảng hũ ngoài sảnh ẩn Bầu Cua khi hũ thấp hơn) | **bản 2 từ đầu** (L-B3): người thật cược cửa nổ chia hũ, trả qua sổ cái; chỉ nổ khi admin đặt. Khoá `Jackpot:Games:2012:Enabled` **Bật** ở `&portal-env` (chủ, 26/12) (§13.1; `cong/go88/HOP-DONG-BAU-CUA.md` §9) |
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |

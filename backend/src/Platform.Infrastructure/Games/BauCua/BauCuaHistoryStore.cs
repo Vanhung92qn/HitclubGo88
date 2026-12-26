@@ -2,6 +2,7 @@ using Games.BauCua;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.BauCua;
@@ -320,6 +321,33 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         }
 
         return names;
+    }
+
+    /// <summary>
+    /// The version's jackpot pool for the generation-B lobby's row (its 10000; docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1), as its table has
+    /// told it: the pool, unless a round neither paid nor refunded popped it — 🔴 the pop is decided at the round's close, the pool back at
+    /// its seed, and the table tells it with the 1407 alone — then what that round popped. Only while the game is open, its switch read in
+    /// the same statement. Null when the game is closed or has no pool.
+    /// </summary>
+    public async Task<long?> ReadLobbyPoolAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT coalesce((SELECT p.amount
+                               FROM game.jackpot_pop AS p
+                               JOIN game.baucua_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                              WHERE p.game_id = j.game_id AND p.status = {(short)JackpotPopStatus.Popped}
+                                AND r.status NOT IN ({(short)BauCuaRoundStatus.Settled}, {(short)BauCuaRoundStatus.Voided})
+                              ORDER BY p.id DESC
+                              LIMIT 1),
+                            j.amount)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1 AND {GameSwitchStore.IsOpen("j.game_id")}
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
     }
 
     /// <summary>The position's player (<c>p.player_id</c>) is neither a test account nor of the crowd (kind 3, P7c).</summary>

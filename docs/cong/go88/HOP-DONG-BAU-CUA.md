@@ -78,7 +78,7 @@ của bạn , còn nó có bất buộc theo nó không tự sửa".
 | Cược lại, giữ nút để tự cược lại | ảnh; BCC:187-236, :347-353 | ảnh; server nhận `1409` (§6.2) |
 | Đặt cược 20 s | ảnh không ghi; client đếm `timeForBettingBC` 20 (GCM:341) | Sunwin bản thường: 20 s |
 | Mức tối thiểu, phỉnh, trần cửa | ảnh không ghi | lead chốt 14/12 (L-B6): như Sunwin bản thường — tối thiểu 1.000 (`BauCuaClassicOptions.cs:19`, kiểm ở `Games.BauCua/BetAdmission.cs:176-178`), trần 100 tr mỗi cửa (`Games.BauCua/BetAdmission.cs:78`), phỉnh 10 nút 1K → 50 tr (`BauCuaFourReelsWire.cs:43-44`) |
-| Mầm hũ, phần góp | ảnh không ghi | lead chốt 14/12 (L-B3): như bản thường 12 — 5.000.000 · 650 phần vạn · không trần (`V049_baucua_jackpot_config.sql:6`); công tắc hũ của 2012 ĐÓNG tới khi chủ bật |
+| Mầm hũ, phần góp | ảnh không ghi | mầm 50.000.000 (chủ 26/12, V980; trước đó 5.000.000 như bản thường 12) · 650 phần vạn · không trần (V640); công tắc hũ của 2012 BẬT ở cả hai cổng (chủ 26/12) |
 
 ## 1. Vận chuyển, gid, mã chuẩn
 
@@ -248,11 +248,14 @@ không kiểm mà thiếu thì phần sau của khung bị bỏ dở.
 - `un`: client so `un` với `displayName` của mình (:1124-1127), rồi tra `getPlayer(un)` theo uid (:1128-1135) ⇒ gửi **uid**
   [ĐỊNH NGHĨA]: suất của mình vẫn hiện nhờ `isMine()` (:1132), suất người khác có phỉnh bay. `jpr` = tiền suất.
 - `202.jpa` (BCC:510-513): hũ hiện tại. Đời B không có khung đẩy hũ giữa ván ⇒ số hũ chỉ đổi ở `202` và `1407`.
-- Hũ TẮT (công tắc hũ của 2012 đóng, mặc định tới khi chủ duyệt bật — L-B3): `202` không gửi `jpa` (nhãn hiện 0, BCC:76); `1407` vẫn gửi
+- Hũ của 2012 BẬT ở cả hai cổng từ 26/12 (`Jackpot__Games__2012__Enabled` ở `&portal-env`). Khi khoá đó TẮT: `202` không gửi `jpa` (nhãn hiện 0, BCC:76); `1407` vẫn gửi
   `jpl[0]` với `jpMS`, `jpf:false`, `jpa:0`, `jpi:0`, `jpl:[]` [ĐỊNH NGHĨA; lead đồng ý 14/12, L-B5 — như Tài Xỉu 100 gửi `tJpV` 0]. 🔴 Đã gửi `jpl[0]` thì `jpa` phải là số: thiếu ⇒
   `addMoreJackpot(undefined − …)` (:921-924) ⇒ nhãn hiện NaN.
 - Biểu tượng hũ của Bầu Cua ở sảnh: khoá `BAU_CUA`, `indexKey "0"` (JCM:24, :78-81), qua `vg_jackpots` / `10000 Js` (`HOP-DONG-DANG-NHAP.md`
-  §4.4) — đường chung của hũ sảnh đời B; Bầu Cua chỉ cần có dòng hũ khi hũ bật.
+  §4.4) — đường chung của hũ sảnh đời B. Dòng của ta: `{gid:14, b:0, aid:1, J}` trong `10000` của socket mini, chỉ khi hũ bật và game mở
+  (`BauCuaHistoryStore.ReadLobbyPoolAsync`). 🔴 `J` là số bàn đã nói: ván nổ mà chưa trả thì là số vừa nổ, không phải mầm (§13). Bảng hũ ngoài
+  sảnh ẩn dòng Bầu Cua khi `J` < 50.000.000 (`min` của `configJackpotsNode`; Hitclub `T588/JackpotContent.ts:78-80`) ⇒ mầm 50.000.000 (V980).
+  Cửa hũ công khai của api không có 2012 (`PublicJackpots.ToldAtTheTableAlone`).
 
 ### 9.2 Trong ván (bốn điều kiện lead duyệt 13/12, SO-LUAT §18)
 
@@ -277,7 +280,7 @@ chủ duyệt 05/11). Bầu Cua của ta hôm nay chạy **bản 1** [ĐỌC]: l
 (`BauCuaRoundStore.cs:366-371` gọi `JackpotStore.CloseRoundWithinAsync` bản có `anyWallet`; THIET-KE-HU §1: "chuyển bản 2 sau Rồng Hổ").
 Đường bản 2 đã có ở họ hũ chung và đã chạy cho Aviator, Keno, Tài Xỉu 100 đời B: `CloseRoundWithinAsync` nhận ví theo cửa
 (`JackpotStore.cs:331-345`), trả suất người thật lúc quyết toán (`JackpotStore.PayWalletSharesAsync`, `JackpotStore.cs:625`; cách gọi:
-`AviatorRoundStore.cs:622-643`). Lead chốt 14/12: 2012 chạy bản 2; công tắc hũ ĐÓNG tới khi chủ bật, như Tài Xỉu 100 (§19 H3).
+`AviatorRoundStore.cs:622-643`). Lead chốt 14/12: 2012 chạy bản 2; công tắc hũ mở 26/12 theo lời chủ (§9.1).
 
 ## 10. `1415` — lịch sử hũ
 
@@ -439,8 +442,8 @@ Giữ lịch của bản thường. Ván nổ: hoạt cảnh nổ chạy 7 s t�
     dòng công tắc ở hai chỗ). Dòng mã chuẩn của bảng `../README.md` §5 đi **cùng commit migration**.
   - 🔴 (điều kiện 2) Thử backfill / CHECK / trigger trên DB có sẵn ván mọi trạng thái (`PostgresFixture.MigrateThroughAsync` + ván 12, 16 đã quyết toán, ván Lộc Thú
     có cuộn), không chỉ template rỗng (`CLAUDE.md` §4, bài học V554).
-- H3. Hũ bản 2 cho 2012 (L-B3), công tắc hũ ĐÓNG tới khi chủ bật; mầm 5.000.000, góp 650 phần vạn, không trần (dòng
-  `game.jackpot_pool` của 2012 trong V586). Lệnh nổ cùng ván với xí ngầu ép: không huỷ (L-B4). Chỗ huỷ là tham số `forced` của
+- H3. Hũ bản 2 cho 2012 (L-B3); chủ bật hũ 26/12, mầm nâng lên 50.000.000 (V980, §9.1); góp 650 phần vạn, không trần (dòng
+  `game.jackpot_pool` của 2012 trong V640). Lệnh nổ cùng ván với xí ngầu ép: không huỷ (L-B4). Chỗ huỷ là tham số `forced` của
   `JackpotStore.CloseRoundWithinAsync` (`JackpotStore.cs:328`, :339) do kho ván truyền vào: bản bốn cuộn truyền "ô cuộn bị ép" — không bao
   giờ, vì đặt kết quả chỉ đặt xí ngầu — nên họ hũ chung không đổi, bản 12 / 16 giữ nguyên. Khoá ván gọi `JackpotStore.CloseRoundWithinAsync` bản nhận ví theo cửa (`JackpotStore.cs:331-345`), mẫu
   nổ bốn cuộn; quyết toán trả suất người thật bằng `PayWalletSharesAsync` trước khi đóng ván (khuôn `AviatorRoundStore.cs:622-643`). Gid 12
