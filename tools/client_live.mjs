@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plays a portal's client that is not released yet, in this machine's browser, against the portal's real server.
 //
-//   node tools/client_live.mjs <hitclub|go88>                 the Cocos editor's Preview (http://localhost:7456)
+//   node tools/client_live.mjs <hitclub|go88>                 the Preview of the Cocos editor that has this portal's client open
 //   node tools/client_live.mjs <hitclub|go88> --from URL|DIR  another Preview, or a build folder (the one holding index.html)
 //
 // The page is at a fixed address: http://127.0.0.1:7500 for Hitclub, :7501 for Go88. Bets made there are real bets of the portal's ledger.
@@ -42,8 +42,8 @@ if (!portal || (flag !== undefined && (flag !== '--from' || !value)) || rest.len
   console.error('usage: node tools/client_live.mjs <hitclub|go88> [--from <preview url | build folder>]');
   process.exit(2);
 }
-const from = value ?? 'http://localhost:7456';
-const preview = /^https?:\/\//.test(from) ? new URL(from) : null;
+const fromBuild = value !== undefined && !/^https?:\/\//.test(value);
+let preview = value !== undefined && !fromBuild ? new URL(value) : null;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const own = `127.0.0.1:${portal.port}`;
 
@@ -54,12 +54,12 @@ const isServer = (p) => doorPaths.some((d) => (d.endsWith('*') ? p.startsWith(d.
 
 // The files a build takes from the client's build-templates (app-config.json above all): Preview does not serve them.
 let templates = null;
-if (preview) {
+if (!fromBuild) {
   const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
   templates = path.join(path.dirname(common), 'Client', portal.project, 'build-templates', 'web-mobile');
   if (!fs.existsSync(path.join(templates, 'app-config.json'))) throw new Error(`${templates}: no app-config.json`);
-} else if (!fs.existsSync(path.join(from, 'index.html'))) {
-  throw new Error(`${from}: no index.html, not a build folder`);
+} else if (!fs.existsSync(path.join(value, 'index.html'))) {
+  throw new Error(`${value}: no index.html, not a build folder`);
 }
 
 const toOwn = (text) => text.replaceAll(`https://${portal.host}`, `http://${own}`).replaceAll(`wss://${portal.host}`, `ws://${own}`);
@@ -70,10 +70,10 @@ const pageScript = `<script>(function () {
     if (url === far || url.indexOf(far + '/') === 0) args[0] = near + url.slice(far.length);
     return Reflect.construct(target, args);
   } });
-  ${preview ? 'window.dkm = "";' : ''}
+  ${fromBuild ? '' : 'window.dkm = "";'}
 })();</script>`;
 // Preview's toolbar off: the game fills the window, as released. dkm: lib/boot.js of the build's page sets it, the login request reads it.
-const pageStyle = preview ? '<style>.toolbar { display: none !important; }</style>' : '';
+const pageStyle = fromBuild ? '' : '<style>.toolbar { display: none !important; }</style>';
 const page = (html) => html.replace(/<head[^>]*>/i, (head) => head + pageScript + pageStyle);
 const NO_RELOAD = 'window.io = function () { var s = { on: function () { return s; }, emit: function () { return s; } }; return s; };';
 
@@ -136,8 +136,21 @@ function askPortal(req, res) {
   req.pipe(out);
 }
 
-function askPreview(req, res, pathname) {
+// Each editor serves its Preview on the next free port from 7456, and the page names the project: two clients may be open at once.
+async function editorPreview() {
+  const asks = [7456, 7457, 7458, 7459].map(async (port) => {
+    const url = new URL(`http://localhost:${port}`);
+    const html = await (await fetch(url, { signal: AbortSignal.timeout(30000) })).text();
+    if (!html.includes(`<title>CocosCreator | ${portal.project}</title>`)) throw new Error(`${port}: not ${portal.project}`);
+    return url;
+  });
+  return Promise.any(asks).catch(() => null);
+}
+
+async function askPreview(req, res, pathname) {
   if (pathname === '/socket.io/socket.io.js') return send(res, 200, NO_RELOAD, MIME['.js']);
+  if (value === undefined && (pathname === '/' || !preview)) preview = await editorPreview();
+  if (!preview) return send(res, 502, `No Cocos Creator 2.4.15 has the project ${portal.project} open, or it is still loading: press F5 in a minute.`, 'text/plain');
   const headers = { ...req.headers, host: preview.host };
   delete headers['accept-encoding'];
   const out = http.request({ host: preview.hostname, port: preview.port || 80, method: req.method, path: req.url, headers }, (up) => {
@@ -158,17 +171,17 @@ function askPreview(req, res, pathname) {
 }
 
 function askBuild(res, pathname) {
-  if (pathname === '/' || pathname === '/index.html') return send(res, 200, page(fs.readFileSync(path.join(from, 'index.html'), 'utf8')), MIME['.html']);
-  const file = fileUnder(from, pathname);
+  if (pathname === '/' || pathname === '/index.html') return send(res, 200, page(fs.readFileSync(path.join(value, 'index.html'), 'utf8')), MIME['.html']);
+  const file = fileUnder(value, pathname);
   return file ? sendFile(res, file) : send(res, 404, 'not found', 'text/plain');
 }
 
 const server = http.createServer((req, res) => {
   const pathname = pathOf(req);
   if (!pathname || !isOurs(req)) return send(res, 403, `open http://${own}/`, 'text/plain');
-  if (preview && pathname === '/socket.io/socket.io.js') return askPreview(req, res, pathname);
+  if (!fromBuild && pathname === '/socket.io/socket.io.js') return askPreview(req, res, pathname);
   if (isServer(pathname)) return askPortal(req, res);
-  return preview ? askPreview(req, res, pathname) : askBuild(res, pathname);
+  return fromBuild ? askBuild(res, pathname) : askPreview(req, res, pathname);
 });
 
 server.on('upgrade', (req, socket, head) => {
@@ -204,5 +217,5 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(portal.port, '127.0.0.1', () => {
-  console.log(`${name}: http://${own}/  client: ${preview ? preview.origin : path.resolve(from)}  server: https://${portal.host}`);
+  console.log(`${name}: http://${own}/  client: ${fromBuild ? path.resolve(value) : value ?? `the editor with ${portal.project} open`}  server: https://${portal.host}`);
 });

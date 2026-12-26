@@ -554,8 +554,12 @@ Cùng công cụ với client Sunwin (`tools/client_release.py`; mục 7, `VAN-H
    node tools/client_live.mjs hitclub --from <web-mobile>  # một bản build thay cho Preview; hoặc --from <địa chỉ Preview khác>
    ```
    - 🔴 Server là production: cược ở đây là cược thật trong sổ của cổng, tài khoản là tài khoản của cổng.
-   - Editor phải đang mở đúng client đó, `start-scene` trong `settings/project.json` là cảnh `Login` (chỉ đổi lúc thử, không commit).
-     Sửa mã xong bấm F5: việc trang tự tải lại của Preview bị tắt vì nó dùng `/socket.io`, đường của Xì Dách 2422.
+   - Cách nhanh: bấm đúp `Thu Hitclub.cmd` hoặc `Thu Go88.cmd` trong thư mục `Client` (ngoài repo). Nó mở editor nếu project chưa mở, rồi chạy công cụ này.
+     Mở editor lần đầu mất 8–9 phút (lần sau khoảng 3 phút), nên mở một lần rồi để đó. Hai project mở cùng lúc được: công cụ tự tìm đúng editor theo tên project trên trang Preview
+     (cổng 7456–7459).
+   - `start-scene` trong `settings/project.json` là cảnh `Login` (chỉ đổi lúc thử, không commit; trả về `current` trước khi build).
+   - Sửa mã xong gọi `curl http://localhost:7456/update-db` (cổng Preview của project đó), chờ khoảng 10 giây rồi bấm F5; không phải chạm vào editor. Để yên thì
+     editor không tự biên dịch (đo 26/12). Việc trang tự tải lại của Preview bị tắt vì nó dùng `/socket.io`, đường của Xì Dách 2422.
    - Đường nào thuộc server lấy thẳng từ `deploy/portal/Caddyfile` của cây đang đứng; thêm đường ở cửa thì không phải sửa công cụ.
    - Chỉ nghe trên 127.0.0.1 và chỉ nhận trang của chính nó (`localhost` hay trang khác: 403). Không ghi mật khẩu, token hay khung vào log.
    - Không có CSP của cổng, và chữ `localhost` / `127.0.0.1` là "máy dev" với vài hàm của client (`StringUtil.isDevWebHost`): bản build vẫn

@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Chơi thử client chưa phát hành ngay trên máy dev, hai cổng cùng lúc (chat 04)
+
+- **Việc**: editor Cocos của Hitclub và Go88 mở sẵn, mỗi cổng một trang chơi thử nối server thật (`http://127.0.0.1:7500` Hitclub, `:7501` Go88). `tools/client_live.mjs` tự tìm
+  đúng editor theo tên project trên trang Preview; trước đó nó luôn lấy cổng 7456, nên mở hai editor thì trang Go88 chạy client Hitclub. Cách dùng: `docs/HUONG-DAN-DEPLOY.md`.
+- **Đo**: sửa một tệp `.ts` rồi gọi `/update-db` của Preview thì khoảng 10 giây sau mã mới đã biên dịch, không chạm vào editor; để yên 30 giây thì editor không tự biên dịch.
+  Chưa đo được việc bấm vào cửa sổ editor (Windows không cho kịch bản đưa cửa sổ lên trước).
+- **Engine đã vá đọc từ ổ C**: `local/settings.json` của hai project (ngoài git) vẫn trỏ `H:\clients`, tức xoá thư mục cũ đó là build ra engine gốc hoặc hỏng. Đã đổi sang engine trong
+  `Client` và xác nhận bằng nhật ký editor. Hai bản build 26/12 không bị ảnh hưởng: 643 trên 643 tệp engine của hai nơi trùng nhau.
+- **Cạm bẫy**: hai editor cùng mở một project là hỏng bộ đệm của nhau. Editor đang tải thì trang Preview chưa trả lời, nên phải nhận ra nó bằng dòng lệnh của tiến trình.
+
 ## 2026-12-26 — Client gói X lên Go88, deploy lượt 8 của đợt 4 (lead)
 
 - **Client Go88** `c28354fd22e1faf9` LIVE 18:45 (commit client `7be4e0f3e`, 12.308 tệp, chỉ gửi 21 tệp mới, 27 MB). Bản trước còn trong kho: `773a887f95c1bf64`; quay lui bằng
