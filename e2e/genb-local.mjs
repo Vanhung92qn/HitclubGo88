@@ -60,6 +60,10 @@
 //                       tamhoa-wire is genb-tamhoa-wire.mjs (no browser: a round of Tam Hoa 602, the client's vgmn_89 —
 //                       docs/cong/go88/HOP-DONG-TAM-HOA.md, step TH8): the same as batmon-wire for 602 (Jackpot:Games:602:Enabled, its
 //                       switch opened and closed again by the script, the round's result set by the run's own admin host);
+//                       hachong-wire is genb-hachong-wire.mjs (no browser: a round of Hắc Hồng 610, the client's vgmn_88 —
+//                       docs/cong/go88/HOP-DONG-HAC-HONG.md, step HH8): as tamhoa-wire for 610 (Jackpot:Games:610:Enabled, its switch
+//                       opened and closed again by the script) but WITHOUT the admin — the game's admin page is its own package, so the
+//                       round shows the cards it drew and the script checks the commitment the open published;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
@@ -135,6 +139,7 @@ const SCRIPTS = {
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
+  'hachong-wire': 'genb-hachong-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs',
 };
@@ -186,6 +191,8 @@ const BATMON = phases.includes('batmon-wire');
 const BATMON_FLOW = phases.includes('batmon-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
+// Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
+const HACHONG = phases.includes('hachong-wire');
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -389,6 +396,7 @@ const common = {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
+  ...(HACHONG ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd).
   BotSettings__Source: 'Database',
@@ -754,6 +762,7 @@ for (const phase of code === 0 ? phases : []) {
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'batmon-flow': `---- ${portal}: Bát Môn 601 through the page, its guests on`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
+      'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
     }[phase]

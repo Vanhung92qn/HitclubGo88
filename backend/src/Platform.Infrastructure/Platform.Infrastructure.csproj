@@ -33,6 +33,7 @@
     <ProjectReference Include="..\Games.Volta\Games.Volta.csproj" />
     <ProjectReference Include="..\Games.BatMon\Games.BatMon.csproj" />
     <ProjectReference Include="..\Games.TamHoa\Games.TamHoa.csproj" />
+    <ProjectReference Include="..\Games.HacHong\Games.HacHong.csproj" />
   </ItemGroup>
 
   <ItemGroup>

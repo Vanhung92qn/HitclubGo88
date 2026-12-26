@@ -61,8 +61,11 @@ using Platform.GameHost.Games.BauCua.FourReels;
 using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.BauCua;
+using Games.HacHong;
 using Games.TamHoa;
+using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.TamHoa;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
@@ -108,6 +111,7 @@ internal static class SocketDialects
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
+                HacHongGame.GameId => services.AddHacHong(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -299,6 +303,11 @@ internal static class SocketDialects
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BauCuaFourReelsOptions.GameId).On
                     ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaFourReelsOptions.GameId)
                     : null,
+                // Hắc Hồng's row while its jackpot runs, on a portal that serves the game (docs/cong/go88/HOP-DONG-HAC-HONG.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(HacHongGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), HacHongGame.GameId).On
+                    ? provider.GetRequiredService<IHacHongRoundStore>()
+                    : null,
                 // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,
                 // Tài Xỉu Live's and Xóc Đĩa Live's rows, as their narrators told them (docs/cong/go88/HOP-DONG-LIVE.md §4).
@@ -333,6 +342,7 @@ internal static class SocketDialects
                 provider.GetService<KenoTwentyOfEightyChat>(),
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
+                provider.GetService<HacHongCommands>(),
                 provider.GetService<LoDeMd5Chat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)

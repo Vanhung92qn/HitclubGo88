@@ -20,6 +20,7 @@ using Platform.GameHost.Games.Volta.Classic;
 using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BatMon;
+using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
@@ -257,7 +258,8 @@ internal sealed class ZoneCommands
     /// (<see cref="TaiXiuMd5Commands.Declared"/>, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2) are a block of their own, on their own plugin:
     /// these clients' game, no other host's. Volta 313's chat on its own plugin, "voltaChatPlugin"
     /// (<see cref="VoltaClassicSimmsJsonChat"/>, docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V5). Aviator Classic's (2506) on its own plugin,
-    /// "aviatorPlugin" (<see cref="AviatorClassicCommands"/>, docs/cong/go88/HOP-DONG-AVIATOR.md §4).
+    /// "aviatorPlugin" (<see cref="AviatorClassicCommands"/>, docs/cong/go88/HOP-DONG-AVIATOR.md §4). Hắc Hồng's (610) on its own,
+    /// "redBlackPlugin" (<see cref="HacHongCommands"/>, docs/cong/go88/HOP-DONG-HAC-HONG.md §5).
     /// </summary>
     /// <param name="tables">
     /// The card tables as the lobby reads them, on a host that holds tables — their games under the wire's gids
@@ -279,6 +281,10 @@ internal sealed class ZoneCommands
     /// <param name="tamHoa">
     /// Tam Hoa's (602) requests, "dynastyWheelPlugin" (<see cref="TamHoaCommands"/>, docs/cong/go88/HOP-DONG-TAM-HOA.md §5), on a portal that
     /// serves the game. Null: none of them.
+    /// </param>
+    /// <param name="hacHong">
+    /// Hắc Hồng's (610) requests, "redBlackPlugin" (<see cref="HacHongCommands"/>, docs/cong/go88/HOP-DONG-HAC-HONG.md §5), on a portal
+    /// that serves the game. Null: none of them.
     /// </param>
     /// <param name="loDeMd5Chat">
     /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
@@ -302,6 +308,7 @@ internal sealed class ZoneCommands
         KenoTwentyOfEightyChat? kenoChat = null,
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
+        HacHongCommands? hacHong = null,
         LoDeMd5Chat? loDeMd5Chat = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
@@ -346,6 +353,7 @@ internal sealed class ZoneCommands
             .. kenoChat is null ? [] : kenoChat.Declared,
             .. batMon is null ? [] : batMon.Declared,
             .. tamHoa is null ? [] : tamHoa.Declared,
+            .. hacHong is null ? [] : hacHong.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. aviator.Declared,
             new ZoneCommand(

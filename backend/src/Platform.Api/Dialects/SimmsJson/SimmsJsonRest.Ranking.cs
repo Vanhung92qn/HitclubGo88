@@ -103,6 +103,7 @@ internal static partial class SimmsJsonRest
             // Two popups of their own, whose rows are {fullname, total} (PR8:56-62, DXI:25-27).
             BatMonHistory => new BatMonTopReply(Ok, OkCode, "", [.. rows.Select(row => new BatMonTopRow(row.DisplayName, row.Amount))]),
             TamHoaHistory => new TamHoaTopReply(Ok, OkCode, "", [.. rows.Select(row => new TamHoaTopRow(row.DisplayName, row.Amount))]),
+            HacHongHistory => new HacHongTopReply(Ok, OkCode, "", [.. rows.Select(row => new HacHongTopRow(row.DisplayName, row.Amount))]),
             _ => Ranked(rows),
         };
     }

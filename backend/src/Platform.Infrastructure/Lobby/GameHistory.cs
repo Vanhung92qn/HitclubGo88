@@ -821,6 +821,7 @@ internal readonly record struct RoundRef(short Kind, long Id)
         // count them too, once their switches are on). Lô Đề's kind is every version's (302, 303, 2303).
         or LedgerReferenceKind.BatMonRound
         or LedgerReferenceKind.TamHoaRound
+        or LedgerReferenceKind.HacHongRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
         // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the

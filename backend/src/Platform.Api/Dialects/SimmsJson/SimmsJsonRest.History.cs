@@ -11,6 +11,7 @@ using Games.XocDia.LiveSevenGates;
 using Platform.Core.Identity;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.BauCua.Bonus;
 using Platform.Infrastructure.Games.Live.Money;
@@ -121,6 +122,8 @@ internal static partial class SimmsJsonRest
             BatMonHistory => await BatMonBetsAsync(services.GetRequiredService<BatMonHistoryStore>(), session.PlayerId, skip, take, ct),
             // Tam Hoa is 89 to its client and runs as 602: a row a round, settled or refunded (SimmsJsonRest.TamHoaHistory.cs).
             TamHoaHistory => await TamHoaBetsAsync(services.GetRequiredService<TamHoaHistoryStore>(), session.PlayerId, skip, take, ct),
+            // Hắc Hồng is 88 to its client and runs as 610: a row a round, settled or refunded (SimmsJsonRest.HacHongHistory.cs).
+            HacHongHistory => await HacHongBetsAsync(services.GetRequiredService<HacHongHistoryStore>(), session.PlayerId, skip, take, ct),
             // Aviator Classic is 221 to its client and runs as 2506: a row a bet of a round that ended (SimmsJsonRest.AviatorClassicHistory.cs).
             AviatorClassicHistory => await AviatorClassicBetsAsync(
                 services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), session.PlayerId, skip, take, ct),

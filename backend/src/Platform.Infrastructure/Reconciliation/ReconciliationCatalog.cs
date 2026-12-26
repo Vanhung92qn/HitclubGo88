@@ -32,6 +32,7 @@ public static class ReconciliationCatalog
         new KenoTwentyOfEightyReconciliation(),
         new BatMonReconciliation(),
         new TamHoaReconciliation(),
+        new HacHongReconciliation(),
         new LiveReconciliation(),
         new LiveTipsReconciliation(),
         new LiveJackpotReconciliation(),

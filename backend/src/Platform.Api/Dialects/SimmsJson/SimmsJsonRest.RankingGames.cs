@@ -3,6 +3,7 @@ using Games.BatMon;
 using Games.BauCua.Bonus;
 using Games.Slots;
 using Games.Slots.MiniPoker;
+using Games.HacHong;
 using Games.TamHoa;
 using Games.XocDia;
 using Platform.Core.Time;
@@ -13,6 +14,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Ranking;
 using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.TrenDuoi;
 
@@ -54,6 +56,9 @@ internal static partial class SimmsJsonRest
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
         [TamHoaHistory] = new(TamHoaGame.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<TamHoaHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+        [HacHongHistory] = new(HacHongGame.GameId, async (services, from, until, ct) =>
+            [.. (await services.GetRequiredService<HacHongHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
     };
 
