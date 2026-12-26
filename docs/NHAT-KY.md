@@ -8,18 +8,24 @@ Mục mới nhất ở trên cùng.
 - **Việc**: gamehost go88 hết bộ nhớ ngày 23/12 19:47Z, mọi game của cổng đứng khoảng 52 phút tới khi lead khởi động lại tay. Chủ chọn nâng
   trần trước, tìm nguyên nhân sau.
 - **Số đo** (`report.host_sample`, mẫu mỗi phút, đọc 26/12; hai cổng như nhau):
-  - tới hết 17/12: 450–570 MiB;
-  - từ 18/12: tăng trong ngày lên 915–980 MiB rồi đứng ở đó. 18/12 là ngày bật bot bài, Xóc Đĩa 2009 và nhiều gói đời B: trùng ngày,
-    **chưa** chứng minh là nguyên nhân;
-  - sau lần khởi động lại 23/12 20:4xZ: khoảng 16–20 giờ là về mức cũ ⇒ khởi động lại không phải cách chữa.
+  - theo tuổi tiến trình, ba lần chạy sau 18/12 gần như trùng nhau: khoảng 650 MiB lúc 4 giờ, 800 lúc 12 giờ, 910 lúc 20 giờ, 945–970 lúc
+    48 giờ ⇒ khởi động lại không phải cách chữa;
+  - bản đầu của mục này nói bộ nhớ "tăng từ 18/12": **sai**. Tới 17/12 cổng deploy liên tục, không lần chạy nào sống quá 5,3 giờ, nên số
+    thấp (450–570 MiB) chỉ vì tiến trình còn trẻ. So bộ nhớ phải so cùng tuổi.
+- **Rò thật** (dòng `Realtime metrics` của gamehost, 24–26/12): bộ nhớ còn sống sau các lần dọn toàn phần tăng 231 → 556 MB trong 34 giờ ở
+  go88, 184 → 555 MB trong 38 giờ ở hitclub; đáy heap mỗi giờ tăng 9,9 và 10,3 MB/giờ (r² 0,99 và 0,96). Heap tối đa dưới trần 1g là
+  768 MiB, khớp với tuổi thọ 64–71 giờ của hai lần chạy trước.
 - **Tệp**: `deploy/compose.portal.yml` (`gamehost-blue`, `gamehost-green`: `mem_limit: 2g`); bảng ngân sách RAM ở
   `cong/KE-HOACH-HITCLUB-GO88.md` §3.5.
 - **Nghiệp vụ đổi**: không. Ảnh không đổi; deploy đổi màu gamehost vì `gamehost.sh` so cả cấu hình.
 - **Đánh đổi**: thêm nhiều nhất 2 GiB khi cả hai cổng chạm trần (đo 26/12: máy còn 8,4 GiB), thêm 2 GiB nữa lúc một cổng đổi màu. .NET giữ
-  heap dưới 75% trần ⇒ heap được 1,5 GiB thay vì 768 MiB. Nếu là rò thì trần mới chỉ kéo dài thời gian.
+  heap dưới 75% trần ⇒ heap được 1,5 GiB thay vì 768 MiB. Rò còn nguyên, nên trần mới chỉ kéo dài thời gian: ước khoảng 5–6 ngày mỗi lần
+  chạy.
 - **Kiểm**: `docker compose config` dựng ra 2048 MiB cho cả hai màu; `test_portal` 15 bài (10 trên Windows, 5 trên WSL), `test_gamehost` +
   `test_rollout` 24, `doc_refs` OK.
-- **Còn mở**: vì sao bộ nhớ tăng từ 18/12; vì sao gamehost hết bộ nhớ thì treo mà không thoát, nên Docker không khởi động lại.
+- **Trên production** (26/12 02:3xZ): hai cổng `gamehost-blue` trần 2 GiB, healthy, `game-probe: PASS` 47 game, 0 lỗi trong log, đối soát sạch
+  (hitclub 811.078 giao dịch, go88 808.177).
+- **Còn mở**: thứ gì giữ bộ nhớ (đang tái hiện cục bộ); vì sao gamehost hết bộ nhớ thì treo mà không thoát, nên Docker không khởi động lại.
 
 ## 2026-12-25 — Client Go88 và Hitclub về `C:\Hitclubgo88\Client`
 
