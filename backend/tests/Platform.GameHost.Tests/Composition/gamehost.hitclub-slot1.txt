@@ -385,10 +385,11 @@ Platform.GameHost.Realtime.IDrainParticipant #21: Singleton factory Platform.Gam
 Platform.GameHost.Realtime.IDrainParticipant #22: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.IDrainParticipant
 Platform.GameHost.Realtime.IGameBanBook #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.IGameBanBook
 Platform.GameHost.Realtime.IGameBanBook #1: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.IGameBanBook
-Platform.GameHost.Realtime.ISweptSocketBook #0: Singleton factory Platform.GameHost.Games.Live.C5.C5LiveHosting -> Platform.GameHost.Realtime.ISweptSocketBook
-Platform.GameHost.Realtime.ISweptSocketBook #1: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.ISweptSocketBook
-Platform.GameHost.Realtime.ISweptSocketBook #2: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Realtime.ISweptSocketBook
-Platform.GameHost.Realtime.ISweptSocketBook #3: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #0: Singleton factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #1: Singleton factory Platform.GameHost.Games.Live.C5.C5LiveHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #2: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #3: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #4: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.ISweptSocketBook
 Platform.GameHost.Realtime.LobbyDirectory #0: Singleton type Platform.GameHost.Realtime.LobbyDirectory
 Platform.GameHost.Realtime.LobbyPush #0: Singleton type Platform.GameHost.Realtime.LobbyPush
 Platform.GameHost.Realtime.LobbyTables #0: Singleton factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyTables

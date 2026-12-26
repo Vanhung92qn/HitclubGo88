@@ -56,6 +56,8 @@ internal static class LoDeMd5Hosting
             .AddHostedService(provider => provider.GetRequiredService<LoDeMd5Narrator>())
             // After the driver: the lease is handed over first, then the sockets are told to go.
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LoDeMd5Narrator>())
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<LoDeMd5Narrator>())
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
                 http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));
