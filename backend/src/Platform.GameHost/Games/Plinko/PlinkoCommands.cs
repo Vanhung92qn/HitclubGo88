@@ -104,7 +104,7 @@ internal sealed partial class PlinkoSpinCommand(PlinkoSpinStore store, PlinkoPoo
             request,
             time,
             () => store.NextSpinIdAsync(cancellationToken),
-            spinId => store.SpinAsync(new PlinkoSpinOrder(spinId, Guid.NewGuid(), PlinkoGame.GameId, session.PlayerId, session.LoginId, stake, balls), cancellationToken),
+            (spinId, requestId) => store.SpinAsync(new PlinkoSpinOrder(spinId, requestId, PlinkoGame.GameId, session.PlayerId, session.LoginId, stake, balls), cancellationToken),
             cancellationToken);
         if (result?.Taken is not { } taken)
         {
@@ -179,7 +179,7 @@ internal sealed class PlinkoTryCommand(PlinkoSpinStore store, PlinkoPoolReader p
             request,
             time,
             () => store.NextSpinIdAsync(cancellationToken),
-            spinId => store.TryAsync(new PlinkoTryOrder(spinId, Guid.NewGuid(), PlinkoGame.GameId, session.PlayerId, session.LoginId, stake), cancellationToken),
+            (spinId, requestId) => store.TryAsync(new PlinkoTryOrder(spinId, requestId, PlinkoGame.GameId, session.PlayerId, session.LoginId, stake), cancellationToken),
             cancellationToken);
         if (result?.Taken is not { } taken)
         {
@@ -198,9 +198,11 @@ internal sealed class PlinkoTryCommand(PlinkoSpinStore store, PlinkoPoolReader p
 }
 
 /// <summary>
-/// One order, tried until its outcome is known: the id is taken once and the SAME order asked again, so at most one is applied
-/// (CLAUDE.md rule 10). A spin and a "Thử Vận May" are whole or not at all, so what no attempt could settle needs no recovery — the
-/// player's history tells whether it was applied.
+/// One order, tried until its outcome is known: the spin's id AND its request id are taken once, before the first attempt, and the
+/// SAME order is asked again, so at most one is applied (CLAUDE.md rule 10). A new request id an attempt would be a new idempotency
+/// key — the very thing rule 10 forbids: an outcome not known would be settled a second time under a key of its own.
+/// A spin and a "Thử Vận May" are whole or not at all, so what no attempt could settle needs no recovery — the player's history
+/// tells whether it was applied.
 /// </summary>
 internal static partial class PlinkoAttempts
 {
@@ -208,10 +210,12 @@ internal static partial class PlinkoAttempts
         ZoneRequest request,
         TimeProvider time,
         Func<Task<long>> nextSpinId,
-        Func<long, Task<TResult>> run,
+        Func<long, Guid, Task<TResult>> run,
         CancellationToken cancellationToken)
         where TResult : class
     {
+        // One order, one key, however many attempts: made here and never again inside the loop.
+        var requestId = Guid.NewGuid();
         long spinId;
         try
         {
@@ -229,7 +233,7 @@ internal static partial class PlinkoAttempts
         {
             try
             {
-                return (await run(spinId), null);
+                return (await run(spinId, requestId), null);
             }
             catch (LedgerOutcomeUnknownException ex)
             {

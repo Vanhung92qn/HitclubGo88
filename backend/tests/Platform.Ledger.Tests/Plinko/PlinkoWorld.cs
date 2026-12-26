@@ -128,3 +128,10 @@ internal sealed class ScriptedRandom(params int[] scripted) : IRandomSource
         return at < scripted.Length ? Math.Min(scripted[at], exclusiveUpperBound - 1) : _rest.NextBelow(exclusiveUpperBound);
     }
 }
+
+/// <summary>A source of nothing but zero: every roll takes the first branch there is — what makes a mini game pop to order.</summary>
+internal sealed class AlwaysZero : IRandomSource
+{
+    public int NextBelow(int exclusiveUpperBound) =>
+        exclusiveUpperBound > 0 ? 0 : throw new ArgumentOutOfRangeException(nameof(exclusiveUpperBound), exclusiveUpperBound, "A bound is positive.");
+}

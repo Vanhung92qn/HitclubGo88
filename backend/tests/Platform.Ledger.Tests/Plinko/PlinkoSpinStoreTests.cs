@@ -269,6 +269,40 @@ public sealed class PlinkoSpinStoreTests(PostgresFixture fixture)
         Assert.Equal(37L, await world.SpinCountAsync());
     }
 
+    [Fact]
+    public async Task A_pop_pays_the_whole_pool_and_the_house_puts_its_seed_back()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // A source of nothing but zero: the press wins, and inside the mini game every roll takes the first branch — a second
+        // level, a level wheel, the jackpot (JackpotBp 20 of 10,000: 0 is under it) and a second round.
+        var world = await PlinkoWorld.CreateAsync(db, Ct, new AlwaysZero());
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.SetMeterAsync(player, Stake, Meter.Total, Ct);
+        var books = await world.BooksAsync();
+        var seed = PlinkoGame.JackpotSeedStakes * Stake;
+
+        var won = (await world.Store.TryAsync(await world.TryOrderAsync(player, Stake, Ct), Ct)).Taken!;
+
+        var opened = won.Opened!;
+        // The pool had never been paid into, so the whole of what it showed is the house's seed, and the house puts it back.
+        Assert.True(opened.Jackpot, "the mini game did not pop");
+        Assert.Equal(seed, opened.JackpotWon);
+        Assert.Equal(seed, await world.PoolAsync(Stake, Ct));
+        Assert.Equal(Funds + opened.Paid, await world.MainAsync(player, Ct));
+        Assert.Equal(opened.MiniWon + seed, opened.Paid);
+        Assert.Equal(books, await world.BooksAsync());
+        Assert.Equal(1L, await world.LedgerTransactionsAsync(opened.SpinId));
+        Assert.Equal(seed, await db.ScalarAsync<long>($"SELECT jackpot_won FROM game.plinko_spin WHERE id = {opened.SpinId}"));
+
+        // The spin after the pop finds the pool at its seed again and pays its one per cent into it.
+        await world.OrderAsync(player, PlinkoWorld.TenSmall, Ct);
+        var after = (await world.SpinAsync(player, Stake, Balls, Ct)).Taken!;
+
+        Assert.Equal(0, after.JackpotWon);
+        Assert.Equal(seed + (Stake * Balls * PlinkoGame.JackpotContributionBp / PayRates.Scale), await world.PoolAsync(Stake, Ct));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
     private static Task<short> KindAsync(TestDatabase db, long spinId) =>
         db.ScalarAsync<short>($"SELECT kind FROM game.plinko_spin WHERE id = {spinId}");
 
