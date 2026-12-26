@@ -1229,10 +1229,10 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn; đ�
 
 Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật (vá V-AV-1 đo bằng số đẩy vào cảnh thật).
 
-### Gói Y — chờ gói kế, sau bản build `5ae4efb7b` (26/12, phiếu 04 việc 3)
+### Gói Y — bản build `fa790affa` (27/12, phiếu 04 việc 3), sau bản `5ae4efb7b`
 
 Mọi vá ở mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
-việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Chưa build, chưa phát hành**; chạy được ngay trên máy của chủ ở `http://127.0.0.1:7500`. Commit trên
+việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã build và kiểm 27/12, chưa phát hành** (kết quả ở cuối mục). Commit trên
 `portal/hitclub-m1` (chưa push), sau `5ae4efb7b`:
 
 | Commit | Vá |
@@ -1260,3 +1260,26 @@ việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Chưa
   game. Khoá `Page` chỉ được tra ở dòng này; các popup lịch sử kế thừa lớp đó (Live, slot, Lô Đề, Plinko) hết theo. Những chữ còn rỗng vì thiếu bảng, không vá: câu lỗi mạng ở
   `T121/HHPopupLSH.ts:117` (Hắc Hồng), tiêu đề và hai nút ở `subgames/longtu/_frompack/` (Long Tu), hai câu lỗi của `getRawHTTP` (chỉ `LocalizeManager` gọi khi có `urlCSV`, server
   không gửi). Hai game đó chưa mở. Nếu mở thì vá tận gốc: đưa bảng `LocalizeAll.csv` và node `LocalizeManager` của Go88 vào `Login.fire`.
+
+#### Kết quả build và kiểm gói Y (bản build `fa790affa`, 27/12)
+
+**Trạng thái: đã build và kiểm, CHƯA phát hành (chờ chủ).** Build bằng dòng lệnh như bản 26/12, 01:03–02:34, exit 0, ra `Client/_build/hitclub-2712/web-mobile`
+(thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 325 tệp). Hai dòng FAIL đã biết, như bản 26/12: thư mục của các bản editor KHÁC có tệp; kho của
+  2.4.15 rỗng trước build.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/hitclub-2712/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `51a3ad2cb6f490c348a3890aa774a9d3eaa712fde216bd7b83eb73c126c023cb`.
+- So với bản đang chạy (`hitclub-2612`): 12 254 tệp trùng từng byte, 71 tệp mới hoặc đổi, 70 tên cũ bỏ đi. Truy hai chiều bằng `dot-y/trace-build.py` của làn (ngoài repo): 71 tệp đều
+  về đúng 57 tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build. Mã chỉ đổi ở `main`, `keno`, `lode`; `index.js` của 11 bundle còn lại chỉ đổi tên, trùng từng byte.
+
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn:
+
+| Việc | Bản mới |
+|---|---|
+| Vào sảnh lần đầu với cấu hình thật (ba lượt) | 0 `GET /undefined`; lời gọi nào cũng có địa chỉ |
+| Các vá A1–A7, L2, L4, L6, L7, K7, U-1, BM-1, TR-1, ảnh Phỏm | mọi số như cột "Sau" của bảng Preview |
+| F-1, chữ của 34 prefab | 0 nhãn còn ký tự lạ (bản đang chạy: 62), 0 dòng F12 cho ký tự đó |
+| Các bài của gói X: Aviator, Bát Môn, Tam Hoa, phòng Xóc Đĩa, 21 popup luật, 82/82 ô sảnh, ẩn/hiện trang 10 lần | như bản 26/12; `lobby_art_check` 0 MISSING, 0 MISFIT, 3 DEFAULT |
+
+Lỗi trang còn thấy khi chạy các kịch bản (`configJackpotsNode`, `rows`, `length`): bản đang chạy cũng có, cùng kịch bản. Chưa kiểm: mọi thứ sau đăng nhập trên server thật, một vé
+hoàn thật, và bản build này với server đang chạy (`tools/client_live.mjs`).
