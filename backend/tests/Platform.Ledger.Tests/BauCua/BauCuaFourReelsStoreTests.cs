@@ -3,6 +3,7 @@ using Games.BauCua;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Ledger.Compaction;
@@ -88,11 +89,11 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         Assert.True(asked.Stands, asked.Refusal);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
 
-        // 5,000,000 + 650 ten-thousandths of the 65,000 the players staked and the 1,000,000 the table showed (69,225): 5,069,225 to share
+        // 50,000,000 (V980) + 650 ten-thousandths of the 65,000 the players staked and the 1,000,000 the table showed (69,225): 50,069,225 to share
         // over the 50,000 on Crab — a's 10,000, b's 30,000, anna's 10,000 — a fifth, three fifths, a fifth.
         var closed = await world.Store.CloseAsync(lease, round.Id, Shown(1_000_000, (Crab, Anna, "anna", 10_000), (Fish, Anna + 1, "binh", 5_000)), Ct);
 
-        Assert.Equal((true, JackpotPopStatus.Popped, asked.Pop!.Id, 5_069_225L), (closed.Closed, closed.Jackpot!.Status, closed.Jackpot.Id, closed.Jackpot.Amount!.Value));
+        Assert.Equal((true, JackpotPopStatus.Popped, asked.Pop!.Id, 50_069_225L), (closed.Closed, closed.Jackpot!.Status, closed.Jackpot.Id, closed.Jackpot.Amount!.Value));
         // The dice as drawn, then the gate's animal on the four cells.
         Assert.Equal([Deer, Deer, Fish, Crab, Crab, Crab, Crab], closed.Jackpot.Results);
         var read = await world.Store.ReadRoundAsync(round.Id, Ct);
@@ -100,13 +101,21 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         var jackpots = new JackpotStore(db.App);
         Assert.Equal(
             [
-                new JackpotShare(b.Id, $"name{b.Id}", 30_000, 3_041_535, Wallet: true),
-                new JackpotShare(a.Id, $"name{a.Id}", 10_000, 1_013_845, Wallet: true),
-                new JackpotShare(Anna, "anna", 10_000, 1_013_845),
+                new JackpotShare(b.Id, $"name{b.Id}", 30_000, 30_041_535, Wallet: true),
+                new JackpotShare(a.Id, $"name{a.Id}", 10_000, 10_013_845, Wallet: true),
+                new JackpotShare(Anna, "anna", 10_000, 10_013_845),
             ],
             await jackpots.ReadSharesAsync(closed.Jackpot.Id, 25, Ct));
-        Assert.Equal((5_000_000L, round.Id), ((await jackpots.ReadPoolAsync(FourReels, Ct))!.Amount, (await jackpots.ReadPoolAsync(FourReels, Ct))!.LastRoundId));
+        Assert.Equal((50_000_000L, round.Id), ((await jackpots.ReadPoolAsync(FourReels, Ct))!.Amount, (await jackpots.ReadPoolAsync(FourReels, Ct))!.LastRoundId));
         Assert.Equal(0L, await PopTransfersAsync(db));
+
+        // The lobby's row while the round has not paid: what popped, never the seed the pool went back to — nor anything while the game is closed.
+        var history = new BauCuaHistoryStore(db.App, FourReels);
+        Assert.Equal(50_069_225L, await history.ReadLobbyPoolAsync(Ct));
+        var switches = new GameSwitchStore(db.App);
+        Assert.NotNull(await switches.SetAsync(FourReels, open: false, "the tests", "closed for a look", Ct));
+        Assert.Null(await history.ReadLobbyPoolAsync(Ct));
+        Assert.NotNull(await switches.SetAsync(FourReels, open: true, "the tests", "open again", Ct));
 
         // Not yet due: nothing paid, nothing settled.
         Assert.False(await world.Store.SettleAsync(lease, round.Id, Ct));
@@ -116,8 +125,9 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         // pop's key — applied once — then settles: a's Deer twice (×3), c's Fish once (×2), every Crab lost.
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
         var earlier = await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, FourReels, round.Id, Ct);
-        Assert.Equal((closed.Jackpot.Id, 4_055_380L, 2, true), (earlier!.PopId, earlier.Paid, earlier.Players, earlier.AppliedNow));
+        Assert.Equal((closed.Jackpot.Id, 40_055_380L, 2, true), (earlier!.PopId, earlier.Paid, earlier.Players, earlier.AppliedNow));
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(50_000_000L, await history.ReadLobbyPoolAsync(Ct));
         // Sent again: the shares' key and the settlement's answer it, and nothing moves (the balances below).
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         var again = await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, FourReels, round.Id, Ct);
@@ -125,10 +135,10 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
 
         Assert.Equal(1L, await PopTransfersAsync(db));
         Assert.Equal(
-            (100_000 - 15_000 + 1_013_845 + 15_000L, 100_000 - 30_000 + 3_041_535L, 100_000 - 20_000 + 40_000L),
+            (100_000 - 15_000 + 10_013_845 + 15_000L, 100_000 - 30_000 + 30_041_535L, 100_000 - 20_000 + 40_000L),
             (await world.BalanceAsync(a.Main, Ct), await world.BalanceAsync(b.Main, Ct), await world.BalanceAsync(c.Main, Ct)));
         // The house paid the real players' shares, and kept 65,000 − 55,000 of the round.
-        Assert.Equal(houseBefore - 4_055_380 + 10_000, await world.HouseCapitalAsync());
+        Assert.Equal(houseBefore - 40_055_380 + 10_000, await world.HouseCapitalAsync());
         Assert.Equal(0L, await world.EscrowAsync(round.Id, Ct));
         await AssertReconcilesCleanAsync(db);
     }
@@ -149,10 +159,10 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         Assert.True((await Asker(db).AskAsync(FourReels, Crab, "owner", null, Ct)).Stands);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
 
-        // 5,000,000 + 650 ten-thousandths of 2,000 (130), all to a, alone on Crab.
+        // 50,000,000 + 650 ten-thousandths of 2,000 (130), all to a, alone on Crab.
         var closed = await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct);
 
-        Assert.Equal((JackpotPopStatus.Popped, 5_000_130L), (closed.Jackpot!.Status, closed.Jackpot.Amount!.Value));
+        Assert.Equal((JackpotPopStatus.Popped, 50_000_130L), (closed.Jackpot!.Status, closed.Jackpot.Amount!.Value));
         Assert.Equal([Gourd, Gourd, Gourd, Crab, Crab, Crab, Crab], closed.Jackpot.Results);
         var read = await world.Store.ReadRoundAsync(round.Id, Ct);
         Assert.Equal((new Dice(Animal.Gourd, Animal.Gourd, Animal.Gourd), (BauCuaReels?)FourCrabs), (read!.Dice, read.Reels));
@@ -163,7 +173,7 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         // a's Crab loses on the set dice; its share is paid once.
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
-        Assert.Equal(100_000 - 2_000 + 5_000_130L, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(100_000 - 2_000 + 50_000_130L, await world.BalanceAsync(a.Main, Ct));
         Assert.Equal(1L, await PopTransfersAsync(db));
         await AssertReconcilesCleanAsync(db);
     }
@@ -185,7 +195,7 @@ public sealed class BauCuaFourReelsStoreTests(PostgresFixture fixture)
         Assert.Equal((JackpotPopStatus.Cancelled, JackpotStore.Reasons.NobodyOnTheGate(round.Gn)), (closed.Jackpot!.Status, closed.Jackpot.Reason));
         Assert.Equal(FishGourdCrabDeer, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Reels);
         // The round added to the pool all the same: 650 ten-thousandths of 14,000.
-        Assert.Equal(5_000_910L, (await new JackpotStore(db.App).ReadPoolAsync(FourReels, Ct))!.Amount);
+        Assert.Equal(50_000_910L, (await new JackpotStore(db.App).ReadPoolAsync(FourReels, Ct))!.Amount);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         Assert.Equal(0L, await PopTransfersAsync(db));

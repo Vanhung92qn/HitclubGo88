@@ -55,9 +55,11 @@ using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Platform.GameHost.Games.BauCua.FourReels;
 using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.BauCua;
 using Games.TamHoa;
 using Platform.GameHost.Games.TamHoa;
 using Games.Aviator;
@@ -290,7 +292,11 @@ internal static class SocketDialects
                     : null,
                 // Xóc Đĩa 2009's road on its tile, the table of 100's (the wire's house game: SimmsJsonHouses; its switch read in the statement).
                 new XocDiaLobbyResults(
-                    provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable)))
+                    provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable),
+                // Bầu Cua 2012's row while its jackpot runs; its switch is read with its pool (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1).
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BauCuaFourReelsOptions.GameId).On
+                    ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaFourReelsOptions.GameId)
+                    : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
             .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(

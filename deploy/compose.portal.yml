@@ -30,6 +30,11 @@ x-portal-env: &portal-env
   # the Phoenix room is a plain house room.
   # While it is on the worker's create-account refuses (JackpotSwitch).
   Jackpot__Games__2009__Enabled: "true"
+  # Bầu Cua 2012's jackpot (four mini-slot cells alike; docs/cong/go88/HOP-DONG-BAU-CUA.md §9 - lab only): ON for both portals, the owner's
+  # of 2026-12-26 (the pool's numbers V640's, its seed V980's). It pops only when the admin asks. Read alike by the gamehosts (the pool at
+  # the close, 202/1407/1415 and the lobby's row of gid 14), the api (which keeps it out of its public list), the worker and the admin
+  # (their pops of 2012). While it is on the worker's create-account refuses (JackpotSwitch).
+  Jackpot__Games__2012__Enabled: "true"
 
 # The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
 x-portal-app-env: &portal-app-env
