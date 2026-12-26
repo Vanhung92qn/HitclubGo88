@@ -1,0 +1,1038 @@
+{
+  "about": "The Live tables of generation B (both portals): Live Tai Xiu 2305 (taixiuLive) and the eight C5 tables 320-324, 327, 328, 435 (the key each asks for with an empty faqKey: C5GameAdapter.showGuide). Their text and every number in it are the server's own rules (docs/cong/THIET-KE-C5-DOI-B.md §8 question 10, docs/cong/THIET-KE-LIVE-DOI-B.md): the clients carry no rules image of the C5 tables, and the one of Live Tai Xiu speaks of a jackpot the server does not have yet, so its image here leaves it out. Live Xoc Dia 2306 opens the client's own popup and asks for nothing. \"xN\" is what comes back, the stake included. render.mjs draws the images from it. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Go88 and Hitclub alike).",
+  "numbers": {
+    "chip": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:40"
+    },
+    "mostPerGate": {
+      "value": 500000000,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:40"
+    },
+    "exampleStake": {
+      "value": 100000,
+      "source": "repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+    },
+    "txLiveBp": {
+      "value": 19700,
+      "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:22"
+    },
+    "txLiveLeast": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:28"
+    },
+    "txLiveExample": {
+      "value": 197000,
+      "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:22"
+    },
+    "baccaratTieBp": {
+      "value": 100000,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:29"
+    },
+    "baccaratPairBp": {
+      "value": 130000,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:30-31"
+    },
+    "baccaratBankerBp": {
+      "value": 19500,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:28"
+    },
+    "baccaratPlayerBp": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:27"
+    },
+    "longBaoTieBp": {
+      "value": 90000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:27"
+    },
+    "longBaoPairBp": {
+      "value": 120000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:28-29"
+    },
+    "longBaoBankerBp": {
+      "value": 19500,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:26"
+    },
+    "longBaoPlayerBp": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:25"
+    },
+    "longBaoEitherBp": {
+      "value": 60000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:104"
+    },
+    "longBaoPerfectBp": {
+      "value": 250000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:107"
+    },
+    "longBaoPerfectTwoBp": {
+      "value": 2000000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:108"
+    },
+    "longBaoNaturalBp": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:134"
+    },
+    "dragonFourBp": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:136"
+    },
+    "dragonFiveBp": {
+      "value": 30000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:137"
+    },
+    "dragonSixBp": {
+      "value": 50000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:138"
+    },
+    "dragonSevenBp": {
+      "value": 70000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:139"
+    },
+    "dragonEightBp": {
+      "value": 110000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:140"
+    },
+    "dragonNineBp": {
+      "value": 310000,
+      "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:141"
+    },
+    "rongHoSide": {
+      "value": 2,
+      "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:20"
+    },
+    "rongHoTie": {
+      "value": 11,
+      "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:26"
+    },
+    "rongHoSuitedTie": {
+      "value": 51,
+      "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:29"
+    },
+    "animalOnce": {
+      "value": 2,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:27"
+    },
+    "animalTwice": {
+      "value": 3,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:28"
+    },
+    "animalThrice": {
+      "value": 4,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:21"
+    },
+    "animalExample": {
+      "value": 300000,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:28"
+    },
+    "xocDiaEvenOddBp": {
+      "value": 19600,
+      "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18"
+    },
+    "xocDiaPairBp": {
+      "value": 25500,
+      "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:21"
+    },
+    "xocDiaThreeBp": {
+      "value": 37000,
+      "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:24"
+    },
+    "xocDiaFourBp": {
+      "value": 145000,
+      "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:27"
+    },
+    "xocDiaExample": {
+      "value": 196000,
+      "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18"
+    },
+    "sicboEven": {
+      "value": 2,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:27-30"
+    },
+    "sicboDouble": {
+      "value": 9,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:31"
+    },
+    "sicboAnyTriple": {
+      "value": 30,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:32"
+    },
+    "sicboTriple": {
+      "value": 150,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:22"
+    },
+    "sicboPair": {
+      "value": 6,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:34"
+    },
+    "sicboFaceOnce": {
+      "value": 2,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:38"
+    },
+    "sicboFaceTwice": {
+      "value": 3,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:39"
+    },
+    "sicboFaceThrice": {
+      "value": 4,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:40"
+    },
+    "sicboTotalFour": {
+      "value": 51,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:48"
+    },
+    "sicboTotalFive": {
+      "value": 25,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:49"
+    },
+    "sicboTotalSix": {
+      "value": 16,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:50"
+    },
+    "sicboTotalSeven": {
+      "value": 11,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:51"
+    },
+    "sicboTotalEight": {
+      "value": 8,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:52"
+    },
+    "sicboTotalNine": {
+      "value": 7,
+      "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:53"
+    },
+    "straight": {
+      "value": 30,
+      "source": "repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:14"
+    },
+    "luckyMost": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.Roulette/Live/RouletteLiveResult.cs:28"
+    },
+    "split": {
+      "value": 18,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:15"
+    },
+    "street": {
+      "value": 12,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:16"
+    },
+    "corner": {
+      "value": 9,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:17"
+    },
+    "line": {
+      "value": 6,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:18"
+    },
+    "dozen": {
+      "value": 3,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:19"
+    },
+    "evenMoney": {
+      "value": 2,
+      "source": "repo:backend/src/Games.Roulette/Paytable.cs:20"
+    },
+    "rouletteMostPerRound": {
+      "value": 3000000000,
+      "source": "repo:backend/src/Games.Roulette/Live/RouletteLiveRules.cs:24"
+    },
+    "jackpotTableBp": {
+      "value": 19500,
+      "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:24"
+    },
+    "jackpotTableExample": {
+      "value": 195000,
+      "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:24"
+    }
+  },
+  "sections": {
+    "txLivePlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer lắc **3 xúc xắc**. Bạn đoán tổng điểm: chọn cửa **Tài** hoặc **Xỉu**.",
+          "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:56-61"
+        },
+        {
+          "text": "**Tài**: tổng từ **11** trở lên.",
+          "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+        },
+        {
+          "text": "**Xỉu**: tổng từ **10** trở xuống.",
+          "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27"
+        },
+        {
+          "text": "Ba mặt giống nhau vẫn tính theo tổng: 1-1-1 là Xỉu, 6-6-6 là Tài.",
+          "source": "repo:backend/src/Games.TaiXiu/Dice.cs:27; repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:11-13"
+        },
+        {
+          "text": "Mỗi ván chỉ đặt được một cửa. Trước khi hết giờ có thể đặt thêm vào cửa đó.",
+          "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:38-39"
+        }
+      ]
+    },
+    "txLivePays": {
+      "label": "TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Thắng nhận về **x${txLiveBp|ratio}** tiền cược, đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:22"
+        },
+        {
+          "text": "Ví dụ: cược ${exampleStake}, thắng nhận về **${txLiveExample}**.",
+          "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:22; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Đặt ít nhất **${txLiveLeast}**, theo bội số ${txLiveLeast}.",
+          "source": "repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:28; repo:backend/src/Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs:49"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "longBaoPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Mỗi bên được chia 2 lá, có thể rút thêm lá thứ ba. Bên nào gần **9 điểm** hơn thì thắng.",
+          "source": "repo:backend/src/Games.Baccarat/Coup.cs:15-19"
+        },
+        {
+          "text": "**A** là 1 điểm; 2 đến 9 tính theo số; **10, J, Q, K** là 0 điểm. Tổng chỉ lấy hàng đơn vị.",
+          "source": "repo:backend/src/Games.Baccarat/Card.cs:45-48; repo:backend/src/Games.Baccarat/Coup.cs:26-31"
+        },
+        {
+          "text": "**Thắng tự nhiên**: thắng ngay bằng 2 lá đầu được 8 hoặc 9 điểm.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoResult.cs:27-28"
+        }
+      ]
+    },
+    "longBaoGates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Con** **x${longBaoPlayerBp|ratio}**, **Cái** **x${longBaoBankerBp|ratio}**, **Hoà** **x${longBaoTieBp|ratio}**. Ra hoà thì cửa Con và cửa Cái được hoàn tiền cược.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:25-27; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:89-101"
+        },
+        {
+          "text": "**Con Đôi**, **Cái Đôi** **x${longBaoPairBp|ratio}**: 2 lá đầu của bên đó cùng số.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:28-29; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:102-103"
+        },
+        {
+          "text": "**Đôi Bất Kỳ** **x${longBaoEitherBp|ratio}**: một trong hai bên có đôi.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:104; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoResult.cs:33-34"
+        },
+        {
+          "text": "**Đôi Hoàn Hảo**: 2 lá đầu cùng số và cùng chất. Một bên có **x${longBaoPerfectBp|ratio}**, cả hai bên có **x${longBaoPerfectTwoBp|ratio}**.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:105-110; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoResult.cs:45"
+        },
+        {
+          "text": "**Con Long Bảo**, **Cái Long Bảo**: bên đó thắng tự nhiên **x${longBaoNaturalBp|ratio}**; thắng thường thì theo số điểm cách biệt:",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:111-112; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:134"
+        },
+        {
+          "kind": "centre",
+          "text": "4 điểm **x${dragonFourBp|ratio}**, 5 điểm **x${dragonFiveBp|ratio}**, 6 điểm **x${dragonSixBp|ratio}**, 7 điểm **x${dragonSevenBp|ratio}**, 8 điểm **x${dragonEightBp|ratio}**, 9 điểm **x${dragonNineBp|ratio}**; dưới 4 điểm thì thua",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:134-143"
+        },
+        {
+          "text": "Hai bên hoà bằng 8 hoặc 9 điểm ở 2 lá đầu: hai cửa Long Bảo được hoàn tiền cược.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:124-127; repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoResult.cs:30-31"
+        }
+      ]
+    },
+    "longBaoMoney": {
+      "label": "",
+      "lines": [
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:41"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:7; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "baccaratPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Mỗi bên được chia 2 lá, có thể rút thêm lá thứ ba. Bên nào gần **9 điểm** hơn thì thắng.",
+          "source": "repo:backend/src/Games.Baccarat/Coup.cs:15-19"
+        },
+        {
+          "text": "**A** là 1 điểm; 2 đến 9 tính theo số; **10, J, Q, K** là 0 điểm. Tổng chỉ lấy hàng đơn vị.",
+          "source": "repo:backend/src/Games.Baccarat/Card.cs:45-48; repo:backend/src/Games.Baccarat/Coup.cs:26-31"
+        }
+      ]
+    },
+    "baccaratGates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Con** **x${baccaratPlayerBp|ratio}**, **Cái** **x${baccaratBankerBp|ratio}**, **Hoà** **x${baccaratTieBp|ratio}**. Ra hoà thì cửa Con và cửa Cái được hoàn tiền cược.",
+          "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:27-29; repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:72-84"
+        },
+        {
+          "text": "**Con Đôi**, **Cái Đôi** **x${baccaratPairBp|ratio}**: 2 lá đầu của bên đó cùng số.",
+          "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:30-31; repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:85-86"
+        },
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:40"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:7-8; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "baccaratJackpot": {
+      "label": "NỔ HŨ",
+      "lines": [
+        {
+          "text": "Hũ nổ khi bên thắng chỉ có 2 lá **K và 9 cùng chất**. Cửa nổ là cửa của bên thắng.",
+          "source": "repo:backend/src/Games.Baccarat/Live/BaccaratLiveRules.cs:97-107; repo:backend/src/Games.Baccarat/Live/BaccaratLiveResult.cs:51-53"
+        },
+        {
+          "text": "Người cược ở cửa nổ được chia hũ theo tiền cược, cộng thêm ngoài tiền thắng của cửa:",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveJackpotStore.cs:59-63"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveJackpotStore.cs:59-63"
+        }
+      ]
+    },
+    "rongHoPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer chia cho **Rồng** và **Hổ** mỗi bên 1 lá. Lá nào lớn hơn thì bên đó thắng.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveGates.cs:10-14; repo:backend/src/Games.RongHo/Coup.cs:33-36"
+        },
+        {
+          "text": "**A** nhỏ nhất, **K** lớn nhất. Không xét chất khi so lớn nhỏ.",
+          "source": "repo:backend/src/Games.RongHo/Card.cs:23-24"
+        }
+      ]
+    },
+    "rongHoGates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Rồng**, **Hổ**: nhận về **x${rongHoSide}** tiền cược.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:20; repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:71"
+        },
+        {
+          "text": "**Hoà**: hai lá cùng số, nhận về **x${rongHoTie}** tiền cược.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:26; repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:72"
+        },
+        {
+          "text": "**Hoà đồng hoa**: hai lá cùng số và cùng chất, nhận về **x${rongHoSuitedTie}** tiền cược. Lúc này cửa Hoà cũng thắng.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:29; repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:72-73"
+        },
+        {
+          "text": "Ra hoà thì cửa Rồng và cửa Hổ được trả lại **một nửa** tiền cược.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:23; repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:71"
+        }
+      ]
+    },
+    "rongHoMoney": {
+      "label": "TIỀN CƯỢC",
+      "lines": [
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:37"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.RongHo/Live/RongHoLiveRules.cs:8; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "bauCuaPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer lắc **3 xúc xắc**, mỗi viên có 6 mặt: **Bầu, Cua, Tôm, Cá, Gà, Nai**.",
+          "source": "repo:backend/src/Games.BauCua/Live/BauCuaLiveAnimals.cs:22"
+        },
+        {
+          "text": "Bạn đặt vào một hoặc nhiều con vật.",
+          "source": "repo:backend/src/Games.BauCua/Live/BauCuaLiveRules.cs:30"
+        }
+      ]
+    },
+    "bauCuaGates": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "Ra **1** con bạn đặt: nhận về **x${animalOnce}** tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:27; repo:backend/src/Games.BauCua/Live/BauCuaLiveRules.cs:44"
+        },
+        {
+          "text": "Ra **2** con bạn đặt: nhận về **x${animalTwice}** tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:28; repo:backend/src/Games.BauCua/Live/BauCuaLiveRules.cs:44"
+        },
+        {
+          "text": "Ra **3** con bạn đặt: nhận về **x${animalThrice}** tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:21; repo:backend/src/Games.BauCua/Live/BauCuaLiveRules.cs:44"
+        },
+        {
+          "text": "Không ra con nào: thua tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:26"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake} vào Cua, ra 2 Cua nhận về **${animalExample}**.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:28; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        }
+      ]
+    },
+    "bauCuaMoney": {
+      "label": "TIỀN CƯỢC",
+      "lines": [
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.BauCua/Live/BauCuaLiveRules.cs:22"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "xocDiaPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer xóc **4 đồng xu**, mỗi đồng một mặt Đỏ, một mặt Trắng, rồi mở bát xem ra bao nhiêu mặt Đỏ.",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:41-46; repo:backend/src/Games.XocDia/C5/XocDiaC5Gates.cs:127-134"
+        },
+        {
+          "text": "Bạn đặt vào một hoặc nhiều cửa trong **7 cửa**.",
+          "source": "repo:backend/src/Games.XocDia/Gate.cs:44-46; repo:backend/src/Games.XocDia/C5/XocDiaC5Rules.cs:26"
+        }
+      ]
+    },
+    "xocDiaGates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Chẵn**: ra 4 Đỏ, 4 Trắng hoặc 2 Đỏ 2 Trắng. Nhận về **x${xocDiaEvenOddBp|ratio}** tiền cược.",
+          "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18; repo:backend/src/Games.XocDia/Gate.cs:65"
+        },
+        {
+          "text": "**Lẻ**: ra 3 Đỏ 1 Trắng hoặc 3 Trắng 1 Đỏ. Nhận về **x${xocDiaEvenOddBp|ratio}** tiền cược.",
+          "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18; repo:backend/src/Games.XocDia/Gate.cs:68"
+        },
+        {
+          "kind": "cards",
+          "text": "DDDT | __3 Đỏ__ | 3 Đỏ 1 Trắng | **x${xocDiaThreeBp|ratio}**\nTTTD | __3 Trắng__ | 3 Trắng 1 Đỏ | **x${xocDiaThreeBp|ratio}**\nDDTT | __Sấp Đôi__ | 2 Đỏ 2 Trắng | **x${xocDiaPairBp|ratio}**\nDDDD | __4 Đỏ__ | 4 mặt Đỏ | **x${xocDiaFourBp|ratio}**\nTTTT | __4 Trắng__ | 4 mặt Trắng | **x${xocDiaFourBp|ratio}**",
+          "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:21-27; repo:backend/src/Games.XocDia/Gate.cs:61-71"
+        }
+      ]
+    },
+    "xocDiaMoney": {
+      "label": "TIỀN CƯỢC",
+      "lines": [
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake} vào Chẵn, thắng nhận về **${xocDiaExample}**.",
+          "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Bàn cược ghi phần lời (1:0.96 là lời 0,96 lần), bảng này ghi tiền nhận về.",
+          "source": "repo:backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:17-18; client:assets/subgames/c5_xocdialivebigwin/Sprites/XocDiaGui_atlas0.png (xdlbw_board)"
+        },
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.XocDia/C5/XocDiaC5Rules.cs:18"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "sicboPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer lắc **3 xúc xắc**. Bạn đặt vào một hoặc nhiều cửa trên bàn.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLiveGates.cs:25"
+        },
+        {
+          "text": "Một ván không đặt được cả Tài và Xỉu, cũng không đặt được cả Chẵn và Lẻ.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLiveRules.cs:31"
+        }
+      ]
+    },
+    "sicboGates": {
+      "label": "CỬA CƯỢC VÀ TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "**Tài** (tổng 11 đến 17), **Xỉu** (tổng 4 đến 10), **Chẵn**, **Lẻ**: **x${sicboEven}**. Ra ba mặt giống nhau thì cả bốn cửa này thua.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:27-30"
+        },
+        {
+          "text": "**Một mặt**: mặt đó ra 1 viên **x${sicboFaceOnce}**, 2 viên **x${sicboFaceTwice}**, 3 viên **x${sicboFaceThrice}**.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:35-41"
+        },
+        {
+          "text": "**Cặp số** (hai mặt khác nhau cùng ra): **x${sicboPair}**.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:34"
+        },
+        {
+          "text": "**Đôi** (mặt đó ra từ 2 viên): **x${sicboDouble}**.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:31"
+        },
+        {
+          "text": "**Bão bất kỳ** (ba mặt giống nhau): **x${sicboAnyTriple}**. **Bão** đúng số: **x${sicboTriple}**.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:32-33"
+        },
+        {
+          "text": "**Tổng điểm**: 4 hoặc 17 **x${sicboTotalFour}**; 5 hoặc 16 **x${sicboTotalFive}**; 6 hoặc 15 **x${sicboTotalSix}**; 7 hoặc 14 **x${sicboTotalSeven}**; 8 hoặc 13 **x${sicboTotalEight}**; 9 đến 12 **x${sicboTotalNine}**.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:46-55"
+        }
+      ]
+    },
+    "sicboMoney": {
+      "label": "TIỀN CƯỢC",
+      "lines": [
+        {
+          "text": "Tiền nhận về đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLivePaytable.cs:6-7; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.Sicbo/Live/SicboLiveRules.cs:24"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "roulettePlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer quay bánh xe **37 số**, từ 0 đến 36. Bạn đặt vào số hoặc nhóm số bóng sẽ rơi vào.",
+          "source": "repo:backend/src/Games.Roulette/Wheel.cs:17"
+        },
+        {
+          "text": "Mỗi ván có thể có các **số may mắn**, hiện hệ số nhân ngay trên số.",
+          "source": "repo:backend/src/Games.Roulette/Live/RouletteLiveResult.cs:39-43"
+        }
+      ]
+    },
+    "rouletteInside": {
+      "label": "CƯỢC VÀO SỐ",
+      "lines": [
+        {
+          "text": "**Đơn** (1 số): **x${straight}**. Trúng số may mắn: từ **x${straight}** đến **x${luckyMost}**, theo hệ số hiện trên số.",
+          "source": "repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:14; repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:26-27; repo:backend/src/Games.Roulette/Live/RouletteLiveResult.cs:25-28"
+        },
+        {
+          "text": "**Đôi** (2 số liền nhau): **x${split}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:15; repo:backend/src/Games.Roulette/Gate.cs:89-101"
+        },
+        {
+          "text": "**Dãy**, **Ba** (3 số): **x${street}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:16; repo:backend/src/Games.Roulette/Gate.cs:149-162"
+        },
+        {
+          "text": "**Góc** (4 số): **x${corner}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:17; repo:backend/src/Games.Roulette/Gate.cs:163-185"
+        },
+        {
+          "text": "**Hai Hàng** (6 số): **x${line}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:18; repo:backend/src/Games.Roulette/Gate.cs:186"
+        }
+      ]
+    },
+    "rouletteOutside": {
+      "label": "CƯỢC NGOÀI",
+      "lines": [
+        {
+          "text": "**Cột**, **Tá** (12 số): **x${dozen}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:19; repo:backend/src/Games.Roulette/Gate.cs:197-202"
+        },
+        {
+          "text": "**Đỏ**, **Đen**, **Chẵn**, **Lẻ**: **x${evenMoney}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:20; repo:backend/src/Games.Roulette/Gate.cs:203-206"
+        },
+        {
+          "text": "**Xỉu** (1 đến 18), **Tài** (19 đến 36): **x${evenMoney}**.",
+          "source": "repo:backend/src/Games.Roulette/Paytable.cs:20; repo:backend/src/Games.Roulette/Gate.cs:207-208"
+        },
+        {
+          "text": "Bóng rơi vào **0**: mọi cược ngoài đều thua.",
+          "source": "repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:8-9; repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:21-24"
+        }
+      ]
+    },
+    "rouletteMoney": {
+      "label": "TIỀN CƯỢC",
+      "lines": [
+        {
+          "text": "Các hệ số trên là tiền nhận về, đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.Roulette/Live/RouletteLivePaytable.cs:5-6; repo:backend/src/Platform.Core/Live/LiveSettlement.cs:19-22"
+        },
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa và **${rouletteMostPerRound}** một ván.",
+          "source": "repo:backend/src/Games.Roulette/Live/RouletteLiveRules.cs:24"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "txJackpotPlay": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Dealer lắc **3 xúc xắc**. **Tài**: tổng từ 11 trở lên. **Xỉu**: tổng từ 10 trở xuống. **Chẵn**, **Lẻ**: theo tổng.",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:62-76; repo:backend/src/Games.TaiXiu/Dice.cs:27"
+        },
+        {
+          "text": "Cả bốn cửa: thắng nhận về **x${jackpotTableBp|ratio}** tiền cược, đã gồm tiền cược. Ba mặt giống nhau vẫn tính theo tổng.",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:24; repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:12"
+        },
+        {
+          "text": "Ví dụ: cược ${exampleStake}, thắng nhận về **${jackpotTableExample}**. Một ván đặt được nhiều cửa.",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:24; repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:50-51"
+        },
+        {
+          "text": "Mỗi lần đặt theo bội số **${chip}**, tối đa **${mostPerGate}** một cửa.",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:33"
+        },
+        {
+          "text": "Ván không có kết quả từ Dealer: hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveBetStore.cs:477-480"
+        }
+      ]
+    },
+    "txJackpotPops": {
+      "label": "NỔ HŨ",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "Hũ chỉ nổ khi vòng quay slot và 3 xúc xắc của Dealer cùng ra:",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotSlot.cs:18-34"
+        },
+        {
+          "dice": 1,
+          "text": "slot **1-1**, xúc xắc **1-1-1** → nổ hũ cửa **Xỉu** và cửa **Lẻ**",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotSlot.cs:25-33"
+        },
+        {
+          "dice": 6,
+          "text": "slot **6-6**, xúc xắc **6-6-6** → nổ hũ cửa **Tài** và cửa **Chẵn**",
+          "source": "repo:backend/src/Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotSlot.cs:25-33"
+        },
+        {
+          "text": "Người cược ở cửa nổ được chia hũ theo tiền cược, cộng thêm ngoài tiền thắng của cửa:",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveJackpotStore.cs:59-63"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Live/Money/LiveJackpotStore.cs:59-63"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "live-taixiu-landscape",
+      "key": "taixiuLive",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 24,
+      "lineHeight": 1.32,
+      "lineGap": 10,
+      "labelGap": 9,
+      "sectionGap": 20,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "txLivePlay",
+            "txLivePays"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (TXLiveController.onClickHelp, Go88 T099/TXLiveController.ts:604, Hitclub :602): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-taixiu-portrait",
+      "key": "taixiuLive",
+      "width": 588,
+      "height": 1120,
+      "fontSize": 28,
+      "lineHeight": 1.34,
+      "lineGap": 18,
+      "labelGap": 16,
+      "sectionGap": 38,
+      "zones": [
+        {
+          "x": 26,
+          "y": 24,
+          "width": 536,
+          "height": 1080,
+          "sections": [
+            "txLivePlay",
+            "txLivePays"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-baccarat-long-bao-landscape",
+      "key": "c5BaccaratLongBao",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 20.5,
+      "lineHeight": 1.27,
+      "lineGap": 4,
+      "labelGap": 4,
+      "sectionGap": 8,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "longBaoPlay",
+            "longBaoGates",
+            "longBaoMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-baccarat-landscape",
+      "key": "c5BaccaratBigWin",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 21.5,
+      "lineHeight": 1.28,
+      "lineGap": 5,
+      "labelGap": 5,
+      "sectionGap": 11,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "baccaratPlay",
+            "baccaratGates",
+            "baccaratJackpot"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-rongho-landscape",
+      "key": "c5RongHo",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 24,
+      "lineHeight": 1.31,
+      "lineGap": 8,
+      "labelGap": 7,
+      "sectionGap": 15,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "rongHoPlay",
+            "rongHoGates",
+            "rongHoMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-baucua-landscape",
+      "key": "c5BauCua",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 23.4,
+      "lineHeight": 1.3,
+      "lineGap": 7,
+      "labelGap": 6,
+      "sectionGap": 14,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "bauCuaPlay",
+            "bauCuaGates",
+            "bauCuaMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-xocdia-landscape",
+      "key": "C5XocDiaLiveBigWin",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 21,
+      "lineHeight": 1.25,
+      "lineGap": 5,
+      "labelGap": 5,
+      "sectionGap": 9,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "xocDiaPlay",
+            "xocDiaGates",
+            "xocDiaMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-sicbo-landscape",
+      "key": "c5SicboBigWin",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 22.5,
+      "lineHeight": 1.29,
+      "lineGap": 6,
+      "labelGap": 6,
+      "sectionGap": 13,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "sicboPlay",
+            "sicboGates",
+            "sicboMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-roulette-landscape",
+      "key": "c5Roulette",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 20,
+      "lineHeight": 1.27,
+      "lineGap": 6,
+      "labelGap": 6,
+      "sectionGap": 12,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 112,
+          "sections": [
+            "roulettePlay"
+          ]
+        },
+        {
+          "x": 56,
+          "y": 126,
+          "width": 560,
+          "height": 238,
+          "sections": [
+            "rouletteInside"
+          ]
+        },
+        {
+          "x": 648,
+          "y": 126,
+          "width": 496,
+          "height": 238,
+          "sections": [
+            "rouletteOutside"
+          ]
+        },
+        {
+          "x": 56,
+          "y": 372,
+          "width": 1088,
+          "height": 142,
+          "sections": [
+            "rouletteMoney"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    },
+    {
+      "name": "live-taixiu-jackpot-landscape",
+      "key": "c5TaiXiuJp",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 21.5,
+      "lineHeight": 1.28,
+      "lineGap": 6,
+      "labelGap": 6,
+      "sectionGap": 13,
+      "zones": [
+        {
+          "x": 56,
+          "y": 6,
+          "width": 1088,
+          "height": 508,
+          "sections": [
+            "txJackpotPlay",
+            "txJackpotPops"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (C5GameAdapter.showGuide, T067/C5GameAdapter.ts:320-334 of both clients: landscape alone): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)"
+    }
+  ]
+}
