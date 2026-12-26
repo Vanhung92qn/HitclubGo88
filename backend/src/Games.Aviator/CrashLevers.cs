@@ -9,6 +9,9 @@ public static class CrashLevers
     /// <summary>How far ahead of the bird a crash may be moved in flight: the driver reads the round every 100 ms, so it sees the new point in time.</summary>
     public const long LeastLeadMs = 1_000;
 
+    /// <summary>How far ahead of the bird a crash-now aims: the lead, and a quarter of a second for the way to the database.</summary>
+    public const long CrashNowLeadMs = LeastLeadMs + 250;
+
     /// <summary>The lowest point auto-lose lowers a crash to: ×1.01, a bird that does leave the ground.</summary>
     public const int LeastAutoLose = 101;
 
@@ -24,6 +27,13 @@ public static class CrashLevers
 
     /// <summary>Whether a flight that has flown <paramref name="flownMs"/> may crash at <paramref name="crashMs"/> instead: only ahead of the bird, by the lead.</summary>
     public static bool CanMoveTo(long flownMs, long crashMs) => crashMs >= flownMs + LeastLeadMs;
+
+    /// <summary>The crash of a bird told to crash now after <paramref name="flownMs"/>: the first rate past the lead, no higher than an ordinary round of <paramref name="version"/> flies.</summary>
+    public static int CrashNowRate(long flownMs, AviatorVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return Math.Min(version.Curve.AtMs(flownMs + CrashNowLeadMs) + 1, version.OrdinaryCeiling);
+    }
 
     /// <summary>Whether auto-lose strikes this round: <paramref name="roll"/> is a fair draw in [0, 100).</summary>
     public static bool Strikes(int percent, int roll) => roll < percent;

@@ -88,6 +88,54 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Crash_now_brings_the_bird_down_a_little_over_a_second_later_and_says_where()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var round = await h.OpenRoundAsync(gn: 7, flying: true);
+
+        var outcome = await h.Admin.CrashNowAsync(GameId, ClassicRules.Version, actor, "smokeadmin", Ip, Ct);
+
+        Assert.Equal((AviatorCrashSetResult.Moved, 7L, 900), (outcome.Result, outcome.Gn!.Value, outcome.FromRate!.Value));
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = {outcome.CrashRate} AND crash_ms = {ClassicRules.Curve.MsOf(outcome.CrashRate!.Value)}"));
+        // From when the lever moved it: past the second it must leave, and no more than a hundredth of the curve past the quarter it adds.
+        Assert.Equal(1, await h.CountAsync(
+            "SELECT count(*) FROM game.aviator_crash_order AS o JOIN game.aviator_round AS r ON r.id = o.round_id " +
+            "WHERE o.kind = 2 AND o.status = 2 AND r.crash_at - o.applied_at BETWEEN interval '900 milliseconds' AND interval '1500 milliseconds'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set' AND detail->>'phase' = 'flight' AND (detail->>'fromRate')::int = 900"));
+
+        // Again at once: the crash already coming is sooner than a new one, and stays.
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Moved, 7, FromRate: null, outcome.CrashRate), await h.Admin.CrashNowAsync(GameId, ClassicRules.Version, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
+    }
+
+    [Fact]
+    public async Task Crash_now_with_no_bird_in_the_air_is_closed_and_leaves_no_order_for_the_round_on_the_ground()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        Assert.Equal(AviatorCrashSetResult.Closed, (await h.Admin.CrashNowAsync(GameId, ClassicRules.Version, actor, "smokeadmin", Ip, Ct)).Result);
+        await h.OpenRoundAsync(gn: 7);
+
+        Assert.Equal(AviatorCrashSetResult.Closed, (await h.Admin.CrashNowAsync(GameId, ClassicRules.Version, actor, "smokeadmin", Ip, Ct)).Result);
+
+        Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
+        Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'closed'"));
+    }
+
+    [Fact]
+    public async Task Crash_now_leaves_a_popping_round_to_its_jackpot()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var round = await h.OpenRoundAsync(gn: 7, flying: true);
+        await h.OwnerAsync($"UPDATE game.aviator_round SET jackpot = true WHERE id = {round}");
+
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Jackpot, 7), await h.Admin.CrashNowAsync(GameId, ClassicRules.Version, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = 900"));
+    }
+
+    [Fact]
     public async Task Refuses_while_sign_up_is_open_and_writes_only_the_audit()
     {
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: true);

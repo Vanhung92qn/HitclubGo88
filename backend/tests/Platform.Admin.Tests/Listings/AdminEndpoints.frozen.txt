@@ -105,6 +105,7 @@ DELETE /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate ad
 GET /api/admin/games/{id:int}/aviator-table | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorTableAsync | order 0
 POST /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAviatorCrashAsync | order 0
 DELETE /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearAviatorCrashAsync | order 0
+POST /api/admin/games/{id:int}/aviator-crash-now | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.CrashAviatorNowAsync | order 0
 GET /api/admin/games/{id:int}/aviator-day | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorDayAsync | order 0
 GET /api/admin/games/{id:int}/aviator-round/{gn:long} | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorRoundAsync | order 0
 GET /api/admin/games/{id:int}/lode-board | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetLoDeBoardAsync | order 0

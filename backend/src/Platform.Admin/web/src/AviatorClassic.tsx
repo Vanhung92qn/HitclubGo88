@@ -995,6 +995,27 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
     else toast('err', 'Không đặt được điểm nổ.')
   }
 
+  async function crashNow(): Promise<void> {
+    setBusy(true)
+    const r = await api.crashAviatorNow(GID)
+    setBusy(false)
+    if (r.ok) {
+      toast(
+        r.value.fromRate !== null ? 'ok' : 'info',
+        r.value.fromRate !== null
+          ? `Ván #${r.value.gn} nổ ở ${rateText(r.value.crashRate)} (điểm nổ cũ ${rateText(r.value.fromRate)}).`
+          : `Ván #${r.value.gn} đang tới điểm nổ của nó, ${rateText(r.value.crashRate)}: để nguyên.`,
+      )
+      setReload((x) => x + 1)
+    } else if (r.status === 401) onExpired()
+    else if (r.error === 'closed') toast('err', 'Máy bay không còn bay: không có gì để nổ.')
+    else if (r.error === 'jackpot') toast('err', 'Ván này đang nổ hũ: không cho nổ sớm được.')
+    else if (r.error === 'soon') toast('err', 'Lệnh tới máy chủ quá chậm: bấm lại.')
+    else if (r.error === 'disabled') toast('err', 'Chỉ dùng được khi đăng ký đóng.')
+    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+    else toast('err', 'Không cho nổ được.')
+  }
+
   async function clearOrder(): Promise<void> {
     setBusy(true)
     const r = await api.clearAviatorCrash(GID)
@@ -1152,6 +1173,21 @@ export default function AviatorClassic({ onExpired }: { onExpired: () => void })
             {history.length === 0 ? <span className="avc-dim">Chưa có ván nào.</span> : null}
           </div>
         </div>
+      </section>
+
+      {/* ------------------------------------------------------------ crash now: on a phone, fixed at the bottom of the screen */}
+      <section className="avc-now" aria-label="Nổ ngay">
+        <button type="button" className="avc-now-btn" disabled={busy || !flying || round?.jackpot} onClick={() => void crashNow()}>
+          <b>NỔ NGAY</b>
+          <span>{flying && liveRate !== null ? `đang bay ${rateText(liveRate)}` : 'chờ máy bay cất cánh'}</span>
+        </button>
+        <p>
+          {round?.jackpot && flying
+            ? 'Ván này đang nổ hũ: không cho nổ sớm được.'
+            : flying
+              ? `Bấm một lần, máy bay rơi sau khoảng 1,3 giây. ${openBets.length > 0 ? `${fmt(openBets.length)} lệnh thật chưa chốt (${compact(inTheAir)}) sẽ thua; ai chốt rồi vẫn được trả.` : 'Không còn lệnh thật nào trên máy bay.'}`
+              : 'Chỉ bấm được lúc máy bay đang bay.'}
+        </p>
       </section>
 
       {/* ------------------------------------------------------------ the levers */}

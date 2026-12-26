@@ -1650,6 +1650,18 @@ export async function setAviatorCrash(id: number, crashRate: number, note: strin
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// NỔ NGAY: the bird in flight crashes about a second and a quarter from now, at crashRate. fromRate null: it was to crash sooner on its
+// own, and does. Refused with 409 'closed' when no bird flies — never an order for a round on the ground —, 'jackpot', 'soon', 'disabled'.
+export async function crashAviatorNow(id: number): Promise<Result<{ gn: number; fromRate: number | null; crashRate: number }>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-crash-now`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { gn: number; fromRate: number | null; crashRate: number } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function clearAviatorCrash(id: number): Promise<Result<boolean>> {
   const res = await fetch(`/api/admin/games/${id}/aviator-crash`, {
     method: 'DELETE',

@@ -513,6 +513,9 @@ V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm ph�
    - id game trên đường dẫn admin (`{id:int}`) ngoài smallint ⇒ 404 `not_found` trước mọi đọc/ghi, ở 20 handler của
      `AdminGameEndpoints` vốn ép thẳng `(short)id` (`/games/65552/switch` từng ghi công tắc của game 16); hai lệnh đọc Xóc Đĩa giữ phòng
      trong 0–5 như lệnh ghi;
+   - nút NỔ NGAY (26/12, đợt 4): `POST …/aviator-crash-now` dời điểm nổ của chuyến đang bay tới 1,25 s sau lúc bấm, cộng một phần trăm hệ số
+     (`CrashLevers.CrashNowRate`), qua đúng cần gạt V670; điểm nổ đã rút mà tới sớm hơn thì để nguyên; không có máy bay đang bay ⇒ 409
+     `closed`, không bao giờ thành lệnh hẹn của ván dưới đất (`AviatorCrashAdmin.CrashNowAsync`);
    - cần gạt điểm nổ: mỗi lý do DB từ chối giữ đúng tên — 409 `closed` · `soon` · `jackpot` · `rate` (trần trong `game.aviator_version`
      khác trần của host admin), audit ghi nguyên lý do của DB; lý do lạ ⇒ lỗi, không ghi gì;
    - bài kiểm endpoint Aviator dựng host ngay sau DB (host giữ và xoá DB khi dispose) ⇒ dựng ván hỏng cũng không bỏ sót DB.

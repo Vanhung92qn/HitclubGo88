@@ -37,6 +37,7 @@ public static class AdminGameEndpoints
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
     public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
+    public const string AviatorCrashNowPath = "/api/admin/games/{id:int}/aviator-crash-now";
     public const string AviatorDayPath = "/api/admin/games/{id:int}/aviator-day";
     public const string AviatorRoundPath = "/api/admin/games/{id:int}/aviator-round/{gn:long}";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
@@ -127,6 +128,7 @@ public static class AdminGameEndpoints
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AviatorCrashNowPath, CrashAviatorNowAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorDayPath, GetAviatorDayAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorRoundPath, GetAviatorRoundAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
@@ -794,10 +796,42 @@ public static class AdminGameEndpoints
         var outcome = await aviator.SetAsync(
             (short)id, version.Curve, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
-        return outcome.Result switch
+        return AviatorCrashAnswer(outcome);
+    }
+
+    // The bird in flight, crashed about a second and a quarter from now. fromRate null: it crashes sooner on its own, left as it is.
+    private static async Task<IResult> CrashAviatorNowAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
         {
-            AviatorCrashSetResult.Waiting => TypedResults.Ok(new AviatorCrashResponse("ground", outcome.Gn, null)),
-            AviatorCrashSetResult.Moved => TypedResults.Ok(new AviatorCrashResponse("flight", outcome.Gn, outcome.FromRate)),
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (AviatorVersions.Find(id) is not { } version)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return AviatorCrashAnswer(await aviator.CrashNowAsync(
+            (short)id, version, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static IResult AviatorCrashAnswer(AviatorCrashSetOutcome outcome) =>
+        outcome.Result switch
+        {
+            AviatorCrashSetResult.Waiting => TypedResults.Ok(new AviatorCrashResponse("ground", outcome.Gn, null, null)),
+            AviatorCrashSetResult.Moved => TypedResults.Ok(new AviatorCrashResponse("flight", outcome.Gn, outcome.FromRate, outcome.CrashRate)),
             AviatorCrashSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
             AviatorCrashSetResult.TooSoon => AdminHttp.Error(StatusCodes.Status409Conflict, "soon"),
             AviatorCrashSetResult.Jackpot => AdminHttp.Error(StatusCodes.Status409Conflict, "jackpot"),
@@ -806,7 +840,6 @@ public static class AdminGameEndpoints
             AviatorCrashSetResult.Disabled => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
             _ => throw new InvalidOperationException($"No answer for {outcome.Result}."),
         };
-    }
 
     private static async Task<IResult> ClearAviatorCrashAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
     {
@@ -1028,7 +1061,7 @@ public static class AdminGameEndpoints
 
     public sealed record SetAviatorCrashRequest(int? CrashRate, string? Note);
 
-    public sealed record AviatorCrashResponse(string Phase, long? Gn, int? FromRate);
+    public sealed record AviatorCrashResponse(string Phase, long? Gn, int? FromRate, int? CrashRate);
 
     public sealed record SetBaccaratResultRequest(int? Winner, bool? PlayerPair, bool? BankerPair, string? Note);
 

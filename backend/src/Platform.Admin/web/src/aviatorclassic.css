@@ -182,6 +182,22 @@
 .avc-road-label { font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--avc-muted); flex: 0 0 auto }
 .avc-road-chips { display: flex; gap: .35rem; overflow-x: auto; padding: .15rem 0 .3rem; scrollbar-width: thin; min-width: 0 }
 
+/* ---------- crash now ---------- */
+.avc-now {
+  display: flex; align-items: center; gap: 1rem; padding: .8rem; border-radius: var(--avc-radius);
+  background: linear-gradient(90deg, #2c0a0d, var(--avc-surface)); border: 1px solid rgba(255, 75, 75, .35);
+}
+.avc-now p { margin: 0; font-size: .84rem; line-height: 1.45; color: var(--avc-ink-2) }
+.avc-now-btn {
+  flex: 0 0 auto; min-width: 15rem; min-height: 60px; padding: .45rem 1.4rem; border-radius: 14px; border: 1px solid #ff8a80; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; touch-action: manipulation;
+  background: linear-gradient(180deg, #ff4d4d, #b70f1c); box-shadow: 0 12px 26px -10px rgba(255, 45, 45, .9); transition: transform .12s ease, opacity .2s ease;
+}
+.avc-now-btn b { font-size: 1.3rem; font-weight: 900; letter-spacing: .06em; line-height: 1.15 }
+.avc-now-btn span { font-size: .76rem; font-weight: 700; opacity: .9; font-variant-numeric: tabular-nums }
+.avc-now-btn:active:not(:disabled) { transform: scale(.97) }
+.avc-now-btn:disabled { opacity: .38; cursor: not-allowed; box-shadow: none }
+
 /* ---------- levers ---------- */
 .avc-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem }
 .avc-levers.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) }
@@ -411,6 +427,18 @@
   .avc-stage-grid { grid-template-columns: minmax(0, 1fr) }
   .avc-hero { margin-top: 0 }
   .avc-daygrid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 760px) {
+  /* The thumb's reach, whatever is on screen; the page and the toasts leave its height free. */
+  .avc { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) }
+  .avc-now {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; border-radius: 0; border-width: 1px 0 0;
+    padding: .6rem max(12px, env(safe-area-inset-right, 0px)) calc(.6rem + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background: rgba(8, 10, 18, .94);
+  }
+  .avc-now-btn { width: 100%; min-width: 0 }
+  .avc-now p { display: none }
+  .avc-toasts { bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)) }
 }
 @media (max-width: 560px) {
   .avc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
