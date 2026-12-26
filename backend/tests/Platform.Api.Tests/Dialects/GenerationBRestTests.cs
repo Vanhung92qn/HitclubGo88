@@ -46,7 +46,8 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby); and the profile popup's update-info (chat 03 of the fourth round).
+    /// banners and remote tile icon (the real-like lobby); the profile popup's update-info (chat 03 of the fourth round); and the bet
+    /// history's own window, read and written at one URL (ticket 06 item 5).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
@@ -54,7 +55,8 @@ public sealed class GenerationBRestTests
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
         "POST /api/user/update-info",
         "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
-        "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
+        "GET /api/history/bets", "GET /api/history/settings", "POST /api/history/settings",
+        "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}", "GET /live/c5/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
@@ -147,6 +149,8 @@ public sealed class GenerationBRestTests
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
         // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
+        // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
+        // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         Assert.Equal(
             [
                 "app_info.brandCode: (absent) -> \"bc114102\"",
@@ -162,6 +166,7 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
+                "deleteLSCConfig.url: (absent) -> \"https://lab.example/api/history/settings\"",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
                 "gameStatusConfig.lsBaoTri: (absent) -> {}",
                 "gameStatusConfig.lsCommingSoon.vgmn_890: (absent) -> 1",

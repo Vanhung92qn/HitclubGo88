@@ -166,6 +166,10 @@ internal static partial class SimmsJsonRest
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
+        app.MapGet(HistorySettingPath, (HttpContext http) => ReplyAsync(http, logger, HistorySettingAsync(http, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(HistorySettingPath, (HttpContext http) => ReplyAsync(http, logger, HistorySettingSaveAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
         app.MapGet(JackpotHistoryPath, (HttpContext http) => ReplyAsync(http, logger, JackpotHistoryAsync(http, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(TopPath, (HttpContext http) => ReplyAsync(http, logger, TopAsync(http, identity, http.RequestAborted)))

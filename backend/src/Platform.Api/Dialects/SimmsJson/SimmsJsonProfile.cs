@@ -28,7 +28,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
 /// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels; and (27/12) the
 /// season of <c>themeConfig</c> is the admin's, and so are four links, each sent while it is set (V830: <c>live_chat_url</c>,
-/// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>); and (ticket 06 item 5) <c>deleteLSCConfig</c>, the one URL the
+/// client asks its own bet history's window at. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -100,6 +101,12 @@ internal static class SimmsJsonProfile
             // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends
             // "/?from=…&size=…&game_id=vgmn_N".
             ["bet_history_url"] = origin.Https(SimmsJsonRest.BetHistoryPath),
+            // "Tự xoá lịch sử cược" (ticket 06 item 5): the one URL of the button and of the settings popup's two dropdowns
+            // (SimmsJsonRest.HistorySetting.cs). The client merges this object over its own defaults (T607/RMCDeleteLSCConfig.ts:11-13), which
+            // hold the ten windows and their words but no URL at all: without this key both calls go to "undefined" — the GET fails, so the
+            // popup shows the first window, and the button's label hides itself (T628/AutoDeleteHistory.ts:44-62). Only the URL is sent: the
+            // windows, their words, the games whose popup hides the button and the first window of a new install are the client's own.
+            ["deleteLSCConfig"] = new JsonObject { ["url"] = origin.Https(SimmsJsonRest.HistorySettingPath) },
             // Their jackpot history and ranking (Pha 3, C7b): SlotLSHView appends "?game_id=N&offset=…&limit=…" (GCM:754 jackpot_history_url),
             // PopupXepHangGame "?type=turnover&from=0&size=20&gid=vgmn_N" (GCM:754 dua_top_tx, duatopTxURL).
             ["jackpot_history_url"] = origin.Https(SimmsJsonRest.JackpotHistoryPath),
