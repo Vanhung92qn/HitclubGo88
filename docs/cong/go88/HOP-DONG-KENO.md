@@ -437,15 +437,15 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 | K1 | Tiền K có số lẻ hiện thiếu 1 xu: `formatMoneyNumberWithColom(1e3 × K)` làm tròn xuống. Trên bảng tỉ lệ mục 1, cược 1–50.000 K, tiền trả và lãi: **9.170 / 1.200.000** số hiện sai (vd 67 K × 1.92 = 128.640 xu, hiện 128.639) [ĐO: Node] | TCC:34; PKC:91-92; SU:81-90 | vá `Math.round(1e3 × …)` |
 | K2 | Nút "PlayWeb" mở `kenoURL&token=<accessToken>` ra tab mới | KC:918-922 / H:917-921; `Keno.fire:9982` | vá bỏ nút (cơ chế của nhà vận hành cũ, CLAUDE.md §7). 🔴 **Vá bảo mật**: ghi rõ như vậy trong `VA-CLIENT.md`, đi đầu gói (lead cổng chốt 14/12) |
 | K3 | Hitclub mặc định `kenoSocket` là socket nhà cung cấp cũ | Hitclub GCM:221 | cả hai (lead cổng chốt 14/12): profile **luôn** gửi khoá (việc server, phần dây của plan); vá mặc định ở nguồn về rỗng — **đã làm**: vá C-2 của Hitclub (`112ad8a0e`, bản build `7c84fc633`) |
-| K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | profile không gửi khoá (mục 2.1, lead cổng chốt 14/12); vá client chịu 0 / 1 câu (chờ gói) |
+| K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | profile không gửi khoá (mục 2.1, lead cổng chốt 14/12); vá client chịu 0 / 1 câu |
 | K5 | Chat không bao giờ hiện lúc đang xem: 1211 nhận bị bỏ qua, chat của chính mình cũng không tự hiện; chỉ thấy lịch sử khi vào lại màn | KC:696-697 / H:695-696; CKC:53-62 | vá: xử 1211 như Lô Đề xử 1111 (`T590/LodeController.ts:1246-1256`) |
 | K6 | URL nhà cung cấp cũ trong mặc định KC (mã chết) | KC:69-70 | vá xoá |
 | K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | câu hỏi 6: tạm `"3"`, `amount_win` 0 (lead 16/12); nhãn riêng chờ chủ |
 | K8 | Nhãn "đã cược" của từng cửa chỉ ở máy: mất khi lấy lại focus hay đăng nhập lại (`reset`, TKU:289-311); không đường nào trả cược của ván đang mở | KC:895-916 / H:894-915 | ghi nhận; người chơi xem ở "Kết quả cược" (trạng thái "ĐANG CHỜ") |
 | K9 | "Kết quả cược" chỉ tìm ngày trong 20 ngày có cược gần nhất (`offset=0&limit=20` cố định) | PKC:65, 130 | ghi nhận, không vá |
 
-K1–K6 là kỹ thuật (người chơi không thấy khác, trừ K2 mất một nút trỏ về web của chủ cũ) ⇒ vào hàng **chờ gói** của `VA-CLIENT.md` mỗi
-cổng, không build riêng (lead cổng chốt 14/12 cho vá của Lô Đề).
+K1–K6 là kỹ thuật (người chơi không thấy khác, trừ K2 mất một nút trỏ về web của chủ cũ) ⇒ `VA-CLIENT.md` mỗi
+cổng. **Đã phát hành 26/12 trong gói X.**
 
 ## 9. So với Sunwin ([`../../lich-su/HOP-DONG-KENO.md`](../../lich-su/HOP-DONG-KENO.md), gid 415)
 
@@ -489,7 +489,7 @@ Server (sau khi lead duyệt hợp đồng; plan riêng, lead duyệt trước k
 8. Chốt kiểm: không lộ (mục 3.4, đột biến); đường tiền trên PostgreSQL thật (đua cược sát giờ khoá, chết giữa khoá và quyết toán); `status`
    là chuỗi, `no1..no20` là số (đột biến đổi kiểu ⇒ đỏ).
 
-Client (vá ở nguồn, hàng chờ gói của `VA-CLIENT.md` mỗi cổng): K1–K6.
+Client (`VA-CLIENT.md` mỗi cổng): K1–K6, đã phát hành 26/12 (gói X).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), cả Go88 lẫn Hitclub: mỗi đường REST mục 4.1 được phục vụ, `created_game`, `game_result`,
 `connect` / `disconnect`, chat 1205 / 1206 / 1211 / 1212, bảy tab trống không lỗi.
@@ -573,7 +573,7 @@ một commit; nhật ký: `docs/NHAT-KY.md` mục 2026-12-16 "Keno 2415".
 - Công tắc 2415: lead **giữ ĐÓNG** tới khi vá client K2 (🔴 bảo mật) được phát hành, dù backend đã deploy.
 - Nén ván P7b của 2415 và cộng 2415 vào báo cáo `report.round_positions` / `report.player_lifetime` (cột lãi lỗ của trang admin chưa có
   Keno 2415) — đi cùng đợt nén P7b.
-- Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: ghi ở hàng **chờ gói** của `VA-CLIENT.md` hai cổng, chưa sửa nguồn client, chưa build. K3 đã
+- Vá client K1, K2 (🔴 bảo mật), K4, K5, K6: đã phát hành 26/12 trong gói X (`VA-CLIENT.md` hai cổng). K3 đã
   làm (vá C-2 của Hitclub).
 - E2E trên client thật hai cổng: **chưa chạy** (đã có bài đi thật qua host trong tiến trình: REST + socket + chat, trên PostgreSQL thật).
 - Câu 6 (nhãn "Hoàn tiền"): chờ chủ. Đẩy số dư trễ (câu 8): việc sau nếu chủ muốn.

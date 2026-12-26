@@ -454,13 +454,13 @@ hiện. Ví dụ suất 1.000.001, hai lệnh 100.000 (`eid` 1) và 200.000 (`ei
 
 | # | Lỗi | Nguồn | Đề xuất |
 |---|---|---|---|
-| A1 | `317` của một lệnh tới trước `100002` ⇒ nhãn số dư bị trừ hai lần tới khung số dư kế | AC:268, 353, 330-337 | Server gửi `100002` ngay sau `COMMIT`; vá client bỏ phép trừ tại chỗ, chỉ vẽ theo `310`/`317` (hàng "Chờ gói" của `VA-CLIENT.md`) |
-| A2 | Cược bị từ chối ⇒ nút phỉnh và nút cược của ô bị khoá (BB:409), có thể tới lúc cất cánh (mở lại ở BB:319-326) [SUY: chưa soát mọi chỗ gọi `setStateGroupBtnBet`] | BB:356-414 | Không mất tiền. Vá client mở lại ô khi nhận khung lỗi (chờ gói) |
-| A3 | Mất socket > 60 s khi đang bay mà ô còn cược ⇒ gọi popup "Vui lòng thử lại" **mỗi 0,05 s** [SUY: chưa đọc popup có gộp lời gọi trùng không] | AC:612-616; AC:689-693 chỉ rời scene khi không còn cược | Vá client hiện một lần (chờ gói) |
-| A4 | FAQ `aviator` không có nội dung ⇒ popup lỗi | PBA:59-65 | Như mọi game đời B (C7b); câu hỏi 7 |
+| A1 | `317` của một lệnh tới trước `100002` ⇒ nhãn số dư bị trừ hai lần tới khung số dư kế | AC:268, 353, 330-337 | Server gửi `100002` ngay sau `COMMIT`; vá client bỏ phép trừ tại chỗ, chỉ vẽ theo `310`/`317`: đã vá 26/12, gói Y (`VA-CLIENT.md`) |
+| A2 | Cược bị từ chối ⇒ nút phỉnh và nút cược của ô bị khoá (BB:409), có thể tới lúc cất cánh (mở lại ở BB:319-326) [ĐO 26/12, bản build gói X: khoá thật; cược hẹn trước còn tự gửi lại mỗi ván] | BB:356-414 | Không mất tiền. Vá client mở lại ô khi nhận khung lỗi: đã vá 26/12, gói Y |
+| A3 | Mất socket > 60 s khi đang bay mà ô còn cược ⇒ gọi popup "Vui lòng thử lại" **mỗi 0,05 s** [ĐO 26/12: 17–18 lời gọi trong 1 s] | AC:612-616; AC:689-693 chỉ rời scene khi không còn cược | Vá client hiện một lần mỗi đợt mất mạng: đã vá 26/12, gói Y |
+| A4 | FAQ `aviator` không có nội dung ⇒ popup lỗi | PBA:59-65 | Hết từ gói X 26/12: khoá `aviator` có ảnh luật của ta (mục 9, hàng FAQ) |
 | A5 | Tự chốt không chọn được phần lẻ ,00 (vd. ×2,00) | BBC:25-30; BB:494-500 | Hành vi gốc, giữ |
-| A6 | Xếp hạng, ngày **rỗng**: nhánh rỗng của `showRank` khoá `ButtonPrev` và không lưu `prev`, cũng không bật `DateTimeInfo` (chỉ nhánh có dòng bật). Hôm nay chưa ai thắng ⇒ lần mở đầu không có bộ chọn ngày, không xem được hôm qua; lùi tới một ngày rỗng ⇒ kẹt, chỉ còn `ButtonNext` | PXH:812-829; PXH:757-759 | Vá client: nhánh rỗng bật `DateTimeInfo` và đặt `prev` / `next` như nhánh có dòng (chờ gói; lead duyệt 14/12, câu 10) |
-| A7 | Nhãn "tổng thắng" nhảy lên rồi lùi lại: `updateCashOutResponse` đặt `curTongThang` = `tWA` (đã gồm `ps` của khung, mục 5.4) rồi vẫn cộng `ps[n].wm` của chính khung đó, nên biến lệch lên `Σ wm`. Khung kế chạy số từ con số lệch đó về `tWA` mới. Chỉ là hiển thị, không mất tiền | AC:436-445 | Vá client: bỏ phép cộng `ps[n].wm` khi khung có `tWA` (chờ gói; lead ghi 16/12, đưa vào đợt hỏi chủ phát hành client) |
+| A6 | Xếp hạng, ngày **rỗng**: nhánh rỗng của `showRank` khoá `ButtonPrev` và không lưu `prev`, cũng không bật `DateTimeInfo` (chỉ nhánh có dòng bật). Hôm nay chưa ai thắng ⇒ lần mở đầu không có bộ chọn ngày, không xem được hôm qua; lùi tới một ngày rỗng ⇒ kẹt, chỉ còn `ButtonNext` | PXH:812-829; PXH:757-759 | Vá client: nhánh rỗng bật `DateTimeInfo` và đặt `prev` / `next` như nhánh có dòng: đã vá 26/12, gói Y (lead duyệt 14/12, câu 10) |
+| A7 | Nhãn "tổng thắng" nhảy lên rồi lùi lại: `updateCashOutResponse` đặt `curTongThang` = `tWA` (đã gồm `ps` của khung, mục 5.4) rồi vẫn cộng `ps[n].wm` của chính khung đó, nên biến lệch lên `Σ wm`. Khung kế chạy số từ con số lệch đó về `tWA` mới. Chỉ là hiển thị, không mất tiền | AC:436-445 | Vá client: bỏ phép cộng `ps[n].wm` khi khung có `tWA`: đã vá 26/12, gói Y |
 
 ## 12. So với Sun Phụng ([`../../HOP-DONG-AVIATOR.md`](../../HOP-DONG-AVIATOR.md))
 
@@ -474,7 +474,7 @@ hiện. Ví dụ suất 1.000.001, hai lệnh 100.000 (`eid` 1) và 200.000 (`ei
 | Chốt | `100003 {sid,eid}` → `100003 {eid,uid,dn,b,odd,wm}` | `1952 {eid}` → `1952 {uid,dn,rs,wm,eid,m}` |
 | Tự chốt | `odd` số thực trong `100002` | `mul` |
 | Người khác chốt | `100009 ps` | `1955`, `902` |
-| Số dư | `317` socket card, client tự trừ lúc cược (A1) | `m` trong `900`/`1952` + `100` |
+| Số dư | `317` socket card, client tự trừ lúc cược (A1; bỏ ở gói Y) | `m` trong `900`/`1952` + `100` |
 | Hũ nổ khi | máy bay qua ×1.000 | phượng nhặt 5 lông |
 | Lệnh chưa chốt, ván nổ | client tô thua (câu hỏi 4) | thắng ở điểm nổ (J6) |
 | Lịch sử hũ | `100014` → `jpl` | `1963` |
@@ -550,8 +550,8 @@ V672 (lệnh tự chốt máy bay đã tới không bao giờ ghi thua, kèm ph�
 🔴 **Ghi chú thiết kế** (lead 16/12, nguyên văn; không vá): "ván thường kẹp ×900 ⇒ bay qua ×900 là biết ván nổ hũ. Chấp nhận trong
 sandbox vì chỉ admin xin nổ; nhà cái trả từ house_capital."
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp): A1, A2, A3 — kỹ thuật, người chơi không thấy khác; A6 —
-sửa lỗi client, không đổi luật; lead duyệt 14/12 (câu 10); A7 — nhãn hiển thị, lead ghi chờ gói 16/12.
+Client (`VA-CLIENT.md` cổng, mục gói Y 26/12: đã commit, chưa build): A1, A2, A3 — kỹ thuật, người chơi không thấy khác; A6 —
+sửa lỗi client, không đổi luật; lead duyệt 14/12 (câu 10); A7 — nhãn hiển thị.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), ở cả Go88 và Hitclub: mỗi lệnh mục 4; mỗi khung mục 5 (socket mini chỉ có JSON); vào giữa
 chuyến bay (`gS` 3, `cCUCO`), sau khi nổ (`gS` 4); một ván nổ hũ đủ hoạt cảnh; lịch sử cược, xếp hạng, nhãn hũ sảnh.

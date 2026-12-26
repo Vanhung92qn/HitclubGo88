@@ -267,7 +267,7 @@ Hành vi:
   - Người chơi bấm Trên ⇒ 1502 mang `sid` cũ. Watch của socket mới chưa được báo gì ⇒ `SeenStep` null ⇒ 1500 không `ss` ⇒ kẹt.
   - [AGENT] chuỗi dòng ở trên; [SUY] chưa chạy thật.
 - **Chủ chốt 2026-12-13: (c)** (`THIET-KE-SOCKET-MINI.md` §1 câu 1). Server giữ như Sunwin — e2e đời B ở C5 khẳng định lệnh lỗi
-  thời sau khi phiên hết được trả 1500 không `ss`. Vá client chờ gói tới lần build kế; tới lúc đó ca này vẫn phải đóng rồi mở lại cửa sổ.
+  thời sau khi phiên hết được trả 1500 không `ss`. Vá client đã phát hành 17/12 (`T088/CaoThapGame.ts:519`).
 - **Ba cách gỡ** (chọn ở câu hỏi 1, §10):
   - **(a) Server đời B gửi `1503 {crd:0}` làm "lời sửa".**
     - Go88 im lặng 1,5 s rồi về đầu, đồng thời tắt loading [AGENT] CTG:273-279, 286-317.
@@ -466,8 +466,8 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
      chỉ cho lối webcc, vẫn không gửi.
   5. Mục gid 206 trong khung `10000`, chỉ ba mức. Thuộc lớp hũ sảnh đời B. Bước 6 (C6).
   6. Cấu hình khởi động: các URL ở §7 và `popupFAQRemoteConfig.updown`. Bước 7 (C7). Xong các URL; `updown` không phục vụ (§7).
-  7. Vá client, tuỳ chọn: gửi 1500 sau khi đăng nhập lại; đặt `mCurrentBet` khi khôi phục; (c) ở §4.2. Cả ba chờ gói tới lần build client
-     kế (`THIET-KE-SOCKET-MINI.md` §3.4).
+  7. Vá client, tuỳ chọn: gửi 1500 sau khi đăng nhập lại; đặt `mCurrentBet` khi khôi phục; (c) ở §4.2. Cả ba đã phát hành 17/12
+     (`T088/CaoThapGame.ts:136-152`, `:498`, `:519`; `THIET-KE-SOCKET-MINI.md` §3.4).
   - **Đã nối (C5, 2026-12-14):** host đời B nhận lệnh Trên Dưới của Sunwin (`TrenDuoiCommands.Declared` trong
     `ZoneCommands.ForGenerationB`); khung, người kể, watch, sổ cái dùng nguyên. Thử: e2e JSON trên socket thật (bắt đầu, đoán, dừng, hết giờ
     máy đoán thay, lệnh lỗi thời sau khi phiên hết, socket nối lại).

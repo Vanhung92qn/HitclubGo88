@@ -300,7 +300,7 @@ theo bộ chữ E8 mà 3012 dùng]:
 - Không khung nào trước `COMMIT` của giao dịch đóng có `bse`: `6000` ở gS 2 trước khi đóng không có `bse`; `6007` không bao giờ có.
 - Không khung nào trước `6006` có `rs` của ván: `6000` sau khi đóng mà trước `6006` vẫn là gS 2, không `rs`.
 - `317` của quyết toán có thể tới **trước** `6006` (mục 9): nhãn số dư của client chưa vá chạy sớm. Chỉ là hiển thị; lead gốc 17/12 nhận
-  điều này, vá client V-BM-4 ở gói client sau gói X (mục 12, BM6).
+  điều này, vá client V-BM-4 (mục 12, BM6), đã phát hành 26/12 (gói X).
 - Vì sao bắt buộc: biết X2 thì cửa có X2 kỳ vọng > 1 (mục 2).
 - Bài kiểm: ghi mọi khung xuống của một ván; khẳng định không khung nào trước lúc đóng có `bse` khác rỗng, không khung nào trước `6006`
   có `rs` của ván đó. Đột biến rút X2 lúc mở và đưa vào `6000` phải đỏ.
@@ -389,7 +389,7 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
   WaitingForSpin, cờ còn bật (WaitingForSpin không đụng cờ, EGC:743-746) ⇒ nhãn số dư chạy tới số sau quyết toán **sớm khoảng 10 s**,
   trước khi bánh quay xong. [ĐỊNH NGHĨA, lead gốc 17/12] Nhận như vậy: chỉ là hiển thị, tiền đã `COMMIT`; không đổi server (không hoãn
   `317`). e2e ghi lại thứ tự `317`/`6006` đo được [ĐO, `genb-local` pha `batmon-wire`, 17/12]: `317` tới trước ở cả 3 lần (Go88 29 ms,
-  172 ms; Hitclub 250 ms). Vá client **V-BM-4** (mục 12, BM6) tắt cờ ở WaitingForSpin, vào gói client sau gói X.
+  172 ms; Hitclub 250 ms). Vá client **V-BM-4** (mục 12, BM6) tắt cờ ở WaitingForSpin, đã phát hành 26/12 (gói X).
   3012 cùng thứ tự phía server nhưng client 3012 đã tắt cờ lúc tự ngừng cược
   (`noMoreBet`, `subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts:624-629`, T + 12 s) và bật lại ở `23005` (`:178-180`), nên
   nhãn không chạy sớm.
@@ -447,11 +447,11 @@ J}` vào `10000` (như Aviator, `HOP-DONG-AVIATOR.md` §8). Go88 không có dòn
 | # | Lỗi | Dòng | Xử lý |
 |---|---|---|---|
 | BM1 | `htr` rỗng ⇒ `t.htr[-1].d` TypeError khi vào game | EGC:432-435 | Server: không gửi `htr` khi chưa có ván nào. Không vá |
-| BM2 | `jpl` rỗng (chưa nổ lần nào, hoặc hũ tắt) ⇒ không `hideLoading`, vòng chờ treo 20 s | EGC:374-375; CPM:208-230 | Vá **V-BM-2**: `jpl` rỗng ⇒ `hideLoading()` và báo "Không tìm thấy dữ liệu" (`NoDataFound`, CSV:17). Chờ gói |
+| BM2 | `jpl` rỗng (chưa nổ lần nào, hoặc hũ tắt) ⇒ không `hideLoading`, vòng chờ treo 20 s | EGC:374-375; CPM:208-230 | Vá **V-BM-2**: `jpl` rỗng ⇒ `hideLoading()` và báo "Không tìm thấy dữ liệu" (`NoDataFound`, CSV:17). Đã phát hành 26/12 (gói X) |
 | BM3 | "Đặt lại" / "x2" gửi `6010` ở mọi pha (chỉ kiểm khi danh sách rỗng) | EGC:1007-1038 | Server từ chối "Đã hết thời gian đặt cược." Không vá |
 | BM4 | `U8.ConvertArrayToFrequencyGateId` **sửa mảng đầu vào** (id → cửa) | U8:10-15; EGC:782, 942 | Không ảnh hưởng dây (client dùng mảng sau khi đã vẽ bánh). Không vá |
 | BM5 | Go88 thiếu ô sảnh | mục 11 | Không vá ô: gói client X thêm khung `batmon` vào atlas; làn client gửi ô thật (câu 9) |
-| BM6 | WaitingForSpin không tắt cờ số dư ⇒ `317` của quyết toán tới trước `6006` làm nhãn chạy sớm ~10 s (mục 9) | EGC:743-746, 749, 730-742 | Vá **V-BM-4**: tắt cờ ở WaitingForSpin, bật lại ở Betting (như 3012). Gói client sau gói X |
+| BM6 | WaitingForSpin không tắt cờ số dư ⇒ `317` của quyết toán tới trước `6006` làm nhãn chạy sớm ~10 s (mục 9) | EGC:743-746, 749, 730-742 | Vá **V-BM-4**: tắt cờ ở WaitingForSpin, bật lại ở Betting (như 3012). Đã phát hành 26/12 (gói X) |
 
 ## 13. Không có bản Sunwin
 
@@ -481,10 +481,10 @@ kiểm và đột biến; chi tiết ở tin gửi lead và `docs/NHAT-KY.md` kh
 5. **REST**: nhánh `vgmn_99` ở C7a, C7c.
 6. **Admin**: trang Bát Môn (theo mẫu `SunRong.tsx`): đặt kết quả, nổ hũ, xem ván; gid 601 vào `AutoLose.tsx`.
 7. **Đối soát**: bộ của họ vào `ReconciliationCatalog` và các chỗ liệt kê bảng ván; tính lại tiền từ kết quả + X2.
-8. e2e `genb-local`; tài liệu (dòng 601 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md` Chờ gói, `NHAT-KY.md`).
+8. e2e `genb-local`; tài liệu (dòng 601 ở `../README.md` §5, `THUAT-NGU.md`, `VA-CLIENT.md`, `NHAT-KY.md`).
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` hai cổng; làn client áp trong gói X): V-BM-2 (`jpl` rỗng), đặc tả đã gửi lead 17/12. Ô sảnh Go88:
-khung `batmon` trong gói X (câu 9). V-BM-4 (cờ số dư ở WaitingForSpin, mục 9): gói client sau gói X.
+Client (`VA-CLIENT.md` hai cổng), đã phát hành 26/12 trong gói X: V-BM-2 (`jpl` rỗng); V-BM-4 (cờ số dư ở WaitingForSpin, mục 9); ô sảnh
+Go88, khung `batmon` (câu 9).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), Go88 và Hitclub: mỗi lệnh mục 5; mỗi khung mục 6; đăng ký lúc gS 2 trước và sau khi đóng,
 gS 3; một ván thắng có X2; một ván nổ hũ; lịch sử cược, xếp hạng, danh sách người chơi, chat, lịch sử hũ.

@@ -59,7 +59,7 @@ Sunwin [ĐỌC]. Bộ khung `MauBinhFrames` (`backend/src/Platform.Protocol/MauB
    (§8.1).
 9. Người xem không thấy màn kết quả: client chỉ chờ rồi dọn bàn (MBC:1219, :1723-1731). Hành vi sẵn, không sửa.
 
-Không có vá client mới. Vá `checkTPS` của SO-LUAT §13.5 là việc của làn Client (hàng "Chờ gói").
+Không có vá client mới. Vá `checkTPS` của SO-LUAT §13.5 đã có trong client (`T071/MauBinhCheckCard.ts:229`).
 
 ### 0.1 Nguồn của từng luật
 
@@ -70,7 +70,7 @@ Chủ chốt 14/12: luật theo ảnh luật của client; ảnh không ghi thì
 |---|---|---|---|
 | 4 người, chi 5 / 5 / 3, so với từng nhà | ảnh | ảnh | khớp |
 | Thứ tự bộ; sảnh A-2-3-4-5 nhỏ nhất, 10-J-Q-K-A lớn nhất | ảnh | ảnh; bộ chấm chi của client đo 0 chi lệch (SO-LUAT §13.1) | khớp |
-| Thùng phá sảnh A-2-3-4-5 nhỏ nhất trong các thùng phá sảnh | ảnh; client chưa vá chấm nó ngang thùng phá sảnh lớn (`checkTPS`, MCC:223-230) | ảnh, chỉ bản 2004 (lead chốt 14/12, SO-LUAT §13.5); vá `checkTPS` ở mục "Chờ gói" của làn Client | khác |
+| Thùng phá sảnh A-2-3-4-5 nhỏ nhất trong các thùng phá sảnh | ảnh; client chưa vá chấm nó ngang thùng phá sảnh lớn (`checkTPS`, MCC:223-230) | ảnh, chỉ bản 2004 (lead chốt 14/12, SO-LUAT §13.5); vá `checkTPS` đã có trong client | khác |
 | Mỗi chi = một lần tiền cược | ảnh | ảnh | khớp |
 | Thưởng chi (xám chi cuối 6, cù lũ chi giữa 4, tứ quý chi đầu 8 / chi giữa 16, TPS chi đầu 10 / chi giữa 20) | ảnh; client không giữ bảng, chỉ hiện `gr[].sc` server gửi (MBC:1116-1138) | ảnh (bản 2004) | **khác** (L1) |
 | Mậu Binh ăn trắng (6 đôi 8 … sảnh rồng đồng hoa 100) | ảnh | ảnh | khớp (L3) |

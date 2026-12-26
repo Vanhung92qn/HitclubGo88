@@ -18,7 +18,7 @@ server phát là bản chép từ trang thật Hitclub ([`../THIET-KE-SANH-DOI-B
 của `7c84fc633`, ô của ta thay cho ô thật thiếu ảnh). Vá client nào thêm ảnh cho một ô thật ⇒ bỏ id đó khỏi `ArtMissing` ở
 `SimmsJsonLobby.cs` và `GenerationBLobbyTests.cs`, chạy lại `tools/lobby_art_check.py`; vá đổi ô đóng gói ⇒ chép tệp mới, đổi sha256 ở hai
 chỗ đó; ghi commit client nguồn. Chỉ sửa tệp client thì người chơi không thấy gì.
-- Chờ gói **C7b-(c)** (làn Client làm): ô mặc định có tên như Go88 — frame `iconDefault` trong atlas sảnh `_atlas/Hit_IconGame.plist`
+- **C7b-(c)**, đã phát hành 26/12 trong gói X (đoạn dưới là đặc tả lúc chờ gói): ô mặc định có tên như Go88 — frame `iconDefault` trong atlas sảnh `_atlas/Hit_IconGame.plist`
   (hôm nay không có), hàm `addIconDefault` (Go88 LobbyViewController.ts:638-660) gọi khi atlas thiếu frame (Hitclub hôm nay để sprite
   trống, :400-403), và `commonFont` cho tên ô. Hôm nay server phát 5 ô C5 có ảnh (320, 324, 328, 322, 435). Bên server: hằng
   `HitclubReleaseDrawsDefaultTile` trong `SimmsJsonLobby.cs` thành true ⇒ thêm ba ô: 321 về đúng chỗ của bản thật, 327 và 323 vào cuối
@@ -609,11 +609,11 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 - 62 lời gọi theo tên khác thì không trùng tên clip nào: âm thanh `click`, spine, hoặc clip không có trong mã dịch ngược (vd.
   `Dice_Box_Stand_Open`, `winEff9988`). C3 không đổi gì ở đó. Ghi lại, không sửa.
 
-### Chờ gói (lần build gộp kế, sau bản build `d92db989d`)
+### Đã vào bản build `7c84fc633` (chờ gói từ sau bản build `d92db989d`)
 
 **Đã build** ở bản `7c84fc633` (15/12, mục cuối tệp). L2 đã revert nên không có trong bản đó.
 
-Cùng danh sách với mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
+Cùng danh sách với mục "Đã vào bản build `6c6370ff7` (chờ gói từ sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
 VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), L1 (Live đời B; L2 bỏ). Lỗi, vá, dòng "Người chơi thấy gì khác" và kết quả Preview ghi ở đó; Hitclub ra
 cùng số với Go88.
 - VL-1, commit `d1356d781`: `subgames/lieng/scripts/T585/LiengController.ts`, cùng thư mục và cùng dòng với Go88.
@@ -674,7 +674,7 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 ## Bản build `7c84fc633` — gói vá 15/12 (2026-12-15)
 
 Cùng gói với bản Go88 `6c6370ff7` (mục cuối của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)); build sau Go88, lần lượt từng cổng. Bản này
-gom các vá của mục "Chờ gói (lần build gộp kế, sau bản build `d92db989d`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1, C-2. L2 đã revert
+gom các vá của mục "Đã vào bản build `7c84fc633` (chờ gói từ sau bản build `d92db989d`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1, C-2. L2 đã revert
 (`78d8580c4`).
 - Commit `7c84fc6332a586ca87bc842b8164379817c09918`, nhánh `portal/hitclub-m1`.
 - Build ra thư mục ngoài dự án: `H:\clients\_build\hitclub-1512\web-mobile` (`buildPath=../_build/hitclub-1512`). Thư mục `build/` của bản
@@ -729,11 +729,11 @@ Trình duyệt dưới CSP cổng như bản Go88, `127.0.0.1:8093`, mỗi lư�
   - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
   - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**, như Go88. Đo được khi bản build chạy trên một cổng có backend.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`)
 
 Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead cổng duyệt 15/12). Các vá chung với Go88: lỗi, vá, dòng
-"Người chơi thấy gì khác", cách kiểm và kết quả Preview ghi ở mục "Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)" của
-[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md); Hitclub ra cùng số. C-3 chỉ có ở Hitclub. Chưa build, chưa phát hành.
+"Người chơi thấy gì khác", cách kiểm và kết quả Preview ghi ở mục "Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `6c6370ff7`)" của
+[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md); Hitclub ra cùng số. C-3 chỉ có ở Hitclub. Đã phát hành 26/12.
 - "Trước" là bản build chưa vá `7c84fc633` (`127.0.0.1:8093`); "sau" là Preview 15/12 trên HEAD của nhánh, sau Go88 trong cùng khoá
   `editor-build` (05:56–06:28). Sau lượt editor: builtin-extensions không đổi; `settings/project.json` trả về cảnh khởi động `current`; cây
   sạch.
@@ -806,10 +806,10 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
 - FAQ-1 `f65a29fbc`: `T616/PopupFAQRemote.ts`, cùng dòng với Go88 (`:166`, chú thích `:161-164`). Mục FAQ-1 của Go88; trước (bản build
   `7c84fc633`) / sau (Preview): cùng số với Go88.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — C8 của làn Live đời B
 
 Cùng ba vá V-C8-1, V-C8-2, V-C8-3 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và
-cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Làn Client làm commit; chưa build.
+cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-C5-DOI-B.md`](../THIET-KE-C5-DOI-B.md) §2.13). Đã phát hành 26/12.
 Dòng dẫn là của `7c84fc633`; bốn tệp không đổi tới HEAD `58165b1f8` của nhánh. Ở Hitclub chỉ khác:
 - V-C8-1, V-C8-3: `T067/C5GameAdapter.ts` trùng Go88 từng dòng, trừ đường import (`:3`, `:9-10`, `:13`) và một chú thích (`:552`)
   ⇒ cùng dòng: `C5Game` `:20-28`, `C5_SCENE` `:29-37`, `C5_SCENES` `:38`, `C5_SCENE_GAME` `:39-47`, `FALLBACK` `:49-134`, bộ nghe
@@ -821,10 +821,10 @@ Dòng dẫn là của `7c84fc633`; bốn tệp không đổi tới HEAD `58165b1
   dòng với Go88; `T063/GameDefine.ts:147` (chú thích `:146`); `T609/PopupSetting.ts:33`. Kiểm: cùng kịch bản, trước (bản build `7c84fc633`)
   / sau (Preview) cùng số với Go88 (mục cùng tên của Go88), kể cả hai chỗ khác đặc tả và khoá FAQ `c5TaiXiuJp` của bàn TXJ.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — V7 Volta của làn Live đời B
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — V7 Volta của làn Live đời B
 
 Cùng ba vá V-VO-1, V-VO-2, V-VO-3 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và
-cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V7). Làn Client làm commit; chưa build.
+cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.md`](../THIET-KE-VOLTA-DOI-B.md) §7 V7). Đã phát hành 26/12.
 - Ba vá đầu của V7 trong plan đã làm: V14 (`a1e93410e`), có trong bản phát hành `a4589828e`. Vì vậy sau V6 Volta vào được trên Hitclub, chỉ
   thiếu ba vá này (giao diện).
 - Dòng dẫn là của `7c84fc633`; năm tệp không đổi tới HEAD `3af144a63` của nhánh. Ở Hitclub chỉ khác:
@@ -835,10 +835,10 @@ cách kiểm ghi ở đó (lead cổng duyệt 15/12; [`../THIET-KE-VOLTA-DOI-B.
     `:229-232`. Vá vẫn ở `T763/VoVoltaController.ts:419-420`.
 - Công tắc 313 (lead cổng 15/12): mở trên hai cổng sau khi backend V4 + V5 + V6 deploy, không chờ ba vá này.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Bầu Cua Bonus 97 (đợt 3, chat #9)
 
 Cùng bốn vá V-BCB-2, V-BCB-3, V-BCB-4, V-BCB-5 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi
-thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game không sửa repo client; chưa commit, chưa build.
+thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game không sửa repo client. Đã phát hành 26/12, trừ V-BCB-5.
 🔴 Vào được game trên client thật cần V-BCB-4 và V-BCB-5.
 - **V-BCB-5 KHÔNG LÀM** (lead gốc 17/12, phiếu gói X): sảnh do server phát đã có ô `vgmn_97`. V-BCB-2/3/4 ở bản build `7800956ec` (mục
   cuối tệp).
@@ -851,15 +851,15 @@ thấy gì khác và cách kiểm ghi ở đó. Lead gốc 16/12: làn game khô
 - V-BCB-5: thêm cùng ô vào cuối `lobbyInfo` (sau `lcvv_10011_vivo`). Spine `icon lobby 4` có `baucuabonus` [ĐO 16/12]; Hitclub đã dùng
   `icon lobby 4` cho `vgmn_889`, `vgmn_108`.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Lô Đề Siêu Tốc MD5 (2303), làn lode2303
 
 Cùng ba vá L1, L3, L8 của mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (hợp đồng `HOP-DONG-LO-DE.md` mục 13: không khác
-trên dây; socket ở `T643/` thay `T642/`). CHỜ GÓI, chưa sửa nguồn; số dòng Hitclub đọc lại khi vá.
+trên dây; socket ở `T643/` thay `T642/`). Đã phát hành 26/12.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Keno 2415 (K1, K2, K4, K5, K6) của làn Keno 2415
 
 Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
-(hợp đồng [`../go88/HOP-DONG-KENO.md`](../go88/HOP-DONG-KENO.md) mục 8). Làn Keno 2415 chỉ đọc client: làn Client làm commit; chưa build.
+(hợp đồng [`../go88/HOP-DONG-KENO.md`](../go88/HOP-DONG-KENO.md) mục 8). Làn Keno 2415 chỉ đọc client: làn Client làm commit. Đã phát hành 26/12.
 🔴 **K2 là vá bảo mật**, đi đầu gói: lead giữ công tắc 2415 ĐÓNG tới khi K2 được phát hành (16/12).
 - K3 của hợp đồng đã làm: vá C-2 ở trên (`112ad8a0e`, trong bản build `7c84fc633`).
 - Dòng dẫn là của HEAD `4902cd4a6` của nhánh `portal/hitclub-m1` (đọc 16/12, bằng `git show`). Mã Keno của Hitclub trùng Go88 trừ dòng của
@@ -871,17 +871,17 @@ Cùng năm vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-
     `ChatKenoController.ts:100-103` cùng dòng;
   - K6: `T126/KenoController.ts:69-70`, cùng dòng Go88.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Bát Môn (601), làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Bát Môn (601), làn Bát Môn + Tam Hoa
 
 Cùng vá V-BM-2 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
 (hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §12, BM2). Lead gốc 17/12: vào gói client X; làn game không sửa repo
-client. Chưa commit, chưa build.
+client. Đã phát hành 26/12.
 - Dòng dẫn đọc ở HEAD `2deca15b2` của `portal/hitclub-m1`. `assets/scripts/T058/EightGateController.ts:374-375` và `:1058-1062`, bảng chữ
   `subgames/eightgates/_frompack/8Gates_Localization.csv:17`: cùng dòng Go88 (hợp đồng §0, 30 tệp 0 khác).
 - Khác Go88 duy nhất: `CommonPrefabsManager` ở `T642/CommonPrefabsManager.ts`, `showLoading` `:209` (Go88 `T641/…:208`); cùng hành vi
   tự tắt sau 20 s. Câu console của cách kiểm dùng tên lớp nên giữ nguyên.
 
-### Chờ gói (gói client KẾ, sau gói X) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (lần build cuối) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
 
 Cùng vá V-BM-4 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (bốn chỗ), người chơi thấy gì khác và cách
 kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §9, §12, BM6). Lead gốc 17/12: **không** vào gói X,
@@ -892,7 +892,7 @@ vào gói client kế; làn game không sửa repo client. **26/12: vào lần b
 - Khuôn 3012 ở Hitclub: `subgames/baucuabonus/scripts/T009/BauCuaBonusController.ts` (Go88 `T010/…`), cùng dòng: `noMoreBet` `:624-629`,
   bật lại ở `23005` `:180`.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
 
 Cùng vá W-a với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
 (hợp đồng [`../go88/HOP-DONG-CAO-RUA.md`](../go88/HOP-DONG-CAO-RUA.md) §8, §15: bundle `bacay` giống Go88 trừ dòng `import`). **26/12: vào
@@ -902,7 +902,7 @@ lần build cuối của gói X**, commit `5ae4efb7b` (mục cuối tệp).
   (`git diff` rỗng), hai phép cộng có trong `assets/bacay/index.926e1.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
   `H:\clients\_build\hitclub-1712` có cùng `bacay/index.926e1.js` ⇒ chưa có vá này.
 
-### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
+### Đã phát hành 26/12 trong gói X (chờ gói từ sau bản build `7c84fc633`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
 
 Cùng vá V-TH-1 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (năm chỗ đọc, bốn dòng import), người chơi thấy
 gì khác và cách kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-TAM-HOA.md`](../go88/HOP-DONG-TAM-HOA.md) §12, TH1, câu 11). Lead gốc 17/12: vào
@@ -1108,11 +1108,11 @@ sơ bằng `SimmsJsonProfile.Build`, rồi trả tệp nguồn về đúng từn
     phục (ghi tệp mới), build `--no-incremental`: 54/54.
   - Hồ sơ dump từ build của commit trùng từng byte hồ sơ của lần thử ở trên (đã kiểm trên trang).
 
-### Chờ gói X (lần build cuối của gói X, sau bản build `7800956ec`) — đợt lỗi của chủ 18/12
+### Đã phát hành 26/12 trong gói X (lần build cuối, sau bản build `7800956ec`) — đợt lỗi của chủ 18/12
 
-Cùng đợt và cùng các vá với mục "Chờ gói X (lần build cuối của gói X, sau bản build `cea147504`)" của
-[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác ghi ở đó; dưới đây chỉ ghi chỗ Hitclub khác. Không build
-riêng: build một lần khi chủ duyệt gói X. Commit trên `portal/hitclub-m1` (chưa push), sau `7800956ec`:
+Cùng đợt và cùng các vá với mục "Đã phát hành 26/12 trong gói X (lần build cuối, sau bản build `cea147504`)" của
+[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác ghi ở đó; dưới đây chỉ ghi chỗ Hitclub khác. Chủ duyệt
+và build 26/12. Commit trên `portal/hitclub-m1` (chưa push), sau `7800956ec`:
 
 | Commit | Vá |
 |---|---|
@@ -1174,7 +1174,7 @@ Go88 đóng rồi mới mở Hitclub (khoá giữ 06:25–07:31). Trước khi m
   hộp thư bốn ca, dòng danh sách Xóc Đĩa (gỡ VX-2; VX-3 và REALTIME đối chứng), hai bảng xếp hạng ép mở.
 - 0 lỗi trang ở mọi lượt Preview.
 
-### Chờ gói X (lần build cuối của gói X, sau `9b0a8bec3`) — vá 26/12 (phiếu 04, đợt 4)
+### Đã phát hành 26/12 trong gói X (lần build cuối, sau `9b0a8bec3`) — vá 26/12 (phiếu 04, đợt 4)
 
 Cùng phiếu và cùng các vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác ghi ở đó.
 Commit trên `portal/hitclub-m1` (chưa push), sau `9b0a8bec3`:
@@ -1228,3 +1228,24 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn; đ�
 | Server đang chạy (`tools/client_live.mjs`) | — | vào màn đăng nhập, 194 yêu cầu, 0 lỗi; `/ws/banca` mở; ba socket kia 401 vì chưa đăng nhập |
 
 Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván Aviator thật (vá V-AV-1 đo bằng số đẩy vào cảnh thật).
+
+### Gói Y — chờ gói kế, sau bản build `5ae4efb7b` (26/12, phiếu 04 việc 3)
+
+Cùng chín vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
+việc còn chờ ghi ở đó. **Chưa build, chưa phát hành**; chạy được ngay trên máy của chủ ở `http://127.0.0.1:7500`. Commit trên
+`portal/hitclub-m1` (chưa push), sau `5ae4efb7b`:
+
+| Commit | Vá |
+|---|---|
+| `dda947028` | Aviator A1 |
+| `bb99ebe78` | Aviator A2 |
+| `4cc457b8a` | Aviator A3 |
+| `0b6d9f06c` | Aviator A6 |
+| `954f655ad` | Aviator A7 |
+| `3eb22d340` | L2 |
+| `0ddb21159` | L4 |
+| `8230d46d6` | L7 |
+| `1807a5408` | F-1 (41 prefab và cảnh) |
+
+- Cùng dòng với Go88. Khác: Aviator ở `T652/` (Go88 `T651/`); A6 ở `T611/PopupXepHangGame.ts:832-841` (Go88 `:830-839`).
+- Kiểm: cùng kịch bản, trước là bản build `hitclub-2612`, sau là Preview của editor đang mở. Mọi số trùng Go88.

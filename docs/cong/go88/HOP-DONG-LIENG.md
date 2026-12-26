@@ -504,7 +504,7 @@ mọi số nguyên ≤ 2^53 − 1, số tuyệt đối. Client tự tính đúng
 
 **Client** (gửi làn Client; ghi "người chơi thấy gì khác" trong gói soát):
 - VL-1. Danh sách và nút Tố tính trần như luật (§11.4). Lead duyệt (L-L4); em gửi làn Client 14/12; vào gói sau gói 14/12. **Đã làm 14/12**
-  (Go88 `eb90b6a13`, Hitclub `d1356d781`), Preview đạt, chờ lần build gộp kế.
+  (Go88 `eb90b6a13`, Hitclub `d1356d781`), trong bản build 15/12 và mọi bản sau.
 - Nhãn Q-K-A: đã có ở việc của làn Client (SO-LUAT §7).
 
 **Thiết lập bàn:**
