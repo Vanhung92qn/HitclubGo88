@@ -134,6 +134,10 @@ tỉ lệ (phần trăm, số nguyên) = floor( 9700 × (số bóng còn lại) 
 - `single_default` dùng chung cho 75 cửa một số vì mọi số còn lại cùng xác suất.
 - Warrior (bóng 2 so bóng 3) và Next H/L lấy xác suất của chính cửa đó, không phải "số ô / kho":
   Warrior 1/2 ⇒ `floor(9700 × 2 / 100) = 194`; Next High ở phân đoạn `s` với bóng trước `p` ⇒ số bóng còn lại lớn hơn `p` trên kho còn lại.
+- 🔴 **Tỉ lệ ≤ 100 ⇒ cửa ĐÓNG (gửi `"0"`)** [ĐỊNH NGHĨA, 2026-12-27]. Chắc quá thì 97 % của nó không đủ trả lại vốn: Next High khi bóng
+  trước là 1, 2 hay 3 có 74, 73, 72 bóng thắng trên kho 74 ⇒ `floor(9700 × 74 / (100 × 73)) = 98` ⇒ cược thắng mà **mất tiền**. Phanh hỏng
+  thì đóng, không mở (CLAUDE.md §3.2 quy tắc 16). Chỉ Next H/L chạm ngưỡng này; cửa đông nhất còn lại là Red 40/73 ⇒ 177.
+  Vì `next_h` và `next_l` ra dây theo cặp (mục 1.3), một bên đóng thì bên kia đóng theo.
 
 Bảng ở **phân đoạn 1** [ĐO: `scripts/` của làn, công thức trên]:
 

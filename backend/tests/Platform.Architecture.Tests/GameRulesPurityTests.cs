@@ -45,6 +45,7 @@ public sealed partial class GameRulesPurityTests
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.BatMon/RoundRules.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.CaoRua/Round.cs");
         Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.TamHoa/RoundRules.cs");
+        Assert.Contains(files, f => RepositoryLayout.Relative(f) == "backend/src/Games.NumberGame/NumberGameRules.cs");
 
         var offenders = new List<string>();
         foreach (var file in files)
