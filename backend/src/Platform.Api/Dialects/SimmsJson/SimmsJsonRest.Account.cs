@@ -93,9 +93,9 @@ internal static partial class SimmsJsonRest
     }
 
     /// <summary>
-    /// The captcha first, spent whatever the passwords are (as login spends it before the password), then the change itself. EVERY login of
-    /// the player ends with it, this page's among them (one live login per player, V005: a session anyone else copied is the same login) — the
-    /// popup toasts its success, saves the new password itself (PCP:182-186) and the page signs in again.
+    /// The captcha first, spent whatever the passwords are (as login spends it before the password), then the change itself. Every OTHER
+    /// login of the player ends with it; THIS page's lives on, because the popup toasts its success, saves the new password itself
+    /// (PCP:182-186) and lets the player carry on with no sign-in step (PCP:181-193).
     /// </summary>
     private static async Task<object> ChangePasswordAsync(
         HttpContext http, IIdentityService identity, Session session, AccountUpdateForm form, CancellationToken ct)
@@ -105,7 +105,7 @@ internal static partial class SimmsJsonRest
             return refused;
         }
 
-        var changed = await identity.ChangePasswordAsync(session.PlayerId, form.OldPassword ?? "", form.Password ?? "", ct);
+        var changed = await identity.ChangePasswordAsync(session.PlayerId, session.LoginId, form.OldPassword ?? "", form.Password ?? "", ct);
         return changed.Succeeded
             ? new PasswordReply(Ok, OkCode, "", [new PasswordData(GoodPasswordLevel)])
             : Error(UpdateRefusedCode, changed.Error!.Message);

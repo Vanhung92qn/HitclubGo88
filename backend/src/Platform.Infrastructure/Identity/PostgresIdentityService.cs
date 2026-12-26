@@ -1307,15 +1307,16 @@ public sealed partial class PostgresIdentityService(
 
     /// <summary>
     /// A password the person changes itself (the generation-B profile popup, V820). One transaction under the player's row lock, as
-    /// <see cref="CreateLoginAsync"/> takes it: the current password is verified against the very hash the new one replaces, and EVERY
-    /// login of the person is then revoked with <see cref="LoginEnd.PasswordChanged"/> — the caller's own among them, so a session held
-    /// by anyone else who had the old password (or a copy of the session itself, which this wire never rotates) stops working; the page
-    /// signs in again with the new password, which its own popup has just saved. The slow hashes (~66 ms each) are computed outside the
-    /// lock; the stored hash is compared under it, and a hash that moved in between (an admin's reset, another sign-in's rehash) is read
-    /// and verified once more, as a sign-in does. Never logged: either password.
+    /// <see cref="CreateLoginAsync"/> takes it: the current password is verified against the very hash the new one replaces, and every
+    /// login of the person EXCEPT <paramref name="keptLoginId"/> is then revoked with <see cref="LoginEnd.PasswordChanged"/>, so a
+    /// session held by anyone else who had the old password stops working while the page that asked plays on — its popup toasts the
+    /// success and lets the player carry on (T615/PopupChangePassword.ts:181-193), with no sign-in step. The slow hashes (~66 ms each)
+    /// are computed outside the lock; the stored hash is compared under it, and a hash that moved in between (an admin's reset, another
+    /// sign-in's rehash) is read and verified once more, as a sign-in does. Never logged: either password.
     /// </summary>
     public async Task<IdentityResult<PasswordChanged>> ChangePasswordAsync(
         long playerId,
+        long? keptLoginId,
         string currentPassword,
         string newPassword,
         CancellationToken cancellationToken)
@@ -1361,7 +1362,7 @@ public sealed partial class PostgresIdentityService(
         var verifiedHash = player.PasswordHash;
         for (var attempt = 1; ; attempt++)
         {
-            var written = await WritePasswordAsync(playerId, verifiedHash, newHash, cancellationToken).ConfigureAwait(false);
+            var written = await WritePasswordAsync(playerId, keptLoginId, verifiedHash, newHash, cancellationToken).ConfigureAwait(false);
             if (written.Ended is { } ended)
             {
                 if (ended.Count > 0)
@@ -1404,6 +1405,7 @@ public sealed partial class PostgresIdentityService(
     /// </summary>
     private async Task<(IReadOnlyList<long>? Ended, IdentityResult<PasswordChanged>? Refusal)> WritePasswordAsync(
         long playerId,
+        long? keptLoginId,
         string verifiedHash,
         string newHash,
         CancellationToken cancellationToken)
@@ -1454,12 +1456,15 @@ public sealed partial class PostgresIdentityService(
                 "UPDATE identity.player SET password_hash = $2 WHERE id = $1",
                 Bigint(playerId),
                 Text(newHash)));
-            // Every login not yet revoked, live or past its time: the index counts them all, as a sign-in revokes them.
+            // Every login not yet revoked, live or past its time, except the one asking: the index counts them all, as a sign-in
+            // revokes them. The comparison is written so a null keeps nothing (= NULL is never true, so the row is revoked).
             batch.BatchCommands.Add(Command(
-                "UPDATE identity.login SET revoked_at = $2, revoke_reason = $3 WHERE player_id = $1 AND revoked_at IS NULL RETURNING id",
+                "UPDATE identity.login SET revoked_at = $2, revoke_reason = $3"
+                + " WHERE player_id = $1 AND revoked_at IS NULL AND id IS DISTINCT FROM $4 RETURNING id",
                 Bigint(playerId),
                 Time(now),
-                Smallint((short)LoginEnd.PasswordChanged)));
+                Smallint((short)LoginEnd.PasswordChanged),
+                Bigint(keptLoginId)));
             await using var reader = await batch.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             do
             {

@@ -5,10 +5,10 @@
 --     (T627/PopupUserAvarta.ts:16-23 instantiates one cell per frame; the frames the round's games already name, e.g.
 --     BatMonFrames.AtlasAvatars = 60). V432's 20 was Sunwin's catalogue (AvatarUrls, which keeps its own 20 for that wire):
 --     a pick of 21..60 had no row to live in. Widening a CHECK cannot fail on a row already there.
---   * ck_login_revoke_reason gains 10, A NEW PASSWORD THE PLAYER SET (LoginEnd.PasswordChanged): changing the password ends every login
---     of that person, the page that changed it among them — this wire never rotates a session, so a copy of one is the same login and
---     has to stop working too. 8 stays the admin's ending (V541): who ended a login is told apart in the player detail page and in the
---     hosts' metrics. A build that does not know 10 reads it as ended (LoginStateSql.StoredRevocations).
+--   * ck_login_revoke_reason gains 10, A NEW PASSWORD THE PLAYER SET (LoginEnd.PasswordChanged): changing the password ends every
+--     OTHER login of that person — the page that changed it plays on, as its popup does (T615/PopupChangePassword.ts:181-193) — so a
+--     session anyone else holds with the old password stops working. 8 stays the admin's ending (V541): who ended a login is told apart
+--     in the player detail page and in the hosts' metrics. A build that does not know 10 reads it as ended (LoginStateSql.StoredRevocations).
 --
 -- Live-safe (LiveMigration): two CHECKs replaced, no backfill and no new column. Each replacement takes ACCESS EXCLUSIVE on its table
 -- until this migration's single transaction commits, and scans it: identity.player holds people, bots and crowd names, identity.login

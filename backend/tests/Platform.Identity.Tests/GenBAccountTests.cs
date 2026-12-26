@@ -129,7 +129,7 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_changed_password_ends_every_login_and_only_the_new_one_signs_in_again()
+    public async Task A_changed_password_keeps_the_page_that_changed_it_and_only_the_new_one_signs_in_again()
     {
         await using var api = await ApiAsync();
         var client = api.CreateClient();
@@ -148,31 +148,44 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
             Assert.Equal(2, data.GetProperty("password_level").GetInt32());
         }
 
-        // Every login of the player is revoked, the page's own among them, and the reason is this one and no other (V820).
+        // The page that changed it plays on: its login is untouched, so nothing carries the new reason (V820).
+        Assert.Equal(
+            1L,
+            await api.Db.ScalarAsync<long>("SELECT count(*) FROM identity.login AS l JOIN identity.player AS p ON p.id = l.player_id WHERE p.username = 'changepw002' AND l.revoked_at IS NULL"));
         Assert.Equal(
             0L,
-            await api.Db.ScalarAsync<long>("SELECT count(*) FROM identity.login AS l JOIN identity.player AS p ON p.id = l.player_id WHERE p.username = 'changepw002' AND l.revoked_at IS NULL"));
+            await api.Db.ScalarAsync<long>("SELECT count(*) FROM identity.login AS l JOIN identity.player AS p ON p.id = l.player_id WHERE p.username = 'changepw002' AND l.revoke_reason = 10"));
+
+        // Its session still verifies and still authenticates: the popup needs no sign-in step (PopupChangePassword.ts:181-193).
+        using (var alive = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
+        {
+            Assert.Equal("OK", alive.RootElement.GetProperty("status").GetString());
+        }
+
+        var identity = api.Services.GetRequiredService<IIdentityService>();
+        var still = await identity.AuthenticateSessionAsync(session, Ct);
+        Assert.NotNull(still);
+
+        // The other half of the predicate, which no live login can show while uq_login_one_live (V005) holds one per player: asked to
+        // keep none, the same change ends the login it was called on, with this reason and no other.
+        var ended = await identity.ChangePasswordAsync(still.PlayerId, null, "newsecret1", "newsecret2", Ct);
+        Assert.True(ended.Succeeded, ended.Error?.Message);
+        Assert.Equal([still.LoginId], ended.Value!.EndedLogins);
         Assert.Equal(
             1L,
             await api.Db.ScalarAsync<long>("SELECT count(*) FROM identity.login AS l JOIN identity.player AS p ON p.id = l.player_id WHERE p.username = 'changepw002' AND l.revoke_reason = 10"));
+        Assert.Null(await identity.AuthenticateSessionAsync(session, Ct));
 
-        // The session that changed it is dead, and so is every credential of that login.
-        using (var ended = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
+        // Neither password that was replaced signs in; the last one does.
+        foreach (var gone in new[] { Password, "newsecret1" })
         {
-            Assert.Equal((401, 0), (ended.RootElement.GetProperty("code").GetInt32(), ended.RootElement.GetProperty("data").GetArrayLength()));
-        }
-
-        Assert.Null(await api.Services.GetRequiredService<IIdentityService>().AuthenticateSessionAsync(session, Ct));
-
-        // The old password no longer signs in; the new one does.
-        var old = await CaptchaAsync(api, client);
-        using (var refused = await LoginAsync(client, "changepw002", Password, old.Token, old.Answer))
-        {
+            var old = await CaptchaAsync(api, client);
+            using var refused = await LoginAsync(client, "changepw002", gone, old.Token, old.Answer);
             AssertRefused(refused, "Tên đăng nhập hoặc mật khẩu không đúng.", 1);
         }
 
         var fresh = await CaptchaAsync(api, client);
-        using var signedIn = await LoginAsync(client, "changepw002", "newsecret1", fresh.Token, fresh.Answer);
+        using var signedIn = await LoginAsync(client, "changepw002", "newsecret2", fresh.Token, fresh.Answer);
         Assert.Equal("OK", signedIn.RootElement.GetProperty("status").GetString());
     }
 

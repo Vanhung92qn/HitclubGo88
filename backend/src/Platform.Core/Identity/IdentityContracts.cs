@@ -72,7 +72,7 @@ public interface IIdentityService
     /// </summary>
     /// <param name="keptLoginId">The login asking: not revoked. Null revokes every login of the player.</param>
     Task<IdentityResult<PasswordChanged>> ChangePasswordAsync(
-        long playerId, string currentPassword, string newPassword, CancellationToken cancellationToken) =>
+        long playerId, long? keptLoginId, string currentPassword, string newPassword, CancellationToken cancellationToken) =>
         Task.FromResult(IdentityResult.Fail<PasswordChanged>(IdentityFailure.Busy, IdentityMessages.Busy));
 
     /// <summary>
@@ -229,8 +229,8 @@ public sealed record SignedIn(long PlayerId, string Username, string DisplayName
 }
 
 /// <summary>
-/// A password changed by its own holder (<see cref="IIdentityService.ChangePasswordAsync"/>): the logins it revoked — every login of the
-/// player, the caller's own among them. The service publishes the <c>login.ended</c> after COMMIT; the list is what a test reads.
+/// A password changed by its own holder (<see cref="IIdentityService.ChangePasswordAsync"/>): the logins it revoked — every OTHER login
+/// of the player, never the one that asked. The service publishes the <c>login.ended</c> after COMMIT; the list is what a test reads.
 /// </summary>
 public sealed record PasswordChanged(IReadOnlyList<long> EndedLogins);
 
