@@ -3,7 +3,7 @@
 Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); L4a xong 14/12 (`0798ee62`: socket, zone, profile, cửa, ảnh
 chụp bảo trì); L4b Tài Xỉu Live xong 14/12 (`f3d5f6d2`: ván, cược, `wm`, chat, công tắc); L4c Xóc Đĩa Live xong 14/12 (`e95aed06`: một
 người kể và một bộ lệnh chung cho hai game, 14010, 14016, 606); L4d sảnh + REST xong 15/12 (`bb97dbc3`: icon 10003 / 10004,
-`vgmn_110` / `vgmn_109`; `lRs` để L5) — plan dây bước L4 của
+`vgmn_110` / `vgmn_109`); hũ và dòng sảnh 10000 xong 26/12) — plan dây bước L4 của
 [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
 [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
@@ -124,7 +124,7 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | `dlN` | chuỗi | tên người chia |
 | `tDC.iS[]` | `{iId, v, iN, dT}` | món tip; không có `tDC` ⇒ tab tip tắt. Ta gửi 13 món (§2.4), trừ ảnh chụp bảo trì |
 | `cH[]`, `iAd`, `mLC` | | lịch sử chat, quyền admin chat, độ dài chat tối đa (mặc định 40) |
-| `tJpV` | xu | quỹ hũ (L5; trước L5 gửi 0) |
+| `tJpV` | xu | quỹ hũ; 0 khi hũ tắt (client bỏ qua số 0) |
 | `errC` | số | 10005 = bảo trì; khác = hết bảo trì |
 
 Ô client đọc rồi bỏ qua: `ag`, `ac`, `fbn`, `fba`, `enableEvent` (không gửi).
@@ -134,9 +134,9 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | 15005 mở ván | `sid`, `tFB` (ms), `rmTSed` (ms còn lại), `dlN`, `errC` | G `:972-981` |
 | 15007 tổng cửa | `bs[] {eid, bc, v}`, `dlN`, `errC` | gửi chung, không `b` (§0 câu 3); G `:906-971` |
 | 15002 trả cược | `bs[] {eid, b, v, bc}`: `b` = tổng cược của mình trên cửa | riêng người cược; G `:982-992` |
-| 15006 kết quả | `d1..d3`, `wm`, `jpV`, `iJp`, `tJpV`, `dlN`, `errC` | `wm`, `jpV` riêng từng người; G hiện `wm` một lần mỗi `sid`, H mỗi lần `wm > 0`; G `:1036-1066`, H `:1030-1059` |
+| 15006 kết quả | `d1..d3`, `wm`, `jpV`, `iJp`, `tJpV`, `dlN`, `errC` | `iJp` = ván nổ hũ, `jpV` = phần của mình, `tJpV` = quỹ sau ván; `wm`, `jpV` riêng từng người; G hiện `wm` một lần mỗi `sid`, H mỗi lần `wm > 0`; G `:1036-1066`, H `:1030-1059` |
 | 15008 chat | `fu`, `mgs`, `tst`, `c` (0 người, 999 tip, khác = dòng hệ thống đỏ), `rW`, `r`, `uid`, `tU`, `dlN`, `iId` | `fu` "system" / "admin" + "Cập nhật kết quả" / "Huỷ kết quả" ⇒ client đăng ký lại; G `:993-1035` |
-| 15011 lịch sử hũ | `jpl[] {sid, eid, tB, tJpV, us[] {u, jpV, tB}, T}` | rỗng ⇒ "Chưa có lịch sử nổ hũ" (trước L5: rỗng) |
+| 15011 lịch sử hũ | `jpl[] {sid, eid, tB, tJpV, us[] {u, jpV, tB}, T}` | rỗng ⇒ "Chưa có lịch sử nổ hũ". `eid` là SỐ, 1 Tài, 2 Xỉu (`T100/TableCellLSHTaiXiuLive.ts:10`; gửi chữ như 1013 thì dòng nào cũng ra "Xỉu"), `T` là chữ `dd/MM/yyyy HH:mm:ss` |
 | 15019 tip | `iT`, `tDC.iS[]` | bật / tắt tab; ta không gửi (§2.4) |
 
 ### 2.3 Socket mini của TX Live (không thuộc dây 15xxx)
@@ -237,19 +237,23 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
   `noiDungTraThuong`, giống hệt ở G và H): Chẵn / Lẻ 1:2, 2 đỏ 2 trắng 1:2,65, 3-1 1:4, 4 cùng màu 1:16, "đã bao gồm tiền cược", phế trên
   cửa thắng (2% phần thắng). Ví dụ 1 000 trên 3 Đỏ 1 Trắng thắng ⇒ `wm` 3 940.
 - **14000**: `sid`, `gS` (3 khi đã kể kết quả, còn lại 2; `rmT` > 0 chỉ khi ván của ta đang nhận cược), `rmT`, `tFB`, `bs[] {eid, v, b}`,
-  `d1` (chỉ ở `gS` 3), `htr[] {d1, sid}`, `dlN`, `cH[] {fu, mgs, iB: 0}` (dòng tip: §2.4), `tDC` (13 món, §2.4), `tTU`, `mLC` 40, `tJpV` 0, `errC` 0.
+  `d1` (chỉ ở `gS` 3), `htr[] {d1, sid}`, `dlN`, `cH[] {fu, mgs, iB: 0}` (dòng tip: §2.4), `tDC` (13 món, §2.4), `tTU`, `mLC` 40, `tJpV` quỹ hũ (0 khi tắt), `errC` 0.
   Đóng công tắc ⇒ ảnh chụp bảo trì `{sid:0, gS:1, rmT:0, tFB:0, htr:[], bs:[], cH:[], dlN:"", tTU:0, errC:10005}`.
 - **14002 / 14010** trả bằng 14002 `bs[] {eid, b, v}` của các cửa mình giữ (client không có xử lý riêng cho 14010).
 - **14010** (đặt lại / gấp đôi): MỘT yêu cầu tới lõi (`BetAsync` nhiều dòng), nhận cả lô hoặc từ chối cả lô. Mỗi `v` trong [1, 2^53 − 1]; mỗi
   `eid` là một cửa và chỉ một lần (lõi gộp hai dòng cùng cửa ⇒ ta chặn trước); tổng cộng có kiểm tràn và ≤ 2^53 − 1; `b` rỗng hoặc nhiều
   dòng hơn số cửa ⇒ sai. Sai ⇒ cmd 1 3001 im, không gửi lõi (lead cổng, 14/12). Công tắc, hạn đóng và `sid` kiểm như 14002.
-- **14007**: `bs[] {eid, v}`, `tTU`, `dlN`, `errC`. **14006**: `d1`, `sid`, `wm` (chỉ người được trả, đọc sau COMMIT; người khác 0), `jpV` 0,
-  `tJpV` 0, `iJp` false, `dlN`, `errC`; không `jPEI`.
+- **14007**: `bs[] {eid, v}`, `tTU`, `dlN`, `errC`. **14006**: `d1`, `sid`, `wm` (chỉ người được trả, đọc sau COMMIT; người khác 0), `jpV`
+  (phần hũ, chỉ người được chia), `tJpV` quỹ sau ván, `iJp`, `dlN`, `errC`; `jPEI` = `eid` cửa nổ, chỉ gửi khi `iJp` (thiếu thì
+  `:1983-1999` ném).
 - **`tTU`** = số người chơi khác nhau đang xem game trên host này (14000, 14007). **606 `{tTU}`** chỉ khi số đổi, tối đa 1 khung / giây mỗi game,
   chỉ khi công tắc mở (`:768-771`; lead cổng, 14/12).
 - **14016**: những người đang xem trên host này, mỗi người một lần: `uid` = mã người chơi dạng CHUỖI (popup so bằng `localeCompare`,
   `T009/PopupUserBauCuaMoreNew.ts:66, 137`), `m` 0 (không lộ số dư hay tiền cược của ai cho người khác), `a` "", `dn` tên hiển thị (lead cổng, 14/12).
-- **14011**: `{jpl: []}` (trước L5). **14008**: như 15008 (§8).
+- **14011**: 20 lần nổ mới nhất; `jpPOIs[0]` phần trăm nguyên theo `eid`, cộng lại đúng 100, luôn có khi `jpl` có dòng (popup đọc không hỏi).
+  Chưa nổ lần nào ⇒ `{jpl: []}`. **14008**: như 15008 (§8).
+- **Hũ** của cả hai game (cổng tự góp, admin đặt mới nổ): [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md) §13.10. Người kể đọc quỹ và phần chia
+  trong hạn 1 giây; quá hạn thì kể kết quả không kèm hũ, tiền đã trả từ trước đó.
 
 ## 4. Sảnh
 
@@ -268,11 +272,10 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
     (thiếu `rmT` ⇒ bỏ qua), `r` ⇒ hiện Tài / Xỉu, `errC` ⇒ `checkMaintenance` ở `:183` (G `T606/GameConfigManager.ts:677-691`, H `:669-683`:
     10005 ⇒ vào danh sách bảo trì, khác ⇒ ra).
   - **10004** `{gid: 10109, errC}` (`XocDiaLiveSevenGatesFrames.Lobby`): client chỉ đọc `errC` (G `T589/MiniGameNode.ts:900-901`, H `:895-896`).
-- Bảng cầu sảnh 10000 `Js[] {gid, …, lRs}` — 10110: tổng xúc xắc, 10109: `d1` (`T589/LobbySoiCauManager.ts:48-130`): **để L5** (lead cổng,
-  L4d câu 3). L4d không gửi dòng 10000 nào cho 10110 / 10109 (bài 10001 kiểm) ⇒ đường cầu Live trên sảnh Hitclub (có `soiCauData` cho hai
-  gid) TRỐNG tới L5; ô Go88 không có `soiCauData`. Cho L5: cả hai client liệt kê 10110 / 10109 trong `configJackpotsNode`; dòng thiếu `J` thì
-  `T588/JackpotContent.ts:56-58` (cả hai) đưa `undefined` vào ô hũ; lọc `jackPot >= 0` ở `T589/LobbyViewController.ts` (G `:1144`,
-  H `:1138`).
+- Bảng hũ sảnh 10000 `Js[]`: mỗi game một dòng khi công tắc game mở và bàn đã kể lần đầu (`ILiveGenerationBLobbyRow`, `LobbyJackpotRows.cs`):
+  `{gid: 10110 | 10109, b: 0, J, lRs}`. `J` = quỹ như bàn vừa kể, 0 khi hũ tắt (dòng thiếu `J` thì `T588/JackpotContent.ts:56-58`, cả hai
+  client, đưa `undefined` vào ô hũ). `lRs` = 10 kết quả mới nhất, cũ trước: 10110 tổng xúc xắc, 10109 `d1` (số đồng trắng)
+  (`T589/LobbySoiCauManager.ts:48-130`). Chỉ ô Hitclub vẽ đường cầu; ô Go88 không có `soiCauData`.
 - `urlNotifyTXLive` (sảnh hỏi REST mỗi 3 s, chỉ khi CHƯA đăng nhập): để trống ⇒ không gọi (G `LobbyViewController.ts:855-919`).
 
 ## 5. REST lịch sử cược
@@ -348,8 +351,8 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 
 ## 9. Ngoài phạm vi L4
 
-Xóc Đĩa Live V2 (`vgmn_111`); `lRs` của 10110 / 10109 trên bảng cầu sảnh (§4); các lối TechPlay (`socketTechPlay`, khoá `"create-game"`,
-`"game-result"`…, tiền × 1 000) và plugin mini `taiXiuLiveTipPlugin` / `xocDiaLiveTipPlugin`; REST cũ `urlTXLive` / `urlXDLive`; hũ (15100 / 14100, 15011 / 14011 có dữ liệu): L5.
+Xóc Đĩa Live V2 (`vgmn_111`); các lối TechPlay (`socketTechPlay`, khoá `"create-game"`,
+`"game-result"`…, tiền × 1 000) và plugin mini `taiXiuLiveTipPlugin` / `xocDiaLiveTipPlugin`; REST cũ `urlTXLive` / `urlXDLive`; 15100 / 14100 (hũ tăng giữa ván): không gửi, quỹ chỉ đổi khi ván có kết quả nên 15006 / 14006 đã mang số mới.
 - `socketTechPlay` không dùng: profile để `""` (vá C-1 của làn Client đời B). Ô sảnh của 2305 / 2306 là loại `LiveMini`
   (`assets/_frompack/configLobby_3b7c5b6e.json`: G `:754, :782`; H `:800, :832`), chốt mở game chỉ hỏi mạng (`T589/LobbyGameLaunchHandler.ts:139-144`);
   chỉ loại `Live` (`:133-138`) đòi socket TechPlay mở. Profile gửi `configLobby` rỗng ⇒ sảnh dùng ô đóng gói (`T589/LobbyViewController.ts:328-331`).
