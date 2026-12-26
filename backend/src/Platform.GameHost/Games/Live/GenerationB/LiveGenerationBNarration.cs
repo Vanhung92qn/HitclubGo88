@@ -87,7 +87,8 @@ internal static class LiveGenerationBNarration
 
     /// <summary>
     /// The table a snapshot shows, as the narrator has told it (<paramref name="resultTold"/>: the newest Dealer round's result was told), with
-    /// what the zone's own player holds and got back there (<paramref name="standing"/>, read now), the room's newest lines and its count.
+    /// what the zone's own player holds and got back there (<paramref name="standing"/>, read now), the room's newest lines and its count, and
+    /// the jackpot's pool as told.
     /// </summary>
     public static LiveGenerationBTable TableOf(
         ILiveGenerationBGame game,
@@ -96,6 +97,7 @@ internal static class LiveGenerationBNarration
         LivePlayerStanding? standing,
         IReadOnlyList<LivestreamChatLine> chat,
         long users,
+        long jackpot,
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(game);
@@ -128,7 +130,8 @@ internal static class LiveGenerationBNarration
             Won: result is not null && round is { Status: LiveBetRoundStatus.Settled } ? standing?.Returned ?? 0 : 0,
             DealerName: dealer?.DealerName ?? "",
             Chat: [.. chat.Select(line => ChatLineOf(game, line, stamp: null)).OfType<LiveGenerationBChatLine>()],
-            Users: users);
+            Users: users,
+            Jackpot: jackpot);
     }
 
     /// <summary>

@@ -3,12 +3,14 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
+using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.Live;
+using Platform.Protocol.Slots;
 using static Platform.GameHost.Realtime.SocketConnection;
 
 namespace Platform.GameHost.Games.Live.GenerationB;
@@ -18,11 +20,16 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// (docs/cong/go88/HOP-DONG-LIVE.md §2.2, §3.2): it follows the table as this host's core reads it (<see cref="ILiveBetDesk.WaitForChangeAsync"/>)
 /// and offers each moment to the watchers of this host's sockets (<see cref="LiveGenerationBWatcher"/>) — a new round, the totals, the result
 /// (<c>wm</c> each player's own, read after the COMMIT that paid it), a refund (cmd 1 to its bettors), the room's count where the game tells
-/// it — and the room's chat. The live narrators of Sunwin, for this wire: no jackpot (step L5). The totals, the count and the player list are
+/// it — and the room's chat. The live narrators of Sunwin, for this wire. The totals, the count and the player list are
 /// the players' and the guests' of its virtual table (<see cref="LiveGenerationBGuests{TGame}"/>), one table to every page. One per game: a type
 /// of its own, so that the host starts each (two hosted services of one type, registered by a factory, would be one).
 /// </summary>
 /// <remarks>
+/// <para>
+/// The jackpot (<see cref="LiveGenerationBJackpot{TGame}"/>) is told with the results and in the snapshots: the pool is read as the table is
+/// first told and at each result, never between — a pop is decided just before its round is settled, and the pool it left would tell it
+/// before the result does.
+/// </para>
 /// <para>
 /// 🔴 Registered only where the gen-B wire is served (<see cref="LiveGenerationBHosting"/>), never through <see cref="LiveGameCatalog"/> as an
 /// <c>IDualGame</c> (<see cref="ILiveGenerationBGame"/>: the lead of the portals' decision, 2026-12-14).
@@ -45,7 +52,7 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// comes (<see cref="LiveGenerationBLobbyWatch"/>, <see cref="LobbyFrame"/>).
 /// </para>
 /// </remarks>
-internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILivestreamChatListener, ILiveGenerationBNarrator, ILobbyFollower
+internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILivestreamChatListener, ILiveGenerationBNarrator, ILobbyFollower, ILiveGenerationBLobbyRow
     where TGame : class, ILiveGenerationBGame
 {
     /// <summary>The longest the narrator sleeps when the table does not change: what is due by the clock (a start, a result) is told by then.</summary>
@@ -75,6 +82,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     private readonly ILivestreamChat _chat;
     private readonly GameSwitchCache _switch;
     private readonly LiveGenerationBGuests<TGame> _guests;
+    private readonly LiveGenerationBJackpot<TGame> _jackpot;
     private readonly ILogger<LiveGenerationBNarrator<TGame>> _logger;
     private readonly ConcurrentDictionary<LiveGenerationBWatcher, byte> _watchers = new();
     private readonly ConcurrentDictionary<LiveGenerationBLobbyWatch, byte> _lobby = new();
@@ -105,6 +113,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     private bool _closedTold;
     private long _usersTold;
     private long _usersToldAt;
+    private long _pool;
 
     public LiveGenerationBNarrator(
         TGame game,
@@ -115,6 +124,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         ILivestreamChat chat,
         IGameSwitches switches,
         LiveGenerationBGuests<TGame> guests,
+        LiveGenerationBJackpot<TGame> jackpot,
         ILogger<LiveGenerationBNarrator<TGame>> logger)
     {
         _game = game;
@@ -124,6 +134,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         _time = time;
         _chat = chat;
         _guests = guests;
+        _jackpot = jackpot;
         _logger = logger;
         _switch = new GameSwitchCache(switches, [game.GameId], time, logger);
         _failures = new LogThrottle(time, LogWindow);
@@ -141,6 +152,24 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
 
     /// <summary>The table as last told, or null before the first telling.</summary>
     public Told? LastTold => Volatile.Read(ref _told);
+
+    /// <summary>The Dealer round whose result is not told yet; 0 when the newest one's is, or before the first telling.</summary>
+    public long UntoldSession => LastTold is { ResultTold: false, View.Table.Dealer: { } dealer } ? dealer.SessionId : 0;
+
+    public LobbyJackpotShown? LobbyRow
+    {
+        get
+        {
+            if (!Open || LastTold is not { } told || (_jackpot.Runs && told.Jackpot == 0))
+            {
+                return null;
+            }
+
+            var road = LiveGenerationBNarration.History(_game, told.View.Results, UntoldSession);
+            return new LobbyJackpotShown(
+                checked((short)_game.Wire.LobbyGame), 0, told.Jackpot, [.. road.TakeLast(SimmsJsonLobbyJackpotRows.ResultsShown).Select(result => result.Faces.Sum())]);
+        }
+    }
 
     /// <summary>The players watching the game on this host, each once, and the guests at its virtual table (<c>tTU</c>).</summary>
     public long Users() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + _guests.Now().Count;
@@ -254,7 +283,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             ? null
             : await _database.BoundedAsync(token => _desk.StandingAsync(round.Id, watcher.PlayerId, token), cancellationToken);
         var chat = await _chat.RecentAsync(_game.GameId, cancellationToken);
-        var table = LiveGenerationBNarration.TableOf(_game, told.View with { Table = Shown(told.View.Table) }, told.ResultTold, standing, chat, Users(), _time.GetUtcNow());
+        var table = LiveGenerationBNarration.TableOf(_game, told.View with { Table = Shown(told.View.Table) }, told.ResultTold, standing, chat, Users(), told.Jackpot, _time.GetUtcNow());
         watcher.Shown(told.Version);
         return Encode(codec, _game.Wire.Table(table));
     }
@@ -431,6 +460,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
                 _started = dealer.ResultIn || LiveGenerationBNarration.TakesBets(table, now);
                 _finished = dealer.ResultIn;
                 _sessionSeenAt = _time.GetTimestamp();
+                _pool = await _jackpot.PoolAsync(stop) ?? _pool;
                 StaleAll(Publish(view));
                 TellLobby();
                 if (_started)
@@ -513,7 +543,8 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     /// <summary>
     /// END_GAME: the result to every zone, <c>wm</c> 0 — but to each player paid by our settled round, what came back to it, read after the
     /// COMMIT. 🔴 A player's <c>wm</c> goes to that player's zones alone: it says what it bet. A result the rules cannot read is not told: its
-    /// round is refunded, and the page would draw nothing from it.
+    /// round is refunded, and the page would draw nothing from it. With it the jackpot: the pop of our settled round, each player's share to
+    /// that player alone, and the pool — as last told while ours is not ended: what a pop left is not told without the pop.
     /// </summary>
     private async Task TellFinishAsync(LiveTableView view, long sessionId, string? resultRaw, LiveBetRoundRecord? ours, bool closed, CancellationToken stop)
     {
@@ -525,14 +556,23 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         }
 
         var wins = ours is { Status: LiveBetRoundStatus.Settled } settled ? await WinsAsync(settled, stop) : [];
+        var popped = ours is { Status: LiveBetRoundStatus.Settled } ? await _jackpot.PoppedAsync(ours.Id, stop) : null;
+        if (ours is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
+        {
+            _pool = await _jackpot.PoolAsync(stop) ?? _pool;
+        }
+
+        var jackpot = new LiveGenerationBJackpot(_pool, popped?.Eid);
         var dealer = DealerNameOf(view);
         var version = Publish(view);
-        var plain = new Encoded([_game.Wire.Finish(result, 0, dealer, closed)]);
+        var plain = new Encoded([_game.Wire.Finish(result, 0, jackpot, dealer, closed)]);
         foreach (var watcher in _watchers.Keys)
         {
             // Not kept: a table told from now on shows the round's result and, to this player alone, the same wm (where the page reads it).
-            watcher.Offer(version, wins.TryGetValue(watcher.PlayerId, out var won)
-                ? Encode(watcher.Codec, _game.Wire.Finish(result, won, dealer, closed))
+            var won = wins.GetValueOrDefault(watcher.PlayerId);
+            var share = popped?.Shares.GetValueOrDefault(watcher.PlayerId) ?? 0;
+            watcher.Offer(version, won > 0 || share > 0
+                ? Encode(watcher.Codec, _game.Wire.Finish(result, won, jackpot with { Share = share }, dealer, closed))
                 : plain.For(watcher.Codec));
         }
 
@@ -686,7 +726,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     {
         var version = Interlocked.Increment(ref _version);
         var first = Volatile.Read(ref _told) is null;
-        Volatile.Write(ref _told, new Told(version, view, ResultToldOf(view)));
+        Volatile.Write(ref _told, new Told(version, view, ResultToldOf(view), _pool));
         if (first)
         {
             StaleAll(version);
@@ -716,8 +756,8 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         watcher.Retry();
     }
 
-    /// <summary>The table as told: its version, the core's view it told, and whether the newest Dealer round's result was told.</summary>
-    internal sealed record Told(long Version, LiveTableView View, bool ResultTold);
+    /// <summary>The table as told: its version, the core's view it told, whether the newest Dealer round's result was told, and the jackpot's pool.</summary>
+    internal sealed record Told(long Version, LiveTableView View, bool ResultTold, long Jackpot);
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>
     private sealed class Encoded(JsonArray[] frames)
@@ -751,6 +791,15 @@ internal static partial class LiveGenerationBLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a bet of round {RoundId} whose fate was not known could not be read back ({Reason})")]
     public static partial void TruthUnread(ILogger logger, string game, long roundId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s jackpot is ON — LAB ONLY: grown by every round's stakes, popped only by an operator's ask, shared to the players and the names on the gate, the players' shares paid by the house (docs/THIET-KE-HU.md model A, version 2); public sign-up is closed")]
+    public static partial void JackpotOn(ILogger logger, string game);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Game}'s jackpot is OFF although its switch is on: {Why}")]
+    public static partial void JackpotRefused(ILogger logger, string game, string why);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: the jackpot's {What} was not read, the round told without it: {Reason} ({HeldBack} more held back)")]
+    public static partial void JackpotUnread(ILogger logger, Exception? exception, string game, string what, string reason, long heldBack);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a chat line was not told; the room goes on ({HeldBack} more held back)")]
     public static partial void ChatNotTold(ILogger logger, Exception exception, string game, long heldBack);

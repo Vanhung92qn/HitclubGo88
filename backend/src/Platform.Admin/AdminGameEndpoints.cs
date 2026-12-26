@@ -740,7 +740,8 @@ public static class AdminGameEndpoints
 
         // Tài Xỉu pops on a side, 1 Tài or 2 Xỉu; Aviator, every version, on gate 0 alone: every bet of the round; Bát Môn on its eight
         // gates, 0..7 (the client's eid less 100); Tam Hoa on its three, 1..3 (the client's eid); Xóc Đĩa 2009 in its Phoenix room 9 alone,
-        // on gate 7, "the bowl's gate" — the close pops it on the gate of the bowl as it ends (V803) —; the others on eid 0..5, Xóc Đĩa per room.
+        // on gate 7, "the bowl's gate" — the close pops it on the gate of the bowl as it ends (V803) —; Live Tài Xỉu 2305 on a side, 1..2, and
+        // Live Xóc Đĩa 2306 on a gate, 1..7 (V811); the others on eid 0..5, Xóc Đĩa per room.
         var phoenix = id == XocDiaSevenGatesJackpotRoom.GameId;
         var gateOk = id == JackpotPopAdmin.TaiXiuGameId
             ? request?.Gate is 1 or 2 && request.Room is null
@@ -750,6 +751,8 @@ public static class AdminGameEndpoints
             ? request?.Gate is >= 0 and <= 7 && request.Room is null
             : id == TamHoaGame.GameId
             ? request?.Gate is >= 1 and <= 3 && request.Room is null
+            : LiveJackpotAdmin.Gates(id) is > 0 and var liveGates
+            ? request?.Gate >= 1 && request.Gate <= liveGates && request.Room is null
             : phoenix
             ? request?.Gate == XocDiaSevenGatesJackpotRoom.BowlGate && request.Room == XocDiaSevenGatesJackpotRoom.Room
             : request?.Gate is >= 0 and <= 5 && request.Room is null or (>= 0 and <= 5);

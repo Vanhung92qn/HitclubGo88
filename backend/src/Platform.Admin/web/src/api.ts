@@ -1314,6 +1314,34 @@ export async function askBatMonJackpot(id: number, gate: number, note: string | 
     ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+// The board of a gen-B live table's jackpot, 2305 or 2306 (game.live_jackpot_admin_table, V811): the newest round (status 1 open · 2 closed ·
+// 3 settled · 4 refunded · 5 refunding) under the dealer's number, its result as the feed spells it once ours is settled, its real money per gate
+// (the rules' numbers), its real bettors, the pot and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+export interface LiveJackpotTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    result: string | null
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: Array<{ id: number; name: string; username: string; stake: number; returned: number | null; gates: Array<{ gate: number; stake: number }> }>
+  jackpot: BatMonTable['jackpot']
+}
+
+export async function getLiveJackpotTable(id: number): Promise<Result<LiveJackpotTable>> {
+  const res = await fetch(`/api/admin/games/${id}/live-jackpot-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LiveJackpotTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A live table's jackpot ask (V811), on the round taking bets: 2305 gates 1..2, 2306 gates 1..7. status, reason, gn as askBatMonJackpot's.
+export const askLiveJackpot = askBatMonJackpot
+
 // Tam Hoa 602's board (the gen-B portals' one wheel of three gates, 1 Ngô · 2 Thục · 3 Ngụy; game.tamhoa_admin_table, V792, with what
 // TamHoaResultAdmin adds by the game's rules): the newest round (or the one asked by number) — its result, the result's source (1 the draw ·
 // 2 chỉnh cầu · 3 auto thua · 4 a pop) and the jackpot's four reels only once its bets are closed (status 2 closed, 3 settled; 1 open,

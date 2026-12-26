@@ -73,7 +73,8 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// The ask function of the game <paramref name="gameId"/>, with a room or without: null when no game this panel pops is that one.
     /// Every Aviator version (<see cref="AviatorVersions"/>) through Aviator's own (V203), on gate 0 alone. Bát Môn 601 through its own
     /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3. Xóc Đĩa 2009 with a room through its own (V803), its
-    /// Phoenix room 9 on gate 7 alone — "the bowl's gate" —, answered in jsonb.
+    /// Phoenix room 9 on gate 7 alone — "the bowl's gate" —, answered in jsonb. Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 through theirs (V811),
+    /// on gates 1..2 and 1..7.
     /// </summary>
     private static string? AskOf(short gameId, bool room) => room
         ? gameId switch
@@ -87,6 +88,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
             BatMonGame.GameId => "SELECT game.admin_ask_batmon_jackpot($1, $2, $3, $4)::text",
             TamHoaGame.GameId => "SELECT game.admin_ask_tamhoa_jackpot($1, $2, $3, $4)::text",
+            LiveJackpotAdmin.TaiXiuGameId or LiveJackpotAdmin.XocDiaGameId => "SELECT game.admin_ask_live_jackpot($1, $2, $3, $4)::text",
             _ when AviatorVersions.Find(gameId) is not null => "SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text",
             _ when BauCuaGameIds.Contains(gameId) => "SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)",
             _ => null,
@@ -149,7 +151,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             var answer = await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             if (answer is string text)
             {
-                // Tài Xỉu's, Aviator's and Xóc Đĩa 2009's asks answer in jsonb: {"id", "gn", …}, or {"refused", "gn"?}.
+                // Tài Xỉu's, Aviator's, Xóc Đĩa 2009's and the Live tables' asks answer in jsonb: {"id", "gn", …}, or {"refused", "gn"?}.
                 using var document = JsonDocument.Parse(text);
                 var root = document.RootElement;
                 popId = root.TryGetProperty("id", out var id) ? id.GetInt64() : null;

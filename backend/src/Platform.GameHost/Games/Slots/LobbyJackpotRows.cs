@@ -1,3 +1,4 @@
+using Platform.GameHost.Games.Live.GenerationB;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -88,6 +89,10 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// its history store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> the pool as its table has told it
 /// (<see cref="BauCuaHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for both clients' tile (<c>indexKey "0"</c>) and their jackpot
 /// table's line of gid 14, which hides itself under 50,000,000 (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1).</item>
+/// <item>Tài Xỉu Live (2305, the clients' gid 10110) and Xóc Đĩa Live (2306, 10109), while the game is open and its table told
+/// (<paramref name="live"/>: their narrators' — no read of the database here): one row, <c>b</c> 0, <c>J</c> the pool as the game's pages were
+/// last told it, 0 while its jackpot is off, for the jackpot table's lines of those gids, whose <c>mucCuoc</c> is empty; <c>lRs</c> the last
+/// <see cref="ResultsShown"/> results, for the Hitclub tiles' road (docs/cong/go88/HOP-DONG-LIVE.md §4).</item>
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
@@ -103,7 +108,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     IBatMonRoundStore? batMon = null,
     XocDiaLobbyResults? xocDia = null,
     BauCuaHistoryStore? bauCua = null,
-    bool xocDiaJackpot = false) : ILobbyJackpotRows
+    bool xocDiaJackpot = false,
+    IReadOnlyList<ILiveGenerationBLobbyRow>? live = null) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
@@ -165,6 +171,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         {
             rows.Add(new LobbyJackpotShown((short)BauCuaFourReelsWire.ClientGameId, 0, bauCuaPool));
         }
+
+        rows.AddRange((live ?? []).Select(table => table.LobbyRow).OfType<LobbyJackpotShown>());
 
         return rows;
     }

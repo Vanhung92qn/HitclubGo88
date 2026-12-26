@@ -13,8 +13,8 @@ namespace Platform.GameHost.Tests;
 /// Live L4d on the real game host of a gen-B portal and a real database (docs/cong/go88/HOP-DONG-LIVE.md §4): the lobby icons of the gen-B
 /// Live games on the minigame socket. The lobby's 10001 makes both follow their game — Tài Xỉu Live's 10003 with its result told, Xóc Đĩa
 /// Live's 10004 with its maintenance —; the Dealer's next round gives Tài Xỉu Live's clock, Xóc Đĩa Live's switch opened ends its
-/// maintenance, and the Dealer's dice are told. No row of the lobby's 10000 is theirs (lRs waits for L5). The 10002 ends the icons of that
-/// zone, and so does its socket's end.
+/// maintenance, and the Dealer's dice are told. The lobby's 10000 has the open game's row, its jackpot off, and none of the closed one's. The
+/// 10002 ends the icons of that zone, and so does its socket's end.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -25,7 +25,7 @@ public sealed partial class SocketGatewayTests
         await using var host = await GenerationBHostAsync(services: services => services.AddSingleton(TimeProvider.System));
         var switches = new GameSwitchStore(host.Db.App);
         Assert.NotNull(await switches.SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
-        // Trên Dưới open: the lobby is told a 10000 at its 10001, and none of its rows is a Live game's.
+        // Trên Dưới open: the lobby's 10000 has its rows beside the Live game's.
         Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
         var mirror = new LiveRoundStore(host.Db.App);
         var feed = new LiveFakeFeed(mirror, TimeProvider.System);
@@ -43,12 +43,14 @@ public sealed partial class SocketGatewayTests
         using var lobby = await GenerationBMiniAsync(host, watcher);
         using var other = await GenerationBMiniAsync(host, leaver);
 
-        // WMH:111-137: the lobby subscribes. The jackpots' rows first, no Live game's among them (HOP-DONG-LIVE.md §4, lRs in L5).
+        // WMH:111-137: the lobby subscribes. The jackpots' rows first: Tài Xỉu Live's with a pool of 0, its jackpot off, and its road's 18;
+        // none of Xóc Đĩa Live's, closed (HOP-DONG-LIVE.md §4).
         await SendTextAsync(lobby, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
-        var rows = (await UntilGenerationBLiveAsync(lobby, 10000))["Js"]!.AsArray().Select(row => row!["gid"]!.GetValue<long>()).ToList();
-        Assert.Contains(206L, rows);
-        Assert.DoesNotContain(10110L, rows);
-        Assert.DoesNotContain(10109L, rows);
+        var rows = (await UntilGenerationBLiveAsync(lobby, 10000))["Js"]!.AsArray().ToLookup(row => row!["gid"]!.GetValue<long>());
+        Assert.True(rows.Contains(206));
+        var taiXiuRow = Assert.Single(rows[10110])!;
+        Assert.Equal((0L, 0L, "[18]"), (taiXiuRow["J"]!.GetValue<long>(), taiXiuRow["b"]!.GetValue<long>(), taiXiuRow["lRs"]!.ToJsonString()));
+        Assert.False(rows.Contains(10109));
 
         // The icons: Tài Xỉu Live's dice told (TXLiveMinigameNode.ts:164-187), Xóc Đĩa Live's maintenance (MiniGameNode.ts:900-901).
         Assert.Equal("""{"cmd":10003,"gid":10110,"r":{"d1":6,"d2":6,"d3":6},"errC":0}""", (await UntilGenerationBLiveAsync(lobby, 10003)).ToJsonString());

@@ -149,6 +149,7 @@ LivestreamJackpotSharedAsItsAmountSays
 LivestreamJackpotSharesAreItsRoundsBets
 LivestreamJackpotOnSunwinsWord
 LivestreamJackpotPoppedAsItsRulesSay
+LivePortalPopSharedEveryWalletOnItsGate
 XiDachEndedRoundEscrowIsEmpty
 XiDachLiveRoundEscrowHoldsItsStakes
 XiDachPositionsEqualTheirBets
@@ -326,7 +327,7 @@ ad79fa874ad9 SELECT r.id,
 ad2e1c31550f WITH recent AS (SELECT r.id
 88fa644a62e7 WITH recent AS (SELECT r.id
 4df2cd242071 SELECT r.id,
-993258d5fead SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
+eaa49548463a SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1), r.rules_version
 2d527adf0882 SELECT r.id,
 47739690a4cd SELECT r.id,
 7df22f2af1bf WITH recent AS (SELECT r.id
@@ -348,9 +349,10 @@ a53481f56591 SELECT r.id, r.game_id, r.result_raw, r.rake_bp, p.player_id, p.sta
 9d127e855f4b SELECT v.tip, v.detail, count(*) OVER ()
 c9f666fa0df4 WITH pops AS (SELECT p.round_id, p.paid, p.game_id, p.session_id FROM game.live_jackpot_po
 2ab3dee750b2 WITH sums AS (
-2f19bd1e2d5c WITH shared AS (SELECT p.round_id, p.game_id, p.session_id, p.gates, p.paid
+878a1ad60acb WITH shared AS (SELECT p.round_id, p.game_id, p.session_id, p.gates, p.paid
 79d1f9020410 SELECT v.subject, v.detail, count(*) OVER ()
 ff9e97b253e8 SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status, l.is_jackpot
+3a1c23409150 WITH pops AS (
 ad614b257929 SELECT r.id,
 3bcc8d1b889f SELECT r.id,
 0fadee5ec411 SELECT coalesce(p.round_id, b.round_id),
@@ -489,6 +491,7 @@ KenoTwentyOfEightyPositionsEqualTheirBets books
 KenoTwentyOfEightyRoundGotWhatItsBallsSay books
 KenoTwentyOfEightyRoundPaidEachPlayerItsReturn books
 LedgerVisible books
+LivePortalPopSharedEveryWalletOnItsGate books
 LiveRoundEscrowHoldsItsBets books
 LivestreamBetsTakenWhileOpen books
 LivestreamEndedRoundEscrowIsEmpty books

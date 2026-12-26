@@ -950,7 +950,7 @@ Chữ và số ở `tools/faq-images/live.json`, mỗi dòng ghi nguồn trong m
 - Tám bàn C5 chỉ mở popup ngang (`C5GameAdapter.showGuide`), nên không có ảnh dọc.
 - Ảnh ghi tiền nhận về, gồm tiền cược (x1,96); bàn XD, BAC, BAC2, RLT in phần lời (1:0.96). Ảnh 321 có một câu nói rõ chỗ khác này.
 - 2306 không cần ảnh: nút "?" mở popup có sẵn của client (`XDLiveController.ts:1658`). Khoá `xdstLive` chỉ có ở bản V2, sảnh không mở.
-- Ảnh 2305 không nói về hũ vì server chưa có hũ của bàn này. Làm xong hũ thì thêm mục đó vào `live.json` rồi vẽ lại.
+- Ảnh 2305 có mục HŨ từ 26/12; hai số trong ảnh lấy từ V811. Đổi mầm hoặc tỉ lệ góp thì sửa `live.json` rồi vẽ lại.
 
 ## 3. Luật: theo ảnh hay đề xuất
 

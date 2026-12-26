@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Platform.Protocol.Live;
 using static Platform.Protocol.Live.LiveGenerationBFrame;
@@ -39,7 +40,7 @@ public static class TaiXiuLiveBigSmallWire
     /// <summary>CHAT (TXLM:10): <c>{mgs}</c> up (TXLR:57-63), the room's lines down.</summary>
     public const long Chat = 15008;
 
-    /// <summary>FETCH_JACKPOT_HISTORY (TXLM:13): the jackpot's pops (TXLR:72-77); none before step L5.</summary>
+    /// <summary>FETCH_JACKPOT_HISTORY (TXLM:13): the jackpot's pops (TXLR:72-77).</summary>
     public const long JackpotHistory = 15011;
 
     /// <summary>JOIN_ROOM (TXLM:14): <c>{iM: true}</c>, sent before the first snapshot (TXLR:78-84; G T099/TXLiveController.ts:328-330).</summary>
@@ -83,6 +84,8 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     }
 
     public string Plugin => TaiXiuLiveBigSmallWire.Plugin;
+
+    public long LobbyGame => TaiXiuLiveBigSmallWire.LobbyGame;
 
     public long SubscribeCommand => TaiXiuLiveBigSmallWire.Subscribe;
 
@@ -131,7 +134,7 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     /// 15000, the table (G:842-900): <c>gS</c> 1 waiting, 2 taking bets, 3 the result out (T095/TXController.ts:821-860); <c>tFP</c> 0 — a live
     /// table's paying phase lasts until the Dealer's next round, which nobody knows, and the page's live view reads it nowhere (its END_GAME
     /// draws no paying countdown: G:668-704) —; <c>d1..d3</c> and <c>wm</c> only on a phase 3 (T095/TXController.ts:824-856: with <c>d1</c> the
-    /// road's last is the round shown); <c>mLC</c> the chat's longest line; <c>tJpV</c> 0 before the jackpot (step L5: the page skips a 0,
+    /// road's last is the round shown); <c>mLC</c> the chat's longest line; <c>tJpV</c> the jackpot's pool, 0 while it is off (the page skips a 0,
     /// G:902); <c>tDC</c> the tip tab's gifts (G:899: the tab is on with it, off without — the maintenance snapshot has none); <c>cH</c> the
     /// room's lines (<see cref="LiveGenerationBFrame.HistoryLine"/>); no room count.
     /// </summary>
@@ -166,7 +169,7 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
         body["tDC"] = LiveGenerationBGifts.Desk();
         body["cH"] = new JsonArray([.. table.Chat.Select(line => (JsonNode)HistoryLine(line))]);
         body["mLC"] = Whole(LiveGenerationBWire.MostChatLength);
-        body["tJpV"] = Whole(0);
+        body["tJpV"] = Whole(table.Jackpot);
         body["errC"] = Whole(0);
         return Of(TaiXiuLiveBigSmallWire.Subscribe, body);
     }
@@ -211,10 +214,12 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     }
 
     /// <summary>
-    /// 15006, the dice (G:1036-1066): <c>wm</c> what the zone's own player got back on the round, 0 for everyone else; <c>jpV</c>, <c>iJp</c>
-    /// and <c>tJpV</c> no jackpot before step L5 (the page animates its meter to <c>tJpV</c>, G:1058-1060).
+    /// 15006, the dice (G:1036-1066): <c>wm</c> what the zone's own player got back on the round, 0 for everyone else. The jackpot:
+    /// <c>iJp</c> whether the round popped it — the page plays the pop, counting up to <c>jpV</c>, the player's own share, and after 4 s its
+    /// meter to <c>tJpV</c>, the pool the pop left (G:1051-1056, 1440-1470) —, else <c>tJpV</c> is where the meter runs to (G:1058-1060).
+    /// The page reads no gate here: only the history names it.
     /// </summary>
-    public JsonArray Finish(LiveGenerationBResult result, long won, string dealerName, bool closed)
+    public JsonArray Finish(LiveGenerationBResult result, long won, LiveGenerationBJackpot jackpot, string dealerName, bool closed)
     {
         ArgumentNullException.ThrowIfNull(result);
         return Of(TaiXiuLiveBigSmallWire.EndGame, new JsonObject
@@ -223,9 +228,9 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
             ["d2"] = Whole(result.Faces[1]),
             ["d3"] = Whole(result.Faces[2]),
             ["wm"] = Whole(won),
-            ["jpV"] = Whole(0),
-            ["iJp"] = false,
-            ["tJpV"] = Whole(0),
+            ["jpV"] = Whole(jackpot.Share),
+            ["iJp"] = jackpot.PoppedEid is not null,
+            ["tJpV"] = Whole(jackpot.Pool),
             ["dlN"] = dealerName,
             ["errC"] = Whole(ErrorCodeOf(closed)),
         });
@@ -237,8 +242,38 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     /// </summary>
     public JsonArray Chat(LiveGenerationBChatLine line) => ChatLine(TaiXiuLiveBigSmallWire.Chat, line);
 
-    /// <summary>15011, the jackpot's history: empty before step L5 — the page says "Chưa có lịch sử nổ hũ" (G:1085-1086).</summary>
-    public JsonArray JackpotHistory() => Of(TaiXiuLiveBigSmallWire.JackpotHistory, new JsonObject { ["jpl"] = new JsonArray() });
+    /// <summary>
+    /// 15011, the jackpot's history; empty, the page says "Chưa có lịch sử nổ hũ" (G:1085-1086). Each pop: <c>sid</c>, <c>eid</c> the side,
+    /// <c>tB</c> what the listed names staked on it, <c>tJpV</c> what popped, <c>us {u, jpV, tB}</c>, <c>T</c> when, a text
+    /// (T097/ItemLSHuTaiXIu.ts:18-89).
+    /// </summary>
+    /// <remarks>
+    /// 🔴 <c>eid</c> is a NUMBER here, 1 Tài: the Live popup's cell is its own (T100/TableCellLSHTaiXiuLive.ts:10, <c>1 === eid</c>), and the
+    /// popup's two percentages count 1 and 2 (T099/PopupTXLiveLSHu.ts:15-26). The word of Tài Xỉu's own 1013 reads "Xỉu" on every line.
+    /// </remarks>
+    public JsonArray JackpotHistory(IReadOnlyList<LiveGenerationBPop> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        return Of(TaiXiuLiveBigSmallWire.JackpotHistory, new JsonObject
+        {
+            ["jpl"] = new JsonArray([.. pops.Select(pop => (JsonNode)new JsonObject
+            {
+                ["sid"] = Whole(pop.SessionId),
+                ["eid"] = Whole(pop.Eid is TaiXiuLiveBigSmallWire.Tai or TaiXiuLiveBigSmallWire.Xiu
+                    ? pop.Eid
+                    : throw new InvalidOperationException($"Tài Xỉu Live's pop of session {pop.SessionId} names side {pop.Eid}.")),
+                ["tB"] = Whole(pop.Shares.Sum(share => share.Staked)),
+                ["tJpV"] = Whole(pop.Amount),
+                ["us"] = new JsonArray([.. pop.Shares.Select(share => (JsonNode)new JsonObject
+                {
+                    ["u"] = share.Name,
+                    ["jpV"] = Whole(share.Won),
+                    ["tB"] = Whole(share.Staked),
+                })]),
+                ["T"] = pop.LocalTime.ToString(PopTimeFormat, CultureInfo.InvariantCulture),
+            })]),
+        });
+    }
 
     /// <summary>cmd 1, a refusal (MGN:943-968): <paramref name="code"/> and its words.</summary>
     public JsonArray Refusal(long code, string words) => Of(LiveGenerationBWire.Error, new JsonObject { ["c"] = Whole(code), ["mgs"] = words });

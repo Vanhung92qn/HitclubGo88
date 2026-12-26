@@ -26,8 +26,8 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
     private int _stopped;
 
     public LiveRoundDrivers(
-        LiveBetStore store, LiveJackpotStore jackpot, IEnumerable<ILiveShownStakes> shown, ILiveRulesCatalog catalog, LiveBettingOptions options,
-        TimeProvider time, ILogger<LiveRoundDriver> logger)
+        LiveBetStore store, LiveJackpotStore jackpot, IEnumerable<ILiveShownStakes> shown, IEnumerable<ILivePortalJackpot> portalJackpots,
+        ILiveRulesCatalog catalog, LiveBettingOptions options, TimeProvider time, ILogger<LiveRoundDriver> logger)
         : this([.. LiveBettingOptions.LiveGames
             .Where(game => catalog.RulesOf(game) is not null)
             .Select(game => new LiveRoundDriver(
@@ -37,7 +37,9 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
                 HasJackpot(catalog, game) ? jackpot : null,
                 HasJackpot(catalog, game) ? shown.LastOrDefault(table => table.GameId == game) : null,
                 // A game whose rules say why a result does not read (live-core-12): its freezes for an unreadable result log the code.
-                catalog.RulesOf(game) as Platform.Core.Live.ILiveResultDiagnosis))])
+                catalog.RulesOf(game) as Platform.Core.Live.ILiveResultDiagnosis,
+                // The portal's own jackpot (docs/THIET-KE-HU.md §13.10): the gen-B rooms 2305 and 2306, where their wire is served.
+                portalJackpots.LastOrDefault(portal => portal.GameId == game)))])
     {
     }
 

@@ -42,7 +42,7 @@ public static class XocDiaLiveSevenGatesWire
     /// </summary>
     public const long Rebet = 14010;
 
-    /// <summary>FETCH_JACKPOT_HISTORY (XDLM:13): the jackpot's pops (XDLWS:67-72); none before step L5.</summary>
+    /// <summary>FETCH_JACKPOT_HISTORY (XDLM:13): the jackpot's pops (XDLWS:67-72).</summary>
     public const long JackpotHistory = 14011;
 
     /// <summary>JOIN_ROOM (XDLM:14): <c>{iM: false}</c> (XDLWS:73-79), sent with the snapshot (T774/XDLiveController.ts:383-384).</summary>
@@ -110,6 +110,8 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
 
     public string Plugin => XocDiaLiveSevenGatesWire.Plugin;
 
+    public long LobbyGame => XocDiaLiveSevenGatesWire.LobbyGame;
+
     public long SubscribeCommand => XocDiaLiveSevenGatesWire.Subscribe;
 
     public long UnsubscribeCommand => XocDiaLiveSevenGatesWire.Unsubscribe;
@@ -155,7 +157,7 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
     /// player's own <c>b</c> (X:1872-1889); <c>htr</c> <c>{d1, sid}</c>; <c>cH</c> lines with <c>iB</c> 0, the ones shown (T774/
     /// ChatXDLiveController.ts:205-237; a tip's, <see cref="LiveGenerationBFrame.HistoryLine"/>); <c>tDC</c> the tip tab's gifts (X:714: the
     /// tab is on with it, off without — the maintenance snapshot has none); <c>tTU</c> the room's count, shown less one (X:1847-1849);
-    /// <c>mLC</c>; <c>tJpV</c> 0 before step L5 (X:717 skips a 0).
+    /// <c>mLC</c>; <c>tJpV</c> the jackpot's pool, 0 while it is off (X:717 skips a 0).
     /// </summary>
     public JsonArray Table(LiveGenerationBTable table)
     {
@@ -184,7 +186,7 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
         body["tDC"] = LiveGenerationBGifts.Desk();
         body["tTU"] = Whole(table.Users);
         body["mLC"] = Whole(LiveGenerationBWire.MostChatLength);
-        body["tJpV"] = Whole(0);
+        body["tJpV"] = Whole(table.Jackpot);
         body["errC"] = Whole(0);
         return Of(XocDiaLiveSevenGatesWire.Subscribe, body);
     }
@@ -225,30 +227,82 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
 
     /// <summary>
     /// 14006, the coins (X:734-740, 1011-1090): <c>d1</c> the white ones, <c>sid</c> the round on the page's road, <c>wm</c> what the zone's own
-    /// player got back (0 for everyone else: the page pays nothing on it); <c>jpV</c>, <c>tJpV</c>, <c>iJp</c> no jackpot before step L5, and no
-    /// <c>jPEI</c>.
+    /// player got back (0 for everyone else: the page pays nothing on it). The jackpot, read only with a <c>tJpV</c> above 0 (X:1065-1069):
+    /// <c>iJp</c> with <c>jPEI</c>, the <c>eid</c> of the gate that popped — the page runs a light over the seven gates and stops it there
+    /// (X:1983-1999: without it, or out of 0..6, it throws) —, then plays the pop up to <c>jpV</c>, the player's own share, and its meter to
+    /// <c>tJpV</c>, the pool the pop left; without a pop, <c>tJpV</c> is where the meter runs to and no <c>jPEI</c> is sent.
     /// </summary>
-    public JsonArray Finish(LiveGenerationBResult result, long won, string dealerName, bool closed)
+    public JsonArray Finish(LiveGenerationBResult result, long won, LiveGenerationBJackpot jackpot, string dealerName, bool closed)
     {
         ArgumentNullException.ThrowIfNull(result);
-        return Of(XocDiaLiveSevenGatesWire.EndGame, new JsonObject
+        var body = new JsonObject
         {
             ["d1"] = Whole(result.Faces[0]),
             ["sid"] = Whole(result.SessionId),
             ["wm"] = Whole(won),
-            ["jpV"] = Whole(0),
-            ["tJpV"] = Whole(0),
-            ["iJp"] = false,
-            ["dlN"] = dealerName,
-            ["errC"] = Whole(ErrorCodeOf(closed)),
-        });
+            ["jpV"] = Whole(jackpot.Share),
+            ["tJpV"] = Whole(jackpot.Pool),
+            ["iJp"] = jackpot.PoppedEid is not null,
+        };
+        if (jackpot.PoppedEid is { } popped)
+        {
+            body["jPEI"] = Whole(popped is >= XocDiaLiveSevenGatesWire.FourRed and <= XocDiaLiveSevenGatesWire.Odd
+                ? popped
+                : throw new ArgumentOutOfRangeException(nameof(jackpot), popped, "Not an eid of Xóc Đĩa Live."));
+        }
+
+        body["dlN"] = dealerName;
+        body["errC"] = Whole(ErrorCodeOf(closed));
+        return Of(XocDiaLiveSevenGatesWire.EndGame, body);
     }
 
     /// <summary>14008, a line of the room (X:629-676): as Tài Xỉu Live's — the page drops a line whose <c>tst</c> is the last one's.</summary>
     public JsonArray Chat(LiveGenerationBChatLine line) => ChatLine(XocDiaLiveSevenGatesWire.Chat, line);
 
-    /// <summary>14011, the jackpot's history: empty before step L5 — the page says "Chưa có lịch sử nổ hũ" (X:765-767).</summary>
-    public JsonArray JackpotHistory() => Of(XocDiaLiveSevenGatesWire.JackpotHistory, new JsonObject { ["jpl"] = new JsonArray() });
+    /// <summary>
+    /// 14011, the jackpot's history; empty, the page says "Chưa có lịch sử nổ hũ" (X:765-767). Each pop: <c>sid</c>, <c>eid</c> 0..6,
+    /// <c>tJpV</c> what popped, <c>us {u, jpV}</c>, <c>T</c> when, a text (T774/TableCellLSHXocDiaLive.ts:32-68). With them
+    /// <c>jpPOIs[0]</c>, each gate's share of the pops listed in whole percents by its <c>eid</c>, adding up to 100: the popup reads it unasked
+    /// (T774/PopupXDLiveLSHu.ts:13-22), so a list with pops never goes without it.
+    /// </summary>
+    public JsonArray JackpotHistory(IReadOnlyList<LiveGenerationBPop> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        var body = new JsonObject
+        {
+            ["jpl"] = new JsonArray([.. pops.Select(pop => (JsonNode)new JsonObject
+            {
+                ["sid"] = Whole(pop.SessionId),
+                ["eid"] = Whole(pop.Eid),
+                ["tJpV"] = Whole(pop.Amount),
+                ["us"] = new JsonArray([.. pop.Shares.Select(share => (JsonNode)new JsonObject { ["u"] = share.Name, ["jpV"] = Whole(share.Won) })]),
+                ["T"] = pop.LocalTime.ToString(PopTimeFormat, CultureInfo.InvariantCulture),
+            })]),
+        };
+        if (pops.Count > 0)
+        {
+            var percents = new JsonObject();
+            foreach (var (eid, percent) in PopPercents(pops))
+            {
+                percents[eid.ToString(CultureInfo.InvariantCulture)] = Whole(percent);
+            }
+
+            body["jpPOIs"] = new JsonArray(percents);
+        }
+
+        return Of(XocDiaLiveSevenGatesWire.JackpotHistory, body);
+    }
+
+    /// <summary>Each gate's share of <paramref name="pops"/>, 0..6 in order, in whole percents adding up to 100: the largest remainders take the points the floors leave, ties the lower <c>eid</c>.</summary>
+    private static IEnumerable<(long Eid, long Percent)> PopPercents(IReadOnlyList<LiveGenerationBPop> pops)
+    {
+        var shares = Enumerable.Range((int)XocDiaLiveSevenGatesWire.FourRed, 7)
+            .Select(eid => (Eid: (long)eid, Hundredfold: 100L * pops.Count(pop => pop.Eid == eid)))
+            .ToList();
+        var left = 100 - shares.Sum(share => share.Hundredfold / pops.Count);
+        var raised = shares.OrderByDescending(share => share.Hundredfold % pops.Count).ThenBy(share => share.Eid).Take((int)left).Select(share => share.Eid).ToHashSet();
+        return shares.Select(share => (share.Eid, (share.Hundredfold / pops.Count) + (raised.Contains(share.Eid) ? 1 : 0)));
+    }
 
     /// <summary>cmd 1, a refusal (T589/MiniGameNode.ts:943-968): <paramref name="code"/> and its words. Never 3006 or 3007: the page leaves the game on them (X:620-626).</summary>
     public JsonArray Refusal(long code, string words) => Of(LiveGenerationBWire.Error, new JsonObject { ["c"] = Whole(code), ["mgs"] = words });

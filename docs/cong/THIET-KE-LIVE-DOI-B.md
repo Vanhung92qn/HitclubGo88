@@ -17,7 +17,7 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
 - Làm: Live Tài Xỉu đời B (ô sảnh 10110, `vgmn_110`) và Live Xóc Đĩa đời B (10109, `vgmn_109`), ván lấy từ bàn dealer của HITCLUB (hôm nay
   là thẻ 1310 / 1311 của live monitor, chỉ trong RAM: `mon/MonitorStore.cs:9-10`).
 - Không làm ở plan này: C5 8 bàn đời B, Volta đời B (plan riêng, sau khi việc này gộp); Bắn Cá; Live nhà (113 / 888 / 889 / 108); video
-  (đợt đầu tắt, §6 câu 2). Hũ theo ảnh luật là bắt buộc nhưng làm ở bước riêng L5 (§6 câu 3).
+  (đợt đầu tắt, §6 câu 2). Hũ làm ở bước riêng L5, xong 26/12 (§6 câu 3).
 - Không đổi đường tiền: lớp tiền Live chung (`game.live_bet_*`, ký quỹ AK 73 / tham chiếu RK 32, tip AK 74 / RK 33; `CLAUDE.md` §2 ngoại
   lệ bản Live) dùng nguyên. Mới là luật (hai `ILiveRules`), danh sách game Live, nguồn ván trong worker Sunwin, và dây client.
 
@@ -121,8 +121,8 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     và mọi chốt đối soát Live (vd. `LivestreamGameKeepsItsSchedule`): game đóng có ván Dealer mà không ván của ta không được báo lỗi.
 - **L2b — luật `ILiveRules` hai bản**, thư mục họ (`CLAUDE.md` §2): tên bản `Games.TaiXiu/LiveBigSmall` (`TaiXiuLiveBigSmallRules`, 2 cửa) và
   `Games.XocDia/LiveSevenGates` (`XocDiaLiveSevenGatesRules`, 7 cửa) — lead cổng đồng ý 14/12; hai dòng `Live/Money/LiveRulesCatalog.cs`; hai dòng
-  `docs/THUAT-NGU.md` trong cùng commit. Tỉ lệ theo ảnh luật (§6 câu 1), nguồn ghi trong chú thích luật: tên ảnh + đoạn chữ. Hũ không ở L2b
-  (bước riêng L5): luật chưa là `ILiveJackpotRules`.
+  `docs/THUAT-NGU.md` trong cùng commit. Tỉ lệ theo ảnh luật (§6 câu 1), nguồn ghi trong chú thích luật: tên ảnh + đoạn chữ. Hũ không ở L2b:
+  L5 dùng hũ chung của cổng, nên luật không là `ILiveJackpotRules`.
   - Kết quả: TX `"d1d2d3"` như 305 (`Hit/HitResultParser.cs`, `Dice3`); XĐ `"0".."4"` = số đồng ĐỎ = 4 − `d1` của nguồn
     (`Hit/HitResultParser.cs`, `XocDiaReds`): §7 đo 1 (14/12) cho thấy `d1` là số đồng TRẮNG; bản trước lưu `d1` nguyên, sửa ở gói "d1 = trắng".
   - Cửa XĐ theo `eid` của client: 0 = 4Đ, 1 = 3Đ1T, 2 = 2Đ2T, 3 = 1Đ3T, 4 = 4T, 5 = Chẵn, 6 = Lẻ (`G:T774/TableCellLSHXocDiaLive.ts:95-111`); TX
@@ -314,7 +314,7 @@ Plan cũ dưới đây giữ để tham khảo, không làm nữa.
     sau thứ hai của 10001 ⇒ tổng quát hoá một lần thành danh sách (hợp đồng mục 0, dưới bảng).
     **Xong 15/12** (nhánh `portal/live-genb`, commit `bb97dbc3`; lead cổng duyệt năm câu 15/12). 10001 / 10002 của sảnh đời B đi qua danh sách
     `ILobbyFollower` (TX thường, TX Live, XĐ Live; TX MD5 không theo); icon Live là watch trạng thái của người kể, báo ở cuối lượt nhìn bàn.
-    `lRs` dời sang L5 (lead cổng câu 3): sảnh không có dòng 10000 nào của 10110 / 10109. REST đọc bằng `LivePlayerRoundReader` (tách khỏi
+    `lRs` dời sang L5 (lead cổng câu 3), có từ 26/12. REST đọc bằng `LivePlayerRoundReader` (tách khỏi
     `LiveBetStore`, SQL giữ nguyên); chữ TX cùng hình XĐ. Đột biến và số: `docs/NHAT-KY.md` mục L4d.
   - **Bàn ảo, chat ảo — xong 26/12** (V810; `LiveGenerationBGuests.cs`, `LiveGenerationBGuestChat.cs`): một bộ cho cả hai game, phần riêng ở
     `ILiveGenerationBGame.Guests` (cửa, mức cược, cặp cửa đối nhau, lời nói). Khách chỉ hiển thị: không cược, không dòng DB, không sổ cái. Chỗ
@@ -360,56 +360,14 @@ Plan cũ dưới đây giữ để tham khảo, không làm nữa.
       nhịp; bỏ `sid` / `dN` / `dI` (bài: `dI` giả, tiền vẫn về người chia của bàn); nhận im + dòng 999 + 317, từ chối 3000; `tDC` có, không
       15019 / `listTipOnTop`, `cH` mang cả `dlN` và `dN`, lọc `<` `>`.
 
-### L5 — hũ theo ảnh luật (bước riêng sau L2; công tắc 2305 / 2306 KHÔNG mở trước khi xong)
+### L5 — hũ của cổng (xong 26/12/2026, gói 5 của chat Live đợt 4)
 
-- Luật trong ảnh (G = H, cùng tệp từng byte): TX "nổ hũ khi 4 hình máy slot trùng" (1111 / 2222 / 3333 về Xỉu, 4444 / 5555 / 6666 về Tài), hũ
-  chia theo tỉ lệ cược; XĐ "đĩa trùng 4 hình slot", rồi chọn ngẫu nhiên 1 trong 7 cửa. Ảnh XĐ: "phần lớn phế được trích vào hũ".
-- Client không nhận hình slot: chỉ có `iJp` (ván nổ), `jpV` (phần của mình), `tJpV` (quỹ) ở 15006 (`G:T099/TXLiveController.ts:1036-1060`) và
-  `tJpV` ở 15000 (`:902`), 15100 / 14100 có tên trong bảng lệnh (`G:T099/TXLiveMessage.ts:22`, `G:T774/XDLiveMessage.ts:24`). Lần nổ phải là lời
-  của nguồn như 305 / 306 (`docs/THIET-KE-LIVE.md` §5.17): bài học "luật làn tự suy ra nổ" đã từng chia hũ sai.
-- Cần trước khi viết plan L5: §7 đo 8 (khung nổ thật của HITCLUB). Migration của L5 (mở hai CHECK hũ) cần số mới: V588 đã dùng cho VALIDATE (§2.3).
-- Theo thiết kế hũ Live đã có (`docs/THIET-KE-LIVE.md` §5.14–§5.17): hũ ảo của cổng, nhà cái nạp đúng số phải trả, ván ta huỷ-hoàn thì không trả.
-- **Trạng thái 15/12**: đo 8 CHƯA có. Lead gốc kiểm live-monitor: chạy 19 h, 0 dòng "HITCLUB frame recorder on", không có thư mục ghi.
-  Bật cờ `--hit-frames-dir` cần chủ duyệt (khung 15100 / 14100 có người chơi thật của HITCLUB); lead gốc đã hỏi chủ, duyệt thì bật ở lượt
-  restart monitor kế rồi chép tệp theo runbook của live monitor (repo Sunwin; gỡ khỏi repo này ở gói 2G). Lead cổng giao: soạn trước phần plan không phụ thuộc khung, CHƯA viết mã.
-- **Công tắc 2305 / 2306 chờ hai việc** (lead cổng 15/12): chủ phát hành bản client mang L4e (vá ẩn TV, Go88 `638326123`, Hitclub `5e696be41`:
-  có trong ứng viên `6c6370ff7` / `7c84fc633`, CHƯA có trong bản phát hành `41bdc9a86` / `a4589828e`, đo bằng `git merge-base --is-ancestor`),
-  và L5. 2306 còn chờ bản sửa parser `d1` (§5 câu 1).
-
-#### L5 — plan soạn trước (15/12; phần không phụ thuộc khung; chưa duyệt, chưa mã)
-
-Không có đường tiền mới: L5 cắm 2305 / 2306 vào lõi hũ Live đã có (§5.14, §5.17 của `docs/THIET-KE-LIVE.md`), như C5 324 / 327 / 329 (§5.18).
-1. **Migration V592** (EF `20261215010000`): hai CHECK tiền hũ `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` thêm 2305, 2306 (DROP +
-   ADD); `game.live_jackpot_start` thêm `(2305, 'infinity')`, `(2306, 'infinity')` như C5 (`Sql/V434_live_c5_jackpot_money.sql:20-28`: game mới
-   bật bắt đầu "chưa", lần quyết đầu tiên của host đặt mốc).
-   - Hai bảng nhỏ (dòng khách xoá khi quyết lần nổ; lần nổ hiếm) ⇒ một migration, ADD có kiểm ngay. Lead chung đếm dòng trên Sunwin trước
-     deploy như V588; lớn thì tách NOT VALID + VALIDATE (cần thêm một số V).
-   - Thử backfill trên DB có dòng mọi trạng thái (`PostgresFixture.MigrateThroughAsync`, `CLAUDE.md` §4: template rỗng là xanh giả).
-   - Bài có sẵn `The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot`
-     (`backend/tests/Platform.Ledger.Tests/Live/LiveGameListTests.cs:59-82`) đổi danh sách thành 305, 306, 324, 327, 329, 2305, 2306 và mốc
-     `2305=infinity,2306=infinity`. Đột biến: thêm gid vào CHECK mà luật chưa trả hũ ⇒ đỏ; luật trả hũ mà CHECK thiếu gid ⇒ đỏ.
-2. **Luật** (`Games.TaiXiu.LiveBigSmall`, `Games.XocDia.LiveSevenGates`, thuần): khai `ILiveJackpotRules` (`Platform.Core/Live/ILiveRules.cs:54`).
-   - `PoppedGates(resultRaw, jackpotRaw)`: TX một cửa — bốn hình trùng 1 / 2 / 3 ⇒ Xỉu, 4 / 5 / 6 ⇒ Tài (ảnh luật); XĐ một cửa do NGUỒN chọn
-     ("chọn ngẫu nhiên 1 trong 7 cửa": ta không tự chọn). **Chờ đo 8**: `jackpotRaw` lấy từ ô nào, dạng gì; cửa XĐ nằm ở đâu.
-   - `PoolSource` (số hũ cố định lúc mở hay đồng hồ chạy tới lúc khoá): **chờ đo 8** (`tJpV` ở 15000 / 15005 / 15006).
-   - Cờ nổ của nguồn (`iJp`, đã ghi vào `is_jackpot` lúc mở, `Hit/HitFeedClient.cs:508`): chỉ dùng cho đối soát "nguồn nói nổ mà luật không thấy",
-     không bao giờ cho tiền (§5.17).
-3. **Feed** (`Hit/HitFeedClient`): ghi `jackpot_amount`, `jackpot_amount_at_result`, `jackpot_raw` của ván theo khuôn ghi-một-lần của V388.
-   **Chờ đo 8**: ô nào của 15005 / 15006 / 15100 (14xxx) mang số hũ và kết quả hũ.
-4. **Cược khách**: bàn đời B chỉ hiện cược người thật của ta (tổng cửa `LiveGenerationBNarration.cs:55, 69`; không có bàn ảo, không bot) ⇒ mỗi
-   game đăng ký một `ILiveShownStakes` trả danh sách RỖNG (biết chắc: không có khách). Trả `null` thì mọi lần nổ bị phanh lý do 4, không trả.
-   Đột biến: trả `null` ⇒ bài "nổ thì trả" đỏ.
-5. **Tiền** (không viết mới): `LiveJackpotStore.DecideAsync` trước quyết toán; MỘT chuyển khoản `HouseCapital` (AK 31) → ví chính từng người,
-   RK 34 `LiveJackpotPop`, khoá `live:jackpot:<ván ta>`; chia TRỌN số hũ của nguồn theo cược ở cửa nổ (`JackpotShares.Split`); ván ta huỷ-hoàn
-   thì không trả; các phanh của §5.14 giữ nguyên. Thêm 2305 / 2306 vào `LiveJackpotStore.Games`.
-6. **Dây** (đọc client trước khi mã, dẫn `file:dòng`): `tJpV` ở 15000 / 14000 (hôm nay 0); 15006 / 14006 `iJp`, `jpV` (phần của CHÍNH người đó,
-   riêng từng người), `tJpV`; lịch sử hũ 15011 / 14011 `jpl[]` từ `LiveJackpotStore.ReadPopsAsync`. Khung 15100 / 14100: chờ đọc client.
-7. **Đối soát**: các kiểm RK 34 có sẵn (`LivestreamJackpotPopPaidItsShares`, `…SharedAsItsAmountSays`, `…SharesAreItsRoundsBets`,
-   `…PoppedAsItsRulesSay`) phủ game mới qua danh sách game. Chạy trọn `Ledger *Reconcil*` (luật lead gốc 15/12).
-8. **Bài + đột biến (dự kiến)**: nổ ⇒ người ở cửa nổ được chia đúng tỉ lệ cược, Σ phần = hũ; ván huỷ-hoàn ⇒ không trả; thiếu số hũ ⇒ không trả;
-   cửa lấy từ luật của ta thay lời nguồn (XĐ) ⇒ đỏ; `jpV` gửi cho người khác ⇒ đỏ; e2e đời B 15006 qua socket thật, PG thật.
-9. **Câu cho lead khi có đo 8**: (a) lịch sử hũ hiện lần nổ của ta hay của nguồn (305 / 306: chủ chọn nổ thật Sunwin, §5.15 `docs/THIET-KE-LIVE.md`);
-   (b) nguồn nói nổ mà luật không thấy cửa ⇒ không trả, chỉ báo (như §5.17) — giữ?
+- Chủ chốt 26/12 cho mọi hũ: cổng tự góp, chỉ nổ khi admin đặt. Hai bàn cắm vào lõi hũ chung của các game đời B, thiết kế ở
+  `docs/THIET-KE-HU.md` §13.10; dây ở `docs/cong/go88/HOP-DONG-LIVE.md`.
+- Bỏ plan 15/12 (chia lần nổ của HITCLUB qua `LiveJackpotStore`): nó cần khung nổ thật của nguồn, chưa bao giờ đo được. Bản cũ:
+  `git show 4766dd89d:docs/cong/THIET-KE-LIVE-DOI-B.md`.
+- Khác ảnh luật của client: ảnh nói hũ nổ khi 4 hình máy slot trùng nhau. Khung không có ô nào chở hình slot, client không vẽ được, nên
+  điều kiện đó không có ở đây. Cách chia theo tiền cược ở cửa nổ thì đúng như ảnh.
 
 ## 5. A/B — lead cổng chốt 14/12
 
@@ -478,8 +436,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
    (Đã loại: V-B của 305 / 306 với trang tự host — hình bàn Sunwin không khớp ván HITCLUB; vé HITCLUB khoá tên miền + IP.)
 3. **Hũ — (b) bắt buộc** (lead cổng đính chính 14/12 theo lời chủ ở câu 1: ảnh luật CÓ ghi luật hũ ⇒ theo ảnh; bỏ chốt (c) "không hũ + vá
-   giấu khung" trước đó). Hũ ảo của cổng trả theo luật ảnh, lần nổ theo lời của HITCLUB, theo thiết kế hũ Live đã có. Bước riêng L5 (§4),
-   migration số mới (V588 đã dùng cho VALIDATE), cần §7 đo 8 trước. Công tắc 2305 / 2306 không mở trước khi L5 xong.
+   giấu khung" trước đó). **Chủ chốt lại 26/12 cho mọi hũ**: cổng tự góp, chỉ nổ khi admin đặt; không theo lần nổ của HITCLUB. Xong ở L5 (§4, V811).
 4. **Mã chuẩn — bỏ khỏi câu hỏi chủ**: 2305 / 2306 (§5.1).
 5. **Nguồn sửa / huỷ kết quả sau khi đã chốt — chốt giữ chính sách Live hiện có** (lead cổng 14/12; không phải luật trong ảnh): kết quả đầu là chốt, quyết toán theo nó;
    bản sửa chỉ ghi `game.live_round_conflict`, không động tiền; huỷ-hoàn tay một ván bằng `live-void`. Không hỏi chủ.
@@ -501,7 +458,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:699`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
 | 5 | Chủ / mode của `hit-seed.json` và thư mục seed HITCLUB; uid của worker | `stat` tệp và thư mục; `docker exec platform-worker-1 id` | Không | Trước L3 (§5.3) |
 | 6 | Monitor dùng proxy nào cho HITCLUB | `docker inspect live-monitor` (đối số `--proxy`, che mật khẩu) so `Live__ProxyUrl` của worker | Không | Trước L3: worker phải ra cùng IP |
-| 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Không có bản ghi sẵn ⇒ bộ ghi khung của monitor (§4 L2c phần 2, cờ `--hit-frames-dir`, lead chung bật khi publish lại monitor) | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
+| 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Không có bản ghi sẵn ⇒ bộ ghi khung của monitor (§4 L2c phần 2, cờ `--hit-frames-dir`, lead chung bật khi publish lại monitor) | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Không cần nữa: hũ là của cổng (chủ, 26/12) |
 | 9 | Có ván Live nào ghi `bet_close_at` null không (L2e chặn chúng) | `SELECT game_id, count(*) FILTER (WHERE bet_close_at IS NULL), count(*) FILTER (WHERE time_bet > 600), count(*) FROM game.live_round WHERE first_seen_at > now() - interval '7 days' GROUP BY 1 ORDER BY 1` (chỉ đọc) | Không | Trước deploy L2e: 0 dòng null ở game đang cược ⇒ L2e không đổi gì với người chơi |
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
 

@@ -23,6 +23,23 @@ public sealed record LiveGenerationBTip(long GiftId, string DealerName);
 /// <summary>A player of the room as the player list shows it (<c>ps</c>): the id the page compares as text, and the name shown.</summary>
 public sealed record LiveGenerationBPlayer(long PlayerId, string Name);
 
+/// <summary>
+/// The game's jackpot as END_GAME tells it (<c>tJpV</c>, <c>iJp</c>, <c>jpV</c>; docs/THIET-KE-HU.md §13.10): the pool once the round is in it
+/// — its seed again after a pop, the page counting there once it has shown the pop —, the gate the round popped it on, and the zone's own
+/// player's share.
+/// </summary>
+/// <param name="Pool">The pool the page's meter shows from now on; 0 while the jackpot is off or was never read.</param>
+/// <param name="PoppedEid">The <c>eid</c> of the gate that popped; null for a round that popped nothing.</param>
+/// <param name="Share">What the zone's own player took of the pop, 0 for everyone else: only ever told to that player.</param>
+public readonly record struct LiveGenerationBJackpot(long Pool, long? PoppedEid = null, long Share = 0);
+
+/// <summary>One name a pop was shared to, as the history lists it (<c>us</c>): its name, its share and its stake on the gate.</summary>
+public sealed record LiveGenerationBPopShare(string Name, long Won, long Staked);
+
+/// <summary>A pop of the game's jackpot as its history lists it (<c>jpl</c>): the Dealer's round, the gate's <c>eid</c>, the pool that popped, when, and its largest shares.</summary>
+/// <param name="LocalTime">When it popped, on the business clock.</param>
+public sealed record LiveGenerationBPop(long SessionId, long Eid, long Amount, DateTime LocalTime, IReadOnlyList<LiveGenerationBPopShare> Shares);
+
 /// <summary>Where the table stands, as each game's wire spells it in <c>gS</c>.</summary>
 public enum LiveGenerationBPhase
 {
@@ -43,6 +60,7 @@ public enum LiveGenerationBPhase
 /// <param name="Result">The result of a <see cref="LiveGenerationBPhase.Result"/> table, null otherwise.</param>
 /// <param name="Won">What the zone's own player got back on that round (<c>wm</c>): only ever told to that player.</param>
 /// <param name="Users">The players watching the table on this host (<c>tTU</c>), for a wire that tells it.</param>
+/// <param name="Jackpot">The jackpot's pool as last told (<c>tJpV</c>); 0 while it is off: the pages skip a 0.</param>
 public sealed record LiveGenerationBTable(
     long SessionId,
     LiveGenerationBPhase Phase,
@@ -54,7 +72,8 @@ public sealed record LiveGenerationBTable(
     long Won,
     string DealerName,
     IReadOnlyList<LiveGenerationBChatLine> Chat,
-    long Users);
+    long Users,
+    long Jackpot = 0);
 
 /// <summary>
 /// What a game's icon in the lobby is told on the MINIGAME socket (10003 / 10004, docs/cong/go88/HOP-DONG-LIVE.md §4), read when it is sent:
@@ -75,6 +94,9 @@ public interface ILiveGenerationBWire
     /// <summary>The plugin the page names in its requests.</summary>
     string Plugin { get; }
 
+    /// <summary>The gid the lobby knows the game by: its icon's frames, and its line of the jackpot table (configJackpotsNode's <c>gameIdJackpot</c>).</summary>
+    long LobbyGame { get; }
+
     /// <summary>SUBSCRIBLE: the table's snapshot, answered with the same cmd.</summary>
     long SubscribeCommand { get; }
 
@@ -90,7 +112,7 @@ public interface ILiveGenerationBWire
     /// <summary>CHAT <c>{mgs}</c> up, the room's lines down.</summary>
     long ChatCommand { get; }
 
-    /// <summary>FETCH_JACKPOT_HISTORY: the jackpot's pops; none before step L5.</summary>
+    /// <summary>FETCH_JACKPOT_HISTORY: the jackpot's pops.</summary>
     long JackpotHistoryCommand { get; }
 
     /// <summary>JOIN_ROOM <c>{iM}</c>: the zone watches the game. No answer.</summary>
@@ -120,14 +142,17 @@ public interface ILiveGenerationBWire
     /// <summary>The answer to a bet: the player's own gates, its total on each.</summary>
     JsonArray Bet(IReadOnlyList<LiveGenerationBGate> held);
 
-    /// <summary>END_GAME: the result, <paramref name="won"/> what the zone's own player got back, 0 for everyone else.</summary>
-    JsonArray Finish(LiveGenerationBResult result, long won, string dealerName, bool closed);
+    /// <summary>
+    /// END_GAME: the result, <paramref name="won"/> what the zone's own player got back, 0 for everyone else — its share of a pop apart, in
+    /// <paramref name="jackpot"/>.
+    /// </summary>
+    JsonArray Finish(LiveGenerationBResult result, long won, LiveGenerationBJackpot jackpot, string dealerName, bool closed);
 
     /// <summary>A line of the room's chat, or a red line.</summary>
     JsonArray Chat(LiveGenerationBChatLine line);
 
-    /// <summary>The jackpot's history: empty before step L5.</summary>
-    JsonArray JackpotHistory();
+    /// <summary>The jackpot's history, the newest pop first; empty, the page says it has none.</summary>
+    JsonArray JackpotHistory(IReadOnlyList<LiveGenerationBPop> pops);
 
     /// <summary>cmd 1, a refusal: <paramref name="code"/> and its words.</summary>
     JsonArray Refusal(long code, string words);
@@ -145,6 +170,9 @@ public interface ILiveGenerationBWire
 /// <summary>The frames' common spelling: <c>[5, {cmd, …body}]</c>, <c>cmd</c> first, then the body's fields in their order.</summary>
 public static class LiveGenerationBFrame
 {
+    /// <summary>A pop's time in a history: a text the pages print as it is (T099 PopupTXLiveLSHu, T774 TableCellLSHXocDiaLive: <c>T</c>).</summary>
+    public const string PopTimeFormat = "dd/MM/yyyy HH:mm:ss";
+
     private const long ExtensionResponse = 5;
 
     public static JsonArray Of(long cmd, JsonObject body)

@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 có hũ (chat 05, gói 5)
+
+- **Việc**: hai bàn cắm vào hũ chung của cổng. Hũ tự góp từ cược, chỉ nổ khi admin đặt ở trang "Hũ Tài Xỉu Live" hoặc "Hũ Xóc Đĩa Live". Admin chọn cửa nổ, không phụ thuộc
+  kết quả của nhà cái. Sảnh có số hũ và, ở Hitclub, đường cầu của hai bàn. Công tắc hai game vẫn đóng.
+- **Số quỹ** (V811): mầm 50.000.000 mỗi game; 2305 góp 1% cược, 2306 góp 0,5%; không trần.
+- **Đường tiền**: `LiveBetStore.PortalJackpot.cs`, chạy trong `LiveRoundDriver` ngay trước quyết toán ván. Quyết lệnh và góp hũ là một giao dịch có khoá dòng ván; người thật được
+  trả qua sổ cái với khoá `jackpot:pop:<id>`; khách ảo chỉ hiện tên. Ván hoàn thì không góp, không nổ. Thiết kế: `docs/THIET-KE-HU.md` §13.10.
+- **Khác các game khác**: hũ quyết sau khi có kết quả chứ không phải lúc khoá ván, vì ván Live đã khoá vẫn có thể bị hoàn. Ván đã trả hũ thì không đường nào hoàn được nữa
+  (`jackpot_paid`); đối soát có thêm một phép kiểm cho hai bàn.
+- **Bỏ plan 15/12** (chia lần nổ của HITCLUB): chủ chốt 26/12 là hũ của cổng.
+- **Ảnh luật 2305** có thêm mục HŨ. Luật "4 hình máy slot trùng nhau" trong ảnh gốc không làm: dây của client không có ô chở hình.
+- **Đột biến, đều đỏ**: bỏ cờ `jackpot_paid`; bỏ điều kiện giữ lease; bỏ điều kiện ván có kết quả; nhận cả ván đang đông hoặc đang hoàn; bỏ chốt kết quả không đọc được; không đếm
+  cược vào hũ; không trả; hũ tắt thì không trả lần nổ cũ; đảo thứ tự trả và quyết toán (hai bài qua socket).
+- **Kiểm**: `LiveGenBJackpotMoneyTests` 8 bài trên PostgreSQL thật, hai bài đi trọn qua socket (`SocketGatewayTests.GenerationBLiveJackpot`), `*Reconcil*`, `JackpotPopAdminSwitchTests`,
+  `LiveJackpotEndpointTests`.
+- **Thử bằng client Hitclub thật** (bản gói X, cổng cục bộ, ván giả): admin đặt nổ, cả hai bàn chạy hiệu ứng, ví cộng đúng từng xu, lịch sử hũ mở được, trang admin vừa ở 390 và 1440 px.
+- **Cạm bẫy**: `eid` trong lịch sử hũ 2305 là số (1 Tài), còn lịch sử hũ của Tài Xỉu thường (1013) là chữ. Gửi nhầm chữ thì mọi dòng ghi "Xỉu"; bài test xanh, chỉ mở popup thật mới thấy.
+- **Cạm bẫy**: host mới chạy chưa đọc được tên khách thì ván đó không góp hũ và không quyết lệnh; lệnh bị ván sau huỷ. Tên đọc lại mỗi 5 phút.
+- **Gói 4** (cảnh báo phiên HITCLUB hết hạn và cửa livestream bên Sunwin) mới là bản vá đề xuất gửi lead, chưa áp dụng ở đâu.
+
 ## 2026-12-26 — Client gói X lên Hitclub, deploy lượt 6 và 7 của đợt 4 (lead)
 
 - **Client Hitclub** `9e1b976fa12a99d5` LIVE 17:07 (commit client `5ae4efb7b`, 12.325 tệp, chỉ gửi 21 tệp mới, 31 MB). Bản trước còn trong kho: `0f9eb475c215be20`; quay lui

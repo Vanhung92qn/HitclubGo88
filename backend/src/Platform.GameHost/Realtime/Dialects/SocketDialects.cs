@@ -299,7 +299,9 @@ internal static class SocketDialects
                     ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaFourReelsOptions.GameId)
                     : null,
                 // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
-                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On))
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,
+                // Tài Xỉu Live's and Xóc Đĩa Live's rows, as their narrators told them (docs/cong/go88/HOP-DONG-LIVE.md §4).
+                [.. provider.GetServices<ILiveGenerationBLobbyRow>()]))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
             .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(
