@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
@@ -271,6 +272,34 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         lock (_gate)
         {
             return _tables[table].Jackpot;
+        }
+    }
+
+    /// <summary>
+    /// What the virtual table shows at <paramref name="table"/> now, for the admin page: its guests there, and by gate its money — the
+    /// guests' clicks and the crowd's, as last told — with how many guests hold some. Null before the table's first round.
+    /// </summary>
+    public VirtualTableShown? VirtualShown(int table)
+    {
+        lock (_gate)
+        {
+            var state = _tables[table];
+            if (state.Round is not { } round)
+            {
+                return null;
+            }
+
+            var gates = new List<VirtualGateShown>();
+            for (var gate = 0; gate < state.Totals.Length; gate++)
+            {
+                var money = state.Totals[gate] - state.PlayerTotals.GetValueOrDefault(gate);
+                if (money > 0)
+                {
+                    gates.Add(new VirtualGateShown(gate, money, state.GuestMoney.Keys.Count(guest => state.Stakes.GetValueOrDefault(guest)?.GetValueOrDefault(gate) > 0)));
+                }
+            }
+
+            return new VirtualTableShown(round.Id, state.GuestMoney.Count, gates);
         }
     }
 

@@ -89,6 +89,7 @@ Platform.GameHost.Games.Bots.BotChatTails #0: Singleton type Platform.GameHost.G
 Platform.GameHost.Games.Bots.BotFund #0: Singleton type Platform.GameHost.Games.Bots.BotFund
 Platform.GameHost.Games.Bots.BotSettingsCache #0: Singleton type Platform.GameHost.Games.Bots.BotSettingsCache
 Platform.GameHost.Games.Bots.IBotKnobs #0: Singleton factory Platform.GameHost.Games.Bots.BotSettingsHosting -> Platform.GameHost.Games.Bots.IBotKnobs
+Platform.GameHost.Games.Bots.VirtualTablesShown #0: Singleton type Platform.GameHost.Games.Bots.VirtualTablesShown
 Platform.GameHost.Games.Cc30.Cc30Clock #0: Singleton type Platform.GameHost.Games.Cc30.Cc30Clock
 Platform.GameHost.Games.Cc30.Cc30Games #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Games.Cc30.Cc30Games
 Platform.GameHost.Games.Cc30.Cc30RestServices #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Rest -> Platform.GameHost.Games.Cc30.Cc30RestServices
@@ -282,6 +283,7 @@ Platform.GameHost.Realtime.TickerBoard #0: Singleton type Platform.GameHost.Real
 Platform.GameHost.Realtime.ZoneCommands #0: Singleton factory Platform.GameHost.Realtime.Dialects.SocketDialects -> Platform.GameHost.Realtime.ZoneCommands
 Platform.Infrastructure.Bots.IBotSettingsStore #0: Singleton type Platform.Infrastructure.Bots.BotSettingsStore
 Platform.Infrastructure.Bots.IChatTailStore #0: Singleton type Platform.Infrastructure.Bots.ChatTailStore
+Platform.Infrastructure.Bots.IVirtualTableStore #0: Singleton type Platform.Infrastructure.Bots.VirtualTableStore
 Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
 Platform.Infrastructure.Games.Aviator.AviatorHistoryStore [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.AviatorHistoryStore
 Platform.Infrastructure.Games.Aviator.IAviatorRoundStore [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.IAviatorRoundStore
@@ -397,25 +399,26 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #58: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #59: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
 #60: factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
-#61: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
-#62: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#63: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
-#64: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
-#65: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
-#66: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
-#67: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
-#68: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
-#69: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
-#70: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
-#71: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
-#72: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
-#73: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
-#74: type Platform.GameHost.Games.BanCa.BanCaBus
-#75: type Platform.GameHost.Games.BanCa.BanCaSweeper
-#76: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
-#77: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
-#78: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
-#79: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#61: factory Platform.GameHost.Games.Bots.VirtualTablesShownHosting -> Platform.GameHost.Games.Bots.VirtualTablesShown
+#62: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
+#63: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#64: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
+#65: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
+#66: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
+#67: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+#68: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
+#69: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#70: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
+#71: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+#72: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
+#73: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+#74: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
+#75: type Platform.GameHost.Games.BanCa.BanCaBus
+#76: type Platform.GameHost.Games.BanCa.BanCaSweeper
+#77: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
+#78: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
+#79: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
+#80: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

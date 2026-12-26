@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.XocDia;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -10,6 +11,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
+using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.XocDia.SevenGates;
 
@@ -55,6 +57,7 @@ internal static class XocDiaSevenGatesHosting
 
         services.AddCrowdTimeline();
         services.AddBotChatTails();
+        services.AddVirtualTablesShown();
 
         var version = Version;
         var gameId = version.GameId;
@@ -107,14 +110,27 @@ internal static class XocDiaSevenGatesHosting
             })
             // The chat writers' names its 102 carries (dn), read for the writers not seated on this host.
             .AddSingleton<IXocDiaSevenGatesNames>(provider => new XocDiaSevenGatesNameStore(provider.GetRequiredService<NpgsqlDataSource>()))
-            .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesNarrator>(
-                provider,
-                provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
-                provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesBotChatter>(gameId),
-                provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId)))
+            .AddKeyedSingleton(gameId, (provider, _) =>
+            {
+                var narrator = ActivatorUtilities.CreateInstance<XocDiaSevenGatesNarrator>(
+                    provider,
+                    provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),
+                    provider.GetRequiredKeyedService<IXocDiaChat>(gameId),
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesOptions>(gameId),
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesVirtualTable>(gameId),
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesBotChatter>(gameId),
+                    provider.GetRequiredKeyedService<XocDiaSevenGatesJackpot>(gameId));
+
+                // The house rooms alone have guests: what they show, for the admin page.
+                var shown = provider.GetRequiredService<VirtualTablesShown>();
+                for (var room = XocDiaSevenGatesWire.FirstHouseRoom; room < XocDiaSevenGatesWire.Rooms; room++)
+                {
+                    var table = room;
+                    shown.Track(gameId, table.ToString(CultureInfo.InvariantCulture), () => narrator.VirtualShown(table));
+                }
+
+                return narrator;
+            })
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XocDiaSevenGatesNarrator>(gameId))
             .AddKeyedSingleton(gameId, (provider, _) => ActivatorUtilities.CreateInstance<XocDiaSevenGatesGame>(
                 provider,
