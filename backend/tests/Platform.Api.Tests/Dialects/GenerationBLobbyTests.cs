@@ -86,6 +86,46 @@ public sealed class GenerationBLobbyTests
     private static readonly string[] XocDiaBigWinFrames = ["icon_xocdia_bigwin_big", "icon_xocdia_bigwin_small", "icon_tp_xocdiaBigwin_small"];
 
     /// <summary>
+    /// The jackpot lines whose <c>sceneName</c> the real sites send wrong, by game, the scene sent and the scene served, copied by hand from
+    /// the captures (the same three on both sites, nine lines each): no release of either client has <c>DTGameScene_sd</c>, <c>g9994</c> or
+    /// <c>g9999</c> — neither client's SCENE_BUNDLE has the key and neither has such a <c>.fire</c>. Each is served with its own tile's scene.
+    /// </summary>
+    private static readonly (string Game, string Sent, string Served)[] JackpotScenesCorrected =
+    [
+        ("ktf_1999", "DTGameScene_sd", "ktf1999Loading"),
+        ("kts_9987", "g9994", "g9987"),
+        ("kts_9999", "g9999", "g9999b"),
+    ];
+
+    /// <summary>
+    /// Every scene of SCENE_BUNDLE (<c>_bundle/GameBundleConfig.ts</c>:4-156 Go88, :4-157 Hitclub), copied by hand: the same 151 keys in both
+    /// clients, Hitclub's one more being <c>TestEditbox</c>, no game's. A scene outside this table is opened by cc.director alone
+    /// (BundleLoader.bundleOfScene:24-26), which of the nine scenes outside the bundles can only be the lobby's own
+    /// (DownloadScene, LoadingWebcc, LobbyNew, Login, LoginWebccNoWallet, MiniGameScene, PreloadDownloadScene, TestData, TestLoadAvatar):
+    /// no tile and no jackpot line names one.
+    /// </summary>
+    private static readonly string[] SceneBundle =
+    [
+        "9998_VFX_Particle_BigWin", "BaCayScene", "BaccaratLive", "BauCuaBonus", "BauCuaLive", "BauCuaMini", "C5Baccarat2Build",
+        "C5BaccaratBuild", "C5BauCua103Build", "C5RongHoBuild", "C5RouletteBuild", "C5SicboBigWinBuild", "C5TaiXiuJackpotBuild",
+        "C5XocDiaLiveBigWinBuild", "C6_AZTEC_Game", "C6_AZTEC_Loading", "C6_CAPY_main", "CatteScene", "DaGaLive", "DaoVang",
+        "DragonTigerLive", "EightGate", "EightGateTest", "GPS_FOOTBALL_Game", "GPS_FOOTBALL_Loading", "HacHong", "Keno", "KimCuong",
+        "LiengScene", "LiveStream", "LiveStreamWebViewer", "Lode", "LodeST", "LongTu", "MainAviator", "MainBauCua", "MainMauBinh",
+        "MainPoker", "MainXiTo", "MainXocDia", "MeoTaiLoc", "MiniPoker", "NumberGame", "PhomScene", "Plinko", "PlinkoTestCircle", "R3919",
+        "R3919L", "R3932", "R3932L", "R3997", "R3997L", "R3998", "R3998L", "R7994", "R7994L", "RussianRoulette", "SBTesting",
+        "SamLocRemake", "SbG1Scene", "SbLoadingPortrait", "SbLogin", "SbMainScene", "SbMainScenePortrait", "SbSplashScene", "SbTestScene",
+        "SbTestScene2", "SbTestScene3", "SicboLive", "SlotFootball", "SlotTable", "SlotTayDuKy", "TLDLScene", "TLMNRemakeScene",
+        "TXSTLive", "TaiXiu", "TaiXiuLive", "TamHoa", "TestDealCard", "ThanTai", "TrenDuoi", "VoMainScene", "XDLive", "XDLiveV2", "g5998P",
+        "g5998twomode", "g9000", "g9000H", "g9000L", "g9000P", "g9697", "g9697-VI", "g9697H", "g9697L", "g9710", "g9710-VI", "g9710H",
+        "g9710L", "g9775", "g9775-VI", "g9775H", "g9775L", "g9809", "g9809-VI", "g9809H", "g9809L", "g9831", "g9831H", "g9831L", "g9848",
+        "g9848H", "g9848L", "g9906", "g9906H", "g9906L", "g9968", "g9968H", "g9968L", "g9985", "g9985H", "g9985L", "g9987", "g9987H",
+        "g9987L", "g9988", "g9988-EN-USD", "g9988-TH-USD", "g9988H", "g9988H-EN-USD", "g9988H-TH-USD", "g9988L", "g9988L-EN-USD",
+        "g9988L-TH-USD", "g9991", "g9991H", "g9991L", "g9998H", "g9998b", "g9998bL", "g9999H", "g9999b", "g9999bL", "ktf1999Game_1",
+        "ktf1999Game_3", "ktf1999Game_4", "ktf1999Loading", "ktf1999Lobby", "ktf1999SetupLanguages", "ktf1999SetupLanguages-EN",
+        "ktf1999SetupLanguages-KM", "ktf1999SetupLanguages-TH",
+    ];
+
+    /// <summary>
     /// The real lobby's tiles drawn with the other nine frames patch X1 adds (3.27's <c>TQ</c>, <c>aztec</c>, <c>batmon</c>, <c>bongdanova</c>,
     /// <c>capybara</c>, <c>coquay</c>, <c>hachong</c>, <c>longtu</c>, <c>thoquaduong</c>; Go88 2e78ac011, Hitclub d3deb9999), by tile and frame,
     /// copied by hand from the capture: tools/lobby_art_check.py found each lacking that frame alone on H:\clients\_build\*-1512. No tile uses
@@ -276,6 +316,22 @@ public sealed class GenerationBLobbyTests
             removed -= lines.Count;
         }
 
+        // The three lines whose scene no release of either client has are served with their own tile's; nothing else of the table changes.
+        var fixes = JackpotScenesCorrected.ToDictionary(fix => fix.Game, StringComparer.Ordinal);
+        var corrected = 0;
+        foreach (var line in expected["mucCuocJackpots"]!.AsArray().SelectMany(level => level!.AsArray()))
+        {
+            if (!fixes.TryGetValue((string)line!["gameId"]!, out var fix))
+            {
+                continue;
+            }
+
+            Assert.Equal(fix.Sent, (string?)line["sceneName"]);
+            line["sceneName"] = fix.Served;
+            corrected++;
+        }
+
+        Assert.Equal(9, corrected);
         Assert.True(JsonNode.DeepEquals(expected, lobby["configJackpotsNode"]), lobby["configJackpotsNode"]!.ToJsonString());
         Assert.Equal(["1K", "5K", "10K", "100K"], expected["mucCuoc"]!.AsArray().Select(level => (string)level!));
         // None left out since patch X1. Seen: the lines of the tiles X1 draws are served — Tam Quốc's and Cò Quay Nga's (and Thỏ Ngố's at
@@ -293,6 +349,61 @@ public sealed class GenerationBLobbyTests
         {
             Assert.True(JsonNode.DeepEquals(real["mucCuocJackpots"], lobby["mucCuocJackpots"]));
         }
+    }
+
+    /// <summary>
+    /// Every jackpot line and every tile of a tab opens a scene the clients have. A line opened in the lobby opens its game by the tile, but
+    /// a line opened while the jackpot table is shown inside a game opens its own <c>sceneName</c> (JackpotItem.ts onClickItem :78-108):
+    /// cc.director.loadScene of a name no bundle and no build has leaves the loading overlay up and the name in listSceneLoading, so every
+    /// later tap of that game only says "Đang tải game xin vui lòng chờ" (BaseScene.openSceneGame:486-506, BundleLoader.loadScene:91-94). So
+    /// a line's scene must be its own tile's, and every scene either names must be a key of SCENE_BUNDLE.
+    /// <para>
+    /// The two tiles whose scene no release has — <c>kts_9967</c> (<c>g9967</c>) and <c>chan</c> (<c>ChanScene</c>) — are in no tab of either
+    /// real site, so neither is shown: 9967 is in the profile's gameremove as well, and Chắn's tile is coming soon, which opens a notice and
+    /// no scene (LobbyGameLaunchHandler.ts:112-115). A tile added to a tab would have to have its scene.
+    /// </para>
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Every_jackpot_line_and_every_tile_of_a_tab_opens_a_scene_the_clients_have(string portal, string path, string client)
+    {
+        var lobby = await ConfigLobbyAsync(portal, path);
+        var scenes = lobby["lobbyInfo"]!.AsArray()
+            .ToDictionary(tile => (string)tile!["id"]!, tile => (string?)tile!["sceneName"], StringComparer.Ordinal);
+        var bundle = SceneBundle.ToHashSet(StringComparer.Ordinal);
+
+        var lines = 0;
+        foreach (var line in lobby["configJackpotsNode"]!["mucCuocJackpots"]!.AsArray().SelectMany(level => level!.AsArray()))
+        {
+            var game = (string)line!["gameId"]!;
+            if (line["sceneName"] is not { } scene)
+            {
+                // Its game is opened by the gameIdJackpot alone (onClickItem :110-150): Tài Xỉu, Bầu Cua Mini, the three mini games, Tài Xỉu Live.
+                Assert.Contains(game, (string[])["vgs_100", "ktmn_5998", "vgmn_199", "vgmn_202", "vgmn_206", "qs_txgo-101"]);
+                continue;
+            }
+
+            Assert.True(scenes.TryGetValue(game, out var tile), $"The jackpot line of {game} has no tile in {client}'s lobby.");
+            Assert.Equal(tile, (string)scene!);
+            Assert.Contains((string)scene!, bundle);
+            lines++;
+        }
+
+        var shown = lobby["sortLobby"]!.AsObject()
+            .SelectMany(tab => tab.Value!.AsArray().Select(id => (string)id!))
+            .Where(id => id != "line")
+            .ToHashSet(StringComparer.Ordinal);
+        var tiles = 0;
+        foreach (var (id, scene) in scenes.Where(tile => shown.Contains(tile.Key) && !string.IsNullOrEmpty(tile.Value)))
+        {
+            Assert.True(bundle.Contains(scene!), $"{client}'s tile {id} opens {scene}, which no SCENE_BUNDLE of the two clients has.");
+            tiles++;
+        }
+
+        // The scan saw the whole table and the whole lobby: Hitclub's real site sends Hắc Hồng's and Bát Môn's four lines each, which Go88's
+        // does not, and Go88's sends Thỏ Ngố's three, which Hitclub's does not; both lobbies show 64 tiles with a scene and our six C5 tables.
+        Assert.Equal(client == "go88" ? 90 : 95, lines);
+        Assert.Equal(70, tiles);
     }
 
     /// <summary>

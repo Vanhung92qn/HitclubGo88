@@ -94,6 +94,13 @@ cổng. configName khác ⇒ `configLobby: {}`, không `bannerInfo`.
 6. H vẽ ô mặc định có tên như G từ bản phát hành gói X (`HitclubReleaseDrawsDefaultTile = true`; vá C7b-(c) trong bản build `7800956ec`):
    lật cùng commit đi với lần phát hành đó. Trước đó (`false`), bản H đang chạy để ô thiếu frame trống mà vẫn nhấn được, nên bàn C5 thiếu frame
    bị bỏ (luật 2, bước 3); ô có `urlIconRemote` thì vẽ được dù thiếu frame (321 trước gói client X).
+7. (27/12) **Mỗi dòng bảng hũ mượn `sceneName` của ô game ấy.** Trong sảnh, dòng hũ mở game theo ô, nhưng khi bảng hũ mở **trong một game**
+   thì dòng mở thẳng `sceneName` của chính nó (`T588/JackpotItem.ts:108` → `T070/BaseScene.ts:486`), và tên không có trong `SCENE_BUNDLE`
+   cũng không có trong build thì `BundleLoader.loadScene:91-94` gọi `cc.director.loadScene` hụt ⇒ màn chờ đứng, tên kẹt trong
+   `listSceneLoading` nên lần bấm sau chỉ báo "Đang tải game xin vui lòng chờ". Bản thật của **cả hai** trang gửi sai ba game: `ktf_1999`
+   `DTGameScene_sd` (4 dòng, game đang mở), `kts_9987` `g9994` (2), `kts_9999` `g9999` (3) — không tên nào có `.fire` ở client nào. Bản
+   chụp giữ nguyên văn; sửa khi dựng. Dòng không có `sceneName` thì client mở theo `gameIdJackpot` (`JackpotItem.ts:110-150`), để nguyên.
+   Dòng có `sceneName` mà ô của nó không có scene ⇒ ném lỗi lúc khởi động.
 
 ### 2.3 Kết quả
 
@@ -306,7 +313,10 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   - (gói X) tám ô frame X1 (`The_tiles_patch_x1_draws_are_sent_as_captured`): mỗi ô nguyên văn bản bắt, frame đúng tên, có mặt ở đúng các tab
     của bản thật; bảng hũ phát đủ dòng của chúng (G 11, H 16);
   - sáu tab = bản thật trừ ô bỏ; đầu `allGame` đúng danh sách; ô C5 thêm chỉ ở cuối `live`;
-  - bảng hũ = bản thật trừ dòng của ô bỏ; thứ tự khoá; `mucCuocJackpots` nguyên văn;
+  - bảng hũ = bản thật trừ dòng của ô bỏ, và ba game sửa `sceneName` (luật 7: 9 dòng mỗi client); thứ tự khoá; `mucCuocJackpots` nguyên văn;
+  - (27/12) `Every_jackpot_line_and_every_tile_of_a_tab_opens_a_scene_the_clients_have`: mọi dòng hũ có `sceneName` mang đúng scene của ô
+    mình và là khoá `SCENE_BUNDLE` của cả hai client; mọi ô nằm trong tab cũng vậy. Quét đủ: G 90 dòng / H 95, 70 ô mỗi sảnh. Hai ô có
+    scene không tồn tại (`kts_9967` `g9967`, `chan` `ChanScene`) không nằm trong tab nào nên không hại.
   - một ô Volta mỗi sảnh; configName lạ ⇒ `{}` và không `bannerInfo`;
   - ô `vgcg_9` viết tay cả ô mỗi client (`jackPotType: "SingleLarge"`), bảng hũ đủ 4 mức, mức nào cũng có đúng một dòng của nó;
     `mucCuocJackpots` ngoài cùng của Hitclub cũng có `vgcg_9` ở 4 mức.
@@ -330,6 +340,7 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | `banner_eventjp` trỏ `sbt_1004` | bài banner |
   | Caddy thiếu `/banner/*` | bài cửa của `DeployConsistencyTests` |
   | giữ dòng hũ của ô bỏ | bài bảng hũ |
+  | (27/12) bỏ phép mượn `sceneName` của luật 7 | `Every_jackpot_line…` 4/4 và `The_jackpot_table…` 4/4; 33 bài khác xanh |
   | (17/12) `kts_9710` trả về ô thật trong tệp bắt, sha256 ghim lại | `The_three_tiles…`, 4/4 trường hợp; 41 bài khác xanh |
   | (17/12) `ktf_1999` trả về scene `ktf1999Loading-VI` | `The_three_tiles…`, 4/4 |
   | (17/12) bỏ `urlIconRemote` của 321 | `The_three_tiles…`, 4/4 |
