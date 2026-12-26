@@ -21,6 +21,7 @@ using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
 using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Games.Live.GenerationB;
@@ -290,13 +291,15 @@ internal static class SocketDialects
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
                     ? provider.GetRequiredService<IBatMonRoundStore>()
                     : null,
-                // Xóc Đĩa 2009's road on its tile, the table of 100's (the wire's house game: SimmsJsonHouses; its switch read in the statement).
+                // Xóc Đĩa 2009's tile, the Phoenix room's road (the wire's house game: SimmsJsonHouses; its switch read in the statement).
                 new XocDiaLobbyResults(
                     provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable),
                 // Bầu Cua 2012's row while its jackpot runs; its switch is read with its pool (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1).
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BauCuaFourReelsOptions.GameId).On
                     ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaFourReelsOptions.GameId)
-                    : null))
+                    : null,
+                // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
             .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(
