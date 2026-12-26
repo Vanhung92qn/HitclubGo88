@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Bầu Cua Bonus 3012 có bảng thưởng và mở ở hai cổng; vì sao 2305, 2306 không hiện hình dealer (lead)
+
+- **Bầu Cua Bonus**: chủ chốt "làm bám theo client". Client không có con số nào, chỉ có hình dạng: viên 1 đến 3, hệ số nguyên, và sáng mọi ô server gửi trong một ván
+  (`BauCuaBonusController.ts:371-401`). Chọn bảng hai ô mỗi ván, tỉ lệ trả đúng 97 % (`BauCuaBonusGame.Table`; bảng số ở `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md` mục 2).
+  `4e2e7a481` LIVE Hitclub 00:56, Go88 01:00; mở công tắc 00:57 và 01:01.
+- **Kiểm**: `game-probe` PASS 47 ở hai cổng; bảy ván đầu của Hitclub và ván đầu của Go88 đều sáng hai ô và quyết toán, 34 giây một ván; gamehost không có Error. **Chưa** chạy trên
+  client thật: chat 28 làm việc đó đầu tiên, rồi khách ảo, chat ảo, trang chỉnh cầu có ô Bonus, ảnh luật.
+- **Hình dealer**: tám bàn C5 (320–324, 327, 328, 435) đang chạy hình ở hai cổng (đo 00:50, thời gian phát tăng đều). Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 thì không nhúng được:
+  trang phát của HITCLUB trả `X-Frame-Options: SAMEORIGIN` và `frame-ancestors` chỉ có tên miền của họ (kiểm 00:52, bên Sunwin kiểm lại 00:53). Mở ở cửa sổ riêng thì được, nhưng địa
+  chỉ cuối mang token của tài khoản HITCLUB: chờ chủ quyết.
+- **Vì sao một chat làm game lâu** (đo từ nhật ký 11 chat làm game 16–18/12, cộng 93 giờ): 51 % là chạy và chờ build, test (390 lần build, 795 lần test); 29 % đọc client và viết mã;
+  11 % chờ lead. Tám chat 26/12, sau khi sửa máy và cách làm: build, test và chờ còn 36 %.
+- **Phiếu mới**: 27 (Lô Đề truyền thống 302) và 28 (Bầu Cua Bonus); chủ chốt mỗi game một chat, việc nhỏ lead tự làm.
+- **Cạm bẫy**: ngay sau deploy Go88, `game-status` quá giờ vài lần (đối soát lúc khởi động đọc đĩa nhiều, cùng lúc một container Playwright theo lịch 01:00 của bên luồng live ăn
+  hơn hai nhân). `game-probe` tự thử lại và đạt; quá giờ lúc này chưa phải là lỗi.
+
 ## 2026-12-26 — Mở Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 ở hai cổng (lead)
 
 - **Việc**: nguồn HITCLUB có ván lại từ 21:59 (bên Sunwin khôi phục theo lời chủ), nên mở công tắc: 2305 lúc 22:45, 2306 lúc 22:47. Đây là lần đầu hai bàn chạy ván thật.
