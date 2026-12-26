@@ -3091,9 +3091,18 @@ Trang admin **"Mùa & link sảnh"** (nhóm "Quản lý"). Không build client, 
 
 ### Quỹ nhiệm vụ đời B (phiếu C, C3b, V775 — `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §4.8)
 
-Thưởng nhiệm vụ của Hitclub/Go88 trả từ **quỹ khuyến mãi** (tài khoản loại 50 `PromoBudget`, không âm). Quỹ chỉ đầy/vơi bằng lệnh dưới
-(trang admin: phiếu sau, gọi cùng store). Nguồn: `coin_issuance` (xu ảo phát hành, như giftcode). Quỹ ít hơn thưởng ⇒ người chơi bấm
-"Nhận" thấy "Quỹ nhiệm vụ tạm hết, vui lòng quay lại sau", nhiệm vụ giữ "Hoàn thành", nhận được sau khi nạp quỹ. Số nạp đầu do chủ dự án chọn.
+Thưởng nhiệm vụ của Hitclub/Go88 trả từ **quỹ khuyến mãi** (tài khoản loại 50 `PromoBudget`, không âm). Nguồn: `coin_issuance` (xu ảo phát
+hành, như giftcode). Quỹ ít hơn thưởng ⇒ người chơi bấm "Nhận" thấy "Quỹ nhiệm vụ tạm hết, vui lòng quay lại sau", nhiệm vụ giữ "Hoàn thành",
+nhận được sau khi nạp quỹ.
+
+**Cách thường: trang admin "Quỹ khuyến mãi"** (nhóm "Quản lý", V842). Xem quỹ đang có, xu đã trả cho nhiệm vụ (tổng và hôm nay), số lệnh đang
+chờ; nạp (+) hoặc rút (−) kèm ghi chú; lịch sử nạp/rút kèm lý do nếu bị từ chối. Không build client, không deploy.
+- **Trang chỉ ghi lệnh, worker chuyển xu** (như trang Cộng/trừ tiền): bấm xong trang hỏi lại lệnh tới khi worker trả lời, thường dưới một giây.
+  Worker chết thì lệnh nằm chờ và lượt quét sau chuyển, **đúng một lần** (cùng khoá).
+- Bấm hai lần hay trình duyệt gửi lại: **cùng một lệnh**, xu chuyển một lần. Số lớn hỏi lại mã TOTP trước khi ghi.
+- Rút quá số quỹ đang có ⇒ lệnh bị từ chối, **không bút toán nào**; dòng lịch sử ghi rõ lý do.
+
+**Cách khẩn (vẫn dùng được, cùng một bảng và cùng một đường tiền):** lệnh worker.
 
 ```bash
 # + nạp vào quỹ, − rút ra (không quá số quỹ đang có). --key: người chạy tự đặt, mỗi lần nạp một khoá mới (4–64 ký tự A-Z a-z 0-9 . _ : -).
@@ -3105,7 +3114,8 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll promo-budget-fund <số
 - Mã thoát: **3** = từ chối (rút quá số quỹ, hoặc quỹ sau nạp vượt 2^53−1), không đổi gì · **4** = sai tham số / không tới được DB, không ghi gì ·
   **5** = khoá này đã dùng cho một lệnh khác (số tiền, `--by` hay ghi chú khác), không đổi gì — xem lệnh cũ trước, đừng "chữa" bằng khoá mới ·
   **6** = không rõ đã xong chưa ⇒ chạy lại **đúng lệnh, đúng khoá** (lệnh đã xong chạy lại chỉ in lại kết quả cũ, không nạp hai lần).
-- `--by` thành `worker:<tên>` (3–32 ký tự a-z 0-9 _). Lịch sử: `lobby.promo_budget_move` (khoá, số tiền, người, ghi chú, trạng thái, số dư sau).
+- `--by` thành `worker:<tên>` (3–32 ký tự a-z 0-9 _); lệnh của trang admin ghi `admin:<tên đăng nhập>`. Lịch sử chung một bảng
+  `lobby.promo_budget_move` (khoá, số tiền, người, ghi chú, trạng thái, số dư sau), hiện cả trên trang.
 - Đối soát: `PromoBudgetMovedAsItsMoveSays`, `PromoBudgetMovesOnlyByQuestsAndMoves`, `QuestRewardPaidAsItsClaimSays`.
 - Danh mục nhiệm vụ (`lobby.quest`, V775; 8 dòng đầu D1–D5, N1–N3) sửa ở **trang admin "Nhiệm vụ"** (nhóm "Quản lý", V841): thêm, sửa đích /
   thưởng / chữ / game, tắt–bật, đổi thứ tự, xoá; dưới cùng là bảng "Ai đã nhận". Không build client, không deploy — người chơi thấy danh mục
