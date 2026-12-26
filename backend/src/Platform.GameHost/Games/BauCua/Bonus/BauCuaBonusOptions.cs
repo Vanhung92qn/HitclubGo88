@@ -14,7 +14,7 @@ internal static class BauCuaBonusOptions
     /// <summary>Game 3012: its rounds' game_id, and the key its own parts are registered under (<see cref="BauCuaHosting"/>).</summary>
     public const short GameId = BauCuaBonusGame.GameId;
 
-    /// <summary>Its virtual table's switches (<see cref="BauCuaBotOptions"/>): a section of its own. Nothing of it is shown (the lead: off).</summary>
+    /// <summary>Its virtual table's switches (<see cref="BauCuaBotOptions"/>): a section of its own (the owner's ticket of 2026-12-27).</summary>
     public const string BotsSection = "BauCua:Bonus:Bots";
 
     public const long MinimumStake = 1_000;

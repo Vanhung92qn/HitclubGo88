@@ -329,6 +329,7 @@ public sealed partial class DeployConsistencyTests
         var portal = ReadLines("deploy/compose.portal.yml");
         Assert.Contains("XocDia__SevenGates__Bots__Enabled: \"true\"", portal);
         Assert.Contains("BauCua__FourReels__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("BauCua__Bonus__Bots__Enabled: \"true\"", portal);
         Assert.Contains("BatMon__Bots__Enabled: \"true\"", portal);
         Assert.Contains("Aviator__Classic__Bots__Enabled: \"true\"", portal);
         Assert.Contains("TaiXiu__LiveBigSmall__Bots__Enabled: \"true\"", portal);

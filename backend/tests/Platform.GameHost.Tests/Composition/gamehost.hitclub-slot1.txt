@@ -134,7 +134,7 @@ Platform.GameHost.Games.BauCua.BauCuaVirtualTable [key 3012] #0: Singleton facto
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusBetCommand #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusBetCommand
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusChatCommand #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusChatCommand
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusCommands #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusCommands
-Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator
+Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator #0: Singleton factory Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusHosting -> Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusPlayersCommand #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusPlayersCommand
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusRebetCommand #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusRebetCommand
 Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusSubscribeCommand #0: Singleton type Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusSubscribeCommand

@@ -180,9 +180,9 @@ public sealed partial class SocketGatewayTests
     /// A generation-B host whose Bầu Cua Bonus plays on the tests' schedule and bonus table — its options and its store in place of the host's
     /// own (the last registration is the one resolved) — its switch opened, and its clock moved ahead so its driver never waits on it.
     /// </summary>
-    private async Task<GameHostOverDatabase> BonusHostAsync()
+    private async Task<GameHostOverDatabase> BonusHostAsync(IReadOnlyDictionary<string, string>? settings = null)
     {
-        var host = await GenerationBHostAsync(services: services =>
+        var host = await GenerationBHostAsync(settings: settings, services: services =>
         {
             services.AddKeyedSingleton(BauCuaBonusOptions.GameId, QuickBonusRounds);
             services.AddKeyedSingleton<IBauCuaRoundStore>(BauCuaBonusOptions.GameId, (provider, _) => new BauCuaRoundStore(
