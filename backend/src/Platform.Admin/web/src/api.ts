@@ -725,6 +725,53 @@ export const deleteLobbyBanner = (id: number): Promise<Result<{ id: number }>> =
 export const setLobbySupport = (chatUrl: string, vipChatUrl: string): Promise<Result<{ id: number }>> =>
   postNotify('/api/admin/lobby/support', { chatUrl, vipChatUrl })
 
+/** How the lobby is dressed and where its support menu leads ("Mùa & link sảnh", V830); a link is null while unset. */
+export interface LobbyLook {
+  /** The client's own number, 0..7: 0 none, 1 Euro, 2 New Year, 3 Noel, 4 World Cup, 5 30/4, 6 Mid-Autumn, 7 Halloween. */
+  season: number
+  seasonBy: string | null
+  seasonAt: string | null
+  liveChatUrl: string | null
+  /** The hotline popup's numbers, separated by commas. */
+  hotlines: string | null
+  telegramUrl: string | null
+  facebookUrl: string | null
+  linksBy: string | null
+  linksAt: string | null
+}
+
+/** portal: whose client the page shows the pictures of (public/season/<portal>). */
+export interface LobbyLookBoard {
+  portal: string
+  mostHotlines: number
+  look: LobbyLook
+}
+
+export async function getLobbyLook(): Promise<Result<LobbyLookBoard>> {
+  const res = await fetch('/api/admin/lobby/look', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LobbyLookBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The four links as typed; "" unsets one. */
+export interface LobbyLinks {
+  liveChatUrl: string
+  hotlines: string
+  telegramUrl: string
+  facebookUrl: string
+}
+
+async function postLobbyLook(path: string, body: unknown): Promise<Result<null>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export const setLobbySeason = (season: number): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/season', { season })
+export const setLobbyLinks = (links: LobbyLinks): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/links', links)
+
 export interface AdminGame {
   id: number
   open: boolean

@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Mùa của sảnh và các link hỗ trợ đặt trong admin, không build lại client (lead, V830)
+
+- **Việc**: chủ hỏi vì sao không đổi được mùa trong admin và nút "Cộng đồng" không chạy. Mùa trước giờ là hằng số trong mã (Noel); link thì chưa hề gửi. Giờ trang admin
+  "Mùa & link sảnh" đặt được: tám mùa của client, link live chat, Telegram, Facebook, và tối đa năm số hotline. Mỗi cổng đặt riêng; người chơi thấy khi tải lại trang.
+- **Mã**: bảng một dòng `game.lobby_look` (V830; runtime chỉ đọc, admin ghi qua hai hàm), `Lobby/LobbyLookStore.cs`, `SimmsJson/SimmsJsonProfiles.cs` (profile dựng lại khi cấu hình
+  đổi, đọc lại sau 5 giây), `AdminLobbyLookEndpoints.cs`, `web/src/LobbyLook.tsx`. Ảnh tám mùa trên trang là ảnh chụp sảnh thật của từng cổng.
+- **Kiểm**: `e2e/genb-lobby-look.mjs` (pha `lobby-look`) chạy trên client đang phát hành của cả hai cổng: bấm "Bật" từng mùa rồi tải lại client thì sảnh đổi đúng mùa đó;
+  link không phải `https` bị từ chối; bốn nút mở đúng link đã lưu.
+- **Cạm bẫy**: link chứa `[SESSION]` thì client thay bằng mã phiên của người chơi, tức trao phiên đăng nhập cho bên giữ link: trang và `CHECK` của bảng đều từ chối. Mùa EURO gần như không có
+  hình. Chưa đặt link live chat thì nút đó mở lại trang game (hành vi gốc của client).
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
@@ -12,6 +23,8 @@ Mục mới nhất ở trên cùng.
 - **Cài đặt bot**: V845 thêm dòng 2303 (80 khách, 300 câu một giờ), chép từ bản đang đứng; chiếm khoảng 0,0065 kho tên. Công tắc `LoDe__Md5__Bots__Enabled`.
 - **Cạm bẫy**: client đếm chữ số và âm tiết giống số ("bay", "to"), từ 7 trở lên thì ẩn dòng và chặn người viết 10 phút; câu của khách ảo giữ tối đa 4 chữ số. Plugin
   `numberGameChatPlugin` dùng chung với Number Game (609): server chỉ nhận 1311 của người đang mở trang 2303.
+- **LIVE** (lead): `1f74e7e85`, Hitclub 01:51, Go88 01:55, `game-probe` PASS 47 ở hai cổng; khách ảo đã nói trong bàn. Lúc hai bản gamehost chồng nhau, bản cũ ghi một dòng lỗi vì chưa có khách
+  2303 trong mã của nó; bản cũ dừng thì hết.
 
 ## 2026-12-27 — Bầu Cua Bonus 3012 có bảng thưởng và mở ở hai cổng; vì sao 2305, 2306 không hiện hình dealer (lead)
 

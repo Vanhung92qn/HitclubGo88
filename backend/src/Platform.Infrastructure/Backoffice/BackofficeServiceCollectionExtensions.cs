@@ -29,6 +29,8 @@ public static class BackofficeServiceCollectionExtensions
             Platform.Infrastructure.Lobby.LobbyTickerLines.DomainOf(configuration[Platform.Infrastructure.Hosting.PublicOrigin.ConfigurationKey])));
         // The lobby's banners and customer-care links ("Banner & CSKH", V530, V531).
         services.AddSingleton<LobbyBannerAdmin>();
+        // The lobby's season and the links of its support menu ("Mùa & link sảnh", V830).
+        services.AddSingleton<LobbyLookAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();
         // Each game's own back-office services (its set result, board, levers…) are its admin block's (Platform.Admin, IAdminModule;

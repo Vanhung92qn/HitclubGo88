@@ -230,7 +230,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 | `cfWeb` có `isEnabled`, hoặc KHÔNG có `cfWeb` (mặc định bật, GCM:169-174) | GCM:808; PDK:221; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ. Client vá gỡ tệp wasm này (lead cổng 12/12) ⇒ `getSignedInUser` không tồn tại: đăng ký ném `ReferenceError`, không gửi gì. Profile 2.1 gửi `cfWeb` tắt cả bốn ô |
 | `splitCf` | GCM:743-753 | profile tự sửa theo hệ máy |
 | `newBrand.*` | GCM:786; PDN:502-514 | trỏ người chơi sang tên miền của thương hiệu khác |
-| `facebook_url`, `botTelgramURL`, `support_telegram_url`, `messenger_url`, `live_chat_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba |
+| `botTelgramURL`, `messenger_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba. `live_chat_url`, `hotlines`, `support_telegram_url`, `facebook_url` chỉ gửi khi admin đặt (V830, `../THIET-KE-SANH-DOI-B.md` mục 1) |
 
 **Profile của bước 2.1** (plan 2.1 + 2.2 của làn Phương ngữ, lead cổng duyệt 13/12; quyết định của chủ: `../KE-HOACH-HITCLUB-GO88.md`
 mục 2.1):

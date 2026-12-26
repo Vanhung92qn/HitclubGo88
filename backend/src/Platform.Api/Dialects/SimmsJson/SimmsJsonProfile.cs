@@ -4,6 +4,7 @@ using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -25,7 +26,9 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>gameremove</c>, <c>gameStatusConfig</c> (its lists alone) and <c>bannerInfo</c> as the real sites send them; and <c>comingsoon</c>,
 /// <c>"logdevice"</c> alone, which turns the client's device log off (below); and <c>warningPhishing</c>, active false (the owner, 17/12); and
 /// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
-/// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels; and (27/12) the
+/// season of <c>themeConfig</c> is the admin's, and so are four links, each sent while it is set (V830: <c>live_chat_url</c>,
+/// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -36,11 +39,15 @@ internal static class SimmsJsonProfile
     /// <summary>The client's <c>configName</c>s (Go88's and Hitclub's) and their <c>demo</c> overlays, on every generation-B portal alike.</summary>
     public static readonly IReadOnlyList<string> Paths = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
 
-    /// <summary>The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM: built once for each of <see cref="Paths"/>, as the API starts.</summary>
-    public static byte[] Build(PublicOrigin origin, string configPath)
+    /// <summary>
+    /// The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM, for the lobby's look the admin set: built for each of
+    /// <see cref="Paths"/>, and again when the look changes (<see cref="SimmsJsonProfiles"/>).
+    /// </summary>
+    public static byte[] Build(PublicOrigin origin, string configPath, LobbyLook look)
     {
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(configPath);
+        ArgumentNullException.ThrowIfNull(look);
         var profile = new JsonObject
         {
             ["user"] = new JsonObject
@@ -151,10 +158,10 @@ internal static class SimmsJsonProfile
             ["configLobby"] = SimmsJsonLobby.ConfigLobbyOf(configPath),
             // The jackpot labels of the lobby's tiles: the clients' own table with Bát Môn's in it (SimmsJsonLobby.JackpotConfig).
             ["jackpotConfig"] = SimmsJsonLobby.JackpotConfig(),
-            // The lobby's season, as both real sites send it (docs/cong/THIET-KE-SANH-DOI-B.md §1): the client merges it over its own
-            // DEFAULT (RMCThemeConfig.ts:13-19) and dresses the lobby, the header and its music for it (LobbyViewController.ts initTheme,
-            // HeaderUi.ts, MusicPlayer.ts:175-180, whose BGM_Noel_Hitclub both releases pack in resources).
-            ["themeConfig"] = new JsonObject { ["themeType"] = Season },
+            // The lobby's season (docs/cong/THIET-KE-SANH-DOI-B.md §1), the admin's (V830): the client merges it over its own DEFAULT
+            // (RMCThemeConfig.ts:13-19) and dresses the lobby, the header and its music for it (LobbyViewController.ts initTheme,
+            // HeaderUi.ts, MusicPlayer.ts:175-195; each season's music is packed in both releases, but Euro's).
+            ["themeConfig"] = new JsonObject { ["themeType"] = look.Season },
             // The real sites' list, verbatim: the tiles they hide from every tab (LobbyViewController.ts initTabConfigs, Hitclub :596-603),
             // the jackpot table's lines (JackpotContent.ts:23) and banners (BannerController.ts:136-140) of those games. Their house Live
             // tables (vgmn_111…, vgmn_888, vgmn_889) are among them: the front of allGame is then the real one.
@@ -219,14 +226,22 @@ internal static class SimmsJsonProfile
             profile["bannerInfo"] = SimmsJsonBanner.InfoOf(client);
         }
 
+        // The support menu's links, the admin's (V830), each sent while it is set (T606/GameConfigManager.ts, Go88 :867-918, Hitclub :882-932):
+        // left out, the client keeps "" and hides or disables the button. Messenger's and Viber's keys are not sent: their icons are off in
+        // both lobbies' prefab (NewLobby.prefab, boderHoTro/IconMessenger and iconViber), so no player could press them.
+        foreach (var (key, link) in new[]
+                 {
+                     ("live_chat_url", look.LiveChat), ("hotlines", look.Hotlines), ("support_telegram_url", look.Telegram), ("facebook_url", look.Facebook),
+                 })
+        {
+            if (link is not null)
+            {
+                profile[key] = link;
+            }
+        }
+
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
-
-    /// <summary>
-    /// The lobby's season (RMCThemeConfig.ts ThemeType): 3, NOEL, as both real sites send it (16/12). It follows the real sites' season and
-    /// changes by a commit, as they change theirs (0 DEFAULT, 2 HAPPY_NEW_YEAR, 4 WORLD_CUP…): nothing here reads a date.
-    /// </summary>
-    private const int Season = 3;
 
     /// <summary>The brand code of both clients' G0 group (BRAND_CODE.BC102, T117/GbBrandChecker.ts:2).</summary>
     private const string BrandCode = "bc114102";

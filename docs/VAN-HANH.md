@@ -3081,6 +3081,14 @@ Trang admin **"Banner & CSKH"** (nhóm "Quản lý"). Không build client, khôn
   - kỳ vọng `200`, `cache-control: no-cache`, `etag: "<sha256>"`;
   - không còn banner nào hiện ⇒ ETag `"placeholder-…"`.
 
+### Mùa và link hỗ trợ của sảnh đời B (V830, 2026-12-27 — `docs/cong/THIET-KE-SANH-DOI-B.md` §1)
+
+Trang admin **"Mùa & link sảnh"** (nhóm "Quản lý"). Không build client, không deploy, không lệnh worker. Mỗi cổng đặt riêng.
+
+- **Mùa**: bấm "Bật" ở một trong tám mùa. Ảnh trên trang là ảnh chụp sảnh thật của cổng đó.
+- **Link**: live chat, Telegram, Facebook (phải bắt đầu bằng `https://`); hotline mỗi dòng một số, nhiều nhất 5 số. Để trống là gỡ.
+- Api đọc lại sau 5 giây; người chơi thấy khi tải lại trang game. DB lỗi thì Api giữ bản đọc cuối.
+
 ### Quỹ nhiệm vụ đời B (phiếu C, C3b, V775 — `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §4.8)
 
 Thưởng nhiệm vụ của Hitclub/Go88 trả từ **quỹ khuyến mãi** (tài khoản loại 50 `PromoBudget`, không âm). Quỹ chỉ đầy/vơi bằng lệnh dưới

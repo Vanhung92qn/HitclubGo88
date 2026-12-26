@@ -4,7 +4,7 @@ Ngày: 2026-12-17 · Trạng thái: HIỆN HÀNH — sảnh mà hồ sơ đời 
 (`themeConfig`), ô và tab (`configLobby`), `gameremove`, `gameStatusConfig`, banner (`bannerInfo`) và ảnh tự phục vụ; luật chọn ô và
 bằng chứng kiểm ảnh. Trước tệp này sảnh là bản đóng gói của client cộng ô C5 (`THIET-KE-C5-DOI-B.md` §2.11).
 
-Mục lục: 1. Chủ đề mùa · 2. Sảnh · 3. Banner và ảnh từ xa · 4. Test và đột biến · 5. Còn để lại
+Mục lục: 1. Chủ đề mùa và link hỗ trợ · 2. Sảnh · 3. Banner và ảnh từ xa · 4. Test và đột biến · 5. Còn để lại
 
 Viết tắt: G = client Go88 `6c6370ff7`, H = client Hitclub `7c84fc633` (hai bản đang phát hành, NHAT-KY 17/12); dòng dẫn là của
 `assets/scripts/` ở commit đó. LVC = `T589/LobbyViewController.ts`, GCM = `T606/GameConfigManager.ts`. Bản build kiểm ảnh: bản build của
@@ -13,13 +13,22 @@ hai commit đó (`C:\Hitclubgo88\Client\_build\go88-1512`, `C:\Hitclubgo88\Clien
 Nguồn bản thật: profile mà trang thật Go88 và Hitclub gửi ngày 16/12 (Go88 17:52Z, Hitclub 17:54Z), lead đọc bằng trình duyệt, chưa đăng
 nhập (NHAT-KY 17/12, mục "Sảnh khác bản thật"). Không tạo tài khoản, không đăng nhập ở trang thật.
 
-## 1. Chủ đề mùa (`themeConfig`)
+## 1. Chủ đề mùa (`themeConfig`) và link hỗ trợ
 
 - Hai trang thật gửi `themeConfig: {themeType: 3}`. Client trộn khoá đó lên mặc định của nó (`T607/RMCThemeConfig.ts:13-19`); 3 là `NOEL`
   (:7). Sảnh, thanh đầu và nhạc đổi theo mùa: `T606/MusicPlayer.ts:175-180` (cả hai) phát `Sounds/lobby/BGM_Noel_Hitclub`. Tệp nhạc đó có
   trong bundle `resources` của cả hai bản build.
-- Server: hằng `SimmsJsonProfile.Season = 3`. Mùa theo trang thật, đổi bằng một commit khi họ đổi (0 DEFAULT, 2 HAPPY_NEW_YEAR,
-  4 WORLD_CUP…). Không đọc ngày, không tự đổi theo lịch.
+- **Admin đặt** (V830, 27/12; chủ yêu cầu 26/12), trang "Mùa & link sảnh": bảng một dòng `game.lobby_look`, mặc định 3 (Noel). Tám số của client:
+  0 mặc định · 1 EURO · 2 Năm mới · 3 Noel · 4 World Cup · 5 lễ 30/4 · 6 Trung thu · 7 Halloween (`T607/RMCThemeConfig.ts:3-12`, hai client như nhau).
+  Nhạc riêng có ở 2–7. Trang trí có ở 2–7; EURO chỉ đổi viền avatar ở H, không đổi gì ở G. Không đọc ngày, không tự đổi theo lịch.
+- **Link hỗ trợ**, cùng bảng, cùng trang: `live_chat_url`, `hotlines` (1–5 số ngăn bằng dấu phẩy), `support_telegram_url`, `facebook_url`. Link chưa đặt thì
+  profile không gửi khoá. Nút ở sảnh: menu ⚙ có live chat, hotline, và "Cộng đồng" mở khung Telegram, Facebook; chưa đặt thì hotline mờ, hai nút kia
+  ẩn, live chat mở lại trang game (LVC:1444-1502). `messenger_url` và `viber` không gửi: hai nút đó tắt sẵn trong prefab.
+- 🔴 Link không được chứa `[SESSION]`: `onClickLiveChat` thay chỗ đó bằng mã phiên của người chơi (LVC:1499-1500 ở H), tức trao phiên đăng nhập cho bên giữ
+  link. Trang admin và `CHECK` của bảng đều từ chối.
+- Server: `LobbyLookStore` đọc bảng, `SimmsJsonProfiles` dựng lại profile khi cấu hình đổi (đọc lại sau 5 giây; đọc hỏng thì giữ bản đọc cuối). Client đọc
+  profile một lần lúc tải trang, nên người chơi thấy ở lần tải sau.
+- Kiểm trên client thật và chụp ảnh tám mùa cho trang admin: `e2e/genb-lobby-look.mjs` (pha `lobby-look` của `genb-local.mjs`).
 - `isShowSkinNoel` không gửi: H không đọc khoá đó, G chỉ khai báo.
 
 ## 2. Sảnh (`configLobby`)

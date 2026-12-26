@@ -8,6 +8,7 @@ using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -78,8 +79,9 @@ internal static partial class SimmsJsonRest
         ArgumentNullException.ThrowIfNull(builder);
 
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
-        builder.Services.AddSingleton(new SimmsJsonSite(
-            origin, SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path), StringComparer.Ordinal)));
+        builder.Services.AddSingleton(new SimmsJsonSite(origin));
+        builder.Services.AddSingleton<LobbyLookStore>();
+        builder.Services.AddSingleton<SimmsJsonProfiles>();
         builder.Services.AddPlatformIdentity(builder.Configuration);
         builder.Services.AddSingleton<SignupLimiter>();
         builder.Services.AddSingleton<ICaptchaRandom, SecureCaptchaRandom>();
@@ -122,14 +124,14 @@ internal static partial class SimmsJsonRest
 
         // The rate limiter that applies its policies is the API's frame's (ApiFrameModule): a block's map adds endpoints only.
         var site = app.Services.GetRequiredService<SimmsJsonSite>();
+        var profiles = app.Services.GetRequiredService<SimmsJsonProfiles>();
         var identity = app.Services.GetRequiredService<IIdentityService>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SimmsJsonRest).FullName!);
 
         foreach (var path in SimmsJsonProfile.Paths)
         {
             // GET with ?key=<now> (ignored); the demo overlay reads <path>demo the same way.
-            var profile = site.Profiles[path];
-            app.MapGet(path, (HttpContext http) => WriteProfileAsync(http, profile));
+            app.MapGet(path, (HttpContext http) => WriteProfileAsync(http, profiles, path));
         }
 
         app.MapPost(AuthPath, (HttpContext http) => ReplyAsync(http, logger, IssueCaptchaAsync(http, site, http.RequestAborted)))
@@ -433,13 +435,14 @@ internal static partial class SimmsJsonRest
         }
     }
 
-    private static Task WriteProfileAsync(HttpContext http, byte[] profile)
+    private static async Task WriteProfileAsync(HttpContext http, SimmsJsonProfiles profiles, string path)
     {
+        var profile = await profiles.ReadAsync(path, http.RequestAborted);
         var response = http.Response;
         response.StatusCode = StatusCodes.Status200OK;
         response.ContentType = "application/json; charset=utf-8";
         response.Headers.CacheControl = "no-store";
-        return response.Body.WriteAsync(profile, http.RequestAborted).AsTask();
+        await response.Body.WriteAsync(profile, http.RequestAborted);
     }
 
     private static Task WriteAsync(HttpContext http, object reply, CancellationToken ct, int status = StatusCodes.Status200OK)
@@ -458,8 +461,8 @@ internal static partial class SimmsJsonRest
     }
 }
 
-/// <summary>The portal's origin, for the CSRF check, and its profile at each configName, built once (one lobby per client since C7b).</summary>
-internal sealed record SimmsJsonSite(PublicOrigin Origin, IReadOnlyDictionary<string, byte[]> Profiles)
+/// <summary>The portal's origin, for the CSRF check; its profiles: <see cref="SimmsJsonProfiles"/>.</summary>
+internal sealed record SimmsJsonSite(PublicOrigin Origin)
 {
     /// <summary>A request whose <c>Origin</c> is present and not the portal's: a browser always sends it on a cross-site POST.</summary>
     public bool IsForeign(HttpContext http) =>

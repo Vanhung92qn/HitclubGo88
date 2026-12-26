@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Platform.Api.Dialects.SimmsJson;
 using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Tests.Dialects;
 
@@ -490,7 +491,7 @@ public sealed class GenerationBLobbyTests
             Assert.Null(SimmsJsonLobby.ClientOf(configPath));
         }
 
-        var profile = JsonNode.Parse(SimmsJsonProfile.Build(PublicOrigin.Parse(ApiHost.Origin), "/swebv363.json"))!;
+        var profile = JsonNode.Parse(SimmsJsonProfile.Build(PublicOrigin.Parse(ApiHost.Origin), "/swebv363.json", LobbyLook.Default))!;
         Assert.Equal("{}", profile["configLobby"]!.ToJsonString());
         Assert.Null(profile["bannerInfo"]);
         string[] configNames = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];

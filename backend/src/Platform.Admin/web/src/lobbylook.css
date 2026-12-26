@@ -1,0 +1,85 @@
+/* "Mùa & link sảnh" (LobbyLook.tsx; V830) — the system's own surfaces in all three themes; the page's colour is its pictures', the portal's
+   own lobby in each season. A bundled stylesheet: the admin CSP has no 'unsafe-inline'. Classes all ll-prefixed: the SPA's CSS is global. */
+
+.ll { display: flex; flex-direction: column; gap: 1rem; padding-bottom: 2.5rem; }
+.ll-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.ll-hint { margin: 0; color: var(--text-muted); font-size: .84rem; line-height: 1.55; }
+.ll-meta { margin: 0; font-size: .78rem; color: var(--text-muted); }
+
+/* ---------- the lobby as it is dressed now ---------- */
+.ll-hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); align-items: center; gap: 1rem 2rem;
+  padding: clamp(1.1rem, 3vw, 1.8rem); border-radius: var(--radius-lg); border: 1px solid var(--border-soft); box-shadow: var(--shadow-2);
+  background: radial-gradient(34rem 20rem at 100% 0%, rgba(var(--accent-rgb), .18), transparent 70%), var(--surface);
+}
+.ll-hero h1 { margin: .2rem 0 .45rem; font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 850; letter-spacing: -.02em; }
+.ll-now { position: relative; margin: 0; overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-2); animation: ll-in .6s var(--expo) both; }
+.ll-now img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--surface-2); }
+.ll-now figcaption { position: absolute; left: .6rem; bottom: .6rem; display: flex; align-items: center; gap: .4rem; padding: .3rem .75rem; border-radius: var(--pill);
+  font-size: .82rem; color: #fff; background: rgba(8, 10, 18, .72); }
+.ll-now i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--success); animation: ll-beat 2s ease-in-out infinite; }
+
+/* ---------- cards ---------- */
+.ll-card { display: flex; flex-direction: column; gap: .9rem; min-width: 0; padding: clamp(1rem, 3vw, 1.35rem);
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
+.ll-card h2 { margin: 0; font-size: 1.06rem; font-weight: 800; letter-spacing: -.01em; }
+
+/* ---------- the seasons ---------- */
+.ll-seasons { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .9rem; }
+.ll-season { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--border-soft); background: var(--surface-2);
+  transition: transform .3s var(--expo), border-color .25s, box-shadow .3s; }
+.ll-season.on { border-color: var(--success); box-shadow: 0 0 0 1px var(--success); }
+.ll-season img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--border-soft); }
+.ll-season-body { display: flex; flex-direction: column; gap: .15rem; flex: 1; padding: .7rem .8rem .2rem; }
+.ll-season-body strong { font-size: .95rem; }
+.ll-season-body span { font-size: .8rem; line-height: 1.45; color: var(--text-muted); }
+.ll-season .ll-button, .ll-on { margin: .6rem .8rem .8rem; }
+.ll-on { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; font-size: .88rem; font-weight: 750; color: var(--success);
+  border-radius: var(--radius-sm); background: rgba(var(--success-rgb), .12); }
+.ll-on .ic { width: 1.05rem; height: 1.05rem; }
+@media (hover: hover) {
+  .ll-season:not(.on):hover { transform: translateY(-3px); border-color: rgba(var(--accent-rgb), .45); box-shadow: var(--shadow-2); }
+}
+
+/* ---------- the links ---------- */
+.ll-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.25rem; }
+.ll-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.ll-field label { font-size: .88rem; font-weight: 700; }
+.ll-field input, .ll-field textarea { width: 100%; min-width: 0; min-height: 46px; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font: inherit; font-size: 16px; color: var(--text); background: var(--bg); transition: border-color .2s, box-shadow .2s; }
+.ll-field textarea { resize: vertical; line-height: 1.5; }
+.ll-field input:focus, .ll-field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+.ll-input { display: flex; gap: .5rem; min-width: 0; }
+.ll-save { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+
+/* ---------- buttons ---------- */
+.ll-button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: background-color .18s, border-color .18s, color .18s; }
+.ll-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.ll-button:disabled { opacity: .5; cursor: not-allowed; }
+.ll-primary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: .6rem 1.4rem; border: 0; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), .82)); color: var(--accent-contrast); font: inherit; font-weight: 750; cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(var(--accent-rgb), .8); transition: filter .2s, transform .2s var(--expo); }
+.ll-primary .ic { width: 1.05rem; height: 1.05rem; }
+.ll-primary:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+.ll-primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.ll-spin { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: ll-spin .7s linear infinite; }
+
+.ll-toast { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 60; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem;
+  border-radius: var(--radius); font-size: .88rem; font-weight: 650; background: var(--surface); border: 1px solid var(--border-soft); box-shadow: var(--shadow-2);
+  animation: ll-in .35s var(--expo) both; }
+.ll-toast.ok { border-color: rgba(var(--success-rgb), .5); color: var(--success); }
+.ll-toast.fail { border-color: rgba(var(--danger-rgb), .5); color: var(--danger); }
+
+@keyframes ll-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ll-spin { to { transform: rotate(360deg); } }
+@keyframes ll-beat { 50% { opacity: .35; } }
+
+@media (max-width: 760px) {
+  .ll-hero, .ll-form { grid-template-columns: minmax(0, 1fr); }
+  .ll-seasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ll *, .ll *::before, .ll *::after { animation: none !important; transition: none !important; }
+}

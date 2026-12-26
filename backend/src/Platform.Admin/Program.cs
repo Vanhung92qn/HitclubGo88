@@ -70,6 +70,7 @@ app.MapAdminMoneyRequestEndpoints();
 app.MapAdminGiftcodeEndpoints();
 app.MapAdminNewsMailEndpoints();
 app.MapAdminLobbyBannerEndpoints();
+app.MapAdminLobbyLookEndpoints();
 app.MapAdminGameEndpoints();
 app.MapModules(games);
 app.MapAdminBotEndpoints();
