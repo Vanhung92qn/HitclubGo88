@@ -183,6 +183,24 @@ public sealed class XocDiaSevenGatesFramesTests
     }
 
     [Fact]
+    public void The_202_lists_the_rooms_last_lines_as_the_clients_chat_box_reads_them()
+    {
+        // ChatController.ts:201-307 reads uid, mgs and fu of each line; no line, no cH: GameController.ts:352-359 then empties the box.
+        var at = DateTimeOffset.FromUnixTimeMilliseconds(1_798_000_000_123);
+        var shown = Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with
+        {
+            Chat = [new(42, "anna", "chẵn nha", at), new(43, "", "nameless", at), new(44, "binh", ":6", at.AddSeconds(1))],
+        }));
+        var lines = shown["cH"]!.AsArray();
+        Assert.All(lines, line => Assert.Equal(["uid", "tst", "mgs", "fu"], line!.AsObject().Select(name => name.Key)));
+        Assert.Equal(
+            [("42", 1_798_000_000_123L, "chẵn nha", "anna"), ("44", 1_798_000_001_123L, ":6", "binh")],
+            lines.Select(line => ((string)line!["uid"]!, (long)line["tst"]!, (string)line["mgs"]!, (string)line["fu"]!)));
+        Assert.False(Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting())).ContainsKey("cH"));
+        Assert.False(Payload(XocDiaSevenGatesFrames.JoinTableInfo(Waiting() with { Chat = [] })).ContainsKey("cH"));
+    }
+
+    [Fact]
     public void Phung_s_jackpot_spells_every_name_the_client_reads_and_never_a_cell_before_the_907()
     {
         // "Hũ Phụng": XDC:377 shows the jackpot by the 202's iJPG and jpa; XDC:437-446 sets the reels by jSRs with the bowl open.

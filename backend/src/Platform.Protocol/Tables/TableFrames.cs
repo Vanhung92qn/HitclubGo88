@@ -295,6 +295,34 @@ public static class TableFrames
         return frame;
     }
 
+    /// <summary>
+    /// <c>cH</c> of a generation-B room's 202: the room's last lines, oldest first — <c>uid</c>, <c>tst</c> (ms since 1970), <c>mgs</c> and
+    /// <c>fu</c>, the writer's name (ChatController.ts:201-307, creatChatHistory). The client empties its chat box at every 202 and fills it
+    /// with these (GameController.ts:352-359 Hitclub, :354-361 Go88): without them every join and every reconnection wipes the chat. A line
+    /// whose writer has no name is left out: the client would show an empty row for it. The chat box of Xóc Đĩa and Bầu Cua holds 50 lines
+    /// (ChatInGamePopupBauCua.prefab, <c>totalChatItem</c>).
+    /// </summary>
+    public static JsonArray ChatHistory(IEnumerable<TableChatLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var history = new JsonArray();
+        foreach (var line in lines)
+        {
+            if (line.DisplayName.Length > 0 && line.Text.Length > 0)
+            {
+                history.Add(new JsonObject
+                {
+                    ["uid"] = TableWire.Uid(line.WriterId),
+                    ["tst"] = Int(line.At.ToUnixTimeMilliseconds()),
+                    ["mgs"] = line.Text,
+                    ["fu"] = line.DisplayName,
+                });
+            }
+        }
+
+        return history;
+    }
+
     /// <summary>106, the answer to "Báo quây": the client shows <c>mgs</c> in a popup (TLFS:793-798).</summary>
     public static JsonArray ReportAnswer(string message)
     {
@@ -514,3 +542,6 @@ public sealed record TableTicket(long RoomId, long ServerId, long GameId, long S
 
 /// <summary><c>lr</c> of cmd 100: the table a player has a seat at, and the table server that holds it.</summary>
 public sealed record TableLastRoom(long RoomId, long ServerId, long GameId);
+
+/// <summary>A line a room's chat box shows a joiner (<see cref="TableFrames.ChatHistory"/>): its writer, the name it was said under, its words, its time.</summary>
+public readonly record struct TableChatLine(long WriterId, string DisplayName, string Text, DateTimeOffset At);

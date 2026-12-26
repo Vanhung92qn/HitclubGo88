@@ -24,7 +24,7 @@ public static class XocDiaSevenGatesJackpotRoom
 
 /// <summary>
 /// The Phoenix room's close as <see cref="XocDiaRoundStore.CloseWithJackpotAsync"/> did it: whether it closed, the four cells it laid,
-/// and the jackpot's decision — the round's pop (asked or by its cells), a cancelled ask, or null.
+/// and the jackpot's decision — the pop an operator asked for, a cancelled ask, or null.
 /// </summary>
 public sealed record XocDiaSevenGatesClose(bool Closed, IReadOnlyList<int>? Cells, JackpotPop? Jackpot)
 {

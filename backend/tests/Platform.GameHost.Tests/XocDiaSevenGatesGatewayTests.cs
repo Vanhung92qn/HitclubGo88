@@ -260,7 +260,9 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         // The database: the round's bets and its positions, every wallet to the coin; no coin made or lost; the ledger reconciles.
         Assert.Equal(Grant - 2_000 + 2_640 + 1_980, await host.BalanceAsync(bettor.PlayerId));
         Assert.Equal(Grant - 3_000, await host.BalanceAsync(rebettor.PlayerId));
-        var round = $"(SELECT id FROM game.xocdia_round WHERE game_id = {XocDiaVariants.SevenGatesGameId} AND room = 1 AND coin1 = 1 AND coin2 = 1 AND coin3 = 0 AND coin4 = 0 AND status = 3)";
+        // The one round anybody bet on: a round of the table's own draw may show the same four coins.
+        var round = $"(SELECT id FROM game.xocdia_round AS r WHERE game_id = {XocDiaVariants.SevenGatesGameId} AND room = 1 AND coin1 = 1 AND coin2 = 1 AND coin3 = 0 AND coin4 = 0 AND status = 3 "
+            + "AND EXISTS (SELECT FROM game.xocdia_bet AS placed WHERE placed.round_id = r.id))";
         var letters = $"(VALUES ({bettor.PlayerId}, 'A'), ({rebettor.PlayerId}, 'B')) AS l(id, letter)";
         Assert.Equal("A:2:1000 A:6:1000 B:0:1000 B:5:2000", await host.Db.ScalarAsync<string>(
             $"SELECT string_agg(format('%s:%s:%s', l.letter, b.gate, b.amount), ' ' ORDER BY l.letter, b.gate) FROM game.xocdia_bet AS b JOIN {letters} ON l.id = b.player_id WHERE b.round_id = {round}"));

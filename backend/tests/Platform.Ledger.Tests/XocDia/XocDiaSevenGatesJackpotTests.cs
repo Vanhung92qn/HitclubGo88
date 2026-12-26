@@ -18,14 +18,15 @@ using Platform.Ledger.Tests.Outbox;
 namespace Platform.Ledger.Tests.XocDia;
 
 /// <summary>
-/// Xóc Đĩa 2009's jackpot "Hũ Phụng" (docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng"; the lead, 2026-12-18) in the database, through the
-/// runtime role: the Phoenix room's close draws four slot cells on the bowl as it ends — set-cầu and auto-thua done — and lays them with
-/// the close; three or four alike the bowl pop the pool on the bowl's own gate, shared by stake with everyone there — the names the virtual
-/// table showed and the real players —, by the round's own result (origin 2) or by an operator's ask written on gate 7, "the bowl's gate",
-/// that makes the cells pop; nobody on that gate, the ask is cancelled and the cells never pop. The real players' shares are paid by one
-/// ledger transfer before the settlement, once whatever is sent again and by whichever host settles. The database refuses each other way
-/// (V803), and the reconciliation reads it back. Amounts worked out by hand: the pool's seed 50,000,000, 50 ten-thousandths of a round's
-/// stakes (its wallets' and its guests').
+/// Xóc Đĩa 2009's jackpot "Hũ Phụng" (docs/cong/go88/HOP-DONG-XOC-DIA.md "Hũ Phụng") in the database, through the runtime role: the
+/// Phoenix room's close draws four slot cells on the bowl as it ends — set-cầu and auto-thua done — and lays them with the close; an
+/// operator's ask, written on gate 7, "the bowl's gate", makes three or four of them alike the bowl and pops the pool on the bowl's own
+/// gate, shared by stake with everyone there — the names the virtual table showed and the real players —; nobody on that gate, the ask is
+/// cancelled; without an ask the cells never pop (the owner, 2026-12-26: only the admin pops it). The real players' shares are paid by
+/// one ledger transfer before the settlement, once whatever is sent again and by whichever host settles. The database refuses each other
+/// way (V803; it still takes a pop by the round's own result, origin 2: the pops before 2026-12-26 are of it), and the reconciliation
+/// reads it back. Amounts worked out by hand: the pool's seed 50,000,000, 50 ten-thousandths of a round's stakes (its wallets' and its
+/// guests').
 /// </summary>
 public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
 {
@@ -45,8 +46,11 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     /// <summary>A name of the virtual table: an id no player of the tests has (theirs start at 9,001).</summary>
     private const long Anna = 7_000_001;
 
-    /// <summary>A free cell that shows the bowl's figure.</summary>
+    /// <summary>A cell drawn on its own that shows the bowl's figure; the first draw of a popping slot: four alike.</summary>
     private const int Alike = 0;
+
+    /// <summary>The first draw of a popping slot that shows three alike; the odd cell's place and its figure follow.</summary>
+    private const int ThreeAlike = XocDiaSevenGatesSlot.MatchWeight;
 
     private static readonly IConfiguration LabClosed = new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
@@ -55,16 +59,16 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// (a, d, f) The round's own cells pop it: three cells alike its bowl of two white — Sấp Đôi, its gate —, shared there with a guest
+    /// (a, d, f) An operator's ask pops the round: three cells alike its bowl of two white — Sấp Đôi, its gate —, shared there with a guest
     /// and two real players by stake; the pool back to its seed; the real players' shares paid by one transfer, before the settlement.
     /// An earlier settlement paid them and died before its own transaction; the settlement pays them again with the pop's key — applied
     /// once —, then settles; sent again, nothing moves.
     /// </summary>
     [Fact]
-    public async Task A_round_whose_cells_show_its_bowl_three_times_pops_on_its_gate_shared_with_guests_and_wallets_and_paid_once()
+    public async Task An_asked_round_pops_on_its_bowl_s_gate_shared_with_guests_and_wallets_and_paid_once()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var slot = new Scripted(Alike, Alike, Alike, Other(0));
+        var slot = new Scripted(ThreeAlike, 3, 0);
         var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: slot);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
@@ -78,6 +82,7 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
             XocDiaWorld.Request(a, (DoublePair, 10_000), (Even, 5_000)),
             XocDiaWorld.Request(b, (DoublePair, 30_000)),
             XocDiaWorld.Request(c, (FourRed, 20_000)));
+        await AskAsync(db);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
 
         // 50,000,000 + 50 ten-thousandths of the 65,000 the players staked and the 1,000,000 the table showed (5,325): 50,005,325 to
@@ -89,7 +94,7 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
         var pop = closed.Jackpot!;
         Assert.Equal((JackpotPopStatus.Popped, DoublePair, 50_005_325L), (pop.Status, pop.Gate, pop.Amount!.Value));
         Assert.Equal([2, 2, 2, 0], pop.Results);
-        Assert.Equal((short)JackpotPopOrigin.Rule, await db.ScalarAsync<short>($"SELECT origin FROM game.jackpot_pop WHERE id = {pop.Id}"));
+        Assert.Equal((short)JackpotPopOrigin.Admin, await db.ScalarAsync<short>($"SELECT origin FROM game.jackpot_pop WHERE id = {pop.Id}"));
         Assert.Equal(0, slot.Left);
         var read = await world.Store.ReadRoundAsync(round.Id, Ct);
         Assert.Equal((XocDiaRoundStatus.Closed, true), (read!.Status, read.PoppedJackpot));
@@ -123,17 +128,49 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
         await AssertReconcilesCleanAsync(db);
 
         // The admin's board of the Phoenix room, as the backoffice reads it: the round's cells in its history, the pop the newest of
-        // its asks — by the rule, on Sấp Đôi, two wallets paid —; Long's board keeps no jackpot.
+        // its asks — the operator's, on Sấp Đôi, two wallets paid —; Long's board keeps no jackpot.
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         var admin = new XocDiaResultAdmin(backoffice, LabClosed);
         var board = JsonNode.Parse(await admin.TableAsync(GameId, Phoenix, Ct))!;
         Assert.Equal("[2,2,2,0]", board["history"]![0]!["slots"]!.ToJsonString());
         var ask = board["jackpot"]!["asks"]![0]!;
         Assert.Equal(
-            (pop.Id, 2L, 2L, (long)DoublePair, 50_005_325L, 3L, 2L, 40_004_260L),
+            (pop.Id, 2L, 1L, (long)DoublePair, 50_005_325L, 3L, 2L, 40_004_260L),
             ((long)ask["id"]!, (long)ask["status"]!, (long)ask["origin"]!, (long)ask["gate"]!, (long)ask["amount"]!, (long)ask["shares"]!,
                 (long)ask["realShares"]!, (long)ask["realPaid"]!));
         Assert.Null(JsonNode.Parse(await admin.TableAsync(GameId, 6, Ct))!["jackpot"]);
+    }
+
+    /// <summary>
+    /// Without an ask the jackpot never pops, whoever stands on the bowl's gate (the owner, 2026-12-26): a draw that would show the bowl
+    /// three times is drawn again until it does not; no pop is written, nobody is paid, and the round adds to the pool.
+    /// </summary>
+    [Fact]
+    public async Task Without_an_ask_the_cells_never_show_the_bowl_three_times_and_nothing_pops()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // Three alike, then four alike — each drawn again —, then two.
+        var slot = new Scripted(Alike, Alike, Alike, Other(0), Alike, Alike, Alike, Alike, Alike, Alike, Other(1), Other(2));
+        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: slot);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var a = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, Phoenix, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(2)), Ct);
+        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (DoublePair, 10_000)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
+
+        var closed = await world.Store.CloseWithJackpotAsync(lease, round.Id, Shown(10_000, (DoublePair, Anna, "anna", 10_000)), Ct);
+
+        Assert.True(closed.Closed);
+        Assert.Equal([2, 2, 1, 3], closed.Cells);
+        Assert.Null(closed.Jackpot);
+        Assert.Equal(0, slot.Left);
+        Assert.False((await world.Store.ReadRoundAsync(round.Id, Ct))!.PoppedJackpot);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop"));
+        // 50 ten-thousandths of 20,000.
+        Assert.Equal(Seed + 100, (await new JackpotStore(db.App).ReadPoolAsync(GameId, Ct))!.Amount);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(0L, await PopTransfersAsync(db));
+        await AssertReconcilesCleanAsync(db);
     }
 
     /// <summary>
@@ -145,8 +182,8 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     public async Task An_operator_s_ask_pops_on_the_gate_of_the_bowl_as_it_ends_a_set_cau_first()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        // Popping: three alike (a number from the match weight up), the odd cell second, showing the first other figure (0).
-        var slot = new Scripted(XocDiaSevenGatesSlot.MatchWeight, 1, 0);
+        // The odd cell second, showing the first other figure (0).
+        var slot = new Scripted(ThreeAlike, 1, 0);
         var world = await XocDiaWorld.CreateAsync(db, Ct, LabClosed, slot);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
@@ -200,7 +237,7 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
         var a = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.BettingAsync(lease, Phoenix, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (Odd, 4_000)));
-        Assert.True((await new XocDiaSevenGatesJackpotAsker(db.App).AskAsync(GameId, BowlGate, "owner", null, Ct)).Stands);
+        await AskAsync(db);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
 
         var closed = await world.Store.CloseWithJackpotAsync(lease, round.Id, Shown(10_000, (Odd, Anna, "anna", 10_000)), Ct);
@@ -227,11 +264,12 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     public async Task A_popped_round_its_host_died_before_settling_is_paid_once_by_the_host_that_settles_it()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(Alike, Alike, Alike, Alike));
+        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(Alike));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.BettingAsync(lease, Phoenix, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(1)), Ct);
         await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (ThreeRed, 10_000)));
+        await AskAsync(db);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
         var closed = await world.Store.CloseWithJackpotAsync(lease, round.Id, JackpotClose.Nothing, Ct);
         Assert.Equal((JackpotPopStatus.Popped, ThreeRed, Seed + 50), (closed.Jackpot!.Status, closed.Jackpot.Gate, closed.Jackpot.Amount!.Value));
@@ -268,7 +306,7 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     public async Task An_ask_that_holds_the_round_as_it_closes_is_read_by_the_close()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(0));
+        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(Alike));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.BettingAsync(lease, Phoenix, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(3)), Ct);
@@ -385,12 +423,13 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
     public async Task The_reconciliation_reports_a_pop_without_its_wallets_and_cells_that_do_not_show_their_pop()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(Alike, Alike, Alike, Other(0), Other(0), Other(0), Other(0), Other(0)));
+        var world = await XocDiaWorld.CreateAsync(db, Ct, slotRandom: new Scripted(ThreeAlike, 3, 0, Other(0), Other(0), Other(0), Other(0)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
         var b = await world.Players.PlayerAsync(100_000, Ct);
         var popped = await world.BettingAsync(lease, Phoenix, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(4)), Ct);
         await world.BetAsync(popped.Id, Ct, XocDiaWorld.Request(a, (FourWhite, 10_000)), XocDiaWorld.Request(b, (FourWhite, 5_000)));
+        await AskAsync(db);
         await world.ShiftAsync(popped.Id, TimeSpan.FromSeconds(25), Ct);
         var pop = (await world.Store.CloseWithJackpotAsync(lease, popped.Id, Shown(5_000, (FourWhite, Anna, "anna", 5_000)), Ct)).Jackpot!;
         Assert.Equal(JackpotPopStatus.Popped, pop.Status);
@@ -418,7 +457,14 @@ public sealed class XocDiaSevenGatesJackpotTests(PostgresFixture fixture)
         Assert.False(ReconciliationChecks.IsOperational(ReconciliationCheck.XocDiaPopSharedEveryWalletOnItsGate));
     }
 
-    /// <summary>The free draw's number for the <paramref name="index"/>-th figure other than the bowl's.</summary>
+    /// <summary>An operator asks the open Phoenix round to pop, as the admin's button does.</summary>
+    private static async Task AskAsync(TestDatabase db)
+    {
+        var asked = await new XocDiaSevenGatesJackpotAsker(db.App).AskAsync(GameId, BowlGate, "owner", null, Ct);
+        Assert.True(asked.Stands, asked.Refusal);
+    }
+
+    /// <summary>A cell's number for the <paramref name="index"/>-th figure other than the bowl's.</summary>
     private static int Other(int index) => XocDiaSevenGatesSlot.MatchWeight + (index * XocDiaSevenGatesSlot.OtherWeight);
 
     private static JackpotClose Shown(long virtualStake, params (int Gate, long Id, string Name, long Amount)[] stakes) =>

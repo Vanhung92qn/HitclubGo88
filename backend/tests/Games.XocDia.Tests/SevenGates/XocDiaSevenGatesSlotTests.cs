@@ -17,7 +17,7 @@ public sealed class XocDiaSevenGatesSlotTests
     }
 
     [Fact]
-    public void A_round_pops_on_its_own_about_once_in_927()
+    public void Cells_each_on_its_own_would_pop_about_once_in_927_so_32_draws_never_run_out()
     {
         // q = p⁴ + 4 p³ (1 − p), exactly, over 40000⁴.
         BigInteger p = XocDiaSevenGatesSlot.MatchWeight;
@@ -48,14 +48,15 @@ public sealed class XocDiaSevenGatesSlotTests
     }
 
     [Fact]
-    public void A_free_cell_shows_the_bowls_figure_on_2628_numbers_and_each_other_figure_on_9343_every_number_counted()
+    public void A_cell_of_a_slot_that_must_not_pop_shows_the_bowls_figure_on_2628_numbers_and_each_other_on_9343_every_number_counted()
     {
         foreach (var figure in Figures)
         {
             var shown = new int[XocDiaSevenGatesSlot.Figures];
             for (var drawn = 0; drawn < XocDiaSevenGatesSlot.Weights; drawn++)
             {
-                var cells = XocDiaSevenGatesSlot.Draw(figure, SlotDraw.Free, new ScriptedRandom(drawn, 0, 0, 0));
+                // The last three never the bowl's figure: whatever the first shows, it does not pop.
+                var cells = XocDiaSevenGatesSlot.Draw(figure, SlotDraw.NotPopping, new ScriptedRandom(drawn, 2_628, 2_628, 2_628));
                 shown[cells[0]]++;
             }
 
@@ -67,9 +68,9 @@ public sealed class XocDiaSevenGatesSlotTests
     }
 
     [Fact]
-    public void A_free_draw_takes_one_number_a_cell_in_order()
+    public void A_slot_that_must_not_pop_takes_one_number_a_cell_in_order()
     {
-        var cells = XocDiaSevenGatesSlot.Draw(2, SlotDraw.Free, new ScriptedRandom(0, 2_627, 2_628, 39_999));
+        var cells = XocDiaSevenGatesSlot.Draw(2, SlotDraw.NotPopping, new ScriptedRandom(0, 2_627, 2_628, 39_999));
 
         int[] expected = [2, 2, 0, 4];
         Assert.Equal(expected, cells);
@@ -149,7 +150,6 @@ public sealed class XocDiaSevenGatesSlotTests
             {
                 Assert.True(XocDiaSevenGatesSlot.Pops(XocDiaSevenGatesSlot.Draw(figure, SlotDraw.Popping, random), figure));
                 Assert.False(XocDiaSevenGatesSlot.Pops(XocDiaSevenGatesSlot.Draw(figure, SlotDraw.NotPopping, random), figure));
-                Assert.All(XocDiaSevenGatesSlot.Draw(figure, SlotDraw.Free, random), cell => Assert.InRange(cell, 0, 4));
             }
         }
     }
@@ -160,7 +160,7 @@ public sealed class XocDiaSevenGatesSlotTests
         Assert.Throws<ArgumentException>(() => XocDiaSevenGatesSlot.Matches([0, 0, 0], 0));
         Assert.Throws<ArgumentException>(() => XocDiaSevenGatesSlot.Matches([0, 0, 0, 5], 0));
         Assert.Throws<ArgumentException>(() => XocDiaSevenGatesSlot.Pops([0, -1, 0, 0], 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesSlot.Draw(5, SlotDraw.Free, new ScriptedRandom(0, 0, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesSlot.Draw(5, SlotDraw.NotPopping, new ScriptedRandom(0, 0, 0, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => XocDiaSevenGatesSlot.Draw(0, (SlotDraw)3, new ScriptedRandom(0, 0, 0, 0)));
     }
 }

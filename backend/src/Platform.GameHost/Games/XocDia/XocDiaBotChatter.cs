@@ -10,8 +10,8 @@ namespace Platform.GameHost.Games.XocDia;
 internal readonly record struct XocDiaGuestLine(long GuestId, string Text);
 
 /// <summary>
-/// What a version's guests say, in its client's own words: its quick lines and emotions, and its calls of the gates
-/// (<see cref="XocDiaBotChatter"/> asks for a call only of a gate the guest clicked, a won line only of a guest that won).
+/// What a version's guests say: its client's emotions, and lines a person would type (<see cref="XocDiaBotChatter"/> asks for a call
+/// only of a gate the guest clicked, a won line only of a guest that won). A line that came out as nothing is null: the guest says none.
 /// </summary>
 internal interface IXocDiaChatVoice
 {
@@ -23,20 +23,23 @@ internal interface IXocDiaChatVoice
 
     IReadOnlyList<int> IdleEmotions { get; }
 
-    /// <summary>A guest's call of the gate it just clicked.</summary>
-    string Call(int gate, Random random);
+    /// <summary>A guest's call of the gate it just clicked, <paramref name="road"/> what the room's soi cầu shows.</summary>
+    string? Call(long guestId, Gate gate, XocDiaRoad road, Random random);
 
-    /// <summary>Words of a guest that won the round — of Chẵn too when Chẵn paid it (<paramref name="onEven"/>).</summary>
-    string Won(bool onEven, Random random);
+    /// <summary>Words of a guest that won the round, <paramref name="on"/> the gate it won with its largest stake there.</summary>
+    string? Won(long guestId, Gate on, Random random);
 
-    /// <summary>Words of a guest that lost the round — of Lẻ too when it lost on Lẻ (<paramref name="onOdd"/>).</summary>
-    string Lost(bool onOdd, Random random);
+    /// <summary>Words of a guest that lost the round, <paramref name="on"/> the gate it lost its largest stake on.</summary>
+    string? Lost(long guestId, Gate on, Random random);
 
-    /// <summary>A guest's idle line in <paramref name="room"/>: one that names no gate.</summary>
-    string Idle(int room, Random random);
+    /// <summary>A guest's idle line in <paramref name="room"/>: of nobody's bet, of the soi cầu only what <paramref name="road"/> shows.</summary>
+    string? Idle(int room, long guestId, XocDiaRoad road, Random random);
 
     /// <summary>One of <paramref name="mood"/>'s emotions, as the client sends one.</summary>
     string Emotion(IReadOnlyList<int> mood, Random random);
+
+    /// <summary>What two lines that read the same share: a room says neither again while it remembers the other.</summary>
+    string KeyOf(string line);
 }
 
 /// <summary>
@@ -51,11 +54,11 @@ internal interface IXocDiaChatVoice
 ///   a thinking face.</item>
 /// <item><b>A reaction</b>: once the round is paid, a guest that clicked sometimes says, or shows, how it did — won or lost by
 ///   its own net in the round; even, it says nothing.</item>
-/// <item><b>Idle</b>: every <see cref="IdleEvery"/> or so, a listed guest may say one of the client's quick lines.</item>
+/// <item><b>Idle</b>: every <see cref="IdleEvery"/> or so, a listed guest may say something of its own.</item>
 /// </list>
-/// A guest says at most one line of each a round; a room, at most <see cref="PerMinute"/> lines a minute with a burst of five —
-/// Tài Xỉu's bucket — however many guests it has. A call and a reaction come a moment after what they answer, as a person's
-/// would. The lines are told, never written: no chat table holds them. Nothing it does can fail the narrator: chat is
+/// A room says no line again within its last <see cref="Remembered"/> (emotions apart). A guest says at most one line of each a round; a
+/// room, at most <see cref="PerMinute"/> lines a minute with a burst of five — Tài Xỉu's bucket — however many guests it has. A call and a
+/// reaction come a moment after what they answer, as a person's would. The lines are told, never written: no chat table holds them. Nothing it does can fail the narrator: chat is
 /// decoration. The narrator's loop is its one caller.
 /// </summary>
 internal partial class XocDiaBotChatter
@@ -68,6 +71,12 @@ internal partial class XocDiaBotChatter
 
     /// <summary>How often a guest that won or lost says so, a round (Sicbo's).</summary>
     public const int ReactionChance = 40;
+
+    /// <summary>The lines a room remembers, none of them said again meanwhile.</summary>
+    public const int Remembered = 50;
+
+    // The draws a line gets to be one the room does not remember before the guest says nothing.
+    private const int FreshDraws = 6;
 
     /// <summary>The most lines a room's bucket holds after a quiet while (Tài Xỉu's).</summary>
     public const int MaxBurst = 5;
@@ -162,10 +171,14 @@ internal partial class XocDiaBotChatter
                     continue;
                 }
 
+                var gate = Gates.Of(Largest(guest));
                 var text = Emotion(knobs, CallEmotionShare, 1)
                     ? _voice.Emotion(_voice.ThinkingEmotions, _random)
-                    : _voice.Call(Largest(guest), _random);
-                state.Waiting.Add(new Line(now + Ticks(Delay(CallDelay)), guest.Key, text));
+                    : Fresh(state, () => _voice.Call(guest.Key, gate, state.Road, _random));
+                if (text is not null)
+                {
+                    state.Waiting.Add(new Line(now + Ticks(Delay(CallDelay)), guest.Key, text));
+                }
             }
         }
         catch (Exception ex)
@@ -177,7 +190,7 @@ internal partial class XocDiaBotChatter
     /// <summary>
     /// Round <paramref name="roundId"/> paid its guests (<paramref name="outcomes"/>, on <paramref name="coins"/>): a guest that
     /// clicked may say, or show, how it did — won or lost by its net; even, nothing — once a round, a moment later. Its stakes
-    /// (<paramref name="stakes"/>, by guest and gate) say whether Chẵn paid it, or it lost on Lẻ.
+    /// (<paramref name="stakes"/>, by guest and gate) say which gate it won or lost the most on.
     /// </summary>
     public void Finished(
         int room, long roundId, Coins coins, IReadOnlyList<PlayerOutcome> outcomes, IReadOnlyDictionary<long, IReadOnlyDictionary<int, long>> stakes)
@@ -202,13 +215,18 @@ internal partial class XocDiaBotChatter
                 }
 
                 var won = outcome.Net > 0;
-                var gates = stakes.GetValueOrDefault(outcome.PlayerId);
+                if (LargestOf(stakes.GetValueOrDefault(outcome.PlayerId), gate => Gates.Wins(gate, coins.WhiteCount) == won) is not { } on)
+                {
+                    continue;
+                }
+
                 var text = Emotion(knobs, ReactionEmotionShare, 2)
                     ? _voice.Emotion(won ? _voice.WinEmotions : _voice.LossEmotions, _random)
-                    : won
-                        ? _voice.Won(Took(gates, Gate.Even) && Gates.Wins(Gate.Even, coins.WhiteCount), _random)
-                        : _voice.Lost(Took(gates, Gate.Odd) && !Gates.Wins(Gate.Odd, coins.WhiteCount), _random);
-                state.Waiting.Add(new Line(now + Ticks(Delay(ReactionDelay)), outcome.PlayerId, text));
+                    : Fresh(state, () => won ? _voice.Won(outcome.PlayerId, on, _random) : _voice.Lost(outcome.PlayerId, on, _random));
+                if (text is not null)
+                {
+                    state.Waiting.Add(new Line(now + Ticks(Delay(ReactionDelay)), outcome.PlayerId, text));
+                }
             }
         }
         catch (Exception ex)
@@ -223,9 +241,11 @@ internal partial class XocDiaBotChatter
     /// line of a listed guest with none yet this round — within the room's rate. A room nobody hears drops what waits: it would be
     /// told to nobody, or late — a room where no round <paramref name="plays"/>, or that no player of this host watches
     /// (<paramref name="watched"/> false) unless the bot settings say the guests talk all the same: their lines are then kept for a
-    /// joiner (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    /// joiner (docs/THIET-KE-QUAN-LY-BOT.md §7.2). <paramref name="results"/> is the room's soi cầu as its players were told it — the white
+    /// coins of its last rounds, oldest first —: what its guests may speak of until the next tick.
     /// </summary>
-    public IReadOnlyList<XocDiaGuestLine> Tick(int room, long roundId, IReadOnlyList<long> listed, bool watched, bool plays = true)
+    public IReadOnlyList<XocDiaGuestLine> Tick(
+        int room, long roundId, IReadOnlyList<long> listed, bool watched, bool plays = true, IReadOnlyList<int>? results = null)
     {
         ArgumentNullException.ThrowIfNull(listed);
         if (!Enabled)
@@ -236,6 +256,7 @@ internal partial class XocDiaBotChatter
         try
         {
             var state = Enter(room, roundId);
+            state.Road = XocDiaRoad.Of(results ?? []);
             var knobs = Knobs();
             if (!plays || !(watched || knobs?.TalkUnwatched == true))
             {
@@ -297,8 +318,28 @@ internal partial class XocDiaBotChatter
         state.Idled.Add(speaker);
         var text = Emotion(knobs, IdleEmotionShare, 1)
             ? _voice.Emotion(_voice.IdleEmotions, _random)
-            : _voice.Idle(room, _random);
-        return new Line(now, speaker, text);
+            : Fresh(state, () => _voice.Idle(room, speaker, state.Road, _random));
+        return text is null ? null : new Line(now, speaker, text);
+    }
+
+    // A line the room does not remember, remembered now; null when no draw gave one.
+    private string? Fresh(Room state, Func<string?> draw)
+    {
+        for (var attempt = 0; attempt < FreshDraws; attempt++)
+        {
+            if (draw() is { } line && _voice.KeyOf(line) is var key && !state.Said.Contains(key))
+            {
+                state.Said.Enqueue(key);
+                if (state.Said.Count > Remembered)
+                {
+                    state.Said.Dequeue();
+                }
+
+                return line;
+            }
+        }
+
+        return null;
     }
 
     // The room's state, in round `roundId`: a new round, and every guest may speak again.
@@ -362,13 +403,18 @@ internal partial class XocDiaBotChatter
     private static int Largest(IEnumerable<PlacedBet> clicks) =>
         clicks.GroupBy(click => click.GateId).OrderByDescending(gate => gate.Sum(click => click.Amount)).ThenBy(gate => gate.Key).First().Key;
 
-    /// <summary>Whether a guest's stakes of the round (<paramref name="gates"/>) are on <paramref name="gate"/>.</summary>
-    private static bool Took(IReadOnlyDictionary<int, long>? gates, Gate gate) => gates?.GetValueOrDefault((int)gate) > 0;
+    /// <summary>The gate among those <paramref name="counts"/> a guest staked the most on (ties: the lower gate); null when it staked on none.</summary>
+    private static Gate? LargestOf(IReadOnlyDictionary<int, long>? stakes, Func<Gate, bool> counts) =>
+        stakes?.Where(stake => stake.Value > 0 && counts(Gates.Of(stake.Key)))
+            .OrderByDescending(stake => stake.Value)
+            .ThenBy(stake => stake.Key)
+            .Select(stake => (Gate?)Gates.Of(stake.Key))
+            .FirstOrDefault();
 
     /// <summary>A line to tell at <see cref="DueAt"/> (a timestamp of the host's clock).</summary>
     private readonly record struct Line(long DueAt, long GuestId, string Text);
 
-    /// <summary>A room's chat: its lines waiting, who said what this round, its next idle line, and its rate.</summary>
+    /// <summary>A room's chat: its lines waiting, who said what this round, its soi cầu, the lines it remembers, its next idle line, and its rate.</summary>
     private sealed class Room
     {
         public List<Line> Waiting { get; } = [];
@@ -378,6 +424,11 @@ internal partial class XocDiaBotChatter
         public HashSet<long> Reacted { get; } = [];
 
         public HashSet<long> Idled { get; } = [];
+
+        /// <summary>The keys of its last lines (<see cref="IXocDiaChatVoice.KeyOf"/>), oldest first.</summary>
+        public Queue<string> Said { get; } = [];
+
+        public XocDiaRoad Road { get; set; }
 
         public long RoundId { get; set; }
 
