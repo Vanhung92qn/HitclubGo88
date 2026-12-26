@@ -66,7 +66,11 @@
 //                       before the hosts start, the game's row of game.card_bot_settings is the one the migrator left (V764, V765:
 //                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
-//                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first
+//                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
+//                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
+//                       tab of it, a ticket in the client's two steps, both histories, a ticket refused, the results and statistics tabs):
+//                       302's switch opened on this run's own database by the script and closed again, the game host's driver reading the
+//                       two result sources as production does
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
@@ -136,7 +140,7 @@ const SCRIPTS = {
   'tayduky-flow': 'genb-tayduky-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
-  'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs',
+  'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -753,6 +757,7 @@ for (const phase of code === 0 ? phases : []) {
       'xocdia-measure': `---- ${portal}: Xóc Đĩa 2009 measured in a browser (tile → list → room), Bầu Cua 2012 beside it`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'batmon-flow': `---- ${portal}: Bát Môn 601 through the page, its guests on`,
+      'lode-flow': `---- ${portal}: Lô Đề 302 (the client's vgld_1005) through the page: every region's tabs, a ticket, both histories`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
