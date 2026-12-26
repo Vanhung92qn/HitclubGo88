@@ -1,0 +1,259 @@
+{
+  "about": "Lô Đề Siêu Tốc MD5 (2303, generation B, both portals): the text of its remote FAQ popup (lodeST, the \"?\" of the game's back menu: T590/InGameBackPopupLode.ts:37, both clients) and every number in it, the server's own rules. render.mjs draws the images from it; Platform.GameHost.Tests LoDeMd5RulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository). The client's own rules text is the catalog's guides (V680), one per kind of ticket; these images say the same in one place, and how to check the md5.",
+  "numbers": {
+    "shortStream": {
+      "value": 1,
+      "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Game.cs:17"
+    },
+    "middleStream": {
+      "value": 3,
+      "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Game.cs:17"
+    },
+    "longStream": {
+      "value": 5,
+      "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Game.cs:17"
+    },
+    "sheetNumbers": {
+      "value": 27,
+      "source": "repo:backend/src/Games.LoDe/SheetLayout.cs:36-47"
+    },
+    "lo2Units": {
+      "value": 27,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:33"
+    },
+    "lo2Rate": {
+      "value": 980000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:33"
+    },
+    "lo3Units": {
+      "value": 23,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:34"
+    },
+    "lo3Rate": {
+      "value": 9500000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:34"
+    },
+    "xien2Rate": {
+      "value": 170000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:35"
+    },
+    "xien3Rate": {
+      "value": 750000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:36"
+    },
+    "xien4Rate": {
+      "value": 3500000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:37"
+    },
+    "truot4Rate": {
+      "value": 29000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:38"
+    },
+    "truot8Rate": {
+      "value": 90000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:39"
+    },
+    "truot10Rate": {
+      "value": 160000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:40"
+    },
+    "dauDuoiRate": {
+      "value": 98000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:41"
+    },
+    "deRate": {
+      "value": 980000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:42"
+    },
+    "baCangRate": {
+      "value": 9500000,
+      "source": "repo:backend/src/Games.LoDe/Paytable.cs:44"
+    },
+    "minimumStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.LoDe/TicketAdmission.cs:75"
+    },
+    "mostTicket": {
+      "value": 900000000,
+      "source": "repo:backend/src/Games.LoDe/TicketAdmission.cs:78"
+    },
+    "mostAhead": {
+      "value": 20,
+      "source": "repo:backend/src/Platform.GameHost/Games/LoDe/Md5/LoDeMd5Options.cs:34"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.LoDe/Settlement.cs:128-135"
+    },
+    "examplePaid": {
+      "value": 980000,
+      "source": "repo:backend/src/Games.LoDe/Settlement.cs:128-135"
+    }
+  },
+  "sections": {
+    "play": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Ba dòng: **${shortStream} phút**, **${middleStream} phút** và **${longStream} phút** một kỳ.",
+          "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Game.cs:17"
+        },
+        {
+          "text": "Mỗi kỳ quay **${sheetNumbers} số** như xổ số miền Bắc.",
+          "source": "repo:backend/src/Games.LoDe/SheetLayout.cs:36-47"
+        },
+        {
+          "text": "Hết giờ trả thưởng ngay. Tiền nhận **đã gồm tiền cược**.",
+          "source": "repo:backend/src/Games.LoDe/Settlement.cs:128-135"
+        }
+      ]
+    },
+    "lo": {
+      "label": "ĐÁNH LÔ",
+      "lines": [
+        {
+          "text": "__Lô 2 số__: 2 số cuối của ${sheetNumbers} giải. Một con tính tiền ${lo2Units} lần, mỗi lần về nhận gấp **${lo2Rate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:33; repo:backend/src/Games.LoDe/BetKind.cs:14; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:209-210"
+        },
+        {
+          "text": "__Lô 3 số__: 3 số cuối của các giải từ 3 chữ số. Một con tính tiền ${lo3Units} lần, mỗi lần về nhận gấp **${lo3Rate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:34; repo:backend/src/Games.LoDe/BetKind.cs:17; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:211-212"
+        }
+      ]
+    },
+    "xien": {
+      "label": "LÔ XIÊN, LÔ TRƯỢT",
+      "lines": [
+        {
+          "text": "__Xiên 2, 3, 4__: mọi số đã chọn đều có trong 2 số cuối của ${sheetNumbers} giải. Nhận gấp **${xien2Rate|ratio}**, **${xien3Rate|ratio}**, **${xien4Rate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:35-37; repo:backend/src/Games.LoDe/BetKind.cs:19-26; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:213-218"
+        },
+        {
+          "text": "__Trượt 4, 8, 10__: không số nào đã chọn có trong 2 số cuối của ${sheetNumbers} giải. Nhận gấp **${truot4Rate|ratio}**, **${truot8Rate|ratio}**, **${truot10Rate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:38-40; repo:backend/src/Games.LoDe/BetKind.cs:28-35; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:229-234"
+        }
+      ]
+    },
+    "de": {
+      "label": "ĐỀ, ĐẦU ĐUÔI, BA CÀNG",
+      "lines": [
+        {
+          "text": "__Đề Đặc Biệt__: 2 số cuối giải Đặc Biệt. __Đề Đầu__: 2 số cuối giải Nhất. Nhận gấp **${deRate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:42; repo:backend/src/Games.LoDe/BetKind.cs:43-47; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:223-226"
+        },
+        {
+          "text": "__Đầu__, __Đuôi__: chữ số hàng chục, hàng đơn vị của giải Đặc Biệt. Nhận gấp **${dauDuoiRate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:41; repo:backend/src/Games.LoDe/BetKind.cs:37-41; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:219-222"
+        },
+        {
+          "text": "__Ba Càng__: 3 số cuối giải Đặc Biệt. Nhận gấp **${baCangRate|ratio}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:44; repo:backend/src/Games.LoDe/BetKind.cs:52; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:227-228"
+        },
+        {
+          "text": "Ví dụ: Đề 68 cược ${exampleStake}, giải Đặc Biệt về 12368 thì nhận **${examplePaid}**.",
+          "source": "repo:backend/src/Games.LoDe/Paytable.cs:42; repo:backend/src/Games.LoDe/Settlement.cs:128-135"
+        }
+      ]
+    },
+    "limits": {
+      "label": "GIỚI HẠN",
+      "lines": [
+        {
+          "text": "Mỗi số cược ít nhất **${minimumStake}**. Một vé nhiều nhất **${mostTicket}**.",
+          "source": "repo:backend/src/Games.LoDe/TicketAdmission.cs:75,78,125,131"
+        },
+        {
+          "text": "__Nuôi số__: mua trước cho 1 tới **${mostAhead} kỳ** kế tiếp.",
+          "source": "repo:backend/src/Platform.GameHost/Games/LoDe/Md5/LoDeMd5Options.cs:34"
+        },
+        {
+          "text": "Kỳ không quay được: **hoàn toàn bộ** tiền vé.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/LoDe/LoDeDrawStore.cs:412"
+        }
+      ]
+    },
+    "md5": {
+      "label": "KIỂM TRA MD5",
+      "lines": [
+        {
+          "text": "Kết quả được quay **ngay khi kỳ mở**, mã MD5 hiện từ lúc đó.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V680_lode_md5.sql:15-40; repo:backend/src/Games.LoDe/Md5/LoDeMd5Commitment.cs:7-18"
+        },
+        {
+          "text": "Hết kỳ, game hiện chuỗi gốc: mã kỳ, ${sheetNumbers} số và một khoá.",
+          "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Commitment.cs:27-42"
+        },
+        {
+          "text": "Dán chuỗi gốc vào trang tính MD5 bất kỳ: ra đúng mã đã hiện là kết quả **không đổi từ lúc mở kỳ**.",
+          "source": "repo:backend/src/Games.LoDe/Md5/LoDeMd5Commitment.cs:27-42"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "lodest-rules-landscape",
+      "key": "lodeST",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 20,
+      "lineHeight": 1.27,
+      "lineGap": 5,
+      "zones": [
+        {
+          "x": 8,
+          "y": 4,
+          "width": 584,
+          "height": 512,
+          "sections": [
+            "play",
+            "lo",
+            "xien"
+          ]
+        },
+        {
+          "x": 608,
+          "y": 4,
+          "width": 584,
+          "height": 512,
+          "sections": [
+            "de",
+            "limits",
+            "md5"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (InGameBackPopupLode.onClickHelp opens lodeST with no path of its own: CommonPrefabsManager.showPopupFAQRemote's default): view 1230x530, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)",
+      "labelGap": 4,
+      "sectionGap": 10
+    },
+    {
+      "name": "lodest-rules-portrait",
+      "key": "lodeST",
+      "width": 588,
+      "height": 1120,
+      "fontSize": 22,
+      "zones": [
+        {
+          "x": 14,
+          "y": 6,
+          "width": 560,
+          "height": 1108,
+          "sections": [
+            "play",
+            "lo",
+            "xien",
+            "de",
+            "limits",
+            "md5"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote_portrait: view 614x1160.9, the image RAW and centred, not scrolled — the size of MD5's check image, measured whole in that popup (txmd5.json)",
+      "lineHeight": 1.27,
+      "lineGap": 6,
+      "labelGap": 5,
+      "sectionGap": 15
+    }
+  ]
+}

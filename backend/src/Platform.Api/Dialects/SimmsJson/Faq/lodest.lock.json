@@ -1,0 +1,31 @@
+{
+  "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
+  "browser": "159.0.8154.113",
+  "sources": {
+    "tools/faq-images/lodest.json": "adde9150abded3fa2d876a4a31b9fb3f8361fe0662eb7f799de06c70bebf3e7c",
+    "tools/faq-images/template.html": "d87e25b62e4f52a1350e8717d89bebd5183334f953be71794097a1d7b4a8fb4a",
+    "tools/faq-images/render.mjs": "5c8626048f7de9423f29b25be3d14f7052b98ce41c8062e0a41c0a48a0705e57",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
+  },
+  "images": {
+    "lodest-rules-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/lodest-rules-landscape.png",
+      "key": "lodeST",
+      "width": 1200,
+      "height": 520,
+      "sha256": "f1f0429eebd6627c90f03f4b4b6f9b1ac45a9fe342fe98ddc33a9556646966d3"
+    },
+    "lodest-rules-portrait": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/lodest-rules-portrait.png",
+      "key": "lodeST",
+      "width": 588,
+      "height": 1120,
+      "sha256": "c93ec7e7b5c24f7c989101a7143f514bc5b2b7c645ff6f90da68d41ca45f6b9d"
+    }
+  }
+}

@@ -39,7 +39,7 @@ public sealed class GenerationBFaqTests
         }
 
         // Seen: the six images were there to serve, MD5's four and Tài Xỉu 100's two (a folder read wrongly would pass on nothing).
-        Assert.Equal(6, images.Count);
+        Assert.Equal(8, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
         Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
@@ -79,7 +79,7 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(6, images.Count);
+        Assert.Equal(8, images.Count);
     }
 
     [Theory]
@@ -108,14 +108,15 @@ public sealed class GenerationBFaqTests
         var keyOf = ImageKeys();
         var pointedAt = new List<string>();
 
-        // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then the three help buttons, in the client's keys.
-        Assert.Equal(["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck"], config.Select(p => p.Key));
+        // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then the four help buttons, in the client's keys.
+        Assert.Equal(["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST"], config.Select(p => p.Key));
         Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
         foreach (var (key, landscapePrefab, portraitPrefab) in new[]
         {
             ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
             ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait"),
             ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
+            ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait"),
         })
         {
             var entry = config[key]!.AsObject();
