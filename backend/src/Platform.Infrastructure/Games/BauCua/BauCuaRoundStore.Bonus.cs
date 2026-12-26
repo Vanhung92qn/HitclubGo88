@@ -104,7 +104,8 @@ public sealed partial class BauCuaRoundStore : IBauCuaBonusCells
     /// <summary>
     /// The Bonus version's close (1 -> 2), in ONE transaction (contract §7, §8.3): the round is locked FOR UPDATE — that waits for every
     /// bet batch holding it FOR SHARE, and none can follow —; its cells are drawn NOW, after the last bet, from the approved table; then the
-    /// admin's levers, as the family's close has them (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): a pending set-result first, else "auto thua"
+    /// admin's levers, as the family's close has them (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): a pending set-result first — its cells, if it
+    /// lights any, in the place of the draw (V956) —, else "auto thua"
     /// judged UNDER the cells (<see cref="AutoLose.Worst(IReadOnlyList{PlacedBet}, IReadOnlyList{BonusCell}, IRandomSource)"/>); and the
     /// close writes the cells — and the forced dice, if any — with the status. Nothing is told before the COMMIT: the cells did not exist.
     /// False when the round is not open, not yet due, or the lease is not held (or was taken after the close time).
@@ -153,7 +154,8 @@ public sealed partial class BauCuaRoundStore : IBauCuaBonusCells
             // set-result (chỉnh cầu): a pending admin override for this game, taken for this transaction (SKIP LOCKED leaves a SET or
             // clear in flight alone). Precedence over auto-lose; marked applied with the close.
             await using (var pending = new NpgsqlCommand(
-                "SELECT id, die1, die2, die3 FROM game.baucua_result_override WHERE game_id = $1 AND status = 1 FOR UPDATE SKIP LOCKED",
+                "SELECT id, die1, die2, die3, bonus_gates, bonus_dice, bonus_payouts FROM game.baucua_result_override"
+                + " WHERE game_id = $1 AND status = 1 FOR UPDATE SKIP LOCKED",
                 connection,
                 transaction))
             {
@@ -163,6 +165,17 @@ public sealed partial class BauCuaRoundStore : IBauCuaBonusCells
                 {
                     appliedOverrideId = row.GetInt64(0);
                     forced = new Dice((Animal)row.GetInt16(1), (Animal)row.GetInt16(2), (Animal)row.GetInt16(3));
+
+                    // The cells the set lights (V956), in its place of the draw above: a payout it left out is drawn from the
+                    // version's table, as an unset round's is. The cell's own checks still hold — it is a BonusCell like any other.
+                    if (!await row.IsDBNullAsync(4, cancellationToken).ConfigureAwait(false))
+                    {
+                        var gates = await row.GetFieldValueAsync<short[]>(4, cancellationToken).ConfigureAwait(false);
+                        var counts = await row.GetFieldValueAsync<short[]>(5, cancellationToken).ConfigureAwait(false);
+                        var payouts = await row.GetFieldValueAsync<int?[]>(6, cancellationToken).ConfigureAwait(false);
+                        cells = [.. gates.Select((gate, at) =>
+                            new BonusCell((Animal)gate, counts[at], payouts[at] ?? BonusDraw.PayoutFor(table, counts[at], _draws)))];
+                    }
                 }
             }
 

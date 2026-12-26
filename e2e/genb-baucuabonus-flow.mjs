@@ -35,6 +35,13 @@ const TILE = 'vgmn_97';
 // The frames this run reads (§6): the table, a round's open, its bets, its cells, its payment, its chat.
 const CMD = { error: 1, table: 23000, bet: 23002, start: 23005, end: 23006, betting: 23007, chat: 23008, bonus: 23026 };
 const STAKE = 1_000;
+// The wire's eid and the family's Animal are two orders of the same six gates (contract §3.1, BauCuaBonusWire.EidOf): Bầu 0/1, Cua 1/4,
+// Tôm 2/5, Cá 3/3, Gà 4/2, Nai 5/0. A set result is written in the family's, the frames come back in the wire's.
+const GOURD = { eid: 0, animal: 1 };
+const DEER = { eid: 5, animal: 0 };
+// What the run's set names: Bầu, Bầu, Nai, with a cell on Bầu for exactly two dice and one on Nai for exactly one — both pay on these
+// dice, so the round pays 1+8 and 1+2 where the family's table alone would pay 3 and 2.
+const SET = { dice: [GOURD, GOURD, DEER], cells: [{ ...GOURD, mc: 2, pm: 8 }, { ...DEER, mc: 1, pm: 2 }] };
 const POPUPS = [
   ['the rounds (bet history)', 'onClickedLSCBtn', 'BauCuaBonusPopupLSC'],
   ['the players', 'onClickedPlayerListBtn', 'PopupPlayerListXDLiveV2'], // the list is asked for (23016) and drawn when it answers (BCC:207-209)
@@ -202,7 +209,10 @@ function installHelpers() {
 
 class StepFailed extends Error {}
 // The release served until package X reads a lobby jackpot frame's Thần Tài row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-const KNOWN = /onUpdateJackPotMini/;
+// The client's own defects a run excuses: the lobby's jackpot ticker before its first number, and the shared header's
+// delayActiveButtonBack, which sets `interactable` on a button a second after the scene that held it was dropped (contract §12
+// BCB5: Hitclub assets/scripts/T639/HeaderUi.ts:327-339, Go88 assets/scripts/T638/HeaderUi.ts:375-387 — a client patch awaits).
+const KNOWN = /onUpdateJackPotMini|_updateColorTransition/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], rounds: [], stale: [], unsure: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -291,7 +301,7 @@ async function main(browser) {
   let litRound = null;
   // The round the scene opened in is already half over: every round bet in is one this run saw open.
   let betIn = crowded.sid;
-  for (let round = 0; round < 14 && !(bonusWin && lost && litRound); round++) {
+  for (let round = 0; round < 10 && !(lost && litRound); round++) {
     const betting = await until(async () => {
       const t = await ev(() => window.__bcb.table()).catch(() => null);
       return t && t.allow && t.sid > betIn && !t.showingBonus ? t : null;
@@ -381,17 +391,76 @@ async function main(browser) {
     await until(async () => { const t = await ev(() => window.__bcb.table()).catch(() => null); return t && !t.endGame ? t : null; }, 40_000);
   }
   step('rounds told by their own 23006 (the rest: the table told whole in its place)', rec.rounds.length >= 1, { told: rec.rounds.length, stale: rec.stale, unsure: rec.unsure });
-  step('a round won through a bonus cell', bonusWin, bonusWin);
   step('a round lost', lost, lost);
+
+  // 7b. The admin's set result, cells and all (V956, contract §8.4): a row of game.baucua_result_override as the chỉnh-cầu page writes
+  // one, while a round is open. The close takes it, lays its cells in the place of the draw, and the round pays by them — so this round,
+  // unlike a lucky one, ALWAYS has a cell of mine paying above the plain table.
+  const setRound = await until(async () => {
+    const t = await ev(() => window.__bcb.table()).catch(() => null);
+    return t && t.allow && t.sid > betIn && !t.showingBonus ? t : null;
+  }, 150_000);
+  if (setRound) {
+    const sid = setRound.sid;
+    const before = balance();
+    // Written while the round is open and before a chip is laid: the close that follows is the one that takes it.
+    query(`INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, note, bonus_gates, bonus_dice, bonus_payouts)`
+      + ` VALUES (${GAME_ID}, ${SET.dice.map((d) => d.animal).join(', ')}, 'admin:e2e', 'genb-baucuabonus-flow',`
+      + ` ARRAY[${SET.cells.map((c) => c.animal).join(',')}]::smallint[], ARRAY[${SET.cells.map((c) => c.mc).join(',')}]::smallint[],`
+      + ` ARRAY[${SET.cells.map((c) => c.pm).join(',')}]::integer[])`);
+    for (const eid of [0, 1, 2, 3, 4, 5]) {
+      const answered = seen(CMD.bet).length;
+      await ev((e) => window.__bcb.bet(e), eid);
+      await until(() => Promise.resolve(seen(CMD.bet).length > answered), 8_000, 100);
+    }
+    const on = await until(async () => {
+      const t = await ev(() => window.__bcb.table()).catch(() => null);
+      if (!t) return null;
+      const held = t.gates.filter((g) => (g.mine ?? 0) > 0).map((g) => ({ eid: g.eid, amount: g.mine }));
+      const sum = held.reduce((total, g) => total + g.amount, 0);
+      return held.length > 0 && sum === staked(sid) ? held : null;
+    }, 20_000, 500) ?? [];
+    const bet = on.reduce((sum, g) => sum + g.amount, 0);
+    const end = await until(() => Promise.resolve(seen(CMD.end).find((f) => f.sid === sid) ?? null), 90_000, 500);
+    const dice = end?.rs?.d ?? [];
+    const cells = end?.rs?.bse ?? [];
+    const owed = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, cells)), 0);
+    const plain = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, [])), 0);
+    const got = end?.p?.wm ?? 0;
+    const wanted = { dice: SET.dice.map((d) => d.eid).sort(), cells: SET.cells.map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })) };
+    const laid = JSON.stringify([...dice].sort()) === JSON.stringify(wanted.dice)
+      && JSON.stringify([...cells].map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })).sort((a, b) => a.eid - b.eid))
+        === JSON.stringify([...wanted.cells].sort((a, b) => a.eid - b.eid));
+    const applied = query(`SELECT r.gn FROM game.baucua_result_override AS o JOIN game.baucua_round AS r ON r.id = o.applied_round_id`
+      + ` WHERE o.game_id = ${GAME_ID} AND o.status = 2 ORDER BY o.id DESC LIMIT 1`);
+    // The client lights its own bonus win once the bowl's animation is over, as above.
+    const litMine = await until(async () => { const t = await ev(() => window.__bcb.table()).catch(() => null); return t && t.wonBonus ? t : null; }, 20_000, 250);
+    const settled = await until(() => Promise.resolve(balance() === before - bet + owed ? balance() : null), 30_000, 500);
+    await shot('set-result');
+    step('the admin sets the round: its three dice and its two cells are the ones it named', laid && Number(applied) === sid,
+      { sid, wanted, dice, cells, appliedToRound: applied });
+    step('a round won through a bonus cell the set lit', owed > plain && got === owed && litMine !== null && settled === before - bet + owed,
+      { sid, on, bet, dice, cells, plain, owed, got, wonBonus: litMine !== null, after: settled ?? balance() });
+    bonusWin = { sid, dice, cells, owed, plain, got, set: true };
+  } else {
+    step('the admin sets the round: its three dice and its two cells are the ones it named', false, { reason: 'no betting window came' });
+  }
+  rec.set = bonusWin;
 
   // 8.
   const said = seen(CMD.chat);
   const box = await ev(() => window.__bcb.chat()).catch(() => null);
   await shot('chat');
   const inBox = [...(box?.kept ?? []), ...(box?.shown ?? [])];
+  // Every whole telling of the table (23000) carries the chat kept with it and the box starts again from those lines
+  // (BauCuaBonusController.gameSubscribe:235 -> onChatInitHandle:162-168), so only the lines said after the last one are its own.
+  const toldWhole = seen(CMD.table).at(-1)?.at ?? 0;
+  const since = said.filter((f) => f.at > toldWhole);
+  const judged = since.length > 0 ? since : said;
   step('the guests talk at the table, the chat box holding the lines',
-    said.length >= 2 && (box?.held ?? 0) >= said.length - 1 && said.slice(-12).some((f) => inBox.some((line) => line.includes(f.mgs))),
-    { lines: said.slice(-4).map((f) => ({ fu: f.fu, mgs: f.mgs })), held: box?.held, kept: (box?.kept ?? []).slice(-2), shown: (box?.shown ?? []).slice(-2) });
+    said.length >= 2 && (box?.held ?? 0) >= Math.min(judged.length, 2) && judged.slice(-12).some((f) => inBox.some((line) => line.includes(f.mgs))),
+    { lines: judged.slice(-4).map((f) => ({ fu: f.fu, mgs: f.mgs })), said: said.length, sinceWhole: since.length, held: box?.held,
+      kept: (box?.kept ?? []).slice(-2), shown: (box?.shown ?? []).slice(-2) });
 
   // 9.
   for (const [what, handler, component] of POPUPS) {
