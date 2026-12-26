@@ -135,8 +135,10 @@ CREATE TABLE game.number_game_segment (
     -- The round's table, carried here so a ball can be held to the board of the right size.
     table_id   smallint    NOT NULL,
     segment    smallint    NOT NULL,
-    -- 0 waiting its turn - 1 open (taking bets) - 2 closed (its ball drawn) - 3 settled (the ball published and paid) - 4 voided.
-    -- 2 lives inside one transaction: the draw and the settlement are one (contract §3.3).
+    -- 0 waiting its turn - 1 open (taking bets) - 2 closed (its ball drawn, not yet paid) - 3 settled (the ball paid and published) -
+    -- 4 voided. The close and the settlement are two transactions, as Keno's are: once 2 is committed the ball is fixed, so a settlement
+    -- that fails is tried again on the SAME ball and nothing can re-roll until the house likes the answer. 🔴 A ball of a segment at 2
+    -- reaches no wire: only 3 publishes it (contract §3.4).
     status     smallint    NOT NULL DEFAULT 0,
     opens_at   timestamptz NOT NULL,
     closes_at  timestamptz NOT NULL,
