@@ -3,6 +3,12 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Aviator 2506: nút NỔ NGAY (chat 11 đợt 4, gói 1)
+
+- **Việc**: trang chỉnh cầu Aviator có nút đỏ NỔ NGAY, chỉ sáng khi máy bay đang bay và không phải ván nổ hũ; bấm một lần, máy bay rơi sau khoảng 1,3 giây. Điện thoại: nút dính đáy màn hình.
+- **Tệp chính**: `AviatorCrashAdmin.CrashNowAsync`, `CrashLevers.CrashNowRate`, `AviatorClassic.tsx`. Không migration: đi qua cần gạt V670, không đổi khoá hay chốt tiền.
+- **Cạm bẫy**: cần gạt gọi lúc ván ở mặt đất thì thành lệnh hẹn cho ván đó. Lệnh nổ ngay chỉ nhận đúng chuyến nó đã thấy; tới nhầm ván sau thì lùi về savepoint và trả `closed`.
+
 ## 2026-12-26 — Chủ test xong, gửi 11 mục: tìm nguyên nhân, viết lại phiếu đợt 4 (lead)
 
 - **Việc**: chủ chơi thử hai cổng, báo 11 mục và log F12. Lead tìm nguyên nhân từng mục trong mã và trên production (chỉ đọc), viết lại bộ phiếu: 13 chat sửa lỗi / nâng cấp
